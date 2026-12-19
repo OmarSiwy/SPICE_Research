@@ -50,7 +50,7 @@ cases.
 
 | Module | Root | May import | Owns | Status |
 |---|---|---|---|---|
-| `core` | `src/core/root.zig` | std | handles, tables, the pattern and slot map, the lane family, accuracy, precision roles, requirement codes, lever classes, query rows; the result boundary | real (result boundary reserved) |
+| `core` | `src/core/root.zig` | std | handles, tables, the pattern and slot map, the lane family, accuracy, precision roles, requirement codes, lever classes, query rows; the result boundary | real |
 | `probe` | `src/probe/root.zig` | `core` | the region enum, the ledger, the scope | real |
 | `exec` | `src/exec/root.zig` | `core`, `gompute` | backends, the thread pool, the kernel run, typed launches, device columns, the device vocabulary, `math` | real (GPU run path compiled, never run on a card) |
 | `kernel` | `src/kernel/root.zig` | `core`, `exec` | element functions and their GPU entries | one sample (`exponential`) |
@@ -58,6 +58,8 @@ cases.
 | `analyses`, `techniques`, `cases` | generated | `registry`, one module per globbed file | the tag enum, the entry table, `Module(tag)` | real, zero files today |
 | `circuit_core` | `src/root.zig` | all of the above except `cases` | re-exports | real |
 | `probe_on`, `probe_off` | `src/probe/root.zig` | `core` | the probe compiled in and compiled out whatever `-Dprobe` says, for tests; imported as `probe=probe_on` | real |
+| `measure` | `src/output/measure/root.zig` | `core` | `.meas` evaluation over a result | real, ESpice's, unchanged |
+| `output` | `src/output/root.zig` | `core`, `measure` | the writers (raw, CSV, PSF, Touchstone, CITI, SST2, FSDB, print), plots and the session | real, ESpice's, unchanged; no importer yet |
 
 Rules:
 
@@ -68,8 +70,8 @@ Rules:
   `kernel` do not import `probe`.
 - A globbed file (`src/analysis/*.zig`, `src/technique/*.zig`, `bench/*.zig`)
   is its own module and imports other modules by name, never by path.
-- Later modules (`device`, `solver`, `sched`, `plan`, `estimate`, `events`,
-  `output`) are one entry each in `build/modules.zon`, placed below
+- Later modules (`device`, `solver`, `sched`, `plan`, `estimate`, `events`)
+  are one entry each in `build/modules.zon`, placed below
   everything they import. A module that analyses or techniques import goes
   above the `techniques` entry and is added to the `imports` of the two
   registries; a module that imports a registry (`sched`, `plan`) goes below
@@ -309,21 +311,23 @@ distance from the reference path. Every alternative path declares one, and
 
 ## 7. The result boundary
 
-`src/output/` reads results through `core.Result`, the query schema and the
-measure types. Those are ported from ESpice by the `output` builder into
-`src/core/` (`result.zig`, `query.zig`, `query/`, `measure_card.zig` and
-what they import).
+`src/output/` is ESpice's output layer, copied unchanged. It reads a result
+only through plain data in `core`: `core.Result`, the two schemas, the
+analysis tag `core.query.Kind` and the measure types. An analysis fills
+those and the layer writes them. docs/OUTPUT.md is the note for analysis
+authors: the rules of the table, the writers, the usage.
 
-The arrangement: `src/core/root.zig` already declares the sixteen names the
-output layer reads (`Result`, `Measured`, `Schema`, `QuerySchema`,
-`Measure`, `MeasureClause`, `MeasureFunc`, `MeasureOp`, `MeasureRef`,
-`Check`, `Variants`, `measure_unset`, `measure_last`, `measure_no_at`,
-`query`, `sss`), each as an alias into `src/core/boundary.zig`. Zig resolves
-an alias only when it is used, so the root compiles while `boundary.zig`
-declares nothing. `boundary.zig` is created empty by the foundation and
-**owned by the `output` builder from then on**: it fills it with one
-re-export per name and never edits `root.zig`. Until then, a use of
-`core.Result` fails with "no member named 'Result'" in `boundary.zig`.
+`src/core/root.zig` aliases the sixteen names the layer reads (`Result`,
+`Measured`, `Schema`, `QuerySchema`, `Measure`, `MeasureClause`,
+`MeasureFunc`, `MeasureOp`, `MeasureRef`, `Check`, `Variants`,
+`measure_unset`, `measure_last`, `measure_no_at`, `query`, `sss`) into
+`src/core/boundary.zig`, which re-exports them from six files that came
+from ESpice `src/core/`: `result.zig`, `measure_card.zig`, `query.zig` (cut
+to `Kind`), `variants.zig` (cut out of `deck.zig`), `sss.zig` and
+`normal.zig`. docs/PROVENANCE.md says which are byte-identical and lists
+every changed line. `boundary.zig` and those six files are the `output`
+builder's. The root's test block names `boundary`, so their tests run in
+the `core` test root.
 
 File names the foundation avoids in `src/core/` so the port cannot collide:
 `ids`, `numerics`, `query`, `result`, `deck`, `intern`, `measure_card`,
@@ -431,7 +435,6 @@ against a deliberate break of the code it guards.
   runner body (`tools/bench.zig`) and the report.
 - Function signatures of analysis, technique and bench files are checked for
   presence and kind only (sections 6.2 to 6.4).
-- The result boundary is reserved, not present (section 7).
 - The pool parks on a futex with no spin (DECISIONS F5); no timing of it
   exists yet. The bench's `schedule` and `launch_sync` regions are where its
   cost will show.

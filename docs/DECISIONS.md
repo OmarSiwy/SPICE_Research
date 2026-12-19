@@ -157,3 +157,81 @@ upgrade that moves a verdict fails the test step until someone looks.
 - An `inline for` nest of more than about a thousand inline iterations and
   calls exceeds the default branch quota; the lane test moves its body into a
   generic helper instead of raising the quota.
+
+## Output
+
+**O1. The result boundary is six files cut from ESpice's core, not the fifteen it reaches unchanged.**
+The names `src/output/` reads sit in five ESpice files that import ten more
+(docs/PROVENANCE.md lists them). Chosen: `result.zig`, `measure_card.zig`
+and `normal.zig` byte-identical, `sss.zig` with one import line changed,
+`query.zig` cut to `Kind`, and `Variants` cut out of `deck.zig` into
+`variants.zig`. What stayed behind is ESpice's `Query` union with the
+option structs of its 36 analyses, its parsed deck, its vector kernels and
+its tolerances: the output layer reads none of it, this core has its own
+query rows (`core.Query`), accuracy set and numerics, and `ids` and
+`numerics` are names the foundation keeps free. Alternative: all fifteen
+files unchanged, with no patch to explain. That set also builds and passes
+on Zig 0.17.1 (110 tests), but it would make about 2,450 more lines of
+another engine's request format part of this core's boundary.
+
+**O2. `core.query.Kind` stays ESpice's enum, 36 tags in ESpice's order.**
+The output layer is byte-identical only while `Kind` has the tags it
+switches on (`.sp`, `.tran`, `.tran_noise`, `.dc`, `.ac`, `.fft`, `.lstb`,
+`.pnoise` and the heading names). An analysis here names its tag when it
+fills a `core.QuerySchema`. Alternative: derive the tag from the registry's
+generated `analyses.Tag`, which would need a mapping table inside the copied
+layer. An analysis with no ESpice tag appends one at the end of `Kind` and
+adds its arm to `Kind.transient`; the compiler names no other site.
+
+**O3. `Variants` and `sss` came across although this core has no sweeps yet.**
+They are part of what the layer reads (`writeVariantJson`, `printSss`), and
+the root reserves both names. `sss.zig` came whole, `fit` included, because
+its tests are the oracle of `Estimate`. Alternative: stubs with the same
+names, which would be new code with no oracle.
+
+**O4. One line was added to `src/core/root.zig`: `_ = boundary;` in its test block.**
+ARCHITECTURE.md section 7 says the `output` builder never edits `root.zig`.
+Without the line the 14 tests of the boundary files are not compiled into
+the `core` test root at all (measured: 1 test ran in place of 16 in the
+scratch build), and nothing reports it. The `output` builder's brief allows
+a root edit as far as wiring its tests requires. Alternative: a second test
+root over `boundary.zig`, which would compile the boundary files into two
+modules.
+
+**O5. `measure` links libc as a module, not only in its test.**
+One `measure` test compares its digits with C's `snprintf`. ESpice links
+libc into a per-test copy of each module (`build.zig` line 566).
+`build/modules.zon` has one `link_libc` flag per module and builds the test
+root from the module itself, so the flag is on the module. The library code
+calls no libc function, and `exec` already links libc for Gompute, so no
+program gains a dependency. Alternative: a test-only flag in `build.zig`,
+which is the foundation's file.
+
+**O6. `measure` and `output` sit above `techniques` in `build/modules.zon`.**
+Request 3 says to append. They are inserted after `registry`, the lowest
+place that still lets `analyses`, `circuit_core` and `cases` import
+`output` later by adding one name; appended at the end they could not,
+since an entry may import only entries above it. No existing entry moved.
+
+**O7. The round trip is a suite of its own, `tests/output_round_trip.zig`.**
+`src/output/` holds only ESpice's files, so the diff against ESpice stays
+empty. The test reads both files back with readers written from RFC 4180 and
+the ngspice manual. It was seen red against eight mutated writers in a
+scratch copy (a rounded number, a mislabelled column, a dropped column, a
+swapped title, a wrong variable type, a wrong point count, swapped flags, a
+dropped sample) before it was trusted green.
+
+**O8. Zig 0.17.1 forced no change, so no 0.17.1 idiom replaces a 0.18 one here.**
+ESpice targets 0.18.0-dev. The copied layer uses `@fromBackingInt`,
+`@typeInfo(T).@"enum".field_names`, `std.Io` files and `gpa.print`, all of
+which 0.17.1 has. No loop in `src/output/` relies on the loop vectorizer:
+the binary writers hand the sample bytes to the writer with no arithmetic,
+the text writers are bound by number formatting, and the `.meas` passes are
+sequential state machines.
+
+**O9. The copied files are left as ESpice has them where they differ from this repository's rules.**
+The owner declared the layer done. The differences are listed in
+docs/OUTPUT.md ("Where the copy differs from the house rules") and
+`tools/check_style.py` reports 33 of them, all in copied files; request 5
+asks the foundation how the gate should treat them. Alternative: restyle
+the copy, which ends its byte identity with ESpice.
