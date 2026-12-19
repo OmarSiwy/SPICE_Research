@@ -1,0 +1,279 @@
+//! Suite: the five models through their evaluation kernel bodies. A device
+//! kind, a card and input columns in; the claims of the contract checked
+//! out, for every kind of `device.Kind` at once: derivatives against a
+//! finite difference, the residual-only mode against the full one, every
+//! width against width 1, lanes that do not leak, the staged output order,
+//! and the values against the research collection.
+//! Cites: build brief 4.10 (the oracle table); circuit-sim-by-hand
+//! `00-shared-example.md` sections 2 and 4, through `fixtures/devices.zon`.
+//!
+//! Contents: tests only.
+
+const std = @import("std");
+const testing = std.testing;
+const core = @import("core");
+const device = @import("device");
+const kernel = @import("kernel");
+const contract = device.contract;
+const Evaluate = kernel.evaluate.Evaluate;
+const Lanes = core.lanes.Lanes;
+/// `fixtures/devices.zon`, written by `fixtures/generate.py`.
+const fixture: Fixture = @import("fixtures/devices.zon");
+
+const kinds = std.enums.values(device.Kind);
+const wide_widths = [_]usize{ 2, 4, 8 };
+
+/// One reference evaluation: a card, the kernel's input columns and its
+/// `linearize` outputs, each in the kernel's own order, and the noise densities.
+const Case = struct {
+    kind: device.Kind,
+    label: []const u8,
+    card: []const f64,
+    inputs: []const f64,
+    outputs: []const f64,
+    noise: []const f64,
+};
+
+/// The shape of `fixtures/devices.zon`.
+const Fixture = struct {
+    source: []const u8,
+    models_sha256: []const u8,
+    cases: []const Case,
+    circuit: struct { x: [4]f64, f: [4]f64, q: [4]f64, g: [16]f64, c: [16]f64 },
+};
+
+// ---- private ----
+
+/// A card with every parameter away from the value that would hide it.
+fn card(comptime kind: device.Kind) device.Device(kind).Model {
+    return switch (kind) {
+        .rt => .{ .tc1 = 1e-3, .tnom = 300, .temperature = 345 },
+        .cnl => .{ .a = 0.1 },
+        .lrs => .{ .temperature = 310 },
+        .sql => .{ .vth = 0.5, .lambda = 0.05, .gamma = 0.667, .temperature = 310 },
+        .em1 => .{ .bf = 100, .br = 2, .temperature = 310 },
+    };
+}
+
+/// Random inputs of one element of `K`: unknowns in -0.4 to 1.2 (volts or
+/// amperes), instance fields within a factor of two of their defaults.
+fn randomInputs(comptime K: type, comptime D: type, random: std.Random) [K.input_count]f64 {
+    var in: [K.input_count]f64 = undefined;
+    const unknown_count = contract.unknownCount(D);
+    for (in[0..unknown_count]) |*value| value.* = random.float(f64) * 1.6 - 0.4;
+    const defaults: D.Instance = .{};
+    inline for (@typeInfo(D.Instance).@"struct".field_names, 0..) |field, index| {
+        in[unknown_count + index] = @field(defaults, field) * (0.5 + 1.5 * random.float(f64));
+    }
+    return in;
+}
+
+/// The index in the `residual` outputs of the value an output of
+/// `linearize` in plane `g` or `c` differentiates.
+fn valueIndex(comptime D: type, comptime output: contract.Output) usize {
+    const wanted: contract.Plane = switch (output.plane) {
+        .g => .f,
+        .c => .q,
+        .f, .q => unreachable,
+    };
+    for (contract.outputs(D, .residual), 0..) |candidate, index| {
+        if (candidate.plane == wanted and candidate.row == output.row) return index;
+    }
+    unreachable;
+}
+
+fn bits(value: f64) u64 {
+    return @bitCast(value);
+}
+
+test "every model's derivatives match a central finite difference at random voltages" {
+    @setEvalBranchQuota(1_000_000);
+    // Oracle: (v(x + h) - v(x - h)) / 2h on the residual-only mode, which runs in the family
+    // that carries no derivative. Tolerance: the difference's own truncation (1e-5 relative,
+    // which covers the jump of the square law's second derivative) plus its rounding floor,
+    // taken from the largest value the two evaluations return: a junction current in
+    // reverse is a difference of terms that large.
+    const F = Lanes(f64, 1);
+    const h = 1e-6;
+    var prng: std.Random.DefaultPrng = .init(0xd1ff);
+    const random = prng.random();
+    inline for (kinds) |kind| {
+        const D = device.Device(kind);
+        const Full = Evaluate(D, .linearize);
+        const Values = Evaluate(D, .residual);
+        var checked: usize = 0;
+        for (0..300) |_| {
+            const in = randomInputs(Full, D, random);
+            const full = Full.body(F, in, card(kind));
+            inline for (Full.outputs, 0..) |output, index| {
+                if (output.plane == .f or output.plane == .q) continue;
+                var up = in;
+                var down = in;
+                up[output.column] += h;
+                down[output.column] -= h;
+                const value = comptime valueIndex(D, output);
+                const above = Values.body(F, up, card(kind));
+                const below = Values.body(F, down, card(kind));
+                const slope = (above[value] - below[value]) / (2 * h);
+                var largest: f64 = 0;
+                for (above, below) |a, b| largest = @max(largest, @max(@abs(a), @abs(b)));
+                const floor = 16 * std.math.floatEps(f64) * largest / h;
+                try testing.expectApproxEqAbs(slope, full[index], 1e-5 * @abs(slope) + floor + 1e-300);
+                checked += 1;
+            }
+        }
+        try testing.expectEqual(300 * (Full.output_count - Values.output_count), checked);
+    }
+}
+
+test "the residual-only mode equals the values of the full evaluation, bitwise" {
+    @setEvalBranchQuota(1_000_000);
+    // Oracle: the full evaluation. Every seventh input is a NaN, an infinity, a zero,
+    // a subnormal or a huge value.
+    const F = Lanes(f64, 1);
+    const specials = [_]f64{ std.math.nan(f64), std.math.inf(f64), -std.math.inf(f64), 0.0, -0.0, 4.9e-324, 1e300, -1e300 };
+    var prng: std.Random.DefaultPrng = .init(0x5eed);
+    const random = prng.random();
+    inline for (kinds) |kind| {
+        const D = device.Device(kind);
+        const Full = Evaluate(D, .linearize);
+        const Values = Evaluate(D, .residual);
+        for (0..500) |round| {
+            var in = randomInputs(Full, D, random);
+            if (round % 7 == 3) in[round / 7 % in.len] = specials[round / 7 % specials.len];
+            const full = Full.body(F, in, card(kind));
+            const values = Values.body(F, in, card(kind));
+            var matched: usize = 0;
+            inline for (Full.outputs, 0..) |output, index| {
+                if (output.plane == .g or output.plane == .c) continue;
+                try testing.expectEqual(bits(full[index]), bits(values[matched]));
+                matched += 1;
+            }
+            try testing.expectEqual(@as(usize, Values.output_count), matched);
+        }
+    }
+}
+
+test "every width equals the width-1 instantiation and no lane leaks, bitwise" {
+    @setEvalBranchQuota(1_000_000);
+    // Oracle: each lane run alone at width 1. Lane 0 of every second vector is a NaN and
+    // lane 1 an infinity, so a leak into a neighbour would change that neighbour's bits.
+    var prng: std.Random.DefaultPrng = .init(0x1a9e);
+    const random = prng.random();
+    inline for (kinds) |kind| inline for (.{ contract.Mode.linearize, contract.Mode.residual }) |mode| {
+        const D = device.Device(kind);
+        const K = Evaluate(D, mode);
+        inline for (wide_widths) |W| for (0..100) |round| {
+            var scalar: [W][K.input_count]f64 = undefined;
+            for (&scalar) |*in| in.* = randomInputs(K, D, random);
+            if (round % 2 == 1) {
+                scalar[0][round % K.input_count] = std.math.nan(f64);
+                scalar[1][(round / 2) % K.input_count] = std.math.inf(f64);
+            }
+            var wide: [K.input_count]@Vector(W, f64) = undefined;
+            for (&wide, 0..) |*column, input| {
+                var lanes: [W]f64 = undefined;
+                for (&lanes, scalar) |*value, in| value.* = in[input];
+                column.* = lanes;
+            }
+            const out = K.body(Lanes(f64, W), wide, card(kind));
+            for (0..W) |lane| {
+                const alone = K.body(Lanes(f64, 1), scalar[lane], card(kind));
+                for (alone, out) |expected, column| {
+                    try testing.expectEqual(bits(expected), bits(@as([W]f64, column)[lane]));
+                }
+            }
+        };
+    };
+}
+
+test "outputs are staged f, g, q, c with rows, sites and columns ascending" {
+    // Oracle: the lists worked by hand from each model's declared patterns.
+    const Output = contract.Output;
+    try testing.expectEqualSlices(Output, &.{
+        .{ .plane = .f, .row = 0, .column = 0 }, .{ .plane = .f, .row = 2, .column = 0 },
+        .{ .plane = .g, .row = 0, .column = 0 }, .{ .plane = .g, .row = 0, .column = 1 },
+        .{ .plane = .g, .row = 0, .column = 2 }, .{ .plane = .g, .row = 2, .column = 0 },
+        .{ .plane = .g, .row = 2, .column = 1 }, .{ .plane = .g, .row = 2, .column = 2 },
+    }, &contract.outputs(device.Device(.sql), .linearize));
+    try testing.expectEqualSlices(Output, &.{
+        .{ .plane = .f, .row = 0, .column = 0 }, .{ .plane = .f, .row = 1, .column = 0 },
+        .{ .plane = .f, .row = 2, .column = 0 }, .{ .plane = .g, .row = 0, .column = 2 },
+        .{ .plane = .g, .row = 1, .column = 2 }, .{ .plane = .g, .row = 2, .column = 0 },
+        .{ .plane = .g, .row = 2, .column = 1 }, .{ .plane = .g, .row = 2, .column = 2 },
+        .{ .plane = .q, .row = 0, .column = 0 }, .{ .plane = .c, .row = 0, .column = 2 },
+    }, &contract.outputs(device.Device(.lrs), .linearize));
+    try testing.expectEqualSlices(Output, &.{.{ .plane = .q, .row = 0, .column = 0 }}, &contract.outputs(device.Device(.cnl), .residual));
+    try testing.expectEqual(12, contract.outputCount(device.Device(.em1), .linearize));
+    try testing.expectEqual(2, contract.outputCount(device.Device(.rt), .residual));
+}
+
+test "model values, Jacobians and noise match the research collection" {
+    @setEvalBranchQuota(1_000_000);
+    // Oracle: `fixtures/devices.zon`, computed by the collection's `scripts/models.py`
+    // (Python, analytic derivatives) and arranged by `fixtures/generate.py`. Tolerance: both
+    // sides are f64 with a different operation order and a different `exp`, so 1e-12
+    // relative, with a floor for the values that cancel to zero.
+    const F = Lanes(f64, 1);
+    var seen: std.enums.EnumSet(device.Kind) = .empty;
+    for (fixture.cases) |case| switch (case.kind) {
+        inline else => |kind| {
+            const D = device.Device(kind);
+            const K = Evaluate(D, .linearize);
+            var model: D.Model = undefined;
+            const fields = @typeInfo(D.Model).@"struct".field_names;
+            try testing.expectEqual(fields.len, case.card.len);
+            inline for (fields, 0..) |field, index| @field(model, field) = case.card[index];
+            try testing.expectEqual(@as(usize, K.input_count), case.inputs.len);
+            try testing.expectEqual(@as(usize, K.output_count), case.outputs.len);
+            const in: [K.input_count]f64 = case.inputs[0..K.input_count].*;
+            const out = K.body(F, in, model);
+            var scale: f64 = 0;
+            for (case.outputs) |expected| scale = @max(scale, @abs(expected));
+            for (case.outputs, out) |expected, actual| {
+                testing.expectApproxEqAbs(expected, actual, 1e-12 * @abs(expected) + 1e-15 * scale) catch |failure| {
+                    std.debug.print("{s}: {s}\n", .{ @tagName(kind), case.label });
+                    return failure;
+                };
+            }
+            try testing.expectEqual(@as(usize, contract.generatorCount(D)), case.noise.len);
+            if (contract.generatorCount(D) != 0) {
+                const unknown_count = contract.unknownCount(D);
+                var instance: contract.Lanes(D.Instance, f64) = undefined;
+                inline for (@typeInfo(D.Instance).@"struct".field_names, 0..) |field, index| {
+                    @field(instance, field) = in[unknown_count + index];
+                }
+                const density = contract.noise(D, F, in[0..unknown_count].*, model, instance);
+                for (case.noise, density) |expected, actual| try testing.expectApproxEqRel(expected, actual, 1e-12);
+            }
+            seen.insert(kind);
+        },
+    };
+    try testing.expectEqual(kinds.len, seen.count());
+}
+
+test "RT follows its temperature coefficient" {
+    // Oracle: by hand. r0 = 1 kOhm, tc1 = 1e-3 /K, 100 K above tnom: R = 1.1 kOhm, so 1.1 V
+    // drives 1 mA and the thermal noise is 4kT / R at 400 K.
+    const D = device.Device(.rt);
+    const K = Evaluate(D, .linearize);
+    const model: D.Model = .{ .tc1 = 1e-3, .tnom = 300, .temperature = 400 };
+    const out = K.body(Lanes(f64, 1), .{ 1.6, 0.5, 1e3 }, model);
+    try testing.expectApproxEqRel(@as(f64, 1e-3), out[0], 1e-14);
+    try testing.expectApproxEqRel(@as(f64, -1e-3), out[1], 1e-14);
+    try testing.expectApproxEqRel(@as(f64, 1.0 / 1100.0), out[2], 1e-14);
+    const density = contract.noise(D, Lanes(f64, 1), .{ 1.6, 0.5 }, model, .{ .r0 = 1e3 });
+    try testing.expectApproxEqRel(4 * 1.380649e-23 * 400.0 / 1100.0, density[0], 1e-14);
+}
+
+test "a constant Jacobian is declared only by the linear models" {
+    // Oracle: the model table of 00-shared-example.md section 2: RT and LRS are linear in
+    // the unknowns, CNL, SQL and EM1 are not.
+    try testing.expect(contract.constant(device.Device(.rt)).g);
+    try testing.expect(contract.constant(device.Device(.lrs)).g);
+    try testing.expect(contract.constant(device.Device(.lrs)).c);
+    inline for (.{ device.Kind.cnl, device.Kind.sql, device.Kind.em1 }) |kind| {
+        try testing.expect(!contract.constant(device.Device(kind)).g);
+        try testing.expect(!contract.constant(device.Device(kind)).c);
+    }
+}
