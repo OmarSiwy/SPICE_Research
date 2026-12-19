@@ -1,0 +1,109 @@
+# Agents
+
+Two rules decide everything below: **every test names its oracle**, and
+**a change is done only when the gate commands pass by exit code**.
+`docs/ARCHITECTURE.md` says which file a feature belongs in; read it instead
+of reading another owner's code.
+
+## The gate
+
+Run from the repository root, one build at a time:
+
+```sh
+python3 -m ziglang build        || exit 1
+python3 -m ziglang build test   || exit 1
+python3 tools/check_style.py src tests bench tools build build.zig || exit 1
+```
+
+- Gate on the exit code. `cmd | tail` swallows it; use `exit "${PIPESTATUS[0]}"`.
+- A new test is seen red before it is trusted green.
+- Commit as you go with short factual messages. Never rewrite history.
+- Edit loop: `python3 -m ziglang build check` type-checks every test root
+  without running it.
+
+## The method
+
+Binding on every change. It is ESpice's `AGENTS.md`, "The method", restated
+for this repository.
+
+### Code
+
+- Answer the six data questions before code. One array per field (SoA), the
+  narrowest width the stated range allows, typed `u32` handles with a
+  sentinel (`core.Handle`), hot and cold data split, tables sized once from a
+  named capacity (`core.Table`), a comptime size assertion on every hot struct.
+- One spine per pipeline: ifs up, fors down. Dispatch per batch, never per
+  element. A seam needs a second case today and sits on the cheapest rung
+  that works: concrete, free function, table, closed enum with exhaustive
+  switch, comptime. No speculative abstraction, no dead code, no
+  commented-out code, no TODO without a named known-gap test.
+- Kernel bodies are generic over the lane family (`core.lanes.Lanes(T, W)`),
+  because a concrete scalar loop does not vectorize on Zig 0.17.1. Branches
+  are deleted, then made branchless, then vectorized. No allocation in a hot
+  path. The width-1 instantiation is the scalar oracle of every wider one,
+  bitwise.
+- An abstraction on a hot path carries a pair in `tests/codegen.zig`;
+  `tools/asm_probe.py` must report FOLDED, IDENTICAL, EQUIVALENT or NEGATIVE.
+- APIs start from the caller's code. The caller owns memory and flow. An
+  operating error returns to the caller that can decide; a bug hits an
+  assertion. Two or more assertions per non-trivial function and a bound on
+  every loop.
+- Only `src/exec/` names Gompute. Only the spine opens a probe region, once
+  per batch.
+- Files stay under 500 code lines. Every file opens with a `//!` header (in
+  to out, what it cites, Contents). Every `pub` item has a doc comment that
+  carries a fact its signature cannot. No em dashes, no decorative comments.
+  Names are full words.
+
+### Testing
+
+- The oracle is named in a comment on every test and never recomputes the
+  answer the way the code does.
+- A stubbed body is never a skip. Its test is a named known gap that is
+  expected to fail, so an unexpected pass fails the run until the marker goes.
+- Determinism is a test: 1 thread and N threads give the same bytes, and
+  probe counts are identical for 1 and N threads.
+- A file that does not meet a registry contract must fail to compile with the
+  message naming the file and the declaration; `tests/compile_fail/` holds
+  the cases.
+
+### Builds
+
+- A build is a cache keyed on its declared inputs: every producing step has
+  an output argument, every checking step an exit-code check, every file read
+  at run time is declared.
+- Every dependency is pinned by commit and content hash, or vendored with its
+  commit recorded in `docs/PROVENANCE.md`.
+- Machine limits here: 2 cores and 7 GB shared. One build at a time, no `-j`
+  above 2.
+
+## Skills
+
+The owner's standards. Read each `SKILL.md` before writing the code it
+governs.
+
+| Skill | Use it for here |
+|---|---|
+| `dod/data-oriented-design` | Every table: the six questions, SoA, widths, handles |
+| `dod/zig` | Zig idioms and the zero-cost probe (written for 0.17.0; deviations for 0.17.1 are in `docs/DECISIONS.md`) |
+| `dod/assertions` | Contracts, capacities, loop bounds |
+| `dod/simd-loops`, `dod/branchless` | Kernel bodies over the lane family |
+| `engineering/codebase-clean-code` | Owners, the spine, seams and their rungs |
+| `engineering/api-design` | Every `pub` function: usage code first |
+| `engineering/code-style` | File order, 500 code lines, `tools/check_style.py` |
+| `engineering/doc-comments` | Every `pub` item and every file header |
+| `engineering/test-plan`, `engineering/tdd` | Oracles, tiers, red before green |
+| `productivity/ponytail` | How little code |
+| `hardware/spice-engine` | Stamps, solvers, Newton, step control |
+| `hardware/gpu-kernel-optimization` | Device and solver kernels on a card |
+
+## Adding things
+
+- An analysis, a technique or a bench case is one new file in
+  `src/analysis/`, `src/technique/` or `bench/`. `build.zig` globs the
+  directory; nothing else is edited. The contract each file meets is in
+  `src/registry/`.
+- Anything you need from another owner's directory is a line in
+  `docs/REQUESTS.md`, never an edit to their file.
+- Every borrow from ESpice, VerA, Gompute or the research scripts is a row in
+  `docs/PROVENANCE.md`.

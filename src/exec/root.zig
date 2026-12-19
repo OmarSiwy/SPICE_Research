@@ -1,0 +1,52 @@
+//! The `exec` module: the only code that names Gompute. Backends and what
+//! this machine offers, the deterministic thread pool, the CPU run of a
+//! kernel body at SIMD width, the typed GPU launch with its device columns,
+//! the GPU vocabulary of kernel files, and the device-safe math. Imports
+//! `core` and `gompute`. Re-exports only.
+//! Cites: build brief 3 (toolchain item 6) and 4.3; docs/ARCHITECTURE.md
+//! sections 2 and 6.1.
+//!
+//! Contents:
+//! - namespaces: `device` (the GPU vocabulary), `math` (device-safe libm)
+//! - backends (`backend.zig`): `Backend`, `Error`, `Capability`, `capability`
+//! - the pool (`pool.zig`): `Pool`, `Block`, `blockOf`
+//! - the CPU run (`run.zig`): `chunk_len`, `Width`, `width_suggested`, `HostArgs`, `map`
+//! - the GPU launch (`launch.zig`): `DeviceColumn`, `DeviceArgs`, `Launch`
+
+const backend = @import("backend.zig");
+const pool = @import("pool.zig");
+const run = @import("run.zig");
+const launch = @import("launch.zig");
+
+/// The names a hand-written GPU entry needs.
+pub const device = @import("device.zig");
+/// Transcendental functions that give the same bits on the CPU at every
+/// lane width, on a GPU and at comptime. Each takes a scalar or a vector.
+pub const math = @import("gompute").math;
+
+pub const Backend = backend.Backend;
+pub const Error = backend.Error;
+pub const Capability = backend.Capability;
+pub const capability = backend.capability;
+
+pub const Pool = pool.Pool;
+pub const Block = pool.Block;
+pub const blockOf = pool.blockOf;
+
+pub const chunk_len = run.chunk_len;
+pub const Width = run.Width;
+pub const width_suggested = run.width_suggested;
+pub const HostArgs = run.HostArgs;
+pub const map = run.map;
+
+pub const DeviceColumn = launch.DeviceColumn;
+pub const DeviceArgs = launch.DeviceArgs;
+pub const Launch = launch.Launch;
+
+// ---- tests ----
+
+test {
+    _ = backend;
+    _ = pool;
+    _ = run;
+}

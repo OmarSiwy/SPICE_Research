@@ -1,0 +1,367 @@
+# Architecture
+
+This file says what the data is, who owns it, in what order it flows, and
+what a new file must declare. Later builders read this instead of the
+foundation's code. It is kept current: a change that moves a table, a module
+edge or a contract edits this file in the same commit.
+
+Status words used below: **real** (built and tested), **reserved** (the name
+and the contract exist, the body is another builder's).
+
+## 1. The six data questions, for the core
+
+1. **What goes in, what comes out?** In: an immutable circuit (unknowns,
+   per-model device batches, linear elements, the sparsity pattern), a table
+   of queries with dependency edges, an accuracy option set and a machine
+   file. Out: one result per query, written through `src/output/`, and,
+   with `-Dprobe`, one ledger of calls, items and nanoseconds per region.
+2. **How many?** Unknowns: 10 to 795,000 measured, so `u32` handles.
+   Matrix slots: up to about 1e7. Staged contributions: a small multiple of
+   the slots. Device instances per model: 1 to 1e5. Lanes per batch: 1 to
+   16,384. Queries: tens to thousands. Regions: 15, closed. Workers: 1 to
+   the core count.
+3. **How wide?** Handles `u32` with the top value as sentinel. Offsets into
+   slot and cell arrays `u32`. Region `u8`. Analysis tag `u16`. Answer
+   values `f64`; preconditioner and estimator-level values `f32` or `f64`,
+   chosen per kernel. Ledger counters `u64` (a sum, not an element).
+4. **Access pattern?** Per Newton iteration: device columns read in instance
+   order, staging cells written in contribution order, each slot's segment
+   summed in order, value planes walked entry by entry with the lanes of one
+   entry adjacent. The pattern, the slot map and every symbolic result are
+   read every iteration and written once per topology.
+5. **Lifetime?** Circuit and symbolic data: the topology epoch. Value planes
+   and staging: the batch. Query rows: the session. Ledger: the session.
+   Each is one allocation sized from a named capacity; nothing grows after
+   it is built.
+6. **Parallel?** Three independent axes. Lanes (independent points of one
+   batch) are SIMD lanes or GPU threads. Elements (instances, slots) are
+   chunks across the thread pool. Queries with no path between them in the
+   dependency DAG are workers. Chunk boundaries never depend on the worker
+   count, so 1 and N threads give the same bytes.
+
+## 2. Module map
+
+Each row is one `build.zig` module, imported by name. A module may import
+only the modules listed for it; `build.zig` lists modules leaves first and
+panics on an import of a module below.
+
+| Module | Root | May import | Owns | Status |
+|---|---|---|---|---|
+| `core` | `src/core/root.zig` | std | handles, tables, the pattern and slot map, the lane family, accuracy, precision roles, requirement codes, lever classes, query rows; the result boundary | real (result boundary reserved) |
+| `probe` | `src/probe/root.zig` | `core` | the region enum, the ledger, the scope | real |
+| `exec` | `src/exec/root.zig` | `core`, `gompute` | backends, the thread pool, the kernel run, typed launches, device columns, the device vocabulary, `math` | real (GPU run path compiled, never run on a card) |
+| `kernel` | `src/kernel/root.zig` | `core`, `exec` | element functions and their GPU entries | one sample (`diode`) |
+| `registry` | `src/registry/root.zig` | `core`, `probe` | the contracts of globbed files | real |
+| `analyses`, `techniques`, `cases` | generated | `registry`, one module per globbed file | the tag enum, the entry table, `Module(tag)` | real, zero files today |
+| `circuit_core` | `src/root.zig` | all of the above except `cases` | re-exports | real |
+
+Rules:
+
+- **Only `src/exec/` names Gompute.** Kernel files reach the device-safe math
+  as `exec.math` and the GPU vocabulary as `exec.device`. A Gompute upgrade
+  is one directory.
+- **Only the spine opens a probe region**, once per batch. `exec` and
+  `kernel` do not import `probe`.
+- A globbed file (`src/analysis/*.zig`, `src/technique/*.zig`, `bench/*.zig`)
+  is its own module and imports other modules by name, never by path.
+- Later modules (`device`, `technique` support, `solver`, `sched`, `plan`,
+  `estimate`, `events`, `output`) are added to `module_specs` in `build.zig`
+  by a request in `docs/REQUESTS.md`; each takes one line.
+
+## 3. The spine of one query
+
+One function per pipeline; each stage is one transform over whole tables and
+reports exactly one region. If a stage cannot be named by one region, the
+architecture is wrong there.
+
+| Order | Stage | Reads to writes | Region | Items counted |
+|---|---|---|---|---|
+| 1 | place | machine file, features, accuracy to plan row | `plan` | queries |
+| 2 | schedule | query rows, edges to ready set, lane batches | `schedule` | rows gathered |
+| 3 | symbolic | pattern to ordering, slot map, pivot sequence | `symbolic` | slots |
+| 4 | stamp linear | linear elements, step size to linear plane | `stamp_linear` | slots written |
+| 5 | transfer | host planes to device columns and back | `transfer` | bytes |
+| 6 | launch and sync | queued launches to finished launches | `launch_sync` | launches |
+| 7 | evaluate | unknown plane, instance columns to staging cells | `evaluate` | instances |
+| 8 | assemble | staging cells, slot map to matrix planes | `assemble` | slots reduced |
+| 9 | factor | matrix plane, pivot sequence to factor | `factor` | multiply-add pairs |
+| 10 | solve | factor, right-hand sides to solutions | `solve` | right-hand sides |
+| 11 | converge | iterates, accuracy to convergence mask | `converge` | iterations |
+| 12 | step control | charges, accuracy to next step | `step_control` | steps |
+| 13 | events | dense output, device state to event times | `events` | events |
+| 14 | commit and snapshot | accepted state to committed state | `commit_snapshot` | bytes |
+| 15 | output | result to files through `src/output/` | `output` | bytes |
+
+Stages 4 to 14 repeat inside one query; the region is charged once per batch
+each time. The call site is:
+
+```zig
+const scope = probe.begin(io);
+evaluateBatch(...);
+probe.end(scope, io, &ledger, worker, query, .evaluate, instance_count);
+```
+
+With the probe off, `Scope` and `Ledger` are zero-sized and both calls
+compile to nothing (`tests/codegen.zig`, pair `gen_probe_off`).
+
+## 4. Hot tables
+
+Every table is SoA, sized once from a named capacity, and asserts against it.
+
+| Table | Owner | Field | Width | Notes |
+|---|---|---|---|---|
+| `Pattern` | `core/pattern.zig` | `column_starts[n + 1]` | `u32` | CSC; rows ascending within a column |
+| | | `row_of[slot]` | `UnknownId` (`u32`) | |
+| `SlotMap` | `core/pattern.zig` | `segment_starts[slot_count + 1]` | `u32` | slot `s` sums cells `segment_starts[s] .. segment_starts[s + 1]` |
+| | | `cell_of[contribution]` | `CellId` (`u32`) | where a device writes its `k`-th contribution; ground contributions land past the last segment |
+| value plane | its stage | `values[entry * lane_count + lane]` | `f64` (answer) or the kernel's role type | section 5 |
+| staging plane | assemble | `stage[cell * lane_count + lane]` | as the plane it feeds | written and reduced by one worker |
+| queries | `core/queries.zig` | `analysis` | `u16` | backing integer of `analyses.Tag` |
+| | | `params` | `u32` | row in that analysis's parameter table |
+| dependencies | `core/queries.zig` | `prerequisite`, `dependent` | `QueryId` (`u32`) each | one row per edge |
+| ledger | `probe/ledger.zig` | `calls`, `items`, `nanoseconds` at `[worker][query][region]` | `u64` each | one block per worker, cache-line aligned |
+
+Handles are `core.Handle("kind")`: an `enum(u32)` with `none` as the top
+value, built with `.from(index)` and read with `.index()`. A handle of one
+kind does not coerce to another. Later tables define their own kinds the
+same way (`core.Handle("node")`).
+
+`core.Table(Row, Id)` stores one array per field of `Row`, is sized once by
+`init(gpa, capacity)`, and `append` asserts `len < capacity`.
+
+## 5. The lane axis
+
+A **lane** is one independent point of a batch: a sweep point, a Monte Carlo
+sample, a frequency, a time sample. Timesteps, Newton iterations and
+harmonics are chains and are never lanes.
+
+**The one layout rule.** Every value array a batched kernel walks stores the
+lanes of one entry adjacently:
+
+```zig
+index = core.lanes.laneIndex(entry, lane, lane_count)   // entry * lane_count + lane
+```
+
+This is the form a SIMD lane load wants on the CPU, and the other order cost
+8 to 10 times in a saturated batched refactor on an A100. No other file
+writes that arithmetic.
+
+**The lane family.** `core.lanes.Lanes(T, W)` is the type a kernel body is
+generic over. `T` is `f32` or `f64` (the kernel's precision); `W` is the SIMD
+width. `F.V` is `T` at `W == 1` and `@Vector(W, T)` otherwise; `F.Mask` is
+`bool` or a `W`-bit integer. The surface: `splat`, `select`, `cmp`, `any`,
+`all`, `both`, `either`, `not`, `lane`, `each`, `load`, `store`, `none`,
+`every`. Nothing in it reduces across lanes, so no decision couples them.
+The width-1 instantiation is the scalar oracle of every wider one, bitwise.
+
+**Precision roles.** `core.precision.Role` is `answer`, `preconditioner` or
+`estimator_level`. An answer is always `f64`; the other two are `f32` or
+`f64`, chosen by the plan per kernel. `core.precision.assertAllowed` makes a
+narrow answer a compile error.
+
+## 6. Contracts
+
+### 6.1 Kernel body
+
+A kernel is one file in `src/kernel/` (or a model file in `src/device/`)
+whose namespace declares:
+
+```zig
+pub const name = "diode_current";                     // the GPU entry's exported name, unique
+pub const Scalar = f64;                               // the kernel's precision
+pub const Params = extern struct { ... };             // by value, plain, every field Scalar or an integer
+pub const input_count = 2;                            // columns read
+pub const output_count = 1;                           // columns written
+pub inline fn body(comptime F: type, in: [input_count]F.V, params: Params) [output_count]F.V
+pub fn entry(<input_count> exec.device.Global(Scalar), <output_count> exec.device.Global(Scalar),
+             count: u64, <each field of Params in order>) callconv(exec.device.entry_callconv) void
+```
+
+- `body` is straight-line: `F.select`, `@max`, `@min` in place of branches
+  on data. Transcendental functions come from `exec.math`, which gives the
+  same bits at every width, on the GPU and at comptime.
+- `entry` is the width-1 GPU wrapper: one thread per element, guarded by
+  `exec.device.globalIndex() < count`. Its parameter list is the flattening
+  of the declaration above; `exec.Launch` checks that at compile time and
+  names the kernel and the parameter on a mismatch.
+- `src/kernel/root.zig` lists the kernel and exports its entry. That root is
+  compiled once for the host and once per GPU target.
+
+Call sites, the same on both backends:
+
+```zig
+exec.map(kernel.diode, &pool, width, .{ .inputs = .{ v, is }, .outputs = .{out}, .params = p });
+try launch.run(.{ .inputs = .{ &dv, &dis }, .outputs = .{&dout}, .params = p });
+```
+
+`exec.map` splits the range into chunks of `exec.chunk_len` elements, gives
+each worker a contiguous block of chunks, runs `body` at `width` inside a
+chunk and at width 1 on the tail of the last chunk.
+
+### 6.2 Analysis (`src/analysis/<name>.zig`)
+
+| Declaration | Meaning |
+|---|---|
+| `pub const name: []const u8` | the name a user asks for |
+| `pub const Params: type` | one plain struct per query row |
+| `pub const schema` | the result schema, a `core.QuerySchema` once the result boundary lands |
+| `pub const requires: core.requirements.Set` | the R-codes it needs |
+| `pub const default_technique` | an enum literal naming a file in `src/technique/` |
+| `pub const forms_lane_batches: bool` | whether the scheduler may gather its rows into one lane batch |
+| `pub fn depends` | appends the queries a row needs first |
+| `pub fn evaluations` | the planner's estimate of device evaluations |
+| `pub fn run` | the spine of this analysis |
+
+### 6.3 Technique (`src/technique/<name>.zig`)
+
+| Declaration | Meaning |
+|---|---|
+| `pub const name: []const u8` | |
+| `pub const provides: core.requirements.Set` | the R-codes the formulation provides |
+| `pub fn unknowns` | builds the unknown table from the circuit |
+| `pub fn assemble` | maps device rows into the system through the slot map |
+
+### 6.4 Bench case (`bench/<name>.zig`)
+
+| Declaration | Meaning |
+|---|---|
+| `pub const name: []const u8` | |
+| `pub const row: []const u8` | the win-table row it stands for |
+| `pub const size: u32` | its size in the row's own unit |
+| `pub const analysis` | an enum literal naming a file in `src/analysis/` |
+| `pub const binding: probe.Region` | the region the research says should bind |
+| `pub fn build` | generates the circuit through the public API |
+
+For 6.2 to 6.4 the check is `src/registry/`: a missing declaration or one of
+the wrong kind fails the build with
+`<path>: missing declaration \`<signature>\`` or
+`<path>: declaration \`<name>\` has type ..., expected \`<signature>\``.
+Function declarations are checked for presence and kind today; the builder
+who owns the caller tightens the signature by changing one row of the
+contract table (file a request).
+
+### 6.5 Requirements
+
+R1 to R11 are `core.requirements.Code`. An analysis declares `requires`; a
+technique, a solver and a device model each declare `provides`.
+
+- Between analysis, technique and solver the check is
+  `core.requirements.assertMet(who, required, provided)` at comptime, called
+  where the combination is instantiated. An unmet code is a compile error
+  naming the codes.
+- The part that depends on which devices a circuit holds is
+  `core.requirements.missing(required, provided)` at circuit build; a
+  non-empty result is a refusal returned to the caller, never a fallback.
+
+### 6.6 Linear operator (the one solver contract)
+
+A linear solver is a type that declares:
+
+```zig
+pub const provides: core.requirements.Set;   // R5 adjoint, R6 complex, R9 matrix-free, as it has them
+pub const lever: core.LeverClass;            // against frozen-pattern replay
+pub fn apply(op, comptime F: type, x: []const F.T, y: []F.T) void          // y = A x
+pub fn applyInverse(op, comptime F: type, b: []const F.T, x: []F.T) F.Mask // x = M^-1 b; set lanes failed
+pub fn estimate(op) struct { condition: f64, growth: f64 }
+```
+
+Vectors are lane planes (section 5). Symbolic work is a separate value that
+is built once per topology and shared by every lane. An iterative member
+falls back to a direct one on stagnation, growth or a bad estimate; the
+fallback is the caller's branch, in the spine.
+
+### 6.7 Lever classes
+
+`core.LeverClass` is `exact`, `rounding`, `tolerance` or `mode`, in order of
+distance from the reference path. Every alternative path declares one, and
+`within(class, ceiling)` is the test a plan uses to admit it.
+
+## 7. The result boundary
+
+`src/output/` reads results through `core.Result`, the query schema and the
+measure types. Those are ported from ESpice by the `output` builder into
+`src/core/` (`result.zig`, `query.zig`, `query/`, `measure_card.zig` and
+what they import).
+
+The arrangement: `src/core/root.zig` already declares the sixteen names the
+output layer reads (`Result`, `Measured`, `Schema`, `QuerySchema`,
+`Measure`, `MeasureClause`, `MeasureFunc`, `MeasureOp`, `MeasureRef`,
+`Check`, `Variants`, `measure_unset`, `measure_last`, `measure_no_at`,
+`query`, `sss`), each as an alias into `src/core/boundary.zig`. Zig resolves
+an alias only when it is used, so the root compiles while `boundary.zig`
+declares nothing. `boundary.zig` is created empty by the foundation and
+**owned by the `output` builder from then on**: it fills it with one
+re-export per name and never edits `root.zig`. Until then, a use of
+`core.Result` fails with "no member named 'Result'" in `boundary.zig`.
+
+File names the foundation avoids in `src/core/` so the port cannot collide:
+`ids`, `numerics`, `query`, `result`, `deck`, `intern`, `measure_card`,
+`sss`, `normal`, `freq_sweep`, `validate`, `testing`.
+
+## 8. Registries
+
+`build.zig` calls `build/registry.zig` once per globbed directory. It lists
+the directory, calls `b.dependOnDirectoryContents` (without it Zig 0.17
+caches the configure phase and silently ignores a new file), sorts the
+names, and generates one module:
+
+```zig
+pub const Tag = enum(u16) { ... };                 // one tag per file, sorted by name
+pub const entries = [_]contract.Entry{ ... };      // contract.entry(file, path), in tag order
+pub fn Module(comptime tag: Tag) type              // the file's namespace
+```
+
+Dispatch is one exhaustive switch per batch in the caller:
+`switch (tag) { inline else => |t| analyses.Module(t).run(...) }`.
+
+Adding an analysis, a technique or a bench case is one new file. Proof:
+`tests/registry/pickup.py` (a nested build that adds a file and compares the
+name lists) and the compile-fail cases under `tests/registry/`.
+
+No placeholder file exists in any globbed directory: the build accepts zero
+files, and each directory is kept in git by a `.gitkeep`.
+
+## 9. Build
+
+| Command | Does |
+|---|---|
+| `zig build` | compiles every module and emits the kernel images (PTX for `sm_75`, HSACO for `gfx1100`) |
+| `zig build test` | unit tests per module, suites in `tests/`, compile-fail cases, the PTX check, the codegen probe, the registry pickup test |
+| `zig build check` | type-checks every test root without emitting or running |
+| `zig build bench` | runs `tools/bench.zig`, which lists the registered cases (zero today); `-Dcase=<name>` selects one |
+
+Options: `-Dprobe` (compile the ledger in), `-Dcase=<name>`,
+`-Dcuda-arch=<sm_NN>`, `-Dhip-arch=<gfxNNNN>`.
+
+## 10. Seams and their rungs
+
+| Seam | Axis | Second case today | Rung | Proof |
+|---|---|---|---|---|
+| lane family `F` | SIMD width and precision | widths 1, 2, 4, 8; `f32` and `f64` | 5 comptime | `gen_lanes_*` pairs; bitwise test against width 1 |
+| handle kind | which table a `u32` indexes | unknown, slot, cell, query | 5 comptime | `gen_handle_index` pair |
+| `exec.Width` | width chosen per kernel by the machine file | four widths | 4 closed enum, one switch per batch | `exec/run.zig` |
+| backend | where a kernel runs | CPU, CUDA, HIP | 4 closed enum; `exec.map` and `exec.Launch` are the two concrete paths | `tests/kernels.zig`, PTX check |
+| probe on or off | whether regions are recorded | on, off | 5 comptime existence (`void`-sized types) | `gen_probe_off` pair, `tests/probe_off.zig` |
+| registry | which files exist | three directories | generated enum plus `inline else` | compile-fail cases |
+| pool task | the function a run executes | every kernel | 7 function pointer, one call per worker per run | `exec/pool.zig` |
+
+Change drills (from the brief's own list of likely changes):
+
+| Change | Edits | Existing bodies edited |
+|---|---|---|
+| Add an analysis | one file in `src/analysis/` | 0 |
+| Add a region | one tag in `probe/region.zig`; the compiler lists every exhaustive switch | the switch sites |
+| Upgrade Gompute | files in `src/exec/`, `vendor/gompute`, `build.zig` kernel emission | 0 outside `src/exec/` |
+| Add a lane width | one tag in `exec.Width` | 0 |
+
+## 11. Known gaps
+
+- No GPU has run the emitted kernels. `exec.Launch` compiles, its argument
+  checks are tested, and the PTX is checked for the entry, but the bitwise
+  oracle against the host needs a card (`tests/kernels.zig`, the test named
+  `gpu oracle`, runs it wherever a CUDA device opens).
+- `zig build bench` lists cases and runs none; the bench builder owns the
+  runner body (`tools/bench.zig`) and the report.
+- Function signatures of analysis, technique and bench files are checked for
+  presence only (6.4).
+- The result boundary is reserved, not present (section 7).

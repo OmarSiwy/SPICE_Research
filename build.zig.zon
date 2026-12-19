@@ -1,0 +1,23 @@
+.{
+    .name = .circuit_core,
+    .version = "0.0.0",
+    .fingerprint = 0x275e3b2a35993cd,
+    .minimum_zig_version = "0.17.1",
+    .dependencies = .{
+        .gompute = .{ .path = "vendor/gompute" },
+    },
+    .paths = .{
+        "build.zig",
+        "build.zig.zon",
+        "build",
+        "src",
+        "bench",
+        "tests",
+        "tools",
+        "vendor",
+        "docs",
+        "LICENSE",
+        "README.md",
+        "AGENTS.md",
+    },
+}
