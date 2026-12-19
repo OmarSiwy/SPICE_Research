@@ -9,6 +9,7 @@
 //! - `pub const evaluate`: the batched evaluation kernel of a device, `Evaluate(D, mode)`.
 //! - `pub const gather`: an unknown plane to one column per device unknown.
 //! - `pub const reduce`: the pull-style, fixed-order slot reduce.
+//! - `pub const limit`: junction limiting, `Limit(D)` and `Shift(D)`.
 
 const device = @import("exec").device;
 
@@ -20,6 +21,8 @@ pub const evaluate = @import("evaluate/root.zig");
 pub const gather = @import("gather.zig");
 /// The slot reduce: staged cells and a pull map in, one summed plane out.
 pub const reduce = @import("reduce.zig");
+/// Junction limiting: the point a device is evaluated at, and its currents carried back to the iterate.
+pub const limit = @import("limit.zig");
 
 comptime {
     device.exportKernel(exponential);
@@ -30,6 +33,7 @@ comptime {
         for (evaluate.kernels) |K| device.exportKernel(K);
         device.exportKernel(gather);
         device.exportKernel(reduce);
+        for (limit.kernels) |K| device.exportKernel(K);
     }
 }
 
@@ -39,4 +43,5 @@ test {
     _ = evaluate;
     _ = gather;
     _ = reduce;
+    _ = limit;
 }

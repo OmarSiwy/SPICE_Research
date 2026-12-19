@@ -3,19 +3,26 @@
 //! current leaving each terminal and the two shot noises out:
 //! `I_F = is * (exp(vbe / vt) - 1)`, `I_R = is * (exp(vbc / vt) - 1)`,
 //! `I_C = I_F - I_R * (1 + 1/br)`, `I_B = I_F / bf + I_R / br`,
-//! `I_E = I_C + I_B`. The exponential is not limited here: keeping Newton
-//! away from its overflow is the host's junction limiting.
+//! `I_E = I_C + I_B`. The exponential is not limited in `eval`: Newton is
+//! kept away from its overflow by `limit`, ngspice's junction limiting of
+//! both junction voltages against the point the device was last evaluated
+//! at, which the host calls between iterations.
 //! Cites: circuit-sim-by-hand `00-shared-example.md` section 2 (EM1);
-//! `scripts/models.py`, `bjt`.
+//! `scripts/models.py`, `bjt`; ngspice `devsup.c` `DEVpnjlim` and
+//! `bjtload.c` (both junctions limited), through the `spice-engine` skill's
+//! NUMERICS.md and numerics.zig (docs/PROVENANCE.md).
 //!
 //! Contents:
 //! - `pub const name`, `pub const Unknown`, `pub const terminal_count`
 //! - `pub const Model = extern struct`, `pub const Instance = extern struct`
 //! - `pub const jac_rows`, `pub const jac_pattern`
-//! - `pub const noise_generators`
+//! - `pub const noise_generators`, `pub const limit_reads`, `pub const limit_writes`
 //! - `pub inline fn eval(comptime S: type, x: [3]S.V, model: Model, instance: contract.Lanes(Instance, S.V)) contract.Rows(@This(), S)`
 //! - `pub inline fn noise(comptime S: type, x: [3]S.V, model: Model, instance: contract.Lanes(Instance, S.V)) [2]S.V`
+//! - `pub inline fn limit(comptime F: type, x: [3]F.V, previous: [3]F.V, model: Model, instance: contract.Lanes(Instance, F.V)) Limited(F)`
 
+const std = @import("std");
+const math = @import("exec").math;
 const contract = @import("../contract.zig");
 const physics = @import("../physics.zig");
 
@@ -55,6 +62,11 @@ pub const noise_generators = [_]contract.NoiseGenerator(Unknown){
     .{ .name = "shot_b", .row = .b, .return_row = .e },
 };
 
+/// Limiting reads both junctions, so all three terminals.
+pub const limit_reads = terminals;
+/// Limiting keeps the base and moves the collector and the emitter.
+pub const limit_writes = contract.mask(Unknown, .{ .c, .e });
+
 const terminals = contract.mask(Unknown, .{ .c, .b, .e });
 
 /// The current entering the collector and the base and leaving the
@@ -85,6 +97,31 @@ pub inline fn noise(
     return .{ shot * @abs(currents.collector.val()), shot * @abs(currents.base.val()) };
 }
 
+/// The point to evaluate at: `x` with each junction voltage limited by
+/// ngspice's `DEVpnjlim` against the same junction at `previous`, the
+/// point the device was last evaluated at. The base stays; the emitter and
+/// the collector move so that `vbe` and `vbc` take their limited values,
+/// and a terminal whose junction was not limited keeps its own bits. Each
+/// lane is limited on its own; `limited` holds the lanes it changed.
+pub inline fn limit(
+    comptime F: type,
+    x: [3]F.V,
+    previous: [3]F.V,
+    model: Model,
+    instance: contract.Lanes(Instance, F.V),
+) Limited(F) {
+    const vt = F.splat(physics.thermalVoltage(model.temperature));
+    // Nagel's critical voltage, where the junction's curvature radius is smallest.
+    const critical = vt * math.log(vt / (F.splat(std.math.sqrt2) * instance.is));
+    const c, const b, const e = x;
+    const emitter = junction(F, b - e, previous[1] - previous[2], vt, critical);
+    const collector = junction(F, b - c, previous[1] - previous[0], vt, critical);
+    return .{
+        .x = .{ F.select(collector.limited, b - collector.v, c), b, F.select(emitter.limited, b - emitter.v, e) },
+        .limited = F.either(emitter.limited, collector.limited),
+    };
+}
+
 comptime {
     contract.validate(@This());
 }
@@ -110,5 +147,32 @@ inline fn terminalCurrents(
     return .{
         .collector = forward.sub(reverse.scale(1 + 1 / model.br)),
         .base = forward.scale(1 / model.bf).add(reverse.scale(1 / model.br)),
+    };
+}
+
+/// What `limit` returns: the point to evaluate at and the lanes it changed.
+fn Limited(comptime F: type) type {
+    return struct { x: [3]F.V, limited: F.Mask };
+}
+
+/// One junction voltage limited as `DEVpnjlim` limits it, per lane and
+/// without a branch: a forward step past the critical voltage larger than
+/// two thermal voltages is compressed logarithmically, and a reverse step
+/// is floored one volt below the reflection of the previous voltage. The
+/// logarithms of the lanes a select discards may be NaN.
+inline fn junction(comptime F: type, new: F.V, old: F.V, vt: F.V, critical: F.V) struct { v: F.V, limited: F.Mask } {
+    const two = F.splat(2);
+    const forward = F.both(F.cmp(.gt, new, critical), F.cmp(.gt, @abs(new - old), vt + vt));
+    const step = (new - old) / vt;
+    const rising = old + vt * (two + math.log(step - two));
+    const falling = old - vt * (two + math.log(two - step));
+    const from_on = F.select(F.cmp(.gt, step, F.splat(0)), rising, falling);
+    const from_off = vt * math.log(new / vt);
+    const compressed = F.select(F.cmp(.gt, old, F.splat(0)), from_on, from_off);
+    const floor = F.select(F.cmp(.gt, old, F.splat(0)), -old - F.splat(1), two * old - F.splat(1));
+    const floored = F.both(F.cmp(.lt, new, F.splat(0)), F.cmp(.lt, new, floor));
+    return .{
+        .v = F.select(forward, compressed, F.select(floored, floor, new)),
+        .limited = F.either(forward, floored),
     };
 }
