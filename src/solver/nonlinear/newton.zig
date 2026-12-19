@@ -129,6 +129,7 @@ pub fn accept(state: *State, x: []f64, step: []const f64, voltage: []const bool,
     assert(x.len == voltage.len * lane_count);
     assert(step.len == x.len);
     assert(iteration < options.iterations_max);
+    assert(options.reltol > 0);
     const Context = struct { state: *State, x: []f64, step: []const f64, voltage: []const bool, iteration: u16, options: Options };
     const context: Context = .{ .state = state, .x = x, .step = step, .voltage = voltage, .iteration = iteration, .options = options };
     groups.run(pool, width, lane_count, &context, struct {
@@ -181,6 +182,8 @@ pub fn newton_update(
 
 /// The test and the update for lanes `first .. first + F.width`. Returns
 /// the lanes that converged; moves the lanes that are active and did not.
+/// GPU entries call it, so it holds no assertion: a GPU image has no panic
+/// path; `accept` asserts the sizes on the host.
 fn update(
     comptime F: type,
     x: anytype,

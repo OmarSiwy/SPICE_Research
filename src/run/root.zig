@@ -175,6 +175,8 @@ const Spine = struct {
     /// One lane batch: its features and plan, then its analysis on the
     /// technique and linear solver the plan names.
     fn batch(spine: *Spine, view: sched.Batch, lane_outcomes: []sched.Status, worker: u32, whole_pool: ?*exec.Pool) void {
+        assert(view.lanes.len == lane_outcomes.len);
+        assert(view.pattern == sched.PatternId.from(0));
         const kernels_pool = whole_pool orelse &spine.solo[worker];
         const first = view.lanes[0];
         const topology = if (spine.topology) |*built| built else return refuse(spine, view, lane_outcomes, .out_of_memory);
@@ -221,6 +223,8 @@ const Spine = struct {
         const n: usize = spine.session.circuit.unknown_count;
         const lanes = view.lanes.len;
         const table = @field(spine.session.parameters, A.name);
+        assert(lanes == lane_outcomes.len);
+        assert(lanes >= 1);
         const params = try gpa.alloc(A.Params, lanes);
         defer gpa.free(params);
         for (params, view.lanes) |*row, lane| row.* = table[spine.row_queries[lane.index()].params];
@@ -241,6 +245,7 @@ const Spine = struct {
 
     /// Fails every pending lane of the batch and records why.
     fn refuse(spine: *Spine, view: sched.Batch, lane_outcomes: []sched.Status, why: Refusal) void {
+        assert(view.lanes.len == lane_outcomes.len);
         if (why == .out_of_memory) spine.out_of_memory = true;
         for (view.lanes, lane_outcomes) |lane, *outcome| {
             spine.refusals[lane.index()] = why;
@@ -388,10 +393,14 @@ fn names(arena: Allocator, circuit: *const Circuit) Allocator.Error![]const []co
     for (0..circuit.voltage_sources.volts.len) |k| {
         list[circuit.voltage_sources.first_branch.index() + k] = try std.fmt.allocPrint(arena, "i(v{d})", .{k});
     }
+    var named: usize = circuit.nodeCount() + circuit.voltage_sources.volts.len;
     for (circuit.batches, 0..) |batch, batch_index| for (0..batch.internal_count) |internal| for (0..batch.instance_count) |instance| {
         const unknown = batch.internal(@intCast(internal), @intCast(instance));
         list[unknown.index()] = try std.fmt.allocPrint(arena, "i(batch{d}.{d}.{d})", .{ batch_index, instance, internal });
+        named += 1;
     };
+    // Nodes, branches and internal unknowns are every unknown, once.
+    assert(named == list.len);
     return list;
 }
 
@@ -399,11 +408,13 @@ fn names(arena: Allocator, circuit: *const Circuit) Allocator.Error![]const []co
 /// `output` region with the samples' bytes as items.
 fn publish(gpa: Allocator, io: std.Io, ledger: *probe.Ledger, session: Session, results: []const core.Result) output.Session.Error!void {
     if (session.destination.path == null) return;
+    assert(results.len == session.queries.len);
     const scope = probe.begin(io);
     var writer: output.Session = try .init(gpa, session.destination);
     defer writer.deinit();
     var bytes: u64 = 0;
     for (results) |result| {
+        assert(result.data.len == result.npoints * result.varnames.len);
         try writer.publish(io, .{ .title = session.title, .result = result });
         bytes += result.data.len * @sizeOf(f64);
     }
