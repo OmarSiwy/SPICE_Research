@@ -78,6 +78,15 @@ pub const LanePrice = struct {
     host_part_seconds: ?f64,
 };
 
+/// What one thread count costs on the host, as far as rows can say.
+const ThreadCost = struct {
+    /// One pass plus one refactor of one lane, over the kernels with a price.
+    priced: f64,
+    /// The gains of the kernels that have no price: their weight is
+    /// unknown, so they only break a tie between equal priced costs.
+    unpriced_gain: f64,
+};
+
 /// The time at `size` on the line between the two rows that bracket it, or
 /// null when `rows` is empty or `size` lies outside its range.
 /// `rows` is sorted by size, strictly ascending (`machine.flaw`).
@@ -135,16 +144,18 @@ pub fn hostSolve(host: *const Host, features: *const Features) ?f64 {
 
 /// The thread count that makes one pass plus one refactor cheapest on the
 /// host, among 1 and the counts the scaling rows measured, never above the
-/// host's cores. Ties go to fewer threads. With no scaling row for this
+/// host's cores. A kernel with a scaling row and no price (a model with no
+/// time row, a factor with no pair price) cannot be weighed, so it only
+/// breaks ties, towards the larger gain. With no scaling row for this
 /// circuit the answer is one thread, unmeasured.
 pub fn bestThreads(host: *const Host, features: *const Features) Threads {
     var best: Threads = .{ .count = 1, .measured = false };
-    var best_time = passAndFactor(host, features, 1);
+    var best_cost = threadCost(host, features, 1);
     for (features.models) |model| {
         const rows = hostModel(host, model.kernel) orelse continue;
-        for (rows.scaling) |row| considerThreads(host, features, row.threads, &best, &best_time);
+        for (rows.scaling) |row| considerThreads(host, features, row.threads, &best, &best_cost);
     }
-    for (host.factor.scaling) |row| considerThreads(host, features, row.threads, &best, &best_time);
+    for (host.factor.scaling) |row| considerThreads(host, features, row.threads, &best, &best_cost);
     assert(best.count >= 1);
     return best;
 }
@@ -291,27 +302,34 @@ fn cardModel(card: *const Card, kernel: []const u8) ?*const machine.CardModel {
     return null;
 }
 
-/// One pass plus one refactor of one lane on the host, over what is priced.
-fn passAndFactor(host: *const Host, features: *const Features, threads: u32) f64 {
-    var total: f64 = hostFactor(host, features, threads) orelse 0;
+fn threadCost(host: *const Host, features: *const Features, threads: u32) ThreadCost {
+    var total: ThreadCost = .{ .priced = 0, .unpriced_gain = 0 };
+    if (features.factor_pairs > 0) {
+        if (hostFactor(host, features, threads)) |factor| total.priced += factor else total.unpriced_gain += threadGain(host.factor.scaling, threads);
+    }
     for (features.models) |model| {
         const rows = hostModel(host, model.kernel) orelse continue;
-        const one_thread = interpolate(rows.evaluate, model.instances) orelse continue;
-        total += one_thread / threadGain(rows.scaling, threads);
+        const gain = threadGain(rows.scaling, threads);
+        if (interpolate(rows.evaluate, model.instances)) |one_thread| total.priced += one_thread / gain else total.unpriced_gain += gain;
     }
+    assert(total.priced >= 0);
     return total;
 }
 
 /// Takes `threads` as the best count when the host has that many cores and
-/// it is strictly cheaper, or as cheap with fewer threads.
-fn considerThreads(host: *const Host, features: *const Features, threads: u32, best: *Threads, best_time: *f64) void {
+/// it is cheaper: less priced time, or as much with more gain on the models
+/// no time row weighs. A full tie keeps the smaller count.
+fn considerThreads(host: *const Host, features: *const Features, threads: u32, best: *Threads, best_cost: *ThreadCost) void {
     if (host.cores) |cores| if (threads > cores.value) return;
-    const time = passAndFactor(host, features, threads);
+    const candidate = threadCost(host, features, threads);
     best.measured = true;
-    if (time > best_time.*) return;
-    if (time == best_time.* and threads >= best.count) return;
+    if (candidate.priced > best_cost.priced) return;
+    if (candidate.priced == best_cost.priced) {
+        if (candidate.unpriced_gain < best_cost.unpriced_gain) return;
+        if (candidate.unpriced_gain == best_cost.unpriced_gain and threads >= best.count) return;
+    }
     best.count = threads;
-    best_time.* = time;
+    best_cost.* = candidate;
 }
 
 fn toFloat(count: u64) f64 {
@@ -406,6 +424,21 @@ test bestThreads {
     try std.testing.expectEqual(Threads{ .count = 1, .measured = true }, bestThreads(&host_fixture, &cheap_only));
     const bare: Host = .{ .name = "bare" };
     try std.testing.expectEqual(Threads{ .count = 1, .measured = false }, bestThreads(&bare, &features_fixture));
+
+    // A model with a gain and no time row has no weight; it still breaks the tie.
+    const gain_only: Host = .{ .name = "gain only", .models = &.{
+        .{ .kernel = "heavy", .scaling = &.{.{ .threads = 8, .gain = 3.3, .evidence = .espice_measured }} },
+    } };
+    try std.testing.expectEqual(Threads{ .count = 8, .measured = true }, bestThreads(&gain_only, &features_fixture));
+
+    // So does a factor with a gain and no pair price, but only when there is a factor.
+    const factor_gain_only: Host = .{ .name = "factor gain only", .factor = .{
+        .scaling = &.{.{ .threads = 4, .gain = 3, .evidence = .measured }},
+    } };
+    try std.testing.expectEqual(Threads{ .count = 4, .measured = true }, bestThreads(&factor_gain_only, &features_fixture));
+    var no_factor = features_fixture;
+    no_factor.factor_pairs = 0;
+    try std.testing.expectEqual(Threads{ .count = 1, .measured = true }, bestThreads(&factor_gain_only, &no_factor));
 }
 
 test bindingWidth {

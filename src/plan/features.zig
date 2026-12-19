@@ -10,7 +10,7 @@
 //! Contents:
 //! - `pub const Family = enum(u8)`: the lane family of a query.
 //! - `pub const Hints = struct`: what the caller knows about the circuit's behaviour.
-//! - `pub const ModelCount = struct`: the instances of one device model.
+//! - `pub const ModelCount = struct`: one device batch.
 //! - `pub const Features = struct`: the planner's whole view of a problem.
 //!     - `pub fn passes(features: Features) u64`
 //!     - `pub fn refactors(features: Features) u64`
@@ -47,11 +47,13 @@ pub const Hints = struct {
     oscillatory: bool = false,
 };
 
-/// The instances of one device model in the circuit: one batch dimension.
+/// One device batch of the circuit: the instances that share a kernel and a
+/// model card. It is one batch dimension of an evaluation pass.
 pub const ModelCount = struct {
-    /// The model's kernel name, the key of its rows in a machine file.
+    /// The model's kernel name, the key of its rows in a machine file. Two
+    /// batches may name the same kernel (an n-channel and a p-channel card).
     kernel: []const u8,
-    /// Instances of the model, at least 1.
+    /// Instances in the batch, at least 1.
     instances: u32,
 };
 
@@ -101,7 +103,7 @@ pub const Features = struct {
     /// The share of F in wide fronts, once known.
     wide_front_share: ?f64 = null,
 
-    /// One entry per device model, in any order.
+    /// One entry per device batch, in any order.
     models: []const ModelCount = &.{},
     /// Bytes that cross the bus per evaluation pass when device evaluation
     /// runs on a card and the factor stays on the host.
