@@ -153,6 +153,10 @@ pub fn blockOf(worker: u32, active: u32, chunk_count: u32) Block {
     return .{ .first = @intCast(first), .end = @intCast(end) };
 }
 
+comptime {
+    assert(@sizeOf(Block) == 8);
+}
+
 // ---- private ----
 
 /// The life of helper `worker`: sleep until the generation moves, run this

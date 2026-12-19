@@ -53,7 +53,7 @@ cases.
 | `core` | `src/core/root.zig` | std | handles, tables, the pattern and slot map, the lane family, accuracy, precision roles, requirement codes, lever classes, query rows; the result boundary | real (result boundary reserved) |
 | `probe` | `src/probe/root.zig` | `core` | the region enum, the ledger, the scope | real |
 | `exec` | `src/exec/root.zig` | `core`, `gompute` | backends, the thread pool, the kernel run, typed launches, device columns, the device vocabulary, `math` | real (GPU run path compiled, never run on a card) |
-| `kernel` | `src/kernel/root.zig` | `core`, `exec` | element functions and their GPU entries | one sample (`diode`) |
+| `kernel` | `src/kernel/root.zig` | `core`, `exec` | element functions and their GPU entries | one sample (`exponential`) |
 | `registry` | `src/registry/root.zig` | `core`, `probe` | the contracts of globbed files | real |
 | `analyses`, `techniques`, `cases` | generated | `registry`, one module per globbed file | the tag enum, the entry table, `Module(tag)` | real, zero files today |
 | `circuit_core` | `src/root.zig` | all of the above except `cases` | re-exports | real |
@@ -182,9 +182,9 @@ A kernel is one file in `src/kernel/` (or a model file in `src/device/`)
 whose namespace declares:
 
 ```zig
-pub const name = "diode_current";                     // the GPU entry's exported name, unique
+pub const name = "sample_exponential";                // the GPU entry's exported name, unique
 pub const Scalar = f64;                               // the kernel's precision
-pub const Params = extern struct { ... };             // by value, plain, every field Scalar or an integer
+pub const Params = extern struct { ... };             // by value; every field a float or an integer
 pub const input_count = 2;                            // columns read
 pub const output_count = 1;                           // columns written
 pub inline fn body(comptime F: type, in: [input_count]F.V, params: Params) [output_count]F.V
@@ -200,12 +200,19 @@ pub fn entry(<input_count> exec.device.Global(Scalar), <output_count> exec.devic
   of the declaration above; `exec.Launch` checks that at compile time and
   names the kernel and the parameter on a mismatch.
 - `src/kernel/root.zig` lists the kernel and exports its entry. That root is
-  compiled once for the host and once per GPU target.
+  compiled once for the host and once per GPU target. In a GPU compilation
+  it gets the imports of the `kernel` entry of `build/modules.zon`, and what
+  those import in turn, each built for the GPU target. So every GPU entry is
+  exported from the kernel root, and a module it reaches must compile for a
+  GPU: no threads, no allocation and no file access in anything an entry
+  calls. A second kernel root (Gompute compiles each root on its own, which
+  matters for a generated model the size of BSIM4) is one more `KernelRoot`
+  in `addKernelImages`; none exists today.
 
 Call sites, the same on both backends:
 
 ```zig
-exec.map(kernel.diode, &pool, width, .{ .inputs = .{ v, is }, .outputs = .{out}, .params = p });
+exec.map(kernel.exponential, &pool, width, .{ .inputs = .{ v, is }, .outputs = .{out}, .params = p });
 try launch.run(.{ .inputs = .{ &dv, &dis }, .outputs = .{&dout}, .params = p });
 ```
 

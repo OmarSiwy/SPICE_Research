@@ -180,8 +180,9 @@ fn gomputeBackend(comptime backend: Backend) g.Backend {
     };
 }
 
-/// Fails the build unless `K.entry` takes exactly the flattening of `K`'s
-/// declaration, naming the kernel and the first parameter that differs.
+/// Fails the build unless every field of `K.Params` is a float or an integer
+/// and `K.entry` takes exactly the flattening of `K`'s declaration, naming
+/// the kernel and the first parameter that differs.
 fn checkEntry(comptime K: type) void {
     const params = @typeInfo(K.Params).@"struct";
     const column_count = K.input_count + K.output_count;
@@ -192,6 +193,11 @@ fn checkEntry(comptime K: type) void {
             "({d} input columns, {d} output columns, the count, {d} parameters)",
         .{ K.name, actual.len, expected_len, K.input_count, K.output_count, params.field_names.len },
     ));
+    for (params.field_names, params.field_types) |field, Field| switch (@typeInfo(Field)) {
+        .float, .int => {},
+        else => @compileError("kernel '" ++ K.name ++ "': parameter '" ++ field ++ "' is " ++ @typeName(Field) ++
+            ", and a kernel parameter is a float or an integer passed by value"),
+    };
     for (actual, 0..) |Actual, position| {
         const Expected = if (position < column_count)
             device.Global(K.Scalar)

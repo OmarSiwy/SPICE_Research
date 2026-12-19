@@ -193,8 +193,10 @@ fn addKernelImages(context: *Context, cuda_arch: []const u8, hip_arch: []const u
     return .{ .dependency = dependency, .gompute = kernels.gompute, .artifacts = kernels.kernels, .ptx = ptx.root_source_file.? };
 }
 
-/// The imports of the kernel root in a GPU compilation: `core` and `exec`
-/// built for that target, with `exec` wired to Gompute's device module.
+/// The imports of the kernel root in a GPU compilation: what the `kernel`
+/// entry of the graph imports, and what those import in turn, each built for
+/// that GPU target, with `gompute` resolved to Gompute's device module. A
+/// module the kernel root reaches must therefore compile for a GPU.
 fn deviceImports(
     b: *std.Build,
     target: std.Build.ResolvedTarget,
@@ -202,14 +204,47 @@ fn deviceImports(
     dependency_pointer: ?*anyopaque,
 ) []const Module.Import {
     const dependency: *std.Build.Dependency = @ptrCast(@alignCast(dependency_pointer.?));
-    const core = b.createModule(.{ .root_source_file = b.path("src/core/root.zig"), .target = target, .optimize = optimize });
-    const exec = b.createModule(.{ .root_source_file = b.path("src/exec/root.zig"), .target = target, .optimize = optimize });
-    exec.addImport("core", core);
-    exec.addImport("gompute", dependency.module("gompute_device"));
-    return b.allocator.dupe(Module.Import, &.{
-        .{ .name = "core", .module = core },
-        .{ .name = "exec", .module = exec },
-    }) catch @panic("OOM");
+    var made: std.StringArrayHashMapUnmanaged(*Module) = .empty;
+    made.put(b.allocator, "gompute", dependency.module("gompute_device")) catch @panic("OOM");
+    return deviceClosure(b, target, optimize, &made, sourceSpec("kernel").imports);
+}
+
+/// Resolves `imports` for a GPU target, creating each source module once and
+/// its own imports first. Recursion ends because the graph is acyclic.
+fn deviceClosure(
+    b: *std.Build,
+    target: std.Build.ResolvedTarget,
+    optimize: std.lang.Optimize,
+    made: *std.StringArrayHashMapUnmanaged(*Module),
+    imports: []const []const u8,
+) []const Module.Import {
+    const resolved = b.allocator.alloc(Module.Import, imports.len) catch @panic("OOM");
+    for (resolved, imports) |*out, import| {
+        const split = std.mem.findScalar(u8, import, '=');
+        const name = if (split) |at| import[at + 1 ..] else import;
+        const module = made.get(name) orelse create: {
+            const spec = sourceSpec(name);
+            const module = b.createModule(.{
+                .root_source_file = b.path(spec.path.?),
+                .target = target,
+                .optimize = optimize,
+                .imports = deviceClosure(b, target, optimize, made, spec.imports),
+            });
+            made.put(b.allocator, name, module) catch @panic("OOM");
+            break :create module;
+        };
+        out.* = .{ .name = if (split) |at| import[0..at] else import, .module = module };
+    }
+    return resolved;
+}
+
+/// The source module named `name` in the graph.
+/// Panics when there is none: a GPU compilation cannot import a registry or a build option.
+fn sourceSpec(name: []const u8) Spec {
+    for (graph.modules) |spec| {
+        if (spec.path != null and std.mem.eql(u8, spec.name, name)) return spec;
+    }
+    std.debug.panic("the kernel root reaches '{s}', which is no source module of build/modules.zon", .{name});
 }
 
 fn probeOptions(b: *std.Build, enabled: bool) *Module {
