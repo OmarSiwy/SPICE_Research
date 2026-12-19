@@ -131,6 +131,20 @@ the way `boundary.zig` is handed to the output builder.
 "no environment variable chooses"), and every kernel declares a GPU entry
 (brief 6.11, "nothing is CPU-only").
 
+**F19. The build graph is a data file.**
+`build/modules.zon` lists the modules, the suites and the compile-fail
+cases; `build.zig` reads it with a typed `@import`. Several builders add
+modules at once, and one shared table they append to has a change radius of
+zero in `build.zig`. Alternative: a spec array inside `build.zig`, which
+every builder would have to edit.
+
+**F20. Each codegen pair's verdict is pinned.**
+`tools/asm_probe.py` (copied unchanged from the owner's skills) reports
+NEGATIVE when the abstraction's side has more instructions but some packed
+ones; a deliberate residue passed that way. `build.zig` therefore expects
+the exact verdict of each pair (FOLDED or IDENTICAL today). A compiler
+upgrade that moves a verdict fails the test step until someone looks.
+
 ## Toolchain notes (the `dod/zig` skill against Zig 0.17.1)
 
 - The skill in this checkout is written for 0.17.0 and every idiom used here

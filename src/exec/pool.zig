@@ -24,9 +24,9 @@ const Allocator = std.mem.Allocator;
 /// A contiguous range of chunks, `first` up to but not including `end`.
 pub const Block = struct { first: u32, end: u32 };
 
-/// A fixed set of workers. The calling thread is worker 0; the others are
-/// threads parked between runs. One run at a time: `run` is not reentrant
-/// and must always be called from the thread that called `init`.
+/// A fixed set of workers. The thread that calls `run` is worker 0; the
+/// others are threads parked between runs. One run at a time: `run` is not
+/// reentrant and two threads must not call it on one pool at once.
 pub const Pool = struct {
     io: std.Io,
     /// The helper threads, workers 1 and up.

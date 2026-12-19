@@ -41,9 +41,12 @@ and the contract exist, the body is another builder's).
 
 ## 2. Module map
 
-Each row is one `build.zig` module, imported by name. A module may import
-only the modules listed for it; `build.zig` lists modules leaves first and
-panics on an import of a module below.
+Each row is one build module, imported by name. The graph is data:
+`build/modules.zon` lists every module leaves first, with the modules it may
+import, and `build.zig` panics on an import of an entry listed below the
+importer. **Adding a module is one entry in that file; `build.zig` is not
+edited.** The same file lists the suites under `tests/` and the compile-fail
+cases.
 
 | Module | Root | May import | Owns | Status |
 |---|---|---|---|---|
@@ -54,6 +57,7 @@ panics on an import of a module below.
 | `registry` | `src/registry/root.zig` | `core`, `probe` | the contracts of globbed files | real |
 | `analyses`, `techniques`, `cases` | generated | `registry`, one module per globbed file | the tag enum, the entry table, `Module(tag)` | real, zero files today |
 | `circuit_core` | `src/root.zig` | all of the above except `cases` | re-exports | real |
+| `probe_on`, `probe_off` | `src/probe/root.zig` | `core` | the probe compiled in and compiled out whatever `-Dprobe` says, for tests; imported as `probe=probe_on` | real |
 
 Rules:
 
@@ -64,9 +68,13 @@ Rules:
   `kernel` do not import `probe`.
 - A globbed file (`src/analysis/*.zig`, `src/technique/*.zig`, `bench/*.zig`)
   is its own module and imports other modules by name, never by path.
-- Later modules (`device`, `technique` support, `solver`, `sched`, `plan`,
-  `estimate`, `events`, `output`) are added to `module_specs` in `build.zig`
-  by a request in `docs/REQUESTS.md`; each takes one line.
+- Later modules (`device`, `solver`, `sched`, `plan`, `estimate`, `events`,
+  `output`) are one entry each in `build/modules.zon`, placed below
+  everything they import. A module that analyses or techniques import goes
+  above the `techniques` entry and is added to the `imports` of the two
+  registries; a module that imports a registry (`sched`, `plan`) goes below
+  it. An import written `alias=module` imports `module` under the name
+  `alias`.
 
 ## 3. The spine of one query
 
@@ -102,7 +110,9 @@ probe.end(scope, io, &ledger, worker, query, .evaluate, instance_count);
 ```
 
 With the probe off, `Scope` and `Ledger` are zero-sized and both calls
-compile to nothing (`tests/codegen.zig`, pair `gen_probe_off`).
+compile to nothing (`tests/codegen.zig`, pair `gen_probe_off`, verdict
+FOLDED: the compiler merges the wrapped loop and the bare loop into one
+symbol).
 
 ## 4. Hot tables
 
@@ -148,16 +158,21 @@ writes that arithmetic.
 
 **The lane family.** `core.lanes.Lanes(T, W)` is the type a kernel body is
 generic over. `T` is `f32` or `f64` (the kernel's precision); `W` is the SIMD
-width. `F.V` is `T` at `W == 1` and `@Vector(W, T)` otherwise; `F.Mask` is
-`bool` or a `W`-bit integer. The surface: `splat`, `select`, `cmp`, `any`,
-`all`, `both`, `either`, `not`, `lane`, `each`, `load`, `store`, `none`,
-`every`. Nothing in it reduces across lanes, so no decision couples them.
-The width-1 instantiation is the scalar oracle of every wider one, bitwise.
+width. `F.Scalar` is `T`; `F.V` is `T` at `W == 1` and `@Vector(W, T)`
+otherwise; `F.Mask` is `bool` or a `W`-bit integer. The surface: `splat`,
+`select`, `cmp`, `any`, `all`, `both`, `either`, `not`, `lane`, `each`,
+`load`, `store`, `none`, `every`. Nothing in it reduces across lanes, so no
+decision couples them. The width-1 instantiation is the scalar oracle of
+every wider one, bitwise. That the wider one is SIMD is checked in the build:
+the width-4 instantiation of the sample body must hold a packed 256-bit
+divide (`tests/codegen.zig`, `wide_body`).
 
 **Precision roles.** `core.precision.Role` is `answer`, `preconditioner` or
 `estimator_level`. An answer is always `f64`; the other two are `f32` or
-`f64`, chosen by the plan per kernel. `core.precision.assertAllowed` makes a
-narrow answer a compile error.
+`f64`, chosen by the plan per kernel. A kernel that fixes its `Scalar`
+writes `comptime assert(core.precision.allowed(role, precision))`, so a
+narrow answer does not compile; the planner calls the same function at plan
+time.
 
 ## 6. Contracts
 
@@ -260,8 +275,8 @@ A linear solver is a type that declares:
 ```zig
 pub const provides: core.requirements.Set;   // R5 adjoint, R6 complex, R9 matrix-free, as it has them
 pub const lever: core.LeverClass;            // against frozen-pattern replay
-pub fn apply(op, comptime F: type, x: []const F.T, y: []F.T) void          // y = A x
-pub fn applyInverse(op, comptime F: type, b: []const F.T, x: []F.T) F.Mask // x = M^-1 b; set lanes failed
+pub fn apply(op, comptime F: type, x: []const F.Scalar, y: []F.Scalar) void          // y = A x
+pub fn applyInverse(op, comptime F: type, b: []const F.Scalar, x: []F.Scalar) F.Mask // x = M^-1 b; set lanes failed
 pub fn estimate(op) struct { condition: f64, growth: f64 }
 ```
 
@@ -300,23 +315,34 @@ File names the foundation avoids in `src/core/` so the port cannot collide:
 
 ## 8. Registries
 
-`build.zig` calls `build/registry.zig` once per globbed directory. It lists
-the directory, calls `b.dependOnDirectoryContents` (without it Zig 0.17
-caches the configure phase and silently ignores a new file), sorts the
-names, and generates one module:
+`build.zig` calls `build/registry.zig` once per entry of
+`build/modules.zon` that has a `glob`. It lists the directory, calls
+`b.dependOnDirectoryContents` (without it Zig 0.17 caches the configure
+phase and silently ignores a new file), sorts the names, and generates one
+module:
 
 ```zig
 pub const Tag = enum(u16) { ... };                 // one tag per file, sorted by name
-pub const entries = [_]contract.Entry{ ... };      // contract.entry(file, path), in tag order
+pub const Entry = contract.Entry(Linked);          // the contract's row type
+pub const entries = [_]Entry{ ... };               // contract.entry(file, path, Linked), in tag order
 pub fn Module(comptime tag: Tag) type              // the file's namespace
 ```
+
+`Linked` is the `Tag` of the registry an entry names in `linked`: analyses
+resolve `default_technique` against `techniques.Tag`, cases resolve
+`analysis` against `analyses.Tag`, and a literal that names no file fails
+the build. With no file in the directory `Tag` is `enum(noreturn) {}`, which
+is what Zig requires of an empty enum, and `entries` is empty.
 
 Dispatch is one exhaustive switch per batch in the caller:
 `switch (tag) { inline else => |t| analyses.Module(t).run(...) }`.
 
 Adding an analysis, a technique or a bench case is one new file. Proof:
 `tests/registry/pickup.py` (a nested build that adds a file and compares the
-name lists) and the compile-fail cases under `tests/registry/`.
+name lists; it fails when `dependOnDirectoryContents` is removed), the name
+lists in `tests/registry/lists.zig`, and three fixture directories under
+`tests/registry/` that must each fail to compile with the message naming
+the file at fault.
 
 No placeholder file exists in any globbed directory: the build accepts zero
 files, and each directory is kept in git by a `.gitkeep`.
@@ -326,7 +352,7 @@ files, and each directory is kept in git by a `.gitkeep`.
 | Command | Does |
 |---|---|
 | `zig build` | compiles every module and emits the kernel images (PTX for `sm_75`, HSACO for `gfx1100`) |
-| `zig build test` | unit tests per module, suites in `tests/`, compile-fail cases, the PTX check, the codegen probe, the registry pickup test |
+| `zig build test` | unit tests per module, suites in `tests/`, compile-fail cases, death cases of the assertions (`tests/asserts.zig`), the PTX check, the codegen probe with each pair's verdict pinned, the registry pickup test |
 | `zig build check` | type-checks every test root without emitting or running |
 | `zig build bench` | runs `tools/bench.zig`, which lists the registered cases (zero today); `-Dcase=<name>` selects one |
 
@@ -337,11 +363,11 @@ Options: `-Dprobe` (compile the ledger in), `-Dcase=<name>`,
 
 | Seam | Axis | Second case today | Rung | Proof |
 |---|---|---|---|---|
-| lane family `F` | SIMD width and precision | widths 1, 2, 4, 8; `f32` and `f64` | 5 comptime | `gen_lanes_*` pairs; bitwise test against width 1 |
-| handle kind | which table a `u32` indexes | unknown, slot, cell, query | 5 comptime | `gen_handle_index` pair |
+| lane family `F` | SIMD width and precision | widths 1, 2, 4, 8; `f32` and `f64` | 5 comptime | `gen_lanes_select` FOLDED, `gen_lane_index` IDENTICAL; bitwise test against width 1 |
+| handle kind | which table a `u32` indexes | unknown, slot, cell, query | 5 comptime | `gen_handle_index` IDENTICAL |
 | `exec.Width` | width chosen per kernel by the machine file | four widths | 4 closed enum, one switch per batch | `exec/run.zig` |
 | backend | where a kernel runs | CPU, CUDA, HIP | 4 closed enum; `exec.map` and `exec.Launch` are the two concrete paths | `tests/kernels.zig`, PTX check |
-| probe on or off | whether regions are recorded | on, off | 5 comptime existence (`void`-sized types) | `gen_probe_off` pair, `tests/probe_off.zig` |
+| probe on or off | whether regions are recorded | on, off | 5 comptime existence (zero-sized types) | `gen_probe_off` FOLDED, `tests/probe_off.zig` |
 | registry | which files exist | three directories | generated enum plus `inline else` | compile-fail cases |
 | pool task | the function a run executes | every kernel | 7 function pointer, one call per worker per run | `exec/pool.zig` |
 
@@ -350,18 +376,46 @@ Change drills (from the brief's own list of likely changes):
 | Change | Edits | Existing bodies edited |
 |---|---|---|
 | Add an analysis | one file in `src/analysis/` | 0 |
+| Add a module | one entry in `build/modules.zon` | 0 |
 | Add a region | one tag in `probe/region.zig`; the compiler lists every exhaustive switch | the switch sites |
-| Upgrade Gompute | files in `src/exec/`, `vendor/gompute`, `build.zig` kernel emission | 0 outside `src/exec/` |
+| Upgrade Gompute | files in `src/exec/`, `vendor/gompute`, `addKernelImages` in `build.zig` | 0 outside `src/exec/` and that function |
 | Add a lane width | one tag in `exec.Width` | 0 |
 
-## 11. Known gaps
+## 11. What the foundation's tests prove
+
+Every test names its oracle in a comment. Each row below was seen red
+against a deliberate break of the code it guards.
+
+| Claim | Test | Oracle |
+|---|---|---|
+| A wide kernel equals scalar | `tests/kernels.zig`, "every width equals the width-1 instantiation" (all lengths 0 to 29, four offsets, NaN, infinities, zeros, a subnormal, huge values) and "across chunk boundaries" | the width-1 instantiation, bitwise |
+| 1 thread and N threads give the same bytes | `tests/kernels.zig`, "one thread and N threads" | the run on a pool of one |
+| A lane does not leak | `tests/kernels.zig`, "a lane does not leak" (a NaN lane and an infinite lane) | each lane run alone at width 1 |
+| The wide body is SIMD | `tests/codegen.zig`, `wide_body` | a packed 256-bit divide in the emitted assembly |
+| The pool runs each chunk once, on contiguous blocks | `src/exec/pool.zig` | a visit count and the worker recorded per chunk |
+| Ledger counts do not depend on threads | `tests/probe_counts.zig` | a serial tally into plain arrays |
+| The probe off costs nothing | `tests/probe_off.zig`; `gen_probe_off` | zero-sized types, a failing allocator, FOLDED assembly |
+| Handles and tables assert | `tests/asserts.zig`, three death cases and a control | the process aborts with "reached unreachable code" |
+| Pull assembly through the slot map is right | `src/core/pattern.zig` | a hand-worked pattern; push assembly into a dense matrix, bitwise |
+| A non-conforming file fails with the intended message | `build/modules.zon`, `compile_fail` (three registry cases) | the exact message |
+| A new file is picked up | `tests/registry/pickup.py` | the list of files on disk |
+| A wrong launch argument, a wrong entry, an unmet requirement do not compile | `tests/compile_fail/` | the exact message |
+| The kernel is emitted for the GPU without a card | the PTX check in `build.zig` | the entry name, the target and an `f64` divide in the PTX |
+
+## 12. Known gaps
 
 - No GPU has run the emitted kernels. `exec.Launch` compiles, its argument
   checks are tested, and the PTX is checked for the entry, but the bitwise
   oracle against the host needs a card (`tests/kernels.zig`, the test named
-  `gpu oracle`, runs it wherever a CUDA device opens).
+  `gpu oracle`, runs it wherever a CUDA device opens). The HSACO is built and
+  never inspected. No backend has passed its oracle, so a planner must not
+  auto-place on one.
 - `zig build bench` lists cases and runs none; the bench builder owns the
   runner body (`tools/bench.zig`) and the report.
 - Function signatures of analysis, technique and bench files are checked for
-  presence only (6.4).
+  presence and kind only (sections 6.2 to 6.4).
 - The result boundary is reserved, not present (section 7).
+- The pool parks on a futex with no spin (DECISIONS F5); no timing of it
+  exists yet. The bench's `schedule` and `launch_sync` regions are where its
+  cost will show.
+- Gompute is vendored, not fetched by URL (DECISIONS F1).

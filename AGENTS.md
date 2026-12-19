@@ -103,7 +103,10 @@ governs.
   `src/analysis/`, `src/technique/` or `bench/`. `build.zig` globs the
   directory; nothing else is edited. The contract each file meets is in
   `src/registry/`.
-- Anything you need from another owner's directory is a line in
+- A module, a suite under `tests/` or a compile-fail case is one entry in
+  `build/modules.zon`, placed below everything it imports. `build.zig` is
+  not edited for it.
+- Anything else you need from another owner's directory is a line in
   `docs/REQUESTS.md`, never an edit to their file.
 - Every borrow from ESpice, VerA, Gompute or the research scripts is a row in
   `docs/PROVENANCE.md`.
