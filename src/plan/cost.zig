@@ -99,7 +99,10 @@ pub fn interpolate(rows: []const TimeRow, size: u64) ?f64 {
         if (size > upper.size) continue;
         const along: f64 = @floatFromInt(size - lower.size);
         const span: f64 = @floatFromInt(upper.size - lower.size);
-        return lower.microseconds + (upper.microseconds - lower.microseconds) * (along / span);
+        const time = lower.microseconds + (upper.microseconds - lower.microseconds) * (along / span);
+        assert(time >= @min(lower.microseconds, upper.microseconds));
+        assert(time <= @max(lower.microseconds, upper.microseconds));
+        return time;
     }
     return null;
 }
@@ -108,7 +111,10 @@ pub fn interpolate(rows: []const TimeRow, size: u64) ?f64 {
 /// a gain nobody measured is not assumed.
 pub fn threadGain(rows: []const ScalingRow, threads: u32) f64 {
     assert(threads >= 1);
-    for (rows) |row| if (row.threads == threads) return row.gain;
+    for (rows) |row| if (row.threads == threads) {
+        assert(row.gain > 0);
+        return row.gain;
+    };
     return 1;
 }
 
@@ -129,8 +135,11 @@ pub fn hostEvaluate(host: *const Host, features: *const Features, threads: u32) 
 /// Null when the host's pair price is unknown.
 pub fn hostFactor(host: *const Host, features: *const Features, threads: u32) ?f64 {
     const price = host.factor.nanoseconds_per_pair orelse return null;
+    assert(price.value > 0);
     const pairs: f64 = @floatFromInt(features.factor_pairs);
-    return pairs * price.value * 1e-3 / threadGain(host.factor.scaling, threads);
+    const time = pairs * price.value * 1e-3 / threadGain(host.factor.scaling, threads);
+    assert(time >= 0);
+    return time;
 }
 
 /// Host microseconds of the forward and backward solve of one right-hand
@@ -138,6 +147,7 @@ pub fn hostFactor(host: *const Host, features: *const Features, threads: u32) ?f
 /// that price is unknown.
 pub fn hostSolve(host: *const Host, features: *const Features) ?f64 {
     const price = host.factor.nanoseconds_per_pair orelse return null;
+    assert(price.value > 0);
     const pairs: f64 = @floatFromInt(features.factor_nonzeros);
     return pairs * price.value * 1e-3;
 }
@@ -279,6 +289,7 @@ pub fn lanePrice(card: *const Card, family: Family, lanes: u32) ?LanePrice {
         };
         const below = lower orelse return null;
         assert(below.lanes < lanes);
+        assert(lanes < upper.lanes);
         const along = toFloat(lanes - below.lanes) / toFloat(upper.lanes - below.lanes);
         const host_part: ?f64 = if (below.host_part_seconds) |low| (if (upper.host_part_seconds) |high| low + along * (high - low) else null) else null;
         return .{
@@ -320,6 +331,8 @@ fn threadCost(host: *const Host, features: *const Features, threads: u32) Thread
 /// it is cheaper: less priced time, or as much with more gain on the models
 /// no time row weighs. A full tie keeps the smaller count.
 fn considerThreads(host: *const Host, features: *const Features, threads: u32, best: *Threads, best_cost: *ThreadCost) void {
+    assert(threads >= 1);
+    assert(best.count >= 1);
     if (host.cores) |cores| if (threads > cores.value) return;
     const candidate = threadCost(host, features, threads);
     best.measured = true;

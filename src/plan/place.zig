@@ -302,7 +302,8 @@ fn locate(at: *Field, what: planning.Combination, machine: *const Machine, featu
 }
 
 /// The nanoseconds of every region a row of the machine file prices, for
-/// the placement `where`; null for every other region.
+/// the placement `where`; null for every other region. A lane batch priced
+/// by measured lane rows gets none: those rows time the batch whole.
 fn estimate(where: planning.Placement, machine: *const Machine, features: *const Features) [probe.region_count]?f64 {
     const host = &machine.host;
     const lanes: f64 = @floatFromInt(features.lanes);
@@ -348,6 +349,10 @@ fn estimate(where: planning.Placement, machine: *const Machine, features: *const
 
     var nanoseconds: [probe.region_count]?f64 = undefined;
     for (&nanoseconds, microseconds) |*slot, priced| slot.* = if (priced) |value| value * 1e3 else null;
+    for (nanoseconds) |slot| if (slot) |value| {
+        assert(std.math.isFinite(value));
+        assert(value >= 0);
+    };
     return nanoseconds;
 }
 

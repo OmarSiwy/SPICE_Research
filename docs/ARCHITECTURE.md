@@ -555,7 +555,9 @@ machines against one with no row and no card.
 Every choice carries a `Class` (`exact`, `rounding`, `tolerance`, `mode`,
 `analysis`, `estimator`) and a `Reason`. `estimate_nanoseconds` holds one
 estimate per `probe.Region` for the whole query, null where no row prices
-the region, so the bench can set estimate beside actual per region.
+the region, so the bench can set estimate beside actual per region. A lane
+batch placed by measured lane rows has no estimate per region: those rows
+time the batch whole.
 
 **The accuracy contract** is `Contract { ceiling, proven }`. The planner
 picks a registered item on its own when the features admit it, its class is
