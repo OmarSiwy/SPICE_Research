@@ -115,7 +115,7 @@ B5 and S4 have not been run against any body.
 Registered items without a row: B4 (item 4) is built, its estimator tested
 against plain Monte Carlo; running its first level on a shared nominal
 factor is the operating-point analysis's to build (docs/REQUESTS.md,
-request 15). The host-ceiling gate (item 9) is a rule of `plan.place`,
+request 19). The host-ceiling gate (item 9) is a rule of `plan.place`,
 tested in `tests/placement/`.
 
 Conditions that are not gaps of a body: the GPU oracle compares only where

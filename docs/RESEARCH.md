@@ -36,7 +36,7 @@ of the known-gap table (docs/TESTING.md).
 | 1 | Nested-dissection ordering for thick blocks | exact | `src/solver/linear/nested_dissection.zig` | known gap |
 | 2 | B5 step machine | mode | `src/solver/integrate/step_machine.zig` | known gap; its parts (coefficients, dense output, events, defect ledger) are real |
 | 3 | A6 adjoint sampled noise | analysis | `src/solver/integrate/adjoint_noise.zig` | known gap; the trajectory store (R8) is real |
-| 4 | B4 multilevel Monte Carlo | estimator | `src/estimate/multilevel.zig` | real, tested against plain Monte Carlo; the shared factor is requested (request 15) |
+| 4 | B4 multilevel Monte Carlo | estimator | `src/estimate/multilevel.zig` | real, tested against plain Monte Carlo; the shared factor is requested (request 19) |
 | 5 | N2 torn Krylov | tolerance | `src/solver/linear/torn_krylov.zig` | known gap |
 | 6 | P1 and P2 bit-equal bypass | exact | `src/solver/nonlinear/bypass.zig` | known gap |
 | 7 | P4 wave-order start | mode | `src/solver/nonlinear/wave_order.zig` | known gap |

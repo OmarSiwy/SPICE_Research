@@ -172,6 +172,13 @@ Sources besides those above:
 
 Nothing was taken from VerA or Gompute for the slice.
 
+## The bench
+
+Nothing was borrowed for the bench: its code is new, every case's
+`evidence` cites the build brief or a research report, and
+`src/bench/machine.zon` holds one number of brief 2.2 (ESpice's host LU on
+the reference laptop, 0.4 ns per multiply-add).
+
 ## The registered items and the time loop
 
 | Here | From | How |

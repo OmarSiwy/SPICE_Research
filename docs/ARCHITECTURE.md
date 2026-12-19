@@ -54,21 +54,23 @@ cases.
 | `probe` | `src/probe/root.zig` | `core` | the region enum, the ledger, the scope | real |
 | `exec` | `src/exec/root.zig` | `core`, `gompute` | backends, the thread pool, the kernel run, typed launches, device columns, the device vocabulary, `math` | real (GPU run path compiled, never run on a card) |
 | `device` | `src/device/root.zig` | `core`, `exec` | the device contract and its validation, the scalar family, the five models, typed batches, the staging layout and pull maps (docs/DEVICE_INTERFACE.md) | real |
-| `events` | `src/events/root.zig` | `core` | committed device state (read-only view, commit, discard, snapshot, restore), breakpoints clipped, crossings located on a cubic and decision 6.12, partitions and event records (section 16) | real |
-| `solver` | `src/solver/root.zig` | `core`, `exec`, `events` | the linear operator (`apply`), the lane-batched dense LU, sparse LU and replay as known gaps, Newton's per-lane acceptance; lane kernels with GPU entries; the time-integration purpose (coefficient tables, dense output, defect ledger, trajectory store); the registered items' contracts (section 16) | real (dense LU, the integrators' tables); registered items known gaps |
-| `estimate` | `src/estimate/root.zig` | `core` | point sets with replicates, levels and their allocation, the telescoping combiner, importance weights, the linear surrogate, B4's driver (section 16) | real |
+| `events` | `src/events/root.zig` | `core` | committed device state (read-only view, commit, discard, snapshot, restore), breakpoints clipped, crossings located on a cubic and decision 6.12, partitions and event records (section 17) | real |
+| `solver` | `src/solver/root.zig` | `core`, `exec`, `events` | the linear operator (`apply`), the lane-batched dense LU, sparse LU and replay as known gaps, Newton's per-lane acceptance; lane kernels with GPU entries; the time-integration purpose (coefficient tables, dense output, defect ledger, trajectory store); the registered items' contracts (section 17) | real (dense LU, the integrators' tables); registered items known gaps |
+| `estimate` | `src/estimate/root.zig` | `core` | point sets with replicates, levels and their allocation, the telescoping combiner, importance weights, the linear surrogate, B4's driver (section 17) | real |
 | `kernel` | `src/kernel/root.zig` | `core`, `exec`, `device`, `solver` | element functions and their GPU entries: the sample (`exponential`), the evaluation kernel of each model and mode, `gather`, `reduce`, `limit` (`Limit`, `Shift`), `sum`; exports the solvers' entries | real |
 | `assembly` | `src/device/assembly.zig` | `core`, `probe`, `exec`, `device`, `kernel` | the device stage of the spine: the layout, the stage planes, `evaluate` and `assemble` with their regions | real |
 | `registry` | `src/registry/root.zig` | `core`, `probe`, `exec`, `assembly` | the contracts of globbed files | real |
-| `analyses`, `techniques`, `cases` | generated | `registry`, one module per globbed file | the tag enum, the entry table, `Module(tag)` | real: `op`, `charge_flux_mna`, no case |
-| `circuit_core` | `src/root.zig` | all of the above except `cases` | re-exports | real |
+| `analyses`, `techniques`, `cases` | generated | `registry`, one module per globbed file | the tag enum, the entry table, `Module(tag)` | real: `op`, `charge_flux_mna`, eleven cases |
+| `circuit_core` | `src/root.zig` | all of the above except `circuits`, `cases` | re-exports | real |
+| `circuits` | `src/bench/circuits/root.zig` | `core`, `device` | the bench's circuit generators: chain, ring (bare, RC-wired, slow supply), SRAM-like array, toggling flip-flops, RC ladder and mesh | real |
 | `assembly_on` | `src/device/assembly.zig` | as `assembly`, with `probe=probe_on` | the device stage with the probe compiled in, for `tests/assembly.zig` | real |
 | `probe_on`, `probe_off` | `src/probe/root.zig` | `core` | the probe compiled in and compiled out whatever `-Dprobe` says, for tests; imported as `probe=probe_on` | real |
 | `measure` | `src/output/measure/root.zig` | `core` | `.meas` evaluation over a result | real, ESpice's, unchanged |
 | `output` | `src/output/root.zig` | `core`, `measure` | the writers (raw, CSV, PSF, Touchstone, CITI, SST2, FSDB, print), plots and the session | real, ESpice's, unchanged; no importer yet |
 | `sched` | `src/sched/root.zig` | `core`, `exec` | the request tables (queries, edges), the schedule (waves, lane batches, symbolic steps), the run; section 13 | real |
 | `plan` | `src/plan/root.zig` | `core`, `probe`, `exec` | the machine file, problem features, the registered items and the accuracy contract, the cost model, `place` and the plan; section 14 | real |
-| `run` | `src/run/root.zig` | everything above but `cases` | the spine of a session (section 15) and the features of a lane batch | real |
+| `run` | `src/run/root.zig` | everything above but `circuits`, `cases` | the spine of a session (section 15) and the features of a lane batch | real |
+| `bottleneck` | `src/bench/root.zig` | `core`, `probe`, `exec`, `device`, `registry`, `plan`, `run`, `analyses` | the bench's runner and report, and the machine file it prices against (section 16) | real |
 | `documents` | `docs/documents.zig` | std | docs/TESTING.md embedded, so the known-gap suite's check of it is keyed on its contents | real |
 
 Rules:
@@ -277,20 +279,23 @@ the worker count.
 
 | Declaration | Meaning |
 |---|---|
-| `pub const name: []const u8` | |
+| `pub const name: []const u8` | the file's stem (checked): what `-Dcase` selects and the TSV keys on |
 | `pub const row: []const u8` | the win-table row it stands for |
-| `pub const size: u32` | its size in the row's own unit |
+| `pub const Size: type`, `pub const size: Size` | the case's own size parameters, and the size the bench runs |
+| `pub fn build(gpa: Allocator, size: Size) Allocator.Error!core.circuit.Circuit` | generates the circuit through the public API |
 | `pub const analysis` | an enum literal naming a file in `src/analysis/` |
-| `pub const binding: probe.Region` | the region the research says should bind |
-| `pub fn build` | generates the circuit through the public API |
+| `pub fn points(arena: Allocator, size: Size) Allocator.Error![]const <analysis>.Params` | the queries to run, one per parameter row; the runner checks the row type, naming the file, since the registry cannot see the analyses |
+| `pub const expected_binding: probe.Region` | the region the research says should bind |
+| `pub const evidence: []const u8` | what that rests on, citing the brief or a report |
+| `pub const status: registry.case.Status` | `.runnable`, or `.{ .gap = "<the missing piece>" }` |
 
 For 6.2 to 6.4 the check is `src/registry/`: a missing declaration or one of
 the wrong kind fails the build with
 `<path>: missing declaration \`<signature>\`` or
 `<path>: declaration \`<name>\` has type ..., expected \`<signature>\``.
 Every function's type is fixed in its contract row (shape `.signature`,
-built from the file's own `Params`, `System` and `Planes`), except an
-analysis's `run`, which is generic over the technique, and a case's `build`.
+built from the file's own `Params`, `System`, `Planes` and `Size`), except
+an analysis's `run`, which is generic over the technique.
 
 ### 6.5 Requirements
 
@@ -401,7 +406,8 @@ files, and each directory is kept in git by a `.gitkeep`.
 | `zig build` | compiles every module and emits the kernel images (PTX for `sm_75`, HSACO for `gfx1100`) |
 | `zig build test` | unit tests per module, suites in `tests/`, compile-fail cases, death cases of the assertions (`tests/asserts.zig`), the PTX check, the codegen probe with each pair's verdict pinned, the registry pickup test |
 | `zig build check` | type-checks every test root without emitting or running |
-| `zig build bench` | runs `tools/bench.zig` (the `bench` entry of `build/modules.zon`), which lists the registered cases (zero today); `-Dcase=<name>` selects one |
+| `zig build bench -Dprobe -Doptimize=ReleaseFast` | runs every case of `bench/` through the spine (`tools/bench.zig`, the `bench` entry of `build/modules.zon`): the TSV on standard output, the table that names each case's weakest region on standard error; `-Dcase=<name>` runs one. It refuses a build without the probe or a Debug build (docs/BENCH.md) |
+| `zig build test -Dprobe=true` | the same tests with the probe compiled into every module: `tests/bench.zig` then checks the counts of real cases under 1, 2 and 3 workers (request 17 asks to fold it into `zig build test`) |
 
 Options: `-Dprobe` (compile the ledger in), `-Dcase=<name>`,
 `-Dcuda-arch=<sm_NN>`, `-Dhip-arch=<gfxNNNN>`.
@@ -456,7 +462,7 @@ against a deliberate break of the code it guards.
 | The probe off costs nothing | `tests/probe_off.zig`; `gen_probe_off` | zero-sized types, a failing allocator, FOLDED assembly |
 | Handles and tables assert | `tests/asserts.zig`, three death cases and a control | the process aborts with "reached unreachable code" |
 | Pull assembly through the slot map is right | `src/core/pattern.zig` | a hand-worked pattern; push assembly into a dense matrix, bitwise |
-| A non-conforming file fails with the intended message | `build/modules.zon`, `compile_fail` (three registry cases) | the exact message |
+| A non-conforming file fails with the intended message | `build/modules.zon`, `compile_fail` (the registry cases) | the exact message |
 | A new file is picked up | `tests/registry/pickup.py` | the list of files on disk |
 | A wrong launch argument, a wrong entry, an unmet requirement do not compile | `tests/compile_fail/` | the exact message |
 | The kernel is emitted for the GPU without a card | the PTX check in `build.zig` | the entry name, the target and an `f64` divide in the PTX |
@@ -489,6 +495,14 @@ against a deliberate break of the code it guards.
 | The technique's declarations reproduce the matrix | `tests/spine.zig` | the README matrix and the analyses' requirement boxes as data |
 | A wrong analysis signature does not compile | `build/modules.zon`, `analysis_signature` | the exact message |
 | The slice's kernels are emitted for the GPU | the PTX check in `build.zig` | every entry the slice launches |
+| A case's calls and items do not depend on the worker count or the run | `tests/bench.zig`, the first test (under `-Dprobe=true`); every bench run (`error.CountsMoved`) | the case's first run on a pool of one worker |
+| The regions and the unattributed time add up to the wall time | `src/bench/report.zig`, "... read back from the TSV" | the TSV parsed back, column by column |
+| The weakest region is a large share far from its ceiling | `src/bench/report.zig`, the weakest and verdict tests | scores and lines worked by hand |
+| A non-conforming case does not compile | `build/modules.zon`, `case_missing`, `case_signature` | the exact message |
+| Every file in `bench/` is a case and nothing else is | `tests/bench.zig` | the directory listed at run time |
+| With the probe off the bench refuses and the spine holds no ledger | `tests/bench.zig`, the last test; `measure.zig`, `refusal` | the bytes of the test's own executable; the table by hand; the probe-on build as the control |
+| A generator builds the circuit its size says, the same bits every time | `src/bench/circuits/root.zig` | element counts drawn by hand; a second build, column by column |
+| The bench's runnable operating points complete, the deep chain's fails | `tests/bench.zig` | each lane's status; a known-gap marker for the chain |
 
 The oracle map of the whole tree, by bug class, with the files and tiers,
 is docs/TESTING.md; the rows above are the foundation's and the slice's.
@@ -501,10 +515,23 @@ is docs/TESTING.md; the rows above are the foundation's and the slice's.
   `gpu oracle`, runs it wherever a CUDA device opens). The HSACO is built and
   never inspected. No backend has passed its oracle, so a planner must not
   auto-place on one.
-- `zig build bench` lists cases and runs none; the bench builder owns the
-  runner body (`tools/bench.zig`) and the report.
-- Function signatures of analysis, technique and bench files are checked for
-  presence and kind only (sections 6.2 to 6.4).
+- The bench runs operating points only: the cases that need the transient
+  loop, events, steady state or noise run the operating point they would
+  start from and are reported as known gaps (docs/BENCH.md section 2). Every
+  case pins the dense LU, whose n^3/3 pairs per factor bind every runnable
+  case and cap the sizes (1,203 unknowns at most).
+- The bench's ceilings are the brief's laptop host-LU rate; no machine file
+  has the five models' rows, so `evaluate` has no ceiling (docs/BENCH.md
+  section 3).
+- The spine's set-up (a lane batch's working planes, the session's names,
+  per-row tables and report) is in no region: 5% to 15% of wall on circuits
+  under 30 unknowns (request 16).
+- The cold operating point of a chain deeper than about ten stages fails at
+  its second iterate (request 15; known-gap test in `tests/bench.zig`).
+- The counts of real cases under 1 and N workers are tested only under
+  `zig build test -Dprobe=true` (request 17); every bench run checks them too.
+- Function signatures of analysis and technique files are checked for
+  presence and kind only where sections 6.2 and 6.3 say so.
 - The pool parks on a futex with no spin (DECISIONS F5); no timing of it
   exists yet. The bench's `schedule` and `launch_sync` regions are where its
   cost will show.
@@ -731,7 +758,33 @@ const report = try run.run(gpa, arena, io, &pool, &ledger, .{
 | technique | which formulation | one registered (`plan.Technique`) | comptime parameter of `op.run`, `Batch(T)` |
 | limiting | whether a model declares `limit` | EM1 does, the other four do not | comptime `contract.declares`, per batch |
 
-## 16. The time loop, events and the registered items
+## 16. The bench (`bench/`, `src/bench/`, `tools/bench.zig`)
+
+A case of `bench/` in; per region its calls, items and nanoseconds, its
+distance from two ceilings and the weakest region out (docs/BENCH.md).
+
+| Order | Stage | Where |
+|---|---|---|
+| 1 | refuse a build without the probe, or a Debug build | `tools/bench.zig`, `bottleneck.refusal` |
+| 2 | build the case's circuit and its session (one query per row of `points`, pinned to the dense LU) | `measure.zig`, `measure` and `session` |
+| 3 | one run on a pool of one worker: the counts every later run must equal | `measure.zig`, `runOnce` |
+| 4 | one warm-up and five timed runs on every worker; a count that moves is `error.CountsMoved` | `measure.zig` |
+| 5 | medians, spreads, the unattributed time, both ceilings, the weakest region | `report.zig`, `summarize` |
+| 6 | the TSV (standard output) and the table (standard error) | `report.zig`, `writeTsv`, `writeTable` |
+
+| Table | Owner | Lifetime |
+|---|---|---|
+| `Measurement`: counts per region, nanoseconds per repeat and region, wall per repeat, machine rates, the plan, the outcome | `src/bench/measure.zig` | one case |
+| `Summary`: one `Line` per region that ran (largest first), wall median and spread, unattributed, the weakest | `src/bench/report.zig` | one case |
+| the machine file | `src/bench/machine.zon` | the build |
+
+| Seam | Axis | Second case today | Rung |
+|---|---|---|---|
+| the case | which known problem runs | eleven files | generated enum, `inline for` once per case in `tools/bench.zig` |
+| a region's machine rate | which region the machine file prices | `factor`, `evaluate` | closed enum `probe.Region`, exhaustive switch in `ratesOf` |
+| a case's status | runs today or waits for a piece | runnable, gap | closed `union(enum)`, one switch in the verdict |
+
+## 17. The time loop, events and the registered items
 
 The contracts a transient will run on, and the nine registered items of
 brief 2.5. No transient analysis exists yet: what is real here is what a
@@ -761,8 +814,8 @@ and clips (decision 6.12).
 |---|---|---|---|---|
 | 1 | Nested dissection | `src/solver/linear/nested_dissection.zig` | exact | known gap |
 | 2 | B5 step machine | `src/solver/integrate/step_machine.zig` | mode | known gap |
-| 3 | A6 adjoint sampled noise | `src/solver/integrate/adjoint_noise.zig` | analysis | known gap (needs R5, request 17) |
-| 4 | B4 multilevel Monte Carlo | `src/estimate/multilevel.zig` | estimator | real; shared factor requested (request 15) |
+| 3 | A6 adjoint sampled noise | `src/solver/integrate/adjoint_noise.zig` | analysis | known gap (needs R5, request 21) |
+| 4 | B4 multilevel Monte Carlo | `src/estimate/multilevel.zig` | estimator | real; shared factor requested (request 19) |
 | 5 | N2 torn Krylov | `src/solver/linear/torn_krylov.zig` | tolerance | known gap |
 | 6 | P1 and P2 bypass | `src/solver/nonlinear/bypass.zig` | exact | known gap |
 | 7 | P4 wave-order start | `src/solver/nonlinear/wave_order.zig` | mode | known gap |

@@ -640,6 +640,105 @@ in `tools/check_style.py`.
 Zig 0.17.1 note: a struct type built from the registry is `@Struct(.auto,
 null, names, types, attributes)`; `std.EnumSet` has `.empty`, not `initEmpty`.
 
+## The bench
+
+**B1. The pre-layout and thin post-layout cases are rings; the deep chain fails, and stays.**
+The task names an inverter chain for the pre-layout cases. A chain of more
+than about ten resistor-load stages does not survive Newton's second iterate
+here: every stage saturates at the first step, the Jacobian there is a lower
+bidiagonal with gain 15 per stage, and the dense LU's partial pivoting
+drives its last pivot below `pivtol` (9.5e-14 at 12 stages, condition number
+2.3e17, worked in numpy from the same model). Chosen: rings for the
+pre-layout single, sweep, ensemble and thin cases (the closed loop keeps the
+iterate's Jacobian well conditioned; six iterations at every size tried, 3
+to 1,201 stages), and the 200-stage chain kept as the cold-operating-point
+case, where its failure is the finding (request 15). Alternative: shorter
+chains, which converge but are not the research's deep chain.
+
+**B2. A case declares `Size`, `size`, `build(gpa, size)` and `points(arena, size)`.**
+The task's contract names size parameters and "the queries to run". A case
+declares its own struct of size parameters, and its queries as the
+parameter rows of its analysis (one query each), so a sweep or an ensemble
+is a function of its size. The registry checks every type it can build
+from the file's own `Size`; the row type of `points` belongs to the analysis,
+which imports the registry, so the runner checks it (`checkPoints`), naming
+the file. `name` must equal the file's stem. Alternative: a `queries`
+declaration of `core.Query` rows plus a separate parameter table, which
+splits one fact in two.
+
+**B3. A known-gap case runs the operating point it would start from.**
+The task asks gap cases to build their circuit and report the regions that
+exist (symbolic, plan). Running the case's operating point (the first query
+of every transient, steady-state and noise analysis) reports those and the
+rest of the slice's regions on the case's own circuit; the report labels them
+the operating point's and names no weakest region. Alternative: a spine mode
+that stops after `plan`, which the spine does not have and the bench must not
+add.
+
+**B4. The weakest region: share times the part above the ceiling, among regions holding a tenth of wall.**
+Brief 4.11: "both a large share and far from its ceiling". Score =
+share x (1 - ceiling / median); a region with no ceiling counts all its time;
+only regions with at least 10% of wall compete, else the largest unpriced
+sliver (most regions have no ceiling here) would be named; ties keep the
+larger. A region within 1.5x of its ceiling reads "at its ceiling" because
+the ceilings are another machine's. A failed run names none. Alternative:
+the largest region, which brief 4.11 rules out.
+
+**B5. The bench's machine file is the brief's laptop host-LU rate.**
+No calibration tool exists. `src/bench/machine.zon` holds 0.4 ns per pair
+(brief 2.2, ESpice-measured, the faster end) and no model row and no card.
+The runner reads each model's host rows for `evaluate` when a file has them.
+Alternative: rates measured by the bench itself, which would make a region's
+distance from its ceiling the bench's own noise.
+
+**B6. Unattributed time is the wall median minus the regions' medians.**
+So the regions and it add up to the wall median by construction (the test
+reads it back from the TSV); it is signed, since medians taken apart can
+overlap. Alternative: the median of per-repeat differences, which does not
+add up.
+
+**B7. The TSV goes to standard output, the table to standard error; Debug builds are refused.**
+`zig build bench ... > bench.tsv` then keeps the diffable file apart from
+what a person reads. A Debug build times its safety checks, so the bench
+refuses it as it refuses a build without the probe. Alternative: a file
+path, which needs a build option (`build.zig` is the foundation's).
+
+**B8. Every bench run checks 1 against N workers.**
+Each case runs once on a pool of one worker before its warm-up; every later
+run on the full pool must reproduce its calls and items or the bench stops
+(`error.CountsMoved`). The same property is tested in `tests/bench.zig`,
+whose probe-on half runs under `zig build test -Dprobe=true`: `build.zig`
+compiles the graph with one probe setting, and a probe-on copy of the spine
+needs probe-on registries, which the build script cannot make today
+(request 17). The suite checks what holds in each setting, and skips nothing.
+
+**B9. Module graph edits.**
+`circuits` (the generators) is inserted above `cases`, which imports it; the
+`cases` entry's imports become `core`, `probe`, `registry`, `analyses`,
+`circuits` (what a case file needs; `exec`, `kernel`, `circuit_core` were
+unused). `bottleneck` is appended below `run`. Both are the bench's own
+entries. Two fixture registries and two compile-fail cases are appended.
+
+**B10. Case sizes follow the dense LU.**
+Every case pins `.linear = .dense_lu` (the planner's default is refused).
+The large pre-layout ring is 1,201 stages (1,203 unknowns): about 0.25 s per
+factor and 1.8 s per operating point here; the thick array 8 x 16 cells (771
+unknowns); the thin ring 41 stages of 10-segment wires (453). The research's
+10k-transistor deck would take over 100 s per factor (n^3/3 pairs at 0.4 ns).
+
+**B11. An ensemble draws the supply.**
+An operating point's parameter row sets one source (DECISIONS L8), so the
+ensemble's 1,024 samples set the supply, by the golden-ratio sequence
+(5% either side of 1.8 V): deterministic, evenly spread, and a stand-in for
+mismatch. Per-lane device parameters are not in `op.Params`.
+
+**B12. A probe-off zero-cost check over the whole spine reads the test's own executable.**
+The foundation proves one call site folds (`gen_probe_off`). The bench suite
+calls the spine and searches its own executable (`/proc/self/exe`) for the
+name `ledger.Recorded`: absent with the probe out, present with it in (the
+control). The search splits the name into two literals so its own strings
+never spell it.
+
 ## The registered items and the time loop
 
 The owner's decisions of build brief section 6 that this step records, as
@@ -693,7 +792,7 @@ one marker per test file, which spreads the list.
 The task brief allows registered-item files in both. An analysis file joins
 a registry the spine instantiates for every query (`run.Parameters`,
 `Spine.batch`), and its requirement codes must be met by the combination at
-compile time: A6 needs R5, which no built solver provides (request 17), so
+compile time: A6 needs R5, which no built solver provides (request 21), so
 as an analysis it would not compile; S4 sits under an envelope analysis that
 is not built. Each therefore lives with the machinery that will run it (the
 trajectory store, the integrators) and declares its class `analysis` for the
@@ -736,7 +835,7 @@ refuses a full record (`StoreFull`) instead of dropping a step.
 takes the differences back; there is no callback. Its oracle (plain Monte
 Carlo, without bias) runs on a problem whose levels are Newton budgets. The
 shared nominal factor that makes level 1 cheap is the analysis's to build
-(request 15), so B4 has no known-gap row. `Level.fidelity` is a `u8` rank
+(request 19), so B4 has no known-gap row. `Level.fidelity` is a `u8` rank
 the analysis interprets: the brief names the field and no second value
 exists yet.
 
