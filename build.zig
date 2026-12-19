@@ -56,12 +56,17 @@ const Graph = struct {
 /// The cases of `tests/asserts.zig`: each must abort on an assertion.
 const assert_cases = [_][]const u8{ "handle_none_index", "handle_from_sentinel", "table_over_capacity" };
 
-/// The pairs `tools/asm_probe.py` compares in `tests/codegen.zig`.
-const codegen_pairs = [_][]const u8{
-    "gen_handle_index=hand_handle_index",
-    "gen_lanes_select=hand_lanes_select",
-    "gen_lane_index=hand_lane_index",
-    "gen_probe_off=hand_probe_off",
+/// One pair `tools/asm_probe.py` compares in `tests/codegen.zig`, and the
+/// verdict it must print. The verdict is pinned because the script calls a
+/// pair NEGATIVE when the abstraction's side has more instructions but some
+/// packed ones, which a real residue can have.
+const CodegenPair = struct { name: []const u8, verdict: []const u8 };
+
+const codegen_pairs = [_]CodegenPair{
+    .{ .name = "handle_index", .verdict = "IDENTICAL" },
+    .{ .name = "lanes_select", .verdict = "FOLDED" },
+    .{ .name = "lane_index", .verdict = "IDENTICAL" },
+    .{ .name = "probe_off", .verdict = "FOLDED" },
 };
 
 const Steps = struct { check: *std.Build.Step, tests: *std.Build.Step };
@@ -267,7 +272,7 @@ fn addAssertCases(context: *Context) void {
 
 /// Emits the assembly of `tests/codegen.zig` for a fixed target and mode, so
 /// the verdict does not depend on `-Doptimize` or the host, and fails the
-/// test step when any pair leaves residue.
+/// test step when any pair leaves residue or moves off its pinned verdict.
 fn addCodegenProbe(context: *Context) void {
     const b = context.b;
     const target = b.resolveTargetQuery(.{
@@ -287,7 +292,10 @@ fn addCodegenProbe(context: *Context) void {
     const residue = b.addSystemCommand(&.{"python3"});
     residue.addFileArg(b.path("tools/asm_probe.py"));
     residue.addFileArg(object.getEmittedAsm());
-    residue.addArgs(&codegen_pairs);
+    for (codegen_pairs) |pair| {
+        residue.addArg(b.fmt("gen_{s}=hand_{s}", .{ pair.name, pair.name }));
+        residue.addCheck(.{ .expect_stdout_match = b.fmt("{s: <12}gen_{s} vs hand_{s}", .{ pair.verdict, pair.name, pair.name }) });
+    }
     context.steps.tests.dependOn(&residue.step);
 }
 
