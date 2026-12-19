@@ -84,7 +84,7 @@
         // The registered items' files against the planner's own table of them.
         .{ .name = "registered", .path = "tests/registered.zig", .imports = .{ "core", "solver", "estimate", "plan" } },
         // The known-gap table: every check expected to fail as its row says, and docs/TESTING.md listing exactly the rows.
-        .{ .name = "known_gaps", .path = "tests/known_gaps.zig", .imports = .{ "core", "exec", "probe", "device", "solver", "assembly", "plan", "techniques", "analyses", "run", "documents" } },
+        .{ .name = "known_gaps", .path = "tests/known_gaps.zig", .imports = .{ "core", "exec", "probe", "device", "solver", "assembly", "plan", "techniques", "analyses", "run", "cases", "bottleneck", "documents" } },
         .{ .name = "bench_cases", .path = "tests/bench.zig", .imports = .{ "core", "exec", "probe", "sched", "run", "cases", "bottleneck" } },
     },
 

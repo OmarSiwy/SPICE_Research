@@ -18,7 +18,7 @@ owner's `test-plan` skill (oracles first, tiers, exit criteria).
 | Tier | Budget | Command | Holds |
 |---|---|---|---|
 | pre-commit | under 10 s | `python3 tools/check_style.py src tests bench tools build build.zig`; `python3 -m ziglang build check` | the style gate (0.1 s); every test root type-checked without running (about 6 s warm on 2 cores) |
-| merge | under 15 min | `python3 -m ziglang build`; `python3 -m ziglang build test` | everything below marked merge: unit tests in every module, the suites under `tests/`, the compile-fail cases, the assertion death cases, the codegen probe with pinned verdicts, the PTX check, the registry pickup test, the known-gap table. About 20 s warm; a cold build of the GPU images takes minutes |
+| merge | under 15 min | `python3 -m ziglang build`; `python3 -m ziglang build test` | everything below marked merge: unit tests in every module, the suites under `tests/`, the compile-fail cases, the assertion death cases, the codegen probe with pinned verdicts, the PTX check, the registry pickup test, the known-gap table, the bench's suite. Within the budget on 2 cores; a cold build of the GPU images takes minutes |
 | nightly | hours | `python3 -m ziglang build test` on a machine with a CUDA device; `python3 -m ziglang build bench` | the GPU oracle (it compares only where a device opens); the bench's known cases and their count-determinism test (the bench builder's); the kill experiments of docs/RESEARCH.md that need no GPU, run by hand |
 
 Gate on the exit code, never on a piped tail.
@@ -37,6 +37,8 @@ Gate on the exit code, never on a piped tail.
 | The wide body is not SIMD | a packed 256-bit divide in the emitted assembly | `tests/codegen.zig` through `build.zig` | merge |
 | A lane leaks into its neighbour | each lane bitwise equal to its run alone | `tests/kernels.zig`, `tests/assembly.zig`, `tests/spine.zig`, `src/kernel/limit.zig` | merge |
 | Thread nondeterminism | one worker and N workers give the same bytes | `tests/kernels.zig`, `tests/assembly.zig`, `tests/schedule.zig`, `tests/spine.zig`, `tests/probe_counts.zig`, `src/exec/pool.zig` | merge |
+| The bench's counts move with workers or repeats | the first run on one worker; with the probe out, every count zero | `tests/bench.zig` | merge |
+| A bench case file not picked up, or a case with no file | the directory listed at run time against the generated registry | `tests/bench.zig` | merge |
 | Dependence on names, order or scale | metamorphic: rename, reorder, scale every current | `tests/slice.zig`, `tests/schedule.zig` | merge |
 | Pull assembly wrong | a naive scatter in contribution order; a hand-worked pattern | `tests/assembly.zig`, `src/core/pattern.zig` | merge |
 | Junction limiting not ngspice's | `DEVpnjlim` transcribed with its branches | `src/kernel/limit.zig` | merge |
@@ -93,6 +95,7 @@ test fails when it differs, and prints the block to paste.
 | `lu_replay` | the incumbent's | `src/solver/linear/lu_replay.zig` | ESpice `main` `src/solver/lu_replay.zig` (9578555) | `NotPorted` |
 | `planner_linear_solver` | the incumbent's | `src/run/root.zig` (the dispatch of the sparse LU) | ESpice `main` `src/solver/sparse_lu.zig`, `lu_replay.zig` (9578555) | `LaneFailed` |
 | `continuation_ladder` | the incumbent's | `src/analysis/op.zig` | ESpice `main` `src/solver/converger.zig` (9578555); ngspice `cktop.c` | `LaneFailed` |
+| `deep_chain_cold_start` | the incumbent's | `src/analysis/op.zig` (the continuation ladder) or `src/device/models/sql.zig` (MOS limiting) | ngspice `devsup.c` (`DEVfetlim`, `DEVlimvds`), `cktop.c`; ESpice `main` `src/solver/converger.zig` (9578555) | `LaneFailed` |
 | `ngspice_grid_policy` | the incumbent's | `src/solver/integrate/policy.zig` | ESpice `development` `src/analysis/tran/integrator.zig`, `stepBound` (a5364cd); ngspice `cktterr.c`, `dctran.c` | `NotBuilt` |
 | `nested_dissection` | 1, `nested_dissection` | `src/solver/linear/nested_dissection.zig` | ESpice `development` `src/solver/nd.zig` (a5364cd) | `NotBuilt` |
 | `step_machine` | 2, `step_machine` | `src/solver/integrate/step_machine.zig` | ESpice `development` `src/analysis/tran/trbdf2.zig` (a5364cd); round 2 `x5_step_machine.py` | `NotBuilt` |
@@ -117,6 +120,11 @@ against plain Monte Carlo; running its first level on a shared nominal
 factor is the operating-point analysis's to build (docs/REQUESTS.md,
 request 19). The host-ceiling gate (item 9) is a rule of `plan.place`,
 tested in `tests/placement/`.
+
+The bench's cases carry a status of their own (`registry.case.Status`):
+`.gap` says why a case does not run yet, and the report prints it. That is
+a case's description, not a check; request 23 asks that it name the row of
+this table it waits for.
 
 Conditions that are not gaps of a body: the GPU oracle compares only where
 a CUDA device opens (DECISIONS F14), and no card has `oracle_passed`.

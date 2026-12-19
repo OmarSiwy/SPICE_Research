@@ -12,6 +12,7 @@
 //! - `pub fn continuationLadder(gpa: Allocator) anyerror!void`
 //! - `pub fn waveOrderStart(gpa: Allocator) anyerror!void`
 //! - `pub fn bitEqualBypass(gpa: Allocator) anyerror!void`
+//! - `pub fn deepChainColdStart(gpa: Allocator) anyerror!void`
 
 const std = @import("std");
 const testing = std.testing;
@@ -26,6 +27,8 @@ const plan = @import("plan");
 const run = @import("run");
 const op = @import("analyses").Module(.op);
 const technique = @import("techniques").Module(.charge_flux_mna);
+const cases = @import("cases");
+const bottleneck = @import("bottleneck");
 const shared_example = @import("../shared_example.zig");
 const Circuit = core.circuit.Circuit;
 
@@ -129,6 +132,27 @@ pub fn bitEqualBypass(gpa: Allocator) anyerror!void {
         const read = device.contract.residual(D, F, states[chosen], model, .{ .k = k });
         for (own.f, read.f) |a, b| if (@as(u64, @bitCast(a)) != @as(u64, @bitCast(b))) return error.NotBitEqual;
     }
+}
+
+/// Oracle: the spine's own acceptance test. The bench's 200-stage
+/// resistor-load chain (`bench/cold_op_deep_chain.zig`) must reach, from
+/// zero, a point the unchanged row test accepts. Today Newton's second
+/// iterate puts every stage in saturation and the dense LU calls the
+/// bidiagonal Jacobian singular (docs/DECISIONS.md B1); MOS limiting or the
+/// continuation ladder would carry it.
+pub fn deepChainColdStart(gpa: Allocator) anyerror!void {
+    const Case = cases.Module(.cold_op_deep_chain);
+    var circuit = try Case.build(gpa, Case.size);
+    defer circuit.deinit();
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const session = try bottleneck.session(Case, arena.allocator(), &circuit, &bottleneck.machine);
+    var pool: exec.Pool = try .init(gpa, testing.io, 1);
+    defer pool.deinit(gpa);
+    var ledger: probe.Ledger = try .init(gpa, 1, @intCast(session.queries.len));
+    defer ledger.deinit(gpa);
+    const report = try run.run(gpa, arena.allocator(), testing.io, &pool, &ledger, session);
+    for (report.statuses) |status| if (status != .complete) return error.LaneFailed;
 }
 
 // ---- private ----
