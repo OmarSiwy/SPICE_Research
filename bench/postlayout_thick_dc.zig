@@ -1,6 +1,6 @@
 //! Case: post-layout, thick, at DC. An 8 x 16 SRAM-like array on an RC
 //! supply mesh, with RC bit lines and word lines and coupled bit-line pairs
-//! (928 device instances, 584 resistors, 640 capacitors, 771 unknowns).
+//! (1,056 device instances, 584 resistors, 640 capacitors, 771 unknowns).
 //! Cites: build brief 2.2 (post-layout with dense fill), 2.5 (post-layout),
 //! 4.11.
 //!
