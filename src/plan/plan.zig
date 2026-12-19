@@ -23,6 +23,7 @@
 //!     - `pub fn reasonOf(plan: Plan, field: Field) Reason`
 //!     - `pub fn estimate(plan: Plan, region: probe.Region) ?f64`
 //!     - `pub fn print(plan: Plan, writer: *std.Io.Writer) std.Io.Writer.Error!void`
+//!     - `pub fn write(plan: Plan, writer: *std.Io.Writer) std.Io.Writer.Error!void`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -267,6 +268,14 @@ pub const Plan = struct {
             try writer.print("estimate {s:<16} {d:.3} ms\n", .{ @tagName(region), nanoseconds / 1e6 });
         }
     }
+
+    /// Writes the plan as plain data: ZON that `std.zon.parse.fromSlice(Plan, ...)`
+    /// reads back to an equal plan, with every float in its shortest
+    /// round-trip form, so a test can compare two plans by these bytes.
+    pub fn write(plan: Plan, writer: *std.Io.Writer) std.Io.Writer.Error!void {
+        try std.zon.stringify.serialize(plan, .{}, writer);
+        try writer.writeByte('\n');
+    }
 };
 
 /// The column the class starts at, counted from the start of the value.
@@ -301,6 +310,65 @@ fn printCounted(writer: *std.Io.Writer, comptime format: []const u8, arguments: 
 
 test "Plan.print writes one line per choice and one per priced region" {
     // Oracle: the text written by hand from the plan below.
+    const plan = samplePlan();
+
+    var text: std.Io.Writer.Allocating = .init(std.testing.allocator);
+    defer text.deinit();
+    try plan.print(&text.writer);
+    try std.testing.expectEqualStrings(
+        \\technique      charge_flux_mna              exact      the reference path
+        \\nonlinear      newton_limiting              exact      the reference path
+        \\linear         sparse_lu                    exact      the reference path
+        \\integrator     trapezoid_gear2              exact      the reference path
+        \\steady         none                         exact      does not apply here
+        \\initialiser    none                         exact      the reference path
+        \\bypass         none                         exact      the reference path
+        \\estimator      none                         exact      the reference path
+        \\ordering       minimum_degree               exact      the reference path
+        \\evaluate       cuda card 0                  exact      the card repays its fixed costs by the margin
+        \\factor         cuda card 0 after 45         exact      the epoch moves once the rent paid reaches the margin times the price
+        \\solve_form     replay                       exact      the reference path
+        \\preconditioner double                       exact      the reference path
+        \\lane_width     w4                           exact      the reference path
+        \\threads        8                            exact      the reference path
+        \\estimate evaluate         2500.000 ms
+        \\estimate factor           1.250 ms
+        \\
+    , text.written());
+    try std.testing.expectEqual(Reason.rent_or_buy, plan.reasonOf(.factor));
+    try std.testing.expectEqual(@as(?f64, null), plan.estimate(.solve));
+}
+
+test "Plan.write reads back to the same plan, and a changed field changes the bytes" {
+    // Oracle: the round trip through the standard library's ZON reader, an independent
+    // parser of the format; then the same plan with one estimate moved by one ulp.
+    const gpa = std.testing.allocator;
+    var plan = samplePlan();
+    plan.estimate_nanoseconds[@backingInt(probe.Region.transfer)] = 1.0 / 3.0;
+    var text: std.Io.Writer.Allocating = .init(gpa);
+    defer text.deinit();
+    try plan.write(&text.writer);
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    var diagnostics: std.zon.parse.Diagnostics = undefined;
+    const read = try std.zon.parse.fromSliceNoAlloc(Plan, .{
+        .gpa = gpa,
+        .arena = arena.allocator(),
+        .source = try arena.allocator().dupeSentinel(u8, text.written(), 0),
+        .diagnostics = &diagnostics,
+    });
+    try std.testing.expectEqualDeep(plan, read);
+
+    var moved = plan;
+    moved.estimate_nanoseconds[@backingInt(probe.Region.transfer)] = std.math.nextAfter(f64, 1.0 / 3.0, 1);
+    var moved_text: std.Io.Writer.Allocating = .init(gpa);
+    defer moved_text.deinit();
+    try moved.write(&moved_text.writer);
+    try std.testing.expect(!std.mem.eql(u8, text.written(), moved_text.written()));
+}
+
+/// A plan with a card, a rent-or-buy factor and two priced regions.
+fn samplePlan() Plan {
     var plan: Plan = .{
         .what = .{
             .technique = .charge_flux_mna,
@@ -332,30 +400,5 @@ test "Plan.print writes one line per choice and one per priced region" {
     plan.reasons[@backingInt(Field.steady)] = .not_applicable;
     plan.estimate_nanoseconds[@backingInt(probe.Region.evaluate)] = 2.5e9;
     plan.estimate_nanoseconds[@backingInt(probe.Region.factor)] = 1_250_000;
-
-    var text: std.Io.Writer.Allocating = .init(std.testing.allocator);
-    defer text.deinit();
-    try plan.print(&text.writer);
-    try std.testing.expectEqualStrings(
-        \\technique      charge_flux_mna              exact      the reference path
-        \\nonlinear      newton_limiting              exact      the reference path
-        \\linear         sparse_lu                    exact      the reference path
-        \\integrator     trapezoid_gear2              exact      the reference path
-        \\steady         none                         exact      does not apply here
-        \\initialiser    none                         exact      the reference path
-        \\bypass         none                         exact      the reference path
-        \\estimator      none                         exact      the reference path
-        \\ordering       minimum_degree               exact      the reference path
-        \\evaluate       cuda card 0                  exact      the card repays its fixed costs by the margin
-        \\factor         cuda card 0 after 45         exact      the epoch moves once the rent paid reaches the margin times the price
-        \\solve_form     replay                       exact      the reference path
-        \\preconditioner double                       exact      the reference path
-        \\lane_width     w4                           exact      the reference path
-        \\threads        8                            exact      the reference path
-        \\estimate evaluate         2500.000 ms
-        \\estimate factor           1.250 ms
-        \\
-    , text.written());
-    try std.testing.expectEqual(Reason.rent_or_buy, plan.reasonOf(.factor));
-    try std.testing.expectEqual(@as(?f64, null), plan.estimate(.solve));
+    return plan;
 }
