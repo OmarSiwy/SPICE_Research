@@ -171,3 +171,25 @@ Sources besides those above:
 | `tests/spine.zig` (the matrix test) | circuit-sim-by-hand `README.md` (column f/q MNA) and each `analyses/*.md` requirement box | typed as data, the codes a formulation answers for |
 
 Nothing was taken from VerA or Gompute for the slice.
+
+## The registered items and the time loop
+
+| Here | From | How |
+|---|---|---|
+| `src/solver/integrate/coefficients.zig` | ESpice `development` a5364cd, `src/analysis/tran/integrator.zig` (`coeffs`: the variable-step Gear-2 closed form; `lteCoeff`: ngspice's truncated constants); standards 5c64ed7, `skills/hardware/spice-engine/NUMERICS.md` ("Companion coefficients", from ngspice `nicomcof.c`) | ported: the formulas, rewritten as four weights over a charge history; the order and error-constant tests are new |
+| `src/solver/integrate/policy.zig` | ESpice `development` a5364cd, `src/analysis/tran/integrator.zig` (`stepBound`); standards 5c64ed7, `NUMERICS.md` ("Local truncation error", ngspice `cktterr.c`, `ckttrunc.c`, `dctran.c`) | named as the sources; the contract only, the body a known gap |
+| `src/solver/integrate/defect.zig` | round 2 `RESEARCH-challengers-v2.md`, B5 ("Testable accuracy contract") | the defect's definition and the two interior points; the Gauss rule and the ledger's form are new |
+| `src/solver/integrate/step_machine.zig` | round 2 `RESEARCH-challengers-v2.md`, B5 (the cost rule); ESpice `development` a5364cd, `src/analysis/tran/trbdf2.zig` | the rule, quoted; the TR-BDF2 named as the source of the body |
+| `src/solver/integrate/adjoint_noise.zig` | round 1 `RESEARCH-challengers.md`, A6 (the backward-Euler recursion); `out/experiments.zip`, `e1_noise_mc.py` | the recursion, quoted; the script named as the source of the body |
+| `src/solver/integrate/warped_envelope.zig` | round 3 `timescales/REPORT.md`, S4 (the equation and the phase condition); `timescales/s2_envelope.py` | the formulation; the script named as the source of the body |
+| `src/solver/linear/nested_dissection.zig` | ESpice `development` a5364cd, `src/solver/nd.zig` | named as the source to port; nothing ported |
+| `src/solver/linear/torn_krylov.zig` | round 3 `netlists/REPORT.md`, N2 (the lumped cell block); ESpice `main` 9578555, `src/solver/gmres.zig`, `src/solver/bbd.zig` | the method; the sources named |
+| `src/solver/nonlinear/bypass.zig`, `wave_order.zig` | round 3 `prelayout/REPORT.md`, P1, P2, P4; `prelayout/p1_dedup.py`, `p3_op.py` | the methods; the scripts named |
+| `src/estimate/levels.zig` (`allocate`) | round 2 `RESEARCH-challengers-v2.md`, B4 (optimal lanes per level); Giles 2008, eq. 12, from memory, unverified | the allocation `N_l` proportional to `sqrt(V_l / C_l)` |
+| `src/estimate/combine.zig` (`telescope`, `importanceWeight`) | round 2 B4 (the telescope); round 1 A5 (mean-shift importance sampling) | the formulas |
+| `src/events/locate.zig` | round 2 B5 ("Events on the dense output"); build brief decision 6.12 | the decision; the root finder (turning points, then bisection to an ulp) is new |
+| `src/events/state.zig` | VerA 0.23.0 `lib/contract.zig` (`updateState`, `stateCtl`) through build brief 4.4; docs/DEVICE_INTERFACE.md section 6 and V10 | the protocol as plain planes |
+| `tests/known_gaps.zig` | ESpice `main` 9578555, `AGENTS.md`, "Testing" (`KNOWN GAP` markers, XFAIL and XPASS, name lists) | the rule, as one table of checks |
+| `tests/known_gaps/fill_pairs.py` | written here | the elimination-game oracle of the fill counter |
+
+Nothing was copied byte for byte in this part.
