@@ -1,15 +1,19 @@
 //! The spine of a session: a circuit and a query table in, one result per
 //! query out, written through the output layer. In order, each stage one
-//! region: the requests and their schedule (`schedule`); per sparsity
+//! region: the accuracy options validated, then the requests, their
+//! schedule and the session's per-row tables (`schedule`); per sparsity
 //! pattern, the technique's system and the linear solver's symbolic part
 //! (`symbolic`); per lane batch, the features and `place` (`plan`), then
-//! the analysis, whose own spine opens `stamp_linear`, `evaluate`,
-//! `assemble`, `factor`, `solve` and `converge` once per batch each time it
-//! runs them; and at the end the results (`output`). Choices that pick
-//! which work happens (the technique, the linear solver, the analysis) are
-//! made here, once per batch; the stages below are straight loops. The
-//! caller owns every allocation: scratch comes from `gpa` and is freed
-//! before `run` returns; the report lives in `arena`.
+//! the analysis, whose own spine opens `schedule` (its lanes gathered),
+//! `stamp_linear`, `evaluate`, `assemble`, `factor`, `solve`, `converge`
+//! and `output` (its results written into the session's rows) once per
+//! batch each time it runs them; and at the end the results named and
+//! published (`output`). Choices that pick which work happens (the
+//! technique, the linear solver, the analysis, and the refusal of a plan
+//! that names a body this spine does not run) are made here, once per
+//! batch; the stages below are straight loops. The caller owns every
+//! allocation: scratch comes from `gpa` and is freed before `run` returns;
+//! the report lives in `arena`.
 //! Cites: build brief 4.5, 4.8, 4.9, 4.11 and build order step 5;
 //! docs/ARCHITECTURE.md sections 3, 13 and 14.
 //!
@@ -66,8 +70,11 @@ pub const Session = struct {
 pub const Refusal = union(enum) {
     /// `place` refused a pin.
     pin: plan.Refusal,
-    /// The plan chose, for this field, something not built yet (the plan
-    /// holds which): the torn-Krylov solver, or nested dissection.
+    /// The plan chose, for this field, a body this spine does not run (the
+    /// plan holds which): the torn-Krylov solver, nested dissection, the
+    /// wave-order start, bypass, the multilevel estimator, an integrator or
+    /// a steady-state solver, a card, or a solve form other than replay.
+    /// A pin is never run without the body it names.
     not_built: plan.Field,
     /// The circuit's matrix has no zero-free diagonal: it is singular
     /// whatever its values, and no factor exists.
@@ -89,8 +96,11 @@ pub const Report = struct {
     refusals: []?Refusal,
 };
 
-/// Why a run stopped before any result was written.
-pub const Error = Allocator.Error || sched.Error || output.Session.Error;
+/// Why a run stopped before any result was written: memory, a dependency
+/// cycle, the output layer's, or `InvalidAccuracy`, an option of
+/// `Session.accuracy` outside its range (`core.accuracy.invalidOption`
+/// names it).
+pub const Error = Allocator.Error || sched.Error || output.Session.Error || error{InvalidAccuracy};
 
 /// The analyses of the registry, counted.
 const analysis_count = std.enums.values(analyses.Tag).len;
@@ -123,9 +133,11 @@ const Spine = struct {
     io: std.Io,
     ledger: *probe.Ledger,
     gpa: Allocator,
-    /// Row `r`'s unknowns at `solutions[r * n ..][0..n]`.
+    /// Row `r`'s unknowns at `solutions[r * n ..][0..n]`; NaN until its batch writes them.
     solutions: []f64,
-    varnames: []const []const u8,
+    /// Whether row `r` met its analysis's acceptance test.
+    converged: []bool,
+    /// Iterations row `r` ran.
     iterations: []u16,
     plans: []plan.Plan,
     refusals: []?Refusal,
@@ -156,6 +168,7 @@ const Spine = struct {
         }
         for (spine.solo) |*solo| solo.deinit(gpa);
         gpa.free(spine.solo);
+        gpa.free(spine.converged);
         gpa.free(spine.iterations);
         gpa.free(spine.plans);
         gpa.free(spine.refusals);
@@ -218,19 +231,21 @@ const Spine = struct {
                     .newton_iterations = A.iterations_estimate,
                     .lanes = view.population,
                 }, models);
-                const placed = plan.place(spine.session.machine, &problem, spine.session.contract, spine.session.overrides) catch |cause| {
+                const placing = plan.place(spine.session.machine, &problem, spine.session.contract, spine.session.overrides);
+                probe.end(planned, spine.io, spine.ledger, worker, first, .plan, view.lanes.len);
+                const placed = placing catch |cause| {
                     const field = plan.refusal(spine.session.machine, &problem, spine.session.contract, spine.session.overrides).?.field;
                     return refuse(spine, view, lane_outcomes, .{ .pin = .{ .field = field, .cause = cause } });
                 };
-                probe.end(planned, spine.io, spine.ledger, worker, first, .plan, view.lanes.len);
                 for (view.lanes) |lane| spine.plans[lane.index()] = placed;
-                // Ifs up: the plan picks the linear solver and the ordering of its symbolic step.
+                // Ifs up: a plan that names a body this spine does not run is
+                // refused; then the plan picks the linear solver.
+                if (unbuilt(placed)) |field| return refuse(spine, view, lane_outcomes, .{ .not_built = field });
                 const linear: direct.Symbolic = switch (placed.what.linear) {
                     .sparse_lu => .{ .sparse_lu = &topology.sparse },
                     .dense_lu => .{ .dense_lu = &topology.dense.? },
-                    .torn_krylov => return refuse(spine, view, lane_outcomes, .{ .not_built = .linear }),
+                    .torn_krylov => unreachable, // `unbuilt` refused it
                 };
-                if (placed.where.ordering != .minimum_degree) return refuse(spine, view, lane_outcomes, .{ .not_built = .ordering });
                 const technique = comptime @field(techniques.Tag, @tagName(plan.Technique.charge_flux_mna));
                 assert(placed.what.technique == .charge_flux_mna);
                 const context: A.Context(techniques.Module(technique)) = .{
@@ -243,34 +258,15 @@ const Spine = struct {
                     .width = placed.where.lane_width,
                     .site = .{ .io = spine.io, .ledger = spine.ledger, .worker = worker, .query = first },
                 };
-                runAnalysis(A, technique, spine, view, lane_outcomes, context) catch return refuse(spine, view, lane_outcomes, .out_of_memory);
+                const lanes: registry.analysis.Lanes = .{ .rows = view.lanes, .queries = spine.row_queries };
+                const outcome: registry.analysis.Outcome = .{ .values = spine.solutions, .converged = spine.converged, .iterations = spine.iterations };
+                A.run(technique, spine.gpa, context, lanes, @field(spine.session.parameters, A.name), outcome) catch
+                    return refuse(spine, view, lane_outcomes, .out_of_memory);
+                for (view.lanes, lane_outcomes) |lane, *status| {
+                    if (status.* == .cancelled) continue;
+                    status.* = if (spine.converged[lane.index()]) .complete else .failed;
+                }
             },
-        }
-    }
-
-    /// Runs analysis `A` on the batch and writes each lane's row.
-    fn runAnalysis(comptime A: type, comptime technique: techniques.Tag, spine: *Spine, view: sched.Batch, lane_outcomes: []sched.Status, context: anytype) Allocator.Error!void {
-        const gpa = spine.gpa;
-        const n: usize = spine.session.circuit.unknown_count;
-        const lanes = view.lanes.len;
-        const table = @field(spine.session.parameters, A.name);
-        assert(lanes == lane_outcomes.len);
-        assert(lanes >= 1);
-        const params = try gpa.alloc(A.Params, lanes);
-        defer gpa.free(params);
-        for (params, view.lanes) |*row, lane| row.* = table[spine.row_queries[lane.index()].params];
-        const solutions = try gpa.alloc(f64, lanes * n);
-        defer gpa.free(solutions);
-        const verdicts = try gpa.alloc(solver.nonlinear.newton.Verdict, lanes);
-        defer gpa.free(verdicts);
-        const iterations = try gpa.alloc(u16, lanes);
-        defer gpa.free(iterations);
-        try A.run(technique, gpa, context, params, .{ .solutions = solutions, .verdicts = verdicts, .iterations = iterations });
-        for (view.lanes, lane_outcomes, verdicts, iterations, 0..) |lane, *outcome, verdict, count, at| {
-            if (outcome.* == .cancelled) continue;
-            @memcpy(spine.solutions[lane.index() * n ..][0..n], solutions[at * n ..][0..n]);
-            spine.iterations[lane.index()] = count;
-            outcome.* = if (verdict == .converged) .complete else .failed;
         }
     }
 
@@ -301,6 +297,7 @@ pub fn tagOf(comptime name: []const u8) u16 {
 /// own is reported in `Report.refusals` and does not stop the run.
 /// Asserts that every query names an analysis and a row of its table.
 pub fn run(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, ledger: *probe.Ledger, session: Session) Error!Report {
+    if (core.accuracy.invalidOption(session.accuracy) != null) return error.InvalidAccuracy;
     const query_count = session.queries.len;
     const n: usize = session.circuit.unknown_count;
     assert(n >= 1);
@@ -318,7 +315,6 @@ pub fn run(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, ledge
     inline for (comptime std.enums.values(analyses.Tag), 0..) |tag, index| forms[index] = analyses.Module(tag).forms_lane_batches;
     var schedule: sched.Schedule = try .build(gpa, &requests, .{ .forms_lane_batches = &forms });
     defer schedule.deinit();
-    probe.end(scheduled, io, ledger, 0, .from(0), .schedule, requests.queryCount());
 
     const row_count = schedule.queryCount();
     var spine: Spine = .{
@@ -328,13 +324,16 @@ pub fn run(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, ledge
         .ledger = ledger,
         .gpa = gpa,
         .solutions = try arena.alloc(f64, row_count * n),
-        .varnames = try names(arena, session.circuit),
+        .converged = try gpa.alloc(bool, row_count),
         .iterations = try gpa.alloc(u16, row_count),
         .plans = try gpa.alloc(plan.Plan, row_count),
         .refusals = try gpa.alloc(?Refusal, row_count),
         .solo = try gpa.alloc(exec.Pool, pool.workerCount()),
     };
     defer spine.deinit(gpa);
+    // A row no batch writes (a refused batch's) publishes NaN, never memory nothing wrote.
+    @memset(spine.solutions, std.math.nan(f64));
+    @memset(spine.converged, false);
     @memset(spine.iterations, 0);
     @memset(spine.refusals, null);
     for (spine.solo, 0..) |*solo, built| {
@@ -343,9 +342,13 @@ pub fn run(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, ledge
     }
     const outcomes = try gpa.alloc(sched.Status, row_count);
     defer gpa.free(outcomes);
+    probe.end(scheduled, io, ledger, 0, .from(0), .schedule, requests.queryCount());
+
     sched.run(&schedule, pool, outcomes, &spine, Spine.symbolic, Spine.batch);
     if (spine.out_of_memory) return error.OutOfMemory;
 
+    const published = probe.begin(io);
+    const varnames = try names(arena, session.circuit);
     var report: Report = .{
         .results = try arena.alloc(core.Result, query_count),
         .statuses = try arena.alloc(sched.Status, query_count),
@@ -361,13 +364,14 @@ pub fn run(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, ledge
         report.refusals[query] = spine.refusals[row.index()];
         report.results[query] = .{
             .plotname = "Operating Point",
-            .varnames = spine.varnames,
+            .varnames = varnames,
             .is_complex = false,
             .npoints = 1,
             .data = spine.solutions[row.index() * n ..][0..n],
         };
     }
-    try publish(gpa, io, ledger, session, report.results);
+    try publish(gpa, io, session, report.results);
+    probe.end(published, io, ledger, 0, .from(0), .output, @as(u64, query_count) * n * @sizeOf(f64));
     return report;
 }
 
@@ -435,20 +439,66 @@ fn names(arena: Allocator, circuit: *const Circuit) Allocator.Error![]const []co
     return list;
 }
 
-/// Writes every result through the output layer, in query order, as one
-/// `output` region with the samples' bytes as items.
-fn publish(gpa: Allocator, io: std.Io, ledger: *probe.Ledger, session: Session, results: []const core.Result) output.Session.Error!void {
+/// The first field of `placed` that names a body this spine does not run,
+/// or null. Every switch is exhaustive, so a new tag of a plan field is a
+/// compile error here until someone says whether the spine runs it.
+/// `continuation` runs as its first rung, plain Newton: a lane it does not
+/// settle fails (the rest of the ladder is the known gap
+/// `continuation_ladder`). `independent` runs each sample as its own lane.
+fn unbuilt(placed: plan.Plan) ?plan.Field {
+    switch (placed.what.linear) {
+        .sparse_lu, .dense_lu => {},
+        .torn_krylov => return .linear,
+    }
+    switch (placed.what.integrator) {
+        .none => {},
+        .trapezoid_gear2, .step_machine => return .integrator,
+    }
+    switch (placed.what.steady) {
+        .none => {},
+        .shooting, .harmonic_balance => return .steady,
+    }
+    switch (placed.what.initialiser) {
+        .none, .continuation => {},
+        .wave_order => return .initialiser,
+    }
+    switch (placed.what.bypass) {
+        .none => {},
+        .bit_equal => return .bypass,
+    }
+    switch (placed.what.estimator) {
+        .none, .independent => {},
+        .multilevel => return .estimator,
+    }
+    switch (placed.where.ordering) {
+        .minimum_degree => {},
+        .nested_dissection => return .ordering,
+    }
+    switch (placed.where.evaluate) {
+        .cpu => {},
+        .cuda, .hip => return .evaluate,
+    }
+    switch (placed.where.factor) {
+        .cpu => {},
+        .cuda, .hip => return .factor,
+    }
+    switch (placed.where.solve_form) {
+        .replay => {},
+        .inverted_blocks, .inverse_products => return .solve_form,
+    }
+    return null;
+}
+
+/// Writes every result through the output layer, in query order, when the
+/// session names a destination. The caller times it inside `output`.
+fn publish(gpa: Allocator, io: std.Io, session: Session, results: []const core.Result) output.Session.Error!void {
     if (session.destination.path == null) return;
     assert(results.len == session.queries.len);
-    const scope = probe.begin(io);
     var writer: output.Session = try .init(gpa, session.destination);
     defer writer.deinit();
-    var bytes: u64 = 0;
     for (results) |result| {
         assert(result.data.len == result.npoints * result.varnames.len);
         try writer.publish(io, .{ .title = session.title, .result = result });
-        bytes += result.data.len * @sizeOf(f64);
     }
     try writer.finish(io);
-    probe.end(scope, io, ledger, 0, .from(0), .output, bytes);
 }

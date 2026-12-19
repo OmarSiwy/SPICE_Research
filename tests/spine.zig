@@ -204,6 +204,51 @@ test "the plan printed for the slice names technique, solvers, backend, lane wid
     try testing.expect(std.mem.indexOf(u8, text, "no measured row; the build's default\n") != null);
 }
 
+test "a pin of a body the spine does not run refuses its batch, and the refused rows publish NaN" {
+    // Oracle: build brief 4.9 ("the user can pin any field") with the rule that nothing is a
+    // silent fallback: the wave-order start and bypass are registered items whose bodies are
+    // known gaps, so a plan that names either refuses its batch, naming the field, and the
+    // batch's lanes fail. A row no batch wrote publishes NaN in every unknown.
+    const gpa = testing.allocator;
+    var circuit = try shared_example.build(gpa, .reference);
+    defer circuit.deinit();
+    var pool: exec.Pool = try .init(gpa, testing.io, 1);
+    defer pool.deinit(gpa);
+    const pins = [_]struct { overrides: plan.Overrides, field: plan.Field }{
+        .{ .overrides = .{ .initialiser = .wave_order }, .field = .initialiser },
+        .{ .overrides = .{ .bypass = .bit_equal }, .field = .bypass },
+    };
+    for (pins) |pin| {
+        var arena: std.heap.ArenaAllocator = .init(gpa);
+        defer arena.deinit();
+        const report = try runQueries(gpa, arena.allocator(), &pool, &circuit, &.{.{ .analysis = run.tagOf("op"), .params = 0 }}, &.{.{}}, pin.overrides, .{});
+        try testing.expectEqual(sched.Status.failed, report.statuses[0]);
+        try testing.expectEqual(run.Refusal{ .not_built = pin.field }, report.refusals[0].?);
+        for (report.results[0].data) |value| try testing.expect(std.math.isNan(value));
+    }
+}
+
+test "an accuracy option outside its range stops the run before anything runs" {
+    // Oracle: the accuracy set's own validation (`core.accuracy.invalidOption`), the one
+    // check of a user's options at the edge: a reltol of 2 is no tolerance.
+    const gpa = testing.allocator;
+    var circuit = try shared_example.build(gpa, .reference);
+    defer circuit.deinit();
+    var pool: exec.Pool = try .init(gpa, testing.io, 1);
+    defer pool.deinit(gpa);
+    var ledger: probe.Ledger = try .init(gpa, 1, 1);
+    defer ledger.deinit(gpa);
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    try testing.expectError(error.InvalidAccuracy, run.run(gpa, arena.allocator(), testing.io, &pool, &ledger, .{
+        .circuit = &circuit,
+        .queries = &.{.{ .analysis = run.tagOf("op"), .params = 0 }},
+        .parameters = .{ .op = &.{.{}} },
+        .accuracy = .{ .reltol = 2 },
+        .machine = &machine,
+    }));
+}
+
 test "charge/flux MNA provides what every analysis the matrix marks native needs from a formulation" {
     // Oracle: the collection's README matrix, column f/q MNA, typed here as data with
     // each analysis's requirement box (analyses/01 to 13), kept to the codes a

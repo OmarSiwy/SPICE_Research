@@ -6,10 +6,14 @@
 //! Contents:
 //! - `pub const required`: the declarations every analysis file has.
 //! - `pub const Prerequisites = struct`: the queries one row needs run first, at most `max`.
+//! - `pub const Lanes = struct`: the lanes of one batch, as session rows.
+//!     - `pub fn count(lanes: Lanes) u32`, `pub fn parameterRow(lanes: Lanes, lane: usize) u32`
+//! - `pub const Outcome = struct`: the session's tables a lane batch writes its results into.
 //! - `pub fn Entry(comptime Technique: type) type`: the registry's row of one analysis.
 //! - `pub fn entry(comptime M: type, comptime path: []const u8, comptime Technique: type) Entry(Technique)`
 
 const std = @import("std");
+const assert = std.debug.assert;
 const core = @import("core");
 const conform = @import("conform.zig");
 
@@ -26,10 +30,44 @@ pub const Prerequisites = struct {
     count: u8 = 0,
 };
 
-/// The declarations every analysis file has. `run` is checked for presence
-/// and kind only: it is generic over the technique the plan names, so it
-/// has no one type. Every other function's type is fixed here, from the
-/// file's own `Params`.
+/// The lanes of one batch as the spine hands them to its analysis: lane `l`
+/// is the session row `rows[l]`, whose query is `queries[rows[l].index()]`.
+/// Views into the spine's tables, valid for the batch.
+pub const Lanes = struct {
+    rows: []const core.QueryId,
+    /// The query of every row of the session.
+    queries: []const core.Query,
+
+    /// Lanes in the batch.
+    pub fn count(lanes: Lanes) u32 {
+        assert(lanes.rows.len >= 1);
+        return @intCast(lanes.rows.len);
+    }
+
+    /// The row of its analysis's parameter table that lane `lane` runs.
+    /// Asserts that the lane exists.
+    pub fn parameterRow(lanes: Lanes, lane: usize) u32 {
+        assert(lane < lanes.rows.len);
+        return lanes.queries[lanes.rows[lane].index()].params;
+    }
+};
+
+/// The session's tables a lane batch writes its results into, one entry
+/// per session row: a batch writes only the rows of its own lanes, so
+/// batches that run at once never write one entry. Owned by the spine.
+pub const Outcome = struct {
+    /// Row `r`'s published values at `values[r * width ..][0..width]`, where
+    /// `width` is the column count of the analysis's `schema` on the circuit.
+    values: []f64,
+    /// Whether row `r` met its analysis's acceptance test.
+    converged: []bool,
+    /// Iterations row `r` ran.
+    iterations: []u16,
+};
+
+/// The declarations every analysis file has. Every function's type is fixed
+/// here, from the file's own `Params`; `run` is generic over the technique
+/// the plan names, so its context's type is the one left free.
 pub const required = [_]conform.Required{
     .{ .name = "name", .signature = "pub const name: []const u8", .shape = .text },
     .{ .name = "Params", .signature = "pub const Params: type", .shape = .type_declaration },
@@ -41,7 +79,7 @@ pub const required = [_]conform.Required{
     .{ .name = "iterations_estimate", .signature = "pub const iterations_estimate: u32", .shape = .count },
     .{ .name = "depends", .signature = "pub fn depends(params: Params) registry.analysis.Prerequisites", .shape = .{ .signature = Depends } },
     .{ .name = "evaluations", .signature = "pub fn evaluations(params: Params, circuit: *const core.circuit.Circuit) u64", .shape = .{ .signature = Evaluations } },
-    .{ .name = "run", .signature = "pub fn run", .shape = .function },
+    .{ .name = "run", .signature = "pub fn run(comptime technique: <tag of the technique registry>, gpa: Allocator, context: Context(technique), lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome) Allocator.Error!void", .shape = .{ .generic = Run } },
 };
 
 /// The registry's row of one analysis: the plain data a scheduler and a
@@ -84,4 +122,15 @@ fn Depends(comptime M: type) type {
 /// The type of `evaluations`: the planner's estimate of one row's device evaluations on a circuit.
 fn Evaluations(comptime M: type) type {
     return fn (params: M.Params, circuit: *const core.circuit.Circuit) u64;
+}
+
+/// The types of `run`, as the spine calls it once per lane batch: the
+/// technique's tag, the allocator, the context (whose type depends on the
+/// technique), the batch's lanes, the analysis's parameter table and the
+/// session's result tables.
+fn Run(comptime M: type, comptime Technique: type) conform.Generic {
+    return .{
+        .params = &.{ Technique, std.mem.Allocator, null, Lanes, []const M.Params, Outcome },
+        .result = std.mem.Allocator.Error!void,
+    };
 }

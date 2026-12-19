@@ -5,6 +5,7 @@
 //! `forms_lane_batches`, `family`, `iterations_estimate`, `schema`, `depends`,
 //! `evaluations`, `run`.
 
+const std = @import("std");
 const core = @import("core");
 const registry = @import("registry");
 
@@ -30,4 +31,14 @@ pub fn evaluations(params: Params, circuit: *const core.circuit.Circuit) u64 {
     return params.points;
 }
 
-pub fn run() void {}
+/// What the spine calls once per lane batch. No body: the fixture is checked, never run.
+pub fn run(
+    comptime technique: @import("fixture_techniques").Tag,
+    gpa: std.mem.Allocator,
+    context: anytype,
+    lanes: registry.analysis.Lanes,
+    table: []const Params,
+    outcome: registry.analysis.Outcome,
+) std.mem.Allocator.Error!void {
+    _ = .{ technique, gpa, context, lanes, table, outcome };
+}

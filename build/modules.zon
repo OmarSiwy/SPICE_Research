@@ -55,11 +55,11 @@
 
         // Registries over tests/registry/: two that conform and three that must not compile.
         .{ .name = "fixture_techniques", .glob = "tests/registry/techniques", .contract = "technique", .imports = .{ "core", "exec", "assembly" } },
-        .{ .name = "fixture_analyses", .glob = "tests/registry/analyses", .contract = "analysis", .linked = "fixture_techniques", .imports = .{ "core", "registry" } },
+        .{ .name = "fixture_analyses", .glob = "tests/registry/analyses", .contract = "analysis", .linked = "fixture_techniques", .imports = .{ "core", "registry", "fixture_techniques" } },
         .{ .name = "fixture_technique_missing", .glob = "tests/registry/technique_missing", .contract = "technique", .imports = .{ "core", "exec", "assembly" } },
-        .{ .name = "fixture_analysis_wrong", .glob = "tests/registry/analysis_wrong", .contract = "analysis", .linked = "fixture_techniques", .imports = .{ "core", "registry" } },
-        .{ .name = "fixture_analysis_signature", .glob = "tests/registry/analysis_signature", .contract = "analysis", .linked = "fixture_techniques", .imports = .{ "core", "registry" } },
-        .{ .name = "fixture_analysis_unlinked", .glob = "tests/registry/analysis_unlinked", .contract = "analysis", .linked = "fixture_techniques", .imports = .{ "core", "registry" } },
+        .{ .name = "fixture_analysis_wrong", .glob = "tests/registry/analysis_wrong", .contract = "analysis", .linked = "fixture_techniques", .imports = .{ "core", "registry", "fixture_techniques" } },
+        .{ .name = "fixture_analysis_signature", .glob = "tests/registry/analysis_signature", .contract = "analysis", .linked = "fixture_techniques", .imports = .{ "core", "registry", "fixture_techniques" } },
+        .{ .name = "fixture_analysis_unlinked", .glob = "tests/registry/analysis_unlinked", .contract = "analysis", .linked = "fixture_techniques", .imports = .{ "core", "registry", "fixture_techniques" } },
         // Bench-case registries that must not compile.
         .{ .name = "fixture_case_missing", .glob = "tests/registry/case_missing", .contract = "case", .linked = "fixture_analyses", .imports = .{ "core", "probe", "registry" } },
         .{ .name = "fixture_case_signature", .glob = "tests/registry/case_signature", .contract = "case", .linked = "fixture_analyses", .imports = .{ "core", "probe", "registry" } },
@@ -80,11 +80,11 @@
         .{ .name = "schedule", .path = "tests/schedule.zig", .imports = .{ "core", "exec", "sched" } },
         .{ .name = "placement", .path = "tests/placement/root.zig", .imports = .{ "exec", "plan" } },
         .{ .name = "spine", .path = "tests/spine.zig", .imports = .{ "core", "exec", "probe", "device", "output", "sched", "plan", "techniques", "analyses", "run" } },
-        .{ .name = "slice", .path = "tests/slice.zig", .imports = .{ "core", "exec", "probe", "device", "solver", "assembly", "plan", "techniques", "analyses", "run" } },
+        .{ .name = "slice", .path = "tests/slice.zig", .imports = .{ "core", "exec", "probe", "device", "solver", "assembly", "registry", "plan", "techniques", "analyses", "run" } },
         // The registered items' files against the planner's own table of them.
         .{ .name = "registered", .path = "tests/registered.zig", .imports = .{ "core", "solver", "estimate", "plan" } },
         // The known-gap table: every check expected to fail as its row says, and docs/TESTING.md listing exactly the rows.
-        .{ .name = "known_gaps", .path = "tests/known_gaps.zig", .imports = .{ "core", "exec", "probe", "device", "solver", "assembly", "plan", "techniques", "analyses", "run", "cases", "bottleneck", "documents" } },
+        .{ .name = "known_gaps", .path = "tests/known_gaps.zig", .imports = .{ "core", "exec", "probe", "device", "solver", "assembly", "registry", "plan", "techniques", "analyses", "run", "cases", "bottleneck", "documents" } },
         .{ .name = "bench_cases", .path = "tests/bench.zig", .imports = .{ "core", "exec", "probe", "sched", "run", "cases", "bottleneck" } },
     },
 

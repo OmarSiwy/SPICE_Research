@@ -9,6 +9,7 @@
 //!
 //! Contents:
 //! - `pub const Shape = union(enum)`: what kind of declaration is required.
+//! - `pub const Generic = struct`: the parameter and return types of a generic function.
 //! - `pub const Required = struct`: one required declaration.
 //! - `pub fn conform(comptime M: type, comptime path: []const u8, comptime required: []const Required, comptime Linked: type) void`
 //! - `pub fn linkedTag(comptime Linked: type, comptime literal: anytype) Linked`: the tag an enum literal names.
@@ -36,11 +37,18 @@ pub const Shape = union(enum) {
     /// A function of the type this computes from the file's namespace: a
     /// signature that names the file's own `Params`.
     signature: fn (comptime type) type,
+    /// A generic function with the parameter and return types this computes
+    /// from the file's namespace and the linked registry's tags.
+    generic: fn (comptime type, comptime type) Generic,
     /// An enum literal, resolved by the code that reads it.
     literal,
     /// Anything, as long as it is declared.
     declared,
 };
+
+/// The types of a generic function: one per parameter, `null` where the
+/// type depends on an earlier comptime parameter, and the return type.
+pub const Generic = struct { params: []const ?type, result: type };
 
 /// One required declaration: its name, the signature shown in the error
 /// message, and the shape checked.
@@ -95,9 +103,18 @@ fn matches(comptime M: type, comptime r: Required, comptime Declared: type, comp
         .type_declaration => Declared == type,
         .function => info == .@"fn",
         .signature => |of| Declared == of(M),
+        .generic => |of| info == .@"fn" and sameGeneric(info.@"fn", of(M, Linked)),
         .literal => info == .enum_literal,
         .declared => true,
     };
+}
+
+/// Whether a function with type info `function` has exactly the types `expected`.
+fn sameGeneric(comptime function: std.lang.Type.Fn, comptime expected: Generic) bool {
+    if (function.return_type != expected.result) return false;
+    if (function.param_types.len != expected.params.len) return false;
+    for (function.param_types, expected.params) |actual, wanted| if (actual != wanted) return false;
+    return true;
 }
 
 /// Whether `T` is `[]const u8` or the type of a string literal.

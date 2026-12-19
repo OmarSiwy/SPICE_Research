@@ -22,6 +22,7 @@ const probe = @import("probe");
 const device = @import("device");
 const solver = @import("solver");
 const assembly = @import("assembly");
+const registry = @import("registry");
 const plan = @import("plan");
 const run = @import("run");
 const op = @import("analyses").Module(.op);
@@ -46,6 +47,9 @@ const Fixture = struct {
 
 /// A host with no card.
 const machine: plan.machine.Machine = .{ .host = .{ .name = "test host" } };
+
+/// One lane, session row 0, at parameter row 0: how a test drives `op.Batch` alone.
+const one_lane: registry.analysis.Lanes = .{ .rows = &.{.from(0)}, .queries = &.{.{ .analysis = 0, .params = 0 }} };
 
 /// Oracle: the collection's operating point of the shared example, within
 /// the acceptance test's own bound, with `itl1` at 4, which plain Newton
@@ -84,7 +88,8 @@ pub fn waveOrderStart(gpa: Allocator) anyerror!void {
     };
     var batch: op.Batch(technique) = try .init(gpa, context, 1);
     defer batch.deinit(gpa);
-    batch.start(context, &.{.{}});
+    batch.prepare(context, one_lane, &.{.{}});
+    batch.stampStepSize(context);
     // One lane: the plane is the unknowns, then ground.
     try solver.nonlinear.wave_order.start(gpa, &circuit, batch.x[0..circuit.unknown_count]);
     const options: solver.nonlinear.newton.Options = .of(accuracy, accuracy.itl1);

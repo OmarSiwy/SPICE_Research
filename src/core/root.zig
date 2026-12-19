@@ -6,7 +6,7 @@
 //! Cites: docs/ARCHITECTURE.md sections 2, 4 and 7.
 //!
 //! Contents:
-//! - namespaces: `lanes`, `pattern`, `precision`, `requirements`, `circuit`
+//! - namespaces: `lanes`, `pattern`, `precision`, `requirements`, `circuit`, `accuracy`
 //! - handles (`handles.zig`): `Handle`, `index_max`, `UnknownId`, `SlotId`, `CellId`, `QueryId`
 //! - tables (`tables.zig`): `Table`
 //! - options (`accuracy.zig`): `Accuracy`
@@ -20,7 +20,6 @@
 const std = @import("std");
 const handles = @import("handles.zig");
 const tables = @import("tables.zig");
-const accuracy = @import("accuracy.zig");
 const levers = @import("levers.zig");
 const queries = @import("queries.zig");
 const boundary = @import("boundary.zig");
@@ -35,6 +34,8 @@ pub const precision = @import("precision.zig");
 pub const requirements = @import("requirements.zig");
 /// The immutable circuit and its in-memory builder.
 pub const circuit = @import("circuit.zig");
+/// The accuracy option set and its one validation, `invalidOption`.
+pub const accuracy = @import("accuracy.zig");
 
 pub const Handle = handles.Handle;
 pub const index_max = handles.index_max;
