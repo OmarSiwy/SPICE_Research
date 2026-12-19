@@ -200,3 +200,21 @@ the reference laptop, 0.4 ns per multiply-add).
 | `tests/known_gaps/fill_pairs.py` | written here | the elimination-game oracle of the fill counter |
 
 Nothing was copied byte for byte in this part.
+
+## The sparse LU
+
+Every ESpice row is branch `main`, commit 9578555
+(`/home/claude/scouren/espice`). Nothing was copied: each idea was
+rewritten into this repository's structure (one symbolic type shared by
+the frozen structure and every lane's own, lane-generic kernels, the
+batched layout).
+
+| Here | From | How |
+|---|---|---|
+| `src/solver/linear/sparse_lu/minimum_degree.zig` | `src/solver/amd.zig`, with the slab of `order_ws.zig` | ported: the quotient graph, approximate degrees, aggressive absorption, hashed supervariables, mass elimination, the dense-row rule and `compact`; one slab from the caller's allocator, regrown on overflow, in place of the fixed slab and `OutOfWorkspace` |
+| `src/solver/linear/sparse_lu/transversal.zig` | Duff, ACM TOMS 7(3), 1981 (MC21); not in ESpice `main`, whose pattern merge guarantees a structural diagonal | new: diagonals first, then depth-first augmenting paths |
+| `src/solver/linear/sparse_lu/symbolic.zig` (`Walk.reach`, the U and L order) | `src/solver/lu_factor.zig` (`factorPass`, the plain walk: reach in finish order, U in reverse finish order, L in finish order) | ported, shared by the frozen structure and the fresh factor; the leading block (`orderLeadingThenMinimumDegree`) is the idea of `src/solver/order.zig`'s blocks, cut to singleton columns |
+| `src/solver/linear/sparse_lu/symbolic.zig` (`Counts`, levels) | `src/solver/lu_census.zig` (`census`: F as the sum over U entries of their L columns, levels, the widest U column) | ported as counts the planner reads; the front, the wide-front share and the level sets are new |
+| `src/solver/linear/sparse_lu/pivot.zig` | `src/solver/lu_factor.zig` (`factorPass`: threshold test with diagonal preference, the hand-off of a wanted row, the not-finite flag from `x - x`) | ported; the thresholds are the accuracy set's `pivrel` and `pivtol` |
+| `src/solver/linear/sparse_lu/replay.zig` | `src/solver/lu_replay.zig` (`Replay.column`, the bit-pattern max of the growth monitor), `src/solver/lane/lu.zig` (`LaneLu`: lanes replaying one pivot tape, failed lanes masked), `src/solver/sparse_lu.zig` (`solve`) | ported as two bodies generic over the lane family with width-1 GPU entries; the check is ngspice's `pivrel` test, not ESpice's 1e-12 limit |
+| `src/solver/linear/sparse_lu/root.zig` | `src/solver/direct.zig` (`factorInner`: refactor, and on failure a full factor) | the fallback, per lane and kept as the lane's sequence |

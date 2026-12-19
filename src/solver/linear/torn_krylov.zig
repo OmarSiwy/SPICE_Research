@@ -16,8 +16,8 @@
 //!
 //! Admitted (`plan.Item.torn_krylov`): linear parasitics, a known g, and
 //! refactor pairs over nnz(L+U) above 2g + 4 (ESpice's rule, `TODO.md`
-//! Part B). Fallback: the direct solve (`plan.Linear.sparse_lu`, itself a
-//! known gap; dense LU in the slice). Oracle (brief 4.10): the direct solve
+//! Part B). Fallback: the direct solve (`plan.Linear.sparse_lu`, sparse LU
+//! with replay). Oracle (brief 4.10): the direct solve
 //! of the same system; the all-cells-switching case of round 1's
 //! `e4_rails.py` must trigger the fallback. The body is a known gap,
 //! `torn_krylov` (docs/TESTING.md); the sources to adapt are ESpice `main`

@@ -320,7 +320,7 @@ fn writeVerdict(writer: *std.Io.Writer, case: Case, measurement: Measurement, su
             try writer.writeAll(if (weakest.region == case.expected)
                 "  dense LU  the research's region, but dense LU spends n^3/3 pairs per factor whatever the circuit's structure, so it cannot tell thick from thin\n"
             else
-                "  dense LU  an artefact of dense LU, which spends n^3/3 pairs per factor whatever the circuit's structure; the sparse LU the research measured is a known gap\n");
+                "  dense LU  an artefact of dense LU, pinned, which spends n^3/3 pairs per factor whatever the circuit's structure; the default, sparse LU, does not\n");
         }
     } else {
         try writer.writeAll("  weakest   not named: no region ran\n");

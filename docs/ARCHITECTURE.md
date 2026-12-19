@@ -55,7 +55,7 @@ cases.
 | `exec` | `src/exec/root.zig` | `core`, `gompute` | backends, the thread pool, the kernel run, typed launches, device columns, the device vocabulary, `math` | real (GPU run path compiled, never run on a card) |
 | `device` | `src/device/root.zig` | `core`, `exec` | the device contract and its validation, the scalar family, the five models, typed batches, the staging layout and pull maps (docs/DEVICE_INTERFACE.md) | real |
 | `events` | `src/events/root.zig` | `core` | committed device state (read-only view, commit, discard, snapshot, restore), breakpoints clipped, crossings located on a cubic and decision 6.12, partitions and event records (section 17) | real |
-| `solver` | `src/solver/root.zig` | `core`, `exec`, `events` | the linear operator (`apply`), the lane-batched dense LU, sparse LU and replay as known gaps, Newton's per-lane acceptance; lane kernels with GPU entries; the time-integration purpose (coefficient tables, dense output, defect ledger, trajectory store); the registered items' contracts (section 17) | real (dense LU, the integrators' tables); registered items known gaps |
+| `solver` | `src/solver/root.zig` | `core`, `exec`, `events` | the linear operator (`apply`), sparse LU with frozen-pattern replay (the default), the lane-batched dense LU (a pin), Newton's per-lane acceptance; lane kernels with GPU entries; the time-integration purpose (coefficient tables, dense output, defect ledger, trajectory store); the registered items' contracts (section 17) | real (sparse and dense LU, the integrators' tables); registered items known gaps |
 | `estimate` | `src/estimate/root.zig` | `core` | point sets with replicates, levels and their allocation, the telescoping combiner, importance weights, the linear surrogate, B4's driver (section 17) | real |
 | `kernel` | `src/kernel/root.zig` | `core`, `exec`, `device`, `solver` | element functions and their GPU entries: the sample (`exponential`), the evaluation kernel of each model and mode, `gather`, `reduce`, `limit` (`Limit`, `Shift`), `sum`; exports the solvers' entries | real |
 | `assembly` | `src/device/assembly.zig` | `core`, `probe`, `exec`, `device`, `kernel` | the device stage of the spine: the layout, the stage planes, `evaluate` and `assemble` with their regions | real |
@@ -328,12 +328,38 @@ falls back to a direct one on stagnation, growth or a bad estimate; the
 fallback is the caller's branch, in the spine.
 
 As built (`src/solver/linear/`): `apply(pattern, values, x, y, ...)` is
-`y = A x` for any values plane of a pattern, the same for every member;
-`dense_lu.Symbolic.init(pattern)` is the symbolic part; `dense_lu.factor`
-and `dense_lu.solve` are `M^-1` per lane batch, with `Numeric.condition`,
-`growth` and `singular` per lane. A lane's failure is a per-lane flag, not
-an `F.Mask`, because a batch holds up to 16,384 lanes. `dense_lu.lever` is
-rounding; `sparse_lu` (exact, the reference) and `lu_replay` are known gaps.
+`y = A x` for any values plane of a pattern, the same for every member.
+`direct` puts the two direct members behind one closed enum (`Kind`,
+`Symbolic`, `Numeric`, `factor`, `solve`), one switch per call; a lane's
+failure is a per-lane flag, not an `F.Mask`, because a batch holds up to
+16,384 lanes.
+
+**Sparse LU** (`sparse_lu/`, exact, the reference). The symbolic step,
+`Symbolic.init(gpa, pattern, ordering)`, once per pattern: a zero-free
+diagonal (`transversal.zig`, MC21), then the columns whose only row left is
+their own pivot row (the leading block of a block triangular form: a
+grounded source's branch), then minimum degree on the matched pattern
+(`minimum_degree.zig`, ported AMD); the structure of L and U under that
+sequence by the Gilbert-Peierls reach, the level sets, and the counts the
+planner prices (`Counts`: nnz(L+U), F, depth, widest front, the pairs in
+fronts of 256 and more). `Ordering` is the seam of registered item 1:
+nested dissection is one more tag and one more arm of `Symbolic.init`.
+Numeric (`Numeric`, per lane batch): each lane's first `factor` is a fresh
+Gilbert-Peierls factor with threshold partial pivoting (`pivot.zig`;
+`pivrel`, `pivtol`, the preferred row kept while it passes, ESpice's
+hand-off of a wanted row), and that pivot sequence is frozen for the lane.
+The planes hold the sequence of the first lane to factor; every lane that
+chose the same one replays on them, lanes adjacent, generic over the lane
+family (`replay.zig`, `refactorLanes`, `solveLanes`, GPU entries
+`lu_replay`, `lu_replay_solve`); a lane that chose another keeps its own
+factor and replays at width 1. A replay whose pivot falls under `pivrel`
+times its column, under `pivtol`, or is not finite takes a fresh pivoted
+factor (counted in `fallback_count`). So a lane's bytes depend on its own
+values and the pattern alone (DECISIONS K2).
+
+**Dense LU** (`dense_lu.zig`, rounding): partial pivoting per lane, a pin
+for systems of at most 65,535 unknowns (`unknowns_max`; `place` refuses it
+past that).
 
 ### 6.7 Lever classes
 
@@ -486,9 +512,12 @@ against a deliberate break of the code it guards.
 | The operating point of the shared example and its variants is right | `tests/slice.zig` | `fixtures/operating_points.zon`, generated from the collection's scripts; the acceptance test's own bound |
 | G and C at the operating point are right | `tests/slice.zig` | `fixtures/devices.zon` (`G`, `Cm` of models.py) |
 | The Newton point is a solution | `tests/slice.zig`, the KCL test | section 3's equations written with `@exp`, no kernel or plane |
-| Every linear solve is right | `tests/slice.zig`; `src/solver/linear/dense_lu.zig` | `J dx + r` from the slots, Higham's backward-error bound; a hand-worked system |
+| Every linear solve is right | `tests/slice.zig`; `src/solver/linear/dense_lu.zig`; `sparse_lu/root.zig` | `J dx + r` from the slots, Higham's backward-error bound with threshold pivoting's multipliers; dense LU's solution within the condition number times both backward errors; hand-worked systems |
+| The sparse factor's structure and counts are right | `sparse_lu/symbolic.zig` | closed forms on a grid and an arrow; a dense boolean elimination |
+| A replay is the fresh factor where the pivots agree; the pivot check falls back | `sparse_lu/root.zig`, `pivot.zig` | `pivot.factor`'s own elimination, bitwise; a matrix built to need a pivot change, worked by hand |
+| The default solver gives dense LU's operating point | `tests/slice.zig` | the dense-LU pinned run, within twice the solve tolerance |
 | Renaming, reordering and scaling change nothing | `tests/slice.zig`, metamorphic | the reference circuit's own point, within twice the solve tolerance |
-| A lane of a sweep does not leak; 1 and N workers agree | `tests/spine.zig`; `dense_lu.zig`; `kernel/limit.zig` | each lane run alone at width 1, bitwise |
+| A lane of a sweep does not leak; 1 and N workers agree | `tests/spine.zig` (sparse and dense LU); `dense_lu.zig`; `sparse_lu/root.zig` (NaN, singular and fallen-back lanes); `kernel/limit.zig` | each lane run alone at width 1, bitwise |
 | Junction limiting is ngspice's | `src/kernel/limit.zig` | `DEVpnjlim` transcribed with its branches |
 | The result survives the output layer | `tests/spine.zig` | CSV and raw readers written from RFC 4180 and the ngspice manual |
 | The plan says what runs and why | `tests/spine.zig` | the lines written by hand |
@@ -518,8 +547,8 @@ is docs/TESTING.md; the rows above are the foundation's and the slice's.
 - The bench runs operating points only: the cases that need the transient
   loop, events, steady state or noise run the operating point they would
   start from and are reported as known gaps (docs/BENCH.md section 2). Every
-  case pins the dense LU, whose n^3/3 pairs per factor bind every runnable
-  case and cap the sizes (1,203 unknowns at most).
+  case runs the planner's default, sparse LU; the large cases are at 10k
+  transistors and about 73k unknowns (docs/BENCH.md sections 2, 7 and 8).
 - The bench's ceilings are the brief's laptop host-LU rate; no machine file
   has the five models' rows, so `evaluate` has no ceiling (docs/BENCH.md
   section 3).
@@ -547,11 +576,9 @@ is docs/TESTING.md; the rows above are the foundation's and the slice's.
 - No machine file has been written by a calibration run: the three in
   `tests/placement/machines/` are built from the brief's numbers.
 - Every body that is not built is a row of the known-gap table,
-  `tests/known_gaps.zig`, listed in docs/TESTING.md: the sparse LU and its
-  replay, the spine's refusal of the planner's own linear solver (the slice
-  pins dense LU, DECISIONS L1), the continuation ladder, the bench's deep
-  chain from a cold start, ngspice's grid policy, and seven registered
-  items. Each row's check runs and must fail as its row says.
+  `tests/known_gaps.zig`, listed in docs/TESTING.md: the continuation
+  ladder, the bench's deep chain from a cold start, ngspice's grid policy,
+  and seven registered items. Each row's check runs and must fail as its row says.
 - Device-scope requirement codes (R3, R7) are not checked, and an internal
   unknown is tested as a current (request 13).
 - The codegen probe still builds the kernel root with hand-written imports,
@@ -726,10 +753,10 @@ The DC operating point of a circuit, through every layer:
 | Order | Stage | Where | Region |
 |---|---|---|---|
 | 1 | requests and the schedule | `run.run`: each query's row and its `depends`, `sched.Schedule.build` | `schedule` |
-| 2 | symbolic, once per pattern | `Spine.symbolic`: `assembly.Layout`, `charge_flux_mna.unknowns`, `dense_lu.Symbolic` | `symbolic` |
+| 2 | symbolic, once per pattern | `Spine.symbolic`: `assembly.Layout`, `charge_flux_mna.unknowns`, `sparse_lu.Symbolic` (and `dense_lu.Symbolic` when the session pins it) | `symbolic` |
 | 3 | features and `place`, once per lane batch | `Spine.batch`: `run/features.zig`, `plan.place`; the plan names the technique, the linear solver and the width | `plan` |
 | 4 | stamp linear, once per batch | `op.Batch.start`: `assembly.linearize(.step_size)` at zero, `stampLinear` | `evaluate`, `stamp_linear` |
-| 5 | Newton, at most `itl1` times | `op.Batch.iterate`: `assembly.linearize(.iteration)` (limit, evaluate, shift), `assemble`, `dense_lu.factor`, `dense_lu.solve`, `newton.accept` | `evaluate`, `assemble`, `factor`, `solve`, `converge` |
+| 5 | Newton, at most `itl1` times | `op.Batch.iterate`: `assembly.linearize(.iteration)` (limit, evaluate, shift), `assemble`, `direct.factor`, `direct.solve`, `newton.accept` | `evaluate`, `assemble`, `factor`, `solve`, `converge` |
 | 6 | output | `run.run`: `output.Session`, one plot per query | `output` |
 
 ```zig
@@ -738,7 +765,6 @@ const report = try run.run(gpa, arena, io, &pool, &ledger, .{
     .queries = &.{.{ .analysis = run.tagOf("op"), .params = 0 }},
     .parameters = .{ .op = &.{.{}} },
     .machine = &machine,
-    .overrides = .{ .linear = .dense_lu },
     .destination = .{ .format = .csv, .path = "op.csv" },
 });
 ```
@@ -747,14 +773,14 @@ const report = try run.run(gpa, arena, io, &pool, &ledger, .{
 |---|---|---|
 | `charge_flux_mna.System`: union patterns of `G` and `C`, pull maps per value plane, linear stamps by slot, source rows, per-unknown voltage flags | `src/technique/` | the topology |
 | `charge_flux_mna.Planes`: step-size planes, `offset`, `J`, `C`, `r`, scratch | `src/technique/` | the lane batch |
-| `dense_lu.Symbolic` (dense position per slot), `Numeric` (factors, pivots, estimates per lane) | `src/solver/linear/` | the pattern; the lane batch |
+| `sparse_lu.Symbolic` (order, frozen structure, levels, counts); `direct.Numeric` (each lane's factor, estimates, epoch) | `src/solver/linear/` | the pattern; the lane batch |
 | `newton.State`: verdict, iteration count and limited flag per lane | `src/solver/nonlinear/` | the lane batch |
 | `assembly.Stage.limited`: each limiting batch's last evaluation point | `src/device/assembly.zig` | the lane batch |
 
 | Seam | Axis | Second case today | Rung |
 |---|---|---|---|
 | analysis of a batch | which analysis a row asks for | the fixture registries (one real analysis) | generated enum, `inline else` once per batch |
-| linear solver | which member of the linear purpose runs | sparse LU named and refused, dense LU run | closed enum `plan.Linear`, one branch per batch in the spine |
+| linear solver | which member of the linear purpose runs | sparse LU (default), dense LU (pin); torn Krylov refused as not built | closed enum `plan.Linear` mapped to `direct.Kind`, one switch per call in `direct` |
 | technique | which formulation | one registered (`plan.Technique`) | comptime parameter of `op.run`, `Batch(T)` |
 | limiting | whether a model declares `limit` | EM1 does, the other four do not | comptime `contract.declares`, per batch |
 

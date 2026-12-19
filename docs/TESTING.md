@@ -30,12 +30,14 @@ Gate on the exit code, never on a piped tail.
 | A wrong number on the shared circuit: a device | fixtures generated from the collection's `scripts/` (`tests/fixtures/generate.py`), never retyped | `tests/devices.zig`, `tests/assembly.zig` | merge |
 | A wrong operating point | `tests/fixtures/operating_points.zon`, within the acceptance test's own bound | `tests/slice.zig` | merge |
 | A wrong Newton point with no crash | an independent KCL residual written from section 3's equations | `tests/slice.zig` | merge |
-| A wrong linear solve | the scaled residual recomputed from `A`, Higham's backward-error bound | `tests/slice.zig`, `src/solver/linear/dense_lu.zig` | merge |
+| A wrong linear solve | the scaled residual recomputed from `A`, Higham's backward-error bound (threshold pivoting's multipliers for sparse LU); dense LU's solution within the condition number times both backward errors; the default against dense LU on the shared example | `tests/slice.zig`, `src/solver/linear/dense_lu.zig`, `src/solver/linear/sparse_lu/root.zig` | merge |
+| A wrong sparse structure or count | closed forms on a grid and an arrow (natural order against minimum degree); a dense boolean elimination of `P A Q` | `src/solver/linear/sparse_lu/symbolic.zig`, `minimum_degree.zig`, `transversal.zig` | merge |
+| A replay that is not the factor it replays; a pivot check that does not fire | the fresh pivoted factor's own elimination, bitwise where the pivots agree; a hand-worked matrix that needs a pivot change, the fallback counted; a supply chain whose rail must not take the pivots | `src/solver/linear/sparse_lu/root.zig`, `pivot.zig` | merge |
 | A wrong device derivative | a central finite difference at random voltages | `tests/devices.zig` | merge |
 | The residual-only mode disagrees with the full evaluation | the full evaluation, bitwise | `tests/devices.zig` | merge |
-| A wide kernel differs from scalar | the width-1 instantiation, bitwise, NaN and infinities included | `tests/kernels.zig`, `tests/devices.zig`, `src/solver/linear/dense_lu.zig`, `src/solver/integrate/coefficients.zig`, `src/solver/integrate/dense_output.zig` | merge |
+| A wide kernel differs from scalar | the width-1 instantiation, bitwise, NaN and infinities included | `tests/kernels.zig`, `tests/devices.zig`, `src/solver/linear/dense_lu.zig`, `src/solver/linear/sparse_lu/root.zig`, `src/solver/integrate/coefficients.zig`, `src/solver/integrate/dense_output.zig` | merge |
 | The wide body is not SIMD | a packed 256-bit divide in the emitted assembly | `tests/codegen.zig` through `build.zig` | merge |
-| A lane leaks into its neighbour | each lane bitwise equal to its run alone | `tests/kernels.zig`, `tests/assembly.zig`, `tests/spine.zig`, `src/kernel/limit.zig` | merge |
+| A lane leaks into its neighbour | each lane bitwise equal to its run alone | `tests/kernels.zig`, `tests/assembly.zig`, `tests/spine.zig`, `src/solver/linear/sparse_lu/root.zig`, `src/kernel/limit.zig` | merge |
 | Thread nondeterminism | one worker and N workers give the same bytes | `tests/kernels.zig`, `tests/assembly.zig`, `tests/schedule.zig`, `tests/spine.zig`, `tests/probe_counts.zig`, `src/exec/pool.zig` | merge |
 | The bench's counts move with workers or repeats | the first run on one worker; with the probe out, every count zero | `tests/bench.zig` | merge |
 | A bench case file not picked up, or a case with no file | the directory listed at run time against the generated registry | `tests/bench.zig` | merge |
@@ -91,9 +93,6 @@ test fails when it differs, and prints the block to paste.
 <!-- known gaps: generated from the table in tests/known_gaps.zig; edit it there -->
 | Marker | Registered item (brief 2.5) | Body | To adapt | Fails with |
 |---|---|---|---|---|
-| `sparse_lu` | the incumbent's | `src/solver/linear/sparse_lu.zig` | ESpice `main` `src/solver/sparse_lu.zig`, `amd.zig` (9578555) | `NotPorted` |
-| `lu_replay` | the incumbent's | `src/solver/linear/lu_replay.zig` | ESpice `main` `src/solver/lu_replay.zig` (9578555) | `NotPorted` |
-| `planner_linear_solver` | the incumbent's | `src/run/root.zig` (the dispatch of the sparse LU) | ESpice `main` `src/solver/sparse_lu.zig`, `lu_replay.zig` (9578555) | `LaneFailed` |
 | `continuation_ladder` | the incumbent's | `src/analysis/op.zig` | ESpice `main` `src/solver/converger.zig` (9578555); ngspice `cktop.c` | `LaneFailed` |
 | `deep_chain_cold_start` | the incumbent's | `src/analysis/op.zig` (the continuation ladder) or `src/device/models/sql.zig` (MOS limiting) | ngspice `devsup.c` (`DEVfetlim`, `DEVlimvds`), `cktop.c`; ESpice `main` `src/solver/converger.zig` (9578555) | `LaneFailed` |
 | `ngspice_grid_policy` | the incumbent's | `src/solver/integrate/policy.zig` | ESpice `development` `src/analysis/tran/integrator.zig`, `stepBound` (a5364cd); ngspice `cktterr.c`, `dctran.c` | `NotBuilt` |

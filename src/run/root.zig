@@ -37,7 +37,9 @@ const analyses = @import("analyses");
 const sched = @import("sched");
 const plan = @import("plan");
 const features = @import("features.zig");
+const sparse_lu = solver.linear.sparse_lu;
 const dense_lu = solver.linear.dense_lu;
+const direct = solver.linear.direct;
 const Circuit = core.circuit.Circuit;
 
 /// One parameter table per analysis, the field named as the analysis is:
@@ -64,8 +66,12 @@ pub const Session = struct {
 pub const Refusal = union(enum) {
     /// `place` refused a pin.
     pin: plan.Refusal,
-    /// The plan chose a linear solver that is not built yet.
-    not_built: plan.Linear,
+    /// The plan chose, for this field, something not built yet (the plan
+    /// holds which): the torn-Krylov solver, or nested dissection.
+    not_built: plan.Field,
+    /// The circuit's matrix has no zero-free diagonal: it is singular
+    /// whatever its values, and no factor exists.
+    structurally_singular,
     /// Memory ran out inside the batch.
     out_of_memory,
 };
@@ -96,12 +102,14 @@ const analysis_count = std.enums.values(analyses.Tag).len;
 const device_scope: core.requirements.Set = .initMany(&.{ .smoothness, .noise_definitions });
 
 comptime {
-    // An unmet requirement between an analysis, its technique and the
-    // linear solver the slice runs is a compile error naming the codes.
+    // An unmet requirement between an analysis, its technique and a linear
+    // solver the spine runs is a compile error naming the codes.
     for (std.enums.values(analyses.Tag)) |tag| {
         const A = analyses.Module(tag);
         const T = techniques.Module(analyses.entries[@backingInt(tag)].default_technique);
-        core.requirements.assertMet(A.name ++ " on " ++ T.name ++ " with dense LU", A.requires.differenceWith(device_scope), T.provides.unionWith(dense_lu.provides));
+        const required = A.requires.differenceWith(device_scope);
+        core.requirements.assertMet(A.name ++ " on " ++ T.name ++ " with sparse LU", required, T.provides.unionWith(sparse_lu.provides));
+        core.requirements.assertMet(A.name ++ " on " ++ T.name ++ " with dense LU", required, T.provides.unionWith(dense_lu.provides));
     }
 }
 
@@ -125,18 +133,24 @@ const Spine = struct {
     /// that runs beside others gives its kernels.
     solo: []exec.Pool,
     topology: ?Topology = null,
+    structurally_singular: bool = false,
     out_of_memory: bool = false,
 
-    /// What the symbolic step builds once for the circuit's one pattern.
+    /// What the symbolic step builds once for the circuit's one pattern:
+    /// the device layout, the technique's system, the sparse LU's symbolic
+    /// step (whose counts the planner prices), and the dense LU's shape
+    /// when the session pins it on a system small enough for it.
     const Topology = struct {
         layout: assembly.Layout,
         system: techniques.Module(.charge_flux_mna).System,
-        symbolic: dense_lu.Symbolic,
+        sparse: sparse_lu.Symbolic,
+        dense: ?dense_lu.Symbolic,
     };
 
     fn deinit(spine: *Spine, gpa: Allocator) void {
         if (spine.topology) |*topology| {
-            topology.symbolic.deinit(gpa);
+            if (topology.dense) |*dense| dense.deinit(gpa);
+            topology.sparse.deinit(gpa);
             topology.system.deinit();
             topology.layout.deinit(gpa);
         }
@@ -148,28 +162,40 @@ const Spine = struct {
     }
 
     /// The symbolic step of the pattern: the device layout, the technique's
-    /// system and the dense factor's shape, as one `symbolic` region with
-    /// the Jacobian's slots as items.
+    /// system, the sparse LU's symbolic step under minimum degree and, when
+    /// pinned, the dense factor's shape, as one `symbolic` region with the
+    /// Jacobian's slots as items.
     fn symbolic(spine: *Spine, pattern: sched.PatternId, worker: u32, whole_pool: ?*exec.Pool) void {
         _ = whole_pool;
         assert(pattern == sched.PatternId.from(0));
         assert(spine.topology == null);
         const scope = probe.begin(spine.io);
-        spine.topology = build(spine.gpa, spine.session.circuit) catch {
-            spine.out_of_memory = true;
-            return;
+        spine.topology = build(spine.gpa, spine.session) catch |err| switch (err) {
+            error.StructurallySingular => {
+                spine.structurally_singular = true;
+                return;
+            },
+            error.OutOfMemory => {
+                spine.out_of_memory = true;
+                return;
+            },
         };
         const slots = spine.topology.?.system.conductance.pattern.slotCount();
         probe.end(scope, spine.io, spine.ledger, worker, .from(0), .symbolic, slots);
     }
 
-    fn build(gpa: Allocator, circuit: *const Circuit) Allocator.Error!Topology {
+    fn build(gpa: Allocator, session: Session) sparse_lu.Error!Topology {
+        const circuit = session.circuit;
         var layout: assembly.Layout = try .init(gpa, circuit);
         errdefer layout.deinit(gpa);
         var system = try techniques.Module(.charge_flux_mna).unknowns(gpa, circuit, layout);
         errdefer system.deinit();
-        const symbolic_part: dense_lu.Symbolic = try .init(gpa, system.conductance.pattern);
-        return .{ .layout = layout, .system = system, .symbolic = symbolic_part };
+        const pattern = system.conductance.pattern;
+        var sparse: sparse_lu.Symbolic = try .init(gpa, pattern, .minimum_degree);
+        errdefer sparse.deinit(gpa);
+        const dense_pinned = session.overrides.linear == .dense_lu and pattern.unknownCount() <= dense_lu.unknowns_max;
+        const dense: ?dense_lu.Symbolic = if (dense_pinned) try .init(gpa, pattern) else null;
+        return .{ .layout = layout, .system = system, .sparse = sparse, .dense = dense };
     }
 
     /// One lane batch: its features and plan, then its analysis on the
@@ -179,7 +205,7 @@ const Spine = struct {
         assert(view.pattern == sched.PatternId.from(0));
         const kernels_pool = whole_pool orelse &spine.solo[worker];
         const first = view.lanes[0];
-        const topology = if (spine.topology) |*built| built else return refuse(spine, view, lane_outcomes, .out_of_memory);
+        const topology = if (spine.topology) |*built| built else return refuse(spine, view, lane_outcomes, if (spine.structurally_singular) .structurally_singular else .out_of_memory);
         switch (@as(analyses.Tag, @fromBackingInt(view.analysis))) {
             inline else => |tag| {
                 const A = analyses.Module(tag);
@@ -187,7 +213,7 @@ const Spine = struct {
                 const models = spine.gpa.alloc(plan.ModelCount, spine.session.circuit.batches.len) catch
                     return refuse(spine, view, lane_outcomes, .out_of_memory);
                 defer spine.gpa.free(models);
-                const problem = features.of(spine.session.circuit, topology.system.conductance.pattern.slotCount(), &topology.symbolic, .{
+                const problem = features.of(spine.session.circuit, topology.system.conductance.pattern.slotCount(), topology.sparse.counts, .{
                     .family = @field(plan.Family, @tagName(A.family)),
                     .newton_iterations = A.iterations_estimate,
                     .lanes = view.population,
@@ -198,15 +224,20 @@ const Spine = struct {
                 };
                 probe.end(planned, spine.io, spine.ledger, worker, first, .plan, view.lanes.len);
                 for (view.lanes) |lane| spine.plans[lane.index()] = placed;
-                // Ifs up: the plan picks the linear solver; only dense LU is built.
-                if (placed.what.linear != .dense_lu) return refuse(spine, view, lane_outcomes, .{ .not_built = placed.what.linear });
+                // Ifs up: the plan picks the linear solver and the ordering of its symbolic step.
+                const linear: direct.Symbolic = switch (placed.what.linear) {
+                    .sparse_lu => .{ .sparse_lu = &topology.sparse },
+                    .dense_lu => .{ .dense_lu = &topology.dense.? },
+                    .torn_krylov => return refuse(spine, view, lane_outcomes, .{ .not_built = .linear }),
+                };
+                if (placed.where.ordering != .minimum_degree) return refuse(spine, view, lane_outcomes, .{ .not_built = .ordering });
                 const technique = comptime @field(techniques.Tag, @tagName(plan.Technique.charge_flux_mna));
                 assert(placed.what.technique == .charge_flux_mna);
                 const context: A.Context(techniques.Module(technique)) = .{
                     .circuit = spine.session.circuit,
                     .layout = topology.layout,
                     .system = &topology.system,
-                    .symbolic = &topology.symbolic,
+                    .linear = linear,
                     .accuracy = spine.session.accuracy,
                     .pool = kernels_pool,
                     .width = placed.where.lane_width,

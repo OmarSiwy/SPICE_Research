@@ -1,6 +1,7 @@
-//! Case: post-layout, thick, at DC. An 8 x 16 SRAM-like array on an RC
+//! Case: post-layout, thick, at DC. A 64 x 192 SRAM-like array on an RC
 //! supply mesh, with RC bit lines and word lines and coupled bit-line pairs
-//! (1,056 device instances, 584 resistors, 640 capacitors, 771 unknowns).
+//! (12,288 cells, 73,731 unknowns, the smallest real design's size in brief
+//! 2.5; the bench builder held it at 8 x 16 under dense LU).
 //! Cites: build brief 2.2 (post-layout with dense fill), 2.5 (post-layout),
 //! 4.11.
 //!
@@ -26,7 +27,7 @@ pub const row = "Post-layout, single run";
 /// The array's rows and columns.
 pub const Size = struct { rows: u32, columns: u32 };
 /// The size the bench runs.
-pub const size: Size = .{ .rows = 8, .columns = 16 };
+pub const size: Size = .{ .rows = 64, .columns = 192 };
 
 /// Its queries are operating points.
 pub const analysis = .op;

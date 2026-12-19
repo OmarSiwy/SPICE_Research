@@ -28,14 +28,14 @@ the stage's own unit, so `ns/item` is the stage's cost per unit of work.
 |---|---|---|
 | `plan` | `run`: the batch's features and `plan.place` | queries placed (the lanes of the batch) |
 | `schedule` | `run`: the request table, the dependency DAG, lane gathering | rows gathered |
-| `symbolic` | `run`: the device layout, the technique's system (patterns, pull maps), the dense factor's shape; once per pattern | slots of the Jacobian |
+| `symbolic` | `run`: the device layout, the technique's system (patterns, pull maps), the sparse LU's symbolic step (and the dense factor's shape when pinned); once per pattern | slots of the Jacobian |
 | `stamp_linear` | `op.Batch.start`: the step-size planes (constant batches pulled, linear elements stamped by slot, source values); once per lane batch | slots and rows written, times lanes |
 | `transfer` | host to device and back | bytes (no case runs on a card: never opened) |
 | `launch_sync` | kernel launches and their syncs | launches (never opened) |
 | `evaluate` | `assembly.linearize`: one region per device batch, the junction limiting (`Limit`, `Shift`) inside it (request 14, DECISIONS L3) | instances times lanes |
 | `assemble` | the technique's `assemble`: the iteration plane pulled, `J = G_step + G`, the residual `G_step x + offset + f` (one matrix-vector product) | slots and rows, times lanes |
-| `factor` | `dense_lu.factor` and the singular flags | multiply-add pairs, times lanes |
-| `solve` | the right-hand side `-r` and `dense_lu.solve` | right-hand sides |
+| `factor` | `direct.factor` (each lane's first, pivoted factor, then replays; or dense LU, pinned) and the singular flags | multiply-add pairs done, every lane's |
+| `solve` | the right-hand side `-r` and `direct.solve` | right-hand sides |
 | `converge` | `newton.accept`: the acceptance test and the update | lanes tested |
 | `step_control` | truncation error and step choice | steps (no transient: never opened) |
 | `events` | event location, restarts, digital engines | events (never opened) |
@@ -49,20 +49,21 @@ not depend on where a charge lands.
 
 ## 2. The cases
 
-Each case is one file in `bench/` (section 5). Sizes are what the dense LU,
-the only linear solver built, factors in a few seconds on the bench's host;
-every case pins `.linear = .dense_lu`, as the slice's tests do, because the
-planner's own choice, sparse LU with replay, is a known gap the spine
-refuses (DECISIONS L1).
+Each case is one file in `bench/` (section 5). No case pins a linear
+solver: the planner's default, sparse LU with frozen-pattern replay, runs
+every case (DECISIONS K7). The bench builder held the large cases at what
+dense LU factored in a few seconds; under sparse LU the large ring is at the
+research's 10k transistors and both post-layout cases at about 73k
+unknowns, the smallest real design of brief 2.5, each a few seconds a run.
 
 | Case | Win-table row | Circuit (generator) | Unknowns | Expected (research) | Status |
 |---|---|---|---|---|---|
 | `prelayout_single_small` | Pre-layout, single circuit | ring of 25 inverters (`ring`) | 27 | evaluate | runnable |
-| `prelayout_single_large` | Pre-layout, single circuit | ring of 1,201 inverters (`ring`); the research's deck has 10k transistors | 1,203 | evaluate | runnable |
+| `prelayout_single_large` | Pre-layout, single circuit | ring of 10,001 inverters (`ring`), the research's 10k transistors | 10,003 | evaluate | runnable |
 | `prelayout_sweep` | Pre-layout sweeps | the small ring at 64 supply values, one lane batch | 27 x 64 lanes | evaluate (argued) | runnable |
 | `cold_op_deep_chain` | Cold operating point | chain of 200 inverters, input at mid-rail (`chain`) | 204 | converge | runnable; fails (section 4.4) |
-| `postlayout_thin_dc` | Post-layout, single run | ring of 41 inverters, every wire an RC ladder of 10 segments (`ring`, `ladder`) | 453 | stamp_linear | runnable |
-| `postlayout_thick_dc` | Post-layout, single run | 8 x 16 SRAM-like array on an RC supply mesh, RC bit and word lines, coupled bit-line pairs (`sram`, `mesh`) | 771 | factor | runnable |
+| `postlayout_thin_dc` | Post-layout, single run | ring of 6,667 inverters, every wire an RC ladder of 10 segments (`ring`, `ladder`) | 73,339 | stamp_linear | runnable |
+| `postlayout_thick_dc` | Post-layout, single run | 64 x 192 SRAM-like array on an RC supply mesh, RC bit and word lines, coupled bit-line pairs (`sram`, `mesh`) | 73,731 | factor | runnable |
 | `ensemble_op` | Ensemble moments | the small ring at 1,024 supply draws (golden-ratio sequence, 5% either side) | 27 x 1,024 lanes | solve | runnable |
 | `mixed_signal_counter` | Mixed-signal | two toggling master-slave flip-flops of NOR gates, each into an RC (`counter`) | 24 | events | known gap: the transient loop, events, a digital model |
 | `two_time_scales` | Widely separated time scales | 11-stage ring fed through a 1 ms RC (`ring`, slow supply) | 14 | step_control | known gap: the transient loop with step control |
@@ -127,8 +128,8 @@ largest is named. Then the reading:
 
 It is set beside the region the research expected (`matches` or
 `differs`). Notes follow: `largest` when the largest region is not the
-weakest; `dense LU` when the named region is `factor` or `solve` under the
-dense LU, saying whether the binding is an artefact of dense LU (n^3/3
+weakest; `dense LU` when the named region is `factor` or `solve` under a
+dense LU pin, saying whether the binding is an artefact of dense LU (n^3/3
 pairs per factor whatever the circuit's structure) or the research's own
 region that dense LU cannot distinguish (thick from thin); `failed` and no
 weakest region when a lane did not complete, since the regions then time a
@@ -142,18 +143,20 @@ times move from run to run.
 
 ## 4. What the first report says
 
-### 4.1 The dense LU binds every runnable case
+### 4.1 Under sparse LU: the thick case binds on the factor, the rest on first factors
 
-Whatever the research expects, `factor` holds 56% to 99% of every runnable
-case, because the dense LU spends n^3/3 pairs per factor whatever the
-circuit. On one lane it runs at 0.35 to 0.51 ns per pair from 204 unknowns
-up, which is the laptop's host-LU rate: at its ceiling, change the
-algorithm, which is the sparse LU the research measured. On lane batches it
-runs at 0.85 ns (64 lanes) and 1.26 ns per pair-lane (1,024 lanes of 27
-unknowns, 6 MB of factors): far from its ceiling, fix the code. On the
-smallest circuits (13 to 27 unknowns) it runs at 0.76 to 1.47 ns per pair,
-where the per-column overhead of a short column shows. The thick case's
-expected region matches, but dense LU cannot tell it from the thin case.
+This section was first written for dense LU, which held 56% to 99% of every
+runnable case whatever the circuit (n^3/3 pairs per factor). Under sparse
+LU (report in section 7) the thick case is the one the factor binds: 85% of
+wall at 1.13 ns per pair, 2.8 times the laptop's host-LU rate, as the
+research expects (50% to 76% and more on thick decks). The thin case's
+factor is 47% at 16 ns per pair: its F is about 3 pairs per unknown, so the
+per-column walk, not arithmetic, is what a pair costs. In the lane batches
+(64 and 1,024 lanes of 27 unknowns) the factor is 52% to 54% because each
+lane's first factor is a fresh pivoted one (DECISIONS K2), which allocates
+its own structure; replays after it run at the rates of section 8.
+The large ring's weakest region is now `symbolic` (30% of 12 ms: the layout,
+the technique's system and the ordering, once per topology).
 
 ### 4.2 Linear elements are not restamped
 
@@ -161,7 +164,7 @@ In ngspice 21% to 29% of a thin post-layout deck goes to restamping the
 extracted R and C every iteration (brief 2.2). Here `stamp_linear` runs once
 per lane batch (1 call) and holds under 0.1% of the thin case: the
 architecture's two value planes (DECISIONS L5) remove that cost. The
-thin case's expected region differs for that reason as well as for dense LU.
+thin case's expected region differs for that reason.
 
 ### 4.3 Unattributed time on the smallest circuits
 
@@ -176,15 +179,16 @@ which brief 4.11 calls a fault in the architecture; filed as request 16.
 
 Newton from zero puts every stage of the 200-stage chain into saturation at
 its first step, and the Jacobian at that iterate is a lower bidiagonal with
-gain 15 per stage. Its partial-pivoting pivots fall as 15^-k (worked here in
-numpy from the same model: 5.3e-9 at 8 stages, 9.5e-14 at 12, condition
-number 2.3e17 at 12), so the dense LU's pivot test (`pivtol` 1e-13) calls
-the second iterate singular and the lane fails after one iteration. Chains
-of 3 to 8 stages converge, in 7 to 45 iterations. The square-law model has
-no MOS limiting (ngspice's `fetlim`, `limvds`) and the continuation ladder
-is not built (DECISIONS L8), so this case's weakest point is convergence,
-as the research expects; it is a known-gap test in `tests/bench.zig` and
-request 15.
+gain 15 per stage (condition number 2.3e17 at 12 stages, worked in numpy
+from the same model). Under dense LU its partial-pivoting pivots fell as
+15^-k and the second iterate was called singular. Under sparse LU it
+factors: the supply's grounded branch is ordered first, so the supply's row,
+which every stage touches, never gathers the chain's gain as fill (it did,
+to a last pivot of 2.4e-235, before DECISIONS K5). The step it gives, on a
+condition near 15^200, carries the third iterate's devices to infinite
+values, and the lane fails after two iterations. MOS limiting (ngspice's
+`fetlim`, `limvds`) or the continuation ladder would carry it: the known
+gap `deep_chain_cold_start` (docs/TESTING.md) and request 15.
 
 ### 4.5 Device evaluation is cheap here
 
@@ -230,226 +234,184 @@ and 3 workers, two repeats each), which runs with the probe in under
 that the bench refuses, that the spine compiled into the test binary holds
 no `ledger.Recorded` symbol, and that every count is zero.
 
-## 7. The first report
+## 7. The report under sparse LU
 
-Run on 2026-12-19 at 22:04 UTC on the bench's host: an unidentified cloud
+Run on 2026-12-19 on the bench's host: an unidentified cloud
 "Intel(R) Xeon(R) Processor @ 2.30GHz", 2 cores (1 thread each, AVX-512),
-L2 4 MiB, 8 GB of memory shared with other agents; Linux 6.18; Zig 0.17.1;
-`zig build bench -Dprobe -Doptimize=ReleaseFast` at the commit that added
-this file. Times on this host moved by up to 1.45x between containers in
-the research (brief 2.0); the spread column says how much they moved here.
+L2 4 MiB, 8 GB of memory shared with two other builders; Linux; Zig 0.17.1;
+`zig build bench -Dprobe -Doptimize=ReleaseFast`, no pin, at the commit that
+made sparse LU the default. Runnable cases only; the known-gap cases print
+their operating point's regions and are not named. Times on this host moved
+by up to 1.45x between containers in the research (brief 2.0).
 
 ```
 bench: 2 workers, fast build, machine file: the reference laptop's host LU rate (brief 2.2); no calibration run; 1 warm-up and 5 timed runs per case
 
 cold_op_deep_chain  (Cold operating point; stages=200)
-  runnable; queries 1, failed 1, Newton iterations at most 1; unknowns 204; linear dense_lu (pinned by the caller), width w4, workers 2
-  wall 2.356 ms, median of 5, spread 5.7% (2.328 to 2.463 ms)
+  runnable; queries 1, failed 1, Newton iterations at most 2; unknowns 204; linear sparse_lu (the features do not admit the alternative), width w4, workers 2
+  wall 0.130 ms, median of 5, spread 16.9% (0.115 to 0.137 ms)
   region            share     calls          items      ns/item    median ms  spread   rate ns/item  distance  estimate ms  actual/est
-  factor            93.2%         2        5618228        0.391       2.1960    6.9%          0.400     0.98x      12.3601        0.18
-  symbolic           2.0%         1            805       59.379       0.0478   59.2%              -         -            -           -
-  solve              2.0%         2              2    22974.500       0.0459   43.2%              -     0.25x       0.1831        0.25
-  assemble           0.5%         2           2018        5.586       0.0113    4.5%              -         -            -           -
-  evaluate           0.5%         5           1000       10.860       0.0109    4.5%              -         -            -           -
-  stamp_linear       0.2%         1           1209        4.562       0.0055   14.9%              -         -            -           -
-  schedule           0.0%         1              1     1092.000       0.0011   22.6%              -         -            -           -
-  converge           0.0%         2              2      425.000       0.0009   39.6%              -         -            -           -
-  plan               0.0%         1              1      283.000       0.0003   32.2%              -         -            -           -
-  unattributed       1.5%                                             0.0359
-  weakest   not named: 1 of 1 lanes failed (at most 1 Newton iterations), so the regions time a run cut short; the failure is the weakest point | expected converge
+  symbolic          42.9%         1            805       69.092       0.0556   16.2%              -         -            -           -
+  factor            18.6%         3              0            -       0.0241   16.6%          0.400         -       0.0000           -
+  assemble          10.6%         3           3027        4.526       0.0137   25.3%              -         -            -           -
+  evaluate           6.4%         7           1400        5.927       0.0083   23.1%              -         -            -           -
+  solve              4.4%         3              3     1888.333       0.0057   23.5%              -     1.60x       0.0035        1.60
+  stamp_linear       3.2%         1           1209        3.414       0.0041  132.3%              -         -            -           -
+  converge           0.9%         3              3      408.333       0.0012   19.0%              -         -            -           -
+  schedule           0.6%         1              1      752.000       0.0008   48.9%              -         -            -           -
+  plan               0.1%         1              1      157.000       0.0002   78.3%              -         -            -           -
+  unattributed      12.3%                                             0.0160
+  weakest   not named: 1 of 1 lanes failed (at most 2 Newton iterations), so the regions time a run cut short; the failure is the weakest point | expected converge
+  accounting unattributed time is above 5% of wall: the accounting is the bug (docs/BENCH.md)
   evidence  brief 2.5 (win table, cold operating point): ngspice takes 291-390 iterations at 1,000 stages and 1,511 at 200 stages with a mid-rail input; brief 2.2 (round-4 oracle): the operating point is 26-30% of a 10k chain's run (193 iterations, gmin stepping); brief 4.11: cold operating point on a deep chain, converge and Newton iterations
 
 ensemble_op  (Ensemble moments; stages=25 samples=1024)
-  runnable; queries 1024, failed 0, Newton iterations at most 6; unknowns 27; linear dense_lu (pinned by the caller), width w4, workers 2
-  wall 57.690 ms, median of 5, spread 4.0% (56.111 to 58.416 ms)
+  runnable; queries 1024, failed 0, Newton iterations at most 6; unknowns 27; linear sparse_lu (the features do not admit the alternative), width w4, workers 2
+  wall 18.217 ms, median of 5, spread 6.1% (17.750 to 18.858 ms)
   region            share     calls          items      ns/item    median ms  spread   rate ns/item  distance  estimate ms  actual/est
-  factor            83.1%         6       38098944        1.258      47.9258    4.5%          0.400     3.14x      27.9392        1.72
-  solve              8.0%         6           6144      755.459       4.6415   18.4%              -     1.41x       3.2846        1.41
-  evaluate           3.4%        13         332800        5.925       1.9718   10.7%              -         -            -           -
-  assemble           3.3%         6         798720        2.390       1.9093    1.5%              -         -            -           -
-  converge           0.9%         6           6144       82.826       0.5089    9.3%              -         -            -           -
-  schedule           0.3%         1           1024      180.342       0.1847   63.5%              -         -            -           -
-  stamp_linear       0.3%         1         158720        0.999       0.1585   40.8%              -         -            -           -
-  symbolic           0.0%         1            103      164.883       0.0170   13.1%              -         -            -           -
-  plan               0.0%         1           1024        3.798       0.0039   20.4%              -         -            -           -
-  unattributed       0.6%                                             0.3683
-  weakest   factor: 83.1% of wall, 3.14x the machine file's rate: far from its ceiling, fix the code | expected solve: differs
-  dense LU  an artefact of dense LU, which spends n^3/3 pairs per factor whatever the circuit's structure; the sparse LU the research measured is a known gap
+  factor            52.0%         6         565248       16.767       9.4773    7.7%          0.400    41.92x       0.2073       45.73
+  solve             18.1%         6           6144      536.030       3.2934    6.4%              -     5.80x       0.5677        5.80
+  assemble          11.7%         6         798720        2.661       2.1255    6.6%              -         -            -           -
+  evaluate           9.9%        13         332800        5.409       1.8000   15.5%              -         -            -           -
+  converge           2.5%         6           6144       74.072       0.4551   11.2%              -         -            -           -
+  stamp_linear       1.2%         1         158720        1.324       0.2101    8.1%              -         -            -           -
+  schedule           1.0%         1           1024      171.712       0.1758   22.5%              -         -            -           -
+  symbolic           0.2%         1            103      302.835       0.0312   14.2%              -         -            -           -
+  plan               0.0%         1           1024        1.945       0.0020   36.4%              -         -            -           -
+  unattributed       3.6%                                             0.6468
+  weakest   factor: 52.0% of wall, 41.92x the machine file's rate: far from its ceiling, fix the code | expected solve: differs
   evidence  brief 4.11: an ensemble, schedule and solve; brief 2.5 (register item 4): B4 is multilevel Monte Carlo on a shared factor, where each sample is a solve on the nominal factor
 
-mixed_signal_counter  (Mixed-signal; flip_flops=2)
-  known gap; queries 1, failed 0, Newton iterations at most 22; unknowns 24; linear dense_lu (pinned by the caller), width w4, workers 2
-  wall 0.122 ms, median of 5, spread 3.1% (0.122 to 0.126 ms)
+postlayout_thick_dc  (Post-layout, single run; rows=64 columns=192)
+  runnable; queries 1, failed 0, Newton iterations at most 7; unknowns 73731; linear sparse_lu (the features do not admit the alternative), width w4, workers 2
+  wall 1456.997 ms, median of 5, spread 3.4% (1425.604 to 1475.034 ms)
   region            share     calls          items      ns/item    median ms  spread   rate ns/item  distance  estimate ms  actual/est
-  factor            59.4%        22          95128        0.764       0.0727    0.7%          0.400     1.91x       0.0190        3.82
-  assemble           9.9%        22           2706        4.470       0.0121    3.8%              -         -            -           -
-  solve              9.0%        22             22      501.636       0.0110    1.2%              -     4.35x       0.0025        4.35
-  evaluate           7.7%        45           1162        8.134       0.0095    2.3%              -         -            -           -
-  symbolic           6.2%         1             99       76.606       0.0076   27.8%              -         -            -           -
-  converge           1.5%        22             22       81.318       0.0018    4.3%              -         -            -           -
-  schedule           0.6%         1              1      720.000       0.0007   12.2%              -         -            -           -
-  stamp_linear       0.6%         1            143        4.804       0.0007   14.0%              -         -            -           -
-  plan               0.1%         1              1      120.000       0.0001   37.5%              -         -            -           -
-  unattributed       5.1%                                             0.0062
-  weakest   not named: known gap, it needs the transient loop and its events (src/solver/integrate/, src/events/) and a digital device model; the regions above are its operating point's | expected events
-  evidence  brief 2.2 (ESpice's own answer): events are slow because of locating the event, the integrator restart after it (order 1, the next step cut to a tenth) and one global timestep; brief 4.11: mixed-signal, a clocked flip-flop into an RC, events
-
-noise_one_instant  (Noise at one instant; stages=11)
-  known gap; queries 1, failed 0, Newton iterations at most 6; unknowns 13; linear dense_lu (pinned by the caller), width w4, workers 2
-  wall 0.019 ms, median of 5, spread 85.9% (0.018 to 0.035 ms)
-  region            share     calls          items      ns/item    median ms  spread   rate ns/item  distance  estimate ms  actual/est
-  factor            30.1%         6           3900        1.465       0.0057    2.2%          0.400     3.66x       0.0029        2.00
-  symbolic          20.4%         1             47       82.106       0.0039   34.2%              -         -            -           -
-  assemble          10.0%         6            360        5.247       0.0019   14.1%              -         -            -           -
-  evaluate           9.0%        13            143       11.888       0.0017   11.6%              -         -            -           -
-  solve              7.7%         6              6      243.500       0.0015    4.8%              -     1.96x       0.0007        1.96
-  schedule           3.5%         1              1      664.000       0.0007   23.5%              -         -            -           -
-  converge           2.1%         6              6       67.833       0.0004   21.6%              -         -            -           -
-  stamp_linear       2.0%         1             71        5.296       0.0004   17.6%              -         -            -           -
-  plan               0.7%         1              1      134.000       0.0001 10261.2%              -         -            -           -
-  unattributed      14.5%                                             0.0027
-  weakest   not named: known gap, it needs A6 adjoint sampled noise: the transient loop, a trajectory store and transposed solves; the regions above are its operating point's | expected solve
-  evidence  brief 2.5 (register item 3): A6 adjoint sampled noise; RESEARCH-challengers-v2 A6 and circuit-sim-by-hand complexity/01 section 1.4 (A05, transient adjoint): one forward run, then one backward sweep of transposed solves, O(T_s z_LU)
-
-periodic_steady_state  (Periodic and RF; stages=11)
-  known gap; queries 1, failed 0, Newton iterations at most 6; unknowns 13; linear dense_lu (pinned by the caller), width w4, workers 2
-  wall 0.019 ms, median of 5, spread 7.6% (0.019 to 0.020 ms)
-  region            share     calls          items      ns/item    median ms  spread   rate ns/item  distance  estimate ms  actual/est
-  factor            29.3%         6           3900        1.439       0.0056    5.4%          0.400     3.60x       0.0029        1.96
-  symbolic          20.6%         1             47       83.830       0.0039   19.2%              -         -            -           -
-  assemble          10.1%         6            360        5.392       0.0019   22.7%              -         -            -           -
-  evaluate           9.1%        13            143       12.154       0.0017    6.8%              -         -            -           -
-  solve              7.6%         6              6      243.833       0.0015    5.9%              -     1.97x       0.0007        1.97
-  schedule           3.4%         1              1      653.000       0.0007    6.3%              -         -            -           -
-  converge           2.1%         6              6       68.167       0.0004    7.8%              -         -            -           -
-  stamp_linear       2.0%         1             71        5.338       0.0004    6.3%              -         -            -           -
-  plan               0.6%         1              1      118.000       0.0001   16.1%              -         -            -           -
-  unattributed      15.2%                                             0.0029
-  weakest   not named: known gap, it needs periodic steady state: shooting and harmonic balance (src/solver/steady/) on the transient loop; the regions above are its operating point's | expected solve
-  evidence  circuit-sim-by-hand complexity/01 section 1.4 (A08): matrix-free shooting costs, per Krylov iteration, a period of triangular solves over the stored factors; round-3 timescales report 3.2: 4 shooting-Newton iterations and 4-11 GMRES iterations per solve. Argued from counts, not timed
-
-postlayout_thick_dc  (Post-layout, single run; rows=8 columns=16)
-  runnable; queries 1, failed 0, Newton iterations at most 6; unknowns 771; linear dense_lu (pinned by the caller), width w4, workers 2
-  wall 365.107 ms, median of 5, spread 37.7% (361.918 to 499.611 ms)
-  region            share     calls          items      ns/item    median ms  spread   rate ns/item  distance  estimate ms  actual/est
-  factor            98.9%         6      914845470        0.395     361.0737   37.7%          0.400     0.99x     670.8867        0.54
-  solve              1.0%         6              6   614337.667       3.6860   46.0%              -     1.41x       2.6155        1.41
-  assemble           0.1%         6          27408        7.325       0.2008   60.8%              -         -            -           -
-  symbolic           0.1%         1           3797       51.453       0.1954   58.9%              -         -            -           -
-  evaluate           0.0%        13           4896       16.357       0.0801  124.6%              -         -            -           -
-  stamp_linear       0.0%         1           5592        4.793       0.0268  331.4%              -         -            -           -
-  converge           0.0%         6              6     3087.667       0.0185  102.5%              -         -            -           -
-  schedule           0.0%         1              1     6116.000       0.0061   26.6%              -         -            -           -
-  plan               0.0%         1              1     3384.000       0.0034   48.5%              -         -            -           -
-  unattributed      -0.1%                                            -0.1834
-  weakest   factor: 98.9% of wall, 0.99x the machine file's rate: at its ceiling, change the algorithm | expected factor: matches
-  dense LU  the research's region, but dense LU spends n^3/3 pairs per factor whatever the circuit's structure, so it cannot tell thick from thin
+  factor            85.2%         7     1098398136        1.130    1240.8531    3.2%          0.400     2.82x     604.1190        2.05
+  symbolic           9.8%         1         368133      388.572     143.0461    3.8%              -         -            -           -
+  solve              2.8%         7              7  5828071.571      40.7965    6.4%              -     2.93x      13.9385        2.93
+  assemble           1.3%         7        3093048        6.079      18.8013    7.6%              -         -            -           -
+  evaluate           0.4%        15         541056       11.327       6.1285   30.5%              -         -            -           -
+  converge           0.2%         7              7   326374.857       2.2846    7.5%              -         -            -           -
+  stamp_linear       0.1%         1         540168        3.677       1.9861   11.2%              -         -            -           -
+  schedule           0.0%         1              1     5278.000       0.0053   13.1%              -         -            -           -
+  plan               0.0%         1              1     4994.000       0.0050   20.0%              -         -            -           -
+  unattributed       0.2%                                             3.0908
+  weakest   factor: 85.2% of wall, 2.82x the machine file's rate: far from its ceiling, fix the code | expected factor: matches
   evidence  brief 2.2: post-layout with dense fill, the host LU is at least 50-76% of wall (ESpice per-step-speed.md section 2); round-4 oracle: the factor is 62% of the transient on SRAM 10k; brief 4.11: post-layout thick, factor
 
-postlayout_thin_dc  (Post-layout, single run; stages=41 segments=10)
-  runnable; queries 1, failed 0, Newton iterations at most 6; unknowns 453; linear dense_lu (pinned by the caller), width w4, workers 2
-  wall 66.426 ms, median of 5, spread 8.8% (66.145 to 72.004 ms)
+postlayout_thin_dc  (Post-layout, single run; stages=6667 segments=10)
+  runnable; queries 1, failed 0, Newton iterations at most 6; unknowns 73339; linear sparse_lu (the features do not admit the alternative), width w4, workers 2
+  wall 70.080 ms, median of 5, spread 3.0% (69.724 to 71.832 ms)
   region            share     calls          items      ns/item    median ms  spread   rate ns/item  distance  estimate ms  actual/est
-  factor            98.5%         6      185304180        0.353      65.4387    8.7%          0.400     0.88x     135.8897        0.48
-  solve              1.2%         6              6   134173.667       0.8050   12.6%              -     0.89x       0.9029        0.89
-  assemble           0.1%         6          11100        6.386       0.0709    7.4%              -         -            -           -
-  symbolic           0.1%         1           1397       48.348       0.0675    3.8%              -         -            -           -
-  stamp_linear       0.0%         1           2301        5.501       0.0127   18.0%              -         -            -           -
-  evaluate           0.0%        13            533       22.250       0.0119   54.7%              -         -            -           -
-  converge           0.0%         6              6     1139.667       0.0068   60.1%              -         -            -           -
-  schedule           0.0%         1              1     4446.000       0.0044   43.9%              -         -            -           -
-  plan               0.0%         1              1     2039.000       0.0020   99.3%              -         -            -           -
-  unattributed       0.0%                                             0.0056
-  weakest   factor: 98.5% of wall, 0.88x the machine file's rate: at its ceiling, change the algorithm | expected stamp_linear: differs
-  dense LU  an artefact of dense LU, which spends n^3/3 pairs per factor whatever the circuit's structure; the sparse LU the research measured is a known gap
+  factor            46.8%         6        1993502       16.442      32.7764    3.2%          0.400    41.10x       0.7920       41.38
+  symbolic          25.4%         1         226681       78.461      17.7857    6.0%              -         -            -           -
+  solve              9.8%         6              6  1139396.000       6.8364    4.9%              -     4.66x       1.4667        4.66
+  assemble           9.3%         6        1800120        3.624       6.5229    5.8%              -         -            -           -
+  evaluate           2.6%        13          86671       20.663       1.7909   17.3%              -         -            -           -
+  stamp_linear       1.8%         1         373357        3.329       1.2428    7.2%              -         -            -           -
+  converge           1.2%         6              6   140717.667       0.8443   13.5%              -         -            -           -
+  schedule           0.0%         1              1     4732.000       0.0047   39.5%              -         -            -           -
+  plan               0.0%         1              1     2712.000       0.0027   29.9%              -         -            -           -
+  unattributed       3.2%                                             2.2737
+  weakest   factor: 46.8% of wall, 41.10x the machine file's rate: far from its ceiling, fix the code | expected stamp_linear: differs
   evidence  brief 2.2 (round-4 oracle: ngspice 45.2 with KLU): on thin decks (chain, ring) factor plus solve is 20-23% and 21-29% goes to restamping extracted R and C every iteration; brief 4.11: post-layout thin, stamp-linear and assemble
 
-prelayout_single_large  (Pre-layout, single circuit; stages=1201)
-  runnable; queries 1, failed 0, Newton iterations at most 6; unknowns 1203; linear dense_lu (pinned by the caller), width w4, workers 2
-  wall 1773.018 ms, median of 5, spread 2.5% (1760.163 to 1804.425 ms)
+prelayout_single_large  (Pre-layout, single circuit; stages=10001)
+  runnable; queries 1, failed 0, Newton iterations at most 6; unknowns 10003; linear sparse_lu (the features do not admit the alternative), width w4, workers 2
+  wall 11.489 ms, median of 5, spread 9.1% (11.219 to 12.262 ms)
   region            share     calls          items      ns/item    median ms  spread   rate ns/item  distance  estimate ms  actual/est
-  factor            99.3%         6     3477644430        0.506    1759.8364    2.4%          0.400     1.27x    2550.2726        0.69
-  solve              0.6%         6              6  1872465.333      11.2348    9.9%              -     1.76x       6.3677        1.76
-  assemble           0.1%         6          36060       29.232       1.0541    4.1%              -         -            -           -
-  symbolic           0.0%         1           4807       67.857       0.3262   75.0%              -         -            -           -
-  evaluate           0.0%        13          15613       13.033       0.2035   37.5%              -         -            -           -
-  stamp_linear       0.0%         1           7211       18.857       0.1360   28.8%              -         -            -           -
-  converge           0.0%         6              6     4057.000       0.0243   49.7%              -         -            -           -
-  schedule           0.0%         1              1     5076.000       0.0051   33.7%              -         -            -           -
-  plan               0.0%         1              1     3496.000       0.0035   14.7%              -         -            -           -
-  unattributed       0.0%                                             0.1941
-  weakest   factor: 99.3% of wall, 1.27x the machine file's rate: at its ceiling, change the algorithm | expected evaluate: differs
-  dense LU  an artefact of dense LU, which spends n^3/3 pairs per factor whatever the circuit's structure; the sparse LU the research measured is a known gap
+  symbolic          29.5%         1          40007       84.775       3.3916    4.3%              -         -            -           -
+  factor            24.4%         6         240000       11.661       2.7987    6.8%          0.400    29.15x       0.0880       31.80
+  evaluate          16.2%        13         130013       14.297       1.8587   36.4%              -         -            -           -
+  assemble          14.5%         6         300060        5.554       1.6666   45.5%              -         -            -           -
+  solve              8.2%         6              6   156168.500       0.9370    3.0%              -     4.26x       0.2200        4.26
+  stamp_linear       1.7%         1          60011        3.196       0.1918   22.7%              -         -            -           -
+  converge           1.4%         6              6    26563.500       0.1594   38.1%              -         -            -           -
+  schedule           0.0%         1              1     1788.000       0.0018   66.3%              -         -            -           -
+  plan               0.0%         1              1      771.000       0.0008   48.6%              -         -            -           -
+  unattributed       4.2%                                             0.4825
+  weakest   symbolic: 29.5% of wall, no ceiling to compare against: measure its rate | expected evaluate: differs
   evidence  brief 2.2 (round-4 oracle: ngspice 45.2, KLU, one BSIM4 card): device evaluation is 77-81% of the pre-layout transient at 10k transistors; brief 4.11: pre-layout single at 10k, evaluate
 
 prelayout_single_small  (Pre-layout, single circuit; stages=25)
-  runnable; queries 1, failed 0, Newton iterations at most 6; unknowns 27; linear dense_lu (pinned by the caller), width w4, workers 2
-  wall 0.056 ms, median of 5, spread 2.3% (0.055 to 0.056 ms)
+  runnable; queries 1, failed 0, Newton iterations at most 6; unknowns 27; linear sparse_lu (the features do not admit the alternative), width w4, workers 2
+  wall 0.037 ms, median of 5, spread 105.9% (0.035 to 0.075 ms)
   region            share     calls          items      ns/item    median ms  spread   rate ns/item  distance  estimate ms  actual/est
-  factor            55.9%         6          37206        0.836       0.0311    1.0%          0.400     2.09x       0.0273        1.14
-  symbolic          12.6%         1            103       67.932       0.0070   13.1%              -         -            -           -
-  solve              7.3%         6              6      675.833       0.0041    3.9%              -     1.26x       0.0032        1.26
-  assemble           7.0%         6            780        4.995       0.0039    3.5%              -         -            -           -
-  evaluate           5.4%        13            325        9.215       0.0030    6.6%              -         -            -           -
-  schedule           1.3%         1              1      752.000       0.0008    1.2%              -         -            -           -
-  stamp_linear       1.3%         1            155        4.587       0.0007    8.2%              -         -            -           -
-  converge           1.1%         6              6      103.833       0.0006    6.1%              -         -            -           -
-  plan               0.3%         1              1      140.000       0.0001   25.7%              -         -            -           -
-  unattributed       8.0%                                             0.0044
-  weakest   factor: 55.9% of wall, 2.09x the machine file's rate: far from its ceiling, fix the code | expected evaluate: differs
-  dense LU  an artefact of dense LU, which spends n^3/3 pairs per factor whatever the circuit's structure; the sparse LU the research measured is a known gap
+  symbolic          31.1%         1            103      111.913       0.0115   16.3%              -         -            -           -
+  factor            26.1%         6            552       17.551       0.0097    9.5%          0.400    43.88x       0.0002       47.87
+  assemble           9.1%         6            780        4.331       0.0034    7.3%              -         -            -           -
+  evaluate           7.9%        13            325        9.052       0.0029    9.0%              -         -            -           -
+  solve              7.6%         6              6      467.167       0.0028 1254.7%              -     5.06x       0.0006        5.06
+  schedule           1.9%         1              1      720.000       0.0007   32.6%              -         -            -           -
+  stamp_linear       1.9%         1            155        4.426       0.0007   47.8%              -         -            -           -
+  converge           1.4%         6              6       85.833       0.0005    9.3%              -         -            -           -
+  plan               0.4%         1              1      148.000       0.0001   62.2%              -         -            -           -
+  unattributed      12.5%                                             0.0046
+  weakest   symbolic: 31.1% of wall, no ceiling to compare against: measure its rate | expected evaluate: differs
   accounting unattributed time is above 5% of wall: the accounting is the bug (docs/BENCH.md)
   evidence  brief 2.2 (round-4 oracle: ngspice 45.2, KLU, one BSIM4 card): device evaluation is 83-88% of the pre-layout transient at 1k transistors and 77-81% at 10k; brief 4.11: pre-layout single, evaluate
 
 prelayout_sweep  (Pre-layout sweeps; stages=25 points=64)
-  runnable; queries 64, failed 0, Newton iterations at most 6; unknowns 27; linear dense_lu (pinned by the caller), width w4, workers 2
-  wall 2.488 ms, median of 5, spread 3.9% (2.459 to 2.555 ms)
+  runnable; queries 64, failed 0, Newton iterations at most 6; unknowns 27; linear sparse_lu (the features do not admit the alternative), width w4, workers 2
+  wall 0.841 ms, median of 5, spread 10.1% (0.797 to 0.882 ms)
   region            share     calls          items      ns/item    median ms  spread   rate ns/item  distance  estimate ms  actual/est
-  factor            81.5%         6        2381184        0.851       2.0276    4.1%          0.400     2.13x       1.7462        1.16
-  assemble          12.3%         6          49920        6.107       0.3048   12.5%              -         -            -           -
-  solve              3.3%         6            384      211.279       0.0811   19.5%              -     0.40x       0.2053        0.40
-  evaluate           1.3%        13          20800        1.581       0.0329    6.5%              -         -            -           -
-  symbolic           0.4%         1            103      100.786       0.0104   10.5%              -         -            -           -
-  converge           0.3%         6            384       19.284       0.0074    6.5%              -         -            -           -
-  schedule           0.3%         1             64      110.531       0.0071   23.6%              -         -            -           -
-  stamp_linear       0.2%         1           9920        0.511       0.0051   26.6%              -         -            -           -
-  plan               0.0%         1             64        6.500       0.0004   18.5%              -         -            -           -
-  unattributed       0.5%                                             0.0113
-  weakest   factor: 81.5% of wall, 2.13x the machine file's rate: far from its ceiling, fix the code | expected evaluate: differs
-  dense LU  an artefact of dense LU, which spends n^3/3 pairs per factor whatever the circuit's structure; the sparse LU the research measured is a known gap
+  factor            54.0%         6          35328       12.858       0.4542   13.9%          0.400    32.14x       0.0130       35.07
+  assemble          24.5%         6          49920        4.123       0.2058    8.2%              -         -            -           -
+  solve             10.3%         6            384      224.792       0.0863    9.9%              -     2.43x       0.0355        2.43
+  evaluate           3.9%        13          20800        1.567       0.0326   13.3%              -         -            -           -
+  symbolic           1.8%         1            103      143.583       0.0148    7.4%              -         -            -           -
+  converge           0.9%         6            384       20.180       0.0077   25.4%              -         -            -           -
+  schedule           0.9%         1             64      115.719       0.0074   15.6%              -         -            -           -
+  stamp_linear       0.6%         1           9920        0.508       0.0050   22.1%              -         -            -           -
+  plan               0.0%         1             64        6.094       0.0004   29.2%              -         -            -           -
+  unattributed       3.2%                                             0.0270
+  weakest   factor: 54.0% of wall, 32.14x the machine file's rate: far from its ceiling, fix the code | expected evaluate: differs
   evidence  brief 4.11 lists the sweep beside the single circuit; a lane batch runs the single circuit's stages once per batch with the lanes as the inner axis, so it is expected to bind where the single circuit binds: evaluate (brief 2.2, 77-88% on ngspice). Argued, not measured
-
-two_time_scales  (Widely separated time scales; stages=11)
-  known gap; queries 1, failed 0, Newton iterations at most 9; unknowns 14; linear dense_lu (pinned by the caller), width w4, workers 2
-  wall 0.026 ms, median of 5, spread 1.8% (0.026 to 0.027 ms)
-  region            share     calls          items      ns/item    median ms  spread   rate ns/item  distance  estimate ms  actual/est
-  factor            36.9%         9           7371        1.324       0.0098    1.1%          0.400     3.31x       0.0036        2.71
-  symbolic          14.8%         1             50       78.200       0.0039   10.3%              -         -            -           -
-  assemble          10.8%         9            576        4.955       0.0029    4.2%              -         -            -           -
-  evaluate           9.3%        19            209       11.804       0.0025    3.2%              -         -            -           -
-  solve              8.8%         9              9      259.333       0.0023    3.3%              -     2.71x       0.0009        2.71
-  schedule           2.5%         1              1      660.000       0.0007   10.9%              -         -            -           -
-  converge           2.3%         9              9       67.333       0.0006   12.0%              -         -            -           -
-  stamp_linear       1.5%         1             76        5.197       0.0004   32.4%              -         -            -           -
-  plan               0.5%         1              1      138.000       0.0001   29.7%              -         -            -           -
-  unattributed      12.6%                                             0.0033
-  weakest   not named: known gap, it needs the transient loop with error-based step control (src/solver/integrate/); the regions above are its operating point's | expected step_control
-  evidence  brief 4.11: an oscillator with a slow envelope, step control; brief 2.2: step bookkeeping is 16-20% of a transient outside the Newton phases (ESpice perf_research README)
 ```
 
 The TSV rows of one case:
 
 ```
 case	region	calls	items	median_ns	min_ns	max_ns	ns_per_item	share	rate_ns_per_item	ceiling_distance	estimate_ns	actual_over_estimate
-prelayout_single_large	plan	1	1	3496	3487	4001	3496.0000	0.0000	-	-	-	-
-prelayout_single_large	schedule	1	1	5076	4322	6032	5076.0000	0.0000	-	-	-	-
-prelayout_single_large	symbolic	1	4807	326187	290334	535062	67.8567	0.0002	-	-	-	-
-prelayout_single_large	stamp_linear	1	7211	135979	104919	144141	18.8572	0.0001	-	-	-	-
-prelayout_single_large	evaluate	13	15613	203482	195268	271511	13.0329	0.0001	-	-	-	-
-prelayout_single_large	assemble	6	36060	1054103	1016687	1059776	29.2319	0.0006	-	-	-	-
-prelayout_single_large	factor	6	3477644430	1759836390	1747443528	1790207767	0.5060	0.9926	0.4000	1.265	2550272582	0.690
-prelayout_single_large	solve	6	6	11234792	10946820	12056087	1872465.3333	0.0063	-	1.764	6367720	1.764
-prelayout_single_large	converge	6	6	24342	22133	34243	4057.0000	0.0000	-	-	-	-
-prelayout_single_large	unattributed	-	-	194111	-	-	-	0.0001	-	-	-	-
-prelayout_single_large	wall	-	-	1773017958	1760162867	1804425306	-	1.0000	-	-	-	-
+postlayout_thick_dc	plan	1	1	4994	4626	5625	4994.0000	0.0000	-	-	-	-
+postlayout_thick_dc	schedule	1	1	5278	5254	5943	5278.0000	0.0000	-	-	-	-
+postlayout_thick_dc	symbolic	1	368133	143046113	140746438	146191131	388.5718	0.0982	-	-	-	-
+postlayout_thick_dc	stamp_linear	1	540168	1986122	1812240	2033764	3.6769	0.0014	-	-	-	-
+postlayout_thick_dc	evaluate	15	541056	6128512	5680070	7547924	11.3269	0.0042	-	-	-	-
+postlayout_thick_dc	assemble	7	3093048	18801328	18710468	20139121	6.0786	0.0129	-	-	-	-
+postlayout_thick_dc	factor	7	1098398136	1240853058	1212022631	1252269944	1.1297	0.8517	0.4000	2.824	604118975	2.054
+postlayout_thick_dc	solve	7	7	40796501	39106806	41737942	5828071.5714	0.0280	-	2.927	13938536	2.927
+postlayout_thick_dc	converge	7	7	2284624	2178125	2349203	326374.8571	0.0016	-	-	-	-
+postlayout_thick_dc	unattributed	-	-	3090750	-	-	-	0.0021	-	-	-	-
+postlayout_thick_dc	wall	-	-	1456997280	1425603890	1475033773	-	1.0000	-	-	-	-
 ```
+
+## 8. The sparse LU on this machine
+
+Measured on the same host with a scratch program over the solver module
+alone (`sparse_lu.Symbolic.init`, `factor`, `solve`; one worker; the best of
+seven replays): an RC mesh (a k by k grid of 1 mS resistors, a 0.1 mS shunt
+per node, a grounded source at a corner) and a chain of resistor-load
+stages at a gain of 2 on one supply node, each at three sizes. `first` is
+the first `factor`, which gives every lane a fresh pivoted factor; `replay`
+the later ones. ESpice's host LU runs 0.4 to 0.8 ns per pair on an
+i9-14900HX core (brief 2.2).
+
+| Case | n | nnz(L+U) | F (pairs) | depth | symbolic | first, 1 lane | replay, 1 lane, width 1 | replay, 4 lanes, width 1 | replay, 4 lanes, width 4 | solve, 1 lane |
+|---|---|---|---|---|---|---|---|---|---|---|
+| mesh 32 x 32 | 1,025 | 22,774 | 212,742 | 112 | 0.69 ms | 1.30 ms | 0.17 ms, 0.81 ns/pair | 0.78 ms, 0.91 ns/pair-lane | 0.28 ms, 0.33 ns/pair-lane | 0.017 ms |
+| mesh 100 x 100 | 10,001 | 379,458 | 10,375,008 | 512 | 11.3 ms | 41.7 ms | 7.7 ms, 0.74 ns/pair | 44.1 ms, 1.06 | 14.9 ms, 0.36 | 0.36 ms |
+| mesh 316 x 316 | 99,857 | 5,944,024 | 462,389,209 | 1,828 | 271 ms | 1,822 ms | 412 ms, 0.89 ns/pair | 2,783 ms, 1.50 | 875 ms, 0.47 | 6.1 ms |
+| chain, 1,000 stages | 1,004 | 4,005 | 0 | 1,002 | 0.05 ms | 0.07 ms | 0.012 ms, 3.0 ns/entry | 0.051 ms | 0.012 ms, 0.75 ns/entry-lane | 0.008 ms |
+| chain, 10,000 stages | 10,004 | 40,005 | 0 | 10,002 | 0.65 ms | 1.03 ms | 0.12 ms, 3.0 ns/entry | 0.61 ms | 0.15 ms, 0.93 ns/entry-lane | 0.079 ms |
+| chain, 100,000 stages | 100,004 | 400,005 | 0 | 100,002 | 7.6 ms | 10.9 ms | 1.29 ms, 3.2 ns/entry | 7.97 ms | 2.29 ms, 1.43 ns/entry-lane | 0.91 ms |
+
+On one lane the replay runs at 0.74 to 0.89 ns per pair, the upper end of
+ESpice's laptop range on a slower, shared core. Four lanes at width 4 run at
+0.33 to 0.47 ns per pair-lane, 2.8 to 3.2 times the same four lanes at
+width 1. The chain has no fill (F = 0: the leading block takes the
+supply's branch first, and minimum degree eliminates the chain from its
+ends), so its replay is a scatter and a division per entry. The first
+factor costs 4 to 9 replays (it searches pivots and allocates each lane's
+structure). Four lanes of the 100k mesh at width 1 hold 190 MB of factor
+values and run memory-bound (1.50 ns/pair-lane).

@@ -46,9 +46,6 @@ const Gap = struct {
 /// Every known gap of the tree. Removing a body's stub without removing its
 /// row fails the run, and so does a row whose check stops failing.
 const gaps = [_]Gap{
-    .{ .name = "sparse_lu", .item = null, .body = "`src/solver/linear/sparse_lu.zig`", .source = "ESpice `main` `src/solver/sparse_lu.zig`, `amd.zig` (9578555)", .expected = error.NotPorted, .check = linear.sparseLu },
-    .{ .name = "lu_replay", .item = null, .body = "`src/solver/linear/lu_replay.zig`", .source = "ESpice `main` `src/solver/lu_replay.zig` (9578555)", .expected = error.NotPorted, .check = linear.luReplay },
-    .{ .name = "planner_linear_solver", .item = null, .body = "`src/run/root.zig` (the dispatch of the sparse LU)", .source = "ESpice `main` `src/solver/sparse_lu.zig`, `lu_replay.zig` (9578555)", .expected = error.LaneFailed, .check = operating_point.plannerLinearSolver },
     .{ .name = "continuation_ladder", .item = null, .body = "`src/analysis/op.zig`", .source = "ESpice `main` `src/solver/converger.zig` (9578555); ngspice `cktop.c`", .expected = error.LaneFailed, .check = operating_point.continuationLadder },
     .{ .name = "deep_chain_cold_start", .item = null, .body = "`src/analysis/op.zig` (the continuation ladder) or `src/device/models/sql.zig` (MOS limiting)", .source = "ngspice `devsup.c` (`DEVfetlim`, `DEVlimvds`), `cktop.c`; ESpice `main` `src/solver/converger.zig` (9578555)", .expected = error.LaneFailed, .check = operating_point.deepChainColdStart },
     .{ .name = "ngspice_grid_policy", .item = null, .body = "`src/solver/integrate/policy.zig`", .source = "ESpice `development` `src/analysis/tran/integrator.zig`, `stepBound` (a5364cd); ngspice `cktterr.c`, `dctran.c`", .expected = error.NotBuilt, .check = time.gridPolicy },

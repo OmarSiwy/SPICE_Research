@@ -1,0 +1,759 @@
+//! Sparse LU with frozen-pattern replay, the reference direct member of
+//! the linear purpose: a sparsity pattern in once (`Symbolic.init`, the
+//! symbolic step, shared by every lane), then per lane batch the slot
+//! values of N matrices in and each lane's factor, estimates and solves
+//! out. Every lane replays the frozen structure (`replay.zig`); a lane
+//! whose frozen pivots fail their test falls back to a fresh factor with
+//! threshold partial pivoting of its own (`pivot.zig`), counted, and is
+//! solved on it. A lane's bytes therefore depend on its own values and the
+//! pattern alone: not on the width, the workers or the other lanes.
+//! Cites: build brief 3 ("Gilbert-Peierls sparse LU with frozen-pattern
+//! replay, symbolic work once per topology") and 4.6; ESpice `main`
+//! `src/solver/sparse_lu.zig`, `lu_replay.zig`, `lane/lu.zig` and
+//! `direct.zig` (replay, fall back to a full factor) at 9578555;
+//! docs/ARCHITECTURE.md section 6.6; docs/DECISIONS.md, entries K1 to K6.
+//!
+//! Contents:
+//! - `pub const provides`, `pub const lever`: the operator's declarations.
+//! - `pub const Symbolic`, `Ordering`, `Counts`, `wide_front`, `Error`: the symbolic step (`symbolic.zig`).
+//! - `pub const Pivoting`: the pivot thresholds (`pivot.zig`).
+//! - `pub const Numeric = struct`: the factors of one lane batch.
+//!     - `pub fn init(gpa: Allocator, lane_count: u32) Allocator.Error!Numeric`
+//!     - `pub fn deinit(numeric: *Numeric, gpa: Allocator) void`
+//! - `pub fn factor(ordered: *const Symbolic, numeric: *Numeric, values: []const f64, pivoting: Pivoting, gpa: Allocator, pool: *exec.Pool, width: exec.Width) Allocator.Error!u64`
+//! - `pub fn solve(numeric: *Numeric, rhs: []f64, pool: *exec.Pool, width: exec.Width) void`
+//! - `pub const lu_replay`, `pub const lu_replay_solve`: the width-1 GPU entries.
+
+const std = @import("std");
+const assert = std.debug.assert;
+const Allocator = std.mem.Allocator;
+const core = @import("core");
+const exec = @import("exec");
+const groups = @import("../../groups.zig");
+const symbolic_step = @import("symbolic.zig");
+const pivot = @import("pivot.zig");
+const replay = @import("replay.zig");
+const Lanes = core.lanes.Lanes;
+
+/// No R5, R6 or R9: it solves real systems with `A`, not with `A^T`, and
+/// needs the assembled matrix.
+pub const provides: core.requirements.Set = .empty;
+
+/// The reference path of the linear purpose: every other direct solver is
+/// classed against it.
+pub const lever: core.LeverClass = .exact;
+
+/// The frozen structure every lane replays.
+pub const Symbolic = symbolic_step.Symbolic;
+/// How the columns are ordered.
+pub const Ordering = symbolic_step.Ordering;
+/// What one refactor stores and costs.
+pub const Counts = symbolic_step.Counts;
+/// The order from which a front counts as wide.
+pub const wide_front = symbolic_step.wide_front;
+/// Why a pattern has no symbolic factor.
+pub const Error = symbolic_step.Error;
+/// The two pivot thresholds of the accuracy set.
+pub const Pivoting = pivot.Pivoting;
+/// The GPU entry of the replay.
+pub const lu_replay = replay.lu_replay;
+/// The GPU entry of the solve.
+pub const lu_replay_solve = replay.lu_replay_solve;
+
+/// The factors of one lane batch and what they report per lane. Each lane
+/// keeps the pivot sequence its own first factor chose until a replay of
+/// it fails; the planes hold `structure`, the sequence the first lane to
+/// factor chose, for every lane that chose the same one, and a lane that
+/// chose another keeps its own factor in `own`. Where a lane's factor lives
+/// changes no bit of it.
+pub const Numeric = struct {
+    lane_count: u32,
+    /// The structure the planes hold; null until a lane has factored.
+    structure: ?Symbolic = null,
+    /// L, U, the pivots and the work plane of every lane on `structure`.
+    lower: []f64 = &.{},
+    upper: []f64 = &.{},
+    diagonal: []f64 = &.{},
+    work: []f64 = &.{},
+    /// Per lane: the largest over the smallest pivot magnitude, a lower
+    /// bound of U's 2-norm condition number.
+    condition: []f64,
+    /// Per lane: the largest magnitude in U over the largest in A.
+    growth: []f64,
+    /// Per lane: whether the lane has no usable factor.
+    singular: []bool,
+    /// Per lane: `unfactored`, `shared` (on `structure`), or the slot of `own` holding its factor.
+    epoch_of_lane: []u32,
+    /// The factors of lanes whose pivot sequence is not `structure`'s; a lane keeps its slot.
+    own: std.ArrayList(pivot.Factor) = .empty,
+    /// Fresh pivoted factors taken because a lane's replay failed its pivot check.
+    fallback_count: u64 = 0,
+
+    /// Allocates the per-lane arrays of `lane_count` lanes; the planes
+    /// come with the first `factor`. Caller owns the result and must
+    /// `deinit` it with `gpa`.
+    /// Asserts that `lane_count >= 1`.
+    pub fn init(gpa: Allocator, lane_count: u32) Allocator.Error!Numeric {
+        assert(lane_count >= 1);
+        const estimates = try gpa.alloc(f64, 2 * @as(usize, lane_count));
+        errdefer gpa.free(estimates);
+        const singular = try gpa.alloc(bool, lane_count);
+        errdefer gpa.free(singular);
+        const epoch_of_lane = try gpa.alloc(u32, lane_count);
+        @memset(singular, true);
+        @memset(epoch_of_lane, unfactored);
+        return .{
+            .lane_count = lane_count,
+            .condition = estimates[0..lane_count],
+            .growth = estimates[lane_count..],
+            .singular = singular,
+            .epoch_of_lane = epoch_of_lane,
+        };
+    }
+
+    /// Frees the planes, the structure and every own factor with the `gpa`
+    /// that allocated them.
+    pub fn deinit(numeric: *Numeric, gpa: Allocator) void {
+        for (numeric.own.items) |*fresh| fresh.deinit(gpa);
+        numeric.own.deinit(gpa);
+        if (numeric.structure) |*structure| structure.deinit(gpa);
+        gpa.free(numeric.lower);
+        gpa.free(numeric.upper);
+        gpa.free(numeric.diagonal.ptr[0 .. 2 * numeric.diagonal.len]);
+        gpa.free(numeric.condition.ptr[0 .. 2 * @as(usize, numeric.lane_count)]);
+        gpa.free(numeric.singular);
+        gpa.free(numeric.epoch_of_lane);
+        numeric.* = undefined;
+    }
+};
+
+/// A lane with no factor yet.
+const unfactored: u32 = std.math.maxInt(u32);
+/// A lane on the planes' structure.
+const shared: u32 = std.math.maxInt(u32) - 1;
+
+/// Factors the `lane_count` matrices whose slot values `values` holds
+/// (`values[slot * lane_count + lane]`), on the pattern and order of
+/// `ordered` (the symbolic step's). In lane order on the calling thread,
+/// a lane with no factor yet takes a fresh pivoted one, and its pivot
+/// sequence is frozen; then the lanes on the planes' structure replay on
+/// the pool at `width`, and every other lane replays its own. A lane whose
+/// replay fails its pivot check takes a fresh pivoted factor, which
+/// `fallback_count` counts; a lane with none is `singular`. Returns the
+/// multiply-add pairs done. Allocates for a fresh factor and, once, the
+/// planes. Errors: `OutOfMemory`, after which no lane's factor is to be used.
+/// Asserts that `values` holds every slot at the batch's lane count.
+pub fn factor(ordered: *const Symbolic, numeric: *Numeric, values: []const f64, pivoting: Pivoting, gpa: Allocator, pool: *exec.Pool, width: exec.Width) Allocator.Error!u64 {
+    const lanes = numeric.lane_count;
+    assert(values.len == ordered.step_of_slot.len * lanes);
+    var pairs: u64 = 0;
+    // First factors: each lane chooses its own pivots.
+    for (numeric.epoch_of_lane, 0..) |epoch, lane| {
+        if (epoch != unfactored) continue;
+        pairs += try freshFactor(ordered, numeric, values, pivoting, gpa, @intCast(lane));
+    }
+
+    // Replays: every lane of the planes at once, then each lane on its own.
+    if (numeric.structure) |*structure| {
+        const Context = struct { structure: *const Symbolic, numeric: *Numeric, values: []const f64, pivoting: Pivoting };
+        const context: Context = .{ .structure = structure, .numeric = numeric, .values = values, .pivoting = pivoting };
+        groups.run(pool, width, lanes, &context, struct {
+            fn group(comptime F: type, shared_context: *const Context, first: usize) void {
+                const batch = shared_context.numeric;
+                const failed = replay.refactorLanes(F, shared_context.structure, shared_context.values, batch, batch.condition, batch.growth, shared_context.structure.n, batch.lane_count, first, shared_context.pivoting.relative, shared_context.pivoting.absolute);
+                var lanes_failed = F.each(failed);
+                for (batch.epoch_of_lane[first..][0..F.width], batch.singular[first..][0..F.width]) |epoch, *flag| {
+                    if (epoch == shared) flag.* = false;
+                }
+                while (lanes_failed.next()) |lane| {
+                    if (batch.epoch_of_lane[first + lane] == shared) batch.singular[first + lane] = true;
+                }
+            }
+        }.group);
+        pairs += structure.counts.pairs * lanes;
+    }
+    for (numeric.epoch_of_lane, numeric.singular, 0..) |epoch, *singular, lane| {
+        if (epoch == unfactored or epoch == shared) continue;
+        const own = &numeric.own.items[epoch];
+        for (own.values, 0..) |*value, slot| value.* = values[slot * lanes + lane];
+        const planes = .{ .lower = own.lower, .upper = own.upper, .diagonal = own.diagonal, .work = own.work[0..own.symbolic.n] };
+        const failed = replay.refactorLanes(Lanes(f64, 1), &own.symbolic, own.values, planes, numeric.condition[lane..][0..1], numeric.growth[lane..][0..1], own.symbolic.n, 1, 0, pivoting.relative, pivoting.absolute);
+        singular.* = failed;
+        pairs += own.symbolic.counts.pairs;
+    }
+
+    // Fallbacks: a lane whose replay failed chooses its pivots afresh.
+    for (numeric.epoch_of_lane, numeric.singular, 0..) |epoch, singular, lane| {
+        if (epoch == unfactored or !singular) continue;
+        numeric.fallback_count += 1;
+        pairs += try freshFactor(ordered, numeric, values, pivoting, gpa, @intCast(lane));
+    }
+    return pairs;
+}
+
+/// Solves `A x = rhs` in place for every lane with the factors of the last
+/// `factor`: `rhs[row * lane_count + lane]` becomes `x`. A singular lane's
+/// result is meaningless. Allocates nothing.
+/// Asserts that `rhs` holds `n` entries at the batch's lane count.
+pub fn solve(numeric: *Numeric, rhs: []f64, pool: *exec.Pool, width: exec.Width) void {
+    const lanes: usize = numeric.lane_count;
+    assert(rhs.len % lanes == 0);
+    const n = rhs.len / lanes;
+    // The planes' solve overwrites every lane, so a lane on its own factor
+    // keeps its right-hand side first.
+    for (numeric.epoch_of_lane, 0..) |epoch, lane| {
+        if (epoch == unfactored or epoch == shared) continue;
+        for (numeric.own.items[epoch].work[n..], 0..) |*value, row| value.* = rhs[row * lanes + lane];
+    }
+    if (numeric.structure) |*structure| {
+        assert(structure.n == n);
+        const Context = struct { structure: *const Symbolic, numeric: *const Numeric, rhs: []f64 };
+        const context: Context = .{ .structure = structure, .numeric = numeric, .rhs = rhs };
+        groups.run(pool, width, numeric.lane_count, &context, struct {
+            fn group(comptime F: type, shared_context: *const Context, first: usize) void {
+                replay.solveLanes(F, shared_context.structure, shared_context.numeric, shared_context.rhs, shared_context.structure.n, shared_context.numeric.lane_count, first);
+            }
+        }.group);
+    }
+    for (numeric.epoch_of_lane, 0..) |epoch, lane| {
+        if (epoch == unfactored or epoch == shared) continue;
+        const own = &numeric.own.items[epoch];
+        const right_hand_side = own.work[n..];
+        const planes = .{ .lower = own.lower, .upper = own.upper, .diagonal = own.diagonal, .work = own.work[0..n] };
+        replay.solveLanes(Lanes(f64, 1), &own.symbolic, planes, right_hand_side, n, 1, 0);
+        for (right_hand_side, 0..) |value, row| rhs[row * lanes + lane] = value;
+    }
+}
+
+comptime {
+    assert(core.precision.allowed(.answer, .double));
+    assert(shared != unfactored);
+}
+
+// ---- private ----
+
+/// A fresh pivoted factor of lane `lane`, and where it now lives: the
+/// first lane to factor gives the planes their structure; a lane whose
+/// pivots are the structure's goes on the planes (the replay then writes
+/// its values, bitwise this factor's); any other keeps the factor in its
+/// slot of `own`. A singular lane is marked and keeps no factor. Returns
+/// the factor's multiply-add pairs.
+fn freshFactor(ordered: *const Symbolic, numeric: *Numeric, values: []const f64, pivoting: Pivoting, gpa: Allocator, lane: u32) Allocator.Error!u64 {
+    const lanes = numeric.lane_count;
+    const previous = numeric.epoch_of_lane[lane];
+    var fresh = pivot.factor(gpa, ordered, values, lane, lanes, pivoting) catch |err| switch (err) {
+        error.Singular => {
+            numeric.singular[lane] = true;
+            numeric.epoch_of_lane[lane] = if (previous == shared) unfactored else previous;
+            return 0;
+        },
+        error.OutOfMemory => return error.OutOfMemory,
+    };
+    const pairs = fresh.symbolic.counts.pairs;
+    numeric.singular[lane] = false;
+    numeric.condition[lane] = fresh.condition;
+    numeric.growth[lane] = fresh.growth;
+    if (numeric.structure == null) {
+        errdefer fresh.deinit(gpa);
+        try allocatePlanes(numeric, gpa, &fresh.symbolic);
+        numeric.structure = fresh.intoSymbolic(gpa);
+        numeric.epoch_of_lane[lane] = shared;
+        return pairs;
+    }
+    const structure = &numeric.structure.?;
+    if (std.mem.eql(u32, structure.step_of_row, fresh.symbolic.step_of_row)) {
+        fresh.deinit(gpa);
+        numeric.epoch_of_lane[lane] = shared;
+        return pairs;
+    }
+    if (previous == unfactored or previous == shared) {
+        numeric.own.append(gpa, fresh) catch |err| {
+            fresh.deinit(gpa);
+            return err;
+        };
+        numeric.epoch_of_lane[lane] = @intCast(numeric.own.items.len - 1);
+    } else {
+        numeric.own.items[previous].deinit(gpa);
+        numeric.own.items[previous] = fresh;
+    }
+    return pairs;
+}
+
+/// Allocates the planes of every lane on `structure`.
+fn allocatePlanes(numeric: *Numeric, gpa: Allocator, structure: *const Symbolic) Allocator.Error!void {
+    assert(numeric.structure == null);
+    const lanes: usize = numeric.lane_count;
+    const n: usize = structure.n;
+    const lower = try gpa.alloc(f64, structure.lower_steps.len * lanes);
+    errdefer gpa.free(lower);
+    const upper = try gpa.alloc(f64, structure.upper_steps.len * lanes);
+    errdefer gpa.free(upper);
+    const per_step = try gpa.alloc(f64, 2 * n * lanes);
+    numeric.lower = lower;
+    numeric.upper = upper;
+    numeric.diagonal = per_step[0 .. n * lanes];
+    numeric.work = per_step[n * lanes ..];
+}
+
+// ---- tests ----
+
+test {
+    _ = symbolic_step;
+    _ = pivot;
+    _ = replay;
+    _ = @import("minimum_degree.zig");
+    _ = @import("transversal.zig");
+}
+
+const testing = std.testing;
+const dense_lu = @import("../dense_lu.zig");
+const UnknownId = core.UnknownId;
+
+/// A random system shaped as modified nodal analysis, with a dense copy
+/// for the oracles: `nodes` node unknowns joined by conductances over six
+/// decades (each diagonal their sum plus a shunt to ground), a
+/// transconductance off the symmetric pattern now and then, structural
+/// entries whose value is zero, and `branches` voltage-source branches,
+/// branch `k` with a unit incidence on node `k` and maybe on one node past
+/// the branches, and no diagonal of its own. The sources form a forest, so
+/// the system is nonsingular.
+const System = struct {
+    n: u32,
+    /// `dense[row * n + column]`, zero off the pattern.
+    dense: []f64,
+    assembly: core.pattern.Assembly,
+
+    fn init(gpa: Allocator, random: std.Random, nodes: u32, branches: u32) !System {
+        assert(branches < nodes);
+        const n = nodes + branches;
+        const dense = try gpa.alloc(f64, n * n);
+        errdefer gpa.free(dense);
+        const present = try gpa.alloc(bool, n * n);
+        defer gpa.free(present);
+        @memset(dense, 0);
+        @memset(present, false);
+        for (0..nodes) |a| for (a + 1..nodes) |b| {
+            if (random.float(f64) > 0.2) continue;
+            const g = std.math.pow(f64, 10, random.float(f64) * 6 - 3);
+            dense[a * n + a] += g;
+            dense[b * n + b] += g;
+            dense[a * n + b] -= g;
+            dense[b * n + a] -= g;
+            for ([_]usize{ a * n + a, b * n + b, a * n + b, b * n + a }) |at| present[at] = true;
+        };
+        for (0..nodes) |a| {
+            dense[a * n + a] += 1e-3;
+            present[a * n + a] = true;
+            const other = random.uintLessThan(u32, nodes);
+            if (other != a and random.float(f64) < 0.2) {
+                dense[a * n + other] += (random.float(f64) - 0.5) * 1e-3;
+                present[a * n + other] = true;
+            }
+            if (random.float(f64) < 0.1) present[a * n + random.uintLessThan(u32, nodes)] = true;
+        }
+        for (0..branches) |k| {
+            const branch = nodes + k;
+            for ([_]usize{ k * n + branch, branch * n + k }) |at| {
+                dense[at] = 1;
+                present[at] = true;
+            }
+            if (random.boolean()) {
+                const other = branches + random.uintLessThan(u32, nodes - branches);
+                for ([_]usize{ other * n + branch, branch * n + other }) |at| {
+                    dense[at] = -1;
+                    present[at] = true;
+                }
+            }
+        }
+        var count: usize = 0;
+        for (present) |here| count += @intFromBool(here);
+        const rows = try gpa.alloc(UnknownId, count);
+        defer gpa.free(rows);
+        const columns = try gpa.alloc(UnknownId, count);
+        defer gpa.free(columns);
+        count = 0;
+        for (present, 0..) |here, at| if (here) {
+            rows[count] = .from(at / n);
+            columns[count] = .from(at % n);
+            count += 1;
+        };
+        return .{ .n = n, .dense = dense, .assembly = try core.pattern.build(gpa, n, rows, columns) };
+    }
+
+    fn deinit(system: *System, gpa: Allocator) void {
+        system.assembly.deinit(gpa);
+        gpa.free(system.dense);
+    }
+
+    /// The slot values of `lane_count` lanes, lane `l` the dense matrix with
+    /// every entry scaled by its own factor in [0.9, 1.1].
+    fn values(system: System, gpa: Allocator, random: std.Random, lane_count: u32) ![]f64 {
+        const pattern = system.assembly.pattern;
+        const plane = try gpa.alloc(f64, @as(usize, pattern.slotCount()) * lane_count);
+        for (0..system.n) |column| for (pattern.column_starts[column]..pattern.column_starts[column + 1]) |slot| {
+            const entry = system.dense[@as(usize, pattern.row_of[slot].index()) * system.n + column];
+            for (0..lane_count) |lane| plane[slot * lane_count + lane] = entry * (0.9 + 0.2 * random.float(f64));
+        };
+        return plane;
+    }
+};
+
+/// The normwise backward error of `x` for lane `lane` of `values`,
+/// ||b - A x|| / (||A|| ||x||) in the infinity norm, recomputed from the
+/// slots with a plain loop that uses no factor; and ||A||.
+fn backwardError(pattern: core.pattern.Pattern, values: []const f64, lane: usize, lane_count: usize, x: []const f64, b: []const f64) struct { error_ratio: f64, matrix_norm: f64 } {
+    const n = pattern.unknownCount();
+    assert(n <= 512);
+    var residual: [512]f64 = undefined;
+    var row_sums: [512]f64 = @splat(0);
+    for (0..n) |row| residual[row] = b[row * lane_count + lane];
+    for (0..n) |column| for (pattern.column_starts[column]..pattern.column_starts[column + 1]) |slot| {
+        const row = pattern.row_of[slot].index();
+        const a = values[slot * lane_count + lane];
+        residual[row] -= a * x[column * lane_count + lane];
+        row_sums[row] += @abs(a);
+    };
+    var residual_norm: f64 = 0;
+    var matrix_norm: f64 = 0;
+    var x_norm: f64 = 0;
+    for (0..n) |row| {
+        residual_norm = @max(residual_norm, @abs(residual[row]));
+        matrix_norm = @max(matrix_norm, row_sums[row]);
+        x_norm = @max(x_norm, @abs(x[row * lane_count + lane]));
+    }
+    return .{ .error_ratio = residual_norm / (matrix_norm * x_norm), .matrix_norm = matrix_norm };
+}
+
+fn expectSameBits(expected: []const f64, actual: []const f64) !void {
+    try testing.expectEqualSlices(u64, @ptrCast(expected), @ptrCast(actual));
+}
+
+test "factor and solve agree with dense LU on random systems, and the residual recomputed from A is within the bound" {
+    // Oracles. (1) The scaled residual b - A x recomputed from the slots, against the
+    // backward-error bound of Gaussian elimination (Higham, Accuracy and Stability,
+    // theorem 9.3: |dA| <= gamma_3n |L||U|) with threshold pivoting's |l| <= 1/pivrel:
+    // ||b - A x|| <= 3 n eps (1 + (n - 1)/pivrel) n growth max|A| ||x||. (2) Dense LU's
+    // solution: both are backward stable, so they differ by at most the condition number
+    // (||A|| ||A^-1||, the inverse from dense LU's unit solves) times the sum of their
+    // measured backward errors (Higham theorem 7.2), doubled. Each system is factored
+    // twice: the first factor chooses every lane's pivots, the second replays them.
+    const gpa = testing.allocator;
+    var prng: std.Random.DefaultPrng = .init(0x5a2e);
+    const random = prng.random();
+    var pool: exec.Pool = try .init(gpa, testing.io, 2);
+    defer pool.deinit(gpa);
+    const pivoting: Pivoting = .of(.{});
+    const lanes = 3;
+    var checked: u32 = 0;
+    for (0..60) |trial| {
+        const nodes: u32 = 2 + @as(u32, @intCast(trial % 28));
+        var system: System = try .init(gpa, random, nodes, random.uintLessThan(u32, @min(nodes - 1, 6) + 1));
+        defer system.deinit(gpa);
+        const pattern = system.assembly.pattern;
+        const n = system.n;
+        const values = try system.values(gpa, random, lanes);
+        defer gpa.free(values);
+        var symbolic: Symbolic = try .init(gpa, pattern, .minimum_degree);
+        defer symbolic.deinit(gpa);
+        var numeric: Numeric = try .init(gpa, lanes);
+        defer numeric.deinit(gpa);
+        _ = try factor(&symbolic, &numeric, values, pivoting, gpa, &pool, .w4);
+        _ = try factor(&symbolic, &numeric, values, pivoting, gpa, &pool, .w4);
+        try testing.expectEqual(@as(u64, 0), numeric.fallback_count);
+        const b = try gpa.alloc(f64, 3 * n * lanes);
+        defer gpa.free(b);
+        for (b[0 .. n * lanes]) |*value| value.* = random.float(f64) * 2 - 1;
+        const x = b[n * lanes ..][0 .. n * lanes];
+        @memcpy(x, b[0 .. n * lanes]);
+        solve(&numeric, x, &pool, .w4);
+
+        var dense_symbolic: dense_lu.Symbolic = try .init(gpa, pattern);
+        defer dense_symbolic.deinit(gpa);
+        var dense: dense_lu.Numeric = try .init(gpa, dense_symbolic, lanes);
+        defer dense.deinit(gpa);
+        dense_lu.factor(dense_symbolic, &dense, values, 0, &pool, .w4);
+        const reference = b[2 * n * lanes ..][0 .. n * lanes];
+        @memcpy(reference, b[0 .. n * lanes]);
+        dense_lu.solve(&dense, reference, &pool, .w4);
+
+        for (0..lanes) |lane| {
+            try testing.expect(!numeric.singular[lane]);
+            try testing.expect(!dense.singular[lane]);
+            const size: f64 = @floatFromInt(n);
+            const eps = std.math.floatEps(f64);
+            const sparse_error = backwardError(pattern, values, lane, lanes, x, b);
+            var largest: f64 = 0;
+            for (0..pattern.slotCount()) |slot| largest = @max(largest, @abs(values[slot * lanes + lane]));
+            const growth = @max(numeric.growth[lane], 1);
+            const bound = 3 * size * eps * (1 + (size - 1) / pivoting.relative) * size * growth * largest / sparse_error.matrix_norm;
+            try testing.expect(sparse_error.error_ratio <= bound);
+
+            // ||A^-1|| from the dense factor's unit solves, one lane at a time.
+            var dense_one: dense_lu.Numeric = try .init(gpa, dense_symbolic, 1);
+            defer dense_one.deinit(gpa);
+            const lane_values = try gpa.alloc(f64, pattern.slotCount());
+            defer gpa.free(lane_values);
+            for (lane_values, 0..) |*value, slot| value.* = values[slot * lanes + lane];
+            dense_lu.factor(dense_symbolic, &dense_one, lane_values, 0, &pool, .w1);
+            var row_sums: [64]f64 = @splat(0);
+            var unit: [64]f64 = undefined;
+            for (0..n) |column| {
+                @memset(unit[0..n], 0);
+                unit[column] = 1;
+                dense_lu.solve(&dense_one, unit[0..n], &pool, .w1);
+                for (0..n) |row| row_sums[row] += @abs(unit[row]);
+            }
+            var inverse_norm: f64 = 0;
+            for (row_sums[0..n]) |sum| inverse_norm = @max(inverse_norm, sum);
+            const condition = sparse_error.matrix_norm * inverse_norm;
+            const dense_error = backwardError(pattern, values, lane, lanes, reference, b);
+            var difference: f64 = 0;
+            var reference_norm: f64 = 0;
+            for (0..n) |row| {
+                difference = @max(difference, @abs(x[row * lanes + lane] - reference[row * lanes + lane]));
+                reference_norm = @max(reference_norm, @abs(reference[row * lanes + lane]));
+            }
+            try testing.expect(difference <= 2 * condition * (sparse_error.error_ratio + dense_error.error_ratio) * reference_norm + 4 * eps * reference_norm);
+            checked += 1;
+        }
+    }
+    try testing.expect(checked == 60 * lanes);
+}
+
+test "a replay of new values is bitwise the fresh pivoted factor of them where its pivot sequence is the frozen one" {
+    // Oracle: `pivot.factor`, which computes L, U and the pivots in its own elimination
+    // (its own loops over rows, its own pivot search), on new values of the same
+    // pattern. A lane whose first factor froze its pivots replays the new values on
+    // them; where the fresh factor of the new values picks the same pivots, every entry
+    // and both estimates must match bit for bit: the same operations in the same order.
+    const gpa = testing.allocator;
+    var prng: std.Random.DefaultPrng = .init(0x2e91a7);
+    const random = prng.random();
+    var pool: exec.Pool = try .init(gpa, testing.io, 1);
+    defer pool.deinit(gpa);
+    const pivoting: Pivoting = .of(.{});
+    var compared: u32 = 0;
+    for (0..40) |trial| {
+        const nodes: u32 = 2 + @as(u32, @intCast(trial % 30));
+        var system: System = try .init(gpa, random, nodes, random.uintLessThan(u32, @min(nodes - 1, 5) + 1));
+        defer system.deinit(gpa);
+        var ordered: Symbolic = try .init(gpa, system.assembly.pattern, .minimum_degree);
+        defer ordered.deinit(gpa);
+        const first = try system.values(gpa, random, 1);
+        defer gpa.free(first);
+        const next = try system.values(gpa, random, 1);
+        defer gpa.free(next);
+        var numeric: Numeric = try .init(gpa, 1);
+        defer numeric.deinit(gpa);
+        _ = try factor(&ordered, &numeric, first, pivoting, gpa, &pool, .w1);
+        try testing.expectEqual(shared, numeric.epoch_of_lane[0]);
+        _ = try factor(&ordered, &numeric, next, pivoting, gpa, &pool, .w1);
+        var fresh = try pivot.factor(gpa, &ordered, next, 0, 1, pivoting);
+        defer fresh.deinit(gpa);
+        if (!std.mem.eql(u32, numeric.structure.?.step_of_row, fresh.symbolic.step_of_row)) continue;
+        try testing.expectEqual(@as(u64, 0), numeric.fallback_count);
+        try expectSameBits(fresh.lower, numeric.lower);
+        try expectSameBits(fresh.upper, numeric.upper);
+        try expectSameBits(fresh.diagonal, numeric.diagonal);
+        try expectSameBits(&.{ fresh.condition, fresh.growth }, &.{ numeric.condition[0], numeric.growth[0] });
+        compared += 1;
+    }
+    // The pivots stay put on most of these systems; the comparison must not be vacuous.
+    try testing.expect(compared >= 30);
+}
+
+/// Lane `lane`'s factor values wherever they live: on the planes, or in its own slot.
+fn laneFactor(gpa: Allocator, numeric: *const Numeric, lane: usize) ![3][]f64 {
+    const epoch = numeric.epoch_of_lane[lane];
+    if (epoch != shared) {
+        const own = numeric.own.items[epoch];
+        return .{ try gpa.dupe(f64, own.lower), try gpa.dupe(f64, own.upper), try gpa.dupe(f64, own.diagonal) };
+    }
+    const lanes = numeric.lane_count;
+    var result: [3][]f64 = undefined;
+    for (&result, [_][]const f64{ numeric.lower, numeric.upper, numeric.diagonal }) |*copy, plane| {
+        copy.* = try gpa.alloc(f64, plane.len / lanes);
+        for (copy.*, 0..) |*value, entry| value.* = plane[entry * lanes + lane];
+    }
+    return result;
+}
+
+test "each lane equals its own run alone at width 1, for every width and worker count, NaN, singular and fallen-back lanes included" {
+    // Oracle: each lane factored twice and solved as a batch of one lane at width 1 on
+    // one worker. The batch at every width on one worker and on three must give every
+    // lane the same singular flag, factor, estimates and solution, bit for bit. Lane 7
+    // has an all-zero column (singular throughout); lane 3 holds a NaN in the first values
+    // only (singular, then a first factor of its own); in the second values lane 5 has
+    // node row 6 scaled down by 1e-7, so the pivot its first factor froze fails and it
+    // falls back.
+    const gpa = testing.allocator;
+    var prng: std.Random.DefaultPrng = .init(0x1a4e5);
+    const random = prng.random();
+    var system: System = try .init(gpa, random, 24, 4);
+    defer system.deinit(gpa);
+    const pattern = system.assembly.pattern;
+    const n = system.n;
+    const lane_count = 11;
+    const first = try system.values(gpa, random, lane_count);
+    defer gpa.free(first);
+    const next = try system.values(gpa, random, lane_count);
+    defer gpa.free(next);
+    first[9 * lane_count + 3] = std.math.nan(f64);
+    for (0..n) |column| for (pattern.column_starts[column]..pattern.column_starts[column + 1]) |slot| {
+        if (pattern.row_of[slot].index() == 6) next[slot * lane_count + 5] *= 1e-7;
+        if (column == 2) first[slot * lane_count + 7] = 0;
+        if (column == 2) next[slot * lane_count + 7] = 0;
+    };
+    const rhs = try gpa.alloc(f64, n * lane_count);
+    defer gpa.free(rhs);
+    for (rhs) |*value| value.* = random.float(f64) * 10 - 5;
+    var ordered: Symbolic = try .init(gpa, pattern, .minimum_degree);
+    defer ordered.deinit(gpa);
+    const pivoting: Pivoting = .of(.{});
+
+    var single: exec.Pool = try .init(gpa, testing.io, 1);
+    defer single.deinit(gpa);
+    var alone: [lane_count]Numeric = undefined;
+    var alone_x: [lane_count][32]f64 = undefined;
+    for (&alone, &alone_x, 0..) |*one, *x, lane| {
+        one.* = try .init(gpa, 1);
+        for ([_][]const f64{ first, next }) |values| {
+            const own = try gpa.alloc(f64, pattern.slotCount());
+            defer gpa.free(own);
+            for (own, 0..) |*value, slot| value.* = values[slot * lane_count + lane];
+            _ = try factor(&ordered, one, own, pivoting, gpa, &single, .w1);
+        }
+        for (x[0..n], 0..) |*value, row| value.* = rhs[row * lane_count + lane];
+        solve(one, x[0..n], &single, .w1);
+    }
+    defer for (&alone) |*one| one.deinit(gpa);
+    try testing.expect(alone[7].singular[0]);
+    try testing.expect(!alone[3].singular[0]);
+    try testing.expectEqual(@as(u64, 1), alone[5].fallback_count);
+    try testing.expectEqual(@as(u64, 0), alone[0].fallback_count);
+
+    for ([_]u32{ 1, 3 }) |workers| for (std.enums.values(exec.Width)) |width| {
+        var pool: exec.Pool = try .init(gpa, testing.io, workers);
+        defer pool.deinit(gpa);
+        var numeric: Numeric = try .init(gpa, lane_count);
+        defer numeric.deinit(gpa);
+        _ = try factor(&ordered, &numeric, first, pivoting, gpa, &pool, width);
+        _ = try factor(&ordered, &numeric, next, pivoting, gpa, &pool, width);
+        const x = try gpa.dupe(f64, rhs);
+        defer gpa.free(x);
+        solve(&numeric, x, &pool, width);
+        var fallbacks: u64 = 0;
+        for (&alone, alone_x, 0..) |*one, want, lane| {
+            fallbacks += one.fallback_count;
+            try testing.expectEqual(one.singular[0], numeric.singular[lane]);
+            if (one.singular[0]) continue;
+            try expectSameBits(&.{ one.condition[0], one.growth[0] }, &.{ numeric.condition[lane], numeric.growth[lane] });
+            for (0..n) |row| try expectSameBits(want[row .. row + 1], x[row * lane_count + lane ..][0..1]);
+            const got = try laneFactor(gpa, &numeric, lane);
+            defer for (got) |plane| gpa.free(plane);
+            const expected = try laneFactor(gpa, one, 0);
+            defer for (expected) |plane| gpa.free(plane);
+            for (expected, got) |e, g| try expectSameBits(e, g);
+        }
+        try testing.expectEqual(fallbacks, numeric.fallback_count);
+    };
+}
+
+test "the pivot check fires on a matrix built to need a pivot change, and the lane falls back, is counted and solves right" {
+    // Oracle: worked by hand. Both lanes first factor A = [4 1 0; 1 1 1; 0 1 2] in
+    // natural order, whose diagonal pivots hold (4, then 1 - 1/4, then 2 - 4/3), so that
+    // sequence is frozen for both. Lane 0 then gets 1e-6 in place of the 4: its frozen
+    // step-0 pivot is 1e-6 against 1 below it, under pivrel = 1e-3 it fails, and its fresh
+    // factor must take row 1 for column 0. Lane 1 keeps the 4 and replays. One fallback in
+    // all. For b = A [1 2 3] the solution is [1 2 3] within the backward-error bound.
+    const gpa = testing.allocator;
+    const r = [_]u32{ 0, 1, 0, 1, 2, 1, 2 };
+    const c = [_]u32{ 0, 0, 1, 1, 1, 2, 2 };
+    var rows: [7]UnknownId = undefined;
+    var columns: [7]UnknownId = undefined;
+    for (&rows, &columns, r, c) |*row, *column, at_row, at_column| {
+        row.* = .from(at_row);
+        column.* = .from(at_column);
+    }
+    var assembled = try core.pattern.build(gpa, 3, &rows, &columns);
+    defer assembled.deinit(gpa);
+    var ordered: Symbolic = try .init(gpa, assembled.pattern, .natural);
+    defer ordered.deinit(gpa);
+    // Slots in column order: (0,0) (1,0) | (0,1) (1,1) (2,1) | (1,2) (2,2); two lanes each.
+    var values = [_]f64{ 4, 4, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2 };
+    var pool: exec.Pool = try .init(gpa, testing.io, 1);
+    defer pool.deinit(gpa);
+    var numeric: Numeric = try .init(gpa, 2);
+    defer numeric.deinit(gpa);
+    _ = try factor(&ordered, &numeric, &values, .of(.{}), gpa, &pool, .w2);
+    try testing.expectEqualSlices(u32, &.{ shared, shared }, numeric.epoch_of_lane);
+    try testing.expectEqualSlices(u32, &.{ 0, 1, 2 }, numeric.structure.?.step_of_row);
+    values[0] = 1e-6;
+    _ = try factor(&ordered, &numeric, &values, .of(.{}), gpa, &pool, .w2);
+    try testing.expectEqual(@as(u64, 1), numeric.fallback_count);
+    try testing.expectEqual(shared, numeric.epoch_of_lane[1]);
+    try testing.expect(numeric.epoch_of_lane[0] != shared);
+    try testing.expect(!numeric.singular[0]);
+    try testing.expectEqual(@as(u32, 0), numeric.own.items[numeric.epoch_of_lane[0]].symbolic.step_of_row[1]);
+    var x = [_]f64{ 2.000001, 6, 6, 6, 8, 8 };
+    solve(&numeric, &x, &pool, .w2);
+    for ([_]f64{ 1, 1, 2, 2, 3, 3 }, x) |want, got| try testing.expectApproxEqAbs(want, got, 1e-12);
+}
+
+test "a chain of gain-2 stages on a shared supply factors, and its solve has a small residual" {
+    // Oracle: the backward-error bound of the first test, on the Jacobian of 300
+    // resistor-load stages biased at a gain of 2 (gm = 2e-3 S into a 1 kOhm load), each
+    // load on one supply node driven by a grounded source, and the input by another. The
+    // supply's row touches every stage: eliminated late, it gathers the chain's gain as
+    // fill, 2^k by stage k, and a pivot order that leaves it a candidate fails as singular.
+    const gpa = testing.allocator;
+    const stages = 300;
+    const n = stages + 4;
+    var rows: std.ArrayList(UnknownId) = .empty;
+    defer rows.deinit(gpa);
+    var columns: std.ArrayList(UnknownId) = .empty;
+    defer columns.deinit(gpa);
+    const dense = try gpa.alloc(f64, n * n);
+    defer gpa.free(dense);
+    @memset(dense, 0);
+    // Unknowns: the supply 0, the input 1, stage k's output 1 + k, then the two branches.
+    const Stamp = struct {
+        fn add(list_rows: *std.ArrayList(UnknownId), list_columns: *std.ArrayList(UnknownId), matrix: []f64, allocator: Allocator, row: usize, column: usize, value: f64) !void {
+            if (matrix[row * n + column] == 0) {
+                try list_rows.append(allocator, .from(row));
+                try list_columns.append(allocator, .from(column));
+            }
+            matrix[row * n + column] += value;
+        }
+    };
+    for (1..stages + 1) |stage| {
+        const out = 1 + stage;
+        for ([_][3]f64{ .{ 0, 0, 1e-3 }, .{ @floatFromInt(out), @floatFromInt(out), 1e-3 + 1e-5 }, .{ 0, @floatFromInt(out), -1e-3 }, .{ @floatFromInt(out), 0, -1e-3 }, .{ @floatFromInt(out), @floatFromInt(out - 1), 2e-3 } }) |entry| {
+            try Stamp.add(&rows, &columns, dense, gpa, @intFromFloat(entry[0]), @intFromFloat(entry[1]), entry[2]);
+        }
+    }
+    for ([_][3]usize{ .{ 0, n - 2, 1 }, .{ n - 2, 0, 1 }, .{ 1, n - 1, 1 }, .{ n - 1, 1, 1 } }) |entry| try Stamp.add(&rows, &columns, dense, gpa, entry[0], entry[1], @floatFromInt(entry[2]));
+    var assembled = try core.pattern.build(gpa, n, rows.items, columns.items);
+    defer assembled.deinit(gpa);
+    const pattern = assembled.pattern;
+    const values = try gpa.alloc(f64, pattern.slotCount());
+    defer gpa.free(values);
+    for (0..n) |column| for (pattern.column_starts[column]..pattern.column_starts[column + 1]) |slot| {
+        values[slot] = dense[@as(usize, pattern.row_of[slot].index()) * n + column];
+    };
+    var ordered: Symbolic = try .init(gpa, pattern, .minimum_degree);
+    defer ordered.deinit(gpa);
+    var pool: exec.Pool = try .init(gpa, testing.io, 1);
+    defer pool.deinit(gpa);
+    var numeric: Numeric = try .init(gpa, 1);
+    defer numeric.deinit(gpa);
+    _ = try factor(&ordered, &numeric, values, .of(.{}), gpa, &pool, .w1);
+    try testing.expect(!numeric.singular[0]);
+    var b: [n]f64 = undefined;
+    for (&b, 0..) |*value, row| value.* = @as(f64, @floatFromInt(row % 7)) - 3;
+    var x = b;
+    solve(&numeric, &x, &pool, .w1);
+    const measured = backwardError(pattern, values, 0, 1, &x, &b);
+    const size: f64 = n;
+    try testing.expect(measured.error_ratio <= 3 * size * std.math.floatEps(f64) * (1 + (size - 1) / 1e-3) * size * @max(numeric.growth[0], 1));
+}

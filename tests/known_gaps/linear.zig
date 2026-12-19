@@ -7,8 +7,6 @@
 //! Cites: build brief 2.5 items 1 and 5, 4.6 and 4.10.
 //!
 //! Contents:
-//! - `pub fn sparseLu(gpa: Allocator) anyerror!void`
-//! - `pub fn luReplay(gpa: Allocator) anyerror!void`
 //! - `pub fn nestedDissection(gpa: Allocator) anyerror!void`
 //! - `pub fn tornKrylov(gpa: Allocator) anyerror!void`
 //! - `pub fn fillPairs(gpa: Allocator, k: u32, elimination: []const core.UnknownId) !u64`: the reference fill counter.
@@ -20,19 +18,6 @@ const core = @import("core");
 const exec = @import("exec");
 const solver = @import("solver");
 const linear = solver.linear;
-
-/// The sparse factor runs. The check is the stub's call; the port replaces
-/// it with the factor's own oracles (the scaled residual, the dense LU).
-pub fn sparseLu(gpa: Allocator) anyerror!void {
-    _ = gpa;
-    try linear.sparse_lu.factor();
-}
-
-/// The frozen-pattern replay runs. As `sparseLu`.
-pub fn luReplay(gpa: Allocator) anyerror!void {
-    _ = gpa;
-    try linear.lu_replay.refactor();
-}
 
 /// Oracle: on a 32 by 32 five-point grid, the multiply-add pairs of the
 /// factor under the nested-dissection order are at most half those under

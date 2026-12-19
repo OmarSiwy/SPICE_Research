@@ -880,3 +880,98 @@ Zig 0.17.1 notes: `@typeInfo(T).@"struct"` has `field_types` and
 `field_names`, not `fields`; a pointer's constness is `.pointer.attrs.@"const"`;
 `std.sort.partitionPoint(T, items, context, predicate)` exists; a test that
 must not compile an assignment says "cannot assign to constant".
+
+## The sparse LU
+
+**K1. The symbolic step: a zero-free diagonal, the leading block, then minimum degree.**
+Modified nodal analysis leaves a voltage source's branch row without a
+diagonal, so the frozen structure starts from a maximum transversal
+(Duff's MC21, depth-first augmenting paths, every diagonal the pattern has
+taken first). Columns whose only row left is their own pivot row go first
+(the leading block of a block triangular form); the rest are ordered by
+approximate minimum degree on the matched pattern's A + A^T, rows of degree
+at least max(16, 10 sqrt(n)) last (ported from ESpice `amd.zig`).
+Alternative: ESpice's whole `order.zig` (Tarjan's blocks, minimum degree per
+block, natural order where it fills less, #46). The leading block is the
+part a circuit needs (K5); the rest is left until a fill count shows it.
+
+**K2. Each lane chooses its pivot sequence on its own first factor; lanes that agree share the planes.**
+The task brief asks for the pivot sequence "chosen on the first numeric
+factor and then frozen", shared across lanes, and brief 4.10 asks that each
+lane equal its run alone, bitwise. A sequence chosen from one lane's values
+(lane 0, or the first batch's) makes every other lane depend on that lane:
+a NaN there chooses for all, and a lane run alone would pivot differently. A
+sequence fixed from the pattern alone was tried first and fails: a node
+column with conductances of 1 S next to a source's unit incidence fails
+`pivrel` (seen on the random systems of `sparse_lu/root.zig`). Chosen:
+each lane's first `factor` is a fresh Gilbert-Peierls factor with threshold
+partial pivoting (`pivot.zig`) and its sequence is frozen for that lane; the
+planes hold the sequence of the first lane to factor, every lane that chose
+the same one replays on them in SIMD, and a lane that chose another keeps
+its own factor and replays at width 1. Where a lane's factor lives changes
+no bit of it. Cost: one pivoted factor per lane on the first iteration
+(4 to 9 replays' worth, docs/BENCH.md section 8), which binds lane batches
+of tiny circuits (section 4.1). Alternative: a template value set per
+topology (ESpice's sweeps replay the template's factor), which needs the
+device stage inside the symbolic step and still leaves a lane's pivots to
+another value set.
+
+**K3. The replay's pivot check is ngspice's: `pivrel` times the column and `pivtol`.**
+A replayed pivot must be at least `pivrel` times the largest magnitude
+left in its column, above `pivtol`, and finite, and every U entry finite
+(ngspice Sparse 1.3 `spOrderAndFactor` reuses a pivot on the same relative
+test). ESpice's replay admits pivots down to 1e-12 of the column and probes
+the solve afterwards (`replayHolds`); both numbers are its own, which brief
+6.1 keeps off the reference path. With `pivrel` the multipliers stay at most
+1/`pivrel`, which the backward-error bounds of the tests use.
+
+**K4. A failed replay takes a fresh pivoted factor for that lane alone, kept as its new sequence and counted.**
+The lane's own factor replaces its slot in `Numeric.own` (or moves it to
+the planes, when the new sequence is theirs); `fallback_count` counts each.
+Nothing re-pivots the planes for the others. Alternative: ESpice's
+re-pivot of the one solver (`direct.zig`), which for lanes would change
+every other lane's bits.
+
+**K5. The leading block, from a measured failure.**
+A chain of gain-2 stages on one supply node (300 stages in the test, 100k
+in docs/BENCH.md section 8) was called singular: minimum degree defers the
+supply's dense row and its branch to the end, so the supply's row stays a
+candidate, gathers the chain's gain as fill (2^k at stage k) and takes over
+the pivots. Taking the grounded branch first consumes that row with no fill.
+The bench's deep chain (request 15) failed the same way, at a last pivot of
+2.4e-235; it now factors and fails one iterate later, on infinite device
+values.
+
+**K6. What of ESpice's factor was left out.**
+Supernodal panels and the walk over them (`lu_panel.zig`), the flat slot
+tape for factors under 2,048 pairs, the subtree and multicore refactors,
+row-scaled second-chance pivots, fabricated pivots for void unknowns, the
+re-pivot fill cap, `replayHolds`, and the transposed solve (R5, request
+21). Each is a measured lever in ESpice; none is needed for a correct
+factor, and each can come back behind the same `Symbolic` and kernels when
+the bench shows it. The level sets are built and the replay walks them in
+level order; no replay spreads one factor over threads yet (ESpice measured
+that to pay only from F/n of about 445).
+
+**K7. Sparse LU is the planner's default again; dense LU is a pin for tiny systems.**
+The spine builds the sparse symbolic step for every pattern and the dense
+shape only when a session pins dense LU; `place` refuses that pin past
+65,535 unknowns (`PinNotApplicable`: every dense position is a `u32`). The
+slice's and the bench's pins are gone; the spine's sweep test runs both
+members. Refusal `not_built` now names the plan's field (`linear` for the
+torn-Krylov solver, `ordering` for nested dissection), and a pattern with
+no zero-free diagonal is `structurally_singular`.
+
+**K8. The planner's factor features come from the symbolic step's structure.**
+nnz(L+U), F, depth, the widest front (one plus the most entries of a step's
+L column or U row) and the share of F in fronts of 256 and more are counted
+under the sequence that keeps every preferred row; a lane whose first factor
+pivots elsewhere stores and costs somewhat more. The counts are checked
+against a dense boolean elimination and closed forms (`symbolic.zig`).
+
+**K9. The factor's index tables are plain `u32`, its planes the batched layout.**
+The replay and solve bodies are GPU entries too, where a handle's assertion
+cannot run, so steps, rows and slots are `u32` with `maxInt` as the
+sentinel. Every plane is `entry * lane_count + lane`, the layout of
+`core.lanes`; at 4 lanes of a 100k-unknown mesh at width 1 that is 190 MB
+and runs memory-bound (docs/BENCH.md section 8).

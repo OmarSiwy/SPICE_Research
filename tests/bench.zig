@@ -115,24 +115,6 @@ test "the operating points the bench runs complete, at the sizes it runs them" {
     }
 }
 
-test "known gap: the deep chain's cold operating point fails at its second iteration" {
-    // Oracle: the lane's status and iteration count from the spine. Newton from zero
-    // puts every stage of the 200-stage chain in saturation at once; the Jacobian of
-    // that iterate is a lower bidiagonal with gain 15 per stage, whose partial-pivoting
-    // pivots fall as 15^-k (worked here in numpy: 9.5e-14 at 12 stages, condition
-    // 2.3e17), so the dense LU's pivot test (pivtol 1e-13) calls it singular. MOS
-    // limiting (ngspice's fetlim, limvds) and the continuation ladder are not built
-    // (docs/REQUESTS.md). When either lands and the point converges, this test fails
-    // until its marker is removed.
-    const gpa = testing.allocator;
-    var pool: exec.Pool = try .init(gpa, testing.io, 1);
-    defer pool.deinit(gpa);
-    var outcome = try runCase(cases.Module(.cold_op_deep_chain), gpa, &pool);
-    defer outcome.arena.deinit();
-    try testing.expectEqual(sched.Status.failed, outcome.statuses[0]);
-    try testing.expectEqual(@as(u16, 1), outcome.iterations[0]);
-}
-
 test "every file in bench/ is a registered case and nothing else is" {
     // Oracle: the directory listed at run time (the suite runs from the repository
     // root), against the registry generated at build time. A case file the build did

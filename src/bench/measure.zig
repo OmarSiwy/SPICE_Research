@@ -100,10 +100,9 @@ pub const Pools = struct { single: *exec.Pool, all: *exec.Pool };
 /// (brief 4.11: counts are deterministic). The rest are the spine's own.
 pub const Error = error{CountsMoved} || run.Error;
 
-/// The pins every case runs under: the dense LU, the only linear solver
-/// built (docs/DECISIONS.md L1). The planner's default, sparse LU with
-/// replay, is a known gap that the spine refuses.
-pub const pins: plan.Overrides = .{ .linear = .dense_lu };
+/// The pins every case runs under: none. The planner chooses, and its
+/// default linear solver is sparse LU with replay (docs/DECISIONS.md K7).
+pub const pins: plan.Overrides = .{};
 
 /// One run of a session: its counts, its time per region and its wall time.
 const Run = struct {

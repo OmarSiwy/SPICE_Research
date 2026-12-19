@@ -8,7 +8,6 @@
 //! `00-shared-example.md` sections 1 and 4 (through `fixtures/operating_points.zon`).
 //!
 //! Contents:
-//! - `pub fn plannerLinearSolver(gpa: Allocator) anyerror!void`
 //! - `pub fn continuationLadder(gpa: Allocator) anyerror!void`
 //! - `pub fn waveOrderStart(gpa: Allocator) anyerror!void`
 //! - `pub fn bitEqualBypass(gpa: Allocator) anyerror!void`
@@ -49,18 +48,12 @@ const Fixture = struct {
 const machine: plan.machine.Machine = .{ .host = .{ .name = "test host" } };
 
 /// Oracle: the collection's operating point of the shared example, within
-/// the acceptance test's own bound. The run takes the planner's choice of
-/// linear solver, sparse LU with replay, with no pin.
-pub fn plannerLinearSolver(gpa: Allocator) anyerror!void {
-    try expectReferencePoint(gpa, .{}, .{});
-}
-
-/// Oracle: as `plannerLinearSolver`, with `itl1` at 4, which plain Newton
-/// from zero cannot meet on the shared example (it takes 8 to 11); the
-/// plan's initialiser, continuation (gmin then source stepping, ngspice
-/// `cktop.c`), must climb from there with `itl2` per rung. Dense LU is pinned.
+/// the acceptance test's own bound, with `itl1` at 4, which plain Newton
+/// from zero cannot meet (it takes 8 to 11); the plan's initialiser,
+/// continuation (gmin then source stepping, ngspice `cktop.c`), must climb
+/// from there with `itl2` per rung.
 pub fn continuationLadder(gpa: Allocator) anyerror!void {
-    try expectReferencePoint(gpa, .{ .itl1 = 4 }, .{ .linear = .dense_lu });
+    try expectReferencePoint(gpa, .{ .itl1 = 4 }, .{});
 }
 
 /// Oracle: P4's start, followed by ordinary Newton under the unchanged
@@ -76,14 +69,14 @@ pub fn waveOrderStart(gpa: Allocator) anyerror!void {
     defer layout.deinit(gpa);
     var system = try technique.unknowns(gpa, &circuit, layout);
     defer system.deinit();
-    var symbolic: solver.linear.dense_lu.Symbolic = try .init(gpa, system.conductance.pattern);
+    var symbolic: solver.linear.sparse_lu.Symbolic = try .init(gpa, system.conductance.pattern, .minimum_degree);
     defer symbolic.deinit(gpa);
     const accuracy: core.Accuracy = .{};
     const context: op.Context(technique) = .{
         .circuit = &circuit,
         .layout = layout,
         .system = &system,
-        .symbolic = &symbolic,
+        .linear = .{ .sparse_lu = &symbolic },
         .accuracy = accuracy,
         .pool = &pool,
         .width = .w1,
@@ -96,7 +89,7 @@ pub fn waveOrderStart(gpa: Allocator) anyerror!void {
     try solver.nonlinear.wave_order.start(gpa, &circuit, batch.x[0..circuit.unknown_count]);
     const options: solver.nonlinear.newton.Options = .of(accuracy, accuracy.itl1);
     var iteration: u16 = 0;
-    while (batch.state.running()) : (iteration += 1) batch.iterate(context, iteration, options);
+    while (batch.state.running()) : (iteration += 1) try batch.iterate(gpa, context, iteration, options);
     if (batch.state.verdicts[0] != .converged) return error.LaneFailed;
     const expected = fixture.variants[0];
     if (expected.variant != .reference) return error.FixtureOrder;
@@ -137,8 +130,10 @@ pub fn bitEqualBypass(gpa: Allocator) anyerror!void {
 /// Oracle: the spine's own acceptance test. The bench's 200-stage
 /// resistor-load chain (`bench/cold_op_deep_chain.zig`) must reach, from
 /// zero, a point the unchanged row test accepts. Today Newton's second
-/// iterate puts every stage in saturation and the dense LU calls the
-/// bidiagonal Jacobian singular (docs/DECISIONS.md B1); MOS limiting or the
+/// iterate puts every stage in saturation; sparse LU factors that
+/// Jacobian, but its step, on a condition near 15^200, takes the next
+/// iterate's devices to infinite values (dense LU's pivots fell as 15^-k a
+/// step earlier; docs/DECISIONS.md B1, request 15); MOS limiting or the
 /// continuation ladder would carry it.
 pub fn deepChainColdStart(gpa: Allocator) anyerror!void {
     const Case = cases.Module(.cold_op_deep_chain);

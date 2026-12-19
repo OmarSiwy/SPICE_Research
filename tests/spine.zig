@@ -29,8 +29,6 @@ const Circuit = core.circuit.Circuit;
 /// A host with no card: every plan runs on the CPU.
 const machine: plan.machine.Machine = .{ .host = .{ .name = "test host" } };
 
-/// The pins every slice run takes: the dense LU, the only linear solver built.
-const slice_pins: plan.Overrides = .{ .linear = .dense_lu };
 
 /// One row of the collection's matrix for one analysis: the requirement
 /// codes its file's box names that a formulation answers for, and the mark
@@ -76,7 +74,8 @@ fn expectSameBits(expected: []const f64, actual: []const f64) !void {
 test "each lane of a sweep equals its own run alone, and one worker equals several, bitwise" {
     // Oracle: each sweep point run as a batch of one lane at width 1 on one worker; the
     // sweep as one lane batch at width 4 on one worker and on three, and at width 2,
-    // must reproduce every lane's unknowns and iteration count bit for bit.
+    // must reproduce every lane's unknowns and iteration count bit for bit, under the
+    // planner's default (sparse LU, each lane on its own pivots) and under dense LU.
     const gpa = testing.allocator;
     var circuit = try shared_example.build(gpa, .reference);
     defer circuit.deinit();
@@ -85,31 +84,29 @@ test "each lane of a sweep equals its own run alone, and one worker equals sever
     defer single.deinit(gpa);
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
-    var alone: [7]core.Result = undefined;
-    var alone_iterations: [7]u16 = undefined;
-    for (&alone, &alone_iterations, 0..) |*result, *iterations, index| {
-        const one = [_]core.Query{.{ .analysis = run.tagOf("op"), .params = @intCast(index) }};
-        var pins = slice_pins;
-        pins.lane_width = .w1;
-        const report = try runQueries(gpa, arena.allocator(), &single, &circuit, &one, &points.points, pins, .{});
-        try testing.expectEqual(sched.Status.complete, report.statuses[0]);
-        result.* = report.results[0];
-        iterations.* = report.iterations[0];
-    }
-    // The sweep reaches the triode region, where Newton takes another path.
-    try testing.expect(alone_iterations[0] != alone_iterations[6] or alone[0].data[2] != alone[6].data[2]);
-    for ([_]u32{ 1, 3 }) |workers| for ([_]exec.Width{ .w4, .w2 }) |width| {
-        var pool: exec.Pool = try .init(gpa, testing.io, workers);
-        defer pool.deinit(gpa);
-        var pins = slice_pins;
-        pins.lane_width = width;
-        const report = try runQueries(gpa, arena.allocator(), &pool, &circuit, &points.queries, &points.points, pins, .{});
-        for (report.results, report.statuses, report.iterations, alone, alone_iterations) |result, status, iterations, want, want_iterations| {
-            try testing.expectEqual(sched.Status.complete, status);
-            try testing.expectEqual(want_iterations, iterations);
-            try expectSameBits(want.data, result.data);
+    for ([_]?plan.Linear{ null, .dense_lu }) |linear| {
+        var alone: [7]core.Result = undefined;
+        var alone_iterations: [7]u16 = undefined;
+        for (&alone, &alone_iterations, 0..) |*result, *iterations, index| {
+            const one = [_]core.Query{.{ .analysis = run.tagOf("op"), .params = @intCast(index) }};
+            const report = try runQueries(gpa, arena.allocator(), &single, &circuit, &one, &points.points, .{ .linear = linear, .lane_width = .w1 }, .{});
+            try testing.expectEqual(sched.Status.complete, report.statuses[0]);
+            result.* = report.results[0];
+            iterations.* = report.iterations[0];
         }
-    };
+        // The sweep reaches the triode region, where Newton takes another path.
+        try testing.expect(alone_iterations[0] != alone_iterations[6] or alone[0].data[2] != alone[6].data[2]);
+        for ([_]u32{ 1, 3 }) |workers| for ([_]exec.Width{ .w4, .w2 }) |width| {
+            var pool: exec.Pool = try .init(gpa, testing.io, workers);
+            defer pool.deinit(gpa);
+            const report = try runQueries(gpa, arena.allocator(), &pool, &circuit, &points.queries, &points.points, .{ .linear = linear, .lane_width = width }, .{});
+            for (report.results, report.statuses, report.iterations, alone, alone_iterations) |result, status, iterations, want, want_iterations| {
+                try testing.expectEqual(sched.Status.complete, status);
+                try testing.expectEqual(want_iterations, iterations);
+                try expectSameBits(want.data, result.data);
+            }
+        };
+    }
 }
 
 test "the result is written as CSV and as a raw file through the output layer and read back" {
@@ -129,7 +126,7 @@ test "the result is written as CSV and as a raw file through the output layer an
         var arena: std.heap.ArenaAllocator = .init(gpa);
         defer arena.deinit();
         const path = try arena.allocator().print(".zig-cache/tmp/{s}/op", .{tmp.sub_path});
-        const report = try runQueries(gpa, arena.allocator(), &pool, &circuit, &queries, &points, slice_pins, .{ .format = format, .path = path });
+        const report = try runQueries(gpa, arena.allocator(), &pool, &circuit, &queries, &points, .{}, .{ .format = format, .path = path });
         const result = report.results[0];
         try testing.expectEqual(@as(usize, 8), result.varnames.len);
         const bytes = try tmp.dir.readFileAlloc(testing.io, "op", gpa, .unlimited);
@@ -170,8 +167,9 @@ test "the result is written as CSV and as a raw file through the output layer an
 }
 
 test "the plan printed for the slice names technique, solvers, backend, lane width and threads, each with a reason" {
-    // Oracle: the lines written by hand from the plan's rules: charge/flux MNA and
-    // Newton are the only registered ones; dense LU is the caller's pin, rounding class;
+    // Oracle: the lines written by hand from the plan's rules: charge/flux MNA and Newton
+    // are the reference path; sparse LU with replay is too, exact class, since a circuit
+    // with no linear parasitics does not admit the torn-Krylov solver;
     // a host with no card evaluates and factors on the CPU; no measured row sets the
     // width or the threads, so the build's defaults stand.
     const gpa = testing.allocator;
@@ -181,7 +179,7 @@ test "the plan printed for the slice names technique, solvers, backend, lane wid
     defer pool.deinit(gpa);
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
-    const report = try runQueries(gpa, arena.allocator(), &pool, &circuit, &.{.{ .analysis = run.tagOf("op"), .params = 0 }}, &.{.{}}, slice_pins, .{});
+    const report = try runQueries(gpa, arena.allocator(), &pool, &circuit, &.{.{ .analysis = run.tagOf("op"), .params = 0 }}, &.{.{}}, .{}, .{});
     var buffer: [4096]u8 = undefined;
     var writer: std.Io.Writer = .fixed(&buffer);
     try report.plans[0].print(&writer);
@@ -189,7 +187,7 @@ test "the plan printed for the slice names technique, solvers, backend, lane wid
     const expected_lines = [_][]const u8{
         "technique      charge_flux_mna              exact      the reference path\n",
         "nonlinear      newton_limiting              exact      the reference path\n",
-        "linear         dense_lu                     rounding   pinned by the caller\n",
+        "linear         sparse_lu                    exact      the features do not admit the alternative\n",
         "initialiser    continuation                 exact      the alternative has not met its oracle\n",
         "evaluate       cpu                          exact      the machine file lists no card\n",
         "factor         cpu                          exact      the machine file lists no card\n",

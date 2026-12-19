@@ -6,7 +6,7 @@
 //! Cites: build brief 4.6; docs/ARCHITECTURE.md sections 2 and 6.6.
 //!
 //! Contents:
-//! - `pub const linear`: the operator contract, dense LU, and the sparse LU's known gaps.
+//! - `pub const linear`: the operator contract, sparse LU with replay, dense LU.
 //! - `pub const nonlinear`: Newton's acceptance and per-lane verdicts.
 //! - `pub const integrate`: the time loop's integrators, dense output, defect audit and trajectory store.
 //! - `pub const groups`: how a kernel whose element is a whole lane runs on the pool.
