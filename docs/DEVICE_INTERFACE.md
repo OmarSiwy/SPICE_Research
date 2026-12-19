@@ -102,8 +102,9 @@ test fails if a tag of `Declaration` is missing from it.
 | `batch_lead` | `bool` | The body decides per point (the lead protocol of VerA) | refused when true |
 | `region` | `fn (comptime S, x, model, instance[, state]) S.V` | The region signature per point, an exact small integer. Refines `batch_lead` | checked |
 
-`[, state]` means the parameter is present exactly when the device declares
-`State`. Groups that only make sense together are declared together or not
+A device that declares `State` takes `state: contract.Lanes(State, S.V)` as
+the last parameter of `eval` and of every function above except `limit` and
+`min_response_delay`; `[, state]` marks it where a row spells it out. Groups that only make sense together are declared together or not
 at all: `q`, `q_pattern`, `q_stamps`; `noise`, `noise_generators`; `limit`,
 `limit_reads`, `limit_writes`; `State`, `accept`. A refinement needs what it
 refines.
