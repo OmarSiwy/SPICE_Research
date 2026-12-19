@@ -26,7 +26,7 @@
         // The device stage of the spine: where the device kernels are driven and their regions open.
         .{ .name = "assembly", .path = "src/device/assembly.zig", .imports = .{ "core", "probe", "exec", "device", "kernel" } },
         .{ .name = "assembly_on", .path = "src/device/assembly.zig", .imports = .{ "core", "probe=probe_on", "exec", "device", "kernel" }, .tested = false },
-        .{ .name = "registry", .path = "src/registry/root.zig", .imports = .{ "core", "probe" } },
+        .{ .name = "registry", .path = "src/registry/root.zig", .imports = .{ "core", "probe", "exec", "assembly" } },
         // ESpice's output layer, copied unchanged (docs/OUTPUT.md). One `measure`
         // test checks its digits against C's snprintf, so `measure` links libc.
         .{ .name = "measure", .path = "src/output/measure/root.zig", .imports = .{"core"}, .link_libc = true },
@@ -44,9 +44,9 @@
         .{ .name = "run", .path = "src/run/root.zig", .imports = .{ "core", "probe", "exec", "solver", "device", "assembly", "registry", "output", "techniques", "analyses", "sched", "plan" } },
 
         // Registries over tests/registry/: two that conform and three that must not compile.
-        .{ .name = "fixture_techniques", .glob = "tests/registry/techniques", .contract = "technique", .imports = .{"core"} },
+        .{ .name = "fixture_techniques", .glob = "tests/registry/techniques", .contract = "technique", .imports = .{ "core", "exec", "assembly" } },
         .{ .name = "fixture_analyses", .glob = "tests/registry/analyses", .contract = "analysis", .linked = "fixture_techniques", .imports = .{ "core", "registry" } },
-        .{ .name = "fixture_technique_missing", .glob = "tests/registry/technique_missing", .contract = "technique", .imports = .{"core"} },
+        .{ .name = "fixture_technique_missing", .glob = "tests/registry/technique_missing", .contract = "technique", .imports = .{ "core", "exec", "assembly" } },
         .{ .name = "fixture_analysis_wrong", .glob = "tests/registry/analysis_wrong", .contract = "analysis", .linked = "fixture_techniques", .imports = .{ "core", "registry" } },
         .{ .name = "fixture_analysis_signature", .glob = "tests/registry/analysis_signature", .contract = "analysis", .linked = "fixture_techniques", .imports = .{ "core", "registry" } },
         .{ .name = "fixture_analysis_unlinked", .glob = "tests/registry/analysis_unlinked", .contract = "analysis", .linked = "fixture_techniques", .imports = .{ "core", "registry" } },
