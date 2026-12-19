@@ -196,7 +196,6 @@ fn locate(at: *Field, what: planning.Combination, machine: *const Machine, featu
     located.values.card = null;
     located.values.factor_buy_after = 0;
 
-    set(&located, .bypass, Choice(planning.Bypass){ .value = .bit_equal, .reason = .registered });
     at.* = .ordering;
     set(&located, .ordering, try registeredOr(planning.Ordering, overrides.ordering, .minimum_degree, .nested_dissection, .nested_dissection, features, contract));
 
