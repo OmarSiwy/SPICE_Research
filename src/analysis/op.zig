@@ -198,9 +198,8 @@ pub fn Batch(comptime T: type) type {
         /// zero (`evaluate`), then the linear elements and the lanes' source
         /// values stamped (`stamp_linear`). Allocates nothing.
         pub fn stampStepSize(batch: *Self, context: Context(T)) void {
-            const c = context;
-            assembly.linearize(.step_size, c.circuit, c.layout, &batch.stage, batch.x, c.pool, c.width, c.site);
-            T.stampLinear(c.system, c.circuit, batch.stage, &batch.planes, batch.volts, c.pool, c.width, c.site);
+            assembly.linearize(.step_size, context.circuit, context.layout, &batch.stage, batch.x, context.pool, context.width, context.site);
+            T.stampLinear(context.system, context.circuit, batch.stage, &batch.planes, batch.volts, context.pool, context.width, context.site);
         }
 
         /// Newton iteration `iteration` of every active lane, in the
@@ -210,27 +209,26 @@ pub fn Batch(comptime T: type) type {
         /// lane's sparse factor chooses its pivots afresh. Errors:
         /// `OutOfMemory`, after which the batch is not to be iterated.
         pub fn iterate(batch: *Self, gpa: Allocator, context: Context(T), iteration: u16, options: newton.Options) Allocator.Error!void {
-            const c = context;
             const lanes = batch.lane_count;
-            const n = c.system.unknown_count;
+            const n = context.system.unknown_count;
             const unknowns = batch.x[0 .. @as(usize, n) * lanes];
-            assembly.linearize(.iteration, c.circuit, c.layout, &batch.stage, batch.x, c.pool, c.width, c.site);
-            T.assemble(c.system, batch.stage, &batch.planes, unknowns, c.pool, c.width, c.site);
+            assembly.linearize(.iteration, context.circuit, context.layout, &batch.stage, batch.x, context.pool, context.width, context.site);
+            T.assemble(context.system, batch.stage, &batch.planes, unknowns, context.pool, context.width, context.site);
 
-            const factored = probe.begin(c.site.io);
-            const pairs = try direct.factor(c.linear, &batch.numeric, batch.planes.jacobian, c.accuracy, gpa, c.pool, c.width);
+            const factored = probe.begin(context.site.io);
+            const pairs = try direct.factor(context.linear, &batch.numeric, batch.planes.jacobian, context.accuracy, gpa, context.pool, context.width);
             batch.state.fail(batch.numeric.singular());
-            probe.end(factored, c.site.io, c.site.ledger, c.site.worker, c.site.query, .factor, pairs);
+            probe.end(factored, context.site.io, context.site.ledger, context.site.worker, context.site.query, .factor, pairs);
 
-            const solved = probe.begin(c.site.io);
+            const solved = probe.begin(context.site.io);
             for (batch.step, batch.planes.residual) |*entry, residual| entry.* = -residual;
-            direct.solve(c.linear, &batch.numeric, batch.step, c.pool, c.width);
-            probe.end(solved, c.site.io, c.site.ledger, c.site.worker, c.site.query, .solve, lanes);
+            direct.solve(context.linear, &batch.numeric, batch.step, context.pool, context.width);
+            probe.end(solved, context.site.io, context.site.ledger, context.site.worker, context.site.query, .solve, lanes);
 
-            const converged = probe.begin(c.site.io);
-            assembly.limitedLanes(c.circuit, c.layout, batch.stage, batch.state.limited);
-            newton.accept(&batch.state, unknowns, batch.step, c.system.voltage, iteration, options, c.pool, c.width);
-            probe.end(converged, c.site.io, c.site.ledger, c.site.worker, c.site.query, .converge, lanes);
+            const converged = probe.begin(context.site.io);
+            assembly.limitedLanes(context.circuit, context.layout, batch.stage, batch.state.limited);
+            newton.accept(&batch.state, unknowns, batch.step, context.system.voltage, iteration, options, context.pool, context.width);
+            probe.end(converged, context.site.io, context.site.ledger, context.site.worker, context.site.query, .converge, lanes);
         }
     };
 }
