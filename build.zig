@@ -162,10 +162,27 @@ pub fn build(b: *std.Build) void {
     addAssertCases(&context);
     addCodegenProbe(&context, kernels);
     addRegistryPickup(&context);
+    // Every entry the slice's operating point launches must be in the image,
+    // so an entry that stops being exported fails the build (request 12).
     context.steps.tests.dependOn(&b.addCheckFile(kernels.ptx, .{ .expected_matches = &.{
         b.fmt(".target {s}", .{cuda_arch}),
         ".entry sample_exponential(",
         "div.rn.f64",
+        ".entry gather(",
+        ".entry reduce(",
+        ".entry rt_linearize(",
+        ".entry lrs_linearize(",
+        ".entry sql_linearize(",
+        ".entry cnl_linearize(",
+        ".entry em1_linearize(",
+        ".entry em1_limit(",
+        ".entry em1_shift(",
+        ".entry sum2(",
+        ".entry sum3(",
+        ".entry apply_matrix(",
+        ".entry lu_factor(",
+        ".entry lu_solve(",
+        ".entry newton_update(",
     } }).step);
 
     const bench = addBench(&context, case);
