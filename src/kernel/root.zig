@@ -13,7 +13,7 @@
 //! - `pub const limit`: junction limiting, `Limit(D)` and `Shift(D)`.
 //! - `pub const sum`: element sums of two or three planes.
 //! - the solvers' entries, each a `pub const name` and `pub const entry` for `exportKernel`:
-//!   `lu_factor`, `lu_solve`, `apply_matrix`, `newton_update`.
+//!   `lu_factor`, `lu_solve`, `lu_replay`, `lu_replay_solve`, `apply_matrix`, `newton_update`.
 
 const device = @import("exec").device;
 const solver = @import("solver");
@@ -40,6 +40,14 @@ const solver_entries = [_]type{
     struct {
         pub const name = "lu_solve";
         pub const entry = solver.linear.dense_lu.lu_solve;
+    },
+    struct {
+        pub const name = "lu_replay";
+        pub const entry = solver.linear.sparse_lu.lu_replay;
+    },
+    struct {
+        pub const name = "lu_replay_solve";
+        pub const entry = solver.linear.sparse_lu.lu_replay_solve;
     },
     struct {
         pub const name = "apply_matrix";
