@@ -910,7 +910,7 @@ planes hold the sequence of the first lane to factor, every lane that chose
 the same one replays on them in SIMD, and a lane that chose another keeps
 its own factor and replays at width 1. Where a lane's factor lives changes
 no bit of it. Cost: one pivoted factor per lane on the first iteration
-(4 to 8 replays' worth, docs/BENCH.md section 8), which binds lane batches
+(4 to 9 replays' worth, docs/BENCH.md section 8), which binds lane batches
 of tiny circuits (section 4.1). Alternative: a template value set per
 topology (ESpice's sweeps replay the template's factor), which needs the
 device stage inside the symbolic step and still leaves a lane's pivots to

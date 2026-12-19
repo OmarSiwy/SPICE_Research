@@ -412,6 +412,6 @@ ESpice's laptop range on a slower, shared core. Four lanes at width 4 run at
 width 1. The chain has no fill (F = 0: the leading block takes the
 supply's branch first, and minimum degree eliminates the chain from its
 ends), so its replay is a scatter and a division per entry. The first
-factor costs 4 to 8 replays (it searches pivots and allocates each lane's
+factor costs 4 to 9 replays (it searches pivots and allocates each lane's
 structure). Four lanes of the 100k mesh at width 1 hold 190 MB of factor
 values and run memory-bound (1.50 ns/pair-lane).
