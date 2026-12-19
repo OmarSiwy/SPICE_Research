@@ -8,6 +8,15 @@
 //! Cites: build brief 3 (toolchain items 4 and 6), 4.5 and 4.11; the `zig`
 //! skill's zero-cost.md (the probe wiring) and code-style zig.md (the DAG).
 //!
+//! The graph is instantiated more than once, each instance every module of
+//! the data file built for one optimize mode with the probe in or out: the
+//! build's own (`-Doptimize`, `-Dprobe`); the same with the probe set the
+//! other way, for the suites marked `probed`, so `zig build test` checks
+//! both settings; and the bench's, always `ReleaseFast` with the probe in,
+//! so `zig build bench` measures whatever the other options say. The
+//! codegen probe and the assertion cases take their imports from the graph
+//! too, each built for its own fixed target or mode.
+//!
 //! Contents:
 //! - `pub fn build(b: *std.Build) void`: steps `install`, `test`, `check`, `bench`;
 //!   options `-Dprobe`, `-Dcase`, `-Dcuda-arch`, `-Dhip-arch`.
@@ -37,6 +46,9 @@ const Spec = struct {
     link_libc: bool = false,
     /// Whether a source module is a test root of its own.
     tested: bool = true,
+    /// Whether a suite also runs against the instance of the graph with
+    /// the probe set the other way.
+    probed: bool = false,
 };
 
 /// A file that must fail to compile with an error line ending in `message`.
@@ -50,6 +62,8 @@ const FailSpec = struct {
 const Graph = struct {
     modules: []const Spec,
     bench: Spec,
+    codegen: Spec,
+    asserts: Spec,
     suites: []const Spec,
     compile_fail: []const FailSpec,
 };
@@ -70,65 +84,66 @@ const codegen_pairs = [_]CodegenPair{
     .{ .name = "probe_off", .verdict = "FOLDED" },
 };
 
-const Steps = struct { check: *std.Build.Step, tests: *std.Build.Step };
+const Steps = struct {
+    check: *std.Build.Step,
+    tests: *std.Build.Step,
+
+    /// Adds `root` as a test root: run by `test`, type-checked by `check`.
+    fn addTestRoot(steps: Steps, b: *std.Build, name: []const u8, root: *Module) void {
+        steps.tests.dependOn(&b.addRunArtifact(b.addTest(.{ .name = name, .root_module = root })).step);
+        steps.check.dependOn(&b.addTest(.{ .name = name, .root_module = root }).step);
+    }
+};
 
 const KernelImages = struct {
     dependency: *std.Build.Dependency,
-    /// The `gompute` instance wired to this build's kernel images.
-    gompute: *Module,
-    /// The generated module that holds the images.
+    /// The generated module that holds the images, which every instance's `gompute` imports.
     artifacts: *Module,
     /// The PTX of `src/kernel/root.zig`.
     ptx: std.Build.LazyPath,
 };
 
-const Context = struct {
+/// One instance of the graph: every module of `build/modules.zon`, built
+/// for one target and optimize mode with one probe setting.
+const Instance = struct {
     b: *std.Build,
     target: std.Build.ResolvedTarget,
     optimize: std.lang.Optimize,
-    steps: Steps,
     /// Every module made so far, by name.
     modules: std.StringArrayHashMapUnmanaged(*Module) = .empty,
 
-    fn put(context: *Context, name: []const u8, made: *Module) void {
-        context.modules.putNoClobber(context.b.allocator, name, made) catch @panic("OOM");
+    fn put(instance: *Instance, name: []const u8, made: *Module) void {
+        instance.modules.putNoClobber(instance.b.allocator, name, made) catch @panic("OOM");
     }
 
     /// The module an import names, and the name it is imported under.
     /// Panics when the module is not made yet: the importer is listed above it.
-    fn resolve(context: *Context, import: []const u8, importer: []const u8) Module.Import {
+    fn resolve(instance: *Instance, import: []const u8, importer: []const u8) Module.Import {
         const split = std.mem.findScalar(u8, import, '=');
         const alias = if (split) |at| import[0..at] else import;
         const name = if (split) |at| import[at + 1 ..] else import;
-        const made = context.modules.get(name) orelse std.debug.panic(
+        const made = instance.modules.get(name) orelse std.debug.panic(
             "'{s}' imports '{s}', which is not above it in build/modules.zon",
             .{ importer, name },
         );
         return .{ .name = alias, .module = made };
     }
 
-    fn resolveAll(context: *Context, imports: []const []const u8, importer: []const u8) []const Module.Import {
-        const resolved = context.b.allocator.alloc(Module.Import, imports.len) catch @panic("OOM");
-        for (resolved, imports) |*out, import| out.* = context.resolve(import, importer);
+    fn resolveAll(instance: *Instance, imports: []const []const u8, importer: []const u8) []const Module.Import {
+        const resolved = instance.b.allocator.alloc(Module.Import, imports.len) catch @panic("OOM");
+        for (resolved, imports) |*out, import| out.* = instance.resolve(import, importer);
         return resolved;
     }
 
     /// Creates the module rooted at `path` with `imports` resolved against the modules made so far.
-    fn create(context: *Context, name: []const u8, path: []const u8, imports: []const []const u8, link_libc: bool) *Module {
-        return context.b.createModule(.{
-            .root_source_file = context.b.path(path),
-            .target = context.target,
-            .optimize = context.optimize,
+    fn create(instance: *Instance, name: []const u8, path: []const u8, imports: []const []const u8, link_libc: bool) *Module {
+        return instance.b.createModule(.{
+            .root_source_file = instance.b.path(path),
+            .target = instance.target,
+            .optimize = instance.optimize,
             .link_libc = if (link_libc) true else null,
-            .imports = context.resolveAll(imports, name),
+            .imports = instance.resolveAll(imports, name),
         });
-    }
-
-    /// Adds `root` as a test root: run by `test`, type-checked by `check`.
-    fn addTestRoot(context: *Context, name: []const u8, root: *Module) void {
-        const b = context.b;
-        context.steps.tests.dependOn(&b.addRunArtifact(b.addTest(.{ .name = name, .root_module = root })).step);
-        context.steps.check.dependOn(&b.addTest(.{ .name = name, .root_module = root }).step);
     }
 };
 
@@ -137,44 +152,50 @@ pub fn build(b: *std.Build) void {
     const case = b.option([]const u8, "case", "The one bench case `zig build bench` runs (default: all)");
     const cuda_arch = b.option([]const u8, "cuda-arch", "NVPTX CPU the kernel PTX targets (default: sm_75)") orelse "sm_75";
     const hip_arch = b.option([]const u8, "hip-arch", "AMDGCN CPU the kernel HSACO targets (default: gfx1100)") orelse "gfx1100";
-
-    var context: Context = .{
-        .b = b,
-        .target = b.standardTargetOptions(.{}),
-        .optimize = b.standardOptimizeOption(.{}),
-        .steps = .{
-            .check = b.step("check", "Type-check every test root without emitting or running it"),
-            .tests = b.step("test", "Run every unit test, suite, compile-fail case and codegen check"),
-        },
+    const target = b.standardTargetOptions(.{});
+    const optimize = b.standardOptimizeOption(.{});
+    const steps: Steps = .{
+        .check = b.step("check", "Type-check every test root without emitting or running it"),
+        .tests = b.step("test", "Run every unit test, suite, compile-fail case and codegen check"),
     };
 
-    const kernels = addKernelImages(&context, cuda_arch, hip_arch);
-    context.put("gompute", kernels.gompute);
-    context.put("probe_options", probeOptions(b, probe_enabled));
-    context.put("probe_options_on", probeOptions(b, true));
-    context.put("probe_options_off", probeOptions(b, false));
-    for (graph.modules) |spec| addGraphEntry(&context, spec);
-    for (graph.suites) |spec| {
-        context.addTestRoot(spec.name, context.create(spec.name, spec.path.?, spec.imports, spec.link_libc));
+    const kernels = addKernelImages(b, target, optimize, cuda_arch, hip_arch);
+    var own = addInstance(b, kernels, target, optimize, probe_enabled);
+    for (graph.modules) |spec| {
+        if (spec.path != null and spec.tested) steps.addTestRoot(b, spec.name, own.modules.get(spec.name).?);
     }
-    for (graph.compile_fail) |spec| addCompileFailCase(&context, spec);
+    for (graph.suites) |spec| steps.addTestRoot(b, spec.name, own.create(spec.name, spec.path.?, spec.imports, spec.link_libc));
+    // The suites marked `probed` run with the probe set both ways in one
+    // `zig build test` (request 17): the counts of real cases need it in,
+    // the zero-cost check of the whole spine needs it out.
+    var flipped = addInstance(b, kernels, target, optimize, !probe_enabled);
+    for (graph.suites) |spec| if (spec.probed) {
+        const name = b.fmt("{s}_probe_{s}", .{ spec.name, if (probe_enabled) "off" else "on" });
+        steps.addTestRoot(b, name, flipped.create(name, spec.path.?, spec.imports, spec.link_libc));
+    };
+    for (graph.compile_fail) |spec| addCompileFailCase(&own, steps, spec);
 
-    addAssertCases(&context);
-    addCodegenProbe(&context, kernels);
-    addRegistryPickup(&context);
-    // Every entry the slice's operating point launches must be in the image,
-    // so an entry that stops being exported fails the build (request 12).
-    context.steps.tests.dependOn(&b.addCheckFile(kernels.ptx, .{ .expected_matches = &.{
+    addAssertCases(b, steps, target);
+    addCodegenProbe(b, steps, kernels);
+    addRegistryPickup(b, steps);
+    // Every entry the kernel root exports must be in the image, so an entry
+    // that stops being exported fails the build (requests 12 and 24).
+    steps.tests.dependOn(&b.addCheckFile(kernels.ptx, .{ .expected_matches = &.{
         b.fmt(".target {s}", .{cuda_arch}),
         ".entry sample_exponential(",
         "div.rn.f64",
         ".entry gather(",
         ".entry reduce(",
         ".entry rt_linearize(",
+        ".entry rt_residual(",
         ".entry lrs_linearize(",
+        ".entry lrs_residual(",
         ".entry sql_linearize(",
+        ".entry sql_residual(",
         ".entry cnl_linearize(",
+        ".entry cnl_residual(",
         ".entry em1_linearize(",
+        ".entry em1_residual(",
         ".entry em1_limit(",
         ".entry em1_shift(",
         ".entry sum2(",
@@ -182,12 +203,24 @@ pub fn build(b: *std.Build) void {
         ".entry apply_matrix(",
         ".entry lu_factor(",
         ".entry lu_solve(",
+        ".entry lu_replay(",
+        ".entry lu_replay_solve(",
         ".entry newton_update(",
     } }).step);
 
-    const bench = addBench(&context, case);
-    b.step("bench", "Run every known case and name its weakest region; -Dcase=<name> runs one").dependOn(&bench.step);
-    b.getInstallStep().dependOn(context.steps.check);
+    // The bench measures an instance of its own: `ReleaseFast` with the
+    // probe in, whatever `-Doptimize` and `-Dprobe` say.
+    var fast = addInstance(b, kernels, target, .fast, true);
+    const options = b.addOptions();
+    options.addOption(?[]const u8, "case", case);
+    fast.put("bench_options", options.createModule());
+    const bench = b.addExecutable(.{
+        .name = "circuit-core-bench",
+        .root_module = fast.create(graph.bench.name, graph.bench.path.?, graph.bench.imports, graph.bench.link_libc),
+    });
+    b.installArtifact(bench);
+    b.step("bench", "Run every known case and name its weakest region; -Dcase=<name> runs one").dependOn(&b.addRunArtifact(bench).step);
+    b.getInstallStep().dependOn(steps.check);
 }
 
 // ---- private ----
@@ -195,20 +228,41 @@ pub fn build(b: *std.Build) void {
 /// Compiles `src/kernel/root.zig` for both GPU targets, without a card: PTX
 /// for `cuda_arch` and an HSACO for `hip_arch`. SASS is never built, so the
 /// result does not depend on whether `ptxas` is on PATH.
-fn addKernelImages(context: *Context, cuda_arch: []const u8, hip_arch: []const u8) KernelImages {
-    const b = context.b;
-    const dependency = b.dependency("gompute", .{ .target = context.target, .optimize = context.optimize });
+fn addKernelImages(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.lang.Optimize, cuda_arch: []const u8, hip_arch: []const u8) KernelImages {
+    const dependency = b.dependency("gompute", .{ .target = target, .optimize = optimize });
     const kernels = gompute_build.addKernels(b, dependency, .{
         .root_source_file = b.path("src/kernel/root.zig"),
-        .target = context.target,
-        .optimize = context.optimize,
+        .target = target,
+        .optimize = optimize,
         .imports = &deviceImports,
         .imports_ctx = dependency,
         .cuda = .{ .gpu = .{ .name = cuda_arch }, .sass = false },
         .hip = .{ .gpu = .{ .name = hip_arch } },
     });
     const ptx = kernels.kernels.import_table.get("cuda_blob_0") orelse @panic("gompute emitted no CUDA image");
-    return .{ .dependency = dependency, .gompute = kernels.gompute, .artifacts = kernels.kernels, .ptx = ptx.root_source_file.? };
+    return .{ .dependency = dependency, .artifacts = kernels.kernels, .ptx = ptx.root_source_file.? };
+}
+
+/// Makes every entry of `graph.modules` for `target` and `optimize`, with
+/// `probe_options` set to `probe`, and returns them by name. Besides the
+/// graph's entries it makes `gompute` (Gompute's host module over the
+/// kernel images), `probe_options`, `probe_options_on` and `probe_options_off`.
+fn addInstance(b: *std.Build, kernels: KernelImages, target: std.Build.ResolvedTarget, optimize: std.lang.Optimize, probe: bool) Instance {
+    var instance: Instance = .{ .b = b, .target = target, .optimize = optimize };
+    instance.put("gompute", hostGompute(b, kernels, target, optimize));
+    instance.put("probe_options", probeOptions(b, probe));
+    instance.put("probe_options_on", probeOptions(b, true));
+    instance.put("probe_options_off", probeOptions(b, false));
+    for (graph.modules) |spec| addGraphEntry(&instance, spec);
+    return instance;
+}
+
+/// Gompute's host module for `target` and `optimize`, importing the kernel
+/// images as Gompute's own `addKernels` wires it.
+fn hostGompute(b: *std.Build, kernels: KernelImages, target: std.Build.ResolvedTarget, optimize: std.lang.Optimize) *Module {
+    const module = b.createModule(.{ .root_source_file = kernels.dependency.path("src/root.zig"), .target = target, .optimize = optimize });
+    module.addImport("gompute_kernels", kernels.artifacts);
+    return module;
 }
 
 /// The imports of the kernel root in a GPU compilation: what the `kernel`
@@ -224,12 +278,14 @@ fn deviceImports(
     const dependency: *std.Build.Dependency = @ptrCast(@alignCast(dependency_pointer.?));
     var made: std.StringArrayHashMapUnmanaged(*Module) = .empty;
     made.put(b.allocator, "gompute", dependency.module("gompute_device")) catch @panic("OOM");
-    return deviceClosure(b, target, optimize, &made, sourceSpec("kernel").imports);
+    return closure(b, target, optimize, &made, sourceSpec("kernel").imports);
 }
 
-/// Resolves `imports` for a GPU target, creating each source module once and
-/// its own imports first. Recursion ends because the graph is acyclic.
-fn deviceClosure(
+/// Resolves `imports` against the source modules of the graph for `target`
+/// and `optimize`, creating each once (in `made`) with its own imports
+/// first. Recursion ends because the graph is acyclic. What `made` already
+/// holds (Gompute, the probe options) is taken as it is.
+fn closure(
     b: *std.Build,
     target: std.Build.ResolvedTarget,
     optimize: std.lang.Optimize,
@@ -246,7 +302,7 @@ fn deviceClosure(
                 .root_source_file = b.path(spec.path.?),
                 .target = target,
                 .optimize = optimize,
-                .imports = deviceClosure(b, target, optimize, made, spec.imports),
+                .imports = closure(b, target, optimize, made, spec.imports),
             });
             made.put(b.allocator, name, module) catch @panic("OOM");
             break :create module;
@@ -257,7 +313,7 @@ fn deviceClosure(
 }
 
 /// The source module named `name` in the graph.
-/// Panics when there is none: a GPU compilation cannot import a registry or a build option.
+/// Panics when there is none: a closure cannot make a registry or a build option.
 fn sourceSpec(name: []const u8) Spec {
     for (graph.modules) |spec| {
         if (spec.path != null and std.mem.eql(u8, spec.name, name)) return spec;
@@ -271,91 +327,88 @@ fn probeOptions(b: *std.Build, enabled: bool) *Module {
     return options.createModule();
 }
 
-/// Makes one entry of `graph.modules`: a source module, which is also a test
-/// root unless it says otherwise, or the generated registry of a directory.
-fn addGraphEntry(context: *Context, spec: Spec) void {
+/// Makes one entry of `graph.modules` in `instance`: a source module, or
+/// the generated registry of a directory.
+fn addGraphEntry(instance: *Instance, spec: Spec) void {
     if (spec.path) |path| {
         if (spec.glob != null) std.debug.panic("'{s}' sets both path and glob", .{spec.name});
-        const made = context.create(spec.name, path, spec.imports, spec.link_libc);
-        context.put(spec.name, made);
-        if (spec.tested) context.addTestRoot(spec.name, made);
+        instance.put(spec.name, instance.create(spec.name, path, spec.imports, spec.link_libc));
         return;
     }
     const directory = spec.glob orelse std.debug.panic("'{s}' sets neither path nor glob", .{spec.name});
-    context.put(spec.name, registry.add(context.b, .{
+    instance.put(spec.name, registry.add(instance.b, .{
         .name = spec.name,
         .directory = directory,
-        .registry = context.resolve("registry", spec.name).module,
+        .registry = instance.resolve("registry", spec.name).module,
         .contract = spec.contract orelse std.debug.panic("'{s}' globs a directory but names no contract", .{spec.name}),
-        .linked = if (spec.linked) |linked| .{ .name = linked, .module = context.resolve(linked, spec.name).module } else null,
-        .imports = context.resolveAll(spec.imports, spec.name),
-        .target = context.target,
-        .optimize = context.optimize,
+        .linked = if (spec.linked) |linked| .{ .name = linked, .module = instance.resolve(linked, spec.name).module } else null,
+        .imports = instance.resolveAll(spec.imports, spec.name),
+        .target = instance.target,
+        .optimize = instance.optimize,
     }));
 }
 
 /// Compiles `spec.path` and passes only when it fails with `spec.message`.
-fn addCompileFailCase(context: *Context, spec: FailSpec) void {
-    const object = context.b.addObject(.{
+fn addCompileFailCase(instance: *Instance, steps: Steps, spec: FailSpec) void {
+    const object = instance.b.addObject(.{
         .name = spec.name,
-        .root_module = context.create(spec.name, spec.path, spec.imports, false),
+        .root_module = instance.create(spec.name, spec.path, spec.imports, false),
     });
     object.expect_errors = .{ .contains = spec.message };
-    context.steps.tests.dependOn(&object.step);
+    steps.tests.dependOn(&object.step);
 }
 
 /// Runs `tests/asserts.zig` once per case and passes only when each run
 /// aborts on an assertion, and the control run exits cleanly. Built in Debug
-/// whatever `-Doptimize` says, because the assertions are the subject.
-fn addAssertCases(context: *Context) void {
-    const b = context.b;
-    const core = b.createModule(.{ .root_source_file = b.path("src/core/root.zig"), .target = context.target, .optimize = .debug });
-    const root = b.createModule(.{ .root_source_file = b.path("tests/asserts.zig"), .target = context.target, .optimize = .debug });
-    root.addImport("core", core);
+/// whatever `-Doptimize` says, because the assertions are the subject; its
+/// imports are the `asserts` entry of the graph.
+fn addAssertCases(b: *std.Build, steps: Steps, target: std.Build.ResolvedTarget) void {
+    var made: std.StringArrayHashMapUnmanaged(*Module) = .empty;
+    const root = b.createModule(.{
+        .root_source_file = b.path(graph.asserts.path.?),
+        .target = target,
+        .optimize = .debug,
+        .imports = closure(b, target, .debug, &made, graph.asserts.imports),
+    });
     const exe = b.addExecutable(.{ .name = "asserts", .root_module = root });
     for (assert_cases) |case| {
         const run = b.addRunArtifact(exe);
         run.addArg(case);
         run.addCheck(.{ .expect_stderr_match = "reached unreachable code" });
         run.addCheck(.{ .expect_term = .{ .signal = .ABRT } });
-        context.steps.tests.dependOn(&run.step);
+        steps.tests.dependOn(&run.step);
     }
     const control = b.addRunArtifact(exe);
     control.addArg("none");
     control.expectExitCode(0);
-    context.steps.tests.dependOn(&control.step);
+    steps.tests.dependOn(&control.step);
 }
 
 /// Emits the assembly of `tests/codegen.zig` for a fixed target and mode, so
 /// the verdict does not depend on `-Doptimize` or the host, and fails the
 /// test step when any pair leaves residue or moves off its pinned verdict.
-fn addCodegenProbe(context: *Context, kernels: KernelImages) void {
-    const b = context.b;
+/// Its imports are the `codegen` entry of the graph, each module built for
+/// that target with the probe out, as the build builds it.
+fn addCodegenProbe(b: *std.Build, steps: Steps, kernels: KernelImages) void {
     const target = b.resolveTargetQuery(.{
         .cpu_arch = .x86_64,
         .os_tag = .linux,
         .cpu_model = .{ .explicit = &std.Target.x86.cpu.x86_64_v3 },
     });
-    const sources = [_]struct { name: []const u8, path: std.Build.LazyPath, imports: []const []const u8 }{
-        .{ .name = "core", .path = b.path("src/core/root.zig"), .imports = &.{} },
-        .{ .name = "probe", .path = b.path("src/probe/root.zig"), .imports = &.{ "core", "probe_options" } },
-        .{ .name = "gompute", .path = kernels.dependency.path("src/root.zig"), .imports = &.{"gompute_kernels"} },
-        .{ .name = "exec", .path = b.path("src/exec/root.zig"), .imports = &.{ "core", "gompute" } },
-        .{ .name = "kernel", .path = b.path("src/kernel/root.zig"), .imports = &.{ "core", "exec" } },
-        .{ .name = "root", .path = b.path("tests/codegen.zig"), .imports = &.{ "core", "probe", "exec", "kernel" } },
-    };
     var made: std.StringArrayHashMapUnmanaged(*Module) = .empty;
+    made.put(b.allocator, "gompute", hostGompute(b, kernels, target, .fast)) catch @panic("OOM");
     made.put(b.allocator, "probe_options", probeOptions(b, false)) catch @panic("OOM");
-    made.put(b.allocator, "gompute_kernels", kernels.artifacts) catch @panic("OOM");
-    for (sources) |source| {
-        const module = b.createModule(.{ .root_source_file = source.path, .target = target, .optimize = .fast });
-        for (source.imports) |import| module.addImport(import, made.get(import).?);
-        made.put(b.allocator, source.name, module) catch @panic("OOM");
-    }
-    const object = b.addObject(.{ .name = "codegen-probe", .root_module = made.get("root").? });
-    // The width-4 instantiation of the sample body must divide with a packed
-    // 256-bit instruction: the lane family is what vectorizes on Zig 0.17.1.
-    context.steps.tests.dependOn(&b.addCheckFile(object.getEmittedAsm(), .{ .expected_matches = &.{"vdivpd\tymm"} }).step);
+    const root = b.createModule(.{
+        .root_source_file = b.path(graph.codegen.path.?),
+        .target = target,
+        .optimize = .fast,
+        .imports = closure(b, target, .fast, &made, graph.codegen.imports),
+    });
+    const object = b.addObject(.{ .name = "codegen-probe", .root_module = root });
+    // Every wide body must hold packed 256-bit instructions: the lane family
+    // is what vectorizes on Zig 0.17.1. The sample body's divide is the one
+    // instruction only its wide instantiation can emit.
+    steps.tests.dependOn(&b.addCheckFile(object.getEmittedAsm(), .{ .expected_matches = &.{"vdivpd\tymm"} }).step);
 
     const residue = b.addSystemCommand(&.{"python3"});
     residue.addFileArg(b.path("tools/asm_probe.py"));
@@ -364,14 +417,13 @@ fn addCodegenProbe(context: *Context, kernels: KernelImages) void {
         residue.addArg(b.fmt("gen_{s}=hand_{s}", .{ pair.name, pair.name }));
         residue.addCheck(.{ .expect_stdout_match = b.fmt("{s: <12}gen_{s} vs hand_{s}", .{ pair.verdict, pair.name, pair.name }) });
     }
-    context.steps.tests.dependOn(&residue.step);
+    steps.tests.dependOn(&residue.step);
 }
 
 /// Proves that a new conforming file is picked up without touching the
 /// build script: a nested build of a copy of `tests/registry/pickup/`, run
 /// before and after a file is added, with the two name lists compared.
-fn addRegistryPickup(context: *Context) void {
-    const b = context.b;
+fn addRegistryPickup(b: *std.Build, steps: Steps) void {
     const pickup = b.addSystemCommand(&.{"python3"});
     pickup.addFileArg(b.path("tests/registry/pickup.py"));
     pickup.addArg(b.graph.zig_exe);
@@ -381,20 +433,5 @@ fn addRegistryPickup(context: *Context) void {
     for ([_][]const u8{ "build.zig", "build.zig.zon", "main.zig", "contract.zig", "found/ac.zig", "found/dc.zig" }) |file| {
         pickup.addFileInput(b.path(b.fmt("tests/registry/pickup/{s}", .{file})));
     }
-    context.steps.tests.dependOn(&pickup.step);
-}
-
-/// The bench runner: the `bench` entry of the graph, with `-Dcase` as `bench_options`.
-fn addBench(context: *Context, case: ?[]const u8) *std.Build.Step.Run {
-    const b = context.b;
-    const options = b.addOptions();
-    options.addOption(?[]const u8, "case", case);
-    context.put("bench_options", options.createModule());
-    const spec = graph.bench;
-    const exe = b.addExecutable(.{
-        .name = "circuit-core-bench",
-        .root_module = context.create(spec.name, spec.path.?, spec.imports, spec.link_libc),
-    });
-    b.installArtifact(exe);
-    return b.addRunArtifact(exe);
+    steps.tests.dependOn(&pickup.step);
 }

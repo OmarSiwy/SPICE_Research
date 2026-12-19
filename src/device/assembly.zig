@@ -302,9 +302,12 @@ pub fn limitedLanes(circuit: *const Circuit, layout: Layout, stage: Stage, limit
     for (circuit.batches, layout.offsets) |batch, offsets| switch (device.kindOf(batch)) {
         inline else => |kind| if (comptime contract.declares(device.Device(kind), .limit)) {
             const first = @as(usize, offsets.first_unknown) * lane_count;
-            const len = @as(usize, contract.unknownCount(device.Device(kind))) * offsets.instance_count * lane_count;
-            for (stage.unknowns[first..][0..len], stage.limited[first..][0..len], 0..) |iterate, point, index| {
-                limited[index % lane_count] = limited[index % lane_count] or iterate != point;
+            const entries = @as(usize, contract.unknownCount(device.Device(kind))) * offsets.instance_count;
+            for (0..entries) |entry| {
+                const at = first + entry * lane_count;
+                for (limited, stage.unknowns[at..][0..lane_count], stage.limited[at..][0..lane_count]) |*flag, iterate, point| {
+                    flag.* = flag.* or iterate != point;
+                }
             }
         },
     };

@@ -298,6 +298,19 @@ pub fn tagOf(comptime name: []const u8) u16 {
 /// Asserts that every query names an analysis and a row of its table.
 pub fn run(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, ledger: *probe.Ledger, session: Session) Error!Report {
     if (core.accuracy.invalidOption(session.accuracy) != null) return error.InvalidAccuracy;
+    // The `output` region opens inside `session` and closes here, after its
+    // scratch is freed: the session's teardown is the end of its output stage.
+    const ran = try runSession(gpa, arena, io, pool, ledger, session);
+    const bytes = @as(u64, session.queries.len) * session.circuit.unknown_count * @sizeOf(f64);
+    probe.end(ran.published, io, ledger, 0, .from(0), .output, bytes);
+    return ran.report;
+}
+
+// ---- private ----
+
+/// `run` past its validation: every stage of the session, with the
+/// `output` region left open for `run` to close once the scratch is freed.
+fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, ledger: *probe.Ledger, session: Session) Error!struct { report: Report, published: probe.Scope } {
     const query_count = session.queries.len;
     const n: usize = session.circuit.unknown_count;
     assert(n >= 1);
@@ -371,11 +384,8 @@ pub fn run(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, ledge
         };
     }
     try publish(gpa, io, session, report.results);
-    probe.end(published, io, ledger, 0, .from(0), .output, @as(u64, query_count) * n * @sizeOf(f64));
-    return report;
+    return .{ .report = report, .published = published };
 }
-
-// ---- private ----
 
 /// The names of the analyses, in tag order.
 fn analysisNames() [analysis_count][]const u8 {

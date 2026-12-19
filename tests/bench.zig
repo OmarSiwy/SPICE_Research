@@ -2,8 +2,8 @@
 //! counts under one worker and several, their outcomes, the registry
 //! against the files of `bench/`, and the probe-off build against its own
 //! machine code out. The suite runs in either probe configuration and
-//! checks what holds in each: `zig build test` builds it with the probe
-//! out, `zig build test -Dprobe=true` with it in.
+//! checks what holds in each; `zig build test` builds it both ways (it is
+//! `probed` in `build/modules.zon`).
 //! Cites: build brief 4.10 ("Thread nondeterminism", "A non-conforming
 //! analysis file"), 4.11 ("Counts are deterministic and are tests",
 //! "Built with the probe off, every call site compiles to nothing"); the
@@ -12,7 +12,6 @@
 //! Contents: tests only.
 
 const std = @import("std");
-const builtin = @import("builtin");
 const testing = std.testing;
 const Allocator = std.mem.Allocator;
 const core = @import("core");
@@ -142,23 +141,21 @@ test "every file in bench/ is a registered case and nothing else is" {
     for (names.items, cases.entries) |name, entry| try testing.expectEqualStrings(name, entry.name);
 }
 
-test "with the probe out the bench refuses and this binary's spine holds no ledger; with it in, it holds one" {
-    // Oracle: the refusal table of the runner, and the bytes of the executable this
-    // test runs in (/proc/self/exe), which links the spine the tests above call. The
-    // probe-off half extends the foundation's zero-cost check (tests/probe_off.zig,
-    // `gen_probe_off`) from one call site to the whole spine: no type or function of
-    // the recording ledger is compiled in. The probe-in half is the control that shows
-    // the search finds the ledger when it is there.
+test "with the probe out this binary's spine holds no ledger; with it in, it holds one" {
+    // Oracle: the bytes of the executable this test runs in (/proc/self/exe), which
+    // links the spine the tests above call. The probe-off half extends the
+    // foundation's zero-cost check (tests/probe_off.zig, `gen_probe_off`) from one call
+    // site to the whole spine: no type or function of the recording ledger is compiled
+    // in. The probe-in half is the control that shows the search finds the ledger when
+    // it is there.
     const gpa = testing.allocator;
     const image = try std.Io.Dir.cwd().readFileAlloc(testing.io, "/proc/self/exe", gpa, .limited(1 << 30));
     defer gpa.free(image);
     const recorded = holdsLedger(image);
     if (probe.enabled) {
         try testing.expect(recorded);
-        try testing.expectEqual(@as(?bottleneck.Refusal, if (builtin.mode == .debug) .debug_build else null), bottleneck.refusal(probe.enabled, builtin.mode));
     } else {
         try testing.expect(!recorded);
-        try testing.expectEqual(@as(?bottleneck.Refusal, .probe_off), bottleneck.refusal(probe.enabled, builtin.mode));
         try testing.expectEqual(@as(usize, 0), @sizeOf(probe.Ledger));
     }
 }

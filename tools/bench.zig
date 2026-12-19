@@ -1,11 +1,13 @@
 //! The bench entry: the registered cases in; one TSV row per region of each
 //! case on standard output, for a script to diff between commits, and a
 //! table per case on standard error, for a person. `-Dcase=<name>` runs one
-//! case. The bench refuses a build without the probe or a Debug build.
+//! case. `build.zig` builds this program from the graph's bench instance,
+//! always `ReleaseFast` with the probe in; the comptime block below fails
+//! the build of any other wiring.
 //! Cites: build brief 4.11 ("One command"); docs/BENCH.md.
 //!
 //! Contents:
-//! - `pub fn main(init: std.process.Init) !void`: `zig build bench -Dprobe -Doptimize=ReleaseFast [-Dcase=<name>]`.
+//! - `pub fn main(init: std.process.Init) !void`: `zig build bench [-Dcase=<name>]`.
 
 const std = @import("std");
 const builtin = @import("builtin");
@@ -18,13 +20,17 @@ const options = @import("bench_options");
 /// Where the two texts go.
 const Writers = struct { tsv: *std.Io.Writer, table: *std.Io.Writer };
 
+comptime {
+    // A bench without the probe records nothing, and a Debug build times its safety checks.
+    std.debug.assert(probe.enabled);
+    std.debug.assert(builtin.mode == .fast);
+}
+
+/// Runs every case, or the one `-Dcase` names, and writes the TSV and the table.
+/// Errors: `UnknownCase` when `-Dcase` names no case; the spine's and the writers'.
 pub fn main(init: std.process.Init) !void {
     const gpa = init.gpa;
     const io = init.io;
-    if (bottleneck.refusal(probe.enabled, builtin.mode)) |why| {
-        std.debug.print("bench: refused: {s}\n", .{why.text()});
-        return error.Refused;
-    }
     if (options.case) |wanted| if (!registered(wanted)) {
         std.debug.print("bench: no case named '{s}'; the cases are:", .{wanted});
         for (cases.entries) |entry| std.debug.print(" {s}", .{entry.name});

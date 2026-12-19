@@ -11,9 +11,6 @@
 //! docs/ARCHITECTURE.md sections 3 and 15.
 //!
 //! Contents:
-//! - `pub const Refusal = enum(u8)`: why this build must not run the bench.
-//!     - `pub fn text(refusal: Refusal) []const u8`
-//! - `pub fn refusal(probe_enabled: bool, mode: std.lang.Optimize) ?Refusal`
 //! - `pub const repeats`, `pub const warm_ups`: how many timed and untimed runs a case gets.
 //! - `pub const Counts = struct`: calls and items per region, summed over queries and workers.
 //! - `pub const Outcome = struct`: what the case's lanes did.
@@ -35,22 +32,6 @@ const plan = @import("plan");
 const run = @import("run");
 const analyses = @import("analyses");
 const Circuit = core.circuit.Circuit;
-
-/// Why this build must not run the bench.
-pub const Refusal = enum(u8) {
-    /// Built without `-Dprobe`: the ledger holds no bytes and records nothing.
-    probe_off,
-    /// A Debug build: its times measure the safety checks, not the code.
-    debug_build,
-
-    /// The refusal as a sentence a person can act on.
-    pub fn text(why: Refusal) []const u8 {
-        return switch (why) {
-            .probe_off => "the probe is compiled out, so no region is recorded: run `zig build bench -Dprobe -Doptimize=ReleaseFast`",
-            .debug_build => "a Debug build times its safety checks: run `zig build bench -Dprobe -Doptimize=ReleaseFast`",
-        };
-    }
-};
 
 /// Timed runs per case. The report gives their median and their spread.
 pub const repeats = 5;
@@ -113,21 +94,13 @@ const Run = struct {
     outcome: Outcome,
 };
 
-/// Why a build with the probe `probe_enabled` and the optimize mode `mode`
-/// must not run the bench, or null when it may.
-pub fn refusal(probe_enabled: bool, mode: std.lang.Optimize) ?Refusal {
-    if (!probe_enabled) return .probe_off;
-    if (mode == .debug) return .debug_build;
-    return null;
-}
-
 /// Runs `Case` (a `bench/` file's namespace) once on `pools.single`,
 /// `warm_ups` times and then `repeats` times on `pools.all`, and returns
 /// the counts, the times and the outcome. Scratch comes from `gpa`, which
 /// must be safe to call from the pools' workers, and is freed before
 /// return. Errors: `CountsMoved`, and the spine's (memory, a dependency
-/// cycle). Asserts that the probe is compiled in (`refusal` says so first)
-/// and that `pools.single` has one worker.
+/// cycle). Asserts that the probe is compiled in and that `pools.single`
+/// has one worker.
 pub fn measure(comptime Case: type, gpa: Allocator, io: std.Io, pools: Pools, machine: *const plan.machine.Machine) Error!Measurement {
     assert(probe.enabled);
     assert(pools.single.workerCount() == 1);
@@ -270,17 +243,6 @@ fn checkPoints(comptime Case: type) void {
 // ---- tests ----
 
 const testing = std.testing;
-
-test refusal {
-    // Oracle: the table written by hand: the bench runs only with the probe in and an
-    // optimized build.
-    try testing.expectEqual(@as(?Refusal, .probe_off), refusal(false, .debug));
-    try testing.expectEqual(@as(?Refusal, .probe_off), refusal(false, .fast));
-    try testing.expectEqual(@as(?Refusal, .debug_build), refusal(true, .debug));
-    try testing.expectEqual(@as(?Refusal, null), refusal(true, .fast));
-    try testing.expectEqual(@as(?Refusal, null), refusal(true, .safe));
-    try testing.expectEqual(@as(?Refusal, null), refusal(true, .small));
-}
 
 test "the machine rates: the factor's pair price, and each model's row spread over its instances" {
     // Oracle: arithmetic by hand. RT rows 1 us at 1 instance and 10 us at 10, so 2

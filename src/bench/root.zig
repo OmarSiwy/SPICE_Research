@@ -9,7 +9,7 @@
 //! Contents:
 //! - `pub const measure`, `pub const session`, `pub const Measurement`, `pub const Counts`,
 //!   `pub const Outcome`, `pub const Pools`, `pub const Error`, `pub const pins`,
-//!   `pub const repeats`, `pub const warm_ups`, `pub const Refusal`, `pub const refusal`: the runner.
+//!   `pub const repeats`, `pub const warm_ups`: the runner.
 //! - `pub const report`: the summary, the TSV and the table.
 //! - `pub const machine: plan.machine.Machine`: the machine file the bench prices against.
 
@@ -32,8 +32,6 @@ pub const Error = measuring.Error;
 pub const pins = measuring.pins;
 pub const repeats = measuring.repeats;
 pub const warm_ups = measuring.warm_ups;
-pub const Refusal = measuring.Refusal;
-pub const refusal = measuring.refusal;
 
 // ---- tests ----
 

@@ -68,6 +68,12 @@
     // The program `zig build bench` runs. It may import any module above.
     .bench = .{ .name = "bench", .path = "tools/bench.zig", .imports = .{ "probe", "exec", "cases", "bottleneck", "bench_options" } },
 
+    // The codegen probe and the assertion cases: each is built for a fixed
+    // target or mode of its own, with these imports made from the source
+    // modules above, as the build makes them.
+    .codegen = .{ .name = "codegen", .path = "tests/codegen.zig", .imports = .{ "core", "probe", "exec", "device", "kernel", "solver" } },
+    .asserts = .{ .name = "asserts", .path = "tests/asserts.zig", .imports = .{"core"} },
+
     // Suites under tests/: each is a test root of its own.
     .suites = .{
         .{ .name = "kernels", .path = "tests/kernels.zig", .imports = .{ "core", "exec", "kernel" } },
@@ -79,13 +85,14 @@
         .{ .name = "output_round_trip", .path = "tests/output_round_trip.zig", .imports = .{ "core", "output" } },
         .{ .name = "schedule", .path = "tests/schedule.zig", .imports = .{ "core", "exec", "sched" } },
         .{ .name = "placement", .path = "tests/placement/root.zig", .imports = .{ "exec", "plan" } },
-        .{ .name = "spine", .path = "tests/spine.zig", .imports = .{ "core", "exec", "probe", "device", "output", "sched", "plan", "techniques", "analyses", "run" } },
+        // `probed`: also run against the graph with the probe set the other way.
+        .{ .name = "spine", .probed = true, .path = "tests/spine.zig", .imports = .{ "core", "exec", "probe", "device", "output", "sched", "plan", "techniques", "analyses", "run" } },
         .{ .name = "slice", .path = "tests/slice.zig", .imports = .{ "core", "exec", "probe", "device", "solver", "assembly", "registry", "plan", "techniques", "analyses", "run" } },
         // The registered items' files against the planner's own table of them.
         .{ .name = "registered", .path = "tests/registered.zig", .imports = .{ "core", "solver", "estimate", "plan" } },
         // The known-gap table: every check expected to fail as its row says, and docs/TESTING.md listing exactly the rows.
         .{ .name = "known_gaps", .path = "tests/known_gaps.zig", .imports = .{ "core", "exec", "probe", "device", "solver", "assembly", "registry", "plan", "techniques", "analyses", "run", "cases", "bottleneck", "documents" } },
-        .{ .name = "bench_cases", .path = "tests/bench.zig", .imports = .{ "core", "exec", "probe", "sched", "run", "cases", "bottleneck" } },
+        .{ .name = "bench_cases", .probed = true, .path = "tests/bench.zig", .imports = .{ "core", "exec", "probe", "sched", "run", "cases", "bottleneck" } },
     },
 
     // Files that must fail to compile. The case passes only when one error
