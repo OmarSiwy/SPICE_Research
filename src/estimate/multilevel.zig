@@ -17,7 +17,7 @@
 //! problem whose levels are Newton budgets). Levels run through the
 //! analysis with their budget as `itl1`; running a level's lanes on the
 //! batch's shared nominal factor, the cheapness the registration names, is
-//! the analysis's to build (docs/REQUESTS.md, request 15). Round 2's "1.68
+//! the analysis's to build (docs/REQUESTS.md, request 19). Round 2's "1.68
 //! times above the floor" holds only for independent samples with the
 //! linear control variate (`combine.Surrogate`); scrambled Sobol cut
 //! level-1 variance 15 to 53 times at 64 to 1,024 lanes on a six-parameter
