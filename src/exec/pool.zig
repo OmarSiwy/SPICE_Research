@@ -99,6 +99,9 @@ pub const Pool = struct {
         const active = @min(pool.workerCount(), chunk_count);
         if (active == 1) return task.call(task.context, blockOf(0, 1, chunk_count), 0);
 
+        // ponytail: one futex wake and one sleep per run, no spin. Add a
+        // bounded spin before parking only when the bench's schedule region
+        // shows the wake latency.
         const helper_count: u32 = @intCast(pool.threads.len);
         shared.task = task;
         shared.chunk_count = chunk_count;
