@@ -6,10 +6,12 @@ It reads an analysis only through plain data in `core`. That data is the result 
 
 ## What an analysis fills
 
+An analysis fills a `core.Result`, and a `core.QuerySchema` if it wants a format refused before it runs. The other two types are what those are made of.
+
 | Type | File | What it is |
 |---|---|---|
 | `core.Result` | `src/core/result.zig` | The finished table. Required: `plotname`, `varnames`, `is_complex`, `npoints`, `data`. Optional, each with an empty default: `measured`, `tangents`, `emir`, `soa_count`. |
-| `core.Schema` | `src/core/result.zig` | The column layout before any sample exists: `varnames`, `is_complex`, `npoints` (null when the point count is not known yet). A format can be refused on it before the run. |
+| `core.Schema` | `src/core/result.zig` | The column layout alone: `varnames`, `is_complex`, `npoints` (null when the point count is not known yet). The layer derives it from a plot (`Plot.schema()`) for its own checks; an analysis does not fill it. |
 | `core.QuerySchema` | `src/core/result.zig` | What a query will publish, known before it runs: `kind`, `columns`, `portless`, and for a sweep whose rows can stream, `plotname` and `scale`. `output.validateQuery` takes it. |
 | `core.query.Kind` | `src/core/query.zig` | The tag that says which analysis made a result. ESpice's 36 tags, in ESpice's order. |
 
@@ -76,7 +78,7 @@ The layer is ESpice's and stays as it is. These are known and are not defects to
 
 - `tools/check_style.py` reports 33 findings, all in copied files: 26 files whose tests have no `// ---- tests ----` line above them, and 7 helpers above the tests that only tests call. 28 are in `src/output/`, 5 in `src/core/sss.zig`, `normal.zig` and `measure_card.zig`.
 - Most of the 75 tests state their expected values without a comment that names the oracle.
-- About 27 re-exports in `src/output/root.zig`, `plot.zig` and `measure/root.zig` have no doc comment of their own.
+- About 27 `pub` items have no doc comment of their own, most of them re-exports in `src/output/root.zig`, `plot.zig` and `measure/root.zig`.
 - Comments cite ESpice issues and files that do not exist here: `#61`, `#179`, `#235`, `#237`, `#239`, `dev/research/lane-batched-simulation.md`, `solver/lane_device.zig`, `analysis/tran/emir.zig`, "performance TODO 06 6.8". In the boundary files, `Variants` names ESpice's `Tolerances.variant`, `Tuning.drop` and `collectParams`, `Kind` names the `Query` union, and `normal.zig` says `numerics.zig` re-exports it.
 - `measure/passes.zig` says the build compiles it alone as `measure_scan` for a lane kernel. This build does not; nothing here runs `.meas` passes on a device.
 - The binary raw writer writes native-endian samples and a fixed date. `fsdb.zig` and `sst2.zig` are structure-only stand-ins for closed vendor formats, marked `ponytail:` in their headers.

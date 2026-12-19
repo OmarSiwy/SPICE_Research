@@ -57,6 +57,13 @@ Run the proofs from the root of this repository.
 | `build/modules.zon`, entries `measure` and `output` | `build.zig` lines 398, 466, 472 and 566 | the same three modules with the same imports; libc for the tests | |
 | `tests/output_round_trip.zig`, `docs/OUTPUT.md` | nothing | new | |
 
+The 26 files of `src/output/`: `ascii_raw.zig`, `citifile.zig`, `csv.zig`,
+`fsdb.zig`, `plot.zig`, `psf.zig`, `rawfile.zig`, `root.zig`, `session.zig`,
+`spice_print.zig`, `sst2.zig`, `touchstone.zig`, `write.zig`, and in
+`measure/`: `Scan.zig`, `Stream.zig`, `Wave.zig`, `card.zig`, `checks.zig`,
+`column.zig`, `device_scans.zig`, `json.zig`, `listing.zig`, `passes.zig`,
+`root.zig`, `rule.zig`, `sci.zig`.
+
 **Patch 1, `src/core/sss.zig`.** ESpice's `numerics.zig` re-exports the
 normal distribution from `normal.zig` and also holds the vector kernels, the
 frequency grid and the solver tolerances. `sss.zig` uses only
