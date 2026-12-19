@@ -54,17 +54,19 @@ cases.
 | `probe` | `src/probe/root.zig` | `core` | the region enum, the ledger, the scope | real |
 | `exec` | `src/exec/root.zig` | `core`, `gompute` | backends, the thread pool, the kernel run, typed launches, device columns, the device vocabulary, `math` | real (GPU run path compiled, never run on a card) |
 | `device` | `src/device/root.zig` | `core`, `exec` | the device contract and its validation, the scalar family, the five models, typed batches, the staging layout and pull maps (docs/DEVICE_INTERFACE.md) | real |
-| `kernel` | `src/kernel/root.zig` | `core`, `exec`, `device` | element functions and their GPU entries: the sample (`exponential`), the evaluation kernel of each model and mode, `gather`, `reduce` | real |
+| `solver` | `src/solver/root.zig` | `core`, `exec` | the linear operator (`apply`), the lane-batched dense LU, sparse LU and replay as known gaps, Newton's per-lane acceptance; lane kernels with GPU entries | real (dense LU only) |
+| `kernel` | `src/kernel/root.zig` | `core`, `exec`, `device`, `solver` | element functions and their GPU entries: the sample (`exponential`), the evaluation kernel of each model and mode, `gather`, `reduce`, `limit` (`Limit`, `Shift`), `sum`; exports the solvers' entries | real |
 | `assembly` | `src/device/assembly.zig` | `core`, `probe`, `exec`, `device`, `kernel` | the device stage of the spine: the layout, the stage planes, `evaluate` and `assemble` with their regions | real |
-| `registry` | `src/registry/root.zig` | `core`, `probe` | the contracts of globbed files | real |
-| `analyses`, `techniques`, `cases` | generated | `registry`, one module per globbed file | the tag enum, the entry table, `Module(tag)` | real, zero files today |
+| `registry` | `src/registry/root.zig` | `core`, `probe`, `exec`, `assembly` | the contracts of globbed files | real |
+| `analyses`, `techniques`, `cases` | generated | `registry`, one module per globbed file | the tag enum, the entry table, `Module(tag)` | real: `op`, `charge_flux_mna`, no case |
 | `circuit_core` | `src/root.zig` | all of the above except `cases` | re-exports | real |
 | `assembly_on` | `src/device/assembly.zig` | as `assembly`, with `probe=probe_on` | the device stage with the probe compiled in, for `tests/assembly.zig` | real |
 | `probe_on`, `probe_off` | `src/probe/root.zig` | `core` | the probe compiled in and compiled out whatever `-Dprobe` says, for tests; imported as `probe=probe_on` | real |
 | `measure` | `src/output/measure/root.zig` | `core` | `.meas` evaluation over a result | real, ESpice's, unchanged |
 | `output` | `src/output/root.zig` | `core`, `measure` | the writers (raw, CSV, PSF, Touchstone, CITI, SST2, FSDB, print), plots and the session | real, ESpice's, unchanged; no importer yet |
-| `sched` | `src/sched/root.zig` | `core`, `exec` | the request tables (queries, edges), the schedule (waves, lane batches, symbolic steps), the run; section 13 | real; no caller in the spine yet |
-| `plan` | `src/plan/root.zig` | `core`, `probe`, `exec` | the machine file, problem features, the registered items and the accuracy contract, the cost model, `place` and the plan; section 14 | real; no caller in the spine yet |
+| `sched` | `src/sched/root.zig` | `core`, `exec` | the request tables (queries, edges), the schedule (waves, lane batches, symbolic steps), the run; section 13 | real |
+| `plan` | `src/plan/root.zig` | `core`, `probe`, `exec` | the machine file, problem features, the registered items and the accuracy contract, the cost model, `place` and the plan; section 14 | real |
+| `run` | `src/run/root.zig` | everything above but `cases` | the spine of a session (section 15) and the features of a lane batch | real |
 
 Rules:
 
@@ -247,13 +249,15 @@ the worker count.
 |---|---|
 | `pub const name: []const u8` | the name a user asks for |
 | `pub const Params: type` | one plain struct per query row |
-| `pub const schema` | the result schema, a `core.QuerySchema` once the result boundary lands |
+| `pub fn schema(circuit: *const core.circuit.Circuit) core.QuerySchema` | what a query publishes on a circuit |
 | `pub const requires: core.requirements.Set` | the R-codes it needs |
 | `pub const default_technique` | an enum literal naming a file in `src/technique/` |
 | `pub const forms_lane_batches: bool` | whether the scheduler may gather its rows into one lane batch |
-| `pub fn depends` | appends the queries a row needs first |
-| `pub fn evaluations` | the planner's estimate of device evaluations |
-| `pub fn run` | the spine of this analysis |
+| `pub const family` | an enum literal of `plan.Family`: how the planner prices its lane batches |
+| `pub const iterations_estimate: u32` | Newton iterations a row is expected to take, for `Features.newton_iterations` |
+| `pub fn depends(params: Params) registry.analysis.Prerequisites` | the queries a row needs first, each an analysis name and a row of its table |
+| `pub fn evaluations(params: Params, circuit: *const core.circuit.Circuit) u64` | the planner's estimate of device evaluations (`sched.Row.work`) |
+| `pub fn run` | the spine of this analysis, generic over the technique the plan names |
 
 ### 6.3 Technique (`src/technique/<name>.zig`)
 
@@ -261,8 +265,10 @@ the worker count.
 |---|---|
 | `pub const name: []const u8` | |
 | `pub const provides: core.requirements.Set` | the R-codes the formulation provides |
-| `pub fn unknowns` | builds the unknown table from the circuit |
-| `pub fn assemble` | maps device rows into the system through the slot map |
+| `pub const System: type`, `pub const Planes: type` | the system of one topology; the values of one lane batch on it |
+| `pub fn unknowns(gpa, circuit, layout) Allocator.Error!System` | builds the unknown table, the patterns and the pull maps from the circuit and its device layout |
+| `pub fn stampLinear(system, circuit, stage, planes, volts, pool, width, site) void` | the step-size planes of a lane batch, once per step size |
+| `pub fn assemble(system, stage, planes, x, pool, width, site) void` | the Newton system at an iterate, through the pull maps |
 
 ### 6.4 Bench case (`bench/<name>.zig`)
 
@@ -279,9 +285,9 @@ For 6.2 to 6.4 the check is `src/registry/`: a missing declaration or one of
 the wrong kind fails the build with
 `<path>: missing declaration \`<signature>\`` or
 `<path>: declaration \`<name>\` has type ..., expected \`<signature>\``.
-Function declarations are checked for presence and kind today; the builder
-who owns the caller tightens the signature by changing one row of the
-contract table (file a request).
+Every function's type is fixed in its contract row (shape `.signature`,
+built from the file's own `Params`, `System` and `Planes`), except an
+analysis's `run`, which is generic over the technique, and a case's `build`.
 
 ### 6.5 Requirements
 
@@ -312,6 +318,14 @@ Vectors are lane planes (section 5). Symbolic work is a separate value that
 is built once per topology and shared by every lane. An iterative member
 falls back to a direct one on stagnation, growth or a bad estimate; the
 fallback is the caller's branch, in the spine.
+
+As built (`src/solver/linear/`): `apply(pattern, values, x, y, ...)` is
+`y = A x` for any values plane of a pattern, the same for every member;
+`dense_lu.Symbolic.init(pattern)` is the symbolic part; `dense_lu.factor`
+and `dense_lu.solve` are `M^-1` per lane batch, with `Numeric.condition`,
+`growth` and `singular` per lane. A lane's failure is a per-lane flag, not
+an `F.Mask`, because a batch holds up to 16,384 lanes. `dense_lu.lever` is
+rounding; `sparse_lu` (exact, the reference) and `lu_replay` are known gaps.
 
 ### 6.7 Lever classes
 
@@ -455,6 +469,18 @@ against a deliberate break of the code it guards.
 | The machine file never changes the combination | `tests/placement/purity.zig`, "changing only the machine file ..." | the plan on a machine with no row and no card |
 | Placement matches measured verdicts | `tests/placement/replay.zig` (ESpice's 13 decks, ties inside 1.3x) and `cases.zig` (tiny, thick, LU-bound, lane sweeps on both sides of the crossover, host-bound lanes, a card without `oracle_passed`, pins, the reference setting) | the walls ESpice measured; the brief's verdicts; arithmetic by hand in each test |
 | The example machine files hold the brief's numbers | `tests/placement/machines.zig` | Zig's own ZON import; the brief's numbers typed in the test |
+| The operating point of the shared example and its variants is right | `tests/slice.zig` | `fixtures/operating_points.zon`, generated from the collection's scripts; the acceptance test's own bound |
+| G and C at the operating point are right | `tests/slice.zig` | `fixtures/devices.zon` (`G`, `Cm` of models.py) |
+| The Newton point is a solution | `tests/slice.zig`, the KCL test | section 3's equations written with `@exp`, no kernel or plane |
+| Every linear solve is right | `tests/slice.zig`; `src/solver/linear/dense_lu.zig` | `J dx + r` from the slots, Higham's backward-error bound; a hand-worked system |
+| Renaming, reordering and scaling change nothing | `tests/slice.zig`, metamorphic | the reference circuit's own point, within twice the solve tolerance |
+| A lane of a sweep does not leak; 1 and N workers agree | `tests/spine.zig`; `dense_lu.zig`; `kernel/limit.zig` | each lane run alone at width 1, bitwise |
+| Junction limiting is ngspice's | `src/kernel/limit.zig` | `DEVpnjlim` transcribed with its branches |
+| The result survives the output layer | `tests/spine.zig` | CSV and raw readers written from RFC 4180 and the ngspice manual |
+| The plan says what runs and why | `tests/spine.zig` | the lines written by hand |
+| The technique's declarations reproduce the matrix | `tests/spine.zig` | the README matrix and the analyses' requirement boxes as data |
+| A wrong analysis signature does not compile | `build/modules.zon`, `analysis_signature` | the exact message |
+| The slice's kernels are emitted for the GPU | the PTX check in `build.zig` | every entry the slice launches |
 
 ## 12. Known gaps
 
@@ -480,10 +506,17 @@ against a deliberate break of the code it guards.
   yet used to evaluate once per class (D17).
 - A staging cell is written and reduced by one worker each, not yet by the
   same worker (DECISIONS D22, ESpice's N8).
-- No spine calls `sched` or `plan` yet. Nobody fills `plan.Features` from a
-  circuit, a symbolic factorisation or an analysis (requests 7 to 9), and
-  no machine file has been written by a calibration run: the three in
+- No machine file has been written by a calibration run: the three in
   `tests/placement/machines/` are built from the brief's numbers.
+- The sparse LU and its replay are not ported (`src/solver/linear/sparse_lu.zig`,
+  `lu_replay.zig`, each a known-gap test); the planner's default linear
+  solver is refused by the spine, and the slice pins dense LU (DECISIONS L1).
+- Gmin and source stepping are not built: a lane plain Newton does not
+  settle within `itl1` fails (`tests/spine.zig`, a known-gap test).
+- Device-scope requirement codes (R3, R7) are not checked, and an internal
+  unknown is tested as a current (request 13).
+- The codegen probe still builds the kernel root with hand-written imports,
+  and no pair pins a device or solver body (request 12 a and c).
 - No example card has `oracle_passed` set, so no plan places work on a card
   unless the caller pins it.
 
@@ -646,3 +679,42 @@ field. Three example files and ESpice's fixture are in
 `Features` is filled by three owners (requests 7 to 9): the circuit
 (counts, shares, device batches), the symbolic factorisation (nnz(L+U), F,
 depth, widest front) and the analysis (family, iterations, steps, lanes).
+
+## 15. The slice (`src/run/`, `src/analysis/op.zig`, `src/technique/`, `src/solver/`)
+
+The DC operating point of a circuit, through every layer:
+
+| Order | Stage | Where | Region |
+|---|---|---|---|
+| 1 | requests and the schedule | `run.run`: each query's row and its `depends`, `sched.Schedule.build` | `schedule` |
+| 2 | symbolic, once per pattern | `Spine.symbolic`: `assembly.Layout`, `charge_flux_mna.unknowns`, `dense_lu.Symbolic` | `symbolic` |
+| 3 | features and `place`, once per lane batch | `Spine.batch`: `run/features.zig`, `plan.place`; the plan names the technique, the linear solver and the width | `plan` |
+| 4 | stamp linear, once per batch | `op.Batch.start`: `assembly.linearize(.step_size)` at zero, `stampLinear` | `evaluate`, `stamp_linear` |
+| 5 | Newton, at most `itl1` times | `op.Batch.iterate`: `assembly.linearize(.iteration)` (limit, evaluate, shift), `assemble`, `dense_lu.factor`, `dense_lu.solve`, `newton.accept` | `evaluate`, `assemble`, `factor`, `solve`, `converge` |
+| 6 | output | `run.run`: `output.Session`, one plot per query | `output` |
+
+```zig
+const report = try run.run(gpa, arena, io, &pool, &ledger, .{
+    .circuit = &circuit,
+    .queries = &.{.{ .analysis = run.tagOf("op"), .params = 0 }},
+    .parameters = .{ .op = &.{.{}} },
+    .machine = &machine,
+    .overrides = .{ .linear = .dense_lu },
+    .destination = .{ .format = .csv, .path = "op.csv" },
+});
+```
+
+| Table | Owner | Lifetime |
+|---|---|---|
+| `charge_flux_mna.System`: union patterns of `G` and `C`, pull maps per value plane, linear stamps by slot, source rows, per-unknown voltage flags | `src/technique/` | the topology |
+| `charge_flux_mna.Planes`: step-size planes, `offset`, `J`, `C`, `r`, scratch | `src/technique/` | the lane batch |
+| `dense_lu.Symbolic` (dense position per slot), `Numeric` (factors, pivots, estimates per lane) | `src/solver/linear/` | the pattern; the lane batch |
+| `newton.State`: verdict, iteration count and limited flag per lane | `src/solver/nonlinear/` | the lane batch |
+| `assembly.Stage.limited`: each limiting batch's last evaluation point | `src/device/assembly.zig` | the lane batch |
+
+| Seam | Axis | Second case today | Rung |
+|---|---|---|---|
+| analysis of a batch | which analysis a row asks for | the fixture registries (one real analysis) | generated enum, `inline else` once per batch |
+| linear solver | which member of the linear purpose runs | sparse LU named and refused, dense LU run | closed enum `plan.Linear`, one branch per batch in the spine |
+| technique | which formulation | one registered (`plan.Technique`) | comptime parameter of `op.run`, `Batch(T)` |
+| limiting | whether a model declares `limit` | EM1 does, the other four do not | comptime `contract.declares`, per batch |

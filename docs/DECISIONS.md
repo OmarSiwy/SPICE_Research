@@ -529,3 +529,113 @@ The schedule lists it per wave (`symbolicOf`), and `run` calls the caller's
 one after another, each with the whole pool. The spine then has no wave
 loop of its own. Alternative: leave the list to the spine, which would
 repeat the wave loop and could run a pattern's symbolic work twice.
+
+## The slice
+
+**L1. Dense LU is the slice's linear solver, chosen only by a pin, rounding class.**
+The task brief asks for a minimal dense LU behind the linear contract and
+leaves the sparse LU as a known gap. The planner still names the
+reference path (`sparse_lu`) by default, and the spine refuses a batch whose
+plan names a solver that is not built (`run.Refusal.not_built`, known-gap
+test in `tests/spine.zig`); the slice's callers pin `.linear = .dense_lu`,
+which `place` admits as rounding class, so a `reference` contract refuses
+it. Alternative: let the planner pick dense LU while the sparse factor is
+missing, which would put build state into a pure function and print a plan
+that names a solver nobody chose. One edit each in `src/plan/plan.zig`
+(the tag) and `src/plan/place.zig` (the pin's class).
+
+**L2. Newton in delta form; the published point is the linearisation point.**
+`J dx = -r` with `r = G_step x + offset + f_iteration`, so the acceptance
+test reads the step itself. A converged lane keeps the point its last
+accepted iteration was linearised at, as ngspice publishes it (`niiter.c`
+returns before the swap; ESpice `converger.zig`). Alternative: ngspice's
+iterate form `J x_new = rhs`, which needs every device's companion current
+`g x' - f(x')` as a kernel of its own.
+
+**L3. Junction limiting is device-local and runs in the device stage.**
+A device that declares `limit` is evaluated at the point its hook gives
+from the iterate and from the point it was last evaluated at
+(`Stage.limited`), and its `f` is then carried back to the iterate along its
+own `g` (`kernel.limit.Shift`), so the stamps are its linearisation at the
+limited point in the iterate's terms. A lane is limited when some instance's
+point differs from its iterate (which is what the hook's own mask reports,
+and catches a NaN iterate too). Both kernels run inside the batch's
+`evaluate` region; `converge` holds the acceptance test alone (request 14).
+EM1 keeps the base and moves the emitter and the collector; a terminal whose
+junction was not limited keeps its own bits, so an unlimited lane's point
+equals its iterate exactly. Alternative: limit the global iterate, which two
+devices on one node would fight over.
+
+**L4. Acceptance is ngspice's row test and nothing of ours.**
+A lane converges when no device limited it in the iteration, the iteration
+is not the first, and every unknown moved by at most `reltol * max(|new|,
+|old|)` plus `vntol` (a node) or `abstol` (any other unknown), NaN failing.
+ESpice's row-scaled residual gate, its runaway bound and its INITFIX pass
+are numbers or modes of its own and are left out (brief 6.1). ngspice's
+device convergence tests are dead in 44.2 (ESpice `converger.zig`) and are
+not built. The loop is bounded by `itl1` as given; ngspice raises a smaller
+limit to 100 inside `NIiter`, which this core does not copy.
+
+**L5. Two value planes, joined per iteration.**
+Per lane batch, the step-size planes are filled once: the constant-Jacobian
+batches (RT, LRS) are linearised at zero and pulled through their own pull
+maps, and the linear elements are stamped by slot in table order. Each
+iteration pulls only the iteration batches, then `J = G_step + G_iteration`
+and `r = G_step x + offset + f_iteration` (`kernel.sum`, `solver.linear.apply`),
+where `offset` holds the constant devices' currents at zero and minus each
+source's value on its branch row. One union pattern per matrix plane serves
+both pull maps. Alternative: re-pull the step-size cells every iteration
+through one map, which costs about the same and blurs the two planes.
+
+**L6. Charge/flux MNA provides R1, R2, R4 and R11.**
+The codes a formulation answers for are R1, R2, R4, R10 and R11 (R3 and R7
+are the devices', R5, R6, R8 and R9 the solvers'). These four make every
+analysis the collection's matrix marks native for f/q MNA met; R10 is needed
+by none of the matrix's rows and is not claimed (`tests/spine.zig`).
+
+**L7. A device's internal unknown is tested as a current.**
+The contract does not say whether an internal unknown is a node or a flow;
+the only one the shipped models have is LRS's branch current. Request 13
+asks for the unit.
+
+**L8. An operating point's parameter row is one source at another value.**
+That is a DC sweep point, which is what the lane test sweeps. Newton starts
+every unknown at zero, every limiting device's previous point at zero, with
+no junction seeding and no nodesets. Gmin and source stepping (the plan's
+`continuation` initialiser) are not built: a lane that plain Newton does not
+settle within `itl1` fails (known-gap test).
+
+**L9. The spine is a module of its own, `run`, below everything it drives.**
+`src/run/root.zig` takes a circuit, a query table and one parameter table
+per analysis (`run.Parameters`, a struct generated from the analyses
+registry with `@Struct`) and returns a report in the caller's arena. Lane
+batches are planned inside the scheduler's batch step, from features of the
+batch's whole population; a pin `place` refuses, a solver that is not built
+or memory running out fails that batch's lanes and is recorded, and does not
+stop the run. A batch the scheduler runs beside others gets a pool of one
+worker for its kernels. Each batch's regions are charged to its first query.
+
+**L10. `solver` sits above `kernel` in the module graph.**
+The kernel root exports every GPU entry, the solvers' lane kernels
+(`lu_factor`, `lu_solve`, `apply_matrix`, `newton_update`) included, so it
+imports `solver`, which imports only `core` and `exec`.
+
+**L11. The dense LU's pivot rule and estimates.**
+Largest magnitude in the column, the lowest row on a tie; a pivot at or
+below `pivtol`, or NaN, marks the lane singular (`pivrel` is a threshold
+rule's, which partial pivoting has no use for). The condition estimate is
+the ratio of the largest to the smallest pivot magnitude, a lower bound of
+`U`'s 2-norm condition number; the growth estimate is `max |U| / max |A|`.
+
+**L12. The requirement check between analysis, technique and solver leaves out the device's codes.**
+`requirements.assertMet` runs at compile time for every analysis on its
+default technique with the dense LU, over the analysis's codes minus R3 and
+R7, which the models would have to declare (request 13).
+
+**L13. The style gate exempts the globbed registry directories from the one-file folder rule.**
+`src/analysis` and `src/technique` hold one file each today; the build reads
+them, so they are tool-mandated as the skill's exemption names. One tuple
+in `tools/check_style.py`.
+
+Zig 0.17.1 note: a struct type built from the registry is `@Struct(.auto,
+null, names, types, attributes)`; `std.EnumSet` has `.empty`, not `initEmpty`.
