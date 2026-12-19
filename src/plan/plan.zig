@@ -36,8 +36,11 @@ const Class = @import("registered.zig").Class;
 pub const Technique = enum(u8) { charge_flux_mna };
 /// The nonlinear solver. Newton with junction limiting is the only one registered.
 pub const Nonlinear = enum(u8) { newton_limiting };
-/// The linear solver: sparse LU with frozen-pattern replay, or the registered torn-Krylov solver.
-pub const Linear = enum(u8) { sparse_lu, torn_krylov };
+/// The linear solver: sparse LU with frozen-pattern replay, or the
+/// registered torn-Krylov solver; or dense LU with partial pivoting, the
+/// slice's stand-in while the sparse factor is not ported, which only a
+/// pin chooses (rounding class against replay).
+pub const Linear = enum(u8) { sparse_lu, torn_krylov, dense_lu };
 /// The time integrator: trapezoid and Gear-2 with error-based step control,
 /// or the registered step machine. `none` outside the time domain.
 pub const Integrator = enum(u8) { none, trapezoid_gear2, step_machine };

@@ -145,7 +145,12 @@ fn combine(at: *Field, features: *const Features, contract: Contract, overrides:
     at.* = .nonlinear;
     set(&combined, .nonlinear, pinnedOr(planning.Nonlinear, overrides.nonlinear, .newton_limiting));
     at.* = .linear;
-    set(&combined, .linear, try registeredOr(planning.Linear, overrides.linear, .sparse_lu, .torn_krylov, .torn_krylov, features, contract));
+    // Dense LU is chosen only by a pin and reorders the elimination against replay.
+    if (overrides.linear == .dense_lu and !contract.allows(.rounding)) return error.PinForbidden;
+    set(&combined, .linear, if (overrides.linear == .dense_lu)
+        Choice(planning.Linear){ .value = .dense_lu, .class = .rounding, .reason = .pinned }
+    else
+        try registeredOr(planning.Linear, overrides.linear, .sparse_lu, .torn_krylov, .torn_krylov, features, contract));
 
     at.* = .steady;
     const steady: Choice(planning.Steady) = if (family != .periodic)

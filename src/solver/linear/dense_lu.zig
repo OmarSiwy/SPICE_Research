@@ -39,7 +39,7 @@ const laneIndex = core.lanes.laneIndex;
 
 /// No R5, R6 or R9: it solves real systems with `A`, not with `A^T`, and
 /// needs the assembled matrix.
-pub const provides: core.requirements.Set = .initEmpty();
+pub const provides: core.requirements.Set = .empty;
 
 /// Against frozen-pattern replay, the reference path: the same solution in
 /// exact arithmetic, reached through another elimination order and another

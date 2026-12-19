@@ -16,7 +16,7 @@ const std = @import("std");
 const core = @import("core");
 
 /// What it will provide once ported: nothing is claimed before it exists.
-pub const provides: core.requirements.Set = .initEmpty();
+pub const provides: core.requirements.Set = .empty;
 
 /// The reference path of the linear purpose: every other direct solver is
 /// classed against it.

@@ -5,12 +5,26 @@
 //!
 //! Contents:
 //! - `pub const required`: the declarations every analysis file has.
+//! - `pub const Prerequisites = struct`: the queries one row needs run first.
 //! - `pub fn Entry(comptime Technique: type) type`: the registry's row of one analysis.
 //! - `pub fn entry(comptime M: type, comptime path: []const u8, comptime Technique: type) Entry(Technique)`
 
 const std = @import("std");
 const core = @import("core");
 const conform = @import("conform.zig");
+
+/// The queries one row of an analysis needs run first, as its `depends`
+/// returns them: each names an analysis as its file is named and a row of
+/// that analysis's parameter table. An analysis file cannot name another
+/// one's registry tag (the registry is generated from the files), so the
+/// spine resolves the name and hands the scheduler the (tag, row) pairs.
+pub const Prerequisites = struct {
+    /// The most queries one row may need first.
+    pub const max = 4;
+    analyses: [max][]const u8 = @splat(""),
+    params: [max]u32 = @splat(0),
+    count: u8 = 0,
+};
 
 /// The declarations every analysis file has. A function is checked for
 /// presence and kind; its signature is fixed by its caller in the spine.
