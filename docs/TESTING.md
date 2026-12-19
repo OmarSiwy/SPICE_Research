@@ -1,0 +1,139 @@
+# Testing
+
+The oracle map of this repository as it stands: what can go wrong, the
+independent thing that says it went wrong, the file that checks it, and the
+tier the check runs in. The main bug class is a wrong number with no crash,
+so every row names an oracle that does not recompute the answer the way the
+code does. A test that is new is seen red on a deliberate break before it is
+trusted green (the break is described in the commit that adds it). A stubbed
+body is never a skip: it is a row of the known-gap table at the end, whose
+check runs and is expected to fail.
+
+Sources: build brief 4.10 (the oracle table, the known-gap rule); ESpice
+`AGENTS.md`, "Testing" (named markers, name lists not counts, tiers); the
+owner's `test-plan` skill (oracles first, tiers, exit criteria).
+
+## Tiers
+
+| Tier | Budget | Command | Holds |
+|---|---|---|---|
+| pre-commit | under 10 s | `python3 tools/check_style.py src tests bench tools build build.zig`; `python3 -m ziglang build check` | the style gate (0.1 s); every test root type-checked without running (about 6 s warm on 2 cores) |
+| merge | under 15 min | `python3 -m ziglang build`; `python3 -m ziglang build test` | everything below marked merge: unit tests in every module, the suites under `tests/`, the compile-fail cases, the assertion death cases, the codegen probe with pinned verdicts, the PTX check, the registry pickup test, the known-gap table, the bench's suite. Within the budget on 2 cores; a cold build of the GPU images takes minutes |
+| nightly | hours | `python3 -m ziglang build test` on a machine with a CUDA device; `python3 -m ziglang build bench` | the GPU oracle (it compares only where a device opens); the bench's known cases and their count-determinism test (the bench builder's); the kill experiments of docs/RESEARCH.md that need no GPU, run by hand |
+
+Gate on the exit code, never on a piped tail.
+
+## Bug classes, oracles, files
+
+| What can go wrong | Oracle | Where | Tier |
+|---|---|---|---|
+| A wrong number on the shared circuit: a device | fixtures generated from the collection's `scripts/` (`tests/fixtures/generate.py`), never retyped | `tests/devices.zig`, `tests/assembly.zig` | merge |
+| A wrong operating point | `tests/fixtures/operating_points.zon`, within the acceptance test's own bound | `tests/slice.zig` | merge |
+| A wrong Newton point with no crash | an independent KCL residual written from section 3's equations | `tests/slice.zig` | merge |
+| A wrong linear solve | the scaled residual recomputed from `A`, Higham's backward-error bound | `tests/slice.zig`, `src/solver/linear/dense_lu.zig` | merge |
+| A wrong device derivative | a central finite difference at random voltages | `tests/devices.zig` | merge |
+| The residual-only mode disagrees with the full evaluation | the full evaluation, bitwise | `tests/devices.zig` | merge |
+| A wide kernel differs from scalar | the width-1 instantiation, bitwise, NaN and infinities included | `tests/kernels.zig`, `tests/devices.zig`, `src/solver/linear/dense_lu.zig`, `src/solver/integrate/coefficients.zig`, `src/solver/integrate/dense_output.zig` | merge |
+| The wide body is not SIMD | a packed 256-bit divide in the emitted assembly | `tests/codegen.zig` through `build.zig` | merge |
+| A lane leaks into its neighbour | each lane bitwise equal to its run alone | `tests/kernels.zig`, `tests/assembly.zig`, `tests/spine.zig`, `src/kernel/limit.zig` | merge |
+| Thread nondeterminism | one worker and N workers give the same bytes | `tests/kernels.zig`, `tests/assembly.zig`, `tests/schedule.zig`, `tests/spine.zig`, `tests/probe_counts.zig`, `src/exec/pool.zig` | merge |
+| The bench's counts move with workers or repeats | the first run on one worker; with the probe out, every count zero | `tests/bench.zig` | merge |
+| A bench case file not picked up, or a case with no file | the directory listed at run time against the generated registry | `tests/bench.zig` | merge |
+| Dependence on names, order or scale | metamorphic: rename, reorder, scale every current | `tests/slice.zig`, `tests/schedule.zig` | merge |
+| Pull assembly wrong | a naive scatter in contribution order; a hand-worked pattern | `tests/assembly.zig`, `src/core/pattern.zig` | merge |
+| Junction limiting not ngspice's | `DEVpnjlim` transcribed with its branches | `src/kernel/limit.zig` | merge |
+| Wrong integrator order | observed order on an RC decay (even and uneven grids) and a ringing RLC, against their closed forms | `src/solver/integrate/coefficients.zig` | merge |
+| A wrong error constant | the one-step charge error on `q = t^(p+1)`, exactly `C h^(p+1) (p+1)!` | `src/solver/integrate/coefficients.zig` | merge |
+| A wrong dense output | a cubic trajectory reproduced; the midpoint error `h^4 x'''' / 384` on `exp(-t)` | `src/solver/integrate/dense_output.zig` | merge |
+| An event located late, early or not at all | cubics built from their roots, the earliest of three; a crossing on a dense output at a known time | `src/events/locate.zig`, `src/solver/integrate/dense_output.zig` | merge |
+| A breakpoint passed, or a sliver step left | hand arithmetic on edges, bounds and the resolution | `src/events/breakpoints.zig` | merge |
+| Decision 6.12 applied wrongly | the decision as the brief states it, case by case | `src/events/locate.zig` | merge |
+| A stage point commits device state | the types: a stage holds a read-only view; writing through it must not compile | `tests/compile_fail/stage_commits.zig`, the comptime checks of `src/events/state.zig` and `src/solver/integrate/root.zig` | merge |
+| A rejected step leaves state behind | a model of the protocol: the committed plane before the step, bitwise | `src/events/state.zig` | merge |
+| The defect ledger resets between slabs | the closed-form integral of cubic defects over slabs of unequal length | `src/solver/integrate/defect.zig` | merge |
+| A NaN defect hidden by the audit's maximum | a hand-worked plane with a NaN row | `src/solver/integrate/defect.zig` | merge |
+| The trajectory store returns another step's values | a round trip on two lanes with their own grids; a full store records nothing | `src/solver/integrate/trajectory.zig` | merge |
+| A point set that is not what it claims | the standard normal's moments within five standard errors (fixed seeds); one seed, the same bytes; a replicate independent of the replicate count | `src/estimate/points.zig` | merge |
+| A wrong level allocation or telescope | hand arithmetic that meets the target variance exactly; a geometric series in closed form | `src/estimate/levels.zig`, `src/estimate/combine.zig` | merge |
+| A wrong importance weight | a normal tail `erfc(3 / sqrt 2) / 2`, estimated within five standard errors; the weight at the shift by hand | `src/estimate/combine.zig` | merge |
+| A registered candidate drifting: B4 | plain Monte Carlo on independent points, which B4 must match without bias, and the biased coarse level it must not | `src/estimate/multilevel.zig` | merge |
+| A registered candidate drifting: A6, B5, P2, P4, S4, N2, nested dissection | brief 4.10's oracle of each: the covariance recursion, the trapezoid at matched accuracy, every instance evaluated bitwise, the unchanged acceptance test, a closed-form envelope, the direct solve, fill against a simpler order | known gaps, `tests/known_gaps/` | merge (expected failures) |
+| A registered item's declarations drift from the planner's | `plan.Item` and `Item.class`; every item but the host-ceiling gate has one file | `tests/registered.zig` | merge |
+| Wrong placement | table-driven cases including ESpice's `placement.tsv`; purity by types and compile-time evaluation | `tests/placement/` | merge |
+| A backend trusted before it is proven | the `oracle_passed` flag; the planner never auto-places without it | `tests/placement/cases.zig`, `tests/placement/machines.zig` | merge |
+| A non-conforming analysis, technique or device file | it fails to compile with the intended message; a new file is picked up | `build/modules.zon` (`compile_fail`), `tests/registry/pickup.py`, `tests/registry/lists.zig` | merge |
+| An unmet requirement code | a compile error naming the codes; the README matrix reproduced | `tests/compile_fail/requirement_unmet.zig`, `tests/spine.zig` | merge |
+| A missing assertion | death cases: the process aborts on the assertion | `tests/asserts.zig` | merge |
+| The probe costs something when off | zero-sized types and a FOLDED codegen pair | `tests/probe_off.zig`, `tests/codegen.zig` | merge |
+| A result garbled by the output layer | readers written from RFC 4180 and the ngspice manual | `tests/output_round_trip.zig`, `tests/spine.zig` | merge |
+| A kernel missing from the GPU image | the PTX holds every entry the slice launches | the PTX check in `build.zig` | merge |
+| A GPU kernel differs from the host | the width-1 host run, bitwise, on the card | `tests/kernels.zig` ("gpu oracle"), `tests/devices.zig` | nightly, where a CUDA device opens |
+| A known gap closes without anyone noticing, or a document lists stale ones | the gap runner; the table rendered into this file | `tests/known_gaps.zig` | merge |
+| An iterative solve accepted wrongly | the direct solve of the same system; the all-cells-switching case of round 1's `e4_rails.py` must trigger the fallback | known gap `torn_krylov` | merge (expected failure) |
+| The event path end to end | a clocked flip-flop into an RC against its analog twin; located events against landed ones | not built: no digital device and no transient exist; B5's row below carries the integrator half | none yet |
+| Periodic noise | sideband-injection lanes, as `round3/timescales/s3_pnoise.py` | not built: no PNOISE | none yet |
+| A production model in a circuit | `round4/oracle/fixtures.json`, ngspice 45.2 on three decks, each with its tolerance | not built: no BSIM4 or PSP103 device | none yet |
+
+## Known gaps
+
+A known gap is a body that is not built. Each is one row of the table in
+`tests/known_gaps.zig`: its marker, the registered item it belongs to, the
+file that will hold the body, what to adapt, the error its check fails with
+while the gap is open, and the check, which is the test that holds once the
+body lands. One test runs every check: the names of the checks that failed
+with their row's error must equal the table's names. A check that passes is
+an unexpected pass, and one that fails with another error is a broken
+check; both fail the run with the marker named. When a body lands: see its
+check pass, delete its row here and in the table, and turn the check into a
+plain test beside the body. The block below is generated from the table; a
+test fails when it differs, and prints the block to paste.
+
+<!-- known gaps: generated from the table in tests/known_gaps.zig; edit it there -->
+| Marker | Registered item (brief 2.5) | Body | To adapt | Fails with |
+|---|---|---|---|---|
+| `sparse_lu` | the incumbent's | `src/solver/linear/sparse_lu.zig` | ESpice `main` `src/solver/sparse_lu.zig`, `amd.zig` (9578555) | `NotPorted` |
+| `lu_replay` | the incumbent's | `src/solver/linear/lu_replay.zig` | ESpice `main` `src/solver/lu_replay.zig` (9578555) | `NotPorted` |
+| `planner_linear_solver` | the incumbent's | `src/run/root.zig` (the dispatch of the sparse LU) | ESpice `main` `src/solver/sparse_lu.zig`, `lu_replay.zig` (9578555) | `LaneFailed` |
+| `continuation_ladder` | the incumbent's | `src/analysis/op.zig` | ESpice `main` `src/solver/converger.zig` (9578555); ngspice `cktop.c` | `LaneFailed` |
+| `deep_chain_cold_start` | the incumbent's | `src/analysis/op.zig` (the continuation ladder) or `src/device/models/sql.zig` (MOS limiting) | ngspice `devsup.c` (`DEVfetlim`, `DEVlimvds`), `cktop.c`; ESpice `main` `src/solver/converger.zig` (9578555) | `LaneFailed` |
+| `ngspice_grid_policy` | the incumbent's | `src/solver/integrate/policy.zig` | ESpice `development` `src/analysis/tran/integrator.zig`, `stepBound` (a5364cd); ngspice `cktterr.c`, `dctran.c` | `NotBuilt` |
+| `nested_dissection` | 1, `nested_dissection` | `src/solver/linear/nested_dissection.zig` | ESpice `development` `src/solver/nd.zig` (a5364cd) | `NotBuilt` |
+| `step_machine` | 2, `step_machine` | `src/solver/integrate/step_machine.zig` | ESpice `development` `src/analysis/tran/trbdf2.zig` (a5364cd); round 2 `x5_step_machine.py` | `NotBuilt` |
+| `adjoint_sampled_noise` | 3, `adjoint_sampled_noise` | `src/solver/integrate/adjoint_noise.zig` | round 1 `e1_noise_mc.py` | `NotBuilt` |
+| `torn_krylov` | 5, `torn_krylov` | `src/solver/linear/torn_krylov.zig` | ESpice `main` `src/solver/gmres.zig`, `bbd.zig` (9578555); round 4 `bigdesigns/run_design.py` | `NotBuilt` |
+| `bit_equal_bypass` | 6, `bit_equal_bypass` | `src/solver/nonlinear/bypass.zig` | round 3 `prelayout/p1_dedup.py` | `NotBuilt` |
+| `wave_order_start` | 7, `wave_order_start` | `src/solver/nonlinear/wave_order.zig` | round 3 `prelayout/p3_op.py` | `NotBuilt` |
+| `warped_envelope` | 8, `warped_envelope` | `src/solver/integrate/warped_envelope.zig` | round 3 `timescales/s2_envelope.py` | `NotBuilt` |
+<!-- end of known gaps -->
+
+Before this table was committed, six checks were run against stand-in
+bodies written for the purpose and then removed: ngspice's grid policy from
+its formula, the torn-Krylov solve by dense elimination, bypass by brute
+force, P4 as a start from zero, and A6 as a dense backward sweep each made
+their check pass (A6's backward sweep equals the forward covariance
+recursion to 1e-12 with a `G` that is not symmetric), and nested dissection
+replaced by the natural order was refused by its fill test. The checks of
+B5 and S4 have not been run against any body.
+
+Registered items without a row: B4 (item 4) is built, its estimator tested
+against plain Monte Carlo; running its first level on a shared nominal
+factor is the operating-point analysis's to build (docs/REQUESTS.md,
+request 19). The host-ceiling gate (item 9) is a rule of `plan.place`,
+tested in `tests/placement/`.
+
+The bench's cases carry a status of their own (`registry.case.Status`):
+`.gap` says why a case does not run yet, and the report prints it. That is
+a case's description, not a check; request 23 asks that it name the row of
+this table it waits for.
+
+Conditions that are not gaps of a body: the GPU oracle compares only where
+a CUDA device opens (DECISIONS F14), and no card has `oracle_passed`.
+
+## Exit criteria a script can check
+
+- `python3 -m ziglang build test` exits 0 on Zig 0.17.1.
+- The style gate exits 0.
+- The known-gap runner's open names equal the table's, and this file's
+  block equals the table rendered.
+- Every backend a release claims has `oracle_passed` set from a run of the
+  GPU oracle on that card model.

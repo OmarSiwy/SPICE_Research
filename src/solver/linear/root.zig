@@ -15,6 +15,7 @@
 //! - `pub const apply`: `y = A x` per lane; `pub const apply_matrix`: its GPU entry.
 //! - `pub const dense_lu`: dense LU with partial pivoting, the member the slice runs.
 //! - `pub const sparse_lu`, `pub const lu_replay`: registered names, known gaps.
+//! - `pub const nested_dissection`, `pub const torn_krylov`: registered items 1 and 5, known gaps.
 
 /// `y = A x` per lane.
 pub const apply = @import("apply.zig").apply;
@@ -26,6 +27,10 @@ pub const dense_lu = @import("dense_lu.zig");
 pub const sparse_lu = @import("sparse_lu.zig");
 /// Frozen-pattern replay: a known gap.
 pub const lu_replay = @import("lu_replay.zig");
+/// Nested-dissection ordering: a known gap.
+pub const nested_dissection = @import("nested_dissection.zig");
+/// N2, the torn-Krylov solver: a known gap.
+pub const torn_krylov = @import("torn_krylov.zig");
 
 // ---- tests ----
 
@@ -34,4 +39,6 @@ test {
     _ = dense_lu;
     _ = sparse_lu;
     _ = lu_replay;
+    _ = nested_dissection;
+    _ = torn_krylov;
 }

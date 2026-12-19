@@ -1,7 +1,8 @@
 //! Sparse LU, Gilbert-Peierls left-looking with threshold partial
 //! pivoting: the reference direct solver of the incumbent combination
-//! (build brief 3). A registered name and a known gap: nothing is ported
-//! yet. The source to port is ESpice `main` `src/solver/sparse_lu.zig` at
+//! (build brief 3). A registered name and a known gap, `sparse_lu`
+//! (docs/TESTING.md, the table in `tests/known_gaps.zig`): nothing is
+//! ported yet. The source to port is ESpice `main` `src/solver/sparse_lu.zig` at
 //! 9578555, with its ordering (`amd.zig`) and its symbolic pass, keeping
 //! the symbolic work (ordering, pattern, pivot sequence) apart from the
 //! numeric work so it runs once per topology and is shared by every lane.
@@ -10,9 +11,8 @@
 //! Contents:
 //! - `pub const provides`, `pub const lever`: the operator's declarations.
 //! - `pub const Error`: why it cannot run.
-//! - `pub fn factor() Error!void`: the stub the known-gap test holds to its error.
+//! - `pub fn factor() Error!void`: the stub the known-gap check calls.
 
-const std = @import("std");
 const core = @import("core");
 
 /// What it will provide once ported: nothing is claimed before it exists.
@@ -28,15 +28,7 @@ pub const Error = error{
     NotPorted,
 };
 
-/// Fails: the factor is not ported.
+/// Fails: the factor is not ported (known gap `sparse_lu`).
 pub fn factor() Error!void {
     return error.NotPorted;
-}
-
-// ---- tests ----
-
-test "known gap: the sparse factor is not ported (ESpice main src/solver/sparse_lu.zig)" {
-    // Oracle: the stub's own refusal. When the port lands, `factor` succeeds and this
-    // test fails until its marker is removed and the factor gets its own oracles.
-    try std.testing.expectError(error.NotPorted, factor());
 }

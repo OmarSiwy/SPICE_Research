@@ -18,8 +18,12 @@
         .{ .name = "probe_off", .path = "src/probe/root.zig", .imports = .{ "core", "probe_options=probe_options_off" }, .tested = false },
         // Gompute loads the GPU drivers with dlopen, so `exec` links libc.
         .{ .name = "exec", .path = "src/exec/root.zig", .imports = .{ "core", "gompute" }, .link_libc = true },
+        // Committed device state, breakpoints, located events and their scope: what the time loop does between solves.
+        .{ .name = "events", .path = "src/events/root.zig", .imports = .{"core"} },
+        // The estimator layer: point sets, levels, the combiner and B4's driver, as plain data.
+        .{ .name = "estimate", .path = "src/estimate/root.zig", .imports = .{"core"} },
         // The solvers by purpose. Above `kernel`, whose root exports their GPU entries.
-        .{ .name = "solver", .path = "src/solver/root.zig", .imports = .{ "core", "exec" } },
+        .{ .name = "solver", .path = "src/solver/root.zig", .imports = .{ "core", "exec", "events" } },
         // What a device is, and the hand-written models. Above `kernel`, whose root exports their GPU entries.
         .{ .name = "device", .path = "src/device/root.zig", .imports = .{ "core", "exec" } },
         .{ .name = "kernel", .path = "src/kernel/root.zig", .imports = .{ "core", "exec", "device", "solver" } },
@@ -44,6 +48,8 @@
         .{ .name = "plan", .path = "src/plan/root.zig", .imports = .{ "core", "probe", "exec" } },
         // The spine of a session: below every module it drives.
         .{ .name = "run", .path = "src/run/root.zig", .imports = .{ "core", "probe", "exec", "solver", "device", "assembly", "registry", "output", "techniques", "analyses", "sched", "plan" } },
+        // The documents a suite checks, embedded so that an edit to one reruns it.
+        .{ .name = "documents", .path = "docs/documents.zig", .tested = false },
         // The bench beside the spine: runs a case of bench/, records its regions and names the weakest.
         .{ .name = "bottleneck", .path = "src/bench/root.zig", .imports = .{ "core", "probe", "exec", "device", "registry", "plan", "run", "analyses" } },
 
@@ -75,6 +81,10 @@
         .{ .name = "placement", .path = "tests/placement/root.zig", .imports = .{ "exec", "plan" } },
         .{ .name = "spine", .path = "tests/spine.zig", .imports = .{ "core", "exec", "probe", "device", "output", "sched", "plan", "techniques", "analyses", "run" } },
         .{ .name = "slice", .path = "tests/slice.zig", .imports = .{ "core", "exec", "probe", "device", "solver", "assembly", "plan", "techniques", "analyses", "run" } },
+        // The registered items' files against the planner's own table of them.
+        .{ .name = "registered", .path = "tests/registered.zig", .imports = .{ "core", "solver", "estimate", "plan" } },
+        // The known-gap table: every check expected to fail as its row says, and docs/TESTING.md listing exactly the rows.
+        .{ .name = "known_gaps", .path = "tests/known_gaps.zig", .imports = .{ "core", "exec", "probe", "device", "solver", "assembly", "plan", "techniques", "analyses", "run", "cases", "bottleneck", "documents" } },
         .{ .name = "bench_cases", .path = "tests/bench.zig", .imports = .{ "core", "exec", "probe", "sched", "run", "cases", "bottleneck" } },
     },
 
@@ -152,6 +162,12 @@
             .path = "tests/compile_fail/device_pattern_mismatch.zig",
             .imports = .{ "core", "device" },
             .message = "device 'leaky': row 'p' depends on {p, n}, but jac_pattern declares {p}",
+        },
+        .{
+            .name = "stage_commits",
+            .path = "tests/compile_fail/stage_commits.zig",
+            .imports = .{"solver"},
+            .message = "error: cannot assign to constant",
         },
         .{
             .name = "device_stateful",

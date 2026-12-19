@@ -54,7 +54,9 @@ cases.
 | `probe` | `src/probe/root.zig` | `core` | the region enum, the ledger, the scope | real |
 | `exec` | `src/exec/root.zig` | `core`, `gompute` | backends, the thread pool, the kernel run, typed launches, device columns, the device vocabulary, `math` | real (GPU run path compiled, never run on a card) |
 | `device` | `src/device/root.zig` | `core`, `exec` | the device contract and its validation, the scalar family, the five models, typed batches, the staging layout and pull maps (docs/DEVICE_INTERFACE.md) | real |
-| `solver` | `src/solver/root.zig` | `core`, `exec` | the linear operator (`apply`), the lane-batched dense LU, sparse LU and replay as known gaps, Newton's per-lane acceptance; lane kernels with GPU entries | real (dense LU only) |
+| `events` | `src/events/root.zig` | `core` | committed device state (read-only view, commit, discard, snapshot, restore), breakpoints clipped, crossings located on a cubic and decision 6.12, partitions and event records (section 17) | real |
+| `solver` | `src/solver/root.zig` | `core`, `exec`, `events` | the linear operator (`apply`), the lane-batched dense LU, sparse LU and replay as known gaps, Newton's per-lane acceptance; lane kernels with GPU entries; the time-integration purpose (coefficient tables, dense output, defect ledger, trajectory store); the registered items' contracts (section 17) | real (dense LU, the integrators' tables); registered items known gaps |
+| `estimate` | `src/estimate/root.zig` | `core` | point sets with replicates, levels and their allocation, the telescoping combiner, importance weights, the linear surrogate, B4's driver (section 17) | real |
 | `kernel` | `src/kernel/root.zig` | `core`, `exec`, `device`, `solver` | element functions and their GPU entries: the sample (`exponential`), the evaluation kernel of each model and mode, `gather`, `reduce`, `limit` (`Limit`, `Shift`), `sum`; exports the solvers' entries | real |
 | `assembly` | `src/device/assembly.zig` | `core`, `probe`, `exec`, `device`, `kernel` | the device stage of the spine: the layout, the stage planes, `evaluate` and `assemble` with their regions | real |
 | `registry` | `src/registry/root.zig` | `core`, `probe`, `exec`, `assembly` | the contracts of globbed files | real |
@@ -69,6 +71,7 @@ cases.
 | `plan` | `src/plan/root.zig` | `core`, `probe`, `exec` | the machine file, problem features, the registered items and the accuracy contract, the cost model, `place` and the plan; section 14 | real |
 | `run` | `src/run/root.zig` | everything above but `circuits`, `cases` | the spine of a session (section 15) and the features of a lane batch | real |
 | `bottleneck` | `src/bench/root.zig` | `core`, `probe`, `exec`, `device`, `registry`, `plan`, `run`, `analyses` | the bench's runner and report, and the machine file it prices against (section 16) | real |
+| `documents` | `docs/documents.zig` | std | docs/TESTING.md embedded, so the known-gap suite's check of it is keyed on its contents | real |
 
 Rules:
 
@@ -423,6 +426,9 @@ Options: `-Dprobe` (compile the ledger in), `-Dcase=<name>`,
 | device model | which physics a batch evaluates | five models | 4 closed enum `device.Kind`, one `inline else` per batch | `src/device/models.zig`; compile-fail cases |
 | scalar family | derivative lanes carried, SIMD width | `linearize` and `residual`, widths 1 to 8 | 5 comptime | `tests/devices.zig` (finite difference, bitwise); probe by hand, DECISIONS D9 |
 | batch function of `sched.run` | what a batch runs | each analysis's `run`; the suite's evaluator | 5 comptime parameter, one call per batch | `tests/schedule.zig` |
+| integration method | which companion weights a step uses | backward Euler, the trapezoid, Gear-2 | 4 closed enum `coefficients.Method`, one switch per step | `src/solver/integrate/coefficients.zig` |
+| a step's stage | what a stage point may read | every stage of every integrator | 1 concrete: `integrate.Stage` holds a read-only `events.state.View` | `tests/compile_fail/stage_commits.zig` |
+| known-gap check | which test a gap's row runs | thirteen rows | 7 function pointer, one call per row per run, test code only | `tests/known_gaps.zig` |
 
 Change drills (from the brief's own list of likely changes):
 
@@ -436,6 +442,8 @@ Change drills (from the brief's own list of likely changes):
 | Add a device model | one file in `src/device/models/`, one tag of `device.Kind` and one arm of `device.Device`, two GPU entries in `src/kernel/evaluate/entries.zig` | the `Device` switch |
 | Add a machine-file field | one optional field in `plan/machine.zig`; older files still parse, the field absent | 0, plus the price that reads it |
 | Register an item | one tag in `plan.Item`; the compiler lists `class` and `admits`; one value in the plan field it fills and one `registeredOr` line in `combine` | the two switches and `combine` |
+| Close a known gap | the body in its file; its row deleted from `tests/known_gaps.zig` and its line from docs/TESTING.md (the suite prints the block); its check moved beside the body as a plain test | 0 |
+| Open a known gap | a stub returning its error; one row and its check in `tests/known_gaps.zig`; the block in docs/TESTING.md | 0 |
 
 ## 11. What the foundation's tests prove
 
@@ -496,6 +504,9 @@ against a deliberate break of the code it guards.
 | A generator builds the circuit its size says, the same bits every time | `src/bench/circuits/root.zig` | element counts drawn by hand; a second build, column by column |
 | The bench's runnable operating points complete, the deep chain's fails | `tests/bench.zig` | each lane's status; a known-gap marker for the chain |
 
+The oracle map of the whole tree, by bug class, with the files and tiers,
+is docs/TESTING.md; the rows above are the foundation's and the slice's.
+
 ## 12. Known gaps
 
 - No GPU has run the emitted kernels. `exec.Launch` compiles, its argument
@@ -535,11 +546,12 @@ against a deliberate break of the code it guards.
   same worker (DECISIONS D22, ESpice's N8).
 - No machine file has been written by a calibration run: the three in
   `tests/placement/machines/` are built from the brief's numbers.
-- The sparse LU and its replay are not ported (`src/solver/linear/sparse_lu.zig`,
-  `lu_replay.zig`, each a known-gap test); the planner's default linear
-  solver is refused by the spine, and the slice pins dense LU (DECISIONS L1).
-- Gmin and source stepping are not built: a lane plain Newton does not
-  settle within `itl1` fails (`tests/spine.zig`, a known-gap test).
+- Every body that is not built is a row of the known-gap table,
+  `tests/known_gaps.zig`, listed in docs/TESTING.md: the sparse LU and its
+  replay, the spine's refusal of the planner's own linear solver (the slice
+  pins dense LU, DECISIONS L1), the continuation ladder, the bench's deep
+  chain from a cold start, ngspice's grid policy, and seven registered
+  items. Each row's check runs and must fail as its row says.
 - Device-scope requirement codes (R3, R7) are not checked, and an internal
   unknown is tested as a current (request 13).
 - The codegen probe still builds the kernel root with hand-written imports,
@@ -771,3 +783,48 @@ distance from two ceilings and the weakest region out (docs/BENCH.md).
 | the case | which known problem runs | eleven files | generated enum, `inline for` once per case in `tools/bench.zig` |
 | a region's machine rate | which region the machine file prices | `factor`, `evaluate` | closed enum `probe.Region`, exhaustive switch in `ratesOf` |
 | a case's status | runs today or waits for a piece | runnable, gap | closed `union(enum)`, one switch in the verdict |
+
+## 17. The time loop, events and the registered items
+
+The contracts a transient will run on, and the nine registered items of
+brief 2.5. No transient analysis exists yet: what is real here is what a
+test with an analytic oracle can exercise today.
+
+| Piece | Where | Contract | Status |
+|---|---|---|---|
+| Committed device state | `src/events/state.zig` | `Planes` (committed, pending; lanes adjacent); a stage reads `View` (read-only by type); `commit(accepted)` on an accepted step, `discard(rejected)` on a rejected one; `snapshot`, `restore` | real |
+| Breakpoints | `src/events/breakpoints.zig` | `clip(now, proposed, step_max, breakpoints, resolution)`: the partition's bound, then land on the next breakpoint | real |
+| Located events | `src/events/locate.zig` | `earliest(cubic)`: the first crossing in (0, 1]; `decide(crossing, check_passed)`: none, cut, or reject and clip (decision 6.12) | real |
+| Scope | `src/events/scope.zig` | `Partition` with a step bound per row; `Event` records the time, the step it ends, the instance, the crossing's unknown and threshold, the partition | real (types) |
+| The integrator | `src/solver/integrate/coefficients.zig` | `Method` (backward Euler, trapezoid, Gear-2), `weights(method, step, step_before)`, `rate` (the companion body, generic over the lane family), `order`, `errorConstant` | real |
+| A stage | `src/solver/integrate/root.zig` | `Stage { theta, weights, state: View }` | real (type) |
+| The time-grid policy | `src/solver/integrate/policy.zig` | `judge(method, history, accuracy, verdicts)`: reads only the integrator's order and error constant | known gap `ngspice_grid_policy` |
+| Dense output | `src/solver/integrate/dense_output.zig` | `DenseOutput.fill` from each step's end values and slopes; `value`, `rate`, `crossing` (a cubic for `events.locate`) | real |
+| Defect audit | `src/solver/integrate/defect.zig` | `samples` (the Gauss pair); `Ledger.carry` (per-row charge across slabs); `worst` (per lane, NaN kept) | real |
+| Trajectory store | `src/solver/integrate/trajectory.zig` | `Store.record` per accepted step and lane (time, step, `G`, `C`, noise densities), `at(step)`; provides R8 | real |
+| Estimator layer | `src/estimate/` | `PointSet` with replicates, `Level` rows, `Moments`, `allocate`, `telescope`, `importanceWeight`, `Surrogate`, B4's `Estimator` (requests in, telescope out) | real |
+
+A step, as the step machine will run it: stage points (each a Newton solve
+reading `View`), the policy's verdict, then on accept `commit`, the dense
+output and the defect ledger, on reject `discard`. A located event that
+passes its one device evaluation cuts the step there; one that fails rejects
+and clips (decision 6.12).
+
+| # | Registered item | File | Class | Body |
+|---|---|---|---|---|
+| 1 | Nested dissection | `src/solver/linear/nested_dissection.zig` | exact | known gap |
+| 2 | B5 step machine | `src/solver/integrate/step_machine.zig` | mode | known gap |
+| 3 | A6 adjoint sampled noise | `src/solver/integrate/adjoint_noise.zig` | analysis | known gap (needs R5, request 21) |
+| 4 | B4 multilevel Monte Carlo | `src/estimate/multilevel.zig` | estimator | real; shared factor requested (request 19) |
+| 5 | N2 torn Krylov | `src/solver/linear/torn_krylov.zig` | tolerance | known gap |
+| 6 | P1 and P2 bypass | `src/solver/nonlinear/bypass.zig` | exact | known gap |
+| 7 | P4 wave-order start | `src/solver/nonlinear/wave_order.zig` | mode | known gap |
+| 8 | S4 warped envelope | `src/solver/integrate/warped_envelope.zig` | analysis | known gap |
+| 9 | H1 host-ceiling gate | `src/plan/place.zig` | exact | real |
+
+Each file's header carries its contract, codes, class, admitting features
+(the planner's `Item.admits`), fallback, oracle and kill experiment;
+`tests/registered.zig` checks `item` and `class` against `plan.Item`. A6
+and S4 are analyses by class but live with their solvers until the spine
+runs a transient (DECISIONS R2). docs/RESEARCH.md holds the evidence behind
+each.
