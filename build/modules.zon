@@ -34,7 +34,9 @@
         .{ .name = "techniques", .glob = "src/technique", .contract = "technique", .imports = .{ "core", "probe", "exec", "solver", "device", "kernel", "assembly" } },
         .{ .name = "analyses", .glob = "src/analysis", .contract = "analysis", .linked = "techniques", .imports = .{ "core", "probe", "exec", "solver", "device", "kernel", "assembly", "registry", "techniques" } },
         .{ .name = "circuit_core", .path = "src/root.zig", .imports = .{ "core", "probe", "exec", "kernel", "analyses", "techniques" } },
-        .{ .name = "cases", .glob = "bench", .contract = "case", .linked = "analyses", .imports = .{ "core", "probe", "exec", "kernel", "circuit_core" } },
+        // The bench's circuit generators, which the case files build their circuits with.
+        .{ .name = "circuits", .path = "src/bench/circuits/root.zig", .imports = .{ "core", "device" } },
+        .{ .name = "cases", .glob = "bench", .contract = "case", .linked = "analyses", .imports = .{ "core", "probe", "registry", "analyses", "circuits" } },
 
         // The scheduler and the planner take plain data in and give plain data
         // out; neither imports a registry.
@@ -42,6 +44,8 @@
         .{ .name = "plan", .path = "src/plan/root.zig", .imports = .{ "core", "probe", "exec" } },
         // The spine of a session: below every module it drives.
         .{ .name = "run", .path = "src/run/root.zig", .imports = .{ "core", "probe", "exec", "solver", "device", "assembly", "registry", "output", "techniques", "analyses", "sched", "plan" } },
+        // The bench beside the spine: runs a case of bench/, records its regions and names the weakest.
+        .{ .name = "bottleneck", .path = "src/bench/root.zig", .imports = .{ "core", "probe", "exec", "device", "registry", "plan", "run", "analyses" } },
 
         // Registries over tests/registry/: two that conform and three that must not compile.
         .{ .name = "fixture_techniques", .glob = "tests/registry/techniques", .contract = "technique", .imports = .{ "core", "exec", "assembly" } },
@@ -50,10 +54,13 @@
         .{ .name = "fixture_analysis_wrong", .glob = "tests/registry/analysis_wrong", .contract = "analysis", .linked = "fixture_techniques", .imports = .{ "core", "registry" } },
         .{ .name = "fixture_analysis_signature", .glob = "tests/registry/analysis_signature", .contract = "analysis", .linked = "fixture_techniques", .imports = .{ "core", "registry" } },
         .{ .name = "fixture_analysis_unlinked", .glob = "tests/registry/analysis_unlinked", .contract = "analysis", .linked = "fixture_techniques", .imports = .{ "core", "registry" } },
+        // Bench-case registries that must not compile.
+        .{ .name = "fixture_case_missing", .glob = "tests/registry/case_missing", .contract = "case", .linked = "fixture_analyses", .imports = .{ "core", "probe", "registry" } },
+        .{ .name = "fixture_case_signature", .glob = "tests/registry/case_signature", .contract = "case", .linked = "fixture_analyses", .imports = .{ "core", "probe", "registry" } },
     },
 
     // The program `zig build bench` runs. It may import any module above.
-    .bench = .{ .name = "bench", .path = "tools/bench.zig", .imports = .{ "cases", "bench_options" } },
+    .bench = .{ .name = "bench", .path = "tools/bench.zig", .imports = .{ "probe", "exec", "cases", "bottleneck", "bench_options" } },
 
     // Suites under tests/: each is a test root of its own.
     .suites = .{
@@ -68,6 +75,7 @@
         .{ .name = "placement", .path = "tests/placement/root.zig", .imports = .{ "exec", "plan" } },
         .{ .name = "spine", .path = "tests/spine.zig", .imports = .{ "core", "exec", "probe", "device", "output", "sched", "plan", "techniques", "analyses", "run" } },
         .{ .name = "slice", .path = "tests/slice.zig", .imports = .{ "core", "exec", "probe", "device", "solver", "assembly", "plan", "techniques", "analyses", "run" } },
+        .{ .name = "bench_cases", .path = "tests/bench.zig", .imports = .{ "core", "exec", "probe", "sched", "run", "cases", "bottleneck" } },
     },
 
     // Files that must fail to compile. The case passes only when one error
@@ -114,6 +122,18 @@
             .path = "tests/compile_fail/registry_entries.zig",
             .imports = .{"registry_under_test=fixture_analysis_unlinked"},
             .message = "tests/registry/analysis_unlinked/tran.zig: declaration `default_technique` names `tableau`, which is no file of the linked registry",
+        },
+        .{
+            .name = "case_missing",
+            .path = "tests/compile_fail/registry_entries.zig",
+            .imports = .{"registry_under_test=fixture_case_missing"},
+            .message = "tests/registry/case_missing/ring.zig: missing declaration `pub const status: registry.case.Status`",
+        },
+        .{
+            .name = "case_signature",
+            .path = "tests/compile_fail/registry_entries.zig",
+            .imports = .{"registry_under_test=fixture_case_signature"},
+            .message = "tests/registry/case_signature/ring.zig: declaration `build` has type `fn (mem.Allocator, u32) error{OutOfMemory}!circuit.Circuit`, expected `pub fn build(gpa: Allocator, size: Size) Allocator.Error!core.circuit.Circuit`",
         },
         .{
             .name = "device_missing_eval",
