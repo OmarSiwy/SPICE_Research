@@ -76,4 +76,5 @@ test {
     _ = requirements;
     _ = levers;
     _ = queries;
+    _ = boundary;
 }
