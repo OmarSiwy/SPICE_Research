@@ -9,14 +9,16 @@ the regions are `probe.Region`, the spine's stages, and nothing finer
 (build brief 4.11).
 
 ```
-zig build bench -Dprobe -Doptimize=ReleaseFast                       # every case
-zig build bench -Dprobe -Doptimize=ReleaseFast -Dcase=postlayout_thick_dc
-zig build bench -Dprobe -Doptimize=ReleaseFast > bench.tsv           # the TSV alone; the table stays on the terminal
+zig build bench                                   # every case
+zig build bench -Dcase=postlayout_thick_dc
+zig build bench > bench.tsv                       # the TSV alone; the table stays on the terminal
 ```
 
-The TSV goes to standard output and the table to standard error. Without
-`-Dprobe` the bench refuses ("the probe is compiled out"), and it refuses a
-Debug build, whose times measure its safety checks.
+The TSV goes to standard output and the table to standard error. The bench
+is built from its own instance of the module graph, ReleaseFast with the
+probe in, whatever `-Doptimize` and `-Dprobe` say (DECISIONS V2): a build
+without the probe records nothing, and a Debug build times its safety
+checks. `tools/bench.zig` asserts both at compile time.
 
 ## 1. The regions and their items
 
@@ -27,7 +29,7 @@ the stage's own unit, so `ns/item` is the stage's cost per unit of work.
 | Region | Stage, as built | Item |
 |---|---|---|
 | `plan` | `run`: the batch's features and `plan.place` | queries placed (the lanes of the batch) |
-| `schedule` | `run`: the request table, the dependency DAG, lane gathering | rows gathered |
+| `schedule` | `run`: the request table, the dependency DAG, lane gathering, the session's per-row tables and pools; `op.run`: a batch's lanes gathered and its planes made | rows gathered; lanes, per batch |
 | `symbolic` | `run`: the device layout, the technique's system (patterns, pull maps), the sparse LU's symbolic step (and the dense factor's shape when pinned); once per pattern | slots of the Jacobian |
 | `stamp_linear` | `op.Batch.start`: the step-size planes (constant batches pulled, linear elements stamped by slot, source values); once per lane batch | slots and rows written, times lanes |
 | `transfer` | host to device and back | bytes (no case runs on a card: never opened) |
@@ -36,11 +38,11 @@ the stage's own unit, so `ns/item` is the stage's cost per unit of work.
 | `assemble` | the technique's `assemble`: the iteration plane pulled, `J = G_step + G`, the residual `G_step x + offset + f` (one matrix-vector product) | slots and rows, times lanes |
 | `factor` | `direct.factor` (each lane's first, pivoted factor, then replays; or dense LU, pinned) and the singular flags | multiply-add pairs done, every lane's |
 | `solve` | the right-hand side `-r` and `direct.solve` | right-hand sides |
-| `converge` | `newton.accept`: the acceptance test and the update | lanes tested |
+| `converge` | `assembly.limitedLanes` (the lanes a limit hook moved) and `newton.accept`: the acceptance test and the update | lanes tested |
 | `step_control` | truncation error and step choice | steps (no transient: never opened) |
 | `events` | event location, restarts, digital engines | events (never opened) |
 | `commit_snapshot` | device state commit and restore | bytes (never opened) |
-| `output` | `run.publish` through `src/output/` | bytes (the bench writes no output: never opened) |
+| `output` | `op.run`: a batch's results into the session's rows, its planes freed; `run`: the names, the report, `run.publish` through `src/output/` (no file in the bench), the session's teardown | bytes |
 
 The spine charges a lane batch's regions to its first query and the
 `schedule` and `output` regions to worker 0 and query 0 (request 14); the
@@ -168,12 +170,16 @@ thin case's expected region differs for that reason.
 
 ### 4.3 Unattributed time on the smallest circuits
 
-On circuits of 13 to 27 unknowns, 5% to 15% of wall (3 to 6 us) is in no
-region: the lane batch's working planes (`op.Batch.init`, the fills in
-`start`, the copy-out after the loop) and the session's set-up in
-`run.run` (variable names, per-row tables, one-worker pools, the report).
-From 453 unknowns up it is under 0.1%. These stages belong to no region,
-which brief 4.11 calls a fault in the architecture; filed as request 16.
+The first report had 5% to 15% of wall (3 to 6 us) in no region on circuits
+of 13 to 27 unknowns: the lane batch's working planes, the copy-out after
+the loop and the session's set-up and teardown. That was an accounting
+fault (request 16); since the review every stage is the region of the data
+it makes or frees (DECISIONS V4). What remains, 2% to 10% on circuits under
+30 unknowns and under 0.1% from 453 up, is the probe's own clock reads:
+it grows with the region calls, about 30 ns per call (1.5 us over 44 calls
+on the 11-stage ring, 2.6 us over 70 calls on the slow-supply ring), and
+no stage of the spine owns it. The `accounting` note no longer fires on a
+runnable case (section 9).
 
 ### 4.4 The cold operating point of a deep chain fails
 
@@ -415,3 +421,34 @@ ends), so its replay is a scatter and a division per entry. The first
 factor costs 4 to 9 replays (it searches pivots and allocates each lane's
 structure). Four lanes of the 100k mesh at width 1 hold 190 MB of factor
 values and run memory-bound (1.50 ns/pair-lane).
+
+## 9. Before and after the review
+
+Same host as section 7 (2 cores shared with nothing else running), every
+case, `zig build bench -Dprobe` at the review's last commit against
+`zig build bench -Dprobe -Doptimize=ReleaseFast` at the commit it started
+from (a94c409). Medians of five; times on this host move by 10% between
+runs (`postlayout_thick_dc` measured 1,456, 1,580, 1,378 and 1,378 ms of
+wall in four runs of the same code; its calls and items did not move).
+
+| Case | Wall before, ms | Wall after, ms | Factor before, ms | Factor after, ms | Unattributed before | after | Weakest after |
+|---|---|---|---|---|---|---|---|
+| `cold_op_deep_chain` | 0.121 | 0.108 | 0.020 | 0.021 | 15.8% | 2.1% | none (fails) |
+| `ensemble_op` | 17.73 | 14.54 | 9.31 | 6.53 | 4.2% | 0.2% | factor |
+| `mixed_signal_counter` | 0.088 | 0.089 | 0.031 | 0.033 | 8.6% | 6.0% | none (gap) |
+| `noise_one_instant` | 0.023 | 0.024 | 0.005 | 0.006 | 12.3% | 6.2% | none (gap) |
+| `periodic_steady_state` | 0.021 | 0.023 | 0.005 | 0.005 | 16.0% | 5.9% | none (gap) |
+| `postlayout_thick_dc` | 1,455.9 | 1,377.9 | 1,246.6 | 1,184.8 | 0.1% | 0.0% | factor |
+| `postlayout_thin_dc` | 79.24 | 77.08 | 39.43 | 39.50 | 3.2% | 0.0% | factor |
+| `prelayout_single_large` | 11.65 | 11.55 | 2.99 | 2.93 | 3.4% | 0.0% | symbolic |
+| `prelayout_single_small` | 0.038 | 0.036 | 0.011 | 0.010 | 10.9% | 4.2% | symbolic |
+| `prelayout_sweep` | 0.851 | 0.712 | 0.456 | 0.301 | 3.7% | 0.9% | factor |
+| `two_time_scales` | 0.028 | 0.029 | 0.007 | 0.008 | 14.7% | 9.7% | none (gap) |
+
+Two changes moved time. The lane batches' first factors replay on trial
+(DECISIONS K10): `ensemble_op` 18% less wall, its factor 30% less;
+`prelayout_sweep` 16% less wall. The accounting (V4) moved time out of
+`unattributed` into `schedule` and `output` without moving the wall.
+Everything else is inside the host's noise. The thick case's factor is
+2.7 times the laptop's rate and binds as the research says; the large
+ring's weakest region is still `symbolic` (30% of 12 ms).

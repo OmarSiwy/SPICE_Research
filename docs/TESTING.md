@@ -18,8 +18,8 @@ owner's `test-plan` skill (oracles first, tiers, exit criteria).
 | Tier | Budget | Command | Holds |
 |---|---|---|---|
 | pre-commit | under 10 s | `python3 tools/check_style.py src tests bench tools build build.zig`; `python3 -m ziglang build check` | the style gate (0.1 s); every test root type-checked without running (about 6 s warm on 2 cores) |
-| merge | under 15 min | `python3 -m ziglang build`; `python3 -m ziglang build test` | everything below marked merge: unit tests in every module, the suites under `tests/`, the compile-fail cases, the assertion death cases, the codegen probe with pinned verdicts, the PTX check, the registry pickup test, the known-gap table, the bench's suite. Within the budget on 2 cores; a cold build of the GPU images takes minutes |
-| nightly | hours | `python3 -m ziglang build test` on a machine with a CUDA device; `python3 -m ziglang build bench` | the GPU oracle (it compares only where a device opens); the bench's known cases and their count-determinism test (the bench builder's); the kill experiments of docs/RESEARCH.md that need no GPU, run by hand |
+| merge | under 15 min | `python3 -m ziglang build`; `python3 -m ziglang build test` (also with `-Doptimize=ReleaseFast` and with `-Dprobe`); `python3 -m ziglang build bench -Dprobe` | everything below marked merge: unit tests in every module, the suites under `tests/` (the `probed` ones with the probe in and out in one run), the compile-fail cases, the assertion death cases, the codegen probe with pinned verdicts, the PTX check, the registry pickup test, the known-gap table, the bench's suite, and every bench case once (about 45 s). Within the budget on 2 cores; a cold build of the GPU images takes minutes |
+| nightly | hours | `python3 -m ziglang build test` on a machine with a CUDA device | the GPU oracle (it compares only where a device opens); the kill experiments of docs/RESEARCH.md that need no GPU, run by hand |
 
 Gate on the exit code, never on a piped tail.
 
@@ -37,9 +37,13 @@ Gate on the exit code, never on a piped tail.
 | The residual-only mode disagrees with the full evaluation | the full evaluation, bitwise | `tests/devices.zig` | merge |
 | A wide kernel differs from scalar | the width-1 instantiation, bitwise, NaN and infinities included | `tests/kernels.zig`, `tests/devices.zig`, `src/solver/linear/dense_lu.zig`, `src/solver/linear/sparse_lu/root.zig`, `src/solver/integrate/coefficients.zig`, `src/solver/integrate/dense_output.zig` | merge |
 | The wide body is not SIMD | a packed 256-bit divide in the emitted assembly | `tests/codegen.zig` through `build.zig` | merge |
+| An abstraction on a hot path leaves residue, or a body is not vector code | the same arithmetic by hand, explicit `@Vector(4, f64)` at width 4, each pair's verdict pinned: the scalar family (RT) at widths 1 and 4, the sample and sum bodies through `exec.mapRange`, `y = A x`, the dense LU's and the replay's lane solves | `tests/codegen.zig` through `build.zig` | merge |
+| A plan's choice runs without the body it names | the rule that nothing is a silent fallback: each pinned item refuses its batch and its rows publish NaN | `tests/spine.zig` | merge |
+| A user's accuracy option out of range reaches a solver | `core.accuracy.invalidOption` | `tests/spine.zig` | merge |
+| A lane's first factor on trial is not its own | the lane factored alone, bitwise; a hand-worked lane whose trial fails | `src/solver/linear/sparse_lu/root.zig` | merge |
 | A lane leaks into its neighbour | each lane bitwise equal to its run alone | `tests/kernels.zig`, `tests/assembly.zig`, `tests/spine.zig`, `src/solver/linear/sparse_lu/root.zig`, `src/kernel/limit.zig` | merge |
 | Thread nondeterminism | one worker and N workers give the same bytes | `tests/kernels.zig`, `tests/assembly.zig`, `tests/schedule.zig`, `tests/spine.zig`, `tests/probe_counts.zig`, `src/exec/pool.zig` | merge |
-| The bench's counts move with workers or repeats | the first run on one worker; with the probe out, every count zero | `tests/bench.zig` | merge |
+| The bench's counts move with workers or repeats | the first run on one worker; with the probe out, every count zero | `tests/bench.zig`, run with the probe in and out by one `zig build test`; every bench run | merge |
 | A bench case file not picked up, or a case with no file | the directory listed at run time against the generated registry | `tests/bench.zig` | merge |
 | Dependence on names, order or scale | metamorphic: rename, reorder, scale every current | `tests/slice.zig`, `tests/schedule.zig` | merge |
 | Pull assembly wrong | a naive scatter in contribution order; a hand-worked pattern | `tests/assembly.zig`, `src/core/pattern.zig` | merge |

@@ -10,8 +10,11 @@ of reading another owner's code.
 Run from the repository root, one build at a time:
 
 ```sh
-python3 -m ziglang build        || exit 1
-python3 -m ziglang build test   || exit 1
+python3 -m ziglang build                              || exit 1
+python3 -m ziglang build test                         || exit 1
+python3 -m ziglang build test -Doptimize=ReleaseFast  || exit 1
+python3 -m ziglang build test -Dprobe                 || exit 1
+python3 -m ziglang build bench -Dprobe                || exit 1
 python3 tools/check_style.py src tests bench tools build build.zig || exit 1
 ```
 
@@ -72,8 +75,8 @@ for this repository.
 - A build is a cache keyed on its declared inputs: every producing step has
   an output argument, every checking step an exit-code check, every file read
   at run time is declared.
-- Every dependency is pinned by commit and content hash, or vendored with its
-  commit recorded in `docs/PROVENANCE.md`.
+- Every dependency is pinned by commit and content hash in `build.zig.zon`
+  (Gompute, the one dependency; docs/DECISIONS.md V1).
 - Machine limits here: 2 cores and 7 GB shared. One build at a time, no `-j`
   above 2.
 

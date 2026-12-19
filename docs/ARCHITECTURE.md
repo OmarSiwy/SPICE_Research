@@ -99,7 +99,7 @@ architecture is wrong there.
 | Order | Stage | Reads to writes | Region | Items counted |
 |---|---|---|---|---|
 | 1 | place | machine file, features, accuracy to plan row | `plan` | queries |
-| 2 | schedule | query rows, edges to ready set, lane batches | `schedule` | rows gathered |
+| 2 | schedule | query rows, edges to ready set, lane batches; per batch its lanes gathered and its working planes made | `schedule` | rows gathered (lanes, per batch) |
 | 3 | symbolic | pattern to ordering, slot map, pivot sequence | `symbolic` | slots |
 | 4 | stamp linear | linear elements, step size to linear plane | `stamp_linear` | slots written |
 | 5 | transfer | host planes to device columns and back | `transfer` | bytes |
@@ -112,10 +112,12 @@ architecture is wrong there.
 | 12 | step control | charges, accuracy to next step | `step_control` | steps |
 | 13 | events | dense output, device state to event times | `events` | events |
 | 14 | commit and snapshot | accepted state to committed state | `commit_snapshot` | bytes |
-| 15 | output | result to files through `src/output/` | `output` | bytes |
+| 15 | output | a batch's results into the session's rows; the result table, its names and the files through `src/output/`; teardown | `output` | bytes |
 
 Stages 4 to 14 repeat inside one query; the region is charged once per batch
-each time. The call site is:
+each time. Set-up and teardown are the stage of the data they make or
+free (DECISIONS V4): nothing a run does between its first and last region
+is outside one but the probe's own clock reads. The call site is:
 
 ```zig
 const scope = probe.begin(io);
@@ -173,7 +175,9 @@ index = core.lanes.laneIndex(entry, lane, lane_count)   // entry * lane_count + 
 
 This is the form a SIMD lane load wants on the CPU, and the other order cost
 8 to 10 times in a saturated batched refactor on an A100. No other file
-writes that arithmetic.
+writes that arithmetic: kernel and solver bodies index every plane through
+`laneIndex` and read and write it through `F.load` and `F.store`, which take
+a slice, an array pointer or a GPU column (DECISIONS V6).
 
 **The lane family.** `core.lanes.Lanes(T, W)` is the type a kernel body is
 generic over. `T` is `f32` or `f64` (the kernel's precision); `W` is the SIMD
@@ -262,7 +266,7 @@ the worker count.
 | `pub const iterations_estimate: u32` | Newton iterations a row is expected to take, for `Features.newton_iterations` |
 | `pub fn depends(params: Params) registry.analysis.Prerequisites` | the queries a row needs first, each an analysis name and a row of its table |
 | `pub fn evaluations(params: Params, circuit: *const core.circuit.Circuit) u64` | the planner's estimate of device evaluations (`sched.Row.work`) |
-| `pub fn run` | the spine of this analysis, generic over the technique the plan names |
+| `pub fn run(comptime technique, gpa: Allocator, context: Context(technique), lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome) Allocator.Error!void` | the spine of one lane batch: lane `l` is session row `lanes.rows[l]` at `table[lanes.parameterRow(l)]`; it writes each lane's values, whether it converged and its iterations into that row of `outcome`, and opens its own `schedule` and `output` regions around the stages |
 
 ### 6.3 Technique (`src/technique/<name>.zig`)
 
@@ -294,8 +298,10 @@ the wrong kind fails the build with
 `<path>: missing declaration \`<signature>\`` or
 `<path>: declaration \`<name>\` has type ..., expected \`<signature>\``.
 Every function's type is fixed in its contract row (shape `.signature`,
-built from the file's own `Params`, `System`, `Planes` and `Size`), except
-an analysis's `run`, which is generic over the technique.
+built from the file's own `Params`, `System`, `Planes` and `Size`); an
+analysis's `run`, generic over the technique, is checked by shape
+`.generic`: every parameter type but the context's, and the return type
+(DECISIONS V5).
 
 ### 6.5 Requirements
 
@@ -432,8 +438,8 @@ files, and each directory is kept in git by a `.gitkeep`.
 | `zig build` | compiles every module and emits the kernel images (PTX for `sm_75`, HSACO for `gfx1100`) |
 | `zig build test` | unit tests per module, suites in `tests/`, compile-fail cases, death cases of the assertions (`tests/asserts.zig`), the PTX check, the codegen probe with each pair's verdict pinned, the registry pickup test |
 | `zig build check` | type-checks every test root without emitting or running |
-| `zig build bench -Dprobe -Doptimize=ReleaseFast` | runs every case of `bench/` through the spine (`tools/bench.zig`, the `bench` entry of `build/modules.zon`): the TSV on standard output, the table that names each case's weakest region on standard error; `-Dcase=<name>` runs one. It refuses a build without the probe or a Debug build (docs/BENCH.md) |
-| `zig build test -Dprobe=true` | the same tests with the probe compiled into every module: `tests/bench.zig` then checks the counts of real cases under 1, 2 and 3 workers (request 17 asks to fold it into `zig build test`) |
+| `zig build bench` | runs every case of `bench/` through the spine (`tools/bench.zig`, the `bench` entry of `build/modules.zon`), built from the graph's bench instance, always ReleaseFast with the probe in whatever `-Doptimize` and `-Dprobe` say: the TSV on standard output, the table that names each case's weakest region on standard error; `-Dcase=<name>` runs one (docs/BENCH.md) |
+| `zig build test -Dprobe=true` | the same tests with the probe compiled into every module. Plain `zig build test` already runs the suites marked `probed` (`spine`, `bench_cases`) a second time against the instance of the graph with the probe set the other way, so both settings are checked by one command (DECISIONS V2) |
 
 Options: `-Dprobe` (compile the ledger in), `-Dcase=<name>`,
 `-Dcuda-arch=<sm_NN>`, `-Dhip-arch=<gfxNNNN>`.
@@ -448,6 +454,7 @@ Options: `-Dprobe` (compile the ledger in), `-Dcase=<name>`,
 | backend | where a kernel runs | CPU, CUDA, HIP | 4 closed enum; `exec.map` and `exec.Launch` are the two concrete paths | `tests/kernels.zig`, PTX check |
 | probe on or off | whether regions are recorded | on, off | 5 comptime existence (zero-sized types) | `gen_probe_off` FOLDED, `tests/probe_off.zig` |
 | registry | which files exist | three directories | generated enum plus `inline else` | compile-fail cases |
+| graph instance | optimize mode and probe setting a module is built for | the build's, the probe flipped, the bench's | a function over `build/modules.zon` | `build.zig`, `addInstance` |
 | pool task | the function a run executes | every kernel | 7 function pointer, one call per worker per run | `exec/pool.zig` |
 | device model | which physics a batch evaluates | five models | 4 closed enum `device.Kind`, one `inline else` per batch | `src/device/models.zig`; compile-fail cases |
 | scalar family | derivative lanes carried, SIMD width | `linearize` and `residual`, widths 1 to 8 | 5 comptime | `tests/devices.zig` (finite difference, bitwise); probe by hand, DECISIONS D9 |
@@ -463,7 +470,7 @@ Change drills (from the brief's own list of likely changes):
 | Add an analysis | one file in `src/analysis/` | 0 |
 | Add a module | one entry in `build/modules.zon` | 0 |
 | Add a region | one tag in `probe/region.zig`; the compiler lists every exhaustive switch | the switch sites |
-| Upgrade Gompute | files in `src/exec/`, `vendor/gompute`, `addKernelImages` in `build.zig` | 0 outside `src/exec/` and that function |
+| Upgrade Gompute | the URL and hash in `build.zig.zon`, files in `src/exec/`, `addKernelImages` and `hostGompute` in `build.zig` | 0 outside `src/exec/` and those functions |
 | Add a lane width | one tag in `exec.Width` | 0 |
 | Add a device model | one file in `src/device/models/`, one tag of `device.Kind` and one arm of `device.Device`, two GPU entries in `src/kernel/evaluate/entries.zig` | the `Device` switch |
 | Add a machine-file field | one optional field in `plan/machine.zig`; older files still parse, the field absent | 0, plus the price that reads it |
@@ -482,6 +489,10 @@ against a deliberate break of the code it guards.
 | 1 thread and N threads give the same bytes | `tests/kernels.zig`, "one thread and N threads" | the run on a pool of one |
 | A lane does not leak | `tests/kernels.zig`, "a lane does not leak" (a NaN lane and an infinite lane) | each lane run alone at width 1 |
 | The wide body is SIMD | `tests/codegen.zig`, `wide_body` | a packed 256-bit divide in the emitted assembly |
+| The lane family and the bodies leave no residue and are vector code | `tests/codegen.zig`, pairs `rt_residual` (width 1 and 4), `exponential_w4`, `sum3_w4`, `multiply_w4`, `dense_solve_w4`, `replay_solve_w4`; verdicts pinned in `build.zig` | the same arithmetic by hand, explicit `@Vector(4, f64)` for width 4 |
+| A plan that names a body the spine does not run is refused, and its rows publish NaN | `tests/spine.zig` | the rule that nothing is a silent fallback, pin by pin |
+| An accuracy option out of range stops the run | `tests/spine.zig` | `core.accuracy.invalidOption` |
+| A lane on trial is its own first factor | `sparse_lu/root.zig` | the lane factored alone, bitwise; a hand-worked matrix whose trial fails |
 | The pool runs each chunk once, on contiguous blocks | `src/exec/pool.zig` | a visit count and the worker recorded per chunk |
 | A reduction folded in chunk order does not depend on threads | `src/exec/pool.zig`, "a float sum folded in chunk order" | the fold on a pool of one, bitwise |
 | Ledger counts do not depend on threads | `tests/probe_counts.zig` | a serial tally into plain arrays |
@@ -552,22 +563,21 @@ is docs/TESTING.md; the rows above are the foundation's and the slice's.
 - The bench's ceilings are the brief's laptop host-LU rate; no machine file
   has the five models' rows, so `evaluate` has no ceiling (docs/BENCH.md
   section 3).
-- The spine's set-up (a lane batch's working planes, the session's names,
-  per-row tables and report) is in no region: 5% to 15% of wall on circuits
-  under 30 unknowns (request 16).
+- What a run does outside every region is the probe's own clock reads,
+  about 30 ns per region call: 2% to 8% of wall on circuits under 30
+  unknowns, under 0.1% from 453 up (DECISIONS V4, docs/BENCH.md 4.3).
 - The cold operating point of a chain deeper than about ten stages fails at
   its second iterate (request 15; known-gap test in `tests/bench.zig`).
-- The counts of real cases under 1 and N workers are tested only under
-  `zig build test -Dprobe=true` (request 17); every bench run checks them too.
-- Function signatures of analysis and technique files are checked for
-  presence and kind only where sections 6.2 and 6.3 say so.
 - The pool parks on a futex with no spin (DECISIONS F5); no timing of it
   exists yet. The bench's `schedule` and `launch_sync` regions are where its
   cost will show.
-- Gompute is vendored, not fetched by URL (DECISIONS F1).
+- Gompute's pin resolves from the global cache; Zig's own git client
+  cannot fetch it through this workspace's proxy (DECISIONS V1).
 - No card has run the device kernels either: `tests/devices.zig` compares
-  each with the host only where a CUDA device opens. The PTX check and the
-  codegen probe still name only the sample kernel (request 12).
+  each with the host only where a CUDA device opens. The PTX check names
+  every exported entry; the codegen probe pins the scalar family on RT only,
+  not the other four models, the limit kernels, the slot reduce or the
+  dense LU's factor (DECISIONS V8).
 - A device that declares `State` or `batch_lead` is refused by the
   evaluation kernel (DECISIONS D8); instance classes are computed and not
   yet used to evaluate once per class (D17).
@@ -581,8 +591,6 @@ is docs/TESTING.md; the rows above are the foundation's and the slice's.
   and seven registered items. Each row's check runs and must fail as its row says.
 - Device-scope requirement codes (R3, R7) are not checked, and an internal
   unknown is tested as a current (request 13).
-- The codegen probe still builds the kernel root with hand-written imports,
-  and no pair pins a device or solver body (request 12 a and c).
 - No example card has `oracle_passed` set, so no plan places work on a card
   unless the caller pins it.
 
@@ -755,9 +763,15 @@ The DC operating point of a circuit, through every layer:
 | 1 | requests and the schedule | `run.run`: each query's row and its `depends`, `sched.Schedule.build` | `schedule` |
 | 2 | symbolic, once per pattern | `Spine.symbolic`: `assembly.Layout`, `charge_flux_mna.unknowns`, `sparse_lu.Symbolic` (and `dense_lu.Symbolic` when the session pins it) | `symbolic` |
 | 3 | features and `place`, once per lane batch | `Spine.batch`: `run/features.zig`, `plan.place`; the plan names the technique, the linear solver and the width | `plan` |
-| 4 | stamp linear, once per batch | `op.Batch.start`: `assembly.linearize(.step_size)` at zero, `stampLinear` | `evaluate`, `stamp_linear` |
-| 5 | Newton, at most `itl1` times | `op.Batch.iterate`: `assembly.linearize(.iteration)` (limit, evaluate, shift), `assemble`, `direct.factor`, `direct.solve`, `newton.accept` | `evaluate`, `assemble`, `factor`, `solve`, `converge` |
-| 6 | output | `run.run`: `output.Session`, one plot per query | `output` |
+| 4 | the batch's lanes, once per batch | `op.run`: `op.Batch.init`, `prepare` (each lane's source values, the iterate at zero, the limit seeds) | `schedule` |
+| 5 | stamp linear, once per batch | `op.Batch.stampStepSize`: `assembly.linearize(.step_size)` at zero, `stampLinear` | `evaluate`, `stamp_linear` |
+| 6 | Newton, at most `itl1` times | `op.Batch.iterate`: `assembly.linearize(.iteration)` (limit, evaluate, shift), `assemble`, `direct.factor`, `direct.solve`, `limitedLanes` and `newton.accept` | `evaluate`, `assemble`, `factor`, `solve`, `converge` |
+| 7 | the batch's results, once per batch | `op.run`: each lane's values, verdict and count into its session row; the planes freed | `output` |
+| 8 | output | `run.run`: the names, the report, `output.Session`, one plot per query; teardown | `output` |
+
+Before step 4 the spine refuses a batch whose plan names a body it does
+not run (`run.Refusal.not_built`, DECISIONS V3), and before anything it
+validates the accuracy options (`error.InvalidAccuracy`, V7).
 
 ```zig
 const report = try run.run(gpa, arena, io, &pool, &ledger, .{
@@ -791,8 +805,8 @@ distance from two ceilings and the weakest region out (docs/BENCH.md).
 
 | Order | Stage | Where |
 |---|---|---|
-| 1 | refuse a build without the probe, or a Debug build | `tools/bench.zig`, `bottleneck.refusal` |
-| 2 | build the case's circuit and its session (one query per row of `points`, pinned to the dense LU) | `measure.zig`, `measure` and `session` |
+| 1 | built ReleaseFast with the probe in, asserted at compile time | `build.zig` (the bench instance), `tools/bench.zig` |
+| 2 | build the case's circuit and its session (one query per row of `points`, on the planner's default solver) | `measure.zig`, `measure` and `session` |
 | 3 | one run on a pool of one worker: the counts every later run must equal | `measure.zig`, `runOnce` |
 | 4 | one warm-up and five timed runs on every worker; a count that moves is `error.CountsMoved` | `measure.zig` |
 | 5 | medians, spreads, the unattributed time, both ceilings, the weakest region | `report.zig`, `summarize` |

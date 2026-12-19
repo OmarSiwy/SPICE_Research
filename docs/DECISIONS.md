@@ -975,3 +975,156 @@ cannot run, so steps, rows and slots are `u32` with `maxInt` as the
 sentinel. Every plane is `entry * lane_count + lane`, the layout of
 `core.lanes`; at 4 lanes of a 100k-unknown mesh at width 1 that is 190 MB
 and runs memory-bound (docs/BENCH.md section 8).
+
+## The review
+
+**V1. Gompute is pinned by URL and content hash; the vendored copy is gone (supersedes F1).**
+`build.zig.zon` names `git+https://github.com/OmarSiwy/Gompute#abd75e41e9027b37b271348ae23e4e80ff002ddc`
+with the hash `gompute-1.4.0-YJVc1u9XCABbNS2dh8sfuPWORX_ZA35Qhvv0OfKSBIil`.
+Checked three ways: `zig fetch` of the local checkout at that commit, `zig
+fetch` of a copy fetched over the network with the git command line (`git
+fetch --depth 1` of the commit; Zig's own git client still fails through
+this workspace's proxy with "ReadFailed"), and the vendored copy, all give
+that hash. The build then resolves the package from the global cache, here
+and from a fresh clone. Ceiling: a machine with an empty cache and the same
+proxy cannot fetch it with Zig and needs `zig fetch` on a git checkout of
+the commit once. Alternative: keep `vendor/gompute`, which the owner's
+method allows only with no pin to check it against.
+
+**V2. The build makes the graph more than once.**
+`build/modules.zon` stays the one table; `build.zig` instantiates it per
+(optimize mode, probe setting): the build's own, the same with the probe
+the other way (only the suites marked `probed` are built from it), and the
+bench's, always ReleaseFast with the probe in. So `zig build bench` runs
+under any `-Doptimize` and `-Dprobe` (the gate the review was given runs
+`zig build bench -Dprobe`, which used to refuse a Debug build), and one
+`zig build test` checks the bench's counts with the probe in and the
+spine's zero cost with it out (request 17a). The runtime refusal and its
+`Refusal` enum became unreachable and are gone; `tools/bench.zig` asserts
+both at compile time. The codegen probe and the assertion cases take their
+imports from the graph's `codegen` and `asserts` entries (request 12a).
+Cost: `zig build` compiles the tree in ReleaseFast once for the installed
+bench. Alternative: keep the refusal and ask the caller for the right
+flags.
+
+**V3. The spine refuses a plan that names a body it does not run.**
+`unbuilt(plan)` has one exhaustive switch per plan field: the torn-Krylov
+solver, an integrator or a steady-state solver, the wave-order start,
+bypass, the multilevel estimator, nested dissection, a card, and a solve
+form other than replay are each a `Refusal.not_built` naming the field
+(request 20). Two choices run: `continuation`, as its first rung, plain
+Newton (a lane it does not settle fails; the rest of the ladder is the known
+gap `continuation_ladder`), and `independent`, each sample its own lane. A
+pinned thread count is advice to the caller who owns the pool.
+Alternative: run without the body, which is the silent fallback the brief
+forbids.
+
+**V4. Set-up belongs to the stage whose data it is (request 16).**
+The session's request table, schedule, per-row tables and one-worker pools
+are `schedule`; a lane batch's parameter gather and working planes are
+`schedule` too (brief 4.11: schedule is "DAG and lane gathering"), in the
+analysis's own spine; its results written into the session's rows and its
+planes freed are `output`, as are the variable names, the report and the
+session's teardown (`run` closes the region after the scratch is freed).
+The lanes a limit hook moved are counted in `converge` (brief 4.11:
+"converge (limiting, acceptance tests)"). Unattributed time on the 27-unknown
+ring fell from 10.9% to 2.4% of wall; what is left is the probe's own clock
+reads, about 30 ns per region call (docs/BENCH.md section 4.3).
+Alternative: a region for set-up, which the brief's closed list does not
+have.
+
+**V5. The analysis contract fixes `run`'s signature.**
+`run(comptime technique: <the technique registry's Tag>, gpa: Allocator,
+context: Context(technique), lanes: registry.analysis.Lanes, table: []const
+Params, outcome: registry.analysis.Outcome) Allocator.Error!void`, checked
+by a new `conform` shape for generic functions: every parameter type but
+the context's. An analysis reads its lanes' parameter rows through `Lanes`
+and writes its results straight into the session's rows (`Outcome`), so the
+spine allocates and copies nothing per batch. Alternative: presence and
+kind only, as before (F11).
+
+**V6. The batched layout has one definition, also on a GPU column.**
+`Lanes(T, W).load` and `store` take a slice, an array pointer or a
+many-item pointer (a device column), asserting the bound where the plane
+has a length; every solver and kernel body indexes planes through
+`laneIndex`. `solver.groups.load` and `store`, which duplicated them for
+device pointers, are gone. Brief 4.2 asks that no other file write the
+layout's arithmetic; 64 places did.
+
+**V7. The accuracy options are validated at the edge.**
+`run` returns `error.InvalidAccuracy` when `core.accuracy.invalidOption`
+names an option outside its range; past that, the ranges are preconditions.
+The validation existed and nothing called it.
+
+**V8. Codegen pairs for the hot bodies, each hand side in the gen side's order.**
+Pinned: the scalar family at width 1 (`rt_residual`, EQUIVALENT: register
+choice only) and at width 4 (IDENTICAL), the sample and sum bodies through
+`exec.mapRange` (IDENTICAL), `y = A x` (IDENTICAL), the dense LU's and the
+replay's lane solves (NEGATIVE: fewer instructions than the hand loops,
+the same packed operations). Not pinned: the slot reduce's chunk (its
+vector loop matches the hand loop instruction for instruction; the slot
+loop's set-up does not, which the script calls RESIDUE), the dense LU's
+factor, the limit kernels and the four other models (D9). A hand side keeps
+the gen side's order of loads, stores and asserted ranges, so a verdict
+measures the abstraction, not a reordering.
+
+**K10. A lane's first factor replays on trial when the planes hold the order's own sequence.**
+K2 gives every lane a fresh pivoted factor on its first `factor`. The fresh
+factor keeps each preferred row while it passes `pivtol` and `pivrel` times
+the largest candidate, which is the replay's own check, and where the pivots
+agree the replay is that factor bit for bit (tested). So once the planes'
+structure equals the symbolic order's sequence (no pivot of the first lane
+left its preferred row), a lane with no factor replays with the others and
+takes a fresh factor only if its replay fails; a failed trial is a first
+factor, not a fallback. `tests` in `sparse_lu/root.zig` (each lane against
+its run alone, bitwise, at every width and worker count; a lane whose trial
+fails) hold it. Bench: `ensemble_op` factor 9.31 to 6.11 ms and wall 17.7
+to 13.5 ms; `prelayout_sweep` wall 0.851 to 0.759 ms. Alternative: K2
+unchanged, one fresh factor per lane.
+
+Zig 0.17.1 notes: the optimize modes are `.debug`, `.safe`, `.fast` and
+`.small` (`.ReleaseFast` is accepted where a build option is parsed, not in
+a comparison with `builtin.mode`); a function's type info is `param_types`
+(null for a parameter typed by an earlier comptime one) and `return_type`;
+packages are extracted into `zig-pkg/` at the project root.
+
+## Brief section 6, default by default
+
+The review checked that each default of brief section 6 is taken and
+recorded; where an earlier entry holds it, this names it.
+
+- **6.1** (no accuracy number of the core's own): binds the reference path;
+  "Brief 6.1" above, F15, L4, K3, P8. The owner left it to the brief.
+- **6.2** (P3, the residual-confirmed step): a hook only. Nothing in the tree
+  builds it; `plan.Nonlinear` has one member.
+- **6.3** (which classes the planner picks alone): any registered item that
+  meets its own oracle (`Contract.proven`) and whose class is within the
+  contract's ceiling, and rounding-class solve forms on a card; `.reference`
+  restricts to exact (ARCHITECTURE section 14, `plan.Contract`).
+- **6.4** (analysis or solver): P9; periodic steady state is the analysis,
+  shooting and harmonic balance its solvers.
+- **6.5** (ngspice parity as an oracle): no. The oracles are the
+  collection's scripts, analytic results and independent routes
+  (docs/TESTING.md); no test compares with ngspice.
+- **6.6** (register N2 now): registered as a non-default candidate behind
+  2g + 4; "Brief 6.6" above. The owner left it to the brief.
+- **6.7** (ensemble defaults): independent sampling (R16); Sobol and
+  mean-shift importance sampling as options are not built beyond
+  `importanceWeight`.
+- **6.8** (reference host and cards): P2; no server cell, L4 counts as H1,
+  no auto-placement on a card without `oracle_passed` (P7).
+- **6.9** (requests to VerA): written in docs/DEVICE_INTERFACE.md section 7
+  (D1); the five models are hand-written.
+- **6.10** (prior art): decided by the owner, proceed; "Brief 6.10" above.
+- **6.11** (smaller ones): bypass key bit-equal (registered item 6),
+  explicit kernel parameters (F4, D6), S1's leftover charge not built,
+  "nothing is CPU-only" and "no environment variable chooses" adopted (F18).
+- **6.12** (round 4): tolerance per fixture (no ngspice fixture is used
+  yet); N2's kill line as a time gain (the `torn_krylov` gap's check);
+  P2's per-instance charges re-read exactly (not built); the f32 guard by
+  the scaled condition number (P8); Y4 a hook; B5 at a failed located event
+  rejects and clips (R6, `events.locate.decide`); inverted blocks on a card
+  for large batches, rounding class (`plan.SolveForm`); multirate floors
+  left to S1; replacing the bench BSIM4 card (no BSIM4 here); no device LU
+  for datacenter cards (the planner's rent-or-buy prices it, no card file
+  has the rows).
