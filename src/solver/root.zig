@@ -8,12 +8,15 @@
 //! Contents:
 //! - `pub const linear`: the operator contract, sparse LU with replay, dense LU.
 //! - `pub const nonlinear`: Newton's acceptance and per-lane verdicts.
+//! - `pub const integrate`: the time loop's integrators, dense output, defect audit and trajectory store.
 //! - `pub const groups`: how a kernel whose element is a whole lane runs on the pool.
 
 /// The linear purpose.
 pub const linear = @import("linear/root.zig");
 /// The nonlinear purpose.
 pub const nonlinear = @import("nonlinear/root.zig");
+/// The time-integration purpose.
+pub const integrate = @import("integrate/root.zig");
 /// Lane groups on the pool, and the plane accessors of lane kernels.
 pub const groups = @import("groups.zig");
 
@@ -22,5 +25,6 @@ pub const groups = @import("groups.zig");
 test {
     _ = linear;
     _ = nonlinear;
+    _ = integrate;
     _ = groups;
 }

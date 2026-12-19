@@ -1,7 +1,9 @@
 //! Suite: the spine around the slice. Lanes of a sweep against each run
 //! alone, one worker against several, the result through the output layer
 //! and back, the plan the slice runs under, the technique's declarations
-//! against the collection's matrix, and the slice's known gaps.
+//! against the collection's matrix. The slice's known gaps (the planner's
+//! own linear solver, the continuation ladder) are rows of
+//! `tests/known_gaps.zig`.
 //! Cites: build brief 4.5, 4.8 to 4.10 and build order step 5;
 //! circuit-sim-by-hand `README.md` (the analysis-by-formulation matrix) and
 //! `analyses/*.md` (each analysis's requirement box); RFC 4180 section 2;
@@ -242,31 +244,4 @@ test "charge/flux MNA provides what every analysis the matrix marks native needs
     var used: core.requirements.Set = .empty;
     for (rows) |row| used.setUnion(.initMany(row.requires));
     try testing.expect(technique.provides.subsetOf(used));
-}
-
-test "known gap: a lane that plain Newton does not settle within itl1 does not climb the continuation ladder" {
-    // Oracle: the plan's own initialiser, continuation (gmin then source stepping, ngspice
-    // cktop.c), whose rungs each get itl2 iterations of their own. With itl1 at 4 plain
-    // Newton from zero cannot settle the shared example (it takes 8 to 11), and nothing
-    // climbs after it: the lane fails. When the ladder lands, the lane completes and this
-    // test fails until its marker is removed.
-    const gpa = testing.allocator;
-    var circuit = try shared_example.build(gpa, .reference);
-    defer circuit.deinit();
-    var pool: exec.Pool = try .init(gpa, testing.io, 1);
-    defer pool.deinit(gpa);
-    var arena: std.heap.ArenaAllocator = .init(gpa);
-    defer arena.deinit();
-    var ledger: probe.Ledger = try .init(gpa, 1, 1);
-    defer ledger.deinit(gpa);
-    const report = try run.run(gpa, arena.allocator(), testing.io, &pool, &ledger, .{
-        .circuit = &circuit,
-        .queries = &.{.{ .analysis = run.tagOf("op"), .params = 0 }},
-        .parameters = .{ .op = &.{.{}} },
-        .accuracy = .{ .itl1 = 4 },
-        .machine = &machine,
-    });
-    try testing.expectEqual(plan.Initialiser.continuation, report.plans[0].what.initialiser);
-    try testing.expectEqual(sched.Status.failed, report.statuses[0]);
-    try testing.expectEqual(@as(u16, 4), report.iterations[0]);
 }

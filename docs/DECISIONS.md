@@ -738,3 +738,145 @@ calls the spine and searches its own executable (`/proc/self/exe`) for the
 name `ledger.Recorded`: absent with the probe out, present with it in (the
 control). The search splits the name into two literals so its own strings
 never spell it.
+
+## The registered items and the time loop
+
+The owner's decisions of build brief section 6 that this step records, as
+the brief states them:
+
+**Brief 6.1. Does "no accuracy number of the simulator's own" bind this core?**
+It gates the torn-Krylov solver, B4, tolerance-keyed bypass, and several
+hooks. Default, which the owner left to this brief: it binds the reference
+path. A registered item may carry a number only if it is derived from the
+user's SPICE tolerances, is logged in the plan, and has its own oracle.
+Here: N2's stop test is stated as derived from `reltol` and `abstol`
+(`src/solver/linear/torn_krylov.zig`); B4's target variance is the caller's;
+bypass is bit-equal (6.11), so it carries none.
+
+**Brief 6.6. Post-layout: register the torn-Krylov solver now or wait for a real kill test?**
+Default, which the owner left to this brief: register N2 as a non-default
+candidate behind the 2g + 4 rule. Here: `plan.Item.torn_krylov`, admitted
+only past 2g + 4 and chosen only when proven; its body is the known gap
+`torn_krylov`.
+
+**Brief 6.10. Prior art (2.5).** Decided by the owner: proceed; the project
+is open-source and not monetised. The four patent numbers and their
+displayed status, as brief 2.5 states them: US 7,555,416 (linear networks
+solved apart from nonlinear cells, in relaxation form), near the torn-Krylov
+solver; US 8,437,988 (event detection followed by a joint solve for the
+state and the crossing time), near B5's event location; US 6,518,742
+(warped multi-time), near S4; US 6,577,992 (shared evaluation at identical
+states), near P2. On 2026-12-19 Google Patents displayed 7,555,416 as
+"Expired - Fee Related" (lapse dated 2017-06-30), 8,437,988 as "Active"
+(adjusted expiration 2031-12-10), and the other two as expired; the page
+calls its status an assumption, not a legal conclusion. Only independent
+claims were read, and the search was not a clearance search. B5 as
+registered has no joint solve for the crossing time. This records the
+decision and draws no legal conclusion.
+
+**R1. Every known gap is a row of one table, and its check is the test that will hold.**
+`tests/known_gaps.zig` holds, per gap, the marker, the registered item, the
+body's file, the source to adapt, the error the check fails with, and the
+check. One test runs them all: a check failing with its row's error is an
+expected failure, a pass or another error fails the run naming the marker,
+and the open gaps' names are compared with the table's. The four gaps the
+tree had (the sparse LU, the replay, the spine's refusal of the planner's
+solver, the continuation ladder) were each a test asserting its stub's
+refusal; they are rows now, their checks written against the oracles their
+bodies will meet, and the old tests are gone. A row names its expected error
+so a check that fails for another reason (a broken check) is not taken for
+an open gap. Alternative: Zig's skip error, which the method forbids; or
+one marker per test file, which spreads the list.
+
+**R2. A6 and S4 are contracts in `src/solver/integrate/`, not files of `src/analysis/`.**
+The task brief allows registered-item files in both. An analysis file joins
+a registry the spine instantiates for every query (`run.Parameters`,
+`Spine.batch`), and its requirement codes must be met by the combination at
+compile time: A6 needs R5, which no built solver provides (request 21), so
+as an analysis it would not compile; S4 sits under an envelope analysis that
+is not built. Each therefore lives with the machinery that will run it (the
+trajectory store, the integrators) and declares its class `analysis` for the
+planner; it moves to `src/analysis/` when the spine runs a transient.
+Alternative: analysis files with stub `run`s, which needs spine changes and
+a requirement set that lies.
+
+**R3. `events` is a module of its own, below `solver`, importing `core` only.**
+It owns the committed state planes, breakpoints, located events and their
+scope (brief 4.1). The integrators read its `View` and its cubic, so
+`solver` imports it; nothing in `events` needs a solver. Its crossing input
+is a plain cubic, not the dense-output type, so the two stay apart.
+
+**R4. Error constants are ngspice's truncated decimals; the trapezoid is ngspice's at `xmu = 0.5` only.**
+ESpice measured that the exact 1/12 and 2/9 move LTE-chosen steps off
+ngspice's grid. No caller sets `xmu`; a second value is one more weight row.
+
+**R5. The dense output is the cubic Hermite interpolant from each step's end values and slopes.**
+It needs nothing but what every accepted step has, reproduces cubics and is
+third-order accurate. TR-BDF2's interpolant through its stage point is B5's.
+
+**R6. A crossing is the first theta where the cubic is zero or changes sign, to an ulp.**
+The cubic is cut at its turning points and the first piece whose ends
+differ is bisected, so the earliest of several crossings is found and a
+crossing at the step's start (the previous step's end) is excluded by
+precondition. Decision 6.12 is a three-way union: none, cut the step at the
+crossing, or reject and clip.
+
+**R7. The defect is sampled at the two Gauss points, and the ledger integrates it by the Gauss rule.**
+Round 2 sampled two interior points; the Gauss pair integrates a cubic
+defect exactly, which is what lets the ledger carry charge across slabs of
+any length. NaN in any row makes a lane's audit NaN.
+
+**R8. The trajectory store keeps each step's `G`, `C` and densities, not checkpoints; it provides R8 because it is built.**
+Checkpointing is round 1's answer when the steps do not fit; the store
+refuses a full record (`StoreFull`) instead of dropping a step.
+
+**R9. B4's driver is real and the caller owns the flow.**
+`Estimator.next` returns a request (a level and a range of lanes), `feed`
+takes the differences back; there is no callback. Its oracle (plain Monte
+Carlo, without bias) runs on a problem whose levels are Newton budgets. The
+shared nominal factor that makes level 1 cheap is the analysis's to build
+(request 19), so B4 has no known-gap row. `Level.fidelity` is a `u8` rank
+the analysis interprets: the brief names the field and no second value
+exists yet.
+
+**R10. `docs/TESTING.md` reaches its test through a module rooted in `docs/`.**
+Zig embeds only files under a module's directory, and a file read at run
+time would have to be a declared input of the build. `docs/documents.zig`
+embeds it, so an edit to the document reruns the check. Alternative: a
+build-step input in `build.zig`, the foundation's file.
+
+**R11. The gap suite's root is `tests/known_gaps.zig`, its checks in `tests/known_gaps/`.**
+The checks reuse `tests/shared_example.zig` and `tests/fixtures/`; a root in
+`tests/known_gaps/` could not import them (Zig refuses an import outside a
+module's directory). The style skill's `item/root.zig` form loses to the
+toolchain here.
+
+**R12. A breakpoint within the resolution of now counts as reached, and a step that would end within it before one is stretched onto it.**
+No step shorter than the resolution is left over (ngspice's `delmin`).
+
+**R13. A registered item's file declares `item`, `class` and `requires`; the planner's table is checked against them.**
+`solver` and `estimate` sit above `plan` in the module graph, so a file
+names its tag and class as enum literals, and `tests/registered.zig` checks
+them against `plan.Item`, with every item but the host-ceiling gate having
+one file. The features that admit an item stay in `plan.Item.admits`, one
+owner.
+
+**R14. Nested dissection's check compares its fill with the natural order, not minimum degree.**
+Minimum degree arrives with the sparse LU's port. On a 32 by 32 grid a
+geometric dissection takes 0.35 of the natural order's pairs; the check asks
+for at most 0.5. The comparison with minimum degree (ESpice's N4) comes with
+the port.
+
+**R15. ngspice's grid policy stays a stub.**
+The task brief limits real bodies here to the coefficient tables and root
+location; the policy's check is a spec example worked from ngspice's
+formula, ready for its body.
+
+**R16. Point sets draw each replicate from its own stream, seeded by the seed and the replicate.**
+A replicate's points then do not depend on the replicate count. Independent
+normal sampling is the default (6.7); Sobol is not built.
+
+Zig 0.17.1 notes: `@typeInfo(T).@"struct"` has `field_types` and
+`field_names`, not `fields`; a pointer's constness is `.pointer.attrs.@"const"`;
+`std.sort.partitionPoint(T, items, context, predicate)` exists; a test that
+must not compile an assignment says "cannot assign to constant".
