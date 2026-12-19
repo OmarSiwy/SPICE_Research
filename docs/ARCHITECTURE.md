@@ -428,7 +428,7 @@ Options: `-Dprobe` (compile the ledger in), `-Dcase=<name>`,
 | batch function of `sched.run` | what a batch runs | each analysis's `run`; the suite's evaluator | 5 comptime parameter, one call per batch | `tests/schedule.zig` |
 | integration method | which companion weights a step uses | backward Euler, the trapezoid, Gear-2 | 4 closed enum `coefficients.Method`, one switch per step | `src/solver/integrate/coefficients.zig` |
 | a step's stage | what a stage point may read | every stage of every integrator | 1 concrete: `integrate.Stage` holds a read-only `events.state.View` | `tests/compile_fail/stage_commits.zig` |
-| known-gap check | which test a gap's row runs | twelve rows | 7 function pointer, one call per row per run, test code only | `tests/known_gaps.zig` |
+| known-gap check | which test a gap's row runs | thirteen rows | 7 function pointer, one call per row per run, test code only | `tests/known_gaps.zig` |
 
 Change drills (from the brief's own list of likely changes):
 
@@ -549,9 +549,9 @@ is docs/TESTING.md; the rows above are the foundation's and the slice's.
 - Every body that is not built is a row of the known-gap table,
   `tests/known_gaps.zig`, listed in docs/TESTING.md: the sparse LU and its
   replay, the spine's refusal of the planner's own linear solver (the slice
-  pins dense LU, DECISIONS L1), the continuation ladder, ngspice's grid
-  policy, and seven registered items. Each row's check runs and must fail
-  as its row says.
+  pins dense LU, DECISIONS L1), the continuation ladder, the bench's deep
+  chain from a cold start, ngspice's grid policy, and seven registered
+  items. Each row's check runs and must fail as its row says.
 - Device-scope requirement codes (R3, R7) are not checked, and an internal
   unknown is tested as a current (request 13).
 - The codegen probe still builds the kernel root with hand-written imports,
