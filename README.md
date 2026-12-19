@@ -22,4 +22,5 @@ python3 -m ziglang build bench    # run every known case; -Dcase=<name> runs one
 `-Dprobe` compiles the region ledger in; without it every probe call site
 compiles to nothing.
 
-Licensed under Apache-2.0. `vendor/gompute` is MIT (its own `LICENSE`).
+Licensed under Apache-2.0. Gompute, the one dependency, is MIT and pinned by
+commit and content hash in `build.zig.zon`.

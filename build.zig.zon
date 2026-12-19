@@ -4,7 +4,13 @@
     .fingerprint = 0x275e3b2a35993cd,
     .minimum_zig_version = "0.17.1",
     .dependencies = .{
-        .gompute = .{ .path = "vendor/gompute" },
+        // Gompute v1.4.0, the last commit with the spec layer for Zig 0.17
+        // (docs/DECISIONS.md, F1 and V1). The hash was checked against a
+        // git fetch of that commit.
+        .gompute = .{
+            .url = "git+https://github.com/OmarSiwy/Gompute#abd75e41e9027b37b271348ae23e4e80ff002ddc",
+            .hash = "gompute-1.4.0-YJVc1u9XCABbNS2dh8sfuPWORX_ZA35Qhvv0OfKSBIil",
+        },
     },
     .paths = .{
         "build.zig",
@@ -14,7 +20,6 @@
         "bench",
         "tests",
         "tools",
-        "vendor",
         "docs",
         "LICENSE",
         "README.md",
