@@ -53,10 +53,13 @@ cases.
 | `core` | `src/core/root.zig` | std | handles, tables, the pattern and slot map, the lane family, accuracy, precision roles, requirement codes, lever classes, query rows; the result boundary | real |
 | `probe` | `src/probe/root.zig` | `core` | the region enum, the ledger, the scope | real |
 | `exec` | `src/exec/root.zig` | `core`, `gompute` | backends, the thread pool, the kernel run, typed launches, device columns, the device vocabulary, `math` | real (GPU run path compiled, never run on a card) |
-| `kernel` | `src/kernel/root.zig` | `core`, `exec` | element functions and their GPU entries | one sample (`exponential`) |
+| `device` | `src/device/root.zig` | `core`, `exec` | the device contract and its validation, the scalar family, the five models, typed batches, the staging layout and pull maps (docs/DEVICE_INTERFACE.md) | real |
+| `kernel` | `src/kernel/root.zig` | `core`, `exec`, `device` | element functions and their GPU entries: the sample (`exponential`), the evaluation kernel of each model and mode, `gather`, `reduce` | real |
+| `assembly` | `src/device/assembly.zig` | `core`, `probe`, `exec`, `device`, `kernel` | the device stage of the spine: the layout, the stage planes, `evaluate` and `assemble` with their regions | real |
 | `registry` | `src/registry/root.zig` | `core`, `probe` | the contracts of globbed files | real |
 | `analyses`, `techniques`, `cases` | generated | `registry`, one module per globbed file | the tag enum, the entry table, `Module(tag)` | real, zero files today |
 | `circuit_core` | `src/root.zig` | all of the above except `cases` | re-exports | real |
+| `assembly_on` | `src/device/assembly.zig` | as `assembly`, with `probe=probe_on` | the device stage with the probe compiled in, for `tests/assembly.zig` | real |
 | `probe_on`, `probe_off` | `src/probe/root.zig` | `core` | the probe compiled in and compiled out whatever `-Dprobe` says, for tests; imported as `probe=probe_on` | real |
 | `measure` | `src/output/measure/root.zig` | `core` | `.meas` evaluation over a result | real, ESpice's, unchanged |
 | `output` | `src/output/root.zig` | `core`, `measure` | the writers (raw, CSV, PSF, Touchstone, CITI, SST2, FSDB, print), plots and the session | real, ESpice's, unchanged; no importer yet |
@@ -92,8 +95,8 @@ architecture is wrong there.
 | 4 | stamp linear | linear elements, step size to linear plane | `stamp_linear` | slots written |
 | 5 | transfer | host planes to device columns and back | `transfer` | bytes |
 | 6 | launch and sync | queued launches to finished launches | `launch_sync` | launches |
-| 7 | evaluate | unknown plane, instance columns to staging cells | `evaluate` | instances |
-| 8 | assemble | staging cells, slot map to matrix planes | `assemble` | slots reduced |
+| 7 | evaluate | unknown plane, instance columns to staging cells | `evaluate` | instances times lanes |
+| 8 | assemble | staging cells, slot map to matrix planes | `assemble` | slots times lanes |
 | 9 | factor | matrix plane, pivot sequence to factor | `factor` | multiply-add pairs |
 | 10 | solve | factor, right-hand sides to solutions | `solve` | right-hand sides |
 | 11 | converge | iterates, accuracy to convergence mask | `converge` | iterations |
@@ -132,6 +135,11 @@ Every table is SoA, sized once from a named capacity, and asserts against it.
 | | | `params` | `u32` | row in that analysis's parameter table |
 | dependencies | `core/queries.zig` | `prerequisite`, `dependent` | `QueryId` (`u32`) each | one row per edge |
 | ledger | `probe/ledger.zig` | `calls`, `items`, `nanoseconds` at `[worker][query][region]` | `u64` each | one block per worker, cache-line aligned |
+| `Circuit` | `core/circuit.zig` | node names, `unknown_count`, linear tables (`voltage_sources`, `resistors`, `grounded_capacitors`, `coupling_capacitors`), `linear_only`, `device_touched` | `NodeId`, `UnknownId` (`u32`), `f64` | immutable after `Builder.finish`; one arena. Unknowns: nodes, then source branches, then internal unknowns batch by batch |
+| `Batch` | `core/circuit.zig` | `terminals[t * count + i]`, `values[f * count + i]`, `card`, `class_of`, `representative` | `NodeId`, `f64`, `u32` | one per card; the cold description (DECISIONS D18) |
+| `Layout` | `device/assembly.zig` | `offsets` per batch, `entries` (the gather tape) | `u32` | per topology; a ground terminal names the plane's last entry, kept at zero |
+| stage planes | `device/assembly.zig` | `unknowns`, `fields`, `cells`, each `[entry * lane_count + lane]` | `f64` | per lane batch; what the kernels walk |
+| `PullMap` | `device/staging.zig` | `segment_starts` (a view of the `SlotMap`), `terms` | `u32`, `Term` (`packed struct(u32)`: a 31-bit cell and a sign) | per topology and destination plane |
 
 Handles are `core.Handle("kind")`: an `enum(u32)` with `none` as the top
 value, built with `.from(index)` and read with `.index()`. A handle of one
@@ -390,6 +398,8 @@ Options: `-Dprobe` (compile the ledger in), `-Dcase=<name>`,
 | probe on or off | whether regions are recorded | on, off | 5 comptime existence (zero-sized types) | `gen_probe_off` FOLDED, `tests/probe_off.zig` |
 | registry | which files exist | three directories | generated enum plus `inline else` | compile-fail cases |
 | pool task | the function a run executes | every kernel | 7 function pointer, one call per worker per run | `exec/pool.zig` |
+| device model | which physics a batch evaluates | five models | 4 closed enum `device.Kind`, one `inline else` per batch | `src/device/models.zig`; compile-fail cases |
+| scalar family | derivative lanes carried, SIMD width | `linearize` and `residual`, widths 1 to 8 | 5 comptime | `tests/devices.zig` (finite difference, bitwise); probe by hand, DECISIONS D9 |
 
 Change drills (from the brief's own list of likely changes):
 
@@ -400,6 +410,7 @@ Change drills (from the brief's own list of likely changes):
 | Add a region | one tag in `probe/region.zig`; the compiler lists every exhaustive switch | the switch sites |
 | Upgrade Gompute | files in `src/exec/`, `vendor/gompute`, `addKernelImages` in `build.zig` | 0 outside `src/exec/` and that function |
 | Add a lane width | one tag in `exec.Width` | 0 |
+| Add a device model | one file in `src/device/models/`, one tag of `device.Kind` and one arm of `device.Device`, two GPU entries in `src/kernel/evaluate/entries.zig` | the `Device` switch |
 
 ## 11. What the foundation's tests prove
 
@@ -422,6 +433,13 @@ against a deliberate break of the code it guards.
 | A new file is picked up | `tests/registry/pickup.py` | the list of files on disk |
 | A wrong launch argument, a wrong entry, an unmet requirement do not compile | `tests/compile_fail/` | the exact message |
 | The kernel is emitted for the GPU without a card | the PTX check in `build.zig` | the entry name, the target and an `f64` divide in the PTX |
+| A device derivative is right | `tests/devices.zig`, finite difference | a central difference of the residual-only mode at random voltages |
+| The residual-only mode equals the full one | `tests/devices.zig` | the full evaluation, bitwise, specials included |
+| A device body at width N equals width 1, lanes do not leak | `tests/devices.zig`, `tests/assembly.zig` | each lane run alone at width 1, bitwise |
+| The five models give the collection's numbers | `tests/devices.zig`, `tests/assembly.zig` (f, q, G, C at the operating point) | `tests/fixtures/devices.zon`, generated from `scripts/models.py` |
+| The pull equals a naive scatter; 1 and N workers give the same bytes | `tests/assembly.zig` | a dense scatter in contribution order; the run on one worker |
+| A non-conforming device does not compile | `tests/compile_fail/device_*.zig` | the exact message |
+| The shared example and its variants build | `tests/assembly.zig` | `00-shared-example.md` sections 1, 5 and 7, counted by hand |
 
 ## 12. Known gaps
 
@@ -439,3 +457,11 @@ against a deliberate break of the code it guards.
   exists yet. The bench's `schedule` and `launch_sync` regions are where its
   cost will show.
 - Gompute is vendored, not fetched by URL (DECISIONS F1).
+- No card has run the device kernels either: `tests/devices.zig` compares
+  each with the host only where a CUDA device opens. The PTX check and the
+  codegen probe still name only the sample kernel (request 7).
+- A device that declares `State` or `batch_lead` is refused by the
+  evaluation kernel (DECISIONS D8); instance classes are computed and not
+  yet used to evaluate once per class (D17).
+- A staging cell is written and reduced by one worker each, not yet by the
+  same worker (DECISIONS D22, ESpice's N8).
