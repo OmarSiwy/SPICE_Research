@@ -48,9 +48,6 @@ const together = [_][]const contract.Declaration{
     &.{ .State, .accept },
 };
 
-/// What a card's fields may be.
-const FieldRule = enum { f64_only, any_number };
-
 /// Checks device `D` against the contract. A compile error, naming the
 /// device and the declaration, when a required declaration is missing or
 /// of the wrong shape, when a public declaration is not one the contract
@@ -69,8 +66,8 @@ pub fn validate(comptime D: type) void {
             @compileError(device ++ ": unknown public declaration `" ++ declared ++ "`; the contract's names are in docs/DEVICE_INTERFACE.md");
 
         const count = checkUnknowns(D, device);
-        checkCard(device, "Model", D.Model, .any_number);
-        checkCard(device, "Instance", D.Instance, .f64_only);
+        checkCard(device, "Model", D.Model);
+        checkCard(device, "Instance", D.Instance);
         checkPattern(D, device, count);
         for (together) |group| {
             for (group) |member| if (contract.declares(D, member) != contract.declares(D, group[0]))
@@ -130,21 +127,18 @@ fn checkUnknowns(comptime D: type, comptime device: []const u8) comptime_int {
     return count;
 }
 
-/// Checks that `Card` is an extern struct of numbers that all have a
-/// default, so `.{}` is a valid card and every field crosses to a kernel by value.
-fn checkCard(comptime device: []const u8, comptime what: []const u8, comptime Card: type, comptime rule: FieldRule) void {
+/// Checks that `Card` is an extern struct of `f64` fields that all have a
+/// default, so `.{}` is a valid card, every field is one column or one
+/// kernel parameter, and a circuit stores a card as plain numbers.
+fn checkCard(comptime device: []const u8, comptime what: []const u8, comptime Card: type) void {
     const info = switch (@typeInfo(Card)) {
         .@"struct" => |info| info,
         else => @compileError(device ++ ": `" ++ what ++ "` must be an extern struct"),
     };
     if (info.layout != .@"extern") @compileError(device ++ ": `" ++ what ++ "` must be an extern struct");
     for (info.field_names, info.field_types, info.field_attrs) |field, Field, attrs| {
-        const numeric = switch (rule) {
-            .f64_only => Field == f64,
-            .any_number => @typeInfo(Field) == .float or @typeInfo(Field) == .int,
-        };
-        if (!numeric) @compileError(device ++ ": field `" ++ field ++ "` of `" ++ what ++ "` is " ++ @typeName(Field) ++
-            (if (rule == .f64_only) "; every field is an f64, one column each" else "; every field is a float or an integer"));
+        if (Field != f64) @compileError(device ++ ": field `" ++ field ++ "` of `" ++ what ++ "` is " ++
+            @typeName(Field) ++ "; every field is an f64");
         if (attrs.default_value_ptr == null)
             @compileError(device ++ ": field `" ++ field ++ "` of `" ++ what ++ "` has no default value");
     }

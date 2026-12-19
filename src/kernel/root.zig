@@ -7,6 +7,7 @@
 //! Contents:
 //! - `pub const exponential`: the sample kernel the execution layer is tested on.
 //! - `pub const evaluate`: the batched evaluation kernel of a device, `Evaluate(D, mode)`.
+//! - `pub const gather`: an unknown plane to one column per device unknown.
 //! - `pub const reduce`: the pull-style, fixed-order slot reduce.
 
 const device = @import("exec").device;
@@ -15,6 +16,8 @@ const device = @import("exec").device;
 pub const exponential = @import("exponential.zig");
 /// The evaluation kernel of a device: unknown and instance columns in, staged outputs out.
 pub const evaluate = @import("evaluate/root.zig");
+/// The gather: an unknown plane and an entry tape in, one value column out.
+pub const gather = @import("gather.zig");
 /// The slot reduce: staged cells and a pull map in, one summed plane out.
 pub const reduce = @import("reduce.zig");
 
@@ -25,6 +28,7 @@ comptime {
     // (docs/REQUESTS.md, request 7), and a host build exports nothing.
     if (device.is_device) {
         for (evaluate.kernels) |K| device.exportKernel(K);
+        device.exportKernel(gather);
         device.exportKernel(reduce);
     }
 }
@@ -33,5 +37,6 @@ comptime {
 
 test {
     _ = evaluate;
+    _ = gather;
     _ = reduce;
 }

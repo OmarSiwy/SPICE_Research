@@ -117,9 +117,9 @@ def main() -> int:
 
 
 def numbers(values) -> str:
-    """The values as Zig float literals that round-trip an f64."""
+    """The values as Zig float literals that round-trip an f64, spaced as `zig fmt` spaces them."""
     text = ", ".join(repr(float(v)) for v in values)
-    return f" {text} " if text else ""
+    return f" {text} " if ", " in text else text
 
 
 if __name__ == "__main__":
