@@ -181,16 +181,18 @@ pub fn unknowns(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout
     const rows = try gpa.alloc(u32, list.rows.len);
     defer gpa.free(rows);
     for (rows, list.rows) |*slot, row| slot.* = if (row == .none) none else row.index();
+    const currents: Pulls = .{
+        .step = try pullOf(memory, n, rows, list, .step),
+        .iteration = try pullOf(memory, n, rows, list, .iteration),
+    };
+    // Last: the arena is copied into the result, so nothing may allocate after it.
     return .{
         .arena = arena,
         .unknown_count = n,
         .voltage = voltage,
         .conductance = conductance,
         .capacitance = capacitance_matrix,
-        .currents = .{
-            .step = try pullOf(memory, n, rows, list, .step),
-            .iteration = try pullOf(memory, n, rows, list, .iteration),
-        },
+        .currents = currents,
         .source_rows = source_rows,
     };
 }
