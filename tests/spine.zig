@@ -266,10 +266,10 @@ test "known gap: the planner's own linear solver, sparse LU with replay, is not 
 
 test "known gap: a lane that plain Newton does not settle within itl1 does not climb the continuation ladder" {
     // Oracle: the plan's own initialiser, continuation (gmin then source stepping, ngspice
-    // cktop.c), which would carry this lane on at itl2 per rung. With itl1 at 4 plain
+    // cktop.c), whose rungs each get itl2 iterations of their own. With itl1 at 4 plain
     // Newton from zero cannot settle the shared example (it takes 8 to 11), and nothing
-    // climbs: the lane fails. When the ladder lands, the lane completes and this test
-    // fails until its marker is removed.
+    // climbs after it: the lane fails. When the ladder lands, the lane completes and this
+    // test fails until its marker is removed.
     const gpa = testing.allocator;
     var circuit = try shared_example.build(gpa, .reference);
     defer circuit.deinit();

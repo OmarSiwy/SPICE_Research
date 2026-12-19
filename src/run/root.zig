@@ -182,13 +182,14 @@ const Spine = struct {
             inline else => |tag| {
                 const A = analyses.Module(tag);
                 const planned = probe.begin(spine.io);
-                var models: [models_max]plan.ModelCount = undefined;
-                assert(spine.session.circuit.batches.len <= models_max);
+                const models = spine.gpa.alloc(plan.ModelCount, spine.session.circuit.batches.len) catch
+                    return refuse(spine, view, lane_outcomes, .out_of_memory);
+                defer spine.gpa.free(models);
                 const problem = features.of(spine.session.circuit, topology.system.conductance.pattern.slotCount(), &topology.symbolic, .{
                     .family = @field(plan.Family, @tagName(A.family)),
                     .newton_iterations = A.iterations_estimate,
                     .lanes = view.population,
-                }, models[0..spine.session.circuit.batches.len]);
+                }, models);
                 const placed = plan.place(spine.session.machine, &problem, spine.session.contract, spine.session.overrides) catch |cause| {
                     const field = plan.refusal(spine.session.machine, &problem, spine.session.contract, spine.session.overrides).?.field;
                     return refuse(spine, view, lane_outcomes, .{ .pin = .{ .field = field, .cause = cause } });
@@ -247,9 +248,6 @@ const Spine = struct {
         }
     }
 };
-
-/// The most device batches a circuit may hold for the features of one plan.
-const models_max = 64;
 
 /// The analysis tag of the analysis file named `name`, for `core.Query.analysis`.
 pub fn tagOf(comptime name: []const u8) u16 {
