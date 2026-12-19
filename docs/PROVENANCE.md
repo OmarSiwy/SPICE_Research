@@ -112,3 +112,25 @@ ReleaseSafe and ReleaseFast, and every public declaration of the three
 modules that is not generic passes semantic analysis. The one thing the build must provide is
 libc for the `measure` tests, as ESpice's own build does (`build.zig` line
 566): `sci.zig` checks its digits against C's `snprintf`.
+
+## Devices and the circuit
+
+Sources beyond those listed above:
+
+- VerA 0.23.0, commit d26fe7f (https://github.com/Scouren/VerA)
+- ESpice, branch `development`, commit a5364cd
+
+| Here | From | How |
+|---|---|---|
+| `src/device/contract.zig` | VerA d26fe7f, `lib/contract.zig`; `lib/contract/rows.zig` (`QStamp`, `Rows`, `Sites`, `probes`, `rows`, `sites`), `masks.zig` (`jac_rows`, `jac_pattern`, `ddx_reads`, `limit_reads`, `limit_writes`), `noise.zig` (`NoiseGen`), `sim_state.zig` (`Constant`); `docs/host/device.md`, `state.md`, `families.md`, `batching.md` | ported: the shape of a device (an unknown enum with terminals first, masks, charge sites with stamps, `constant`, noise generators, limiting masks, `batch_lead`). Every difference is a request in docs/DEVICE_INTERFACE.md section 7 |
+| `src/device/family.zig` | VerA d26fe7f, `lib/contract/family.zig` (`RefFamily`, `family_fns`, `family_primitives`, the numerics comment above `family_fns`) | ported: values typed by their dependency set, `con`, `probe`, `sel`, `val`, `ddxAt`, `to` and the arithmetic, lanes holding exactly the carried unknowns of the set. Rewritten over `core.lanes` so a value holds one point per SIMD lane; the primitives cut to what the five models use |
+| `src/device/validate.zig` | VerA d26fe7f, `lib/contract/validate.zig` (`AllowedPubDecl`, the test "every contract member at once (allowlist cannot drift)") | ported: required declarations, refusal of an unknown public name, the every-declaration mock and its drift check. The messages and the table checks are new |
+| `src/device/models/` | circuit-sim-by-hand, `00-shared-example.md` section 2 (equations, the Verilog-A sketches); `scripts/models.py` (`mos`, `bjt`, `qC`, `cC`) | the equations; the bodies are new |
+| `src/device/physics.zig` | the 2019 SI definitions; circuit-sim-by-hand `scripts/models.py` line 2 (`kB`, `qe`) | the same digits |
+| `src/device/staging.zig`, `src/kernel/reduce.zig` | ESpice `main` 9578555, `src/device/kernels.zig` (`ReduceKernel`, `segmentSum`); ESpice `development` a5364cd, `docs/perf_research/09-after-the-levers.md` (N8, lane-affine staging) | the idea: each slot sums its own contiguous segment in tape order, a staging cell written and reduced by one worker. Signed terms, the lane loop and the GPU entry are new |
+| `src/kernel/gather.zig`, the ground entry of `src/device/assembly.zig` | standards 5c64ed7, `skills/hardware/spice-engine/SKILL.md` step 1 (the `gath` tape, a trash row for ground) | the idea |
+| `src/kernel/evaluate/` | VerA d26fe7f, `docs/host/batching.md` (a family whose `V` is a vector evaluates W points per call) | the idea, under the foundation's kernel contract |
+| `src/core/circuit.zig` | ESpice `development` a5364cd, `src/core/design.zig` (`Design`, `Batch`: one batch per device type, instances as columns, ids and no pointers) and `src/core/plan.zig` (written once, then only read) | the idea; the builder, the unknown numbering, the linear tables and the classes are new |
+| `tests/fixtures/generate.py`, `tests/fixtures/devices.zon` | circuit-sim-by-hand `scripts/models.py` (sha256 3c79cd5b5d1472fc042778ea59117e6b15c81563669ffd5718ebd097fd176f60, recorded in the fixture), `scripts/s04_ac.py` lines 38 to 40 (the noise densities) | every number computed by the collection's script; the generator arranges them in kernel column order. Rerunning it reproduces the committed file byte for byte |
+| `tests/shared_example.zig` | circuit-sim-by-hand `00-shared-example.md` sections 1 and 5 | the netlist and the variants |
+| `docs/DEVICE_INTERFACE.md` section 7 | ESpice `development` a5364cd, `docs/perf_research/12-math-and-contract.md` (M7, the request table) | the requests ESpice made, mapped onto this contract |

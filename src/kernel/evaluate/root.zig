@@ -54,7 +54,7 @@ pub fn Evaluate(comptime D: type, comptime mode: Mode) type {
         "Make the body straight-line, or sort its batch by `region` (docs/DEVICE_INTERFACE.md)");
     if (contract.declares(D, .State)) @compileError("device '" ++ D.name ++
         "' declares State: its committed state is a plane of its own that src/events/ owns, " ++
-        "which is not built (docs/DEVICE_INTERFACE.md section 5)");
+        "which is not built (docs/DEVICE_INTERFACE.md section 6)");
     const unknown_count = contract.unknownCount(D);
     const field_names = @typeInfo(D.Instance).@"struct".field_names;
     return struct {

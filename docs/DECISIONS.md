@@ -235,3 +235,156 @@ docs/OUTPUT.md ("Where the copy differs from the house rules") and
 `tools/check_style.py` reports 33 of them, all in copied files; request 5
 asks the foundation how the gate should treat them. Alternative: restyle
 the copy, which ends its byte identity with ESpice.
+
+## Devices
+
+**D1. The contract keeps VerA's shape and changes only what DEVICE_INTERFACE.md section 7 lists.**
+A device is still a namespace with an unknown enum, masks, charge sites with
+stamps and a scalar family chosen by the host. The sixteen differences
+(no `SimState`, per-point instance values, `f64`-only cards, exact patterns,
+plain state columns, one breakpoint per lane, crossing functions, and the
+requests of the registered candidates) are each written as a request with
+its reason. Alternative: adopt `lib/contract.zig` unchanged and adapt the
+solver to it; its `SimState`, `*const Instance` and `stateCtl` couple an
+evaluation to the iteration index and to retained state, which the brief's
+state protocol forbids.
+
+**D2. The scalar family is a smaller one over `core.lanes`, not VerA's `RefFamily`.**
+`contract.Family(F, carried)` keeps VerA's idea (a value typed by the set of
+unknowns it depends on, lanes for exactly the carried ones) but a value
+holds one point per SIMD lane of the foundation's lane family, so the same
+body is the scalar oracle at width 1 and SIMD at width 4. It has the
+primitives the five models use; the rest of `family_primitives` is added
+with the first model that needs each. Alternative: port `RefFamily` (511
+lines, `V = f64` only, lanes as `@Vector(popcount, L)`), which batches
+points only through a second family.
+
+**D3. A declared pattern is exact.**
+`contract.rows` and `contract.sites` require a value's dependency set to be
+the declared one, not a subset: an over-approximated pattern stamps
+structural zeros every iteration and hides a dependency a model change
+adds. A device widens on purpose with `.to(mask)`. Alternative: VerA's
+over-approximation (a set bit may be a zero).
+
+**D4. Every card, instance and state field is an `f64`.**
+The first version allowed integers in `Model`. A card is passed to the
+kernel field by field and stored by the circuit as `f64`s, and an instance
+field is a column with lanes, so one element type keeps both paths one
+code. An integer parameter (a model selector) is an exact `f64`.
+Alternative: integer fields with a second column type.
+
+**D5. One staging column per output, in the order `f`, `g`, `q`, `c`.**
+Rows, sites and columns ascending (DEVICE_INTERFACE.md section 4). A
+batch's cells are laid out for `linearize`, and `residual` stages into the
+first cells of the same range, so one layout serves both modes and a pull
+map for `f` or `q` is the same in both. Alternative: one layout per mode,
+which doubles the layout and the pull maps for no saving in cells.
+
+**D6. GPU entries are written out by hand, one per model and mode.**
+Brief 6.11's default (explicit kernel parameters; F4). Zig cannot generate a
+function's parameter list, so each entry is its flattened declaration and a
+call of `runElement`; `exec.Launch` checks it at compile time and
+`tests/devices.zig` instantiates every launch. Ten entries today, two per
+model. Alternative: one by-value argument block (T1), which would let the
+entry be generated; no driver was run with a block that size.
+
+**D7. An optional hook with no caller is checked for presence and kind only.**
+As F11 does for the registry: `breakpoint`, `crossing`, `accept`, `limit`,
+`region`, `q_unlatched` and `min_response_delay` have their signatures in
+DEVICE_INTERFACE.md section 2, a mock in `src/device/validate.zig` declares
+each in that shape, and the first caller (`src/events/`, the Newton
+builder, P2) checks the signature it calls. Alternative: check full
+signatures now, for functions nothing calls.
+
+**D8. A stateful device and a `batch_lead` device are refused by the kernel, at compile time.**
+Without `src/events/` there is no owner for the state planes, and without
+the lead protocol a body that decides per point is wrong at width above 1.
+`Evaluate` names the reason (`tests/compile_fail/device_stateful.zig`).
+Alternative: evaluate them as if stateless or at width 1, which is a silent
+wrong number.
+
+**D9. The scalar family's residue, measured by hand.**
+The codegen probe in `build.zig` is the foundation's and compiles the kernel
+root without `device` (request 7), so the pairs were run once with the probe
+wired to `device` in a scratch edit (x86-64-v3, ReleaseFast,
+`tools/asm_probe.py --report`), and the edit reverted:
+`Evaluate(rt, .residual)` at width 1 against the same arithmetic by hand:
+IDENTICAL (48 instructions each). `Evaluate(sql, .linearize)` at width 4
+against a hand-written `@Vector(4, f64)` chain rule with `@select`: 80
+instructions each with the same mnemonic multiset, scheduled differently,
+which the script calls RESIDUE because it compares sequences. The same body
+at width 1: 86 against 83 instructions, one more branch, a blend where the
+hand version masks, and two register zeroings. The width-1 body is the tail
+and the oracle; the width-4 body is the hot path. Request 7(c) asks for the
+RT pair to be pinned.
+
+**D10. The circuit knows no device model.**
+`core.circuit` stores a batch as a tag, counts, the card and `f64` columns;
+the typed doors (`device.card`, `Card(kind).instance`, `device.modelOf`) are
+in `src/device/batch.zig`. `core` sits below `device` in the module DAG, so a
+typed circuit would need `core` to import every model. Alternative: one
+circuit type per device set, generated.
+
+**D11. The circuit holds no sparsity pattern and no slot map (task brief over build brief 4.2).**
+Brief 4.2 lists them in the circuit; the devices brief does not, and both
+depend on the technique's unknowns (which rows a device's terminals land
+in). The circuit gives terminals, unknowns and classes; `core.pattern.build`
+and `device.staging.build` turn a technique's contribution list into a
+pattern and a pull map, as `tests/assembly.zig` does.
+
+**D12. A batch is opened for its exact instance count.**
+`Builder.batch` allocates the batch's columns for `instance_capacity` and
+`finish` asserts that many were added: one allocation per batch, sized once.
+Alternative: a growing list, which allocates in the add path.
+
+**D13. The unknown plane carries one more entry, ground, kept at zero.**
+A terminal on ground gathers that entry, so the gather never tests for
+ground, and `evaluate` asserts the entry is zero in every lane. The kernel
+computes every output of an instance, ground rows included; the pull map
+drops a contribution with no slot (`staging.build`). Alternative: a branch
+per element, or per-instance output masks.
+
+**D14. The device stage is a module of its own, `assembly`, rooted at `src/device/assembly.zig`.**
+It drives the kernels, so it imports `kernel`, which imports `device`; inside
+`device` it would be a cycle. It stays in `src/device/` because brief 4.1
+puts "staging and assembly" there. Alternative: `src/kernel/`, whose files
+are element functions and their entries.
+
+**D15. Region items are instances times lanes for `evaluate` and slots times lanes for `assemble`.**
+Each is the stage's unit of work at the lane count it ran with, so
+nanoseconds per item compare across lane counts. The first version counted
+slots alone for `assemble`.
+
+**D16. The reduce is compared with the naive scatter bitwise, except a NaN's sign and payload.**
+Two different loops may order the operands of a sum of NaNs differently,
+and IEEE 754 leaves the result's sign and payload unspecified. Every other
+comparison of the suite (worker counts, widths, lanes) is fully bitwise,
+NaN bits included, because it compares one loop with itself.
+
+**D17. Instance classes are computed at `finish` and not used yet.**
+`class_of` and `representative` exist for P2; nothing evaluates once per
+class until P2 is built, and its key also needs the unknowns read and the
+state (brief 2.5 item 6).
+
+**D18. Hot and cold.**
+The circuit's batches are the cold description, read once when a layout is
+built. What the kernels walk every iteration is the stage
+(`assembly.Stage`): the gathered unknown columns, the per-lane field plane
+and the staging cells, each with the lanes of one entry adjacent; the card
+is a by-value kernel parameter.
+
+**D19. Model values are compared with the collection at 1e-12 relative.**
+Both sides are `f64` with a different operation order and a different
+`exp` (NumPy against `exec.math`), so the tolerance is a few hundred ulps,
+with a floor for values that cancel. The collection marks its PNOISE figure
+as not independently verified; no PNOISE number is used.
+
+**D20. The residual-only evaluation carries the `ddx_reads` lanes.**
+The first version used the family with no lanes, which does not compile for
+a device that reads `ddx` in `eval`. A value never reads a lane it does not
+hold, so the result is still bit-identical to the full evaluation
+(`tests/devices.zig`, the `Sloped` mock).
+
+**D21. The evaluation kernel's body raises its comptime branch quota to 200,000.**
+The family resolves every lane of every value at comptime, and one body of
+a three-terminal model spends the default 1,000.

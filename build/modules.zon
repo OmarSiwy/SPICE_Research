@@ -117,7 +117,7 @@
             .name = "device_stateful",
             .path = "tests/compile_fail/device_stateful.zig",
             .imports = .{ "device", "kernel" },
-            .message = "device 'latch' declares State: its committed state is a plane of its own that src/events/ owns, which is not built (docs/DEVICE_INTERFACE.md section 5)",
+            .message = "device 'latch' declares State: its committed state is a plane of its own that src/events/ owns, which is not built (docs/DEVICE_INTERFACE.md section 6)",
         },
     },
 }

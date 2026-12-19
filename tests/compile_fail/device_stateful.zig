@@ -2,7 +2,7 @@
 //! evaluation kernel. Must fail naming the device and the missing owner of
 //! its state plane: a stateful device is refused, never evaluated as if it
 //! had no state.
-//! Cites: build brief 4.4 ("State protocol") and 4.7; docs/DEVICE_INTERFACE.md section 5.
+//! Cites: build brief 4.4 ("State protocol") and 4.7; docs/DEVICE_INTERFACE.md section 6.
 //!
 //! Contents: one device namespace and the instantiation that refuses it:
 //! `pub const name`, `Unknown`, `terminal_count`, `Model`, `Instance`, `State`,
