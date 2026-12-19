@@ -1,0 +1,430 @@
+//! The machine file: what a planner may know about one host and its cards.
+//! In: the file's text, written once per machine by a calibration tool. Out:
+//! a `Machine`, and the text of a `Machine`. The format is ZON, so a person
+//! can read and diff it and the reader and writer are the standard library's.
+//!
+//! Two rules shape the schema. Every number carries the evidence it rests
+//! on, and a number nobody measured is absent, never a default: an optional
+//! field left out is `null`, a row list left out is empty, and the planner
+//! refuses to price a path whose rows are missing. A card is priced only
+//! against the host it is listed under.
+//! Cites: build brief 4.9 ("Machine file") and 2.0 (the evidence labels);
+//! ESpice `src/analysis/machine.zig` on `development` (the constants, the
+//! model, LU and lane rows; docs/PROVENANCE.md); round-4 audit item 36.
+//!
+//! Contents:
+//! - `pub const Evidence = enum(u8)`: what a number rests on.
+//! - `pub const TimeRow`, `ScalingRow`, `PairRow`, `FactorRow`, `LaneRow`: measured rows.
+//! - `pub const KernelForm = enum(u8)`: the memory form of a batched factor kernel.
+//! - `pub const HostModel`, `HostFactor`, `Host`: the host side.
+//! - `pub const CardModel`, `Card`: one card.
+//! - `pub const Machine = struct`: one host and its cards.
+//! - `pub const Flaw = enum(u8)`: why a machine cannot be planned on.
+//! - `pub const ParseError`: why `parse` refused.
+//! - `pub fn Known(comptime T: type) type`: a value with its evidence.
+//! - `pub fn parse(gpa: Allocator, arena: Allocator, source: [:0]const u8, diagnostics: *std.zon.parse.Diagnostics) ParseError!Machine`
+//! - `pub fn write(machine: Machine, writer: *std.Io.Writer) std.Io.Writer.Error!void`
+//! - `pub fn flaw(machine: *const Machine) ?Flaw`
+
+const std = @import("std");
+const assert = std.debug.assert;
+const Allocator = std.mem.Allocator;
+const exec = @import("exec");
+const Family = @import("features.zig").Family;
+
+/// What a number rests on, strongest first. The labels are the build
+/// brief's own (section 2.0).
+pub const Evidence = enum(u8) {
+    /// Measured by this core's calibration on this machine.
+    measured,
+    /// Measured on the card with stand-in kernels (research round 4).
+    measured_on_card,
+    /// Measured by ESpice on this machine.
+    espice_measured,
+    /// Predicted by ESpice's card model; its own error is up to 30% of a deck's wall time.
+    espice_model,
+    /// Taken from a publication or a vendor's documentation.
+    published,
+    /// Reasoned, not measured.
+    argued,
+};
+
+/// One measured time at one problem size. A list of these is sorted by
+/// `size`, strictly ascending, and prices only sizes inside its range.
+pub const TimeRow = struct {
+    /// The size measured: instances of a model per evaluation pass.
+    size: u64,
+    /// Time of the whole batch at that size.
+    microseconds: f64,
+    evidence: Evidence,
+};
+
+/// The measured gain of running one kernel on several host threads.
+pub const ScalingRow = struct {
+    threads: u32,
+    /// Time on one thread over time on `threads` threads.
+    gain: f64,
+    evidence: Evidence,
+};
+
+/// How a batched factor kernel lays out what it reads per multiply-subtract pair.
+pub const KernelForm = enum(u8) {
+    /// Value, row index and destination index per pair: 24 bytes. The form measured on cards.
+    bytes_24,
+    /// Values only, the indices folded into the schedule: 8 bytes. Never run on a card.
+    bytes_8,
+};
+
+/// The price of one multiply-subtract pair of one lane in a saturated
+/// batched refactor: bytes per pair over the card's stream rate.
+pub const PairRow = struct {
+    form: KernelForm,
+    picoseconds: f64,
+    evidence: Evidence,
+};
+
+/// One sparse factor timed on both sides: the host and a card, on the same
+/// matrix. Two rows of one thickness class price the rent-or-buy of a pivot
+/// epoch between their sizes.
+pub const FactorRow = struct {
+    /// Unknowns of the measured matrix.
+    unknowns: u32,
+    /// Multiply-add pairs of one refactor of it.
+    pairs: u64,
+    /// Host refactor and both solves, on one thread.
+    host_microseconds: f64,
+    /// One card call: refactor and both solves, upload to download.
+    card_microseconds: f64,
+    /// What moving one pivot epoch to the card costs once: its table build.
+    build_microseconds: f64,
+    evidence: Evidence,
+};
+
+/// One lane family timed whole on both sides at one batch size. A list of
+/// these is sorted by family, then by `lanes` strictly ascending.
+pub const LaneRow = struct {
+    family: Family,
+    /// Points in the measured batch.
+    lanes: u32,
+    /// The whole batch on the card path, its host part and the driver start included.
+    card_seconds: f64,
+    /// The whole batch on the host path, at the host's cores.
+    host_seconds: f64,
+    /// The part of `card_seconds` that runs on the host whatever the card, when it was timed apart.
+    host_part_seconds: ?f64 = null,
+    evidence: Evidence,
+};
+
+/// One device model on the host.
+pub const HostModel = struct {
+    /// The model's kernel name: the key `Features.models` uses.
+    kernel: []const u8,
+    /// The SIMD width this kernel ran fastest at.
+    width: ?Known(exec.Width) = null,
+    /// One evaluation pass on one core, by instance count.
+    evaluate: []const TimeRow = &.{},
+    /// Sorted by `threads`, strictly ascending.
+    scaling: []const ScalingRow = &.{},
+};
+
+/// The sparse factor on the host.
+pub const HostFactor = struct {
+    /// One multiply-add pair of a refactor or a triangular solve, on one thread.
+    nanoseconds_per_pair: ?Known(f64) = null,
+    width: ?Known(exec.Width) = null,
+    /// Sorted by `threads`, strictly ascending.
+    scaling: []const ScalingRow = &.{},
+};
+
+/// The host: the machine every card is priced against.
+pub const Host = struct {
+    /// The CPU model, as a record.
+    name: []const u8,
+    /// Cores the thread pool may use; a plan never asks for more threads.
+    cores: ?Known(u32) = null,
+    sockets: ?Known(u32) = null,
+    memory_channels: ?Known(u32) = null,
+    numa_nodes: ?Known(u32) = null,
+    /// Measured stream bandwidth of all sockets together.
+    stream_gigabytes_per_second: ?Known(f64) = null,
+    factor: HostFactor = .{},
+    models: []const HostModel = &.{},
+};
+
+/// One device model on a card.
+pub const CardModel = struct {
+    kernel: []const u8,
+    /// One evaluation pass end to end, the fixed cost of the round trip included, by instance count.
+    evaluate: []const TimeRow = &.{},
+};
+
+/// One card. `backend` is never `.cpu`.
+pub const Card = struct {
+    /// The card model, as a record.
+    name: []const u8,
+    backend: exec.Backend,
+    /// Whether this core's emitted kernels matched the host bit for bit on
+    /// this card. Until it is set, no plan places a kernel here on its own.
+    oracle_passed: bool = false,
+    /// FP32 throughput over FP64 throughput: about 2 on a datacenter card, 49 to 64 on a consumer one.
+    fp32_per_fp64: ?Known(f64) = null,
+    memory_bytes: ?Known(u64) = null,
+    /// One-time driver start a process pays before its first launch.
+    driver_start_milliseconds: ?Known(f64) = null,
+    /// One launch with a spinning sync.
+    launch_microseconds: ?Known(f64) = null,
+    /// The fixed cost of one device-evaluation round trip: its launches and the one host wait.
+    evaluate_fixed_microseconds: ?Known(f64) = null,
+    /// Pinned host-to-card transfer rate.
+    bus_gigabytes_per_second: ?Known(f64) = null,
+    /// Stream copy rate of device memory.
+    stream_terabytes_per_second: ?Known(f64) = null,
+    /// The L2 cache, and the copy rate of a working set that fits it.
+    cache_bytes: ?Known(u64) = null,
+    cache_terabytes_per_second: ?Known(f64) = null,
+    /// The latency of one step of a chain of dependent steps.
+    chain_step_microseconds: ?Known(f64) = null,
+    /// Threads the card executes as one wave or warp.
+    wave_width: ?Known(u32) = null,
+    /// Tensor-core rate, for the exact-product front kernel.
+    tensor_teraflops: ?Known(f64) = null,
+    /// Instances of one model per launch below which one host core is faster.
+    evaluate_instances_min: ?Known(f64) = null,
+    /// Right-hand sides from which a level schedule over inverted supernode blocks beats replay on this card.
+    inverted_blocks_right_hand_sides_min: ?Known(u32) = null,
+    /// One row per kernel form at most.
+    pair_lanes: []const PairRow = &.{},
+    models: []const CardModel = &.{},
+    factors: []const FactorRow = &.{},
+    lanes: []const LaneRow = &.{},
+};
+
+/// One host and the cards priced against it.
+pub const Machine = struct {
+    host: Host,
+    cards: []const Card = &.{},
+};
+
+/// Why a machine cannot be planned on. `flaw` returns the first one.
+pub const Flaw = enum(u8) {
+    /// A card names the CPU as its backend.
+    card_on_cpu,
+    /// A time, a gain, a rate or a size is not finite and positive.
+    value_not_positive,
+    /// A row list is not sorted the way its type's doc requires.
+    rows_unsorted,
+    /// Two entries of one list name the same kernel, or two pair rows the same form.
+    key_repeated,
+};
+
+/// Why `parse` refused. `diagnostics` says where when the text is not ZON
+/// of this schema.
+pub const ParseError = error{
+    OutOfMemory,
+    /// The text is not ZON, or does not match the schema.
+    ParseZon,
+    /// The text parsed, and `flaw` rejects the machine it describes.
+    InvalidMachine,
+};
+
+/// A value of type `T` together with what it rests on. A field of type
+/// `?Known(T)` that is `null` is a value nobody has measured.
+pub fn Known(comptime T: type) type {
+    return struct { value: T, evidence: Evidence };
+}
+
+/// Parses the text of a machine file. Every slice of the result, and the
+/// messages of `diagnostics`, live in `arena`; `gpa` is scratch and holds
+/// nothing on return. A field the schema does not know is an error, so a
+/// misspelt row cannot silently price nothing.
+pub fn parse(gpa: Allocator, arena: Allocator, source: [:0]const u8, diagnostics: *std.zon.parse.Diagnostics) ParseError!Machine {
+    const machine = try std.zon.parse.fromSlice(Machine, .{
+        .gpa = gpa,
+        .arena = arena,
+        .source = source,
+        .diagnostics = diagnostics,
+    });
+    if (flaw(&machine) != null) return error.InvalidMachine;
+    return machine;
+}
+
+/// Writes `machine` as the text `parse` reads. Unknown fields are left out.
+/// Asserts that `flaw(&machine)` is null.
+pub fn write(machine: Machine, writer: *std.Io.Writer) std.Io.Writer.Error!void {
+    assert(flaw(&machine) == null);
+    try std.zon.stringify.serialize(machine, .{ .emit_default_optional_fields = false }, writer);
+    try writer.writeByte('\n');
+}
+
+/// Returns the first reason `machine` cannot be planned on, or null. This
+/// is the one validation of a machine file; past it the sorted rows and
+/// positive values are preconditions of the planner.
+pub fn flaw(machine: *const Machine) ?Flaw {
+    const host = &machine.host;
+    if (host.factor.nanoseconds_per_pair) |price| if (!positive(price.value)) return .value_not_positive;
+    if (host.stream_gigabytes_per_second) |rate| if (!positive(rate.value)) return .value_not_positive;
+    if (scalingFlaw(host.factor.scaling)) |found| return found;
+    for (host.models, 0..) |model, index| {
+        for (host.models[0..index]) |earlier| if (std.mem.eql(u8, earlier.kernel, model.kernel)) return .key_repeated;
+        if (timeFlaw(model.evaluate)) |found| return found;
+        if (scalingFlaw(model.scaling)) |found| return found;
+    }
+    for (machine.cards) |*card| if (cardFlaw(card)) |found| return found;
+    return null;
+}
+
+// ---- private ----
+
+fn positive(value: f64) bool {
+    return std.math.isFinite(value) and value > 0;
+}
+
+fn timeFlaw(rows: []const TimeRow) ?Flaw {
+    for (rows, 0..) |row, index| {
+        if (!positive(row.microseconds)) return .value_not_positive;
+        if (row.size == 0) return .value_not_positive;
+        if (index > 0 and rows[index - 1].size >= row.size) return .rows_unsorted;
+    }
+    return null;
+}
+
+fn scalingFlaw(rows: []const ScalingRow) ?Flaw {
+    for (rows, 0..) |row, index| {
+        if (!positive(row.gain)) return .value_not_positive;
+        if (row.threads == 0) return .value_not_positive;
+        if (index > 0 and rows[index - 1].threads >= row.threads) return .rows_unsorted;
+    }
+    return null;
+}
+
+fn cardFlaw(card: *const Card) ?Flaw {
+    if (card.backend == .cpu) return .card_on_cpu;
+    const rates = [_]?Known(f64){
+        card.fp32_per_fp64,                 card.driver_start_milliseconds,   card.launch_microseconds,
+        card.evaluate_fixed_microseconds,   card.bus_gigabytes_per_second,    card.stream_terabytes_per_second,
+        card.cache_terabytes_per_second,    card.chain_step_microseconds,     card.tensor_teraflops,
+        card.evaluate_instances_min,
+    };
+    for (rates) |rate| if (rate) |known| if (!positive(known.value)) return .value_not_positive;
+    for (card.pair_lanes, 0..) |row, index| {
+        if (!positive(row.picoseconds)) return .value_not_positive;
+        for (card.pair_lanes[0..index]) |earlier| if (earlier.form == row.form) return .key_repeated;
+    }
+    for (card.models, 0..) |model, index| {
+        for (card.models[0..index]) |earlier| if (std.mem.eql(u8, earlier.kernel, model.kernel)) return .key_repeated;
+        if (timeFlaw(model.evaluate)) |found| return found;
+    }
+    for (card.factors) |row| {
+        if (row.unknowns == 0 or row.pairs == 0) return .value_not_positive;
+        if (!positive(row.host_microseconds) or !positive(row.card_microseconds)) return .value_not_positive;
+        if (!std.math.isFinite(row.build_microseconds) or row.build_microseconds < 0) return .value_not_positive;
+    }
+    for (card.lanes, 0..) |row, index| {
+        if (row.lanes == 0 or !positive(row.card_seconds) or !positive(row.host_seconds)) return .value_not_positive;
+        if (row.host_part_seconds) |part| if (!positive(part)) return .value_not_positive;
+        if (index == 0) continue;
+        const earlier = card.lanes[index - 1];
+        if (@backingInt(earlier.family) > @backingInt(row.family)) return .rows_unsorted;
+        if (earlier.family == row.family and earlier.lanes >= row.lanes) return .rows_unsorted;
+    }
+    return null;
+}
+
+// ---- tests ----
+
+const test_machine: Machine = .{
+    .host = .{
+        .name = "test host",
+        .cores = .{ .value = 8, .evidence = .measured },
+        .factor = .{ .nanoseconds_per_pair = .{ .value = 0.5, .evidence = .measured } },
+        .models = &.{.{
+            .kernel = "diode",
+            .width = .{ .value = .w4, .evidence = .measured },
+            .evaluate = &.{
+                .{ .size = 1, .microseconds = 0.5, .evidence = .measured },
+                .{ .size = 1024, .microseconds = 90, .evidence = .measured },
+            },
+            .scaling = &.{.{ .threads = 8, .gain = 3.3, .evidence = .espice_measured }},
+        }},
+    },
+    .cards = &.{.{
+        .name = "test card",
+        .backend = .cuda,
+        .memory_bytes = .{ .value = 8 << 30, .evidence = .published },
+        .pair_lanes = &.{.{ .form = .bytes_24, .picoseconds = 12, .evidence = .measured_on_card }},
+        .lanes = &.{
+            .{ .family = .transient, .lanes = 1024, .card_seconds = 3.4, .host_seconds = 1.8, .evidence = .espice_measured },
+            .{ .family = .transient, .lanes = 8192, .card_seconds = 9.5, .host_seconds = 14.6, .host_part_seconds = 2.4, .evidence = .espice_measured },
+        },
+    }},
+};
+
+test "write then parse gives the machine back, and unknown fields stay absent" {
+    // Oracle: the round trip. The machine written and read again must equal the one
+    // written, and the text must not mention a field that was never set.
+    const gpa = std.testing.allocator;
+    var arena_state: std.heap.ArenaAllocator = .init(gpa);
+    defer arena_state.deinit();
+    var text: std.Io.Writer.Allocating = .init(gpa);
+    defer text.deinit();
+    try write(test_machine, &text.writer);
+    try std.testing.expect(std.mem.find(u8, text.written(), "sockets") == null);
+    try std.testing.expect(std.mem.find(u8, text.written(), "chain_step_microseconds") == null);
+
+    const source = try arena_state.allocator().dupeSentinel(u8, text.written(), 0);
+    var diagnostics: std.zon.parse.Diagnostics = undefined;
+    const read = try parse(gpa, arena_state.allocator(), source, &diagnostics);
+    try std.testing.expectEqualDeep(test_machine, read);
+    try std.testing.expectEqual(@as(?Known(u32), null), read.host.sockets);
+    try std.testing.expectEqual(false, read.cards[0].oracle_passed);
+}
+
+test "parse refuses a field the schema does not know" {
+    // Oracle: the rule of the header. A misspelt field must be an error, not a silent null.
+    const gpa = std.testing.allocator;
+    var arena_state: std.heap.ArenaAllocator = .init(gpa);
+    defer arena_state.deinit();
+    var diagnostics: std.zon.parse.Diagnostics = undefined;
+    const misspelt = ".{ .host = .{ .name = \"h\", .socket = .{ .value = 1, .evidence = .measured } } }";
+    try std.testing.expectError(error.ParseZon, parse(gpa, arena_state.allocator(), misspelt, &diagnostics));
+}
+
+test flaw {
+    // Oracle: a table of hand-broken machines and the flaw each one has.
+    try std.testing.expectEqual(@as(?Flaw, null), flaw(&test_machine));
+    var arena_state: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena_state.deinit();
+    const cases = [_]struct { source: [:0]const u8, expected: Flaw }{
+        .{ .source = ".{ .host = .{ .name = \"h\" }, .cards = .{ .{ .name = \"c\", .backend = .cpu } } }", .expected = .card_on_cpu },
+        .{
+            .source = ".{ .host = .{ .name = \"h\", .factor = .{ .nanoseconds_per_pair = .{ .value = 0, .evidence = .argued } } } }",
+            .expected = .value_not_positive,
+        },
+        .{
+            .source = ".{ .host = .{ .name = \"h\", .models = .{ .{ .kernel = \"m\", .evaluate = .{" ++
+                " .{ .size = 64, .microseconds = 1, .evidence = .measured }, .{ .size = 64, .microseconds = 2, .evidence = .measured } } } } } }",
+            .expected = .rows_unsorted,
+        },
+        .{
+            .source = ".{ .host = .{ .name = \"h\", .models = .{ .{ .kernel = \"m\" }, .{ .kernel = \"m\" } } } }",
+            .expected = .key_repeated,
+        },
+        .{
+            .source = ".{ .host = .{ .name = \"h\" }, .cards = .{ .{ .name = \"c\", .backend = .hip, .lanes = .{" ++
+                " .{ .family = .transient, .lanes = 8, .card_seconds = 1, .host_seconds = 1, .evidence = .measured }," ++
+                " .{ .family = .operating_point, .lanes = 8, .card_seconds = 1, .host_seconds = 1, .evidence = .measured } } } } }",
+            .expected = .rows_unsorted,
+        },
+    };
+    for (cases) |case| {
+        var diagnostics: std.zon.parse.Diagnostics = undefined;
+        const machine = try std.zon.parse.fromSlice(Machine, .{
+            .gpa = std.testing.allocator,
+            .arena = arena_state.allocator(),
+            .source = case.source,
+            .diagnostics = &diagnostics,
+        });
+        try std.testing.expectEqual(@as(?Flaw, case.expected), flaw(&machine));
+        try std.testing.expectError(error.InvalidMachine, parse(std.testing.allocator, arena_state.allocator(), case.source, &diagnostics));
+    }
+}

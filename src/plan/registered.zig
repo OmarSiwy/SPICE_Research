@@ -1,0 +1,273 @@
+//! The registered items: the nine names of the build brief's section 2.5,
+//! each with its class and the features that admit it, and the accuracy
+//! contract that says which of them a plan may hold. Names only: no solver,
+//! analysis or estimator is implemented here. Features and a contract in;
+//! "may this item be chosen" out.
+//! Cites: build brief 2.5 ("Register these"), 2.2 ("Lever classes"), 4.9
+//! and decisions 6.1 and 6.3; ESpice `docs/perf_research/07-prior-work.md`
+//! (the 2g + 4 rule) through the brief.
+//!
+//! Contents:
+//! - `pub const Class = enum(u8)`: what kind of choice an item is.
+//!     - `pub fn lever(class: Class) ?core.LeverClass`
+//! - `pub const Item = enum(u8)`: the nine registered items.
+//!     - `pub fn class(item: Item) Class`
+//!     - `pub fn admits(item: Item, features: *const Features) bool`
+//! - `pub const Set = std.EnumSet(Item)`: a set of items.
+//! - `pub const Contract = struct`: which classes and items a plan may hold.
+//!     - `pub const reference: Contract`
+//!     - `pub fn allows(contract: Contract, class: Class) bool`
+//!     - `pub fn chooses(contract: Contract, item: Item, features: *const Features) bool`
+
+const std = @import("std");
+const assert = std.debug.assert;
+const core = @import("core");
+const Features = @import("features.zig").Features;
+
+/// What kind of choice a plan entry is. The first four are the lever
+/// classes of `core.LeverClass`, by distance from the reference path; the
+/// last two are choices that are not levers on one run.
+pub const Class = enum(u8) {
+    exact,
+    rounding,
+    tolerance,
+    mode,
+    /// A different analysis: the user asked for it by name.
+    analysis,
+    /// A different estimator over many runs: equal in expectation, not run by run.
+    estimator,
+
+    /// The lever class of `class`, or null for the two that are not levers.
+    pub fn lever(class: Class) ?core.LeverClass {
+        return switch (class) {
+            .exact => .exact,
+            .rounding => .rounding,
+            .tolerance => .tolerance,
+            .mode => .mode,
+            .analysis, .estimator => null,
+        };
+    }
+};
+
+/// One registered item. The doc of each tag gives its name in the research
+/// reports, its class and the features that admit it.
+pub const Item = enum(u8) {
+    /// Nested-dissection ordering. Exact. Admitted by a thick block (`Features.thick`).
+    nested_dissection,
+    /// B5, the step machine: TR-BDF2 chosen by cost, events located on the
+    /// step's interpolant. Mode. Admitted by a transient with a digital
+    /// share and no oscillator driving the loop.
+    step_machine,
+    /// A6, adjoint sampled noise. An analysis. Admitted by a transient.
+    adjoint_sampled_noise,
+    /// B4, multilevel Monte Carlo on a shared factor. An estimator. Admitted by more than one sample.
+    multilevel_monte_carlo,
+    /// N2, the torn-Krylov solver. Tolerance. Admitted when linear
+    /// parasitics exist, the iteration count g is known and refactor pairs
+    /// over nnz(L+U) exceed 2g + 4.
+    torn_krylov,
+    /// P1 and P2, bypass at bit-equal keys. Exact. Admitted by any duplicate device state.
+    bit_equal_bypass,
+    /// P4, the wave-order operating-point initialiser. Mode. Admitted by an operating point.
+    wave_order_start,
+    /// S4, the warped envelope. An analysis. Admitted by a transient of an autonomous oscillator.
+    warped_envelope,
+    /// H1, the host-ceiling gate: a rule of the planner itself. Exact. Always admitted.
+    host_ceiling_gate,
+
+    /// The class this item is registered under.
+    pub fn class(item: Item) Class {
+        return switch (item) {
+            .nested_dissection, .bit_equal_bypass, .host_ceiling_gate => .exact,
+            .torn_krylov => .tolerance,
+            .step_machine, .wave_order_start => .mode,
+            .adjoint_sampled_noise, .warped_envelope => .analysis,
+            .multilevel_monte_carlo => .estimator,
+        };
+    }
+
+    /// Whether the problem has the features this item is registered for.
+    /// It says nothing about the contract; `Contract.chooses` adds that.
+    pub fn admits(item: Item, features: *const Features) bool {
+        return switch (item) {
+            .nested_dissection => features.thick(),
+            .step_machine => features.family == .transient and features.digital_share > 0 and !features.hints.oscillatory,
+            .adjoint_sampled_noise => features.family == .transient,
+            .multilevel_monte_carlo => features.samples > 1,
+            .torn_krylov => iterativePays(features),
+            .bit_equal_bypass => features.duplicate_state_fraction > 0,
+            .wave_order_start => features.family == .operating_point,
+            .warped_envelope => features.family == .transient and features.hints.oscillatory,
+            .host_ceiling_gate => true,
+        };
+    }
+};
+
+/// A set of registered items.
+pub const Set = std.EnumSet(Item);
+
+/// The part of the accuracy contract a planner reads: how far from the
+/// reference path a plan may go, and which registered items have earned
+/// being chosen without a pin. SPICE's own option set reaches the solvers
+/// directly; no choice here derives a number from it (decision 6.1).
+pub const Contract = struct {
+    /// The widest lever class a plan may hold. `.mode` is the default of
+    /// decision 6.3; `.exact` is its `reference` setting.
+    ceiling: core.LeverClass = .mode,
+    /// The items that have met the requested accuracy against their own
+    /// oracle. Only these are chosen automatically; any other is chosen
+    /// only by a pin. Empty until an item's builder proves it.
+    proven: Set = .empty,
+
+    /// The `reference` setting: the incumbent with exact levers, for regression runs.
+    pub const reference: Contract = .{ .ceiling = .exact };
+
+    /// Whether a plan under this contract may hold a choice of `class` at
+    /// all, pinned or not. An analysis is the user's request and always
+    /// allowed; an estimator changes results run by run, so it needs the
+    /// widest ceiling.
+    pub fn allows(contract: Contract, class: Class) bool {
+        if (class.lever()) |lever| return lever.within(contract.ceiling);
+        return switch (class) {
+            .analysis => true,
+            .estimator => contract.ceiling == .mode,
+            .exact, .rounding, .tolerance, .mode => unreachable,
+        };
+    }
+
+    /// Whether the planner picks `item` on its own: the features admit it,
+    /// the contract allows its class, and it is proven.
+    pub fn chooses(contract: Contract, item: Item, features: *const Features) bool {
+        return item.admits(features) and contract.allows(item.class()) and contract.proven.contains(item);
+    }
+};
+
+// ---- private ----
+
+/// ESpice's rule for an iterative path: it pays when one refactor costs
+/// more than the g iterations that replace it, each of which walks the
+/// factors twice, plus the set-up: pairs over nnz(L+U) above 2g + 4.
+fn iterativePays(features: *const Features) bool {
+    const iterations = features.krylov_iterations orelse return false;
+    if (features.linear_parasitic_share <= 0) return false;
+    if (features.factor_nonzeros == 0) return false;
+    const pairs: f64 = @floatFromInt(features.factor_pairs);
+    const nonzeros: f64 = @floatFromInt(features.factor_nonzeros);
+    const bar: f64 = @floatFromInt(2 * @as(u64, iterations) + 4);
+    assert(bar >= 4);
+    return pairs > bar * nonzeros;
+}
+
+comptime {
+    assert(@typeInfo(Item).@"enum".field_names.len == 9);
+}
+
+// ---- tests ----
+
+const base_features: Features = .{
+    .family = .operating_point,
+    .unknowns = 1_000,
+    .devices = 500,
+    .jacobian_nonzeros = 6_000,
+    .factor_nonzeros = 10_000,
+    .newton_iterations = 30,
+    .factor_pairs = 100_000,
+    .critical_path_depth = 50,
+    .widest_front = 20,
+};
+
+test "Item.class is the class the brief registers each item under" {
+    // Oracle: build brief 2.5, "Register these", read item by item and typed here.
+    const expected = [_]struct { Item, Class }{
+        .{ .nested_dissection, .exact },
+        .{ .step_machine, .mode },
+        .{ .adjoint_sampled_noise, .analysis },
+        .{ .multilevel_monte_carlo, .estimator },
+        .{ .torn_krylov, .tolerance },
+        .{ .bit_equal_bypass, .exact },
+        .{ .wave_order_start, .mode },
+        .{ .warped_envelope, .analysis },
+        .{ .host_ceiling_gate, .exact },
+    };
+    for (expected) |pair| try std.testing.expectEqual(pair[1], pair[0].class());
+    try std.testing.expectEqual(expected.len, @typeInfo(Item).@"enum".field_names.len);
+}
+
+test "Item.admits follows the features each item is registered for" {
+    // Oracle: a table worked by hand from the brief's rules, one feature changed per row.
+    var thick = base_features;
+    thick.factor_pairs = 500_000;
+    var mixed = base_features;
+    mixed.family = .transient;
+    mixed.digital_share = 0.4;
+    var oscillator = mixed;
+    oscillator.hints.oscillatory = true;
+    var ensemble = base_features;
+    ensemble.samples = 64;
+    var duplicates = base_features;
+    duplicates.duplicate_state_fraction = 0.9;
+
+    const cases = [_]struct { features: Features, item: Item, expected: bool }{
+        .{ .features = base_features, .item = .nested_dissection, .expected = false },
+        .{ .features = thick, .item = .nested_dissection, .expected = true },
+        .{ .features = base_features, .item = .step_machine, .expected = false },
+        .{ .features = mixed, .item = .step_machine, .expected = true },
+        .{ .features = oscillator, .item = .step_machine, .expected = false },
+        .{ .features = oscillator, .item = .warped_envelope, .expected = true },
+        .{ .features = mixed, .item = .warped_envelope, .expected = false },
+        .{ .features = mixed, .item = .adjoint_sampled_noise, .expected = true },
+        .{ .features = base_features, .item = .adjoint_sampled_noise, .expected = false },
+        .{ .features = base_features, .item = .multilevel_monte_carlo, .expected = false },
+        .{ .features = ensemble, .item = .multilevel_monte_carlo, .expected = true },
+        .{ .features = base_features, .item = .bit_equal_bypass, .expected = false },
+        .{ .features = duplicates, .item = .bit_equal_bypass, .expected = true },
+        .{ .features = base_features, .item = .wave_order_start, .expected = true },
+        .{ .features = mixed, .item = .wave_order_start, .expected = false },
+        .{ .features = mixed, .item = .host_ceiling_gate, .expected = true },
+    };
+    for (cases) |case| try std.testing.expectEqual(case.expected, case.item.admits(&case.features));
+}
+
+test "the torn-Krylov solver is admitted only past 2g + 4" {
+    // Oracle: hand arithmetic on ESpice's rule. With g = 20 the bar is 44; on 10,000
+    // factor nonzeros that is 440,000 pairs, and the rule is strict.
+    var features = base_features;
+    features.linear_parasitic_share = 0.8;
+    features.krylov_iterations = 20;
+    features.factor_pairs = 440_000;
+    try std.testing.expect(!Item.torn_krylov.admits(&features));
+    features.factor_pairs = 440_001;
+    try std.testing.expect(Item.torn_krylov.admits(&features));
+    features.krylov_iterations = null;
+    try std.testing.expect(!Item.torn_krylov.admits(&features));
+    features.krylov_iterations = 20;
+    features.linear_parasitic_share = 0;
+    try std.testing.expect(!Item.torn_krylov.admits(&features));
+}
+
+test "Contract: the reference setting holds exact choices only, and only proven items are chosen" {
+    // Oracle: decisions 6.1 and 6.3 of the brief, enumerated by hand.
+    const standard: Contract = .{};
+    const reference: Contract = .reference;
+    const allowed = [_]struct { Class, bool, bool }{
+        .{ .exact, true, true },
+        .{ .rounding, true, false },
+        .{ .tolerance, true, false },
+        .{ .mode, true, false },
+        .{ .analysis, true, true },
+        .{ .estimator, true, false },
+    };
+    for (allowed) |row| {
+        try std.testing.expectEqual(row[1], standard.allows(row[0]));
+        try std.testing.expectEqual(row[2], reference.allows(row[0]));
+    }
+
+    var thick = base_features;
+    thick.factor_pairs = 500_000;
+    try std.testing.expect(!standard.chooses(.nested_dissection, &thick));
+    const proven: Contract = .{ .proven = .initOne(.nested_dissection) };
+    try std.testing.expect(proven.chooses(.nested_dissection, &thick));
+    try std.testing.expect(!proven.chooses(.nested_dissection, &base_features));
+    const proven_start: Contract = .{ .ceiling = .exact, .proven = .initOne(.wave_order_start) };
+    try std.testing.expect(!proven_start.chooses(.wave_order_start, &base_features));
+}

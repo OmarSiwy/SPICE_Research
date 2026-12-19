@@ -1,0 +1,67 @@
+//! The `plan` module: the planner. A machine file, problem features, the
+//! accuracy contract and the caller's pins in; one plan per query out, as
+//! plain data and as text. Imports `core`, `probe` and `exec`. Re-exports only.
+//! Cites: build brief 4.9; docs/ARCHITECTURE.md section 14.
+//!
+//! Contents:
+//! - `pub const machine`: the machine file, its reader and its writer.
+//! - `pub const cost`: the prices a plan is decided on.
+//! - features (`features.zig`): `Family`, `Hints`, `ModelCount`, `Features`
+//! - the registered items (`registered.zig`): `Class`, `Item`, `ItemSet`, `Contract`
+//! - the plan (`plan.zig`): `Technique`, `Nonlinear`, `Linear`, `Integrator`, `Steady`,
+//!   `Initialiser`, `Bypass`, `Estimator`, `Ordering`, `SolveForm`, `Combination`,
+//!   `Placement`, `Field`, `Reason`, `Overrides`, `Plan`
+//! - placement (`place.zig`): `Error`, `Refusal`, `place`, `refusal`
+
+const features = @import("features.zig");
+const registered = @import("registered.zig");
+const planning = @import("plan.zig");
+const placing = @import("place.zig");
+
+/// The machine file: its schema, `parse`, `write` and `flaw`.
+pub const machine = @import("machine.zig");
+/// The cost model: `margin` and the prices of each part on each side.
+pub const cost = @import("cost.zig");
+
+pub const Family = features.Family;
+pub const Hints = features.Hints;
+pub const ModelCount = features.ModelCount;
+pub const Features = features.Features;
+
+pub const Class = registered.Class;
+pub const Item = registered.Item;
+pub const ItemSet = registered.Set;
+pub const Contract = registered.Contract;
+
+pub const Technique = planning.Technique;
+pub const Nonlinear = planning.Nonlinear;
+pub const Linear = planning.Linear;
+pub const Integrator = planning.Integrator;
+pub const Steady = planning.Steady;
+pub const Initialiser = planning.Initialiser;
+pub const Bypass = planning.Bypass;
+pub const Estimator = planning.Estimator;
+pub const Ordering = planning.Ordering;
+pub const SolveForm = planning.SolveForm;
+pub const Combination = planning.Combination;
+pub const Placement = planning.Placement;
+pub const Field = planning.Field;
+pub const Reason = planning.Reason;
+pub const Overrides = planning.Overrides;
+pub const Plan = planning.Plan;
+
+pub const Error = placing.Error;
+pub const Refusal = placing.Refusal;
+pub const place = placing.place;
+pub const refusal = placing.refusal;
+
+// ---- tests ----
+
+test {
+    _ = features;
+    _ = machine;
+    _ = cost;
+    _ = registered;
+    _ = planning;
+    _ = placing;
+}

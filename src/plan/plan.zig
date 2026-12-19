@@ -1,0 +1,361 @@
+//! The plan of one query: what is computed, where and how it runs, why each
+//! choice was made, and what it should cost per region. Plain data in a
+//! fixed-size struct, so two plans compare field by field and one plan
+//! prints as text a person can read. Nothing here decides anything; `place`
+//! fills it.
+//! Cites: build brief 4.9 ("The plan names ...") and 3 ("Terms",
+//! "Incumbent combination"); decision 6.4 (periodic steady state is the
+//! analysis, shooting and harmonic balance its solvers).
+//!
+//! Contents:
+//! - `pub const Technique`, `Nonlinear`, `Linear`, `Integrator`, `Steady`, `Initialiser`,
+//!   `Bypass`, `Estimator`: the names of one combination, per purpose.
+//! - `pub const Ordering`, `SolveForm`: the names of two placement choices.
+//! - `pub const Combination = struct`: what is computed.
+//! - `pub const Placement = struct`: where and how it runs.
+//! - `pub const Field = enum(u8)`: one choice of a plan.
+//! - `pub const field_count`: how many there are.
+//! - `pub const Reason = enum(u8)`: why a choice came out as it did.
+//!     - `pub fn text(reason: Reason) []const u8`
+//! - `pub const Overrides = struct`: the caller's pins.
+//! - `pub const Plan = struct`
+//!     - `pub fn classOf(plan: Plan, field: Field) Class`
+//!     - `pub fn reasonOf(plan: Plan, field: Field) Reason`
+//!     - `pub fn estimate(plan: Plan, region: probe.Region) ?f64`
+//!     - `pub fn print(plan: Plan, writer: *std.Io.Writer) std.Io.Writer.Error!void`
+
+const std = @import("std");
+const assert = std.debug.assert;
+const core = @import("core");
+const probe = @import("probe");
+const exec = @import("exec");
+const Class = @import("registered.zig").Class;
+
+/// The formulation. Charge/flux MNA is the only technique registered.
+pub const Technique = enum(u8) { charge_flux_mna };
+/// The nonlinear solver. Newton with junction limiting is the only one registered.
+pub const Nonlinear = enum(u8) { newton_limiting };
+/// The linear solver: sparse LU with frozen-pattern replay, or the registered torn-Krylov solver.
+pub const Linear = enum(u8) { sparse_lu, torn_krylov };
+/// The time integrator: trapezoid and Gear-2 with error-based step control,
+/// or the registered step machine. `none` outside the time domain.
+pub const Integrator = enum(u8) { none, trapezoid_gear2, step_machine };
+/// The periodic-steady-state solver. `none` for any other family.
+pub const Steady = enum(u8) { none, shooting, harmonic_balance };
+/// What starts an operating point before Newton: the continuation ladder,
+/// or the registered wave-order pass. `none` for any other family.
+pub const Initialiser = enum(u8) { none, continuation, wave_order };
+/// Whether device evaluations with bit-equal inputs are evaluated once.
+pub const Bypass = enum(u8) { none, bit_equal };
+/// How an ensemble's samples are combined. `none` for a single run.
+pub const Estimator = enum(u8) { none, independent, multilevel };
+
+/// The fill-reducing ordering of the factor.
+pub const Ordering = enum(u8) { minimum_degree, nested_dissection };
+/// How a factor is applied to right-hand sides. Replay is the reference;
+/// the other two reorder sums and are rounding class.
+pub const SolveForm = enum(u8) { replay, inverted_blocks, inverse_products };
+
+/// What is computed: the technique and one solver per purpose. A function
+/// of the problem features and the accuracy contract alone; no machine file
+/// can change it.
+pub const Combination = struct {
+    technique: Technique,
+    nonlinear: Nonlinear,
+    linear: Linear,
+    integrator: Integrator,
+    steady: Steady,
+    initialiser: Initialiser,
+    bypass: Bypass,
+    estimator: Estimator,
+};
+
+/// Where and how the combination runs. A function of the machine file as
+/// well; it moves a result by rounding at most, or by less than the
+/// combination's own solve tolerance.
+pub const Placement = struct {
+    ordering: Ordering,
+    /// Where device evaluation runs. For a lane batch this is where the whole batch runs.
+    evaluate: exec.Backend,
+    /// Where the sparse factor and its solves run, once `factor_buy_after` refactors have passed.
+    factor: exec.Backend,
+    solve_form: SolveForm,
+    /// The float type of a preconditioner's factor; `.double` when the linear solver has none.
+    preconditioner: core.precision.Precision,
+    /// The SIMD width of the query's kernels on the host.
+    lane_width: exec.Width,
+    /// Host threads the query's kernels run on, at least 1.
+    threads: u32,
+    /// The card of the machine file that `evaluate` and `factor` name, as an
+    /// index into `Machine.cards`; null when both are the CPU.
+    card: ?u8,
+    /// Refactors of one pivot epoch that run on the host before the epoch
+    /// moves to `factor`: the rent paid before buying. 0 when `factor` is
+    /// the CPU, when it was pinned, or when a lane batch runs whole on a card.
+    factor_buy_after: u32,
+};
+
+/// One choice of a plan: a field of `Combination` or of `Placement`, by the
+/// same name.
+pub const Field = enum(u8) {
+    technique,
+    nonlinear,
+    linear,
+    integrator,
+    steady,
+    initialiser,
+    bypass,
+    estimator,
+    ordering,
+    evaluate,
+    factor,
+    solve_form,
+    preconditioner,
+    lane_width,
+    threads,
+};
+
+/// The number of choices in a plan.
+pub const field_count = @typeInfo(Field).@"enum".field_names.len;
+
+/// Why a choice came out as it did. One reason per field of every plan.
+pub const Reason = enum(u8) {
+    /// The reference path; nothing else is registered for this purpose.
+    incumbent,
+    /// The caller pinned it.
+    pinned,
+    /// The purpose does not apply to this analysis family or this solver.
+    not_applicable,
+    /// A registered item: the features admit it, the contract allows its class, and it is proven.
+    registered,
+    /// An alternative exists and the features do not admit it.
+    features_do_not_admit,
+    /// The features admit an alternative whose class the contract does not allow.
+    contract_forbids,
+    /// The features admit a registered alternative that has not met its own oracle yet.
+    oracle_pending,
+    /// The circuit is hinted linear, where few harmonics carry the response.
+    hint_linear,
+    /// The machine file lists no card.
+    no_card,
+    /// The card has not passed the bitwise oracle of this core's kernels.
+    oracle_not_passed,
+    /// No device model has enough instances per launch to beat one host core.
+    no_batch_dimension,
+    /// The batch does not fit the card's memory.
+    exceeds_device_memory,
+    /// A row the price needs is missing from the machine file, or the problem lies outside the rows' range.
+    rows_absent,
+    /// The work that stays on the host caps the gain below the margin, whatever the card.
+    host_ceiling,
+    /// The card does not repay its launches, its transfers and the driver start by the margin.
+    host_cheaper,
+    /// The card repays its launches, its transfers and the driver start by the margin.
+    card_cheaper,
+    /// The pivot epoch moves to the card once the rent paid on the host reaches the margin times the price of moving.
+    rent_or_buy,
+    /// A lane batch goes whole to one side.
+    whole_batch,
+    /// Enough right-hand sides share the factor on a card.
+    right_hand_sides,
+    /// The scaled condition number keeps a single-precision preconditioner's error below one.
+    condition_guard,
+    /// Taken from the measured row of the kernel that binds.
+    measured_row,
+    /// No row measures it; the build's default stands.
+    unmeasured_default,
+
+    /// The reason as a clause a person can read after the choice it explains.
+    pub fn text(reason: Reason) []const u8 {
+        return switch (reason) {
+            .incumbent => "the reference path",
+            .pinned => "pinned by the caller",
+            .not_applicable => "does not apply here",
+            .registered => "registered item, admitted by the features and proven",
+            .features_do_not_admit => "the features do not admit the alternative",
+            .contract_forbids => "the accuracy contract does not allow the alternative's class",
+            .oracle_pending => "the alternative has not met its oracle",
+            .hint_linear => "the circuit is hinted linear",
+            .no_card => "the machine file lists no card",
+            .oracle_not_passed => "the card has not passed the bitwise oracle",
+            .no_batch_dimension => "no model has enough instances per launch",
+            .exceeds_device_memory => "the batch does not fit the card's memory",
+            .rows_absent => "the machine file has no rows that price this",
+            .host_ceiling => "the work that stays on the host caps the gain below the margin",
+            .host_cheaper => "the card does not repay its fixed costs by the margin",
+            .card_cheaper => "the card repays its fixed costs by the margin",
+            .rent_or_buy => "the epoch moves once the rent paid reaches the margin times the price",
+            .whole_batch => "a lane batch goes whole to one side",
+            .right_hand_sides => "enough right-hand sides share the factor",
+            .condition_guard => "the scaled condition number admits single precision",
+            .measured_row => "from the measured row of the binding kernel",
+            .unmeasured_default => "no measured row; the build's default",
+        };
+    }
+};
+
+/// The caller's pins: any field set here is taken as given. `place`
+/// returns an error for a pin the accuracy contract forbids, one that does
+/// not apply to the query, or one the machine cannot serve; it never
+/// replaces a pin silently.
+pub const Overrides = struct {
+    technique: ?Technique = null,
+    nonlinear: ?Nonlinear = null,
+    linear: ?Linear = null,
+    integrator: ?Integrator = null,
+    steady: ?Steady = null,
+    initialiser: ?Initialiser = null,
+    bypass: ?Bypass = null,
+    estimator: ?Estimator = null,
+    ordering: ?Ordering = null,
+    evaluate: ?exec.Backend = null,
+    factor: ?exec.Backend = null,
+    solve_form: ?SolveForm = null,
+    preconditioner: ?core.precision.Precision = null,
+    lane_width: ?exec.Width = null,
+    threads: ?u32 = null,
+};
+
+/// The plan of one query, or of one lane batch placed whole.
+pub const Plan = struct {
+    what: Combination,
+    where: Placement,
+    /// The class of each choice, indexed by `Field`.
+    classes: [field_count]Class,
+    /// Why each choice came out as it did, indexed by `Field`.
+    reasons: [field_count]Reason,
+    /// The estimated time of each region for the whole query, all lanes
+    /// together, indexed by `probe.Region`. Null where no row of the
+    /// machine file prices the region.
+    estimate_nanoseconds: [probe.region_count]?f64,
+
+    /// The class of the choice `field`.
+    pub fn classOf(plan: Plan, field: Field) Class {
+        return plan.classes[@backingInt(field)];
+    }
+
+    /// Why the choice `field` came out as it did.
+    pub fn reasonOf(plan: Plan, field: Field) Reason {
+        return plan.reasons[@backingInt(field)];
+    }
+
+    /// The estimated nanoseconds of `region`, or null when no row prices it.
+    pub fn estimate(plan: Plan, region: probe.Region) ?f64 {
+        return plan.estimate_nanoseconds[@backingInt(region)];
+    }
+
+    /// Writes the plan as text: one line per choice with its value, class
+    /// and reason, then one line per priced region.
+    pub fn print(plan: Plan, writer: *std.Io.Writer) std.Io.Writer.Error!void {
+        inline for (comptime std.enums.values(Field)) |field| {
+            const name = @tagName(field);
+            const value = if (@hasField(Combination, name)) @field(plan.what, name) else @field(plan.where, name);
+            try writer.print("{s:<15}", .{name});
+            var column = try printValue(writer, value);
+            if (field == .evaluate or field == .factor) if (plan.where.card) |card| if (value != .cpu) {
+                column += try printCounted(writer, " card {d}", .{card});
+            };
+            if (field == .factor and plan.where.factor_buy_after > 0) {
+                column += try printCounted(writer, " after {d}", .{plan.where.factor_buy_after});
+            }
+            try writer.splatByteAll(' ', value_width -| column);
+            try writer.print(" {s:<10} {s}\n", .{ @tagName(plan.classOf(field)), plan.reasonOf(field).text() });
+        }
+        for (plan.estimate_nanoseconds, 0..) |priced, index| {
+            const nanoseconds = priced orelse continue;
+            const region: probe.Region = @fromBackingInt(@as(u8, @intCast(index)));
+            try writer.print("estimate {s:<16} {d:.3} ms\n", .{ @tagName(region), nanoseconds / 1e6 });
+        }
+    }
+};
+
+/// The column the class starts at, counted from the start of the value.
+const value_width = 28;
+
+comptime {
+    for (std.enums.values(Field)) |field| {
+        assert(@hasField(Combination, @tagName(field)) != @hasField(Placement, @tagName(field)));
+        assert(@hasField(Overrides, @tagName(field)));
+    }
+    assert(@typeInfo(Combination).@"struct".field_names.len + @typeInfo(Placement).@"struct".field_names.len == field_count + 2);
+    assert(@typeInfo(Overrides).@"struct".field_names.len == field_count);
+}
+
+// ---- private ----
+
+/// Writes one choice's value and returns the bytes written.
+fn printValue(writer: *std.Io.Writer, value: anytype) std.Io.Writer.Error!usize {
+    if (@typeInfo(@TypeOf(value)) == .@"enum") return printCounted(writer, "{t}", .{value});
+    return printCounted(writer, "{d}", .{value});
+}
+
+/// `writer.print`, returning the bytes written.
+fn printCounted(writer: *std.Io.Writer, comptime format: []const u8, arguments: anytype) std.Io.Writer.Error!usize {
+    var buffer: [48]u8 = undefined;
+    const written = std.fmt.bufPrint(&buffer, format, arguments) catch unreachable;
+    try writer.writeAll(written);
+    return written.len;
+}
+
+// ---- tests ----
+
+test "Plan.print writes one line per choice and one per priced region" {
+    // Oracle: the text written by hand from the plan below.
+    var plan: Plan = .{
+        .what = .{
+            .technique = .charge_flux_mna,
+            .nonlinear = .newton_limiting,
+            .linear = .sparse_lu,
+            .integrator = .trapezoid_gear2,
+            .steady = .none,
+            .initialiser = .none,
+            .bypass = .none,
+            .estimator = .none,
+        },
+        .where = .{
+            .ordering = .minimum_degree,
+            .evaluate = .cuda,
+            .factor = .cuda,
+            .solve_form = .replay,
+            .preconditioner = .double,
+            .lane_width = .w4,
+            .threads = 8,
+            .card = 0,
+            .factor_buy_after = 45,
+        },
+        .classes = @splat(.exact),
+        .reasons = @splat(.incumbent),
+        .estimate_nanoseconds = @splat(null),
+    };
+    plan.reasons[@backingInt(Field.evaluate)] = .card_cheaper;
+    plan.reasons[@backingInt(Field.factor)] = .rent_or_buy;
+    plan.reasons[@backingInt(Field.steady)] = .not_applicable;
+    plan.estimate_nanoseconds[@backingInt(probe.Region.evaluate)] = 2.5e9;
+    plan.estimate_nanoseconds[@backingInt(probe.Region.factor)] = 1_250_000;
+
+    var text: std.Io.Writer.Allocating = .init(std.testing.allocator);
+    defer text.deinit();
+    try plan.print(&text.writer);
+    try std.testing.expectEqualStrings(
+        \\technique      charge_flux_mna              exact      the reference path
+        \\nonlinear      newton_limiting              exact      the reference path
+        \\linear         sparse_lu                    exact      the reference path
+        \\integrator     trapezoid_gear2              exact      the reference path
+        \\steady         none                         exact      does not apply here
+        \\initialiser    none                         exact      the reference path
+        \\bypass         none                         exact      the reference path
+        \\estimator      none                         exact      the reference path
+        \\ordering       minimum_degree               exact      the reference path
+        \\evaluate       cuda card 0                  exact      the card repays its fixed costs by the margin
+        \\factor         cuda card 0 after 45         exact      the epoch moves once the rent paid reaches the margin times the price
+        \\solve_form     replay                       exact      the reference path
+        \\preconditioner double                       exact      the reference path
+        \\lane_width     w4                           exact      the reference path
+        \\threads        8                            exact      the reference path
+        \\estimate evaluate         2500.000 ms
+        \\estimate factor           1.250 ms
+        \\
+    , text.written());
+    try std.testing.expectEqual(Reason.rent_or_buy, plan.reasonOf(.factor));
+    try std.testing.expectEqual(@as(?f64, null), plan.estimate(.solve));
+}
