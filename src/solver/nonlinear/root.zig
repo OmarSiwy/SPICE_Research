@@ -8,12 +8,20 @@
 //!
 //! Contents:
 //! - `pub const newton`: `Options`, `Verdict`, `State`, `accept`.
+//! - `pub const bypass`: P1 and P2, registered item 6, a known gap.
+//! - `pub const wave_order`: P4, registered item 7, a known gap.
 
 /// Newton's acceptance, update and per-lane verdicts.
 pub const newton = @import("newton.zig");
+/// P1 and P2, bypass at bit-equal keys: a known gap.
+pub const bypass = @import("bypass.zig");
+/// P4, the wave-order initialiser: a known gap.
+pub const wave_order = @import("wave_order.zig");
 
 // ---- tests ----
 
 test {
     _ = newton;
+    _ = bypass;
+    _ = wave_order;
 }

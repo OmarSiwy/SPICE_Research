@@ -35,7 +35,7 @@
 //! - `pub const Source = struct`: where one noise current enters and leaves.
 //! - `pub const Observation = struct`: the output and the instant.
 //! - `pub const Error = error{NotBuilt}`
-//! - `pub fn variance(gpa: Allocator, pattern: Pattern, store: *const trajectory.Store, sources: []const Source, observation: Observation, variances: []f64, contributions: []f64) Error!void`
+//! - `pub fn variance(gpa: Allocator, pattern: Pattern, store: *const trajectory.Store, method: coefficients.Method, sources: []const Source, observation: Observation, variances: []f64, contributions: []f64) Error!void`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -43,6 +43,7 @@ const Allocator = std.mem.Allocator;
 const core = @import("core");
 const events = @import("events");
 const trajectory = @import("trajectory.zig");
+const coefficients = @import("coefficients.zig");
 const Pattern = core.pattern.Pattern;
 
 /// The planner's tag for this item (`plan.Item`).
@@ -74,13 +75,16 @@ pub const Error = error{
 };
 
 /// Writes each lane's variance of `observation` into `variances`, and each
-/// source's share into `contributions[source * lane_count + lane]`. Not
-/// built: fails with `error.NotBuilt` (known gap `adjoint_sampled_noise`).
-/// Asserts output lengths that match the store and the sources.
+/// source's share into `contributions[source * lane_count + lane]`, for a
+/// trajectory whose steps `method` took (its weights set the recursion).
+/// Not built: fails with `error.NotBuilt` (known gap
+/// `adjoint_sampled_noise`). Asserts output lengths that match the store
+/// and the sources.
 pub fn variance(
     gpa: Allocator,
     pattern: Pattern,
     store: *const trajectory.Store,
+    method: coefficients.Method,
     sources: []const Source,
     observation: Observation,
     variances: []f64,
@@ -90,6 +94,7 @@ pub fn variance(
     assert(contributions.len == sources.len * variances.len);
     assert(pattern.slotCount() == store.capacity.slot_count);
     _ = gpa;
+    _ = method;
     _ = observation;
     return error.NotBuilt;
 }
