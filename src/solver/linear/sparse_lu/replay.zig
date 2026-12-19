@@ -22,6 +22,7 @@
 const std = @import("std");
 const exec = @import("exec");
 const groups = @import("../../groups.zig");
+const laneIndex = @import("core").lanes.laneIndex;
 const Lanes = @import("core").lanes.Lanes;
 const Global = exec.device.Global;
 
@@ -48,7 +49,7 @@ pub fn refactorLanes(
     absolute: f64,
 ) F.Mask {
     const work = planes.work;
-    for (0..n) |step| groups.store(F, work, step * lane_count + first, F.splat(0));
+    for (0..n) |step| F.store(work, laneIndex(step, first, lane_count), F.splat(0));
     var largest_input: Bits(F) = bitsOf(F, F.splat(0));
     var largest_factor = largest_input;
     var largest_pivot = largest_input;
@@ -59,35 +60,35 @@ pub fn refactorLanes(
     for (tables.steps_by_level[0..n]) |step| {
         const column = tables.column_of_step[step];
         for (tables.column_starts[column]..tables.column_starts[column + 1]) |slot| {
-            const value = groups.load(F, values, slot * lane_count + first);
+            const value = F.load(values, laneIndex(slot, first, lane_count));
             largest_input = @max(largest_input, bitsOf(F, @abs(value)));
-            groups.store(F, work, @as(usize, tables.step_of_slot[slot]) * lane_count + first, value);
+            F.store(work, laneIndex(@as(usize, tables.step_of_slot[slot]), first, lane_count), value);
         }
         for (tables.upper_starts[step]..tables.upper_starts[step + 1]) |entry| {
             const earlier: usize = tables.upper_steps[entry];
-            const x = groups.load(F, work, earlier * lane_count + first);
-            groups.store(F, work, earlier * lane_count + first, F.splat(0));
-            groups.store(F, planes.upper, entry * lane_count + first, x);
+            const x = F.load(work, laneIndex(earlier, first, lane_count));
+            F.store(work, laneIndex(earlier, first, lane_count), F.splat(0));
+            F.store(planes.upper, laneIndex(entry, first, lane_count), x);
             not_finite |= bitsOf(F, x - x);
             largest_factor = @max(largest_factor, bitsOf(F, @abs(x)));
             for (tables.lower_starts[earlier]..tables.lower_starts[earlier + 1]) |below| {
-                const at = @as(usize, tables.lower_steps[below]) * lane_count + first;
-                groups.store(F, work, at, groups.load(F, work, at) - groups.load(F, planes.lower, below * lane_count + first) * x);
+                const at = laneIndex(@as(usize, tables.lower_steps[below]), first, lane_count);
+                F.store(work, at, F.load(work, at) - F.load(planes.lower, laneIndex(below, first, lane_count)) * x);
             }
         }
-        const pivot = groups.load(F, work, @as(usize, step) * lane_count + first);
-        groups.store(F, work, @as(usize, step) * lane_count + first, F.splat(0));
-        groups.store(F, planes.diagonal, @as(usize, step) * lane_count + first, pivot);
+        const pivot = F.load(work, laneIndex(@as(usize, step), first, lane_count));
+        F.store(work, laneIndex(@as(usize, step), first, lane_count), F.splat(0));
+        F.store(planes.diagonal, laneIndex(@as(usize, step), first, lane_count), pivot);
         const magnitude = @abs(pivot);
         // The bit pattern of a magnitude orders as the magnitude does, and a
         // NaN's sorts above infinity, so a NaN entry fails the test below.
         var column_largest = bitsOf(F, magnitude);
         for (tables.lower_starts[step]..tables.lower_starts[step + 1]) |below| {
-            const at = @as(usize, tables.lower_steps[below]) * lane_count + first;
-            const v = groups.load(F, work, at);
-            groups.store(F, work, at, F.splat(0));
+            const at = laneIndex(@as(usize, tables.lower_steps[below]), first, lane_count);
+            const v = F.load(work, at);
+            F.store(work, at, F.splat(0));
             column_largest = @max(column_largest, bitsOf(F, @abs(v)));
-            groups.store(F, planes.lower, below * lane_count + first, v / pivot);
+            F.store(planes.lower, laneIndex(below, first, lane_count), v / pivot);
         }
         const kept = F.cmp(.gte, magnitude, F.splat(relative) * valueOf(F, column_largest));
         const above_floor = F.cmp(.gt, magnitude, F.splat(absolute));
@@ -97,8 +98,8 @@ pub fn refactorLanes(
         largest_pivot = @max(largest_pivot, bitsOf(F, magnitude));
         smallest_pivot = @min(smallest_pivot, bitsOf(F, magnitude));
     }
-    groups.store(F, condition, first, valueOf(F, largest_pivot) / valueOf(F, smallest_pivot));
-    groups.store(F, growth, first, valueOf(F, largest_factor) / valueOf(F, largest_input));
+    F.store(condition, first, valueOf(F, largest_pivot) / valueOf(F, smallest_pivot));
+    F.store(growth, first, valueOf(F, largest_factor) / valueOf(F, largest_input));
     return F.either(failed, nonzero(F, not_finite));
 }
 
@@ -109,25 +110,25 @@ pub fn refactorLanes(
 /// gets garbage. Uses the work plane as scratch.
 pub fn solveLanes(comptime F: type, tables: anytype, planes: anytype, rhs: anytype, n: usize, lane_count: usize, first: usize) void {
     const work = planes.work;
-    for (0..n) |row| groups.store(F, work, @as(usize, tables.step_of_row[row]) * lane_count + first, groups.load(F, rhs, row * lane_count + first));
+    for (0..n) |row| F.store(work, laneIndex(@as(usize, tables.step_of_row[row]), first, lane_count), F.load(rhs, laneIndex(row, first, lane_count)));
     for (0..n) |step| {
-        const y = groups.load(F, work, step * lane_count + first);
+        const y = F.load(work, laneIndex(step, first, lane_count));
         for (tables.lower_starts[step]..tables.lower_starts[step + 1]) |below| {
-            const at = @as(usize, tables.lower_steps[below]) * lane_count + first;
-            groups.store(F, work, at, groups.load(F, work, at) - groups.load(F, planes.lower, below * lane_count + first) * y);
+            const at = laneIndex(@as(usize, tables.lower_steps[below]), first, lane_count);
+            F.store(work, at, F.load(work, at) - F.load(planes.lower, laneIndex(below, first, lane_count)) * y);
         }
     }
     var step = n;
     while (step > 0) {
         step -= 1;
-        const z = groups.load(F, work, step * lane_count + first) / groups.load(F, planes.diagonal, step * lane_count + first);
-        groups.store(F, work, step * lane_count + first, z);
+        const z = F.load(work, laneIndex(step, first, lane_count)) / F.load(planes.diagonal, laneIndex(step, first, lane_count));
+        F.store(work, laneIndex(step, first, lane_count), z);
         for (tables.upper_starts[step]..tables.upper_starts[step + 1]) |above| {
-            const at = @as(usize, tables.upper_steps[above]) * lane_count + first;
-            groups.store(F, work, at, groups.load(F, work, at) - groups.load(F, planes.upper, above * lane_count + first) * z);
+            const at = laneIndex(@as(usize, tables.upper_steps[above]), first, lane_count);
+            F.store(work, at, F.load(work, at) - F.load(planes.upper, laneIndex(above, first, lane_count)) * z);
         }
     }
-    for (0..n) |at| groups.store(F, rhs, @as(usize, tables.column_of_step[at]) * lane_count + first, groups.load(F, work, at * lane_count + first));
+    for (0..n) |at| F.store(rhs, laneIndex(@as(usize, tables.column_of_step[at]), first, lane_count), F.load(work, laneIndex(at, first, lane_count)));
 }
 
 /// The GPU entry of `refactorLanes`: one thread per lane, at width 1.

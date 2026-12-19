@@ -4,15 +4,14 @@
 //! across the pool. The solver kernels whose element is a whole lane (a
 //! factor, a solve, a Newton update) run this way; a lane's bytes never
 //! depend on its group, so they do not depend on the width or the workers.
-//! Also the two accessors those kernels read and write planes through.
+//! The kernels read and write their planes through `core.lanes`: `F.load`,
+//! `F.store` and `laneIndex`, the one definition of the batched layout.
 //! Cites: build brief 4.2 (the batched layout) and 4.3; docs/ARCHITECTURE.md
 //! sections 5 and 6.1 ("Anything that is not a map runs on the pool directly").
 //!
 //! Contents:
 //! - `pub const lanes_per_chunk`: lanes one host chunk holds, whatever the worker count.
 //! - `pub fn run(pool: *exec.Pool, width: exec.Width, lane_count: u32, context: anytype, comptime group: anytype) void`
-//! - `pub inline fn load(comptime F: type, plane: anytype, index: usize) F.V`
-//! - `pub inline fn store(comptime F: type, plane: anytype, index: usize, value: F.V) void`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -50,22 +49,6 @@ pub fn run(pool: *exec.Pool, width: exec.Width, lane_count: u32, context: anytyp
             const chunks: Chunks = .{ .context = context, .lane_count = lane_count };
             pool.run(@divCeil(lane_count, lanes_per_chunk), &chunks, Chunks.chunk);
         },
-    }
-}
-
-/// `F.width` adjacent values of `plane` from `index` on: a slice or a
-/// many-item pointer, host or device memory.
-pub inline fn load(comptime F: type, plane: anytype, index: usize) F.V {
-    if (F.width == 1) return plane[index];
-    return plane[index..][0..F.width].*;
-}
-
-/// Writes the lanes of `value` to `plane` from `index` on.
-pub inline fn store(comptime F: type, plane: anytype, index: usize, value: F.V) void {
-    if (F.width == 1) {
-        plane[index] = value;
-    } else {
-        plane[index..][0..F.width].* = value;
     }
 }
 

@@ -18,8 +18,8 @@
 //!     - `pub const Mask = if (W == 1) bool else @Int(.unsigned, W)`
 //!     - `pub const none: Mask`, `pub const every: Mask`
 //!     - `pub inline fn splat(x: T) V`
-//!     - `pub inline fn load(values: []const T, first: usize) V`
-//!     - `pub inline fn store(values: []T, first: usize, v: V) void`
+//!     - `pub inline fn load(values: anytype, first: usize) V`: a slice, an array pointer or a GPU column.
+//!     - `pub inline fn store(values: anytype, first: usize, v: V) void`
 //!     - `pub inline fn any(m: Mask) bool`, `pub inline fn all(m: Mask) bool`
 //!     - `pub inline fn select(m: Mask, a: V, b: V) V`
 //!     - `pub inline fn cmp(comptime op: std.math.CompareOperator, a: V, b: V) Mask`
@@ -75,17 +75,20 @@ pub fn Lanes(comptime T: type, comptime W: usize) type {
             return if (W == 1) x else @splat(x);
         }
 
-        /// The `W` adjacent values starting at `values[first]`.
-        /// Asserts that `first + W <= values.len`.
-        pub inline fn load(values: []const T, first: usize) V {
-            assert(first + W <= values.len);
+        /// The `W` adjacent values starting at `values[first]`. `values` is
+        /// a slice, a pointer to an array, or a many-item pointer (a GPU
+        /// column), whose bound is then the caller's to keep.
+        /// Asserts that `first + W <= values.len` when `values` has a length.
+        pub inline fn load(values: anytype, first: usize) V {
+            if (comptime hasLength(@TypeOf(values))) assert(first + W <= values.len);
             return if (W == 1) values[first] else values[first..][0..W].*;
         }
 
-        /// Writes the lanes of `v` to the `W` adjacent values starting at `values[first]`.
-        /// Asserts that `first + W <= values.len`.
-        pub inline fn store(values: []T, first: usize, v: V) void {
-            assert(first + W <= values.len);
+        /// Writes the lanes of `v` to the `W` adjacent values starting at
+        /// `values[first]`; `values` as for `load`.
+        /// Asserts that `first + W <= values.len` when `values` has a length.
+        pub inline fn store(values: anytype, first: usize, v: V) void {
+            if (comptime hasLength(@TypeOf(values))) assert(first + W <= values.len);
             if (W == 1) values[first] = v else values[first..][0..W].* = v;
         }
 
@@ -167,6 +170,14 @@ pub fn Of(comptime V: type) type {
         .vector => |vector| Lanes(vector.child, vector.len),
         else => Lanes(V, 1),
     };
+}
+
+// ---- private ----
+
+/// Whether a plane of type `Plane` carries its length: a slice or a pointer
+/// to an array, not a many-item pointer.
+fn hasLength(comptime Plane: type) bool {
+    return @typeInfo(Plane).pointer.size != .many;
 }
 
 // ---- tests ----

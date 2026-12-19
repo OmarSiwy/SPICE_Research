@@ -61,7 +61,7 @@ pub fn entry(
 ) callconv(exec.device.entry_callconv) void {
     const element = exec.device.globalIndex();
     if (element >= count) return;
-    column[element] = plane[@as(usize, entries[element / lane_count]) * lane_count + element % lane_count];
+    column[element] = plane[laneIndex(entries[element / lane_count], element % lane_count, lane_count)];
 }
 
 // ---- tests ----

@@ -28,6 +28,7 @@ const std = @import("std");
 const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const core = @import("core");
+const laneIndex = core.lanes.laneIndex;
 const symbolic_step = @import("symbolic.zig");
 const Symbolic = symbolic_step.Symbolic;
 
@@ -159,7 +160,7 @@ pub fn factor(gpa: Allocator, ordered: *const Symbolic, values: []const f64, lan
         try upper.ensureUnusedCapacity(gpa, reached.len);
 
         for (column_starts[column]..column_starts[column + 1]) |slot| {
-            const value = values[slot * lane_count + lane];
+            const value = values[laneIndex(slot, lane, lane_count)];
             largest_input = @max(largest_input, @abs(value));
             work[rows[slot]] = value;
         }

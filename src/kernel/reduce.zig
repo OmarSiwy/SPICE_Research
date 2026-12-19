@@ -68,7 +68,7 @@ pub fn entry(
     const end: usize = segment_starts[slot + 1];
     while (position < end) : (position += 1) {
         const term: Term = @bitCast(terms[position]);
-        sum += signed(Lanes(f64, 1), stage[@as(usize, term.cell) * lane_count + lane], term.negate);
+        sum += signed(Lanes(f64, 1), stage[laneIndex(@as(usize, term.cell), lane, lane_count)], term.negate);
     }
     plane[element] = sum;
 }

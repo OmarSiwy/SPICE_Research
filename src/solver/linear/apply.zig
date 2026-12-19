@@ -12,6 +12,7 @@
 const std = @import("std");
 const assert = std.debug.assert;
 const core = @import("core");
+const laneIndex = core.lanes.laneIndex;
 const exec = @import("exec");
 const groups = @import("../groups.zig");
 const Pattern = core.pattern.Pattern;
@@ -57,12 +58,12 @@ pub fn apply_matrix(
 /// `y = A x` for lanes `first .. first + F.width`, column by column.
 fn multiply(comptime F: type, column_starts: anytype, row_of: anytype, values: anytype, x: anytype, y: anytype, lane_count: usize, first: usize) void {
     const n = column_starts.len - 1;
-    for (0..n) |row| groups.store(F, y, row * lane_count + first, F.splat(0));
+    for (0..n) |row| F.store(y, laneIndex(row, first, lane_count), F.splat(0));
     for (0..n) |column| {
-        const xj = groups.load(F, x, column * lane_count + first);
+        const xj = F.load(x, laneIndex(column, first, lane_count));
         for (column_starts[column]..column_starts[column + 1]) |slot| {
-            const at = @as(usize, row_of[slot]) * lane_count + first;
-            groups.store(F, y, at, groups.load(F, y, at) + groups.load(F, values, slot * lane_count + first) * xj);
+            const at = laneIndex(@as(usize, row_of[slot]), first, lane_count);
+            F.store(y, at, F.load(y, at) + F.load(values, laneIndex(slot, first, lane_count)) * xj);
         }
     }
 }

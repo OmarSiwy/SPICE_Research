@@ -40,6 +40,7 @@ const std = @import("std");
 const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const core = @import("core");
+const laneIndex = core.lanes.laneIndex;
 const probe = @import("probe");
 const exec = @import("exec");
 const device = @import("device");
@@ -251,7 +252,7 @@ pub fn stampLinear(
     stampElements(system.conductance, planes.conductance_step, lane_count);
     stampElements(system.capacitance, planes.capacitance_step, lane_count);
     for (system.source_rows, 0..) |row, source| {
-        for (0..lane_count) |lane| planes.offset[row * lane_count + lane] -= volts[source * lane_count + lane];
+        for (0..lane_count) |lane| planes.offset[laneIndex(row, lane, lane_count)] -= volts[laneIndex(source, lane, lane_count)];
     }
     const slots = system.conductance.pattern.slotCount() + system.capacitance.pattern.slotCount() + system.unknown_count;
     probe.end(scope, site.io, site.ledger, site.worker, site.query, .stamp_linear, @as(u64, slots) * lane_count);

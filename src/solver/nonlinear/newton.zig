@@ -32,6 +32,7 @@ const std = @import("std");
 const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const core = @import("core");
+const laneIndex = core.lanes.laneIndex;
 const exec = @import("exec");
 const groups = @import("../groups.zig");
 const Lanes = core.lanes.Lanes;
@@ -198,9 +199,9 @@ fn update(
 ) F.Mask {
     var within = F.every;
     for (voltage, 0..) |is_voltage, unknown| {
-        const index = unknown * lane_count + first;
-        const old = groups.load(F, x, index);
-        const new = old + F.splat(options.scale) * groups.load(F, step, index);
+        const index = laneIndex(unknown, first, lane_count);
+        const old = F.load(x, index);
+        const new = old + F.splat(options.scale) * F.load(step, index);
         const on_volts = if (@TypeOf(is_voltage) == bool) is_voltage else is_voltage != 0;
         const floor = F.splat(if (on_volts) options.vntol else options.abstol);
         const tolerance = F.splat(options.reltol) * @max(@abs(new), @abs(old)) + floor;
@@ -211,9 +212,9 @@ fn update(
     const converged = F.both(eligible, within);
     const moving = F.both(active, F.not(converged));
     for (0..voltage.len) |unknown| {
-        const index = unknown * lane_count + first;
-        const old = groups.load(F, x, index);
-        groups.store(F, x, index, F.select(moving, old + F.splat(options.scale) * groups.load(F, step, index), old));
+        const index = laneIndex(unknown, first, lane_count);
+        const old = F.load(x, index);
+        F.store(x, index, F.select(moving, old + F.splat(options.scale) * F.load(step, index), old));
     }
     return converged;
 }

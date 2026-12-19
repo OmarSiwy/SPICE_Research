@@ -249,20 +249,20 @@ fn factorLanes(
     first: usize,
     tolerance: f64,
 ) @Int(.unsigned, F.width) {
-    for (0..n * n) |entry| groups.store(F, factors, entry * lane_count + first, F.splat(0));
+    for (0..n * n) |entry| F.store(factors, laneIndex(entry, first, lane_count), F.splat(0));
     var largest_input = F.splat(0);
     for (entry_of_slot, 0..) |entry, slot| {
-        const value = groups.load(F, values, slot * lane_count + first);
-        groups.store(F, factors, entry * lane_count + first, value);
+        const value = F.load(values, laneIndex(slot, first, lane_count));
+        F.store(factors, laneIndex(entry, first, lane_count), value);
         largest_input = @max(largest_input, @abs(value));
     }
 
     var singular = F.none;
     for (0..n) |k| {
-        var best = @abs(groups.load(F, factors, (k * n + k) * lane_count + first));
+        var best = @abs(F.load(factors, laneIndex((k * n + k), first, lane_count)));
         var at = F.splat(@floatFromInt(k));
         for (k + 1..n) |row| {
-            const candidate = @abs(groups.load(F, factors, (row * n + k) * lane_count + first));
+            const candidate = @abs(F.load(factors, laneIndex((row * n + k), first, lane_count)));
             const larger = F.cmp(.gt, candidate, best);
             best = F.select(larger, candidate, best);
             at = F.select(larger, F.splat(@floatFromInt(row)), at);
@@ -270,22 +270,22 @@ fn factorLanes(
         singular = F.either(singular, F.not(F.cmp(.gt, best, F.splat(tolerance))));
         for (0..F.width) |lane| {
             const pivot: usize = @intFromFloat(F.lane(at, lane));
-            pivots[k * lane_count + first + lane] = @intCast(pivot);
+            pivots[laneIndex(k, first + lane, lane_count)] = @intCast(pivot);
             for (0..n) |column| {
-                const here = (k * n + column) * lane_count + first + lane;
-                const there = (pivot * n + column) * lane_count + first + lane;
+                const here = laneIndex((k * n + column), first + lane, lane_count);
+                const there = laneIndex((pivot * n + column), first + lane, lane_count);
                 const kept = factors[here];
                 factors[here] = factors[there];
                 factors[there] = kept;
             }
         }
-        const pivot = groups.load(F, factors, (k * n + k) * lane_count + first);
+        const pivot = F.load(factors, laneIndex((k * n + k), first, lane_count));
         for (k + 1..n) |row| {
-            const multiplier = groups.load(F, factors, (row * n + k) * lane_count + first) / pivot;
-            groups.store(F, factors, (row * n + k) * lane_count + first, multiplier);
+            const multiplier = F.load(factors, laneIndex((row * n + k), first, lane_count)) / pivot;
+            F.store(factors, laneIndex((row * n + k), first, lane_count), multiplier);
             for (k + 1..n) |column| {
-                const index = (row * n + column) * lane_count + first;
-                groups.store(F, factors, index, groups.load(F, factors, index) - multiplier * groups.load(F, factors, (k * n + column) * lane_count + first));
+                const index = laneIndex((row * n + column), first, lane_count);
+                F.store(factors, index, F.load(factors, index) - multiplier * F.load(factors, laneIndex((k * n + column), first, lane_count)));
             }
         }
     }
@@ -294,13 +294,13 @@ fn factorLanes(
     var largest_pivot = F.splat(0);
     var smallest_pivot = F.splat(std.math.inf(f64));
     for (0..n) |row| for (row..n) |column| {
-        const magnitude = @abs(groups.load(F, factors, (row * n + column) * lane_count + first));
+        const magnitude = @abs(F.load(factors, laneIndex((row * n + column), first, lane_count)));
         largest_factor = @max(largest_factor, magnitude);
         if (row == column) largest_pivot = @max(largest_pivot, magnitude);
         if (row == column) smallest_pivot = @min(smallest_pivot, magnitude);
     };
-    groups.store(F, condition, first, largest_pivot / smallest_pivot);
-    groups.store(F, growth, first, largest_factor / largest_input);
+    F.store(condition, first, largest_pivot / smallest_pivot);
+    F.store(growth, first, largest_factor / largest_input);
     return if (F.width == 1) @intFromBool(singular) else singular;
 }
 
@@ -309,24 +309,24 @@ fn factorLanes(
 /// substitution with `U`, each row's terms in ascending column order.
 fn solveLanes(comptime F: type, factors: anytype, pivots: anytype, rhs: anytype, n: usize, lane_count: usize, first: usize) void {
     for (0..n) |k| for (0..F.width) |lane| {
-        const pivot: usize = pivots[k * lane_count + first + lane];
-        const here = k * lane_count + first + lane;
-        const there = pivot * lane_count + first + lane;
+        const pivot: usize = pivots[laneIndex(k, first + lane, lane_count)];
+        const here = laneIndex(k, first + lane, lane_count);
+        const there = laneIndex(pivot, first + lane, lane_count);
         const kept = rhs[here];
         rhs[here] = rhs[there];
         rhs[there] = kept;
     };
     for (0..n) |row| {
-        var sum = groups.load(F, rhs, row * lane_count + first);
-        for (0..row) |column| sum -= groups.load(F, factors, (row * n + column) * lane_count + first) * groups.load(F, rhs, column * lane_count + first);
-        groups.store(F, rhs, row * lane_count + first, sum);
+        var sum = F.load(rhs, laneIndex(row, first, lane_count));
+        for (0..row) |column| sum -= F.load(factors, laneIndex((row * n + column), first, lane_count)) * F.load(rhs, laneIndex(column, first, lane_count));
+        F.store(rhs, laneIndex(row, first, lane_count), sum);
     }
     var row = n;
     while (row > 0) {
         row -= 1;
-        var sum = groups.load(F, rhs, row * lane_count + first);
-        for (row + 1..n) |column| sum -= groups.load(F, factors, (row * n + column) * lane_count + first) * groups.load(F, rhs, column * lane_count + first);
-        groups.store(F, rhs, row * lane_count + first, sum / groups.load(F, factors, (row * n + row) * lane_count + first));
+        var sum = F.load(rhs, laneIndex(row, first, lane_count));
+        for (row + 1..n) |column| sum -= F.load(factors, laneIndex((row * n + column), first, lane_count)) * F.load(rhs, laneIndex(column, first, lane_count));
+        F.store(rhs, laneIndex(row, first, lane_count), sum / F.load(factors, laneIndex((row * n + row), first, lane_count)));
     }
 }
 

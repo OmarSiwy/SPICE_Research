@@ -28,6 +28,7 @@ const std = @import("std");
 const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const core = @import("core");
+const laneIndex = core.lanes.laneIndex;
 const exec = @import("exec");
 const groups = @import("../../groups.zig");
 const symbolic_step = @import("symbolic.zig");
@@ -175,7 +176,7 @@ pub fn factor(ordered: *const Symbolic, numeric: *Numeric, values: []const f64, 
     for (numeric.epoch_of_lane, numeric.singular, 0..) |epoch, *singular, lane| {
         if (epoch == unfactored or epoch == shared) continue;
         const own = &numeric.own.items[epoch];
-        for (own.values, 0..) |*value, slot| value.* = values[slot * lanes + lane];
+        for (own.values, 0..) |*value, slot| value.* = values[laneIndex(slot, lane, lanes)];
         const planes = .{ .lower = own.lower, .upper = own.upper, .diagonal = own.diagonal, .work = own.work[0..own.symbolic.n] };
         const failed = replay.refactorLanes(Lanes(f64, 1), &own.symbolic, own.values, planes, numeric.condition[lane..][0..1], numeric.growth[lane..][0..1], own.symbolic.n, 1, 0, pivoting.relative, pivoting.absolute);
         singular.* = failed;
@@ -203,7 +204,7 @@ pub fn solve(numeric: *Numeric, rhs: []f64, pool: *exec.Pool, width: exec.Width)
     // keeps its right-hand side first.
     for (numeric.epoch_of_lane, 0..) |epoch, lane| {
         if (epoch == unfactored or epoch == shared) continue;
-        for (numeric.own.items[epoch].work[n..], 0..) |*value, row| value.* = rhs[row * lanes + lane];
+        for (numeric.own.items[epoch].work[n..], 0..) |*value, row| value.* = rhs[laneIndex(row, lane, lanes)];
     }
     if (numeric.structure) |*structure| {
         assert(structure.n == n);
@@ -221,7 +222,7 @@ pub fn solve(numeric: *Numeric, rhs: []f64, pool: *exec.Pool, width: exec.Width)
         const right_hand_side = own.work[n..];
         const planes = .{ .lower = own.lower, .upper = own.upper, .diagonal = own.diagonal, .work = own.work[0..n] };
         replay.solveLanes(Lanes(f64, 1), &own.symbolic, planes, right_hand_side, n, 1, 0);
-        for (right_hand_side, 0..) |value, row| rhs[row * lanes + lane] = value;
+        for (right_hand_side, 0..) |value, row| rhs[laneIndex(row, lane, lanes)] = value;
     }
 }
 
