@@ -51,7 +51,7 @@
         .{ .name = "probe_counts", .path = "tests/probe_counts.zig", .imports = .{ "core", "exec", "probe=probe_on" } },
         .{ .name = "probe_off", .path = "tests/probe_off.zig", .imports = .{ "core", "probe=probe_off" } },
         .{ .name = "registry_lists", .path = "tests/registry/lists.zig", .imports = .{ "core", "fixture_techniques", "fixture_analyses" } },
-        .{ .name = "devices", .path = "tests/devices.zig", .imports = .{ "core", "device", "kernel" } },
+        .{ .name = "devices", .path = "tests/devices.zig", .imports = .{ "core", "exec", "device", "kernel" } },
         .{ .name = "assembly", .path = "tests/assembly.zig", .imports = .{ "core", "exec", "probe=probe_on", "device", "assembly=assembly_on" } },
         .{ .name = "output_round_trip", .path = "tests/output_round_trip.zig", .imports = .{ "core", "output" } },
     },
@@ -112,6 +112,12 @@
             .path = "tests/compile_fail/device_pattern_mismatch.zig",
             .imports = .{ "core", "device" },
             .message = "device 'leaky': row 'p' depends on {p, n}, but jac_pattern declares {p}",
+        },
+        .{
+            .name = "device_stateful",
+            .path = "tests/compile_fail/device_stateful.zig",
+            .imports = .{ "device", "kernel" },
+            .message = "device 'latch' declares State: its committed state is a plane of its own that src/events/ owns, which is not built (docs/DEVICE_INTERFACE.md section 5)",
         },
     },
 }

@@ -47,11 +47,14 @@ const branch_quota = 200_000;
 /// of the execution layer. Inputs: the unknowns in `D.Unknown` order, then
 /// the fields of `D.Instance` in declaration order. Outputs:
 /// `contract.outputs(D, mode)`, in that order. Fails to compile for a
-/// device that declares `batch_lead`.
+/// device that declares `batch_lead` or `State`.
 pub fn Evaluate(comptime D: type, comptime mode: Mode) type {
     if (contract.declares(D, .batch_lead) and D.batch_lead) @compileError("device '" ++ D.name ++
         "' declares batch_lead: its body decides per point, and the lead protocol is not built. " ++
         "Make the body straight-line, or sort its batch by `region` (docs/DEVICE_INTERFACE.md)");
+    if (contract.declares(D, .State)) @compileError("device '" ++ D.name ++
+        "' declares State: its committed state is a plane of its own that src/events/ owns, " ++
+        "which is not built (docs/DEVICE_INTERFACE.md section 5)");
     const unknown_count = contract.unknownCount(D);
     const field_names = @typeInfo(D.Instance).@"struct".field_names;
     return struct {

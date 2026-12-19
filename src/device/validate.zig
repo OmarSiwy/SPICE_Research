@@ -48,11 +48,22 @@ const together = [_][]const contract.Declaration{
     &.{ .State, .accept },
 };
 
+/// Optional declarations that refine another one, which must be present:
+/// `.{ refinement, base }`.
+const refines = [_][2]contract.Declaration{
+    .{ .site_classes, .q },
+    .{ .q_unlatched, .q },
+    .{ .region, .batch_lead },
+};
+
 /// Checks device `D` against the contract. A compile error, naming the
 /// device and the declaration, when a required declaration is missing or
 /// of the wrong shape, when a public declaration is not one the contract
-/// knows, when declarations that belong together are not all present, or
-/// when a table names an unknown or a site that does not exist.
+/// knows, when declarations that belong together are not all present, when
+/// a refinement comes without what it refines, or when a table names an
+/// unknown or a site that does not exist. An optional function is checked
+/// for presence and kind; its signature is the one docs/DEVICE_INTERFACE.md
+/// gives, which its first caller checks.
 pub fn validate(comptime D: type) void {
     comptime {
         // Each public declaration is compared with every name the contract knows.
@@ -73,6 +84,9 @@ pub fn validate(comptime D: type) void {
             for (group) |member| if (contract.declares(D, member) != contract.declares(D, group[0]))
                 @compileError(device ++ ": `" ++ @tagName(group[0]) ++ "` and `" ++ @tagName(member) ++ "` are declared together or not at all");
         }
+        for (refines) |pair| if (contract.declares(D, pair[0]) and !contract.declares(D, pair[1]))
+            @compileError(device ++ ": `" ++ @tagName(pair[0]) ++ "` refines `" ++ @tagName(pair[1]) ++ "`, which the device does not declare");
+        if (contract.declares(D, .State)) checkCard(device, "State", D.State);
         for (functions) |function| {
             if (contract.declares(D, function) and @typeInfo(@TypeOf(@field(D, @tagName(function)))) != .@"fn")
                 @compileError(device ++ ": `" ++ @tagName(function) ++ "` must be a function");
@@ -185,3 +199,93 @@ fn checkMask(comptime D: type, comptime device: []const u8, comptime what: []con
         .{ device, what, count },
     ));
 }
+
+// ---- tests ----
+
+test "a device that makes every optional declaration validates, and the list cannot drift" {
+    // Oracle: the declaration list itself. Every tag of `contract.Declaration` must be
+    // declared by `Everything`, so a tag added without its documented shape fails here.
+    comptime validate(Everything);
+    inline for (@typeInfo(contract.Declaration).@"enum".field_names) |declared| {
+        try std.testing.expect(@hasDecl(Everything, declared));
+    }
+}
+
+/// A two-terminal device with one internal unknown that makes every
+/// declaration the contract knows, each in the shape docs/DEVICE_INTERFACE.md
+/// gives it. Never evaluated: only `validate` reads it.
+const Everything = struct {
+    pub const name = "everything";
+    pub const Unknown = enum(u8) { p, n, i };
+    pub const terminal_count = 2;
+    pub const Model = extern struct { gain: f64 = 1 };
+    pub const Instance = extern struct { size: f64 = 1, bias: f64 = 0 };
+    pub const jac_rows = all;
+    pub const jac_pattern = [_]Mask{ all, all, all };
+    pub const q_pattern = [_]Mask{all};
+    pub const q_stamps = [_]contract.QStamp(Unknown){
+        .{ .site = 0, .row = .p, .sign = .plus },
+        .{ .site = 0, .row = .n, .sign = .minus },
+    };
+    pub const site_classes = [_]contract.SiteClass{.gate};
+    pub const constant: contract.Constant = .{};
+    pub const class_inputs = [_]std.meta.FieldEnum(Instance){.size};
+    pub const noise_generators = [_]contract.NoiseGenerator(Unknown){.{ .name = "shot", .row = .p, .return_row = .n }};
+    pub const ddx_reads = contract.mask(Unknown, .{.p});
+    pub const limit_reads = contract.mask(Unknown, .{ .p, .n });
+    pub const limit_writes = contract.mask(Unknown, .{.i});
+    pub const batch_lead = true;
+    pub const State = extern struct { latched: f64 = 0 };
+
+    const all = contract.mask(Unknown, .{ .p, .n, .i });
+    const Lanes = contract.Lanes;
+
+    pub fn eval(comptime S: type, x: [3]S.V, model: Model, instance: Lanes(Instance, S.V), state: Lanes(State, S.V)) contract.Rows(@This(), S) {
+        _ = .{ x, model, instance, state };
+        unreachable;
+    }
+    pub fn q(comptime S: type, x: [3]S.V, model: Model, instance: Lanes(Instance, S.V), state: Lanes(State, S.V)) contract.Sites(@This(), S) {
+        _ = .{ x, model, instance, state };
+        unreachable;
+    }
+    pub fn q_unlatched(comptime S: type, x: [3]S.V, model: Model, instance: Lanes(Instance, S.V), state: Lanes(State, S.V)) contract.Sites(@This(), S) {
+        _ = .{ x, model, instance, state };
+        unreachable;
+    }
+    pub fn evalQ(comptime S: type, x: [3]S.V, model: Model, instance: Lanes(Instance, S.V), state: Lanes(State, S.V)) contract.EvalQ(@This(), S) {
+        _ = .{ x, model, instance, state };
+        unreachable;
+    }
+    pub fn residual(comptime F: type, x: [3]F.V, model: Model, instance: Lanes(Instance, F.V), state: Lanes(State, F.V)) contract.Residual(@This(), F) {
+        _ = .{ x, model, instance, state };
+        unreachable;
+    }
+    pub fn noise(comptime S: type, x: [3]S.V, model: Model, instance: Lanes(Instance, S.V), state: Lanes(State, S.V)) [1]S.V {
+        _ = .{ x, model, instance, state };
+        unreachable;
+    }
+    pub fn accept(comptime S: type, x: [3]S.V, model: Model, instance: Lanes(Instance, S.V), state: Lanes(State, S.V)) Lanes(State, S.V) {
+        _ = .{ x, model, instance, state };
+        unreachable;
+    }
+    pub fn breakpoint(comptime F: type, t: F.V, model: Model, instance: Lanes(Instance, F.V), state: Lanes(State, F.V)) F.V {
+        _ = .{ t, model, instance, state };
+        unreachable;
+    }
+    pub fn crossing(comptime S: type, x: [3]S.V, model: Model, instance: Lanes(Instance, S.V), state: Lanes(State, S.V)) [1]S.V {
+        _ = .{ x, model, instance, state };
+        unreachable;
+    }
+    pub fn min_response_delay(model: Model) f64 {
+        _ = model;
+        unreachable;
+    }
+    pub fn limit(comptime F: type, x: [3]F.V, previous: [3]F.V, model: Model, instance: Lanes(Instance, F.V)) struct { x: [3]F.V, limited: F.Mask } {
+        _ = .{ x, previous, model, instance };
+        unreachable;
+    }
+    pub fn region(comptime S: type, x: [3]S.V, model: Model, instance: Lanes(Instance, S.V), state: Lanes(State, S.V)) S.V {
+        _ = .{ x, model, instance, state };
+        unreachable;
+    }
+};

@@ -3,15 +3,24 @@
 //! out, for every kind of `device.Kind` at once: derivatives against a
 //! finite difference, the residual-only mode against the full one, every
 //! width against width 1, lanes that do not leak, the staged output order,
-//! and the values against the research collection.
+//! the values against the research collection, and each GPU entry against
+//! its declaration and, where a card opens, against the host. Two mock
+//! devices take the contract's paths no shipped model takes: a `ddx` read
+//! in `eval`, and a device's own `evalQ` and `residual`.
 //! Cites: build brief 4.10 (the oracle table); circuit-sim-by-hand
 //! `00-shared-example.md` sections 2 and 4, through `fixtures/devices.zon`.
 //!
-//! Contents: tests only.
+//! Contents: tests, and two mock devices only they use, each a device
+//! namespace under the contract:
+//! - `Sloped`: `pub const name`, `Unknown`, `terminal_count`, `Model`, `Instance`,
+//!   `jac_rows`, `jac_pattern`, `ddx_reads`, and `pub inline fn eval`.
+//! - `Fused`: the same without `ddx_reads`, with `q_pattern`, `q_stamps`, and
+//!   `pub inline fn eval`, `q`, `evalQ`, `residual`.
 
 const std = @import("std");
 const testing = std.testing;
 const core = @import("core");
+const exec = @import("exec");
 const device = @import("device");
 const kernel = @import("kernel");
 const contract = device.contract;
@@ -40,6 +49,84 @@ const Fixture = struct {
     models_sha256: []const u8,
     cases: []const Case,
     circuit: struct { x: [4]f64, f: [4]f64, q: [4]f64, g: [16]f64, c: [16]f64 },
+};
+
+/// A diode whose current adds a fraction of its own slope, read with
+/// `ddxAt` as Verilog-A `ddx` reads it: a value that needs a derivative
+/// lane in every family, the residual-only one included.
+const Sloped = struct {
+    pub const name = "sloped";
+    pub const Unknown = enum(u8) { p, n };
+    pub const terminal_count = 2;
+    pub const Model = extern struct { fraction: f64 = 0.25 };
+    pub const Instance = extern struct { is: f64 = 1e-3 };
+    pub const jac_rows = both;
+    pub const jac_pattern = [_]contract.Mask{ both, both };
+    pub const ddx_reads = contract.mask(Unknown, .{.p});
+
+    const both = contract.mask(Unknown, .{ .p, .n });
+
+    pub inline fn eval(comptime S: type, x: [2]S.V, model: Model, instance: contract.Lanes(Instance, S.V)) contract.Rows(@This(), S) {
+        const v = contract.probes(@This(), S, x);
+        const junction = v.p.sub(v.n).exp().mul(S.lift(instance.is));
+        const current = junction.add(S.lift(junction.ddxAt(0)).scale(model.fraction));
+        return contract.rows(@This(), S, .{ .p = current, .n = current.neg() });
+    }
+
+    comptime {
+        contract.validate(@This());
+    }
+};
+
+/// A nonlinear capacitor beside a conductance that declares its own fused
+/// `evalQ` and its own `residual` on plain lane values, as a generated
+/// device with sliced bodies would.
+const Fused = struct {
+    pub const name = "fused";
+    pub const Unknown = enum(u8) { p, n };
+    pub const terminal_count = 2;
+    pub const Model = extern struct { a: f64 = 0.1 };
+    pub const Instance = extern struct { g: f64 = 1e-3, c0: f64 = 1e-9 };
+    pub const jac_rows = both;
+    pub const jac_pattern = [_]contract.Mask{ both, both };
+    pub const q_pattern = [_]contract.Mask{both};
+    pub const q_stamps = [_]contract.QStamp(Unknown){
+        .{ .site = 0, .row = .p, .sign = .plus },
+        .{ .site = 0, .row = .n, .sign = .minus },
+    };
+
+    const both = contract.mask(Unknown, .{ .p, .n });
+
+    pub inline fn eval(comptime S: type, x: [2]S.V, model: Model, instance: contract.Lanes(Instance, S.V)) contract.Rows(@This(), S) {
+        return evalQ(S, x, model, instance).f;
+    }
+
+    pub inline fn q(comptime S: type, x: [2]S.V, model: Model, instance: contract.Lanes(Instance, S.V)) contract.Sites(@This(), S) {
+        return evalQ(S, x, model, instance).q;
+    }
+
+    pub inline fn evalQ(comptime S: type, x: [2]S.V, model: Model, instance: contract.Lanes(Instance, S.V)) contract.EvalQ(@This(), S) {
+        const v = contract.probes(@This(), S, x);
+        const voltage = v.p.sub(v.n);
+        const current = voltage.mul(S.lift(instance.g));
+        const charge = voltage.add(voltage.mul(voltage).scale(0.5 * model.a)).mul(S.lift(instance.c0));
+        return .{
+            .f = contract.rows(@This(), S, .{ .p = current, .n = current.neg() }),
+            .q = contract.sites(@This(), S, .{charge}),
+        };
+    }
+
+    /// The expressions of `evalQ`, in its order, on plain lane values.
+    pub inline fn residual(comptime F: type, x: [2]F.V, model: Model, instance: contract.Lanes(Instance, F.V)) contract.Residual(@This(), F) {
+        const voltage = x[0] - x[1];
+        const current = voltage * instance.g;
+        const charge = (voltage + voltage * voltage * F.splat(0.5 * model.a)) * instance.c0;
+        return .{ .f = .{ current, -current }, .q = .{charge} };
+    }
+
+    comptime {
+        contract.validate(@This());
+    }
 };
 
 // ---- private ----
@@ -129,20 +216,27 @@ test "every model's derivatives match a central finite difference at random volt
 test "the residual-only mode equals the values of the full evaluation, bitwise" {
     @setEvalBranchQuota(1_000_000);
     // Oracle: the full evaluation. Every seventh input is a NaN, an infinity, a zero,
-    // a subnormal or a huge value.
+    // a subnormal or a huge value. The two mocks take the derived residual through a
+    // `ddx` read and the device's own `residual`.
     const F = Lanes(f64, 1);
     const specials = [_]f64{ std.math.nan(f64), std.math.inf(f64), -std.math.inf(f64), 0.0, -0.0, 4.9e-324, 1e300, -1e300 };
     var prng: std.Random.DefaultPrng = .init(0x5eed);
     const random = prng.random();
-    inline for (kinds) |kind| {
-        const D = device.Device(kind);
+    const subjects = .{
+        .{ device.Device(.rt), card(.rt) },     .{ device.Device(.cnl), card(.cnl) },
+        .{ device.Device(.lrs), card(.lrs) },   .{ device.Device(.sql), card(.sql) },
+        .{ device.Device(.em1), card(.em1) },   .{ Sloped, Sloped.Model{} },
+        .{ Fused, Fused.Model{} },
+    };
+    inline for (subjects) |subject| {
+        const D = subject[0];
         const Full = Evaluate(D, .linearize);
         const Values = Evaluate(D, .residual);
         for (0..500) |round| {
             var in = randomInputs(Full, D, random);
             if (round % 7 == 3) in[round / 7 % in.len] = specials[round / 7 % specials.len];
-            const full = Full.body(F, in, card(kind));
-            const values = Values.body(F, in, card(kind));
+            const full = Full.body(F, in, subject[1]);
+            const values = Values.body(F, in, subject[1]);
             var matched: usize = 0;
             inline for (Full.outputs, 0..) |output, index| {
                 if (output.plane == .g or output.plane == .c) continue;
@@ -276,4 +370,62 @@ test "a constant Jacobian is declared only by the linear models" {
         try testing.expect(!contract.constant(device.Device(kind)).g);
         try testing.expect(!contract.constant(device.Device(kind)).c);
     }
+}
+
+test "gpu oracle: every device kernel equals the host bit for bit where a CUDA device opens" {
+    @setEvalBranchQuota(1_000_000);
+    // Oracle: the width-1 host run of the same body. Instantiating each launch also checks,
+    // at compile time, that its hand-written entry is the flattening of its declaration.
+    // KNOWN GAP (docs/ARCHITECTURE.md section 12): no card has run these images; without a
+    // CUDA device the test proves only that every launch compiles.
+    const gpa = testing.allocator;
+    const length = 3 * exec.device.block_size + 7;
+    var prng: std.Random.DefaultPrng = .init(0x9e0);
+    const random = prng.random();
+    var pool: exec.Pool = try .init(gpa, testing.io, 1);
+    defer pool.deinit(gpa);
+    comptime std.debug.assert(kernel.evaluate.kernels.len == kinds.len * 2);
+    inline for (kinds) |kind| inline for (.{ contract.Mode.linearize, contract.Mode.residual }) |mode| {
+        const D = device.Device(kind);
+        const K = Evaluate(D, mode);
+        const Launch = exec.Launch(K, .cuda);
+        if (exec.capability(.cuda).available()) {
+            const host = try gpa.alloc(f64, (K.input_count + 2 * K.output_count) * length);
+            defer gpa.free(host);
+            var args: exec.HostArgs(K) = undefined;
+            for (0..length) |element| {
+                const in = randomInputs(K, D, random);
+                for (0..K.input_count) |input| host[input * length + element] = in[input];
+            }
+            inline for (&args.inputs, 0..) |*column, input| column.* = host[input * length ..][0..length];
+            inline for (&args.outputs, 0..) |*column, output| column.* = host[(K.input_count + output) * length ..][0..length];
+            args.params = card(kind);
+            exec.map(K, &pool, .w1, args);
+
+            var launch: Launch = try .init(0);
+            defer launch.deinit();
+            var columns: [K.input_count + K.output_count]Launch.Column = undefined;
+            var made: usize = 0;
+            defer for (columns[0..made]) |*column| column.free();
+            for (&columns) |*column| {
+                column.* = try launch.alloc(length);
+                made += 1;
+            }
+            var device_args: Launch.Args = .{ .inputs = undefined, .outputs = undefined, .params = args.params };
+            inline for (&device_args.inputs, 0..) |*column, input| {
+                column.* = &columns[input];
+                try columns[input].upload(args.inputs[input]);
+            }
+            inline for (&device_args.outputs, 0..) |*column, output| column.* = &columns[K.input_count + output];
+            try launch.run(device_args);
+            try launch.synchronize();
+            const downloaded = host[(K.input_count + K.output_count) * length ..];
+            inline for (0..K.output_count) |output| {
+                try columns[K.input_count + output].download(downloaded[output * length ..][0..length]);
+                for (args.outputs[output], downloaded[output * length ..][0..length]) |expected, actual| {
+                    try testing.expectEqual(bits(expected), bits(actual));
+                }
+            }
+        }
+    };
 }

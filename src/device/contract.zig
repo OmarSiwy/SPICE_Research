@@ -301,8 +301,9 @@ pub fn Residual(comptime D: type, comptime F: type) type {
 
 /// Residual and charge of `D` at `x` without a Jacobian: the device's own
 /// `residual` when it declares one, else `evalQ` in the family that
-/// carries no derivative. Either way every value is bit-identical to the
-/// same value of the full evaluation.
+/// carries the derivatives `ddx_reads` names and no other. Either way every
+/// value is bit-identical to the same value of the full evaluation, since
+/// a value never reads a lane its family drops.
 pub inline fn residual(
     comptime D: type,
     comptime F: type,
@@ -311,7 +312,7 @@ pub inline fn residual(
     instance: Lanes(D.Instance, F.V),
 ) Residual(D, F) {
     if (comptime declares(D, .residual)) return D.residual(F, x, model, instance);
-    const both = evalQ(D, Family(F, 0), x, model, instance);
+    const both = evalQ(D, Family(F, ddxReads(D)), x, model, instance);
     var result: Residual(D, F) = undefined;
     inline for (0..rowCount(D)) |position| result.f[position] = both.f[position].val();
     inline for (0..siteCount(D)) |site| result.q[site] = both.q[site].val();
@@ -328,8 +329,7 @@ pub inline fn noise(
     model: D.Model,
     instance: Lanes(D.Instance, F.V),
 ) [generatorCount(D)]F.V {
-    const reads: Mask = if (comptime declares(D, .ddx_reads)) D.ddx_reads else 0;
-    return D.noise(Family(F, reads), x, model, instance);
+    return D.noise(Family(F, ddxReads(D)), x, model, instance);
 }
 
 /// How many outputs one evaluation of `D` in `mode` stages.
@@ -381,6 +381,12 @@ pub fn maskNames(comptime Unknown: type, comptime set: Mask) []const u8 {
 }
 
 // ---- private ----
+
+/// The unknowns whose derivative a device body reads as a value: its
+/// `ddx_reads`, or none.
+fn ddxReads(comptime D: type) Mask {
+    return if (declares(D, .ddx_reads)) D.ddx_reads else 0;
+}
 
 /// `value` as a `Declared`, which it must already be: a compile error
 /// names `what` when its dependency set is not the declared one.

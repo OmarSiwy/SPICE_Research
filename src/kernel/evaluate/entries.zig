@@ -6,7 +6,7 @@
 //! nothing but hand its parameters to `runElement`. A list that disagrees
 //! with its device does not compile: `runElement` takes arrays of the
 //! declared lengths, and `exec.Launch` checks the order and the types
-//! (`tests/device_kernels.zig`).
+//! (`tests/devices.zig`, the GPU oracle test).
 //! Cites: docs/ARCHITECTURE.md section 6.1; docs/DECISIONS.md F4 (explicit
 //! kernel parameters) and D6.
 //!
