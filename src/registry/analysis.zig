@@ -5,7 +5,7 @@
 //!
 //! Contents:
 //! - `pub const required`: the declarations every analysis file has.
-//! - `pub const Prerequisites = struct`: the queries one row needs run first.
+//! - `pub const Prerequisites = struct`: the queries one row needs run first, at most `max`.
 //! - `pub fn Entry(comptime Technique: type) type`: the registry's row of one analysis.
 //! - `pub fn entry(comptime M: type, comptime path: []const u8, comptime Technique: type) Entry(Technique)`
 

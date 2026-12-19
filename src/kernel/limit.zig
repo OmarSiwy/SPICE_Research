@@ -14,9 +14,12 @@
 //! (the kernel contract); docs/DEVICE_INTERFACE.md section 2 (`limit`).
 //!
 //! Contents:
-//! - `pub fn Limit(comptime D: type) type`: the limit kernel of a device that declares `limit`.
-//! - `pub fn Shift(comptime D: type) type`: the shift kernel of any device.
 //! - `pub const kernels`: every limit and shift kernel the shipped models need.
+//! - `pub fn Limit(comptime D: type) type`: the limit kernel of a device that declares `limit`.
+//!     - `pub const name`, `pub const Scalar`, `pub const Params`, `pub const input_count`, `pub const output_count`
+//!     - `pub inline fn body(comptime F: type, in: [input_count]F.V, params: Params) [output_count]F.V`
+//!     - `pub const entry`: its GPU entry, found here by name.
+//! - `pub fn Shift(comptime D: type) type`: the shift kernel of any device, with the same declarations.
 //! - `pub fn em1_limit(...)`, `pub fn em1_shift(...)`: the GPU entries of EM1's two kernels.
 
 const std = @import("std");
@@ -26,6 +29,29 @@ const exec = @import("exec");
 const device = @import("device");
 const contract = device.contract;
 const convention = exec.device.entry_callconv;
+
+/// The limit and shift kernels of every shipped model that declares
+/// `limit`: what the kernel root exports in a GPU compilation.
+pub const kernels = all: {
+    var count = 0;
+    for (std.enums.values(device.Kind)) |kind| count += @intFromBool(contract.declares(device.Device(kind), .limit));
+    var list: [2 * count]type = undefined;
+    var next = 0;
+    for (std.enums.values(device.Kind)) |kind| {
+        const D = device.Device(kind);
+        if (!contract.declares(D, .limit)) continue;
+        list[next] = Limit(D);
+        list[next + 1] = Shift(D);
+        next += 2;
+    }
+    break :all list;
+};
+
+/// A column in device memory.
+const Column = exec.device.Global(f64);
+
+/// This file's namespace: where `Limit` and `Shift` find their entries by name.
+const entries = @This();
 
 /// The kernel that runs device `D`'s `limit` hook. Inputs: the unknowns at
 /// the iterate in `D.Unknown` order, the unknowns at the previous point in
@@ -101,26 +127,6 @@ pub fn Shift(comptime D: type) type {
     };
 }
 
-/// The limit and shift kernels of every shipped model that declares
-/// `limit`: what the kernel root exports in a GPU compilation.
-pub const kernels = all: {
-    var count = 0;
-    for (std.enums.values(device.Kind)) |kind| count += @intFromBool(contract.declares(device.Device(kind), .limit));
-    var list: [2 * count]type = undefined;
-    var next = 0;
-    for (std.enums.values(device.Kind)) |kind| {
-        const D = device.Device(kind);
-        if (!contract.declares(D, .limit)) continue;
-        list[next] = Limit(D);
-        list[next + 1] = Shift(D);
-        next += 2;
-    }
-    break :all list;
-};
-
-/// A column in device memory.
-const Column = exec.device.Global(f64);
-
 /// The GPU entry of `Limit(em1)`.
 pub fn em1_limit(
     c: Column,
@@ -181,9 +187,6 @@ comptime {
 }
 
 // ---- private ----
-
-/// This file's namespace: where `Limit` and `Shift` find their entries by name.
-const entries = @This();
 
 /// How many `g` outputs device `D` stages in `linearize`.
 fn gradientCount(comptime D: type) comptime_int {

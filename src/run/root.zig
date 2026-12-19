@@ -86,94 +86,6 @@ pub const Report = struct {
 /// Why a run stopped before any result was written.
 pub const Error = Allocator.Error || sched.Error || output.Session.Error;
 
-/// The analysis tag of the analysis file named `name`, for `core.Query.analysis`.
-pub fn tagOf(comptime name: []const u8) u16 {
-    return @backingInt(@field(analyses.Tag, name));
-}
-
-/// Runs every query of `session` on the pool and writes its results to
-/// `session.destination`. Lanes of one analysis on the circuit form lane
-/// batches; each batch is planned on its own, from its features, the
-/// machine file, the contract and the pins. Regions are charged to
-/// `ledger`, which must hold the pool's workers and the session's queries.
-/// The bytes of every result do not depend on the pool's worker count.
-/// `gpa` must be safe to call from the pool's workers. Errors: memory, a
-/// dependency cycle, and the output layer's; a lane batch that fails on its
-/// own is reported in `Report.refusals` and does not stop the run.
-/// Asserts that every query names an analysis and a row of its table.
-pub fn run(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, ledger: *probe.Ledger, session: Session) Error!Report {
-    const query_count = session.queries.len;
-    const n: usize = session.circuit.unknown_count;
-    assert(n >= 1);
-
-    const scheduled = probe.begin(io);
-    var requests: sched.Requests = try .init(gpa, .{
-        .queries_max = @intCast(query_count * (1 + registry.analysis.Prerequisites.max)),
-        .edges_max = @intCast(query_count * registry.analysis.Prerequisites.max),
-    });
-    defer requests.deinit(gpa);
-    const rows = try gpa.alloc(core.QueryId, query_count);
-    defer gpa.free(rows);
-    for (session.queries, rows) |query, *row| row.* = request(&requests, session, query);
-    var forms: [analysis_count]bool = undefined;
-    inline for (comptime std.enums.values(analyses.Tag), 0..) |tag, index| forms[index] = analyses.Module(tag).forms_lane_batches;
-    var schedule: sched.Schedule = try .build(gpa, &requests, .{ .forms_lane_batches = &forms });
-    defer schedule.deinit();
-    probe.end(scheduled, io, ledger, 0, .from(0), .schedule, requests.queryCount());
-
-    const row_count = schedule.queryCount();
-    var spine: Spine = .{
-        .session = session,
-        .row_queries = requests.rows.column(.query),
-        .io = io,
-        .ledger = ledger,
-        .gpa = gpa,
-        .solutions = try arena.alloc(f64, row_count * n),
-        .varnames = try names(arena, session.circuit),
-        .iterations = try gpa.alloc(u16, row_count),
-        .plans = try gpa.alloc(plan.Plan, row_count),
-        .refusals = try gpa.alloc(?Refusal, row_count),
-        .solo = try gpa.alloc(exec.Pool, pool.workerCount()),
-    };
-    defer spine.deinit(gpa);
-    @memset(spine.iterations, 0);
-    @memset(spine.refusals, null);
-    for (spine.solo, 0..) |*solo, built| {
-        errdefer for (spine.solo[0..built]) |*earlier| earlier.deinit(gpa);
-        solo.* = exec.Pool.init(gpa, io, 1) catch return error.OutOfMemory;
-    }
-    const outcomes = try gpa.alloc(sched.Status, row_count);
-    defer gpa.free(outcomes);
-    sched.run(&schedule, pool, outcomes, &spine, Spine.symbolic, Spine.batch);
-    if (spine.out_of_memory) return error.OutOfMemory;
-
-    var report: Report = .{
-        .results = try arena.alloc(core.Result, query_count),
-        .statuses = try arena.alloc(sched.Status, query_count),
-        .iterations = try arena.alloc(u16, query_count),
-        .plans = try arena.alloc(plan.Plan, query_count),
-        .refusals = try arena.alloc(?Refusal, query_count),
-    };
-    for (rows, 0..) |row, query| {
-        const lane = schedule.laneOf(row);
-        report.statuses[query] = outcomes[lane];
-        report.iterations[query] = spine.iterations[row.index()];
-        report.plans[query] = spine.plans[row.index()];
-        report.refusals[query] = spine.refusals[row.index()];
-        report.results[query] = .{
-            .plotname = "Operating Point",
-            .varnames = spine.varnames,
-            .is_complex = false,
-            .npoints = 1,
-            .data = spine.solutions[row.index() * n ..][0..n],
-        };
-    }
-    try publish(gpa, io, ledger, session, report.results);
-    return report;
-}
-
-// ---- private ----
-
 /// The analyses of the registry, counted.
 const analysis_count = std.enums.values(analyses.Tag).len;
 
@@ -191,80 +103,6 @@ comptime {
         const T = techniques.Module(analyses.entries[@backingInt(tag)].default_technique);
         core.requirements.assertMet(A.name ++ " on " ++ T.name ++ " with dense LU", A.requires.differenceWith(device_scope), T.provides.unionWith(dense_lu.provides));
     }
-}
-
-/// The names of the analyses, in tag order.
-fn analysisNames() [analysis_count][]const u8 {
-    var list: [analysis_count][]const u8 = undefined;
-    for (std.enums.values(analyses.Tag), &list) |tag, *name| name.* = @tagName(tag);
-    return list;
-}
-
-/// Each analysis's parameter table type, in tag order.
-fn parameterTables() [analysis_count]type {
-    var list: [analysis_count]type = undefined;
-    for (std.enums.values(analyses.Tag), &list) |tag, *table| table.* = []const analyses.Module(tag).Params;
-    return list;
-}
-
-/// Requests `query` and, before it, everything its analysis says it needs
-/// first; returns its row.
-fn request(requests: *sched.Requests, session: Session, query: core.Query) core.QueryId {
-    assert(query.analysis < analysis_count);
-    switch (@as(analyses.Tag, @fromBackingInt(query.analysis))) {
-        inline else => |tag| {
-            const A = analyses.Module(tag);
-            const table = @field(session.parameters, @tagName(tag));
-            assert(query.params < table.len);
-            const params = table[query.params];
-            const row = requests.request(.{ .query = query, .pattern = .from(0), .work = A.evaluations(params, session.circuit) });
-            const needs = A.depends(params);
-            for (needs.analyses[0..needs.count], needs.params[0..needs.count]) |needed, needed_params| {
-                const prerequisite = request(requests, session, .{ .analysis = tagByName(needed), .params = needed_params });
-                requests.depend(prerequisite, row);
-            }
-            return row;
-        },
-    }
-}
-
-/// The tag of the analysis named `name`.
-/// Asserts that an analysis has that name.
-fn tagByName(name: []const u8) u16 {
-    for (std.enums.values(analyses.Tag)) |tag| if (std.mem.eql(u8, @tagName(tag), name)) return @backingInt(tag);
-    unreachable;
-}
-
-/// The variable names of the unknowns, as the output layer types them: a
-/// node voltage `v(name)`, a source's branch current `i(v<k>)`, a device's
-/// internal unknown `i(<model>.<batch>.<instance>.<unknown>)`.
-fn names(arena: Allocator, circuit: *const Circuit) Allocator.Error![]const []const u8 {
-    const list = try arena.alloc([]const u8, circuit.unknown_count);
-    for (0..circuit.nodeCount()) |node| list[node] = try std.fmt.allocPrint(arena, "v({s})", .{circuit.nodeName(.from(node))});
-    for (0..circuit.voltage_sources.volts.len) |k| {
-        list[circuit.voltage_sources.first_branch.index() + k] = try std.fmt.allocPrint(arena, "i(v{d})", .{k});
-    }
-    for (circuit.batches, 0..) |batch, batch_index| for (0..batch.internal_count) |internal| for (0..batch.instance_count) |instance| {
-        const unknown = batch.internal(@intCast(internal), @intCast(instance));
-        list[unknown.index()] = try std.fmt.allocPrint(arena, "i(batch{d}.{d}.{d})", .{ batch_index, instance, internal });
-    };
-    return list;
-}
-
-/// Writes every result through the output layer, in query order, as one
-/// `output` region with the samples' bytes as items.
-fn publish(gpa: Allocator, io: std.Io, ledger: *probe.Ledger, session: Session, results: []const core.Result) output.Session.Error!void {
-    if (session.destination.path == null) return;
-    const scope = probe.begin(io);
-    var writer: output.Session = try .init(gpa, session.destination);
-    defer writer.deinit();
-    var bytes: u64 = 0;
-    for (results) |result| {
-        try writer.publish(io, .{ .title = session.title, .result = result });
-        bytes += result.data.len * @sizeOf(f64);
-    }
-    try writer.finish(io);
-    probe.end(scope, io, ledger, 0, .from(0), .output, bytes);
 }
 
 /// The state `sched.run` hands back to the spine for each step: the
@@ -412,3 +250,166 @@ const Spine = struct {
 
 /// The most device batches a circuit may hold for the features of one plan.
 const models_max = 64;
+
+/// The analysis tag of the analysis file named `name`, for `core.Query.analysis`.
+pub fn tagOf(comptime name: []const u8) u16 {
+    return @backingInt(@field(analyses.Tag, name));
+}
+
+/// Runs every query of `session` on the pool and writes its results to
+/// `session.destination`. Lanes of one analysis on the circuit form lane
+/// batches; each batch is planned on its own, from its features, the
+/// machine file, the contract and the pins. Regions are charged to
+/// `ledger`, which must hold the pool's workers and the session's queries.
+/// The bytes of every result do not depend on the pool's worker count.
+/// `gpa` must be safe to call from the pool's workers. Errors: memory, a
+/// dependency cycle, and the output layer's; a lane batch that fails on its
+/// own is reported in `Report.refusals` and does not stop the run.
+/// Asserts that every query names an analysis and a row of its table.
+pub fn run(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, ledger: *probe.Ledger, session: Session) Error!Report {
+    const query_count = session.queries.len;
+    const n: usize = session.circuit.unknown_count;
+    assert(n >= 1);
+
+    const scheduled = probe.begin(io);
+    var requests: sched.Requests = try .init(gpa, .{
+        .queries_max = @intCast(query_count * (1 + registry.analysis.Prerequisites.max)),
+        .edges_max = @intCast(query_count * registry.analysis.Prerequisites.max),
+    });
+    defer requests.deinit(gpa);
+    const rows = try gpa.alloc(core.QueryId, query_count);
+    defer gpa.free(rows);
+    for (session.queries, rows) |query, *row| row.* = request(&requests, session, query);
+    var forms: [analysis_count]bool = undefined;
+    inline for (comptime std.enums.values(analyses.Tag), 0..) |tag, index| forms[index] = analyses.Module(tag).forms_lane_batches;
+    var schedule: sched.Schedule = try .build(gpa, &requests, .{ .forms_lane_batches = &forms });
+    defer schedule.deinit();
+    probe.end(scheduled, io, ledger, 0, .from(0), .schedule, requests.queryCount());
+
+    const row_count = schedule.queryCount();
+    var spine: Spine = .{
+        .session = session,
+        .row_queries = requests.rows.column(.query),
+        .io = io,
+        .ledger = ledger,
+        .gpa = gpa,
+        .solutions = try arena.alloc(f64, row_count * n),
+        .varnames = try names(arena, session.circuit),
+        .iterations = try gpa.alloc(u16, row_count),
+        .plans = try gpa.alloc(plan.Plan, row_count),
+        .refusals = try gpa.alloc(?Refusal, row_count),
+        .solo = try gpa.alloc(exec.Pool, pool.workerCount()),
+    };
+    defer spine.deinit(gpa);
+    @memset(spine.iterations, 0);
+    @memset(spine.refusals, null);
+    for (spine.solo, 0..) |*solo, built| {
+        errdefer for (spine.solo[0..built]) |*earlier| earlier.deinit(gpa);
+        solo.* = exec.Pool.init(gpa, io, 1) catch return error.OutOfMemory;
+    }
+    const outcomes = try gpa.alloc(sched.Status, row_count);
+    defer gpa.free(outcomes);
+    sched.run(&schedule, pool, outcomes, &spine, Spine.symbolic, Spine.batch);
+    if (spine.out_of_memory) return error.OutOfMemory;
+
+    var report: Report = .{
+        .results = try arena.alloc(core.Result, query_count),
+        .statuses = try arena.alloc(sched.Status, query_count),
+        .iterations = try arena.alloc(u16, query_count),
+        .plans = try arena.alloc(plan.Plan, query_count),
+        .refusals = try arena.alloc(?Refusal, query_count),
+    };
+    for (rows, 0..) |row, query| {
+        const lane = schedule.laneOf(row);
+        report.statuses[query] = outcomes[lane];
+        report.iterations[query] = spine.iterations[row.index()];
+        report.plans[query] = spine.plans[row.index()];
+        report.refusals[query] = spine.refusals[row.index()];
+        report.results[query] = .{
+            .plotname = "Operating Point",
+            .varnames = spine.varnames,
+            .is_complex = false,
+            .npoints = 1,
+            .data = spine.solutions[row.index() * n ..][0..n],
+        };
+    }
+    try publish(gpa, io, ledger, session, report.results);
+    return report;
+}
+
+// ---- private ----
+
+/// The names of the analyses, in tag order.
+fn analysisNames() [analysis_count][]const u8 {
+    var list: [analysis_count][]const u8 = undefined;
+    for (std.enums.values(analyses.Tag), &list) |tag, *name| name.* = @tagName(tag);
+    return list;
+}
+
+/// Each analysis's parameter table type, in tag order.
+fn parameterTables() [analysis_count]type {
+    var list: [analysis_count]type = undefined;
+    for (std.enums.values(analyses.Tag), &list) |tag, *table| table.* = []const analyses.Module(tag).Params;
+    return list;
+}
+
+/// Requests `query` and, before it, everything its analysis says it needs
+/// first; returns its row.
+fn request(requests: *sched.Requests, session: Session, query: core.Query) core.QueryId {
+    assert(query.analysis < analysis_count);
+    switch (@as(analyses.Tag, @fromBackingInt(query.analysis))) {
+        inline else => |tag| {
+            const A = analyses.Module(tag);
+            const table = @field(session.parameters, @tagName(tag));
+            assert(query.params < table.len);
+            const params = table[query.params];
+            const row = requests.request(.{ .query = query, .pattern = .from(0), .work = A.evaluations(params, session.circuit) });
+            const needs = A.depends(params);
+            for (needs.analyses[0..needs.count], needs.params[0..needs.count]) |needed, needed_params| {
+                const prerequisite = request(requests, session, .{ .analysis = tagByName(needed), .params = needed_params });
+                requests.depend(prerequisite, row);
+            }
+            return row;
+        },
+    }
+}
+
+/// The tag of the analysis named `name`.
+/// Asserts that an analysis has that name.
+fn tagByName(name: []const u8) u16 {
+    for (std.enums.values(analyses.Tag)) |tag| if (std.mem.eql(u8, @tagName(tag), name)) return @backingInt(tag);
+    unreachable;
+}
+
+/// The variable names of the unknowns, as the output layer types them: a
+/// node voltage `v(name)`, a source's branch current `i(v<k>)`, a device's
+/// internal unknown `i(<model>.<batch>.<instance>.<unknown>)`.
+fn names(arena: Allocator, circuit: *const Circuit) Allocator.Error![]const []const u8 {
+    const list = try arena.alloc([]const u8, circuit.unknown_count);
+    for (0..circuit.nodeCount()) |node| list[node] = try std.fmt.allocPrint(arena, "v({s})", .{circuit.nodeName(.from(node))});
+    for (0..circuit.voltage_sources.volts.len) |k| {
+        list[circuit.voltage_sources.first_branch.index() + k] = try std.fmt.allocPrint(arena, "i(v{d})", .{k});
+    }
+    for (circuit.batches, 0..) |batch, batch_index| for (0..batch.internal_count) |internal| for (0..batch.instance_count) |instance| {
+        const unknown = batch.internal(@intCast(internal), @intCast(instance));
+        list[unknown.index()] = try std.fmt.allocPrint(arena, "i(batch{d}.{d}.{d})", .{ batch_index, instance, internal });
+    };
+    return list;
+}
+
+/// Writes every result through the output layer, in query order, as one
+/// `output` region with the samples' bytes as items.
+fn publish(gpa: Allocator, io: std.Io, ledger: *probe.Ledger, session: Session, results: []const core.Result) output.Session.Error!void {
+    if (session.destination.path == null) return;
+    const scope = probe.begin(io);
+    var writer: output.Session = try .init(gpa, session.destination);
+    defer writer.deinit();
+    var bytes: u64 = 0;
+    for (results) |result| {
+        try writer.publish(io, .{ .title = session.title, .result = result });
+        bytes += result.data.len * @sizeOf(f64);
+    }
+    try writer.finish(io);
+    probe.end(scope, io, ledger, 0, .from(0), .output, bytes);
+}
+

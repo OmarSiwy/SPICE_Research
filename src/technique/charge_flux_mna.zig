@@ -159,6 +159,33 @@ pub const Planes = struct {
     }
 };
 
+/// A slot or row index that names nothing: a contribution to ground.
+const none = std.math.maxInt(u32);
+
+/// Which value plane a contribution belongs to.
+const Kind = enum(u8) { step, iteration, linear };
+
+/// A device row one output enters, and whether it enters negated.
+const Stamp = struct { row: u8, negate: bool };
+
+/// The contributions of one plane, one array per field. Device
+/// contributions name a staging cell; linear ones carry their value.
+const Contributions = struct {
+    rows: []UnknownId,
+    columns: []UnknownId,
+    kinds: []Kind,
+    terms: []Term,
+    values: []f64,
+
+    fn deinit(list: *Contributions, gpa: Allocator) void {
+        gpa.free(list.rows);
+        gpa.free(list.columns);
+        gpa.free(list.kinds);
+        gpa.free(list.terms);
+        gpa.free(list.values);
+    }
+};
+
 /// Builds the system of `circuit` on the device layout `layout`: the
 /// unknown table, both patterns and every pull map. Allocates into the
 /// system's own arena, with scratch from `gpa` freed before it returns.
@@ -274,33 +301,6 @@ comptime {
 }
 
 // ---- private ----
-
-/// A slot or row index that names nothing: a contribution to ground.
-const none = std.math.maxInt(u32);
-
-/// Which value plane a contribution belongs to.
-const Kind = enum(u8) { step, iteration, linear };
-
-/// A device row one output enters, and whether it enters negated.
-const Stamp = struct { row: u8, negate: bool };
-
-/// The contributions of one plane, one array per field. Device
-/// contributions name a staging cell; linear ones carry their value.
-const Contributions = struct {
-    rows: []UnknownId,
-    columns: []UnknownId,
-    kinds: []Kind,
-    terms: []Term,
-    values: []f64,
-
-    fn deinit(list: *Contributions, gpa: Allocator) void {
-        gpa.free(list.rows);
-        gpa.free(list.columns);
-        gpa.free(list.kinds);
-        gpa.free(list.terms);
-        gpa.free(list.values);
-    }
-};
 
 /// Takes the first `len` values of `rest`.
 fn take(rest: *[]f64, len: usize) []f64 {

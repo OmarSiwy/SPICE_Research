@@ -12,6 +12,8 @@
 //! - `pub const reduce`: the pull-style, fixed-order slot reduce.
 //! - `pub const limit`: junction limiting, `Limit(D)` and `Shift(D)`.
 //! - `pub const sum`: element sums of two or three planes.
+//! - the solvers' entries, each a `pub const name` and `pub const entry` for `exportKernel`:
+//!   `lu_factor`, `lu_solve`, `apply_matrix`, `newton_update`.
 
 const device = @import("exec").device;
 const solver = @import("solver");
@@ -28,23 +30,6 @@ pub const reduce = @import("reduce.zig");
 pub const limit = @import("limit.zig");
 /// Element sums: what joins a system's value planes.
 pub const sum = @import("sum.zig");
-
-comptime {
-    device.exportKernel(exponential);
-    // The device kernels are named only in a GPU compilation: the codegen
-    // probe of `build.zig` builds this root with `core` and `exec` alone
-    // (docs/REQUESTS.md, request 12), and a host build exports nothing.
-    if (device.is_device) {
-        for (evaluate.kernels) |K| device.exportKernel(K);
-        device.exportKernel(gather);
-        device.exportKernel(reduce);
-        for (limit.kernels) |K| device.exportKernel(K);
-        for (sum.kernels) |K| device.exportKernel(K);
-        for (solver_entries) |K| device.exportKernel(K);
-    }
-}
-
-// ---- private ----
 
 /// The solvers' GPU entries, each as the name and entry `exportKernel` reads.
 const solver_entries = [_]type{
@@ -65,6 +50,21 @@ const solver_entries = [_]type{
         pub const entry = solver.nonlinear.newton.newton_update;
     },
 };
+
+comptime {
+    device.exportKernel(exponential);
+    // The device kernels are named only in a GPU compilation: the codegen
+    // probe of `build.zig` builds this root with `core` and `exec` alone
+    // (docs/REQUESTS.md, request 12), and a host build exports nothing.
+    if (device.is_device) {
+        for (evaluate.kernels) |K| device.exportKernel(K);
+        device.exportKernel(gather);
+        device.exportKernel(reduce);
+        for (limit.kernels) |K| device.exportKernel(K);
+        for (sum.kernels) |K| device.exportKernel(K);
+        for (solver_entries) |K| device.exportKernel(K);
+    }
+}
 
 // ---- tests ----
 

@@ -31,6 +31,9 @@ pub const Analysis = struct {
     lanes: u32,
 };
 
+/// Columns from which a front counts as wide (brief 2.5, "columns at least 256 wide").
+const wide_front = 256;
+
 /// The features of one lane batch. `kernels` receives one entry per device
 /// batch of the circuit, in batch order, and is what `models` points at.
 /// Asserts that `kernels` holds one entry per device batch and that the
@@ -74,9 +77,6 @@ pub fn of(circuit: *const Circuit, jacobian_nonzeros: u64, symbolic: *const dens
 }
 
 // ---- private ----
-
-/// Columns from which a front counts as wide (brief 2.5, "columns at least 256 wide").
-const wide_front = 256;
 
 /// The kernel name of a device batch: its model's name, the key of its machine-file rows.
 fn kernelName(batch: core.circuit.Batch) []const u8 {

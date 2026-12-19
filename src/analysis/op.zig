@@ -80,6 +80,14 @@ pub const Params = struct {
 /// work, never a limit.
 pub const iterations_estimate = 11;
 
+/// Where a lane batch's results go, one row per lane, owned by the caller.
+pub const Outcome = struct {
+    /// Lane `l`'s unknowns at `solutions[l * n ..][0..n]`.
+    solutions: []f64,
+    verdicts: []newton.Verdict,
+    iterations: []u16,
+};
+
 /// What an operating point publishes on `circuit`: one column per unknown.
 pub fn schema(circuit: *const Circuit) core.QuerySchema {
     assert(circuit.unknown_count >= 1);
@@ -116,14 +124,6 @@ pub fn Context(comptime T: type) type {
         site: assembly.Site,
     };
 }
-
-/// Where a lane batch's results go, one row per lane, owned by the caller.
-pub const Outcome = struct {
-    /// Lane `l`'s unknowns at `solutions[l * n ..][0..n]`.
-    solutions: []f64,
-    verdicts: []newton.Verdict,
-    iterations: []u16,
-};
 
 /// The working planes of one lane batch on technique `T`.
 pub fn Batch(comptime T: type) type {

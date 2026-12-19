@@ -7,14 +7,23 @@
 //! Cites: build brief 4.2 ("Two value planes"); docs/ARCHITECTURE.md section 6.1.
 //!
 //! Contents:
-//! - `pub fn Sum(comptime terms: comptime_int) type`: the kernel that adds `terms` planes.
 //! - `pub const kernels`: the two instantiations the technique uses.
+//! - `pub fn Sum(comptime terms: comptime_int) type`: the kernel that adds `terms` planes.
+//!     - `pub const name`, `pub const Scalar`, `pub const Params`, `pub const input_count`, `pub const output_count`
+//!     - `pub inline fn body(comptime F: type, in: [input_count]F.V, params: Params) [output_count]F.V`
+//!     - `pub const entry`: `sum2` or `sum3`.
 //! - `pub fn sum2(...)`, `pub fn sum3(...)`: their GPU entries.
 
 const std = @import("std");
 const assert = std.debug.assert;
 const exec = @import("exec");
 const convention = exec.device.entry_callconv;
+
+/// The two sums the technique runs: what the kernel root exports.
+pub const kernels = [_]type{ Sum(2), Sum(3) };
+
+/// A column in device memory.
+const Column = exec.device.Global(f64);
 
 /// The kernel that writes `in[0] + in[1] (+ in[2])`, in that order. The
 /// output may be one of its input columns.
@@ -44,12 +53,6 @@ pub fn Sum(comptime terms: comptime_int) type {
         pub const entry = if (terms == 2) sum2 else sum3;
     };
 }
-
-/// The two sums the technique runs: what the kernel root exports.
-pub const kernels = [_]type{ Sum(2), Sum(3) };
-
-/// A column in device memory.
-const Column = exec.device.Global(f64);
 
 /// The GPU entry of `Sum(2)`.
 pub fn sum2(a: Column, b: Column, total: Column, count: u64) callconv(convention) void {

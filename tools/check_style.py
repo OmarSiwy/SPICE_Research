@@ -207,12 +207,20 @@ def check_file(path):
     return out
 
 
+# Globbed registry directories (build/modules.zon): the build reads one file
+# per analysis, technique or bench case from each, so they are tool-mandated
+# and may hold a single file.
+GLOBBED = ("src/analysis", "src/technique", "bench")
+
+
 def check_folders(root):
     out = []
     for d, dirs, files in os.walk(root):
         dirs[:] = [x for x in dirs if x not in SKIP_DIRS and not x.startswith(".")]
         src = [f for f in files if f.endswith((".zig", ".rs"))]
         if dirs or len(files) != 1 or not src or os.path.abspath(d) == os.path.abspath(root):
+            continue
+        if os.path.normpath(d).replace(os.sep, "/").endswith(GLOBBED):
             continue
         parent = os.path.dirname(d)
         if os.path.basename(d) in CARGO_DIRS and os.path.exists(os.path.join(parent, "Cargo.toml")):
