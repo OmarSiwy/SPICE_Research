@@ -21,6 +21,20 @@ MAX_CODE_LINES = 500
 SEPARATOR = re.compile(r"^// -+ private -+$")
 TEST_SEPARATOR = re.compile(r"^// -+ tests -+$")
 SKIP_DIRS = {".git", "target", "zig-out", ".zig-cache", "zig-cache", "zig-pkg", "node_modules"}
+# Copied from ESpice main at 9578555 on the owner's instruction and kept
+# byte-identical (docs/PROVENANCE.md holds the proof commands). Restyling them
+# would break that proof, so the gate does not read them.
+COPIED = (
+    "src/output/",
+    "src/core/result.zig",
+    "src/core/measure_card.zig",
+    "src/core/normal.zig",
+    "src/core/sss.zig",
+)
+
+
+def is_copied(path):
+    return os.path.normpath(path).replace(os.sep, "/").startswith(COPIED)
 CARGO_DIRS = {"src", "tests", "benches", "examples"}
 
 IMPORT, PUB_TYPE, PRIV_TYPE, PUB_FN, SEP, PRIV_FN, TEST_SEP, TEST = range(8)
@@ -232,14 +246,15 @@ def run(paths):
     found = []
     for p in paths:
         if os.path.isfile(p):
-            found += [(p, n, r, m) for n, r, m in check_file(p)]
+            if not is_copied(p):
+                found += [(p, n, r, m) for n, r, m in check_file(p)]
             continue
         found += check_folders(p) + check_prefixes(p)
         for d, dirs, files in os.walk(p):
             dirs[:] = [x for x in dirs if x not in SKIP_DIRS and not x.startswith(".")]
             for f in sorted(files):
-                if f.endswith((".zig", ".rs")):
-                    fp = os.path.join(d, f)
+                fp = os.path.join(d, f)
+                if f.endswith((".zig", ".rs")) and not is_copied(fp):
                     found += [(fp, n, r, m) for n, r, m in check_file(fp)]
     for fp, n, r, m in sorted(found):
         print(f"{fp}:{n}: {r}: {m}")
