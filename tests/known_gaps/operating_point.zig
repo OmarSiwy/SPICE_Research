@@ -130,10 +130,11 @@ pub fn bitEqualBypass(gpa: Allocator) anyerror!void {
 /// Oracle: the spine's own acceptance test. The bench's 200-stage
 /// resistor-load chain (`bench/cold_op_deep_chain.zig`) must reach, from
 /// zero, a point the unchanged row test accepts. Today Newton's second
-/// iterate puts every stage in saturation, and the gain of 15 per stage
-/// compounds to a last pivot of 2.4e-235 under the sparse LU (dense LU's
-/// pivots fell as 15^-k; docs/DECISIONS.md B1, request 15); MOS limiting or
-/// the continuation ladder would carry it.
+/// iterate puts every stage in saturation; sparse LU factors that
+/// Jacobian, but its step, on a condition near 15^200, takes the next
+/// iterate's devices to infinite values (dense LU's pivots fell as 15^-k a
+/// step earlier; docs/DECISIONS.md B1, request 15); MOS limiting or the
+/// continuation ladder would carry it.
 pub fn deepChainColdStart(gpa: Allocator) anyerror!void {
     const Case = cases.Module(.cold_op_deep_chain);
     var circuit = try Case.build(gpa, Case.size);

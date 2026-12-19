@@ -126,15 +126,7 @@ pub const Symbolic = struct {
             .natural => for (column_of_step, 0..) |*column, step| {
                 column.* = @intCast(step);
             },
-            .minimum_degree => {
-                // Ordered on the matched matrix, whose row `c` is the row column `c` pivots on.
-                const column_of_row = step_of_row;
-                for (row_of_column, 0..) |row, column| column_of_row[row] = @intCast(column);
-                const matched = try gpa.alloc(u32, rows.len);
-                defer gpa.free(matched);
-                for (matched, rows) |*relabelled, row| relabelled.* = column_of_row[row];
-                try minimum_degree.order(gpa, column_starts, matched, column_of_step);
-            },
+            .minimum_degree => try orderLeadingThenMinimumDegree(gpa, column_starts, rows, row_of_column, column_of_step),
         }
         for (column_of_step, 0..) |column, step| step_of_row[row_of_column[column]] = @intCast(step);
 
@@ -362,7 +354,103 @@ pub const Walk = struct {
     }
 };
 
+/// No variable: a column already taken.
+const none: u32 = std.math.maxInt(u32);
+
 // ---- private ----
+
+/// Writes the elimination order: first, as long as there is one, a column
+/// whose only row not yet taken is its own pivot row, then the rest by
+/// minimum degree on the matched matrix (row `c` the row column `c`
+/// pivots on). A leading column creates no fill, and taking it first takes
+/// its row out of every later column's candidates: a grounded source's
+/// branch is one, and its supply's row, which every stage of a chain
+/// touches, would otherwise gather the chain's gain as fill and fail as a
+/// pivot (the leading block of a block triangular form; ESpice `order.zig`
+/// takes it through Tarjan's blocks).
+fn orderLeadingThenMinimumDegree(gpa: Allocator, column_starts: []const u32, rows: []const u32, row_of_column: []const u32, elimination: []u32) Allocator.Error!void {
+    const n = elimination.len;
+    const words = try gpa.alloc(u32, 6 * n + 2 + 2 * rows.len);
+    defer gpa.free(words);
+    var rest = words;
+    const left = take(&rest, n);
+    const column_of_row = take(&rest, n);
+    const local = take(&rest, n);
+    const row_starts = take(&rest, n + 1);
+    const local_starts = take(&rest, n + 1);
+    const columns_of_row = take(&rest, rows.len);
+    const local_rows = take(&rest, rows.len);
+    const queue = take(&rest, n);
+    for (row_of_column, 0..) |row, column| column_of_row[row] = @intCast(column);
+
+    // The columns holding each row, and each column's rows not yet taken.
+    @memset(row_starts, 0);
+    for (rows) |row| row_starts[row + 1] += 1;
+    for (1..n + 1) |at| row_starts[at] += row_starts[at - 1];
+    @memcpy(local[0..n], row_starts[0..n]);
+    for (0..n) |column| for (rows[column_starts[column]..column_starts[column + 1]]) |row| {
+        columns_of_row[local[row]] = @intCast(column);
+        local[row] += 1;
+    };
+    var queued: usize = 0;
+    for (left, 0..) |*count, column| {
+        count.* = column_starts[column + 1] - column_starts[column];
+        if (count.* == 1) {
+            queue[queued] = @intCast(column);
+            queued += 1;
+        }
+    }
+    // Each taken column takes its pivot row out of the columns that hold it.
+    var leading: usize = 0;
+    while (leading < queued) : (leading += 1) {
+        const column = queue[leading];
+        elimination[leading] = column;
+        const row = row_of_column[column];
+        for (columns_of_row[row_starts[row]..row_starts[row + 1]]) |other| {
+            if (other == column or left[other] <= 1) continue;
+            left[other] -= 1;
+            if (left[other] == 1) {
+                queue[queued] = other;
+                queued += 1;
+            }
+        }
+    }
+    @memset(left, 0);
+    for (queue[0..leading]) |column| left[column] = 1;
+    if (leading == n) return;
+
+    // The rest, relabelled 0 .. n - leading in column order, by minimum degree.
+    var count: u32 = 0;
+    for (left, 0..) |taken, column| {
+        local[column] = if (taken == 1) none else count;
+        count += @intFromBool(taken == 0);
+    }
+    var entries: u32 = 0;
+    var at: u32 = 0;
+    for (0..n) |column| {
+        if (left[column] == 1) continue;
+        local_starts[at] = entries;
+        at += 1;
+        for (rows[column_starts[column]..column_starts[column + 1]]) |row| {
+            const variable = local[column_of_row[row]];
+            if (variable == none) continue;
+            local_rows[entries] = variable;
+            entries += 1;
+        }
+    }
+    local_starts[at] = entries;
+    assert(at == n - leading);
+    const rest_order = elimination[leading..];
+    try minimum_degree.order(gpa, local_starts[0 .. at + 1], local_rows[0..entries], rest_order);
+    // Back to the pattern's columns: the k-th remaining column in column order.
+    var remaining: u32 = 0;
+    for (0..n) |column| {
+        if (left[column] == 1) continue;
+        queue[remaining] = @intCast(column);
+        remaining += 1;
+    }
+    for (rest_order) |*column| column.* = queue[column.*];
+}
 
 /// Takes the first `len` words of `rest`.
 fn take(rest: *[]u32, len: usize) []u32 {
