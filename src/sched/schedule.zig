@@ -6,16 +6,18 @@
 //! no job count, no clock and no completion order enters it, so it can be
 //! printed without running and one job and N jobs execute the same batches.
 //!
-//! The six rules that keep lanes independent, as this file carries them:
+//! The six rules that keep lanes independent (ESpice's, section 7), as this
+//! module carries them; `tests/schedule.zig` names the rule each test checks:
 //! 1. symbolic work is keyed by the pattern alone, never by a batch or its
 //!    first lane (`symbolic`, asserted unique in `build`);
 //! 2. a batch is fixed when the schedule is built and no outcome regroups it
 //!    (`run` takes the schedule as a constant);
 //! 3. nothing here depends on how many lanes failed (`run` cancels a row on
 //!    its own prerequisites only);
-//! 4. outcomes are per lane (`run`);
+//! 4. outcomes are per lane (`run`, which asserts none is left pending);
 //! 5. a batch is the unit of placement and every batch of a family reports
-//!    the family's declared `population`, so all of it goes to one side;
+//!    the family's whole `population`, so all of it goes to one side
+//!    (asserted in `build` against the lanes its batches sum to);
 //! 6. lanes are in row order, whatever order rows became ready (asserted).
 //! Cites: build brief 4.8; ESpice `src/analysis/session_sched.zig` (`gather`,
 //! `peerOf`, `nextReady`) and `docs/perf_research/15-design-sweeps.md`
@@ -50,8 +52,9 @@ const PatternId = requesting.PatternId;
 const Requests = requesting.Requests;
 
 /// One lane batch of a schedule, numbered in execution order: wave by wave,
-/// and inside a wave by the batch's first row.
-pub const BatchId = core.Handle("batch");
+/// and inside a wave by the batch's first row. Its own handle kind, apart
+/// from the circuit's device batches.
+pub const BatchId = core.Handle("lane_batch");
 
 /// What the scheduler is told beyond the tables.
 pub const Limits = struct {
@@ -223,6 +226,8 @@ pub const Schedule = struct {
         }
         symbolic_starts[waves.count] = @intCast(symbolic.items.len);
         assert(symbolic.items.len == listed.count());
+        var lanes_seen: std.AutoHashMapUnmanaged(Family, u32) = .empty;
+        try lanes_seen.ensureTotalCapacity(scratch, batch_count);
 
         const schedule: Schedule = .{
             .arena = arena,
@@ -239,7 +244,7 @@ pub const Schedule = struct {
             .prerequisite_starts = needs.starts,
             .prerequisites = needs.items,
         };
-        schedule.assertLanesIndependent(queries, patterns, waves.of_row);
+        schedule.assertLanesIndependent(queries, patterns, waves.of_row, limits.forms_lane_batches, &lanes_seen);
         return schedule;
     }
 
@@ -346,9 +351,19 @@ pub const Schedule = struct {
 
     /// The rules of the file header that a finished schedule can be checked
     /// for: every row once, a wave after all its prerequisites, one family
-    /// per batch, lanes ascending, each pattern's symbolic work once.
-    fn assertLanesIndependent(schedule: Schedule, queries: []const core.Query, patterns: []const PatternId, wave_of_row: []const u32) void {
+    /// per batch, lanes ascending, each pattern's symbolic work once, and
+    /// every batch of a family reporting the rows its batches sum to.
+    /// `lanes_seen` is empty scratch with room for one entry per batch.
+    fn assertLanesIndependent(
+        schedule: Schedule,
+        queries: []const core.Query,
+        patterns: []const PatternId,
+        wave_of_row: []const u32,
+        forms_lane_batches: []const bool,
+        lanes_seen: *std.AutoHashMapUnmanaged(Family, u32),
+    ) void {
         assert(schedule.lanes.len == queries.len);
+        assert(lanes_seen.count() == 0);
         for (0..schedule.waveCount()) |wave_index| {
             const block = schedule.wave(@intCast(wave_index));
             for (block.first..block.end) |batch_index| {
@@ -366,6 +381,23 @@ pub const Schedule = struct {
         for (schedule.symbolic, 0..) |pattern, position| {
             assert(pattern != .none);
             assert(std.mem.findScalar(PatternId, schedule.symbolic[0..position], pattern) == null);
+        }
+
+        // Rule 5: the population is counted from the rows; the lanes are summed here from the batches.
+        for (0..schedule.batchCount()) |batch_index| {
+            const view = schedule.batch(.from(batch_index));
+            if (!forms_lane_batches[view.analysis]) continue;
+            const entry = lanes_seen.getOrPutAssumeCapacity(.{ .analysis = view.analysis, .pattern = view.pattern });
+            entry.value_ptr.* = if (entry.found_existing) entry.value_ptr.* + @as(u32, @intCast(view.lanes.len)) else @intCast(view.lanes.len);
+        }
+        for (0..schedule.batchCount()) |batch_index| {
+            const view = schedule.batch(.from(batch_index));
+            if (forms_lane_batches[view.analysis]) {
+                assert(view.population == lanes_seen.get(.{ .analysis = view.analysis, .pattern = view.pattern }).?);
+            } else {
+                assert(view.population == 1);
+                assert(view.lanes.len == 1);
+            }
         }
     }
 };

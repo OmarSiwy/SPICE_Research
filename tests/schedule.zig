@@ -35,8 +35,11 @@ const Planned = struct {
 const Result = struct {
     values: []u64,
     outcomes: []sched.Status,
-    /// Workers that ran at least one batch.
+    /// Workers that ran at least one lane.
     busy_workers: u32 = 1,
+    /// Batches that were given the whole pool, and batches in all.
+    pooled_batches: u32 = 0,
+    batches: u32 = 0,
 
     fn deinit(result: Result, gpa: Allocator) void {
         gpa.free(result.values);
@@ -45,25 +48,44 @@ const Result = struct {
 };
 
 /// The batch function of the generated sessions: writes one value per lane.
+/// Given the whole pool, it spreads its lanes over it, one chunk per lane.
 const Evaluator = struct {
     schedule: *const sched.Schedule,
     queries: []const core.Query,
     patterns: []const sched.PatternId,
     /// One value per row id; a batch writes only its own rows.
     values: []u64,
-    /// Batches seen, per worker: proves the run used more than one worker.
-    batches_by_worker: []u32,
+    /// Lanes run, per worker: proves the run used more than one worker.
+    lanes_by_worker: []u32,
+    /// Batches given the whole pool. Only the calling thread runs those.
+    pooled_batches: u32 = 0,
 
-    fn runBatch(evaluator: *Evaluator, batch: sched.Batch, lane_outcomes: []sched.Status, worker: u32) void {
-        evaluator.batches_by_worker[worker] += 1;
-        for (batch.lanes, lane_outcomes) |lane, *outcome| {
-            if (outcome.* == .cancelled) continue;
-            var needed_sum: u64 = 0;
-            for (evaluator.schedule.prerequisitesOf(lane)) |needed| needed_sum +%= evaluator.values[needed.index()];
-            const row: sched.Row = .{ .query = evaluator.queries[lane.index()], .pattern = evaluator.patterns[lane.index()] };
-            evaluator.values[lane.index()] = valueOf(row, needed_sum);
-            outcome.* = if (fails(row)) .failed else .complete;
-        }
+    fn runBatch(evaluator: *Evaluator, batch: sched.Batch, lane_outcomes: []sched.Status, worker: u32, whole_pool: ?*exec.Pool) void {
+        const lanes: Lanes = .{ .evaluator = evaluator, .batch = batch, .outcomes = lane_outcomes };
+        if (whole_pool) |pool| {
+            evaluator.pooled_batches += 1;
+            pool.run(@intCast(batch.lanes.len), &lanes, Lanes.runLane);
+        } else for (0..batch.lanes.len) |position| lanes.runLane(@intCast(position), worker);
+    }
+};
+
+/// The lanes of one batch, as the context of a pool run.
+const Lanes = struct {
+    evaluator: *Evaluator,
+    batch: sched.Batch,
+    outcomes: []sched.Status,
+
+    fn runLane(lanes: *const Lanes, position: u32, worker: u32) void {
+        const evaluator = lanes.evaluator;
+        evaluator.lanes_by_worker[worker] += 1;
+        const lane = lanes.batch.lanes[position];
+        const outcome = &lanes.outcomes[position];
+        if (outcome.* == .cancelled) return;
+        var needed_sum: u64 = 0;
+        for (evaluator.schedule.prerequisitesOf(lane)) |needed| needed_sum +%= evaluator.values[needed.index()];
+        const row: sched.Row = .{ .query = evaluator.queries[lane.index()], .pattern = evaluator.patterns[lane.index()] };
+        evaluator.values[lane.index()] = valueOf(row, needed_sum);
+        outcome.* = if (fails(row)) .failed else .complete;
     }
 };
 
@@ -133,20 +155,20 @@ fn runSession(gpa: Allocator, planned: []const Planned, order: []const u32, work
     @memset(by_id_values, 0);
     const by_lane_outcomes = try gpa.alloc(sched.Status, count);
     defer gpa.free(by_lane_outcomes);
-    const batches_by_worker = try gpa.alloc(u32, worker_count);
-    defer gpa.free(batches_by_worker);
-    @memset(batches_by_worker, 0);
+    const lanes_by_worker = try gpa.alloc(u32, worker_count);
+    defer gpa.free(lanes_by_worker);
+    @memset(lanes_by_worker, 0);
 
     var evaluator: Evaluator = .{
         .schedule = &schedule,
         .queries = requests.rows.column(.query),
         .patterns = requests.rows.column(.pattern),
         .values = by_id_values,
-        .batches_by_worker = batches_by_worker,
+        .lanes_by_worker = lanes_by_worker,
     };
     sched.run(&schedule, &pool, by_lane_outcomes, &evaluator, Evaluator.runBatch);
     var busy_workers: u32 = 0;
-    for (batches_by_worker) |seen| busy_workers += @intFromBool(seen > 0);
+    for (lanes_by_worker) |seen| busy_workers += @intFromBool(seen > 0);
 
     const values = try gpa.alloc(u64, count);
     errdefer gpa.free(values);
@@ -155,7 +177,7 @@ fn runSession(gpa: Allocator, planned: []const Planned, order: []const u32, work
         value.* = by_id_values[id.index()];
         outcome.* = by_lane_outcomes[schedule.laneOf(id)];
     }
-    return .{ .values = values, .outcomes = outcomes, .busy_workers = busy_workers };
+    return .{ .values = values, .outcomes = outcomes, .busy_workers = busy_workers, .pooled_batches = evaluator.pooled_batches, .batches = schedule.batchCount() };
 }
 
 /// The oracle of a run: every row evaluated serially in planned order, with
@@ -390,8 +412,9 @@ test "Schedule.build leaks nothing when an allocation fails" {
 
 test "one job and N jobs give the same bytes, and both give the serial answer" {
     // Oracle: `evaluateSerially`, which walks the planned rows in order and uses neither
-    // the schedule nor the pool. The run on one worker is compared with it first, then
-    // every wider pool with both, byte for byte.
+    // the schedule nor the pool. Every run, on one worker and on wider pools, is compared
+    // with it byte for byte; the wider pools run some waves batch by batch with the whole
+    // pool and the others one batch per worker.
     const gpa = testing.allocator;
     const planned = try generate(gpa, 300);
     defer gpa.free(planned);
@@ -411,6 +434,10 @@ test "one job and N jobs give the same bytes, and both give the serial answer" {
         try testing.expectEqualSlices(u8, std.mem.sliceAsBytes(expected.values), std.mem.sliceAsBytes(actual.values));
         try testing.expectEqualSlices(sched.Status, expected.outcomes, actual.outcomes);
         try testing.expectEqual(worker_count, actual.busy_workers);
+        // One worker runs every wave one batch at a time on itself; eight run some waves
+        // batch by batch with the whole pool and the others one batch per worker.
+        if (worker_count == 1) try testing.expectEqual(@as(u32, 0), actual.pooled_batches);
+        if (worker_count == 8) try testing.expect(actual.pooled_batches > 0 and actual.pooled_batches < actual.batches);
     }
 }
 
