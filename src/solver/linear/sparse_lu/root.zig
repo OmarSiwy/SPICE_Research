@@ -88,7 +88,8 @@ pub const Numeric = struct {
     growth: []f64,
     /// Per lane: whether the lane has no usable factor.
     singular: []bool,
-    /// Per lane: `unfactored`, `shared` (on `structure`), or the slot of `own` holding its factor.
+    /// Per lane: `unfactored`, `shared` (on `structure`), or the slot of `own`
+    /// holding its factor; `trial` only inside `factor`.
     epoch_of_lane: []u32,
     /// The factors of lanes whose pivot sequence is not `structure`'s; a lane keeps its slot.
     own: std.ArrayList(pivot.Factor) = .empty,
@@ -137,12 +138,17 @@ pub const Numeric = struct {
 const unfactored: u32 = std.math.maxInt(u32);
 /// A lane on the planes' structure.
 const shared: u32 = std.math.maxInt(u32) - 1;
+/// A lane with no factor yet, replaying on the planes to see whether their
+/// structure is the one its own first factor would choose.
+const trial: u32 = std.math.maxInt(u32) - 2;
 
 /// Factors the `lane_count` matrices whose slot values `values` holds
 /// (`values[slot * lane_count + lane]`), on the pattern and order of
 /// `ordered` (the symbolic step's). In lane order on the calling thread,
 /// a lane with no factor yet takes a fresh pivoted one, and its pivot
-/// sequence is frozen; then the lanes on the planes' structure replay on
+/// sequence is frozen, unless the planes hold the order's own sequence:
+/// then it replays on trial with the others, and takes a fresh factor only
+/// if that replay fails its check. Then the lanes on the planes' structure replay on
 /// the pool at `width`, and every other lane replays its own. A lane whose
 /// replay fails its pivot check takes a fresh pivoted factor, which
 /// `fallback_count` counts; a lane with none is `singular`. Returns the
@@ -153,9 +159,26 @@ pub fn factor(ordered: *const Symbolic, numeric: *Numeric, values: []const f64, 
     const lanes = numeric.lane_count;
     assert(values.len == ordered.step_of_slot.len * lanes);
     var pairs: u64 = 0;
-    // First factors: each lane chooses its own pivots.
-    for (numeric.epoch_of_lane, 0..) |epoch, lane| {
-        if (epoch != unfactored) continue;
+    // First factors: each lane chooses its own pivots. Once the planes hold
+    // the order's own sequence (no pivot left its preferred row), a lane
+    // replays on trial instead: the fresh factor keeps each preferred row on
+    // the replay's own test, and where the pivots agree the replay is that
+    // factor bit for bit, so a lane whose replay passes has its own first
+    // factor (DECISIONS K10). A lane that fails the trial factors afresh.
+    var preferred: ?bool = null;
+    // A lane left on trial by an error has no factor.
+    errdefer for (numeric.epoch_of_lane) |*epoch| {
+        if (epoch.* == trial) epoch.* = unfactored;
+    };
+    for (numeric.epoch_of_lane, 0..) |*epoch, lane| {
+        if (epoch.* != unfactored) continue;
+        if (numeric.structure) |*structure| {
+            if (preferred == null) preferred = std.mem.eql(u32, structure.step_of_row, ordered.step_of_row);
+            if (preferred.?) {
+                epoch.* = trial;
+                continue;
+            }
+        }
         pairs += try freshFactor(ordered, numeric, values, pivoting, gpa, @intCast(lane));
     }
 
@@ -169,23 +192,32 @@ pub fn factor(ordered: *const Symbolic, numeric: *Numeric, values: []const f64, 
                 const failed = replay.refactorLanes(F, shared_context.structure, shared_context.values, batch, batch.condition, batch.growth, shared_context.structure.n, batch.lane_count, first, shared_context.pivoting.relative, shared_context.pivoting.absolute);
                 var lanes_failed = F.each(failed);
                 for (batch.epoch_of_lane[first..][0..F.width], batch.singular[first..][0..F.width]) |epoch, *flag| {
-                    if (epoch == shared) flag.* = false;
+                    if (epoch == shared or epoch == trial) flag.* = false;
                 }
                 while (lanes_failed.next()) |lane| {
-                    if (batch.epoch_of_lane[first + lane] == shared) batch.singular[first + lane] = true;
+                    const epoch = batch.epoch_of_lane[first + lane];
+                    if (epoch == shared or epoch == trial) batch.singular[first + lane] = true;
                 }
             }
         }.group);
         pairs += structure.counts.pairs * lanes;
     }
     for (numeric.epoch_of_lane, numeric.singular, 0..) |epoch, *singular, lane| {
-        if (epoch == unfactored or epoch == shared) continue;
+        if (epoch == unfactored or epoch == shared or epoch == trial) continue;
         const own = &numeric.own.items[epoch];
         for (own.values, 0..) |*value, slot| value.* = values[laneIndex(slot, lane, lanes)];
         const planes = .{ .lower = own.lower, .upper = own.upper, .diagonal = own.diagonal, .work = own.work[0..own.symbolic.n] };
         const failed = replay.refactorLanes(Lanes(f64, 1), &own.symbolic, own.values, planes, numeric.condition[lane..][0..1], numeric.growth[lane..][0..1], own.symbolic.n, 1, 0, pivoting.relative, pivoting.absolute);
         singular.* = failed;
         pairs += own.symbolic.counts.pairs;
+    }
+
+    // Trials: a lane whose trial passed is on the planes; one that failed
+    // takes its first factor afresh, which is no fallback.
+    for (numeric.epoch_of_lane, numeric.singular, 0..) |*epoch, singular, lane| {
+        if (epoch.* != trial) continue;
+        epoch.* = shared;
+        if (singular) pairs += try freshFactor(ordered, numeric, values, pivoting, gpa, @intCast(lane));
     }
 
     // Fallbacks: a lane whose replay failed chooses its pivots afresh.
@@ -451,8 +483,8 @@ test "factor and solve agree with dense LU on random systems, and the residual r
     const pivoting: Pivoting = .of(.{});
     const lanes = 3;
     var checked: u32 = 0;
-    for (0..60) |trial| {
-        const nodes: u32 = 2 + @as(u32, @intCast(trial % 28));
+    for (0..60) |draw| {
+        const nodes: u32 = 2 + @as(u32, @intCast(draw % 28));
         var system: System = try .init(gpa, random, nodes, random.uintLessThan(u32, @min(nodes - 1, 6) + 1));
         defer system.deinit(gpa);
         const pattern = system.assembly.pattern;
@@ -539,8 +571,8 @@ test "a replay of new values is bitwise the fresh pivoted factor of them where i
     defer pool.deinit(gpa);
     const pivoting: Pivoting = .of(.{});
     var compared: u32 = 0;
-    for (0..40) |trial| {
-        const nodes: u32 = 2 + @as(u32, @intCast(trial % 30));
+    for (0..40) |draw| {
+        const nodes: u32 = 2 + @as(u32, @intCast(draw % 30));
         var system: System = try .init(gpa, random, nodes, random.uintLessThan(u32, @min(nodes - 1, 5) + 1));
         defer system.deinit(gpa);
         var ordered: Symbolic = try .init(gpa, system.assembly.pattern, .minimum_degree);
@@ -704,6 +736,54 @@ test "the pivot check fires on a matrix built to need a pivot change, and the la
     var x = [_]f64{ 2.000001, 6, 6, 6, 8, 8 };
     solve(&numeric, &x, &pool, .w2);
     for ([_]f64{ 1, 1, 2, 2, 3, 3 }, x) |want, got| try testing.expectApproxEqAbs(want, got, 1e-12);
+}
+
+test "a lane on trial whose first replay fails its check takes its own first factor, which is no fallback" {
+    // Oracle: worked by hand, on the matrix of the test above. Lane 0 first factors
+    // A = [4 1 0; 1 1 1; 0 1 2] and keeps every preferred row, so lane 1 replays on
+    // trial; lane 1 holds 1e-6 in place of the 4, its step-0 pivot fails pivrel against
+    // the 1 below it, and its own first factor takes row 1 for column 0, as a batch of
+    // one lane takes it. No replay of a frozen sequence failed: no fallback. For
+    // b = A [1 2 3] both lanes solve to [1 2 3].
+    const gpa = testing.allocator;
+    const r = [_]u32{ 0, 1, 0, 1, 2, 1, 2 };
+    const c = [_]u32{ 0, 0, 1, 1, 1, 2, 2 };
+    var rows: [7]UnknownId = undefined;
+    var columns: [7]UnknownId = undefined;
+    for (&rows, &columns, r, c) |*row, *column, at_row, at_column| {
+        row.* = .from(at_row);
+        column.* = .from(at_column);
+    }
+    var assembled = try core.pattern.build(gpa, 3, &rows, &columns);
+    defer assembled.deinit(gpa);
+    var ordered: Symbolic = try .init(gpa, assembled.pattern, .natural);
+    defer ordered.deinit(gpa);
+    var values = [_]f64{ 4, 1e-6, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2 };
+    var pool: exec.Pool = try .init(gpa, testing.io, 1);
+    defer pool.deinit(gpa);
+    var numeric: Numeric = try .init(gpa, 2);
+    defer numeric.deinit(gpa);
+    _ = try factor(&ordered, &numeric, &values, .of(.{}), gpa, &pool, .w2);
+    try testing.expectEqual(@as(u64, 0), numeric.fallback_count);
+    try testing.expectEqual(shared, numeric.epoch_of_lane[0]);
+    try testing.expect(numeric.epoch_of_lane[1] != shared);
+    try testing.expect(!numeric.singular[1]);
+    try testing.expectEqual(@as(u32, 0), numeric.own.items[numeric.epoch_of_lane[1]].symbolic.step_of_row[1]);
+    var x = [_]f64{ 6, 2.000001, 6, 6, 8, 8 };
+    solve(&numeric, &x, &pool, .w2);
+    for ([_]f64{ 1, 1, 2, 2, 3, 3 }, x) |want, got| try testing.expectApproxEqAbs(want, got, 1e-12);
+
+    // Lane 1 alone: the same factor, bit for bit.
+    var alone: Numeric = try .init(gpa, 1);
+    defer alone.deinit(gpa);
+    var lane_values: [7]f64 = undefined;
+    for (&lane_values, 0..) |*value, slot| value.* = values[slot * 2 + 1];
+    _ = try factor(&ordered, &alone, &lane_values, .of(.{}), gpa, &pool, .w1);
+    const got = try laneFactor(gpa, &numeric, 1);
+    defer for (got) |plane| gpa.free(plane);
+    const expected = try laneFactor(gpa, &alone, 0);
+    defer for (expected) |plane| gpa.free(plane);
+    for (expected, got) |e, g| try expectSameBits(e, g);
 }
 
 test "a chain of gain-2 stages on a shared supply factors, and its solve has a small residual" {
