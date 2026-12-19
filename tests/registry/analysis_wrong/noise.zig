@@ -2,20 +2,33 @@
 //! build must fail naming this file and that declaration.
 //! Cites: docs/ARCHITECTURE.md section 6.2.
 //!
-//! Contents: `name`, `Params`, `schema`, `requires`, `default_technique`,
-//! `forms_lane_batches`, `depends`, `evaluations`, `run`.
+//! Contents: `name`, `Params`, `requires`, `default_technique`,
+//! `forms_lane_batches`, `family`, `iterations_estimate`, `schema`, `depends`,
+//! `evaluations`, `run`.
 
 const core = @import("core");
+const registry = @import("registry");
 
 pub const name = "fixture noise";
 pub const Params = struct { points: u32 = 1 };
-pub const schema = {};
 pub const requires: []const u8 = "R1, R7";
 pub const default_technique = .mna;
 pub const forms_lane_batches = true;
+pub const family = .operating_point;
+pub const iterations_estimate = 1;
 
-pub fn depends() void {}
+pub fn schema(circuit: *const core.circuit.Circuit) core.QuerySchema {
+    return .{ .kind = .op, .columns = circuit.unknown_count, .portless = false };
+}
 
-pub fn evaluations() void {}
+pub fn depends(params: Params) registry.analysis.Prerequisites {
+    _ = params;
+    return .{};
+}
+
+pub fn evaluations(params: Params, circuit: *const core.circuit.Circuit) u64 {
+    _ = circuit;
+    return params.points;
+}
 
 pub fn run() void {}
