@@ -463,3 +463,5 @@ against a deliberate break of the code it guards.
 - A device that declares `State` or `batch_lead` is refused by the
   evaluation kernel (DECISIONS D8); instance classes are computed and not
   yet used to evaluate once per class (D17).
+- A staging cell is written and reduced by one worker each, not yet by the
+  same worker (DECISIONS D22, ESpice's N8).

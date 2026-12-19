@@ -388,3 +388,14 @@ hold, so the result is still bit-identical to the full evaluation
 **D21. The evaluation kernel's body raises its comptime branch quota to 200,000.**
 The family resolves every lane of every value at comptime, and one body of
 a three-terminal model spends the default 1,000.
+
+**D22. A staging cell is written by one worker and reduced by one worker, not yet the same one.**
+Brief 4.3 asks for both on one worker: ESpice lost 18% of cycles at 8 lanes
+moving staging lines between cores (`development:docs/perf_research/09-after-the-levers.md`,
+N8). Here the evaluation chunks instances and the reduce chunks slots, each
+by the pool's fixed block assignment, so no cell is written or summed by two
+workers (the determinism half) but the writer and the reducer of a cell are
+unrelated (the locality half). N8's fix is exact: give each worker a home
+range of instances and order the slot chunks so a chunk's cells come mostly
+from one home range. It is left until the bench's `assemble` region shows
+the cost (ESpice's own bar: reducing over 15% of the phase).
