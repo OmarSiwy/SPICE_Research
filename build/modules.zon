@@ -18,6 +18,8 @@
         .{ .name = "probe_off", .path = "src/probe/root.zig", .imports = .{ "core", "probe_options=probe_options_off" }, .tested = false },
         // Gompute loads the GPU drivers with dlopen, so `exec` links libc.
         .{ .name = "exec", .path = "src/exec/root.zig", .imports = .{ "core", "gompute" }, .link_libc = true },
+        // The solvers by purpose. Above `kernel`, whose root exports their GPU entries.
+        .{ .name = "solver", .path = "src/solver/root.zig", .imports = .{ "core", "exec" } },
         // What a device is, and the hand-written models. Above `kernel`, whose root exports their GPU entries.
         .{ .name = "device", .path = "src/device/root.zig", .imports = .{ "core", "exec" } },
         .{ .name = "kernel", .path = "src/kernel/root.zig", .imports = .{ "core", "exec", "device" } },
