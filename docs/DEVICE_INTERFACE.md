@@ -98,7 +98,7 @@ test fails if a tag of `Declaration` is missing from it.
 | `crossing` | `fn (comptime S, x, model, instance[, state]) [k]S.V` | Event functions: a sign change between two points is an event. Evaluable at an interpolated, uncommitted state | checked |
 | `min_response_delay` | `fn (model: Model) f64` | The least time between an input event and an output change of a digital block, in seconds: the lookahead S2 needs | checked |
 | `limit_reads`, `limit_writes` | `Mask` | The unknowns limiting reads and may change (supersets) | checked |
-| `limit` | `fn (comptime F, x: [n]F.V, previous: [n]F.V, model, instance) struct { x: [n]F.V, limited: F.Mask }` | Junction limiting of `x` against the previous iterate, per lane, with the lanes it changed | checked |
+| `limit` | `fn (comptime F, x: [n]F.V, previous: [n]F.V, model, instance) struct { x: [n]F.V, limited: F.Mask }` | Junction limiting of `x` against the point the device was last evaluated at, per lane, with the lanes it changed. EM1 declares it (`DEVpnjlim` on both junctions); `assembly.linearize` runs it through `kernel.limit` and carries the currents back to the iterate (docs/DECISIONS.md L3) | built |
 | `batch_lead` | `bool` | The body decides per point (the lead protocol of VerA) | refused when true |
 | `region` | `fn (comptime S, x, model, instance[, state]) S.V` | The region signature per point, an exact small integer. Refines `batch_lead` | checked |
 
