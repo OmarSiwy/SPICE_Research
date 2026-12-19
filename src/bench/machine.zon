@@ -1,0 +1,17 @@
+// The bench's machine file. No calibration tool has run on any machine yet
+// (docs/ARCHITECTURE.md section 12), so the bench prices against the one
+// measured host rate the build brief gives: ESpice's host LU on the
+// reference laptop, 0.4 to 0.8 ns per multiply-add (brief 2.2), taking the
+// faster end. A region's distance from this ceiling is its distance from
+// that laptop's measured LU, not from this machine's peak. No model rows
+// (none of the five models was ever timed) and no card: every plan runs on
+// the host, and evaluate has no machine rate.
+.{
+    .host = .{
+        .name = "the reference laptop's host LU rate (brief 2.2); no calibration run",
+        .factor = .{
+            // "Host LU runs 0.4-0.8 ns per multiply-add".
+            .nanoseconds_per_pair = .{ .value = 0.4, .evidence = .espice_measured },
+        },
+    },
+}
