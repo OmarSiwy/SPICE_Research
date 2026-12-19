@@ -10,10 +10,14 @@
 //! - `gen_lanes_select` = `hand_lanes_select`: `Lanes(f64, 1)` compare and select.
 //! - `gen_lane_index` = `hand_lane_index`: the layout accessor.
 //! - `gen_probe_off` = `hand_probe_off`: a spine stage wrapped in a disabled probe scope.
+//! - `wide_body` and `scalar_body`: the sample kernel body at width 4 and width 1. Not a
+//!   pair: `build.zig` checks that the assembly holds a packed 256-bit divide, which only
+//!   the wide instantiation can emit.
 
 const std = @import("std");
 const core = @import("core");
 const probe = @import("probe");
+const kernel = @import("kernel");
 
 comptime {
     std.debug.assert(!probe.enabled);
@@ -65,4 +69,22 @@ export fn gen_probe_off(io: *const anyopaque, ledger: *anyopaque, values: [*]f64
 export fn hand_probe_off(io: *const anyopaque, ledger: *anyopaque, values: [*]f64, len: usize, worker: u32, query: u32) void {
     _ = .{ io, ledger, worker, query };
     for (values[0..len]) |*value| value.* = value.* * 0.5 + 1;
+}
+
+export fn wide_body(voltage: [*]const f64, scale: [*]const f64, current: [*]f64, len: usize, thermal_voltage: f64, slope: f64, limit: f64) void {
+    applyBody(4, voltage[0..len], scale[0..len], current[0..len], .{ .thermal_voltage = thermal_voltage, .slope = slope, .limit = limit });
+}
+
+export fn scalar_body(voltage: [*]const f64, scale: [*]const f64, current: [*]f64, len: usize, thermal_voltage: f64, slope: f64, limit: f64) void {
+    applyBody(1, voltage[0..len], scale[0..len], current[0..len], .{ .thermal_voltage = thermal_voltage, .slope = slope, .limit = limit });
+}
+
+/// The sample body over whole `W`-wide steps of the columns, as `exec.map` applies it.
+inline fn applyBody(comptime W: usize, voltage: []const f64, scale: []const f64, current: []f64, params: kernel.exponential.Params) void {
+    const F = core.lanes.Lanes(f64, W);
+    var element: usize = 0;
+    while (element + W <= voltage.len) : (element += W) {
+        const out = kernel.exponential.body(F, .{ F.load(voltage, element), F.load(scale, element) }, params);
+        F.store(current, element, out[0]);
+    }
 }

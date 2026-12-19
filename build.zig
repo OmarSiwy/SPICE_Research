@@ -72,8 +72,11 @@ const codegen_pairs = [_]CodegenPair{
 const Steps = struct { check: *std.Build.Step, tests: *std.Build.Step };
 
 const KernelImages = struct {
+    dependency: *std.Build.Dependency,
     /// The `gompute` instance wired to this build's kernel images.
     gompute: *Module,
+    /// The generated module that holds the images.
+    artifacts: *Module,
     /// The PTX of `src/kernel/root.zig`.
     ptx: std.Build.LazyPath,
 };
@@ -156,7 +159,7 @@ pub fn build(b: *std.Build) void {
     for (graph.compile_fail) |spec| addCompileFailCase(&context, spec);
 
     addAssertCases(&context);
-    addCodegenProbe(&context);
+    addCodegenProbe(&context, kernels);
     addRegistryPickup(&context);
     context.steps.tests.dependOn(&b.addCheckFile(kernels.ptx, .{ .expected_matches = &.{
         b.fmt(".target {s}", .{cuda_arch}),
@@ -187,7 +190,7 @@ fn addKernelImages(context: *Context, cuda_arch: []const u8, hip_arch: []const u
         .hip = .{ .gpu = .{ .name = hip_arch } },
     });
     const ptx = kernels.kernels.import_table.get("cuda_blob_0") orelse @panic("gompute emitted no CUDA image");
-    return .{ .gompute = kernels.gompute, .ptx = ptx.root_source_file.? };
+    return .{ .dependency = dependency, .gompute = kernels.gompute, .artifacts = kernels.kernels, .ptx = ptx.root_source_file.? };
 }
 
 /// The imports of the kernel root in a GPU compilation: `core` and `exec`
@@ -273,21 +276,33 @@ fn addAssertCases(context: *Context) void {
 /// Emits the assembly of `tests/codegen.zig` for a fixed target and mode, so
 /// the verdict does not depend on `-Doptimize` or the host, and fails the
 /// test step when any pair leaves residue or moves off its pinned verdict.
-fn addCodegenProbe(context: *Context) void {
+fn addCodegenProbe(context: *Context, kernels: KernelImages) void {
     const b = context.b;
     const target = b.resolveTargetQuery(.{
         .cpu_arch = .x86_64,
         .os_tag = .linux,
         .cpu_model = .{ .explicit = &std.Target.x86.cpu.x86_64_v3 },
     });
-    const core = b.createModule(.{ .root_source_file = b.path("src/core/root.zig"), .target = target, .optimize = .fast });
-    const probe = b.createModule(.{ .root_source_file = b.path("src/probe/root.zig"), .target = target, .optimize = .fast });
-    probe.addImport("core", core);
-    probe.addImport("probe_options", probeOptions(b, false));
-    const root = b.createModule(.{ .root_source_file = b.path("tests/codegen.zig"), .target = target, .optimize = .fast });
-    root.addImport("core", core);
-    root.addImport("probe", probe);
-    const object = b.addObject(.{ .name = "codegen-probe", .root_module = root });
+    const sources = [_]struct { name: []const u8, path: std.Build.LazyPath, imports: []const []const u8 }{
+        .{ .name = "core", .path = b.path("src/core/root.zig"), .imports = &.{} },
+        .{ .name = "probe", .path = b.path("src/probe/root.zig"), .imports = &.{ "core", "probe_options" } },
+        .{ .name = "gompute", .path = kernels.dependency.path("src/root.zig"), .imports = &.{"gompute_kernels"} },
+        .{ .name = "exec", .path = b.path("src/exec/root.zig"), .imports = &.{ "core", "gompute" } },
+        .{ .name = "kernel", .path = b.path("src/kernel/root.zig"), .imports = &.{ "core", "exec" } },
+        .{ .name = "root", .path = b.path("tests/codegen.zig"), .imports = &.{ "core", "probe", "exec", "kernel" } },
+    };
+    var made: std.StringArrayHashMapUnmanaged(*Module) = .empty;
+    made.put(b.allocator, "probe_options", probeOptions(b, false)) catch @panic("OOM");
+    made.put(b.allocator, "gompute_kernels", kernels.artifacts) catch @panic("OOM");
+    for (sources) |source| {
+        const module = b.createModule(.{ .root_source_file = source.path, .target = target, .optimize = .fast });
+        for (source.imports) |import| module.addImport(import, made.get(import).?);
+        made.put(b.allocator, source.name, module) catch @panic("OOM");
+    }
+    const object = b.addObject(.{ .name = "codegen-probe", .root_module = made.get("root").? });
+    // The width-4 instantiation of the sample body must divide with a packed
+    // 256-bit instruction: the lane family is what vectorizes on Zig 0.17.1.
+    context.steps.tests.dependOn(&b.addCheckFile(object.getEmittedAsm(), .{ .expected_matches = &.{"vdivpd\tymm"} }).step);
 
     const residue = b.addSystemCommand(&.{"python3"});
     residue.addFileArg(b.path("tools/asm_probe.py"));
