@@ -60,6 +60,8 @@ cases.
 | `probe_on`, `probe_off` | `src/probe/root.zig` | `core` | the probe compiled in and compiled out whatever `-Dprobe` says, for tests; imported as `probe=probe_on` | real |
 | `measure` | `src/output/measure/root.zig` | `core` | `.meas` evaluation over a result | real, ESpice's, unchanged |
 | `output` | `src/output/root.zig` | `core`, `measure` | the writers (raw, CSV, PSF, Touchstone, CITI, SST2, FSDB, print), plots and the session | real, ESpice's, unchanged; no importer yet |
+| `sched` | `src/sched/root.zig` | `core`, `exec` | the request tables (queries, edges), the schedule (waves, lane batches, symbolic steps), the run; section 13 | real; no caller in the spine yet |
+| `plan` | `src/plan/root.zig` | `core`, `probe`, `exec` | the machine file, problem features, the registered items and the accuracy contract, the cost model, `place` and the plan; section 14 | real; no caller in the spine yet |
 
 Rules:
 
@@ -390,6 +392,7 @@ Options: `-Dprobe` (compile the ledger in), `-Dcase=<name>`,
 | probe on or off | whether regions are recorded | on, off | 5 comptime existence (zero-sized types) | `gen_probe_off` FOLDED, `tests/probe_off.zig` |
 | registry | which files exist | three directories | generated enum plus `inline else` | compile-fail cases |
 | pool task | the function a run executes | every kernel | 7 function pointer, one call per worker per run | `exec/pool.zig` |
+| batch function of `sched.run` | what a batch runs | each analysis's `run`; the suite's evaluator | 5 comptime parameter, one call per batch | `tests/schedule.zig` |
 
 Change drills (from the brief's own list of likely changes):
 
@@ -400,6 +403,8 @@ Change drills (from the brief's own list of likely changes):
 | Add a region | one tag in `probe/region.zig`; the compiler lists every exhaustive switch | the switch sites |
 | Upgrade Gompute | files in `src/exec/`, `vendor/gompute`, `addKernelImages` in `build.zig` | 0 outside `src/exec/` and that function |
 | Add a lane width | one tag in `exec.Width` | 0 |
+| Add a machine-file field | one optional field in `plan/machine.zig`; older files still parse, the field absent | 0, plus the price that reads it |
+| Register an item | one tag in `plan.Item`; the compiler lists `class` and `admits`; one value in the plan field it fills and one `registeredOr` line in `combine` | the two switches and `combine` |
 
 ## 11. What the foundation's tests prove
 
@@ -422,6 +427,16 @@ against a deliberate break of the code it guards.
 | A new file is picked up | `tests/registry/pickup.py` | the list of files on disk |
 | A wrong launch argument, a wrong entry, an unmet requirement do not compile | `tests/compile_fail/` | the exact message |
 | The kernel is emitted for the GPU without a card | the PTX check in `build.zig` | the entry name, the target and an `f64` divide in the PTX |
+| A shared prerequisite runs once, before its dependents | `tests/schedule.zig`, "a shared operating point is one row ..." | the session worked by hand |
+| Ready rows of one family and pattern form one lane batch | `tests/schedule.zig`, "ready rows of one lane family ..." | the session worked by hand |
+| The six lane rules | `tests/schedule.zig`, the tests named "rule 1" to "rules 5 and 6"; assertions in `build` and `run` | hand-worked sessions |
+| 1 job and N jobs give the same bytes | `tests/schedule.zig`, "one job and N jobs ..." (1, 2, 3, 4, 8 workers; both run modes) | a serial evaluation that uses neither the schedule nor the pool |
+| Reordering the queries changes nothing but order | `tests/schedule.zig`, "metamorphic: ..." | the session in its planned order |
+| The schedule prints without running | `tests/schedule.zig`, "the schedule prints without running" | the text written by hand |
+| `place` reaches no clock, allocator or file, and is pure | `tests/placement/purity.zig`, the first two tests | the types of `std.Io` and `Allocator`; the compile-time evaluator |
+| The machine file never changes the combination | `tests/placement/purity.zig`, "changing only the machine file ..." | the plan on a machine with no row and no card |
+| Placement matches measured verdicts | `tests/placement/replay.zig` (ESpice's 13 decks, ties inside 1.3x) and `cases.zig` (tiny, thick, LU-bound, lane sweeps on both sides of the crossover, host-bound lanes, a card without `oracle_passed`, pins, the reference setting) | the walls ESpice measured; the brief's verdicts; arithmetic by hand in each test |
+| The example machine files hold the brief's numbers | `tests/placement/machines.zig` | Zig's own ZON import; the brief's numbers typed in the test |
 
 ## 12. Known gaps
 
@@ -439,3 +454,165 @@ against a deliberate break of the code it guards.
   exists yet. The bench's `schedule` and `launch_sync` regions are where its
   cost will show.
 - Gompute is vendored, not fetched by URL (DECISIONS F1).
+- No spine calls `sched` or `plan` yet. Nobody fills `plan.Features` from a
+  circuit, a symbolic factorisation or an analysis (requests 7 to 9), and
+  no machine file has been written by a calibration run: the three in
+  `tests/placement/machines/` are built from the brief's numbers.
+- No example card has `oracle_passed` set, so no plan places work on a card
+  unless the caller pins it.
+
+## 13. Scheduler (`src/sched/`)
+
+In: the request tables of one session and the limits the analyses'
+contracts fix. Out: a schedule (waves of lane batches), its text, and one
+outcome per lane after a run. The scheduler imports no registry: the spine
+asks each analysis what its contract declares and hands the answers over
+as plain data (request 9).
+
+| The scheduler needs | The spine asks | and writes it into |
+|---|---|---|
+| the queries a row needs first | the analysis's `depends(params)` | `Requests.request` for each, then `Requests.depend(prerequisite, row)` |
+| whether rows of the analysis may be lanes of one batch | `forms_lane_batches` of its registry entry | `Limits.forms_lane_batches[tag]` |
+| the work of one row | the analysis's `evaluations(params)` | `Row.work` |
+| which circuit the row runs on | the circuit's sparsity pattern | `Row.pattern` |
+
+| Table | Owner | Columns | Notes |
+|---|---|---|---|
+| requests | `sched/requests.zig` | `query`, `pattern` (`PatternId`), `work` (`u64`) per row; `prerequisite`, `dependent` per edge | sized once by `Capacity`; an equal (analysis, params, pattern) request returns the row it already has, so a shared operating point is one row |
+| schedule | `sched/schedule.zig` | `wave_starts`, `batch_starts`, `lanes`, `lane_of`, `batch_analysis`, `batch_pattern`, `batch_work`, `batch_population`, `symbolic_starts`, `symbolic`, `prerequisite_starts`, `prerequisites` | one arena, compressed rows throughout; `BatchId` is `Handle("lane_batch")` |
+
+**Build**, O(rows + edges): the edges become adjacency lists both ways; the
+wave of a row is the length of the longest chain of prerequisites before it
+(the ready set drained breadth first; rows that never become ready are
+`error.DependencyCycle`); a lane family is (analysis, pattern), and its rows
+in one wave become one batch, ascending, cut at `lanes_max` in row order;
+every batch records its family's population over the whole session; each
+pattern's symbolic work is listed once, in the wave of its first batch. The
+schedule depends on the tables and the limits alone, and `print` writes it
+without running anything.
+
+**Run**: waves in order. Before a wave, a lane whose prerequisite did not
+complete is cancelled. A wave with at least as many batches as the pool has
+workers runs one batch per worker and gives the batch function no pool; a
+narrower wave runs its batches one after another on the calling thread and
+gives each the whole pool for its own kernels, so one batch of 8,192 lanes
+still uses every core. A batch writes only its rows and its worker's memory,
+so 1 and N workers give the same bytes.
+
+The six rules that keep lanes independent (ESpice `15-design-sweeps.md`
+section 7), as this module carries them:
+
+| Rule | Here | Assertion | Test (`tests/schedule.zig`) |
+|---|---|---|---|
+| 1. symbolic work comes once from the template, every batch replays it | keyed by pattern alone | `build`: each pattern once in `symbolic` | "rule 1: ..." (two) |
+| 2. a lane that fails peels alone; nothing regroups the others | batches are fixed at build | `run` takes `*const Schedule` | "rules 2 to 4" |
+| 3. nothing depends on how many lanes failed | a lane is cancelled on its own prerequisites only | `run`: a prerequisite's outcome is final before its dependent's wave | "rules 2 to 4" |
+| 4. fallbacks are per lane | one `Status` per lane | `run`: no lane left pending | "rules 2 to 4" |
+| 5. a batch goes whole to one side, placed from the declared population | `Batch.population` is the family's size, the `Features.lanes` a planner places on | `build`: the population equals the lanes the family's batches sum to | "rules 5 and 6" |
+| 6. nothing is drawn in completion order | lanes in row order, waves fixed before running | `build`: lanes ascending, every wave after its prerequisites' | "rules 5 and 6", the metamorphic test, 1 job against N |
+
+## 14. Planner (`src/plan/`)
+
+In: a machine file, a problem's features, the accuracy contract and the
+caller's pins. Out: one `Plan`, or the pin it refused.
+
+```zig
+const placed = try plan.place(&machine, &features, .{ .proven = proven_items }, .{ .threads = 4 });
+try placed.print(writer);   // for a person
+try placed.write(writer);   // ZON, for a test or the bench
+```
+
+| File | Holds |
+|---|---|
+| `machine.zig` | the machine file's schema, `parse`, `write`, `flaw` |
+| `features.zig` | `Features`, the planner's whole view of a problem |
+| `registered.zig` | the nine registered items, their classes and the features that admit them; the accuracy contract |
+| `cost.zig` | prices: measured rows times counts, null where a row is absent |
+| `plan.zig` | the plan's types, `print` and `write` |
+| `place.zig` | `place` and `refusal` |
+
+**Purity.** Every type `place` reaches is a number, an enum or a const
+pointer to more of the same. On Zig 0.17 every clock, file and thread hangs
+off a `std.Io` and memory comes from an `Allocator`; both carry a function
+table and a mutable opaque pointer, so neither can be among its arguments.
+`place` also evaluates at compile time, where no system call and no read of
+a run-time global is possible. `tests/placement/purity.zig` checks both and
+compares the compile-time plan with the run-time one byte for byte.
+
+**Two decisions.** `combine(features, contract, pins)` returns the
+combination with the class and reason of each choice; `locate(combination,
+machine, features, contract, pins)` takes the combination by value and
+returns the placement only, and its `set` does not compile for a field of
+the other half. A machine file can change where and how, never what. The
+suite checks it over 400 generated problems and six contracts on seven
+machines against one with no row and no card.
+
+| Half | Choices |
+|---|---|
+| `Combination` (what) | technique, nonlinear, linear, integrator, steady, initialiser, bypass, estimator |
+| `Placement` (where and how) | ordering, evaluate, factor, solve_form, preconditioner, lane_width, threads; plus the card index and `factor_buy_after` |
+
+Every choice carries a `Class` (`exact`, `rounding`, `tolerance`, `mode`,
+`analysis`, `estimator`) and a `Reason`. `estimate_nanoseconds` holds one
+estimate per `probe.Region` for the whole query, null where no row prices
+the region, so the bench can set estimate beside actual per region.
+
+**The accuracy contract** is `Contract { ceiling, proven }`. The planner
+picks a registered item on its own when the features admit it, its class is
+within `ceiling` and it is in `proven` (empty until an item's builder proves
+it against its own oracle). `.reference` sets the ceiling to `exact`: the
+incumbent with exact levers only. A pin of a class the ceiling forbids is
+`error.PinForbidden`, a pin of a field that does not apply is
+`error.PinNotApplicable`, a pin the machine cannot serve is
+`error.PinUnavailable`; `refusal` names the field. No pin is replaced.
+
+| Item | Class | Admitted by | Plan field |
+|---|---|---|---|
+| nested dissection | exact | a thick block, F/n at least 500 | `ordering` |
+| B5 step machine | mode | a transient with a digital share and no oscillator hint | `integrator` |
+| A6 adjoint sampled noise | analysis | a transient | (an analysis; the user asks for it) |
+| B4 multilevel Monte Carlo | estimator | more than one sample | `estimator` |
+| N2 torn Krylov | tolerance | linear parasitics, a known g, and F / nnz(L+U) above 2g + 4 | `linear` |
+| P1 and P2 bit-equal bypass | exact | duplicate device states | `bypass` |
+| P4 wave-order start | mode | an operating point | `initialiser` |
+| S4 warped envelope | analysis | a transient with an oscillator hint | (an analysis) |
+| H1 host-ceiling gate | exact | always | a rule of `locate` |
+
+**Where a part runs.** A card is considered in this order, and the first
+gate that fails is the reason in the plan: the card passed the bitwise
+oracle (`oracle_passed`); a batch dimension exists (`evaluate_instances_min`);
+the batch fits the card's memory; the rows that price the path exist; the
+work left on the host does not cap the gain below the margin (the
+host-ceiling gate); the card repays its launches, transfers and driver start
+by the margin, 1.3. A lane batch goes whole to one side, priced by the
+family's measured lane rows when the card has any, else by its evaluation
+rows and a batched refactor of max(single call, lanes x F x pair-lane
+price), against the host with every core on one lane. The factor of one
+circuit moves by rent or buy: after the rent paid on the host reaches the
+margin times the price of moving (the table build, and the driver start
+while the driver is down). Replay is the solve form on the host; on a card a
+level schedule over inverted blocks takes over from a measured
+right-hand-side count when the contract allows rounding. The preconditioner
+is single precision only under the torn solver and only when the scaled
+condition number times `f32` epsilon is below 1. Threads come from the
+scaling rows, the lane width from the measured width of the kernel that
+binds.
+
+**The machine file** is ZON read into `plan.machine.Machine`. Every number
+is a `Known(T)`: the value and its `Evidence` (the brief's labels). A number
+nobody measured is absent, and the planner refuses to price a path whose
+rows are absent (`rows_absent`) instead of guessing. A field the schema does
+not know is a parse error. Host: cores, sockets, memory channels, NUMA nodes,
+stream rate, the factor's pair price, width and thread scaling, and per
+model its width, evaluation rows and thread scaling. Card: backend,
+`oracle_passed`, FP32 over FP64, memory, driver start, launch, evaluation
+fixed cost, bus, stream rate, L2 size and in-cache rate, chain-step latency,
+wave width, tensor-core rate, the instances below which one host core wins,
+the right-hand sides from which inverted blocks win, one pair-lane price per
+kernel form, model rows, factor rows and lane rows. There is no free-lane
+field. Three example files and ESpice's fixture are in
+`tests/placement/machines/`.
+
+`Features` is filled by three owners (requests 7 to 9): the circuit
+(counts, shares, device batches), the symbolic factorisation (nnz(L+U), F,
+depth, widest front) and the analysis (family, iterations, steps, lanes).

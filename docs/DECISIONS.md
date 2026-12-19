@@ -235,3 +235,127 @@ docs/OUTPUT.md ("Where the copy differs from the house rules") and
 `tools/check_style.py` reports 33 of them, all in copied files; request 5
 asks the foundation how the gate should treat them. Alternative: restyle
 the copy, which ends its byte identity with ESpice.
+
+## Scheduler and planner
+
+**S1. The scheduler takes plain data, not the analysis registry.**
+Chosen: `sched` imports `core` and `exec` only. The spine asks each
+analysis its contract (`depends`, `forms_lane_batches`, `evaluations`) and
+appends the answers to `Requests` and `Limits` (ARCHITECTURE.md section 13,
+request 9). Alternative: `sched` imports the generated `analyses` module and
+calls the contract itself, which would rebuild the scheduler whenever an
+analysis file changes and tie its tests to real analyses.
+
+**S2. Waves of longest-path levels, fixed before anything runs.**
+Chosen: a row's wave is the length of its longest prerequisite chain, and
+the batches of a wave are fixed at build. The schedule is then a function
+of the tables, printable without running, and the same for 1 and N jobs.
+Alternative: ESpice's dynamic ready queue (`nextReady`), which starts a row
+as soon as its prerequisites finish. Ceiling (`ponytail`): a slow row holds
+back the next wave's independent rows; a ready queue keyed by wave and row
+order, never by completion order, is the upgrade once the bench shows idle
+workers in `schedule`.
+
+**S3. A lane family is (analysis, sparsity pattern); its population is the whole session's.**
+Rows of one analysis on one pattern in one wave form one batch, cut at
+`lanes_max` (default 16,384, the brief's largest lane count) in row order.
+Every batch reports the family's size over the session, which is the
+`Features.lanes` a planner places on (ESpice's rule 5: placed once from the
+declared population). Alternative: report each batch's own size, which lets
+a cut family land on two sides.
+
+**S4. A wave narrower than the pool runs batch by batch with the whole pool.**
+`exec.Pool.run` is not reentrant, so a batch that runs on a worker cannot
+spread its own kernels. Chosen: a wave with fewer batches than workers runs
+them one after another on the calling thread and gives each the pool; a
+wider wave gives each batch one worker. Alternative: always one batch per
+worker, which leaves seven of eight cores idle on a single 8,192-lane sweep.
+
+**S5. Lane batches have their own handle kind, `Handle("lane_batch")`.**
+The circuit's device batches are `Handle("batch")` on the `devices` branch;
+the same name would make the two the same type.
+
+**P1. The machine file is ZON, every number a `Known(T)` with its evidence, and an unknown number is absent.**
+The standard library reads and writes it, a person can diff it, and a field
+the schema does not know is a parse error, so a misspelt row cannot price
+nothing silently. A path whose rows are absent is not priced (`rows_absent`)
+and its work stays on the host. Alternative: ESpice's TSV of keyed rows,
+which needs its own reader and writer.
+
+**P2. The example files take the end of each range that favours the host, and leave the rest absent.**
+`laptop_rtx4060.zon`, `a100.zon` and `h100.zon` hold only numbers from
+the brief (2.2, 2.5, 2.6), each with its label. The A100 and H100 hosts are
+the unidentified cloud core of round 4 (one core). Card memory of the RTX
+4060 is absent because the brief does not give it. `oracle_passed` is false
+everywhere: no kernel of this core has run on a card.
+`espice_fixture.zon` is a test fixture ported from ESpice's hand-built
+`price.machine.tsv` and `lu_price.zig` rows, for the replay; its
+`oracle_passed` is true because its walls are ESpice's own engine.
+
+**P3. The margin is 1.3, not ESpice's 3.3.**
+1.3 is the tie margin of ESpice's placement oracle and the value its
+`calibrate` writes (`08-placement.md`). ESpice's `price.zig` on
+`development` uses 3.3, the largest error of its hand-built fixture, which
+keeps the 4k inverter chain on the host although the card measured 5.6x
+faster. With 1.3 every recorded deck lands on its measured winner or
+inside the tie margin, except `txl_wide_batch_1000`, whose TXL line has no
+row (a named known miss in `replay.zig`). Alternative: 3.3, safer while the
+fixture is hand-built.
+
+**P4. Rent or buy per pivot epoch: buy after the rent reaches the margin times the price of moving.**
+A factor of one circuit moves to a card only when a card call is cheaper
+than a host refactor at the planned threads, and then only after
+`factor_buy_after` refactors, the first count whose saved time reaches 1.3
+times the table build (plus the driver start while the driver is down). It
+needs no guess of how long a pivot sequence lives. Alternative: ESpice's
+fixed device-LU bars (n and F thresholds), which the brief lists as source
+constants.
+
+**P5. The host-ceiling gate runs only where the host prices evaluation, factor and solve.**
+Without all three, the share that stays on the host is unknown, and the
+card must still win on price. The gate for a lane family reads the measured
+host part of the card path when the lane rows carry it.
+
+**P6. Threads and lane width come from measured rows; an unpriced kernel only breaks ties.**
+The thread count is the cheapest among 1 and the counts the scaling rows
+measured, at most the host's cores. A kernel with a scaling row and no time
+row (BSIM4 on the laptop file; a factor with no pair price) cannot be
+weighed, so its gain decides only between equal priced costs. The lane
+width is the measured width of the dearest kernel, else
+`exec.width_suggested` with the reason `unmeasured_default`.
+
+**P7. A card without `oracle_passed` can be pinned, as tolerance class.**
+That is how the oracle itself gets run. A `reference` contract refuses the
+pin (`PinForbidden`); the planner never chooses such a card on its own.
+
+**P8. A single-precision preconditioner needs the scaled condition number below 1 / eps(f32).**
+The bound is the float format's (about 8.4e6), not an accuracy number of
+this core (brief 6.1 and 6.12). Unknown condition: double.
+
+**P9. Periodic steady state: shooting by default, harmonic balance on a linear hint or a pin.**
+Brief 6.4. Shooting brings the time integrator with it; harmonic balance
+does not.
+
+**P10. No consumer for "price an f64 divide or square root as 8 multiplies on H1".**
+Every price here is a measured row times a count; nothing prices a kernel
+from its operation mix. The weight lands with the kernel census (K4), which
+gives the counts it would multiply. Likewise no peak FP64 rate is recorded:
+nothing would read it, and the plan's reason names the row that bound.
+
+**P11. The plan is written as ZON for tests and the bench, and printed as aligned text for a person.**
+`Plan.write` uses the standard library's serializer (floats in shortest
+round-trip form) and reads back with `std.zon.parse`. Alternative: a TSV
+row, which needs a reader of its own.
+
+**P12. Purity is shown by the types and by compile-time evaluation.**
+Zig has no effect types. On 0.17 the only clocks are `std.Io` calls, so a
+function whose reachable argument types are numbers, enums and const
+pointers cannot read one through its arguments; that `place` evaluates at
+compile time rules out a system call and a run-time global on the paths
+tested. Both are checked in `tests/placement/purity.zig`.
+
+**P13. The two decisions return separate halves.**
+`combine` returns the combination with its classes and reasons; `locate`
+gets the combination by value and returns the placement. A write to the
+other half's field does not compile. Alternative: both write one `*Plan`,
+where only review keeps `locate` off the combination.

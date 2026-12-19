@@ -112,3 +112,25 @@ ReleaseSafe and ReleaseFast, and every public declaration of the three
 modules that is not generic passes semantic analysis. The one thing the build must provide is
 libc for the `measure` tests, as ESpice's own build does (`build.zig` line
 566): `sci.zig` checks its digits against C's `snprintf`.
+
+## The scheduler and the planner
+
+Sources besides those above:
+
+- ESpice, branch `development`, commit a5364cd76333275ca9ea3107b5c7b115d636734c
+- Round-3 research, lane `hardware` (`round3/hardware/REPORT.md`), and round 4 as the build brief quotes it (sections 2.2, 2.5, 2.6)
+
+| Here | From | How |
+|---|---|---|
+| `src/sched/requests.zig`, `schedule.zig` | ESpice `main` 9578555, `src/analysis/session_sched.zig` (`gather`, `peerOf`, `nextReady`) | the idea: ready rows of one analysis on one circuit gathered into one lane batch. The interning of equal requests, the waves, the cut at `lanes_max` and the population are new |
+| `src/sched/run.zig` | ESpice `main` 9578555, `src/analysis/session_sched.zig` (`settle`, `settlePeers`, `follow`) | the idea: outcomes per lane, a dependent cancelled when its prerequisite failed. Running waves on the pool is new |
+| `src/sched/schedule.zig` (the six rules), `tests/schedule.zig` | ESpice `development` a5364cd, `docs/perf_research/15-design-sweeps.md` section 7 | the six rules that keep lanes independent, restated for this scheduler |
+| `src/plan/machine.zig` | ESpice `development` a5364cd, `src/analysis/machine.zig` (`Constants`, `Model`, `Lu`, `Lane`, `Family`) | ported: the kinds of row (constants, model times at several sizes, LU rows, lane rows per family). ZON, the evidence labels and the round-4 fields are new |
+| `src/plan/cost.zig` | ESpice `development` a5364cd, `src/analysis/price.zig` (the saving `evals x (cpu - M x gpu)` against the driver start) and `src/analysis/lu_price.zig` (factor rows by thickness, rent or buy); `docs/perf_research/08-placement.md` section 2 | ported: the shape of each price; interpolation only inside the rows, and the lane price max(single call, W x F x price) from build brief 2.5, are new |
+| `src/plan/place.zig` | ESpice `development` a5364cd, `docs/perf_research/08-placement.md` (Rule 1, the cost model, rent or buy); round-3 `hardware/REPORT.md` section 5 (H1, the host-ceiling gate; H4, the oracle bit) | the rules; the two decisions as separate functions are new |
+| `src/plan/registered.zig` | build brief 2.5 ("Register these"); ESpice `development` a5364cd, `TODO.md` Part B (the 2g + 4 rule) | the nine items, their classes and admission rules |
+| `src/plan/features.zig` | circuit-sim-by-hand, `complexity/01-cpu-and-gpu-complexity.md` (the symbols N, m, z, z_LU, I, T_s, S, N_f, P, M, p) | the names |
+| `tests/placement/placement.tsv` | ESpice `development` a5364cd, `src/analysis/gpu/placement.tsv` | copied (identical by `diff`) |
+| `tests/placement/replay.zig` | ESpice `development` a5364cd, `src/analysis/price_tests.zig` (`deck_models`, the shape of the check) and `docs/perf_research/08-placement.md` section 1 ("The placement oracle", the tie margin 1.3) | ported: the model of each deck's batches and the check |
+| `tests/placement/machines/espice_fixture.zon` | ESpice `development` a5364cd, `src/analysis/price.machine.tsv` (constants and four model rows) and `src/analysis/lu_price.zig` (`rows_fixture`) | ported into this schema, row for row |
+| `tests/placement/machines/laptop_rtx4060.zon`, `a100.zon`, `h100.zon` | build brief 2.2 (the laptop), 2.5 and 2.6 (the A100 and H100 columns), each number with the brief's label | typed from the brief; each field's comment quotes its line |
