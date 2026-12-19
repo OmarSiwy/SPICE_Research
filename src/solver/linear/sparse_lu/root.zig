@@ -23,6 +23,7 @@
 //! - `pub fn factor(ordered: *const Symbolic, numeric: *Numeric, values: []const f64, pivoting: Pivoting, gpa: Allocator, pool: *exec.Pool, width: exec.Width) Allocator.Error!u64`
 //! - `pub fn solve(numeric: *Numeric, rhs: []f64, pool: *exec.Pool, width: exec.Width) void`
 //! - `pub const lu_replay`, `pub const lu_replay_solve`: the width-1 GPU entries.
+//! - `pub const refactorLanes`, `pub const solveLanes`: the lane-group bodies the numeric part and the entries share.
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -60,6 +61,10 @@ pub const Pivoting = pivot.Pivoting;
 pub const lu_replay = replay.lu_replay;
 /// The GPU entry of the solve.
 pub const lu_replay_solve = replay.lu_replay_solve;
+/// The replay of one group of lanes on the frozen structure.
+pub const refactorLanes = replay.refactorLanes;
+/// The solve of one group of lanes on a replay's planes, which the codegen probe pins.
+pub const solveLanes = replay.solveLanes;
 
 /// The factors of one lane batch and what they report per lane. Each lane
 /// keeps the pivot sequence its own first factor chose until a replay of

@@ -82,6 +82,13 @@ const codegen_pairs = [_]CodegenPair{
     .{ .name = "lanes_select", .verdict = "FOLDED" },
     .{ .name = "lane_index", .verdict = "IDENTICAL" },
     .{ .name = "probe_off", .verdict = "FOLDED" },
+    .{ .name = "rt_residual", .verdict = "EQUIVALENT" },
+    .{ .name = "rt_residual_w4", .verdict = "IDENTICAL" },
+    .{ .name = "exponential_w4", .verdict = "IDENTICAL" },
+    .{ .name = "sum3_w4", .verdict = "IDENTICAL" },
+    .{ .name = "multiply_w4", .verdict = "IDENTICAL" },
+    .{ .name = "dense_solve_w4", .verdict = "NEGATIVE" },
+    .{ .name = "replay_solve_w4", .verdict = "NEGATIVE" },
 };
 
 const Steps = struct {

@@ -14,6 +14,7 @@
 //!     - `pub fn lanes(width: Width) u8`
 //! - `pub const width_suggested: Width`: the target's preferred width for `f64`.
 //! - `pub fn HostArgs(comptime K: type) type`: the columns and parameters of one run.
+//! - `pub inline fn mapRange(comptime K: type, comptime W: usize, inputs, outputs, params: K.Params, first: usize, end: usize) void`: one chunk of `map`.
 //! - `pub fn map(comptime K: type, pool: *Pool, width: Width, args: HostArgs(K)) void`
 
 const std = @import("std");
@@ -69,6 +70,30 @@ pub fn map(comptime K: type, pool: *Pool, width: Width, args: HostArgs(K)) void 
     }
 }
 
+/// Applies `K.body` at width `W` to elements `first .. end` of the columns:
+/// the loop of one chunk of `map`, which the codegen probe pins.
+/// Asserts that the range is a whole number of `W`-wide steps.
+pub inline fn mapRange(
+    comptime K: type,
+    comptime W: usize,
+    inputs: [K.input_count][]const K.Scalar,
+    outputs: [K.output_count][]K.Scalar,
+    params: K.Params,
+    first: usize,
+    end: usize,
+) void {
+    const F = Lanes(K.Scalar, W);
+    assert(first <= end);
+    assert((end - first) % W == 0);
+    var element = first;
+    while (element < end) : (element += W) {
+        var in: [K.input_count]F.V = undefined;
+        inline for (&in, inputs) |*value, column| value.* = F.load(column, element);
+        const out = K.body(F, in, params);
+        inline for (out, outputs) |value, column| F.store(column, element, value);
+    }
+}
+
 comptime {
     for (std.enums.values(Width)) |width| assert(chunk_len % width.lanes() == 0);
     assert(@typeInfo(Width).@"enum".field_names.len == 4);
@@ -100,31 +125,9 @@ fn mapAt(comptime K: type, comptime W: usize, pool: *Pool, args: HostArgs(K), co
             const end = @min(shared.count, first + chunk_len);
             assert(first < end);
             const wide_end = first + (end - first) / W * W;
-            applyRange(K, W, inputs, outputs, params, first, wide_end);
-            applyRange(K, 1, inputs, outputs, params, wide_end, end);
+            mapRange(K, W, inputs, outputs, params, first, wide_end);
+            mapRange(K, 1, inputs, outputs, params, wide_end, end);
         }
     }.chunk);
 }
 
-/// Applies `K.body` at width `W` to elements `first .. end` of the columns.
-/// Asserts that the range is a whole number of `W`-wide steps.
-inline fn applyRange(
-    comptime K: type,
-    comptime W: usize,
-    inputs: [K.input_count][]const K.Scalar,
-    outputs: [K.output_count][]K.Scalar,
-    params: K.Params,
-    first: usize,
-    end: usize,
-) void {
-    const F = Lanes(K.Scalar, W);
-    assert(first <= end);
-    assert((end - first) % W == 0);
-    var element = first;
-    while (element < end) : (element += W) {
-        var in: [K.input_count]F.V = undefined;
-        inline for (&in, inputs) |*value, column| value.* = F.load(column, element);
-        const out = K.body(F, in, params);
-        inline for (out, outputs) |value, column| F.store(column, element, value);
-    }
-}

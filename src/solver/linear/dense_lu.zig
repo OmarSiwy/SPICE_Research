@@ -27,6 +27,7 @@
 //! - `pub fn factor(symbolic: Symbolic, numeric: *Numeric, values: []const f64, pivot_tolerance: f64, pool: *exec.Pool, width: exec.Width) void`
 //! - `pub fn solve(numeric: *const Numeric, rhs: []f64, pool: *exec.Pool, width: exec.Width) void`
 //! - `pub fn lu_factor(...)`, `pub fn lu_solve(...)`: the width-1 GPU entries, one thread per lane.
+//! - `pub fn factorLanes(comptime F: type, ...) @Int(.unsigned, F.width)`, `pub fn solveLanes(comptime F: type, ...) void`: one group of lanes, the bodies `factor`, `solve` and the GPU entries share.
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -229,14 +230,12 @@ pub fn lu_solve(
     solveLanes(Lanes(f64, 1), factors, pivots, rhs, n, count, lane);
 }
 
-// ---- private ----
-
 /// Factors lanes `first .. first + F.width`: scatters the slot values into
 /// the dense matrix, eliminates with partial pivoting, writes the pivots and
 /// both estimates, and returns the singular lanes as bits. Straight-line
 /// per lane: the pivot of each lane is chosen by selects, and its row swap
 /// is a swap with itself when the pivot is already on the diagonal.
-fn factorLanes(
+pub fn factorLanes(
     comptime F: type,
     values: anytype,
     entry_of_slot: anytype,
@@ -307,7 +306,7 @@ fn factorLanes(
 /// Solves lanes `first .. first + F.width` in place: the pivots' row
 /// swaps in order, forward substitution with the unit `L`, then backward
 /// substitution with `U`, each row's terms in ascending column order.
-fn solveLanes(comptime F: type, factors: anytype, pivots: anytype, rhs: anytype, n: usize, lane_count: usize, first: usize) void {
+pub fn solveLanes(comptime F: type, factors: anytype, pivots: anytype, rhs: anytype, n: usize, lane_count: usize, first: usize) void {
     for (0..n) |k| for (0..F.width) |lane| {
         const pivot: usize = pivots[laneIndex(k, first + lane, lane_count)];
         const here = laneIndex(k, first + lane, lane_count);
@@ -329,6 +328,10 @@ fn solveLanes(comptime F: type, factors: anytype, pivots: anytype, rhs: anytype,
         F.store(rhs, laneIndex(row, first, lane_count), sum / F.load(factors, laneIndex((row * n + row), first, lane_count)));
     }
 }
+
+// ---- private ----
+
+
 
 comptime {
     assert(core.precision.allowed(.answer, .double));

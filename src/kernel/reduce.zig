@@ -49,6 +49,7 @@ pub fn run(pool: *exec.Pool, width: exec.Width, map: PullMap, stage: []const f64
     }
 }
 
+
 /// The GPU entry: one thread per lane of a slot. `count` is slots times
 /// `lane_count`; `terms` holds each `Term` as its backing `u32`.
 pub fn entry(
@@ -84,15 +85,24 @@ fn runAt(comptime W: usize, pool: *exec.Pool, map: PullMap, stage: []const f64, 
         fn chunk(shared: *const Context, index: u32, _: u32) void {
             const first = index * slots_per_chunk;
             const end = @min(shared.map.slotCount(), first + slots_per_chunk);
-            assert(first < end);
-            const wide_end = shared.lane_count / W * W;
-            for (first..end) |slot| {
-                const terms = shared.map.terms[shared.map.segment_starts[slot]..shared.map.segment_starts[slot + 1]];
-                sumLanes(W, terms, shared.stage, shared.plane, slot, shared.lane_count, 0, wide_end);
-                sumLanes(1, terms, shared.stage, shared.plane, slot, shared.lane_count, wide_end, shared.lane_count);
-            }
+            sumSlots(W, shared.map, shared.stage, shared.plane, shared.lane_count, first, end);
         }
     }.chunk);
+}
+
+/// Fills slots `first .. end` of `plane`, the lanes of each summed `W` at a
+/// time and one at a time past the last full group: one chunk of `run`.
+/// Allocates nothing.
+/// Asserts that the range is not empty and lies inside the map.
+fn sumSlots(comptime W: usize, map: PullMap, stage: []const f64, plane: []f64, lane_count: u32, first: usize, end: usize) void {
+    assert(first < end);
+    assert(end <= map.slotCount());
+    const wide_end = lane_count / W * W;
+    for (first..end) |slot| {
+        const terms = map.terms[map.segment_starts[slot]..map.segment_starts[slot + 1]];
+        sumLanes(W, terms, stage, plane, slot, lane_count, 0, wide_end);
+        sumLanes(1, terms, stage, plane, slot, lane_count, wide_end, lane_count);
+    }
 }
 
 /// Sums lanes `first .. end` of one slot, `W` lanes at a time, in term order.

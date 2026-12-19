@@ -10,7 +10,7 @@
 //! - namespaces: `device` (the GPU vocabulary), `math` (device-safe libm)
 //! - backends (`backend.zig`): `Backend`, `Error`, `Capability`, `capability`
 //! - the pool (`pool.zig`): `Pool`, `Block`, `blockOf`
-//! - the CPU run (`run.zig`): `chunk_len`, `Width`, `width_suggested`, `HostArgs`, `map`
+//! - the CPU run (`run.zig`): `chunk_len`, `Width`, `width_suggested`, `HostArgs`, `map`, `mapRange`
 //! - the GPU launch (`launch.zig`): `DeviceColumn`, `DeviceArgs`, `Launch`
 
 const backend = @import("backend.zig");
@@ -38,6 +38,7 @@ pub const Width = run.Width;
 pub const width_suggested = run.width_suggested;
 pub const HostArgs = run.HostArgs;
 pub const map = run.map;
+pub const mapRange = run.mapRange;
 
 pub const DeviceColumn = launch.DeviceColumn;
 pub const DeviceArgs = launch.DeviceArgs;

@@ -8,6 +8,7 @@
 //! Contents:
 //! - `pub fn apply(pattern: Pattern, values: []const f64, x: []const f64, y: []f64, lane_count: u32, pool: *exec.Pool, width: exec.Width) void`
 //! - `pub fn apply_matrix(...)`: the width-1 GPU entry, one thread per lane.
+//! - `pub fn multiply(comptime F: type, column_starts: anytype, row_of: anytype, values: anytype, x: anytype, y: anytype, lane_count: usize, first: usize) void`: one group of lanes, the body `apply` and the GPU entry share.
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -53,10 +54,8 @@ pub fn apply_matrix(
     multiply(Lanes(f64, 1), column_starts[0 .. n + 1], row_of, values, x, y, count, lane);
 }
 
-// ---- private ----
-
 /// `y = A x` for lanes `first .. first + F.width`, column by column.
-fn multiply(comptime F: type, column_starts: anytype, row_of: anytype, values: anytype, x: anytype, y: anytype, lane_count: usize, first: usize) void {
+pub fn multiply(comptime F: type, column_starts: anytype, row_of: anytype, values: anytype, x: anytype, y: anytype, lane_count: usize, first: usize) void {
     const n = column_starts.len - 1;
     for (0..n) |row| F.store(y, laneIndex(row, first, lane_count), F.splat(0));
     for (0..n) |column| {
@@ -67,6 +66,9 @@ fn multiply(comptime F: type, column_starts: anytype, row_of: anytype, values: a
         }
     }
 }
+
+// ---- private ----
+
 
 comptime {
     assert(@sizeOf(core.UnknownId) == @sizeOf(u32));
