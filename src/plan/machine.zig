@@ -261,6 +261,9 @@ pub fn write(machine: Machine, writer: *std.Io.Writer) std.Io.Writer.Error!void 
 /// positive values are preconditions of the planner.
 pub fn flaw(machine: *const Machine) ?Flaw {
     const host = &machine.host;
+    for ([_]?Known(u32){ host.cores, host.sockets, host.memory_channels, host.numa_nodes }) |count| {
+        if (count) |known| if (known.value == 0) return .value_not_positive;
+    }
     if (host.factor.nanoseconds_per_pair) |price| if (!positive(price.value)) return .value_not_positive;
     if (host.stream_gigabytes_per_second) |rate| if (!positive(rate.value)) return .value_not_positive;
     if (scalingFlaw(host.factor.scaling)) |found| return found;
@@ -306,6 +309,10 @@ fn cardFlaw(card: *const Card) ?Flaw {
         card.evaluate_instances_min,
     };
     for (rates) |rate| if (rate) |known| if (!positive(known.value)) return .value_not_positive;
+    for ([_]?Known(u64){ card.memory_bytes, card.cache_bytes }) |size| if (size) |known| if (known.value == 0) return .value_not_positive;
+    for ([_]?Known(u32){ card.wave_width, card.inverted_blocks_right_hand_sides_min }) |count| {
+        if (count) |known| if (known.value == 0) return .value_not_positive;
+    }
     for (card.pair_lanes, 0..) |row, index| {
         if (!positive(row.picoseconds)) return .value_not_positive;
         for (card.pair_lanes[0..index]) |earlier| if (earlier.form == row.form) return .key_repeated;
@@ -408,6 +415,11 @@ test flaw {
         .{
             .source = ".{ .host = .{ .name = \"h\", .models = .{ .{ .kernel = \"m\" }, .{ .kernel = \"m\" } } } }",
             .expected = .key_repeated,
+        },
+        .{ .source = ".{ .host = .{ .name = \"h\", .cores = .{ .value = 0, .evidence = .measured } } }", .expected = .value_not_positive },
+        .{
+            .source = ".{ .host = .{ .name = \"h\" }, .cards = .{ .{ .name = \"c\", .backend = .cuda, .memory_bytes = .{ .value = 0, .evidence = .published } } } }",
+            .expected = .value_not_positive,
         },
         .{
             .source = ".{ .host = .{ .name = \"h\" }, .cards = .{ .{ .name = \"c\", .backend = .hip, .lanes = .{" ++
