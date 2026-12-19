@@ -55,7 +55,10 @@ pub fn apply_matrix(
 }
 
 /// `y = A x` for lanes `first .. first + F.width`, column by column.
+/// Asserts that the group lies inside the batch.
 pub fn multiply(comptime F: type, column_starts: anytype, row_of: anytype, values: anytype, x: anytype, y: anytype, lane_count: usize, first: usize) void {
+    assert(column_starts.len >= 1);
+    assert(first + F.width <= lane_count);
     const n = column_starts.len - 1;
     for (0..n) |row| F.store(y, laneIndex(row, first, lane_count), F.splat(0));
     for (0..n) |column| {

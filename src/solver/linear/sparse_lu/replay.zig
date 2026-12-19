@@ -20,6 +20,7 @@
 //! - `pub fn lu_replay(...)`, `pub fn lu_replay_solve(...)`: the width-1 GPU entries, one thread per lane.
 
 const std = @import("std");
+const assert = std.debug.assert;
 const exec = @import("exec");
 const groups = @import("../../groups.zig");
 const laneIndex = @import("core").lanes.laneIndex;
@@ -35,6 +36,7 @@ const Global = exec.device.Global;
 /// `relative` times its column, at or below `absolute`, or not finite, or
 /// a U entry not finite. A failed lane's values are garbage; the others
 /// never read them. Clears the lanes' work plane first and leaves it zero.
+/// Asserts that the group lies inside the batch and that both thresholds are in range.
 pub fn refactorLanes(
     comptime F: type,
     tables: anytype,
@@ -48,6 +50,9 @@ pub fn refactorLanes(
     relative: f64,
     absolute: f64,
 ) F.Mask {
+    assert(first + F.width <= lane_count);
+    assert(relative > 0);
+    assert(absolute >= 0);
     const work = planes.work;
     for (0..n) |step| F.store(work, laneIndex(step, first, lane_count), F.splat(0));
     var largest_input: Bits(F) = bitsOf(F, F.splat(0));
@@ -108,7 +113,10 @@ pub fn refactorLanes(
 /// unit L forward and U backward, each column's updates in its stored
 /// order, and the steps back to their columns. A lane whose refactor failed
 /// gets garbage. Uses the work plane as scratch.
+/// Asserts that the group lies inside the batch and that the system is not empty.
 pub fn solveLanes(comptime F: type, tables: anytype, planes: anytype, rhs: anytype, n: usize, lane_count: usize, first: usize) void {
+    assert(first + F.width <= lane_count);
+    assert(n >= 1);
     const work = planes.work;
     for (0..n) |row| F.store(work, laneIndex(@as(usize, tables.step_of_row[row]), first, lane_count), F.load(rhs, laneIndex(row, first, lane_count)));
     for (0..n) |step| {

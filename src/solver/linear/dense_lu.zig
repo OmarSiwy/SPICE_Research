@@ -230,6 +230,7 @@ pub fn lu_solve(
 /// both estimates, and returns the singular lanes as bits. Straight-line
 /// per lane: the pivot of each lane is chosen by selects, and its row swap
 /// is a swap with itself when the pivot is already on the diagonal.
+/// Asserts that the group lies inside the batch and that `tolerance >= 0`.
 pub fn factorLanes(
     comptime F: type,
     values: anytype,
@@ -243,6 +244,8 @@ pub fn factorLanes(
     first: usize,
     tolerance: f64,
 ) @Int(.unsigned, F.width) {
+    assert(first + F.width <= lane_count);
+    assert(tolerance >= 0);
     for (0..n * n) |entry| F.store(factors, laneIndex(entry, first, lane_count), F.splat(0));
     var largest_input = F.splat(0);
     for (entry_of_slot, 0..) |entry, slot| {
@@ -301,7 +304,10 @@ pub fn factorLanes(
 /// Solves lanes `first .. first + F.width` in place: the pivots' row
 /// swaps in order, forward substitution with the unit `L`, then backward
 /// substitution with `U`, each row's terms in ascending column order.
+/// Asserts that the group lies inside the batch and that the system is not empty.
 pub fn solveLanes(comptime F: type, factors: anytype, pivots: anytype, rhs: anytype, n: usize, lane_count: usize, first: usize) void {
+    assert(first + F.width <= lane_count);
+    assert(n >= 1);
     for (0..n) |k| for (0..F.width) |lane| {
         const pivot: usize = pivots[laneIndex(k, first + lane, lane_count)];
         const here = laneIndex(k, first + lane, lane_count);
