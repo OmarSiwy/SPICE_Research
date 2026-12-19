@@ -207,7 +207,7 @@ pub fn lu_factor(
     const F = Lanes(f64, 1);
     const slots = entry_of_slot[0..slot_count];
     const flag = factorLanes(F, values, slots, factors, pivots, estimates, estimates + @as(usize, @intCast(count)), n, count, lane, pivot_tolerance);
-    singular[lane] = @intFromBool(flag);
+    singular[lane] = flag;
 }
 
 /// The GPU entry of `solve`: one thread per lane, at width 1.

@@ -12,12 +12,14 @@
 //! Cites: build brief 4.6; docs/ARCHITECTURE.md section 6.6.
 //!
 //! Contents:
-//! - `pub const apply`: `y = A x` per lane.
+//! - `pub const apply`: `y = A x` per lane; `pub const apply_matrix`: its GPU entry.
 //! - `pub const dense_lu`: dense LU with partial pivoting, the member the slice runs.
 //! - `pub const sparse_lu`, `pub const lu_replay`: registered names, known gaps.
 
 /// `y = A x` per lane.
 pub const apply = @import("apply.zig").apply;
+/// The GPU entry of `apply`.
+pub const apply_matrix = @import("apply.zig").apply_matrix;
 /// Dense LU with partial pivoting, lane-batched.
 pub const dense_lu = @import("dense_lu.zig");
 /// Gilbert-Peierls sparse LU: a known gap.
