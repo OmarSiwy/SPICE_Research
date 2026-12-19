@@ -220,6 +220,15 @@ try launch.run(.{ .inputs = .{ &dv, &dis }, .outputs = .{&dout}, .params = p });
 each worker a contiguous block of chunks, runs `body` at `width` inside a
 chunk and at width 1 on the tail of the last chunk.
 
+Anything that is not a map runs on the pool directly:
+`pool.run(chunk_count, &context, function)` calls
+`function(context, chunk, worker)` once per chunk. Two rules keep it
+deterministic. A chunk writes only memory that belongs to that chunk or to
+that worker. A reduction writes one partial per chunk and the caller folds
+the partials in ascending chunk order after `run` returns (the fixed-order
+join); it never folds per worker, because the chunks a worker owns depend on
+the worker count.
+
 ### 6.2 Analysis (`src/analysis/<name>.zig`)
 
 | Declaration | Meaning |
@@ -361,7 +370,7 @@ files, and each directory is kept in git by a `.gitkeep`.
 | `zig build` | compiles every module and emits the kernel images (PTX for `sm_75`, HSACO for `gfx1100`) |
 | `zig build test` | unit tests per module, suites in `tests/`, compile-fail cases, death cases of the assertions (`tests/asserts.zig`), the PTX check, the codegen probe with each pair's verdict pinned, the registry pickup test |
 | `zig build check` | type-checks every test root without emitting or running |
-| `zig build bench` | runs `tools/bench.zig`, which lists the registered cases (zero today); `-Dcase=<name>` selects one |
+| `zig build bench` | runs `tools/bench.zig` (the `bench` entry of `build/modules.zon`), which lists the registered cases (zero today); `-Dcase=<name>` selects one |
 
 Options: `-Dprobe` (compile the ledger in), `-Dcase=<name>`,
 `-Dcuda-arch=<sm_NN>`, `-Dhip-arch=<gfxNNNN>`.
@@ -400,6 +409,7 @@ against a deliberate break of the code it guards.
 | A lane does not leak | `tests/kernels.zig`, "a lane does not leak" (a NaN lane and an infinite lane) | each lane run alone at width 1 |
 | The wide body is SIMD | `tests/codegen.zig`, `wide_body` | a packed 256-bit divide in the emitted assembly |
 | The pool runs each chunk once, on contiguous blocks | `src/exec/pool.zig` | a visit count and the worker recorded per chunk |
+| A reduction folded in chunk order does not depend on threads | `src/exec/pool.zig`, "a float sum folded in chunk order" | the fold on a pool of one, bitwise |
 | Ledger counts do not depend on threads | `tests/probe_counts.zig` | a serial tally into plain arrays |
 | The probe off costs nothing | `tests/probe_off.zig`; `gen_probe_off` | zero-sized types, a failing allocator, FOLDED assembly |
 | Handles and tables assert | `tests/asserts.zig`, three death cases and a control | the process aborts with "reached unreachable code" |

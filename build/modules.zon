@@ -4,7 +4,8 @@
 //
 // An import is a module name, or `alias=module` to import a module under
 // another name. Besides the entries below, `build.zig` itself makes
-// `gompute`, `probe_options`, `probe_options_on` and `probe_options_off`.
+// `gompute`, `probe_options`, `probe_options_on`, `probe_options_off` and
+// `bench_options` (the `-Dcase` name).
 .{
     // The module DAG, leaves first. An entry may import only entries above
     // it; an import of one below panics the build. An entry is a source
@@ -31,6 +32,9 @@
         .{ .name = "fixture_analysis_wrong", .glob = "tests/registry/analysis_wrong", .contract = "analysis", .linked = "fixture_techniques", .imports = .{"core"} },
         .{ .name = "fixture_analysis_unlinked", .glob = "tests/registry/analysis_unlinked", .contract = "analysis", .linked = "fixture_techniques", .imports = .{"core"} },
     },
+
+    // The program `zig build bench` runs. It may import any module above.
+    .bench = .{ .name = "bench", .path = "tools/bench.zig", .imports = .{ "cases", "bench_options" } },
 
     // Suites under tests/: each is a test root of its own.
     .suites = .{

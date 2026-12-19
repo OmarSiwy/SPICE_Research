@@ -241,6 +241,51 @@ test "Pool.run runs every chunk once, on contiguous blocks of workers, run after
     }
 }
 
+test "a float sum folded in chunk order is the same bytes for every worker count" {
+    // Oracle: the same reduction on a pool of one. Each chunk writes its own partial and
+    // the caller folds the partials in ascending chunk order: the fixed-order join. The
+    // values span 24 decades, so any other grouping of the additions changes the bits.
+    const gpa = testing.allocator;
+    var sum: FoldedSum = .{ .values = undefined, .partials = @splat(0) };
+    var prng: std.Random.DefaultPrng = .init(0xf01d);
+    const random = prng.random();
+    for (&sum.values) |*value| {
+        value.* = (random.float(f64) - 0.5) * std.math.pow(f64, 10, @floatFromInt(random.intRangeAtMost(i32, -12, 12)));
+    }
+
+    var single: Pool = try .init(gpa, testing.io, 1);
+    defer single.deinit(gpa);
+    const expected = sum.fold(&single);
+    for ([_]u32{ 2, 3, 4 }) |worker_count| {
+        var pool: Pool = try .init(gpa, testing.io, worker_count);
+        defer pool.deinit(gpa);
+        try testing.expectEqual(@as(u64, @bitCast(expected)), @as(u64, @bitCast(sum.fold(&pool))));
+    }
+}
+
+/// A sum of 37 chunks of 11 values, reduced the way the pool's contract asks.
+const FoldedSum = struct {
+    values: [chunk_count * per_chunk]f64,
+    partials: [chunk_count]f64,
+
+    const chunk_count = 37;
+    const per_chunk = 11;
+
+    /// One partial per chunk on the pool, then the partials in ascending chunk order.
+    fn fold(sum: *FoldedSum, pool: *Pool) f64 {
+        pool.run(chunk_count, sum, struct {
+            fn chunk(shared: *FoldedSum, index: u32, _: u32) void {
+                var partial: f64 = 0;
+                for (shared.values[index * per_chunk ..][0..per_chunk]) |value| partial += value;
+                shared.partials[index] = partial;
+            }
+        }.chunk);
+        var total: f64 = 0;
+        for (sum.partials) |partial| total += partial;
+        return total;
+    }
+};
+
 test "Pool.init leaks nothing and leaves no thread when an allocation fails" {
     // Oracle: std.testing.checkAllAllocationFailures, which fails each allocation in turn.
     try testing.checkAllAllocationFailures(testing.allocator, initAndDeinit, .{});

@@ -49,6 +49,7 @@ const FailSpec = struct {
 
 const Graph = struct {
     modules: []const Spec,
+    bench: Spec,
     suites: []const Spec,
     compile_fail: []const FailSpec,
 };
@@ -366,15 +367,16 @@ fn addRegistryPickup(context: *Context) void {
     context.steps.tests.dependOn(&pickup.step);
 }
 
-/// The bench runner: `tools/bench.zig` over the generated `cases` registry.
+/// The bench runner: the `bench` entry of the graph, with `-Dcase` as `bench_options`.
 fn addBench(context: *Context, case: ?[]const u8) *std.Build.Step.Run {
     const b = context.b;
     const options = b.addOptions();
     options.addOption(?[]const u8, "case", case);
     context.put("bench_options", options.createModule());
+    const spec = graph.bench;
     const exe = b.addExecutable(.{
         .name = "circuit-core-bench",
-        .root_module = context.create("bench", "tools/bench.zig", &.{ "cases", "probe", "bench_options" }, false),
+        .root_module = context.create(spec.name, spec.path.?, spec.imports, spec.link_libc),
     });
     b.installArtifact(exe);
     return b.addRunArtifact(exe);
