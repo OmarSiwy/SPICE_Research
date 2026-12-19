@@ -412,4 +412,3 @@ fn publish(gpa: Allocator, io: std.Io, ledger: *probe.Ledger, session: Session, 
     try writer.finish(io);
     probe.end(scope, io, ledger, 0, .from(0), .output, bytes);
 }
-
