@@ -3,8 +3,8 @@
 
 Usage: pickup.py <zig> <build/registry.zig> <fixture dir> <work dir>
 
-Copies the fixture project and the repository's registry generator into the work
-directory, builds it, adds one file to the globbed directory, builds again, and compares
+Copies the fixture project and the repository's registry generator into an emptied work
+directory (a file left by an earlier failed run would otherwise be counted), builds it, adds one file to the globbed directory, builds again, and compares
 the two lists of registered names. The oracle is the list of files on disk. Zig 0.17
 caches the configure phase, so without `dependOnDirectoryContents` in the generator the
 second build would print the first list; this test fails then. Exits 1 with the reason.
@@ -40,7 +40,8 @@ def main():
     if len(sys.argv) != 5:
         sys.exit(__doc__)
     zig, generator, fixture, work = sys.argv[1:]
-    shutil.copytree(fixture, work, dirs_exist_ok=True)
+    shutil.rmtree(work, ignore_errors=True)
+    shutil.copytree(fixture, work)
     shutil.copy(generator, os.path.join(work, "registry.zig"))
 
     expect(registered_names(zig, work), ["ac", "dc"], "before the new file")
