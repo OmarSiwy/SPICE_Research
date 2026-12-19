@@ -118,12 +118,14 @@ test "the operating points the bench runs complete, at the sizes it runs them" {
 test "known gap: the deep chain's cold operating point fails at its second iteration" {
     // Oracle: the lane's status and iteration count from the spine. Newton from zero
     // puts every stage of the 200-stage chain in saturation at once; the Jacobian of
-    // that iterate is a lower bidiagonal with gain 15 per stage, whose partial-pivoting
-    // pivots fall as 15^-k (worked here in numpy: 9.5e-14 at 12 stages, condition
-    // 2.3e17), so the dense LU's pivot test (pivtol 1e-13) calls it singular. MOS
-    // limiting (ngspice's fetlim, limvds) and the continuation ladder are not built
-    // (docs/REQUESTS.md). When either lands and the point converges, this test fails
-    // until its marker is removed.
+    // that iterate is a lower bidiagonal with gain 15 per stage (condition 2.3e17 at 12
+    // stages, worked in numpy). Sparse LU keeps each diagonal under pivrel, but the gain
+    // compounds through the supply's fill to the last step of minimum degree's order,
+    // whose pivot is 2.4e-235, so its fresh factor calls the iterate singular too (dense
+    // LU's partial-pivoting pivots fell as 15^-k). MOS limiting (ngspice's fetlim,
+    // limvds) and the continuation ladder are not built (docs/REQUESTS.md, request 15).
+    // When either lands and the point converges, this test fails until its marker is
+    // removed.
     const gpa = testing.allocator;
     var pool: exec.Pool = try .init(gpa, testing.io, 1);
     defer pool.deinit(gpa);

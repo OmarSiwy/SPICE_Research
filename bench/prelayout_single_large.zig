@@ -1,9 +1,8 @@
-//! Case: the pre-layout single circuit, large. A ring of 1,201 resistor-load
-//! inverters (3,603 device instances, 1,203 unknowns) at its DC operating
-//! point. The research's large deck has 10k transistors; this one is as
-//! large as the dense LU (the only linear solver built) factors on the
-//! bench's 2-core host in a few seconds per run: about 0.25 s per factor,
-//! six factors per operating point.
+//! Case: the pre-layout single circuit, large. A ring of 10,001
+//! resistor-load inverters (10,001 transistors, 30,003 device instances,
+//! 10,003 unknowns) at its DC operating point: the research's large deck
+//! has 10k transistors. The bench builder held it at 1,201 stages while
+//! dense LU was the only linear solver; sparse LU runs it in about 12 ms.
 //! Cites: build brief 2.2 (round-4 oracle split), 2.5 (win table,
 //! pre-layout single), 4.11.
 //!
@@ -29,7 +28,7 @@ pub const row = "Pre-layout, single circuit";
 /// The ring's stage count.
 pub const Size = struct { stages: u32 };
 /// The size the bench runs.
-pub const size: Size = .{ .stages = 1201 };
+pub const size: Size = .{ .stages = 10_001 };
 
 /// Its queries are operating points.
 pub const analysis = .op;

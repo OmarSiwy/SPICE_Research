@@ -1,7 +1,8 @@
-//! Case: post-layout, thin, at DC. A ring of 41 inverters whose every wire
-//! is an extracted RC ladder of 10 segments (123 device instances, 410
-//! resistors, 410 capacitors, 453 unknowns): the linear parasitics outnumber
-//! the devices, and each node couples only along its wire.
+//! Case: post-layout, thin, at DC. A ring of 6,667 inverters whose every
+//! wire is an extracted RC ladder of 10 segments (20,001 device instances,
+//! 66,670 resistors, 66,670 capacitors, 73,339 unknowns, the smallest real
+//! design's size in brief 2.5): the linear parasitics outnumber the
+//! devices, and each node couples only along its wire.
 //! Cites: build brief 2.2 (round-4 oracle, thin decks), 2.5 (post-layout),
 //! 4.11.
 //!
@@ -27,7 +28,7 @@ pub const row = "Post-layout, single run";
 /// The ring's stage count and the RC segments of each wire.
 pub const Size = struct { stages: u32, segments: u32 };
 /// The size the bench runs.
-pub const size: Size = .{ .stages = 41, .segments = 10 };
+pub const size: Size = .{ .stages = 6667, .segments = 10 };
 
 /// Its queries are operating points.
 pub const analysis = .op;
