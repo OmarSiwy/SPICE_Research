@@ -103,6 +103,15 @@ test fails when it differs, and prints the block to paste.
 | `warped_envelope` | 8, `warped_envelope` | `src/solver/integrate/warped_envelope.zig` | round 3 `timescales/s2_envelope.py` | `NotBuilt` |
 <!-- end of known gaps -->
 
+Before this table was committed, six checks were run against stand-in
+bodies written for the purpose and then removed: ngspice's grid policy from
+its formula, the torn-Krylov solve by dense elimination, bypass by brute
+force, P4 as a start from zero, and A6 as a dense backward sweep each made
+their check pass (A6's backward sweep equals the forward covariance
+recursion to 1e-12 with a `G` that is not symmetric), and nested dissection
+replaced by the natural order was refused by its fill test. The checks of
+B5 and S4 have not been run against any body.
+
 Registered items without a row: B4 (item 4) is built, its estimator tested
 against plain Monte Carlo; running its first level on a shared nominal
 factor is the operating-point analysis's to build (docs/REQUESTS.md,

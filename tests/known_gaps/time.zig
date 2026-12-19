@@ -40,6 +40,7 @@ pub fn stepMachine(gpa: Allocator) anyerror!void {
     var trace: integrate.step_machine.Trace = .{ .times = times, .values = values };
     const accuracy: core.Accuracy = .{};
     try integrate.step_machine.run(gpa, &circuit, .{ .source = 0, .volts = 1, .end = 5 * tau }, accuracy, &trace);
+    if (trace.point_count < 2) return error.NoPoints;
     if (!std.math.isFinite(trace.audit)) return error.AuditNotFinite;
     var worst: f64 = 0;
     for (0..trace.point_count) |point| {
@@ -47,8 +48,9 @@ pub fn stepMachine(gpa: Allocator) anyerror!void {
         worst = @max(worst, @abs(values[point * circuit.unknown_count + out] - exact));
     }
     if (worst > 5 * accuracy.reltol) return error.ErrorAboveTolerance;
+    // At most 2^20 steps: a trapezoid that needs more has lost already.
     var steps: u32 = 4;
-    while (fixedTrapezoidWorst(steps, 5 * tau, tau) > worst) steps *= 2;
+    while (steps < 1 << 20 and fixedTrapezoidWorst(steps, 5 * tau, tau) > worst) steps *= 2;
     if (trace.point_count - 1 > steps) return error.MoreStepsThanTrapezoid;
 }
 
