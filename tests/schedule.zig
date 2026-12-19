@@ -23,6 +23,8 @@ const forms_lane_batches = [_]bool{ true, false, true, true };
 const ac = 0;
 const op = 1;
 const tran = 2;
+/// The generated sessions use patterns 0, 1 and 2.
+const pattern_count = 3;
 
 /// One row of a generated session: what it asks for and what it needs first
 /// (indices into the same list, each lower than the row's own).
@@ -40,6 +42,8 @@ const Result = struct {
     /// Batches that were given the whole pool, and batches in all.
     pooled_batches: u32 = 0,
     batches: u32 = 0,
+    /// Every pattern a row uses had its symbolic step run exactly once.
+    symbolic_once: bool = true,
 
     fn deinit(result: Result, gpa: Allocator) void {
         gpa.free(result.values);
@@ -47,8 +51,10 @@ const Result = struct {
     }
 };
 
-/// The batch function of the generated sessions: writes one value per lane.
-/// Given the whole pool, it spreads its lanes over it, one chunk per lane.
+/// The two functions of a run over the generated sessions. A symbolic step
+/// publishes its pattern's factor; a batch writes one value per lane from
+/// that factor and its prerequisites' values. Given the whole pool, a batch
+/// spreads its lanes over it, one chunk per lane.
 const Evaluator = struct {
     schedule: *const sched.Schedule,
     queries: []const core.Query,
@@ -59,6 +65,17 @@ const Evaluator = struct {
     lanes_by_worker: []u32,
     /// Batches given the whole pool. Only the calling thread runs those.
     pooled_batches: u32 = 0,
+    /// What each pattern's symbolic step published, by pattern index; 0 until it runs.
+    factors: [pattern_count]u64 = @splat(0),
+    /// How often each pattern's symbolic step ran.
+    symbolic_runs: [pattern_count]u32 = @splat(0),
+
+    fn runSymbolic(evaluator: *Evaluator, pattern: sched.PatternId, worker: u32, whole_pool: ?*exec.Pool) void {
+        _ = worker;
+        _ = whole_pool;
+        evaluator.symbolic_runs[pattern.index()] += 1;
+        evaluator.factors[pattern.index()] = factorOf(pattern);
+    }
 
     fn runBatch(evaluator: *Evaluator, batch: sched.Batch, lane_outcomes: []sched.Status, worker: u32, whole_pool: ?*exec.Pool) void {
         const lanes: Lanes = .{ .evaluator = evaluator, .batch = batch, .outcomes = lane_outcomes };
@@ -84,7 +101,8 @@ const Lanes = struct {
         var needed_sum: u64 = 0;
         for (evaluator.schedule.prerequisitesOf(lane)) |needed| needed_sum +%= evaluator.values[needed.index()];
         const row: sched.Row = .{ .query = evaluator.queries[lane.index()], .pattern = evaluator.patterns[lane.index()] };
-        evaluator.values[lane.index()] = valueOf(row, needed_sum);
+        const factor = if (row.pattern == .none) 0 else evaluator.factors[row.pattern.index()];
+        evaluator.values[lane.index()] = valueOf(row, needed_sum, factor);
         outcome.* = if (fails(row)) .failed else .complete;
     }
 };
@@ -94,11 +112,18 @@ const Shape = struct { wave: u32, population: u32 };
 
 // ---- private ----
 
-/// The value a row publishes: a function of what it asked for and of its
-/// prerequisites' values, never of its id or of its batch.
-fn valueOf(row: sched.Row, needed_sum: u64) u64 {
+/// The value a row publishes: a function of what it asked for, of its
+/// prerequisites' values and of its pattern's factor, never of its id or of
+/// its batch.
+fn valueOf(row: sched.Row, needed_sum: u64, factor: u64) u64 {
     const seed = (@as(u64, row.query.analysis) << 48) ^ (@as(u64, row.query.params) << 16) ^ @backingInt(row.pattern);
-    return (seed +% needed_sum) *% 0x9E37_79B9_7F4A_7C15 +% 1;
+    return (seed +% needed_sum +% factor) *% 0x9E37_79B9_7F4A_7C15 +% 1;
+}
+
+/// The factor a pattern's symbolic step publishes; 0 for a row with no pattern.
+fn factorOf(pattern: sched.PatternId) u64 {
+    if (pattern == .none) return 0;
+    return (@as(u64, pattern.index()) + 1) *% 0xC2B2_AE3D_27D4_EB4F;
 }
 
 /// Whether a row fails when it runs: about one row in eleven.
@@ -116,7 +141,7 @@ fn generate(gpa: Allocator, count: u32) ![]Planned {
         const draw = state >> 8;
         slot.* = .{ .row = .{
             .query = .{ .analysis = @intCast(draw % names.len), .params = @intCast(index) },
-            .pattern = if (draw % 7 == 0) .none else .from((draw >> 4) % 3),
+            .pattern = if (draw % 7 == 0) .none else .from((draw >> 4) % pattern_count),
             .work = 1 + draw % 100,
         } };
         if (index == 0) continue;
@@ -166,7 +191,12 @@ fn runSession(gpa: Allocator, planned: []const Planned, order: []const u32, work
         .values = by_id_values,
         .lanes_by_worker = lanes_by_worker,
     };
-    sched.run(&schedule, &pool, by_lane_outcomes, &evaluator, Evaluator.runBatch);
+    sched.run(&schedule, &pool, by_lane_outcomes, &evaluator, Evaluator.runSymbolic, Evaluator.runBatch);
+    var symbolic_once = true;
+    for (0..pattern_count) |pattern| {
+        const used = std.mem.findScalar(sched.PatternId, evaluator.patterns, .from(pattern)) != null;
+        symbolic_once = symbolic_once and evaluator.symbolic_runs[pattern] == @intFromBool(used);
+    }
     var busy_workers: u32 = 0;
     for (lanes_by_worker) |seen| busy_workers += @intFromBool(seen > 0);
 
@@ -177,7 +207,14 @@ fn runSession(gpa: Allocator, planned: []const Planned, order: []const u32, work
         value.* = by_id_values[id.index()];
         outcome.* = by_lane_outcomes[schedule.laneOf(id)];
     }
-    return .{ .values = values, .outcomes = outcomes, .busy_workers = busy_workers, .pooled_batches = evaluator.pooled_batches, .batches = schedule.batchCount() };
+    return .{
+        .values = values,
+        .outcomes = outcomes,
+        .busy_workers = busy_workers,
+        .pooled_batches = evaluator.pooled_batches,
+        .batches = schedule.batchCount(),
+        .symbolic_once = symbolic_once,
+    };
 }
 
 /// The oracle of a run: every row evaluated serially in planned order, with
@@ -193,7 +230,7 @@ fn evaluateSerially(gpa: Allocator, planned: []const Planned) !Result {
             needed_sum +%= values[prerequisite];
             runnable = runnable and outcomes[prerequisite] == .complete;
         };
-        value.* = if (runnable) valueOf(slot.row, needed_sum) else 0;
+        value.* = if (runnable) valueOf(slot.row, needed_sum, factorOf(slot.row.pattern)) else 0;
         outcome.* = if (!runnable) .cancelled else if (fails(slot.row)) .failed else .complete;
     }
     return .{ .values = values, .outcomes = outcomes };
@@ -434,6 +471,7 @@ test "one job and N jobs give the same bytes, and both give the serial answer" {
         try testing.expectEqualSlices(u8, std.mem.sliceAsBytes(expected.values), std.mem.sliceAsBytes(actual.values));
         try testing.expectEqualSlices(sched.Status, expected.outcomes, actual.outcomes);
         try testing.expectEqual(worker_count, actual.busy_workers);
+        try testing.expect(actual.symbolic_once);
         // One worker runs every wave one batch at a time on itself; eight run some waves
         // batch by batch with the whole pool and the others one batch per worker.
         if (worker_count == 1) try testing.expectEqual(@as(u32, 0), actual.pooled_batches);
@@ -495,11 +533,12 @@ test "rules 2 to 4: a lane that fails leaves its batch-mates and their dependent
     defer actual.deinit(gpa);
 
     try testing.expectEqualSlices(sched.Status, &.{ .complete, .failed, .complete, .complete, .cancelled, .complete }, actual.outcomes);
-    const first = valueOf(planned[0].row, 0);
-    const third = valueOf(planned[2].row, 0);
+    const factor = factorOf(.from(0));
+    const first = valueOf(planned[0].row, 0, factor);
+    const third = valueOf(planned[2].row, 0, factor);
     try testing.expectEqual(first, actual.values[0]);
     try testing.expectEqual(third, actual.values[2]);
-    try testing.expectEqual(valueOf(planned[3].row, first), actual.values[3]);
+    try testing.expectEqual(valueOf(planned[3].row, first, factor), actual.values[3]);
     try testing.expectEqual(@as(u64, 0), actual.values[4]);
-    try testing.expectEqual(valueOf(planned[5].row, third), actual.values[5]);
+    try testing.expectEqual(valueOf(planned[5].row, third, factor), actual.values[5]);
 }

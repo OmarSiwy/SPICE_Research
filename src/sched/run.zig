@@ -1,19 +1,21 @@
-//! Running a schedule: a schedule, a pool and the caller's batch function
-//! in; one outcome per lane out. Waves run in order. A wave with at least
-//! as many batches as the pool has workers runs them at once, one per
-//! worker; a narrower wave runs them one after another, each with the whole
+//! Running a schedule: a schedule, a pool and the caller's two functions
+//! in; each pattern's symbolic work run once, every batch run, and one
+//! outcome per lane out. Waves run in order; before a wave's batches, the
+//! symbolic work of the patterns it is the first to use. The steps of one
+//! kind in one wave run at once, one per worker, when there are at least
+//! as many as workers; otherwise one after another, each with the whole
 //! pool for its own kernels, so a single large batch still uses every core.
 //! A lane is cancelled when one of its own prerequisites did not complete,
 //! and for no other reason: a lane that fails leaves its batch-mates and
 //! their dependents alone.
-//! Cites: build brief 4.8 ("independent rows run in parallel", "One job and
-//! N jobs give the same bytes"); ESpice `session_sched.zig` (`settle`,
-//! `settlePeers`, `follow`) and `15-design-sweeps.md` section 7, rules 2 to 4
-//! (docs/PROVENANCE.md).
+//! Cites: build brief 4.8 ("Shared prerequisites ... run once",
+//! "independent rows run in parallel", "One job and N jobs give the same
+//! bytes"); ESpice `session_sched.zig` (`settle`, `settlePeers`, `follow`)
+//! and `15-design-sweeps.md` section 7, rules 1 to 4 (docs/PROVENANCE.md).
 //!
 //! Contents:
 //! - `pub const Status = enum(u8)`: the outcome of one lane.
-//! - `pub fn run(schedule: *const Schedule, pool: *exec.Pool, outcomes: []Status, context: anytype, comptime runBatch: anytype) void`
+//! - `pub fn run(schedule: *const Schedule, pool: *exec.Pool, outcomes: []Status, context: anytype, comptime runSymbolic: anytype, comptime runBatch: anytype) void`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -21,6 +23,7 @@ const exec = @import("exec");
 const scheduling = @import("schedule.zig");
 const Schedule = scheduling.Schedule;
 const Batch = scheduling.Batch;
+const PatternId = @import("requests.zig").PatternId;
 
 /// The outcome of one lane.
 pub const Status = enum(u8) {
@@ -34,42 +37,53 @@ pub const Status = enum(u8) {
     cancelled,
 };
 
-/// Runs every batch of `schedule` and fills `outcomes`, one per lane in
-/// execution order (`outcomes[schedule.laneOf(query)]` is the outcome of
-/// `query`).
+/// Runs the schedule and fills `outcomes`, one per lane in execution order
+/// (`outcomes[schedule.laneOf(query)]` is the outcome of `query`).
 ///
-/// `runBatch(context, batch, lane_outcomes, worker, whole_pool)` is called
-/// once per batch. `lane_outcomes[i]` belongs to `batch.lanes[i]`: on entry
-/// it is `.pending` (run the lane) or `.cancelled` (skip it), and the
-/// function must leave every pending one `.complete` or `.failed`.
-/// `whole_pool` is `pool` when the batch has it to itself (the calling
-/// thread, worker 0, runs it outside any `pool.run`), and null when batches
-/// of the wave run at once, the batch on worker `worker` alone. The function
-/// may write only `lane_outcomes` and memory that belongs to its batch's
-/// rows or to its worker, and may read anything an earlier wave wrote.
-/// Under that rule, and with the pool's fixed-order folds, the bytes it
-/// writes do not depend on the worker count.
+/// `runSymbolic(context, pattern, worker, whole_pool)` is called once per
+/// pattern of the session, before any batch on it; it may write only memory
+/// that belongs to `pattern` or to its worker. `runBatch(context, batch,
+/// lane_outcomes, worker, whole_pool)` is called once per batch.
+/// `lane_outcomes[i]` belongs to `batch.lanes[i]`: on entry it is
+/// `.pending` (run the lane) or `.cancelled` (skip it), and the function
+/// must leave every pending one `.complete` or `.failed`; it may write only
+/// `lane_outcomes` and memory that belongs to its batch's rows or to its
+/// worker, and may read anything an earlier step wrote. For both,
+/// `whole_pool` is `pool` when the step has it to itself (worker 0 runs it
+/// outside any `pool.run`), and null when the steps run at once, this one on
+/// worker `worker` alone. Under those rules, and with the pool's fixed-order
+/// folds, the bytes written do not depend on the worker count.
 ///
 /// Asserts that `outcomes` has one element per row of the schedule, and
 /// that `runBatch` left no lane pending.
-pub fn run(schedule: *const Schedule, pool: *exec.Pool, outcomes: []Status, context: anytype, comptime runBatch: anytype) void {
+pub fn run(
+    schedule: *const Schedule,
+    pool: *exec.Pool,
+    outcomes: []Status,
+    context: anytype,
+    comptime runSymbolic: anytype,
+    comptime runBatch: anytype,
+) void {
     assert(outcomes.len == schedule.queryCount());
     @memset(outcomes, .pending);
 
-    const Wave = struct {
+    const Steps = struct {
         schedule: *const Schedule,
-        first_batch: u32,
         outcomes: []Status,
         context: @TypeOf(context),
+        /// The patterns whose symbolic work this wave runs.
+        patterns: []const PatternId,
+        first_batch: u32,
 
-        fn runChunk(wave: *const @This(), chunk: u32, worker: u32) void {
-            wave.runOne(wave.first_batch + chunk, worker, null);
+        fn symbolic(steps: *const @This(), index: u32, worker: u32, whole_pool: ?*exec.Pool) void {
+            runSymbolic(steps.context, steps.patterns[index], worker, whole_pool);
         }
 
-        fn runOne(wave: *const @This(), index: u32, worker: u32, whole_pool: ?*exec.Pool) void {
-            const batch: Batch = wave.schedule.batch(.from(index));
-            const first_lane = wave.schedule.batch_starts[index];
-            runBatch(wave.context, batch, wave.outcomes[first_lane..][0..batch.lanes.len], worker, whole_pool);
+        fn batch(steps: *const @This(), index: u32, worker: u32, whole_pool: ?*exec.Pool) void {
+            const id = steps.first_batch + index;
+            const view: Batch = steps.schedule.batch(.from(id));
+            const first_lane = steps.schedule.batch_starts[id];
+            runBatch(steps.context, view, steps.outcomes[first_lane..][0..view.lanes.len], worker, whole_pool);
         }
     };
 
@@ -77,6 +91,7 @@ pub fn run(schedule: *const Schedule, pool: *exec.Pool, outcomes: []Status, cont
         const block = schedule.wave(@intCast(wave_index));
         const first_lane = schedule.batch_starts[block.first];
         const end_lane = schedule.batch_starts[block.end];
+        assert(block.end > block.first);
 
         // Every prerequisite sits in an earlier wave, so its outcome is final.
         for (schedule.lanes[first_lane..end_lane], outcomes[first_lane..end_lane]) |lane, *outcome| {
@@ -87,16 +102,38 @@ pub fn run(schedule: *const Schedule, pool: *exec.Pool, outcomes: []Status, cont
             }
         }
 
-        const wave: Wave = .{ .schedule = schedule, .first_batch = block.first, .outcomes = outcomes, .context = context };
-        const batch_count = block.end - block.first;
-        assert(batch_count >= 1);
-        if (batch_count < pool.workerCount()) {
-            for (block.first..block.end) |index| wave.runOne(@intCast(index), 0, pool);
-        } else {
-            pool.run(batch_count, &wave, Wave.runChunk);
-        }
+        const steps: Steps = .{
+            .schedule = schedule,
+            .outcomes = outcomes,
+            .context = context,
+            .patterns = schedule.symbolicOf(@intCast(wave_index)),
+            .first_batch = block.first,
+        };
+        spread(pool, @intCast(steps.patterns.len), &steps, Steps.symbolic);
+        spread(pool, block.end - block.first, &steps, Steps.batch);
         for (outcomes[first_lane..end_lane]) |outcome| assert(outcome != .pending);
     }
+}
+
+// ---- private ----
+
+/// Calls `step(context, index, worker, whole_pool)` for every index below
+/// `count`: at once across the pool, one per worker and with no pool, when
+/// there are at least as many steps as workers; otherwise one after another
+/// on the calling thread, each with the whole pool.
+fn spread(pool: *exec.Pool, count: u32, context: anytype, comptime step: anytype) void {
+    const Context = @TypeOf(context);
+    comptime assert(@typeInfo(Context) == .pointer);
+    if (count < pool.workerCount()) {
+        for (0..count) |index| step(context, @intCast(index), 0, pool);
+        return;
+    }
+    assert(count >= 1);
+    pool.run(count, context, struct {
+        fn one(steps: Context, index: u32, worker: u32) void {
+            step(steps, index, worker, null);
+        }
+    }.one);
 }
 
 // ---- tests ----
@@ -104,15 +141,15 @@ pub fn run(schedule: *const Schedule, pool: *exec.Pool, outcomes: []Status, cont
 const Requests = @import("requests.zig").Requests;
 
 test run {
-    // Oracle: a hand-worked session. Row 1 needs row 0; row 2 stands alone. With every
-    // lane completing, the batch function must see row 0 before row 1 and all three
-    // outcomes must be complete.
+    // Oracle: a hand-worked session on one pattern. Row 1 needs row 0; row 2 stands
+    // alone. The pattern's symbolic work must run once; with every lane completing, the
+    // batch function must see row 0 before row 1 and all three outcomes must be complete.
     const gpa = std.testing.allocator;
     var requests: Requests = try .init(gpa, .{ .queries_max = 3, .edges_max = 1 });
     defer requests.deinit(gpa);
-    const first = requests.request(.{ .query = .{ .analysis = 0, .params = 0 } });
-    const second = requests.request(.{ .query = .{ .analysis = 0, .params = 1 } });
-    _ = requests.request(.{ .query = .{ .analysis = 0, .params = 2 } });
+    const first = requests.request(.{ .query = .{ .analysis = 0, .params = 0 }, .pattern = .from(0) });
+    const second = requests.request(.{ .query = .{ .analysis = 0, .params = 1 }, .pattern = .from(0) });
+    _ = requests.request(.{ .query = .{ .analysis = 0, .params = 2 }, .pattern = .from(0) });
     requests.depend(first, second);
     var schedule: Schedule = try .build(gpa, &requests, .{ .forms_lane_batches = &.{false} });
     defer schedule.deinit();
@@ -121,6 +158,14 @@ test run {
 
     const Seen = struct {
         order: [3]u32 = @splat(std.math.maxInt(u32)),
+        symbolic: u32 = 0,
+
+        fn runSymbolic(seen: *@This(), pattern: PatternId, worker: u32, whole_pool: ?*exec.Pool) void {
+            _ = worker;
+            _ = whole_pool;
+            seen.symbolic += 1;
+            assert(pattern == PatternId.from(0));
+        }
 
         fn runBatch(seen: *@This(), batch: Batch, lane_outcomes: []Status, worker: u32, whole_pool: ?*exec.Pool) void {
             _ = worker;
@@ -134,8 +179,9 @@ test run {
     };
     var seen: Seen = .{};
     var outcomes: [3]Status = undefined;
-    run(&schedule, &pool, &outcomes, &seen, Seen.runBatch);
+    run(&schedule, &pool, &outcomes, &seen, Seen.runSymbolic, Seen.runBatch);
 
+    try std.testing.expectEqual(@as(u32, 1), seen.symbolic);
     try std.testing.expectEqualSlices(u32, &.{ 0, 1, 0 }, &seen.order);
     try std.testing.expectEqualSlices(Status, &.{ .complete, .complete, .complete }, &outcomes);
 }

@@ -491,20 +491,22 @@ pattern's symbolic work is listed once, in the wave of its first batch. The
 schedule depends on the tables and the limits alone, and `print` writes it
 without running anything.
 
-**Run**: waves in order. Before a wave, a lane whose prerequisite did not
-complete is cancelled. A wave with at least as many batches as the pool has
-workers runs one batch per worker and gives the batch function no pool; a
-narrower wave runs its batches one after another on the calling thread and
-gives each the whole pool for its own kernels, so one batch of 8,192 lanes
-still uses every core. A batch writes only its rows and its worker's memory,
-so 1 and N workers give the same bytes.
+**Run**: `run(schedule, pool, outcomes, context, runSymbolic, runBatch)`.
+Waves in order. Before a wave, a lane whose prerequisite did not complete
+is cancelled; then the symbolic work of each pattern the wave is the first
+to use runs, once per pattern; then the wave's batches. Steps of one kind
+in one wave run one per worker, with no pool, when there are at least as
+many as workers; otherwise one after another on the calling thread, each
+given the whole pool for its own kernels, so one batch of 8,192 lanes still
+uses every core. A step writes only its pattern's or its rows' memory and
+its worker's, so 1 and N workers give the same bytes.
 
 The six rules that keep lanes independent (ESpice `15-design-sweeps.md`
 section 7), as this module carries them:
 
 | Rule | Here | Assertion | Test (`tests/schedule.zig`) |
 |---|---|---|---|
-| 1. symbolic work comes once from the template, every batch replays it | keyed by pattern alone | `build`: each pattern once in `symbolic` | "rule 1: ..." (two) |
+| 1. symbolic work comes once from the template, every batch replays it | keyed by pattern alone; `run` calls `runSymbolic` once per pattern, before its first batch | `build`: each pattern once in `symbolic` | "rule 1: ..." (two); "one job and N jobs" (every lane reads its pattern's symbolic result, and each step runs once) |
 | 2. a lane that fails peels alone; nothing regroups the others | batches are fixed at build | `run` takes `*const Schedule` | "rules 2 to 4" |
 | 3. nothing depends on how many lanes failed | a lane is cancelled on its own prerequisites only | `run`: a prerequisite's outcome is final before its dependent's wave | "rules 2 to 4" |
 | 4. fallbacks are per lane | one `Status` per lane | `run`: no lane left pending | "rules 2 to 4" |

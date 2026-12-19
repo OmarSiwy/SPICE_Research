@@ -359,3 +359,10 @@ tested. Both are checked in `tests/placement/purity.zig`.
 gets the combination by value and returns the placement. A write to the
 other half's field does not compile. Alternative: both write one `*Plan`,
 where only review keeps `locate` off the combination.
+
+**S6. The run executes each pattern's symbolic work itself, once, before the pattern's first batch.**
+The schedule lists it per wave (`symbolicOf`), and `run` calls the caller's
+`runSymbolic` for each, with the rule of S4: fewer steps than workers run
+one after another, each with the whole pool. The spine then has no wave
+loop of its own. Alternative: leave the list to the spine, which would
+repeat the wave loop and could run a pattern's symbolic work twice.
