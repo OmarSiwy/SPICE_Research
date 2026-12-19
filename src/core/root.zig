@@ -6,7 +6,7 @@
 //! Cites: docs/ARCHITECTURE.md sections 2, 4 and 7.
 //!
 //! Contents:
-//! - namespaces: `lanes`, `pattern`, `precision`, `requirements`
+//! - namespaces: `lanes`, `pattern`, `precision`, `requirements`, `circuit`
 //! - handles (`handles.zig`): `Handle`, `index_max`, `UnknownId`, `SlotId`, `CellId`, `QueryId`
 //! - tables (`tables.zig`): `Table`
 //! - options (`accuracy.zig`): `Accuracy`
@@ -33,6 +33,8 @@ pub const pattern = @import("pattern.zig");
 pub const precision = @import("precision.zig");
 /// Requirement codes R1 to R11 and the check that a combination meets them.
 pub const requirements = @import("requirements.zig");
+/// The immutable circuit and its in-memory builder.
+pub const circuit = @import("circuit.zig");
 
 pub const Handle = handles.Handle;
 pub const index_max = handles.index_max;
@@ -76,5 +78,6 @@ test {
     _ = requirements;
     _ = levers;
     _ = queries;
+    _ = circuit;
     _ = boundary;
 }
