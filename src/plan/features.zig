@@ -1,0 +1,184 @@
+//! Problem features: what the planner knows about one query (or one lane
+//! batch) before it runs, as one plain struct. The circuit builder and the
+//! analysis fill it; the planner reads it and nothing else about the
+//! problem, so a saved `Features` replays a placement exactly.
+//! Cites: build brief 4.9 ("Features"); circuit-sim-by-hand
+//! `complexity/01-cpu-and-gpu-complexity.md` (the symbols N, m, z, z_LU, I,
+//! T_s, S, N_f, P, M, p); ESpice `docs/perf_research/08-placement.md`
+//! section 2, "The cost model" (the problem side).
+//!
+//! Contents:
+//! - `pub const Family = enum(u8)`: the lane family of a query.
+//! - `pub const Hints = struct`: what the caller knows about the circuit's behaviour.
+//! - `pub const ModelCount = struct`: one device batch.
+//! - `pub const Features = struct`: the planner's whole view of a problem.
+//!     - `pub fn passes(features: Features) u64`
+//!     - `pub fn refactors(features: Features) u64`
+//!     - `pub fn rightHandSides(features: Features) u64`
+//!     - `pub fn pairsPerUnknown(features: Features) f64`
+//!     - `pub fn thick(features: Features) bool`
+//! - `pub const thick_pairs_per_unknown: f64`: where a block starts to count as thick.
+
+const std = @import("std");
+const assert = std.debug.assert;
+
+/// The lane family of a query: which kind of independent point its batch
+/// holds. The machine file's lane rows are keyed by it, and it says which
+/// solver purposes apply.
+pub const Family = enum(u8) {
+    /// Operating points and DC sweep points.
+    operating_point,
+    /// Transients: one time grid per lane.
+    transient,
+    /// Periodic steady state, by shooting or harmonic balance.
+    periodic,
+    /// Small-signal frequency points: AC, noise, S-parameters.
+    frequency,
+};
+
+/// What the caller knows about the circuit's behaviour. Each hint is
+/// independent of the others; all false means nothing is known.
+pub const Hints = struct {
+    /// Linear or mildly nonlinear: few harmonics carry the response.
+    linear: bool = false,
+    /// Widely separated time constants.
+    stiff: bool = false,
+    /// An autonomous oscillator sets the fast time scale.
+    oscillatory: bool = false,
+};
+
+/// One device batch of the circuit: the instances that share a kernel and a
+/// model card. It is one batch dimension of an evaluation pass.
+pub const ModelCount = struct {
+    /// The model's kernel name, the key of its rows in a machine file. Two
+    /// batches may name the same kernel (an n-channel and a p-channel card).
+    kernel: []const u8,
+    /// Instances in the batch, at least 1.
+    instances: u32,
+};
+
+/// Everything the planner knows about one query. Plain data; every count is
+/// per lane unless its doc says otherwise. A value the caller does not know
+/// stays `null`, and the planner then refuses the choices that need it.
+pub const Features = struct {
+    family: Family,
+
+    /// N: unknowns of the system.
+    unknowns: u32,
+    /// m: device instances, all models together.
+    devices: u32,
+    /// z: structural nonzeros of the Jacobian.
+    jacobian_nonzeros: u64,
+    /// z_LU, nnz(L+U): structural nonzeros of the factors.
+    factor_nonzeros: u64,
+    /// I: Newton iterations per solved point. 0 for a linear solve.
+    newton_iterations: u32,
+    /// T_s: time points solved; 1 for an operating point.
+    time_steps: u32 = 1,
+    /// S: fast-time samples of a periodic analysis.
+    fast_samples: u32 = 1,
+    /// N_f: frequency points, each one complex factorisation.
+    frequencies: u32 = 0,
+    /// P: parameters of a sensitivity; each adds one right-hand side.
+    parameters: u32 = 0,
+    /// M: samples of an ensemble.
+    samples: u32 = 1,
+    /// p: the declared population of the lane family this query belongs to
+    /// (`sched.Batch.population`), never the size of one batch cut from it.
+    lanes: u32 = 1,
+
+    /// The share of elements that are linear parasitics, 0 to 1.
+    linear_parasitic_share: f64 = 0,
+    /// The share of the circuit that is digital, 0 to 1; it sets the per-step overhead.
+    digital_share: f64 = 0,
+    /// The fraction of device evaluations whose inputs repeat another's bit for bit, 0 to 1.
+    duplicate_state_fraction: f64 = 0,
+
+    /// F: multiply-add pairs of one numeric refactor.
+    factor_pairs: u64,
+    /// Columns on the longest dependency chain of the factor.
+    critical_path_depth: u32,
+    /// Order of the widest front.
+    widest_front: u32,
+    /// The share of F in wide fronts, once known.
+    wide_front_share: ?f64 = null,
+
+    /// One entry per device batch, in any order.
+    models: []const ModelCount = &.{},
+    /// Bytes that cross the bus per evaluation pass when device evaluation
+    /// runs on a card and the factor stays on the host.
+    transfer_bytes: u64 = 0,
+    /// Bytes one lane holds on a card: its planes and its factor values.
+    device_bytes_per_lane: u64 = 0,
+
+    /// g: iterations a preconditioned Krylov solve is expected to take.
+    krylov_iterations: ?u32 = null,
+    /// The condition number of the Jacobian after diagonal scaling.
+    scaled_condition: ?f64 = null,
+    hints: Hints = .{},
+
+    /// Device-evaluation passes of one lane: I x T_s.
+    pub fn passes(features: Features) u64 {
+        assert(features.time_steps >= 1);
+        return @as(u64, features.newton_iterations) * features.time_steps;
+    }
+
+    /// Numeric factorisations of one lane: one per pass and one per frequency.
+    pub fn refactors(features: Features) u64 {
+        return features.passes() + features.frequencies;
+    }
+
+    /// Right-hand sides solved against one factor at a time: every lane,
+    /// and for each one solve per sensitivity parameter besides its own.
+    pub fn rightHandSides(features: Features) u64 {
+        assert(features.lanes >= 1);
+        return @as(u64, features.lanes) * (1 + @as(u64, features.parameters));
+    }
+
+    /// F/n: refactor pairs per unknown, the thickness of the factor.
+    /// Asserts that the circuit has at least one unknown.
+    pub fn pairsPerUnknown(features: Features) f64 {
+        assert(features.unknowns >= 1);
+        return @as(f64, @floatFromInt(features.factor_pairs)) / @as(f64, @floatFromInt(features.unknowns));
+    }
+
+    /// Whether the factor is a thick block: F/n at or above `thick_pairs_per_unknown`.
+    pub fn thick(features: Features) bool {
+        return features.pairsPerUnknown() >= thick_pairs_per_unknown;
+    }
+};
+
+/// F/n from which a block counts as thick. It is the per-unknown bar of
+/// ESpice's device-LU rule (F/n >= 500), the same class of factor that
+/// nested dissection is registered for.
+pub const thick_pairs_per_unknown: f64 = 500;
+
+// ---- tests ----
+
+test "Features derives its work counts from the symbols" {
+    // Oracle: hand arithmetic. A transient of 100 points at 3 iterations is 300 passes; with
+    // 5 frequencies 305 factorisations; 8 lanes with 2 parameters are 24 right-hand sides.
+    const features: Features = .{
+        .family = .transient,
+        .unknowns = 1_000,
+        .devices = 400,
+        .jacobian_nonzeros = 5_000,
+        .factor_nonzeros = 20_000,
+        .newton_iterations = 3,
+        .time_steps = 100,
+        .frequencies = 5,
+        .parameters = 2,
+        .lanes = 8,
+        .factor_pairs = 600_000,
+        .critical_path_depth = 40,
+        .widest_front = 30,
+    };
+    try std.testing.expectEqual(@as(u64, 300), features.passes());
+    try std.testing.expectEqual(@as(u64, 305), features.refactors());
+    try std.testing.expectEqual(@as(u64, 24), features.rightHandSides());
+    try std.testing.expectEqual(@as(f64, 600), features.pairsPerUnknown());
+    try std.testing.expect(features.thick());
+    var thin = features;
+    thin.factor_pairs = 499_999;
+    try std.testing.expect(!thin.thick());
+}

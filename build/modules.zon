@@ -34,6 +34,11 @@
         .{ .name = "circuit_core", .path = "src/root.zig", .imports = .{ "core", "probe", "exec", "kernel", "analyses", "techniques" } },
         .{ .name = "cases", .glob = "bench", .contract = "case", .linked = "analyses", .imports = .{ "core", "probe", "exec", "kernel", "circuit_core" } },
 
+        // The scheduler and the planner take plain data in and give plain data
+        // out; neither imports a registry.
+        .{ .name = "sched", .path = "src/sched/root.zig", .imports = .{ "core", "exec" } },
+        .{ .name = "plan", .path = "src/plan/root.zig", .imports = .{ "core", "probe", "exec" } },
+
         // Registries over tests/registry/: two that conform and three that must not compile.
         .{ .name = "fixture_techniques", .glob = "tests/registry/techniques", .contract = "technique", .imports = .{"core"} },
         .{ .name = "fixture_analyses", .glob = "tests/registry/analyses", .contract = "analysis", .linked = "fixture_techniques", .imports = .{"core"} },
@@ -54,6 +59,8 @@
         .{ .name = "devices", .path = "tests/devices.zig", .imports = .{ "core", "exec", "device", "kernel" } },
         .{ .name = "assembly", .path = "tests/assembly.zig", .imports = .{ "core", "exec", "probe=probe_on", "device", "assembly=assembly_on" } },
         .{ .name = "output_round_trip", .path = "tests/output_round_trip.zig", .imports = .{ "core", "output" } },
+        .{ .name = "schedule", .path = "tests/schedule.zig", .imports = .{ "core", "exec", "sched" } },
+        .{ .name = "placement", .path = "tests/placement/root.zig", .imports = .{ "exec", "plan" } },
     },
 
     // Files that must fail to compile. The case passes only when one error

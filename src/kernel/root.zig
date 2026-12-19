@@ -25,7 +25,7 @@ comptime {
     device.exportKernel(exponential);
     // The device kernels are named only in a GPU compilation: the codegen
     // probe of `build.zig` builds this root with `core` and `exec` alone
-    // (docs/REQUESTS.md, request 7), and a host build exports nothing.
+    // (docs/REQUESTS.md, request 12), and a host build exports nothing.
     if (device.is_device) {
         for (evaluate.kernels) |K| device.exportKernel(K);
         device.exportKernel(gather);
