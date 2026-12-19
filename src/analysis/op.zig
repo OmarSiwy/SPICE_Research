@@ -29,7 +29,7 @@
 //!     - `pub fn init(gpa: Allocator, context: Context(T), lane_count: u32) Allocator.Error!Self`
 //!     - `pub fn deinit(batch: *Self, gpa: Allocator) void`
 //!     - `pub fn start(batch: *Self, context: Context(T), params: []const Params) void`
-//!     - `pub fn iterate(batch: *Self, context: Context(T), iteration: u16, options: newton.Options) void`
+//!     - `pub fn iterate(batch: *Self, gpa: Allocator, context: Context(T), iteration: u16, options: newton.Options) Allocator.Error!void`
 //! - `pub fn run(comptime technique: techniques.Tag, gpa: Allocator, context: Context(...), params: []const Params, outcome: Outcome) Allocator.Error!void`
 
 const std = @import("std");
@@ -42,7 +42,7 @@ const solver = @import("solver");
 const assembly = @import("assembly");
 const techniques = @import("techniques");
 const registry = @import("registry");
-const dense_lu = solver.linear.dense_lu;
+const direct = solver.linear.direct;
 const newton = solver.nonlinear.newton;
 const Circuit = core.circuit.Circuit;
 
@@ -110,14 +110,14 @@ pub fn evaluations(params: Params, circuit: *const Circuit) u64 {
 }
 
 /// What one lane batch runs on: the topology's circuit, device layout,
-/// technique system and the linear solver's symbolic part, the accuracy
-/// options, and where its kernels and regions go.
+/// technique system, the direct solver the plan named with its symbolic
+/// part, the accuracy options, and where its kernels and regions go.
 pub fn Context(comptime T: type) type {
     return struct {
         circuit: *const Circuit,
         layout: assembly.Layout,
         system: *const T.System,
-        symbolic: *const dense_lu.Symbolic,
+        linear: direct.Symbolic,
         accuracy: core.Accuracy,
         pool: *exec.Pool,
         width: exec.Width,
@@ -137,7 +137,7 @@ pub fn Batch(comptime T: type) type {
         volts: []f64,
         stage: assembly.Stage,
         planes: T.Planes,
-        numeric: dense_lu.Numeric,
+        numeric: direct.Numeric,
         state: newton.State,
 
         const Self = @This();
@@ -158,7 +158,7 @@ pub fn Batch(comptime T: type) type {
             errdefer stage.deinit(gpa);
             var planes: T.Planes = try .init(gpa, context.system, lane_count);
             errdefer planes.deinit(gpa);
-            var numeric: dense_lu.Numeric = try .init(gpa, context.symbolic.*, lane_count);
+            var numeric: direct.Numeric = try .init(gpa, context.linear, lane_count);
             errdefer numeric.deinit(gpa);
             const state: newton.State = try .init(gpa, lane_count);
             assert(context.layout.entry_count == n + 1);
@@ -200,8 +200,10 @@ pub fn Batch(comptime T: type) type {
 
         /// Newton iteration `iteration` of every active lane, in the
         /// spine's five stages. A singular factor fails its lane; a lane
-        /// that converges keeps its iterate from then on.
-        pub fn iterate(batch: *Self, context: Context(T), iteration: u16, options: newton.Options) void {
+        /// that converges keeps its iterate from then on. Allocates only
+        /// where a lane's sparse factor chooses its pivots afresh. Errors:
+        /// `OutOfMemory`, after which the batch is not to be iterated.
+        pub fn iterate(batch: *Self, gpa: Allocator, context: Context(T), iteration: u16, options: newton.Options) Allocator.Error!void {
             const c = context;
             const lanes = batch.lane_count;
             const n = c.system.unknown_count;
@@ -211,13 +213,13 @@ pub fn Batch(comptime T: type) type {
             T.assemble(c.system, batch.stage, &batch.planes, unknowns, c.pool, c.width, c.site);
 
             const factored = probe.begin(c.site.io);
-            dense_lu.factor(c.symbolic.*, &batch.numeric, batch.planes.jacobian, c.accuracy.pivtol, c.pool, c.width);
-            batch.state.fail(batch.numeric.singular);
-            probe.end(factored, c.site.io, c.site.ledger, c.site.worker, c.site.query, .factor, c.symbolic.factorPairs() * lanes);
+            const pairs = try direct.factor(c.linear, &batch.numeric, batch.planes.jacobian, c.accuracy, gpa, c.pool, c.width);
+            batch.state.fail(batch.numeric.singular());
+            probe.end(factored, c.site.io, c.site.ledger, c.site.worker, c.site.query, .factor, pairs);
 
             const solved = probe.begin(c.site.io);
             for (batch.step, batch.planes.residual) |*entry, residual| entry.* = -residual;
-            dense_lu.solve(&batch.numeric, batch.step, c.pool, c.width);
+            direct.solve(c.linear, &batch.numeric, batch.step, c.pool, c.width);
             probe.end(solved, c.site.io, c.site.ledger, c.site.worker, c.site.query, .solve, lanes);
 
             const converged = probe.begin(c.site.io);
@@ -253,7 +255,7 @@ pub fn run(
     const options: newton.Options = .of(context.accuracy, context.accuracy.itl1);
     var iteration: u16 = 0;
     while (iteration < options.iterations_max and batch.state.running()) : (iteration += 1) {
-        batch.iterate(context, iteration, options);
+        try batch.iterate(gpa, context, iteration, options);
     }
     assert(!batch.state.running());
     for (0..lanes) |lane| for (0..n) |unknown| {

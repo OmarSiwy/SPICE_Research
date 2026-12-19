@@ -15,7 +15,7 @@
 //!
 //! Contents:
 //! - `pub const provides`, `pub const lever`: the operator's declarations.
-//! - `pub const Symbolic`, `Ordering`, `Counts`, `wide_front`: the symbolic step (`symbolic.zig`).
+//! - `pub const Symbolic`, `Ordering`, `Counts`, `wide_front`, `Error`: the symbolic step (`symbolic.zig`).
 //! - `pub const Pivoting`: the pivot thresholds (`pivot.zig`).
 //! - `pub const Numeric = struct`: the factors of one lane batch.
 //!     - `pub fn init(gpa: Allocator, lane_count: u32) Allocator.Error!Numeric`
@@ -51,6 +51,8 @@ pub const Ordering = symbolic_step.Ordering;
 pub const Counts = symbolic_step.Counts;
 /// The order from which a front counts as wide.
 pub const wide_front = symbolic_step.wide_front;
+/// Why a pattern has no symbolic factor.
+pub const Error = symbolic_step.Error;
 /// The two pivot thresholds of the accuracy set.
 pub const Pivoting = pivot.Pivoting;
 /// The GPU entry of the replay.

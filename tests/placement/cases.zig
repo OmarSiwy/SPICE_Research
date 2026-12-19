@@ -472,6 +472,10 @@ test "a pin the plan cannot honour is an error that names its field, never a fal
     try expectRefused(.steady, error.PinNotApplicable, laptop, &small, .{}, .{ .steady = .harmonic_balance });
     try expectRefused(.integrator, error.PinNotApplicable, laptop, &small, .{}, .{ .integrator = .none });
     try expectRefused(.preconditioner, error.PinNotApplicable, laptop, &small, .{}, .{ .preconditioner = .single });
+    // Dense LU's positions are u32, so 65,536 unknowns are past it.
+    var past_dense = thick;
+    past_dense.unknowns = 65_536;
+    try expectRefused(.linear, error.PinNotApplicable, laptop, &past_dense, .{}, .{ .linear = .dense_lu });
     try expectRefused(.evaluate, error.PinUnavailable, laptop, &small, .{}, .{ .evaluate = .hip });
     try expectRefused(.factor, error.PinUnavailable, &machines.a100, &small, .{}, .{ .factor = .hip });
     try expectRefused(.threads, error.PinUnavailable, laptop, &small, .{}, .{ .threads = 0 });

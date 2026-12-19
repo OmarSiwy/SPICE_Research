@@ -16,6 +16,7 @@
 //!
 //! Contents:
 //! - `pub const provides`, `pub const lever`: the operator's declarations.
+//! - `pub const unknowns_max`: the largest system it factors.
 //! - `pub const Symbolic = struct`: the dense position of every slot, and the factor's shape.
 //!     - `pub fn init(gpa: Allocator, pattern: Pattern) Allocator.Error!Symbolic`
 //!     - `pub fn deinit(symbolic: *Symbolic, gpa: Allocator) void`
@@ -47,6 +48,11 @@ pub const provides: core.requirements.Set = .empty;
 /// diagonal), so it moves a result by rounding.
 pub const lever: core.LeverClass = .rounding;
 
+/// The most unknowns a dense factor takes: every dense position must fit a
+/// `u32`. Past it a dense LU is no stand-in anyway: its factor alone holds
+/// n^2 values per lane.
+pub const unknowns_max = 65535;
+
 /// The pattern's dense shape: where each slot of a values plane lands in
 /// the `n` by `n` matrix. Built once per pattern; read by every lane batch.
 pub const Symbolic = struct {
@@ -57,10 +63,10 @@ pub const Symbolic = struct {
 
     /// The dense shape of `pattern`. One allocation; caller owns the result
     /// and must `deinit` it with `gpa`.
-    /// Asserts that the pattern is square and that `n * n` fits a `u32`.
+    /// Asserts that the pattern has at most `unknowns_max` unknowns.
     pub fn init(gpa: Allocator, pattern: Pattern) Allocator.Error!Symbolic {
         const n = pattern.unknownCount();
-        assert(@as(u64, n) * n <= std.math.maxInt(u32));
+        assert(n <= unknowns_max);
         const entry_of_slot = try gpa.alloc(u32, pattern.slotCount());
         for (0..n) |column| {
             for (pattern.column_starts[column]..pattern.column_starts[column + 1]) |slot| {
@@ -326,6 +332,7 @@ fn solveLanes(comptime F: type, factors: anytype, pivots: anytype, rhs: anytype,
 
 comptime {
     assert(core.precision.allowed(.answer, .double));
+    assert(@as(u64, unknowns_max) * unknowns_max <= std.math.maxInt(u32));
 }
 
 // ---- tests ----

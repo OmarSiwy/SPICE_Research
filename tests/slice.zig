@@ -24,7 +24,7 @@ const run = @import("run");
 const op = @import("analyses").Module(.op);
 const technique = @import("techniques").Module(.charge_flux_mna);
 const shared_example = @import("shared_example.zig");
-const dense_lu = solver.linear.dense_lu;
+const sparse_lu = solver.linear.sparse_lu;
 const Circuit = core.circuit.Circuit;
 const NodeId = core.circuit.NodeId;
 const ground = core.circuit.ground;
@@ -65,7 +65,7 @@ const tight: core.Accuracy = .{ .reltol = 1e-9, .vntol = 1e-12, .abstol = 1e-15 
 const Topology = struct {
     layout: assembly.Layout,
     system: technique.System,
-    symbolic: dense_lu.Symbolic,
+    symbolic: sparse_lu.Symbolic,
     ledger: probe.Ledger,
 
     fn init(gpa: Allocator, circuit: *const Circuit) !Topology {
@@ -73,7 +73,7 @@ const Topology = struct {
         errdefer layout.deinit(gpa);
         var system = try technique.unknowns(gpa, circuit, layout);
         errdefer system.deinit();
-        var symbolic: dense_lu.Symbolic = try .init(gpa, system.conductance.pattern);
+        var symbolic: sparse_lu.Symbolic = try .init(gpa, system.conductance.pattern, .minimum_degree);
         errdefer symbolic.deinit(gpa);
         return .{ .layout = layout, .system = system, .symbolic = symbolic, .ledger = try .init(gpa, 1, 1) };
     }
@@ -90,7 +90,7 @@ const Topology = struct {
             .circuit = circuit,
             .layout = topology.layout,
             .system = &topology.system,
-            .symbolic = &topology.symbolic,
+            .linear = .{ .sparse_lu = &topology.symbolic },
             .accuracy = accuracy,
             .pool = pool,
             .width = .w1,
@@ -111,9 +111,10 @@ const Variation = struct {
 
 // ---- private ----
 
-/// Runs one operating point of `circuit` through the spine on `pool` and
+/// Runs one operating point of `circuit` through the spine on `pool`,
+/// under the planner's default linear solver or `linear` pinned, and
 /// returns its result, which lives in `arena`.
-fn operatingPoint(gpa: Allocator, arena: Allocator, circuit: *const Circuit, accuracy: core.Accuracy, pool: *exec.Pool) !core.Result {
+fn operatingPoint(gpa: Allocator, arena: Allocator, circuit: *const Circuit, accuracy: core.Accuracy, pool: *exec.Pool, linear: ?plan.Linear) !core.Result {
     var ledger: probe.Ledger = try .init(gpa, pool.workerCount(), 1);
     defer ledger.deinit(gpa);
     const report = try run.run(gpa, arena, testing.io, pool, &ledger, .{
@@ -122,9 +123,10 @@ fn operatingPoint(gpa: Allocator, arena: Allocator, circuit: *const Circuit, acc
         .parameters = .{ .op = &.{.{}} },
         .accuracy = accuracy,
         .machine = &machine,
-        .overrides = .{ .linear = .dense_lu },
+        .overrides = .{ .linear = linear },
     });
     try testing.expectEqual(@as(?run.Refusal, null), report.refusals[0]);
+    try testing.expectEqual(linear orelse .sparse_lu, report.plans[0].what.linear);
     try testing.expectEqual(.complete, report.statuses[0]);
     return report.results[0];
 }
@@ -179,7 +181,7 @@ fn solveStepping(gpa: Allocator, accuracy: core.Accuracy, check: anytype) !void 
     const options: solver.nonlinear.newton.Options = .of(accuracy, accuracy.itl1);
     var iteration: u16 = 0;
     while (batch.state.running()) : (iteration += 1) {
-        batch.iterate(context, iteration, options);
+        try batch.iterate(gpa, context, iteration, options);
         try check.after(&circuit, &topology, &batch, &pool);
     }
     try testing.expectEqual(solver.nonlinear.newton.Verdict.converged, batch.state.verdicts[0]);
@@ -241,7 +243,7 @@ test "the operating point of the shared example and of each variant matches the 
         defer circuit.deinit();
         var arena: std.heap.ArenaAllocator = .init(gpa);
         defer arena.deinit();
-        const result = try operatingPoint(gpa, arena.allocator(), &circuit, accuracy, &pool);
+        const result = try operatingPoint(gpa, arena.allocator(), &circuit, accuracy, &pool, null);
         for (expected.nodes) |node| {
             try testing.expectApproxEqAbs(node.volts, voltageOf(result, node.name), accuracy.reltol * @abs(node.volts) + accuracy.vntol);
         }
@@ -291,7 +293,7 @@ test "an independent KCL residual at the solution is within what the acceptance 
         defer circuit.deinit();
         var arena: std.heap.ArenaAllocator = .init(gpa);
         defer arena.deinit();
-        const result = try operatingPoint(gpa, arena.allocator(), &circuit, accuracy, &pool);
+        const result = try operatingPoint(gpa, arena.allocator(), &circuit, accuracy, &pool, null);
         const x = [4]f64{ voltageOf(result, "d"), voltageOf(result, "e"), voltageOf(result, "out"), inductorCurrent(result) };
         const vdd = voltageOf(result, "vdd");
         const vin = voltageOf(result, "g");
@@ -325,8 +327,9 @@ test "an independent KCL residual at the solution is within what the acceptance 
 test "the scaled residual of every linear solve, recomputed from J, is within the backward-error bound" {
     // Oracle: J dx + r recomputed after every Newton iteration with a plain loop over the
     // Jacobian's slots, which uses no factor, against the backward-error bound of
-    // elimination with partial pivoting (Higham, theorem 9.4, with ||L|| <= n and
-    // ||U|| <= n growth ||J||): ||J dx + r|| <= 3 n^3 growth eps ||J|| ||dx||.
+    // Gaussian elimination (Higham, Accuracy and Stability, theorem 9.3: |dJ| <=
+    // gamma_3n |L||U|) with threshold pivoting's |l| <= 1/pivrel, ||L|| <= 1 + (n - 1) /
+    // pivrel and ||U|| <= n growth max|J|: ||J dx + r|| <= 3 n eps ||L|| ||U|| ||dx||.
     const gpa = testing.allocator;
     const Check = struct {
         var solves: u32 = 0;
@@ -335,29 +338,50 @@ test "the scaled residual of every linear solve, recomputed from J, is within th
             const pattern = topology.system.conductance.pattern;
             const n = circuit.unknown_count;
             var residual_norm: f64 = 0;
-            var matrix_norm: f64 = 0;
+            var largest: f64 = 0;
             var step_norm: f64 = 0;
             for (0..n) |row| {
                 var sum = batch.planes.residual[row];
-                var row_sum: f64 = 0;
                 for (0..n) |column| {
                     const value = entry(pattern, batch.planes.jacobian, @intCast(row), @intCast(column));
                     sum += value * batch.step[column];
-                    row_sum += @abs(value);
+                    largest = @max(largest, @abs(value));
                 }
                 residual_norm = @max(residual_norm, @abs(sum));
-                matrix_norm = @max(matrix_norm, row_sum);
                 step_norm = @max(step_norm, @abs(batch.step[row]));
             }
-            const growth = @max(batch.numeric.growth[0], 1);
+            const growth = @max(batch.numeric.growth()[0], 1);
             const size: f64 = @floatFromInt(n);
-            try testing.expect(!batch.numeric.singular[0]);
-            try testing.expect(residual_norm <= 3 * size * size * size * growth * std.math.floatEps(f64) * matrix_norm * step_norm);
+            const lower_norm = 1 + (size - 1) / tight.pivrel;
+            try testing.expect(!batch.numeric.singular()[0]);
+            try testing.expect(residual_norm <= 3 * size * std.math.floatEps(f64) * lower_norm * size * growth * largest * step_norm);
             solves += 1;
         }
     };
     try solveStepping(gpa, tight, Check);
     try testing.expect(Check.solves >= 3);
+}
+
+test "the planner's default, sparse LU with replay, gives dense LU's operating point within the solve tolerance" {
+    // Oracle: the same operating points under dense LU, pinned. Each run is accepted
+    // within reltol |x| + vntol of the true point (abstol on a current), so the two agree
+    // within twice that, for the shared example and each variant, at the defaults and at
+    // `tight`.
+    const gpa = testing.allocator;
+    var pool: exec.Pool = try .init(gpa, testing.io, 2);
+    defer pool.deinit(gpa);
+    for (fixture.variants) |expected| for ([_]core.Accuracy{ .{}, tight }) |accuracy| {
+        var circuit = try shared_example.build(gpa, expected.variant);
+        defer circuit.deinit();
+        var arena: std.heap.ArenaAllocator = .init(gpa);
+        defer arena.deinit();
+        const sparse = try operatingPoint(gpa, arena.allocator(), &circuit, accuracy, &pool, null);
+        const dense = try operatingPoint(gpa, arena.allocator(), &circuit, accuracy, &pool, .dense_lu);
+        for (dense.varnames, dense.data, sparse.data) |name, want, got| {
+            const floor = if (name[0] == 'v') accuracy.vntol else accuracy.abstol;
+            try testing.expectApproxEqAbs(want, got, 2 * (accuracy.reltol * @abs(want) + floor));
+        }
+    };
 }
 
 test "metamorphic: renamed nodes, reordered elements and currents scaled by k leave the answer within the solve tolerance" {
@@ -374,11 +398,11 @@ test "metamorphic: renamed nodes, reordered elements and currents scaled by k le
     defer arena.deinit();
     var reference = try buildVaried(gpa, .{});
     defer reference.deinit();
-    const want = try operatingPoint(gpa, arena.allocator(), &reference, tight, &pool);
+    const want = try operatingPoint(gpa, arena.allocator(), &reference, tight, &pool, null);
     for ([_]Variation{ .{ .reverse_nodes = true }, .{ .reverse_elements = true }, .{ .scale = 3 } }) |variation| {
         var varied = try buildVaried(gpa, variation);
         defer varied.deinit();
-        const got = try operatingPoint(gpa, arena.allocator(), &varied, tight, &pool);
+        const got = try operatingPoint(gpa, arena.allocator(), &varied, tight, &pool, null);
         for ([_][]const u8{ "vdd", "g", "d", "e", "out" }) |node| {
             const v = voltageOf(want, node);
             try testing.expectApproxEqAbs(v, voltageOf(got, node), 2 * (tight.reltol * @abs(v) + tight.vntol));

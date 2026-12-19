@@ -53,8 +53,9 @@ const Precision = core.precision.Precision;
 pub const Error = error{
     /// The accuracy contract does not allow the class of the pinned value.
     PinForbidden,
-    /// The pinned field does not apply to this query, or the pin contradicts
-    /// another choice of the same plan (a lane batch goes whole to one side).
+    /// The pinned field does not apply to this query (dense LU on a system
+    /// past its size), or the pin contradicts another choice of the same
+    /// plan (a lane batch goes whole to one side).
     PinNotApplicable,
     /// The machine file cannot serve the pin: no card of that backend, no
     /// threads, or more threads than the host has cores.
@@ -63,6 +64,10 @@ pub const Error = error{
 
 /// The pin `place` refused.
 pub const Refusal = struct { field: Field, cause: Error };
+
+/// The most unknowns dense LU takes: each of its n^2 positions is a `u32`
+/// (`solver.linear.dense_lu.unknowns_max`, which the planner cannot import).
+const dense_unknowns_max = 65535;
 
 /// Whether a card takes a part of the query, and how much host time that
 /// saves beyond the margin, in microseconds.
@@ -145,8 +150,10 @@ fn combine(at: *Field, features: *const Features, contract: Contract, overrides:
     at.* = .nonlinear;
     set(&combined, .nonlinear, pinnedOr(planning.Nonlinear, overrides.nonlinear, .newton_limiting));
     at.* = .linear;
-    // Dense LU is chosen only by a pin and reorders the elimination against replay.
+    // Dense LU, the stand-in for tiny systems, is chosen only by a pin and
+    // reorders the elimination against replay.
     if (overrides.linear == .dense_lu and !contract.allows(.rounding)) return error.PinForbidden;
+    if (overrides.linear == .dense_lu and features.unknowns > dense_unknowns_max) return error.PinNotApplicable;
     set(&combined, .linear, if (overrides.linear == .dense_lu)
         Choice(planning.Linear){ .value = .dense_lu, .class = .rounding, .reason = .pinned }
     else
