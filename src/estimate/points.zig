@@ -86,6 +86,7 @@ pub const PointSet = struct {
                 set.values[at] = random.floatNorm(f64);
             };
         }
+        assert(std.math.isFinite(set.values[set.values.len - 1]));
     }
 };
 

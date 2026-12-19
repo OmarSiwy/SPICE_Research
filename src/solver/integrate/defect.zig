@@ -66,10 +66,12 @@ pub const Ledger = struct {
         assert(step.len == ledger.lane_count);
         assert(first.len == ledger.charge.len);
         assert(second.len == ledger.charge.len);
-        for (step) |h| assert(h > 0);
-        for (ledger.charge, first, second, 0..) |*charge, a, b, at| {
-            charge.* += step[at % ledger.lane_count] * (a + b) / 2;
-        }
+        for (step) |length| assert(length > 0);
+        const lanes = ledger.lane_count;
+        for (0..ledger.charge.len / lanes) |row| for (step, 0..) |length, lane| {
+            const at = core.lanes.laneIndex(row, lane, lanes);
+            ledger.charge[at] += length * (first[at] + second[at]) / 2;
+        };
     }
 };
 
@@ -80,12 +82,11 @@ pub fn worst(defects: []const f64, lane_count: u32, out: []f64) void {
     assert(out.len == lane_count);
     assert(defects.len % lane_count == 0);
     @memset(out, 0);
-    for (defects, 0..) |defect, at| {
-        const lane = at % lane_count;
-        const magnitude = @abs(defect);
+    for (0..defects.len / lane_count) |row| for (out, 0..) |*largest, lane| {
+        const magnitude = @abs(defects[core.lanes.laneIndex(row, lane, lane_count)]);
         // `@max` returns the number of a NaN pair; the select keeps the NaN.
-        out[lane] = if (std.math.isNan(magnitude) or std.math.isNan(out[lane])) std.math.nan(f64) else @max(out[lane], magnitude);
-    }
+        largest.* = if (std.math.isNan(magnitude) or std.math.isNan(largest.*)) std.math.nan(f64) else @max(largest.*, magnitude);
+    };
 }
 
 // ---- tests ----

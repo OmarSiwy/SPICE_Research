@@ -68,7 +68,7 @@ pub const Weights = struct {
 pub fn weights(method: Method, step: f64, step_before: f64) Weights {
     assert(step > 0);
     assert(step_before > 0);
-    const w: Weights = switch (method) {
+    const result: Weights = switch (method) {
         .backward_euler => .{ .current = 1 / step, .previous = -1 / step, .before = 0, .slope = 0 },
         .trapezoid => .{ .current = 2 / step, .previous = -2 / step, .before = 0, .slope = -1 },
         .gear2 => gear: {
@@ -79,8 +79,13 @@ pub fn weights(method: Method, step: f64, step_before: f64) Weights {
         },
     };
     // A constant charge has no rate: the charge weights sum to zero.
-    assert(@abs(w.current + w.previous + w.before) <= 4 * std.math.floatEps(f64) * w.current);
-    return w;
+    assert(@abs(result.current + result.previous + result.before) <= 4 * std.math.floatEps(f64) * result.current);
+    return result;
+}
+
+comptime {
+    // Four weights, read once per step by every row: one cache line's half.
+    assert(@sizeOf(Weights) == 4 * @sizeOf(f64));
 }
 
 /// `dq/dt` at the new point of every lane, from the charge history. The

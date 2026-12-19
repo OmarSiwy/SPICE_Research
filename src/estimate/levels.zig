@@ -84,6 +84,11 @@ pub const Moments = struct {
     }
 };
 
+comptime {
+    // A level's running sums: one count and three sums, read per sample.
+    assert(@sizeOf(Moments) == 4 * 8);
+}
+
 /// Writes into `lanes` the samples each level needs so that the estimator's
 /// variance `sum_l V_l / N_l` is at most `target_variance` at the least
 /// total cost: `N_l = ceil(sqrt(V_l / C_l) sum_k sqrt(V_k C_k) / target)`,

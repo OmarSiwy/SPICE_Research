@@ -80,42 +80,42 @@ pub const DenseOutput = struct {
         assert(x_new.len == length);
         assert(rate_old.len == length);
         assert(rate_new.len == length);
-        for (step) |h| assert(h > 0);
+        for (step) |duration| assert(duration > 0);
         @memcpy(dense.start, start);
         @memcpy(dense.step, step);
         const Scalar = core.lanes.Lanes(f64, 1);
-        for (0..length) |index| {
-            const h = step[index % dense.lane_count];
-            const cubic = hermite(Scalar, x_old[index], x_new[index], h * rate_old[index], h * rate_new[index]);
+        for (0..length / dense.lane_count) |entry| for (step, 0..) |duration, lane| {
+            const index = core.lanes.laneIndex(entry, lane, dense.lane_count);
+            const cubic = hermite(Scalar, x_old[index], x_new[index], duration * rate_old[index], duration * rate_new[index]);
             for (dense.coefficients, cubic) |plane, coefficient| plane[index] = coefficient;
-        }
+        };
     }
 
     /// The interpolated value of `entry` on `lane` at `theta`.
     /// Asserts `theta` in [0, 1] and an entry and lane inside the output.
     pub fn value(dense: DenseOutput, entry: u32, lane: u32, theta: f64) f64 {
-        const c = dense.at(entry, lane);
+        const cubic = dense.at(entry, lane);
         assert(theta >= 0);
         assert(theta <= 1);
-        return c[0] + theta * (c[1] + theta * (c[2] + theta * c[3]));
+        return cubic[0] + theta * (cubic[1] + theta * (cubic[2] + theta * cubic[3]));
     }
 
     /// The interpolated `dx/dt` of `entry` on `lane` at `theta`, per second.
     /// Asserts `theta` in [0, 1] and an entry and lane inside the output.
     pub fn rate(dense: DenseOutput, entry: u32, lane: u32, theta: f64) f64 {
-        const c = dense.at(entry, lane);
+        const cubic = dense.at(entry, lane);
         assert(theta >= 0);
         assert(theta <= 1);
-        return (c[1] + theta * (2 * c[2] + theta * 3 * c[3])) / dense.step[lane];
+        return (cubic[1] + theta * (2 * cubic[2] + theta * 3 * cubic[3])) / dense.step[lane];
     }
 
     /// The crossing function `x[entry] - threshold` over the step, as the
     /// cubic `events.locate.earliest` finds roots of.
     pub fn crossing(dense: DenseOutput, entry: u32, lane: u32, threshold: f64) events.locate.Cubic {
-        var c = dense.at(entry, lane);
-        c[0] -= threshold;
-        assert(std.math.isFinite(c[0]));
-        return c;
+        var cubic = dense.at(entry, lane);
+        cubic[0] -= threshold;
+        assert(std.math.isFinite(cubic[0]));
+        return cubic;
     }
 
     // ---- private ----
@@ -125,9 +125,9 @@ pub const DenseOutput = struct {
         assert(lane < dense.lane_count);
         const index = core.lanes.laneIndex(entry, lane, dense.lane_count);
         assert(index < dense.coefficients[0].len);
-        var c: [4]f64 = undefined;
-        for (&c, dense.coefficients) |*coefficient, plane| coefficient.* = plane[index];
-        return c;
+        var cubic: [4]f64 = undefined;
+        for (&cubic, dense.coefficients) |*coefficient, plane| coefficient.* = plane[index];
+        return cubic;
     }
 };
 
