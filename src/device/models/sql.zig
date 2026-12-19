@@ -21,12 +21,15 @@
 const contract = @import("../contract.zig");
 const physics = @import("../physics.zig");
 
+/// The prefix of this model's GPU entries.
 pub const name = "sql";
 
 /// Drain, gate, source.
 pub const Unknown = enum(u8) { d, g, s };
+/// No internal unknown: no series resistance.
 pub const terminal_count = 3;
 
+/// The card a batch shares.
 pub const Model = extern struct {
     /// Threshold voltage, in volts.
     vth: f64 = 0.5,
@@ -38,12 +41,15 @@ pub const Model = extern struct {
     temperature: f64 = 300,
 };
 
+/// One column per field, one value per lane.
 pub const Instance = extern struct {
     /// Transconductance parameter, in A/V^2.
     k: f64 = 2e-3,
 };
 
+/// The gate draws no current: no row `g`.
 pub const jac_rows = contract.mask(Unknown, .{ .d, .s });
+/// The drain current reads all three terminals.
 pub const jac_pattern = [_]contract.Mask{ terminals, 0, terminals };
 
 /// Channel current noise `4kT * gamma * gm` from `d` to `s`, in A^2/Hz.

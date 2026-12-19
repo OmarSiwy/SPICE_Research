@@ -19,12 +19,15 @@
 const contract = @import("../contract.zig");
 const physics = @import("../physics.zig");
 
+/// The prefix of this model's GPU entries.
 pub const name = "em1";
 
 /// Collector, base, emitter.
 pub const Unknown = enum(u8) { c, b, e };
+/// No internal unknown: the transport model has no series resistance.
 pub const terminal_count = 3;
 
+/// The card a batch shares.
 pub const Model = extern struct {
     /// Forward current gain.
     bf: f64 = 100,
@@ -34,12 +37,15 @@ pub const Model = extern struct {
     temperature: f64 = 300,
 };
 
+/// One column per field, one value per lane.
 pub const Instance = extern struct {
     /// Transport saturation current, in amperes.
     is: f64 = 1e-14,
 };
 
+/// Every terminal carries current.
 pub const jac_rows = terminals;
+/// Each terminal current depends on both junction voltages, so on all three terminals.
 pub const jac_pattern = [_]contract.Mask{ terminals, terminals, terminals };
 
 /// Shot noise of the collector current, `2q|I_C|` from `c` to `e`, and of

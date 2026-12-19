@@ -25,6 +25,7 @@ const Term = staging.Term;
 const Lanes = core.lanes.Lanes;
 const laneIndex = core.lanes.laneIndex;
 
+/// The exported name of the GPU entry.
 pub const name = "reduce";
 
 /// Slots per chunk, whatever the worker count.

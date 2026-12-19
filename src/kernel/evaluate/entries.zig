@@ -32,6 +32,7 @@ pub fn of(comptime D: type, comptime mode: Mode) @TypeOf(@field(@This(), D.name 
     return @field(@This(), D.name ++ "_" ++ @tagName(mode));
 }
 
+/// The GPU entry of `Evaluate(rt, .linearize)`.
 pub fn rt_linearize(
     p: Column,
     n: Column,
@@ -54,6 +55,7 @@ pub fn rt_linearize(
     });
 }
 
+/// The GPU entry of `Evaluate(rt, .residual)`.
 pub fn rt_residual(
     p: Column,
     n: Column,
@@ -72,6 +74,7 @@ pub fn rt_residual(
     });
 }
 
+/// The GPU entry of `Evaluate(cnl, .linearize)`.
 pub fn cnl_linearize(
     p: Column,
     n: Column,
@@ -85,6 +88,7 @@ pub fn cnl_linearize(
     run(device.Device(.cnl), .linearize, .{ p, n, c0 }, .{ q_0, c_0p, c_0n }, count, .{ .a = a });
 }
 
+/// The GPU entry of `Evaluate(cnl, .residual)`.
 pub fn cnl_residual(
     p: Column,
     n: Column,
@@ -96,6 +100,7 @@ pub fn cnl_residual(
     run(device.Device(.cnl), .residual, .{ p, n, c0 }, .{q_0}, count, .{ .a = a });
 }
 
+/// The GPU entry of `Evaluate(lrs, .linearize)`.
 pub fn lrs_linearize(
     p: Column,
     n: Column,
@@ -120,6 +125,7 @@ pub fn lrs_linearize(
     }, count, .{ .temperature = temperature });
 }
 
+/// The GPU entry of `Evaluate(lrs, .residual)`.
 pub fn lrs_residual(
     p: Column,
     n: Column,
@@ -138,6 +144,7 @@ pub fn lrs_residual(
     });
 }
 
+/// The GPU entry of `Evaluate(sql, .linearize)`.
 pub fn sql_linearize(
     d: Column,
     g: Column,
@@ -162,6 +169,7 @@ pub fn sql_linearize(
     }, count, .{ .vth = vth, .lambda = lambda, .gamma = gamma, .temperature = temperature });
 }
 
+/// The GPU entry of `Evaluate(sql, .residual)`.
 pub fn sql_residual(
     d: Column,
     g: Column,
@@ -183,6 +191,7 @@ pub fn sql_residual(
     });
 }
 
+/// The GPU entry of `Evaluate(em1, .linearize)`.
 pub fn em1_linearize(
     c: Column,
     b: Column,
@@ -210,6 +219,7 @@ pub fn em1_linearize(
     }, count, .{ .bf = bf, .br = br, .temperature = temperature });
 }
 
+/// The GPU entry of `Evaluate(em1, .residual)`.
 pub fn em1_residual(
     c: Column,
     b: Column,

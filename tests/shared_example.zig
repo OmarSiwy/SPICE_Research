@@ -42,11 +42,17 @@ pub const Variant = enum {
 /// is the sixth node; `diode_bench` has `g` (its input) and `d` (its
 /// junction) alone.
 pub const Nodes = struct {
+    /// The 5 V supply.
     pub const vdd: NodeId = .from(0);
+    /// M1's gate, driven by the input source.
     pub const g: NodeId = .from(1);
+    /// M1's drain and Q1's base.
     pub const d: NodeId = .from(2);
+    /// Q1's emitter, the follower's output.
     pub const e: NodeId = .from(3);
+    /// The filter's output across C1 and RL.
     pub const out: NodeId = .from(4);
+    /// The source end of R1 in `feedback`.
     pub const in: NodeId = .from(5);
 };
 

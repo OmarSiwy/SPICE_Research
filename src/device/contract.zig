@@ -42,9 +42,13 @@ const assert = std.debug.assert;
 const family = @import("family.zig");
 const validation = @import("validate.zig");
 
+/// One bit per unknown of a device.
 pub const Mask = family.Mask;
+/// The most unknowns a device may declare.
 pub const unknowns_max = family.unknowns_max;
+/// The scalar family device bodies compute in (section 3 of docs/DEVICE_INTERFACE.md).
 pub const Family = family.Family;
+/// The compile-time check a device runs on itself.
 pub const validate = validation.validate;
 
 /// Every declaration a device may make beyond the required ones, by its

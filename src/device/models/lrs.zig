@@ -20,17 +20,21 @@
 const contract = @import("../contract.zig");
 const physics = @import("../physics.zig");
 
+/// The prefix of this model's GPU entries.
 pub const name = "lrs";
 
 /// The two terminals, then the branch current, which flows from `p` to `n`.
 pub const Unknown = enum(u8) { p, n, i };
+/// `p` and `n`; the branch current `i` is the internal unknown.
 pub const terminal_count = 2;
 
+/// The card a batch shares.
 pub const Model = extern struct {
     /// The device temperature, in kelvin.
     temperature: f64 = 300,
 };
 
+/// One column per field, one value per lane.
 pub const Instance = extern struct {
     /// Inductance, in henries.
     l: f64 = 1e-3,
@@ -38,13 +42,18 @@ pub const Instance = extern struct {
     rs: f64 = 0,
 };
 
+/// Both node rows carry the branch current; row `i` is the branch equation.
 pub const jac_rows = contract.mask(Unknown, .{ .p, .n, .i });
+/// The node rows read the branch current alone; the branch row reads all three.
 pub const jac_pattern = [_]contract.Mask{ branch, branch, contract.mask(Unknown, .{ .p, .n, .i }) };
+/// Linear in its unknowns: the batch stamps the step-size plane.
 pub const constant: contract.Constant = .{ .g = true, .c = true };
 
 /// One flux, a function of the branch current, in the branch row.
 pub const q_pattern = [_]contract.Mask{branch};
+/// The flux's time derivative enters the branch equation.
 pub const q_stamps = [_]contract.QStamp(Unknown){.{ .site = 0, .row = .i, .sign = .plus }};
+/// A flux of the branch current.
 pub const site_classes = [_]contract.SiteClass{.inductive};
 
 /// Thermal voltage noise `4kT * rs` in series, in V^2/Hz in the branch row.

@@ -25,6 +25,7 @@ const device = @import("device");
 const contract = device.contract;
 const entries = @import("entries.zig");
 
+/// `linearize` or `residual`: which planes an evaluation fills.
 pub const Mode = contract.Mode;
 
 /// The kernel of every shipped model in every mode: what the kernel root

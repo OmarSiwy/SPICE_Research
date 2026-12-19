@@ -16,6 +16,7 @@ const assert = std.debug.assert;
 const exec = @import("exec");
 const laneIndex = @import("core").lanes.laneIndex;
 
+/// The exported name of the GPU entry.
 pub const name = "gather";
 
 /// Copies entry `entries[i]` of `plane` to element `i` of `column`, all

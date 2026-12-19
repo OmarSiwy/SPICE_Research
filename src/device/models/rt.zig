@@ -16,12 +16,15 @@
 const contract = @import("../contract.zig");
 const physics = @import("../physics.zig");
 
+/// The prefix of this model's GPU entries.
 pub const name = "rt";
 
 /// The two terminals; current is counted from `p` to `n`.
 pub const Unknown = enum(u8) { p, n };
+/// No internal unknown.
 pub const terminal_count = 2;
 
+/// The card a batch shares. A resistor at another temperature is another batch.
 pub const Model = extern struct {
     /// First-order temperature coefficient, per kelvin.
     tc1: f64 = 0,
@@ -31,13 +34,17 @@ pub const Model = extern struct {
     temperature: f64 = 300,
 };
 
+/// One column per field, one value per lane.
 pub const Instance = extern struct {
     /// Resistance at `tnom`, in ohms.
     r0: f64 = 1e3,
 };
 
+/// Both terminals carry the current.
 pub const jac_rows = terminals;
+/// Each row reads both terminals.
 pub const jac_pattern = [_]contract.Mask{ terminals, terminals };
+/// Linear in its unknowns: the batch stamps the step-size plane.
 pub const constant: contract.Constant = .{ .g = true, .c = true };
 
 /// Thermal current noise `4kT/R` from `p` to `n`, in A^2/Hz.

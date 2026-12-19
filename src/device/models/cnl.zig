@@ -16,17 +16,21 @@
 
 const contract = @import("../contract.zig");
 
+/// The prefix of this model's GPU entries.
 pub const name = "cnl";
 
 /// The two terminals; the charge sits on `p` and its image on `n`.
 pub const Unknown = enum(u8) { p, n };
+/// No internal unknown: the charge is a function of the terminals alone.
 pub const terminal_count = 2;
 
+/// The card a batch shares.
 pub const Model = extern struct {
     /// Voltage coefficient of the capacitance, per volt: `c(v) = c0 * (1 + a * v)`.
     a: f64 = 0,
 };
 
+/// One column per field, one value per lane.
 pub const Instance = extern struct {
     /// Capacitance at zero volts, in farads.
     c0: f64 = 100e-9,
@@ -34,14 +38,17 @@ pub const Instance = extern struct {
 
 /// No row carries a static current.
 pub const jac_rows: contract.Mask = 0;
+/// No row, so no column.
 pub const jac_pattern = [_]contract.Mask{ 0, 0 };
 
 /// One charge, a function of both terminal voltages.
 pub const q_pattern = [_]contract.Mask{contract.mask(Unknown, .{ .p, .n })};
+/// The charge's current enters `p` and leaves `n`.
 pub const q_stamps = [_]contract.QStamp(Unknown){
     .{ .site = 0, .row = .p, .sign = .plus },
     .{ .site = 0, .row = .n, .sign = .minus },
 };
+/// A capacitor between two nodes, either of which may carry static current elsewhere.
 pub const site_classes = [_]contract.SiteClass{.capacitive};
 
 /// No static current: an empty set of rows.

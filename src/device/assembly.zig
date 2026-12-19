@@ -43,6 +43,7 @@ const Batch = core.circuit.Batch;
 const BatchId = core.circuit.BatchId;
 const PullMap = staging.PullMap;
 
+/// `linearize` or `residual`: which planes an evaluation fills.
 pub const Mode = contract.Mode;
 
 /// Where a region is recorded: the clock, the ledger, and the worker and
@@ -110,6 +111,8 @@ pub const Layout = struct {
                 }
             }
         }
+        // The gather reads `entries` with no bound of its own: every entry names the plane.
+        for (entries) |source| assert(source <= circuit.unknown_count);
         return .{
             .offsets = offsets,
             .entries = entries,
