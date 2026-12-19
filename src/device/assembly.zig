@@ -221,13 +221,15 @@ pub fn evaluate(
 
 /// Pulls one destination plane out of the staged cells: every slot of
 /// `map` becomes the signed sum of its terms, in term order. Opens one
-/// `assemble` region with the slots reduced as items. Allocates nothing.
+/// `assemble` region with the slots times lanes as items, as `evaluate`
+/// counts instances times lanes. Allocates nothing.
 /// Asserts that `plane` holds the map's slots at the stage's lane count.
 pub fn assemble(map: PullMap, stage: Stage, plane: []f64, pool: *exec.Pool, width: exec.Width, site: Site) void {
     assert(plane.len == @as(usize, map.slotCount()) * stage.lane_count);
     const scope = probe.begin(site.io);
     kernel.reduce.run(pool, width, map, stage.cells, plane, stage.lane_count);
-    probe.end(scope, site.io, site.ledger, site.worker, site.query, .assemble, map.slotCount());
+    const items = @as(u64, map.slotCount()) * stage.lane_count;
+    probe.end(scope, site.io, site.ledger, site.worker, site.query, .assemble, items);
 }
 
 comptime {

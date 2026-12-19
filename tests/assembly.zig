@@ -451,7 +451,7 @@ test "each lane of a staged batch equals its own run alone, a NaN lane included"
 
 test "the evaluate and assemble regions count batches, instances and slots, whatever the worker count" {
     // Oracle: by hand. The reference circuit has 6 batches and 7 instances; a staging run
-    // at L lanes is 6 calls and 7 L items, and a pull of S slots is 1 call and S items.
+    // at L lanes is 6 calls and 7 L items, and a pull of S slots is 1 call and S L items.
     comptime std.debug.assert(probe.enabled);
     const gpa = testing.allocator;
     const lane_count = 2;
@@ -475,7 +475,7 @@ test "the evaluate and assemble regions count batches, instances and slots, what
         try testing.expectEqual(@as(u64, 2 * 7 * lane_count), evaluated.items);
         const pulled = run.ledger.totals(.from(0), .assemble);
         try testing.expectEqual(@as(u64, 1), pulled.calls);
-        try testing.expectEqual(@as(u64, 1), pulled.items);
+        try testing.expectEqual(@as(u64, 1 * lane_count), pulled.items);
         for (0..lane_count) |lane| try testing.expectEqual(run.stage.cells[lane] - run.stage.cells[lane_count + lane], plane[lane]);
     }
 }
