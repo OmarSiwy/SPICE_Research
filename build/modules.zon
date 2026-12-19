@@ -65,7 +65,7 @@
         .{ .name = "output_round_trip", .path = "tests/output_round_trip.zig", .imports = .{ "core", "output" } },
         .{ .name = "schedule", .path = "tests/schedule.zig", .imports = .{ "core", "exec", "sched" } },
         .{ .name = "placement", .path = "tests/placement/root.zig", .imports = .{ "exec", "plan" } },
-        .{ .name = "slice", .path = "tests/slice.zig", .imports = .{ "core", "exec", "probe", "device", "plan", "analyses", "run" } },
+        .{ .name = "slice", .path = "tests/slice.zig", .imports = .{ "core", "exec", "probe", "device", "solver", "assembly", "plan", "techniques", "analyses", "run" } },
     },
 
     // Files that must fail to compile. The case passes only when one error
