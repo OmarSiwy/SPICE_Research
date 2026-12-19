@@ -1,0 +1,92 @@
+// Test fixture, not an example of a calibrated machine: the laptop of
+// `placement.tsv` as ESpice's own hand-built fixtures describe it. Ported
+// from ESpice `development` (a5364cd): `src/analysis/price.machine.tsv` (the
+// constants and the four model rows, provenance per row there) and the
+// `rows_fixture` of `src/analysis/lu_price.zig` (the factor rows, hand-built
+// from 08-placement.md's logic_bsim4_10k numbers). No row was measured as a
+// row. History lines (ltra, cpl, txl) have no model row and stay on the host.
+// `oracle_passed` is true here because the recorded walls are ESpice's
+// engine on this card, which ESpice checked against its host; it says
+// nothing about this core's kernels.
+.{
+    .host = .{
+        .name = "Intel Core i9-14900HX",
+        .cores = .{ .value = 8, .evidence = .espice_measured },
+        .factor = .{
+            // The thick class of the factor rows: 200,000 us on one lane, 29,000 us on eight.
+            .scaling = .{.{ .threads = 8, .gain = 6.896551724137931, .evidence = .espice_measured }},
+        },
+        .models = .{
+            .{ .kernel = "resistor", .evaluate = .{
+                .{ .size = 1, .microseconds = 0.1, .evidence = .espice_measured },
+                .{ .size = 64, .microseconds = 0.13, .evidence = .espice_measured },
+                .{ .size = 1024, .microseconds = 2.05, .evidence = .espice_measured },
+                .{ .size = 16384, .microseconds = 32.8, .evidence = .espice_measured },
+            } },
+            .{ .kernel = "vsource", .evaluate = .{
+                .{ .size = 1, .microseconds = 0.1, .evidence = .espice_measured },
+                .{ .size = 64, .microseconds = 0.13, .evidence = .espice_measured },
+                .{ .size = 1024, .microseconds = 2.05, .evidence = .espice_measured },
+                .{ .size = 16384, .microseconds = 32.8, .evidence = .espice_measured },
+            } },
+            .{ .kernel = "mos1", .evaluate = .{
+                .{ .size = 1, .microseconds = 0.2, .evidence = .espice_measured },
+                .{ .size = 64, .microseconds = 6.4, .evidence = .espice_measured },
+                .{ .size = 1024, .microseconds = 70.7, .evidence = .espice_measured },
+                .{ .size = 16384, .microseconds = 1131, .evidence = .espice_measured },
+            } },
+            .{ .kernel = "hisim2", .evaluate = .{
+                .{ .size = 1, .microseconds = 10, .evidence = .espice_measured },
+                .{ .size = 64, .microseconds = 640, .evidence = .espice_measured },
+                .{ .size = 1024, .microseconds = 10240, .evidence = .espice_measured },
+                .{ .size = 16384, .microseconds = 163840, .evidence = .espice_measured },
+            } },
+        },
+    },
+    .cards = .{
+        .{
+            .name = "NVIDIA GeForce RTX 4060 Laptop GPU",
+            .backend = .cuda,
+            .oracle_passed = true,
+            .fp32_per_fp64 = .{ .value = 64, .evidence = .espice_measured },
+            .memory_bytes = .{ .value = 8000000000, .evidence = .espice_measured },
+            .driver_start_milliseconds = .{ .value = 350, .evidence = .espice_measured },
+            .evaluate_fixed_microseconds = .{ .value = 40, .evidence = .espice_measured },
+            .bus_gigabytes_per_second = .{ .value = 11, .evidence = .espice_measured },
+            .models = .{
+                .{ .kernel = "resistor", .evaluate = .{
+                    .{ .size = 1, .microseconds = 41.7, .evidence = .espice_measured },
+                    .{ .size = 64, .microseconds = 41.7, .evidence = .espice_measured },
+                    .{ .size = 1024, .microseconds = 41.7, .evidence = .espice_measured },
+                    .{ .size = 16384, .microseconds = 47.9, .evidence = .espice_measured },
+                } },
+                .{ .kernel = "vsource", .evaluate = .{
+                    .{ .size = 1, .microseconds = 43.5, .evidence = .espice_measured },
+                    .{ .size = 64, .microseconds = 43.5, .evidence = .espice_measured },
+                    .{ .size = 1024, .microseconds = 46.3, .evidence = .espice_measured },
+                    .{ .size = 16384, .microseconds = 60, .evidence = .espice_model },
+                } },
+                .{ .kernel = "mos1", .evaluate = .{
+                    .{ .size = 1, .microseconds = 64, .evidence = .espice_measured },
+                    .{ .size = 64, .microseconds = 52, .evidence = .espice_measured },
+                    .{ .size = 1024, .microseconds = 56.6, .evidence = .espice_measured },
+                    .{ .size = 16384, .microseconds = 180.8, .evidence = .espice_measured },
+                } },
+                .{ .kernel = "hisim2", .evaluate = .{
+                    .{ .size = 1, .microseconds = 1328, .evidence = .espice_measured },
+                    .{ .size = 64, .microseconds = 1328, .evidence = .espice_measured },
+                    .{ .size = 1024, .microseconds = 2616, .evidence = .espice_measured },
+                    .{ .size = 16384, .microseconds = 21936, .evidence = .espice_measured },
+                } },
+            },
+            .factors = .{
+                // Thickness 4,000 pairs per unknown, at two sizes.
+                .{ .unknowns = 10000, .pairs = 40000000, .host_microseconds = 200000, .card_microseconds = 15100, .build_microseconds = 480000, .evidence = .espice_measured },
+                .{ .unknowns = 20000, .pairs = 80000000, .host_microseconds = 400000, .card_microseconds = 30200, .build_microseconds = 960000, .evidence = .espice_measured },
+                // Thickness 100, where a card call costs more than the host on eight threads.
+                .{ .unknowns = 10000, .pairs = 1000000, .host_microseconds = 5000, .card_microseconds = 1500, .build_microseconds = 12000, .evidence = .espice_measured },
+                .{ .unknowns = 20000, .pairs = 2000000, .host_microseconds = 10000, .card_microseconds = 3000, .build_microseconds = 24000, .evidence = .espice_measured },
+            },
+        },
+    },
+}
