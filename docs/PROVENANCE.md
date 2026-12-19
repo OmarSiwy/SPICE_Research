@@ -171,4 +171,10 @@ Sources besides those above:
 | `tests/spine.zig` (the matrix test) | circuit-sim-by-hand `README.md` (column f/q MNA) and each `analyses/*.md` requirement box | typed as data, the codes a formulation answers for |
 
 Nothing was taken from VerA or Gompute for the slice.
-| `bench/`, `src/bench/`, `tools/bench.zig` | no code borrowed | new; every case's `evidence` cites the build brief or a research report, and `src/bench/machine.zon` holds one number of brief 2.2 (ESpice-measured) |
+
+## The bench
+
+Nothing was borrowed for the bench: its code is new, every case's
+`evidence` cites the build brief or a research report, and
+`src/bench/machine.zon` holds one number of brief 2.2 (ESpice's host LU on
+the reference laptop, 0.4 ns per multiply-add).
