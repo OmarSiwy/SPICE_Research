@@ -20,7 +20,7 @@
 //! - `pub const Symbolic = struct`: the dense position of every slot, and the factor's shape.
 //!     - `pub fn init(gpa: Allocator, pattern: Pattern) Allocator.Error!Symbolic`
 //!     - `pub fn deinit(symbolic: *Symbolic, gpa: Allocator) void`
-//!     - `pub fn factorNonzeros(symbolic: Symbolic) u64`, `pub fn factorPairs(symbolic: Symbolic) u64`
+//!     - `pub fn factorPairs(symbolic: Symbolic) u64`
 //! - `pub const Numeric = struct`: the factors of one lane batch.
 //!     - `pub fn init(gpa: Allocator, symbolic: Symbolic, lane_count: u32) Allocator.Error!Numeric`
 //!     - `pub fn deinit(numeric: *Numeric, gpa: Allocator) void`
@@ -84,11 +84,6 @@ pub const Symbolic = struct {
     pub fn deinit(symbolic: *Symbolic, gpa: Allocator) void {
         gpa.free(symbolic.entry_of_slot);
         symbolic.* = undefined;
-    }
-
-    /// nnz(L + U): a dense factor fills every entry.
-    pub fn factorNonzeros(symbolic: Symbolic) u64 {
-        return @as(u64, symbolic.n) * symbolic.n;
     }
 
     /// F: the multiply-add pairs of one factor, `(n - 1 - k)^2` at column `k`.
@@ -377,7 +372,6 @@ test "factor and solve a hand-worked system that needs two row swaps" {
     try testing.expectEqualSlices(u32, &.{ 1, 2, 2 }, numeric.pivots);
     for ([_]f64{ -1, 2, 2 }, rhs) |want, got| try testing.expectApproxEqAbs(want, got, 1e-14);
     try testing.expectEqual(@as(u64, 4 + 1 + 0), symbolic.factorPairs());
-    try testing.expectEqual(@as(u64, 9), symbolic.factorNonzeros());
 }
 
 test "each lane of a batch equals its own factor and solve alone, for every width and worker count" {

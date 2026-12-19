@@ -154,6 +154,7 @@ const Instance = struct {
     }
 };
 
+/// Declares every step and option of the build from `build/modules.zon`.
 pub fn build(b: *std.Build) void {
     const probe_enabled = b.option(bool, "probe", "Record calls, items and nanoseconds per region (default: off)") orelse false;
     const case = b.option([]const u8, "case", "The one bench case `zig build bench` runs (default: all)");

@@ -8,7 +8,6 @@
 //!
 //! Contents:
 //! - `pub const Chain = struct`: the chain's shape.
-//! - `pub const supply_source: u32`, `pub const input_source: u32`: the rows of its two sources.
 //! - `pub fn chain(gpa: Allocator, shape: Chain) Allocator.Error!Circuit`
 
 const std = @import("std");
@@ -26,10 +25,6 @@ pub const Chain = struct {
     input_volts: f64 = 0,
 };
 
-/// The row of the supply source in the circuit's source table.
-pub const supply_source: u32 = 0;
-/// The row of the input source in the circuit's source table.
-pub const input_source: u32 = 1;
 
 /// Builds the chain. Nodes: `vdd`, `in`, then each stage's output
 /// (`o<stage>`). Caller owns the circuit and must `deinit` it.

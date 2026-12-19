@@ -40,7 +40,9 @@ pub fn Handle(comptime kind: []const u8) type {
 
         const Self = @This();
 
-        /// The table this handle indexes, for messages.
+        /// The table this handle indexes. Declaring it is what makes each
+        /// kind its own type: an enum that does not read `kind` would be one
+        /// type for every kind (the comptime block below checks).
         pub const kind_name = kind;
 
         /// The handle of row `row`.

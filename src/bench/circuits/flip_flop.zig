@@ -9,7 +9,6 @@
 //!
 //! Contents:
 //! - `pub const Counter = struct`: the counter's shape.
-//! - `pub const clock_source: u32`: the row of the clock in the circuit's source table.
 //! - `pub fn counter(gpa: Allocator, shape: Counter) Allocator.Error!Circuit`
 
 const std = @import("std");
@@ -26,8 +25,6 @@ pub const Counter = struct {
     flip_flops: u32,
 };
 
-/// The row of the clock source in the circuit's source table.
-pub const clock_source: u32 = 1;
 
 /// The RC each flip-flop drives: series resistance in ohms and the
 /// capacitance at its far end in farads.

@@ -9,6 +9,7 @@
 
 const std = @import("std");
 
+/// What one registry is generated from: the directory, its contract and what its files may import.
 pub const Options = struct {
     /// Name of the generated module. Each file becomes the module `<name>.<stem>`.
     name: []const u8,

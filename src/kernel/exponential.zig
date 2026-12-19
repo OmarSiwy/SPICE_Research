@@ -20,11 +20,13 @@ const core = @import("core");
 const exec = @import("exec");
 const device = exec.device;
 
+/// The exported name of the GPU entry.
 pub const name = "sample_exponential";
 
 /// An answer quantity, so `f64`.
 pub const Scalar = f64;
 
+/// The card of the sample: by value, every field a float.
 pub const Params = extern struct {
     /// Divides the limited voltage inside the exponential, in volts.
     thermal_voltage: f64,

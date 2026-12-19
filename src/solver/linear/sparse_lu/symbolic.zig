@@ -234,7 +234,9 @@ pub const Walk = struct {
             var depth: usize = 0;
             // Each pass pushes a row not yet marked for this step or finishes
             // the top one, so it ends within twice the row count.
-            while (true) {
+            var passes: usize = 0;
+            while (true) : (passes += 1) {
+                assert(passes <= 2 * walk.n);
                 const row = walk.stack[depth];
                 const end = if (step_of_row[row] < step) walk.lower_starts[step_of_row[row] + 1] else 0;
                 const descended = while (walk.cursors[depth] < end) {

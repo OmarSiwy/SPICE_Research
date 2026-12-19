@@ -8,10 +8,10 @@
 //!
 //! Contents:
 //! - `pub const supply_volts`: the supply every generator uses.
-//! - `pub const Chain`, `pub const chain`, `pub const chain_supply`, `pub const chain_input`: inverter chains.
+//! - `pub const Chain`, `pub const chain`: inverter chains.
 //! - `pub const Ring`, `pub const Supply`, `pub const ring`, `pub const ring_supply`: ring oscillators, bare or with RC wires, on an ideal or a slow supply.
-//! - `pub const Array`, `pub const sram`, `pub const sram_supply`: an SRAM-like array on an RC supply mesh.
-//! - `pub const Counter`, `pub const counter`, `pub const counter_clock`: toggling flip-flops, each into an RC.
+//! - `pub const Array`, `pub const sram`: an SRAM-like array on an RC supply mesh.
+//! - `pub const Counter`, `pub const counter`: toggling flip-flops, each into an RC.
 //! - `pub const Wire`, `pub const ladder`, `pub const Plane`, `pub const mesh`: extracted parasitics.
 
 const cells = @import("cells.zig");
@@ -25,8 +25,6 @@ pub const supply_volts = cells.supply_volts;
 
 pub const Chain = chain_file.Chain;
 pub const chain = chain_file.chain;
-pub const chain_supply = chain_file.supply_source;
-pub const chain_input = chain_file.input_source;
 
 pub const Ring = ring_file.Ring;
 pub const Supply = ring_file.Supply;
@@ -35,11 +33,9 @@ pub const ring_supply = ring_file.supply_source;
 
 pub const Array = sram_file.Array;
 pub const sram = sram_file.sram;
-pub const sram_supply = sram_file.supply_source;
 
 pub const Counter = flip_flop.Counter;
 pub const counter = flip_flop.counter;
-pub const counter_clock = flip_flop.clock_source;
 
 pub const Wire = parasitics.Wire;
 pub const ladder = parasitics.ladder;

@@ -17,7 +17,6 @@
 //!     - `pub fn request(requests: *Requests, row: Row) QueryId`
 //!     - `pub fn depend(requests: *Requests, prerequisite: QueryId, dependent: QueryId) void`
 //!     - `pub fn queryCount(requests: Requests) u32`
-//!     - `pub fn edgeCount(requests: Requests) u32`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -117,11 +116,6 @@ pub const Requests = struct {
     pub fn queryCount(requests: Requests) u32 {
         return requests.rows.len();
     }
-
-    /// Edges recorded so far, repeats included.
-    pub fn edgeCount(requests: Requests) u32 {
-        return requests.edges.len();
-    }
 };
 
 /// What makes two requests the same row.
@@ -156,7 +150,7 @@ test "Requests.request interns equal requests and keeps distinct ones apart" {
     try std.testing.expectEqual(@as(u32, 2), op_other_params.index());
     try std.testing.expectEqual(@as(u32, 3), op_other_pattern.index());
     try std.testing.expectEqual(@as(u32, 4), requests.queryCount());
-    try std.testing.expectEqual(@as(u32, 2), requests.edgeCount());
+    try std.testing.expectEqual(@as(u32, 2), requests.edges.len());
 }
 
 test "Requests.init leaks nothing when an allocation fails" {

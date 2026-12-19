@@ -13,7 +13,6 @@
 //!
 //! Contents:
 //! - `pub const Array = struct`: the array's shape.
-//! - `pub const supply_source: u32`, `pub const word_line_source: u32`: the rows of its two sources.
 //! - `pub fn sram(gpa: Allocator, shape: Array) Allocator.Error!Circuit`
 
 const std = @import("std");
@@ -32,10 +31,6 @@ pub const Array = struct {
     columns: u32,
 };
 
-/// The row of the supply source in the circuit's source table.
-pub const supply_source: u32 = 0;
-/// The row of the word-line driver in the circuit's source table.
-pub const word_line_source: u32 = 1;
 
 /// Each bit line's precharge load, in ohms.
 const precharge_ohms: f64 = 5e3;
