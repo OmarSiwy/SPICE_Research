@@ -37,6 +37,19 @@ const solver = @import("solver");
 /// Four `f64` lanes: the hand side of every width-4 pair.
 const V4 = @Vector(4, f64);
 
+/// The index tables of a frozen structure, as `refactorLanes` and `solveLanes` read them.
+const ReplayTables = struct {
+    step_of_row: [*]const u32,
+    column_of_step: [*]const u32,
+    lower_starts: [*]const u32,
+    lower_steps: [*]const u32,
+    upper_starts: [*]const u32,
+    upper_steps: [*]const u32,
+};
+
+/// The value planes of one replay, as `solveLanes` reads and writes them.
+const ReplayPlanes = struct { lower: [*]const f64, upper: [*]const f64, diagonal: [*]const f64, work: [*]f64 };
+
 comptime {
     std.debug.assert(!probe.enabled);
 }
@@ -215,19 +228,6 @@ export fn hand_dense_solve_w4(factors: [*]const f64, pivots: [*]const u32, rhs: 
         rhs[row * lane_count + first ..][0..4].* = sum / @as(V4, factors[(row * n + row) * lane_count + first ..][0..4].*);
     }
 }
-
-/// The index tables of a frozen structure, as `refactorLanes` and `solveLanes` read them.
-const ReplayTables = struct {
-    step_of_row: [*]const u32,
-    column_of_step: [*]const u32,
-    lower_starts: [*]const u32,
-    lower_steps: [*]const u32,
-    upper_starts: [*]const u32,
-    upper_steps: [*]const u32,
-};
-
-/// The value planes of one replay, as `solveLanes` reads and writes them.
-const ReplayPlanes = struct { lower: [*]const f64, upper: [*]const f64, diagonal: [*]const f64, work: [*]f64 };
 
 export fn gen_replay_solve_w4(tables: *const ReplayTables, planes: *const ReplayPlanes, rhs: [*]f64, n: usize, lane_count: usize, first: usize) void {
     solver.linear.sparse_lu.solveLanes(core.lanes.Lanes(f64, 4), tables.*, planes.*, rhs, n, lane_count, first);
