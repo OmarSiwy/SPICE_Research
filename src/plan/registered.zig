@@ -4,8 +4,9 @@
 //! analysis or estimator is implemented here. Features and a contract in;
 //! "may this item be chosen" out.
 //! Cites: build brief 2.5 ("Register these"), 2.2 ("Lever classes"), 4.9
-//! and decisions 6.1 and 6.3; ESpice `docs/perf_research/07-prior-work.md`
-//! (the 2g + 4 rule) through the brief.
+//! and decisions 6.1 and 6.3; ESpice `TODO.md` Part B on `development`
+//! (the 2g + 4 rule; round-3 `sources/REPORT.md` item 24 places it there,
+//! not in `07-prior-work.md`).
 //!
 //! Contents:
 //! - `pub const Class = enum(u8)`: what kind of choice an item is.
