@@ -1,8 +1,10 @@
-//! The build of the circuit core: source files in, the module graph, the GPU
-//! kernel images, the three globbed registries and every check of
-//! `zig build test` out. The module graph here is the dependency rule of
-//! docs/ARCHITECTURE.md section 2: a module that imports one below it in
-//! `module_specs` panics the build.
+//! The build of the circuit core: `build/modules.zon` (the module graph, the
+//! suites and the compile-fail cases, as data) in; the modules, the GPU
+//! kernel images, the globbed registries and every check of `zig build test`
+//! out. The graph is the dependency rule of docs/ARCHITECTURE.md section 2:
+//! an entry that imports one below it panics the build. Adding a module, a
+//! suite or a compile-fail case is an entry in the data file, never an edit
+//! here.
 //! Cites: build brief 3 (toolchain items 4 and 6), 4.5 and 4.11; the `zig`
 //! skill's zero-cost.md (the probe wiring) and code-style zig.md (the DAG).
 //!
@@ -13,76 +15,42 @@
 const std = @import("std");
 const gompute_build = @import("gompute");
 const registry = @import("build/registry.zig");
+/// The module graph, the suites and the compile-fail cases, as data.
+const graph: Graph = @import("build/modules.zon");
 
 const Module = std.Build.Module;
 
-/// One module or test root: its name, its root file, the modules it imports
-/// by name, and whether it calls into libc.
-const Spec = struct { name: []const u8, path: []const u8, imports: []const []const u8, link_libc: bool = false };
-
-/// The module DAG, leaves first. A module may import only modules listed
-/// above it, plus the generated ones made before the list: `gompute`,
-/// `probe_options`, `probe_on`, `probe_off`.
-const module_specs = [_]Spec{
-    .{ .name = "core", .path = "src/core/root.zig", .imports = &.{} },
-    .{ .name = "probe", .path = "src/probe/root.zig", .imports = &.{ "core", "probe_options" } },
-    // Gompute loads the GPU drivers with dlopen, so `exec` links libc.
-    .{ .name = "exec", .path = "src/exec/root.zig", .imports = &.{ "core", "gompute" }, .link_libc = true },
-    .{ .name = "kernel", .path = "src/kernel/root.zig", .imports = &.{ "core", "exec" } },
-    .{ .name = "registry", .path = "src/registry/root.zig", .imports = &.{ "core", "probe" } },
+/// One entry of the graph: a source module or suite (`path`), or a globbed
+/// registry (`glob` and `contract`).
+const Spec = struct {
+    name: []const u8,
+    /// Root file of a source module or suite.
+    path: ?[]const u8 = null,
+    /// Directory of a globbed registry.
+    glob: ?[]const u8 = null,
+    /// Namespace of `src/registry/` that checks the globbed files.
+    contract: ?[]const u8 = null,
+    /// The registry whose tags the contract resolves enum literals against.
+    linked: ?[]const u8 = null,
+    /// Module names, or `alias=module`.
+    imports: []const []const u8 = &.{},
+    link_libc: bool = false,
+    /// Whether a source module is a test root of its own.
+    tested: bool = true,
 };
 
-/// Modules a globbed analysis, technique or bench file may import by name.
-const globbed_imports = [_][]const u8{ "core", "probe", "exec", "kernel" };
-
-/// The suites under `tests/`: each is a test root of its own.
-const suite_specs = [_]Spec{
-    .{ .name = "kernels", .path = "tests/kernels.zig", .imports = &.{ "core", "exec", "kernel" } },
-    .{ .name = "probe_counts", .path = "tests/probe_counts.zig", .imports = &.{ "core", "exec", "probe_on" } },
-    .{ .name = "probe_off", .path = "tests/probe_off.zig", .imports = &.{ "core", "probe_off" } },
-    .{ .name = "registry_lists", .path = "tests/registry/lists.zig", .imports = &.{ "core", "fixture_techniques", "fixture_analyses" } },
+/// A file that must fail to compile with an error line ending in `message`.
+const FailSpec = struct {
+    name: []const u8,
+    path: []const u8,
+    imports: []const []const u8 = &.{},
+    message: []const u8,
 };
 
-/// A file that must fail to compile, and the message its error must end with.
-const FailSpec = struct { name: []const u8, path: []const u8, imports: []const []const u8, message: []const u8 };
-
-const compile_fail_specs = [_]FailSpec{
-    .{
-        .name = "launch_wrong_column",
-        .path = "tests/compile_fail/launch_wrong_column.zig",
-        .imports = &.{ "core", "exec", "kernel" },
-        .message = "expected type '*launch.DeviceColumn(.cuda,f64)', found '*launch.DeviceColumn(.cuda,f32)'",
-    },
-    .{
-        .name = "kernel_entry_mismatch",
-        .path = "tests/compile_fail/kernel_entry_mismatch.zig",
-        .imports = &.{ "core", "exec" },
-        .message = "kernel 'mismatched': entry parameter 1 is [*]f32, its declaration needs [*]f64",
-    },
-    .{
-        .name = "requirement_unmet",
-        .path = "tests/compile_fail/requirement_unmet.zig",
-        .imports = &.{"core"},
-        .message = "pss on tableau: requires R5 (adjoint_solves) R9 (matrix_free), which the combination does not provide",
-    },
-    .{
-        .name = "technique_missing",
-        .path = "tests/compile_fail/registry_entries.zig",
-        .imports = &.{"fixture_technique_missing"},
-        .message = "tests/registry/technique_missing/loop.zig: missing declaration `pub const provides: core.requirements.Set`",
-    },
-    .{
-        .name = "analysis_wrong",
-        .path = "tests/compile_fail/registry_entries.zig",
-        .imports = &.{"fixture_analysis_wrong"},
-        .message = "tests/registry/analysis_wrong/noise.zig: declaration `requires` has type `[]const u8`, expected `pub const requires: core.requirements.Set`",
-    },
-    .{
-        .name = "analysis_unlinked",
-        .path = "tests/compile_fail/registry_entries.zig",
-        .imports = &.{"fixture_analysis_unlinked"},
-        .message = "tests/registry/analysis_unlinked/tran.zig: declaration `default_technique` names `tableau`, which is no file of the linked registry",
-    },
+const Graph = struct {
+    modules: []const Spec,
+    suites: []const Spec,
+    compile_fail: []const FailSpec,
 };
 
 /// The cases of `tests/asserts.zig`: each must abort on an assertion.
@@ -110,30 +78,41 @@ const Context = struct {
     target: std.Build.ResolvedTarget,
     optimize: std.lang.Optimize,
     steps: Steps,
-    /// Every module made so far, by the name others import it under.
+    /// Every module made so far, by name.
     modules: std.StringArrayHashMapUnmanaged(*Module) = .empty,
-
-    fn module(context: *Context, name: []const u8, importer: []const u8) *Module {
-        return context.modules.get(name) orelse std.debug.panic(
-            "'{s}' imports '{s}', which is not above it in build.zig",
-            .{ importer, name },
-        );
-    }
 
     fn put(context: *Context, name: []const u8, made: *Module) void {
         context.modules.putNoClobber(context.b.allocator, name, made) catch @panic("OOM");
     }
 
-    /// Creates the module of `spec`, resolving its imports against the modules made so far.
-    fn create(context: *Context, spec: Spec) *Module {
-        const made = context.b.createModule(.{
-            .root_source_file = context.b.path(spec.path),
+    /// The module an import names, and the name it is imported under.
+    /// Panics when the module is not made yet: the importer is listed above it.
+    fn resolve(context: *Context, import: []const u8, importer: []const u8) Module.Import {
+        const split = std.mem.findScalar(u8, import, '=');
+        const alias = if (split) |at| import[0..at] else import;
+        const name = if (split) |at| import[at + 1 ..] else import;
+        const made = context.modules.get(name) orelse std.debug.panic(
+            "'{s}' imports '{s}', which is not above it in build/modules.zon",
+            .{ importer, name },
+        );
+        return .{ .name = alias, .module = made };
+    }
+
+    fn resolveAll(context: *Context, imports: []const []const u8, importer: []const u8) []const Module.Import {
+        const resolved = context.b.allocator.alloc(Module.Import, imports.len) catch @panic("OOM");
+        for (resolved, imports) |*out, import| out.* = context.resolve(import, importer);
+        return resolved;
+    }
+
+    /// Creates the module rooted at `path` with `imports` resolved against the modules made so far.
+    fn create(context: *Context, name: []const u8, path: []const u8, imports: []const []const u8, link_libc: bool) *Module {
+        return context.b.createModule(.{
+            .root_source_file = context.b.path(path),
             .target = context.target,
             .optimize = context.optimize,
-            .link_libc = if (spec.link_libc) true else null,
+            .link_libc = if (link_libc) true else null,
+            .imports = context.resolveAll(imports, name),
         });
-        for (spec.imports) |name| made.addImport(importName(name), context.module(name, spec.name));
-        return made;
     }
 
     /// Adds `root` as a test root: run by `test`, type-checked by `check`.
@@ -163,25 +142,14 @@ pub fn build(b: *std.Build) void {
     const kernels = addKernelImages(&context, cuda_arch, hip_arch);
     context.put("gompute", kernels.gompute);
     context.put("probe_options", probeOptions(b, probe_enabled));
-    for (module_specs) |spec| {
-        context.put(spec.name, context.create(spec));
-        context.addTestRoot(spec.name, context.module(spec.name, spec.name));
+    context.put("probe_options_on", probeOptions(b, true));
+    context.put("probe_options_off", probeOptions(b, false));
+    for (graph.modules) |spec| addGraphEntry(&context, spec);
+    for (graph.suites) |spec| {
+        context.addTestRoot(spec.name, context.create(spec.name, spec.path.?, spec.imports, spec.link_libc));
     }
-    addProbeVariants(&context);
+    for (graph.compile_fail) |spec| addCompileFailCase(&context, spec);
 
-    _ = addRegistry(&context, "techniques", "src/technique", "technique", null, &globbed_imports);
-    _ = addRegistry(&context, "analyses", "src/analysis", "analysis", "techniques", &globbed_imports);
-    context.put("circuit_core", context.create(.{
-        .name = "circuit_core",
-        .path = "src/root.zig",
-        .imports = &.{ "core", "probe", "exec", "kernel", "analyses", "techniques" },
-    }));
-    context.addTestRoot("circuit_core", context.module("circuit_core", "circuit_core"));
-    const cases = addRegistry(&context, "cases", "bench", "case", "analyses", &(globbed_imports ++ .{"circuit_core"}));
-
-    addRegistryFixtures(&context);
-    for (suite_specs) |spec| context.addTestRoot(spec.name, context.create(spec));
-    for (compile_fail_specs) |spec| addCompileFailCase(&context, spec);
     addAssertCases(&context);
     addCodegenProbe(&context);
     addRegistryPickup(&context);
@@ -191,20 +159,12 @@ pub fn build(b: *std.Build) void {
         "div.rn.f64",
     } }).step);
 
-    const bench = addBench(&context, cases, case);
+    const bench = addBench(&context, case);
     b.step("bench", "Run every known case and name its weakest region; -Dcase=<name> runs one").dependOn(&bench.step);
     b.getInstallStep().dependOn(context.steps.check);
 }
 
 // ---- private ----
-
-/// The name a module is imported under: `probe_on` and `probe_off` are both
-/// `probe` to their importer.
-fn importName(name: []const u8) []const u8 {
-    if (std.mem.eql(u8, name, "probe_on")) return "probe";
-    if (std.mem.eql(u8, name, "probe_off")) return "probe";
-    return name;
-}
 
 /// Compiles `src/kernel/root.zig` for both GPU targets, without a card: PTX
 /// for `cuda_arch` and an HSACO for `hip_arch`. SASS is never built, so the
@@ -250,75 +210,37 @@ fn probeOptions(b: *std.Build, enabled: bool) *Module {
     return options.createModule();
 }
 
-/// The probe module with the ledger compiled in (`probe_on`) and compiled
-/// out (`probe_off`), whatever `-Dprobe` says, so both are tested on every run.
-fn addProbeVariants(context: *Context) void {
-    for ([_]bool{ true, false }) |enabled| {
-        const variant = context.b.createModule(.{
-            .root_source_file = context.b.path("src/probe/root.zig"),
-            .target = context.target,
-            .optimize = context.optimize,
-        });
-        variant.addImport("core", context.module("core", "probe"));
-        variant.addImport("probe_options", probeOptions(context.b, enabled));
-        context.put(if (enabled) "probe_on" else "probe_off", variant);
+/// Makes one entry of `graph.modules`: a source module, which is also a test
+/// root unless it says otherwise, or the generated registry of a directory.
+fn addGraphEntry(context: *Context, spec: Spec) void {
+    if (spec.path) |path| {
+        if (spec.glob != null) std.debug.panic("'{s}' sets both path and glob", .{spec.name});
+        const made = context.create(spec.name, path, spec.imports, spec.link_libc);
+        context.put(spec.name, made);
+        if (spec.tested) context.addTestRoot(spec.name, made);
+        return;
     }
-}
-
-/// Generates the registry of `directory` and registers it under `name`.
-/// Every file in the directory may import the modules named in `file_imports`.
-fn addRegistry(
-    context: *Context,
-    name: []const u8,
-    directory: []const u8,
-    contract: []const u8,
-    linked: ?[]const u8,
-    file_imports: []const []const u8,
-) *Module {
-    var imports: std.ArrayList(Module.Import) = .empty;
-    for (file_imports) |import| imports.append(context.b.allocator, .{
-        .name = import,
-        .module = context.module(import, name),
-    }) catch @panic("OOM");
-    const made = registry.add(context.b, .{
-        .name = name,
+    const directory = spec.glob orelse std.debug.panic("'{s}' sets neither path nor glob", .{spec.name});
+    context.put(spec.name, registry.add(context.b, .{
+        .name = spec.name,
         .directory = directory,
-        .registry = context.module("registry", name),
-        .contract = contract,
-        .linked = if (linked) |l| .{ .name = l, .module = context.module(l, name) } else null,
-        .imports = imports.items,
+        .registry = context.resolve("registry", spec.name).module,
+        .contract = spec.contract orelse std.debug.panic("'{s}' globs a directory but names no contract", .{spec.name}),
+        .linked = if (spec.linked) |linked| .{ .name = linked, .module = context.resolve(linked, spec.name).module } else null,
+        .imports = context.resolveAll(spec.imports, spec.name),
         .target = context.target,
         .optimize = context.optimize,
-    });
-    context.put(name, made);
-    return made;
-}
-
-/// The registries over `tests/registry/`: one that conforms, and three that
-/// must each fail with a message naming the file at fault.
-fn addRegistryFixtures(context: *Context) void {
-    const imports = &globbed_imports;
-    _ = addRegistry(context, "fixture_techniques", "tests/registry/techniques", "technique", null, imports);
-    _ = addRegistry(context, "fixture_analyses", "tests/registry/analyses", "analysis", "fixture_techniques", imports);
-    _ = addRegistry(context, "fixture_technique_missing", "tests/registry/technique_missing", "technique", null, imports);
-    _ = addRegistry(context, "fixture_analysis_wrong", "tests/registry/analysis_wrong", "analysis", "fixture_techniques", imports);
-    _ = addRegistry(context, "fixture_analysis_unlinked", "tests/registry/analysis_unlinked", "analysis", "fixture_techniques", imports);
+    }));
 }
 
 /// Compiles `spec.path` and passes only when it fails with `spec.message`.
 fn addCompileFailCase(context: *Context, spec: FailSpec) void {
-    const b = context.b;
-    const root = b.createModule(.{ .root_source_file = b.path(spec.path), .target = context.target, .optimize = context.optimize });
-    for (spec.imports) |name| root.addImport(failImportName(name), context.module(name, spec.name));
-    const object = b.addObject(.{ .name = spec.name, .root_module = root });
+    const object = context.b.addObject(.{
+        .name = spec.name,
+        .root_module = context.create(spec.name, spec.path, spec.imports, false),
+    });
     object.expect_errors = .{ .contains = spec.message };
     context.steps.tests.dependOn(&object.step);
-}
-
-/// A failing registry fixture is imported as `registry_under_test`.
-fn failImportName(name: []const u8) []const u8 {
-    if (std.mem.startsWith(u8, name, "fixture_")) return "registry_under_test";
-    return importName(name);
 }
 
 /// Runs `tests/asserts.zig` once per case and passes only when each run
@@ -387,15 +309,15 @@ fn addRegistryPickup(context: *Context) void {
 }
 
 /// The bench runner: `tools/bench.zig` over the generated `cases` registry.
-fn addBench(context: *Context, cases: *Module, case: ?[]const u8) *std.Build.Step.Run {
+fn addBench(context: *Context, case: ?[]const u8) *std.Build.Step.Run {
     const b = context.b;
     const options = b.addOptions();
     options.addOption(?[]const u8, "case", case);
-    const root = b.createModule(.{ .root_source_file = b.path("tools/bench.zig"), .target = context.target, .optimize = context.optimize });
-    root.addImport("cases", cases);
-    root.addImport("probe", context.module("probe", "bench"));
-    root.addImport("bench_options", options.createModule());
-    const exe = b.addExecutable(.{ .name = "circuit-core-bench", .root_module = root });
+    context.put("bench_options", options.createModule());
+    const exe = b.addExecutable(.{
+        .name = "circuit-core-bench",
+        .root_module = context.create("bench", "tools/bench.zig", &.{ "cases", "probe", "bench_options" }, false),
+    });
     b.installArtifact(exe);
     return b.addRunArtifact(exe);
 }

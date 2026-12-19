@@ -1,0 +1,83 @@
+// The build graph as data. `build.zig` reads this file and nothing in it
+// needs editing to add a module, a test suite or a compile-fail case: append
+// an entry here.
+//
+// An import is a module name, or `alias=module` to import a module under
+// another name. Besides the entries below, `build.zig` itself makes
+// `gompute`, `probe_options`, `probe_options_on` and `probe_options_off`.
+.{
+    // The module DAG, leaves first. An entry may import only entries above
+    // it; an import of one below panics the build. An entry is a source
+    // module (`path`) or a globbed registry (`glob` and `contract`, whose
+    // `imports` are what each globbed file may import).
+    .modules = .{
+        .{ .name = "core", .path = "src/core/root.zig" },
+        .{ .name = "probe", .path = "src/probe/root.zig", .imports = .{ "core", "probe_options" } },
+        .{ .name = "probe_on", .path = "src/probe/root.zig", .imports = .{ "core", "probe_options=probe_options_on" }, .tested = false },
+        .{ .name = "probe_off", .path = "src/probe/root.zig", .imports = .{ "core", "probe_options=probe_options_off" }, .tested = false },
+        // Gompute loads the GPU drivers with dlopen, so `exec` links libc.
+        .{ .name = "exec", .path = "src/exec/root.zig", .imports = .{ "core", "gompute" }, .link_libc = true },
+        .{ .name = "kernel", .path = "src/kernel/root.zig", .imports = .{ "core", "exec" } },
+        .{ .name = "registry", .path = "src/registry/root.zig", .imports = .{ "core", "probe" } },
+        .{ .name = "techniques", .glob = "src/technique", .contract = "technique", .imports = .{ "core", "probe", "exec", "kernel" } },
+        .{ .name = "analyses", .glob = "src/analysis", .contract = "analysis", .linked = "techniques", .imports = .{ "core", "probe", "exec", "kernel", "techniques" } },
+        .{ .name = "circuit_core", .path = "src/root.zig", .imports = .{ "core", "probe", "exec", "kernel", "analyses", "techniques" } },
+        .{ .name = "cases", .glob = "bench", .contract = "case", .linked = "analyses", .imports = .{ "core", "probe", "exec", "kernel", "circuit_core" } },
+
+        // Registries over tests/registry/: two that conform and three that must not compile.
+        .{ .name = "fixture_techniques", .glob = "tests/registry/techniques", .contract = "technique", .imports = .{"core"} },
+        .{ .name = "fixture_analyses", .glob = "tests/registry/analyses", .contract = "analysis", .linked = "fixture_techniques", .imports = .{"core"} },
+        .{ .name = "fixture_technique_missing", .glob = "tests/registry/technique_missing", .contract = "technique", .imports = .{"core"} },
+        .{ .name = "fixture_analysis_wrong", .glob = "tests/registry/analysis_wrong", .contract = "analysis", .linked = "fixture_techniques", .imports = .{"core"} },
+        .{ .name = "fixture_analysis_unlinked", .glob = "tests/registry/analysis_unlinked", .contract = "analysis", .linked = "fixture_techniques", .imports = .{"core"} },
+    },
+
+    // Suites under tests/: each is a test root of its own.
+    .suites = .{
+        .{ .name = "kernels", .path = "tests/kernels.zig", .imports = .{ "core", "exec", "kernel" } },
+        .{ .name = "probe_counts", .path = "tests/probe_counts.zig", .imports = .{ "core", "exec", "probe=probe_on" } },
+        .{ .name = "probe_off", .path = "tests/probe_off.zig", .imports = .{ "core", "probe=probe_off" } },
+        .{ .name = "registry_lists", .path = "tests/registry/lists.zig", .imports = .{ "core", "fixture_techniques", "fixture_analyses" } },
+    },
+
+    // Files that must fail to compile. The case passes only when one error
+    // line ends with `message`.
+    .compile_fail = .{
+        .{
+            .name = "launch_wrong_column",
+            .path = "tests/compile_fail/launch_wrong_column.zig",
+            .imports = .{ "core", "exec", "kernel" },
+            .message = "expected type '*launch.DeviceColumn(.cuda,f64)', found '*launch.DeviceColumn(.cuda,f32)'",
+        },
+        .{
+            .name = "kernel_entry_mismatch",
+            .path = "tests/compile_fail/kernel_entry_mismatch.zig",
+            .imports = .{ "core", "exec" },
+            .message = "kernel 'mismatched': entry parameter 1 is [*]f32, its declaration needs [*]f64",
+        },
+        .{
+            .name = "requirement_unmet",
+            .path = "tests/compile_fail/requirement_unmet.zig",
+            .imports = .{"core"},
+            .message = "pss on tableau: requires R5 (adjoint_solves) R9 (matrix_free), which the combination does not provide",
+        },
+        .{
+            .name = "technique_missing",
+            .path = "tests/compile_fail/registry_entries.zig",
+            .imports = .{"registry_under_test=fixture_technique_missing"},
+            .message = "tests/registry/technique_missing/loop.zig: missing declaration `pub const provides: core.requirements.Set`",
+        },
+        .{
+            .name = "analysis_wrong",
+            .path = "tests/compile_fail/registry_entries.zig",
+            .imports = .{"registry_under_test=fixture_analysis_wrong"},
+            .message = "tests/registry/analysis_wrong/noise.zig: declaration `requires` has type `[]const u8`, expected `pub const requires: core.requirements.Set`",
+        },
+        .{
+            .name = "analysis_unlinked",
+            .path = "tests/compile_fail/registry_entries.zig",
+            .imports = .{"registry_under_test=fixture_analysis_unlinked"},
+            .message = "tests/registry/analysis_unlinked/tran.zig: declaration `default_technique` names `tableau`, which is no file of the linked registry",
+        },
+    },
+}
