@@ -1,0 +1,293 @@
+//! Suite: the spine around the slice. Lanes of a sweep against each run
+//! alone, one worker against several, the result through the output layer
+//! and back, the plan the slice runs under, the technique's declarations
+//! against the collection's matrix, and the slice's known gaps.
+//! Cites: build brief 4.5, 4.8 to 4.10 and build order step 5;
+//! circuit-sim-by-hand `README.md` (the analysis-by-formulation matrix) and
+//! `analyses/*.md` (each analysis's requirement box); RFC 4180 section 2;
+//! ngspice 44 manual section 17.5 (the raw file).
+//!
+//! Contents: tests only.
+
+const std = @import("std");
+const testing = std.testing;
+const Allocator = std.mem.Allocator;
+const core = @import("core");
+const exec = @import("exec");
+const probe = @import("probe");
+const output = @import("output");
+const sched = @import("sched");
+const plan = @import("plan");
+const run = @import("run");
+const op = @import("analyses").Module(.op);
+const technique = @import("techniques").Module(.charge_flux_mna);
+const shared_example = @import("shared_example.zig");
+const Circuit = core.circuit.Circuit;
+
+/// A host with no card: every plan runs on the CPU.
+const machine: plan.machine.Machine = .{ .host = .{ .name = "test host" } };
+
+/// The pins every slice run takes: the dense LU, the only linear solver built.
+const slice_pins: plan.Overrides = .{ .linear = .dense_lu };
+
+/// One row of the collection's matrix for one analysis: the requirement
+/// codes its file's box names that a formulation answers for, and the mark
+/// the matrix gives charge/flux MNA.
+const MatrixRow = struct {
+    analysis: []const u8,
+    requires: []const core.requirements.Code,
+    mark: enum { native, extra_work, impractical },
+};
+
+// ---- private ----
+
+/// Runs `queries` on the reference circuit with `pool` and returns the report.
+fn runQueries(gpa: Allocator, arena: Allocator, pool: *exec.Pool, circuit: *const Circuit, queries: []const core.Query, points: []const op.Params, overrides: plan.Overrides, destination: output.Selection) !run.Report {
+    var ledger: probe.Ledger = try .init(gpa, pool.workerCount(), @intCast(queries.len));
+    defer ledger.deinit(gpa);
+    return run.run(gpa, arena, testing.io, pool, &ledger, .{
+        .circuit = circuit,
+        .queries = queries,
+        .parameters = .{ .op = points },
+        .machine = &machine,
+        .overrides = overrides,
+        .destination = destination,
+    });
+}
+
+/// A sweep of the input source over `count` points from 0.8 V, one query each.
+fn sweep(comptime count: usize) struct { queries: [count]core.Query, points: [count]op.Params } {
+    var value: @TypeOf(sweep(count)) = undefined;
+    for (&value.queries, &value.points, 0..) |*query, *point, index| {
+        query.* = .{ .analysis = run.tagOf("op"), .params = @intCast(index) };
+        // The input source is the circuit's second voltage source (VDD is the first).
+        point.* = .{ .source = .from(1), .volts = 0.8 + 0.07 * @as(f64, @floatFromInt(index)) };
+    }
+    return value;
+}
+
+fn expectSameBits(expected: []const f64, actual: []const f64) !void {
+    try testing.expectEqual(expected.len, actual.len);
+    for (expected, actual) |e, a| try testing.expectEqual(@as(u64, @bitCast(e)), @as(u64, @bitCast(a)));
+}
+
+test "each lane of a sweep equals its own run alone, and one worker equals several, bitwise" {
+    // Oracle: each sweep point run as a batch of one lane at width 1 on one worker; the
+    // sweep as one lane batch at width 4 on one worker and on three, and at width 2,
+    // must reproduce every lane's unknowns and iteration count bit for bit.
+    const gpa = testing.allocator;
+    var circuit = try shared_example.build(gpa, .reference);
+    defer circuit.deinit();
+    const points = comptime sweep(7);
+    var single: exec.Pool = try .init(gpa, testing.io, 1);
+    defer single.deinit(gpa);
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    var alone: [7]core.Result = undefined;
+    var alone_iterations: [7]u16 = undefined;
+    for (&alone, &alone_iterations, 0..) |*result, *iterations, index| {
+        const one = [_]core.Query{.{ .analysis = run.tagOf("op"), .params = @intCast(index) }};
+        var pins = slice_pins;
+        pins.lane_width = .w1;
+        const report = try runQueries(gpa, arena.allocator(), &single, &circuit, &one, &points.points, pins, .{});
+        try testing.expectEqual(sched.Status.complete, report.statuses[0]);
+        result.* = report.results[0];
+        iterations.* = report.iterations[0];
+    }
+    // The sweep reaches the triode region, where Newton takes another path.
+    try testing.expect(alone_iterations[0] != alone_iterations[6] or alone[0].data[2] != alone[6].data[2]);
+    for ([_]u32{ 1, 3 }) |workers| for ([_]exec.Width{ .w4, .w2 }) |width| {
+        var pool: exec.Pool = try .init(gpa, testing.io, workers);
+        defer pool.deinit(gpa);
+        var pins = slice_pins;
+        pins.lane_width = width;
+        const report = try runQueries(gpa, arena.allocator(), &pool, &circuit, &points.queries, &points.points, pins, .{});
+        for (report.results, report.statuses, report.iterations, alone, alone_iterations) |result, status, iterations, want, want_iterations| {
+            try testing.expectEqual(sched.Status.complete, status);
+            try testing.expectEqual(want_iterations, iterations);
+            try expectSameBits(want.data, result.data);
+        }
+    };
+}
+
+test "the result is written as CSV and as a raw file through the output layer and read back" {
+    // Oracle: readers written here from RFC 4180 (CSV) and the ngspice manual section
+    // 17.5 (a raw header, then `Binary:` and native-endian f64), sharing no code with the
+    // writers; the report's own table, field by field and bit for bit.
+    const gpa = testing.allocator;
+    var circuit = try shared_example.build(gpa, .reference);
+    defer circuit.deinit();
+    var pool: exec.Pool = try .init(gpa, testing.io, 1);
+    defer pool.deinit(gpa);
+    var tmp = testing.tmpDir(.{});
+    defer tmp.cleanup();
+    const queries = [_]core.Query{.{ .analysis = run.tagOf("op"), .params = 0 }};
+    const points = [_]op.Params{.{}};
+    for ([_]output.Format{ .csv, .binary }) |format| {
+        var arena: std.heap.ArenaAllocator = .init(gpa);
+        defer arena.deinit();
+        const path = try arena.allocator().print(".zig-cache/tmp/{s}/op", .{tmp.sub_path});
+        const report = try runQueries(gpa, arena.allocator(), &pool, &circuit, &queries, &points, slice_pins, .{ .format = format, .path = path });
+        const result = report.results[0];
+        try testing.expectEqual(@as(usize, 8), result.varnames.len);
+        const bytes = try tmp.dir.readFileAlloc(testing.io, "op", gpa, .unlimited);
+        defer gpa.free(bytes);
+        var names: [8][]const u8 = undefined;
+        var values: [8]f64 = undefined;
+        switch (format) {
+            .csv => {
+                var lines = std.mem.splitScalar(u8, bytes, '\n');
+                var header = std.mem.splitScalar(u8, lines.next().?, ',');
+                for (&names) |*name| name.* = header.next().?;
+                try testing.expectEqual(@as(?[]const u8, null), header.next());
+                var row = std.mem.splitScalar(u8, lines.next().?, ',');
+                for (&values) |*value| value.* = try std.fmt.parseFloat(f64, row.next().?);
+                try testing.expectEqualStrings("", lines.next().?);
+            },
+            .binary => {
+                const marker = "Binary:\n";
+                const body = std.mem.indexOf(u8, bytes, marker).? + marker.len;
+                try testing.expect(std.mem.indexOf(u8, bytes, "Plotname: Operating Point\n") != null);
+                try testing.expect(std.mem.indexOf(u8, bytes, "No. Variables: 8\nNo. Points: 1\n") != null);
+                var lines = std.mem.splitScalar(u8, bytes[std.mem.indexOf(u8, bytes, "Variables:\n").? + "Variables:\n".len .. body], '\n');
+                for (&names, 0..) |*name, index| {
+                    var fields = std.mem.tokenizeScalar(u8, lines.next().?, '\t');
+                    try testing.expectEqual(index, try std.fmt.parseInt(usize, fields.next().?, 10));
+                    name.* = fields.next().?;
+                    const kind = fields.next().?;
+                    try testing.expectEqualStrings(if (name.*[0] == 'v') "voltage" else "current", kind);
+                }
+                try testing.expectEqual(body + 8 * @sizeOf(f64), bytes.len);
+                for (&values, 0..) |*value, index| value.* = @bitCast(std.mem.readInt(u64, bytes[body + 8 * index ..][0..8], .native));
+            },
+            else => unreachable,
+        }
+        for (result.varnames, names) |want, got| try testing.expectEqualStrings(want, got);
+        try expectSameBits(result.data, &values);
+    }
+}
+
+test "the plan printed for the slice names technique, solvers, backend, lane width and threads, each with a reason" {
+    // Oracle: the lines written by hand from the plan's rules: charge/flux MNA and
+    // Newton are the only registered ones; dense LU is the caller's pin, rounding class;
+    // a host with no card evaluates and factors on the CPU; no measured row sets the
+    // width or the threads, so the build's defaults stand.
+    const gpa = testing.allocator;
+    var circuit = try shared_example.build(gpa, .reference);
+    defer circuit.deinit();
+    var pool: exec.Pool = try .init(gpa, testing.io, 1);
+    defer pool.deinit(gpa);
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const report = try runQueries(gpa, arena.allocator(), &pool, &circuit, &.{.{ .analysis = run.tagOf("op"), .params = 0 }}, &.{.{}}, slice_pins, .{});
+    var buffer: [4096]u8 = undefined;
+    var writer: std.Io.Writer = .fixed(&buffer);
+    try report.plans[0].print(&writer);
+    const text = writer.buffered();
+    const expected_lines = [_][]const u8{
+        "technique      charge_flux_mna              exact      the reference path\n",
+        "nonlinear      newton_limiting              exact      the reference path\n",
+        "linear         dense_lu                     rounding   pinned by the caller\n",
+        "initialiser    continuation                 exact      the alternative has not met its oracle\n",
+        "evaluate       cpu                          exact      the machine file lists no card\n",
+        "factor         cpu                          exact      the machine file lists no card\n",
+        "threads        1                            exact      no measured row; the build's default\n",
+    };
+    for (expected_lines) |line| {
+        if (std.mem.indexOf(u8, text, line) == null) {
+            std.debug.print("missing line:\n{s}in plan:\n{s}", .{ line, text });
+            return error.TestExpectedEqual;
+        }
+    }
+    const width_line = try std.fmt.bufPrint(buffer[text.len..], "lane_width     {t}", .{exec.width_suggested});
+    try testing.expect(std.mem.indexOf(u8, text, width_line) != null);
+    try testing.expect(std.mem.indexOf(u8, text, "no measured row; the build's default\n") != null);
+}
+
+test "charge/flux MNA provides what every analysis the matrix marks native needs from a formulation" {
+    // Oracle: the collection's README matrix, column f/q MNA, typed here as data with
+    // each analysis's requirement box (analyses/01 to 13), kept to the codes a
+    // formulation answers for (R1, R2, R4, R10, R11; R3 and R7 are the devices', R5, R6,
+    // R8 and R9 the solvers'). Real-time audio (X) and ideal switches (E) are marked for
+    // reasons outside the R-code vocabulary (fixed-step DK matrices, smoothing), so no
+    // declaration can reproduce them; they must at least not be native.
+    const rows = [_]MatrixRow{
+        .{ .analysis = "DC operating point", .requires = &.{.analytic_jacobians}, .mark = .native },
+        .{ .analysis = "Transient", .requires = &.{ .fq_split, .analytic_jacobians, .index_one }, .mark = .native },
+        .{ .analysis = "AC, .TF", .requires = &.{ .fq_split, .analytic_jacobians, .ports }, .mark = .native },
+        .{ .analysis = "Pole-zero", .requires = &.{ .fq_split, .analytic_jacobians }, .mark = .native },
+        .{ .analysis = "Noise", .requires = &.{ .fq_split, .analytic_jacobians }, .mark = .native },
+        .{ .analysis = "Sensitivity", .requires = &.{.analytic_jacobians}, .mark = .native },
+        .{ .analysis = "Loop gain", .requires = &.{ .fq_split, .analytic_jacobians }, .mark = .native },
+        .{ .analysis = "Volterra distortion", .requires = &.{.analytic_jacobians}, .mark = .native },
+        .{ .analysis = "Harmonic balance", .requires = &.{ .fq_split, .analytic_jacobians }, .mark = .native },
+        .{ .analysis = "Shooting PSS", .requires = &.{ .fq_split, .analytic_jacobians, .index_one }, .mark = .native },
+        .{ .analysis = "PAC, PNOISE", .requires = &.{ .fq_split, .analytic_jacobians }, .mark = .native },
+        .{ .analysis = "MPDE / envelope", .requires = &.{ .fq_split, .analytic_jacobians }, .mark = .native },
+        .{ .analysis = "Monte Carlo", .requires = &.{}, .mark = .native },
+        .{ .analysis = "Intrusive PCE", .requires = &.{.analytic_jacobians}, .mark = .native },
+        .{ .analysis = "MOR (projection)", .requires = &.{ .fq_split, .analytic_jacobians, .ports }, .mark = .native },
+    };
+    const outside = [_]MatrixRow{
+        .{ .analysis = "Real-time audio", .requires = &.{}, .mark = .impractical },
+        .{ .analysis = "Ideal switches", .requires = &.{}, .mark = .extra_work },
+    };
+    const formulation_scope: core.requirements.Set = .initMany(&.{ .fq_split, .analytic_jacobians, .index_one, .partitioning, .ports });
+    try testing.expect(technique.provides.subsetOf(formulation_scope));
+    for (rows) |row| {
+        const required: core.requirements.Set = .initMany(row.requires);
+        const native = core.requirements.missing(required, technique.provides).count() == 0;
+        try testing.expectEqual(row.mark == .native, native);
+    }
+    for (outside) |row| try testing.expect(row.mark != .native);
+    // Each declared code is needed by some native row: nothing is claimed for nothing.
+    var used: core.requirements.Set = .empty;
+    for (rows) |row| used.setUnion(.initMany(row.requires));
+    try testing.expect(technique.provides.subsetOf(used));
+}
+
+test "known gap: the planner's own linear solver, sparse LU with replay, is not built" {
+    // Oracle: the spine's refusal. Without a pin the planner picks the reference path,
+    // sparse LU (ESpice main src/solver/sparse_lu.zig, lu_replay.zig), which is not
+    // ported; the batch must be refused, not run on another solver. When the port lands,
+    // the run completes and this test fails until its marker is removed.
+    const gpa = testing.allocator;
+    var circuit = try shared_example.build(gpa, .reference);
+    defer circuit.deinit();
+    var pool: exec.Pool = try .init(gpa, testing.io, 1);
+    defer pool.deinit(gpa);
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const report = try runQueries(gpa, arena.allocator(), &pool, &circuit, &.{.{ .analysis = run.tagOf("op"), .params = 0 }}, &.{.{}}, .{}, .{});
+    try testing.expectEqual(plan.Linear.sparse_lu, report.plans[0].what.linear);
+    try testing.expectEqual(sched.Status.failed, report.statuses[0]);
+    try testing.expectEqual(run.Refusal{ .not_built = .sparse_lu }, report.refusals[0].?);
+}
+
+test "known gap: a lane that plain Newton does not settle within itl1 does not climb the continuation ladder" {
+    // Oracle: the plan's own initialiser, continuation (gmin then source stepping, ngspice
+    // cktop.c), whose rungs each get itl2 iterations of their own. With itl1 at 4 plain
+    // Newton from zero cannot settle the shared example (it takes 8 to 11), and nothing
+    // climbs after it: the lane fails. When the ladder lands, the lane completes and this
+    // test fails until its marker is removed.
+    const gpa = testing.allocator;
+    var circuit = try shared_example.build(gpa, .reference);
+    defer circuit.deinit();
+    var pool: exec.Pool = try .init(gpa, testing.io, 1);
+    defer pool.deinit(gpa);
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    var ledger: probe.Ledger = try .init(gpa, 1, 1);
+    defer ledger.deinit(gpa);
+    const report = try run.run(gpa, arena.allocator(), testing.io, &pool, &ledger, .{
+        .circuit = &circuit,
+        .queries = &.{.{ .analysis = run.tagOf("op"), .params = 0 }},
+        .parameters = .{ .op = &.{.{}} },
+        .accuracy = .{ .itl1 = 4 },
+        .machine = &machine,
+        .overrides = slice_pins,
+    });
+    try testing.expectEqual(plan.Initialiser.continuation, report.plans[0].what.initialiser);
+    try testing.expectEqual(sched.Status.failed, report.statuses[0]);
+    try testing.expectEqual(@as(u16, 4), report.iterations[0]);
+}

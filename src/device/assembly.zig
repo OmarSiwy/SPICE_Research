@@ -7,11 +7,18 @@
 //! reads) lives as long as the topology; the stage (the gathered columns,
 //! the per-lane instance fields and the staged cells) as long as one lane
 //! batch. Dispatch on the device kind is one switch per batch.
+//! For a Newton iteration, `linearize` evaluates the batches of one value
+//! plane, and a batch whose model declares `limit` is evaluated at its
+//! unknowns limited against the point it was last evaluated at, with its
+//! currents carried back to the iterate along its own Jacobian
+//! (`kernel.limit`); the limited point is kept in the stage for the next
+//! iteration.
 //! Root of the `assembly` module: imports `core`, `probe`, `exec`, `device`
 //! and `kernel`. It sits above `kernel`, which is why it is not part of
 //! the `device` module beside it.
 //! Cites: build brief 4.2, 4.3 and 4.11; docs/ARCHITECTURE.md section 3
-//! (stages 7 and 8).
+//! (stages 7 and 8); ngspice `niiter.c` (limiting inside the load) through
+//! the `spice-engine` skill's NUMERICS.md.
 //!
 //! Contents:
 //! - `pub const Mode`: `linearize` or `residual`, from the contract.
@@ -26,6 +33,9 @@
 //!     - `pub fn deinit(stage: *Stage, gpa: Allocator) void`
 //!     - `pub fn field(stage: Stage, offsets: Offsets, index: u8) []f64`
 //! - `pub fn evaluate(mode: Mode, circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, pool: *exec.Pool, width: exec.Width, site: Site) void`
+//! - `pub fn seedLimits(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, pool: *exec.Pool) void`
+//! - `pub fn linearize(plane: ValuePlane, circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, pool: *exec.Pool, width: exec.Width, site: Site) void`
+//! - `pub fn limitedLanes(circuit: *const Circuit, layout: Layout, stage: Stage, limited: []bool) void`
 //! - `pub fn assemble(map: PullMap, stage: Stage, plane: []f64, pool: *exec.Pool, width: exec.Width, site: Site) void`
 
 const std = @import("std");
@@ -41,6 +51,7 @@ const contract = device.contract;
 const Circuit = core.circuit.Circuit;
 const Batch = core.circuit.Batch;
 const BatchId = core.circuit.BatchId;
+const ValuePlane = core.circuit.ValuePlane;
 const PullMap = staging.PullMap;
 
 /// `linearize` or `residual`: which planes an evaluation fills.
@@ -150,6 +161,12 @@ pub const Stage = struct {
     fields: []f64,
     /// The staged outputs: what the evaluation kernels write and the pull maps read.
     cells: []f64,
+    /// The unknowns each limiting batch was last evaluated at by
+    /// `linearize`: the previous point its next `limit` reads. Laid out as
+    /// `unknowns`; the columns of a batch that does not limit are never
+    /// touched (ponytail: one offset serves both planes; size it per
+    /// limiting batch if a large model set makes it matter).
+    limited: []f64,
 
     /// Allocates the planes for `lane_count` lanes and copies every
     /// instance field of `circuit` to every lane. Caller owns the stage and
@@ -164,11 +181,13 @@ pub const Stage = struct {
         errdefer gpa.free(fields);
         const cells = try gpa.alloc(f64, @as(usize, layout.cell_count) * lane_count);
         errdefer gpa.free(cells);
+        const limited = try gpa.alloc(f64, unknowns.len);
+        errdefer gpa.free(limited);
         for (circuit.batches, layout.offsets) |batch, row| {
             const lanes = fields[@as(usize, row.first_field) * lane_count ..][0 .. batch.values.len * lane_count];
             for (batch.values, 0..) |value, entry| @memset(lanes[entry * lane_count ..][0..lane_count], value);
         }
-        return .{ .lane_count = lane_count, .unknowns = unknowns, .fields = fields, .cells = cells };
+        return .{ .lane_count = lane_count, .unknowns = unknowns, .fields = fields, .cells = cells, .limited = limited };
     }
 
     /// Frees the planes with the `gpa` they were allocated from.
@@ -176,6 +195,7 @@ pub const Stage = struct {
         gpa.free(stage.unknowns);
         gpa.free(stage.fields);
         gpa.free(stage.cells);
+        gpa.free(stage.limited);
         stage.* = undefined;
     }
 
@@ -222,6 +242,74 @@ pub fn evaluate(
     }
 }
 
+/// Makes `x` the previous point of every limiting batch, so that the first
+/// `linearize` of a Newton solve evaluates each at its own unknowns. Call
+/// it once before the first iteration. Allocates nothing.
+/// Asserts the size of `x`.
+pub fn seedLimits(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, pool: *exec.Pool) void {
+    assert(x.len == @as(usize, layout.entry_count) * stage.lane_count);
+    for (circuit.batches, layout.offsets) |batch, offsets| switch (device.kindOf(batch)) {
+        inline else => |kind| if (comptime contract.declares(device.Device(kind), .limit)) {
+            _ = gather(contract.unknownCount(device.Device(kind)), stage.limited, offsets, layout, stage.lane_count, x, pool);
+        },
+    };
+}
+
+/// Evaluates, for one Newton iteration at the unknowns `x`, every batch of
+/// `circuit` that stamps `plane`, in `linearize`. A batch whose model
+/// declares `limit` is evaluated at the point its `limit` hook gives from
+/// `x` and from its previous point in `stage.limited`, and its staged `f`
+/// is then carried back to `x` along its staged `g`; `stage.limited` keeps
+/// that point for the next iteration. Every other batch is evaluated as
+/// `evaluate` evaluates it. Opens one `evaluate` region per batch, with the
+/// batch's instances times lanes as items; the limiting kernels run inside
+/// it. The staged bytes do not depend on the worker count, nor on `width`.
+/// Allocates nothing.
+/// Asserts the size of `x` and that its ground entry is zero in every lane.
+pub fn linearize(
+    plane: ValuePlane,
+    circuit: *const Circuit,
+    layout: Layout,
+    stage: *Stage,
+    x: []const f64,
+    pool: *exec.Pool,
+    width: exec.Width,
+    site: Site,
+) void {
+    const lane_count = stage.lane_count;
+    assert(x.len == @as(usize, layout.entry_count) * lane_count);
+    for (x[x.len - lane_count ..]) |ground| assert(ground == 0);
+    for (circuit.batches, layout.offsets) |batch, offsets| {
+        if (batch.plane != plane) continue;
+        const scope = probe.begin(site.io);
+        switch (device.kindOf(batch)) {
+            inline else => |kind| linearizeBatch(kind, batch, offsets, layout, stage, x, pool, width),
+        }
+        const items = @as(u64, batch.instance_count) * lane_count;
+        probe.end(scope, site.io, site.ledger, site.worker, site.query, .evaluate, items);
+    }
+}
+
+/// Writes into `limited` whether each lane had some instance evaluated away
+/// from its iterate by the last `linearize`: the lanes a limit hook
+/// changed, and the lanes whose iterate is NaN. A Newton step on such a
+/// lane is not accepted. Allocates nothing.
+/// Asserts that `limited` holds one flag per lane.
+pub fn limitedLanes(circuit: *const Circuit, layout: Layout, stage: Stage, limited: []bool) void {
+    const lane_count = stage.lane_count;
+    assert(limited.len == lane_count);
+    @memset(limited, false);
+    for (circuit.batches, layout.offsets) |batch, offsets| switch (device.kindOf(batch)) {
+        inline else => |kind| if (comptime contract.declares(device.Device(kind), .limit)) {
+            const first = @as(usize, offsets.first_unknown) * lane_count;
+            const len = @as(usize, contract.unknownCount(device.Device(kind))) * offsets.instance_count * lane_count;
+            for (stage.unknowns[first..][0..len], stage.limited[first..][0..len], 0..) |iterate, point, index| {
+                limited[index % lane_count] = limited[index % lane_count] or iterate != point;
+            }
+        },
+    };
+}
+
 /// Pulls one destination plane out of the staged cells: every slot of
 /// `map` becomes the signed sum of its terms, in term order. Opens one
 /// `assemble` region with the slots times lanes as items, as `evaluate`
@@ -262,27 +350,111 @@ fn evaluateBatch(
     width: exec.Width,
 ) void {
     const D = device.Device(kind);
-    const K = kernel.evaluate.Evaluate(D, mode);
-    const unknown_count = contract.unknownCount(D);
+    assert(batch.instance_count == offsets.instance_count);
+    assert(batch.terminal_count + batch.internal_count == contract.unknownCount(D));
+    const columns = gather(contract.unknownCount(D), stage.unknowns, offsets, layout, stage.lane_count, x, pool);
+    runEvaluation(kind, mode, batch, offsets, stage, columns, pool, width);
+}
+
+/// `evaluateBatch` in `linearize` for a Newton iteration: a model that
+/// declares `limit` is limited, evaluated at its point and shifted back.
+fn linearizeBatch(
+    comptime kind: device.Kind,
+    batch: Batch,
+    offsets: Offsets,
+    layout: Layout,
+    stage: *Stage,
+    x: []const f64,
+    pool: *exec.Pool,
+    width: exec.Width,
+) void {
+    const D = device.Device(kind);
+    if (comptime !contract.declares(D, .limit)) return evaluateBatch(kind, .linearize, batch, offsets, layout, stage, x, pool, width);
+    const n = contract.unknownCount(D);
     const lane_count = stage.lane_count;
     const count = offsets.instance_count;
     assert(batch.instance_count == count);
-    assert(batch.terminal_count + batch.internal_count == unknown_count);
+    const iterate = gather(n, stage.unknowns, offsets, layout, lane_count, x, pool);
+    const point = columnsOf(n, stage.limited, offsets, lane_count);
 
-    var args: exec.HostArgs(K) = undefined;
+    const Limit = kernel.limit.Limit(D);
+    var limit: exec.HostArgs(Limit) = undefined;
+    limit.inputs[0..n].* = iterate;
+    limit.inputs[n..][0..n].* = point;
+    inline for (2 * n..Limit.input_count) |input| limit.inputs[input] = stage.field(offsets, @intCast(input - 2 * n));
+    limit.outputs = point;
+    limit.params = device.modelOf(kind, batch);
+    exec.map(Limit, pool, width, limit);
+
+    runEvaluation(kind, .linearize, batch, offsets, stage, point, pool, width);
+
+    const Shift = kernel.limit.Shift(D);
+    var shift: exec.HostArgs(Shift) = undefined;
+    shift.inputs[0..n].* = iterate;
+    shift.inputs[n..][0..n].* = point;
+    inline for (2 * n..Shift.input_count) |input| {
+        shift.inputs[input] = staging.column(f64, stage.cells, offsets.first_cell, count, input - 2 * n, lane_count);
+    }
+    inline for (&shift.outputs, 0..) |*column, output| {
+        column.* = staging.column(f64, stage.cells, offsets.first_cell, count, output, lane_count);
+    }
+    shift.params = .{};
+    exec.map(Shift, pool, width, shift);
+}
+
+/// Gathers the `n` unknowns of the batch at `offsets` from `x` into their
+/// columns of `plane` (`stage.unknowns` or `stage.limited`), and returns the columns.
+fn gather(
+    comptime n: comptime_int,
+    plane: []f64,
+    offsets: Offsets,
+    layout: Layout,
+    lane_count: u32,
+    x: []const f64,
+    pool: *exec.Pool,
+) [n][]f64 {
+    const columns = columnsOf(n, plane, offsets, lane_count);
+    const count = offsets.instance_count;
     // ponytail: one pool run per unknown column. Gather a batch's columns in
     // one run when the bench's schedule region shows the wake-ups.
-    inline for (0..unknown_count) |unknown| {
+    inline for (columns, 0..) |column, unknown| {
         const first = offsets.first_unknown + unknown * count;
-        const column = stage.unknowns[@as(usize, first) * lane_count ..][0 .. @as(usize, count) * lane_count];
         kernel.gather.run(pool, x, lane_count, layout.entries[first..][0..count], column);
-        args.inputs[unknown] = column;
     }
+    return columns;
+}
+
+/// The `n` unknown columns of the batch at `offsets` in `plane`.
+fn columnsOf(comptime n: comptime_int, plane: []f64, offsets: Offsets, lane_count: u32) [n][]f64 {
+    const count = offsets.instance_count;
+    var columns: [n][]f64 = undefined;
+    inline for (&columns, 0..) |*column, unknown| {
+        const first = offsets.first_unknown + unknown * count;
+        column.* = plane[@as(usize, first) * lane_count ..][0 .. @as(usize, count) * lane_count];
+    }
+    return columns;
+}
+
+/// Runs the evaluation kernel of one batch on the unknown columns `columns`.
+fn runEvaluation(
+    comptime kind: device.Kind,
+    comptime mode: Mode,
+    batch: Batch,
+    offsets: Offsets,
+    stage: *Stage,
+    columns: [contract.unknownCount(device.Device(kind))][]f64,
+    pool: *exec.Pool,
+    width: exec.Width,
+) void {
+    const K = kernel.evaluate.Evaluate(device.Device(kind), mode);
+    const unknown_count = columns.len;
+    var args: exec.HostArgs(K) = undefined;
+    inline for (columns, 0..) |column, unknown| args.inputs[unknown] = column;
     inline for (unknown_count..K.input_count) |input| {
         args.inputs[input] = stage.field(offsets, @intCast(input - unknown_count));
     }
     inline for (&args.outputs, 0..) |*column, output| {
-        column.* = staging.column(f64, stage.cells, offsets.first_cell, count, output, lane_count);
+        column.* = staging.column(f64, stage.cells, offsets.first_cell, offsets.instance_count, output, stage.lane_count);
     }
     args.params = device.modelOf(kind, batch);
     exec.map(K, pool, width, args);

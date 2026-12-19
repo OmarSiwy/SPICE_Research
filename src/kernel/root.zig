@@ -1,7 +1,8 @@
 //! The `kernel` module: element functions generic over the lane family, each
 //! with its width-1 GPU entry. This root is compiled once for the host and
-//! once per GPU target; on a GPU target the block below exports every entry.
-//! Imports `core`, `exec` and `device`. Re-exports only.
+//! once per GPU target; on a GPU target the block below exports every entry,
+//! the solvers' lane kernels (`solver`) included. Imports `core`, `exec`,
+//! `device` and `solver`. Re-exports only.
 //! Cites: build brief 4.1 and 4.3; docs/ARCHITECTURE.md section 6.1.
 //!
 //! Contents:
@@ -9,8 +10,13 @@
 //! - `pub const evaluate`: the batched evaluation kernel of a device, `Evaluate(D, mode)`.
 //! - `pub const gather`: an unknown plane to one column per device unknown.
 //! - `pub const reduce`: the pull-style, fixed-order slot reduce.
+//! - `pub const limit`: junction limiting, `Limit(D)` and `Shift(D)`.
+//! - `pub const sum`: element sums of two or three planes.
+//! - the solvers' entries, each a `pub const name` and `pub const entry` for `exportKernel`:
+//!   `lu_factor`, `lu_solve`, `apply_matrix`, `newton_update`.
 
 const device = @import("exec").device;
+const solver = @import("solver");
 
 /// The sample kernel: a junction-shaped exponential, two columns in, one out.
 pub const exponential = @import("exponential.zig");
@@ -20,6 +26,30 @@ pub const evaluate = @import("evaluate/root.zig");
 pub const gather = @import("gather.zig");
 /// The slot reduce: staged cells and a pull map in, one summed plane out.
 pub const reduce = @import("reduce.zig");
+/// Junction limiting: the point a device is evaluated at, and its currents carried back to the iterate.
+pub const limit = @import("limit.zig");
+/// Element sums: what joins a system's value planes.
+pub const sum = @import("sum.zig");
+
+/// The solvers' GPU entries, each as the name and entry `exportKernel` reads.
+const solver_entries = [_]type{
+    struct {
+        pub const name = "lu_factor";
+        pub const entry = solver.linear.dense_lu.lu_factor;
+    },
+    struct {
+        pub const name = "lu_solve";
+        pub const entry = solver.linear.dense_lu.lu_solve;
+    },
+    struct {
+        pub const name = "apply_matrix";
+        pub const entry = solver.linear.apply_matrix;
+    },
+    struct {
+        pub const name = "newton_update";
+        pub const entry = solver.nonlinear.newton.newton_update;
+    },
+};
 
 comptime {
     device.exportKernel(exponential);
@@ -30,6 +60,9 @@ comptime {
         for (evaluate.kernels) |K| device.exportKernel(K);
         device.exportKernel(gather);
         device.exportKernel(reduce);
+        for (limit.kernels) |K| device.exportKernel(K);
+        for (sum.kernels) |K| device.exportKernel(K);
+        for (solver_entries) |K| device.exportKernel(K);
     }
 }
 
@@ -39,4 +72,6 @@ test {
     _ = evaluate;
     _ = gather;
     _ = reduce;
+    _ = limit;
+    _ = sum;
 }

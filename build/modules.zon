@@ -18,19 +18,21 @@
         .{ .name = "probe_off", .path = "src/probe/root.zig", .imports = .{ "core", "probe_options=probe_options_off" }, .tested = false },
         // Gompute loads the GPU drivers with dlopen, so `exec` links libc.
         .{ .name = "exec", .path = "src/exec/root.zig", .imports = .{ "core", "gompute" }, .link_libc = true },
+        // The solvers by purpose. Above `kernel`, whose root exports their GPU entries.
+        .{ .name = "solver", .path = "src/solver/root.zig", .imports = .{ "core", "exec" } },
         // What a device is, and the hand-written models. Above `kernel`, whose root exports their GPU entries.
         .{ .name = "device", .path = "src/device/root.zig", .imports = .{ "core", "exec" } },
-        .{ .name = "kernel", .path = "src/kernel/root.zig", .imports = .{ "core", "exec", "device" } },
+        .{ .name = "kernel", .path = "src/kernel/root.zig", .imports = .{ "core", "exec", "device", "solver" } },
         // The device stage of the spine: where the device kernels are driven and their regions open.
         .{ .name = "assembly", .path = "src/device/assembly.zig", .imports = .{ "core", "probe", "exec", "device", "kernel" } },
         .{ .name = "assembly_on", .path = "src/device/assembly.zig", .imports = .{ "core", "probe=probe_on", "exec", "device", "kernel" }, .tested = false },
-        .{ .name = "registry", .path = "src/registry/root.zig", .imports = .{ "core", "probe" } },
+        .{ .name = "registry", .path = "src/registry/root.zig", .imports = .{ "core", "probe", "exec", "assembly" } },
         // ESpice's output layer, copied unchanged (docs/OUTPUT.md). One `measure`
         // test checks its digits against C's snprintf, so `measure` links libc.
         .{ .name = "measure", .path = "src/output/measure/root.zig", .imports = .{"core"}, .link_libc = true },
         .{ .name = "output", .path = "src/output/root.zig", .imports = .{ "core", "measure" } },
-        .{ .name = "techniques", .glob = "src/technique", .contract = "technique", .imports = .{ "core", "probe", "exec", "device", "kernel", "assembly" } },
-        .{ .name = "analyses", .glob = "src/analysis", .contract = "analysis", .linked = "techniques", .imports = .{ "core", "probe", "exec", "device", "kernel", "assembly", "techniques" } },
+        .{ .name = "techniques", .glob = "src/technique", .contract = "technique", .imports = .{ "core", "probe", "exec", "solver", "device", "kernel", "assembly" } },
+        .{ .name = "analyses", .glob = "src/analysis", .contract = "analysis", .linked = "techniques", .imports = .{ "core", "probe", "exec", "solver", "device", "kernel", "assembly", "registry", "techniques" } },
         .{ .name = "circuit_core", .path = "src/root.zig", .imports = .{ "core", "probe", "exec", "kernel", "analyses", "techniques" } },
         .{ .name = "cases", .glob = "bench", .contract = "case", .linked = "analyses", .imports = .{ "core", "probe", "exec", "kernel", "circuit_core" } },
 
@@ -38,13 +40,16 @@
         // out; neither imports a registry.
         .{ .name = "sched", .path = "src/sched/root.zig", .imports = .{ "core", "exec" } },
         .{ .name = "plan", .path = "src/plan/root.zig", .imports = .{ "core", "probe", "exec" } },
+        // The spine of a session: below every module it drives.
+        .{ .name = "run", .path = "src/run/root.zig", .imports = .{ "core", "probe", "exec", "solver", "device", "assembly", "registry", "output", "techniques", "analyses", "sched", "plan" } },
 
         // Registries over tests/registry/: two that conform and three that must not compile.
-        .{ .name = "fixture_techniques", .glob = "tests/registry/techniques", .contract = "technique", .imports = .{"core"} },
-        .{ .name = "fixture_analyses", .glob = "tests/registry/analyses", .contract = "analysis", .linked = "fixture_techniques", .imports = .{"core"} },
-        .{ .name = "fixture_technique_missing", .glob = "tests/registry/technique_missing", .contract = "technique", .imports = .{"core"} },
-        .{ .name = "fixture_analysis_wrong", .glob = "tests/registry/analysis_wrong", .contract = "analysis", .linked = "fixture_techniques", .imports = .{"core"} },
-        .{ .name = "fixture_analysis_unlinked", .glob = "tests/registry/analysis_unlinked", .contract = "analysis", .linked = "fixture_techniques", .imports = .{"core"} },
+        .{ .name = "fixture_techniques", .glob = "tests/registry/techniques", .contract = "technique", .imports = .{ "core", "exec", "assembly" } },
+        .{ .name = "fixture_analyses", .glob = "tests/registry/analyses", .contract = "analysis", .linked = "fixture_techniques", .imports = .{ "core", "registry" } },
+        .{ .name = "fixture_technique_missing", .glob = "tests/registry/technique_missing", .contract = "technique", .imports = .{ "core", "exec", "assembly" } },
+        .{ .name = "fixture_analysis_wrong", .glob = "tests/registry/analysis_wrong", .contract = "analysis", .linked = "fixture_techniques", .imports = .{ "core", "registry" } },
+        .{ .name = "fixture_analysis_signature", .glob = "tests/registry/analysis_signature", .contract = "analysis", .linked = "fixture_techniques", .imports = .{ "core", "registry" } },
+        .{ .name = "fixture_analysis_unlinked", .glob = "tests/registry/analysis_unlinked", .contract = "analysis", .linked = "fixture_techniques", .imports = .{ "core", "registry" } },
     },
 
     // The program `zig build bench` runs. It may import any module above.
@@ -61,6 +66,8 @@
         .{ .name = "output_round_trip", .path = "tests/output_round_trip.zig", .imports = .{ "core", "output" } },
         .{ .name = "schedule", .path = "tests/schedule.zig", .imports = .{ "core", "exec", "sched" } },
         .{ .name = "placement", .path = "tests/placement/root.zig", .imports = .{ "exec", "plan" } },
+        .{ .name = "spine", .path = "tests/spine.zig", .imports = .{ "core", "exec", "probe", "device", "output", "sched", "plan", "techniques", "analyses", "run" } },
+        .{ .name = "slice", .path = "tests/slice.zig", .imports = .{ "core", "exec", "probe", "device", "solver", "assembly", "plan", "techniques", "analyses", "run" } },
     },
 
     // Files that must fail to compile. The case passes only when one error
@@ -95,6 +102,12 @@
             .path = "tests/compile_fail/registry_entries.zig",
             .imports = .{"registry_under_test=fixture_analysis_wrong"},
             .message = "tests/registry/analysis_wrong/noise.zig: declaration `requires` has type `[]const u8`, expected `pub const requires: core.requirements.Set`",
+        },
+        .{
+            .name = "analysis_signature",
+            .path = "tests/compile_fail/registry_entries.zig",
+            .imports = .{"registry_under_test=fixture_analysis_signature"},
+            .message = "tests/registry/analysis_signature/dc.zig: declaration `depends` has type `fn () analysis.Prerequisites`, expected `pub fn depends(params: Params) registry.analysis.Prerequisites`",
         },
         .{
             .name = "analysis_unlinked",

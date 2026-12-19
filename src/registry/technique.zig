@@ -9,16 +9,38 @@
 //! - `pub fn entry(comptime M: type, comptime path: []const u8, comptime Linked: type) Entry(Linked)`
 
 const std = @import("std");
+const Allocator = std.mem.Allocator;
 const core = @import("core");
+const exec = @import("exec");
+const assembly = @import("assembly");
 const conform = @import("conform.zig");
 
-/// The declarations every technique file has. A function is checked for
-/// presence and kind; its signature is fixed by its caller in the spine.
+/// The declarations every technique file has: its system of one topology,
+/// the values of one lane batch on it, and the three stages an analysis
+/// calls, each of a type fixed here from the file's own `System` and
+/// `Planes` and the device stage's types.
 pub const required = [_]conform.Required{
     .{ .name = "name", .signature = "pub const name: []const u8", .shape = .text },
     .{ .name = "provides", .signature = "pub const provides: core.requirements.Set", .shape = .{ .exactly = core.requirements.Set } },
-    .{ .name = "unknowns", .signature = "pub fn unknowns", .shape = .function },
-    .{ .name = "assemble", .signature = "pub fn assemble", .shape = .function },
+    .{ .name = "System", .signature = "pub const System: type", .shape = .type_declaration },
+    .{ .name = "Planes", .signature = "pub const Planes: type", .shape = .type_declaration },
+    .{
+        .name = "unknowns",
+        .signature = "pub fn unknowns(gpa: Allocator, circuit: *const core.circuit.Circuit, layout: assembly.Layout) Allocator.Error!System",
+        .shape = .{ .signature = Unknowns },
+    },
+    .{
+        .name = "stampLinear",
+        .signature = "pub fn stampLinear(system: *const System, circuit: *const core.circuit.Circuit, stage: assembly.Stage, " ++
+            "planes: *Planes, volts: []const f64, pool: *exec.Pool, width: exec.Width, site: assembly.Site) void",
+        .shape = .{ .signature = StampLinear },
+    },
+    .{
+        .name = "assemble",
+        .signature = "pub fn assemble(system: *const System, stage: assembly.Stage, planes: *Planes, x: []const f64, " ++
+            "pool: *exec.Pool, width: exec.Width, site: assembly.Site) void",
+        .shape = .{ .signature = Assemble },
+    },
 };
 
 /// The registry's row of one technique. `Linked` is unused: a technique
@@ -37,4 +59,21 @@ pub fn Entry(comptime Linked: type) type {
 pub fn entry(comptime M: type, comptime path: []const u8, comptime Linked: type) Entry(Linked) {
     comptime conform.conform(M, path, &required, Linked);
     return .{ .name = M.name, .provides = M.provides };
+}
+
+// ---- private ----
+
+/// The type of `unknowns`: the system of one topology, built from the circuit and its device layout.
+fn Unknowns(comptime M: type) type {
+    return fn (gpa: Allocator, circuit: *const core.circuit.Circuit, layout: assembly.Layout) Allocator.Error!M.System;
+}
+
+/// The type of `stampLinear`: the step-size planes of one lane batch.
+fn StampLinear(comptime M: type) type {
+    return fn (system: *const M.System, circuit: *const core.circuit.Circuit, stage: assembly.Stage, planes: *M.Planes, volts: []const f64, pool: *exec.Pool, width: exec.Width, site: assembly.Site) void;
+}
+
+/// The type of `assemble`: the Newton system at an iterate.
+fn Assemble(comptime M: type) type {
+    return fn (system: *const M.System, stage: assembly.Stage, planes: *M.Planes, x: []const f64, pool: *exec.Pool, width: exec.Width, site: assembly.Site) void;
 }

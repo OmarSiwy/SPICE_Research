@@ -1,6 +1,7 @@
 //! The `registry` module: the contracts of the three globbed directories.
 //! `build.zig` generates one module per directory whose every line calls
-//! `<contract>.entry(file, path, Linked)` here. Imports `core` and `probe`.
+//! `<contract>.entry(file, path, Linked)` here. Imports `core`, `probe`,
+//! `exec` and `assembly` (the types a technique stage takes).
 //! Re-exports only.
 //! Cites: build brief 4.5 and 4.11; docs/ARCHITECTURE.md sections 6 and 8.
 //!

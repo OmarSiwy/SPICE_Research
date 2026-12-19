@@ -33,6 +33,11 @@ pub const Shape = union(enum) {
     type_declaration,
     /// A function, of any signature.
     function,
+    /// A function of the type this computes from the file's namespace: a
+    /// signature that names the file's own `Params`.
+    signature: fn (comptime type) type,
+    /// An enum literal, resolved by the code that reads it.
+    literal,
     /// Anything, as long as it is declared.
     declared,
 };
@@ -89,6 +94,8 @@ fn matches(comptime M: type, comptime r: Required, comptime Declared: type, comp
         .link => Linked != void and info == .enum_literal,
         .type_declaration => Declared == type,
         .function => info == .@"fn",
+        .signature => |of| Declared == of(M),
+        .literal => info == .enum_literal,
         .declared => true,
     };
 }

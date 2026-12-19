@@ -1,0 +1,108 @@
+//! Apply `A`: a sparsity pattern, its values for N lanes and a vector per
+//! lane in; `y = A x` per lane out. The operator contract's first member,
+//! the same for every linear operator because it reads the assembled
+//! values and not a factor. Each row adds its terms in ascending column
+//! order, so a lane's bytes do not depend on the width or the workers.
+//! Cites: build brief 4.6 ("apply `A`"); docs/ARCHITECTURE.md section 6.6.
+//!
+//! Contents:
+//! - `pub fn apply(pattern: Pattern, values: []const f64, x: []const f64, y: []f64, lane_count: u32, pool: *exec.Pool, width: exec.Width) void`
+//! - `pub fn apply_matrix(...)`: the width-1 GPU entry, one thread per lane.
+
+const std = @import("std");
+const assert = std.debug.assert;
+const core = @import("core");
+const exec = @import("exec");
+const groups = @import("../groups.zig");
+const Pattern = core.pattern.Pattern;
+const Lanes = core.lanes.Lanes;
+
+/// Writes `y = A x` for every lane, where `A` is `pattern` with the slot
+/// values `values[slot * lane_count + lane]`, and `x` and `y` hold one
+/// entry per unknown, lanes adjacent. `y` must not overlap `x`. Allocates nothing.
+/// Asserts the sizes of the three planes.
+pub fn apply(pattern: Pattern, values: []const f64, x: []const f64, y: []f64, lane_count: u32, pool: *exec.Pool, width: exec.Width) void {
+    const n = pattern.unknownCount();
+    assert(values.len == @as(usize, pattern.slotCount()) * lane_count);
+    assert(x.len == @as(usize, n) * lane_count);
+    assert(y.len == x.len);
+    const Context = struct { pattern: Pattern, values: []const f64, x: []const f64, y: []f64, lane_count: u32 };
+    const context: Context = .{ .pattern = pattern, .values = values, .x = x, .y = y, .lane_count = lane_count };
+    groups.run(pool, width, lane_count, &context, struct {
+        fn group(comptime F: type, shared: *const Context, first: usize) void {
+            const rows: []const u32 = @ptrCast(shared.pattern.row_of);
+            multiply(F, shared.pattern.column_starts, rows, shared.values.ptr, shared.x.ptr, shared.y.ptr, shared.lane_count, first);
+        }
+    }.group);
+}
+
+/// The GPU entry of `apply`: one thread per lane, at width 1. `count` is
+/// the lane count, `n` the unknown count.
+pub fn apply_matrix(
+    column_starts: exec.device.Global(u32),
+    row_of: exec.device.Global(u32),
+    values: exec.device.Global(f64),
+    x: exec.device.Global(f64),
+    y: exec.device.Global(f64),
+    count: u64,
+    n: u64,
+) callconv(exec.device.entry_callconv) void {
+    const lane = exec.device.globalIndex();
+    if (lane >= count) return;
+    multiply(Lanes(f64, 1), column_starts[0 .. n + 1], row_of, values, x, y, count, lane);
+}
+
+// ---- private ----
+
+/// `y = A x` for lanes `first .. first + F.width`, column by column.
+fn multiply(comptime F: type, column_starts: anytype, row_of: anytype, values: anytype, x: anytype, y: anytype, lane_count: usize, first: usize) void {
+    const n = column_starts.len - 1;
+    for (0..n) |row| groups.store(F, y, row * lane_count + first, F.splat(0));
+    for (0..n) |column| {
+        const xj = groups.load(F, x, column * lane_count + first);
+        for (column_starts[column]..column_starts[column + 1]) |slot| {
+            const at = @as(usize, row_of[slot]) * lane_count + first;
+            groups.store(F, y, at, groups.load(F, y, at) + groups.load(F, values, slot * lane_count + first) * xj);
+        }
+    }
+}
+
+comptime {
+    assert(@sizeOf(core.UnknownId) == @sizeOf(u32));
+}
+
+// ---- tests ----
+
+test apply {
+    // Oracle: the three rows written by hand from the five triples, per lane, in the
+    // order a product is formed on paper; then the width-4 run equals the width-1 run
+    // bitwise, the lane past the last group of four included.
+    const gpa = std.testing.allocator;
+    const a: core.UnknownId = .from(0);
+    const b: core.UnknownId = .from(1);
+    const c: core.UnknownId = .from(2);
+    // Entries (a,a) (b,a) (c,b) (a,c) (c,c): in CSC order these are slots 0 to 4.
+    var assembled = try core.pattern.build(gpa, 3, &.{ a, b, c, a, c }, &.{ a, a, b, c, c });
+    defer assembled.deinit(gpa);
+    const lane_count = 5;
+    var pool: exec.Pool = try .init(gpa, std.testing.io, 2);
+    defer pool.deinit(gpa);
+    var values: [5 * lane_count]f64 = undefined;
+    var x: [3 * lane_count]f64 = undefined;
+    for (&values, 0..) |*value, index| value.* = @as(f64, @floatFromInt(index)) * 0.25 - 1;
+    for (&x, 0..) |*value, index| value.* = 3 - @as(f64, @floatFromInt(index)) * 0.5;
+    var wide: [3 * lane_count]f64 = undefined;
+    var narrow: [3 * lane_count]f64 = undefined;
+    apply(assembled.pattern, &values, &x, &wide, lane_count, &pool, .w4);
+    apply(assembled.pattern, &values, &x, &narrow, lane_count, &pool, .w1);
+    try std.testing.expectEqualSlices(u64, @as(*const [15]u64, @ptrCast(&narrow)), @as(*const [15]u64, @ptrCast(&wide)));
+    for (0..lane_count) |lane| {
+        const v = [5]f64{ values[lane], values[lane_count + lane], values[2 * lane_count + lane], values[3 * lane_count + lane], values[4 * lane_count + lane] };
+        const xa = x[lane];
+        const xb = x[lane_count + lane];
+        const xc = x[2 * lane_count + lane];
+        try std.testing.expectEqual(v[0] * xa + v[3] * xc, narrow[lane]);
+        try std.testing.expectEqual(v[1] * xa, narrow[lane_count + lane]);
+        try std.testing.expectEqual(v[2] * xb + v[4] * xc, narrow[2 * lane_count + lane]);
+    }
+}

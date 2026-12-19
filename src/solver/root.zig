@@ -1,0 +1,26 @@
+//! The `solver` module: the solvers, grouped by purpose. No universal
+//! contract: a purpose has one only where its members are interchangeable
+//! (the linear operator), and a solver that fits none is called directly.
+//! Imports `core` and `exec`; its kernels compile for a GPU, and the kernel
+//! root exports their entries. Re-exports only.
+//! Cites: build brief 4.6; docs/ARCHITECTURE.md sections 2 and 6.6.
+//!
+//! Contents:
+//! - `pub const linear`: the operator contract, dense LU, and the sparse LU's known gaps.
+//! - `pub const nonlinear`: Newton's acceptance and per-lane verdicts.
+//! - `pub const groups`: how a kernel whose element is a whole lane runs on the pool.
+
+/// The linear purpose.
+pub const linear = @import("linear/root.zig");
+/// The nonlinear purpose.
+pub const nonlinear = @import("nonlinear/root.zig");
+/// Lane groups on the pool, and the plane accessors of lane kernels.
+pub const groups = @import("groups.zig");
+
+// ---- tests ----
+
+test {
+    _ = linear;
+    _ = nonlinear;
+    _ = groups;
+}
