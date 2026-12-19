@@ -86,6 +86,7 @@ pub const Cells = struct {
     /// Places an inverter from `input` to `output` on supply node `vdd`.
     pub fn inverter(cells: Cells, builder: *Builder, vdd: NodeId, input: NodeId, output: NodeId) void {
         assert(input != output);
+        assert(vdd != output);
         cells.loads.instance(builder, .{ vdd, output }, .{ .r0 = load_ohms });
         cells.transistors.instance(builder, .{ output, input, ground }, .{ .k = k });
         cells.outputs.instance(builder, .{ output, ground }, .{ .c0 = output_farads });

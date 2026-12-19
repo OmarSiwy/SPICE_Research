@@ -62,6 +62,7 @@ pub const Line = struct {
 
     /// Median nanoseconds per item; null when the region counted no items.
     pub fn perItem(line: Line) ?f64 {
+        assert(line.minimum <= line.median);
         if (line.items == 0) return null;
         return @as(f64, @floatFromInt(line.median)) / @as(f64, @floatFromInt(line.items));
     }
@@ -70,7 +71,11 @@ pub const Line = struct {
     /// items at the machine file's rate, else the plan's estimate; null
     /// when neither prices it.
     pub fn ceiling(line: Line) ?f64 {
-        if (line.rate) |rate| return rate * @as(f64, @floatFromInt(line.items));
+        if (line.rate) |rate| {
+            assert(rate > 0);
+            return rate * @as(f64, @floatFromInt(line.items));
+        }
+        if (line.estimate) |estimate| assert(estimate >= 0);
         return line.estimate;
     }
 
@@ -120,6 +125,7 @@ pub const Summary = struct {
 
     /// The regions that ran, the largest median first.
     pub fn ran(summary: *const Summary) []const Line {
+        assert(summary.line_count <= probe.region_count);
         return summary.lines[0..summary.line_count];
     }
 
@@ -230,6 +236,8 @@ pub fn writeTsv(writer: *std.Io.Writer, case: Case, summary: Summary) std.Io.Wri
 /// weakest region and why, beside the region the research expected) and
 /// the notes that qualify it.
 pub fn writeTable(writer: *std.Io.Writer, case: Case, measurement: Measurement, summary: Summary) std.Io.Writer.Error!void {
+    assert(case.name.len > 0);
+    assert(measurement.outcome.failed <= measurement.outcome.queries);
     const outcome = measurement.outcome;
     const placed = measurement.plan;
     try writer.print("{s}  ({s}; {s})\n", .{ case.name, case.row, case.size });
@@ -283,6 +291,7 @@ fn largerMedian(_: void, a: Line, b: Line) bool {
 
 /// The verdict line and its notes.
 fn writeVerdict(writer: *std.Io.Writer, case: Case, measurement: Measurement, summary: Summary) std.Io.Writer.Error!void {
+    assert(summary.line_count <= probe.region_count);
     switch (case.status) {
         .gap => |missing| {
             try writer.print("  weakest   not named: known gap, it needs {s}; the regions above are its operating point's | expected {t}\n", .{ missing, case.expected });
@@ -323,6 +332,7 @@ fn writeVerdict(writer: *std.Io.Writer, case: Case, measurement: Measurement, su
 }
 
 fn writeReading(writer: *std.Io.Writer, line: Line) std.Io.Writer.Error!void {
+    assert(line.calls >= 1);
     const source = if (line.rate != null) "the machine file's rate" else "the plan's estimate";
     switch (reading(line)) {
         .at_ceiling => try writer.print("{d:.2}x {s}: at its ceiling, change the algorithm", .{ line.distance().?, source }),
@@ -348,6 +358,7 @@ fn milliseconds(nanoseconds: u64) f64 {
 }
 
 fn spreadPercent(median: u64, minimum: u64, maximum: u64) f64 {
+    assert(minimum <= maximum);
     if (median == 0) return 0;
     return 100 * @as(f64, @floatFromInt(maximum - minimum)) / @as(f64, @floatFromInt(median));
 }

@@ -57,6 +57,8 @@ const Latch = struct {
 
     /// The cross-coupled pair: `q = nor(reset, q_bar)`, `q_bar = nor(set, q)`.
     fn place(latch: Latch, gates: cells.Cells, builder: *core.circuit.Builder, vdd: NodeId) void {
+        assert(latch.q != latch.q_bar);
+        assert(latch.set != latch.reset);
         gates.nor(builder, vdd, latch.reset, latch.q_bar, latch.q);
         gates.nor(builder, vdd, latch.set, latch.q, latch.q_bar);
     }

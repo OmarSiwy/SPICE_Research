@@ -228,6 +228,7 @@ fn ratesOf(host: *const plan.machine.Host, circuit: *const Circuit) [probe.regio
         // and has no row for the other regions.
         .plan, .schedule, .symbolic, .stamp_linear, .transfer, .launch_sync, .assemble, .solve, .converge, .step_control, .events, .commit_snapshot, .output => null,
     };
+    for (rates) |rate| if (rate) |value| assert(value >= 0);
     return rates;
 }
 
