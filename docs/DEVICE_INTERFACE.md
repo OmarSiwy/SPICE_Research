@@ -273,11 +273,12 @@ schedule without them (S2). There is no second simulator.
 **Status: built.** `Evaluate(D, mode)` of a device that declares `State`
 reads one input column per field from the committed plane of
 `events.state.Planes`, which the assembly stage owns (`Stage.state`,
-started at each model's defaults); `kernel.accept.Accept(D)` runs the
-device's `accept` and `assembly.accept` writes the result to the pending
-plane; commit, discard, snapshot and restore are the planes' array copies
-(`tests/models.zig`). None of the five models has state; the production
-models carry VerA's remembered fields (section 9). No analysis commits yet.
+started at each model's defaults); `kernel.accept.Accept(D)` runs a
+device's `accept`, a production model's library runs VerA's state update
+through its `accept` entry (section 9), and `assembly.accept` writes the
+result to the pending plane; commit, discard, snapshot and restore are the
+planes' array copies (`tests/models.zig`). None of the five models has
+state; the production models carry VerA's remembered fields (section 9).
 
 ## 7. Requests to VerA
 
@@ -341,11 +342,25 @@ reshaping the contract (brief 4.4):
 
 ## 9. VerA-generated devices: the temporary mapping
 
-`src/device/vera_map.zig` maps a device `vera --emit-zig` generated onto
-this contract, unchanged: `Mapped(name, V)` passes `validate` like a
-hand-written model, and it is the one file of the core that names VerA's
-contract or a VerA type. It exists until VerA's devices conform to this
-interface; each part names the request of section 7 that removes it:
+A device `vera --emit-zig` generated reaches this contract through a
+mapping in two halves (docs/DECISIONS.md ML1 and ML2). The VerA-facing
+half is the model library's sources, `src/vera/`: it translates VerA's
+tables into a layout record (the rows, sites, patterns and staging order
+of section 4, the charge stamps, the generators, the instance and state
+fields with their defaults) and runs VerA's entry points per element over
+one chunk of a batch, writing the outputs of `linearize` and `residual` in
+the staging order of section 4, `accept` as section 6 defines it and
+`limit` as section 2 does; it is compiled once per model, ReleaseFast, into
+the model library, or inline in a release build. The core's half,
+`src/device/vera_map.zig`, is the one file of the core that touches the
+mapping and holds no VerA type: it declares the library's entries from the
+ABI's one description (`src/vera/abi.zig`), checks the layout record at
+start, and prepares cards; the device stage reads the record and calls the
+entries once per chunk. So a production model meets this contract's
+meanings (the two modes and their bits, the staging order, the state
+protocol, limiting, noise) without being a comptime namespace in the
+core. The mapping exists until VerA's devices conform to this interface;
+each part names the request of section 7 that removes it:
 
 | Part | How it maps | Removed by |
 |---|---|---|
@@ -353,7 +368,7 @@ interface; each part names the request of section 7 that removes it:
 | Instances | `mfactor` is the instance field; geometry is on VerA's card, so one batch per geometry | V2 |
 | Internal unknowns | VerA's `U`; the card's `collapse` is the batch's merges, applied by the circuit (M8) | V17 |
 | `SimState` | VerA's DC operating point, `SimState{}` (M6) | V1 |
-| Families and `ddx` | one point per call in VerA's reference family with `collapse_applied`; any width runs lane by lane (M7) | V6 |
+| Families and `ddx` | one point per element of a chunk in VerA's reference family with `collapse_applied`; width 1 (M7, ML2) | V6 |
 | The Jacobian | VerA's lanes plus its `jac_const` partials | V4 |
 | Limiting | VerA's `limit` per point; `converged` false is a limited lane | V1 |
 | State | VerA's remembered `Instance` fields and its `State` as columns; `accept` is `updateState` then `stateCtl(.commit)` (M5) | V10 |

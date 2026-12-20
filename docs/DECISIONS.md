@@ -1455,7 +1455,7 @@ takes less the NQS PSPs, whose size exceeds the core's comptime quotas
 its default cards), so `zig build test` needs them in the choice.
 Alternative: always build every model, about 90 libraries.
 
-**M3. A production model compiles once, as a static library rooted at the mapping file, ReleaseFast.**
+**M3. A production model compiles once, as a static library rooted at the mapping file, ReleaseFast (superseded by ML1).**
 A generated model is about 24,000 lines; compiled inside the kernels, it
 would be analysed again in every test root that dispatches over
 `device.Kind` (about ten) and in each instance of the graph. Instead
@@ -1498,7 +1498,7 @@ static values are exact. A time-domain analysis needs V1 answered before
 MOS1's transient charges can be mapped. Alternative: a host-written
 `SimState` column, which changes the contract.
 
-**M7. A production model runs one point per library call, at any lane width.**
+**M7. A production model runs one point per library call, at any lane width (updated by ML2: one call per chunk, one point per element).**
 The kernel at width W calls the library W times, a lane each, so width W
 is width 1 lane by lane (tested bitwise) and `ddx` costs nothing extra
 (V6). The kernel needs no width-1 path and no model is refused. GPU
@@ -1556,3 +1556,127 @@ suite itself runs in seconds, so no `test-models` step was needed and the
 gates in `AGENTS.md` are unchanged. Alternative (the brief's, for a much
 slower default): diode, MOS1 and one BSIM4 test in `test`, the rest in
 `test-models`.
+
+## The model library (production models precompiled)
+
+The owner's two rules for this work: development builds link the
+production models from one precompiled ReleaseFast static library, so
+iterating never recompiles them, while a release build still compiles
+them inline with the core, both giving the same bits; and the core's
+device interface does not change, `src/device/vera_map.zig` staying the
+one temporary mapping file on the core side. The lead added a third: the
+core's compile cost must not grow with the number of models.
+
+**ML1. Two link paths, one core: a development build links the model library, a release build compiles the models inline.**
+`build/models.zig` compiles each chosen model as one object, rooted at a
+generated file whose only line calls `exportModel` of the library's
+sources (`src/vera/`) over the model's generated device, ReleaseFast for
+the build's target whatever `-Doptimize` says, and archives the objects
+into `libvera_models.a`; every instance's `device` links it. A release
+build is defined in one place, `build.zig`: `-Drelease` is ReleaseFast
+with `-Dmodel-link=inline`, where each artifact's `production` module
+imports one module per model and the same sources compile inside the
+artifact, the core's externals resolving in that one compilation;
+`-Dmodel-link=library|inline` forces either path for any build. The core
+is the same code on both paths and compiles nothing per production model:
+a production model is a layout record (`abi.Layout`) and a table of
+entries (`abi.Entries`) indexed by kind (rung 7, one call per chunk of
+4,096 elements); `device.Kind` still names every model, but only the five
+hand-written models are dispatched `inline else` (`device.HandWritten`),
+and every stage that only lays out, gathers or flags reads the layout
+record of either kind. `Device(kind)` takes a hand-written model; a
+production model has no comptime namespace, and its doors are
+`device.prepare`, `device.productionCard` and `ProductionCard.instance`.
+The brief asked for the release path to be "the generic path, so the
+compiler can inline model bodies into the evaluation kernels"; with the
+lead's rule the evaluation kernel of a production model is the library's
+chunk loop, where the model's body is inlined on both paths, and the
+release path adds only that core and models share a compilation. What
+that buys at run time is measured in ML5. Alternative: the core's generic
+kernels (`Evaluate`, `Limit`, `Shift`, `Accept` at four widths and two
+modes) instantiated per model in a release build, which is what made the
+`-Dmodels=all` ReleaseFast bench build run past 50 minutes.
+
+**ML2. One per-chunk C ABI, every symbol generated from one description.**
+`src/vera/abi.zig` (module `vera_abi`, no VerA and no core type) holds the
+layout record, the chunk (`inputs`, `outputs`, `card`, `first`, `end` over
+a batch's SoA columns) and `Entries`, a struct of the entry pointers:
+`layout`, `initialize`, `set` and `finish` (the card, with VerA's defaults,
+`derive`, `checkShape`, `checkCard`, `checkRange` and `setup`, and a
+status out), `instance` (an instance value by name, a status out),
+`collapse`, and the chunk entries `linearize` (values with derivatives),
+`residual` (values only, the rows and the charges; the brief's "values
+only", "residual-only" and "charges" families are this one entry, which is
+all the contract's `residual` and `q` ask), `limit`, `accept` (state
+commit) and `noise`. The library exports each field of `Entries` under
+`symbol(prefix, model, field)` = `vera_v1_<model>__<field>` in one
+comptime loop (`src/vera/root.zig`), and the core declares each as an
+external in another (`abi.externs`), so a field added is a compile error
+on the side that lacks it, `-Dmodels=all` links 48 models without a clash,
+and a library built from another ABI version does not link. The record
+carries the version and the sizes of the record and the chunk, and
+`vera_map.check` refuses a record that disagrees, or whose lists point
+outside the core's tables, before the first card (`error.LibraryMismatch`).
+Widths: every entry runs width 1, one element at a time, as M7 did per
+call. Widths 4 and 8 are not built for the `batch_ok` models: of the
+default set only `diode` and `mos1` declare `batch_ok`, both with
+`batch_lead`, so a wide entry needs VerA's lead protocol over a vector
+family with derivative lanes, which VerA's `lib/` does not ship (its
+testbench carries a values-only one), and round 4 measured divergent,
+unsorted batches slower than scalar; `bsim4va` and `psp103` do not
+declare `batch_ok` (V6). A wide entry is a new field of `Entries` and a
+width in the record, nothing in the callers' shape. The shift that
+carries a limited batch's `f` back to the iterate is the core's own
+arithmetic, `kernel.limit.Shift`'s written over the record's outputs
+(`kernel/library.zig`), run in the same chunk after `limit` and
+`linearize`.
+
+**ML3. The two paths give the same bits, and nothing changes the float mode.**
+`tests/model_link.zig`, one root per model of the default set: the
+library's entries against a second copy of the same sources compiled in
+the test (symbols under the prefix `inline_`) at the test's own mode,
+Debug in `zig build test` and ReleaseFast under `-Doptimize=ReleaseFast`,
+which is the release build's mode: the layout records, the prepared card,
+the collapse, and every chunk entry on 64 seeded biases, bit for bit. Seen
+red: a factor of one ulp applied only where the library's mode is
+ReleaseFast failed it on every model. Neither `src/vera/` nor a generated
+device calls `@setFloatMode`, and Zig's ReleaseFast neither reassociates
+nor contracts unless asked; the one fused operation is VerA's own, its
+reference family's derivative lanes as `@mulAdd` where the target has FMA
+(`fma_lanes`, chosen per target, not per mode), the same on both paths
+because both compile for the build's target. Setting `.optimized` in the
+library's chunk loop alone moved no bit, because a float mode is per scope
+and the arithmetic sits in VerA's family functions; that run proves
+nothing and is recorded only so nobody reads it as proof. The release tier
+runs the whole suite on the inline path, `zig build test
+-Dmodel-link=inline`, and builds the release executable, `zig build bench
+-Drelease`.
+
+**ML4. GPU images of the model set: the seam, not built (plan phase 6).**
+The same model set will be compiled once to PTX and SASS per card. The
+seam is where ML1 put the CPU objects: `build/models.zig` already makes one
+module per model over `src/vera/`; a GPU image is the same module compiled
+for `nvptx64` with one exported kernel per chunk entry (one thread per
+element, the chunk's `first` from the thread index), embedded as machine
+code (round 4: 3 to 9 ms to load embedded SASS against 14.5 to 49.5 s from
+PTX). The layout record is shared with the CPU objects, and the core's
+table gains one entry set per backend. Nothing of it is built.
+
+**ML5. Build and run time, before and after.**
+FILL
+
+**ML6. Files outside the model library's own, edited for it.**
+`src/device/models.zig`, `batch.zig`, `root.zig`, `assembly.zig` (the
+production arm, the layout record read by every layout-only stage);
+`src/kernel/root.zig` and `library.zig`; `src/technique/charge_flux_mna.zig`
+(device contributions from the layout record), `src/analysis/op.zig`
+(re-seeding a limiting batch), `src/run/features.zig` and
+`src/bench/measure.zig` (a batch's name from its tag); `src/bench/circuits/cmos.zig`,
+`tests/fixtures/models/circuits.zig`, `tests/models.zig`,
+`tests/devices.zig`, `tests/assembly.zig` (the production doors and
+`HandWritten`); `src/registry/case.zig` (a branch quota the merged case
+registry exceeded: every case's size text counts against one budget, and
+the merge of `main` brought it to eighteen cases). Each adds or reads the
+record in place of a per-model instantiation; no contract declaration and
+no meaning changed.
+
