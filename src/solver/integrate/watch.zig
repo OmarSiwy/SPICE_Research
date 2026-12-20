@@ -21,7 +21,7 @@
 //!     - `pub fn init(gpa: Allocator, lists: []const []const Crossing) Allocator.Error!Watch`
 //!     - `pub fn deinit(watch: *Watch, gpa: Allocator) void`
 //!     - `pub fn settle(watch: *Watch, lane: usize, x: []const f64) void`
-//!     - `pub fn earliest(watch: Watch, ends: dense_output.Ends, lane: usize) ?f64`
+//!     - `pub fn earliest(watch: Watch, ends: dense_output.Ends, lane: usize, minimum: f64) ?f64`
 //! - `pub fn passes(static: []const f64, dynamic: []const f64, voltage: []const bool, accuracy: core.Accuracy, lane: usize) bool`
 
 const std = @import("std");
@@ -77,12 +77,16 @@ pub const Watch = struct {
         }
     }
 
-    /// The earliest place in lane `lane`'s step, in (0, 1], where a node
-    /// that ended the step across its level crosses it on the interpolant
-    /// `ends`; null when none did.
-    pub fn earliest(watch: Watch, ends: dense_output.Ends, lane: usize) ?f64 {
+    /// The earliest place in lane `lane`'s step, in (`minimum`, 1], where a
+    /// node that ended the step across its level crosses it on the
+    /// interpolant `ends`; null when none did. A crossing at or before
+    /// `minimum` (the grid's resolution, as a share of the step) is the last
+    /// step's located event read back an ulp short by the interpolant: its
+    /// side settles at this step's end, and a later crossing still counts.
+    pub fn earliest(watch: Watch, ends: dense_output.Ends, lane: usize, minimum: f64) ?f64 {
         const count = watch.lists.len;
         assert(ends.step.len == count);
+        assert(minimum >= 0);
         var first: ?f64 = null;
         for (watch.lists[lane], watch.sides[watch.starts[lane]..watch.starts[lane + 1]]) |crossing, side| {
             const node = crossing.node.index();
@@ -90,6 +94,7 @@ pub const Watch = struct {
             const cubic = dense_output.cubicOf(ends, node, lane, crossing.threshold);
             if (cubic[0] == 0) continue;
             const at = events.locate.earliest(cubic) orelse continue;
+            if (at <= minimum) continue;
             first = if (first) |earlier| @min(earlier, at) else at;
         }
         if (first) |at| assert(at > 0 and at <= 1);
@@ -135,11 +140,26 @@ test "a crossing is located only where a node ended its step across its level, a
     watch.settle(0, &start);
     watch.settle(1, &start);
     const ends: dense_output.Ends = .{ .x_old = &.{ 0, 0.1 }, .x_new = &.{ 1, 0.2 }, .rate_old = &.{ 1, 0.1 }, .rate_new = &.{ 1, 0.1 }, .step = &.{ 1, 1 } };
-    try testing.expectApproxEqAbs(@as(f64, 0.5), watch.earliest(ends, 0).?, 1e-15);
-    try testing.expectEqual(@as(?f64, null), watch.earliest(ends, 1));
+    try testing.expectApproxEqAbs(@as(f64, 0.5), watch.earliest(ends, 0, 0).?, 1e-15);
+    try testing.expectEqual(@as(?f64, null), watch.earliest(ends, 1, 0));
     // Once lane 0 settles above both levels, the same step locates nothing.
     watch.settle(0, &.{ 1, 0.2 });
-    try testing.expectEqual(@as(?f64, null), watch.earliest(ends, 0));
+    try testing.expectEqual(@as(?f64, null), watch.earliest(ends, 0, 0));
+}
+
+test "a crossing at the step's start, an ulp short of the last cut, is passed over for a later one" {
+    // Oracle: a step worked by hand. A node falls linearly from 0.9 + 1e-15 to 0.7 over
+    // the step, watched at 0.9 (settled above, the last step's cut read an ulp high)
+    // and at 0.8: the crossing of 0.9 at theta 5e-15 is within the minimum of 1e-12 and
+    // is passed over; the crossing of 0.8 at theta 0.5 is the step's event.
+    const gpa = testing.allocator;
+    const lists = [_][]const Crossing{&.{ .{ .node = .from(0), .threshold = 0.9 }, .{ .node = .from(0), .threshold = 0.8 } }};
+    var watch: Watch = try .init(gpa, &lists);
+    defer watch.deinit(gpa);
+    watch.settle(0, &.{0.9 + 1e-15});
+    const ends: dense_output.Ends = .{ .x_old = &.{0.9 + 1e-15}, .x_new = &.{0.7}, .rate_old = &.{-0.2}, .rate_new = &.{-0.2}, .step = &.{1} };
+    try testing.expectApproxEqAbs(@as(f64, 0.5), watch.earliest(ends, 0, 1e-12).?, 1e-12);
+    try testing.expect(watch.earliest(ends, 0, 0).? < 1e-12);
 }
 
 test "the check passes a residual within the row test and fails one past it, or NaN" {

@@ -15,7 +15,8 @@
 //! - one `pub fn <device>_<mode>(...) callconv(convention) void` per shipped model and mode:
 //!   `rt_linearize`, `rt_residual`, `cnl_linearize`, `cnl_residual`, `lrs_linearize`,
 //!   `lrs_residual`, `sql_linearize`, `sql_residual`, `em1_linearize`, `em1_residual`,
-//!   `cubic_linearize`, `cubic_residual`.
+//!   `cubic_linearize`, `cubic_residual`, `toggle_linearize`, `toggle_residual`,
+//!   `nand_linearize`, `nand_residual`.
 
 const exec = @import("exec");
 const device = @import("device");
@@ -269,4 +270,104 @@ pub fn cubic_residual(
     count: u64,
 ) callconv(convention) void {
     run(device.Device(.cubic), .residual, .{ p, n, g1, g3 }, .{ f_p, f_n }, count, .{});
+}
+
+/// The GPU entry of `Evaluate(toggle, .linearize)`.
+pub fn toggle_linearize(
+    clock: Column,
+    out: Column,
+    out_bit: Column,
+    clock_bit: Column,
+    f_out: Column,
+    g_out_out: Column,
+    q_0: Column,
+    c_0_out: Column,
+    count: u64,
+    threshold: f64,
+    low: f64,
+    high: f64,
+    conductance: f64,
+    capacitance: f64,
+) callconv(convention) void {
+    run(device.Device(.toggle), .linearize, .{ clock, out, out_bit, clock_bit }, .{ f_out, g_out_out, q_0, c_0_out }, count, .{
+        .threshold = threshold,
+        .low = low,
+        .high = high,
+        .conductance = conductance,
+        .capacitance = capacitance,
+    });
+}
+
+/// The GPU entry of `Evaluate(toggle, .residual)`.
+pub fn toggle_residual(
+    clock: Column,
+    out: Column,
+    out_bit: Column,
+    clock_bit: Column,
+    f_out: Column,
+    q_0: Column,
+    count: u64,
+    threshold: f64,
+    low: f64,
+    high: f64,
+    conductance: f64,
+    capacitance: f64,
+) callconv(convention) void {
+    run(device.Device(.toggle), .residual, .{ clock, out, out_bit, clock_bit }, .{ f_out, q_0 }, count, .{
+        .threshold = threshold,
+        .low = low,
+        .high = high,
+        .conductance = conductance,
+        .capacitance = capacitance,
+    });
+}
+
+/// The GPU entry of `Evaluate(nand, .linearize)`.
+pub fn nand_linearize(
+    a: Column,
+    b: Column,
+    out: Column,
+    out_bit: Column,
+    f_out: Column,
+    g_out_out: Column,
+    q_0: Column,
+    c_0_out: Column,
+    count: u64,
+    threshold: f64,
+    low: f64,
+    high: f64,
+    conductance: f64,
+    capacitance: f64,
+) callconv(convention) void {
+    run(device.Device(.nand), .linearize, .{ a, b, out, out_bit }, .{ f_out, g_out_out, q_0, c_0_out }, count, .{
+        .threshold = threshold,
+        .low = low,
+        .high = high,
+        .conductance = conductance,
+        .capacitance = capacitance,
+    });
+}
+
+/// The GPU entry of `Evaluate(nand, .residual)`.
+pub fn nand_residual(
+    a: Column,
+    b: Column,
+    out: Column,
+    out_bit: Column,
+    f_out: Column,
+    q_0: Column,
+    count: u64,
+    threshold: f64,
+    low: f64,
+    high: f64,
+    conductance: f64,
+    capacitance: f64,
+) callconv(convention) void {
+    run(device.Device(.nand), .residual, .{ a, b, out, out_bit }, .{ f_out, q_0 }, count, .{
+        .threshold = threshold,
+        .low = low,
+        .high = high,
+        .conductance = conductance,
+        .capacitance = capacitance,
+    });
 }

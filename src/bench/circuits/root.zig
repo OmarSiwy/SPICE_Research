@@ -14,6 +14,7 @@
 //! - `pub const kicked`: a ring's unknowns one disagreement from a logic state, a transient's start.
 //! - `pub const Array`, `pub const sram`: an SRAM-like array on an RC supply mesh.
 //! - `pub const Counter`, `pub const counter`: toggling flip-flops, each into an RC.
+//! - `pub const digital`: the ripple counter of digital primitives, its clock and its bridge.
 //! - `pub const Wire`, `pub const ladder`, `pub const Plane`, `pub const mesh`: extracted parasitics.
 //! - `pub const Card`, `pub const cmos_supply_volts`, `pub const CmosChain`, `pub const cmosChain`, `pub const cmosLow`: a production model's CMOS chain and its input-low state.
 
@@ -22,6 +23,7 @@ const chain_file = @import("chain.zig");
 const ring_file = @import("ring.zig");
 const sram_file = @import("sram.zig");
 const flip_flop = @import("flip_flop.zig");
+const digital_file = @import("digital.zig");
 const parasitics = @import("parasitics.zig");
 const cmos = @import("cmos.zig");
 
@@ -41,6 +43,9 @@ pub const sram = sram_file.sram;
 
 pub const Counter = flip_flop.Counter;
 pub const counter = flip_flop.counter;
+
+/// The ripple counter of toggle primitives (`digital.zig`).
+pub const digital = digital_file;
 
 pub const Wire = parasitics.Wire;
 pub const ladder = parasitics.ladder;

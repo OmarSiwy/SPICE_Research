@@ -118,6 +118,8 @@
         .{ .name = "small_signal_suite", .path = "tests/small_signal.zig", .imports = .{ "core", "exec", "probe", "device", "solver", "sched", "plan", "analyses", "run" } },
         // The periodic steady state: shooting and harmonic balance against the collection, against each other and the transient.
         .{ .name = "steady", .path = "tests/steady.zig", .imports = .{ "core", "exec", "probe", "device", "solver", "sched", "plan", "analyses", "run" } },
+        // The digital primitives in the transient: a ripple counter against an event-driven model, a gate.
+        .{ .name = "digital", .path = "tests/digital.zig", .imports = .{ "core", "exec", "probe", "device", "plan", "run", "analyses", "circuits" } },
         // A6, adjoint sampled noise, on round 1's trajectory against its own result and a noise Monte Carlo.
         .{ .name = "adjoint_noise", .path = "tests/adjoint_noise.zig", .imports = .{ "core", "exec", "solver" } },
         // The symbolic step's counts under both orderings on the bench's generators and a real block, against a dense elimination.

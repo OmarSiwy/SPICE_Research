@@ -575,7 +575,7 @@ fn Batch(comptime T: type) type {
                 self.flags[2][lane] = false;
                 const ending = self.clock.stage[lane] == 1 or self.lanes[lane].kind != .tr_bdf2;
                 if (self.crossings[lane].len == 0 or !outcome.converged or !ending or self.clock.target[lane] == self.clock.aimed[lane]) continue;
-                theta.* = self.watch.earliest(dense, lane) orelse continue;
+                theta.* = self.watch.earliest(dense, lane, self.lanes[lane].grid.merge / self.clock.step[lane]) orelse continue;
                 self.flags[2][lane] = true;
                 found += 1;
             }
