@@ -181,3 +181,14 @@ test "decision 6.12: a passed check cuts the step, a failed one rejects and clip
     try testing.expectEqual(Decision{ .cut = 0.4 }, decide(0.4, true));
     try testing.expectEqual(Decision{ .reject_and_clip = 0.4 }, decide(0.4, false));
 }
+
+test "owner rule O-TI: an event has no joint solve for the state and the crossing time" {
+    // Oracle: the owner's decision of 2026-12-20 (docs/DECISIONS.md, O-TI): the
+    // only outcomes are none, cut and reject_and_clip. A fourth outcome, such as
+    // solving for the state and the crossing time together, fails this test.
+    const names = std.meta.fieldNames(Decision);
+    try testing.expectEqual(@as(usize, 3), names.len);
+    try testing.expectEqualStrings("none", names[0]);
+    try testing.expectEqualStrings("cut", names[1]);
+    try testing.expectEqualStrings("reject_and_clip", names[2]);
+}

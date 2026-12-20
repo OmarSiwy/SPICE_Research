@@ -774,6 +774,17 @@ claims were read, and the search was not a clearance search. B5 as
 registered has no joint solve for the crossing time. This records the
 decision and draws no legal conclusion.
 
+**O-TI. No joint solve for the state and the crossing time (owner, 2026-12-20).**
+The owner's rule: the core does not implement the approach of US 8,437,988
+(event detection followed by a joint solve for the state and the crossing
+time). A located event is handled only by the three outcomes of
+`src/events/locate.zig`: no crossing, cut the step on its dense output, or
+reject and take the step again clipped to the located time (decision 6.12).
+This holds for every analysis, every fallback and every registered item,
+B5 included, and is not a default to revisit. The test "owner rule O-TI" in
+`src/events/locate.zig` fails if a fourth outcome is added. This records the
+owner's engineering choice and draws no legal conclusion.
+
 **R1. Every known gap is a row of one table, and its check is the test that will hold.**
 `tests/known_gaps.zig` holds, per gap, the marker, the registered item, the
 body's file, the source to adapt, the error the check fails with, and the
