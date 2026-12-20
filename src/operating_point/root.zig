@@ -27,6 +27,7 @@
 //! - `pub const Point = struct`: one operating point.
 //! - `pub fn Context(comptime T: type) type`: what one lane batch runs on.
 //! - `pub const Initialiser = enum`: where Newton starts.
+//! - `pub const Estimator = enum`: one factor per lane, or B4's shared nominal factor.
 //! - `pub const Census`: what P4's pass did (`waves.zig`).
 //! - `pub fn Batch(comptime T: type) type`: the working planes of one lane batch.
 //!     - `pub fn init(gpa: Allocator, context: Context(T), lane_count: u32) Allocator.Error!Self`
@@ -35,6 +36,7 @@
 //!     - `pub fn stampStepSize(batch: *Self, context: Context(T)) void`
 //!     - `pub fn iterate(batch: *Self, gpa: Allocator, context: Context(T)) Allocator.Error!void`
 //!     - `pub fn solve(batch: *Self, gpa: Allocator, context: Context(T)) Allocator.Error!void`
+//!     - `pub fn chord(batch: *Self, gpa: Allocator, context: Context(T), nominal: *const Self, chords: *newton.State) Allocator.Error!bool`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -96,6 +98,14 @@ pub const Initialiser = enum { none, continuation, wave_order };
 /// What P4's pass did on a batch (`waves.zig`).
 pub const Census = waves.Census;
 
+/// How an operating-point batch's lanes are factored: each its own
+/// (`independent`), or B4's level on a shared factor (`multilevel`): every
+/// lane iterates from the nominal operating point on the nominal factor
+/// (chord), under the unchanged acceptance test, and a lane that does not
+/// settle within `itl1` takes the incumbent's path from zero. `plan.Estimator`
+/// names the same choice; `none` is its tag where no samples exist.
+pub const Estimator = enum { none, independent, multilevel };
+
 /// What one lane batch runs on: the topology's circuit, device layout,
 /// technique system, the direct solver the plan named with its symbolic
 /// part, the accuracy options, where its kernels and regions go, and the
@@ -115,8 +125,12 @@ pub fn Context(comptime T: type) type {
         bypass: assembly.Bypass = .none,
         /// Where Newton starts: zero, or P4's wave-order pass (registered item 7).
         initialiser: Initialiser = .continuation,
+        /// Whether the lanes first iterate on one nominal factor (B4's
+        /// shared factor, registered item 4) or each on its own.
+        estimator: Estimator = .independent,
     };
 }
+
 
 
 /// The working planes of one lane batch on technique `T`.
@@ -140,6 +154,8 @@ pub fn Batch(comptime T: type) type {
         holds: homotopy.Holds,
         /// What P4's pass did, when the context names it.
         census: Census = .{},
+        /// Lanes that left B4's shared factor, when the context names it.
+        left_shared: u32 = 0,
 
         const Self = @This();
 
@@ -311,6 +327,9 @@ pub fn Batch(comptime T: type) type {
                 });
                 assembly.seedLimits(context.circuit, context.layout, &batch.stage, batch.x, context.pool);
             }
+            if (context.estimator == .multilevel and batch.lane_count > 1 and batch.holds.len == 0) {
+                batch.left_shared = try batch.solveOnNominal(gpa, context);
+            }
             const iterations_max = batch.ladder.options.iterationsMax();
             var iteration: u64 = 0;
             while (batch.state.running()) : (iteration += 1) {
@@ -320,7 +339,89 @@ pub fn Batch(comptime T: type) type {
             assert(!batch.state.running());
         }
 
+        /// Iterates every lane from the converged point of the single-lane
+        /// batch `nominal` on its last factor, one factor value feeding
+        /// every lane (`sparse_lu.solveShared`): the chord iteration B4's
+        /// shared factor is, under the unchanged acceptance test, each lane
+        /// as `chords` (a fresh state of the batch's lanes) bounds and
+        /// judges it, until no lane of it runs. The lanes' iterates stay in
+        /// `batch.x`, settled or not. Opens `evaluate`, `assemble`, `solve`
+        /// and `converge` regions; factors nothing. Returns false, with
+        /// `batch.x` at the nominal point, when the nominal factor is not
+        /// the sparse one on its planes. Allocates its work plane. Errors:
+        /// `OutOfMemory`.
+        /// Asserts a single-lane nominal batch and a state of the batch's lanes.
+        pub fn chord(batch: *Self, gpa: Allocator, context: Context(T), nominal: *const Self, chords: *newton.State) Allocator.Error!bool {
+            const lanes = batch.lane_count;
+            const n: usize = context.system.unknown_count;
+            const site = context.site;
+            assert(nominal.lane_count == 1);
+            assert(chords.verdicts.len == lanes);
+            const unknowns = batch.x[0 .. n * lanes];
+            for (0..n) |unknown| @memset(unknowns[unknown * lanes ..][0..lanes], nominal.x[unknown]);
+            assembly.seedLimits(context.circuit, context.layout, &batch.stage, batch.x, context.pool);
+            const factor = switch (nominal.numeric) {
+                .sparse_lu => |*member| &member.factor,
+                .dense_lu, .torn_krylov => return false,
+            };
+            const work = try gpa.alloc(f64, n * lanes);
+            defer gpa.free(work);
+            var iteration: u64 = 0;
+            while (chords.running()) : (iteration += 1) {
+                assert(iteration <= std.math.maxInt(u16));
+                assembly.linearize(.iteration, context.circuit, context.layout, &batch.stage, batch.x, context.pool, context.width, site);
+                T.assemble(context.system, batch.stage, &batch.planes, unknowns, context.pool, context.width, site);
+                const solved = probe.begin(site.io);
+                for (batch.step, batch.planes.residual) |*entry, residual| entry.* = -residual;
+                const shared = solver.linear.sparse_lu.solveShared(factor, batch.step, work, lanes, context.pool, context.width);
+                probe.end(solved, site.io, site.ledger, site.worker, site.query, .solve, lanes);
+                if (!shared) return false;
+                const converged = probe.begin(site.io);
+                assembly.limitedLanes(context.circuit, context.layout, batch.stage, chords.limited);
+                newton.accept(chords, unknowns, batch.step, context.system.voltage, .of(context.accuracy), context.pool, context.width);
+                probe.end(converged, site.io, site.ledger, site.worker, site.query, .converge, lanes);
+            }
+            return true;
+        }
+
         // ---- private ----
+
+        /// B4's level on a shared factor (request 19): solves the nominal
+        /// operating point (the circuit as built, one lane, the incumbent's
+        /// path), then `chord`s every lane from it for at most `itl1`
+        /// iterations. A lane that settles is recorded as plain Newton's;
+        /// every other restarts from zero on its own factors, the
+        /// incumbent's path. Returns how many lanes left the shared factor
+        /// (all of them when the nominal point fails or its factor is not
+        /// the sparse one on its planes).
+        fn solveOnNominal(batch: *Self, gpa: Allocator, context: Context(T)) Allocator.Error!u32 {
+            const lanes = batch.lane_count;
+            const n: usize = context.system.unknown_count;
+            var nominal_context = context;
+            nominal_context.estimator = .independent;
+            var nominal: Self = try .init(gpa, nominal_context, 1);
+            defer nominal.deinit(gpa);
+            try nominal.prepare(gpa, nominal_context, &.{.{}});
+            nominal.stampStepSize(nominal_context);
+            try nominal.solve(gpa, nominal_context);
+            if (nominal.state.verdicts[0] != .converged) return lanes;
+            var chords: newton.State = try .init(gpa, lanes, context.accuracy.itl1);
+            defer chords.deinit(gpa);
+            if (!try batch.chord(gpa, context, &nominal, &chords)) return lanes;
+            var left: u32 = 0;
+            for (chords.verdicts, chords.iterations, 0..) |verdict, iterations, lane| {
+                if (verdict == .converged) {
+                    batch.ladder.settle(lane, iterations);
+                    batch.state.verdicts[lane] = .converged;
+                    continue;
+                }
+                left += 1;
+                for (0..n) |unknown| batch.x[laneIndex(unknown, lane, lanes)] = 0;
+            }
+            assembly.seedLimits(context.circuit, context.layout, &batch.stage, batch.x, context.pool);
+            assert(left <= lanes);
+            return left;
+        }
 
         /// Makes the iterate of every lane the ladder moved the previous
         /// point of its limiting devices, as `assembly.seedLimits` does for

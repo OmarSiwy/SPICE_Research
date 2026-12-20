@@ -952,7 +952,7 @@ the same `commit_snapshot` stage when a model declares it (T16).
 | 1 | Nested dissection | `src/solver/linear/sparse_lu/nested_dissection/` | exact | real; proven by default; the spine builds it for thick blocks of sessions that refactor many times, or when pinned (DECISIONS K14) |
 | 2 | B5 step machine | `src/solver/integrate/step_machine.zig` | mode | real (DECISIONS T10, T11) |
 | 3 | A6 adjoint sampled noise | `src/solver/integrate/adjoint_noise.zig` | analysis | real under backward Euler, no events, on a recorded store; the transient records none yet (DECISIONS SS11, request 32) |
-| 4 | B4 multilevel Monte Carlo | `src/estimate/multilevel.zig` | estimator | real; shared factor requested (request 19) |
+| 4 | B4 multilevel Monte Carlo | `src/estimate/multilevel.zig`; the shared factor `src/operating_point/root.zig` (`chord`), `sparse_lu.solveShared` | estimator | real; the shared factor under a pin (DECISIONS RM8) |
 | 5 | N2 torn Krylov | `src/solver/linear/torn_krylov/` (and `gmres.zig`) | tolerance | real; proven by default; runs where the session pins it, since g is not measured per circuit (DECISIONS TK1 to TK9, BENCH section 16) |
 | 6 | P1 and P2 bypass | `src/solver/nonlinear/bypass.zig`, `src/device/assembly/bypass.zig` | exact | real, pinned |
 | 7 | P4 wave-order start | `src/solver/nonlinear/wave_order.zig`, `src/operating_point/waves.zig` | mode | real, chosen for dear devices |

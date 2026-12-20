@@ -1461,3 +1461,27 @@ the planner chooses P4 for an operating point whose instances stage at
 least 64 outputs on average, which takes it on every BSIM4 case above and
 on none of the square-law ones. The largest component of the chains,
 rails torn, is one unknown (`tests/wave_order.zig`).
+
+## 21. B4's shared factor (registered item 4, request 19): the ensemble against the per-lane path
+
+Same host, 2026-12-20, branch `remaining`. `zig build bench -Dprobe --
+<case> workers=1 estimator=independent|multilevel`, the bench's median of 5
+(ms). With `multilevel`, an operating-point batch solves the nominal point
+on the incumbent's path, then iterates every lane on that point's one
+factor (DECISIONS RM8).
+
+| Case | wall per lane / shared | factor pairs | evaluations | Newton iterations at most |
+|---|---|---|---|---|
+| `ensemble_op` (1,024 supply samples, square-law ring) | 9.05 / 2.68 | 282,670 / 276 | 281,600 / 128,275 | 5 / 2 |
+| `prelayout_bsim4_sweep` (64 lanes, BSIM4 chain; `initialiser=continuation`) | 450 / 22.8 | 378,688 / 5,917 | 390,400 / 18,900 | 61 / 2 |
+
+No lane left the shared factor in either (every lane's record is at most
+2 iterations; a lane that left would carry the incumbent's 5 or more). The
+ensemble's factor time goes from 36% of its wall to 0.5%; what remains is
+evaluation and assembly of every lane at each chord iteration. On the
+BSIM4 sweep the nominal point takes the ladder's 61 iterations once and
+the 64 lanes settle in 2 chord iterations each: 19.7 times less wall.
+Kill lines (round 2, B4): lanes leaving the shared factor 0% (line: 10%);
+on `tests/shared_factor.zig`'s chain the level-1 variance is 0.21 of level
+0's (line: a quarter), with B4 within its error of plain Monte Carlo on
+16,000 independent points.

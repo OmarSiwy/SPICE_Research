@@ -2628,3 +2628,26 @@ the one technique an operating point runs on, and evaluates a wave's
 instances alone through a range of each batch (the sub-batch evaluation of
 request 22b, in place); a bypassed stage forgets the batch it touched. Its
 graph and tables are charged to `symbolic`, its per-wave solves to `solve`.
+
+**RM8. B4's shared factor is a chord iteration on the nominal operating point's last factor, mode class, under a pin.**
+Request 19 asks for an operating-point batch mode that factors the nominal
+lane once and counts the lanes that leave it. `operating_point.Batch.chord`
+iterates every lane from the nominal point (the circuit as built, solved on
+the incumbent's path) on that point's last sparse factor, one factor value
+feeding every lane (`sparse_lu.solveShared`, the replay's sums under
+`solve_forms.Ownership.shared`), under the unchanged acceptance test; with
+the plan's `estimator = multilevel` an operating-point batch runs it for
+`itl1` iterations, a lane that settles is recorded as plain Newton's and
+every other restarts from zero on its own factors, the incumbent's path.
+The point a lane accepts differs from its own Newton's by at most the
+acceptance bound, so the class is mode, which decision 6.3's default
+ceiling allows; the brief's "rounding-class factor" would be a narrower
+factor, not built. The spine now gives an operating-point batch its
+population as `Features.samples`, so B4 is admitted there; it is not in
+`Contract.proven`: a DC sweep is such a batch too, and its far points leave
+the nominal factor after `itl1` chord iterations, so it runs under a pin
+(`estimator=multilevel` on the bench). The multilevel estimator's levels
+are the caller's: `tests/shared_factor.zig` drives it with a one-iteration
+chord as the cheap level and each lane's own Newton as the fine one.
+Alternative: a features signal that a batch is an ensemble (its lanes'
+parameters drawn, not swept), which the session does not carry.

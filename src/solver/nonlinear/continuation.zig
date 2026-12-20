@@ -35,6 +35,7 @@
 //!     - `pub fn init(gpa: Allocator, lane_count: u32, unknown_count: u32, options: Options) Allocator.Error!Ladder`
 //!     - `pub fn deinit(ladder: *Ladder, gpa: Allocator) void`
 //!     - `pub fn hold(ladder: *Ladder, lane: usize) void`
+//!     - `pub fn settle(ladder: *Ladder, lane: usize, iterations: u32) void`
 //!     - `pub fn loading(ladder: Ladder) bool`
 //!     - `pub fn advance(ladder: *Ladder, state: *newton.State, x: []f64) bool`
 
@@ -221,6 +222,21 @@ pub const Ladder = struct {
 
     /// Whether some lane's solve loads a diagonal, scaled sources or holds:
     /// whether the homotopy load has anything to do this iteration.
+
+    /// Records that `lane` converged on plain Newton in `iterations`
+    /// iterations run outside the ladder's own solves (B4's shared nominal
+    /// factor): its phase is final and its record names plain Newton, as
+    /// `advance` leaves a lane plain Newton settled.
+    /// Asserts the lane is on plain Newton, not held.
+    pub fn settle(ladder: *Ladder, lane: usize, iterations: u32) void {
+        assert(ladder.phases[lane] == .plain);
+        assert(!ladder.held[lane]);
+        ladder.phases[lane] = .converged;
+        ladder.records[lane].converged_on = .plain;
+        ladder.records[lane].iterations.getPtr(.plain).* += iterations;
+        assert(ladder.records[lane].total() >= iterations);
+    }
+
     pub fn loading(ladder: Ladder) bool {
         assert(ladder.loading_lanes <= ladder.lane_count);
         return ladder.loading_lanes > 0;

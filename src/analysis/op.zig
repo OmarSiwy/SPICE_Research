@@ -34,7 +34,7 @@
 //! - `pub fn schema(circuit: *const Circuit) core.QuerySchema`
 //! - `pub fn depends(params: Params) registry.analysis.Prerequisites`
 //! - `pub fn evaluations(params: Params, circuit: *const Circuit) u64`
-//! - `pub const Context`, `pub const Batch`, `pub const Census`: what one lane batch runs on, its working planes and what P4's pass did (`operating_point/`).
+//! - `pub const Context`, `pub const Batch`, `pub const Census`, `pub const Estimator`: what one lane batch runs on, its working planes, what P4's pass did and how its lanes are factored (`operating_point/`).
 //! - `pub fn run(comptime technique: techniques.Tag, gpa: Allocator, context: Context(...), lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome) Allocator.Error!void`
 
 const std = @import("std");
@@ -83,6 +83,9 @@ pub const Batch = operating_point.Batch;
 
 /// What P4's wave-order pass did on a batch.
 pub const Census = operating_point.Census;
+
+/// One factor per lane, or B4's shared nominal factor.
+pub const Estimator = operating_point.Estimator;
 
 /// Newton iterations the planner may expect of one cold operating point:
 /// the collection's own count for the shared example from zero with

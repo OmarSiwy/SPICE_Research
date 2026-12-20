@@ -36,7 +36,7 @@ of the known-gap table (docs/TESTING.md).
 | 1 | Nested-dissection ordering for thick blocks | exact | `src/solver/linear/nested_dissection.zig` | known gap |
 | 2 | B5 step machine | mode | `src/solver/integrate/step_machine.zig` | known gap; its parts (coefficients, dense output, events, defect ledger) are real |
 | 3 | A6 adjoint sampled noise | analysis | `src/solver/integrate/adjoint_noise.zig` | known gap; the trajectory store (R8) is real |
-| 4 | B4 multilevel Monte Carlo | estimator | `src/estimate/multilevel.zig` | real, tested against plain Monte Carlo; the shared factor is requested (request 19) |
+| 4 | B4 multilevel Monte Carlo | estimator | `src/estimate/multilevel.zig`, `src/operating_point/root.zig` (`chord`) | real, tested against plain Monte Carlo; the shared factor built (request 19, DECISIONS RM8), pinned |
 | 5 | N2 torn Krylov | tolerance | `src/solver/linear/torn_krylov.zig` | known gap |
 | 6 | P1 and P2 bit-equal bypass | exact | `src/solver/nonlinear/bypass.zig`, `src/device/assembly/bypass.zig` | real, bitwise against every instance evaluated; pinned, not chosen (DECISIONS RM4) |
 | 7 | P4 wave-order start | mode | `src/solver/nonlinear/wave_order.zig`, `src/operating_point/waves.zig` | real, under the unchanged acceptance test; chosen for dear devices (DECISIONS RM6) |
@@ -119,7 +119,15 @@ of the known-gap table (docs/TESTING.md).
   theoretical count), 3.2 times near 1.3e-3, failure near 1e5 variables.
 - **Kill experiment** (round 2): round 1's A4 and A5 decks; dead as a
   default if the level-2 variance is above a quarter of level 1's, or if more
-  than 10% of lanes leave the shared factor. **Not run** on a deck.
+  than 10% of lanes leave the shared factor. **Run here** with the core
+  (round 1's decks are not in this repository; the bench's ensemble and a
+  chain at its switching point stand in; docs/BENCH.md section 21): no
+  lane of `ensemble_op`'s 1,024 or of the BSIM4 sweep's 64 left the shared
+  factor; the fine level's variance is 0.21 of the coarse level's on the
+  chain (`tests/shared_factor.zig`), B4 within its error of plain Monte
+  Carlo; wall time 3.4 times less on the ensemble (factor pairs 282,670 to
+  276), 19.7 times on the BSIM4 sweep. **Verdict: keep**, under a pin: the
+  planner cannot tell an ensemble from a sweep (DECISIONS RM8).
 - **Here.** `src/estimate/multilevel.zig`'s test: on a problem whose levels
   are Newton budgets (1, 2 and 6 iterations), B4 matches plain Monte Carlo
   on 40,000 independent points within four combined standard errors and
