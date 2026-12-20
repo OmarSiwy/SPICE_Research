@@ -680,10 +680,10 @@ is docs/TESTING.md; the rows above are the foundation's and the slice's.
   unknown is tested as a current (request 13).
 - No example card has `oracle_passed` set. The calibrated files of an L4,
   an A100 and an H100 (`tests/placement/machines/*_calibrated.zon`) do, and
-  on them the planner places evaluation on the card where it wins; the
-  spine then refuses the plan (`not_built`): the device stage has no card
-  path yet (request 45, DECISIONS G7). Production models have no CUDA
-  entry (request 46, G8).
+  on them the planner keeps every bench case on the host
+  (research/gpu/REPORT.md section 4). A plan with work on a card would be
+  refused (`not_built`): the device stage has no card path yet (request
+  45, DECISIONS G7). Production models have no CUDA entry (request 46, G8).
 
 ## 13. Scheduler (`src/sched/`)
 

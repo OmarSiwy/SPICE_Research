@@ -2632,9 +2632,13 @@ program on a card host outside gVisor.
 **G7. The bench prices against any machine file: `zig build bench -- machine=<file>`.**
 The planner's decisions on a calibrated file can be seen on every case
 without editing the bench's own file; with the argument, each case's
-table is followed by its plan. A plan that places evaluation or the
-factor on a card is refused by the spine (`run.unbuilt`, `not_built`):
-the device stage has no card path yet (REQUESTS 45).
+table is followed by its plan. On the L4, A100 and H100 files the planner
+keeps all 25 cases on the host (research/gpu/REPORT.md section 4: too few
+instances per launch for the hand-written models, no card row for BSIM4,
+the fixed costs not repaid by the margin). A plan that did place
+evaluation or the factor on a card would be refused by the spine
+(`run.unbuilt`, `not_built`): the device stage has no card path yet
+(REQUESTS 45).
 
 **G8. Production models on cards: not this phase.**
 The CUDA kernels are the hand-written models'. A production model runs
