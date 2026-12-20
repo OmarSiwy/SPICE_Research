@@ -25,6 +25,7 @@
 //! - `pub const Symbolic`, `Ordering`, `Counts`, `wide_front`, `Error`: the symbolic step (`symbolic.zig`).
 //! - `pub const Pivoting`: the pivot thresholds (`pivot.zig`).
 //! - `pub const nested_dissection`: registered item 1, one of the symbolic step's orderings.
+//! - `pub const transversal`: the zero-free diagonal, which P4's waves match equations by (`transversal.zig`).
 //! - `pub const front`: the dense-front kernel, its implementations named by `front.Kernel` (`front.zig`).
 //! - `pub const solve_forms`: replay, inverted blocks and inverse products, with a factor per lane or one shared (`solve_forms.zig`).
 //! - `pub const Element`, `pub const Split`: the element a factor holds, and a complex plane (`element.zig`).
@@ -38,6 +39,7 @@
 //! - `pub fn solve(numeric: anytype, rhs: @TypeOf(numeric.*).Plane, pool: *exec.Pool, width: exec.Width) void`
 //! - `pub const Applied`, `pub const Inverse`: a real batch's factors as a rounding-class solve form applies them.
 //! - `pub fn solveApplied(numeric: *Numeric, applied: Applied, rhs: []f64, pool: *exec.Pool, width: exec.Width) void`
+//! - `pub fn solveShared(numeric: *const Numeric, rhs: []f64, work: []f64, lane_count: u32, pool: *exec.Pool, width: exec.Width) bool`
 //! - `pub fn invert(numeric: *Numeric, structure: *const Symbolic, applied: Applied, pool: *exec.Pool, width: exec.Width) void`
 //! - `pub fn solveTransposed(numeric: anytype, rhs: @TypeOf(numeric.*).Plane, pool: *exec.Pool, width: exec.Width) void`
 //! - `pub const lu_replay`, `pub const lu_replay_solve`: the width-1 GPU entries (real).
@@ -57,6 +59,8 @@ const replay = @import("replay.zig");
 const element = @import("element.zig");
 /// Nested dissection, registered item 1: an ordering of the symbolic step for thick blocks.
 pub const nested_dissection = @import("nested_dissection/root.zig");
+/// The zero-free diagonal: the symbolic step's, and P4's matching of equations to unknowns.
+pub const transversal = @import("transversal.zig");
 /// The solve forms of a factor: replay, inverted blocks, inverse products.
 pub const solve_forms = @import("solve_forms.zig");
 /// The dense-front kernel and its implementations.
@@ -334,6 +338,33 @@ pub fn solve(numeric: anytype, rhs: @TypeOf(numeric.*).Plane, pool: *exec.Pool, 
 /// Asserts that `rhs` holds `n` entries at the batch's lane count.
 pub fn solveApplied(numeric: *Numeric, applied: Applied, rhs: []f64, pool: *exec.Pool, width: exec.Width) void {
     solveWith(.direct, numeric, applied, rhs, pool, width);
+}
+
+/// Solves `A x = rhs` in place for each of `lane_count` right-hand sides
+/// with the one factor of the single-lane batch `numeric`: B4's shared
+/// nominal factor (request 19), the replay's sums with one factor value
+/// feeding every lane (`solve_forms.Ownership.shared`), so each lane's
+/// bits are a single-lane solve's of its own right-hand side. `work` is
+/// scratch of `n` entries per lane. Returns false, `rhs` untouched, when
+/// the lane is singular or holds a factor of its own, off the planes.
+/// Allocates nothing.
+/// Asserts a single-lane batch and the sizes of `rhs` and `work`.
+pub fn solveShared(numeric: *const Numeric, rhs: []f64, work: []f64, lane_count: u32, pool: *exec.Pool, width: exec.Width) bool {
+    assert(numeric.lane_count == 1);
+    assert(rhs.len == work.len);
+    if (numeric.singular[0] or numeric.epoch_of_lane[0] != shared) return false;
+    const structure = numeric.structure().?;
+    assert(rhs.len == @as(usize, structure.n) * lane_count);
+    const Context = struct { structure: *const Symbolic, numeric: *const Numeric, rhs: []f64, work: []f64, lane_count: u32 };
+    const context: Context = .{ .structure = structure, .numeric = numeric, .rhs = rhs, .work = work, .lane_count = lane_count };
+    groups.run(pool, width, lane_count, &context, struct {
+        fn group(comptime F: type, shared_context: *const Context, first: usize) void {
+            const one = shared_context.numeric;
+            const planes = .{ .lower = one.lower, .upper = one.upper, .diagonal = one.diagonal, .work = shared_context.work };
+            solve_forms.solveReplay(F, .shared, shared_context.structure, planes, shared_context.rhs, shared_context.lane_count, first);
+        }
+    }.group);
+    return true;
 }
 
 /// Writes the inverted planes of `applied`'s form for every lane on the
@@ -1084,6 +1115,61 @@ test "the pivot check fires on a matrix built to need a pivot change, and the la
     var x = [_]f64{ 2.000001, 6, 6, 6, 8, 8 };
     solve(&numeric, &x, &pool, .w2);
     for ([_]f64{ 1, 1, 2, 2, 3, 3 }, x) |want, got| try testing.expectApproxEqAbs(want, got, 1e-12);
+}
+
+test "one lane's factor shared by many right-hand sides gives each the bits of its own single-lane solve" {
+    // Oracle: the single-lane batch's own `solve` of each right-hand side, one at a time,
+    // compared bitwise with the shared solve of all of them at once, at every width and
+    // on one and three workers; a singular factor refuses and leaves them as they were.
+    const gpa = testing.allocator;
+    var prng: std.Random.DefaultPrng = .init(0x5ba4ed);
+    const random = prng.random();
+    var system: System = try .init(gpa, random, 20, 4);
+    defer system.deinit(gpa);
+    const n = system.n;
+    const lane_count = 9;
+    const values = try system.values(gpa, random, 1);
+    defer gpa.free(values);
+    var ordered: Symbolic = try .init(gpa, system.assembly.pattern, .minimum_degree);
+    defer ordered.deinit(gpa);
+    var single: exec.Pool = try .init(gpa, testing.io, 1);
+    defer single.deinit(gpa);
+    var nominal: Numeric = try .init(gpa, 1);
+    defer nominal.deinit(gpa);
+    _ = try factor(&ordered, &nominal, values, .of(.{}), gpa, &single, .w1);
+    const rhs = try gpa.alloc(f64, n * lane_count);
+    defer gpa.free(rhs);
+    for (rhs) |*value| value.* = random.float(f64) * 10 - 5;
+    const expected = try gpa.alloc(f64, n * lane_count);
+    defer gpa.free(expected);
+    var one: [32]f64 = undefined;
+    for (0..lane_count) |lane| {
+        for (one[0..n], 0..) |*value, row| value.* = rhs[row * lane_count + lane];
+        solve(&nominal, one[0..n], &single, .w1);
+        for (one[0..n], 0..) |value, row| expected[row * lane_count + lane] = value;
+    }
+    const shared_rhs = try gpa.alloc(f64, n * lane_count);
+    defer gpa.free(shared_rhs);
+    const work = try gpa.alloc(f64, n * lane_count);
+    defer gpa.free(work);
+    for ([_]u32{ 1, 3 }) |worker_count| {
+        var pool: exec.Pool = try .init(gpa, testing.io, worker_count);
+        defer pool.deinit(gpa);
+        for ([_]exec.Width{ .w1, .w2, .w4, .w8 }) |width| {
+            @memcpy(shared_rhs, rhs);
+            try testing.expect(solveShared(&nominal, shared_rhs, work, lane_count, &pool, width));
+            try expectSameBits(expected, shared_rhs);
+        }
+    }
+    // A zero column makes the one factor singular: refused, right-hand sides untouched.
+    var broken: Numeric = try .init(gpa, 1);
+    defer broken.deinit(gpa);
+    const pattern = system.assembly.pattern;
+    for (pattern.column_starts[2]..pattern.column_starts[3]) |slot| values[slot] = 0;
+    _ = try factor(&ordered, &broken, values, .of(.{}), gpa, &single, .w1);
+    @memcpy(shared_rhs, rhs);
+    try testing.expect(!solveShared(&broken, shared_rhs, work, lane_count, &single, .w1));
+    try expectSameBits(rhs, shared_rhs);
 }
 
 test "a lane on trial whose first replay fails its check takes its own first factor, which is no fallback" {

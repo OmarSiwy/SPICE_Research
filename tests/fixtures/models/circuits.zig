@@ -198,6 +198,7 @@ pub fn operatingPoint(gpa: Allocator, arena: Allocator, circuit: *const Circuit,
 }
 
 /// `operatingPoint`, and the rung of the continuation ladder it converged on, in `rung`.
+/// The ladder from zero is pinned: its rung is what is compared with ngspice's.
 pub fn operatingPointOn(gpa: Allocator, arena: Allocator, circuit: *const Circuit, accuracy: core.Accuracy, pool: *exec.Pool, rung: *continuation.Rung) !core.Result {
     var ledger: probe.Ledger = try .init(gpa, pool.workerCount(), 1);
     defer ledger.deinit(gpa);
@@ -207,6 +208,7 @@ pub fn operatingPointOn(gpa: Allocator, arena: Allocator, circuit: *const Circui
         .parameters = .{ .op = &.{.{}} },
         .accuracy = accuracy,
         .machine = &machine,
+        .overrides = .{ .initialiser = .continuation },
     });
     try testing.expectEqual(@as(?run.Refusal, null), report.refusals[0]);
     if (report.statuses[0] != .complete) return error.LaneFailed;

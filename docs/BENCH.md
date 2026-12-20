@@ -1377,3 +1377,111 @@ The single-lane post-layout cases gain from item 3 as well: once their
 one lane falls back, the planes it left no longer replay and solve beside
 its own factor. No item touches the BSIM4 evaluation; its 2-worker time
 follows the second vCPU's other tenant, in either direction.
+
+## 19. Bit-equal bypass (registered item 6): the pre-layout cases with and without it
+
+Same host, 2026-12-20, branch `remaining`. `zig build bench -Dprobe --
+<case> workers=1 bypass=none|bit_equal`, the bench's median of 5 (ms),
+load under 1 except where said. Evaluations are the `evaluate` region's
+items: elements (an instance in one lane) evaluated, so with bypass the
+ranges' covered elements (DECISIONS RM2). The P1 and P2 shares were
+counted with a temporary counter in `assembly/bypass.zig` over the same
+runs (not kept): P1 is the share of elements whose inputs had not moved,
+P2 the share of the rest that read another element's evaluation. Results
+are bitwise those without bypass (`tests/bypass/`).
+
+| Case | evaluations none / bypass | P1 skips | P2 shares | evaluate none / bypass | wall none / bypass |
+|---|---|---|---|---|---|
+| `tran_prelayout_bsim4_single` (500 stages, BSIM4) | 831,000 / 684,848 | 0.17% | 24.6% | 664.1 / 578.9 | 773.9 / 679.3 |
+| `prelayout_bsim4_small` (50 stages, operating point) | 6,100 / 5,334 | 3.7% | 9.2% | 5.90 / 5.74 | 7.04 / 6.78 |
+| `prelayout_bsim4_large` (5,000 stages, operating point) | 1,700,000 / 1,062,678 | 0.06% | 42.0% | 2,017 to 2,131 / 1,589 to 1,614 | 2,467 to 2,617 / 1,956 to 1,998 |
+| `prelayout_bsim4_sweep` (50 stages, 64 lanes) | 390,400 / 354,744 | 4.7% | 9.0% | 406.1 / 454.3 | 461.1 / 513.7 |
+| `tran_prelayout_bsim4_sweep` (16 lanes) | 711,200 / 709,664 | 0.15% | 0.14% | 545.3 / 597.5 | 615.6 / 667.8 |
+| `tran_prelayout_single` (square law) | 2,749,581 / 529,979 | 79.6% | 6.4% | 10.0 / 22.0 | 105.0 / 117.3 |
+| `prelayout_single_large` (square law, 10,000 stages) | 110,011 / 88 | 0% | 99.9% | 0.57 / 1.57 | 9.97 / 10.04 |
+| `prelayout_sweep` (square law, 64 lanes) | 17,600 / 9,706 | 0.1% | 77% | 0.056 / 0.279 | 0.251 / 0.531 |
+
+The large operating point's runs without bypass vary from run to run (the
+first at 2,177 ms with a 53% spread; three later ones 2,467 to 2,617 ms at
+1,187 to 1,254 ns an evaluation); the range is given.
+
+The cost of bypass, its selection and its copies, per element it looks
+at, against one evaluation without it: 38 ns (4.8%) on the 1,000-instance
+batches of the transient, 75 ns (9.8%) on the transient sweep, about
+205 ns (17%) on the 5,000-instance operating point and 219 ns (21%) on the
+64-lane sweep: the key columns of a large batch leave the cache, and each
+member copies 142 outputs. Gathering the evaluated elements into compact
+planes and scattering their outputs back, the first form built, cost 9.8%
+on the transient and 25 to 31% on the large operating point (DECISIONS
+RM2). On the square-law model an evaluation is about 4 ns, under the
+selection's own cost, so bypass slows every such case though it removes
+up to 99.9% of its evaluations.
+
+Kill lines (round 3 `prelayout/REPORT.md`; docs/RESEARCH.md item 6): P1 at
+exact bits skips 0.06 to 4.7% of BSIM4 evaluations, under its 30% line;
+P2 shares 24.6% on the transient chain and 42% on the deep operating
+point (over 30% there only), and its selection costs more than 10% of an
+evaluation exactly where it passes the duplicate line. Wall time: 12%
+less on the BSIM4 transient chain, 19 to 24% less on the deep operating
+point, 11 and 8% more on the two BSIM4 sweeps.
+
+## 20. P4, the wave-order start (registered item 7): the operating-point cases with and without it
+
+Same host, 2026-12-20, branch `remaining`. `zig build bench -Dprobe --
+<case> workers=1 initialiser=continuation|wave_order`, the bench's median
+of 5 (ms). Evaluations are the `evaluate` region's items (instances times
+lanes); with P4 they hold its two probes, its waves' instances and
+ordinary Newton's passes after it. Every lane converges by the unchanged
+acceptance test either way.
+
+| Case | evaluations ladder / P4 | Newton iterations ladder / P4 | wall ladder / P4 |
+|---|---|---|---|
+| `prelayout_bsim4_small` (50 stages, input 0 V) | 6,100 / 900 | 61 / 2 | 6.94 / 1.74 to 2.52 |
+| `prelayout_bsim4_large` (5,000 stages) | 1,700,000 / 90,000 | 170 / 2 | 2,121 / 218 |
+| `prelayout_bsim4_sweep` (50 stages, 64 lanes) | 390,400 / 64,000 | 61 / 2 | 615 / 68 |
+| `postlayout_bsim4_dc` | 146,000 / 9,000 | 146 / 2 | 182 / 22.3 |
+| `cold_op_deep_chain` (square law, 200 stages, mid-rail input) | 119,400 / 3,000 | 298 / 2 | 3.24 / 0.35 |
+| `prelayout_single_large` (square law, 10,000 stages, input 0 V) | 110,011 / 150,015 | 5 / 5 | 9.33 / 10.66 |
+| `prelayout_single_small` (square law, 25 stages) | 275 / 375 | 5 / 2 | 0.036 / 0.061 |
+| `prelayout_sweep` (square law, 64 lanes) | 17,600 / 24,000 | 5 / 2 | 0.257 / 1.6 to 3.0 |
+| `dc_sweep` | 17,600 / 24,000 | 319 / 128 (all lanes) | 0.380 / 2.96 |
+| `ensemble_op` (1,024 lanes) | 281,600 / 384,000 | 5 / 2 | 9.94 / 32.7 |
+| `postlayout_thin_dc` (73,339 unknowns) | 73,337 / 100,005 | 5 / 5 | 44.1 / 50.2 |
+
+BSIM4: 6.1 to 18.9 times fewer evaluations (9 to 10 an instance where
+the ladder took 61 to 170) and 2.7 to 9.7 times less wall time, the deep chain
+most. The round-4 ngspice baseline on BSIM4 chains (31 to 552 iterations at
+50 to 10,000 stages) is the same order as this core's ladder. The square
+law: 40 times fewer evaluations where the ladder struggles (the deep chain,
+298 iterations), but where plain Newton takes 5 iterations P4's two probes
+and its own host work cost more than they save: its per-unknown, per-lane
+residuals and dense solves are 73% of the 64-lane sweep's wall, and an
+evaluation there costs about 5 ns. Hence the admission (DECISIONS RM6):
+the planner chooses P4 for an operating point whose instances stage at
+least 64 outputs on average, which takes it on every BSIM4 case above and
+on none of the square-law ones. The largest component of the chains,
+rails torn, is one unknown (`tests/wave_order.zig`).
+
+## 21. B4's shared factor (registered item 4, request 19): the ensemble against the per-lane path
+
+Same host, 2026-12-20, branch `remaining`. `zig build bench -Dprobe --
+<case> workers=1 estimator=independent|multilevel`, the bench's median of 5
+(ms). With `multilevel`, an operating-point batch solves the nominal point
+on the incumbent's path, then iterates every lane on that point's one
+factor (DECISIONS RM8).
+
+| Case | wall per lane / shared | factor pairs | evaluations | Newton iterations at most |
+|---|---|---|---|---|
+| `ensemble_op` (1,024 supply samples, square-law ring) | 9.05 / 2.68 | 282,670 / 276 | 281,600 / 128,275 | 5 / 2 |
+| `prelayout_bsim4_sweep` (64 lanes, BSIM4 chain; `initialiser=continuation`) | 450 / 22.8 | 378,688 / 5,917 | 390,400 / 18,900 | 61 / 2 |
+
+No lane left the shared factor in either (every lane's record is at most
+2 iterations; a lane that left would carry the incumbent's 5 or more). The
+ensemble's factor time goes from 36% of its wall to 0.5%; what remains is
+evaluation and assembly of every lane at each chord iteration. On the
+BSIM4 sweep the nominal point takes the ladder's 61 iterations once and
+the 64 lanes settle in 2 chord iterations each: 19.7 times less wall.
+Kill lines (round 2, B4): lanes leaving the shared factor 0% (line: 10%);
+on `tests/shared_factor.zig`'s chain the level-1 variance is 0.21 of level
+0's (line: a quarter), with B4 within its error of plain Monte Carlo on
+16,000 independent points.

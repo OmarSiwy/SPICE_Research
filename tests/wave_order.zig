@@ -1,0 +1,168 @@
+//! Suite: P4, the wave-order operating-point start (registered item 7). A
+//! circuit in; the operating point Newton reaches from P4's pass out,
+//! against the collection's operating point and against Newton from zero,
+//! each within the unchanged acceptance test; and the waves a chain cuts into.
+//! Cites: build brief 2.5 item 7 and 4.10 (P4's oracle: the unchanged
+//! acceptance test); circuit-sim-by-hand `00-shared-example.md` sections 1
+//! and 4 (through `fixtures/operating_points.zon`); round 3
+//! `prelayout/REPORT.md`, P4.
+//!
+//! Contents: tests only.
+
+const std = @import("std");
+const testing = std.testing;
+const Allocator = std.mem.Allocator;
+const core = @import("core");
+const exec = @import("exec");
+const probe = @import("probe");
+const plan = @import("plan");
+const run = @import("run");
+const solver = @import("solver");
+const assembly = @import("assembly");
+const op = @import("analyses").Module(.op);
+const technique = @import("techniques").Module(.charge_flux_mna);
+const circuits = @import("circuits");
+const cards = @import("bench_cards");
+const shared_example = @import("shared_example.zig");
+const Circuit = core.circuit.Circuit;
+
+/// The collection's operating points, from `fixtures/generate.py`.
+const fixture: Fixture = @import("fixtures/operating_points.zon");
+
+const Fixture = struct {
+    source: []const u8,
+    models_sha256: []const u8,
+    variants: []const struct {
+        variant: shared_example.Variant,
+        nodes: []const struct { name: []const u8, volts: f64 },
+        inductor_current: ?f64,
+    },
+};
+
+/// A host with no card: every plan runs on the CPU.
+const machine: plan.machine.Machine = .{ .host = .{ .name = "test host" } };
+
+// ---- private ----
+
+/// One operating point of `circuit` through the spine under `overrides`.
+fn operatingPoint(gpa: Allocator, arena: Allocator, circuit: *const Circuit, overrides: plan.Overrides) !run.Report {
+    var pool: exec.Pool = try .init(gpa, testing.io, 1);
+    defer pool.deinit(gpa);
+    var ledger: probe.Ledger = try .init(gpa, 1, 2);
+    defer ledger.deinit(gpa);
+    return run.run(gpa, arena, testing.io, &pool, &ledger, .{
+        .circuit = circuit,
+        .queries = &.{.{ .analysis = run.tagOf("op"), .params = 0 }},
+        .parameters = .{ .op = &.{.{}} },
+        .accuracy = .{},
+        .machine = &machine,
+        .overrides = overrides,
+    });
+}
+
+/// Fails unless every unknown of `actual` is within ngspice's bound of `expected`
+/// (`reltol` relative plus `vntol` on a voltage, `abstol` on a current), at twice
+/// the bound, since both points are Newton's within it.
+fn expectWithinAcceptance(circuit: *const Circuit, expected: []const f64, actual: []const f64) !void {
+    const accuracy: core.Accuracy = .{};
+    for (expected, actual, 0..) |a, b, unknown| {
+        const floor = if (unknown < circuit.nodeCount()) accuracy.vntol else accuracy.abstol;
+        const bound = 2 * (accuracy.reltol * @max(@abs(a), @abs(b)) + floor);
+        if (!(@abs(a - b) <= bound)) {
+            std.debug.print("unknown {d}: {e} against {e}\n", .{ unknown, b, a });
+            return error.PointMoved;
+        }
+    }
+}
+
+/// What P4's pass did on `circuit`'s operating point, one lane.
+fn censusOf(gpa: Allocator, circuit: *const Circuit) !op.Census {
+    var pool: exec.Pool = try .init(gpa, testing.io, 1);
+    defer pool.deinit(gpa);
+    var ledger: probe.Ledger = try .init(gpa, 1, 1);
+    defer ledger.deinit(gpa);
+    var layout: assembly.Layout = try .init(gpa, circuit);
+    defer layout.deinit(gpa);
+    var system = try technique.unknowns(gpa, circuit, layout);
+    defer system.deinit();
+    var symbolic: solver.linear.sparse_lu.Symbolic = try .init(gpa, system.conductance.pattern, .minimum_degree);
+    defer symbolic.deinit(gpa);
+    const context: op.Context(technique) = .{
+        .circuit = circuit,
+        .layout = layout,
+        .system = &system,
+        .linear = .{ .sparse_lu = .{ .symbolic = &symbolic } },
+        .accuracy = .{},
+        .pool = &pool,
+        .width = .w1,
+        .site = .{ .io = testing.io, .ledger = &ledger, .worker = 0, .query = .from(0) },
+        .initialiser = .wave_order,
+    };
+    var batch: op.Batch(technique) = try .init(gpa, context, 1);
+    defer batch.deinit(gpa);
+    try batch.prepare(gpa, context, &.{.{}});
+    batch.stampStepSize(context);
+    try batch.solve(gpa, context);
+    try testing.expectEqual(solver.nonlinear.newton.Verdict.converged, batch.state.verdicts[0]);
+    return batch.census;
+}
+
+test "the wave-order start reaches the collection's operating point of the shared example" {
+    // Oracle: the collection's operating point (`scripts/models.py`, through
+    // `fixtures/operating_points.zon`), within the unchanged acceptance test's bound:
+    // P4 changes Newton's path, never what it accepts.
+    const gpa = testing.allocator;
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    var circuit = try shared_example.build(gpa, .reference);
+    defer circuit.deinit();
+    const report = try operatingPoint(gpa, arena.allocator(), &circuit, .{ .initialiser = .wave_order });
+    try testing.expectEqual(.complete, report.statuses[0]);
+    const expected = fixture.variants[0];
+    try testing.expectEqual(shared_example.Variant.reference, expected.variant);
+    const accuracy: core.Accuracy = .{};
+    const values = report.results[0].data;
+    for (expected.nodes, 0..) |node, unknown| {
+        try testing.expect(@abs(values[unknown] - node.volts) <= accuracy.reltol * @abs(node.volts) + accuracy.vntol);
+    }
+}
+
+test "on chains the wave-order start reaches Newton's point from zero in fewer Newton iterations" {
+    // Oracle: the operating point plain Newton and the ladder reach from zero, within
+    // the acceptance test (both are Newton's points within it); the Newton iterations
+    // after P4's pass counted against the incumbent's. A BSIM4 chain of the bench's
+    // cards and the square-law chain with its input at mid-rail (the bench's cold
+    // starts, shortened).
+    const gpa = testing.allocator;
+    var bsim4 = try circuits.cmosChain(gpa, .bsim4va, .{ .stages = 12, .n = cards.bsim4_nch.parameters, .p = cards.bsim4_pch.parameters });
+    defer bsim4.deinit();
+    var square = try circuits.chain(gpa, .{ .stages = 40, .input_volts = circuits.supply_volts / 2 });
+    defer square.deinit();
+    for ([_]*const Circuit{ &bsim4, &square }) |circuit| {
+        var arena: std.heap.ArenaAllocator = .init(gpa);
+        defer arena.deinit();
+        const zero = try operatingPoint(gpa, arena.allocator(), circuit, .{ .initialiser = .continuation });
+        const waved = try operatingPoint(gpa, arena.allocator(), circuit, .{ .initialiser = .wave_order });
+        try testing.expectEqual(.complete, zero.statuses[0]);
+        try testing.expectEqual(.complete, waved.statuses[0]);
+        try expectWithinAcceptance(circuit, zero.results[0].data, waved.results[0].data);
+        try testing.expect(waved.iterations[0] < zero.iterations[0]);
+    }
+}
+
+test "a chain cuts into one wave per stage with the rails torn" {
+    // Oracle: by hand. The bench's BSIM4 chain of S stages: the supply and input
+    // nodes read nothing once matched to their branch rows, each stage's output reads
+    // the one before, and each branch current reads what hangs on its node, so the
+    // largest component is one unknown and there are more waves than stages; the two
+    // branch currents, read by nothing, are left to Newton. (A graph with no zero-free
+    // diagonal has no waves: `wave_order.zig`'s test.)
+    const gpa = testing.allocator;
+    const stages = 6;
+    var circuit = try circuits.cmosChain(gpa, .bsim4va, .{ .stages = stages, .n = cards.bsim4_nch.parameters, .p = cards.bsim4_pch.parameters });
+    defer circuit.deinit();
+    const census = try censusOf(gpa, &circuit);
+    try testing.expectEqual(@as(u32, 1), census.largest);
+    try testing.expect(census.waves > stages);
+    try testing.expectEqual(@as(u32, 2), census.left);
+}

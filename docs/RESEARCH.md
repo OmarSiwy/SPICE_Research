@@ -36,10 +36,10 @@ of the known-gap table (docs/TESTING.md).
 | 1 | Nested-dissection ordering for thick blocks | exact | `src/solver/linear/nested_dissection.zig` | known gap |
 | 2 | B5 step machine | mode | `src/solver/integrate/step_machine.zig` | known gap; its parts (coefficients, dense output, events, defect ledger) are real |
 | 3 | A6 adjoint sampled noise | analysis | `src/solver/integrate/adjoint_noise.zig` | known gap; the trajectory store (R8) is real |
-| 4 | B4 multilevel Monte Carlo | estimator | `src/estimate/multilevel.zig` | real, tested against plain Monte Carlo; the shared factor is requested (request 19) |
+| 4 | B4 multilevel Monte Carlo | estimator | `src/estimate/multilevel.zig`, `src/operating_point/root.zig` (`chord`) | real, tested against plain Monte Carlo; the shared factor built (request 19, DECISIONS RM8), pinned |
 | 5 | N2 torn Krylov | tolerance | `src/solver/linear/torn_krylov.zig` | known gap |
-| 6 | P1 and P2 bit-equal bypass | exact | `src/solver/nonlinear/bypass.zig` | known gap |
-| 7 | P4 wave-order start | mode | `src/solver/nonlinear/wave_order.zig` | known gap |
+| 6 | P1 and P2 bit-equal bypass | exact | `src/solver/nonlinear/bypass.zig`, `src/device/assembly/bypass.zig` | real, bitwise against every instance evaluated; pinned, not chosen (DECISIONS RM4) |
+| 7 | P4 wave-order start | mode | `src/solver/nonlinear/wave_order.zig`, `src/operating_point/waves.zig` | real, under the unchanged acceptance test; chosen for dear devices (DECISIONS RM6) |
 | 8 | S4 warped envelope | analysis | `src/solver/integrate/warped_envelope.zig` | known gap |
 | 9 | H1 host-ceiling gate | exact | `src/plan/place.zig` | real (the planner's) |
 
@@ -119,7 +119,15 @@ of the known-gap table (docs/TESTING.md).
   theoretical count), 3.2 times near 1.3e-3, failure near 1e5 variables.
 - **Kill experiment** (round 2): round 1's A4 and A5 decks; dead as a
   default if the level-2 variance is above a quarter of level 1's, or if more
-  than 10% of lanes leave the shared factor. **Not run** on a deck.
+  than 10% of lanes leave the shared factor. **Run here** with the core
+  (round 1's decks are not in this repository; the bench's ensemble and a
+  chain at its switching point stand in; docs/BENCH.md section 21): no
+  lane of `ensemble_op`'s 1,024 or of the BSIM4 sweep's 64 left the shared
+  factor; the fine level's variance is 0.21 of the coarse level's on the
+  chain (`tests/shared_factor.zig`), B4 within its error of plain Monte
+  Carlo; wall time 3.4 times less on the ensemble (factor pairs 282,670 to
+  276), 19.7 times on the BSIM4 sweep. **Verdict: keep**, under a pin: the
+  planner cannot tell an ensemble from a sweep (DECISIONS RM8).
 - **Here.** `src/estimate/multilevel.zig`'s test: on a problem whose levels
   are Newton budgets (1, 2 and 6 iterations), B4 matches plain Monte Carlo
   on 40,000 independent points within four combined standard errors and
@@ -170,8 +178,20 @@ of the known-gap table (docs/TESTING.md).
   leaves tolerance; P2, unique keys per iterate on
   `scaling_parallel_inverters_2000` and `sram_bsim4_10k`, dead if exact-bit
   duplicates are under 30% once P1 is on, or if the hash and gather exceed
-  10% of one evaluation. **Not run.** Decision 6.12: replace the bench BSIM4
-  card before ranking bypass (its decks are nearly idle).
+  10% of one evaluation. **Run here** with the core on the bench's
+  pre-layout cases (ESpice's decks are not in this repository; the bench's
+  BSIM4 chains stand in), docs/BENCH.md section 19, results bitwise:
+  P1 at exact bits skips 0.06 to 4.7% of BSIM4 evaluations (dead by its
+  line; 79.6% on the square-law chain, whose evaluation costs about 4 ns);
+  P2 shares 24.6% of the rest on a 500-stage BSIM4 transient chain, 42% on
+  a 5,000-stage operating point, 9% on 64-lane sweeps, and its selection
+  and copies cost 4.8% of an evaluation at 1,000 instances a batch, 17 to
+  21% at 5,000 instances or 64 lanes. Wall: 12% less on the transient
+  chain, 19 to 24% less on the deep operating point, 8 to 11% more on the
+  BSIM4 sweeps. **Verdict:** P1 at exact bits dead on BSIM4; P2 kept as
+  registered and built, pinned only (the planner does not choose it:
+  DECISIONS RM4), since its duplicate line passes only where its cost line
+  fails.
 
 ### 7. P4 wave-order start
 
@@ -185,7 +205,16 @@ of the known-gap table (docs/TESTING.md).
   mid-rail input (round 4 `oracle`).
 - **Kill experiment** (round 3 `prelayout`): ESpice's operating-point decks;
   dead if evaluations fall less than 3 times or the largest component holds
-  over half the unknowns after tearing the rails. **Not run.**
+  over half the unknowns after tearing the rails. **Run here** with the
+  core on the bench's cold-start cases (docs/BENCH.md section 20): with
+  BSIM4, 6.1 to 18.9 times fewer evaluations (900 against 6,100 on 50
+  stages, 90,000 against 1,700,000 on 5,000, 9,000 against 146,000 on the
+  post-layout case; 9 to 10 an instance against the ladder's 61 to 170), 2 Newton iterations after the pass against 61 to 170
+  on the ladder, wall time 2.7 to 9.7 times less; the largest component of
+  a chain, rails torn, one unknown. On the square-law model it loses where
+  plain Newton needs 5 iterations (its evaluations cost about 5 ns).
+  **Verdict: keep**; chosen by the planner where instances stage at least 64
+  outputs on average (DECISIONS RM5, RM6).
 
 ### 8. S4 warped envelope
 
@@ -372,8 +401,28 @@ legal conclusion.
 
 ## 6. Run in this repository
 
-No kill experiment has been run here; build order step 8 is a later step.
-What was computed here: the elimination-game counts behind the nested
+Kill experiments run with the core itself on this host (2 vCPUs, no card),
+plan phase 7 (the `remaining` builder), each against the bench's cases that
+stand in for the decks its line names (round 1's, round 2's and ESpice's
+decks are not in this repository):
+
+| Item | Run on | Verdict | Numbers |
+|---|---|---|---|
+| 6, P1 | the bench's BSIM4 and square-law pre-layout cases (BENCH 19) | dead at exact bits on BSIM4 | 0.06 to 4.7% of BSIM4 evaluations skipped (line: 30%); 79.6% on the square-law transient, whose evaluation costs about 4 ns |
+| 6, P2 | the same | kept, pinned only | duplicates 24.6% (transient chain), 42% (5,000-stage operating point), 9% (sweeps), line 30%; selection and copies 4.8% of an evaluation at 1,000 instances, 17 to 21% at 5,000 or 64 lanes, line 10%; wall 12 to 24% less on single BSIM4 circuits, 8 to 11% more on sweeps |
+| 7, P4 | the bench's cold starts (BENCH 20) | keep; chosen for dear devices | BSIM4: 6.1 to 18.9 times fewer evaluations (line: 3), 2.7 to 9.7 times less wall, largest component one unknown; square law: slower where plain Newton takes 5 iterations |
+| 4, B4 | `ensemble_op`, the BSIM4 sweep, a chain at its switching point (BENCH 21) | keep, pinned | 0% of lanes left the shared factor (line: 10%); level variance ratio 0.21 (line: 0.25); 3.4 and 19.7 times less wall |
+
+Not run here, and why: nested dissection against METIS (decision K14) needs
+a multilevel partitioner this repository does not have; B5's located
+against landed events at matched accuracy needs ESpice's `d2_plain` and
+`d2_twin`; A6's StrongARM latch needs a latch deck with BSIM4 noise and a
+1,000-lane transient-noise run; S4's ring VCO needs S4's body (known gap
+`warped_envelope`); every hook's line needs its hook built, or a card, or
+a deck this repository lacks (section 2). The torn-Krylov solver's time
+test ran earlier (docs/BENCH.md section 16).
+
+What was computed here before: the elimination-game counts behind the nested
 dissection check (`tests/known_gaps/fill_pairs.py`: on 16, 24 and 32 square
 grids a geometric dissection takes 0.51, 0.41 and 0.35 of the natural
 order's multiply-add pairs) and the step bound of the grid-policy check,

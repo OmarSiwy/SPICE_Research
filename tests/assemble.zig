@@ -84,7 +84,7 @@ test "the Newton matrix and residual pulled at the slots devices touch are bitwi
     try testing.expect(system.jacobian.slots.len < g_slots);
 
     for ([_]u32{ 1, 3, 9 }) |lanes| {
-        var stage: assembly.Stage = try .init(gpa, &circuit, layout, lanes);
+        var stage: assembly.Stage = try .init(gpa, &circuit, layout, lanes, .none);
         defer stage.deinit(gpa);
         draw(random, stage.cells);
         stage.cells[stage.cells.len / 2] = std.math.nan(f64);

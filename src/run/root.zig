@@ -312,6 +312,7 @@ const Spine = struct {
                     .family = @field(plan.Family, @tagName(A.family)),
                     .newton_iterations = A.iterations_estimate,
                     .lanes = view.population,
+                    .samples = if (A.family == .operating_point) view.population else 1,
                 }, models);
                 // An integrator pin reaches the batches that step in time and a steady-state
                 // pin the periodic ones (DECISIONS T9, P5): a session holds their operating points too.
@@ -371,6 +372,13 @@ const Spine = struct {
                     .none => unreachable, // a periodic plan always names one
                     inline else => |steady| @field(@FieldType(@TypeOf(context), "steady"), @tagName(steady)),
                 };
+                // Bypass (op, dc, tran), the wave-order start and B4's shared factor (op, dc) run where a context carries them.
+                if (placed.what.bypass == .bit_equal and !@hasField(@TypeOf(context), "bypass")) return refuse(spine, view, lane_outcomes, .{ .not_built = .bypass });
+                if (placed.what.initialiser == .wave_order and !@hasField(@TypeOf(context), "initialiser")) return refuse(spine, view, lane_outcomes, .{ .not_built = .initialiser });
+                if (placed.what.estimator == .multilevel and !@hasField(@TypeOf(context), "estimator")) return refuse(spine, view, lane_outcomes, .{ .not_built = .estimator });
+                if (@hasField(@TypeOf(context), "bypass")) context.bypass = switch (placed.what.bypass) { inline else => |choice| @field(assembly.Bypass, @tagName(choice)) };
+                if (@hasField(@TypeOf(context), "initialiser")) context.initialiser = switch (placed.what.initialiser) { inline else => |choice| @field(@FieldType(@TypeOf(context), "initialiser"), @tagName(choice)) };
+                if (@hasField(@TypeOf(context), "estimator")) context.estimator = switch (placed.what.estimator) { inline else => |choice| @field(@FieldType(@TypeOf(context), "estimator"), @tagName(choice)) };
                 const schedule = spine.schedule.?;
                 const lanes: registry.analysis.Lanes = .{
                     .rows = view.lanes,
@@ -635,7 +643,9 @@ fn unmet(comptime A: type, provides: core.requirements.Set) bool {
 /// compile error here until someone says whether the spine runs it.
 /// `continuation` runs the operating point's ladder (plain Newton, gmin
 /// stepping, source stepping; `solver.nonlinear.continuation`).
-/// `independent` runs each sample as its own lane.
+/// `independent` runs each sample as its own lane. `bit_equal` bypass, the
+/// `wave_order` start and the `multilevel` estimator's shared factor run in
+/// the analyses whose context carries them and are refused in `batch` elsewhere.
 fn unbuilt(placed: plan.Plan) ?plan.Field {
     switch (placed.what.linear) {
         .sparse_lu, .dense_lu, .torn_krylov => {},
@@ -644,18 +654,9 @@ fn unbuilt(placed: plan.Plan) ?plan.Field {
         .none, .trapezoid_gear2, .step_machine => {},
     }
     switch (placed.what.steady) { .none, .shooting, .harmonic_balance => {} }
-    switch (placed.what.initialiser) {
-        .none, .continuation => {},
-        .wave_order => return .initialiser,
-    }
-    switch (placed.what.bypass) {
-        .none => {},
-        .bit_equal => return .bypass,
-    }
-    switch (placed.what.estimator) {
-        .none, .independent => {},
-        .multilevel => return .estimator,
-    }
+    switch (placed.what.initialiser) { .none, .continuation, .wave_order => {} }
+    switch (placed.what.bypass) { .none, .bit_equal => {} }
+    switch (placed.what.estimator) { .none, .independent, .multilevel => {} }
     switch (placed.where.evaluate) {
         .cpu => {},
         .cuda, .hip => return .evaluate,

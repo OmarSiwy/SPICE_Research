@@ -1,0 +1,432 @@
+//! The layout and the planes of the device stage: a circuit in; where
+//! each batch's unknown, field, state and cell columns sit (`Layout`, once
+//! per topology), and the planes one lane batch evaluates through
+//! (`Stage`), with the planes bit-equal bypass keeps (`Remembered`) when the
+//! lane batch runs with it. Every plane holds the lanes of one entry
+//! adjacent. Only `root.zig` and its siblings import this file.
+//! Cites: build brief 4.2 and 4.3; docs/DECISIONS.md D14 and D18; build
+//! brief 2.5 item 6 (the bypass key: the unknowns read and the held values).
+//!
+//! Contents:
+//! - `pub const Offsets = struct`: where one batch sits in the layout.
+//! - `pub const Layout = struct`: the offsets of every batch and the gather tape.
+//!     - `pub fn init(gpa: Allocator, circuit: *const Circuit) Allocator.Error!Layout`
+//!     - `pub fn deinit(layout: *Layout, gpa: Allocator) void`
+//!     - `pub fn cell(layout: Layout, batch: BatchId, output: u32, instance: u32) u32`
+//! - `pub const Stage = struct`: the planes of one lane batch.
+//!     - `pub fn init(gpa: Allocator, circuit: *const Circuit, layout: Layout, lane_count: u32, bypass: Bypass) Allocator.Error!Stage`
+//!     - `pub fn deinit(stage: *Stage, gpa: Allocator) void`
+//!     - `pub fn field(stage: Stage, offsets: Offsets, index: u8) []f64`
+//!     - `pub fn setField(stage: *Stage, batch: BatchId, offsets: Offsets, index: u8, element: usize, value: f64) void`
+//!     - `pub fn stateColumn(stage: Stage, plane: []f64, offsets: Offsets, index: u32) []f64`
+//! - `pub const Bypass = enum`: whether a lane batch's `linearize` evaluates every instance.
+//! - `pub const Remembered = struct`: what bit-equal bypass keeps for one lane batch.
+//!     - `pub fn init(gpa: Allocator, circuit: *const Circuit, layout: Layout, lane_count: u32) Allocator.Error!Remembered`
+//!     - `pub fn deinit(planes: *Remembered, gpa: Allocator) void`
+//!     - `pub fn heldCount(batch: Batch) u32`
+//! - `pub fn stateCount(batch: Batch) u32`: the committed state fields of one instance of a batch.
+//! - `pub fn outputCount(batch: Batch) u32`: the staging cells of one instance of a batch.
+//! - `pub fn columnsNeeded(batch: Batch) usize`: the column pointers a production batch's calls take.
+
+const std = @import("std");
+const assert = std.debug.assert;
+const Allocator = std.mem.Allocator;
+const core = @import("core");
+const events = @import("events");
+const device = @import("device");
+const solver = @import("solver");
+const staging = device.staging;
+const Circuit = core.circuit.Circuit;
+const Batch = core.circuit.Batch;
+const BatchId = core.circuit.BatchId;
+
+/// Where one batch sits in the layout, in columns of `instance_count`
+/// entries: its unknown columns, its field columns, its committed state
+/// columns and its staging cells.
+pub const Offsets = struct { first_unknown: u32, first_field: u32, first_state: u32, first_cell: u32, instance_count: u32 };
+
+/// The offsets of every batch and the gather tape, built once per topology.
+/// Cells are laid out for `linearize`; `residual` stages into the first
+/// cells of the same range.
+pub const Layout = struct {
+    /// One row per batch, in batch order.
+    offsets: []const Offsets,
+    /// The plane entry each instance reads for each of its unknowns: one
+    /// array per unknown of a batch, at `Offsets.first_unknown`. A ground
+    /// terminal names entry `entry_count - 1`, which the plane keeps at zero.
+    entries: []const u32,
+    /// Entries of the unknown plane: the circuit's unknowns, then ground.
+    entry_count: u32,
+    /// Instance field values of all batches together.
+    field_count: u32,
+    /// Committed state values of all batches together.
+    state_count: u32,
+    /// Staging cells of all batches together.
+    cell_count: u32,
+
+    /// Lays out `circuit`: unknown `u` reads plane entry `u`, as the
+    /// circuit numbers its unknowns. Caller owns the layout and must
+    /// `deinit` it with `gpa`.
+    pub fn init(gpa: Allocator, circuit: *const Circuit) Allocator.Error!Layout {
+        const offsets = try gpa.alloc(Offsets, circuit.batches.len);
+        errdefer gpa.free(offsets);
+        var unknowns: u64 = 0;
+        var fields: u64 = 0;
+        var states: u64 = 0;
+        var cells: u64 = 0;
+        for (circuit.batches, offsets) |batch, *row| {
+            row.* = .{
+                .first_unknown = @intCast(unknowns),
+                .first_field = @intCast(fields),
+                .first_state = @intCast(states),
+                .first_cell = @intCast(cells),
+                .instance_count = batch.instance_count,
+            };
+            unknowns += @as(u64, batch.terminal_count + batch.internal_count) * batch.instance_count;
+            fields += @as(u64, batch.field_count) * batch.instance_count;
+            states += @as(u64, stateCount(batch)) * batch.instance_count;
+            cells += @as(u64, outputCount(batch)) * batch.instance_count;
+            assert(cells <= staging.cell_max);
+        }
+
+        const entries = try gpa.alloc(u32, @intCast(unknowns));
+        errdefer gpa.free(entries);
+        for (circuit.batches, offsets) |batch, row| {
+            const count = batch.instance_count;
+            for (0..batch.terminal_count) |terminal| {
+                const column = entries[row.first_unknown + terminal * count ..][0..count];
+                for (column, batch.terminal(@intCast(terminal))) |*source, node| {
+                    source.* = if (node == core.circuit.ground) circuit.unknown_count else node.index();
+                }
+            }
+            for (0..batch.internal_count) |internal| {
+                const column = entries[row.first_unknown + (batch.terminal_count + internal) * count ..][0..count];
+                for (column, 0..) |*source, instance| {
+                    const unknown = batch.unknownOf(@intCast(batch.terminal_count + internal), @intCast(instance));
+                    source.* = if (unknown == .none) circuit.unknown_count else unknown.index();
+                }
+            }
+        }
+        // The gather reads `entries` with no bound of its own: every entry names the plane.
+        for (entries) |source| assert(source <= circuit.unknown_count);
+        return .{
+            .offsets = offsets,
+            .entries = entries,
+            .entry_count = circuit.unknown_count + 1,
+            .field_count = @intCast(fields),
+            .state_count = @intCast(states),
+            .cell_count = @intCast(cells),
+        };
+    }
+
+    /// Frees the layout with the `gpa` it was built from.
+    pub fn deinit(layout: *Layout, gpa: Allocator) void {
+        gpa.free(layout.offsets);
+        gpa.free(layout.entries);
+        layout.* = undefined;
+    }
+
+    /// The staging cell of output `output` of instance `instance` of
+    /// `batch`. `output` counts in the order of the mode being staged.
+    /// Asserts that the batch and the instance exist.
+    pub fn cell(layout: Layout, batch: BatchId, output: u32, instance: u32) u32 {
+        const row = layout.offsets[batch.index()];
+        const result = staging.cellOf(row.first_cell, row.instance_count, output, instance);
+        assert(result < layout.cell_count);
+        return result;
+    }
+};
+
+/// The planes of one lane batch, each with the lanes of one entry adjacent.
+pub const Stage = struct {
+    lane_count: u32,
+    /// The gathered unknowns: what the evaluation kernels read.
+    unknowns: []f64,
+    /// The instance fields per lane: a sweep or a sample writes its own
+    /// parameter values here before it evaluates.
+    fields: []f64,
+    /// The staged outputs: what the evaluation kernels write and the pull maps read.
+    cells: []f64,
+    /// The unknowns each limiting batch was last evaluated at by
+    /// `linearize`: the previous point its next `limit` reads. Laid out as
+    /// `unknowns`; the columns of a batch that does not limit are never
+    /// touched (ponytail: one offset serves both planes; size it per
+    /// limiting batch if a large model set makes it matter).
+    limited: []f64,
+    /// The committed state every evaluation of a stateful batch reads, and
+    /// the pending state `accept` writes: one entry per state field and
+    /// instance, laid out as `fields`. Starts at each model's defaults.
+    state: events.state.Planes,
+    /// Scratch: the column pointers of one production batch's library
+    /// call, its inputs then its outputs. Holds the most any production
+    /// batch of the circuit needs (`columnsNeeded`).
+    columns: [][*]f64,
+    /// Bit-equal bypass's planes, when the lane batch runs with it;
+    /// `linearize` evaluates every instance without them.
+    bypass: ?Remembered = null,
+
+    /// Allocates the planes for `lane_count` lanes and copies every
+    /// instance field of `circuit` to every lane. With `.bit_equal` it also
+    /// allocates bypass's planes, about the stage's own size again, and
+    /// every `linearize` of the stage then evaluates only the instances
+    /// whose inputs changed, each distinct state once, staging the bytes of
+    /// evaluating every instance (P1 and P2, registered item 6). Caller owns
+    /// the stage and must `deinit` it with `gpa`.
+    /// Asserts that `lane_count >= 1`.
+    pub fn init(gpa: Allocator, circuit: *const Circuit, layout: Layout, lane_count: u32, bypass: Bypass) Allocator.Error!Stage {
+        assert(lane_count >= 1);
+        assert(layout.offsets.len == circuit.batches.len);
+        const unknowns = try gpa.alloc(f64, layout.entries.len * lane_count);
+        errdefer gpa.free(unknowns);
+        const fields = try gpa.alloc(f64, @as(usize, layout.field_count) * lane_count);
+        errdefer gpa.free(fields);
+        const cells = try gpa.alloc(f64, @as(usize, layout.cell_count) * lane_count);
+        errdefer gpa.free(cells);
+        const limited = try gpa.alloc(f64, unknowns.len);
+        errdefer gpa.free(limited);
+        var state: events.state.Planes = try .init(gpa, layout.state_count, lane_count);
+        errdefer state.deinit(gpa);
+        var needed: usize = 0;
+        for (circuit.batches) |batch| needed = @max(needed, columnsNeeded(batch));
+        const columns = try gpa.alloc([*]f64, needed);
+        errdefer gpa.free(columns);
+        for (circuit.batches, layout.offsets) |batch, row| {
+            const lanes = fields[@as(usize, row.first_field) * lane_count ..][0 .. batch.values.len * lane_count];
+            for (batch.values, 0..) |value, entry| @memset(lanes[entry * lane_count ..][0..lane_count], value);
+        }
+        const remembered: ?Remembered = switch (bypass) {
+            .none => null,
+            .bit_equal => try .init(gpa, circuit, layout, lane_count),
+        };
+        var stage: Stage = .{ .lane_count = lane_count, .unknowns = unknowns, .fields = fields, .cells = cells, .limited = limited, .state = state, .columns = columns, .bypass = remembered };
+        for (circuit.batches, layout.offsets) |batch, row| {
+            const record = device.layoutOf(device.kindOf(batch));
+            for (record.state_defaults[0..record.state_count], 0..) |default, index| {
+                @memset(stage.stateColumn(state.committed, row, @intCast(index)), default);
+                @memset(stage.stateColumn(state.pending, row, @intCast(index)), default);
+            }
+        }
+        return stage;
+    }
+
+    /// Frees the planes with the `gpa` they were allocated from.
+    pub fn deinit(stage: *Stage, gpa: Allocator) void {
+        gpa.free(stage.unknowns);
+        gpa.free(stage.fields);
+        gpa.free(stage.cells);
+        gpa.free(stage.limited);
+        gpa.free(stage.columns);
+        stage.state.deinit(gpa);
+        if (stage.bypass) |*remembered| remembered.deinit(gpa);
+        stage.* = undefined;
+    }
+
+    /// Instance field `index` of the batch at `offsets`: one value per
+    /// instance and lane. Its values are written through `setField`.
+    /// Asserts that the column lies inside the field plane.
+    pub fn field(stage: Stage, offsets: Offsets, index: u8) []f64 {
+        const first = (@as(usize, offsets.first_field) + @as(usize, index) * offsets.instance_count) * stage.lane_count;
+        const len = @as(usize, offsets.instance_count) * stage.lane_count;
+        assert(first + len <= stage.fields.len);
+        return stage.fields[first..][0..len];
+    }
+
+    /// Sets field `index` of element `element` (an instance in one lane,
+    /// `instance * lane_count + lane`) of batch `batch` at `offsets` to
+    /// `value`: a sweep's point or a sample. Bypass then re-evaluates the
+    /// batch from its next `linearize` and keys its states on the fields
+    /// themselves, not on the circuit's classes.
+    /// Asserts that the element lies inside the batch.
+    pub fn setField(stage: *Stage, batch: BatchId, offsets: Offsets, index: u8, element: usize, value: f64) void {
+        const column = stage.field(offsets, index);
+        assert(element < column.len);
+        column[element] = value;
+        if (stage.bypass) |*remembered| {
+            remembered.remembered[batch.index()] = false;
+            remembered.own_fields[batch.index()] = true;
+        }
+    }
+
+    /// State field `index` of the batch at `offsets` in `plane`, the
+    /// committed or the pending one of `state`: one value per instance and lane.
+    /// Asserts that the column lies inside the plane.
+    pub fn stateColumn(stage: Stage, plane: []f64, offsets: Offsets, index: u32) []f64 {
+        const first = (@as(usize, offsets.first_state) + @as(usize, index) * offsets.instance_count) * stage.lane_count;
+        const len = @as(usize, offsets.instance_count) * stage.lane_count;
+        assert(plane.len == stage.state.committed.len);
+        assert(first + len <= plane.len);
+        return plane[first..][0..len];
+    }
+};
+
+/// Whether a lane batch's `linearize` evaluates every instance (`none`)
+/// or runs bit-equal bypass (`bit_equal`); `plan.Bypass` names the same choice.
+pub const Bypass = enum { none, bit_equal };
+
+/// What bit-equal bypass keeps for one lane batch: the unknown plane each
+/// value plane was last linearized at; per batch, the held inputs its
+/// staged cells were last evaluated at and its instances' classes; and the
+/// scratch of one batch's selection, sized once for the largest batch. An element is an instance in one
+/// lane. P1 finds the elements whose inputs moved: an unknown it reads
+/// (through the gather tape, against `x_last`), or a held input
+/// (`heldCount` words: a limiting model's previous point, its committed
+/// state). Its fields change only through `Stage.setField`, which forgets
+/// the batch. P2's key is the unknowns read, the held inputs and the
+/// element's instance class (the circuit's, fields bit-equal over the
+/// model's class fields) while no field of the batch was set, and every
+/// field in place of the class after.
+pub const Remembered = struct {
+    /// Per batch: whether its staged cells hold the outputs of its `last`
+    /// inputs. Cleared by anything else that writes its cells or its fields.
+    remembered: []bool,
+    /// Per batch: whether some lane's field was set apart from the circuit's.
+    own_fields: []bool,
+    /// The unknown plane each value plane was last linearized at
+    /// (`core.circuit.ValuePlane` order), and per entry and lane whether
+    /// the plane being linearized moved it.
+    x_last: [2][]f64,
+    moved: []bool,
+    /// Per batch: where its columns start in `last`, and in `classes`.
+    first_held: []usize,
+    first_element: []usize,
+    /// The held inputs each batch's staged cells belong to, `heldCount`
+    /// columns of instances times lanes per batch.
+    last: []f64,
+    /// Each element's instance class, its bits as a key word.
+    classes: []f64,
+    /// Scratch of one batch, one entry per element: whether its inputs changed.
+    differ: []bool,
+    /// The elements whose outputs are written this iteration, ascending.
+    pending: []u32,
+    /// Per pending element, the element whose evaluation it reads.
+    representative: []u32,
+    /// The elements evaluated, ascending: the first of each distinct key.
+    evaluated: []u32,
+    /// The pending elements that read another's evaluation, and that element.
+    members: []u32,
+    sources: []u32,
+    /// The hash table of `solver.nonlinear.bypass.representatives`.
+    table: []u32,
+    /// One batch's key columns and their `last` columns, as slices.
+    keys: [][]const f64,
+    lasts: [][]f64,
+
+    /// Allocates the planes for `circuit` at `lane_count` lanes, nothing
+    /// remembered. Caller owns them and must `deinit` them with `gpa`.
+    pub fn init(gpa: Allocator, circuit: *const Circuit, layout: Layout, lane_count: u32) Allocator.Error!Remembered {
+        assert(lane_count >= 1);
+        assert(layout.offsets.len == circuit.batches.len);
+        const batch_count = circuit.batches.len;
+        const first_held = try gpa.alloc(usize, batch_count);
+        errdefer gpa.free(first_held);
+        const first_element = try gpa.alloc(usize, batch_count);
+        errdefer gpa.free(first_element);
+        var sizes: Sizes = .{};
+        for (circuit.batches, first_held, first_element) |batch, *held, *element| {
+            const elements = @as(usize, batch.instance_count) * lane_count;
+            const record = device.layoutOf(device.kindOf(batch));
+            held.* = sizes.held_words;
+            element.* = sizes.element_total;
+            sizes.held_words += heldCount(batch) * elements;
+            sizes.element_total += elements;
+            sizes.elements = @max(sizes.elements, elements);
+            sizes.keys = @max(sizes.keys, record.unknown_count + heldCount(batch) + @max(1, batch.field_count));
+        }
+        var planes: Remembered = undefined;
+        planes.first_held = first_held;
+        planes.first_element = first_element;
+        const entries = @as(usize, layout.entry_count) * lane_count;
+        planes.x_last[0] = try gpa.alloc(f64, entries);
+        errdefer gpa.free(planes.x_last[0]);
+        planes.x_last[1] = try gpa.alloc(f64, entries);
+        errdefer gpa.free(planes.x_last[1]);
+        planes.moved = try gpa.alloc(bool, entries);
+        errdefer gpa.free(planes.moved);
+        planes.remembered = try gpa.alloc(bool, batch_count);
+        errdefer gpa.free(planes.remembered);
+        planes.own_fields = try gpa.alloc(bool, batch_count);
+        errdefer gpa.free(planes.own_fields);
+        planes.last = try gpa.alloc(f64, sizes.held_words);
+        errdefer gpa.free(planes.last);
+        planes.classes = try gpa.alloc(f64, sizes.element_total);
+        errdefer gpa.free(planes.classes);
+        planes.differ = try gpa.alloc(bool, sizes.elements);
+        errdefer gpa.free(planes.differ);
+        planes.pending = try gpa.alloc(u32, sizes.elements);
+        errdefer gpa.free(planes.pending);
+        planes.representative = try gpa.alloc(u32, sizes.elements);
+        errdefer gpa.free(planes.representative);
+        planes.evaluated = try gpa.alloc(u32, sizes.elements);
+        errdefer gpa.free(planes.evaluated);
+        planes.members = try gpa.alloc(u32, sizes.elements);
+        errdefer gpa.free(planes.members);
+        planes.sources = try gpa.alloc(u32, sizes.elements);
+        errdefer gpa.free(planes.sources);
+        planes.table = try gpa.alloc(u32, solver.nonlinear.bypass.tableLength(@intCast(sizes.elements)));
+        errdefer gpa.free(planes.table);
+        planes.keys = try gpa.alloc([]const f64, sizes.keys);
+        errdefer gpa.free(planes.keys);
+        planes.lasts = try gpa.alloc([]f64, sizes.keys);
+        @memset(planes.remembered, false);
+        @memset(planes.own_fields, false);
+        for (planes.x_last) |plane| @memset(plane, 0);
+        for (circuit.batches, first_element) |batch, first| {
+            const classes = planes.classes[first..][0 .. @as(usize, batch.instance_count) * lane_count];
+            for (batch.class_of, 0..) |class, instance| @memset(classes[instance * lane_count ..][0..lane_count], @bitCast(@as(u64, class)));
+        }
+        return planes;
+    }
+
+    /// Frees the planes with the `gpa` they were allocated from.
+    pub fn deinit(planes: *Remembered, gpa: Allocator) void {
+        for (planes.x_last) |plane| gpa.free(plane);
+        gpa.free(planes.moved);
+        inline for (.{ "remembered", "own_fields", "first_held", "first_element", "last", "classes", "differ", "pending", "representative", "evaluated", "members", "sources", "table", "keys", "lasts" }) |name| {
+            gpa.free(@field(planes, name));
+        }
+        planes.* = undefined;
+    }
+
+    /// The held inputs of one element of `batch`, in words: a limiting
+    /// model's previous point and its committed state.
+    pub fn heldCount(batch: Batch) u32 {
+        const record = device.layoutOf(device.kindOf(batch));
+        const points: u32 = if (record.limits) record.unknown_count else 0;
+        return points + record.state_count;
+    }
+};
+
+/// The largest columns of one batch, and the totals over batches,
+/// `Remembered.init` sizes its planes by.
+const Sizes = struct {
+    held_words: usize = 0,
+    element_total: usize = 0,
+    elements: usize = 0,
+    keys: usize = 0,
+};
+
+/// How many committed state fields one instance of `batch` holds: its
+/// model's `State` fields, or none.
+pub fn stateCount(batch: Batch) u32 {
+    return device.layoutOf(device.kindOf(batch)).state_count;
+}
+
+/// Staging cells per instance of `batch`: its outputs in `linearize`, the
+/// larger of the two modes.
+pub fn outputCount(batch: Batch) u32 {
+    return device.layoutOf(device.kindOf(batch)).linearize_count;
+}
+
+/// The column pointers a production batch's library calls take at most
+/// (`run.zig`'s `Pointers`): the iterate and the point, the fields and the
+/// state, then the outputs. None for a hand-written model.
+pub fn columnsNeeded(batch: Batch) usize {
+    const kind = device.kindOf(batch);
+    if (device.handWrittenOf(kind) != null) return 0;
+    const record = device.layoutOf(kind);
+    return 2 * @as(usize, record.unknown_count) + record.field_count + record.state_count + @max(record.linearize_count, record.state_count);
+}
+
+comptime {
+    assert(@sizeOf(Offsets) == 20);
+}

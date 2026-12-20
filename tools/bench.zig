@@ -40,8 +40,9 @@ pub fn main(init: std.process.Init) !void {
     // Arguments after `--` choose at run time, so one build of the bench
     // serves every case: case names, `workers=<n>` for the full pool's size
     // (default: the cores the process may use), `width=w1|w2|w4|w8` to
-    // pin the lane width, and `linear=`, `preconditioner=`, `ordering=` or
-    // `solve_form=` with a value of that plan field to pin it.
+    // pin the lane width, and `linear=`, `preconditioner=`, `ordering=`,
+    // `solve_form=`, `bypass=`, `initialiser=` or `estimator=` with a value
+    // of that plan field to pin it.
     var chosen: std.ArrayList([]const u8) = .empty;
     var workers: u32 = @intCast(@max(1, std.Thread.getCpuCount() catch 1));
     var overrides = bottleneck.pins;
@@ -93,10 +94,11 @@ pub fn main(init: std.process.Init) !void {
 // ---- private ----
 
 /// Pins the plan field `argument` names (`<field>=<value>`, one of
-/// `linear`, `preconditioner`, `ordering`, `solve_form`); false when it
+/// `linear`, `preconditioner`, `ordering`, `solve_form`, `bypass`,
+/// `initialiser`, `estimator`); false when it
 /// names none of them. `InvalidPin` when the value is no value of the field.
 fn pinned(overrides: *@TypeOf(bottleneck.pins), argument: []const u8) error{InvalidPin}!bool {
-    inline for (.{ "linear", "preconditioner", "ordering", "solve_form" }) |field| {
+    inline for (.{ "linear", "preconditioner", "ordering", "solve_form", "bypass", "initialiser", "estimator" }) |field| {
         if (std.mem.startsWith(u8, argument, field ++ "=")) {
             const Value = @typeInfo(@FieldType(@TypeOf(bottleneck.pins), field)).optional.child;
             @field(overrides, field) = std.meta.stringToEnum(Value, argument[field.len + 1 ..]) orelse return error.InvalidPin;

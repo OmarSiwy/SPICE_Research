@@ -81,7 +81,7 @@ const Run = struct {
         errdefer circuit.deinit();
         var layout: assembly.Layout = try .init(gpa, &circuit);
         errdefer layout.deinit(gpa);
-        var stage: assembly.Stage = try .init(gpa, &circuit, layout, lane_count);
+        var stage: assembly.Stage = try .init(gpa, &circuit, layout, lane_count, .none);
         errdefer stage.deinit(gpa);
         var ledger: probe.Ledger = try .init(gpa, 1, 1);
         errdefer ledger.deinit(gpa);

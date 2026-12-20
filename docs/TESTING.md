@@ -90,10 +90,12 @@ Gate on the exit code, never on a piped tail.
 | A point set that is not what it claims | the standard normal's moments within five standard errors (fixed seeds); one seed, the same bytes; a replicate independent of the replicate count | `src/estimate/points.zig` | merge |
 | A wrong level allocation or telescope | hand arithmetic that meets the target variance exactly; a geometric series in closed form | `src/estimate/levels.zig`, `src/estimate/combine.zig` | merge |
 | A wrong importance weight | a normal tail `erfc(3 / sqrt 2) / 2`, estimated within five standard errors; the weight at the shift by hand | `src/estimate/combine.zig` | merge |
-| A registered candidate drifting: B4 | plain Monte Carlo on independent points, which B4 must match without bias, and the biased coarse level it must not | `src/estimate/multilevel.zig` | merge |
+| A registered candidate drifting: B4 | plain Monte Carlo on independent points, which B4 must match without bias, and the biased coarse level it must not: on a toy whose levels are Newton budgets, and on a chain whose cheap level is one chord iteration on the shared nominal factor (16,000 points); each lane on the shared factor within the acceptance bound of its own Newton, a lane that leaves it bitwise the incumbent's; the shared solve bitwise each right-hand side's single-lane solve at every width and worker count, a singular factor refused | `src/estimate/multilevel.zig`, `tests/shared_factor.zig`, `src/solver/linear/sparse_lu/root.zig` | merge |
 | A registered candidate drifting: B5 | the incumbent trapezoid at matched accuracy on round 2's pulse trains (fewer steps, under twice the iterations); the RC's closed form; the crossings of a tight reference, each event an accepted time | `tests/step_machine.zig` | merge |
 | A registered candidate drifting: A6 | the forward covariance recursion, two lanes, a non-symmetric `G` (1e-12); round 1's `e1_noise_mc.py` run by `tests/fixtures/adjoint_noise.py` (each source's share to 1e-9, its 2.8666 uV); a noise Monte Carlo of 8,000 lanes within five standard errors of the sweep's sigma; another method refused | `src/solver/integrate/adjoint_noise.zig`, `tests/adjoint_noise.zig` | merge |
-| A registered candidate drifting: P2, P4, S4, N2, nested dissection | brief 4.10's oracle of each: every instance evaluated bitwise, the unchanged acceptance test, a closed-form envelope, the direct solve, fill against a simpler order | known gaps, `tests/known_gaps/` | merge (expected failures) |
+| A registered candidate drifting: P1 and P2 | every instance evaluated (bypass off, one worker, width 1), bitwise: the staged cells and limited points of one batch of every model of the build through iterates that move every node, one node or nothing, a lane's field set and state committed between, at 1 and 3 lanes, widths 1 and 4, 1 and 2 workers; op, dc and tran through the spine on an SRAM and a BSIM4 chain, every value, iteration and step count; the evaluations counted by hand on nine instances in three states; the selection's word compare at every length through three vector widths, its first-occurrence table against a quadratic scan, the widest gaps against a sort | `tests/bypass/stage.zig`, `tests/bypass/spine.zig`, `src/solver/nonlinear/bypass.zig`, `src/device/assembly/bypass.zig` | merge |
+| A registered candidate drifting: P4 | the unchanged acceptance test: the collection's operating point of the shared example; Newton's point from zero on a BSIM4 chain and the square-law chain, within the acceptance bound, in fewer Newton iterations; the waves of a chain by hand; the graph's matching and levels by hand (a torn rail, a cycle, parallel components, a cut edge, no zero-free diagonal) | `tests/wave_order.zig`, `src/solver/nonlinear/wave_order.zig` | merge |
+| A registered candidate drifting: S4 | brief 4.10's oracle: a closed-form envelope | known gaps, `tests/known_gaps/` | merge (expected failures) |
 | A registered item's declarations drift from the planner's | `plan.Item` and `Item.class`; every item but the host-ceiling gate has one file | `tests/registered.zig` | merge |
 | Wrong placement | table-driven cases including ESpice's `placement.tsv`; purity by types and compile-time evaluation | `tests/placement/` | merge |
 | A backend trusted before it is proven | the `oracle_passed` flag; the planner never auto-places without it | `tests/placement/cases.zig`, `tests/placement/machines.zig` | merge |
@@ -143,8 +145,6 @@ test fails when it differs, and prints the block to paste.
 | Marker | Registered item (brief 2.5) | Body | To adapt | Fails with |
 |---|---|---|---|---|
 | `bsim4_resistance_modes` | the incumbent's | `src/device/vera_map.zig` or `src/analysis/op.zig` | ngspice 45.2 through OSDI (plain Newton; its cold start, `MODEINITJCT`, is one candidate) | `LaneFailed` |
-| `bit_equal_bypass` | 6, `bit_equal_bypass` | `src/solver/nonlinear/bypass.zig` | round 3 `prelayout/p1_dedup.py` | `NotBuilt` |
-| `wave_order_start` | 7, `wave_order_start` | `src/solver/nonlinear/wave_order.zig` | round 3 `prelayout/p3_op.py` | `NotBuilt` |
 | `exact_product_front` | none: B3, a hook for FP64-poor cards | `src/solver/linear/sparse_lu/front.zig` (`exactProduct`) | Ozaki, Ogita, Oishi and Rump, Numer. Algorithms 59, 2012 (error-free splitting); round 4 brief 2.5, "Narrow precision" | `NotBuilt` |
 | `periodic_digital_state` | none: a digital primitive's bits in a periodic steady state | `src/analysis/pss.zig` (`shoot`) and `src/periodic/flow.zig` | ESpice `development` `src/analysis/pss/Shoot.zig` and `TODO.md` Part B 5.2 (a5364cd) | `LaneFailed` |
 | `warped_envelope` | 8, `warped_envelope` | `src/solver/integrate/warped_envelope.zig` | round 3 `timescales/s2_envelope.py` | `NotBuilt` |
@@ -153,7 +153,7 @@ test fails when it differs, and prints the block to paste.
 Before this table was committed, six checks were run against stand-in
 bodies written for the purpose and then removed: ngspice's grid policy from
 its formula, the torn-Krylov solve by dense elimination, bypass by brute
-force, P4 as a start from zero, and A6 as a dense backward sweep each made
+force (its body has since landed and its tests are `tests/bypass/`), P4 as a start from zero, and A6 as a dense backward sweep each made
 their check pass (A6's backward sweep equals the forward covariance
 recursion to 1e-12 with a `G` that is not symmetric; A6's body has since
 landed and its check moved beside it), and nested dissection
@@ -166,9 +166,10 @@ check closed and moved beside the body
 natural order's pairs on a 32 by 32 grid, growth against minimum degree's
 and the grid's asymptotic); `exact_product_front` was seen failing with its
 stub's error only, no body was run against it. B4 (item 4) is built, its
-estimator tested against plain Monte Carlo; running its first level on a shared nominal
-factor is the operating-point analysis's to build (docs/REQUESTS.md,
-request 19). The host-ceiling gate (item 9) is a rule of `plan.place`,
+estimator tested against plain Monte Carlo, its shared nominal factor too
+(`tests/shared_factor.zig`; docs/REQUESTS.md, request 19). P1 and P2 (item 6)
+and P4 (item 7) are built, their checks closed and turned into suites
+(`tests/bypass/`, `tests/wave_order.zig`). The host-ceiling gate (item 9) is a rule of `plan.place`,
 tested in `tests/placement/`.
 
 The bench's cases carry a status of their own (`registry.case.Status`):

@@ -12,8 +12,8 @@
 //! - `pub const newton`: `Options`, `Verdict`, `State`, `accept`.
 //! - `pub const continuation`: `Rung`, `Record`, `Options`, `Ladder`: the ladder, per lane.
 //! - `pub const homotopy`: `Targets`, `Holds`, `load`: a rung's terms and the nodeset holds.
-//! - `pub const bypass`: P1 and P2, registered item 6, a known gap.
-//! - `pub const wave_order`: P4, registered item 7, a known gap.
+//! - `pub const bypass`: P1 and P2, registered item 6: the selection of bit-equal bypass.
+//! - `pub const wave_order`: P4, registered item 7: the waves of a DC graph.
 
 /// Newton's acceptance, update and per-lane verdicts.
 pub const newton = @import("newton.zig");
@@ -21,9 +21,9 @@ pub const newton = @import("newton.zig");
 pub const continuation = @import("continuation.zig");
 /// The terms a rung and the nodesets load into one iteration's system.
 pub const homotopy = @import("homotopy.zig");
-/// P1 and P2, bypass at bit-equal keys: a known gap.
+/// P1 and P2, bypass at bit-equal keys: which elements to evaluate.
 pub const bypass = @import("bypass.zig");
-/// P4, the wave-order initialiser: a known gap.
+/// P4, the wave-order initialiser: the components and waves of a DC graph.
 pub const wave_order = @import("wave_order.zig");
 
 // ---- tests ----

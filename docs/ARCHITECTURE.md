@@ -61,15 +61,15 @@ cases.
 | `solver` | `src/solver/root.zig` | `core`, `exec`, `events` | the linear operator (`apply`), sparse LU with frozen-pattern replay (the default; real and complex, solve and transposed solve), the lane-batched dense LU (a pin), the dense generalised eigensolver (pole-zero), Newton's per-lane acceptance; lane kernels with GPU entries; the time-integration purpose (coefficient tables, the companion, the past, ngspice's step control, the lane clock, watched crossings, B5's step machine, dense output, defect ledger, trajectory store); the periodic steady state's dense pieces (`steady`: the spectral transforms and differentiation, shooting's dense update); the registered items' contracts (section 17) | real (sparse and dense LU, the time loop's pieces, B5, A6 under backward Euler); other registered items known gaps |
 | `estimate` | `src/estimate/root.zig` | `core` | point sets with replicates, levels and their allocation, the telescoping combiner, importance weights, the linear surrogate, B4's driver (section 17) | real |
 | `kernel` | `src/kernel/root.zig` | `core`, `exec`, `device`, `solver` | element functions and their GPU entries: the sample (`exponential`), the evaluation kernel of each hand-written model and mode (a stateful one reading its committed state), `gather`, `reduce`, `limit` (`Limit`, `Shift`), `accept`, `sum`; `library`, a production batch's library calls chunk by chunk with the shift; exports the solvers' entries | real |
-| `assembly` | `src/device/assembly.zig` | `core`, `probe`, `exec`, `events`, `device`, `kernel` | the device stage of the spine: the layout, the stage planes (the committed and pending state among them), `evaluate`, `accept` and `assemble` with their regions; a hand-written batch through its kernel, a production batch through its library's entries, one switch per batch | real |
+| `assembly` | `src/device/assembly/root.zig` | `core`, `probe`, `exec`, `events`, `device`, `kernel`, `solver` | the device stage of the spine: the layout and the stage planes (the committed and pending state among them, `stage.zig`), `evaluate`, `accept` and `assemble` with their regions; a hand-written batch through its kernel, a production batch through its library's entries, one switch per batch, over any element range (`run.zig`); bit-equal bypass (P1 and P2) when the stage runs with it (`bypass.zig`, DECISIONS RM1 to RM4) | real |
 | `registry` | `src/registry/root.zig` | `core`, `probe`, `exec`, `assembly` | the contracts of globbed files | real |
-| `operating_point` | `src/operating_point.zig` | `core`, `probe`, `exec`, `solver`, `device`, `assembly` | the operating-point Newton batch `op` and `dc` share: `Batch`, `Context`, `Point` (a source value, a field value and nodesets per lane), `prepare`, `solve` (DECISIONS SS6) | real |
+| `operating_point` | `src/operating_point/root.zig` (and `waves.zig`, P4's pass) | `core`, `probe`, `exec`, `solver`, `device`, `assembly` | the operating-point Newton batch `op` and `dc` share: `Batch`, `Context`, `Point` (a source value, a field value and nodesets per lane), `prepare`, `solve` (DECISIONS SS6) | real |
 | `small_signal` | `src/small_signal/root.zig` | as `operating_point` | what the small-signal analyses share: `G` and `C` at a lane batch of operating points, `G + jwC` of frequency lanes, sweeps, noise sources, parameters, the pivot order at the operating point (section 18) | real |
 | `periodic` | `src/periodic/root.zig` | as `operating_point`, and `small_signal` | what the periodic analyses share: shooting's flow over one period with its sensitivities (`Flow`), harmonic balance on collocation samples (`Balance`), the conversion matrix of PAC and PNOISE (`Conversion`) (section 19) | real |
 | `analyses`, `techniques`, `cases` | generated | `registry`, one module per globbed file | the tag enum, the entry table, `Module(tag)` | real: `op`, `tran`, `dc`, `ac`, `tf`, `pz`, `sp`, `noise`, `sens`, `pss`, `pac`, `pnoise`, `charge_flux_mna`, every case under `bench/` |
 | `circuit_core` | `src/root.zig` | all of the above except `circuits`, `cases` | re-exports | real |
 | `circuits` | `src/bench/circuits/root.zig` | `core`, `device` | the bench's circuit generators: chain, ring (bare, RC-wired, slow supply), SRAM-like array, toggling flip-flops, RC ladder and mesh, a ripple counter of toggle flip-flops (`digital`), a driven diode ladder (`driven`) | real |
-| `assembly_on` | `src/device/assembly.zig` | as `assembly`, with `probe=probe_on` | the device stage with the probe compiled in, for `tests/assembly.zig` | real |
+| `assembly_on` | `src/device/assembly/root.zig` | as `assembly`, with `probe=probe_on` | the device stage with the probe compiled in, for `tests/assembly.zig` | real |
 | `probe_on`, `probe_off` | `src/probe/root.zig` | `core` | the probe compiled in and compiled out whatever `-Dprobe` says, for tests; imported as `probe=probe_on` | real |
 | `measure` | `src/output/measure/root.zig` | `core` | `.meas` evaluation over a result | real, ESpice's, unchanged |
 | `output` | `src/output/root.zig` | `core`, `measure` | the writers (raw, CSV, PSF, Touchstone, CITI, SST2, FSDB, print), plots and the session | real, ESpice's, unchanged; no importer yet |
@@ -154,8 +154,9 @@ Every table is SoA, sized once from a named capacity, and asserts against it.
 | ledger | `probe/ledger.zig` | `calls`, `items`, `nanoseconds` at `[worker][query][region]` | `u64` each | one block per worker, cache-line aligned |
 | `Circuit` | `core/circuit.zig` | node names, `unknown_count`, linear tables (`voltage_sources`, `resistors`, `grounded_capacitors`, `coupling_capacitors`), `linear_only`, `device_touched` | `NodeId`, `UnknownId` (`u32`), `f64` | immutable after `Builder.finish`; one arena. Unknowns: nodes, then source branches, then internal unknowns batch by batch |
 | `Batch` | `core/circuit.zig` | `terminals[t * count + i]`, `values[f * count + i]`, `card`, `class_of`, `representative` | `NodeId`, `f64`, `u32` | one per card; the cold description (DECISIONS D18) |
-| `Layout` | `device/assembly.zig` | `offsets` per batch, `entries` (the gather tape) | `u32` | per topology; a ground terminal names the plane's last entry, kept at zero |
-| stage planes | `device/assembly.zig` | `unknowns`, `fields`, `cells`, each `[entry * lane_count + lane]` | `f64` | per lane batch; what the kernels walk |
+| `Layout` | `device/assembly/stage.zig` | `offsets` per batch, `entries` (the gather tape) | `u32` | per topology; a ground terminal names the plane's last entry, kept at zero |
+| stage planes | `device/assembly/stage.zig` | `unknowns`, `fields`, `cells`, each `[entry * lane_count + lane]` | `f64` | per lane batch; what the kernels walk |
+| bypass memory | `device/assembly/stage.zig` (`Remembered`) | per value plane the unknowns last linearized at; per batch the held inputs (a limiting model's previous point, the committed state) its cells were evaluated at, each element's instance class; scratch sized for the largest batch | `f64`, `u32`, `bool` | per lane batch, only with bypass; about the stage's held planes again |
 | `PullMap` | `device/staging.zig` | `segment_starts` (a view of the `SlotMap`), `terms` | `u32`, `Term` (`packed struct(u32)`: a 31-bit cell and a sign) | per topology and destination plane |
 
 Handles are `core.Handle("kind")`: an `enum(u32)` with `none` as the top
@@ -873,7 +874,7 @@ const report = try run.run(gpa, arena, io, &pool, &ledger, .{
 | `newton.State`: verdict, iteration count, limit and limited flag per lane | `src/solver/nonlinear/` | the lane batch |
 | `continuation.Ladder`: each lane's rung, its diagonal, source share and hold (hot), its factor or raise, last good value, saved unknowns and record (cold) | `src/solver/nonlinear/` | the lane batch |
 | `homotopy.Targets` (node rows with their diagonal slots, source rows) and `homotopy.Holds` (row, slot, lane, value per held nodeset) | `src/solver/nonlinear/` | the lane batch |
-| `assembly.Stage.limited`: each limiting batch's last evaluation point | `src/device/assembly.zig` | the lane batch |
+| `assembly.Stage.limited`: each limiting batch's last evaluation point | `src/device/assembly/root.zig` | the lane batch |
 
 | Seam | Axis | Second case today | Rung |
 |---|---|---|---|
@@ -951,10 +952,10 @@ the same `commit_snapshot` stage when a model declares it (T16).
 | 1 | Nested dissection | `src/solver/linear/sparse_lu/nested_dissection/` | exact | real; proven by default; the spine builds it for thick blocks of sessions that refactor many times, or when pinned (DECISIONS K14) |
 | 2 | B5 step machine | `src/solver/integrate/step_machine.zig` | mode | real (DECISIONS T10, T11) |
 | 3 | A6 adjoint sampled noise | `src/solver/integrate/adjoint_noise.zig` | analysis | real under backward Euler, no events, on a recorded store; the transient records none yet (DECISIONS SS11, request 32) |
-| 4 | B4 multilevel Monte Carlo | `src/estimate/multilevel.zig` | estimator | real; shared factor requested (request 19) |
+| 4 | B4 multilevel Monte Carlo | `src/estimate/multilevel.zig`; the shared factor `src/operating_point/root.zig` (`chord`), `sparse_lu.solveShared` | estimator | real; the shared factor under a pin (DECISIONS RM8) |
 | 5 | N2 torn Krylov | `src/solver/linear/torn_krylov/` (and `gmres.zig`) | tolerance | real; proven by default; runs where the session pins it, since g is not measured per circuit (DECISIONS TK1 to TK9, BENCH section 16) |
-| 6 | P1 and P2 bypass | `src/solver/nonlinear/bypass.zig` | exact | known gap |
-| 7 | P4 wave-order start | `src/solver/nonlinear/wave_order.zig` | mode | known gap |
+| 6 | P1 and P2 bypass | `src/solver/nonlinear/bypass.zig`, `src/device/assembly/bypass.zig` | exact | real, pinned |
+| 7 | P4 wave-order start | `src/solver/nonlinear/wave_order.zig`, `src/operating_point/waves.zig` | mode | real, chosen for dear devices |
 | 8 | S4 warped envelope | `src/solver/integrate/warped_envelope.zig` | analysis | known gap |
 | 9 | H1 host-ceiling gate | `src/plan/place.zig` | exact | real |
 

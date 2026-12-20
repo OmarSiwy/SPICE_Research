@@ -59,6 +59,11 @@ pub const ModelCount = struct {
     kernel: []const u8,
     /// Instances in the batch, at least 1.
     instances: u32,
+    /// Outputs one evaluation of an instance stages (its model's values and
+    /// partials): a proxy of its evaluation's price that needs no machine
+    /// file, as the model library sizes its chunks by (`kernel.library`). 0
+    /// when not counted.
+    outputs: u32 = 0,
 };
 
 /// What one ordering gives a block's factor: the planner's three objectives

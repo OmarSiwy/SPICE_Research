@@ -2532,3 +2532,122 @@ the rest of the step is the sparse LU's symbolic (a third on the ring) and
 the contribution lists themselves. Alternative: sort each column's few
 contributions by row in place of the second counting pass, which needs a
 fallback for a supply node's column of 10,000 entries; not done.
+
+## The remaining items (plan phase 7)
+
+**RM1. Bypass's key: the unknowns each element reads, a limiting model's previous point and the committed state, compared by bits; the fields through `Stage.setField`, the class for P2.**
+The brief keys P1 and P2 on "the model row, the unknowns read and the
+held values". Here the model row is the batch (one card per batch). P1
+compares, per element (an instance in one lane), the plane entries it
+reads (each entry compared once per `linearize`, `bypass.observe`, then
+looked up through the gather tape) and its held inputs (a limiting model's
+previous point, its committed state) against the ones its staged cells
+were evaluated at. The fields are not copied: their one writer is
+`Stage.setField` (an operating point's swept field or sample), which
+forgets the batch, so a batch whose fields moved is evaluated whole. P2's
+key adds the element's instance class (the circuit's classes, fields
+bit-equal over the model's class fields) while no field of the batch was
+set, and every field in its place after; elements share only across lanes
+or inside a class of more than one instance, so a batch of single-instance
+classes on one lane skips the table. The per-instance charges are outputs
+of the same evaluation, so they are re-read exactly (decision 6.12's
+default). Alternatives: copy every field into the key (measured: doubled
+P1's memory traffic on BSIM4, about 60 words an element); key on the class
+alone, wrong once a lane sets its own field.
+
+**RM2. Bypass evaluates in place, in at most eight ranges per batch split at the widest gaps worth a chunk of work, and copies members from their representative.**
+Every element is computed alone by its kernel, so a range of a batch
+stages each element's own bits, and an element a range covers that needs
+nothing is evaluated at its own unchanged inputs and stages the bits it
+holds: the result is the full evaluation's bitwise (`tests/bypass/`). A gap
+is worth a split when it holds at least `kernel.library.elementsPerChunk`
+elements (about 50 us of work at the library's own cost proxy, the
+outputs per element); each range is one pool run. Measured first with the
+evaluated elements gathered into compact planes and scattered back: the
+scatter of 142 outputs an element cost 9.8% of a BSIM4 evaluation at
+1,000 elements a batch and 25 to 31% at 5,000; in place it is 4.8% and
+about 17% (docs/BENCH.md section 19). Alternative: a cost model per model
+row of the machine file to choose between in place and compact.
+
+**RM3. `assembly` became a folder (`root.zig`, `stage.zig`, `run.zig`, `bypass.zig`) and imports `solver`.**
+The device stage's root was at 493 code lines and bypass adds about 200:
+the layout and the planes went to `stage.zig`, the per-batch kernel runs
+(now over any element range) to `run.zig`, the bypassed batch to
+`bypass.zig`; the root keeps the spine functions and re-exports the types,
+so no caller changed but `Stage.init`, which takes the bypass choice
+(`assembly.Bypass`, the same tags as `plan.Bypass`). The selection (P1's
+compare, P2's table) is `solver.nonlinear.bypass`'s, so `assembly` and
+`assembly_on` import `solver` in `build/modules.zon` (no cycle: `solver`
+imports neither).
+
+**RM4. Bypass runs where an analysis's context carries it: `op`, `dc` and `tran`; a pin elsewhere is refused.**
+`operating_point.Context` and `tran.Context` gain `bypass`, which the
+spine sets from the plan like the integrator; any other analysis (AC, the
+periodic ones) refuses a pinned batch with `not_built(bypass)` rather than
+drop the pin (brief 7, request 20). The planner does not choose bypass by
+itself: it is exact, but on the hand-written models (a few ns an element)
+its selection costs more than the evaluations it saves, and on BSIM4 its
+kill lines are mixed (docs/RESEARCH.md item 6); `Contract.proven` does not
+hold it, so it runs under a pin (`bypass=bit_equal` on the bench).
+
+**RM5. P4's DC graph is the Jacobian's own nonzeros at two probe points, matched to the unknowns before its components are cut.**
+The device contract does not say which ports carry no DC current (request
+22b), and the system's pattern is `G`'s and `C`'s union, so a MOS gate row
+is structurally there. P4 evaluates the circuit at two points (every
+unknown at a fixed hash of its index times the sources' largest value, then
+that value mirrored) and keeps the slots nonzero at either: the start point
+itself would not do, since with every node at zero a MOS has no drain
+voltage and no transconductance, and every gate's edge would be cut (seen:
+3 waves on a 6-stage BSIM4 chain). The equations are then matched to the
+unknowns (`sparse_lu.transversal`, now exported), so a source's node is
+solved by its branch row and the rails tear without a list of rails; the
+strongly connected components of the matched graph (`core.classes`) are
+levelled into waves. A wave lists the instances whose current terms on its
+rows were nonzero at a probe, so a gate's instance is not evaluated for the
+wave that drives it. A component of currents alone that nothing reads (a
+rail's branch current, linear) and one above 64 unknowns are left to
+Newton. Costs two evaluations per instance. Alternative: the contract's DC
+pattern (request 22b), which would cost none and miss no edge.
+
+**RM6. P4 is proven and the planner chooses it for an operating point whose instances stage at least 64 outputs on average.**
+Its oracle is the unchanged acceptance test (`tests/wave_order.zig`), so
+`Contract.proven` holds it. Its pass is host work per unknown and lane, so
+it repays only dear evaluations: on the bench it gains 2.7 to 9.7 times in
+wall time on BSIM4 (142 outputs an instance) and loses up to 11 times on
+the square-law model (8 outputs) (docs/BENCH.md section 20). The admission
+weighs `ModelCount.outputs` (a field added to the features; the model
+library sizes its chunks by the same proxy), not a machine file's price:
+`tests/placement/purity.zig` holds that the combination never depends on
+the machine file. Alternative: the machine file's evaluation rows, which
+would move the choice into placement.
+
+**RM7. `operating_point` became a folder (`root.zig`, `waves.zig`) and `assembly` gained `linearizeInstances`.**
+P4's pass reads the technique's planes and pulls as charge/flux MNA writes
+them (`r = G_step x + offset + f_iteration`, `J = G_step + G_iteration`),
+the one technique an operating point runs on, and evaluates a wave's
+instances alone through a range of each batch (the sub-batch evaluation of
+request 22b, in place); a bypassed stage forgets the batch it touched. Its
+graph and tables are charged to `symbolic`, its per-wave solves to `solve`.
+
+**RM8. B4's shared factor is a chord iteration on the nominal operating point's last factor, mode class, under a pin.**
+Request 19 asks for an operating-point batch mode that factors the nominal
+lane once and counts the lanes that leave it. `operating_point.Batch.chord`
+iterates every lane from the nominal point (the circuit as built, solved on
+the incumbent's path) on that point's last sparse factor, one factor value
+feeding every lane (`sparse_lu.solveShared`, the replay's sums under
+`solve_forms.Ownership.shared`), under the unchanged acceptance test; with
+the plan's `estimator = multilevel` an operating-point batch runs it for
+`itl1` iterations, a lane that settles is recorded as plain Newton's and
+every other restarts from zero on its own factors, the incumbent's path.
+The point a lane accepts differs from its own Newton's by at most the
+acceptance bound, so the class is mode, which decision 6.3's default
+ceiling allows; the brief's "rounding-class factor" would be a narrower
+factor, not built. The spine now gives an operating-point batch its
+population as `Features.samples`, so B4 is admitted there; it is not in
+`Contract.proven`: a DC sweep is such a batch too, and its far points leave
+the nominal factor after `itl1` chord iterations, so it runs under a pin
+(`estimator=multilevel` on the bench). The multilevel estimator's levels
+are the caller's: `tests/shared_factor.zig` drives it with a one-iteration
+chord as the cheap level and each lane's own Newton as the fine one.
+Alternative: a features signal that a batch is an ensemble (its lanes'
+parameters drawn, not swept), which the session does not carry.
