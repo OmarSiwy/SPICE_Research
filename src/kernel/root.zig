@@ -10,6 +10,7 @@
 //! - `pub const evaluate`: the batched evaluation kernel of a device, `Evaluate(D, mode)`.
 //! - `pub const gather`: an unknown plane to one column per device unknown.
 //! - `pub const reduce`: the pull-style, fixed-order slot reduce.
+//! - `pub const pull`: the Newton matrix and residual, each pulled in one pass.
 //! - `pub const limit`: junction limiting, `Limit(D)` and `Shift(D)`.
 //! - `pub const accept`: a stateful device's state update at an accepted point, `Accept(D)`.
 //! - `pub const library`: a production model's batch through its library, chunk by chunk.
@@ -29,6 +30,8 @@ pub const evaluate = @import("evaluate/root.zig");
 pub const gather = @import("gather.zig");
 /// The slot reduce: staged cells and a pull map in, one summed plane out.
 pub const reduce = @import("reduce.zig");
+/// The Newton system's pulls: step-size planes and staged cells in, the matrix and the residual out.
+pub const pull = @import("pull.zig");
 /// Junction limiting: the point a device is evaluated at, and its currents carried back to the iterate.
 pub const limit = @import("limit.zig");
 /// Element sums: what joins a system's value planes.

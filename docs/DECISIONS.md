@@ -2392,3 +2392,143 @@ fixed. Not started: phases 1 to 3 and 5 took the time.
 `src/solver/root.zig` (`steady`), `build/modules.zon` (the `periodic`
 module, the `steady` and `digital` suites), `tests/known_gaps.zig` (P9's
 row) and docs/TESTING.md's generated block.
+
+## The bottleneck research's remaining fixes (items 3, 4, 5 and 11)
+
+**K22. When no lane holds the planes, the next fallback re-keys them; the planes replay and solve only groups that hold one of their lanes.**
+Research item 3 (`research/bottlenecks/REPORT.md` section 2): on the op
+sweeps and the ensemble every lane's replay failed at Newton's second
+iterate, each lane kept a fresh factor of its own and replayed alone at
+width 1, and the planes still replayed and solved all lanes. Now the
+fallbacks run in lane order; while no lane is on the planes (passed and
+not singular), a fallback whose fresh sequence is not the planes' re-seats
+the planes with its own structure, owned, and goes on them; every later
+fallback whose fresh sequence equals it goes on them too, its values
+copied from its fresh factor (bitwise what a replay of that sequence
+writes, K10). A lane's sequence is still its own fresh choice, so each lane
+equals its run alone bitwise (the run alone re-keys the same way); the
+tests hold it, with a batch whose lanes all re-pivot onto one sequence. A
+group of `width` lanes none of which is on the planes is skipped in the
+planes' replay and solve, and the factor's pairs count the planes' lanes
+only (on `main` they counted every lane twice once all fell back).
+Measured (docs/BENCH.md section 18): factor 1.34 to 1.39x, solve 3.4 to
+3.9x, wall 1.35 to 1.46x on `prelayout_sweep`, `dc_sweep` and
+`ensemble_op`. Alternative: re-key by the most common fresh sequence,
+which needs every fallback's factor before choosing; lane order chooses
+the first, and a lane on another sequence keeps its own factor as before.
+
+**K23. A lane with no factor replays on trial on any seated structure, and a trial on a re-pivoted one also checks the steps where it left a wanted row.**
+After K22 the op sweeps still took one fresh pivoted factor per lane at the
+second iterate, 74% of the factor region's instructions (callgrind). K10's
+trial (a replay that passes is the lane's own fresh factor, bit for bit)
+held only on the order's own sequence, because there the fresh factor keeps
+every wanted row on the replay's own test. A fresh factor now records the
+steps where its pivot is not the row its column wanted (`pivot.Deviation`:
+the wanted row failed its keep test there and the column's largest took
+the step); the seat keeps them. Another lane's fresh factor makes the same
+choice at such a step only if the wanted row fails its keep test there and
+the pivot is the column's largest (first in the walk's finish order on a
+tie), its state being the same as long as every earlier choice was. A
+real trial therefore passes only where, besides the replay's check, every
+candidate's L entry is below 1 in magnitude (the pivot strictly largest,
+so no tie) and the wanted row's is at most `pivrel / 2` (below `pivrel`
+times the pivot whatever the rounding), with the pivot above 2^-900; any
+case nearer an edge fails the trial and costs the lane a fresh factor, so
+the class stays exact. A complex trial does not read L that way (`|re| +
+|im|` is not multiplicative): a complex batch replays on trial only on a
+sequence with no such step, as before. The fallbacks and K2's first
+factors share one path: when no lane holds the planes after the replays,
+the first lane in lane order that needs a factor seats its fresh
+structure and every other such lane replays there on trial. The replay
+writes every lane of a group's estimates, so a lane off the planes keeps
+its own across a second round. Tests: the hand-worked batch whose six
+lanes take one fresh factor in all (pairs counted), and twelve random
+systems whose lanes re-pivot onto two sequences, trials held and refused,
+each lane bitwise its run alone at every width and worker count.
+Measured (docs/BENCH.md section 18): factor 3.7 to 3.9x and wall 1.8 to
+2.1x against `main` on `prelayout_sweep`, `dc_sweep` and `ensemble_op`
+(factor 3.0 to 3.3x over K22 alone). Alternative: the deviation test
+inside the replay kernels on the work values themselves, exact for complex
+lanes too, at the cost of a second table through every replay entry and
+the GPU's; not needed by any bench case.
+
+**A1. Assembly by existence: the iteration plane is pulled only at the slots a device touches, and a Newton iteration's assembly is one slot pass and one row pass.**
+Research item 4: a transient Newton iteration made about nine passes over
+pattern-sized planes (a reduce of `G`'s iteration plane over every slot,
+the sum with the step-size plane, a reduce of `C`'s, its weighted scatter,
+the product, a reduce of the currents, a three-plane sum, the charges'
+reduce and sum, the companion's residual), and on the thin post-layout
+ring 88% of the slots are linear-only. Now `kernel.pull.jacobian` writes
+`J = J_step + 0` over every slot and, at the slots in
+`System.jacobian` (ascending, each with its `G` terms and the `C` terms of
+the `C` slot lying there), `(J_step + G terms) + w C terms`; after the
+one product `J_step x`, `kernel.pull.residual` writes the charges and the
+residual row by row. Every sum keeps the operand order of the passes it
+replaces, so the class is exact: `+ 0` gives an untouched slot the bits a
+pull of no terms gave (a negative zero becomes a positive one), and a
+`C` slot no device touches loses only `w * 0`, which moves no bit for a
+finite weight, which every step of positive length has. The reference
+suite (`tests/assemble.zig`) sums every slot and row with plain scalar
+loops over the full pull maps and compares bits at every width and
+worker count, DC and transient, with zeros of both signs and a NaN cell;
+dropping the `+ 0` turns it red. The full `G` iteration pull is built
+only to make the touched one; the planes' two scratch planes are gone
+(the residual plane holds the product first). Measured (docs/BENCH.md
+section 18): assemble 2.08x and wall 1.25x on `tran_postlayout_thin`,
+assemble 1.38 to 1.50x on the transient sweep and the BSIM4 post-layout
+transient, 1.48x on `postlayout_thin_dc`; the small rings move within
+noise. Alternative: fold the product into the slot pass, which would put
+every slot on one worker at one lane (a column product scatters into
+rows), losing the slot pass's chunks across the pool.
+**A2. The pool keeps its sleep-at-once wake (F5); a spin before sleeping was built, measured and reverted, and so were bigger chunks.**
+Research item 5: a pool run that wakes a sleeping worker on an idle core
+costs 20 to 24 us here (22.4 to 23.9 us again, `research/bottlenecks/pool/
+pool_bench_spin.zig`, logs/pool_bench_spin.tsv), and the 64-lane sweeps ran
+at 0.54x of one worker. Items 3 and 4 removed the runs that paid it there
+(the 7,680-element `Sum2` map per assembly is gone; the planes' factor of 64
+lanes is one chunk): `tran_prelayout_sweep` at 2 workers is now 0.97 to 1.03x
+of one worker. Two ways to the rest were measured, both chunk-for-chunk
+deterministic. (1) A spin bounded by the clock, the helpers after each run
+and the caller waiting for them, as long as the machine file's measured
+wake (9c2599b): in the microbenchmark a run inside the spin costs 0.93 us
+against 22.6 to 24.2, and sixteen 1.5 us chunks take 12.9 us against 34.6
+(one worker 23.5). On the bench the first interleaved runs gave 1.03 to
+1.11x wall; a three-way run on the merged branch (main, this branch with
+and without the spin, interleaved) gave the spin 0.84 to 0.97x on five of
+seven cases, `evaluate` 0.43 to 0.77x, and a 2 us spin 0.99 to 1.19x
+within the spreads. The two vCPUs behave as one core's two threads: a
+spinning worker slows the one still working. (2) Chunks of 16,384 elements
+in place of 4,096 for every map, reduce and pull, on top of the spin: 0.99
+to 1.05x, inside the spreads. Neither is a gain the bench shows, so neither
+is kept (docs/BENCH.md section 18). Reopen with a host whose cores are not
+siblings: the microbenchmark and the 9c2599b body are the starting point.
+
+**A3. One pattern build per topology: `C`'s pattern is the slots of `G`'s its contributions hit; both pulls of a plane come from one pass, and counting the devices' contributions walks no instance.**
+Research item 11: the technique's `matrix` and `pullOf` were two thirds of
+the symbolic step on the 10k ring (about 1,300 instructions per slot).
+Callgrind on this branch: the technique sorted `G`'s and `C`'s
+contributions into patterns twice (`C`'s contributions inside `G`'s build
+and again alone, then a merge walk to find each `C` slot in `G`), built
+each pull map with a scan of the whole contribution list per value plane,
+counted every plane's device contributions by walking every instance
+before writing them, and sorted on keys it recomputed through two
+indirections per element. Now one `core.pattern.build` over `G`'s and
+`C`'s contributions gives every contribution its slot of `G`;
+`core.pattern.subset` keeps the slots of `G` that `C`'s contributions hit,
+in `G`'s order, which is the pattern `build` gives them (its test builds
+both ways and compares) and names each one's slot of `G` on the way;
+`pullsOf` makes the step and the iteration pull in one counting pass and
+one filling pass; the count of an output's contributions is its stamps
+times its instances; `build` reads each contribution's row and column
+keys once. The tables are the same bits: a temporary test built the
+system both ways on three rings (RC wires and the slow supply among them)
+and compared every array (not kept, since the old build is gone).
+Measured (docs/BENCH.md section 18): symbolic 1.15x on
+`prelayout_single_large` (4.98 to 4.34 ms; wall 1.08x) and 1.16x on
+`prelayout_bsim4_large`, 1.08 to 1.12x on the post-layout cases whose
+symbolic step is mostly the sparse LU's own, 1.01x on the thick array (its
+minimum degree on dense fill binds). The research argued 1.25 to 1.4x;
+the rest of the step is the sparse LU's symbolic (a third on the ring) and
+the contribution lists themselves. Alternative: sort each column's few
+contributions by row in place of the second counting pass, which needs a
+fallback for a supply node's column of 10,000 entries; not done.

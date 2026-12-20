@@ -644,9 +644,9 @@ is docs/TESTING.md; the rows above are the foundation's and the slice's.
 - What a run does outside every region is the probe's own clock reads,
   about 30 ns per region call: 2% to 8% of wall on circuits under 30
   unknowns, under 0.1% from 453 up (DECISIONS V4, docs/BENCH.md 4.3).
-- The pool parks on a futex with no spin (DECISIONS F5); no timing of it
-  exists yet. The bench's `schedule` and `launch_sync` regions are where its
-  cost will show.
+- The pool parks on a futex with no spin (DECISIONS F5). A wake costs 20
+  to 24 us on an idle core of the bench host; a spin before parking was
+  measured and did not pay there (DECISIONS A2, docs/BENCH.md section 18).
 - Gompute's pin resolves from the global cache; Zig's own git client
   cannot fetch it through this workspace's proxy (DECISIONS V1).
 - No card has run the device kernels either: `tests/devices.zig` compares
@@ -867,8 +867,8 @@ const report = try run.run(gpa, arena, io, &pool, &ledger, .{
 
 | Table | Owner | Lifetime |
 |---|---|---|
-| `charge_flux_mna.System`: union patterns of `G` and `C`, pull maps per value plane, linear stamps by slot, source rows, per-unknown voltage flags | `src/technique/` | the topology |
-| `charge_flux_mna.Planes`: step-size planes, `offset`, `J`, `C`, `r`, scratch | `src/technique/` | the lane batch |
+| `charge_flux_mna.System`: union patterns of `G` and `C`, pull maps per value plane (the Newton matrix's iteration plane over the slots devices touch only, `kernel.pull.Jacobian`), linear stamps by slot, source rows, per-unknown voltage flags | `src/technique/` | the topology |
+| `charge_flux_mna.Planes`: step-size planes, `offset`, `J`, `C`, `r` (the product's scratch first) | `src/technique/` | the lane batch |
 | `sparse_lu.Symbolic` (order, frozen structure, levels, counts); `direct.Numeric` (each lane's factor, estimates, epoch) | `src/solver/linear/` | the pattern; the lane batch |
 | `newton.State`: verdict, iteration count, limit and limited flag per lane | `src/solver/nonlinear/` | the lane batch |
 | `continuation.Ladder`: each lane's rung, its diagonal, source share and hold (hot), its factor or raise, last good value, saved unknowns and record (cold) | `src/solver/nonlinear/` | the lane batch |

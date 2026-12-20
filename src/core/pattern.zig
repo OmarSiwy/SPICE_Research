@@ -16,6 +16,8 @@
 //! - `pub const Assembly = struct`: an owned `Pattern` and `SlotMap`.
 //!     - `pub fn deinit(assembly: *Assembly, gpa: Allocator) void`
 //! - `pub fn build(gpa: Allocator, unknown_count: u32, rows: []const UnknownId, columns: []const UnknownId) Allocator.Error!Assembly`
+//! - `pub const Subset = struct`: a pattern made of some slots of another.
+//! - `pub fn subset(memory: Allocator, gpa: Allocator, outer: Pattern, slots: []u32) Allocator.Error!Subset`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -86,14 +88,18 @@ pub const Assembly = struct {
     }
 };
 
-/// Which half of a contribution a sorting pass orders by.
-const Key = enum { row, column };
+/// A pattern made of some slots of another (`subset`), and the slot of the
+/// outer pattern each of its slots lies at.
+pub const Subset = struct {
+    pattern: Pattern,
+    outer_slots: []const u32,
+};
 
 /// Builds the pattern and slot map of a matrix of `unknown_count` unknowns.
 /// Contribution `k` adds into entry (`rows[k]`, `columns[k]`); `none` in
 /// either marks a ground contribution, which is staged but never summed.
 /// O(contributions + unknowns) time; allocates the four result arrays and
-/// three scratch arrays, all from `gpa`, and frees the scratch before it
+/// four scratch arrays, all from `gpa`, and frees the scratch before it
 /// returns. Caller owns the result and must `deinit` it with `gpa`.
 /// Asserts that `rows` and `columns` have equal length, at most
 /// `handles.index_max`, and that every handle is `none` or below `unknown_count`.
@@ -116,18 +122,30 @@ pub fn build(
     defer gpa.free(scratch);
     const counts = try gpa.alloc(u32, @as(usize, unknown_count) + 2);
     defer gpa.free(counts);
+    // Each contribution's row and column as sort keys, read once.
+    const keys = try gpa.alloc(u32, 2 * @as(usize, contribution_count));
+    defer gpa.free(keys);
+    const row_keys = keys[0..contribution_count];
+    const column_keys = keys[contribution_count..];
+    for (rows, columns, row_keys, column_keys) |row, column, *row_key, *column_key| {
+        const ground = row == .none or column == .none;
+        row_key.* = if (ground) unknown_count else row.index();
+        column_key.* = if (ground) unknown_count else column.index();
+        assert(row_key.* <= unknown_count);
+        assert(column_key.* <= unknown_count);
+    }
 
     for (scratch, 0..) |*k, i| k.* = @intCast(i);
-    sortByKey(order, scratch, counts, rows, columns, unknown_count, .row);
-    sortByKey(scratch, order, counts, rows, columns, unknown_count, .column);
+    sortByKey(order, scratch, counts, row_keys);
+    sortByKey(scratch, order, counts, column_keys);
     const sorted = scratch;
 
     var slot_count: u32 = 0;
     var summed_count: u32 = 0;
     for (sorted, 0..) |k, position| {
-        if (isGround(rows[k], columns[k])) break;
+        if (column_keys[k] == unknown_count) break;
         summed_count += 1;
-        slot_count += @intFromBool(position == 0 or !sameEntry(rows, columns, k, sorted[position - 1]));
+        slot_count += @intFromBool(position == 0 or !sameEntry(row_keys, column_keys, k, sorted[position - 1]));
     }
 
     const column_starts = try gpa.alloc(u32, @as(usize, unknown_count) + 1);
@@ -144,7 +162,7 @@ pub fn build(
     for (sorted, 0..) |k, position| {
         cell_of[k] = .from(position);
         if (position >= summed_count) continue;
-        if (position == 0 or !sameEntry(rows, columns, k, sorted[position - 1])) {
+        if (position == 0 or !sameEntry(row_keys, column_keys, k, sorted[position - 1])) {
             row_of[slot] = rows[k];
             segment_starts[slot] = @intCast(position);
             column_starts[columns[k].index() + 1] += 1;
@@ -162,51 +180,69 @@ pub fn build(
     };
 }
 
+/// The pattern of the slots of `outer` that `slots` names, in `outer`'s
+/// order, so rows stay ascending within a column: what `build` gives the
+/// contributions that hit them, without sorting them again. Each entry of
+/// `slots` then names the slot of the subset it hit; `maxInt(u32)`, a
+/// ground contribution's, names none and stays.
+/// The result lives in `memory`, scratch in `gpa`.
+/// Asserts that every named slot lies inside `outer`.
+pub fn subset(memory: Allocator, gpa: Allocator, outer: Pattern, slots: []u32) Allocator.Error!Subset {
+    const none: u32 = std.math.maxInt(u32);
+    const inner_of = try gpa.alloc(u32, outer.slotCount());
+    defer gpa.free(inner_of);
+    @memset(inner_of, none);
+    for (slots) |slot| {
+        if (slot == none) continue;
+        assert(slot < outer.slotCount());
+        inner_of[slot] = 0;
+    }
+    var count: u32 = 0;
+    for (inner_of) |inner| count += @intFromBool(inner == 0);
+    const n = outer.unknownCount();
+    const column_starts = try memory.alloc(u32, @as(usize, n) + 1);
+    const row_of = try memory.alloc(UnknownId, count);
+    const outer_slots = try memory.alloc(u32, count);
+    var next: u32 = 0;
+    column_starts[0] = 0;
+    for (0..n) |column| {
+        for (outer.column_starts[column]..outer.column_starts[column + 1]) |slot| {
+            if (inner_of[slot] == none) continue;
+            inner_of[slot] = next;
+            row_of[next] = outer.row_of[slot];
+            outer_slots[next] = @intCast(slot);
+            next += 1;
+        }
+        column_starts[column + 1] = next;
+    }
+    assert(next == count);
+    for (slots) |*slot| {
+        if (slot.* != none) slot.* = inner_of[slot.*];
+    }
+    return .{ .pattern = .{ .column_starts = column_starts, .row_of = row_of }, .outer_slots = outer_slots };
+}
+
 // ---- private ----
 
-/// Whether a contribution to (`row`, `column`) touches ground and is never summed.
-fn isGround(row: UnknownId, column: UnknownId) bool {
-    return row == .none or column == .none;
-}
-
 /// Whether contributions `a` and `b` add into the same matrix entry.
-fn sameEntry(rows: []const UnknownId, columns: []const UnknownId, a: u32, b: u32) bool {
-    return rows[a] == rows[b] and columns[a] == columns[b];
+fn sameEntry(row_keys: []const u32, column_keys: []const u32, a: u32, b: u32) bool {
+    return row_keys[a] == row_keys[b] and column_keys[a] == column_keys[b];
 }
 
-/// Stable counting sort of the contribution indices `in` into `out` by row or
-/// by column. A ground contribution takes the key `unknown_count` under both,
-/// so after the column pass every ground contribution is at the end.
-fn sortByKey(
-    out: []u32,
-    in: []const u32,
-    counts: []u32,
-    rows: []const UnknownId,
-    columns: []const UnknownId,
-    unknown_count: u32,
-    key: Key,
-) void {
+/// Stable counting sort of the contribution indices `in` into `out` by
+/// `keys`, whose largest value is `counts.len - 2`: a ground contribution's
+/// key, so after the column pass every ground contribution is at the end.
+fn sortByKey(out: []u32, in: []const u32, counts: []u32, keys: []const u32) void {
     assert(out.len == in.len);
-    assert(counts.len == @as(usize, unknown_count) + 2);
+    assert(keys.len == in.len);
     @memset(counts, 0);
-    for (in) |k| counts[keyOf(rows[k], columns[k], unknown_count, key) + 1] += 1;
+    for (in) |k| counts[keys[k] + 1] += 1;
     for (counts[1..], counts[0 .. counts.len - 1]) |*end, start| end.* += start;
     for (in) |k| {
-        const bucket = keyOf(rows[k], columns[k], unknown_count, key);
-        out[counts[bucket]] = k;
-        counts[bucket] += 1;
+        out[counts[keys[k]]] = k;
+        counts[keys[k]] += 1;
     }
-    assert(counts[unknown_count] == in.len);
-}
-
-fn keyOf(row: UnknownId, column: UnknownId, unknown_count: u32, key: Key) u32 {
-    if (isGround(row, column)) return unknown_count;
-    const index = switch (key) {
-        .row => row.index(),
-        .column => column.index(),
-    };
-    assert(index < unknown_count);
-    return index;
+    assert(counts[counts.len - 2] == in.len);
 }
 
 // ---- tests ----
@@ -296,4 +332,49 @@ fn buildAndDeinit(gpa: Allocator) !void {
     const only: UnknownId = .from(0);
     var assembly = try build(gpa, 1, &.{ only, .none, only }, &.{ only, only, only });
     defer assembly.deinit(gpa);
+}
+
+test "subset of the slots some contributions hit is the pattern build gives them" {
+    // Oracle: `build` itself on the subset's contributions, an independent route that
+    // sorts them afresh. Random entries of a 9-unknown matrix, a third of them to
+    // ground; the subset is a random half of them, each looked up in the full pattern.
+    const gpa = testing.allocator;
+    var prng: std.Random.DefaultPrng = .init(0x5b5e7);
+    const random = prng.random();
+    for (0..20) |_| {
+        var rows: [60]UnknownId = undefined;
+        var columns: [60]UnknownId = undefined;
+        for (&rows, &columns) |*row, *column| {
+            row.* = if (random.uintLessThan(u8, 3) == 0) .none else .from(random.uintLessThan(u32, 9));
+            column.* = .from(random.uintLessThan(u32, 9));
+        }
+        var full = try build(gpa, 9, &rows, &columns);
+        defer full.deinit(gpa);
+        const half = rows.len / 2;
+        var expected = try build(gpa, 9, rows[0..half], columns[0..half]);
+        defer expected.deinit(gpa);
+        // The full pattern's slot of each of the first half's contributions.
+        var slots: [half]u32 = undefined;
+        for (&slots, full.slot_map.cell_of[0..half]) |*slot, position| {
+            slot.* = std.math.maxInt(u32);
+            for (0..full.pattern.slotCount()) |at| {
+                if (position.index() >= full.slot_map.segment_starts[at] and position.index() < full.slot_map.segment_starts[at + 1]) slot.* = @intCast(at);
+            }
+        }
+        var arena: std.heap.ArenaAllocator = .init(gpa);
+        defer arena.deinit();
+        const got = try subset(arena.allocator(), gpa, full.pattern, &slots);
+        try testing.expectEqualSlices(u32, expected.pattern.column_starts, got.pattern.column_starts);
+        try testing.expectEqualSlices(UnknownId, expected.pattern.row_of, got.pattern.row_of);
+        for (got.outer_slots, got.pattern.row_of) |outer, row| try testing.expectEqual(full.pattern.row_of[outer], row);
+        // Each contribution's subset slot is the one build gave it.
+        for (slots, expected.slot_map.cell_of[0..half], rows[0..half]) |slot, position, row| {
+            if (row == .none) {
+                try testing.expectEqual(@as(u32, std.math.maxInt(u32)), slot);
+                continue;
+            }
+            try testing.expect(position.index() >= expected.slot_map.segment_starts[slot]);
+            try testing.expect(position.index() < expected.slot_map.segment_starts[slot + 1]);
+        }
+    }
 }
