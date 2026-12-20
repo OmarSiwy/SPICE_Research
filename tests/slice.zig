@@ -181,12 +181,10 @@ fn solveStepping(gpa: Allocator, accuracy: core.Accuracy, check: anytype) !void 
     const context = topology.context(&circuit, accuracy, &pool);
     var batch: op.Batch(technique) = try .init(gpa, context, 1);
     defer batch.deinit(gpa);
-    batch.prepare(context, one_lane, &.{.{}});
+    try batch.prepare(gpa, context, one_lane, &.{.{}});
     batch.stampStepSize(context);
-    const options: solver.nonlinear.newton.Options = .of(accuracy, accuracy.itl1);
-    var iteration: u16 = 0;
-    while (batch.state.running()) : (iteration += 1) {
-        try batch.iterate(gpa, context, iteration, options);
+    while (batch.state.running()) {
+        try batch.iterate(gpa, context);
         try check.after(&circuit, &topology, &batch, &pool);
     }
     try testing.expectEqual(solver.nonlinear.newton.Verdict.converged, batch.state.verdicts[0]);

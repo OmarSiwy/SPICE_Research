@@ -29,6 +29,12 @@ Gate on the exit code, never on a piped tail.
 |---|---|---|---|
 | A wrong number on the shared circuit: a device | fixtures generated from the collection's `scripts/` (`tests/fixtures/generate.py`), never retyped | `tests/devices.zig`, `tests/assembly.zig` | merge |
 | A wrong operating point | `tests/fixtures/operating_points.zon`, within the acceptance test's own bound | `tests/slice.zig` | merge |
+| A wrong operating point reached through the continuation ladder | closed forms of the bench's chain, each stage solved to the last bit and checked against ngspice 45.2 (MOS level 1) when generated (`tests/fixtures/ladder.py`); the collection's operating point | `tests/continuation.zig` | merge |
+| A ladder that starts where plain Newton converged, or moves its point | the spine as it stood before the ladder, written out stage by stage, bitwise | `tests/continuation.zig` | merge |
+| A rung schedule that is not ngspice's | `cktop.c`'s `dynamic_gmin` and `gillespie_src` transcribed by hand and run on scripted outcomes; `niiter.c`'s nodeset release | `src/solver/nonlinear/continuation.zig` | merge |
+| Nodesets held loosely, moving the point, selecting the wrong state, or costing with the circuit's size | the hold's bound (its current over 1e10 S); the closed form with and without them; a latch's three states in closed form (ngspice reaches the same from the same nodesets); the entries that changed, counted from the planes | `tests/continuation.zig` | merge |
+| Wrong MOS limiting | ngspice's `DEVfetlim`, `DEVlimvds` and their order in `mos1load.c`, transcribed as scalar branchy code | `src/kernel/limit.zig` | merge |
+| The ladder's counts move with workers, or miss a rung | the records summed by hand against the `converge` items; one worker against three | `tests/continuation.zig` | merge |
 | A wrong Newton point with no crash | an independent KCL residual written from section 3's equations | `tests/slice.zig` | merge |
 | A wrong linear solve | the scaled residual recomputed from `A`, Higham's backward-error bound (threshold pivoting's multipliers for sparse LU); dense LU's solution within the condition number times both backward errors; the default against dense LU on the shared example | `tests/slice.zig`, `src/solver/linear/dense_lu.zig`, `src/solver/linear/sparse_lu/root.zig` | merge |
 | A wrong sparse structure or count | closed forms on a grid and an arrow (natural order against minimum degree); a dense boolean elimination of `P A Q` | `src/solver/linear/sparse_lu/symbolic.zig`, `minimum_degree.zig`, `transversal.zig` | merge |
@@ -41,8 +47,8 @@ Gate on the exit code, never on a piped tail.
 | A plan's choice runs without the body it names | the rule that nothing is a silent fallback: each pinned item refuses its batch and its rows publish NaN | `tests/spine.zig` | merge |
 | A user's accuracy option out of range reaches a solver | `core.accuracy.invalidOption` | `tests/spine.zig` | merge |
 | A lane's first factor on trial is not its own | the lane factored alone, bitwise; a hand-worked lane whose trial fails | `src/solver/linear/sparse_lu/root.zig` | merge |
-| A lane leaks into its neighbour | each lane bitwise equal to its run alone | `tests/kernels.zig`, `tests/assembly.zig`, `tests/spine.zig`, `src/solver/linear/sparse_lu/root.zig`, `src/kernel/limit.zig` | merge |
-| Thread nondeterminism | one worker and N workers give the same bytes | `tests/kernels.zig`, `tests/assembly.zig`, `tests/schedule.zig`, `tests/spine.zig`, `tests/probe_counts.zig`, `src/exec/pool.zig` | merge |
+| A lane leaks into its neighbour | each lane bitwise equal to its run alone | `tests/kernels.zig`, `tests/assembly.zig`, `tests/spine.zig`, `tests/continuation.zig` (lanes on different rungs), `src/solver/linear/sparse_lu/root.zig`, `src/kernel/limit.zig` | merge |
+| Thread nondeterminism | one worker and N workers give the same bytes | `tests/kernels.zig`, `tests/assembly.zig`, `tests/schedule.zig`, `tests/spine.zig`, `tests/continuation.zig`, `tests/probe_counts.zig`, `src/exec/pool.zig` | merge |
 | The bench's counts move with workers or repeats | the first run on one worker; with the probe out, every count zero | `tests/bench.zig`, run with the probe in and out by one `zig build test`; every bench run | merge |
 | A bench case file not picked up, or a case with no file | the directory listed at run time against the generated registry | `tests/bench.zig` | merge |
 | Dependence on names, order or scale | metamorphic: rename, reorder, scale every current | `tests/slice.zig`, `tests/schedule.zig` | merge |
@@ -97,8 +103,6 @@ test fails when it differs, and prints the block to paste.
 <!-- known gaps: generated from the table in tests/known_gaps.zig; edit it there -->
 | Marker | Registered item (brief 2.5) | Body | To adapt | Fails with |
 |---|---|---|---|---|
-| `continuation_ladder` | the incumbent's | `src/analysis/op.zig` | ESpice `main` `src/solver/converger.zig` (9578555); ngspice `cktop.c` | `LaneFailed` |
-| `deep_chain_cold_start` | the incumbent's | `src/analysis/op.zig` (the continuation ladder) or `src/device/models/sql.zig` (MOS limiting) | ngspice `devsup.c` (`DEVfetlim`, `DEVlimvds`), `cktop.c`; ESpice `main` `src/solver/converger.zig` (9578555) | `LaneFailed` |
 | `ngspice_grid_policy` | the incumbent's | `src/solver/integrate/policy.zig` | ESpice `development` `src/analysis/tran/integrator.zig`, `stepBound` (a5364cd); ngspice `cktterr.c`, `dctran.c` | `NotBuilt` |
 | `nested_dissection` | 1, `nested_dissection` | `src/solver/linear/nested_dissection.zig` | ESpice `development` `src/solver/nd.zig` (a5364cd) | `NotBuilt` |
 | `step_machine` | 2, `step_machine` | `src/solver/integrate/step_machine.zig` | ESpice `development` `src/analysis/tran/trbdf2.zig` (a5364cd); round 2 `x5_step_machine.py` | `NotBuilt` |

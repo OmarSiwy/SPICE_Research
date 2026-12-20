@@ -88,8 +88,12 @@ pub const Refusal = union(enum) {
 pub const Report = struct {
     results: []core.Result,
     statuses: []sched.Status,
-    /// Newton iterations each query's lane ran.
+    /// Newton iterations each query's lane ran, over every rung of the
+    /// continuation ladder, saturated at 65,535.
     iterations: []u16,
+    /// How each query's operating point was reached: the rung it converged
+    /// on and the iterations each rung took.
+    continuation: []solver.nonlinear.continuation.Record,
     /// The plan of each query's lane batch.
     plans: []plan.Plan,
     /// Why each query's batch did not run, or null.
@@ -139,6 +143,8 @@ const Spine = struct {
     converged: []bool,
     /// Iterations row `r` ran.
     iterations: []u16,
+    /// How row `r`'s operating point was reached.
+    continuation: []solver.nonlinear.continuation.Record,
     plans: []plan.Plan,
     refusals: []?Refusal,
     /// One pool of one worker per worker of the run's pool: what a batch
@@ -170,6 +176,7 @@ const Spine = struct {
         gpa.free(spine.solo);
         gpa.free(spine.converged);
         gpa.free(spine.iterations);
+        gpa.free(spine.continuation);
         gpa.free(spine.plans);
         gpa.free(spine.refusals);
     }
@@ -259,7 +266,12 @@ const Spine = struct {
                     .site = .{ .io = spine.io, .ledger = spine.ledger, .worker = worker, .query = first },
                 };
                 const lanes: registry.analysis.Lanes = .{ .rows = view.lanes, .queries = spine.row_queries };
-                const outcome: registry.analysis.Outcome = .{ .values = spine.solutions, .converged = spine.converged, .iterations = spine.iterations };
+                const outcome: registry.analysis.Outcome = .{
+                    .values = spine.solutions,
+                    .converged = spine.converged,
+                    .iterations = spine.iterations,
+                    .continuation = spine.continuation,
+                };
                 A.run(technique, spine.gpa, context, lanes, @field(spine.session.parameters, A.name), outcome) catch
                     return refuse(spine, view, lane_outcomes, .out_of_memory);
                 for (view.lanes, lane_outcomes) |lane, *status| {
@@ -339,6 +351,7 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
         .solutions = try arena.alloc(f64, row_count * n),
         .converged = try gpa.alloc(bool, row_count),
         .iterations = try gpa.alloc(u16, row_count),
+        .continuation = try gpa.alloc(solver.nonlinear.continuation.Record, row_count),
         .plans = try gpa.alloc(plan.Plan, row_count),
         .refusals = try gpa.alloc(?Refusal, row_count),
         .solo = try gpa.alloc(exec.Pool, pool.workerCount()),
@@ -348,6 +361,7 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
     @memset(spine.solutions, std.math.nan(f64));
     @memset(spine.converged, false);
     @memset(spine.iterations, 0);
+    @memset(spine.continuation, .{});
     @memset(spine.refusals, null);
     for (spine.solo, 0..) |*solo, built| {
         errdefer for (spine.solo[0..built]) |*earlier| earlier.deinit(gpa);
@@ -366,6 +380,7 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
         .results = try arena.alloc(core.Result, query_count),
         .statuses = try arena.alloc(sched.Status, query_count),
         .iterations = try arena.alloc(u16, query_count),
+        .continuation = try arena.alloc(solver.nonlinear.continuation.Record, query_count),
         .plans = try arena.alloc(plan.Plan, query_count),
         .refusals = try arena.alloc(?Refusal, query_count),
     };
@@ -373,6 +388,7 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
         const lane = schedule.laneOf(row);
         report.statuses[query] = outcomes[lane];
         report.iterations[query] = spine.iterations[row.index()];
+        report.continuation[query] = spine.continuation[row.index()];
         report.plans[query] = spine.plans[row.index()];
         report.refusals[query] = spine.refusals[row.index()];
         report.results[query] = .{
@@ -452,9 +468,9 @@ fn names(arena: Allocator, circuit: *const Circuit) Allocator.Error![]const []co
 /// The first field of `placed` that names a body this spine does not run,
 /// or null. Every switch is exhaustive, so a new tag of a plan field is a
 /// compile error here until someone says whether the spine runs it.
-/// `continuation` runs as its first rung, plain Newton: a lane it does not
-/// settle fails (the rest of the ladder is the known gap
-/// `continuation_ladder`). `independent` runs each sample as its own lane.
+/// `continuation` runs the operating point's ladder (plain Newton, gmin
+/// stepping, source stepping; `solver.nonlinear.continuation`).
+/// `independent` runs each sample as its own lane.
 fn unbuilt(placed: plan.Plan) ?plan.Field {
     switch (placed.what.linear) {
         .sparse_lu, .dense_lu => {},

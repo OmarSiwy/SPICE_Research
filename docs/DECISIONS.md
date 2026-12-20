@@ -601,9 +601,8 @@ asks for the unit.
 **L8. An operating point's parameter row is one source at another value.**
 That is a DC sweep point, which is what the lane test sweeps. Newton starts
 every unknown at zero, every limiting device's previous point at zero, with
-no junction seeding and no nodesets. Gmin and source stepping (the plan's
-`continuation` initialiser) are not built: a lane that plain Newton does not
-settle within `itl1` fails (known-gap test).
+no junction seeding. A row may also carry nodesets (C5); a lane that plain
+Newton does not settle within `itl1` climbs the ladder (C1).
 
 **L9. The spine is a module of its own, `run`, below everything it drives.**
 `src/run/root.zig` takes a circuit, a query table and one parameter table
@@ -653,7 +652,9 @@ pre-layout single, sweep, ensemble and thin cases (the closed loop keeps the
 iterate's Jacobian well conditioned; six iterations at every size tried, 3
 to 1,201 stages), and the 200-stage chain kept as the cold-operating-point
 case, where its failure is the finding (request 15). Alternative: shorter
-chains, which converge but are not the research's deep chain.
+chains, which converge but are not the research's deep chain. Since C1
+and C6 the chain converges: MOS limiting lets plain Newton settle chains of
+up to about 140 stages, and gmin stepping carries the 200-stage case.
 
 **B2. A case declares `Size`, `size`, `build(gpa, size)` and `points(arena, size)`.**
 The task's contract names size parameters and "the queries to run". A case
@@ -1023,9 +1024,9 @@ flags.
 solver, an integrator or a steady-state solver, the wave-order start,
 bypass, the multilevel estimator, nested dissection, a card, and a solve
 form other than replay are each a `Refusal.not_built` naming the field
-(request 20). Two choices run: `continuation`, as its first rung, plain
-Newton (a lane it does not settle fails; the rest of the ladder is the known
-gap `continuation_ladder`), and `independent`, each sample its own lane. A
+(request 20). Two choices run: `continuation`, the operating point's whole
+ladder (plain Newton, gmin stepping, source stepping; C1), and
+`independent`, each sample its own lane. A
 pinned thread count is advice to the caller who owns the pool.
 Alternative: run without the body, which is the silent fallback the brief
 forbids.
@@ -1099,6 +1100,121 @@ a comparison with `builtin.mode`); a function's type info is `param_types`
 (null for a parameter typed by an earlier comptime one) and `return_type`;
 packages are extracted into `zig-pkg/` at the project root.
 
+## The continuation ladder, MOS limiting and nodesets (plan phase 1)
+
+**C1. The ladder runs per lane inside the operating point, by `cktop.c`'s rules and SPICE's options alone.**
+`solver.nonlinear.continuation.Ladder` holds each lane's rung; `op.Batch`
+asks it, after the acceptance test of every iteration, what each lane whose
+solve ended runs next. Plain Newton (`itl1`), then gmin stepping
+(`gminsteps` 1: ngspice's `dynamic_gmin`, its factor grown on an easy rung,
+shrunk on a hard one, its fourth root on a failed one that restarts from
+the last converged rung; above 1: `spice3_gmin`; each rung `itl2`, the last
+solve with no diagonal `itl1`), then source stepping (`srcsteps` 1:
+`gillespie_src`, sources off, ten decades of gmin there if that fails, an
+adaptive raise; above 1: `spice3_src`; every solve `itl2`). A count of 0
+skips its rung. `gminsteps`, `srcsteps` and `gminfactor` join the accuracy
+set with ngspice 45.2's defaults (1, 1, 10; `cktntask.c`); every other
+number is a constant of `cktop.c`. Alternative: ESpice's `op_ladder.zig`,
+whose stall exit, 1,000-solve cap and halving source step are numbers of
+its own (brief 6.1), left out.
+
+**C2. NIiter's floor of 100 iterations is not copied: a rung gets `itl2` as given.**
+L4 stands. ngspice raises any limit under 100 to 100 inside `NIiter`, so
+its rungs run up to 100 iterations while its factor and raise rules compare
+with `itl2`; here a rung ends at `itl2`. A rung ngspice would settle in 51
+to 100 iterations fails here and the ladder backs off. Alternative: the
+floor, which is a number `cktop.c`'s rules do not see.
+
+**C3. `new_gmin` and OPtran are not built.**
+After a failed `dynamic_gmin` ngspice steps the device models' own `gmin`
+(`new_gmin`); no hand-written model reads `gmin`, so it would repeat plain
+Newton. OPtran needs the transient and runs in ngspice only when its
+command is given. A lane that every rung fails is failed, its values the
+last iterate.
+
+**C4. A rung's terms are written on the residual, and a published point is the unmodified system's.**
+Gmin stepping loads `g` on the diagonal of every node row that has a
+diagonal slot and `g x` on its residual (ngspice's `LoadGmin` adds `g` to
+the factor's pivots, which after its reordering are not always node
+diagonals); a node with no diagonal slot is held by a source's branch
+alone. Source stepping adds `(1 - s) V` to each source's branch row, whose
+offset holds `-V`. `homotopy.load` leaves the bytes of a lane with `g = 0`
+and `s = 1`, and the last solve of every rung is at `g = 0` and `s = 1`
+exactly, so a converged lane publishes a converged solve of the circuit
+itself. The load runs only while some lane loads something (ifs up), so a
+batch that plain Newton settles runs no stage it did not run before.
+
+**C5. Nodesets are an operating point's parameters, held through a conductance in the first solve, at O(nodesets).**
+`op.Params.nodesets` lists (node, volts) per lane; `op.Batch.prepare` finds
+each node's diagonal slot by one binary search of its column, and
+`homotopy.load` writes two entries per held nodeset per iteration:
+`hold_siemens` (1e10, `cktload.c`'s constant) on the diagonal and
+`1e10 (x - v)` on the residual. The lane holds them until its Newton first
+passes, then releases them and goes on with what is left of `itl1`, its
+next iteration refused (`niiter.c`'s INITJCT, INITFIX and `ipass`). ngspice
+instead replaces the row (`V = v` exactly) where no branch current enters
+it, and walks every node per nodeset per load (`ZeroNoncurRow`): 37 of 39 s
+of one SRAM operating point in round 4. The conductance form differs by
+the hold's current over 1e10 while held and by nothing after release.
+Nodesets are held in plain Newton only; ngspice also reloads them in the
+first solve of each stepping method (scaled by `CKTsrcFact`). A nodeset on
+a row with no diagonal slot is not held: a source already fixes that node.
+
+**C6. MOS limiting for SQL follows `mos1load.c`, through the existing `limit` hook.**
+Forward (the last `vds` not negative): `DEVfetlim` on `vgs` with `vgd`
+kept, then `DEVlimvds`; reverse: `DEVfetlim` on `vgd` with `vgs` kept, then
+`DEVlimvds` on `-vds`, the gate following. `von` is `vth` (SQL has no body
+effect). The source stays; a voltage the limiters left alone keeps its
+terminal's bits, so an unlimited lane's point is its iterate (L3). ngspice
+does not set `noncon` for these two limiters; here, as for every limiting
+device, a lane whose point moved is not accepted in that iteration (the
+host's rule, L3), which is stricter. The device interface is unchanged.
+Effect: plain Newton settles the bench's chain up to about 140 stages
+(33 iterations at 50, 99 at 138); the 200-stage chain needs gmin stepping
+(100 plain iterations, then 198 on the ladder).
+
+**C7. Newton's limit and count are per lane; the first iteration of each solve is refused like a limited one.**
+`newton.State` holds each lane's limit and the iterations of its current
+solve, and `restart` begins a lane's next solve. `accept` refuses a lane
+that a device limited or that is on its solve's first iteration (ngspice's
+`noncon`), so lanes of one batch can be on different rungs. A singular
+factor counts its iteration. `Options` keeps the tolerances and the step
+scale; the GPU entry `newton_update` takes one refused flag per lane in
+place of a first-iteration flag.
+
+**C8. The ladder's record is part of the analysis outcome; `converge` counts the lanes' iterations.**
+`registry.analysis.Outcome.continuation` and `run.Report.continuation` hold,
+per row, the rung it converged on and the Newton iterations each rung took;
+`registry` imports `solver` for the type (one import in
+`build/modules.zon`). `Report.iterations` is their sum, saturated at
+65,535. The `converge` region's items are the lanes still iterating, per
+iteration, so over a run they equal the records' sum (a test), and they
+are the same for 1 and N workers. Alternative: a table of the spine's own,
+which would duplicate the type.
+
+**C9. The oracles.**
+The chain's operating point is a closed form solved stage by stage to the
+last bit (`tests/fixtures/ladder.py`), which ngspice 45.2 with MOS level 1
+reproduces within its acceptance bound when the generator runs (largest
+deviation 3.6e-8 V, MOS1's junction `gmin`); the latch's three states
+likewise, ngspice reaching the selected ones from the same nodesets. "The
+same bits as before" is checked against the pre-ladder spine written out
+stage by stage in the test, not a golden of an older build, because MOS
+limiting changes the path of every circuit with SQL. No circuit of the five
+models was found where gmin stepping fails and source stepping carries it
+(the 200-stage chain fails source stepping after 960 iterations and gmin
+stepping carries it); the source-stepping test is the shared example with
+`itl1 = itl2 = 3`, where plain Newton (8 iterations) and every gmin rung run
+out and Gillespie's small raises settle in three.
+
+**C10. The ladder keeps every lane's saved unknowns from the start; `op` re-seeds limiting per lane.**
+ngspice's `OldRhsOld` is one more unknown plane per batch, allocated with
+the batch (ponytail: allocate it at a lane's first rung if a large
+ensemble's memory matters). After a restart from zero or from the last
+converged rung, the limiting devices' previous point must be the new
+iterate, as ngspice restores `CKTstate0`; `assembly.seedLimits` seeds every
+lane, so `op` repeats its walk for the lanes the ladder moved (request 26).
+
 ## Brief section 6, default by default
 
 The review checked that each default of brief section 6 is taken and
@@ -1116,7 +1232,8 @@ recorded; where an earlier entry holds it, this names it.
   shooting and harmonic balance its solvers.
 - **6.5** (ngspice parity as an oracle): no. The oracles are the
   collection's scripts, analytic results and independent routes
-  (docs/TESTING.md); no test compares with ngspice.
+  (docs/TESTING.md); no test compares with ngspice. The ladder's closed
+  forms are checked against ngspice 45.2 when their generator runs (C9).
 - **6.6** (register N2 now): registered as a non-default candidate behind
   2g + 4; "Brief 6.6" above. The owner left it to the brief.
 - **6.7** (ensemble defaults): independent sampling (R16); Sobol and

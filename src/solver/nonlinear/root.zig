@@ -1,18 +1,26 @@
-//! The nonlinear purpose: Newton with junction limiting and ngspice's
-//! acceptance. The loop itself is the analysis's spine (evaluate, assemble,
-//! factor, solve, converge), so this purpose holds the converge stage and
-//! its per-lane bookkeeping; limiting is the device's `limit` hook, run by
-//! the device stage (`assembly.linearize`), which reports the lanes it
-//! limited. Re-exports only.
+//! The nonlinear purpose: Newton with device limiting and ngspice's
+//! acceptance, and the operating point's continuation ladder. The loop
+//! itself is the analysis's spine (evaluate, assemble, factor, solve,
+//! converge), so this purpose holds the converge stage and its per-lane
+//! bookkeeping, the ladder's per-lane rules, and the terms a rung loads
+//! into the system; limiting is the device's `limit` hook, run by the
+//! device stage (`assembly.linearize`), which reports the lanes it limited.
+//! Re-exports only.
 //! Cites: build brief 4.6 and build order step 5; docs/ARCHITECTURE.md section 3.
 //!
 //! Contents:
 //! - `pub const newton`: `Options`, `Verdict`, `State`, `accept`.
+//! - `pub const continuation`: `Rung`, `Record`, `Options`, `Ladder`: the ladder, per lane.
+//! - `pub const homotopy`: `Targets`, `Holds`, `load`: a rung's terms and the nodeset holds.
 //! - `pub const bypass`: P1 and P2, registered item 6, a known gap.
 //! - `pub const wave_order`: P4, registered item 7, a known gap.
 
 /// Newton's acceptance, update and per-lane verdicts.
 pub const newton = @import("newton.zig");
+/// The continuation ladder: plain Newton, gmin stepping, source stepping, per lane.
+pub const continuation = @import("continuation.zig");
+/// The terms a rung and the nodesets load into one iteration's system.
+pub const homotopy = @import("homotopy.zig");
 /// P1 and P2, bypass at bit-equal keys: a known gap.
 pub const bypass = @import("bypass.zig");
 /// P4, the wave-order initialiser: a known gap.
@@ -22,6 +30,8 @@ pub const wave_order = @import("wave_order.zig");
 
 test {
     _ = newton;
+    _ = continuation;
+    _ = homotopy;
     _ = bypass;
     _ = wave_order;
 }

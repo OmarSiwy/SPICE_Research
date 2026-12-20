@@ -3,8 +3,9 @@
 //! path that needs one derives it from these and logs it in the plan
 //! (docs/DECISIONS.md, decision 6.1).
 //! Cites: ngspice 44 manual 11.1.2 and 11.1.4 through the `spice-engine`
-//! skill's table of defaults; field docs after ESpice `src/core/numerics.zig`
-//! `Tolerances` (docs/PROVENANCE.md).
+//! skill's table of defaults, and ngspice 45.2 `cktntask.c` (`gminfactor`);
+//! field docs after ESpice `src/core/numerics.zig` `Tolerances`
+//! (docs/PROVENANCE.md).
 //!
 //! Contents:
 //! - `pub const Accuracy = struct`: one copy per query, defaults as ngspice.
@@ -39,6 +40,15 @@ pub const Accuracy = struct {
     itl2: u16 = 50,
     /// Newton iteration limit of one transient time point.
     itl4: u16 = 10,
+    /// Gmin stepping of an operating point that plain Newton does not
+    /// settle: 0 skips it, 1 is ngspice's dynamic stepping, more is the
+    /// fixed spice3 ladder of that many rungs.
+    gminsteps: u16 = 1,
+    /// Source stepping after gmin stepping: 0 skips it, 1 is Gillespie's
+    /// adaptive stepping, more is the fixed spice3 ladder of that many rungs.
+    srcsteps: u16 = 1,
+    /// The largest factor a gmin rung divides the diagonal conductance by, dimensionless.
+    gminfactor: f64 = 10.0,
 };
 
 /// One tag per accuracy option, for naming the option a caller got wrong.
@@ -46,8 +56,9 @@ pub const Option = std.meta.FieldEnum(Accuracy);
 
 /// Returns the first option of `accuracy` that no solver can run on, in
 /// declaration order, or null when the set is usable. A tolerance must be
-/// finite and positive, `reltol` and `pivrel` below 1, and an iteration
-/// limit at least 1. This is the one validation of a user's option set;
+/// finite and positive, `reltol` and `pivrel` below 1, an iteration limit
+/// at least 1, and `gminfactor` finite and above 1; any step count is
+/// usable. This is the one validation of a user's option set;
 /// past it the ranges are preconditions.
 pub fn invalidOption(accuracy: Accuracy) ?Option {
     inline for (comptime std.enums.values(Option)) |option| {
@@ -56,6 +67,8 @@ pub fn invalidOption(accuracy: Accuracy) ?Option {
             .reltol, .pivrel => std.math.isFinite(value) and value > 0 and value < 1,
             .abstol, .vntol, .chgtol, .trtol, .gmin, .pivtol => std.math.isFinite(value) and value > 0,
             .itl1, .itl2, .itl4 => value >= 1,
+            .gminsteps, .srcsteps => true,
+            .gminfactor => std.math.isFinite(value) and value > 1,
         };
         if (!valid) return option;
     }
@@ -65,7 +78,8 @@ pub fn invalidOption(accuracy: Accuracy) ?Option {
 // ---- tests ----
 
 test "the defaults are ngspice's" {
-    // Oracle: the defaults table of the spice-engine skill (probed from ngspice 44.2), typed here once.
+    // Oracle: the defaults table of the spice-engine skill (probed from ngspice 44.2), typed here
+    // once; `gminfactor` from ngspice 45.2's `cktntask.c` (`TSKgminFactor = 10`).
     const defaults: Accuracy = .{};
     try std.testing.expectEqual(@as(f64, 1e-3), defaults.reltol);
     try std.testing.expectEqual(@as(f64, 1e-12), defaults.abstol);
@@ -78,6 +92,9 @@ test "the defaults are ngspice's" {
     try std.testing.expectEqual(@as(u16, 100), defaults.itl1);
     try std.testing.expectEqual(@as(u16, 50), defaults.itl2);
     try std.testing.expectEqual(@as(u16, 10), defaults.itl4);
+    try std.testing.expectEqual(@as(u16, 1), defaults.gminsteps);
+    try std.testing.expectEqual(@as(u16, 1), defaults.srcsteps);
+    try std.testing.expectEqual(@as(f64, 10), defaults.gminfactor);
     try std.testing.expectEqual(@as(?Option, null), invalidOption(defaults));
 }
 
@@ -92,6 +109,9 @@ test invalidOption {
         .{ .accuracy = .{ .pivrel = 2 }, .expected = .pivrel },
         .{ .accuracy = .{ .itl4 = 0 }, .expected = .itl4 },
         .{ .accuracy = .{ .gmin = 0, .itl1 = 0 }, .expected = .gmin },
+        .{ .accuracy = .{ .gminfactor = 1 }, .expected = .gminfactor },
+        .{ .accuracy = .{ .gminfactor = std.math.inf(f64) }, .expected = .gminfactor },
+        .{ .accuracy = .{ .gminsteps = 0, .srcsteps = 0 }, .expected = null },
         .{ .accuracy = .{ .reltol = 1e-6, .itl1 = 500 }, .expected = null },
     };
     for (cases) |case| try std.testing.expectEqual(case.expected, invalidOption(case.accuracy));
