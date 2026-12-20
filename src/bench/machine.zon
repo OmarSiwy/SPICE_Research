@@ -28,7 +28,7 @@
         .stream_gigabytes_per_second = .{ .value = 14.8, .evidence = .measured },
         // One run that wakes a sleeping second worker: 20 to 24 us when its core is
         // idle, 1.2 us when the core is busy (research/bottlenecks/logs/pool_bench*.tsv;
-        // 22.4 to 23.9 us again on 2026-12-20, docs/BENCH.md section 17).
+        // 22.4 to 23.9 us again on 2026-12-20, docs/BENCH.md section 18).
         .pool_wake_microseconds = .{ .value = 22, .evidence = .measured },
         .factor = .{
             // One lane, one thread, the thick SRAM array's 147M pairs by supernode

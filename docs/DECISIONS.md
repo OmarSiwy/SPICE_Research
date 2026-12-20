@@ -2411,7 +2411,7 @@ tests hold it, with a batch whose lanes all re-pivot onto one sequence. A
 group of `width` lanes none of which is on the planes is skipped in the
 planes' replay and solve, and the factor's pairs count the planes' lanes
 only (on `main` they counted every lane twice once all fell back).
-Measured (docs/BENCH.md section 17): factor 1.34 to 1.39x, solve 3.4 to
+Measured (docs/BENCH.md section 18): factor 1.34 to 1.39x, solve 3.4 to
 3.9x, wall 1.35 to 1.46x on `prelayout_sweep`, `dc_sweep` and
 `ensemble_op`. Alternative: re-key by the most common fresh sequence,
 which needs every fallback's factor before choosing; lane order chooses
@@ -2445,7 +2445,7 @@ its own across a second round. Tests: the hand-worked batch whose six
 lanes take one fresh factor in all (pairs counted), and twelve random
 systems whose lanes re-pivot onto two sequences, trials held and refused,
 each lane bitwise its run alone at every width and worker count.
-Measured (docs/BENCH.md section 17): factor 3.7 to 3.9x and wall 1.8 to
+Measured (docs/BENCH.md section 18): factor 3.7 to 3.9x and wall 1.8 to
 2.1x against `main` on `prelayout_sweep`, `dc_sweep` and `ensemble_op`
 (factor 3.0 to 3.3x over K22 alone). Alternative: the deviation test
 inside the replay kernels on the work values themselves, exact for complex
@@ -2474,7 +2474,7 @@ worker count, DC and transient, with zeros of both signs and a NaN cell;
 dropping the `+ 0` turns it red. The full `G` iteration pull is built
 only to make the touched one; the planes' two scratch planes are gone
 (the residual plane holds the product first). Measured (docs/BENCH.md
-section 17): assemble 2.08x and wall 1.25x on `tran_postlayout_thin`,
+section 18): assemble 2.08x and wall 1.25x on `tran_postlayout_thin`,
 assemble 1.38 to 1.50x on the transient sweep and the BSIM4 post-layout
 transient, 1.48x on `postlayout_thin_dc`; the small rings move within
 noise. Alternative: fold the product into the slot pass, which would put
@@ -2496,7 +2496,7 @@ wall), so the chunks stay as they were and only the spin is kept. The
 spin moves no byte: chunk boundaries and the fixed-order joins are those
 of the worker count's blocks as before, and the pool's tests run sleeping
 and spinning. Measured at 2 workers against `main`'s pool after items 3
-and 4 (docs/BENCH.md section 17): 1.03 to 1.11x wall where runs are short
+and 4 (docs/BENCH.md section 18): 1.03 to 1.11x wall where runs are short
 and many (`tran_prelayout_sweep`, `prelayout_single_large`,
 `tran_postlayout_bsim4`, `ensemble_op`), within noise elsewhere; with
 items 3 and 4 the 64-lane sweeps at 2 workers are back to 0.97 to 1.05x
@@ -2527,7 +2527,7 @@ times its instances; `build` reads each contribution's row and column
 keys once. The tables are the same bits: a temporary test built the
 system both ways on three rings (RC wires and the slow supply among them)
 and compared every array (not kept, since the old build is gone).
-Measured (docs/BENCH.md section 17): symbolic 1.15x on
+Measured (docs/BENCH.md section 18): symbolic 1.15x on
 `prelayout_single_large` (4.98 to 4.34 ms; wall 1.08x) and 1.16x on
 `prelayout_bsim4_large`, 1.08 to 1.12x on the post-layout cases whose
 symbolic step is mostly the sparse LU's own, 1.01x on the thick array (its
