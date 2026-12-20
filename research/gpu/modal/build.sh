@@ -11,7 +11,7 @@ mkdir -p "$V/logs" "$V/bin-$TAG"
 exec >>"$V/logs/build-$TAG.log" 2>&1
 echo "=== start $(date -u +%FT%TZ) tag=$TAG"
 nproc; free -g | head -2
-cat "$V"/src/chunk-* > /tmp/core.tar.xz
+cat "$V"/src/chunk-* | base64 -d > /tmp/core.tar.xz
 ACTUAL=$(sha256sum /tmp/core.tar.xz | cut -d' ' -f1)
 echo "sha256 $ACTUAL"
 [ "$ACTUAL" = "$EXPECTED" ] || { echo "FATAL archive hash differs from the local one"; exit 3; }
@@ -28,7 +28,7 @@ mkdir -p src/analysis src/technique bench tests/registry/techniques tests/regist
     tests/registry/analysis_unlinked tests/registry/case_missing tests/registry/case_signature
 export ZIG_GLOBAL_CACHE_DIR=/tmp/zg ZIG_LOCAL_CACHE_DIR=/tmp/zc
 python3 -m ziglang version
-OPTIONS="-Dcpu=x86_64_v3 -Dmodels=bsim4va -j16"
+OPTIONS="-Dcpu=x86_64_v3 -Dmodels=diode -j16"
 T0=$(date +%s)
 python3 -m ziglang build oracle calibrate -Doptimize=ReleaseFast $OPTIONS -- size=quick commit="$TAG" out=/tmp/quick.zon
 RC=$?
