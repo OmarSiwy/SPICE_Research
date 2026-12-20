@@ -6,7 +6,7 @@
 //! own at each sample plus the spectral derivative of the charges,
 //! `R_n = f(x_n) - b(t_n) + sum_m D_nm q(x_m)`. Newton's matrix
 //! `J = diag(G_n) + (D x I) diag(C_m)` is never formed: each Newton step
-//! solves `J dx = -R` by restarted GMRES, applying `J` from the stage's
+//! solves `J dx = -R` by flexible GMRES (`solver.linear.gmres`), applying `J` from the stage's
 //! `G_n` and `C_n`, preconditioned block-diagonally in harmonics by the
 //! period's mean `G + jkwC` for `k = 0 .. K`, the `K + 1` harmonics the
 //! lanes of one complex factor. An autonomous circuit adds the angular
@@ -57,9 +57,9 @@ pub const Result = struct { converged: bool, iterations: u16, krylov: u32, perio
 /// of the source table, or none (`maxInt`).
 pub const Hold = struct { source: u32 = std.math.maxInt(u32), volts: f64 = 0 };
 
-/// GMRES restarts after this many iterations: the block preconditioner
-/// keeps a solve to 2 to 73 iterations on round 3's ladder.
-const restart = 64;
+/// The most GMRES steps of one Newton step: the block preconditioner keeps
+/// a solve to 2 to 73 on round 3's ladder.
+const depth = 128;
 
 /// One query's harmonic balance on technique `T`: its `S = 2K + 1` samples
 /// are the lanes of its device stage. `context` names the circuit, its
@@ -97,7 +97,12 @@ pub fn Balance(comptime T: type) type {
         order: ?small_signal.Order = null,
         stage: assembly.Stage,
         planes: T.Planes,
-        krylov: steady.gmres.Gmres,
+        /// The Krylov workspace of one system, and its scaled right-hand
+        /// side, the operator's scaled image and the solution.
+        krylov: solver.linear.gmres.Space,
+        scaled: []f64,
+        image: []f64,
+        step: []f64,
 
         const Self = @This();
 
@@ -119,12 +124,12 @@ pub fn Balance(comptime T: type) type {
             var balance: Self = undefined;
             balance.sample_count = samples;
             balance.autonomous = autonomous;
-            balance.memory = try gpa.alloc(f64, (plane + samples) + 3 * plane + length + samples * samples + 4 * samples + g_slots + c_slots);
+            balance.memory = try gpa.alloc(f64, (plane + samples) + 3 * plane + 4 * length + samples * samples + 4 * samples + g_slots + c_slots);
             errdefer gpa.free(balance.memory);
             var rest = balance.memory;
             balance.x = take(&rest, plane + samples);
             inline for (.{ "derived", "product", "base" }) |field| @field(balance, field) = take(&rest, plane);
-            balance.rhs = take(&rest, length);
+            inline for (.{ "rhs", "scaled", "image", "step" }) |field| @field(balance, field) = take(&rest, length);
             balance.d = take(&rest, samples * samples);
             balance.roots = .{ .cos = take(&rest, samples), .sin = take(&rest, samples) };
             balance.times = take(&rest, samples);
@@ -148,7 +153,7 @@ pub fn Balance(comptime T: type) type {
             errdefer balance.stage.deinit(gpa);
             balance.planes = try .init(gpa, system, samples);
             errdefer balance.planes.deinit(gpa);
-            balance.krylov = try .init(gpa, @intCast(length), @intCast(@min(length, restart)));
+            balance.krylov = try .init(gpa, @intCast(length), @intCast(@min(length, depth)), 1);
             balance.order = null;
             // The step-size planes at zero with every source at zero (DECISIONS T4).
             @memset(balance.x, 0);
@@ -200,16 +205,25 @@ pub fn Balance(comptime T: type) type {
                 balance.residualAt(context, omega);
                 try balance.precondition(gpa, context, omega);
                 const solved = probe.begin(site.io);
+                // GMRES on the system scaled by its tolerance, `reltol` of the
+                // right-hand side: it stops at an estimate of 1.
                 const tolerance = context.accuracy.reltol * norm(balance.rhs);
-                balance.krylov.start(balance.rhs, tolerance, @intCast(balance.rhs.len));
-                while (balance.krylov.next()) |request| switch (request) {
-                    .apply => |pair| balance.apply(context, omega, phase, pair.in, pair.out),
-                    .precondition => |pair| balance.preconditioned(context, pair.in, pair.out),
-                };
-                krylov_iterations += balance.krylov.iterations;
-                probe.end(solved, site.io, site.ledger, site.worker, site.query, .solve, balance.krylov.iterations);
+                if (tolerance > 0) {
+                    for (balance.scaled, balance.rhs) |*scaled, value| scaled.* = value / tolerance;
+                    balance.krylov.start(balance.scaled, context.pool, context.width);
+                    var j: u16 = 0;
+                    while (balance.krylov.running()) : (j += 1) {
+                        balance.preconditioned(context, balance.krylov.vector(j), balance.krylov.direction(j));
+                        balance.apply(context, omega, phase, balance.krylov.direction(j), balance.image);
+                        for (balance.image) |*value| value.* /= tolerance;
+                        balance.krylov.arnoldi(j, balance.image, context.pool, context.width);
+                    }
+                    balance.krylov.combine(balance.step, context.pool, context.width);
+                } else @memset(balance.step, 0);
+                krylov_iterations += balance.krylov.steps[0];
+                probe.end(solved, site.io, site.ledger, site.worker, site.query, .solve, balance.krylov.steps[0]);
                 const converging = probe.begin(site.io);
-                const step = balance.krylov.solution();
+                const step = balance.step;
                 const frequency_step = if (balance.autonomous) step[plane] else 0;
                 const settled = iteration > 0 and
                     std.mem.findScalar(bool, balance.limited, true) == null and
@@ -280,7 +294,7 @@ pub fn Balance(comptime T: type) type {
             }, point_of_lane[0..lanes], omegas[0..lanes], balance.admittances);
             if (balance.order) |*order| order.deinit(gpa);
             balance.order = null;
-            balance.order = try .init(gpa, context.linear.sparse_lu, balance.mean[0], 0, 1, context.accuracy, context.pool);
+            balance.order = try .init(gpa, context.linear.sparse_lu.symbolic, balance.mean[0], 0, 1, context.accuracy, context.pool);
             const pairs = try sparse_lu.factor(balance.order.?.symbolic(), &balance.factor, .{ .re = balance.admittances.re, .im = balance.admittances.im }, .of(context.accuracy), gpa, context.pool, context.width);
             probe.end(factored, site.io, site.ledger, site.worker, site.query, .factor, pairs);
         }

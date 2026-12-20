@@ -313,11 +313,10 @@ const Spine = struct {
                     .newton_iterations = A.iterations_estimate,
                     .lanes = view.population,
                 }, models);
-                // An integrator pin reaches the batches that step in time
-                // (DECISIONS T9): a session of transients holds their operating points too.
+                // An integrator pin reaches the batches that step in time and a steady-state
+                // pin the periodic ones (DECISIONS T9, P5): a session holds their operating points too.
                 var overrides = spine.session.overrides;
                 if (problem.family != .transient) overrides.integrator = null;
-                // A steady-state pin reaches the periodic batches only, for the same reason.
                 if (problem.family != .periodic) overrides.steady = null;
                 const placing = plan.place(spine.session.machine, &problem, spine.session.contract, overrides);
                 probe.end(planned, spine.io, spine.ledger, worker, first, .plan, view.lanes.len);
@@ -644,9 +643,7 @@ fn unbuilt(placed: plan.Plan) ?plan.Field {
     switch (placed.what.integrator) {
         .none, .trapezoid_gear2, .step_machine => {},
     }
-    switch (placed.what.steady) {
-        .none, .shooting, .harmonic_balance => {},
-    }
+    switch (placed.what.steady) { .none, .shooting, .harmonic_balance => {} }
     switch (placed.what.initialiser) {
         .none, .continuation => {},
         .wave_order => return .initialiser,

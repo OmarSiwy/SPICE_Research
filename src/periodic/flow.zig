@@ -229,7 +229,7 @@ pub fn Flow(comptime T: type) type {
                 companion.rate(context.pool, context.width, flow.weights, flow.charges[1], flow.history, flow.rate);
                 probe.end(measured, site.io, site.ledger, site.worker, site.query, .step_control, lanes);
                 const carried = probe.begin(site.io);
-                flow.carry(context, periods);
+                try flow.carry(gpa, context, periods);
                 probe.end(carried, site.io, site.ledger, site.worker, site.query, .solve, @as(u64, flow.columns) * lanes);
                 const kept = probe.begin(site.io);
                 std.mem.swap([]f64, &flow.charges[0], &flow.charges[1]);
@@ -311,12 +311,12 @@ pub fn Flow(comptime T: type) type {
                 assembly.linearize(.iteration, context.circuit, context.layout, &flow.stage, flow.x, context.pool, context.width, site);
                 T.assembleTransient(system, flow.stage, &flow.planes, unknowns, step, context.pool, context.width, site);
                 const factored = probe.begin(site.io);
-                const pairs = try direct.factor(context.linear, &flow.numeric, flow.planes.jacobian, context.accuracy, gpa, context.pool, context.width);
+                const pairs = try direct.factor(context.linear, &flow.numeric, .{ .jacobian = flow.planes.jacobian, .jacobian_step = flow.jacobian_step, .weights = flow.weights }, context.accuracy, gpa, context.pool, context.width);
                 flow.state.fail(flow.numeric.singular());
                 probe.end(factored, site.io, site.ledger, site.worker, site.query, .factor, pairs);
                 const solved = probe.begin(site.io);
                 for (flow.rhs, flow.planes.residual) |*entry, residual| entry.* = -residual;
-                direct.solve(context.linear, &flow.numeric, flow.rhs, context.pool, context.width);
+                try direct.solve(context.linear, &flow.numeric, flow.rhs, gpa, context.pool, context.width);
                 probe.end(solved, site.io, site.ledger, site.worker, site.query, .solve, flow.lane_count);
                 const converged = probe.begin(site.io);
                 assembly.limitedLanes(context.circuit, context.layout, flow.stage, flow.state.limited);
@@ -331,7 +331,7 @@ pub fn Flow(comptime T: type) type {
 
         /// Moves every sensitivity column one step on the step's factor
         /// (Newton's last, at the converged point) and `C` there.
-        fn carry(flow: *Self, context: anytype, periods: []const f64) void {
+        fn carry(flow: *Self, gpa: Allocator, context: anytype, periods: []const f64) Allocator.Error!void {
             const n: usize = context.system.unknown_count;
             const lanes = flow.lane_count;
             for (0..flow.columns) |j| {
@@ -342,7 +342,7 @@ pub fn Flow(comptime T: type) type {
                 if (j == n) for (flow.rhs, flow.charges[1], flow.charges[0], 0..) |*b, new, old, at| {
                     b.* += flow.weights[at % lanes] / periods[at % lanes] * (new - old);
                 };
-                direct.solve(context.linear, &flow.numeric, flow.rhs, context.pool, context.width);
+                try direct.solve(context.linear, &flow.numeric, flow.rhs, gpa, context.pool, context.width);
                 @memcpy(x, flow.rhs);
                 // `Q'_(k+1) = w C X_(k+1) - (w C X_k + Q'_k)`, the old sum still in `rate + w cx`.
                 for (rate, cx, 0..) |*slope, charge, at| slope.* = -(flow.weights[at % lanes] * charge + slope.*);

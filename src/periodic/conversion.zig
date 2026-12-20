@@ -8,7 +8,7 @@
 //! `w + k w0`. Forward solves give PAC (one input to every sideband);
 //! transposed solves, `J^T y = c`, give PNOISE's transfers from every
 //! source at every sideband to one output (the adjoint, R5). Each solve is
-//! restarted GMRES on the real equivalent `[Re J, -Im J; Im J, Re J]`,
+//! flexible GMRES (`solver.linear.gmres`) on the real equivalent `[Re J, -Im J; Im J, Re J]`,
 //! preconditioned block-diagonally in harmonics by the orbit's mean
 //! `G + j(w + k w0) C` (its transpose for a transposed solve), the `S`
 //! harmonics the lanes of one complex factor. `D` is antisymmetric, so
@@ -43,8 +43,8 @@ const Pattern = core.pattern.Pattern;
 /// A forward solve (`J p = b`, PAC) or a transposed one (`J^T y = c`, PNOISE).
 pub const Direction = enum(u8) { forward, transposed };
 
-/// GMRES restarts after this many iterations, as harmonic balance's.
-const restart = 64;
+/// The most GMRES steps of one solve, as harmonic balance's.
+const depth = 128;
 
 /// The conversion matrix of one orbit on technique `T`. `context` names
 /// the circuit, its layout, the system, the linear solver's symbolic part
@@ -66,7 +66,10 @@ pub fn Conversion(comptime T: type) type {
         admittances: Split([]f64),
         factor: sparse_lu.ComplexNumeric,
         order: small_signal.Order,
-        krylov: steady.gmres.Gmres,
+        /// The Krylov workspace of one system, the operator's scaled image and the solution.
+        krylov: solver.linear.gmres.Space,
+        image: []f64,
+        result: []f64,
 
         const Self = @This();
 
@@ -95,13 +98,13 @@ pub fn Conversion(comptime T: type) type {
             errdefer conversion.linearized.deinit(gpa);
             for (0..samples) |sample| conversion.linearized.set(sample, points[sample * (n + 1) + 1 ..][0..n]);
             conversion.linearized.evaluate(context.circuit, context.layout, system, context.pool, context.width, context.site);
-            conversion.memory = try gpa.alloc(f64, samples * samples + 2 * samples + g_slots + c_slots + 2 * plane + 6 * plane + 2 * g_slots * samples);
+            conversion.memory = try gpa.alloc(f64, samples * samples + 2 * samples + g_slots + c_slots + 6 * plane + 6 * plane + 2 * g_slots * samples);
             errdefer gpa.free(conversion.memory);
             var rest = conversion.memory;
             conversion.d = take(&rest, samples * samples);
             conversion.roots = .{ .cos = take(&rest, samples), .sin = take(&rest, samples) };
             conversion.mean = .{ take(&rest, g_slots), take(&rest, c_slots) };
-            conversion.rhs = take(&rest, 2 * plane);
+            inline for (.{ "rhs", "image", "result" }) |field| @field(conversion, field) = take(&rest, 2 * plane);
             for (&conversion.work) |*work| work.* = .{ .re = take(&rest, plane), .im = take(&rest, plane) };
             conversion.admittances = .{ .re = take(&rest, g_slots * samples), .im = take(&rest, g_slots * samples) };
             assert(rest.len == 0);
@@ -109,11 +112,11 @@ pub fn Conversion(comptime T: type) type {
             conversion.roots.fill();
             plane_math.mean(conversion.linearized.conductance(), samples, conversion.mean[0]);
             plane_math.mean(conversion.linearized.capacitance(), samples, conversion.mean[1]);
-            conversion.order = try .init(gpa, context.linear.sparse_lu, conversion.mean[0], 0, 1, context.accuracy, context.pool);
+            conversion.order = try .init(gpa, context.linear.sparse_lu.symbolic, conversion.mean[0], 0, 1, context.accuracy, context.pool);
             errdefer conversion.order.deinit(gpa);
             conversion.factor = try .init(gpa, samples);
             errdefer conversion.factor.deinit(gpa);
-            conversion.krylov = try .init(gpa, @intCast(2 * plane), @intCast(@min(2 * plane, restart)));
+            conversion.krylov = try .init(gpa, @intCast(2 * plane), @intCast(@min(2 * plane, depth)), 1);
             return conversion;
         }
 
@@ -155,20 +158,33 @@ pub fn Conversion(comptime T: type) type {
             const pairs = try sparse_lu.factor(conversion.order.symbolic(), &conversion.factor, .{ .re = conversion.admittances.re, .im = conversion.admittances.im }, .of(context.accuracy), gpa, context.pool, context.width);
             probe.end(factored, site.io, site.ledger, site.worker, site.query, .factor, pairs);
             const solved = probe.begin(site.io);
+            // GMRES on the system scaled by its tolerance, `reltol` of the
+            // right-hand side: it stops at an estimate of 1.
             var norm: f64 = 0;
             for (rhs) |value| norm += value * value;
-            conversion.krylov.start(conversion.rhs, context.accuracy.reltol * @sqrt(norm), @intCast(@min(rhs.len, 4 * restart)));
-            while (conversion.krylov.next()) |request| switch (request) {
-                .apply => |pair| conversion.apply(context, omega, direction, pair.in, pair.out),
-                .precondition => |pair| conversion.precondition(context, direction, pair.in, pair.out),
-            };
-            probe.end(solved, site.io, site.ledger, site.worker, site.query, .solve, conversion.krylov.iterations);
-            return conversion.krylov.converged();
+            const tolerance = context.accuracy.reltol * @sqrt(norm);
+            if (tolerance == 0) {
+                @memset(conversion.result, 0);
+                probe.end(solved, site.io, site.ledger, site.worker, site.query, .solve, 0);
+                return true;
+            }
+            for (conversion.rhs) |*value| value.* /= tolerance;
+            conversion.krylov.start(conversion.rhs, context.pool, context.width);
+            var j: u16 = 0;
+            while (conversion.krylov.running()) : (j += 1) {
+                conversion.precondition(context, direction, conversion.krylov.vector(j), conversion.krylov.direction(j));
+                conversion.apply(context, omega, direction, conversion.krylov.direction(j), conversion.image);
+                for (conversion.image) |*value| value.* /= tolerance;
+                conversion.krylov.arnoldi(j, conversion.image, context.pool, context.width);
+            }
+            conversion.krylov.combine(conversion.result, context.pool, context.width);
+            probe.end(solved, site.io, site.ledger, site.worker, site.query, .solve, conversion.krylov.steps[0]);
+            return conversion.krylov.converged[0];
         }
 
         /// The last solve's result: real and imaginary parts, `[unknown * S + sample]`.
         pub fn solution(conversion: *const Self) Split([]const f64) {
-            const values = conversion.krylov.solution();
+            const values = conversion.result;
             const plane = values.len / 2;
             return .{ .re = values[0..plane], .im = values[plane..] };
         }
