@@ -122,7 +122,8 @@ pub fn name(arena: Allocator, circuit: *const Circuit, parameter: Parameter) All
             switch (hand) {
                 inline else => |model| {
                     const fields = @typeInfo(device.Device(model).Model).@"struct".field_names;
-                    return std.fmt.allocPrint(arena, "{s}.{d}.{s}", .{ @tagName(kind), parameter.batch, fields[parameter.field] });
+                    // A model with an empty card (the cubic conductance) has no card field to name.
+                    if (fields.len == 0) unreachable else return std.fmt.allocPrint(arena, "{s}.{d}.{s}", .{ @tagName(kind), parameter.batch, fields[parameter.field] });
                 },
             }
         },

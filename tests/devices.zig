@@ -176,6 +176,9 @@ fn card(comptime kind: device.HandWritten) device.Device(kind).Model {
         .lrs => .{ .temperature = 310 },
         .sql => .{ .vth = 0.5, .lambda = 0.05, .gamma = 0.667, .temperature = 310 },
         .em1 => .{ .bf = 100, .br = 2, .temperature = 310 },
+        .cubic => .{},
+        .toggle => .{ .threshold = 0.45, .low = 0.1, .high = 1.1, .conductance = 2e-3, .capacitance = 3e-12 },
+        .nand => .{ .threshold = 0.55, .low = 0.05, .high = 0.95, .conductance = 5e-4, .capacitance = 2e-12 },
     };
 }
 
@@ -381,7 +384,10 @@ test "model values, Jacobians and noise match the research collection" {
             seen.insert(kind);
         },
     };
-    try testing.expectEqual(kinds.len, seen.count());
+    // Every model of the shared example is in the fixtures; the cubic conductance and
+    // the digital primitives are not of it.
+    try testing.expectEqual(kinds.len - 3, seen.count());
+    for ([_]device.HandWritten{ .cubic, .toggle, .nand }) |kind| try testing.expect(!seen.contains(kind));
 }
 
 test "RT follows its temperature coefficient" {

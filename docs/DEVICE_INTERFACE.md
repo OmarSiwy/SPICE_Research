@@ -277,8 +277,25 @@ started at each model's defaults); `kernel.accept.Accept(D)` runs a
 device's `accept`, a production model's library runs VerA's state update
 through its `accept` entry (section 9), and `assembly.accept` writes the
 result to the pending plane; commit, discard, snapshot and restore are the
-planes' array copies (`tests/models.zig`). None of the five models has
-state; the production models carry VerA's remembered fields (section 9).
+planes' array copies (`tests/models.zig`). Of the hand-written models,
+`toggle` and `nand` (`src/device/models/`) hold state; the production
+models carry VerA's remembered fields (section 9).
+
+**The digital primitives, built (DECISIONS P9).** `toggle` (a toggle
+flip-flop: clock in, output) and `nand` (two inputs, output) hold their
+bits as `State` and compute them in `accept` from their input pins against
+the card's `threshold`; their output is `models/bridge.zig`'s level through
+the card's `conductance` into its `capacitance`, ordinary `eval` and `q`
+rows, so the output's edge is that RC. Chained, toggles make a ripple
+counter and a divider (`circuits.digital.ripple`, `tests/digital.zig`). The
+contract did not change; three parts of the paragraph above are not used
+yet. `accept` receives no time, so neither model has a delay of its own or
+a `breakpoint`, and no clock primitive exists (request 40). The transient
+does not call `crossing`: a block's input thresholds reach the locate path
+as watched node crossings the caller names (request 41). Nothing calls
+`min_response_delay`. A periodic analysis holds committed state at its
+value, so `pss` refuses a circuit holding either (known gap
+`periodic_digital_state`).
 
 ## 7. Requests to VerA
 
