@@ -154,9 +154,7 @@ pub fn run(
         const waveform = &outcome.waveforms[session_row.index()];
         for (0..row.sweep.count()) |index| {
             const hertz = row.sweep.frequency(@intCast(index));
-            const solved = probe.begin(site.io);
             converged = try conversion.solve(gpa, context, 2 * std.math.pi * hertz, .forward, rhs[0 .. 2 * plane]) and converged;
-            probe.end(solved, site.io, site.ledger, site.worker, site.query, .solve, 1);
 
             const published = probe.begin(site.io);
             spectral.forward(conversion.roots, conversion.solution(), harmonics);

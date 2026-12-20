@@ -38,6 +38,7 @@ const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const core = @import("core");
 const solver = @import("solver");
+const probe = @import("probe");
 const assembly = @import("assembly");
 const small_signal = @import("small_signal");
 const steady = solver.steady;
@@ -194,9 +195,11 @@ pub fn Balance(comptime T: type) type {
             var omega = 2 * std.math.pi / period;
             var krylov_iterations: u32 = 0;
             assembly.seedLimits(context.circuit, context.layout, &balance.stage, balance.x, context.pool);
+            const site = context.site;
             for (0..context.accuracy.itl1) |iteration| {
                 balance.residualAt(context, omega);
                 try balance.precondition(gpa, context, omega);
+                const solved = probe.begin(site.io);
                 const tolerance = context.accuracy.reltol * norm(balance.rhs);
                 balance.krylov.start(balance.rhs, tolerance, @intCast(balance.rhs.len));
                 while (balance.krylov.next()) |request| switch (request) {
@@ -204,15 +207,20 @@ pub fn Balance(comptime T: type) type {
                     .precondition => |pair| balance.preconditioned(context, pair.in, pair.out),
                 };
                 krylov_iterations += balance.krylov.iterations;
+                probe.end(solved, site.io, site.ledger, site.worker, site.query, .solve, balance.krylov.iterations);
+                const converging = probe.begin(site.io);
                 const step = balance.krylov.solution();
                 const frequency_step = if (balance.autonomous) step[plane] else 0;
                 const settled = iteration > 0 and
                     std.mem.findScalar(bool, balance.limited, true) == null and
                     balance.within(context, step[0..plane]) and
                     @abs(frequency_step) <= context.accuracy.reltol * @abs(omega);
+                if (!settled) {
+                    for (balance.x[0..plane], step[0..plane]) |*value, change| value.* += change;
+                    omega += frequency_step;
+                }
+                probe.end(converging, site.io, site.ledger, site.worker, site.query, .converge, samples);
                 if (settled) return .{ .converged = true, .iterations = @intCast(iteration + 1), .krylov = krylov_iterations, .period = 2 * std.math.pi / omega };
-                for (balance.x[0..plane], step[0..plane]) |*value, change| value.* += change;
-                omega += frequency_step;
                 if (!std.math.isFinite(omega) or omega <= 0) break;
             }
             return .{ .converged = false, .iterations = context.accuracy.itl1, .krylov = krylov_iterations, .period = 2 * std.math.pi / omega };
@@ -239,6 +247,7 @@ pub fn Balance(comptime T: type) type {
             assembly.linearize(.iteration, context.circuit, context.layout, &balance.stage, balance.x, context.pool, context.width, context.site);
             assembly.limitedLanes(context.circuit, context.layout, balance.stage, balance.limited);
             T.assemble(system, balance.stage, &balance.planes, balance.x[0..plane], context.pool, context.width, context.site);
+            const assembled = probe.begin(context.site.io);
             T.capacitance(system, balance.stage, &balance.planes, context.pool, context.width);
             T.deviceCharges(system, balance.stage, &balance.planes, context.pool, context.width);
             T.charges(system, &balance.planes, balance.x[0..plane], balance.product, context.pool, context.width);
@@ -246,12 +255,15 @@ pub fn Balance(comptime T: type) type {
             plane_math.derive(balance.d, samples_count, balance.product, balance.derived, 1);
             for (balance.rhs[0..plane], balance.planes.residual, balance.derived) |*r, static, dynamic| r.* = -(static + dynamic);
             if (balance.autonomous) balance.rhs[plane] = 0;
+            probe.end(assembled, context.site.io, context.site.ledger, context.site.worker, context.site.query, .assemble, plane);
         }
 
         /// The period's mean `G` and `C`, and the complex factor of
         /// `G + jkwC`, `k = 0 .. K`, on the order of the mean `G`.
         fn precondition(balance: *Self, gpa: Allocator, context: anytype, omega: f64) Allocator.Error!void {
             const system = context.system;
+            const site = context.site;
+            const factored = probe.begin(site.io);
             const samples_count = balance.sample_count;
             plane_math.mean(balance.planes.jacobian, samples_count, balance.mean[0]);
             plane_math.mean(balance.planes.capacitance, samples_count, balance.mean[1]);
@@ -269,7 +281,8 @@ pub fn Balance(comptime T: type) type {
             if (balance.order) |*order| order.deinit(gpa);
             balance.order = null;
             balance.order = try .init(gpa, context.linear.sparse_lu, balance.mean[0], 0, 1, context.accuracy, context.pool);
-            _ = try sparse_lu.factor(balance.order.?.symbolic(), &balance.factor, .{ .re = balance.admittances.re, .im = balance.admittances.im }, .of(context.accuracy), gpa, context.pool, context.width);
+            const pairs = try sparse_lu.factor(balance.order.?.symbolic(), &balance.factor, .{ .re = balance.admittances.re, .im = balance.admittances.im }, .of(context.accuracy), gpa, context.pool, context.width);
+            probe.end(factored, site.io, site.ledger, site.worker, site.query, .factor, pairs);
         }
 
         /// `out = J in`: `G_n` and `D C_m` on the samples, the frequency's

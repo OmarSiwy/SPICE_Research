@@ -15,6 +15,7 @@
 //! - `pub const Array`, `pub const sram`: an SRAM-like array on an RC supply mesh.
 //! - `pub const Counter`, `pub const counter`: toggling flip-flops, each into an RC.
 //! - `pub const digital`: the ripple counter of digital primitives, its clock and its bridge.
+//! - `pub const Ladder`, `pub const ladder_drive_hertz`, `pub const drivenLadder`: a sine-driven junction ladder, a periodic steady state's workload.
 //! - `pub const Wire`, `pub const ladder`, `pub const Plane`, `pub const mesh`: extracted parasitics.
 //! - `pub const Card`, `pub const cmos_supply_volts`, `pub const CmosChain`, `pub const cmosChain`, `pub const cmosLow`: a production model's CMOS chain and its input-low state.
 
@@ -24,6 +25,7 @@ const ring_file = @import("ring.zig");
 const sram_file = @import("sram.zig");
 const flip_flop = @import("flip_flop.zig");
 const digital_file = @import("digital.zig");
+const driven = @import("driven.zig");
 const parasitics = @import("parasitics.zig");
 const cmos = @import("cmos.zig");
 
@@ -46,6 +48,10 @@ pub const counter = flip_flop.counter;
 
 /// The ripple counter of toggle primitives (`digital.zig`).
 pub const digital = digital_file;
+
+pub const Ladder = driven.Ladder;
+pub const ladder_drive_hertz = driven.drive_hertz;
+pub const drivenLadder = driven.ladder;
 
 pub const Wire = parasitics.Wire;
 pub const ladder = parasitics.ladder;

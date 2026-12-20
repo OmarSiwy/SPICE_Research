@@ -112,7 +112,7 @@ pub fn measure(comptime Case: type, gpa: Allocator, io: std.Io, pools: Pools, ma
     var arena_state: std.heap.ArenaAllocator = .init(gpa);
     defer arena_state.deinit();
     var asked = try session(Case, arena_state.allocator(), &circuit, machine);
-    asked.overrides = overrides;
+    asked.overrides = pinned(Case, overrides);
 
     const reference = try runOnce(gpa, io, pools.single, asked);
     for (0..warm_ups) |_| _ = try runOnce(gpa, io, pools.all, asked);
@@ -153,7 +153,7 @@ pub fn session(comptime Case: type, arena: Allocator, circuit: *const Circuit, m
     if (comptime !std.mem.eql(u8, @tagName(Case.analysis), "op")) parameters.op = &.{.{}};
     @field(parameters, @tagName(Case.analysis)) = points;
     assert(queries.len == points.len);
-    return .{ .circuit = circuit, .queries = queries, .parameters = parameters, .machine = machine, .overrides = pins };
+    return .{ .circuit = circuit, .queries = queries, .parameters = parameters, .machine = machine, .overrides = pinned(Case, pins) };
 }
 
 /// The rows a ledger of `asked` needs: its queries and the prerequisites
@@ -164,6 +164,17 @@ pub fn ledgerRows(asked: run.Session) u32 {
 }
 
 // ---- private ----
+
+/// `overrides` with the case's own pins over it: what the planner cannot be
+/// told (a harmonic-balance case's steady solver, which the planner takes
+/// only on a hint no session carries).
+fn pinned(comptime Case: type, overrides: plan.Overrides) plan.Overrides {
+    var with = overrides;
+    if (@hasDecl(Case, "pins")) inline for (@typeInfo(@TypeOf(Case.pins)).@"struct".field_names) |field| {
+        @field(with, field) = @field(Case.pins, field);
+    };
+    return with;
+}
 
 /// Runs `asked` once on `pool` with a fresh ledger and sums the ledger
 /// over every row of the session (its queries and the prerequisites they

@@ -31,6 +31,7 @@ const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const core = @import("core");
 const solver = @import("solver");
+const probe = @import("probe");
 const small_signal = @import("small_signal");
 const steady = solver.steady;
 const sparse_lu = solver.linear.sparse_lu;
@@ -135,7 +136,9 @@ pub fn Conversion(comptime T: type) type {
         /// Asserts the right-hand side's size.
         pub fn solve(conversion: *Self, gpa: Allocator, context: anytype, omega: f64, direction: Direction, rhs: []const f64) Allocator.Error!bool {
             const samples = conversion.sample_count;
+            const site = context.site;
             assert(rhs.len == conversion.rhs.len);
+            const factored = probe.begin(site.io);
             @memcpy(conversion.rhs, rhs);
             var omegas: [spectral.samples_max]f64 = undefined;
             const point_of_lane: [spectral.samples_max]u32 = @splat(0);
@@ -149,7 +152,9 @@ pub fn Conversion(comptime T: type) type {
                 .capacitance = conversion.mean[1],
                 .capacitance_slots = context.system.capacitance_slots,
             }, point_of_lane[0..samples], omegas[0..samples], conversion.admittances);
-            _ = try sparse_lu.factor(conversion.order.symbolic(), &conversion.factor, .{ .re = conversion.admittances.re, .im = conversion.admittances.im }, .of(context.accuracy), gpa, context.pool, context.width);
+            const pairs = try sparse_lu.factor(conversion.order.symbolic(), &conversion.factor, .{ .re = conversion.admittances.re, .im = conversion.admittances.im }, .of(context.accuracy), gpa, context.pool, context.width);
+            probe.end(factored, site.io, site.ledger, site.worker, site.query, .factor, pairs);
+            const solved = probe.begin(site.io);
             var norm: f64 = 0;
             for (rhs) |value| norm += value * value;
             conversion.krylov.start(conversion.rhs, context.accuracy.reltol * @sqrt(norm), @intCast(@min(rhs.len, 4 * restart)));
@@ -157,6 +162,7 @@ pub fn Conversion(comptime T: type) type {
                 .apply => |pair| conversion.apply(context, omega, direction, pair.in, pair.out),
                 .precondition => |pair| conversion.precondition(context, direction, pair.in, pair.out),
             };
+            probe.end(solved, site.io, site.ledger, site.worker, site.query, .solve, conversion.krylov.iterations);
             return conversion.krylov.converged();
         }
 

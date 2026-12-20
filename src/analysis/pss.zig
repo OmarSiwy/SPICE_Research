@@ -102,6 +102,11 @@ pub const Params = struct {
     start: Start = .{ .operating_point = 0 },
     /// The phase condition of an autonomous circuit, or null for a driven one.
     oscillator: ?Oscillator = null,
+    /// Periods of the plain flow from the start before the first Newton
+    /// update (shooting) or the sampled guess (harmonic balance): a
+    /// warm-up toward the orbit. An oscillator then starts where the last
+    /// of them crosses its phase level rising.
+    settle: u16 = 0,
     /// The source this lane holds constant at `volts`, or `none`.
     source: SourceId = .none,
     volts: f64 = 0,
@@ -215,18 +220,26 @@ fn shoot(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry.
     const matrix = take(&rest, (n + 1) * (n + 1));
     const settled = try gpa.alloc(u16, count);
     defer gpa.free(settled);
-    var flow: periodic.Flow(T) = try .init(gpa, context, count, steps, @intCast(n + @intFromBool(autonomous)));
-    defer flow.deinit(gpa);
     for (0..count) |lane| {
         const row = table[lanes.parameterRow(lane)];
         periods[lane] = row.period;
-        if (row.source != .none) flow.hold(lane, @intCast(row.source.index()), row.volts);
         for (0..n) |unknown| starts[laneIndex(unknown, lane, count)] = startValue(row, outcome, lanes, lane, unknown, n);
-        if (row.oscillator) |phase| starts[laneIndex(phase.entry.index(), lane, count)] = phase.level;
     }
     @memset(settled, 0);
     @memset(totals, 0);
     probe.end(gathered, site.io, site.ledger, site.worker, site.query, .schedule, count);
+    // The flow's step-size planes open their own regions.
+    var flow: periodic.Flow(T) = try .init(gpa, context, count, steps, @intCast(n + @intFromBool(autonomous)));
+    defer flow.deinit(gpa);
+    for (0..count) |lane| {
+        const row = table[lanes.parameterRow(lane)];
+        if (row.source != .none) flow.hold(lane, @intCast(row.source.index()), row.volts);
+    }
+    try warmUp(T, gpa, context, lanes, table, starts[0 .. n * count], periods, steps);
+    for (0..count) |lane| {
+        const row = table[lanes.parameterRow(lane)];
+        if (row.oscillator) |phase| starts[laneIndex(phase.entry.index(), lane, count)] = phase.level;
+    }
 
     var active = count;
     for (0..context.accuracy.itl1) |iteration| {
@@ -293,9 +306,10 @@ fn balance(comptime T: type, gpa: Allocator, context: Context(T), lanes: registr
     const n: usize = context.system.unknown_count;
     const samples: usize = 2 * @as(usize, row.harmonics) + 1;
 
-    const gathered = probe.begin(site.io);
+    // The stage's step-size planes open their own regions.
     var solve: periodic.Balance(T) = try .init(gpa, context, row.harmonics, row.oscillator != null);
     defer solve.deinit(gpa);
+    const gathered = probe.begin(site.io);
     const guess = try gpa.alloc(f64, n * samples + n);
     defer gpa.free(guess);
     const start = guess[n * samples ..];
@@ -306,8 +320,11 @@ fn balance(comptime T: type, gpa: Allocator, context: Context(T), lanes: registr
     if (row.oscillator == null) {
         for (0..n) |unknown| @memset(guess[unknown * samples ..][0..samples], start[unknown]);
     } else {
-        // One period of the flow from the start, four steps a sample, as the guess.
+        // The warm-up, then one period of the flow, four steps a sample, as the guess.
         const per_sample = 4;
+        const one: registry.analysis.Lanes = .{ .rows = lanes.rows[lane..][0..1], .queries = lanes.queries, .prerequisite_starts = lanes.prerequisite_starts, .prerequisites = lanes.prerequisites };
+        try warmUp(T, gpa, context, one, &.{row}, start, &.{row.period}, @intCast(per_sample * samples));
+        if (row.oscillator) |phase| start[phase.entry.index()] = phase.level;
         var flow: periodic.Flow(T) = try .init(gpa, context, 1, @intCast(per_sample * samples), 0);
         defer flow.deinit(gpa);
         if (row.source != .none) flow.hold(0, hold.source, hold.volts);
@@ -332,6 +349,42 @@ fn balance(comptime T: type, gpa: Allocator, context: Context(T), lanes: registr
         try waveform.append(gpa, time, values, sample % samples, samples);
     }
     probe.end(published, site.io, site.ledger, site.worker, site.query, .output, (samples + 1) * (n + 1) * @sizeOf(f64));
+}
+
+/// Each lane's `settle` periods of the plain flow from `starts` (one plane
+/// of the batch's lanes), `steps` a period; the lanes that settle nothing
+/// keep their start. An oscillator's start becomes the last period's point
+/// nearest where its phase unknown crosses its level rising (the period's
+/// end when it does not), so the phase condition moves it little.
+fn warmUp(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry.analysis.Lanes, table: []const Params, starts: []f64, periods: []const f64, steps: u32) Allocator.Error!void {
+    const count = lanes.count();
+    const n: usize = context.system.unknown_count;
+    var most: u16 = 0;
+    for (0..count) |lane| most = @max(most, table[lanes.parameterRow(lane)].settle);
+    if (most == 0) return;
+    var flow: periodic.Flow(T) = try .init(gpa, context, count, steps, 0);
+    defer flow.deinit(gpa);
+    for (0..count) |lane| {
+        const row = table[lanes.parameterRow(lane)];
+        if (row.source != .none) flow.hold(lane, @intCast(row.source.index()), row.volts);
+    }
+    for (0..most) |period| {
+        try flow.period(gpa, context, starts, periods);
+        for (0..count) |lane| {
+            const row = table[lanes.parameterRow(lane)];
+            if (period >= row.settle) continue;
+            var pick: usize = steps;
+            if (row.oscillator) |phase| for (1..steps + 1) |step| {
+                const before = flow.point(step - 1)[laneIndex(phase.entry.index(), lane, count)];
+                const after = flow.point(step)[laneIndex(phase.entry.index(), lane, count)];
+                if (before < phase.level and after >= phase.level) {
+                    pick = if (phase.level - before < after - phase.level) step - 1 else step;
+                    break;
+                }
+            };
+            for (0..n) |unknown| starts[laneIndex(unknown, lane, count)] = flow.point(pick)[laneIndex(unknown, lane, count)];
+        }
+    }
 }
 
 /// Lane `lane`'s first guess of `unknown`: its operating point's or its given value.
