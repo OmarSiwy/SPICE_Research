@@ -187,12 +187,12 @@ fn Tables(comptime V: type) type {
     const names = @typeInfo(V.U).@"enum".field_names;
     const n = names.len;
     if (n > 64) @compileError(@typeName(V) ++ ": more unknowns than a core device holds");
-    if (!@hasDecl(V, "q_stamps") or !@hasDecl(V, "noise_gens")) @compileError(@typeName(V) ++ ": a device without charge sites or noise generators is not mapped");
+    if (@hasDecl(V, "q") and !@hasDecl(V, "q_stamps")) @compileError(@typeName(V) ++ ": a device whose charge sites are its rows is not mapped");
     const every: u64 = if (n == 64) ~@as(u64, 0) else (@as(u64, 1) << n) - 1;
     var row_columns: [n]u64 = undefined;
     for (&row_columns, 0..) |*columns, row| columns.* = (V.jac_pattern[row] | constColumns(V, row)) & every;
-    var sites: [V.n_q]u64 = undefined;
-    for (&sites, 0..) |*columns, site| columns.* = V.q_site_pattern[site] & every;
+    var sites: [chargeSites(V).len]u64 = undefined;
+    for (&sites, chargeSites(V)) |*columns, given| columns.* = given & every;
     for (constants(V)) |entry| if (entry.c != 0) @compileError(@typeName(V) ++ ": a constant charge partial is not mapped");
     const final_pattern = row_columns;
     var lanes = 0;
@@ -207,7 +207,7 @@ fn Tables(comptime V: type) type {
         const rows = V.jac_rows & every;
         const pattern = final_pattern;
         const site_pattern = final_sites;
-        const site_count = V.n_q;
+        const site_count = chargeSites(V).len;
         const instance_fields: []const []const u8 = if (@hasField(V.Instance, "mfactor")) &.{"mfactor"} else &.{};
         const state_fields = remembered(V);
         const word_count = @divCeil(@sizeOf(V.Model), 8);
@@ -220,7 +220,7 @@ fn Tables(comptime V: type) type {
 }
 
 /// VerA's `jac_const`: the constant partials of the columns its body does not differentiate by.
-fn constants(comptime V: type) []const @TypeOf(V.jac_const[0]) {
+fn constants(comptime V: type) []const std.meta.Elem(@TypeOf(V.jac_const)) {
     return if (@hasDecl(V, "jac_const")) &V.jac_const else &.{};
 }
 
@@ -258,6 +258,7 @@ fn defaultOf(comptime V: type, comptime field: []const u8) f64 {
 /// An extern struct of one `f64` per name of `field_names`, each defaulting
 /// to VerA's default for that field.
 fn Fields(comptime V: type, comptime field_names: []const []const u8) type {
+    @setEvalBranchQuota(100_000);
     const types: [field_names.len]type = @splat(f64);
     var attrs: [field_names.len]std.lang.Type.Struct.FieldAttributes = undefined;
     for (field_names, &attrs) |field, *attr| {
@@ -300,10 +301,15 @@ fn fromWord(comptime Field: type, word: f64) Field {
     };
 }
 
+/// VerA's charge sites, one pattern each; none for a device without `q`.
+fn chargeSites(comptime V: type) []const u64 {
+    return if (@hasDecl(V, "q_stamps")) &V.q_site_pattern else &.{};
+}
+
 /// VerA's `q_stamps` in this core's shape.
-fn stamps(comptime V: type) [V.q_stamps.len]contract.QStamp(V.U) {
-    var list: [V.q_stamps.len]contract.QStamp(V.U) = undefined;
-    for (&list, V.q_stamps) |*stamp, given| stamp.* = .{ .site = given.site, .row = given.row, .sign = if (given.sign > 0) .plus else .minus };
+fn stamps(comptime V: type) []const contract.QStamp(V.U) {
+    var list: []const contract.QStamp(V.U) = &.{};
+    for (if (@hasDecl(V, "q_stamps")) V.q_stamps else .{}) |given| list = list ++ [1]contract.QStamp(V.U){.{ .site = given.site, .row = given.row, .sign = if (given.sign > 0) .plus else .minus }};
     return list;
 }
 
@@ -311,7 +317,7 @@ fn stamps(comptime V: type) [V.q_stamps.len]contract.QStamp(V.U) {
 /// white ones, thermal or shot.
 fn mappedGenerators(comptime V: type) []const usize {
     var list: []const usize = &.{};
-    for (V.noise_gens, 0..) |generator, index| {
+    for (if (@hasDecl(V, "noise_gens")) V.noise_gens else .{}, 0..) |generator, index| {
         if (generator.kind == .thermal or generator.kind == .shot) list = list ++ .{index};
     }
     return list;
@@ -378,7 +384,7 @@ fn Body(comptime D: type, comptime T: type, comptime entries: type) type {
                 const point = pointAt(S.Lane, x, lane);
                 const values = valuesAt(S.Lane, instance, state, lane);
                 var out: [if (full) T.linearize_count else T.residual_count]f64 = undefined;
-                if (full) entries.linearize(&point, wordsOf(&model), &values, &out) else entries.residual(&point, wordsOf(&model), &values, &out);
+                if (full) entries.linearize(&point, @ptrCast(&model), &values, &out) else entries.residual(&point, @ptrCast(&model), &values, &out);
                 scatter(S, full, &out, &result, lane);
             }
             return result;
@@ -388,7 +394,7 @@ fn Body(comptime D: type, comptime T: type, comptime entries: type) type {
             var result: [T.generator_list.len]S.V = undefined;
             inline for (0..S.Lane.width) |lane| {
                 var out: [T.generator_list.len]f64 = undefined;
-                entries.noise(&pointAt(S.Lane, x, lane), wordsOf(&model), &valuesAt(S.Lane, instance, state, lane), &out);
+                entries.noise(&pointAt(S.Lane, x, lane), @ptrCast(&model), &valuesAt(S.Lane, instance, state, lane), &out);
                 for (&result, out) |*density, value| setLane(S.Lane, density, lane, value);
             }
             return result;
@@ -398,7 +404,7 @@ fn Body(comptime D: type, comptime T: type, comptime entries: type) type {
             var result: Lanes(D.State, S.V) = undefined;
             inline for (0..S.Lane.width) |lane| {
                 var out: [T.state_fields.len]f64 = undefined;
-                entries.accept(&pointAt(S.Lane, x, lane), wordsOf(&model), &valuesAt(S.Lane, instance, state, lane), &out);
+                entries.accept(&pointAt(S.Lane, x, lane), @ptrCast(&model), &valuesAt(S.Lane, instance, state, lane), &out);
                 inline for (T.state_fields, out) |field, value| setLane(S.Lane, &@field(result, field), lane, value);
             }
             return result;
@@ -407,10 +413,12 @@ fn Body(comptime D: type, comptime T: type, comptime entries: type) type {
         fn limit(comptime F: type, x: [n]F.V, previous: [n]F.V, model: D.Model, instance: Lanes(D.Instance, F.V)) struct { x: [n]F.V, limited: F.Mask } {
             var result: [n]F.V = undefined;
             var limited: F.Mask = F.none;
-            const state: Lanes(D.State, F.V) = defaults(F);
+            // The contract passes `limit` no state: VerA's starting state stands in.
+            var state: Lanes(D.State, F.V) = undefined;
+            inline for (T.state_fields) |field| @field(state, field) = F.splat(@field(D.State{}, field));
             inline for (0..F.width) |lane| {
                 var out: [n]f64 = undefined;
-                const converged = entries.limit(&pointAt(F, x, lane), &pointAt(F, previous, lane), wordsOf(&model), &valuesAt(F, instance, state, lane), &out);
+                const converged = entries.limit(&pointAt(F, x, lane), &pointAt(F, previous, lane), @ptrCast(&model), &valuesAt(F, instance, state, lane), &out);
                 for (&result, out) |*value, limited_value| setLane(F, value, lane, limited_value);
                 if (!converged) limited = if (F.width == 1) true else limited | (@as(F.Mask, 1) << @intCast(lane));
             }
@@ -418,13 +426,6 @@ fn Body(comptime D: type, comptime T: type, comptime entries: type) type {
         }
 
         // ---- private ----
-
-        /// The state VerA starts from: what `limit` reads, since the core passes it none.
-        fn defaults(comptime F: type) Lanes(D.State, F.V) {
-            var result: Lanes(D.State, F.V) = undefined;
-            inline for (T.state_fields) |field| @field(result, field) = F.splat(@field(D.State{}, field));
-            return result;
-        }
 
         fn scatter(comptime S: type, comptime full: bool, out: []const f64, result: *contract.EvalQ(D, S), comptime lane: usize) void {
             @setEvalBranchQuota(1_000_000);
@@ -465,10 +466,6 @@ fn Body(comptime D: type, comptime T: type, comptime entries: type) type {
             inline for (T.instance_fields, 0..) |field, k| values[k] = laneOf(F, @field(instance, field), lane);
             inline for (T.state_fields, T.instance_fields.len..) |field, k| values[k] = laneOf(F, @field(state, field), lane);
             return values;
-        }
-
-        fn wordsOf(model: *const D.Model) [*]const f64 {
-            return @ptrCast(model);
         }
     };
 }
@@ -566,7 +563,8 @@ fn Exports(comptime V: type, comptime name: []const u8) type {
                     @setEvalBranchQuota(1_000_000);
                     const model = modelOf(@constCast(words));
                     var instance = instanceOf(fields);
-                    const both = V.evalQ(if (full) Full else Plain, x, model, &instance, sim);
+                    const S = if (full) Full else Plain;
+                    const both = if (@hasDecl(V, "evalQ")) V.evalQ(S, x, model, &instance, sim) else .{ .res = V.eval(S, x, model, &instance, sim), .q = .{} };
                     // LRM 6.3.6: VerA leaves `$mfactor` to the host, every row and charge times it.
                     const m = multiplier(instance);
                     var g: usize = T.residual_count;
@@ -614,6 +612,7 @@ fn Exports(comptime V: type, comptime name: []const u8) type {
 
         fn noise(x: *const [n]f64, words: [*]const f64, fields: *const [T.field_count]f64, out: [*]f64) callconv(.c) void {
             var instance = instanceOf(fields);
+            if (comptime T.generator_list.len == 0) return;
             const terms = V.noisePsd(Bare, x.*, modelOf(@constCast(words)), &instance, sim);
             inline for (T.generator_list, 0..) |index, k| {
                 const term = terms[index];

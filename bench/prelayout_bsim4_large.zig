@@ -1,6 +1,6 @@
 //! Case: the pre-layout single circuit with BSIM4, as large as runs in a
-//! few seconds here. A chain of 1,000 CMOS inverters of BSIM4 (2,000
-//! transistors) at its DC operating point, the input low.
+//! few seconds here. A chain of 5,000 CMOS inverters of BSIM4 (10,000
+//! transistors, the research deck's count) at its DC operating point, the input low.
 //! Cites: build brief 2.2 (round-4 oracle split), 2.5 (win table,
 //! pre-layout single), 4.11; docs/DECISIONS.md M7.
 //!
@@ -27,7 +27,7 @@ pub const row = "Pre-layout, single circuit";
 /// The chain's stage count.
 pub const Size = struct { stages: u32 };
 /// The size the bench runs.
-pub const size: Size = .{ .stages = 1_000 };
+pub const size: Size = .{ .stages = 5_000 };
 
 /// Its queries are operating points.
 pub const analysis = .op;

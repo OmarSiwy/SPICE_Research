@@ -29,6 +29,9 @@ Gate on the exit code, never on a piped tail.
 |---|---|---|---|
 | A wrong number on the shared circuit: a device | fixtures generated from the collection's `scripts/` (`tests/fixtures/generate.py`), never retyped | `tests/devices.zig`, `tests/assembly.zig` | merge |
 | A wrong operating point | `tests/fixtures/operating_points.zon`, within the acceptance test's own bound | `tests/slice.zig` | merge |
+| A production model mapped wrong (the card, the rows, the partials' order, `$mfactor`, the collapse) | ngspice 45.2 loading the same `.va` through OSDI, and ngspice's own C BSIM4 on the deck's card, per circuit: inverters at seven inputs, one with the resistance modes on, five-stage chains, mirrors (one with m = 2), differential pairs, BSIM4 and PSP103 (`tests/fixtures/models/generate.py`, never retyped); also the ladder's rung against ngspice's log and, under OSDI, ngspice's unknown count | `tests/models.zig`, `tests/fixtures/models/circuits.zig` | merge |
+| A production model's partials disagreeing with its values; its values moving with the lanes carried or the width; its state protocol | central differences of the values-only kernel; the full evaluation bitwise; width 1 lane by lane bitwise; a model of commit, discard, snapshot and restore | `tests/models.zig` | merge |
+| A card the model refuses accepted, or the reverse | the model's own declarations (`bsim4va.va`: names, integer parameters, `from` ranges) | `tests/models.zig` | merge |
 | A wrong operating point reached through the continuation ladder | closed forms of the bench's chain, each stage solved to the last bit and checked against ngspice 45.2 (MOS level 1) when generated (`tests/fixtures/ladder.py`); the collection's operating point | `tests/continuation.zig` | merge |
 | A ladder that starts where plain Newton converged, or moves its point | the spine as it stood before the ladder, written out stage by stage, bitwise | `tests/continuation.zig` | merge |
 | A rung schedule that is not ngspice's | `cktop.c`'s `dynamic_gmin` and `gillespie_src` transcribed by hand and run on scripted outcomes; `niiter.c`'s nodeset release | `src/solver/nonlinear/continuation.zig` | merge |
@@ -103,7 +106,7 @@ test fails when it differs, and prints the block to paste.
 <!-- known gaps: generated from the table in tests/known_gaps.zig; edit it there -->
 | Marker | Registered item (brief 2.5) | Body | To adapt | Fails with |
 |---|---|---|---|---|
-| `bsim4_resistance_modes` | the incumbent's | `src/device/vera_map.zig` or `src/analysis/op.zig` | ngspice 45.2 through OSDI (plain Newton after VerA's `seed`, SPICE `MODEINITJCT`) | `LaneFailed` |
+| `bsim4_resistance_modes` | the incumbent's | `src/device/vera_map.zig` or `src/analysis/op.zig` | ngspice 45.2 through OSDI (plain Newton; its cold start, `MODEINITJCT`, is one candidate) | `LaneFailed` |
 | `ngspice_grid_policy` | the incumbent's | `src/solver/integrate/policy.zig` | ESpice `development` `src/analysis/tran/integrator.zig`, `stepBound` (a5364cd); ngspice `cktterr.c`, `dctran.c` | `NotBuilt` |
 | `nested_dissection` | 1, `nested_dissection` | `src/solver/linear/nested_dissection.zig` | ESpice `development` `src/solver/nd.zig` (a5364cd) | `NotBuilt` |
 | `step_machine` | 2, `step_machine` | `src/solver/integrate/step_machine.zig` | ESpice `development` `src/analysis/tran/trbdf2.zig` (a5364cd); round 2 `x5_step_machine.py` | `NotBuilt` |

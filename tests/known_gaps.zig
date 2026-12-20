@@ -47,7 +47,7 @@ const Gap = struct {
 /// Every known gap of the tree. Removing a body's stub without removing its
 /// row fails the run, and so does a row whose check stops failing.
 const gaps = [_]Gap{
-    .{ .name = "bsim4_resistance_modes", .item = null, .body = "`src/device/vera_map.zig` or `src/analysis/op.zig`", .source = "ngspice 45.2 through OSDI (plain Newton after VerA's `seed`, SPICE `MODEINITJCT`)", .expected = error.LaneFailed, .check = models.resistanceModes },
+    .{ .name = "bsim4_resistance_modes", .item = null, .body = "`src/device/vera_map.zig` or `src/analysis/op.zig`", .source = "ngspice 45.2 through OSDI (plain Newton; its cold start, `MODEINITJCT`, is one candidate)", .expected = error.LaneFailed, .check = models.resistanceModes },
     .{ .name = "ngspice_grid_policy", .item = null, .body = "`src/solver/integrate/policy.zig`", .source = "ESpice `development` `src/analysis/tran/integrator.zig`, `stepBound` (a5364cd); ngspice `cktterr.c`, `dctran.c`", .expected = error.NotBuilt, .check = time.gridPolicy },
     .{ .name = "nested_dissection", .item = .nested_dissection, .body = "`src/solver/linear/nested_dissection.zig`", .source = "ESpice `development` `src/solver/nd.zig` (a5364cd)", .expected = error.NotBuilt, .check = linear.nestedDissection },
     .{ .name = "step_machine", .item = .step_machine, .body = "`src/solver/integrate/step_machine.zig`", .source = "ESpice `development` `src/analysis/tran/trbdf2.zig` (a5364cd); round 2 `x5_step_machine.py`", .expected = error.NotBuilt, .check = time.stepMachine },

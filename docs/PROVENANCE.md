@@ -229,3 +229,17 @@ protocol of the standards' `skills/dod/zig/zero-cost.md` (5c64ed7), as the
 foundation's do. The trial replay of first factors (DECISIONS K10) is new;
 its argument rests on the fresh factor ported from ESpice `lu_factor.zig`
 (row above) and on ngspice Sparse 1.3's relative pivot test (K3).
+
+## The production models
+
+| Here | From | How |
+|---|---|---|
+| `models/` (every `.va`, licence, notice and release-notes file, `LICENSES.md`) | ESpice `main` 9578555, `models/` | copied byte for byte (`cmp` against the source tree, file by file, at the copy); `ltra_ac.zig` left out (an ESpice host file, not a model). Licences per model in `models/LICENSES.md`; **`bsim4va.va` is CC-BY-NC 4.0, no commercial use** |
+| `build.zig.zon` `vera` | ESpice `main` 9578555, `build.zig.zon` | the same URL, commit 0bc0092b345e7b87977e7240660ce6767ea78367 and hash `vera-0.23.0-fzAu7BznSAHTovhsbqKB1WQBFu66b65RDnBfVhQi4EF9`; Zig's fetch fails through this workspace's proxy, so the package was put in the global cache with `zig fetch` of a `git archive` of that commit from a `git clone` of `https://github.com/scouren/vera`, which printed the same hash (DECISIONS M1) |
+| `build/models.zig` | ESpice `main` 9578555, `build.zig` (`discoverModels`, the VerA run per model with `--expect-module`, `--allow=W0650`, `W0651`, `W0850`, `--check`, `--display=drop`, `escape_models`, `model_variants`, `upstream_models`, the `begin_keywords` wrapper, `contractFiles`) | ported: the same tables and arguments; one static library per model built under the mapping file instead of ESpice's per-model object with a vtable |
+| `src/device/vera_map.zig` | VerA 0.23.0 `lib/contract.zig`, `docs/host/device.md`, `state.md` (the call order), `lib/osdi_dyn.zig` (`$mfactor` left to the host, the collapse applied by the host under `collapse_applied`), `src/ir/names.zig` (`sanitize`: the trailing `Z` of a keyword or primitive) | written here against those contracts; nothing copied |
+| `tools/cards.py` | ngspice 45.2 `src/spicelib/devices/bsim4/b4temp.c` (`BSIM4u0 > 1.0` divided by 1e4), `models/bsim4va.va` (the same rule, line 4578, and its `u0` range) | the conversion rule, cited in the script |
+| `tests/cards/bsim4_*.zon`, `bench/cards/bsim4_*.zon` | round 4, `/home/claude/work/r4/oracle/decks/pre_chain_bsim4_1k.sp` and `pre_chain_bsim4_10k.sp` (`.model nch`, `.model pch`) | written by `tools/cards.py`; each file names its deck and the deck's sha256 |
+| `tests/cards/psp103*.{sp,zon}` | PSP 103.8.2's own defaults (`models/psp103.va`) | no PSP103 deck of a real process is in the workspace |
+| `tests/fixtures/models.zon`, `tests/fixtures/models/*.sp` | ngspice 45.2 (the round-4 source tree, rebuilt here with `--enable-osdi`, otherwise the round-4 configure line) loading `vera --emit-osdi` libraries of `models/bsim4va.va` and `models/psp103.va`, and ngspice's own BSIM4 | written by `tests/fixtures/models/generate.py`, which records ngspice's and VerA's versions and the sources' sha256 |
+

@@ -296,12 +296,15 @@ each in that shape, and the first caller (`src/events/`, the Newton
 builder, P2) checks the signature it calls. Alternative: check full
 signatures now, for functions nothing calls.
 
-**D8. A stateful device and a `batch_lead` device are refused by the kernel, at compile time.**
-Without `src/events/` there is no owner for the state planes, and without
-the lead protocol a body that decides per point is wrong at width above 1.
-`Evaluate` names the reason (`tests/compile_fail/device_stateful.zig`).
-Alternative: evaluate them as if stateless or at width 1, which is a silent
-wrong number.
+**D8. A `batch_lead` device is refused by the kernel, at compile time; a stateful device is evaluated on its committed state (updated by M5).**
+Without the lead protocol a body that decides per point is wrong at width
+above 1, and `Evaluate` names the reason. The refusal of `State` is lifted
+(request 22a): `Evaluate(D, mode)` reads one input column per `State`
+field from the committed plane of `events.state.Planes`, `kernel.accept`
+runs a device's `accept` into the pending plane, and the assembly stage
+owns the planes (`Stage.state`, `assembly.accept`). The compile-fail case
+`device_stateful` is gone. Alternative: evaluate a stateful device as if
+stateless, a silent wrong number.
 
 **D9. The scalar family's residue, measured by hand.**
 The codegen probe in `build.zig` is the foundation's and compiles the kernel
@@ -1256,3 +1259,121 @@ recorded; where an earlier entry holds it, this names it.
   left to S1; replacing the bench BSIM4 card (no BSIM4 here); no device LU
   for datacenter cards (the planner's rent-or-buy prices it, no card file
   has the rows).
+
+## The production models
+
+**M1. VerA is a pinned dependency; its package came from a git clone.**
+`build.zig.zon` pins ESpice `main`'s URL, commit and hash. Zig's own fetch
+fails through this workspace's proxy, so the package was put in the global
+cache by `zig fetch` of a `git archive` of commit 0bc0092 from a clone of
+`https://github.com/scouren/vera`; `zig fetch` printed the pinned hash.
+The `vera` executable is built for the host at ReleaseFast (VerA's build
+script compiles unchanged on Zig 0.17.1). Ceiling: as V1 for Gompute.
+
+**M2. `-Dmodels` chooses the models; the default is `bsim4va`, `diode`, `mos1`, `psp103`.**
+`all` is every model ESpice `main` builds from `models/` (`build/models.zig`
+has its tables); a comma list names some. `gummel_poon` and `bsimcmg` are
+not in the default: both generate and compile here (`tools/survey_models.py`,
+docs/BENCH.md section 11), but nothing in the suites or the bench uses
+them, and each adds a ReleaseFast library to every build. The suites name
+`bsim4va` and `psp103` (and the device suite `diode` and `mos1` through
+its default cards), so `zig build test` needs them in the choice.
+Alternative: always build every model, about 90 libraries.
+
+**M3. A production model compiles once, as a static library rooted at the mapping file, ReleaseFast.**
+A generated model is about 24,000 lines; compiled inside the kernels, it
+would be analysed again in every test root that dispatches over
+`device.Kind` (about ten) and in each instance of the graph. Instead
+`build/models.zig` builds `src/device/vera_map.zig` as the root of one
+library per model, which instantiates the device in VerA's reference
+family and exports its calls over `f64` arrays; `device` reads only the
+model's tables (which unknowns, which patterns) and links the libraries.
+The libraries are ReleaseFast in every build mode, so one compile serves
+Debug tests, ReleaseFast tests and the bench. Cost: the bodies run without
+safety checks in a Debug test (the mapping's own code keeps its mode).
+Alternative: generic kernels over VerA's family in every root (the
+round-4 host's 37 to 60 s per root).
+
+**M4. A production model's `Model` is the prepared VerA card as `f64` words.**
+The library prepares the card (parameters by name, `derive`, `checkShape`,
+`checkCard`, `checkRange`, `setup`) and the core stores, copies and passes
+the bytes as `f64` words only the library reads; the words default to
+zero, which is no card (`card` makes one). This is request V16's adapter:
+VerA's card-time hooks run once per card on the host. A geometry is part
+of VerA's card, so each geometry is a batch (V2). Alternative: one named
+`f64` field per parameter and per setup value, converted back on every
+evaluation (about 1,400 conversions per BSIM4 call).
+
+**M5. VerA's remembered fields are the core's `State`; `accept` is `updateState` then `stateCtl(.commit)`.**
+Every `Instance` field the host does not write and every `State` field (as
+`staged__<name>`) is a committed column. `accept` rebuilds VerA's instance
+and state from the columns, runs `updateState` and `stateCtl(.commit)`,
+and returns the columns; the host commits, snapshots and restores them as
+array copies, so `stateCtl(.revert)` and `.query` have no caller. A
+device without `updateState` declares an empty `State`. An `updateState`
+that asks to reject (`request_reject_at`) gives NaN state: no caller can
+act on it (V12). Alternative: VerA's own staging in the core, which V10
+asks VerA to drop.
+
+**M6. Every evaluation is VerA's DC operating point, `SimState{}`.**
+The contract passes no analysis, time or iteration (V1). For BSIM4,
+PSP103 and the diode `sim_reads` is all false; MOS1 reads `iteration` and
+`$abstime` only outside a static analysis (its Meyer charges), so its
+static values are exact. A time-domain analysis needs V1 answered before
+MOS1's transient charges can be mapped. Alternative: a host-written
+`SimState` column, which changes the contract.
+
+**M7. A production model runs one point per library call, at any lane width.**
+The kernel at width W calls the library W times, a lane each, so width W
+is width 1 lane by lane (tested bitwise) and `ddx` costs nothing extra
+(V6). The kernel needs no width-1 path and no model is refused. GPU
+entries are not generated for production models (D6: they are written by
+hand), so `kernel.evaluate.kernels` and `kernel.limit.kernels` list the
+hand-written models only. Alternative: a VerA family over `@Vector` lanes
+with the lead protocol, for the `batch_ok` models only.
+
+**M8. A batch merges the unknowns its card collapses (VerA's `collapse`).**
+`device.card` asks the library for the card's collapse and gives the
+circuit per device unknown the unknown it merges into
+(`BatchSpec.merges`); the circuit allocates only the unmerged internal
+unknowns and `Batch.unknownOf` follows a merge for the gather and the
+stamps, and the bodies run in families with `collapse_applied`. On the
+round-4 cards a BSIM4 instance has its 4 terminals and no internal unknown
+(18 uncollapsed); with `rdsmod`, `rgatemod` and `rbodymod` on, 6 internal
+nodes, as ngspice through OSDI (tested). The first version kept all 18 and
+made the 0 V branch flows of a dropped arm `x = 0`: correct, and the
+sparse factor took 31 to 46% of the bench (docs/BENCH.md section 11).
+Alternative: no collapse (V17 asks VerA for a device complete without it).
+
+**M9. `$mfactor` scales every row, charge and noise density, in the library.**
+VerA leaves LRM 6.3.6's scaling to its host (`docs/host/osdi.md`); the
+instance field `mfactor` is the core's, so the library multiplies what it
+returns. A mirror with m = 2 matches ngspice's `m=2` (tested; it failed
+before the scaling). Alternative: an instance field VerA ignores.
+
+**M10. Noise maps the white generators only.**
+The contract's noise is one density per generator with no frequency, so
+thermal and shot generators map (`coeff^2 * white`, times `mfactor`);
+flicker and table generators are left out, and a generator whose term is
+correlated or has a flicker part reads NaN (V18). Alternative: a
+frequency argument, which changes the contract.
+
+**M11. The operating-point oracle is ngspice loading the same source through OSDI, and ngspice's own BSIM4.**
+The ngspice 45.2 of round 4 was configured with `--disable-osdi`; the same
+source tree was rebuilt here with OSDI (`/home/claude/work/ngosdi`), and
+`vera --emit-osdi` builds the libraries. That oracle shares the device
+equations with the core and checks the mapping, the stamps and the
+solver; ngspice's own C BSIM4 on the deck's original card is the
+independent one, and on these circuits it agrees with the Verilog-A port to
+1.2e-15 V, so both carry ngspice's own tolerance (1e-8 relative plus
+1e-9 V at reltol 1e-10). PSP103 has only the first (ngspice 45 has no PSP).
+Each fixture also checks the ladder's rung against ngspice's log and, under
+OSDI, the unknown count.
+
+**M12. `zig build test` keeps the whole production suite.**
+With one library per model (M3) the suite adds about 6 s to a warm
+`zig build test` and the libraries' one-time compile to a cold one
+(docs/BENCH.md section 11), so no `test-models` step was needed and the
+gates in `AGENTS.md` are unchanged. Alternative (the brief's, for a much
+slower default): diode, MOS1 and one BSIM4 test in `test`, the rest in
+`test-models`.

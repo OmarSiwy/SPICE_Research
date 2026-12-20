@@ -92,8 +92,8 @@ test fails if a tag of `Declaration` is missing from it.
 | `ddx_reads` | `Mask` | The unknowns whose derivative a body reads as a value through `ddxAt` (Verilog-A `ddx`). Every family the contract instantiates carries these lanes | built |
 | `noise_generators` | `[]const contract.NoiseGenerator(Unknown)` | Each source's name, the row it enters and the row it is drawn from | built |
 | `noise` | `fn (comptime S, x, model, instance) [generator_count]S.V` | One-sided density per generator, in the square of the row's unit per hertz; `S` carries `ddx_reads` | built |
-| `State` | `extern struct`, every field `f64` with a default | Committed state, one column per field (section 6) | checked; refused by the kernel |
-| `accept` | `fn (comptime S, x, model, instance, state: contract.Lanes(State, S.V)) contract.Lanes(State, S.V)` | The state after an accepted point, computed without writing anything | checked |
+| `State` | `extern struct`, every field `f64` with a default | Committed state, one column per field (section 6) | built (the kernel reads it; the production models declare it) |
+| `accept` | `fn (comptime S, x, model, instance, state: contract.Lanes(State, S.V)) contract.Lanes(State, S.V)` | The state after an accepted point, computed without writing anything | built (`kernel.accept`, `assembly.accept`) |
 | `breakpoint` | `fn (comptime F, t: F.V, model, instance[, state]) F.V` | Per lane, the next time after `t` the device must be landed on; `+inf` for none | checked |
 | `crossing` | `fn (comptime S, x, model, instance[, state]) [k]S.V` | Event functions: a sign change between two points is an event. Evaluable at an interpolated, uncommitted state | checked |
 | `min_response_delay` | `fn (model: Model) f64` | The least time between an input event and an output change of a digital block, in seconds: the lookahead S2 needs | checked |
@@ -270,10 +270,14 @@ ordinary `eval` rows (a level through a conductance), stamped inside Newton
 like any other; `min_response_delay` bounds how far ahead the host may
 schedule without them (S2). There is no second simulator.
 
-**Status: refused.** `src/events/` owns the state planes and is not built,
-so `Evaluate` refuses a device that declares `State`, naming the reason
-(`tests/compile_fail/device_stateful.zig`). None of the five models has
-state.
+**Status: built.** `Evaluate(D, mode)` of a device that declares `State`
+reads one input column per field from the committed plane of
+`events.state.Planes`, which the assembly stage owns (`Stage.state`,
+started at each model's defaults); `kernel.accept.Accept(D)` runs the
+device's `accept` and `assembly.accept` writes the result to the pending
+plane; commit, discard, snapshot and restore are the planes' array copies
+(`tests/models.zig`). None of the five models has state; the production
+models carry VerA's remembered fields (section 9). No analysis commits yet.
 
 ## 7. Requests to VerA
 
@@ -302,6 +306,9 @@ is unchanged.
 | V13 | **`min_response_delay`** and an output-waveform descriptor for a digital block | S2 digital lookahead (engine runs per event from 3.0 to 5.3 to 1). The descriptor is room (section 8) | Granularity: the host schedules without running the engine |
 | V14 | **The region signature returned by the batched call**, not a separate `region` call | A separate call costs 0.82 to 0.94 of a values-only `evalQ` (round 4); sorting a batch by region cuts the lead protocol from 2.7 to 3.7 runs per batch to 1.00 to 1.10 | Redundancy: the direct route. Here `region` is a hook and `batch_lead` is refused |
 | V15 | **Full-word names**: `Unknown` for `U`, `terminal_count` for `num_ports`, `noise_generators` and `noise` for `noise_gens` and `noisePsd` | The house rule (names are full words) | none |
+| V17 | **A device complete without the host's collapse**: a branch flow whose 0 V arm a card drops gets a row of its own (`x = 0`, or a `jac_const` diagonal), and the collapse map is data the host reads (a merge table per card) rather than a function that runs `setup` | Without collapse, VerA leaves such a flow's row and column empty, a singular matrix; the mapping applies `collapse` through the batch's merges (DECISIONS M8), which needs one library call per card | Coupling: the device is complete on its own. Granularity: the host may collapse or not |
+| V18 | **Noise as a function of frequency** (or white and flicker parts with `ef` per generator), and correlation as data | This contract's `noise` has no frequency, so flicker, table and correlated generators are not mapped (DECISIONS M10) | Granularity: the host can price one generator at one frequency |
+| V19 | **`$mfactor` applied by the device**, or declared as the host's in the contract | VerA leaves the scaling of every row, charge and noise density to its host (LRM 6.3.6); the mapping does it (M9) | Coupling: no host-written factor the device ignores |
 | V16 | **No `vera_version`, `setup`, `derive`, `Setup` in a hand-written device** | The five models compute everything from the card by value; a generated device reaches this contract through an adapter that runs VerA's card-time hooks once per card on the host and passes the result as the kernel's parameters (not built) | Coupling: the kernel never sees a setup cache |
 
 What stays as VerA has it: forward-mode lanes typed by dependency set
@@ -331,3 +338,31 @@ reshaping the contract (brief 4.4):
 - `eval_delta` against an `f64` anchor (A3, H1 only);
 - the output-waveform descriptor of a digital block (V13);
 - VerA's `seed` (the cold-start value of a limited unknown), for the Newton builder to take or replace with P4.
+
+## 9. VerA-generated devices: the temporary mapping
+
+`src/device/vera_map.zig` maps a device `vera --emit-zig` generated onto
+this contract, unchanged: `Mapped(name, V)` passes `validate` like a
+hand-written model, and it is the one file of the core that names VerA's
+contract or a VerA type. It exists until VerA's devices conform to this
+interface; each part names the request of section 7 that removes it:
+
+| Part | How it maps | Removed by |
+|---|---|---|
+| The card | parameters by name (any case; VerA's trailing `Z` of a keyword undone) into VerA's `Model`, then `derive`, `checkShape`, `checkCard`, `checkRange`, `setup` in the model's library; `Model` is the prepared card as `f64` words (DECISIONS M4) | V3, V16 |
+| Instances | `mfactor` is the instance field; geometry is on VerA's card, so one batch per geometry | V2 |
+| Internal unknowns | VerA's `U`; the card's `collapse` is the batch's merges, applied by the circuit (M8) | V17 |
+| `SimState` | VerA's DC operating point, `SimState{}` (M6) | V1 |
+| Families and `ddx` | one point per call in VerA's reference family with `collapse_applied`; any width runs lane by lane (M7) | V6 |
+| The Jacobian | VerA's lanes plus its `jac_const` partials | V4 |
+| Limiting | VerA's `limit` per point; `converged` false is a limited lane | V1 |
+| State | VerA's remembered `Instance` fields and its `State` as columns; `accept` is `updateState` then `stateCtl(.commit)` (M5) | V10 |
+| Noise | thermal and shot generators, `coeff^2 * white * mfactor` (M10) | V18 |
+| `$mfactor` | every row, charge and density times `mfactor` (M9) | V19 |
+
+Not mappable through this contract, and so left out (requests to VerA in
+docs/REQUESTS.md): a model's transient charges that read `iteration` or
+`$abstime` (MOS1's Meyer charges; V1), flicker and table noise (V18),
+`stateCtl(.query)` and `request_reject_at` (V12), breakpoints (V11),
+`setupInstance` and `mutable_eval` (a compile error names them), and VerA's
+`seed` (section 8, room).
