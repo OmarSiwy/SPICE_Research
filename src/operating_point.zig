@@ -83,7 +83,8 @@ pub const Point = struct {
 
 /// What one lane batch runs on: the topology's circuit, device layout,
 /// technique system, the direct solver the plan named with its symbolic
-/// part, the accuracy options, and where its kernels and regions go.
+/// part, the accuracy options, where its kernels and regions go, and the
+/// bypass the plan named.
 pub fn Context(comptime T: type) type {
     return struct {
         circuit: *const Circuit,
@@ -94,6 +95,9 @@ pub fn Context(comptime T: type) type {
         pool: *exec.Pool,
         width: exec.Width,
         site: assembly.Site,
+        /// Whether the batch's Newton iterations evaluate every instance or
+        /// run bit-equal bypass (registered item 6): the same bits either way.
+        bypass: assembly.Bypass = .none,
     };
 }
 
@@ -131,7 +135,7 @@ pub fn Batch(comptime T: type) type {
             errdefer gpa.free(step);
             const volts = try gpa.alloc(f64, context.circuit.voltage_sources.volts.len * lane_count);
             errdefer gpa.free(volts);
-            var stage: assembly.Stage = try .init(gpa, context.circuit, context.layout, lane_count);
+            var stage: assembly.Stage = try .init(gpa, context.circuit, context.layout, lane_count, context.bypass);
             errdefer stage.deinit(gpa);
             var planes: T.Planes = try .init(gpa, context.system, lane_count);
             errdefer planes.deinit(gpa);
@@ -199,7 +203,7 @@ pub fn Batch(comptime T: type) type {
                 if (row.field) |field| {
                     const offsets = context.layout.offsets[field.batch.index()];
                     assert(field.instance < offsets.instance_count);
-                    batch.stage.field(offsets, field.field)[laneIndex(field.instance, lane, count)] = field.value;
+                    batch.stage.setField(field.batch, offsets, field.field, laneIndex(field.instance, lane, count), field.value);
                 }
                 for (sources, 0..) |volts, source| {
                     const set = row.source != .none and row.source.index() == source;

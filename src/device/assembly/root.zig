@@ -1,0 +1,250 @@
+//! The device stage of the spine: a circuit and an unknown plane in, every
+//! batch evaluated into the staging plane and a destination plane pulled
+//! out of it. This is where the device kernels are driven, so it is also
+//! where the `evaluate` and `assemble` regions open: once per batch and
+//! once per destination plane, never per element. The layout (where each
+//! batch's columns and cells sit, and which plane entry each terminal
+//! reads) lives as long as the topology; the stage (the gathered columns,
+//! the per-lane instance fields and the staged cells) as long as one lane
+//! batch (`stage.zig`). Dispatch on the device kind is one switch per
+//! batch (`run.zig`).
+//! For a Newton iteration, `linearize` evaluates the batches of one value
+//! plane, and a batch whose model declares `limit` is evaluated at its
+//! unknowns limited against the point it was last evaluated at, with its
+//! currents carried back to the iterate along its own Jacobian
+//! (`kernel.limit`); the limited point is kept in the stage for the next
+//! iteration. A stage that runs with bit-equal bypass (`Stage.init`'s `bypass`)
+//! evaluates only the instances whose inputs changed, each distinct state
+//! once, and stages the same bits (`bypass.zig`). A stateful model reads its
+//! committed state plane while it is evaluated; `accept` writes the pending
+//! plane from a point, and the caller commits, snapshots and restores
+//! through `Stage.state` (`events.state.Planes`).
+//! Root of the `assembly` module: imports `core`, `probe`, `exec`, `events`,
+//! `device`, `kernel` and `solver`. It sits above `kernel`, which is why it
+//! is not part of the `device` module beside it.
+//! Cites: build brief 4.2, 4.3 and 4.11; docs/ARCHITECTURE.md section 3
+//! (stages 7 and 8); ngspice `niiter.c` (limiting inside the load) through
+//! the `spice-engine` skill's NUMERICS.md; build brief 4.4 and 4.7 (the
+//! state protocol); build brief 2.5 item 6 (bypass); docs/DECISIONS.md D8.
+//!
+//! Contents:
+//! - `pub const Mode`: `linearize` or `residual`, from the contract.
+//! - `pub const Site = struct`: where a region is recorded.
+//! - `pub const Offsets`, `pub const Layout`, `pub const Stage`, `pub const Bypass`, `pub const Remembered`, `pub const stateCount`: the layout and the planes (`stage.zig`).
+//! - `pub fn evaluate(mode: Mode, circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, pool: *exec.Pool, width: exec.Width, site: Site) void`
+//! - `pub fn seedLimits(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, pool: *exec.Pool) void`
+//! - `pub fn linearize(plane: ValuePlane, circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, pool: *exec.Pool, width: exec.Width, site: Site) void`
+//! - `pub fn limitedLanes(circuit: *const Circuit, layout: Layout, stage: Stage, limited: []bool) void`
+//! - `pub fn assemble(map: PullMap, stage: Stage, plane: []f64, pool: *exec.Pool, width: exec.Width, site: Site) void`
+//! - `pub fn accept(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, pool: *exec.Pool, width: exec.Width, site: Site) void`
+//! - `pub fn acceptStep(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, accepted: []const bool, pool: *exec.Pool, width: exec.Width, site: Site) void`
+
+const std = @import("std");
+const assert = std.debug.assert;
+const core = @import("core");
+const probe = @import("probe");
+const exec = @import("exec");
+const device = @import("device");
+const kernel = @import("kernel");
+const planes = @import("stage.zig");
+const run = @import("run.zig");
+const bypass = @import("bypass.zig");
+const staging = device.staging;
+const contract = device.contract;
+const Circuit = core.circuit.Circuit;
+const ValuePlane = core.circuit.ValuePlane;
+const PullMap = staging.PullMap;
+
+/// `linearize` or `residual`: which planes an evaluation fills.
+pub const Mode = contract.Mode;
+
+/// Where a region is recorded: the clock, the ledger, and the worker and
+/// query it is charged to. The thread that calls `evaluate` or `assemble`
+/// must be `worker`.
+pub const Site = struct { io: std.Io, ledger: *probe.Ledger, worker: u32, query: core.QueryId };
+
+/// Where one batch sits in the layout.
+pub const Offsets = planes.Offsets;
+/// The offsets of every batch and the gather tape, built once per topology.
+pub const Layout = planes.Layout;
+/// The planes of one lane batch.
+pub const Stage = planes.Stage;
+/// Whether a lane batch's `linearize` evaluates every instance or runs bit-equal bypass.
+pub const Bypass = planes.Bypass;
+/// What bit-equal bypass keeps for one lane batch.
+pub const Remembered = planes.Remembered;
+/// The committed state fields of one instance of a batch.
+pub const stateCount = planes.stateCount;
+
+/// Evaluates every batch of `circuit` at the unknowns `x` into the staging
+/// cells of `stage`, in `mode`. `x` holds `layout.entry_count` entries of
+/// `stage.lane_count` lanes; its last entry is ground. Opens one
+/// `evaluate` region per batch, with the batch's instances times lanes as
+/// items. The staged bytes do not depend on the pool's worker count, nor on
+/// `width`. Every instance is evaluated: a later bypassed `linearize`
+/// remembers nothing from before this. Allocates nothing.
+/// Asserts the size of `x` and that its ground entry is zero in every lane.
+pub fn evaluate(
+    mode: Mode,
+    circuit: *const Circuit,
+    layout: Layout,
+    stage: *Stage,
+    x: []const f64,
+    pool: *exec.Pool,
+    width: exec.Width,
+    site: Site,
+) void {
+    const lane_count = stage.lane_count;
+    assert(x.len == @as(usize, layout.entry_count) * lane_count);
+    for (x[x.len - lane_count ..]) |ground| assert(ground == 0);
+    for (circuit.batches, layout.offsets) |batch, offsets| {
+        const scope = probe.begin(site.io);
+        run.gather(device.layoutOf(device.kindOf(batch)).unknown_count, stage.unknowns, offsets, layout, lane_count, x, pool);
+        run.evaluate(mode, batch, offsets, stage, pool, width);
+        const items = @as(u64, batch.instance_count) * lane_count;
+        probe.end(scope, site.io, site.ledger, site.worker, site.query, .evaluate, items);
+    }
+    if (stage.bypass) |*remembered| @memset(remembered.remembered, false);
+}
+
+/// Makes `x` the previous point of every limiting batch, so that the first
+/// `linearize` of a Newton solve evaluates each at its own unknowns. Call
+/// it once before the first iteration. Allocates nothing.
+/// Asserts the size of `x`.
+pub fn seedLimits(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, pool: *exec.Pool) void {
+    assert(x.len == @as(usize, layout.entry_count) * stage.lane_count);
+    for (circuit.batches, layout.offsets) |batch, offsets| {
+        const record = device.layoutOf(device.kindOf(batch));
+        if (record.limits) run.gather(record.unknown_count, stage.limited, offsets, layout, stage.lane_count, x, pool);
+    }
+}
+
+/// Evaluates, for one Newton iteration at the unknowns `x`, every batch of
+/// `circuit` that stamps `plane`, in `linearize`. A batch whose model
+/// declares `limit` is evaluated at the point its `limit` hook gives from
+/// `x` and from its previous point in `stage.limited`, and its staged `f`
+/// is then carried back to `x` along its staged `g`; `stage.limited` keeps
+/// that point for the next iteration. Every other batch is evaluated as
+/// `evaluate` evaluates it. With bypass, only the instances whose inputs
+/// changed are evaluated, each distinct state once, and the staged bytes
+/// are the same. Opens one `evaluate` region per batch, with the instances
+/// evaluated times lanes as items; the limiting kernels run inside it. The
+/// staged bytes do not depend on the worker count, nor on `width`.
+/// Allocates nothing.
+/// Asserts the size of `x` and that its ground entry is zero in every lane.
+pub fn linearize(
+    plane: ValuePlane,
+    circuit: *const Circuit,
+    layout: Layout,
+    stage: *Stage,
+    x: []const f64,
+    pool: *exec.Pool,
+    width: exec.Width,
+    site: Site,
+) void {
+    const lane_count = stage.lane_count;
+    assert(x.len == @as(usize, layout.entry_count) * lane_count);
+    for (x[x.len - lane_count ..]) |ground| assert(ground == 0);
+    if (stage.bypass) |*remembered| bypass.observe(remembered, plane, x);
+    for (circuit.batches, layout.offsets, 0..) |batch, offsets, index| {
+        if (batch.plane != plane) continue;
+        const scope = probe.begin(site.io);
+        run.gather(device.layoutOf(device.kindOf(batch)).unknown_count, stage.unknowns, offsets, layout, lane_count, x, pool);
+        const items: u64 = if (stage.bypass) |*remembered| bypass.linearize(remembered, index, batch, offsets, layout.entries, stage, pool, width) else every: {
+            run.linearize(batch, offsets, stage, .{ .first = 0, .end = @as(usize, batch.instance_count) * lane_count }, pool, width);
+            break :every @as(u64, batch.instance_count) * lane_count;
+        };
+        probe.end(scope, site.io, site.ledger, site.worker, site.query, .evaluate, items);
+    }
+}
+
+/// Writes into `limited` whether each lane had some instance evaluated away
+/// from its iterate by the last `linearize`: the lanes a limit hook
+/// changed, and the lanes whose iterate is NaN. A Newton step on such a
+/// lane is not accepted. Allocates nothing.
+/// Asserts that `limited` holds one flag per lane.
+pub fn limitedLanes(circuit: *const Circuit, layout: Layout, stage: Stage, limited: []bool) void {
+    const lane_count = stage.lane_count;
+    assert(limited.len == lane_count);
+    @memset(limited, false);
+    for (circuit.batches, layout.offsets) |batch, offsets| {
+        const record = device.layoutOf(device.kindOf(batch));
+        if (!record.limits) continue;
+        const first = @as(usize, offsets.first_unknown) * lane_count;
+        const entries = @as(usize, record.unknown_count) * offsets.instance_count;
+        for (0..entries) |entry| {
+            const at = first + entry * lane_count;
+            for (limited, stage.unknowns[at..][0..lane_count], stage.limited[at..][0..lane_count]) |*flag, iterate, point| {
+                flag.* = flag.* or iterate != point;
+            }
+        }
+    }
+}
+
+/// Pulls one destination plane out of the staged cells: every slot of
+/// `map` becomes the signed sum of its terms, in term order. Opens one
+/// `assemble` region with the slots times lanes as items, as `evaluate`
+/// counts instances times lanes. Allocates nothing.
+/// Asserts that `plane` holds the map's slots at the stage's lane count.
+pub fn assemble(map: PullMap, stage: Stage, plane: []f64, pool: *exec.Pool, width: exec.Width, site: Site) void {
+    assert(plane.len == @as(usize, map.slotCount()) * stage.lane_count);
+    const scope = probe.begin(site.io);
+    kernel.reduce.run(pool, width, map, stage.cells, plane, stage.lane_count);
+    const items = @as(u64, map.slotCount()) * stage.lane_count;
+    probe.end(scope, site.io, site.ledger, site.worker, site.query, .assemble, items);
+}
+
+/// Writes into the pending state plane, for every batch whose model
+/// declares `State`, the state its `accept` gives at the unknowns `x`: what
+/// an accepted point leaves. The caller then commits it
+/// (`stage.state.commit`) or drops it (`discard`). Opens one `evaluate`
+/// region per such batch, with its instances times lanes as items. The
+/// pending bytes do not depend on the worker count, nor on `width`.
+/// Allocates nothing.
+/// Asserts the size of `x` and that its ground entry is zero in every lane.
+pub fn accept(
+    circuit: *const Circuit,
+    layout: Layout,
+    stage: *Stage,
+    x: []const f64,
+    pool: *exec.Pool,
+    width: exec.Width,
+    site: Site,
+) void {
+    const lane_count = stage.lane_count;
+    assert(x.len == @as(usize, layout.entry_count) * lane_count);
+    for (x[x.len - lane_count ..]) |ground| assert(ground == 0);
+    for (circuit.batches, layout.offsets) |batch, offsets| {
+        const kind = device.kindOf(batch);
+        if (device.layoutOf(kind).state_count == 0) continue;
+        const scope = probe.begin(site.io);
+        run.gather(device.layoutOf(kind).unknown_count, stage.unknowns, offsets, layout, lane_count, x, pool);
+        run.accept(batch, offsets, stage, pool, width);
+        const items = @as(u64, batch.instance_count) * lane_count;
+        probe.end(scope, site.io, site.ledger, site.worker, site.query, .evaluate, items);
+    }
+}
+
+/// Ends a time step for device state: every stateful batch's update at
+/// the unknowns `x` (`accept`), committed for the lanes `accepted` flags
+/// and set back for every other, so a rejected or staged lane's committed
+/// state is what it was before the step (`events.state.Planes.settle`).
+/// Does nothing for a circuit without state, and evaluates nothing when no
+/// lane was accepted, since the two planes already agree then. Allocates nothing.
+/// Asserts one flag per lane.
+pub fn acceptStep(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, accepted: []const bool, pool: *exec.Pool, width: exec.Width, site: Site) void {
+    assert(accepted.len == stage.lane_count);
+    if (layout.state_count == 0) return;
+    if (std.mem.findScalar(bool, accepted, true) == null) return;
+    accept(circuit, layout, stage, x, pool, width, site);
+    stage.state.settle(accepted);
+    assert(std.mem.eql(u8, std.mem.sliceAsBytes(stage.state.pending), std.mem.sliceAsBytes(stage.state.committed)));
+}
+
+// ---- tests ----
+
+test {
+    _ = planes;
+    _ = run;
+    _ = bypass;
+}

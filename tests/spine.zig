@@ -206,9 +206,10 @@ test "the plan printed for the slice names technique, solvers, backend, lane wid
 
 test "a pin of a body the spine does not run refuses its batch, and the refused rows publish NaN" {
     // Oracle: build brief 4.9 ("the user can pin any field") with the rule that nothing is a
-    // silent fallback: the wave-order start and bypass are registered items whose bodies are
-    // known gaps, so a plan that names either refuses its batch, naming the field, and the
-    // batch's lanes fail. A row no batch wrote publishes NaN in every unknown.
+    // silent fallback: the wave-order start is a registered item whose body is a known gap,
+    // so a plan that names it refuses its batch, naming the field, and the batch's lanes
+    // fail. A row no batch wrote publishes NaN in every unknown. (Bypass's refusal outside
+    // the analyses that run it is `tests/bypass/spine.zig`'s.)
     const gpa = testing.allocator;
     var circuit = try shared_example.build(gpa, .reference);
     defer circuit.deinit();
@@ -216,7 +217,6 @@ test "a pin of a body the spine does not run refuses its batch, and the refused 
     defer pool.deinit(gpa);
     const pins = [_]struct { overrides: plan.Overrides, field: plan.Field }{
         .{ .overrides = .{ .initialiser = .wave_order }, .field = .initialiser },
-        .{ .overrides = .{ .bypass = .bit_equal }, .field = .bypass },
     };
     for (pins) |pin| {
         var arena: std.heap.ArenaAllocator = .init(gpa);

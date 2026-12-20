@@ -54,7 +54,7 @@ pub fn Linearized(comptime T: type) type {
             errdefer gpa.free(x);
             const volts = try gpa.alloc(f64, circuit.voltage_sources.volts.len * lane_count);
             errdefer gpa.free(volts);
-            var stage: assembly.Stage = try .init(gpa, circuit, layout, lane_count);
+            var stage: assembly.Stage = try .init(gpa, circuit, layout, lane_count, .none);
             errdefer stage.deinit(gpa);
             const planes: T.Planes = try .init(gpa, system, lane_count);
             @memset(x, 0);

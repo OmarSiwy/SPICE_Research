@@ -38,7 +38,7 @@ of the known-gap table (docs/TESTING.md).
 | 3 | A6 adjoint sampled noise | analysis | `src/solver/integrate/adjoint_noise.zig` | known gap; the trajectory store (R8) is real |
 | 4 | B4 multilevel Monte Carlo | estimator | `src/estimate/multilevel.zig` | real, tested against plain Monte Carlo; the shared factor is requested (request 19) |
 | 5 | N2 torn Krylov | tolerance | `src/solver/linear/torn_krylov.zig` | known gap |
-| 6 | P1 and P2 bit-equal bypass | exact | `src/solver/nonlinear/bypass.zig` | known gap |
+| 6 | P1 and P2 bit-equal bypass | exact | `src/solver/nonlinear/bypass.zig`, `src/device/assembly/bypass.zig` | real, bitwise against every instance evaluated; pinned, not chosen (DECISIONS RM4) |
 | 7 | P4 wave-order start | mode | `src/solver/nonlinear/wave_order.zig` | known gap |
 | 8 | S4 warped envelope | analysis | `src/solver/integrate/warped_envelope.zig` | known gap |
 | 9 | H1 host-ceiling gate | exact | `src/plan/place.zig` | real (the planner's) |
@@ -170,8 +170,20 @@ of the known-gap table (docs/TESTING.md).
   leaves tolerance; P2, unique keys per iterate on
   `scaling_parallel_inverters_2000` and `sram_bsim4_10k`, dead if exact-bit
   duplicates are under 30% once P1 is on, or if the hash and gather exceed
-  10% of one evaluation. **Not run.** Decision 6.12: replace the bench BSIM4
-  card before ranking bypass (its decks are nearly idle).
+  10% of one evaluation. **Run here** with the core on the bench's
+  pre-layout cases (ESpice's decks are not in this repository; the bench's
+  BSIM4 chains stand in), docs/BENCH.md section 19, results bitwise:
+  P1 at exact bits skips 0.06 to 4.7% of BSIM4 evaluations (dead by its
+  line; 79.6% on the square-law chain, whose evaluation costs about 4 ns);
+  P2 shares 24.6% of the rest on a 500-stage BSIM4 transient chain, 42% on
+  a 5,000-stage operating point, 9% on 64-lane sweeps, and its selection
+  and copies cost 4.8% of an evaluation at 1,000 instances a batch, 17 to
+  21% at 5,000 instances or 64 lanes. Wall: 12% less on the transient
+  chain, 19 to 24% less on the deep operating point, 8 to 11% more on the
+  BSIM4 sweeps. **Verdict:** P1 at exact bits dead on BSIM4; P2 kept as
+  registered and built, pinned only (the planner does not choose it:
+  DECISIONS RM4), since its duplicate line passes only where its cost line
+  fails.
 
 ### 7. P4 wave-order start
 

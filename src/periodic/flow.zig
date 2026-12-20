@@ -123,7 +123,7 @@ pub fn Flow(comptime T: type) type {
             errdefer gpa.free(flow.volts);
             flow.jacobian_step = try gpa.alloc(f64, @as(usize, system.conductance.pattern.slotCount()) * lane_count);
             errdefer gpa.free(flow.jacobian_step);
-            flow.stage = try .init(gpa, context.circuit, context.layout, lane_count);
+            flow.stage = try .init(gpa, context.circuit, context.layout, lane_count, .none);
             errdefer flow.stage.deinit(gpa);
             flow.planes = try .init(gpa, system, lane_count);
             errdefer flow.planes.deinit(gpa);

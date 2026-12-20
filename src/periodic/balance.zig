@@ -149,7 +149,7 @@ pub fn Balance(comptime T: type) type {
             errdefer sparse_lu.freePlane(gpa, balance.harmonics);
             balance.factor = try .init(gpa, @intCast(lanes));
             errdefer balance.factor.deinit(gpa);
-            balance.stage = try .init(gpa, context.circuit, context.layout, samples);
+            balance.stage = try .init(gpa, context.circuit, context.layout, samples, .none);
             errdefer balance.stage.deinit(gpa);
             balance.planes = try .init(gpa, system, samples);
             errdefer balance.planes.deinit(gpa);

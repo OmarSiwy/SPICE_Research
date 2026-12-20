@@ -404,7 +404,7 @@ test "committed state: accept writes pending only, commit moves it, a snapshot r
         defer circuit.deinit();
         var layout: assembly.Layout = try .init(gpa, &circuit);
         defer layout.deinit(gpa);
-        var stage: assembly.Stage = try .init(gpa, &circuit, layout, 1);
+        var stage: assembly.Stage = try .init(gpa, &circuit, layout, 1, .none);
         defer stage.deinit(gpa);
         var ledger: probe.Ledger = try .init(gpa, 1, 1);
         defer ledger.deinit(gpa);
@@ -471,7 +471,7 @@ test "at a step's end a rejected lane keeps its device state bit for bit, and an
         defer circuit.deinit();
         var layout: assembly.Layout = try .init(gpa, &circuit);
         defer layout.deinit(gpa);
-        var stage: assembly.Stage = try .init(gpa, &circuit, layout, 2);
+        var stage: assembly.Stage = try .init(gpa, &circuit, layout, 2, .none);
         defer stage.deinit(gpa);
         var ledger: probe.Ledger = try .init(gpa, 1, 1);
         defer ledger.deinit(gpa);

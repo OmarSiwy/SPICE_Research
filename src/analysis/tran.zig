@@ -167,6 +167,8 @@ pub fn Context(comptime T: type) type {
         width: exec.Width,
         site: assembly.Site,
         integrator: Integrator = .trapezoid_gear2,
+        /// Whether the Newton iterations run bit-equal bypass (registered item 6).
+        bypass: assembly.Bypass = .none,
     };
 }
 
@@ -212,8 +214,7 @@ pub fn run(
 
     const published = probe.begin(site.io);
     for (lanes.rows, 0..) |row, lane| {
-        const values = outcome.values[row.index() * n ..][0..n];
-        for (values, 0..) |*value, unknown| value.* = batch.x[laneIndex(unknown, lane, count)];
+        for (outcome.values[row.index() * n ..][0..n], 0..) |*value, unknown| value.* = batch.x[laneIndex(unknown, lane, count)];
         outcome.converged[row.index()] = batch.clock.status[lane] == .done;
         outcome.iterations[row.index()] = @intCast(@min(batch.iterations[lane], std.math.maxInt(u16)));
         if (outcome.krylov.len != 0 and batch.numeric == .torn_krylov) outcome.krylov[row.index()] = batch.numeric.torn_krylov.totals;
@@ -368,7 +369,7 @@ fn Batch(comptime T: type) type {
             errdefer self.unknowns.deinit(gpa);
             self.ledger = try .init(gpa, @intCast(n), count);
             errdefer self.ledger.deinit(gpa);
-            self.stage = try .init(gpa, context.circuit, context.layout, count);
+            self.stage = try .init(gpa, context.circuit, context.layout, count, context.bypass);
             errdefer self.stage.deinit(gpa);
             self.planes = try .init(gpa, context.system, count);
             errdefer self.planes.deinit(gpa);

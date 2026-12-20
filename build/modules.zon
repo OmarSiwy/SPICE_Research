@@ -31,8 +31,8 @@
         .{ .name = "device", .path = "src/device/root.zig", .imports = .{ "core", "exec", "vera_abi", "production" } },
         .{ .name = "kernel", .path = "src/kernel/root.zig", .imports = .{ "core", "exec", "device", "solver" } },
         // The device stage of the spine: where the device kernels are driven and their regions open.
-        .{ .name = "assembly", .path = "src/device/assembly.zig", .imports = .{ "core", "probe", "exec", "events", "device", "kernel" } },
-        .{ .name = "assembly_on", .path = "src/device/assembly.zig", .imports = .{ "core", "probe=probe_on", "exec", "events", "device", "kernel" }, .tested = false },
+        .{ .name = "assembly", .path = "src/device/assembly/root.zig", .imports = .{ "core", "probe", "exec", "events", "device", "kernel", "solver" } },
+        .{ .name = "assembly_on", .path = "src/device/assembly/root.zig", .imports = .{ "core", "probe=probe_on", "exec", "events", "device", "kernel", "solver" }, .tested = false },
         .{ .name = "registry", .path = "src/registry/root.zig", .imports = .{ "core", "probe", "exec", "solver", "assembly" } },
         // The operating point of a lane batch: Newton with limiting and the continuation ladder, as op and dc run it.
         .{ .name = "operating_point", .path = "src/operating_point.zig", .imports = .{ "core", "probe", "exec", "solver", "device", "assembly" } },
@@ -133,6 +133,8 @@
         // The production models through the mapping file: cards, contract claims, operating points against ngspice.
         .{ .name = "models", .path = "tests/models.zig", .imports = .{ "core", "exec", "probe", "events", "solver", "device", "kernel", "assembly", "plan", "run", "analyses" } },
         // The slow tier (`zig build test-slow`): checks a Debug build takes seconds to run.
+        .{ .name = "bypass_stage", .path = "tests/bypass/stage.zig", .imports = .{ "core", "exec", "probe=probe_on", "device", "assembly=assembly_on", "bench_cards" } },
+        .{ .name = "bypass_spine", .path = "tests/bypass/spine.zig", .imports = .{ "core", "exec", "probe", "plan", "run", "circuits", "bench_cards" } },
         .{ .name = "transient_counts", .slow = true, .path = "tests/slow/transient_counts.zig", .imports = .{ "core", "exec", "probe=probe_on", "sched", "run", "cases", "bottleneck" } },
         .{ .name = "adjoint_monte_carlo", .slow = true, .path = "tests/slow/adjoint_monte_carlo.zig", .imports = .{ "core", "exec", "solver" } },
     },

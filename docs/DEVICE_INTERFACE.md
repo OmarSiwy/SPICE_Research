@@ -197,7 +197,7 @@ of every kernel (and compares it with the host bit for bit wherever a CUDA
 device opens: none here). The kernel root exports all ten entries plus
 `gather` and `reduce` in a GPU compilation; they are in the emitted PTX.
 
-**Around the kernel** (`src/device/assembly.zig`, the `assembly` module):
+**Around the kernel** (`src/device/assembly/root.zig`, the `assembly` module):
 `evaluate` gathers each unknown column from the unknown plane through the
 layout's entry tape (a ground terminal reads a zero entry, so no element
 tests for ground), runs the kernel through `exec.map` at the chosen width

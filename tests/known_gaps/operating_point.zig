@@ -1,14 +1,13 @@
-//! Known-gap checks around the operating point: P4 (registered item 7) and
-//! P1 with P2 (registered item 6). Each check is the test that will
-//! hold once its body lands, against the collection's operating point or
-//! the full evaluation; while a body is missing the check fails with the
-//! error its row of the gap table names.
+//! Known-gap checks around the operating point: P4 (registered item 7).
+//! The check is the test that will hold once its body lands, against the
+//! collection's operating point; while the body is missing the check fails
+//! with the error its row of the gap table names. P1 with P2's (item 6)
+//! passed and its tests sit in `tests/bypass.zig`.
 //! Cites: build brief 2.5 items 6 and 7, 4.10; circuit-sim-by-hand
 //! `00-shared-example.md` sections 1 and 4 (through `fixtures/operating_points.zon`).
 //!
 //! Contents:
 //! - `pub fn waveOrderStart(gpa: Allocator) anyerror!void`
-//! - `pub fn bitEqualBypass(gpa: Allocator) anyerror!void`
 
 const std = @import("std");
 const testing = std.testing;
@@ -16,7 +15,6 @@ const Allocator = std.mem.Allocator;
 const core = @import("core");
 const exec = @import("exec");
 const probe = @import("probe");
-const device = @import("device");
 const solver = @import("solver");
 const assembly = @import("assembly");
 const op = @import("analyses").Module(.op);
@@ -74,34 +72,5 @@ pub fn waveOrderStart(gpa: Allocator) anyerror!void {
     if (expected.variant != .reference) return error.FixtureOrder;
     for (expected.nodes, 0..) |node, unknown| {
         if (@abs(batch.x[unknown] - node.volts) > accuracy.reltol * @abs(node.volts) + accuracy.vntol) return error.PointMoved;
-    }
-}
-
-/// Oracle (brief 4.10): P2 bitwise against evaluating every instance. Six
-/// SQL instances of one card at three distinct terminal states; each reads
-/// its representative's residual, which must be bit for bit its own, and
-/// the representatives are exactly the three first occurrences.
-pub fn bitEqualBypass(gpa: Allocator) anyerror!void {
-    const D = device.Device(.sql);
-    const F = core.lanes.Lanes(f64, 1);
-    const model: D.Model = .{ .vth = 0.5, .lambda = 0.05 };
-    const states = [_][3]f64{ .{ 3.0, 1.0, 0 }, .{ 2.5, 1.2, 0 }, .{ 3.0, 1.0, 0 }, .{ 0.4, 0.9, 0.1 }, .{ 2.5, 1.2, 0 }, .{ 3.0, 1.0, 0 } };
-    const k: f64 = 2e-3;
-    // Key: the card's row, the bits of the three unknowns read, the bits of `k`.
-    const key_words = 5;
-    var keys: [states.len * key_words]u64 = undefined;
-    for (states, 0..) |state, instance| {
-        const key = keys[instance * key_words ..][0..key_words];
-        key[0] = 0;
-        for (state, key[1..4]) |volts, *word| word.* = @bitCast(volts);
-        key[4] = @bitCast(k);
-    }
-    var representative: [states.len]u32 = undefined;
-    try solver.nonlinear.bypass.representatives(gpa, &keys, key_words, &representative);
-    try testing.expectEqualSlices(u32, &.{ 0, 1, 0, 3, 1, 0 }, &representative);
-    for (states, representative) |state, chosen| {
-        const own = device.contract.residual(D, F, state, model, .{ .k = k });
-        const read = device.contract.residual(D, F, states[chosen], model, .{ .k = k });
-        for (own.f, read.f) |a, b| if (@as(u64, @bitCast(a)) != @as(u64, @bitCast(b))) return error.NotBitEqual;
     }
 }

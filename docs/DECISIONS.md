@@ -2532,3 +2532,60 @@ the rest of the step is the sparse LU's symbolic (a third on the ring) and
 the contribution lists themselves. Alternative: sort each column's few
 contributions by row in place of the second counting pass, which needs a
 fallback for a supply node's column of 10,000 entries; not done.
+
+## The remaining items (plan phase 7)
+
+**RM1. Bypass's key: the unknowns each element reads, a limiting model's previous point and the committed state, compared by bits; the fields through `Stage.setField`, the class for P2.**
+The brief keys P1 and P2 on "the model row, the unknowns read and the
+held values". Here the model row is the batch (one card per batch). P1
+compares, per element (an instance in one lane), the plane entries it
+reads (each entry compared once per `linearize`, `bypass.observe`, then
+looked up through the gather tape) and its held inputs (a limiting model's
+previous point, its committed state) against the ones its staged cells
+were evaluated at. The fields are not copied: their one writer is
+`Stage.setField` (an operating point's swept field or sample), which
+forgets the batch, so a batch whose fields moved is evaluated whole. P2's
+key adds the element's instance class (the circuit's classes, fields
+bit-equal over the model's class fields) while no field of the batch was
+set, and every field in its place after; elements share only across lanes
+or inside a class of more than one instance, so a batch of single-instance
+classes on one lane skips the table. The per-instance charges are outputs
+of the same evaluation, so they are re-read exactly (decision 6.12's
+default). Alternatives: copy every field into the key (measured: doubled
+P1's memory traffic on BSIM4, about 60 words an element); key on the class
+alone, wrong once a lane sets its own field.
+
+**RM2. Bypass evaluates in place, in at most eight ranges per batch split at the widest gaps worth a chunk of work, and copies members from their representative.**
+Every element is computed alone by its kernel, so a range of a batch
+stages each element's own bits, and an element a range covers that needs
+nothing is evaluated at its own unchanged inputs and stages the bits it
+holds: the result is the full evaluation's bitwise (`tests/bypass/`). A gap
+is worth a split when it holds at least `kernel.library.elementsPerChunk`
+elements (about 50 us of work at the library's own cost proxy, the
+outputs per element); each range is one pool run. Measured first with the
+evaluated elements gathered into compact planes and scattered back: the
+scatter of 142 outputs an element cost 9.8% of a BSIM4 evaluation at
+1,000 elements a batch and 25 to 31% at 5,000; in place it is 4.8% and
+about 17% (docs/BENCH.md section 19). Alternative: a cost model per model
+row of the machine file to choose between in place and compact.
+
+**RM3. `assembly` became a folder (`root.zig`, `stage.zig`, `run.zig`, `bypass.zig`) and imports `solver`.**
+The device stage's root was at 493 code lines and bypass adds about 200:
+the layout and the planes went to `stage.zig`, the per-batch kernel runs
+(now over any element range) to `run.zig`, the bypassed batch to
+`bypass.zig`; the root keeps the spine functions and re-exports the types,
+so no caller changed but `Stage.init`, which takes the bypass choice
+(`assembly.Bypass`, the same tags as `plan.Bypass`). The selection (P1's
+compare, P2's table) is `solver.nonlinear.bypass`'s, so `assembly` and
+`assembly_on` import `solver` in `build/modules.zon` (no cycle: `solver`
+imports neither).
+
+**RM4. Bypass runs where an analysis's context carries it: `op`, `dc` and `tran`; a pin elsewhere is refused.**
+`operating_point.Context` and `tran.Context` gain `bypass`, which the
+spine sets from the plan like the integrator; any other analysis (AC, the
+periodic ones) refuses a pinned batch with `not_built(bypass)` rather than
+drop the pin (brief 7, request 20). The planner does not choose bypass by
+itself: it is exact, but on the hand-written models (a few ns an element)
+its selection costs more than the evaluations it saves, and on BSIM4 its
+kill lines are mixed (docs/RESEARCH.md item 6); `Contract.proven` does not
+hold it, so it runs under a pin (`bypass=bit_equal` on the bench).

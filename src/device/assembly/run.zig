@@ -1,0 +1,304 @@
+//! The kernels of one batch: a stage whose unknown columns hold the
+//! batch's gathered iterate in; its staging cells (an evaluation), its
+//! limited point (a limiting model in `linearize`) or its pending state
+//! (`accept`) out. Every run reads only the columns of the batch at the
+//! `Offsets` it is given; `linearize` runs any range of the batch's
+//! elements, which is how bit-equal bypass evaluates (`bypass.zig`).
+//! Dispatch on the device kind is one switch per batch. A limiting model
+//! is evaluated at the point its `limit` hook gives from the iterate and
+//! its previous point (`Stage.limited`, which then holds the new point),
+//! and its staged `f` is carried back to the iterate along its staged `g`
+//! (`kernel.limit`).
+//! Cites: build brief 4.3 and 4.4; ngspice `niiter.c` (limiting inside the
+//! load) through the `spice-engine` skill's NUMERICS.md; docs/DECISIONS.md D8.
+//!
+//! Contents:
+//! - `pub fn gather(n: usize, plane: []f64, offsets: Offsets, layout: Layout, lane_count: u32, x: []const f64, pool: *exec.Pool) void`
+//! - `pub fn evaluate(mode: Mode, batch: Batch, offsets: Offsets, stage: *Stage, pool: *exec.Pool, width: exec.Width) void`
+//! - `pub const Range = struct`: elements of a batch's columns.
+//! - `pub fn linearize(batch: Batch, offsets: Offsets, stage: *Stage, range: Range, pool: *exec.Pool, width: exec.Width) void`
+//! - `pub fn accept(batch: Batch, offsets: Offsets, stage: *Stage, pool: *exec.Pool, width: exec.Width) void`
+
+const std = @import("std");
+const assert = std.debug.assert;
+const core = @import("core");
+const exec = @import("exec");
+const device = @import("device");
+const kernel = @import("kernel");
+const planes = @import("stage.zig");
+const staging = device.staging;
+const contract = device.contract;
+const Batch = core.circuit.Batch;
+const Mode = contract.Mode;
+const Offsets = planes.Offsets;
+const Layout = planes.Layout;
+const Stage = planes.Stage;
+
+/// Elements `first .. end` of a batch's columns: instances times lanes,
+/// element `instance * lane_count + lane`.
+pub const Range = struct { first: usize, end: usize };
+
+/// The column pointers of one production batch's calls, in the stage's
+/// scratch: the iterate (`stage.unknowns`), the point the batch is
+/// evaluated at, the instance fields, the committed state, then the
+/// outputs. The point, fields and state are contiguous, which is the input
+/// order of an evaluation; the iterate, point and fields are `limit`'s.
+const Pointers = struct {
+    pointers: [][*]f64,
+    unknown_count: usize,
+    first_output: usize,
+
+    /// Fills the scratch for `record`'s batch at `offsets`, each column
+    /// starting at element `first`: the point from `plane`, the state from
+    /// `state_plane`, and the first `output_count` staging columns.
+    fn fill(record: *const device.abi.Layout, stage: Stage, offsets: Offsets, first: usize, plane: []f64, state_plane: []f64, output_count: u32) Pointers {
+        const n: usize = record.unknown_count;
+        const first_output = 2 * n + record.field_count + record.state_count;
+        assert(first_output + @max(output_count, record.state_count) <= stage.columns.len);
+        assert(first < @as(usize, offsets.instance_count) * stage.lane_count);
+        const pointers = stage.columns;
+        const count = offsets.instance_count;
+        for (0..n) |unknown| {
+            const at = (offsets.first_unknown + unknown * count) * stage.lane_count + first;
+            pointers[unknown] = stage.unknowns[at..].ptr;
+            pointers[n + unknown] = plane[at..].ptr;
+        }
+        for (0..record.field_count) |index| pointers[2 * n + index] = stage.field(offsets, @intCast(index))[first..].ptr;
+        for (0..record.state_count) |index| pointers[2 * n + record.field_count + index] = stage.stateColumn(state_plane, offsets, @intCast(index))[first..].ptr;
+        for (0..output_count) |output| {
+            pointers[first_output + output] = staging.column(f64, stage.cells, offsets.first_cell, count, @intCast(output), stage.lane_count)[first..].ptr;
+        }
+        return .{ .pointers = pointers, .unknown_count = n, .first_output = first_output };
+    }
+
+    fn iterate(columns: Pointers) [*]const [*]const f64 {
+        return @ptrCast(columns.pointers.ptr);
+    }
+
+    /// The iterate, the previous point and the fields.
+    fn limitInputs(columns: Pointers) [*]const [*]const f64 {
+        return @ptrCast(columns.pointers.ptr);
+    }
+
+    fn point(columns: Pointers) [*]const [*]f64 {
+        return columns.pointers[columns.unknown_count..].ptr;
+    }
+
+    /// The point, the fields and the state.
+    fn evaluation(columns: Pointers) [*]const [*]const f64 {
+        return @ptrCast(columns.pointers[columns.unknown_count..].ptr);
+    }
+
+    fn outputs(columns: Pointers) [*]const [*]f64 {
+        return columns.pointers[columns.first_output..].ptr;
+    }
+};
+
+/// Gathers the `n` unknowns of the batch at `offsets` from `x` into their
+/// columns of `plane` (`stage.unknowns` or `stage.limited`). One pool run:
+/// a batch's unknown columns and their tape entries are each one
+/// contiguous range. Allocates nothing.
+/// Asserts that the columns lie inside `plane`.
+pub fn gather(n: usize, plane: []f64, offsets: Offsets, layout: Layout, lane_count: u32, x: []const f64, pool: *exec.Pool) void {
+    const count = offsets.instance_count;
+    assert(n <= contract.unknowns_max);
+    assert((@as(usize, offsets.first_unknown) + n * count) * lane_count <= plane.len);
+    const first = offsets.first_unknown;
+    const entries = n * @as(usize, count);
+    kernel.gather.run(pool, x, lane_count, layout.entries[first..][0..entries], plane[@as(usize, first) * lane_count ..][0 .. entries * lane_count]);
+}
+
+/// Evaluates the batch at `offsets` in `mode` at the unknowns its columns
+/// of `stage.unknowns` hold, into its staging cells. Allocates nothing.
+/// Asserts that the batch has the model's unknowns.
+pub fn evaluate(mode: Mode, batch: Batch, offsets: Offsets, stage: *Stage, pool: *exec.Pool, width: exec.Width) void {
+    const kind = device.kindOf(batch);
+    assert(batch.terminal_count + batch.internal_count == device.layoutOf(kind).unknown_count);
+    const whole: Range = .{ .first = 0, .end = @as(usize, offsets.instance_count) * stage.lane_count };
+    if (device.handWrittenOf(kind)) |hand| switch (hand) {
+        inline else => |model| switch (mode) {
+            inline else => |m| runEvaluation(model, m, batch, offsets, stage, whole, columnsOf(model, stage.unknowns, offsets, stage.lane_count, whole), pool, width),
+        },
+    } else evaluateLibrary(kind, mode, batch, offsets, stage, whole, pool);
+}
+
+/// Evaluates elements `range` (instances times lanes, `instance *
+/// lane_count + lane`) of the batch at `offsets` in `linearize` for one
+/// Newton iteration at its gathered iterate: a model that declares `limit`
+/// is limited against `stage.limited`, evaluated there and shifted back,
+/// and `stage.limited` keeps the new point. Every element is computed
+/// alone, so a range stages the bits the whole batch stages there.
+/// Allocates nothing.
+/// Asserts that the batch has the model's unknowns and that the range lies inside it.
+pub fn linearize(batch: Batch, offsets: Offsets, stage: *Stage, range: Range, pool: *exec.Pool, width: exec.Width) void {
+    const kind = device.kindOf(batch);
+    const record = device.layoutOf(kind);
+    assert(batch.terminal_count + batch.internal_count == record.unknown_count);
+    assert(range.first < range.end);
+    assert(range.end <= @as(usize, offsets.instance_count) * stage.lane_count);
+    if (device.handWrittenOf(kind)) |hand| switch (hand) {
+        inline else => |model| linearizeBatch(model, batch, offsets, stage, range, pool, width),
+    } else if (record.limits) {
+        linearizeLibrary(kind, batch, offsets, stage, range, pool);
+    } else evaluateLibrary(kind, .linearize, batch, offsets, stage, range, pool);
+}
+
+/// Writes into the pending state plane the state the batch at `offsets`
+/// leaves at its gathered unknowns (its model's `accept`). Allocates nothing.
+/// Asserts that the model declares state.
+pub fn accept(batch: Batch, offsets: Offsets, stage: *Stage, pool: *exec.Pool, width: exec.Width) void {
+    const kind = device.kindOf(batch);
+    assert(device.layoutOf(kind).state_count > 0);
+    if (device.handWrittenOf(kind)) |hand| switch (hand) {
+        inline else => |model| acceptBatch(model, batch, offsets, stage, pool, width),
+    } else acceptLibrary(kind, batch, offsets, stage, pool);
+}
+
+// ---- private ----
+
+/// `linearize` of a hand-written model.
+fn linearizeBatch(comptime kind: device.HandWritten, batch: Batch, offsets: Offsets, stage: *Stage, range: Range, pool: *exec.Pool, width: exec.Width) void {
+    const D = device.Device(kind);
+    const iterate = columnsOf(kind, stage.unknowns, offsets, stage.lane_count, range);
+    if (comptime !contract.declares(D, .limit)) return runEvaluation(kind, .linearize, batch, offsets, stage, range, iterate, pool, width);
+    const n = contract.unknownCount(D);
+    const lane_count = stage.lane_count;
+    const count = offsets.instance_count;
+    assert(@as(usize, count) * lane_count * n <= stage.limited.len);
+    const point = columnsOf(kind, stage.limited, offsets, lane_count, range);
+
+    const Limit = kernel.limit.Limit(D);
+    var limit: exec.HostArgs(Limit) = undefined;
+    limit.inputs[0..n].* = iterate;
+    limit.inputs[n..][0..n].* = point;
+    inline for (2 * n..Limit.input_count) |input| limit.inputs[input] = stage.field(offsets, @intCast(input - 2 * n))[range.first..range.end];
+    limit.outputs = point;
+    limit.params = device.modelOf(kind, batch);
+    exec.map(Limit, pool, width, limit);
+
+    runEvaluation(kind, .linearize, batch, offsets, stage, range, point, pool, width);
+
+    const Shift = kernel.limit.Shift(D);
+    var shift: exec.HostArgs(Shift) = undefined;
+    shift.inputs[0..n].* = iterate;
+    shift.inputs[n..][0..n].* = point;
+    inline for (2 * n..Shift.input_count) |input| {
+        shift.inputs[input] = staging.column(f64, stage.cells, offsets.first_cell, count, input - 2 * n, lane_count)[range.first..range.end];
+    }
+    inline for (&shift.outputs, 0..) |*column, output| {
+        column.* = staging.column(f64, stage.cells, offsets.first_cell, count, output, lane_count)[range.first..range.end];
+    }
+    shift.params = .{};
+    exec.map(Shift, pool, width, shift);
+}
+
+/// `accept` of a hand-written model.
+fn acceptBatch(comptime kind: device.HandWritten, batch: Batch, offsets: Offsets, stage: *Stage, pool: *exec.Pool, width: exec.Width) void {
+    const D = device.Device(kind);
+    if (comptime !contract.declares(D, .State)) unreachable;
+    const whole: Range = .{ .first = 0, .end = @as(usize, offsets.instance_count) * stage.lane_count };
+    const columns = columnsOf(kind, stage.unknowns, offsets, stage.lane_count, whole);
+    const K = kernel.accept.Accept(D);
+    var args: exec.HostArgs(K) = undefined;
+    inputColumns(D, &args.inputs, offsets, stage.*, whole, columns);
+    inline for (&args.outputs, 0..) |*column, index| column.* = stage.stateColumn(stage.state.pending, offsets, index);
+    args.params = device.modelOf(kind, batch);
+    exec.map(K, pool, width, args);
+}
+
+/// The input columns every kernel of `D` that evaluates it reads, over
+/// `range`: the unknown columns `columns`, the instance fields, then the
+/// committed state.
+fn inputColumns(comptime D: type, inputs: [][]const f64, offsets: Offsets, stage: Stage, range: Range, columns: [contract.unknownCount(D)][]f64) void {
+    const unknown_count = columns.len;
+    const field_count = @typeInfo(D.Instance).@"struct".field_names.len;
+    const state_count = comptime kernel.evaluate.stateNames(D).len;
+    assert(inputs.len == unknown_count + field_count + state_count);
+    for (columns) |column| assert(column.len == range.end - range.first);
+    inline for (columns, 0..) |column, unknown| inputs[unknown] = column;
+    inline for (0..field_count) |index| inputs[unknown_count + index] = stage.field(offsets, index)[range.first..range.end];
+    inline for (0..state_count) |index| {
+        inputs[unknown_count + field_count + index] = stage.stateColumn(stage.state.committed, offsets, index)[range.first..range.end];
+    }
+}
+
+/// The unknown columns of the hand-written batch at `offsets` in `plane`, over `range`.
+fn columnsOf(comptime kind: device.HandWritten, plane: []f64, offsets: Offsets, lane_count: u32, range: Range) [contract.unknownCount(device.Device(kind))][]f64 {
+    const count = offsets.instance_count;
+    assert(range.end <= @as(usize, count) * lane_count);
+    var columns: [contract.unknownCount(device.Device(kind))][]f64 = undefined;
+    inline for (&columns, 0..) |*column, unknown| {
+        const first = offsets.first_unknown + unknown * count;
+        column.* = plane[@as(usize, first) * lane_count ..][range.first..range.end];
+    }
+    return columns;
+}
+
+/// Runs the evaluation kernel of one batch on the unknown columns `columns`.
+fn runEvaluation(
+    comptime kind: device.HandWritten,
+    comptime mode: Mode,
+    batch: Batch,
+    offsets: Offsets,
+    stage: *Stage,
+    range: Range,
+    columns: [contract.unknownCount(device.Device(kind))][]f64,
+    pool: *exec.Pool,
+    width: exec.Width,
+) void {
+    const D = device.Device(kind);
+    const K = kernel.evaluate.Evaluate(D, mode);
+    var args: exec.HostArgs(K) = undefined;
+    inputColumns(D, &args.inputs, offsets, stage.*, range, columns);
+    inline for (&args.outputs, 0..) |*column, output| {
+        column.* = staging.column(f64, stage.cells, offsets.first_cell, offsets.instance_count, output, stage.lane_count)[range.first..range.end];
+    }
+    args.params = device.modelOf(kind, batch);
+    exec.map(K, pool, width, args);
+}
+
+/// Runs one production batch's library evaluation in `mode` over `range` into its staging cells.
+fn evaluateLibrary(kind: device.Kind, mode: Mode, batch: Batch, offsets: Offsets, stage: *Stage, range: Range, pool: *exec.Pool) void {
+    const record = device.layoutOf(kind);
+    const entries = device.entriesOf(kind);
+    const columns: Pointers = .fill(record, stage.*, offsets, range.first, stage.unknowns, stage.state.committed, if (mode == .linearize) record.linearize_count else record.residual_count);
+    kernel.library.run(pool, .{
+        .evaluate = .{ .call = if (mode == .linearize) entries.linearize else entries.residual, .inputs = columns.evaluation(), .outputs = columns.outputs() },
+        .card = batch.card.ptr,
+        .count = range.end - range.first,
+    }, record.linearize_count);
+}
+
+/// `evaluateLibrary` in `linearize` for a Newton iteration of a model that
+/// limits: per chunk, its library's `limit` from the iterate and the
+/// previous point in `stage.limited` (which then holds the new point), its
+/// `linearize` there, and its staged `f` carried back to the iterate
+/// along its staged `g` (`shift`), as `kernel.limit.Shift` does for a
+/// hand-written model.
+fn linearizeLibrary(kind: device.Kind, batch: Batch, offsets: Offsets, stage: *Stage, range: Range, pool: *exec.Pool) void {
+    const record = device.layoutOf(kind);
+    const entries = device.entriesOf(kind);
+    assert(record.limits);
+    const columns: Pointers = .fill(record, stage.*, offsets, range.first, stage.limited, stage.state.committed, record.linearize_count);
+    kernel.library.run(pool, .{
+        .limit = .{ .call = entries.limit, .inputs = columns.limitInputs(), .outputs = columns.point() },
+        .evaluate = .{ .call = entries.linearize, .inputs = columns.evaluation(), .outputs = columns.outputs() },
+        .shift = .{ .record = record, .iterate = columns.iterate(), .point = columns.evaluation(), .cells = columns.outputs() },
+        .card = batch.card.ptr,
+        .count = range.end - range.first,
+    }, record.linearize_count);
+}
+
+/// Runs one stateful production batch's library `accept` into the pending state plane.
+fn acceptLibrary(kind: device.Kind, batch: Batch, offsets: Offsets, stage: *Stage, pool: *exec.Pool) void {
+    const record = device.layoutOf(kind);
+    var columns: Pointers = .fill(record, stage.*, offsets, 0, stage.unknowns, stage.state.committed, 0);
+    for (columns.pointers[columns.first_output..][0..record.state_count], 0..) |*column, index| {
+        column.* = stage.stateColumn(stage.state.pending, offsets, @intCast(index)).ptr;
+    }
+    kernel.library.run(pool, .{
+        .evaluate = .{ .call = device.entriesOf(kind).accept, .inputs = columns.evaluation(), .outputs = columns.outputs() },
+        .card = batch.card.ptr,
+        .count = @as(usize, offsets.instance_count) * stage.lane_count,
+    }, record.linearize_count);
+}
