@@ -63,6 +63,6 @@ pub const Order = struct {
     /// symbolic step's where `G` had no factor.
     pub fn symbolic(order: *const Order) *const Symbolic {
         if (order.numeric.singular[0]) return order.ordered;
-        return &order.numeric.structure.?;
+        return order.numeric.structure().?;
     }
 };

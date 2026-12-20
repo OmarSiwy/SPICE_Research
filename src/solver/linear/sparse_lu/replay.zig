@@ -10,6 +10,9 @@
 //! entry adjacently (`entry * lane_count + lane`), and the bodies are
 //! generic over the lane family, so the width-1 instantiation is the
 //! scalar oracle of every wider one and the GPU entry, one thread per lane.
+//! The supernodal bodies walk the same entries in the same order, a run of
+//! one supernode's steps at a time through the dense-front kernel
+//! (`front.zig`), so their bytes are the column walk's.
 //! Cites: Gilbert and Peierls 1988 (the left-looking column); ESpice `main`
 //! `src/solver/lu_replay.zig` (`Replay.column`, the growth monitor's
 //! bit-pattern max) and `src/solver/lane/lu.zig` (lanes replaying one
@@ -22,12 +25,15 @@
 //! - `pub fn refactorLanes(comptime F: type, tables: anytype, values: anytype, planes: anytype, condition: anytype, growth: anytype, n: usize, lane_count: usize, first: usize, relative: f64, absolute: f64) F.Mask`
 //! - `pub fn solveLanes(comptime F: type, tables: anytype, planes: anytype, rhs: anytype, n: usize, lane_count: usize, first: usize) void`
 //! - `pub fn solveTransposedLanes(comptime F: type, tables: anytype, planes: anytype, rhs: anytype, n: usize, lane_count: usize, first: usize) void`
+//! - `pub fn refactorSupernodes(comptime F: type, tables: anytype, values: anytype, planes: anytype, condition: anytype, growth: anytype, n: usize, lane_count: usize, first: usize, relative: f64, absolute: f64) F.Mask`: `refactorLanes` by supernode runs, bitwise.
+//! - `pub fn solveSupernodes(comptime F: type, tables: anytype, planes: anytype, rhs: anytype, n: usize, lane_count: usize, first: usize) void`: `solveLanes` with the forward sweep by supernodes, bitwise.
 //! - `pub fn lu_replay(...)`, `pub fn lu_replay_solve(...)`: the width-1 GPU entries, one thread per lane.
 
 const std = @import("std");
 const assert = std.debug.assert;
 const exec = @import("exec");
 const element = @import("element.zig");
+const front = @import("front.zig");
 const laneIndex = @import("core").lanes.laneIndex;
 const Lanes = @import("core").lanes.Lanes;
 const Global = exec.device.Global;
@@ -116,6 +122,85 @@ pub fn refactorLanes(
     return F.either(failed, nonzero(F, not_finite));
 }
 
+/// `refactorLanes` with every U entry of a column that falls in a
+/// supernode taken with the rest of its run through the dense-front kernel,
+/// and the steps in ascending order: the same subtractions into each entry
+/// in the same order, so the same bits. `tables` also holds the
+/// supernode tables (`supernode_starts`, `supernode_of_step`).
+/// Asserts what `refactorLanes` asserts.
+pub fn refactorSupernodes(
+    comptime F: type,
+    tables: anytype,
+    values: anytype,
+    planes: anytype,
+    condition: anytype,
+    growth: anytype,
+    n: usize,
+    lane_count: usize,
+    first: usize,
+    relative: f64,
+    absolute: f64,
+) F.Mask {
+    assert(first + F.width <= lane_count);
+    assert(relative > 0);
+    assert(absolute >= 0);
+    const E = element.Of(F, @TypeOf(planes.work));
+    comptime assert(element.kindOf(@TypeOf(values)) == E.kind);
+    const work = planes.work;
+    for (0..n) |step| E.store(work, laneIndex(step, first, lane_count), E.zero());
+    var largest_input: Bits(F) = bitsOf(F, F.splat(0));
+    var largest_factor = largest_input;
+    var largest_pivot = largest_input;
+    var smallest_pivot = bitsOf(F, F.splat(std.math.inf(f64)));
+    var not_finite = largest_input;
+    var failed = F.none;
+    for (0..n) |step| {
+        const column = tables.column_of_step[step];
+        for (tables.column_starts[column]..tables.column_starts[column + 1]) |slot| {
+            const value = E.load(values, laneIndex(slot, first, lane_count));
+            largest_input = @max(largest_input, bitsOf(F, E.magnitude(value)));
+            E.store(work, laneIndex(@as(usize, tables.step_of_slot[slot]), first, lane_count), value);
+        }
+        var entry: usize = tables.upper_starts[step];
+        const end = tables.upper_starts[step + 1];
+        while (entry < end) {
+            const earlier = tables.upper_steps[entry];
+            const last_step = tables.supernode_starts[tables.supernode_of_step[earlier] + 1] - 1;
+            const length: u32 = @intCast(@min(last_step, step - 1) - earlier + 1);
+            assert(entry + length <= end);
+            front.subtract(E, tables, planes, planes.upper, .{ .first_step = earlier, .length = length, .last_step = last_step, .value_entry = @intCast(entry) }, lane_count, first);
+            for (entry..entry + length) |at| {
+                const x = E.load(planes.upper, laneIndex(at, first, lane_count));
+                not_finite |= bitsOf(F, E.residue(x));
+                largest_factor = @max(largest_factor, bitsOf(F, E.magnitude(x)));
+            }
+            entry += length;
+        }
+        const pivot = E.load(work, laneIndex(step, first, lane_count));
+        E.store(work, laneIndex(step, first, lane_count), E.zero());
+        E.store(planes.diagonal, laneIndex(step, first, lane_count), pivot);
+        const magnitude = E.magnitude(pivot);
+        var column_largest = bitsOf(F, magnitude);
+        for (tables.lower_starts[step]..tables.lower_starts[step + 1]) |below| {
+            const at = laneIndex(@as(usize, tables.lower_steps[below]), first, lane_count);
+            const v = E.load(work, at);
+            E.store(work, at, E.zero());
+            column_largest = @max(column_largest, bitsOf(F, E.magnitude(v)));
+            E.store(planes.lower, laneIndex(below, first, lane_count), E.div(v, pivot));
+        }
+        const kept = F.cmp(.gte, magnitude, F.splat(relative) * valueOf(F, column_largest));
+        const above_floor = F.cmp(.gt, magnitude, F.splat(absolute));
+        const finite = F.cmp(.lt, magnitude, F.splat(std.math.inf(f64)));
+        failed = F.either(failed, F.not(F.both(kept, F.both(above_floor, finite))));
+        largest_factor = @max(largest_factor, bitsOf(F, magnitude));
+        largest_pivot = @max(largest_pivot, bitsOf(F, magnitude));
+        smallest_pivot = @min(smallest_pivot, bitsOf(F, magnitude));
+    }
+    F.store(condition, first, valueOf(F, largest_pivot) / valueOf(F, smallest_pivot));
+    F.store(growth, first, valueOf(F, largest_factor) / valueOf(F, largest_input));
+    return F.either(failed, nonzero(F, not_finite));
+}
+
 /// Solves `A x = rhs` in place for lanes `first .. first + F.width` with
 /// the factors `refactorLanes` wrote: the rows to their pivot steps, the
 /// unit L forward and U backward, each column's updates in its stored
@@ -136,17 +221,28 @@ pub fn solveLanes(comptime F: type, tables: anytype, planes: anytype, rhs: anyty
             E.store(work, at, E.sub(E.load(work, at), E.mul(E.load(planes.lower, laneIndex(below, first, lane_count)), y)));
         }
     }
-    var step = n;
-    while (step > 0) {
-        step -= 1;
-        const z = E.div(E.load(work, laneIndex(step, first, lane_count)), E.load(planes.diagonal, laneIndex(step, first, lane_count)));
-        E.store(work, laneIndex(step, first, lane_count), z);
-        for (tables.upper_starts[step]..tables.upper_starts[step + 1]) |above| {
-            const at = laneIndex(@as(usize, tables.upper_steps[above]), first, lane_count);
-            E.store(work, at, E.sub(E.load(work, at), E.mul(E.load(planes.upper, laneIndex(above, first, lane_count)), z)));
-        }
+    backwardThenOut(E, tables, planes, rhs, n, lane_count, first);
+}
+
+/// `solveLanes` with the forward sweep taken a supernode at a time through
+/// the dense-front kernel: the same subtractions into each entry in the
+/// same order, so the same bits. `tables` also holds the supernode tables.
+/// Asserts what `solveLanes` asserts.
+pub fn solveSupernodes(comptime F: type, tables: anytype, planes: anytype, rhs: anytype, n: usize, lane_count: usize, first: usize) void {
+    assert(first + F.width <= lane_count);
+    assert(n >= 1);
+    const E = element.Of(F, @TypeOf(planes.work));
+    comptime assert(element.kindOf(@TypeOf(rhs)) == E.kind);
+    const work = planes.work;
+    for (0..n) |row| E.store(work, laneIndex(@as(usize, tables.step_of_row[row]), first, lane_count), E.load(rhs, laneIndex(row, first, lane_count)));
+    var step: u32 = 0;
+    while (step < n) {
+        const last_step = tables.supernode_starts[tables.supernode_of_step[step] + 1] - 1;
+        assert(last_step >= step);
+        front.subtract(E, tables, planes, {}, .{ .first_step = step, .length = last_step - step + 1, .last_step = last_step, .value_entry = 0 }, lane_count, first);
+        step = last_step + 1;
     }
-    for (0..n) |at| E.store(rhs, laneIndex(@as(usize, tables.column_of_step[at]), first, lane_count), E.load(work, laneIndex(at, first, lane_count)));
+    backwardThenOut(E, tables, planes, rhs, n, lane_count, first);
 }
 
 /// Solves `A^T y = rhs` in place for lanes `first .. first + F.width` with
@@ -258,6 +354,23 @@ pub fn lu_replay_solve(
 }
 
 // ---- private ----
+
+/// The backward sweep of a solve, U by columns from the last step, then the
+/// steps back to their columns in `rhs`: shared by both forward sweeps.
+inline fn backwardThenOut(comptime E: type, tables: anytype, planes: anytype, rhs: anytype, n: usize, lane_count: usize, first: usize) void {
+    const work = planes.work;
+    var step = n;
+    while (step > 0) {
+        step -= 1;
+        const z = E.div(E.load(work, laneIndex(step, first, lane_count)), E.load(planes.diagonal, laneIndex(step, first, lane_count)));
+        E.store(work, laneIndex(step, first, lane_count), z);
+        for (tables.upper_starts[step]..tables.upper_starts[step + 1]) |above| {
+            const at = laneIndex(@as(usize, tables.upper_steps[above]), first, lane_count);
+            E.store(work, at, E.sub(E.load(work, at), E.mul(E.load(planes.upper, laneIndex(above, first, lane_count)), z)));
+        }
+    }
+    for (0..n) |at| E.store(rhs, laneIndex(@as(usize, tables.column_of_step[at]), first, lane_count), E.load(work, laneIndex(at, first, lane_count)));
+}
 
 /// The bit patterns of `F.V`, as signed integers: for magnitudes their
 /// order is the values' order, with a NaN above infinity.

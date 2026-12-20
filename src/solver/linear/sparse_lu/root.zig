@@ -2,7 +2,9 @@
 //! the linear purpose: a sparsity pattern in once (`Symbolic.init`, the
 //! symbolic step, shared by every lane), then per lane batch the slot
 //! values of N matrices in and each lane's factor, estimates and solves
-//! out. Every lane replays the frozen structure (`replay.zig`); a lane
+//! out. Every lane replays the frozen structure (`replay.zig`, a
+//! supernode's run at a time through the dense-front kernel, bitwise the
+//! column walk the GPU entries take); a lane
 //! whose frozen pivots fail their test falls back to a fresh factor with
 //! threshold partial pivoting of its own (`pivot.zig`), counted, and is
 //! solved on it. A lane's bytes therefore depend on its own values and the
@@ -20,6 +22,7 @@
 //! - `pub const provides`, `pub const lever`: the operator's declarations.
 //! - `pub const Symbolic`, `Ordering`, `Counts`, `wide_front`, `Error`: the symbolic step (`symbolic.zig`).
 //! - `pub const Pivoting`: the pivot thresholds (`pivot.zig`).
+//! - `pub const nested_dissection`: registered item 1, one of the symbolic step's orderings.
 //! - `pub const Element`, `pub const Split`: the element a factor holds, and a complex plane (`element.zig`).
 //! - `pub const allocatePlane`, `pub const freePlane`: a value plane of either element, whole.
 //! - `pub fn NumericOf(comptime kind: Element) type`: the factors of one lane batch.
@@ -31,7 +34,8 @@
 //! - `pub fn solve(numeric: anytype, rhs: @TypeOf(numeric.*).Plane, pool: *exec.Pool, width: exec.Width) void`
 //! - `pub fn solveTransposed(numeric: anytype, rhs: @TypeOf(numeric.*).Plane, pool: *exec.Pool, width: exec.Width) void`
 //! - `pub const lu_replay`, `pub const lu_replay_solve`: the width-1 GPU entries (real).
-//! - `pub const refactorLanes`, `pub const solveLanes`, `pub const solveTransposedLanes`: the lane-group bodies the numeric part and the entries share.
+//! - `pub const refactorLanes`, `pub const solveLanes`, `pub const solveTransposedLanes`: the column walks the GPU entries run, the oracle of
+//! - `pub const refactorSupernodes`, `pub const solveSupernodes`: the lane-group bodies the host runs, a supernode's run at a time.
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -44,6 +48,8 @@ const symbolic_step = @import("symbolic.zig");
 const pivot = @import("pivot.zig");
 const replay = @import("replay.zig");
 const element = @import("element.zig");
+/// Nested dissection, registered item 1: an ordering of the symbolic step for thick blocks.
+pub const nested_dissection = @import("nested_dissection/root.zig");
 const Lanes = core.lanes.Lanes;
 
 /// R5 (`solveTransposed`, the transpose on the same factors) and R6
@@ -75,6 +81,10 @@ pub const lu_replay_solve = replay.lu_replay_solve;
 pub const refactorLanes = replay.refactorLanes;
 /// The solve of one group of lanes on a replay's planes, which the codegen probe pins.
 pub const solveLanes = replay.solveLanes;
+/// The replay of one group of lanes a supernode's run at a time, bitwise `refactorLanes`: the host's.
+pub const refactorSupernodes = replay.refactorSupernodes;
+/// The solve of one group of lanes with the forward sweep by supernodes, bitwise `solveLanes`: the host's.
+pub const solveSupernodes = replay.solveSupernodes;
 /// The transposed solve of one group of lanes on a replay's planes.
 pub const solveTransposedLanes = replay.solveTransposedLanes;
 /// What one entry of a factor is: real or complex.
@@ -102,18 +112,28 @@ const trial: u32 = std.math.maxInt(u32) - 2;
 /// Which system a solve solves: `A x = b` or `A^T y = b`.
 const Orientation = enum { direct, transposed };
 
+/// The structure a batch's planes hold, and whose it is.
+const Seat = union(enum) {
+    /// No lane has factored: the planes are not allocated.
+    none,
+    /// The symbolic step's own order (the caller's), every preferred row kept.
+    borrowed: *const Symbolic,
+    /// The order the first lane's fresh factor chose, owned by the batch.
+    owned: Symbolic,
+};
+
 /// The factors of one lane batch and what they report per lane, real or
 /// complex as `kind` says. Each lane keeps the pivot sequence its own first
-/// factor chose until a replay of it fails; the planes hold `structure`,
-/// the sequence the first lane to factor chose, for every lane that chose
-/// the same one, and a lane that chose another keeps its own factor in
-/// `own`. Where a lane's factor lives changes no bit of it.
+/// factor chose until a replay of it fails; the planes hold one structure
+/// (the seat: the symbolic step's own, or the first fresh factor's) for
+/// every lane that chose it, and a lane that chose another keeps its own
+/// factor in `own`. Where a lane's factor lives changes no bit of it.
 pub fn NumericOf(comptime kind: element.Kind) type {
     return struct {
         lane_count: u32,
-        /// The structure the planes hold; null until a lane has factored.
-        structure: ?Symbolic = null,
-        /// L, U, the pivots and the work plane of every lane on `structure`.
+        /// The structure the planes hold; `.none` until a lane has factored.
+        seat: Seat = .none,
+        /// L, U, the pivots and the work plane of every lane on the seat's structure.
         lower: Plane = empty,
         upper: Plane = empty,
         diagonal: Plane = empty,
@@ -125,10 +145,10 @@ pub fn NumericOf(comptime kind: element.Kind) type {
         growth: []f64,
         /// Per lane: whether the lane has no usable factor.
         singular: []bool,
-        /// Per lane: `unfactored`, `shared` (on `structure`), or the slot of `own`
+        /// Per lane: `unfactored`, `shared` (on the planes), or the slot of `own`
         /// holding its factor; `trial` only inside `factor`.
         epoch_of_lane: []u32,
-        /// The factors of lanes whose pivot sequence is not `structure`'s; a lane keeps its slot.
+        /// The factors of lanes whose pivot sequence is not the planes'; a lane keeps its slot.
         own: std.ArrayList(pivot.Factor(kind)) = .empty,
         /// Fresh pivoted factors taken because a lane's replay failed its pivot check.
         fallback_count: u64 = 0,
@@ -165,36 +185,47 @@ pub fn NumericOf(comptime kind: element.Kind) type {
             };
         }
 
-        /// Frees the planes, the structure and every own factor with the `gpa`
-        /// that allocated them.
+        /// Frees the planes, an owned structure and every own factor with
+        /// the `gpa` that allocated them. A borrowed structure is not read.
         pub fn deinit(numeric: *Self, gpa: Allocator) void {
             for (numeric.own.items) |*fresh| fresh.deinit(gpa);
             numeric.own.deinit(gpa);
-            if (numeric.structure) |*structure| {
-                structure.deinit(gpa);
-                inline for (.{ numeric.lower, numeric.upper, numeric.diagonal, numeric.work }) |plane| element.free(gpa, plane);
-            }
+            freePlanes(numeric, gpa);
             gpa.free(numeric.condition.ptr[0 .. 2 * @as(usize, numeric.lane_count)]);
             gpa.free(numeric.singular);
             gpa.free(numeric.epoch_of_lane);
             numeric.* = undefined;
+        }
+
+        /// The structure the planes hold, or null before any lane has
+        /// factored. A borrowed one is the `ordered` of the last `factor`,
+        /// valid while that symbolic step lives.
+        pub fn structure(numeric: *const Self) ?*const Symbolic {
+            return switch (numeric.seat) {
+                .none => null,
+                .borrowed => |borrowed| borrowed,
+                .owned => |*owned| owned,
+            };
         }
     };
 }
 
 /// Factors the `lane_count` matrices whose slot values `values` holds
 /// (`values[slot * lane_count + lane]`, real or complex as `numeric` is),
-/// on the pattern and order of `ordered` (the symbolic step's). In lane
-/// order on the calling thread,
-/// a lane with no factor yet takes a fresh pivoted one, and its pivot
-/// sequence is frozen, unless the planes hold the order's own sequence:
-/// then it replays on trial with the others, and takes a fresh factor only
-/// if that replay fails its check. Then the lanes on the planes' structure replay on
-/// the pool at `width`, and every other lane replays its own. A lane whose
-/// replay fails its pivot check takes a fresh pivoted factor, which
-/// `fallback_count` counts; a lane with none is `singular`. Returns the
-/// multiply-add pairs done. Allocates for a fresh factor and, once, the
-/// planes. Errors: `OutOfMemory`, after which no lane's factor is to be used.
+/// on the pattern and order of `ordered` (the symbolic step's), which must
+/// outlive every later `factor` and `solve` of `numeric` (the planes may
+/// borrow its structure). A batch whose planes hold no structure yet seats
+/// `ordered`'s and replays every lane on trial; when no lane passes, the
+/// planes are freed and the first lane in lane order takes a fresh
+/// pivoted factor, whose structure the planes then hold. A lane with no
+/// factor yet replays on trial while the planes hold the order's own
+/// sequence, and takes a fresh factor only if its trial fails. Then the
+/// lanes on the planes replay on the pool at `width`, and every other lane
+/// replays its own. A lane whose replay fails its pivot check takes a fresh
+/// pivoted factor, which `fallback_count` counts; a lane with none is
+/// `singular`. Returns the multiply-add pairs done. Allocates for a fresh
+/// factor and, once, the planes. Errors: `OutOfMemory`, after which no
+/// lane's factor is to be used.
 /// Asserts that `values` holds every slot at the batch's lane count.
 pub fn factor(ordered: *const Symbolic, numeric: anytype, values: @TypeOf(numeric.*).Values, pivoting: Pivoting, gpa: Allocator, pool: *exec.Pool, width: exec.Width) Allocator.Error!u64 {
     const Batch = @TypeOf(numeric.*);
@@ -202,74 +233,97 @@ pub fn factor(ordered: *const Symbolic, numeric: anytype, values: @TypeOf(numeri
     const lanes = numeric.lane_count;
     assert(lengthOf(values) == ordered.step_of_slot.len * lanes);
     var pairs: u64 = 0;
-    // First factors: each lane chooses its own pivots. Once the planes hold
-    // the order's own sequence (no pivot left its preferred row), a lane
-    // replays on trial instead: the fresh factor keeps each preferred row on
-    // the replay's own test, and where the pivots agree the replay is that
-    // factor bit for bit, so a lane whose replay passes has its own first
-    // factor (DECISIONS K10). A lane that fails the trial factors afresh.
-    var preferred: ?bool = null;
+    // A first factor replays on trial: the fresh factor keeps each preferred
+    // row on the replay's own test, and where the pivots agree the replay is
+    // that factor bit for bit, so a lane whose replay passes has its own
+    // first factor (DECISIONS K10, K13). A lane that fails the trial
+    // factors afresh. With the order's own structure seated before any lane
+    // factors, the batch's very first factors are replays too.
+    const seated_now = numeric.seat == .none;
+    if (seated_now) {
+        try allocatePlanes(numeric, gpa, ordered);
+        numeric.seat = .{ .borrowed = ordered };
+    }
     // A lane left on trial by an error has no factor.
     errdefer for (numeric.epoch_of_lane) |*epoch| {
         if (epoch.* == trial) epoch.* = unfactored;
     };
-    for (numeric.epoch_of_lane, 0..) |*epoch, lane| {
-        if (epoch.* != unfactored) continue;
-        if (numeric.structure) |*structure| {
-            if (preferred == null) preferred = std.mem.eql(u32, structure.step_of_row, ordered.step_of_row);
-            if (preferred.?) {
-                epoch.* = trial;
-                continue;
+    // Two rounds at most: the second only when the seat taken now held no lane.
+    for (0..2) |round| {
+        var preferred: ?bool = null;
+        for (numeric.epoch_of_lane, 0..) |*epoch, lane| {
+            if (epoch.* != unfactored) continue;
+            if (numeric.structure()) |structure| {
+                if (preferred == null) preferred = std.mem.eql(u32, structure.step_of_row, ordered.step_of_row);
+                if (preferred.?) {
+                    epoch.* = trial;
+                    continue;
+                }
             }
+            pairs += try freshFactor(ordered, numeric, values, pivoting, gpa, @intCast(lane));
         }
-        pairs += try freshFactor(ordered, numeric, values, pivoting, gpa, @intCast(lane));
-    }
 
-    // Replays: every lane of the planes at once, then each lane on its own.
-    if (numeric.structure) |*structure| {
-        const Context = struct { structure: *const Symbolic, numeric: *Batch, values: Batch.Values, pivoting: Pivoting };
-        const context: Context = .{ .structure = structure, .numeric = numeric, .values = values, .pivoting = pivoting };
-        groups.run(pool, width, lanes, &context, struct {
-            fn group(comptime F: type, shared_context: *const Context, first: usize) void {
-                const batch = shared_context.numeric;
-                const failed = replay.refactorLanes(F, shared_context.structure, shared_context.values, batch, batch.condition, batch.growth, shared_context.structure.n, batch.lane_count, first, shared_context.pivoting.relative, shared_context.pivoting.absolute);
-                var lanes_failed = F.each(failed);
-                for (batch.epoch_of_lane[first..][0..F.width], batch.singular[first..][0..F.width]) |epoch, *flag| {
-                    if (epoch == shared or epoch == trial) flag.* = false;
+        // Replays: every lane of the planes at once, then each lane on its own.
+        if (numeric.structure()) |structure| {
+            const Context = struct { structure: *const Symbolic, numeric: *Batch, values: Batch.Values, pivoting: Pivoting };
+            const context: Context = .{ .structure = structure, .numeric = numeric, .values = values, .pivoting = pivoting };
+            groups.run(pool, width, lanes, &context, struct {
+                fn group(comptime F: type, shared_context: *const Context, first: usize) void {
+                    const batch = shared_context.numeric;
+                    const failed = replay.refactorSupernodes(F, shared_context.structure, shared_context.values, batch, batch.condition, batch.growth, shared_context.structure.n, batch.lane_count, first, shared_context.pivoting.relative, shared_context.pivoting.absolute);
+                    var lanes_failed = F.each(failed);
+                    for (batch.epoch_of_lane[first..][0..F.width], batch.singular[first..][0..F.width]) |epoch, *flag| {
+                        if (epoch == shared or epoch == trial) flag.* = false;
+                    }
+                    while (lanes_failed.next()) |lane| {
+                        const epoch = batch.epoch_of_lane[first + lane];
+                        if (epoch == shared or epoch == trial) batch.singular[first + lane] = true;
+                    }
                 }
-                while (lanes_failed.next()) |lane| {
-                    const epoch = batch.epoch_of_lane[first + lane];
-                    if (epoch == shared or epoch == trial) batch.singular[first + lane] = true;
-                }
+            }.group);
+            pairs += structure.counts.pairs * lanes;
+        }
+        for (numeric.epoch_of_lane, numeric.singular, 0..) |epoch, *singular, lane| {
+            if (epoch == unfactored or epoch == shared or epoch == trial) continue;
+            const own = &numeric.own.items[epoch];
+            for (0..own.symbolic.step_of_slot.len) |slot| One.store(own.values, slot, One.load(values, laneIndex(slot, lane, lanes)));
+            const planes = .{ .lower = own.lower, .upper = own.upper, .diagonal = own.diagonal, .work = element.range(own.work, 0, own.symbolic.n) };
+            const failed = replay.refactorSupernodes(Lanes(f64, 1), &own.symbolic, own.values, planes, numeric.condition[lane..][0..1], numeric.growth[lane..][0..1], own.symbolic.n, 1, 0, pivoting.relative, pivoting.absolute);
+            singular.* = failed;
+            pairs += own.symbolic.counts.pairs;
+        }
+
+        // The seat taken now held no lane: first factors as K2 has them,
+        // the first fresh one seating its own structure.
+        const held = for (numeric.epoch_of_lane, numeric.singular) |epoch, singular| {
+            if (epoch == trial and !singular) break true;
+        } else false;
+        if (round == 0 and seated_now and !held) {
+            assert(numeric.own.items.len == 0);
+            freePlanes(numeric, gpa);
+            for (numeric.epoch_of_lane) |*epoch| {
+                if (epoch.* == trial) epoch.* = unfactored;
             }
-        }.group);
-        pairs += structure.counts.pairs * lanes;
-    }
-    for (numeric.epoch_of_lane, numeric.singular, 0..) |epoch, *singular, lane| {
-        if (epoch == unfactored or epoch == shared or epoch == trial) continue;
-        const own = &numeric.own.items[epoch];
-        for (0..own.symbolic.step_of_slot.len) |slot| One.store(own.values, slot, One.load(values, laneIndex(slot, lane, lanes)));
-        const planes = .{ .lower = own.lower, .upper = own.upper, .diagonal = own.diagonal, .work = element.range(own.work, 0, own.symbolic.n) };
-        const failed = replay.refactorLanes(Lanes(f64, 1), &own.symbolic, own.values, planes, numeric.condition[lane..][0..1], numeric.growth[lane..][0..1], own.symbolic.n, 1, 0, pivoting.relative, pivoting.absolute);
-        singular.* = failed;
-        pairs += own.symbolic.counts.pairs;
-    }
+            continue;
+        }
 
-    // Trials: a lane whose trial passed is on the planes; one that failed
-    // takes its first factor afresh, which is no fallback.
-    for (numeric.epoch_of_lane, numeric.singular, 0..) |*epoch, singular, lane| {
-        if (epoch.* != trial) continue;
-        epoch.* = shared;
-        if (singular) pairs += try freshFactor(ordered, numeric, values, pivoting, gpa, @intCast(lane));
-    }
+        // Trials: a lane whose trial passed is on the planes; one that failed
+        // takes its first factor afresh, which is no fallback.
+        for (numeric.epoch_of_lane, numeric.singular, 0..) |*epoch, singular, lane| {
+            if (epoch.* != trial) continue;
+            epoch.* = shared;
+            if (singular) pairs += try freshFactor(ordered, numeric, values, pivoting, gpa, @intCast(lane));
+        }
 
-    // Fallbacks: a lane whose replay failed chooses its pivots afresh.
-    for (numeric.epoch_of_lane, numeric.singular, 0..) |epoch, singular, lane| {
-        if (epoch == unfactored or !singular) continue;
-        numeric.fallback_count += 1;
-        pairs += try freshFactor(ordered, numeric, values, pivoting, gpa, @intCast(lane));
+        // Fallbacks: a lane whose replay failed chooses its pivots afresh.
+        for (numeric.epoch_of_lane, numeric.singular, 0..) |epoch, singular, lane| {
+            if (epoch == unfactored or !singular) continue;
+            numeric.fallback_count += 1;
+            pairs += try freshFactor(ordered, numeric, values, pivoting, gpa, @intCast(lane));
+        }
+        return pairs;
     }
-    return pairs;
+    unreachable;
 }
 
 /// Solves `A x = rhs` in place for every lane with the factors of the last
@@ -305,7 +359,7 @@ fn solveWith(comptime orientation: Orientation, numeric: anytype, rhs: @TypeOf(n
     assert(lengthOf(rhs) % lanes == 0);
     const n = lengthOf(rhs) / lanes;
     const lanesOf = switch (orientation) {
-        .direct => replay.solveLanes,
+        .direct => replay.solveSupernodes,
         .transposed => replay.solveTransposedLanes,
     };
     // The planes' solve overwrites every lane, so a lane on its own factor
@@ -315,7 +369,7 @@ fn solveWith(comptime orientation: Orientation, numeric: anytype, rhs: @TypeOf(n
         const copy = element.range(numeric.own.items[epoch].work, n, 2 * n);
         for (0..n) |row| One.store(copy, row, One.load(rhs, laneIndex(row, lane, lanes)));
     }
-    if (numeric.structure) |*structure| {
+    if (numeric.structure()) |structure| {
         assert(structure.n == n);
         const Context = struct { structure: *const Symbolic, numeric: *const Batch, rhs: Batch.Plane };
         const context: Context = .{ .structure = structure, .numeric = numeric, .rhs = rhs };
@@ -336,11 +390,11 @@ fn solveWith(comptime orientation: Orientation, numeric: anytype, rhs: @TypeOf(n
 }
 
 /// A fresh pivoted factor of lane `lane`, and where it now lives: the
-/// first lane to factor gives the planes their structure; a lane whose
-/// pivots are the structure's goes on the planes (the replay then writes
-/// its values, bitwise this factor's); any other keeps the factor in its
-/// slot of `own`. A singular lane is marked and keeps no factor. Returns
-/// the factor's multiply-add pairs.
+/// first lane to factor, when no structure is seated, seats its own; a
+/// lane whose pivots are the planes' goes on the planes (the replay then
+/// writes its values, bitwise this factor's); any other keeps the factor
+/// in its slot of `own`. A singular lane is marked and keeps no factor.
+/// Returns the factor's multiply-add pairs.
 fn freshFactor(ordered: *const Symbolic, numeric: anytype, values: @TypeOf(numeric.*).Values, pivoting: Pivoting, gpa: Allocator, lane: u32) Allocator.Error!u64 {
     const lanes = numeric.lane_count;
     const previous = numeric.epoch_of_lane[lane];
@@ -356,14 +410,13 @@ fn freshFactor(ordered: *const Symbolic, numeric: anytype, values: @TypeOf(numer
     numeric.singular[lane] = false;
     numeric.condition[lane] = fresh.condition;
     numeric.growth[lane] = fresh.growth;
-    if (numeric.structure == null) {
+    const structure = numeric.structure() orelse {
         errdefer fresh.deinit(gpa);
         try allocatePlanes(numeric, gpa, &fresh.symbolic);
-        numeric.structure = fresh.intoSymbolic(gpa);
+        numeric.seat = .{ .owned = fresh.intoSymbolic(gpa) };
         numeric.epoch_of_lane[lane] = shared;
         return pairs;
-    }
-    const structure = &numeric.structure.?;
+    };
     if (std.mem.eql(u32, structure.step_of_row, fresh.symbolic.step_of_row)) {
         fresh.deinit(gpa);
         numeric.epoch_of_lane[lane] = shared;
@@ -385,7 +438,7 @@ fn freshFactor(ordered: *const Symbolic, numeric: anytype, values: @TypeOf(numer
 /// Allocates the planes of every lane on `structure`.
 fn allocatePlanes(numeric: anytype, gpa: Allocator, structure: *const Symbolic) Allocator.Error!void {
     const kind = comptime element.kindOf(@TypeOf(numeric.*).Plane);
-    assert(numeric.structure == null);
+    assert(numeric.seat == .none);
     const lanes: usize = numeric.lane_count;
     const n: usize = structure.n;
     const lower = try element.allocate(gpa, kind, structure.lower_steps.len * lanes);
@@ -399,6 +452,18 @@ fn allocatePlanes(numeric: anytype, gpa: Allocator, structure: *const Symbolic) 
     numeric.upper = upper;
     numeric.diagonal = diagonal;
     numeric.work = work;
+}
+
+/// Frees the planes and an owned structure; the seat is `.none` after.
+fn freePlanes(numeric: anytype, gpa: Allocator) void {
+    switch (numeric.seat) {
+        .none => return,
+        .borrowed => {},
+        .owned => |*owned| owned.deinit(gpa),
+    }
+    inline for (.{ numeric.lower, numeric.upper, numeric.diagonal, numeric.work }) |plane| element.free(gpa, plane);
+    numeric.seat = .none;
+    assert(numeric.structure() == null);
 }
 
 /// The entries a plane holds, either part of a complex one.
@@ -418,6 +483,7 @@ test {
     _ = element;
     _ = @import("minimum_degree.zig");
     _ = @import("transversal.zig");
+    _ = nested_dissection;
 }
 
 const testing = std.testing;
@@ -665,7 +731,7 @@ test "a replay of new values is bitwise the fresh pivoted factor of them where i
         _ = try factor(&ordered, &numeric, next, pivoting, gpa, &pool, .w1);
         var fresh = try pivot.factor(gpa, &ordered, next, 0, 1, pivoting);
         defer fresh.deinit(gpa);
-        if (!std.mem.eql(u32, numeric.structure.?.step_of_row, fresh.symbolic.step_of_row)) continue;
+        if (!std.mem.eql(u32, numeric.structure().?.step_of_row, fresh.symbolic.step_of_row)) continue;
         try testing.expectEqual(@as(u64, 0), numeric.fallback_count);
         try expectSameBits(fresh.lower, numeric.lower);
         try expectSameBits(fresh.upper, numeric.upper);
@@ -802,7 +868,7 @@ test "the pivot check fires on a matrix built to need a pivot change, and the la
     defer numeric.deinit(gpa);
     _ = try factor(&ordered, &numeric, &values, .of(.{}), gpa, &pool, .w2);
     try testing.expectEqualSlices(u32, &.{ shared, shared }, numeric.epoch_of_lane);
-    try testing.expectEqualSlices(u32, &.{ 0, 1, 2 }, numeric.structure.?.step_of_row);
+    try testing.expectEqualSlices(u32, &.{ 0, 1, 2 }, numeric.structure().?.step_of_row);
     values[0] = 1e-6;
     _ = try factor(&ordered, &numeric, &values, .of(.{}), gpa, &pool, .w2);
     try testing.expectEqual(@as(u64, 1), numeric.fallback_count);
@@ -1199,4 +1265,193 @@ test "each complex lane equals its own run alone at width 1, factor, solve and t
             try expectSameBits(want[(orientation * 2 + 1) * n * lane_count ..][0 .. n * lane_count], x.im);
         }
     };
+}
+
+/// The slot values of `lane_count` lanes of a `side` by `side` grid of
+/// conductances: each edge a draw over three decades, each node a shunt to
+/// ground; real, or complex with a reactive part of the edge's order.
+fn gridValues(gpa: Allocator, random: std.Random, side: u32, lane_count: u32, comptime kind: element.Kind) !struct { assembly: core.pattern.Assembly, values: element.Plane(kind) } {
+    const n = side * side;
+    var rows: std.ArrayList(UnknownId) = .empty;
+    defer rows.deinit(gpa);
+    var columns: std.ArrayList(UnknownId) = .empty;
+    defer columns.deinit(gpa);
+    for (0..n) |at| {
+        const neighbours = [_]?usize{ at, if (at % side + 1 < side) at + 1 else null, if (at + side < n) at + side else null };
+        for (neighbours) |maybe| if (maybe) |other| {
+            try rows.appendSlice(gpa, &.{ .from(at), .from(other) });
+            try columns.appendSlice(gpa, &.{ .from(other), .from(at) });
+        };
+    }
+    var assembly = try core.pattern.build(gpa, n, rows.items, columns.items);
+    errdefer assembly.deinit(gpa);
+    const pattern = assembly.pattern;
+    const values = try element.allocate(gpa, kind, @as(usize, pattern.slotCount()) * lane_count);
+    const E = element.Of(Lanes(f64, 1), element.Plane(kind));
+    for (0..n) |column| for (pattern.column_starts[column]..pattern.column_starts[column + 1]) |slot| {
+        const row = pattern.row_of[slot].index();
+        for (0..lane_count) |lane| {
+            const g = std.math.pow(f64, 10, random.float(f64) * 3 - 3);
+            const re = if (row == column) 4 * g + 1e-3 else -g;
+            const v: E.V = switch (kind) {
+                .real => re,
+                .complex => .{ .re = re, .im = re * (random.float(f64) * 2 - 1) },
+            };
+            E.store(values, slot * lane_count + lane, v);
+        }
+    };
+    return .{ .assembly = assembly, .values = values };
+}
+
+test "the supernodal replay and forward sweep are bitwise the column walk's, real and complex, on random systems and grids, at every width" {
+    // Oracle: the column walk, `replay.refactorLanes` and `replay.solveLanes` (the GPU
+    // entries' bodies), each lane at width 1. The supernodal bodies at widths 1, 2, 4 and
+    // 8 must give every L, U and pivot entry, both estimates, the failure mask and the
+    // solution bit for bit. The grids under nested dissection and minimum degree have
+    // supernodes as wide as their separators; the random modified nodal systems have
+    // few, and voltage-source branches.
+    const gpa = testing.allocator;
+    var prng: std.Random.DefaultPrng = .init(0x5be2);
+    const random = prng.random();
+    const lanes = 9;
+    const pivoting: Pivoting = .of(.{});
+    var widest: u32 = 0;
+    inline for (.{ element.Kind.real, element.Kind.complex }) |kind| {
+        const One = element.Of(Lanes(f64, 1), element.Plane(kind));
+        for (0..14) |draw| {
+            var assembly: core.pattern.Assembly = undefined;
+            var values: element.Plane(kind) = undefined;
+            if (draw % 2 == 0) {
+                const grid = try gridValues(gpa, random, 6 + @as(u32, @intCast(draw)), lanes, kind);
+                assembly = grid.assembly;
+                values = grid.values;
+            } else {
+                var system: System = try .init(gpa, random, 4 + @as(u32, @intCast(draw * 2)), random.uintLessThan(u32, 4) + 1);
+                defer gpa.free(system.dense);
+                assembly = system.assembly;
+                switch (kind) {
+                    .real => values = try system.values(gpa, random, lanes),
+                    .complex => {
+                        const made = try complexValues(system, gpa, random, lanes);
+                        gpa.free(made.dense);
+                        values = made.values;
+                    },
+                }
+            }
+            defer assembly.deinit(gpa);
+            defer element.free(gpa, values);
+            const const_values = switch (kind) {
+                .real => @as([]const f64, values),
+                .complex => Split([]const f64){ .re = values.re, .im = values.im },
+            };
+            const ordering: Ordering = if (draw % 4 < 2) .nested_dissection else .minimum_degree;
+            var symbolic: Symbolic = try .init(gpa, assembly.pattern, ordering);
+            defer symbolic.deinit(gpa);
+            widest = @max(widest, symbolic.counts.widest_supernode);
+            const n = symbolic.n;
+
+            const Planes = struct { lower: element.Plane(kind), upper: element.Plane(kind), diagonal: element.Plane(kind), work: element.Plane(kind) };
+            var planes: [2]Planes = undefined;
+            for (&planes) |*made| made.* = .{
+                .lower = try element.allocate(gpa, kind, symbolic.lower_steps.len * lanes),
+                .upper = try element.allocate(gpa, kind, symbolic.upper_steps.len * lanes),
+                .diagonal = try element.allocate(gpa, kind, n * lanes),
+                .work = try element.allocate(gpa, kind, n * lanes),
+            };
+            defer for (planes) |made| inline for (.{ made.lower, made.upper, made.diagonal, made.work }) |plane| element.free(gpa, plane);
+            var rhs: [3]element.Plane(kind) = undefined;
+            for (&rhs) |*plane| plane.* = try element.allocate(gpa, kind, n * lanes);
+            defer for (rhs) |plane| element.free(gpa, plane);
+            for (0..n * lanes) |at| {
+                const v: One.V = switch (kind) {
+                    .real => random.float(f64) - 0.5,
+                    .complex => .{ .re = random.float(f64) - 0.5, .im = random.float(f64) - 0.5 },
+                };
+                One.store(rhs[2], at, v);
+                One.store(rhs[1], at, v);
+            }
+
+            // The oracle: the column walk, lane by lane at width 1, solved in `rhs[1]`.
+            var estimates: [2][2 * lanes]f64 = undefined;
+            var column_failed: [lanes]bool = undefined;
+            for (0..lanes) |lane| {
+                column_failed[lane] = replay.refactorLanes(Lanes(f64, 1), &symbolic, const_values, planes[1], estimates[1][0..lanes], estimates[1][lanes..], n, lanes, lane, pivoting.relative, pivoting.absolute);
+                replay.solveLanes(Lanes(f64, 1), &symbolic, planes[1], rhs[1], n, lanes, lane);
+            }
+            inline for (.{ 1, 2, 4, 8 }) |width| {
+                for (0..n * lanes) |at| One.store(rhs[0], at, One.load(rhs[2], at));
+                var lane: usize = 0;
+                inline for (.{ width, 1 }) |W| while (lane + W <= lanes) : (lane += W) {
+                    const F = Lanes(f64, W);
+                    const failed = replay.refactorSupernodes(F, &symbolic, const_values, planes[0], estimates[0][0..lanes], estimates[0][lanes..], n, lanes, lane, pivoting.relative, pivoting.absolute);
+                    replay.solveSupernodes(F, &symbolic, planes[0], rhs[0], n, lanes, lane);
+                    var failed_lanes: [W]bool = @splat(false);
+                    var mask = F.each(failed);
+                    while (mask.next()) |at| failed_lanes[at] = true;
+                    try testing.expectEqualSlices(bool, column_failed[lane..][0..W], &failed_lanes);
+                };
+                inline for (.{ "lower", "upper", "diagonal" }) |name| try expectSamePlane(kind, @field(planes[1], name), @field(planes[0], name));
+                try expectSamePlane(kind, rhs[1], rhs[0]);
+                try expectSameBits(&estimates[1], &estimates[0]);
+            }
+        }
+    }
+    try testing.expect(widest >= 8);
+}
+
+fn expectSamePlane(comptime kind: element.Kind, expected: element.Plane(kind), actual: element.Plane(kind)) !void {
+    switch (kind) {
+        .real => try expectSameBits(expected, actual),
+        .complex => {
+            try expectSameBits(expected.re, actual.re);
+            try expectSameBits(expected.im, actual.im);
+        },
+    }
+}
+
+test "a batch's very first factor replays on the order's own structure, bitwise the fresh factor, and seats a fresh one only when no lane passes" {
+    // Oracle: `pivot.factor`, the fresh pivoted factor with its own elimination, and the
+    // hand-worked matrix of the tests above. A = [4 1 0; 1 1 1; 0 1 2] keeps every
+    // preferred row, so its first factor replays on the borrowed structure and equals
+    // the fresh factor bit for bit; with 1e-6 in place of the 4 the trial fails, no lane
+    // holds the borrowed structure, and the batch seats the fresh factor's own, whose
+    // column 0 pivots on row 1.
+    const gpa = testing.allocator;
+    const r = [_]u32{ 0, 1, 0, 1, 2, 1, 2 };
+    const c = [_]u32{ 0, 0, 1, 1, 1, 2, 2 };
+    var rows: [7]UnknownId = undefined;
+    var columns: [7]UnknownId = undefined;
+    for (&rows, &columns, r, c) |*row, *column, at_row, at_column| {
+        row.* = .from(at_row);
+        column.* = .from(at_column);
+    }
+    var assembled = try core.pattern.build(gpa, 3, &rows, &columns);
+    defer assembled.deinit(gpa);
+    var ordered: Symbolic = try .init(gpa, assembled.pattern, .natural);
+    defer ordered.deinit(gpa);
+    var pool: exec.Pool = try .init(gpa, testing.io, 1);
+    defer pool.deinit(gpa);
+    const pivoting: Pivoting = .of(.{});
+    for ([_]f64{ 4, 1e-6 }) |corner| {
+        var values = [_]f64{ corner, 1, 1, 1, 1, 1, 2 };
+        var numeric: Numeric = try .init(gpa, 1);
+        defer numeric.deinit(gpa);
+        _ = try factor(&ordered, &numeric, &values, pivoting, gpa, &pool, .w1);
+        try testing.expect(!numeric.singular[0]);
+        try testing.expectEqual(shared, numeric.epoch_of_lane[0]);
+        var fresh = try pivot.factor(gpa, &ordered, @as([]const f64, &values), 0, 1, pivoting);
+        defer fresh.deinit(gpa);
+        if (corner == 4) {
+            try testing.expect(numeric.seat == .borrowed);
+            try expectSameBits(fresh.lower, numeric.lower);
+            try expectSameBits(fresh.upper, numeric.upper);
+            try expectSameBits(fresh.diagonal, numeric.diagonal);
+            try expectSameBits(&.{ fresh.condition, fresh.growth }, &.{ numeric.condition[0], numeric.growth[0] });
+        } else {
+            try testing.expect(numeric.seat == .owned);
+            try testing.expectEqual(@as(u32, 0), numeric.structure().?.step_of_row[1]);
+            try testing.expectEqualSlices(u32, fresh.symbolic.step_of_row, numeric.structure().?.step_of_row);
+        }
+        try testing.expectEqual(@as(u64, 0), numeric.fallback_count);
+    }
 }

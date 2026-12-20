@@ -11,9 +11,13 @@
 //! `Symbolic` too, built by the same `Walk`.
 //! Cites: Gilbert and Peierls, "Sparse partial pivoting in time
 //! proportional to arithmetic operations", SIAM J. Sci. Stat. Comput. 9(5),
-//! 1988 (the reach); ESpice `main` `src/solver/lu_factor.zig` (the walk)
-//! and `lu_census.zig` (levels and F) at 9578555; build brief 4.6 and 4.9
-//! ("Features"); docs/DECISIONS.md, entries K1 to K3.
+//! 1988 (the reach); Demmel, Eisenstat, Gilbert, Li and Liu, "A
+//! supernodal approach to sparse partial pivoting", SIAM J. Matrix Anal.
+//! Appl. 20(3), 1999 (supernodes of L); ESpice `main`
+//! `src/solver/lu_factor.zig` (the walk), `lu_census.zig` (levels and F)
+//! and `lu_panel.zig` (a supernode run subtracts per row in step order) at
+//! 9578555; build brief 4.6 and 4.9 ("Features"); docs/DECISIONS.md,
+//! entries K1 to K3 and K11.
 //!
 //! Contents:
 //! - `pub const Ordering = enum(u8)`: how the columns are ordered.
@@ -29,7 +33,7 @@
 //!     - `pub fn begin(walk: *Walk, step: u32) void`
 //!     - `pub fn reach(walk: *Walk, column_rows: []const u32, step_of_row: []const u32, step: u32) []const u32`
 //!     - `pub fn reserve(walk: *Walk, gpa: Allocator, count: usize) Allocator.Error!void`
-//!     - `pub fn finish(walk: *Walk, gpa: Allocator, column_starts: []const u32, rows: []const u32, column_of_step: []u32, step_of_row: []u32) Allocator.Error!Symbolic`
+//!     - `pub fn finish(walk: *Walk, gpa: Allocator, column_starts: []const u32, rows: []const u32, column_of_step: []u32, step_of_row: []u32, lower_order: ?[]u32) Allocator.Error!Symbolic`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -37,16 +41,19 @@ const Allocator = std.mem.Allocator;
 const core = @import("core");
 const transversal = @import("transversal.zig");
 const minimum_degree = @import("minimum_degree.zig");
+const nested_dissection = @import("nested_dissection/root.zig");
 const Pattern = core.pattern.Pattern;
 
 /// How the columns are ordered before the frozen pivot sequence is laid
-/// on them. A choice of the symbolic step: nested dissection (registered
-/// item 1) is one more tag here and one more arm in `Symbolic.init`.
+/// on them: a choice of the symbolic step, which the planner makes per
+/// block from the counts each order gives (`plan.Ordering`).
 pub const Ordering = enum(u8) {
     /// The pattern's own column order: the reference a fill-reducing order is measured against.
     natural,
     /// Approximate minimum degree on the matched pattern's A + A^T.
     minimum_degree,
+    /// Nested dissection on the matched pattern's A + A^T, minimum degree on its leaves (registered item 1).
+    nested_dissection,
 };
 
 /// The order from which a front counts as wide (brief 2.5: "columns at least 256 wide").
@@ -66,6 +73,10 @@ pub const Counts = struct {
     widest_front: u32,
     /// The pairs of F that update from a step whose front is at least `wide_front`.
     wide_pairs: u64,
+    /// Fundamental supernodes: maximal runs of steps whose L columns nest.
+    supernodes: u32,
+    /// The widest supernode, in steps: the order of the largest pivot block.
+    widest_supernode: u32,
 };
 
 /// Why a pattern has no symbolic factor.
@@ -99,6 +110,13 @@ pub const Symbolic = struct {
     /// step a U entry names lies in an earlier level.
     level_starts: []const u32,
     steps_by_level: []const u32,
+    /// The fundamental supernodes: supernode `s` holds steps
+    /// `supernode_starts[s] .. supernode_starts[s + 1]`. Each step's L
+    /// column is the steps after it in its supernode, then the rows below
+    /// the supernode, which every column of it shares, in one order.
+    supernode_starts: []const u32,
+    /// The supernode of each step.
+    supernode_of_step: []const u32,
     counts: Counts,
 
     /// The symbolic factor of `pattern` under `ordering`: the zero-free
@@ -126,7 +144,7 @@ pub const Symbolic = struct {
             .natural => for (column_of_step, 0..) |*column, step| {
                 column.* = @intCast(step);
             },
-            .minimum_degree => try orderLeadingThenMinimumDegree(gpa, column_starts, rows, row_of_column, column_of_step),
+            .minimum_degree, .nested_dissection => try orderLeadingThenRest(gpa, ordering, column_starts, rows, row_of_column, column_of_step),
         }
         for (column_of_step, 0..) |column, step| step_of_row[row_of_column[column]] = @intCast(step);
 
@@ -138,22 +156,19 @@ pub const Symbolic = struct {
             const column = column_of_step[step];
             const reached = walk.reach(rows[column_starts[column]..column_starts[column + 1]], step_of_row, step);
             try walk.reserve(gpa, reached.len);
-            // U: the reached rows pivoted earlier, in reverse finish order.
-            var at = reached.len;
-            while (at > 0) {
-                at -= 1;
-                if (step_of_row[reached[at]] < step) walk.upper_steps.appendAssumeCapacity(step_of_row[reached[at]]);
-            }
-            // L: the reached rows pivoted later, in finish order.
+            // U: the reached rows pivoted earlier, by ascending step.
+            for (reached) |row| if (step_of_row[row] < step) walk.upper_steps.appendAssumeCapacity(step_of_row[row]);
+            std.mem.sortUnstable(u32, walk.upper_steps.items[walk.upper_starts[step]..], {}, std.sort.asc(u32));
+            // L: the reached rows pivoted later; `finish` sorts them.
             for (reached) |row| if (step_of_row[row] > step) walk.lower_rows.appendAssumeCapacity(row);
             assert(walk.lower_rows.items.len - walk.lower_starts[step] < reached.len);
         }
-        return walk.finish(gpa, column_starts, rows, column_of_step, step_of_row);
+        return walk.finish(gpa, column_starts, rows, column_of_step, step_of_row, null);
     }
 
     /// Frees every array with the `gpa` that built it.
     pub fn deinit(symbolic: *Symbolic, gpa: Allocator) void {
-        inline for (.{ "column_starts", "column_of_step", "step_of_row", "step_of_slot", "lower_starts", "lower_steps", "upper_starts", "upper_steps", "level_starts", "steps_by_level" }) |field| {
+        inline for (.{ "column_starts", "column_of_step", "step_of_row", "step_of_slot", "lower_starts", "lower_steps", "upper_starts", "upper_steps", "level_starts", "steps_by_level", "supernode_starts", "supernode_of_step" }) |field| {
             gpa.free(@field(symbolic, field));
         }
         symbolic.* = undefined;
@@ -268,18 +283,26 @@ pub const Walk = struct {
     }
 
     /// Closes the build of a factor of the pattern `column_starts`, `rows`:
-    /// turns L's rows into steps, maps every slot to its row's step, builds
-    /// the level sets and the counts, and returns the `Symbolic`, which
-    /// takes ownership of `column_of_step`, `step_of_row` and the lists (all
-    /// allocated from `gpa`). On an allocation failure nothing is taken.
-    /// Asserts that every step was built and every row pivots once.
-    pub fn finish(walk: *Walk, gpa: Allocator, column_starts: []const u32, rows: []const u32, column_of_step: []u32, step_of_row: []u32) Allocator.Error!Symbolic {
+    /// turns L's rows into steps and sorts each L column by step, maps
+    /// every slot to its row's step, finds the fundamental supernodes,
+    /// builds the level sets and the counts, and returns the `Symbolic`,
+    /// which takes ownership of `column_of_step`, `step_of_row` and the
+    /// lists (all allocated from `gpa`). When `lower_order` is given (one
+    /// word per L entry) it receives, for each stored L entry, the index of
+    /// the entry the walk appended there, so a factor that appended values
+    /// beside the rows can put them in the same order. On an allocation
+    /// failure nothing is taken.
+    /// Asserts that every step was built, every row pivots once and each
+    /// column's U entries were appended by ascending step.
+    pub fn finish(walk: *Walk, gpa: Allocator, column_starts: []const u32, rows: []const u32, column_of_step: []u32, step_of_row: []u32, lower_order: ?[]u32) Allocator.Error!Symbolic {
         const n = walk.n;
         assert(column_of_step.len == n);
         assert(step_of_row.len == n);
         assert(column_starts.len == n + 1);
         walk.lower_starts[n] = @intCast(walk.lower_rows.items.len);
         walk.upper_starts[n] = @intCast(walk.upper_steps.items.len);
+        if (lower_order) |order| assert(order.len == walk.lower_rows.items.len);
+        for (0..n) |step| assert(std.sort.isSorted(u32, walk.upper_steps.items[walk.upper_starts[step]..walk.upper_starts[step + 1]], {}, std.sort.asc(u32)));
 
         const starts = try gpa.dupe(u32, column_starts);
         errdefer gpa.free(starts);
@@ -291,6 +314,48 @@ pub const Walk = struct {
         errdefer gpa.free(upper_starts);
         const steps_by_level = try gpa.alloc(u32, n);
         errdefer gpa.free(steps_by_level);
+        const supernode_of_step = try gpa.alloc(u32, n);
+        errdefer gpa.free(supernode_of_step);
+        const keys = try gpa.alloc(u64, if (lower_order == null) 0 else n);
+        defer gpa.free(keys);
+
+        // L by ascending step within each column: a column's rows are
+        // distinct, so their order changes no value.
+        const lower = walk.lower_rows.items;
+        for (lower) |*entry| entry.* = step_of_row[entry.*];
+        for (0..n) |step| {
+            const first = lower_starts[step];
+            const column = lower[first..lower_starts[step + 1]];
+            const order = lower_order orelse {
+                std.mem.sortUnstable(u32, column, {}, std.sort.asc(u32));
+                continue;
+            };
+            for (keys[0..column.len], column, 0..) |*key, entry, local| key.* = @as(u64, entry) << 32 | local;
+            std.mem.sortUnstable(u64, keys[0..column.len], {}, std.sort.asc(u64));
+            for (keys[0..column.len], column, order[first..][0..column.len]) |key, *entry, *from| {
+                entry.* = @intCast(key >> 32);
+                from.* = first + @as(u32, @truncate(key));
+            }
+        }
+
+        // Fundamental supernodes: step k continues the supernode of k - 1
+        // when L(:, k - 1) is k followed by exactly L(:, k).
+        var supernode_count: u32 = 0;
+        var widest_supernode: u32 = 0;
+        var width: u32 = 0;
+        for (0..n) |step| {
+            const continues = step > 0 and nests(lower, lower_starts, @intCast(step));
+            supernode_count += @intFromBool(!continues);
+            width = if (continues) width + 1 else 1;
+            widest_supernode = @max(widest_supernode, width);
+            supernode_of_step[step] = supernode_count - 1;
+        }
+        const supernode_starts = try gpa.alloc(u32, @as(usize, supernode_count) + 1);
+        errdefer gpa.free(supernode_starts);
+        for (supernode_of_step, 0..) |supernode, step| {
+            if (step == 0 or supernode_of_step[step - 1] != supernode) supernode_starts[supernode] = @intCast(step);
+        }
+        supernode_starts[supernode_count] = n;
 
         // Levels: a step waits on every step its U names.
         const level = walk.stack;
@@ -321,7 +386,15 @@ pub const Walk = struct {
         const upper_row_count = walk.cursors;
         @memset(upper_row_count, 0);
         for (walk.upper_steps.items) |step| upper_row_count[step] += 1;
-        var counts: Counts = .{ .nonzeros = walk.lower_rows.items.len + walk.upper_steps.items.len + n, .pairs = 0, .depth = depth, .widest_front = 0, .wide_pairs = 0 };
+        var counts: Counts = .{
+            .nonzeros = walk.lower_rows.items.len + walk.upper_steps.items.len + n,
+            .pairs = 0,
+            .depth = depth,
+            .widest_front = 0,
+            .wide_pairs = 0,
+            .supernodes = supernode_count,
+            .widest_supernode = widest_supernode,
+        };
         for (0..n) |step| {
             const lower_count = lower_starts[step + 1] - lower_starts[step];
             const front = 1 + @max(lower_count, upper_row_count[step]);
@@ -332,7 +405,6 @@ pub const Walk = struct {
         }
 
         const lower_steps = try walk.lower_rows.toOwnedSlice(gpa);
-        for (lower_steps) |*entry| entry.* = step_of_row[entry.*];
         const upper_steps = walk.upper_steps.toOwnedSlice(gpa) catch |err| {
             gpa.free(lower_steps);
             return err;
@@ -351,6 +423,8 @@ pub const Walk = struct {
             .upper_steps = upper_steps,
             .level_starts = level_starts,
             .steps_by_level = steps_by_level,
+            .supernode_starts = supernode_starts,
+            .supernode_of_step = supernode_of_step,
             .counts = counts,
         };
     }
@@ -363,14 +437,15 @@ const none: u32 = std.math.maxInt(u32);
 
 /// Writes the elimination order: first, as long as there is one, a column
 /// whose only row not yet taken is its own pivot row, then the rest by
-/// minimum degree on the matched matrix (row `c` the row column `c`
-/// pivots on). A leading column creates no fill, and taking it first takes
+/// `ordering` (minimum degree or nested dissection) on the matched matrix
+/// (row `c` the row column `c` pivots on). A leading column creates no fill, and taking it first takes
 /// its row out of every later column's candidates: a grounded source's
 /// branch is one, and its supply's row, which every stage of a chain
 /// touches, would otherwise gather the chain's gain as fill and fail as a
 /// pivot (the leading block of a block triangular form; ESpice `order.zig`
 /// takes it through Tarjan's blocks).
-fn orderLeadingThenMinimumDegree(gpa: Allocator, column_starts: []const u32, rows: []const u32, row_of_column: []const u32, elimination: []u32) Allocator.Error!void {
+fn orderLeadingThenRest(gpa: Allocator, ordering: Ordering, column_starts: []const u32, rows: []const u32, row_of_column: []const u32, elimination: []u32) Allocator.Error!void {
+    assert(ordering != .natural);
     const n = elimination.len;
     const words = try gpa.alloc(u32, 6 * n + 2 + 2 * rows.len);
     defer gpa.free(words);
@@ -421,7 +496,7 @@ fn orderLeadingThenMinimumDegree(gpa: Allocator, column_starts: []const u32, row
     for (queue[0..leading]) |column| left[column] = 1;
     if (leading == n) return;
 
-    // The rest, relabelled 0 .. n - leading in column order, by minimum degree.
+    // The rest, relabelled 0 .. n - leading in column order, by the ordering.
     var count: u32 = 0;
     for (left, 0..) |taken, column| {
         local[column] = if (taken == 1) none else count;
@@ -443,7 +518,11 @@ fn orderLeadingThenMinimumDegree(gpa: Allocator, column_starts: []const u32, row
     local_starts[at] = entries;
     assert(at == n - leading);
     const rest_order = elimination[leading..];
-    try minimum_degree.order(gpa, local_starts[0 .. at + 1], local_rows[0..entries], rest_order);
+    switch (ordering) {
+        .natural => unreachable,
+        .minimum_degree => try minimum_degree.order(gpa, local_starts[0 .. at + 1], local_rows[0..entries], rest_order),
+        .nested_dissection => try nested_dissection.order(gpa, local_starts[0 .. at + 1], local_rows[0..entries], rest_order),
+    }
     // Back to the pattern's columns: the k-th remaining column in column order.
     var remaining: u32 = 0;
     for (0..n) |column| {
@@ -452,6 +531,16 @@ fn orderLeadingThenMinimumDegree(gpa: Allocator, column_starts: []const u32, row
         remaining += 1;
     }
     for (rest_order) |*column| column.* = queue[column.*];
+}
+
+/// Whether L(:, step - 1), sorted, is `step` followed by exactly L(:, step):
+/// the two columns belong to one fundamental supernode.
+fn nests(lower: []const u32, lower_starts: []const u32, step: u32) bool {
+    assert(step > 0);
+    const before = lower[lower_starts[step - 1]..lower_starts[step]];
+    const here = lower[lower_starts[step]..lower_starts[step + 1]];
+    if (before.len != here.len + 1) return false;
+    return before[0] == step and std.mem.eql(u32, before[1..], here);
 }
 
 /// Takes the first `len` words of `rest`.
@@ -544,12 +633,14 @@ test "minimum degree against the natural order: a grid's full band and an arrow'
     try testing.expectEqual(@as(u64, spokes - 1), lean.counts.pairs);
 }
 
-test "nonzeros, F, depth and the widest front equal a dense boolean elimination's on random patterns" {
+test "nonzeros, F, depth, the widest front and the supernodes equal a dense boolean elimination's on random patterns" {
     // Oracle: Gaussian elimination without pivoting on a dense boolean copy of P A Q
     // (the symbolic step's own row and column order): an outer product per step, which
     // shares no code with the reach. The fill, the pairs of each step (its L entries
     // times its U row), the longest chain of steps and the widest front follow from the
-    // filled matrix. Every step's U names only steps of earlier levels.
+    // filled matrix. Every step's U names only steps of earlier levels. Steps k - 1 and k
+    // share a supernode exactly when the filled matrix's column k - 1 below the diagonal
+    // is row k and then column k's rows below; every stored L and U column ascends.
     const gpa = testing.allocator;
     var prng: std.Random.DefaultPrng = .init(0x5f11);
     const random = prng.random();
@@ -573,7 +664,7 @@ test "nonzeros, F, depth and the widest front equal a dense boolean elimination'
         const drawn: Drawn = .{ .present = &present, .n = n };
         var assembled = try assembledOf(gpa, n, drawn, Drawn.has);
         defer assembled.deinit(gpa);
-        for ([_]Ordering{ .natural, .minimum_degree }) |ordering| {
+        for ([_]Ordering{ .natural, .minimum_degree, .nested_dissection }) |ordering| {
             var symbolic: Symbolic = try .init(gpa, assembled.pattern, ordering);
             defer symbolic.deinit(gpa);
             var filled: [40 * 40]bool = undefined;
@@ -614,6 +705,21 @@ test "nonzeros, F, depth and the widest front equal a dense boolean elimination'
             for (0..symbolic.counts.depth) |at| for (symbolic.steps_by_level[symbolic.level_starts[at]..symbolic.level_starts[at + 1]]) |step| {
                 try testing.expectEqual(@as(u32, @intCast(at)), level[step]);
             };
+            var widest_supernode: u32 = 1;
+            var width: u32 = 1;
+            for (1..n) |k| {
+                var nest = filled[k * n + (k - 1)];
+                for (k + 1..n) |i| nest = nest and filled[i * n + (k - 1)] == filled[i * n + k];
+                try testing.expectEqual(nest, symbolic.supernode_of_step[k] == symbolic.supernode_of_step[k - 1]);
+                width = if (nest) width + 1 else 1;
+                widest_supernode = @max(widest_supernode, width);
+            }
+            try testing.expectEqual(widest_supernode, symbolic.counts.widest_supernode);
+            try testing.expectEqual(symbolic.supernode_of_step[n - 1] + 1, symbolic.counts.supernodes);
+            for (0..n) |step| {
+                try testing.expect(std.sort.isSorted(u32, symbolic.lower_steps[symbolic.lower_starts[step]..symbolic.lower_starts[step + 1]], {}, std.sort.asc(u32)));
+                try testing.expect(std.sort.isSorted(u32, symbolic.upper_steps[symbolic.upper_starts[step]..symbolic.upper_starts[step + 1]], {}, std.sort.asc(u32)));
+            }
         }
     }
 }

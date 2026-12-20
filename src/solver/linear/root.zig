@@ -17,7 +17,8 @@
 //! - `pub const dense_lu`: dense LU with partial pivoting, the pinned stand-in for tiny systems.
 //! - `pub const direct`: the two behind one closed enum, as a lane batch calls them.
 //! - `pub const dense_eigen`: the finite eigenvalues of a small dense pencil, for pole-zero.
-//! - `pub const nested_dissection`, `pub const torn_krylov`: registered items 1 and 5, known gaps.
+//! - `pub const nested_dissection`: registered item 1, the symbolic step's ordering for thick blocks.
+//! - `pub const torn_krylov`: registered item 5, a known gap.
 
 /// `y = A x` per lane.
 pub const apply = @import("apply.zig").apply;
@@ -33,10 +34,10 @@ pub const dense_lu = @import("dense_lu.zig");
 pub const direct = @import("direct.zig");
 /// The finite eigenvalues of a small dense pencil.
 pub const dense_eigen = @import("dense_eigen.zig");
-/// Nested-dissection ordering: a known gap.
-pub const nested_dissection = @import("nested_dissection.zig");
 /// N2, the torn-Krylov solver: a known gap.
 pub const torn_krylov = @import("torn_krylov.zig");
+/// Nested-dissection ordering, registered item 1: one of the symbolic step's orderings.
+pub const nested_dissection = @import("sparse_lu/nested_dissection/root.zig");
 
 // ---- tests ----
 
@@ -46,6 +47,5 @@ test {
     _ = dense_lu;
     _ = direct;
     _ = dense_eigen;
-    _ = nested_dissection;
     _ = torn_krylov;
 }
