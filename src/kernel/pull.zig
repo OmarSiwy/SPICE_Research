@@ -1,0 +1,214 @@
+//! The Newton system's pulls, each one pass: a step-size plane, the staged
+//! device cells and their pull maps in; the Newton matrix and the residual
+//! out. The matrix is its step-size plane plus zero at every slot, then,
+//! at the slots an iteration device touches, that plane plus the device's
+//! conductance terms and, in a transient, plus each lane's weight times its
+//! capacitance terms: the slots no device touches (most of a post-layout
+//! matrix) are never pulled, and adding zero gives them the bits a pull of
+//! no terms gave, a negative zero included. The residual is, row by row, a
+//! product of the step-size plane with the iterate, plus the constant part,
+//! plus the devices' currents, and in a transient plus each lane's weight
+//! times the devices' charges plus the step's history, with the charges
+//! written on the way. Every sum keeps the order of the passes it replaces
+//! (`reduce`, then `sum`, then the companion's scaled scatter and
+//! residual), so the bytes are theirs for every finite weight. Slots and
+//! rows are chunks across the pool with the lanes of one entry summed as
+//! SIMD lanes, so the bytes do not depend on the width or the workers.
+//! Host only, as the companion's passes it replaces were.
+//! Cites: build brief 4.2 ("Two value planes") and 4.3;
+//! research/bottlenecks/REPORT.md section 2, item 4; docs/DECISIONS.md A1.
+//!
+//! Contents:
+//! - `pub const Jacobian = struct`: the iteration plane's terms over the slots they touch.
+//! - `pub const Charges = struct`: the charge part of a transient's residual.
+//! - `pub fn jacobian(pool: *exec.Pool, width: exec.Width, pull: Jacobian, base: []const f64, stage: []const f64, weights: ?[]const f64, out: []f64, lane_count: u32) void`
+//! - `pub fn residual(pool: *exec.Pool, width: exec.Width, product: []const f64, offset: []const f64, currents: PullMap, stage: []const f64, charges: ?Charges, out: []f64, lane_count: u32) void`
+
+const std = @import("std");
+const assert = std.debug.assert;
+const core = @import("core");
+const exec = @import("exec");
+const reduce = @import("reduce.zig");
+const staging = @import("device").staging;
+const PullMap = staging.PullMap;
+const Term = staging.Term;
+const Lanes = core.lanes.Lanes;
+const laneIndex = core.lanes.laneIndex;
+
+/// The iteration plane's terms in the Newton matrix, over the slots they
+/// touch: slot `slots[k]` sums segment `k` of `conductance` and, in a
+/// transient, segment `k` of `capacitance`, the terms of the `C` slot lying
+/// at it. Ascending, so a chunk of slots finds its own by bisection.
+pub const Jacobian = struct {
+    slots: []const u32,
+    conductance: PullMap,
+    capacitance: PullMap,
+};
+
+/// The charge part of a transient's residual: the step-size devices'
+/// charges at zero (`offset`), the iteration devices' terms per row
+/// (`pull`), each lane's weight of a charge and the step's history.
+/// `out` receives the devices' charges.
+pub const Charges = struct {
+    offset: []const f64,
+    pull: PullMap,
+    weights: []const f64,
+    history: []const f64,
+    out: []f64,
+};
+
+/// What `jacobian` passes to every chunk.
+const JacobianContext = struct { pull: Jacobian, base: []const f64, stage: []const f64, weights: []const f64, out: []f64, lane_count: u32 };
+
+/// What `residual` passes to every chunk.
+const ResidualContext = struct { product: []const f64, offset: []const f64, currents: PullMap, stage: []const f64, charges: ?Charges, out: []f64, lane_count: u32 };
+
+/// Writes the Newton matrix into `out`: `base + 0` at every slot, then at
+/// each slot of `pull` `(base + its conductance terms) + weight * its
+/// capacitance terms`, the weight term only with `weights` (one per lane).
+/// `base` and `out` hold every slot of the pattern at `lane_count` lanes,
+/// adjacent. Bitwise the step-size plane plus a pull of every slot,
+/// then the weighted capacitance scattered, for finite weights. Allocates nothing.
+/// Asserts the planes' sizes, one weight per lane and a pull whose segments match its slots.
+pub fn jacobian(pool: *exec.Pool, width: exec.Width, pull: Jacobian, base: []const f64, stage: []const f64, weights: ?[]const f64, out: []f64, lane_count: u32) void {
+    assert(lane_count >= 1);
+    assert(base.len == out.len);
+    assert(out.len % lane_count == 0);
+    assert(stage.len % lane_count == 0);
+    assert(pull.conductance.slotCount() == pull.slots.len);
+    assert(pull.capacitance.slotCount() == pull.slots.len);
+    if (weights) |each| assert(each.len == lane_count);
+    if (out.len == 0) return;
+    const context: JacobianContext = .{ .pull = pull, .base = base, .stage = stage, .weights = weights orelse &.{}, .out = out, .lane_count = lane_count };
+    switch (width) {
+        inline else => |w| if (weights == null) jacobianAt(comptime w.lanes(), false, pool, &context) else jacobianAt(comptime w.lanes(), true, pool, &context),
+    }
+}
+
+/// Writes the residual into `out`, row by row: `(product + offset) + the
+/// devices' currents`, and with `charges` the devices' charges `offset +
+/// their terms` into `charges.out` and `that + (weight * charge +
+/// history)`. Every plane holds one entry per row at `lane_count` lanes,
+/// adjacent; `out` may be `product`. Bitwise the sums of the planes, the
+/// reduces and the companion's residual it replaces. Allocates nothing.
+/// Asserts that every plane has the residual's size and one weight per lane.
+pub fn residual(pool: *exec.Pool, width: exec.Width, product: []const f64, offset: []const f64, currents: PullMap, stage: []const f64, charges: ?Charges, out: []f64, lane_count: u32) void {
+    assert(lane_count >= 1);
+    assert(product.len == out.len);
+    assert(offset.len == out.len);
+    assert(out.len == @as(usize, currents.slotCount()) * lane_count);
+    if (charges) |part| {
+        assert(part.offset.len == out.len);
+        assert(part.history.len == out.len);
+        assert(part.out.len == out.len);
+        assert(part.weights.len == lane_count);
+        assert(part.pull.slotCount() == currents.slotCount());
+    }
+    if (out.len == 0) return;
+    const context: ResidualContext = .{ .product = product, .offset = offset, .currents = currents, .stage = stage, .charges = charges, .out = out, .lane_count = lane_count };
+    switch (width) {
+        inline else => |w| if (charges == null) residualAt(comptime w.lanes(), false, pool, &context) else residualAt(comptime w.lanes(), true, pool, &context),
+    }
+}
+
+// ---- private ----
+
+/// `jacobian` at width `W`, with or without the weighted capacitance.
+fn jacobianAt(comptime W: usize, comptime weighted: bool, pool: *exec.Pool, context: *const JacobianContext) void {
+    const slot_count = context.out.len / context.lane_count;
+    pool.run(@intCast(@divCeil(slot_count, reduce.slots_per_chunk)), context, struct {
+        fn chunk(shared: *const JacobianContext, index: u32, _: u32) void {
+            const lanes = shared.lane_count;
+            const first = @as(usize, index) * reduce.slots_per_chunk;
+            const end = @min(shared.out.len / lanes, first + reduce.slots_per_chunk);
+            assert(first < end);
+            plusZero(W, shared.base, shared.out, first * lanes, end * lanes);
+            const slots = shared.pull.slots;
+            const touched_end = std.sort.lowerBound(u32, slots, end, order);
+            for (std.sort.lowerBound(u32, slots, first, order)..touched_end) |touched| {
+                const wide_end = lanes / W * W;
+                touchedLanes(W, weighted, shared, touched, 0, wide_end);
+                touchedLanes(1, weighted, shared, touched, wide_end, lanes);
+            }
+        }
+    }.chunk);
+}
+
+/// `out = base + 0` for elements `first .. end`, `W` at a time and one at
+/// a time past the last full group.
+fn plusZero(comptime W: usize, base: []const f64, out: []f64, first: usize, end: usize) void {
+    assert(first <= end);
+    assert(end <= out.len);
+    const wide_end = first + (end - first) / W * W;
+    var element = first;
+    while (element < wide_end) : (element += W) Lanes(f64, W).store(out, element, Lanes(f64, W).load(base, element) + Lanes(f64, W).splat(0));
+    while (element < end) : (element += 1) out[element] = base[element] + 0;
+}
+
+/// Lanes `first .. end` of touched slot `touched`, `W` at a time:
+/// `(base + conductance terms) + weight * capacitance terms`.
+inline fn touchedLanes(comptime W: usize, comptime weighted: bool, shared: *const JacobianContext, touched: usize, first: usize, end: usize) void {
+    const F = Lanes(f64, W);
+    const pull = shared.pull;
+    const lanes = shared.lane_count;
+    const slot = pull.slots[touched];
+    const conductance = pull.conductance.terms[pull.conductance.segment_starts[touched]..pull.conductance.segment_starts[touched + 1]];
+    const capacitance = pull.capacitance.terms[pull.capacitance.segment_starts[touched]..pull.capacitance.segment_starts[touched + 1]];
+    assert((end - first) % W == 0);
+    var lane = first;
+    while (lane < end) : (lane += W) {
+        var value = F.load(shared.base, laneIndex(slot, lane, lanes)) + sum(F, conductance, shared.stage, lane, lanes);
+        if (weighted) value = value + F.load(shared.weights, lane) * sum(F, capacitance, shared.stage, lane, lanes);
+        F.store(shared.out, laneIndex(slot, lane, lanes), value);
+    }
+}
+
+/// `residual` at width `W`, with or without the charge part.
+fn residualAt(comptime W: usize, comptime charged: bool, pool: *exec.Pool, context: *const ResidualContext) void {
+    const row_count = context.currents.slotCount();
+    pool.run(@divCeil(row_count, reduce.slots_per_chunk), context, struct {
+        fn chunk(shared: *const ResidualContext, index: u32, _: u32) void {
+            const first = @as(usize, index) * reduce.slots_per_chunk;
+            const end = @min(shared.currents.slotCount(), first + reduce.slots_per_chunk);
+            assert(first < end);
+            const wide_end = shared.lane_count / W * W;
+            for (first..end) |row| {
+                rowLanes(W, charged, shared, row, 0, wide_end);
+                rowLanes(1, charged, shared, row, wide_end, shared.lane_count);
+            }
+        }
+    }.chunk);
+}
+
+/// Lanes `first .. end` of row `row`, `W` at a time.
+inline fn rowLanes(comptime W: usize, comptime charged: bool, shared: *const ResidualContext, row: usize, first: usize, end: usize) void {
+    const F = Lanes(f64, W);
+    const lanes = shared.lane_count;
+    const currents = shared.currents.terms[shared.currents.segment_starts[row]..shared.currents.segment_starts[row + 1]];
+    assert((end - first) % W == 0);
+    var lane = first;
+    while (lane < end) : (lane += W) {
+        const at = laneIndex(row, lane, lanes);
+        var value = (F.load(shared.product, at) + F.load(shared.offset, at)) + sum(F, currents, shared.stage, lane, lanes);
+        if (charged) {
+            const part = shared.charges.?;
+            const terms = part.pull.terms[part.pull.segment_starts[row]..part.pull.segment_starts[row + 1]];
+            const charge = F.load(part.offset, at) + sum(F, terms, shared.stage, lane, lanes);
+            F.store(part.out, at, charge);
+            value = value + (F.load(part.weights, lane) * charge + F.load(part.history, at));
+        }
+        F.store(shared.out, at, value);
+    }
+}
+
+/// The signed sum of `terms` at lanes `lane .. lane + F.width`, from zero in term order: `reduce`'s.
+inline fn sum(comptime F: type, terms: []const Term, stage: []const f64, lane: usize, lanes: u32) F.V {
+    var total = F.splat(0);
+    for (terms) |term| total += reduce.signed(F, F.load(stage, laneIndex(term.cell, lane, lanes)), term.negate);
+    return total;
+}
+
+/// The order of two slots, for the bisection of a chunk's touched slots.
+fn order(slot: usize, item: u32) std.math.Order {
+    return std.math.order(slot, item);
+}

@@ -20,6 +20,8 @@
 //!
 //! Contents:
 //! - `pub const Pivoting = struct`: the two pivot thresholds of the accuracy set.
+//! - `pub const Deviation = struct`: a step whose pivot is not the row its column wanted.
+//! - `pub const unwanted: u32`: a deviation's wanted row was pivoted earlier or not reached.
 //! - `pub fn Factor(comptime kind: element.Kind) type`: one lane's own factor.
 //!     - `pub fn deinit(fresh: *Self, gpa: Allocator) void`
 //!     - `pub fn intoSymbolic(fresh: *Self, gpa: Allocator) Symbolic`
@@ -50,6 +52,18 @@ pub const Pivoting = struct {
     }
 };
 
+/// A step of a factor whose pivot is not the row its column wanted when
+/// the step began (the symbolic step's preferred row, or the row it
+/// inherited): the step, and the entry of L at that step holding the
+/// wanted row, or `unwanted`. Another lane's fresh factor makes the same
+/// choice there only if the wanted row fails its keep test and the pivot
+/// is the column's largest (`sparse_lu.root`, K23).
+pub const Deviation = struct { step: u32, wanted: u32 };
+
+/// The wanted row of a `Deviation` was pivoted at an earlier step, or is
+/// not in the step's column: no keep test can hold it there.
+pub const unwanted: u32 = std.math.maxInt(u32);
+
 /// Why no factor came out.
 pub const Error = Allocator.Error || error{
     /// A column had no candidate above `absolute`, or an entry of L or U
@@ -72,6 +86,8 @@ pub fn Factor(comptime kind: element.Kind) type {
         work: element.Plane(kind),
         /// Scratch of the lane's replay: its slot values, gathered from the batch's plane.
         values: element.Plane(kind),
+        /// The steps whose pivot is not the row their column wanted, ascending.
+        deviations: []Deviation,
         /// The largest over the smallest pivot magnitude.
         condition: f64,
         /// The largest magnitude in U over the largest in A.
@@ -97,6 +113,7 @@ pub fn Factor(comptime kind: element.Kind) type {
 
         fn freeValues(fresh: *Self, gpa: Allocator) void {
             inline for (.{ fresh.lower, fresh.upper, fresh.diagonal, fresh.work, fresh.values }) |plane| element.free(gpa, plane);
+            gpa.free(fresh.deviations);
             fresh.* = undefined;
         }
     };
@@ -120,14 +137,15 @@ pub fn factor(gpa: Allocator, ordered: *const Symbolic, values: anytype, lane: u
     assert(lengthOf(values) == ordered.step_of_slot.len * lane_count);
 
     // The row each column wants and its inverse; the pattern's rows, from each slot's step.
-    const scratch = try gpa.alloc(u32, 4 * @as(usize, n) + ordered.step_of_slot.len);
+    const scratch = try gpa.alloc(u32, 5 * @as(usize, n) + ordered.step_of_slot.len);
     defer gpa.free(scratch);
     const row_wanted_by = scratch[0..n];
     const column_wanting = scratch[n .. 2 * n];
     const row_of_step = scratch[2 * n .. 3 * n];
-    // The row each step of this factor pivoted on.
+    // The row each step of this factor pivoted on, and the row its column wanted.
     const pivot_row = scratch[3 * n .. 4 * n];
-    const rows = scratch[4 * n ..];
+    const wanted_row = scratch[4 * n .. 5 * n];
+    const rows = scratch[5 * n ..];
     for (ordered.step_of_row, 0..) |step, row| {
         row_wanted_by[ordered.column_of_step[step]] = @intCast(row);
         column_wanting[row] = ordered.column_of_step[step];
@@ -202,6 +220,7 @@ pub fn factor(gpa: Allocator, ordered: *const Symbolic, values: anytype, lane: u
         }
         if (chosen == none or !(largest > pivoting.absolute) or !std.math.isFinite(largest)) return error.Singular;
         const want = row_wanted_by[column];
+        wanted_row[step] = want;
         const kept = E.magnitude(E.load(work, want));
         if (step_of_row[want] == none and kept > pivoting.absolute and kept >= pivoting.relative * largest) chosen = want;
         if (chosen != want) {
@@ -243,11 +262,24 @@ pub fn factor(gpa: Allocator, ordered: *const Symbolic, values: anytype, lane: u
     defer gpa.free(lower_order);
     const upper_values = try upper.toOwned(gpa);
     errdefer element.free(gpa, upper_values);
+    var deviation_count: usize = 0;
+    for (pivot_row, wanted_row) |chosen, want| deviation_count += @intFromBool(chosen != want);
+    const deviations = try gpa.alloc(Deviation, deviation_count);
+    errdefer gpa.free(deviations);
     // Last: `finish` takes the step tables, so nothing may fail after it.
     const structure = try walk.finish(gpa, column_starts, rows, column_of_step, step_of_row, lower_order);
     for (lower_order, 0..) |from, entry| E.store(lower_values, entry, E.load(lower.view(), from));
     assert(lengthOf(lower_values) == structure.lower_steps.len);
     assert(lengthOf(upper_values) == structure.upper_steps.len);
+    var next: usize = 0;
+    for (pivot_row, wanted_row, 0..) |chosen, want, step| {
+        if (chosen == want) continue;
+        const column = structure.lower_steps[structure.lower_starts[step]..structure.lower_starts[step + 1]];
+        const at = std.mem.findScalar(u32, column, structure.step_of_row[want]);
+        deviations[next] = .{ .step = @intCast(step), .wanted = if (at) |offset| @intCast(structure.lower_starts[step] + offset) else unwanted };
+        next += 1;
+    }
+    assert(next == deviation_count);
     return .{
         .symbolic = structure,
         .lower = lower_values,
@@ -255,6 +287,7 @@ pub fn factor(gpa: Allocator, ordered: *const Symbolic, values: anytype, lane: u
         .diagonal = diagonal,
         .work = work,
         .values = own_values,
+        .deviations = deviations,
         .condition = largest_pivot / smallest_pivot,
         .growth = largest_factor / largest_input,
     };
