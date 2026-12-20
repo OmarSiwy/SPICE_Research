@@ -33,8 +33,10 @@ def build(tag, sha256, patches):
     return sandbox.object_id
 
 
-def card(gpu, bin_tag, run_tag, commit, timeout):
-    """Starts one card's session; returns the call id for `modal-poll`."""
+def card(gpu, bin_tag, run_tag, commit, timeout, modes="fast"):
+    """Starts one card's session; returns the call id for `modal-poll`.
+    One at a time: start a card only after the previous card's app has
+    stopped (`modal app list`), per the brief."""
     assert gpu in ("L4", "A100", "A100-80GB", "H100")
     assert timeout <= 600
     app = modal.App(f"gpu6-{gpu.lower()}")
@@ -48,7 +50,7 @@ def card(gpu, bin_tag, run_tag, commit, timeout):
     )
     def session():
         import subprocess
-        subprocess.run(["bash", "/vol/scripts/card.sh", bin_tag, run_tag, commit], check=False)
+        subprocess.run(["bash", "/vol/scripts/card.sh", bin_tag, run_tag, commit, "calibrate", modes], check=False)
 
     with app.run(detach=True):
         call = session.spawn()
