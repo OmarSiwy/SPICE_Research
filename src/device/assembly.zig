@@ -684,7 +684,7 @@ fn evaluateLibrary(kind: device.Kind, mode: Mode, batch: Batch, offsets: Offsets
         .evaluate = .{ .call = if (mode == .linearize) entries.linearize else entries.residual, .inputs = columns.evaluation(), .outputs = columns.outputs() },
         .card = batch.card.ptr,
         .count = @as(usize, offsets.instance_count) * stage.lane_count,
-    });
+    }, record.linearize_count);
 }
 
 /// `evaluateLibrary` in `linearize` for a Newton iteration of a model that
@@ -706,7 +706,7 @@ fn linearizeLibrary(kind: device.Kind, batch: Batch, offsets: Offsets, layout: L
         .shift = .{ .record = record, .iterate = columns.iterate(), .point = columns.evaluation(), .cells = columns.outputs() },
         .card = batch.card.ptr,
         .count = @as(usize, offsets.instance_count) * stage.lane_count,
-    });
+    }, record.linearize_count);
 }
 
 /// Gathers the unknowns of one stateful production batch and runs its
@@ -723,5 +723,5 @@ fn acceptLibrary(kind: device.Kind, batch: Batch, offsets: Offsets, layout: Layo
         .evaluate = .{ .call = device.entriesOf(kind).accept, .inputs = columns.evaluation(), .outputs = columns.outputs() },
         .card = batch.card.ptr,
         .count = @as(usize, offsets.instance_count) * stage.lane_count,
-    });
+    }, record.linearize_count);
 }

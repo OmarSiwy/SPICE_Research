@@ -13,7 +13,8 @@
 //! - `pub const Call = struct`: one library entry and its columns.
 //! - `pub const Shift = struct`: the carry of a limited batch's `f` back to the iterate.
 //! - `pub const Run = struct`: what one batch runs per chunk.
-//! - `pub fn run(pool: *exec.Pool, batch: Run) void`
+//! - `pub fn run(pool: *exec.Pool, batch: Run, outputs: u32) void`
+//! - `pub fn elementsPerChunk(outputs: u32) usize`: a library chunk's elements.
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -40,15 +41,20 @@ pub const Run = struct {
 };
 
 /// Runs `batch` across `pool`, one library call per step and chunk of
-/// `exec.chunk_len` elements, and returns when every output is written.
-/// Allocates nothing.
-pub fn run(pool: *exec.Pool, batch: Run) void {
-    const chunk_count = @divCeil(batch.count, exec.chunk_len);
+/// `elementsPerChunk(outputs)` elements, and returns when every output is
+/// written. Every element is computed alone, so the chunk length moves no
+/// byte. Allocates nothing.
+pub fn run(pool: *exec.Pool, batch: Run, outputs: u32) void {
+    const per_chunk = elementsPerChunk(outputs);
+    const chunk_count = @divCeil(batch.count, per_chunk);
     assert(chunk_count <= std.math.maxInt(u32));
-    pool.run(@intCast(chunk_count), &batch, struct {
-        fn chunk(shared: *const Run, index: u32, _: u32) void {
-            const first = @as(usize, index) * exec.chunk_len;
-            const end = @min(shared.count, first + exec.chunk_len);
+    const Context = struct { batch: *const Run, per_chunk: usize };
+    const context: Context = .{ .batch = &batch, .per_chunk = per_chunk };
+    pool.run(@intCast(chunk_count), &context, struct {
+        fn chunk(chunked: *const Context, index: u32, _: u32) void {
+            const shared = chunked.batch;
+            const first = @as(usize, index) * chunked.per_chunk;
+            const end = @min(shared.count, first + chunked.per_chunk);
             assert(first < end);
             if (shared.limit) |limit| limit.call(&.{ .inputs = limit.inputs, .outputs = limit.outputs, .card = shared.card, .first = first, .end = end });
             const evaluate = shared.evaluate;
@@ -56,6 +62,18 @@ pub fn run(pool: *exec.Pool, batch: Run) void {
             if (shared.shift) |carry| shift(carry, first, end);
         }
     }.chunk);
+}
+
+/// Elements of one library chunk for a model writing `outputs` staged
+/// values per element: about 8,192 outputs a chunk, so that a BSIM4 chunk
+/// (142 outputs, about 0.9 us an element) is 57 elements, some 50 us of
+/// work against the 20 us a sleeping worker takes to wake on this host
+/// (research/bottlenecks/logs/pool_bench_idle.tsv); `exec.chunk_len` at most.
+pub fn elementsPerChunk(outputs: u32) usize {
+    assert(outputs >= 1);
+    const per_chunk = @max(1, 8192 / outputs);
+    assert(per_chunk <= exec.chunk_len);
+    return per_chunk;
 }
 
 // ---- private ----
