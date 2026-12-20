@@ -120,12 +120,14 @@ pub fn factor(gpa: Allocator, ordered: *const Symbolic, values: anytype, lane: u
     assert(lengthOf(values) == ordered.step_of_slot.len * lane_count);
 
     // The row each column wants and its inverse; the pattern's rows, from each slot's step.
-    const scratch = try gpa.alloc(u32, 3 * @as(usize, n) + ordered.step_of_slot.len);
+    const scratch = try gpa.alloc(u32, 4 * @as(usize, n) + ordered.step_of_slot.len);
     defer gpa.free(scratch);
     const row_wanted_by = scratch[0..n];
     const column_wanting = scratch[n .. 2 * n];
     const row_of_step = scratch[2 * n .. 3 * n];
-    const rows = scratch[3 * n ..];
+    // The row each step of this factor pivoted on.
+    const pivot_row = scratch[3 * n .. 4 * n];
+    const rows = scratch[4 * n ..];
     for (ordered.step_of_row, 0..) |step, row| {
         row_wanted_by[ordered.column_of_step[step]] = @intCast(row);
         column_wanting[row] = ordered.column_of_step[step];
@@ -171,16 +173,14 @@ pub fn factor(gpa: Allocator, ordered: *const Symbolic, values: anytype, lane: u
             largest_input = @max(largest_input, E.magnitude(value));
             E.store(work, rows[slot], value);
         }
-        // The triangular solve, in reverse finish order: each U entry final
+        // The triangular solve, by ascending step: each U entry final
         // before the L column it names is subtracted.
-        var at = reached.len;
-        while (at > 0) {
-            at -= 1;
-            const row = reached[at];
-            const earlier = step_of_row[row];
-            if (earlier >= step) continue;
+        const upper_first = walk.upper_steps.items.len;
+        for (reached) |row| if (step_of_row[row] < step) walk.upper_steps.appendAssumeCapacity(step_of_row[row]);
+        std.mem.sortUnstable(u32, walk.upper_steps.items[upper_first..], {}, std.sort.asc(u32));
+        for (walk.upper_steps.items[upper_first..]) |earlier| {
+            const row = pivot_row[earlier];
             const x = E.load(work, row);
-            walk.upper_steps.appendAssumeCapacity(earlier);
             upper.appendAssumeCapacity(x);
             largest_factor = @max(largest_factor, E.magnitude(x));
             const lower_rows = walk.lower_rows.items[walk.lower_starts[earlier]..walk.lower_starts[earlier + 1]];
@@ -215,6 +215,7 @@ pub fn factor(gpa: Allocator, ordered: *const Symbolic, values: anytype, lane: u
         const pivot = E.load(work, chosen);
         E.store(diagonal, step, pivot);
         step_of_row[chosen] = step;
+        pivot_row[step] = chosen;
         const pivot_magnitude = E.magnitude(pivot);
         largest_factor = @max(largest_factor, pivot_magnitude);
         largest_pivot = @max(largest_pivot, pivot_magnitude);
@@ -234,12 +235,17 @@ pub fn factor(gpa: Allocator, ordered: *const Symbolic, values: anytype, lane: u
     }
     if (not_finite != 0) return error.Singular;
 
-    const lower_values = try lower.toOwned(gpa);
+    // L goes into the order `finish` sorts its rows in.
+    const lower_count = walk.lower_rows.items.len;
+    const lower_values = try element.allocate(gpa, kind, lower_count);
     errdefer element.free(gpa, lower_values);
+    const lower_order = try gpa.alloc(u32, lower_count);
+    defer gpa.free(lower_order);
     const upper_values = try upper.toOwned(gpa);
     errdefer element.free(gpa, upper_values);
     // Last: `finish` takes the step tables, so nothing may fail after it.
-    const structure = try walk.finish(gpa, column_starts, rows, column_of_step, step_of_row);
+    const structure = try walk.finish(gpa, column_starts, rows, column_of_step, step_of_row, lower_order);
+    for (lower_order, 0..) |from, entry| E.store(lower_values, entry, E.load(lower.view(), from));
     assert(lengthOf(lower_values) == structure.lower_steps.len);
     assert(lengthOf(upper_values) == structure.upper_steps.len);
     return .{

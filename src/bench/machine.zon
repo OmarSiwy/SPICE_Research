@@ -12,6 +12,15 @@
         .factor = .{
             // "Host LU runs 0.4-0.8 ns per multiply-add".
             .nanoseconds_per_pair = .{ .value = 0.4, .evidence = .espice_measured },
+            // The solve forms against replay on this host (one thread, one
+            // factor shared by 1, 4, 16 and 64 right-hand sides at full lane
+            // width; docs/BENCH.md section 15): inverse products beat replay on
+            // the thin ring under nested dissection at 64, 1.12x with their
+            // inversion, and lose at 16 (0.92x). Inverted blocks never beat it,
+            // and on thick factors nothing does: no rows.
+            .solve_forms = .{
+                .{ .form = .inverse_products, .thick = false, .right_hand_sides_min = 64, .gain = 1.12, .evidence = .measured },
+            },
         },
     },
 }

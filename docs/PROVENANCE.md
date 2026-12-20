@@ -207,7 +207,7 @@ the reference laptop, 0.4 ns per multiply-add).
 | `src/events/locate.zig` | round 2 B5 ("Events on the dense output"); build brief decision 6.12 | the decision; the root finder (turning points, then bisection to an ulp) is new |
 | `src/events/state.zig` | VerA 0.23.0 `lib/contract.zig` (`updateState`, `stateCtl`) through build brief 4.4; docs/DEVICE_INTERFACE.md section 6 and V10 | the protocol as plain planes |
 | `tests/known_gaps.zig` | ESpice `main` 9578555, `AGENTS.md`, "Testing" (`KNOWN GAP` markers, XFAIL and XPASS, name lists) | the rule, as one table of checks |
-| `tests/known_gaps/fill_pairs.py` | written here | the elimination-game oracle of the fill counter |
+| `tests/fixtures/fill_pairs.py` (was `tests/known_gaps/fill_pairs.py`) | written here | the elimination-game oracle of the fill counter |
 
 Nothing was copied byte for byte in this part.
 
@@ -265,3 +265,12 @@ its argument rests on the fresh factor ported from ESpice `lu_factor.zig`
 | `tests/cards/psp103*.{sp,zon}` | PSP 103.8.2's own defaults (`models/psp103.va`) | no PSP103 deck of a real process is in the workspace |
 | `tests/fixtures/models.zon`, `tests/fixtures/models/*.sp` | ngspice 45.2 (the round-4 source tree, rebuilt here with `--enable-osdi`, otherwise the round-4 configure line) loading `vera --emit-osdi` libraries of `models/bsim4va.va` and `models/psp103.va`, and ngspice's own BSIM4 | written by `tests/fixtures/models/generate.py`, which records ngspice's and VerA's versions and the sources' sha256 |
 
+
+The depth builder (plan phase 4a): ordering, supernodes, solve forms and the factor cache.
+
+| Here | From | How |
+|---|---|---|
+| `src/solver/linear/sparse_lu/nested_dissection/root.zig`, `bisect.zig` | ESpice `development` a5364cd, `src/solver/nd.zig` (the recursion over components, the dense rows last, leaves by minimum degree, the separator ordered last); Karypis and Kumar, SIAM J. Sci. Comput. 20(1), 1998 (multilevel bisection: heavy-edge matching, greedy graph growing, Fiduccia-Mattheyses refinement); Pothen and Fan 1990 (a vertex separator from the lighter side of an edge cut) | ported: `nd.zig`'s level-structure bisection was replaced by the multilevel scheme after it measured 5.7x minimum degree's pairs on the thick array (DECISIONS K14) |
+| `src/solver/linear/sparse_lu/front.zig`, `replay.zig` (`refactorSupernodes`, `solveSupernodes`) | ESpice `main` 9578555, `src/solver/lu_panel.zig` (`panelRun`, `panelRows`: a run subtracts per row in step order, bitwise the column loop) | ported: the run and its row order; the chunks of 16 steps and the four-row vector of one lane are new |
+| `src/solver/linear/sparse_lu/schedule.zig`, `solve_forms.zig` | Alvarado and Schreiber, SIAM J. Sci. Comput. 14(2), 1993 (the no-fill partition of a triangular factor and its greedy rule); research F1, X1 and G1 (build brief 2.5, "Depth": inverted pivot blocks, levels counted by supernode, the width cap of 64) | written from the papers and the brief |
+| `tests/fixtures/gpio_control_block.pattern` | round 4 `bigdesigns`, `/home/claude/work/r4/bigdesigns/ckt_gpio_control_block.pkl`: the element list of caravel's `gpio_control_block` (efabless caravel and the SkyWater sky130 PDK, both Apache-2.0) | the matrix pattern only (no values, no names), written by `tests/fixtures/real_pattern.py` |

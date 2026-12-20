@@ -353,8 +353,18 @@ grounded source's branch), then minimum degree on the matched pattern
 (`minimum_degree.zig`, ported AMD); the structure of L and U under that
 sequence by the Gilbert-Peierls reach, the level sets, and the counts the
 planner prices (`Counts`: nnz(L+U), F, depth, widest front, the pairs in
-fronts of 256 and more). `Ordering` is the seam of registered item 1:
-nested dissection is one more tag and one more arm of `Symbolic.init`.
+fronts of 256 and more, the fundamental supernodes and the widest).
+`Ordering` is registered item 1's choice: `nested_dissection`
+(`nested_dissection/`: multilevel bisection by heavy-edge matching, greedy
+growing and Fiduccia-Mattheyses refinement into vertex separators, leaves of
+at most 128 by minimum degree, DECISIONS K14) or `minimum_degree`. Every
+stored L and U column ascends by pivot step, so a fundamental supernode's
+columns are a dense triangle over shared rows and the supernodal path
+(`refactorSupernodes`, `solveSupernodes`, the dense-front kernel
+`front.zig`) subtracts into each entry in the column walk's order: the same
+bits (K11). The host runs it where a supernode is at least
+`front.wide_supernode` (16) steps wide, the column walk in step order
+elsewhere (K12).
 Numeric (`Numeric`, per lane batch): each lane's first `factor` is a fresh
 Gilbert-Peierls factor with threshold partial pivoting (`pivot.zig`;
 `pivrel`, `pivtol`, the preferred row kept while it passes, ESpice's
@@ -374,7 +384,25 @@ layout); the replay, the pivoted factor and both solves are generic over
 the element (`element.zig`), the pivot magnitude `|re| + |im|`.
 `solveTransposed` solves `A^T x = b` (the plain transpose) on the same
 planes, the dot-product form, no new tables. Sparse LU provides R5 and R6;
-the GPU entries are real only.
+the GPU entries are real only. The bodies are generic over the float too:
+an f32 factor through the same path is the front kernel's `single`
+implementation, for factors used only as preconditioners (K18).
+
+Solve forms (`solve_forms.zig`, `schedule.zig`, DECISIONS K16): replay is
+the reference; inverted blocks (pivot blocks of relaxed supernodes, at most
+`block_width_cap` = 64 wide, their triangles inverted dense, taken level by
+level, each block gathering its rows by a pull) and inverse products (the
+partitioned inverse, greedy no-fill factors in step order) are rounding
+class, within 2^-30 of replay on the tests' matrices. Each body takes the
+factor's ownership: per lane (the batch layout) or one factor shared by
+every lane, each lane a right-hand side. The planner chooses a form from the
+host's measured rows (`machine.SolveFormRow`) or the card's count; the spine
+runs replay only and refuses another form as not built (request 36).
+
+Factor cache (`cache.zig`, K15): an exact factor is keyed by topology epoch,
+block and each lane's step weight; the transient refactors a block with no
+device only when the key moves. A preconditioner factor carries its
+precision and its condition test (`cache.Preconditioner`).
 
 **Dense LU** (`dense_lu.zig`, rounding): partial pivoting per lane, a pin
 for systems of at most 65,535 unknowns (`unknowns_max`; `place` refuses it
@@ -917,7 +945,7 @@ the same `commit_snapshot` stage when a model declares it (T16).
 
 | # | Registered item | File | Class | Body |
 |---|---|---|---|---|
-| 1 | Nested dissection | `src/solver/linear/nested_dissection.zig` | exact | known gap |
+| 1 | Nested dissection | `src/solver/linear/sparse_lu/nested_dissection/` | exact | real; proven by default; the spine builds it for thick blocks of sessions that refactor many times, or when pinned (DECISIONS K14) |
 | 2 | B5 step machine | `src/solver/integrate/step_machine.zig` | mode | real (DECISIONS T10, T11) |
 | 3 | A6 adjoint sampled noise | `src/solver/integrate/adjoint_noise.zig` | analysis | real under backward Euler, no events, on a recorded store; the transient records none yet (DECISIONS SS11, request 32) |
 | 4 | B4 multilevel Monte Carlo | `src/estimate/multilevel.zig` | estimator | real; shared factor requested (request 19) |

@@ -34,6 +34,8 @@ const Gap = struct {
     name: []const u8,
     /// The registered item it belongs to, or null for a piece of the incumbent.
     item: ?plan.Item,
+    /// What it belongs to when it is neither: a hook the brief names outside the registered items.
+    hook: ?[]const u8 = null,
     /// The file that will hold the body.
     body: []const u8,
     /// What to adapt: an ESpice file at its branch and commit, or a research script.
@@ -48,10 +50,10 @@ const Gap = struct {
 /// row fails the run, and so does a row whose check stops failing.
 const gaps = [_]Gap{
     .{ .name = "bsim4_resistance_modes", .item = null, .body = "`src/device/vera_map.zig` or `src/analysis/op.zig`", .source = "ngspice 45.2 through OSDI (plain Newton; its cold start, `MODEINITJCT`, is one candidate)", .expected = error.LaneFailed, .check = models.resistanceModes },
-    .{ .name = "nested_dissection", .item = .nested_dissection, .body = "`src/solver/linear/nested_dissection.zig`", .source = "ESpice `development` `src/solver/nd.zig` (a5364cd)", .expected = error.NotBuilt, .check = linear.nestedDissection },
     .{ .name = "torn_krylov", .item = .torn_krylov, .body = "`src/solver/linear/torn_krylov.zig`", .source = "ESpice `main` `src/solver/gmres.zig`, `bbd.zig` (9578555); round 4 `bigdesigns/run_design.py`", .expected = error.NotBuilt, .check = linear.tornKrylov },
     .{ .name = "bit_equal_bypass", .item = .bit_equal_bypass, .body = "`src/solver/nonlinear/bypass.zig`", .source = "round 3 `prelayout/p1_dedup.py`", .expected = error.NotBuilt, .check = operating_point.bitEqualBypass },
     .{ .name = "wave_order_start", .item = .wave_order_start, .body = "`src/solver/nonlinear/wave_order.zig`", .source = "round 3 `prelayout/p3_op.py`", .expected = error.NotBuilt, .check = operating_point.waveOrderStart },
+    .{ .name = "exact_product_front", .item = null, .hook = "none: B3, a hook for FP64-poor cards", .body = "`src/solver/linear/sparse_lu/front.zig` (`exactProduct`)", .source = "Ozaki, Ogita, Oishi and Rump, Numer. Algorithms 59, 2012 (error-free splitting); round 4 brief 2.5, \"Narrow precision\"", .expected = error.NotBuilt, .check = linear.exactProductFront },
     .{ .name = "warped_envelope", .item = .warped_envelope, .body = "`src/solver/integrate/warped_envelope.zig`", .source = "round 3 `timescales/s2_envelope.py`", .expected = error.NotBuilt, .check = time.warpedEnvelope },
 };
 
@@ -100,7 +102,7 @@ fn render(writer: *std.Io.Writer) !void {
         if (gap.item) |item| {
             try writer.print("{d}, `{s}`", .{ @backingInt(item) + 1, @tagName(item) });
         } else {
-            try writer.writeAll("the incumbent's");
+            try writer.writeAll(gap.hook orelse "the incumbent's");
         }
         try writer.print(" | {s} | {s} | `{s}` |\n", .{ gap.body, gap.source, @errorName(gap.expected) });
     }

@@ -149,6 +149,43 @@ test "an RC driven by a ramp follows its closed form within its tolerance, tight
     }
 }
 
+test "a transient with no device refactors exactly when its step weight changes, one with a device every iteration" {
+    // Oracle: the loop's own record of the step weight changing, the attempts that
+    // restamped the companion (`Steps.restamps`), a comparison of other code; and its
+    // Newton iterations. The RC's matrix is `G + w C`: its factor stands within an attempt
+    // and across attempts of one step size (the step held at `step_max` once the ramp
+    // has passed), so it refactors once per restamp and far less often than it iterates.
+    // The tank's LRS coil is a device: its matrix moves with the iterate, so it
+    // refactors every iteration. Both results stay within the closed form's tolerance
+    // of the RC test above (not repeated here).
+    const gpa = testing.allocator;
+    var pool: exec.Pool = try .init(gpa, testing.io, 1);
+    defer pool.deinit(gpa);
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+
+    var rc = try rcCircuit(gpa, 1e3, 1e-9, 1e-6, 1e-8);
+    defer rc.deinit();
+    const linear = try runTransients(gpa, arena.allocator(), &pool, .{
+        .circuit = &rc,
+        .transients = &.{.{ .end = 20e-6, .print_step = 1e-7, .step_max = 2e-7 }},
+    });
+    try testing.expectEqual(sched.Status.complete, linear.statuses[0]);
+    const held = linear.steps[0];
+    try testing.expectEqual(held.restamps, held.factors);
+    try testing.expect(held.restamps >= 1);
+    try testing.expect(2 * held.factors < held.iterations);
+
+    var tank = try tankCircuit(gpa, 1e-6, 0.1, 1e-9);
+    defer tank.deinit();
+    const nonlinear = try runTransients(gpa, arena.allocator(), &pool, .{
+        .circuit = &tank,
+        .transients = &.{.{ .end = 1e-6, .print_step = 1e-9, .step_max = 5e-8, .start = .{ .initial = &.{ 1, 0 } } }},
+    });
+    try testing.expectEqual(sched.Status.complete, nonlinear.statuses[0]);
+    try testing.expectEqual(nonlinear.steps[0].iterations, nonlinear.steps[0].factors);
+}
+
 test "the shared example's first ten steps are the collection's hand-worked runs, for each method" {
     // Oracle: tests/fixtures/transient.zon, written by the collection's own
     // `models.tran` (BE, TR and Gear-2 at h = 2 us, the input ramping 1.0 to 1.1 V over
@@ -435,4 +472,3 @@ test "each lane of a transient sweep equals its run alone, and one worker equals
         }
     };
 }
-

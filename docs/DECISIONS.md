@@ -1981,3 +1981,139 @@ the tolerance is 6e-11, about ten times that (T13). Seen red: a
 production model's capacitance stamps entered unsigned fail it (and the
 BSIM4 transient deck of ML8).
 
+
+## Depth: ordering, supernodes, solve forms, the factor cache (plan phase 4a)
+
+**K11. Every stored L and U column ascends by pivot step, so the supernodal path is the column walk, bit for bit.**
+The symbolic step and the fresh pivoted factor sort each column by step
+(a counting sort, two linear passes; the fresh factor keeps the permutation
+for its L values). Then the column walk, a supernode's run through the
+dense-front kernel (`front.zig`: the triangle, then the rectangle row by
+row in step order, ported from ESpice's `lu_panel.zig`) and a fresh factor
+subtract into each entry in the same order, and the width-1 instantiation
+is the oracle of every wider one and of the supernodal one. Alternative:
+panels in their own order, rounding class, which would put the reference
+factor under a tolerance. Cost: the sort, about 1.5 us more per fresh
+factor of a 27-unknown ring (K21).
+
+**K12. The host replays by runs only where a supernode is at least 16 steps wide; elsewhere the column walk, in step order.**
+Measured on the bench host, one thread, against the column walk in step
+order: a widest supernode of 89 or 105 (the thick array) 1.5x at one lane
+and 1.08x at four, 27 (an SRAM of 32 by 48) 1.02x, 9 (16 by 24) 0.90x, and
+the rings 0.86 to 0.91x, where the kernel's staging costs more than the
+runs save. The column walk itself now goes step by step instead of level
+by level: the same bits (each column reads only earlier steps), and 3.3x
+faster on the thin ring of 73k unknowns, whose levels scatter its memory.
+Fundamental supernodes only: relaxed ones would put explicit zeros into
+the exact factor. They are amalgamated for the inverted-block solve form
+instead (K16), where a dense block costs nothing in exactness it has not
+already given up.
+
+**K13. A batch's first factors replay on trial on the symbolic step's own structure.**
+K10 left the planes' first structure to the first lane's fresh factor.
+Now the order's own structure is seated, borrowed, before any lane factors,
+and every lane replays on trial; a lane that passes has its own first factor
+(K10's argument), one that fails factors afresh, and when no lane passes the
+planes are freed and K2's path runs. On the dense thick case this saved the
+first factor's pivoting; on the DC sweeps whose Newton iterates later fail
+every lane's replay (64 fallbacks, as on `main`) it changes nothing.
+
+**K14. Nested dissection: multilevel bisection, proven by default, built where a thick block refactors many times, chosen by its counts.**
+ESpice's `nd.zig` bisects by level structures; ported as is it gave the
+thick array (SRAM 64 by 192) 5.7x minimum degree's pairs, its top
+separator 829 against an ideal near 128. The body now coarsens by
+heavy-edge matching (a shuffled fixed seed, coarse weight capped at 1.5
+shares), seeds the coarsest graph (at most 64) by greedy growing with
+edge-cut Fiduccia-Mattheyses (4 tries, 4 passes), takes the lighter
+boundary as a vertex separator and refines it per level by weighted node
+moves (4 passes, a stall of 64); components split first, dense rows last,
+leaves of at most 128 by minimum degree. Measured: top separator 131;
+pairs 1.1 to 1.3x minimum degree's on the thick array, 0.88x on a 192 by
+192 one, 0.95 to 1.0x on grids of 256; depth 524 to 615 against 1,691 on
+the thick array, 133 against 36,671 on the thin ring. On six real sky130
+blocks the ratio to our minimum degree (which matches the research's AMD
+within 2%) is 1.03 to 1.40; METIS reached 0.49 to 0.55 in the research, so
+this ordering is not METIS's and the gap is in the bisection's quality.
+The symbolic step under it costs about 3x minimum degree's (520 against
+170 ms on the thick array). Hence: `Contract.proven` holds it by default
+(its check passes for real); the spine builds it only for a thick block of
+a session that refactors many times (a transient, periodic or frequency
+family) or when the ordering is pinned; `place` takes it when its counts
+are lower on the objective that binds, pairs on the host and depth where
+the factor is pinned to a card (reason `incumbent_counts_lower` otherwise).
+Alternative: METIS itself, a C dependency the brief does not admit.
+
+**K15. The factor cache: an exact factor keyed by epoch, block and each lane's step weight; the transient refactors a device-free block only when the key moves.**
+A block whose values depend on nothing but `G + alpha C` needs no factor
+while no lane's `alpha` moves, compared bit for bit (`cache.zig`). The
+transient consults it only when the circuit has no device batch; one with a
+device refactors every iteration. `Steps` reports per lane the factors a
+row needed and the restamps of its companion. The key's epoch and block are
+0 today (one topology and one block per session; request 36). A
+preconditioner factor carries its float format and the test that admits
+it: its own condition estimate times that format's epsilon below one, the
+planner's guard (`place`) on measured pivots.
+
+**K16. Solve forms: built and measured, chosen from host rows; the spine runs replay only.**
+Inverted blocks cut the steps into pivot blocks (fundamental supernodes
+amalgamated while L joins them, the block at most 64 wide (G1) and its L
+triangle at least half full; wider supernodes cut at 64), invert both
+diagonal triangles dense, and take the blocks level by level, each block
+first gathering its rows' updates from earlier blocks by rows: a pull, so
+each sum has one order whatever the schedule. Inverse products are the
+partitioned inverse, greedy in step order (Alvarado and Schreiber's no-fill
+rule, checked column by column and covered by the nearest column where
+the factor is already closed). Both are rounding class: within 2^-30 of
+replay on the tests' matrices. Each body takes a factor per lane or one
+factor shared by every lane. Measured on the bench host, one thread
+(docs/BENCH.md section 15): levels per sweep fall from 1,691 steps to 301
+blocks (thick, minimum degree) and from 133 to 35 (thin, nested
+dissection); on this CPU inverted blocks never beat replay once their
+inversion is paid, inverse products do only on the thin ring from 64
+right-hand sides sharing a factor (1.12x), and nothing beats replay on a
+thick factor. Sharing one factor among 64 right-hand sides ran 7 to 15x
+faster than the same factor copied per lane. So the bench's machine file
+gains one host row, `place` chooses on the host from such rows by the
+factor's thickness and the right-hand sides one lane's factor serves (its
+own and one per sensitivity parameter), and a card keeps its count rule.
+The spine runs replay only and refuses another form as not built, as it
+did; wiring the forms into the factor calls is request 36.
+
+**K17. The partitioned inverse in step order has more factors than the factor has levels.**
+Greedy in the order the symbolic step fixed, the thick array's L splits
+into 12,868 factors (minimum degree; depth 1,691) and the thin ring's under
+nested dissection into 59,448 (depth 133): consecutive steps of different
+subtrees rarely close. Alvarado and Schreiber reorder within the
+topological order to minimise the count; not built. As it stands the form
+pays on the host only through its reciprocal multiply, not its depth.
+
+**K18. Single precision: the replay bodies are generic over the float; no f32 factor runs in the spine yet.**
+`refactorSupernodes` and `solveSupernodes` compile for `Lanes(f32, W)` on
+f32 planes (the bit tricks of the estimates take the float's width); the
+factor is the double one within 2^-12 on the tests' matrices and its
+width-1 instantiation is its oracle. Only a preconditioner may hold it
+(`front.Kernel.single`, precision role `preconditioner`); the first one
+arrives with the torn-Krylov solver (registered item 5, the next builder).
+
+**K19. The exact-product front kernel is a named known gap.**
+B3 is a hook for FP64-poor cards; `front.exactProduct` fails with
+`NotBuilt`, and `exact_product_front` checks it against products formed
+exactly and summed once in f128. `tests/known_gaps.zig` gained a `hook`
+field so a gap that is neither a registered item nor the incumbent's says so.
+
+**K20. Edits outside `src/solver/linear/`.**
+`src/analysis/tran.zig` (the factor cache: two counters and one condition,
+within its 500 code lines), `src/registry/analysis.zig` (`Steps.factors`,
+`Steps.restamps`), `src/small_signal/order.zig` (the seat's structure),
+`src/run/root.zig` and `src/run/features.zig` (nested dissection built,
+priced and chosen per batch), `src/plan/` (the features, the host rows and
+both choices), `src/bench/machine.zon` (one measured row), and
+`tests/fixtures/gpio_control_block.pattern`, one real block's pattern (from
+caravel and the sky130 PDK, both Apache-2.0; no values, no names).
+
+**K21. What the depth work costs where it does not help.**
+Fresh factors are dearer (K11), which shows where every lane falls back:
+the DC sweeps and the ensemble take 0.73 to 0.79x of `main`'s factor time
+(0.1 to 1.8 ms). The symbolic step adds the sort and the supernode tables
+(thick: 144 to 166 ms). Alternative: sort only the columns a supernode
+test reads; not done, since the order also serves the solve forms.
