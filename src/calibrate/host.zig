@@ -86,7 +86,7 @@ pub fn passTime(gpa: Allocator, io: std.Io, kind: device.Kind, count: u32, pool:
     defer circuit.deinit();
     var layout: assembly.Layout = try .init(gpa, &circuit);
     defer layout.deinit(gpa);
-    var stage: assembly.Stage = try .init(gpa, &circuit, layout, 1);
+    var stage: assembly.Stage = try .init(gpa, &circuit, layout, 1, .none);
     defer stage.deinit(gpa);
     const x = try problems.unknownPlane(gpa, layout.entry_count, 0x0e1a + count);
     defer gpa.free(x);
