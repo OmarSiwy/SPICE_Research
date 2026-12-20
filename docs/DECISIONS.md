@@ -2117,3 +2117,94 @@ the DC sweeps and the ensemble take 0.73 to 0.79x of `main`'s factor time
 (0.1 to 1.8 ms). The symbolic step adds the sort and the supernode tables
 (thick: 144 to 166 ms). Alternative: sort only the columns a supernode
 test reads; not done, since the order also serves the solve forms.
+
+## Torn: circuit classes, N2, the solve forms in the spine (plan phase 4b)
+
+**TK1. A mesh block is a supplied component of the linear network, taps included; capacitors join nothing.**
+The task brief says "connected components of linear-only unknowns joined by
+resistors and capacitors". Taken literally it tears nothing useful: every
+point of a supply mesh with a cell on it is a device terminal (not
+linear-only), so the mesh splits at every tap, and a tap left in the cell
+block is tied to its neighbours by the mesh's own conductance through the
+dropped block, one slow Krylov mode per tap. A coupling capacitor that
+joined would pull each signal wire, with its driver's strong coupling, into
+the torn block. Chosen (round 4's rule, `bigdesigns/lib.py`): the
+components of the resistors and voltage sources (a source joins its
+terminals and its branch), device terminals on them included, that hold a
+supply (a constant source or a resistor to ground) and at least
+`plan.mesh_block_unknowns_min` (64, one pivot block's width) unknowns.
+Alternative: the brief's wording, logged here as the difference.
+
+**TK2. N2's preconditioner is block lower triangular, cells first; lumping is a pattern operation.**
+`M = [A_LL~ 0; A_GL P_GG]` as in round 4: the cell block `A_LL~` leaves out
+every slot that holds coupling capacitors and nothing else (a pair joined
+by no resistor, source or device instance; `tear.lumpedSlots`), which is
+exactly lumping each capacitor to ground at both ends, since its diagonals
+stay. A pair that a device or resistor also joins keeps its slot whole.
+The entries of cell rows in mesh columns are dropped.
+
+**TK3. The mesh factor reads the step-size plane, row-scaled, in the plan's float, refreshed when a lane's weight moves.**
+`P_GG` is the mesh rows and columns of `J_step` (linear elements and
+constant devices at the lane's weight; at an operating point `G_step`), so
+it moves only with the weight and the factor cache (block 1) refreshes it
+then (round 4: a mesh factor refreshed per step size, 0.15% of a full
+factor). Rows are scaled by their largest magnitude before the factor; the
+replay's pivot ratio of the scaled rows is the scaled-condition estimate
+the guard reads (decision 6.12: `estimate * epsilon(T) < 1`). One factor
+serves the batch when every lane's values are equal bit for bit.
+
+**TK4. The stop test: each row within `reltol` of its right-hand side plus its unit's floor, as one 2-norm.**
+Row `i`'s tolerance is `reltol |b_i| + abstol` on a current row (a node's
+KCL) and `+ vntol` on a voltage row (a branch); GMRES runs on the rows
+scaled by those tolerances and stops at a norm of 1, which holds every row
+to its own. Nothing of the core's own (decision 6.1). It is a residual
+test (inexact Newton with forcing term `reltol`), so a solution moves by up
+to `A^-1` times those tolerances (the unit test's bound); Newton's
+unchanged acceptance test then decides the point. A lane is accepted only
+on the residual recomputed from the exact Jacobian; every other lane is
+solved directly on its own one-lane factor of the incumbent's symbolic
+step, taken at its first fallback, so a lane's bytes stay its own.
+Alternative: a test on the preconditioned residual in solution units.
+
+**TK5. The Krylov bound is the 2g + 4 rule's.**
+`iterationsMax`: half of refactor pairs over nnz(L+U) less 4, within 1 and
+45 (round 4's budget of 2 x 45 vectors). Past it N2 cannot pay, so it
+falls back. On thin factors that bound is 1, which is why the thin BSIM4
+chain falls back on 19 of 144 solves (BENCH section 16).
+
+**TK6. N2 is proven by default.**
+Its check (the old gap check, now `torn_krylov/tests.zig`) and the suite
+(`tests/torn.zig`) pass for real, and the kill test shows a gain in time
+on mesh structure, so `Contract.proven` holds it beside nested
+dissection. It is still chosen automatically only where the features
+admit it, which needs a known g (TK8).
+
+**TK7. The solve forms in the spine (request 36).**
+`direct.Sparse` carries the plan's form and its schedule; `direct.factor`
+inverts after each factor for the lanes on the planes when the planes hold
+the schedule's structure, else replays; `sparse_lu.solveApplied` (one
+argument more through `solveWith`) applies it, a lane on its own factor by
+replay. The schedules are built when the session pins a form. The
+planner's own choice is not reached in a session (request 36, open part).
+
+**TK8. g and the scaled condition are not measured before planning.**
+`place` is pure and runs before the batch solves, so the spine leaves
+`krylov_iterations` and `scaled_condition` null and builds N2's tearing only
+where the session pins it; the float of the mesh factor is the pin or
+`double`. The runtime guard per lane still refuses a factor past the bound.
+Alternative: a deterministic trial solve at the symbolic step (one factor
+and one GMRES solve), which the planner's purity allows since it measures
+the problem, not the machine; not built.
+
+**TK9. Edits outside the owned files.**
+`src/solver/linear/direct.zig` (N2 and the sparse form as members; `Values`;
+`solve` takes `gpa` and can fail), `sparse_lu/root.zig` (`Applied`,
+`Inverse`, `invert`, `solveApplied`, and `solveWith`'s `applied`),
+`src/run/root.zig` (the tearing and schedules; `unbuilt` no longer refuses
+N2 or a form; `Report.krylov`), `src/operating_point.zig`, `analysis/op.zig`,
+`tran.zig` (the new factor and solve calls, N2's totals), `ac.zig`,
+`noise.zig`, `sens.zig`, `sp.zig`, `tf.zig` (`linear.sparse_lu.symbolic`),
+`src/registry/analysis.zig` (`Outcome.krylov`), `src/plan/` (the mesh
+threshold, N2 proven), `src/bench/` (`cmosGrid`, the N2 line), `tools/bench.zig`
+(pins on the command line), `tests/continuation.zig`, `slice.zig`,
+`known_gaps*` and `placement/cases.zig` (the new interfaces; the gap row gone).

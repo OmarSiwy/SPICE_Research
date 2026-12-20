@@ -50,7 +50,7 @@ cases.
 
 | Module | Root | May import | Owns | Status |
 |---|---|---|---|---|
-| `core` | `src/core/root.zig` | std | handles, tables, the pattern and slot map, the lane family, accuracy, precision roles, requirement codes, lever classes, query rows; the result boundary | real |
+| `core` | `src/core/root.zig` | std | handles, tables, the pattern and slot map, the lane family, accuracy, precision roles, requirement codes, lever classes, query rows, the classes of a circuit as index sets (mesh blocks, strongly connected components; `classes.zig`); the result boundary | real |
 | `probe` | `src/probe/root.zig` | `core` | the region enum, the ledger, the scope | real |
 | `exec` | `src/exec/root.zig` | `core`, `gompute` | backends, the thread pool, the kernel run, typed launches, device columns, the device vocabulary, `math` | real (GPU run path compiled, never run on a card) |
 | `vera_abi` | `src/vera/abi.zig` | std | the C ABI between the model library and the core: the layout record, the chunk, `Entries` (the one description every symbol is generated from), `symbol`, `externs` (DECISIONS ML2) | real |
@@ -807,9 +807,10 @@ rows and a batched refactor of max(single call, lanes x F x pair-lane
 price), against the host with every core on one lane. The factor of one
 circuit moves by rent or buy: after the rent paid on the host reaches the
 margin times the price of moving (the table build, and the driver start
-while the driver is down). Replay is the solve form on the host; on a card a
-level schedule over inverted blocks takes over from a measured
-right-hand-side count when the contract allows rounding. The preconditioner
+while the driver is down). Replay is the solve form on the host unless a
+measured row says otherwise; on a card a level schedule over inverted
+blocks takes over from a measured right-hand-side count when the contract
+allows rounding. The spine runs whichever form the plan names (request 36). The preconditioner
 is single precision only under the torn solver and only when the scaled
 condition number times `f32` epsilon is below 1. Threads come from the
 scaling rows, the lane width from the measured width of the kernel that
@@ -876,7 +877,8 @@ const report = try run.run(gpa, arena, io, &pool, &ledger, .{
 | Seam | Axis | Second case today | Rung |
 |---|---|---|---|
 | analysis of a batch | which analysis a row asks for | the fixture registries (one real analysis) | generated enum, `inline else` once per batch |
-| linear solver | which member of the linear purpose runs | sparse LU (default), dense LU (pin); torn Krylov refused as not built | closed enum `plan.Linear` mapped to `direct.Kind`, one switch per call in `direct` |
+| linear solver | which member of the linear purpose runs | sparse LU (default), dense LU (pin), the torn-Krylov solver (pin, or the planner where g is known; its tearing is built when the session pins it) | closed enum `plan.Linear` mapped to `direct.Kind`, one switch per call in `direct` |
+| solve form | how the sparse factor's L and U are applied | replay (default), inverted blocks and inverse products (rounding class; their schedules are built when the session pins a form) | `direct.Sparse.form`, `sparse_lu.Applied`, one switch per lane group in `solveWith` |
 | technique | which formulation | one registered (`plan.Technique`) | comptime parameter of `op.run`, `Batch(T)` |
 | limiting | whether a model declares `limit` | EM1 (`DEVpnjlim`) and SQL (`DEVfetlim`, `DEVlimvds`) do, the other three do not | comptime `contract.declares`, per batch |
 | ladder rung | which solve a lane runs next | plain Newton, gmin stepping (dynamic, fixed), source stepping (Gillespie, fixed) | closed enum `Phase` with an exhaustive switch, per lane at a solve's end |
@@ -949,7 +951,7 @@ the same `commit_snapshot` stage when a model declares it (T16).
 | 2 | B5 step machine | `src/solver/integrate/step_machine.zig` | mode | real (DECISIONS T10, T11) |
 | 3 | A6 adjoint sampled noise | `src/solver/integrate/adjoint_noise.zig` | analysis | real under backward Euler, no events, on a recorded store; the transient records none yet (DECISIONS SS11, request 32) |
 | 4 | B4 multilevel Monte Carlo | `src/estimate/multilevel.zig` | estimator | real; shared factor requested (request 19) |
-| 5 | N2 torn Krylov | `src/solver/linear/torn_krylov.zig` | tolerance | known gap |
+| 5 | N2 torn Krylov | `src/solver/linear/torn_krylov/` (and `gmres.zig`) | tolerance | real; proven by default; runs where the session pins it, since g is not measured per circuit (DECISIONS TK1 to TK9, BENCH section 16) |
 | 6 | P1 and P2 bypass | `src/solver/nonlinear/bypass.zig` | exact | known gap |
 | 7 | P4 wave-order start | `src/solver/nonlinear/wave_order.zig` | mode | known gap |
 | 8 | S4 warped envelope | `src/solver/integrate/warped_envelope.zig` | analysis | known gap |

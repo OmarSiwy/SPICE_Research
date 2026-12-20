@@ -1098,3 +1098,57 @@ columns and 0.434 by runs (1.52x; 1.08x at four lanes); the SRAM of 32 by
 48 at four lanes 0.259 and 0.254; 16 by 24 at four lanes 0.313 and 0.349;
 the 333-stage ring 5.14 and 5.96. The column walk in step order against
 level order on the thin ring of 73k unknowns: 0.7 ms against 2.3 ms.
+
+## 16. N2's kill test: a gain in time against the direct solve
+
+Same host, 2026-12-20, `zig build bench -Dprobe -- <case> workers=1` with
+`ordering=nested_dissection` for the direct solve under nested dissection
+and `linear=torn_krylov preconditioner=single` for N2, one case per run
+(request 37), medians of 5, ms. Direct is sparse LU with replay under
+minimum degree (MD) or nested dissection (ND); N2 falls back on MD's
+factor. "Pairs" are multiply-adds: the factor region's items, and for N2's
+solves its own count (`Report.krylov`: operator, both preconditioner
+solves, the bridge, orthogonalisation, the recomputed residual, and the
+fallbacks' factors and solves). The BSIM4 grid (`postlayout_bsim4_mesh_dc`,
+new) is 24 rows of 24 BSIM4 inverters on two RC supply meshes with
+coupling capacitors between neighbouring rows' wires: 3,940 unknowns, F/n
+about 7,000 under MD, the thick structure N2 is registered for.
+
+| Case | unknowns | Newton | wall MD | wall ND | wall N2 | N2 vs MD, ND | factor + solve MD / ND / N2 | pairs: MD factor / N2 factor + solve | Krylov steps per solve | solved directly |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `postlayout_thick_dc` (SRAM 64 by 192, square-law) | 73,731 | 6 | 790 | 1,348 | 364 | 2.17x, 3.70x | 543 / 608 / 106 | 883M / 13.5M + 54.2M | 4.7 | 0 of 6 |
+| `postlayout_bsim4_mesh_dc` (BSIM4 grid) | 3,940 | 60 / 43 / 61 | 941 | 1,368 | 329 to 379 | 2.5 to 2.9x, 3.6 to 4.2x | 821 / 1,243 / 232 | 1,671M / 10.6M + 104.7M | 3.8 | 4 of 61 (1 refused) |
+| `postlayout_thin_dc` (ring, RC wires) | 73,339 | 5 | 63 | 220 | 86 | 0.73x, 2.6x | 25 / 29 / 35 | 1.49M / 1.49M + 5.8M | 1.0 | 0 |
+| `postlayout_bsim4_dc` (BSIM4 chain, RC wires) | 5,494 | 146 / 93 / 144 | 209 | 151 | 262 | 0.80x, 0.58x | 23 / 24 / 52 | 1.60M / 1.61M + 12.6M | 0.9 | 19 of 144 (3 refused) |
+| `tran_postlayout_bsim4` | 1,094 | 475 | 149 | 156 | 163 | 0.92x, 0.96x | 15 / 19 / 27 | 1.03M / 1.03M + 7.8M | 0.9 per Newton iteration | 0 |
+| `tran_postlayout_thin` | 73,339 | 214 | 1,215 | 1,477 | 1,791 | 0.68x, 0.82x | 458 / 511 / 908 | 38.5M / 38.5M + 246.8M | 1.0 per Newton iteration, 2.0 per step | 0 |
+
+What it says:
+- **Where there is a supply mesh, N2 wins by time**: 2.2x and 2.5 to 2.9x in
+  wall against the faster direct ordering (minimum degree here; nested
+  dissection is slower on both, its counts no lower on this bisection,
+  K14), 3.7x and 3.6 to 4.2x against nested dissection, 4 to 5x in factor
+  plus solve. By counts it is 13x and 14.5x fewer multiply-adds, so time
+  gives back a third to a half of the counted gain: the Krylov steps are
+  memory-bound vector passes and the fallbacks are full direct factors.
+  Krylov steps stay small, 3.8 to 4.7 per Newton iteration, against
+  round 4's 17 to 42 on 73k to 795k unknowns with synthetic devices.
+- **With BSIM4 devices** (the grid): the same Newton path within one
+  iteration (61 against 60 under MD), 4 of 61 solves taken directly (the
+  first iterates, where the device values swing; one with its cell factor
+  singular), and evaluation becomes the second region (21%) once the
+  factor is gone. On the BSIM4 chain (no mesh) N2 is the direct factor
+  plus overhead, its Krylov bound is 1, and it falls back on 19 of 144
+  solves: 0.58 to 0.80x.
+- **Without a mesh N2 has nothing to tear** and loses 0.6 to 0.9x: the cell
+  block is the whole matrix. Those factors have F/nnz(L+U) of 2.5 to 4, so
+  the 2g + 4 rule never admits N2 there; the planner would not choose it.
+- **Not measured**: the BSIM4 grid in time does not complete on the direct
+  path either (request 38), so N2's gain in a post-layout transient with
+  mesh refreshes per step size is still a count (round 4), not a time.
+
+Verdict: N2 stays registered as the tolerance-class candidate for
+post-layout blocks with supply meshes: it passes its restated kill test
+(a gain in time, not 30 iterations) on both mesh structures here, on DC,
+with square-law and with BSIM4 devices. It is proven (DECISIONS TK6) but
+chosen only by a pin until g is known before planning (TK8).
