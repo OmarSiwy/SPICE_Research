@@ -220,6 +220,8 @@ pub fn run(
             .accepted = batch.clock.accepted[lane],
             .rejected = batch.clock.rejected[lane],
             .iterations = batch.iterations[lane],
+            .factors = if (context.circuit.batches.len == 0) batch.cache.refreshes[lane] else batch.iterations[lane],
+            .restamps = batch.restamps[lane],
             .events = batch.clock.events[lane],
             .audit = batch.audit[lane],
         };
@@ -265,8 +267,12 @@ fn Batch(comptime T: type) type {
         outcomes: []clock.Outcome,
         results: []clock.Result,
         flags: [3][]bool,
-        /// Newton iterations each lane has run.
+        /// Newton iterations each lane has run, and its attempts whose
+        /// step weight moved (`registry.analysis.Steps`).
         iterations: []u32,
+        restamps: []u32,
+        /// The key of the batch's factor: it stands while no lane's step weight moves (no device).
+        cache: solver.linear.cache.Cache,
         lanes: []clock.Lane,
         /// The source each lane holds constant (`maxInt` for none), and its value.
         held: []u32,
@@ -322,12 +328,13 @@ fn Batch(comptime T: type) type {
             const flags = try gpa.alloc(bool, 3 * @as(usize, count));
             errdefer gpa.free(flags);
             self.flags = .{ flags[0..count], flags[count..][0..count], flags[2 * count ..] };
-            self.iterations = try gpa.alloc(u32, count);
-            errdefer gpa.free(self.iterations);
+            const counters = try gpa.alloc(u32, 3 * @as(usize, count));
+            errdefer gpa.free(counters);
+            self.iterations = counters[0..count];
+            self.restamps = counters[count..][0..count];
+            self.held = counters[2 * count ..];
             self.lanes = try gpa.alloc(clock.Lane, count);
             errdefer gpa.free(self.lanes);
-            self.held = try gpa.alloc(u32, count);
-            errdefer gpa.free(self.held);
             const crossing_lists = try gpa.alloc([]const Crossing, count);
             errdefer gpa.free(crossing_lists);
             self.crossings = crossing_lists;
@@ -369,7 +376,9 @@ fn Batch(comptime T: type) type {
             self.numeric = try .init(gpa, context.linear, count);
             errdefer self.numeric.deinit(gpa);
             self.state = try .init(gpa, count, context.accuracy.itl4);
-            @memset(self.iterations, 0);
+            errdefer self.state.deinit(gpa);
+            self.cache = try .init(gpa, count);
+            @memset(self.iterations.ptr[0 .. 2 * count], 0);
             @memset(self.stamped, std.math.nan(f64));
             @memset(self.audit, if (context.integrator == .step_machine) 0 else std.math.nan(f64));
             @memset(self.x, 0);
@@ -378,6 +387,7 @@ fn Batch(comptime T: type) type {
         }
 
         fn deinit(self: *Self, gpa: Allocator) void {
+            self.cache.deinit(gpa);
             self.state.deinit(gpa);
             self.numeric.deinit(gpa);
             self.planes.deinit(gpa);
@@ -390,9 +400,8 @@ fn Batch(comptime T: type) type {
             gpa.free(self.starts);
             self.watch.deinit(gpa);
             gpa.free(self.crossings);
-            gpa.free(self.held);
             gpa.free(self.lanes);
-            gpa.free(self.iterations);
+            gpa.free(self.iterations.ptr[0 .. 3 * self.lane_count]);
             gpa.free(self.flags[0].ptr[0 .. 3 * self.lane_count]);
             gpa.free(self.results);
             gpa.free(self.outcomes);
@@ -454,6 +463,7 @@ fn Batch(comptime T: type) type {
             const stamping = probe.begin(site.io);
             var items: u64 = self.volts.len;
             if (!std.mem.eql(u8, std.mem.sliceAsBytes(self.stamped), std.mem.sliceAsBytes(self.weights[0]))) {
+                for (self.restamps, self.stamped, self.weights[0]) |*restamps, was, now| restamps.* += @intFromBool(@as(u64, @bitCast(was)) != @as(u64, @bitCast(now)));
                 T.stampCompanion(context.system, &self.planes, self.weights[0], self.jacobian_step, context.pool, context.width);
                 @memcpy(self.stamped, self.weights[0]);
                 items += self.jacobian_step.len;
@@ -503,8 +513,11 @@ fn Batch(comptime T: type) type {
                 assembly.linearize(.iteration, context.circuit, context.layout, &self.stage, self.x, context.pool, context.width, site);
                 T.assembleTransient(context.system, self.stage, &self.planes, unknowns, step, context.pool, context.width, site);
 
+                // With no device the matrix is `G + w C`: its factor stands while
+                // no lane's weight moves. One topology and one block per session today.
                 const factored = probe.begin(site.io);
-                const pairs = try direct.factor(context.linear, &self.numeric, self.planes.jacobian, context.accuracy, gpa, context.pool, context.width);
+                const refresh = context.circuit.batches.len != 0 or self.cache.stale(.{ .epoch = 0, .block = 0, .steps = self.weights[0] });
+                const pairs = if (refresh) try direct.factor(context.linear, &self.numeric, self.planes.jacobian, context.accuracy, gpa, context.pool, context.width) else 0;
                 self.state.fail(self.numeric.singular());
                 probe.end(factored, site.io, site.ledger, site.worker, site.query, .factor, pairs);
 

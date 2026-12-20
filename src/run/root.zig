@@ -236,9 +236,11 @@ const Spine = struct {
         const pattern = system.conductance.pattern;
         var sparse: sparse_lu.Symbolic = try .init(gpa, pattern, .minimum_degree);
         errdefer sparse.deinit(gpa);
-        // Nested dissection's counts only where the planner may take it.
+        // Nested dissection's counts only where the planner may take it
+        // and its ordering can repay its own cost: a thick block in a
+        // session that refactors many times (DECISIONS K14), or a pin.
         const thick = @as(f64, @floatFromInt(sparse.counts.pairs)) >= plan.thick_pairs_per_unknown * @as(f64, @floatFromInt(sparse.n));
-        const dissect = thick or session.overrides.ordering == .nested_dissection;
+        const dissect = (thick and refactorsMany(session.queries)) or session.overrides.ordering == .nested_dissection;
         var dissected: ?sparse_lu.Symbolic = if (dissect) try .init(gpa, pattern, .nested_dissection) else null;
         errdefer if (dissected) |*made| made.deinit(gpa);
         const dense_pinned = session.overrides.linear == .dense_lu and pattern.unknownCount() <= dense_lu.unknowns_max;
@@ -604,6 +606,20 @@ fn unbuilt(placed: plan.Plan) ?plan.Field {
         .inverted_blocks, .inverse_products => return .solve_form,
     }
     return null;
+}
+
+/// Whether a session refactors its pattern many times: it holds a query of
+/// a family that factors once per time step or frequency, not a handful of
+/// Newton iterations, so a second ordering's symbolic step (a few
+/// refactors' worth on a thick block) can repay itself.
+fn refactorsMany(queries: []const core.Query) bool {
+    for (queries) |query| switch (@as(analyses.Tag, @fromBackingInt(query.analysis))) {
+        inline else => |tag| switch (@as(plan.Family, analyses.Module(tag).family)) {
+            .operating_point => {},
+            .transient, .periodic, .frequency => return true,
+        },
+    };
+    return false;
 }
 
 /// Writes every result through the output layer, in query order, when the

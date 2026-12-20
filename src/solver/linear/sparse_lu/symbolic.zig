@@ -156,10 +156,9 @@ pub const Symbolic = struct {
             const column = column_of_step[step];
             const reached = walk.reach(rows[column_starts[column]..column_starts[column + 1]], step_of_row, step);
             try walk.reserve(gpa, reached.len);
-            // U: the reached rows pivoted earlier, by ascending step.
+            // U and L: the reached rows pivoted earlier and later; `finish`
+            // sorts each column by step.
             for (reached) |row| if (step_of_row[row] < step) walk.upper_steps.appendAssumeCapacity(step_of_row[row]);
-            std.mem.sortUnstable(u32, walk.upper_steps.items[walk.upper_starts[step]..], {}, std.sort.asc(u32));
-            // L: the reached rows pivoted later; `finish` sorts them.
             for (reached) |row| if (step_of_row[row] > step) walk.lower_rows.appendAssumeCapacity(row);
             assert(walk.lower_rows.items.len - walk.lower_starts[step] < reached.len);
         }
@@ -283,17 +282,17 @@ pub const Walk = struct {
     }
 
     /// Closes the build of a factor of the pattern `column_starts`, `rows`:
-    /// turns L's rows into steps and sorts each L column by step, maps
-    /// every slot to its row's step, finds the fundamental supernodes,
+    /// turns L's rows into steps and sorts each L and U column by step,
+    /// maps every slot to its row's step, finds the fundamental supernodes,
     /// builds the level sets and the counts, and returns the `Symbolic`,
     /// which takes ownership of `column_of_step`, `step_of_row` and the
     /// lists (all allocated from `gpa`). When `lower_order` is given (one
     /// word per L entry) it receives, for each stored L entry, the index of
     /// the entry the walk appended there, so a factor that appended values
-    /// beside the rows can put them in the same order. On an allocation
+    /// beside the rows can put them in the same order; such a factor
+    /// appends each U column by ascending step already. On an allocation
     /// failure nothing is taken.
-    /// Asserts that every step was built, every row pivots once and each
-    /// column's U entries were appended by ascending step.
+    /// Asserts that every step was built and every row pivots once.
     pub fn finish(walk: *Walk, gpa: Allocator, column_starts: []const u32, rows: []const u32, column_of_step: []u32, step_of_row: []u32, lower_order: ?[]u32) Allocator.Error!Symbolic {
         const n = walk.n;
         assert(column_of_step.len == n);
@@ -302,7 +301,6 @@ pub const Walk = struct {
         walk.lower_starts[n] = @intCast(walk.lower_rows.items.len);
         walk.upper_starts[n] = @intCast(walk.upper_steps.items.len);
         if (lower_order) |order| assert(order.len == walk.lower_rows.items.len);
-        for (0..n) |step| assert(std.sort.isSorted(u32, walk.upper_steps.items[walk.upper_starts[step]..walk.upper_starts[step + 1]], {}, std.sort.asc(u32)));
 
         const starts = try gpa.dupe(u32, column_starts);
         errdefer gpa.free(starts);
@@ -316,27 +314,18 @@ pub const Walk = struct {
         errdefer gpa.free(steps_by_level);
         const supernode_of_step = try gpa.alloc(u32, n);
         errdefer gpa.free(supernode_of_step);
-        const keys = try gpa.alloc(u64, if (lower_order == null) 0 else n);
-        defer gpa.free(keys);
 
-        // L by ascending step within each column: a column's rows are
-        // distinct, so their order changes no value.
+        // Every column by ascending step: a column's rows are distinct, so
+        // their order changes no value. U before the fresh factor's values
+        // are read needs no order kept; L's is kept for them.
         const lower = walk.lower_rows.items;
         for (lower) |*entry| entry.* = step_of_row[entry.*];
-        for (0..n) |step| {
-            const first = lower_starts[step];
-            const column = lower[first..lower_starts[step + 1]];
-            const order = lower_order orelse {
-                std.mem.sortUnstable(u32, column, {}, std.sort.asc(u32));
-                continue;
-            };
-            for (keys[0..column.len], column, 0..) |*key, entry, local| key.* = @as(u64, entry) << 32 | local;
-            std.mem.sortUnstable(u64, keys[0..column.len], {}, std.sort.asc(u64));
-            for (keys[0..column.len], column, order[first..][0..column.len]) |key, *entry, *from| {
-                entry.* = @intCast(key >> 32);
-                from.* = first + @as(u32, @truncate(key));
-            }
+        if (lower_order == null) {
+            try sortColumns(gpa, n, upper_starts, walk.upper_steps.items, null);
+        } else for (0..n) |step| {
+            assert(std.sort.isSorted(u32, walk.upper_steps.items[upper_starts[step]..upper_starts[step + 1]], {}, std.sort.asc(u32)));
         }
+        try sortColumns(gpa, n, lower_starts, lower, lower_order);
 
         // Fundamental supernodes: step k continues the supernode of k - 1
         // when L(:, k - 1) is k followed by exactly L(:, k).
@@ -531,6 +520,42 @@ fn orderLeadingThenRest(gpa: Allocator, ordering: Ordering, column_starts: []con
         remaining += 1;
     }
     for (rest_order) |*column| column.* = queue[column.*];
+}
+
+/// Sorts the entries of each column (`entries[starts[c] .. starts[c + 1]]`,
+/// steps below `n`) by ascending step in two linear passes: the entries
+/// bucketed by step, then dealt back to their columns step by step. When
+/// `order` is given it receives, for each sorted position, the index the
+/// entry had before. Scratch from `gpa`, freed before it returns.
+fn sortColumns(gpa: Allocator, n: u32, starts: []const u32, entries: []u32, order: ?[]u32) Allocator.Error!void {
+    assert(starts.len == @as(usize, n) + 1);
+    assert(starts[n] == entries.len);
+    const words = try gpa.alloc(u32, 3 * entries.len + 2 * @as(usize, n) + 1);
+    defer gpa.free(words);
+    var rest = words;
+    const by_step = take(&rest, entries.len);
+    const column_of = take(&rest, entries.len);
+    const sorted = take(&rest, entries.len);
+    const bucket = take(&rest, @as(usize, n) + 1);
+    const cursor = take(&rest, n);
+    @memset(bucket, 0);
+    for (entries) |step| bucket[step + 1] += 1;
+    for (1..bucket.len) |at| bucket[at] += bucket[at - 1];
+    for (0..n) |column| for (starts[column]..starts[column + 1]) |entry| {
+        column_of[entry] = @intCast(column);
+        by_step[bucket[entries[entry]]] = @intCast(entry);
+        bucket[entries[entry]] += 1;
+    };
+    // Dealt in ascending step, each column receives its entries in order.
+    @memcpy(cursor, starts[0..n]);
+    for (by_step) |entry| {
+        const position = cursor[column_of[entry]];
+        cursor[column_of[entry]] += 1;
+        sorted[position] = entries[entry];
+        if (order) |from| from[position] = entry;
+    }
+    for (cursor, starts[1..]) |end, next| assert(end == next);
+    @memcpy(entries, sorted);
 }
 
 /// Whether L(:, step - 1), sorted, is `step` followed by exactly L(:, step):

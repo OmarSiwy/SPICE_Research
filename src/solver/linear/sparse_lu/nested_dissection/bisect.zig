@@ -88,11 +88,11 @@ pub const Graph = struct {
 /// No vertex.
 const none: u32 = std.math.maxInt(u32);
 /// Coarsening stops at this many vertices, or when a level shrinks by less than a tenth.
-const coarsest_size: u32 = 96;
+const coarsest_size: u32 = 64;
 /// Initial bisections tried on the coarsest graph, from seeds spread over it.
-const initial_tries = 8;
+const initial_tries = 4;
 /// Refinement passes per level, and moves without a new best before a pass stops.
-const refine_passes = 8;
+const refine_passes = 4;
 const refine_stall = 64;
 /// A move may grow a part to the larger of its weight at the start and 11/20 of the whole.
 const balance_numerator = 11;
