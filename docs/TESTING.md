@@ -133,6 +133,7 @@ test fails when it differs, and prints the block to paste.
 | `torn_krylov` | 5, `torn_krylov` | `src/solver/linear/torn_krylov.zig` | ESpice `main` `src/solver/gmres.zig`, `bbd.zig` (9578555); round 4 `bigdesigns/run_design.py` | `NotBuilt` |
 | `bit_equal_bypass` | 6, `bit_equal_bypass` | `src/solver/nonlinear/bypass.zig` | round 3 `prelayout/p1_dedup.py` | `NotBuilt` |
 | `wave_order_start` | 7, `wave_order_start` | `src/solver/nonlinear/wave_order.zig` | round 3 `prelayout/p3_op.py` | `NotBuilt` |
+| `exact_product_front` | none: B3, a hook for FP64-poor cards | `src/solver/linear/sparse_lu/front.zig` (`exactProduct`) | Ozaki, Ogita, Oishi and Rump, Numer. Algorithms 59, 2012 (error-free splitting); round 4 brief 2.5, "Narrow precision" | `NotBuilt` |
 | `warped_envelope` | 8, `warped_envelope` | `src/solver/integrate/warped_envelope.zig` | round 3 `timescales/s2_envelope.py` | `NotBuilt` |
 <!-- end of known gaps -->
 
