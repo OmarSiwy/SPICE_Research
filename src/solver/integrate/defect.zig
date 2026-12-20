@@ -22,6 +22,7 @@
 //!     - `pub fn deinit(ledger: *Ledger, gpa: Allocator) void`
 //!     - `pub fn carry(ledger: *Ledger, step: []const f64, first: []const f64, second: []const f64) void`
 //! - `pub fn worst(defects: []const f64, lane_count: u32, out: []f64) void`: the largest defect magnitude of each lane.
+//! - `pub fn sum(static: []const f64, dynamic: []const f64, counted: []const bool, nodes: []const bool, out: []f64) void`: one sample's defect plane.
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -89,6 +90,20 @@ pub fn worst(defects: []const f64, lane_count: u32, out: []f64) void {
     };
 }
 
+/// One sample's defect plane: `static + dynamic` (the residual's `f` and
+/// `C x'`) on every node row (`nodes[row]`) of every lane flagged in
+/// `counted`, zero elsewhere, so the ledger and the audit read the
+/// accepted steps' currents only. Asserts planes of one length.
+pub fn sum(static: []const f64, dynamic: []const f64, counted: []const bool, nodes: []const bool, out: []f64) void {
+    const lanes = counted.len;
+    assert(static.len == out.len);
+    assert(dynamic.len == out.len);
+    assert(out.len == nodes.len * lanes);
+    for (out, static, dynamic, 0..) |*defect, f, rate, index| {
+        defect.* = if (counted[index % lanes] and nodes[index / lanes]) f + rate else 0;
+    }
+}
+
 // ---- tests ----
 
 const testing = std.testing;
@@ -135,4 +150,12 @@ test "the audit is each lane's largest defect, and a NaN row poisons its lane on
     worst(&.{ 1e-6, std.math.nan(f64), -5e-6, 2e-6 }, 2, &out);
     try testing.expectEqual(@as(f64, 5e-6), out[0]);
     try testing.expect(std.math.isNan(out[1]));
+}
+
+test "a sample's defect counts the node rows of the counted lanes only" {
+    // Oracle: a hand-worked plane of two rows (a node, then a branch) and two lanes,
+    // lane 1 not counted.
+    var out: [4]f64 = undefined;
+    sum(&.{ 1, 2, 3, 4 }, &.{ 0.5, 0.5, 0.5, 0.5 }, &.{ true, false }, &.{ true, false }, &out);
+    try testing.expectEqualSlices(f64, &.{ 1.5, 0, 0, 0 }, &out);
 }

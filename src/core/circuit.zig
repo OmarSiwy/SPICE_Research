@@ -9,7 +9,9 @@
 //! unknown is linear-only or device-touched, a capacitor between two nodes
 //! is a coupling capacitor and sits apart from the ones to ground, and each
 //! batch says which of the two value planes it stamps. Instances of a batch
-//! with bit-equal declared inputs share a class and a representative.
+//! with bit-equal declared inputs share a class and a representative. A
+//! voltage source has a shape over time (`waveform.zig`); its value at
+//! t = 0 is the one an operating point solves at.
 //! This file knows no device model: a batch is a tag, counts and columns.
 //! Cites: build brief 4.2; ESpice `development` `src/core/design.zig`
 //! (`Design`, `Batch`, `Model`), the starting point of the builder
@@ -26,6 +28,7 @@
 //!     - `pub fn internal(batch: Batch, index: u8, instance: u32) UnknownId`
 //!     - `pub fn ownsInternal(batch: Batch, index: u8) bool`
 //!     - `pub fn unknownOf(batch: Batch, unknown: u8, instance: u32) UnknownId`
+//! - `pub const waveform`: source shapes, their values and their breakpoints.
 //! - `pub const VoltageSources`, `pub const Resistors`, `pub const GroundedCapacitors`,
 //!   `pub const CouplingCapacitors`: the linear tables, one array per field.
 //! - `pub const Circuit = struct`
@@ -37,6 +40,7 @@
 //!     - `pub fn deinit(builder: *Builder) void`
 //!     - `pub fn node(builder: *Builder, name: []const u8) NodeId`
 //!     - `pub fn voltageSource(builder: *Builder, plus: NodeId, minus: NodeId, volts: f64) void`
+//!     - `pub fn voltageWaveform(builder: *Builder, plus: NodeId, minus: NodeId, shape: waveform.Shape) void`
 //!     - `pub fn resistor(builder: *Builder, a: NodeId, b: NodeId, ohms: f64) void`
 //!     - `pub fn capacitor(builder: *Builder, a: NodeId, b: NodeId, farads: f64) void`
 //!     - `pub fn batch(builder: *Builder, spec: BatchSpec, instance_capacity: u32) Allocator.Error!BatchId`
@@ -49,6 +53,9 @@ const Allocator = std.mem.Allocator;
 const handles = @import("handles.zig");
 const Table = @import("tables.zig").Table;
 const UnknownId = handles.UnknownId;
+
+/// Source shapes over time: their values and the breakpoints their edges imply.
+pub const waveform = @import("waveform.zig");
 
 /// A node of the circuit. Ground is no row of the node table.
 pub const NodeId = handles.Handle("node");
@@ -76,6 +83,9 @@ pub const Capacity = struct {
     /// Bytes of all node names together.
     name_bytes: u32 = 0,
     voltage_sources: u32 = 0,
+    /// Parameters of every source's shape together (`waveform.Shape.parameterCount`);
+    /// a constant source needs none.
+    waveform_values: u32 = 0,
     resistors: u32 = 0,
     /// Capacitors of both classes together.
     capacitors: u32 = 0,
@@ -187,12 +197,18 @@ pub const Batch = struct {
     }
 };
 
-/// Ideal voltage sources: `v(plus) - v(minus) = volts`. Source `k` owns the
-/// branch unknown `first_branch + k`.
+/// Ideal voltage sources: `v(plus) - v(minus) = volts` at t = 0, and the
+/// source's shape after. Source `k` owns the branch unknown `first_branch + k`.
 pub const VoltageSources = struct {
     plus: []const NodeId,
     minus: []const NodeId,
+    /// The value at t = 0: what an operating point solves at.
     volts: []const f64,
+    /// Each source's shape; a constant source's parameters are its `volts`.
+    shapes: []const waveform.Kind,
+    /// Source `k`'s parameters start at `parameters[parameter_starts[k]]`.
+    parameter_starts: []const u32,
+    parameters: []const f64,
     /// The unknown of source 0's branch current; `none` without sources.
     first_branch: UnknownId,
 };
@@ -265,6 +281,9 @@ pub const Builder = struct {
     name_bytes: []u8,
     node_count: u32,
     sources: Table(SourceRow, RowId),
+    /// Every source's shape parameters, in source order; `parameter_count` are filled.
+    parameters: []f64,
+    parameter_count: u32,
     resistors: Table(ResistorRow, RowId),
     grounded: Table(GroundedRow, RowId),
     coupling: Table(CouplingRow, RowId),
@@ -288,6 +307,8 @@ pub const Builder = struct {
             .name_bytes = try memory.alloc(u8, capacity.name_bytes),
             .node_count = 0,
             .sources = try .init(memory, capacity.voltage_sources),
+            .parameters = try memory.alloc(f64, @as(usize, capacity.waveform_values) + capacity.voltage_sources),
+            .parameter_count = 0,
             .resistors = try .init(memory, capacity.resistors),
             .grounded = try .init(memory, capacity.capacitors),
             .coupling = try .init(memory, capacity.capacitors),
@@ -322,10 +343,24 @@ pub const Builder = struct {
     /// Adds an ideal voltage source, `v(plus) - v(minus) = volts`.
     /// Asserts that both nodes exist or are ground, and that they differ.
     pub fn voltageSource(builder: *Builder, plus: NodeId, minus: NodeId, volts: f64) void {
+        builder.voltageWaveform(plus, minus, .{ .constant = volts });
+    }
+
+    /// Adds an ideal voltage source whose value follows `shape` (copied).
+    /// Asserts what `voltageSource` asserts, a shape `waveform.Shape.store`
+    /// accepts, and that the parameter capacity is not exceeded.
+    pub fn voltageWaveform(builder: *Builder, plus: NodeId, minus: NodeId, shape: waveform.Shape) void {
         builder.assertNode(plus);
         builder.assertNode(minus);
         assert(plus != minus);
-        _ = builder.sources.append(.{ .plus = plus, .minus = minus, .volts = volts });
+        const first = builder.parameter_count;
+        const count = shape.parameterCount();
+        assert(first + count <= builder.parameters.len);
+        const parameters = builder.parameters[first..][0..count];
+        shape.store(parameters);
+        builder.parameter_count += count;
+        const volts = waveform.value(std.meta.activeTag(shape), parameters, 0);
+        _ = builder.sources.append(.{ .plus = plus, .minus = minus, .volts = volts, .shape = std.meta.activeTag(shape), .parameter_start = first });
     }
 
     /// Adds a linear resistor of `ohms` between `a` and `b`.
@@ -484,6 +519,9 @@ pub const Builder = struct {
                 .plus = builder.sources.column(.plus),
                 .minus = builder.sources.column(.minus),
                 .volts = builder.sources.column(.volts),
+                .shapes = builder.sources.column(.shape),
+                .parameter_starts = builder.sources.column(.parameter_start),
+                .parameters = builder.parameters[0..builder.parameter_count],
                 .first_branch = if (builder.sources.len() == 0) .none else .from(builder.node_count),
             },
             .resistors = .{
@@ -513,7 +551,7 @@ pub const Builder = struct {
 };
 
 /// Row types of the builder's linear tables.
-const SourceRow = struct { plus: NodeId, minus: NodeId, volts: f64 };
+const SourceRow = struct { plus: NodeId, minus: NodeId, volts: f64, shape: waveform.Kind, parameter_start: u32 };
 const ResistorRow = struct { a: NodeId, b: NodeId, siemens: f64 };
 const GroundedRow = struct { node: NodeId, farads: f64 };
 const CouplingRow = struct { a: NodeId, b: NodeId, farads: f64 };
@@ -633,6 +671,28 @@ fn buildSample(gpa: Allocator) !Circuit {
     builder.instance(nonlinear, &.{ out, ground }, &.{ 2e-3, 10 });
     builder.instance(nonlinear, &.{ ground, out }, &.{ 1e-3, 30 });
     return builder.finish();
+}
+
+test {
+    _ = waveform;
+}
+
+test "a source's shape is kept with its value at t = 0, and a constant source's is its value" {
+    // Oracle: the shapes as given; a ramp from 1 V holds 1 V at t = 0 (waveform.zig's
+    // definition), and the parameters read back are the ones stored, in source order.
+    var b: Builder = try .init(testing.allocator, .{ .nodes = 2, .name_bytes = 2, .voltage_sources = 2, .waveform_values = 4 });
+    errdefer b.deinit();
+    const in = b.node("i");
+    const vdd = b.node("v");
+    b.voltageWaveform(in, ground, .{ .step = .{ .from = 1, .to = 1.1, .rise = 2e-6 } });
+    b.voltageSource(vdd, ground, 5);
+    var circuit = try b.finish();
+    defer circuit.deinit();
+    const sources = circuit.voltage_sources;
+    try testing.expectEqualSlices(f64, &.{ 1, 5 }, sources.volts);
+    try testing.expectEqualSlices(waveform.Kind, &.{ .step, .constant }, sources.shapes);
+    try testing.expectEqualSlices(u32, &.{ 0, 4 }, sources.parameter_starts);
+    try testing.expectEqualSlices(f64, &.{ 1, 1.1, 0, 2e-6, 5 }, sources.parameters);
 }
 
 test "a built circuit holds its nodes, tables, batches and unknowns as they were given" {

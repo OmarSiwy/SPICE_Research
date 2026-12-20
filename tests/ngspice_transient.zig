@@ -1,0 +1,228 @@
+//! Suite: the transient against ngspice 45.2 on three decks a committed
+//! generator writes (an RC pulse train, a rectifier with the hand-written
+//! EM1, an inverter chain with the hand-written SQL), each a fixture with
+//! its own tolerance (decision 6.12): capped at 2 ps against ngspice
+//! capped; at the default step control no further from that reference
+//! than ngspice is, on about as many points; and the RC deck's accepted
+//! grid against ngspice's.
+//! Cites: `tests/fixtures/ngspice_transient.py` (the decks, the reference,
+//! the reasons) through `tests/fixtures/ngspice_transient.zon`; build brief
+//! decision 6.12 (a tolerance per fixture; ngspice is not a 1e-6 oracle).
+//!
+//! Contents: tests only.
+
+const std = @import("std");
+const testing = std.testing;
+const Allocator = std.mem.Allocator;
+const core = @import("core");
+const exec = @import("exec");
+const probe = @import("probe");
+const device = @import("device");
+const sched = @import("sched");
+const plan = @import("plan");
+const run = @import("run");
+const analyses = @import("analyses");
+const registry = @import("registry");
+const Circuit = core.circuit.Circuit;
+const ground = core.circuit.ground;
+const fixture: Fixture = @import("fixtures/ngspice_transient.zon");
+
+/// A host with no card: every plan runs on the CPU.
+const machine: plan.machine.Machine = .{ .host = .{ .name = "test host" } };
+
+/// One run of ngspice: its times and, per watched node, its values.
+const Run = struct {
+    times: []const f64,
+    values: []const []const f64,
+};
+
+/// One deck of the fixture: its tolerances (with their reason) on the
+/// capped run and on the default run, ngspice's two runs, and for the RC
+/// deck how far they lie from its closed form.
+const Deck = struct {
+    capped_volts: f64,
+    default_volts: f64,
+    reason: []const u8,
+    print_step: f64,
+    end: f64,
+    closed_form_capped_volts: f64 = 0,
+    closed_form_default_volts: f64 = 0,
+    /// Every accepted point at least the generator's spacing apart.
+    capped: Run,
+    /// Every accepted point.
+    default: Run,
+    default_rejected: u32,
+    default_iterations: u32,
+};
+
+/// What one of the core's runs gave.
+const Ran = struct { result: core.Result, steps: registry.analysis.Steps };
+
+const Fixture = struct {
+    version: []const u8,
+    cap: f64,
+    rc_pulse: Deck,
+    rectifier: Deck,
+    inverter_chain: Deck,
+};
+
+/// The inverter chain's length.
+const stages = 5;
+
+/// The nodes the inverter chain watches, in the fixture's order.
+const chain_nodes: []const []const u8 = &.{ "v(o0)", "v(o1)", "v(o2)", "v(o3)", "v(o4)" };
+
+// ---- private ----
+
+/// One run at `step_max` (0: ngspice's default): its waveform, in `arena`, and its counts.
+fn runDeck(gpa: Allocator, arena: Allocator, pool: *exec.Pool, circuit: *const Circuit, deck: Deck, step_max: f64) !Ran {
+    var ledger: probe.Ledger = try .init(gpa, pool.workerCount(), 2);
+    defer ledger.deinit(gpa);
+    const report = try run.run(gpa, arena, testing.io, pool, &ledger, .{
+        .circuit = circuit,
+        .queries = &.{.{ .analysis = run.tagOf("tran"), .params = 0 }},
+        .parameters = .{ .op = &.{.{}}, .tran = &.{.{ .end = deck.end, .print_step = deck.print_step, .step_max = step_max }} },
+        .machine = &machine,
+    });
+    try testing.expectEqual(sched.Status.complete, report.statuses[0]);
+    return .{ .result = report.results[0], .steps = report.steps[0] };
+}
+
+/// The column of `name` in a transient result.
+fn column(result: core.Result, name: []const u8) usize {
+    for (result.varnames, 0..) |varname, index| if (std.mem.eql(u8, varname, name)) return index;
+    unreachable;
+}
+
+/// The piecewise-linear interpolant of column `index` of `result` at `at`.
+fn interpolate(result: core.Result, index: usize, at: f64) f64 {
+    const width = result.varnames.len;
+    var low: usize = 0;
+    var high: usize = result.npoints - 1;
+    while (high - low > 1) {
+        const middle = (low + high) / 2;
+        if (result.data[middle * width] <= at) low = middle else high = middle;
+    }
+    const span = result.data[high * width] - result.data[low * width];
+    const theta = if (span == 0) 0 else (at - result.data[low * width]) / span;
+    const before = result.data[low * width + index];
+    return before + theta * (result.data[high * width + index] - before);
+}
+
+/// The largest distance, over the times and nodes of `reference`, between
+/// `result` interpolated linearly and the reference.
+fn deviation(result: core.Result, reference: Run, nodes: []const []const u8) f64 {
+    std.debug.assert(nodes.len == reference.values.len);
+    var worst: f64 = 0;
+    for (nodes, reference.values) |node, values| {
+        const index = column(result, node);
+        for (reference.times, values) |at, want| worst = @max(worst, @abs(interpolate(result, index, at) - want));
+    }
+    return worst;
+}
+
+/// The largest distance between `result` and `reference` point by point,
+/// times and values, when both have the same accepted points.
+fn pointwise(result: core.Result, reference: Run, nodes: []const []const u8) struct { time: f64, volts: f64 } {
+    std.debug.assert(result.npoints == reference.times.len);
+    const width = result.varnames.len;
+    var worst_time: f64 = 0;
+    var worst_volts: f64 = 0;
+    for (reference.times, 0..) |at, point| worst_time = @max(worst_time, @abs(result.data[point * width] - at));
+    for (nodes, reference.values) |node, values| {
+        const index = column(result, node);
+        for (values, 0..) |want, point| worst_volts = @max(worst_volts, @abs(result.data[point * width + index] - want));
+    }
+    return .{ .time = worst_time, .volts = worst_volts };
+}
+
+fn rcPulse(gpa: Allocator) !Circuit {
+    var b: core.circuit.Builder = try .init(gpa, .{ .nodes = 2, .name_bytes = 8, .voltage_sources = 1, .waveform_values = 7, .resistors = 1, .capacitors = 1 });
+    errdefer b.deinit();
+    const in = b.node("in");
+    const out = b.node("out");
+    b.voltageWaveform(in, ground, .{ .pulse = .{ .low = 0, .high = 1, .delay = 1e-9, .rise = 0.1e-9, .fall = 0.1e-9, .width = 4.9e-9, .period = 10e-9 } });
+    b.resistor(in, out, 1e3);
+    b.capacitor(out, ground, 1e-12);
+    return b.finish();
+}
+
+fn rectifier(gpa: Allocator) !Circuit {
+    var b: core.circuit.Builder = try .init(gpa, .{ .nodes = 2, .name_bytes = 8, .voltage_sources = 1, .waveform_values = 6, .resistors = 1, .capacitors = 1, .batches = 1 });
+    errdefer b.deinit();
+    const in = b.node("in");
+    const out = b.node("out");
+    b.voltageWaveform(in, ground, .{ .sine = .{ .offset = 0, .amplitude = 2, .frequency = 1e9 } });
+    const q1 = try device.card(&b, .em1, .{ .bf = 100, .br = 2 }, 1);
+    q1.instance(&b, .{ in, in, out }, .{ .is = 1e-14 });
+    b.capacitor(out, ground, 1e-12);
+    b.resistor(out, ground, 1e3);
+    return b.finish();
+}
+
+fn inverterChain(gpa: Allocator) !Circuit {
+    var b: core.circuit.Builder = try .init(gpa, .{ .nodes = 2 + stages, .name_bytes = 32, .voltage_sources = 2, .waveform_values = 8, .resistors = stages, .capacitors = stages, .batches = 1 });
+    errdefer b.deinit();
+    const vdd = b.node("vdd");
+    const in = b.node("in");
+    b.voltageSource(vdd, ground, 1.8);
+    b.voltageWaveform(in, ground, .{ .pulse = .{ .low = 0, .high = 1.8, .delay = 0.1e-9, .rise = 50e-12, .fall = 50e-12, .width = 1.9e-9, .period = 4e-9 } });
+    const mos = try device.card(&b, .sql, .{ .vth = 0.5, .lambda = 0.05 }, stages);
+    var previous = in;
+    for (0..stages) |stage| {
+        var name: [2]u8 = .{ 'o', '0' + @as(u8, @intCast(stage)) };
+        const out = b.node(&name);
+        b.resistor(vdd, out, 20e3);
+        mos.instance(&b, .{ out, previous, ground }, .{ .k = 1e-3 });
+        b.capacitor(out, ground, 10e-15);
+        previous = out;
+    }
+    return b.finish();
+}
+
+/// Runs `deck` on `circuit` capped and at the default control and checks
+/// both against ngspice's: the capped run within the deck's tolerance at
+/// the reference's times; the default run on ngspice's points (times within
+/// a thousandth of the print step), within the deck's tolerance at each,
+/// with as many rejections and iterations within 1 percent.
+fn checkDeck(gpa: Allocator, circuit: *const Circuit, deck: Deck, nodes: []const []const u8) !void {
+    var pool: exec.Pool = try .init(gpa, testing.io, 1);
+    defer pool.deinit(gpa);
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const capped = try runDeck(gpa, arena.allocator(), &pool, circuit, deck, fixture.cap);
+    try testing.expect(deviation(capped.result, deck.capped, nodes) <= deck.capped_volts);
+    const default = try runDeck(gpa, arena.allocator(), &pool, circuit, deck, 0);
+    try testing.expectEqual(deck.default.times.len, default.result.npoints);
+    const same = pointwise(default.result, deck.default, nodes);
+    try testing.expect(same.time <= 1e-3 * deck.print_step);
+    try testing.expect(same.volts <= deck.default_volts);
+    try testing.expectEqual(deck.default_rejected, default.steps.rejected);
+    const iterations: f64 = @floatFromInt(default.steps.iterations);
+    try testing.expect(@abs(iterations - @as(f64, @floatFromInt(deck.default_iterations))) <= 0.01 * iterations);
+}
+
+test "an RC pulse train: capped and at the default control, ngspice's points and values within the fixture's tolerances" {
+    // Oracle: ngspice 45.2 on the same deck (tests/fixtures/ngspice_transient.py),
+    // itself within `closed_form_*_volts` of the closed form.
+    const gpa = testing.allocator;
+    var circuit = try rcPulse(gpa);
+    defer circuit.deinit();
+    try checkDeck(gpa, &circuit, fixture.rc_pulse, &.{"v(out)"});
+}
+
+test "a rectifier with EM1: capped and at the default control, ngspice's points and values within the fixture's tolerances" {
+    // Oracle: ngspice 45.2 on the same deck with its Gummel-Poon npn at EM1's parameters.
+    const gpa = testing.allocator;
+    var circuit = try rectifier(gpa);
+    defer circuit.deinit();
+    try checkDeck(gpa, &circuit, fixture.rectifier, &.{"v(out)"});
+}
+
+test "an inverter chain with SQL: capped and at the default control, ngspice's points and values within the fixture's tolerances" {
+    // Oracle: ngspice 45.2 on the same deck with MOS level 1 at SQL's parameters.
+    const gpa = testing.allocator;
+    var circuit = try inverterChain(gpa);
+    defer circuit.deinit();
+    try checkDeck(gpa, &circuit, fixture.inverter_chain, chain_nodes);
+}

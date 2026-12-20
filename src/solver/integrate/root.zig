@@ -16,9 +16,13 @@
 //! Contents:
 //! - `pub const Stage = struct`: what one stage point reads.
 //! - `pub const coefficients`: `Method`, `Weights`, `weights`, `rate`.
+//! - `pub const companion`: the per-lane companion system of a transient step.
+//! - `pub const past`: `Past`, the history of charges or unknowns on a lane batch's grids.
+//! - `pub const clock`: `Clock`, each lane's grid and the incumbent's step control.
+//! - `pub const watch`: `Watch`, the crossings each lane watches and the check of one.
 //! - `pub const dense_output`: `DenseOutput`, `hermite`.
 //! - `pub const defect`: `samples`, `Ledger`, `worst`.
-//! - `pub const policy`: ngspice's time-grid policy (a known gap).
+//! - `pub const policy`: ngspice's time-grid policy.
 //! - `pub const trajectory`: the trajectory store (R8).
 //! - `pub const step_machine`: B5 (a known gap).
 //! - `pub const adjoint_noise`: A6 (a known gap).
@@ -30,6 +34,14 @@ const events = @import("events");
 
 /// The coefficient tables of the incumbent's integrators.
 pub const coefficients = @import("coefficients.zig");
+/// The per-lane companion system of a transient step.
+pub const companion = @import("companion.zig");
+/// The history of a quantity on a lane batch's grids.
+pub const past = @import("past.zig");
+/// Each lane's grid, and the incumbent's step control over it.
+pub const clock = @import("clock.zig");
+/// The crossings each lane watches, and the check of a located one.
+pub const watch = @import("watch.zig");
 /// The interpolant every accepted step exposes.
 pub const dense_output = @import("dense_output.zig");
 /// The defect audit and its charge ledger.
@@ -68,6 +80,10 @@ comptime {
 
 test {
     _ = coefficients;
+    _ = companion;
+    _ = past;
+    _ = clock;
+    _ = watch;
     _ = dense_output;
     _ = defect;
     _ = policy;

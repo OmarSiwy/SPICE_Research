@@ -43,8 +43,9 @@ repository into an empty directory); every line exits 0 on both.
   planner's default (MC21 transversal, the leading block, ported AMD, lane
   replay generic over the lane family, per-lane pivots with a trial replay
   for first factors); dense LU as a pin; Newton with ngspice's acceptance;
-  the integrators' coefficient tables, dense output, defect ledger and
-  trajectory store.
+  the integrators' coefficient tables, companion, past, ngspice's step
+  control, the lane clock, watched crossings, B5's step machine, dense
+  output, defect ledger and trajectory store.
 - **Scheduler and planner**: the request DAG, waves, lane batches, the six
   lane rules; the pure `place()` with its two halves (what, where), the
   machine-file schema, the host-ceiling gate, rent or buy, placement replay
@@ -53,7 +54,14 @@ repository into an empty directory); every line exits 0 on both.
   sweep through schedule, symbolic, plan, the analysis, and output, every
   stage one region; a plan that names a body the spine does not run is
   refused, never run without it.
-- **The bench**: eleven cases, the report, count determinism on every run.
+- **The transient** (`src/analysis/tran.zig`): time-varying sources with
+  breakpoints, charge-form companions, ngspice's step control (the same
+  accepted points as ngspice 45.2 on three decks), lanes on their own
+  grids, located events with no joint solve, and B5 (TR-BDF2 with its own
+  estimate and the defect audit) against the incumbent at matched accuracy
+  (DECISIONS T1 to T16).
+- **The bench**: fourteen cases (four of them transients), the report,
+  count determinism on every run.
 - **Events and estimators**: committed device state (read-only view,
   commit, discard, snapshot), breakpoints, located crossings and decision
   6.12, B4's multilevel driver against plain Monte Carlo.
@@ -70,9 +78,7 @@ green and the run red until the row goes.
 
 | Marker | What is missing |
 |---|---|
-| `ngspice_grid_policy` | the time-grid policy (truncation-error step control) |
 | `nested_dissection` | registered item 1 |
-| `step_machine` | registered item 2, B5 |
 | `adjoint_sampled_noise` | registered item 3, A6 (also needs R5, a transposed solve) |
 | `torn_krylov` | registered item 5, N2 |
 | `bit_equal_bypass` | registered item 6, P1 and P2 |
@@ -80,9 +86,10 @@ green and the run red until the row goes.
 | `warped_envelope` | registered item 8, S4 |
 
 Not rows of the table, because no body of this core is a stub for them:
-no transient, AC, noise or steady-state analysis exists (the bench's four
-gap cases run the operating point they would start from); no digital
-device; no production model (BSIM4, PSP103); no calibration tool.
+no AC, noise or steady-state analysis exists (the bench's three gap cases
+run the operating point they would start from); no digital device; no
+production model (BSIM4, PSP103) on this branch; no stateful device, so the
+transient drives no device state (DECISIONS T16); no calibration tool.
 
 ## 4. What could not be verified
 

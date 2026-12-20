@@ -12,6 +12,7 @@
 //! - `pub const Nodes`: the nodes of every variant, in creation order.
 //!     - `pub const vdd`, `pub const g`, `pub const d`, `pub const e`, `pub const out`, `pub const in`
 //! - `pub fn build(gpa: Allocator, variant: Variant) Allocator.Error!Circuit`
+//! - `pub fn buildDriven(gpa: Allocator, variant: Variant, input: Shape) Allocator.Error!Circuit`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -20,6 +21,7 @@ const device = @import("device");
 const Circuit = core.circuit.Circuit;
 const NodeId = core.circuit.NodeId;
 const ground = core.circuit.ground;
+const Shape = core.circuit.waveform.Shape;
 
 /// The circuit variants of section 5. The stimuli of that section (step,
 /// tone, AM carrier) are inputs of a query, not variants of the circuit.
@@ -58,11 +60,21 @@ pub const Nodes = struct {
 
 /// Builds `variant`. Caller owns the circuit and must `deinit` it.
 pub fn build(gpa: Allocator, variant: Variant) Allocator.Error!Circuit {
+    return buildDriven(gpa, variant, .{ .constant = 1.0 });
+}
+
+/// Builds `variant` with the gate source following `input`, a stimulus of
+/// section 5 (the step, the pulse train); its value at t = 0 is the
+/// operating point's input. Asserts a variant whose gate is driven by its
+/// own source (not `feedback` or `diode_bench` with another input).
+/// Caller owns the circuit and must `deinit` it.
+pub fn buildDriven(gpa: Allocator, variant: Variant, input: Shape) Allocator.Error!Circuit {
     if (variant == .diode_bench) return buildDiodeBench(gpa);
     var b: core.circuit.Builder = try .init(gpa, .{
         .nodes = 6,
         .name_bytes = 16,
         .voltage_sources = 2,
+        .waveform_values = 7,
         .resistors = 2,
         .capacitors = 1,
         .batches = 6,
@@ -95,12 +107,13 @@ pub fn build(gpa: Allocator, variant: Variant) Allocator.Error!Circuit {
         .diode_bench => unreachable,
     }
     switch (variant) {
-        .reference, .linear_c => b.voltageSource(g, ground, 1.0),
+        .reference, .linear_c => b.voltageWaveform(g, ground, input),
         .cv_loop => {
-            b.voltageSource(g, ground, 1.0);
+            b.voltageWaveform(g, ground, input);
             b.capacitor(g, ground, 10e-12);
         },
         .feedback => {
+            std.debug.assert(input == .constant and input.constant == 1.0);
             const in = b.node("in");
             b.voltageSource(in, ground, -0.8);
             b.resistor(in, g, 10e3);

@@ -1,0 +1,243 @@
+#!/usr/bin/env python3
+"""Generates tests/fixtures/ngspice_transient.zon: ngspice 45.2's transients
+of three decks, each a fixture with its own tolerance (brief decision 6.12).
+
+Usage:
+    python3 -I tests/fixtures/ngspice_transient.py <ngspice> > tests/fixtures/ngspice_transient.zon
+
+The decks, written below and typed once more in tests/ngspice_transient.zig:
+
+1. `rc_pulse`: a 1 V pulse train (delay 1 ns, edges 0.1 ns, width 4.9 ns,
+   period 10 ns) into 1 kohm and 1 pF, to 40 ns.
+2. `rectifier`: a 2 V, 1 GHz sine through an npn with its collector tied
+   to its base (Gummel-Poon at is = 1e-14, bf = 100, br = 2 and every
+   other parameter at its default, which is the hand-written EM1) into
+   1 pF in parallel with 1 kohm, to 5 ns, at 300 K.
+3. `inverter_chain`: five resistor-load nMOS inverters from 1.8 V (20 kohm,
+   MOS level 1 at kp = 1e-3, vto = 0.5, lambda = 0.05, gamma = 0, is = 0
+   and w = l, which is the hand-written SQL), 10 fF on every output, driven
+   by a 1.8 V pulse train (delay 0.1 ns, edges 50 ps, width 1.9 ns,
+   period 4 ns), to 8 ns.
+
+Each deck runs twice. With the step capped at 2 ps (the round-4 decks'
+cap) the script keeps every accepted point at least `SPACING` after the
+last one kept; the test interpolates the core's own capped run linearly
+at those times. At ngspice's default step control (tmax = min(tstep,
+tstop / 50)) the script keeps every accepted point and ngspice's counts of
+rejected points and transient Newton iterations; the core's port of the
+same rules must take the same points, reject as often and iterate about
+as much. Each deck carries its two tolerances in volts and their reason.
+
+The RC deck has a closed form (a sum of ramp responses): the script fails
+unless both of ngspice's runs are within `CLOSED_FORM_BOUND` of it, and
+records how far they are. The tolerances are about ten times what the
+core measured against ngspice when they were set (2026-12-20): they check
+that the core follows ngspice's rules, which on the linear deck leaves
+only rounding, and on the others what the models and Newton's stopping
+point differ in. They are not accuracy bounds: ngspice at its defaults is
+not a 1e-6 oracle.
+"""
+import math
+import os
+import subprocess
+import sys
+import tempfile
+
+CAP = 2e-12
+SPACING = 0.05e-9
+CLOSED_FORM_BOUND = 1e-3
+
+RC_PULSE = {
+    "lines": ["v1 in 0 pulse(0 1 1n 0.1n 0.1n 4.9n 10n)", "r1 in out 1k", "c1 out 0 1p"],
+    "tran": (0.1e-9, 40e-9),
+    "nodes": ["out"],
+    "capped": 1e-12,
+    "default": 1e-12,
+    "reason": "A linear deck under the same rules: the same 460 points (times within 1e-23 s) "
+              "and values within rounding (4.0e-14 V capped, 1.0e-14 V at the default control). "
+              "ngspice lies 1.9e-7 V (capped) and 4.9e-4 V (default) from the closed form.",
+}
+RECTIFIER = {
+    "lines": ["v1 in 0 sin(0 2 1g)", "q1 in in out qn", "c1 out 0 1p", "r1 out 0 1k",
+              ".model qn npn is=1e-14 bf=100 br=2"],
+    "tran": (50e-12, 5e-9),
+    "nodes": ["out"],
+    "capped": 2e-6,
+    "default": 2e-6,
+    "reason": "The same 111 points, 5 rejections and 306 iterations; the values differ by what "
+              "the models differ in (Gummel-Poon's gmin across each junction, the constants of kT/q): "
+              "2.4e-7 V capped and 2.5e-7 V at the default control on a 1.3 V swing.",
+}
+INVERTER_CHAIN = {
+    "lines": ["vdd vdd 0 1.8", "vin in 0 pulse(0 1.8 0.1n 50p 50p 1.9n 4n)",
+              ".model nm nmos level=1 vto=0.5 kp=1e-3 lambda=0.05 gamma=0 is=0"],
+    "tran": (20e-12, 8e-9),
+    "nodes": ["o0", "o1", "o2", "o3", "o4"],
+    "capped": 1e-4,
+    "default": 4e-4,
+    "reason": "The same 432 points and 2 rejections; Newton stops at another point inside its "
+              "acceptance (ngspice 940 iterations, the core 938), so the values differ by 7.6e-6 V "
+              "capped and 3.5e-5 V at the default control on a 1.8 V swing; MOS1's gmin through "
+              "20 kohm adds 3.8e-8 V.",
+}
+STAGES = 5
+previous = "in"
+for stage in range(STAGES):
+    INVERTER_CHAIN["lines"] += [f"r{stage} vdd o{stage} 20k", f"m{stage} o{stage} {previous} 0 0 nm w=1u l=1u",
+                                f"c{stage} o{stage} 0 10f"]
+    previous = f"o{stage}"
+
+
+def run_ngspice(ngspice, deck, tmax):
+    """Runs `deck` and returns its accepted times, per node its values, and
+    its counts of rejected points and Newton iterations."""
+    step, stop = deck["tran"]
+    cap = f" 0 {tmax!r}" if tmax is not None else ""
+    with tempfile.TemporaryDirectory() as work:
+        path = os.path.join(work, "deck.cir")
+        out = os.path.join(work, "out.txt")
+        vectors = " ".join(f"v({name})" for name in deck["nodes"])
+        body = deck["lines"] + [
+            ".options temp=26.85 tnom=26.85",
+            ".control", "set wr_singlescale", "set wr_vecnames", "option numdgt=17",
+            f"tran {step!r} {stop!r}{cap}", f"wrdata {out} {vectors}", "rusage traniter rejected",
+            "quit", ".endc", ".end",
+        ]
+        with open(path, "w") as handle:
+            handle.write("* generated by tests/fixtures/ngspice_transient.py\n" + "\n".join(body) + "\n")
+        log = subprocess.run([ngspice, "-b", path], check=True, capture_output=True, text=True).stdout
+        with open(out) as handle:
+            rows = [line.split() for line in handle.read().splitlines() if line.strip()]
+    header = rows[0]
+    table = [[float(value) for value in row] for row in rows[1:]]
+    times = [row[0] for row in table]
+    values = [[row[header.index(f"v({name})")] for row in table] for name in deck["nodes"]]
+    counts = {}
+    for line in log.splitlines():
+        for key, label in (("rejected", "Rejected timepoints"), ("iterations", "Transient iterations")):
+            if line.startswith(label):
+                counts[key] = int(line.split("=")[1])
+    return times, values, counts
+
+
+def interpolate(times, values, at):
+    """The piecewise-linear interpolant of (times, values) at `at`."""
+    low, high = 0, len(times) - 1
+    while high - low > 1:
+        middle = (low + high) // 2
+        if times[middle] <= at:
+            low = middle
+        else:
+            high = middle
+    span = times[high] - times[low]
+    theta = 0.0 if span == 0 else (at - times[low]) / span
+    return values[low] + theta * (values[high] - values[low])
+
+
+def thin(times):
+    """Indices of the accepted points kept as samples: the first, then each
+    first point at least `SPACING` after the last kept, and the last."""
+    kept = [0]
+    for index, at in enumerate(times):
+        if at - times[kept[-1]] >= SPACING:
+            kept.append(index)
+    if kept[-1] != len(times) - 1:
+        kept.append(len(times) - 1)
+    return kept
+
+
+def pulse_closed_form(t):
+    """The RC deck's output: per period, the responses to four ramps."""
+    tau = 1e3 * 1e-12
+    delay, rise, fall, width, period = 1e-9, 0.1e-9, 0.1e-9, 4.9e-9, 10e-9
+
+    def ramp(since, slope):
+        if since <= 0:
+            return 0.0
+        return slope * (since - tau * (1 - math.exp(-since / tau)))
+
+    total = 0.0
+    for cycle in range(5):
+        start = delay + cycle * period
+        total += ramp(t - start, 1 / rise) - ramp(t - start - rise, 1 / rise)
+        total -= ramp(t - start - rise - width, 1 / fall) - ramp(t - start - rise - width - fall, 1 / fall)
+    return total
+
+
+def measure(ngspice, deck):
+    times, values, _ = run_ngspice(ngspice, deck, CAP)
+    kept = thin(times)
+    default_times, default_values, counts = run_ngspice(ngspice, deck, None)
+    return {"samples": [times[index] for index in kept],
+            "reference": [[node[index] for index in kept] for node in values],
+            "default_times": default_times, "default_values": default_values, "counts": counts}
+
+
+def closed_form_deviation(times, values):
+    return max(abs(value - pulse_closed_form(at)) for at, value in zip(times, values))
+
+
+def write_run(out, name, times, values):
+    out.append(f"        .{name} = .{{")
+    out.append("            .times = .{")
+    out += chunks(times, "                ")
+    out.append("            },")
+    out.append("            .values = .{")
+    for node in values:
+        out.append("                .{")
+        out += chunks(node, "                    ")
+        out.append("                },")
+    out.append("            },")
+    out.append("        },")
+
+
+def write_deck(out, name, deck, measured, extra):
+    out.append(f"    .{name} = .{{")
+    out.append(f"        .capped_volts = {deck['capped']!r},")
+    out.append(f"        .default_volts = {deck['default']!r},")
+    out.append(f"        .reason = \"{deck['reason']}\",")
+    out.append(f"        .print_step = {deck['tran'][0]!r},")
+    out.append(f"        .end = {deck['tran'][1]!r},")
+    out.append(f"        .default_rejected = {measured['counts']['rejected']},")
+    out.append(f"        .default_iterations = {measured['counts']['iterations']},")
+    out += [f"        {line}" for line in extra]
+    write_run(out, "capped", measured["samples"], measured["reference"])
+    write_run(out, "default", measured["default_times"], measured["default_values"])
+    out.append("    },")
+
+
+def chunks(numbers, indent):
+    return [indent + " ".join(f"{value!r}," for value in numbers[start:start + 4])
+            for start in range(0, len(numbers), 4)]
+
+
+def main():
+    if len(sys.argv) != 2:
+        sys.stderr.write(__doc__)
+        return 2
+    ngspice = sys.argv[1]
+    version = subprocess.run([ngspice, "-v"], check=True, capture_output=True, text=True).stdout
+    version = next(line for line in version.splitlines() if "ngspice-" in line).strip(" *").split()[0]
+
+    out = ["// Generated by tests/fixtures/ngspice_transient.py from " + version + ".",
+           "// Do not edit: rerun the generator. Times in seconds, values in volts.",
+           ".{",
+           f"    .version = \"{version}\",",
+           f"    .cap = {CAP!r},"]
+    rc = measure(ngspice, RC_PULSE)
+    capped = closed_form_deviation(rc["samples"], rc["reference"][0])
+    default = closed_form_deviation(rc["default_times"], rc["default_values"][0])
+    for label, deviation in (("capped", capped), ("default", default)):
+        if deviation > CLOSED_FORM_BOUND:
+            raise SystemExit(f"rc_pulse: ngspice's {label} run lies {deviation!r} V from the closed form")
+    write_deck(out, "rc_pulse", RC_PULSE, rc, [
+        f".closed_form_capped_volts = {capped!r},", f".closed_form_default_volts = {default!r},"])
+    for name, deck in (("rectifier", RECTIFIER), ("inverter_chain", INVERTER_CHAIN)):
+        write_deck(out, name, deck, measure(ngspice, deck), [])
+    out.append("}")
+    sys.stdout.write("\n".join(out) + "\n")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

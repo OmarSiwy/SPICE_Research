@@ -63,12 +63,15 @@ unknowns, the smallest real design of brief 2.5, each a few seconds a run.
 | `prelayout_single_small` | Pre-layout, single circuit | ring of 25 inverters (`ring`) | 27 | evaluate | runnable |
 | `prelayout_single_large` | Pre-layout, single circuit | ring of 10,001 inverters (`ring`), the research's 10k transistors | 10,003 | evaluate | runnable |
 | `prelayout_sweep` | Pre-layout sweeps | the small ring at 64 supply values, one lane batch | 27 x 64 lanes | evaluate (argued) | runnable |
+| `tran_prelayout_single` | Pre-layout, single circuit | ring of 333 inverters in transient from the kicked state (`ring`, `kicked`), 20 ns | 335 | evaluate | runnable (section 12) |
+| `tran_prelayout_sweep` | Pre-layout sweeps | the small ring in transient at 64 supply values, one lane batch, each lane on its own grid | 27 x 64 lanes | evaluate (argued) | runnable (section 12) |
 | `cold_op_deep_chain` | Cold operating point | chain of 200 inverters, input at mid-rail (`chain`) | 204 | converge | runnable; converges on gmin stepping (section 4.4) |
 | `postlayout_thin_dc` | Post-layout, single run | ring of 6,667 inverters, every wire an RC ladder of 10 segments (`ring`, `ladder`) | 73,339 | stamp_linear | runnable |
+| `tran_postlayout_thin` | Post-layout, single run | the thin ring in transient from the kicked state, 1 ns | 73,339 | stamp_linear | runnable (section 12) |
 | `postlayout_thick_dc` | Post-layout, single run | 64 x 192 SRAM-like array on an RC supply mesh, RC bit and word lines, coupled bit-line pairs (`sram`, `mesh`) | 73,731 | factor | runnable |
 | `ensemble_op` | Ensemble moments | the small ring at 1,024 supply draws (golden-ratio sequence, 5% either side) | 27 x 1,024 lanes | solve | runnable |
-| `mixed_signal_counter` | Mixed-signal | two toggling master-slave flip-flops of NOR gates, each into an RC (`counter`) | 24 | events | known gap: the transient loop, events, a digital model |
-| `two_time_scales` | Widely separated time scales | 11-stage ring fed through a 1 ms RC (`ring`, slow supply) | 14 | step_control | known gap: the transient loop with step control |
+| `mixed_signal_counter` | Mixed-signal | two toggling master-slave flip-flops of NOR gates, each into an RC (`counter`) | 24 | events | known gap: a digital model whose events drive the analog transient |
+| `two_time_scales` | Widely separated time scales | 101-stage ring fed through a 1 ms RC (`ring`, slow supply) in transient from the kicked state, 20 ns | 104 | step_control | runnable (section 12) |
 | `periodic_steady_state` | Periodic and RF | 11-stage ring (`ring`) | 13 | solve (argued from counts) | known gap: shooting, harmonic balance |
 | `noise_one_instant` | Noise at one instant | 11-stage ring, whose crossing jitter is noise sampled at an instant | 13 | solve | known gap: A6 adjoint sampled noise |
 | `prelayout_bsim4_small` | Pre-layout, single circuit | chain of 50 CMOS inverters of BSIM4 (`cmosChain`), input low | 54 | evaluate | runnable (section 11) |
@@ -632,3 +635,121 @@ quickest full compile):
   vcvs_pole, vswitch, wline_1 to 4.
 - `asmhemt` has more than 64 charge sites, a core device's limit (`more
   unknowns or charge sites than a core device holds`).
+
+## 12. The transient cases
+
+Same host as section 7 (2 cores), `zig build bench -Dprobe` on the branch
+`transient` at the commit that made the transient cases runnable; the whole
+bench ran, every case complete. Four cases run the transient: three new
+(`tran_prelayout_single`, `tran_prelayout_sweep`, `tran_postlayout_thin`)
+and `two_time_scales`, which ran only its operating point while the loop
+was a known gap. Each starts from the ring kicked one disagreement away
+from a logic state (`circuits.kicked`: ngspice's `uic` with every unknown
+given), so the ring switches at once, and runs on ngspice's step control
+with a print step of 10 ps, which is also the longest step: the rings take
+about 2,000 steps in 20 ns and the thin ring about 100 in 1 ns, two Newton
+iterations a step. The single-circuit transient is a 333-stage ring, not
+the 25-stage one, and `two_time_scales` grew from 11 to 101 stages: on 27
+or 14 unknowns a step's work is near the probe's own clock reads (about
+30 ns a region call, section 4.3; the 25-stage ring measured 8.8%
+unattributed, above the 5% line).
+
+```
+tran_prelayout_single  (Pre-layout, single circuit; stages=333)
+  runnable; queries 1, failed 0, Newton iterations at most 4127; unknowns 335; linear sparse_lu (the features do not admit the alternative), width w4, workers 2
+  wall 124.344 ms, median of 5, spread 3.4% (124.060 to 128.247 ms)
+  region            share     calls          items      ns/item    median ms  spread   rate ns/item  distance  estimate ms  actual/est
+  assemble          23.6%      6134       10993616        2.672      29.3759    3.7%              -         -            -           -
+  factor            17.9%      4127        2740992        8.142      22.3182    4.0%          0.400    20.36x       0.0797      280.10
+  evaluate          17.8%      8257        2749581        8.065      22.1748    4.6%              -         -            -           -
+  step_control      10.0%      6021           6021     2064.357      12.4295    2.5%              -         -            -           -
+  solve              9.6%      4127           4127     2895.683      11.9505    2.8%              -    59.78x       0.1999       59.78
+  converge           8.1%      4127           4127     2437.630      10.0601    6.9%              -         -            -           -
+  commit_snapshot    7.9%      2007       43030080        0.229       9.8719    3.3%              -         -            -           -
+  output             3.4%      2010        5402864        0.788       4.2560   13.2%              -         -            -           -
+  symbolic           0.2%         1           1335      154.472       0.2062   21.6%              -         -            -           -
+  stamp_linear       0.1%      2008          15025        8.564       0.1287   55.4%              -         -            -           -
+  schedule           0.0%         2              2     9676.000       0.0194   53.7%              -         -            -           -
+  plan               0.0%         1              1     4646.000       0.0046   89.2%              -         -            -           -
+  unattributed       1.2%                                             1.5481
+  weakest   assemble: 23.6% of wall, no ceiling to compare against: measure its rate | expected evaluate: differs
+
+tran_prelayout_sweep  (Pre-layout sweeps; stages=25 points=64)
+  runnable; queries 64, failed 0, Newton iterations at most 4309; unknowns 27; linear sparse_lu (the features do not admit the alternative), width w4, workers 2
+  wall 322.836 ms, median of 5, spread 6.4% (318.816 to 339.569 ms)
+  region            share     calls          items      ns/item    median ms  spread   rate ns/item  distance  estimate ms  actual/est
+  evaluate          20.6%     11613       18580800        3.582      66.5507    5.7%              -         -            -           -
+  assemble          20.3%      7812       74552832        0.878      65.4312   13.0%              -         -            -           -
+  factor            15.0%      5805       17089966        2.835      48.4446   13.9%          0.400     7.09x       0.3533      137.13
+  converge          12.6%      5805         260578      156.411      40.7572    2.3%              -         -            -           -
+  step_control       9.8%      6021         385344       82.037      31.6124    5.7%              -         -            -           -
+  solve              8.2%      5805         371520       71.259      26.4742   13.3%              -    27.36x       0.9677       27.36
+  output             8.1%      2010       28814336        0.907      26.1424   19.4%              -         -            -           -
+  commit_snapshot    4.8%      2007      221958144        0.070      15.5599   10.5%              -         -            -           -
+  stamp_linear       0.1%      2008         192832        1.635       0.3154   23.9%              -         -            -           -
+  symbolic           0.0%         1            103      374.117       0.0385   15.8%              -         -            -           -
+  schedule           0.0%         2            128      278.664       0.0357   16.4%              -         -            -           -
+  plan               0.0%         1             64       75.047       0.0048   23.8%              -         -            -           -
+  unattributed       0.5%                                             1.4696
+  weakest   evaluate: 20.6% of wall, no ceiling to compare against: measure its rate | expected evaluate: matches
+
+two_time_scales  (Widely separated time scales; stages=101)
+  runnable; queries 1, failed 0, Newton iterations at most 4117; unknowns 104; linear sparse_lu (the features do not admit the alternative), width w4, workers 2
+  wall 43.089 ms, median of 5, spread 2.0% (42.892 to 43.760 ms)
+  region            share     calls          items      ns/item    median ms  spread   rate ns/item  distance  estimate ms  actual/est
+  assemble          22.1%      6124        3381696        2.814       9.5154    1.9%              -         -            -           -
+  factor            20.6%      4117        1651318        5.368       8.8636    1.8%          0.400    13.42x       0.0481      184.20
+  evaluate          17.1%      8237         831937        8.840       7.3542    1.5%              -         -            -           -
+  step_control       9.8%      6021           6021      701.724       4.2251    2.8%              -         -            -           -
+  solve              9.1%      4117           4117      955.429       3.9335   15.9%              -    64.40x       0.0611       64.40
+  commit_snapshot    8.1%      2007       13358592        0.260       3.4752    2.3%              -         -            -           -
+  converge           7.5%      4117           4117      788.356       3.2457    2.6%              -         -            -           -
+  output             2.2%      2010        1688384        0.572       0.9654   14.2%              -         -            -           -
+  stamp_linear       0.2%      2008           6007       16.187       0.0972    4.7%              -         -            -           -
+  symbolic           0.2%         1            410      236.973       0.0972   45.5%              -         -            -           -
+  schedule           0.0%         2              2     7412.500       0.0148   62.5%              -         -            -           -
+  plan               0.0%         1              1     2908.000       0.0029   63.4%              -         -            -           -
+  unattributed       3.0%                                             1.2987
+  weakest   assemble: 22.1% of wall, no ceiling to compare against: measure its rate | expected step_control: differs
+
+tran_postlayout_thin  (Post-layout, single run; stages=6667 segments=10)
+  runnable; queries 1, failed 0, Newton iterations at most 214; unknowns 73339; linear sparse_lu (the features do not admit the alternative), width w4, workers 2
+  wall 2021.653 ms, median of 5, spread 19.4% (1815.860 to 2207.283 ms)
+  region            share     calls          items      ns/item    median ms  spread   rate ns/item  distance  estimate ms  actual/est
+  factor            37.0%       214       38701290       19.304     747.0846   28.5%          0.400    48.26x      21.6007       34.59
+  assemble          26.3%       321      111287490        4.776     531.4868   13.1%              -         -            -           -
+  commit_snapshot    9.8%       107      502225472        0.394     197.7081   13.5%              -         -            -           -
+  step_control       9.5%       321            321   597837.146     191.9057   11.3%              -         -            -           -
+  solve              8.6%       214            214   809273.201     173.1845   14.7%              -     4.33x      40.0020        4.33
+  converge           2.7%       214            214   257241.991      55.0498   36.3%              -         -            -           -
+  evaluate           2.3%       431        2873477       16.458      47.2913   25.4%              -         -            -           -
+  output             2.2%       110       64539184        0.679      43.8464   10.9%              -         -            -           -
+  symbolic           1.4%         1         226681      126.559      28.6886    7.6%              -         -            -           -
+  stamp_linear       0.3%       108        2260251        2.476       5.5959   12.5%              -         -            -           -
+  schedule           0.0%         2              2   173747.000       0.3475   33.9%              -         -            -           -
+  plan               0.0%         1              1     5422.000       0.0054   31.9%              -         -            -           -
+  unattributed      -0.0%                                            -0.5416
+  weakest   factor: 37.0% of wall, 48.26x the machine file's rate: far from its ceiling, fix the code | expected stamp_linear: differs
+```
+
+How to read them. On the rings `assemble` binds (22-24% of wall), ahead of
+`evaluate` and `factor`. Its calls are every iteration's assembly (4,127
+on the single ring) and every attempt's history (2,007): per iteration it
+adds the step-size plane `J_step = G + w C` to the devices' `G` and `w C`
+stamps, multiplies `J_step` by the iterate and forms the residual
+`J_step x + offset + f + w q + history` (four reductions, a sparse product,
+two maps and a scatter; `charge_flux_mna.assembleTransient`). The research expected
+`evaluate` (83-88% on ngspice with BSIM4), which these five-line models
+cannot show. `step_control`
+(9.5-10%) and `commit_snapshot` (5-10%) are the loop's own cost: the
+bound per row and the past moved plane by plane on every accepted step.
+The sweep binds on `evaluate`, as argued: 64 lanes a pass make the
+per-call costs small beside the per-lane work. `two_time_scales` binds on
+`assemble`, not on `step_control` as the research expected: at ngspice's
+rules the longest step (the print step) caps every step, so the rings
+never reach the steps their truncation bound allows and the envelope's
+time scale never shows in 20 ns. The thin ring binds on `factor` (37%,
+48x the machine file's rate), as its operating point does; `stamp_linear`
+is 0.3% because the step-size plane is restamped only when the step size
+changes (section 4.2), where ngspice restamps every iteration.
+

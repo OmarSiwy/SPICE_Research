@@ -50,14 +50,22 @@ Gate on the exit code, never on a piped tail.
 | A plan's choice runs without the body it names | the rule that nothing is a silent fallback: each pinned item refuses its batch and its rows publish NaN | `tests/spine.zig` | merge |
 | A user's accuracy option out of range reaches a solver | `core.accuracy.invalidOption` | `tests/spine.zig` | merge |
 | A lane's first factor on trial is not its own | the lane factored alone, bitwise; a hand-worked lane whose trial fails | `src/solver/linear/sparse_lu/root.zig` | merge |
-| A lane leaks into its neighbour | each lane bitwise equal to its run alone | `tests/kernels.zig`, `tests/assembly.zig`, `tests/spine.zig`, `tests/continuation.zig` (lanes on different rungs), `src/solver/linear/sparse_lu/root.zig`, `src/kernel/limit.zig` | merge |
-| Thread nondeterminism | one worker and N workers give the same bytes | `tests/kernels.zig`, `tests/assembly.zig`, `tests/schedule.zig`, `tests/spine.zig`, `tests/continuation.zig`, `tests/probe_counts.zig`, `src/exec/pool.zig` | merge |
-| The bench's counts move with workers or repeats | the first run on one worker; with the probe out, every count zero | `tests/bench.zig`, run with the probe in and out by one `zig build test`; every bench run | merge |
+| A lane leaks into its neighbour | each lane bitwise equal to its run alone | `tests/kernels.zig`, `tests/assembly.zig`, `tests/spine.zig`, `tests/continuation.zig` (lanes on different rungs), `tests/transient.zig` (lanes on their own grids), `src/solver/integrate/companion.zig`, `src/solver/integrate/clock.zig`, `src/solver/linear/sparse_lu/root.zig`, `src/kernel/limit.zig` | merge |
+| Thread nondeterminism | one worker and N workers give the same bytes | `tests/kernels.zig`, `tests/assembly.zig`, `tests/schedule.zig`, `tests/spine.zig`, `tests/continuation.zig`, `tests/transient.zig`, `tests/probe_counts.zig`, `src/exec/pool.zig` | merge |
+| The bench's counts move with workers or repeats | the first run on one worker; with the probe out, every count zero (a transient sweep among the cases, so `step_control` and `commit_snapshot` are counted) | `tests/bench.zig`, run with the probe in and out by one `zig build test`; every bench run | merge |
 | A bench case file not picked up, or a case with no file | the directory listed at run time against the generated registry | `tests/bench.zig` | merge |
 | Dependence on names, order or scale | metamorphic: rename, reorder, scale every current | `tests/slice.zig`, `tests/schedule.zig` | merge |
 | Pull assembly wrong | a naive scatter in contribution order; a hand-worked pattern | `tests/assembly.zig`, `src/core/pattern.zig` | merge |
 | Junction limiting not ngspice's | `DEVpnjlim` transcribed with its branches | `src/kernel/limit.zig` | merge |
 | Wrong integrator order | observed order on an RC decay (even and uneven grids) and a ringing RLC, against their closed forms | `src/solver/integrate/coefficients.zig` | merge |
+| A transient off its closed form | an RC driven by a ramp and a ringing RLC in closed form, the worst error between bounds in `reltol^(2/3)` (ngspice's control makes `h^3` proportional to reltol) and falling with reltol | `tests/transient.zig` | merge |
+| The loop's integrator not the one its order claims | observed order on fixed grids inside the loop: 1 for backward Euler, 2 for the trapezoid and Gear-2 | `tests/transient.zig` | merge |
+| A wrong transient on the shared circuit | the collection's hand-worked runs (`scripts/models.py` `tran`, backward Euler, trapezoid, Gear-2, 10 steps) through `tests/fixtures/transient.py` | `tests/transient.zig` | merge |
+| Charge created or lost by the companion | a floating capacitor island: every node's charge as it started, within Newton's acceptance | `tests/transient.zig` | merge |
+| A source edge stepped over | every pulse corner an accepted time, bit for bit | `tests/transient.zig` | merge |
+| The time loop not ngspice's | ngspice 45.2 on three decks a committed generator writes (an RC pulse train, a rectifier with EM1, an inverter chain with SQL): the same accepted points, rejections and iterations at the default control, values within each fixture's tolerance capped and not (decision 6.12; the reasons in the fixture) | `tests/ngspice_transient.zig` through `tests/fixtures/ngspice_transient.py` | merge |
+| The first iterate not ngspice's | the line through two points worked by hand; the inverter chain's agreement with ngspice, which moved from 5.4 mV to 7.6 uV with it | `src/solver/integrate/past.zig`, `tests/ngspice_transient.zig` | merge |
+| ngspice's step rules transcribed wrongly | `cktterr.c`'s bound on charges with known divided differences; `dctran.c`'s accept, order, landing and failure rules case by case | `src/solver/integrate/policy.zig`, `src/solver/integrate/clock.zig` | merge |
 | A wrong error constant | the one-step charge error on `q = t^(p+1)`, exactly `C h^(p+1) (p+1)!` | `src/solver/integrate/coefficients.zig` | merge |
 | A wrong dense output | a cubic trajectory reproduced; the midpoint error `h^4 x'''' / 384` on `exp(-t)` | `src/solver/integrate/dense_output.zig` | merge |
 | An event located late, early or not at all | cubics built from their roots, the earliest of three; a crossing on a dense output at a known time | `src/events/locate.zig`, `src/solver/integrate/dense_output.zig` | merge |
@@ -72,7 +80,8 @@ Gate on the exit code, never on a piped tail.
 | A wrong level allocation or telescope | hand arithmetic that meets the target variance exactly; a geometric series in closed form | `src/estimate/levels.zig`, `src/estimate/combine.zig` | merge |
 | A wrong importance weight | a normal tail `erfc(3 / sqrt 2) / 2`, estimated within five standard errors; the weight at the shift by hand | `src/estimate/combine.zig` | merge |
 | A registered candidate drifting: B4 | plain Monte Carlo on independent points, which B4 must match without bias, and the biased coarse level it must not | `src/estimate/multilevel.zig` | merge |
-| A registered candidate drifting: A6, B5, P2, P4, S4, N2, nested dissection | brief 4.10's oracle of each: the covariance recursion, the trapezoid at matched accuracy, every instance evaluated bitwise, the unchanged acceptance test, a closed-form envelope, the direct solve, fill against a simpler order | known gaps, `tests/known_gaps/` | merge (expected failures) |
+| A registered candidate drifting: B5 | the incumbent trapezoid at matched accuracy on round 2's pulse trains (fewer steps, under twice the iterations); the RC's closed form; the crossings of a tight reference, each event an accepted time | `tests/step_machine.zig` | merge |
+| A registered candidate drifting: A6, P2, P4, S4, N2, nested dissection | brief 4.10's oracle of each: the covariance recursion, every instance evaluated bitwise, the unchanged acceptance test, a closed-form envelope, the direct solve, fill against a simpler order | known gaps, `tests/known_gaps/` | merge (expected failures) |
 | A registered item's declarations drift from the planner's | `plan.Item` and `Item.class`; every item but the host-ceiling gate has one file | `tests/registered.zig` | merge |
 | Wrong placement | table-driven cases including ESpice's `placement.tsv`; purity by types and compile-time evaluation | `tests/placement/` | merge |
 | A backend trusted before it is proven | the `oracle_passed` flag; the planner never auto-places without it | `tests/placement/cases.zig`, `tests/placement/machines.zig` | merge |
@@ -85,7 +94,7 @@ Gate on the exit code, never on a piped tail.
 | A GPU kernel differs from the host | the width-1 host run, bitwise, on the card | `tests/kernels.zig` ("gpu oracle"), `tests/devices.zig` | nightly, where a CUDA device opens |
 | A known gap closes without anyone noticing, or a document lists stale ones | the gap runner; the table rendered into this file | `tests/known_gaps.zig` | merge |
 | An iterative solve accepted wrongly | the direct solve of the same system; the all-cells-switching case of round 1's `e4_rails.py` must trigger the fallback | known gap `torn_krylov` | merge (expected failure) |
-| The event path end to end | a clocked flip-flop into an RC against its analog twin; located events against landed ones | not built: no digital device and no transient exist; B5's row below carries the integrator half | none yet |
+| The event path end to end | a clocked flip-flop into an RC against its analog twin; located events against landed ones | the analog half: located events against a tight reference's crossings (`tests/step_machine.zig`); not built: no digital device | merge (analog half) |
 | Periodic noise | sideband-injection lanes, as `round3/timescales/s3_pnoise.py` | not built: no PNOISE | none yet |
 | A production model in a circuit | `round4/oracle/fixtures.json`, ngspice 45.2 on three decks, each with its tolerance | not built: no BSIM4 or PSP103 device | none yet |
 
@@ -107,9 +116,7 @@ test fails when it differs, and prints the block to paste.
 | Marker | Registered item (brief 2.5) | Body | To adapt | Fails with |
 |---|---|---|---|---|
 | `bsim4_resistance_modes` | the incumbent's | `src/device/vera_map.zig` or `src/analysis/op.zig` | ngspice 45.2 through OSDI (plain Newton; its cold start, `MODEINITJCT`, is one candidate) | `LaneFailed` |
-| `ngspice_grid_policy` | the incumbent's | `src/solver/integrate/policy.zig` | ESpice `development` `src/analysis/tran/integrator.zig`, `stepBound` (a5364cd); ngspice `cktterr.c`, `dctran.c` | `NotBuilt` |
 | `nested_dissection` | 1, `nested_dissection` | `src/solver/linear/nested_dissection.zig` | ESpice `development` `src/solver/nd.zig` (a5364cd) | `NotBuilt` |
-| `step_machine` | 2, `step_machine` | `src/solver/integrate/step_machine.zig` | ESpice `development` `src/analysis/tran/trbdf2.zig` (a5364cd); round 2 `x5_step_machine.py` | `NotBuilt` |
 | `adjoint_sampled_noise` | 3, `adjoint_sampled_noise` | `src/solver/integrate/adjoint_noise.zig` | round 1 `e1_noise_mc.py` | `NotBuilt` |
 | `torn_krylov` | 5, `torn_krylov` | `src/solver/linear/torn_krylov.zig` | ESpice `main` `src/solver/gmres.zig`, `bbd.zig` (9578555); round 4 `bigdesigns/run_design.py` | `NotBuilt` |
 | `bit_equal_bypass` | 6, `bit_equal_bypass` | `src/solver/nonlinear/bypass.zig` | round 3 `prelayout/p1_dedup.py` | `NotBuilt` |

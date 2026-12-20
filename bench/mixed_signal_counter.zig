@@ -1,8 +1,8 @@
 //! Case: mixed-signal. A ripple counter of two toggling master-slave
 //! flip-flops of NOR gates, each output into an RC that clocks the next: the
 //! analog twin of a clocked flip-flop into an RC. Known gap: the case needs
-//! a transient with events; it runs the operating point that transient
-//! starts from.
+//! a digital device model whose events drive the analog transient; it runs
+//! the operating point that transient starts from.
 //! Cites: build brief 2.2 (why events are slow), 4.7, 4.10 (the flip-flop
 //! against its analog twin), 4.11.
 //!
@@ -41,7 +41,7 @@ pub const evidence = "brief 2.2 (ESpice's own answer): events are slow because o
     "timestep; brief 4.11: mixed-signal, a clocked flip-flop into an RC, events";
 
 /// The piece the case waits for.
-pub const status: registry.case.Status = .{ .gap = "the transient loop and its events (src/solver/integrate/, src/events/) and a digital device model" };
+pub const status: registry.case.Status = .{ .gap = "a digital device model whose events drive the analog transient (the loop and its located events exist)" };
 
 /// The counter, clock low.
 pub fn build(gpa: Allocator, at: Size) Allocator.Error!core.circuit.Circuit {
