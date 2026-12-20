@@ -443,10 +443,9 @@ fn stampsOf(comptime D: type, comptime plane: contract.Plane, comptime row: u8) 
 }
 
 /// The unknown device row or column `unknown` of `instance` lands in: its
-/// terminal's node, or its internal unknown.
+/// terminal's node, or its internal unknown, after a merge.
 fn unknownOf(batch: Batch, unknown: u8, instance: u32) UnknownId {
-    if (unknown < batch.terminal_count) return Circuit.unknownOf(batch.terminal(unknown)[instance]);
-    return batch.internal(unknown - batch.terminal_count, instance);
+    return batch.unknownOf(unknown, instance);
 }
 
 /// Writes (or counts) the linear elements' stamps from position `first`:

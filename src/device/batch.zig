@@ -49,7 +49,8 @@ pub fn Card(comptime kind: Kind) type {
 
 /// Opens a batch of model `kind` with card `model` for at most
 /// `instance_capacity` instances. The batch stamps the step-size plane when
-/// the model declares both Jacobians constant, the iteration plane otherwise.
+/// the model declares both Jacobians constant, the iteration plane
+/// otherwise, and merges the unknowns the card merges (`models.merges`).
 pub fn card(
     builder: *Builder,
     comptime kind: Kind,
@@ -60,6 +61,7 @@ pub fn card(
     const fields = @typeInfo(D.Model).@"struct".field_names;
     var flat: [fields.len]f64 = undefined;
     inline for (fields, &flat) |field, *value| value.* = @field(model, field);
+    var roots: [contract.unknownCount(D)]u8 = undefined;
     return .{ .id = try builder.batch(.{
         .kind = @backingInt(kind),
         .terminal_count = D.terminal_count,
@@ -68,6 +70,7 @@ pub fn card(
         .plane = plane(D),
         .class_fields = classFields(D),
         .card = &flat,
+        .merges = models.merges(kind, &model, &roots),
     }, instance_capacity) };
 }
 

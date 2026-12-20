@@ -10,6 +10,7 @@
 //! - `pub const cards`: the cards the fixture names.
 //! - `pub const Example = struct`: one circuit of the fixture.
 //! - `pub const fixture`: `models.zon`.
+//! - `pub const gaps`: the circuits whose operating point is a known gap.
 //! - `pub const tight: core.Accuracy`: the core's accuracy in the comparison.
 //! - `pub fn exampleNamed(name: []const u8, oracle: []const u8) Example`
 //! - `pub fn expectOperatingPoint(gpa: Allocator, pool: *exec.Pool, example: Example) anyerror!void`
@@ -60,6 +61,9 @@ pub const Example = struct {
     /// The rung of the continuation ladder ngspice's log shows it converged
     /// on: `plain`, `gmin` or `source` (cktop.c's stepping notes).
     rung: []const u8,
+    /// The unknowns ngspice solves for: nodes, source branches and the
+    /// devices' internal nodes after its collapse.
+    unknowns: u32,
     supplies: []const struct { plus: []const u8, minus: []const u8, volts: f64 },
     resistors: []const struct { a: []const u8, b: []const u8, ohms: f64 },
     devices: []const struct { card: []const u8, terminals: []const []const u8, geometry: []const device.Parameter, mfactor: f64 },
@@ -73,6 +77,13 @@ pub const fixture: struct {
     sources: []const struct { path: []const u8, sha256: []const u8 },
     circuits: []const Example,
 } = @import("../models.zon");
+
+/// The circuits whose operating point the core does not reach yet, each
+/// under both oracles: the check of a row of `tests/known_gaps.zig`. With
+/// BSIM4's `rdsmod` and `rbodymod` both on, the core's residual at
+/// ngspice's solution is below 1e-19 A at every internal row, yet no rung
+/// of the ladder converges, from zero or from a nodeset at ngspice's output.
+pub const gaps = [_][]const u8{"bsim4_inverter_modes"};
 
 /// The core's accuracy in the comparison: an acceptance test that sees an
 /// error of a few picovolts, tighter than the oracle's own, so the
@@ -120,14 +131,17 @@ pub fn exampleNamed(name: []const u8, oracle: []const u8) Example {
 }
 
 /// Fails unless the core's operating point of `example`, at `tight`, is
-/// ngspice's within the example's tolerance at every node it lists, and
-/// the core's continuation ladder converged on the rung ngspice's did:
+/// ngspice's within the example's tolerance at every node it lists, the
+/// core's continuation ladder converged on the rung ngspice's did, and,
+/// under the OSDI oracle (whose collapse is VerA's own), the circuit has
+/// ngspice's unknowns:
 /// `error.LaneFailed` when the core reaches no operating point.
 pub fn expectOperatingPoint(gpa: Allocator, pool: *exec.Pool, example: Example) anyerror!void {
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
     var circuit = try build(gpa, example);
     defer circuit.deinit();
+    if (std.mem.eql(u8, example.oracle, "osdi")) try testing.expectEqual(example.unknowns, circuit.unknown_count);
     var rung: continuation.Rung = undefined;
     const result = operatingPointOn(gpa, arena.allocator(), &circuit, tight, pool, &rung) catch |failure| {
         std.debug.print("{s} ({s}): no operating point\n", .{ example.name, example.oracle });

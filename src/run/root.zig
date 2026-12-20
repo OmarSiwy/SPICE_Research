@@ -456,6 +456,7 @@ fn names(arena: Allocator, circuit: *const Circuit) Allocator.Error![]const []co
     }
     var named: usize = circuit.nodeCount() + circuit.voltage_sources.volts.len;
     for (circuit.batches, 0..) |batch, batch_index| for (0..batch.internal_count) |internal| for (0..batch.instance_count) |instance| {
+        if (!batch.ownsInternal(@intCast(internal))) continue;
         const unknown = batch.internal(@intCast(internal), @intCast(instance));
         list[unknown.index()] = try std.fmt.allocPrint(arena, "i(batch{d}.{d}.{d})", .{ batch_index, instance, internal });
         named += 1;

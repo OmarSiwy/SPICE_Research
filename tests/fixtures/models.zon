@@ -16,6 +16,7 @@
             .relative = 1e-08,
             .absolute = 1e-09,
             .rung = "plain",
+            .unknowns = 5,
             .supplies = .{
                 .{ .plus = "vdd", .minus = "0", .volts = 1.2 },
                 .{ .plus = "in", .minus = "0", .volts = 0.0 },
@@ -38,6 +39,7 @@
             .relative = 1e-08,
             .absolute = 1e-09,
             .rung = "plain",
+            .unknowns = 5,
             .supplies = .{
                 .{ .plus = "vdd", .minus = "0", .volts = 1.2 },
                 .{ .plus = "in", .minus = "0", .volts = 0.0 },
@@ -60,6 +62,7 @@
             .relative = 1e-08,
             .absolute = 1e-09,
             .rung = "plain",
+            .unknowns = 5,
             .supplies = .{
                 .{ .plus = "vdd", .minus = "0", .volts = 1.2 },
                 .{ .plus = "in", .minus = "0", .volts = 0.3 },
@@ -82,6 +85,7 @@
             .relative = 1e-08,
             .absolute = 1e-09,
             .rung = "plain",
+            .unknowns = 5,
             .supplies = .{
                 .{ .plus = "vdd", .minus = "0", .volts = 1.2 },
                 .{ .plus = "in", .minus = "0", .volts = 0.3 },
@@ -104,6 +108,7 @@
             .relative = 1e-08,
             .absolute = 1e-09,
             .rung = "plain",
+            .unknowns = 5,
             .supplies = .{
                 .{ .plus = "vdd", .minus = "0", .volts = 1.2 },
                 .{ .plus = "in", .minus = "0", .volts = 0.5 },
@@ -126,6 +131,7 @@
             .relative = 1e-08,
             .absolute = 1e-09,
             .rung = "plain",
+            .unknowns = 5,
             .supplies = .{
                 .{ .plus = "vdd", .minus = "0", .volts = 1.2 },
                 .{ .plus = "in", .minus = "0", .volts = 0.5 },
@@ -148,6 +154,7 @@
             .relative = 1e-08,
             .absolute = 1e-09,
             .rung = "plain",
+            .unknowns = 5,
             .supplies = .{
                 .{ .plus = "vdd", .minus = "0", .volts = 1.2 },
                 .{ .plus = "in", .minus = "0", .volts = 0.55 },
@@ -170,6 +177,7 @@
             .relative = 1e-08,
             .absolute = 1e-09,
             .rung = "plain",
+            .unknowns = 5,
             .supplies = .{
                 .{ .plus = "vdd", .minus = "0", .volts = 1.2 },
                 .{ .plus = "in", .minus = "0", .volts = 0.55 },
@@ -192,6 +200,7 @@
             .relative = 1e-08,
             .absolute = 1e-09,
             .rung = "plain",
+            .unknowns = 5,
             .supplies = .{
                 .{ .plus = "vdd", .minus = "0", .volts = 1.2 },
                 .{ .plus = "in", .minus = "0", .volts = 0.6 },
@@ -214,6 +223,7 @@
             .relative = 1e-08,
             .absolute = 1e-09,
             .rung = "plain",
+            .unknowns = 5,
             .supplies = .{
                 .{ .plus = "vdd", .minus = "0", .volts = 1.2 },
                 .{ .plus = "in", .minus = "0", .volts = 0.6 },
@@ -236,6 +246,7 @@
             .relative = 1e-08,
             .absolute = 1e-09,
             .rung = "plain",
+            .unknowns = 5,
             .supplies = .{
                 .{ .plus = "vdd", .minus = "0", .volts = 1.2 },
                 .{ .plus = "in", .minus = "0", .volts = 0.7 },
@@ -258,6 +269,7 @@
             .relative = 1e-08,
             .absolute = 1e-09,
             .rung = "plain",
+            .unknowns = 5,
             .supplies = .{
                 .{ .plus = "vdd", .minus = "0", .volts = 1.2 },
                 .{ .plus = "in", .minus = "0", .volts = 0.7 },
@@ -280,6 +292,7 @@
             .relative = 1e-08,
             .absolute = 1e-09,
             .rung = "plain",
+            .unknowns = 5,
             .supplies = .{
                 .{ .plus = "vdd", .minus = "0", .volts = 1.2 },
                 .{ .plus = "in", .minus = "0", .volts = 1.2 },
@@ -302,6 +315,7 @@
             .relative = 1e-08,
             .absolute = 1e-09,
             .rung = "plain",
+            .unknowns = 5,
             .supplies = .{
                 .{ .plus = "vdd", .minus = "0", .volts = 1.2 },
                 .{ .plus = "in", .minus = "0", .volts = 1.2 },
@@ -317,6 +331,52 @@
             },
         },
         .{
+            .name = "bsim4_inverter_modes",
+            .oracle = "osdi",
+            .deck = "tests/fixtures/models/bsim4_inverter_modes_osdi.sp",
+            .deck_sha256 = "aea8d9197b5fa4470099bc862ef9df9b6b1df2b411a34e61483ead0338a97faa",
+            .relative = 1e-08,
+            .absolute = 1e-09,
+            .rung = "plain",
+            .unknowns = 17,
+            .supplies = .{
+                .{ .plus = "vdd", .minus = "0", .volts = 1.2 },
+                .{ .plus = "in", .minus = "0", .volts = 0.6 },
+            },
+            .resistors = .{
+            },
+            .devices = .{
+                .{ .card = "bsim4_pch", .terminals = .{ "out", "in", "vdd", "vdd" }, .geometry = .{ .{ .name = "w", .value = 8e-07 }, .{ .name = "l", .value = 1e-07 }, .{ .name = "ad", .value = 2e-13 }, .{ .name = "as", .value = 2e-13 }, .{ .name = "pd", .value = 2.1e-06 }, .{ .name = "ps", .value = 2.1e-06 }, .{ .name = "rdsmod", .value = 1 }, .{ .name = "rgatemod", .value = 1 }, .{ .name = "rbodymod", .value = 1 } }, .mfactor = 1.0 },
+                .{ .card = "bsim4_nch", .terminals = .{ "out", "in", "0", "0" }, .geometry = .{ .{ .name = "w", .value = 4e-07 }, .{ .name = "l", .value = 1e-07 }, .{ .name = "ad", .value = 1e-13 }, .{ .name = "as", .value = 1e-13 }, .{ .name = "pd", .value = 1.3e-06 }, .{ .name = "ps", .value = 1.3e-06 }, .{ .name = "rdsmod", .value = 1 }, .{ .name = "rgatemod", .value = 1 }, .{ .name = "rbodymod", .value = 1 } }, .mfactor = 1.0 },
+            },
+            .expected = .{
+                .{ .node = "out", .volts = 0.02307297677315374 },
+            },
+        },
+        .{
+            .name = "bsim4_inverter_modes",
+            .oracle = "builtin",
+            .deck = "tests/fixtures/models/bsim4_inverter_modes_builtin.sp",
+            .deck_sha256 = "0485f206d3624cd4714f3c0e74939672764ea3276ecc5f315ef1435030bbb992",
+            .relative = 1e-08,
+            .absolute = 1e-09,
+            .rung = "plain",
+            .unknowns = 13,
+            .supplies = .{
+                .{ .plus = "vdd", .minus = "0", .volts = 1.2 },
+                .{ .plus = "in", .minus = "0", .volts = 0.6 },
+            },
+            .resistors = .{
+            },
+            .devices = .{
+                .{ .card = "bsim4_pch", .terminals = .{ "out", "in", "vdd", "vdd" }, .geometry = .{ .{ .name = "w", .value = 8e-07 }, .{ .name = "l", .value = 1e-07 }, .{ .name = "ad", .value = 2e-13 }, .{ .name = "as", .value = 2e-13 }, .{ .name = "pd", .value = 2.1e-06 }, .{ .name = "ps", .value = 2.1e-06 }, .{ .name = "rdsmod", .value = 1 }, .{ .name = "rgatemod", .value = 1 }, .{ .name = "rbodymod", .value = 1 } }, .mfactor = 1.0 },
+                .{ .card = "bsim4_nch", .terminals = .{ "out", "in", "0", "0" }, .geometry = .{ .{ .name = "w", .value = 4e-07 }, .{ .name = "l", .value = 1e-07 }, .{ .name = "ad", .value = 1e-13 }, .{ .name = "as", .value = 1e-13 }, .{ .name = "pd", .value = 1.3e-06 }, .{ .name = "ps", .value = 1.3e-06 }, .{ .name = "rdsmod", .value = 1 }, .{ .name = "rgatemod", .value = 1 }, .{ .name = "rbodymod", .value = 1 } }, .mfactor = 1.0 },
+            },
+            .expected = .{
+                .{ .node = "out", .volts = 0.02307297677316217 },
+            },
+        },
+        .{
             .name = "bsim4_chain",
             .oracle = "osdi",
             .deck = "tests/fixtures/models/bsim4_chain_osdi.sp",
@@ -324,6 +384,7 @@
             .relative = 1e-08,
             .absolute = 1e-09,
             .rung = "plain",
+            .unknowns = 9,
             .supplies = .{
                 .{ .plus = "vdd", .minus = "0", .volts = 1.2 },
                 .{ .plus = "in", .minus = "0", .volts = 0.55 },
@@ -358,6 +419,7 @@
             .relative = 1e-08,
             .absolute = 1e-09,
             .rung = "plain",
+            .unknowns = 9,
             .supplies = .{
                 .{ .plus = "vdd", .minus = "0", .volts = 1.2 },
                 .{ .plus = "in", .minus = "0", .volts = 0.55 },
@@ -392,6 +454,7 @@
             .relative = 1e-08,
             .absolute = 1e-09,
             .rung = "plain",
+            .unknowns = 4,
             .supplies = .{
                 .{ .plus = "vdd", .minus = "0", .volts = 1.2 },
             },
@@ -416,6 +479,7 @@
             .relative = 1e-08,
             .absolute = 1e-09,
             .rung = "plain",
+            .unknowns = 4,
             .supplies = .{
                 .{ .plus = "vdd", .minus = "0", .volts = 1.2 },
             },
@@ -440,6 +504,7 @@
             .relative = 1e-08,
             .absolute = 1e-09,
             .rung = "plain",
+            .unknowns = 4,
             .supplies = .{
                 .{ .plus = "vdd", .minus = "0", .volts = 1.2 },
             },
@@ -464,6 +529,7 @@
             .relative = 1e-08,
             .absolute = 1e-09,
             .rung = "plain",
+            .unknowns = 4,
             .supplies = .{
                 .{ .plus = "vdd", .minus = "0", .volts = 1.2 },
             },
@@ -488,6 +554,7 @@
             .relative = 1e-08,
             .absolute = 1e-09,
             .rung = "plain",
+            .unknowns = 11,
             .supplies = .{
                 .{ .plus = "vdd", .minus = "0", .volts = 1.2 },
                 .{ .plus = "inp", .minus = "0", .volts = 0.65 },
@@ -517,6 +584,7 @@
             .relative = 1e-08,
             .absolute = 1e-09,
             .rung = "plain",
+            .unknowns = 11,
             .supplies = .{
                 .{ .plus = "vdd", .minus = "0", .volts = 1.2 },
                 .{ .plus = "inp", .minus = "0", .volts = 0.65 },
@@ -546,6 +614,7 @@
             .relative = 1e-08,
             .absolute = 1e-09,
             .rung = "plain",
+            .unknowns = 7,
             .supplies = .{
                 .{ .plus = "vdd", .minus = "0", .volts = 1.2 },
                 .{ .plus = "in", .minus = "0", .volts = 0.6 },
@@ -568,6 +637,7 @@
             .relative = 1e-08,
             .absolute = 1e-09,
             .rung = "gmin",
+            .unknowns = 19,
             .supplies = .{
                 .{ .plus = "vdd", .minus = "0", .volts = 1.2 },
                 .{ .plus = "in", .minus = "0", .volts = 0.55 },
@@ -602,6 +672,7 @@
             .relative = 1e-08,
             .absolute = 1e-09,
             .rung = "plain",
+            .unknowns = 6,
             .supplies = .{
                 .{ .plus = "vdd", .minus = "0", .volts = 1.2 },
             },
@@ -626,6 +697,7 @@
             .relative = 1e-08,
             .absolute = 1e-09,
             .rung = "gmin",
+            .unknowns = 14,
             .supplies = .{
                 .{ .plus = "vdd", .minus = "0", .volts = 1.2 },
                 .{ .plus = "inp", .minus = "0", .volts = 0.65 },

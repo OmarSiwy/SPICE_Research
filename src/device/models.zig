@@ -12,9 +12,11 @@
 //! - `pub fn Device(comptime kind: Kind) type`: the namespace of a model.
 //! - `pub fn handWritten(comptime kind: Kind) bool`: whether `kind` is one of the five.
 //! - `pub fn model(comptime kind: Kind, card: []const Parameter, geometry: []const Parameter) CardError!Device(kind).Model`: a production card.
+//! - `pub fn merges(comptime kind: Kind, card: *const Device(kind).Model, buffer: *[...]u8) []const u8`: the unknowns a card merges.
 
 const std = @import("std");
 const production = @import("production");
+const contract = @import("contract.zig");
 const vera_map = @import("vera_map.zig");
 const rt = @import("models/rt.zig");
 const cnl = @import("models/cnl.zig");
@@ -57,4 +59,12 @@ pub fn handWritten(comptime kind: Kind) bool {
 pub fn model(comptime kind: Kind, card: []const vera_map.Parameter, geometry: []const vera_map.Parameter) vera_map.CardError!Device(kind).Model {
     comptime std.debug.assert(!handWritten(kind));
     return vera_map.card(Device(kind), card, geometry);
+}
+
+/// Which unknowns of a batch of `kind` with `card` merge into which
+/// (a production model's collapse of its card; none for a hand-written
+/// model), written into `buffer`, which the result borrows; empty for none.
+pub fn merges(comptime kind: Kind, card: *const Device(kind).Model, buffer: *[contract.unknownCount(Device(kind))]u8) []const u8 {
+    if (comptime handWritten(kind)) return &.{};
+    return vera_map.merges(Device(kind), card, buffer);
 }

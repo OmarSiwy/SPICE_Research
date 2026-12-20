@@ -15,7 +15,9 @@ Two oracles, each a run of ngspice 45.2:
   as the `osdi` oracle's: what ngspice's own convergence allows.
 
 Cards come from `tests/cards/*.zon` (written by `tools/cards.py`); nothing is
-retyped. Run from the repository root:
+retyped. A circuit's `modes` set model switches on every card it uses (the
+resistance modes of BSIM4, whose internal nodes then stay unknowns); the
+core receives them after the geometry, ngspice on the `.model` line. Run from the repository root:
 
     python3 -I tests/fixtures/models/generate.py NGSPICE VERA ZIG
 
@@ -31,6 +33,8 @@ import sys
 import tempfile
 
 HERE = "tests/fixtures/models"
+# The constants ngspice's `print all` lists beside the circuit's unknowns.
+CONSTANTS = {"false", "true", "boltz", "c", "e", "echarge", "kelvin", "no", "pi", "planck", "yes"}
 CARDS = "tests/cards"
 OSDI_TOLERANCE = (1e-8, 1e-9)
 BUILTIN_TOLERANCE = OSDI_TOLERANCE
@@ -99,6 +103,7 @@ PSP_P = {"w": 2e-6, "l": 0.1e-6}
 CIRCUITS = (
     [(f"bsim4_inverter_{int(v * 100):03d}", bsim4_inverter(v)) for v in (0.0, 0.3, 0.5, 0.55, 0.6, 0.7, 1.2)]
     + [
+        ("bsim4_inverter_modes", dict(bsim4_inverter(0.6), modes={"rdsmod": 1, "rgatemod": 1, "rbodymod": 1})),
         ("bsim4_chain", chain("bsim4_pch", "bsim4_nch", BSIM4_P, BSIM4_N, 5, 0.55)),
         ("bsim4_mirror", mirror("bsim4_nch", BSIM4_N)),
         ("bsim4_mirror_m2", mirror("bsim4_nch", BSIM4_N, 2)),
@@ -115,13 +120,16 @@ def deck(name, circuit, oracle, osdi):
     """The ngspice deck of `circuit` under `oracle`, and the cards it uses."""
     lines = [f"* {name}: written by {HERE}/generate.py ({oracle} oracle); do not edit"]
     used = sorted({d[0] for d in circuit["devices"]})
+    modes = circuit.get("modes", {})
+    extra = "".join(f" {n}={v!r}" for n, v in modes.items())
     for card_name in used:
         model, line, params = card(card_name)
         if oracle == "builtin":
-            lines.append(re.sub(r"^\.model\s+\S+", f".model {card_name}", line, flags=re.I))
+            named = re.sub(r"^\.model\s+\S+", f".model {card_name}", line, flags=re.I)
+            lines.append(named[:-1] + extra + ")" if named.endswith(")") else named + extra)
         else:
             module = {"bsim4va": "bsim4va", "psp103": "psp103va"}[model]
-            lines.append(f".model {card_name} {module} " + " ".join(f"{n}={v!r}" for n, v in params))
+            lines.append(f".model {card_name} {module} " + " ".join(f"{n}={v!r}" for n, v in params) + extra)
     for k, (plus, minus, volts) in enumerate(circuit["supplies"]):
         lines.append(f"v{k} {plus} {minus} {volts!r}")
     for k, (a, b, ohms) in enumerate(circuit["resistors"]):
@@ -147,7 +155,7 @@ def run(ngspice, text):
         path = handle.name
     out = subprocess.run([ngspice, "-b", path], capture_output=True, text=True, timeout=600)
     os.unlink(path)
-    values = dict(re.findall(r"^\s*v?\(?([a-z0-9_]+)\)?\s*=\s*([-+0-9.e]+)\s*$", out.stdout, re.M | re.I))
+    values = dict(re.findall(r"^\s*v?\(?([a-z0-9_#]+)\)?\s*=\s*([-+0-9.e]+)\s*$", out.stdout, re.M | re.I))
     if not values or "error" in out.stdout.lower() + out.stderr.lower():
         raise SystemExit(f"ngspice failed:\n{out.stdout}\n{out.stderr}")
     return {k.lower(): float(v) for k, v in values.items()}, out.stdout + out.stderr
@@ -177,6 +185,7 @@ def rung(log):
 
 
 def zon_circuit(name, oracle, circuit, values, deck_path, ladder):
+    unknowns = sum(1 for key in values if key not in CONSTANTS)
     relative, absolute = OSDI_TOLERANCE if oracle == "osdi" else BUILTIN_TOLERANCE
     lines = [
         "        .{",
@@ -187,6 +196,7 @@ def zon_circuit(name, oracle, circuit, values, deck_path, ladder):
         f"            .relative = {relative!r},",
         f"            .absolute = {absolute!r},",
         f'            .rung = "{ladder}",',
+        f"            .unknowns = {unknowns},",
         "            .supplies = .{",
     ]
     lines += [f'                .{{ .plus = "{p}", .minus = "{m}", .volts = {v!r} }},' for p, m, v in circuit["supplies"]]
@@ -195,7 +205,8 @@ def zon_circuit(name, oracle, circuit, values, deck_path, ladder):
     lines += ["            },", "            .devices = .{"]
     for card_name, terminals, geometry, *copies in circuit["devices"]:
         terms = ", ".join(f'"{t}"' for t in terminals)
-        sizes = ", ".join(f'.{{ .name = "{n}", .value = {v!r} }}' for n, v in geometry.items())
+        settings = dict(geometry, **circuit.get("modes", {}))
+        sizes = ", ".join(f'.{{ .name = "{n}", .value = {v!r} }}' for n, v in settings.items())
         mfactor = float(copies[0]) if copies else 1.0
         lines.append(f'                .{{ .card = "{card_name}", .terminals = .{{ {terms} }}, .geometry = .{{ {sizes} }}, .mfactor = {mfactor!r} }},')
     lines += ["            },", "            .expected = .{"]

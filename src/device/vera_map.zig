@@ -22,8 +22,10 @@
 //!   noise density is scaled by it, which VerA leaves to its host (LRM
 //!   6.3.6); VerA keeps instance geometry on the card, so a geometry is a
 //!   card of its own (V2).
-//! - Unknowns: VerA's `U` unchanged and uncollapsed. A branch flow whose
-//!   0 V arm the card drops has no row in VerA; here its row is `x = 0` (V17).
+//! - Unknowns: VerA's `U` unchanged. Its `collapse` of the card (a zero
+//!   series resistance, a 0 V branch) becomes the batch's merges, which the
+//!   circuit applies, so the bodies run in families with `collapse_applied`
+//!   (`merges`; request V17).
 //! - `SimState`: VerA's DC operating point, `SimState{}`, on every call (V1).
 //! - Families: one point per call in VerA's reference family, so a lane
 //!   width runs its lanes one by one and `ddx` costs no width (V6).
@@ -45,6 +47,7 @@
 //!     - `pub const q_pattern`, `q_stamps`, `noise_generators`, and with VerA's `limit`: `limit_reads`, `limit_writes`
 //!     - `pub const eval`, `q`, `evalQ`, `noise`, `accept`, and with VerA's `limit`: `limit`
 //! - `pub fn card(comptime D: type, parameters: []const Parameter, geometry: []const Parameter) CardError!D.Model`: a prepared card of mapped device `D`.
+//! - `pub fn merges(comptime D: type, model: *const D.Model, buffer: *[contract.unknownCount(D)]u8) []const u8`: the card's collapse.
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -156,13 +159,22 @@ pub fn card(comptime D: type, parameters: []const Parameter, geometry: []const P
     return model;
 }
 
+/// The merges of a batch of `model`, VerA's `collapse` of the card: per
+/// unknown of `D`, the unknown it merges into, itself when none; written
+/// into `buffer`, which the result borrows. Cost: one evaluation of the model.
+pub fn merges(comptime D: type, model: *const D.Model, buffer: *[contract.unknownCount(D)]u8) []const u8 {
+    Entries(D.name, contract.unknownCount(D), 0).collapse(@ptrCast(model), buffer);
+    for (buffer, 0..) |root, unknown| assert(root <= unknown and buffer[root] == root);
+    return buffer;
+}
+
 // ---- private ----
 
 // The library's half: every export of the model this file roots.
 comptime {
     if (@import("root") == @This()) {
         const Library = Exports(@import("generated"), @import("object").name);
-        for (.{ "initialize", "set", "finish", "linearize", "residual", "accept", "noise", "modelSize" }) |entry| {
+        for (.{ "initialize", "set", "finish", "linearize", "residual", "accept", "noise", "collapse", "modelSize" }) |entry| {
             @export(&@field(Library, entry), .{ .name = Library.prefix ++ entry });
         }
         if (@hasDecl(@import("generated"), "limit")) @export(&Library.limit, .{ .name = Library.prefix ++ "limit" });
@@ -177,19 +189,14 @@ fn Tables(comptime V: type) type {
     if (n > 64) @compileError(@typeName(V) ++ ": more unknowns than a core device holds");
     if (!@hasDecl(V, "q_stamps") or !@hasDecl(V, "noise_gens")) @compileError(@typeName(V) ++ ": a device without charge sites or noise generators is not mapped");
     const every: u64 = if (n == 64) ~@as(u64, 0) else (@as(u64, 1) << n) - 1;
-    var pinned: u64 = 0;
-    for (names, 0..) |unknown, index| {
-        if (V.u_kinds[index] == .current and @hasField(V.Model, unknown ++ "__retained")) pinned |= @as(u64, 1) << index;
-    }
     var row_columns: [n]u64 = undefined;
-    for (&row_columns, 0..) |*columns, row| columns.* = (V.jac_pattern[row] | constColumns(V, row) | (pinned & (@as(u64, 1) << row))) & every;
+    for (&row_columns, 0..) |*columns, row| columns.* = (V.jac_pattern[row] | constColumns(V, row)) & every;
     var sites: [V.n_q]u64 = undefined;
     for (&sites, 0..) |*columns, site| columns.* = V.q_site_pattern[site] & every;
     for (constants(V)) |entry| if (entry.c != 0) @compileError(@typeName(V) ++ ": a constant charge partial is not mapped");
     const final_pattern = row_columns;
-    const final_pinned = pinned;
     var lanes = 0;
-    for (final_pattern, 0..) |columns, row| lanes += if ((V.jac_rows | pinned) & (@as(u64, 1) << row) != 0) @popCount(columns) else 0;
+    for (final_pattern, 0..) |columns, row| lanes += if (V.jac_rows & (@as(u64, 1) << row) != 0) @popCount(columns) else 0;
     for (sites) |columns| lanes += @popCount(columns);
     const lane_count = lanes;
     const final_sites = sites;
@@ -197,9 +204,7 @@ fn Tables(comptime V: type) type {
         const unknown_count = n;
         const terminal_count = V.num_ports;
         const all = every;
-        /// Branch flows whose row VerA leaves empty when the card drops their 0 V arm.
-        const pinned_flows = final_pinned;
-        const rows = (V.jac_rows | final_pinned) & every;
+        const rows = V.jac_rows & every;
         const pattern = final_pattern;
         const site_pattern = final_sites;
         const site_count = V.n_q;
@@ -336,6 +341,7 @@ fn Entries(comptime name: []const u8, comptime unknown_count: usize, comptime fi
         const set = @extern(*const fn (words: [*]f64, parameter: [*]const u8, length: usize, value: f64) callconv(.c) Status, .{ .name = prefix ++ "set" });
         const finish = @extern(*const fn (words: [*]f64) callconv(.c) Status, .{ .name = prefix ++ "finish" });
         const modelSize = @extern(*const fn () callconv(.c) usize, .{ .name = prefix ++ "modelSize" });
+        const collapse = @extern(*const fn (words: [*]const f64, out: *[unknown_count]u8) callconv(.c) void, .{ .name = prefix ++ "collapse" });
         const linearize = @extern(Call, .{ .name = prefix ++ "linearize" });
         const residual = @extern(Call, .{ .name = prefix ++ "residual" });
         const accept = @extern(Call, .{ .name = prefix ++ "accept" });
@@ -499,12 +505,13 @@ fn Exports(comptime V: type, comptime name: []const u8) type {
     const sim: vera.SimState = .{};
     return struct {
         const prefix = "vera_" ++ name ++ "_";
-        /// VerA's reference family with a lane per unknown the body differentiates by.
-        const Full = vera.RefFamily(f64, &laneTable(n, deriv_reads), .{});
+        /// VerA's reference family with a lane per unknown the body
+        /// differentiates by, the card's collapse applied by the circuit.
+        const Full = vera.RefFamily(f64, &laneTable(n, deriv_reads), .{ .collapse_applied = true });
         /// The same with only the lanes `ddx` reads: values bit-equal to `Full`'s.
-        const Plain = vera.RefFamily(f64, &laneTable(n, ddx_reads), .{});
+        const Plain = vera.RefFamily(f64, &laneTable(n, ddx_reads), .{ .collapse_applied = true });
         /// No lane: the card's set-up and the hooks that read values only.
-        const Bare = vera.RefFamily(f64, &laneTable(n, 0), .{});
+        const Bare = vera.RefFamily(f64, &laneTable(n, 0), .{ .collapse_applied = true });
         const parameters = parameterFields(V);
 
         fn initialize(words: [*]f64) callconv(.c) void {
@@ -543,6 +550,11 @@ fn Exports(comptime V: type, comptime name: []const u8) type {
             return @sizeOf(V.Model);
         }
 
+        fn collapse(words: [*]const f64, out: *[n]u8) callconv(.c) void {
+            const roots: [n]?u8 = if (@hasDecl(V, "collapse")) V.collapse(Bare, modelOf(@constCast(words)), &V.Instance{}) else @splat(null);
+            for (out, roots, 0..) |*root, merged, unknown| root.* = merged orelse @intCast(unknown);
+        }
+
         const linearize = Evaluation(true).call;
         const residual = Evaluation(false).call;
 
@@ -560,10 +572,9 @@ fn Exports(comptime V: type, comptime name: []const u8) type {
                     var g: usize = T.residual_count;
                     inline for (0..T.row_count) |position| {
                         const row = comptime bits(T.rows)[position];
-                        const dropped = droppedFlow(model, row);
-                        out[position] = m * if (dropped) x[row] else both.res[row].val();
+                        out[position] = m * both.res[row].val();
                         if (full) inline for (comptime bits(T.pattern[row])) |column| {
-                            out[g] = m * if (dropped) @as(f64, @floatFromInt(@intFromBool(column == row))) else partial(model, both.res[row], row, column);
+                            out[g] = m * partial(model, both.res[row], row, column);
                             g += 1;
                         };
                     }
@@ -637,13 +648,6 @@ fn Exports(comptime V: type, comptime name: []const u8) type {
             comptime unreachable;
         }
 
-        /// Whether `row` is a branch flow whose 0 V arm this card drops, so
-        /// VerA writes no row for it.
-        fn droppedFlow(model: *const V.Model, comptime row: usize) bool {
-            if (comptime T.pinned_flows & (@as(u64, 1) << row) == 0) return false;
-            return @field(model, @typeInfo(V.U).@"enum".field_names[row] ++ "__retained") == 0;
-        }
-
         /// `d row / d column`: VerA's lane where the body differentiates by
         /// the column, else its constant partial where the card applies it.
         fn partial(model: *const V.Model, value: anytype, comptime row: usize, comptime column: usize) f64 {
@@ -651,7 +655,7 @@ fn Exports(comptime V: type, comptime name: []const u8) type {
             var sum: f64 = 0;
             inline for (comptime constants(V)) |entry| {
                 if (comptime @intFromEnum(entry.row) == row and @intFromEnum(entry.col) == column) {
-                    if (vera.jacConstApplies(V, entry, model, false)) sum += entry.g;
+                    if (vera.jacConstApplies(V, entry, model, true)) sum += entry.g;
                 }
             }
             return sum;

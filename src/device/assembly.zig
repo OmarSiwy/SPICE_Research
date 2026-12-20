@@ -132,7 +132,8 @@ pub const Layout = struct {
             for (0..batch.internal_count) |internal| {
                 const column = entries[row.first_unknown + (batch.terminal_count + internal) * count ..][0..count];
                 for (column, 0..) |*source, instance| {
-                    source.* = batch.internal(@intCast(internal), @intCast(instance)).index();
+                    const unknown = batch.unknownOf(@intCast(batch.terminal_count + internal), @intCast(instance));
+                    source.* = if (unknown == .none) circuit.unknown_count else unknown.index();
                 }
             }
         }

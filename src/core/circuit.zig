@@ -2,7 +2,10 @@
 //! the unknowns they and the branches give rise to, one batch of instances
 //! per device card with one array per terminal and per instance field, and
 //! the linear elements in tables of their own, whose stamps change only
-//! with the step size. Classes are index sets, not an ordering: every
+//! with the step size. A batch may merge some of its device's unknowns
+//! into others (a series resistance of zero, VerA's collapse): a merged
+//! unknown shares its root's unknown, and only the unmerged internal
+//! unknowns are unknowns of the circuit. Classes are index sets, not an ordering: every
 //! unknown is linear-only or device-touched, a capacitor between two nodes
 //! is a coupling capacitor and sits apart from the ones to ground, and each
 //! batch says which of the two value planes it stamps. Instances of a batch
@@ -21,6 +24,8 @@
 //!     - `pub fn terminal(batch: Batch, index: u8) []const NodeId`
 //!     - `pub fn field(batch: Batch, index: u8) []const f64`
 //!     - `pub fn internal(batch: Batch, index: u8, instance: u32) UnknownId`
+//!     - `pub fn ownsInternal(batch: Batch, index: u8) bool`
+//!     - `pub fn unknownOf(batch: Batch, unknown: u8, instance: u32) UnknownId`
 //! - `pub const VoltageSources`, `pub const Resistors`, `pub const GroundedCapacitors`,
 //!   `pub const CouplingCapacitors`: the linear tables, one array per field.
 //! - `pub const Circuit = struct`
@@ -93,6 +98,10 @@ pub const BatchSpec = struct {
     /// The card every instance of the batch shares, one value per field of
     /// the model. Copied.
     card: []const f64,
+    /// Per device unknown (terminals, then internal unknowns), the device
+    /// unknown it merges into: itself, or a lower one that merges into
+    /// nothing. Empty when no unknown merges. Copied.
+    merges: []const u8 = &.{},
 };
 
 /// One card and its instances, as columns. A view into the circuit's
@@ -106,10 +115,12 @@ pub const Batch = struct {
     instance_count: u32,
     /// How many classes the instances fall into.
     class_count: u32,
-    /// The unknown of internal unknown 0 of instance 0; `none` without
-    /// internal unknowns.
+    /// The unknown of the first unmerged internal unknown of instance 0;
+    /// `none` without one.
     first_internal: UnknownId,
     card: []const f64,
+    /// As `BatchSpec.merges`: each device unknown's root, or empty for none merged.
+    merges: []const u8,
     /// Terminal `t` of instance `i` at `t * instance_count + i`.
     terminals: []const NodeId,
     /// Field `f` of instance `i` at `f * instance_count + i`.
@@ -137,12 +148,42 @@ pub const Batch = struct {
     }
 
     /// The unknown of internal unknown `index` of `instance`: one array
-    /// per internal unknown, instances adjacent.
-    /// Asserts that `index < internal_count` and `instance < instance_count`.
+    /// per unmerged internal unknown, instances adjacent.
+    /// Asserts that `index < internal_count`, that the internal unknown
+    /// merges into nothing, and that `instance < instance_count`.
     pub fn internal(batch: Batch, index: u8, instance: u32) UnknownId {
-        assert(index < batch.internal_count);
+        assert(batch.ownsInternal(index));
         assert(instance < batch.instance_count);
-        return .from(@as(usize, batch.first_internal.index()) + @as(usize, index) * batch.instance_count + instance);
+        var rank: usize = 0;
+        for (0..index) |earlier| rank += @intFromBool(batch.ownsInternal(@intCast(earlier)));
+        return .from(@as(usize, batch.first_internal.index()) + rank * batch.instance_count + instance);
+    }
+
+    /// Whether internal unknown `index` is an unknown of the circuit, not merged into another.
+    /// Asserts that `index < internal_count`.
+    pub fn ownsInternal(batch: Batch, index: u8) bool {
+        assert(index < batch.internal_count);
+        const unknown = batch.terminal_count + index;
+        return batch.merges.len == 0 or batch.merges[unknown] == unknown;
+    }
+
+    /// The unknown device unknown `unknown` of `instance` lands in: its
+    /// terminal's node (`none` for ground), or its internal unknown, after
+    /// following its merge.
+    /// Asserts that `unknown` is a device unknown and `instance < instance_count`.
+    pub fn unknownOf(batch: Batch, unknown: u8, instance: u32) UnknownId {
+        assert(unknown < batch.terminal_count + batch.internal_count);
+        const root = if (batch.merges.len == 0) unknown else batch.merges[unknown];
+        assert(batch.merges.len == 0 or batch.merges[root] == root);
+        if (root < batch.terminal_count) return Circuit.unknownOf(batch.terminal(root)[instance]);
+        return batch.internal(root - batch.terminal_count, instance);
+    }
+
+    /// Unmerged internal unknowns per instance: the circuit's unknowns each instance adds.
+    fn ownedCount(batch: Batch) u32 {
+        var count: u32 = 0;
+        for (0..batch.internal_count) |index| count += @intFromBool(batch.ownsInternal(@intCast(index)));
+        return count;
     }
 };
 
@@ -320,6 +361,8 @@ pub const Builder = struct {
         assert(builder.batch_count < builder.capacity.batches);
         assert(spec.field_count <= 64);
         assert(instance_capacity <= handles.index_max);
+        assert(spec.merges.len == 0 or spec.merges.len == spec.terminal_count + spec.internal_count);
+        for (spec.merges, 0..) |root, unknown| assert(root <= unknown and spec.merges[root] == root);
         const memory = builder.arena.allocator();
         const terminals = try memory.alloc(NodeId, @as(usize, spec.terminal_count) * instance_capacity);
         const values = try memory.alloc(f64, @as(usize, spec.field_count) * instance_capacity);
@@ -334,6 +377,7 @@ pub const Builder = struct {
             .class_count = 0,
             .first_internal = .none,
             .card = try memory.dupe(f64, spec.card),
+            .merges = try memory.dupe(u8, spec.merges),
             .terminals = terminals,
             .values = values,
             .class_of = &.{},
@@ -382,7 +426,7 @@ pub const Builder = struct {
         for (batches, builder.filling[0..batches.len], first_internal) |shape, columns, *first| {
             assert(columns.filled == shape.instance_count);
             first.* = @intCast(unknown_count);
-            unknown_count += @as(u64, shape.internal_count) * shape.instance_count;
+            unknown_count += @as(u64, shape.ownedCount()) * shape.instance_count;
         }
         assert(unknown_count <= handles.index_max);
 
@@ -397,7 +441,7 @@ pub const Builder = struct {
                 touched[terminal.index()] = true;
                 touched_count += 1;
             }
-            const internals = @as(u32, shape.internal_count) * shape.instance_count;
+            const internals = shape.ownedCount() * shape.instance_count;
             @memset(touched[first..][0..internals], true);
             touched_count += internals;
         }
@@ -427,7 +471,7 @@ pub const Builder = struct {
             shape.class_of = result.class_of;
             shape.representative = result.representative;
             shape.class_count = result.count;
-            shape.first_internal = if (shape.internal_count == 0) .none else .from(first);
+            shape.first_internal = if (shape.ownedCount() == 0) .none else .from(first);
         }
 
         const circuit: Circuit = .{

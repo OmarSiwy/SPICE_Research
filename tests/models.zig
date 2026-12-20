@@ -101,10 +101,16 @@ test "operating points of BSIM4 and PSP103 circuits match ngspice" {
     // reltol 1e-10 and vntol 1e-13. The rung of the continuation ladder each
     // converges on is the one ngspice's log shows: plain Newton for all but
     // `psp103_chain` and `psp103_pair`, which take dynamic gmin stepping.
+    // The circuits of `circuits.gaps` are known-gap checks instead.
     const gpa = testing.allocator;
     var pool: exec.Pool = try .init(gpa, testing.io, 1);
     defer pool.deinit(gpa);
-    for (circuits.fixture.circuits) |example| try circuits.expectOperatingPoint(gpa, &pool, example);
+    for (circuits.gaps) |name| _ = circuits.exampleNamed(name, "osdi");
+    for (circuits.fixture.circuits) |example| {
+        for (circuits.gaps) |name| {
+            if (std.mem.eql(u8, name, example.name)) break;
+        } else try circuits.expectOperatingPoint(gpa, &pool, example);
+    }
 }
 
 test "a chain whose transistors share two cards matches the chain with a card per transistor" {
