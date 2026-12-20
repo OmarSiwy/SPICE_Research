@@ -1,0 +1,21 @@
+diff --git a/src/solver/linear/sparse_lu/root.zig b/src/solver/linear/sparse_lu/root.zig
+index e26ebe0..10734f5 100644
+--- a/src/solver/linear/sparse_lu/root.zig
++++ b/src/solver/linear/sparse_lu/root.zig
+@@ -264,11 +264,16 @@ pub fn factor(ordered: *const Symbolic, numeric: anytype, values: @TypeOf(numeri
+     }
+ 
+     // Fallbacks: a lane whose replay failed chooses its pivots afresh.
++    var trace_fallbacks: u32 = 0;
+     for (numeric.epoch_of_lane, numeric.singular, 0..) |epoch, singular, lane| {
+         if (epoch == unfactored or !singular) continue;
+         numeric.fallback_count += 1;
++        trace_fallbacks += 1;
+         pairs += try freshFactor(ordered, numeric, values, pivoting, gpa, @intCast(lane));
+     }
++    var trace_shared: u32 = 0;
++    for (numeric.epoch_of_lane) |epoch| trace_shared += @intFromBool(epoch == shared);
++    std.debug.print("TRACE factor lanes {d} shared {d} own {d} fallbacks {d} pairs {d}\n", .{ lanes, trace_shared, numeric.own.items.len, trace_fallbacks, pairs });
+     return pairs;
+ }
+ 

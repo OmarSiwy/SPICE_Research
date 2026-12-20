@@ -1,0 +1,24 @@
+# prelayout_sweep
+     21 TRACE factor lanes 64 shared 0 own 64 fallbacks 0 pairs 5888
+      7 TRACE factor lanes 64 shared 64 own 0 fallbacks 0 pairs 2990
+      7 TRACE factor lanes 64 shared 0 own 64 fallbacks 64 pairs 5888
+# dc_sweep
+     21 TRACE factor lanes 64 shared 0 own 64 fallbacks 0 pairs 5888
+      7 TRACE factor lanes 64 shared 64 own 0 fallbacks 0 pairs 2990
+      7 TRACE factor lanes 64 shared 0 own 64 fallbacks 64 pairs 5888
+# ensemble_op
+     21 TRACE factor lanes 1024 shared 0 own 1024 fallbacks 0 pairs 94208
+      7 TRACE factor lanes 1024 shared 1024 own 0 fallbacks 0 pairs 47150
+      7 TRACE factor lanes 1024 shared 0 own 1024 fallbacks 1024 pairs 94208
+# tran_prelayout_sweep
+    399 TRACE factor lanes 64 shared 64 own 0 fallbacks 0 pairs 2944
+      1 TRACE factor lanes 64 shared 64 own 0 fallbacks 0 pairs 2990
+# prelayout_bsim4_sweep
+    316 TRACE factor lanes 64 shared 64 own 0 fallbacks 0 pairs 6208
+     14 TRACE factor lanes 64 shared 63 own 0 fallbacks 1 pairs 6208
+      7 TRACE factor lanes 64 shared 64 own 0 fallbacks 0 pairs 6305
+      7 TRACE factor lanes 64 shared 60 own 0 fallbacks 4 pairs 6208
+      7 TRACE factor lanes 64 shared 59 own 0 fallbacks 5 pairs 6208
+      7 TRACE factor lanes 64 shared 56 own 0 fallbacks 8 pairs 6208
+      7 TRACE factor lanes 64 shared 55 own 0 fallbacks 9 pairs 6208
+      7 TRACE factor lanes 64 shared 53 own 0 fallbacks 11 pairs 6208

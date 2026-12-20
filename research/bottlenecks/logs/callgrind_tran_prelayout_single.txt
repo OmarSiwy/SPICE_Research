@@ -1,0 +1,80 @@
+11,884,739,145 (100.0%)  PROGRAM TOTALS
+11,884,739,145 (100.0%)  ???:0x000000000001f530 [/usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2]
+11,884,367,694 (100.0%)  ???:(below main) 
+11,884,367,682 (100.0%)  ./csu/../csu/libc-start.c:__libc_start_main@@GLIBC_2.34 [/usr/lib/x86_64-linux-gnu/libc.so.6]
+11,884,367,513 (100.0%)  ./csu/../sysdeps/nptl/libc_start_call_main.h:(below main) [/usr/lib/x86_64-linux-gnu/libc.so.6]
+11,884,366,091 (100.0%)  /usr/local/lib/python3.13/dist-packages/ziglang/lib/std/start.zig:main 
+11,884,037,871 (99.99%)  tools/bench.zig:bench.main 
+11,883,720,693 (99.99%)  src/bench/measure.zig:bench.main
+11,883,718,962 (99.99%)  src/bench/measure.zig:measure.runOnce 
+11,883,669,327 (99.99%)  src/run/root.zig:measure.runOnce
+11,883,669,103 (99.99%)  src/run/root.zig:root.runSession 
+11,863,279,816 (99.82%)  src/sched/run.zig:root.runSession
+11,863,279,284 (99.82%)  src/run/root.zig:root.Spine.batch 
+11,863,267,415 (99.82%)  src/analysis/tran.zig:tran.run__func_890 
+11,816,641,066 (99.43%)  src/analysis/tran.zig:tran.Batch(charge_flux_mna).attempt 
+ 2,844,218,803 (23.93%)  src/solver/linear/direct.zig:linear.direct.factor 
+ 2,843,063,243 (23.92%)  src/solver/linear/sparse_lu/root.zig:linear.sparse_lu.root.factor__func_1310 
+ 2,837,015,356 (23.87%)  src/exec/pool.zig:linear.sparse_lu.root.factor__func_1310
+ 2,836,668,688 (23.87%)  src/exec/pool.zig:pool.Pool.run__func_1365__struct_1398.call 
+ 2,835,282,016 (23.86%)  src/solver/groups.zig:pool.Pool.run__func_1365__struct_1398.call
+ 2,834,559,791 (23.85%)  src/solver/linear/sparse_lu/root.zig:linear.sparse_lu.root.factor__func_1310__struct_1344.group__func_1372 
+ 2,804,269,818 (23.60%)  src/technique/charge_flux_mna.zig:tran.Batch(charge_flux_mna).attempt
+ 2,172,475,823 (18.28%)  src/device/assembly.zig:assembly.linearize 
+ 1,956,911,971 (16.47%)  src/solver/linear/sparse_lu/replay.zig:linear.sparse_lu.root.factor__func_1310__struct_1344.group__func_1372
+ 1,691,274,368 (14.23%)  src/kernel/reduce.zig:reduce.run 
+ 1,686,188,364 (14.19%)  src/exec/pool.zig:reduce.run
+ 1,684,801,272 (14.18%)  src/exec/pool.zig:pool.Pool.run__func_930__struct_932.call 
+ 1,578,387,741 (13.28%)  src/exec/pool.zig:assembly.linearize
+ 1,565,077,892 (13.17%)  src/kernel/reduce.zig:pool.Pool.run__func_930__struct_932.call
+ 1,188,551,700 (10.00%)  src/exec/pool.zig:pool.Pool.run__func_1147__struct_1150.call 
+ 1,067,361,883 ( 8.98%)  src/solver/linear/direct.zig:linear.direct.solve 
+ 1,066,726,325 ( 8.98%)  src/solver/linear/sparse_lu/root.zig:linear.sparse_lu.root.solve__func_1268 
+ 1,062,826,310 ( 8.94%)  src/exec/pool.zig:linear.sparse_lu.root.solve__func_1268
+ 1,062,479,642 ( 8.94%)  src/exec/pool.zig:pool.Pool.run__func_1284__struct_1297.call 
+   837,377,184 ( 7.05%)  src/core/lanes.zig:pool.Pool.run__func_1147__struct_1150.call
+   742,618,793 ( 6.25%)  src/solver/linear/apply.zig:linear.apply.apply 
+   741,811,742 ( 6.24%)  src/core/lanes.zig:linear.sparse_lu.root.factor__func_1310__struct_1344.group__func_1372
+   740,686,268 ( 6.23%)  src/exec/pool.zig:linear.apply.apply
+   740,170,928 ( 6.23%)  src/exec/pool.zig:pool.Pool.run__func_950__struct_961.call 
+   684,755,967 ( 5.76%)  src/solver/linear/sparse_lu/replay.zig:pool.Pool.run__func_1284__struct_1297.call
+   642,573,162 ( 5.41%)  src/solver/integrate/past.zig:integrate.past.Past.accept 
+   609,962,346 ( 5.13%)  src/device/assembly.zig:assembly.limitedLanes 
+   579,192,691 ( 4.87%)  src/solver/linear/apply.zig:pool.Pool.run__func_950__struct_961.call
+   445,587,905 ( 3.75%)  src/solver/integrate/clock.zig:tran.Batch(charge_flux_mna).attempt
+   441,568,757 ( 3.72%)  src/solver/integrate/policy.zig:integrate.policy.bounds 
+   439,993,701 ( 3.70%)  src/exec/pool.zig:integrate.policy.bounds
+   439,824,945 ( 3.70%)  src/exec/pool.zig:pool.Pool.run__func_1216__struct_1232.call 
+   391,856,024 ( 3.30%)  src/solver/integrate/policy.zig:pool.Pool.run__func_1216__struct_1232.call
+   388,217,760 ( 3.27%)  src/exec/pool.zig:pool.Pool.run__func_1129__struct_1132.call 
+   382,961,691 ( 3.22%)  src/solver/integrate/past.zig:tran.Batch(charge_flux_mna).attempt
+   337,420,020 ( 2.84%)  src/device/models/sql.zig:pool.Pool.run__func_1147__struct_1150.call
+   289,467,780 ( 2.44%)  src/core/lanes.zig:pool.Pool.run__func_1284__struct_1297.call
+   276,895,038 ( 2.33%)  src/solver/nonlinear/newton.zig:nonlinear.newton.accept 
+   275,595,033 ( 2.32%)  src/exec/pool.zig:nonlinear.newton.accept
+   275,248,365 ( 2.32%)  src/exec/pool.zig:pool.Pool.run__func_1212__struct_1241.call 
+   244,980,288 ( 2.06%)  src/device/family.zig:pool.Pool.run__func_1129__struct_1132.call
+   240,627,807 ( 2.02%)  src/device/assembly.zig:assembly.gather 
+   237,322,477 ( 2.00%)  src/kernel/gather.zig:assembly.gather
+   236,785,948 ( 1.99%)  src/solver/nonlinear/newton.zig:pool.Pool.run__func_1212__struct_1241.call
+   211,530,396 ( 1.78%)  src/core/lanes.zig:assembly.linearize
+   201,462,660 ( 1.70%)  src/solver/integrate/companion.zig:integrate.companion.history 
+   200,057,760 ( 1.68%)  src/exec/pool.zig:integrate.companion.history
+   199,720,584 ( 1.68%)  src/exec/pool.zig:pool.Pool.run__func_1416__struct_1426.call 
+   190,840,909 ( 1.61%)  src/exec/run.zig:run.map__func_909 
+   188,874,756 ( 1.59%)  src/solver/integrate/companion.zig:pool.Pool.run__func_1416__struct_1426.call
+   158,487,427 ( 1.33%)  src/core/lanes.zig:pool.Pool.run__func_950__struct_961.call
+   131,274,528 ( 1.10%)  src/core/lanes.zig:pool.Pool.run__func_1129__struct_1132.call
+   128,747,360 ( 1.08%)  src/solver/integrate/companion.zig:integrate.companion.scatterScaled 
+   128,122,715 ( 1.08%)  src/exec/pool.zig:tran.Batch(charge_flux_mna).attempt
+   127,747,158 ( 1.07%)  src/exec/pool.zig:pool.Pool.run__func_1316__struct_1336.call 
+   127,560,615 ( 1.07%)  src/exec/pool.zig:integrate.companion.scatterScaled
+   127,213,275 ( 1.07%)  src/exec/pool.zig:pool.Pool.run__func_1320__struct_1330.call 
+   116,682,671 ( 0.98%)  src/solver/integrate/companion.zig:pool.Pool.run__func_1316__struct_1336.call
+ 16 ( 0.00%)  pub fn main(init: std.process.Init) !void {
+106 ( 0.00%)  => /usr/local/lib/python3.13/dist-packages/ziglang/lib/std/Thread.zig:Thread.getCpuCount (1x)
+ 44 ( 0.00%)  => /usr/local/lib/python3.13/dist-packages/ziglang/lib/std/fmt.zig:fmt.parseInt__func_22 (1x)
+9,101 ( 0.00%)  => src/bench/report.zig:report.summarize (1x)
+34,463 ( 0.00%)  => src/bench/report.zig:report.writeTsv (1x)
+65,433 ( 0.00%)  => src/bench/report.zig:report.writeTable (1x)
+ 60 ( 0.00%)  <counts for unidentified lines in tools/bench.zig>

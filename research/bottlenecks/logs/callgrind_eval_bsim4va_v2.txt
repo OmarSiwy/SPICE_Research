@@ -1,0 +1,200 @@
+--------------------------------------------------------------------------------
+Profile data file '/tmp/bn/callgrind.out.eval' (creator: callgrind-3.22.0)
+--------------------------------------------------------------------------------
+I1 cache: 
+D1 cache: 
+LL cache: 
+Timerange: Basic block 0 - 291273043
+Trigger: Program termination
+Profiled target:  /home/claude/work/cc-bottlenecks/research/bottlenecks/eval/out/eval_bsim4va_v2 (PID 7569, part 1)
+Events recorded:  Ir
+Events shown:     Ir
+Event sort order: Ir
+Thresholds:       99
+Include dirs:     
+User annotated:   
+Auto-annotation:  on
+
+--------------------------------------------------------------------------------
+Ir                     
+--------------------------------------------------------------------------------
+5,180,435,822 (100.0%)  PROGRAM TOTALS
+
+--------------------------------------------------------------------------------
+Ir                      file:function
+--------------------------------------------------------------------------------
+
+5,180,435,822 (100.0%)  *  /usr/local/lib/python3.13/dist-packages/ziglang/lib/std/start.zig:(below main) [/home/claude/work/cc-bottlenecks/research/bottlenecks/eval/out/eval_bsim4va_v2]
+5,180,435,818 (100.0%)  >   /usr/local/lib/python3.13/dist-packages/ziglang/lib/std/start.zig:start.posixCallMainAndExit (1x) [/home/claude/work/cc-bottlenecks/research/bottlenecks/eval/out/eval_bsim4va_v2]
+
+5,180,435,818 (100.0%)  *  /usr/local/lib/python3.13/dist-packages/ziglang/lib/std/start.zig:start.posixCallMainAndExit [/home/claude/work/cc-bottlenecks/research/bottlenecks/eval/out/eval_bsim4va_v2]
+5,180,190,434 (100.0%)  >   /home/claude/work/cc-bottlenecks/research/bottlenecks/eval/out/bsim4va/eval_bench.zig:eval_bench.main (1x)
+       26,692 ( 0.00%)  >   /usr/local/lib/python3.13/dist-packages/ziglang/lib/std/process/Environ.zig:process.Environ.Map.deinit (1x) [/home/claude/work/cc-bottlenecks/research/bottlenecks/eval/out/eval_bsim4va_v2]
+           55 ( 0.00%)  >   /usr/local/lib/python3.13/dist-packages/ziglang/lib/std/Io/Threaded.zig:Io.Threaded.deinit (1x) [/home/claude/work/cc-bottlenecks/research/bottlenecks/eval/out/eval_bsim4va_v2]
+           24 ( 0.00%)  >   /usr/local/lib/python3.13/dist-packages/ziglang/lib/std/heap/ArenaAllocator.zig:heap.ArenaAllocator.deinit (1x) [/home/claude/work/cc-bottlenecks/research/bottlenecks/eval/out/eval_bsim4va_v2]
+
+5,180,190,434 (100.0%)  *  /home/claude/work/cc-bottlenecks/research/bottlenecks/eval/out/bsim4va/eval_bench.zig:eval_bench.main
+
+5,179,052,676 (99.97%)  *  eval/out/bsim4va/eval_bench.zig:eval_bench.main [/home/claude/work/cc-bottlenecks/research/bottlenecks/eval/out/eval_bsim4va_v2]
+1,698,066,048 (32.78%)  >   /home/claude/work/cc-bottlenecks/research/bottlenecks/eval/out/bsim4va/vera/evaluate.zig:vera.evaluate.Evaluation(bsim4va).linearize (96x)
+  772,113,120 (14.90%)  >   eval/out/bsim4va/eval_bench.zig:eval_bench.main__struct_66.run (48x) [/home/claude/work/cc-bottlenecks/research/bottlenecks/eval/out/eval_bsim4va_v2]
+  762,395,504 (14.72%)  >   eval/out/bsim4va/eval_bench.zig:eval_bench.main__struct_55.run (48x) [/home/claude/work/cc-bottlenecks/research/bottlenecks/eval/out/eval_bsim4va_v2]
+  749,312,656 (14.46%)  >   /home/claude/work/cc-bottlenecks/research/bottlenecks/eval/out/bsim4va/.zig-cache/o/d741eac6e37a6dda6de87592f4b2abbd/bsim4va.zig:bsim4va.evalQ__func_703 (74,752x)
+  733,770,800 (14.16%)  >   eval/out/bsim4va/eval_bench.zig:eval_bench.main__struct_42.run (48x) [/home/claude/work/cc-bottlenecks/research/bottlenecks/eval/out/eval_bsim4va_v2]
+  310,449,120 ( 5.99%)  >   eval/out/bsim4va/eval_bench.zig:eval_bench.main__struct_59.run (48x) [/home/claude/work/cc-bottlenecks/research/bottlenecks/eval/out/eval_bsim4va_v2]
+   94,384,288 ( 1.82%)  >   eval/out/bsim4va/eval_bench.zig:eval_bench.shift (96x) [/home/claude/work/cc-bottlenecks/research/bottlenecks/eval/out/eval_bsim4va_v2]
+   32,634,848 ( 0.63%)  >   /home/claude/work/cc-bottlenecks/research/bottlenecks/eval/out/bsim4va/vera/evaluate.zig:vera.evaluate.Evaluation(bsim4va).limit (96x)
+   11,094,016 ( 0.21%)  >   /usr/local/lib/python3.13/dist-packages/ziglang/lib/compiler_rt/memcpy.zig:memcpy (167,936x) [/home/claude/work/cc-bottlenecks/research/bottlenecks/eval/out/eval_bsim4va_v2]
+       62,137 ( 0.00%)  >   /home/claude/work/cc-bottlenecks/research/bottlenecks/eval/out/bsim4va/vera/card.zig:vera.card.Card(bsim4va).set (19x)
+       33,339 ( 0.00%)  >   /usr/local/lib/python3.13/dist-packages/ziglang/lib/std/mem.zig:mem.sort__func_40 (27x) [/home/claude/work/cc-bottlenecks/research/bottlenecks/eval/out/eval_bsim4va_v2]
+
+3,746,563,280 (72.32%)  *  /home/claude/work/cc-bottlenecks/research/bottlenecks/eval/out/bsim4va/.zig-cache/o/d741eac6e37a6dda6de87592f4b2abbd/bsim4va.zig:bsim4va.evalQ__func_703
+
+2,025,567,600 (39.10%)  *  /home/claude/work/cc-bottlenecks/zig-pkg/vera-0.23.0-fzAu7BznSAHTovhsbqKB1WQBFu66b65RDnBfVhQi4EF9/lib/contract/family.zig:bsim4va.evalQ__func_703
+
+1,698,066,048 (32.78%)  *  /home/claude/work/cc-bottlenecks/research/bottlenecks/eval/out/bsim4va/vera/evaluate.zig:vera.evaluate.Evaluation(bsim4va).linearize
+
+1,687,152,256 (32.57%)  *  eval/out/bsim4va/vera/evaluate.zig:vera.evaluate.Evaluation(bsim4va).linearize [/home/claude/work/cc-bottlenecks/research/bottlenecks/eval/out/eval_bsim4va_v2]
+1,498,625,312 (28.93%)  >   /home/claude/work/cc-bottlenecks/research/bottlenecks/eval/out/bsim4va/.zig-cache/o/d741eac6e37a6dda6de87592f4b2abbd/bsim4va.zig:bsim4va.evalQ__func_703 (149,504x)
+
+  874,316,080 (16.88%)  *  eval/out/bsim4va/.zig-cache/o/d741eac6e37a6dda6de87592f4b2abbd/bsim4va.zig:bsim4va.evalQ__func_703 [/home/claude/work/cc-bottlenecks/research/bottlenecks/eval/out/eval_bsim4va_v2]
+   24,668,160 ( 0.48%)  >   /usr/local/lib/python3.13/dist-packages/ziglang/lib/compiler_rt/memcpy.zig:memcpy (373,760x) [/home/claude/work/cc-bottlenecks/research/bottlenecks/eval/out/eval_bsim4va_v2]
+
+  772,113,120 (14.90%)  *  eval/out/bsim4va/eval_bench.zig:eval_bench.main__struct_66.run [/home/claude/work/cc-bottlenecks/research/bottlenecks/eval/out/eval_bsim4va_v2]
+  749,312,656 (14.46%)  >   /home/claude/work/cc-bottlenecks/research/bottlenecks/eval/out/bsim4va/.zig-cache/o/d741eac6e37a6dda6de87592f4b2abbd/bsim4va.zig:bsim4va.evalQ__func_703 (74,752x)
+
+  762,395,504 (14.72%)  *  eval/out/bsim4va/eval_bench.zig:eval_bench.main__struct_55.run [/home/claude/work/cc-bottlenecks/research/bottlenecks/eval/out/eval_bsim4va_v2]
+  749,312,656 (14.46%)  >   /home/claude/work/cc-bottlenecks/research/bottlenecks/eval/out/bsim4va/.zig-cache/o/d741eac6e37a6dda6de87592f4b2abbd/bsim4va.zig:bsim4va.evalQ__func_703 (74,752x)
+
+  733,770,800 (14.16%)  *  eval/out/bsim4va/eval_bench.zig:eval_bench.main__struct_42.run [/home/claude/work/cc-bottlenecks/research/bottlenecks/eval/out/eval_bsim4va_v2]
+
+  733,770,032 (14.16%)  *  eval/out/bsim4va/vera/evaluate.zig:eval_bench.main__struct_42.run
+  711,942,016 (13.74%)  >   /home/claude/work/cc-bottlenecks/research/bottlenecks/eval/out/bsim4va/.zig-cache/o/d741eac6e37a6dda6de87592f4b2abbd/bsim4va.zig:bsim4va.evalQ__func_1503 (74,752x)
+
+  731,561,520 (14.12%)  *  /home/claude/work/cc-bottlenecks/zig-pkg/vera-0.23.0-fzAu7BznSAHTovhsbqKB1WQBFu66b65RDnBfVhQi4EF9/lib/contract/gm.zig:bsim4va.evalQ__func_703
+  386,911,840 ( 7.47%)  >   /home/claude/work/cc-bottlenecks/zig-pkg/vera-0.23.0-fzAu7BznSAHTovhsbqKB1WQBFu66b65RDnBfVhQi4EF9/lib/contract/gm/arm_exp.zig:contract.gm.arm_exp.hexp__func_1193 (8,676,400x) [/home/claude/work/cc-bottlenecks/research/bottlenecks/eval/out/eval_bsim4va_v2]
+  270,357,440 ( 5.22%)  >   /home/claude/work/cc-bottlenecks/zig-pkg/vera-0.23.0-fzAu7BznSAHTovhsbqKB1WQBFu66b65RDnBfVhQi4EF9/lib/contract/gm/arm_log.zig:contract.gm.arm_log.hlog__func_1189 (4,429,840x) [/home/claude/work/cc-bottlenecks/research/bottlenecks/eval/out/eval_bsim4va_v2]
+
+  711,942,016 (13.74%)  *  /home/claude/work/cc-bottlenecks/research/bottlenecks/eval/out/bsim4va/.zig-cache/o/d741eac6e37a6dda6de87592f4b2abbd/bsim4va.zig:bsim4va.evalQ__func_1503
+
+  541,680,061 (10.46%)  *  /home/claude/work/cc-bottlenecks/zig-pkg/vera-0.23.0-fzAu7BznSAHTovhsbqKB1WQBFu66b65RDnBfVhQi4EF9/lib/contract/gm/arm_exp.zig:contract.gm.arm_exp.hexp__func_1193 [/home/claude/work/cc-bottlenecks/research/bottlenecks/eval/out/eval_bsim4va_v2]
+       18,816 ( 0.00%)  >   /home/claude/work/cc-bottlenecks/zig-pkg/vera-0.23.0-fzAu7BznSAHTovhsbqKB1WQBFu66b65RDnBfVhQi4EF9/lib/contract/gm/arm_exp.zig:contract.gm.arm_exp.expSpecial (1,568x) [/home/claude/work/cc-bottlenecks/research/bottlenecks/eval/out/eval_bsim4va_v2]
+
+  383,089,456 ( 7.39%)  *  /home/claude/work/cc-bottlenecks/zig-pkg/vera-0.23.0-fzAu7BznSAHTovhsbqKB1WQBFu66b65RDnBfVhQi4EF9/lib/contract/family.zig:bsim4va.evalQ__func_1503
+
+  378,503,016 ( 7.31%)  *  /home/claude/work/cc-bottlenecks/zig-pkg/vera-0.23.0-fzAu7BznSAHTovhsbqKB1WQBFu66b65RDnBfVhQi4EF9/lib/contract/gm/arm_log.zig:contract.gm.arm_log.hlog__func_1189 [/home/claude/work/cc-bottlenecks/research/bottlenecks/eval/out/eval_bsim4va_v2]
+
+  310,449,120 ( 5.99%)  *  eval/out/bsim4va/eval_bench.zig:eval_bench.main__struct_59.run [/home/claude/work/cc-bottlenecks/research/bottlenecks/eval/out/eval_bsim4va_v2]
+  303,421,184 ( 5.86%)  >   /home/claude/work/cc-bottlenecks/research/bottlenecks/eval/out/bsim4va/.zig-cache/o/d741eac6e37a6dda6de87592f4b2abbd/bsim4va.zig:bsim4va.evalQ__func_1242 (74,752x)
+
+  303,421,184 ( 5.86%)  *  /home/claude/work/cc-bottlenecks/research/bottlenecks/eval/out/bsim4va/.zig-cache/o/d741eac6e37a6dda6de87592f4b2abbd/bsim4va.zig:bsim4va.evalQ__func_1242
+
+  160,996,608 ( 3.11%)  *  eval/out/bsim4va/.zig-cache/o/d741eac6e37a6dda6de87592f4b2abbd/bsim4va.zig:bsim4va.evalQ__func_1503 [/home/claude/work/cc-bottlenecks/research/bottlenecks/eval/out/eval_bsim4va_v2]
+
+  146,028,368 ( 2.82%)  *  /home/claude/work/cc-bottlenecks/zig-pkg/vera-0.23.0-fzAu7BznSAHTovhsbqKB1WQBFu66b65RDnBfVhQi4EF9/lib/contract/gm.zig:bsim4va.evalQ__func_1503
+   77,382,368 ( 1.49%)  >   /home/claude/work/cc-bottlenecks/zig-pkg/vera-0.23.0-fzAu7BznSAHTovhsbqKB1WQBFu66b65RDnBfVhQi4EF9/lib/contract/gm/arm_exp.zig:contract.gm.arm_exp.hexp__func_1193 (1,735,280x) [/home/claude/work/cc-bottlenecks/research/bottlenecks/eval/out/eval_bsim4va_v2]
+   54,071,488 ( 1.04%)  >   /home/claude/work/cc-bottlenecks/zig-pkg/vera-0.23.0-fzAu7BznSAHTovhsbqKB1WQBFu66b65RDnBfVhQi4EF9/lib/contract/gm/arm_log.zig:contract.gm.arm_log.hlog__func_1189 (885,968x) [/home/claude/work/cc-bottlenecks/research/bottlenecks/eval/out/eval_bsim4va_v2]
+
+  144,815,392 ( 2.80%)  *  /home/claude/work/cc-bottlenecks/zig-pkg/vera-0.23.0-fzAu7BznSAHTovhsbqKB1WQBFu66b65RDnBfVhQi4EF9/lib/contract/gm.zig:bsim4va.evalQ__func_1242
+   77,382,368 ( 1.49%)  >   /home/claude/work/cc-bottlenecks/zig-pkg/vera-0.23.0-fzAu7BznSAHTovhsbqKB1WQBFu66b65RDnBfVhQi4EF9/lib/contract/gm/arm_exp.zig:contract.gm.arm_exp.hexp__func_1193 (1,735,280x) [/home/claude/work/cc-bottlenecks/research/bottlenecks/eval/out/eval_bsim4va_v2]
+   54,071,488 ( 1.04%)  >   /home/claude/work/cc-bottlenecks/zig-pkg/vera-0.23.0-fzAu7BznSAHTovhsbqKB1WQBFu66b65RDnBfVhQi4EF9/lib/contract/gm/arm_log.zig:contract.gm.arm_log.hlog__func_1189 (885,968x) [/home/claude/work/cc-bottlenecks/research/bottlenecks/eval/out/eval_bsim4va_v2]
+
+   99,861,985 ( 1.93%)  *  /home/claude/work/cc-bottlenecks/zig-pkg/vera-0.23.0-fzAu7BznSAHTovhsbqKB1WQBFu66b65RDnBfVhQi4EF9/lib/contract/gm/bits.zig:contract.gm.arm_exp.hexp__func_1193
+
+   94,384,288 ( 1.82%)  *  eval/out/bsim4va/eval_bench.zig:eval_bench.shift [/home/claude/work/cc-bottlenecks/research/bottlenecks/eval/out/eval_bsim4va_v2]
+
+   81,951,072 ( 1.58%)  *  /home/claude/work/cc-bottlenecks/zig-pkg/vera-0.23.0-fzAu7BznSAHTovhsbqKB1WQBFu66b65RDnBfVhQi4EF9/lib/contract/family.zig:bsim4va.evalQ__func_1242
+
+   80,732,160 ( 1.56%)  *  /usr/local/lib/python3.13/dist-packages/ziglang/lib/std/bit_set.zig:bsim4va.evalQ__func_703
+
+   56,994,944 ( 1.10%)  *  eval/out/bsim4va/.zig-cache/o/d741eac6e37a6dda6de87592f4b2abbd/bsim4va.zig:bsim4va.evalQ__func_1242 [/home/claude/work/cc-bottlenecks/research/bottlenecks/eval/out/eval_bsim4va_v2]
+
+   35,786,731 ( 0.69%)  *  /usr/local/lib/python3.13/dist-packages/ziglang/lib/compiler_rt/memcpy.zig:memcpy [/home/claude/work/cc-bottlenecks/research/bottlenecks/eval/out/eval_bsim4va_v2]
+
+--------------------------------------------------------------------------------
+-- Auto-annotated source: /usr/local/lib/python3.13/dist-packages/ziglang/lib/compiler_rt/memcpy.zig
+--------------------------------------------------------------------------------
+Ir                  
+
+-- line 21 ----------------------------------------
+         .           
+         .               for (0..len) |i| {
+         .                   dest.?[i] = src.?[i];
+         .               }
+         .           
+         .               return dest;
+         .           }
+         .           
+ 1,627,203 ( 0.03%)  fn memcpyFast(noalias dest: ?[*]u8, noalias src: ?[*]const u8, len: usize) callconv(.c) ?[*]u8 {
+         .               @setRuntimeSafety(false);
+         .           
+         .               const small_limit = 2 * @sizeOf(Element);
+         .           
+         .               if (copySmallLength(small_limit, dest.?, src.?, len)) return dest;
+         .           
+         .               copyForwards(dest.?, src.?, len);
+         .           
+-- line 37 ----------------------------------------
+-- line 39 ----------------------------------------
+         .           }
+         .           
+         .           inline fn copySmallLength(
+         .               comptime small_limit: comptime_int,
+         .               dest: [*]u8,
+         .               src: [*]const u8,
+         .               len: usize,
+         .           ) bool {
+ 1,084,802 ( 0.02%)      if (len < 16) {
+         .                   copyLessThan16(dest, src, len);
+         .                   return true;
+         .               }
+         .           
+         .               if (comptime 2 < (std.math.log2(small_limit) + 1) / 2) {
+         .                   if (copy16ToSmallLimit(small_limit, dest, src, len)) return true;
+         .               }
+         .           
+-- line 55 ----------------------------------------
+-- line 57 ----------------------------------------
+         .           }
+         .           
+         .           inline fn copyLessThan16(
+         .               dest: [*]u8,
+         .               src: [*]const u8,
+         .               len: usize,
+         .           ) void {
+         .               @setRuntimeSafety(false);
+       804 ( 0.00%)      if (len < 4) {
+       266 ( 0.00%)          if (len == 0) return;
+       234 ( 0.00%)          dest[0] = src[0];
+       468 ( 0.00%)          dest[len / 2] = src[len / 2];
+       234 ( 0.00%)          dest[len - 1] = src[len - 1];
+         .                   return;
+         .               }
+         .               copyRange4(4, dest, src, len);
+         .           }
+         .           
+         .           inline fn copy16ToSmallLimit(
+         .               comptime small_limit: comptime_int,
+         .               dest: [*]u8,
+         .               src: [*]const u8,
+         .               len: usize,
+         .           ) bool {
+         .               @setRuntimeSafety(false);
+         .               inline for (2..(std.math.log2(small_limit) + 1) / 2 + 1) |p| {
+         .                   const limit = 1 << (2 * p);
+ 1,083,998 ( 0.02%)          if (len < limit) {
+         .                       copyRange4(limit / 4, dest, src, len);
+         .                       return true;
+         .                   }
+         .               }
+         .               return false;
+         .           }
+         .           
+         .           inline fn copyForwards(
+         .               noalias dest: [*]u8,
+         .               noalias src: [*]const u8,
+         .               len: usize,
+         .           ) void {
+         .               @setRuntimeSafety(false);
+         .           
+         .               copyFixedLength(dest, src, @sizeOf(Element));

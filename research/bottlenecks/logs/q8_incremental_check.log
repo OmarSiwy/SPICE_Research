@@ -1,0 +1,394 @@
+Build Summary: 72/72 steps succeeded
+check success
++- compile test core debug native success 861ms
++- compile test probe debug native success 641ms
++- compile test exec debug native success 842ms
+|  +- compile obj gompute_cuda_obj_kernels fast nvptx64-cuda success 752ms
+|  +- run exe gompute-kernel-ir-tool (gompute_cuda_names_kernels.zig) success 20ms
+|  |  +- compile exe gompute-kernel-ir-tool debug native success 1s
+|  |  +- compile obj gompute_cuda_obj_kernels fast nvptx64-cuda (+1 more reused dependencies)
+|  +- run /usr/local/lib/python3.13/dist-packages/ziglang/zig (gompute_kernels.hsaco) success 13ms
+|  |  +- compile obj gompute_hip_obj_kernels fast amdgcn-amdhsa success 1s
+|  +- run exe gompute-kernel-ir-tool (gompute_hip_names_kernels.zig) success 13ms
+|     +- compile exe gompute-kernel-ir-tool debug native (reused)
+|     +- compile obj gompute_hip_obj_kernels fast amdgcn-amdhsa (+1 more reused dependencies)
++- compile test events debug native success 725ms
++- compile test estimate debug native success 687ms
++- compile test solver debug native success 901ms
+|  +- compile obj gompute_cuda_obj_kernels fast nvptx64-cuda (+1 more reused dependencies)
+|  +- run exe gompute-kernel-ir-tool (gompute_cuda_names_kernels.zig) (+2 more reused dependencies)
+|  +- run /usr/local/lib/python3.13/dist-packages/ziglang/zig (gompute_kernels.hsaco) (+1 more reused dependencies)
+|  +- run exe gompute-kernel-ir-tool (gompute_hip_names_kernels.zig) (+2 more reused dependencies)
++- compile test device debug native success 469ms
+|  +- compile lib vera_models fast native success 33ms
+|  |  +- compile obj vera_bsim4va fast native success 35s
+|  |  |  +- run exe vera (bsim4va.zig) success 445ms
+|  |  |     +- compile exe vera fast native success 4m
+|  |  +- compile obj vera_diode fast native success 1s
+|  |  |  +- run exe vera (diode.zig) success 111ms
+|  |  |     +- compile exe vera fast native (+2 more reused dependencies)
+|  |  +- compile obj vera_mos1 fast native success 2s
+|  |  |  +- run exe vera (mos1.zig) success 157ms
+|  |  |     +- compile exe vera fast native (+2 more reused dependencies)
+|  |  +- compile obj vera_psp103 fast native success 53s
+|  |  |  +- run exe vera (psp103.zig) success 1s
+|  |  |     +- compile exe vera fast native (+2 more reused dependencies)
+|  |  +- compile obj vera_bsim4va fast native (+2 more reused dependencies)
+|  |  +- compile obj vera_diode fast native (+2 more reused dependencies)
+|  |  +- compile obj vera_mos1 fast native (+2 more reused dependencies)
+|  |  +- compile obj vera_psp103 fast native (+2 more reused dependencies)
+|  +- compile lib vera_models fast native (+13 more reused dependencies)
+|  +- compile obj gompute_cuda_obj_kernels fast nvptx64-cuda (+1 more reused dependencies)
+|  +- run exe gompute-kernel-ir-tool (gompute_cuda_names_kernels.zig) (+2 more reused dependencies)
+|  +- run /usr/local/lib/python3.13/dist-packages/ziglang/zig (gompute_kernels.hsaco) (+1 more reused dependencies)
+|  +- run exe gompute-kernel-ir-tool (gompute_hip_names_kernels.zig) (+2 more reused dependencies)
++- compile test kernel debug native success 2s
+|  +- compile lib vera_models fast native (+13 more reused dependencies)
+|  +- compile lib vera_models fast native (+13 more reused dependencies)
+|  +- compile obj gompute_cuda_obj_kernels fast nvptx64-cuda (+1 more reused dependencies)
+|  +- run exe gompute-kernel-ir-tool (gompute_cuda_names_kernels.zig) (+2 more reused dependencies)
+|  +- run /usr/local/lib/python3.13/dist-packages/ziglang/zig (gompute_kernels.hsaco) (+1 more reused dependencies)
+|  +- run exe gompute-kernel-ir-tool (gompute_hip_names_kernels.zig) (+2 more reused dependencies)
++- compile test assembly debug native success 2s
+|  +- compile lib vera_models fast native (+13 more reused dependencies)
+|  +- compile lib vera_models fast native (+13 more reused dependencies)
+|  +- compile obj gompute_cuda_obj_kernels fast nvptx64-cuda (+1 more reused dependencies)
+|  +- run exe gompute-kernel-ir-tool (gompute_cuda_names_kernels.zig) (+2 more reused dependencies)
+|  +- run /usr/local/lib/python3.13/dist-packages/ziglang/zig (gompute_kernels.hsaco) (+1 more reused dependencies)
+|  +- run exe gompute-kernel-ir-tool (gompute_hip_names_kernels.zig) (+2 more reused dependencies)
++- compile test registry debug native success 412ms
+|  +- compile lib vera_models fast native (+13 more reused dependencies)
+|  +- compile lib vera_models fast native (+13 more reused dependencies)
+|  +- compile obj gompute_cuda_obj_kernels fast nvptx64-cuda (+1 more reused dependencies)
+|  +- run exe gompute-kernel-ir-tool (gompute_cuda_names_kernels.zig) (+2 more reused dependencies)
+|  +- run /usr/local/lib/python3.13/dist-packages/ziglang/zig (gompute_kernels.hsaco) (+1 more reused dependencies)
+|  +- run exe gompute-kernel-ir-tool (gompute_hip_names_kernels.zig) (+2 more reused dependencies)
++- compile test operating_point debug native success 331ms
+|  +- compile lib vera_models fast native (+13 more reused dependencies)
+|  +- compile lib vera_models fast native (+13 more reused dependencies)
+|  +- compile obj gompute_cuda_obj_kernels fast nvptx64-cuda (+1 more reused dependencies)
+|  +- run exe gompute-kernel-ir-tool (gompute_cuda_names_kernels.zig) (+2 more reused dependencies)
+|  +- run /usr/local/lib/python3.13/dist-packages/ziglang/zig (gompute_kernels.hsaco) (+1 more reused dependencies)
+|  +- run exe gompute-kernel-ir-tool (gompute_hip_names_kernels.zig) (+2 more reused dependencies)
++- compile test small_signal debug native success 670ms
+|  +- compile lib vera_models fast native (+13 more reused dependencies)
+|  +- compile lib vera_models fast native (+13 more reused dependencies)
+|  +- compile obj gompute_cuda_obj_kernels fast nvptx64-cuda (+1 more reused dependencies)
+|  +- run exe gompute-kernel-ir-tool (gompute_cuda_names_kernels.zig) (+2 more reused dependencies)
+|  +- run /usr/local/lib/python3.13/dist-packages/ziglang/zig (gompute_kernels.hsaco) (+1 more reused dependencies)
+|  +- run exe gompute-kernel-ir-tool (gompute_hip_names_kernels.zig) (+2 more reused dependencies)
++- compile test measure debug native success 943ms
++- compile test output debug native success 921ms
++- compile test circuit_core debug native success 358ms
+|  +- compile lib vera_models fast native (+13 more reused dependencies)
+|  +- compile lib vera_models fast native (+13 more reused dependencies)
+|  +- compile obj gompute_cuda_obj_kernels fast nvptx64-cuda (+1 more reused dependencies)
+|  +- run exe gompute-kernel-ir-tool (gompute_cuda_names_kernels.zig) (+2 more reused dependencies)
+|  +- run /usr/local/lib/python3.13/dist-packages/ziglang/zig (gompute_kernels.hsaco) (+1 more reused dependencies)
+|  +- run exe gompute-kernel-ir-tool (gompute_hip_names_kernels.zig) (+2 more reused dependencies)
++- compile test circuits debug native success 410ms
+|  +- compile lib vera_models fast native (+13 more reused dependencies)
+|  +- compile lib vera_models fast native (+13 more reused dependencies)
+|  +- compile obj gompute_cuda_obj_kernels fast nvptx64-cuda (+1 more reused dependencies)
+|  +- run exe gompute-kernel-ir-tool (gompute_cuda_names_kernels.zig) (+2 more reused dependencies)
+|  +- run /usr/local/lib/python3.13/dist-packages/ziglang/zig (gompute_kernels.hsaco) (+1 more reused dependencies)
+|  +- run exe gompute-kernel-ir-tool (gompute_hip_names_kernels.zig) (+2 more reused dependencies)
++- compile test sched debug native success 806ms
+|  +- compile obj gompute_cuda_obj_kernels fast nvptx64-cuda (+1 more reused dependencies)
+|  +- run exe gompute-kernel-ir-tool (gompute_cuda_names_kernels.zig) (+2 more reused dependencies)
+|  +- run /usr/local/lib/python3.13/dist-packages/ziglang/zig (gompute_kernels.hsaco) (+1 more reused dependencies)
+|  +- run exe gompute-kernel-ir-tool (gompute_hip_names_kernels.zig) (+2 more reused dependencies)
++- compile test plan debug native success 1s
+|  +- compile obj gompute_cuda_obj_kernels fast nvptx64-cuda (+1 more reused dependencies)
+|  +- run exe gompute-kernel-ir-tool (gompute_cuda_names_kernels.zig) (+2 more reused dependencies)
+|  +- run /usr/local/lib/python3.13/dist-packages/ziglang/zig (gompute_kernels.hsaco) (+1 more reused dependencies)
+|  +- run exe gompute-kernel-ir-tool (gompute_hip_names_kernels.zig) (+2 more reused dependencies)
++- compile test run debug native success 423ms
+|  +- compile lib vera_models fast native (+13 more reused dependencies)
+|  +- compile lib vera_models fast native (+13 more reused dependencies)
+|  +- compile obj gompute_cuda_obj_kernels fast nvptx64-cuda (+1 more reused dependencies)
+|  +- run exe gompute-kernel-ir-tool (gompute_cuda_names_kernels.zig) (+2 more reused dependencies)
+|  +- run /usr/local/lib/python3.13/dist-packages/ziglang/zig (gompute_kernels.hsaco) (+1 more reused dependencies)
+|  +- run exe gompute-kernel-ir-tool (gompute_hip_names_kernels.zig) (+2 more reused dependencies)
++- compile test bottleneck debug native success 434ms
+|  +- compile lib vera_models fast native (+13 more reused dependencies)
+|  +- compile lib vera_models fast native (+13 more reused dependencies)
+|  +- compile obj gompute_cuda_obj_kernels fast nvptx64-cuda (+1 more reused dependencies)
+|  +- run exe gompute-kernel-ir-tool (gompute_cuda_names_kernels.zig) (+2 more reused dependencies)
+|  +- run /usr/local/lib/python3.13/dist-packages/ziglang/zig (gompute_kernels.hsaco) (+1 more reused dependencies)
+|  +- run exe gompute-kernel-ir-tool (gompute_hip_names_kernels.zig) (+2 more reused dependencies)
++- compile test suites_probe_off debug native success 2s
+|  +- compile lib vera_models fast native (+13 more reused dependencies)
+|  +- compile lib vera_models fast native (+13 more reused dependencies)
+|  +- compile obj gompute_cuda_obj_kernels fast nvptx64-cuda (+1 more reused dependencies)
+|  +- run exe gompute-kernel-ir-tool (gompute_cuda_names_kernels.zig) (+2 more reused dependencies)
+|  +- run /usr/local/lib/python3.13/dist-packages/ziglang/zig (gompute_kernels.hsaco) (+1 more reused dependencies)
+|  +- run exe gompute-kernel-ir-tool (gompute_hip_names_kernels.zig) (+2 more reused dependencies)
++- compile test suites_probe_on debug native success 1s
+|  +- compile lib vera_models fast native (+13 more reused dependencies)
+|  +- compile lib vera_models fast native (+13 more reused dependencies)
+|  +- compile obj gompute_cuda_obj_kernels fast nvptx64-cuda (+1 more reused dependencies)
+|  +- run exe gompute-kernel-ir-tool (gompute_cuda_names_kernels.zig) (+2 more reused dependencies)
+|  +- run /usr/local/lib/python3.13/dist-packages/ziglang/zig (gompute_kernels.hsaco) (+1 more reused dependencies)
+|  +- run exe gompute-kernel-ir-tool (gompute_hip_names_kernels.zig) (+2 more reused dependencies)
++- compile test slow_probe_off debug native success 730ms
+|  +- WriteFile  success
+|  +- compile obj gompute_cuda_obj_kernels fast nvptx64-cuda (+1 more reused dependencies)
+|  +- run exe gompute-kernel-ir-tool (gompute_cuda_names_kernels.zig) (+2 more reused dependencies)
+|  +- run /usr/local/lib/python3.13/dist-packages/ziglang/zig (gompute_kernels.hsaco) (+1 more reused dependencies)
+|  +- run exe gompute-kernel-ir-tool (gompute_hip_names_kernels.zig) (+2 more reused dependencies)
++- compile test slow_probe_on debug native success 1s
+   +- WriteFile  success
+   +- compile lib vera_models fast native (+13 more reused dependencies)
+   +- compile lib vera_models fast native (+13 more reused dependencies)
+   +- compile obj gompute_cuda_obj_kernels fast nvptx64-cuda (+1 more reused dependencies)
+   +- run exe gompute-kernel-ir-tool (gompute_cuda_names_kernels.zig) (+2 more reused dependencies)
+   +- run /usr/local/lib/python3.13/dist-packages/ziglang/zig (gompute_kernels.hsaco) (+1 more reused dependencies)
+   +- run exe gompute-kernel-ir-tool (gompute_hip_names_kernels.zig) (+2 more reused dependencies)
+
+Build Summary: 72/72 steps succeeded
+check success
++- compile test core debug native success 8ms
++- compile test probe debug native success 5ms
++- compile test exec debug native success 5ms
+|  +- compile obj gompute_cuda_obj_kernels fast nvptx64-cuda success 431ms
+|  +- run exe gompute-kernel-ir-tool (gompute_cuda_names_kernels.zig) success 14ms
+|  |  +- compile obj gompute_cuda_obj_kernels fast nvptx64-cuda (+1 more reused dependencies)
+|  +- run /usr/local/lib/python3.13/dist-packages/ziglang/zig (gompute_kernels.hsaco) success 19ms
+|  |  +- compile obj gompute_hip_obj_kernels fast amdgcn-amdhsa success 728ms
+|  +- run exe gompute-kernel-ir-tool (gompute_hip_names_kernels.zig) success 14ms
+|     +- compile obj gompute_hip_obj_kernels fast amdgcn-amdhsa (+1 more reused dependencies)
++- compile test events debug native success 7ms
++- compile test estimate debug native success 3ms
++- compile test solver debug native success 3ms
+|  +- compile obj gompute_cuda_obj_kernels fast nvptx64-cuda (+1 more reused dependencies)
+|  +- run exe gompute-kernel-ir-tool (gompute_cuda_names_kernels.zig) (+2 more reused dependencies)
+|  +- run /usr/local/lib/python3.13/dist-packages/ziglang/zig (gompute_kernels.hsaco) (+1 more reused dependencies)
+|  +- run exe gompute-kernel-ir-tool (gompute_hip_names_kernels.zig) (+2 more reused dependencies)
++- compile test device debug native success 3ms
+|  +- compile obj gompute_cuda_obj_kernels fast nvptx64-cuda (+1 more reused dependencies)
+|  +- run exe gompute-kernel-ir-tool (gompute_cuda_names_kernels.zig) (+2 more reused dependencies)
+|  +- run /usr/local/lib/python3.13/dist-packages/ziglang/zig (gompute_kernels.hsaco) (+1 more reused dependencies)
+|  +- run exe gompute-kernel-ir-tool (gompute_hip_names_kernels.zig) (+2 more reused dependencies)
++- compile test kernel debug native success 6ms
+|  +- compile obj gompute_cuda_obj_kernels fast nvptx64-cuda (+1 more reused dependencies)
+|  +- run exe gompute-kernel-ir-tool (gompute_cuda_names_kernels.zig) (+2 more reused dependencies)
+|  +- run /usr/local/lib/python3.13/dist-packages/ziglang/zig (gompute_kernels.hsaco) (+1 more reused dependencies)
+|  +- run exe gompute-kernel-ir-tool (gompute_hip_names_kernels.zig) (+2 more reused dependencies)
++- compile test assembly debug native success 4ms
+|  +- compile obj gompute_cuda_obj_kernels fast nvptx64-cuda (+1 more reused dependencies)
+|  +- run exe gompute-kernel-ir-tool (gompute_cuda_names_kernels.zig) (+2 more reused dependencies)
+|  +- run /usr/local/lib/python3.13/dist-packages/ziglang/zig (gompute_kernels.hsaco) (+1 more reused dependencies)
+|  +- run exe gompute-kernel-ir-tool (gompute_hip_names_kernels.zig) (+2 more reused dependencies)
++- compile test registry debug native success 6ms
+|  +- compile obj gompute_cuda_obj_kernels fast nvptx64-cuda (+1 more reused dependencies)
+|  +- run exe gompute-kernel-ir-tool (gompute_cuda_names_kernels.zig) (+2 more reused dependencies)
+|  +- run /usr/local/lib/python3.13/dist-packages/ziglang/zig (gompute_kernels.hsaco) (+1 more reused dependencies)
+|  +- run exe gompute-kernel-ir-tool (gompute_hip_names_kernels.zig) (+2 more reused dependencies)
++- compile test operating_point debug native success 6ms
+|  +- compile obj gompute_cuda_obj_kernels fast nvptx64-cuda (+1 more reused dependencies)
+|  +- run exe gompute-kernel-ir-tool (gompute_cuda_names_kernels.zig) (+2 more reused dependencies)
+|  +- run /usr/local/lib/python3.13/dist-packages/ziglang/zig (gompute_kernels.hsaco) (+1 more reused dependencies)
+|  +- run exe gompute-kernel-ir-tool (gompute_hip_names_kernels.zig) (+2 more reused dependencies)
++- compile test small_signal debug native success 8ms
+|  +- compile obj gompute_cuda_obj_kernels fast nvptx64-cuda (+1 more reused dependencies)
+|  +- run exe gompute-kernel-ir-tool (gompute_cuda_names_kernels.zig) (+2 more reused dependencies)
+|  +- run /usr/local/lib/python3.13/dist-packages/ziglang/zig (gompute_kernels.hsaco) (+1 more reused dependencies)
+|  +- run exe gompute-kernel-ir-tool (gompute_hip_names_kernels.zig) (+2 more reused dependencies)
++- compile test measure debug native success 3ms
++- compile test output debug native success 5ms
++- compile test circuit_core debug native success 5ms
+|  +- compile obj gompute_cuda_obj_kernels fast nvptx64-cuda (+1 more reused dependencies)
+|  +- run exe gompute-kernel-ir-tool (gompute_cuda_names_kernels.zig) (+2 more reused dependencies)
+|  +- run /usr/local/lib/python3.13/dist-packages/ziglang/zig (gompute_kernels.hsaco) (+1 more reused dependencies)
+|  +- run exe gompute-kernel-ir-tool (gompute_hip_names_kernels.zig) (+2 more reused dependencies)
++- compile test circuits debug native success 4ms
+|  +- compile obj gompute_cuda_obj_kernels fast nvptx64-cuda (+1 more reused dependencies)
+|  +- run exe gompute-kernel-ir-tool (gompute_cuda_names_kernels.zig) (+2 more reused dependencies)
+|  +- run /usr/local/lib/python3.13/dist-packages/ziglang/zig (gompute_kernels.hsaco) (+1 more reused dependencies)
+|  +- run exe gompute-kernel-ir-tool (gompute_hip_names_kernels.zig) (+2 more reused dependencies)
++- compile test sched debug native success 6ms
+|  +- compile obj gompute_cuda_obj_kernels fast nvptx64-cuda (+1 more reused dependencies)
+|  +- run exe gompute-kernel-ir-tool (gompute_cuda_names_kernels.zig) (+2 more reused dependencies)
+|  +- run /usr/local/lib/python3.13/dist-packages/ziglang/zig (gompute_kernels.hsaco) (+1 more reused dependencies)
+|  +- run exe gompute-kernel-ir-tool (gompute_hip_names_kernels.zig) (+2 more reused dependencies)
++- compile test plan debug native success 4ms
+|  +- compile obj gompute_cuda_obj_kernels fast nvptx64-cuda (+1 more reused dependencies)
+|  +- run exe gompute-kernel-ir-tool (gompute_cuda_names_kernels.zig) (+2 more reused dependencies)
+|  +- run /usr/local/lib/python3.13/dist-packages/ziglang/zig (gompute_kernels.hsaco) (+1 more reused dependencies)
+|  +- run exe gompute-kernel-ir-tool (gompute_hip_names_kernels.zig) (+2 more reused dependencies)
++- compile test run debug native success 5ms
+|  +- compile obj gompute_cuda_obj_kernels fast nvptx64-cuda (+1 more reused dependencies)
+|  +- run exe gompute-kernel-ir-tool (gompute_cuda_names_kernels.zig) (+2 more reused dependencies)
+|  +- run /usr/local/lib/python3.13/dist-packages/ziglang/zig (gompute_kernels.hsaco) (+1 more reused dependencies)
+|  +- run exe gompute-kernel-ir-tool (gompute_hip_names_kernels.zig) (+2 more reused dependencies)
++- compile test bottleneck debug native success 7ms
+|  +- compile obj gompute_cuda_obj_kernels fast nvptx64-cuda (+1 more reused dependencies)
+|  +- run exe gompute-kernel-ir-tool (gompute_cuda_names_kernels.zig) (+2 more reused dependencies)
+|  +- run /usr/local/lib/python3.13/dist-packages/ziglang/zig (gompute_kernels.hsaco) (+1 more reused dependencies)
+|  +- run exe gompute-kernel-ir-tool (gompute_hip_names_kernels.zig) (+2 more reused dependencies)
++- compile test suites_probe_off debug native success 14ms
+|  +- compile obj gompute_cuda_obj_kernels fast nvptx64-cuda (+1 more reused dependencies)
+|  +- run exe gompute-kernel-ir-tool (gompute_cuda_names_kernels.zig) (+2 more reused dependencies)
+|  +- run /usr/local/lib/python3.13/dist-packages/ziglang/zig (gompute_kernels.hsaco) (+1 more reused dependencies)
+|  +- run exe gompute-kernel-ir-tool (gompute_hip_names_kernels.zig) (+2 more reused dependencies)
++- compile test suites_probe_on debug native success 7ms
+|  +- compile obj gompute_cuda_obj_kernels fast nvptx64-cuda (+1 more reused dependencies)
+|  +- run exe gompute-kernel-ir-tool (gompute_cuda_names_kernels.zig) (+2 more reused dependencies)
+|  +- run /usr/local/lib/python3.13/dist-packages/ziglang/zig (gompute_kernels.hsaco) (+1 more reused dependencies)
+|  +- run exe gompute-kernel-ir-tool (gompute_hip_names_kernels.zig) (+2 more reused dependencies)
++- compile test slow_probe_off debug native success 8ms
+|  +- compile obj gompute_cuda_obj_kernels fast nvptx64-cuda (+1 more reused dependencies)
+|  +- run exe gompute-kernel-ir-tool (gompute_cuda_names_kernels.zig) (+2 more reused dependencies)
+|  +- run /usr/local/lib/python3.13/dist-packages/ziglang/zig (gompute_kernels.hsaco) (+1 more reused dependencies)
+|  +- run exe gompute-kernel-ir-tool (gompute_hip_names_kernels.zig) (+2 more reused dependencies)
++- compile test slow_probe_on debug native success 9ms
+   +- compile obj gompute_cuda_obj_kernels fast nvptx64-cuda (+1 more reused dependencies)
+   +- run exe gompute-kernel-ir-tool (gompute_cuda_names_kernels.zig) (+2 more reused dependencies)
+   +- run /usr/local/lib/python3.13/dist-packages/ziglang/zig (gompute_kernels.hsaco) (+1 more reused dependencies)
+   +- run exe gompute-kernel-ir-tool (gompute_hip_names_kernels.zig) (+2 more reused dependencies)
+
+Build Summary: 72/72 steps succeeded
+check success
++- compile test exec debug native success 2ms
++- compile test solver debug native success 2ms
++- compile test device debug native success 2ms
++- compile test kernel debug native success 2ms
++- compile test assembly debug native success 2ms
++- compile test registry debug native success 2ms
++- compile test operating_point debug native success 2ms
++- compile test small_signal debug native success 2ms
++- compile test circuit_core debug native success 2ms
++- compile test circuits debug native success 2ms
++- compile test sched debug native success 2ms
++- compile test plan debug native success 2ms
++- compile test run debug native success 2ms
++- compile test bottleneck debug native success 3ms
++- compile test suites_probe_off debug native success 4ms
++- compile test suites_probe_on debug native success 4ms
++- compile test slow_probe_off debug native success 3ms
++- compile test slow_probe_on debug native success 3ms
+
+Build Summary: 72/72 steps succeeded
+check success
++- compile test core debug native success 4ms
++- compile test probe debug native success 4ms
++- compile test exec debug native success 5ms
+|  +- compile obj gompute_cuda_obj_kernels fast nvptx64-cuda success 458ms
+|  +- run exe gompute-kernel-ir-tool (gompute_cuda_names_kernels.zig) success 12ms
+|  |  +- compile obj gompute_cuda_obj_kernels fast nvptx64-cuda (+1 more reused dependencies)
+|  +- run /usr/local/lib/python3.13/dist-packages/ziglang/zig (gompute_kernels.hsaco) success 19ms
+|  |  +- compile obj gompute_hip_obj_kernels fast amdgcn-amdhsa success 676ms
+|  +- run exe gompute-kernel-ir-tool (gompute_hip_names_kernels.zig) success 13ms
+|     +- compile obj gompute_hip_obj_kernels fast amdgcn-amdhsa (+1 more reused dependencies)
++- compile test events debug native success 5ms
++- compile test estimate debug native success 5ms
++- compile test solver debug native success 6ms
+|  +- compile obj gompute_cuda_obj_kernels fast nvptx64-cuda (+1 more reused dependencies)
+|  +- run exe gompute-kernel-ir-tool (gompute_cuda_names_kernels.zig) (+2 more reused dependencies)
+|  +- run /usr/local/lib/python3.13/dist-packages/ziglang/zig (gompute_kernels.hsaco) (+1 more reused dependencies)
+|  +- run exe gompute-kernel-ir-tool (gompute_hip_names_kernels.zig) (+2 more reused dependencies)
++- compile test device debug native success 5ms
+|  +- compile obj gompute_cuda_obj_kernels fast nvptx64-cuda (+1 more reused dependencies)
+|  +- run exe gompute-kernel-ir-tool (gompute_cuda_names_kernels.zig) (+2 more reused dependencies)
+|  +- run /usr/local/lib/python3.13/dist-packages/ziglang/zig (gompute_kernels.hsaco) (+1 more reused dependencies)
+|  +- run exe gompute-kernel-ir-tool (gompute_hip_names_kernels.zig) (+2 more reused dependencies)
++- compile test kernel debug native success 3ms
+|  +- compile obj gompute_cuda_obj_kernels fast nvptx64-cuda (+1 more reused dependencies)
+|  +- run exe gompute-kernel-ir-tool (gompute_cuda_names_kernels.zig) (+2 more reused dependencies)
+|  +- run /usr/local/lib/python3.13/dist-packages/ziglang/zig (gompute_kernels.hsaco) (+1 more reused dependencies)
+|  +- run exe gompute-kernel-ir-tool (gompute_hip_names_kernels.zig) (+2 more reused dependencies)
++- compile test assembly debug native success 5ms
+|  +- compile obj gompute_cuda_obj_kernels fast nvptx64-cuda (+1 more reused dependencies)
+|  +- run exe gompute-kernel-ir-tool (gompute_cuda_names_kernels.zig) (+2 more reused dependencies)
+|  +- run /usr/local/lib/python3.13/dist-packages/ziglang/zig (gompute_kernels.hsaco) (+1 more reused dependencies)
+|  +- run exe gompute-kernel-ir-tool (gompute_hip_names_kernels.zig) (+2 more reused dependencies)
++- compile test registry debug native success 3ms
+|  +- compile obj gompute_cuda_obj_kernels fast nvptx64-cuda (+1 more reused dependencies)
+|  +- run exe gompute-kernel-ir-tool (gompute_cuda_names_kernels.zig) (+2 more reused dependencies)
+|  +- run /usr/local/lib/python3.13/dist-packages/ziglang/zig (gompute_kernels.hsaco) (+1 more reused dependencies)
+|  +- run exe gompute-kernel-ir-tool (gompute_hip_names_kernels.zig) (+2 more reused dependencies)
++- compile test operating_point debug native success 6ms
+|  +- compile obj gompute_cuda_obj_kernels fast nvptx64-cuda (+1 more reused dependencies)
+|  +- run exe gompute-kernel-ir-tool (gompute_cuda_names_kernels.zig) (+2 more reused dependencies)
+|  +- run /usr/local/lib/python3.13/dist-packages/ziglang/zig (gompute_kernels.hsaco) (+1 more reused dependencies)
+|  +- run exe gompute-kernel-ir-tool (gompute_hip_names_kernels.zig) (+2 more reused dependencies)
++- compile test small_signal debug native success 5ms
+|  +- compile obj gompute_cuda_obj_kernels fast nvptx64-cuda (+1 more reused dependencies)
+|  +- run exe gompute-kernel-ir-tool (gompute_cuda_names_kernels.zig) (+2 more reused dependencies)
+|  +- run /usr/local/lib/python3.13/dist-packages/ziglang/zig (gompute_kernels.hsaco) (+1 more reused dependencies)
+|  +- run exe gompute-kernel-ir-tool (gompute_hip_names_kernels.zig) (+2 more reused dependencies)
++- compile test measure debug native success 5ms
++- compile test output debug native success 3ms
++- compile test circuit_core debug native success 3ms
+|  +- compile obj gompute_cuda_obj_kernels fast nvptx64-cuda (+1 more reused dependencies)
+|  +- run exe gompute-kernel-ir-tool (gompute_cuda_names_kernels.zig) (+2 more reused dependencies)
+|  +- run /usr/local/lib/python3.13/dist-packages/ziglang/zig (gompute_kernels.hsaco) (+1 more reused dependencies)
+|  +- run exe gompute-kernel-ir-tool (gompute_hip_names_kernels.zig) (+2 more reused dependencies)
++- compile test circuits debug native success 5ms
+|  +- compile obj gompute_cuda_obj_kernels fast nvptx64-cuda (+1 more reused dependencies)
+|  +- run exe gompute-kernel-ir-tool (gompute_cuda_names_kernels.zig) (+2 more reused dependencies)
+|  +- run /usr/local/lib/python3.13/dist-packages/ziglang/zig (gompute_kernels.hsaco) (+1 more reused dependencies)
+|  +- run exe gompute-kernel-ir-tool (gompute_hip_names_kernels.zig) (+2 more reused dependencies)
++- compile test sched debug native success 5ms
+|  +- compile obj gompute_cuda_obj_kernels fast nvptx64-cuda (+1 more reused dependencies)
+|  +- run exe gompute-kernel-ir-tool (gompute_cuda_names_kernels.zig) (+2 more reused dependencies)
+|  +- run /usr/local/lib/python3.13/dist-packages/ziglang/zig (gompute_kernels.hsaco) (+1 more reused dependencies)
+|  +- run exe gompute-kernel-ir-tool (gompute_hip_names_kernels.zig) (+2 more reused dependencies)
++- compile test plan debug native success 8ms
+|  +- compile obj gompute_cuda_obj_kernels fast nvptx64-cuda (+1 more reused dependencies)
+|  +- run exe gompute-kernel-ir-tool (gompute_cuda_names_kernels.zig) (+2 more reused dependencies)
+|  +- run /usr/local/lib/python3.13/dist-packages/ziglang/zig (gompute_kernels.hsaco) (+1 more reused dependencies)
+|  +- run exe gompute-kernel-ir-tool (gompute_hip_names_kernels.zig) (+2 more reused dependencies)
++- compile test run debug native success 9ms
+|  +- compile obj gompute_cuda_obj_kernels fast nvptx64-cuda (+1 more reused dependencies)
+|  +- run exe gompute-kernel-ir-tool (gompute_cuda_names_kernels.zig) (+2 more reused dependencies)
+|  +- run /usr/local/lib/python3.13/dist-packages/ziglang/zig (gompute_kernels.hsaco) (+1 more reused dependencies)
+|  +- run exe gompute-kernel-ir-tool (gompute_hip_names_kernels.zig) (+2 more reused dependencies)
++- compile test bottleneck debug native success 10ms
+|  +- compile obj gompute_cuda_obj_kernels fast nvptx64-cuda (+1 more reused dependencies)
+|  +- run exe gompute-kernel-ir-tool (gompute_cuda_names_kernels.zig) (+2 more reused dependencies)
+|  +- run /usr/local/lib/python3.13/dist-packages/ziglang/zig (gompute_kernels.hsaco) (+1 more reused dependencies)
+|  +- run exe gompute-kernel-ir-tool (gompute_hip_names_kernels.zig) (+2 more reused dependencies)
++- compile test suites_probe_off debug native success 10ms
+|  +- compile obj gompute_cuda_obj_kernels fast nvptx64-cuda (+1 more reused dependencies)
+|  +- run exe gompute-kernel-ir-tool (gompute_cuda_names_kernels.zig) (+2 more reused dependencies)
+|  +- run /usr/local/lib/python3.13/dist-packages/ziglang/zig (gompute_kernels.hsaco) (+1 more reused dependencies)
+|  +- run exe gompute-kernel-ir-tool (gompute_hip_names_kernels.zig) (+2 more reused dependencies)
++- compile test suites_probe_on debug native success 6ms
+|  +- compile obj gompute_cuda_obj_kernels fast nvptx64-cuda (+1 more reused dependencies)
+|  +- run exe gompute-kernel-ir-tool (gompute_cuda_names_kernels.zig) (+2 more reused dependencies)
+|  +- run /usr/local/lib/python3.13/dist-packages/ziglang/zig (gompute_kernels.hsaco) (+1 more reused dependencies)
+|  +- run exe gompute-kernel-ir-tool (gompute_hip_names_kernels.zig) (+2 more reused dependencies)
++- compile test slow_probe_off debug native success 7ms
+|  +- compile obj gompute_cuda_obj_kernels fast nvptx64-cuda (+1 more reused dependencies)
+|  +- run exe gompute-kernel-ir-tool (gompute_cuda_names_kernels.zig) (+2 more reused dependencies)
+|  +- run /usr/local/lib/python3.13/dist-packages/ziglang/zig (gompute_kernels.hsaco) (+1 more reused dependencies)
+|  +- run exe gompute-kernel-ir-tool (gompute_hip_names_kernels.zig) (+2 more reused dependencies)
++- compile test slow_probe_on debug native success 5ms
+   +- compile obj gompute_cuda_obj_kernels fast nvptx64-cuda (+1 more reused dependencies)
+   +- run exe gompute-kernel-ir-tool (gompute_cuda_names_kernels.zig) (+2 more reused dependencies)
+   +- run /usr/local/lib/python3.13/dist-packages/ziglang/zig (gompute_kernels.hsaco) (+1 more reused dependencies)
+   +- run exe gompute-kernel-ir-tool (gompute_hip_names_kernels.zig) (+2 more reused dependencies)
+
+Build Summary: 72/72 steps succeeded
+check success
++- compile test exec debug native success 2ms
++- compile test solver debug native success 2ms
++- compile test device debug native success 2ms
++- compile test kernel debug native success 2ms
++- compile test assembly debug native success 3ms
++- compile test registry debug native success 2ms
++- compile test operating_point debug native success 6ms
++- compile test small_signal debug native success 2ms
++- compile test circuit_core debug native success 2ms
++- compile test circuits debug native success 2ms
++- compile test sched debug native success 2ms
++- compile test plan debug native success 2ms
++- compile test run debug native success 3ms
++- compile test bottleneck debug native success 3ms
++- compile test suites_probe_off debug native success 7ms
++- compile test suites_probe_on debug native success 3ms
++- compile test slow_probe_off debug native success 2ms
++- compile test slow_probe_on debug native success 3ms
+

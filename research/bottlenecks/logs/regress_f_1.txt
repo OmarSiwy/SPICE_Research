@@ -1,0 +1,92 @@
+bench: 2 workers, fast build, machine file: Intel Xeon @ 2.30 GHz (Sapphire Rapids class, AVX-512), 2 vCPUs, measured 2026-12-20 beside another builder; 1 warm-up and 5 timed runs per case
+
+ensemble_op  (Ensemble moments; stages=25 samples=1024)
+  runnable; queries 1024, failed 0, Newton iterations at most 5; unknowns 27; linear sparse_lu (the features do not admit the alternative), width w4, workers 2
+  wall 14.848 ms, median of 5, spread 5.4% (14.473 to 15.272 ms)
+  region            share     calls          items      ns/item    median ms  spread   rate ns/item  distance  estimate ms  actual/est
+  factor            39.0%         5         423982       13.657       5.7903    8.1%          0.660    20.69x       0.3420       16.93
+  solve             17.9%         5           5120      518.968       2.6571    9.1%              -     2.84x       0.9367        2.84
+  evaluate          14.1%        11         281600        7.417       2.0887   15.6%              -         -            -           -
+  assemble          11.8%         5         665600        2.631       1.7511    5.8%              -         -            -           -
+  converge           7.9%         5           5120      227.661       1.1656   11.3%              -         -            -           -
+  output             4.4%         2         442368        1.466       0.6483   23.1%              -         -            -           -
+  schedule           2.2%         2           2048      159.076       0.3258   21.2%              -         -            -           -
+  stamp_linear       1.5%         1         186368        1.233       0.2298   32.9%              -         -            -           -
+  symbolic           0.3%         1            103      388.913       0.0401  109.1%              -         -            -           -
+  plan               0.0%         1           1024        3.267       0.0033   28.8%              -         -            -           -
+  unattributed       1.0%                                             0.1477
+  weakest   factor: 39.0% of wall, 20.69x the machine file's rate: far from its ceiling, fix the code | expected solve: differs
+  evidence  brief 4.11: an ensemble, schedule and solve; brief 2.5 (register item 4): B4 is multilevel Monte Carlo on a shared factor, where each sample is a solve on the nominal factor
+
+postlayout_thin_dc  (Post-layout, single run; stages=6667 segments=10)
+  runnable; queries 1, failed 0, Newton iterations at most 5; unknowns 73339; linear sparse_lu (the features do not admit the alternative), width w4, workers 2
+  wall 70.297 ms, median of 5, spread 14.6% (66.106 to 76.353 ms)
+  region            share     calls          items      ns/item    median ms  spread   rate ns/item  distance  estimate ms  actual/est
+  factor            41.7%         5        1666844       17.571      29.2889    5.8%          0.660    26.62x       1.3068       22.41
+  symbolic          31.3%         1         226681       97.187      22.0305   24.3%              -         -            -           -
+  solve              8.6%         5              5  1214347.800       6.0717    7.0%              -     2.51x       2.4201        2.51
+  assemble           8.3%         5        1500100        3.870       5.8053   34.0%              -         -            -           -
+  output             3.2%         2        1173424        1.920       2.2527    3.9%              -         -            -           -
+  stamp_linear       2.0%         1         446696        3.126       1.3963   51.7%              -         -            -           -
+  evaluate           1.8%        11          73337       17.304       1.2691   12.8%              -         -            -           -
+  converge           1.7%         5              5   240170.800       1.2009   16.1%              -         -            -           -
+  schedule           0.9%         2              2   304951.000       0.6099   10.0%              -         -            -           -
+  plan               0.0%         1              1     4687.000       0.0047    2.8%              -         -            -           -
+  unattributed       0.5%                                             0.3671
+  weakest   factor: 41.7% of wall, 26.62x the machine file's rate: far from its ceiling, fix the code | expected stamp_linear: differs
+  evidence  brief 2.2 (round-4 oracle: ngspice 45.2 with KLU): on thin decks (chain, ring) factor plus solve is 20-23% and 21-29% goes to restamping extracted R and C every iteration; brief 4.11: post-layout thin, stamp-linear and assemble
+
+prelayout_single_large  (Pre-layout, single circuit; stages=10001)
+  runnable; queries 1, failed 0, Newton iterations at most 5; unknowns 10003; linear sparse_lu (the features do not admit the alternative), width w4, workers 2
+  wall 10.223 ms, median of 5, spread 27.0% (9.823 to 12.583 ms)
+  region            share     calls          items      ns/item    median ms  spread   rate ns/item  distance  estimate ms  actual/est
+  symbolic          41.7%         1          40007      106.477       4.2598    7.1%              -         -            -           -
+  factor            24.5%         5         200000       12.540       2.5079    4.2%          0.660    19.00x       0.1452       17.27
+  assemble           8.2%         5         250050        3.340       0.8351   56.0%              -         -            -           -
+  solve              7.8%         5              5   158756.400       0.7938    9.5%              -     2.19x       0.3630        2.19
+  evaluate           6.2%        11         110011        5.736       0.6310  348.5%              -         -            -           -
+  converge           3.9%         5              5    80559.200       0.4028   70.6%              -         -            -           -
+  output             3.2%         2         160048        2.069       0.3311   14.0%              -         -            -           -
+  stamp_linear       1.7%         1          70014        2.441       0.1709   25.8%              -         -            -           -
+  schedule           1.3%         2              2    65288.000       0.1306   49.2%              -         -            -           -
+  plan               0.0%         1              1     2336.000       0.0023   24.1%              -         -            -           -
+  unattributed       1.5%                                             0.1581
+  weakest   symbolic: 41.7% of wall, no ceiling to compare against: measure its rate | expected evaluate: differs
+  evidence  brief 2.2 (round-4 oracle: ngspice 45.2, KLU, one BSIM4 card): device evaluation is 77-81% of the pre-layout transient at 10k transistors; brief 4.11: pre-layout single at 10k, evaluate
+
+prelayout_single_small  (Pre-layout, single circuit; stages=25)
+  runnable; queries 1, failed 0, Newton iterations at most 5; unknowns 27; linear sparse_lu (the features do not admit the alternative), width w4, workers 2
+  wall 0.040 ms, median of 5, spread 8.5% (0.038 to 0.042 ms)
+  region            share     calls          items      ns/item    median ms  spread   rate ns/item  distance  estimate ms  actual/est
+  symbolic          36.9%         1            103      142.524       0.0147   15.2%              -         -            -           -
+  factor            23.5%         5            460       20.339       0.0094   10.5%          0.660    30.82x       0.0003       28.02
+  solve              7.7%         5              5      613.800       0.0031   25.3%              -     3.35x       0.0009        3.35
+  evaluate           6.4%        11            275        9.327       0.0026   18.8%              -         -            -           -
+  output             6.4%         2            432        5.931       0.0026    8.1%              -         -            -           -
+  assemble           6.4%         5            650        3.931       0.0026   21.0%              -         -            -           -
+  schedule           5.1%         2              2     1014.500       0.0020   11.4%              -         -            -           -
+  converge           3.2%         5              5      255.400       0.0013    4.0%              -         -            -           -
+  stamp_linear       1.4%         1            182        2.978       0.0005   13.3%              -         -            -           -
+  plan               0.5%         1              1      192.000       0.0002   32.8%              -         -            -           -
+  unattributed       2.4%                                             0.0010
+  weakest   symbolic: 36.9% of wall, no ceiling to compare against: measure its rate | expected evaluate: differs
+  evidence  brief 2.2 (round-4 oracle: ngspice 45.2, KLU, one BSIM4 card): device evaluation is 83-88% of the pre-layout transient at 1k transistors and 77-81% at 10k; brief 4.11: pre-layout single, evaluate
+
+prelayout_sweep  (Pre-layout sweeps; stages=25 points=64)
+  runnable; queries 64, failed 0, Newton iterations at most 5; unknowns 27; linear sparse_lu (the features do not admit the alternative), width w4, workers 2
+  wall 0.531 ms, median of 5, spread 14.5% (0.494 to 0.571 ms)
+  region            share     calls          items      ns/item    median ms  spread   rate ns/item  distance  estimate ms  actual/est
+  factor            46.9%         5          26542        9.387       0.2492   14.2%          0.660    14.22x       0.0214       11.66
+  solve             13.8%         5            320      229.747       0.0735    7.9%              -     1.26x       0.0585        1.26
+  evaluate           9.9%        11          17600        2.981       0.0525   76.6%              -         -            -           -
+  assemble           7.7%         5          41600        0.983       0.0409    5.2%              -         -            -           -
+  converge           6.5%         5            319      108.658       0.0347    5.1%              -         -            -           -
+  output             4.5%         2          27648        0.870       0.0240  109.6%              -         -            -           -
+  symbolic           3.1%         1            103      161.311       0.0166   17.2%              -         -            -           -
+  schedule           2.3%         2            128       93.789       0.0120   13.9%              -         -            -           -
+  stamp_linear       0.6%         1          11648        0.259       0.0030   10.3%              -         -            -           -
+  plan               0.1%         1             64        8.516       0.0005   58.9%              -         -            -           -
+  unattributed       4.6%                                             0.0244
+  weakest   factor: 46.9% of wall, 14.22x the machine file's rate: far from its ceiling, fix the code | expected evaluate: differs
+  evidence  brief 4.11 lists the sweep beside the single circuit; a lane batch runs the single circuit's stages once per batch with the lanes as the inner axis, so it is expected to bind where the single circuit binds: evaluate (brief 2.2, 77-88% on ngspice). Argued, not measured
+

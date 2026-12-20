@@ -1,0 +1,58 @@
+Build Summary: 40/40 steps succeeded
+bench success
++- run exe circuit-core-bench success 5ms
+   +- compile exe circuit-core-bench fast native success 43s MaxRSS:806M
+      +- WriteFile cases.zig cached
+      +- options cached
+      +- options cached
+      +- WriteFile analyses.zig cached
+      +- WriteFile cached
+      +- compile lib vera_models fast native success 52ms MaxRSS:104M
+      |  +- WriteFile vera_models.zig cached
+      |  +- WriteFile cached
+      |  +- compile obj vera_bsim4va fast native success 15s MaxRSS:521M
+      |  |  +- WriteFile vera_bsim4va.zig cached
+      |  |  +- run exe vera (bsim4va.zig) success 433ms
+      |  |     +- compile exe vera fast native success 5m MaxRSS:4G
+      |  |        +- options cached
+      |  |        +- WriteFile lib/base/BigArena.zig cached
+      |  +- WriteFile cached
+      |  +- compile obj vera_diode fast native success 1s MaxRSS:140M
+      |  |  +- WriteFile vera_diode.zig cached
+      |  |  +- run exe vera (diode.zig) success 95ms
+      |  |     +- compile exe vera fast native (+2 more reused dependencies)
+      |  +- WriteFile cached
+      |  +- compile obj vera_mos1 fast native success 1s MaxRSS:155M
+      |  |  +- WriteFile vera_mos1.zig cached
+      |  |  +- run exe vera (mos1.zig) success 101ms
+      |  |     +- compile exe vera fast native (+2 more reused dependencies)
+      |  +- WriteFile cached
+      |  +- compile obj vera_psp103 fast native success 33s MaxRSS:833M
+      |  |  +- WriteFile vera_psp103.zig cached
+      |  |  +- run exe vera (psp103.zig) success 688ms
+      |  |     +- compile exe vera fast native (+2 more reused dependencies)
+      |  +- compile obj vera_bsim4va fast native (+2 more reused dependencies)
+      |  +- compile obj vera_diode fast native (+2 more reused dependencies)
+      |  +- compile obj vera_mos1 fast native (+2 more reused dependencies)
+      |  +- compile obj vera_psp103 fast native (+2 more reused dependencies)
+      +- compile lib vera_models fast native (+13 more reused dependencies)
+      +- WriteFile gompute_kernels.zig cached
+      +- WriteFile techniques.zig cached
+      +- WriteFile production.zig cached
+      +- compile obj gompute_cuda_obj_kernels fast nvptx64-cuda cached 10ms MaxRSS:39M
+      |  +- WriteFile production.zig cached
+      +- run exe gompute-kernel-ir-tool (gompute_cuda_names_kernels.zig) cached
+      |  +- compile exe gompute-kernel-ir-tool debug native cached 16ms MaxRSS:38M
+      |  +- compile obj gompute_cuda_obj_kernels fast nvptx64-cuda (+1 more reused dependencies)
+      +- run /usr/local/lib/python3.13/dist-packages/ziglang/zig (gompute_kernels.hsaco) cached
+      |  +- compile obj gompute_hip_obj_kernels fast amdgcn-amdhsa cached 7ms MaxRSS:39M
+      |     +- WriteFile production.zig cached
+      +- run exe gompute-kernel-ir-tool (gompute_hip_names_kernels.zig) cached
+         +- compile exe gompute-kernel-ir-tool debug native (reused)
+         +- compile obj gompute_hip_obj_kernels fast amdgcn-amdhsa (+1 more reused dependencies)
+
+
+real	6m36.684s
+user	6m5.622s
+sys	0m20.829s
+exit 0

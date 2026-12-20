@@ -1,0 +1,60 @@
+950,988,571 (100.0%)  PROGRAM TOTALS
+950,988,571 (100.0%)  ???:0x000000000001f530 [/usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2]
+950,617,120 (99.96%)  ???:(below main) 
+950,617,108 (99.96%)  ./csu/../csu/libc-start.c:__libc_start_main@@GLIBC_2.34 [/usr/lib/x86_64-linux-gnu/libc.so.6]
+950,616,939 (99.96%)  ./csu/../sysdeps/nptl/libc_start_call_main.h:(below main) [/usr/lib/x86_64-linux-gnu/libc.so.6]
+950,615,517 (99.96%)  /usr/local/lib/python3.13/dist-packages/ziglang/lib/std/start.zig:main 
+950,287,297 (99.93%)  tools/bench.zig:bench.main 
+943,754,157 (99.24%)  src/bench/measure.zig:bench.main
+943,752,433 (99.24%)  src/bench/measure.zig:measure.runOnce 
+943,706,428 (99.23%)  src/run/root.zig:measure.runOnce
+943,706,204 (99.23%)  src/run/root.zig:root.runSession 
+552,492,023 (58.10%)  src/sched/run.zig:root.runSession
+552,491,491 (58.10%)  src/run/root.zig:root.Spine.batch 
+552,479,446 (58.10%)  src/analysis/op.zig:op.run__func_880 
+528,221,272 (55.54%)  src/operating_point.zig:operating_point.Batch(charge_flux_mna).solve 
+365,682,153 (38.45%)  src/run/root.zig:root.Spine.build 
+284,838,909 (29.95%)  src/solver/linear/direct.zig:linear.direct.factor 
+284,837,509 (29.95%)  src/solver/linear/sparse_lu/root.zig:linear.sparse_lu.root.factor__func_1310 
+243,976,004 (25.65%)  src/technique/charge_flux_mna.zig:root.Spine.build
+152,651,183 (16.05%)  src/technique/charge_flux_mna.zig:charge_flux_mna.matrix 
+127,667,874 (13.42%)  src/solver/linear/sparse_lu/root.zig:linear.sparse_lu.root.freshFactor__func_1343 
+102,920,972 (10.82%)  src/exec/pool.zig:linear.sparse_lu.root.factor__func_1310
+102,920,552 (10.82%)  src/exec/pool.zig:pool.Pool.run__func_1365__struct_1398.call 
+102,918,872 (10.82%)  src/solver/groups.zig:pool.Pool.run__func_1365__struct_1398.call
+102,917,997 (10.82%)  src/solver/linear/sparse_lu/root.zig:linear.sparse_lu.root.factor__func_1310__struct_1344.group__func_1372 
+ 83,613,075 ( 8.79%)  src/core/pattern.zig:charge_flux_mna.matrix
+ 78,920,527 ( 8.30%)  src/device/assembly.zig:assembly.linearize 
+ 71,062,005 ( 7.47%)  src/solver/linear/sparse_lu/replay.zig:linear.sparse_lu.root.factor__func_1310__struct_1344.group__func_1372
+ 68,838,245 ( 7.24%)  src/technique/charge_flux_mna.zig:charge_flux_mna.assemble 
+ 65,207,226 ( 6.86%)  src/solver/linear/sparse_lu/minimum_degree.zig:root.Spine.build
+ 63,021,357 ( 6.63%)  src/solver/linear/direct.zig:linear.direct.solve 
+ 63,020,587 ( 6.63%)  src/solver/linear/sparse_lu/root.zig:linear.sparse_lu.root.solve__func_1268 
+ 57,973,330 ( 6.10%)  src/solver/linear/sparse_lu/pivot.zig:linear.sparse_lu.root.freshFactor__func_1343
+ 57,293,744 ( 6.02%)  src/technique/charge_flux_mna.zig:charge_flux_mna.pullOf 
+ 57,075,081 ( 6.00%)  src/exec/pool.zig:assembly.linearize
+ 55,064,968 ( 5.79%)  src/core/pattern.zig:pattern.sortByKey 
+ 52,330,782 ( 5.50%)  src/kernel/reduce.zig:reduce.run 
+ 52,326,470 ( 5.50%)  src/exec/pool.zig:reduce.run
+ 52,325,294 ( 5.50%)  src/exec/pool.zig:pool.Pool.run__func_930__struct_932.call 
+ 48,607,839 ( 5.11%)  src/kernel/reduce.zig:pool.Pool.run__func_930__struct_932.call
+ 43,064,588 ( 4.53%)  src/exec/pool.zig:pool.Pool.run__func_1147__struct_1150.call 
+ 42,079,867 ( 4.42%)  src/solver/linear/sparse_lu/symbolic.zig:root.Spine.build
+ 38,509,450 ( 4.05%)  src/exec/pool.zig:linear.sparse_lu.root.solve__func_1268
+ 38,509,030 ( 4.05%)  src/exec/pool.zig:pool.Pool.run__func_1284__struct_1297.call 
+ 36,231,552 ( 3.81%)  src/solver/linear/sparse_lu/replay.zig:linear.sparse_lu.root.factor__func_1310
+ 35,708,540 ( 3.75%)  src/technique/charge_flux_mna.zig:charge_flux_mna.devices__func_1717 
+ 34,454,119 ( 3.62%)  src/solver/linear/sparse_lu/symbolic.zig:linear.sparse_lu.root.freshFactor__func_1343
+ 30,453,325 ( 3.20%)  src/core/lanes.zig:pool.Pool.run__func_1147__struct_1150.call
+ 26,953,990 ( 2.83%)  src/core/lanes.zig:linear.sparse_lu.root.factor__func_1310__struct_1344.group__func_1372
+ 24,904,128 ( 2.62%)  src/solver/linear/sparse_lu/symbolic.zig:linear.sparse_lu.symbolic.Walk.finish 
+ 24,854,585 ( 2.61%)  src/solver/linear/sparse_lu/replay.zig:pool.Pool.run__func_1284__struct_1297.call
+ 22,410,955 ( 2.36%)  src/solver/linear/apply.zig:linear.apply.apply 
+ 22,409,380 ( 2.36%)  src/exec/pool.zig:linear.apply.apply
+ 22,408,960 ( 2.36%)  src/exec/pool.zig:pool.Pool.run__func_950__struct_961.call 
+ 22,056,930 ( 2.32%)  src/device/assembly.zig:assembly.limitedLanes 
+ 21,002,100 ( 2.21%)  src/core/circuit.zig:charge_flux_mna.devices__func_1717
+ 20,447,266 ( 2.15%)  src/technique/charge_flux_mna.zig:charge_flux_mna.devices__func_1715 
+ 17,505,985 ( 1.84%)  src/solver/linear/apply.zig:pool.Pool.run__func_950__struct_961.call
+ 16,599,812 ( 1.75%)  /usr/local/lib/python3.13/dist-packages/ziglang/lib/std/heap.zig:heap.c_allocator_impl.remap 
+ 16,554,340 ( 1.74%)  ./malloc/./malloc/malloc.c:realloc [/usr/lib/x86_64-linux-gnu/libc.so.6]

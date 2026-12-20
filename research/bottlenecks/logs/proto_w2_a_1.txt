@@ -1,0 +1,172 @@
+bench: 2 workers, fast build, machine file: the reference laptop's host LU rate (brief 2.2); no calibration run; 1 warm-up and 5 timed runs per case
+
+postlayout_bsim4_dc  (Post-layout, single run; stages=500 segments=10)
+  runnable; queries 1, failed 0, Newton iterations at most 146; unknowns 5494; linear sparse_lu (the features do not admit the alternative), width w4, workers 2
+  wall 272.168 ms, median of 5, spread 4.0% (265.243 to 276.095 ms)
+  region            share     calls          items      ns/item    median ms  spread   rate ns/item  distance  estimate ms  actual/est
+  evaluate          77.6%       292         146000     1447.033     211.2668    5.2%              -         -            -           -
+  assemble           8.6%       287        5048364        4.636      23.4050    3.2%              -         -            -           -
+  factor             5.2%       146        1613766        8.707      14.0503    3.7%          0.400    21.77x       0.0483      290.88
+  solve              3.6%       146            146    66541.247       9.7150    4.3%              -    96.14x       0.1011       96.14
+  converge           2.7%       146            143    52224.706       7.4681    7.0%              -         -            -           -
+  symbolic           2.2%         1          18476      325.958       6.0224   12.4%              -         -            -           -
+  output             0.1%         2          87904        2.441       0.2146   17.7%              -         -            -           -
+  stamp_linear       0.1%         1          37956        4.804       0.1823   26.8%              -         -            -           -
+  schedule           0.0%         2              2    59853.500       0.1197   30.6%              -         -            -           -
+  plan               0.0%         1              1     4856.000       0.0049   16.5%              -         -            -           -
+  unattributed      -0.1%                                            -0.2813
+  weakest   evaluate: 77.6% of wall, no ceiling to compare against: measure its rate | expected evaluate: matches
+  evidence  brief 2.2 (round-4 oracle: ngspice 45.2 with KLU): with BSIM4 on thin decks device evaluation stays the largest share; brief 4.11: post-layout thin
+
+prelayout_bsim4_large  (Pre-layout, single circuit; stages=5000)
+  runnable; queries 1, failed 0, Newton iterations at most 170; unknowns 5004; linear sparse_lu (the features do not admit the alternative), width w4, workers 2
+  wall 2630.784 ms, median of 5, spread 8.7% (2476.361 to 2704.171 ms)
+  region            share     calls          items      ns/item    median ms  spread   rate ns/item  distance  estimate ms  actual/est
+  evaluate          84.7%       340        1700000     1311.422    2229.4168    8.4%              -         -            -           -
+  assemble           9.3%       335        6752700       36.290     245.0586    9.7%              -         -            -           -
+  converge           2.8%       170            164   454662.043      74.5646    8.0%              -         -            -           -
+  symbolic           2.1%         1          25008     2164.097      54.1197   16.6%              -         -            -           -
+  factor             0.8%       170        1709658       11.588      19.8121    3.7%          0.400    28.97x       0.0440      450.37
+  solve              0.4%       170            170    66437.747      11.2944    6.2%              -   102.64x       0.1100      102.64
+  schedule           0.1%         2              2   747126.500       1.4943   24.3%              -         -            -           -
+  output             0.0%         2          80064        3.307       0.2648   33.5%              -         -            -           -
+  stamp_linear       0.0%         1          60020        2.428       0.1457   41.6%              -         -            -           -
+  plan               0.0%         1              1     4486.000       0.0045   15.5%              -         -            -           -
+  unattributed      -0.2%                                            -5.3919
+  weakest   evaluate: 84.7% of wall, no ceiling to compare against: measure its rate | expected evaluate: matches
+  evidence  brief 2.2 (round-4 oracle: ngspice 45.2, KLU, one BSIM4 card): device evaluation is 83-88% of the pre-layout transient at 1k transistors and 77-81% at 10k; brief 4.11: pre-layout single, evaluate
+
+prelayout_bsim4_small  (Pre-layout, single circuit; stages=50)
+  runnable; queries 1, failed 0, Newton iterations at most 61; unknowns 54; linear sparse_lu (the features do not admit the alternative), width w4, workers 2
+  wall 7.140 ms, median of 5, spread 2.2% (7.044 to 7.197 ms)
+  region            share     calls          items      ns/item    median ms  spread   rate ns/item  distance  estimate ms  actual/est
+  evaluate          85.1%       122           6100      996.010       6.0757    2.8%              -         -            -           -
+  assemble           5.2%       118          24960       14.816       0.3698   14.3%              -         -            -           -
+  symbolic           4.0%         1            258     1096.593       0.2829    7.1%              -         -            -           -
+  converge           3.3%        61             58     4063.103       0.2357   12.2%              -         -            -           -
+  factor             1.3%        61           6014       15.560       0.0936   19.1%          0.400    38.90x       0.0004      219.25
+  solve              0.7%        61             61      798.246       0.0487   57.9%              -    42.89x       0.0011       42.89
+  schedule           0.1%         2              2     3651.000       0.0073   12.6%              -         -            -           -
+  output             0.1%         2            864        7.841       0.0068   44.8%              -         -            -           -
+  stamp_linear       0.0%         1            620        1.890       0.0012   17.6%              -         -            -           -
+  plan               0.0%         1              1      310.000       0.0003   23.9%              -         -            -           -
+  unattributed       0.2%                                             0.0177
+  weakest   evaluate: 85.1% of wall, no ceiling to compare against: measure its rate | expected evaluate: matches
+  evidence  brief 2.2 (round-4 oracle: ngspice 45.2, KLU, one BSIM4 card): device evaluation is 83-88% of the pre-layout transient at 1k transistors and 77-81% at 10k; brief 4.11: pre-layout single, evaluate
+
+prelayout_bsim4_sweep  (Pre-layout sweeps; stages=50 points=64)
+  runnable; queries 64, failed 0, Newton iterations at most 61; unknowns 54; linear sparse_lu (the features do not admit the alternative), width w4, workers 2
+  wall 538.551 ms, median of 5, spread 7.5% (536.193 to 576.595 ms)
+  region            share     calls          items      ns/item    median ms  spread   rate ns/item  distance  estimate ms  actual/est
+  evaluate          94.3%       122         390400     1300.493     507.7125    6.6%              -         -            -           -
+  assemble           3.2%       118        1586416       10.814      17.1562   26.7%              -         -            -           -
+  converge           1.8%        61           3606     2702.851       9.7465   20.3%              -         -            -           -
+  factor             0.5%        61         378785        7.416       2.8092   16.1%          0.400    18.54x       0.0273      102.84
+  solve              0.2%        61           3904      223.001       0.8706    9.6%              -    11.98x       0.0727       11.98
+  schedule           0.1%         2            128     3579.008       0.4581   16.7%              -         -            -           -
+  symbolic           0.1%         1            258     1400.729       0.3614   20.0%              -         -            -           -
+  stamp_linear       0.0%         1          39680        0.832       0.0330   24.0%              -         -            -           -
+  output             0.0%         2          55296        0.472       0.0261   23.0%              -         -            -           -
+  plan               0.0%         1             64       57.578       0.0037   23.0%              -         -            -           -
+  unattributed      -0.1%                                            -0.6262
+  weakest   evaluate: 94.3% of wall, no ceiling to compare against: measure its rate | expected evaluate: matches
+  evidence  brief 4.11 lists the sweep beside the single circuit; a lane batch runs the single circuit's evaluation once per lane, and BSIM4 evaluation dominates the single circuit (brief 2.2)
+
+prelayout_single_large  (Pre-layout, single circuit; stages=10001)
+  runnable; queries 1, failed 0, Newton iterations at most 5; unknowns 10003; linear sparse_lu (the features do not admit the alternative), width w4, workers 2
+  wall 11.019 ms, median of 5, spread 6.3% (10.806 to 11.505 ms)
+  region            share     calls          items      ns/item    median ms  spread   rate ns/item  distance  estimate ms  actual/est
+  symbolic          41.2%         1          40007      113.410       4.5372    9.1%              -         -            -           -
+  factor            24.3%         5         200000       13.379       2.6757   12.3%          0.400    33.45x       0.0880       30.41
+  evaluate          10.1%        11         110011       10.139       1.1154   14.8%              -         -            -           -
+  assemble           8.2%         5         250050        3.616       0.9042   19.0%              -         -            -           -
+  solve              6.8%         5              5   150810.000       0.7541    4.5%              -     3.43x       0.2200        3.43
+  converge           3.6%         5              5    79812.200       0.3991   41.0%              -         -            -           -
+  output             2.8%         2         160048        1.912       0.3061   12.9%              -         -            -           -
+  schedule           1.6%         2              2    86270.000       0.1725   28.7%              -         -            -           -
+  stamp_linear       1.4%         1          70014        2.215       0.1551   31.2%              -         -            -           -
+  plan               0.0%         1              1     2562.000       0.0026   43.8%              -         -            -           -
+  unattributed      -0.0%                                            -0.0028
+  weakest   symbolic: 41.2% of wall, no ceiling to compare against: measure its rate | expected evaluate: differs
+  evidence  brief 2.2 (round-4 oracle: ngspice 45.2, KLU, one BSIM4 card): device evaluation is 77-81% of the pre-layout transient at 10k transistors; brief 4.11: pre-layout single at 10k, evaluate
+
+tran_postlayout_bsim4  (Post-layout, single run; stages=100 segments=10)
+  runnable; queries 1, failed 0, Newton iterations at most 475; unknowns 1094; linear sparse_lu (the features do not admit the alternative), width w4, workers 2
+  wall 156.627 ms, median of 5, spread 7.6% (154.398 to 166.297 ms)
+  region            share     calls          items      ns/item    median ms  spread   rate ns/item  distance  estimate ms  actual/est
+  evaluate          68.9%      1416         141600      762.189     107.9260    5.7%              -         -            -           -
+  assemble          11.7%       706        4094528        4.494      18.4023   18.8%              -         -            -           -
+  factor             5.2%       475        1036252        7.833       8.1168   12.7%          0.400    19.58x       0.2612       31.07
+  solve              3.8%       475            475    12548.977       5.9608    5.7%              -    10.88x       0.5480       10.88
+  step_control       2.9%       693            693     6610.612       4.5812    8.6%              -         -            -           -
+  converge           2.7%       475            475     8970.998       4.2612    2.0%              -         -            -           -
+  commit_snapshot    2.4%       231       16173696        0.229       3.7006   21.1%              -         -            -           -
+  symbolic           0.7%         1           3676      312.118       1.1473    4.1%              -         -            -           -
+  output             0.5%       234        2049824        0.413       0.8469   12.2%              -         -            -           -
+  stamp_linear       0.1%       232         184466        0.945       0.1743   16.2%              -         -            -           -
+  schedule           0.0%         2              2    11528.500       0.0231  194.7%              -         -            -           -
+  plan               0.0%         1              1     4511.000       0.0045   12.3%              -         -            -           -
+  unattributed       0.9%                                             1.4824
+  weakest   evaluate: 68.9% of wall, no ceiling to compare against: measure its rate | expected stamp_linear: differs
+  evidence  brief 2.2 (round-4 oracle): on thin post-layout decks factor plus solve is 20-23% of ngspice's transient and restamping the extracted R and C every iteration 21-29%; brief 4.11: post-layout thin, stamp-linear and assemble
+
+tran_prelayout_bsim4_single  (Pre-layout, single circuit; stages=500)
+  runnable; queries 1, failed 0, Newton iterations at most 598; unknowns 504; linear sparse_lu (the features do not admit the alternative), width w4, workers 2
+  wall 794.208 ms, median of 5, spread 9.5% (787.385 to 862.724 ms)
+  region            share     calls          items      ns/item    median ms  spread   rate ns/item  distance  estimate ms  actual/est
+  evaluate          86.8%      1662         831000      829.930     689.6715    9.9%              -         -            -           -
+  assemble           6.4%       829        3832808       13.204      50.6089    9.5%              -         -            -           -
+  converge           2.7%       598            598    35720.967      21.3611    2.2%              -         -            -           -
+  step_control       1.0%       693            693    11182.586       7.7495    6.6%              -         -            -           -
+  factor             0.8%       598         597802       10.065       6.0167    8.7%          0.400    25.16x       0.1198       50.24
+  symbolic           0.5%         1           2508     1569.848       3.9372   21.1%              -         -            -           -
+  solve              0.5%       598            598     6341.242       3.7921    8.7%              -    12.60x       0.3010       12.60
+  commit_snapshot    0.2%       231        7451136        0.247       1.8401    6.0%              -         -            -           -
+  output             0.1%       234         945344        0.529       0.4997   14.8%              -         -            -           -
+  stamp_linear       0.0%       232         126866        1.562       0.1981   14.7%              -         -            -           -
+  schedule           0.0%         2              2    17289.000       0.0346   27.7%              -         -            -           -
+  plan               0.0%         1              1     3864.000       0.0039   13.9%              -         -            -           -
+  unattributed       1.1%                                             8.4947
+  weakest   evaluate: 86.8% of wall, no ceiling to compare against: measure its rate | expected evaluate: matches
+  evidence  brief 2.2 (round-4 oracle: ngspice 45.2, KLU, one BSIM4 card): device evaluation is 83-88% of the pre-layout transient at 1k transistors and 77-81% at 10k; brief 4.11: pre-layout single, evaluate
+
+tran_prelayout_bsim4_sweep  (Pre-layout sweeps; stages=25 points=16)
+  runnable; queries 16, failed 0, Newton iterations at most 600; unknowns 29; linear sparse_lu (the features do not admit the alternative), width w4, workers 2
+  wall 594.115 ms, median of 5, spread 1.6% (592.477 to 602.180 ms)
+  region            share     calls          items      ns/item    median ms  spread   rate ns/item  distance  estimate ms  actual/est
+  evaluate          94.0%      1778         711200      785.476     558.6307    1.6%              -         -            -           -
+  assemble           2.3%       887        3573088        3.878      13.8549    4.8%              -         -            -           -
+  converge           1.9%       656           9059     1240.982      11.2421    2.5%              -         -            -           -
+  step_control       0.3%       693          11088      182.807       2.0270    8.0%              -         -            -           -
+  factor             0.3%       656         493359        3.369       1.6619    6.5%          0.400     8.42x       0.0902       18.42
+  solve              0.2%       656          10496       96.321       1.0110   14.1%              -     3.96x       0.2554        3.96
+  output             0.1%       234         898304        0.920       0.8269    6.2%              -         -            -           -
+  commit_snapshot    0.1%       231        6859776        0.096       0.6586    4.1%              -         -            -           -
+  symbolic           0.0%         1            133     1403.594       0.1867   23.6%              -         -            -           -
+  stamp_linear       0.0%       232         114656        1.338       0.1534    5.5%              -         -            -           -
+  schedule           0.0%         2             32      938.375       0.0300  122.9%              -         -            -           -
+  plan               0.0%         1             16      237.063       0.0038   16.8%              -         -            -           -
+  unattributed       0.6%                                             3.8277
+  weakest   evaluate: 94.0% of wall, no ceiling to compare against: measure its rate | expected evaluate: matches
+  evidence  brief 4.11 lists the sweep beside the single circuit; a lane batch runs the single circuit's stages once per batch with the lanes as the inner axis, and BSIM4 evaluation dominates the single circuit (brief 2.2)
+
+tran_prelayout_single  (Pre-layout, single circuit; stages=333)
+  runnable; queries 1, failed 0, Newton iterations at most 4127; unknowns 335; linear sparse_lu (the features do not admit the alternative), width w4, workers 2
+  wall 118.256 ms, median of 5, spread 12.3% (114.862 to 129.380 ms)
+  region            share     calls          items      ns/item    median ms  spread   rate ns/item  distance  estimate ms  actual/est
+  assemble          25.4%      6134       10993616        2.728      29.9875   15.5%              -         -            -           -
+  factor            19.1%      4127        2740992        8.261      22.6420   13.4%          0.400    20.65x       0.0797      284.16
+  evaluate          15.3%      8257        2749581        6.580      18.0936   11.4%              -         -            -           -
+  step_control       9.7%      6021           6021     1898.145      11.4287   12.7%              -         -            -           -
+  solve              9.4%      4127           4127     2691.519      11.1079    9.7%              -    55.56x       0.1999       55.56
+  converge           8.7%      4127           4127     2486.335      10.2611    7.7%              -         -            -           -
+  commit_snapshot    8.5%      2007       43030080        0.235      10.1083   14.4%              -         -            -           -
+  output             2.1%      2010        5402864        0.453       2.4466   20.1%              -         -            -           -
+  symbolic           0.2%         1           1335      176.836       0.2361   23.2%              -         -            -           -
+  stamp_linear       0.1%      2008          15025        9.133       0.1372    5.0%              -         -            -           -
+  schedule           0.0%         2              2     8789.000       0.0176   27.0%              -         -            -           -
+  plan               0.0%         1              1     4347.000       0.0043   34.2%              -         -            -           -
+  unattributed       1.5%                                             1.7849
+  weakest   assemble: 25.4% of wall, no ceiling to compare against: measure its rate | expected evaluate: differs
+  evidence  brief 2.2 (round-4 oracle: ngspice 45.2, KLU, one BSIM4 card): device evaluation is 83-88% of the pre-layout transient at 1k transistors and 77-81% at 10k; brief 4.11: pre-layout single, evaluate
+
