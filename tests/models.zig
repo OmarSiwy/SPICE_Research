@@ -374,15 +374,17 @@ test "committed state: accept writes pending only, commit moves it, a snapshot r
     for (production) |kind| if (device.layoutOf(kind).state_count > 0) {
         stateful += 1;
         const record = device.layoutOf(kind);
-        var builder: Builder = try .init(gpa, .{ .nodes = 4, .name_bytes = 4, .batches = 1 });
-        errdefer builder.deinit();
         const card = try defaultCard(gpa, kind);
         defer gpa.free(card);
-        const batch = try device.productionCard(&builder, kind, card, 1);
-        var terminals: [4]core.circuit.NodeId = undefined;
-        for (terminals[0..record.terminal_count], "abcd"[0..record.terminal_count]) |*terminal, name| terminal.* = builder.node(&.{name});
-        try batch.instance(&builder, terminals[0..record.terminal_count], &.{});
-        var circuit = try builder.finish();
+        var circuit = built: {
+            var builder: Builder = try .init(gpa, .{ .nodes = 4, .name_bytes = 4, .batches = 1 });
+            errdefer builder.deinit();
+            const batch = try device.productionCard(&builder, kind, card, 1);
+            var terminals: [4]core.circuit.NodeId = undefined;
+            for (terminals[0..record.terminal_count], "abcd"[0..record.terminal_count]) |*terminal, name| terminal.* = builder.node(&.{name});
+            try batch.instance(&builder, terminals[0..record.terminal_count], &.{});
+            break :built try builder.finish();
+        };
         defer circuit.deinit();
         var layout: assembly.Layout = try .init(gpa, &circuit);
         defer layout.deinit(gpa);
@@ -423,6 +425,71 @@ test "committed state: accept writes pending only, commit moves it, a snapshot r
         stage.state.restore(saved);
         assembly.evaluate(.linearize, &circuit, layout, &stage, first, &pool, .w1, site);
         try testing.expectEqualSlices(u8, std.mem.sliceAsBytes(before), std.mem.sliceAsBytes(stage.cells));
+    };
+    try testing.expect(stateful >= 1);
+}
+
+test "at a step's end a rejected lane keeps its device state bit for bit, and an accepted lane commits its point's" {
+    // Oracle: the state protocol (build brief 4.4 and 4.7) on two lanes of
+    // one stateful model: a snapshot of the committed plane taken before the
+    // step, which a rejected lane must still hold after `acceptStep`, and
+    // `accept` alone at the accepted lane's point, which that lane must hold.
+    const gpa = testing.allocator;
+    var pool: exec.Pool = try .init(gpa, testing.io, 1);
+    defer pool.deinit(gpa);
+    var stateful: u32 = 0;
+    for (production) |kind| if (device.layoutOf(kind).state_count > 0) {
+        stateful += 1;
+        const record = device.layoutOf(kind);
+        const card = try defaultCard(gpa, kind);
+        defer gpa.free(card);
+        var circuit = built: {
+            var builder: Builder = try .init(gpa, .{ .nodes = 4, .name_bytes = 4, .batches = 1 });
+            errdefer builder.deinit();
+            const batch = try device.productionCard(&builder, kind, card, 1);
+            var terminals: [4]core.circuit.NodeId = undefined;
+            for (terminals[0..record.terminal_count], "abcd"[0..record.terminal_count]) |*terminal, name| terminal.* = builder.node(&.{name});
+            try batch.instance(&builder, terminals[0..record.terminal_count], &.{});
+            break :built try builder.finish();
+        };
+        defer circuit.deinit();
+        var layout: assembly.Layout = try .init(gpa, &circuit);
+        defer layout.deinit(gpa);
+        var stage: assembly.Stage = try .init(gpa, &circuit, layout, 2);
+        defer stage.deinit(gpa);
+        var ledger: probe.Ledger = try .init(gpa, 1, 1);
+        defer ledger.deinit(gpa);
+        const site: assembly.Site = .{ .io = testing.io, .ledger = &ledger, .worker = 0, .query = .from(0) };
+
+        // Two points per lane, the ground entry zero in both.
+        const first = try gpa.alloc(f64, 2 * layout.entry_count);
+        defer gpa.free(first);
+        const second = try gpa.alloc(f64, 2 * layout.entry_count);
+        defer gpa.free(second);
+        for (first, second, 0..) |*a, *b, at| {
+            a.* = 0.1 * @as(f64, @floatFromInt(at % 7));
+            b.* = 0.9 - 0.07 * @as(f64, @floatFromInt(at % 5));
+        }
+        @memset(first[first.len - 2 ..], 0);
+        @memset(second[second.len - 2 ..], 0);
+
+        // A step both lanes accept, so the planes hold state of their own.
+        assembly.acceptStep(&circuit, layout, &stage, first, &.{ true, true }, &pool, .w1, site);
+        const before = try gpa.dupe(f64, stage.state.committed);
+        defer gpa.free(before);
+        assembly.accept(&circuit, layout, &stage, second, &pool, .w1, site);
+        const expected = try gpa.dupe(f64, stage.state.pending);
+        defer gpa.free(expected);
+        stage.state.discard(&.{ true, true });
+
+        // The next step: lane 0 accepted, lane 1 rejected.
+        assembly.acceptStep(&circuit, layout, &stage, second, &.{ true, false }, &pool, .w1, site);
+        for (0..stage.state.committed.len / 2) |entry| {
+            try testing.expectEqual(@as(u64, @bitCast(expected[2 * entry])), @as(u64, @bitCast(stage.state.committed[2 * entry])));
+            try testing.expectEqual(@as(u64, @bitCast(before[2 * entry + 1])), @as(u64, @bitCast(stage.state.committed[2 * entry + 1])));
+        }
+        try testing.expectEqualSlices(u8, std.mem.sliceAsBytes(stage.state.committed), std.mem.sliceAsBytes(stage.state.pending));
+        try testing.expect(!std.mem.eql(f64, before, stage.state.committed));
     };
     try testing.expect(stateful >= 1);
 }

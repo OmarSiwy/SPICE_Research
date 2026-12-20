@@ -42,7 +42,8 @@
 //! - `pub fn seedLimits(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, pool: *exec.Pool) void`
 //! - `pub fn linearize(plane: ValuePlane, circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, pool: *exec.Pool, width: exec.Width, site: Site) void`
 //! - `pub fn limitedLanes(circuit: *const Circuit, layout: Layout, stage: Stage, limited: []bool) void`
-//! - `pub fn accept(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, pool: *exec.Pool, width: exec.Width) void`
+//! - `pub fn accept(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, pool: *exec.Pool, width: exec.Width, site: Site) void`
+//! - `pub fn acceptStep(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, accepted: []const bool, pool: *exec.Pool, width: exec.Width, site: Site) void`
 //! - `pub fn assemble(map: PullMap, stage: Stage, plane: []f64, pool: *exec.Pool, width: exec.Width, site: Site) void`
 
 const std = @import("std");
@@ -471,6 +472,22 @@ pub fn accept(
         const items = @as(u64, batch.instance_count) * lane_count;
         probe.end(scope, site.io, site.ledger, site.worker, site.query, .evaluate, items);
     }
+}
+
+/// Ends a time step for device state: every stateful batch's update at
+/// the unknowns `x` (`accept`), committed for the lanes `accepted` flags
+/// and set back for every other, so a rejected or staged lane's committed
+/// state is what it was before the step (`events.state.Planes.settle`).
+/// Does nothing for a circuit without state, and evaluates nothing when no
+/// lane was accepted, since the two planes already agree then. Allocates nothing.
+/// Asserts one flag per lane.
+pub fn acceptStep(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, accepted: []const bool, pool: *exec.Pool, width: exec.Width, site: Site) void {
+    assert(accepted.len == stage.lane_count);
+    if (layout.state_count == 0) return;
+    if (std.mem.findScalar(bool, accepted, true) == null) return;
+    accept(circuit, layout, stage, x, pool, width, site);
+    stage.state.settle(accepted);
+    assert(std.mem.eql(u8, std.mem.sliceAsBytes(stage.state.pending), std.mem.sliceAsBytes(stage.state.committed)));
 }
 
 comptime {
