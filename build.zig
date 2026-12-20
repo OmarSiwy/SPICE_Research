@@ -262,7 +262,9 @@ pub fn build(b: *std.Build) void {
         .root_module = fast.create(graph.bench.name, graph.bench.path.?, graph.bench.imports, graph.bench.link_libc),
     });
     b.installArtifact(bench);
-    b.step("bench", "Run every known case and name its weakest region; -Dcase=<name> runs one").dependOn(&b.addRunArtifact(bench).step);
+    const bench_run = b.addRunArtifact(bench);
+    bench_run.addPassthruArgs();
+    b.step("bench", "Run every known case and name its weakest region; -Dcase=<name> builds one, -- <case>... runs those").dependOn(&bench_run.step);
     b.getInstallStep().dependOn(steps.check);
 }
 
