@@ -1,8 +1,9 @@
 //! The `circuits` module: the bench's circuit generators, plain functions
 //! over the public builder API (`core.circuit.Builder`, `device.card`). A
 //! size in, an immutable circuit out, the same bits for the same size.
-//! They use the five hand-written models and the builder's linear elements
-//! and nothing else. Imports `core` and `device`. Re-exports only.
+//! They use the five hand-written models, the production models of
+//! `device` (the CMOS chain) and the builder's linear elements, and
+//! nothing else. Imports `core` and `device`. Re-exports only.
 //! Cites: build brief 4.11 (the known cases and what each stands for);
 //! docs/BENCH.md (the cases that use each generator).
 //!
@@ -13,6 +14,7 @@
 //! - `pub const Array`, `pub const sram`: an SRAM-like array on an RC supply mesh.
 //! - `pub const Counter`, `pub const counter`: toggling flip-flops, each into an RC.
 //! - `pub const Wire`, `pub const ladder`, `pub const Plane`, `pub const mesh`: extracted parasitics.
+//! - `pub const Card`, `pub const cmos_supply_volts`, `pub const CmosChain`, `pub const cmosChain`: a production model's CMOS chain.
 
 const cells = @import("cells.zig");
 const chain_file = @import("chain.zig");
@@ -20,6 +22,7 @@ const ring_file = @import("ring.zig");
 const sram_file = @import("sram.zig");
 const flip_flop = @import("flip_flop.zig");
 const parasitics = @import("parasitics.zig");
+const cmos = @import("cmos.zig");
 
 pub const supply_volts = cells.supply_volts;
 
@@ -41,6 +44,11 @@ pub const Wire = parasitics.Wire;
 pub const ladder = parasitics.ladder;
 pub const Plane = parasitics.Plane;
 pub const mesh = parasitics.mesh;
+
+pub const Card = cmos.Card;
+pub const cmos_supply_volts = cmos.supply_volts;
+pub const CmosChain = cmos.CmosChain;
+pub const cmosChain = cmos.cmosChain;
 
 // ---- tests ----
 

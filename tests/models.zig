@@ -112,6 +112,39 @@ test "operating points of BSIM4 and PSP103 circuits match ngspice" {
     }
 }
 
+test "a chain whose transistors share two cards matches the chain with a card per transistor" {
+    // Oracle: ngspice 45.2 through OSDI on the fixture's `bsim4_chain`, which
+    // the fixture builds with one batch per transistor; here each card is
+    // one batch of five instances, so only the batching differs.
+    const gpa = testing.allocator;
+    const example = circuits.exampleNamed("bsim4_chain", "osdi");
+    var builder: Builder = try .init(gpa, .{ .nodes = 7, .name_bytes = 16, .voltage_sources = 2, .batches = 2 });
+    errdefer builder.deinit();
+    const vdd = builder.node("vdd");
+    var nodes: [6]core.circuit.NodeId = undefined;
+    for (&nodes, [_][]const u8{ "in", "s1", "s2", "s3", "s4", "s5" }) |*id, name| id.* = builder.node(name);
+    builder.voltageSource(vdd, ground, 1.2);
+    builder.voltageSource(nodes[0], ground, 0.55);
+    const geometry_n = example.devices[1].geometry;
+    const geometry_p = example.devices[0].geometry;
+    const downs = try device.card(&builder, .bsim4va, try device.model(.bsim4va, cards.bsim4_nch.parameters, geometry_n), 5);
+    const ups = try device.card(&builder, .bsim4va, try device.model(.bsim4va, cards.bsim4_pch.parameters, geometry_p), 5);
+    for (nodes[0..5], nodes[1..6]) |input, output| {
+        downs.instance(&builder, .{ output, input, ground, ground }, .{});
+        ups.instance(&builder, .{ output, input, vdd, vdd }, .{});
+    }
+    var circuit = try builder.finish();
+    defer circuit.deinit();
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    var pool: exec.Pool = try .init(gpa, testing.io, 2);
+    defer pool.deinit(gpa);
+    const result = try circuits.operatingPoint(gpa, arena.allocator(), &circuit, circuits.tight, &pool);
+    for (example.expected) |node| {
+        try testing.expectApproxEqAbs(node.volts, circuits.voltageOf(result, node.node), example.absolute + example.relative * @abs(node.volts));
+    }
+}
+
 test "every production model's derivatives match a central finite difference at random biases" {
     // Oracle: (f(x + h) - f(x - h)) / 2h of the residual-only kernel, which
     // runs VerA's values-only family and shares no derivative code with the

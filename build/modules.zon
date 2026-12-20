@@ -41,7 +41,9 @@
         .{ .name = "circuit_core", .path = "src/root.zig", .imports = .{ "core", "probe", "exec", "kernel", "analyses", "techniques" } },
         // The bench's circuit generators, which the case files build their circuits with.
         .{ .name = "circuits", .path = "src/bench/circuits/root.zig", .imports = .{ "core", "device" } },
-        .{ .name = "cases", .glob = "bench", .contract = "case", .linked = "analyses", .imports = .{ "core", "probe", "registry", "analyses", "circuits" } },
+        // The bench's cards, one module so that every case reads the same files.
+        .{ .name = "bench_cards", .path = "bench/cards/root.zig", .imports = .{"circuits"}, .tested = false },
+        .{ .name = "cases", .glob = "bench", .contract = "case", .linked = "analyses", .imports = .{ "core", "probe", "registry", "analyses", "circuits", "bench_cards" } },
 
         // The scheduler and the planner take plain data in and give plain data
         // out; neither imports a registry.
