@@ -105,6 +105,8 @@
         .{ .name = "step_machine", .path = "tests/step_machine.zig", .imports = .{ "core", "exec", "probe", "device", "solver", "sched", "plan", "registry", "analyses", "run" } },
         // The small-signal analyses on the shared example against the collection's scripts.
         .{ .name = "small_signal_suite", .path = "tests/small_signal.zig", .imports = .{ "core", "exec", "probe", "device", "solver", "sched", "plan", "analyses", "run" } },
+        // A6, adjoint sampled noise, on round 1's trajectory against its own result and a noise Monte Carlo.
+        .{ .name = "adjoint_noise", .path = "tests/adjoint_noise.zig", .imports = .{ "core", "exec", "solver" } },
         // The operating point's continuation ladder, MOS limiting and nodesets, against ngspice and closed forms.
         .{ .name = "continuation", .probed = true, .path = "tests/continuation.zig", .imports = .{ "core", "exec", "probe", "device", "solver", "assembly", "registry", "plan", "techniques", "analyses", "run", "sched", "circuits", "cases", "bottleneck" } },
     },

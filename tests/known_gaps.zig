@@ -47,7 +47,6 @@ const Gap = struct {
 /// row fails the run, and so does a row whose check stops failing.
 const gaps = [_]Gap{
     .{ .name = "nested_dissection", .item = .nested_dissection, .body = "`src/solver/linear/nested_dissection.zig`", .source = "ESpice `development` `src/solver/nd.zig` (a5364cd)", .expected = error.NotBuilt, .check = linear.nestedDissection },
-    .{ .name = "adjoint_sampled_noise", .item = .adjoint_sampled_noise, .body = "`src/solver/integrate/adjoint_noise.zig`", .source = "round 1 `e1_noise_mc.py`", .expected = error.NotBuilt, .check = time.adjointNoise },
     .{ .name = "torn_krylov", .item = .torn_krylov, .body = "`src/solver/linear/torn_krylov.zig`", .source = "ESpice `main` `src/solver/gmres.zig`, `bbd.zig` (9578555); round 4 `bigdesigns/run_design.py`", .expected = error.NotBuilt, .check = linear.tornKrylov },
     .{ .name = "bit_equal_bypass", .item = .bit_equal_bypass, .body = "`src/solver/nonlinear/bypass.zig`", .source = "round 3 `prelayout/p1_dedup.py`", .expected = error.NotBuilt, .check = operating_point.bitEqualBypass },
     .{ .name = "wave_order_start", .item = .wave_order_start, .body = "`src/solver/nonlinear/wave_order.zig`", .source = "round 3 `prelayout/p3_op.py`", .expected = error.NotBuilt, .check = operating_point.waveOrderStart },
