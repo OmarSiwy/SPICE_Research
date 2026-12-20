@@ -35,8 +35,8 @@ const AcFixture = struct {
     points: []const struct { hertz: f64, real: f64, imaginary: f64 },
 };
 
-/// The production models of this build: every tag after the five hand-written ones.
-const production = std.enums.values(device.Kind)[5..];
+/// The production models of this build: every tag after the hand-written ones.
+const production = std.enums.values(device.Kind)[std.enums.values(device.HandWritten).len..];
 
 /// A host with no card: every plan runs on the CPU.
 const machine: plan.machine.Machine = .{ .host = .{ .name = "test host" } };

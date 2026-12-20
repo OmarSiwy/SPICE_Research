@@ -14,7 +14,8 @@
 //! - `pub fn of(comptime D: type, comptime mode: Mode) @TypeOf(...)`: the entry of `Evaluate(D, mode)`.
 //! - one `pub fn <device>_<mode>(...) callconv(convention) void` per shipped model and mode:
 //!   `rt_linearize`, `rt_residual`, `cnl_linearize`, `cnl_residual`, `lrs_linearize`,
-//!   `lrs_residual`, `sql_linearize`, `sql_residual`, `em1_linearize`, `em1_residual`.
+//!   `lrs_residual`, `sql_linearize`, `sql_residual`, `em1_linearize`, `em1_residual`,
+//!   `cubic_linearize`, `cubic_residual`.
 
 const exec = @import("exec");
 const device = @import("device");
@@ -238,4 +239,34 @@ pub fn em1_residual(
         .br = br,
         .temperature = temperature,
     });
+}
+
+/// The GPU entry of `Evaluate(cubic, .linearize)`.
+pub fn cubic_linearize(
+    p: Column,
+    n: Column,
+    g1: Column,
+    g3: Column,
+    f_p: Column,
+    f_n: Column,
+    g_pp: Column,
+    g_pn: Column,
+    g_np: Column,
+    g_nn: Column,
+    count: u64,
+) callconv(convention) void {
+    run(device.Device(.cubic), .linearize, .{ p, n, g1, g3 }, .{ f_p, f_n, g_pp, g_pn, g_np, g_nn }, count, .{});
+}
+
+/// The GPU entry of `Evaluate(cubic, .residual)`.
+pub fn cubic_residual(
+    p: Column,
+    n: Column,
+    g1: Column,
+    g3: Column,
+    f_p: Column,
+    f_n: Column,
+    count: u64,
+) callconv(convention) void {
+    run(device.Device(.cubic), .residual, .{ p, n, g1, g3 }, .{ f_p, f_n }, count, .{});
 }

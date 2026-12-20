@@ -72,8 +72,8 @@ pub const Refusal = union(enum) {
     /// `place` refused a pin.
     pin: plan.Refusal,
     /// The plan chose, for this field, a body this spine does not run (the
-    /// plan holds which): the torn-Krylov solver, the wave-order start, bypass, the multilevel estimator, an integrator or
-    /// a steady-state solver, a card, or a solve form other than replay.
+    /// plan holds which): the torn-Krylov solver, the wave-order start, bypass, the multilevel estimator, an integrator,
+    /// a card, or a solve form other than replay.
     /// A pin is never run without the body it names.
     not_built: plan.Field,
     /// The circuit's matrix has no zero-free diagonal: it is singular
@@ -273,6 +273,8 @@ const Spine = struct {
                 // (DECISIONS T9): a session of transients holds their operating points too.
                 var overrides = spine.session.overrides;
                 if (problem.family != .transient) overrides.integrator = null;
+                // A steady-state pin reaches the periodic batches only, for the same reason.
+                if (problem.family != .periodic) overrides.steady = null;
                 const placing = plan.place(spine.session.machine, &problem, spine.session.contract, overrides);
                 probe.end(planned, spine.io, spine.ledger, worker, first, .plan, view.lanes.len);
                 const placed = placing catch |cause| {
@@ -309,6 +311,11 @@ const Spine = struct {
                 if (@hasField(@TypeOf(context), "integrator")) context.integrator = switch (placed.what.integrator) {
                     .none => unreachable, // a transient's plan always names one
                     inline else => |integrator| @field(@FieldType(@TypeOf(context), "integrator"), @tagName(integrator)),
+                };
+                // A periodic steady state runs the solver the plan names.
+                if (@hasField(@TypeOf(context), "steady")) context.steady = switch (placed.what.steady) {
+                    .none => unreachable, // a periodic plan always names one
+                    inline else => |steady| @field(@FieldType(@TypeOf(context), "steady"), @tagName(steady)),
                 };
                 const schedule = spine.schedule.?;
                 const lanes: registry.analysis.Lanes = .{
@@ -579,8 +586,7 @@ fn unbuilt(placed: plan.Plan) ?plan.Field {
         .none, .trapezoid_gear2, .step_machine => {},
     }
     switch (placed.what.steady) {
-        .none => {},
-        .shooting, .harmonic_balance => return .steady,
+        .none, .shooting, .harmonic_balance => {},
     }
     switch (placed.what.initialiser) {
         .none, .continuation => {},

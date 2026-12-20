@@ -1,0 +1,360 @@
+//! Suite: the periodic steady state through the spine. Shooting on the
+//! collection's driven circuit against its own shooting run and against
+//! the core's long transient on the same grid; the Van der Pol oscillator's
+//! period and amplitude against the collection; harmonic balance on the
+//! diode bench and the shared circuit against the collection, and against
+//! shooting; lanes against their runs alone and one worker against several.
+//! Cites: circuit-sim-by-hand `analyses/07-harmonic-balance.md` and
+//! `08-shooting-pss-and-oscillators.md`, through `tests/fixtures/steady.zon`
+//! (`tests/fixtures/steady.py`); build brief 4.10.
+//!
+//! Contents: tests only.
+
+const std = @import("std");
+const testing = std.testing;
+const Allocator = std.mem.Allocator;
+const core = @import("core");
+const exec = @import("exec");
+const probe = @import("probe");
+const device = @import("device");
+const plan = @import("plan");
+const run = @import("run");
+const analyses = @import("analyses");
+const shared_example = @import("shared_example.zig");
+/// `fixtures/steady.zon`, written by `fixtures/steady.py`.
+const fixture: Fixture = @import("fixtures/steady.zon");
+const Circuit = core.circuit.Circuit;
+const ground = core.circuit.ground;
+const op = analyses.Module(.op);
+const tran = analyses.Module(.tran);
+const pss = analyses.Module(.pss);
+
+/// The shape of `fixtures/steady.zon`.
+const Fixture = struct {
+    source: []const u8,
+    driven: struct { amplitude: f64, hertz: f64, steps: u32, vo: [4]f64, multipliers: [2]f64, orbit: []const [4]f64 },
+    settled: struct { steps: u32, vo: [4]f64 },
+    oscillator: struct {
+        inductance: f64,
+        capacitance: f64,
+        loss: f64,
+        gain: f64,
+        cubic: f64,
+        guess_volts: f64,
+        guess_period: f64,
+        volts: f64,
+        period: f64,
+        multipliers: [2]f64,
+        harmonics: [2]f64,
+    },
+    diode: struct { resistance: f64, offset: f64, amplitude: f64, hertz: f64, k3: Balanced, k10: Balanced },
+    harmonic_balance: struct { harmonics: u16, iterations: u32, vo: [4]f64, samples: []const [4]f64 },
+    pac: struct { harmonics: u16, hertz: f64, sidebands: [5][2]f64, brute: [5]f64 },
+    pnoise: struct { harmonics: u16, hertz: f64, total: f64, stationary: f64, shares: []const struct { name: []const u8, density: f64 } },
+};
+
+/// One harmonic-balance run of the diode bench.
+const Balanced = struct { samples: []const f64, iterations: u32, harmonics: [4]f64, phase_degrees: f64 };
+
+/// A host with no card: every plan runs on the CPU.
+const machine: plan.machine.Machine = .{ .host = .{ .name = "test host" } };
+
+/// Newton far below the methods' own error: the comparisons see the method.
+const tight: core.Accuracy = .{ .reltol = 1e-11, .vntol = 1e-14, .abstol = 1e-17, .itl4 = 50 };
+
+/// The collection's unknowns `vd, ve, vo, iL` among the shared example's.
+const collection_unknowns = [4]usize{ 2, 3, 4, 7 };
+
+// ---- private ----
+
+/// Runs one `pss` query per row (and the operating points they name) on
+/// `steady`, and returns the report, which lives in `arena`.
+fn runSteady(gpa: Allocator, arena: Allocator, pool: *exec.Pool, circuit: *const Circuit, rows: []const pss.Params, steady: plan.Steady, accuracy: core.Accuracy) !run.Report {
+    const queries = try arena.alloc(core.Query, rows.len);
+    for (queries, 0..) |*query, row| query.* = .{ .analysis = run.tagOf("pss"), .params = @intCast(row) };
+    var ledger: probe.Ledger = try .init(gpa, pool.workerCount(), @intCast(queries.len * 2));
+    defer ledger.deinit(gpa);
+    return run.run(gpa, arena, testing.io, pool, &ledger, .{
+        .circuit = circuit,
+        .queries = queries,
+        .parameters = .{ .op = &.{.{}}, .pss = rows },
+        .accuracy = accuracy,
+        .machine = &machine,
+        .overrides = .{ .steady = steady },
+    });
+}
+
+/// Unknown `unknown` at point `point` of a result over time.
+fn sample(result: core.Result, point: usize, unknown: usize) f64 {
+    return result.data[point * result.varnames.len + 1 + unknown];
+}
+
+fn time(result: core.Result, point: usize) f64 {
+    return result.data[point * result.varnames.len];
+}
+
+/// The shared example driven at its gate by the collection's pump
+/// `1 + A cos(2 pi f t)`, a sine at 90 degrees.
+fn driven(gpa: Allocator) !Circuit {
+    return shared_example.buildDriven(gpa, .reference, .{ .sine = .{ .offset = 1, .amplitude = fixture.driven.amplitude, .frequency = fixture.driven.hertz, .phase = 90 } });
+}
+
+/// The collection's Van der Pol oscillator: `v` to ground through C, the
+/// loss conductance, an LRS coil with no series resistance and the cubic
+/// conductance. Unknowns: `v`, then the coil's current.
+fn oscillator(gpa: Allocator) !Circuit {
+    const o = fixture.oscillator;
+    var b: core.circuit.Builder = try .init(gpa, .{ .nodes = 1, .name_bytes = 4, .resistors = 1, .capacitors = 1, .batches = 2 });
+    errdefer b.deinit();
+    const v = b.node("v");
+    b.capacitor(v, ground, o.capacitance);
+    b.resistor(v, ground, 1.0 / o.loss);
+    const coil = try device.card(&b, .lrs, .{}, 1);
+    coil.instance(&b, .{ v, ground }, .{ .l = o.inductance, .rs = 0 });
+    const active = try device.card(&b, .cubic, .{}, 1);
+    active.instance(&b, .{ v, ground }, .{ .g1 = -o.gain, .g3 = o.cubic });
+    return b.finish();
+}
+
+/// The collection's diode bench driven by `1 + 0.5 cos(2 pi f t)`: the
+/// source, R, Q1 diode-connected and C1 at node `a`.
+fn diodeBench(gpa: Allocator) !Circuit {
+    const d = fixture.diode;
+    var b: core.circuit.Builder = try .init(gpa, .{ .nodes = 2, .name_bytes = 8, .voltage_sources = 1, .waveform_values = 6, .batches = 3 });
+    errdefer b.deinit();
+    const in = b.node("in");
+    const a = b.node("a");
+    b.voltageWaveform(in, ground, .{ .sine = .{ .offset = d.offset, .amplitude = d.amplitude, .frequency = d.hertz, .phase = 90 } });
+    const r = try device.card(&b, .rt, .{}, 1);
+    r.instance(&b, .{ in, a }, .{ .r0 = d.resistance });
+    const q1 = try device.card(&b, .em1, .{ .bf = 100, .br = 2 }, 1);
+    q1.instance(&b, .{ a, a, ground }, .{ .is = 1e-14 });
+    const c1 = try device.card(&b, .cnl, .{ .a = 0.1 }, 1);
+    c1.instance(&b, .{ a, ground }, .{ .c0 = 100e-9 });
+    return b.finish();
+}
+
+/// The amplitudes `V0, |V1|, |V2|, |V3|` of `S` equally spaced samples of
+/// unknown `unknown` (points `0 .. S-1` of `result`), by direct sums.
+fn harmonics(result: core.Result, samples: usize, unknown: usize) [4]f64 {
+    var out: [4]f64 = undefined;
+    for (&out, 0..) |*amplitude, k| {
+        var re: f64 = 0;
+        var im: f64 = 0;
+        for (0..samples) |n| {
+            const angle = 2 * std.math.pi * @as(f64, @floatFromInt(k * n)) / @as(f64, @floatFromInt(samples));
+            re += sample(result, n, unknown) * @cos(angle);
+            im -= sample(result, n, unknown) * @sin(angle);
+        }
+        const magnitude = @sqrt(re * re + im * im) / @as(f64, @floatFromInt(samples));
+        amplitude.* = if (k == 0) re / @as(f64, @floatFromInt(samples)) else 2 * magnitude;
+    }
+    return out;
+}
+
+test "shooting reaches the collection's driven orbit, point by point" {
+    // Oracle: s06_pss.py's shooting run (trapezoid, 100 steps, Newton to 1e-13, the
+    // monodromy by central differences), its converged orbit through the fixture. The
+    // core shoots on every unknown from the operating point at t = 0 with the step
+    // sensitivities; the orbit is the same discrete one, so the two agree to Newton's
+    // tolerance: 1e-9 of each value plus 1e-12.
+    const gpa = testing.allocator;
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    var pool: exec.Pool = try .init(gpa, testing.io, 1);
+    defer pool.deinit(gpa);
+    var circuit = try driven(gpa);
+    defer circuit.deinit();
+    const report = try runSteady(gpa, arena.allocator(), &pool, &circuit, &.{.{ .period = 1.0 / fixture.driven.hertz, .steps = fixture.driven.steps }}, .shooting, tight);
+    try testing.expectEqual(.complete, report.statuses[0]);
+    const result = report.results[0];
+    try testing.expectEqual(fixture.driven.orbit.len, result.npoints);
+    for (fixture.driven.orbit, 0..) |point, index| {
+        try testing.expectApproxEqAbs(@as(f64, @floatFromInt(index)) / fixture.driven.hertz / @as(f64, @floatFromInt(fixture.driven.steps)), time(result, index), 1e-18);
+        for (point, collection_unknowns) |value, unknown| {
+            try testing.expectApproxEqAbs(value, sample(result, index, unknown), 1e-9 * @abs(value) + 1e-12);
+        }
+    }
+    try testing.expect(report.iterations[0] <= 6);
+}
+
+test "shooting's orbit is the long transient's settled period on the same grid" {
+    // Oracle: the core's own transient on the shooting grid (the trapezoid, 100 fixed
+    // steps a period) run for 20 periods from the operating point, which converges to
+    // the same discrete orbit at the multiplier's 0.045 a period (A08 section 2): its
+    // last period equals the orbit to Newton's tolerance. The transient marches; the
+    // shooting solves for the fixed point: two routes to one orbit.
+    const gpa = testing.allocator;
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    var pool: exec.Pool = try .init(gpa, testing.io, 1);
+    defer pool.deinit(gpa);
+    var circuit = try driven(gpa);
+    defer circuit.deinit();
+    const period = 1.0 / fixture.driven.hertz;
+    const steps = fixture.driven.steps;
+    const report = try runSteady(gpa, arena.allocator(), &pool, &circuit, &.{.{ .period = period, .steps = steps }}, .shooting, tight);
+    const orbit = report.results[0];
+    const periods: u32 = 20;
+    const queries = [_]core.Query{.{ .analysis = run.tagOf("tran"), .params = 0 }};
+    var ledger: probe.Ledger = try .init(gpa, 1, 2);
+    defer ledger.deinit(gpa);
+    const marched = try run.run(gpa, arena.allocator(), testing.io, &pool, &ledger, .{
+        .circuit = &circuit,
+        .queries = &queries,
+        .parameters = .{ .op = &.{.{}}, .tran = &.{.{ .end = @as(f64, @floatFromInt(periods)) * period, .print_step = period / @as(f64, @floatFromInt(steps)), .grid = .fixed }} },
+        .accuracy = tight,
+        .machine = &machine,
+    });
+    const settled = marched.results[0];
+    try testing.expectEqual(periods * steps + 1, settled.npoints);
+    for (0..steps + 1) |point| for (0..circuit.unknown_count) |unknown| {
+        const want = sample(settled, (periods - 1) * steps + point, unknown);
+        try testing.expectApproxEqAbs(want, sample(orbit, point, unknown), 1e-9 * @abs(want) + 1e-12);
+    };
+}
+
+test "the oscillator's period and amplitude by shooting are the collection's, the error falling as h^2" {
+    // Oracle: s06_pss.py's oscillator (RK4 at 2,000 steps, accurate far below the
+    // trapezoid's own error) through the fixture: period 62.871113 us, amplitude
+    // 0.9994976 V. The trapezoid's frequency error on a near-sine orbit is
+    // (w h)^2 / 12, 3.3e-6 at 1,000 steps a period: the period within 1e-5 relative,
+    // the amplitude within 1e-5; and the error at 500 steps is four times that at
+    // 1,000 (second order), within 5%.
+    const gpa = testing.allocator;
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    var pool: exec.Pool = try .init(gpa, testing.io, 1);
+    defer pool.deinit(gpa);
+    var circuit = try oscillator(gpa);
+    defer circuit.deinit();
+    const o = fixture.oscillator;
+    var errors: [2]f64 = undefined;
+    for ([_]u32{ 500, 1000 }, &errors) |steps, *err| {
+        const report = try runSteady(gpa, arena.allocator(), &pool, &circuit, &.{.{
+            .period = o.guess_period,
+            .steps = steps,
+            .start = .{ .initial = &.{ o.guess_volts, 0 } },
+            .oscillator = .{ .entry = .from(1), .level = 0 },
+        }}, .shooting, tight);
+        try testing.expectEqual(.complete, report.statuses[0]);
+        const result = report.results[0];
+        const period = time(result, result.npoints - 1);
+        err.* = period / o.period - 1;
+        try testing.expectApproxEqAbs(@as(f64, 0), err.*, 1e-5 * (@as(f64, 1000) / @as(f64, @floatFromInt(steps))) * (@as(f64, 1000) / @as(f64, @floatFromInt(steps))));
+        try testing.expectApproxEqRel(o.volts, sample(result, 0, 0), 1e-5);
+        try testing.expectApproxEqAbs(@as(f64, 0), sample(result, 0, 1), 1e-15);
+    }
+    try testing.expectApproxEqRel(@as(f64, 4), errors[0] / errors[1], 0.05);
+}
+
+test "harmonic balance on the diode bench is the collection's at K = 3 and K = 10" {
+    // Oracle: s05_hb.py's `hb_diode` (the same collocation equations, dense Newton to
+    // 1e-13) through the fixture: every sample at K = 3, and V0 and the first three
+    // amplitudes at K = 10 (where harmonic balance meets a long transient to six
+    // digits, A07 section 2). Both converge far below the models' agreement, so 1e-9.
+    const gpa = testing.allocator;
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    var pool: exec.Pool = try .init(gpa, testing.io, 1);
+    defer pool.deinit(gpa);
+    var circuit = try diodeBench(gpa);
+    defer circuit.deinit();
+    const d = fixture.diode;
+    const report = try runSteady(gpa, arena.allocator(), &pool, &circuit, &.{ .{ .period = 1.0 / d.hertz, .harmonics = 3 }, .{ .period = 1.0 / d.hertz, .harmonics = 10 } }, .harmonic_balance, tight);
+    for (report.statuses) |status| try testing.expectEqual(.complete, status);
+    const node_a = 1;
+    for (d.k3.samples, 0..) |want, index| try testing.expectApproxEqAbs(want, sample(report.results[0], index, node_a), 1e-9);
+    try testing.expectApproxEqAbs(d.k3.samples[0], sample(report.results[0], d.k3.samples.len, node_a), 1e-9);
+    for ([2]core.Result{ report.results[0], report.results[1] }, [2][4]f64{ d.k3.harmonics, d.k10.harmonics }, [2]usize{ 7, 21 }) |result, want, samples| {
+        const got = harmonics(result, samples, node_a);
+        for (want, got) |a, b| try testing.expectApproxEqAbs(a, b, 1e-9);
+    }
+}
+
+test "harmonic balance on the shared circuit is the collection's, and the settled transient's" {
+    // Oracle: s05b.py's `hb_full(8, A = 0.1)` through the fixture, every sample of every
+    // unknown to 1e-9; and its `ref(0.1)`, the trapezoid at 1,000 steps a period run 30
+    // periods, whose V0 and first two amplitudes harmonic balance meets to the
+    // reference's own accuracy (1e-6, A07 section 3).
+    const gpa = testing.allocator;
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    var pool: exec.Pool = try .init(gpa, testing.io, 1);
+    defer pool.deinit(gpa);
+    var circuit = try driven(gpa);
+    defer circuit.deinit();
+    const h = fixture.harmonic_balance;
+    const report = try runSteady(gpa, arena.allocator(), &pool, &circuit, &.{.{ .period = 1.0 / fixture.driven.hertz, .harmonics = h.harmonics }}, .harmonic_balance, tight);
+    try testing.expectEqual(.complete, report.statuses[0]);
+    const result = report.results[0];
+    for (h.samples, 0..) |point, index| for (point, collection_unknowns) |want, unknown| {
+        try testing.expectApproxEqAbs(want, sample(result, index, unknown), 1e-9 * @abs(want) + 1e-12);
+    };
+    const got = harmonics(result, h.samples.len, 4);
+    for (fixture.settled.vo[0..3], got[0..3]) |want, value| try testing.expectApproxEqAbs(want, value, 1e-6);
+}
+
+test "harmonic balance agrees with shooting on the same circuit, driven and autonomous" {
+    // Oracle: the other solver. Shooting at 1,000 trapezoid steps a period carries the
+    // trapezoid's error, (w h)^2 / 12 = 3.3e-6 of the fundamental's phase, a few 1e-6
+    // of each amplitude; harmonic balance at K = 12 carries spectral truncation only
+    // (A07 section 3: under 1e-6 at K = 8). So V0, |V1| and |V2| of vo within 1e-5;
+    // the oscillator's period at K = 12 against shooting at 1,000 steps within its
+    // 3.3e-6, and its period and amplitude against the collection's RK4 within 1e-8
+    // (at K = 8 the collocation's aliasing leaves the amplitude 3e-7 off).
+    const gpa = testing.allocator;
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    var pool: exec.Pool = try .init(gpa, testing.io, 1);
+    defer pool.deinit(gpa);
+    var circuit = try driven(gpa);
+    defer circuit.deinit();
+    const period = 1.0 / fixture.driven.hertz;
+    const shot = try runSteady(gpa, arena.allocator(), &pool, &circuit, &.{.{ .period = period, .steps = 1000 }}, .shooting, tight);
+    const balanced = try runSteady(gpa, arena.allocator(), &pool, &circuit, &.{.{ .period = period, .harmonics = 12 }}, .harmonic_balance, tight);
+    const by_shooting = harmonics(shot.results[0], 1000, 4);
+    const by_balance = harmonics(balanced.results[0], 25, 4);
+    for (by_shooting[0..3], by_balance[0..3]) |a, b| try testing.expectApproxEqAbs(a, b, 1e-5);
+
+    var tank = try oscillator(gpa);
+    defer tank.deinit();
+    const o = fixture.oscillator;
+    const row: pss.Params = .{ .period = o.guess_period, .steps = 1000, .harmonics = 12, .start = .{ .initial = &.{ o.guess_volts, 0 } }, .oscillator = .{ .entry = .from(1), .level = 0 } };
+    const shot_tank = try runSteady(gpa, arena.allocator(), &pool, &tank, &.{row}, .shooting, tight);
+    const balanced_tank = try runSteady(gpa, arena.allocator(), &pool, &tank, &.{row}, .harmonic_balance, tight);
+    try testing.expectEqual(.complete, balanced_tank.statuses[0]);
+    const shot_period = time(shot_tank.results[0], shot_tank.results[0].npoints - 1);
+    const balanced_period = time(balanced_tank.results[0], balanced_tank.results[0].npoints - 1);
+    try testing.expectApproxEqRel(shot_period, balanced_period, 5e-6);
+    try testing.expectApproxEqRel(o.period, balanced_period, 1e-8);
+    try testing.expectApproxEqRel(o.volts, sample(balanced_tank.results[0], 0, 0), 1e-8);
+}
+
+test "lanes of a periodic batch equal their runs alone, and one worker equals three" {
+    // Oracle: each lane run as the only row of its session, bitwise; and the same
+    // session on a pool of one worker against three, bitwise. The two lanes hold the
+    // supply at 5 V and 4.9 V, so they differ; each solver is checked.
+    const gpa = testing.allocator;
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    var one: exec.Pool = try .init(gpa, testing.io, 1);
+    defer one.deinit(gpa);
+    var three: exec.Pool = try .init(gpa, testing.io, 3);
+    defer three.deinit(gpa);
+    var circuit = try driven(gpa);
+    defer circuit.deinit();
+    const period = 1.0 / fixture.driven.hertz;
+    const rows = [_]pss.Params{ .{ .period = period, .steps = 50, .harmonics = 4 }, .{ .period = period, .steps = 50, .harmonics = 4, .source = .from(0), .volts = 4.9 } };
+    for ([_]plan.Steady{ .shooting, .harmonic_balance }) |steady| {
+        const together = try runSteady(gpa, arena.allocator(), &one, &circuit, &rows, steady, .{});
+        const workers = try runSteady(gpa, arena.allocator(), &three, &circuit, &rows, steady, .{});
+        try testing.expect(!std.mem.eql(f64, together.results[0].data, together.results[1].data));
+        for (rows, 0..) |row, lane| {
+            const alone = try runSteady(gpa, arena.allocator(), &one, &circuit, &.{row}, steady, .{});
+            try testing.expectEqual(.complete, together.statuses[lane]);
+            try testing.expectEqualSlices(u8, std.mem.sliceAsBytes(alone.results[0].data), std.mem.sliceAsBytes(together.results[lane].data));
+            try testing.expectEqualSlices(u8, std.mem.sliceAsBytes(together.results[lane].data), std.mem.sliceAsBytes(workers.results[lane].data));
+        }
+    }
+}
