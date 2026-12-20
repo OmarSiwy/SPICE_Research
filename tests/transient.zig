@@ -21,6 +21,7 @@ const device = @import("device");
 const sched = @import("sched");
 const plan = @import("plan");
 const run = @import("run");
+const solver = @import("solver");
 const analyses = @import("analyses");
 const shared_example = @import("shared_example.zig");
 const fixture = @import("fixtures/transient.zon");
@@ -97,12 +98,24 @@ fn rampResponse(t: f64, tau: f64, delay: f64, rise: f64) f64 {
     return ramp.at(s, tau, rise) - ramp.at(s - rise, tau, rise);
 }
 
+/// A tank: `top` to ground through a capacitor and through an LRS coil.
+/// Unknowns: `top`, then the coil's current.
+fn tankCircuit(gpa: Allocator, inductance: f64, series: f64, capacitance: f64) !Circuit {
+    var b: core.circuit.Builder = try .init(gpa, .{ .nodes = 1, .name_bytes = 4, .capacitors = 1, .batches = 1 });
+    errdefer b.deinit();
+    const top = b.node("top");
+    b.capacitor(top, ground, capacitance);
+    const coil = try device.card(&b, .lrs, .{}, 1);
+    coil.instance(&b, .{ top, ground }, .{ .l = inductance, .rs = series });
+    return b.finish();
+}
+
 test "an RC driven by a ramp follows its closed form within its tolerance, tighter as reltol falls" {
-    // Oracle: the closed form of `rampResponse`. ngspice's bound lets each step err by
-    // trtol times reltol of the charge over the step (cktterr.c), which on this RC sums
-    // to 10 to 80 reltol of the 1 V swing over the run (measured: 14, 32 and 80 at
-    // reltol 1e-3, 1e-4 and 1e-5); the error at every accepted point must stay below
-    // 100 reltol and fall with reltol.
+    // Oracle: the closed form of `rampResponse`. ngspice's charge tolerance is reltol q /
+    // h (cktterr.c), so its bound makes h^3 proportional to reltol and the trapezoid's
+    // error, of order h^2, goes as reltol^(2/3): the worst error over the accepted
+    // points must lie between 0.7 and 3 times reltol^(2/3) of the 1 V swing (measured
+    // 1.4 to 1.8) and fall with reltol.
     const gpa = testing.allocator;
     const tau = 1e3 * 1e-9;
     const delay = 1e-6;
@@ -128,7 +141,9 @@ test "an RC driven by a ramp follows its closed form within its tolerance, tight
             const exact = rampResponse(t, tau, delay, rise);
             worst = @max(worst, @abs(sample(result, point, 1) - exact));
         }
-        try testing.expect(worst < 100 * reltol);
+        // The same law as the ringing RLC's below: 1.4 to 1.8 times reltol^(2/3), measured.
+        try testing.expect(worst < 3 * std.math.pow(f64, reltol, 2.0 / 3.0));
+        try testing.expect(worst > 0.7 * std.math.pow(f64, reltol, 2.0 / 3.0));
         try testing.expect(worst < previous);
         previous = worst;
     }
@@ -166,4 +181,257 @@ test "the shared example's first ten steps are the collection's hand-worked runs
             }
         }
     }
+}
+
+test "a ringing RLC started from initial values follows its closed form, tighter as reltol falls" {
+    // Oracle: the series RLC from v(0) = 1 V, i(0) = 0 (ngspice's `uic`) rings as
+    // v(t) = exp(-a t) (cos w t + (a / w) sin w t), a = R / 2L, w = sqrt(1 / LC - a^2).
+    // Five periods; the worst error over the accepted points must follow ngspice's
+    // control law, 30 to 80 times reltol^(2/3) of the 1 V amplitude, and fall with reltol.
+    const gpa = testing.allocator;
+    const inductance: f64 = 1e-6;
+    const series: f64 = 1.0;
+    const capacitance: f64 = 1e-9;
+    var circuit = try tankCircuit(gpa, inductance, series, capacitance);
+    defer circuit.deinit();
+    var pool: exec.Pool = try .init(gpa, testing.io, 1);
+    defer pool.deinit(gpa);
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const decay = series / (2 * inductance);
+    const frequency = @sqrt(1 / (inductance * capacitance) - decay * decay);
+    var previous: f64 = std.math.inf(f64);
+    for ([_]f64{ 1e-4, 1e-5, 1e-6, 1e-7 }) |reltol| {
+        const report = try runTransients(gpa, arena.allocator(), &pool, .{
+            .circuit = &circuit,
+            .transients = &.{.{ .end = 1e-6, .print_step = 1e-9, .step_max = 5e-8, .start = .{ .initial = &.{ 1, 0 } } }},
+            .accuracy = .{ .reltol = reltol },
+        });
+        try testing.expectEqual(sched.Status.complete, report.statuses[0]);
+        const result = report.results[0];
+        var worst: f64 = 0;
+        for (0..result.npoints) |point| {
+            const t = time(result, point);
+            const exact = @exp(-decay * t) * (@cos(frequency * t) + decay / frequency * @sin(frequency * t));
+            worst = @max(worst, @abs(sample(result, point, 0) - exact));
+        }
+        // ngspice's bound makes h^3 proportional to reltol (its charge tolerance is
+        // reltol q / h) and the trapezoid's phase error grows as h^2, so the error
+        // goes as reltol^(2/3): measured 55 times it at 1e-4 to 1e-7.
+        try testing.expect(worst < 80 * std.math.pow(f64, reltol, 2.0 / 3.0));
+        try testing.expect(worst > 30 * std.math.pow(f64, reltol, 2.0 / 3.0));
+        try testing.expect(worst < previous);
+        previous = worst;
+    }
+}
+
+test "observed order inside the loop: 1 for backward Euler, 2 for the trapezoid and Gear-2" {
+    // Oracle: an RC (tau = 1 us) driven by sin(w t) with w tau = 1 from rest has the
+    // closed form v(t) = (sin w t - cos w t + exp(-t / tau)) / 2. On fixed grids of 100,
+    // 200 and 400 steps to 4 us the error at the end falls as h^p; log2 of successive
+    // ratios is p within the band finite steps leave.
+    const gpa = testing.allocator;
+    const tau: f64 = 1e-6;
+    const omega = 1 / tau;
+    var circuit = built: {
+        var b: core.circuit.Builder = try .init(gpa, .{ .nodes = 2, .name_bytes = 8, .voltage_sources = 1, .waveform_values = 6, .resistors = 1, .capacitors = 1 });
+        errdefer b.deinit();
+        const in = b.node("in");
+        const out = b.node("out");
+        b.voltageWaveform(in, ground, .{ .sine = .{ .offset = 0, .amplitude = 1, .frequency = omega / (2 * std.math.pi) } });
+        b.resistor(in, out, 1e3);
+        b.capacitor(out, ground, 1e-9);
+        break :built try b.finish();
+    };
+    defer circuit.deinit();
+    var pool: exec.Pool = try .init(gpa, testing.io, 1);
+    defer pool.deinit(gpa);
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const end = 4e-6;
+    const exact = (@sin(omega * end) - @cos(omega * end) + @exp(-end / tau)) / 2;
+    const tight: core.Accuracy = .{ .reltol = 1e-11, .vntol = 1e-14, .abstol = 1e-17, .itl4 = 50 };
+    for ([_]struct { method: solver.integrate.coefficients.Method, order: f64 }{
+        .{ .method = .backward_euler, .order = 1 },
+        .{ .method = .trapezoid, .order = 2 },
+        .{ .method = .gear2, .order = 2 },
+    }) |case| {
+        var errors: [3]f64 = undefined;
+        for (&errors, [_]f64{ 100, 200, 400 }) |*err, steps| {
+            const report = try runTransients(gpa, arena.allocator(), &pool, .{
+                .circuit = &circuit,
+                .transients = &.{.{ .end = end, .print_step = end / steps, .grid = .fixed, .method = case.method }},
+                .accuracy = tight,
+            });
+            const result = report.results[0];
+            try testing.expectEqual(@as(usize, @intFromFloat(steps + 1)), result.npoints);
+            err.* = @abs(sample(result, result.npoints - 1, 1) - exact);
+        }
+        for ([_]f64{ std.math.log2(errors[0] / errors[1]), std.math.log2(errors[1] / errors[2]) }) |observed| {
+            try testing.expect(observed > case.order - 0.1);
+            try testing.expect(observed < case.order + 0.1);
+        }
+    }
+}
+
+test "the charge of every node of a floating island stays as it started, at every accepted step" {
+    // Oracle: Kirchhoff on the island. Nodes `a` and `b` connect to the rest only through
+    // capacitors (a linear one from the driven node, a CNL between them, a linear one
+    // to ground), so no current enters either row and each row's charge, computed
+    // here from the node voltages by the capacitors' own laws (the collection's
+    // `qC` for the CNL), must stay at its start. The integrator works on charges, so
+    // only Newton's acceptance can move them, by at most a row's capacitance times
+    // the step it accepts per time step: with Newton at 1e-12, that is 1e-11 of the
+    // charges on the row over the run, where a capacitance-based companion `C(v) dv`
+    // would leak the CNL's curvature every step. A fixed grid of 150 trapezoid steps,
+    // so no truncation bound asks for steps that tolerance cannot follow.
+    const gpa = testing.allocator;
+    var circuit = built: {
+        var b: core.circuit.Builder = try .init(gpa, .{ .nodes = 3, .name_bytes = 8, .voltage_sources = 1, .waveform_values = 6, .capacitors = 2, .batches = 1 });
+        errdefer b.deinit();
+        const s = b.node("s");
+        const a = b.node("a");
+        const node_b = b.node("b");
+        b.voltageWaveform(s, ground, .{ .sine = .{ .offset = 0, .amplitude = 2, .frequency = 1e6 } });
+        b.capacitor(s, a, 1e-12);
+        const cnl = try device.card(&b, .cnl, .{ .a = 0.1 }, 1);
+        cnl.instance(&b, .{ a, node_b }, .{ .c0 = 1e-12 });
+        b.capacitor(node_b, ground, 2e-12);
+        break :built try b.finish();
+    };
+    defer circuit.deinit();
+    var pool: exec.Pool = try .init(gpa, testing.io, 1);
+    defer pool.deinit(gpa);
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    // Unknowns: s, a, b, then the source's branch.
+    const report = try runTransients(gpa, arena.allocator(), &pool, .{
+        .circuit = &circuit,
+        .transients = &.{.{ .end = 3e-6, .print_step = 2e-8, .grid = .fixed, .start = .{ .initial = &.{ 0, 0.3, 0.1, 0 } } }},
+        .accuracy = .{ .reltol = 1e-12, .vntol = 1e-15, .abstol = 1e-15, .itl4 = 50 },
+    });
+    try testing.expectEqual(sched.Status.complete, report.statuses[0]);
+    const result = report.results[0];
+    const law = struct {
+        fn nonlinear(v: f64) f64 {
+            return 1e-12 * (v + 0.5 * 0.1 * v * v);
+        }
+        fn rows(vs: f64, va: f64, vb: f64) [2]f64 {
+            return .{ 1e-12 * (va - vs) + nonlinear(va - vb), -nonlinear(va - vb) + 2e-12 * vb };
+        }
+    };
+    const start = law.rows(0, 0.3, 0.1);
+    // The most Newton's acceptance leaves in one step: the row's capacitance (at most
+    // 3 pF with the CNL at its widest) times the largest step it accepts, reltol of the
+    // largest voltage (2.5 V) plus vntol.
+    const newton_bound = 3e-12 * (1e-12 * 2.5 + 1e-15);
+    var swing: f64 = 0;
+    for (0..result.npoints) |point| {
+        const now = law.rows(sample(result, point, 0), sample(result, point, 1), sample(result, point, 2));
+        swing = @max(swing, @abs(sample(result, point, 0)));
+        for (now, start) |charge, initial| try testing.expectApproxEqAbs(initial, charge, newton_bound * @as(f64, @floatFromInt(point)));
+    }
+    // The drive swung the island through volts: the test saw charge move between capacitors.
+    try testing.expect(swing > 1.5);
+    try testing.expect(result.npoints > 50);
+}
+
+test "every breakpoint of a pulse train is an accepted time, bit for bit" {
+    // Oracle: the pulse's corners as ngspice's PULSE defines them, (delay + k period) +
+    // {0, rise, rise + width, rise + width + fall}, listed here; each must appear among
+    // the accepted times bit for bit, so a step that lands on an edge ends on it and
+    // not an ulp beside it. The longest step is a whole period, so steps grow far from
+    // the edges and land on them from afar.
+    const gpa = testing.allocator;
+    const delay = 1.3e-7;
+    const rise = 1.1e-8;
+    const width = 3.7e-7;
+    const fall = 2.3e-8;
+    const period = 9.1e-7;
+    var circuit = built: {
+        var b: core.circuit.Builder = try .init(gpa, .{ .nodes = 2, .name_bytes = 8, .voltage_sources = 1, .waveform_values = 7, .resistors = 1, .capacitors = 1 });
+        errdefer b.deinit();
+        const in = b.node("in");
+        const out = b.node("out");
+        b.voltageWaveform(in, ground, .{ .pulse = .{ .low = 0, .high = 1, .delay = delay, .rise = rise, .fall = fall, .width = width, .period = period } });
+        b.resistor(in, out, 1e3);
+        b.capacitor(out, ground, 1e-10);
+        break :built try b.finish();
+    };
+    defer circuit.deinit();
+    var pool: exec.Pool = try .init(gpa, testing.io, 1);
+    defer pool.deinit(gpa);
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const end = 3 * period;
+    const report = try runTransients(gpa, arena.allocator(), &pool, .{
+        .circuit = &circuit,
+        .transients = &.{.{ .end = end, .print_step = 1e-9, .step_max = period }},
+    });
+    const result = report.results[0];
+    var found: u32 = 0;
+    for (0..3) |k| for ([_]f64{ 0, rise, rise + width, rise + width + fall }) |edge| {
+        const corner = delay + @as(f64, @floatFromInt(k)) * period + edge;
+        for (0..result.npoints) |point| {
+            if (time(result, point) == corner) {
+                found += 1;
+                break;
+            }
+        } else return error.BreakpointMissed;
+    };
+    try testing.expectEqual(@as(u32, 12), found);
+    try testing.expectEqual(end, time(result, result.npoints - 1));
+}
+
+test "each lane of a transient sweep equals its run alone, and one worker equals several, bitwise" {
+    // Oracle: each sweep point run alone as a batch of one lane at width 1 on one
+    // worker. The sweep (the supply at four values, each lane its own print step, the
+    // input a pulse train) as one
+    // lane batch at widths 4 and 2, on one worker and on three, must give every lane's
+    // waveform, step counts and iterations bit for bit: lanes step on their own grids.
+    const gpa = testing.allocator;
+    var circuit = try shared_example.buildDriven(gpa, .reference, .{ .pulse = .{ .low = 0.9, .high = 1.1, .delay = 2e-6, .rise = 1e-6, .fall = 1e-6, .width = 10e-6, .period = 40e-6 } });
+    defer circuit.deinit();
+    var points: [4]op.Params = undefined;
+    var transients: [4]tran.Params = undefined;
+    for (&points, &transients, 0..) |*point, *transient, index| {
+        point.* = .{ .source = .from(0), .volts = 5.0 - 0.2 * @as(f64, @floatFromInt(index)) };
+        // Each lane its own print step, so each starts and grows on its own grid.
+        const print_step = 1e-7 * (1 + 0.37 * @as(f64, @floatFromInt(index)));
+        transient.* = .{ .end = 60e-6, .print_step = print_step, .start = .{ .operating_point = @intCast(index) }, .source = .from(0), .volts = point.volts };
+    }
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    var single: exec.Pool = try .init(gpa, testing.io, 1);
+    defer single.deinit(gpa);
+    var alone: [4]run.Report = undefined;
+    for (&alone, 0..) |*report, index| {
+        report.* = try runTransients(gpa, arena.allocator(), &single, .{
+            .circuit = &circuit,
+            .points = points[index..][0..1],
+            .transients = &.{blk: {
+                var one = transients[index];
+                one.start = .{ .operating_point = 0 };
+                break :blk one;
+            }},
+            .overrides = .{ .lane_width = .w1 },
+        });
+        try testing.expectEqual(sched.Status.complete, report.statuses[0]);
+    }
+    // The lanes do not share a grid: their second accepted times differ.
+    try testing.expect(time(alone[0].results[0], 2) != time(alone[3].results[0], 2));
+    for ([_]u32{ 1, 3 }) |workers| for ([_]exec.Width{ .w4, .w2 }) |width| {
+        var pool: exec.Pool = try .init(gpa, testing.io, workers);
+        defer pool.deinit(gpa);
+        const report = try runTransients(gpa, arena.allocator(), &pool, .{
+            .circuit = &circuit,
+            .points = &points,
+            .transients = &transients,
+            .overrides = .{ .lane_width = width },
+        });
+        for (report.results, report.steps, alone) |result, steps, want| {
+            try testing.expectEqualSlices(u8, std.mem.asBytes(&want.steps[0]), std.mem.asBytes(&steps));
+            try testing.expectEqualSlices(u8, std.mem.sliceAsBytes(want.results[0].data), std.mem.sliceAsBytes(result.data));
+        }
+    };
 }
