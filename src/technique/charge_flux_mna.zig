@@ -245,12 +245,16 @@ pub fn unknowns(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout
     defer g_list.deinit(gpa);
     var c_list = try contributions(gpa, circuit, layout, .c);
     defer c_list.deinit(gpa);
-    const conductance = try matrix(memory, gpa, gpa, n, g_list, c_list);
+    // `G`'s pattern holds `C`'s: one build gives every contribution its slot of `G`.
+    const g_count = g_list.rows.len;
+    const both = try unionSlots(memory, gpa, n, g_list, c_list);
+    defer gpa.free(both.slots);
+    const conductance = try matrix(memory, gpa, gpa, both.pattern, both.slots[0..g_count], g_list);
     defer gpa.free(conductance.iteration.segment_starts);
     defer gpa.free(conductance.iteration.terms);
-    const capacitance_matrix = try matrix(memory, memory, gpa, n, c_list, null);
-    const capacitance_slots = try slotsIn(memory, conductance.matrix.pattern, capacitance_matrix.matrix.pattern);
-    const jacobian = try jacobianPull(memory, gpa, conductance.iteration, capacitance_matrix.iteration, capacitance_slots);
+    const inner = try core.pattern.subset(memory, gpa, both.pattern, both.slots[g_count..]);
+    const capacitance_matrix = try matrix(memory, memory, gpa, inner.pattern, both.slots[g_count..], c_list);
+    const jacobian = try jacobianPull(memory, gpa, conductance.iteration, capacitance_matrix.iteration, inner.outer_slots);
     const currents = try rowPulls(memory, gpa, circuit, layout, .f);
     const charge_pulls = try rowPulls(memory, gpa, circuit, layout, .q);
     // Last: the arena is copied into the result, so nothing may allocate after it.
@@ -260,7 +264,7 @@ pub fn unknowns(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout
         .voltage = voltage,
         .conductance = conductance.matrix,
         .capacitance = capacitance_matrix.matrix,
-        .capacitance_slots = capacitance_slots,
+        .capacitance_slots = inner.outer_slots,
         .capacitance_iteration = capacitance_matrix.iteration,
         .jacobian = jacobian,
         .currents = currents,
@@ -423,6 +427,8 @@ pub fn charges(system: *const System, planes: *const Planes, x: []const f64, out
 
 comptime {
     assert(@sizeOf(Term) == 4);
+    assert(@backingInt(Kind.step) == 0);
+    assert(@backingInt(Kind.iteration) == 1);
 }
 
 // ---- private ----
@@ -435,37 +441,39 @@ fn take(rest: *[]f64, len: usize) []f64 {
     return taken;
 }
 
-/// A matrix plane of the contributions `list`: the pattern of `list` and
-/// of `structure` (whose contributions shape it and stamp nothing), its
-/// step pull and linear stamps in `memory`, and its iteration pull in
-/// `iteration_memory`.
-fn matrix(memory: Allocator, iteration_memory: Allocator, gpa: Allocator, unknown_count: u32, list: Contributions, structure: ?Contributions) Allocator.Error!struct { matrix: Matrix, iteration: PullMap } {
-    const extra = if (structure) |shape| shape.rows.len else 0;
-    const rows = try gpa.alloc(UnknownId, list.rows.len + extra);
-    defer gpa.free(rows);
-    const columns = try gpa.alloc(UnknownId, rows.len);
-    defer gpa.free(columns);
-    @memcpy(rows[0..list.rows.len], list.rows);
-    @memcpy(columns[0..list.rows.len], list.columns);
-    if (structure) |shape| {
-        @memcpy(rows[list.rows.len..], shape.rows);
-        @memcpy(columns[list.rows.len..], shape.columns);
+/// The pattern of the contributions of `first` and `second` together, and
+/// the slot of each (`first`'s, then `second`'s), `none` for ground, the
+/// slots from `gpa`.
+fn unionSlots(memory: Allocator, gpa: Allocator, unknown_count: u32, first: Contributions, second: Contributions) Allocator.Error!struct { pattern: core.pattern.Pattern, slots: []u32 } {
+    const count = first.rows.len + second.rows.len;
+    const ends = try gpa.alloc(UnknownId, 2 * count);
+    defer gpa.free(ends);
+    for ([2][]UnknownId{ ends[0..count], ends[count..] }, [2][]const UnknownId{ first.rows, first.columns }, [2][]const UnknownId{ second.rows, second.columns }) |part, of_first, of_second| {
+        @memcpy(part[0..of_first.len], of_first);
+        @memcpy(part[of_first.len..], of_second);
     }
-    const assembled = try core.pattern.build(memory, unknown_count, rows, columns);
+    const assembled = try core.pattern.build(memory, unknown_count, ends[0..count], ends[count..]);
     const map = assembled.slot_map;
-    const slot_of_position = try gpa.alloc(u32, map.cellCount());
-    defer gpa.free(slot_of_position);
-    @memset(slot_of_position, none);
+    const slots = try gpa.alloc(u32, count);
+    errdefer gpa.free(slots);
+    @memset(slots, none);
     for (0..assembled.pattern.slotCount()) |slot| {
-        for (map.segment_starts[slot]..map.segment_starts[slot + 1]) |position| slot_of_position[position] = @intCast(slot);
+        for (map.segment_starts[slot]..map.segment_starts[slot + 1]) |position| slots[position] = @intCast(slot);
     }
-    const slots = try gpa.alloc(u32, list.rows.len);
-    defer gpa.free(slots);
+    // `slots` held each position's slot; each contribution reads its own.
+    const by_position = try gpa.dupe(u32, slots);
+    defer gpa.free(by_position);
+    for (slots, map.cell_of) |*slot, position| slot.* = by_position[position.index()];
+    return .{ .pattern = assembled.pattern, .slots = slots };
+}
+
+/// A matrix plane of the contributions `list` on `pattern`, contribution
+/// `k` at slot `slots[k]`: its step pull and linear stamps in `memory`,
+/// and its iteration pull in `iteration_memory`.
+fn matrix(memory: Allocator, iteration_memory: Allocator, gpa: Allocator, pattern: core.pattern.Pattern, slots: []const u32, list: Contributions) Allocator.Error!struct { matrix: Matrix, iteration: PullMap } {
+    assert(slots.len == list.rows.len);
     var linear_count: usize = 0;
-    for (slots, map.cell_of[0..list.rows.len], list.kinds) |*slot, position, kind| {
-        slot.* = slot_of_position[position.index()];
-        linear_count += @intFromBool(kind == .linear and slot.* != none);
-    }
+    for (slots, list.kinds) |slot, kind| linear_count += @intFromBool(kind == .linear and slot != none);
     const linear_slots = try memory.alloc(u32, linear_count);
     const linear_values = try memory.alloc(f64, linear_count);
     var next: usize = 0;
@@ -476,10 +484,10 @@ fn matrix(memory: Allocator, iteration_memory: Allocator, gpa: Allocator, unknow
         next += 1;
     }
     assert(next == linear_count);
-    const step = try pullOf(memory, assembled.pattern.slotCount(), slots, list, .step);
+    const pulls = try pullsOf(memory, iteration_memory, gpa, pattern.slotCount(), slots, list);
     return .{
-        .matrix = .{ .pattern = assembled.pattern, .step = step, .linear_slots = linear_slots, .linear_values = linear_values },
-        .iteration = try pullOf(iteration_memory, assembled.pattern.slotCount(), slots, list, .iteration),
+        .matrix = .{ .pattern = pattern, .step = pulls.step, .linear_slots = linear_slots, .linear_values = linear_values },
+        .iteration = pulls.iteration,
     };
 }
 
@@ -509,7 +517,7 @@ fn jacobianPull(memory: Allocator, gpa: Allocator, g_pull: PullMap, c_pull: Pull
         slots[next] = @intCast(slot);
         for (segments, [2][]Term{ conductance_terms, capacitance_terms }, &filled, 0..) |segment, terms, *at, part| {
             starts[part * (touched + 1) + next] = at.*;
-            @memcpy(terms[at.*..][0..segment.len], segment);
+            for (terms[at.*..][0..segment.len], segment) |*copied, term| copied.* = term;
             at.* += @intCast(segment.len);
         }
         next += 1;
@@ -535,29 +543,41 @@ fn capacitanceAt(c_pull: PullMap, capacitance_at: []const u32, slot: usize) []co
     return if (inner == none) &.{} else segmentOf(c_pull, inner);
 }
 
-/// The pull map of the contributions of `kind` over `slot_count` slots:
-/// slot `s` sums its own contributions in contribution order. `slots` names
-/// each contribution's slot, `none` for ground.
-fn pullOf(memory: Allocator, slot_count: u32, slots: []const u32, list: Contributions, kind: Kind) Allocator.Error!PullMap {
+/// The pull maps of the contributions of `list` over `slot_count` slots,
+/// the step plane's in `step_memory` and the iteration plane's in
+/// `iteration_memory`: slot `s` of each sums its own contributions of that
+/// plane in contribution order. `slots` names each contribution's slot,
+/// `none` for ground. Two passes over the list make both.
+fn pullsOf(step_memory: Allocator, iteration_memory: Allocator, gpa: Allocator, slot_count: u32, slots: []const u32, list: Contributions) Allocator.Error!Pulls {
     assert(slots.len == list.kinds.len);
-    const segment_starts = try memory.alloc(u32, @as(usize, slot_count) + 1);
-    @memset(segment_starts, 0);
-    for (slots, list.kinds) |slot, of| {
-        if (of == kind and slot != none) segment_starts[slot + 1] += 1;
+    const memories = [2]Allocator{ step_memory, iteration_memory };
+    var starts: [2][]u32 = undefined;
+    for (&starts, memories) |*plane_starts, memory| {
+        plane_starts.* = try memory.alloc(u32, @as(usize, slot_count) + 1);
+        @memset(plane_starts.*, 0);
     }
-    for (segment_starts[1..], segment_starts[0..slot_count]) |*end, start| end.* += start;
-    const terms = try memory.alloc(Term, segment_starts[slot_count]);
-    const filled = try memory.alloc(u32, slot_count);
-    defer memory.free(filled);
-    @memset(filled, 0);
-    for (slots, list.kinds, list.terms) |slot, of, term| {
-        if (of != kind or slot == none) continue;
-        terms[segment_starts[slot] + filled[slot]] = term;
-        filled[slot] += 1;
+    for (slots, list.kinds) |slot, kind| {
+        if (kind != .linear and slot != none) starts[@backingInt(kind)][slot + 1] += 1;
     }
-    const map: PullMap = .{ .segment_starts = segment_starts, .terms = terms };
-    assert(map.slotCount() == slot_count);
-    return map;
+    // Where each slot's next term of each plane goes.
+    const cursors = try gpa.alloc(u32, 2 * @as(usize, slot_count));
+    defer gpa.free(cursors);
+    var terms: [2][]Term = undefined;
+    for (starts, &terms, memories, 0..) |plane_starts, *plane_terms, memory, plane| {
+        for (plane_starts[1..], plane_starts[0..slot_count]) |*end, start| end.* += start;
+        @memcpy(cursors[plane * slot_count ..][0..slot_count], plane_starts[0..slot_count]);
+        plane_terms.* = try memory.alloc(Term, plane_starts[slot_count]);
+    }
+    for (slots, list.kinds, list.terms) |slot, kind, term| {
+        if (kind == .linear or slot == none) continue;
+        const cursor = &cursors[@as(usize, @backingInt(kind)) * slot_count + slot];
+        terms[@backingInt(kind)][cursor.*] = term;
+        cursor.* += 1;
+    }
+    const pulls: Pulls = .{ .step = .{ .segment_starts = starts[0], .terms = terms[0] }, .iteration = .{ .segment_starts = starts[1], .terms = terms[1] } };
+    assert(pulls.step.slotCount() == slot_count);
+    assert(pulls.iteration.slotCount() == slot_count);
+    return pulls;
 }
 
 /// The pulls of a row plane (`f` or `q`), one slot per unknown, for both
@@ -569,26 +589,7 @@ fn rowPulls(memory: Allocator, gpa: Allocator, circuit: *const Circuit, layout: 
     const rows = try gpa.alloc(u32, list.rows.len);
     defer gpa.free(rows);
     for (rows, list.rows) |*slot, row| slot.* = if (row == .none) none else row.index();
-    const n = circuit.unknown_count;
-    return .{ .step = try pullOf(memory, n, rows, list, .step), .iteration = try pullOf(memory, n, rows, list, .iteration) };
-}
-
-/// The slot of `outer` each slot of `inner` lies at. Asserts that `outer`
-/// holds every slot of `inner`: both are column-compressed with rows
-/// ascending, so one merge walk per column finds them.
-fn slotsIn(memory: Allocator, outer: core.pattern.Pattern, inner: core.pattern.Pattern) Allocator.Error![]const u32 {
-    assert(outer.unknownCount() == inner.unknownCount());
-    const slots = try memory.alloc(u32, inner.slotCount());
-    for (0..inner.unknownCount()) |column| {
-        var at = outer.column_starts[column];
-        const end = outer.column_starts[column + 1];
-        for (inner.column_starts[column]..inner.column_starts[column + 1]) |slot| {
-            while (at < end and outer.row_of[at] != inner.row_of[slot]) at += 1;
-            assert(at < end);
-            slots[slot] = at;
-        }
-    }
-    return slots;
+    return pullsOf(memory, memory, gpa, circuit.unknown_count, rows, list);
 }
 
 /// Every contribution to `plane`: the devices' staged outputs, then, for
@@ -615,7 +616,8 @@ fn contributions(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layou
 
 /// Writes (or, with no list, counts) the device contributions to `plane`:
 /// batch by batch, output by output, instance by instance. A charge site
-/// enters each row it is stamped in, negated for a minus stamp.
+/// enters each row it is stamped in, negated for a minus stamp. Counting
+/// takes an output's stamps times its instances, with no walk of them.
 fn devices(circuit: *const Circuit, layout: assembly.Layout, comptime plane: contract.Plane, list: ?*Contributions) u32 {
     var next: u32 = 0;
     const wanted: device.abi.Plane = @fromBackingInt(@backingInt(plane));
@@ -628,14 +630,18 @@ fn devices(circuit: *const Circuit, layout: assembly.Layout, comptime plane: con
             // The rows the output enters: its own for `f` and `g`, its site's stamps for `q` and `c`.
             const own = [1]device.abi.QStamp{.{ .site = 0, .row = output.row, .minus = false }};
             const stamps: []const device.abi.QStamp = if (charge) record.q_stamps[0..record.q_stamp_count] else &own;
+            if (list == null) {
+                for (stamps) |stamp| next += @intFromBool(!charge or stamp.site == output.row) * batch.instance_count;
+                continue;
+            }
             for (0..batch.instance_count) |at| {
                 const instance: u32 = @intCast(at);
                 const cell = layout.cell(.from(batch_index), @intCast(index), instance);
                 for (stamps) |stamp| {
                     if (charge and stamp.site != output.row) continue;
                     if (list) |out| {
-                        out.rows[next] = unknownOf(batch, stamp.row, instance);
-                        out.columns[next] = if (plane == .g or plane == .c) unknownOf(batch, output.column, instance) else .from(0);
+                        out.rows[next] = batch.unknownOf(stamp.row, instance);
+                        out.columns[next] = if (plane == .g or plane == .c) batch.unknownOf(output.column, instance) else .from(0);
                         out.kinds[next] = kind_of;
                         out.terms[next] = .{ .cell = @intCast(cell), .negate = stamp.minus };
                         out.values[next] = 0;
@@ -646,12 +652,6 @@ fn devices(circuit: *const Circuit, layout: assembly.Layout, comptime plane: con
         }
     }
     return next;
-}
-
-/// The unknown device row or column `unknown` of `instance` lands in: its
-/// terminal's node, or its internal unknown, after a merge.
-fn unknownOf(batch: Batch, unknown: u8, instance: u32) UnknownId {
-    return batch.unknownOf(unknown, instance);
 }
 
 /// Writes (or counts) the linear elements' stamps from position `first`:

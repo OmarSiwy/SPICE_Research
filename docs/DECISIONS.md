@@ -2506,3 +2506,33 @@ pool nobody configures, so tests and library users sleep at once).
 Alternative: a cost estimate per run deciding whether to wake a worker at
 all, which needs every call site's cost per element; not needed once the
 wake is gone.
+
+**A3. One pattern build per topology: `C`'s pattern is the slots of `G`'s its contributions hit; both pulls of a plane come from one pass, and counting the devices' contributions walks no instance.**
+Research item 11: the technique's `matrix` and `pullOf` were two thirds of
+the symbolic step on the 10k ring (about 1,300 instructions per slot).
+Callgrind on this branch: the technique sorted `G`'s and `C`'s
+contributions into patterns twice (`C`'s contributions inside `G`'s build
+and again alone, then a merge walk to find each `C` slot in `G`), built
+each pull map with a scan of the whole contribution list per value plane,
+counted every plane's device contributions by walking every instance
+before writing them, and sorted on keys it recomputed through two
+indirections per element. Now one `core.pattern.build` over `G`'s and
+`C`'s contributions gives every contribution its slot of `G`;
+`core.pattern.subset` keeps the slots of `G` that `C`'s contributions hit,
+in `G`'s order, which is the pattern `build` gives them (its test builds
+both ways and compares) and names each one's slot of `G` on the way;
+`pullsOf` makes the step and the iteration pull in one counting pass and
+one filling pass; the count of an output's contributions is its stamps
+times its instances; `build` reads each contribution's row and column
+keys once. The tables are the same bits: a temporary test built the
+system both ways on three rings (RC wires and the slow supply among them)
+and compared every array (not kept, since the old build is gone).
+Measured (docs/BENCH.md section 17): symbolic 1.15x on
+`prelayout_single_large` (4.98 to 4.34 ms; wall 1.08x) and 1.16x on
+`prelayout_bsim4_large`, 1.08 to 1.12x on the post-layout cases whose
+symbolic step is mostly the sparse LU's own, 1.01x on the thick array (its
+minimum degree on dense fill binds). The research argued 1.25 to 1.4x;
+the rest of the step is the sparse LU's symbolic (a third on the ring) and
+the contribution lists themselves. Alternative: sort each column's few
+contributions by row in place of the second counting pass, which needs a
+fallback for a supply node's column of 10,000 entries; not done.
