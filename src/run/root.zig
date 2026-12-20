@@ -98,6 +98,8 @@ pub const Report = struct {
     continuation: []solver.nonlinear.continuation.Record,
     /// What each transient query's time loop did; zero counts elsewhere.
     steps: []registry.analysis.Steps,
+    /// What N2's solves did for each query's lane batch; zero where it did not run.
+    krylov: []registry.analysis.Krylov,
     /// The times of the events each transient query settled.
     events: [][]const f64,
     /// The plan of each query's lane batch.
@@ -157,6 +159,8 @@ const Spine = struct {
     waveforms: []registry.analysis.Waveform,
     /// What row `r`'s time loop did.
     steps: []registry.analysis.Steps,
+    /// What N2's solves did for row `r`'s batch.
+    krylov: []registry.analysis.Krylov,
     /// The schedule the run follows; its prerequisite lists reach the analyses.
     schedule: ?*const sched.Schedule = null,
     plans: []plan.Plan,
@@ -206,6 +210,7 @@ const Spine = struct {
         }
         gpa.free(spine.waveforms);
         gpa.free(spine.steps);
+        gpa.free(spine.krylov);
         gpa.free(spine.converged);
         gpa.free(spine.iterations);
         gpa.free(spine.continuation);
@@ -374,6 +379,7 @@ const Spine = struct {
                     .continuation = spine.continuation,
                     .waveforms = spine.waveforms,
                     .steps = spine.steps,
+                    .krylov = spine.krylov,
                 };
                 A.run(technique, spine.gpa, context, lanes, @field(spine.session.parameters, A.name), outcome) catch
                     return refuse(spine, view, lane_outcomes, .out_of_memory);
@@ -457,6 +463,7 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
         .continuation = try gpa.alloc(solver.nonlinear.continuation.Record, row_count),
         .waveforms = try gpa.alloc(registry.analysis.Waveform, row_count),
         .steps = try gpa.alloc(registry.analysis.Steps, row_count),
+        .krylov = try gpa.alloc(registry.analysis.Krylov, row_count),
         .plans = try gpa.alloc(plan.Plan, row_count),
         .refusals = try gpa.alloc(?Refusal, row_count),
         .solo = try gpa.alloc(exec.Pool, pool.workerCount()),
@@ -469,6 +476,7 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
     @memset(spine.continuation, .{});
     @memset(spine.waveforms, .{});
     @memset(spine.steps, .{});
+    @memset(spine.krylov, .{});
     spine.schedule = &schedule;
     @memset(spine.refusals, null);
     for (spine.solo, 0..) |*solo, built| {
@@ -490,6 +498,7 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
         .iterations = try arena.alloc(u16, query_count),
         .continuation = try arena.alloc(solver.nonlinear.continuation.Record, query_count),
         .steps = try arena.alloc(registry.analysis.Steps, query_count),
+        .krylov = try arena.alloc(registry.analysis.Krylov, query_count),
         .events = try arena.alloc([]const f64, query_count),
         .plans = try arena.alloc(plan.Plan, query_count),
         .refusals = try arena.alloc(?Refusal, query_count),
@@ -500,6 +509,7 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
         report.iterations[query] = spine.iterations[row.index()];
         report.continuation[query] = spine.continuation[row.index()];
         report.steps[query] = spine.steps[row.index()];
+        report.krylov[query] = spine.krylov[row.index()];
         report.events[query] = try arena.dupe(f64, spine.waveforms[row.index()].events.items);
         report.plans[query] = spine.plans[row.index()];
         report.refusals[query] = spine.refusals[row.index()];

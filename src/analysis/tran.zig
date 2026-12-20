@@ -216,6 +216,7 @@ pub fn run(
         for (values, 0..) |*value, unknown| value.* = batch.x[laneIndex(unknown, lane, count)];
         outcome.converged[row.index()] = batch.clock.status[lane] == .done;
         outcome.iterations[row.index()] = @intCast(@min(batch.iterations[lane], std.math.maxInt(u16)));
+        if (outcome.krylov.len != 0 and batch.numeric == .torn_krylov) outcome.krylov[row.index()] = batch.numeric.torn_krylov.totals;
         outcome.steps[row.index()] = .{
             .accepted = batch.clock.accepted[lane],
             .rejected = batch.clock.rejected[lane],
