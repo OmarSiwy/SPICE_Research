@@ -635,7 +635,8 @@ test "a single-precision preconditioner is admitted by the scaled condition numb
     try testing.expectEqual(.double, unknown.where.preconditioner);
     try testing.expectEqual(plan.Reason.features_do_not_admit, unknown.reasonOf(.preconditioner));
 
-    const direct = try plan.place(&machines.laptop, &features, .{}, .{});
+    // With N2 unproven the direct solver runs, and no preconditioner applies.
+    const direct = try plan.place(&machines.laptop, &features, .{ .proven = .initOne(.nested_dissection) }, .{});
     try testing.expectEqual(plan.Reason.not_applicable, direct.reasonOf(.preconditioner));
 }
 

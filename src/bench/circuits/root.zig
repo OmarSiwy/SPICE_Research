@@ -17,6 +17,7 @@
 //! - `pub const digital`: the ripple counter of digital primitives, its clock and its bridge.
 //! - `pub const Ladder`, `pub const ladder_drive_hertz`, `pub const drivenLadder`: a sine-driven junction ladder, a periodic steady state's workload.
 //! - `pub const Wire`, `pub const ladder`, `pub const Plane`, `pub const mesh`: extracted parasitics.
+//! - `pub const CmosGrid`, `pub const cmosGrid`: a production model's inverter chains on two RC supply meshes, their wires coupled row to row.
 //! - `pub const Card`, `pub const cmos_supply_volts`, `pub const CmosChain`, `pub const cmosChain`, `pub const cmosLow`: a production model's CMOS chain and its input-low state.
 
 const cells = @import("cells.zig");
@@ -28,6 +29,7 @@ const digital_file = @import("digital.zig");
 const driven = @import("driven.zig");
 const parasitics = @import("parasitics.zig");
 const cmos = @import("cmos.zig");
+const grid = @import("grid.zig");
 
 pub const supply_volts = cells.supply_volts;
 
@@ -64,6 +66,9 @@ pub const CmosChain = cmos.CmosChain;
 /// The unknowns of a CMOS chain at the logic state of a low input.
 pub const cmosLow = cmos.cmosLow;
 pub const cmosChain = cmos.cmosChain;
+
+pub const CmosGrid = grid.CmosGrid;
+pub const cmosGrid = grid.cmosGrid;
 
 // ---- tests ----
 

@@ -154,7 +154,7 @@ pub fn run(
     linearized.evaluate(context.circuit, context.layout, system, context.pool, context.width, site);
 
     const factored = probe.begin(site.io);
-    const pairs = try sparse_lu.factor(context.linear.sparse_lu, &numeric, linearized.conductance(), .of(context.accuracy), gpa, context.pool, context.width);
+    const pairs = try sparse_lu.factor(context.linear.sparse_lu.symbolic, &numeric, linearized.conductance(), .of(context.accuracy), gpa, context.pool, context.width);
     probe.end(factored, site.io, site.ledger, site.worker, site.query, .factor, pairs);
 
     const solved = probe.begin(site.io);

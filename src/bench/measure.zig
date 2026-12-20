@@ -53,6 +53,8 @@ pub const Outcome = struct {
     failed: u32,
     /// The most Newton iterations any lane ran.
     iterations_max: u16,
+    /// What N2's solves did, over every query's batch; zero where it did not run.
+    krylov: registry.analysis.Krylov = .{},
 };
 
 /// One case, measured.
@@ -206,9 +208,10 @@ fn runOnce(gpa: Allocator, io: std.Io, pool: *exec.Pool, asked: run.Session) run
         once.counts.items[@backingInt(region)] += totals.items;
         once.nanoseconds[@backingInt(region)] += totals.nanoseconds;
     };
-    for (report.statuses, report.iterations) |status, iterations| {
+    for (report.statuses, report.iterations, report.krylov) |status, iterations, krylov| {
         once.outcome.failed += @intFromBool(status != .complete);
         once.outcome.iterations_max = @max(once.outcome.iterations_max, iterations);
+        inline for (comptime std.meta.fieldNames(registry.analysis.Krylov)) |field| @field(once.outcome.krylov, field) += @field(krylov, field);
     }
     assert(once.outcome.failed <= query_count);
     return once;

@@ -44,6 +44,8 @@ const features = @import("features.zig");
 const sparse_lu = solver.linear.sparse_lu;
 const dense_lu = solver.linear.dense_lu;
 const direct = solver.linear.direct;
+const torn_krylov = solver.linear.torn_krylov;
+const solve_forms = sparse_lu.solve_forms;
 const Circuit = core.circuit.Circuit;
 
 /// One parameter table per analysis, the field named as the analysis is:
@@ -96,6 +98,8 @@ pub const Report = struct {
     continuation: []solver.nonlinear.continuation.Record,
     /// What each transient query's time loop did; zero counts elsewhere.
     steps: []registry.analysis.Steps,
+    /// What N2's solves did for each query's lane batch; zero where it did not run.
+    krylov: []registry.analysis.Krylov,
     /// The times of the events each transient query settled.
     events: [][]const f64,
     /// The plan of each query's lane batch.
@@ -155,6 +159,8 @@ const Spine = struct {
     waveforms: []registry.analysis.Waveform,
     /// What row `r`'s time loop did.
     steps: []registry.analysis.Steps,
+    /// What N2's solves did for row `r`'s batch.
+    krylov: []registry.analysis.Krylov,
     /// The schedule the run follows; its prerequisite lists reach the analyses.
     schedule: ?*const sched.Schedule = null,
     plans: []plan.Plan,
@@ -168,8 +174,10 @@ const Spine = struct {
 
     /// What the symbolic step builds once for the circuit's one pattern:
     /// the device layout, the technique's system, the sparse LU's symbolic
-    /// step (whose counts the planner prices), and the dense LU's shape
-    /// when the session pins it on a system small enough for it.
+    /// step (whose counts the planner prices), the dense LU's shape when
+    /// the session pins it on a system small enough for it, the schedules
+    /// of a pinned rounding-class solve form, and N2's tearing when the
+    /// session pins it.
     const Topology = struct {
         layout: assembly.Layout,
         system: techniques.Module(.charge_flux_mna).System,
@@ -178,10 +186,16 @@ const Spine = struct {
         /// may want it: a thick block, or a pinned ordering.
         dissected: ?sparse_lu.Symbolic,
         dense: ?dense_lu.Symbolic,
+        /// The solve forms' schedules of `sparse` and of `dissected`.
+        schedules: [2]?solve_forms.Schedule = .{ null, null },
+        /// N2's symbolic part, borrowing `sparse` for its fallback.
+        torn: ?torn_krylov.Symbolic = null,
     };
 
     fn deinit(spine: *Spine, gpa: Allocator) void {
         if (spine.topology) |*topology| {
+            if (topology.torn) |*torn| torn.deinit(gpa);
+            for (&topology.schedules) |*schedule| if (schedule.*) |*built| built.deinit(gpa);
             if (topology.dense) |*dense| dense.deinit(gpa);
             if (topology.dissected) |*dissected| dissected.deinit(gpa);
             topology.sparse.deinit(gpa);
@@ -196,6 +210,7 @@ const Spine = struct {
         }
         gpa.free(spine.waveforms);
         gpa.free(spine.steps);
+        gpa.free(spine.krylov);
         gpa.free(spine.converged);
         gpa.free(spine.iterations);
         gpa.free(spine.continuation);
@@ -223,8 +238,37 @@ const Spine = struct {
                 return;
             },
         };
+        extend(spine.gpa, spine.session, &spine.topology.?) catch |err| switch (err) {
+            error.StructurallySingular => spine.structurally_singular = true,
+            error.OutOfMemory => spine.out_of_memory = true,
+        };
         const slots = spine.topology.?.system.conductance.pattern.slotCount();
         probe.end(scope, spine.io, spine.ledger, worker, .from(0), .symbolic, slots);
+    }
+
+    /// The parts of the topology that borrow its own fields, built once it
+    /// has its place: the schedules of a pinned rounding-class solve form,
+    /// and, where the session pins N2, its tearing (the supply meshes of
+    /// at least `plan.mesh_block_unknowns_min` unknowns, the coupling
+    /// capacitors nothing else joins) with the incumbent's factor for its
+    /// fallback and the iteration bound the 2g + 4 rule sets on it.
+    fn extend(gpa: Allocator, session: Session, topology: *Topology) sparse_lu.Error!void {
+        if (session.overrides.solve_form) |form| if (form != .replay) {
+            topology.schedules[0] = try .init(gpa, &topology.sparse);
+            if (topology.dissected) |*dissected| topology.schedules[1] = try .init(gpa, dissected);
+        };
+        if (session.overrides.linear != .torn_krylov) return;
+        const circuit = session.circuit;
+        const pattern = topology.system.conductance.pattern;
+        var blocks = try core.classes.meshBlocks(gpa, circuit, plan.mesh_block_unknowns_min);
+        defer blocks.deinit(gpa);
+        const mesh_of = try gpa.alloc(bool, circuit.unknown_count);
+        defer gpa.free(mesh_of);
+        for (mesh_of, blocks.block_of) |*flag, block| flag.* = block != core.classes.Blocks.outside;
+        const lumped = try torn_krylov.lumpedSlots(gpa, circuit, pattern);
+        defer gpa.free(lumped);
+        const full = if (topology.dissected) |*dissected| dissected else &topology.sparse;
+        topology.torn = try .init(gpa, pattern, topology.system.voltage, mesh_of, lumped, full, torn_krylov.iterationsMax(full.counts));
     }
 
     fn build(gpa: Allocator, session: Session) sparse_lu.Error!Topology {
@@ -287,13 +331,24 @@ const Spine = struct {
                 // refused; then the plan picks the linear solver.
                 if (unbuilt(placed)) |field| return refuse(spine, view, lane_outcomes, .{ .not_built = field });
                 if (placed.what.linear == .dense_lu and unmet(A, dense_lu.provides)) return refuse(spine, view, lane_outcomes, .{ .not_built = .linear });
+                if (placed.what.linear == .torn_krylov and unmet(A, torn_krylov.provides)) return refuse(spine, view, lane_outcomes, .{ .not_built = .linear });
+                // N2 is torn only where the session pins it; a plan that chose it otherwise is refused.
+                if (placed.what.linear == .torn_krylov and topology.torn == null) return refuse(spine, view, lane_outcomes, .{ .not_built = .linear });
+                const ordered = @intFromEnum(placed.where.ordering);
+                const form_schedule = &topology.schedules[ordered];
+                // A rounding-class form runs where its schedule was built: under a pin.
+                if (placed.where.solve_form != .replay and form_schedule.* == null) return refuse(spine, view, lane_outcomes, .{ .not_built = .solve_form });
                 const linear: direct.Symbolic = switch (placed.what.linear) {
-                    .sparse_lu => .{ .sparse_lu = switch (placed.where.ordering) {
-                        .minimum_degree => &topology.sparse,
-                        .nested_dissection => &topology.dissected.?,
+                    .sparse_lu => .{ .sparse_lu = .{
+                        .symbolic = switch (placed.where.ordering) {
+                            .minimum_degree => &topology.sparse,
+                            .nested_dissection => &topology.dissected.?,
+                        },
+                        .form = @enumFromInt(@intFromEnum(placed.where.solve_form)),
+                        .schedule = if (form_schedule.*) |*built| built else null,
                     } },
                     .dense_lu => .{ .dense_lu = &topology.dense.? },
-                    .torn_krylov => unreachable, // `unbuilt` refused it
+                    .torn_krylov => .{ .torn_krylov = .{ .symbolic = &topology.torn.?, .precision = placed.where.preconditioner } },
                 };
                 const technique = comptime @field(techniques.Tag, @tagName(plan.Technique.charge_flux_mna));
                 assert(placed.what.technique == .charge_flux_mna);
@@ -331,6 +386,7 @@ const Spine = struct {
                     .continuation = spine.continuation,
                     .waveforms = spine.waveforms,
                     .steps = spine.steps,
+                    .krylov = spine.krylov,
                 };
                 A.run(technique, spine.gpa, context, lanes, @field(spine.session.parameters, A.name), outcome) catch
                     return refuse(spine, view, lane_outcomes, .out_of_memory);
@@ -414,6 +470,7 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
         .continuation = try gpa.alloc(solver.nonlinear.continuation.Record, row_count),
         .waveforms = try gpa.alloc(registry.analysis.Waveform, row_count),
         .steps = try gpa.alloc(registry.analysis.Steps, row_count),
+        .krylov = try gpa.alloc(registry.analysis.Krylov, row_count),
         .plans = try gpa.alloc(plan.Plan, row_count),
         .refusals = try gpa.alloc(?Refusal, row_count),
         .solo = try gpa.alloc(exec.Pool, pool.workerCount()),
@@ -426,6 +483,7 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
     @memset(spine.continuation, .{});
     @memset(spine.waveforms, .{});
     @memset(spine.steps, .{});
+    @memset(spine.krylov, .{});
     spine.schedule = &schedule;
     @memset(spine.refusals, null);
     for (spine.solo, 0..) |*solo, built| {
@@ -447,6 +505,7 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
         .iterations = try arena.alloc(u16, query_count),
         .continuation = try arena.alloc(solver.nonlinear.continuation.Record, query_count),
         .steps = try arena.alloc(registry.analysis.Steps, query_count),
+        .krylov = try arena.alloc(registry.analysis.Krylov, query_count),
         .events = try arena.alloc([]const f64, query_count),
         .plans = try arena.alloc(plan.Plan, query_count),
         .refusals = try arena.alloc(?Refusal, query_count),
@@ -457,6 +516,7 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
         report.iterations[query] = spine.iterations[row.index()];
         report.continuation[query] = spine.continuation[row.index()];
         report.steps[query] = spine.steps[row.index()];
+        report.krylov[query] = spine.krylov[row.index()];
         report.events[query] = try arena.dupe(f64, spine.waveforms[row.index()].events.items);
         report.plans[query] = spine.plans[row.index()];
         report.refusals[query] = spine.refusals[row.index()];
@@ -579,8 +639,7 @@ fn unmet(comptime A: type, provides: core.requirements.Set) bool {
 /// `independent` runs each sample as its own lane.
 fn unbuilt(placed: plan.Plan) ?plan.Field {
     switch (placed.what.linear) {
-        .sparse_lu, .dense_lu => {},
-        .torn_krylov => return .linear,
+        .sparse_lu, .dense_lu, .torn_krylov => {},
     }
     switch (placed.what.integrator) {
         .none, .trapezoid_gear2, .step_machine => {},
@@ -609,8 +668,7 @@ fn unbuilt(placed: plan.Plan) ?plan.Field {
         .cuda, .hip => return .factor,
     }
     switch (placed.where.solve_form) {
-        .replay => {},
-        .inverted_blocks, .inverse_products => return .solve_form,
+        .replay, .inverted_blocks, .inverse_products => {},
     }
     return null;
 }

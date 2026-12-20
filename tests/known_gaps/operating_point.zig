@@ -56,7 +56,7 @@ pub fn waveOrderStart(gpa: Allocator) anyerror!void {
         .circuit = &circuit,
         .layout = layout,
         .system = &system,
-        .linear = .{ .sparse_lu = &symbolic },
+        .linear = .{ .sparse_lu = .{ .symbolic = &symbolic } },
         .accuracy = accuracy,
         .pool = &pool,
         .width = .w1,

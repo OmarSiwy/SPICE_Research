@@ -19,7 +19,8 @@
 //! - `pub const cache`: the factor cache of a block whose values depend on its key alone.
 //! - `pub const dense_eigen`: the finite eigenvalues of a small dense pencil, for pole-zero.
 //! - `pub const nested_dissection`: registered item 1, the symbolic step's ordering for thick blocks.
-//! - `pub const torn_krylov`: registered item 5, a known gap.
+//! - `pub const torn_krylov`: registered item 5, the torn-Krylov solver.
+//! - `pub const gmres`: flexible GMRES on a lane batch, one Arnoldi step at a time.
 
 /// `y = A x` per lane.
 pub const apply = @import("apply.zig").apply;
@@ -37,8 +38,10 @@ pub const direct = @import("direct.zig");
 pub const cache = @import("cache.zig");
 /// The finite eigenvalues of a small dense pencil.
 pub const dense_eigen = @import("dense_eigen.zig");
-/// N2, the torn-Krylov solver: a known gap.
-pub const torn_krylov = @import("torn_krylov.zig");
+/// N2, the torn-Krylov solver: registered item 5.
+pub const torn_krylov = @import("torn_krylov/root.zig");
+/// Flexible GMRES on a lane batch: N2's Krylov space.
+pub const gmres = @import("gmres.zig");
 /// Nested-dissection ordering, registered item 1: one of the symbolic step's orderings.
 pub const nested_dissection = @import("sparse_lu/nested_dissection/root.zig");
 
@@ -52,4 +55,5 @@ test {
     _ = cache;
     _ = dense_eigen;
     _ = torn_krylov;
+    _ = gmres;
 }

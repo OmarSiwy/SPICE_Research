@@ -113,7 +113,9 @@ Gate on the exit code, never on a piped tail.
 | Wrong noise | the collection's adjoint noise table source by source; `4kTR` at low frequency; an RC's integral tending to `kT/C`; the total the sum of the sources | `tests/small_signal.zig` | merge |
 | Wrong sensitivities | the collection's adjoint `d v_o / dp`; central differences of the operating point (DC) and of the operating point plus AC (AC); device fields NaN, none declared | `tests/small_signal.zig` | merge |
 | A dense pin under an analysis that needs R5 or R6 | the rule that nothing is a silent fallback: refused as an unbuilt linear body | `tests/small_signal.zig` | merge |
-| An iterative solve accepted wrongly | the direct solve of the same system; the all-cells-switching case of round 1's `e4_rails.py` must trigger the fallback | known gap `torn_krylov` | merge (expected failure) |
+| An iterative solve accepted wrongly | Gaussian elimination on the same system; the residual recomputed from the exact Jacobian against the stop test, row by row; a solution within the reach of those tolerances through `A^-1`; systems built to defeat the preconditioner (a dropped block that dominates, a mesh the single-precision guard refuses) must fall back and be counted; each lane bitwise against its run alone, 1 worker against N; through the spine, N2 within Newton's test of the direct path | `src/solver/linear/torn_krylov/tests.zig`, `tests/torn.zig` | merge |
+| Wrong mesh blocks or strongly connected components | hand-counted components of generated circuits (two grids, a wire, a tied pair, a bridging device; the bench's SRAM); Warshall's transitive closure for the components and their order | `src/core/classes.zig`, `tests/torn.zig` | merge |
+| A rounding-class solve form run wrongly in the spine | replay's converged point, within Newton's test | `tests/torn.zig` | merge |
 | The event path end to end | a clocked flip-flop into an RC against its analog twin; located events against landed ones | the analog half: located events against a tight reference's crossings (`tests/step_machine.zig`); not built: no digital device | merge (analog half) |
 | Periodic noise | sideband-injection lanes, as `round3/timescales/s3_pnoise.py` | not built: no PNOISE | none yet |
 | A production model in a circuit | ngspice 45.2 through OSDI and its own BSIM4 at operating points (`tests/models.zig`); its own BSIM4 in time on a five-stage CMOS chain (`tests/ngspice_transient.zig`), each with its tolerance; round 4's three decks of `fixtures.json` and an AC fixture are not run | `tests/models.zig`, `tests/ngspice_transient.zig` | merge |
@@ -136,7 +138,6 @@ test fails when it differs, and prints the block to paste.
 | Marker | Registered item (brief 2.5) | Body | To adapt | Fails with |
 |---|---|---|---|---|
 | `bsim4_resistance_modes` | the incumbent's | `src/device/vera_map.zig` or `src/analysis/op.zig` | ngspice 45.2 through OSDI (plain Newton; its cold start, `MODEINITJCT`, is one candidate) | `LaneFailed` |
-| `torn_krylov` | 5, `torn_krylov` | `src/solver/linear/torn_krylov.zig` | ESpice `main` `src/solver/gmres.zig`, `bbd.zig` (9578555); round 4 `bigdesigns/run_design.py` | `NotBuilt` |
 | `bit_equal_bypass` | 6, `bit_equal_bypass` | `src/solver/nonlinear/bypass.zig` | round 3 `prelayout/p1_dedup.py` | `NotBuilt` |
 | `wave_order_start` | 7, `wave_order_start` | `src/solver/nonlinear/wave_order.zig` | round 3 `prelayout/p3_op.py` | `NotBuilt` |
 | `exact_product_front` | none: B3, a hook for FP64-poor cards | `src/solver/linear/sparse_lu/front.zig` (`exactProduct`) | Ozaki, Ogita, Oishi and Rump, Numer. Algorithms 59, 2012 (error-free splitting); round 4 brief 2.5, "Narrow precision" | `NotBuilt` |
