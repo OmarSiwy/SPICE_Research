@@ -1252,3 +1252,128 @@ What it says:
   the transient's truncation-error and step-machine work outside every
   region (request 42), and the clock reads on an 18-unknown circuit.
 
+
+## 18. The bottleneck research's remaining fixes: items 3, 4, 5 and 11
+
+Same host, 2026-12-20, branch `perf`. Method as the research's
+(`research/bottlenecks/scripts/ab_cases.sh`): `zig build bench -Dprobe`
+binaries of the two commits run back to back, alternating, `workers=2`;
+each figure is the median over the rounds of the bench's own median of 5
+(ms), with its spread over the rounds ((max - min) / median). Load is the
+one-minute average before each run; above 1 another builder's compile
+(nice 10) held the second vCPU part of the time, and the evaluate-bound
+BSIM4 cases at 2 workers swing by up to 60% with it (below). Calls and
+items are identical between rounds, so they are not repeated where they
+do not move. Raw TSVs are not kept.
+
+### 18.1 Item 3: lane batches keep SIMD after a re-pivot (DECISIONS K22, K23)
+
+`main` at 17955d4 against K22 (ba1f821) and K23 (150ad9e), five rounds,
+load 3.1 to 3.3.
+
+| Case | wall main / K22 / K23 | x (K23) | factor main / K22 / K23 | x | solve main / K23 | x | pairs main / K23 |
+|---|---|---|---|---|---|---|---|
+| `prelayout_sweep` | 0.833 / 0.674 / 0.439 | 1.90 | 0.365 / 0.283 / 0.094 | 3.88 | 0.076 / 0.022 | 3.45 | 26,496 / 17,710 |
+| `dc_sweep` | 0.803 / 0.640 / 0.438 | 1.83 | 0.356 / 0.287 / 0.097 | 3.68 | 0.075 / 0.022 | 3.49 | 26,496 / 17,710 |
+| `ensemble_op` | 16.35 / 12.39 / 7.83 | 2.09 | 7.31 / 6.15 / 1.88 | 3.89 | 2.88 / 0.79 | 3.63 | 423,936 / 282,670 |
+
+K22 re-keys the planes when every lane on them falls back and skips their
+replay and solve for groups that hold none of their lanes; it left one
+fresh pivoted factor per lane at the second iterate, 74% of the factor's
+instructions (callgrind, 384 fresh factors of about 45,000 instructions
+each). K23 replaces all but the first with a trial replay on the re-keyed
+structure. The pairs fall because the planes' are counted for their own
+lanes only (`main` counted every lane twice once all fell back). Spreads
+0.06 to 0.28.
+
+### 18.2 Item 4: assembly by existence (DECISIONS A1)
+
+K23 (150ad9e) against A1 (e4fbc26), three rounds, load 2.5 to 2.9.
+
+| Case | assemble before / after | x | wall before / after | x |
+|---|---|---|---|---|
+| `tran_postlayout_thin` | 430.3 / 206.9 | 2.08 | 1,382 / 1,109 | 1.25 |
+| `tran_postlayout_bsim4` | 19.72 / 13.19 | 1.50 | 154.3 / 147.4 | 1.05 |
+| `postlayout_thin_dc` | 6.35 / 4.30 | 1.48 | 56.4 / 58.0 | 0.97 |
+| `tran_prelayout_sweep` | 66.66 / 48.32 | 1.38 | 335.8 / 312.8 | 1.07 |
+| `prelayout_single_large` | 0.847 / 0.794 | 1.07 | 9.91 / 10.07 | 0.98 |
+| `two_time_scales` | 9.62 / 8.97 | 1.07 | 38.5 / 37.8 | 1.02 |
+| `tran_prelayout_single` | 29.19 / 28.09 | 1.04 | 110.3 / 106.1 | 1.04 |
+
+The research argued assemble -50 to -70% and wall -14 to -19% on the thin
+transient: measured -52% and -20%. The rings gain little: on 335 to
+10,003 unknowns a Newton iteration's assembly is a few microseconds and
+the product, the pool run and the region itself are most of it.
+
+### 18.3 Item 5: the pool's wake (DECISIONS A2: measured, reverted)
+
+The microbenchmark (`research/bottlenecks/pool/pool_bench_spin.zig`,
+`logs/pool_bench_spin.tsv`, load 0.8), one run on 2 workers, us, median of 501:
+
+| chunks x work, caller's gap between runs | no spin | spin of 22 us |
+|---|---|---|
+| 2 x 0, gap 0 to 15 us | 22.6 to 24.2 | 0.93 |
+| 2 x 0, gap 150 us | 24.7 | 12.4 |
+| 16 x 1.5 us, gap 0 to 15 us | 34.6 to 35.0 (one worker: 23.5) | 12.9 |
+
+On the bench, 2 workers against one (A1's binary, five rounds, load 1.0 to
+1.3): `tran_prelayout_sweep` 0.90x (the research's 0.54x is gone with
+items 3 and 4), `prelayout_single_large` 0.84x, `ensemble_op` 1.25x,
+`tran_prelayout_bsim4_sweep` 1.34x. The spin then gave 1.03 to 1.11x on
+those, but on the merged branch, interleaved three ways (`main`, this
+branch without and with the spin, three rounds, load 0.9 to 2.2), it gave
+0.84 to 0.97x on five of seven cases and `evaluate` 0.43 to 0.77x; a 2 us
+spin gave 0.99 to 1.19x inside the spreads; chunks of 16,384 elements in
+place of 4,096 gave 0.99 to 1.05x. None is kept.
+
+### 18.4 Item 11: one pattern build per topology (DECISIONS A3)
+
+The merged branch (80da831) against A3 (05449f6), four rounds, load 1.0 to
+1.4. Symbolic is once per session.
+
+| Case | slots | symbolic before / after | x | wall x |
+|---|---|---|---|---|
+| `prelayout_single_large` | 40,007 | 4.985 / 4.341 | 1.15 | 1.08 |
+| `prelayout_bsim4_large` | 25,008 | 56.06 / 48.23 | 1.16 | 1.04 |
+| `postlayout_bsim4_dc` | 18,476 | 6.000 / 5.373 | 1.12 | 0.95 (spread 0.36) |
+| `postlayout_thin_dc` | 226,681 | 28.77 / 26.52 | 1.08 | 1.05 |
+| `tran_postlayout_thin` | 226,681 | 30.14 / 28.02 | 1.08 | 1.02 |
+| `postlayout_thick_dc` | 392,709 | 192.4 / 190.9 | 1.01 | 0.99 |
+
+Callgrind on the 10k ring (seven sessions, x86_64_v2 build): the
+technique's part of the symbolic step was 262.8M of its 395M instructions;
+after the single-pass pulls, the counting without instances and the keys
+read once it was 232.7M of 365M (the subset of `G`'s pattern came after
+and was measured on the bench only). The sparse LU's own symbolic step
+(130M, half of it minimum degree) is the rest and is not item 11's.
+
+### 18.5 Before and after: `main` (3943b15) against this branch (1f023be)
+
+Three rounds, load 1.2 to 2.3, all 25 cases. Wall in ms; regions where an
+item moved them.
+
+| Case | wall main | wall perf | x | what moved (main / perf, ms) |
+|---|---|---|---|---|
+| `dc_sweep` | 0.815 | 0.242 | 3.36 | factor 0.354 / 0.069, solve 0.075 / 0.021 |
+| `prelayout_sweep` | 0.814 | 0.248 | 3.28 | factor 0.353 / 0.070, solve 0.074 / 0.021 |
+| `ensemble_op` | 15.84 | 8.25 | 1.92 | factor 7.18 / 2.71, solve 2.81 / 0.94 |
+| `postlayout_bsim4_mesh_dc` | 915.0 | 653.0 | 1.40 | factor 780.6 / 528.7 (pairs 1.67e9 / 0.85e9), solve 37.9 / 16.0 |
+| `prelayout_single_large` | 11.97 | 9.67 | 1.24 | solve 0.820 / 0.449, assemble 1.227 / 0.871, symbolic 4.74 / 4.42 |
+| `tran_postlayout_thin` | 1,288 | 1,092 | 1.18 | assemble 372.8 / 198.2 |
+| `prelayout_single_small` | 0.040 | 0.034 | 1.17 | |
+| `mixed_signal_counter` | 15.60 | 13.84 | 1.13 | |
+| `noise_one_instant` | 0.081 | 0.072 | 1.13 | |
+| `postlayout_thin_dc` | 59.09 | 53.27 | 1.11 | factor 17.10 / 13.88, solve 6.32 / 3.36, assemble 5.85 / 3.49 |
+| `periodic_steady_state` | 13.81 | 12.67 | 1.09 | |
+| `ac_sweep` | 10.43 | 9.98 | 1.05 | assemble 0.567 / 0.453 |
+| `tran_postlayout_bsim4` | 157.0 | 151.3 | 1.04 | assemble 23.6 / 13.7 |
+| `cold_op_deep_chain` | 3.300 | 3.210 | 1.03 | |
+| `tran_prelayout_single` | 107.9 | 105.1 | 1.03 | |
+| the other eight | | | 1.00 to 1.02 | |
+| `prelayout_bsim4_large` | 1,275 | 2,170 | 0.59 (spreads 0.56, 0.44) | evaluate at 2 workers; four more rounds: 2,202 / 1,720, 1.28x (spreads 0.51, 0.58) |
+| `prelayout_bsim4_sweep` | 314.0 | 436.2 | 0.72 (spreads 0.43, 0.42) | the same; four more rounds 1.22x (spreads 0.45, 0.49) |
+
+The single-lane post-layout cases gain from item 3 as well: once their
+one lane falls back, the planes it left no longer replay and solve beside
+its own factor. No item touches the BSIM4 evaluation; its 2-worker time
+follows the second vCPU's other tenant, in either direction.
