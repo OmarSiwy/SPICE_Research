@@ -119,7 +119,7 @@
         // The operating point's continuation ladder, MOS limiting and nodesets, against ngspice and closed forms.
         .{ .name = "continuation", .probed = true, .path = "tests/continuation.zig", .imports = .{ "core", "exec", "probe", "device", "solver", "assembly", "registry", "plan", "techniques", "analyses", "run", "sched", "circuits", "cases", "bottleneck" } },
         // The production models through the mapping file: cards, contract claims, operating points against ngspice.
-        .{ .name = "models", .path = "tests/models.zig", .imports = .{ "core", "exec", "probe", "events", "solver", "device", "kernel", "assembly", "plan", "run" } },
+        .{ .name = "models", .path = "tests/models.zig", .imports = .{ "core", "exec", "probe", "events", "solver", "device", "kernel", "assembly", "plan", "run", "analyses" } },
     },
 
     // Files that must fail to compile. The case passes only when one error

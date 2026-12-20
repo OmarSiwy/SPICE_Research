@@ -4,8 +4,8 @@
 //! the start check of its layout record, its committed state, and operating
 //! points of small BSIM4 and PSP103 circuits against ngspice out.
 //! Cites: docs/DEVICE_INTERFACE.md sections 3, 4 and 6; docs/DECISIONS.md
-//! M1 to M12 and ML1 to ML4; `fixtures/models/generate.py` (the
-//! operating-point oracles).
+//! M1 to M12 and ML1 to ML10; `fixtures/models/generate.py` (the
+//! operating-point oracles) and `fixtures/ngspice_ac.py` (the AC oracle).
 //!
 //! Contents: tests, and the helpers only they use.
 
@@ -16,14 +16,30 @@ const exec = @import("exec");
 const probe = @import("probe");
 const device = @import("device");
 const assembly = @import("assembly");
+const plan = @import("plan");
+const run = @import("run");
+const analyses = @import("analyses");
 const circuits = @import("fixtures/models/circuits.zig");
 const abi = device.abi;
 const Builder = core.circuit.Builder;
 const ground = core.circuit.ground;
 const cards = circuits.cards;
+const ac_fixture: AcFixture = @import("fixtures/ngspice_ac.zon");
+
+/// The shape of `fixtures/ngspice_ac.zon`.
+const AcFixture = struct {
+    version: []const u8,
+    relative: f64,
+    reason: []const u8,
+    operating_volts: f64,
+    points: []const struct { hertz: f64, real: f64, imaginary: f64 },
+};
 
 /// The production models of this build: every tag after the five hand-written ones.
 const production = std.enums.values(device.Kind)[5..];
+
+/// A host with no card: every plan runs on the CPU.
+const machine: plan.machine.Machine = .{ .host = .{ .name = "test host" } };
 
 /// The most columns one entry call of these tests takes.
 const columns_max = 1024;
@@ -493,3 +509,63 @@ test "at a step's end a rejected lane keeps its device state bit for bit, and an
     };
     try testing.expect(stateful >= 1);
 }
+
+test "a BSIM4 common-source amplifier's AC response is ngspice's own BSIM4's within the fixture's tolerance" {
+    // Oracle: ngspice 45.2's own C BSIM4 on the round-4 card, the deck of
+    // `fixtures/ngspice_ac.py`: the output phasor at 26 frequencies from
+    // 1 MHz to 100 GHz, each within the fixture's relative tolerance of
+    // its magnitude, and the operating point under it.
+    const gpa = testing.allocator;
+    const card = try device.prepare(gpa, .bsim4va, cards.bsim4_nch.parameters, &.{ .{ .name = "w", .value = 0.4e-6 }, .{ .name = "l", .value = 0.1e-6 }, .{ .name = "ad", .value = 0.1e-12 }, .{ .name = "as", .value = 0.1e-12 }, .{ .name = "pd", .value = 1.3e-6 }, .{ .name = "ps", .value = 1.3e-6 } });
+    defer gpa.free(card);
+    var circuit = built: {
+        var builder: Builder = try .init(gpa, .{ .nodes = 3, .name_bytes = 8, .voltage_sources = 2, .resistors = 1, .capacitors = 1, .batches = 1 });
+        errdefer builder.deinit();
+        const vdd = builder.node("vdd");
+        const gate = builder.node("g");
+        const out = builder.node("out");
+        builder.voltageSource(vdd, ground, 1.2);
+        builder.voltageSource(gate, ground, 0.8);
+        builder.resistor(vdd, out, 10e3);
+        builder.capacitor(out, ground, 10e-15);
+        const m1 = try device.productionCard(&builder, .bsim4va, card, 1);
+        try m1.instance(&builder, &.{ out, gate, ground, ground }, &.{});
+        break :built try builder.finish();
+    };
+    defer circuit.deinit();
+    var pool: exec.Pool = try .init(gpa, testing.io, 1);
+    defer pool.deinit(gpa);
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    var ledger: probe.Ledger = try .init(gpa, 1, 2);
+    defer ledger.deinit(gpa);
+    const ac = analyses.Module(.ac);
+    const sweep: ac.Params = .{ .source = .from(1), .sweep = .{ .scale = .decade, .points = 5, .start = 1e6, .stop = 1e11 } };
+    const report = try run.run(gpa, arena.allocator(), testing.io, &pool, &ledger, .{
+        .circuit = &circuit,
+        .queries = &.{.{ .analysis = run.tagOf("ac"), .params = 0 }},
+        .parameters = .{ .op = &.{.{}}, .ac = &.{sweep} },
+        .accuracy = circuits.tight,
+        .machine = &machine,
+    });
+    const result = report.results[0];
+    try testing.expectEqual(ac_fixture.points.len, result.npoints);
+    // `out` is the third node made, so the third unknown; each column is a
+    // real and an imaginary part, the frequency first.
+    const out_column = 1 + 2;
+    const stride = 2 * result.varnames.len;
+    var worst: f64 = 0;
+    for (ac_fixture.points, 0..) |point, index| {
+        try testing.expectApproxEqRel(point.hertz, result.data[index * stride], 1e-12);
+        const real = result.data[index * stride + 2 * out_column];
+        const imaginary = result.data[index * stride + 2 * out_column + 1];
+        const magnitude = std.math.hypot(point.real, point.imaginary);
+        worst = @max(worst, std.math.hypot(real - point.real, imaginary - point.imaginary) / magnitude);
+    }
+    try testing.expect(worst <= ac_fixture.relative);
+    // The point under the sweep, within the Newton tolerance of `tight`
+    // (a relative 1e-10 of the output's 0.87 V).
+    const point = try circuits.operatingPoint(gpa, arena.allocator(), &circuit, circuits.tight, &pool);
+    try testing.expectApproxEqAbs(ac_fixture.operating_volts, circuits.voltageOf(point, "out"), 1e-10);
+}
+

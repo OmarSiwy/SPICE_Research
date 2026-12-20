@@ -21,7 +21,7 @@ python3 tools/check_style.py src tests bench tools build build.zig || exit 1
 The release tier, before a release (docs/TESTING.md):
 
 ```sh
-python3 -m ziglang build test -Dmodel-link=inline     || exit 1
+python3 -m ziglang build test-release -Drelease       || exit 1
 python3 -m ziglang build bench -Drelease              || exit 1
 python3 -I tools/model_cache.py                       || exit 1
 ```

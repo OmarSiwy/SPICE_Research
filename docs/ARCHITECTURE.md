@@ -482,7 +482,8 @@ models (`tools/model_cache.py` checks it). A release build (`-Drelease`:
 ReleaseFast, `-Dmodel-link=inline`) compiles `src/vera/` and the generated
 devices inside each artifact instead; the core's code is the same, its
 externals resolved in the one compilation. `tests/model_link.zig` holds the
-two to the same bits.
+two to the same bits, under its own step, `zig build test-release`, so
+`zig build test` compiles no production model at all.
 
 ## 10. Seams and their rungs
 

@@ -6,7 +6,8 @@
 //! build compiles those sources inside the core in place of linking the
 //! library, so this is the oracle that the two link paths give the same
 //! numbers (docs/DECISIONS.md ML3). Nothing here imports the core: a core
-//! change does not rebuild it.
+//! change does not rebuild it. It runs under `zig build test-release`
+//! only, since the copy compiles the model a second time.
 //! Cites: docs/DECISIONS.md ML1 and ML3; `vera_abi`.
 //!
 //! Contents: tests, and the helpers only they use.
@@ -111,6 +112,9 @@ test "the library and the copy compiled here declare the same layout" {
         try testing.expectEqual(x.row, y.row);
         try testing.expectEqual(x.return_row, y.return_row);
     }
+    for (a.field_names[0..a.field_count], b.field_names[0..b.field_count]) |x, y| {
+        try testing.expectEqualStrings(std.mem.span(x), std.mem.span(y));
+    }
 }
 
 test "the library and the copy compiled here prepare the same card and collapse it the same way" {
@@ -130,9 +134,9 @@ test "the library and the copy compiled here prepare the same card and collapse 
 }
 
 test "every chunk entry of the library gives the bits of the copy compiled here" {
-    // Oracle: the copy compiled in this test at the test's own mode (Debug
-    // in a plain `zig build test`, ReleaseFast with -Doptimize=ReleaseFast,
-    // the release build's own mode), on 64 seeded biases per entry. Neither
+    // Oracle: the copy compiled in this test at the build's mode
+    // (ReleaseFast under -Drelease, the release build's own mode; Debug
+    // without), on 64 seeded biases per entry. Neither
     // side changes the float mode, so the same source gives the same bits.
     const gpa = testing.allocator;
     const record = library.layout;

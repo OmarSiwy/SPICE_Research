@@ -1798,10 +1798,13 @@ arithmetic, `kernel.limit.Shift`'s written over the record's outputs
 **ML3. The two paths give the same bits, and nothing changes the float mode.**
 `tests/model_link.zig`, one root per model of the default set: the
 library's entries against a second copy of the same sources compiled in
-the test (symbols under the prefix `inline_`) at the test's own mode,
-Debug in `zig build test` and ReleaseFast under `-Doptimize=ReleaseFast`,
-which is the release build's mode: the layout records, the prepared card,
-the collapse, and every chunk entry on 64 seeded biases, bit for bit. Seen
+the test (symbols under the prefix `inline_`) at the build's mode,
+ReleaseFast under `zig build test-release -Drelease`, which is the release
+build's mode (Debug without `-Drelease`): the layout records with the
+instance fields' names, the prepared card, the collapse, and every chunk
+entry on 64 seeded biases, bit for bit. The copy compiles each model a
+second time, so the check is its own step of the release tier and never
+part of `zig build test`, which compiles no production model. Seen
 red: a factor of one ulp applied only where the library's mode is
 ReleaseFast failed it on every model. Neither `src/vera/` nor a generated
 device calls `@setFloatMode`, and Zig's ReleaseFast neither reassociates
@@ -1812,9 +1815,10 @@ because both compile for the build's target. Setting `.optimized` in the
 library's chunk loop alone moved no bit, because a float mode is per scope
 and the arithmetic sits in VerA's family functions; that run proves
 nothing and is recorded only so nobody reads it as proof. The release tier
-runs the whole suite on the inline path, `zig build test
--Dmodel-link=inline`, and builds the release executable, `zig build bench
--Drelease`.
+also builds the release executable and runs every case on it, `zig build
+bench -Drelease`; the whole suite on the inline path, `zig build test
+-Dmodel-link=inline`, still builds, but compiles every model into each of
+its roots, and is not a gate.
 
 **ML4. GPU images of the model set: the seam, not built (plan phase 6).**
 The same model set will be compiled once to PTX and SASS per card. The
@@ -1892,4 +1896,26 @@ one query more (it corrupted the ledger in a ReleaseFast run); the merge
 of `main` brought a ledger sized for prerequisites, and the bench's other
 transients start from a kicked state the same way. docs/BENCH.md section
 14 has the report.
+
+**ML10. Production models in the small-signal analyses (the merge of `main`).**
+The small-signal module dispatched on `device.Device(kind)` for every
+model; a production model has no such namespace (ML1), so its noise
+sources and its parameters' names now come from the layout record, which
+gained the instance fields' names (`abi.Layout.field_names`), and a
+production model's densities come from its library's `noise` entry, one
+call per instance and operating point (this runs once per analysis, not
+per iteration), at its default state; a card field of a production model
+is named by its word (`<model>.<batch>.word<k>`: the card is VerA's
+prepared `Model`, not named parameters). So AC, noise and sensitivity
+run with production models; `operating_point.zig`'s re-seed reads the
+record as `op`'s did. What the generators are (request 34): the record
+lists each model's white generators by name and rows (M10): `bsim4va`
+16 (channel thermal, five shot, the gate, drain, source and body
+resistances; its flicker generator left out), `psp103` 14, `mos1` 3,
+`diode` 2. A generator on a resistance the card collapses enters and
+leaves the same row and adds nothing; a correlated or flicker term reads
+NaN, so a noise analysis over such a model reports NaN until V18. The
+AC fixture: `tests/fixtures/ngspice_ac.py` runs a BSIM4 common-source
+amplifier on ngspice 45.2's own BSIM4, 26 frequencies from 1 MHz to
+100 GHz; ACFILL
 

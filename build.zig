@@ -26,7 +26,8 @@
 //! compiles nothing per model (docs/DECISIONS.md ML1).
 //!
 //! Contents:
-//! - `pub fn build(b: *std.Build) void`: steps `install`, `test`, `check`, `bench`;
+//! - `pub fn build(b: *std.Build) void`: steps `install`, `test`, `check`,
+//!   `test-release`, `bench`;
 //!   options `-Dprobe`, `-Dcase`, `-Dmodels`, `-Drelease`, `-Dmodel-link`,
 //!   `-Dcuda-arch`, `-Dhip-arch`.
 
@@ -178,12 +179,16 @@ pub fn build(b: *std.Build) void {
     const link = b.option(production_models.Link, "model-link", "Production models from the model library or inline (default: inline for -Drelease, library otherwise)") orelse
         if (release) production_models.Link.@"inline" else .library;
     const target = b.standardTargetOptions(.{});
-    const optimize = b.standardOptimizeOption(.{});
-    if (release and optimize != .fast) std.debug.panic("-Drelease builds ReleaseFast; drop -Doptimize={t}", .{optimize});
+    // With `-Drelease` the mode is not asked, so `-Doptimize` beside it is
+    // refused as an unused option.
+    const optimize: std.lang.Optimize = if (release) .fast else b.standardOptimizeOption(.{});
     const steps: Steps = .{
         .check = b.step("check", "Type-check every test root without emitting or running it"),
         .tests = b.step("test", "Run every unit test, suite, compile-fail case and codegen check"),
     };
+    // The release tier's bitwise check compiles every production model a
+    // second time, so it is a step of its own, never part of `test`.
+    const test_release = b.step("test-release", "Compare each production model's library with a copy compiled at this mode (run with -Drelease)");
 
     const kernels = addKernelImages(b, target, optimize, cuda_arch, hip_arch);
     const production = production_models.add(b, target, models, link);
@@ -201,7 +206,7 @@ pub fn build(b: *std.Build) void {
         steps.addTestRoot(b, name, flipped.create(name, spec.path.?, spec.imports, spec.link_libc));
     };
     for (graph.compile_fail) |spec| addCompileFailCase(&own, steps, spec);
-    addModelLink(b, steps, production, target, optimize);
+    addModelLink(b, test_release, production, target, optimize);
 
     addAssertCases(b, steps, target);
     addCodegenProbe(b, steps, kernels);
@@ -381,7 +386,7 @@ fn abiModule(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.lang
 /// copy of the same sources compiled at `optimize` in the test's own
 /// compilation (prefix `inline_`), compared bit for bit
 /// (docs/DECISIONS.md ML3).
-fn addModelLink(b: *std.Build, steps: Steps, production: production_models.Production, target: std.Build.ResolvedTarget, optimize: std.lang.Optimize) void {
+fn addModelLink(b: *std.Build, step: *std.Build.Step, production: production_models.Production, target: std.Build.ResolvedTarget, optimize: std.lang.Optimize) void {
     for (production.models, 0..) |model, index| {
         for (production_models.default_choice) |name| {
             if (std.mem.eql(u8, name, model.name)) break;
@@ -400,7 +405,7 @@ fn addModelLink(b: *std.Build, steps: Steps, production: production_models.Produ
             },
         });
         root.linkLibrary(production.library);
-        steps.addTestRoot(b, b.fmt("{s}_{s}", .{ graph.model_link.name, model.name }), root);
+        step.dependOn(&b.addRunArtifact(b.addTest(.{ .name = b.fmt("{s}_{s}", .{ graph.model_link.name, model.name }), .root_module = root })).step);
     }
 }
 
