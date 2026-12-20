@@ -54,6 +54,12 @@ Gate on the exit code, never on a piped tail.
 | A plan's choice runs without the body it names | the rule that nothing is a silent fallback: each pinned item refuses its batch and its rows publish NaN | `tests/spine.zig` | merge |
 | A user's accuracy option out of range reaches a solver | `core.accuracy.invalidOption` | `tests/spine.zig` | merge |
 | A lane's first factor on trial is not its own | the lane factored alone, bitwise; a hand-worked lane whose trial fails | `src/solver/linear/sparse_lu/root.zig` | merge |
+| A wrong ordering, or wrong counts under it | a dense bitset elimination of the ordered matrix (nnz(L+U), F, depth, widest front, supernodes) under both orderings on the bench's SRAM arrays, its ring and one real sky130 block's pattern; the elimination game (`tests/fixtures/fill_pairs.py`) on a 16 by 16 grid; nested dissection's growth from 64 to 128 against minimum degree's and the grid's `k^3`, its depth under half minimum degree's | `tests/orderings.zig`, `src/solver/linear/sparse_lu/nested_dissection/root.zig`, `symbolic.zig` | merge |
+| A supernodal factor or solve that is not the column walk | the column walk (`refactorLanes`, `solveLanes`), bitwise, real and complex, on random MNA systems and grids, at widths 1, 2, 4 and 8 | `src/solver/linear/sparse_lu/root.zig` | merge |
+| A solve form off replay, a wide form off its narrow one, a shared factor off its copies | replay within 2^-30 relative (diagonally dominant matrices, real and complex, both orderings); the width-1 instantiation, bitwise; the factor copied into every lane, bitwise; each partitioned-inverse factor adds no entry (a boolean closure) and one step more would; every block gathers only from lower levels | `src/solver/linear/sparse_lu/solve_forms.zig` | merge |
+| A single-precision factor wrong, or a preconditioner admitted past its format | the double factor through the same path within 2^-12; the width-1 single factor, bitwise; the condition test at both sides of `1 / epsilon` | `src/solver/linear/sparse_lu/solve_forms.zig`, `src/solver/linear/cache.zig` | merge |
+| A factor refreshed when its key stands, or kept when it moved | keys counted by hand per lane (one ulp and the sign of zero included); a device-free transient whose factors equal its restamps and stay under half its iterations, and one with a device that factors every iteration | `src/solver/linear/cache.zig`, `tests/transient.zig` | merge |
+| The planner's ordering or solve form against its rule | tables by hand: the ordering by the counts on the objective that binds (pairs on the host, depth on a card); the solve form by thickness and the right-hand sides one factor serves, against host rows | `tests/placement/cases.zig` | merge |
 | A lane leaks into its neighbour | each lane bitwise equal to its run alone | `tests/kernels.zig`, `tests/assembly.zig`, `tests/spine.zig`, `tests/continuation.zig` (lanes on different rungs), `tests/transient.zig` (lanes on their own grids), `src/solver/integrate/companion.zig`, `src/solver/integrate/clock.zig`, `src/solver/linear/sparse_lu/root.zig`, `src/kernel/limit.zig` | merge |
 | Thread nondeterminism | one worker and N workers give the same bytes | `tests/kernels.zig`, `tests/assembly.zig`, `tests/schedule.zig`, `tests/spine.zig`, `tests/continuation.zig`, `tests/transient.zig`, `tests/probe_counts.zig`, `src/exec/pool.zig` | merge |
 | The bench's counts move with workers or repeats | the first run on one worker; with the probe out, every count zero (a transient sweep among the cases, so `step_control` and `commit_snapshot` are counted) | `tests/bench.zig`, run with the probe in and out by one `zig build test`; every bench run | merge |
@@ -147,8 +153,13 @@ landed and its check moved beside it), and nested dissection
 replaced by the natural order was refused by its fill test. The checks of
 B5 and S4 have not been run against any body.
 
-Registered items without a row: B4 (item 4) is built, its estimator tested
-against plain Monte Carlo; running its first level on a shared nominal
+Registered items without a row: nested dissection (item 1) is built, its
+check closed and moved beside the body
+(`src/solver/linear/sparse_lu/nested_dissection/root.zig`: at most half the
+natural order's pairs on a 32 by 32 grid, growth against minimum degree's
+and the grid's asymptotic); `exact_product_front` was seen failing with its
+stub's error only, no body was run against it. B4 (item 4) is built, its
+estimator tested against plain Monte Carlo; running its first level on a shared nominal
 factor is the operating-point analysis's to build (docs/REQUESTS.md,
 request 19). The host-ceiling gate (item 9) is a rule of `plan.place`,
 tested in `tests/placement/`.

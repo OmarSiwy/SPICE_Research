@@ -959,3 +959,137 @@ sweep gains most. The transient items count `accept` too (the stateful
 BSIM4 commits at every accepted step, ML7): 831 evaluations per
 transistor for 598 Newton iterations. ngspice's own rate on this host is
 not measured (request 18).
+
+## 15. Depth: nested dissection, supernodes, solve forms, the factor cache
+
+Same host, 2026-12-20, `zig build bench -Dprobe` on `main` (6701411,
+before) three times and on `depth` (after) twice, alternating, in this
+worktree, while other builders held up to one core (load average about
+2). Each figure is the best run's median, in ms. `calls,pairs` are the
+factor region's calls and items. The AC sweep, whose report interleaves
+with the TSV, is read from the text: factor 7.09 before and 6.55 after,
+solve 2.66 and 2.39, wall 11.4 and 10.3.
+
+```
+case                            wall b    wall a     x |  factor b  factor a     x      calls,pairs b      calls,pairs a |  solve b  solve a     x |   symb b   symb a
+cold_op_deep_chain               3.619     3.707  0.98 |     0.788     0.799  0.99              298,0              298,0 |    0.517    0.526  0.98 |    0.064    0.065
+dc_sweep                         0.481     0.577  0.83 |     0.233     0.321  0.73            5,26542            5,26496 |    0.068    0.071  0.96 |    0.014    0.017
+ensemble_op                     14.829    16.264  0.91 |     6.532     8.289  0.79           5,423982           5,423936 |    2.872    2.841  1.01 |    0.029    0.025
+mixed_signal_counter             0.066     0.063  1.03 |     0.012     0.010  1.14            19,1520            19,1444 |    0.004    0.004  0.93 |    0.015    0.015
+noise_one_instant                0.068     0.073  0.94 |     0.029     0.032  0.90             7,1343             7,1307 |    0.006    0.006  0.93 |    0.008    0.008
+periodic_steady_state            0.022     0.022  0.98 |     0.004     0.004  1.09              5,180              5,162 |    0.001    0.001  0.89 |    0.007    0.007
+postlayout_bsim4_dc            248.431   265.748  0.93 |    13.291    13.801  0.96        146,1613766        146,1602788 |    9.348    9.611  0.97 |    5.513    5.665
+postlayout_thick_dc           1361.553   657.711  2.07 |  1145.408   415.384  2.76       6,1030087114        6,882931812 |   34.860   32.328  1.08 |  144.007  165.724
+postlayout_thin_dc              63.191    54.173  1.17 |    26.545    15.945  1.66          5,1666844          5,1486838 |    5.528    5.730  0.96 |   19.479   20.078
+prelayout_bsim4_large         2113.540  2030.631  1.04 |    17.493    18.994  0.92        170,1709658        170,1699660 |   10.199   10.624  0.96 |   43.833   49.784
+prelayout_bsim4_small            6.998     7.110  0.98 |     0.089     0.090  0.99            61,6014            61,5917 |    0.042    0.045  0.92 |    0.268    0.287
+prelayout_bsim4_sweep          537.173   552.108  0.97 |     2.315     2.479  0.93          61,378785          61,378688 |    0.768    0.770  1.00 |    0.375    0.356
+prelayout_single_large          10.625    10.498  1.01 |     2.587     2.421  1.07           5,200000           5,180000 |    0.744    0.775  0.96 |    4.274    4.344
+prelayout_single_small           0.040     0.039  1.01 |     0.009     0.008  1.07              5,460              5,414 |    0.002    0.002  0.90 |    0.013    0.015
+prelayout_sweep                  0.511     0.596  0.86 |     0.246     0.326  0.75            5,26542            5,26496 |    0.071    0.072  0.98 |    0.016    0.015
+tran_postlayout_bsim4          154.815   154.442  1.00 |     8.058     8.163  0.99        475,1036252        475,1034075 |    5.896    5.912  1.00 |    1.048    1.055
+tran_postlayout_thin          1495.552  1128.758  1.32 |   589.238   294.307  2.00       214,38701290       214,38521284 |  141.352  145.812  0.97 |   21.270   20.964
+tran_prelayout_bsim4_single    788.540   818.093  0.96 |     5.894     6.100  0.97         598,597802         598,596804 |    3.580    3.813  0.94 |    3.870    3.937
+tran_prelayout_bsim4_sweep     601.296   594.953  1.01 |     1.695     1.673  1.01         656,493359         656,493312 |    0.981    1.007  0.97 |    0.182    0.195
+tran_prelayout_single          116.537   119.870  0.97 |    21.998    23.910  0.92       4127,2740992       4127,2740328 |   10.801   11.044  0.98 |    0.173    0.184
+tran_prelayout_sweep           296.962   295.154  1.01 |    38.895    43.421  0.90      5805,17089966      5805,17089920 |   22.642   24.671  0.92 |    0.033    0.034
+two_time_scales                 41.162    41.517  0.99 |     8.526     8.772  0.97       4117,1651318       4117,1650917 |    3.697    3.668  1.01 |    0.071    0.075
+```
+
+Where `factor` binds the depth work pays: the thick DC case 2.76x in
+`factor` and 2.07x in wall (its batch's first factor now replays on trial
+on the symbolic step's own order, K13, instead of pivoting 147M pairs
+afresh, and the replay runs by supernode runs, K12), the thin DC case 1.66x
+and the thin transient 2.00x in `factor` (the column walk in step order,
+not level order, K12; nested dissection is built there only when the
+session refactors many times on a thick block). Where it does not: DC
+sweeps and the ensemble, whose 64 or 1,024 lanes all fall back to fresh
+factors after the first iterate (as on `main`), pay the sorted columns of
+each fresh factor (0.73 to 0.79x of `factor`, under 2 ms; K21). The rest
+moves within the host's noise.
+
+The thin transient after:
+
+```
+tran_postlayout_thin  (Post-layout, single run; stages=6667 segments=10)
+  runnable; queries 1, failed 0, Newton iterations at most 214; unknowns 73339; linear sparse_lu (the features do not admit the alternative), width w4, workers 2
+  wall 1296.712 ms, median of 5, spread 13.5% (1194.866 to 1370.241 ms)
+  region            share     calls          items      ns/item    median ms  spread   rate ns/item  distance  estimate ms  actual/est
+  assemble          29.4%       321      111287490        3.425     381.1780   13.9%              -         -            -           -
+  factor            24.4%       214       38521284        8.206     316.1220   13.3%          0.400    20.52x      21.6007       14.63
+  solve             11.9%       214            214   722831.977     154.6860    8.7%              -     3.87x      40.0020        3.87
+  step_control      10.5%       321            321   425392.495     136.5510   18.9%              -         -            -           -
+  commit_snapshot   10.4%       107      502225472        0.268     134.6413    9.8%              -         -            -           -
+  evaluate           3.2%       431        2873477       14.397      41.3685   84.1%              -         -            -           -
+  converge           3.1%       214            214   190209.921      40.7049   16.8%              -         -            -           -
+  output             2.9%       110       64539184        0.582      37.5736   57.4%              -         -            -           -
+  symbolic           2.1%         1         226681      121.369      27.5120   22.6%              -         -            -           -
+  stamp_linear       0.3%       108        2260251        1.736       3.9247   32.7%              -         -            -           -
+  schedule           0.0%         2              2   128579.500       0.2572   35.4%              -         -            -           -
+  plan               0.0%         1              1     5898.000       0.0059   33.4%              -         -            -           -
+  unattributed       1.7%                                            22.1864
+  weakest   assemble: 29.4% of wall, no ceiling to compare against: measure its rate | expected stamp_linear: differs
+```
+
+### 15.1 The orderings on the bench's structures
+
+Counts of the symbolic step (one thread; `tests/orderings.zig` checks the
+same counts against a dense elimination on smaller copies):
+
+| Structure | Order | n | F (pairs) | nnz(L+U) | depth | supernodes, widest |
+|---|---|---|---|---|---|---|
+| thick SRAM 64 by 192 | minimum degree | 73,731 | 147,155,302 | 3,211,680 | 1,691 | 66,833, 89 |
+| thick SRAM 64 by 192 | nested dissection | 73,731 | 186,221,670 | 3,713,196 | 615 | 64,279, 105 |
+| SRAM 32 by 48 | minimum degree | 9,219 | 4,751,639 | 263,751 | 395 | 8,363, 27 |
+| SRAM 32 by 48 | nested dissection | 9,219 | 7,507,673 | 322,910 | 214 | 8,004, 55 |
+| thin ring 6,667 by 10 | minimum degree | 73,339 | 180,006 | 333,350 | 36,671 | 73,337 |
+| thin ring 6,667 by 10 | nested dissection | 73,339 | 158,419 | 307,834 | 133 | 66,893 |
+
+Nested dissection trades fill for depth on the thick array (1.27x the
+pairs, 0.36x the depth) and wins both on the thin ring. Its symbolic step
+costs about 520 ms on the thick array against 170 ms for minimum degree,
+which is why the spine builds it only where many refactors repay it (K14).
+
+### 15.2 The solve forms on this CPU
+
+One thread, one factor shared by R right-hand sides at full lane width
+(`solve_forms.zig`'s bodies; a scratch timing, best of 3 to 20). Levels
+are the inverted-block schedule's per sweep; factors are the partitioned
+inverse's for L and U; "inversion" is each form's preparation after a
+factor, one lane.
+
+| Structure | blocks (widest) | levels fw / bw | block entries over L+U | factors L / U | inversion: blocks, products (ms) | refactor (ms) |
+|---|---|---|---|---|---|---|
+| thick, minimum degree | 51,319 (64) | 301 / 302 | 1.07x | 12,868 / 9,909 | 3.53, 17.88 | 64.7 |
+| thick, nested dissection | 29,533 (64) | 203 / 207 | 1.09x | 32,520 / 26,069 | 5.05, 20.04 | 87.6 |
+| SRAM 32 by 48, minimum degree | 6,343 (28) | 120 / 120 | 1.08x | 1,725 / 1,279 | 0.24, 0.71 | 2.52 |
+| thin ring, minimum degree | 23,336 (5) | 23,334 / 23,336 | 1.94x | 36,669 / 36,670 | 1.44, 0.94 | 1.10 |
+| thin ring, nested dissection | 20,379 (6) | 35 / 43 | 1.88x | 59,448 / 70,463 | 1.42, 1.06 | 1.18 |
+
+Solve time against replay (replay's time over the form's, without the inversion):
+
+| Structure | R = 1 | 4 | 16 | 64 |
+|---|---|---|---|---|
+| thick, minimum degree: blocks, products | 0.46, 0.63 | 0.60, 0.71 | 0.66, 0.84 | 0.89, 1.02 |
+| thick, nested dissection: blocks, products | 0.35, 0.54 | 0.44, 0.64 | 0.59, 0.84 | 0.63, 0.99 |
+| SRAM 32 by 48, nested dissection: blocks, products | 0.57, 0.81 | 0.64, 0.84 | 0.86, 0.93 | 1.03, 1.01 |
+| thin ring, minimum degree: blocks, products | 0.82, 1.01 | 1.03, 1.18 | 1.23, 1.17 | 1.09, 1.09 |
+| thin ring, nested dissection: blocks, products | 0.47, 1.11 | 0.51, 1.12 | 0.80, 1.24 | 0.77, 1.23 |
+
+With the inversion paid once per factor, only inverse products on the thin
+ring under nested dissection beat replay, from 64 right-hand sides (14.05
+ms against 11.47 + 1.06, 1.12x; at 16, 0.92x): the one host row of
+`src/bench/machine.zon`. Their gain is the reciprocal multiply in place of
+the backward sweep's division, not their depth (K17). Replay with one
+shared factor ran 47 ms for 64 right-hand sides on the thick array (0.73 ms
+each against 3.75 ms alone); the same factor copied into 64 lanes ran 485
+ms: sharing pays 10x there, 15x under nested dissection, 7 to 13x on the
+SRAM of 32 by 48 and the thin ring.
+
+### 15.3 The column walk, the runs and the order of the walk
+
+Refactor of one lane, one thread, ns per pair: the thick array 0.662 by
+columns and 0.434 by runs (1.52x; 1.08x at four lanes); the SRAM of 32 by
+48 at four lanes 0.259 and 0.254; 16 by 24 at four lanes 0.313 and 0.349;
+the 333-stage ring 5.14 and 5.96. The column walk in step order against
+level order on the thin ring of 73k unknowns: 0.7 ms against 2.3 ms.
