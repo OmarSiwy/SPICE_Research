@@ -83,6 +83,7 @@ unknowns, the smallest real design of brief 2.5, each a few seconds a run.
 | `tran_prelayout_bsim4_single` | Pre-layout, single circuit | chain of 500 BSIM4 inverters under the transient fixture's pulse train, 2 ns, from the input-low state (`cmosLow`) | 504 | evaluate | runnable (section 14) |
 | `tran_prelayout_bsim4_sweep` | Pre-layout sweeps | the 25-stage BSIM4 chain in transient at 16 supply values, 1.0 to 1.2 V, one lane batch | 29 x 16 lanes | evaluate | runnable (section 14) |
 | `tran_postlayout_bsim4` | Post-layout, single run | chain of 100 BSIM4 inverters, every wire after the first an RC ladder of 10 segments, in transient, 2 ns | 1,094 | stamp_linear | runnable (section 14) |
+| `postlayout_bsim4_mesh_dc` | Post-layout, single run | 24 rows of 24 BSIM4 inverters on two RC supply meshes, RC wires coupled row to row (`cmosGrid`) | 3,940 | evaluate (the factor binds here) | runnable; N2's kill test (section 16) |
 
 Every circuit but the seven `bsim4` cases uses the five hand-written models
 and the builder's linear elements only: RT is a gate's load (20 kOhm), SQL
