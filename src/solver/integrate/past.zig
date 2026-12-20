@@ -22,6 +22,7 @@
 //!     - `pub fn accept(past: *Past, lanes: []const bool) void`
 //!     - `pub fn stage(past: *Past, lanes: []const bool) void`
 //!     - `pub fn discard(past: *const Past, lanes: []const bool, into: []f64) void`
+//!     - `pub fn predict(past: *const Past, factors: []const f64, stages: []const u8, lanes: []const bool, into: []f64) void`
 //!     - `pub fn replace(past: *Past, lane: usize, values: []const f64, rates: []const f64) void`
 
 const std = @import("std");
@@ -124,6 +125,25 @@ pub const Past = struct {
         moveLanes(into[0..past.at[1].len], past.at[1], lanes);
     }
 
+    /// Writes the first iterate of every lane flagged in `lanes` into
+    /// `into` (which may be longer: an iterate with its ground entry),
+    /// ngspice's MODEINITPRED: the point the attempt starts from plus
+    /// `factors[lane]` times its difference from the point before. A lane
+    /// at stage 0 starts from its accepted point, the one before it behind;
+    /// a lane at B5's second stage (`stages[lane] == 1`) starts from its
+    /// stage point, the accepted point behind. Asserts one entry per lane.
+    pub fn predict(past: *const Past, factors: []const f64, stages: []const u8, lanes: []const bool, into: []f64) void {
+        assert(factors.len == past.lane_count and stages.len == past.lane_count);
+        assert(lanes.len == past.lane_count and into.len >= past.at[1].len);
+        for (0..past.at[1].len) |at| {
+            const lane = at % past.lane_count;
+            if (!lanes[lane]) continue;
+            const from = if (stages[lane] == 0) past.at[1][at] else past.stage_point[0][at];
+            const behind = if (stages[lane] == 0) past.at[2][at] else past.at[1][at];
+            into[at] = from + factors[lane] * (from - behind);
+        }
+    }
+
     /// Makes lane `lane`'s new point and its rate those of `values` and
     /// `rates` (every lane's planes; the lane's entries are read): an event
     /// that cuts a step moves its end. Asserts planes as long as the past's.
@@ -175,4 +195,20 @@ test "accepting shifts only the flagged lanes; a discard gives a lane its accept
     var iterate = [5]f64{ 7, 7, 7, 7, 0 };
     past.discard(&.{ false, true }, &iterate);
     try testing.expectEqualSlices(f64, &.{ 7, 2, 7, 4, 0 }, &iterate);
+}
+
+test "the first iterate is the line through each flagged lane's own two points; other lanes keep theirs" {
+    // Oracle: the line `from + factor (from - behind)` worked by hand. Two entries, three
+    // lanes: lane 0 at stage 0 from its accepted point 3 (behind 1) by 0.5 gives 4 and from
+    // 30 (behind 10) gives 40; lane 1 at stage 1 from its stage point 6 (behind its accepted
+    // point 4) by 2 gives 10 and from 60 (behind 40) gives 100; lane 2 is not flagged.
+    const gpa = testing.allocator;
+    var past: Past = try .init(gpa, 2, 3);
+    defer past.deinit(gpa);
+    @memcpy(past.at[1], &[_]f64{ 3, 4, 5, 30, 40, 50 });
+    @memcpy(past.at[2], &[_]f64{ 1, 0, 0, 10, 0, 0 });
+    @memcpy(past.stage_point[0], &[_]f64{ 0, 6, 0, 0, 60, 0 });
+    var iterate = [7]f64{ 9, 9, 9, 9, 9, 9, 0 };
+    past.predict(&.{ 0.5, 2, 3 }, &.{ 0, 1, 0 }, &.{ true, true, false }, &iterate);
+    try testing.expectEqualSlices(f64, &.{ 4, 10, 9, 40, 100, 9, 0 }, &iterate);
 }

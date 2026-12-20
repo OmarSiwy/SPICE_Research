@@ -93,11 +93,13 @@
         // The known-gap table: every check expected to fail as its row says, and docs/TESTING.md listing exactly the rows.
         .{ .name = "known_gaps", .path = "tests/known_gaps.zig", .imports = .{ "core", "exec", "probe", "device", "solver", "assembly", "registry", "plan", "techniques", "analyses", "run", "cases", "bottleneck", "documents" } },
         .{ .name = "bench_cases", .probed = true, .path = "tests/bench.zig", .imports = .{ "core", "exec", "probe", "sched", "run", "cases", "bottleneck" } },
-        // The operating point's continuation ladder, MOS limiting and nodesets, against ngspice and closed forms.
-        // The transient: closed forms, the collection's hand-worked run, ngspice decks, lanes and workers.
+        // The transient: closed forms, the collection's hand-worked run, order, charge, breakpoints, lanes and workers.
         .{ .name = "transient", .path = "tests/transient.zig", .imports = .{ "core", "exec", "probe", "device", "solver", "sched", "plan", "analyses", "run" } },
+        // The transient against ngspice 45.2: three decks, each a fixture with its own tolerance.
+        .{ .name = "ngspice_transient", .path = "tests/ngspice_transient.zig", .imports = .{ "core", "exec", "probe", "device", "sched", "plan", "registry", "analyses", "run" } },
         // B5, the step machine, against the incumbent at matched accuracy, its events and its audit.
         .{ .name = "step_machine", .path = "tests/step_machine.zig", .imports = .{ "core", "exec", "probe", "device", "solver", "sched", "plan", "registry", "analyses", "run" } },
+        // The operating point's continuation ladder, MOS limiting and nodesets, against ngspice and closed forms.
         .{ .name = "continuation", .probed = true, .path = "tests/continuation.zig", .imports = .{ "core", "exec", "probe", "device", "solver", "assembly", "registry", "plan", "techniques", "analyses", "run", "sched", "circuits", "cases", "bottleneck" } },
     },
 

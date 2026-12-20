@@ -17,8 +17,9 @@
 //! Cites: ngspice `dctran.c` (the order, the first step, landing on a
 //! breakpoint, the cut after a Newton failure) through the `spice-engine`
 //! skill's NUMERICS.md; build brief 4.7 and decision 6.12; ESpice
-//! `development` `src/analysis/tran/Sim.zig` (`end`) and `trbdf2.zig`
-//! (`step`, `accept`) at a5364cd (docs/PROVENANCE.md).
+//! `development` `src/analysis/tran/Sim.zig` (`end`), `host_ops.zig`
+//! (`attempt`, the first iterate's factor) and `trbdf2.zig` (`step`,
+//! `accept`) at a5364cd (docs/PROVENANCE.md).
 //!
 //! Contents:
 //! - `pub const Status = enum(u8)`: where a lane stands.
@@ -90,6 +91,10 @@ pub const Weights = struct {
     slope: []f64,
     /// On the stage point of the step (B5's second stage).
     stage: []f64,
+    /// The first iterate's factor, ngspice's MODEINITPRED `xfact`: the
+    /// first iterate is the point the attempt starts from plus this times
+    /// its difference from the point before (`Past.predict`).
+    predict: []f64,
 };
 
 /// What one lane's attempt ended with.
@@ -246,6 +251,10 @@ pub const Clock = struct {
     /// at, and writes the attempt's weights: backward Euler at order 1,
     /// else the lane's method, from the attempt's step and the last step
     /// taken; on B5's grid, its stage's (`step_machine.stageWeights`).
+    /// Writes the first iterate's factor too: the attempt's step over the
+    /// last step taken (on B5's grid, the first stage's), the second
+    /// stage's over the first's for B5's second stage, 0 before the first
+    /// accepted step (ESpice `host_ops.zig` and `trbdf2.zig`).
     /// Asserts that every running lane is short of its end.
     pub fn propose(clock: *Clock, weights: Weights) void {
         for (clock.lanes, 0..) |lane, index| {
@@ -274,14 +283,19 @@ pub const Clock = struct {
                     const method: coefficients.Method = if (clock.order[index] == 1) .backward_euler else lane.method;
                     w = coefficients.weights(method, step, clock.taken[0][index]);
                     clock.at[index] = clock.target[index];
+                    weights.predict[index] = step / clock.taken[0][index];
                 },
                 .tr_bdf2 => {
                     const stage = step_machine.stageWeights(clock.stage[index], step, clock.accepted[index] == 0);
                     w = stage.weights;
                     on_stage = stage.on_stage;
                     clock.at[index] = if (clock.stage[index] == 0) now + step_machine.gamma * step else clock.target[index];
+                    const gamma = step_machine.gamma;
+                    weights.predict[index] = if (clock.stage[index] == 0) gamma * step / clock.taken[0][index] else (1 - gamma) / gamma;
                 },
             }
+            // Before the first accepted step the point before is the start itself.
+            if (clock.accepted[index] == 0 and clock.stage[index] == 0) weights.predict[index] = 0;
             weights.current[index] = w.current;
             weights.previous[index] = w.previous;
             weights.before[index] = w.before;
@@ -432,8 +446,8 @@ test "a lane lands on each breakpoint exactly, restarts at order 1 a tenth short
     const lane: Lane = .{ .end = 10, .print_step = 1, .grid = .of(2), .kind = .ngspice, .method = .trapezoid };
     var clock: Clock = try .init(gpa, &.{lane}, &.{ 4, 10 }, &.{ 0, 2 });
     defer clock.deinit(gpa);
-    var columns: [5][1]f64 = undefined;
-    const weights: Weights = .{ .current = &columns[0], .previous = &columns[1], .before = &columns[2], .slope = &columns[3], .stage = &columns[4] };
+    var columns: [6][1]f64 = undefined;
+    const weights: Weights = .{ .current = &columns[0], .previous = &columns[1], .before = &columns[2], .slope = &columns[3], .stage = &columns[4], .predict = &columns[5] };
     try testing.expectApproxEqRel(@as(f64, 1e-3), clock.proposed[0], 1e-15);
     var landed_at_four = false;
     for (0..200) |_| {
@@ -463,8 +477,8 @@ test "a lane that keeps failing Newton fails under the shortest step; its neighb
     const lane: Lane = .{ .end = 10, .print_step = 1, .grid = .of(2), .kind = .ngspice, .method = .gear2 };
     var clock: Clock = try .init(gpa, &.{ lane, lane }, &.{ 10, 10 }, &.{ 0, 1, 2 });
     defer clock.deinit(gpa);
-    var columns: [5][2]f64 = undefined;
-    const weights: Weights = .{ .current = &columns[0], .previous = &columns[1], .before = &columns[2], .slope = &columns[3], .stage = &columns[4] };
+    var columns: [6][2]f64 = undefined;
+    const weights: Weights = .{ .current = &columns[0], .previous = &columns[1], .before = &columns[2], .slope = &columns[3], .stage = &columns[4], .predict = &columns[5] };
     var attempts: u32 = 0;
     while (clock.status[0] == .running) : (attempts += 1) {
         clock.propose(weights);

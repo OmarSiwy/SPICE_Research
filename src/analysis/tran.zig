@@ -17,7 +17,9 @@
 //! spine, each stage one region: the attempt and its weights
 //! (`step_control`); the companion's step-size plane when a lane's weight
 //! changed, and the sources at the attempt's end (`stamp_linear`); the
-//! attempt's history (`assemble`); Newton (`evaluate`, `assemble`,
+//! attempt's history (`assemble`); the first iterate, ngspice's
+//! MODEINITPRED extrapolation of the last two points, limited against the
+//! last (`step_control`); Newton (`evaluate`, `assemble`,
 //! `factor`, `solve`, `converge`); the new point's charges and its
 //! truncation bound (`step_control`); crossings located (`events`) and
 //! checked (`evaluate`, `assemble`); each lane's verdict (`step_control`);
@@ -251,7 +253,7 @@ fn Batch(comptime T: type) type {
         jacobian_step: []f64,
         stamped: []f64,
         /// The attempt's weights per lane: of `C` and on each plane `Past.reads` gives.
-        weights: [5][]f64,
+        weights: [6][]f64,
         /// Each lane's bound at its order, at order 2, and B5's.
         bounds: [2][]f64,
         /// Where in its step each lane's crossing or audit sample lies.
@@ -304,7 +306,7 @@ fn Batch(comptime T: type) type {
             errdefer gpa.free(self.volts);
             self.jacobian_step = try gpa.alloc(f64, @as(usize, context.system.conductance.pattern.slotCount()) * count);
             errdefer gpa.free(self.jacobian_step);
-            const lane_columns = try gpa.alloc(f64, 11 * @as(usize, count));
+            const lane_columns = try gpa.alloc(f64, 12 * @as(usize, count));
             errdefer gpa.free(lane_columns);
             var columns = lane_columns;
             for (&self.weights) |*column| column.* = take(&columns, count);
@@ -394,7 +396,7 @@ fn Batch(comptime T: type) type {
             gpa.free(self.results);
             gpa.free(self.outcomes);
             gpa.free(self.orders);
-            gpa.free(self.weights[0].ptr[0 .. 11 * self.lane_count]);
+            gpa.free(self.weights[0].ptr[0 .. 12 * self.lane_count]);
             gpa.free(self.jacobian_step);
             gpa.free(self.volts);
             gpa.free(self.x.ptr[0 .. 2 * self.x.len + 7 * self.dx.len]);
@@ -437,7 +439,7 @@ fn Batch(comptime T: type) type {
         fn attempt(self: *Self, gpa: Allocator, context: Context(T)) Allocator.Error!void {
             const site = context.site;
             const count = self.lane_count;
-            const weights: clock.Weights = .{ .current = self.weights[0], .previous = self.weights[1], .before = self.weights[2], .slope = self.weights[3], .stage = self.weights[4] };
+            const weights: clock.Weights = .{ .current = self.weights[0], .previous = self.weights[1], .before = self.weights[2], .slope = self.weights[3], .stage = self.weights[4], .predict = self.weights[5] };
 
             const controlled = probe.begin(site.io);
             self.clock.propose(weights);
@@ -490,7 +492,12 @@ fn Batch(comptime T: type) type {
                 verdict.* = .converged;
                 if (status == .running) self.state.restart(lane, context.accuracy.itl4);
             }
+            // The first iterate, limited against the point it extrapolates from (`step_control`).
+            const predicted = probe.begin(site.io);
             assembly.seedLimits(context.circuit, context.layout, &self.stage, self.x, context.pool);
+            for (self.flags[0], self.clock.status) |*running, status| running.* = status == .running;
+            self.unknowns.predict(self.weights[5], self.clock.stage, self.flags[0], self.x);
+            probe.end(predicted, site.io, site.ledger, site.worker, site.query, .step_control, count);
             const step: T.Companion = .{ .weights = self.weights[0], .jacobian_step = self.jacobian_step, .history = self.history[0] };
             for (0..context.accuracy.itl4) |_| {
                 if (!self.state.running()) break;
