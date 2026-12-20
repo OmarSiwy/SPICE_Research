@@ -207,9 +207,9 @@ of the known-gap table (docs/TESTING.md).
   dead if evaluations fall less than 3 times or the largest component holds
   over half the unknowns after tearing the rails. **Run here** with the
   core on the bench's cold-start cases (docs/BENCH.md section 20): with
-  BSIM4, 6.1 to 18.9 times fewer evaluations (900 against 6,100 on 25
+  BSIM4, 6.1 to 18.9 times fewer evaluations (900 against 6,100 on 50
   stages, 90,000 against 1,700,000 on 5,000, 9,000 against 146,000 on the
-  post-layout case), 2 Newton iterations after the pass against 61 to 170
+  post-layout case; 9 to 10 an instance against the ladder's 61 to 170), 2 Newton iterations after the pass against 61 to 170
   on the ladder, wall time 2.7 to 9.7 times less; the largest component of
   a chain, rails torn, one unknown. On the square-law model it loses where
   plain Newton needs 5 iterations (its evaluations cost about 5 ns).

@@ -1393,9 +1393,9 @@ are bitwise those without bypass (`tests/bypass/`).
 | Case | evaluations none / bypass | P1 skips | P2 shares | evaluate none / bypass | wall none / bypass |
 |---|---|---|---|---|---|
 | `tran_prelayout_bsim4_single` (500 stages, BSIM4) | 831,000 / 684,848 | 0.17% | 24.6% | 664.1 / 578.9 | 773.9 / 679.3 |
-| `prelayout_bsim4_small` (25 stages, operating point) | 6,100 / 5,334 | 3.7% | 9.2% | 5.90 / 5.74 | 7.04 / 6.78 |
+| `prelayout_bsim4_small` (50 stages, operating point) | 6,100 / 5,334 | 3.7% | 9.2% | 5.90 / 5.74 | 7.04 / 6.78 |
 | `prelayout_bsim4_large` (5,000 stages, operating point) | 1,700,000 / 1,062,678 | 0.06% | 42.0% | 2,017 to 2,131 / 1,589 to 1,614 | 2,467 to 2,617 / 1,956 to 1,998 |
-| `prelayout_bsim4_sweep` (25 stages, 64 lanes) | 390,400 / 354,744 | 4.7% | 9.0% | 406.1 / 454.3 | 461.1 / 513.7 |
+| `prelayout_bsim4_sweep` (50 stages, 64 lanes) | 390,400 / 354,744 | 4.7% | 9.0% | 406.1 / 454.3 | 461.1 / 513.7 |
 | `tran_prelayout_bsim4_sweep` (16 lanes) | 711,200 / 709,664 | 0.15% | 0.14% | 545.3 / 597.5 | 615.6 / 667.8 |
 | `tran_prelayout_single` (square law) | 2,749,581 / 529,979 | 79.6% | 6.4% | 10.0 / 22.0 | 105.0 / 117.3 |
 | `prelayout_single_large` (square law, 10,000 stages) | 110,011 / 88 | 0% | 99.9% | 0.57 / 1.57 | 9.97 / 10.04 |
@@ -1436,9 +1436,9 @@ acceptance test either way.
 
 | Case | evaluations ladder / P4 | Newton iterations ladder / P4 | wall ladder / P4 |
 |---|---|---|---|
-| `prelayout_bsim4_small` (25 stages, input 0 V) | 6,100 / 900 | 61 / 2 | 6.94 / 1.74 to 2.52 |
+| `prelayout_bsim4_small` (50 stages, input 0 V) | 6,100 / 900 | 61 / 2 | 6.94 / 1.74 to 2.52 |
 | `prelayout_bsim4_large` (5,000 stages) | 1,700,000 / 90,000 | 170 / 2 | 2,121 / 218 |
-| `prelayout_bsim4_sweep` (25 stages, 64 lanes) | 390,400 / 64,000 | 61 / 2 | 615 / 68 |
+| `prelayout_bsim4_sweep` (50 stages, 64 lanes) | 390,400 / 64,000 | 61 / 2 | 615 / 68 |
 | `postlayout_bsim4_dc` | 146,000 / 9,000 | 146 / 2 | 182 / 22.3 |
 | `cold_op_deep_chain` (square law, 200 stages, mid-rail input) | 119,400 / 3,000 | 298 / 2 | 3.24 / 0.35 |
 | `prelayout_single_large` (square law, 10,000 stages, input 0 V) | 110,011 / 150,015 | 5 / 5 | 9.33 / 10.66 |
@@ -1448,8 +1448,8 @@ acceptance test either way.
 | `ensemble_op` (1,024 lanes) | 281,600 / 384,000 | 5 / 2 | 9.94 / 32.7 |
 | `postlayout_thin_dc` (73,339 unknowns) | 73,337 / 100,005 | 5 / 5 | 44.1 / 50.2 |
 
-BSIM4: 6.1 to 18.9 times fewer evaluations (18 an instance where the
-ladder took 122 to 340) and 2.7 to 9.7 times less wall time, the deep chain
+BSIM4: 6.1 to 18.9 times fewer evaluations (9 to 10 an instance where
+the ladder took 61 to 170) and 2.7 to 9.7 times less wall time, the deep chain
 most. The round-4 ngspice baseline on BSIM4 chains (31 to 552 iterations at
 50 to 10,000 stages) is the same order as this core's ladder. The square
 law: 40 times fewer evaluations where the ladder struggles (the deep chain,
