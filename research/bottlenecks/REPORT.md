@@ -67,6 +67,10 @@ different times; §2 cites the interleaved comparisons. Ceilings are this host's
 | assemble | 21% → 23% | 3.5 | 2.4 | 1.5× | 9 passes a Newton iteration over pattern-sized planes; about 88% of slots are linear-only and are still pulled and summed | slot counts |
 | step_control + commit | 18% | | | | the bound per row; 8 planes moved per accepted step | ledger |
 
+After merging main with depth (7e0c118, one run, `logs/merged_main_check.txt`), the thick
+factor runs 0.480 ns/pair, 1.11× this host's ceiling: change the algorithm. The thin
+transient (1,292 ms) is bound by assemble (27.4%) ahead of factor (24.0%): fix #4.
+
 **prelayout_single_large** (10,003): interleaved 13.4 → 10.7 ms
 | region | share | ns/item | ceiling | distance | cause | evidence |
 |---|---|---|---|---|---|---|
@@ -122,7 +126,7 @@ Gains are measured unless marked "argued". Bitwise is the class against main.
 | 1 | Library chunks sized by cost: 8,192 / outputs elements (57 for BSIM4) | `kernel/library.zig` `run`, `elementsPerChunk` | BSIM4 cases at 2 workers, load 1.0: sweep 1.92×, 10k chain 1.73×, post-layout DC 1.46×, transients 1.15–1.20× wall. Scales with cores | exact (each element alone) | 1, 2 | c06f724 |
 | 2 | Library writes 16 elements' outputs at a time | `src/vera/evaluate.zig` `evaluate` | BSIM4 entry −30 to −34% (1,241 → 872 ns at 64 elements), PSP103 −21 to −24%; in situ evaluate −11 to −21% at one worker | exact (store order only) | 1 | 9d65a5d |
 | 3 | Lane batches keep SIMD after a re-pivot: when lanes fall back onto one common new sequence, re-key the planes to it; skip own-factor lanes in the planes' replay and solve; no allocation per fallback | `sparse_lu/root.zig` `factor`, `freshFactor`, `solveWith` | factor ÷5–10 on op sweeps and the ensemble (argued: the planes replay 64 lanes of 46 pairs at width 4 in a few µs; today 50–70 µs a call), so wall −30 to −45% on `prelayout_sweep`, `dc_sweep`, `ensemble_op` | exact if each lane's sequence is its own fresh choice (as K10) | 4 (depth's files) | no: depth is rewriting this function |
-| 4 | Assembly by existence: the iteration pull over device-touched slots only (J = J_step + 0, then device slots), and the transient's 9 passes fused into one slot pass and one row pass | `technique/charge_flux_mna.zig` `assembleTransient`, `assemble`; pull maps | thin transient assemble (23%, about 29% on depth) −50 to −70% (argued from about 88% linear-only slots); rings −10 to −15% wall | exact (adding +0 keeps signed zeros) | 2 | no |
+| 4 | Assembly by existence: the iteration pull over device-touched slots only (J = J_step + 0, then device slots), and the transient's 9 passes fused into one slot pass and one row pass | `technique/charge_flux_mna.zig` `assembleTransient`, `assemble`; pull maps | thin transient assemble (27.4% after depth, the binding region) −50 to −70% (argued from about 88% linear-only slots), so −14 to −19% wall; rings −10 to −15% wall | exact (adding +0 keeps signed zeros) | 2 | no |
 | 5 | The pool wakes a worker only for work worth 20 µs: chunk every map by cost, or spin about 20 µs before the futex | `exec/run.zig` `mapAt`, `exec/pool.zig` | lane sweeps at 2 workers back to 1-worker speed or better: today 0.54× (`tran_prelayout_sweep` 301 vs 560 ms) | exact | 1 | partial: #1 for the library only |
 | 6 | Gather one pool run per batch; plain copy at one lane | `device/assembly.zig` `gather`, `kernel/gather.zig` | evaluate of hand-written rings −43% (18.2 → 10.4 ms), 10k ring 2.0 → 0.72 ms; wall −9 to −25% | exact | 1 | a08cf38 |
 | 7 | Step-order column walk, trial replay of first factors on the symbolic structure, supernode runs, factor cache | sparse LU | thick factor 2.76×, thin 1.66–2.00× (depth BENCH 15) | exact | 4 | **covered by depth** (K12, K13) |
