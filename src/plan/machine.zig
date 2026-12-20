@@ -165,9 +165,6 @@ pub const Host = struct {
     numa_nodes: ?Known(u32) = null,
     /// Measured stream bandwidth of all sockets together.
     stream_gigabytes_per_second: ?Known(f64) = null,
-    /// One thread-pool run that wakes a sleeping worker on an idle core:
-    /// how long a worker spins before it sleeps (`exec.Pool.spin_nanoseconds`).
-    pool_wake_microseconds: ?Known(f64) = null,
     factor: HostFactor = .{},
     models: []const HostModel = &.{},
 };
@@ -287,7 +284,6 @@ pub fn flaw(machine: *const Machine) ?Flaw {
     }
     if (host.factor.nanoseconds_per_pair) |price| if (!positive(price.value)) return .value_not_positive;
     if (host.stream_gigabytes_per_second) |rate| if (!positive(rate.value)) return .value_not_positive;
-    if (host.pool_wake_microseconds) |wake| if (!positive(wake.value)) return .value_not_positive;
     if (scalingFlaw(host.factor.scaling)) |found| return found;
     for (host.factor.solve_forms, 0..) |row, index| {
         if (row.form == .replay or row.right_hand_sides_min == 0 or !positive(row.gain)) return .value_not_positive;

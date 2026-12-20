@@ -644,9 +644,9 @@ is docs/TESTING.md; the rows above are the foundation's and the slice's.
 - What a run does outside every region is the probe's own clock reads,
   about 30 ns per region call: 2% to 8% of wall on circuits under 30
   unknowns, under 0.1% from 453 up (DECISIONS V4, docs/BENCH.md 4.3).
-- The pool parks on a futex with no spin (DECISIONS F5); no timing of it
-  exists yet. The bench's `schedule` and `launch_sync` regions are where its
-  cost will show.
+- The pool parks on a futex with no spin (DECISIONS F5). A wake costs 20
+  to 24 us on an idle core of the bench host; a spin before parking was
+  measured and did not pay there (DECISIONS A2, docs/BENCH.md section 18).
 - Gompute's pin resolves from the global cache; Zig's own git client
   cannot fetch it through this workspace's proxy (DECISIONS V1).
 - No card has run the device kernels either: `tests/devices.zig` compares

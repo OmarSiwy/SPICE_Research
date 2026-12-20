@@ -15,6 +15,10 @@
 //   symbolic      45 to 53 ns per nnz(L+U) entry (thick and thin post-layout),
 //                 about 1,300 instructions per slot on the 10k ring, two
 //                 thirds of them the technique's patterns and pull maps
+//   pool          one run that wakes a sleeping second worker: 20 to 24 us
+//                 when its core is idle, 1.2 us when the core is busy (22.4 to
+//                 23.9 us again on 2026-12-20; a spin before sleeping did not
+//                 pay on the bench, docs/BENCH.md section 18)
 //   memory, one thread: copy 54 GB/s inside L2 (1 MiB arrays), 24 to 26 GB/s
 //                 at 4 to 16 MiB, 11.5 to 15 GB/s from DRAM; a dependent load
 //                 1.4 ns (L1), 3.4 to 4.5 ns (L2), 13 ns (4 MiB), 150 to 165 ns
@@ -26,10 +30,6 @@
         .sockets = .{ .value = 1, .evidence = .measured },
         // One thread, 256 MiB arrays, the faster of copy and triad (research/bottlenecks/stream).
         .stream_gigabytes_per_second = .{ .value = 14.8, .evidence = .measured },
-        // One run that wakes a sleeping second worker: 20 to 24 us when its core is
-        // idle, 1.2 us when the core is busy (research/bottlenecks/logs/pool_bench*.tsv;
-        // 22.4 to 23.9 us again on 2026-12-20, docs/BENCH.md section 18).
-        .pool_wake_microseconds = .{ .value = 22, .evidence = .measured },
         .factor = .{
             // One lane, one thread, the thick SRAM array's 147M pairs by supernode
             // runs (docs/BENCH.md section 15.3: 0.434; the column walk 0.662, the

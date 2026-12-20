@@ -63,8 +63,6 @@ pub fn main(init: std.process.Init) !void {
     defer single.deinit(gpa);
     var all: exec.Pool = try .init(gpa, io, workers);
     defer all.deinit(gpa);
-    // A worker spins about as long as waking a sleeping one costs on this host.
-    if (bottleneck.machine.host.pool_wake_microseconds) |wake| all.spin_nanoseconds = @intFromFloat(wake.value * std.time.ns_per_us);
     var tsv_buffer: [4096]u8 = undefined;
     var tsv_file = std.Io.File.stdout().writer(io, &tsv_buffer);
     const tsv = &tsv_file.interface;
