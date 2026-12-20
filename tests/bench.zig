@@ -13,14 +13,11 @@
 
 const std = @import("std");
 const testing = std.testing;
-const Allocator = std.mem.Allocator;
-const core = @import("core");
 const exec = @import("exec");
 const probe = @import("probe");
-const sched = @import("sched");
-const run = @import("run");
 const cases = @import("cases");
 const bottleneck = @import("bottleneck");
+const runCase = @import("fixtures/bench_case.zig").runCase;
 
 /// The cases this suite runs. The others are too large for a Debug build
 /// to factor quickly (`postlayout_thick_dc`, `prelayout_single_large`:
@@ -41,33 +38,18 @@ fn holdsLedger(image: []const u8) bool {
     return false;
 }
 
-/// One run of `Case` on `pool`: the report and the counts of every region,
-/// summed over queries and workers here, without the runner's code.
-fn runCase(comptime Case: type, gpa: Allocator, pool: *exec.Pool) !struct { counts: bottleneck.Counts, statuses: []sched.Status, iterations: []u16, arena: std.heap.ArenaAllocator } {
-    var circuit = try Case.build(gpa, Case.size);
-    defer circuit.deinit();
-    var arena: std.heap.ArenaAllocator = .init(gpa);
-    errdefer arena.deinit();
-    const session = try bottleneck.session(Case, arena.allocator(), &circuit, &bottleneck.machine);
-    var ledger: probe.Ledger = try .init(gpa, pool.workerCount(), bottleneck.ledgerRows(session));
-    defer ledger.deinit(gpa);
-    const report = try run.run(gpa, arena.allocator(), testing.io, pool, &ledger, session);
-    var counts: bottleneck.Counts = .{};
-    for (0..bottleneck.ledgerRows(session)) |query| for (std.enums.values(probe.Region), 0..) |region, at| {
-        counts.calls[at] += ledger.totals(.from(query), region).calls;
-        counts.items[at] += ledger.totals(.from(query), region).items;
-    };
-    return .{ .counts = counts, .statuses = report.statuses, .iterations = report.iterations, .arena = arena };
-}
-
 test "calls and items are identical for 1 and N workers; with the probe out, all zero" {
     // Oracle: the run of each case on a pool of one worker. With the probe in, a
     // second run on 3 workers must give the same calls and items in every region
     // (the bench runner checks repeats on every case it times, BENCH section 6);
     // with it out, the ledger holds no bytes and every count is zero, which one run
     // shows. Time is never compared.
+    // With the probe out one case shows the zeros; the transient sweep's counts
+    // (19 of the suite's 20 s in Debug) are the slow tier's
+    // (tests/slow/transient_counts.zig), and `zig build bench` checks every case's.
     const gpa = testing.allocator;
-    inline for (.{ cases.Tag.prelayout_sweep, cases.Tag.mixed_signal_counter, cases.Tag.ensemble_op, cases.Tag.tran_prelayout_sweep }) |tag| {
+    const counted = if (probe.enabled) .{ cases.Tag.prelayout_sweep, cases.Tag.mixed_signal_counter, cases.Tag.ensemble_op } else .{cases.Tag.prelayout_sweep};
+    inline for (counted) |tag| {
         const Case = cases.Module(tag);
         var single: exec.Pool = try .init(gpa, testing.io, 1);
         defer single.deinit(gpa);
