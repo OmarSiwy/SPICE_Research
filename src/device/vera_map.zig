@@ -152,9 +152,8 @@ pub fn card(comptime D: type, parameters: []const Parameter, geometry: []const P
     const words: [*]f64 = @ptrCast(&model);
     assert(entries.modelSize() <= @sizeOf(D.Model));
     entries.initialize(words);
-    for ([_][]const Parameter{ parameters, geometry }) |list| for (list) |parameter| {
-        try refused(entries.set(words, parameter.name.ptr, parameter.name.len, parameter.value));
-    };
+    const lists = [_][]const Parameter{ parameters, geometry };
+    for (lists) |list| for (list) |parameter| try refused(entries.set(words, parameter.name.ptr, parameter.name.len, parameter.value));
     try refused(entries.finish(words));
     return model;
 }
@@ -228,7 +227,7 @@ fn constants(comptime V: type) []const std.meta.Elem(@TypeOf(V.jac_const)) {
 fn constColumns(comptime V: type, comptime row: usize) u64 {
     var columns: u64 = 0;
     for (constants(V)) |entry| {
-        if (@intFromEnum(entry.row) == row and entry.g != 0) columns |= @as(u64, 1) << @intFromEnum(entry.col);
+        if (@backingInt(entry.row) == row and entry.g != 0) columns |= @as(u64, 1) << @backingInt(entry.col);
     }
     return columns;
 }
@@ -328,7 +327,7 @@ fn generators(comptime V: type, comptime T: type) [T.generator_list.len]contract
     var list: [T.generator_list.len]contract.NoiseGenerator(V.U) = undefined;
     for (&list, T.generator_list) |*generator, index| {
         const given = V.noise_gens[index];
-        generator.* = .{ .name = given.name, .row = @enumFromInt(given.row), .return_row = @enumFromInt(given.col) };
+        generator.* = .{ .name = given.name, .row = @fromBackingInt(@intCast(given.row)), .return_row = @fromBackingInt(@intCast(given.col)) };
     }
     return list;
 }
@@ -359,7 +358,7 @@ fn Entries(comptime name: []const u8, comptime unknown_count: usize, comptime fi
 /// `status` as an error.
 fn refused(status: Status) CardError!void {
     const errors = [_]CardError{ error.UnknownParameter, error.NotAnInteger, error.ShapeParameter, error.OutOfRange };
-    if (status != .ok) return errors[@intFromEnum(status) - 1];
+    if (status != .ok) return errors[@backingInt(status) - 1];
 }
 
 /// The entry points of mapped device `D`: each lane's point gathered, one
@@ -596,6 +595,7 @@ fn Exports(comptime V: type, comptime name: []const u8) type {
 
         fn accept(x: *const [n]f64, words: [*]const f64, fields: *const [T.field_count]f64, out: [*]f64) callconv(.c) void {
             if (comptime !@hasDecl(V, "updateState")) return;
+            @setEvalBranchQuota(100_000);
             const model = modelOf(@constCast(words));
             var instance = instanceOf(fields);
             var staged: V.State = .{};
@@ -634,6 +634,7 @@ fn Exports(comptime V: type, comptime name: []const u8) type {
 
         /// VerA's instance at the core's instance and state values.
         fn instanceOf(fields: *const [T.field_count]f64) V.Instance {
+            @setEvalBranchQuota(100_000);
             var instance: V.Instance = .{};
             inline for (T.instance_fields, 0..) |field, k| @field(instance, field) = fields[k];
             inline for (T.state_fields, T.instance_fields.len..) |field, k| {
@@ -643,6 +644,7 @@ fn Exports(comptime V: type, comptime name: []const u8) type {
         }
 
         fn stateIndex(comptime field: []const u8) usize {
+            @setEvalBranchQuota(100_000);
             inline for (T.state_fields, T.instance_fields.len..) |candidate, k| if (comptime std.mem.eql(u8, candidate, field)) return k;
             comptime unreachable;
         }
@@ -653,7 +655,7 @@ fn Exports(comptime V: type, comptime name: []const u8) type {
             if (comptime deriv_reads & (@as(u64, 1) << column) != 0) return value.ddxAt(column);
             var sum: f64 = 0;
             inline for (comptime constants(V)) |entry| {
-                if (comptime @intFromEnum(entry.row) == row and @intFromEnum(entry.col) == column) {
+                if (comptime @backingInt(entry.row) == row and @backingInt(entry.col) == column) {
                     if (vera.jacConstApplies(V, entry, model, true)) sum += entry.g;
                 }
             }

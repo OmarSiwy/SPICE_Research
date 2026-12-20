@@ -76,7 +76,8 @@ for this repository.
   an output argument, every checking step an exit-code check, every file read
   at run time is declared.
 - Every dependency is pinned by commit and content hash in `build.zig.zon`
-  (Gompute, the one dependency; docs/DECISIONS.md V1).
+  (Gompute, docs/DECISIONS.md V1; VerA, which generates the production
+  models, M1).
 - Machine limits here: 2 cores and 7 GB shared. One build at a time, no `-j`
   above 2.
 
@@ -113,3 +114,9 @@ governs.
   `docs/REQUESTS.md`, never an edit to their file.
 - Every borrow from ESpice, VerA, Gompute or the research scripts is a row in
   `docs/PROVENANCE.md`.
+- A production model is a `.va` file in `models/`, copied byte for byte,
+  chosen with `-Dmodels` (docs/DECISIONS.md M2). It reaches the core only
+  through `src/device/vera_map.zig`; never edit the generated code. Its
+  operating-point fixtures come from ngspice through OSDI:
+  `python3 -I tests/fixtures/models/generate.py NGSPICE VERA ZIG` rewrites
+  `tests/fixtures/models.zon` and the decks beside the script.
