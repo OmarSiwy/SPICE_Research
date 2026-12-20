@@ -10,7 +10,9 @@
 //! preferred that row inherits the row given up. It is every lane's first
 //! factor, whose pivot sequence the lane then keeps, and what a lane whose
 //! replay fails falls back to; and it is the replay's oracle, since its
-//! numbers come from its own elimination, not from `replay.zig`.
+//! numbers come from its own elimination, not from `replay.zig`. Real or
+//! complex as the values are (`element.zig`); a complex column compares
+//! `|re| + |im|`.
 //! Cites: Gilbert and Peierls 1988; ESpice `main` `src/solver/lu_factor.zig`
 //! at 9578555 (`factorPass`: the walk, the threshold test with diagonal
 //! preference, the hand-off of a wanted row, the not-finite flag); ngspice
@@ -18,11 +20,11 @@
 //!
 //! Contents:
 //! - `pub const Pivoting = struct`: the two pivot thresholds of the accuracy set.
-//! - `pub const Factor = struct`: one lane's own factor.
-//!     - `pub fn deinit(fresh: *Factor, gpa: Allocator) void`
-//!     - `pub fn intoSymbolic(fresh: *Factor, gpa: Allocator) Symbolic`
+//! - `pub fn Factor(comptime kind: element.Kind) type`: one lane's own factor.
+//!     - `pub fn deinit(fresh: *Self, gpa: Allocator) void`
+//!     - `pub fn intoSymbolic(fresh: *Self, gpa: Allocator) Symbolic`
 //! - `pub const Error`: why no factor came out.
-//! - `pub fn factor(gpa: Allocator, ordered: *const Symbolic, values: []const f64, lane: u32, lane_count: u32, pivoting: Pivoting) Error!Factor`
+//! - `pub fn factor(gpa: Allocator, ordered: *const Symbolic, values: anytype, lane: u32, lane_count: u32, pivoting: Pivoting) Error!Factor(element.kindOf(@TypeOf(values)))`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -30,6 +32,7 @@ const Allocator = std.mem.Allocator;
 const core = @import("core");
 const laneIndex = core.lanes.laneIndex;
 const symbolic_step = @import("symbolic.zig");
+const element = @import("element.zig");
 const Symbolic = symbolic_step.Symbolic;
 
 /// The two pivot thresholds of the accuracy set (`pivrel`, `pivtol`): a
@@ -47,47 +50,6 @@ pub const Pivoting = struct {
     }
 };
 
-/// One lane's own factor: its structure, its values with one lane per
-/// entry, and its estimates. Every array is the factor's.
-pub const Factor = struct {
-    symbolic: Symbolic,
-    lower: []f64,
-    upper: []f64,
-    diagonal: []f64,
-    /// Scratch of the lane's replay and solve: the work plane, then a copy of its right-hand side.
-    work: []f64,
-    /// Scratch of the lane's replay: its slot values, gathered from the batch's plane.
-    values: []f64,
-    /// The largest over the smallest pivot magnitude.
-    condition: f64,
-    /// The largest magnitude in U over the largest in A.
-    growth: f64,
-
-    /// Frees every array with the `gpa` that `factor` allocated them from.
-    pub fn deinit(fresh: *Factor, gpa: Allocator) void {
-        fresh.symbolic.deinit(gpa);
-        gpa.free(fresh.lower);
-        gpa.free(fresh.upper);
-        gpa.free(fresh.diagonal);
-        gpa.free(fresh.work);
-        gpa.free(fresh.values);
-        fresh.* = undefined;
-    }
-
-    /// Frees the values and scratch and returns the structure, which the
-    /// caller then owns and must `deinit` with `gpa`.
-    pub fn intoSymbolic(fresh: *Factor, gpa: Allocator) Symbolic {
-        const structure = fresh.symbolic;
-        gpa.free(fresh.lower);
-        gpa.free(fresh.upper);
-        gpa.free(fresh.diagonal);
-        gpa.free(fresh.work);
-        gpa.free(fresh.values);
-        fresh.* = undefined;
-        return structure;
-    }
-};
-
 /// Why no factor came out.
 pub const Error = Allocator.Error || error{
     /// A column had no candidate above `absolute`, or an entry of L or U
@@ -98,19 +60,64 @@ pub const Error = Allocator.Error || error{
 /// A row no step has pivoted yet.
 const none: u32 = std.math.maxInt(u32);
 
+/// One lane's own factor of `kind`: its structure, its values with one
+/// lane per entry, and its estimates. Every array is the factor's.
+pub fn Factor(comptime kind: element.Kind) type {
+    return struct {
+        symbolic: Symbolic,
+        lower: element.Plane(kind),
+        upper: element.Plane(kind),
+        diagonal: element.Plane(kind),
+        /// Scratch of the lane's replay and solve: the work plane, then a copy of its right-hand side.
+        work: element.Plane(kind),
+        /// Scratch of the lane's replay: its slot values, gathered from the batch's plane.
+        values: element.Plane(kind),
+        /// The largest over the smallest pivot magnitude.
+        condition: f64,
+        /// The largest magnitude in U over the largest in A.
+        growth: f64,
+
+        const Self = @This();
+
+        /// Frees every array with the `gpa` that `factor` allocated them from.
+        pub fn deinit(fresh: *Self, gpa: Allocator) void {
+            fresh.symbolic.deinit(gpa);
+            fresh.freeValues(gpa);
+        }
+
+        /// Frees the values and scratch and returns the structure, which the
+        /// caller then owns and must `deinit` with `gpa`.
+        pub fn intoSymbolic(fresh: *Self, gpa: Allocator) Symbolic {
+            const structure = fresh.symbolic;
+            fresh.freeValues(gpa);
+            return structure;
+        }
+
+        // ---- private ----
+
+        fn freeValues(fresh: *Self, gpa: Allocator) void {
+            inline for (.{ fresh.lower, fresh.upper, fresh.diagonal, fresh.work, fresh.values }) |plane| element.free(gpa, plane);
+            fresh.* = undefined;
+        }
+    };
+}
+
 /// Factors lane `lane` of `values` (`values[slot * lane_count + lane]`,
-/// the slots of `ordered`'s pattern) with threshold partial pivoting, in
-/// the column order of `ordered`, preferring the rows its pivot sequence
-/// gives. Where every pivot is that row, the structure equals `ordered`'s.
+/// the slots of `ordered`'s pattern; real, or complex as an `element.Split`)
+/// with threshold partial pivoting, in the column order of `ordered`,
+/// preferring the rows its pivot sequence gives. Where every pivot is that
+/// row, the structure equals `ordered`'s.
 /// Allocates the result and its scratch from `gpa`; the caller owns the
 /// result and must `deinit` it with `gpa`. Errors: `OutOfMemory`,
 /// `Singular`, with nothing left allocated.
 /// Asserts that `values` holds every slot of `ordered` and that `lane < lane_count`.
-pub fn factor(gpa: Allocator, ordered: *const Symbolic, values: []const f64, lane: u32, lane_count: u32, pivoting: Pivoting) Error!Factor {
+pub fn factor(gpa: Allocator, ordered: *const Symbolic, values: anytype, lane: u32, lane_count: u32, pivoting: Pivoting) Error!Factor(element.kindOf(@TypeOf(values))) {
+    const kind = comptime element.kindOf(@TypeOf(values));
+    const E = element.Of(core.lanes.Lanes(f64, 1), element.Plane(kind));
     const n = ordered.n;
     const column_starts = ordered.column_starts;
     assert(lane < lane_count);
-    assert(values.len == ordered.step_of_slot.len * lane_count);
+    assert(lengthOf(values) == ordered.step_of_slot.len * lane_count);
 
     // The row each column wants and its inverse; the pattern's rows, from each slot's step.
     const scratch = try gpa.alloc(u32, 3 * @as(usize, n) + ordered.step_of_slot.len);
@@ -130,16 +137,16 @@ pub fn factor(gpa: Allocator, ordered: *const Symbolic, values: []const f64, lan
     const step_of_row = try gpa.alloc(u32, n);
     errdefer gpa.free(step_of_row);
     @memset(step_of_row, none);
-    const diagonal = try gpa.alloc(f64, n);
-    errdefer gpa.free(diagonal);
-    const work = try gpa.alloc(f64, 2 * @as(usize, n));
-    errdefer gpa.free(work);
-    @memset(work, 0);
-    const own_values = try gpa.alloc(f64, ordered.step_of_slot.len);
-    errdefer gpa.free(own_values);
-    var lower: std.ArrayList(f64) = .empty;
+    const diagonal = try element.allocate(gpa, kind, n);
+    errdefer element.free(gpa, diagonal);
+    const work = try element.allocate(gpa, kind, 2 * @as(usize, n));
+    errdefer element.free(gpa, work);
+    for (0..2 * @as(usize, n)) |at| E.store(work, at, E.zero());
+    const own_values = try element.allocate(gpa, kind, ordered.step_of_slot.len);
+    errdefer element.free(gpa, own_values);
+    var lower: element.List(kind) = .{};
     defer lower.deinit(gpa);
-    var upper: std.ArrayList(f64) = .empty;
+    var upper: element.List(kind) = .{};
     defer upper.deinit(gpa);
     var walk: symbolic_step.Walk = try .init(gpa, n);
     defer walk.deinit(gpa);
@@ -160,9 +167,9 @@ pub fn factor(gpa: Allocator, ordered: *const Symbolic, values: []const f64, lan
         try upper.ensureUnusedCapacity(gpa, reached.len);
 
         for (column_starts[column]..column_starts[column + 1]) |slot| {
-            const value = values[laneIndex(slot, lane, lane_count)];
-            largest_input = @max(largest_input, @abs(value));
-            work[rows[slot]] = value;
+            const value = E.load(values, laneIndex(slot, lane, lane_count));
+            largest_input = @max(largest_input, E.magnitude(value));
+            E.store(work, rows[slot], value);
         }
         // The triangular solve, in reverse finish order: each U entry final
         // before the L column it names is subtracted.
@@ -172,12 +179,14 @@ pub fn factor(gpa: Allocator, ordered: *const Symbolic, values: []const f64, lan
             const row = reached[at];
             const earlier = step_of_row[row];
             if (earlier >= step) continue;
-            const x = work[row];
+            const x = E.load(work, row);
             walk.upper_steps.appendAssumeCapacity(earlier);
             upper.appendAssumeCapacity(x);
-            largest_factor = @max(largest_factor, @abs(x));
+            largest_factor = @max(largest_factor, E.magnitude(x));
             const lower_rows = walk.lower_rows.items[walk.lower_starts[earlier]..walk.lower_starts[earlier + 1]];
-            for (lower_rows, lower.items[walk.lower_starts[earlier]..walk.lower_starts[earlier + 1]]) |below, l| work[below] -= l * x;
+            for (lower_rows, walk.lower_starts[earlier]..) |below, entry| {
+                E.store(work, below, E.sub(E.load(work, below), E.mul(E.load(lower.view(), entry), x)));
+            }
         }
 
         // The largest candidate, the first in finish order on a tie; NaN is never larger.
@@ -185,14 +194,15 @@ pub fn factor(gpa: Allocator, ordered: *const Symbolic, values: []const f64, lan
         var chosen: u32 = none;
         for (reached) |row| {
             if (step_of_row[row] != none) continue;
-            if (@abs(work[row]) > largest) {
-                largest = @abs(work[row]);
+            const magnitude = E.magnitude(E.load(work, row));
+            if (magnitude > largest) {
+                largest = magnitude;
                 chosen = row;
             }
         }
         if (chosen == none or !(largest > pivoting.absolute) or !std.math.isFinite(largest)) return error.Singular;
         const want = row_wanted_by[column];
-        const kept = @abs(work[want]);
+        const kept = E.magnitude(E.load(work, want));
         if (step_of_row[want] == none and kept > pivoting.absolute and kept >= pivoting.relative * largest) chosen = want;
         if (chosen != want) {
             // The column that wanted the chosen row inherits the row given up,
@@ -202,35 +212,36 @@ pub fn factor(gpa: Allocator, ordered: *const Symbolic, values: []const f64, lan
             row_wanted_by[heir] = want;
             column_wanting[want] = heir;
         }
-        const pivot = work[chosen];
-        diagonal[step] = pivot;
+        const pivot = E.load(work, chosen);
+        E.store(diagonal, step, pivot);
         step_of_row[chosen] = step;
-        largest_factor = @max(largest_factor, @abs(pivot));
-        largest_pivot = @max(largest_pivot, @abs(pivot));
-        smallest_pivot = @min(smallest_pivot, @abs(pivot));
+        const pivot_magnitude = E.magnitude(pivot);
+        largest_factor = @max(largest_factor, pivot_magnitude);
+        largest_pivot = @max(largest_pivot, pivot_magnitude);
+        smallest_pivot = @min(smallest_pivot, pivot_magnitude);
         // L: the candidates left, in finish order; every reached row's work is cleared.
         for (reached) |row| {
-            const v = work[row];
-            not_finite |= @as(u64, @bitCast(v - v));
+            const v = E.load(work, row);
+            not_finite |= @as(u64, @bitCast(E.residue(v)));
             if (step_of_row[row] == none) {
-                const l = v / pivot;
-                not_finite |= @as(u64, @bitCast(l - l));
+                const l = E.div(v, pivot);
+                not_finite |= @as(u64, @bitCast(E.residue(l)));
                 walk.lower_rows.appendAssumeCapacity(row);
                 lower.appendAssumeCapacity(l);
             }
-            work[row] = 0;
+            E.store(work, row, E.zero());
         }
     }
     if (not_finite != 0) return error.Singular;
 
-    const lower_values = try lower.toOwnedSlice(gpa);
-    errdefer gpa.free(lower_values);
-    const upper_values = try upper.toOwnedSlice(gpa);
-    errdefer gpa.free(upper_values);
+    const lower_values = try lower.toOwned(gpa);
+    errdefer element.free(gpa, lower_values);
+    const upper_values = try upper.toOwned(gpa);
+    errdefer element.free(gpa, upper_values);
     // Last: `finish` takes the step tables, so nothing may fail after it.
     const structure = try walk.finish(gpa, column_starts, rows, column_of_step, step_of_row);
-    assert(lower_values.len == structure.lower_steps.len);
-    assert(upper_values.len == structure.upper_steps.len);
+    assert(lengthOf(lower_values) == structure.lower_steps.len);
+    assert(lengthOf(upper_values) == structure.upper_steps.len);
     return .{
         .symbolic = structure,
         .lower = lower_values,
@@ -243,12 +254,22 @@ pub fn factor(gpa: Allocator, ordered: *const Symbolic, values: []const f64, lan
     };
 }
 
+// ---- private ----
+
+/// The entries a plane holds, either part of a complex one.
+fn lengthOf(plane: anytype) usize {
+    return switch (comptime element.kindOf(@TypeOf(plane))) {
+        .real => plane.len,
+        .complex => plane.re.len,
+    };
+}
+
 // ---- tests ----
 
 const testing = std.testing;
 
 /// Factors the 2 by 2 matrix [a c; b d] (every entry in the pattern) in natural order.
-fn factorTwoByTwo(gpa: Allocator, a: f64, b: f64, c: f64, d: f64) Error!Factor {
+fn factorTwoByTwo(gpa: Allocator, a: f64, b: f64, c: f64, d: f64) Error!Factor(.real) {
     var rows: [4]core.UnknownId = .{ .from(0), .from(1), .from(0), .from(1) };
     var columns: [4]core.UnknownId = .{ .from(0), .from(0), .from(1), .from(1) };
     var assembled = try core.pattern.build(gpa, 2, &rows, &columns);

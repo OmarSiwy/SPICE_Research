@@ -6,7 +6,10 @@
 //! whose frozen pivots fail their test falls back to a fresh factor with
 //! threshold partial pivoting of its own (`pivot.zig`), counted, and is
 //! solved on it. A lane's bytes therefore depend on its own values and the
-//! pattern alone: not on the width, the workers or the other lanes.
+//! pattern alone: not on the width, the workers or the other lanes. The
+//! factor is real (`G` at an operating point) or complex (`G + jwC` at a
+//! frequency, replayed on the order the operating point's symbolic step
+//! chose), and solves with `A` or with `A^T`.
 //! Cites: build brief 3 ("Gilbert-Peierls sparse LU with frozen-pattern
 //! replay, symbolic work once per topology") and 4.6; ESpice `main`
 //! `src/solver/sparse_lu.zig`, `lu_replay.zig`, `lane/lu.zig` and
@@ -17,13 +20,18 @@
 //! - `pub const provides`, `pub const lever`: the operator's declarations.
 //! - `pub const Symbolic`, `Ordering`, `Counts`, `wide_front`, `Error`: the symbolic step (`symbolic.zig`).
 //! - `pub const Pivoting`: the pivot thresholds (`pivot.zig`).
-//! - `pub const Numeric = struct`: the factors of one lane batch.
-//!     - `pub fn init(gpa: Allocator, lane_count: u32) Allocator.Error!Numeric`
-//!     - `pub fn deinit(numeric: *Numeric, gpa: Allocator) void`
-//! - `pub fn factor(ordered: *const Symbolic, numeric: *Numeric, values: []const f64, pivoting: Pivoting, gpa: Allocator, pool: *exec.Pool, width: exec.Width) Allocator.Error!u64`
-//! - `pub fn solve(numeric: *Numeric, rhs: []f64, pool: *exec.Pool, width: exec.Width) void`
-//! - `pub const lu_replay`, `pub const lu_replay_solve`: the width-1 GPU entries.
-//! - `pub const refactorLanes`, `pub const solveLanes`: the lane-group bodies the numeric part and the entries share.
+//! - `pub const Element`, `pub const Split`: the element a factor holds, and a complex plane (`element.zig`).
+//! - `pub const allocatePlane`, `pub const freePlane`: a value plane of either element, whole.
+//! - `pub fn NumericOf(comptime kind: Element) type`: the factors of one lane batch.
+//!     - `pub const Plane`, `pub const Values`: its value planes.
+//!     - `pub fn init(gpa: Allocator, lane_count: u32) Allocator.Error!Self`
+//!     - `pub fn deinit(numeric: *Self, gpa: Allocator) void`
+//! - `pub const Numeric`, `pub const ComplexNumeric`: the real and the complex one.
+//! - `pub fn factor(ordered: *const Symbolic, numeric: anytype, values: @TypeOf(numeric.*).Values, pivoting: Pivoting, gpa: Allocator, pool: *exec.Pool, width: exec.Width) Allocator.Error!u64`
+//! - `pub fn solve(numeric: anytype, rhs: @TypeOf(numeric.*).Plane, pool: *exec.Pool, width: exec.Width) void`
+//! - `pub fn solveTransposed(numeric: anytype, rhs: @TypeOf(numeric.*).Plane, pool: *exec.Pool, width: exec.Width) void`
+//! - `pub const lu_replay`, `pub const lu_replay_solve`: the width-1 GPU entries (real).
+//! - `pub const refactorLanes`, `pub const solveLanes`, `pub const solveTransposedLanes`: the lane-group bodies the numeric part and the entries share.
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -35,11 +43,13 @@ const groups = @import("../../groups.zig");
 const symbolic_step = @import("symbolic.zig");
 const pivot = @import("pivot.zig");
 const replay = @import("replay.zig");
+const element = @import("element.zig");
 const Lanes = core.lanes.Lanes;
 
-/// No R5, R6 or R9: it solves real systems with `A`, not with `A^T`, and
-/// needs the assembled matrix.
-pub const provides: core.requirements.Set = .empty;
+/// R5 (`solveTransposed`, the transpose on the same factors) and R6
+/// (`ComplexNumeric`, `G + jwC` on the frozen pattern); not R9: it needs
+/// the assembled matrix.
+pub const provides: core.requirements.Set = .initMany(&.{ .adjoint_solves, .complex_solves });
 
 /// The reference path of the linear purpose: every other direct solver is
 /// classed against it.
@@ -65,74 +75,21 @@ pub const lu_replay_solve = replay.lu_replay_solve;
 pub const refactorLanes = replay.refactorLanes;
 /// The solve of one group of lanes on a replay's planes, which the codegen probe pins.
 pub const solveLanes = replay.solveLanes;
+/// The transposed solve of one group of lanes on a replay's planes.
+pub const solveTransposedLanes = replay.solveTransposedLanes;
+/// What one entry of a factor is: real or complex.
+pub const Element = element.Kind;
+/// A complex value plane: its real and imaginary parts, each a real plane's layout.
+pub const Split = element.Split;
+/// A value plane of a factor's element, allocated whole.
+pub const allocatePlane = element.allocate;
+/// Frees a plane `allocatePlane` made.
+pub const freePlane = element.free;
 
-/// The factors of one lane batch and what they report per lane. Each lane
-/// keeps the pivot sequence its own first factor chose until a replay of
-/// it fails; the planes hold `structure`, the sequence the first lane to
-/// factor chose, for every lane that chose the same one, and a lane that
-/// chose another keeps its own factor in `own`. Where a lane's factor lives
-/// changes no bit of it.
-pub const Numeric = struct {
-    lane_count: u32,
-    /// The structure the planes hold; null until a lane has factored.
-    structure: ?Symbolic = null,
-    /// L, U, the pivots and the work plane of every lane on `structure`.
-    lower: []f64 = &.{},
-    upper: []f64 = &.{},
-    diagonal: []f64 = &.{},
-    work: []f64 = &.{},
-    /// Per lane: the largest over the smallest pivot magnitude, a lower
-    /// bound of U's 2-norm condition number.
-    condition: []f64,
-    /// Per lane: the largest magnitude in U over the largest in A.
-    growth: []f64,
-    /// Per lane: whether the lane has no usable factor.
-    singular: []bool,
-    /// Per lane: `unfactored`, `shared` (on `structure`), or the slot of `own`
-    /// holding its factor; `trial` only inside `factor`.
-    epoch_of_lane: []u32,
-    /// The factors of lanes whose pivot sequence is not `structure`'s; a lane keeps its slot.
-    own: std.ArrayList(pivot.Factor) = .empty,
-    /// Fresh pivoted factors taken because a lane's replay failed its pivot check.
-    fallback_count: u64 = 0,
-
-    /// Allocates the per-lane arrays of `lane_count` lanes; the planes
-    /// come with the first `factor`. Caller owns the result and must
-    /// `deinit` it with `gpa`.
-    /// Asserts that `lane_count >= 1`.
-    pub fn init(gpa: Allocator, lane_count: u32) Allocator.Error!Numeric {
-        assert(lane_count >= 1);
-        const estimates = try gpa.alloc(f64, 2 * @as(usize, lane_count));
-        errdefer gpa.free(estimates);
-        const singular = try gpa.alloc(bool, lane_count);
-        errdefer gpa.free(singular);
-        const epoch_of_lane = try gpa.alloc(u32, lane_count);
-        @memset(singular, true);
-        @memset(epoch_of_lane, unfactored);
-        return .{
-            .lane_count = lane_count,
-            .condition = estimates[0..lane_count],
-            .growth = estimates[lane_count..],
-            .singular = singular,
-            .epoch_of_lane = epoch_of_lane,
-        };
-    }
-
-    /// Frees the planes, the structure and every own factor with the `gpa`
-    /// that allocated them.
-    pub fn deinit(numeric: *Numeric, gpa: Allocator) void {
-        for (numeric.own.items) |*fresh| fresh.deinit(gpa);
-        numeric.own.deinit(gpa);
-        if (numeric.structure) |*structure| structure.deinit(gpa);
-        gpa.free(numeric.lower);
-        gpa.free(numeric.upper);
-        gpa.free(numeric.diagonal.ptr[0 .. 2 * numeric.diagonal.len]);
-        gpa.free(numeric.condition.ptr[0 .. 2 * @as(usize, numeric.lane_count)]);
-        gpa.free(numeric.singular);
-        gpa.free(numeric.epoch_of_lane);
-        numeric.* = undefined;
-    }
-};
+/// The factors of a lane batch of real matrices: `G` at operating points.
+pub const Numeric = NumericOf(.real);
+/// The factors of a lane batch of complex matrices: `G + jwC` at frequencies.
+pub const ComplexNumeric = NumericOf(.complex);
 
 /// A lane with no factor yet.
 const unfactored: u32 = std.math.maxInt(u32);
@@ -142,9 +99,93 @@ const shared: u32 = std.math.maxInt(u32) - 1;
 /// structure is the one its own first factor would choose.
 const trial: u32 = std.math.maxInt(u32) - 2;
 
+/// Which system a solve solves: `A x = b` or `A^T y = b`.
+const Orientation = enum { direct, transposed };
+
+/// The factors of one lane batch and what they report per lane, real or
+/// complex as `kind` says. Each lane keeps the pivot sequence its own first
+/// factor chose until a replay of it fails; the planes hold `structure`,
+/// the sequence the first lane to factor chose, for every lane that chose
+/// the same one, and a lane that chose another keeps its own factor in
+/// `own`. Where a lane's factor lives changes no bit of it.
+pub fn NumericOf(comptime kind: element.Kind) type {
+    return struct {
+        lane_count: u32,
+        /// The structure the planes hold; null until a lane has factored.
+        structure: ?Symbolic = null,
+        /// L, U, the pivots and the work plane of every lane on `structure`.
+        lower: Plane = empty,
+        upper: Plane = empty,
+        diagonal: Plane = empty,
+        work: Plane = empty,
+        /// Per lane: the largest over the smallest pivot magnitude, a lower
+        /// bound of U's 2-norm condition number.
+        condition: []f64,
+        /// Per lane: the largest magnitude in U over the largest in A.
+        growth: []f64,
+        /// Per lane: whether the lane has no usable factor.
+        singular: []bool,
+        /// Per lane: `unfactored`, `shared` (on `structure`), or the slot of `own`
+        /// holding its factor; `trial` only inside `factor`.
+        epoch_of_lane: []u32,
+        /// The factors of lanes whose pivot sequence is not `structure`'s; a lane keeps its slot.
+        own: std.ArrayList(pivot.Factor(kind)) = .empty,
+        /// Fresh pivoted factors taken because a lane's replay failed its pivot check.
+        fallback_count: u64 = 0,
+
+        const Self = @This();
+        /// A value plane of this factor's element.
+        pub const Plane = element.Plane(kind);
+        /// The matrix values it factors, `values[slot * lane_count + lane]`.
+        pub const Values = element.ConstPlane(kind);
+        const empty: Plane = switch (kind) {
+            .real => &.{},
+            .complex => .{ .re = &.{}, .im = &.{} },
+        };
+
+        /// Allocates the per-lane arrays of `lane_count` lanes; the planes
+        /// come with the first `factor`. Caller owns the result and must
+        /// `deinit` it with `gpa`.
+        /// Asserts that `lane_count >= 1`.
+        pub fn init(gpa: Allocator, lane_count: u32) Allocator.Error!Self {
+            assert(lane_count >= 1);
+            const estimates = try gpa.alloc(f64, 2 * @as(usize, lane_count));
+            errdefer gpa.free(estimates);
+            const singular = try gpa.alloc(bool, lane_count);
+            errdefer gpa.free(singular);
+            const epoch_of_lane = try gpa.alloc(u32, lane_count);
+            @memset(singular, true);
+            @memset(epoch_of_lane, unfactored);
+            return .{
+                .lane_count = lane_count,
+                .condition = estimates[0..lane_count],
+                .growth = estimates[lane_count..],
+                .singular = singular,
+                .epoch_of_lane = epoch_of_lane,
+            };
+        }
+
+        /// Frees the planes, the structure and every own factor with the `gpa`
+        /// that allocated them.
+        pub fn deinit(numeric: *Self, gpa: Allocator) void {
+            for (numeric.own.items) |*fresh| fresh.deinit(gpa);
+            numeric.own.deinit(gpa);
+            if (numeric.structure) |*structure| {
+                structure.deinit(gpa);
+                inline for (.{ numeric.lower, numeric.upper, numeric.diagonal, numeric.work }) |plane| element.free(gpa, plane);
+            }
+            gpa.free(numeric.condition.ptr[0 .. 2 * @as(usize, numeric.lane_count)]);
+            gpa.free(numeric.singular);
+            gpa.free(numeric.epoch_of_lane);
+            numeric.* = undefined;
+        }
+    };
+}
+
 /// Factors the `lane_count` matrices whose slot values `values` holds
-/// (`values[slot * lane_count + lane]`), on the pattern and order of
-/// `ordered` (the symbolic step's). In lane order on the calling thread,
+/// (`values[slot * lane_count + lane]`, real or complex as `numeric` is),
+/// on the pattern and order of `ordered` (the symbolic step's). In lane
+/// order on the calling thread,
 /// a lane with no factor yet takes a fresh pivoted one, and its pivot
 /// sequence is frozen, unless the planes hold the order's own sequence:
 /// then it replays on trial with the others, and takes a fresh factor only
@@ -155,9 +196,11 @@ const trial: u32 = std.math.maxInt(u32) - 2;
 /// multiply-add pairs done. Allocates for a fresh factor and, once, the
 /// planes. Errors: `OutOfMemory`, after which no lane's factor is to be used.
 /// Asserts that `values` holds every slot at the batch's lane count.
-pub fn factor(ordered: *const Symbolic, numeric: *Numeric, values: []const f64, pivoting: Pivoting, gpa: Allocator, pool: *exec.Pool, width: exec.Width) Allocator.Error!u64 {
+pub fn factor(ordered: *const Symbolic, numeric: anytype, values: @TypeOf(numeric.*).Values, pivoting: Pivoting, gpa: Allocator, pool: *exec.Pool, width: exec.Width) Allocator.Error!u64 {
+    const Batch = @TypeOf(numeric.*);
+    const One = element.Of(Lanes(f64, 1), Batch.Plane);
     const lanes = numeric.lane_count;
-    assert(values.len == ordered.step_of_slot.len * lanes);
+    assert(lengthOf(values) == ordered.step_of_slot.len * lanes);
     var pairs: u64 = 0;
     // First factors: each lane chooses its own pivots. Once the planes hold
     // the order's own sequence (no pivot left its preferred row), a lane
@@ -184,7 +227,7 @@ pub fn factor(ordered: *const Symbolic, numeric: *Numeric, values: []const f64, 
 
     // Replays: every lane of the planes at once, then each lane on its own.
     if (numeric.structure) |*structure| {
-        const Context = struct { structure: *const Symbolic, numeric: *Numeric, values: []const f64, pivoting: Pivoting };
+        const Context = struct { structure: *const Symbolic, numeric: *Batch, values: Batch.Values, pivoting: Pivoting };
         const context: Context = .{ .structure = structure, .numeric = numeric, .values = values, .pivoting = pivoting };
         groups.run(pool, width, lanes, &context, struct {
             fn group(comptime F: type, shared_context: *const Context, first: usize) void {
@@ -205,8 +248,8 @@ pub fn factor(ordered: *const Symbolic, numeric: *Numeric, values: []const f64, 
     for (numeric.epoch_of_lane, numeric.singular, 0..) |epoch, *singular, lane| {
         if (epoch == unfactored or epoch == shared or epoch == trial) continue;
         const own = &numeric.own.items[epoch];
-        for (own.values, 0..) |*value, slot| value.* = values[laneIndex(slot, lane, lanes)];
-        const planes = .{ .lower = own.lower, .upper = own.upper, .diagonal = own.diagonal, .work = own.work[0..own.symbolic.n] };
+        for (0..own.symbolic.step_of_slot.len) |slot| One.store(own.values, slot, One.load(values, laneIndex(slot, lane, lanes)));
+        const planes = .{ .lower = own.lower, .upper = own.upper, .diagonal = own.diagonal, .work = element.range(own.work, 0, own.symbolic.n) };
         const failed = replay.refactorLanes(Lanes(f64, 1), &own.symbolic, own.values, planes, numeric.condition[lane..][0..1], numeric.growth[lane..][0..1], own.symbolic.n, 1, 0, pivoting.relative, pivoting.absolute);
         singular.* = failed;
         pairs += own.symbolic.counts.pairs;
@@ -230,37 +273,20 @@ pub fn factor(ordered: *const Symbolic, numeric: *Numeric, values: []const f64, 
 }
 
 /// Solves `A x = rhs` in place for every lane with the factors of the last
-/// `factor`: `rhs[row * lane_count + lane]` becomes `x`. A singular lane's
-/// result is meaningless. Allocates nothing.
+/// `factor`: `rhs[row * lane_count + lane]` becomes `x`, real or complex as
+/// `numeric` is. A singular lane's result is meaningless. Allocates nothing.
 /// Asserts that `rhs` holds `n` entries at the batch's lane count.
-pub fn solve(numeric: *Numeric, rhs: []f64, pool: *exec.Pool, width: exec.Width) void {
-    const lanes: usize = numeric.lane_count;
-    assert(rhs.len % lanes == 0);
-    const n = rhs.len / lanes;
-    // The planes' solve overwrites every lane, so a lane on its own factor
-    // keeps its right-hand side first.
-    for (numeric.epoch_of_lane, 0..) |epoch, lane| {
-        if (epoch == unfactored or epoch == shared) continue;
-        for (numeric.own.items[epoch].work[n..], 0..) |*value, row| value.* = rhs[laneIndex(row, lane, lanes)];
-    }
-    if (numeric.structure) |*structure| {
-        assert(structure.n == n);
-        const Context = struct { structure: *const Symbolic, numeric: *const Numeric, rhs: []f64 };
-        const context: Context = .{ .structure = structure, .numeric = numeric, .rhs = rhs };
-        groups.run(pool, width, numeric.lane_count, &context, struct {
-            fn group(comptime F: type, shared_context: *const Context, first: usize) void {
-                replay.solveLanes(F, shared_context.structure, shared_context.numeric, shared_context.rhs, shared_context.structure.n, shared_context.numeric.lane_count, first);
-            }
-        }.group);
-    }
-    for (numeric.epoch_of_lane, 0..) |epoch, lane| {
-        if (epoch == unfactored or epoch == shared) continue;
-        const own = &numeric.own.items[epoch];
-        const right_hand_side = own.work[n..];
-        const planes = .{ .lower = own.lower, .upper = own.upper, .diagonal = own.diagonal, .work = own.work[0..n] };
-        replay.solveLanes(Lanes(f64, 1), &own.symbolic, planes, right_hand_side, n, 1, 0);
-        for (right_hand_side, 0..) |value, row| rhs[laneIndex(row, lane, lanes)] = value;
-    }
+pub fn solve(numeric: anytype, rhs: @TypeOf(numeric.*).Plane, pool: *exec.Pool, width: exec.Width) void {
+    solveWith(.direct, numeric, rhs, pool, width);
+}
+
+/// Solves `A^T y = rhs` in place for every lane with the factors of the
+/// last `factor` (R5): the plain transpose of a complex `A`, never its
+/// conjugate. `rhs[row * lane_count + lane]` becomes `y`. A singular
+/// lane's result is meaningless. Allocates nothing.
+/// Asserts that `rhs` holds `n` entries at the batch's lane count.
+pub fn solveTransposed(numeric: anytype, rhs: @TypeOf(numeric.*).Plane, pool: *exec.Pool, width: exec.Width) void {
+    solveWith(.transposed, numeric, rhs, pool, width);
 }
 
 comptime {
@@ -270,13 +296,52 @@ comptime {
 
 // ---- private ----
 
+/// The solve of `orientation` for every lane: the lanes on the planes as
+/// groups at `width`, then each lane on its own factor at width 1.
+fn solveWith(comptime orientation: Orientation, numeric: anytype, rhs: @TypeOf(numeric.*).Plane, pool: *exec.Pool, width: exec.Width) void {
+    const Batch = @TypeOf(numeric.*);
+    const One = element.Of(Lanes(f64, 1), Batch.Plane);
+    const lanes: usize = numeric.lane_count;
+    assert(lengthOf(rhs) % lanes == 0);
+    const n = lengthOf(rhs) / lanes;
+    const lanesOf = switch (orientation) {
+        .direct => replay.solveLanes,
+        .transposed => replay.solveTransposedLanes,
+    };
+    // The planes' solve overwrites every lane, so a lane on its own factor
+    // keeps its right-hand side first.
+    for (numeric.epoch_of_lane, 0..) |epoch, lane| {
+        if (epoch == unfactored or epoch == shared) continue;
+        const copy = element.range(numeric.own.items[epoch].work, n, 2 * n);
+        for (0..n) |row| One.store(copy, row, One.load(rhs, laneIndex(row, lane, lanes)));
+    }
+    if (numeric.structure) |*structure| {
+        assert(structure.n == n);
+        const Context = struct { structure: *const Symbolic, numeric: *const Batch, rhs: Batch.Plane };
+        const context: Context = .{ .structure = structure, .numeric = numeric, .rhs = rhs };
+        groups.run(pool, width, numeric.lane_count, &context, struct {
+            fn group(comptime F: type, shared_context: *const Context, first: usize) void {
+                lanesOf(F, shared_context.structure, shared_context.numeric, shared_context.rhs, shared_context.structure.n, shared_context.numeric.lane_count, first);
+            }
+        }.group);
+    }
+    for (numeric.epoch_of_lane, 0..) |epoch, lane| {
+        if (epoch == unfactored or epoch == shared) continue;
+        const own = &numeric.own.items[epoch];
+        const right_hand_side = element.range(own.work, n, 2 * n);
+        const planes = .{ .lower = own.lower, .upper = own.upper, .diagonal = own.diagonal, .work = element.range(own.work, 0, n) };
+        lanesOf(Lanes(f64, 1), &own.symbolic, planes, right_hand_side, n, 1, 0);
+        for (0..n) |row| One.store(rhs, laneIndex(row, lane, lanes), One.load(right_hand_side, row));
+    }
+}
+
 /// A fresh pivoted factor of lane `lane`, and where it now lives: the
 /// first lane to factor gives the planes their structure; a lane whose
 /// pivots are the structure's goes on the planes (the replay then writes
 /// its values, bitwise this factor's); any other keeps the factor in its
 /// slot of `own`. A singular lane is marked and keeps no factor. Returns
 /// the factor's multiply-add pairs.
-fn freshFactor(ordered: *const Symbolic, numeric: *Numeric, values: []const f64, pivoting: Pivoting, gpa: Allocator, lane: u32) Allocator.Error!u64 {
+fn freshFactor(ordered: *const Symbolic, numeric: anytype, values: @TypeOf(numeric.*).Values, pivoting: Pivoting, gpa: Allocator, lane: u32) Allocator.Error!u64 {
     const lanes = numeric.lane_count;
     const previous = numeric.epoch_of_lane[lane];
     var fresh = pivot.factor(gpa, ordered, values, lane, lanes, pivoting) catch |err| switch (err) {
@@ -318,19 +383,30 @@ fn freshFactor(ordered: *const Symbolic, numeric: *Numeric, values: []const f64,
 }
 
 /// Allocates the planes of every lane on `structure`.
-fn allocatePlanes(numeric: *Numeric, gpa: Allocator, structure: *const Symbolic) Allocator.Error!void {
+fn allocatePlanes(numeric: anytype, gpa: Allocator, structure: *const Symbolic) Allocator.Error!void {
+    const kind = comptime element.kindOf(@TypeOf(numeric.*).Plane);
     assert(numeric.structure == null);
     const lanes: usize = numeric.lane_count;
     const n: usize = structure.n;
-    const lower = try gpa.alloc(f64, structure.lower_steps.len * lanes);
-    errdefer gpa.free(lower);
-    const upper = try gpa.alloc(f64, structure.upper_steps.len * lanes);
-    errdefer gpa.free(upper);
-    const per_step = try gpa.alloc(f64, 2 * n * lanes);
+    const lower = try element.allocate(gpa, kind, structure.lower_steps.len * lanes);
+    errdefer element.free(gpa, lower);
+    const upper = try element.allocate(gpa, kind, structure.upper_steps.len * lanes);
+    errdefer element.free(gpa, upper);
+    const diagonal = try element.allocate(gpa, kind, n * lanes);
+    errdefer element.free(gpa, diagonal);
+    const work = try element.allocate(gpa, kind, n * lanes);
     numeric.lower = lower;
     numeric.upper = upper;
-    numeric.diagonal = per_step[0 .. n * lanes];
-    numeric.work = per_step[n * lanes ..];
+    numeric.diagonal = diagonal;
+    numeric.work = work;
+}
+
+/// The entries a plane holds, either part of a complex one.
+fn lengthOf(plane: anytype) usize {
+    return switch (comptime element.kindOf(@TypeOf(plane))) {
+        .real => plane.len,
+        .complex => plane.re.len,
+    };
 }
 
 // ---- tests ----
@@ -339,6 +415,7 @@ test {
     _ = symbolic_step;
     _ = pivot;
     _ = replay;
+    _ = element;
     _ = @import("minimum_degree.zig");
     _ = @import("transversal.zig");
 }
@@ -842,4 +919,284 @@ test "a chain of gain-2 stages on a shared supply factors, and its solve has a s
     const measured = backwardError(pattern, values, 0, 1, &x, &b);
     const size: f64 = n;
     try testing.expect(measured.error_ratio <= 3 * size * std.math.floatEps(f64) * (1 + (size - 1) / 1e-3) * size * @max(numeric.growth[0], 1));
+}
+
+/// The complex slot values of `lane_count` lanes on `system`'s pattern:
+/// each entry's real part the dense matrix scaled as `System.values` does,
+/// its imaginary part the entry times a draw in [-1, 1], as `jwC` adds a
+/// reactive part of the conductance's order; and the dense copy of each
+/// lane, `dense[(lane * n + row) * n + column]`, zero off the pattern.
+fn complexValues(system: System, gpa: Allocator, random: std.Random, lane_count: u32) !struct { values: Split([]f64), dense: []std.math.Complex(f64) } {
+    const pattern = system.assembly.pattern;
+    const n = system.n;
+    const slots: usize = pattern.slotCount();
+    const re = try gpa.alloc(f64, slots * lane_count);
+    errdefer gpa.free(re);
+    const im = try gpa.alloc(f64, slots * lane_count);
+    errdefer gpa.free(im);
+    const dense = try gpa.alloc(std.math.Complex(f64), @as(usize, lane_count) * n * n);
+    @memset(dense, .init(0, 0));
+    for (0..n) |column| for (pattern.column_starts[column]..pattern.column_starts[column + 1]) |slot| {
+        const row = pattern.row_of[slot].index();
+        const entry = system.dense[@as(usize, row) * n + column];
+        for (0..lane_count) |lane| {
+            re[slot * lane_count + lane] = entry * (0.9 + 0.2 * random.float(f64));
+            im[slot * lane_count + lane] = entry * (random.float(f64) * 2 - 1);
+            dense[(lane * n + row) * n + column] = .init(re[slot * lane_count + lane], im[slot * lane_count + lane]);
+        }
+    };
+    return .{ .values = .{ .re = re, .im = im }, .dense = dense };
+}
+
+/// Solves the dense complex system `a x = b` (row-major, n by n) by
+/// Gaussian elimination with partial pivoting on the modulus, in place:
+/// a reference that shares no code with the sparse factor.
+fn denseComplexSolve(a: []std.math.Complex(f64), b: []std.math.Complex(f64), n: usize) void {
+    for (0..n) |k| {
+        var best = k;
+        for (k + 1..n) |row| if (a[row * n + k].magnitude() > a[best * n + k].magnitude()) {
+            best = row;
+        };
+        for (0..n) |column| std.mem.swap(std.math.Complex(f64), &a[k * n + column], &a[best * n + column]);
+        std.mem.swap(std.math.Complex(f64), &b[k], &b[best]);
+        for (k + 1..n) |row| {
+            const multiplier = a[row * n + k].div(a[k * n + k]);
+            for (k..n) |column| a[row * n + column] = a[row * n + column].sub(multiplier.mul(a[k * n + column]));
+            b[row] = b[row].sub(multiplier.mul(b[k]));
+        }
+    }
+    var k = n;
+    while (k > 0) {
+        k -= 1;
+        var sum = b[k];
+        for (k + 1..n) |column| sum = sum.sub(a[k * n + column].mul(b[column]));
+        b[k] = sum.div(a[k * n + k]);
+    }
+}
+
+test "complex factors and solves of A and of A^T agree with dense elimination, and their residuals recomputed from A are within the bound" {
+    // Oracles. (1) The residual of each solve recomputed from the dense copy of each
+    // lane's matrix with a plain loop (rows of A for A x, columns for A^T y), against the
+    // backward-error bound of the real test with the complex magnitude: an n-fold sum of
+    // products each within 4 eps of exact (Higham 3.6), so 8 n eps (1 + (n - 1)/pivrel)
+    // n growth max|A| ||x||, magnitudes `|re| + |im|`. (2) Dense Gaussian elimination
+    // with partial pivoting on the modulus (`denseComplexSolve`), on A and on A^T built
+    // from the copy; the systems are well conditioned, so the two agree to 1e-9 of the
+    // solution's size. Each system is factored twice: the second factor replays.
+    const gpa = testing.allocator;
+    const Complex = std.math.Complex(f64);
+    var prng: std.Random.DefaultPrng = .init(0xc0a1e);
+    const random = prng.random();
+    var pool: exec.Pool = try .init(gpa, testing.io, 2);
+    defer pool.deinit(gpa);
+    const pivoting: Pivoting = .of(.{});
+    const lanes = 3;
+    for (0..40) |draw| {
+        const nodes: u32 = 2 + @as(u32, @intCast(draw % 24));
+        var system: System = try .init(gpa, random, nodes, random.uintLessThan(u32, @min(nodes - 1, 5) + 1));
+        defer system.deinit(gpa);
+        const n = system.n;
+        const made = try complexValues(system, gpa, random, lanes);
+        defer element.free(gpa, made.values);
+        defer gpa.free(made.dense);
+        const values: Split([]const f64) = .{ .re = made.values.re, .im = made.values.im };
+        var symbolic: Symbolic = try .init(gpa, system.assembly.pattern, .minimum_degree);
+        defer symbolic.deinit(gpa);
+        var numeric: ComplexNumeric = try .init(gpa, lanes);
+        defer numeric.deinit(gpa);
+        _ = try factor(&symbolic, &numeric, values, pivoting, gpa, &pool, .w4);
+        _ = try factor(&symbolic, &numeric, values, pivoting, gpa, &pool, .w4);
+        const b = try element.allocate(gpa, .complex, n * lanes);
+        defer element.free(gpa, b);
+        for (b.re, b.im) |*re, *im| {
+            re.* = random.float(f64) * 2 - 1;
+            im.* = random.float(f64) * 2 - 1;
+        }
+        inline for (.{ false, true }) |transposed| {
+            const x = try element.allocate(gpa, .complex, n * lanes);
+            defer element.free(gpa, x);
+            @memcpy(x.re, b.re);
+            @memcpy(x.im, b.im);
+            if (transposed) solveTransposed(&numeric, x, &pool, .w4) else solve(&numeric, x, &pool, .w4);
+            for (0..lanes) |lane| {
+                try testing.expect(!numeric.singular[lane]);
+                const matrix = made.dense[lane * n * n ..][0 .. n * n];
+                var dense = try gpa.alloc(Complex, n * n + n);
+                defer gpa.free(dense);
+                var residual_norm: f64 = 0;
+                var matrix_norm: f64 = 0;
+                var largest: f64 = 0;
+                var x_norm: f64 = 0;
+                for (0..n) |row| {
+                    var residual = Complex.init(b.re[row * lanes + lane], b.im[row * lanes + lane]);
+                    var row_sum: f64 = 0;
+                    for (0..n) |column| {
+                        const entry = if (transposed) matrix[column * n + row] else matrix[row * n + column];
+                        dense[row * n + column] = entry;
+                        residual = residual.sub(entry.mul(.init(x.re[column * lanes + lane], x.im[column * lanes + lane])));
+                        row_sum += @abs(entry.re) + @abs(entry.im);
+                        largest = @max(largest, @abs(entry.re) + @abs(entry.im));
+                    }
+                    dense[n * n + row] = .init(b.re[row * lanes + lane], b.im[row * lanes + lane]);
+                    residual_norm = @max(residual_norm, @abs(residual.re) + @abs(residual.im));
+                    matrix_norm = @max(matrix_norm, row_sum);
+                    x_norm = @max(x_norm, @abs(x.re[row * lanes + lane]) + @abs(x.im[row * lanes + lane]));
+                }
+                const size: f64 = @floatFromInt(n);
+                const eps = std.math.floatEps(f64);
+                const growth = @max(numeric.growth[lane], 1);
+                try testing.expect(residual_norm <= 8 * size * eps * (1 + (size - 1) / pivoting.relative) * size * growth * largest * x_norm);
+                denseComplexSolve(dense[0 .. n * n], dense[n * n ..], n);
+                for (0..n) |row| {
+                    const want = dense[n * n + row];
+                    try testing.expect(@abs(want.re - x.re[row * lanes + lane]) <= 1e-9 * x_norm);
+                    try testing.expect(@abs(want.im - x.im[row * lanes + lane]) <= 1e-9 * x_norm);
+                }
+            }
+        }
+    }
+}
+
+test "a real transposed solve satisfies A^T y = c to the backward-error bound, recomputed from A's columns" {
+    // Oracle: (A^T y)[j] is column j of A against y, summed from the slots with a plain
+    // loop that uses no factor, against the bound of the first test.
+    const gpa = testing.allocator;
+    var prng: std.Random.DefaultPrng = .init(0x7a25);
+    const random = prng.random();
+    var pool: exec.Pool = try .init(gpa, testing.io, 2);
+    defer pool.deinit(gpa);
+    const pivoting: Pivoting = .of(.{});
+    const lanes = 5;
+    for (0..40) |draw| {
+        const nodes: u32 = 2 + @as(u32, @intCast(draw % 30));
+        var system: System = try .init(gpa, random, nodes, random.uintLessThan(u32, @min(nodes - 1, 6) + 1));
+        defer system.deinit(gpa);
+        const pattern = system.assembly.pattern;
+        const n = system.n;
+        const values = try system.values(gpa, random, lanes);
+        defer gpa.free(values);
+        var symbolic: Symbolic = try .init(gpa, pattern, .minimum_degree);
+        defer symbolic.deinit(gpa);
+        var numeric: Numeric = try .init(gpa, lanes);
+        defer numeric.deinit(gpa);
+        _ = try factor(&symbolic, &numeric, values, pivoting, gpa, &pool, .w2);
+        const c = try gpa.alloc(f64, 2 * n * lanes);
+        defer gpa.free(c);
+        for (c[0 .. n * lanes]) |*value| value.* = random.float(f64) * 2 - 1;
+        const y = c[n * lanes ..];
+        @memcpy(y, c[0 .. n * lanes]);
+        solveTransposed(&numeric, y, &pool, .w2);
+        for (0..lanes) |lane| {
+            var residual_norm: f64 = 0;
+            var matrix_norm: f64 = 0;
+            var largest: f64 = 0;
+            var y_norm: f64 = 0;
+            for (0..n) |column| {
+                var residual = c[column * lanes + lane];
+                var column_sum: f64 = 0;
+                for (pattern.column_starts[column]..pattern.column_starts[column + 1]) |slot| {
+                    const a = values[slot * lanes + lane];
+                    residual -= a * y[pattern.row_of[slot].index() * lanes + lane];
+                    column_sum += @abs(a);
+                    largest = @max(largest, @abs(a));
+                }
+                residual_norm = @max(residual_norm, @abs(residual));
+                matrix_norm = @max(matrix_norm, column_sum);
+                y_norm = @max(y_norm, @abs(y[column * lanes + lane]));
+            }
+            const size: f64 = @floatFromInt(n);
+            const bound = 3 * size * std.math.floatEps(f64) * (1 + (size - 1) / pivoting.relative) * size * @max(numeric.growth[lane], 1) * largest * y_norm;
+            try testing.expect(residual_norm <= bound);
+        }
+    }
+}
+
+test "each complex lane equals its own run alone at width 1, factor, solve and transposed solve, a fallen-back lane included" {
+    // Oracle: each lane factored twice and solved as a batch of one lane at width 1 on
+    // one worker; the batch at every width on one worker and on three gives every lane
+    // the same flags, estimates and solutions bit for bit. In the second values lane 2
+    // has node row 3 scaled down by 1e-7, so its frozen pivot fails and it falls back.
+    const gpa = testing.allocator;
+    var prng: std.Random.DefaultPrng = .init(0xa11e);
+    const random = prng.random();
+    var system: System = try .init(gpa, random, 18, 3);
+    defer system.deinit(gpa);
+    const pattern = system.assembly.pattern;
+    const n = system.n;
+    const lane_count = 7;
+    const first = try complexValues(system, gpa, random, lane_count);
+    defer element.free(gpa, first.values);
+    defer gpa.free(first.dense);
+    const next = try complexValues(system, gpa, random, lane_count);
+    defer element.free(gpa, next.values);
+    defer gpa.free(next.dense);
+    for (0..n) |column| for (pattern.column_starts[column]..pattern.column_starts[column + 1]) |slot| {
+        if (pattern.row_of[slot].index() != 3) continue;
+        next.values.re[slot * lane_count + 2] *= 1e-7;
+        next.values.im[slot * lane_count + 2] *= 1e-7;
+    };
+    const rhs = try element.allocate(gpa, .complex, n * lane_count);
+    defer element.free(gpa, rhs);
+    for (rhs.re, rhs.im) |*re, *im| {
+        re.* = random.float(f64) * 10 - 5;
+        im.* = random.float(f64) * 10 - 5;
+    }
+    var ordered: Symbolic = try .init(gpa, pattern, .minimum_degree);
+    defer ordered.deinit(gpa);
+    const pivoting: Pivoting = .of(.{});
+    var single: exec.Pool = try .init(gpa, testing.io, 1);
+    defer single.deinit(gpa);
+
+    // Lane by lane alone: the solutions of A and of A^T, parts adjacent.
+    var alone_fallbacks: u64 = 0;
+    const want = try gpa.alloc(f64, 4 * n * lane_count);
+    defer gpa.free(want);
+    for (0..lane_count) |lane| {
+        var one: ComplexNumeric = try .init(gpa, 1);
+        defer one.deinit(gpa);
+        for ([_]Split([]f64){ first.values, next.values }) |values| {
+            const own = try element.allocate(gpa, .complex, pattern.slotCount());
+            defer element.free(gpa, own);
+            for (0..pattern.slotCount()) |slot| {
+                own.re[slot] = values.re[slot * lane_count + lane];
+                own.im[slot] = values.im[slot * lane_count + lane];
+            }
+            _ = try factor(&ordered, &one, .{ .re = own.re, .im = own.im }, pivoting, gpa, &single, .w1);
+        }
+        alone_fallbacks += one.fallback_count;
+        if (lane == 2) try testing.expectEqual(@as(u64, 1), one.fallback_count);
+        try testing.expect(!one.singular[0]);
+        for (0..2) |orientation| {
+            const x = try element.allocate(gpa, .complex, n);
+            defer element.free(gpa, x);
+            for (0..n) |row| {
+                x.re[row] = rhs.re[row * lane_count + lane];
+                x.im[row] = rhs.im[row * lane_count + lane];
+            }
+            if (orientation == 0) solve(&one, x, &single, .w1) else solveTransposed(&one, x, &single, .w1);
+            for (0..n) |row| {
+                want[((orientation * 2) * n + row) * lane_count + lane] = x.re[row];
+                want[((orientation * 2 + 1) * n + row) * lane_count + lane] = x.im[row];
+            }
+        }
+    }
+
+    for ([_]u32{ 1, 3 }) |workers| for (std.enums.values(exec.Width)) |width| {
+        var pool: exec.Pool = try .init(gpa, testing.io, workers);
+        defer pool.deinit(gpa);
+        var numeric: ComplexNumeric = try .init(gpa, lane_count);
+        defer numeric.deinit(gpa);
+        _ = try factor(&ordered, &numeric, .{ .re = first.values.re, .im = first.values.im }, pivoting, gpa, &pool, width);
+        _ = try factor(&ordered, &numeric, .{ .re = next.values.re, .im = next.values.im }, pivoting, gpa, &pool, width);
+        try testing.expectEqual(alone_fallbacks, numeric.fallback_count);
+        for (0..2) |orientation| {
+            const x = try element.allocate(gpa, .complex, n * lane_count);
+            defer element.free(gpa, x);
+            @memcpy(x.re, rhs.re);
+            @memcpy(x.im, rhs.im);
+            if (orientation == 0) solve(&numeric, x, &pool, width) else solveTransposed(&numeric, x, &pool, width);
+            try expectSameBits(want[(orientation * 2) * n * lane_count ..][0 .. n * lane_count], x.re);
+            try expectSameBits(want[(orientation * 2 + 1) * n * lane_count ..][0 .. n * lane_count], x.im);
+        }
+    };
 }
