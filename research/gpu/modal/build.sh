@@ -10,7 +10,7 @@ V=/vol
 mkdir -p "$V/logs" "$V/bin-$TAG"
 exec >>"$V/logs/build-$TAG.log" 2>&1
 echo "=== start $(date -u +%FT%TZ) tag=$TAG"
-nproc; free -g | head -2
+nproc
 cat "$V"/src/chunk-* | base64 -d > /tmp/core.tar.xz
 ACTUAL=$(sha256sum /tmp/core.tar.xz | cut -d' ' -f1)
 echo "sha256 $ACTUAL"

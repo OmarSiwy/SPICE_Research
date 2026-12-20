@@ -79,7 +79,7 @@
     },
 
     // The program `zig build bench` runs. It may import any module above.
-    .bench = .{ .name = "bench", .path = "tools/bench.zig", .imports = .{ "probe", "exec", "cases", "bottleneck", "bench_options" } },
+    .bench = .{ .name = "bench", .path = "tools/bench.zig", .imports = .{ "probe", "exec", "plan", "cases", "bottleneck", "bench_options" } },
     // The program `zig build calibrate` runs: the machine file of this host and its first CUDA card.
     .calibrate = .{ .name = "calibrate_tool", .path = "tools/calibrate.zig", .imports = .{ "plan", "calibrate" } },
 

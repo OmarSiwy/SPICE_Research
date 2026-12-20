@@ -58,15 +58,15 @@ const width_lanes = 8;
 pub fn measure(gpa: Allocator, arena: Allocator, io: std.Io, sizes: Sizes) !Host {
     for (sizes.instances[0 .. sizes.instances.len - 1], sizes.instances[1..]) |lower, upper| assert(lower < upper);
     assert(sizes.repeats >= 1);
-    const cores: u32 = @intCast(std.Thread.getCpuCount() catch 1);
+    const cpuinfo = readStreaming(gpa, io, "/proc/cpuinfo") catch null;
+    defer if (cpuinfo) |text| gpa.free(text);
+    const cores = coreCount(std.Thread.getCpuCount() catch null, if (cpuinfo) |text| processors(text) else 0);
     var all: exec.Pool = try .init(gpa, io, cores);
     defer all.deinit(gpa);
     var one: exec.Pool = try .init(gpa, io, 1);
     defer one.deinit(gpa);
-    const cpuinfo = readStreaming(gpa, io, "/proc/cpuinfo") catch null;
-    defer if (cpuinfo) |text| gpa.free(text);
     return .{
-        .name = try arena.dupe(u8, if (cpuinfo) |text| field(text, "model name") orelse "unknown" else "unknown"),
+        .name = if (cpuinfo) |text| try cpuName(arena, text) else "unknown",
         .cores = .{ .value = cores, .evidence = .measured },
         .sockets = if (cpuinfo) |text| sockets(text) else null,
         .numa_nodes = numaNodes(io),
@@ -141,6 +141,35 @@ fn field(text: []const u8, key: []const u8) ?[]const u8 {
         return std.mem.trim(u8, line[colon + 1 ..], " \t");
     }
     return null;
+}
+
+/// The processor's name in `/proc/cpuinfo`: its `model name`, else, where
+/// that is missing or says `unknown` (a gVisor sandbox's), its vendor,
+/// family and model numbers; `unknown` when it has none of them.
+fn cpuName(arena: Allocator, text: []const u8) Allocator.Error![]const u8 {
+    if (field(text, "model name")) |model_name| if (!std.mem.eql(u8, model_name, "unknown")) return arena.dupe(u8, model_name);
+    const vendor = field(text, "vendor_id") orelse return "unknown";
+    return std.fmt.allocPrint(arena, "{s} family {s} model {s}", .{ vendor, field(text, "cpu family") orelse "?", field(text, "model") orelse "?" });
+}
+
+/// The cores the process may use: the affinity mask's count when it is
+/// between 1 and the processors `/proc/cpuinfo` lists (or that list is
+/// empty), else that list's count, else 1. A gVisor GPU sandbox's mask can
+/// fill the whole set, which the standard library's 10-bit count wraps to
+/// 0 (DECISIONS G6).
+fn coreCount(affinity: ?usize, listed: u32) u32 {
+    if (affinity) |count| if (count >= 1 and (listed == 0 or count <= listed)) return @intCast(count);
+    return @max(1, listed);
+}
+
+/// The `processor` lines of `/proc/cpuinfo`.
+fn processors(text: []const u8) u32 {
+    var count: u32 = 0;
+    var lines = std.mem.splitScalar(u8, text, '\n');
+    while (lines.next()) |line| {
+        if (field(line, "processor") != null) count += 1;
+    }
+    return count;
 }
 
 /// Distinct `physical id` values of `/proc/cpuinfo`, or null when it lists none.
@@ -291,6 +320,28 @@ test "field and sockets read /proc/cpuinfo's lines" {
     try testing.expectEqualStrings("Test CPU @ 1.00GHz", field(text, "model name").?);
     try testing.expectEqual(@as(u32, 2), sockets(text).?.value);
     try testing.expectEqual(@as(?Known(u32), null), sockets("processor\t: 0\n"));
+}
+
+test "coreCount trusts the affinity mask only within the listed processors" {
+    // Oracle: the rule of `coreCount`, case by case.
+    try testing.expectEqual(@as(u32, 8), coreCount(8, 16));
+    try testing.expectEqual(@as(u32, 8), coreCount(8, 0));
+    try testing.expectEqual(@as(u32, 8), coreCount(0, 8));
+    try testing.expectEqual(@as(u32, 8), coreCount(1000, 8));
+    try testing.expectEqual(@as(u32, 8), coreCount(null, 8));
+    try testing.expectEqual(@as(u32, 1), coreCount(null, 0));
+    try testing.expectEqual(@as(u32, 2), processors("processor\t: 0\nmodel\t: 1\n\nprocessor\t: 1\n"));
+}
+
+test "cpuName falls back to the vendor, family and model where the model name is unknown" {
+    // Oracle: hand-written cpuinfo texts, one as a gVisor sandbox writes it.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    try testing.expectEqualStrings("Test CPU @ 1.00GHz", try cpuName(a, "model name\t: Test CPU @ 1.00GHz\n"));
+    const sandbox = "processor\t: 0\nvendor_id\t: AuthenticAMD\ncpu family\t: 25\nmodel\t\t: 1\nmodel name\t: unknown\n";
+    try testing.expectEqualStrings("AuthenticAMD family 25 model 1", try cpuName(a, sandbox));
+    try testing.expectEqualStrings("unknown", try cpuName(a, "processor\t: 0\n"));
 }
 
 test "a pass of a hand-written model and of a production model times something" {

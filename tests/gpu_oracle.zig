@@ -52,8 +52,11 @@ const Card = struct {
     /// Each column is its own allocation, so a pointer handed out stays valid.
     f64_columns: std.ArrayList(*exec.DeviceColumn(.cuda, f64)) = .empty,
     u32_columns: std.ArrayList(*exec.DeviceColumn(.cuda, u32)) = .empty,
-    /// What `get` downloaded, freed with the columns.
-    read: std.ArrayList([]u8) = .empty,
+    /// What `get` downloaded, freed with the columns: each allocation's
+    /// bytes at the alignment it was made with, so the free matches it.
+    read: std.ArrayList([]align(read_alignment.toByteUnits()) u8) = .empty,
+
+    const read_alignment: std.mem.Alignment = .of(f64);
 
     fn init(gpa: Allocator) Card {
         return .{ .gpa = gpa };
@@ -98,9 +101,11 @@ const Card = struct {
 
     /// What `column` holds once every queued launch is done.
     fn get(card: *Card, comptime T: type, column: *exec.DeviceColumn(.cuda, T)) ![]const T {
+        comptime assert(@alignOf(T) <= read_alignment.toByteUnits());
         try card.read.ensureUnusedCapacity(card.gpa, 1);
-        const values = try card.gpa.alloc(T, column.len);
-        card.read.appendAssumeCapacity(std.mem.sliceAsBytes(values));
+        const bytes = try card.gpa.alignedAlloc(u8, read_alignment, column.len * @sizeOf(T));
+        card.read.appendAssumeCapacity(bytes);
+        const values = std.mem.bytesAsSlice(T, bytes);
         try column.download(values);
         return values;
     }
