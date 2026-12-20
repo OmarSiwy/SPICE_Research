@@ -856,3 +856,106 @@ frequencies are lanes inside the query, not queries, so `features.lanes` is
 1 and `dc_sweep`'s factor is priced as one operating point's eleven
 factors (`actual/est` 1,194). Pricing them needs the analysis to report
 its inner lane count to `features.of`; not built.
+
+## 14. The production models through the library, and the release path
+
+Same host, 2026-12-20, at the head of `modellib` (`main` merged): the
+development build (`zig build bench -Dprobe`, the model library linked)
+and the release build (`zig build bench -Drelease -Dprobe`, the models
+compiled inline) run three times each, alternating, while another builder
+held one core. Calls and items are the same on both paths and in every
+run; times move by up to 40% between runs here. The three transient cases
+of DECISIONS ML9, from the library's quietest run:
+
+```
+tran_prelayout_bsim4_single  (Pre-layout, single circuit; stages=500)
+  runnable; queries 1, failed 0, Newton iterations at most 598; unknowns 504; linear sparse_lu (the features do not admit the alternative), width w4, workers 2
+  wall 851.042 ms, median of 5, spread 1.6% (846.572 to 859.960 ms)
+  region            share     calls          items      ns/item    median ms  spread   rate ns/item  distance  estimate ms  actual/est
+  evaluate          87.5%      1662         831000      896.344     744.8623    1.5%              -         -            -           -
+  assemble           6.2%       829        3832808       13.873      53.1738    1.5%              -         -            -           -
+  converge           2.4%       598            598    34516.375      20.6408    5.1%              -         -            -           -
+  step_control       0.9%       693            693    11085.683       7.6824    1.5%              -         -            -           -
+  factor             0.7%       598         597802       10.224       6.1121    4.5%          0.400    25.56x       0.1198       51.04
+  symbolic           0.5%         1           2508     1611.121       4.0407   10.6%              -         -            -           -
+  solve              0.4%       598            598     6211.381       3.7144    3.4%              -    12.34x       0.3010       12.34
+  commit_snapshot    0.2%       231        7451136        0.236       1.7592    7.9%              -         -            -           -
+  output             0.1%       234         945344        0.968       0.9147    9.4%              -         -            -           -
+  stamp_linear       0.0%       232         126866        2.046       0.2596   27.7%              -         -            -           -
+  schedule           0.0%         2              2    22507.000       0.0450   68.2%              -         -            -           -
+  plan               0.0%         1              1     4472.000       0.0045   15.9%              -         -            -           -
+  unattributed       0.9%                                             7.8327
+  weakest   evaluate: 87.5% of wall, no ceiling to compare against: measure its rate | expected evaluate: matches
+
+tran_prelayout_bsim4_sweep  (Pre-layout sweeps; stages=25 points=16)
+  runnable; queries 16, failed 0, Newton iterations at most 600; unknowns 29; linear sparse_lu (the features do not admit the alternative), width w4, workers 2
+  wall 550.055 ms, median of 5, spread 2.1% (542.210 to 553.903 ms)
+  region            share     calls          items      ns/item    median ms  spread   rate ns/item  distance  estimate ms  actual/est
+  evaluate          93.8%      1778         711200      725.805     516.1928    2.2%              -         -            -           -
+  assemble           2.2%       887        3573088        3.361      12.0104    1.3%              -         -            -           -
+  converge           1.9%       656           9059     1159.783      10.5065    2.4%              -         -            -           -
+  factor             0.5%       656         493359        5.448       2.6879   36.6%          0.400    13.62x       0.0902       29.79
+  step_control       0.4%       693          11088      190.351       2.1106    2.2%              -         -            -           -
+  solve              0.2%       656          10496      130.235       1.3669   25.1%              -     5.35x       0.2554        5.35
+  output             0.2%       234         898304        1.057       0.9491    5.0%              -         -            -           -
+  commit_snapshot    0.1%       231        6859776        0.102       0.6982    6.2%              -         -            -           -
+  symbolic           0.0%         1            133     1476.361       0.1964   20.9%              -         -            -           -
+  stamp_linear       0.0%       232         114656        1.711       0.1962    4.5%              -         -            -           -
+  schedule           0.0%         2             32     1173.094       0.0375   90.2%              -         -            -           -
+  plan               0.0%         1             16      292.500       0.0047   16.6%              -         -            -           -
+  unattributed       0.6%                                             3.0983
+  weakest   evaluate: 93.8% of wall, no ceiling to compare against: measure its rate | expected evaluate: matches
+
+tran_postlayout_bsim4  (Post-layout, single run; stages=100 segments=10)
+  runnable; queries 1, failed 0, Newton iterations at most 475; unknowns 1094; linear sparse_lu (the features do not admit the alternative), width w4, workers 2
+  wall 145.317 ms, median of 5, spread 1.0% (144.573 to 146.000 ms)
+  region            share     calls          items      ns/item    median ms  spread   rate ns/item  distance  estimate ms  actual/est
+  evaluate          67.4%      1416         141600      691.886      97.9711    0.3%              -         -            -           -
+  assemble          11.9%       706        4094528        4.219      17.2737    9.0%              -         -            -           -
+  factor             5.8%       475        1036252        8.078       8.3710    1.4%          0.400    20.20x       0.2612       32.04
+  solve              4.1%       475            475    12524.676       5.9492    2.1%              -    10.86x       0.5480       10.86
+  step_control       2.9%       693            693     6137.964       4.2536    3.3%              -         -            -           -
+  converge           2.6%       475            475     8036.596       3.8174    7.4%              -         -            -           -
+  commit_snapshot    2.3%       231       16173696        0.208       3.3641    2.1%              -         -            -           -
+  output             0.7%       234        2049824        0.496       1.0175   16.4%              -         -            -           -
+  symbolic           0.7%         1           3676      269.043       0.9890    9.9%              -         -            -           -
+  stamp_linear       0.1%       232         184466        0.749       0.1382   27.1%              -         -            -           -
+  schedule           0.0%         2              2    10506.000       0.0210  203.2%              -         -            -           -
+  plan               0.0%         1              1     3067.000       0.0031   44.6%              -         -            -           -
+  unattributed       1.5%                                             2.1481
+  weakest   evaluate: 67.4% of wall, no ceiling to compare against: measure its rate | expected stamp_linear: differs
+```
+
+Every one runs the fixture's 2 ns of pulses in 231 accepted steps (each
+lane of the sweep too), the same step count as the five-stage oracle deck
+of ML8, so the step control is the deck's and the cost scales with the
+stages. `evaluate` holds 87.5% of the 500-stage chain, inside the round-4
+oracle's 83 to 88% for ngspice at 1k transistors; it holds 93.8% of the
+sweep, whose lanes share one pattern, and 67.4% of the post-layout chain,
+where the RC ladders add 990 linear unknowns and the factor and solve
+grow (`expected stamp_linear: differs`: the extracted R and C are stamped
+once per step, not per iteration, so restamping is 0.1% here).
+
+`evaluate` per item (one instance at one point: `limit`, `linearize` and
+the shift in one chunk call), best of three runs per path, and section
+11's per-point figures of the design before:
+
+| Case | Library | Inline | Inline against library | Section 11 (per point) |
+|---|---|---|---|---|
+| `prelayout_bsim4_small` | 909 ns | 884 ns | -2.8% | 1,144 ns |
+| `prelayout_bsim4_large` | 1,077 ns | 1,028 ns | -4.6% | 1,308 ns |
+| `prelayout_bsim4_sweep` | 1,183 ns | 1,153 ns | -2.5% | 1,613 ns |
+| `postlayout_bsim4_dc` | 952 ns | 933 ns | -2.0% | 1,155 ns |
+| `tran_prelayout_bsim4_single` | 896 ns | 919 ns | +2.4% | - |
+| `tran_prelayout_bsim4_sweep` | 726 ns | 714 ns | -1.7% | - |
+| `tran_postlayout_bsim4` | 687 ns | 679 ns | -1.1% | - |
+
+Compiling the models inline gains nothing that this host can resolve: the
+chunk loop and the model's body are one compilation unit on both paths,
+and what the library path adds is one indirect call per chunk of up to
+4,096 elements. The per-chunk calls are 18 to 27% below the per-point ones
+of section 11, measured on the same host with one other builder; the
+sweep gains most. The transient items count `accept` too (the stateful
+BSIM4 commits at every accepted step, ML7): 831 evaluations per
+transistor for 598 Newton iterations. ngspice's own rate on this host is
+not measured (request 18).

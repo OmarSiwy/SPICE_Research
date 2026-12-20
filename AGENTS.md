@@ -133,4 +133,11 @@ governs.
   through OSDI: `python3 -I tests/fixtures/models/generate.py NGSPICE VERA
   ZIG` rewrites `tests/fixtures/models.zon` and the decks beside the script;
   its transient fixture is a deck of `tests/fixtures/ngspice_transient.py`.
-- Build time (2 cores, the default models; docs/DECISIONS.md ML5): BUILDTIMES
+- Build time (2 cores, the default models; docs/DECISIONS.md ML5): `zig build`
+  cold 374 s (VerA's compiler 290 s of it, the four model objects about
+  60 s, both once per cache); `zig build test` warm 3 s, about 4 min after
+  any core edit, none of it a model (the roots recompile in under a
+  minute; the rest is the suites running, mostly `bench_cases`, request
+  35); `test -Doptimize=ReleaseFast` cold about 17 min. `zig build check`
+  is the edit loop. A second worktree can point `ZIG_LOCAL_CACHE_DIR` at
+  this one's cache to skip VerA's compile; nothing else is shared.

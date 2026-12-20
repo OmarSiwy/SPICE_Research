@@ -1831,22 +1831,80 @@ PTX). The layout record is shared with the CPU objects, and the core's
 table gains one entry set per backend. Nothing of it is built.
 
 **ML5. Build and run time, before and after.**
-FILL
+Host: 2 cores, 7.5 GB, shared with other builders (one of them held a core
+through most of the "after" runs), the default four models. "Before" is
+the `models` builder's figures at 783054c (BENCH section 11), whose suite
+was smaller; "after" is this design, measured once each, at a3c512d (the
+cold column, before `main`'s small-signal merge) and at the head (the
+edits, with `tests/model_link.zig` out of `zig build test`). A cold row is
+the first run of its command in an empty `.zig-cache`, after the rows
+above it.
+
+| Command | Before | After |
+|---|---|---|
+| `zig build`, cold (VerA's compiler about 290 s of it) | 586 s | 374 s |
+| `zig build test`, cold, after it | 68 s | 244 s (the model-link copies in Debug inside) |
+| `zig build test -Doptimize=ReleaseFast`, cold | not measured | 1,022 s (the copies inside); 1,007 s at the head, no model in it: LLVM on the 44 roots |
+| `zig build test`, warm, nothing changed | 2.3 s | 3.2 s |
+| `zig build test` after an edit to `src/core/root.zig` | not measured | 244 s; no model compiles |
+| `zig build test` after an edit to `src/device/vera_map.zig` | 99 s (the four libraries rebuilt) | 275 s; no model compiles |
+| `zig build test` after an edit to the library (`src/vera/`) | (no library) | 299 s (the four objects and the copies) |
+| `zig build test-release -Drelease` (the four copies, ReleaseFast) | (none) | 126 s |
+| `zig build bench -Dprobe` (most of it the run) | 35 s | 83 s |
+| `zig build bench -Drelease -Dprobe` (models inline) | (none) | 198 s |
+| `zig build bench -Dmodels=all`, ReleaseFast | over 50 min, unfinished | not measured |
+
+Where the edits' time goes, from Zig's own summary: no step compiles a
+model; the 44 test roots recompile in about 47 s of compiler time
+together, and the rest is the tests running again, 180 s of it
+`bench_cases` (Debug, built with the probe in and out, 90 s each;
+request 35). The model objects cost about 63 s of one core, once per
+cache (`psp103` 40 s, `bsim4va` 21 s, `mos1` and `diode` 1 s each), and
+are rebuilt only by an edit to `src/vera/`, the generated models or VerA;
+`tools/model_cache.py` checks that a core edit and another build mode
+reuse them. The core's compile does not grow with the model count (a
+model is one row of the externals' table), so `-Dmodels=all` costs the
+48 objects once and nothing per test root; the before design instantiated
+every kernel per model in every root, which is what ran past 50 minutes.
+Worktrees can share one local cache (`ZIG_LOCAL_CACHE_DIR` set to one
+directory), and it pays for the largest cold step only: a second worktree
+on this cache reused VerA's compiler (the 290 s step) and the GPU tool,
+and compiled everything else again (`zig build check` in 61 s, mostly
+the four objects), because Zig keys a source file of the build root,
+and a run step's input file, on its absolute path, so the same file in
+another worktree is another input. No build option changes that.
+
+At run time the library costs nothing measurable against the inline
+path. The two bench executables (`zig build bench -Dprobe`, and with
+`-Drelease`) ran three times each, alternating, on the seven BSIM4 cases;
+the best `evaluate` rate of each path differs by -2.4% to +4.6% per case
+(inline faster on six), inside the host's run-to-run spread (up to 40%
+with another builder running); docs/BENCH.md section 14 has the rows.
+What does show is the per-chunk call against the per-point one of the
+design before: the four operating-point cases' best rates are 18% to 27%
+below section 11's (909 against 1,144 ns per item on the small chain).
+The inline path is kept for what a release needs, one artifact with
+nothing to link, and the bitwise check (ML3) is what makes it safe to
+ship the path the tests did not run.
 
 **ML6. Files outside the model library's own, edited for it.**
 `src/device/models.zig`, `batch.zig`, `root.zig`, `assembly.zig` (the
 production arm, the layout record read by every layout-only stage);
 `src/kernel/root.zig` and `library.zig`; `src/technique/charge_flux_mna.zig`
-(device contributions from the layout record), `src/analysis/op.zig`
-(re-seeding a limiting batch), `src/run/features.zig` and
+(device contributions from the layout record), `src/operating_point.zig`
+(re-seeding a limiting batch), `src/small_signal/noise_sources.zig` and
+`parameters.zig` (ML10), `src/events/state.zig` and
+`src/analysis/tran.zig` (ML7), `src/run/features.zig` and
 `src/bench/measure.zig` (a batch's name from its tag); `src/bench/circuits/cmos.zig`,
 `tests/fixtures/models/circuits.zig`, `tests/models.zig`,
 `tests/devices.zig`, `tests/assembly.zig` (the production doors and
 `HandWritten`); `src/registry/case.zig` (a branch quota the merged case
 registry exceeded: every case's size text counts against one budget, and
-the merge of `main` brought it to eighteen cases). Each adds or reads the
-record in place of a per-model instantiation; no contract declaration and
-no meaning changed.
+the merge of `main` brought it to eighteen cases); `build.zig` (the
+options `-Drelease` and `-Dmodel-link`, the `test-release` step, the
+ABI module in every instance). Each adds or reads the record in place of
+a per-model instantiation; no contract declaration and no meaning
+changed.
 
 **ML7. The time loop drives device state: committed at the start point and on every accepted step, set back elsewhere.**
 `assembly.acceptStep` runs every stateful batch's `accept` at the step's
@@ -1917,5 +1975,9 @@ leaves the same row and adds nothing; a correlated or flicker term reads
 NaN, so a noise analysis over such a model reports NaN until V18. The
 AC fixture: `tests/fixtures/ngspice_ac.py` runs a BSIM4 common-source
 amplifier on ngspice 45.2's own BSIM4, 26 frequencies from 1 MHz to
-100 GHz; ACFILL
+100 GHz; the core's output phasor is within 5.6e-12 of its magnitude at
+the worst frequency and its operating point 5.6e-16 V from ngspice's, and
+the tolerance is 6e-11, about ten times that (T13). Seen red: a
+production model's capacitance stamps entered unsigned fail it (and the
+BSIM4 transient deck of ML8).
 
