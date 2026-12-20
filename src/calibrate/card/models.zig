@@ -21,7 +21,7 @@ const exec = @import("exec");
 const device = @import("device");
 const kernel = @import("kernel");
 const plan = @import("plan");
-const timing = @import("timing.zig");
+const timing = @import("../timing.zig");
 const machine = plan.machine;
 const contract = device.contract;
 const Host = machine.Host;
@@ -110,8 +110,7 @@ fn Pass(comptime kind: device.HandWritten) type {
 
         fn init(gpa: Allocator, ordinal: u32, count: u32) !Self {
             var pass: Self = undefined;
-            const travelling = if (Limit == void) n else pass.iterate.len;
-            pass.up = try gpa.alloc(f64, travelling * @as(usize, count));
+            pass.up = try gpa.alloc(f64, n * @as(usize, count));
             errdefer gpa.free(pass.up);
             pass.down = try gpa.alloc(f64, Evaluate.output_count * @as(usize, count));
             errdefer gpa.free(pass.down);

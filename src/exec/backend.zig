@@ -37,19 +37,6 @@ pub const Capability = struct {
     }
 };
 
-/// Asks the driver of `backend` how many devices it lists. Never fails: a
-/// missing driver or a failed query is a count of 0. Loads the driver
-/// library on the first call for a GPU backend.
-pub fn capability(backend: Backend) Capability {
-    const device_count: u32 = switch (backend) {
-        .cpu => 1,
-        .cuda => g.runtime.cuda.deviceCount() catch 0,
-        .hip => g.runtime.hip.deviceCount() catch 0,
-    };
-    if (backend == .cpu) assert(device_count == 1);
-    return .{ .device_count = device_count };
-}
-
 /// What the driver reports about one device: the record a machine file
 /// keeps beside its measured rows, and the vendor's numbers it may price with.
 pub const Description = struct {
@@ -70,6 +57,19 @@ pub const Description = struct {
         return description.name_bytes[0..description.name_len];
     }
 };
+
+/// Asks the driver of `backend` how many devices it lists. Never fails: a
+/// missing driver or a failed query is a count of 0. Loads the driver
+/// library on the first call for a GPU backend.
+pub fn capability(backend: Backend) Capability {
+    const device_count: u32 = switch (backend) {
+        .cpu => 1,
+        .cuda => g.runtime.cuda.deviceCount() catch 0,
+        .hip => g.runtime.hip.deviceCount() catch 0,
+    };
+    if (backend == .cpu) assert(device_count == 1);
+    return .{ .device_count = device_count };
+}
 
 /// Asks the driver of `backend` about device `ordinal`. Retains the
 /// device's context, which the process keeps.

@@ -47,6 +47,9 @@ pub const Sizes = struct {
 /// calibration times uses them, as a session at default accuracy does.
 pub const pivoting: sparse_lu.Pivoting = .{ .relative = 1e-3, .absolute = 1e-13 };
 
+/// Lanes the factor's width is chosen on: one group of the widest width.
+const width_lanes = 8;
+
 /// Measures the host: its identity from the operating system, then every
 /// rate on its own cores. Every slice of the result lives in `arena`;
 /// `gpa` holds nothing on return.
@@ -217,9 +220,6 @@ fn factor(gpa: Allocator, arena: Allocator, io: std.Io, one: *exec.Pool, all: *e
     }
     return result;
 }
-
-/// Lanes the factor's width is chosen on: one group of the widest width.
-const width_lanes = 8;
 
 /// A replay of `lane_count` lanes of `symbolic` on `pool` at `width`: the
 /// first factor pivots and is not timed, every timed one replays.

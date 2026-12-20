@@ -46,18 +46,436 @@ const covered = [_][]const u8{
     "apply_matrix",      "newton_update",
 };
 
+/// Device columns made for one test on device 0, freed together.
+const Card = struct {
+    gpa: Allocator,
+    /// Each column is its own allocation, so a pointer handed out stays valid.
+    f64_columns: std.ArrayList(*exec.DeviceColumn(.cuda, f64)) = .empty,
+    u32_columns: std.ArrayList(*exec.DeviceColumn(.cuda, u32)) = .empty,
+    /// What `get` downloaded, freed with the columns.
+    read: std.ArrayList([]u8) = .empty,
+
+    fn init(gpa: Allocator) Card {
+        return .{ .gpa = gpa };
+    }
+
+    fn deinit(card: *Card) void {
+        inline for (.{ &card.f64_columns, &card.u32_columns }) |list| {
+            for (list.items) |column| {
+                column.free();
+                card.gpa.destroy(column);
+            }
+            list.deinit(card.gpa);
+        }
+        for (card.read.items) |bytes| card.gpa.free(bytes);
+        card.read.deinit(card.gpa);
+    }
+
+    /// A column of `len` elements of `T`, each zero.
+    fn zeros(card: *Card, comptime T: type, len: usize) !*exec.DeviceColumn(.cuda, T) {
+        const values = try card.gpa.alloc(T, len);
+        defer card.gpa.free(values);
+        @memset(values, 0);
+        return card.put(T, values);
+    }
+
+    /// A column holding `values`.
+    fn put(card: *Card, comptime T: type, values: []const T) !*exec.DeviceColumn(.cuda, T) {
+        const list = switch (T) {
+            f64 => &card.f64_columns,
+            u32 => &card.u32_columns,
+            else => @compileError("no column list for " ++ @typeName(T)),
+        };
+        try list.ensureUnusedCapacity(card.gpa, 1);
+        const column = try card.gpa.create(exec.DeviceColumn(.cuda, T));
+        errdefer card.gpa.destroy(column);
+        column.* = try .alloc(0, values.len);
+        errdefer column.free();
+        try column.upload(values);
+        list.appendAssumeCapacity(column);
+        return column;
+    }
+
+    /// What `column` holds once every queued launch is done.
+    fn get(card: *Card, comptime T: type, column: *exec.DeviceColumn(.cuda, T)) ![]const T {
+        try card.read.ensureUnusedCapacity(card.gpa, 1);
+        const values = try card.gpa.alloc(T, column.len);
+        card.read.appendAssumeCapacity(std.mem.sliceAsBytes(values));
+        try column.download(values);
+        return values;
+    }
+};
+
+/// A random sparse system of 41 unknowns, diagonally dominant in every lane
+/// but lane 5, whose diagonal entry in column 3 is 1e-30: its pattern and
+/// slot values.
+const System = struct {
+    assembly: core.pattern.Assembly,
+    values: []f64,
+
+    fn init(gpa: Allocator, seed: u64) !System {
+        const n = 41;
+        var prng: std.Random.DefaultPrng = .init(seed);
+        const random = prng.random();
+        var rows: std.ArrayList(core.UnknownId) = .empty;
+        defer rows.deinit(gpa);
+        var columns: std.ArrayList(core.UnknownId) = .empty;
+        defer columns.deinit(gpa);
+        for (0..n) |column| {
+            try rows.append(gpa, .from(@intCast(column)));
+            try columns.append(gpa, .from(@intCast(column)));
+            for (0..3) |_| {
+                const row = random.uintLessThan(u32, n);
+                if (row == column) continue;
+                try rows.appendSlice(gpa, &.{ .from(row), .from(@intCast(column)) });
+                try columns.appendSlice(gpa, &.{ .from(@intCast(column)), .from(row) });
+            }
+        }
+        var assembly = try core.pattern.build(gpa, n, rows.items, columns.items);
+        errdefer assembly.deinit(gpa);
+        const pattern = assembly.pattern;
+        const values = try gpa.alloc(f64, @as(usize, pattern.slotCount()) * lane_count);
+        for (0..n) |column| for (pattern.column_starts[column]..pattern.column_starts[column + 1]) |slot| {
+            const diagonal = pattern.row_of[slot].index() == column;
+            for (0..lane_count) |lane| {
+                const tiny = diagonal and lane == 5 and column == 3;
+                values[slot * lane_count + lane] = if (tiny) 1e-30 else if (diagonal) 8 + random.float(f64) else random.float(f64) - 0.5;
+            }
+        };
+        return .{ .assembly = assembly, .values = values };
+    }
+
+    fn deinit(system: *System, gpa: Allocator) void {
+        system.assembly.deinit(gpa);
+        gpa.free(system.values);
+        system.* = undefined;
+    }
+};
+
+/// A dense factor of `System`'s pattern on the host, lane 5's fourth column
+/// zeroed so that it is singular, with a right-hand side per lane.
+const Dense = struct {
+    system: System,
+    symbolic: dense_lu.Symbolic,
+    numeric: dense_lu.Numeric,
+    rhs: []f64,
+    pool: exec.Pool,
+
+    /// The planes `lu_factor` wrote on the card.
+    const Factored = struct {
+        factors: *exec.DeviceColumn(.cuda, f64),
+        pivots: *exec.DeviceColumn(.cuda, u32),
+        estimates: *exec.DeviceColumn(.cuda, f64),
+        singular: *exec.DeviceColumn(.cuda, u32),
+    };
+
+    fn init(gpa: Allocator) !Dense {
+        var system = try System.init(gpa, 0xde05);
+        errdefer system.deinit(gpa);
+        const pattern = system.assembly.pattern;
+        for (pattern.column_starts[3]..pattern.column_starts[4]) |slot| system.values[slot * lane_count + 5] = 0;
+        var symbolic = try dense_lu.Symbolic.init(gpa, pattern);
+        errdefer symbolic.deinit(gpa);
+        var numeric = try dense_lu.Numeric.init(gpa, symbolic, lane_count);
+        errdefer numeric.deinit(gpa);
+        var prng: std.Random.DefaultPrng = .init(0xde06);
+        const rhs = try randomColumn(gpa, prng.random(), @as(usize, symbolic.n) * lane_count);
+        errdefer gpa.free(rhs);
+        var pool: exec.Pool = try .init(gpa, testing.io, 1);
+        errdefer pool.deinit(gpa);
+        dense_lu.factor(symbolic, &numeric, system.values, 1e-13, &pool, .w1);
+        return .{ .system = system, .symbolic = symbolic, .numeric = numeric, .rhs = rhs, .pool = pool };
+    }
+
+    fn deinit(dense: *Dense, gpa: Allocator) void {
+        dense.pool.deinit(gpa);
+        gpa.free(dense.rhs);
+        dense.numeric.deinit(gpa);
+        dense.symbolic.deinit(gpa);
+        dense.system.deinit(gpa);
+        dense.* = undefined;
+    }
+
+    /// Runs `lu_factor` on the card over the same values and returns its planes.
+    fn onCard(dense: *Dense, launch: anytype, on_card: *Card) !Factored {
+        const n: usize = dense.symbolic.n;
+        const factored: Factored = .{
+            .factors = try on_card.zeros(f64, n * n * lane_count),
+            .pivots = try on_card.zeros(u32, n * lane_count),
+            .estimates = try on_card.zeros(f64, 2 * lane_count),
+            .singular = try on_card.zeros(u32, lane_count),
+        };
+        try launch.run(.{
+            try on_card.put(f64, dense.system.values), try on_card.put(u32, dense.symbolic.entry_of_slot),
+            factored.factors,                          factored.pivots,
+            factored.estimates,                        factored.singular,
+            lane_count,                                dense.symbolic.entry_of_slot.len,
+            n,                                         1e-13,
+        });
+        return factored;
+    }
+};
+
+/// A sparse replay of `System` on the host, each lane at width 1 on the
+/// symbolic step's frozen structure, with a right-hand side per lane. Lane
+/// 5's row 3 holds only its diagonal of 1e-30, so that pivot stays tiny
+/// under a column of order one and the lane fails its threshold.
+const Sparse = struct {
+    system: System,
+    symbolic: sparse_lu.Symbolic,
+    planes: struct { lower: []f64, upper: []f64, diagonal: []f64, work: []f64 },
+    estimates: []f64,
+    failed: []bool,
+    rhs: []f64,
+
+    const relative = 1e-3;
+    const absolute = 0;
+
+    /// The planes `lu_replay` wrote on the card.
+    const Factored = struct {
+        lower: *exec.DeviceColumn(.cuda, f64),
+        upper: *exec.DeviceColumn(.cuda, f64),
+        diagonal: *exec.DeviceColumn(.cuda, f64),
+        work: *exec.DeviceColumn(.cuda, f64),
+        estimates: *exec.DeviceColumn(.cuda, f64),
+        failed: *exec.DeviceColumn(.cuda, u32),
+    };
+
+    fn init(gpa: Allocator) !Sparse {
+        var system = try System.init(gpa, 0x5a12);
+        errdefer system.deinit(gpa);
+        const pattern = system.assembly.pattern;
+        for (0..pattern.unknownCount()) |column| for (pattern.column_starts[column]..pattern.column_starts[column + 1]) |slot| {
+            if (pattern.row_of[slot].index() == 3 and column != 3) system.values[slot * lane_count + 5] = 0;
+        };
+        var symbolic = try sparse_lu.Symbolic.init(gpa, pattern, .minimum_degree);
+        errdefer symbolic.deinit(gpa);
+        const n: usize = symbolic.n;
+        const words = try gpa.alloc(f64, (symbolic.lower_steps.len + symbolic.upper_steps.len + 3 * n + 2) * lane_count);
+        errdefer gpa.free(words);
+        const failed = try gpa.alloc(bool, lane_count);
+        errdefer gpa.free(failed);
+        var sparse: Sparse = .{
+            .system = system,
+            .symbolic = symbolic,
+            .planes = undefined,
+            .estimates = undefined,
+            .failed = failed,
+            .rhs = undefined,
+        };
+        var rest = words;
+        inline for (.{ "lower", "upper", "diagonal", "work" }, .{ symbolic.lower_steps.len, symbolic.upper_steps.len, n, n }) |name, entries| {
+            @field(sparse.planes, name) = rest[0 .. entries * lane_count];
+            rest = rest[entries * lane_count ..];
+        }
+        sparse.estimates = rest[0 .. 2 * lane_count];
+        sparse.rhs = rest[2 * lane_count ..];
+        assert(sparse.rhs.len == n * lane_count);
+        var prng: std.Random.DefaultPrng = .init(0x5a13);
+        for (sparse.rhs) |*value| value.* = prng.random().float(f64) * 2 - 1;
+        @memset(sparse.planes.work, 0);
+        for (failed, 0..) |*flag, lane| {
+            flag.* = sparse_lu.refactorLanes(Lanes(f64, 1), &sparse.symbolic, system.values, sparse.planes, sparse.estimates[0..lane_count], sparse.estimates[lane_count..], n, lane_count, lane, relative, absolute);
+        }
+        return sparse;
+    }
+
+    fn deinit(sparse: *Sparse, gpa: Allocator) void {
+        const n: usize = sparse.symbolic.n;
+        const total = (sparse.symbolic.lower_steps.len + sparse.symbolic.upper_steps.len + 3 * n + 2) * lane_count;
+        gpa.free(sparse.planes.lower.ptr[0..total]);
+        gpa.free(sparse.failed);
+        sparse.symbolic.deinit(gpa);
+        sparse.system.deinit(gpa);
+        sparse.* = undefined;
+    }
+
+    /// Runs `lu_replay` on the card over the same values and returns its planes.
+    fn onCard(sparse: *Sparse, launch: anytype, on_card: *Card) !Factored {
+        const symbolic = &sparse.symbolic;
+        const n: usize = symbolic.n;
+        const factored: Factored = .{
+            .lower = try on_card.zeros(f64, sparse.planes.lower.len),
+            .upper = try on_card.zeros(f64, sparse.planes.upper.len),
+            .diagonal = try on_card.zeros(f64, n * lane_count),
+            .work = try on_card.zeros(f64, n * lane_count),
+            .estimates = try on_card.zeros(f64, 2 * lane_count),
+            .failed = try on_card.zeros(u32, lane_count),
+        };
+        try launch.run(.{
+            try on_card.put(u32, symbolic.column_starts),  try on_card.put(u32, symbolic.column_of_step),
+            try on_card.put(u32, symbolic.step_of_slot),   try on_card.put(u32, symbolic.steps_by_level),
+            try on_card.put(u32, symbolic.lower_starts),   try on_card.put(u32, symbolic.lower_steps),
+            try on_card.put(u32, symbolic.upper_starts),   try on_card.put(u32, symbolic.upper_steps),
+            try on_card.put(f64, sparse.system.values),    factored.lower,
+            factored.upper,                                factored.diagonal,
+            factored.work,                                 factored.estimates,
+            factored.failed,                               lane_count,
+            n,                                             relative,
+            absolute,
+        });
+        return factored;
+    }
+};
+
+// ---- private ----
+
+/// The input columns of one run of kernel `K`, drawn from a seed in [-1, 1).
+fn Inputs(comptime K: type) type {
+    return struct {
+        columns: [K.input_count][]f64,
+
+        const Self = @This();
+
+        fn init(gpa: Allocator, seed: u64) !Self {
+            var prng: std.Random.DefaultPrng = .init(seed);
+            var inputs: Self = undefined;
+            var made: usize = 0;
+            errdefer for (inputs.columns[0..made]) |column| gpa.free(column);
+            for (&inputs.columns) |*column| {
+                column.* = try randomColumn(gpa, prng.random(), length);
+                made += 1;
+            }
+            return inputs;
+        }
+
+        fn deinit(inputs: *Self, gpa: Allocator) void {
+            for (inputs.columns) |column| gpa.free(column);
+            inputs.* = undefined;
+        }
+    };
+}
+
+/// Expects the card's run of `K` over `inputs` to carry the bits of the
+/// host's width-1 run. Returns without a CUDA device.
+fn expectOnCard(comptime K: type, inputs: Inputs(K), params: K.Params) !void {
+    const gpa = testing.allocator;
+    const Launch = exec.Launch(K, .cuda);
+    const expected = try gpa.alloc(f64, K.output_count * length);
+    defer gpa.free(expected);
+    var args: exec.HostArgs(K) = .{ .inputs = undefined, .outputs = undefined, .params = params };
+    for (&args.inputs, inputs.columns) |*column, input| column.* = input;
+    for (&args.outputs, 0..) |*column, output| column.* = expected[output * length ..][0..length];
+    var pool: exec.Pool = try .init(gpa, testing.io, 1);
+    defer pool.deinit(gpa);
+    exec.map(K, &pool, .w1, args);
+    if (!exec.capability(.cuda).available()) return;
+
+    var launch: Launch = try .init(0);
+    defer launch.deinit();
+    var columns: [K.input_count + K.output_count]Launch.Column = undefined;
+    var made: usize = 0;
+    defer for (columns[0..made]) |*column| column.free();
+    for (&columns) |*column| {
+        column.* = try launch.alloc(length);
+        made += 1;
+    }
+    var device_args: Launch.Args = .{ .inputs = undefined, .outputs = undefined, .params = params };
+    for (&device_args.inputs, columns[0..K.input_count], inputs.columns) |*column, *on_card, values| {
+        column.* = on_card;
+        try on_card.upload(values);
+    }
+    for (&device_args.outputs, columns[K.input_count..]) |*column, *on_card| column.* = on_card;
+    try launch.run(device_args);
+    try launch.synchronize();
+    const actual = try gpa.alloc(f64, length);
+    defer gpa.free(actual);
+    for (columns[K.input_count..], 0..) |*on_card, output| {
+        try on_card.download(actual);
+        try expectSameBits(expected[output * length ..][0..length], actual);
+    }
+}
+
+/// The evaluation kernel of hand-written model `kind` in `mode`: unknowns in
+/// -0.4 V to 1.2 V, instance fields from half to twice their defaults,
+/// committed state in [0, 1), the cards of `tests/devices.zig`.
+fn expectEvaluation(comptime kind: device.HandWritten, comptime mode: contract.Mode) !void {
+    @setEvalBranchQuota(1_000_000);
+    const D = device.Device(kind);
+    const K = kernel.evaluate.Evaluate(D, mode);
+    const unknown_count = contract.unknownCount(D);
+    const field_names = @typeInfo(D.Instance).@"struct".field_names;
+    const defaults: D.Instance = .{};
+    var inputs = try Inputs(K).init(testing.allocator, 0x9e0 + @as(u64, @backingInt(kind)));
+    defer inputs.deinit(testing.allocator);
+    for (inputs.columns[0..unknown_count]) |column| for (column) |*value| {
+        value.* = value.* * 0.8 + 0.4;
+    };
+    inline for (field_names, unknown_count..) |field, input| for (inputs.columns[input]) |*value| {
+        value.* = @field(defaults, field) * (1.25 + 0.75 * value.*);
+    };
+    for (inputs.columns[unknown_count + field_names.len ..]) |column| for (column) |*value| {
+        value.* = 0.5 + 0.5 * value.*;
+    };
+    try expectOnCard(K, inputs, cardOf(kind));
+}
+
+/// A limit or shift kernel `K` of a limiting model: every column in -0.4 to 1.2.
+fn expectLimiting(comptime K: type, params: K.Params) !void {
+    @setEvalBranchQuota(1_000_000);
+    var inputs = try Inputs(K).init(testing.allocator, 0x11e + K.input_count);
+    defer inputs.deinit(testing.allocator);
+    for (inputs.columns) |column| for (column) |*value| {
+        value.* = value.* * 0.8 + 0.4;
+    };
+    try expectOnCard(K, inputs, params);
+}
+
+/// A card per model with every temperature away from its nominal, as `tests/devices.zig` uses.
+fn cardOf(comptime kind: device.HandWritten) device.Device(kind).Model {
+    return switch (kind) {
+        .rt => .{ .tc1 = 1e-3, .tnom = 300, .temperature = 345 },
+        .cnl => .{ .a = 0.1 },
+        .lrs => .{ .temperature = 310 },
+        .sql => .{ .vth = 0.5, .lambda = 0.05, .gamma = 0.667, .temperature = 310 },
+        .em1 => .{ .bf = 100, .br = 2, .temperature = 310 },
+        .cubic => .{},
+        .toggle => .{ .threshold = 0.45, .low = 0.1, .high = 1.1, .conductance = 2e-3, .capacitance = 3e-12 },
+        .nand => .{ .threshold = 0.55, .low = 0.05, .high = 0.95, .conductance = 5e-4, .capacitance = 2e-12 },
+    };
+}
+
+fn randomColumn(gpa: Allocator, random: std.Random, len: usize) ![]f64 {
+    const column = try gpa.alloc(f64, len);
+    for (column) |*value| value.* = random.float(f64) * 2 - 1;
+    return column;
+}
+
+/// Bit for bit, a NaN matching any NaN; names the first element that differs.
+fn expectSameBits(expected: []const f64, actual: []const f64) !void {
+    try testing.expectEqual(expected.len, actual.len);
+    for (expected, actual, 0..) |want, have, element| {
+        if (@as(u64, @bitCast(want)) == @as(u64, @bitCast(have))) continue;
+        if (std.math.isNan(want) and std.math.isNan(have)) continue;
+        std.debug.print("element {d}: expected {x}, found {x}\n", .{ element, @as(u64, @bitCast(want)), @as(u64, @bitCast(have)) });
+        return error.TestExpectedEqual;
+    }
+}
+
+/// Whether `name` is one of `names`.
+fn listed(names: []const []const u8, name: []const u8) bool {
+    for (names) |candidate| if (std.mem.eql(u8, candidate, name)) return true;
+    return false;
+}
+
+// ---- tests ----
+
 test "gpu oracle: the suite covers exactly the entries the kernel root exports" {
-    // Oracle: the kernel root's own list. Name lists compared, not counts.
-    var exported = comptime names: {
+    // Oracle: the kernel root's own list. Name lists compared both ways, not counts.
+    const exported = comptime names: {
         var names: [kernel.exported.len][]const u8 = undefined;
         for (kernel.exported, &names) |K, *name| name.* = K.name;
         break :names names;
     };
-    var expected = covered;
-    std.mem.sort([]const u8, &expected, {}, lessThan);
-    std.mem.sort([]const u8, &exported, {}, lessThan);
-    try testing.expectEqual(expected.len, exported.len);
-    for (expected, exported) |want, have| try testing.expectEqualStrings(want, have);
+    for (exported) |name| if (!listed(&covered, name)) {
+        std.debug.print("entry {s} is exported and has no oracle test\n", .{name});
+        return error.TestUnexpectedResult;
+    };
+    for (covered) |name| if (!listed(&exported, name)) {
+        std.debug.print("oracle test {s} names no exported entry\n", .{name});
+        return error.TestUnexpectedResult;
+    };
+    try testing.expectEqual(exported.len, covered.len);
 }
 
 test "gpu oracle: sample_exponential" {
@@ -391,414 +809,4 @@ test "gpu oracle: newton_update" {
         try testing.expectEqual(@intFromBool(host), card);
     }
     try testing.expect(some_converged);
-}
-
-// ---- helpers ----
-
-/// The input columns of one run of kernel `K`, drawn from a seed in [-1, 1).
-fn Inputs(comptime K: type) type {
-    return struct {
-        columns: [K.input_count][]f64,
-
-        const Self = @This();
-
-        fn init(gpa: Allocator, seed: u64) !Self {
-            var prng: std.Random.DefaultPrng = .init(seed);
-            var inputs: Self = undefined;
-            var made: usize = 0;
-            errdefer for (inputs.columns[0..made]) |column| gpa.free(column);
-            for (&inputs.columns) |*column| {
-                column.* = try randomColumn(gpa, prng.random(), length);
-                made += 1;
-            }
-            return inputs;
-        }
-
-        fn deinit(inputs: *Self, gpa: Allocator) void {
-            for (inputs.columns) |column| gpa.free(column);
-            inputs.* = undefined;
-        }
-    };
-}
-
-/// Expects the card's run of `K` over `inputs` to carry the bits of the
-/// host's width-1 run. Returns without a CUDA device.
-fn expectOnCard(comptime K: type, inputs: Inputs(K), params: K.Params) !void {
-    const gpa = testing.allocator;
-    const Launch = exec.Launch(K, .cuda);
-    const expected = try gpa.alloc(f64, K.output_count * length);
-    defer gpa.free(expected);
-    var args: exec.HostArgs(K) = .{ .inputs = undefined, .outputs = undefined, .params = params };
-    for (&args.inputs, inputs.columns) |*column, input| column.* = input;
-    for (&args.outputs, 0..) |*column, output| column.* = expected[output * length ..][0..length];
-    var pool: exec.Pool = try .init(gpa, testing.io, 1);
-    defer pool.deinit(gpa);
-    exec.map(K, &pool, .w1, args);
-    if (!exec.capability(.cuda).available()) return;
-
-    var launch: Launch = try .init(0);
-    defer launch.deinit();
-    var columns: [K.input_count + K.output_count]Launch.Column = undefined;
-    var made: usize = 0;
-    defer for (columns[0..made]) |*column| column.free();
-    for (&columns) |*column| {
-        column.* = try launch.alloc(length);
-        made += 1;
-    }
-    var device_args: Launch.Args = .{ .inputs = undefined, .outputs = undefined, .params = params };
-    for (&device_args.inputs, columns[0..K.input_count], inputs.columns) |*column, *on_card, values| {
-        column.* = on_card;
-        try on_card.upload(values);
-    }
-    for (&device_args.outputs, columns[K.input_count..]) |*column, *on_card| column.* = on_card;
-    try launch.run(device_args);
-    try launch.synchronize();
-    const actual = try gpa.alloc(f64, length);
-    defer gpa.free(actual);
-    for (columns[K.input_count..], 0..) |*on_card, output| {
-        try on_card.download(actual);
-        try expectSameBits(expected[output * length ..][0..length], actual);
-    }
-}
-
-/// The evaluation kernel of hand-written model `kind` in `mode`: unknowns in
-/// -0.4 V to 1.2 V, instance fields from half to twice their defaults,
-/// committed state in [0, 1), the cards of `tests/devices.zig`.
-fn expectEvaluation(comptime kind: device.HandWritten, comptime mode: contract.Mode) !void {
-    @setEvalBranchQuota(1_000_000);
-    const D = device.Device(kind);
-    const K = kernel.evaluate.Evaluate(D, mode);
-    const unknown_count = contract.unknownCount(D);
-    const field_names = @typeInfo(D.Instance).@"struct".field_names;
-    const defaults: D.Instance = .{};
-    var inputs = try Inputs(K).init(testing.allocator, 0x9e0 + @as(u64, @backingInt(kind)));
-    defer inputs.deinit(testing.allocator);
-    for (inputs.columns[0..unknown_count]) |column| for (column) |*value| {
-        value.* = value.* * 0.8 + 0.4;
-    };
-    inline for (field_names, unknown_count..) |field, input| for (inputs.columns[input]) |*value| {
-        value.* = @field(defaults, field) * (1.25 + 0.75 * value.*);
-    };
-    for (inputs.columns[unknown_count + field_names.len ..]) |column| for (column) |*value| {
-        value.* = 0.5 + 0.5 * value.*;
-    };
-    try expectOnCard(K, inputs, cardOf(kind));
-}
-
-/// A limit or shift kernel `K` of a limiting model: every column in -0.4 to 1.2.
-fn expectLimiting(comptime K: type, params: K.Params) !void {
-    @setEvalBranchQuota(1_000_000);
-    var inputs = try Inputs(K).init(testing.allocator, 0x11e + K.input_count);
-    defer inputs.deinit(testing.allocator);
-    for (inputs.columns) |column| for (column) |*value| {
-        value.* = value.* * 0.8 + 0.4;
-    };
-    try expectOnCard(K, inputs, params);
-}
-
-/// A card per model with every temperature away from its nominal, as `tests/devices.zig` uses.
-fn cardOf(comptime kind: device.HandWritten) device.Device(kind).Model {
-    return switch (kind) {
-        .rt => .{ .tc1 = 1e-3, .tnom = 300, .temperature = 345 },
-        .cnl => .{ .a = 0.1 },
-        .lrs => .{ .temperature = 310 },
-        .sql => .{ .vth = 0.5, .lambda = 0.05, .gamma = 0.667, .temperature = 310 },
-        .em1 => .{ .bf = 100, .br = 2, .temperature = 310 },
-        .cubic => .{},
-        .toggle => .{ .threshold = 0.45, .low = 0.1, .high = 1.1, .conductance = 2e-3, .capacitance = 3e-12 },
-        .nand => .{ .threshold = 0.55, .low = 0.05, .high = 0.95, .conductance = 5e-4, .capacitance = 2e-12 },
-    };
-}
-
-/// Device columns made for one test on device 0, freed together.
-const Card = struct {
-    gpa: Allocator,
-    /// Each column is its own allocation, so a pointer handed out stays valid.
-    f64_columns: std.ArrayList(*exec.DeviceColumn(.cuda, f64)) = .empty,
-    u32_columns: std.ArrayList(*exec.DeviceColumn(.cuda, u32)) = .empty,
-    /// What `get` downloaded, freed with the columns.
-    read: std.ArrayList([]u8) = .empty,
-
-    fn init(gpa: Allocator) Card {
-        return .{ .gpa = gpa };
-    }
-
-    fn deinit(card: *Card) void {
-        inline for (.{ &card.f64_columns, &card.u32_columns }) |list| {
-            for (list.items) |column| {
-                column.free();
-                card.gpa.destroy(column);
-            }
-            list.deinit(card.gpa);
-        }
-        for (card.read.items) |bytes| card.gpa.free(bytes);
-        card.read.deinit(card.gpa);
-    }
-
-    /// A column of `len` elements of `T`, each zero.
-    fn zeros(card: *Card, comptime T: type, len: usize) !*exec.DeviceColumn(.cuda, T) {
-        const values = try card.gpa.alloc(T, len);
-        defer card.gpa.free(values);
-        @memset(values, 0);
-        return card.put(T, values);
-    }
-
-    /// A column holding `values`.
-    fn put(card: *Card, comptime T: type, values: []const T) !*exec.DeviceColumn(.cuda, T) {
-        const list = switch (T) {
-            f64 => &card.f64_columns,
-            u32 => &card.u32_columns,
-            else => @compileError("no column list for " ++ @typeName(T)),
-        };
-        try list.ensureUnusedCapacity(card.gpa, 1);
-        const column = try card.gpa.create(exec.DeviceColumn(.cuda, T));
-        errdefer card.gpa.destroy(column);
-        column.* = try .alloc(0, values.len);
-        errdefer column.free();
-        try column.upload(values);
-        list.appendAssumeCapacity(column);
-        return column;
-    }
-
-    /// What `column` holds once every queued launch is done.
-    fn get(card: *Card, comptime T: type, column: *exec.DeviceColumn(.cuda, T)) ![]const T {
-        try card.read.ensureUnusedCapacity(card.gpa, 1);
-        const values = try card.gpa.alloc(T, column.len);
-        card.read.appendAssumeCapacity(std.mem.sliceAsBytes(values));
-        try column.download(values);
-        return values;
-    }
-};
-
-/// A random sparse system of 41 unknowns, diagonally dominant in every lane
-/// but lane 5, whose diagonal entry in column 3 is 1e-30: its pattern and
-/// slot values.
-const System = struct {
-    assembly: core.pattern.Assembly,
-    values: []f64,
-
-    fn init(gpa: Allocator, seed: u64) !System {
-        const n = 41;
-        var prng: std.Random.DefaultPrng = .init(seed);
-        const random = prng.random();
-        var rows: std.ArrayList(core.UnknownId) = .empty;
-        defer rows.deinit(gpa);
-        var columns: std.ArrayList(core.UnknownId) = .empty;
-        defer columns.deinit(gpa);
-        for (0..n) |column| {
-            try rows.append(gpa, .from(@intCast(column)));
-            try columns.append(gpa, .from(@intCast(column)));
-            for (0..3) |_| {
-                const row = random.uintLessThan(u32, n);
-                if (row == column) continue;
-                try rows.appendSlice(gpa, &.{ .from(row), .from(@intCast(column)) });
-                try columns.appendSlice(gpa, &.{ .from(@intCast(column)), .from(row) });
-            }
-        }
-        var assembly = try core.pattern.build(gpa, n, rows.items, columns.items);
-        errdefer assembly.deinit(gpa);
-        const pattern = assembly.pattern;
-        const values = try gpa.alloc(f64, @as(usize, pattern.slotCount()) * lane_count);
-        for (0..n) |column| for (pattern.column_starts[column]..pattern.column_starts[column + 1]) |slot| {
-            const diagonal = pattern.row_of[slot].index() == column;
-            for (0..lane_count) |lane| {
-                const tiny = diagonal and lane == 5 and column == 3;
-                values[slot * lane_count + lane] = if (tiny) 1e-30 else if (diagonal) 8 + random.float(f64) else random.float(f64) - 0.5;
-            }
-        };
-        return .{ .assembly = assembly, .values = values };
-    }
-
-    fn deinit(system: *System, gpa: Allocator) void {
-        system.assembly.deinit(gpa);
-        gpa.free(system.values);
-        system.* = undefined;
-    }
-};
-
-/// A dense factor of `System`'s pattern on the host, lane 5's fourth column
-/// zeroed so that it is singular, with a right-hand side per lane.
-const Dense = struct {
-    system: System,
-    symbolic: dense_lu.Symbolic,
-    numeric: dense_lu.Numeric,
-    rhs: []f64,
-    pool: exec.Pool,
-
-    /// The planes `lu_factor` wrote on the card.
-    const Factored = struct {
-        factors: *exec.DeviceColumn(.cuda, f64),
-        pivots: *exec.DeviceColumn(.cuda, u32),
-        estimates: *exec.DeviceColumn(.cuda, f64),
-        singular: *exec.DeviceColumn(.cuda, u32),
-    };
-
-    fn init(gpa: Allocator) !Dense {
-        var system = try System.init(gpa, 0xde05);
-        errdefer system.deinit(gpa);
-        const pattern = system.assembly.pattern;
-        for (pattern.column_starts[3]..pattern.column_starts[4]) |slot| system.values[slot * lane_count + 5] = 0;
-        var symbolic = try dense_lu.Symbolic.init(gpa, pattern);
-        errdefer symbolic.deinit(gpa);
-        var numeric = try dense_lu.Numeric.init(gpa, symbolic, lane_count);
-        errdefer numeric.deinit(gpa);
-        var prng: std.Random.DefaultPrng = .init(0xde06);
-        const rhs = try randomColumn(gpa, prng.random(), @as(usize, symbolic.n) * lane_count);
-        errdefer gpa.free(rhs);
-        var pool: exec.Pool = try .init(gpa, testing.io, 1);
-        errdefer pool.deinit(gpa);
-        dense_lu.factor(symbolic, &numeric, system.values, 1e-13, &pool, .w1);
-        return .{ .system = system, .symbolic = symbolic, .numeric = numeric, .rhs = rhs, .pool = pool };
-    }
-
-    fn deinit(dense: *Dense, gpa: Allocator) void {
-        dense.pool.deinit(gpa);
-        gpa.free(dense.rhs);
-        dense.numeric.deinit(gpa);
-        dense.symbolic.deinit(gpa);
-        dense.system.deinit(gpa);
-        dense.* = undefined;
-    }
-
-    /// Runs `lu_factor` on the card over the same values and returns its planes.
-    fn onCard(dense: *Dense, launch: anytype, on_card: *Card) !Factored {
-        const n: usize = dense.symbolic.n;
-        const factored: Factored = .{
-            .factors = try on_card.zeros(f64, n * n * lane_count),
-            .pivots = try on_card.zeros(u32, n * lane_count),
-            .estimates = try on_card.zeros(f64, 2 * lane_count),
-            .singular = try on_card.zeros(u32, lane_count),
-        };
-        try launch.run(.{
-            try on_card.put(f64, dense.system.values), try on_card.put(u32, dense.symbolic.entry_of_slot),
-            factored.factors,                          factored.pivots,
-            factored.estimates,                        factored.singular,
-            lane_count,                                dense.symbolic.entry_of_slot.len,
-            n,                                         1e-13,
-        });
-        return factored;
-    }
-};
-
-/// A sparse replay of `System` on the host, each lane at width 1 on the
-/// symbolic step's frozen structure, with a right-hand side per lane. Lane
-/// 5's row 3 holds only its diagonal of 1e-30, so that pivot stays tiny
-/// under a column of order one and the lane fails its threshold.
-const Sparse = struct {
-    system: System,
-    symbolic: sparse_lu.Symbolic,
-    planes: struct { lower: []f64, upper: []f64, diagonal: []f64, work: []f64 },
-    estimates: []f64,
-    failed: []bool,
-    rhs: []f64,
-
-    const relative = 1e-3;
-    const absolute = 0;
-
-    /// The planes `lu_replay` wrote on the card.
-    const Factored = struct {
-        lower: *exec.DeviceColumn(.cuda, f64),
-        upper: *exec.DeviceColumn(.cuda, f64),
-        diagonal: *exec.DeviceColumn(.cuda, f64),
-        work: *exec.DeviceColumn(.cuda, f64),
-        estimates: *exec.DeviceColumn(.cuda, f64),
-        failed: *exec.DeviceColumn(.cuda, u32),
-    };
-
-    fn init(gpa: Allocator) !Sparse {
-        var system = try System.init(gpa, 0x5a12);
-        errdefer system.deinit(gpa);
-        const pattern = system.assembly.pattern;
-        for (0..pattern.unknownCount()) |column| for (pattern.column_starts[column]..pattern.column_starts[column + 1]) |slot| {
-            if (pattern.row_of[slot].index() == 3 and column != 3) system.values[slot * lane_count + 5] = 0;
-        };
-        var symbolic = try sparse_lu.Symbolic.init(gpa, pattern, .minimum_degree);
-        errdefer symbolic.deinit(gpa);
-        const n: usize = symbolic.n;
-        const words = try gpa.alloc(f64, (symbolic.lower_steps.len + symbolic.upper_steps.len + 3 * n + 2) * lane_count);
-        errdefer gpa.free(words);
-        const failed = try gpa.alloc(bool, lane_count);
-        errdefer gpa.free(failed);
-        var sparse: Sparse = .{
-            .system = system,
-            .symbolic = symbolic,
-            .planes = undefined,
-            .estimates = undefined,
-            .failed = failed,
-            .rhs = undefined,
-        };
-        var rest = words;
-        inline for (.{ "lower", "upper", "diagonal", "work" }, .{ symbolic.lower_steps.len, symbolic.upper_steps.len, n, n }) |name, entries| {
-            @field(sparse.planes, name) = rest[0 .. entries * lane_count];
-            rest = rest[entries * lane_count ..];
-        }
-        sparse.estimates = rest[0 .. 2 * lane_count];
-        sparse.rhs = rest[2 * lane_count ..];
-        assert(sparse.rhs.len == n * lane_count);
-        var prng: std.Random.DefaultPrng = .init(0x5a13);
-        for (sparse.rhs) |*value| value.* = prng.random().float(f64) * 2 - 1;
-        @memset(sparse.planes.work, 0);
-        for (failed, 0..) |*flag, lane| {
-            flag.* = sparse_lu.refactorLanes(Lanes(f64, 1), &sparse.symbolic, system.values, sparse.planes, sparse.estimates[0..lane_count], sparse.estimates[lane_count..], n, lane_count, lane, relative, absolute);
-        }
-        return sparse;
-    }
-
-    fn deinit(sparse: *Sparse, gpa: Allocator) void {
-        const n: usize = sparse.symbolic.n;
-        const total = (sparse.symbolic.lower_steps.len + sparse.symbolic.upper_steps.len + 3 * n + 2) * lane_count;
-        gpa.free(sparse.planes.lower.ptr[0..total]);
-        gpa.free(sparse.failed);
-        sparse.symbolic.deinit(gpa);
-        sparse.system.deinit(gpa);
-        sparse.* = undefined;
-    }
-
-    /// Runs `lu_replay` on the card over the same values and returns its planes.
-    fn onCard(sparse: *Sparse, launch: anytype, on_card: *Card) !Factored {
-        const symbolic = &sparse.symbolic;
-        const n: usize = symbolic.n;
-        const factored: Factored = .{
-            .lower = try on_card.zeros(f64, sparse.planes.lower.len),
-            .upper = try on_card.zeros(f64, sparse.planes.upper.len),
-            .diagonal = try on_card.zeros(f64, n * lane_count),
-            .work = try on_card.zeros(f64, n * lane_count),
-            .estimates = try on_card.zeros(f64, 2 * lane_count),
-            .failed = try on_card.zeros(u32, lane_count),
-        };
-        try launch.run(.{
-            try on_card.put(u32, symbolic.column_starts),  try on_card.put(u32, symbolic.column_of_step),
-            try on_card.put(u32, symbolic.step_of_slot),   try on_card.put(u32, symbolic.steps_by_level),
-            try on_card.put(u32, symbolic.lower_starts),   try on_card.put(u32, symbolic.lower_steps),
-            try on_card.put(u32, symbolic.upper_starts),   try on_card.put(u32, symbolic.upper_steps),
-            try on_card.put(f64, sparse.system.values),    factored.lower,
-            factored.upper,                                factored.diagonal,
-            factored.work,                                 factored.estimates,
-            factored.failed,                               lane_count,
-            n,                                             relative,
-            absolute,
-        });
-        return factored;
-    }
-};
-
-fn randomColumn(gpa: Allocator, random: std.Random, len: usize) ![]f64 {
-    const column = try gpa.alloc(f64, len);
-    for (column) |*value| value.* = random.float(f64) * 2 - 1;
-    return column;
-}
-
-/// Bit for bit, a NaN matching any NaN; names the first element that differs.
-fn expectSameBits(expected: []const f64, actual: []const f64) !void {
-    try testing.expectEqual(expected.len, actual.len);
-    for (expected, actual, 0..) |want, have, element| {
-        if (@as(u64, @bitCast(want)) == @as(u64, @bitCast(have))) continue;
-        if (std.math.isNan(want) and std.math.isNan(have)) continue;
-        std.debug.print("element {d}: expected {x}, found {x}\n", .{ element, @as(u64, @bitCast(want)), @as(u64, @bitCast(have)) });
-        return error.TestExpectedEqual;
-    }
-}
-
-fn lessThan(_: void, left: []const u8, right: []const u8) bool {
-    return std.mem.order(u8, left, right) == .lt;
 }

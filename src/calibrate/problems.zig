@@ -21,6 +21,11 @@ const core = @import("core");
 const device = @import("device");
 const UnknownId = core.UnknownId;
 
+/// Nodes of a model circuit at most: enough that a batch's columns are not cache-resident by accident of sharing.
+const node_count_max = 4096;
+/// Bytes of one node name: `n` and up to four digits.
+const name_bytes_max = 8;
+
 /// The five-point stencil of a `side` by `side` grid: one unknown per
 /// point, coupled to its four neighbours. Caller owns the result.
 /// Asserts that the grid has at least one point.
@@ -138,11 +143,6 @@ pub fn unknownPlane(gpa: Allocator, entries: u32, seed: u64) Allocator.Error![]f
 }
 
 // ---- private ----
-
-/// Nodes of a model circuit at most: enough that a batch's columns are not cache-resident by accident of sharing.
-const node_count_max = 4096;
-/// Bytes of one node name: `n` and up to four digits.
-const name_bytes_max = 8;
 
 /// Appends the two off-diagonal positions between unknowns `a` and `b`.
 fn couple(rows: *std.ArrayList(UnknownId), columns: *std.ArrayList(UnknownId), a: u32, b: u32) void {

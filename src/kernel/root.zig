@@ -38,6 +38,12 @@ pub const accept = @import("accept.zig");
 /// A production model's batch: its library's entries over the batch's columns, chunk by chunk.
 pub const library = @import("library.zig");
 
+/// Every kernel a GPU compilation of this root exports, each a type with
+/// its `name` and `entry`: the list the bitwise oracle of the cards covers
+/// (`tests/gpu_oracle.zig`).
+pub const exported: []const type = &[_]type{exponential} ++ evaluate.kernels ++ &[_]type{ gather, reduce } ++
+    limit.kernels ++ sum.kernels ++ &solver_entries;
+
 /// The solvers' GPU entries, each as the name and entry `exportKernel` reads.
 const solver_entries = [_]type{
     struct {
@@ -65,12 +71,6 @@ const solver_entries = [_]type{
         pub const entry = solver.nonlinear.newton.newton_update;
     },
 };
-
-/// Every kernel a GPU compilation of this root exports, each a type with
-/// its `name` and `entry`: the list the bitwise oracle of the cards covers
-/// (`tests/gpu_oracle.zig`).
-pub const exported: []const type = &[_]type{exponential} ++ evaluate.kernels ++ &[_]type{ gather, reduce } ++
-    limit.kernels ++ sum.kernels ++ &solver_entries;
 
 comptime {
     // A host compilation exports nothing and instantiates no entry.

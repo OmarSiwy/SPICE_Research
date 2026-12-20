@@ -294,7 +294,9 @@ pub fn build(b: *std.Build) void {
     b.installArtifact(calibrate);
     const calibrate_run = b.addRunArtifact(calibrate);
     calibrate_run.addPassthruArgs();
-    b.step("calibrate", "Measure this host and its first CUDA card; write the machine file (-- out=<path> driver=<text> commit=<sha> oracle=passed size=quick)").dependOn(&calibrate_run.step);
+    const calibrate_step = b.step("calibrate", "Install the calibration, measure this host and its first CUDA card, write the machine file (-- out=<path> driver=<text> commit=<sha> oracle=passed size=quick)");
+    calibrate_step.dependOn(&b.addInstallArtifact(calibrate, .{}).step);
+    calibrate_step.dependOn(&calibrate_run.step);
     b.getInstallStep().dependOn(steps.check);
 }
 

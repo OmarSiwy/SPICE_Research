@@ -22,16 +22,12 @@ const exec = @import("exec");
 const kernel = @import("kernel");
 const plan = @import("plan");
 const timing = @import("timing.zig");
-const solver_rows = @import("card_solver.zig");
-const model_rows = @import("card_models.zig");
+const solver_rows = @import("card/solver.zig");
+const model_rows = @import("card/models.zig");
 const machine = plan.machine;
 const Host = machine.Host;
 const Card = machine.Card;
 const Known = machine.Known;
-
-/// The kernel every constant of the card is timed with: two columns in, their sum out.
-const Sum = kernel.sum.Sum(2);
-const SumLaunch = exec.Launch(Sum, .cuda);
 
 /// What the card part times, and how often.
 pub const Sizes = struct {
@@ -69,6 +65,10 @@ pub const Opened = struct {
     /// compilation from PTX: the build embeds no machine code).
     start: timing.Timed,
 };
+
+/// The kernel every constant of the card is timed with: two columns in, their sum out.
+const Sum = kernel.sum.Sum(2);
+const SumLaunch = exec.Launch(Sum, .cuda);
 
 /// Opens CUDA device `ordinal` and times what the first opening costs.
 /// Call it before any other driver call of the process, or the start is

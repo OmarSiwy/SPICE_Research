@@ -63,6 +63,8 @@ pub fn main(init: std.process.Init) !void {
     }
 }
 
+// ---- private ----
+
 /// The text after `key` when `argument` starts with it.
 fn valueOf(argument: []const u8, key: []const u8) ?[]const u8 {
     return if (std.mem.startsWith(u8, argument, key)) argument[key.len..] else null;

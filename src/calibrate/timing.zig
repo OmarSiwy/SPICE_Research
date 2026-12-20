@@ -27,6 +27,9 @@ pub const Timed = struct {
     sample: Sample,
 };
 
+/// The most rows one list of a crossover may hold.
+const rows_max = 16;
+
 /// Runs `function(context)` once untimed, then `repeats` times timed on the
 /// awake clock, and returns the median and the spread of the timed runs.
 /// `function` returns an error union; its error returns at once.
@@ -57,9 +60,6 @@ pub fn summarize(runs: []f64) Timed {
     const spread = if (median > 0) (runs[runs.len - 1] - runs[0]) / median else 0;
     return .{ .nanoseconds = median, .sample = .{ .repeats = @intCast(runs.len), .spread = spread } };
 }
-
-/// The most rows one list of a crossover may hold.
-const rows_max = 16;
 
 /// The smallest size at which the card is no slower than the host, on the
 /// planner's own lines between measured sizes (`plan.cost.interpolate`),

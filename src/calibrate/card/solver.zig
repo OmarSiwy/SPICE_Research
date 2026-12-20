@@ -20,19 +20,14 @@ const core = @import("core");
 const exec = @import("exec");
 const solver = @import("solver");
 const plan = @import("plan");
-const timing = @import("timing.zig");
-const problems = @import("problems.zig");
-const host_rows = @import("host.zig");
+const timing = @import("../timing.zig");
+const problems = @import("../problems.zig");
+const host_rows = @import("../host.zig");
 const machine = plan.machine;
 const Known = machine.Known;
 const PairRow = machine.PairRow;
 const FactorRow = machine.FactorRow;
 const sparse_lu = solver.linear.sparse_lu;
-
-const Replay = exec.EntryLaunch("lu_replay", sparse_lu.lu_replay, .cuda);
-const Solve = exec.EntryLaunch("lu_replay_solve", sparse_lu.lu_replay_solve, .cuda);
-const Column = exec.DeviceColumn(.cuda, f64);
-const Indices = exec.DeviceColumn(.cuda, u32);
 
 /// The matrices and lane counts the solver rows are timed on.
 pub const Sizes = struct {
@@ -47,106 +42,10 @@ pub const Sizes = struct {
     factor_paths: []const u32,
 };
 
-/// The latency of one dependent step of the replay on the card: one lane
-/// of a path in its own order, where every step waits on the one before,
-/// at two lengths; the slope between them, so the launch drops out.
-pub fn chainStep(gpa: Allocator, io: std.Io, ordinal: u32, sizes: Sizes, repeats: u32) !Known(f64) {
-    assert(sizes.chain[0] < sizes.chain[1]);
-    var times: [2]timing.Timed = undefined;
-    for (sizes.chain, &times) |n, *timed| {
-        var line = try problems.path(gpa, n);
-        defer line.deinit(gpa);
-        var symbolic = try sparse_lu.Symbolic.init(gpa, line.pattern, .natural);
-        defer symbolic.deinit(gpa);
-        assert(symbolic.counts.depth == n);
-        var tables: Tables = try .init(gpa, ordinal, &symbolic, line.pattern, 1);
-        defer tables.deinit();
-        timed.* = try tables.timeRefactor(io, repeats);
-    }
-    const steps: f64 = @floatFromInt(sizes.chain[1] - sizes.chain[0]);
-    const step = (times[1].nanoseconds - times[0].nanoseconds) / steps * 1e-3;
-    assert(std.math.isFinite(step));
-    return .{ .value = @max(step, std.math.floatMin(f64)), .evidence = .measured, .sample = times[1].sample };
-}
-
-/// The price of one multiply-subtract pair of one lane in a saturated
-/// replay: a grid's refactor at two lane counts, the slope between them
-/// over its pairs, in the kernel form this build's replay has.
-pub fn pairLane(gpa: Allocator, io: std.Io, ordinal: u32, sizes: Sizes, repeats: u32) !PairRow {
-    assert(sizes.pair_lanes[0] < sizes.pair_lanes[1]);
-    var square = try problems.grid(gpa, sizes.pair_side);
-    defer square.deinit(gpa);
-    var symbolic = try sparse_lu.Symbolic.init(gpa, square.pattern, .nested_dissection);
-    defer symbolic.deinit(gpa);
-    var times: [2]timing.Timed = undefined;
-    for (sizes.pair_lanes, &times) |lanes, *timed| {
-        var tables: Tables = try .init(gpa, ordinal, &symbolic, square.pattern, lanes);
-        defer tables.deinit();
-        timed.* = try tables.timeRefactor(io, repeats);
-    }
-    const pair_lanes: f64 = @floatFromInt(@as(u64, sizes.pair_lanes[1] - sizes.pair_lanes[0]) * symbolic.counts.pairs);
-    const picoseconds = (times[1].nanoseconds - times[0].nanoseconds) / pair_lanes * 1e3;
-    return .{ .form = plan.cost.factor_kernel_form, .picoseconds = @max(picoseconds, std.math.floatMin(f64)), .evidence = .measured, .sample = times[1].sample };
-}
-
-/// One factor of each grid and each path, one lane: on the host a replay
-/// and both solves on one thread at width 1; on the card one call from the
-/// values' upload to the solution's download; and the upload of the frozen
-/// tables, what moving a pivot epoch to the card costs once.
-pub fn factorRows(gpa: Allocator, arena: Allocator, io: std.Io, ordinal: u32, sizes: Sizes, repeats: u32) ![]const FactorRow {
-    const rows = try arena.alloc(FactorRow, sizes.factor_sides.len + sizes.factor_paths.len);
-    var pool: exec.Pool = try .init(gpa, io, 1);
-    defer pool.deinit(gpa);
-    for (rows, 0..) |*row, index| {
-        const thick = index < sizes.factor_sides.len;
-        var matrix = if (thick) try problems.grid(gpa, sizes.factor_sides[index]) else try problems.path(gpa, sizes.factor_paths[index - sizes.factor_sides.len]);
-        defer matrix.deinit(gpa);
-        var symbolic = try sparse_lu.Symbolic.init(gpa, matrix.pattern, if (thick) .nested_dissection else .natural);
-        defer symbolic.deinit(gpa);
-        const on_host = try hostCall(gpa, io, &symbolic, matrix.pattern, &pool, repeats);
-        var tables: Tables = try .init(gpa, ordinal, &symbolic, matrix.pattern, 1);
-        defer tables.deinit();
-        const build = try tables.timeBuild(io, repeats);
-        const call = try tables.timeCall(io, repeats);
-        row.* = .{
-            .unknowns = symbolic.n,
-            .pairs = symbolic.counts.pairs,
-            .host_microseconds = on_host.nanoseconds * 1e-3,
-            .card_microseconds = call.nanoseconds * 1e-3,
-            .build_microseconds = build.nanoseconds * 1e-3,
-            .evidence = .measured,
-            .sample = call.sample,
-        };
-    }
-    return rows;
-}
-
-// ---- private ----
-
-/// One lane's replay and both solves on the host, timed.
-fn hostCall(gpa: Allocator, io: std.Io, symbolic: *const sparse_lu.Symbolic, pattern: core.pattern.Pattern, pool: *exec.Pool, repeats: u32) !timing.Timed {
-    const values = try problems.values(gpa, pattern, 1, 0xca11);
-    defer gpa.free(values);
-    const rhs = try gpa.alloc(f64, symbolic.n);
-    defer gpa.free(rhs);
-    var numeric: sparse_lu.Numeric = try .init(gpa, 1);
-    defer numeric.deinit(gpa);
-    const Call = struct {
-        gpa: Allocator,
-        symbolic: *const sparse_lu.Symbolic,
-        numeric: *sparse_lu.Numeric,
-        values: []const f64,
-        rhs: []f64,
-        pool: *exec.Pool,
-        fn run(call: *const @This()) Allocator.Error!void {
-            _ = try sparse_lu.factor(call.symbolic, call.numeric, call.values, host_rows.pivoting, call.gpa, call.pool, .w1);
-            @memset(call.rhs, 1);
-            sparse_lu.solve(call.numeric, call.rhs, call.pool, .w1);
-        }
-    };
-    const call: Call = .{ .gpa = gpa, .symbolic = symbolic, .numeric = &numeric, .values = values, .rhs = rhs, .pool = pool };
-    return timing.time(io, repeats, &call, Call.run);
-}
+const Replay = exec.EntryLaunch("lu_replay", sparse_lu.lu_replay, .cuda);
+const Solve = exec.EntryLaunch("lu_replay_solve", sparse_lu.lu_replay_solve, .cuda);
+const Column = exec.DeviceColumn(.cuda, f64);
+const Indices = exec.DeviceColumn(.cuda, u32);
 
 /// A symbolic factor's frozen tables and one batch's planes on the card,
 /// with the host copies a timed call uploads again.
@@ -281,3 +180,104 @@ const Tables = struct {
         }.run);
     }
 };
+
+/// The latency of one dependent step of the replay on the card: one lane
+/// of a path in its own order, where every step waits on the one before,
+/// at two lengths; the slope between them, so the launch drops out.
+pub fn chainStep(gpa: Allocator, io: std.Io, ordinal: u32, sizes: Sizes, repeats: u32) !Known(f64) {
+    assert(sizes.chain[0] < sizes.chain[1]);
+    var times: [2]timing.Timed = undefined;
+    for (sizes.chain, &times) |n, *timed| {
+        var line = try problems.path(gpa, n);
+        defer line.deinit(gpa);
+        var symbolic = try sparse_lu.Symbolic.init(gpa, line.pattern, .natural);
+        defer symbolic.deinit(gpa);
+        assert(symbolic.counts.depth + 1 >= n);
+        var tables: Tables = try .init(gpa, ordinal, &symbolic, line.pattern, 1);
+        defer tables.deinit();
+        timed.* = try tables.timeRefactor(io, repeats);
+    }
+    const steps: f64 = @floatFromInt(sizes.chain[1] - sizes.chain[0]);
+    const step = (times[1].nanoseconds - times[0].nanoseconds) / steps * 1e-3;
+    assert(std.math.isFinite(step));
+    return .{ .value = @max(step, std.math.floatMin(f64)), .evidence = .measured, .sample = times[1].sample };
+}
+
+/// The price of one multiply-subtract pair of one lane in a saturated
+/// replay: a grid's refactor at two lane counts, the slope between them
+/// over its pairs, in the kernel form this build's replay has.
+pub fn pairLane(gpa: Allocator, io: std.Io, ordinal: u32, sizes: Sizes, repeats: u32) !PairRow {
+    assert(sizes.pair_lanes[0] < sizes.pair_lanes[1]);
+    var square = try problems.grid(gpa, sizes.pair_side);
+    defer square.deinit(gpa);
+    var symbolic = try sparse_lu.Symbolic.init(gpa, square.pattern, .nested_dissection);
+    defer symbolic.deinit(gpa);
+    var times: [2]timing.Timed = undefined;
+    for (sizes.pair_lanes, &times) |lanes, *timed| {
+        var tables: Tables = try .init(gpa, ordinal, &symbolic, square.pattern, lanes);
+        defer tables.deinit();
+        timed.* = try tables.timeRefactor(io, repeats);
+    }
+    const pair_lanes: f64 = @floatFromInt(@as(u64, sizes.pair_lanes[1] - sizes.pair_lanes[0]) * symbolic.counts.pairs);
+    const picoseconds = (times[1].nanoseconds - times[0].nanoseconds) / pair_lanes * 1e3;
+    return .{ .form = plan.cost.factor_kernel_form, .picoseconds = @max(picoseconds, std.math.floatMin(f64)), .evidence = .measured, .sample = times[1].sample };
+}
+
+/// One factor of each grid and each path, one lane: on the host a replay
+/// and both solves on one thread at width 1; on the card one call from the
+/// values' upload to the solution's download; and the upload of the frozen
+/// tables, what moving a pivot epoch to the card costs once.
+pub fn factorRows(gpa: Allocator, arena: Allocator, io: std.Io, ordinal: u32, sizes: Sizes, repeats: u32) ![]const FactorRow {
+    const rows = try arena.alloc(FactorRow, sizes.factor_sides.len + sizes.factor_paths.len);
+    var pool: exec.Pool = try .init(gpa, io, 1);
+    defer pool.deinit(gpa);
+    for (rows, 0..) |*row, index| {
+        const thick = index < sizes.factor_sides.len;
+        var matrix = if (thick) try problems.grid(gpa, sizes.factor_sides[index]) else try problems.path(gpa, sizes.factor_paths[index - sizes.factor_sides.len]);
+        defer matrix.deinit(gpa);
+        var symbolic = try sparse_lu.Symbolic.init(gpa, matrix.pattern, if (thick) .nested_dissection else .natural);
+        defer symbolic.deinit(gpa);
+        const on_host = try hostCall(gpa, io, &symbolic, matrix.pattern, &pool, repeats);
+        var tables: Tables = try .init(gpa, ordinal, &symbolic, matrix.pattern, 1);
+        defer tables.deinit();
+        const build = try tables.timeBuild(io, repeats);
+        const call = try tables.timeCall(io, repeats);
+        row.* = .{
+            .unknowns = symbolic.n,
+            .pairs = symbolic.counts.pairs,
+            .host_microseconds = on_host.nanoseconds * 1e-3,
+            .card_microseconds = call.nanoseconds * 1e-3,
+            .build_microseconds = build.nanoseconds * 1e-3,
+            .evidence = .measured,
+            .sample = call.sample,
+        };
+    }
+    return rows;
+}
+
+// ---- private ----
+
+/// One lane's replay and both solves on the host, timed.
+fn hostCall(gpa: Allocator, io: std.Io, symbolic: *const sparse_lu.Symbolic, pattern: core.pattern.Pattern, pool: *exec.Pool, repeats: u32) !timing.Timed {
+    const values = try problems.values(gpa, pattern, 1, 0xca11);
+    defer gpa.free(values);
+    const rhs = try gpa.alloc(f64, symbolic.n);
+    defer gpa.free(rhs);
+    var numeric: sparse_lu.Numeric = try .init(gpa, 1);
+    defer numeric.deinit(gpa);
+    const Call = struct {
+        gpa: Allocator,
+        symbolic: *const sparse_lu.Symbolic,
+        numeric: *sparse_lu.Numeric,
+        values: []const f64,
+        rhs: []f64,
+        pool: *exec.Pool,
+        fn run(call: *const @This()) Allocator.Error!void {
+            _ = try sparse_lu.factor(call.symbolic, call.numeric, call.values, host_rows.pivoting, call.gpa, call.pool, .w1);
+            @memset(call.rhs, 1);
+            sparse_lu.solve(call.numeric, call.rhs, call.pool, .w1);
+        }
+    };
+    const call: Call = .{ .gpa = gpa, .symbolic = symbolic, .numeric = &numeric, .values = values, .rhs = rhs, .pool = pool };
+    return timing.time(io, repeats, &call, Call.run);
+}
