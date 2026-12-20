@@ -19,7 +19,6 @@
 //!
 //! Contents:
 //! - `pub const hold_siemens`: the conductance a nodeset is held with.
-//! - `pub fn diagonalSlot(pattern: core.pattern.Pattern, row: u32) ?u32`
 //! - `pub const Targets = struct`: the rows and slots the ladder's terms land on.
 //!     - `pub fn init(gpa: Allocator, pattern: core.pattern.Pattern, voltage: []const bool, source_rows: []const u32) Allocator.Error!Targets`
 //!     - `pub fn deinit(targets: *Targets, gpa: Allocator) void`
@@ -28,6 +27,7 @@
 //!     - `pub fn deinit(holds: *Holds, gpa: Allocator) void`
 //!     - `pub fn append(holds: *Holds, row: u32, slot: u32, lane: u32, volts: f64) void`
 //! - `pub const Planes = struct`: the planes one load writes and reads.
+//! - `pub fn diagonalSlot(pattern: core.pattern.Pattern, row: u32) ?u32`
 //! - `pub fn load(targets: Targets, holds: Holds, ladder: *const Ladder, planes: Planes, pool: *exec.Pool, width: exec.Width) u64`
 
 const std = @import("std");
@@ -41,23 +41,6 @@ const Ladder = @import("continuation.zig").Ladder;
 
 /// The conductance a nodeset is held with, in siemens: ngspice's.
 pub const hold_siemens = 1e10;
-
-/// The slot of the diagonal entry of `row` in `pattern`, or null when the
-/// row has none: a node held by a source's branch alone. Costs a binary
-/// search of one column.
-/// Asserts that `row` is an unknown of the pattern.
-pub fn diagonalSlot(pattern: core.pattern.Pattern, row: u32) ?u32 {
-    assert(row < pattern.unknownCount());
-    const first = pattern.column_starts[row];
-    const column = pattern.row_of[first..pattern.column_starts[row + 1]];
-    const found = std.sort.binarySearch(core.UnknownId, column, row, struct {
-        fn order(wanted: u32, candidate: core.UnknownId) std.math.Order {
-            return std.math.order(wanted, candidate.index());
-        }
-    }.order) orelse return null;
-    assert(column[found].index() == row);
-    return first + @as(u32, @intCast(found));
-}
 
 /// Where the ladder's terms land on one pattern: every node row that has a
 /// diagonal slot, with that slot, and every source's branch row. A node
@@ -156,6 +139,23 @@ pub const Planes = struct {
     x: []const f64,
     volts: []const f64,
 };
+
+/// The slot of the diagonal entry of `row` in `pattern`, or null when the
+/// row has none: a node held by a source's branch alone. Costs a binary
+/// search of one column.
+/// Asserts that `row` is an unknown of the pattern.
+pub fn diagonalSlot(pattern: core.pattern.Pattern, row: u32) ?u32 {
+    assert(row < pattern.unknownCount());
+    const first = pattern.column_starts[row];
+    const column = pattern.row_of[first..pattern.column_starts[row + 1]];
+    const found = std.sort.binarySearch(core.UnknownId, column, row, struct {
+        fn order(wanted: u32, candidate: core.UnknownId) std.math.Order {
+            return std.math.order(wanted, candidate.index());
+        }
+    }.order) orelse return null;
+    assert(column[found].index() == row);
+    return first + @as(u32, @intCast(found));
+}
 
 /// Loads each lane's rung terms and held nodesets into `planes`. Returns
 /// the entries written, counted per lane: two per node of a lane on a gmin

@@ -41,20 +41,23 @@ const Circuit = core.circuit.Circuit;
 const NodeId = core.circuit.NodeId;
 const ground = core.circuit.ground;
 
+/// The closed forms of the bench's cells, from `fixtures/ladder.py`.
+const ladder_fixture: LadderFixture = @import("fixtures/ladder.zon");
+
+/// The collection's operating points, from `fixtures/generate.py`.
+const points_fixture: PointsFixture = @import("fixtures/operating_points.zon");
+
 /// A host with no card: every plan runs on the CPU.
 const machine: plan.machine.Machine = .{ .host = .{ .name = "test host" } };
 
-/// The closed forms of the bench's cells, from `fixtures/ladder.py`.
-const ladder_fixture: LadderFixture = @import("fixtures/ladder.zon");
+/// A chain's nodes: `vdd`, `in`, then each stage's output.
+const first_output = 2;
 
 const LadderFixture = struct {
     ngspice_deviation_volts: f64,
     chains: []const struct { stages: u32, input_volts: f64, outputs: []const f64 },
     latch: struct { high: f64, low: f64, metastable: f64 },
 };
-
-/// The collection's operating points, from `fixtures/generate.py`.
-const points_fixture: PointsFixture = @import("fixtures/operating_points.zon");
 
 const PointsFixture = struct {
     source: []const u8,
@@ -66,8 +69,47 @@ const PointsFixture = struct {
     },
 };
 
-/// A chain's nodes: `vdd`, `in`, then each stage's output.
-const first_output = 2;
+/// One lane, session row 0, at parameter row 0: how a test drives `op.Batch` alone.
+const one_lane: registry.analysis.Lanes = .{ .rows = &.{.from(0)}, .queries = &.{.{ .analysis = 0, .params = 0 }} };
+
+/// What the spine's symbolic step builds for one circuit, built here to
+/// drive `op.Batch` directly.
+const Topology = struct {
+    layout: assembly.Layout,
+    system: technique.System,
+    symbolic: solver.linear.sparse_lu.Symbolic,
+
+    fn init(gpa: Allocator, circuit: *const Circuit) !Topology {
+        var layout: assembly.Layout = try .init(gpa, circuit);
+        errdefer layout.deinit(gpa);
+        var system = try technique.unknowns(gpa, circuit, layout);
+        errdefer system.deinit();
+        const symbolic: solver.linear.sparse_lu.Symbolic = try .init(gpa, system.conductance.pattern, .minimum_degree);
+        return .{ .layout = layout, .system = system, .symbolic = symbolic };
+    }
+
+    fn deinit(topology: *Topology, gpa: Allocator) void {
+        topology.symbolic.deinit(gpa);
+        topology.system.deinit();
+        topology.layout.deinit(gpa);
+    }
+
+    /// A batch's context at the default accuracy, at width 1.
+    fn context(topology: *Topology, circuit: *const Circuit, pool: *exec.Pool, ledger: *probe.Ledger) op.Context(technique) {
+        return .{
+            .circuit = circuit,
+            .layout = topology.layout,
+            .system = &topology.system,
+            .linear = .{ .sparse_lu = &topology.symbolic },
+            .accuracy = .{},
+            .pool = pool,
+            .width = .w1,
+            .site = .{ .io = testing.io, .ledger = ledger, .worker = 0, .query = .from(0) },
+        };
+    }
+};
+
+// ---- private ----
 
 /// Runs one operating point per row of `points` on `circuit` and returns the report.
 fn solve(gpa: Allocator, arena: Allocator, pool: *exec.Pool, circuit: *const Circuit, accuracy: core.Accuracy, points: []const op.Params, width: ?exec.Width) !run.Report {
@@ -132,52 +174,13 @@ fn latch(gpa: Allocator) !Circuit {
     return b.finish();
 }
 
-/// One lane, session row 0, at parameter row 0: how a test drives `op.Batch` alone.
-const one_lane: registry.analysis.Lanes = .{ .rows = &.{.from(0)}, .queries = &.{.{ .analysis = 0, .params = 0 }} };
-
-/// What the spine's symbolic step builds for one circuit, built here to
-/// drive `op.Batch` directly.
-const Topology = struct {
-    layout: assembly.Layout,
-    system: technique.System,
-    symbolic: solver.linear.sparse_lu.Symbolic,
-
-    fn init(gpa: Allocator, circuit: *const Circuit) !Topology {
-        var layout: assembly.Layout = try .init(gpa, circuit);
-        errdefer layout.deinit(gpa);
-        var system = try technique.unknowns(gpa, circuit, layout);
-        errdefer system.deinit();
-        const symbolic: solver.linear.sparse_lu.Symbolic = try .init(gpa, system.conductance.pattern, .minimum_degree);
-        return .{ .layout = layout, .system = system, .symbolic = symbolic };
-    }
-
-    fn deinit(topology: *Topology, gpa: Allocator) void {
-        topology.symbolic.deinit(gpa);
-        topology.system.deinit();
-        topology.layout.deinit(gpa);
-    }
-
-    /// A batch's context at the default accuracy, at width 1.
-    fn context(topology: *Topology, circuit: *const Circuit, pool: *exec.Pool, ledger: *probe.Ledger) op.Context(technique) {
-        return .{
-            .circuit = circuit,
-            .layout = topology.layout,
-            .system = &topology.system,
-            .linear = .{ .sparse_lu = &topology.symbolic },
-            .accuracy = .{},
-            .pool = pool,
-            .width = .w1,
-            .site = .{ .io = testing.io, .ledger = ledger, .worker = 0, .query = .from(0) },
-        };
-    }
-};
-
 /// Nodesets holding every output of a chain at `outputs`.
 fn holdEvery(arena: Allocator, outputs: []const f64) ![]const op.Nodeset {
     const nodesets = try arena.alloc(op.Nodeset, outputs.len);
     for (nodesets, outputs, 0..) |*nodeset, volts, stage| nodeset.* = .{ .node = .from(first_output + stage), .volts = volts };
     return nodesets;
 }
+
 
 test "the 200-stage chain converges from a cold start: plain Newton runs out, gmin stepping carries it to the closed form" {
     // Oracle: each stage's output solved on its own from the last (`fixtures/ladder.py`,

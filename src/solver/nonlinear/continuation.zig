@@ -480,8 +480,6 @@ pub const Ladder = struct {
     }
 };
 
-// ---- private ----
-
 /// Where a lane stands on the ladder.
 const Phase = enum(u8) {
     /// Plain Newton with its nodesets held (ngspice's INITJCT and INITFIX).
@@ -543,6 +541,8 @@ comptime {
     // 10, and the re-solve at the last good share between two grows it by 1.5 at most.
     assert(std.math.pow(f64, 0.15, source_failures_max - 1) * source_raise_max < source_raise_min);
 }
+
+// ---- private ----
 
 /// The rung a phase's iterations count to.
 fn rungOf(phase: Phase) Rung {
