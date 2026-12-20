@@ -34,6 +34,9 @@
 //! - `pub const Numeric`, `pub const ComplexNumeric`: the real and the complex one.
 //! - `pub fn factor(ordered: *const Symbolic, numeric: anytype, values: @TypeOf(numeric.*).Values, pivoting: Pivoting, gpa: Allocator, pool: *exec.Pool, width: exec.Width) Allocator.Error!u64`
 //! - `pub fn solve(numeric: anytype, rhs: @TypeOf(numeric.*).Plane, pool: *exec.Pool, width: exec.Width) void`
+//! - `pub const Applied`, `pub const Inverse`: a real batch's factors as a rounding-class solve form applies them.
+//! - `pub fn solveApplied(numeric: *Numeric, applied: Applied, rhs: []f64, pool: *exec.Pool, width: exec.Width) void`
+//! - `pub fn invert(numeric: *Numeric, structure: *const Symbolic, applied: Applied, pool: *exec.Pool, width: exec.Width) void`
 //! - `pub fn solveTransposed(numeric: anytype, rhs: @TypeOf(numeric.*).Plane, pool: *exec.Pool, width: exec.Width) void`
 //! - `pub const lu_replay`, `pub const lu_replay_solve`: the width-1 GPU entries (real).
 //! - `pub const refactorLanes`, `pub const solveLanes`, `pub const solveTransposedLanes`: the column walks the GPU entries run, the oracle of
@@ -101,6 +104,25 @@ pub const Split = element.Split;
 pub const allocatePlane = element.allocate;
 /// Frees a plane `allocatePlane` made.
 pub const freePlane = element.free;
+
+/// How a real batch's factors are applied to right-hand sides: replay, or
+/// a rounding-class form (`solve_forms`) with its schedule and inverted planes.
+pub const Applied = union(solve_forms.Form) {
+    replay,
+    inverted_blocks: Inverse,
+    inverse_products: Inverse,
+};
+
+/// The planes `invert` writes for a rounding-class form, each at the
+/// batch's lane count, and the schedule they follow: the blocks' inverted
+/// triangles in `lower` and `upper` (`diagonal` unused), or the
+/// partitioned inverses on L's and U's patterns and U's inverse diagonal.
+pub const Inverse = struct {
+    schedule: *const solve_forms.Schedule,
+    lower: []f64,
+    upper: []f64,
+    diagonal: []f64,
+};
 
 /// The factors of a lane batch of real matrices: `G` at operating points.
 pub const Numeric = NumericOf(.real);
@@ -347,7 +369,38 @@ pub fn factor(ordered: *const Symbolic, numeric: anytype, values: @TypeOf(numeri
 /// `numeric` is. A singular lane's result is meaningless. Allocates nothing.
 /// Asserts that `rhs` holds `n` entries at the batch's lane count.
 pub fn solve(numeric: anytype, rhs: @TypeOf(numeric.*).Plane, pool: *exec.Pool, width: exec.Width) void {
-    solveWith(.direct, numeric, rhs, pool, width);
+    solveWith(.direct, numeric, .replay, rhs, pool, width);
+}
+
+/// Solves `A x = rhs` in place for every lane of a real batch as `applied`
+/// says: the lanes on the planes by its form (`invert` must have run on
+/// this factor), every lane on its own factor by replay. Under `.replay`
+/// it is `solve`. Allocates nothing.
+/// Asserts that `rhs` holds `n` entries at the batch's lane count.
+pub fn solveApplied(numeric: *Numeric, applied: Applied, rhs: []f64, pool: *exec.Pool, width: exec.Width) void {
+    solveWith(.direct, numeric, applied, rhs, pool, width);
+}
+
+/// Writes the inverted planes of `applied`'s form for every lane on the
+/// planes of a real batch (`solve_forms.invertBlocks` or
+/// `invertProducts`): what `solveApplied` reads, once per factor. A lane on
+/// its own factor gets garbage there and is never read from it. Nothing
+/// to do under `.replay`. Allocates nothing.
+/// Asserts that the planes hold the structure the schedule was built for.
+pub fn invert(numeric: *Numeric, structure: *const Symbolic, applied: Applied, pool: *exec.Pool, width: exec.Width) void {
+    if (applied == .replay) return;
+    assert(numeric.structure() == structure);
+    const Context = struct { numeric: *Numeric, structure: *const Symbolic, applied: Applied };
+    groups.run(pool, width, numeric.lane_count, &Context{ .numeric = numeric, .structure = structure, .applied = applied }, struct {
+        fn group(comptime F: type, context: *const Context, first: usize) void {
+            const batch = context.numeric;
+            switch (context.applied) {
+                .replay => unreachable,
+                .inverted_blocks => |inverse| solve_forms.invertBlocks(F, inverse.schedule, context.structure, batch, inverse, batch.lane_count, first),
+                .inverse_products => |inverse| solve_forms.invertProducts(F, inverse.schedule, context.structure, batch, inverse, batch.lane_count, first),
+            }
+        }
+    }.group);
 }
 
 /// Solves `A^T y = rhs` in place for every lane with the factors of the
@@ -356,7 +409,7 @@ pub fn solve(numeric: anytype, rhs: @TypeOf(numeric.*).Plane, pool: *exec.Pool, 
 /// lane's result is meaningless. Allocates nothing.
 /// Asserts that `rhs` holds `n` entries at the batch's lane count.
 pub fn solveTransposed(numeric: anytype, rhs: @TypeOf(numeric.*).Plane, pool: *exec.Pool, width: exec.Width) void {
-    solveWith(.transposed, numeric, rhs, pool, width);
+    solveWith(.transposed, numeric, .replay, rhs, pool, width);
 }
 
 comptime {
@@ -368,7 +421,7 @@ comptime {
 
 /// The solve of `orientation` for every lane: the lanes on the planes as
 /// groups at `width`, then each lane on its own factor at width 1.
-fn solveWith(comptime orientation: Orientation, numeric: anytype, rhs: @TypeOf(numeric.*).Plane, pool: *exec.Pool, width: exec.Width) void {
+fn solveWith(comptime orientation: Orientation, numeric: anytype, applied: Applied, rhs: @TypeOf(numeric.*).Plane, pool: *exec.Pool, width: exec.Width) void {
     const Batch = @TypeOf(numeric.*);
     const One = element.Of(Lanes(f64, 1), Batch.Plane);
     const lanes: usize = numeric.lane_count;
@@ -394,11 +447,24 @@ fn solveWith(comptime orientation: Orientation, numeric: anytype, rhs: @TypeOf(n
     }
     if (numeric.structure()) |structure| {
         assert(structure.n == n);
-        const Context = struct { structure: *const Symbolic, numeric: *const Batch, rhs: Batch.Plane };
-        const context: Context = .{ .structure = structure, .numeric = numeric, .rhs = rhs };
+        const Context = struct { structure: *const Symbolic, numeric: *const Batch, rhs: Batch.Plane, applied: Applied };
+        const context: Context = .{ .structure = structure, .numeric = numeric, .rhs = rhs, .applied = applied };
         groups.run(pool, width, numeric.lane_count, &context, struct {
             fn group(comptime F: type, shared_context: *const Context, first: usize) void {
-                lanesOf(F, shared_context.structure, shared_context.numeric, shared_context.rhs, shared_context.structure.n, shared_context.numeric.lane_count, first);
+                const batch = shared_context.numeric;
+                const count = batch.lane_count;
+                // A rounding-class form only on a real batch's direct solve (`solveApplied`).
+                switch (shared_context.applied) {
+                    .replay => lanesOf(F, shared_context.structure, batch, shared_context.rhs, shared_context.structure.n, count, first),
+                    .inverted_blocks => |inverse| if (comptime Batch == Numeric and orientation == .direct)
+                        solve_forms.solveBlocks(F, .per_lane, inverse.schedule, shared_context.structure, batch, inverse, shared_context.rhs, count, first)
+                    else
+                        unreachable,
+                    .inverse_products => |inverse| if (comptime Batch == Numeric and orientation == .direct)
+                        solve_forms.solveProducts(F, .per_lane, inverse.schedule, shared_context.structure, batch, inverse, shared_context.rhs, count, first)
+                    else
+                        unreachable,
+                }
             }
         }.group);
     }

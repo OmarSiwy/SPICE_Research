@@ -118,9 +118,12 @@ pub const Contract = struct {
     /// The items that have met the requested accuracy against their own
     /// oracle. Only these are chosen automatically; any other is chosen
     /// only by a pin. Nested dissection is proven (its tests in
-    /// `sparse_lu/nested_dissection/root.zig` and `tests/orderings.zig`);
-    /// every other item is empty until its builder proves it.
-    proven: Set = .initOne(.nested_dissection),
+    /// `sparse_lu/nested_dissection/root.zig` and `tests/orderings.zig`),
+    /// and so is the torn-Krylov solver (`torn_krylov/tests.zig`,
+    /// `tests/torn.zig`: the direct solve, the recomputed residual, the
+    /// fallback, the lanes; docs/DECISIONS.md TK6); every other item is
+    /// empty until its builder proves it.
+    proven: Set = .initMany(&.{ .nested_dissection, .torn_krylov }),
 
     /// The `reference` setting: the incumbent with exact levers, for regression runs.
     pub const reference: Contract = .{ .ceiling = .exact };
@@ -273,4 +276,39 @@ test "Contract: the reference setting holds exact choices only, and only proven 
     try std.testing.expect(!unproven.chooses(.nested_dissection, &thick));
     const proven_start: Contract = .{ .ceiling = .exact, .proven = .initOne(.wave_order_start) };
     try std.testing.expect(!proven_start.chooses(.wave_order_start, &base_features));
+}
+
+test "Contract.chooses N2 only where the contract and the 2g + 4 rule allow it, and never under reference" {
+    // Oracle: a table worked by hand from decisions 6.1, 6.3 and 6.6 and ESpice's rule.
+    // With 10,000 factor nonzeros and g = 20 the bar is 440,000 pairs; one condition
+    // changed per row from a row that chooses.
+    var pays = base_features;
+    pays.linear_parasitic_share = 0.6;
+    pays.krylov_iterations = 20;
+    pays.factor_pairs = 500_000;
+    var thin = pays;
+    thin.factor_pairs = 400_000;
+    var unknown_g = pays;
+    unknown_g.krylov_iterations = null;
+    var slow = pays;
+    slow.krylov_iterations = 40;
+    var no_parasitics = pays;
+    no_parasitics.linear_parasitic_share = 0;
+    const exact_only: Contract = .reference;
+    const below_tolerance: Contract = .{ .ceiling = .rounding };
+    const unproven: Contract = .{ .proven = .initOne(.nested_dissection) };
+    const rows = [_]struct { features: Features, contract: Contract, chooses: bool }{
+        .{ .features = pays, .contract = .{}, .chooses = true },
+        .{ .features = pays, .contract = exact_only, .chooses = false },
+        .{ .features = pays, .contract = below_tolerance, .chooses = false },
+        .{ .features = pays, .contract = unproven, .chooses = false },
+        .{ .features = thin, .contract = .{}, .chooses = false },
+        .{ .features = unknown_g, .contract = .{}, .chooses = false },
+        .{ .features = slow, .contract = .{}, .chooses = false },
+        .{ .features = no_parasitics, .contract = .{}, .chooses = false },
+        .{ .features = thin, .contract = exact_only, .chooses = false },
+    };
+    for (rows) |row| try std.testing.expectEqual(row.chooses, row.contract.chooses(.torn_krylov, &row.features));
+    // Under `reference` no features make N2 a choice, and its class is not allowed even pinned.
+    try std.testing.expect(!exact_only.allows(Item.torn_krylov.class()));
 }

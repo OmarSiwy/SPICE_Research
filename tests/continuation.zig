@@ -96,7 +96,7 @@ const Topology = struct {
             .circuit = circuit,
             .layout = topology.layout,
             .system = &topology.system,
-            .linear = .{ .sparse_lu = &topology.symbolic },
+            .linear = .{ .sparse_lu = .{ .symbolic = &topology.symbolic } },
             .accuracy = .{},
             .pool = pool,
             .width = .w1,
@@ -311,10 +311,10 @@ test "where plain Newton converges the ladder never starts, and the point is pla
             try testing.expect(iterations < accuracy.itl1);
             assembly.linearize(.iteration, circuit, layout, &batch.stage, batch.x, &pool, .w1, context.site);
             technique.assemble(system, batch.stage, &batch.planes, batch.x[0..n], &pool, .w1, context.site);
-            _ = try solver.linear.direct.factor(context.linear, &batch.numeric, batch.planes.jacobian, accuracy, gpa, &pool, .w1);
+            _ = try solver.linear.direct.factor(context.linear, &batch.numeric, .{ .jacobian = batch.planes.jacobian, .jacobian_step = batch.planes.conductance_step }, accuracy, gpa, &pool, .w1);
             batch.state.fail(batch.numeric.singular());
             for (batch.step, batch.planes.residual) |*entry, residual| entry.* = -residual;
-            solver.linear.direct.solve(context.linear, &batch.numeric, batch.step, &pool, .w1);
+            try solver.linear.direct.solve(context.linear, &batch.numeric, batch.step, gpa, &pool, .w1);
             assembly.limitedLanes(circuit, layout, batch.stage, batch.state.limited);
             newton.accept(&batch.state, batch.x[0..n], batch.step, system.voltage, .of(accuracy), &pool, .w1);
         }

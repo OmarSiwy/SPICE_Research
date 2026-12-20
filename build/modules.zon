@@ -118,6 +118,8 @@
         .{ .name = "adjoint_noise", .path = "tests/adjoint_noise.zig", .imports = .{ "core", "exec", "solver" } },
         // The symbolic step's counts under both orderings on the bench's generators and a real block, against a dense elimination.
         .{ .name = "orderings", .path = "tests/orderings.zig", .imports = .{ "core", "solver", "device", "assembly", "techniques", "circuits" } },
+        // N2 and the solve forms through the spine on the bench's SRAM array: mesh blocks, N2 against direct, lanes, forms against replay.
+        .{ .name = "torn", .path = "tests/torn.zig", .imports = .{ "core", "exec", "probe", "plan", "run", "analyses", "circuits" } },
         // The operating point's continuation ladder, MOS limiting and nodesets, against ngspice and closed forms.
         .{ .name = "continuation", .probed = true, .path = "tests/continuation.zig", .imports = .{ "core", "exec", "probe", "device", "solver", "assembly", "registry", "plan", "techniques", "analyses", "run", "sched", "circuits", "cases", "bottleneck" } },
         // The production models through the mapping file: cards, contract claims, operating points against ngspice.

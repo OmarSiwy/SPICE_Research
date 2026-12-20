@@ -204,7 +204,7 @@ fn one(comptime T: type, gpa: Allocator, context: Context(T), row: Params, point
 
     linearized.evaluate(circuit, context.layout, system, context.pool, context.width, site);
     const factored = probe.begin(site.io);
-    const pairs = try sparse_lu.factor(context.linear.sparse_lu, &numeric, linearized.conductance(), .of(context.accuracy), gpa, context.pool, context.width);
+    const pairs = try sparse_lu.factor(context.linear.sparse_lu.symbolic, &numeric, linearized.conductance(), .of(context.accuracy), gpa, context.pool, context.width);
     probe.end(factored, site.io, site.ledger, site.worker, site.query, .factor, pairs);
     if (numeric.singular[0]) return false;
 
@@ -309,7 +309,7 @@ fn respond(comptime T: type, gpa: Allocator, context: Context(T), output: core.U
     probe.end(assembled, site.io, site.ledger, site.worker, site.query, .assemble, @as(u64, slots + n) * frequencies);
 
     const factored = probe.begin(site.io);
-    var order: small_signal.Order = try .init(gpa, context.linear.sparse_lu, moved.conductance(), 0, moved_count, context.accuracy, context.pool);
+    var order: small_signal.Order = try .init(gpa, context.linear.sparse_lu.symbolic, moved.conductance(), 0, moved_count, context.accuracy, context.pool);
     defer order.deinit(gpa);
     const pairs = try sparse_lu.factor(order.symbolic(), &numeric, .{ .re = values.re, .im = values.im }, .of(context.accuracy), gpa, context.pool, context.width);
     probe.end(factored, site.io, site.ledger, site.worker, site.query, .factor, pairs);

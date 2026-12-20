@@ -31,15 +31,17 @@ comptime {
 /// Runs every case, or the one `-Dcase` names, and writes the TSV and the table.
 /// Errors: `UnknownCase` when `-Dcase` or an argument names no case;
 /// `InvalidWorkers` when `workers=` is not a positive integer; `InvalidWidth`
-/// when `width=` names no `exec.Width`; `IncompleteCase`
+/// when `width=` names no `exec.Width`; `InvalidPin` when a pin names no
+/// value of its plan field; `IncompleteCase`
 /// when a runnable case has a lane that did not complete; the spine's and the writers'.
 pub fn main(init: std.process.Init) !void {
     const gpa = init.gpa;
     const io = init.io;
     // Arguments after `--` choose at run time, so one build of the bench
     // serves every case: case names, `workers=<n>` for the full pool's size
-    // (default: the cores the process may use) and `width=w1|w2|w4|w8` to
-    // pin the lane width.
+    // (default: the cores the process may use), `width=w1|w2|w4|w8` to
+    // pin the lane width, and `linear=`, `preconditioner=`, `ordering=` or
+    // `solve_form=` with a value of that plan field to pin it.
     var chosen: std.ArrayList([]const u8) = .empty;
     var workers: u32 = @intCast(@max(1, std.Thread.getCpuCount() catch 1));
     var overrides = bottleneck.pins;
@@ -49,6 +51,8 @@ pub fn main(init: std.process.Init) !void {
             if (workers == 0) return error.InvalidWorkers;
         } else if (std.mem.startsWith(u8, argument, "width=")) {
             overrides.lane_width = std.meta.stringToEnum(exec.Width, argument["width=".len..]) orelse return error.InvalidWidth;
+        } else if (try pinned(&overrides, argument)) {
+            // A pin of the linear solver, its preconditioner's float, the ordering or the solve form.
         } else if (registered(argument)) {
             try chosen.append(init.arena.allocator(), argument);
         } else return unknown(argument);
@@ -87,6 +91,20 @@ pub fn main(init: std.process.Init) !void {
 }
 
 // ---- private ----
+
+/// Pins the plan field `argument` names (`<field>=<value>`, one of
+/// `linear`, `preconditioner`, `ordering`, `solve_form`); false when it
+/// names none of them. `InvalidPin` when the value is no value of the field.
+fn pinned(overrides: *@TypeOf(bottleneck.pins), argument: []const u8) error{InvalidPin}!bool {
+    inline for (.{ "linear", "preconditioner", "ordering", "solve_form" }) |field| {
+        if (std.mem.startsWith(u8, argument, field ++ "=")) {
+            const Value = @typeInfo(@FieldType(@TypeOf(bottleneck.pins), field)).optional.child;
+            @field(overrides, field) = std.meta.stringToEnum(Value, argument[field.len + 1 ..]) orelse return error.InvalidPin;
+            return true;
+        }
+    }
+    return false;
+}
 
 /// Measures the case behind `tag` and writes its TSV rows and its table.
 /// Returns false when the case is runnable and a lane did not complete.

@@ -205,7 +205,7 @@ fn sweep(comptime T: type, gpa: Allocator, context: Context(T), linearized: smal
     probe.end(gathered, site.io, site.ledger, site.worker, site.query, .schedule, frequencies);
 
     const ordered = probe.begin(site.io);
-    var order: small_signal.Order = try .init(gpa, context.linear.sparse_lu, linearized.conductance(), lane, count, context.accuracy, context.pool);
+    var order: small_signal.Order = try .init(gpa, context.linear.sparse_lu.symbolic, linearized.conductance(), lane, count, context.accuracy, context.pool);
     defer order.deinit(gpa);
     probe.end(ordered, site.io, site.ledger, site.worker, site.query, .factor, system.conductance.pattern.slotCount());
 

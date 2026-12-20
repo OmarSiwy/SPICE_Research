@@ -50,7 +50,6 @@ const Gap = struct {
 /// row fails the run, and so does a row whose check stops failing.
 const gaps = [_]Gap{
     .{ .name = "bsim4_resistance_modes", .item = null, .body = "`src/device/vera_map.zig` or `src/analysis/op.zig`", .source = "ngspice 45.2 through OSDI (plain Newton; its cold start, `MODEINITJCT`, is one candidate)", .expected = error.LaneFailed, .check = models.resistanceModes },
-    .{ .name = "torn_krylov", .item = .torn_krylov, .body = "`src/solver/linear/torn_krylov.zig`", .source = "ESpice `main` `src/solver/gmres.zig`, `bbd.zig` (9578555); round 4 `bigdesigns/run_design.py`", .expected = error.NotBuilt, .check = linear.tornKrylov },
     .{ .name = "bit_equal_bypass", .item = .bit_equal_bypass, .body = "`src/solver/nonlinear/bypass.zig`", .source = "round 3 `prelayout/p1_dedup.py`", .expected = error.NotBuilt, .check = operating_point.bitEqualBypass },
     .{ .name = "wave_order_start", .item = .wave_order_start, .body = "`src/solver/nonlinear/wave_order.zig`", .source = "round 3 `prelayout/p3_op.py`", .expected = error.NotBuilt, .check = operating_point.waveOrderStart },
     .{ .name = "exact_product_front", .item = null, .hook = "none: B3, a hook for FP64-poor cards", .body = "`src/solver/linear/sparse_lu/front.zig` (`exactProduct`)", .source = "Ozaki, Ogita, Oishi and Rump, Numer. Algorithms 59, 2012 (error-free splitting); round 4 brief 2.5, \"Narrow precision\"", .expected = error.NotBuilt, .check = linear.exactProductFront },

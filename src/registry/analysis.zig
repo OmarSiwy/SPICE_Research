@@ -13,6 +13,7 @@
 //!     - `pub fn append(waveform: *Waveform, gpa: std.mem.Allocator, time: f64, values: []const f64, lane: usize, lane_count: usize) std.mem.Allocator.Error!void`
 //! - `pub const Steps = struct`: what a row's time loop did.
 //! - `pub const Outcome = struct`: the session's tables a lane batch writes its results into.
+//! - `pub const Krylov`: what N2's solves of a batch did (`solver.linear.torn_krylov.Totals`).
 //! - `pub fn Entry(comptime Technique: type) type`: the registry's row of one analysis.
 //! - `pub fn entry(comptime M: type, comptime path: []const u8, comptime Technique: type) Entry(Technique)`
 
@@ -135,7 +136,14 @@ pub const Outcome = struct {
     waveforms: []Waveform = &.{},
     /// What row `r`'s time loop did, for an analysis that steps in time.
     steps: []Steps = &.{},
+    /// What N2's solves did for row `r`'s lane batch (the batch's totals on
+    /// each of its rows), for an analysis that factors with the member the
+    /// plan names; zero where N2 did not run.
+    krylov: []Krylov = &.{},
 };
+
+/// What N2's solves of one lane batch did: Krylov steps, solves, direct fallbacks, multiply-adds.
+pub const Krylov = solver.linear.torn_krylov.Totals;
 
 /// The declarations every analysis file has. Every function's type is fixed
 /// here, from the file's own `Params`; `run` is generic over the technique

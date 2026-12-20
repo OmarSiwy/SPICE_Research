@@ -248,13 +248,14 @@ pub fn Batch(comptime T: type) type {
             }
 
             const factored = probe.begin(site.io);
-            const pairs = try direct.factor(context.linear, &batch.numeric, batch.planes.jacobian, context.accuracy, gpa, context.pool, context.width);
+            const values: direct.Values = .{ .jacobian = batch.planes.jacobian, .jacobian_step = batch.planes.conductance_step };
+            const pairs = try direct.factor(context.linear, &batch.numeric, values, context.accuracy, gpa, context.pool, context.width);
             batch.state.fail(batch.numeric.singular());
             probe.end(factored, site.io, site.ledger, site.worker, site.query, .factor, pairs);
 
             const solved = probe.begin(site.io);
             for (batch.step, batch.planes.residual) |*entry, residual| entry.* = -residual;
-            direct.solve(context.linear, &batch.numeric, batch.step, context.pool, context.width);
+            try direct.solve(context.linear, &batch.numeric, batch.step, gpa, context.pool, context.width);
             probe.end(solved, site.io, site.ledger, site.worker, site.query, .solve, lanes);
 
             const converged = probe.begin(site.io);

@@ -6,7 +6,7 @@
 //! Cites: docs/ARCHITECTURE.md sections 2, 4 and 7.
 //!
 //! Contents:
-//! - namespaces: `lanes`, `pattern`, `precision`, `requirements`, `circuit`, `accuracy`
+//! - namespaces: `lanes`, `pattern`, `precision`, `requirements`, `circuit`, `accuracy`, `classes`
 //! - handles (`handles.zig`): `Handle`, `index_max`, `UnknownId`, `SlotId`, `CellId`, `QueryId`
 //! - tables (`tables.zig`): `Table`
 //! - options (`accuracy.zig`): `Accuracy`
@@ -36,6 +36,8 @@ pub const requirements = @import("requirements.zig");
 pub const circuit = @import("circuit.zig");
 /// The accuracy option set and its one validation, `invalidOption`.
 pub const accuracy = @import("accuracy.zig");
+/// Classes of a circuit as index sets: mesh blocks, strongly connected components.
+pub const classes = @import("classes.zig");
 
 pub const Handle = handles.Handle;
 pub const index_max = handles.index_max;
@@ -80,5 +82,6 @@ test {
     _ = levers;
     _ = queries;
     _ = circuit;
+    _ = classes;
     _ = boundary;
 }

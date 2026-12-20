@@ -216,6 +216,7 @@ pub fn run(
         for (values, 0..) |*value, unknown| value.* = batch.x[laneIndex(unknown, lane, count)];
         outcome.converged[row.index()] = batch.clock.status[lane] == .done;
         outcome.iterations[row.index()] = @intCast(@min(batch.iterations[lane], std.math.maxInt(u16)));
+        if (outcome.krylov.len != 0 and batch.numeric == .torn_krylov) outcome.krylov[row.index()] = batch.numeric.torn_krylov.totals;
         outcome.steps[row.index()] = .{
             .accepted = batch.clock.accepted[lane],
             .rejected = batch.clock.rejected[lane],
@@ -517,13 +518,13 @@ fn Batch(comptime T: type) type {
                 // With no device the matrix is `G + w C`: its factor stands while
                 // no lane's weight moves. One topology and one block per session today.
                 const factored = probe.begin(site.io);
-                const pairs = if (context.circuit.batches.len != 0 or self.cache.stale(.{ .epoch = 0, .block = 0, .steps = self.weights[0] })) try direct.factor(context.linear, &self.numeric, self.planes.jacobian, context.accuracy, gpa, context.pool, context.width) else 0;
+                const pairs = if (context.circuit.batches.len != 0 or self.cache.stale(.{ .epoch = 0, .block = 0, .steps = self.weights[0] })) try direct.factor(context.linear, &self.numeric, .{ .jacobian = self.planes.jacobian, .jacobian_step = self.jacobian_step, .weights = self.weights[0] }, context.accuracy, gpa, context.pool, context.width) else 0;
                 self.state.fail(self.numeric.singular());
                 probe.end(factored, site.io, site.ledger, site.worker, site.query, .factor, pairs);
 
                 const solved = probe.begin(site.io);
                 for (self.dx, self.planes.residual) |*entry, residual| entry.* = -residual;
-                direct.solve(context.linear, &self.numeric, self.dx, context.pool, context.width);
+                try direct.solve(context.linear, &self.numeric, self.dx, gpa, context.pool, context.width);
                 probe.end(solved, site.io, site.ledger, site.worker, site.query, .solve, count);
 
                 const converged = probe.begin(site.io);

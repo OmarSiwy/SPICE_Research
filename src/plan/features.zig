@@ -20,6 +20,7 @@
 //!     - `pub fn sharedRightHandSides(features: Features) u64`
 //!     - `pub fn pairsPerUnknown(features: Features) f64`
 //!     - `pub fn thick(features: Features) bool`
+//! - `pub const mesh_block_unknowns_min: u32`: the smallest supply mesh N2 tears out.
 //! - `pub const thick_pairs_per_unknown: f64`: where a block starts to count as thick.
 
 const std = @import("std");
@@ -190,6 +191,11 @@ pub const Features = struct {
         return priced;
     }
 };
+
+/// The fewest unknowns a supply mesh holds to be torn into a block of its
+/// own (`core.classes.meshBlocks`, N2): one pivot block's width (G1), so
+/// a block's own factor and its bridge repay their set-up.
+pub const mesh_block_unknowns_min: u32 = 64;
 
 /// F/n from which a block counts as thick. It is the per-unknown bar of
 /// ESpice's device-LU rule (F/n >= 500), the same class of factor that
