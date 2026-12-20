@@ -31,7 +31,7 @@
 //! Cites: circuit-sim-by-hand `analyses/03-transient.md` (R1, R2, R4; the
 //! integrators); ngspice `dctran.c` through the `spice-engine` skill, step
 //! 4; build brief 4.5 (the analysis contract), 4.7 and 4.11;
-//! docs/ARCHITECTURE.md section 6.2; docs/DECISIONS.md T1 to T12.
+//! docs/ARCHITECTURE.md section 6.2; docs/DECISIONS.md T1 to T16.
 //!
 //! Contents:
 //! - `pub const name`, `pub const requires`, `pub const default_technique`, `pub const forms_lane_batches`, `pub const family`

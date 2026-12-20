@@ -70,7 +70,7 @@ unknowns, the smallest real design of brief 2.5, each a few seconds a run.
 | `tran_postlayout_thin` | Post-layout, single run | the thin ring in transient from the kicked state, 1 ns | 73,339 | stamp_linear | runnable (section 11) |
 | `postlayout_thick_dc` | Post-layout, single run | 64 x 192 SRAM-like array on an RC supply mesh, RC bit and word lines, coupled bit-line pairs (`sram`, `mesh`) | 73,731 | factor | runnable |
 | `ensemble_op` | Ensemble moments | the small ring at 1,024 supply draws (golden-ratio sequence, 5% either side) | 27 x 1,024 lanes | solve | runnable |
-| `mixed_signal_counter` | Mixed-signal | two toggling master-slave flip-flops of NOR gates, each into an RC (`counter`) | 24 | events | known gap: the transient loop, events, a digital model |
+| `mixed_signal_counter` | Mixed-signal | two toggling master-slave flip-flops of NOR gates, each into an RC (`counter`) | 24 | events | known gap: a digital model whose events drive the analog transient |
 | `two_time_scales` | Widely separated time scales | 101-stage ring fed through a 1 ms RC (`ring`, slow supply) in transient from the kicked state, 20 ns | 104 | step_control | runnable (section 11) |
 | `periodic_steady_state` | Periodic and RF | 11-stage ring (`ring`) | 13 | solve (argued from counts) | known gap: shooting, harmonic balance |
 | `noise_one_instant` | Noise at one instant | 11-stage ring, whose crossing jitter is noise sampled at an instant | 13 | solve | known gap: A6 adjoint sampled noise |
