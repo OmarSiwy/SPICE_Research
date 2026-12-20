@@ -181,15 +181,13 @@ pub fn build(gpa: Allocator, example: Example) !Circuit {
     for (example.resistors) |resistor| builder.resistor(names.find(&nodes, resistor.a), names.find(&nodes, resistor.b), resistor.ohms);
     for (example.devices) |part| {
         const card = cardNamed(part.card);
-        switch (std.meta.stringToEnum(device.Kind, card.model).?) {
-            inline .bsim4va, .psp103 => |kind| {
-                const batch = try device.card(&builder, kind, try device.model(kind, card.parameters, part.geometry), 1);
-                var terminals: [4]core.circuit.NodeId = undefined;
-                for (&terminals, part.terminals) |*terminal, name| terminal.* = names.find(&nodes, name);
-                batch.instance(&builder, terminals, .{ .mfactor = part.mfactor });
-            },
-            else => unreachable,
-        }
+        const kind = std.meta.stringToEnum(device.Kind, card.model).?;
+        const words = try device.prepare(gpa, kind, card.parameters, part.geometry);
+        defer gpa.free(words);
+        const batch = try device.productionCard(&builder, kind, words, 1);
+        var terminals: [4]core.circuit.NodeId = undefined;
+        for (&terminals, part.terminals) |*terminal, name| terminal.* = names.find(&nodes, name);
+        try batch.instance(&builder, &terminals, &.{.{ .name = "mfactor", .value = part.mfactor }});
     }
     return builder.finish();
 }

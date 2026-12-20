@@ -187,6 +187,10 @@ pub const Stage = struct {
     /// the pending state `accept` writes: one entry per state field and
     /// instance, laid out as `fields`. Starts at each model's defaults.
     state: events.state.Planes,
+    /// Scratch: the column pointers of one production batch's library
+    /// call, its inputs then its outputs. Holds the most any production
+    /// batch of the circuit needs (`columnsNeeded`).
+    columns: [][*]f64,
 
     /// Allocates the planes for `lane_count` lanes and copies every
     /// instance field of `circuit` to every lane. Caller owns the stage and
@@ -205,21 +209,22 @@ pub const Stage = struct {
         errdefer gpa.free(limited);
         var state: events.state.Planes = try .init(gpa, layout.state_count, lane_count);
         errdefer state.deinit(gpa);
+        var needed: usize = 0;
+        for (circuit.batches) |batch| needed = @max(needed, columnsNeeded(batch));
+        const columns = try gpa.alloc([*]f64, needed);
+        errdefer gpa.free(columns);
         for (circuit.batches, layout.offsets) |batch, row| {
             const lanes = fields[@as(usize, row.first_field) * lane_count ..][0 .. batch.values.len * lane_count];
             for (batch.values, 0..) |value, entry| @memset(lanes[entry * lane_count ..][0..lane_count], value);
         }
-        var stage: Stage = .{ .lane_count = lane_count, .unknowns = unknowns, .fields = fields, .cells = cells, .limited = limited, .state = state };
-        for (circuit.batches, layout.offsets) |batch, row| switch (device.kindOf(batch)) {
-            inline else => |kind| {
-                const D = device.Device(kind);
-                inline for (comptime kernel.evaluate.stateNames(D), 0..) |name, index| {
-                    const default = @field(D.State{}, name);
-                    @memset(stage.stateColumn(state.committed, row, index), default);
-                    @memset(stage.stateColumn(state.pending, row, index), default);
-                }
-            },
-        };
+        var stage: Stage = .{ .lane_count = lane_count, .unknowns = unknowns, .fields = fields, .cells = cells, .limited = limited, .state = state, .columns = columns };
+        for (circuit.batches, layout.offsets) |batch, row| {
+            const record = device.layoutOf(device.kindOf(batch));
+            for (record.state_defaults[0..record.state_count], 0..) |default, index| {
+                @memset(stage.stateColumn(state.committed, row, @intCast(index)), default);
+                @memset(stage.stateColumn(state.pending, row, @intCast(index)), default);
+            }
+        }
         return stage;
     }
 
@@ -229,6 +234,7 @@ pub const Stage = struct {
         gpa.free(stage.fields);
         gpa.free(stage.cells);
         gpa.free(stage.limited);
+        gpa.free(stage.columns);
         stage.state.deinit(gpa);
         stage.* = undefined;
     }
@@ -255,12 +261,65 @@ pub const Stage = struct {
     }
 };
 
+/// The column pointers of one production batch's calls, in the stage's
+/// scratch: the iterate (`stage.unknowns`), the point the batch is
+/// evaluated at, the instance fields, the committed state, then the
+/// outputs. The point, fields and state are contiguous, which is the input
+/// order of an evaluation; the iterate, point and fields are `limit`'s.
+const Pointers = struct {
+    pointers: [][*]f64,
+    unknown_count: usize,
+    first_output: usize,
+
+    /// Fills the scratch for `record`'s batch at `offsets`: the point from
+    /// `plane`, the state from `state_plane`, and the first `output_count` staging columns.
+    fn fill(record: *const device.abi.Layout, stage: Stage, offsets: Offsets, plane: []f64, state_plane: []f64, output_count: u32) Pointers {
+        const n: usize = record.unknown_count;
+        const first_output = 2 * n + record.field_count + record.state_count;
+        assert(first_output + @max(output_count, record.state_count) <= stage.columns.len);
+        const pointers = stage.columns;
+        const count = offsets.instance_count;
+        for (0..n) |unknown| {
+            const at = (offsets.first_unknown + unknown * count) * stage.lane_count;
+            pointers[unknown] = stage.unknowns[at..].ptr;
+            pointers[n + unknown] = plane[at..].ptr;
+        }
+        for (0..record.field_count) |index| pointers[2 * n + index] = stage.field(offsets, @intCast(index)).ptr;
+        for (0..record.state_count) |index| pointers[2 * n + record.field_count + index] = stage.stateColumn(state_plane, offsets, @intCast(index)).ptr;
+        for (0..output_count) |output| {
+            pointers[first_output + output] = staging.column(f64, stage.cells, offsets.first_cell, count, @intCast(output), stage.lane_count).ptr;
+        }
+        return .{ .pointers = pointers, .unknown_count = n, .first_output = first_output };
+    }
+
+    fn iterate(columns: Pointers) [*]const [*]const f64 {
+        return @ptrCast(columns.pointers.ptr);
+    }
+
+    /// The iterate, the previous point and the fields.
+    fn limitInputs(columns: Pointers) [*]const [*]const f64 {
+        return @ptrCast(columns.pointers.ptr);
+    }
+
+    fn point(columns: Pointers) [*]const [*]f64 {
+        return columns.pointers[columns.unknown_count..].ptr;
+    }
+
+    /// The point, the fields and the state.
+    fn evaluation(columns: Pointers) [*]const [*]const f64 {
+        return @ptrCast(columns.pointers[columns.unknown_count..].ptr);
+    }
+
+    fn outputs(columns: Pointers) [*]const [*]f64 {
+        return columns.pointers[columns.first_output..].ptr;
+    }
+};
+
+
 /// How many committed state fields one instance of `batch` holds: its
 /// model's `State` fields, or none.
 pub fn stateCount(batch: Batch) u32 {
-    return switch (device.kindOf(batch)) {
-        inline else => |kind| comptime @intCast(kernel.evaluate.stateNames(device.Device(kind)).len),
-    };
+    return device.layoutOf(device.kindOf(batch)).state_count;
 }
 
 /// Evaluates every batch of `circuit` at the unknowns `x` into the staging
@@ -285,11 +344,12 @@ pub fn evaluate(
     for (x[x.len - lane_count ..]) |ground| assert(ground == 0);
     for (circuit.batches, layout.offsets) |batch, offsets| {
         const scope = probe.begin(site.io);
-        switch (device.kindOf(batch)) {
-            inline else => |kind| switch (mode) {
-                inline else => |m| evaluateBatch(kind, m, batch, offsets, layout, stage, x, pool, width),
+        const kind = device.kindOf(batch);
+        if (device.handWrittenOf(kind)) |hand| switch (hand) {
+            inline else => |model| switch (mode) {
+                inline else => |m| evaluateBatch(model, m, batch, offsets, layout, stage, x, pool, width),
             },
-        }
+        } else evaluateLibrary(kind, mode, batch, offsets, layout, stage, x, pool);
         const items = @as(u64, batch.instance_count) * lane_count;
         probe.end(scope, site.io, site.ledger, site.worker, site.query, .evaluate, items);
     }
@@ -301,11 +361,10 @@ pub fn evaluate(
 /// Asserts the size of `x`.
 pub fn seedLimits(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, pool: *exec.Pool) void {
     assert(x.len == @as(usize, layout.entry_count) * stage.lane_count);
-    for (circuit.batches, layout.offsets) |batch, offsets| switch (device.kindOf(batch)) {
-        inline else => |kind| if (comptime contract.declares(device.Device(kind), .limit)) {
-            _ = gather(contract.unknownCount(device.Device(kind)), stage.limited, offsets, layout, stage.lane_count, x, pool);
-        },
-    };
+    for (circuit.batches, layout.offsets) |batch, offsets| {
+        const record = device.layoutOf(device.kindOf(batch));
+        if (record.limits) gather(record.unknown_count, stage.limited, offsets, layout, stage.lane_count, x, pool);
+    }
 }
 
 /// Evaluates, for one Newton iteration at the unknowns `x`, every batch of
@@ -335,9 +394,12 @@ pub fn linearize(
     for (circuit.batches, layout.offsets) |batch, offsets| {
         if (batch.plane != plane) continue;
         const scope = probe.begin(site.io);
-        switch (device.kindOf(batch)) {
-            inline else => |kind| linearizeBatch(kind, batch, offsets, layout, stage, x, pool, width),
-        }
+        const kind = device.kindOf(batch);
+        if (device.handWrittenOf(kind)) |hand| switch (hand) {
+            inline else => |model| linearizeBatch(model, batch, offsets, layout, stage, x, pool, width),
+        } else if (device.layoutOf(kind).limits) {
+            linearizeLibrary(kind, batch, offsets, layout, stage, x, pool);
+        } else evaluateLibrary(kind, .linearize, batch, offsets, layout, stage, x, pool);
         const items = @as(u64, batch.instance_count) * lane_count;
         probe.end(scope, site.io, site.ledger, site.worker, site.query, .evaluate, items);
     }
@@ -352,18 +414,18 @@ pub fn limitedLanes(circuit: *const Circuit, layout: Layout, stage: Stage, limit
     const lane_count = stage.lane_count;
     assert(limited.len == lane_count);
     @memset(limited, false);
-    for (circuit.batches, layout.offsets) |batch, offsets| switch (device.kindOf(batch)) {
-        inline else => |kind| if (comptime contract.declares(device.Device(kind), .limit)) {
-            const first = @as(usize, offsets.first_unknown) * lane_count;
-            const entries = @as(usize, contract.unknownCount(device.Device(kind))) * offsets.instance_count;
-            for (0..entries) |entry| {
-                const at = first + entry * lane_count;
-                for (limited, stage.unknowns[at..][0..lane_count], stage.limited[at..][0..lane_count]) |*flag, iterate, point| {
-                    flag.* = flag.* or iterate != point;
-                }
+    for (circuit.batches, layout.offsets) |batch, offsets| {
+        const record = device.layoutOf(device.kindOf(batch));
+        if (!record.limits) continue;
+        const first = @as(usize, offsets.first_unknown) * lane_count;
+        const entries = @as(usize, record.unknown_count) * offsets.instance_count;
+        for (0..entries) |entry| {
+            const at = first + entry * lane_count;
+            for (limited, stage.unknowns[at..][0..lane_count], stage.limited[at..][0..lane_count]) |*flag, iterate, point| {
+                flag.* = flag.* or iterate != point;
             }
-        },
-    };
+        }
+    }
 }
 
 /// Pulls one destination plane out of the staged cells: every slot of
@@ -399,14 +461,16 @@ pub fn accept(
     const lane_count = stage.lane_count;
     assert(x.len == @as(usize, layout.entry_count) * lane_count);
     for (x[x.len - lane_count ..]) |ground| assert(ground == 0);
-    for (circuit.batches, layout.offsets) |batch, offsets| switch (device.kindOf(batch)) {
-        inline else => |kind| if (comptime contract.declares(device.Device(kind), .State)) {
-            const scope = probe.begin(site.io);
-            acceptBatch(kind, batch, offsets, layout, stage, x, pool, width);
-            const items = @as(u64, batch.instance_count) * lane_count;
-            probe.end(scope, site.io, site.ledger, site.worker, site.query, .evaluate, items);
-        },
-    };
+    for (circuit.batches, layout.offsets) |batch, offsets| {
+        const kind = device.kindOf(batch);
+        if (device.layoutOf(kind).state_count == 0) continue;
+        const scope = probe.begin(site.io);
+        if (device.handWrittenOf(kind)) |hand| switch (hand) {
+            inline else => |model| acceptBatch(model, batch, offsets, layout, stage, x, pool, width),
+        } else acceptLibrary(kind, batch, offsets, layout, stage, x, pool);
+        const items = @as(u64, batch.instance_count) * lane_count;
+        probe.end(scope, site.io, site.ledger, site.worker, site.query, .evaluate, items);
+    }
 }
 
 comptime {
@@ -418,14 +482,22 @@ comptime {
 /// Staging cells per instance of `batch`: its outputs in `linearize`, the
 /// larger of the two modes.
 fn outputCount(batch: Batch) u32 {
-    return switch (device.kindOf(batch)) {
-        inline else => |kind| contract.outputCount(device.Device(kind), .linearize),
-    };
+    return device.layoutOf(device.kindOf(batch)).linearize_count;
+}
+
+/// The column pointers a production batch's library calls take at most
+/// (`Pointers`): the iterate and the point, the fields and the state, then
+/// the outputs. None for a hand-written model.
+fn columnsNeeded(batch: Batch) usize {
+    const kind = device.kindOf(batch);
+    if (device.handWrittenOf(kind) != null) return 0;
+    const record = device.layoutOf(kind);
+    return 2 * @as(usize, record.unknown_count) + record.field_count + record.state_count + @max(record.linearize_count, record.state_count);
 }
 
 /// Gathers the unknowns of one batch and runs its evaluation kernel.
 fn evaluateBatch(
-    comptime kind: device.Kind,
+    comptime kind: device.HandWritten,
     comptime mode: Mode,
     batch: Batch,
     offsets: Offsets,
@@ -438,14 +510,14 @@ fn evaluateBatch(
     const D = device.Device(kind);
     assert(batch.instance_count == offsets.instance_count);
     assert(batch.terminal_count + batch.internal_count == contract.unknownCount(D));
-    const columns = gather(contract.unknownCount(D), stage.unknowns, offsets, layout, stage.lane_count, x, pool);
-    runEvaluation(kind, mode, batch, offsets, stage, columns, pool, width);
+    gather(contract.unknownCount(D), stage.unknowns, offsets, layout, stage.lane_count, x, pool);
+    runEvaluation(kind, mode, batch, offsets, stage, columnsOf(contract.unknownCount(D), stage.unknowns, offsets, stage.lane_count), pool, width);
 }
 
 /// `evaluateBatch` in `linearize` for a Newton iteration: a model that
 /// declares `limit` is limited, evaluated at its point and shifted back.
 fn linearizeBatch(
-    comptime kind: device.Kind,
+    comptime kind: device.HandWritten,
     batch: Batch,
     offsets: Offsets,
     layout: Layout,
@@ -460,7 +532,8 @@ fn linearizeBatch(
     const lane_count = stage.lane_count;
     const count = offsets.instance_count;
     assert(batch.instance_count == count);
-    const iterate = gather(n, stage.unknowns, offsets, layout, lane_count, x, pool);
+    gather(n, stage.unknowns, offsets, layout, lane_count, x, pool);
+    const iterate = columnsOf(n, stage.unknowns, offsets, lane_count);
     const point = columnsOf(n, stage.limited, offsets, lane_count);
 
     const Limit = kernel.limit.Limit(D);
@@ -489,31 +562,32 @@ fn linearizeBatch(
 }
 
 /// Gathers the `n` unknowns of the batch at `offsets` from `x` into their
-/// columns of `plane` (`stage.unknowns` or `stage.limited`), and returns the columns.
+/// columns of `plane` (`stage.unknowns` or `stage.limited`).
 fn gather(
-    comptime n: comptime_int,
+    n: usize,
     plane: []f64,
     offsets: Offsets,
     layout: Layout,
     lane_count: u32,
     x: []const f64,
     pool: *exec.Pool,
-) [n][]f64 {
-    const columns = columnsOf(n, plane, offsets, lane_count);
+) void {
     const count = offsets.instance_count;
+    assert(n <= contract.unknowns_max);
+    assert((@as(usize, offsets.first_unknown) + n * count) * lane_count <= plane.len);
     // ponytail: one pool run per unknown column. Gather a batch's columns in
     // one run when the bench's schedule region shows the wake-ups.
-    inline for (columns, 0..) |column, unknown| {
+    for (0..n) |unknown| {
         const first = offsets.first_unknown + unknown * count;
+        const column = plane[first * lane_count ..][0 .. @as(usize, count) * lane_count];
         kernel.gather.run(pool, x, lane_count, layout.entries[first..][0..count], column);
     }
-    return columns;
 }
 
 /// Gathers the unknowns of one stateful batch and runs its accept kernel
 /// into the pending state plane.
 fn acceptBatch(
-    comptime kind: device.Kind,
+    comptime kind: device.HandWritten,
     batch: Batch,
     offsets: Offsets,
     layout: Layout,
@@ -523,8 +597,10 @@ fn acceptBatch(
     width: exec.Width,
 ) void {
     const D = device.Device(kind);
+    if (comptime !contract.declares(D, .State)) unreachable;
     assert(batch.instance_count == offsets.instance_count);
-    const columns = gather(contract.unknownCount(D), stage.unknowns, offsets, layout, stage.lane_count, x, pool);
+    gather(contract.unknownCount(D), stage.unknowns, offsets, layout, stage.lane_count, x, pool);
+    const columns = columnsOf(contract.unknownCount(D), stage.unknowns, offsets, stage.lane_count);
     const K = kernel.accept.Accept(D);
     var args: exec.HostArgs(K) = undefined;
     inputColumns(D, &args.inputs, offsets, stage.*, columns);
@@ -560,7 +636,7 @@ fn columnsOf(comptime n: comptime_int, plane: []f64, offsets: Offsets, lane_coun
 
 /// Runs the evaluation kernel of one batch on the unknown columns `columns`.
 fn runEvaluation(
-    comptime kind: device.Kind,
+    comptime kind: device.HandWritten,
     comptime mode: Mode,
     batch: Batch,
     offsets: Offsets,
@@ -578,4 +654,59 @@ fn runEvaluation(
     }
     args.params = device.modelOf(kind, batch);
     exec.map(K, pool, width, args);
+}
+
+/// Gathers the unknowns of one production batch and runs its library's
+/// evaluation in `mode` into its staging cells.
+fn evaluateLibrary(kind: device.Kind, mode: Mode, batch: Batch, offsets: Offsets, layout: Layout, stage: *Stage, x: []const f64, pool: *exec.Pool) void {
+    const record = device.layoutOf(kind);
+    const entries = device.entriesOf(kind);
+    assert(batch.instance_count == offsets.instance_count);
+    assert(batch.terminal_count + batch.internal_count == record.unknown_count);
+    gather(record.unknown_count, stage.unknowns, offsets, layout, stage.lane_count, x, pool);
+    const columns: Pointers = .fill(record, stage.*, offsets, stage.unknowns, stage.state.committed, if (mode == .linearize) record.linearize_count else record.residual_count);
+    kernel.library.run(pool, .{
+        .evaluate = .{ .call = if (mode == .linearize) entries.linearize else entries.residual, .inputs = columns.evaluation(), .outputs = columns.outputs() },
+        .card = batch.card.ptr,
+        .count = @as(usize, offsets.instance_count) * stage.lane_count,
+    });
+}
+
+/// `evaluateLibrary` in `linearize` for a Newton iteration of a model that
+/// limits: per chunk, its library's `limit` from the iterate and the
+/// previous point in `stage.limited` (which then holds the new point), its
+/// `linearize` there, and its staged `f` carried back to the iterate
+/// along its staged `g` (`shift`), as `kernel.limit.Shift` does for a
+/// hand-written model.
+fn linearizeLibrary(kind: device.Kind, batch: Batch, offsets: Offsets, layout: Layout, stage: *Stage, x: []const f64, pool: *exec.Pool) void {
+    const record = device.layoutOf(kind);
+    const entries = device.entriesOf(kind);
+    assert(record.limits);
+    assert(batch.instance_count == offsets.instance_count);
+    gather(record.unknown_count, stage.unknowns, offsets, layout, stage.lane_count, x, pool);
+    const columns: Pointers = .fill(record, stage.*, offsets, stage.limited, stage.state.committed, record.linearize_count);
+    kernel.library.run(pool, .{
+        .limit = .{ .call = entries.limit, .inputs = columns.limitInputs(), .outputs = columns.point() },
+        .evaluate = .{ .call = entries.linearize, .inputs = columns.evaluation(), .outputs = columns.outputs() },
+        .shift = .{ .record = record, .iterate = columns.iterate(), .point = columns.evaluation(), .cells = columns.outputs() },
+        .card = batch.card.ptr,
+        .count = @as(usize, offsets.instance_count) * stage.lane_count,
+    });
+}
+
+/// Gathers the unknowns of one stateful production batch and runs its
+/// library's `accept` into the pending state plane.
+fn acceptLibrary(kind: device.Kind, batch: Batch, offsets: Offsets, layout: Layout, stage: *Stage, x: []const f64, pool: *exec.Pool) void {
+    const record = device.layoutOf(kind);
+    assert(batch.instance_count == offsets.instance_count);
+    gather(record.unknown_count, stage.unknowns, offsets, layout, stage.lane_count, x, pool);
+    var columns: Pointers = .fill(record, stage.*, offsets, stage.unknowns, stage.state.committed, 0);
+    for (columns.pointers[columns.first_output..][0..record.state_count], 0..) |*column, index| {
+        column.* = stage.stateColumn(stage.state.pending, offsets, @intCast(index)).ptr;
+    }
+    kernel.library.run(pool, .{
+        .evaluate = .{ .call = device.entriesOf(kind).accept, .inputs = columns.evaluation(), .outputs = columns.outputs() },
+        .card = batch.card.ptr,
+        .count = @as(usize, offsets.instance_count) * stage.lane_count,
+    });
 }

@@ -203,9 +203,6 @@ const none = std.math.maxInt(u32);
 /// Which value plane a contribution belongs to.
 const Kind = enum(u8) { step, iteration, linear };
 
-/// A device row one output enters, and whether it enters negated.
-const Stamp = struct { row: u8, negate: bool };
-
 /// The contributions of one plane, one array per field. Device
 /// contributions name a staging cell; linear ones carry their value.
 const Contributions = struct {
@@ -570,42 +567,34 @@ fn contributions(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layou
 /// enters each row it is stamped in, negated for a minus stamp.
 fn devices(circuit: *const Circuit, layout: assembly.Layout, comptime plane: contract.Plane, list: ?*Contributions) u32 {
     var next: u32 = 0;
-    for (circuit.batches, 0..) |batch, batch_index| switch (device.kindOf(batch)) {
-        inline else => |kind| {
-            const D = device.Device(kind);
-            const kind_of: Kind = if (batch.plane == .step_size) .step else .iteration;
-            inline for (comptime contract.outputs(D, .linearize), 0..) |output, index| {
-                if (comptime output.plane != plane) continue;
-                const stamps = comptime stampsOf(D, plane, output.row);
-                for (0..batch.instance_count) |at| {
-                    const instance: u32 = @intCast(at);
-                    const cell = layout.cell(.from(batch_index), index, instance);
-                    inline for (stamps) |stamp| {
-                        if (list) |out| {
-                            out.rows[next] = unknownOf(batch, stamp.row, instance);
-                            out.columns[next] = if (plane == .g or plane == .c) unknownOf(batch, output.column, instance) else .from(0);
-                            out.kinds[next] = kind_of;
-                            out.terms[next] = .{ .cell = @intCast(cell), .negate = stamp.negate };
-                            out.values[next] = 0;
-                        }
-                        next += 1;
+    const wanted: device.abi.Plane = @fromBackingInt(@backingInt(plane));
+    for (circuit.batches, 0..) |batch, batch_index| {
+        const record = device.layoutOf(device.kindOf(batch));
+        const kind_of: Kind = if (batch.plane == .step_size) .step else .iteration;
+        for (record.outputs[0..record.linearize_count], 0..) |output, index| {
+            if (output.plane != wanted) continue;
+            const charge = plane == .q or plane == .c;
+            // The rows the output enters: its own for `f` and `g`, its site's stamps for `q` and `c`.
+            const own = [1]device.abi.QStamp{.{ .site = 0, .row = output.row, .minus = false }};
+            const stamps: []const device.abi.QStamp = if (charge) record.q_stamps[0..record.q_stamp_count] else &own;
+            for (0..batch.instance_count) |at| {
+                const instance: u32 = @intCast(at);
+                const cell = layout.cell(.from(batch_index), @intCast(index), instance);
+                for (stamps) |stamp| {
+                    if (charge and stamp.site != output.row) continue;
+                    if (list) |out| {
+                        out.rows[next] = unknownOf(batch, stamp.row, instance);
+                        out.columns[next] = if (plane == .g or plane == .c) unknownOf(batch, output.column, instance) else .from(0);
+                        out.kinds[next] = kind_of;
+                        out.terms[next] = .{ .cell = @intCast(cell), .negate = stamp.minus };
+                        out.values[next] = 0;
                     }
+                    next += 1;
                 }
             }
-        },
-    };
-    return next;
-}
-
-/// The rows one output of device `D` enters, with their signs: its own row
-/// for `f` and `g`, the rows its site is stamped in for `q` and `c`.
-fn stampsOf(comptime D: type, comptime plane: contract.Plane, comptime row: u8) []const Stamp {
-    if (plane == .f or plane == .g) return &[_]Stamp{.{ .row = row, .negate = false }};
-    var list: []const Stamp = &.{};
-    for (D.q_stamps) |stamp| {
-        if (stamp.site == row) list = list ++ [_]Stamp{.{ .row = @backingInt(stamp.row), .negate = stamp.sign == .minus }};
+        }
     }
-    return list;
+    return next;
 }
 
 /// The unknown device row or column `unknown` of `instance` lands in: its

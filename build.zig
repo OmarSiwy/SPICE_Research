@@ -17,13 +17,18 @@
 //! codegen probe and the assertion cases take their imports from the graph
 //! too, each built for its own fixed target or mode.
 //!
-//! The production models (`build/models.zig`) are generated and compiled
-//! once per build; every instance's `device` imports their tables as
-//! `production` and links their libraries.
+//! The production models (`build/models.zig`) are generated once per
+//! build. A development build compiles them once, ReleaseFast, into the
+//! model library that every instance's `device` links; a release build
+//! (`-Drelease`: ReleaseFast, models inline) compiles them inside each
+//! artifact (`-Dmodel-link` forces either). Either way `device` imports
+//! their names as `production` and the ABI as `vera_abi`, and the core
+//! compiles nothing per model (docs/DECISIONS.md ML1).
 //!
 //! Contents:
 //! - `pub fn build(b: *std.Build) void`: steps `install`, `test`, `check`, `bench`;
-//!   options `-Dprobe`, `-Dcase`, `-Dmodels`, `-Dcuda-arch`, `-Dhip-arch`.
+//!   options `-Dprobe`, `-Dcase`, `-Dmodels`, `-Drelease`, `-Dmodel-link`,
+//!   `-Dcuda-arch`, `-Dhip-arch`.
 
 const std = @import("std");
 const gompute_build = @import("gompute");
@@ -69,6 +74,7 @@ const Graph = struct {
     bench: Spec,
     codegen: Spec,
     asserts: Spec,
+    model_link: Spec,
     suites: []const Spec,
     compile_fail: []const FailSpec,
 };
@@ -166,15 +172,21 @@ pub fn build(b: *std.Build) void {
     const cuda_arch = b.option([]const u8, "cuda-arch", "NVPTX CPU the kernel PTX targets (default: sm_75)") orelse "sm_75";
     const hip_arch = b.option([]const u8, "hip-arch", "AMDGCN CPU the kernel HSACO targets (default: gfx1100)") orelse "gfx1100";
     const models = b.option([]const u8, "models", "Production models: default, all, or a comma list (default: default)") orelse "default";
+    // A release build is defined here and nowhere else: ReleaseFast, the
+    // models compiled inline with the core (docs/DECISIONS.md ML1).
+    const release = b.option(bool, "release", "A release build: ReleaseFast, production models inline (default: off)") orelse false;
+    const link = b.option(production_models.Link, "model-link", "Production models from the model library or inline (default: inline for -Drelease, library otherwise)") orelse
+        if (release) production_models.Link.@"inline" else .library;
     const target = b.standardTargetOptions(.{});
     const optimize = b.standardOptimizeOption(.{});
+    if (release and optimize != .fast) std.debug.panic("-Drelease builds ReleaseFast; drop -Doptimize={t}", .{optimize});
     const steps: Steps = .{
         .check = b.step("check", "Type-check every test root without emitting or running it"),
         .tests = b.step("test", "Run every unit test, suite, compile-fail case and codegen check"),
     };
 
     const kernels = addKernelImages(b, target, optimize, cuda_arch, hip_arch);
-    const production = production_models.add(b, target, models);
+    const production = production_models.add(b, target, models, link);
     var own = addInstance(b, kernels, production, target, optimize, probe_enabled);
     for (graph.modules) |spec| {
         if (spec.path != null and spec.tested) steps.addTestRoot(b, spec.name, own.modules.get(spec.name).?);
@@ -189,6 +201,7 @@ pub fn build(b: *std.Build) void {
         steps.addTestRoot(b, name, flipped.create(name, spec.path.?, spec.imports, spec.link_libc));
     };
     for (graph.compile_fail) |spec| addCompileFailCase(&own, steps, spec);
+    addModelLink(b, steps, production, target, optimize);
 
     addAssertCases(b, steps, target);
     addCodegenProbe(b, steps, kernels);
@@ -261,8 +274,9 @@ fn addKernelImages(b: *std.Build, target: std.Build.ResolvedTarget, optimize: st
 /// Makes every entry of `graph.modules` for `target` and `optimize`, with
 /// `probe_options` set to `probe`, and returns them by name. Besides the
 /// graph's entries it makes `gompute` (Gompute's host module over the
-/// kernel images), `production` (the chosen models' tables, whose
-/// libraries `device` links), `probe_options`, `probe_options_on` and
+/// kernel images), `vera_abi` (the model library's ABI), `production` (the
+/// chosen models' names, and inline the models; otherwise `device` links
+/// the model library), `probe_options`, `probe_options_on` and
 /// `probe_options_off`.
 fn addInstance(
     b: *std.Build,
@@ -274,12 +288,14 @@ fn addInstance(
 ) Instance {
     var instance: Instance = .{ .b = b, .target = target, .optimize = optimize };
     instance.put("gompute", hostGompute(b, kernels, target, optimize));
-    instance.put("production", production.module(b, target, optimize));
+    const abi = abiModule(b, target, optimize);
+    instance.put("vera_abi", abi);
+    instance.put("production", production.module(target, optimize, abi));
     instance.put("probe_options", probeOptions(b, probe));
     instance.put("probe_options_on", probeOptions(b, true));
     instance.put("probe_options_off", probeOptions(b, false));
     for (graph.modules) |spec| addGraphEntry(&instance, spec);
-    production.link(instance.modules.get("device").?);
+    production.linkInto(instance.modules.get("device").?);
     return instance;
 }
 
@@ -304,6 +320,7 @@ fn deviceImports(
     const dependency: *std.Build.Dependency = @ptrCast(@alignCast(dependency_pointer.?));
     var made: std.StringArrayHashMapUnmanaged(*Module) = .empty;
     made.put(b.allocator, "gompute", dependency.module("gompute_device")) catch @panic("OOM");
+    made.put(b.allocator, "vera_abi", abiModule(b, target, optimize)) catch @panic("OOM");
     made.put(b.allocator, "production", noProduction(b)) catch @panic("OOM");
     return closure(b, target, optimize, &made, sourceSpec("kernel").imports);
 }
@@ -351,7 +368,40 @@ fn sourceSpec(name: []const u8) Spec {
 /// The `production` module of a compilation that runs no production model:
 /// a GPU image and the codegen probe, whose devices are the hand-written ones.
 fn noProduction(b: *std.Build) *Module {
-    return b.createModule(.{ .root_source_file = b.addWriteFiles().add("production.zig", "//! No production models in this compilation.\n") });
+    return b.createModule(.{ .root_source_file = b.addWriteFiles().add("production.zig", "//! No production models in this compilation.\n\npub const names = [_][:0]const u8{};\n") });
+}
+
+/// The ABI of the model library, `src/vera/abi.zig`, for one compilation.
+fn abiModule(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.lang.Optimize) *Module {
+    return b.createModule(.{ .root_source_file = b.path("src/vera/abi.zig"), .target = target, .optimize = optimize });
+}
+
+/// One root of `tests/model_link.zig` per model of the default set the
+/// build chose: the model's entries from the model library beside a second
+/// copy of the same sources compiled at `optimize` in the test's own
+/// compilation (prefix `inline_`), compared bit for bit
+/// (docs/DECISIONS.md ML3).
+fn addModelLink(b: *std.Build, steps: Steps, production: production_models.Production, target: std.Build.ResolvedTarget, optimize: std.lang.Optimize) void {
+    for (production.models, 0..) |model, index| {
+        for (production_models.default_choice) |name| {
+            if (std.mem.eql(u8, name, model.name)) break;
+        } else continue;
+        const abi = abiModule(b, target, optimize);
+        const options = b.addOptions();
+        options.addOption([]const u8, "model", model.name);
+        const root = b.createModule(.{
+            .root_source_file = b.path(graph.model_link.path.?),
+            .target = target,
+            .optimize = optimize,
+            .imports = &.{
+                .{ .name = "vera_abi", .module = abi },
+                .{ .name = "model_link_options", .module = options.createModule() },
+                .{ .name = "inline_copy", .module = production.copy(target, optimize, abi, index, "inline_") },
+            },
+        });
+        root.linkLibrary(production.library);
+        steps.addTestRoot(b, b.fmt("{s}_{s}", .{ graph.model_link.name, model.name }), root);
+    }
 }
 
 fn probeOptions(b: *std.Build, enabled: bool) *Module {
@@ -431,6 +481,7 @@ fn addCodegenProbe(b: *std.Build, steps: Steps, kernels: KernelImages) void {
     var made: std.StringArrayHashMapUnmanaged(*Module) = .empty;
     made.put(b.allocator, "gompute", hostGompute(b, kernels, target, .fast)) catch @panic("OOM");
     made.put(b.allocator, "probe_options", probeOptions(b, false)) catch @panic("OOM");
+    made.put(b.allocator, "vera_abi", abiModule(b, target, .fast)) catch @panic("OOM");
     made.put(b.allocator, "production", noProduction(b)) catch @panic("OOM");
     const root = b.createModule(.{
         .root_source_file = b.path(graph.codegen.path.?),

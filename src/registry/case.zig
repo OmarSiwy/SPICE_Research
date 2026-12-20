@@ -133,6 +133,9 @@ fn rowOf(comptime F: type) ?type {
 /// `size` as space-separated `field=value` pairs, the fields in declaration order.
 fn sizeText(comptime Size: type, comptime size: Size) []const u8 {
     comptime {
+        // Formatting a float at compile time takes thousands of branches,
+        // and every case's text counts against one registry's budget.
+        @setEvalBranchQuota(100_000);
         var text: []const u8 = "";
         for (@typeInfo(Size).@"struct".field_names) |field| {
             const separator = if (text.len == 0) "" else " ";

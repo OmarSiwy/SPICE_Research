@@ -1,0 +1,228 @@
+//! The chunk entries of a generated device: one chunk of a batch's columns
+//! in (`abi.Chunk`); per element, one instance at one lane, VerA's own
+//! entry point at that point out, written to the chunk's output columns.
+//! `linearize` and `residual` run `evalQ` (or `eval`) in VerA's reference
+//! family with the card's collapse applied, and write the layout's outputs
+//! in staging order times `$mfactor`; `limit` runs VerA's `limit`; `accept`
+//! runs `updateState` then `stateCtl(.commit)`; `noise` gives the white
+//! generators' densities. Every element is evaluated alone, so a chunk's
+//! bytes do not depend on where the core cut the batch.
+//! Cites: VerA 0.23.0 `lib/contract.zig`, `docs/host/device.md` and
+//! `state.md` (the call order); LRM 6.3.6 (`$mfactor`, which VerA leaves
+//! to its host); docs/DECISIONS.md M5 to M10 and ML2.
+//!
+//! Contents:
+//! - `pub fn Evaluation(comptime V: type) type`: the chunk entries of device `V`.
+//!     - `pub fn linearize(chunk: *const abi.Chunk) callconv(.c) void`
+//!     - `pub fn residual(chunk: *const abi.Chunk) callconv(.c) void`
+//!     - `pub fn limit(chunk: *const abi.Chunk) callconv(.c) void`
+//!     - `pub fn accept(chunk: *const abi.Chunk) callconv(.c) void`
+//!     - `pub fn noise(chunk: *const abi.Chunk) callconv(.c) void`
+//! - `pub fn instanceOf(comptime V: type, values: *const [Tables(V).value_count]f64) V.Instance`: VerA's instance at the core's values.
+//! - `pub fn multiplier(comptime V: type, instance: V.Instance) f64`: the instance's `$mfactor`.
+
+const std = @import("std");
+const assert = std.debug.assert;
+const vera = @import("contract");
+const abi = @import("vera_abi");
+const tables = @import("tables.zig");
+const Tables = tables.Tables;
+const bits = tables.bits;
+
+/// VerA's DC operating point: every evaluation's `SimState` (docs/DECISIONS.md M6).
+const sim: vera.SimState = .{};
+
+/// The chunk entries of device `V`.
+pub fn Evaluation(comptime V: type) type {
+    const T = Tables(V);
+    const n = T.unknown_count;
+    const deriv_reads: u64 = if (@hasDecl(V, "deriv_reads")) V.deriv_reads else T.all;
+    const ddx_reads: u64 = if (@hasDecl(V, "ddx_reads")) V.ddx_reads else T.all;
+    return struct {
+        /// VerA's reference family with a lane per unknown the body
+        /// differentiates by, the card's collapse applied by the circuit.
+        const Full = vera.RefFamily(f64, &laneTable(n, deriv_reads), .{ .collapse_applied = true });
+        /// The same with only the lanes `ddx` reads: values bit-equal to `Full`'s.
+        const Plain = vera.RefFamily(f64, &laneTable(n, ddx_reads), .{ .collapse_applied = true });
+        /// No lane: the hooks that read values only.
+        const Bare = vera.RefFamily(f64, &laneTable(n, 0), .{ .collapse_applied = true });
+
+        /// Inputs: unknowns, instance fields, state. Outputs: the layout's
+        /// outputs, values and partials.
+        pub fn linearize(chunk: *const abi.Chunk) callconv(.c) void {
+            evaluate(true, chunk);
+        }
+
+        /// As `linearize`, the `f` and `q` outputs only, in the family that
+        /// carries the `ddx` lanes alone: bit for bit `linearize`'s values.
+        pub fn residual(chunk: *const abi.Chunk) callconv(.c) void {
+            evaluate(false, chunk);
+        }
+
+        /// Inputs: the unknowns at the iterate, at the previous point, then
+        /// the instance fields. Outputs: VerA's limited point, one column
+        /// per unknown. VerA's starting state stands in for the state, which
+        /// the contract does not pass to `limit`.
+        pub fn limit(chunk: *const abi.Chunk) callconv(.c) void {
+            if (comptime !@hasDecl(V, "limit")) unreachable;
+            const model = modelOf(chunk.card);
+            assert(chunk.first <= chunk.end);
+            for (chunk.first..chunk.end) |element| {
+                var values: [T.value_count]f64 = undefined;
+                for (values[0..T.instance_fields.len], chunk.inputs[2 * n ..][0..T.instance_fields.len]) |*value, column| value.* = column[element];
+                inline for (values[T.instance_fields.len..], T.state_fields) |*value, field| value.* = defaultOf(field);
+                const result = V.limit(Bare, model, &instanceOf(V, &values), pointAt(chunk.inputs, element), pointAt(chunk.inputs + n, element), sim);
+                for (chunk.outputs[0..n], result.x) |column, value| column[element] = value;
+            }
+        }
+
+        /// Inputs: unknowns, instance fields, state. Outputs: the state
+        /// `updateState` and `stateCtl(.commit)` leave, one column per state
+        /// field; NaN where `updateState` asks to reject, which no caller can act on (V12).
+        pub fn accept(chunk: *const abi.Chunk) callconv(.c) void {
+            if (comptime !@hasDecl(V, "updateState")) return;
+            @setEvalBranchQuota(100_000);
+            const model = modelOf(chunk.card);
+            assert(chunk.first <= chunk.end);
+            for (chunk.first..chunk.end) |element| {
+                const values = valuesAt(chunk.inputs + n, element);
+                var instance = instanceOf(V, &values);
+                var staged: V.State = .{};
+                inline for (@typeInfo(V.State).@"struct".field_names) |field| {
+                    @field(staged, field) = tables.fromWord(@FieldType(V.State, field), values[stateIndex("staged__" ++ field)]);
+                }
+                const moved = V.updateState(Bare, model, &instance, pointAt(chunk.inputs, element), &staged, sim);
+                _ = V.stateCtl(model, &instance, &staged, .commit);
+                inline for (T.state_fields, 0..) |field, k| {
+                    const value = if (comptime std.mem.startsWith(u8, field, "staged__")) @field(staged, field["staged__".len..]) else @field(instance, field);
+                    chunk.outputs[k][element] = if (moved == .ok) tables.toWord(value) else std.math.nan(f64);
+                }
+            }
+        }
+
+        /// Inputs: unknowns, instance fields, state. Outputs: per mapped
+        /// generator `coeff^2 * white * $mfactor`; NaN for a generator whose
+        /// term is correlated or has a flicker part (docs/DECISIONS.md M10).
+        pub fn noise(chunk: *const abi.Chunk) callconv(.c) void {
+            if (comptime T.generator_list.len == 0) return;
+            const model = modelOf(chunk.card);
+            assert(chunk.first <= chunk.end);
+            for (chunk.first..chunk.end) |element| {
+                const values = valuesAt(chunk.inputs + n, element);
+                const instance = instanceOf(V, &values);
+                const terms = V.noisePsd(Bare, pointAt(chunk.inputs, element), model, &instance, sim);
+                inline for (T.generator_list, 0..) |index, k| {
+                    const term = terms[index];
+                    const white = term.corr_with == null and term.flicker == 0;
+                    chunk.outputs[k][element] = if (white) multiplier(V, instance) * term.coeff * term.coeff * term.white else std.math.nan(f64);
+                }
+            }
+        }
+
+        // ---- private ----
+
+        /// The outputs of one mode: all of them with `full`, else the `f` and `q` ones.
+        fn outputsOf(comptime full: bool) []const abi.Output {
+            if (full) return &T.outputs;
+            var list: []const abi.Output = &.{};
+            for (T.outputs) |output| {
+                if (output.plane == .f or output.plane == .q) list = list ++ .{output};
+            }
+            assert(list.len == T.residual_count);
+            return list;
+        }
+
+        fn evaluate(comptime full: bool, chunk: *const abi.Chunk) void {
+            @setEvalBranchQuota(1_000_000);
+            const S = if (full) Full else Plain;
+            const model = modelOf(chunk.card);
+            assert(chunk.first <= chunk.end);
+            for (chunk.first..chunk.end) |element| {
+                const x = pointAt(chunk.inputs, element);
+                const values = valuesAt(chunk.inputs + n, element);
+                var instance = instanceOf(V, &values);
+                const both = if (@hasDecl(V, "evalQ")) V.evalQ(S, &x, model, &instance, sim) else .{ .res = V.eval(S, &x, model, &instance, sim), .q = .{} };
+                const m = multiplier(V, instance);
+                inline for (comptime outputsOf(full), 0..) |output, index| {
+                    chunk.outputs[index][element] = m * switch (output.plane) {
+                        .f => both.res[output.row].val(),
+                        .g => partial(model, both.res[output.row], output.row, output.column),
+                        .q => both.q[output.row].val(),
+                        .c => if (comptime deriv_reads & (@as(u64, 1) << output.column) != 0) both.q[output.row].ddxAt(output.column) else 0,
+                    };
+                }
+            }
+        }
+
+        /// `d row / d column`: VerA's lane where the body differentiates by
+        /// the column, else its constant partial where the card applies it.
+        fn partial(model: *const V.Model, value: anytype, comptime row: usize, comptime column: usize) f64 {
+            if (comptime deriv_reads & (@as(u64, 1) << column) != 0) return value.ddxAt(column);
+            var sum: f64 = 0;
+            inline for (comptime tables.constants(V)) |entry| {
+                if (comptime @backingInt(entry.row) == row and @backingInt(entry.col) == column) {
+                    if (vera.jacConstApplies(V, entry, model, true)) sum += entry.g;
+                }
+            }
+            return sum;
+        }
+
+        fn modelOf(card: [*]const f64) *const V.Model {
+            return @ptrCast(@alignCast(card));
+        }
+
+        /// The unknowns of `element`, from the first `n` columns of `columns`.
+        fn pointAt(columns: [*]const [*]const f64, element: usize) [n]f64 {
+            var point: [n]f64 = undefined;
+            for (&point, columns[0..n]) |*value, column| value.* = column[element];
+            return point;
+        }
+
+        /// The instance and state values of `element`, from the columns that follow its unknowns.
+        fn valuesAt(columns: [*]const [*]const f64, element: usize) [T.value_count]f64 {
+            var values: [T.value_count]f64 = undefined;
+            for (&values, columns[0..T.value_count]) |*value, column| value.* = column[element];
+            return values;
+        }
+
+        fn defaultOf(comptime field: []const u8) f64 {
+            if (comptime std.mem.startsWith(u8, field, "staged__")) return tables.toWord(@field(V.State{}, field["staged__".len..]));
+            return tables.toWord(@field(V.Instance{}, field));
+        }
+
+        fn stateIndex(comptime field: []const u8) usize {
+            @setEvalBranchQuota(100_000);
+            inline for (T.state_fields, T.instance_fields.len..) |candidate, k| if (comptime std.mem.eql(u8, candidate, field)) return k;
+            comptime unreachable;
+        }
+    };
+}
+
+/// VerA's instance at the core's instance and state values: the instance
+/// fields, then every remembered `Instance` field (a `staged__` value is
+/// `State`'s, which only `accept` reads).
+pub fn instanceOf(comptime V: type, values: *const [Tables(V).value_count]f64) V.Instance {
+    @setEvalBranchQuota(100_000);
+    const T = Tables(V);
+    var instance: V.Instance = .{};
+    inline for (T.instance_fields, 0..) |field, k| @field(instance, field) = values[k];
+    inline for (T.state_fields, T.instance_fields.len..) |field, k| {
+        if (comptime !std.mem.startsWith(u8, field, "staged__")) @field(instance, field) = tables.fromWord(@FieldType(V.Instance, field), values[k]);
+    }
+    return instance;
+}
+
+/// The instance's `$mfactor`, or one for a device without it.
+pub fn multiplier(comptime V: type, instance: V.Instance) f64 {
+    return if (@hasField(V.Instance, "mfactor")) instance.mfactor else 1;
+}
+
+// ---- private ----
+
+/// A `RefFamily` lane table over `n` unknowns: unknown `u` carried as lane
+/// `u` when `carried` holds it.
+fn laneTable(comptime n: usize, comptime carried: u64) [n]u8 {
+    var table: [n]u8 = undefined;
+    for (&table, 0..) |*lane, unknown| lane.* = if (carried & (@as(u64, 1) << unknown) != 0) unknown else std.math.maxInt(u8);
+    return table;
+}

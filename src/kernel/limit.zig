@@ -37,9 +37,9 @@ const convention = exec.device.entry_callconv;
 /// `limit`: what the kernel root exports in a GPU compilation.
 pub const kernels = all: {
     var list: []const type = &.{};
-    for (std.enums.values(device.Kind)) |kind| {
+    for (std.enums.values(device.HandWritten)) |kind| {
         const D = device.Device(kind);
-        if (device.handWritten(kind) and contract.declares(D, .limit)) list = list ++ .{ Limit(D), Shift(D) };
+        if (contract.declares(D, .limit)) list = list ++ .{ Limit(D), Shift(D) };
     }
     break :all list;
 };

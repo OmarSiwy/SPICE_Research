@@ -1,21 +1,27 @@
-//! The device models this core ships: a tag in, the namespace of its model
-//! out. The five hand-written models of the shared example, then one tag
-//! per production model the build generated (`build/models.zig`, through
-//! `production`), each under the contract through `vera_map.zig`. A closed
-//! set per build: every caller dispatches per batch with `inline else`, so
-//! the compiler lists each site a new model must reach.
+//! The device models this core ships: a tag in, what the core knows of the
+//! model out. The five hand-written models of the shared example are
+//! namespaces under the contract (`Device`), compiled into every kernel
+//! that runs them; each production model of the build (`build/models.zig`,
+//! named by `production`) is a layout record and the entries of the model
+//! library (`vera_map.zig`), so the core compiles nothing per production
+//! model. Every model has a layout record (`layoutOf`), which is all the
+//! layout, staging and stamping code reads; only the evaluation dispatches
+//! on the two kinds, once per batch.
 //! Cites: build brief 4.4 ("Hand-write the five models"); circuit-sim-by-hand
-//! `00-shared-example.md` section 2; docs/DECISIONS.md M3.
+//! `00-shared-example.md` section 2; docs/DECISIONS.md M3 and ML1.
 //!
 //! Contents:
 //! - `pub const Kind = enum(u16)`: one tag per device model.
-//! - `pub fn Device(comptime kind: Kind) type`: the namespace of a model.
-//! - `pub fn handWritten(comptime kind: Kind) bool`: whether `kind` is one of the five.
-//! - `pub fn model(comptime kind: Kind, card: []const Parameter, geometry: []const Parameter) CardError!Device(kind).Model`: a production card.
-//! - `pub fn merges(comptime kind: Kind, card: *const Device(kind).Model, buffer: *[...]u8) []const u8`: the unknowns a card merges.
+//! - `pub const HandWritten = enum(u16)`: the five hand-written models, with `Kind`'s values.
+//! - `pub fn Device(comptime kind: HandWritten) type`: the namespace of a hand-written model.
+//! - `pub fn handWrittenOf(kind: Kind) ?HandWritten`: the hand-written model `kind` names, or null.
+//! - `pub fn productionOf(kind: Kind) ?u16`: the production model `kind` names, or null.
+//! - `pub fn layoutOf(kind: Kind) *const abi.Layout`: what a model declares, as data.
+//! - `pub fn entriesOf(kind: Kind) *const abi.Entries`: a production model's library entries.
 
 const std = @import("std");
-const production = @import("production");
+const assert = std.debug.assert;
+const abi = @import("vera_abi");
 const contract = @import("contract.zig");
 const vera_map = @import("vera_map.zig");
 const rt = @import("models/rt.zig");
@@ -30,41 +36,119 @@ const em1 = @import("models/em1.zig");
 /// file under `models/` and one entry of `hand_written`; a production
 /// model is one `.va` file under the repository's `models/`.
 pub const Kind = kinds: {
-    const generated = @typeInfo(production).@"struct".decl_names;
-    var names: [hand_written.len + generated.len][]const u8 = undefined;
-    for (hand_written, 0..) |Model, index| names[index] = Model.name;
-    for (generated, hand_written.len..) |name, index| names[index] = name;
-    break :kinds @Enum(u16, .exhaustive, &names, &std.simd.iota(u16, names.len));
+    var tags: [hand_written.len + vera_map.count][]const u8 = undefined;
+    for (hand_written, 0..) |Model, index| tags[index] = Model.name;
+    for (vera_map.names, hand_written.len..) |name, index| tags[index] = name;
+    break :kinds @Enum(u16, .exhaustive, &tags, &std.simd.iota(u16, tags.len));
+};
+
+/// The five hand-written models, with the values of their `Kind` tags:
+/// what a kernel instantiates per model.
+pub const HandWritten = kinds: {
+    var tags: [hand_written.len][]const u8 = undefined;
+    for (hand_written, &tags) |Model, *tag| tag.* = Model.name;
+    break :kinds @Enum(u16, .exhaustive, &tags, &std.simd.iota(u16, tags.len));
 };
 
 /// The five hand-written models, in tag order.
 const hand_written = [_]type{ rt, cnl, lrs, sql, em1 };
 
-/// The namespace of the model `kind`: its declarations under the contract.
-pub fn Device(comptime kind: Kind) type {
-    if (handWritten(kind)) return hand_written[@intFromEnum(kind)];
-    return vera_map.Mapped(@tagName(kind), @field(production, @tagName(kind)));
+/// Every hand-written model's layout record, in tag order.
+const hand_layouts = list: {
+    var list: [hand_written.len]abi.Layout = undefined;
+    for (&list, hand_written) |*record, D| record.* = layoutFrom(D);
+    break :list list;
+};
+
+/// The namespace of hand-written model `kind`: its declarations under the contract.
+pub fn Device(comptime kind: HandWritten) type {
+    return hand_written[@backingInt(kind)];
 }
 
-/// Whether `kind` is one of the five hand-written models, whose kernels
-/// have GPU entries; a production model runs on the CPU only.
-pub fn handWritten(comptime kind: Kind) bool {
-    return @intFromEnum(kind) < hand_written.len;
+/// The hand-written model `kind` names, or null for a production model.
+pub fn handWrittenOf(kind: Kind) ?HandWritten {
+    const tag = @backingInt(kind);
+    return if (tag < hand_written.len) @fromBackingInt(tag) else null;
 }
 
-/// A card of production model `kind`: the parameters of `card`, then of
-/// `geometry`, applied in order over the model's defaults and prepared by
-/// its own set-up code. These models keep instance geometry (`l`, `w`,
-/// ...) on the card, so each geometry is a card and a batch of its own.
-pub fn model(comptime kind: Kind, card: []const vera_map.Parameter, geometry: []const vera_map.Parameter) vera_map.CardError!Device(kind).Model {
-    comptime std.debug.assert(!handWritten(kind));
-    return vera_map.card(Device(kind), card, geometry);
+/// The production model `kind` names, as an index of `vera_map`, or null
+/// for a hand-written model.
+pub fn productionOf(kind: Kind) ?u16 {
+    const tag = @backingInt(kind);
+    return if (tag >= hand_written.len) @intCast(tag - hand_written.len) else null;
 }
 
-/// Which unknowns of a batch of `kind` with `card` merge into which
-/// (a production model's collapse of its card; none for a hand-written
-/// model), written into `buffer`, which the result borrows; empty for none.
-pub fn merges(comptime kind: Kind, card: *const Device(kind).Model, buffer: *[contract.unknownCount(Device(kind))]u8) []const u8 {
-    if (comptime handWritten(kind)) return &.{};
-    return vera_map.merges(Device(kind), card, buffer);
+/// What model `kind` declares, as the plain record a production model's
+/// library exports: counts, the staging order of its outputs, its charge
+/// stamps, its defaults. For a hand-written model it is computed from the
+/// namespace at compile time.
+pub fn layoutOf(kind: Kind) *const abi.Layout {
+    if (handWrittenOf(kind)) |hand| return &hand_layouts[@backingInt(hand)];
+    return vera_map.layout(productionOf(kind).?);
+}
+
+/// The library entries of production model `kind`.
+/// Asserts that `kind` is a production model.
+pub fn entriesOf(kind: Kind) *const abi.Entries {
+    return vera_map.entries(productionOf(kind).?);
+}
+
+comptime {
+    for (hand_written, 0..) |D, index| assert(std.mem.eql(u8, @tagName(@as(Kind, @fromBackingInt(index))), D.name));
+    // `layoutFrom` converts a contract plane to the ABI's by its backing integer.
+    for (@typeInfo(contract.Plane).@"enum".field_names, @typeInfo(abi.Plane).@"enum".field_names) |a, b| assert(std.mem.eql(u8, a, b));
+}
+
+// ---- private ----
+
+/// The layout record of hand-written device `D`.
+fn layoutFrom(comptime D: type) abi.Layout {
+    @setEvalBranchQuota(100_000);
+    const outputs = comptime contract.outputs(D, .linearize);
+    const staged = comptime list: {
+        var list: [outputs.len]abi.Output = undefined;
+        for (&list, outputs) |*into, output| into.* = .{ .plane = @fromBackingInt(@backingInt(output.plane)), .row = output.row, .column = output.column };
+        break :list list;
+    };
+    const stamps = comptime list: {
+        var list: []const abi.QStamp = &.{};
+        if (contract.declares(D, .q_stamps)) for (D.q_stamps) |stamp| {
+            list = list ++ [1]abi.QStamp{.{ .site = stamp.site, .row = @backingInt(stamp.row), .minus = stamp.sign == .minus }};
+        };
+        break :list list;
+    };
+    const fields = @typeInfo(D.Instance).@"struct".field_names;
+    const field_defaults = comptime list: {
+        var list: [fields.len]f64 = undefined;
+        for (&list, fields) |*value, field| value.* = @field(D.Instance{}, field);
+        break :list list;
+    };
+    const generators = comptime list: {
+        var list: [contract.generatorCount(D)]abi.Generator = undefined;
+        if (contract.declares(D, .noise_generators)) for (&list, D.noise_generators) |*into, generator| {
+            into.* = .{ .name = std.fmt.comptimePrint("{s}", .{generator.name}), .row = @backingInt(generator.row), .return_row = if (generator.return_row) |row| @backingInt(row) else abi.no_row };
+        };
+        break :list list;
+    };
+    comptime assert(!contract.declares(D, .State));
+    return .{
+        .name = std.fmt.comptimePrint("{s}", .{D.name}),
+        .unknown_count = contract.unknownCount(D),
+        .terminal_count = D.terminal_count,
+        .row_count = contract.rowCount(D),
+        .site_count = contract.siteCount(D),
+        .field_count = fields.len,
+        .generator_count = generators.len,
+        .limits = contract.declares(D, .limit),
+        .word_count = @typeInfo(D.Model).@"struct".field_names.len,
+        .state_count = 0,
+        .linearize_count = outputs.len,
+        .residual_count = contract.outputCount(D, .residual),
+        .q_stamp_count = stamps.len,
+        .outputs = &staged,
+        .q_stamps = stamps.ptr,
+        .generators = &generators,
+        .field_defaults = &field_defaults,
+        .state_defaults = &[_]f64{},
+    };
 }

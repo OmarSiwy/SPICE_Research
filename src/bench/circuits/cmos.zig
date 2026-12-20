@@ -12,7 +12,7 @@
 //! - `pub const Card = struct`: a card of `bench/cards/`, as `tools/cards.py` writes it.
 //! - `pub const supply_volts: f64`: the CMOS supply.
 //! - `pub const CmosChain = struct`: the chain's shape and cards.
-//! - `pub fn cmosChain(gpa: Allocator, comptime kind: device.Kind, shape: CmosChain) Allocator.Error!Circuit`
+//! - `pub fn cmosChain(gpa: Allocator, kind: device.Kind, shape: CmosChain) Allocator.Error!Circuit`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -54,7 +54,7 @@ pub const CmosChain = struct {
 /// Caller owns the circuit and must `deinit` it.
 /// Asserts that the chain has a stage and that both cards are the model's:
 /// a bench card that the model refuses is a bug in the bench.
-pub fn cmosChain(gpa: Allocator, comptime kind: device.Kind, shape: CmosChain) Allocator.Error!Circuit {
+pub fn cmosChain(gpa: Allocator, kind: device.Kind, shape: CmosChain) Allocator.Error!Circuit {
     assert(shape.stages >= 1);
     const wired = (shape.stages - 1) * shape.segments;
     const nodes = 2 + shape.stages + wired;
@@ -67,10 +67,12 @@ pub fn cmosChain(gpa: Allocator, comptime kind: device.Kind, shape: CmosChain) A
         .batches = 2,
     });
     errdefer builder.deinit();
-    const pull_down = device.model(kind, shape.n, &.{ .{ .name = "w", .value = 0.4e-6 }, .{ .name = "l", .value = 0.1e-6 } }) catch unreachable;
-    const pull_up = device.model(kind, shape.p, &.{ .{ .name = "w", .value = 0.8e-6 }, .{ .name = "l", .value = 0.1e-6 } }) catch unreachable;
-    const downs = try device.card(&builder, kind, pull_down, shape.stages);
-    const ups = try device.card(&builder, kind, pull_up, shape.stages);
+    const pull_down = try prepared(gpa, kind, shape.n, &.{ .{ .name = "w", .value = 0.4e-6 }, .{ .name = "l", .value = 0.1e-6 } });
+    defer gpa.free(pull_down);
+    const pull_up = try prepared(gpa, kind, shape.p, &.{ .{ .name = "w", .value = 0.8e-6 }, .{ .name = "l", .value = 0.1e-6 } });
+    defer gpa.free(pull_up);
+    const downs = try device.productionCard(&builder, kind, pull_down, shape.stages);
+    const ups = try device.productionCard(&builder, kind, pull_up, shape.stages);
     var names: cells.Names = .{};
     const vdd = builder.node("vdd");
     const input = builder.node("in");
@@ -80,11 +82,22 @@ pub fn cmosChain(gpa: Allocator, comptime kind: device.Kind, shape: CmosChain) A
     for (0..shape.stages) |stage| {
         const gate = if (stage == 0 or shape.segments == 0) drive else parasitics.ladder(&builder, &names, @intCast(stage), drive, .{ .segments = shape.segments });
         const output = builder.node(names.of("o", @intCast(stage)));
-        downs.instance(&builder, .{ output, gate, ground, ground }, .{});
-        ups.instance(&builder, .{ output, gate, vdd, vdd }, .{});
+        downs.instance(&builder, &.{ output, gate, ground, ground }, &.{}) catch unreachable;
+        ups.instance(&builder, &.{ output, gate, vdd, vdd }, &.{}) catch unreachable;
         drive = output;
     }
     const circuit = try builder.finish();
     assert(circuit.nodeCount() == nodes);
     return circuit;
+}
+
+// ---- private ----
+
+/// The prepared card of `kind` from `parameters` and `geometry`, which the
+/// caller frees with `gpa`. A card the model refuses is a bug in the bench.
+fn prepared(gpa: Allocator, kind: device.Kind, parameters: []const device.Parameter, geometry: []const device.Parameter) Allocator.Error![]f64 {
+    return device.prepare(gpa, kind, parameters, geometry) catch |err| switch (err) {
+        error.OutOfMemory => error.OutOfMemory,
+        else => unreachable,
+    };
 }

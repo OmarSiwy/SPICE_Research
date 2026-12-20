@@ -166,7 +166,7 @@ fn unknownOf(batch: core.circuit.Batch, unknown: u8, instance: u32) UnknownId {
 fn contributions(gpa: Allocator, circuit: Circuit, layout: assembly.Layout, comptime plane: contract.Plane) ![]Contribution {
     var list: std.ArrayList(Contribution) = .empty;
     errdefer list.deinit(gpa);
-    for (circuit.batches, 0..) |batch, batch_index| switch (device.kindOf(batch)) {
+    for (circuit.batches, 0..) |batch, batch_index| switch (device.handWrittenOf(device.kindOf(batch)).?) {
         inline else => |kind| {
             const D = device.Device(kind);
             inline for (comptime contract.outputs(D, .linearize), 0..) |output, index| {
@@ -436,15 +436,16 @@ test "each lane of a staged batch equals its own run alone, a NaN lane included"
             assembly.evaluate(mode, &alone.circuit, alone.layout, &alone.stage, alone.x, &pool, .w1, alone.site());
             // `residual` stages into the first cells of each batch's range; the rest keep
             // whatever the allocator left, so only the staged columns are compared.
-            for (batch.circuit.batches, batch.layout.offsets) |shape, offsets| switch (device.kindOf(shape)) {
-                inline else => |kind| for (0..contract.outputCount(device.Device(kind), mode)) |output| {
+            for (batch.circuit.batches, batch.layout.offsets) |shape, offsets| {
+                const record = device.layoutOf(device.kindOf(shape));
+                for (0..if (mode == .linearize) record.linearize_count else record.residual_count) |output| {
                     const wide = device.staging.column(f64, batch.stage.cells, offsets.first_cell, offsets.instance_count, @intCast(output), lane_count);
                     const one = device.staging.column(f64, alone.stage.cells, offsets.first_cell, offsets.instance_count, @intCast(output), 1);
                     for (one, 0..) |expected, instance| {
                         try testing.expectEqual(@as(u64, @bitCast(expected)), @as(u64, @bitCast(wide[instance * lane_count + lane])));
                     }
-                },
-            };
+                }
+            }
         }
     }
 }

@@ -30,7 +30,7 @@ const Lanes = core.lanes.Lanes;
 const fixture: Fixture = @import("fixtures/devices.zon");
 
 /// The five hand-written models: the production models have their own suite (`tests/models.zig`).
-const kinds = std.enums.values(device.Kind)[0..5];
+const kinds = std.enums.values(device.HandWritten);
 const wide_widths = [_]usize{ 2, 4, 8 };
 
 /// One reference evaluation: a card, the kernel's input columns and its
@@ -133,14 +133,13 @@ const Fused = struct {
 // ---- private ----
 
 /// A card with every parameter away from the value that would hide it.
-fn card(comptime kind: device.Kind) device.Device(kind).Model {
+fn card(comptime kind: device.HandWritten) device.Device(kind).Model {
     return switch (kind) {
         .rt => .{ .tc1 = 1e-3, .tnom = 300, .temperature = 345 },
         .cnl => .{ .a = 0.1 },
         .lrs => .{ .temperature = 310 },
         .sql => .{ .vth = 0.5, .lambda = 0.05, .gamma = 0.667, .temperature = 310 },
         .em1 => .{ .bf = 100, .br = 2, .temperature = 310 },
-        else => comptime unreachable,
     };
 }
 
@@ -311,11 +310,10 @@ test "model values, Jacobians and noise match the research collection" {
     // sides are f64 with a different operation order and a different `exp`, so 1e-12
     // relative, with a floor for the values that cancel to zero.
     const F = Lanes(f64, 1);
-    var seen: std.enums.EnumSet(device.Kind) = .empty;
-    for (fixture.cases) |case| switch (case.kind) {
+    var seen: std.enums.EnumSet(device.HandWritten) = .empty;
+    // The fixtures are the five hand-written models'.
+    for (fixture.cases) |case| switch (device.handWrittenOf(case.kind) orelse return error.NotHandWritten) {
         inline else => |kind| {
-            // The fixtures are the five hand-written models'.
-            if (comptime !device.handWritten(kind)) return error.NotHandWritten;
             const D = device.Device(kind);
             const K = Evaluate(D, .linearize);
             var model: D.Model = undefined;
@@ -370,7 +368,7 @@ test "a constant Jacobian is declared only by the linear models" {
     try testing.expect(contract.constant(device.Device(.rt)).g);
     try testing.expect(contract.constant(device.Device(.lrs)).g);
     try testing.expect(contract.constant(device.Device(.lrs)).c);
-    inline for (.{ device.Kind.cnl, device.Kind.sql, device.Kind.em1 }) |kind| {
+    inline for (.{ device.HandWritten.cnl, device.HandWritten.sql, device.HandWritten.em1 }) |kind| {
         try testing.expect(!contract.constant(device.Device(kind)).g);
         try testing.expect(!contract.constant(device.Device(kind)).c);
     }

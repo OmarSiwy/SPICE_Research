@@ -4,7 +4,8 @@
 //
 // An import is a module name, or `alias=module` to import a module under
 // another name. Besides the entries below, `build.zig` itself makes
-// `gompute`, `production` (the models `-Dmodels` chose), `probe_options`,
+// `gompute`, `vera_abi` (the model library's ABI), `production` (the models
+// `-Dmodels` chose), `probe_options`,
 // `probe_options_on`, `probe_options_off` and `bench_options` (the `-Dcase` name).
 .{
     // The module DAG, leaves first. An entry may import only entries above
@@ -25,8 +26,9 @@
         // The solvers by purpose. Above `kernel`, whose root exports their GPU entries.
         .{ .name = "solver", .path = "src/solver/root.zig", .imports = .{ "core", "exec", "events" } },
         // What a device is, and the hand-written models. Above `kernel`, whose root exports their GPU entries.
-        // `production` is made by build.zig: the generated models' tables (build/models.zig).
-        .{ .name = "device", .path = "src/device/root.zig", .imports = .{ "core", "exec", "production" } },
+        // `vera_abi` and `production` are made by build.zig: the model library's ABI and the
+        // production models' names (build/models.zig, docs/DECISIONS.md ML1).
+        .{ .name = "device", .path = "src/device/root.zig", .imports = .{ "core", "exec", "vera_abi", "production" } },
         .{ .name = "kernel", .path = "src/kernel/root.zig", .imports = .{ "core", "exec", "device", "solver" } },
         // The device stage of the spine: where the device kernels are driven and their regions open.
         .{ .name = "assembly", .path = "src/device/assembly.zig", .imports = .{ "core", "probe", "exec", "events", "device", "kernel" } },
@@ -76,6 +78,10 @@
     // modules above, as the build makes them.
     .codegen = .{ .name = "codegen", .path = "tests/codegen.zig", .imports = .{ "core", "probe", "exec", "device", "kernel", "solver" } },
     .asserts = .{ .name = "asserts", .path = "tests/asserts.zig", .imports = .{"core"} },
+    // The model library against a second copy of the same sources compiled
+    // in the test, one root per model of the default set (build.zig makes
+    // its imports: `vera_abi`, `model_link_options`, `inline_copy`).
+    .model_link = .{ .name = "model_link", .path = "tests/model_link.zig" },
 
     // Suites under tests/: each is a test root of its own.
     .suites = .{

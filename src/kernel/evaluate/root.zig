@@ -36,8 +36,7 @@ pub const Mode = contract.Mode;
 /// root exports in a GPU compilation. A production model runs on the CPU only.
 pub const kernels = all: {
     var list: []const type = &.{};
-    for (std.enums.values(device.Kind)) |kind| {
-        if (!device.handWritten(kind)) continue;
+    for (std.enums.values(device.HandWritten)) |kind| {
         for (std.enums.values(Mode)) |mode| list = list ++ .{Evaluate(device.Device(kind), mode)};
     }
     break :all list;
