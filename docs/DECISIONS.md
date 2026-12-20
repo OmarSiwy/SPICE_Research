@@ -2232,3 +2232,38 @@ Measured (docs/BENCH.md section 17): factor 1.34 to 1.39x, solve 3.4 to
 `ensemble_op`. Alternative: re-key by the most common fresh sequence,
 which needs every fallback's factor before choosing; lane order chooses
 the first, and a lane on another sequence keeps its own factor as before.
+
+**K23. A lane with no factor replays on trial on any seated structure, and a trial on a re-pivoted one also checks the steps where it left a wanted row.**
+After K22 the op sweeps still took one fresh pivoted factor per lane at the
+second iterate, 74% of the factor region's instructions (callgrind). K10's
+trial (a replay that passes is the lane's own fresh factor, bit for bit)
+held only on the order's own sequence, because there the fresh factor keeps
+every wanted row on the replay's own test. A fresh factor now records the
+steps where its pivot is not the row its column wanted (`pivot.Deviation`:
+the wanted row failed its keep test there and the column's largest took
+the step); the seat keeps them. Another lane's fresh factor makes the same
+choice at such a step only if the wanted row fails its keep test there and
+the pivot is the column's largest (first in the walk's finish order on a
+tie), its state being the same as long as every earlier choice was. A
+real trial therefore passes only where, besides the replay's check, every
+candidate's L entry is below 1 in magnitude (the pivot strictly largest,
+so no tie) and the wanted row's is at most `pivrel / 2` (below `pivrel`
+times the pivot whatever the rounding), with the pivot above 2^-900; any
+case nearer an edge fails the trial and costs the lane a fresh factor, so
+the class stays exact. A complex trial does not read L that way (`|re| +
+|im|` is not multiplicative): a complex batch replays on trial only on a
+sequence with no such step, as before. The fallbacks and K2's first
+factors share one path: when no lane holds the planes after the replays,
+the first lane in lane order that needs a factor seats its fresh
+structure and every other such lane replays there on trial. The replay
+writes every lane of a group's estimates, so a lane off the planes keeps
+its own across a second round. Tests: the hand-worked batch whose six
+lanes take one fresh factor in all (pairs counted), and twelve random
+systems whose lanes re-pivot onto two sequences, trials held and refused,
+each lane bitwise its run alone at every width and worker count.
+Measured (docs/BENCH.md section 17): factor 3.7 to 3.9x and wall 1.8 to
+2.1x against `main` on `prelayout_sweep`, `dc_sweep` and `ensemble_op`
+(factor 3.0 to 3.3x over K22 alone). Alternative: the deviation test
+inside the replay kernels on the work values themselves, exact for complex
+lanes too, at the cost of a second table through every replay entry and
+the GPU's; not needed by any bench case.
