@@ -108,7 +108,7 @@ architecture is wrong there.
 | 8 | assemble | staging cells, slot map to matrix planes | `assemble` | slots times lanes |
 | 9 | factor | matrix plane, pivot sequence to factor | `factor` | multiply-add pairs |
 | 10 | solve | factor, right-hand sides to solutions | `solve` | right-hand sides |
-| 11 | converge | iterates, accuracy to convergence mask | `converge` | iterations |
+| 11 | converge | iterates, accuracy to convergence mask; each lane whose solve ended to its next rung of the continuation ladder | `converge` | lane iterations |
 | 12 | step control | charges, accuracy to next step | `step_control` | steps |
 | 13 | events | dense output, device state to event times | `events` | events |
 | 14 | commit and snapshot | accepted state to committed state | `commit_snapshot` | bytes |
@@ -542,7 +542,7 @@ against a deliberate break of the code it guards.
 | Every file in `bench/` is a case and nothing else is | `tests/bench.zig` | the directory listed at run time |
 | With the probe off the bench refuses and the spine holds no ledger | `tests/bench.zig`, the last test; `measure.zig`, `refusal` | the bytes of the test's own executable; the table by hand; the probe-on build as the control |
 | A generator builds the circuit its size says, the same bits every time | `src/bench/circuits/root.zig` | element counts drawn by hand; a second build, column by column |
-| The bench's runnable operating points complete, the deep chain's fails | `tests/bench.zig` | each lane's status; a known-gap marker for the chain |
+| The bench's runnable operating points complete | `tests/bench.zig`, `tests/continuation.zig` (the deep chain) | each lane's status; the chain's closed form |
 
 The oracle map of the whole tree, by bug class, with the files and tiers,
 is docs/TESTING.md; the rows above are the foundation's and the slice's.
@@ -566,8 +566,6 @@ is docs/TESTING.md; the rows above are the foundation's and the slice's.
 - What a run does outside every region is the probe's own clock reads,
   about 30 ns per region call: 2% to 8% of wall on circuits under 30
   unknowns, under 0.1% from 453 up (DECISIONS V4, docs/BENCH.md 4.3).
-- The cold operating point of a chain deeper than about ten stages fails at
-  its second iterate (request 15; known-gap test in `tests/bench.zig`).
 - The pool parks on a futex with no spin (DECISIONS F5); no timing of it
   exists yet. The bench's `schedule` and `launch_sync` regions are where its
   cost will show.
@@ -586,8 +584,7 @@ is docs/TESTING.md; the rows above are the foundation's and the slice's.
 - No machine file has been written by a calibration run: the three in
   `tests/placement/machines/` are built from the brief's numbers.
 - Every body that is not built is a row of the known-gap table,
-  `tests/known_gaps.zig`, listed in docs/TESTING.md: the continuation
-  ladder, the bench's deep chain from a cold start, ngspice's grid policy,
+  `tests/known_gaps.zig`, listed in docs/TESTING.md: ngspice's grid policy
   and seven registered items. Each row's check runs and must fail as its row says.
 - Device-scope requirement codes (R3, R7) are not checked, and an internal
   unknown is tested as a current (request 13).
@@ -763,10 +760,10 @@ The DC operating point of a circuit, through every layer:
 | 1 | requests and the schedule | `run.run`: each query's row and its `depends`, `sched.Schedule.build` | `schedule` |
 | 2 | symbolic, once per pattern | `Spine.symbolic`: `assembly.Layout`, `charge_flux_mna.unknowns`, `sparse_lu.Symbolic` (and `dense_lu.Symbolic` when the session pins it) | `symbolic` |
 | 3 | features and `place`, once per lane batch | `Spine.batch`: `run/features.zig`, `plan.place`; the plan names the technique, the linear solver and the width | `plan` |
-| 4 | the batch's lanes, once per batch | `op.run`: `op.Batch.init`, `prepare` (each lane's source values, the iterate at zero, the limit seeds) | `schedule` |
+| 4 | the batch's lanes, once per batch | `op.run`: `op.Batch.init`, `prepare` (each lane's source values and nodesets, one binary search per nodeset, the iterate at zero, the limit seeds) | `schedule` |
 | 5 | stamp linear, once per batch | `op.Batch.stampStepSize`: `assembly.linearize(.step_size)` at zero, `stampLinear` | `evaluate`, `stamp_linear` |
-| 6 | Newton, at most `itl1` times | `op.Batch.iterate`: `assembly.linearize(.iteration)` (limit, evaluate, shift), `assemble`, `direct.factor`, `direct.solve`, `limitedLanes` and `newton.accept` | `evaluate`, `assemble`, `factor`, `solve`, `converge` |
-| 7 | the batch's results, once per batch | `op.run`: each lane's values, verdict and count into its session row; the planes freed | `output` |
+| 6 | Newton, each lane on its own rung of the ladder | `op.Batch.iterate`: `assembly.linearize(.iteration)` (limit, evaluate, shift), `assemble`, `homotopy.load` while some lane loads a rung's terms or holds nodesets, `direct.factor`, `direct.solve`, `limitedLanes`, `newton.accept` and `continuation.Ladder.advance` (with the limit seeds of the lanes it restarted) | `evaluate`, `assemble`, `factor`, `solve`, `converge` |
+| 7 | the batch's results, once per batch | `op.run`: each lane's values, verdict, count and ladder record into its session row; the planes freed | `output` |
 | 8 | output | `run.run`: the names, the report, `output.Session`, one plot per query; teardown | `output` |
 
 Before step 4 the spine refuses a batch whose plan names a body it does
@@ -788,7 +785,9 @@ const report = try run.run(gpa, arena, io, &pool, &ledger, .{
 | `charge_flux_mna.System`: union patterns of `G` and `C`, pull maps per value plane, linear stamps by slot, source rows, per-unknown voltage flags | `src/technique/` | the topology |
 | `charge_flux_mna.Planes`: step-size planes, `offset`, `J`, `C`, `r`, scratch | `src/technique/` | the lane batch |
 | `sparse_lu.Symbolic` (order, frozen structure, levels, counts); `direct.Numeric` (each lane's factor, estimates, epoch) | `src/solver/linear/` | the pattern; the lane batch |
-| `newton.State`: verdict, iteration count and limited flag per lane | `src/solver/nonlinear/` | the lane batch |
+| `newton.State`: verdict, iteration count, limit and limited flag per lane | `src/solver/nonlinear/` | the lane batch |
+| `continuation.Ladder`: each lane's rung, its diagonal, source share and hold (hot), its factor or raise, last good value, saved unknowns and record (cold) | `src/solver/nonlinear/` | the lane batch |
+| `homotopy.Targets` (node rows with their diagonal slots, source rows) and `homotopy.Holds` (row, slot, lane, value per held nodeset) | `src/solver/nonlinear/` | the lane batch |
 | `assembly.Stage.limited`: each limiting batch's last evaluation point | `src/device/assembly.zig` | the lane batch |
 
 | Seam | Axis | Second case today | Rung |
@@ -796,7 +795,8 @@ const report = try run.run(gpa, arena, io, &pool, &ledger, .{
 | analysis of a batch | which analysis a row asks for | the fixture registries (one real analysis) | generated enum, `inline else` once per batch |
 | linear solver | which member of the linear purpose runs | sparse LU (default), dense LU (pin); torn Krylov refused as not built | closed enum `plan.Linear` mapped to `direct.Kind`, one switch per call in `direct` |
 | technique | which formulation | one registered (`plan.Technique`) | comptime parameter of `op.run`, `Batch(T)` |
-| limiting | whether a model declares `limit` | EM1 does, the other four do not | comptime `contract.declares`, per batch |
+| limiting | whether a model declares `limit` | EM1 (`DEVpnjlim`) and SQL (`DEVfetlim`, `DEVlimvds`) do, the other three do not | comptime `contract.declares`, per batch |
+| ladder rung | which solve a lane runs next | plain Newton, gmin stepping (dynamic, fixed), source stepping (Gillespie, fixed) | closed enum `Phase` with an exhaustive switch, per lane at a solve's end |
 
 ## 16. The bench (`bench/`, `src/bench/`, `tools/bench.zig`)
 
