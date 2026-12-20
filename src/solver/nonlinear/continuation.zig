@@ -271,12 +271,16 @@ pub const Ladder = struct {
     /// Newton's release (what its hold left of it) and gmin stepping's last
     /// solve, `itl2` on every other rung.
     fn limitOf(ladder: Ladder, lane: usize, state: *const newton.State) u16 {
-        return switch (ladder.phases[lane]) {
+        assert(state.verdicts[lane] != .active);
+        const limit = switch (ladder.phases[lane]) {
+            // Released nodesets: the hold's iterations came out of the same `itl1`.
             .plain => ladder.options.itl1 - state.iterations[lane],
             .gmin_final => ladder.options.itl1,
             .gmin_dynamic, .gmin_fixed, .source_zero, .source_zero_gmin, .source_dynamic, .source_fixed => ladder.options.itl2,
             .held, .converged, .failed => unreachable,
         };
+        assert(limit >= 1);
+        return limit;
     }
 
     /// The transition of `lane` from the solve that just ended, as
@@ -284,6 +288,8 @@ pub const Ladder = struct {
     /// returns where its next iterate starts.
     fn next(ladder: *Ladder, lane: usize, converged: bool, iterations: u16, x: []f64) Start {
         const options = ladder.options;
+        assert(ladder.diagonal[lane] >= 0);
+        assert(ladder.scale[lane] >= 0 and ladder.scale[lane] <= 1);
         switch (ladder.phases[lane]) {
             .held => {
                 // INITFIX passed: release the nodesets; ngspice's `ipass` forces one more iteration.
@@ -340,6 +346,9 @@ pub const Ladder = struct {
         const target = options.gmin;
         const factor = &ladder.step[lane];
         const diagonal = &ladder.diagonal[lane];
+        assert(factor.* >= 1);
+        assert(diagonal.* > 0);
+        defer assert(factor.* >= 1);
         if (converged) {
             if (diagonal.* <= target) return ladder.finalGmin(lane);
             ladder.save(lane, x);
@@ -366,6 +375,9 @@ pub const Ladder = struct {
         const raise = &ladder.step[lane];
         const scale = &ladder.scale[lane];
         const good = &ladder.good[lane];
+        assert(scale.* >= good.*);
+        assert(raise.* > 0);
+        defer assert(scale.* <= 1);
         var start: Start = .keep;
         if (converged) {
             good.* = scale.*;
@@ -388,6 +400,8 @@ pub const Ladder = struct {
     /// Gmin stepping as `gminsteps` chooses, or source stepping when it is 0.
     fn startGmin(ladder: *Ladder, lane: usize) Start {
         const options = ladder.options;
+        assert(ladder.phases[lane] == .plain or ladder.phases[lane] == .held);
+        assert(ladder.diagonal[lane] == 0);
         switch (options.gminsteps) {
             0 => return ladder.startSource(lane),
             1 => {
@@ -410,6 +424,7 @@ pub const Ladder = struct {
     /// Gmin stepping's last solve: no diagonal, `itl1` iterations, from
     /// where the stepping stopped.
     fn finalGmin(ladder: *Ladder, lane: usize) Start {
+        assert(ladder.phases[lane] == .gmin_dynamic or ladder.phases[lane] == .gmin_fixed);
         ladder.phases[lane] = .gmin_final;
         ladder.diagonal[lane] = 0;
         return .keep;
@@ -417,6 +432,8 @@ pub const Ladder = struct {
 
     /// Source stepping as `srcsteps` chooses, or the end when it is 0.
     fn startSource(ladder: *Ladder, lane: usize) Start {
+        assert(ladder.phases[lane] != .converged);
+        assert(ladder.phases[lane] != .failed);
         ladder.diagonal[lane] = 0;
         ladder.scale[lane] = 0;
         ladder.good[lane] = 0;
@@ -438,6 +455,8 @@ pub const Ladder = struct {
     /// Gillespie's raise from a converged sources-off solve: the first
     /// raise is 0.001 of every source.
     fn raiseSources(ladder: *Ladder, lane: usize, x: []f64) Start {
+        assert(ladder.scale[lane] == 0);
+        assert(ladder.diagonal[lane] == 0);
         ladder.save(lane, x);
         ladder.phases[lane] = .source_dynamic;
         ladder.good[lane] = 0;
@@ -448,6 +467,8 @@ pub const Ladder = struct {
 
     /// Ends `lane`'s climb: converged on `rung`, or failed when it is null.
     fn finish(ladder: *Ladder, lane: usize, rung: ?Rung) Start {
+        assert(ladder.phases[lane] != .converged);
+        assert(ladder.records[lane].converged_on == null);
         ladder.phases[lane] = if (rung == null) .failed else .converged;
         ladder.records[lane].converged_on = rung;
         ladder.diagonal[lane] = 0;
@@ -459,6 +480,8 @@ pub const Ladder = struct {
     /// Copies `lane`'s unknowns into its saved column.
     fn save(ladder: *Ladder, lane: usize, x: []const f64) void {
         const lanes = ladder.lane_count;
+        assert(lane < lanes);
+        assert(x.len == ladder.saved.len);
         for (0..ladder.unknown_count) |unknown| ladder.saved[laneIndex(unknown, lane, lanes)] = x[laneIndex(unknown, lane, lanes)];
     }
 
@@ -466,6 +489,8 @@ pub const Ladder = struct {
     /// zero (which is then its saved column too, as ngspice's zeroed copy).
     fn place(ladder: *Ladder, lane: usize, start: Start, x: []f64) void {
         const lanes = ladder.lane_count;
+        assert(x.len == ladder.saved.len);
+        assert(!ladder.moved[lane]);
         switch (start) {
             .keep, .finish => return,
             .restore => for (0..ladder.unknown_count) |unknown| {
@@ -535,6 +560,7 @@ const source_gap_min = 1e-8;
 const source_failures_max = 8;
 
 comptime {
+    assert(@sizeOf(Record) <= 16);
     assert(@sizeOf(Phase) == 1);
     assert(@sizeOf(Start) == 1);
     // A failure leaves at most `source_raise_max`; each further failure divides the raise by
