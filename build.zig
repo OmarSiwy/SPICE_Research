@@ -209,7 +209,6 @@ pub fn build(b: *std.Build) void {
         .check = steps.check,
         .tests = b.step("test-slow", "Run the slow tier's suites: checks a Debug build takes seconds to run"),
         .filters = steps.filters,
-        .use_llvm = steps.use_llvm,
     };
     for ([_]bool{ false, true }) |tier| for ([_]bool{ probe_enabled, !probe_enabled }) |probe_on| {
         const instance = if (probe_on == probe_enabled) &own else &flipped;
