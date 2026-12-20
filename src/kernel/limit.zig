@@ -14,7 +14,7 @@
 //! (the kernel contract); docs/DEVICE_INTERFACE.md section 2 (`limit`).
 //!
 //! Contents:
-//! - `pub const kernels`: every limit and shift kernel the shipped models need.
+//! - `pub const kernels`: every limit and shift kernel the hand-written models need.
 //! - `pub fn Limit(comptime D: type) type`: the limit kernel of a device that declares `limit`.
 //!     - `pub const name`, `pub const Scalar`, `pub const Params`, `pub const input_count`, `pub const output_count`
 //!     - `pub inline fn body(comptime F: type, in: [input_count]F.V, params: Params) [output_count]F.V`
@@ -30,19 +30,13 @@ const device = @import("device");
 const contract = device.contract;
 const convention = exec.device.entry_callconv;
 
-/// The limit and shift kernels of every shipped model that declares
+/// The limit and shift kernels of every hand-written model that declares
 /// `limit`: what the kernel root exports in a GPU compilation.
 pub const kernels = all: {
-    var count = 0;
-    for (std.enums.values(device.Kind)) |kind| count += @intFromBool(contract.declares(device.Device(kind), .limit));
-    var list: [2 * count]type = undefined;
-    var next = 0;
+    var list: []const type = &.{};
     for (std.enums.values(device.Kind)) |kind| {
         const D = device.Device(kind);
-        if (!contract.declares(D, .limit)) continue;
-        list[next] = Limit(D);
-        list[next + 1] = Shift(D);
-        next += 2;
+        if (device.handWritten(kind) and contract.declares(D, .limit)) list = list ++ .{ Limit(D), Shift(D) };
     }
     break :all list;
 };

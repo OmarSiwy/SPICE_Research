@@ -26,6 +26,7 @@ const documents = @import("documents");
 const linear = @import("known_gaps/linear.zig");
 const operating_point = @import("known_gaps/operating_point.zig");
 const time = @import("known_gaps/time.zig");
+const models = @import("known_gaps/models.zig");
 
 /// One known gap.
 const Gap = struct {
@@ -47,6 +48,7 @@ const Gap = struct {
 /// row fails the run, and so does a row whose check stops failing.
 const gaps = [_]Gap{
     .{ .name = "continuation_ladder", .item = null, .body = "`src/analysis/op.zig`", .source = "ESpice `main` `src/solver/converger.zig` (9578555); ngspice `cktop.c`", .expected = error.LaneFailed, .check = operating_point.continuationLadder },
+    .{ .name = "production_cold_start", .item = null, .body = "`src/analysis/op.zig` (the continuation ladder)", .source = "ngspice `cktop.c` (dynamic gmin stepping, which it takes on these decks); ESpice `main` `src/solver/converger.zig` (9578555)", .expected = error.LaneFailed, .check = models.productionColdStart },
     .{ .name = "deep_chain_cold_start", .item = null, .body = "`src/analysis/op.zig` (the continuation ladder) or `src/device/models/sql.zig` (MOS limiting)", .source = "ngspice `devsup.c` (`DEVfetlim`, `DEVlimvds`), `cktop.c`; ESpice `main` `src/solver/converger.zig` (9578555)", .expected = error.LaneFailed, .check = operating_point.deepChainColdStart },
     .{ .name = "ngspice_grid_policy", .item = null, .body = "`src/solver/integrate/policy.zig`", .source = "ESpice `development` `src/analysis/tran/integrator.zig`, `stepBound` (a5364cd); ngspice `cktterr.c`, `dctran.c`", .expected = error.NotBuilt, .check = time.gridPolicy },
     .{ .name = "nested_dissection", .item = .nested_dissection, .body = "`src/solver/linear/nested_dissection.zig`", .source = "ESpice `development` `src/solver/nd.zig` (a5364cd)", .expected = error.NotBuilt, .check = linear.nestedDissection },

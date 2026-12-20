@@ -29,7 +29,8 @@ const Lanes = core.lanes.Lanes;
 /// `fixtures/devices.zon`, written by `fixtures/generate.py`.
 const fixture: Fixture = @import("fixtures/devices.zon");
 
-const kinds = std.enums.values(device.Kind);
+/// The five hand-written models: the production models have their own suite (`tests/models.zig`).
+const kinds = std.enums.values(device.Kind)[0..5];
 const wide_widths = [_]usize{ 2, 4, 8 };
 
 /// One reference evaluation: a card, the kernel's input columns and its
@@ -139,6 +140,7 @@ fn card(comptime kind: device.Kind) device.Device(kind).Model {
         .lrs => .{ .temperature = 310 },
         .sql => .{ .vth = 0.5, .lambda = 0.05, .gamma = 0.667, .temperature = 310 },
         .em1 => .{ .bf = 100, .br = 2, .temperature = 310 },
+        else => comptime unreachable,
     };
 }
 
@@ -312,6 +314,8 @@ test "model values, Jacobians and noise match the research collection" {
     var seen: std.enums.EnumSet(device.Kind) = .empty;
     for (fixture.cases) |case| switch (case.kind) {
         inline else => |kind| {
+            // The fixtures are the five hand-written models'.
+            if (comptime !device.handWritten(kind)) return error.NotHandWritten;
             const D = device.Device(kind);
             const K = Evaluate(D, .linearize);
             var model: D.Model = undefined;

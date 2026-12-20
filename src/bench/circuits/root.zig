@@ -79,6 +79,7 @@ fn elementsOf(circuit: Circuit) Elements {
         .sql => counted.transistors += batch.instance_count,
         .cnl => counted.output_loads += batch.instance_count,
         .em1, .lrs => counted.others += batch.instance_count,
+        else => counted.others += batch.instance_count,
     };
     return counted;
 }

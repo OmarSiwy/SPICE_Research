@@ -11,6 +11,7 @@
 //! - `pub const gather`: an unknown plane to one column per device unknown.
 //! - `pub const reduce`: the pull-style, fixed-order slot reduce.
 //! - `pub const limit`: junction limiting, `Limit(D)` and `Shift(D)`.
+//! - `pub const accept`: a stateful device's state update at an accepted point, `Accept(D)`.
 //! - `pub const sum`: element sums of two or three planes.
 //! - the solvers' entries, each a `pub const name` and `pub const entry` for `exportKernel`:
 //!   `lu_factor`, `lu_solve`, `lu_replay`, `lu_replay_solve`, `apply_matrix`, `newton_update`.
@@ -30,6 +31,8 @@ pub const reduce = @import("reduce.zig");
 pub const limit = @import("limit.zig");
 /// Element sums: what joins a system's value planes.
 pub const sum = @import("sum.zig");
+/// The state update of a stateful device: a point and its committed state in, the state after it out.
+pub const accept = @import("accept.zig");
 
 /// The solvers' GPU entries, each as the name and entry `exportKernel` reads.
 const solver_entries = [_]type{
@@ -82,4 +85,5 @@ test {
     _ = reduce;
     _ = limit;
     _ = sum;
+    _ = accept;
 }

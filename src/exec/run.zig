@@ -83,6 +83,8 @@ pub inline fn mapRange(
     end: usize,
 ) void {
     const F = Lanes(K.Scalar, W);
+    // A production model's kernel has hundreds of columns, each a step of the loops below.
+    @setEvalBranchQuota(100_000);
     assert(first <= end);
     assert((end - first) % W == 0);
     var element = first;

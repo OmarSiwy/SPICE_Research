@@ -1,0 +1,579 @@
+// Written by tests/fixtures/models/generate.py; do not edit. The operating points of
+// tests/models.zig, by ngspice, with the decks beside this file.
+.{
+    .ngspice = "ngspice-45.2 with OSDI",
+    .vera = "vera 0.23.0",
+    .sources = .{
+        .{ .path = "models/bsim4va.va", .sha256 = "c2e8407acdd9763f039397fd2f625a48035f850a21e66b3ce1862c6381834e61" },
+        .{ .path = "models/psp103.va", .sha256 = "37ca1de266e755d13ef8f4f56bd403ec2d409295a0a600639580190ce5660499" },
+    },
+    .circuits = .{
+        .{
+            .name = "bsim4_inverter_000",
+            .oracle = "osdi",
+            .deck = "tests/fixtures/models/bsim4_inverter_000_osdi.sp",
+            .deck_sha256 = "d30c1c4bd80e39a64e1fa2dff549d80bf0614ea6bf003843b5f4a0985e798ad3",
+            .relative = 1e-08,
+            .absolute = 1e-09,
+            .supplies = .{
+                .{ .plus = "vdd", .minus = "0", .volts = 1.2 },
+                .{ .plus = "in", .minus = "0", .volts = 0.0 },
+            },
+            .resistors = .{
+            },
+            .devices = .{
+                .{ .card = "bsim4_pch", .terminals = .{ "out", "in", "vdd", "vdd" }, .geometry = .{ .{ .name = "w", .value = 8e-07 }, .{ .name = "l", .value = 1e-07 }, .{ .name = "ad", .value = 2e-13 }, .{ .name = "as", .value = 2e-13 }, .{ .name = "pd", .value = 2.1e-06 }, .{ .name = "ps", .value = 2.1e-06 } } },
+                .{ .card = "bsim4_nch", .terminals = .{ "out", "in", "0", "0" }, .geometry = .{ .{ .name = "w", .value = 4e-07 }, .{ .name = "l", .value = 1e-07 }, .{ .name = "ad", .value = 1e-13 }, .{ .name = "as", .value = 1e-13 }, .{ .name = "pd", .value = 1.3e-06 }, .{ .name = "ps", .value = 1.3e-06 } } },
+            },
+            .expected = .{
+                .{ .node = "out", .volts = 1.199999996829292 },
+            },
+        },
+        .{
+            .name = "bsim4_inverter_000",
+            .oracle = "builtin",
+            .deck = "tests/fixtures/models/bsim4_inverter_000_builtin.sp",
+            .deck_sha256 = "538d34b760fa746f9bad73730e1b72d8be963c1328142943a9a9e49ac31c7dcb",
+            .relative = 0.01,
+            .absolute = 0.005,
+            .supplies = .{
+                .{ .plus = "vdd", .minus = "0", .volts = 1.2 },
+                .{ .plus = "in", .minus = "0", .volts = 0.0 },
+            },
+            .resistors = .{
+            },
+            .devices = .{
+                .{ .card = "bsim4_pch", .terminals = .{ "out", "in", "vdd", "vdd" }, .geometry = .{ .{ .name = "w", .value = 8e-07 }, .{ .name = "l", .value = 1e-07 }, .{ .name = "ad", .value = 2e-13 }, .{ .name = "as", .value = 2e-13 }, .{ .name = "pd", .value = 2.1e-06 }, .{ .name = "ps", .value = 2.1e-06 } } },
+                .{ .card = "bsim4_nch", .terminals = .{ "out", "in", "0", "0" }, .geometry = .{ .{ .name = "w", .value = 4e-07 }, .{ .name = "l", .value = 1e-07 }, .{ .name = "ad", .value = 1e-13 }, .{ .name = "as", .value = 1e-13 }, .{ .name = "pd", .value = 1.3e-06 }, .{ .name = "ps", .value = 1.3e-06 } } },
+            },
+            .expected = .{
+                .{ .node = "out", .volts = 1.1999999968292923 },
+            },
+        },
+        .{
+            .name = "bsim4_inverter_030",
+            .oracle = "osdi",
+            .deck = "tests/fixtures/models/bsim4_inverter_030_osdi.sp",
+            .deck_sha256 = "33bfb87b08f09322479e8c3d25b32a5359780ccb61a3a83c734684ee9cb2a74d",
+            .relative = 1e-08,
+            .absolute = 1e-09,
+            .supplies = .{
+                .{ .plus = "vdd", .minus = "0", .volts = 1.2 },
+                .{ .plus = "in", .minus = "0", .volts = 0.3 },
+            },
+            .resistors = .{
+            },
+            .devices = .{
+                .{ .card = "bsim4_pch", .terminals = .{ "out", "in", "vdd", "vdd" }, .geometry = .{ .{ .name = "w", .value = 8e-07 }, .{ .name = "l", .value = 1e-07 }, .{ .name = "ad", .value = 2e-13 }, .{ .name = "as", .value = 2e-13 }, .{ .name = "pd", .value = 2.1e-06 }, .{ .name = "ps", .value = 2.1e-06 } } },
+                .{ .card = "bsim4_nch", .terminals = .{ "out", "in", "0", "0" }, .geometry = .{ .{ .name = "w", .value = 4e-07 }, .{ .name = "l", .value = 1e-07 }, .{ .name = "ad", .value = 1e-13 }, .{ .name = "as", .value = 1e-13 }, .{ .name = "pd", .value = 1.3e-06 }, .{ .name = "ps", .value = 1.3e-06 } } },
+            },
+            .expected = .{
+                .{ .node = "out", .volts = 1.1999988487714381 },
+            },
+        },
+        .{
+            .name = "bsim4_inverter_030",
+            .oracle = "builtin",
+            .deck = "tests/fixtures/models/bsim4_inverter_030_builtin.sp",
+            .deck_sha256 = "d3823a9c2bec2b45c08a74825aa9f3c4fc13874fdb326d7596c04f3efa6b38c9",
+            .relative = 0.01,
+            .absolute = 0.005,
+            .supplies = .{
+                .{ .plus = "vdd", .minus = "0", .volts = 1.2 },
+                .{ .plus = "in", .minus = "0", .volts = 0.3 },
+            },
+            .resistors = .{
+            },
+            .devices = .{
+                .{ .card = "bsim4_pch", .terminals = .{ "out", "in", "vdd", "vdd" }, .geometry = .{ .{ .name = "w", .value = 8e-07 }, .{ .name = "l", .value = 1e-07 }, .{ .name = "ad", .value = 2e-13 }, .{ .name = "as", .value = 2e-13 }, .{ .name = "pd", .value = 2.1e-06 }, .{ .name = "ps", .value = 2.1e-06 } } },
+                .{ .card = "bsim4_nch", .terminals = .{ "out", "in", "0", "0" }, .geometry = .{ .{ .name = "w", .value = 4e-07 }, .{ .name = "l", .value = 1e-07 }, .{ .name = "ad", .value = 1e-13 }, .{ .name = "as", .value = 1e-13 }, .{ .name = "pd", .value = 1.3e-06 }, .{ .name = "ps", .value = 1.3e-06 } } },
+            },
+            .expected = .{
+                .{ .node = "out", .volts = 1.199998848771438 },
+            },
+        },
+        .{
+            .name = "bsim4_inverter_050",
+            .oracle = "osdi",
+            .deck = "tests/fixtures/models/bsim4_inverter_050_osdi.sp",
+            .deck_sha256 = "fe2cae17a0d8a36c6c83d526edcdd1d63079123956a165214332073e2b243dd4",
+            .relative = 1e-08,
+            .absolute = 1e-09,
+            .supplies = .{
+                .{ .plus = "vdd", .minus = "0", .volts = 1.2 },
+                .{ .plus = "in", .minus = "0", .volts = 0.5 },
+            },
+            .resistors = .{
+            },
+            .devices = .{
+                .{ .card = "bsim4_pch", .terminals = .{ "out", "in", "vdd", "vdd" }, .geometry = .{ .{ .name = "w", .value = 8e-07 }, .{ .name = "l", .value = 1e-07 }, .{ .name = "ad", .value = 2e-13 }, .{ .name = "as", .value = 2e-13 }, .{ .name = "pd", .value = 2.1e-06 }, .{ .name = "ps", .value = 2.1e-06 } } },
+                .{ .card = "bsim4_nch", .terminals = .{ "out", "in", "0", "0" }, .geometry = .{ .{ .name = "w", .value = 4e-07 }, .{ .name = "l", .value = 1e-07 }, .{ .name = "ad", .value = 1e-13 }, .{ .name = "as", .value = 1e-13 }, .{ .name = "pd", .value = 1.3e-06 }, .{ .name = "ps", .value = 1.3e-06 } } },
+            },
+            .expected = .{
+                .{ .node = "out", .volts = 1.1945143078435134 },
+            },
+        },
+        .{
+            .name = "bsim4_inverter_050",
+            .oracle = "builtin",
+            .deck = "tests/fixtures/models/bsim4_inverter_050_builtin.sp",
+            .deck_sha256 = "06960a62ca0fec319438ef7d4ecca371125ab9d8ac03e55d69b843d457e662a1",
+            .relative = 0.01,
+            .absolute = 0.005,
+            .supplies = .{
+                .{ .plus = "vdd", .minus = "0", .volts = 1.2 },
+                .{ .plus = "in", .minus = "0", .volts = 0.5 },
+            },
+            .resistors = .{
+            },
+            .devices = .{
+                .{ .card = "bsim4_pch", .terminals = .{ "out", "in", "vdd", "vdd" }, .geometry = .{ .{ .name = "w", .value = 8e-07 }, .{ .name = "l", .value = 1e-07 }, .{ .name = "ad", .value = 2e-13 }, .{ .name = "as", .value = 2e-13 }, .{ .name = "pd", .value = 2.1e-06 }, .{ .name = "ps", .value = 2.1e-06 } } },
+                .{ .card = "bsim4_nch", .terminals = .{ "out", "in", "0", "0" }, .geometry = .{ .{ .name = "w", .value = 4e-07 }, .{ .name = "l", .value = 1e-07 }, .{ .name = "ad", .value = 1e-13 }, .{ .name = "as", .value = 1e-13 }, .{ .name = "pd", .value = 1.3e-06 }, .{ .name = "ps", .value = 1.3e-06 } } },
+            },
+            .expected = .{
+                .{ .node = "out", .volts = 1.1945143078435136 },
+            },
+        },
+        .{
+            .name = "bsim4_inverter_055",
+            .oracle = "osdi",
+            .deck = "tests/fixtures/models/bsim4_inverter_055_osdi.sp",
+            .deck_sha256 = "dc197bc1b274bc6e74429af1eb9616fe0175f74cd3931d4a24c389120022c98e",
+            .relative = 1e-08,
+            .absolute = 1e-09,
+            .supplies = .{
+                .{ .plus = "vdd", .minus = "0", .volts = 1.2 },
+                .{ .plus = "in", .minus = "0", .volts = 0.55 },
+            },
+            .resistors = .{
+            },
+            .devices = .{
+                .{ .card = "bsim4_pch", .terminals = .{ "out", "in", "vdd", "vdd" }, .geometry = .{ .{ .name = "w", .value = 8e-07 }, .{ .name = "l", .value = 1e-07 }, .{ .name = "ad", .value = 2e-13 }, .{ .name = "as", .value = 2e-13 }, .{ .name = "pd", .value = 2.1e-06 }, .{ .name = "ps", .value = 2.1e-06 } } },
+                .{ .card = "bsim4_nch", .terminals = .{ "out", "in", "0", "0" }, .geometry = .{ .{ .name = "w", .value = 4e-07 }, .{ .name = "l", .value = 1e-07 }, .{ .name = "ad", .value = 1e-13 }, .{ .name = "as", .value = 1e-13 }, .{ .name = "pd", .value = 1.3e-06 }, .{ .name = "ps", .value = 1.3e-06 } } },
+            },
+            .expected = .{
+                .{ .node = "out", .volts = 0.9302008567288431 },
+            },
+        },
+        .{
+            .name = "bsim4_inverter_055",
+            .oracle = "builtin",
+            .deck = "tests/fixtures/models/bsim4_inverter_055_builtin.sp",
+            .deck_sha256 = "2c39100a0230c1c0d336f3e1e81bc4f9a743443fe26e5c1a8d6cb6429bc6aeab",
+            .relative = 0.01,
+            .absolute = 0.005,
+            .supplies = .{
+                .{ .plus = "vdd", .minus = "0", .volts = 1.2 },
+                .{ .plus = "in", .minus = "0", .volts = 0.55 },
+            },
+            .resistors = .{
+            },
+            .devices = .{
+                .{ .card = "bsim4_pch", .terminals = .{ "out", "in", "vdd", "vdd" }, .geometry = .{ .{ .name = "w", .value = 8e-07 }, .{ .name = "l", .value = 1e-07 }, .{ .name = "ad", .value = 2e-13 }, .{ .name = "as", .value = 2e-13 }, .{ .name = "pd", .value = 2.1e-06 }, .{ .name = "ps", .value = 2.1e-06 } } },
+                .{ .card = "bsim4_nch", .terminals = .{ "out", "in", "0", "0" }, .geometry = .{ .{ .name = "w", .value = 4e-07 }, .{ .name = "l", .value = 1e-07 }, .{ .name = "ad", .value = 1e-13 }, .{ .name = "as", .value = 1e-13 }, .{ .name = "pd", .value = 1.3e-06 }, .{ .name = "ps", .value = 1.3e-06 } } },
+            },
+            .expected = .{
+                .{ .node = "out", .volts = 0.9302008567288435 },
+            },
+        },
+        .{
+            .name = "bsim4_inverter_060",
+            .oracle = "osdi",
+            .deck = "tests/fixtures/models/bsim4_inverter_060_osdi.sp",
+            .deck_sha256 = "9fca721f9266b2d6070744b33124f600b59cfd63df67a63db7aa93586fa73671",
+            .relative = 1e-08,
+            .absolute = 1e-09,
+            .supplies = .{
+                .{ .plus = "vdd", .minus = "0", .volts = 1.2 },
+                .{ .plus = "in", .minus = "0", .volts = 0.6 },
+            },
+            .resistors = .{
+            },
+            .devices = .{
+                .{ .card = "bsim4_pch", .terminals = .{ "out", "in", "vdd", "vdd" }, .geometry = .{ .{ .name = "w", .value = 8e-07 }, .{ .name = "l", .value = 1e-07 }, .{ .name = "ad", .value = 2e-13 }, .{ .name = "as", .value = 2e-13 }, .{ .name = "pd", .value = 2.1e-06 }, .{ .name = "ps", .value = 2.1e-06 } } },
+                .{ .card = "bsim4_nch", .terminals = .{ "out", "in", "0", "0" }, .geometry = .{ .{ .name = "w", .value = 4e-07 }, .{ .name = "l", .value = 1e-07 }, .{ .name = "ad", .value = 1e-13 }, .{ .name = "as", .value = 1e-13 }, .{ .name = "pd", .value = 1.3e-06 }, .{ .name = "ps", .value = 1.3e-06 } } },
+            },
+            .expected = .{
+                .{ .node = "out", .volts = 0.02621590480110709 },
+            },
+        },
+        .{
+            .name = "bsim4_inverter_060",
+            .oracle = "builtin",
+            .deck = "tests/fixtures/models/bsim4_inverter_060_builtin.sp",
+            .deck_sha256 = "544b533c3a6b16544ad2d379a2d5cfa57470e80bdd5008c7d212333932e7a4e4",
+            .relative = 0.01,
+            .absolute = 0.005,
+            .supplies = .{
+                .{ .plus = "vdd", .minus = "0", .volts = 1.2 },
+                .{ .plus = "in", .minus = "0", .volts = 0.6 },
+            },
+            .resistors = .{
+            },
+            .devices = .{
+                .{ .card = "bsim4_pch", .terminals = .{ "out", "in", "vdd", "vdd" }, .geometry = .{ .{ .name = "w", .value = 8e-07 }, .{ .name = "l", .value = 1e-07 }, .{ .name = "ad", .value = 2e-13 }, .{ .name = "as", .value = 2e-13 }, .{ .name = "pd", .value = 2.1e-06 }, .{ .name = "ps", .value = 2.1e-06 } } },
+                .{ .card = "bsim4_nch", .terminals = .{ "out", "in", "0", "0" }, .geometry = .{ .{ .name = "w", .value = 4e-07 }, .{ .name = "l", .value = 1e-07 }, .{ .name = "ad", .value = 1e-13 }, .{ .name = "as", .value = 1e-13 }, .{ .name = "pd", .value = 1.3e-06 }, .{ .name = "ps", .value = 1.3e-06 } } },
+            },
+            .expected = .{
+                .{ .node = "out", .volts = 0.02621590480110713 },
+            },
+        },
+        .{
+            .name = "bsim4_inverter_070",
+            .oracle = "osdi",
+            .deck = "tests/fixtures/models/bsim4_inverter_070_osdi.sp",
+            .deck_sha256 = "50f6c8ebd36d58ad6c8ca4b3176fdf37d12d76157b93e0160d666df6248f7ef8",
+            .relative = 1e-08,
+            .absolute = 1e-09,
+            .supplies = .{
+                .{ .plus = "vdd", .minus = "0", .volts = 1.2 },
+                .{ .plus = "in", .minus = "0", .volts = 0.7 },
+            },
+            .resistors = .{
+            },
+            .devices = .{
+                .{ .card = "bsim4_pch", .terminals = .{ "out", "in", "vdd", "vdd" }, .geometry = .{ .{ .name = "w", .value = 8e-07 }, .{ .name = "l", .value = 1e-07 }, .{ .name = "ad", .value = 2e-13 }, .{ .name = "as", .value = 2e-13 }, .{ .name = "pd", .value = 2.1e-06 }, .{ .name = "ps", .value = 2.1e-06 } } },
+                .{ .card = "bsim4_nch", .terminals = .{ "out", "in", "0", "0" }, .geometry = .{ .{ .name = "w", .value = 4e-07 }, .{ .name = "l", .value = 1e-07 }, .{ .name = "ad", .value = 1e-13 }, .{ .name = "as", .value = 1e-13 }, .{ .name = "pd", .value = 1.3e-06 }, .{ .name = "ps", .value = 1.3e-06 } } },
+            },
+            .expected = .{
+                .{ .node = "out", .volts = 0.00017592302382449387 },
+            },
+        },
+        .{
+            .name = "bsim4_inverter_070",
+            .oracle = "builtin",
+            .deck = "tests/fixtures/models/bsim4_inverter_070_builtin.sp",
+            .deck_sha256 = "9c7b664e4c3874120392bdcd9b800bbabf8b4c31ee38997b87cc7119e723a2b7",
+            .relative = 0.01,
+            .absolute = 0.005,
+            .supplies = .{
+                .{ .plus = "vdd", .minus = "0", .volts = 1.2 },
+                .{ .plus = "in", .minus = "0", .volts = 0.7 },
+            },
+            .resistors = .{
+            },
+            .devices = .{
+                .{ .card = "bsim4_pch", .terminals = .{ "out", "in", "vdd", "vdd" }, .geometry = .{ .{ .name = "w", .value = 8e-07 }, .{ .name = "l", .value = 1e-07 }, .{ .name = "ad", .value = 2e-13 }, .{ .name = "as", .value = 2e-13 }, .{ .name = "pd", .value = 2.1e-06 }, .{ .name = "ps", .value = 2.1e-06 } } },
+                .{ .card = "bsim4_nch", .terminals = .{ "out", "in", "0", "0" }, .geometry = .{ .{ .name = "w", .value = 4e-07 }, .{ .name = "l", .value = 1e-07 }, .{ .name = "ad", .value = 1e-13 }, .{ .name = "as", .value = 1e-13 }, .{ .name = "pd", .value = 1.3e-06 }, .{ .name = "ps", .value = 1.3e-06 } } },
+            },
+            .expected = .{
+                .{ .node = "out", .volts = 0.00017592302382450528 },
+            },
+        },
+        .{
+            .name = "bsim4_inverter_120",
+            .oracle = "osdi",
+            .deck = "tests/fixtures/models/bsim4_inverter_120_osdi.sp",
+            .deck_sha256 = "35a3df4ac5b40b6eef2a22e35f0d5d1030231b52ecc5c0543454cc13fdbea751",
+            .relative = 1e-08,
+            .absolute = 1e-09,
+            .supplies = .{
+                .{ .plus = "vdd", .minus = "0", .volts = 1.2 },
+                .{ .plus = "in", .minus = "0", .volts = 1.2 },
+            },
+            .resistors = .{
+            },
+            .devices = .{
+                .{ .card = "bsim4_pch", .terminals = .{ "out", "in", "vdd", "vdd" }, .geometry = .{ .{ .name = "w", .value = 8e-07 }, .{ .name = "l", .value = 1e-07 }, .{ .name = "ad", .value = 2e-13 }, .{ .name = "as", .value = 2e-13 }, .{ .name = "pd", .value = 2.1e-06 }, .{ .name = "ps", .value = 2.1e-06 } } },
+                .{ .card = "bsim4_nch", .terminals = .{ "out", "in", "0", "0" }, .geometry = .{ .{ .name = "w", .value = 4e-07 }, .{ .name = "l", .value = 1e-07 }, .{ .name = "ad", .value = 1e-13 }, .{ .name = "as", .value = 1e-13 }, .{ .name = "pd", .value = 1.3e-06 }, .{ .name = "ps", .value = 1.3e-06 } } },
+            },
+            .expected = .{
+                .{ .node = "out", .volts = 2.7795626873912837e-09 },
+            },
+        },
+        .{
+            .name = "bsim4_inverter_120",
+            .oracle = "builtin",
+            .deck = "tests/fixtures/models/bsim4_inverter_120_builtin.sp",
+            .deck_sha256 = "da3e2aecf9bbb7ec03a7ded1e7c4865b4fca5c6e8c7d7ae6f37d1c1dd088505c",
+            .relative = 0.01,
+            .absolute = 0.005,
+            .supplies = .{
+                .{ .plus = "vdd", .minus = "0", .volts = 1.2 },
+                .{ .plus = "in", .minus = "0", .volts = 1.2 },
+            },
+            .resistors = .{
+            },
+            .devices = .{
+                .{ .card = "bsim4_pch", .terminals = .{ "out", "in", "vdd", "vdd" }, .geometry = .{ .{ .name = "w", .value = 8e-07 }, .{ .name = "l", .value = 1e-07 }, .{ .name = "ad", .value = 2e-13 }, .{ .name = "as", .value = 2e-13 }, .{ .name = "pd", .value = 2.1e-06 }, .{ .name = "ps", .value = 2.1e-06 } } },
+                .{ .card = "bsim4_nch", .terminals = .{ "out", "in", "0", "0" }, .geometry = .{ .{ .name = "w", .value = 4e-07 }, .{ .name = "l", .value = 1e-07 }, .{ .name = "ad", .value = 1e-13 }, .{ .name = "as", .value = 1e-13 }, .{ .name = "pd", .value = 1.3e-06 }, .{ .name = "ps", .value = 1.3e-06 } } },
+            },
+            .expected = .{
+                .{ .node = "out", .volts = 2.779562651169267e-09 },
+            },
+        },
+        .{
+            .name = "bsim4_chain",
+            .oracle = "osdi",
+            .deck = "tests/fixtures/models/bsim4_chain_osdi.sp",
+            .deck_sha256 = "f7a5c464f0775479c2d959b5fc5fa06d28686d1c039f53f5e1b8192874ed606a",
+            .relative = 1e-08,
+            .absolute = 1e-09,
+            .supplies = .{
+                .{ .plus = "vdd", .minus = "0", .volts = 1.2 },
+                .{ .plus = "in", .minus = "0", .volts = 0.55 },
+            },
+            .resistors = .{
+            },
+            .devices = .{
+                .{ .card = "bsim4_pch", .terminals = .{ "s1", "in", "vdd", "vdd" }, .geometry = .{ .{ .name = "w", .value = 8e-07 }, .{ .name = "l", .value = 1e-07 }, .{ .name = "ad", .value = 2e-13 }, .{ .name = "as", .value = 2e-13 }, .{ .name = "pd", .value = 2.1e-06 }, .{ .name = "ps", .value = 2.1e-06 } } },
+                .{ .card = "bsim4_nch", .terminals = .{ "s1", "in", "0", "0" }, .geometry = .{ .{ .name = "w", .value = 4e-07 }, .{ .name = "l", .value = 1e-07 }, .{ .name = "ad", .value = 1e-13 }, .{ .name = "as", .value = 1e-13 }, .{ .name = "pd", .value = 1.3e-06 }, .{ .name = "ps", .value = 1.3e-06 } } },
+                .{ .card = "bsim4_pch", .terminals = .{ "s2", "s1", "vdd", "vdd" }, .geometry = .{ .{ .name = "w", .value = 8e-07 }, .{ .name = "l", .value = 1e-07 }, .{ .name = "ad", .value = 2e-13 }, .{ .name = "as", .value = 2e-13 }, .{ .name = "pd", .value = 2.1e-06 }, .{ .name = "ps", .value = 2.1e-06 } } },
+                .{ .card = "bsim4_nch", .terminals = .{ "s2", "s1", "0", "0" }, .geometry = .{ .{ .name = "w", .value = 4e-07 }, .{ .name = "l", .value = 1e-07 }, .{ .name = "ad", .value = 1e-13 }, .{ .name = "as", .value = 1e-13 }, .{ .name = "pd", .value = 1.3e-06 }, .{ .name = "ps", .value = 1.3e-06 } } },
+                .{ .card = "bsim4_pch", .terminals = .{ "s3", "s2", "vdd", "vdd" }, .geometry = .{ .{ .name = "w", .value = 8e-07 }, .{ .name = "l", .value = 1e-07 }, .{ .name = "ad", .value = 2e-13 }, .{ .name = "as", .value = 2e-13 }, .{ .name = "pd", .value = 2.1e-06 }, .{ .name = "ps", .value = 2.1e-06 } } },
+                .{ .card = "bsim4_nch", .terminals = .{ "s3", "s2", "0", "0" }, .geometry = .{ .{ .name = "w", .value = 4e-07 }, .{ .name = "l", .value = 1e-07 }, .{ .name = "ad", .value = 1e-13 }, .{ .name = "as", .value = 1e-13 }, .{ .name = "pd", .value = 1.3e-06 }, .{ .name = "ps", .value = 1.3e-06 } } },
+                .{ .card = "bsim4_pch", .terminals = .{ "s4", "s3", "vdd", "vdd" }, .geometry = .{ .{ .name = "w", .value = 8e-07 }, .{ .name = "l", .value = 1e-07 }, .{ .name = "ad", .value = 2e-13 }, .{ .name = "as", .value = 2e-13 }, .{ .name = "pd", .value = 2.1e-06 }, .{ .name = "ps", .value = 2.1e-06 } } },
+                .{ .card = "bsim4_nch", .terminals = .{ "s4", "s3", "0", "0" }, .geometry = .{ .{ .name = "w", .value = 4e-07 }, .{ .name = "l", .value = 1e-07 }, .{ .name = "ad", .value = 1e-13 }, .{ .name = "as", .value = 1e-13 }, .{ .name = "pd", .value = 1.3e-06 }, .{ .name = "ps", .value = 1.3e-06 } } },
+                .{ .card = "bsim4_pch", .terminals = .{ "s5", "s4", "vdd", "vdd" }, .geometry = .{ .{ .name = "w", .value = 8e-07 }, .{ .name = "l", .value = 1e-07 }, .{ .name = "ad", .value = 2e-13 }, .{ .name = "as", .value = 2e-13 }, .{ .name = "pd", .value = 2.1e-06 }, .{ .name = "ps", .value = 2.1e-06 } } },
+                .{ .card = "bsim4_nch", .terminals = .{ "s5", "s4", "0", "0" }, .geometry = .{ .{ .name = "w", .value = 4e-07 }, .{ .name = "l", .value = 1e-07 }, .{ .name = "ad", .value = 1e-13 }, .{ .name = "as", .value = 1e-13 }, .{ .name = "pd", .value = 1.3e-06 }, .{ .name = "ps", .value = 1.3e-06 } } },
+            },
+            .expected = .{
+                .{ .node = "s1", .volts = 0.9302008567288453 },
+                .{ .node = "s2", .volts = 1.9653830221574307e-08 },
+                .{ .node = "s3", .volts = 1.1999999968292923 },
+                .{ .node = "s4", .volts = 2.7795626891868852e-09 },
+                .{ .node = "s5", .volts = 1.1999999968292925 },
+            },
+        },
+        .{
+            .name = "bsim4_chain",
+            .oracle = "builtin",
+            .deck = "tests/fixtures/models/bsim4_chain_builtin.sp",
+            .deck_sha256 = "f443e8d6f9c01c1ba2d9b9b7543c1836e8ac9ca779ab3291b1ebb4d1159d0f92",
+            .relative = 0.01,
+            .absolute = 0.005,
+            .supplies = .{
+                .{ .plus = "vdd", .minus = "0", .volts = 1.2 },
+                .{ .plus = "in", .minus = "0", .volts = 0.55 },
+            },
+            .resistors = .{
+            },
+            .devices = .{
+                .{ .card = "bsim4_pch", .terminals = .{ "s1", "in", "vdd", "vdd" }, .geometry = .{ .{ .name = "w", .value = 8e-07 }, .{ .name = "l", .value = 1e-07 }, .{ .name = "ad", .value = 2e-13 }, .{ .name = "as", .value = 2e-13 }, .{ .name = "pd", .value = 2.1e-06 }, .{ .name = "ps", .value = 2.1e-06 } } },
+                .{ .card = "bsim4_nch", .terminals = .{ "s1", "in", "0", "0" }, .geometry = .{ .{ .name = "w", .value = 4e-07 }, .{ .name = "l", .value = 1e-07 }, .{ .name = "ad", .value = 1e-13 }, .{ .name = "as", .value = 1e-13 }, .{ .name = "pd", .value = 1.3e-06 }, .{ .name = "ps", .value = 1.3e-06 } } },
+                .{ .card = "bsim4_pch", .terminals = .{ "s2", "s1", "vdd", "vdd" }, .geometry = .{ .{ .name = "w", .value = 8e-07 }, .{ .name = "l", .value = 1e-07 }, .{ .name = "ad", .value = 2e-13 }, .{ .name = "as", .value = 2e-13 }, .{ .name = "pd", .value = 2.1e-06 }, .{ .name = "ps", .value = 2.1e-06 } } },
+                .{ .card = "bsim4_nch", .terminals = .{ "s2", "s1", "0", "0" }, .geometry = .{ .{ .name = "w", .value = 4e-07 }, .{ .name = "l", .value = 1e-07 }, .{ .name = "ad", .value = 1e-13 }, .{ .name = "as", .value = 1e-13 }, .{ .name = "pd", .value = 1.3e-06 }, .{ .name = "ps", .value = 1.3e-06 } } },
+                .{ .card = "bsim4_pch", .terminals = .{ "s3", "s2", "vdd", "vdd" }, .geometry = .{ .{ .name = "w", .value = 8e-07 }, .{ .name = "l", .value = 1e-07 }, .{ .name = "ad", .value = 2e-13 }, .{ .name = "as", .value = 2e-13 }, .{ .name = "pd", .value = 2.1e-06 }, .{ .name = "ps", .value = 2.1e-06 } } },
+                .{ .card = "bsim4_nch", .terminals = .{ "s3", "s2", "0", "0" }, .geometry = .{ .{ .name = "w", .value = 4e-07 }, .{ .name = "l", .value = 1e-07 }, .{ .name = "ad", .value = 1e-13 }, .{ .name = "as", .value = 1e-13 }, .{ .name = "pd", .value = 1.3e-06 }, .{ .name = "ps", .value = 1.3e-06 } } },
+                .{ .card = "bsim4_pch", .terminals = .{ "s4", "s3", "vdd", "vdd" }, .geometry = .{ .{ .name = "w", .value = 8e-07 }, .{ .name = "l", .value = 1e-07 }, .{ .name = "ad", .value = 2e-13 }, .{ .name = "as", .value = 2e-13 }, .{ .name = "pd", .value = 2.1e-06 }, .{ .name = "ps", .value = 2.1e-06 } } },
+                .{ .card = "bsim4_nch", .terminals = .{ "s4", "s3", "0", "0" }, .geometry = .{ .{ .name = "w", .value = 4e-07 }, .{ .name = "l", .value = 1e-07 }, .{ .name = "ad", .value = 1e-13 }, .{ .name = "as", .value = 1e-13 }, .{ .name = "pd", .value = 1.3e-06 }, .{ .name = "ps", .value = 1.3e-06 } } },
+                .{ .card = "bsim4_pch", .terminals = .{ "s5", "s4", "vdd", "vdd" }, .geometry = .{ .{ .name = "w", .value = 8e-07 }, .{ .name = "l", .value = 1e-07 }, .{ .name = "ad", .value = 2e-13 }, .{ .name = "as", .value = 2e-13 }, .{ .name = "pd", .value = 2.1e-06 }, .{ .name = "ps", .value = 2.1e-06 } } },
+                .{ .card = "bsim4_nch", .terminals = .{ "s5", "s4", "0", "0" }, .geometry = .{ .{ .name = "w", .value = 4e-07 }, .{ .name = "l", .value = 1e-07 }, .{ .name = "ad", .value = 1e-13 }, .{ .name = "as", .value = 1e-13 }, .{ .name = "pd", .value = 1.3e-06 }, .{ .name = "ps", .value = 1.3e-06 } } },
+            },
+            .expected = .{
+                .{ .node = "s1", .volts = 0.9302008567288466 },
+                .{ .node = "s2", .volts = 1.965383020059489e-08 },
+                .{ .node = "s3", .volts = 1.1999999968292923 },
+                .{ .node = "s4", .volts = 2.7795626520205436e-09 },
+                .{ .node = "s5", .volts = 1.1999999968292923 },
+            },
+        },
+        .{
+            .name = "bsim4_mirror",
+            .oracle = "osdi",
+            .deck = "tests/fixtures/models/bsim4_mirror_osdi.sp",
+            .deck_sha256 = "3e91682077b8c63279da3d30eb7591e727d3ffa0d59d97d3b7131a7fd5a4224f",
+            .relative = 1e-08,
+            .absolute = 1e-09,
+            .supplies = .{
+                .{ .plus = "vdd", .minus = "0", .volts = 1.2 },
+            },
+            .resistors = .{
+                .{ .a = "vdd", .b = "ref", .ohms = 20000.0 },
+                .{ .a = "vdd", .b = "copy", .ohms = 10000.0 },
+            },
+            .devices = .{
+                .{ .card = "bsim4_nch", .terminals = .{ "ref", "ref", "0", "0" }, .geometry = .{ .{ .name = "w", .value = 4e-07 }, .{ .name = "l", .value = 1e-07 }, .{ .name = "ad", .value = 1e-13 }, .{ .name = "as", .value = 1e-13 }, .{ .name = "pd", .value = 1.3e-06 }, .{ .name = "ps", .value = 1.3e-06 } } },
+                .{ .card = "bsim4_nch", .terminals = .{ "copy", "ref", "0", "0" }, .geometry = .{ .{ .name = "w", .value = 4e-07 }, .{ .name = "l", .value = 1e-07 }, .{ .name = "ad", .value = 1e-13 }, .{ .name = "as", .value = 1e-13 }, .{ .name = "pd", .value = 1.3e-06 }, .{ .name = "ps", .value = 1.3e-06 } } },
+            },
+            .expected = .{
+                .{ .node = "ref", .volts = 0.7571343496168017 },
+                .{ .node = "copy", .volts = 0.9528090195360911 },
+            },
+        },
+        .{
+            .name = "bsim4_mirror",
+            .oracle = "builtin",
+            .deck = "tests/fixtures/models/bsim4_mirror_builtin.sp",
+            .deck_sha256 = "daabfef3507ef6752f26fbe2ea359f0ddecdbdb459508e943dc2ad9a034ed386",
+            .relative = 0.01,
+            .absolute = 0.005,
+            .supplies = .{
+                .{ .plus = "vdd", .minus = "0", .volts = 1.2 },
+            },
+            .resistors = .{
+                .{ .a = "vdd", .b = "ref", .ohms = 20000.0 },
+                .{ .a = "vdd", .b = "copy", .ohms = 10000.0 },
+            },
+            .devices = .{
+                .{ .card = "bsim4_nch", .terminals = .{ "ref", "ref", "0", "0" }, .geometry = .{ .{ .name = "w", .value = 4e-07 }, .{ .name = "l", .value = 1e-07 }, .{ .name = "ad", .value = 1e-13 }, .{ .name = "as", .value = 1e-13 }, .{ .name = "pd", .value = 1.3e-06 }, .{ .name = "ps", .value = 1.3e-06 } } },
+                .{ .card = "bsim4_nch", .terminals = .{ "copy", "ref", "0", "0" }, .geometry = .{ .{ .name = "w", .value = 4e-07 }, .{ .name = "l", .value = 1e-07 }, .{ .name = "ad", .value = 1e-13 }, .{ .name = "as", .value = 1e-13 }, .{ .name = "pd", .value = 1.3e-06 }, .{ .name = "ps", .value = 1.3e-06 } } },
+            },
+            .expected = .{
+                .{ .node = "ref", .volts = 0.7571343496168017 },
+                .{ .node = "copy", .volts = 0.9528090195360911 },
+            },
+        },
+        .{
+            .name = "bsim4_pair",
+            .oracle = "osdi",
+            .deck = "tests/fixtures/models/bsim4_pair_osdi.sp",
+            .deck_sha256 = "af54dce03ed2e3862ae2320f9aa54b3c1b996adb762ee10c76fcebe396ba3665",
+            .relative = 1e-08,
+            .absolute = 1e-09,
+            .supplies = .{
+                .{ .plus = "vdd", .minus = "0", .volts = 1.2 },
+                .{ .plus = "inp", .minus = "0", .volts = 0.65 },
+                .{ .plus = "inn", .minus = "0", .volts = 0.6 },
+                .{ .plus = "bias", .minus = "0", .volts = 0.5 },
+            },
+            .resistors = .{
+                .{ .a = "vdd", .b = "outn", .ohms = 10000.0 },
+                .{ .a = "vdd", .b = "outp", .ohms = 10000.0 },
+            },
+            .devices = .{
+                .{ .card = "bsim4_nch", .terminals = .{ "outn", "inp", "tail", "0" }, .geometry = .{ .{ .name = "w", .value = 4e-07 }, .{ .name = "l", .value = 1e-07 }, .{ .name = "ad", .value = 1e-13 }, .{ .name = "as", .value = 1e-13 }, .{ .name = "pd", .value = 1.3e-06 }, .{ .name = "ps", .value = 1.3e-06 } } },
+                .{ .card = "bsim4_nch", .terminals = .{ "outp", "inn", "tail", "0" }, .geometry = .{ .{ .name = "w", .value = 4e-07 }, .{ .name = "l", .value = 1e-07 }, .{ .name = "ad", .value = 1e-13 }, .{ .name = "as", .value = 1e-13 }, .{ .name = "pd", .value = 1.3e-06 }, .{ .name = "ps", .value = 1.3e-06 } } },
+                .{ .card = "bsim4_nch", .terminals = .{ "tail", "bias", "0", "0" }, .geometry = .{ .{ .name = "w", .value = 4e-07 }, .{ .name = "l", .value = 1e-07 }, .{ .name = "ad", .value = 1e-13 }, .{ .name = "as", .value = 1e-13 }, .{ .name = "pd", .value = 1.3e-06 }, .{ .name = "ps", .value = 1.3e-06 } } },
+            },
+            .expected = .{
+                .{ .node = "outn", .volts = 1.1995619507868853 },
+                .{ .node = "outp", .volts = 1.1999191398218145 },
+                .{ .node = "tail", .volts = 0.16974185462141922 },
+            },
+        },
+        .{
+            .name = "bsim4_pair",
+            .oracle = "builtin",
+            .deck = "tests/fixtures/models/bsim4_pair_builtin.sp",
+            .deck_sha256 = "4e5cb578d4336e0fb0f7f8dfcb9fb4b9e490cdf50905f42f6c3bd46b2a60c921",
+            .relative = 0.01,
+            .absolute = 0.005,
+            .supplies = .{
+                .{ .plus = "vdd", .minus = "0", .volts = 1.2 },
+                .{ .plus = "inp", .minus = "0", .volts = 0.65 },
+                .{ .plus = "inn", .minus = "0", .volts = 0.6 },
+                .{ .plus = "bias", .minus = "0", .volts = 0.5 },
+            },
+            .resistors = .{
+                .{ .a = "vdd", .b = "outn", .ohms = 10000.0 },
+                .{ .a = "vdd", .b = "outp", .ohms = 10000.0 },
+            },
+            .devices = .{
+                .{ .card = "bsim4_nch", .terminals = .{ "outn", "inp", "tail", "0" }, .geometry = .{ .{ .name = "w", .value = 4e-07 }, .{ .name = "l", .value = 1e-07 }, .{ .name = "ad", .value = 1e-13 }, .{ .name = "as", .value = 1e-13 }, .{ .name = "pd", .value = 1.3e-06 }, .{ .name = "ps", .value = 1.3e-06 } } },
+                .{ .card = "bsim4_nch", .terminals = .{ "outp", "inn", "tail", "0" }, .geometry = .{ .{ .name = "w", .value = 4e-07 }, .{ .name = "l", .value = 1e-07 }, .{ .name = "ad", .value = 1e-13 }, .{ .name = "as", .value = 1e-13 }, .{ .name = "pd", .value = 1.3e-06 }, .{ .name = "ps", .value = 1.3e-06 } } },
+                .{ .card = "bsim4_nch", .terminals = .{ "tail", "bias", "0", "0" }, .geometry = .{ .{ .name = "w", .value = 4e-07 }, .{ .name = "l", .value = 1e-07 }, .{ .name = "ad", .value = 1e-13 }, .{ .name = "as", .value = 1e-13 }, .{ .name = "pd", .value = 1.3e-06 }, .{ .name = "ps", .value = 1.3e-06 } } },
+            },
+            .expected = .{
+                .{ .node = "outn", .volts = 1.1995619507868853 },
+                .{ .node = "outp", .volts = 1.1999191398218145 },
+                .{ .node = "tail", .volts = 0.16974185462141922 },
+            },
+        },
+        .{
+            .name = "psp103_inverter_060",
+            .oracle = "osdi",
+            .deck = "tests/fixtures/models/psp103_inverter_060_osdi.sp",
+            .deck_sha256 = "c69939706bad9d2a84fb470baca1e8ed98c14a77f919f941081cc1a8c31121fa",
+            .relative = 1e-08,
+            .absolute = 1e-09,
+            .supplies = .{
+                .{ .plus = "vdd", .minus = "0", .volts = 1.2 },
+                .{ .plus = "in", .minus = "0", .volts = 0.6 },
+            },
+            .resistors = .{
+            },
+            .devices = .{
+                .{ .card = "psp103_p", .terminals = .{ "s1", "in", "vdd", "vdd" }, .geometry = .{ .{ .name = "w", .value = 2e-06 }, .{ .name = "l", .value = 1e-07 } } },
+                .{ .card = "psp103_n", .terminals = .{ "s1", "in", "0", "0" }, .geometry = .{ .{ .name = "w", .value = 1e-06 }, .{ .name = "l", .value = 1e-07 } } },
+            },
+            .expected = .{
+                .{ .node = "s1", .volts = 1.1183555999752615 },
+            },
+        },
+        .{
+            .name = "psp103_chain",
+            .oracle = "osdi",
+            .deck = "tests/fixtures/models/psp103_chain_osdi.sp",
+            .deck_sha256 = "75ced13d0ad4393c69d906a00d0da81ac5ab09f3bf64fa878f549358c18a73dd",
+            .relative = 1e-08,
+            .absolute = 1e-09,
+            .supplies = .{
+                .{ .plus = "vdd", .minus = "0", .volts = 1.2 },
+                .{ .plus = "in", .minus = "0", .volts = 0.55 },
+            },
+            .resistors = .{
+            },
+            .devices = .{
+                .{ .card = "psp103_p", .terminals = .{ "s1", "in", "vdd", "vdd" }, .geometry = .{ .{ .name = "w", .value = 2e-06 }, .{ .name = "l", .value = 1e-07 } } },
+                .{ .card = "psp103_n", .terminals = .{ "s1", "in", "0", "0" }, .geometry = .{ .{ .name = "w", .value = 1e-06 }, .{ .name = "l", .value = 1e-07 } } },
+                .{ .card = "psp103_p", .terminals = .{ "s2", "s1", "vdd", "vdd" }, .geometry = .{ .{ .name = "w", .value = 2e-06 }, .{ .name = "l", .value = 1e-07 } } },
+                .{ .card = "psp103_n", .terminals = .{ "s2", "s1", "0", "0" }, .geometry = .{ .{ .name = "w", .value = 1e-06 }, .{ .name = "l", .value = 1e-07 } } },
+                .{ .card = "psp103_p", .terminals = .{ "s3", "s2", "vdd", "vdd" }, .geometry = .{ .{ .name = "w", .value = 2e-06 }, .{ .name = "l", .value = 1e-07 } } },
+                .{ .card = "psp103_n", .terminals = .{ "s3", "s2", "0", "0" }, .geometry = .{ .{ .name = "w", .value = 1e-06 }, .{ .name = "l", .value = 1e-07 } } },
+                .{ .card = "psp103_p", .terminals = .{ "s4", "s3", "vdd", "vdd" }, .geometry = .{ .{ .name = "w", .value = 2e-06 }, .{ .name = "l", .value = 1e-07 } } },
+                .{ .card = "psp103_n", .terminals = .{ "s4", "s3", "0", "0" }, .geometry = .{ .{ .name = "w", .value = 1e-06 }, .{ .name = "l", .value = 1e-07 } } },
+                .{ .card = "psp103_p", .terminals = .{ "s5", "s4", "vdd", "vdd" }, .geometry = .{ .{ .name = "w", .value = 2e-06 }, .{ .name = "l", .value = 1e-07 } } },
+                .{ .card = "psp103_n", .terminals = .{ "s5", "s4", "0", "0" }, .geometry = .{ .{ .name = "w", .value = 1e-06 }, .{ .name = "l", .value = 1e-07 } } },
+            },
+            .expected = .{
+                .{ .node = "s1", .volts = 1.1633313873238451 },
+                .{ .node = "s2", .volts = 4.913838995761391e-08 },
+                .{ .node = "s3", .volts = 1.1999999911551782 },
+                .{ .node = "s4", .volts = 1.5405798147539753e-08 },
+                .{ .node = "s5", .volts = 1.199999991155188 },
+            },
+        },
+        .{
+            .name = "psp103_mirror",
+            .oracle = "osdi",
+            .deck = "tests/fixtures/models/psp103_mirror_osdi.sp",
+            .deck_sha256 = "5a4e210a1088ea79333082ed509723504920acc2914f72027cad731a847e7455",
+            .relative = 1e-08,
+            .absolute = 1e-09,
+            .supplies = .{
+                .{ .plus = "vdd", .minus = "0", .volts = 1.2 },
+            },
+            .resistors = .{
+                .{ .a = "vdd", .b = "ref", .ohms = 20000.0 },
+                .{ .a = "vdd", .b = "copy", .ohms = 10000.0 },
+            },
+            .devices = .{
+                .{ .card = "psp103_n", .terminals = .{ "ref", "ref", "0", "0" }, .geometry = .{ .{ .name = "w", .value = 1e-06 }, .{ .name = "l", .value = 1e-07 } } },
+                .{ .card = "psp103_n", .terminals = .{ "copy", "ref", "0", "0" }, .geometry = .{ .{ .name = "w", .value = 1e-06 }, .{ .name = "l", .value = 1e-07 } } },
+            },
+            .expected = .{
+                .{ .node = "ref", .volts = 0.48275664613052444 },
+                .{ .node = "copy", .volts = 0.84017921497448 },
+            },
+        },
+        .{
+            .name = "psp103_pair",
+            .oracle = "osdi",
+            .deck = "tests/fixtures/models/psp103_pair_osdi.sp",
+            .deck_sha256 = "70625f3ea6680c17352c23b76c3605a524beac868d96b7bf5b511bc3de414f1b",
+            .relative = 1e-08,
+            .absolute = 1e-09,
+            .supplies = .{
+                .{ .plus = "vdd", .minus = "0", .volts = 1.2 },
+                .{ .plus = "inp", .minus = "0", .volts = 0.65 },
+                .{ .plus = "inn", .minus = "0", .volts = 0.6 },
+                .{ .plus = "bias", .minus = "0", .volts = 0.5 },
+            },
+            .resistors = .{
+                .{ .a = "vdd", .b = "outn", .ohms = 10000.0 },
+                .{ .a = "vdd", .b = "outp", .ohms = 10000.0 },
+            },
+            .devices = .{
+                .{ .card = "psp103_n", .terminals = .{ "outn", "inp", "tail", "0" }, .geometry = .{ .{ .name = "w", .value = 1e-06 }, .{ .name = "l", .value = 1e-07 } } },
+                .{ .card = "psp103_n", .terminals = .{ "outp", "inn", "tail", "0" }, .geometry = .{ .{ .name = "w", .value = 1e-06 }, .{ .name = "l", .value = 1e-07 } } },
+                .{ .card = "psp103_n", .terminals = .{ "tail", "bias", "0", "0" }, .geometry = .{ .{ .name = "w", .value = 1e-06 }, .{ .name = "l", .value = 1e-07 } } },
+            },
+            .expected = .{
+                .{ .node = "outn", .volts = 0.9081400707202949 },
+                .{ .node = "outp", .volts = 1.0689371359351552 },
+                .{ .node = "tail", .volts = 0.15609726577959085 },
+            },
+        },
+    },
+}

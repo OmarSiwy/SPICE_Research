@@ -4,8 +4,8 @@
 //
 // An import is a module name, or `alias=module` to import a module under
 // another name. Besides the entries below, `build.zig` itself makes
-// `gompute`, `probe_options`, `probe_options_on`, `probe_options_off` and
-// `bench_options` (the `-Dcase` name).
+// `gompute`, `production` (the models `-Dmodels` chose), `probe_options`,
+// `probe_options_on`, `probe_options_off` and `bench_options` (the `-Dcase` name).
 .{
     // The module DAG, leaves first. An entry may import only entries above
     // it; an import of one below panics the build. An entry is a source
@@ -25,11 +25,12 @@
         // The solvers by purpose. Above `kernel`, whose root exports their GPU entries.
         .{ .name = "solver", .path = "src/solver/root.zig", .imports = .{ "core", "exec", "events" } },
         // What a device is, and the hand-written models. Above `kernel`, whose root exports their GPU entries.
-        .{ .name = "device", .path = "src/device/root.zig", .imports = .{ "core", "exec" } },
+        // `production` is made by build.zig: the generated models' tables (build/models.zig).
+        .{ .name = "device", .path = "src/device/root.zig", .imports = .{ "core", "exec", "production" } },
         .{ .name = "kernel", .path = "src/kernel/root.zig", .imports = .{ "core", "exec", "device", "solver" } },
         // The device stage of the spine: where the device kernels are driven and their regions open.
-        .{ .name = "assembly", .path = "src/device/assembly.zig", .imports = .{ "core", "probe", "exec", "device", "kernel" } },
-        .{ .name = "assembly_on", .path = "src/device/assembly.zig", .imports = .{ "core", "probe=probe_on", "exec", "device", "kernel" }, .tested = false },
+        .{ .name = "assembly", .path = "src/device/assembly.zig", .imports = .{ "core", "probe", "exec", "events", "device", "kernel" } },
+        .{ .name = "assembly_on", .path = "src/device/assembly.zig", .imports = .{ "core", "probe=probe_on", "exec", "events", "device", "kernel" }, .tested = false },
         .{ .name = "registry", .path = "src/registry/root.zig", .imports = .{ "core", "probe", "exec", "assembly" } },
         // ESpice's output layer, copied unchanged (docs/OUTPUT.md). One `measure`
         // test checks its digits against C's snprintf, so `measure` links libc.
@@ -93,6 +94,8 @@
         // The known-gap table: every check expected to fail as its row says, and docs/TESTING.md listing exactly the rows.
         .{ .name = "known_gaps", .path = "tests/known_gaps.zig", .imports = .{ "core", "exec", "probe", "device", "solver", "assembly", "registry", "plan", "techniques", "analyses", "run", "cases", "bottleneck", "documents" } },
         .{ .name = "bench_cases", .probed = true, .path = "tests/bench.zig", .imports = .{ "core", "exec", "probe", "sched", "run", "cases", "bottleneck" } },
+        // The production models through the mapping file: cards, contract claims, operating points against ngspice.
+        .{ .name = "models", .path = "tests/models.zig", .imports = .{ "core", "exec", "probe", "events", "device", "kernel", "assembly", "plan", "run" } },
     },
 
     // Files that must fail to compile. The case passes only when one error
@@ -175,12 +178,6 @@
             .path = "tests/compile_fail/stage_commits.zig",
             .imports = .{"solver"},
             .message = "error: cannot assign to constant",
-        },
-        .{
-            .name = "device_stateful",
-            .path = "tests/compile_fail/device_stateful.zig",
-            .imports = .{ "device", "kernel" },
-            .message = "device 'latch' declares State: its committed state is a plane of its own that src/events/ owns, which is not built (docs/DEVICE_INTERFACE.md section 6)",
         },
     },
 }

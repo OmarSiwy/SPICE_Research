@@ -17,13 +17,18 @@
 //! codegen probe and the assertion cases take their imports from the graph
 //! too, each built for its own fixed target or mode.
 //!
+//! The production models (`build/models.zig`) are generated and compiled
+//! once per build; every instance's `device` imports their tables as
+//! `production` and links their libraries.
+//!
 //! Contents:
 //! - `pub fn build(b: *std.Build) void`: steps `install`, `test`, `check`, `bench`;
-//!   options `-Dprobe`, `-Dcase`, `-Dcuda-arch`, `-Dhip-arch`.
+//!   options `-Dprobe`, `-Dcase`, `-Dmodels`, `-Dcuda-arch`, `-Dhip-arch`.
 
 const std = @import("std");
 const gompute_build = @import("gompute");
 const registry = @import("build/registry.zig");
+const production_models = @import("build/models.zig");
 /// The module graph, the suites and the compile-fail cases, as data.
 const graph: Graph = @import("build/modules.zon");
 
@@ -160,6 +165,7 @@ pub fn build(b: *std.Build) void {
     const case = b.option([]const u8, "case", "The one bench case `zig build bench` runs (default: all)");
     const cuda_arch = b.option([]const u8, "cuda-arch", "NVPTX CPU the kernel PTX targets (default: sm_75)") orelse "sm_75";
     const hip_arch = b.option([]const u8, "hip-arch", "AMDGCN CPU the kernel HSACO targets (default: gfx1100)") orelse "gfx1100";
+    const models = b.option([]const u8, "models", "Production models: default, all, or a comma list (default: default)") orelse "default";
     const target = b.standardTargetOptions(.{});
     const optimize = b.standardOptimizeOption(.{});
     const steps: Steps = .{
@@ -168,7 +174,8 @@ pub fn build(b: *std.Build) void {
     };
 
     const kernels = addKernelImages(b, target, optimize, cuda_arch, hip_arch);
-    var own = addInstance(b, kernels, target, optimize, probe_enabled);
+    const production = production_models.add(b, target, models);
+    var own = addInstance(b, kernels, production, target, optimize, probe_enabled);
     for (graph.modules) |spec| {
         if (spec.path != null and spec.tested) steps.addTestRoot(b, spec.name, own.modules.get(spec.name).?);
     }
@@ -176,7 +183,7 @@ pub fn build(b: *std.Build) void {
     // The suites marked `probed` run with the probe set both ways in one
     // `zig build test` (request 17): the counts of real cases need it in,
     // the zero-cost check of the whole spine needs it out.
-    var flipped = addInstance(b, kernels, target, optimize, !probe_enabled);
+    var flipped = addInstance(b, kernels, production, target, optimize, !probe_enabled);
     for (graph.suites) |spec| if (spec.probed) {
         const name = b.fmt("{s}_probe_{s}", .{ spec.name, if (probe_enabled) "off" else "on" });
         steps.addTestRoot(b, name, flipped.create(name, spec.path.?, spec.imports, spec.link_libc));
@@ -218,7 +225,7 @@ pub fn build(b: *std.Build) void {
 
     // The bench measures an instance of its own: `ReleaseFast` with the
     // probe in, whatever `-Doptimize` and `-Dprobe` say.
-    var fast = addInstance(b, kernels, target, .fast, true);
+    var fast = addInstance(b, kernels, production, target, .fast, true);
     const options = b.addOptions();
     options.addOption(?[]const u8, "case", case);
     fast.put("bench_options", options.createModule());
@@ -254,14 +261,25 @@ fn addKernelImages(b: *std.Build, target: std.Build.ResolvedTarget, optimize: st
 /// Makes every entry of `graph.modules` for `target` and `optimize`, with
 /// `probe_options` set to `probe`, and returns them by name. Besides the
 /// graph's entries it makes `gompute` (Gompute's host module over the
-/// kernel images), `probe_options`, `probe_options_on` and `probe_options_off`.
-fn addInstance(b: *std.Build, kernels: KernelImages, target: std.Build.ResolvedTarget, optimize: std.lang.Optimize, probe: bool) Instance {
+/// kernel images), `production` (the chosen models' tables, whose
+/// libraries `device` links), `probe_options`, `probe_options_on` and
+/// `probe_options_off`.
+fn addInstance(
+    b: *std.Build,
+    kernels: KernelImages,
+    production: production_models.Production,
+    target: std.Build.ResolvedTarget,
+    optimize: std.lang.Optimize,
+    probe: bool,
+) Instance {
     var instance: Instance = .{ .b = b, .target = target, .optimize = optimize };
     instance.put("gompute", hostGompute(b, kernels, target, optimize));
+    instance.put("production", production.module(b, target, optimize));
     instance.put("probe_options", probeOptions(b, probe));
     instance.put("probe_options_on", probeOptions(b, true));
     instance.put("probe_options_off", probeOptions(b, false));
     for (graph.modules) |spec| addGraphEntry(&instance, spec);
+    production.link(instance.modules.get("device").?);
     return instance;
 }
 
@@ -286,6 +304,7 @@ fn deviceImports(
     const dependency: *std.Build.Dependency = @ptrCast(@alignCast(dependency_pointer.?));
     var made: std.StringArrayHashMapUnmanaged(*Module) = .empty;
     made.put(b.allocator, "gompute", dependency.module("gompute_device")) catch @panic("OOM");
+    made.put(b.allocator, "production", noProduction(b)) catch @panic("OOM");
     return closure(b, target, optimize, &made, sourceSpec("kernel").imports);
 }
 
@@ -327,6 +346,12 @@ fn sourceSpec(name: []const u8) Spec {
         if (spec.path != null and std.mem.eql(u8, spec.name, name)) return spec;
     }
     std.debug.panic("the kernel root reaches '{s}', which is no source module of build/modules.zon", .{name});
+}
+
+/// The `production` module of a compilation that runs no production model:
+/// a GPU image and the codegen probe, whose devices are the hand-written ones.
+fn noProduction(b: *std.Build) *Module {
+    return b.createModule(.{ .root_source_file = b.addWriteFiles().add("production.zig", "//! No production models in this compilation.\n") });
 }
 
 fn probeOptions(b: *std.Build, enabled: bool) *Module {
@@ -406,6 +431,7 @@ fn addCodegenProbe(b: *std.Build, steps: Steps, kernels: KernelImages) void {
     var made: std.StringArrayHashMapUnmanaged(*Module) = .empty;
     made.put(b.allocator, "gompute", hostGompute(b, kernels, target, .fast)) catch @panic("OOM");
     made.put(b.allocator, "probe_options", probeOptions(b, false)) catch @panic("OOM");
+    made.put(b.allocator, "production", noProduction(b)) catch @panic("OOM");
     const root = b.createModule(.{
         .root_source_file = b.path(graph.codegen.path.?),
         .target = target,

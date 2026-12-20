@@ -12,18 +12,23 @@
 //! unknowns limited against the point it was last evaluated at, with its
 //! currents carried back to the iterate along its own Jacobian
 //! (`kernel.limit`); the limited point is kept in the stage for the next
-//! iteration.
-//! Root of the `assembly` module: imports `core`, `probe`, `exec`, `device`
-//! and `kernel`. It sits above `kernel`, which is why it is not part of
+//! iteration. A stateful model reads its committed state plane while it is
+//! evaluated; `accept` writes the pending plane from a point, and the
+//! caller commits, snapshots and restores through `Stage.state`
+//! (`events.state.Planes`).
+//! Root of the `assembly` module: imports `core`, `probe`, `exec`, `events`,
+//! `device` and `kernel`. It sits above `kernel`, which is why it is not part of
 //! the `device` module beside it.
 //! Cites: build brief 4.2, 4.3 and 4.11; docs/ARCHITECTURE.md section 3
 //! (stages 7 and 8); ngspice `niiter.c` (limiting inside the load) through
-//! the `spice-engine` skill's NUMERICS.md.
+//! the `spice-engine` skill's NUMERICS.md; build brief 4.4 and 4.7 (the
+//! state protocol); docs/DECISIONS.md D8.
 //!
 //! Contents:
 //! - `pub const Mode`: `linearize` or `residual`, from the contract.
 //! - `pub const Site = struct`: where a region is recorded.
 //! - `pub const Offsets = struct`: where one batch sits in the layout.
+//! - `pub fn stateCount(batch: Batch) u32`: the committed state fields of one instance of a batch.
 //! - `pub const Layout = struct`: the offsets of every batch and the gather tape.
 //!     - `pub fn init(gpa: Allocator, circuit: *const Circuit) Allocator.Error!Layout`
 //!     - `pub fn deinit(layout: *Layout, gpa: Allocator) void`
@@ -32,10 +37,12 @@
 //!     - `pub fn init(gpa: Allocator, circuit: *const Circuit, layout: Layout, lane_count: u32) Allocator.Error!Stage`
 //!     - `pub fn deinit(stage: *Stage, gpa: Allocator) void`
 //!     - `pub fn field(stage: Stage, offsets: Offsets, index: u8) []f64`
+//!     - `pub fn stateColumn(stage: Stage, plane: []f64, offsets: Offsets, index: u32) []f64`
 //! - `pub fn evaluate(mode: Mode, circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, pool: *exec.Pool, width: exec.Width, site: Site) void`
 //! - `pub fn seedLimits(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, pool: *exec.Pool) void`
 //! - `pub fn linearize(plane: ValuePlane, circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, pool: *exec.Pool, width: exec.Width, site: Site) void`
 //! - `pub fn limitedLanes(circuit: *const Circuit, layout: Layout, stage: Stage, limited: []bool) void`
+//! - `pub fn accept(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, pool: *exec.Pool, width: exec.Width) void`
 //! - `pub fn assemble(map: PullMap, stage: Stage, plane: []f64, pool: *exec.Pool, width: exec.Width, site: Site) void`
 
 const std = @import("std");
@@ -44,6 +51,7 @@ const Allocator = std.mem.Allocator;
 const core = @import("core");
 const probe = @import("probe");
 const exec = @import("exec");
+const events = @import("events");
 const device = @import("device");
 const kernel = @import("kernel");
 const staging = device.staging;
@@ -63,8 +71,9 @@ pub const Mode = contract.Mode;
 pub const Site = struct { io: std.Io, ledger: *probe.Ledger, worker: u32, query: core.QueryId };
 
 /// Where one batch sits in the layout, in columns of `instance_count`
-/// entries: its unknown columns, its field columns and its staging cells.
-pub const Offsets = struct { first_unknown: u32, first_field: u32, first_cell: u32, instance_count: u32 };
+/// entries: its unknown columns, its field columns, its committed state
+/// columns and its staging cells.
+pub const Offsets = struct { first_unknown: u32, first_field: u32, first_state: u32, first_cell: u32, instance_count: u32 };
 
 /// The offsets of every batch and the gather tape, built once per topology.
 /// Cells are laid out for `linearize`; `residual` stages into the first
@@ -80,6 +89,8 @@ pub const Layout = struct {
     entry_count: u32,
     /// Instance field values of all batches together.
     field_count: u32,
+    /// Committed state values of all batches together.
+    state_count: u32,
     /// Staging cells of all batches together.
     cell_count: u32,
 
@@ -91,16 +102,19 @@ pub const Layout = struct {
         errdefer gpa.free(offsets);
         var unknowns: u64 = 0;
         var fields: u64 = 0;
+        var states: u64 = 0;
         var cells: u64 = 0;
         for (circuit.batches, offsets) |batch, *row| {
             row.* = .{
                 .first_unknown = @intCast(unknowns),
                 .first_field = @intCast(fields),
+                .first_state = @intCast(states),
                 .first_cell = @intCast(cells),
                 .instance_count = batch.instance_count,
             };
             unknowns += @as(u64, batch.terminal_count + batch.internal_count) * batch.instance_count;
             fields += @as(u64, batch.field_count) * batch.instance_count;
+            states += @as(u64, stateCount(batch)) * batch.instance_count;
             cells += @as(u64, outputCount(batch)) * batch.instance_count;
             assert(cells <= staging.cell_max);
         }
@@ -129,6 +143,7 @@ pub const Layout = struct {
             .entries = entries,
             .entry_count = circuit.unknown_count + 1,
             .field_count = @intCast(fields),
+            .state_count = @intCast(states),
             .cell_count = @intCast(cells),
         };
     }
@@ -167,6 +182,10 @@ pub const Stage = struct {
     /// touched (ponytail: one offset serves both planes; size it per
     /// limiting batch if a large model set makes it matter).
     limited: []f64,
+    /// The committed state every evaluation of a stateful batch reads, and
+    /// the pending state `accept` writes: one entry per state field and
+    /// instance, laid out as `fields`. Starts at each model's defaults.
+    state: events.state.Planes,
 
     /// Allocates the planes for `lane_count` lanes and copies every
     /// instance field of `circuit` to every lane. Caller owns the stage and
@@ -183,11 +202,24 @@ pub const Stage = struct {
         errdefer gpa.free(cells);
         const limited = try gpa.alloc(f64, unknowns.len);
         errdefer gpa.free(limited);
+        var state: events.state.Planes = try .init(gpa, layout.state_count, lane_count);
+        errdefer state.deinit(gpa);
         for (circuit.batches, layout.offsets) |batch, row| {
             const lanes = fields[@as(usize, row.first_field) * lane_count ..][0 .. batch.values.len * lane_count];
             for (batch.values, 0..) |value, entry| @memset(lanes[entry * lane_count ..][0..lane_count], value);
         }
-        return .{ .lane_count = lane_count, .unknowns = unknowns, .fields = fields, .cells = cells, .limited = limited };
+        var stage: Stage = .{ .lane_count = lane_count, .unknowns = unknowns, .fields = fields, .cells = cells, .limited = limited, .state = state };
+        for (circuit.batches, layout.offsets) |batch, row| switch (device.kindOf(batch)) {
+            inline else => |kind| {
+                const D = device.Device(kind);
+                inline for (comptime kernel.evaluate.stateNames(D), 0..) |name, index| {
+                    const default = @field(D.State{}, name);
+                    @memset(stage.stateColumn(state.committed, row, index), default);
+                    @memset(stage.stateColumn(state.pending, row, index), default);
+                }
+            },
+        };
+        return stage;
     }
 
     /// Frees the planes with the `gpa` they were allocated from.
@@ -196,6 +228,7 @@ pub const Stage = struct {
         gpa.free(stage.fields);
         gpa.free(stage.cells);
         gpa.free(stage.limited);
+        stage.state.deinit(gpa);
         stage.* = undefined;
     }
 
@@ -208,7 +241,26 @@ pub const Stage = struct {
         assert(first + len <= stage.fields.len);
         return stage.fields[first..][0..len];
     }
+
+    /// State field `index` of the batch at `offsets` in `plane`, the
+    /// committed or the pending one of `state`: one value per instance and lane.
+    /// Asserts that the column lies inside the plane.
+    pub fn stateColumn(stage: Stage, plane: []f64, offsets: Offsets, index: u32) []f64 {
+        const first = (@as(usize, offsets.first_state) + @as(usize, index) * offsets.instance_count) * stage.lane_count;
+        const len = @as(usize, offsets.instance_count) * stage.lane_count;
+        assert(plane.len == stage.state.committed.len);
+        assert(first + len <= plane.len);
+        return plane[first..][0..len];
+    }
 };
+
+/// How many committed state fields one instance of `batch` holds: its
+/// model's `State` fields, or none.
+pub fn stateCount(batch: Batch) u32 {
+    return switch (device.kindOf(batch)) {
+        inline else => |kind| comptime @intCast(kernel.evaluate.stateNames(device.Device(kind)).len),
+    };
+}
 
 /// Evaluates every batch of `circuit` at the unknowns `x` into the staging
 /// cells of `stage`, in `mode`. `x` holds `layout.entry_count` entries of
@@ -326,8 +378,38 @@ pub fn assemble(map: PullMap, stage: Stage, plane: []f64, pool: *exec.Pool, widt
     probe.end(scope, site.io, site.ledger, site.worker, site.query, .assemble, items);
 }
 
+/// Writes into the pending state plane, for every batch whose model
+/// declares `State`, the state its `accept` gives at the unknowns `x`: what
+/// an accepted point leaves. The caller then commits it
+/// (`stage.state.commit`) or drops it (`discard`). Opens one `evaluate`
+/// region per such batch, with its instances times lanes as items. The
+/// pending bytes do not depend on the worker count, nor on `width`.
+/// Allocates nothing.
+/// Asserts the size of `x` and that its ground entry is zero in every lane.
+pub fn accept(
+    circuit: *const Circuit,
+    layout: Layout,
+    stage: *Stage,
+    x: []const f64,
+    pool: *exec.Pool,
+    width: exec.Width,
+    site: Site,
+) void {
+    const lane_count = stage.lane_count;
+    assert(x.len == @as(usize, layout.entry_count) * lane_count);
+    for (x[x.len - lane_count ..]) |ground| assert(ground == 0);
+    for (circuit.batches, layout.offsets) |batch, offsets| switch (device.kindOf(batch)) {
+        inline else => |kind| if (comptime contract.declares(device.Device(kind), .State)) {
+            const scope = probe.begin(site.io);
+            acceptBatch(kind, batch, offsets, layout, stage, x, pool, width);
+            const items = @as(u64, batch.instance_count) * lane_count;
+            probe.end(scope, site.io, site.ledger, site.worker, site.query, .evaluate, items);
+        },
+    };
+}
+
 comptime {
-    assert(@sizeOf(Offsets) == 16);
+    assert(@sizeOf(Offsets) == 20);
 }
 
 // ---- private ----
@@ -427,6 +509,43 @@ fn gather(
     return columns;
 }
 
+/// Gathers the unknowns of one stateful batch and runs its accept kernel
+/// into the pending state plane.
+fn acceptBatch(
+    comptime kind: device.Kind,
+    batch: Batch,
+    offsets: Offsets,
+    layout: Layout,
+    stage: *Stage,
+    x: []const f64,
+    pool: *exec.Pool,
+    width: exec.Width,
+) void {
+    const D = device.Device(kind);
+    assert(batch.instance_count == offsets.instance_count);
+    const columns = gather(contract.unknownCount(D), stage.unknowns, offsets, layout, stage.lane_count, x, pool);
+    const K = kernel.accept.Accept(D);
+    var args: exec.HostArgs(K) = undefined;
+    inputColumns(D, &args.inputs, offsets, stage.*, columns);
+    inline for (&args.outputs, 0..) |*column, index| column.* = stage.stateColumn(stage.state.pending, offsets, index);
+    args.params = device.modelOf(kind, batch);
+    exec.map(K, pool, width, args);
+}
+
+/// The input columns every kernel of `D` that evaluates it reads: the
+/// unknown columns `columns`, the instance fields, then the committed state.
+fn inputColumns(comptime D: type, inputs: [][]const f64, offsets: Offsets, stage: Stage, columns: [contract.unknownCount(D)][]f64) void {
+    const unknown_count = columns.len;
+    const field_count = @typeInfo(D.Instance).@"struct".field_names.len;
+    const state_count = comptime kernel.evaluate.stateNames(D).len;
+    assert(inputs.len == unknown_count + field_count + state_count);
+    inline for (columns, 0..) |column, unknown| inputs[unknown] = column;
+    inline for (0..field_count) |index| inputs[unknown_count + index] = stage.field(offsets, index);
+    inline for (0..state_count) |index| {
+        inputs[unknown_count + field_count + index] = stage.stateColumn(stage.state.committed, offsets, index);
+    }
+}
+
 /// The `n` unknown columns of the batch at `offsets` in `plane`.
 fn columnsOf(comptime n: comptime_int, plane: []f64, offsets: Offsets, lane_count: u32) [n][]f64 {
     const count = offsets.instance_count;
@@ -449,13 +568,10 @@ fn runEvaluation(
     pool: *exec.Pool,
     width: exec.Width,
 ) void {
-    const K = kernel.evaluate.Evaluate(device.Device(kind), mode);
-    const unknown_count = columns.len;
+    const D = device.Device(kind);
+    const K = kernel.evaluate.Evaluate(D, mode);
     var args: exec.HostArgs(K) = undefined;
-    inline for (columns, 0..) |column, unknown| args.inputs[unknown] = column;
-    inline for (unknown_count..K.input_count) |input| {
-        args.inputs[input] = stage.field(offsets, @intCast(input - unknown_count));
-    }
+    inputColumns(D, &args.inputs, offsets, stage.*, columns);
     inline for (&args.outputs, 0..) |*column, output| {
         column.* = staging.column(f64, stage.cells, offsets.first_cell, offsets.instance_count, output, stage.lane_count);
     }
