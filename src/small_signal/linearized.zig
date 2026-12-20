@@ -97,9 +97,9 @@ pub fn Linearized(comptime T: type) type {
             const lanes = linearized.lane_count;
             const n: usize = system.unknown_count;
             // The step-size batches at zero, as an operating point stamps them; the
-            // points wait in the iterate's place meanwhile.
+            // points wait in the residual's plane meanwhile.
             const points = linearized.x;
-            const zero = linearized.planes.scratch[0];
+            const zero = linearized.planes.residual;
             assert(zero.len == n * lanes);
             @memcpy(zero, points[0 .. n * lanes]);
             @memset(points[0 .. n * lanes], 0);

@@ -14,6 +14,7 @@
 //! - `pub const slots_per_chunk: u32`
 //! - `pub fn run(pool: *exec.Pool, width: exec.Width, map: PullMap, stage: []const f64, plane: []f64, lane_count: u32) void`
 //! - `pub fn entry(...) callconv(exec.device.entry_callconv) void`: the width-1 GPU form.
+//! - `pub inline fn signed(comptime F: type, value: F.V, negate: bool) F.V`: a term's value with its sign.
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -74,6 +75,14 @@ pub fn entry(
     plane[element] = sum;
 }
 
+/// `value`, with its sign bit flipped when `negate`: a negation without a
+/// branch, the sign of a term in every pull.
+pub inline fn signed(comptime F: type, value: F.V, negate: bool) F.V {
+    const Bits = if (F.width == 1) u64 else @Vector(F.width, u64);
+    const flip: u64 = @as(u64, @intFromBool(negate)) << 63;
+    return @bitCast(@as(Bits, @bitCast(value)) ^ if (F.width == 1) flip else @as(Bits, @splat(flip)));
+}
+
 // ---- private ----
 
 /// `run` at the comptime width `W`.
@@ -125,13 +134,6 @@ inline fn sumLanes(
         for (terms) |term| sum += signed(F, F.load(stage, laneIndex(term.cell, lane, lane_count)), term.negate);
         F.store(plane, laneIndex(slot, lane, lane_count), sum);
     }
-}
-
-/// `value`, with its sign bit flipped when `negate`: a negation without a branch.
-inline fn signed(comptime F: type, value: F.V, negate: bool) F.V {
-    const Bits = if (F.width == 1) u64 else @Vector(F.width, u64);
-    const flip: u64 = @as(u64, @intFromBool(negate)) << 63;
-    return @bitCast(@as(Bits, @bitCast(value)) ^ if (F.width == 1) flip else @as(Bits, @splat(flip)));
 }
 
 comptime {

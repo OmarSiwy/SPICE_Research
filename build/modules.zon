@@ -118,6 +118,8 @@
         .{ .name = "adjoint_noise", .path = "tests/adjoint_noise.zig", .imports = .{ "core", "exec", "solver" } },
         // The symbolic step's counts under both orderings on the bench's generators and a real block, against a dense elimination.
         .{ .name = "orderings", .path = "tests/orderings.zig", .imports = .{ "core", "solver", "device", "assembly", "techniques", "circuits" } },
+        // The Newton system pulled at the slots devices touch, against plain sums over every slot.
+        .{ .name = "assemble", .path = "tests/assemble.zig", .imports = .{ "core", "exec", "probe", "solver", "assembly", "techniques", "circuits" } },
         // N2 and the solve forms through the spine on the bench's SRAM array: mesh blocks, N2 against direct, lanes, forms against replay.
         .{ .name = "torn", .path = "tests/torn.zig", .imports = .{ "core", "exec", "probe", "plan", "run", "analyses", "circuits" } },
         // The operating point's continuation ladder, MOS limiting and nodesets, against ngspice and closed forms.

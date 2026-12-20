@@ -866,8 +866,8 @@ const report = try run.run(gpa, arena, io, &pool, &ledger, .{
 
 | Table | Owner | Lifetime |
 |---|---|---|
-| `charge_flux_mna.System`: union patterns of `G` and `C`, pull maps per value plane, linear stamps by slot, source rows, per-unknown voltage flags | `src/technique/` | the topology |
-| `charge_flux_mna.Planes`: step-size planes, `offset`, `J`, `C`, `r`, scratch | `src/technique/` | the lane batch |
+| `charge_flux_mna.System`: union patterns of `G` and `C`, pull maps per value plane (the Newton matrix's iteration plane over the slots devices touch only, `kernel.pull.Jacobian`), linear stamps by slot, source rows, per-unknown voltage flags | `src/technique/` | the topology |
+| `charge_flux_mna.Planes`: step-size planes, `offset`, `J`, `C`, `r` (the product's scratch first) | `src/technique/` | the lane batch |
 | `sparse_lu.Symbolic` (order, frozen structure, levels, counts); `direct.Numeric` (each lane's factor, estimates, epoch) | `src/solver/linear/` | the pattern; the lane batch |
 | `newton.State`: verdict, iteration count, limit and limited flag per lane | `src/solver/nonlinear/` | the lane batch |
 | `continuation.Ladder`: each lane's rung, its diagonal, source share and hold (hot), its factor or raise, last good value, saved unknowns and record (cold) | `src/solver/nonlinear/` | the lane batch |

@@ -2267,3 +2267,32 @@ Measured (docs/BENCH.md section 17): factor 3.7 to 3.9x and wall 1.8 to
 inside the replay kernels on the work values themselves, exact for complex
 lanes too, at the cost of a second table through every replay entry and
 the GPU's; not needed by any bench case.
+
+**A1. Assembly by existence: the iteration plane is pulled only at the slots a device touches, and a Newton iteration's assembly is one slot pass and one row pass.**
+Research item 4: a transient Newton iteration made about nine passes over
+pattern-sized planes (a reduce of `G`'s iteration plane over every slot,
+the sum with the step-size plane, a reduce of `C`'s, its weighted scatter,
+the product, a reduce of the currents, a three-plane sum, the charges'
+reduce and sum, the companion's residual), and on the thin post-layout
+ring 88% of the slots are linear-only. Now `kernel.pull.jacobian` writes
+`J = J_step + 0` over every slot and, at the slots in
+`System.jacobian` (ascending, each with its `G` terms and the `C` terms of
+the `C` slot lying there), `(J_step + G terms) + w C terms`; after the
+one product `J_step x`, `kernel.pull.residual` writes the charges and the
+residual row by row. Every sum keeps the operand order of the passes it
+replaces, so the class is exact: `+ 0` gives an untouched slot the bits a
+pull of no terms gave (a negative zero becomes a positive one), and a
+`C` slot no device touches loses only `w * 0`, which moves no bit for a
+finite weight, which every step of positive length has. The reference
+suite (`tests/assemble.zig`) sums every slot and row with plain scalar
+loops over the full pull maps and compares bits at every width and
+worker count, DC and transient, with zeros of both signs and a NaN cell;
+dropping the `+ 0` turns it red. The full `G` iteration pull is built
+only to make the touched one; the planes' two scratch planes are gone
+(the residual plane holds the product first). Measured (docs/BENCH.md
+section 17): assemble 2.08x and wall 1.25x on `tran_postlayout_thin`,
+assemble 1.38 to 1.50x on the transient sweep and the BSIM4 post-layout
+transient, 1.48x on `postlayout_thin_dc`; the small rings move within
+noise. Alternative: fold the product into the slot pass, which would put
+every slot on one worker at one lane (a column product scatters into
+rows), losing the slot pass's chunks across the pool.
