@@ -132,6 +132,46 @@ fn latch(gpa: Allocator) !Circuit {
     return b.finish();
 }
 
+/// One lane, session row 0, at parameter row 0: how a test drives `op.Batch` alone.
+const one_lane: registry.analysis.Lanes = .{ .rows = &.{.from(0)}, .queries = &.{.{ .analysis = 0, .params = 0 }} };
+
+/// What the spine's symbolic step builds for one circuit, built here to
+/// drive `op.Batch` directly.
+const Topology = struct {
+    layout: assembly.Layout,
+    system: technique.System,
+    symbolic: solver.linear.sparse_lu.Symbolic,
+
+    fn init(gpa: Allocator, circuit: *const Circuit) !Topology {
+        var layout: assembly.Layout = try .init(gpa, circuit);
+        errdefer layout.deinit(gpa);
+        var system = try technique.unknowns(gpa, circuit, layout);
+        errdefer system.deinit();
+        const symbolic: solver.linear.sparse_lu.Symbolic = try .init(gpa, system.conductance.pattern, .minimum_degree);
+        return .{ .layout = layout, .system = system, .symbolic = symbolic };
+    }
+
+    fn deinit(topology: *Topology, gpa: Allocator) void {
+        topology.symbolic.deinit(gpa);
+        topology.system.deinit();
+        topology.layout.deinit(gpa);
+    }
+
+    /// A batch's context at the default accuracy, at width 1.
+    fn context(topology: *Topology, circuit: *const Circuit, pool: *exec.Pool, ledger: *probe.Ledger) op.Context(technique) {
+        return .{
+            .circuit = circuit,
+            .layout = topology.layout,
+            .system = &topology.system,
+            .linear = .{ .sparse_lu = &topology.symbolic },
+            .accuracy = .{},
+            .pool = pool,
+            .width = .w1,
+            .site = .{ .io = testing.io, .ledger = ledger, .worker = 0, .query = .from(0) },
+        };
+    }
+};
+
 /// Nodesets holding every output of a chain at `outputs`.
 fn holdEvery(arena: Allocator, outputs: []const f64) ![]const op.Nodeset {
     const nodesets = try arena.alloc(op.Nodeset, outputs.len);
@@ -254,36 +294,24 @@ test "where plain Newton converges the ladder never starts, and the point is pla
         try testing.expectEqual(@as(?continuation.Rung, .plain), record.converged_on);
         try testing.expectEqual(@as(u64, record.iterations.get(.plain)), record.total());
 
-        var layout: assembly.Layout = try .init(gpa, circuit);
-        defer layout.deinit(gpa);
-        var system = try technique.unknowns(gpa, circuit, layout);
-        defer system.deinit();
-        var symbolic: solver.linear.sparse_lu.Symbolic = try .init(gpa, system.conductance.pattern, .minimum_degree);
-        defer symbolic.deinit(gpa);
+        var topology: Topology = try .init(gpa, circuit);
+        defer topology.deinit(gpa);
         var ledger: probe.Ledger = try .init(gpa, 1, 1);
         defer ledger.deinit(gpa);
-        const accuracy: core.Accuracy = .{};
-        const context: op.Context(technique) = .{
-            .circuit = circuit,
-            .layout = layout,
-            .system = &system,
-            .linear = .{ .sparse_lu = &symbolic },
-            .accuracy = accuracy,
-            .pool = &pool,
-            .width = .w1,
-            .site = .{ .io = testing.io, .ledger = &ledger, .worker = 0, .query = .from(0) },
-        };
+        const context = topology.context(circuit, &pool, &ledger);
+        const accuracy = context.accuracy;
+        const layout = topology.layout;
+        const system = &topology.system;
         var batch: op.Batch(technique) = try .init(gpa, context, 1);
         defer batch.deinit(gpa);
-        const one: registry.analysis.Lanes = .{ .rows = &.{.from(0)}, .queries = &.{.{ .analysis = 0, .params = 0 }} };
-        try batch.prepare(gpa, context, one, &.{.{}});
+        try batch.prepare(gpa, context, one_lane, &.{.{}});
         batch.stampStepSize(context);
         const n = circuit.unknown_count;
         var iterations: u16 = 0;
         while (batch.state.running()) : (iterations += 1) {
             try testing.expect(iterations < accuracy.itl1);
             assembly.linearize(.iteration, circuit, layout, &batch.stage, batch.x, &pool, .w1, context.site);
-            technique.assemble(&system, batch.stage, &batch.planes, batch.x[0..n], &pool, .w1, context.site);
+            technique.assemble(system, batch.stage, &batch.planes, batch.x[0..n], &pool, .w1, context.site);
             _ = try solver.linear.direct.factor(context.linear, &batch.numeric, batch.planes.jacobian, accuracy, gpa, &pool, .w1);
             batch.state.fail(batch.numeric.singular());
             for (batch.step, batch.planes.residual) |*entry, residual| entry.* = -residual;
@@ -336,31 +364,45 @@ test "lanes climb the ladder on their own: each lane equals its run alone, and o
     };
 }
 
-test "nodesets change the path and not the point where both converge" {
+test "nodesets are held until the first solve passes, then released to the point the circuit has without them" {
     // Oracle: the closed form of the 50-stage chain (the first 50 stages of
     // `fixtures/ladder.py`'s chain at the same input), within reltol |v| + vntol, with and
-    // without nodesets that hold every fifth output at the wrong value. The holds must
-    // have changed the run: its iterations or its bits differ.
+    // without nodesets that hold every fifth output at a wrong value. While held, each
+    // such node sits at its nodeset within what a 1e10 siemens hold leaves: the current
+    // through it, under 1e-3 A here, over 1e10 S.
     const gpa = testing.allocator;
     var pool: exec.Pool = try .init(gpa, testing.io, 1);
     defer pool.deinit(gpa);
-    var arena: std.heap.ArenaAllocator = .init(gpa);
-    defer arena.deinit();
     const chain = ladder_fixture.chains[2];
     const stages = 50;
     var circuit = try circuits.chain(gpa, .{ .stages = stages, .input_volts = chain.input_volts });
     defer circuit.deinit();
     var nodesets: [stages / 5]op.Nodeset = undefined;
     for (&nodesets, 0..) |*nodeset, index| nodeset.* = .{ .node = .from(first_output + 5 * index), .volts = 0.9 };
-    const points = [_]op.Params{ .{}, .{ .nodesets = &nodesets } };
-    const report = try solve(gpa, arena.allocator(), &pool, &circuit, .{}, &points, null);
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const report = try solve(gpa, arena.allocator(), &pool, &circuit, .{}, &.{ .{}, .{ .nodesets = &nodesets } }, null);
     for (report.statuses, report.continuation, report.results) |status, record, result| {
         try testing.expectEqual(sched.Status.complete, status);
         try testing.expectEqual(@as(?continuation.Rung, .plain), record.converged_on);
         try expectChain(.{}, chain.outputs[0..stages], result.data);
     }
-    const same_bits = std.mem.eql(u8, std.mem.sliceAsBytes(report.results[0].data), std.mem.sliceAsBytes(report.results[1].data));
-    try testing.expect(report.iterations[0] != report.iterations[1] or !same_bits);
+
+    var topology: Topology = try .init(gpa, &circuit);
+    defer topology.deinit(gpa);
+    var ledger: probe.Ledger = try .init(gpa, 1, 1);
+    defer ledger.deinit(gpa);
+    const context = topology.context(&circuit, &pool, &ledger);
+    var batch: op.Batch(technique) = try .init(gpa, context, 1);
+    defer batch.deinit(gpa);
+    try batch.prepare(gpa, context, one_lane, &.{.{ .nodesets = &nodesets }});
+    batch.stampStepSize(context);
+    var iterations: u32 = 0;
+    while (batch.ladder.held[0]) : (iterations += 1) {
+        try testing.expect(iterations < context.accuracy.itl1);
+        try batch.iterate(gpa, context);
+    }
+    for (nodesets) |nodeset| try testing.expectApproxEqAbs(nodeset.volts, batch.x[nodeset.node.index()], 1e-3 / homotopy.hold_siemens);
 }
 
 test "a latch lands in the state its nodesets select" {
@@ -407,35 +449,21 @@ test "holding nodesets writes two entries per nodeset, whatever the circuit's si
     for ([_]u32{ 50, 800 }) |stages| for ([_]u32{ 1, 4, 16, 50 }) |count| {
         var circuit = try circuits.chain(gpa, .{ .stages = stages, .input_volts = 0.9 });
         defer circuit.deinit();
-        var layout: assembly.Layout = try .init(gpa, &circuit);
-        defer layout.deinit(gpa);
-        var system = try technique.unknowns(gpa, &circuit, layout);
-        defer system.deinit();
-        var symbolic: solver.linear.sparse_lu.Symbolic = try .init(gpa, system.conductance.pattern, .minimum_degree);
-        defer symbolic.deinit(gpa);
+        var topology: Topology = try .init(gpa, &circuit);
+        defer topology.deinit(gpa);
         var ledger: probe.Ledger = try .init(gpa, 1, 1);
         defer ledger.deinit(gpa);
-        const context: op.Context(technique) = .{
-            .circuit = &circuit,
-            .layout = layout,
-            .system = &system,
-            .linear = .{ .sparse_lu = &symbolic },
-            .accuracy = .{},
-            .pool = &pool,
-            .width = .w1,
-            .site = .{ .io = testing.io, .ledger = &ledger, .worker = 0, .query = .from(0) },
-        };
+        const context = topology.context(&circuit, &pool, &ledger);
         var batch: op.Batch(technique) = try .init(gpa, context, 1);
         defer batch.deinit(gpa);
         const nodesets = try gpa.alloc(op.Nodeset, count);
         defer gpa.free(nodesets);
         for (nodesets, 0..) |*nodeset, index| nodeset.* = .{ .node = .from(first_output + index), .volts = 0.5 };
-        const one: registry.analysis.Lanes = .{ .rows = &.{.from(0)}, .queries = &.{.{ .analysis = 0, .params = 0 }} };
-        try batch.prepare(gpa, context, one, &.{.{ .nodesets = nodesets }});
+        try batch.prepare(gpa, context, one_lane, &.{.{ .nodesets = nodesets }});
         batch.stampStepSize(context);
         const n = circuit.unknown_count;
-        assembly.linearize(.iteration, &circuit, layout, &batch.stage, batch.x, &pool, .w1, context.site);
-        technique.assemble(&system, batch.stage, &batch.planes, batch.x[0..n], &pool, .w1, context.site);
+        assembly.linearize(.iteration, &circuit, topology.layout, &batch.stage, batch.x, &pool, .w1, context.site);
+        technique.assemble(&topology.system, batch.stage, &batch.planes, batch.x[0..n], &pool, .w1, context.site);
         const jacobian = try gpa.dupe(f64, batch.planes.jacobian);
         defer gpa.free(jacobian);
         const residual = try gpa.dupe(f64, batch.planes.residual);

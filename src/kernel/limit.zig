@@ -343,6 +343,7 @@ test "Limit(sql) limits as ngspice's MOS1 does, forward and reverse, and keeps t
         .{ .x = .{ 0.5, 0.9, 0 }, .previous = .{ 0, 0, 0 } }, // off, small rise: unchanged
         .{ .x = .{ 1, 0.5, 0.2 }, .previous = .{ 1, 1.0, 0.2 } }, // middle, a small fall: unchanged
         .{ .x = .{ 2, 6, 0 }, .previous = .{ 2, 1, 0 } }, // middle, rising past vto + 4
+        .{ .x = .{ 2, 6, 0 }, .previous = .{ 2, 3.8, 0 } }, // middle just under vtox, rising past vto + 4
         .{ .x = .{ 2, -1, 0 }, .previous = .{ 2, 1, 0 } }, // middle, falling past vto - 0.5
         .{ .x = .{ 2, 0.2, 0 }, .previous = .{ 2, 5, 0 } }, // well on, going off below vtox: to vto + 2
         .{ .x = .{ 2, 4.1, 0 }, .previous = .{ 2, 5, 0 } }, // well on, going off above vtox, within the step

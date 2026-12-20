@@ -553,3 +553,149 @@ fn rungOf(phase: Phase) Rung {
         .converged, .failed => unreachable,
     };
 }
+
+// ---- tests ----
+
+const testing = std.testing;
+
+/// Ends `lane`'s current solve as `verdict` after `iterations`, with the
+/// iterate at `marker` in every unknown, and lets the ladder take it.
+fn end(ladder: *Ladder, state: *newton.State, x: []f64, verdict: newton.Verdict, iterations: u16, marker: f64) bool {
+    @memset(x, marker);
+    state.verdicts[0] = verdict;
+    state.iterations[0] = iterations;
+    return ladder.advance(state, x);
+}
+
+test "dynamic gmin stepping follows cktop.c's schedule: growth, shrink, a failed rung's fourth root, the target, the last solve" {
+    // Oracle: `dynamic_gmin` of ngspice 45.2's cktop.c, transcribed by hand into Python
+    // and run on this sequence of rung outcomes (itl2 50, gminfactor 10, gmin 4e-5 so
+    // the target is reached in a few rungs); each printed value typed below. A failed rung
+    // restarts from the unknowns of the last converged one; the first starts from zero.
+    const gpa = testing.allocator;
+    var options: Options = .of(.{ .gmin = 4e-5 });
+    options.srcsteps = 0;
+    var ladder: Ladder = try .init(gpa, 1, 2, options);
+    defer ladder.deinit(gpa);
+    var state: newton.State = try .init(gpa, 1, options.itl1);
+    defer state.deinit(gpa);
+    var x = [_]f64{ 0, 0 };
+    try testing.expect(end(&ladder, &state, &x, .failed, 100, 7));
+    try testing.expectEqualSlices(f64, &.{ 0, 0 }, &x);
+    try testing.expectEqual(@as(f64, 0.001), ladder.diagonal[0]);
+    try testing.expectEqual(options.itl2, state.limits[0]);
+    const Step = struct { verdict: newton.Verdict, iterations: u16, diagonal: f64, factor: f64, x: f64 };
+    const rungs = [_]Step{
+        .{ .verdict = .converged, .iterations = 20, .diagonal = 0.0001, .factor = 10.0, .x = 1 },
+        .{ .verdict = .converged, .iterations = 40, .diagonal = 4e-05, .factor = 2.5, .x = 2 },
+        .{ .verdict = .failed, .iterations = 50, .diagonal = 7.952707287670506e-05, .factor = 1.2574334296829355, .x = 2 },
+        .{ .verdict = .converged, .iterations = 5, .diagonal = 5.6401089662064175e-05, .factor = 1.4100272415516044, .x = 4 },
+        .{ .verdict = .converged, .iterations = 20, .diagonal = 4e-05, .factor = 1.4100272415516042, .x = 5 },
+    };
+    for (rungs, 1..) |rung, marker| {
+        const moved = end(&ladder, &state, &x, rung.verdict, rung.iterations, @floatFromInt(marker));
+        try testing.expectEqual(rung.verdict == .failed, moved);
+        try testing.expectEqual(rung.diagonal, ladder.diagonal[0]);
+        try testing.expectEqual(rung.factor, ladder.step[0]);
+        try testing.expectEqualSlices(f64, &.{ rung.x, rung.x }, &x);
+        try testing.expectEqual(newton.Verdict.active, state.verdicts[0]);
+    }
+    // At the target: the last solve, with no diagonal and itl1 iterations, then the end.
+    try testing.expect(!end(&ladder, &state, &x, .converged, 3, 6));
+    try testing.expectEqual(@as(f64, 0), ladder.diagonal[0]);
+    try testing.expectEqual(options.itl1, state.limits[0]);
+    try testing.expect(!ladder.loading());
+    _ = end(&ladder, &state, &x, .converged, 4, 7);
+    try testing.expectEqual(newton.Verdict.converged, state.verdicts[0]);
+    const record = ladder.records[0];
+    try testing.expectEqual(@as(?Rung, .gmin), record.converged_on);
+    try testing.expectEqual(@as(u32, 100), record.iterations.get(.plain));
+    try testing.expectEqual(@as(u32, 20 + 40 + 50 + 5 + 20 + 3 + 4), record.iterations.get(.gmin));
+}
+
+test "Gillespie's source stepping follows cktop.c's schedule and ends at every source in full" {
+    // Oracle: `gillespie_src` of ngspice 45.2's cktop.c, transcribed by hand into Python
+    // and run on this sequence (itl2 50): the raise grows by 1.5 after an easy solve and
+    // halves after a hard one; a failure divides it by 10 and re-solves the last
+    // converged share from its unknowns; 22 easy solves after the last row reach 1.
+    const gpa = testing.allocator;
+    var options: Options = .of(.{});
+    options.gminsteps = 0;
+    var ladder: Ladder = try .init(gpa, 1, 1, options);
+    defer ladder.deinit(gpa);
+    var state: newton.State = try .init(gpa, 1, options.itl1);
+    defer state.deinit(gpa);
+    var x = [_]f64{0};
+    try testing.expect(end(&ladder, &state, &x, .failed, 100, 9));
+    try testing.expectEqual(@as(f64, 0), ladder.scale[0]);
+    try testing.expectEqual(@as(f64, 0), x[0]);
+    try testing.expect(!end(&ladder, &state, &x, .converged, 2, 1));
+    const Solve = struct { verdict: newton.Verdict, iterations: u16, scale: f64, good: f64, raise: f64, x: f64 };
+    const solves = [_]Solve{
+        .{ .verdict = .converged, .iterations = 5, .scale = 0.002, .good = 0.001, .raise = 0.0015, .x = 2 },
+        .{ .verdict = .converged, .iterations = 40, .scale = 0.0035, .good = 0.002, .raise = 0.00075, .x = 3 },
+        .{ .verdict = .failed, .iterations = 50, .scale = 0.002, .good = 0.002, .raise = 7.500000000000001e-05, .x = 3 },
+        .{ .verdict = .converged, .iterations = 2, .scale = 0.002075, .good = 0.002, .raise = 0.00011250000000000001, .x = 5 },
+    };
+    try testing.expectEqual(@as(f64, 0.001), ladder.scale[0]);
+    for (solves, 2..) |solve, marker| {
+        _ = end(&ladder, &state, &x, solve.verdict, solve.iterations, @floatFromInt(marker));
+        try testing.expectEqual(solve.scale, ladder.scale[0]);
+        try testing.expectEqual(solve.good, ladder.good[0]);
+        try testing.expectEqual(solve.raise, ladder.step[0]);
+        try testing.expectEqual(solve.x, x[0]);
+    }
+    for (0..21) |_| {
+        _ = end(&ladder, &state, &x, .converged, 2, 6);
+        try testing.expectEqual(newton.Verdict.active, state.verdicts[0]);
+    }
+    try testing.expectEqual(@as(f64, 1), ladder.scale[0]);
+    _ = end(&ladder, &state, &x, .converged, 2, 6);
+    try testing.expectEqual(newton.Verdict.converged, state.verdicts[0]);
+    try testing.expectEqual(@as(?Rung, .source), ladder.records[0].converged_on);
+    try testing.expectEqual(@as(u32, 0), ladder.records[0].iterations.get(.gmin));
+}
+
+test "a lane holds its nodesets until it first passes, then plain Newton goes on with what is left of itl1" {
+    // Oracle: ngspice's niiter.c: the nodesets are loaded in INITJCT and INITFIX, the
+    // first passing iterate switches to INITFLOAT with `ipass` forcing one more
+    // iteration, and all of it is one NIiter call bounded by itl1.
+    const gpa = testing.allocator;
+    const options: Options = .of(.{});
+    var ladder: Ladder = try .init(gpa, 2, 1, options);
+    defer ladder.deinit(gpa);
+    var state: newton.State = try .init(gpa, 2, options.itl1);
+    defer state.deinit(gpa);
+    ladder.hold(1);
+    try testing.expect(ladder.loading());
+    var x = [_]f64{ 0.5, 0.5 };
+    state.verdicts[1] = .converged;
+    state.iterations[1] = 30;
+    try testing.expect(!ladder.advance(&state, &x));
+    try testing.expect(!ladder.held[1]);
+    try testing.expect(!ladder.loading());
+    try testing.expectEqual(newton.Verdict.active, state.verdicts[1]);
+    try testing.expectEqual(@as(u16, 70), state.limits[1]);
+    try testing.expectEqual(@as(u16, 0), state.iterations[1]);
+    try testing.expectEqualSlices(f64, &.{ 0.5, 0.5 }, &x);
+    state.verdicts[1] = .converged;
+    state.iterations[1] = 3;
+    _ = ladder.advance(&state, &x);
+    try testing.expectEqual(@as(?Rung, .plain), ladder.records[1].converged_on);
+    try testing.expectEqual(@as(u32, 33), ladder.records[1].iterations.get(.plain));
+    // Lane 0, still active, is untouched.
+    try testing.expectEqual(newton.Verdict.active, state.verdicts[0]);
+    try testing.expectEqual(@as(?Rung, null), ladder.records[0].converged_on);
+}
+
+test "the most iterations a lane can take is finite under every step count" {
+    // Oracle: the rules' own bounds (`Options.iterationsMax`'s comment); plain Newton
+    // alone is `itl1`, and every ladder adds to it.
+    const plain: Options = .of(.{ .gminsteps = 0, .srcsteps = 0 });
+    try testing.expectEqual(@as(u64, 100), plain.iterationsMax());
+    const fixed: Options = .of(.{ .gminsteps = 5, .srcsteps = 0 });
+    try testing.expectEqual(@as(u64, 100 + 6 * 50 + 100), fixed.iterationsMax());
+    const full: Options = .of(.{});
+    try testing.expect(full.iterationsMax() > fixed.iterationsMax());
+    try testing.expect(full.iterationsMax() < std.math.maxInt(u64) / 2);
+}
