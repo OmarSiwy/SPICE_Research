@@ -70,8 +70,6 @@ green and the run red until the row goes.
 
 | Marker | What is missing |
 |---|---|
-| `continuation_ladder` | gmin and source stepping after plain Newton (ngspice `cktop.c`) |
-| `deep_chain_cold_start` | the bench's 200-stage chain from a cold start: MOS limiting or the ladder |
 | `ngspice_grid_policy` | the time-grid policy (truncation-error step control) |
 | `nested_dissection` | registered item 1 |
 | `step_machine` | registered item 2, B5 |
@@ -137,7 +135,7 @@ device; no production model (BSIM4, PSP103); no calibration tool.
 | K10 | A lane's first factor replays on trial when the planes hold the order's own sequence | K2 unchanged: one fresh pivoted factor per lane |
 | R2 | A6 and S4 are contracts beside their solvers, not files of `src/analysis/` | analysis files with stub `run`s and a requirement set that lies |
 | V2 | The bench always builds ReleaseFast with the probe in, from its own instance of the graph | refuse a build without them, as before |
-| V3 | A plan naming a body the spine does not run is refused; `continuation` runs as plain Newton, its first rung | refuse `continuation` too, which refuses every operating point today |
+| V3 | A plan naming a body the spine does not run is refused; `continuation` runs the whole ladder (C1) | refuse `continuation` too, which refuses every operating point |
 | V4 | Set-up and teardown are the regions of their data (`schedule`, `output`) | a region of their own, which the brief's closed list does not have |
 | P3 | The planner's margin is 1.3 | ESpice's 3.3, safer while the fixture is hand-built |
 | B4 | The weakest region scores share times the part above its ceiling, among regions holding a tenth of wall | the largest region |
@@ -154,7 +152,7 @@ before and after):
 | `prelayout_single_small` (27 unknowns) | 0.036 ms | symbolic 33%, factor 27%, evaluate 8%, assemble 8% | 4.2% (the probe's clock reads) | `symbolic`: no ceiling, measure its rate (research: evaluate) |
 | `prelayout_single_large` (10,003) | 11.5 ms | symbolic 31%, factor 25%, evaluate 16%, assemble 13% | 0.0% | `symbolic`: no ceiling, measure its rate (research: evaluate) |
 | `prelayout_sweep` (27 x 64 lanes) | 0.71 ms | factor 42%, assemble 28%, solve 15% | 0.9% | `factor`, 23x the rate: fix the code (research: evaluate, argued) |
-| `cold_op_deep_chain` (204) | 0.11 ms | symbolic 47%, factor 19% | 2.1% | none: its lane fails at the third iterate (known gap `deep_chain_cold_start`) |
+| `cold_op_deep_chain` (204) | 3.7 ms | assemble 24%, evaluate 24%, factor 21%, solve 14%, converge 12% | 2.3% | `assemble`: no ceiling, measure its rate (research: converge); 298 iterations, 100 plain and 198 on gmin stepping (docs/BENCH.md section 10) |
 | `postlayout_thin_dc` (73,339) | 77 ms | factor 51%, symbolic 24%, solve 10% | 0.0% | `factor`, 50x the rate: the per-column walk, not arithmetic, at 3 pairs per unknown (research: stamp_linear, which the two value planes removed) |
 | `postlayout_thick_dc` (73,731) | 1.38 s | factor 86%, symbolic 9% | 0.0% | `factor`, 2.7x the laptop's rate: matches the research |
 | `ensemble_op` (27 x 1,024 lanes) | 14.5 ms | factor 45%, solve 21%, assemble 13%, evaluate 11% | 0.2% | `factor`, 31x the rate: fix the code (research: solve) |
@@ -218,8 +216,9 @@ probe.Region`, `evidence: []const u8` and `status: registry.case.Status`
 
 ## 9. Requests left open
 
-11, 13, 15, 18, 19, 21, 22 and 23 of docs/REQUESTS.md: a card's
+11, 13, 18, 19, 21, 22, 23, 25 and 26 of docs/REQUESTS.md: a card's
 `oracle_passed`; the device codes R3 and R7 and the unit of an internal
-unknown; the deep chain's cold start; a calibration run; B4 on a shared
+unknown; a calibration run; B4 on a shared
 factor; R5, a transposed solve; stateful devices and P4's per-device
-inputs; a gap case naming its known-gap marker.
+inputs; a gap case naming its known-gap marker; SQL's two limit entries
+in the PTX check; a lane-masked limit seed.

@@ -98,18 +98,13 @@ test "operating points of BSIM4 and PSP103 circuits match ngspice" {
     // Oracles, per circuit (`fixtures/models.zon`): ngspice 45.2 loading the
     // same `.va` through OSDI, and for BSIM4 also ngspice's own C BSIM4 on the
     // deck's original card. Tolerances are the fixture's, from ngspice's
-    // reltol 1e-10 and vntol 1e-13. The circuits of `circuits.gaps` are the
-    // checks of known-gap rows instead.
+    // reltol 1e-10 and vntol 1e-13. The rung of the continuation ladder each
+    // converges on is the one ngspice's log shows: plain Newton for all but
+    // `psp103_chain` and `psp103_pair`, which take dynamic gmin stepping.
     const gpa = testing.allocator;
     var pool: exec.Pool = try .init(gpa, testing.io, 1);
     defer pool.deinit(gpa);
-    for (circuits.gaps) |name| _ = circuits.exampleNamed(name, "osdi");
-    for (circuits.fixture.circuits) |example| {
-        const gap = for (circuits.gaps) |name| {
-            if (std.mem.eql(u8, name, example.name)) break true;
-        } else false;
-        if (!gap) try circuits.expectOperatingPoint(gpa, &pool, example);
-    }
+    for (circuits.fixture.circuits) |example| try circuits.expectOperatingPoint(gpa, &pool, example);
 }
 
 test "a chain whose transistors share two cards matches the chain with a card per transistor" {

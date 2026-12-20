@@ -10,12 +10,12 @@
 //! - `pub const cards`: the cards the fixture names.
 //! - `pub const Example = struct`: one circuit of the fixture.
 //! - `pub const fixture`: `models.zon`.
-//! - `pub const gaps`: the circuits whose operating point is a known gap.
 //! - `pub const tight: core.Accuracy`: the core's accuracy in the comparison.
 //! - `pub fn exampleNamed(name: []const u8, oracle: []const u8) Example`
 //! - `pub fn expectOperatingPoint(gpa: Allocator, pool: *exec.Pool, example: Example) anyerror!void`
 //! - `pub fn build(gpa: Allocator, example: Example) !Circuit`
 //! - `pub fn operatingPoint(gpa: Allocator, arena: Allocator, circuit: *const Circuit, accuracy: core.Accuracy, pool: *exec.Pool) !core.Result`
+//! - `pub fn operatingPointOn(gpa: Allocator, arena: Allocator, circuit: *const Circuit, accuracy: core.Accuracy, pool: *exec.Pool, rung: *continuation.Rung) !core.Result`
 //! - `pub fn voltageOf(result: core.Result, name: []const u8) f64`
 
 const std = @import("std");
@@ -27,6 +27,7 @@ const probe = @import("probe");
 const device = @import("device");
 const plan = @import("plan");
 const run = @import("run");
+const continuation = @import("solver").nonlinear.continuation;
 const Circuit = core.circuit.Circuit;
 const Builder = core.circuit.Builder;
 const ground = core.circuit.ground;
@@ -56,6 +57,9 @@ pub const Example = struct {
     deck_sha256: []const u8,
     relative: f64,
     absolute: f64,
+    /// The rung of the continuation ladder ngspice's log shows it converged
+    /// on: `plain`, `gmin` or `source` (cktop.c's stepping notes).
+    rung: []const u8,
     supplies: []const struct { plus: []const u8, minus: []const u8, volts: f64 },
     resistors: []const struct { a: []const u8, b: []const u8, ohms: f64 },
     devices: []const struct { card: []const u8, terminals: []const []const u8, geometry: []const device.Parameter, mfactor: f64 },
@@ -69,11 +73,6 @@ pub const fixture: struct {
     sources: []const struct { path: []const u8, sha256: []const u8 },
     circuits: []const Example,
 } = @import("../models.zon");
-
-/// The circuits whose operating point the core does not reach yet: plain
-/// Newton from zero fails where ngspice takes dynamic gmin stepping. Each is
-/// the check of a row of `tests/known_gaps.zig`.
-pub const gaps = [_][]const u8{ "psp103_chain", "psp103_pair" };
 
 /// The core's accuracy in the comparison: an acceptance test that sees an
 /// error of a few picovolts, tighter than the oracle's own, so the
@@ -121,15 +120,21 @@ pub fn exampleNamed(name: []const u8, oracle: []const u8) Example {
 }
 
 /// Fails unless the core's operating point of `example`, at `tight`, is
-/// ngspice's within the example's tolerance at every node it lists:
+/// ngspice's within the example's tolerance at every node it lists, and
+/// the core's continuation ladder converged on the rung ngspice's did:
 /// `error.LaneFailed` when the core reaches no operating point.
 pub fn expectOperatingPoint(gpa: Allocator, pool: *exec.Pool, example: Example) anyerror!void {
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
     var circuit = try build(gpa, example);
     defer circuit.deinit();
-    const result = operatingPoint(gpa, arena.allocator(), &circuit, tight, pool) catch |failure| {
+    var rung: continuation.Rung = undefined;
+    const result = operatingPointOn(gpa, arena.allocator(), &circuit, tight, pool, &rung) catch |failure| {
         std.debug.print("{s} ({s}): no operating point\n", .{ example.name, example.oracle });
+        return failure;
+    };
+    testing.expectEqualStrings(example.rung, @tagName(rung)) catch |failure| {
+        std.debug.print("{s} ({s}): converged on another rung than ngspice\n", .{ example.name, example.oracle });
         return failure;
     };
     for (example.expected) |node| {
@@ -179,6 +184,12 @@ pub fn build(gpa: Allocator, example: Example) !Circuit {
 /// returns its result, which lives in `arena`: `error.LaneFailed` when the
 /// spine reaches none.
 pub fn operatingPoint(gpa: Allocator, arena: Allocator, circuit: *const Circuit, accuracy: core.Accuracy, pool: *exec.Pool) !core.Result {
+    var rung: continuation.Rung = undefined;
+    return operatingPointOn(gpa, arena, circuit, accuracy, pool, &rung);
+}
+
+/// `operatingPoint`, and the rung of the continuation ladder it converged on, in `rung`.
+pub fn operatingPointOn(gpa: Allocator, arena: Allocator, circuit: *const Circuit, accuracy: core.Accuracy, pool: *exec.Pool, rung: *continuation.Rung) !core.Result {
     var ledger: probe.Ledger = try .init(gpa, pool.workerCount(), 1);
     defer ledger.deinit(gpa);
     const report = try run.run(gpa, arena, testing.io, pool, &ledger, .{
@@ -190,6 +201,7 @@ pub fn operatingPoint(gpa: Allocator, arena: Allocator, circuit: *const Circuit,
     });
     try testing.expectEqual(@as(?run.Refusal, null), report.refusals[0]);
     if (report.statuses[0] != .complete) return error.LaneFailed;
+    rung.* = report.continuation[0].converged_on.?;
     return report.results[0];
 }
 

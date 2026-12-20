@@ -141,7 +141,7 @@ def deck(name, circuit, oracle, osdi):
 
 
 def run(ngspice, text):
-    """ngspice's node voltages for the deck `text`, by lower-case name."""
+    """ngspice's node voltages for the deck `text`, by lower-case name, and its log."""
     with tempfile.NamedTemporaryFile("w", suffix=".sp", delete=False) as handle:
         handle.write(text)
         path = handle.name
@@ -150,7 +150,7 @@ def run(ngspice, text):
     values = dict(re.findall(r"^\s*v?\(?([a-z0-9_]+)\)?\s*=\s*([-+0-9.e]+)\s*$", out.stdout, re.M | re.I))
     if not values or "error" in out.stdout.lower() + out.stderr.lower():
         raise SystemExit(f"ngspice failed:\n{out.stdout}\n{out.stderr}")
-    return {k.lower(): float(v) for k, v in values.items()}, out.stdout
+    return {k.lower(): float(v) for k, v in values.items()}, out.stdout + out.stderr
 
 
 def sha(path):
@@ -169,7 +169,14 @@ def osdi_libraries(vera, zig, work):
     return paths
 
 
-def zon_circuit(name, oracle, circuit, values, deck_path):
+def rung(log):
+    """The rung of cktop.c's ladder ngspice's `log` shows it converged on."""
+    if "source stepping" in log.lower():
+        return "source"
+    return "gmin" if "gmin stepping" in log.lower() else "plain"
+
+
+def zon_circuit(name, oracle, circuit, values, deck_path, ladder):
     relative, absolute = OSDI_TOLERANCE if oracle == "osdi" else BUILTIN_TOLERANCE
     lines = [
         "        .{",
@@ -179,6 +186,7 @@ def zon_circuit(name, oracle, circuit, values, deck_path):
         f'            .deck_sha256 = "{sha(deck_path)}",',
         f"            .relative = {relative!r},",
         f"            .absolute = {absolute!r},",
+        f'            .rung = "{ladder}",',
         "            .supplies = .{",
     ]
     lines += [f'                .{{ .plus = "{p}", .minus = "{m}", .volts = {v!r} }},' for p, m, v in circuit["supplies"]]
@@ -214,8 +222,8 @@ def main():
                 with open(deck_path, "w") as handle:
                     handle.write(text)
                 runnable = text.replace("pre_osdi ", "pre_osdi " + work + "/")
-                values, _ = run(ngspice, runnable)
-                body += zon_circuit(name, oracle, circuit, values, deck_path)
+                values, log = run(ngspice, runnable)
+                body += zon_circuit(name, oracle, circuit, values, deck_path, rung(log))
     header = [
         f"// Written by {HERE}/generate.py; do not edit. The operating points of",
         "// tests/models.zig, by ngspice, with the decks beside this file.",

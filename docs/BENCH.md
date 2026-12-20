@@ -34,11 +34,11 @@ the stage's own unit, so `ns/item` is the stage's cost per unit of work.
 | `stamp_linear` | `op.Batch.start`: the step-size planes (constant batches pulled, linear elements stamped by slot, source values); once per lane batch | slots and rows written, times lanes |
 | `transfer` | host to device and back | bytes (no case runs on a card: never opened) |
 | `launch_sync` | kernel launches and their syncs | launches (never opened) |
-| `evaluate` | `assembly.linearize`: one region per device batch, the junction limiting (`Limit`, `Shift`) inside it (request 14, DECISIONS L3) | instances times lanes |
-| `assemble` | the technique's `assemble`: the iteration plane pulled, `J = G_step + G`, the residual `G_step x + offset + f` (one matrix-vector product) | slots and rows, times lanes |
+| `evaluate` | `assembly.linearize`: one region per device batch, the device limiting (`Limit`, `Shift`: EM1's junctions, SQL's gate and drain) inside it (request 14, DECISIONS L3, C6) | instances times lanes |
+| `assemble` | the technique's `assemble`: the iteration plane pulled, `J = G_step + G`, the residual `G_step x + offset + f` (one matrix-vector product); then, while some lane is on a rung of the ladder or holds nodesets, `homotopy.load` (a second call) | slots and rows, times lanes; for the load, the entries it wrote |
 | `factor` | `direct.factor` (each lane's first, pivoted factor, then replays; or dense LU, pinned) and the singular flags | multiply-add pairs done, every lane's |
 | `solve` | the right-hand side `-r` and `direct.solve` | right-hand sides |
-| `converge` | `assembly.limitedLanes` (the lanes a limit hook moved) and `newton.accept`: the acceptance test and the update | lanes tested |
+| `converge` | `assembly.limitedLanes` (the lanes a limit hook moved), `newton.accept` (the acceptance test and the update) and the continuation ladder's step (each lane whose solve ended takes its next rung) | lanes still iterating, per iteration: over a run, the ladder records' iterations |
 | `step_control` | truncation error and step choice | steps (no transient: never opened) |
 | `events` | event location, restarts, digital engines | events (never opened) |
 | `commit_snapshot` | device state commit and restore | bytes (never opened) |
@@ -63,7 +63,7 @@ unknowns, the smallest real design of brief 2.5, each a few seconds a run.
 | `prelayout_single_small` | Pre-layout, single circuit | ring of 25 inverters (`ring`) | 27 | evaluate | runnable |
 | `prelayout_single_large` | Pre-layout, single circuit | ring of 10,001 inverters (`ring`), the research's 10k transistors | 10,003 | evaluate | runnable |
 | `prelayout_sweep` | Pre-layout sweeps | the small ring at 64 supply values, one lane batch | 27 x 64 lanes | evaluate (argued) | runnable |
-| `cold_op_deep_chain` | Cold operating point | chain of 200 inverters, input at mid-rail (`chain`) | 204 | converge | runnable; fails (section 4.4) |
+| `cold_op_deep_chain` | Cold operating point | chain of 200 inverters, input at mid-rail (`chain`) | 204 | converge | runnable; converges on gmin stepping (section 4.4) |
 | `postlayout_thin_dc` | Post-layout, single run | ring of 6,667 inverters, every wire an RC ladder of 10 segments (`ring`, `ladder`) | 73,339 | stamp_linear | runnable |
 | `postlayout_thick_dc` | Post-layout, single run | 64 x 192 SRAM-like array on an RC supply mesh, RC bit and word lines, coupled bit-line pairs (`sram`, `mesh`) | 73,731 | factor | runnable |
 | `ensemble_op` | Ensemble moments | the small ring at 1,024 supply draws (golden-ratio sequence, 5% either side) | 27 x 1,024 lanes | solve | runnable |
@@ -83,11 +83,11 @@ graph that exists: the operating point its transient, steady state or
 noise analysis would start from. Its regions are printed, labelled as that
 operating point's, and no weakest region is named for it.
 
-The deep chain is the only case that uses `chain`: a chain of more than
-eleven stages does not survive Newton's second iterate (section 4.4), so
-the pre-layout and thin post-layout cases use rings, whose closed loop
-keeps the iterate's Jacobian well conditioned. Both kinds were in the
-research's thin decks ("chain, ring").
+The deep chain is the only case that uses `chain`. The pre-layout and thin
+post-layout cases use rings, whose closed loop keeps the iterate's Jacobian
+well conditioned; when they were chosen a chain of more than eleven stages
+did not survive Newton's second iterate (section 4.4). Both kinds were in
+the research's thin decks ("chain, ring").
 
 ## 3. Reading the report
 
@@ -181,20 +181,24 @@ on the 11-stage ring, 2.6 us over 70 calls on the slow-supply ring), and
 no stage of the spine owns it. The `accounting` note no longer fires on a
 runnable case (section 9).
 
-### 4.4 The cold operating point of a deep chain fails
+### 4.4 The cold operating point of a deep chain climbs the ladder
 
 Newton from zero puts every stage of the 200-stage chain into saturation at
 its first step, and the Jacobian at that iterate is a lower bidiagonal with
-gain 15 per stage (condition number 2.3e17 at 12 stages, worked in numpy
-from the same model). Under dense LU its partial-pivoting pivots fell as
-15^-k and the second iterate was called singular. Under sparse LU it
-factors: the supply's grounded branch is ordered first, so the supply's row,
-which every stage touches, never gathers the chain's gain as fill (it did,
-to a last pivot of 2.4e-235, before DECISIONS K5). The step it gives, on a
-condition near 15^200, carries the third iterate's devices to infinite
-values, and the lane fails after two iterations. MOS limiting (ngspice's
-`fetlim`, `limvds`) or the continuation ladder would carry it: the known
-gap `deep_chain_cold_start` (docs/TESTING.md) and request 15.
+gain 15 per stage. Before MOS limiting and the continuation ladder the
+second iterate was called singular under dense LU, and under sparse LU the
+step it gave carried the third iterate's devices to infinite values.
+
+With SQL's `limit` (ngspice's `DEVfetlim` and `DEVlimvds`; DECISIONS C6)
+plain Newton settles chains of up to about 140 stages, in about 0.7
+iterations per stage (33 at 50, 85 at 120, 99 at 138): each iteration
+carries the solution a stage and a half down the chain. The 200-stage chain
+runs out of plain Newton's 100 iterations and converges on gmin stepping
+(198 more, ngspice's dynamic schedule; DECISIONS C1) at the closed form of
+`tests/fixtures/ladder.py` (section 10). Source stepping alone does not
+carry it (960 iterations, then failed). ngspice 45.2 with MOS level 1
+settles the same chain in 8 iterations: its INITJCT starts every MOSFET at
+`vgs = vto`, which this core does not do (DECISIONS L8).
 
 ### 4.5 Device evaluation is cheap here
 
@@ -452,3 +456,43 @@ Two changes moved time. The lane batches' first factors replay on trial
 Everything else is inside the host's noise. The thick case's factor is
 2.7 times the laptop's rate and binds as the research says; the large
 ring's weakest region is still `symbolic` (30% of 12 ms).
+
+## 10. The deep chain on the ladder
+
+Same host as section 7, `zig build bench -Dprobe -Dcase=cold_op_deep_chain`
+at the commit that closed the known gaps `continuation_ladder` and
+`deep_chain_cold_start`. The whole bench ran in the same session with every
+runnable case complete; the rings now take 5 Newton iterations where they
+took 6 (MOS limiting), and `ensemble_op` 12.9 ms of wall where it took 14.5.
+
+```
+cold_op_deep_chain  (Cold operating point; stages=200)
+  runnable; queries 1, failed 0, Newton iterations at most 298; unknowns 204; linear sparse_lu (the features do not admit the alternative), width w4, workers 2
+  wall 3.745 ms, median of 5, spread 4.7% (3.690 to 3.865 ms)
+  region            share     calls          items      ns/item    median ms  spread   rate ns/item  distance  estimate ms  actual/est
+  assemble          23.9%       494         379474        2.362       0.8965    5.7%              -         -            -           -
+  evaluate          23.9%       597         119400        7.500       0.8955   17.5%              -         -            -           -
+  factor            21.3%       298              0            -       0.7989    3.2%          0.400         -       0.0000           -
+  solve             14.3%       298            298     1791.987       0.5340    7.8%              -   150.77x       0.0035      150.77
+  converge          12.3%       298            298     1551.201       0.4623    7.4%              -         -            -           -
+  symbolic           1.4%         1            805       67.278       0.0542   13.9%              -         -            -           -
+  output             0.2%         2           3264        2.866       0.0094    4.2%              -         -            -           -
+  schedule           0.2%         2              2     3075.000       0.0062   72.9%              -         -            -           -
+  stamp_linear       0.1%         1           1209        2.425       0.0029   63.6%              -         -            -           -
+  plan               0.0%         1              1      338.000       0.0003   69.8%              -         -            -           -
+  unattributed       2.3%                                             0.0845
+  weakest   assemble: 23.9% of wall, no ceiling to compare against: measure its rate | expected converge: differs
+```
+
+How to read it: 298 Newton iterations, 100 of plain Newton and 198 on gmin
+stepping's rungs. `assemble` has 494 calls: the technique's assembly every
+iteration and the homotopy load (the diagonal gmin) on the 196 that ran a
+rung. `converge` counts the lanes' iterations (298) and holds the
+acceptance test and the ladder's step; at 1.5 us per iteration it is 12%
+of wall. `factor` counts no pairs: the chain's Jacobian is triangular under
+its order, so the replay has no update to do. No region has a measured
+ceiling but `factor` and `solve`; the research expected `converge` to bind,
+and here the cost is spread over assemble, evaluate and factor, each a
+quarter of wall, because the ladder costs iterations, not per-iteration
+work.
+

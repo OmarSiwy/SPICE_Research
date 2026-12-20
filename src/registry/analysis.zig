@@ -15,6 +15,7 @@
 const std = @import("std");
 const assert = std.debug.assert;
 const core = @import("core");
+const solver = @import("solver");
 const conform = @import("conform.zig");
 
 /// The queries one row of an analysis needs run first, as its `depends`
@@ -63,6 +64,10 @@ pub const Outcome = struct {
     converged: []bool,
     /// Iterations row `r` ran.
     iterations: []u16,
+    /// How row `r`'s operating point was reached: the rung of the
+    /// continuation ladder it converged on and the Newton iterations each
+    /// rung took.
+    continuation: []solver.nonlinear.continuation.Record,
 };
 
 /// The declarations every analysis file has. Every function's type is fixed
