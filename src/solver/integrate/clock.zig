@@ -1,0 +1,349 @@
+//! Each lane's place on its own time grid, and the incumbent's step
+//! control over it: per lane the last accepted time, the step being
+//! attempted, the order, the steps taken before, the breakpoints still
+//! ahead and whether the lane runs, as one array per field. `propose`
+//! turns each running lane's proposed step into an attempt (clipped onto
+//! the next breakpoint, `events.breakpoints.clip`) and writes the attempt's
+//! companion weights; `settle` takes each attempt's outcome (Newton's
+//! verdict and the truncation bounds of `policy.bounds`) and applies
+//! ngspice's rules (`policy.judge`, `afterFailure`, `afterLanding`,
+//! `floor`), or, on a fixed grid, accepts every converged step. Lanes are
+//! independent: a lane's grid depends on its own values only.
+//! Cites: ngspice `dctran.c` (the order, the first step, landing on a
+//! breakpoint, the cut after a Newton failure) through the `spice-engine`
+//! skill's NUMERICS.md; build brief 4.7; ESpice `development`
+//! `src/analysis/tran/Sim.zig` (`end`) at a5364cd (docs/PROVENANCE.md).
+//!
+//! Contents:
+//! - `pub const Status = enum(u8)`: where a lane stands.
+//! - `pub const Grid = enum(u8)`: ngspice's grid, or fixed steps.
+//! - `pub const Lane = struct`: what a lane's run is asked for.
+//! - `pub const Weights = struct`: the companion weights of every lane's attempt, one column each.
+//! - `pub const Outcome = struct`: what one attempt of a lane ended with.
+//! - `pub const Result = enum(u8)`: what `settle` did with a lane's attempt.
+//! - `pub const Clock = struct`: the grids of a lane batch.
+//!     - `pub fn init(gpa: Allocator, lanes: []const Lane, breakpoints: []const f64, starts: []const u32) Allocator.Error!Clock`
+//!     - `pub fn deinit(clock: *Clock, gpa: Allocator) void`
+//!     - `pub fn running(clock: Clock) bool`
+//!     - `pub fn propose(clock: *Clock, weights: Weights) void`
+//!     - `pub fn settle(clock: *Clock, outcomes: []const Outcome, results: []Result) void`
+
+const std = @import("std");
+const assert = std.debug.assert;
+const Allocator = std.mem.Allocator;
+const events = @import("events");
+const coefficients = @import("coefficients.zig");
+const policy = @import("policy.zig");
+
+/// Where one lane stands.
+pub const Status = enum(u8) {
+    /// It has an attempt to take.
+    running,
+    /// It reached its end.
+    done,
+    /// Its step fell under the shortest step ("timestep too small").
+    failed,
+};
+
+/// The grid a lane steps on.
+pub const Grid = enum(u8) {
+    /// ngspice's: the truncation bound chooses the step and the order.
+    ngspice,
+    /// Steps of the print step, every converged one accepted, the method's
+    /// order from the start (Gear-2 opens with backward Euler): the grid of
+    /// the research collection's hand-worked runs and of order tests.
+    fixed,
+};
+
+/// What one lane's run is asked for.
+pub const Lane = struct {
+    end: f64,
+    /// ngspice's print step: it sizes the first step, and is the step of a fixed grid.
+    print_step: f64,
+    grid: policy.Grid,
+    kind: Grid,
+    /// The method: the trapezoid or Gear-2, or backward Euler on a fixed grid.
+    method: coefficients.Method,
+};
+
+/// The companion weights of every lane's attempt (`coefficients.Weights`),
+/// one column each, one entry per lane. A lane that does not run keeps
+/// the weights of its last attempt.
+pub const Weights = struct {
+    current: []f64,
+    previous: []f64,
+    before: []f64,
+    slope: []f64,
+};
+
+/// What one lane's attempt ended with.
+pub const Outcome = struct {
+    converged: bool,
+    /// The truncation bound at the attempt's order (`policy.bounds`).
+    bound: f64,
+    /// At order 1, the bound at order 2; unread otherwise.
+    promoted: f64,
+};
+
+/// What `settle` did with a lane's attempt.
+pub const Result = enum(u8) {
+    /// The lane did not run.
+    idle,
+    /// The attempt stands: its end is the lane's new accepted point.
+    accepted,
+    /// The attempt is taken again from the last accepted point.
+    rejected,
+};
+
+/// The grids of a lane batch, one entry per lane in every column.
+/// Invariant: a running lane's `time + step` lies at or before its end.
+pub const Clock = struct {
+    lanes: []const Lane,
+    status: []Status,
+    /// The last accepted time, in seconds.
+    time: []f64,
+    /// The step being attempted.
+    step: []f64,
+    /// Where the attempt ends: `time + step`, or the breakpoint itself
+    /// when it lands on one, so a breakpoint is reached bit for bit.
+    target: []f64,
+    /// The step the next attempt starts from, before any clip.
+    proposed: []f64,
+    /// The step proposed before the attempt was clipped onto a breakpoint.
+    saved: []f64,
+    /// Whether the attempt ends on a breakpoint.
+    lands: []bool,
+    /// The order the attempt integrates at: 1 is backward Euler.
+    order: []u8,
+    /// The last two accepted steps, newest first (ngspice's `CKTdeltaOld`).
+    taken: [2][]f64,
+    /// Accepted steps; 0 before the first.
+    accepted: []u32,
+    /// Rejected attempts.
+    rejected: []u32,
+    /// Lane `l`'s breakpoints are `breakpoints[starts[l] .. starts[l + 1]]`, its end last.
+    breakpoints: []const f64,
+    starts: []const u32,
+    /// One allocation for every column of floats above.
+    memory: []f64,
+
+    /// Starts every lane at t = 0 on its first step (`policy.firstStep`, or
+    /// the print step on a fixed grid). `breakpoints` and `starts` are the
+    /// caller's and must outlive the clock. Caller owns the clock and frees
+    /// it with `deinit`. Asserts each lane's list ascending and ending at its end.
+    pub fn init(gpa: Allocator, lanes: []const Lane, breakpoints: []const f64, starts: []const u32) Allocator.Error!Clock {
+        const count = lanes.len;
+        assert(count >= 1);
+        assert(starts.len == count + 1);
+        const memory = try gpa.alloc(f64, 7 * count);
+        errdefer gpa.free(memory);
+        const status = try gpa.alloc(Status, count);
+        errdefer gpa.free(status);
+        const flags = try gpa.alloc(bool, count);
+        errdefer gpa.free(flags);
+        const order = try gpa.alloc(u8, count);
+        errdefer gpa.free(order);
+        const counts = try gpa.alloc(u32, 2 * count);
+        var clock: Clock = .{
+            .lanes = lanes,
+            .status = status,
+            .time = memory[0..count],
+            .step = memory[count..][0..count],
+            .proposed = memory[2 * count ..][0..count],
+            .saved = memory[3 * count ..][0..count],
+            .taken = .{ memory[4 * count ..][0..count], memory[5 * count ..][0..count] },
+            .target = memory[6 * count ..][0..count],
+            .lands = flags,
+            .order = order,
+            .accepted = counts[0..count],
+            .rejected = counts[count..],
+            .breakpoints = breakpoints,
+            .starts = starts,
+            .memory = memory,
+        };
+        @memset(status, .running);
+        @memset(clock.time, 0);
+        @memset(clock.accepted, 0);
+        @memset(clock.rejected, 0);
+        for (lanes, 0..) |lane, index| {
+            const own = breakpoints[starts[index]..starts[index + 1]];
+            assert(own.len >= 1);
+            assert(own[own.len - 1] == lane.end);
+            const first = switch (lane.kind) {
+                .ngspice => policy.firstStep(lane.print_step, lane.end, lane.grid, own[0]),
+                .fixed => lane.print_step,
+            };
+            clock.proposed[index] = first;
+            clock.saved[index] = first;
+            if (lane.kind == .ngspice) assert(lane.method.order() == 2);
+            clock.order[index] = if (lane.kind == .fixed and lane.method != .gear2) lane.method.order() else 1;
+            // ngspice starts the history of steps at the longest step.
+            for (clock.taken) |column| column[index] = lane.grid.step_max;
+        }
+        return clock;
+    }
+
+    /// Frees every column.
+    pub fn deinit(clock: *Clock, gpa: Allocator) void {
+        assert(clock.memory.len == 7 * clock.status.len);
+        gpa.free(clock.memory);
+        gpa.free(clock.status);
+        gpa.free(clock.lands);
+        gpa.free(clock.order);
+        gpa.free(clock.accepted.ptr[0 .. 2 * clock.status.len]);
+        clock.* = undefined;
+    }
+
+    /// Whether some lane still runs.
+    pub fn running(clock: Clock) bool {
+        return std.mem.findScalar(Status, clock.status, .running) != null;
+    }
+
+    /// Makes each running lane's attempt from its proposed step: at most
+    /// its longest step, clipped onto the next breakpoint (merged within
+    /// the grid's `merge`, its end included), and writes the attempt's
+    /// weights: backward Euler at order 1, else the lane's method, from
+    /// the attempt's step and the last step taken. Asserts that every
+    /// running lane is short of its end.
+    pub fn propose(clock: *Clock, weights: Weights) void {
+        for (clock.lanes, 0..) |lane, index| {
+            if (clock.status[index] != .running) continue;
+            const now = clock.time[index];
+            assert(now < lane.end);
+            const own = clock.breakpoints[clock.starts[index]..clock.starts[index + 1]];
+            const clipped = events.breakpoints.clip(now, clock.proposed[index], lane.grid.step_max, own, lane.grid.merge);
+            clock.step[index] = clipped.step;
+            clock.lands[index] = clipped.lands;
+            clock.target[index] = if (clipped.lands) breakpointAfter(own, now, lane.grid.merge) else now + clipped.step;
+            clock.saved[index] = clock.proposed[index];
+            const method: coefficients.Method = if (clock.order[index] == 1) .backward_euler else lane.method;
+            const w = coefficients.weights(method, clipped.step, clock.taken[0][index]);
+            weights.current[index] = w.current;
+            weights.previous[index] = w.previous;
+            weights.before[index] = w.before;
+            weights.slope[index] = w.slope;
+            assert(now + clipped.step <= lane.end + lane.grid.merge);
+        }
+    }
+
+    /// Takes each running lane's outcome: an accepted attempt moves the
+    /// lane's time, counts, steps taken and order, a rejected one only its
+    /// next proposal (`policy`'s rules on ngspice's grid; on a fixed grid
+    /// every converged attempt stands). A lane whose proposal falls under
+    /// its grid's shortest step twice fails; one that reaches its end is
+    /// done. Writes what it did with each lane into `results`.
+    /// Asserts one outcome and one result per lane.
+    pub fn settle(clock: *Clock, outcomes: []const Outcome, results: []Result) void {
+        assert(outcomes.len == clock.lanes.len);
+        assert(results.len == clock.lanes.len);
+        for (clock.lanes, outcomes, results, 0..) |lane, outcome, *result, index| {
+            result.* = .idle;
+            if (clock.status[index] != .running) continue;
+            const step = clock.step[index];
+            const first = clock.accepted[index] == 0;
+            const verdict: policy.Verdict = switch (lane.kind) {
+                .ngspice => if (outcome.converged) policy.judge(clock.order[index], step, outcome.bound, outcome.promoted, first) else policy.afterFailure(step),
+                .fixed => if (outcome.converged) .{ .accept = true, .next = lane.print_step, .order = lane.method.order() } else policy.afterFailure(step),
+            };
+            result.* = if (verdict.accept) .accepted else .rejected;
+            if (!verdict.accept) {
+                clock.rejected[index] += 1;
+                clock.order[index] = verdict.order;
+                const next = policy.floor(verdict.next, step, lane.grid) orelse {
+                    clock.status[index] = .failed;
+                    continue;
+                };
+                clock.proposed[index] = next;
+                continue;
+            }
+            clock.time[index] = clock.target[index];
+            clock.accepted[index] += 1;
+            clock.taken[1][index] = clock.taken[0][index];
+            clock.taken[0][index] = step;
+            clock.order[index] = verdict.order;
+            var next = @min(verdict.next, lane.grid.step_max);
+            if (clock.lands[index] and lane.kind == .ngspice) {
+                const own = clock.breakpoints[clock.starts[index]..clock.starts[index + 1]];
+                clock.order[index] = 1;
+                const gap = if (clock.time[index] < lane.end) breakpointAfter(own, clock.time[index], lane.grid.merge) - clock.time[index] else next;
+                next = policy.afterLanding(next, clock.saved[index], gap, lane.grid);
+            }
+            if (clock.time[index] >= lane.end - lane.grid.merge) clock.status[index] = .done;
+            clock.proposed[index] = next;
+        }
+    }
+};
+
+// ---- private ----
+
+/// The first breakpoint past `now` by more than `merge`. Asserts there is
+/// one: a running lane's end is its last breakpoint.
+fn breakpointAfter(breakpoints: []const f64, now: f64, merge: f64) f64 {
+    const next = std.sort.partitionPoint(f64, breakpoints, now + merge, struct {
+        fn reached(time: f64, breakpoint: f64) bool {
+            return breakpoint <= time;
+        }
+    }.reached);
+    assert(next < breakpoints.len);
+    return breakpoints[next];
+}
+
+// ---- tests ----
+
+const testing = std.testing;
+
+test "a lane lands on each breakpoint exactly, restarts at order 1 a tenth short, and ends on its end" {
+    // Oracle: dctran.c's rules worked by hand. One lane to 10 s with a breakpoint at
+    // 4 s and an end of 10 s, steps that always pass (bound 1e9). The first step is
+    // min(1, 10 / 100) / 10 = 0.01, then / 10 again; steps double until the clip lands
+    // on 4 exactly, after which the order is 1 and the next step a tenth of
+    // min(saved, 10 - 4).
+    const gpa = testing.allocator;
+    const lane: Lane = .{ .end = 10, .print_step = 1, .grid = .of(2), .kind = .ngspice, .method = .trapezoid };
+    var clock: Clock = try .init(gpa, &.{lane}, &.{ 4, 10 }, &.{ 0, 2 });
+    defer clock.deinit(gpa);
+    var columns: [4][1]f64 = undefined;
+    const weights: Weights = .{ .current = &columns[0], .previous = &columns[1], .before = &columns[2], .slope = &columns[3] };
+    try testing.expectApproxEqRel(@as(f64, 1e-3), clock.proposed[0], 1e-15);
+    var landed_at_four = false;
+    for (0..200) |_| {
+        if (!clock.running()) break;
+        clock.propose(weights);
+        // Order 1 integrates by backward Euler, order 2 by the trapezoid.
+        try testing.expectEqual(if (clock.order[0] == 1) 1 / clock.step[0] else 2 / clock.step[0], columns[0][0]);
+        const lands = clock.lands[0];
+        var result: [1]Result = undefined;
+        clock.settle(&.{.{ .converged = true, .bound = 1e9, .promoted = 1e9 }}, &result);
+        try testing.expectEqual(Result.accepted, result[0]);
+        if (lands and clock.time[0] == 4) {
+            landed_at_four = true;
+            try testing.expectEqual(@as(u8, 1), clock.order[0]);
+            try testing.expect(clock.proposed[0] <= 0.1 * 6);
+        }
+    }
+    try testing.expect(landed_at_four);
+    try testing.expectEqual(Status.done, clock.status[0]);
+    try testing.expectEqual(@as(f64, 10), clock.time[0]);
+}
+
+test "a lane that keeps failing Newton fails under the shortest step; its neighbour is untouched" {
+    // Oracle: each failure divides the step by 8 (dctran.c); from 1e-3 s the step falls
+    // under delmin = 1e-11 * 2 after 9 failures, is tried once at delmin, then fails.
+    const gpa = testing.allocator;
+    const lane: Lane = .{ .end = 10, .print_step = 1, .grid = .of(2), .kind = .ngspice, .method = .gear2 };
+    var clock: Clock = try .init(gpa, &.{ lane, lane }, &.{ 10, 10 }, &.{ 0, 1, 2 });
+    defer clock.deinit(gpa);
+    var columns: [4][2]f64 = undefined;
+    const weights: Weights = .{ .current = &columns[0], .previous = &columns[1], .before = &columns[2], .slope = &columns[3] };
+    var attempts: u32 = 0;
+    while (clock.status[0] == .running) : (attempts += 1) {
+        clock.propose(weights);
+        var results: [2]Result = undefined;
+        clock.settle(&.{ .{ .converged = false, .bound = 0, .promoted = 0 }, .{ .converged = true, .bound = 1e9, .promoted = 1e9 } }, &results);
+        try testing.expect(results[0] != .accepted);
+        try testing.expect(attempts < 64);
+    }
+    try testing.expectEqual(Status.failed, clock.status[0]);
+    try testing.expectEqual(@as(u32, 0), clock.accepted[0]);
+    try testing.expect(clock.accepted[1] >= attempts);
+}

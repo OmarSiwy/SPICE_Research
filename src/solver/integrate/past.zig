@@ -1,0 +1,163 @@
+//! The past of one quantity of a lane batch on its time grid: the rows'
+//! charges, or the unknowns. Per entry and lane, the value at an attempt's
+//! new point, at the last accepted point and the two before it, the rates
+//! at the new and the accepted point, and a stage point with its rate (B5's
+//! inside a step); per lane, which of them an attempt reads and with what
+//! weight. `rate` writes the new point's rate from the companion's weights,
+//! `accept` shifts an accepted lane's past by one point, `stage` keeps a
+//! lane's new point as its step's stage point, and `discard` gives a
+//! rejected lane back its accepted point. Every move is per lane and leaves
+//! the other lanes' bytes as they were.
+//! Cites: ngspice `CKTstates[0..3]` and the companion current `CKTstate0[qcap+1]`
+//! (`niinteg.c`, `cktterr.c`) through the `spice-engine` skill, step 4; build
+//! brief 4.7 (a stage point never commits; a rejected step restores).
+//!
+//! Contents:
+//! - `pub const Past = struct`: the past of one quantity of a lane batch.
+//!     - `pub fn init(gpa: Allocator, entry_count: u32, lane_count: u32) Allocator.Error!Past`
+//!     - `pub fn deinit(past: *Past, gpa: Allocator) void`
+//!     - `pub fn start(past: *Past, values: []const f64) void`
+//!     - `pub fn reads(past: Past) [4][]const f64`
+//!     - `pub fn rate(past: *Past, current: []const f64, history: []const f64, pool: *exec.Pool, width: exec.Width) void`
+//!     - `pub fn accept(past: *Past, lanes: []const bool) void`
+//!     - `pub fn stage(past: *Past, lanes: []const bool) void`
+//!     - `pub fn discard(past: *const Past, lanes: []const bool, into: []f64) void`
+
+const std = @import("std");
+const assert = std.debug.assert;
+const Allocator = std.mem.Allocator;
+const core = @import("core");
+const exec = @import("exec");
+const companion = @import("companion.zig");
+const laneIndex = core.lanes.laneIndex;
+
+/// The past of one quantity of a lane batch, each plane one value per
+/// entry and lane, lanes adjacent. Invariant: every plane holds
+/// `entry_count * lane_count` values.
+pub const Past = struct {
+    /// `at[0]` the attempt's new point, `at[1]` the last accepted point,
+    /// `at[2]` and `at[3]` the two accepted before it.
+    at: [4][]f64,
+    /// The rate at the new point (`[0]`) and at the last accepted one (`[1]`).
+    rates: [2][]f64,
+    /// The stage point of the step being taken, and its rate.
+    stage_point: [2][]f64,
+    lane_count: u32,
+    /// One allocation for every plane.
+    memory: []f64,
+
+    /// Allocates the planes. Caller owns them and frees them with `deinit`.
+    /// Asserts at least one lane.
+    pub fn init(gpa: Allocator, entry_count: u32, lane_count: u32) Allocator.Error!Past {
+        assert(lane_count >= 1);
+        const length = @as(usize, entry_count) * lane_count;
+        const memory = try gpa.alloc(f64, 8 * length);
+        var past: Past = undefined;
+        past.lane_count = lane_count;
+        past.memory = memory;
+        for (&past.at, 0..) |*plane, k| plane.* = memory[k * length ..][0..length];
+        for (&past.rates, 0..) |*plane, k| plane.* = memory[(4 + k) * length ..][0..length];
+        for (&past.stage_point, 0..) |*plane, k| plane.* = memory[(6 + k) * length ..][0..length];
+        assert(past.stage_point[1].len == length);
+        return past;
+    }
+
+    /// Frees the planes.
+    pub fn deinit(past: *Past, gpa: Allocator) void {
+        assert(past.memory.len == 8 * past.at[0].len);
+        gpa.free(past.memory);
+        past.* = undefined;
+    }
+
+    /// Starts every lane at rest at `values`: every point the same, every
+    /// rate zero, as at an operating point. Asserts one plane's length.
+    pub fn start(past: *Past, values: []const f64) void {
+        assert(values.len == past.at[0].len);
+        for (past.at) |plane| @memcpy(plane, values);
+        @memcpy(past.stage_point[0], values);
+        for (past.rates) |plane| @memset(plane, 0);
+        @memset(past.stage_point[1], 0);
+    }
+
+    /// The planes an attempt's history reads, in the order of its weights:
+    /// the accepted point, the one before, the rate there, the stage point.
+    pub fn reads(past: Past) [4][]const f64 {
+        assert(past.at[1].len == past.rates[1].len);
+        return .{ past.at[1], past.at[2], past.rates[1], past.stage_point[0] };
+    }
+
+    /// The rate at the new point, `current[lane] at[0] + history`, into
+    /// `rates[0]`: the companion's own `dq/dt` there. Allocates nothing.
+    /// Asserts one weight per lane and a history plane's length.
+    pub fn rate(past: *Past, current: []const f64, history: []const f64, pool: *exec.Pool, width: exec.Width) void {
+        assert(current.len == past.lane_count);
+        assert(history.len == past.at[0].len);
+        companion.rate(pool, width, current, past.at[0], history, past.rates[0]);
+    }
+
+    /// Shifts the past of every lane flagged in `lanes` by one accepted
+    /// point: the new point and its rate become the accepted ones. Other
+    /// lanes keep their bytes. Asserts one flag per lane.
+    pub fn accept(past: *Past, lanes: []const bool) void {
+        assert(lanes.len == past.lane_count);
+        moveLanes(past.at[3], past.at[2], lanes);
+        moveLanes(past.at[2], past.at[1], lanes);
+        moveLanes(past.at[1], past.at[0], lanes);
+        moveLanes(past.rates[1], past.rates[0], lanes);
+    }
+
+    /// Keeps the new point and its rate of every lane flagged in `lanes` as
+    /// the stage point of its step. Asserts one flag per lane.
+    pub fn stage(past: *Past, lanes: []const bool) void {
+        assert(lanes.len == past.lane_count);
+        moveLanes(past.stage_point[0], past.at[0], lanes);
+        moveLanes(past.stage_point[1], past.rates[0], lanes);
+    }
+
+    /// Writes the accepted point of every lane flagged in `lanes` into
+    /// `into`, which holds the entries of every lane and may be longer
+    /// (an iterate with its ground entry). Asserts one flag per lane.
+    pub fn discard(past: *const Past, lanes: []const bool, into: []f64) void {
+        assert(lanes.len == past.lane_count);
+        assert(into.len >= past.at[1].len);
+        moveLanes(into[0..past.at[1].len], past.at[1], lanes);
+    }
+};
+
+// ---- private ----
+
+/// `destination = source` on every lane whose flag is set, entry by entry.
+fn moveLanes(destination: []f64, source: []const f64, lanes: []const bool) void {
+    const lane_count = lanes.len;
+    assert(destination.len == source.len);
+    assert(destination.len % lane_count == 0);
+    for (0..destination.len / lane_count) |entry| for (lanes, 0..) |set, lane| {
+        const at = laneIndex(entry, lane, lane_count);
+        if (set) destination[at] = source[at];
+    };
+}
+
+// ---- tests ----
+
+const testing = std.testing;
+
+test "accepting shifts only the flagged lanes; a discard gives a lane its accepted point back" {
+    // Oracle: a model of the protocol on two entries and two lanes, worked by hand.
+    const gpa = testing.allocator;
+    var pool: exec.Pool = try .init(gpa, testing.io, 1);
+    defer pool.deinit(gpa);
+    var past: Past = try .init(gpa, 2, 2);
+    defer past.deinit(gpa);
+    past.start(&.{ 1, 2, 3, 4 });
+    @memcpy(past.at[0], &[_]f64{ 10, 20, 30, 40 });
+    // Backward Euler at h = 0.5 on lane 0, h = 0.25 on lane 1: rate = (new - old) / h.
+    past.rate(&.{ 2, 4 }, &.{ -2, -8, -6, -16 }, &pool, .w2);
+    try testing.expectEqualSlices(f64, &.{ 18, 72, 54, 144 }, past.rates[0]);
+    past.accept(&.{ true, false });
+    try testing.expectEqualSlices(f64, &.{ 10, 2, 30, 4 }, past.at[1]);
+    try testing.expectEqualSlices(f64, &.{ 1, 2, 3, 4 }, past.at[2]);
+    try testing.expectEqualSlices(f64, &.{ 18, 0, 54, 0 }, past.rates[1]);
+    var iterate = [5]f64{ 7, 7, 7, 7, 0 };
+    past.discard(&.{ false, true }, &iterate);
+    try testing.expectEqualSlices(f64, &.{ 7, 2, 7, 4, 0 }, &iterate);
+}

@@ -1,0 +1,256 @@
+//! Time-varying independent sources: a source's shape and a time in, its
+//! value out; a shape and an end time in, the times its edges imply out.
+//! Shapes are circuit data, stored as one kind and one run of parameters
+//! per source in the circuit's arena, and evaluated per lane at the lane's
+//! own time, so a lane batch whose lanes stand at different times reads one
+//! table. A source's DC value, the one an operating point solves at, is its
+//! value at t = 0.
+//! Cites: ngspice 45 manual 4.1 (PULSE, SIN, PWL and their parameters) and
+//! `vsrc/vsrcacct.c` (the breakpoints a PULSE and a PWL set); build brief
+//! 4.7 ("an event known in advance is landed by clipping the step").
+//!
+//! Contents:
+//! - `pub const Kind = enum(u8)`: the shapes.
+//! - `pub const Step = struct`, `pub const Pulse = struct`, `pub const Sine = struct`, `pub const Point = struct`
+//! - `pub const Shape = union(Kind)`: one source's shape, as a caller writes it.
+//!     - `pub fn parameterCount(shape: Shape) u32`
+//!     - `pub fn store(shape: Shape, out: []f64) void`
+//! - `pub fn value(kind: Kind, parameters: []const f64, time: f64) f64`
+//! - `pub fn breakpoints(kind: Kind, parameters: []const f64, end: f64, out: ?[]f64) u32`
+
+const std = @import("std");
+const assert = std.debug.assert;
+
+/// The shape of a source's value over time.
+pub const Kind = enum(u8) { constant, step, pulse, sine, pwl };
+
+/// A step or a ramp: `from` until `delay`, then a straight line to `to`
+/// over `rise` seconds, then `to`. With `rise` zero the value jumps just
+/// after `delay`: the value at `delay` itself is still `from`, so a step
+/// that lands on the edge sees none of it and the restart after the
+/// landing integrates it.
+pub const Step = struct { from: f64, to: f64, delay: f64 = 0, rise: f64 = 0 };
+
+/// ngspice's PULSE: `low` until `delay`, then per `period` a rise to `high`
+/// over `rise`, `width` seconds at `high`, a fall over `fall`, `low` for the
+/// rest. A zero `period` is one pulse.
+pub const Pulse = struct { low: f64, high: f64, delay: f64 = 0, rise: f64, fall: f64, width: f64, period: f64 = 0 };
+
+/// ngspice's SIN: `offset + amplitude sin(phase)` until `delay`, then
+/// `offset + amplitude exp(-damping s) sin(2 pi frequency s + phase)` with
+/// `s` the time since `delay`. `phase` in degrees, as ngspice reads it.
+pub const Sine = struct { offset: f64, amplitude: f64, frequency: f64, delay: f64 = 0, damping: f64 = 0, phase: f64 = 0 };
+
+/// One corner of a piecewise-linear source.
+pub const Point = struct { time: f64, volts: f64 };
+
+/// One source's shape, as a caller builds it. `pwl` corners ascend in time;
+/// before the first the value is the first's, after the last the last's.
+pub const Shape = union(Kind) {
+    constant: f64,
+    step: Step,
+    pulse: Pulse,
+    sine: Sine,
+    pwl: []const Point,
+
+    /// The parameters `store` writes.
+    pub fn parameterCount(shape: Shape) u32 {
+        return switch (shape) {
+            .constant => 1,
+            .step => 4,
+            .pulse => 7,
+            .sine => 6,
+            .pwl => |corners| @intCast(1 + 2 * corners.len),
+        };
+    }
+
+    /// Writes the parameters `value` and `breakpoints` read. Asserts that
+    /// `out` holds `parameterCount()` values and that the shape is one a
+    /// transient can land on: positive edges, a pulse that fits its period,
+    /// corners ascending.
+    pub fn store(shape: Shape, out: []f64) void {
+        assert(out.len == shape.parameterCount());
+        switch (shape) {
+            .constant => |volts| out[0] = volts,
+            .step => |s| {
+                assert(s.rise >= 0);
+                assert(s.delay >= 0);
+                out[0..4].* = .{ s.from, s.to, s.delay, s.rise };
+            },
+            .pulse => |p| {
+                assert(p.rise > 0);
+                assert(p.fall > 0);
+                assert(p.width >= 0);
+                assert(p.period == 0 or p.rise + p.width + p.fall <= p.period);
+                out[0..7].* = .{ p.low, p.high, p.delay, p.rise, p.fall, p.width, p.period };
+            },
+            .sine => |s| out[0..6].* = .{ s.offset, s.amplitude, s.frequency, s.delay, s.damping, s.phase },
+            .pwl => |corners| {
+                assert(corners.len >= 1);
+                out[0] = @floatFromInt(corners.len);
+                for (corners, 0..) |corner, index| {
+                    if (index > 0) assert(corner.time > corners[index - 1].time);
+                    out[1 + 2 * index ..][0..2].* = .{ corner.time, corner.volts };
+                }
+            },
+        }
+    }
+};
+
+/// Where `breakpoints` writes, and the last time it kept.
+const Sink = struct {
+    out: ?[]f64,
+    count: *u32,
+    last: *f64,
+    end: f64,
+
+    /// Keeps `time` when it lies in (0, `end`] and after the last one kept,
+    /// writing it when there is a list. Counting and writing agree.
+    fn emit(sink: Sink, time: f64) void {
+        if (time <= sink.last.* or time > sink.end) return;
+        if (sink.out) |list| list[sink.count.*] = time;
+        sink.last.* = time;
+        sink.count.* += 1;
+    }
+};
+
+/// The value of a source of `kind` with `parameters` (as `Shape.store`
+/// wrote them) at `time`, in volts. Asserts a finite, non-negative time.
+pub fn value(kind: Kind, parameters: []const f64, time: f64) f64 {
+    assert(time >= 0);
+    assert(std.math.isFinite(time));
+    return switch (kind) {
+        .constant => parameters[0],
+        .step => step: {
+            const from, const to, const delay, const rise = parameters[0..4].*;
+            if (time <= delay) break :step from;
+            if (time >= delay + rise) break :step to;
+            break :step from + (to - from) * (time - delay) / rise;
+        },
+        .pulse => pulse: {
+            const low, const high, const delay, const rise, const fall, const width, const period = parameters[0..7].*;
+            if (time <= delay) break :pulse low;
+            var phase = time - delay;
+            if (period > 0) phase -= period * @floor(phase / period);
+            if (phase < rise) break :pulse low + (high - low) * phase / rise;
+            if (phase <= rise + width) break :pulse high;
+            if (phase < rise + width + fall) break :pulse high + (low - high) * (phase - rise - width) / fall;
+            break :pulse low;
+        },
+        .sine => sine: {
+            const offset, const amplitude, const frequency, const delay, const damping, const phase = parameters[0..6].*;
+            const radians = phase * std.math.pi / 180;
+            if (time <= delay) break :sine offset + amplitude * @sin(radians);
+            const since = time - delay;
+            break :sine offset + amplitude * @exp(-damping * since) * @sin(2 * std.math.pi * frequency * since + radians);
+        },
+        .pwl => pwl: {
+            const count: usize = @intFromFloat(parameters[0]);
+            const corners = parameters[1..][0 .. 2 * count];
+            if (time <= corners[0]) break :pwl corners[1];
+            for (1..count) |index| {
+                const t1 = corners[2 * index];
+                if (time > t1) continue;
+                const t0 = corners[2 * index - 2];
+                const v0 = corners[2 * index - 1];
+                break :pwl v0 + (corners[2 * index + 1] - v0) * (time - t0) / (t1 - t0);
+            }
+            break :pwl corners[2 * count - 1];
+        },
+    };
+}
+
+/// The times in (0, `end`] a step must land on for a source of `kind`: the
+/// corners its shape has there, ascending. Writes them into `out` when
+/// given (which must hold them) and returns how many there are, so a
+/// caller counts first and allocates once. Asserts a positive end.
+pub fn breakpoints(kind: Kind, parameters: []const f64, end: f64, out: ?[]f64) u32 {
+    assert(end > 0);
+    var count: u32 = 0;
+    var last: f64 = 0;
+    const sink: Sink = .{ .out = out, .count = &count, .last = &last, .end = end };
+    switch (kind) {
+        .constant => {},
+        .step => {
+            const delay, const rise = parameters[2..4].*;
+            sink.emit(delay);
+            if (rise > 0) sink.emit(delay + rise);
+        },
+        .pulse => {
+            const delay, const rise, const fall, const width, const period = parameters[2..7].*;
+            const edges = [4]f64{ 0, rise, rise + width, rise + width + fall };
+            // A pulse repeats until `end`; the bound is one period per pass.
+            const periods: u64 = if (period > 0) @intFromFloat(@ceil((end - delay) / period) + 1) else 1;
+            for (0..periods) |k| {
+                const start = delay + @as(f64, @floatFromInt(k)) * period;
+                if (start > end) break;
+                for (edges) |edge| sink.emit(start + edge);
+            }
+        },
+        .sine => sink.emit(parameters[3]),
+        .pwl => {
+            const corners: usize = @intFromFloat(parameters[0]);
+            for (0..corners) |index| sink.emit(parameters[1 + 2 * index]);
+        },
+    }
+    if (out) |list| if (count > 1) for (list[1..count], list[0 .. count - 1]) |later, earlier| assert(later > earlier);
+    return count;
+}
+
+// ---- tests ----
+
+const testing = std.testing;
+
+/// The parameters of `shape`, in a buffer large enough for the tests' shapes.
+fn stored(shape: Shape, buffer: []f64) []const f64 {
+    const parameters = buffer[0..shape.parameterCount()];
+    shape.store(parameters);
+    return parameters;
+}
+
+test "each shape takes ngspice's values at its corners and between them" {
+    // Oracle: the ngspice 45 manual's definitions (section 4.1), worked by hand at
+    // corners and midpoints chosen so every value is exact in binary.
+    var buffer: [16]f64 = undefined;
+    const ramp = stored(.{ .step = .{ .from = 1, .to = 1.5, .delay = 2, .rise = 4 } }, &buffer);
+    for ([_][2]f64{ .{ 0, 1 }, .{ 2, 1 }, .{ 4, 1.25 }, .{ 6, 1.5 }, .{ 9, 1.5 } }) |case| {
+        try testing.expectEqual(case[1], value(.step, ramp, case[0]));
+    }
+    const jump = stored(.{ .step = .{ .from = 0, .to = 1, .delay = 1 } }, &buffer);
+    try testing.expectEqual(@as(f64, 0), value(.step, jump, 1));
+    try testing.expectEqual(@as(f64, 1), value(.step, jump, 1.0000001));
+
+    const pulse = stored(.{ .pulse = .{ .low = 0, .high = 2, .delay = 1, .rise = 1, .fall = 2, .width = 3, .period = 10 } }, &buffer);
+    const expected = [_][2]f64{ .{ 0.5, 0 }, .{ 1.5, 1 }, .{ 2, 2 }, .{ 5, 2 }, .{ 6, 1 }, .{ 7, 0 }, .{ 10, 0 }, .{ 11.5, 1 }, .{ 13, 2 } };
+    for (expected) |case| try testing.expectEqual(case[1], value(.pulse, pulse, case[0]));
+
+    const sine = stored(.{ .sine = .{ .offset = 1, .amplitude = 2, .frequency = 0.25, .delay = 1, .phase = 90 } }, &buffer);
+    try testing.expectApproxEqAbs(@as(f64, 3), value(.sine, sine, 0.5), 1e-15);
+    try testing.expectApproxEqAbs(@as(f64, 1), value(.sine, sine, 2), 1e-15);
+    try testing.expectApproxEqAbs(@as(f64, -1), value(.sine, sine, 3), 1e-15);
+
+    const pwl = stored(.{ .pwl = &.{ .{ .time = 1, .volts = 2 }, .{ .time = 3, .volts = 6 }, .{ .time = 4, .volts = 6 } } }, &buffer);
+    for ([_][2]f64{ .{ 0, 2 }, .{ 1, 2 }, .{ 2, 4 }, .{ 3.5, 6 }, .{ 8, 6 } }) |case| {
+        try testing.expectEqual(case[1], value(.pwl, pwl, case[0]));
+    }
+}
+
+test "the breakpoints are each shape's corners inside the run, once each and ascending" {
+    // Oracle: the corners listed by hand from each shape's definition; t = 0 is the
+    // run's own start and is not listed.
+    var buffer: [16]f64 = undefined;
+    var list: [32]f64 = undefined;
+    const pulse = stored(.{ .pulse = .{ .low = 0, .high = 2, .delay = 1, .rise = 1, .fall = 2, .width = 3, .period = 10 } }, &buffer);
+    const count = breakpoints(.pulse, pulse, 15, &list);
+    try testing.expectEqual(count, breakpoints(.pulse, pulse, 15, null));
+    try testing.expectEqualSlices(f64, &.{ 1, 2, 5, 7, 11, 12, 15 }, list[0..count]);
+
+    const ramp = stored(.{ .step = .{ .from = 1, .to = 1.5, .rise = 2e-6 } }, &buffer);
+    try testing.expectEqual(@as(u32, 1), breakpoints(.step, ramp, 1e-5, &list));
+    try testing.expectEqual(@as(f64, 2e-6), list[0]);
+
+    const pwl = stored(.{ .pwl = &.{ .{ .time = 0, .volts = 2 }, .{ .time = 3, .volts = 6 }, .{ .time = 40, .volts = 6 } } }, &buffer);
+    try testing.expectEqual(@as(u32, 1), breakpoints(.pwl, pwl, 10, &list));
+    try testing.expectEqual(@as(f64, 3), list[0]);
+    try testing.expectEqual(@as(u32, 0), breakpoints(.constant, stored(.{ .constant = 5 }, &buffer), 10, &list));
+}

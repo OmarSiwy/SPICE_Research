@@ -1,15 +1,13 @@
 //! Known-gap checks of the time loop: B5 (registered item 2), A6 (item 3),
-//! S4 (item 8) and ngspice's time-grid policy. Each check is the test that
+//! and S4 (item 8). Each check is the test that
 //! will hold once its body lands, against a closed form or an independent
 //! recursion; while a body is a stub the check fails with its error.
-//! Cites: build brief 2.5 items 2, 3 and 8, 4.6, 4.7 and 4.10; ngspice
-//! `cktterr.c` through the `spice-engine` skill's NUMERICS.md.
+//! Cites: build brief 2.5 items 2, 3 and 8, 4.6, 4.7 and 4.10.
 //!
 //! Contents:
 //! - `pub fn stepMachine(gpa: Allocator) anyerror!void`
 //! - `pub fn adjointNoise(gpa: Allocator) anyerror!void`
 //! - `pub fn warpedEnvelope(gpa: Allocator) anyerror!void`
-//! - `pub fn gridPolicy(gpa: Allocator) anyerror!void`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -151,37 +149,6 @@ pub fn warpedEnvelope(gpa: Allocator) anyerror!void {
         const expected = @exp(-decay * slow_times[point]);
         if (@abs(amplitude - expected) > 1e-2 * expected) return error.AmplitudeMoved;
     }
-}
-
-/// Oracle: a spec example worked by hand from ngspice's formula (the
-/// `spice-engine` skill, NUMERICS.md). One charge state on two lanes, the
-/// trapezoid, `q = t^3`, whose third divided difference is 1 on any grid.
-/// Lane 0 at t = 1.0, 0.9, 0.75, 0.5: tol = max(1e-12 + 1e-3 * 3, 1e-3 * 1
-/// / 0.1) = 0.01, bound sqrt(7 * 0.01 / 0.08333333333) = 0.91651..., above
-/// 0.9 h = 0.09, so accepted with next step min(2h, bound) = 0.2. Lane 1 at
-/// t = 4, 1, 0.9, 0.75: tol = 1e-12 + 1e-3 * 48, bound 2.00798... below
-/// 0.9 h = 2.7, so rejected with next step the bound.
-pub fn gridPolicy(gpa: Allocator) anyerror!void {
-    _ = gpa;
-    const lanes = [2][4]f64{ .{ 1.0, 0.9, 0.75, 0.5 }, .{ 4.0, 1.0, 0.9, 0.75 } };
-    var charges: [4][2]f64 = undefined;
-    var steps: [3][2]f64 = undefined;
-    var rates: [2][2]f64 = undefined;
-    for (lanes, 0..) |times, lane| {
-        for (0..4) |k| charges[k][lane] = times[k] * times[k] * times[k];
-        for (0..3) |k| steps[k][lane] = times[k] - times[k + 1];
-        for (0..2) |k| rates[k][lane] = 3 * times[k] * times[k];
-    }
-    var verdicts: [2]integrate.policy.Verdict = undefined;
-    try integrate.policy.judge(.trapezoid, .{
-        .charges = .{ &charges[0], &charges[1], &charges[2], &charges[3] },
-        .rates = .{ &rates[0], &rates[1] },
-        .steps = .{ &steps[0], &steps[1], &steps[2] },
-        .lane_count = 2,
-    }, .{}, &verdicts);
-    if (!verdicts[0].accept or verdicts[1].accept) return error.WrongVerdict;
-    if (@abs(verdicts[0].next - 0.2) > 1e-12) return error.WrongNextStep;
-    if (@abs(verdicts[1].next - 2.0079840637428568) > 1e-12) return error.WrongNextStep;
 }
 
 // ---- private ----

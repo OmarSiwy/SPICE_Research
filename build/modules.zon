@@ -94,6 +94,8 @@
         .{ .name = "known_gaps", .path = "tests/known_gaps.zig", .imports = .{ "core", "exec", "probe", "device", "solver", "assembly", "registry", "plan", "techniques", "analyses", "run", "cases", "bottleneck", "documents" } },
         .{ .name = "bench_cases", .probed = true, .path = "tests/bench.zig", .imports = .{ "core", "exec", "probe", "sched", "run", "cases", "bottleneck" } },
         // The operating point's continuation ladder, MOS limiting and nodesets, against ngspice and closed forms.
+        // The transient: closed forms, the collection's hand-worked run, ngspice decks, lanes and workers.
+        .{ .name = "transient", .path = "tests/transient.zig", .imports = .{ "core", "exec", "probe", "device", "solver", "sched", "plan", "analyses", "run" } },
         .{ .name = "continuation", .probed = true, .path = "tests/continuation.zig", .imports = .{ "core", "exec", "probe", "device", "solver", "assembly", "registry", "plan", "techniques", "analyses", "run", "sched", "circuits", "cases", "bottleneck" } },
     },
 

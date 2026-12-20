@@ -47,8 +47,9 @@ const direct = solver.linear.direct;
 const Circuit = core.circuit.Circuit;
 
 /// One parameter table per analysis, the field named as the analysis is:
-/// `.{ .op = &points }`. A query's `params` is a row of its analysis's table.
-pub const Parameters = @Struct(.auto, null, &analysisNames(), &parameterTables(), &@splat(.{}));
+/// `.{ .op = &points }`; a table not named is empty. A query's `params` is
+/// a row of its analysis's table.
+pub const Parameters = @Struct(.auto, null, &analysisNames(), &parameterTables(), &emptyTables());
 
 /// What one run is asked.
 pub const Session = struct {
@@ -94,6 +95,8 @@ pub const Report = struct {
     /// How each query's operating point was reached: the rung it converged
     /// on and the iterations each rung took.
     continuation: []solver.nonlinear.continuation.Record,
+    /// What each transient query's time loop did; zero counts elsewhere.
+    steps: []registry.analysis.Steps,
     /// The plan of each query's lane batch.
     plans: []plan.Plan,
     /// Why each query's batch did not run, or null.
@@ -145,6 +148,12 @@ const Spine = struct {
     iterations: []u16,
     /// How row `r`'s operating point was reached.
     continuation: []solver.nonlinear.continuation.Record,
+    /// Row `r`'s waveform, when its analysis publishes one; freed with the spine.
+    waveforms: []registry.analysis.Waveform,
+    /// What row `r`'s time loop did.
+    steps: []registry.analysis.Steps,
+    /// The schedule the run follows; its prerequisite lists reach the analyses.
+    schedule: ?*const sched.Schedule = null,
     plans: []plan.Plan,
     refusals: []?Refusal,
     /// One pool of one worker per worker of the run's pool: what a batch
@@ -174,6 +183,9 @@ const Spine = struct {
         }
         for (spine.solo) |*solo| solo.deinit(gpa);
         gpa.free(spine.solo);
+        for (spine.waveforms) |*row| row.points.deinit(gpa);
+        gpa.free(spine.waveforms);
+        gpa.free(spine.steps);
         gpa.free(spine.converged);
         gpa.free(spine.iterations);
         gpa.free(spine.continuation);
@@ -255,7 +267,7 @@ const Spine = struct {
                 };
                 const technique = comptime @field(techniques.Tag, @tagName(plan.Technique.charge_flux_mna));
                 assert(placed.what.technique == .charge_flux_mna);
-                const context: A.Context(techniques.Module(technique)) = .{
+                var context: A.Context(techniques.Module(technique)) = .{
                     .circuit = spine.session.circuit,
                     .layout = topology.layout,
                     .system = &topology.system,
@@ -265,12 +277,25 @@ const Spine = struct {
                     .width = placed.where.lane_width,
                     .site = .{ .io = spine.io, .ledger = spine.ledger, .worker = worker, .query = first },
                 };
-                const lanes: registry.analysis.Lanes = .{ .rows = view.lanes, .queries = spine.row_queries };
+                // An analysis that steps in time runs the integrator the plan names.
+                if (@hasField(@TypeOf(context), "integrator")) context.integrator = switch (placed.what.integrator) {
+                    .none => unreachable, // a transient's plan always names one
+                    inline else => |integrator| @field(@FieldType(@TypeOf(context), "integrator"), @tagName(integrator)),
+                };
+                const schedule = spine.schedule.?;
+                const lanes: registry.analysis.Lanes = .{
+                    .rows = view.lanes,
+                    .queries = spine.row_queries,
+                    .prerequisite_starts = schedule.prerequisite_starts,
+                    .prerequisites = schedule.prerequisites,
+                };
                 const outcome: registry.analysis.Outcome = .{
                     .values = spine.solutions,
                     .converged = spine.converged,
                     .iterations = spine.iterations,
                     .continuation = spine.continuation,
+                    .waveforms = spine.waveforms,
+                    .steps = spine.steps,
                 };
                 A.run(technique, spine.gpa, context, lanes, @field(spine.session.parameters, A.name), outcome) catch
                     return refuse(spine, view, lane_outcomes, .out_of_memory);
@@ -352,6 +377,8 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
         .converged = try gpa.alloc(bool, row_count),
         .iterations = try gpa.alloc(u16, row_count),
         .continuation = try gpa.alloc(solver.nonlinear.continuation.Record, row_count),
+        .waveforms = try gpa.alloc(registry.analysis.Waveform, row_count),
+        .steps = try gpa.alloc(registry.analysis.Steps, row_count),
         .plans = try gpa.alloc(plan.Plan, row_count),
         .refusals = try gpa.alloc(?Refusal, row_count),
         .solo = try gpa.alloc(exec.Pool, pool.workerCount()),
@@ -362,6 +389,9 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
     @memset(spine.converged, false);
     @memset(spine.iterations, 0);
     @memset(spine.continuation, .{});
+    @memset(spine.waveforms, .{});
+    @memset(spine.steps, .{});
+    spine.schedule = &schedule;
     @memset(spine.refusals, null);
     for (spine.solo, 0..) |*solo, built| {
         errdefer for (spine.solo[0..built]) |*earlier| earlier.deinit(gpa);
@@ -381,6 +411,7 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
         .statuses = try arena.alloc(sched.Status, query_count),
         .iterations = try arena.alloc(u16, query_count),
         .continuation = try arena.alloc(solver.nonlinear.continuation.Record, query_count),
+        .steps = try arena.alloc(registry.analysis.Steps, query_count),
         .plans = try arena.alloc(plan.Plan, query_count),
         .refusals = try arena.alloc(?Refusal, query_count),
     };
@@ -389,14 +420,22 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
         report.statuses[query] = outcomes[lane];
         report.iterations[query] = spine.iterations[row.index()];
         report.continuation[query] = spine.continuation[row.index()];
+        report.steps[query] = spine.steps[row.index()];
         report.plans[query] = spine.plans[row.index()];
         report.refusals[query] = spine.refusals[row.index()];
-        report.results[query] = .{
+        const points = spine.waveforms[row.index()].points.items;
+        report.results[query] = if (points.len == 0) .{
             .plotname = "Operating Point",
-            .varnames = varnames,
+            .varnames = varnames[1..],
             .is_complex = false,
             .npoints = 1,
             .data = spine.solutions[row.index() * n ..][0..n],
+        } else .{
+            .plotname = "Transient Analysis",
+            .varnames = varnames,
+            .is_complex = false,
+            .npoints = points.len / (n + 1),
+            .data = try arena.dupe(f64, points),
         };
     }
     try publish(gpa, io, session, report.results);
@@ -407,6 +446,16 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
 fn analysisNames() [analysis_count][]const u8 {
     var list: [analysis_count][]const u8 = undefined;
     for (std.enums.values(analyses.Tag), &list) |tag, *name| name.* = @tagName(tag);
+    return list;
+}
+
+/// An empty table as every field's default, in tag order.
+fn emptyTables() [analysis_count]std.lang.Type.Struct.FieldAttributes {
+    var list: [analysis_count]std.lang.Type.Struct.FieldAttributes = undefined;
+    for (std.enums.values(analyses.Tag), &list) |tag, *attributes| {
+        const empty: []const analyses.Module(tag).Params = &.{};
+        attributes.* = .{ .default_value_ptr = @ptrCast(&empty) };
+    }
     return list;
 }
 
@@ -445,11 +494,14 @@ fn tagByName(name: []const u8) u16 {
     unreachable;
 }
 
-/// The variable names of the unknowns, as the output layer types them: a
-/// node voltage `v(name)`, a source's branch current `i(v<k>)`, a device's
-/// internal unknown `i(<model>.<batch>.<instance>.<unknown>)`.
+/// The variable names of a waveform, as the output layer types them: the
+/// scale `time`, then the unknowns, a node voltage `v(name)`, a source's
+/// branch current `i(v<k>)`, a device's internal unknown
+/// `i(<model>.<batch>.<instance>.<unknown>)`; a single point drops the scale.
 fn names(arena: Allocator, circuit: *const Circuit) Allocator.Error![]const []const u8 {
-    const list = try arena.alloc([]const u8, circuit.unknown_count);
+    const named_list = try arena.alloc([]const u8, circuit.unknown_count + 1);
+    named_list[0] = "time";
+    const list = named_list[1..];
     for (0..circuit.nodeCount()) |node| list[node] = try std.fmt.allocPrint(arena, "v({s})", .{circuit.nodeName(.from(node))});
     for (0..circuit.voltage_sources.volts.len) |k| {
         list[circuit.voltage_sources.first_branch.index() + k] = try std.fmt.allocPrint(arena, "i(v{d})", .{k});
@@ -462,7 +514,7 @@ fn names(arena: Allocator, circuit: *const Circuit) Allocator.Error![]const []co
     };
     // Nodes, branches and internal unknowns are every unknown, once.
     assert(named == list.len);
-    return list;
+    return named_list;
 }
 
 /// The first field of `placed` that names a body this spine does not run,
@@ -477,8 +529,8 @@ fn unbuilt(placed: plan.Plan) ?plan.Field {
         .torn_krylov => return .linear,
     }
     switch (placed.what.integrator) {
-        .none => {},
-        .trapezoid_gear2, .step_machine => return .integrator,
+        .none, .trapezoid_gear2 => {},
+        .step_machine => return .integrator,
     }
     switch (placed.what.steady) {
         .none => {},
