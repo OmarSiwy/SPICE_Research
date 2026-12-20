@@ -2209,6 +2209,190 @@ threshold, N2 proven), `src/bench/` (`cmosGrid`, the N2 line), `tools/bench.zig`
 (pins on the command line), `tests/continuation.zig`, `slice.zig`,
 `known_gaps*` and `placement/cases.zig` (the new interfaces; the gap row gone).
 
+## Steady: periodic steady state, PAC and PNOISE, digital primitives (plan phase 5)
+
+**P1. One analysis, `pss`, and the plan's solver.**
+Decision 6.4 makes the periodic steady state the analysis and shooting and
+harmonic balance its solvers, so `src/analysis/pss.zig` runs whichever
+`plan.Steady` names: the spine passes it into the context as it passes the
+integrator (`run/root.zig`), `unbuilt` no longer refuses either, and a
+steady pin reaches periodic batches only (a session of them holds operating
+points too, as T9). The planner keeps its rule (harmonic balance on the
+hint `linear`, shooting otherwise); no session carries hints, so harmonic
+balance runs only when pinned (request 39). `pss` requires R1, R2, R4 and
+R6 (the preconditioner's complex factors); R8 is met by recomputing `G`
+and `C` (shooting carries the sensitivities along the period, harmonic
+balance holds its samples), since no member provides it. What a row
+publishes: the period's `S + 1` points with their times (the last at the
+period, equal to the first), the state at t = 0 as the row's values.
+
+**P2. Shooting's flow is the fixed-grid trapezoid on the transient's pieces, not `tran.zig`'s loop.**
+`periodic.Flow` steps every lane of the batch through one period of
+`steps` equal steps with the technique's companion assembly, the device
+stage, Newton's acceptance with limiting and the direct factor: the
+transient's machinery. `tran.zig`'s batch is private to an analysis file
+(an analysis cannot import another) and steers its grid by the truncation
+error, which would make the period map discontinuous in its start. The
+period starts from the state alone, its rate `b(0) - f(x(0))` on every row
+with a charge and zero elsewhere, as the collection's `tran` starts
+(`scripts/models.py`), so the map `x(0) -> x(T)` is a function of `x(0)`
+and its fixed point a periodic orbit of the discrete flow (the rate is
+periodic with the state). Alternative: the transient's loop moved into a
+shared module, as `operating_point.zig` was; a larger edit of another
+builder's file for a grid the shooting would pin anyway.
+
+**P3. Shooting is Newton on every unknown with the monodromy from the step sensitivities.**
+The collection shoots on the states and recomputes the algebraic unknowns;
+the core shoots on all of `x`: the fixed point is the same (it is
+consistent, so the algebraic rows hold), the algebraic columns of `M` are
+harmless (`M - I` has `-1` there), and nothing needs a state selection. The
+derivative of the discrete map is the same recursion on the sensitivity
+columns with each step's own factor: Newton's acceptance keeps the point it
+linearised at, so the last factor of a step is at the converged point
+(A08: "the factorisations are those already computed"). An oscillator adds
+the period's column, the weight's own derivative `dw/dT = -w/T`, exact for
+the discrete map, and the phase row `x(0)[entry] = level` (A08's
+`i_L(0) = 0`). The update is dense (`steady.shooting`, up to 2,000
+unknowns); matrix-free GMRES on `M - I` is not built: the planner has no
+field that would choose it (request 39). The bound is `itl1` periods, the
+acceptance SPICE's update test on every unknown and `reltol` on the
+period. Known ceiling: the trapezoid's stiff modes have multipliers near
+`(-1)^steps`, so `M - I` is near singular on a circuit with modes much
+faster than the step; Gear-2 or a backward-Euler opening step would damp
+them (not built).
+
+**P4. Harmonic balance on the collocation basis, the samples the lanes of one stage.**
+`periodic.Balance` evaluates every device at every sample in one batched
+call (S lanes), forms `R_n = f(x_n) - b(t_n) + sum_m D_nm q(x_m)` with the
+spectral derivative (`steady.spectral`, odd and even `S`), and solves each
+Newton step by flexible GMRES (`solver.linear.gmres`, the torn builder's,
+after the merge removed this phase's own) applying `diag(G_n) + D diag(C_m)`
+from the stage's planes, preconditioned by the period's mean
+`G + jkwC`, `k = 0 .. K`, factored as the `K + 1` lanes of one complex factor
+on the mean `G`'s own pivot order (A07 section 7; round 3's P1). GMRES stops
+at `reltol` times the Newton residual (decision 6.1: derived from the
+user's tolerance; its own oracle is the collection's dense Newton) and at
+128 steps. An oscillator adds `w` with the column `(D q) / w` and the phase
+row; the border is not preconditioned. Each lane of a batch is solved on
+its own (its samples are the stage's lanes), so its bytes are its run
+alone. A driven circuit starts at its operating point in every sample (the
+collection starts at the quasi-static points; both converge to the same
+samples); an oscillator at one period of the flow from its start.
+
+**P5. A warm-up and one phase condition for both solvers.**
+`Params.settle` runs that many periods of the plain flow before shooting's
+first update or harmonic balance's sampled guess; an oscillator then starts
+at the last period's point nearest where its phase unknown crosses its level
+rising, so pinning it moves the state little. The bench's ring needs it:
+from the kicked start the shooting Newton has no basin. Both solvers pin
+`x(0)[entry] = level`, so their orbits share a time origin and compare
+sample by sample.
+
+**P6. PAC and PNOISE run on the waveform a `pss` row published.**
+Each depends on a `pss` row, reads its `S + 1` points, rebuilds `G(t_n)`,
+`C(t_n)` at the samples (`small_signal.Linearized` with the samples as lanes)
+and solves the conversion matrix `(G_n + jwC_n) p_n + sum_m D_nm C_m p_m`
+(`periodic.Conversion`), so they work on either solver's orbit (an even `S`
+from a shooting grid uses the cotangent `D`). Complex systems are solved by
+the same real GMRES on the real equivalent `[Re J, -Im J; Im J, Re J]`;
+alternative: complex GMRES, fewer iterations at most twice, a second body.
+The preconditioner is the mean `G + j(w + k w0) C` for every harmonic index
+as the lanes of one factor per frequency.
+
+**P7. PAC publishes one row per frequency and sideband.**
+Each row is the sideband's frequency `f + k f0` and every unknown, complex,
+for `k = -sidebands .. sidebands` (`Params.sidebands`, 2 by default): AC's
+result shape with the sideband as one more point of the scale.
+
+**P8. PNOISE: one transposed solve, the transposed preconditioner, folding by Parseval.**
+`J^T y = c` with `c` the output's mean over the samples (the collection's
+"zeroth harmonic of vo"); `D` is antisymmetric, so `J^T y = G^T y + C^T (jw y
+- D y)`, with `G^T` and `C^T` applied column by column; the preconditioner's
+transpose is `F Lambda^T F^-1` (the transforms in the other order, each
+harmonic's transposed solve). A source between rows `a` and `b` with density
+`S(t_n)` folds over all `S` sidebands; the sum of the squared transfers is
+`S sum_n |(y_a - y_b)_n|^2 S(t_n)` by Parseval, exact for the full set the
+collection sums. The output density is published per root hertz, as `noise`
+publishes it, each source's share in squared units. Not for an autonomous
+orbit (A09 section 4): its multiplier at 1 makes `J` singular at the
+carrier; nothing refuses it.
+
+**P9. Digital primitives under the unchanged contract, and what they cannot do yet.**
+`toggle` (a toggle flip-flop) and `nand` are hand-written models whose bits
+are `State`, computed in `accept` from their input pins against the card's
+threshold (thresholds in) and committed by the host on accepted steps only
+(ML7's protocol, so a stage point or a rejected step never moves one); their
+output is the bridge, a level through the card's drive conductance into the
+card's pin capacitance (`models/bridge.zig`): the edge's shape is that RC
+(drive strength and edge shape out, as stamps). A chain of toggles is a
+ripple counter and a divider. Three parts of the brief are left out, each a
+request: `accept` gets no time, so a block cannot schedule a delayed edge,
+a clock primitive cannot exist and no `breakpoint` can come from the digital
+side (request 40); the transient watches node crossings named in its
+parameters, not a device's `crossing` functions, so the counter's clock pins
+are watched through `Params.crossings` (the existing locate path) at the
+threshold plus a microvolt (and minus, for a gate's falling input), so the
+point a crossing cuts the step at already reads the new side (request 41);
+`min_response_delay` has no caller. A periodic analysis holds device state
+at its committed value, so `pss` refuses a circuit holding a digital
+primitive (known gap `periodic_digital_state`, its check a toggle dividing
+its clock; ESpice's failure at the period boundary, `TODO.md` Part B 5.2,
+is the reason state must be carried, not restored); a production model's
+remembered fields are held as the operating point holds them (ML8: its
+latches move no value).
+
+**P10. A located crossing within the grid's resolution of a step's start is passed over.**
+Found by the ripple counter: the point a crossing cut the step at is
+written from the dense output's interpolation, which can read an ulp on the
+old side of the level, so the next step "crossed" at `theta` of an ulp and
+the clock asserted on a step of zero length. `watch.earliest` now takes a
+`minimum` (the grid's `merge` over the step) and skips a crossing at or
+before it, so a later crossing of the same step still counts; its side
+settles at the step's end. Regression: the watch's test of a level read an
+ulp high; the counter and gate tests. Alternative: settle the cut crossing's
+side from the cubic, which needs the located crossing's index out of
+`earliest`.
+
+**P11. The hand-written models are eight.**
+The cubic conductance (`cubic`, A08's `i = -g_a v + g_3 v^3`) for the
+collection's oscillator, and the two digital primitives, join the five of
+the shared example: one file each, a line in `device/models.zig`, two GPU
+entries each. `tests/devices.zig` (the fixture covers the shared example's
+five; the generic derivative and width tests now cover eight),
+`tests/models.zig` (production kinds after the hand-written count, not 5)
+and `small_signal/parameters.zig` (a model with an empty card names no
+card field) were edited for it.
+
+**P12. A bench case may pin what the planner cannot be told.**
+`harmonic_balance` declares `pins = .{ .steady = .harmonic_balance }`;
+`measure.session` and `measure` apply a case's pins over the caller's.
+Every other case still runs the planner's choice. The BSIM4 oscillator case
+was not added: a CMOS ring generator is missing and shooting carries one
+sensitivity column per unknown; affordable at a few stages, left for the
+next phase.
+
+**P13. S4 stays a known gap.**
+What remains: the warped envelope is harmonic balance with the slow axis's
+BDF2 companion (`w1 q_n + history_n` added to every sample's residual and
+`w1 C_n` to its diagonal blocks) and `w` an unknown per slow step with the
+phase row: `periodic.Balance` with a slow term. Its stub's signature
+(`solver.integrate.warped_envelope.run` on a circuit) cannot evaluate devices
+from the `solver` module, so the body belongs in an `envelope` analysis over
+`periodic.Balance`, with the stub's check moved there; the D5 seam (the
+envelope's phase and crossing times) is then its published `w` per slow
+step. The unwarped multi-time envelope (A10) is the same body with `w`
+fixed. Not started: phases 1 to 3 and 5 took the time.
+
+**P14. Files outside this phase's own, edited for it.**
+`src/run/root.zig` (P1), `src/analysis/tran.zig` and
+`src/solver/integrate/watch.zig` (P10), `src/device/models.zig`,
+`src/kernel/evaluate/entries.zig`, `tests/devices.zig`, `tests/models.zig`,
+`src/small_signal/parameters.zig` (P11), `src/bench/measure.zig` (P12),
+`src/bench/circuits/root.zig` (the ripple counter and the driven ladder),
+`src/solver/root.zig` (`steady`), `build/modules.zon` (the `periodic`
+module, the `steady` and `digital` suites), `tests/known_gaps.zig` (P9's
+row) and docs/TESTING.md's generated block.
+
 ## The bottleneck research's remaining fixes (items 3, 4, 5 and 11)
 
 **K22. When no lane holds the planes, the next fallback re-keys them; the planes replay and solve only groups that hold one of their lanes.**

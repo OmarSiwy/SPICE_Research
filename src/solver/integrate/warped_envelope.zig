@@ -18,6 +18,12 @@
 //! `timescales/s2_envelope.py` (127 Newton iterations where the unwarped
 //! envelope took 6,281 on a VCO toy). It is not an analysis file yet: the
 //! envelope analysis it would sit under is not built (DECISIONS.md, R2).
+//! What remains (DECISIONS.md, P13): the body is `periodic.Balance` with
+//! the slow axis's BDF2 companion added to every sample's residual and
+//! diagonal block, `omega` bordered with the phase row as for an
+//! oscillator, one solve per slow step; this signature cannot evaluate
+//! devices from the `solver` module, so the body belongs in an `envelope`
+//! analysis over `periodic.Balance`, and this file's check moves with it.
 //!
 //! Kill experiment (round 3 `timescales/REPORT.md`, S4): a ring VCO with
 //! BSIM4; dead if more than K = 30 harmonics are needed for 1% in

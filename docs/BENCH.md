@@ -70,9 +70,10 @@ unknowns, the smallest real design of brief 2.5, each a few seconds a run.
 | `tran_postlayout_thin` | Post-layout, single run | the thin ring in transient from the kicked state, 1 ns | 73,339 | stamp_linear | runnable (section 12) |
 | `postlayout_thick_dc` | Post-layout, single run | 64 x 192 SRAM-like array on an RC supply mesh, RC bit and word lines, coupled bit-line pairs (`sram`, `mesh`) | 73,731 | factor | runnable |
 | `ensemble_op` | Ensemble moments | the small ring at 1,024 supply draws (golden-ratio sequence, 5% either side) | 27 x 1,024 lanes | solve | runnable |
-| `mixed_signal_counter` | Mixed-signal | two toggling master-slave flip-flops of NOR gates, each into an RC (`counter`) | 24 | events | known gap: a digital model whose events drive the analog transient |
+| `mixed_signal_counter` | Mixed-signal | a ripple counter of eight toggle flip-flops (the digital primitive), each output into an RC that clocks the next, a 50 MHz clock over 32 periods in transient (`digital.ripple`) | 18 | events | runnable (section 17) |
 | `two_time_scales` | Widely separated time scales | 101-stage ring fed through a 1 ms RC (`ring`, slow supply) in transient from the kicked state, 20 ns | 104 | step_control | runnable (section 12) |
-| `periodic_steady_state` | Periodic and RF | 11-stage ring (`ring`) | 13 | solve (argued from counts) | known gap: shooting, harmonic balance |
+| `periodic_steady_state` | Periodic and RF | 11-stage ring (`ring`), its period found by shooting from the kicked state after 10 settling periods, 200 steps a period | 13 | solve (argued from counts) | runnable (section 17) |
+| `harmonic_balance` | Periodic and RF | a 10 kHz sine into an RC ladder of 24 sections with a junction at every node (`drivenLadder`), 16 harmonics, harmonic balance pinned | 26 | solve | runnable (section 17) |
 | `noise_one_instant` | Noise at one instant | 11-stage ring, whose crossing jitter is noise sampled at an instant | 13 | solve | known gap: the transient's trajectory for A6 (request 32); plain noise at the operating point runs, 1 MHz to 100 GHz (section 13) |
 | `dc_sweep` | Pre-layout sweeps | the small ring's supply swept 1.2 to 2.0 V in 64 points, a `dc` analysis, every point a lane | 27 x 64 lanes | evaluate (argued) | runnable (section 13) |
 | `ac_sweep` | Pre-layout sweeps | ring of 101 inverters, every wire an RC ladder of 10 segments, AC from the supply at 20 points a decade, 1 MHz to 100 GHz (101 frequency lanes) | 1,113 x 101 lanes | factor | runnable (section 13) |
@@ -1153,3 +1154,101 @@ post-layout blocks with supply meshes: it passes its restated kill test
 (a gain in time, not 30 iterations) on both mesh structures here, on DC,
 with square-law and with BSIM4 devices. It is proven (DECISIONS TK6) but
 chosen only by a pin until g is known before planning (TK8).
+
+## 17. The periodic and mixed-signal cases
+
+Same host, 2026-12-20, `zig build bench -Dprobe -- <case>` on the branch
+`steady`, one case per run (request 37), workers 2, medians of 5. Three
+cases that were known gaps or new run: `periodic_steady_state` (shooting,
+the planner's choice), `harmonic_balance` (new; harmonic balance, pinned
+by the case, DECISIONS P12) and `mixed_signal_counter` (the transient over
+the digital primitives, DECISIONS P9). The BSIM4 oscillator case was not
+added (P12).
+
+```
+periodic_steady_state  (Periodic and RF; stages=11)
+  runnable; queries 1, failed 0, Newton iterations at most 3; unknowns 13; linear sparse_lu (the features do not admit the alternative), width w4, workers 2
+  wall 14.070 ms, median of 5, spread 28.4% (13.810 to 17.812 ms)
+  region            share     calls          items      ns/item    median ms  spread   rate ns/item  distance  estimate ms  actual/est
+  assemble          23.9%     10766         718886        4.677       3.3626    2.1%              -         -            -           -
+  solve             18.7%     10740          16540      159.316       2.6351    1.2%              -    90.35x       0.0292       90.35
+  factor            16.0%      8140         146520       15.363       2.2510   14.7%          0.434    35.40x       0.0094      240.13
+  evaluate          12.5%     16308         179388        9.784       1.7551  231.0%              -         -            -           -
+  converge           8.7%      8143           8143      149.609       1.2183  111.9%              -         -            -           -
+  step_control       3.9%      5200           5200      104.972       0.5459    5.5%              -         -            -           -
+  stamp_linear       0.6%      2628           3392       26.714       0.0906   15.6%              -         -            -           -
+  commit_snapshot    0.5%      2600         270400        0.274       0.0740   27.9%              -         -            -           -
+  symbolic           0.1%         1             47      264.340       0.0124  106.9%              -         -            -           -
+  output             0.1%         2          22616        0.547       0.0124   97.3%              -         -            -           -
+  schedule           0.0%         2              2      941.500       0.0019  204.9%              -         -            -           -
+  plan               0.0%         1              1      619.000       0.0006  435.7%              -         -            -           -
+  unattributed      15.0%                                             2.1100
+  weakest   assemble: 23.9% of wall, no ceiling to compare against: measure its rate | expected solve: differs
+  accounting unattributed time is above 5% of wall: the accounting is the bug (docs/BENCH.md)
+
+harmonic_balance  (Periodic and RF; sections=24 harmonics=16)
+  runnable; queries 1, failed 0, Newton iterations at most 6; unknowns 26; linear sparse_lu (the features do not admit the alternative), width w4, workers 2
+  wall 6.699 ms, median of 5, spread 61.3% (3.359 to 7.463 ms)
+  region            share     calls          items      ns/item    median ms  spread   rate ns/item  distance  estimate ms  actual/est
+  solve             94.2%        20             60   105126.483       6.3076   65.8%              -   161.48x       0.0391      161.48
+  evaluate           1.7%        20           5088       22.460       0.1143   30.7%              -         -            -           -
+  assemble           1.4%        26          26560        3.475       0.0923    5.8%              -         -            -           -
+  factor             0.7%        20           2668       16.545       0.0441   61.3%          0.434    38.12x       0.0120        3.69
+  symbolic           0.3%         1             75      273.600       0.0205   40.0%              -         -            -           -
+  output             0.2%         3           7760        1.581       0.0123   52.1%              -         -            -           -
+  converge           0.1%        20            212       37.325       0.0079   10.9%              -         -            -           -
+  schedule           0.1%         3             36      203.556       0.0073   57.4%              -         -            -           -
+  stamp_linear       0.0%         2           5134        0.577       0.0030  142.3%              -         -            -           -
+  plan               0.0%         2              2      639.500       0.0013  204.1%              -         -            -           -
+  unattributed       1.3%                                             0.0886
+  weakest   solve: 94.2% of wall, 161.48x the plan's estimate: far from its ceiling, fix the code | expected solve: matches
+
+mixed_signal_counter  (Mixed-signal; flip_flops=8 periods=32)
+  runnable; queries 1, failed 0, Newton iterations at most 8478; unknowns 18; linear sparse_lu (the features do not admit the alternative), width w4, workers 2
+  wall 19.183 ms, median of 5, spread 14.9% (17.538 to 20.399 ms)
+  region            share     calls          items      ns/item    median ms  spread   rate ns/item  distance  estimate ms  actual/est
+  assemble          22.2%     12884         890396        4.792       4.2665   69.8%              -         -            -           -
+  factor            19.7%      8480          67840       55.835       3.7879   66.3%          0.434   128.65x       0.0010     3636.58
+  step_control      10.1%     12717          12717      152.122       1.9345    2.7%              -         -            -           -
+  commit_snapshot   10.0%      4239        4795632        0.402       1.9273   78.4%              -         -            -           -
+  solve              5.5%      8480           8480      124.506       1.0558   83.1%              -   238.50x       0.0044      238.50
+  converge           4.0%      8480           8480       91.381       0.7749  149.5%              -         -            -           -
+  evaluate           3.1%     12799         102392        5.765       0.5902    5.0%              -         -            -           -
+  output             1.5%      4243         631688        0.465       0.2940   15.1%              -         -            -           -
+  events             1.4%      4239            165     1616.552       0.2667    0.5%              -         -            -           -
+  stamp_linear       1.4%      4241          48815        5.330       0.2602    5.4%              -         -            -           -
+  symbolic           0.1%         1             34      671.441       0.0228   26.7%              -         -            -           -
+  schedule           0.1%         3              4     4652.000       0.0186  181.7%              -         -            -           -
+  plan               0.0%         2              2     2446.500       0.0049   48.6%              -         -            -           -
+  unattributed      20.7%                                             3.9790
+  weakest   assemble: 22.2% of wall, no ceiling to compare against: measure its rate | expected events: differs
+  accounting unattributed time is above 5% of wall: the accounting is the bug (docs/BENCH.md)
+```
+
+What it says:
+- **Shooting on the ring** converges in 3 updates after 10 settling
+  periods (the brief's evidence: 4 shooting-Newton iterations): 13
+  periods of 200 steps, about 3.1 Newton iterations a step, the three
+  shooting periods carrying 14 sensitivity columns (13 unknowns and the
+  period; `solve`'s 8,400 column items). The work is the flow's, spread over
+  assembly, the column solves (`solve` holds both Newton's and the
+  sensitivities' solves) and the factor; the expected `solve` is second, at
+  18.7%. 15% is unattributed: 64,000 region calls of about 200 ns each on
+  13 unknowns, so the probe's own clock reads between regions (about 30 ns
+  a call, section 4.3) are most of it, as on the 25-stage ring of section
+  12. A larger ring would bring it under 5% and make the dense update's
+  `N^2` columns the cost.
+- **Harmonic balance on the ladder** is the GMRES solve, as A07 section 7
+  predicts: 94% of wall in 20 Newton-step solves of 33 samples by 26
+  unknowns (858 real unknowns), about 0.3 ms each; the preconditioner's
+  factor (17 complex lanes of the mean `G + jkwC`) is 0.7%. The run
+  measured 3.3 to 7.5 ms across runs on this host (another builder's
+  build ran alongside); its counts did not move.
+- **The ripple counter** runs 4,239 accepted steps and 165 located clock
+  crossings in 32 clock periods: events are 1.4% of wall, not the binding
+  region the brief's evidence expects. What a crossing costs is in the
+  steps it cuts (the restart at order 1 and the short step after it), so it
+  shows in `assemble`, `factor` and `step_control`. 20.7% is unattributed:
+  the transient's truncation-error and step-machine work outside every
+  region (request 42), and the clock reads on an 18-unknown circuit.
+

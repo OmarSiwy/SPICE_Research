@@ -1,0 +1,354 @@
+//! Harmonic balance on the collocation basis: a circuit, a guess of one
+//! period's `S` samples and the period in; the samples of the periodic
+//! steady state (and, for an autonomous circuit, its period) out. The
+//! samples are the lanes of one device stage, so every device is evaluated
+//! at every sample in one batched call, and the residual is the circuit's
+//! own at each sample plus the spectral derivative of the charges,
+//! `R_n = f(x_n) - b(t_n) + sum_m D_nm q(x_m)`. Newton's matrix
+//! `J = diag(G_n) + (D x I) diag(C_m)` is never formed: each Newton step
+//! solves `J dx = -R` by flexible GMRES (`solver.linear.gmres`), applying `J` from the stage's
+//! `G_n` and `C_n`, preconditioned block-diagonally in harmonics by the
+//! period's mean `G + jkwC` for `k = 0 .. K`, the `K + 1` harmonics the
+//! lanes of one complex factor. An autonomous circuit adds the angular
+//! frequency as an unknown, `dR/dw = (D q) / w`, and the phase row
+//! `x_0[p] = level`. Newton's acceptance is SPICE's on every sample (a
+//! limited sample or the first iteration is not accepted, and an accepted
+//! solve keeps the point it was linearised at); GMRES stops at `reltol`
+//! times the Newton residual (decision 6.1: derived from the user's
+//! tolerance, DECISIONS P3).
+//! Cites: circuit-sim-by-hand `analyses/07-harmonic-balance.md` sections 1
+//! (the collocation view: `diag(g_n) + D diag(c_n)`) and 7 (matrix-free
+//! GMRES, the block-diagonal preconditioner `G_avg + jkwC_avg`) and
+//! `scripts/s05_hb.py` (`hb_full`); round 3 `timescales/REPORT.md` 3.1 (P1,
+//! the incumbent preconditioner) and 3.3 (autonomous harmonic balance);
+//! Kundert, White and Sangiovanni-Vincentelli, Steady-State Methods for
+//! Simulating Analog and Microwave Circuits, Kluwer 1990.
+//!
+//! Contents:
+//! - `pub const Result = struct`: what one solve reached.
+//! - `pub const Hold = struct`: a source held at a value, or none.
+//! - `pub fn Balance(comptime T: type) type`: one query's harmonic balance on technique `T`.
+//!     - `pub fn init(gpa: Allocator, context: anytype, harmonics: u16, autonomous: bool) Allocator.Error!Self`
+//!     - `pub fn deinit(balance: *Self, gpa: Allocator) void`
+//!     - `pub fn solve(balance: *Self, gpa: Allocator, context: anytype, guess: []const f64, period: f64, phase: ?Phase, hold: Hold) Allocator.Error!Result`
+//!     - `pub fn solution(balance: *const Self) []const f64`
+
+const std = @import("std");
+const assert = std.debug.assert;
+const Allocator = std.mem.Allocator;
+const core = @import("core");
+const solver = @import("solver");
+const probe = @import("probe");
+const assembly = @import("assembly");
+const small_signal = @import("small_signal");
+const steady = solver.steady;
+const sparse_lu = solver.linear.sparse_lu;
+const spectral = steady.spectral;
+const plane_math = @import("samples.zig");
+const Phase = steady.shooting.Phase;
+const waveform = core.circuit.waveform;
+
+/// What one harmonic-balance solve reached: whether Newton accepted, its
+/// iterations, the GMRES iterations under them, and the period (the
+/// guess's for a driven circuit). The samples are `Balance.solution()`.
+pub const Result = struct { converged: bool, iterations: u16, krylov: u32, period: f64 };
+
+/// A source held at a value through the period (a sweep's point): a row
+/// of the source table, or none (`maxInt`).
+pub const Hold = struct { source: u32 = std.math.maxInt(u32), volts: f64 = 0 };
+
+/// The most GMRES steps of one Newton step: the block preconditioner keeps
+/// a solve to 2 to 73 on round 3's ladder.
+const depth = 128;
+
+/// One query's harmonic balance on technique `T`: its `S = 2K + 1` samples
+/// are the lanes of its device stage. `context` names the circuit, its
+/// layout, the system, the linear solver's symbolic part (sparse LU), the
+/// accuracy options, the pool, the width and the site.
+pub fn Balance(comptime T: type) type {
+    return struct {
+        sample_count: u32,
+        autonomous: bool,
+        memory: []f64,
+        /// The samples, `[unknown * S + sample]`, then ground at zero.
+        x: []f64,
+        /// `D q` at the iterate.
+        derived: []f64,
+        /// The charges at the iterate, then a vector's `C v`.
+        product: []f64,
+        /// The right-hand side `-R`, with the phase row last when autonomous.
+        rhs: []f64,
+        d: []f64,
+        roots: spectral.Roots,
+        times: []f64,
+        held_volts: []f64,
+        base: []f64,
+        /// The period's mean `G` and `C`, one lane each.
+        mean: [2][]f64,
+        held: []u32,
+        limited: []bool,
+        volts: []f64,
+        /// `G + jkwC` of the harmonic lanes, and a vector's harmonics.
+        admittances: sparse_lu.Split([]f64),
+        harmonics: sparse_lu.Split([]f64),
+        factor: sparse_lu.ComplexNumeric,
+        /// The mean `G`'s pivot order, whose structure `factor` replays on:
+        /// it lives until the next Newton iteration's.
+        order: ?small_signal.Order = null,
+        stage: assembly.Stage,
+        planes: T.Planes,
+        /// The Krylov workspace of one system, and its scaled right-hand
+        /// side, the operator's scaled image and the solution.
+        krylov: solver.linear.gmres.Space,
+        scaled: []f64,
+        image: []f64,
+        step: []f64,
+
+        const Self = @This();
+
+        /// Allocates the planes of `2 * harmonics + 1` samples and stamps
+        /// the step-size planes once. Caller owns it and must `deinit` it.
+        /// Errors: `OutOfMemory`, with nothing left allocated.
+        /// Asserts at least one harmonic and at most `samples_max` samples.
+        pub fn init(gpa: Allocator, context: anytype, harmonics: u16, autonomous: bool) Allocator.Error!Self {
+            const system = context.system;
+            const n: usize = system.unknown_count;
+            const samples: u32 = 2 * @as(u32, harmonics) + 1;
+            assert(harmonics >= 1);
+            assert(samples <= spectral.samples_max);
+            const plane = n * samples;
+            const length = plane + @intFromBool(autonomous);
+            const g_slots: usize = system.conductance.pattern.slotCount();
+            const c_slots: usize = system.capacitance.pattern.slotCount();
+            const lanes: usize = @as(usize, harmonics) + 1;
+            var balance: Self = undefined;
+            balance.sample_count = samples;
+            balance.autonomous = autonomous;
+            balance.memory = try gpa.alloc(f64, (plane + samples) + 3 * plane + 4 * length + samples * samples + 4 * samples + g_slots + c_slots);
+            errdefer gpa.free(balance.memory);
+            var rest = balance.memory;
+            balance.x = take(&rest, plane + samples);
+            inline for (.{ "derived", "product", "base" }) |field| @field(balance, field) = take(&rest, plane);
+            inline for (.{ "rhs", "scaled", "image", "step" }) |field| @field(balance, field) = take(&rest, length);
+            balance.d = take(&rest, samples * samples);
+            balance.roots = .{ .cos = take(&rest, samples), .sin = take(&rest, samples) };
+            balance.times = take(&rest, samples);
+            balance.held_volts = take(&rest, samples);
+            balance.mean = .{ take(&rest, g_slots), take(&rest, c_slots) };
+            assert(rest.len == 0);
+            balance.roots.fill();
+            balance.held = try gpa.alloc(u32, samples);
+            errdefer gpa.free(balance.held);
+            balance.limited = try gpa.alloc(bool, samples);
+            errdefer gpa.free(balance.limited);
+            balance.volts = try gpa.alloc(f64, context.circuit.voltage_sources.volts.len * samples);
+            errdefer gpa.free(balance.volts);
+            balance.admittances = try sparse_lu.allocatePlane(gpa, .complex, g_slots * lanes);
+            errdefer sparse_lu.freePlane(gpa, balance.admittances);
+            balance.harmonics = try sparse_lu.allocatePlane(gpa, .complex, n * lanes);
+            errdefer sparse_lu.freePlane(gpa, balance.harmonics);
+            balance.factor = try .init(gpa, @intCast(lanes));
+            errdefer balance.factor.deinit(gpa);
+            balance.stage = try .init(gpa, context.circuit, context.layout, samples);
+            errdefer balance.stage.deinit(gpa);
+            balance.planes = try .init(gpa, system, samples);
+            errdefer balance.planes.deinit(gpa);
+            balance.krylov = try .init(gpa, @intCast(length), @intCast(@min(length, depth)), 1);
+            balance.order = null;
+            // The step-size planes at zero with every source at zero (DECISIONS T4).
+            @memset(balance.x, 0);
+            @memset(balance.volts, 0);
+            assembly.linearize(.step_size, context.circuit, context.layout, &balance.stage, balance.x, context.pool, context.width, context.site);
+            T.stampLinear(system, context.circuit, balance.stage, &balance.planes, balance.volts, context.pool, context.width, context.site);
+            @memcpy(balance.base, balance.planes.offset);
+            return balance;
+        }
+
+        /// Frees everything with the `gpa` that `init` used.
+        pub fn deinit(balance: *Self, gpa: Allocator) void {
+            if (balance.order) |*order| order.deinit(gpa);
+            balance.krylov.deinit(gpa);
+            balance.planes.deinit(gpa);
+            balance.stage.deinit(gpa);
+            balance.factor.deinit(gpa);
+            sparse_lu.freePlane(gpa, balance.harmonics);
+            sparse_lu.freePlane(gpa, balance.admittances);
+            gpa.free(balance.volts);
+            gpa.free(balance.limited);
+            gpa.free(balance.held);
+            gpa.free(balance.memory);
+            balance.* = undefined;
+        }
+
+        /// Solves for the periodic steady state from `guess` (the `S`
+        /// samples of one period, `[unknown * S + sample]`) at `period`
+        /// seconds: driven when `phase` is null, else autonomous with the
+        /// period an unknown and `x_0[entry] = level`. Afterwards
+        /// `solution()` holds the last point Newton linearised at. Errors:
+        /// `OutOfMemory`. Asserts the guess's size and a positive period.
+        pub fn solve(balance: *Self, gpa: Allocator, context: anytype, guess: []const f64, period: f64, phase: ?Phase, hold: Hold) Allocator.Error!Result {
+            const samples = balance.sample_count;
+            const plane = balance.derived.len;
+            assert(guess.len == plane);
+            assert(period > 0);
+            assert((phase != null) == balance.autonomous);
+            @memcpy(balance.x[0..plane], guess);
+            @memset(balance.x[plane..], 0);
+            @memset(balance.held, hold.source);
+            @memset(balance.held_volts, hold.volts);
+            if (phase) |pinned| balance.x[pinned.entry * samples] = pinned.level;
+            var omega = 2 * std.math.pi / period;
+            var krylov_iterations: u32 = 0;
+            assembly.seedLimits(context.circuit, context.layout, &balance.stage, balance.x, context.pool);
+            const site = context.site;
+            for (0..context.accuracy.itl1) |iteration| {
+                balance.residualAt(context, omega);
+                try balance.precondition(gpa, context, omega);
+                const solved = probe.begin(site.io);
+                // GMRES on the system scaled by its tolerance, `reltol` of the
+                // right-hand side: it stops at an estimate of 1.
+                const tolerance = context.accuracy.reltol * norm(balance.rhs);
+                if (tolerance > 0) {
+                    for (balance.scaled, balance.rhs) |*scaled, value| scaled.* = value / tolerance;
+                    balance.krylov.start(balance.scaled, context.pool, context.width);
+                    var j: u16 = 0;
+                    while (balance.krylov.running()) : (j += 1) {
+                        balance.preconditioned(context, balance.krylov.vector(j), balance.krylov.direction(j));
+                        balance.apply(context, omega, phase, balance.krylov.direction(j), balance.image);
+                        for (balance.image) |*value| value.* /= tolerance;
+                        balance.krylov.arnoldi(j, balance.image, context.pool, context.width);
+                    }
+                    balance.krylov.combine(balance.step, context.pool, context.width);
+                } else @memset(balance.step, 0);
+                krylov_iterations += balance.krylov.steps[0];
+                probe.end(solved, site.io, site.ledger, site.worker, site.query, .solve, balance.krylov.steps[0]);
+                const converging = probe.begin(site.io);
+                const step = balance.step;
+                const frequency_step = if (balance.autonomous) step[plane] else 0;
+                const settled = iteration > 0 and
+                    std.mem.findScalar(bool, balance.limited, true) == null and
+                    balance.within(context, step[0..plane]) and
+                    @abs(frequency_step) <= context.accuracy.reltol * @abs(omega);
+                if (!settled) {
+                    for (balance.x[0..plane], step[0..plane]) |*value, change| value.* += change;
+                    omega += frequency_step;
+                }
+                probe.end(converging, site.io, site.ledger, site.worker, site.query, .converge, samples);
+                if (settled) return .{ .converged = true, .iterations = @intCast(iteration + 1), .krylov = krylov_iterations, .period = 2 * std.math.pi / omega };
+                if (!std.math.isFinite(omega) or omega <= 0) break;
+            }
+            return .{ .converged = false, .iterations = context.accuracy.itl1, .krylov = krylov_iterations, .period = 2 * std.math.pi / omega };
+        }
+
+        /// The samples of the last point Newton linearised at.
+        pub fn solution(balance: *const Self) []const f64 {
+            return balance.x[0..balance.derived.len];
+        }
+
+        // ---- private ----
+
+        /// The sources at the sample times, the devices at every sample
+        /// (`G_n`, `C_n`, the charges), `D q`, and `rhs = -R`.
+        fn residualAt(balance: *Self, context: anytype, omega: f64) void {
+            const system = context.system;
+            const samples_count = balance.sample_count;
+            const plane = balance.derived.len;
+            spectral.differentiation(samples_count, omega, balance.d);
+            for (balance.times, 0..) |*time, sample| time.* = 2 * std.math.pi / omega * @as(f64, @floatFromInt(sample)) / @as(f64, @floatFromInt(samples_count));
+            const sources = context.circuit.voltage_sources;
+            waveform.valuesAt(sources.shapes, sources.parameter_starts, sources.parameters, balance.times, balance.held, balance.held_volts, balance.volts);
+            T.stampSources(system, &balance.planes, balance.base, balance.volts);
+            assembly.linearize(.iteration, context.circuit, context.layout, &balance.stage, balance.x, context.pool, context.width, context.site);
+            assembly.limitedLanes(context.circuit, context.layout, balance.stage, balance.limited);
+            T.assemble(system, balance.stage, &balance.planes, balance.x[0..plane], context.pool, context.width, context.site);
+            const assembled = probe.begin(context.site.io);
+            T.capacitance(system, balance.stage, &balance.planes, context.pool, context.width);
+            T.deviceCharges(system, balance.stage, &balance.planes, context.pool, context.width);
+            T.charges(system, &balance.planes, balance.x[0..plane], balance.product, context.pool, context.width);
+            @memset(balance.derived, 0);
+            plane_math.derive(balance.d, samples_count, balance.product, balance.derived, 1);
+            for (balance.rhs[0..plane], balance.planes.residual, balance.derived) |*r, static, dynamic| r.* = -(static + dynamic);
+            if (balance.autonomous) balance.rhs[plane] = 0;
+            probe.end(assembled, context.site.io, context.site.ledger, context.site.worker, context.site.query, .assemble, plane);
+        }
+
+        /// The period's mean `G` and `C`, and the complex factor of
+        /// `G + jkwC`, `k = 0 .. K`, on the order of the mean `G`.
+        fn precondition(balance: *Self, gpa: Allocator, context: anytype, omega: f64) Allocator.Error!void {
+            const system = context.system;
+            const site = context.site;
+            const factored = probe.begin(site.io);
+            const samples_count = balance.sample_count;
+            plane_math.mean(balance.planes.jacobian, samples_count, balance.mean[0]);
+            plane_math.mean(balance.planes.capacitance, samples_count, balance.mean[1]);
+            const lanes = balance.factor.lane_count;
+            var omegas: [spectral.samples_max]f64 = undefined;
+            var point_of_lane: [spectral.samples_max]u32 = @splat(0);
+            for (omegas[0..lanes], 0..) |*w, k| w.* = @as(f64, @floatFromInt(k)) * omega;
+            small_signal.admittance.fill(.{
+                .point_count = 1,
+                .conductance_slots = system.conductance.pattern.slotCount(),
+                .conductance = balance.mean[0],
+                .capacitance = balance.mean[1],
+                .capacitance_slots = system.capacitance_slots,
+            }, point_of_lane[0..lanes], omegas[0..lanes], balance.admittances);
+            if (balance.order) |*order| order.deinit(gpa);
+            balance.order = null;
+            balance.order = try .init(gpa, context.linear.sparse_lu.symbolic, balance.mean[0], 0, 1, context.accuracy, context.pool);
+            const pairs = try sparse_lu.factor(balance.order.?.symbolic(), &balance.factor, .{ .re = balance.admittances.re, .im = balance.admittances.im }, .of(context.accuracy), gpa, context.pool, context.width);
+            probe.end(factored, site.io, site.ledger, site.worker, site.query, .factor, pairs);
+        }
+
+        /// `out = J in`: `G_n` and `D C_m` on the samples, the frequency's
+        /// column `(D q) / w` and the phase row when autonomous.
+        fn apply(balance: *Self, context: anytype, omega: f64, phase: ?Phase, in: []const f64, out: []f64) void {
+            const system = context.system;
+            const samples_count = balance.sample_count;
+            const plane = balance.derived.len;
+            solver.linear.apply(system.conductance.pattern, balance.planes.jacobian, in[0..plane], out[0..plane], samples_count, context.pool, context.width);
+            solver.linear.apply(system.capacitance.pattern, balance.planes.capacitance, in[0..plane], balance.product, samples_count, context.pool, context.width);
+            plane_math.derive(balance.d, samples_count, balance.product, out[0..plane], 1);
+            if (phase) |pinned| {
+                for (out[0..plane], balance.derived) |*value, dynamic| value.* += in[plane] * dynamic / omega;
+                out[plane] = in[pinned.entry * samples_count];
+            }
+        }
+
+        /// `out = M^-1 in`: the samples' harmonics, each solved on its own
+        /// `G + jkwC`, and back; the frequency's entry unchanged.
+        fn preconditioned(balance: *Self, context: anytype, in: []const f64, out: []f64) void {
+            const plane = balance.derived.len;
+            spectral.forwardReal(balance.roots, in[0..plane], balance.harmonics);
+            sparse_lu.solve(&balance.factor, balance.harmonics, context.pool, context.width);
+            spectral.inverseReal(balance.roots, .{ .re = balance.harmonics.re, .im = balance.harmonics.im }, out[0..plane]);
+            if (balance.autonomous) out[plane] = in[plane];
+        }
+
+        /// Whether `step` passes SPICE's test on every sample.
+        fn within(balance: *const Self, context: anytype, step: []const f64) bool {
+            const accuracy = context.accuracy;
+            const samples_count = balance.sample_count;
+            for (balance.x[0..step.len], step, 0..) |value, change, at| {
+                const floor = if (context.system.voltage[at / samples_count]) accuracy.vntol else accuracy.abstol;
+                const bound = accuracy.reltol * @max(@abs(value), @abs(value + change)) + floor;
+                if (!(@abs(change) <= bound)) return false;
+            }
+            return true;
+        }
+    };
+}
+
+// ---- private ----
+
+fn take(rest: *[]f64, len: usize) []f64 {
+    assert(rest.len >= len);
+    const taken = rest.*[0..len];
+    rest.* = rest.*[len..];
+    return taken;
+}
+
+fn norm(values: []const f64) f64 {
+    var sum: f64 = 0;
+    for (values) |value| sum += value * value;
+    return @sqrt(sum);
+}

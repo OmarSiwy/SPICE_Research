@@ -27,6 +27,7 @@ const linear = @import("known_gaps/linear.zig");
 const operating_point = @import("known_gaps/operating_point.zig");
 const time = @import("known_gaps/time.zig");
 const models = @import("known_gaps/models.zig");
+const periodic = @import("known_gaps/periodic.zig");
 
 /// One known gap.
 const Gap = struct {
@@ -53,6 +54,7 @@ const gaps = [_]Gap{
     .{ .name = "bit_equal_bypass", .item = .bit_equal_bypass, .body = "`src/solver/nonlinear/bypass.zig`", .source = "round 3 `prelayout/p1_dedup.py`", .expected = error.NotBuilt, .check = operating_point.bitEqualBypass },
     .{ .name = "wave_order_start", .item = .wave_order_start, .body = "`src/solver/nonlinear/wave_order.zig`", .source = "round 3 `prelayout/p3_op.py`", .expected = error.NotBuilt, .check = operating_point.waveOrderStart },
     .{ .name = "exact_product_front", .item = null, .hook = "none: B3, a hook for FP64-poor cards", .body = "`src/solver/linear/sparse_lu/front.zig` (`exactProduct`)", .source = "Ozaki, Ogita, Oishi and Rump, Numer. Algorithms 59, 2012 (error-free splitting); round 4 brief 2.5, \"Narrow precision\"", .expected = error.NotBuilt, .check = linear.exactProductFront },
+    .{ .name = "periodic_digital_state", .item = null, .hook = "none: a digital primitive's bits in a periodic steady state", .body = "`src/analysis/pss.zig` (`shoot`) and `src/periodic/flow.zig`", .source = "ESpice `development` `src/analysis/pss/Shoot.zig` and `TODO.md` Part B 5.2 (a5364cd)", .expected = error.LaneFailed, .check = periodic.periodicDigitalState },
     .{ .name = "warped_envelope", .item = .warped_envelope, .body = "`src/solver/integrate/warped_envelope.zig`", .source = "round 3 `timescales/s2_envelope.py`", .expected = error.NotBuilt, .check = time.warpedEnvelope },
 };
 

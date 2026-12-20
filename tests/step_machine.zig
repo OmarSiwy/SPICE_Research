@@ -225,7 +225,6 @@ test "B5 against the incumbent at matched accuracy on round 2's pulse trains" {
             const level = low * std.math.pow(f64, high / low, @as(f64, @floatFromInt(k)) / 3);
             const trapezoid = interpolate(&curves[0], level);
             const machine_point = interpolate(&curves[1], level);
-            std.debug.print("period {e} at error {e}: trapezoid {d:.0} steps {d:.0} iterations, B5 {d:.0} steps {d:.0} iterations: {d:.2}x fewer steps, {d:.2}x the iterations\n", .{ period, level, trapezoid.steps, trapezoid.iterations, machine_point.steps, machine_point.iterations, trapezoid.steps / machine_point.steps, machine_point.iterations / trapezoid.iterations });
             try testing.expect(machine_point.steps < trapezoid.steps);
             try testing.expect(machine_point.iterations < 2 * trapezoid.iterations);
         }
@@ -275,7 +274,6 @@ test "events located on the dense output match a tight reference's crossings, ea
                 if (time(ran.result, point) == event) break;
             } else return error.EventNotAnAcceptedTime;
         }
-        std.debug.print("{s}: {d} events, worst {e} s, steps {any}\n", .{ @tagName(integrator), ran.events.len, worst, ran.steps });
         try testing.expect(worst < 1e-6);
     }
 }

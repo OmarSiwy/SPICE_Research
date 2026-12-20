@@ -29,6 +29,9 @@ const cnl = @import("models/cnl.zig");
 const lrs = @import("models/lrs.zig");
 const sql = @import("models/sql.zig");
 const em1 = @import("models/em1.zig");
+const cubic = @import("models/cubic.zig");
+const toggle = @import("models/toggle.zig");
+const nand = @import("models/nand.zig");
 
 /// One tag per device model; a circuit batch stores its backing integer.
 /// The five hand-written models come first, by their `name`, then the
@@ -50,8 +53,10 @@ pub const HandWritten = kinds: {
     break :kinds @Enum(u16, .exhaustive, &tags, &std.simd.iota(u16, tags.len));
 };
 
-/// The five hand-written models, in tag order.
-const hand_written = [_]type{ rt, cnl, lrs, sql, em1 };
+/// The hand-written models, in tag order: the five of the shared example,
+/// the cubic conductance of the collection's oscillator, then the digital
+/// primitives (a toggle flip-flop and a NAND gate, each with its bridge).
+const hand_written = [_]type{ rt, cnl, lrs, sql, em1, cubic, toggle, nand };
 
 /// Every hand-written model's layout record, in tag order.
 const hand_layouts = list: {
