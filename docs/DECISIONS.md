@@ -879,7 +879,7 @@ geometric dissection takes 0.35 of the natural order's pairs; the check asks
 for at most 0.5. The comparison with minimum degree (ESpice's N4) comes with
 the port.
 
-**R15. ngspice's grid policy stays a stub.**
+**R15. ngspice's grid policy stays a stub (superseded by T3).**
 The task brief limits real bodies here to the coefficient tables and root
 location; the policy's check is a spec example worked from ngspice's
 formula, ready for its body.
@@ -1215,6 +1215,175 @@ converged rung, the limiting devices' previous point must be the new
 iterate, as ngspice restores `CKTstate0`; `assembly.seedLimits` seeds every
 lane, so `op` repeats its walk for the lanes the ladder moved (request 26).
 
+## The transient loop and B5 (plan phase 2)
+
+**T1. A source's waveform is circuit data; its value at t = 0 is the operating point's.**
+`Builder.voltageWaveform` stores a shape (constant, step, pulse, sine,
+piecewise-linear) as a kind and a run of parameters in the source table;
+`voltageSource` is the constant shape. The operating point reads each
+source at t = 0, so a transient from it starts at rest. A step with no
+rise jumps just after its delay (its value at the delay is `from`), so the
+delay is a breakpoint the loop lands on before the jump. Each lane's
+breakpoints are its sources' corners up to its end, without the source it
+holds, merged within ngspice's `10 delmin` keeping the later, its end last
+(`events.breakpoints.gather`). The source table is the foundation's
+(`src/core/circuit.zig`); the shapes live in `core/waveform.zig`.
+
+**T2. One pattern for the operating point and the transient.**
+`G`'s pattern in `charge_flux_mna` is the union of `G`'s and `C`'s
+structures, and `capacitance_slots` maps each `C` slot into it, so the
+symbolic factor is built once per topology and replayed by every
+iteration of every step and of the operating point before them.
+Alternative: a second pattern for `G + w C`, which would cost a second
+symbolic step and a second pivot sequence per lane. The technique file is
+not the transient's; the edit is recorded here and in T15.
+
+**T3. ngspice's step control, ported from ESpice (supersedes R15).**
+`policy.zig` is ESpice `development` `src/analysis/tran/integrator.zig` and
+its step control at a5364cd: `cktterr.c`'s bound per charge row (divided
+differences over the last three steps, `trtol` 7, R4's truncated error
+constants), the smallest over rows; `dctran.c`'s rules: accept when
+`min(2h, bound) > 0.9 h`, promote order 1 to 2 when the order-2 bound is
+over `1.05 h`, cut to `h / 8` at order 1 after a Newton failure, after a
+landed breakpoint order 1 and `0.1 min(saved, gap)`, the floor `delmin =
+1e-11 tmax` with breakpoints merged within `10 delmin`, and the first step
+`min(tstep, tstop / 100) / 10`, clipped to the first breakpoint, then
+divided by 10 again. The bound is per row, never a norm. The known
+gap `ngspice_grid_policy` is closed. On the RC deck the core takes
+ngspice's 460 points to 1e-23 s (T13).
+
+**T4. The step-size plane is restamped only when a lane's weight changes.**
+The transient Jacobian is `J_step + G_iteration + w C_iteration` with
+`J_step = G_step + w C_step` per lane; `stampCompanion` rewrites it when
+the attempt's weights differ in bytes from the last stamped. The sources'
+rows of the offset are rewritten every attempt over a base stamped with
+every source at zero (`stampSources`), so a source's edge costs one row.
+The step-size devices are linearised at zero, as the operating point's
+are: linearised at the start point, the offset counted `G x0` twice (a run
+of the shared example reached 4.15 V on `vd`, seen and fixed).
+
+**T5. A fixed grid, and backward Euler only on it.**
+`grid = .fixed` takes the print step with no truncation bound (observed
+order, the charge island); `.backward_euler` as a lane's method is
+refused on ngspice's grid, where backward Euler is only the order-1 step
+of the trapezoid or Gear-2, as in ngspice.
+
+**T6. Each lane is a clock of its own.**
+Time, step, order, saved step, breakpoints, held source and counts are
+columns with one entry per lane (`integrate.clock`); a lane batch attempts
+until no lane runs, every lane on its own grid; a lane whose proposal falls
+under its floor twice fails alone. Each lane's bytes equal its run alone,
+and one worker equals several (`tests/transient.zig`).
+
+**T7. A step's stages and their regions.**
+The attempt, its weights and its first iterate (`step_control`); the
+companion's plane when a weight changed and the sources (`stamp_linear`);
+the history (`assemble`); Newton (`evaluate`, `assemble`, `factor`,
+`solve`, `converge`); the charges, rates and bound (`step_control`);
+crossings located (`events`, opened only by a batch that watches some)
+and checked (`evaluate`, `assemble`); the verdicts (`step_control`); B5's
+audit (`evaluate`, `assemble`); the past moved or restored
+(`commit_snapshot`); the accepted points (`output`). The first iterate
+shares the attempt's region rather than opening its own: each region call
+costs the probe about 30 ns (V4), and on the transient cases what is left
+outside the regions is 0.5% to 3% of wall (docs/BENCH.md section 11).
+
+**T8. A located event is checked by one device evaluation; no joint solve.**
+A lane watches crossings (`Params.crossings`, a node and a level) and
+knows each one's side at its last accepted point. On an accepted step
+whose watched node changed side, the earliest crossing is located on the
+step's cubic Hermite dense output (R5, R6) and the devices are evaluated
+once at the located point: the KCL residual `f + C x'` within `reltol
+max(|f|, |C x'|) + abstol` on node rows and `vntol` on branch rows passes.
+`events.locate.decide` then cuts the step there (the new point is the
+dense output's, its past replaced) or rejects it and aims the retry at the
+event time. Nothing solves for the state and the crossing time together
+(owner rule O-TI).
+
+**T9. The integrator pin reaches transient batches only.**
+A session of transients holds their operating points too; pinning the
+integrator made those batches refuse (`PinNotApplicable`). The spine drops
+`overrides.integrator` for a batch whose family is not the transient.
+
+**T10. B5 as built.**
+TR-BDF2 at `gamma = 2 - sqrt 2` as two attempts on the clock: the first
+stage is staged (its point kept, never committed), the second judged.
+Both stages weigh `C` by `(2 + sqrt 2) / h`. The estimate is
+`2 k h (i0 / gamma - ig / (gamma (1 - gamma)) + i1 / (1 - gamma))` from
+the three rates in the step, `k = (-3 gamma^2 + 4 gamma - 2) / (12 (2 -
+gamma))`, and the bound `h cbrt(trtol tol / max(abstol, |est| / h))`. The
+judge accepts the first step untested and otherwise when the bound is at
+least `0.9 h`, proposing `min(bound, 2 h)`; a landed breakpoint does not
+restart it (the next step is `min(saved, step_max)`). Each accepted step's
+dense output is audited at its two Gauss points (R7) into the ledger. The
+plan's `integrator` chooses it (a pin, or the planner's rule for a
+transient with a digital share and no oscillator hint); `choose` is the
+cost rule a tuner reads. The known gap `step_machine` is closed.
+
+**T11. B5 against the incumbent, measured.**
+On round 2's pulse trains at matched accuracy (the incumbent at reltol
+1e-7 as reference, log-log interpolation), B5 takes 1.58 to 1.73 times
+fewer steps at 1.11 to 1.36 times the iterations on the settling deck
+(period 2 ms) and 1.53 to 1.91 times fewer at 1.01 to 1.28 times on the
+ringing deck (200 us). The test asserts fewer steps and under twice the
+iterations: B5 solves twice a step. Both integrators locate the 7
+crossings of a tight reference within 2.5e-7 s (incumbent) and 4.1e-7 s
+(B5) at reltol 1e-3, each event an accepted time.
+
+**T12. The first iterate is ngspice's MODEINITPRED.**
+Newton starts each attempt at `from + factor (from - behind)`: the last
+accepted point and the one before by `h / h_previous` (nothing before the
+first accepted step), on B5's first stage by `gamma h / h_previous`, on
+its second from the stage point and the accepted point by `(1 - gamma) /
+gamma`; the limiting devices are seeded at `from`, so the first
+evaluation is limited against it (ESpice `host_ops.zig` and `trbdf2.zig`
+at a5364cd). Newton publishes a point within its acceptance of the last
+update, so where it starts moves where it stops: without the prediction
+the inverter chain lay 5.4 mV from ngspice at an edge, with it 7.6 uV.
+
+**T13. ngspice's transient as fixtures (decision 6.12).**
+`tests/fixtures/ngspice_transient.py` writes three decks (an RC pulse
+train, a rectifier through EM1's Gummel-Poon twin, five inverters of
+SQL's MOS level 1 twin), runs ngspice 45.2 capped at 2 ps and at its
+default control, and records the reference, every default point, and
+ngspice's rejections and iterations. The core matches the default runs
+point for point (460, 111 and 432 points; times within 1e-23, 5e-17 and
+2e-15 s; the same 0, 5 and 2 rejections; 918, 306 and 938 iterations
+against 918, 306 and 940) and the values within 1.0e-14, 2.5e-7 and
+3.5e-5 V; capped within 4.0e-14, 2.4e-7 and 7.6e-6 V. Each tolerance is
+about ten times what was measured, with its reason in the fixture: the
+models' differences (junction gmin, the constants of kT/q) and Newton's
+stopping point. The generator takes ngspice's path; the binary is not in
+the repository.
+
+**T14. The bench's transients start from a kicked ring.**
+`circuits.kicked` gives every unknown of a ring one disagreement away from
+a logic state (ngspice's `uic` with every unknown given), so the ring
+switches at once and no case depends on noise to leave the metastable
+operating point. The single-circuit transient is a 333-stage ring and
+`two_time_scales` grew from 11 to 101 stages: on 27 or 14 unknowns a
+step's work is near the probe's clock reads, and the 25-stage ring
+measured 8.8% of wall outside every region (docs/BENCH.md section 11).
+
+**T15. Files outside the transient's own, edited for it.**
+`src/core/circuit.zig` (the waveform columns of the source table, T1);
+`src/technique/charge_flux_mna.zig` (the union pattern, `stampCompanion`,
+`assembleTransient`, `stampSources`, the charges, T2 and T4);
+`src/registry/analysis.zig` (a lane's prerequisites, `Waveform`, `Steps`,
+the outcome's waveforms and steps); `src/run/root.zig` (the report's
+steps and events, the transient's rows with time first, T9, both
+integrators runnable); `tests/shared_example.zig` (`buildDriven`);
+`src/bench/circuits/ring.zig` (`kicked`, T14); `tests/bench.zig` (the
+transient cases); `build/modules.zon` (the suites). Each change adds;
+nothing an existing caller reads changed meaning.
+
+**T16. Stateful devices are not driven by the loop yet.**
+No device on `main` declares `State`, so the loop moves only the
+unknowns' and charges' past (`integrate.past`); `events/state.zig`'s
+`commit` on accept and `discard` on reject, the stage's read-only view and
+the rejected-step snapshot test wait for the first stateful model (the
+`models` branch). The loop's `commit_snapshot` region is where they go.
+
 ## Brief section 6, default by default
 
 The review checked that each default of brief section 6 is taken and
@@ -1232,8 +1401,11 @@ recorded; where an earlier entry holds it, this names it.
   shooting and harmonic balance its solvers.
 - **6.5** (ngspice parity as an oracle): no. The oracles are the
   collection's scripts, analytic results and independent routes
-  (docs/TESTING.md); no test compares with ngspice. The ladder's closed
-  forms are checked against ngspice 45.2 when their generator runs (C9).
+  (docs/TESTING.md). The ladder's closed forms are checked against ngspice
+  45.2 when their generator runs (C9). The transient's three ngspice decks
+  are fixtures with a stated tolerance each (6.12, T13), checking that the
+  loop follows ngspice's rules, not that ngspice is right; on the RC deck
+  the closed form says how far ngspice itself is.
 - **6.6** (register N2 now): registered as a non-default candidate behind
   2g + 4; "Brief 6.6" above. The owner left it to the brief.
 - **6.7** (ensemble defaults): independent sampling (R16); Sobol and
@@ -1247,8 +1419,8 @@ recorded; where an earlier entry holds it, this names it.
 - **6.11** (smaller ones): bypass key bit-equal (registered item 6),
   explicit kernel parameters (F4, D6), S1's leftover charge not built,
   "nothing is CPU-only" and "no environment variable chooses" adopted (F18).
-- **6.12** (round 4): tolerance per fixture (no ngspice fixture is used
-  yet); N2's kill line as a time gain (the `torn_krylov` gap's check);
+- **6.12** (round 4): tolerance per fixture (the transient's three decks,
+  each tolerance with its reason in the fixture, T13); N2's kill line as a time gain (the `torn_krylov` gap's check);
   P2's per-instance charges re-read exactly (not built); the f32 guard by
   the scaled condition number (P8); Y4 a hook; B5 at a failed located event
   rejects and clips (R6, `events.locate.decide`); inverted blocks on a card

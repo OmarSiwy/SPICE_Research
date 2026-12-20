@@ -20,6 +20,9 @@
 //!     - `pub fn rate(dense: DenseOutput, entry: u32, lane: u32, theta: f64) f64`
 //!     - `pub fn crossing(dense: DenseOutput, entry: u32, lane: u32, threshold: f64) events.locate.Cubic`
 //! - `pub inline fn hermite(comptime F: type, x_old: F.V, x_new: F.V, rise_old: F.V, rise_new: F.V) [4]F.V`
+//! - `pub const Ends = struct`: a lane batch's planes at both ends of its steps.
+//! - `pub fn interpolate(ends: Ends, theta: []const f64, values: []f64, slopes: []f64) void`
+//! - `pub fn cubicOf(ends: Ends, entry: usize, lane: usize, threshold: f64) events.locate.Cubic`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -130,6 +133,49 @@ pub const DenseOutput = struct {
         return cubic;
     }
 };
+
+/// A lane batch's values and rates at both ends of each lane's step, and
+/// the steps: what the interpolant of every unknown is built from, read in
+/// place without filling a `DenseOutput`.
+pub const Ends = struct {
+    x_old: []const f64,
+    x_new: []const f64,
+    rate_old: []const f64,
+    rate_new: []const f64,
+    /// Each lane's step, in seconds.
+    step: []const f64,
+};
+
+/// Every entry's interpolated value and rate (per second) at each lane's
+/// own `theta`, into `values` and `slopes`. Allocates nothing. Asserts one
+/// theta per lane in [0, 1] and planes of one length.
+pub fn interpolate(ends: Ends, theta: []const f64, values: []f64, slopes: []f64) void {
+    const lanes = ends.step.len;
+    assert(theta.len == lanes);
+    assert(values.len == ends.x_old.len);
+    assert(slopes.len == ends.x_old.len);
+    for (theta) |at| assert(at >= 0 and at <= 1);
+    const Scalar = core.lanes.Lanes(f64, 1);
+    for (0..values.len / lanes) |entry| for (theta, ends.step, 0..) |at, step, lane| {
+        const index = core.lanes.laneIndex(entry, lane, lanes);
+        const c = hermite(Scalar, ends.x_old[index], ends.x_new[index], step * ends.rate_old[index], step * ends.rate_new[index]);
+        values[index] = c[0] + at * (c[1] + at * (c[2] + at * c[3]));
+        slopes[index] = (c[1] + at * (2 * c[2] + at * 3 * c[3])) / step;
+    };
+}
+
+/// The crossing function `x[entry] - threshold` of `lane` over its step,
+/// as the cubic `events.locate.earliest` finds roots of.
+pub fn cubicOf(ends: Ends, entry: usize, lane: usize, threshold: f64) events.locate.Cubic {
+    const lanes = ends.step.len;
+    const index = core.lanes.laneIndex(entry, lane, lanes);
+    assert(index < ends.x_old.len);
+    const step = ends.step[lane];
+    var cubic = hermite(core.lanes.Lanes(f64, 1), ends.x_old[index], ends.x_new[index], step * ends.rate_old[index], step * ends.rate_new[index]);
+    cubic[0] -= threshold;
+    assert(std.math.isFinite(cubic[0]));
+    return cubic;
+}
 
 /// The cubic Hermite interpolant in `theta` from the values at both ends and
 /// the rises `step * dx/dt` there: coefficients of `1, theta, theta^2,

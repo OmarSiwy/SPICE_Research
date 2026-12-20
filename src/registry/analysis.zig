@@ -8,6 +8,10 @@
 //! - `pub const Prerequisites = struct`: the queries one row needs run first, at most `max`.
 //! - `pub const Lanes = struct`: the lanes of one batch, as session rows.
 //!     - `pub fn count(lanes: Lanes) u32`, `pub fn parameterRow(lanes: Lanes, lane: usize) u32`
+//!     - `pub fn prerequisite(lanes: Lanes, lane: usize, index: usize) core.QueryId`
+//! - `pub const Waveform = struct`: the points a row publishes over time.
+//!     - `pub fn append(waveform: *Waveform, gpa: std.mem.Allocator, time: f64, values: []const f64, lane: usize, lane_count: usize) std.mem.Allocator.Error!void`
+//! - `pub const Steps = struct`: what a row's time loop did.
 //! - `pub const Outcome = struct`: the session's tables a lane batch writes its results into.
 //! - `pub fn Entry(comptime Technique: type) type`: the registry's row of one analysis.
 //! - `pub fn entry(comptime M: type, comptime path: []const u8, comptime Technique: type) Entry(Technique)`
@@ -38,6 +42,12 @@ pub const Lanes = struct {
     rows: []const core.QueryId,
     /// The query of every row of the session.
     queries: []const core.Query,
+    /// Row `r` needs rows `prerequisites[prerequisite_starts[r] ..
+    /// prerequisite_starts[r + 1]]` first, in the order its `depends`
+    /// named them: views of the schedule, empty where no row of the
+    /// session needs another.
+    prerequisite_starts: []const u32 = &.{},
+    prerequisites: []const core.QueryId = &.{},
 
     /// Lanes in the batch.
     pub fn count(lanes: Lanes) u32 {
@@ -51,6 +61,53 @@ pub const Lanes = struct {
         assert(lane < lanes.rows.len);
         return lanes.queries[lanes.rows[lane].index()].params;
     }
+
+    /// The session row of the `index`-th query lane `lane`'s `depends`
+    /// named; its results are in the session's tables before the batch runs.
+    /// Asserts that the lane exists and has that prerequisite.
+    pub fn prerequisite(lanes: Lanes, lane: usize, index: usize) core.QueryId {
+        const row = lanes.rows[lane].index();
+        const first = lanes.prerequisite_starts[row];
+        assert(first + index < lanes.prerequisite_starts[row + 1]);
+        return lanes.prerequisites[first + index];
+    }
+};
+
+/// The points a row publishes over time, a transient's waveform.
+pub const Waveform = struct {
+    /// Point-major: each point's time, then the row's values (the column
+    /// count of the analysis's `schema` less the time). Grown with the
+    /// allocator the analysis's `run` is given; the spine frees it.
+    points: std.ArrayList(f64) = .empty,
+    /// The time of every event located on the row's dense output and
+    /// settled (a step cut there, or landed on), in order; grown and freed
+    /// the same way.
+    events: std.ArrayList(f64) = .empty,
+
+    /// Appends one point: `time`, then lane `lane`'s value of every entry
+    /// of `values` (entries of `lane_count` lanes, adjacent). Errors:
+    /// `OutOfMemory`, with nothing appended.
+    pub fn append(waveform: *Waveform, gpa: std.mem.Allocator, time: f64, values: []const f64, lane: usize, lane_count: usize) std.mem.Allocator.Error!void {
+        assert(lane < lane_count);
+        assert(values.len % lane_count == 0);
+        const entries = values.len / lane_count;
+        try waveform.points.ensureUnusedCapacity(gpa, entries + 1);
+        waveform.points.appendAssumeCapacity(time);
+        for (0..entries) |index| waveform.points.appendAssumeCapacity(values[core.lanes.laneIndex(index, lane, lane_count)]);
+    }
+};
+
+/// What a row's time loop did: its steps, solves, events and audit.
+pub const Steps = struct {
+    accepted: u32 = 0,
+    rejected: u32 = 0,
+    /// Newton iterations over every attempt; each factors once.
+    iterations: u32 = 0,
+    /// Events located on the dense output and settled.
+    events: u32 = 0,
+    /// The largest defect of the run's dense output (B5's audit), in
+    /// amperes on a node row; NaN where no audit ran.
+    audit: f64 = std.math.nan(f64),
 };
 
 /// The session's tables a lane batch writes its results into, one entry
@@ -68,6 +125,10 @@ pub const Outcome = struct {
     /// continuation ladder it converged on and the Newton iterations each
     /// rung took.
     continuation: []solver.nonlinear.continuation.Record,
+    /// Row `r`'s points over time, for an analysis that publishes a waveform.
+    waveforms: []Waveform = &.{},
+    /// What row `r`'s time loop did, for an analysis that steps in time.
+    steps: []Steps = &.{},
 };
 
 /// The declarations every analysis file has. Every function's type is fixed

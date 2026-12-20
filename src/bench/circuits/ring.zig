@@ -18,6 +18,7 @@
 //! - `pub const supply_source: u32`: the row of its one source.
 //! - `pub const envelope_ohms: f64`, `pub const envelope_farads: f64`: the slow supply's RC.
 //! - `pub fn ring(gpa: Allocator, shape: Ring) Allocator.Error!Circuit`
+//! - `pub fn kicked(gpa: Allocator, shape: Ring, volts: f64) Allocator.Error![]f64`: unknowns that start the ring at once.
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -102,4 +103,29 @@ pub fn ring(gpa: Allocator, shape: Ring) Allocator.Error!Circuit {
     const circuit = try builder.finish();
     assert(circuit.nodeCount() == nodes);
     return circuit;
+}
+
+/// The unknowns of `ring(shape)` one disagreement away from a logic state,
+/// for a transient's start (ngspice's `uic` with every unknown given): the
+/// supply nodes at `volts`, the outputs alternately low (0 V) and high
+/// (`volts`) from `o0` low, so stage 0 alone sees an input that disagrees
+/// with its output and the ring starts at once; every wire node at its
+/// driver's output; the source's branch current 0. The order is `ring`'s:
+/// the nodes in creation order, then the branch. Caller owns the slice.
+/// Asserts the shape `ring` asserts.
+pub fn kicked(gpa: Allocator, shape: Ring, volts: f64) Allocator.Error![]f64 {
+    assert(shape.stages >= 3);
+    assert(shape.stages % 2 == 1);
+    const slow: u32 = @intFromBool(shape.supply == .slow_rc);
+    const first = 1 + slow;
+    const values = try gpa.alloc(f64, first + shape.stages * (1 + shape.segments) + 1);
+    @memset(values[0..first], volts);
+    for (0..shape.stages) |stage| values[first + stage] = if (stage % 2 == 0) 0 else volts;
+    const wires = first + shape.stages;
+    for (0..shape.stages) |stage| {
+        const driver = values[first + (stage + shape.stages - 1) % shape.stages];
+        @memset(values[wires + stage * shape.segments ..][0..shape.segments], driver);
+    }
+    values[values.len - 1] = 0;
+    return values;
 }
