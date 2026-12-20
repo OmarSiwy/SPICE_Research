@@ -168,6 +168,20 @@ pub fn refactorSupernodes(
             const last_step = tables.supernode_starts[tables.supernode_of_step[earlier] + 1] - 1;
             const length: u32 = @intCast(@min(last_step, step - 1) - earlier + 1);
             assert(entry + length <= end);
+            if (length == 1) {
+                // A run of one step is the column walk, inline: no call per entry.
+                const x = E.load(work, laneIndex(@as(usize, earlier), first, lane_count));
+                E.store(work, laneIndex(@as(usize, earlier), first, lane_count), E.zero());
+                E.store(planes.upper, laneIndex(entry, first, lane_count), x);
+                not_finite |= bitsOf(F, E.residue(x));
+                largest_factor = @max(largest_factor, bitsOf(F, E.magnitude(x)));
+                for (tables.lower_starts[earlier]..tables.lower_starts[earlier + 1]) |below| {
+                    const at = laneIndex(@as(usize, tables.lower_steps[below]), first, lane_count);
+                    E.store(work, at, E.sub(E.load(work, at), E.mul(E.load(planes.lower, laneIndex(below, first, lane_count)), x)));
+                }
+                entry += 1;
+                continue;
+            }
             front.subtract(E, tables, planes, planes.upper, .{ .first_step = earlier, .length = length, .last_step = last_step, .value_entry = @intCast(entry) }, lane_count, first);
             for (entry..entry + length) |at| {
                 const x = E.load(planes.upper, laneIndex(at, first, lane_count));
@@ -239,7 +253,16 @@ pub fn solveSupernodes(comptime F: type, tables: anytype, planes: anytype, rhs: 
     while (step < n) {
         const last_step = tables.supernode_starts[tables.supernode_of_step[step] + 1] - 1;
         assert(last_step >= step);
-        front.subtract(E, tables, planes, {}, .{ .first_step = step, .length = last_step - step + 1, .last_step = last_step, .value_entry = 0 }, lane_count, first);
+        if (last_step == step) {
+            // A supernode of one step is the column walk, inline.
+            const y = E.load(work, laneIndex(@as(usize, step), first, lane_count));
+            for (tables.lower_starts[step]..tables.lower_starts[step + 1]) |below| {
+                const at = laneIndex(@as(usize, tables.lower_steps[below]), first, lane_count);
+                E.store(work, at, E.sub(E.load(work, at), E.mul(E.load(planes.lower, laneIndex(below, first, lane_count)), y)));
+            }
+        } else {
+            front.subtract(E, tables, planes, {}, .{ .first_step = step, .length = last_step - step + 1, .last_step = last_step, .value_entry = 0 }, lane_count, first);
+        }
         step = last_step + 1;
     }
     backwardThenOut(E, tables, planes, rhs, n, lane_count, first);
