@@ -90,11 +90,9 @@ fn solveDense(matrix: [n * n]f64, b: *[n]f64) void {
     }
 }
 
-test "the backward sweep on round 1's tone trajectory gives its 2.8666 uV and each source's share" {
-    // Oracle: e1_noise_mc.py's own backward sweep (numpy dense solves) and its forward
-    // covariance recursion on the same 600 backward-Euler steps, through the fixture;
-    // within 1e-9, rounding of two different eliminations over 600 steps.
-    const gpa = testing.allocator;
+/// The backward sweep on the fixture's trajectory: the variance of the
+/// output at the last step and each source's share.
+fn sweep(gpa: Allocator) !struct { variance: f64, contributions: [source_count]f64 } {
     var assembly = try patternOf(gpa);
     defer assembly.deinit(gpa);
     const pattern = assembly.pattern;
@@ -123,20 +121,29 @@ test "the backward sweep on round 1's tone trajectory gives its 2.8666 uV and ea
     var variances: [1]f64 = undefined;
     var contributions: [source_count]f64 = undefined;
     try integrate.adjoint_noise.variance(gpa, pattern, &store, .backward_euler, &sources, .{ .output = .from(fixture.output), .step = .from(steps - 1) }, &pool, .w1, &variances, &contributions);
-    try testing.expectApproxEqRel(fixture.variance, variances[0], 1e-9);
-    try testing.expectApproxEqRel(fixture.covariance_recursion, variances[0], 1e-9);
-    try testing.expectApproxEqRel(@as(f64, 2.8666e-6), @sqrt(variances[0]), 1e-4);
-    for (fixture.contributions, contributions) |want, got| try testing.expectApproxEqRel(want, got, 1e-9);
+    return .{ .variance = variances[0], .contributions = contributions };
+}
+
+test "the backward sweep on round 1's tone trajectory gives its 2.8666 uV and each source's share" {
+    // Oracle: e1_noise_mc.py's own backward sweep (numpy dense solves) and its forward
+    // covariance recursion on the same 600 backward-Euler steps, through the fixture;
+    // within 1e-9, rounding of two different eliminations over 600 steps.
+    const result = try sweep(testing.allocator);
+    try testing.expectApproxEqRel(fixture.variance, result.variance, 1e-9);
+    try testing.expectApproxEqRel(fixture.covariance_recursion, result.variance, 1e-9);
+    try testing.expectApproxEqRel(@as(f64, 2.8666e-6), @sqrt(result.variance), 1e-4);
+    for (fixture.contributions, result.contributions) |want, got| try testing.expectApproxEqRel(want, got, 1e-9);
 }
 
 test "a transient-noise Monte Carlo on the same recursion agrees with the sweep's sigma within its sampling error" {
-    // Oracle: 2,000 lanes of the backward-Euler recursion x_n = A_n^-1 (C_(n-1) x_(n-1) / h
+    // Oracle: 8,000 lanes of the backward-Euler recursion x_n = A_n^-1 (C_(n-1) x_(n-1) / h
     // + B w_n), each source drawn white with variance S / (2 h) per step (a fixed seed),
     // run forward from the operating point with no adjoint. The sample sigma of v_o at
     // the last step estimates sqrt(var) with a relative standard error of about
-    // 1 / sqrt(2 M) = 1.6%; it must lie within five of them of the fixture's 2.8666 uV.
+    // 1 / sqrt(2 M) = 0.8%; the backward sweep's sigma must lie within five of them.
     const gpa = testing.allocator;
-    const lanes = 2000;
+    const swept = try sweep(gpa);
+    const lanes = 8000;
     const x = try gpa.alloc(f64, lanes * n);
     defer gpa.free(x);
     @memset(x, 0);
@@ -173,5 +180,5 @@ test "a transient-noise Monte Carlo on the same recursion agrees with the sweep'
     }
     const mean = sum / lanes;
     const sigma = @sqrt((squares - lanes * mean * mean) / (lanes - 1));
-    try testing.expectApproxEqRel(@sqrt(fixture.variance), sigma, 5.0 / @sqrt(2.0 * @as(f64, lanes)));
+    try testing.expectApproxEqRel(sigma, @sqrt(swept.variance), 5.0 / @sqrt(2.0 * @as(f64, lanes)));
 }
