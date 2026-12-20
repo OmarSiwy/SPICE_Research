@@ -24,9 +24,8 @@ const analyses = @import("analyses");
 const shared_example = @import("shared_example.zig");
 const Circuit = core.circuit.Circuit;
 const ground = core.circuit.ground;
-const op = analyses.Module(.op);
-const tran = analyses.Module(.tran);
 const coefficients = solver.integrate.coefficients;
+const tran = analyses.Module(.tran);
 
 /// A host with no card: every plan runs on the CPU.
 const machine: plan.machine.Machine = .{ .host = .{ .name = "test host" } };
@@ -41,6 +40,9 @@ const Run = struct {
 
 /// What a run gave: its waveform, events and counts, in `arena`.
 const Ran = struct { result: core.Result, steps: @import("registry").analysis.Steps, events: []const f64 };
+
+/// One run on a work-precision curve: its error, steps and iterations.
+const Point = struct { err: f64, steps: f64, iterations: f64 };
 
 // ---- private ----
 
@@ -102,9 +104,6 @@ fn fixedTrapezoidWorst(steps: u32, end: f64, tau: f64) f64 {
     }
     return worst;
 }
-
-/// One run on a work-precision curve: its error, steps and iterations.
-const Point = struct { err: f64, steps: f64, iterations: f64 };
 
 /// The smallest and largest error on a curve.
 fn lowest(curve: []const Point) f64 {

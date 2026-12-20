@@ -22,6 +22,7 @@
 //!     - `pub fn accept(past: *Past, lanes: []const bool) void`
 //!     - `pub fn stage(past: *Past, lanes: []const bool) void`
 //!     - `pub fn discard(past: *const Past, lanes: []const bool, into: []f64) void`
+//!     - `pub fn replace(past: *Past, lane: usize, values: []const f64, rates: []const f64) void`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -121,6 +122,20 @@ pub const Past = struct {
         assert(lanes.len == past.lane_count);
         assert(into.len >= past.at[1].len);
         moveLanes(into[0..past.at[1].len], past.at[1], lanes);
+    }
+
+    /// Makes lane `lane`'s new point and its rate those of `values` and
+    /// `rates` (every lane's planes; the lane's entries are read): an event
+    /// that cuts a step moves its end. Asserts planes as long as the past's.
+    pub fn replace(past: *Past, lane: usize, values: []const f64, rates: []const f64) void {
+        assert(values.len == past.at[0].len);
+        assert(rates.len == past.at[0].len);
+        assert(lane < past.lane_count);
+        for (0..values.len / past.lane_count) |entry| {
+            const at = laneIndex(entry, lane, past.lane_count);
+            past.at[0][at] = values[at];
+            past.rates[0][at] = rates[at];
+        }
     }
 };
 

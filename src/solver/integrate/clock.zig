@@ -32,13 +32,17 @@
 //!     - `pub fn deinit(clock: *Clock, gpa: Allocator) void`
 //!     - `pub fn running(clock: Clock) bool`
 //!     - `pub fn propose(clock: *Clock, weights: Weights) void`
+//!     - `pub fn bounds(clock: *const Clock, charges: *const Past, accuracy: core.Accuracy, orders: []u8, out: [2][]f64, pool: *exec.Pool, width: exec.Width) void`
 //!     - `pub fn settle(clock: *Clock, outcomes: []const Outcome, results: []Result) void`
 
 const std = @import("std");
 const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
+const core = @import("core");
+const exec = @import("exec");
 const events = @import("events");
 const coefficients = @import("coefficients.zig");
+const Past = @import("past.zig").Past;
 const policy = @import("policy.zig");
 const step_machine = @import("step_machine.zig");
 
@@ -285,6 +289,38 @@ pub const Clock = struct {
             weights.stage[index] = on_stage;
             assert(clock.at[index] <= lane.end + lane.grid.merge);
         }
+    }
+
+    /// Each lane's bound on its attempt from the charges' past, into
+    /// `out[0]`: B5's from the three rates inside its step on B5's grid,
+    /// else ngspice's at the lane's order, with the bound at order 2 into
+    /// `out[1]` when some lane is at order 1 (`orders` is the scratch it is
+    /// asked at). A batch of backward Euler on a fixed grid reads none.
+    /// Allocates nothing. Asserts one entry per lane in every column.
+    pub fn bounds(clock: *const Clock, charges: *const Past, accuracy: core.Accuracy, orders: []u8, out: [2][]f64, pool: *exec.Pool, width: exec.Width) void {
+        const lanes: u32 = @intCast(clock.lanes.len);
+        assert(orders.len == lanes);
+        for (out) |column| assert(column.len == lanes);
+        const method = clock.lanes[0].method;
+        if (clock.lanes[0].kind == .tr_bdf2) return step_machine.bounds(.{
+            .charge_start = charges.at[1],
+            .charge_end = charges.at[0],
+            .rate_start = charges.rates[1],
+            .rate_stage = charges.stage_point[1],
+            .rate_end = charges.rates[0],
+            .steps = clock.step,
+        }, accuracy, out[0], pool, width);
+        if (method.order() == 1) return;
+        const history: policy.History = .{
+            .charges = .{ charges.at[0], charges.at[1], charges.at[2], charges.at[3] },
+            .rates = .{ charges.rates[0], charges.rates[1] },
+            .steps = .{ clock.step, clock.taken[0], clock.taken[1] },
+            .lane_count = lanes,
+        };
+        policy.bounds(method, clock.order, history, accuracy, out[0], pool, width);
+        if (std.mem.findScalar(u8, clock.order, 1) == null) return;
+        @memset(orders, 2);
+        policy.bounds(method, orders, history, accuracy, out[1], pool, width);
     }
 
     /// Takes each running lane's outcome: an accepted attempt moves the

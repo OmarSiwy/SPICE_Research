@@ -19,6 +19,7 @@
 //! - `pub const companion`: the per-lane companion system of a transient step.
 //! - `pub const past`: `Past`, the history of charges or unknowns on a lane batch's grids.
 //! - `pub const clock`: `Clock`, each lane's grid and the incumbent's step control.
+//! - `pub const watch`: `Watch`, the crossings each lane watches and the check of one.
 //! - `pub const dense_output`: `DenseOutput`, `hermite`.
 //! - `pub const defect`: `samples`, `Ledger`, `worst`.
 //! - `pub const policy`: ngspice's time-grid policy.
@@ -39,6 +40,8 @@ pub const companion = @import("companion.zig");
 pub const past = @import("past.zig");
 /// Each lane's grid, and the incumbent's step control over it.
 pub const clock = @import("clock.zig");
+/// The crossings each lane watches, and the check of a located one.
+pub const watch = @import("watch.zig");
 /// The interpolant every accepted step exposes.
 pub const dense_output = @import("dense_output.zig");
 /// The defect audit and its charge ledger.
@@ -80,6 +83,7 @@ test {
     _ = companion;
     _ = past;
     _ = clock;
+    _ = watch;
     _ = dense_output;
     _ = defect;
     _ = policy;

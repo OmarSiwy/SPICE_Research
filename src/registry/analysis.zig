@@ -10,6 +10,7 @@
 //!     - `pub fn count(lanes: Lanes) u32`, `pub fn parameterRow(lanes: Lanes, lane: usize) u32`
 //!     - `pub fn prerequisite(lanes: Lanes, lane: usize, index: usize) core.QueryId`
 //! - `pub const Waveform = struct`: the points a row publishes over time.
+//!     - `pub fn append(waveform: *Waveform, gpa: std.mem.Allocator, time: f64, values: []const f64, lane: usize, lane_count: usize) std.mem.Allocator.Error!void`
 //! - `pub const Steps = struct`: what a row's time loop did.
 //! - `pub const Outcome = struct`: the session's tables a lane batch writes its results into.
 //! - `pub fn Entry(comptime Technique: type) type`: the registry's row of one analysis.
@@ -82,6 +83,18 @@ pub const Waveform = struct {
     /// settled (a step cut there, or landed on), in order; grown and freed
     /// the same way.
     events: std.ArrayList(f64) = .empty,
+
+    /// Appends one point: `time`, then lane `lane`'s value of every entry
+    /// of `values` (entries of `lane_count` lanes, adjacent). Errors:
+    /// `OutOfMemory`, with nothing appended.
+    pub fn append(waveform: *Waveform, gpa: std.mem.Allocator, time: f64, values: []const f64, lane: usize, lane_count: usize) std.mem.Allocator.Error!void {
+        assert(lane < lane_count);
+        assert(values.len % lane_count == 0);
+        const entries = values.len / lane_count;
+        try waveform.points.ensureUnusedCapacity(gpa, entries + 1);
+        waveform.points.appendAssumeCapacity(time);
+        for (0..entries) |index| waveform.points.appendAssumeCapacity(values[core.lanes.laneIndex(index, lane, lane_count)]);
+    }
 };
 
 /// What a row's time loop did: its steps, solves, events and audit.

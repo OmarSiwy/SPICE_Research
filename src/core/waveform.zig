@@ -17,6 +17,7 @@
 //!     - `pub fn store(shape: Shape, out: []f64) void`
 //! - `pub fn value(kind: Kind, parameters: []const f64, time: f64) f64`
 //! - `pub fn breakpoints(kind: Kind, parameters: []const f64, end: f64, out: ?[]f64) u32`
+//! - `pub fn valuesAt(kinds: []const Kind, starts: []const u32, parameters: []const f64, times: []const f64, held: []const u32, held_volts: []const f64, out: []f64) void`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -158,6 +159,22 @@ pub fn value(kind: Kind, parameters: []const f64, time: f64) f64 {
             break :pwl corners[2 * count - 1];
         },
     };
+}
+
+/// Every source's value on every lane at the lane's own time, into
+/// `out[source * lane_count + lane]`: source `k` has shape `kinds[k]` with
+/// its parameters from `parameters[starts[k]..]`; a lane holds source
+/// `held[lane]` (`maxInt` for none) at `held_volts[lane]` instead. Asserts
+/// one time per lane and an output of every source's lanes.
+pub fn valuesAt(kinds: []const Kind, starts: []const u32, parameters: []const f64, times: []const f64, held: []const u32, held_volts: []const f64, out: []f64) void {
+    const lanes = times.len;
+    assert(held.len == lanes);
+    assert(out.len == kinds.len * lanes);
+    for (kinds, starts, 0..) |kind, first, source| {
+        for (times, held, held_volts, 0..) |time, holds, volts, lane| {
+            out[source * lanes + lane] = if (holds == source) volts else value(kind, parameters[first..], time);
+        }
+    }
 }
 
 /// The times in (0, `end`] a step must land on for a source of `kind`: the
