@@ -2,8 +2,8 @@
 // (research/bottlenecks/REPORT.md, "The machine file"; raw logs under
 // research/bottlenecks/logs). A region's distance is then its distance from
 // this host's own measured rate for its kernel, not from another machine's.
-// The reference laptop's host LU rate of the build brief (0.4 ns per pair,
-// brief 2.2) is 1.6 times faster than this host's measured replay.
+// The reference laptop's host LU rate of the build brief (0.4 to 0.8 ns per
+// pair, brief 2.2) brackets this host's replay.
 //
 // Rows the schema has no field for yet, measured here, for the schema's next
 // step (one rate per region's kernel, in the region's own item):
@@ -29,13 +29,22 @@
         // One thread, 256 MiB arrays, the faster of copy and triad (research/bottlenecks/stream).
         .stream_gigabytes_per_second = .{ .value = 14.8, .evidence = .measured },
         .factor = .{
-            // The column walk of one lane, one thread, on the thick SRAM array's
-            // 147M pairs (depth's BENCH 15.3: 0.662; supernode runs 0.434). The
-            // 32 to 316 meshes of BENCH 8 ran 0.74 to 0.89.
-            .nanoseconds_per_pair = .{ .value = 0.66, .evidence = .measured },
+            // One lane, one thread, the thick SRAM array's 147M pairs by supernode
+            // runs (docs/BENCH.md section 15.3: 0.434; the column walk 0.662, the
+            // 32 to 316 meshes of section 8 0.74 to 0.89).
+            .nanoseconds_per_pair = .{ .value = 0.434, .evidence = .measured },
             // Width 4 against 1: 3.8x on the 64-lane transient sweep; width 8 adds
             // nothing there and 1.2 to 1.3x on 101 and 1,024 lanes (logs/width_*).
             .width = .{ .value = .w4, .evidence = .measured },
+            // The solve forms against replay on this host (one thread, one
+            // factor shared by 1, 4, 16 and 64 right-hand sides at full lane
+            // width; docs/BENCH.md section 15): inverse products beat replay on
+            // the thin ring under nested dissection at 64, 1.12x with their
+            // inversion, and lose at 16 (0.92x). Inverted blocks never beat it,
+            // and on thick factors nothing does: no rows.
+            .solve_forms = .{
+                .{ .form = .inverse_products, .thick = false, .right_hand_sides_min = 64, .gain = 1.12, .evidence = .measured },
+            },
         },
         .models = .{
             // One evaluation pass on one core: limit, linearize and the shift per

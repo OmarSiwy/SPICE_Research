@@ -101,8 +101,14 @@ pub const Waveform = struct {
 pub const Steps = struct {
     accepted: u32 = 0,
     rejected: u32 = 0,
-    /// Newton iterations over every attempt; each factors once.
+    /// Newton iterations over every attempt; each factors once unless its factor stands.
     iterations: u32 = 0,
+    /// Factors the row needed: one per iteration, or, where the matrix
+    /// depends on the step weight alone (no device), one per change of its
+    /// own weight (the factor cache); a batch may factor its other lanes too.
+    factors: u32 = 0,
+    /// Attempts whose own step weight changed, so its companion was restamped.
+    restamps: u32 = 0,
     /// Events located on the dense output and settled.
     events: u32 = 0,
     /// The largest defect of the run's dense output (B5's audit), in

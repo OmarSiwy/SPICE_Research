@@ -1,15 +1,14 @@
-//! Known-gap checks of the linear purpose: the sparse factor and its
-//! replay, nested dissection (registered item 1) and the torn-Krylov solver
-//! (registered item 5). Each check is the test that will hold once its
+//! Known-gap checks of the linear purpose: the torn-Krylov solver
+//! (registered item 5) and the exact-product front kernel (B3, a hook for
+//! FP64-poor cards, no registered item). Each check is the test that will hold once its
 //! body lands; while it is a stub the check fails with the stub's error.
-//! The fill counter the nested-dissection check compares orderings with is
-//! itself checked against an independent count (the test at the end).
-//! Cites: build brief 2.5 items 1 and 5, 4.6 and 4.10.
+//! Nested dissection's check passed and moved beside its body
+//! (`src/solver/linear/sparse_lu/nested_dissection/root.zig`).
+//! Cites: build brief 2.5 item 5, 4.6 and 4.10.
 //!
 //! Contents:
-//! - `pub fn nestedDissection(gpa: Allocator) anyerror!void`
 //! - `pub fn tornKrylov(gpa: Allocator) anyerror!void`
-//! - `pub fn fillPairs(gpa: Allocator, k: u32, elimination: []const core.UnknownId) !u64`: the reference fill counter.
+//! - `pub fn exactProductFront(gpa: Allocator) anyerror!void`
 
 const std = @import("std");
 const testing = std.testing;
@@ -18,25 +17,6 @@ const core = @import("core");
 const exec = @import("exec");
 const solver = @import("solver");
 const linear = solver.linear;
-
-/// Oracle: on a 32 by 32 five-point grid, the multiply-add pairs of the
-/// factor under the nested-dissection order are at most half those under
-/// the natural order (a plain geometric dissection gives 0.35), counted by
-/// the elimination game (`fillPairs`); and the order is a permutation.
-pub fn nestedDissection(gpa: Allocator) anyerror!void {
-    const k = 32;
-    var grid = try gridPattern(gpa, k);
-    defer grid.deinit(gpa);
-    const elimination = try gpa.alloc(core.UnknownId, k * k);
-    defer gpa.free(elimination);
-    try linear.nested_dissection.order(gpa, grid.pattern, elimination);
-    const natural = try gpa.alloc(core.UnknownId, k * k);
-    defer gpa.free(natural);
-    for (natural, 0..) |*unknown, index| unknown.* = .from(index);
-    const dissected = try fillPairs(gpa, k, elimination);
-    const plain = try fillPairs(gpa, k, natural);
-    if (2 * dissected > plain) return error.FillNotReduced;
-}
 
 /// Oracle: the direct solve of the same system (the dense LU), within the
 /// stop test N2 derives from `reltol` and `vntol`. The system: a 2 by 2
@@ -101,47 +81,24 @@ pub fn tornKrylov(gpa: Allocator) anyerror!void {
     }
 }
 
-/// The multiply-add pairs `sum_j c_j^2` of factoring the k by k five-point
-/// grid in the order `elimination`, where `c_j` is the number of
-/// uneliminated neighbours of the j-th eliminated unknown once the earlier
-/// ones have joined their neighbours into cliques: the elimination game.
-pub fn fillPairs(gpa: Allocator, k: u32, elimination: []const core.UnknownId) !u64 {
-    const n: usize = @as(usize, k) * k;
-    const Set = std.DynamicBitSetUnmanaged;
-    const adjacency = try gpa.alloc(Set, n);
-    defer gpa.free(adjacency);
-    var made: usize = 0;
-    defer for (adjacency[0..made]) |*set| set.deinit(gpa);
-    for (adjacency) |*set| {
-        set.* = try .initEmpty(gpa, n);
-        made += 1;
-    }
-    for (0..k) |row| for (0..k) |column| {
-        const at = row * k + column;
-        if (column + 1 < k) link(adjacency, at, at + 1);
-        if (row + 1 < k) link(adjacency, at, at + k);
+/// Oracle: every product formed exactly and each sum rounded once, here in
+/// f128, whose 113-bit significand holds each product of two f64 values and
+/// these few sums exactly, then rounded to f64. The operands cancel, so a
+/// plain f64 dot product loses the small terms.
+pub fn exactProductFront(gpa: Allocator) anyerror!void {
+    _ = gpa;
+    const rows = 2;
+    const inner = 3;
+    const columns = 2;
+    const a = [rows * inner]f64{ 1e16, 1.0, -1e16, 3.0, 1e-3, 7.0 };
+    const b = [inner * columns]f64{ 1.0, 2.0, 1.0, 0.5, 1.0, -2.0 };
+    var c: [rows * columns]f64 = undefined;
+    try linear.sparse_lu.front.exactProduct(&a, &b, &c, rows, inner, columns);
+    for (0..rows) |row| for (0..columns) |column| {
+        var sum: f128 = 0;
+        for (0..inner) |k| sum += @as(f128, a[row * inner + k]) * @as(f128, b[k * columns + column]);
+        try testing.expectEqual(@as(f64, @floatCast(sum)), c[row * columns + column]);
     };
-    var done: Set = try .initEmpty(gpa, n);
-    defer done.deinit(gpa);
-    var pairs: u64 = 0;
-    for (elimination) |unknown| {
-        const v = unknown.index();
-        if (done.isSet(v)) return error.NotAPermutation;
-        var neighbours = try adjacency[v].clone(gpa);
-        defer neighbours.deinit(gpa);
-        var reached = adjacency[v].iterator(.{});
-        while (reached.next()) |other| if (other == v or done.isSet(other)) neighbours.unset(other);
-        const count = neighbours.count();
-        pairs += count * count;
-        var members = neighbours.iterator(.{});
-        while (members.next()) |member| {
-            adjacency[member].setUnion(neighbours);
-            adjacency[member].unset(member);
-        }
-        done.set(v);
-    }
-    if (done.count() != n) return error.NotAPermutation;
-    return pairs;
 }
 
 // ---- private ----
@@ -165,41 +122,4 @@ fn densePattern(gpa: Allocator, n: u32) !core.pattern.Assembly {
         columns[column * n + row] = .from(column);
     };
     return core.pattern.build(gpa, n, rows, columns);
-}
-
-/// The pattern of the k by k five-point grid, diagonal included.
-fn gridPattern(gpa: Allocator, k: u32) !core.pattern.Assembly {
-    var rows: std.ArrayList(core.UnknownId) = .empty;
-    defer rows.deinit(gpa);
-    var columns: std.ArrayList(core.UnknownId) = .empty;
-    defer columns.deinit(gpa);
-    for (0..k) |row| for (0..k) |column| {
-        const at = row * k + column;
-        const neighbours = [_]?usize{ at, if (column + 1 < k) at + 1 else null, if (row + 1 < k) at + k else null };
-        for (neighbours) |maybe| if (maybe) |other| {
-            try rows.appendSlice(gpa, &.{ .from(at), .from(other) });
-            try columns.appendSlice(gpa, &.{ .from(other), .from(at) });
-        };
-    };
-    return core.pattern.build(gpa, k * k, rows.items, columns.items);
-}
-
-fn link(adjacency: []std.DynamicBitSetUnmanaged, a: usize, b: usize) void {
-    adjacency[a].set(b);
-    adjacency[b].set(a);
-}
-
-// ---- tests ----
-
-test "the reference fill counter gives the natural order's pairs on a 16 by 16 grid" {
-    // Oracle: an independent elimination game, `fill_pairs.py` beside this file (sets of
-    // neighbours in Python), gives 60,335 pairs for the natural order on the 16 by 16
-    // five-point grid; and a repeated unknown is refused.
-    const gpa = testing.allocator;
-    const natural = try gpa.alloc(core.UnknownId, 256);
-    defer gpa.free(natural);
-    for (natural, 0..) |*unknown, index| unknown.* = .from(index);
-    try testing.expectEqual(@as(u64, 60_335), try fillPairs(gpa, 16, natural));
-    natural[1] = .from(0);
-    try testing.expectError(error.NotAPermutation, fillPairs(gpa, 16, natural));
 }

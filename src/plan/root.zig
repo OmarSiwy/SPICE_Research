@@ -6,7 +6,7 @@
 //! Contents:
 //! - `pub const machine`: the machine file, its reader and its writer.
 //! - `pub const cost`: the prices a plan is decided on.
-//! - features (`features.zig`): `Family`, `Hints`, `ModelCount`, `Features`
+//! - features (`features.zig`): `Family`, `Hints`, `ModelCount`, `Factor`, `Features`, `thick_pairs_per_unknown`
 //! - the registered items (`registered.zig`): `Class`, `Item`, `ItemSet`, `Contract`
 //! - the plan (`plan.zig`): `Technique`, `Nonlinear`, `Linear`, `Integrator`, `Steady`,
 //!   `Initialiser`, `Bypass`, `Estimator`, `Ordering`, `SolveForm`, `Combination`,
@@ -26,7 +26,9 @@ pub const cost = @import("cost.zig");
 pub const Family = features.Family;
 pub const Hints = features.Hints;
 pub const ModelCount = features.ModelCount;
+pub const Factor = features.Factor;
 pub const Features = features.Features;
+pub const thick_pairs_per_unknown = features.thick_pairs_per_unknown;
 
 pub const Class = registered.Class;
 pub const Item = registered.Item;
