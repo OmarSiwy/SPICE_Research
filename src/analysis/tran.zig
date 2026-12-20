@@ -14,15 +14,16 @@
 //! Gauss points. A watched crossing is located on each accepted step's
 //! dense output and settled by decision 6.12 after one device evaluation
 //! there; there is no joint solve for the crossing time. A step's
-//! spine, each stage one region: the attempt and its weights
-//! (`step_control`); the companion's step-size plane when a lane's weight
-//! changed, and the sources at the attempt's end (`stamp_linear`); the
-//! attempt's history (`assemble`); the first iterate, ngspice's
-//! MODEINITPRED extrapolation of the last two points, limited against the
-//! last (`step_control`); Newton (`evaluate`, `assemble`,
+//! spine, each stage one region: the attempt, its weights and its first
+//! iterate (ngspice's MODEINITPRED extrapolation of the last two points,
+//! limited against the last) (`step_control`); the companion's step-size
+//! plane when a lane's weight changed, and the sources at the attempt's
+//! end (`stamp_linear`); the attempt's history (`assemble`); Newton
+//! (`evaluate`, `assemble`,
 //! `factor`, `solve`, `converge`); the new point's charges and its
-//! truncation bound (`step_control`); crossings located (`events`) and
-//! checked (`evaluate`, `assemble`); each lane's verdict (`step_control`);
+//! truncation bound (`step_control`); crossings located (`events`, in a
+//! batch that watches any) and checked (`evaluate`, `assemble`); each
+//! lane's verdict (`step_control`);
 //! B5's audit (`evaluate`, `assemble`); the accepted lanes' past moved, the
 //! staged lanes' stage point kept and the rejected lanes' iterate restored
 //! (`commit_snapshot`); and the accepted points recorded (`output`). The
@@ -441,9 +442,13 @@ fn Batch(comptime T: type) type {
             const count = self.lane_count;
             const weights: clock.Weights = .{ .current = self.weights[0], .previous = self.weights[1], .before = self.weights[2], .slope = self.weights[3], .stage = self.weights[4], .predict = self.weights[5] };
 
+            // The attempt, its weights, and its first iterate limited against the point it leaves.
             const controlled = probe.begin(site.io);
             self.clock.propose(weights);
             const attempting: u64 = std.mem.countScalar(clock.Status, self.clock.status, .running);
+            assembly.seedLimits(context.circuit, context.layout, &self.stage, self.x, context.pool);
+            for (self.flags[0], self.clock.status) |*running, status| running.* = status == .running;
+            self.unknowns.predict(self.weights[5], self.clock.stage, self.flags[0], self.x);
             probe.end(controlled, site.io, site.ledger, site.worker, site.query, .step_control, attempting);
 
             const stamping = probe.begin(site.io);
@@ -492,12 +497,6 @@ fn Batch(comptime T: type) type {
                 verdict.* = .converged;
                 if (status == .running) self.state.restart(lane, context.accuracy.itl4);
             }
-            // The first iterate, limited against the point it extrapolates from (`step_control`).
-            const predicted = probe.begin(site.io);
-            assembly.seedLimits(context.circuit, context.layout, &self.stage, self.x, context.pool);
-            for (self.flags[0], self.clock.status) |*running, status| running.* = status == .running;
-            self.unknowns.predict(self.weights[5], self.clock.stage, self.flags[0], self.x);
-            probe.end(predicted, site.io, site.ledger, site.worker, site.query, .step_control, count);
             const step: T.Companion = .{ .weights = self.weights[0], .jacobian_step = self.jacobian_step, .history = self.history[0] };
             for (0..context.accuracy.itl4) |_| {
                 if (!self.state.running()) break;
@@ -552,6 +551,8 @@ fn Batch(comptime T: type) type {
         /// otherwise the step is rejected and its retry aimed at the
         /// crossing (decision 6.12, `events.locate.decide`).
         fn locate(self: *Self, context: Context(T)) void {
+            // A batch that watches nothing has no stage here.
+            if (self.watch.sides.len == 0) return;
             const site = context.site;
             const located = probe.begin(site.io);
             var found: u64 = 0;

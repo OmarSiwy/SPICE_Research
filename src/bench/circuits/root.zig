@@ -10,6 +10,7 @@
 //! - `pub const supply_volts`: the supply every generator uses.
 //! - `pub const Chain`, `pub const chain`: inverter chains.
 //! - `pub const Ring`, `pub const Supply`, `pub const ring`, `pub const ring_supply`: ring oscillators, bare or with RC wires, on an ideal or a slow supply.
+//! - `pub const kicked`: a ring's unknowns one disagreement from a logic state, a transient's start.
 //! - `pub const Array`, `pub const sram`: an SRAM-like array on an RC supply mesh.
 //! - `pub const Counter`, `pub const counter`: toggling flip-flops, each into an RC.
 //! - `pub const Wire`, `pub const ladder`, `pub const Plane`, `pub const mesh`: extracted parasitics.
@@ -29,6 +30,7 @@ pub const chain = chain_file.chain;
 pub const Ring = ring_file.Ring;
 pub const Supply = ring_file.Supply;
 pub const ring = ring_file.ring;
+pub const kicked = ring_file.kicked;
 pub const ring_supply = ring_file.supply_source;
 
 pub const Array = sram_file.Array;
@@ -106,6 +108,34 @@ test "ring: counts drawn by hand for 3 stages, bare, wired and on the slow suppl
     try expectElements(.{ .nodes = 10, .unknowns = 11, .sources = 1, .resistors = 6, .grounded = 6, .coupling = 0, .loads = 3, .transistors = 3, .output_loads = 3 }, &wired);
     var slow = try ring(testing.allocator, .{ .stages = 3, .supply = .slow_rc });
     try expectElements(.{ .nodes = 5, .unknowns = 6, .sources = 1, .resistors = 1, .grounded = 1, .coupling = 0, .loads = 3, .transistors = 3, .output_loads = 3 }, &slow);
+}
+
+test "kicked: every unknown of a wired ring on the slow supply by its node's name" {
+    // Oracle: the rule read off each node's name. `vdd` and `rail` at the volts, `o<k>`
+    // low for even k and high for odd, `w<s>_<g>` at its driver `o<s-1>` (stage 0 reads
+    // the last stage), the one branch at 0; one value per unknown.
+    const gpa = testing.allocator;
+    const shape: Ring = .{ .stages = 5, .segments = 2, .supply = .slow_rc };
+    var circuit = try ring(gpa, shape);
+    defer circuit.deinit();
+    const values = try kicked(gpa, shape, 1.5);
+    defer gpa.free(values);
+    try testing.expectEqual(circuit.unknown_count, values.len);
+    const output = struct {
+        fn volts(stage: u32) f64 {
+            return if (stage % 2 == 0) 0 else 1.5;
+        }
+    };
+    for (0..circuit.nodeCount()) |node| {
+        const name = circuit.nodeName(.from(node));
+        const want: f64 = switch (name[0]) {
+            'o' => output.volts(try std.fmt.parseInt(u32, name[1..], 10)),
+            'w' => output.volts((try std.fmt.parseInt(u32, name[1..std.mem.findScalar(u8, name, '_').?], 10) + shape.stages - 1) % shape.stages),
+            else => 1.5,
+        };
+        try testing.expectEqual(want, values[node]);
+    }
+    try testing.expectEqual(0, values[values.len - 1]);
 }
 
 test "sram: counts drawn by hand for a 2 x 2 array" {

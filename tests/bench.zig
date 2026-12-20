@@ -22,9 +22,10 @@ const run = @import("run");
 const cases = @import("cases");
 const bottleneck = @import("bottleneck");
 
-/// The cases whose operating points this suite runs. The others are too
-/// large for a Debug build to factor quickly (`postlayout_thick_dc`,
-/// `prelayout_single_large`: hundreds of millions of pairs per factor);
+/// The cases this suite runs. The others are too large for a Debug build
+/// to factor quickly (`postlayout_thick_dc`, `prelayout_single_large`:
+/// hundreds of millions of pairs per factor; `tran_postlayout_thin`: a
+/// 73k-unknown factor at every Newton iteration of every step);
 /// `zig build bench` runs them.
 const small = [_]cases.Tag{
     .ensemble_op,
@@ -34,6 +35,8 @@ const small = [_]cases.Tag{
     .postlayout_thin_dc,
     .prelayout_single_small,
     .prelayout_sweep,
+    .tran_prelayout_single,
+    .tran_prelayout_sweep,
     .two_time_scales,
 };
 
@@ -76,7 +79,7 @@ test "calls and items are identical for 1 and N workers and across repeats; with
     // calls and items in every region; with it out, the ledger holds no bytes and
     // every count is zero. Time is never compared.
     const gpa = testing.allocator;
-    inline for (.{ cases.Tag.prelayout_sweep, cases.Tag.mixed_signal_counter, cases.Tag.ensemble_op }) |tag| {
+    inline for (.{ cases.Tag.prelayout_sweep, cases.Tag.mixed_signal_counter, cases.Tag.ensemble_op, cases.Tag.tran_prelayout_sweep }) |tag| {
         const Case = cases.Module(tag);
         var single: exec.Pool = try .init(gpa, testing.io, 1);
         defer single.deinit(gpa);
@@ -101,9 +104,10 @@ test "calls and items are identical for 1 and N workers and across repeats; with
     }
 }
 
-test "the operating points the bench runs complete, at the sizes it runs them" {
-    // Oracle: each lane's own status from the spine; the list of cases is `small`
-    // above, compared by name with the registry so a renamed case fails here.
+test "the cases the bench runs complete, at the sizes it runs them" {
+    // Oracle: each lane's own status from the spine (an operating point, or a
+    // transient that reached its end); the list of cases is `small` above,
+    // compared by name with the registry so a renamed case fails here.
     const gpa = testing.allocator;
     var pool: exec.Pool = try .init(gpa, testing.io, 2);
     defer pool.deinit(gpa);
