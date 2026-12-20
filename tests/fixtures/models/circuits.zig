@@ -143,10 +143,7 @@ pub fn expectOperatingPoint(gpa: Allocator, pool: *exec.Pool, example: Example) 
     defer circuit.deinit();
     if (std.mem.eql(u8, example.oracle, "osdi")) try testing.expectEqual(example.unknowns, circuit.unknown_count);
     var rung: continuation.Rung = undefined;
-    const result = operatingPointOn(gpa, arena.allocator(), &circuit, tight, pool, &rung) catch |failure| {
-        std.debug.print("{s} ({s}): no operating point\n", .{ example.name, example.oracle });
-        return failure;
-    };
+    const result = try operatingPointOn(gpa, arena.allocator(), &circuit, tight, pool, &rung);
     testing.expectEqualStrings(example.rung, @tagName(rung)) catch |failure| {
         std.debug.print("{s} ({s}): converged on another rung than ngspice\n", .{ example.name, example.oracle });
         return failure;
