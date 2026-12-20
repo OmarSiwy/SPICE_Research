@@ -11,7 +11,8 @@ time. Exits 1 on any failure, 0 otherwise.
 
 Oracle: Zig's own build summary, which says per step whether it ran.
 
-Usage: python3 -I tools/model_cache.py ZIG [extra zig build args...]
+Usage: python3 -I tools/model_cache.py [ZIG [extra zig build args...]]
+(ZIG defaults to this Python's `-m ziglang`.)
 """
 
 import re
@@ -26,7 +27,7 @@ CORE_STEP = re.compile(r"compile test (\w+) \w+ \S+ (\w+)")
 
 def build(zig, args):
     start = time.monotonic()
-    done = subprocess.run([zig, "build", "check", "--summary", "all", *args], capture_output=True, text=True)
+    done = subprocess.run([*zig, "build", "check", "--summary", "all", *args], capture_output=True, text=True)
     wall = time.monotonic() - start
     if done.returncode != 0:
         sys.stderr.write(done.stderr)
@@ -39,9 +40,8 @@ def steps(summary, pattern):
 
 
 def main():
-    if len(sys.argv) < 2:
-        sys.exit(__doc__)
-    zig, extra = sys.argv[1], sys.argv[2:]
+    zig = [sys.argv[1]] if len(sys.argv) > 1 else [sys.executable, "-m", "ziglang"]
+    extra = sys.argv[2:]
     failures = []
     wall, summary = build(zig, extra)
     models = steps(summary, MODEL_STEP)

@@ -1380,7 +1380,7 @@ integrators runnable); `tests/shared_example.zig` (`buildDriven`);
 transient cases); `build/modules.zon` (the suites). Each change adds;
 nothing an existing caller reads changed meaning.
 
-**T16. Stateful devices are not driven by the loop yet.**
+**T16. Stateful devices are not driven by the loop yet (superseded by ML7).**
 No device on `main` declares `State`, so the loop moves only the
 unknowns' and charges' past (`integrate.past`); `events/state.zig`'s
 `commit` on accept and `discard` on reject, the stage's read-only view and
@@ -1679,4 +1679,51 @@ registry exceeded: every case's size text counts against one budget, and
 the merge of `main` brought it to eighteen cases). Each adds or reads the
 record in place of a per-model instantiation; no contract declaration and
 no meaning changed.
+
+**ML7. The time loop drives device state: committed at the start point and on every accepted step, set back elsewhere.**
+`assembly.acceptStep` runs every stateful batch's `accept` at the step's
+unknowns and then `events.state.Planes.settle`: the accepted lanes commit
+their pending values, every other lane's pending values are set back to
+its committed ones, so a rejected or staged lane (a stage point of TR-BDF2
+too) leaves the committed plane as it was and the two planes agree after
+every step. `tran.zig` calls it once in `commit` (after the
+`commit_snapshot` region, because `accept` opens its own `evaluate`
+regions) and once at the start point, before the start's charges are read,
+since the start point is an accepted point (ngspice accepts its operating
+point the same way). No lane accepted, no evaluation. Cost: one more
+model evaluation per instance and accepted step on a stateful batch
+(VerA's `acceptQ`, which shares one core pass with the charges, is not
+used: the contract keeps `accept` apart from `q`). On the BSIM4 deck of
+ML8 the path latches move no value: the deck matches ngspice with the
+commits removed as well, so the protocol is proved by the two-lane test
+in `tests/models.zig` (a rejected lane bitwise as before, an accepted
+one as `accept` alone gives), seen red on a step end that commits every
+lane. Alternative: commit inside the integrator's own state; the loop
+already owned `commit_snapshot`.
+
+**ML8. BSIM4 in time against ngspice's own BSIM4 (decision T13's policy).**
+`tests/fixtures/ngspice_transient.py` writes a fourth deck: five CMOS
+inverters of ngspice 45.2's own C BSIM4 on the round-4 cards (their
+`.model` lines unchanged), 0.4 and 0.8 um by 0.1 um with their junction
+areas, driven by a 1.2 V pulse train, to 2 ns at ngspice's default
+temperature (the hand-written decks keep 300 K). The core runs the
+Verilog-A port through its library and takes ngspice's 232 points (times
+within 2e-25 s), its 0 rejections and its 549 iterations, the values
+within 2.8e-9 V capped and at the default control; the tolerance is 3e-8
+V, about ten times that, as T13 sets them. The oracle is independent of
+the port (another implementation of the same equations). Seen red: with
+the carry of a limited production batch's currents to the iterate
+removed, the operating points still pass and this deck fails.
+
+**ML9. The production models in the bench, in time.**
+Three cases beside the four operating points: `tran_prelayout_bsim4_single`
+(500 CMOS inverters, the oracle's 1k transistors), `tran_prelayout_bsim4_sweep`
+(25 inverters at 16 supplies in one lane batch) and `tran_postlayout_bsim4`
+(100 inverters, every wire an RC ladder of 10 segments), each under the
+fixture's pulse train for 2 ns. They start from the logic state of a low
+input (`circuits.cmosLow`, ngspice's `uic` with every unknown given) and
+not from an operating point: the bench sizes its ledger for the case's own
+queries, and an operating-point prerequisite is one query more (it
+corrupted the ledger in a ReleaseFast run; the bench's other transients
+start the same way). docs/BENCH.md section 13 has the report.
 

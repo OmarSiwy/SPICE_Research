@@ -1,21 +1,24 @@
 //! Suite: the five models through their evaluation kernel bodies. A device
 //! kind, a card and input columns in; the claims of the contract checked
-//! out, for every kind of `device.Kind` at once: derivatives against a
+//! out, for every hand-written kind at once: derivatives against a
 //! finite difference, the residual-only mode against the full one, every
 //! width against width 1, lanes that do not leak, the staged output order,
 //! the values against the research collection, and each GPU entry against
-//! its declaration and, where a card opens, against the host. Two mock
-//! devices take the contract's paths no shipped model takes: a `ddx` read
-//! in `eval`, and a device's own `evalQ` and `residual`.
+//! its declaration and, where a card opens, against the host. Three mock
+//! devices take the contract's paths no hand-written model takes: a `ddx`
+//! read in `eval`, a device's own `evalQ` and `residual`, and `State` with
+//! its `accept`.
 //! Cites: build brief 4.10 (the oracle table); circuit-sim-by-hand
 //! `00-shared-example.md` sections 2 and 4, through `fixtures/devices.zon`.
 //!
-//! Contents: tests, and two mock devices only they use, each a device
+//! Contents: tests, and three mock devices only they use, each a device
 //! namespace under the contract:
 //! - `Sloped`: `pub const name`, `Unknown`, `terminal_count`, `Model`, `Instance`,
 //!   `jac_rows`, `jac_pattern`, `ddx_reads`, and `pub inline fn eval`.
 //! - `Fused`: the same without `ddx_reads`, with `q_pattern`, `q_stamps`, and
 //!   `pub inline fn eval`, `q`, `evalQ`, `residual`.
+//! - `Latched`: the same as `Sloped` without `ddx_reads`, with `State`, and
+//!   `pub inline fn eval`, `accept`.
 
 const std = @import("std");
 const testing = std.testing;
@@ -72,6 +75,39 @@ const Sloped = struct {
         const junction = v.p.sub(v.n).exp().mul(S.lift(instance.is));
         const current = junction.add(S.lift(junction.ddxAt(0)).scale(model.fraction));
         return contract.rows(@This(), S, .{ .p = current, .n = current.neg() });
+    }
+
+    comptime {
+        contract.validate(@This());
+    }
+};
+
+/// A conductance scaled by its committed state, and an `accept` that holds
+/// the branch voltage: the smallest device with `State`, for the kernels
+/// that read and update it.
+const Latched = struct {
+    pub const name = "latched";
+    pub const Unknown = enum(u8) { p, n };
+    pub const terminal_count = 2;
+    pub const Model = extern struct { scale: f64 = 2 };
+    pub const Instance = extern struct { g: f64 = 1 };
+    pub const State = extern struct { held: f64 = 0.5 };
+    pub const jac_rows = both;
+    pub const jac_pattern = [_]contract.Mask{ both, both };
+
+    const both = contract.mask(Unknown, .{ .p, .n });
+
+    pub inline fn eval(comptime S: type, x: [2]S.V, model: Model, instance: contract.Lanes(Instance, S.V), state: contract.Lanes(State, S.V)) contract.Rows(@This(), S) {
+        const v = contract.probes(@This(), S, x);
+        const current = v.p.sub(v.n).mul(S.lift(instance.g * state.held)).scale(model.scale);
+        return contract.rows(@This(), S, .{ .p = current, .n = current.neg() });
+    }
+
+    pub inline fn accept(comptime S: type, x: [2]S.V, model: Model, instance: contract.Lanes(Instance, S.V), state: contract.Lanes(State, S.V)) contract.Lanes(State, S.V) {
+        _ = model;
+        _ = instance;
+        _ = state;
+        return .{ .held = x[0] - x[1] };
     }
 
     comptime {
@@ -371,6 +407,40 @@ test "a constant Jacobian is declared only by the linear models" {
     inline for (.{ device.HandWritten.cnl, device.HandWritten.sql, device.HandWritten.em1 }) |kind| {
         try testing.expect(!contract.constant(device.Device(kind)).g);
         try testing.expect(!contract.constant(device.Device(kind)).c);
+    }
+}
+
+test "a stateful device evaluates on its committed state and accepts the next one, every width as width 1" {
+    // Oracle: the device's arithmetic by hand on exact binary fractions,
+    // f_p = scale * g * held * (p - n) with partials of plus and minus
+    // scale * g * held, and `accept` holding p - n; widths 2, 4 and 8
+    // against width 1 lane by lane, bitwise.
+    const Full = Evaluate(Latched, .linearize);
+    const Next = kernel.accept.Accept(Latched);
+    const one = Lanes(f64, 1);
+    // Inputs: p, n, the instance's g, the committed state's held.
+    const in = [Full.input_count]f64{ 0.75, 0.25, 1, 0.25 };
+    try testing.expectEqualSlices(f64, &.{ 0.25, -0.25, 0.5, -0.5, -0.5, 0.5 }, &Full.body(one, in, .{}));
+    try testing.expectEqualSlices(f64, &.{0.5}, &Next.body(one, in, .{}));
+    var prng: std.Random.DefaultPrng = .init(0x1a7c);
+    inline for (wide_widths) |W| {
+        const F = Lanes(f64, W);
+        var lanes: [W][Full.input_count]f64 = undefined;
+        for (&lanes) |*lane| for (lane) |*value| {
+            value.* = prng.random().float(f64);
+        };
+        var wide: [Full.input_count]F.V = undefined;
+        for (&wide, 0..) |*column, input| {
+            var values: [W]f64 = undefined;
+            for (&values, lanes) |*value, lane| value.* = lane[input];
+            column.* = values;
+        }
+        const out = Full.body(F, wide, .{});
+        const held = Next.body(F, wide, .{});
+        for (lanes, 0..) |lane, index| {
+            for (Full.body(one, lane, .{}), out) |alone, column| try testing.expectEqual(bits(alone), bits(@as([W]f64, column)[index]));
+            try testing.expectEqual(bits(Next.body(one, lane, .{})[0]), bits(@as([W]f64, held[0])[index]));
+        }
     }
 }
 

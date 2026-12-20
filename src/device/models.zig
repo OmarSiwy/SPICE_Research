@@ -123,6 +123,12 @@ fn layoutFrom(comptime D: type) abi.Layout {
         for (&list, fields) |*value, field| value.* = @field(D.Instance{}, field);
         break :list list;
     };
+    const state_fields = if (contract.declares(D, .State)) @typeInfo(D.State).@"struct".field_names else &[_][:0]const u8{};
+    const state_defaults = comptime list: {
+        var list: [state_fields.len]f64 = undefined;
+        for (&list, state_fields) |*value, field| value.* = @field(D.State{}, field);
+        break :list list;
+    };
     const generators = comptime list: {
         var list: [contract.generatorCount(D)]abi.Generator = undefined;
         if (contract.declares(D, .noise_generators)) for (&list, D.noise_generators) |*into, generator| {
@@ -130,7 +136,6 @@ fn layoutFrom(comptime D: type) abi.Layout {
         };
         break :list list;
     };
-    comptime assert(!contract.declares(D, .State));
     return .{
         .name = std.fmt.comptimePrint("{s}", .{D.name}),
         .unknown_count = contract.unknownCount(D),
@@ -141,7 +146,7 @@ fn layoutFrom(comptime D: type) abi.Layout {
         .generator_count = generators.len,
         .limits = contract.declares(D, .limit),
         .word_count = @typeInfo(D.Model).@"struct".field_names.len,
-        .state_count = 0,
+        .state_count = state_fields.len,
         .linearize_count = outputs.len,
         .residual_count = contract.outputCount(D, .residual),
         .q_stamp_count = stamps.len,
@@ -149,6 +154,6 @@ fn layoutFrom(comptime D: type) abi.Layout {
         .q_stamps = stamps.ptr,
         .generators = &generators,
         .field_defaults = &field_defaults,
-        .state_defaults = &[_]f64{},
+        .state_defaults = &state_defaults,
     };
 }

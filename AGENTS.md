@@ -18,6 +18,14 @@ python3 -m ziglang build bench -Dprobe                || exit 1
 python3 tools/check_style.py src tests bench tools build build.zig || exit 1
 ```
 
+The release tier, before a release (docs/TESTING.md):
+
+```sh
+python3 -m ziglang build test -Dmodel-link=inline     || exit 1
+python3 -m ziglang build bench -Drelease              || exit 1
+python3 -I tools/model_cache.py                       || exit 1
+```
+
 - Gate on the exit code. `cmd | tail` swallows it; use `exit "${PIPESTATUS[0]}"`.
 - A new test is seen red before it is trusted green.
 - Commit as you go with short factual messages. Never rewrite history.
@@ -115,8 +123,14 @@ governs.
 - Every borrow from ESpice, VerA, Gompute or the research scripts is a row in
   `docs/PROVENANCE.md`.
 - A production model is a `.va` file in `models/`, copied byte for byte,
-  chosen with `-Dmodels` (docs/DECISIONS.md M2). It reaches the core only
-  through `src/device/vera_map.zig`; never edit the generated code. Its
-  operating-point fixtures come from ngspice through OSDI:
-  `python3 -I tests/fixtures/models/generate.py NGSPICE VERA ZIG` rewrites
-  `tests/fixtures/models.zon` and the decks beside the script.
+  chosen with `-Dmodels` (docs/DECISIONS.md M2). Everything that names VerA
+  is the model library's (`src/vera/`), compiled once per model,
+  ReleaseFast, into `libvera_models.a` for every development build, and
+  inline only for a release build (`-Drelease`; ML1). The core reaches a
+  model only through the ABI (`src/vera/abi.zig`) and
+  `src/device/vera_map.zig`, and compiles nothing per model; never edit
+  the generated code. Its operating-point fixtures come from ngspice
+  through OSDI: `python3 -I tests/fixtures/models/generate.py NGSPICE VERA
+  ZIG` rewrites `tests/fixtures/models.zon` and the decks beside the script;
+  its transient fixture is a deck of `tests/fixtures/ngspice_transient.py`.
+- Build time (2 cores, the default models; docs/DECISIONS.md ML5): BUILDTIMES
