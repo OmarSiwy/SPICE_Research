@@ -222,7 +222,8 @@ pub const Card = struct {
     launch_microseconds: ?Known(f64) = null,
     /// The fixed cost of one device-evaluation round trip: its launches and the one host wait.
     evaluate_fixed_microseconds: ?Known(f64) = null,
-    /// Pinned host-to-card transfer rate.
+    /// Host-to-card transfer rate of the copies the core makes: the slower
+    /// direction, from pageable memory, as `exec.DeviceColumn` copies (G4).
     bus_gigabytes_per_second: ?Known(f64) = null,
     /// Stream copy rate of device memory.
     stream_terabytes_per_second: ?Known(f64) = null,

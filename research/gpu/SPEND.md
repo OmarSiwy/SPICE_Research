@@ -21,5 +21,6 @@ The volume `r4gpu-data` is not touched; this builder's volume is `gpu6-core`.
 
 | # | When (UTC) | GPU | Wall s | Purpose | Result |
 |---|---|---|---|---|---|
+| g1 | 2026-12-20 22:56:14 to 23:00:25 | L4 | 251 | app `ap-fqitcUkYQXHcu67t9EGmtv` (`gpu6-l4`), call `fc-01MAATQ0G4D9VQHHFPPFZQFKBW`, timeout 420 s, binaries of c0d4a44: oracle (ReleaseFast, Debug), then the calibration | ReleaseFast oracle: 24 of 32 entries passed, then the suite's own download buffer was freed at the wrong alignment in `gather` (a test bug, card-only path; fixed in 4f49412). Debug oracle: `integer overflow` before its first test, then no progress (G6). Stopped by me at 23:00:25 before the calibration, to keep the L4 budget for a rerun |
 
 ## Totals

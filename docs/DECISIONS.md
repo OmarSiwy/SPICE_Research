@@ -2532,3 +2532,103 @@ the rest of the step is the sparse LU's symbolic (a third on the ring) and
 the contribution lists themselves. Alternative: sort each column's few
 contributions by row in place of the second counting pass, which needs a
 fallback for a supply node's column of 10,000 entries; not done.
+
+## GPU: the bitwise oracle on cards, the calibration tool, measured machine files (plan phase 6)
+
+**G1. One oracle test per exported CUDA entry, each entry's output equal bit for bit, a produced NaN equal as a class.**
+`tests/gpu_oracle.zig` holds one test per entry `kernel.exported` lists
+(31 today: `sample_exponential`, the eight hand-written models'
+`linearize` and `residual`, `gather`, `reduce`, `em1_limit`, `em1_shift`,
+`sql_limit`, `sql_shift`, `sum2`, `sum3`, `lu_factor`, `lu_solve`,
+`lu_replay`, `lu_replay_solve`, `apply_matrix`, `newton_update`) and a
+coverage test that compares the two name lists both ways, so an entry
+exported without a test fails the suite (seen red with `newton_update`
+taken out). The reference is the host's width-1 run on one worker. Two
+outputs agree when their bits agree, signed zeros distinct; two NaNs
+agree whatever their payload and sign, because IEEE 754 leaves a produced
+NaN's payload to the implementation (x86's default NaN and NVIDIA's
+canonical NaN differ) and no kernel reads a payload. The suite replaces
+the "gpu oracle" tests of `tests/kernels.zig` and `tests/devices.zig`,
+which covered a few entries. `zig build oracle` installs the suite as
+`gpu-oracle`, so a card host runs it without a toolchain; a card model
+passes only when every entry passes, recorded per entry, never as a
+count. Alternative: a tolerance; refused, the brief asks for bits.
+
+**G2. `exec.EntryLaunch` launches an entry by its parameter list; `Launch(K)` wraps it.**
+The solver entries take mixed `u32` and `f64` columns and scalars in an
+order of their own, which the kernel contract `K` (inputs, outputs,
+count, params) cannot name. `EntryLaunch(name, entry, backend)` reads the
+entry's parameter types: a `Global(T)` pointer becomes a
+`*DeviceColumn(backend, T)` argument, a scalar stays a scalar, the first
+`u64` is the thread count. `Launch(K)` is now `EntryLaunch` with K's
+columns flattened, so both paths share one launch. `exec.describe` gives
+a card's name, memory, FP32:FP64 ratio, compute capability and clock from
+the driver. The device interface is unchanged (owner rule).
+
+**G3. The machine file records each row's evidence: `Sample`, `Card.driver`, `Machine.calibration`.**
+A measured row may carry `sample = { repeats, spread }` (spread is the
+range over the median); a card its driver; the file the date and the tool
+(with its commit) that wrote it. `flaw` refuses a sample with no repeats
+or a negative spread. Nothing is guessed: a row the tool cannot measure
+is left out, and the planner refuses what it cannot price, as before.
+
+**G4. What each calibrated row measures.**
+Launch and wait: the median of 2,000 launches of `sum2` over one element,
+each synchronised. Bus: the slower of upload and download of 2^25
+doubles from pageable memory, the path `DeviceColumn` takes. Stream:
+`sum2` over 2^25 elements, 24 bytes per element. Cache: `sum2` over 2^18
+elements, 200 launches queued before one wait. Chain step: the slope of
+`lu_factor`'s sequential column walk between path matrices of 1,000 and
+16,000 unknowns, one step per pivot. Pair price per lane: the slope of
+`lu_replay` on a nested-dissection grid between two lane counts, over the
+pairs, in the `factor_kernel_form` the planner reads. Factor rows: the
+card's single call against the host's one-lane replay and solve.
+`evaluate_instances_min` is the smallest crossover of a model's card and
+host rows (`plan.cost.interpolate` on both); `evaluate_fixed` the
+cheapest size-1 card row. The host: `sum2` stream rate, the replay's pair
+price at width 1, the best width over four, scaling over every core, and
+each model's evaluation pass (`assembly.linearize`, every value plane)
+at five instance counts. Rows below about one microsecond are at the
+clock's resolution (their spread is above 1); they are kept with that
+spread rather than dropped.
+
+**G5. The core reaches the Modal volume as a stripped archive plus patches.**
+The network policy refuses the volume's upload URLs from the local shell,
+so the archive travels inline, base64 in chunks of 24,000 characters, one
+`modal_exec_python` call each, checked by SHA-256 against the local file.
+To keep that small, the archive holds only the paths the oracle and the
+calibration compile, every comment-only line blanked (line numbers kept),
+and the card builds take `-Dmodels=diode` (no production model is on a
+card; G8). A later commit reaches the volume as a `diff` of the stripped
+trees, applied in order by the build script. Builds run on a 16-core CPU
+sandbox; the cards only run programs.
+
+**G6. On the cards the ReleaseFast oracle is the gate; the Debug one is reported beside it.**
+Modal's GPU sandboxes (gVisor) report an affinity mask that fills the
+whole 1,024-bit set: the standard library's `CPU_COUNT` sums it into a
+10-bit integer, which a Debug build traps as `integer overflow` in the
+test runner before the first test (and a release build wraps to 0). So
+the Debug program cannot start there, through no kernel of ours. The
+calibration counts cores from the mask only where it lies between 1 and
+the processors `/proc/cpuinfo` lists, and names the CPU by vendor, family
+and model where the sandbox's `model name` reads `unknown`. The ReleaseFast
+kernels are the ones a calibrated, optimised build launches; `oracle_passed`
+is set from them.
+
+**G7. The bench prices against any machine file: `zig build bench -- machine=<file>`.**
+The planner's decisions on a calibrated file can be seen on every case
+without editing the bench's own file; with the argument, each case's
+table is followed by its plan. A plan that places evaluation or the
+factor on a card is refused by the spine (`run.unbuilt`, `not_built`):
+the device stage has no card path yet (REQUESTS 45).
+
+**G8. Production models on cards: not this phase.**
+The CUDA kernels are the hand-written models'. A production model runs
+through VerA's host library (`kernel.library`), and nothing emits its
+evaluation for a card. VerA's generated Zig is target-agnostic (its
+device code generator avoids what PTX cannot compile), so the path is: an
+evaluation entry per production model over the library's columns,
+compiled for `nvptx64` by the build as Gompute compiles the hand-written
+ones, `ptxas` per card architecture for SASS beside the PTX, and an oracle
+test per entry. Round 4 measured what it costs (research/gpu/REPORT.md
+section 5); it does not fit this phase's build budget (REQUESTS 46).

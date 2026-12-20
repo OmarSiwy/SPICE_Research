@@ -1,0 +1,27 @@
+=== start 2026-12-20T22:47:27Z tag=c0d4a44
+32
+/vol/scripts/build.sh: line 13: free: command not found
+sha256 84007d9412aae8df43dad9490ae374f80cbb936521e6d0c22a8cc8a5133feaeb
+patch merge.patch c7553c8fd1d6bc9e16967115f491c1383f40045e8391cd54c45577489fee2524
+patching file build/modules.zon
+patching file src/core/pattern.zig
+patching file src/kernel/pull.zig
+patching file src/kernel/reduce.zig
+patching file src/kernel/root.zig
+patching file src/solver/linear/sparse_lu/pivot.zig
+patching file src/solver/linear/sparse_lu/root.zig
+0.17.1
+=== fast rc=0 after 476 s
+=== debug rc=0 after 482 s
+total 58986
+drwxr-xr-x 1 root root       73 Dec 20 22:55 .
+drwxr-xr-x 1 root root       25 Dec 20 22:47 ..
+-rw-r--r-- 1 root root    11684 Dec 20 22:55 build-host-quick.zon
+-rwxr-xr-x 1 root root  9311904 Dec 20 22:55 circuit-core-calibrate
+-rwxr-xr-x 1 root root 44659512 Dec 20 22:55 gpu-oracle-debug
+-rwxr-xr-x 1 root root  6416672 Dec 20 22:55 gpu-oracle-fast
+c03d0f2f5c17f448d10e410402cb629f9eec613a4b0b979e504defb9d7bdecc7  /vol/bin-c0d4a44/build-host-quick.zon
+72527266ae42e7ecffc34f77e256ea256ebac048c1d9478e1e7582dc3b2daca8  /vol/bin-c0d4a44/circuit-core-calibrate
+76a380061d5a44dda31261123c9006ae9eb2e82d5b5bb0bd65f71c13a808809b  /vol/bin-c0d4a44/gpu-oracle-debug
+02acf328520a38677bb3869d64f31583c2b595ceaaab4189f3ac77b07563ded5  /vol/bin-c0d4a44/gpu-oracle-fast
+BUILD-OK c0d4a44 2026-12-20T22:55:32Z

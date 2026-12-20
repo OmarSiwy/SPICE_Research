@@ -1,10 +1,13 @@
 //! The model rows of a card: every hand-written model's evaluation pass at
-//! several instance counts in; its time on the card, the round trip
-//! included, out, and from those the card's fixed cost and its break-even
-//! against one host core. A pass is what a card evaluation stage does per
-//! Newton iteration: the unknown columns up, the model's kernels (`limit`,
-//! the evaluation, the shift, for a limiting model), the staged outputs
-//! down, one wait. A production model has no GPU entry, so no card row.
+//! several instance counts in; its time on the card, the round trip's
+//! launches and wait included, out, and from those the card's fixed cost
+//! and its break-even against one host core. A pass is what a card
+//! evaluation stage launches per Newton iteration with its columns on the
+//! card: the model's kernels (`limit`, the evaluation, the shift, for a
+//! limiting model) and one wait. The bus is not in the row: the planner
+//! adds the pass's transfer bytes at the card's bus rate itself
+//! (`plan.place`), so a row with the copies in would count them twice. A
+//! production model has no GPU entry, so no card row.
 //! Cites: build brief 4.9 ("per-model host and device microseconds at
 //! several instance counts") and 2.6 (break-even of the real BSIM4 on
 //! cards); docs/REQUESTS.md request 18.
@@ -41,7 +44,7 @@ pub fn measure(gpa: Allocator, arena: Allocator, io: std.Io, ordinal: u32, insta
         const rows = try arena.alloc(TimeRow, instances.len);
         for (instances, rows) |count, *row| {
             var pass: Pass(kind) = try .init(gpa, ordinal, count);
-            defer pass.deinit(gpa);
+            defer pass.deinit();
             const timed = try timing.time(io, repeats, &pass, Pass(kind).run);
             row.* = .{ .size = count, .microseconds = timed.nanoseconds * 1e-3, .evidence = .measured, .sample = timed.sample };
         }
@@ -83,8 +86,7 @@ pub fn breakEven(host: *const Host, models: []const CardModel) ?Known(f64) {
 // ---- private ----
 
 /// One pass of hand-written model `kind` over `count` instances on one
-/// card: its columns there, its launches, and the host's copies of what
-/// travels per pass.
+/// card: its columns there and its launches.
 fn Pass(comptime kind: device.HandWritten) type {
     const D = device.Device(kind);
     const Evaluate = kernel.evaluate.Evaluate(D, .linearize);
@@ -102,21 +104,13 @@ fn Pass(comptime kind: device.HandWritten) type {
         /// The iterate a limiting model is limited from; empty otherwise.
         iterate: [if (Limit == void) 0 else n]Column,
         outputs: [Evaluate.output_count]Column,
-        /// What goes up and comes down each pass.
-        up: []f64,
-        down: []f64,
 
         const Self = @This();
 
         fn init(gpa: Allocator, ordinal: u32, count: u32) !Self {
             var pass: Self = undefined;
-            pass.up = try gpa.alloc(f64, n * @as(usize, count));
-            errdefer gpa.free(pass.up);
-            pass.down = try gpa.alloc(f64, Evaluate.output_count * @as(usize, count));
-            errdefer gpa.free(pass.down);
             var prng: std.Random.DefaultPrng = .init(0xca2d + count);
             const random = prng.random();
-            for (pass.up) |*value| value.* = 1.2 * random.float(f64);
             pass.evaluate = try .init(ordinal);
             if (Limit != void) pass.limit = try .init(ordinal);
             if (Shift != void) pass.shift = try .init(ordinal);
@@ -133,28 +127,27 @@ fn Pass(comptime kind: device.HandWritten) type {
                     random.float(f64);
                 try input.upload(column);
             }
-            for (&pass.iterate) |*input| input.* = try .alloc(ordinal, count);
+            for (&pass.iterate) |*input| {
+                input.* = try .alloc(ordinal, count);
+                for (column) |*value| value.* = 1.2 * random.float(f64);
+                try input.upload(column);
+            }
             for (&pass.outputs) |*output| output.* = try .alloc(ordinal, count);
             return pass;
         }
 
-        fn deinit(pass: *Self, gpa: Allocator) void {
+        fn deinit(pass: *Self) void {
             for (&pass.inputs) |*column| column.free();
             for (&pass.iterate) |*column| column.free();
             for (&pass.outputs) |*column| column.free();
             pass.evaluate.deinit();
             if (Limit != void) pass.limit.deinit();
             if (Shift != void) pass.shift.deinit();
-            gpa.free(pass.up);
-            gpa.free(pass.down);
             pass.* = undefined;
         }
 
-        /// The unknowns up, the launches, the outputs down: the last copy waits for them.
+        /// The launches, then one wait for them.
         fn run(pass: *Self) exec.Error!void {
-            const count = pass.outputs[0].len;
-            const travelling: []Column = if (Limit == void) pass.inputs[0..n] else &pass.iterate;
-            for (travelling, 0..) |*column, index| try column.upload(pass.up[index * count ..][0..count]);
             if (Limit != void) {
                 var limit: exec.Launch(Limit, .cuda).Args = .{ .inputs = undefined, .outputs = undefined, .params = .{} };
                 for (limit.inputs[0..n], &pass.iterate) |*slot, *column| slot.* = column;
@@ -174,7 +167,7 @@ fn Pass(comptime kind: device.HandWritten) type {
                 for (&shift.outputs, pass.outputs[0..Shift.output_count]) |*slot, *column| slot.* = column;
                 try pass.shift.run(shift);
             }
-            for (&pass.outputs, 0..) |*column, index| try column.download(pass.down[index * count ..][0..count]);
+            try pass.evaluate.synchronize();
         }
     };
 }

@@ -42,11 +42,12 @@ pub const Options = struct {
 };
 
 /// The sizes a machine file is measured at: model rows from one instance
-/// to the sizes of the bench's largest circuits, a card's to a million
-/// elements (instances times lanes).
+/// to a million on both sides (instances times lanes on a card), so a
+/// crossover inside the card's rows lies inside the host's too
+/// (`plan.cost.interpolate` does not extrapolate).
 pub const full: Options = .{
     .host = .{
-        .instances = &.{ 1, 64, 1024, 16384, 131072 },
+        .instances = &.{ 1, 64, 1024, 16384, 262144, 1048576 },
         .factor_side = 64,
         .stream_elements = 1 << 24,
         .repeats = 7,

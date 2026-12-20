@@ -1,0 +1,30 @@
+=== start 2026-12-20T23:04:47Z tag=4f49412
+32
+sha256 84007d9412aae8df43dad9490ae374f80cbb936521e6d0c22a8cc8a5133feaeb
+patch merge.patch c7553c8fd1d6bc9e16967115f491c1383f40045e8391cd54c45577489fee2524
+patching file build/modules.zon
+patching file src/core/pattern.zig
+patching file src/kernel/pull.zig
+patching file src/kernel/reduce.zig
+patching file src/kernel/root.zig
+patching file src/solver/linear/sparse_lu/pivot.zig
+patching file src/solver/linear/sparse_lu/root.zig
+patch fix.patch 57de74b6732fff4dc38287b29713c5b943582f09765b8e59ae99370bfb702868
+patching file build/modules.zon
+patching file src/calibrate/host.zig
+patching file tests/gpu_oracle.zig
+0.17.1
+=== fast rc=0 after 443 s
+=== debug rc=0 after 448 s
+total 58992
+drwxr-xr-x 1 root root       73 Dec 20 23:12 .
+drwxr-xr-x 1 root root       39 Dec 20 23:04 ..
+-rw-r--r-- 1 root root    11754 Dec 20 23:12 build-host-quick.zon
+-rwxr-xr-x 1 root root  9321584 Dec 20 23:12 circuit-core-calibrate
+-rwxr-xr-x 1 root root 44655842 Dec 20 23:12 gpu-oracle-debug
+-rwxr-xr-x 1 root root  6416728 Dec 20 23:12 gpu-oracle-fast
+5bf7d1dc0d9b5438f15e1965005b19ce5500239e208d78c497e297180a171ded  /vol/bin-4f49412/build-host-quick.zon
+20784c21c3d4e6c5ed889c4189779e2c19b5f43799299574f2094af2f5b7be10  /vol/bin-4f49412/circuit-core-calibrate
+983e04dd9002940eaf6d0854c540298facbd737d69c703d485063b9ac8431291  /vol/bin-4f49412/gpu-oracle-debug
+412d93d40cf6c4f3431573f68dbc28f74de6455b9f068ee4f98f7af491c0b8cf  /vol/bin-4f49412/gpu-oracle-fast
+BUILD-OK 4f49412 2026-12-20T23:12:18Z

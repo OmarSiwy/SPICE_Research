@@ -6,9 +6,9 @@
 # program is reported beside it); results on the volume out, one directory
 # per run. Each program runs pinned to the session's CPUs (`taskset`) and
 # under a time limit, so a hang cannot spend the session. Args: BIN_TAG
-# RUN_TAG COMMIT [calibrate|skip]
+# RUN_TAG COMMIT [calibrate|skip] [MODES, default "fast debug"]
 set -u
-BIN=/vol/bin-$1; OUT=/vol/out/$2; COMMIT=$3; CALIBRATE=${4:-calibrate}
+BIN=/vol/bin-$1; OUT=/vol/out/$2; COMMIT=$3; CALIBRATE=${4:-calibrate}; MODES=${5:-fast debug}
 mkdir -p "$OUT"
 exec >"$OUT/session.log" 2>&1
 echo "=== start $(date -u +%FT%TZ)"
@@ -22,7 +22,7 @@ PIN="taskset -c 0-$(( $(nproc) - 1 ))"
 command -v taskset >/dev/null || PIN=""
 echo "pin: ${PIN:-none}"
 PASSED=0
-for MODE in fast debug; do
+for MODE in $MODES; do
     T0=$(date +%s%N)
     timeout -k 5 90 $PIN /tmp/gpu-oracle-$MODE >"$OUT/oracle-$MODE.txt" 2>&1
     RC=$?
