@@ -105,7 +105,7 @@ Gate on the exit code, never on a piped tail.
 | The probe costs something when off | zero-sized types and a FOLDED codegen pair | `tests/probe_off.zig`, `tests/codegen.zig` | merge |
 | A result garbled by the output layer | readers written from RFC 4180 and the ngspice manual | `tests/output_round_trip.zig`, `tests/spine.zig` | merge |
 | A kernel missing from the GPU image | the PTX holds every entry the slice launches | the PTX check in `build.zig` | merge |
-| A GPU kernel differs from the host | the width-1 host run, bitwise, on the card | `tests/kernels.zig` ("gpu oracle"), `tests/devices.zig` | nightly, where a CUDA device opens |
+| A GPU kernel differs from the host | the width-1 host run, bitwise (a produced NaN equal as a class), on the card, one test per exported entry and a coverage test both ways | `tests/gpu_oracle.zig` (`zig build oracle` installs it as `gpu-oracle`; DECISIONS G1) | in `zig build test` (the card half skipped without a CUDA device); on a card host by `gpu-oracle`, passed on an L4, an A100 and an H100 (research/gpu/REPORT.md) |
 | A known gap closes without anyone noticing, or a document lists stale ones | the gap runner; the table rendered into this file | `tests/known_gaps.zig` | merge |
 | A wrong complex factor or solve | dense Gaussian elimination with partial pivoting in complex arithmetic; the scaled residual against Higham's bound; `std.math.Complex` for each element operation | `src/solver/linear/sparse_lu/root.zig`, `element.zig` | merge |
 | A wrong transposed solve | the scaled residual of `A^T x = b` recomputed from `A`, real and complex | `src/solver/linear/sparse_lu/root.zig` | merge |

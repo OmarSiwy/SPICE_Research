@@ -3,8 +3,8 @@
 //! out, for every hand-written kind at once: derivatives against a
 //! finite difference, the residual-only mode against the full one, every
 //! width against width 1, lanes that do not leak, the staged output order,
-//! the values against the research collection, and each GPU entry against
-//! its declaration and, where a card opens, against the host. Three mock
+//! and the values against the research collection; each GPU entry against
+//! the host is `tests/gpu_oracle.zig`'s. Three mock
 //! devices take the contract's paths no hand-written model takes: a `ddx`
 //! read in `eval`, a device's own `evalQ` and `residual`, and `State` with
 //! its `accept`.
@@ -448,62 +448,4 @@ test "a stateful device evaluates on its committed state and accepts the next on
             try testing.expectEqual(bits(Next.body(one, lane, .{})[0]), bits(@as([W]f64, held[0])[index]));
         }
     }
-}
-
-test "gpu oracle: every device kernel equals the host bit for bit where a CUDA device opens" {
-    @setEvalBranchQuota(1_000_000);
-    // Oracle: the width-1 host run of the same body. Instantiating each launch also checks,
-    // at compile time, that its hand-written entry is the flattening of its declaration.
-    // KNOWN GAP (docs/ARCHITECTURE.md section 12): no card has run these images; without a
-    // CUDA device the test proves only that every launch compiles.
-    const gpa = testing.allocator;
-    const length = 3 * exec.device.block_size + 7;
-    var prng: std.Random.DefaultPrng = .init(0x9e0);
-    const random = prng.random();
-    var pool: exec.Pool = try .init(gpa, testing.io, 1);
-    defer pool.deinit(gpa);
-    comptime std.debug.assert(kernel.evaluate.kernels.len == kinds.len * 2);
-    inline for (kinds) |kind| inline for (.{ contract.Mode.linearize, contract.Mode.residual }) |mode| {
-        const D = device.Device(kind);
-        const K = Evaluate(D, mode);
-        const Launch = exec.Launch(K, .cuda);
-        if (exec.capability(.cuda).available()) {
-            const host = try gpa.alloc(f64, (K.input_count + 2 * K.output_count) * length);
-            defer gpa.free(host);
-            var args: exec.HostArgs(K) = undefined;
-            for (0..length) |element| {
-                const in = randomInputs(K, D, random);
-                for (0..K.input_count) |input| host[input * length + element] = in[input];
-            }
-            inline for (&args.inputs, 0..) |*column, input| column.* = host[input * length ..][0..length];
-            inline for (&args.outputs, 0..) |*column, output| column.* = host[(K.input_count + output) * length ..][0..length];
-            args.params = card(kind);
-            exec.map(K, &pool, .w1, args);
-
-            var launch: Launch = try .init(0);
-            defer launch.deinit();
-            var columns: [K.input_count + K.output_count]Launch.Column = undefined;
-            var made: usize = 0;
-            defer for (columns[0..made]) |*column| column.free();
-            for (&columns) |*column| {
-                column.* = try launch.alloc(length);
-                made += 1;
-            }
-            var device_args: Launch.Args = .{ .inputs = undefined, .outputs = undefined, .params = args.params };
-            inline for (&device_args.inputs, 0..) |*column, input| {
-                column.* = &columns[input];
-                try columns[input].upload(args.inputs[input]);
-            }
-            inline for (&device_args.outputs, 0..) |*column, output| column.* = &columns[K.input_count + output];
-            try launch.run(device_args);
-            try launch.synchronize();
-            const downloaded = host[(K.input_count + K.output_count) * length ..];
-            inline for (0..K.output_count) |output| {
-                try columns[K.input_count + output].download(downloaded[output * length ..][0..length]);
-                for (args.outputs[output], downloaded[output * length ..][0..length]) |expected, actual| {
-                    try testing.expectEqual(bits(expected), bits(actual));
-                }
-            }
-        }
-    };
 }

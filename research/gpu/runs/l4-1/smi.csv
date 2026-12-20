@@ -1,0 +1,2 @@
+name, driver_version, memory.total [MiB], clocks.max.sm [MHz], clocks.max.memory [MHz]
+NVIDIA L4, 620.70.10, 23034 MiB, 2040 MHz, 6251 MHz

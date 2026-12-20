@@ -14,6 +14,8 @@
 //!
 //! Contents:
 //! - `pub const Evidence = enum(u8)`: what a number rests on.
+//! - `pub const Sample = struct`: the runs a measured number is the median of.
+//! - `pub const Calibration = struct`: when and by what a file was measured.
 //! - `pub const TimeRow`, `ScalingRow`, `PairRow`, `FactorRow`, `LaneRow`, `SolveFormRow`: measured rows.
 //! - `pub const KernelForm = enum(u8)`: the memory form of a batched factor kernel.
 //! - `pub const HostModel`, `HostFactor`, `Host`: the host side.
@@ -50,6 +52,25 @@ pub const Evidence = enum(u8) {
     argued,
 };
 
+/// How a measured number was taken: the timed runs it is the median of,
+/// and how far they spread. A number with no sample was not taken by the
+/// calibration tool (a published figure, a stand-in, ESpice's).
+pub const Sample = struct {
+    /// Timed runs, at least 1.
+    repeats: u32,
+    /// The slowest run less the fastest, over the median: 0 for one run.
+    spread: f64,
+};
+
+/// When and by what a machine file was measured: the record every row with
+/// a `Sample` shares, beside the host's and each card's name.
+pub const Calibration = struct {
+    /// The day the calibration ran, `YYYY-MM-DD` in UTC.
+    date: []const u8,
+    /// The program that measured it and the commit it was built from.
+    tool: []const u8,
+};
+
 /// One measured time at one problem size. A list of these is sorted by
 /// `size`, strictly ascending, and prices only sizes inside its range.
 pub const TimeRow = struct {
@@ -58,6 +79,7 @@ pub const TimeRow = struct {
     /// Time of the whole batch at that size.
     microseconds: f64,
     evidence: Evidence,
+    sample: ?Sample = null,
 };
 
 /// The measured gain of running one kernel on several host threads.
@@ -66,6 +88,7 @@ pub const ScalingRow = struct {
     /// Time on one thread over time on `threads` threads.
     gain: f64,
     evidence: Evidence,
+    sample: ?Sample = null,
 };
 
 /// How a batched factor kernel lays out what it reads per multiply-subtract pair.
@@ -82,6 +105,7 @@ pub const PairRow = struct {
     form: KernelForm,
     picoseconds: f64,
     evidence: Evidence,
+    sample: ?Sample = null,
 };
 
 /// One sparse factor timed on both sides: the host and a card, on the same
@@ -99,6 +123,7 @@ pub const FactorRow = struct {
     /// What moving one pivot epoch to the card costs once: its table build.
     build_microseconds: f64,
     evidence: Evidence,
+    sample: ?Sample = null,
 };
 
 /// One lane family timed whole on both sides at one batch size. A list of
@@ -114,6 +139,7 @@ pub const LaneRow = struct {
     /// The part of `card_seconds` that runs on the host whatever the card, when it was timed apart.
     host_part_seconds: ?f64 = null,
     evidence: Evidence,
+    sample: ?Sample = null,
 };
 
 /// One device model on the host.
@@ -140,6 +166,7 @@ pub const SolveFormRow = struct {
     /// Replay's time over the form's at that count, the inversion included.
     gain: f64,
     evidence: Evidence,
+    sample: ?Sample = null,
 };
 
 /// The sparse factor on the host.
@@ -184,6 +211,8 @@ pub const Card = struct {
     /// Whether this core's emitted kernels matched the host bit for bit on
     /// this card. Until it is set, no plan places a kernel here on its own.
     oracle_passed: bool = false,
+    /// The driver the card was measured under, as its tools print it.
+    driver: ?[]const u8 = null,
     /// FP32 throughput over FP64 throughput: about 2 on a datacenter card, 49 to 64 on a consumer one.
     fp32_per_fp64: ?Known(f64) = null,
     memory_bytes: ?Known(u64) = null,
@@ -193,7 +222,8 @@ pub const Card = struct {
     launch_microseconds: ?Known(f64) = null,
     /// The fixed cost of one device-evaluation round trip: its launches and the one host wait.
     evaluate_fixed_microseconds: ?Known(f64) = null,
-    /// Pinned host-to-card transfer rate.
+    /// Host-to-card transfer rate of the copies the core makes: the slower
+    /// direction, from pageable memory, as `exec.DeviceColumn` copies (G4).
     bus_gigabytes_per_second: ?Known(f64) = null,
     /// Stream copy rate of device memory.
     stream_terabytes_per_second: ?Known(f64) = null,
@@ -221,6 +251,8 @@ pub const Card = struct {
 pub const Machine = struct {
     host: Host,
     cards: []const Card = &.{},
+    /// Set when the calibration tool wrote the file.
+    calibration: ?Calibration = null,
 };
 
 /// Why a machine cannot be planned on. `flaw` returns the first one.
@@ -233,6 +265,8 @@ pub const Flaw = enum(u8) {
     rows_unsorted,
     /// Two entries of one list name the same kernel, or two pair rows the same form.
     key_repeated,
+    /// A sample has no runs, or a spread that is negative or not finite.
+    sample_invalid,
 };
 
 /// Why `parse` refused. `diagnostics` says where when the text is not ZON
@@ -248,7 +282,7 @@ pub const ParseError = error{
 /// A value of type `T` together with what it rests on. A field of type
 /// `?Known(T)` that is `null` is a value nobody has measured.
 pub fn Known(comptime T: type) type {
-    return struct { value: T, evidence: Evidence };
+    return struct { value: T, evidence: Evidence, sample: ?Sample = null };
 }
 
 /// Parses the text of a machine file. Every slice of the result, and the
@@ -270,6 +304,8 @@ pub fn parse(gpa: Allocator, arena: Allocator, source: [:0]const u8, diagnostics
 /// Asserts that `flaw(&machine)` is null.
 pub fn write(machine: Machine, writer: *std.Io.Writer) std.Io.Writer.Error!void {
     assert(flaw(&machine) == null);
+    // The serializer walks the schema's types at compile time, past the default quota.
+    @setEvalBranchQuota(10_000);
     try std.zon.stringify.serialize(machine, .{ .emit_default_optional_fields = false }, writer);
     try writer.writeByte('\n');
 }
@@ -295,6 +331,7 @@ pub fn flaw(machine: *const Machine) ?Flaw {
         if (scalingFlaw(model.scaling)) |found| return found;
     }
     for (machine.cards) |*card| if (cardFlaw(card)) |found| return found;
+    if (!samplesValid(machine.*)) return .sample_invalid;
     return null;
 }
 
@@ -302,6 +339,26 @@ pub fn flaw(machine: *const Machine) ?Flaw {
 
 fn positive(value: f64) bool {
     return std.math.isFinite(value) and value > 0;
+}
+
+/// Whether every `Sample` inside `value`, at any depth, has at least one
+/// run and a spread that is finite and not negative.
+fn samplesValid(value: anytype) bool {
+    const T = @TypeOf(value);
+    if (T == Sample) return value.repeats >= 1 and std.math.isFinite(value.spread) and value.spread >= 0;
+    switch (@typeInfo(T)) {
+        .@"struct" => |info| {
+            inline for (info.field_names) |name| if (!samplesValid(@field(value, name))) return false;
+            return true;
+        },
+        .optional => return if (value) |inner| samplesValid(inner) else true,
+        .pointer => |pointer| {
+            if (pointer.size != .slice or pointer.child == u8) return true;
+            for (value) |item| if (!samplesValid(item)) return false;
+            return true;
+        },
+        else => return true,
+    }
 }
 
 fn timeFlaw(rows: []const TimeRow) ?Flaw {
@@ -379,13 +436,16 @@ const test_machine: Machine = .{
     .cards = &.{.{
         .name = "test card",
         .backend = .cuda,
+        .driver = "580.00",
         .memory_bytes = .{ .value = 8 << 30, .evidence = .published },
+        .launch_microseconds = .{ .value = 7.5, .evidence = .measured, .sample = .{ .repeats = 200, .spread = 0.4 } },
         .pair_lanes = &.{.{ .form = .bytes_24, .picoseconds = 12, .evidence = .measured_on_card }},
         .lanes = &.{
             .{ .family = .transient, .lanes = 1024, .card_seconds = 3.4, .host_seconds = 1.8, .evidence = .espice_measured },
             .{ .family = .transient, .lanes = 8192, .card_seconds = 9.5, .host_seconds = 14.6, .host_part_seconds = 2.4, .evidence = .espice_measured },
         },
     }},
+    .calibration = .{ .date = "2026-12-20", .tool = "calibrate 0123abc" },
 };
 
 test "write then parse gives the machine back, and unknown fields stay absent" {
@@ -448,6 +508,15 @@ test flaw {
                 " .{ .family = .transient, .lanes = 8, .card_seconds = 1, .host_seconds = 1, .evidence = .measured }," ++
                 " .{ .family = .operating_point, .lanes = 8, .card_seconds = 1, .host_seconds = 1, .evidence = .measured } } } } }",
             .expected = .rows_unsorted,
+        },
+        .{
+            .source = ".{ .host = .{ .name = \"h\", .cores = .{ .value = 2, .evidence = .measured, .sample = .{ .repeats = 0, .spread = 0 } } } }",
+            .expected = .sample_invalid,
+        },
+        .{
+            .source = ".{ .host = .{ .name = \"h\" }, .cards = .{ .{ .name = \"c\", .backend = .cuda, .models = .{ .{ .kernel = \"m\", .evaluate = .{" ++
+                " .{ .size = 1, .microseconds = 9, .evidence = .measured, .sample = .{ .repeats = 5, .spread = -0.1 } } } } } } } }",
+            .expected = .sample_invalid,
         },
     };
     for (cases) |case| {

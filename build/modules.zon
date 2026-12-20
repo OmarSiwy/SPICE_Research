@@ -57,6 +57,8 @@
         // out; neither imports a registry.
         .{ .name = "sched", .path = "src/sched/root.zig", .imports = .{ "core", "exec" } },
         .{ .name = "plan", .path = "src/plan/root.zig", .imports = .{ "core", "probe", "exec" } },
+        // The calibration: this host and its first CUDA card measured through the core's own kernels, as a machine file.
+        .{ .name = "calibrate", .path = "src/calibrate/root.zig", .imports = .{ "core", "probe", "exec", "device", "kernel", "solver", "assembly", "plan" } },
         // The spine of a session: below every module it drives.
         .{ .name = "run", .path = "src/run/root.zig", .imports = .{ "core", "probe", "exec", "solver", "device", "assembly", "registry", "output", "techniques", "analyses", "sched", "plan" } },
         // The documents a suite checks, embedded so that an edit to one reruns it.
@@ -77,7 +79,9 @@
     },
 
     // The program `zig build bench` runs. It may import any module above.
-    .bench = .{ .name = "bench", .path = "tools/bench.zig", .imports = .{ "probe", "exec", "cases", "bottleneck", "bench_options" } },
+    .bench = .{ .name = "bench", .path = "tools/bench.zig", .imports = .{ "probe", "exec", "plan", "cases", "bottleneck", "bench_options" } },
+    // The program `zig build calibrate` runs: the machine file of this host and its first CUDA card.
+    .calibrate = .{ .name = "calibrate_tool", .path = "tools/calibrate.zig", .imports = .{ "plan", "calibrate" } },
 
     // The codegen probe and the assertion cases: each is built for a fixed
     // target or mode of its own, with these imports made from the source
@@ -96,6 +100,8 @@
         .{ .name = "probe_off", .path = "tests/probe_off.zig", .imports = .{ "core", "probe=probe_off" } },
         .{ .name = "registry_lists", .path = "tests/registry/lists.zig", .imports = .{ "core", "fixture_techniques", "fixture_analyses" } },
         .{ .name = "devices", .path = "tests/devices.zig", .imports = .{ "core", "exec", "device", "kernel" } },
+        // Every exported GPU entry against the host's width-1 run, bit for bit, one test per entry: the oracle of a card.
+        .{ .name = "gpu_oracle", .path = "tests/gpu_oracle.zig", .imports = .{ "core", "exec", "device", "kernel", "solver" } },
         .{ .name = "assembly", .path = "tests/assembly.zig", .imports = .{ "core", "exec", "probe=probe_on", "device", "assembly=assembly_on" } },
         .{ .name = "output_round_trip", .path = "tests/output_round_trip.zig", .imports = .{ "core", "output" } },
         .{ .name = "schedule", .path = "tests/schedule.zig", .imports = .{ "core", "exec", "sched" } },

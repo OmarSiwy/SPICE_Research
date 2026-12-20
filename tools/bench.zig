@@ -9,12 +9,13 @@
 //! Cites: build brief 4.11 ("One command"); docs/BENCH.md.
 //!
 //! Contents:
-//! - `pub fn main(init: std.process.Init) !void`: `zig build bench [-Dcase=<name>] [-- <case>... workers=<n> width=<w>]`.
+//! - `pub fn main(init: std.process.Init) !void`: `zig build bench [-Dcase=<name>] [-- <case>... workers=<n> width=<w> machine=<file>]`.
 
 const std = @import("std");
 const builtin = @import("builtin");
 const probe = @import("probe");
 const exec = @import("exec");
+const plan = @import("plan");
 const cases = @import("cases");
 const bottleneck = @import("bottleneck");
 const options = @import("bench_options");
@@ -33,7 +34,9 @@ comptime {
 /// `InvalidWorkers` when `workers=` is not a positive integer; `InvalidWidth`
 /// when `width=` names no `exec.Width`; `InvalidPin` when a pin names no
 /// value of its plan field; `IncompleteCase`
-/// when a runnable case has a lane that did not complete; the spine's and the writers'.
+/// when a runnable case has a lane that did not complete; `InvalidMachine`
+/// when `machine=` names a file that does not parse as a machine file; the
+/// file system's, the spine's and the writers'.
 pub fn main(init: std.process.Init) !void {
     const gpa = init.gpa;
     const io = init.io;
@@ -42,18 +45,25 @@ pub fn main(init: std.process.Init) !void {
     // (default: the cores the process may use), `width=w1|w2|w4|w8` to
     // pin the lane width, and `linear=`, `preconditioner=`, `ordering=`,
     // `solve_form=`, `bypass=`, `initialiser=` or `estimator=` with a value
-    // of that plan field to pin it.
+    // of that plan field to pin it, and `machine=<file>` to price against
+    // that machine file instead of the bench's own (each case's plan is then
+    // printed after its table).
     var chosen: std.ArrayList([]const u8) = .empty;
     var workers: u32 = @intCast(@max(1, std.Thread.getCpuCount() catch 1));
     var overrides = bottleneck.pins;
+    var machine: *const plan.machine.Machine = &bottleneck.machine;
+    var loaded: plan.machine.Machine = undefined;
     for ((try init.minimal.args.toSlice(init.arena.allocator()))[1..]) |argument| {
         if (std.mem.startsWith(u8, argument, "workers=")) {
             workers = std.fmt.parseInt(u32, argument["workers=".len..], 10) catch return error.InvalidWorkers;
             if (workers == 0) return error.InvalidWorkers;
         } else if (std.mem.startsWith(u8, argument, "width=")) {
             overrides.lane_width = std.meta.stringToEnum(exec.Width, argument["width=".len..]) orelse return error.InvalidWidth;
+        } else if (std.mem.startsWith(u8, argument, "machine=")) {
+            loaded = try load(gpa, init.arena.allocator(), io, argument["machine=".len..]);
+            machine = &loaded;
         } else if (try pinned(&overrides, argument)) {
-            // A pin of the linear solver, its preconditioner's float, the ordering or the solve form.
+            // A pin of a plan field: the linear solver, its preconditioner's float, the ordering, the solve form, bypass, the initialiser or the estimator.
         } else if (registered(argument)) {
             try chosen.append(init.arena.allocator(), argument);
         } else return unknown(argument);
@@ -72,7 +82,7 @@ pub fn main(init: std.process.Init) !void {
     const table = &table_file.interface;
 
     try table.print("bench: {d} workers, {t} build, machine file: {s}; {d} warm-up and {d} timed runs per case\n\n", .{
-        workers, builtin.mode, bottleneck.machine.host.name, bottleneck.warm_ups, bottleneck.repeats,
+        workers, builtin.mode, machine.host.name, bottleneck.warm_ups, bottleneck.repeats,
     });
     try table.flush();
     try bottleneck.report.writeTsvHeader(tsv);
@@ -83,7 +93,7 @@ pub fn main(init: std.process.Init) !void {
         const name = cases.entries[@backingInt(tag)].name;
         const built = if (options.case) |only| std.mem.eql(u8, only, name) else true;
         const wanted = built and (chosen.items.len == 0 or named(chosen.items, name));
-        if (wanted and !try runCase(tag, gpa, io, pools, writers, overrides)) {
+        if (wanted and !try runCase(tag, gpa, io, pools, writers, machine, overrides)) {
             std.debug.print("bench: case '{s}' is runnable and a lane did not complete\n", .{name});
             incomplete += 1;
         }
@@ -108,11 +118,24 @@ fn pinned(overrides: *@TypeOf(bottleneck.pins), argument: []const u8) error{Inva
     return false;
 }
 
-/// Measures the case behind `tag` and writes its TSV rows and its table.
+/// The machine file at `path`, parsed into `arena`. `InvalidMachine` when
+/// it does not parse or `plan.machine.flaw` finds a flaw in it.
+fn load(gpa: std.mem.Allocator, arena: std.mem.Allocator, io: std.Io, path: []const u8) !plan.machine.Machine {
+    const bytes = try std.Io.Dir.cwd().readFileAlloc(io, path, arena, .limited(1 << 24));
+    const source = try arena.dupeSentinel(u8, bytes, 0);
+    var diagnostics: std.zon.parse.Diagnostics = undefined;
+    return plan.machine.parse(gpa, arena, source, &diagnostics) catch |failure| {
+        std.debug.print("bench: machine file '{s}' does not parse: {t}\n", .{ path, failure });
+        return error.InvalidMachine;
+    };
+}
+
+/// Measures the case behind `tag` and writes its TSV rows and its table,
+/// and the case's plan when `machine` is not the bench's own file.
 /// Returns false when the case is runnable and a lane did not complete.
-fn runCase(comptime tag: cases.Tag, gpa: std.mem.Allocator, io: std.Io, pools: bottleneck.Pools, writers: Writers, overrides: @TypeOf(bottleneck.pins)) !bool {
+fn runCase(comptime tag: cases.Tag, gpa: std.mem.Allocator, io: std.Io, pools: bottleneck.Pools, writers: Writers, machine: *const plan.machine.Machine, overrides: @TypeOf(bottleneck.pins)) !bool {
     const entry = cases.entries[@backingInt(tag)];
-    const measurement = try bottleneck.measure(cases.Module(tag), gpa, io, pools, &bottleneck.machine, overrides);
+    const measurement = try bottleneck.measure(cases.Module(tag), gpa, io, pools, machine, overrides);
     const summary = bottleneck.report.summarize(measurement);
     const case: bottleneck.report.Case = .{
         .name = entry.name,
@@ -125,6 +148,10 @@ fn runCase(comptime tag: cases.Tag, gpa: std.mem.Allocator, io: std.Io, pools: b
     try bottleneck.report.writeTsv(writers.tsv, case, summary);
     try writers.tsv.flush();
     try bottleneck.report.writeTable(writers.table, case, measurement, summary);
+    if (machine != &bottleneck.machine) {
+        try writers.table.print("  plan against {s}:\n", .{machine.host.name});
+        try measurement.plan.print(writers.table);
+    }
     try writers.table.flush();
     return entry.status != .runnable or measurement.outcome.failed == 0;
 }

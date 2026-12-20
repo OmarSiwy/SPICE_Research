@@ -1,8 +1,8 @@
 //! Suite: the execution layer on a transcendental kernel body. Host columns
 //! in, the claims of `exec.map` checked out: every width equals width 1 bit
 //! for bit, every worker count gives the same bytes, a lane never leaks into
-//! its neighbour, and, where a CUDA device opens, the emitted GPU image
-//! equals the host.
+//! its neighbour. The emitted GPU image against the host is
+//! `tests/gpu_oracle.zig`'s.
 //! Cites: build brief 4.10 (the oracle table); the `zig` skill's
 //! simd-first.md, "The differential test".
 //!
@@ -184,33 +184,4 @@ test "the body gives the hand-worked value" {
     try testing.expectEqual(@as(f64, 0), K.body(F, .{ 0, 3 }, unit)[0]);
     try testing.expectApproxEqRel(3 * (std.math.e - 1.0) + 2 * 0.5, K.body(F, .{ 0.5, 3 }, unit)[0], 1e-15);
     try testing.expectApproxEqRel(3 * (std.math.e - 1.0) + 2 * 9.0, K.body(F, .{ 9, 3 }, unit)[0], 1e-15);
-}
-
-test "gpu oracle: the emitted kernel equals the host bit for bit where a CUDA device opens" {
-    // Oracle: the width-1 host run. KNOWN GAP (docs/ARCHITECTURE.md section 11): no card
-    // has run this image. Without a CUDA device there is nothing to compare, and the test
-    // only proves the launch path compiles.
-    if (!exec.capability(.cuda).available()) return;
-    const gpa = testing.allocator;
-    const length = 3 * exec.device.block_size + 7;
-    var columns: Columns = try .init(gpa, length, 0x9d0c);
-    defer columns.deinit(gpa);
-    var pool: exec.Pool = try .init(gpa, testing.io, 1);
-    defer pool.deinit(gpa);
-    exec.map(K, &pool, .w1, columns.args(columns.oracle));
-
-    var launch: exec.Launch(K, .cuda) = try .init(0);
-    defer launch.deinit();
-    var voltage = try launch.alloc(length);
-    defer voltage.free();
-    var scale = try launch.alloc(length);
-    defer scale.free();
-    var current = try launch.alloc(length);
-    defer current.free();
-    try voltage.upload(columns.voltage);
-    try scale.upload(columns.scale);
-    try launch.run(.{ .inputs = .{ &voltage, &scale }, .outputs = .{&current}, .params = params });
-    try launch.synchronize();
-    try current.download(columns.current);
-    try expectSameBits(columns.oracle, columns.current);
 }

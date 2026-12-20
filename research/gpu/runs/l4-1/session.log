@@ -1,0 +1,9 @@
+=== start 2026-12-20T22:56:18Z
+8
+/vol/scripts/card.sh: line 12: free: command not found
+model name	: unknown
+name, driver_version, memory.total [MiB], clocks.max.sm [MHz], clocks.max.memory [MHz]
+NVIDIA L4, 620.70.10, 23034 MiB, 2040 MHz, 6251 MHz
+/vol/scripts/card.sh: line 17:    21 Aborted                 /tmp/gpu-oracle-$MODE > "$OUT/oracle-$MODE.txt" 2>&1
+oracle fast rc=134 milliseconds=1298
+oracle fast ok=24 of 32

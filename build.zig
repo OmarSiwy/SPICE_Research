@@ -13,7 +13,8 @@
 //! build's own (`-Doptimize`, `-Dprobe`); the same with the probe set the
 //! other way, for the suites marked `probed`, so `zig build test` checks
 //! both settings; and the bench's, always `ReleaseFast` with the probe in,
-//! so `zig build bench` measures whatever the other options say. The
+//! so `zig build bench` and `zig build calibrate` measure whatever the
+//! other options say. The
 //! codegen probe and the assertion cases take their imports from the graph
 //! too, each built for its own fixed target or mode.
 //!
@@ -27,7 +28,7 @@
 //!
 //! Contents:
 //! - `pub fn build(b: *std.Build) void`: steps `install`, `test`, `test-slow`,
-//!   `check`, `test-release`, `bench`;
+//!   `check`, `test-release`, `bench`, `calibrate`, `oracle`;
 //!   options `-Dprobe`, `-Dcase`, `-Dmodels`, `-Drelease`, `-Dmodel-link`,
 //!   `-Dcuda-arch`, `-Dhip-arch`, `-Dtest-filter`.
 
@@ -75,6 +76,7 @@ const FailSpec = struct {
 const Graph = struct {
     modules: []const Spec,
     bench: Spec,
+    calibrate: Spec,
     codegen: Spec,
     asserts: Spec,
     model_link: Spec,
@@ -222,7 +224,8 @@ pub fn build(b: *std.Build) void {
     addCodegenProbe(b, steps, kernels);
     addRegistryPickup(b, steps);
     // Every entry the kernel root exports must be in the image, so an entry
-    // that stops being exported fails the build (requests 12 and 24).
+    // that stops being exported fails the build (requests 12, 24 and 25;
+    // the bitwise oracle of a card covers the same list, tests/gpu_oracle.zig).
     steps.tests.dependOn(&b.addCheckFile(kernels.ptx, .{ .expected_matches = &.{
         b.fmt(".target {s}", .{cuda_arch}),
         ".entry sample_exponential(",
@@ -239,8 +242,16 @@ pub fn build(b: *std.Build) void {
         ".entry cnl_residual(",
         ".entry em1_linearize(",
         ".entry em1_residual(",
+        ".entry cubic_linearize(",
+        ".entry cubic_residual(",
+        ".entry toggle_linearize(",
+        ".entry toggle_residual(",
+        ".entry nand_linearize(",
+        ".entry nand_residual(",
         ".entry em1_limit(",
         ".entry em1_shift(",
+        ".entry sql_limit(",
+        ".entry sql_shift(",
         ".entry sum2(",
         ".entry sum3(",
         ".entry apply_matrix(",
@@ -265,6 +276,27 @@ pub fn build(b: *std.Build) void {
     const bench_run = b.addRunArtifact(bench);
     bench_run.addPassthruArgs();
     b.step("bench", "Run every known case and name its weakest region; -Dcase=<name> builds one, -- <case>... runs those").dependOn(&bench_run.step);
+
+    // The bitwise oracle of a card as a program of its own, for a host with
+    // a card and no compiler (docs/REQUESTS.md request 11).
+    const oracle_spec = for (graph.suites) |spec| {
+        if (std.mem.eql(u8, spec.name, "gpu_oracle")) break spec;
+    } else @panic("build/modules.zon lists no gpu_oracle suite");
+    const oracle = b.addTest(.{ .name = "gpu-oracle", .root_module = own.create(oracle_spec.name, oracle_spec.path.?, oracle_spec.imports, oracle_spec.link_libc) });
+    b.step("oracle", "Build the bitwise oracle of a card (tests/gpu_oracle.zig) into zig-out/bin, to run where the card is").dependOn(&b.addInstallArtifact(oracle, .{}).step);
+
+    // The calibration is built from the same instance: ReleaseFast, or it
+    // would time its safety checks.
+    const calibrate = b.addExecutable(.{
+        .name = "circuit-core-calibrate",
+        .root_module = fast.create(graph.calibrate.name, graph.calibrate.path.?, graph.calibrate.imports, graph.calibrate.link_libc),
+    });
+    b.installArtifact(calibrate);
+    const calibrate_run = b.addRunArtifact(calibrate);
+    calibrate_run.addPassthruArgs();
+    const calibrate_step = b.step("calibrate", "Install the calibration, measure this host and its first CUDA card, write the machine file (-- out=<path> driver=<text> commit=<sha> oracle=passed size=quick)");
+    calibrate_step.dependOn(&b.addInstallArtifact(calibrate, .{}).step);
+    calibrate_step.dependOn(&calibrate_run.step);
     b.getInstallStep().dependOn(steps.check);
 }
 

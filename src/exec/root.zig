@@ -8,10 +8,10 @@
 //!
 //! Contents:
 //! - namespaces: `device` (the GPU vocabulary), `math` (device-safe libm)
-//! - backends (`backend.zig`): `Backend`, `Error`, `Capability`, `capability`
+//! - backends (`backend.zig`): `Backend`, `Error`, `Capability`, `capability`, `Description`, `describe`
 //! - the pool (`pool.zig`): `Pool`, `Block`, `blockOf`
 //! - the CPU run (`run.zig`): `chunk_len`, `Width`, `width_suggested`, `HostArgs`, `map`, `mapRange`
-//! - the GPU launch (`launch.zig`): `DeviceColumn`, `DeviceArgs`, `Launch`
+//! - the GPU launch (`launch.zig`): `DeviceColumn`, `DeviceArgs`, `EntryLaunch`, `Launch`
 
 const backend = @import("backend.zig");
 const pool = @import("pool.zig");
@@ -28,6 +28,8 @@ pub const Backend = backend.Backend;
 pub const Error = backend.Error;
 pub const Capability = backend.Capability;
 pub const capability = backend.capability;
+pub const Description = backend.Description;
+pub const describe = backend.describe;
 
 pub const Pool = pool.Pool;
 pub const Block = pool.Block;
@@ -42,6 +44,7 @@ pub const mapRange = run.mapRange;
 
 pub const DeviceColumn = launch.DeviceColumn;
 pub const DeviceArgs = launch.DeviceArgs;
+pub const EntryLaunch = launch.EntryLaunch;
 pub const Launch = launch.Launch;
 
 // ---- tests ----

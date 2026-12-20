@@ -1,0 +1,952 @@
+bench: 2 workers, fast build, machine file: Intel(R) Xeon(R) Processor @ 2.30GHz; 1 warm-up and 5 timed runs per case
+
+ac_sweep  (Pre-layout sweeps; stages=101 segments=10 per_decade=20)
+  runnable; queries 1, failed 0, Newton iterations at most 0; unknowns 1113; linear sparse_lu (the features do not admit the alternative), width w8, workers 2
+  wall 9.767 ms, median of 5, spread 7.1% (9.652 to 10.345 ms)
+  region            share     calls          items      ns/item    median ms  spread   rate ns/item  distance  estimate ms  actual/est
+  factor            66.6%         7         320611       20.303       6.5095    7.9%          0.522    38.91x       0.0000           -
+  solve             19.6%         6            106    18076.689       1.9161    4.8%              -         -       0.0000           -
+  output             4.4%         3        1818032        0.235       0.4275   30.0%              -         -            -           -
+  assemble           4.3%         8         487961        0.868       0.4236   11.0%              -         -            -           -
+  symbolic           2.9%         1           3437       83.495       0.2870   28.2%              -         -            -           -
+  stamp_linear       0.4%         2          13548        2.636       0.0357   11.1%              -         -            -           -
+  schedule           0.2%         4            105      220.038       0.0231   21.6%              -         -            -           -
+  evaluate           0.1%        14           1414        9.398       0.0133    6.1%          3.407     2.76x       0.0000           -
+  converge           0.1%         5              5     2495.800       0.0125    1.7%              -         -            -           -
+  plan               0.1%         2              2     2471.000       0.0049   14.1%              -         -            -           -
+  unattributed       1.2%                                             0.1137
+  weakest   factor: 66.6% of wall, 38.91x the machine file's rate: far from its ceiling, fix the code | expected factor: matches
+  evidence  circuit-sim-by-hand analyses/04 section 6: a sweep costs N_f complex LUs on the DC pattern plus one solve each, and the linearisation is done once; brief 2.5: AC lanes are bound on the host. Argued, not measured
+
+  plan against Intel(R) Xeon(R) Processor @ 2.30GHz:
+technique      charge_flux_mna              exact      the reference path
+nonlinear      newton_limiting              exact      the reference path
+linear         sparse_lu                    exact      the features do not admit the alternative
+integrator     none                         exact      does not apply here
+steady         none                         exact      does not apply here
+initialiser    none                         exact      does not apply here
+bypass         none                         exact      the alternative has not met its oracle
+estimator      none                         exact      does not apply here
+ordering       minimum_degree               exact      the features do not admit the alternative
+evaluate       cpu                          exact      the machine file lists no card
+factor         cpu                          exact      the machine file lists no card
+solve_form     replay                       exact      the reference path
+preconditioner double                       exact      does not apply here
+lane_width     w8                           exact      from the measured row of the binding kernel
+threads        2                            exact      from the measured row of the binding kernel
+estimate evaluate         0.000 ms
+estimate factor           0.000 ms
+estimate solve            0.000 ms
+cold_op_deep_chain  (Cold operating point; stages=200)
+  runnable; queries 1, failed 0, Newton iterations at most 298; unknowns 204; linear sparse_lu (the features do not admit the alternative), width w8, workers 2
+  wall 3.410 ms, median of 5, spread 7.8% (3.306 to 3.571 ms)
+  region            share     calls          items      ns/item    median ms  spread   rate ns/item  distance  estimate ms  actual/est
+  assemble          25.3%       494         379474        2.278       0.8643    4.6%              -         -            -           -
+  factor            25.0%       298              0            -       0.8515    5.4%          0.522         -       0.0000           -
+  solve             17.6%       298            298     2013.732       0.6001   23.3%              -   129.88x       0.0046      129.88
+  converge          14.6%       298            298     1668.852       0.4973    7.7%              -         -            -           -
+  evaluate          12.0%       597         119400        3.424       0.4088   34.2%          3.193     1.07x       0.0171       23.88
+  symbolic           1.9%         1            805       78.923       0.0635    5.5%              -         -            -           -
+  output             0.3%         2           3264        2.841       0.0093   14.0%              -         -            -           -
+  schedule           0.1%         2              2     2029.500       0.0041   48.3%              -         -            -           -
+  stamp_linear       0.1%         1           1413        2.379       0.0034    8.8%              -         -            -           -
+  plan               0.0%         1              1      869.000       0.0009   15.0%              -         -            -           -
+  unattributed       3.1%                                             0.1067
+  weakest   assemble: 25.3% of wall, no ceiling to compare against: measure its rate | expected converge: differs
+  evidence  brief 2.5 (win table, cold operating point): ngspice takes 291-390 iterations at 1,000 stages and 1,511 at 200 stages with a mid-rail input; brief 2.2 (round-4 oracle): the operating point is 26-30% of a 10k chain's run (193 iterations, gmin stepping); brief 4.11: cold operating point on a deep chain, converge and Newton iterations
+
+  plan against Intel(R) Xeon(R) Processor @ 2.30GHz:
+technique      charge_flux_mna              exact      the reference path
+nonlinear      newton_limiting              exact      the reference path
+linear         sparse_lu                    exact      the features do not admit the alternative
+integrator     none                         exact      does not apply here
+steady         none                         exact      does not apply here
+initialiser    continuation                 exact      the alternative has not met its oracle
+bypass         none                         exact      the alternative has not met its oracle
+estimator      none                         exact      does not apply here
+ordering       minimum_degree               exact      the features do not admit the alternative
+evaluate       cpu                          exact      the machine file lists no card
+factor         cpu                          exact      the machine file lists no card
+solve_form     replay                       exact      the reference path
+preconditioner double                       exact      does not apply here
+lane_width     w8                           exact      from the measured row of the binding kernel
+threads        2                            exact      from the measured row of the binding kernel
+estimate evaluate         0.017 ms
+estimate factor           0.000 ms
+estimate solve            0.005 ms
+dc_sweep  (Pre-layout sweeps; stages=25 points=64)
+  runnable; queries 1, failed 0, Newton iterations at most 319; unknowns 27; linear sparse_lu (the features do not admit the alternative), width w8, workers 2
+  wall 0.226 ms, median of 5, spread 19.3% (0.211 to 0.255 ms)
+  region            share     calls          items      ns/item    median ms  spread   rate ns/item  distance  estimate ms  actual/est
+  factor            22.2%         5          17710        2.829       0.0501    6.6%          0.522     5.42x       0.0003      197.18
+  evaluate          20.9%        11          17600        2.676       0.0471   71.5%          6.777     0.39x       0.0042       11.20
+  converge          15.5%         5            319      109.900       0.0351   64.5%              -         -            -           -
+  assemble          11.8%         5          41600        0.643       0.0267    8.5%              -         -            -           -
+  solve             11.0%         5            320       77.581       0.0248    5.0%              -    34.33x       0.0007       34.33
+  symbolic           7.7%         1            103      169.641       0.0175   42.0%              -         -            -           -
+  output             2.1%         2          14552        0.328       0.0048   30.6%              -         -            -           -
+  schedule           2.0%         2             65       69.908       0.0045   20.6%              -         -            -           -
+  stamp_linear       1.3%         1          11648        0.259       0.0030   25.5%              -         -            -           -
+  plan               0.5%         1              1     1017.000       0.0010   36.8%              -         -            -           -
+  unattributed       4.9%                                             0.0110
+  weakest   factor: 22.2% of wall, 5.42x the machine file's rate: far from its ceiling, fix the code | expected evaluate: differs
+  evidence  brief 2.5 (pre-layout sweeps: incumbent lanes on the host) and 2.2 (evaluation is 77-88% of ngspice's time on pre-layout circuits); a sweep's points are one lane batch of operating points, the stages of prelayout_sweep in one query. Argued, not measured
+
+  plan against Intel(R) Xeon(R) Processor @ 2.30GHz:
+technique      charge_flux_mna              exact      the reference path
+nonlinear      newton_limiting              exact      the reference path
+linear         sparse_lu                    exact      the features do not admit the alternative
+integrator     none                         exact      does not apply here
+steady         none                         exact      does not apply here
+initialiser    continuation                 exact      the alternative has not met its oracle
+bypass         none                         exact      the alternative has not met its oracle
+estimator      none                         exact      does not apply here
+ordering       minimum_degree               exact      the features do not admit the alternative
+evaluate       cpu                          exact      the machine file lists no card
+factor         cpu                          exact      the machine file lists no card
+solve_form     replay                       exact      the reference path
+preconditioner double                       exact      does not apply here
+lane_width     w8                           exact      from the measured row of the binding kernel
+threads        2                            exact      from the measured row of the binding kernel
+estimate evaluate         0.004 ms
+estimate factor           0.000 ms
+estimate solve            0.001 ms
+ensemble_op  (Ensemble moments; stages=25 samples=1024)
+  runnable; queries 1024, failed 0, Newton iterations at most 5; unknowns 27; linear sparse_lu (the features do not admit the alternative), width w8, workers 2
+  wall 7.102 ms, median of 5, spread 1.3% (7.069 to 7.162 ms)
+  region            share     calls          items      ns/item    median ms  spread   rate ns/item  distance  estimate ms  actual/est
+  factor            30.7%         5         282670        7.702       2.1771    6.2%          0.522    14.76x       0.2602        8.37
+  evaluate          26.5%        11         281600        6.691       1.8843    8.0%          6.777     0.99x       4.3062        0.44
+  assemble          15.0%         5         665600        1.597       1.0630    9.2%              -         -            -           -
+  solve             11.6%         5           5120      160.406       0.8213   11.1%              -     1.11x       0.7405        1.11
+  converge           9.7%         5           5120      134.154       0.6869   14.1%              -         -            -           -
+  schedule           4.0%         2           2048      137.733       0.2821   19.1%              -         -            -           -
+  stamp_linear       1.4%         1         186368        0.525       0.0979   57.0%              -         -            -           -
+  output             0.9%         2         442368        0.152       0.0672    2.6%              -         -            -           -
+  symbolic           0.3%         1            103      239.282       0.0246    5.9%              -         -            -           -
+  plan               0.0%         1           1024        2.495       0.0026   17.0%              -         -            -           -
+  unattributed      -0.1%                                            -0.0051
+  weakest   factor: 30.7% of wall, 14.76x the machine file's rate: far from its ceiling, fix the code | expected solve: differs
+  evidence  brief 4.11: an ensemble, schedule and solve; brief 2.5 (register item 4): B4 is multilevel Monte Carlo on a shared factor, where each sample is a solve on the nominal factor
+
+  plan against Intel(R) Xeon(R) Processor @ 2.30GHz:
+technique      charge_flux_mna              exact      the reference path
+nonlinear      newton_limiting              exact      the reference path
+linear         sparse_lu                    exact      the features do not admit the alternative
+integrator     none                         exact      does not apply here
+steady         none                         exact      does not apply here
+initialiser    continuation                 exact      the alternative has not met its oracle
+bypass         none                         exact      the alternative has not met its oracle
+estimator      none                         exact      does not apply here
+ordering       minimum_degree               exact      the features do not admit the alternative
+evaluate       cpu                          exact      the machine file lists no card
+factor         cpu                          exact      a lane batch goes whole to one side
+solve_form     replay                       exact      the reference path
+preconditioner double                       exact      does not apply here
+lane_width     w8                           exact      from the measured row of the binding kernel
+threads        2                            exact      from the measured row of the binding kernel
+estimate evaluate         4.306 ms
+estimate factor           0.260 ms
+estimate solve            0.741 ms
+harmonic_balance  (Periodic and RF; sections=24 harmonics=16)
+  runnable; queries 1, failed 0, Newton iterations at most 6; unknowns 26; linear sparse_lu (the features do not admit the alternative), width w4, workers 2
+  wall 3.340 ms, median of 5, spread 4.2% (3.241 to 3.381 ms)
+  region            share     calls          items      ns/item    median ms  spread   rate ns/item  distance  estimate ms  actual/est
+  solve             90.6%        20             60    50406.883       3.0244    5.0%              -    64.40x       0.0470       64.40
+  evaluate           3.0%        20           5088       19.971       0.1016    5.0%         29.241     0.68x       0.8157        0.12
+  assemble           2.6%        26          26560        3.237       0.0860   12.7%              -         -            -           -
+  factor             1.0%        20           2668       12.707       0.0339    2.8%          0.522    24.35x       0.0139        2.45
+  symbolic           0.4%         1             75      175.507       0.0132   14.1%              -         -            -           -
+  converge           0.2%        20            212       32.816       0.0070    3.7%              -         -            -           -
+  output             0.2%         3           7760        0.719       0.0056   14.0%              -         -            -           -
+  schedule           0.1%         3             36      101.278       0.0036    4.4%              -         -            -           -
+  stamp_linear       0.1%         2           5134        0.557       0.0029   13.8%              -         -            -           -
+  plan               0.0%         2              2      722.000       0.0014   12.4%              -         -            -           -
+  unattributed       1.8%                                             0.0603
+  weakest   solve: 90.6% of wall, 64.40x the plan's estimate: far from its ceiling, fix the code | expected solve: matches
+  evidence  circuit-sim-by-hand analyses/07 section 7: matrix-free GMRES, each Krylov iteration the device data reused and a preconditioner solve; round-3 timescales 3.1: the block-diagonal preconditioner in harmonics takes 2 to 73 GMRES iterations a Newton step
+
+  plan against Intel(R) Xeon(R) Processor @ 2.30GHz:
+technique      charge_flux_mna              exact      the reference path
+nonlinear      newton_limiting              exact      the reference path
+linear         sparse_lu                    exact      the features do not admit the alternative
+integrator     none                         exact      does not apply here
+steady         harmonic_balance             exact      pinned by the caller
+initialiser    none                         exact      does not apply here
+bypass         none                         exact      the alternative has not met its oracle
+estimator      none                         exact      does not apply here
+ordering       minimum_degree               exact      the features do not admit the alternative
+evaluate       cpu                          exact      the machine file lists no card
+factor         cpu                          exact      the machine file lists no card
+solve_form     replay                       exact      the reference path
+preconditioner double                       exact      does not apply here
+lane_width     w4                           exact      from the measured row of the binding kernel
+threads        2                            exact      from the measured row of the binding kernel
+estimate evaluate         0.816 ms
+estimate factor           0.014 ms
+estimate solve            0.047 ms
+mixed_signal_counter  (Mixed-signal; flip_flops=8 periods=32)
+  runnable; queries 1, failed 0, Newton iterations at most 8478; unknowns 18; linear sparse_lu (the features do not admit the alternative), width w2, workers 2
+  wall 14.122 ms, median of 5, spread 1.3% (14.087 to 14.267 ms)
+  region            share     calls          items      ns/item    median ms  spread   rate ns/item  distance  estimate ms  actual/est
+  assemble          17.8%     12884         890396        2.831       2.5203    4.8%              -         -            -           -
+  commit_snapshot   13.8%      4239        4795632        0.405       1.9434    2.1%              -         -            -           -
+  step_control      13.3%     12717          12717      148.014       1.8823    3.1%              -         -            -           -
+  factor            13.3%      8480          67840       27.630       1.8744    4.7%          0.522    52.95x       0.0012     1555.39
+  solve              7.8%      8480           8480      129.999       1.1024    5.8%              -   207.13x       0.0053      207.13
+  converge           5.1%      8480           8480       84.954       0.7204    4.8%              -         -            -           -
+  evaluate           4.1%     12799         102392        5.713       0.5850    6.2%         14.208     0.40x       0.0315       18.59
+  output             2.1%      4243         631688        0.462       0.2917   11.6%              -         -            -           -
+  events             1.9%      4239            165     1597.867       0.2636    4.4%              -         -            -           -
+  stamp_linear       1.9%      4241          48815        5.362       0.2617    6.3%              -         -            -           -
+  symbolic           0.1%         1             34      391.647       0.0133   16.0%              -         -            -           -
+  schedule           0.1%         3              4     2557.750       0.0102  199.5%              -         -            -           -
+  plan               0.0%         2              2     1425.000       0.0029    8.7%              -         -            -           -
+  unattributed      18.8%                                             2.6504
+  weakest   assemble: 17.8% of wall, no ceiling to compare against: measure its rate | expected events: differs
+  accounting unattributed time is above 5% of wall: the accounting is the bug (docs/BENCH.md)
+  evidence  brief 2.2 (ESpice's own answer): events are slow because of locating the event, the integrator restart after it (order 1, the next step cut to a tenth) and one global timestep; brief 4.11: mixed-signal, a clocked flip-flop into an RC, events
+
+  plan against Intel(R) Xeon(R) Processor @ 2.30GHz:
+technique      charge_flux_mna              exact      the reference path
+nonlinear      newton_limiting              exact      the reference path
+linear         sparse_lu                    exact      the features do not admit the alternative
+integrator     trapezoid_gear2              exact      the features do not admit the alternative
+steady         none                         exact      does not apply here
+initialiser    none                         exact      does not apply here
+bypass         none                         exact      the alternative has not met its oracle
+estimator      none                         exact      does not apply here
+ordering       minimum_degree               exact      the features do not admit the alternative
+evaluate       cpu                          exact      the machine file lists no card
+factor         cpu                          exact      the machine file lists no card
+solve_form     replay                       exact      the reference path
+preconditioner double                       exact      does not apply here
+lane_width     w2                           exact      from the measured row of the binding kernel
+threads        2                            exact      from the measured row of the binding kernel
+estimate evaluate         0.031 ms
+estimate factor           0.001 ms
+estimate solve            0.005 ms
+noise_one_instant  (Noise at one instant; stages=11)
+  known gap; queries 1, failed 0, Newton iterations at most 0; unknowns 13; linear sparse_lu (the features do not admit the alternative), width w8, workers 2
+  wall 0.091 ms, median of 5, spread 62.2% (0.081 to 0.138 ms)
+  region            share     calls          items      ns/item    median ms  spread   rate ns/item  distance  estimate ms  actual/est
+  factor            45.5%         7           1253       33.014       0.0414   55.4%          0.522    63.27x       0.0000           -
+  output            11.4%         3          11224        0.922       0.0104   45.0%              -         -            -           -
+  symbolic          10.6%         1             47      204.681       0.0096   14.5%              -         -            -           -
+  solve              6.2%         6             56      101.321       0.0057    5.5%              -         -       0.0000           -
+  schedule           5.8%         4             55       95.945       0.0053   41.3%              -         -            -           -
+  assemble           4.2%         8           3431        1.114       0.0038   23.7%              -         -            -           -
+  evaluate           2.9%        15            176       15.176       0.0027   53.6%         13.293     1.14x       0.0000           -
+  plan               1.7%         2              2      772.000       0.0015  109.3%              -         -            -           -
+  converge           1.0%         5              5      177.200       0.0009   32.2%              -         -            -           -
+  stamp_linear       0.9%         2            168        4.762       0.0008  119.1%              -         -            -           -
+  unattributed       9.8%                                             0.0089
+  weakest   not named: known gap, it needs the transient's trajectory for A6 (request 32; A6's backward sweep is built); plain noise at the operating point runs in its place; the regions above are what runs in its place | expected solve
+  evidence  brief 2.5 (register item 3): A6 adjoint sampled noise; RESEARCH-challengers-v2 A6 and circuit-sim-by-hand complexity/01 section 1.4 (A05, transient adjoint): one forward run, then one backward sweep of transposed solves, O(T_s z_LU)
+
+  plan against Intel(R) Xeon(R) Processor @ 2.30GHz:
+technique      charge_flux_mna              exact      the reference path
+nonlinear      newton_limiting              exact      the reference path
+linear         sparse_lu                    exact      the features do not admit the alternative
+integrator     none                         exact      does not apply here
+steady         none                         exact      does not apply here
+initialiser    none                         exact      does not apply here
+bypass         none                         exact      the alternative has not met its oracle
+estimator      none                         exact      does not apply here
+ordering       minimum_degree               exact      the features do not admit the alternative
+evaluate       cpu                          exact      the machine file lists no card
+factor         cpu                          exact      the machine file lists no card
+solve_form     replay                       exact      the reference path
+preconditioner double                       exact      does not apply here
+lane_width     w8                           exact      from the measured row of the binding kernel
+threads        2                            exact      from the measured row of the binding kernel
+estimate evaluate         0.000 ms
+estimate factor           0.000 ms
+estimate solve            0.000 ms
+periodic_steady_state  (Periodic and RF; stages=11)
+  runnable; queries 1, failed 0, Newton iterations at most 3; unknowns 13; linear sparse_lu (the features do not admit the alternative), width w8, workers 2
+  wall 14.290 ms, median of 5, spread 1.3% (14.239 to 14.429 ms)
+  region            share     calls          items      ns/item    median ms  spread   rate ns/item  distance  estimate ms  actual/est
+  solve             21.3%     10740          16540      184.055       3.0443    1.9%              -    86.82x       0.0351       86.82
+  assemble          19.1%     10766         718886        3.795       2.7282    2.0%              -         -            -           -
+  factor            16.0%      8140         146520       15.597       2.2852    5.6%          0.522    29.89x       0.0108      210.70
+  evaluate          13.8%     16308         179388       11.021       1.9770    5.0%         13.293     0.83x       0.3868        5.11
+  converge           8.8%      8143           8143      154.762       1.2602    6.6%              -         -            -           -
+  step_control       4.1%      5200           5200      112.107       0.5830    9.7%              -         -            -           -
+  commit_snapshot    0.8%      2600         270400        0.434       0.1172   20.1%              -         -            -           -
+  stamp_linear       0.8%      2628           3392       34.197       0.1160   21.1%              -         -            -           -
+  symbolic           0.1%         1             47      222.191       0.0104   27.4%              -         -            -           -
+  output             0.1%         2          22616        0.349       0.0079   15.2%              -         -            -           -
+  schedule           0.0%         2              2      702.000       0.0014   10.8%              -         -            -           -
+  plan               0.0%         1              1      882.000       0.0009   11.5%              -         -            -           -
+  unattributed      15.1%                                             2.1582
+  weakest   solve: 21.3% of wall, 86.82x the plan's estimate: far from its ceiling, fix the code | expected solve: matches
+  accounting unattributed time is above 5% of wall: the accounting is the bug (docs/BENCH.md)
+  evidence  circuit-sim-by-hand complexity/01 section 1.4 (A08): direct shooting carries N_s sensitivity right-hand sides through every step, a period of triangular solves per state, O(T_p N_s z_LU); round-3 timescales report 3.2: 4 shooting-Newton iterations
+
+  plan against Intel(R) Xeon(R) Processor @ 2.30GHz:
+technique      charge_flux_mna              exact      the reference path
+nonlinear      newton_limiting              exact      the reference path
+linear         sparse_lu                    exact      the features do not admit the alternative
+integrator     trapezoid_gear2              exact      the features do not admit the alternative
+steady         shooting                     exact      the reference path
+initialiser    none                         exact      does not apply here
+bypass         none                         exact      the alternative has not met its oracle
+estimator      none                         exact      does not apply here
+ordering       minimum_degree               exact      the features do not admit the alternative
+evaluate       cpu                          exact      the machine file lists no card
+factor         cpu                          exact      the machine file lists no card
+solve_form     replay                       exact      the reference path
+preconditioner double                       exact      does not apply here
+lane_width     w8                           exact      from the measured row of the binding kernel
+threads        2                            exact      from the measured row of the binding kernel
+estimate evaluate         0.387 ms
+estimate factor           0.011 ms
+estimate solve            0.035 ms
+postlayout_bsim4_dc  (Post-layout, single run; stages=500 segments=10)
+  runnable; queries 1, failed 0, Newton iterations at most 146; unknowns 5494; linear sparse_lu (the features do not admit the alternative), width w4, workers 2
+  wall 204.231 ms, median of 5, spread 1.9% (201.908 to 205.792 ms)
+  region            share     calls          items      ns/item    median ms  spread   rate ns/item  distance  estimate ms  actual/est
+  evaluate          73.4%       292         146000     1026.406     149.8553    1.4%       1569.968     0.65x       7.7096       19.44
+  assemble           8.6%       287        5048364        3.465      17.4945    3.8%              -         -            -           -
+  factor             6.8%       146        1602788        8.685      13.9205    9.5%          0.522    16.65x       0.0606      229.57
+  solve              4.6%       146            146    64293.281       9.3868    5.3%              -    71.21x       0.1318       71.21
+  converge           3.5%       146            143    50022.909       7.1533    7.4%              -         -            -           -
+  symbolic           2.5%         1          18476      275.399       5.0883    8.6%              -         -            -           -
+  output             0.1%         2          87904        2.453       0.2156   21.0%              -         -            -           -
+  stamp_linear       0.1%         1          37956        3.573       0.1356   59.5%              -         -            -           -
+  schedule           0.1%         2              2    58323.500       0.1166   15.5%              -         -            -           -
+  plan               0.0%         1              1     7547.000       0.0075   46.6%              -         -            -           -
+  unattributed       0.4%                                             0.8565
+  weakest   evaluate: 73.4% of wall, 0.65x the machine file's rate: at its ceiling, change the algorithm | expected evaluate: matches
+  evidence  brief 2.2 (round-4 oracle: ngspice 45.2 with KLU): with BSIM4 on thin decks device evaluation stays the largest share; brief 4.11: post-layout thin
+
+  plan against Intel(R) Xeon(R) Processor @ 2.30GHz:
+technique      charge_flux_mna              exact      the reference path
+nonlinear      newton_limiting              exact      the reference path
+linear         sparse_lu                    exact      the features do not admit the alternative
+integrator     none                         exact      does not apply here
+steady         none                         exact      does not apply here
+initialiser    continuation                 exact      the alternative has not met its oracle
+bypass         none                         exact      the alternative has not met its oracle
+estimator      none                         exact      does not apply here
+ordering       minimum_degree               exact      the features do not admit the alternative
+evaluate       cpu                          exact      the machine file lists no card
+factor         cpu                          exact      the machine file lists no card
+solve_form     replay                       exact      the reference path
+preconditioner double                       exact      does not apply here
+lane_width     w4                           exact      no measured row; the build's default
+threads        2                            exact      from the measured row of the binding kernel
+estimate evaluate         7.710 ms
+estimate factor           0.061 ms
+estimate solve            0.132 ms
+postlayout_bsim4_mesh_dc  (Post-layout, single run; rows=24 stages=24 segments=4)
+  runnable; queries 1, failed 0, Newton iterations at most 60; unknowns 3940; linear sparse_lu (the features do not admit the alternative), width w8, workers 2
+  wall 650.824 ms, median of 5, spread 4.1% (644.618 to 671.248 ms)
+  region            share     calls          items      ns/item    median ms  spread   rate ns/item  distance  estimate ms  actual/est
+  factor            80.7%        60      851922362        0.616     525.1790    4.9%          0.522     1.18x      56.5553        9.29
+  evaluate          11.9%       120          69120     1117.960      77.2734    6.0%       1572.334     0.71x       8.8948        8.69
+  solve              2.5%        60             60   269131.583      16.1479    1.7%              -    10.87x       1.4853       10.87
+  symbolic           2.4%         1          22767      684.929      15.5938    2.9%              -         -            -           -
+  assemble           1.8%       116        2043364        5.826      11.9038    6.7%              -         -            -           -
+  converge           0.5%        60             59    55888.763       3.2974   12.6%              -         -            -           -
+  output             0.0%         2          63040        3.059       0.1928   27.6%              -         -            -           -
+  stamp_linear       0.0%         1          44576        4.125       0.1839   36.5%              -         -            -           -
+  schedule           0.0%         2              2    64534.500       0.1291   11.5%              -         -            -           -
+  plan               0.0%         1              1     7879.000       0.0079    4.9%              -         -            -           -
+  unattributed       0.1%                                             0.9152
+  weakest   factor: 80.7% of wall, 1.18x the machine file's rate: at its ceiling, change the algorithm | expected evaluate: differs
+  evidence  brief 2.2 (round-4 oracle: ngspice 45.2 with KLU): with BSIM4 device evaluation stays the largest share; brief 2.5: on real post-layout structure the factor grows with the meshes
+
+  plan against Intel(R) Xeon(R) Processor @ 2.30GHz:
+technique      charge_flux_mna              exact      the reference path
+nonlinear      newton_limiting              exact      the reference path
+linear         sparse_lu                    exact      the features do not admit the alternative
+integrator     none                         exact      does not apply here
+steady         none                         exact      does not apply here
+initialiser    continuation                 exact      the alternative has not met its oracle
+bypass         none                         exact      the alternative has not met its oracle
+estimator      none                         exact      does not apply here
+ordering       minimum_degree               exact      the features do not admit the alternative
+evaluate       cpu                          exact      the machine file lists no card
+factor         cpu                          exact      the machine file lists no card
+solve_form     replay                       exact      the reference path
+preconditioner double                       exact      does not apply here
+lane_width     w8                           exact      from the measured row of the binding kernel
+threads        2                            exact      from the measured row of the binding kernel
+estimate evaluate         8.895 ms
+estimate factor           56.555 ms
+estimate solve            1.485 ms
+postlayout_thick_dc  (Post-layout, single run; rows=64 columns=192)
+  runnable; queries 1, failed 0, Newton iterations at most 6; unknowns 73731; linear sparse_lu (the features do not admit the alternative), width w8, workers 2
+  wall 675.203 ms, median of 5, spread 8.7% (624.872 to 683.432 ms)
+  region            share     calls          items      ns/item    median ms  spread   rate ns/item  distance  estimate ms  actual/est
+  factor            63.0%         6      882931812        0.482     425.2914    6.5%          0.522     0.92x     812.8036        0.52
+  symbolic          27.0%         1         392709      463.861     182.1625   11.7%              -         -            -           -
+  solve              5.0%         6              6  5672935.500      34.0376   19.6%              -     1.85x      18.4336        1.85
+  assemble           1.7%         6        2798640        4.042      11.3118   43.0%              -         -            -           -
+  converge           0.9%         6              6   956821.667       5.7409   17.0%              -         -            -           -
+  evaluate           0.8%        13         467328       11.134       5.2032   51.4%          8.287     1.34x       8.1876        0.64
+  output             0.4%         2        1179696        2.062       2.4323   20.9%              -         -            -           -
+  stamp_linear       0.3%         1         638475        3.291       2.1012   38.3%              -         -            -           -
+  schedule           0.2%         2              2   704470.500       1.4089   15.5%              -         -            -           -
+  plan               0.0%         1              1     8770.000       0.0088   17.0%              -         -            -           -
+  unattributed       0.8%                                             5.5041
+  weakest   symbolic: 27.0% of wall, no ceiling to compare against: measure its rate | expected factor: differs
+  largest   factor: 63.0% of wall, 0.92x the machine file's rate: at its ceiling, change the algorithm
+  evidence  brief 2.2: post-layout with dense fill, the host LU is at least 50-76% of wall (ESpice per-step-speed.md section 2); round-4 oracle: the factor is 62% of the transient on SRAM 10k; brief 4.11: post-layout thick, factor
+
+  plan against Intel(R) Xeon(R) Processor @ 2.30GHz:
+technique      charge_flux_mna              exact      the reference path
+nonlinear      newton_limiting              exact      the reference path
+linear         sparse_lu                    exact      the features do not admit the alternative
+integrator     none                         exact      does not apply here
+steady         none                         exact      does not apply here
+initialiser    continuation                 exact      the alternative has not met its oracle
+bypass         none                         exact      the alternative has not met its oracle
+estimator      none                         exact      does not apply here
+ordering       minimum_degree               exact      the features do not admit the alternative
+evaluate       cpu                          exact      the machine file lists no card
+factor         cpu                          exact      the machine file lists no card
+solve_form     replay                       exact      the reference path
+preconditioner double                       exact      does not apply here
+lane_width     w8                           exact      from the measured row of the binding kernel
+threads        2                            exact      from the measured row of the binding kernel
+estimate evaluate         8.188 ms
+estimate factor           812.804 ms
+estimate solve            18.434 ms
+postlayout_thin_dc  (Post-layout, single run; stages=6667 segments=10)
+  runnable; queries 1, failed 0, Newton iterations at most 5; unknowns 73339; linear sparse_lu (the features do not admit the alternative), width w8, workers 2
+  wall 44.255 ms, median of 5, spread 3.3% (43.679 to 45.134 ms)
+  region            share     calls          items      ns/item    median ms  spread   rate ns/item  distance  estimate ms  actual/est
+  symbolic          43.9%         1         226681       85.727      19.4328    6.0%              -         -            -           -
+  factor            27.2%         5         946820       12.705      12.0293    2.2%          0.522    24.35x       0.9943       12.10
+  assemble           7.1%         5        1500100        2.099       3.1481    7.0%              -         -            -           -
+  solve              7.0%         5              5   619536.400       3.0977    5.3%              -     1.62x       1.9133        1.62
+  output             5.1%         2        1173424        1.936       2.2719    2.0%              -         -            -           -
+  evaluate           3.2%        11          73337       19.408       1.4233   51.3%          3.958     4.90x       0.7493        1.90
+  stamp_linear       2.8%         1         446696        2.820       1.2599   27.8%              -         -            -           -
+  converge           2.1%         5              5   183766.200       0.9188   16.0%              -         -            -           -
+  schedule           1.3%         2              2   297643.500       0.5953   43.8%              -         -            -           -
+  plan               0.0%         1              1     7092.000       0.0071  538.8%              -         -            -           -
+  unattributed       0.2%                                             0.0706
+  weakest   symbolic: 43.9% of wall, no ceiling to compare against: measure its rate | expected stamp_linear: differs
+  evidence  brief 2.2 (round-4 oracle: ngspice 45.2 with KLU): on thin decks (chain, ring) factor plus solve is 20-23% and 21-29% goes to restamping extracted R and C every iteration; brief 4.11: post-layout thin, stamp-linear and assemble
+
+  plan against Intel(R) Xeon(R) Processor @ 2.30GHz:
+technique      charge_flux_mna              exact      the reference path
+nonlinear      newton_limiting              exact      the reference path
+linear         sparse_lu                    exact      the features do not admit the alternative
+integrator     none                         exact      does not apply here
+steady         none                         exact      does not apply here
+initialiser    continuation                 exact      the alternative has not met its oracle
+bypass         none                         exact      the alternative has not met its oracle
+estimator      none                         exact      does not apply here
+ordering       minimum_degree               exact      the features do not admit the alternative
+evaluate       cpu                          exact      the machine file lists no card
+factor         cpu                          exact      the machine file lists no card
+solve_form     replay                       exact      the reference path
+preconditioner double                       exact      does not apply here
+lane_width     w8                           exact      from the measured row of the binding kernel
+threads        2                            exact      from the measured row of the binding kernel
+estimate evaluate         0.749 ms
+estimate factor           0.994 ms
+estimate solve            1.913 ms
+prelayout_bsim4_large  (Pre-layout, single circuit; stages=5000)
+  runnable; queries 1, failed 0, Newton iterations at most 170; unknowns 5004; linear sparse_lu (the features do not admit the alternative), width w4, workers 2
+  wall 2086.938 ms, median of 5, spread 4.8% (2013.152 to 2114.264 ms)
+  region            share     calls          items      ns/item    median ms  spread   rate ns/item  distance  estimate ms  actual/est
+  evaluate          85.4%       340        1700000     1048.023    1781.6396    3.4%       2283.736     0.46x     112.1462       15.89
+  assemble           7.8%       335        6752700       24.009     162.1277   15.7%              -         -            -           -
+  converge           3.3%       170            164   415973.183      68.2196   10.0%              -         -            -           -
+  symbolic           2.2%         1          25008     1802.504      45.0770   19.0%              -         -            -           -
+  factor             0.8%       170        1699660       10.340      17.5752    2.8%          0.522    19.82x       0.0552      318.26
+  solve              0.5%       170            170    61478.424      10.4513    8.8%              -    72.81x       0.1435       72.81
+  schedule           0.0%         2              2   455073.500       0.9101   45.7%              -         -            -           -
+  output             0.0%         2          80064        3.791       0.3035   15.8%              -         -            -           -
+  stamp_linear       0.0%         1          60020        2.484       0.1491   68.7%              -         -            -           -
+  plan               0.0%         1              1     7766.000       0.0078  461.2%              -         -            -           -
+  unattributed       0.0%                                             0.4768
+  weakest   evaluate: 85.4% of wall, 0.46x the machine file's rate: at its ceiling, change the algorithm | expected evaluate: matches
+  evidence  brief 2.2 (round-4 oracle: ngspice 45.2, KLU, one BSIM4 card): device evaluation is 83-88% of the pre-layout transient at 1k transistors and 77-81% at 10k; brief 4.11: pre-layout single, evaluate
+
+  plan against Intel(R) Xeon(R) Processor @ 2.30GHz:
+technique      charge_flux_mna              exact      the reference path
+nonlinear      newton_limiting              exact      the reference path
+linear         sparse_lu                    exact      the features do not admit the alternative
+integrator     none                         exact      does not apply here
+steady         none                         exact      does not apply here
+initialiser    continuation                 exact      the alternative has not met its oracle
+bypass         none                         exact      the alternative has not met its oracle
+estimator      none                         exact      does not apply here
+ordering       minimum_degree               exact      the features do not admit the alternative
+evaluate       cpu                          exact      the machine file lists no card
+factor         cpu                          exact      the machine file lists no card
+solve_form     replay                       exact      the reference path
+preconditioner double                       exact      does not apply here
+lane_width     w4                           exact      no measured row; the build's default
+threads        2                            exact      from the measured row of the binding kernel
+estimate evaluate         112.146 ms
+estimate factor           0.055 ms
+estimate solve            0.144 ms
+prelayout_bsim4_small  (Pre-layout, single circuit; stages=50)
+  runnable; queries 1, failed 0, Newton iterations at most 61; unknowns 54; linear sparse_lu (the features do not admit the alternative), width w4, workers 2
+  wall 6.632 ms, median of 5, spread 4.8% (6.496 to 6.816 ms)
+  region            share     calls          items      ns/item    median ms  spread   rate ns/item  distance  estimate ms  actual/est
+  evaluate          84.5%       122           6100      918.818       5.6048    5.3%       1461.147     0.63x       0.7175        7.81
+  assemble           5.6%       118          24960       14.836       0.3703    8.4%              -         -            -           -
+  symbolic           3.7%         1            258      945.558       0.2440    8.0%              -         -            -           -
+  converge           3.5%        61             58     4008.690       0.2325    2.7%              -         -            -           -
+  factor             1.4%        61           5917       15.272       0.0904   31.5%          0.522    29.27x       0.0005      168.66
+  solve              0.8%        61             61      868.869       0.0530   11.5%              -    35.79x       0.0015       35.79
+  output             0.1%         2            864        9.563       0.0083  163.8%              -         -            -           -
+  schedule           0.1%         2              2     2831.500       0.0057   18.0%              -         -            -           -
+  plan               0.0%         1              1     1551.000       0.0016   34.1%              -         -            -           -
+  stamp_linear       0.0%         1            620        2.044       0.0013   17.4%              -         -            -           -
+  unattributed       0.3%                                             0.0205
+  weakest   evaluate: 84.5% of wall, 0.63x the machine file's rate: at its ceiling, change the algorithm | expected evaluate: matches
+  evidence  brief 2.2 (round-4 oracle: ngspice 45.2, KLU, one BSIM4 card): device evaluation is 83-88% of the pre-layout transient at 1k transistors and 77-81% at 10k; brief 4.11: pre-layout single, evaluate
+
+  plan against Intel(R) Xeon(R) Processor @ 2.30GHz:
+technique      charge_flux_mna              exact      the reference path
+nonlinear      newton_limiting              exact      the reference path
+linear         sparse_lu                    exact      the features do not admit the alternative
+integrator     none                         exact      does not apply here
+steady         none                         exact      does not apply here
+initialiser    continuation                 exact      the alternative has not met its oracle
+bypass         none                         exact      the alternative has not met its oracle
+estimator      none                         exact      does not apply here
+ordering       minimum_degree               exact      the features do not admit the alternative
+evaluate       cpu                          exact      the machine file lists no card
+factor         cpu                          exact      the machine file lists no card
+solve_form     replay                       exact      the reference path
+preconditioner double                       exact      does not apply here
+lane_width     w4                           exact      no measured row; the build's default
+threads        2                            exact      from the measured row of the binding kernel
+estimate evaluate         0.718 ms
+estimate factor           0.001 ms
+estimate solve            0.001 ms
+prelayout_bsim4_sweep  (Pre-layout sweeps; stages=50 points=64)
+  runnable; queries 64, failed 0, Newton iterations at most 61; unknowns 54; linear sparse_lu (the features do not admit the alternative), width w4, workers 2
+  wall 404.692 ms, median of 5, spread 1.7% (400.521 to 407.342 ms)
+  region            share     calls          items      ns/item    median ms  spread   rate ns/item  distance  estimate ms  actual/est
+  evaluate          93.3%       122         390400      966.802     377.4394    1.6%       1461.147     0.66x      45.9211        8.22
+  assemble           3.3%       118        1586416        8.386      13.3039    4.3%              -         -            -           -
+  converge           2.3%        61           3606     2558.491       9.2259   18.7%              -         -            -           -
+  factor             0.7%        61         378688        7.579       2.8699    6.0%          0.522    14.52x       0.0343       83.70
+  solve              0.2%        61           3904      200.185       0.7815    7.5%              -     8.25x       0.0948        8.25
+  schedule           0.1%         2            128     3145.555       0.4026   31.0%              -         -            -           -
+  symbolic           0.1%         1            258     1232.275       0.3179   12.9%              -         -            -           -
+  output             0.0%         2          55296        0.533       0.0295    8.4%              -         -            -           -
+  stamp_linear       0.0%         1          39680        0.678       0.0269    6.2%              -         -            -           -
+  plan               0.0%         1             64      101.656       0.0065   11.0%              -         -            -           -
+  unattributed       0.1%                                             0.2874
+  weakest   evaluate: 93.3% of wall, 0.66x the machine file's rate: at its ceiling, change the algorithm | expected evaluate: matches
+  evidence  brief 4.11 lists the sweep beside the single circuit; a lane batch runs the single circuit's evaluation once per lane, and BSIM4 evaluation dominates the single circuit (brief 2.2)
+
+  plan against Intel(R) Xeon(R) Processor @ 2.30GHz:
+technique      charge_flux_mna              exact      the reference path
+nonlinear      newton_limiting              exact      the reference path
+linear         sparse_lu                    exact      the features do not admit the alternative
+integrator     none                         exact      does not apply here
+steady         none                         exact      does not apply here
+initialiser    continuation                 exact      the alternative has not met its oracle
+bypass         none                         exact      the alternative has not met its oracle
+estimator      none                         exact      does not apply here
+ordering       minimum_degree               exact      the features do not admit the alternative
+evaluate       cpu                          exact      the machine file lists no card
+factor         cpu                          exact      a lane batch goes whole to one side
+solve_form     replay                       exact      the reference path
+preconditioner double                       exact      does not apply here
+lane_width     w4                           exact      no measured row; the build's default
+threads        2                            exact      from the measured row of the binding kernel
+estimate evaluate         45.921 ms
+estimate factor           0.034 ms
+estimate solve            0.095 ms
+prelayout_single_large  (Pre-layout, single circuit; stages=10001)
+  runnable; queries 1, failed 0, Newton iterations at most 5; unknowns 10003; linear sparse_lu (the features do not admit the alternative), width w8, workers 2
+  wall 8.862 ms, median of 5, spread 4.5% (8.516 to 8.915 ms)
+  region            share     calls          items      ns/item    median ms  spread   rate ns/item  distance  estimate ms  actual/est
+  symbolic          44.6%         1          40007       98.796       3.9525    5.8%              -         -            -           -
+  factor            23.6%         5         120000       17.460       2.0952    7.4%          0.522    33.46x       0.1105       18.97
+  assemble           8.8%         5         250050        3.133       0.7833    4.5%              -         -            -           -
+  evaluate           6.4%        11         110011        5.186       0.5705   15.3%          4.015     1.29x       1.1422        0.50
+  solve              4.8%         5              5    84981.200       0.4249   17.0%              -     1.48x       0.2870        1.48
+  converge           4.1%         5              5    71906.000       0.3595   15.2%              -         -            -           -
+  output             3.7%         2         160048        2.050       0.3281   14.7%              -         -            -           -
+  stamp_linear       1.8%         1          70014        2.337       0.1636    6.5%              -         -            -           -
+  schedule           1.1%         2              2    50548.000       0.1011   39.5%              -         -            -           -
+  plan               0.0%         1              1     2926.000       0.0029   31.2%              -         -            -           -
+  unattributed       0.9%                                             0.0798
+  weakest   symbolic: 44.6% of wall, no ceiling to compare against: measure its rate | expected evaluate: differs
+  evidence  brief 2.2 (round-4 oracle: ngspice 45.2, KLU, one BSIM4 card): device evaluation is 77-81% of the pre-layout transient at 10k transistors; brief 4.11: pre-layout single at 10k, evaluate
+
+  plan against Intel(R) Xeon(R) Processor @ 2.30GHz:
+technique      charge_flux_mna              exact      the reference path
+nonlinear      newton_limiting              exact      the reference path
+linear         sparse_lu                    exact      the features do not admit the alternative
+integrator     none                         exact      does not apply here
+steady         none                         exact      does not apply here
+initialiser    continuation                 exact      the alternative has not met its oracle
+bypass         none                         exact      the alternative has not met its oracle
+estimator      none                         exact      does not apply here
+ordering       minimum_degree               exact      the features do not admit the alternative
+evaluate       cpu                          exact      the machine file lists no card
+factor         cpu                          exact      the machine file lists no card
+solve_form     replay                       exact      the reference path
+preconditioner double                       exact      does not apply here
+lane_width     w8                           exact      from the measured row of the binding kernel
+threads        2                            exact      from the measured row of the binding kernel
+estimate evaluate         1.142 ms
+estimate factor           0.110 ms
+estimate solve            0.287 ms
+prelayout_single_small  (Pre-layout, single circuit; stages=25)
+  runnable; queries 1, failed 0, Newton iterations at most 5; unknowns 27; linear sparse_lu (the features do not admit the alternative), width w8, workers 2
+  wall 0.039 ms, median of 5, spread 5.9% (0.037 to 0.039 ms)
+  region            share     calls          items      ns/item    median ms  spread   rate ns/item  distance  estimate ms  actual/est
+  symbolic          41.2%         1            103      154.447       0.0159    8.0%              -         -            -           -
+  factor            18.7%         5            276       26.196       0.0072    6.5%          0.522    50.20x       0.0003       28.46
+  assemble           6.8%         5            650        4.015       0.0026    6.5%              -         -            -           -
+  output             6.2%         2            432        5.546       0.0024   17.3%              -         -            -           -
+  evaluate           4.8%        11            275        6.764       0.0019   37.5%          6.777     1.00x       0.0042        0.44
+  schedule           4.8%         2              2      925.000       0.0019   19.6%              -         -            -           -
+  solve              4.2%         5              5      322.200       0.0016   49.8%              -     2.23x       0.0007        2.23
+  converge           3.6%         5              5      276.400       0.0014    3.0%              -         -            -           -
+  plan               2.2%         1              1      834.000       0.0008   22.3%              -         -            -           -
+  stamp_linear       1.6%         1            182        3.291       0.0006   12.0%              -         -            -           -
+  unattributed       5.9%                                             0.0023
+  weakest   symbolic: 41.2% of wall, no ceiling to compare against: measure its rate | expected evaluate: differs
+  accounting unattributed time is above 5% of wall: the accounting is the bug (docs/BENCH.md)
+  evidence  brief 2.2 (round-4 oracle: ngspice 45.2, KLU, one BSIM4 card): device evaluation is 83-88% of the pre-layout transient at 1k transistors and 77-81% at 10k; brief 4.11: pre-layout single, evaluate
+
+  plan against Intel(R) Xeon(R) Processor @ 2.30GHz:
+technique      charge_flux_mna              exact      the reference path
+nonlinear      newton_limiting              exact      the reference path
+linear         sparse_lu                    exact      the features do not admit the alternative
+integrator     none                         exact      does not apply here
+steady         none                         exact      does not apply here
+initialiser    continuation                 exact      the alternative has not met its oracle
+bypass         none                         exact      the alternative has not met its oracle
+estimator      none                         exact      does not apply here
+ordering       minimum_degree               exact      the features do not admit the alternative
+evaluate       cpu                          exact      the machine file lists no card
+factor         cpu                          exact      the machine file lists no card
+solve_form     replay                       exact      the reference path
+preconditioner double                       exact      does not apply here
+lane_width     w8                           exact      from the measured row of the binding kernel
+threads        2                            exact      from the measured row of the binding kernel
+estimate evaluate         0.004 ms
+estimate factor           0.000 ms
+estimate solve            0.001 ms
+prelayout_sweep  (Pre-layout sweeps; stages=25 points=64)
+  runnable; queries 64, failed 0, Newton iterations at most 5; unknowns 27; linear sparse_lu (the features do not admit the alternative), width w8, workers 2
+  wall 0.227 ms, median of 5, spread 10.5% (0.219 to 0.243 ms)
+  region            share     calls          items      ns/item    median ms  spread   rate ns/item  distance  estimate ms  actual/est
+  factor            23.8%         5          17710        3.051       0.0540    2.3%          0.522     5.85x       0.0163        3.32
+  evaluate          20.2%        11          17600        2.601       0.0458    2.2%          6.777     0.38x       0.2691        0.17
+  converge          15.6%         5            319      110.633       0.0353   65.7%              -         -            -           -
+  solve             11.9%         5            320       84.466       0.0270    1.0%              -     0.58x       0.0463        0.58
+  assemble           9.8%         5          41600        0.532       0.0221    1.9%              -         -            -           -
+  symbolic           6.0%         1            103      132.311       0.0136   25.3%              -         -            -           -
+  schedule           4.8%         2            128       84.961       0.0109   47.6%              -         -            -           -
+  output             2.4%         2          27648        0.194       0.0054   27.5%              -         -            -           -
+  stamp_linear       1.3%         1          11648        0.258       0.0030   10.7%              -         -            -           -
+  plan               0.4%         1             64       14.078       0.0009   25.1%              -         -            -           -
+  unattributed       3.9%                                             0.0087
+  weakest   factor: 23.8% of wall, 5.85x the machine file's rate: far from its ceiling, fix the code | expected evaluate: differs
+  evidence  brief 4.11 lists the sweep beside the single circuit; a lane batch runs the single circuit's stages once per batch with the lanes as the inner axis, so it is expected to bind where the single circuit binds: evaluate (brief 2.2, 77-88% on ngspice). Argued, not measured
+
+  plan against Intel(R) Xeon(R) Processor @ 2.30GHz:
+technique      charge_flux_mna              exact      the reference path
+nonlinear      newton_limiting              exact      the reference path
+linear         sparse_lu                    exact      the features do not admit the alternative
+integrator     none                         exact      does not apply here
+steady         none                         exact      does not apply here
+initialiser    continuation                 exact      the alternative has not met its oracle
+bypass         none                         exact      the alternative has not met its oracle
+estimator      none                         exact      does not apply here
+ordering       minimum_degree               exact      the features do not admit the alternative
+evaluate       cpu                          exact      the machine file lists no card
+factor         cpu                          exact      a lane batch goes whole to one side
+solve_form     replay                       exact      the reference path
+preconditioner double                       exact      does not apply here
+lane_width     w8                           exact      from the measured row of the binding kernel
+threads        2                            exact      from the measured row of the binding kernel
+estimate evaluate         0.269 ms
+estimate factor           0.016 ms
+estimate solve            0.046 ms
+tran_postlayout_bsim4  (Post-layout, single run; stages=100 segments=10)
+  runnable; queries 1, failed 0, Newton iterations at most 475; unknowns 1094; linear sparse_lu (the features do not admit the alternative), width w4, workers 2
+  wall 147.869 ms, median of 5, spread 11.8% (146.504 to 163.882 ms)
+  region            share     calls          items      ns/item    median ms  spread   rate ns/item  distance  estimate ms  actual/est
+  evaluate          70.5%      1416         141600      736.163     104.2407    4.6%       1498.262     0.49x      40.1315        2.60
+  assemble           8.9%       706        4094528        3.207      13.1330    1.7%              -         -            -           -
+  factor             5.9%       475        1034075        8.378       8.6630    3.1%          0.522    16.06x       0.3279       26.42
+  solve              4.0%       475            475    12564.648       5.9682  195.1%              -     8.35x       0.7149        8.35
+  converge           2.8%       475            475     8689.019       4.1273    1.7%              -         -            -           -
+  step_control       2.5%       693            693     5355.765       3.7115    5.5%              -         -            -           -
+  commit_snapshot    2.5%       231       16173696        0.228       3.6812    6.6%              -         -            -           -
+  symbolic           0.7%         1           3676      299.100       1.0995   11.1%              -         -            -           -
+  output             0.6%       234        2049824        0.459       0.9412    9.6%              -         -            -           -
+  stamp_linear       0.1%       232         184466        0.882       0.1628   15.8%              -         -            -           -
+  schedule           0.0%         2              2    13559.500       0.0271   21.4%              -         -            -           -
+  plan               0.0%         1              1     7758.000       0.0078   41.8%              -         -            -           -
+  unattributed       1.4%                                             2.1057
+  weakest   evaluate: 70.5% of wall, 0.49x the machine file's rate: at its ceiling, change the algorithm | expected stamp_linear: differs
+  evidence  brief 2.2 (round-4 oracle): on thin post-layout decks factor plus solve is 20-23% of ngspice's transient and restamping the extracted R and C every iteration 21-29%; brief 4.11: post-layout thin, stamp-linear and assemble
+
+  plan against Intel(R) Xeon(R) Processor @ 2.30GHz:
+technique      charge_flux_mna              exact      the reference path
+nonlinear      newton_limiting              exact      the reference path
+linear         sparse_lu                    exact      the features do not admit the alternative
+integrator     trapezoid_gear2              exact      the features do not admit the alternative
+steady         none                         exact      does not apply here
+initialiser    none                         exact      does not apply here
+bypass         none                         exact      the alternative has not met its oracle
+estimator      none                         exact      does not apply here
+ordering       minimum_degree               exact      the features do not admit the alternative
+evaluate       cpu                          exact      the machine file lists no card
+factor         cpu                          exact      the machine file lists no card
+solve_form     replay                       exact      the reference path
+preconditioner double                       exact      does not apply here
+lane_width     w4                           exact      no measured row; the build's default
+threads        2                            exact      from the measured row of the binding kernel
+estimate evaluate         40.131 ms
+estimate factor           0.328 ms
+estimate solve            0.715 ms
+tran_postlayout_thin  (Post-layout, single run; stages=6667 segments=10)
+  runnable; queries 1, failed 0, Newton iterations at most 214; unknowns 73339; linear sparse_lu (the features do not admit the alternative), width w8, workers 2
+  wall 1052.171 ms, median of 5, spread 5.0% (1048.768 to 1101.882 ms)
+  region            share     calls          items      ns/item    median ms  spread   rate ns/item  distance  estimate ms  actual/est
+  factor            28.4%       214       38521284        7.745     298.3305    3.0%          0.522    14.84x      27.1160       11.00
+  assemble          18.7%       321      111287490        1.764     196.3276    4.5%              -         -            -           -
+  solve             14.5%       214            214   710855.201     152.1230    3.3%              -     2.92x      52.1802        2.92
+  commit_snapshot   11.8%       107      502225472        0.246     123.7378    3.2%              -         -            -           -
+  step_control      11.6%       321            321   379213.352     121.7275    5.4%              -         -            -           -
+  output             6.1%       110       64539184        0.998      64.4186   31.0%              -         -            -           -
+  converge           4.1%       214            214   200313.902      42.8672    9.2%              -         -            -           -
+  evaluate           2.4%       431        2873477        8.608      24.7338    9.3%          3.958     2.17x      20.4350        1.21
+  symbolic           2.2%         1         226681      104.141      23.6068  115.6%              -         -            -           -
+  stamp_linear       0.4%       108        2260251        1.875       4.2388   30.9%              -         -            -           -
+  schedule           0.0%         2              2   106121.500       0.2122   82.3%              -         -            -           -
+  plan               0.0%         1              1     8416.000       0.0084   13.0%              -         -            -           -
+  unattributed      -0.0%                                            -0.1612
+  weakest   factor: 28.4% of wall, 14.84x the machine file's rate: far from its ceiling, fix the code | expected stamp_linear: differs
+  evidence  brief 2.2 (round-4 oracle: ngspice 45.2 with KLU): on thin decks (chain, ring) factor plus solve is 20-23% and 21-29% goes to restamping extracted R and C every iteration; brief 4.11: post-layout thin, stamp-linear and assemble
+
+  plan against Intel(R) Xeon(R) Processor @ 2.30GHz:
+technique      charge_flux_mna              exact      the reference path
+nonlinear      newton_limiting              exact      the reference path
+linear         sparse_lu                    exact      the features do not admit the alternative
+integrator     trapezoid_gear2              exact      the features do not admit the alternative
+steady         none                         exact      does not apply here
+initialiser    none                         exact      does not apply here
+bypass         none                         exact      the alternative has not met its oracle
+estimator      none                         exact      does not apply here
+ordering       minimum_degree               exact      the features do not admit the alternative
+evaluate       cpu                          exact      the machine file lists no card
+factor         cpu                          exact      the machine file lists no card
+solve_form     replay                       exact      the reference path
+preconditioner double                       exact      does not apply here
+lane_width     w8                           exact      from the measured row of the binding kernel
+threads        2                            exact      from the measured row of the binding kernel
+estimate evaluate         20.435 ms
+estimate factor           27.116 ms
+estimate solve            52.180 ms
+tran_prelayout_bsim4_single  (Pre-layout, single circuit; stages=500)
+  runnable; queries 1, failed 0, Newton iterations at most 598; unknowns 504; linear sparse_lu (the features do not admit the alternative), width w4, workers 2
+  wall 780.546 ms, median of 5, spread 1.2% (777.398 to 787.123 ms)
+  region            share     calls          items      ns/item    median ms  spread   rate ns/item  distance  estimate ms  actual/est
+  evaluate          85.4%      1662         831000      802.181     666.6120    1.0%       1569.968     0.51x     210.2608        3.17
+  assemble           7.4%       829        3832808       15.084      57.8153    3.6%              -         -            -           -
+  converge           2.9%       598            598    38129.709      22.8016    3.7%              -         -            -           -
+  factor             0.8%       598         596804       10.813       6.4535    4.5%          0.522    20.72x       0.1503       42.93
+  step_control       0.6%       693            693     6960.423       4.8236    3.3%              -         -            -           -
+  solve              0.5%       598            598     6936.562       4.1481    6.3%              -    10.57x       0.3926       10.57
+  symbolic           0.5%         1           2508     1477.731       3.7062   12.3%              -         -            -           -
+  commit_snapshot    0.2%       231        7451136        0.259       1.9269    7.3%              -         -            -           -
+  output             0.1%       234         945344        0.852       0.8052   17.4%              -         -            -           -
+  stamp_linear       0.0%       232         126866        2.117       0.2686   22.7%              -         -            -           -
+  schedule           0.0%         2              2    23209.000       0.0464    4.9%              -         -            -           -
+  plan               0.0%         1              1     7473.000       0.0075   11.7%              -         -            -           -
+  unattributed       1.4%                                            11.1309
+  weakest   evaluate: 85.4% of wall, 0.51x the machine file's rate: at its ceiling, change the algorithm | expected evaluate: matches
+  evidence  brief 2.2 (round-4 oracle: ngspice 45.2, KLU, one BSIM4 card): device evaluation is 83-88% of the pre-layout transient at 1k transistors and 77-81% at 10k; brief 4.11: pre-layout single, evaluate
+
+  plan against Intel(R) Xeon(R) Processor @ 2.30GHz:
+technique      charge_flux_mna              exact      the reference path
+nonlinear      newton_limiting              exact      the reference path
+linear         sparse_lu                    exact      the features do not admit the alternative
+integrator     trapezoid_gear2              exact      the features do not admit the alternative
+steady         none                         exact      does not apply here
+initialiser    none                         exact      does not apply here
+bypass         none                         exact      the alternative has not met its oracle
+estimator      none                         exact      does not apply here
+ordering       minimum_degree               exact      the features do not admit the alternative
+evaluate       cpu                          exact      the machine file lists no card
+factor         cpu                          exact      the machine file lists no card
+solve_form     replay                       exact      the reference path
+preconditioner double                       exact      does not apply here
+lane_width     w4                           exact      no measured row; the build's default
+threads        2                            exact      from the measured row of the binding kernel
+estimate evaluate         210.261 ms
+estimate factor           0.150 ms
+estimate solve            0.393 ms
+tran_prelayout_bsim4_sweep  (Pre-layout sweeps; stages=25 points=16)
+  runnable; queries 16, failed 0, Newton iterations at most 600; unknowns 29; linear sparse_lu (the features do not admit the alternative), width w4, workers 2
+  wall 596.649 ms, median of 5, spread 6.3% (587.185 to 624.651 ms)
+  region            share     calls          items      ns/item    median ms  spread   rate ns/item  distance  estimate ms  actual/est
+  evaluate          93.6%      1778         711200      784.977     558.2755    5.7%       1521.960     0.52x     163.0649        3.42
+  assemble           2.3%       887        3573088        3.874      13.8425   19.1%              -         -            -           -
+  converge           1.9%       656           9059     1255.861      11.3768    9.1%              -         -            -           -
+  factor             0.5%       656         493312        6.377       3.1459   19.1%          0.522    12.22x       0.1133       27.77
+  step_control       0.4%       693          11088      192.528       2.1347   19.2%              -         -            -           -
+  solve              0.2%       656          10496      111.147       1.1666   20.3%              -     3.50x       0.3331        3.50
+  output             0.2%       234         898304        1.056       0.9488   23.3%              -         -            -           -
+  commit_snapshot    0.1%       231        6859776        0.113       0.7720   19.4%              -         -            -           -
+  stamp_linear       0.0%       232         114656        1.549       0.1776   20.5%              -         -            -           -
+  symbolic           0.0%         1            133     1299.090       0.1728   35.3%              -         -            -           -
+  schedule           0.0%         2             32     1078.938       0.0345   26.7%              -         -            -           -
+  plan               0.0%         1             16      432.563       0.0069   21.5%              -         -            -           -
+  unattributed       0.8%                                             4.5948
+  weakest   evaluate: 93.6% of wall, 0.52x the machine file's rate: at its ceiling, change the algorithm | expected evaluate: matches
+  evidence  brief 4.11 lists the sweep beside the single circuit; a lane batch runs the single circuit's stages once per batch with the lanes as the inner axis, and BSIM4 evaluation dominates the single circuit (brief 2.2)
+
+  plan against Intel(R) Xeon(R) Processor @ 2.30GHz:
+technique      charge_flux_mna              exact      the reference path
+nonlinear      newton_limiting              exact      the reference path
+linear         sparse_lu                    exact      the features do not admit the alternative
+integrator     trapezoid_gear2              exact      the features do not admit the alternative
+steady         none                         exact      does not apply here
+initialiser    none                         exact      does not apply here
+bypass         none                         exact      the alternative has not met its oracle
+estimator      none                         exact      does not apply here
+ordering       minimum_degree               exact      the features do not admit the alternative
+evaluate       cpu                          exact      the machine file lists no card
+factor         cpu                          exact      a lane batch goes whole to one side
+solve_form     replay                       exact      the reference path
+preconditioner double                       exact      does not apply here
+lane_width     w4                           exact      no measured row; the build's default
+threads        2                            exact      from the measured row of the binding kernel
+estimate evaluate         163.065 ms
+estimate factor           0.113 ms
+estimate solve            0.333 ms
+tran_prelayout_single  (Pre-layout, single circuit; stages=333)
+  runnable; queries 1, failed 0, Newton iterations at most 4127; unknowns 335; linear sparse_lu (the features do not admit the alternative), width w8, workers 2
+  wall 119.621 ms, median of 5, spread 7.7% (116.930 to 126.137 ms)
+  region            share     calls          items      ns/item    median ms  spread   rate ns/item  distance  estimate ms  actual/est
+  assemble          26.1%      6134       10993616        2.837      31.1919    4.7%              -         -            -           -
+  factor            22.6%      4127        2740328        9.881      27.0772    9.6%          0.522    18.94x       0.1000      270.71
+  evaluate          10.1%      8257        2749581        4.414      12.1369   20.0%          3.106     1.42x       0.7625       15.92
+  solve             10.1%      4127           4127     2934.551      12.1109   13.5%              -    46.44x       0.2608       46.44
+  commit_snapshot    9.7%      2007       43030080        0.269      11.5597    3.9%              -         -            -           -
+  converge           9.3%      4127           4127     2707.840      11.1753    4.5%              -         -            -           -
+  step_control       8.2%      6021           6021     1625.458       9.7869    8.3%              -         -            -           -
+  output             1.9%      2010        5402864        0.413       2.2295   14.1%              -         -            -           -
+  symbolic           0.2%         1           1335      158.253       0.2113   25.8%              -         -            -           -
+  stamp_linear       0.1%      2008          15025        9.650       0.1450   13.1%              -         -            -           -
+  schedule           0.0%         2              2     8758.000       0.0175   13.7%              -         -            -           -
+  plan               0.0%         1              1     7515.000       0.0075   10.4%              -         -            -           -
+  unattributed       1.6%                                             1.9715
+  weakest   assemble: 26.1% of wall, no ceiling to compare against: measure its rate | expected evaluate: differs
+  evidence  brief 2.2 (round-4 oracle: ngspice 45.2, KLU, one BSIM4 card): device evaluation is 83-88% of the pre-layout transient at 1k transistors and 77-81% at 10k; brief 4.11: pre-layout single, evaluate
+
+  plan against Intel(R) Xeon(R) Processor @ 2.30GHz:
+technique      charge_flux_mna              exact      the reference path
+nonlinear      newton_limiting              exact      the reference path
+linear         sparse_lu                    exact      the features do not admit the alternative
+integrator     trapezoid_gear2              exact      the features do not admit the alternative
+steady         none                         exact      does not apply here
+initialiser    none                         exact      does not apply here
+bypass         none                         exact      the alternative has not met its oracle
+estimator      none                         exact      does not apply here
+ordering       minimum_degree               exact      the features do not admit the alternative
+evaluate       cpu                          exact      the machine file lists no card
+factor         cpu                          exact      the machine file lists no card
+solve_form     replay                       exact      the reference path
+preconditioner double                       exact      does not apply here
+lane_width     w8                           exact      from the measured row of the binding kernel
+threads        2                            exact      from the measured row of the binding kernel
+estimate evaluate         0.762 ms
+estimate factor           0.100 ms
+estimate solve            0.261 ms
+tran_prelayout_sweep  (Pre-layout sweeps; stages=25 points=64)
+  runnable; queries 64, failed 0, Newton iterations at most 4309; unknowns 27; linear sparse_lu (the features do not admit the alternative), width w8, workers 2
+  wall 295.908 ms, median of 5, spread 6.3% (290.949 to 309.480 ms)
+  region            share     calls          items      ns/item    median ms  spread   rate ns/item  distance  estimate ms  actual/est
+  evaluate          17.7%     11613       18580800        2.818      52.3603    3.7%          6.777     0.42x       7.3400        7.13
+  factor            16.2%      5805       17089920        2.804      47.9257    6.4%          0.522     5.37x       0.4435      108.07
+  assemble          15.1%      7812       74552832        0.597      44.5374    9.4%              -         -            -           -
+  converge          14.3%      5805         260578      162.617      42.3744    5.5%              -         -            -           -
+  solve             11.8%      5805         371520       93.593      34.7715    5.8%              -    27.55x       1.2623       27.55
+  step_control      10.5%      6021         385344       80.934      31.1874    5.0%              -         -            -           -
+  output             7.1%      2010       28814336        0.727      20.9547   16.3%              -         -            -           -
+  commit_snapshot    6.2%      2007      221958144        0.083      18.3620    5.4%              -         -            -           -
+  stamp_linear       0.1%      2008         192832        1.806       0.3482    7.9%              -         -            -           -
+  schedule           0.0%         2            128      333.742       0.0427   91.7%              -         -            -           -
+  symbolic           0.0%         1            103      392.447       0.0404   81.6%              -         -            -           -
+  plan               0.0%         1             64      114.609       0.0073   13.6%              -         -            -           -
+  unattributed       1.0%                                             2.9959
+  weakest   assemble: 15.1% of wall, no ceiling to compare against: measure its rate | expected evaluate: differs
+  largest   evaluate: 17.7% of wall, 0.42x the machine file's rate: at its ceiling, change the algorithm
+  evidence  brief 4.11 lists the sweep beside the single circuit; a lane batch runs the single circuit's stages once per batch with the lanes as the inner axis, so it is expected to bind where the single circuit binds: evaluate (brief 2.2, 77-88% on ngspice). Argued, not measured
+
+  plan against Intel(R) Xeon(R) Processor @ 2.30GHz:
+technique      charge_flux_mna              exact      the reference path
+nonlinear      newton_limiting              exact      the reference path
+linear         sparse_lu                    exact      the features do not admit the alternative
+integrator     trapezoid_gear2              exact      the features do not admit the alternative
+steady         none                         exact      does not apply here
+initialiser    none                         exact      does not apply here
+bypass         none                         exact      the alternative has not met its oracle
+estimator      none                         exact      does not apply here
+ordering       minimum_degree               exact      the features do not admit the alternative
+evaluate       cpu                          exact      the machine file lists no card
+factor         cpu                          exact      a lane batch goes whole to one side
+solve_form     replay                       exact      the reference path
+preconditioner double                       exact      does not apply here
+lane_width     w8                           exact      from the measured row of the binding kernel
+threads        2                            exact      from the measured row of the binding kernel
+estimate evaluate         7.340 ms
+estimate factor           0.443 ms
+estimate solve            1.262 ms
+two_time_scales  (Widely separated time scales; stages=101)
+  runnable; queries 1, failed 0, Newton iterations at most 4117; unknowns 104; linear sparse_lu (the features do not admit the alternative), width w8, workers 2
+  wall 40.884 ms, median of 5, spread 3.8% (40.477 to 42.029 ms)
+  region            share     calls          items      ns/item    median ms  spread   rate ns/item  distance  estimate ms  actual/est
+  factor            23.9%      4117        1650917        5.928       9.7865    4.3%          0.522    11.36x       0.0604      162.01
+  assemble          22.6%      6124        3381696        2.737       9.2555    5.5%              -         -            -           -
+  converge          10.3%      4117           4117     1023.446       4.2135    6.9%              -         -            -           -
+  solve             10.3%      4117           4117     1019.676       4.1980    4.7%              -    52.69x       0.0797       52.69
+  commit_snapshot    9.3%      2007       13358592        0.285       3.8097    7.0%              -         -            -           -
+  evaluate           9.2%      8237         831937        4.541       3.7775   10.2%          3.407     1.33x       0.2470       15.29
+  step_control       8.5%      6021           6021      577.018       3.4742    3.2%              -         -            -           -
+  output             1.9%      2010        1688384        0.466       0.7874   10.3%              -         -            -           -
+  symbolic           0.3%         1            410      272.829       0.1119   44.8%              -         -            -           -
+  stamp_linear       0.3%      2008           6007       17.111       0.1028   18.4%              -         -            -           -
+  schedule           0.0%         2              2     6630.000       0.0133   10.8%              -         -            -           -
+  plan               0.0%         1              1     6091.000       0.0061   13.3%              -         -            -           -
+  unattributed       3.3%                                             1.3477
+  weakest   assemble: 22.6% of wall, no ceiling to compare against: measure its rate | expected step_control: differs
+  largest   factor: 23.9% of wall, 11.36x the machine file's rate: far from its ceiling, fix the code
+  evidence  brief 4.11: an oscillator with a slow envelope, step control; brief 2.2: step bookkeeping is 16-20% of a transient outside the Newton phases (ESpice perf_research README)
+
+  plan against Intel(R) Xeon(R) Processor @ 2.30GHz:
+technique      charge_flux_mna              exact      the reference path
+nonlinear      newton_limiting              exact      the reference path
+linear         sparse_lu                    exact      the features do not admit the alternative
+integrator     trapezoid_gear2              exact      the features do not admit the alternative
+steady         none                         exact      does not apply here
+initialiser    none                         exact      does not apply here
+bypass         none                         exact      the alternative has not met its oracle
+estimator      none                         exact      does not apply here
+ordering       minimum_degree               exact      the features do not admit the alternative
+evaluate       cpu                          exact      the machine file lists no card
+factor         cpu                          exact      the machine file lists no card
+solve_form     replay                       exact      the reference path
+preconditioner double                       exact      does not apply here
+lane_width     w8                           exact      from the measured row of the binding kernel
+threads        2                            exact      from the measured row of the binding kernel
+estimate evaluate         0.247 ms
+estimate factor           0.060 ms
+estimate solve            0.080 ms

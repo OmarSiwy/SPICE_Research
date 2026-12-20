@@ -1,0 +1,14 @@
+=== start 2026-12-20T23:29:46Z
+8
+24
+vendor_id	: GenuineIntel
+cpu family	: 6
+model		: 85
+model name	: unknown
+affinity 24 cpu_count 24
+name, driver_version, memory.total [MiB], clocks.max.sm [MHz], clocks.max.memory [MHz]
+NVIDIA L4, 620.70.10, 23034 MiB, 2040 MHz, 6251 MHz
+pin: taskset -c 0-7
+oracle fast rc=0 ok=32 of 32 milliseconds=1421
+calibrate rc=0 milliseconds=18656 flag=oracle=passed
+=== end 2026-12-20T23:30:10Z

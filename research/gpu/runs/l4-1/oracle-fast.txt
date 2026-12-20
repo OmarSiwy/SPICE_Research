@@ -1,0 +1,37 @@
+1/32 gpu_oracle.test.gpu oracle: the suite covers exactly the entries the kernel root exports...OK
+2/32 gpu_oracle.test.gpu oracle: sample_exponential...OK
+3/32 gpu_oracle.test.gpu oracle: rt_linearize...OK
+4/32 gpu_oracle.test.gpu oracle: rt_residual...OK
+5/32 gpu_oracle.test.gpu oracle: lrs_linearize...OK
+6/32 gpu_oracle.test.gpu oracle: lrs_residual...OK
+7/32 gpu_oracle.test.gpu oracle: sql_linearize...OK
+8/32 gpu_oracle.test.gpu oracle: sql_residual...OK
+9/32 gpu_oracle.test.gpu oracle: cnl_linearize...OK
+10/32 gpu_oracle.test.gpu oracle: cnl_residual...OK
+11/32 gpu_oracle.test.gpu oracle: em1_linearize...OK
+12/32 gpu_oracle.test.gpu oracle: em1_residual...OK
+13/32 gpu_oracle.test.gpu oracle: cubic_linearize...OK
+14/32 gpu_oracle.test.gpu oracle: cubic_residual...OK
+15/32 gpu_oracle.test.gpu oracle: toggle_linearize...OK
+16/32 gpu_oracle.test.gpu oracle: toggle_residual...OK
+17/32 gpu_oracle.test.gpu oracle: nand_linearize...OK
+18/32 gpu_oracle.test.gpu oracle: nand_residual...OK
+19/32 gpu_oracle.test.gpu oracle: em1_limit...OK
+20/32 gpu_oracle.test.gpu oracle: em1_shift...OK
+21/32 gpu_oracle.test.gpu oracle: sql_limit...OK
+22/32 gpu_oracle.test.gpu oracle: sql_shift...OK
+23/32 gpu_oracle.test.gpu oracle: sum2...OK
+24/32 gpu_oracle.test.gpu oracle: sum3...OK
+25/32 gpu_oracle.test.gpu oracle: gather...thread 21 panic: free of [addr: 2b0e872bf000, len: 18600 (0x48a8) align: 1] mismatches allocation of [addr: 2b0e872bf000, len: 18600 (0x48a8) align: 8]
+alloc: 
+(empty stack trace)
+
+free:
+/usr/local/lib/python3.12/site-packages/ziglang/lib/std/heap/SafeAllocator.zig:566:18: 0x10ba25e in startModify (gpu-oracle)
+/usr/local/lib/python3.12/site-packages/ziglang/lib/std/heap/SafeAllocator.zig:1121:18: 0x10baedc in free (gpu-oracle)
+/usr/local/lib/python3.12/site-packages/ziglang/lib/std/mem/Allocator.zig:165:25: 0x108f3f4 in rawFree (gpu-oracle)
+/tmp/core/tests/gpu_oracle.zig:589:25: 0x10ce358 in test.gpu oracle: gather (gpu-oracle)
+/usr/local/lib/python3.12/site-packages/ziglang/lib/compiler/test_runner.zig:295:25: 0x10a7e19 in mainTerminal (gpu-oracle)
+???:?:?: 0x2b0e7f0c4249 in ??? (/usr/lib/x86_64-linux-gnu/libc.so.6)
+???:?:?: 0x2b0e7f0c4304 in ??? (/usr/lib/x86_64-linux-gnu/libc.so.6)
+???:?:?: 0x104daa0 in _start (???)
