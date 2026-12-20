@@ -84,6 +84,21 @@ fn runSteady(gpa: Allocator, arena: Allocator, pool: *exec.Pool, circuit: *const
     });
 }
 
+/// Runs `queries` on `parameters` with `steady` pinned for the periodic
+/// batches, and returns the report, which lives in `arena`.
+fn runSession(gpa: Allocator, arena: Allocator, pool: *exec.Pool, circuit: *const Circuit, queries: []const core.Query, parameters: run.Parameters, steady: plan.Steady, accuracy: core.Accuracy) !run.Report {
+    var ledger: probe.Ledger = try .init(gpa, pool.workerCount(), @intCast(queries.len * 3));
+    defer ledger.deinit(gpa);
+    return run.run(gpa, arena, testing.io, pool, &ledger, .{
+        .circuit = circuit,
+        .queries = queries,
+        .parameters = parameters,
+        .accuracy = accuracy,
+        .machine = &machine,
+        .overrides = .{ .steady = steady },
+    });
+}
+
 /// Unknown `unknown` at point `point` of a result over time.
 fn sample(result: core.Result, point: usize, unknown: usize) f64 {
     return result.data[point * result.varnames.len + 1 + unknown];
@@ -356,5 +371,73 @@ test "lanes of a periodic batch equal their runs alone, and one worker equals th
             try testing.expectEqualSlices(u8, std.mem.sliceAsBytes(alone.results[0].data), std.mem.sliceAsBytes(together.results[lane].data));
             try testing.expectEqualSlices(u8, std.mem.sliceAsBytes(together.results[lane].data), std.mem.sliceAsBytes(workers.results[lane].data));
         }
+    }
+}
+
+test "PAC's sidebands are the collection's on the harmonic-balance orbit, and the two-tone transient's" {
+    // Oracle: s05b.py's `pac(0.1, 8)` (the conversion matrix on the same 17 samples,
+    // solved dense) through the fixture: vo's gain to sidebands -2 .. 2 at 1 kHz, to
+    // 1e-9 of the largest; and its two-tone transient (`brute`, 24,000 trapezoid
+    // steps, a 1 mV tone) within its own error, the trapezoid's (w h)^2 / 12 = 2e-5 at
+    // 400 steps a pump period of the 4.05 direct gain: 1e-4 absolute on every sideband
+    // (A09 section 2: "five digits").
+    const gpa = testing.allocator;
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    var pool: exec.Pool = try .init(gpa, testing.io, 1);
+    defer pool.deinit(gpa);
+    var circuit = try driven(gpa);
+    defer circuit.deinit();
+    const p = fixture.pac;
+    const queries = [_]core.Query{.{ .analysis = run.tagOf("pac"), .params = 0 }};
+    const report = try runSession(gpa, arena.allocator(), &pool, &circuit, &queries, .{
+        .op = &.{.{}},
+        .pss = &.{.{ .period = 1.0 / fixture.driven.hertz, .harmonics = p.harmonics }},
+        .pac = &.{.{ .source = .from(1), .sweep = .{ .scale = .linear, .points = 1, .start = p.hertz, .stop = p.hertz } }},
+    }, .harmonic_balance, tight);
+    try testing.expectEqual(.complete, report.statuses[0]);
+    const result = report.results[0];
+    try testing.expectEqual(@as(usize, 5), result.npoints);
+    const stride = 2 * result.varnames.len;
+    for (p.sidebands, p.brute, 0..) |want, brute, k| {
+        const row = result.data[k * stride ..][0..stride];
+        try testing.expectApproxEqAbs(p.hertz + (@as(f64, @floatFromInt(k)) - 2) * fixture.driven.hertz, row[0], 1e-6);
+        const re = row[2 * (1 + 4)];
+        const im = row[2 * (1 + 4) + 1];
+        try testing.expectApproxEqAbs(want[0], re, 1e-9 * 4.05);
+        try testing.expectApproxEqAbs(want[1], im, 1e-9 * 4.05);
+        try testing.expectApproxEqAbs(brute, std.math.hypot(re, im), 1e-4);
+    }
+}
+
+test "PNOISE on the pumped circuit is the collection's 20.9988 nV/rtHz, and the stationary noise without the pump" {
+    // Oracle: s08_sup.py's `pnoise(0.1, 8)` through the fixture, the figure round 3
+    // confirmed by two independent routes (a 147-lane sideband-injection transient
+    // and a paired noise Monte Carlo, `timescales` 3.4): the output density at 1 kHz
+    // to 1e-8 relative (both are the same collocation on 17 samples). With the pump at
+    // 1e-6 V the result is the stationary noise analysis's (`pnoise(1e-6, 8)`, A05's
+    // 20.745 nV/rtHz), checked against the core's own `noise` too, to 1e-6.
+    const gpa = testing.allocator;
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    var pool: exec.Pool = try .init(gpa, testing.io, 1);
+    defer pool.deinit(gpa);
+    const q = fixture.pnoise;
+    const amplitudes = [2]f64{ fixture.driven.amplitude, 1e-6 };
+    const wants = [2]f64{ q.total, q.stationary };
+    for (amplitudes, wants) |amplitude, want| {
+        var circuit = try shared_example.buildDriven(gpa, .reference, .{ .sine = .{ .offset = 1, .amplitude = amplitude, .frequency = fixture.driven.hertz, .phase = 90 } });
+        defer circuit.deinit();
+        const queries = [_]core.Query{ .{ .analysis = run.tagOf("pnoise"), .params = 0 }, .{ .analysis = run.tagOf("noise"), .params = 0 } };
+        const report = try runSession(gpa, arena.allocator(), &pool, &circuit, &queries, .{
+            .op = &.{.{}},
+            .pss = &.{.{ .period = 1.0 / fixture.driven.hertz, .harmonics = q.harmonics }},
+            .pnoise = &.{.{ .output = .from(4), .sweep = .{ .scale = .linear, .points = 1, .start = q.hertz, .stop = q.hertz } }},
+            .noise = &.{.{ .output = .from(4), .source = .from(1), .sweep = .{ .scale = .linear, .points = 1, .start = q.hertz, .stop = q.hertz } }},
+        }, .harmonic_balance, tight);
+        try testing.expectEqual(.complete, report.statuses[0]);
+        const density = report.results[0].data[1];
+        try testing.expectApproxEqRel(want, density * density, 1e-8);
+        if (amplitude < 1e-3) try testing.expectApproxEqRel(report.results[1].data[1], density, 1e-6);
     }
 }

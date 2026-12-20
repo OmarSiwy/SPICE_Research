@@ -43,6 +43,7 @@ const small_signal = @import("small_signal");
 const steady = solver.steady;
 const sparse_lu = solver.linear.sparse_lu;
 const spectral = steady.spectral;
+const plane_math = @import("samples.zig");
 const Phase = steady.shooting.Phase;
 const waveform = core.circuit.waveform;
 
@@ -242,7 +243,7 @@ pub fn Balance(comptime T: type) type {
             T.deviceCharges(system, balance.stage, &balance.planes, context.pool, context.width);
             T.charges(system, &balance.planes, balance.x[0..plane], balance.product, context.pool, context.width);
             @memset(balance.derived, 0);
-            derive(balance.d, samples_count, balance.product, balance.derived);
+            plane_math.derive(balance.d, samples_count, balance.product, balance.derived, 1);
             for (balance.rhs[0..plane], balance.planes.residual, balance.derived) |*r, static, dynamic| r.* = -(static + dynamic);
             if (balance.autonomous) balance.rhs[plane] = 0;
         }
@@ -252,8 +253,8 @@ pub fn Balance(comptime T: type) type {
         fn precondition(balance: *Self, gpa: Allocator, context: anytype, omega: f64) Allocator.Error!void {
             const system = context.system;
             const samples_count = balance.sample_count;
-            mean(balance.planes.jacobian, samples_count, balance.mean[0]);
-            mean(balance.planes.capacitance, samples_count, balance.mean[1]);
+            plane_math.mean(balance.planes.jacobian, samples_count, balance.mean[0]);
+            plane_math.mean(balance.planes.capacitance, samples_count, balance.mean[1]);
             const lanes = balance.factor.lane_count;
             var omegas: [spectral.samples_max]f64 = undefined;
             var point_of_lane: [spectral.samples_max]u32 = @splat(0);
@@ -279,7 +280,7 @@ pub fn Balance(comptime T: type) type {
             const plane = balance.derived.len;
             solver.linear.apply(system.conductance.pattern, balance.planes.jacobian, in[0..plane], out[0..plane], samples_count, context.pool, context.width);
             solver.linear.apply(system.capacitance.pattern, balance.planes.capacitance, in[0..plane], balance.product, samples_count, context.pool, context.width);
-            derive(balance.d, samples_count, balance.product, out[0..plane]);
+            plane_math.derive(balance.d, samples_count, balance.product, out[0..plane], 1);
             if (phase) |pinned| {
                 for (out[0..plane], balance.derived) |*value, dynamic| value.* += in[plane] * dynamic / omega;
                 out[plane] = in[pinned.entry * samples_count];
@@ -317,30 +318,6 @@ fn take(rest: *[]f64, len: usize) []f64 {
     const taken = rest.*[0..len];
     rest.* = rest.*[len..];
     return taken;
-}
-
-/// `out[e * S + n] += sum_m d[n * S + m] values[e * S + m]`, per entry.
-fn derive(d: []const f64, samples: u32, values: []const f64, out: []f64) void {
-    assert(d.len == @as(usize, samples) * samples);
-    assert(values.len == out.len);
-    for (0..values.len / samples) |entry| {
-        const row = entry * samples;
-        for (0..samples) |n| {
-            var sum: f64 = 0;
-            for (0..samples) |m| sum += d[n * samples + m] * values[row + m];
-            out[row + n] += sum;
-        }
-    }
-}
-
-/// Each slot's mean over the samples: `out[slot] = sum_n values[slot * S + n] / S`.
-fn mean(values: []const f64, samples: u32, out: []f64) void {
-    assert(values.len == out.len * samples);
-    for (out, 0..) |*average, slot| {
-        var sum: f64 = 0;
-        for (values[slot * samples ..][0..samples]) |value| sum += value;
-        average.* = sum / @as(f64, @floatFromInt(samples));
-    }
 }
 
 fn norm(values: []const f64) f64 {
