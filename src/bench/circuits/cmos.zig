@@ -13,6 +13,7 @@
 //! - `pub const supply_volts: f64`: the CMOS supply.
 //! - `pub const CmosChain = struct`: the chain's shape and cards.
 //! - `pub fn cmosChain(gpa: Allocator, kind: device.Kind, shape: CmosChain) Allocator.Error!Circuit`
+//! - `pub fn cmosLow(gpa: Allocator, shape: CmosChain) Allocator.Error![]f64`: unknowns at the input-low logic state.
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -41,6 +42,10 @@ pub const CmosChain = struct {
     stages: u32,
     /// The input source's value, in volts.
     input_volts: f64 = 0,
+    /// Whether the input is a pulse train from 0 V to the supply in place
+    /// of `input_volts` (delay 0.1 ns, edges 50 ps, width 0.45 ns, period
+    /// 1 ns): the transient fixture's (`tests/fixtures/ngspice_transient.py`).
+    pulse: bool = false,
     /// RC segments of the wire into every stage after the first; 0 connects the stages directly.
     segments: u32 = 0,
     /// The pull-down's card, 0.4 um by 0.1 um as the decks size it.
@@ -62,6 +67,7 @@ pub fn cmosChain(gpa: Allocator, kind: device.Kind, shape: CmosChain) Allocator.
         .nodes = nodes,
         .name_bytes = nodes * cells.name_bytes_max,
         .voltage_sources = 2,
+        .waveform_values = if (shape.pulse) 7 else 0,
         .resistors = wired,
         .capacitors = wired,
         .batches = 2,
@@ -77,7 +83,9 @@ pub fn cmosChain(gpa: Allocator, kind: device.Kind, shape: CmosChain) Allocator.
     const vdd = builder.node("vdd");
     const input = builder.node("in");
     builder.voltageSource(vdd, ground, supply_volts);
-    builder.voltageSource(input, ground, shape.input_volts);
+    if (shape.pulse) {
+        builder.voltageWaveform(input, ground, .{ .pulse = .{ .low = 0, .high = supply_volts, .delay = 0.1e-9, .rise = 50e-12, .fall = 50e-12, .width = 0.45e-9, .period = 1e-9 } });
+    } else builder.voltageSource(input, ground, shape.input_volts);
     var drive = input;
     for (0..shape.stages) |stage| {
         const gate = if (stage == 0 or shape.segments == 0) drive else parasitics.ladder(&builder, &names, @intCast(stage), drive, .{ .segments = shape.segments });
@@ -89,6 +97,35 @@ pub fn cmosChain(gpa: Allocator, kind: device.Kind, shape: CmosChain) Allocator.
     const circuit = try builder.finish();
     assert(circuit.nodeCount() == nodes);
     return circuit;
+}
+
+/// The unknowns of `cmosChain(shape)` at the logic state a low input
+/// gives, for a transient's start (ngspice's `uic` with every unknown
+/// given): `vdd` at the supply, `in` at 0 V, the outputs alternately high
+/// and low from `o0` high, every wire node at its driver's output, both
+/// branch currents 0. The order is `cmosChain`'s: the nodes in creation
+/// order (`vdd`, `in`, `o0`, then per stage its wire and its output), then
+/// the two branches. Caller owns the slice.
+/// Asserts the shape `cmosChain` asserts.
+pub fn cmosLow(gpa: Allocator, shape: CmosChain) Allocator.Error![]f64 {
+    assert(shape.stages >= 1);
+    const values = try gpa.alloc(f64, 2 + shape.stages + (shape.stages - 1) * shape.segments + 2);
+    values[0] = supply_volts;
+    values[1] = 0;
+    var next: usize = 2;
+    var driver: f64 = 0;
+    for (0..shape.stages) |stage| {
+        if (stage > 0) {
+            @memset(values[next..][0..shape.segments], driver);
+            next += shape.segments;
+        }
+        driver = if (stage % 2 == 0) supply_volts else 0;
+        values[next] = driver;
+        next += 1;
+    }
+    @memset(values[next..], 0);
+    assert(next + 2 == values.len);
+    return values;
 }
 
 // ---- private ----

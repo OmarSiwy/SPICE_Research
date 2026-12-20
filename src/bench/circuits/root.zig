@@ -15,7 +15,7 @@
 //! - `pub const Array`, `pub const sram`: an SRAM-like array on an RC supply mesh.
 //! - `pub const Counter`, `pub const counter`: toggling flip-flops, each into an RC.
 //! - `pub const Wire`, `pub const ladder`, `pub const Plane`, `pub const mesh`: extracted parasitics.
-//! - `pub const Card`, `pub const cmos_supply_volts`, `pub const CmosChain`, `pub const cmosChain`: a production model's CMOS chain.
+//! - `pub const Card`, `pub const cmos_supply_volts`, `pub const CmosChain`, `pub const cmosChain`, `pub const cmosLow`: a production model's CMOS chain and its input-low state.
 
 const cells = @import("cells.zig");
 const chain_file = @import("chain.zig");
@@ -50,6 +50,8 @@ pub const mesh = parasitics.mesh;
 pub const Card = cmos.Card;
 pub const cmos_supply_volts = cmos.supply_volts;
 pub const CmosChain = cmos.CmosChain;
+/// The unknowns of a CMOS chain at the logic state of a low input.
+pub const cmosLow = cmos.cmosLow;
 pub const cmosChain = cmos.cmosChain;
 
 // ---- tests ----
