@@ -255,11 +255,16 @@ the same size must give the same circuit, bit for bit.
 Each case runs once on a pool of one worker; its calls and items per region
 are the counts every later run must reproduce, the warm-up and the five
 timed runs on every worker. A count that moves stops the bench with
-`error.CountsMoved`. The same property is a test (`tests/bench.zig`, 1, 2
-and 3 workers, two repeats each), which runs with the probe in under
-`zig build test -Dprobe=true`; with the probe out the same suite checks
-that the bench refuses, that the spine compiled into the test binary holds
-no `ledger.Recorded` symbol, and that every count is zero.
+`error.CountsMoved`. A runnable case with a lane that does not complete
+stops the bench with `error.IncompleteCase` once every case has written
+its report (a known-gap case may fail its lanes). The count property is
+also a test (`tests/bench.zig`: one run on 1 worker against one on 3),
+which runs with the probe in under `zig build test -Dprobe=true`; with the
+probe out the same suite checks, in one run per case, that the bench
+refuses, that the spine compiled into the test binary holds no
+`ledger.Recorded` symbol, and that every count is zero. The bench's cases
+run at full size only here, in ReleaseFast; `zig build test` does not
+repeat them in Debug (request 35).
 
 ## 7. The report under sparse LU
 
