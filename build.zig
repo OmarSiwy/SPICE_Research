@@ -29,7 +29,7 @@
 //! - `pub fn build(b: *std.Build) void`: steps `install`, `test`, `check`,
 //!   `test-release`, `bench`;
 //!   options `-Dprobe`, `-Dcase`, `-Dmodels`, `-Drelease`, `-Dmodel-link`,
-//!   `-Dcuda-arch`, `-Dhip-arch`, `-Dtest-filter`.
+//!   `-Dcuda-arch`, `-Dhip-arch`, `-Dtest-filter`, `-Dtest-llvm`.
 
 const std = @import("std");
 const gompute_build = @import("gompute");
@@ -108,10 +108,13 @@ const Steps = struct {
     tests: *std.Build.Step,
     /// `-Dtest-filter`: a test runs only when its name contains one of these; none runs every test.
     filters: []const []const u8,
+    /// `-Dtest-llvm`: the code generator of the test binaries; null leaves Zig's
+    /// default (the self-hosted x86-64 backend for a Debug build on this host).
+    use_llvm: ?bool,
 
     /// Adds `root` as a test root: run by `test`, type-checked by `check`.
     fn addTestRoot(steps: Steps, b: *std.Build, name: []const u8, root: *Module) void {
-        steps.tests.dependOn(&b.addRunArtifact(b.addTest(.{ .name = name, .root_module = root, .filters = steps.filters })).step);
+        steps.tests.dependOn(&b.addRunArtifact(b.addTest(.{ .name = name, .root_module = root, .filters = steps.filters, .use_llvm = steps.use_llvm })).step);
         steps.check.dependOn(&b.addTest(.{ .name = name, .root_module = root }).step);
     }
 };
@@ -188,6 +191,7 @@ pub fn build(b: *std.Build) void {
         .check = b.step("check", "Type-check every test root without emitting or running it"),
         .tests = b.step("test", "Run every unit test, suite, compile-fail case and codegen check"),
         .filters = b.option([]const []const u8, "test-filter", "Run only the tests whose names contain this text (repeatable; default: every test)") orelse &.{},
+        .use_llvm = b.option(bool, "test-llvm", "Compile the test binaries with LLVM (true) or the self-hosted backend (false) (default: Zig's choice)"),
     };
     // The release tier's bitwise check compiles every production model a
     // second time, so it is a step of its own, never part of `test`.
