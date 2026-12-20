@@ -121,14 +121,16 @@ const analysis_count = std.enums.values(analyses.Tag).len;
 const device_scope: core.requirements.Set = .initMany(&.{ .smoothness, .noise_definitions });
 
 comptime {
-    // An unmet requirement between an analysis, its technique and a linear
-    // solver the spine runs is a compile error naming the codes.
+    // An unmet requirement between an analysis, its technique and the
+    // default linear solver is a compile error naming the codes. Dense LU,
+    // which only a pin chooses, solves neither `A^T` nor a complex `A`: a
+    // pin of it under an analysis that needs either is refused per batch
+    // (`unmet`), as a pin of an unbuilt body is.
     for (std.enums.values(analyses.Tag)) |tag| {
         const A = analyses.Module(tag);
         const T = techniques.Module(analyses.entries[@backingInt(tag)].default_technique);
         const required = A.requires.differenceWith(device_scope);
         core.requirements.assertMet(A.name ++ " on " ++ T.name ++ " with sparse LU", required, T.provides.unionWith(sparse_lu.provides));
-        core.requirements.assertMet(A.name ++ " on " ++ T.name ++ " with dense LU", required, T.provides.unionWith(dense_lu.provides));
     }
 }
 
@@ -266,9 +268,11 @@ const Spine = struct {
                     return refuse(spine, view, lane_outcomes, .{ .pin = .{ .field = field, .cause = cause } });
                 };
                 for (view.lanes) |lane| spine.plans[lane.index()] = placed;
-                // Ifs up: a plan that names a body this spine does not run is
+                // Ifs up: a plan that names a body this spine does not run, or
+                // a linear solver without the codes the analysis needs, is
                 // refused; then the plan picks the linear solver.
                 if (unbuilt(placed)) |field| return refuse(spine, view, lane_outcomes, .{ .not_built = field });
+                if (placed.what.linear == .dense_lu and unmet(A, dense_lu.provides)) return refuse(spine, view, lane_outcomes, .{ .not_built = .linear });
                 const linear: direct.Symbolic = switch (placed.what.linear) {
                     .sparse_lu => .{ .sparse_lu = &topology.sparse },
                     .dense_lu => .{ .dense_lu = &topology.dense.? },
@@ -435,7 +439,15 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
         report.plans[query] = spine.plans[row.index()];
         report.refusals[query] = spine.refusals[row.index()];
         const points = spine.waveforms[row.index()].points.items;
-        report.results[query] = if (points.len == 0) .{
+        // An analysis that publishes its own shape (a sweep's scale, complex
+        // values, a table of its own columns) names its columns; the
+        // operating point and the transient publish the unknowns.
+        report.results[query] = switch (@as(analyses.Tag, @fromBackingInt(session.queries[query].analysis))) {
+            inline else => |tag| if (@hasDecl(analyses.Module(tag), "publish"))
+                try analyses.Module(tag).publish(arena, session.circuit, @field(session.parameters, @tagName(tag))[session.queries[query].params], points, varnames)
+            else
+                null,
+        } orelse if (points.len == 0) .{
             .plotname = "Operating Point",
             .varnames = varnames[1..],
             .is_complex = false,
@@ -526,6 +538,14 @@ fn names(arena: Allocator, circuit: *const Circuit) Allocator.Error![]const []co
     // Nodes, branches and internal unknowns are every unknown, once.
     assert(named == list.len);
     return named_list;
+}
+
+/// Whether analysis `A` on its default technique needs a code that the
+/// linear solver providing `provides` lacks.
+fn unmet(comptime A: type, provides: core.requirements.Set) bool {
+    const T = techniques.Module(analyses.entries[@backingInt(@field(analyses.Tag, A.name))].default_technique);
+    const required = A.requires.differenceWith(device_scope);
+    return !required.subsetOf(T.provides.unionWith(provides));
 }
 
 /// The first field of `placed` that names a body this spine does not run,

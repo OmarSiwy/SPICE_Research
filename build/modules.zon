@@ -31,12 +31,16 @@
         .{ .name = "assembly", .path = "src/device/assembly.zig", .imports = .{ "core", "probe", "exec", "device", "kernel" } },
         .{ .name = "assembly_on", .path = "src/device/assembly.zig", .imports = .{ "core", "probe=probe_on", "exec", "device", "kernel" }, .tested = false },
         .{ .name = "registry", .path = "src/registry/root.zig", .imports = .{ "core", "probe", "exec", "solver", "assembly" } },
+        // The operating point of a lane batch: Newton with limiting and the continuation ladder, as op and dc run it.
+        .{ .name = "operating_point", .path = "src/operating_point.zig", .imports = .{ "core", "probe", "exec", "solver", "device", "assembly" } },
+        // What the small-signal analyses share: G and C at operating points, G + jwC of frequency lanes, sweeps, noise sources, parameter derivatives.
+        .{ .name = "small_signal", .path = "src/small_signal/root.zig", .imports = .{ "core", "probe", "exec", "solver", "device", "assembly" } },
         // ESpice's output layer, copied unchanged (docs/OUTPUT.md). One `measure`
         // test checks its digits against C's snprintf, so `measure` links libc.
         .{ .name = "measure", .path = "src/output/measure/root.zig", .imports = .{"core"}, .link_libc = true },
         .{ .name = "output", .path = "src/output/root.zig", .imports = .{ "core", "measure" } },
         .{ .name = "techniques", .glob = "src/technique", .contract = "technique", .imports = .{ "core", "probe", "exec", "solver", "device", "kernel", "assembly" } },
-        .{ .name = "analyses", .glob = "src/analysis", .contract = "analysis", .linked = "techniques", .imports = .{ "core", "probe", "exec", "events", "solver", "device", "kernel", "assembly", "registry", "techniques" } },
+        .{ .name = "analyses", .glob = "src/analysis", .contract = "analysis", .linked = "techniques", .imports = .{ "core", "probe", "exec", "events", "solver", "device", "kernel", "assembly", "registry", "operating_point", "small_signal", "techniques" } },
         .{ .name = "circuit_core", .path = "src/root.zig", .imports = .{ "core", "probe", "exec", "kernel", "analyses", "techniques" } },
         // The bench's circuit generators, which the case files build their circuits with.
         .{ .name = "circuits", .path = "src/bench/circuits/root.zig", .imports = .{ "core", "device" } },
@@ -99,6 +103,10 @@
         .{ .name = "ngspice_transient", .path = "tests/ngspice_transient.zig", .imports = .{ "core", "exec", "probe", "device", "sched", "plan", "registry", "analyses", "run" } },
         // B5, the step machine, against the incumbent at matched accuracy, its events and its audit.
         .{ .name = "step_machine", .path = "tests/step_machine.zig", .imports = .{ "core", "exec", "probe", "device", "solver", "sched", "plan", "registry", "analyses", "run" } },
+        // The small-signal analyses on the shared example against the collection's scripts.
+        .{ .name = "small_signal_suite", .path = "tests/small_signal.zig", .imports = .{ "core", "exec", "probe", "device", "solver", "sched", "plan", "analyses", "run" } },
+        // A6, adjoint sampled noise, on round 1's trajectory against its own result and a noise Monte Carlo.
+        .{ .name = "adjoint_noise", .path = "tests/adjoint_noise.zig", .imports = .{ "core", "exec", "solver" } },
         // The operating point's continuation ladder, MOS limiting and nodesets, against ngspice and closed forms.
         .{ .name = "continuation", .probed = true, .path = "tests/continuation.zig", .imports = .{ "core", "exec", "probe", "device", "solver", "assembly", "registry", "plan", "techniques", "analyses", "run", "sched", "circuits", "cases", "bottleneck" } },
     },

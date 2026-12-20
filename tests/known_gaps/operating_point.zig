@@ -19,7 +19,6 @@ const probe = @import("probe");
 const device = @import("device");
 const solver = @import("solver");
 const assembly = @import("assembly");
-const registry = @import("registry");
 const op = @import("analyses").Module(.op);
 const technique = @import("techniques").Module(.charge_flux_mna);
 const shared_example = @import("../shared_example.zig");
@@ -36,9 +35,6 @@ const Fixture = struct {
         inductor_current: ?f64,
     },
 };
-
-/// One lane, session row 0, at parameter row 0: how a test drives `op.Batch` alone.
-const one_lane: registry.analysis.Lanes = .{ .rows = &.{.from(0)}, .queries = &.{.{ .analysis = 0, .params = 0 }} };
 
 /// Oracle: P4's start, followed by ordinary Newton under the unchanged
 /// acceptance test, must converge to the collection's operating point.
@@ -68,7 +64,7 @@ pub fn waveOrderStart(gpa: Allocator) anyerror!void {
     };
     var batch: op.Batch(technique) = try .init(gpa, context, 1);
     defer batch.deinit(gpa);
-    try batch.prepare(gpa, context, one_lane, &.{.{}});
+    try batch.prepare(gpa, context, &.{.{}});
     batch.stampStepSize(context);
     // One lane: the plane is the unknowns, then ground.
     try solver.nonlinear.wave_order.start(gpa, &circuit, batch.x[0..circuit.unknown_count]);

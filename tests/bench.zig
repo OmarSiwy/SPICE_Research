@@ -62,11 +62,11 @@ fn runCase(comptime Case: type, gpa: Allocator, pool: *exec.Pool) !struct { coun
     var arena: std.heap.ArenaAllocator = .init(gpa);
     errdefer arena.deinit();
     const session = try bottleneck.session(Case, arena.allocator(), &circuit, &bottleneck.machine);
-    var ledger: probe.Ledger = try .init(gpa, pool.workerCount(), @intCast(session.queries.len));
+    var ledger: probe.Ledger = try .init(gpa, pool.workerCount(), bottleneck.ledgerRows(session));
     defer ledger.deinit(gpa);
     const report = try run.run(gpa, arena.allocator(), testing.io, pool, &ledger, session);
     var counts: bottleneck.Counts = .{};
-    for (0..session.queries.len) |query| for (std.enums.values(probe.Region), 0..) |region, at| {
+    for (0..bottleneck.ledgerRows(session)) |query| for (std.enums.values(probe.Region), 0..) |region, at| {
         counts.calls[at] += ledger.totals(.from(query), region).calls;
         counts.items[at] += ledger.totals(.from(query), region).items;
     };

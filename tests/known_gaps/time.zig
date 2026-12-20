@@ -1,10 +1,10 @@
-//! Known-gap checks of the time loop: A6 (item 3) and S4 (item 8). Each
-//! check is the test that will hold once its body lands, against a closed form or an independent
-//! recursion; while a body is a stub the check fails with its error.
+//! Known-gap checks of the time loop: S4 (item 8). The check is the test
+//! that will hold once its body lands, against a closed form; while the
+//! body is a stub the check fails with its error. A6's (item 3) passed and
+//! sits beside its body, `src/solver/integrate/adjoint_noise.zig`.
 //! Cites: build brief 2.5 items 3 and 8, 4.6, 4.7 and 4.10.
 //!
 //! Contents:
-//! - `pub fn adjointNoise(gpa: Allocator) anyerror!void`
 //! - `pub fn warpedEnvelope(gpa: Allocator) anyerror!void`
 
 const std = @import("std");
@@ -14,60 +14,6 @@ const device = @import("device");
 const solver = @import("solver");
 const integrate = solver.integrate;
 const ground = core.circuit.ground;
-
-/// Oracle (brief 4.10, A6 against the covariance recursion): two nodes,
-/// `G` not symmetric (a one-way transconductance from node 0 to node 1),
-/// two noise currents (node 0 to ground, node 0 to node 1), backward Euler
-/// over 200 steps of 1 ns. The forward recursion `P_n = A^-1 ((C/h)
-/// P_(n-1) (C/h)^T + sum_k b_k b_k^T S_k / (2h)) A^-T` from `P_0 = 0`
-/// gives the variance of node 1 at the last step and each source's share;
-/// A6's backward sweep must equal both to 1e-12.
-pub fn adjointNoise(gpa: Allocator) anyerror!void {
-    const h: f64 = 1e-9;
-    const steps = 200;
-    const g = [2][2]f64{ .{ 1.5e-3, -0.5e-3 }, .{ 2.5e-3, 1.0e-3 } };
-    const c = [2]f64{ 1e-12, 2e-12 };
-    const densities = [2]f64{ 1.6e-23, 4e-24 };
-    const incidence = [2][2]f64{ .{ 1, 0 }, .{ 1, -1 } };
-    var assembly = try densePattern(gpa);
-    defer assembly.deinit(gpa);
-    const pattern = assembly.pattern;
-    var store: integrate.trajectory.Store = try .init(gpa, .{ .steps_max = steps, .slot_count = 4, .source_count = 2, .lane_count = 1 });
-    defer store.deinit(gpa);
-    var conductance: [4]f64 = undefined;
-    var charge: [4]f64 = undefined;
-    for (0..2) |column| for (pattern.column_starts[column]..pattern.column_starts[column + 1]) |slot| {
-        const row = pattern.row_of[slot].index();
-        conductance[slot] = g[row][column];
-        charge[slot] = if (row == column) c[row] else 0;
-    };
-    for (0..steps) |step| {
-        try store.record(&.{true}, &.{@as(f64, @floatFromInt(step + 1)) * h}, &.{h}, &conductance, &charge, &densities);
-    }
-    var variances: [1]f64 = undefined;
-    var contributions: [2]f64 = undefined;
-    try integrate.adjoint_noise.variance(gpa, pattern, &store, .backward_euler, &.{
-        .{ .row = .from(0), .return_row = .none },
-        .{ .row = .from(0), .return_row = .from(1) },
-    }, .{ .output = .from(1), .step = .from(steps - 1) }, &variances, &contributions);
-
-    var total: f64 = 0;
-    for (0..2) |source| {
-        // The forward covariance recursion with this source alone.
-        var p: [2][2]f64 = @splat(@splat(0));
-        const a = [2][2]f64{ .{ g[0][0] + c[0] / h, g[0][1] }, .{ g[1][0], g[1][1] + c[1] / h } };
-        for (0..steps) |_| {
-            var inner: [2][2]f64 = undefined;
-            for (0..2) |i| for (0..2) |j| {
-                inner[i][j] = (c[i] / h) * p[i][j] * (c[j] / h) + incidence[source][i] * incidence[source][j] * densities[source] / (2 * h);
-            };
-            p = sandwich(a, inner);
-        }
-        if (@abs(contributions[source] - p[1][1]) > 1e-12 * p[1][1]) return error.ContributionMoved;
-        total += p[1][1];
-    }
-    if (@abs(variances[0] - total) > 1e-12 * total) return error.VarianceMoved;
-}
 
 /// Oracle: a lossy LC tank (L = 1 uH with 0.1 ohm in series, C = 1 nF)
 /// started at 1 V rings at `wd = sqrt(1 / LC - a^2)` with its amplitude
@@ -116,7 +62,6 @@ pub fn warpedEnvelope(gpa: Allocator) anyerror!void {
 
 // ---- private ----
 
-
 /// A capacitor from `top` to ground in parallel with an LRS coil.
 fn tankCircuit(gpa: Allocator, inductance: f64, series: f64, capacitance: f64) !core.circuit.Circuit {
     var b: core.circuit.Builder = try .init(gpa, .{ .nodes = 1, .name_bytes = 4, .capacitors = 1, .batches = 1 });
@@ -126,26 +71,4 @@ fn tankCircuit(gpa: Allocator, inductance: f64, series: f64, capacitance: f64) !
     const coil = try device.card(&b, .lrs, .{}, 1);
     coil.instance(&b, .{ top, ground }, .{ .l = inductance, .rs = series });
     return b.finish();
-}
-
-
-
-/// `a^-1 m a^-T` for 2 by 2 matrices.
-fn sandwich(a: [2][2]f64, m: [2][2]f64) [2][2]f64 {
-    const det = a[0][0] * a[1][1] - a[0][1] * a[1][0];
-    const inverse = [2][2]f64{ .{ a[1][1] / det, -a[0][1] / det }, .{ -a[1][0] / det, a[0][0] / det } };
-    var left: [2][2]f64 = undefined;
-    for (0..2) |i| for (0..2) |j| {
-        left[i][j] = inverse[i][0] * m[0][j] + inverse[i][1] * m[1][j];
-    };
-    var result: [2][2]f64 = undefined;
-    for (0..2) |i| for (0..2) |j| {
-        result[i][j] = left[i][0] * inverse[j][0] + left[i][1] * inverse[j][1];
-    };
-    return result;
-}
-
-/// The full pattern of a 2 by 2 matrix.
-fn densePattern(gpa: Allocator) !core.pattern.Assembly {
-    return core.pattern.build(gpa, 2, &.{ .from(0), .from(1), .from(0), .from(1) }, &.{ .from(0), .from(0), .from(1), .from(1) });
 }

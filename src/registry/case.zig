@@ -75,6 +75,9 @@ pub fn Entry(comptime Analysis: type) type {
 pub fn entry(comptime M: type, comptime path: []const u8, comptime Analysis: type) Entry(Analysis) {
     comptime conform.conform(M, path, &required, Analysis);
     comptime {
+        // The registry evaluates every case's row in one comptime scope, and
+        // each stem costs about 800 branches: room for some 60 cases.
+        @setEvalBranchQuota(50_000);
         const stem = std.fs.path.stem(path);
         if (!std.mem.eql(u8, M.name, stem)) @compileError(path ++ ": declaration `name` is \"" ++ M.name ++
             "\", expected the file's stem, \"" ++ stem ++ "\"");

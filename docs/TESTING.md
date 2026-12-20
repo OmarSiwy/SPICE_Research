@@ -78,7 +78,8 @@ Gate on the exit code, never on a piped tail.
 | A wrong importance weight | a normal tail `erfc(3 / sqrt 2) / 2`, estimated within five standard errors; the weight at the shift by hand | `src/estimate/combine.zig` | merge |
 | A registered candidate drifting: B4 | plain Monte Carlo on independent points, which B4 must match without bias, and the biased coarse level it must not | `src/estimate/multilevel.zig` | merge |
 | A registered candidate drifting: B5 | the incumbent trapezoid at matched accuracy on round 2's pulse trains (fewer steps, under twice the iterations); the RC's closed form; the crossings of a tight reference, each event an accepted time | `tests/step_machine.zig` | merge |
-| A registered candidate drifting: A6, P2, P4, S4, N2, nested dissection | brief 4.10's oracle of each: the covariance recursion, every instance evaluated bitwise, the unchanged acceptance test, a closed-form envelope, the direct solve, fill against a simpler order | known gaps, `tests/known_gaps/` | merge (expected failures) |
+| A registered candidate drifting: A6 | the forward covariance recursion, two lanes, a non-symmetric `G` (1e-12); round 1's `e1_noise_mc.py` run by `tests/fixtures/adjoint_noise.py` (each source's share to 1e-9, its 2.8666 uV); a noise Monte Carlo of 8,000 lanes within five standard errors of the sweep's sigma; another method refused | `src/solver/integrate/adjoint_noise.zig`, `tests/adjoint_noise.zig` | merge |
+| A registered candidate drifting: P2, P4, S4, N2, nested dissection | brief 4.10's oracle of each: every instance evaluated bitwise, the unchanged acceptance test, a closed-form envelope, the direct solve, fill against a simpler order | known gaps, `tests/known_gaps/` | merge (expected failures) |
 | A registered item's declarations drift from the planner's | `plan.Item` and `Item.class`; every item but the host-ceiling gate has one file | `tests/registered.zig` | merge |
 | Wrong placement | table-driven cases including ESpice's `placement.tsv`; purity by types and compile-time evaluation | `tests/placement/` | merge |
 | A backend trusted before it is proven | the `oracle_passed` flag; the planner never auto-places without it | `tests/placement/cases.zig`, `tests/placement/machines.zig` | merge |
@@ -90,10 +91,19 @@ Gate on the exit code, never on a piped tail.
 | A kernel missing from the GPU image | the PTX holds every entry the slice launches | the PTX check in `build.zig` | merge |
 | A GPU kernel differs from the host | the width-1 host run, bitwise, on the card | `tests/kernels.zig` ("gpu oracle"), `tests/devices.zig` | nightly, where a CUDA device opens |
 | A known gap closes without anyone noticing, or a document lists stale ones | the gap runner; the table rendered into this file | `tests/known_gaps.zig` | merge |
+| A wrong complex factor or solve | dense Gaussian elimination with partial pivoting in complex arithmetic; the scaled residual against Higham's bound; `std.math.Complex` for each element operation | `src/solver/linear/sparse_lu/root.zig`, `element.zig` | merge |
+| A wrong transposed solve | the scaled residual of `A^T x = b` recomputed from `A`, real and complex | `src/solver/linear/sparse_lu/root.zig` | merge |
+| Complex lanes leak or differ from width 1 | each lane of a complex batch, one of them fallen back, bitwise against its factor alone | `src/solver/linear/sparse_lu/root.zig`, `tests/small_signal.zig` (a frequency against its one-point sweep, 1 and 3 workers) | merge |
+| A wrong eigenvalue or a spurious zero | eigenvalues hidden by a similarity, a singular `B`, an RC's `-1/RC`, a bordered pencil with no finite zero; the size limit an error | `src/solver/linear/dense_eigen.zig`, `tests/small_signal.zig` | merge |
+| A wrong AC response, two-port, pole or transfer function on the shared circuit | the collection's `scripts/s04_ac.py` and `s01_dc.py` through `tests/fixtures/small_signal.py`: phasors at 7 frequencies, the closed form over a decade, the gain peak, `ypar`, the Thevenin pole pair, the gain and output resistance | `tests/small_signal.zig` | merge |
+| A DC sweep off its operating points | `models.dcop` stepped from u = 1; each point bitwise against its operating point alone | `tests/small_signal.zig` | merge |
+| Wrong noise | the collection's adjoint noise table source by source; `4kTR` at low frequency; an RC's integral tending to `kT/C`; the total the sum of the sources | `tests/small_signal.zig` | merge |
+| Wrong sensitivities | the collection's adjoint `d v_o / dp`; central differences of the operating point (DC) and of the operating point plus AC (AC); device fields NaN, none declared | `tests/small_signal.zig` | merge |
+| A dense pin under an analysis that needs R5 or R6 | the rule that nothing is a silent fallback: refused as an unbuilt linear body | `tests/small_signal.zig` | merge |
 | An iterative solve accepted wrongly | the direct solve of the same system; the all-cells-switching case of round 1's `e4_rails.py` must trigger the fallback | known gap `torn_krylov` | merge (expected failure) |
 | The event path end to end | a clocked flip-flop into an RC against its analog twin; located events against landed ones | the analog half: located events against a tight reference's crossings (`tests/step_machine.zig`); not built: no digital device | merge (analog half) |
 | Periodic noise | sideband-injection lanes, as `round3/timescales/s3_pnoise.py` | not built: no PNOISE | none yet |
-| A production model in a circuit | `round4/oracle/fixtures.json`, ngspice 45.2 on three decks, each with its tolerance | not built: no BSIM4 or PSP103 device | none yet |
+| A production model in a circuit | `round4/oracle/fixtures.json`, ngspice 45.2 on three decks, each with its tolerance; AC of a BSIM4 and a PSP103 amplifier | not built: no BSIM4 or PSP103 device on this branch | none yet |
 
 ## Known gaps
 
@@ -113,7 +123,6 @@ test fails when it differs, and prints the block to paste.
 | Marker | Registered item (brief 2.5) | Body | To adapt | Fails with |
 |---|---|---|---|---|
 | `nested_dissection` | 1, `nested_dissection` | `src/solver/linear/nested_dissection.zig` | ESpice `development` `src/solver/nd.zig` (a5364cd) | `NotBuilt` |
-| `adjoint_sampled_noise` | 3, `adjoint_sampled_noise` | `src/solver/integrate/adjoint_noise.zig` | round 1 `e1_noise_mc.py` | `NotBuilt` |
 | `torn_krylov` | 5, `torn_krylov` | `src/solver/linear/torn_krylov.zig` | ESpice `main` `src/solver/gmres.zig`, `bbd.zig` (9578555); round 4 `bigdesigns/run_design.py` | `NotBuilt` |
 | `bit_equal_bypass` | 6, `bit_equal_bypass` | `src/solver/nonlinear/bypass.zig` | round 3 `prelayout/p1_dedup.py` | `NotBuilt` |
 | `wave_order_start` | 7, `wave_order_start` | `src/solver/nonlinear/wave_order.zig` | round 3 `prelayout/p3_op.py` | `NotBuilt` |
@@ -125,7 +134,8 @@ bodies written for the purpose and then removed: ngspice's grid policy from
 its formula, the torn-Krylov solve by dense elimination, bypass by brute
 force, P4 as a start from zero, and A6 as a dense backward sweep each made
 their check pass (A6's backward sweep equals the forward covariance
-recursion to 1e-12 with a `G` that is not symmetric), and nested dissection
+recursion to 1e-12 with a `G` that is not symmetric; A6's body has since
+landed and its check moved beside it), and nested dissection
 replaced by the natural order was refused by its fill test. The checks of
 B5 and S4 have not been run against any body.
 

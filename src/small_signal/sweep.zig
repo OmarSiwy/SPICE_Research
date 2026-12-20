@@ -1,0 +1,94 @@
+//! A frequency sweep: a scale, a point count and a band in; the count of
+//! frequencies and each one, in hertz, out. ngspice's three scales: points
+//! spread evenly over the band (`lin`), so many per decade (`dec`) or per
+//! octave (`oct`) from the start. Each frequency is computed from its index
+//! alone (no running product), so a point's bits do not depend on the
+//! points before it: a lane alone and inside its sweep see one frequency.
+//! Cites: ngspice 44 manual 11.3.1 (`.ac dec nd fstart fstop`, `oct no`,
+//! `lin np`) and `acan.c` (the stop frequency included within a tolerance).
+//!
+//! Contents:
+//! - `pub const Scale = enum(u8)`: how points are spread.
+//! - `pub const Sweep = struct`: one sweep.
+//!     - `pub fn count(sweep: Sweep) u32`
+//!     - `pub fn frequency(sweep: Sweep, index: u32) f64`
+//!     - `pub fn valid(sweep: Sweep) bool`
+
+const std = @import("std");
+const assert = std.debug.assert;
+
+/// How a sweep's points are spread over its band.
+pub const Scale = enum(u8) { linear, decade, octave };
+
+/// One frequency sweep.
+pub const Sweep = struct {
+    scale: Scale = .decade,
+    /// Points per decade or per octave, or the total of a linear sweep.
+    points: u32,
+    /// The first frequency, in hertz.
+    start: f64,
+    /// The last frequency, in hertz; a log sweep ends at the last point not past it.
+    stop: f64,
+
+    /// Whether the sweep describes points: a positive count, a band that
+    /// does not run backwards, and a positive start on a log scale.
+    pub fn valid(sweep: Sweep) bool {
+        if (sweep.points == 0 or !(sweep.stop >= sweep.start) or !std.math.isFinite(sweep.stop)) return false;
+        if (sweep.scale != .linear and !(sweep.start > 0)) return false;
+        return sweep.start >= 0;
+    }
+
+    /// How many frequencies the sweep holds: `points` on a linear scale;
+    /// on a log scale every step of the scale from `start` up to `stop`,
+    /// a step short of `stop` by under a millionth of a step included.
+    /// Asserts a valid sweep.
+    pub fn count(sweep: Sweep) u32 {
+        assert(sweep.valid());
+        const steps: f64 = switch (sweep.scale) {
+            .linear => return sweep.points,
+            .decade => @log10(sweep.stop / sweep.start),
+            .octave => @log2(sweep.stop / sweep.start),
+        } * @as(f64, @floatFromInt(sweep.points));
+        const total = @floor(steps + 1e-6) + 1;
+        assert(total >= 1);
+        assert(total < std.math.maxInt(u32));
+        return @intFromFloat(total);
+    }
+
+    /// The frequency of point `index`, in hertz.
+    /// Asserts a valid sweep and an index inside it.
+    pub fn frequency(sweep: Sweep, index: u32) f64 {
+        assert(index < sweep.count());
+        const at: f64 = @floatFromInt(index);
+        const per: f64 = @floatFromInt(sweep.points);
+        return switch (sweep.scale) {
+            .linear => if (sweep.points == 1) sweep.start else sweep.start + (sweep.stop - sweep.start) * at / (per - 1),
+            .decade => sweep.start * std.math.pow(f64, 10, at / per),
+            .octave => sweep.start * std.math.pow(f64, 2, at / per),
+        };
+    }
+};
+
+// ---- tests ----
+
+const testing = std.testing;
+
+test "a sweep's count and frequencies are ngspice's points" {
+    // Oracle: the manual's examples worked by hand. `dec 10 100 100k` is three decades
+    // of ten steps plus the start: 31 points, the 11th at 1 kHz and the last at 100 kHz;
+    // `oct 2 1k 8k` is 7; `lin 5 0 1k` is 0, 250, ..., 1000; a single point is its start.
+    const decade: Sweep = .{ .scale = .decade, .points = 10, .start = 100, .stop = 100e3 };
+    try testing.expectEqual(@as(u32, 31), decade.count());
+    try testing.expectApproxEqRel(@as(f64, 1e3), decade.frequency(10), 1e-15);
+    try testing.expectApproxEqRel(@as(f64, 100e3), decade.frequency(30), 1e-15);
+    const octave: Sweep = .{ .scale = .octave, .points = 2, .start = 1e3, .stop = 8e3 };
+    try testing.expectEqual(@as(u32, 7), octave.count());
+    try testing.expectApproxEqRel(@as(f64, 8e3), octave.frequency(6), 1e-15);
+    const linear: Sweep = .{ .scale = .linear, .points = 5, .start = 0, .stop = 1e3 };
+    try testing.expectEqual(@as(u32, 5), linear.count());
+    for (0..5) |index| try testing.expectEqual(@as(f64, @floatFromInt(index * 250)), linear.frequency(@intCast(index)));
+    const single: Sweep = .{ .scale = .linear, .points = 1, .start = 13.5e3, .stop = 13.5e3 };
+    try testing.expectEqual(@as(f64, 13.5e3), single.frequency(0));
+    try testing.expect(!(Sweep{ .scale = .decade, .points = 10, .start = 0, .stop = 1 }).valid());
+    try testing.expect(!(Sweep{ .scale = .linear, .points = 3, .start = 2, .stop = 1 }).valid());
+}
