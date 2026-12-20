@@ -26,8 +26,8 @@
 //! compiles nothing per model (docs/DECISIONS.md ML1).
 //!
 //! Contents:
-//! - `pub fn build(b: *std.Build) void`: steps `install`, `test`, `check`,
-//!   `test-release`, `bench`;
+//! - `pub fn build(b: *std.Build) void`: steps `install`, `test`, `test-slow`,
+//!   `check`, `test-release`, `bench`;
 //!   options `-Dprobe`, `-Dcase`, `-Dmodels`, `-Drelease`, `-Dmodel-link`,
 //!   `-Dcuda-arch`, `-Dhip-arch`, `-Dtest-filter`.
 
@@ -60,6 +60,8 @@ const Spec = struct {
     /// Whether a suite also runs against the instance of the graph with
     /// the probe set the other way.
     probed: bool = false,
+    /// Whether a suite runs under `test-slow` instead of `test`.
+    slow: bool = false,
 };
 
 /// A file that must fail to compile with an error line ending in `message`.
@@ -203,9 +205,17 @@ pub fn build(b: *std.Build) void {
     // `zig build test` (request 17): the counts of real cases need it in,
     // the zero-cost check of the whole spine needs it out.
     var flipped = addInstance(b, kernels, production, target, optimize, !probe_enabled);
-    for ([_]bool{ probe_enabled, !probe_enabled }) |probe_on| {
-        steps.addTestRoot(b, b.fmt("suites_probe_{s}", .{if (probe_on) "on" else "off"}), suiteRoot(b, if (probe_on == probe_enabled) &own else &flipped, probe_on, probe_enabled));
-    }
+    const slow: Steps = .{
+        .check = steps.check,
+        .tests = b.step("test-slow", "Run the slow tier's suites: checks a Debug build takes seconds to run"),
+        .filters = steps.filters,
+        .use_llvm = steps.use_llvm,
+    };
+    for ([_]bool{ false, true }) |tier| for ([_]bool{ probe_enabled, !probe_enabled }) |probe_on| {
+        const instance = if (probe_on == probe_enabled) &own else &flipped;
+        const root = suiteRoot(b, instance, tier, probe_on, probe_enabled) orelse continue;
+        (if (tier) slow else steps).addTestRoot(b, b.fmt("{s}_probe_{s}", .{ if (tier) "slow" else "suites", if (probe_on) "on" else "off" }), root);
+    };
     for (graph.compile_fail) |spec| addCompileFailCase(&own, steps, spec);
     addModelLink(b, test_release, production, target, optimize);
 
@@ -437,9 +447,10 @@ fn addGraphEntry(instance: *Instance, spec: Spec) void {
     }));
 }
 
-/// The root of the test binary that runs every suite of `graph.suites` with
-/// the probe `probe_on`, against `instance` (the graph built with that probe
-/// setting): a suite that names its probe (`probe=probe_on`,
+/// The root of the test binary that runs every suite of `graph.suites` of
+/// one tier (`slow` or not) with the probe `probe_on`, against `instance`
+/// (the graph built with that probe setting), or null when the tier has no
+/// such suite: a suite that names its probe (`probe=probe_on`,
 /// `probe=probe_off`) runs with that setting, any other with the build's own
 /// (`own_probe`), and a `probed` suite with both. Zig collects tests from a
 /// compilation's root module only, so the root is a generated file that
@@ -447,7 +458,7 @@ fn addGraphEntry(instance: *Instance, spec: Spec) void {
 /// share one compilation of the core instead of one each. The probe-named
 /// aliases (`probe_on`, `probe_off`, `assembly_on`) resolve to the
 /// instance's own `probe` and `assembly`, which carry the same setting.
-fn suiteRoot(b: *std.Build, instance: *Instance, probe_on: bool, own_probe: bool) *Module {
+fn suiteRoot(b: *std.Build, instance: *Instance, slow: bool, probe_on: bool, own_probe: bool) ?*Module {
     const files = b.addWriteFiles();
     _ = files.addCopyDirectory(b.path("tests"), "", .{});
     var source: std.ArrayList(u8) = .empty;
@@ -455,13 +466,16 @@ fn suiteRoot(b: *std.Build, instance: *Instance, probe_on: bool, own_probe: bool
     source.appendSlice(b.allocator, if (probe_on) "in.\n\ncomptime {\n" else "out.\n\ncomptime {\n") catch @panic("OOM");
     var imports: std.StringArrayHashMapUnmanaged(*Module) = .empty;
     var link_libc = false;
+    var count: u32 = 0;
     for (graph.suites) |spec| {
+        if (spec.slow != slow) continue;
         const named = for (spec.imports) |import| {
             if (std.mem.eql(u8, import, "probe=probe_on")) break true;
             if (std.mem.eql(u8, import, "probe=probe_off")) break false;
         } else null;
         const runs = if (named) |setting| setting == probe_on else spec.probed or probe_on == own_probe;
         if (!runs) continue;
+        count += 1;
         const path = spec.path.?;
         if (!std.mem.startsWith(u8, path, "tests/")) std.debug.panic("suite '{s}' is not under tests/", .{spec.name});
         source.print(b.allocator, "    _ = @import(\"{s}\");\n", .{path["tests/".len..]}) catch @panic("OOM");
@@ -479,9 +493,10 @@ fn suiteRoot(b: *std.Build, instance: *Instance, probe_on: bool, own_probe: bool
         }
         link_libc = link_libc or spec.link_libc;
     }
+    if (count == 0) return null;
     source.appendSlice(b.allocator, "}\n") catch @panic("OOM");
     const root = b.createModule(.{
-        .root_source_file = files.add(if (probe_on) "suites_probe_on.zig" else "suites_probe_off.zig", source.items),
+        .root_source_file = files.add(b.fmt("{s}_probe_{s}.zig", .{ if (slow) "slow" else "suites", if (probe_on) "on" else "off" }), source.items),
         .target = instance.target,
         .optimize = instance.optimize,
         .link_libc = if (link_libc) true else null,

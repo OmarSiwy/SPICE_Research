@@ -120,6 +120,9 @@
         .{ .name = "continuation", .probed = true, .path = "tests/continuation.zig", .imports = .{ "core", "exec", "probe", "device", "solver", "assembly", "registry", "plan", "techniques", "analyses", "run", "sched", "circuits", "cases", "bottleneck" } },
         // The production models through the mapping file: cards, contract claims, operating points against ngspice.
         .{ .name = "models", .path = "tests/models.zig", .imports = .{ "core", "exec", "probe", "events", "solver", "device", "kernel", "assembly", "plan", "run", "analyses" } },
+        // The slow tier (`zig build test-slow`): checks a Debug build takes seconds to run.
+        .{ .name = "transient_counts", .slow = true, .path = "tests/slow/transient_counts.zig", .imports = .{ "core", "exec", "probe=probe_on", "sched", "run", "cases", "bottleneck" } },
+        .{ .name = "adjoint_monte_carlo", .slow = true, .path = "tests/slow/adjoint_monte_carlo.zig", .imports = .{ "core", "exec", "solver" } },
     },
 
     // Files that must fail to compile. The case passes only when one error
