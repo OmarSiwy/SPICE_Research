@@ -276,7 +276,12 @@ pub fn factor(ordered: *const Symbolic, numeric: anytype, values: @TypeOf(numeri
             groups.run(pool, width, lanes, &context, struct {
                 fn group(comptime F: type, shared_context: *const Context, first: usize) void {
                     const batch = shared_context.numeric;
-                    const failed = replay.refactorSupernodes(F, shared_context.structure, shared_context.values, batch, batch.condition, batch.growth, shared_context.structure.n, batch.lane_count, first, shared_context.pivoting.relative, shared_context.pivoting.absolute);
+                    const structure_now = shared_context.structure;
+                    const pivoting_now = shared_context.pivoting;
+                    const failed = if (bySupernodes(structure_now))
+                        replay.refactorSupernodes(F, structure_now, shared_context.values, batch, batch.condition, batch.growth, structure_now.n, batch.lane_count, first, pivoting_now.relative, pivoting_now.absolute)
+                    else
+                        replay.refactorLanes(F, structure_now, shared_context.values, batch, batch.condition, batch.growth, structure_now.n, batch.lane_count, first, pivoting_now.relative, pivoting_now.absolute);
                     var lanes_failed = F.each(failed);
                     for (batch.epoch_of_lane[first..][0..F.width], batch.singular[first..][0..F.width]) |epoch, *flag| {
                         if (epoch == shared or epoch == trial) flag.* = false;
@@ -294,7 +299,12 @@ pub fn factor(ordered: *const Symbolic, numeric: anytype, values: @TypeOf(numeri
             const own = &numeric.own.items[epoch];
             for (0..own.symbolic.step_of_slot.len) |slot| One.store(own.values, slot, One.load(values, laneIndex(slot, lane, lanes)));
             const planes = .{ .lower = own.lower, .upper = own.upper, .diagonal = own.diagonal, .work = element.range(own.work, 0, own.symbolic.n) };
-            const failed = replay.refactorSupernodes(Lanes(f64, 1), &own.symbolic, own.values, planes, numeric.condition[lane..][0..1], numeric.growth[lane..][0..1], own.symbolic.n, 1, 0, pivoting.relative, pivoting.absolute);
+            const condition = numeric.condition[lane..][0..1];
+            const growth = numeric.growth[lane..][0..1];
+            const failed = if (bySupernodes(&own.symbolic))
+                replay.refactorSupernodes(Lanes(f64, 1), &own.symbolic, own.values, planes, condition, growth, own.symbolic.n, 1, 0, pivoting.relative, pivoting.absolute)
+            else
+                replay.refactorLanes(Lanes(f64, 1), &own.symbolic, own.values, planes, condition, growth, own.symbolic.n, 1, 0, pivoting.relative, pivoting.absolute);
             singular.* = failed;
             pairs += own.symbolic.counts.pairs;
         }
@@ -364,10 +374,17 @@ fn solveWith(comptime orientation: Orientation, numeric: anytype, rhs: @TypeOf(n
     const lanes: usize = numeric.lane_count;
     assert(lengthOf(rhs) % lanes == 0);
     const n = lengthOf(rhs) / lanes;
-    const lanesOf = switch (orientation) {
-        .direct => replay.solveSupernodes,
-        .transposed => replay.solveTransposedLanes,
-    };
+    const lanesOf = struct {
+        fn body(comptime F: type, structure: *const Symbolic, planes: anytype, right_hand_sides: anytype, count: usize, lane_count: usize, first: usize) void {
+            switch (orientation) {
+                .direct => if (bySupernodes(structure))
+                    replay.solveSupernodes(F, structure, planes, right_hand_sides, count, lane_count, first)
+                else
+                    replay.solveLanes(F, structure, planes, right_hand_sides, count, lane_count, first),
+                .transposed => replay.solveTransposedLanes(F, structure, planes, right_hand_sides, count, lane_count, first),
+            }
+        }
+    }.body;
     // The planes' solve overwrites every lane, so a lane on its own factor
     // keeps its right-hand side first.
     for (numeric.epoch_of_lane, 0..) |epoch, lane| {
@@ -470,6 +487,14 @@ fn freePlanes(numeric: anytype, gpa: Allocator) void {
     inline for (.{ numeric.lower, numeric.upper, numeric.diagonal, numeric.work }) |plane| element.free(gpa, plane);
     numeric.seat = .none;
     assert(numeric.structure() == null);
+}
+
+/// Whether the host replays `structure` by supernode runs: where a
+/// supernode is at least `front.wide_supernode` steps wide, so the run
+/// kernel repays its staging; elsewhere the column walk, in step order.
+/// Both give the same bits.
+fn bySupernodes(structure: *const Symbolic) bool {
+    return structure.counts.widest_supernode >= front.wide_supernode;
 }
 
 /// The entries a plane holds, either part of a complex one.

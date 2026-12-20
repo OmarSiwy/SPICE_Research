@@ -5,7 +5,8 @@
 //! `A^T` (R5). The element is real or complex as the planes are
 //! (`element.zig`): `G` at an operating point and `G + jwC` at a frequency
 //! run the same bodies. No search, no allocation and no branch on a value: the walk is the symbolic step's
-//! index lists, level by level, and a pivot that fails its test marks its
+//! index lists, step by step (a topological order, so each column reads
+//! only finished ones), and a pivot that fails its test marks its
 //! lane instead of stopping the others. Every plane stores the lanes of one
 //! entry adjacently (`entry * lane_count + lane`), and the bodies are
 //! generic over the lane family, so the width-1 instantiation is the
@@ -76,7 +77,7 @@ pub fn refactorLanes(
     // The bits of `x - x`: zero for a finite `x`, a NaN's otherwise.
     var not_finite = largest_input;
     var failed = F.none;
-    for (tables.steps_by_level[0..n]) |step| {
+    for (0..n) |step| {
         const column = tables.column_of_step[step];
         for (tables.column_starts[column]..tables.column_starts[column + 1]) |slot| {
             const value = E.load(values, laneIndex(slot, first, lane_count));

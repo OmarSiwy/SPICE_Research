@@ -24,6 +24,7 @@
 //! Contents:
 //! - `pub const Kernel = enum(u8)`: the implementations.
 //!     - `pub fn precision(kernel: Kernel) ?core.precision.Precision`
+//! - `pub const wide_supernode: u32`: the widest supernode from which the host replays by runs.
 //! - `pub const Run = struct`: where one run lies in the factor's tables.
 //! - `pub fn subtract(comptime E: type, tables: anytype, planes: anytype, values: anytype, run: Run, lane_count: usize, first: usize) void`
 //! - `pub fn exactProduct(a: []const f64, b: []const f64, c: []f64, rows: usize, inner: usize, columns: usize) error{NotBuilt}!void`
@@ -67,6 +68,13 @@ pub const Run = struct {
     last_step: u32,
     value_entry: u32,
 };
+
+/// The widest supernode from which the host replays a structure by runs
+/// through this kernel rather than by columns: below it the staging costs
+/// more than the runs save (measured on the bench host, one thread: a
+/// widest supernode of 9 ran 0.90x the column walk, 27 ran 1.02x, 89 and
+/// 105 ran 1.5x at one lane).
+pub const wide_supernode: u32 = chunk_steps;
 
 /// Steps of a run whose values and offsets stay in registers across the rows.
 const chunk_steps = 16;
