@@ -2208,3 +2208,27 @@ N2 or a form; `Report.krylov`), `src/operating_point.zig`, `analysis/op.zig`,
 threshold, N2 proven), `src/bench/` (`cmosGrid`, the N2 line), `tools/bench.zig`
 (pins on the command line), `tests/continuation.zig`, `slice.zig`,
 `known_gaps*` and `placement/cases.zig` (the new interfaces; the gap row gone).
+
+## The bottleneck research's remaining fixes (items 3, 4, 5 and 11)
+
+**K22. When no lane holds the planes, the next fallback re-keys them; the planes replay and solve only groups that hold one of their lanes.**
+Research item 3 (`research/bottlenecks/REPORT.md` section 2): on the op
+sweeps and the ensemble every lane's replay failed at Newton's second
+iterate, each lane kept a fresh factor of its own and replayed alone at
+width 1, and the planes still replayed and solved all lanes. Now the
+fallbacks run in lane order; while no lane is on the planes (passed and
+not singular), a fallback whose fresh sequence is not the planes' re-seats
+the planes with its own structure, owned, and goes on them; every later
+fallback whose fresh sequence equals it goes on them too, its values
+copied from its fresh factor (bitwise what a replay of that sequence
+writes, K10). A lane's sequence is still its own fresh choice, so each lane
+equals its run alone bitwise (the run alone re-keys the same way); the
+tests hold it, with a batch whose lanes all re-pivot onto one sequence. A
+group of `width` lanes none of which is on the planes is skipped in the
+planes' replay and solve, and the factor's pairs count the planes' lanes
+only (on `main` they counted every lane twice once all fell back).
+Measured (docs/BENCH.md section 17): factor 1.34 to 1.39x, solve 3.4 to
+3.9x, wall 1.35 to 1.46x on `prelayout_sweep`, `dc_sweep` and
+`ensemble_op`. Alternative: re-key by the most common fresh sequence,
+which needs every fallback's factor before choosing; lane order chooses
+the first, and a lane on another sequence keeps its own factor as before.
