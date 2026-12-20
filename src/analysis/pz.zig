@@ -7,7 +7,7 @@
 //! where the input is free and the output held at zero. Both pencils are
 //! solved dense (`solver.linear.dense_eigen`, shift and invert, then QR),
 //! which takes systems of up to `dense_eigen.unknowns_max` unknowns: a
-//! larger circuit's lane fails, never falls back (DECISIONS S8). The
+//! larger circuit's lane fails, never falls back (DECISIONS SS8). The
 //! infinite eigenvalues a singular `C` leaves (the algebraic rows) are
 //! dropped. The batch's spine: its lanes gathered (`schedule`); `G` and `C`
 //! at the operating points (`evaluate`, `stamp_linear`, `assemble`); both

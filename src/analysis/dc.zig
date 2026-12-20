@@ -8,7 +8,7 @@
 //! zero and climbs the continuation ladder on its own, so a point's bytes
 //! equal its run as an operating point alone, and the sweep's points are
 //! solved at once rather than one after another from the point before
-//! (DECISIONS S5). The batch's spine, each stage one region: its points
+//! (DECISIONS SS5). The batch's spine, each stage one region: its points
 //! gathered and its planes made (`schedule`); the operating point's stages
 //! (`evaluate`, `stamp_linear`, `assemble`, `factor`, `solve`, `converge`);
 //! the rows written (`output`).

@@ -9,7 +9,7 @@
 //! (docs/DEVICE_INTERFACE.md section 8 leaves room for them, a family
 //! carrying lanes for card or instance fields), so a device's instance and
 //! card fields are listed with none, and the interface is not changed to
-//! add them (DECISIONS S10).
+//! add them (DECISIONS SS10).
 //! Cites: circuit-sim-by-hand `analyses/05-noise-and-sensitivity-adjoint.md`
 //! section 3 ("Each device supplies df/dp for its own parameters";
 //! hand-coded models often lack it); Nagel 1975 eq. 3.28 (the MNA stamps

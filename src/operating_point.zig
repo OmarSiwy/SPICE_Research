@@ -15,7 +15,7 @@
 //! `analyses/02-dc-sweep-and-transfer-function.md` section 5 (a sweep's
 //! points solved at once as a batch); ngspice `niiter.c` and `cktop.c`
 //! through the `spice-engine` skill, step 3; build brief 4.6 (nodesets
-//! cost O(nodesets)); docs/DECISIONS.md C1 to C8 and S5.
+//! cost O(nodesets)); docs/DECISIONS.md C1 to C8 and SS5.
 //!
 //! Contents:
 //! - `pub const SourceId`: a voltage source of the circuit, by table row.

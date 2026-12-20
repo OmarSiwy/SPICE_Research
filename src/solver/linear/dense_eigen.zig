@@ -14,7 +14,7 @@
 //! eigenvalues recognised and discarded) and section 6 (dense, small
 //! circuits only); Press et al., Numerical Recipes in C, 2nd ed., 11.5
 //! (`balanc`, `elmhes`) and 11.6 (`hqr`, EISPACK's double-shift QR),
-//! ported to zero-based indices; docs/DECISIONS.md S8.
+//! ported to zero-based indices; docs/DECISIONS.md SS8.
 //!
 //! Contents:
 //! - `pub const unknowns_max`: the largest pencil it takes.

@@ -294,7 +294,7 @@ fn writeVerdict(writer: *std.Io.Writer, case: Case, measurement: Measurement, su
     assert(summary.line_count <= probe.region_count);
     switch (case.status) {
         .gap => |missing| {
-            try writer.print("  weakest   not named: known gap, it needs {s}; the regions above are its operating point's | expected {t}\n", .{ missing, case.expected });
+            try writer.print("  weakest   not named: known gap, it needs {s}; the regions above are what runs in its place | expected {t}\n", .{ missing, case.expected });
             try writer.print("  evidence  {s}\n", .{case.evidence});
             return;
         },
@@ -486,7 +486,7 @@ test "a known gap and a failed run name no weakest region" {
     var text: std.Io.Writer.Allocating = .init(testing.allocator);
     defer text.deinit();
     try writeTable(&text.writer, gap, failed, summarize(failed));
-    try testing.expect(std.mem.find(u8, text.written(), "  weakest   not named: known gap, it needs the transient loop; the regions above are its operating point's | expected events\n") != null);
+    try testing.expect(std.mem.find(u8, text.written(), "  weakest   not named: known gap, it needs the transient loop; the regions above are what runs in its place | expected events\n") != null);
     failed.outcome = .{ .queries = 1, .failed = 1, .iterations_max = 2 };
     text.clearRetainingCapacity();
     try writeTable(&text.writer, case_under_test, failed, summarize(failed));

@@ -7,11 +7,11 @@
 //! step's order alone (a zero-free diagonal under minimum degree) loses a
 //! row to `pivrel` on circuits whose `G` pivots off it, and then every
 //! frequency takes a fresh factor of its own (measured: 101 of 101 on the
-//! `ac_sweep` case, 228 times the host's pair rate; DECISIONS S3). The
+//! `ac_sweep` case, 228 times the host's pair rate; DECISIONS SS3). The
 //! order depends on that operating point's values alone, so a frequency's
 //! bytes still depend on its own point and frequency only.
 //! Cites: docs/DECISIONS.md K10 (a lane replays on trial when the planes
-//! hold the order's own sequence) and S3.
+//! hold the order's own sequence) and SS3.
 //!
 //! Contents:
 //! - `pub const Order = struct`: the pivot order of one operating point.

@@ -20,7 +20,7 @@
 //! Cites: circuit-sim-by-hand `analyses/04-ac-polezero-sparameters.md`
 //! section 1 (R1, R2, R6; `(G + jwC) X = B`, `B` the source's phasor);
 //! ngspice 44 manual 11.3.1 (`.ac`, its three scales); build brief 4.2,
-//! 4.5 and 4.6; docs/DECISIONS.md S1 to S4.
+//! 4.5 and 4.6; docs/DECISIONS.md SS1 to SS4.
 //!
 //! Contents:
 //! - `pub const name`, `pub const requires`, `pub const default_technique`, `pub const forms_lane_batches`, `pub const family`

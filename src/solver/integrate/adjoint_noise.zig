@@ -21,7 +21,7 @@
 //! circuits (the check beside the body) and round 1's `e1_noise_mc.py` on
 //! the shared example's tone trajectory (2.8666 uV), with a noise Monte
 //! Carlo on the same recursion. Not an analysis file yet: the transient
-//! does not fill a trajectory store (DECISIONS S11), so a caller records
+//! does not fill a trajectory store (DECISIONS SS11), so a caller records
 //! the steps and calls `variance`.
 //!
 //! Kill experiment (round 1 `RESEARCH-challengers.md`, A6): a StrongARM

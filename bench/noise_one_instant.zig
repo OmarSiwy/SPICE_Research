@@ -1,9 +1,11 @@
 //! Case: noise at one instant. An 11-stage ring, whose crossing jitter is
-//! noise sampled at one instant of a transient. Known gap: the case needs
-//! A6 adjoint sampled noise; until it lands it runs plain noise at the
-//! operating point the transient starts from, the output of stage 0 from
-//! 1 MHz to 100 GHz at 10 points per decade: one complex factor and one
-//! transposed solve per frequency, the stages A6 repeats per step.
+//! noise sampled at one instant of a transient. Known gap: A6's backward
+//! sweep is built (`adjoint_noise.variance`) but the transient records no
+//! trajectory for it (docs/REQUESTS.md, request 32); until it does the case
+//! runs plain noise at the operating point the transient starts from, the
+//! output of stage 0 from 1 MHz to 100 GHz at 10 points per decade: one
+//! complex factor and one transposed solve per frequency, the stages A6
+//! repeats per step.
 //! Cites: build brief 2.5 (win table, noise at one instant; register item
 //! 3), 4.11; circuit-sim-by-hand `analyses/05-noise-and-sensitivity-adjoint.md`
 //! section 7 (noise costs N_f complex LUs and transposed solves).
@@ -43,7 +45,7 @@ pub const evidence = "brief 2.5 (register item 3): A6 adjoint sampled noise; RES
     "run, then one backward sweep of transposed solves, O(T_s z_LU)";
 
 /// The piece the case waits for.
-pub const status: registry.case.Status = .{ .gap = "A6 adjoint sampled noise (known gap adjoint_sampled_noise); plain noise at the operating point runs in its place" };
+pub const status: registry.case.Status = .{ .gap = "the transient's trajectory for A6 (request 32; A6's backward sweep is built); plain noise at the operating point runs in its place" };
 
 /// The ring, bare.
 pub fn build(gpa: Allocator, at: Size) Allocator.Error!core.circuit.Circuit {
