@@ -24,7 +24,6 @@ const probe = @import("probe");
 const device = @import("device");
 const solver = @import("solver");
 const assembly = @import("assembly");
-const registry = @import("registry");
 const plan = @import("plan");
 const run = @import("run");
 const sched = @import("sched");
@@ -68,9 +67,6 @@ const PointsFixture = struct {
         inductor_current: ?f64,
     },
 };
-
-/// One lane, session row 0, at parameter row 0: how a test drives `op.Batch` alone.
-const one_lane: registry.analysis.Lanes = .{ .rows = &.{.from(0)}, .queries = &.{.{ .analysis = 0, .params = 0 }} };
 
 /// What the spine's symbolic step builds for one circuit, built here to
 /// drive `op.Batch` directly.
@@ -307,7 +303,7 @@ test "where plain Newton converges the ladder never starts, and the point is pla
         const system = &topology.system;
         var batch: op.Batch(technique) = try .init(gpa, context, 1);
         defer batch.deinit(gpa);
-        try batch.prepare(gpa, context, one_lane, &.{.{}});
+        try batch.prepare(gpa, context, &.{.{}});
         batch.stampStepSize(context);
         const n = circuit.unknown_count;
         var iterations: u16 = 0;
@@ -398,7 +394,7 @@ test "nodesets are held until the first solve passes, then released to the point
     const context = topology.context(&circuit, &pool, &ledger);
     var batch: op.Batch(technique) = try .init(gpa, context, 1);
     defer batch.deinit(gpa);
-    try batch.prepare(gpa, context, one_lane, &.{.{ .nodesets = &nodesets }});
+    try batch.prepare(gpa, context, &.{.{ .nodesets = &nodesets }});
     batch.stampStepSize(context);
     var iterations: u32 = 0;
     while (batch.ladder.held[0]) : (iterations += 1) {
@@ -462,7 +458,7 @@ test "holding nodesets writes two entries per nodeset, whatever the circuit's si
         const nodesets = try gpa.alloc(op.Nodeset, count);
         defer gpa.free(nodesets);
         for (nodesets, 0..) |*nodeset, index| nodeset.* = .{ .node = .from(first_output + index), .volts = 0.5 };
-        try batch.prepare(gpa, context, one_lane, &.{.{ .nodesets = nodesets }});
+        try batch.prepare(gpa, context, &.{.{ .nodesets = nodesets }});
         batch.stampStepSize(context);
         const n = circuit.unknown_count;
         assembly.linearize(.iteration, &circuit, topology.layout, &batch.stage, batch.x, &pool, .w1, context.site);

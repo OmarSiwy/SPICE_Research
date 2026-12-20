@@ -19,7 +19,6 @@ const probe = @import("probe");
 const device = @import("device");
 const solver = @import("solver");
 const assembly = @import("assembly");
-const registry = @import("registry");
 const plan = @import("plan");
 const run = @import("run");
 const op = @import("analyses").Module(.op);
@@ -56,9 +55,6 @@ const PlanesFixture = struct {
 
 /// A host with no card: every plan runs on the CPU.
 const machine: plan.machine.Machine = .{ .host = .{ .name = "test host" } };
-
-/// One lane, session row 0, at parameter row 0: how a test drives `op.Batch` alone.
-const one_lane: registry.analysis.Lanes = .{ .rows = &.{.from(0)}, .queries = &.{.{ .analysis = 0, .params = 0 }} };
 
 /// SPICE's defaults, and a tight set whose bound sees an error of a few nanovolts.
 const tight: core.Accuracy = .{ .reltol = 1e-9, .vntol = 1e-12, .abstol = 1e-15 };
@@ -181,7 +177,7 @@ fn solveStepping(gpa: Allocator, accuracy: core.Accuracy, check: anytype) !void 
     const context = topology.context(&circuit, accuracy, &pool);
     var batch: op.Batch(technique) = try .init(gpa, context, 1);
     defer batch.deinit(gpa);
-    try batch.prepare(gpa, context, one_lane, &.{.{}});
+    try batch.prepare(gpa, context, &.{.{}});
     batch.stampStepSize(context);
     while (batch.state.running()) {
         try batch.iterate(gpa, context);

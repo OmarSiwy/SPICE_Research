@@ -16,6 +16,7 @@
 //! - `pub const sparse_lu`: Gilbert-Peierls sparse LU with frozen-pattern replay, the reference.
 //! - `pub const dense_lu`: dense LU with partial pivoting, the pinned stand-in for tiny systems.
 //! - `pub const direct`: the two behind one closed enum, as a lane batch calls them.
+//! - `pub const dense_eigen`: the finite eigenvalues of a small dense pencil, for pole-zero.
 //! - `pub const nested_dissection`, `pub const torn_krylov`: registered items 1 and 5, known gaps.
 
 /// `y = A x` per lane.
@@ -30,6 +31,8 @@ pub const sparse_lu = @import("sparse_lu/root.zig");
 pub const dense_lu = @import("dense_lu.zig");
 /// The direct members behind one closed enum.
 pub const direct = @import("direct.zig");
+/// The finite eigenvalues of a small dense pencil.
+pub const dense_eigen = @import("dense_eigen.zig");
 /// Nested-dissection ordering: a known gap.
 pub const nested_dissection = @import("nested_dissection.zig");
 /// N2, the torn-Krylov solver: a known gap.
@@ -42,6 +45,7 @@ test {
     _ = sparse_lu;
     _ = dense_lu;
     _ = direct;
+    _ = dense_eigen;
     _ = nested_dissection;
     _ = torn_krylov;
 }

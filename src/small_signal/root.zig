@@ -13,6 +13,8 @@
 //! - `pub const Linearized`: `G` and `C` at a lane batch of operating points (`linearized.zig`).
 //! - `pub const admittance`: `G + jwC` of frequency lanes (`admittance.zig`).
 //! - `pub const Sweep`, `pub const Scale`: frequency sweeps (`sweep.zig`).
+//! - `pub const noise_sources`: the circuit's noise sources and their densities (`noise_sources.zig`).
+//! - `pub const parameters`: the circuit's parameters and the derivatives the core has of them (`parameters.zig`).
 
 /// `G` and `C` at a lane batch of operating points.
 pub const Linearized = @import("linearized.zig").Linearized;
@@ -22,6 +24,10 @@ pub const admittance = @import("admittance.zig");
 pub const Sweep = @import("sweep.zig").Sweep;
 /// How a sweep spreads its points.
 pub const Scale = @import("sweep.zig").Scale;
+/// The circuit's noise sources.
+pub const noise_sources = @import("noise_sources.zig");
+/// The circuit's parameters and their derivatives.
+pub const parameters = @import("parameters.zig");
 
 // ---- tests ----
 
@@ -29,4 +35,6 @@ test {
     _ = @import("linearized.zig");
     _ = admittance;
     _ = @import("sweep.zig");
+    _ = noise_sources;
+    _ = parameters;
 }

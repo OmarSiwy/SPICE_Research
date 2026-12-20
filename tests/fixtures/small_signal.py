@@ -15,7 +15,8 @@ cited with its line of the script:
 - the AC table: `np.linalg.solve(Gm + 1j*w*Cmx, bin_)` (s04_ac.py line 17);
 - the gain peak: the scan of the closed form at 1 Hz from 5 to 25 kHz (line 20);
 - S21 and S22 from `ypar` with Z0 = 50 (lines 34 to 36);
-- the noise table and its direct-method check (lines 38 to 54);
+- the noise table and its direct-method check, one forward solve per
+  source (lines 38 to 54);
 - the DC sensitivities, adjoint and finite difference (lines 58 to 66);
 - the DC sweep as `analyses/02` section 1 walks it, `dcop(vin, x0=neighbour)`
   stepping outward from the known point u = 1 (the warm start of
@@ -106,7 +107,14 @@ def main() -> int:
         ]
         total = sum(density * gain for _, density, gain in sources)
         H = np.linalg.solve(Yf, s.bin_)[2]
-        out.write(f"        .{{ .hertz = {float(hertz)!r}, .total = {float(total)!r}, .gain = {float(abs(H))!r},\n")
+        direct = 0
+        for r, density in [(0, 4 * kB * T / p["RD"] + 4 * kB * T * p["gamma"] * gm), (1, 4 * kB * T / p["RE"] + 2 * qe * b["ic"]), (2, 4 * kB * T / p["RL"]), (3, 4 * kB * T * p["Rs"])]:
+            ee = np.zeros(4)
+            ee[r] = 1
+            direct += abs(np.linalg.solve(Yf, ee)[2]) ** 2 * density
+        ee = np.array([-1, 1, 0, 0.0])
+        direct += abs(np.linalg.solve(Yf, ee)[2]) ** 2 * 2 * qe * b["ib"]
+        out.write(f"        .{{ .hertz = {float(hertz)!r}, .total = {float(total)!r}, .direct_total = {float(direct)!r}, .gain = {float(abs(H))!r},\n")
         out.write(f"            .adjoint_re = .{{{numbers(y.real)}}}, .adjoint_im = .{{{numbers(y.imag)}}},\n")
         out.write("            .sources = .{\n")
         for label, density, gain in sources:
