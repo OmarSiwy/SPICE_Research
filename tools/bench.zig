@@ -3,7 +3,9 @@
 //! table per case on standard error, for a person. `-Dcase=<name>` runs one
 //! case. `build.zig` builds this program from the graph's bench instance,
 //! always `ReleaseFast` with the probe in; the comptime block below fails
-//! the build of any other wiring.
+//! the build of any other wiring. A runnable case with a lane that does not
+//! complete fails the run with `error.IncompleteCase`, after every case has
+//! written its report; a known-gap case may fail its lanes.
 //! Cites: build brief 4.11 ("One command"); docs/BENCH.md.
 //!
 //! Contents:
@@ -27,7 +29,8 @@ comptime {
 }
 
 /// Runs every case, or the one `-Dcase` names, and writes the TSV and the table.
-/// Errors: `UnknownCase` when `-Dcase` names no case; the spine's and the writers'.
+/// Errors: `UnknownCase` when `-Dcase` names no case; `IncompleteCase` when a
+/// runnable case has a lane that did not complete; the spine's and the writers'.
 pub fn main(init: std.process.Init) !void {
     const gpa = init.gpa;
     const io = init.io;
@@ -57,17 +60,23 @@ pub fn main(init: std.process.Init) !void {
     try bottleneck.report.writeTsvHeader(tsv);
     const writers: Writers = .{ .tsv = tsv, .table = table };
     const pools: bottleneck.Pools = .{ .single = &single, .all = &all };
+    var incomplete: u32 = 0;
     inline for (comptime std.enums.values(cases.Tag)) |tag| {
         const name = cases.entries[@backingInt(tag)].name;
         const wanted = if (options.case) |only| std.mem.eql(u8, only, name) else true;
-        if (wanted) try runCase(tag, gpa, io, pools, writers);
+        if (wanted and !try runCase(tag, gpa, io, pools, writers)) {
+            std.debug.print("bench: case '{s}' is runnable and a lane did not complete\n", .{name});
+            incomplete += 1;
+        }
     }
+    if (incomplete > 0) return error.IncompleteCase;
 }
 
 // ---- private ----
 
 /// Measures the case behind `tag` and writes its TSV rows and its table.
-fn runCase(comptime tag: cases.Tag, gpa: std.mem.Allocator, io: std.Io, pools: bottleneck.Pools, writers: Writers) !void {
+/// Returns false when the case is runnable and a lane did not complete.
+fn runCase(comptime tag: cases.Tag, gpa: std.mem.Allocator, io: std.Io, pools: bottleneck.Pools, writers: Writers) !bool {
     const entry = cases.entries[@backingInt(tag)];
     const measurement = try bottleneck.measure(cases.Module(tag), gpa, io, pools, &bottleneck.machine);
     const summary = bottleneck.report.summarize(measurement);
@@ -83,6 +92,7 @@ fn runCase(comptime tag: cases.Tag, gpa: std.mem.Allocator, io: std.Io, pools: b
     try writers.tsv.flush();
     try bottleneck.report.writeTable(writers.table, case, measurement, summary);
     try writers.table.flush();
+    return entry.status != .runnable or measurement.outcome.failed == 0;
 }
 
 /// Whether a case is named `wanted`.

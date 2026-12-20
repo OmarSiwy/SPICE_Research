@@ -27,19 +27,6 @@ const bottleneck = @import("bottleneck");
 /// hundreds of millions of pairs per factor; `tran_postlayout_thin`: a
 /// 73k-unknown factor at every Newton iteration of every step);
 /// `zig build bench` runs them.
-const small = [_]cases.Tag{
-    .ensemble_op,
-    .mixed_signal_counter,
-    .noise_one_instant,
-    .periodic_steady_state,
-    .postlayout_thin_dc,
-    .prelayout_single_small,
-    .prelayout_sweep,
-    .tran_prelayout_single,
-    .tran_prelayout_sweep,
-    .two_time_scales,
-};
-
 // ---- private ----
 
 /// Whether `image` holds the name `ledger.Recorded`, which the compiler
@@ -73,11 +60,12 @@ fn runCase(comptime Case: type, gpa: Allocator, pool: *exec.Pool) !struct { coun
     return .{ .counts = counts, .statuses = report.statuses, .iterations = report.iterations, .arena = arena };
 }
 
-test "calls and items are identical for 1 and N workers and across repeats; with the probe out, all zero" {
-    // Oracle: the first run of each case on a pool of one worker. With the probe in,
-    // every later run (two repeats each on 1, 2 and 3 workers) must give the same
-    // calls and items in every region; with it out, the ledger holds no bytes and
-    // every count is zero. Time is never compared.
+test "calls and items are identical for 1 and N workers; with the probe out, all zero" {
+    // Oracle: the run of each case on a pool of one worker. With the probe in, a
+    // second run on 3 workers must give the same calls and items in every region
+    // (the bench runner checks repeats on every case it times, BENCH section 6);
+    // with it out, the ledger holds no bytes and every count is zero, which one run
+    // shows. Time is never compared.
     const gpa = testing.allocator;
     inline for (.{ cases.Tag.prelayout_sweep, cases.Tag.mixed_signal_counter, cases.Tag.ensemble_op, cases.Tag.tran_prelayout_sweep }) |tag| {
         const Case = cases.Module(tag);
@@ -86,35 +74,17 @@ test "calls and items are identical for 1 and N workers and across repeats; with
         var reference = try runCase(Case, gpa, &single);
         defer reference.arena.deinit();
         const zero: bottleneck.Counts = .{};
-        if (probe.enabled) {
-            try testing.expect(reference.counts.calls[@backingInt(probe.Region.factor)] >= 1);
-        } else {
+        if (!probe.enabled) {
             try testing.expectEqualDeep(zero, reference.counts);
+            continue;
         }
-        for ([_]u32{ 1, 2, 3 }) |workers| {
-            var pool: exec.Pool = try .init(gpa, testing.io, workers);
-            defer pool.deinit(gpa);
-            for (0..2) |_| {
-                var again = try runCase(Case, gpa, &pool);
-                defer again.arena.deinit();
-                try testing.expectEqualDeep(reference.counts, again.counts);
-                try testing.expectEqualSlices(u16, reference.iterations, again.iterations);
-            }
-        }
-    }
-}
-
-test "the cases the bench runs complete, at the sizes it runs them" {
-    // Oracle: each lane's own status from the spine (an operating point, or a
-    // transient that reached its end); the list of cases is `small` above,
-    // compared by name with the registry so a renamed case fails here.
-    const gpa = testing.allocator;
-    var pool: exec.Pool = try .init(gpa, testing.io, 2);
-    defer pool.deinit(gpa);
-    inline for (small) |tag| {
-        var outcome = try runCase(cases.Module(tag), gpa, &pool);
-        defer outcome.arena.deinit();
-        for (outcome.statuses) |status| try testing.expectEqual(sched.Status.complete, status);
+        try testing.expect(reference.counts.calls[@backingInt(probe.Region.factor)] >= 1);
+        var pool: exec.Pool = try .init(gpa, testing.io, 3);
+        defer pool.deinit(gpa);
+        var again = try runCase(Case, gpa, &pool);
+        defer again.arena.deinit();
+        try testing.expectEqualDeep(reference.counts, again.counts);
+        try testing.expectEqualSlices(u16, reference.iterations, again.iterations);
     }
 }
 
