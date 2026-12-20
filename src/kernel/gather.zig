@@ -40,6 +40,12 @@ pub fn run(pool: *exec.Pool, plane: []const f64, lane_count: u32, entries: []con
             const first = @as(usize, index) * exec.chunk_len;
             const end = @min(shared.entries.len, first + exec.chunk_len);
             assert(first < end);
+            // One lane is a plain load and store; a `@memcpy` of a run-time
+            // length is a call into `memcpy` per entry.
+            if (lanes == 1) {
+                for (shared.entries[first..end], shared.column[first..end]) |source, *value| value.* = shared.plane[laneIndex(source, 0, 1)];
+                return;
+            }
             for (shared.entries[first..end], first..) |source, instance| {
                 @memcpy(
                     shared.column[laneIndex(instance, 0, lanes)..][0..lanes],
