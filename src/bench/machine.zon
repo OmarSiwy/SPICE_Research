@@ -1,17 +1,66 @@
-// The bench's machine file. No calibration tool has run on any machine yet
-// (docs/ARCHITECTURE.md section 12), so the bench prices against the one
-// measured host rate the build brief gives: ESpice's host LU on the
-// reference laptop, 0.4 to 0.8 ns per multiply-add (brief 2.2), taking the
-// faster end. A region's distance from this ceiling is its distance from
-// that laptop's measured LU, not from this machine's peak. No model rows
-// (none of the five models was ever timed) and no card: every plan runs on
-// the host, and evaluate has no machine rate.
+// The bench's machine file: the host the bench runs on, measured there
+// (research/bottlenecks/REPORT.md, "The machine file"; raw logs under
+// research/bottlenecks/logs). A region's distance is then its distance from
+// this host's own measured rate for its kernel, not from another machine's.
+// The reference laptop's host LU rate of the build brief (0.4 ns per pair,
+// brief 2.2) is 1.6 times faster than this host's measured replay.
+//
+// Rows the schema has no field for yet, measured here, for the schema's next
+// step (one rate per region's kernel, in the region's own item):
+//   assemble      0.66 ns per slot-lane, 64 lanes at width 4, one worker
+//                 (tran_prelayout_sweep); 2.4 to 3.2 ns at one lane
+//   solve         2.0 ns per nnz(L+U) entry (postlayout_thick_dc), 3.7 ns
+//                 on the thin ring; the region's item (right-hand sides)
+//                 cannot carry a rate across sizes
+//   symbolic      45 to 53 ns per nnz(L+U) entry (thick and thin post-layout),
+//                 about 1,300 instructions per slot on the 10k ring, two
+//                 thirds of them the technique's patterns and pull maps
+//   pool          one run that wakes a sleeping second worker: 20 to 24 us
+//                 when its core is idle, 1.2 us when the core is busy
+//   memory, one thread: copy 54 GB/s inside L2 (1 MiB arrays), 24 to 26 GB/s
+//                 at 4 to 16 MiB, 11.5 to 15 GB/s from DRAM; a dependent load
+//                 1.4 ns (L1), 3.4 to 4.5 ns (L2), 13 ns (4 MiB), 150 to 165 ns
+//                 (DRAM)
 .{
     .host = .{
-        .name = "the reference laptop's host LU rate (brief 2.2); no calibration run",
+        .name = "Intel Xeon @ 2.30 GHz (Sapphire Rapids class, AVX-512), 2 vCPUs, measured 2026-12-20 beside another builder",
+        .cores = .{ .value = 2, .evidence = .measured },
+        .sockets = .{ .value = 1, .evidence = .measured },
+        // One thread, 256 MiB arrays, the faster of copy and triad (research/bottlenecks/stream).
+        .stream_gigabytes_per_second = .{ .value = 14.8, .evidence = .measured },
         .factor = .{
-            // "Host LU runs 0.4-0.8 ns per multiply-add".
-            .nanoseconds_per_pair = .{ .value = 0.4, .evidence = .espice_measured },
+            // The column walk of one lane, one thread, on the thick SRAM array's
+            // 147M pairs (depth's BENCH 15.3: 0.662; supernode runs 0.434). The
+            // 32 to 316 meshes of BENCH 8 ran 0.74 to 0.89.
+            .nanoseconds_per_pair = .{ .value = 0.66, .evidence = .measured },
+            // Width 4 against 1: 3.8x on the 64-lane transient sweep; width 8 adds
+            // nothing there and 1.2 to 1.3x on 101 and 1,024 lanes (logs/width_*).
+            .width = .{ .value = .w4, .evidence = .measured },
+        },
+        .models = .{
+            // One evaluation pass on one core: limit, linearize and the shift per
+            // element, the library's blocked writes (research/bottlenecks/eval, BSIM4
+            // n card, median of 3; 0.79 to 0.82 us of it is VerA's evalQ alone).
+            .{
+                .kernel = "bsim4va",
+                .width = .{ .value = .w1, .evidence = .measured },
+                .evaluate = .{
+                    .{ .size = 16, .microseconds = 18.3, .evidence = .measured },
+                    .{ .size = 64, .microseconds = 65.6, .evidence = .measured },
+                    .{ .size = 512, .microseconds = 523.3, .evidence = .measured },
+                    .{ .size = 4096, .microseconds = 4518.4, .evidence = .measured },
+                },
+            },
+            // PSP103 n card (tests/cards), linearize per element (no limit).
+            .{
+                .kernel = "psp103",
+                .width = .{ .value = .w1, .evidence = .measured },
+                .evaluate = .{
+                    .{ .size = 64, .microseconds = 89.0, .evidence = .measured },
+                    .{ .size = 512, .microseconds = 731.1, .evidence = .measured },
+                    .{ .size = 4096, .microseconds = 6476.0, .evidence = .measured },
+                },
+            },
         },
     },
 }
