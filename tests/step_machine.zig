@@ -231,3 +231,51 @@ test "B5 against the incumbent at matched accuracy on round 2's pulse trains" {
         }
     }
 }
+
+test "events located on the dense output match a tight reference's crossings, each an accepted time" {
+    // Oracle: the crossings of v(out) through the level midway between its operating
+    // points at 0.9 V and 1.1 V in, found by the incumbent at reltol 1e-7 (round 2's
+    // event deck, `x5_step_machine.py`). At reltol 1e-3 each integrator must find the
+    // same number of events, each within 1 us (the edge) of the reference's, and every
+    // event time must be one of the run's accepted times bit for bit: an event is a
+    // step cut on its dense output, or a retry landed on it, never a time in between.
+    const gpa = testing.allocator;
+    var pool: exec.Pool = try .init(gpa, testing.io, 1);
+    defer pool.deinit(gpa);
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const period: f64 = 2e-3;
+    var circuit = try pulseTrain(gpa, period);
+    defer circuit.deinit();
+    const out = 4;
+    const levels = levels: {
+        var ledger: probe.Ledger = try .init(gpa, 1, 2);
+        defer ledger.deinit(gpa);
+        const report = try run.run(gpa, arena.allocator(), testing.io, &pool, &ledger, .{
+            .circuit = &circuit,
+            .queries = &.{ .{ .analysis = run.tagOf("op"), .params = 0 }, .{ .analysis = run.tagOf("op"), .params = 1 } },
+            .parameters = .{ .op = &.{ .{ .source = .from(1), .volts = 0.9 }, .{ .source = .from(1), .volts = 1.1 } } },
+            .machine = &machine,
+        });
+        break :levels [2]f64{ report.results[0].data[out], report.results[1].data[out] };
+    };
+    const crossings = [_]tran.Crossing{.{ .node = .from(out), .threshold = (levels[0] + levels[1]) / 2 }};
+    const transient: tran.Params = .{ .end = 4 * period, .print_step = period / 10, .crossings = &crossings };
+    const reference = try runOne(gpa, arena.allocator(), &pool, .{ .circuit = &circuit, .transient = transient, .accuracy = .{ .reltol = 1e-7 }, .integrator = .trapezoid_gear2 });
+    // Edges at every half period from the first rise; the eighth falls at the end.
+    try testing.expectEqual(@as(usize, 7), reference.events.len);
+    for ([_]plan.Integrator{ .trapezoid_gear2, .step_machine }) |integrator| {
+        const ran = try runOne(gpa, arena.allocator(), &pool, .{ .circuit = &circuit, .transient = transient, .accuracy = .{ .reltol = 1e-3 }, .integrator = integrator });
+        try testing.expectEqual(reference.events.len, ran.events.len);
+        try testing.expectEqual(@as(u32, @intCast(ran.events.len)), ran.steps.events);
+        var worst: f64 = 0;
+        for (ran.events, reference.events) |event, want| {
+            worst = @max(worst, @abs(event - want));
+            for (0..ran.result.npoints) |point| {
+                if (time(ran.result, point) == event) break;
+            } else return error.EventNotAnAcceptedTime;
+        }
+        std.debug.print("{s}: {d} events, worst {e} s, steps {any}\n", .{ @tagName(integrator), ran.events.len, worst, ran.steps });
+        try testing.expect(worst < 1e-6);
+    }
+}
