@@ -401,8 +401,28 @@ legal conclusion.
 
 ## 6. Run in this repository
 
-No kill experiment has been run here; build order step 8 is a later step.
-What was computed here: the elimination-game counts behind the nested
+Kill experiments run with the core itself on this host (2 vCPUs, no card),
+plan phase 7 (the `remaining` builder), each against the bench's cases that
+stand in for the decks its line names (round 1's, round 2's and ESpice's
+decks are not in this repository):
+
+| Item | Run on | Verdict | Numbers |
+|---|---|---|---|
+| 6, P1 | the bench's BSIM4 and square-law pre-layout cases (BENCH 19) | dead at exact bits on BSIM4 | 0.06 to 4.7% of BSIM4 evaluations skipped (line: 30%); 79.6% on the square-law transient, whose evaluation costs about 4 ns |
+| 6, P2 | the same | kept, pinned only | duplicates 24.6% (transient chain), 42% (5,000-stage operating point), 9% (sweeps), line 30%; selection and copies 4.8% of an evaluation at 1,000 instances, 17 to 21% at 5,000 or 64 lanes, line 10%; wall 12 to 24% less on single BSIM4 circuits, 8 to 11% more on sweeps |
+| 7, P4 | the bench's cold starts (BENCH 20) | keep; chosen for dear devices | BSIM4: 6.1 to 18.9 times fewer evaluations (line: 3), 2.7 to 9.7 times less wall, largest component one unknown; square law: slower where plain Newton takes 5 iterations |
+| 4, B4 | `ensemble_op`, the BSIM4 sweep, a chain at its switching point (BENCH 21) | keep, pinned | 0% of lanes left the shared factor (line: 10%); level variance ratio 0.21 (line: 0.25); 3.4 and 19.7 times less wall |
+
+Not run here, and why: nested dissection against METIS (decision K14) needs
+a multilevel partitioner this repository does not have; B5's located
+against landed events at matched accuracy needs ESpice's `d2_plain` and
+`d2_twin`; A6's StrongARM latch needs a latch deck with BSIM4 noise and a
+1,000-lane transient-noise run; S4's ring VCO needs S4's body (known gap
+`warped_envelope`); every hook's line needs its hook built, or a card, or
+a deck this repository lacks (section 2). The torn-Krylov solver's time
+test ran earlier (docs/BENCH.md section 16).
+
+What was computed here before: the elimination-game counts behind the nested
 dissection check (`tests/known_gaps/fill_pairs.py`: on 16, 24 and 32 square
 grids a geometric dissection takes 0.51, 0.41 and 0.35 of the natural
 order's multiply-add pairs) and the step bound of the grid-policy check,
