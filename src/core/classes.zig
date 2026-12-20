@@ -78,6 +78,17 @@ pub const Blocks = struct {
     }
 };
 
+/// A discovery index no unknown has yet.
+const unvisited: u32 = std.math.maxInt(u32);
+/// The label of a component that is a block but has no number yet.
+const pending: u32 = std.math.maxInt(u32) - 1;
+
+comptime {
+    // A block number is below the unknown count, which is at most `index_max`.
+    assert(pending > @import("handles.zig").index_max - 1);
+    assert(pending != Blocks.outside);
+}
+
 /// The mesh blocks of `circuit`: the components of its linear network that
 /// hold a supply and at least `unknowns_min` unknowns, numbered in the
 /// order of their lowest unknown. Caller owns the result and must `deinit`
@@ -215,17 +226,6 @@ pub fn stronglyConnected(gpa: Allocator, pattern: Pattern) Allocator.Error!Block
 }
 
 // ---- private ----
-
-/// A discovery index no unknown has yet.
-const unvisited: u32 = std.math.maxInt(u32);
-/// The label of a component that is a block but has no number yet.
-const pending: u32 = std.math.maxInt(u32) - 1;
-
-comptime {
-    // A block number is below the unknown count, which is at most `index_max`.
-    assert(pending > @import("handles.zig").index_max - 1);
-    assert(pending != Blocks.outside);
-}
 
 /// The root of `unknown`'s set, halving the path on the way.
 fn find(parent: []u32, unknown: u32) u32 {
