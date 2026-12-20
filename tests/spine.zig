@@ -1,9 +1,9 @@
 //! Suite: the spine around the slice. Lanes of a sweep against each run
 //! alone, one worker against several, the result through the output layer
 //! and back, the plan the slice runs under, the technique's declarations
-//! against the collection's matrix. The slice's known gaps (the planner's
-//! own linear solver, the continuation ladder) are rows of
-//! `tests/known_gaps.zig`.
+//! against the collection's matrix. The continuation ladder has a suite of
+//! its own, `tests/continuation.zig`; the registered items' known gaps are
+//! rows of `tests/known_gaps.zig`.
 //! Cites: build brief 4.5, 4.8 to 4.10 and build order step 5;
 //! circuit-sim-by-hand `README.md` (the analysis-by-formulation matrix) and
 //! `analyses/*.md` (each analysis's requirement box); RFC 4180 section 2;

@@ -97,8 +97,6 @@ test fails when it differs, and prints the block to paste.
 <!-- known gaps: generated from the table in tests/known_gaps.zig; edit it there -->
 | Marker | Registered item (brief 2.5) | Body | To adapt | Fails with |
 |---|---|---|---|---|
-| `continuation_ladder` | the incumbent's | `src/analysis/op.zig` | ESpice `main` `src/solver/converger.zig` (9578555); ngspice `cktop.c` | `LaneFailed` |
-| `deep_chain_cold_start` | the incumbent's | `src/analysis/op.zig` (the continuation ladder) or `src/device/models/sql.zig` (MOS limiting) | ngspice `devsup.c` (`DEVfetlim`, `DEVlimvds`), `cktop.c`; ESpice `main` `src/solver/converger.zig` (9578555) | `LaneFailed` |
 | `ngspice_grid_policy` | the incumbent's | `src/solver/integrate/policy.zig` | ESpice `development` `src/analysis/tran/integrator.zig`, `stepBound` (a5364cd); ngspice `cktterr.c`, `dctran.c` | `NotBuilt` |
 | `nested_dissection` | 1, `nested_dissection` | `src/solver/linear/nested_dissection.zig` | ESpice `development` `src/solver/nd.zig` (a5364cd) | `NotBuilt` |
 | `step_machine` | 2, `step_machine` | `src/solver/integrate/step_machine.zig` | ESpice `development` `src/analysis/tran/trbdf2.zig` (a5364cd); round 2 `x5_step_machine.py` | `NotBuilt` |

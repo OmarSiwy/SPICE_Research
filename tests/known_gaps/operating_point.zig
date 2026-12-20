@@ -1,6 +1,5 @@
-//! Known-gap checks around the operating point: the planner's own linear
-//! solver through the spine, the continuation ladder, P4 (registered item
-//! 7) and P1 with P2 (registered item 6). Each check is the test that will
+//! Known-gap checks around the operating point: P4 (registered item 7) and
+//! P1 with P2 (registered item 6). Each check is the test that will
 //! hold once its body lands, against the collection's operating point or
 //! the full evaluation; while a body is missing the check fails with the
 //! error its row of the gap table names.
@@ -8,10 +7,8 @@
 //! `00-shared-example.md` sections 1 and 4 (through `fixtures/operating_points.zon`).
 //!
 //! Contents:
-//! - `pub fn continuationLadder(gpa: Allocator) anyerror!void`
 //! - `pub fn waveOrderStart(gpa: Allocator) anyerror!void`
 //! - `pub fn bitEqualBypass(gpa: Allocator) anyerror!void`
-//! - `pub fn deepChainColdStart(gpa: Allocator) anyerror!void`
 
 const std = @import("std");
 const testing = std.testing;
@@ -23,14 +20,9 @@ const device = @import("device");
 const solver = @import("solver");
 const assembly = @import("assembly");
 const registry = @import("registry");
-const plan = @import("plan");
-const run = @import("run");
 const op = @import("analyses").Module(.op);
 const technique = @import("techniques").Module(.charge_flux_mna);
-const cases = @import("cases");
-const bottleneck = @import("bottleneck");
 const shared_example = @import("../shared_example.zig");
-const Circuit = core.circuit.Circuit;
 
 /// The collection's operating points, from `fixtures/generate.py`.
 const fixture: Fixture = @import("../fixtures/operating_points.zon");
@@ -45,20 +37,8 @@ const Fixture = struct {
     },
 };
 
-/// A host with no card.
-const machine: plan.machine.Machine = .{ .host = .{ .name = "test host" } };
-
 /// One lane, session row 0, at parameter row 0: how a test drives `op.Batch` alone.
 const one_lane: registry.analysis.Lanes = .{ .rows = &.{.from(0)}, .queries = &.{.{ .analysis = 0, .params = 0 }} };
-
-/// Oracle: the collection's operating point of the shared example, within
-/// the acceptance test's own bound, with `itl1` at 4, which plain Newton
-/// from zero cannot meet (it takes 8 to 11); the plan's initialiser,
-/// continuation (gmin then source stepping, ngspice `cktop.c`), must climb
-/// from there with `itl2` per rung.
-pub fn continuationLadder(gpa: Allocator) anyerror!void {
-    try expectReferencePoint(gpa, .{ .itl1 = 4 }, .{});
-}
 
 /// Oracle: P4's start, followed by ordinary Newton under the unchanged
 /// acceptance test, must converge to the collection's operating point.
@@ -88,13 +68,11 @@ pub fn waveOrderStart(gpa: Allocator) anyerror!void {
     };
     var batch: op.Batch(technique) = try .init(gpa, context, 1);
     defer batch.deinit(gpa);
-    batch.prepare(context, one_lane, &.{.{}});
+    try batch.prepare(gpa, context, one_lane, &.{.{}});
     batch.stampStepSize(context);
     // One lane: the plane is the unknowns, then ground.
     try solver.nonlinear.wave_order.start(gpa, &circuit, batch.x[0..circuit.unknown_count]);
-    const options: solver.nonlinear.newton.Options = .of(accuracy, accuracy.itl1);
-    var iteration: u16 = 0;
-    while (batch.state.running()) : (iteration += 1) try batch.iterate(gpa, context, iteration, options);
+    while (batch.state.running()) try batch.iterate(gpa, context);
     if (batch.state.verdicts[0] != .converged) return error.LaneFailed;
     const expected = fixture.variants[0];
     if (expected.variant != .reference) return error.FixtureOrder;
@@ -129,58 +107,5 @@ pub fn bitEqualBypass(gpa: Allocator) anyerror!void {
         const own = device.contract.residual(D, F, state, model, .{ .k = k });
         const read = device.contract.residual(D, F, states[chosen], model, .{ .k = k });
         for (own.f, read.f) |a, b| if (@as(u64, @bitCast(a)) != @as(u64, @bitCast(b))) return error.NotBitEqual;
-    }
-}
-
-/// Oracle: the spine's own acceptance test. The bench's 200-stage
-/// resistor-load chain (`bench/cold_op_deep_chain.zig`) must reach, from
-/// zero, a point the unchanged row test accepts. Today Newton's second
-/// iterate puts every stage in saturation; sparse LU factors that
-/// Jacobian, but its step, on a condition near 15^200, takes the next
-/// iterate's devices to infinite values (dense LU's pivots fell as 15^-k a
-/// step earlier; docs/DECISIONS.md B1, request 15); MOS limiting or the
-/// continuation ladder would carry it.
-pub fn deepChainColdStart(gpa: Allocator) anyerror!void {
-    const Case = cases.Module(.cold_op_deep_chain);
-    var circuit = try Case.build(gpa, Case.size);
-    defer circuit.deinit();
-    var arena: std.heap.ArenaAllocator = .init(gpa);
-    defer arena.deinit();
-    const session = try bottleneck.session(Case, arena.allocator(), &circuit, &bottleneck.machine);
-    var pool: exec.Pool = try .init(gpa, testing.io, 1);
-    defer pool.deinit(gpa);
-    var ledger: probe.Ledger = try .init(gpa, 1, @intCast(session.queries.len));
-    defer ledger.deinit(gpa);
-    const report = try run.run(gpa, arena.allocator(), testing.io, &pool, &ledger, session);
-    for (report.statuses) |status| if (status != .complete) return error.LaneFailed;
-}
-
-// ---- private ----
-
-/// Runs the shared example's operating point through the spine and checks
-/// it against the collection's, within `reltol |v| + vntol` per node.
-fn expectReferencePoint(gpa: Allocator, accuracy: core.Accuracy, overrides: plan.Overrides) !void {
-    var circuit = try shared_example.build(gpa, .reference);
-    defer circuit.deinit();
-    var pool: exec.Pool = try .init(gpa, testing.io, 1);
-    defer pool.deinit(gpa);
-    var arena: std.heap.ArenaAllocator = .init(gpa);
-    defer arena.deinit();
-    var ledger: probe.Ledger = try .init(gpa, 1, 1);
-    defer ledger.deinit(gpa);
-    const report = try run.run(gpa, arena.allocator(), testing.io, &pool, &ledger, .{
-        .circuit = &circuit,
-        .queries = &.{.{ .analysis = run.tagOf("op"), .params = 0 }},
-        .parameters = .{ .op = &.{.{}} },
-        .accuracy = accuracy,
-        .machine = &machine,
-        .overrides = overrides,
-    });
-    if (report.statuses[0] != .complete) return error.LaneFailed;
-    const expected = fixture.variants[0];
-    if (expected.variant != .reference) return error.FixtureOrder;
-    for (expected.nodes, 0..) |node, unknown| {
-        const volts = report.results[0].data[unknown];
-        if (@abs(volts - node.volts) > accuracy.reltol * @abs(node.volts) + accuracy.vntol) return error.PointMoved;
     }
 }
