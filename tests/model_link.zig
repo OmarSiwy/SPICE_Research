@@ -29,6 +29,8 @@ const copy = abi.externs("inline_", options.model);
 /// Elements per chunk in the entry comparisons.
 const element_count = 64;
 
+// ---- private ----
+
 /// The card the entries are compared at: VerA's defaults, then a 1 um
 /// square channel where the model has `w` and `l`, prepared. Caller frees it.
 fn defaultCard(gpa: Allocator, entries: abi.Entries) ![]f64 {
