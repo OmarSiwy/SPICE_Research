@@ -42,6 +42,7 @@ const core = @import("core");
 const probe = @import("probe");
 const exec = @import("exec");
 const solver = @import("solver");
+const device = @import("device");
 const assembly = @import("assembly");
 const techniques = @import("techniques");
 const registry = @import("registry");
@@ -174,6 +175,13 @@ pub fn run(
         assert(row.period > 0);
         if (row.oscillator) |phase| assert(phase.entry.index() < n);
         if (row.start == .initial) assert(row.start.initial.len == n);
+    }
+    // Device state is held at its committed value through the period: a
+    // digital primitive, whose bits move along it, is refused, never run on
+    // stale bits (known gap `periodic_digital_state`, DECISIONS P9).
+    if (holdsDigitalState(context.circuit)) {
+        for (lanes.rows) |row| outcome.converged[row.index()] = false;
+        return;
     }
     switch (context.steady) {
         .shooting => try shoot(T, gpa, context, lanes, table, outcome),
@@ -385,6 +393,16 @@ fn warmUp(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry
             for (0..n) |unknown| starts[laneIndex(unknown, lane, count)] = flow.point(pick)[laneIndex(unknown, lane, count)];
         }
     }
+}
+
+/// Whether `circuit` holds a hand-written model that declares `State`: the
+/// digital primitives, whose bits a period moves.
+fn holdsDigitalState(circuit: *const Circuit) bool {
+    for (circuit.batches) |batch| {
+        const kind = device.kindOf(batch);
+        if (device.handWrittenOf(kind) != null and device.layoutOf(kind).state_count > 0) return true;
+    }
+    return false;
 }
 
 /// Lane `lane`'s first guess of `unknown`: its operating point's or its given value.
