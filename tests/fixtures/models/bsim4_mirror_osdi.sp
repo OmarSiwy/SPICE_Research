@@ -4,7 +4,7 @@ v0 vdd 0 1.2
 r0 vdd ref 20000.0
 r1 vdd copy 10000.0
 n0 ref ref 0 0 bsim4_nch w=4e-07 l=1e-07 ad=1e-13 as=1e-13 pd=1.3e-06 ps=1.3e-06
-n1 copy ref 0 0 bsim4_nch w=4e-07 l=1e-07 ad=1e-13 as=1e-13 pd=1.3e-06 ps=1.3e-06
+n1 copy ref 0 0 bsim4_nch w=4e-07 l=1e-07 ad=1e-13 as=1e-13 pd=1.3e-06 ps=1.3e-06 m=1
 .options reltol=1e-10 vntol=1e-13 abstol=1e-16
 .control
 pre_osdi bsim4va.osdi

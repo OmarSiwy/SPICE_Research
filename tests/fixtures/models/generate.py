@@ -9,9 +9,10 @@ Two oracles, each a run of ngspice 45.2:
   mapping, the stamps and the solver differ. ngspice solves to reltol 1e-10 and
   vntol 1e-13, so the tolerance is 1e-8 relative plus 1e-9 V.
 - `builtin`: ngspice's own BSIM4 (LEVEL=54, Berkeley's C code) on the deck's
-  original `.model` line: an independent implementation of the model. The
-  Verilog-A port differs from it by up to a few millivolts here (measured when
-  the fixtures were written), so the tolerance is 1e-2 relative plus 5 mV.
+  original `.model` line: an independent implementation of the model. On
+  these circuits it agrees with the Verilog-A port through OSDI to 1.2e-15 V
+  (measured when the fixtures were written), so its tolerance is the same
+  as the `osdi` oracle's: what ngspice's own convergence allows.
 
 Cards come from `tests/cards/*.zon` (written by `tools/cards.py`); nothing is
 retyped. Run from the repository root:
@@ -32,7 +33,7 @@ import tempfile
 HERE = "tests/fixtures/models"
 CARDS = "tests/cards"
 OSDI_TOLERANCE = (1e-8, 1e-9)
-BUILTIN_TOLERANCE = (1e-2, 5e-3)
+BUILTIN_TOLERANCE = OSDI_TOLERANCE
 
 
 def card(name):
@@ -66,11 +67,13 @@ def chain(p, n, pg, ng, stages, vin):
     return {"supplies": [("vdd", "0", 1.2), ("in", "0", vin)], "resistors": [], "devices": devices, "nodes": nodes[1:]}
 
 
-def mirror(n, geometry):
+def mirror(n, geometry, copies=1):
+    """A current mirror; with `copies` above one the output device is that
+    many in parallel through its `$mfactor` (ngspice's `m`)."""
     return {
         "supplies": [("vdd", "0", 1.2)],
         "resistors": [("vdd", "ref", 2e4), ("vdd", "copy", 1e4)],
-        "devices": [(n, ("ref", "ref", "0", "0"), geometry), (n, ("copy", "ref", "0", "0"), geometry)],
+        "devices": [(n, ("ref", "ref", "0", "0"), geometry), (n, ("copy", "ref", "0", "0"), geometry, copies)],
         "nodes": ["ref", "copy"],
     }
 
@@ -98,6 +101,7 @@ CIRCUITS = (
     + [
         ("bsim4_chain", chain("bsim4_pch", "bsim4_nch", BSIM4_P, BSIM4_N, 5, 0.55)),
         ("bsim4_mirror", mirror("bsim4_nch", BSIM4_N)),
+        ("bsim4_mirror_m2", mirror("bsim4_nch", BSIM4_N, 2)),
         ("bsim4_pair", pair("bsim4_nch", BSIM4_N)),
         ("psp103_inverter_060", chain("psp103_p", "psp103_n", PSP_P, PSP_N, 1, 0.6)),
         ("psp103_chain", chain("psp103_p", "psp103_n", PSP_P, PSP_N, 5, 0.55)),
@@ -123,9 +127,10 @@ def deck(name, circuit, oracle, osdi):
     for k, (a, b, ohms) in enumerate(circuit["resistors"]):
         lines.append(f"r{k} {a} {b} {ohms!r}")
     prefix = "m" if oracle == "builtin" else "n"
-    for k, (card_name, terminals, geometry) in enumerate(circuit["devices"]):
+    for k, (card_name, terminals, geometry, *copies) in enumerate(circuit["devices"]):
         sizes = " ".join(f"{n}={v!r}" for n, v in geometry.items())
-        lines.append(f"{prefix}{k} {' '.join(terminals)} {card_name} {sizes}")
+        multiple = f" m={copies[0]}" if copies else ""
+        lines.append(f"{prefix}{k} {' '.join(terminals)} {card_name} {sizes}{multiple}")
     lines.append(".options reltol=1e-10 vntol=1e-13 abstol=1e-16")
     lines.append(".control")
     if oracle == "osdi":
@@ -180,10 +185,11 @@ def zon_circuit(name, oracle, circuit, values, deck_path):
     lines += ["            },", "            .resistors = .{"]
     lines += [f'                .{{ .a = "{a}", .b = "{b}", .ohms = {o!r} }},' for a, b, o in circuit["resistors"]]
     lines += ["            },", "            .devices = .{"]
-    for card_name, terminals, geometry in circuit["devices"]:
+    for card_name, terminals, geometry, *copies in circuit["devices"]:
         terms = ", ".join(f'"{t}"' for t in terminals)
         sizes = ", ".join(f'.{{ .name = "{n}", .value = {v!r} }}' for n, v in geometry.items())
-        lines.append(f'                .{{ .card = "{card_name}", .terminals = .{{ {terms} }}, .geometry = .{{ {sizes} }} }},')
+        mfactor = float(copies[0]) if copies else 1.0
+        lines.append(f'                .{{ .card = "{card_name}", .terminals = .{{ {terms} }}, .geometry = .{{ {sizes} }}, .mfactor = {mfactor!r} }},')
     lines += ["            },", "            .expected = .{"]
     lines += [f'                .{{ .node = "{n}", .volts = {values[n]!r} }},' for n in circuit["nodes"]]
     lines += ["            },", "        },"]

@@ -58,7 +58,7 @@ pub const Example = struct {
     absolute: f64,
     supplies: []const struct { plus: []const u8, minus: []const u8, volts: f64 },
     resistors: []const struct { a: []const u8, b: []const u8, ohms: f64 },
-    devices: []const struct { card: []const u8, terminals: []const []const u8, geometry: []const device.Parameter },
+    devices: []const struct { card: []const u8, terminals: []const []const u8, geometry: []const device.Parameter, mfactor: f64 },
     expected: []const struct { node: []const u8, volts: f64 },
 };
 
@@ -167,7 +167,7 @@ pub fn build(gpa: Allocator, example: Example) !Circuit {
                 const batch = try device.card(&builder, kind, try device.model(kind, card.parameters, part.geometry), 1);
                 var terminals: [4]core.circuit.NodeId = undefined;
                 for (&terminals, part.terminals) |*terminal, name| terminal.* = names.find(&nodes, name);
-                batch.instance(&builder, terminals, .{});
+                batch.instance(&builder, terminals, .{ .mfactor = part.mfactor });
             },
             else => unreachable,
         }

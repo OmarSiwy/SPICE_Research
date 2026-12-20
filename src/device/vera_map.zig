@@ -18,8 +18,10 @@
 //! - Cards: parameters by name into VerA's `Model`, then `derive`,
 //!   `checkShape`, `checkCard`, `checkRange` and `setup` in the library; the
 //!   prepared `Model` travels as `f64` words only the library reads (V3, V16).
-//! - Instances: `mfactor` is the instance field; VerA keeps instance
-//!   geometry on the card, so a geometry is a card of its own (V2).
+//! - Instances: `mfactor` is the instance field, and every row, charge and
+//!   noise density is scaled by it, which VerA leaves to its host (LRM
+//!   6.3.6); VerA keeps instance geometry on the card, so a geometry is a
+//!   card of its own (V2).
 //! - Unknowns: VerA's `U` unchanged and uncollapsed. A branch flow whose
 //!   0 V arm the card drops has no row in VerA; here its row is `x = 0` (V17).
 //! - `SimState`: VerA's DC operating point, `SimState{}`, on every call (V1).
@@ -146,7 +148,6 @@ pub fn card(comptime D: type, parameters: []const Parameter, geometry: []const P
     var model: D.Model = undefined;
     const words: [*]f64 = @ptrCast(&model);
     assert(entries.modelSize() <= @sizeOf(D.Model));
-    assert(@sizeOf(D.Model) == @typeInfo(D.Model).@"struct".field_names.len * @sizeOf(f64));
     entries.initialize(words);
     for ([_][]const Parameter{ parameters, geometry }) |list| for (list) |parameter| {
         try refused(entries.set(words, parameter.name.ptr, parameter.name.len, parameter.value));
@@ -554,20 +555,22 @@ fn Exports(comptime V: type, comptime name: []const u8) type {
                     const model = modelOf(@constCast(words));
                     var instance = instanceOf(fields);
                     const both = V.evalQ(if (full) Full else Plain, x, model, &instance, sim);
+                    // LRM 6.3.6: VerA leaves `$mfactor` to the host, every row and charge times it.
+                    const m = multiplier(instance);
                     var g: usize = T.residual_count;
                     inline for (0..T.row_count) |position| {
                         const row = comptime bits(T.rows)[position];
                         const dropped = droppedFlow(model, row);
-                        out[position] = if (dropped) x[row] else both.res[row].val();
+                        out[position] = m * if (dropped) x[row] else both.res[row].val();
                         if (full) inline for (comptime bits(T.pattern[row])) |column| {
-                            out[g] = if (dropped) @floatFromInt(@intFromBool(column == row)) else partial(model, both.res[row], row, column);
+                            out[g] = m * if (dropped) @as(f64, @floatFromInt(@intFromBool(column == row))) else partial(model, both.res[row], row, column);
                             g += 1;
                         };
                     }
                     inline for (0..T.site_count) |site| {
-                        out[T.row_count + site] = both.q[site].val();
+                        out[T.row_count + site] = m * both.q[site].val();
                         if (full) inline for (comptime bits(T.site_pattern[site])) |column| {
-                            out[g] = if (comptime deriv_reads & (@as(u64, 1) << column) != 0) both.q[site].ddxAt(column) else 0;
+                            out[g] = m * if (comptime deriv_reads & (@as(u64, 1) << column) != 0) both.q[site].ddxAt(column) else 0;
                             g += 1;
                         };
                     }
@@ -577,8 +580,7 @@ fn Exports(comptime V: type, comptime name: []const u8) type {
         }
 
         fn limit(x: *const [n]f64, previous: *const [n]f64, words: [*]const f64, fields: *const [T.field_count]f64, out: *[n]f64) callconv(.c) bool {
-            var instance = instanceOf(fields);
-            const result = V.limit(Bare, modelOf(@constCast(words)), &instance, x.*, previous.*, sim);
+            const result = V.limit(Bare, modelOf(@constCast(words)), &instanceOf(fields), x.*, previous.*, sim);
             out.* = result.x;
             return result.converged;
         }
@@ -605,7 +607,7 @@ fn Exports(comptime V: type, comptime name: []const u8) type {
             inline for (T.generator_list, 0..) |index, k| {
                 const term = terms[index];
                 const white = term.corr_with == null and term.flicker == 0;
-                out[k] = if (white) term.coeff * term.coeff * term.white else std.math.nan(f64);
+                out[k] = if (white) multiplier(instance) * term.coeff * term.coeff * term.white else std.math.nan(f64);
             }
         }
 
@@ -613,6 +615,11 @@ fn Exports(comptime V: type, comptime name: []const u8) type {
 
         fn modelOf(words: [*]f64) *V.Model {
             return @ptrCast(@alignCast(words));
+        }
+
+        /// The instance's `$mfactor`, or one for a device without it.
+        fn multiplier(instance: V.Instance) f64 {
+            return if (@hasField(V.Instance, "mfactor")) instance.mfactor else 1;
         }
 
         /// VerA's instance at the core's instance and state values.
