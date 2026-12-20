@@ -18,7 +18,7 @@
 //! - `pub const Pools = struct`: the two pools a case runs on.
 //! - `pub const Error`: why a case was not measured.
 //! - `pub const pins: plan.Overrides`: the pins every case runs under.
-//! - `pub fn measure(comptime Case: type, gpa: Allocator, io: std.Io, pools: Pools, machine: *const plan.machine.Machine) Error!Measurement`
+//! - `pub fn measure(comptime Case: type, gpa: Allocator, io: std.Io, pools: Pools, machine: *const plan.machine.Machine, overrides: plan.Overrides) Error!Measurement`
 //! - `pub fn session(comptime Case: type, arena: Allocator, circuit: *const Circuit, machine: *const plan.machine.Machine) Allocator.Error!run.Session`
 //! - `pub fn ledgerRows(asked: run.Session) u32`: the rows a ledger of the session needs.
 
@@ -96,21 +96,23 @@ const Run = struct {
     outcome: Outcome,
 };
 
-/// Runs `Case` (a `bench/` file's namespace) once on `pools.single`,
+/// Runs `Case` (a `bench/` file's namespace) under `overrides` (`pins`
+/// unless the bench's caller pins more) once on `pools.single`,
 /// `warm_ups` times and then `repeats` times on `pools.all`, and returns
 /// the counts, the times and the outcome. Scratch comes from `gpa`, which
 /// must be safe to call from the pools' workers, and is freed before
 /// return. Errors: `CountsMoved`, and the spine's (memory, a dependency
 /// cycle). Asserts that the probe is compiled in and that `pools.single`
 /// has one worker.
-pub fn measure(comptime Case: type, gpa: Allocator, io: std.Io, pools: Pools, machine: *const plan.machine.Machine) Error!Measurement {
+pub fn measure(comptime Case: type, gpa: Allocator, io: std.Io, pools: Pools, machine: *const plan.machine.Machine, overrides: plan.Overrides) Error!Measurement {
     assert(probe.enabled);
     assert(pools.single.workerCount() == 1);
     var circuit = try Case.build(gpa, Case.size);
     defer circuit.deinit();
     var arena_state: std.heap.ArenaAllocator = .init(gpa);
     defer arena_state.deinit();
-    const asked = try session(Case, arena_state.allocator(), &circuit, machine);
+    var asked = try session(Case, arena_state.allocator(), &circuit, machine);
+    asked.overrides = overrides;
 
     const reference = try runOnce(gpa, io, pools.single, asked);
     for (0..warm_ups) |_| _ = try runOnce(gpa, io, pools.all, asked);
