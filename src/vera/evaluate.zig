@@ -32,6 +32,11 @@ const bits = tables.bits;
 /// VerA's DC operating point: every evaluation's `SimState` (docs/DECISIONS.md M6).
 const sim: vera.SimState = .{};
 
+/// Elements an evaluation holds before it writes them: sixteen `f64` fill
+/// two cache lines of each output column (eight measured 4% slower on
+/// BSIM4, thirty-two 3 to 16%: research/bottlenecks/logs/eval_*).
+const block = 16;
+
 /// The chunk entries of device `V`.
 pub fn Evaluation(comptime V: type) type {
     const T = Tables(V);
@@ -132,24 +137,38 @@ pub fn Evaluation(comptime V: type) type {
             return list;
         }
 
+        /// Evaluates `block` elements at a time into one row each, then
+        /// writes each output's `block` values side by side: one store
+        /// stream per output and block rather than per element. On BSIM4's
+        /// 142 outputs the per-element streams were about a third of the
+        /// entry's time.
         fn evaluate(comptime full: bool, chunk: *const abi.Chunk) void {
             @setEvalBranchQuota(1_000_000);
             const S = if (full) Full else Plain;
+            const outputs = comptime outputsOf(full);
             const model = modelOf(chunk.card);
             assert(chunk.first <= chunk.end);
-            for (chunk.first..chunk.end) |element| {
-                const x = pointAt(chunk.inputs, element);
-                const values = valuesAt(chunk.inputs + n, element);
-                var instance = instanceOf(V, &values);
-                const both = if (@hasDecl(V, "evalQ")) V.evalQ(S, &x, model, &instance, sim) else .{ .res = V.eval(S, &x, model, &instance, sim), .q = .{} };
-                const m = multiplier(V, instance);
-                inline for (comptime outputsOf(full), 0..) |output, index| {
-                    chunk.outputs[index][element] = m * switch (output.plane) {
-                        .f => both.res[output.row].val(),
-                        .g => partial(model, both.res[output.row], output.row, output.column),
-                        .q => both.q[output.row].val(),
-                        .c => if (comptime deriv_reads & (@as(u64, 1) << output.column) != 0) both.q[output.row].ddxAt(output.column) else 0,
-                    };
+            var rows: [block][outputs.len]f64 = undefined;
+            var first = chunk.first;
+            while (first < chunk.end) : (first += block) {
+                const count = @min(block, chunk.end - first);
+                for (rows[0..count], first..) |*row, element| {
+                    const x = pointAt(chunk.inputs, element);
+                    const values = valuesAt(chunk.inputs + n, element);
+                    var instance = instanceOf(V, &values);
+                    const both = if (@hasDecl(V, "evalQ")) V.evalQ(S, &x, model, &instance, sim) else .{ .res = V.eval(S, &x, model, &instance, sim), .q = .{} };
+                    const m = multiplier(V, instance);
+                    inline for (outputs, 0..) |output, index| {
+                        row[index] = m * switch (output.plane) {
+                            .f => both.res[output.row].val(),
+                            .g => partial(model, both.res[output.row], output.row, output.column),
+                            .q => both.q[output.row].val(),
+                            .c => if (comptime deriv_reads & (@as(u64, 1) << output.column) != 0) both.q[output.row].ddxAt(output.column) else 0,
+                        };
+                    }
+                }
+                for (chunk.outputs[0..outputs.len], 0..) |column, index| {
+                    for (column[first..][0..count], rows[0..count]) |*value, *row| value.* = row[index];
                 }
             }
         }

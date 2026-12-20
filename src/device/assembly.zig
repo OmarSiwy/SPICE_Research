@@ -592,13 +592,11 @@ fn gather(
     const count = offsets.instance_count;
     assert(n <= contract.unknowns_max);
     assert((@as(usize, offsets.first_unknown) + n * count) * lane_count <= plane.len);
-    // ponytail: one pool run per unknown column. Gather a batch's columns in
-    // one run when the bench's schedule region shows the wake-ups.
-    for (0..n) |unknown| {
-        const first = offsets.first_unknown + unknown * count;
-        const column = plane[first * lane_count ..][0 .. @as(usize, count) * lane_count];
-        kernel.gather.run(pool, x, lane_count, layout.entries[first..][0..count], column);
-    }
+    // A batch's unknown columns and their tape entries are each one
+    // contiguous range, so one pool run gathers them all.
+    const first = offsets.first_unknown;
+    const entries = n * @as(usize, count);
+    kernel.gather.run(pool, x, lane_count, layout.entries[first..][0..entries], plane[@as(usize, first) * lane_count ..][0 .. entries * lane_count]);
 }
 
 /// Gathers the unknowns of one stateful batch and runs its accept kernel
@@ -686,7 +684,7 @@ fn evaluateLibrary(kind: device.Kind, mode: Mode, batch: Batch, offsets: Offsets
         .evaluate = .{ .call = if (mode == .linearize) entries.linearize else entries.residual, .inputs = columns.evaluation(), .outputs = columns.outputs() },
         .card = batch.card.ptr,
         .count = @as(usize, offsets.instance_count) * stage.lane_count,
-    });
+    }, record.linearize_count);
 }
 
 /// `evaluateLibrary` in `linearize` for a Newton iteration of a model that
@@ -708,7 +706,7 @@ fn linearizeLibrary(kind: device.Kind, batch: Batch, offsets: Offsets, layout: L
         .shift = .{ .record = record, .iterate = columns.iterate(), .point = columns.evaluation(), .cells = columns.outputs() },
         .card = batch.card.ptr,
         .count = @as(usize, offsets.instance_count) * stage.lane_count,
-    });
+    }, record.linearize_count);
 }
 
 /// Gathers the unknowns of one stateful production batch and runs its
@@ -725,5 +723,5 @@ fn acceptLibrary(kind: device.Kind, batch: Batch, offsets: Offsets, layout: Layo
         .evaluate = .{ .call = device.entriesOf(kind).accept, .inputs = columns.evaluation(), .outputs = columns.outputs() },
         .card = batch.card.ptr,
         .count = @as(usize, offsets.instance_count) * stage.lane_count,
-    });
+    }, record.linearize_count);
 }
