@@ -123,6 +123,11 @@ fn layoutFrom(comptime D: type) abi.Layout {
         for (&list, fields) |*value, field| value.* = @field(D.Instance{}, field);
         break :list list;
     };
+    const field_names = comptime list: {
+        var list: [fields.len][*:0]const u8 = undefined;
+        for (&list, fields) |*into, field| into.* = field;
+        break :list list;
+    };
     const state_fields = if (contract.declares(D, .State)) @typeInfo(D.State).@"struct".field_names else &[_][:0]const u8{};
     const state_defaults = comptime list: {
         var list: [state_fields.len]f64 = undefined;
@@ -154,6 +159,7 @@ fn layoutFrom(comptime D: type) abi.Layout {
         .q_stamps = stamps.ptr,
         .generators = &generators,
         .field_defaults = &field_defaults,
+        .field_names = &field_names,
         .state_defaults = &state_defaults,
     };
 }

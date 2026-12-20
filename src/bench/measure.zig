@@ -20,6 +20,7 @@
 //! - `pub const pins: plan.Overrides`: the pins every case runs under.
 //! - `pub fn measure(comptime Case: type, gpa: Allocator, io: std.Io, pools: Pools, machine: *const plan.machine.Machine) Error!Measurement`
 //! - `pub fn session(comptime Case: type, arena: Allocator, circuit: *const Circuit, machine: *const plan.machine.Machine) Allocator.Error!run.Session`
+//! - `pub fn ledgerRows(asked: run.Session) u32`: the rows a ledger of the session needs.
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -30,6 +31,7 @@ const exec = @import("exec");
 const device = @import("device");
 const plan = @import("plan");
 const run = @import("run");
+const registry = @import("registry");
 const analyses = @import("analyses");
 const Circuit = core.circuit.Circuit;
 
@@ -144,19 +146,31 @@ pub fn session(comptime Case: type, arena: Allocator, circuit: *const Circuit, m
     for (queries, 0..) |*query, row| query.* = .{ .analysis = run.tagOf(@tagName(Case.analysis)), .params = @intCast(row) };
     var parameters: run.Parameters = undefined;
     inline for (@typeInfo(run.Parameters).@"struct".field_names) |field| @field(parameters, field) = &.{};
+    // A query that starts from an operating point (a small-signal analysis)
+    // names row 0 of the op table: the circuit as built.
+    if (comptime !std.mem.eql(u8, @tagName(Case.analysis), "op")) parameters.op = &.{.{}};
     @field(parameters, @tagName(Case.analysis)) = points;
     assert(queries.len == points.len);
     return .{ .circuit = circuit, .queries = queries, .parameters = parameters, .machine = machine, .overrides = pins };
 }
 
+/// The rows a ledger of `asked` needs: its queries and the prerequisites
+/// each may name, as the spine numbers the session's rows.
+pub fn ledgerRows(asked: run.Session) u32 {
+    assert(asked.queries.len >= 1);
+    return @intCast(asked.queries.len * (1 + registry.analysis.Prerequisites.max));
+}
+
 // ---- private ----
 
 /// Runs `asked` once on `pool` with a fresh ledger and sums the ledger
-/// over every query, worker by worker in ascending order.
+/// over every row of the session (its queries and the prerequisites they
+/// name), worker by worker in ascending order.
 fn runOnce(gpa: Allocator, io: std.Io, pool: *exec.Pool, asked: run.Session) run.Error!Run {
     const query_count: u32 = @intCast(asked.queries.len);
     assert(query_count >= 1);
-    var ledger: probe.Ledger = try .init(gpa, pool.workerCount(), query_count);
+    const row_count = ledgerRows(asked);
+    var ledger: probe.Ledger = try .init(gpa, pool.workerCount(), row_count);
     defer ledger.deinit(gpa);
     var arena_state: std.heap.ArenaAllocator = .init(gpa);
     defer arena_state.deinit();
@@ -173,7 +187,7 @@ fn runOnce(gpa: Allocator, io: std.Io, pool: *exec.Pool, asked: run.Session) run
         .plan = report.plans[0],
         .outcome = .{ .queries = query_count, .failed = 0, .iterations_max = 0 },
     };
-    for (0..query_count) |query| for (std.enums.values(probe.Region)) |region| {
+    for (0..row_count) |query| for (std.enums.values(probe.Region)) |region| {
         const totals = ledger.totals(.from(query), region);
         once.counts.calls[@backingInt(region)] += totals.calls;
         once.counts.items[@backingInt(region)] += totals.items;

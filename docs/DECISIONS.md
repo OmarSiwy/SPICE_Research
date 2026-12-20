@@ -1387,6 +1387,170 @@ unknowns' and charges' past (`integrate.past`); `events/state.zig`'s
 the rejected-step snapshot test wait for the first stateful model (the
 `models` branch). The loop's `commit_snapshot` region is where they go.
 
+## The small-signal analyses (plan phase 3)
+
+**SS1. A complex factor is two real planes, and its magnitude is ngspice's.**
+`sparse_lu/element.zig` makes the replay, the pivoted factor and the solves
+generic over the element: a real plane is `[]f64`, a complex one is
+`Split` (`re` and `im`, each with a real plane's layout, lanes adjacent),
+and the element follows from the plane's type, so the real path is the
+same arithmetic it was (the codegen pair `replay_solve_w4` still NEGATIVE)
+and the width-1 instantiation stays the oracle of every wider one, bitwise
+(tested on complex lanes with a fallen-back lane). The pivot test, the
+growth and the condition estimates use `|re| + |im|`, ngspice's
+`ELEMENT_MAG`: no square root, within `sqrt 2` of the modulus. Division is
+`a conj(b) / |b|^2` (a pivot is above `pivtol`). Alternative: interleaved
+pairs, which would make a lane load a shuffle. The GPU entries stay real
+(`lu_replay`, `lu_replay_solve`); complex and transposed entries are not
+built, so the frequency family runs on the host (the spine refuses a card
+for any factor today).
+
+**SS2. The transposed solve is the dot-product form on the same planes (R5).**
+`P A Q = L U` gives `A^T = Q U^T L^T P`: the columns to their steps, `U^T`
+forward and the unit `L^T` backward, each a dot product over the column
+the replay stored, so no scatter and no new tables. It is the plain
+transpose of a complex `A`, never its conjugate (A05's adjoint). Sparse LU
+now declares R5 and R6. Dense LU has neither, so `run/root.zig` checks
+analyses at compile time against sparse LU only and refuses a dense pin
+under an analysis that needs a code dense LU lacks, as an unbuilt body
+(`Refusal.not_built = .linear`; tested). Request 21 is answered.
+
+**SS3. A sweep's frequencies replay on their operating point's own pivot order.**
+Every frequency of a sweep is a lane of one complex factor. With the
+symbolic step's order as the preferred sequence, the shared example passes,
+but the `ac_sweep` ring's `G` pivots off it: the first frequency's fresh
+factor left the preferred rows, no lane replayed on trial (K10's rule),
+and all 101 took fresh factors (59 different structures; 73.5 ms, factor
+at 228 times the host's pair rate). `small_signal.Order` factors `G` at the
+operating point alone and its pivot sequence becomes the preferred one:
+at low frequency `G + jwC` is `G`, so the first frequency keeps those rows
+and the rest replay on trial, lanes adjacent (12.0 ms, 52 times; docs/BENCH.md
+section 13). The order depends on the lane's own operating point only, so
+a frequency's bits equal its run as a one-point sweep (tested at every
+width, 1 and 3 workers). Each lane's sweep is its own factor batch; lanes
+of different operating points are not mixed in one factor.
+
+**SS4. Small-signal analyses share one module and publish their own shape.**
+`src/small_signal/` (module `small_signal`, above the registries) holds what
+`ac`, `noise`, `sp`, `pz`, `tf` and `sens` share: `G` and `C` at a lane
+batch of operating points (`Linearized`: the step-size batches at zero as
+the operating point stamps them, the iteration batches at the point with
+every limiting device's previous point set to it), `G + jwC` of frequency
+lanes, sweeps, the noise sources, the parameters, the order of SS3. An
+analysis with a result shape of its own declares
+`publish(arena, circuit, params, points, names) core.Result` and writes its
+rows into the waveform table; the spine calls it when declared (a sweep's
+scale, complex values, a table of its own columns) and keeps the operating
+point's and the transient's results otherwise. Each analysis depends on an
+operating point row of the `op` table, as the transient does.
+
+**SS5. A DC sweep's points are lanes of one operating-point batch, cold.**
+`dc` sweeps a voltage source or an instance field (a parameter sweep:
+`operating_point.Field` writes the lane's own column of the stage's field
+plane); every point is a lane of one batch, from zero on the continuation
+ladder, so a point's bytes equal its operating point alone (tested). The
+brief asks for points warm-started from their neighbour "where the planner
+says so": the plan has no field for that choice (`plan.Initialiser` is the
+ladder or P4), and a warm start changes a result by up to Newton's
+tolerance, so it is a combination choice, not a placement. Not built;
+request 31 asks the planner for it. A02 section 5 is the argument for the
+default: points at once trade iterations for lane throughput.
+
+**SS6. The operating-point batch moved out of `op.zig`.**
+`op` and `dc` run the same Newton batch, and an analysis file cannot import
+another, so `Batch`, `Context`, `Point` (was `op.Params`), `Nodeset` and
+`SourceId` moved unchanged into `src/operating_point.zig` (module
+`operating_point`), with `prepare` taking one point per lane and a `solve`
+loop; `op.zig` re-exports them. Factor at the second instance. Three test
+files that called `prepare(gpa, context, one_lane, table)` now pass the
+points (`tests/slice.zig`, `tests/continuation.zig`,
+`tests/known_gaps/operating_point.zig`).
+
+**SS7. A port is a voltage source of the circuit.**
+The technique's R11 says ports are source branches with a reference
+impedance. `sp` drives each port's branch with a unit phasor, every other
+source a short; `y_ij` is minus port i's branch current, `Z = Y^-1`,
+`S = (I + Z0 Y)^-1 (I - Z0 Y)` with one `Z0`. A port where the circuit has
+no source (the shared example's `out`) is a source holding the operating
+point's own voltage there, so the operating point does not move (the test
+builds it from the fixture's `v_o`); ngspice's `.sp` ports are sources too.
+A singular `Y` (a FET's open gate) gives infinite or NaN `Z`, as A04 says.
+
+**SS8. Pole-zero is a dense shift-and-invert QR, its size limit an error.**
+A04 recommends QZ; this first implementation computes the eigenvalues `mu`
+of `M = (A + sigma B)^-1 B` (balanced, Hessenberg by elimination, the
+double-shift QR of EISPACK through Numerical Recipes) and maps
+`s = sigma - 1/mu`, with `sigma = |A|_1 / |B|_1` and three more shifts if
+`A + sigma B` is singular. Infinite eigenvalues (algebraic rows) are those
+with `|mu|` under 1e-6 of `M`'s norm: an index-two chain (a transfer
+function's bordered pencil) rounds to about 1.5e-8, and a finite pole more
+than about 1e6 shifts away is dropped with them. Zeros are the bordered
+pencil `[G + sC, -e_b; e_out^T, 0]`. Past 200 unknowns (`unknowns_max`)
+the lane fails and nothing runs in its place (tested); a sparse
+shift-and-invert Arnoldi is what larger circuits need. The port's dense
+factor first swapped whole rows while its solve applied swaps one column at
+a time, and a test with eigenvalues hidden by a similarity caught it.
+
+**SS9. Noise is white: thermal and shot, no flicker.**
+Device sources are the contract's `noise_generators` and `noise` at the
+operating point; the contract's `noise` takes no frequency, so no model can
+declare flicker noise, and the five models declare thermal (RT, LRS's `rs`,
+SQL's channel) and shot (EM1's two junctions). Linear resistors add
+`4kT/R` at 300 K (`temperature_kelvin`: the circuit has no temperature;
+the models' cards default to 300 K). A row holds the output and
+input-referred densities, their running trapezoid integrals from the first
+frequency (the last row's are the totals) and each source's contribution.
+The production models: the VerA mapping provides thermal and shot only
+(brief 4.4); which model declares which is the model library's to list
+(request 34).
+
+**SS10. Sensitivities: only the linear elements' values have derivatives.**
+The device contract declares no parameter derivative (DEVICE_INTERFACE
+section 8 leaves room: a family carrying lanes for card or instance
+fields), and the interface does not change, so a device's instance and
+card fields are listed with NaN (14 on the linear-resistor variant of the
+shared example); the voltage sources, linear resistors and capacitors have
+exact `df/dp` from their stamps. DC: one transposed solve, then a dot
+product per parameter. AC: `d X_out / dp = -y . (dY/dp) X`, where `dY/dp`
+holds the parameter's own stamp and the operating point's move,
+`dx/dp = -G^-1 df/dp` (a solve per parameter), carried into every device's
+Jacobians by a central difference along `dx/dp` at a millionth of the
+parameter, since the contract declares no second derivative. Tested
+against the collection's adjoint for VDD, RD, RE and RL (to 1e-6) and
+against central differences of the operating point and of operating
+point plus AC (to 1e-4). The collection's K, Vth, lambda, Is, BF and Rs are
+device fields: none (request 33).
+
+**SS11. A6 runs on a recorded trajectory; the transient records none yet.**
+`adjoint_noise.variance` is the backward sweep for backward Euler: per
+step one sparse factor of `C/h + G` (lanes adjacent) and one transposed
+solve, each source's share `(b' lambda)^2 S / (2h)`, the next right-hand
+side `C_(n-1)^T lambda / h`. Another method is refused
+(`MethodNotBuilt`), not approximated; a jump at an event is not applied
+(the store records no events), so the A6 of the brief's round 3 ("with
+event records carrying jump information") is not complete. Its known-gap
+check (the forward covariance recursion) passed and moved beside the body;
+round 1's tone trajectory, generated by running `e1_noise_mc.py`, gives its
+2.8666 uV to 1e-9 and a noise Monte Carlo of 8,000 lanes on the same
+recursion agrees within its sampling error. The transient does not fill a
+`trajectory.Store` (tran.zig is the transient builder's), so no analysis
+file runs A6 on the core's own transient: request 32.
+
+**SS12. Files edited outside the small-signal builder's own.**
+`src/run/root.zig` (the `publish` hook, the dense refusal of SS2),
+`src/analysis/op.zig` and three tests (SS6), `src/bench/measure.zig`,
+`src/bench/root.zig` and `tests/bench.zig` (a small-signal case's session
+names row 0 of the op table, and a ledger has a row for every prerequisite:
+`ledgerRows`), `src/registry/case.zig` (the comptime branch quota for more
+than 14 cases), `build/modules.zon` (the modules `operating_point` and
+`small_signal`, the suites `small_signal_suite` and `adjoint_noise`),
+`tests/known_gaps.zig`, `tests/known_gaps/time.zig` and the generated block
+of docs/TESTING.md (A6's row removed), `bench/noise_one_instant.zig`
+(plain noise at the operating point in place of the operating point; its
+gap now request 32), and `src/bench/report.zig` (a gap case's line says
+"the regions above are what runs in its place", not "its operating
+point's", since a gap case may run more than its operating point).
+
 ## Brief section 6, default by default
 
 The review checked that each default of brief section 6 is taken and
@@ -1722,8 +1886,10 @@ Three cases beside the four operating points: `tran_prelayout_bsim4_single`
 (100 inverters, every wire an RC ladder of 10 segments), each under the
 fixture's pulse train for 2 ns. They start from the logic state of a low
 input (`circuits.cmosLow`, ngspice's `uic` with every unknown given) and
-not from an operating point: the bench sizes its ledger for the case's own
-queries, and an operating-point prerequisite is one query more (it
-corrupted the ledger in a ReleaseFast run; the bench's other transients
-start the same way). docs/BENCH.md section 13 has the report.
+not from an operating point: when they were written the bench sized its
+ledger for the case's own queries, and an operating-point prerequisite was
+one query more (it corrupted the ledger in a ReleaseFast run); the merge
+of `main` brought a ledger sized for prerequisites, and the bench's other
+transients start from a kicked state the same way. docs/BENCH.md section
+14 has the report.
 

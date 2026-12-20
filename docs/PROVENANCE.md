@@ -229,6 +229,20 @@ batched layout).
 | `src/solver/linear/sparse_lu/replay.zig` | `src/solver/lu_replay.zig` (`Replay.column`, the bit-pattern max of the growth monitor), `src/solver/lane/lu.zig` (`LaneLu`: lanes replaying one pivot tape, failed lanes masked), `src/solver/sparse_lu.zig` (`solve`) | ported as two bodies generic over the lane family with width-1 GPU entries; the check is ngspice's `pivrel` test, not ESpice's 1e-12 limit |
 | `src/solver/linear/sparse_lu/root.zig` | `src/solver/direct.zig` (`factorInner`: refactor, and on failure a full factor) | the fallback, per lane and kept as the lane's sequence |
 
+## The small-signal analyses
+
+| Here | From | How |
+|---|---|---|
+| `src/solver/linear/sparse_lu/element.zig` | ngspice Sparse 1.3 `spdefs.h` (`ELEMENT_MAG`, the absolute real part plus the absolute imaginary part) and `spfactor.c` (complex pivots compared by it) | the magnitude, ported; split planes and the generic element are new |
+| `src/solver/linear/sparse_lu/replay.zig` (`solveTransposedLanes`), `root.zig` (`solveTransposed`) | circuit-sim-by-hand `analyses/05-noise-and-sensitivity-adjoint.md` section 1 (the adjoint is a solve with `A^T` on the same factors) | the identity; the dot-product form on the replay's columns is new |
+| `src/solver/linear/dense_eigen.zig` | Press et al., Numerical Recipes in C, 2nd ed., 11.5 (`balanc`, `elmhes`) and 11.6 (`hqr`, EISPACK's double-shift QR); LINPACK `dgefa` and `dgesl` (the interchange applied column by column in the solve); circuit-sim-by-hand `analyses/04-ac-polezero-sparameters.md` section 2 (shift and invert, the infinite eigenvalues dropped) | ported to zero-based indices; the shifts, the infinite cut and the size limit are new (DECISIONS SS8) |
+| `src/small_signal/`, `src/analysis/ac.zig`, `pz.zig`, `sp.zig` | circuit-sim-by-hand `analyses/04-ac-polezero-sparameters.md` sections 1 to 3 and 6; ngspice 44 manual 11.3.1 (`.ac`'s three scales), 15.3.6 (`.pz`) | the equations; the lanes and the order of SS3 are new |
+| `src/analysis/dc.zig`, `tf.zig`, `src/operating_point.zig` | circuit-sim-by-hand `analyses/02-dc-sweep-and-transfer-function.md` sections 1, 2 and 5; ngspice 44 manual 11.3.2 (`.dc`) and 15.3.10 (`.tf`) | the equations; the batch is `op.zig`'s, moved (SS6) |
+| `src/analysis/noise.zig`, `sens.zig`, `src/small_signal/noise_sources.zig`, `parameters.zig` | circuit-sim-by-hand `analyses/05-noise-and-sensitivity-adjoint.md` sections 1 to 3; ngspice 44 manual 15.3.4 (`.noise`, `onoise_spectrum`, `inoise_spectrum`); Nagel 1975 eq. 3.28 (the stamps differentiated) | the equations and the column names |
+| `src/solver/integrate/adjoint_noise.zig` | round 1 `e1_noise_mc.py` part A2 (the backward-Euler adjoint sweep and each source's share), RESEARCH-challengers-v2 A6 | ported per lane on the sparse factor and the transposed solve |
+| `tests/fixtures/small_signal.py`, `small_signal.zon` | circuit-sim-by-hand `scripts/models.py`, `scripts/s04_ac.py`, `scripts/s01_dc.py` | a generator of this repository that imports and runs them; every number generated |
+| `tests/fixtures/adjoint_noise.py`, `adjoint_noise.zon` | round 1 `experiments.zip`: `e1_noise_mc.py`, `shared.py` | a generator that runs the script whole and reads its values; every number generated |
+
 ## The review
 
 Nothing new was borrowed. `tests/codegen.zig`'s new pairs follow the

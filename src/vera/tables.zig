@@ -82,6 +82,11 @@ pub fn layout(comptime V: type, comptime name: [:0]const u8) abi.Layout {
         break :list list;
     };
     const field_defaults = comptime defaults(V, T.instance_fields);
+    const field_names = comptime list: {
+        var list: [T.instance_fields.len][*:0]const u8 = undefined;
+        for (&list, T.instance_fields) |*into, field| into.* = std.fmt.comptimePrint("{s}", .{field});
+        break :list list;
+    };
     const state_defaults = comptime defaults(V, T.state_fields);
     return .{
         .name = name,
@@ -101,6 +106,7 @@ pub fn layout(comptime V: type, comptime name: [:0]const u8) abi.Layout {
         .q_stamps = stamps.ptr,
         .generators = &generators,
         .field_defaults = &field_defaults,
+        .field_names = &field_names,
         .state_defaults = &state_defaults,
     };
 }

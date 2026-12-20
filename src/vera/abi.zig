@@ -101,6 +101,8 @@ pub const Layout = extern struct {
     q_stamps: [*]const QStamp,
     generators: [*]const Generator,
     field_defaults: [*]const f64,
+    /// The instance fields' names, for a caller that labels them.
+    field_names: [*]const [*:0]const u8,
     state_defaults: [*]const f64,
 };
 

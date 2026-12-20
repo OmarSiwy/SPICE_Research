@@ -73,13 +73,18 @@ unknowns, the smallest real design of brief 2.5, each a few seconds a run.
 | `mixed_signal_counter` | Mixed-signal | two toggling master-slave flip-flops of NOR gates, each into an RC (`counter`) | 24 | events | known gap: a digital model whose events drive the analog transient |
 | `two_time_scales` | Widely separated time scales | 101-stage ring fed through a 1 ms RC (`ring`, slow supply) in transient from the kicked state, 20 ns | 104 | step_control | runnable (section 12) |
 | `periodic_steady_state` | Periodic and RF | 11-stage ring (`ring`) | 13 | solve (argued from counts) | known gap: shooting, harmonic balance |
-| `noise_one_instant` | Noise at one instant | 11-stage ring, whose crossing jitter is noise sampled at an instant | 13 | solve | known gap: A6 adjoint sampled noise |
+| `noise_one_instant` | Noise at one instant | 11-stage ring, whose crossing jitter is noise sampled at an instant | 13 | solve | known gap: the transient's trajectory for A6 (request 32); plain noise at the operating point runs, 1 MHz to 100 GHz (section 13) |
+| `dc_sweep` | Pre-layout sweeps | the small ring's supply swept 1.2 to 2.0 V in 64 points, a `dc` analysis, every point a lane | 27 x 64 lanes | evaluate (argued) | runnable (section 13) |
+| `ac_sweep` | Pre-layout sweeps | ring of 101 inverters, every wire an RC ladder of 10 segments, AC from the supply at 20 points a decade, 1 MHz to 100 GHz (101 frequency lanes) | 1,113 x 101 lanes | factor | runnable (section 13) |
 | `prelayout_bsim4_small` | Pre-layout, single circuit | chain of 50 CMOS inverters of BSIM4 (`cmosChain`), input low | 54 | evaluate | runnable (section 11) |
 | `prelayout_bsim4_large` | Pre-layout, single circuit | chain of 5,000 BSIM4 inverters, the research deck's 10k transistors | 5,004 | evaluate | runnable (section 11) |
 | `prelayout_bsim4_sweep` | Pre-layout sweeps | the 50-stage BSIM4 chain at 64 supply values, 1.0 to 1.2 V | 54 x 64 lanes | evaluate | runnable (section 11) |
 | `postlayout_bsim4_dc` | Post-layout, single run | chain of 500 BSIM4 inverters, every wire after the first an RC ladder of 10 segments | 5,494 | evaluate | runnable (section 11) |
+| `tran_prelayout_bsim4_single` | Pre-layout, single circuit | chain of 500 BSIM4 inverters under the transient fixture's pulse train, 2 ns, from the input-low state (`cmosLow`) | 504 | evaluate | runnable (section 14) |
+| `tran_prelayout_bsim4_sweep` | Pre-layout sweeps | the 25-stage BSIM4 chain in transient at 16 supply values, 1.0 to 1.2 V, one lane batch | 29 x 16 lanes | evaluate | runnable (section 14) |
+| `tran_postlayout_bsim4` | Post-layout, single run | chain of 100 BSIM4 inverters, every wire after the first an RC ladder of 10 segments, in transient, 2 ns | 1,094 | stamp_linear | runnable (section 14) |
 
-Every circuit but the four `bsim4` cases uses the five hand-written models
+Every circuit but the seven `bsim4` cases uses the five hand-written models
 and the builder's linear elements only: RT is a gate's load (20 kOhm), SQL
 its transistor (k = 1 mA/V^2, vth 0.5 V), CNL its output load (10 fF), on a
 1.8 V supply. The `bsim4` cases use the production model `bsim4va`
@@ -90,9 +95,10 @@ Every case's evidence string cites the brief or a report; the report prints
 it under the verdict.
 
 A known-gap case builds its circuit and runs the part of its dependency
-graph that exists: the operating point its transient, steady state or
-noise analysis would start from. Its regions are printed, labelled as that
-operating point's, and no weakest region is named for it.
+graph that exists: the operating point its transient or steady state would
+start from, or for `noise_one_instant` plain noise at that operating point.
+Its regions are printed, labelled as what runs in the gap's place, and no
+weakest region is named for it.
 
 The deep chain is the only case that uses `chain`. The pre-layout and thin
 post-layout cases use rings, whose closed loop keeps the iterate's Jacobian
@@ -753,3 +759,100 @@ time scale never shows in 20 ns. The thin ring binds on `factor` (37%,
 is 0.3% because the step-size plane is restamped only when the step size
 changes (section 4.2), where ngspice restamps every iteration.
 
+## 13. The small-signal cases
+
+Same host as section 7 (2 cores), `zig build bench -Dprobe -Dcase=<name>`
+on the branch `smallsignal`: `dc_sweep` and `ac_sweep` on the code of
+b4f12ee (the sweep's order, SS3), with nothing else running;
+`noise_one_instant` at fe37929, with another builder's tests on both
+cores (its spreads show it). A rerun of all three at fe37929 under that
+load gave the same calls and items, `ac_sweep` at 16.7 ms of wall (spread
+50%) and `dc_sweep` at 0.553 ms. Two cases are new: `dc_sweep` (a `dc`
+analysis, its 64 points as lanes of one operating-point batch) and
+`ac_sweep` (an `ac` analysis, 101 frequencies as lanes of one complex
+factor). `noise_one_instant` now runs plain noise at its operating point in
+A6's place (A6's backward sweep is built; the transient records no
+trajectory for it, request 32). A small-signal case's query depends on an
+operating point, so its ledger has a row for each (`ledgerRows`) and its
+regions are both queries' summed.
+
+```
+dc_sweep  (Pre-layout sweeps; stages=25 points=64)
+  runnable; queries 1, failed 0, Newton iterations at most 319; unknowns 27; linear sparse_lu (the features do not admit the alternative), width w4, workers 2
+  wall 0.507 ms, median of 5, spread 14.0% (0.503 to 0.573 ms)
+  region            share     calls          items      ns/item    median ms  spread   rate ns/item  distance  estimate ms  actual/est
+  factor            47.6%         5          26542        9.103       0.2416   18.6%          0.400    22.76x       0.0002     1193.79
+  solve             14.3%         5            320      226.816       0.0726   35.7%              -   130.92x       0.0006      130.92
+  evaluate          11.2%        11          17600        3.219       0.0567    7.4%              -         -            -           -
+  assemble           8.0%         5          41600        0.981       0.0408   10.6%              -         -            -           -
+  converge           7.0%         5            319      110.718       0.0353   58.5%              -         -            -           -
+  symbolic           3.2%         1            103      159.922       0.0165   49.5%              -         -            -           -
+  schedule           1.1%         2             65       83.985       0.0055   59.5%              -         -            -           -
+  output             1.0%         2          14552        0.366       0.0053  108.9%              -         -            -           -
+  stamp_linear       0.6%         1          11648        0.280       0.0033   21.3%              -         -            -           -
+  plan               0.1%         1              1      305.000       0.0003  137.7%              -         -            -           -
+  unattributed       5.8%                                             0.0297
+  weakest   factor: 47.6% of wall, 22.76x the machine file's rate: far from its ceiling, fix the code | expected evaluate: differs
+  accounting unattributed time is above 5% of wall: the accounting is the bug (docs/BENCH.md)
+  evidence  brief 2.5 (pre-layout sweeps: incumbent lanes on the host) and 2.2 (evaluation is 77-88% of ngspice's time on pre-layout circuits); a sweep's points are one lane batch of operating points, the stages of prelayout_sweep in one query. Argued, not measured
+
+ac_sweep  (Pre-layout sweeps; stages=101 segments=10 per_decade=20)
+  runnable; queries 1, failed 0, Newton iterations at most 0; unknowns 1113; linear sparse_lu (the features do not admit the alternative), width w4, workers 2
+  wall 11.950 ms, median of 5, spread 5.7% (11.603 to 12.281 ms)
+  region            share     calls          items      ns/item    median ms  spread   rate ns/item  distance  estimate ms  actual/est
+  factor            58.7%         7         331701       21.136       7.0109    5.6%          0.400    52.84x       0.0000           -
+  solve             23.2%         6            106    26194.132       2.7766   16.7%              -         -       0.0000           -
+  assemble           7.7%         8         487961        1.880       0.9176    8.1%              -         -            -           -
+  output             6.4%         3        1818032        0.420       0.7635   26.1%              -         -            -           -
+  symbolic           2.9%         1           3437      101.093       0.3475   14.2%              -         -            -           -
+  stamp_linear       0.3%         2          13548        2.856       0.0387   15.1%              -         -            -           -
+  schedule           0.3%         4            105      315.571       0.0331   25.1%              -         -            -           -
+  evaluate           0.2%        14           1414       14.296       0.0202   12.8%              -         -            -           -
+  converge           0.1%         5              5     2725.000       0.0136    9.9%              -         -            -           -
+  plan               0.0%         2              2     1803.000       0.0036   27.1%              -         -            -           -
+  unattributed       0.2%                                             0.0246
+  weakest   factor: 58.7% of wall, 52.84x the machine file's rate: far from its ceiling, fix the code | expected factor: matches
+  evidence  circuit-sim-by-hand analyses/04 section 6: a sweep costs N_f complex LUs on the DC pattern plus one solve each, and the linearisation is done once; brief 2.5: AC lanes are bound on the host. Argued, not measured
+
+noise_one_instant  (Noise at one instant; stages=11)
+  known gap; queries 1, failed 0, Newton iterations at most 0; unknowns 13; linear sparse_lu (the features do not admit the alternative), width w4, workers 2
+  wall 0.103 ms, median of 5, spread 351.9% (0.072 to 0.435 ms)
+  region            share     calls          items      ns/item    median ms  spread   rate ns/item  distance  estimate ms  actual/est
+  factor            31.2%         7           1343       23.941       0.0322 1039.8%          0.400    59.85x       0.0000           -
+  symbolic           9.1%         1             47      200.574       0.0094  139.2%              -         -            -           -
+  output             8.6%         3          11224        0.788       0.0088  149.6%              -         -            -           -
+  solve              6.0%         6             56      110.054       0.0062  180.5%              -         -       0.0000           -
+  schedule           5.0%         4             55       94.436       0.0052  181.3%              -         -            -           -
+  assemble           3.0%         8           3431        0.892       0.0031  147.6%              -         -            -           -
+  evaluate           2.6%        15            176       15.114       0.0027  146.2%              -         -            -           -
+  converge           0.7%         5              5      150.000       0.0008  222.9%              -         -            -           -
+  stamp_linear       0.7%         2            168        4.214       0.0007  198.4%              -         -            -           -
+  plan               0.3%         2              2      165.000       0.0003 1055.8%              -         -            -           -
+  unattributed      32.8%                                             0.0338
+  weakest   not named: known gap, it needs the transient's trajectory for A6 (request 32; A6's backward sweep is built); plain noise at the operating point runs in its place; the regions above are what runs in its place | expected solve
+  evidence  brief 2.5 (register item 3): A6 adjoint sampled noise; RESEARCH-challengers-v2 A6 and circuit-sim-by-hand complexity/01 section 1.4 (A05, transient adjoint): one forward run, then one backward sweep of transposed solves, O(T_s z_LU)
+```
+
+How to read them. `ac_sweep` binds on `factor`, as the research argues
+(analyses/04 section 6: N_f complex factors on the DC pattern): 101 complex
+factors of 1,113 unknowns are 58.7% of wall, at 52.8 times the machine
+file's real pair rate. A complex pair is four real multiplies and two adds
+on split planes, so the real rate is not this region's ceiling; no
+calibration has measured a complex one. Before the frequencies replayed on
+the operating point's pivot order (DECISIONS SS3) every lane took a fresh
+pivoted factor: 73.5 ms of wall, factor at 228 times. The planner prices
+neither case (`estimate ms` 0: its `iterations_estimate` counts Newton
+iterations, and a sweep has one factor per lane and none), so `actual/est`
+is empty. `dc_sweep` binds on `factor`, not on `evaluate` as argued: on 27
+unknowns a factor is a few hundred pairs, near the probe's own clock reads
+(the same small ring's `prelayout_sweep` binds on `factor` too, section 9),
+and its unattributed 5.8% is over the 5% line for the same reason.
+`noise_one_instant` is 11 stages: a factor and a transposed solve per
+frequency at 13 unknowns, too small to name a region from, and measured
+under load (32.8% unattributed).
+
+The planner sees each of these queries as one lane: a sweep's points and
+frequencies are lanes inside the query, not queries, so `features.lanes` is
+1 and `dc_sweep`'s factor is priced as one operating point's eleven
+factors (`actual/est` 1,194). Pricing them needs the analysis to report
+its inner lane count to `features.of`; not built.
