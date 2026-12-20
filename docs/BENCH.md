@@ -622,7 +622,12 @@ changes (section 4.2), where ngspice restamps every iteration.
 ## 13. The small-signal cases
 
 Same host as section 7 (2 cores), `zig build bench -Dprobe -Dcase=<name>`
-on the branch `smallsignal`. Two cases are new: `dc_sweep` (a `dc`
+on the branch `smallsignal`: `dc_sweep` and `ac_sweep` on the code of
+b4f12ee (the sweep's order, SS3), with nothing else running;
+`noise_one_instant` at fe37929, with another builder's tests on both
+cores (its spreads show it). A rerun of all three at fe37929 under that
+load gave the same calls and items, `ac_sweep` at 16.7 ms of wall (spread
+50%) and `dc_sweep` at 0.553 ms. Two cases are new: `dc_sweep` (a `dc`
 analysis, its 64 points as lanes of one operating-point batch) and
 `ac_sweep` (an `ac` analysis, 101 frequencies as lanes of one complex
 factor). `noise_one_instant` now runs plain noise at its operating point in
@@ -671,20 +676,20 @@ ac_sweep  (Pre-layout sweeps; stages=101 segments=10 per_decade=20)
 
 noise_one_instant  (Noise at one instant; stages=11)
   known gap; queries 1, failed 0, Newton iterations at most 0; unknowns 13; linear sparse_lu (the features do not admit the alternative), width w4, workers 2
-  wall 0.069 ms, median of 5, spread 66.6% (0.068 to 0.113 ms)
+  wall 0.103 ms, median of 5, spread 351.9% (0.072 to 0.435 ms)
   region            share     calls          items      ns/item    median ms  spread   rate ns/item  distance  estimate ms  actual/est
-  factor            45.0%         7           1343       23.114       0.0310   17.7%          0.400    57.78x       0.0000           -
-  symbolic          11.5%         1             47      168.106       0.0079  434.3%              -         -            -           -
-  output            10.7%         3          11224        0.658       0.0074   23.2%              -         -            -           -
-  solve              8.2%         6             56      101.339       0.0057   15.2%              -         -       0.0000           -
-  schedule           7.0%         4             55       88.418       0.0049   31.5%              -         -            -           -
-  assemble           4.6%         8           3431        0.917       0.0031   12.6%              -         -            -           -
-  evaluate           3.6%        15            176       14.097       0.0025   30.7%              -         -            -           -
-  converge           1.1%         5              5      153.000       0.0008   12.5%              -         -            -           -
-  stamp_linear       1.0%         2            168        3.964       0.0007   37.5%              -         -            -           -
-  plan               0.4%         2              2      147.000       0.0003   66.3%              -         -            -           -
-  unattributed       6.9%                                             0.0048
-  weakest   not named: known gap, it needs A6 adjoint sampled noise (known gap adjoint_sampled_noise); plain noise at the operating point runs in its place; the regions above are its operating point's | expected solve
+  factor            31.2%         7           1343       23.941       0.0322 1039.8%          0.400    59.85x       0.0000           -
+  symbolic           9.1%         1             47      200.574       0.0094  139.2%              -         -            -           -
+  output             8.6%         3          11224        0.788       0.0088  149.6%              -         -            -           -
+  solve              6.0%         6             56      110.054       0.0062  180.5%              -         -       0.0000           -
+  schedule           5.0%         4             55       94.436       0.0052  181.3%              -         -            -           -
+  assemble           3.0%         8           3431        0.892       0.0031  147.6%              -         -            -           -
+  evaluate           2.6%        15            176       15.114       0.0027  146.2%              -         -            -           -
+  converge           0.7%         5              5      150.000       0.0008  222.9%              -         -            -           -
+  stamp_linear       0.7%         2            168        4.214       0.0007  198.4%              -         -            -           -
+  plan               0.3%         2              2      165.000       0.0003 1055.8%              -         -            -           -
+  unattributed      32.8%                                             0.0338
+  weakest   not named: known gap, it needs the transient's trajectory for A6 (request 32; A6's backward sweep is built); plain noise at the operating point runs in its place; the regions above are what runs in its place | expected solve
   evidence  brief 2.5 (register item 3): A6 adjoint sampled noise; RESEARCH-challengers-v2 A6 and circuit-sim-by-hand complexity/01 section 1.4 (A05, transient adjoint): one forward run, then one backward sweep of transposed solves, O(T_s z_LU)
 ```
 
@@ -703,7 +708,8 @@ unknowns a factor is a few hundred pairs, near the probe's own clock reads
 (the same small ring's `prelayout_sweep` binds on `factor` too, section 9),
 and its unattributed 5.8% is over the 5% line for the same reason.
 `noise_one_instant` is 11 stages: a factor and a transposed solve per
-frequency at 13 unknowns, too small to name a region from.
+frequency at 13 unknowns, too small to name a region from, and measured
+under load (32.8% unattributed).
 
 The planner sees each of these queries as one lane: a sweep's points and
 frequencies are lanes inside the query, not queries, so `features.lanes` is
