@@ -63,23 +63,34 @@ unknowns, the smallest real design of brief 2.5, each a few seconds a run.
 | `prelayout_single_small` | Pre-layout, single circuit | ring of 25 inverters (`ring`) | 27 | evaluate | runnable |
 | `prelayout_single_large` | Pre-layout, single circuit | ring of 10,001 inverters (`ring`), the research's 10k transistors | 10,003 | evaluate | runnable |
 | `prelayout_sweep` | Pre-layout sweeps | the small ring at 64 supply values, one lane batch | 27 x 64 lanes | evaluate (argued) | runnable |
-| `tran_prelayout_single` | Pre-layout, single circuit | ring of 333 inverters in transient from the kicked state (`ring`, `kicked`), 20 ns | 335 | evaluate | runnable (section 11) |
-| `tran_prelayout_sweep` | Pre-layout sweeps | the small ring in transient at 64 supply values, one lane batch, each lane on its own grid | 27 x 64 lanes | evaluate (argued) | runnable (section 11) |
+| `tran_prelayout_single` | Pre-layout, single circuit | ring of 333 inverters in transient from the kicked state (`ring`, `kicked`), 20 ns | 335 | evaluate | runnable (section 12) |
+| `tran_prelayout_sweep` | Pre-layout sweeps | the small ring in transient at 64 supply values, one lane batch, each lane on its own grid | 27 x 64 lanes | evaluate (argued) | runnable (section 12) |
 | `cold_op_deep_chain` | Cold operating point | chain of 200 inverters, input at mid-rail (`chain`) | 204 | converge | runnable; converges on gmin stepping (section 4.4) |
 | `postlayout_thin_dc` | Post-layout, single run | ring of 6,667 inverters, every wire an RC ladder of 10 segments (`ring`, `ladder`) | 73,339 | stamp_linear | runnable |
-| `tran_postlayout_thin` | Post-layout, single run | the thin ring in transient from the kicked state, 1 ns | 73,339 | stamp_linear | runnable (section 11) |
+| `tran_postlayout_thin` | Post-layout, single run | the thin ring in transient from the kicked state, 1 ns | 73,339 | stamp_linear | runnable (section 12) |
 | `postlayout_thick_dc` | Post-layout, single run | 64 x 192 SRAM-like array on an RC supply mesh, RC bit and word lines, coupled bit-line pairs (`sram`, `mesh`) | 73,731 | factor | runnable |
 | `ensemble_op` | Ensemble moments | the small ring at 1,024 supply draws (golden-ratio sequence, 5% either side) | 27 x 1,024 lanes | solve | runnable |
 | `mixed_signal_counter` | Mixed-signal | two toggling master-slave flip-flops of NOR gates, each into an RC (`counter`) | 24 | events | known gap: a digital model whose events drive the analog transient |
-| `two_time_scales` | Widely separated time scales | 101-stage ring fed through a 1 ms RC (`ring`, slow supply) in transient from the kicked state, 20 ns | 104 | step_control | runnable (section 11) |
+| `two_time_scales` | Widely separated time scales | 101-stage ring fed through a 1 ms RC (`ring`, slow supply) in transient from the kicked state, 20 ns | 104 | step_control | runnable (section 12) |
 | `periodic_steady_state` | Periodic and RF | 11-stage ring (`ring`) | 13 | solve (argued from counts) | known gap: shooting, harmonic balance |
 | `noise_one_instant` | Noise at one instant | 11-stage ring, whose crossing jitter is noise sampled at an instant | 13 | solve | known gap: the transient's trajectory for A6 (request 32); plain noise at the operating point runs, 1 MHz to 100 GHz (section 13) |
 | `dc_sweep` | Pre-layout sweeps | the small ring's supply swept 1.2 to 2.0 V in 64 points, a `dc` analysis, every point a lane | 27 x 64 lanes | evaluate (argued) | runnable (section 13) |
 | `ac_sweep` | Pre-layout sweeps | ring of 101 inverters, every wire an RC ladder of 10 segments, AC from the supply at 20 points a decade, 1 MHz to 100 GHz (101 frequency lanes) | 1,113 x 101 lanes | factor | runnable (section 13) |
+| `prelayout_bsim4_small` | Pre-layout, single circuit | chain of 50 CMOS inverters of BSIM4 (`cmosChain`), input low | 54 | evaluate | runnable (section 11) |
+| `prelayout_bsim4_large` | Pre-layout, single circuit | chain of 5,000 BSIM4 inverters, the research deck's 10k transistors | 5,004 | evaluate | runnable (section 11) |
+| `prelayout_bsim4_sweep` | Pre-layout sweeps | the 50-stage BSIM4 chain at 64 supply values, 1.0 to 1.2 V | 54 x 64 lanes | evaluate | runnable (section 11) |
+| `postlayout_bsim4_dc` | Post-layout, single run | chain of 500 BSIM4 inverters, every wire after the first an RC ladder of 10 segments | 5,494 | evaluate | runnable (section 11) |
+| `tran_prelayout_bsim4_single` | Pre-layout, single circuit | chain of 500 BSIM4 inverters under the transient fixture's pulse train, 2 ns, from the input-low state (`cmosLow`) | 504 | evaluate | runnable (section 14) |
+| `tran_prelayout_bsim4_sweep` | Pre-layout sweeps | the 25-stage BSIM4 chain in transient at 16 supply values, 1.0 to 1.2 V, one lane batch | 29 x 16 lanes | evaluate | runnable (section 14) |
+| `tran_postlayout_bsim4` | Post-layout, single run | chain of 100 BSIM4 inverters, every wire after the first an RC ladder of 10 segments, in transient, 2 ns | 1,094 | stamp_linear | runnable (section 14) |
 
-Every circuit uses the five hand-written models and the builder's linear
-elements only: RT is a gate's load (20 kOhm), SQL its transistor
-(k = 1 mA/V^2, vth 0.5 V), CNL its output load (10 fF), on a 1.8 V supply.
+Every circuit but the seven `bsim4` cases uses the five hand-written models
+and the builder's linear elements only: RT is a gate's load (20 kOhm), SQL
+its transistor (k = 1 mA/V^2, vth 0.5 V), CNL its output load (10 fF), on a
+1.8 V supply. The `bsim4` cases use the production model `bsim4va`
+(DECISIONS M1 to M12) with the round-4 deck's two cards
+(`bench/cards/*.zon`, written by `tools/cards.py` from
+`pre_chain_bsim4_10k.sp`): n 0.4/0.1 um, p 0.8/0.1 um, 1.2 V supply.
 Every case's evidence string cites the brief or a report; the report prints
 it under the verdict.
 
@@ -502,7 +513,136 @@ and here the cost is spread over assemble, evaluate and factor, each a
 quarter of wall, because the ladder costs iterations, not per-iteration
 work.
 
-## 11. The transient cases
+
+## 11. The production models: BSIM4
+
+Intel Xeon @ 2.30 GHz, 2 cores shared with one other builder, 2026-12-20,
+`zig build bench -Dprobe` at 3cfd885 (`-Dmodels=default`). The four cases
+run the production `bsim4va` (DECISIONS M1 to M12) on the round-4 deck's
+cards. Every region's calls and items are exact; times move by about 10%
+between runs on this host.
+
+```
+prelayout_bsim4_small  (Pre-layout, single circuit; stages=50)
+  runnable; queries 1, failed 0, Newton iterations at most 61; unknowns 54; linear sparse_lu, width w4, workers 2
+  wall 8.055 ms, median of 5, spread 2.6% (7.945 to 8.153 ms)
+  region            share     calls          items      ns/item    median ms  spread
+  evaluate          86.7%       122           6100     1144.519       6.9816    3.3%
+  assemble           4.8%       118          24960       15.382       0.3839    6.7%
+  symbolic           3.2%         1            258      996.581       0.2571    5.4%
+  converge           3.1%        61             58     4369.586       0.2534   10.8%
+  factor             1.2%        61           6014       16.376       0.0985    7.8%
+  solve              0.5%        61             61      713.590       0.0435    5.3%
+  weakest   evaluate: 86.7% of wall | expected evaluate: matches
+
+prelayout_bsim4_large  (Pre-layout, single circuit; stages=5000)
+  runnable; queries 1, failed 0, Newton iterations at most 170; unknowns 5004; linear sparse_lu, width w4, workers 2
+  wall 2638.381 ms, median of 5, spread 3.9% (2587.893 to 2690.359 ms)
+  region            share     calls          items      ns/item    median ms  spread
+  evaluate          84.3%       340        1700000     1308.378    2224.2434    4.3%
+  assemble           9.0%       335        6752700       35.168     237.4781    3.8%
+  converge           3.7%       170            164   598689.439      98.1851    9.5%
+  symbolic           1.6%         1          25008     1643.998      41.1131    2.7%
+  factor             0.7%       170        1709658       11.562      19.7674    5.8%
+  solve              0.4%       170            170    66180.082      11.2506    3.3%
+  weakest   evaluate: 84.3% of wall | expected evaluate: matches
+
+prelayout_bsim4_sweep  (Pre-layout sweeps; stages=50 points=64)
+  runnable; queries 64, failed 0, Newton iterations at most 61; unknowns 54; linear sparse_lu, width w4, workers 2
+  wall 682.117 ms, median of 5, spread 19.6% (598.133 to 731.492 ms)
+  region            share     calls          items      ns/item    median ms  spread
+  evaluate          92.3%       122         390400     1613.110     629.7582   17.8%
+  assemble           4.4%       118        1586416       18.758      29.7583   44.4%
+  converge           2.3%        61           3606     4407.189      15.8923   44.5%
+  factor             0.7%        61         378785       11.756       4.4530   24.4%
+  solve              0.1%        61           3904      249.896       0.9756   14.1%
+  weakest   evaluate: 92.3% of wall | expected evaluate: matches
+
+postlayout_bsim4_dc  (Post-layout, single run; stages=500 segments=10)
+  runnable; queries 1, Newton iterations 146; unknowns 5494 (from the TSV: the table was interleaved)
+  wall 239.697 ms, median of 5
+  region            share     calls          items      ns/item    median ms
+  evaluate          70.4%       292         146000     1155.163     168.654
+  assemble          14.6%       287        5048364        6.955      35.110
+  factor             5.5%       146        1613766        8.207      13.244
+  solve              3.9%       146            146    63254.110       9.235
+  converge           2.7%       146            143    45918.566       6.566
+  symbolic           1.7%         1          18476      218.003       4.028
+  weakest   evaluate: 70.4% of wall | expected evaluate: matches
+```
+
+Rows under 0.2% (plan, schedule, output, stamp_linear, unattributed) are
+cut; the TSV has them. How to read it: one `evaluate` item is one BSIM4
+instance at one lane, 1.1 to 1.6 us here, which is one call into the
+model's library (DECISIONS M7: one point per call at any lane width, so the
+sweep's 64 lanes cost 64 calls per instance and gain nothing from the
+width). The research measured device evaluation at 83 to 88% of ngspice's
+pre-layout transient at 1k transistors; the operating point here gives 84
+to 92% and the same binding region. With wires the share falls to 70% and
+`assemble` (the RC stamps, 5 million items) takes 15%. No region has a
+ceiling in the machine file but `factor` and `solve`, so the distance
+column says nothing about evaluation yet; a measured per-point rate of the
+library would give it one.
+
+**Before the collapse.** The first mapping kept a BSIM4 instance's 18
+unknowns (14 internal) and pinned the dropped branch flows at `x = 0`
+(DECISIONS M8). Same cases, same host, the large chain at 1,000 stages:
+
+| Case | Unknowns before | Wall before, ms | Factor share before | Unknowns after | Wall after, ms | Factor share after |
+|---|---|---|---|---|---|---|
+| `prelayout_bsim4_small` | 1,454 | 19.3 | 31.5% | 54 | 8.1 | 1.2% |
+| `prelayout_bsim4_large` (1,000 stages) | 29,004 | 1,044 | 45.6% | 1,004 (5,004 at 5,000 stages) | (2,638 at 5,000 stages) | 0.7% |
+| `prelayout_bsim4_sweep` | 1,454 x 64 | 1,807 | 38.3% | 54 x 64 | 682 | 0.7% |
+| `postlayout_bsim4_dc` | 19,494 | 371 | (evaluate 38%) | 5,494 | 240 | 5.5% |
+
+The collapse moved the binding region from `factor` to `evaluate`, where
+the research puts it, and let the large case grow to the deck's 10k
+transistors in under 3 s.
+
+**Build time.** Same host, nothing else building:
+
+| Command | Cold (no `.zig-cache`) | Warm, no change |
+|---|---|---|
+| `zig build` | 586 s | 0.7 s |
+| `zig build test` (after `zig build`) | 68 s | 2.3 s |
+| `zig build bench -Dprobe` (after both; most of it is the run) | 35 s | 35 s |
+
+The cold `zig build` holds the one-time compile of the `vera` executable
+(about 290 s, ReleaseFast) and the four model libraries. Each library,
+ReleaseFast, alone: `diode` 1.0 s, `mos1` 1.3 s, `psp103` 33.5 s,
+`bsim4va` 18.2 s (and `gummel_poon`, not in the default, 1.4 s). An edit
+to `src/device/vera_map.zig` rebuilds all four: `zig build test` then took
+99 s. An edit anywhere else rebuilds none of them. `zig build check
+-Dmodels=all` (48 libraries) took 395 s from a cache holding the default
+four.
+
+**Which models build.** `python3 -I tools/survey_models.py VERA ZIG
+CONTRACT` generates each of the 86 models ESpice `main` builds with the
+build's flags and compiles its library under the mapping file (Debug, the
+quickest full compile):
+
+- All 86 generate on Zig 0.17.1 with VerA 0.23.0 (21.7 s in all).
+- 50 compile under the mapping (0.4 to 2.9 s each in Debug, about 100 s in all):
+  asmesd, asmesd_dio, b3soidd, b3soifd, bsim1, bsim2, bsim3, bsim4va,
+  bsource, bsource_i, bsource_q, capacitor, cccs, ccvs, diode, diode_cmc,
+  gummel_poon, hfet1, hfet2, hicumL0, hicumL2_va, inductor, isource, jfet,
+  jfet2, juncap200, kinduc, l_utsoi, mes, mesa, mextram, mextram_t, mos1,
+  mos2, mos3, mos6, mos9, psp103, psp103_nqs, psp103t, psp104, psp104_nqs,
+  psp104t, r2_cmc, resistor, vbic13_4t, vccs, vcvs, vdmos, vsource.
+  `-Dmodels=all` builds these less the NQS PSPs (request 30).
+- 17 declare `setupInstance` (first error: ``<model>: `setupInstance` is
+  not mapped``): bsimbulk, bsimcmg, bsimimg, bsimsoi_va, coupled_ltra,
+  coupled_ltra3, coupled_ltra4, hisim2_va, hisimhv_va, hisimsoi,
+  hisimsotb, lossy_tline, ltra, mosvar, mvsg, r3_cmc, txl.
+- 18 remember a field the core's `f64` state cannot hold exactly (first
+  error: `an integer field wider than 53 bits is not mapped` or `a field of
+  type [N]f64 is not mapped`): coupled_tlines, cswitch, sparam_1 to 4,
+  tline, vccs_delay, vccs_laplace, vccs_pole, vcvs_delay, vcvs_laplace,
+  vcvs_pole, vswitch, wline_1 to 4.
+- `asmhemt` has more than 64 charge sites, a core device's limit (`more
+  unknowns or charge sites than a core device holds`).
+
+## 12. The transient cases
 
 Same host as section 7 (2 cores), `zig build bench -Dprobe` on the branch
 `transient` at the commit that made the transient cases runnable; the whole
@@ -716,3 +856,106 @@ frequencies are lanes inside the query, not queries, so `features.lanes` is
 1 and `dc_sweep`'s factor is priced as one operating point's eleven
 factors (`actual/est` 1,194). Pricing them needs the analysis to report
 its inner lane count to `features.of`; not built.
+
+## 14. The production models through the library, and the release path
+
+Same host, 2026-12-20, at the head of `modellib` (`main` merged): the
+development build (`zig build bench -Dprobe`, the model library linked)
+and the release build (`zig build bench -Drelease -Dprobe`, the models
+compiled inline) run three times each, alternating, while another builder
+held one core. Calls and items are the same on both paths and in every
+run; times move by up to 40% between runs here. The three transient cases
+of DECISIONS ML9, from the library's quietest run:
+
+```
+tran_prelayout_bsim4_single  (Pre-layout, single circuit; stages=500)
+  runnable; queries 1, failed 0, Newton iterations at most 598; unknowns 504; linear sparse_lu (the features do not admit the alternative), width w4, workers 2
+  wall 851.042 ms, median of 5, spread 1.6% (846.572 to 859.960 ms)
+  region            share     calls          items      ns/item    median ms  spread   rate ns/item  distance  estimate ms  actual/est
+  evaluate          87.5%      1662         831000      896.344     744.8623    1.5%              -         -            -           -
+  assemble           6.2%       829        3832808       13.873      53.1738    1.5%              -         -            -           -
+  converge           2.4%       598            598    34516.375      20.6408    5.1%              -         -            -           -
+  step_control       0.9%       693            693    11085.683       7.6824    1.5%              -         -            -           -
+  factor             0.7%       598         597802       10.224       6.1121    4.5%          0.400    25.56x       0.1198       51.04
+  symbolic           0.5%         1           2508     1611.121       4.0407   10.6%              -         -            -           -
+  solve              0.4%       598            598     6211.381       3.7144    3.4%              -    12.34x       0.3010       12.34
+  commit_snapshot    0.2%       231        7451136        0.236       1.7592    7.9%              -         -            -           -
+  output             0.1%       234         945344        0.968       0.9147    9.4%              -         -            -           -
+  stamp_linear       0.0%       232         126866        2.046       0.2596   27.7%              -         -            -           -
+  schedule           0.0%         2              2    22507.000       0.0450   68.2%              -         -            -           -
+  plan               0.0%         1              1     4472.000       0.0045   15.9%              -         -            -           -
+  unattributed       0.9%                                             7.8327
+  weakest   evaluate: 87.5% of wall, no ceiling to compare against: measure its rate | expected evaluate: matches
+
+tran_prelayout_bsim4_sweep  (Pre-layout sweeps; stages=25 points=16)
+  runnable; queries 16, failed 0, Newton iterations at most 600; unknowns 29; linear sparse_lu (the features do not admit the alternative), width w4, workers 2
+  wall 550.055 ms, median of 5, spread 2.1% (542.210 to 553.903 ms)
+  region            share     calls          items      ns/item    median ms  spread   rate ns/item  distance  estimate ms  actual/est
+  evaluate          93.8%      1778         711200      725.805     516.1928    2.2%              -         -            -           -
+  assemble           2.2%       887        3573088        3.361      12.0104    1.3%              -         -            -           -
+  converge           1.9%       656           9059     1159.783      10.5065    2.4%              -         -            -           -
+  factor             0.5%       656         493359        5.448       2.6879   36.6%          0.400    13.62x       0.0902       29.79
+  step_control       0.4%       693          11088      190.351       2.1106    2.2%              -         -            -           -
+  solve              0.2%       656          10496      130.235       1.3669   25.1%              -     5.35x       0.2554        5.35
+  output             0.2%       234         898304        1.057       0.9491    5.0%              -         -            -           -
+  commit_snapshot    0.1%       231        6859776        0.102       0.6982    6.2%              -         -            -           -
+  symbolic           0.0%         1            133     1476.361       0.1964   20.9%              -         -            -           -
+  stamp_linear       0.0%       232         114656        1.711       0.1962    4.5%              -         -            -           -
+  schedule           0.0%         2             32     1173.094       0.0375   90.2%              -         -            -           -
+  plan               0.0%         1             16      292.500       0.0047   16.6%              -         -            -           -
+  unattributed       0.6%                                             3.0983
+  weakest   evaluate: 93.8% of wall, no ceiling to compare against: measure its rate | expected evaluate: matches
+
+tran_postlayout_bsim4  (Post-layout, single run; stages=100 segments=10)
+  runnable; queries 1, failed 0, Newton iterations at most 475; unknowns 1094; linear sparse_lu (the features do not admit the alternative), width w4, workers 2
+  wall 145.317 ms, median of 5, spread 1.0% (144.573 to 146.000 ms)
+  region            share     calls          items      ns/item    median ms  spread   rate ns/item  distance  estimate ms  actual/est
+  evaluate          67.4%      1416         141600      691.886      97.9711    0.3%              -         -            -           -
+  assemble          11.9%       706        4094528        4.219      17.2737    9.0%              -         -            -           -
+  factor             5.8%       475        1036252        8.078       8.3710    1.4%          0.400    20.20x       0.2612       32.04
+  solve              4.1%       475            475    12524.676       5.9492    2.1%              -    10.86x       0.5480       10.86
+  step_control       2.9%       693            693     6137.964       4.2536    3.3%              -         -            -           -
+  converge           2.6%       475            475     8036.596       3.8174    7.4%              -         -            -           -
+  commit_snapshot    2.3%       231       16173696        0.208       3.3641    2.1%              -         -            -           -
+  output             0.7%       234        2049824        0.496       1.0175   16.4%              -         -            -           -
+  symbolic           0.7%         1           3676      269.043       0.9890    9.9%              -         -            -           -
+  stamp_linear       0.1%       232         184466        0.749       0.1382   27.1%              -         -            -           -
+  schedule           0.0%         2              2    10506.000       0.0210  203.2%              -         -            -           -
+  plan               0.0%         1              1     3067.000       0.0031   44.6%              -         -            -           -
+  unattributed       1.5%                                             2.1481
+  weakest   evaluate: 67.4% of wall, no ceiling to compare against: measure its rate | expected stamp_linear: differs
+```
+
+Every one runs the fixture's 2 ns of pulses in 231 accepted steps (each
+lane of the sweep too), the same step count as the five-stage oracle deck
+of ML8, so the step control is the deck's and the cost scales with the
+stages. `evaluate` holds 87.5% of the 500-stage chain, inside the round-4
+oracle's 83 to 88% for ngspice at 1k transistors; it holds 93.8% of the
+sweep, whose lanes share one pattern, and 67.4% of the post-layout chain,
+where the RC ladders add 990 linear unknowns and the factor and solve
+grow (`expected stamp_linear: differs`: the extracted R and C are stamped
+once per step, not per iteration, so restamping is 0.1% here).
+
+`evaluate` per item (one instance at one point: `limit`, `linearize` and
+the shift in one chunk call), best of three runs per path, and section
+11's per-point figures of the design before:
+
+| Case | Library | Inline | Inline against library | Section 11 (per point) |
+|---|---|---|---|---|
+| `prelayout_bsim4_small` | 909 ns | 884 ns | -2.8% | 1,144 ns |
+| `prelayout_bsim4_large` | 1,077 ns | 1,028 ns | -4.6% | 1,308 ns |
+| `prelayout_bsim4_sweep` | 1,183 ns | 1,153 ns | -2.5% | 1,613 ns |
+| `postlayout_bsim4_dc` | 952 ns | 933 ns | -2.0% | 1,155 ns |
+| `tran_prelayout_bsim4_single` | 896 ns | 919 ns | +2.4% | - |
+| `tran_prelayout_bsim4_sweep` | 726 ns | 714 ns | -1.7% | - |
+| `tran_postlayout_bsim4` | 687 ns | 679 ns | -1.1% | - |
+
+Compiling the models inline gains nothing that this host can resolve: the
+chunk loop and the model's body are one compilation unit on both paths,
+and what the library path adds is one indirect call per chunk of up to
+4,096 elements. The per-chunk calls are 18 to 27% below the per-point ones
+of section 11, measured on the same host with one other builder; the
+sweep gains most. The transient items count `accept` too (the stateful
+BSIM4 commits at every accepted step, ML7): 831 evaluations per
+transistor for 598 Newton iterations. ngspice's own rate on this host is
+not measured (request 18).

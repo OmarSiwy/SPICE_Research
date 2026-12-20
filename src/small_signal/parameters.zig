@@ -111,16 +111,20 @@ pub fn name(arena: Allocator, circuit: *const Circuit, parameter: Parameter) All
         .resistor => std.fmt.allocPrint(arena, "r{d}", .{parameter.row}),
         .grounded_capacitor => std.fmt.allocPrint(arena, "c{d}", .{parameter.row}),
         .coupling_capacitor => std.fmt.allocPrint(arena, "cc{d}", .{parameter.row}),
-        .instance_field, .card_field => switch (device.kindOf(circuit.batches[parameter.batch])) {
-            inline else => |kind| {
-                const D = device.Device(kind);
-                if (parameter.kind == .instance_field) {
-                    const fields = @typeInfo(D.Instance).@"struct".field_names;
-                    return std.fmt.allocPrint(arena, "{s}.{d}.{d}.{s}", .{ @tagName(kind), parameter.batch, parameter.row, fields[parameter.field] });
-                }
-                const fields = @typeInfo(D.Model).@"struct".field_names;
-                return std.fmt.allocPrint(arena, "{s}.{d}.{s}", .{ @tagName(kind), parameter.batch, fields[parameter.field] });
-            },
+        .instance_field, .card_field => {
+            const kind = device.kindOf(circuit.batches[parameter.batch]);
+            if (parameter.kind == .instance_field) {
+                const field = device.layoutOf(kind).field_names[parameter.field];
+                return std.fmt.allocPrint(arena, "{s}.{d}.{d}.{s}", .{ @tagName(kind), parameter.batch, parameter.row, std.mem.span(field) });
+            }
+            // A production model's card is VerA's prepared `Model` as words, named by position.
+            const hand = device.handWrittenOf(kind) orelse return std.fmt.allocPrint(arena, "{s}.{d}.word{d}", .{ @tagName(kind), parameter.batch, parameter.field });
+            switch (hand) {
+                inline else => |model| {
+                    const fields = @typeInfo(device.Device(model).Model).@"struct".field_names;
+                    return std.fmt.allocPrint(arena, "{s}.{d}.{s}", .{ @tagName(kind), parameter.batch, fields[parameter.field] });
+                },
+            }
         },
     };
 }

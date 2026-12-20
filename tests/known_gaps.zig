@@ -26,6 +26,7 @@ const documents = @import("documents");
 const linear = @import("known_gaps/linear.zig");
 const operating_point = @import("known_gaps/operating_point.zig");
 const time = @import("known_gaps/time.zig");
+const models = @import("known_gaps/models.zig");
 
 /// One known gap.
 const Gap = struct {
@@ -46,6 +47,7 @@ const Gap = struct {
 /// Every known gap of the tree. Removing a body's stub without removing its
 /// row fails the run, and so does a row whose check stops failing.
 const gaps = [_]Gap{
+    .{ .name = "bsim4_resistance_modes", .item = null, .body = "`src/device/vera_map.zig` or `src/analysis/op.zig`", .source = "ngspice 45.2 through OSDI (plain Newton; its cold start, `MODEINITJCT`, is one candidate)", .expected = error.LaneFailed, .check = models.resistanceModes },
     .{ .name = "nested_dissection", .item = .nested_dissection, .body = "`src/solver/linear/nested_dissection.zig`", .source = "ESpice `development` `src/solver/nd.zig` (a5364cd)", .expected = error.NotBuilt, .check = linear.nestedDissection },
     .{ .name = "torn_krylov", .item = .torn_krylov, .body = "`src/solver/linear/torn_krylov.zig`", .source = "ESpice `main` `src/solver/gmres.zig`, `bbd.zig` (9578555); round 4 `bigdesigns/run_design.py`", .expected = error.NotBuilt, .check = linear.tornKrylov },
     .{ .name = "bit_equal_bypass", .item = .bit_equal_bypass, .body = "`src/solver/nonlinear/bypass.zig`", .source = "round 3 `prelayout/p1_dedup.py`", .expected = error.NotBuilt, .check = operating_point.bitEqualBypass },

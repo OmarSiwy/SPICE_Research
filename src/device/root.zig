@@ -1,20 +1,29 @@
 //! The `device` module: what a device is and the devices this core ships.
 //! The contract and its validation, the scalar family device bodies compute
 //! in, the physical constants, the five hand-written models of the shared
-//! example behind one closed tag, their typed batches in a circuit, and the
-//! staging layout with its pull map. Imports `core` and `exec` (for the
-//! device-safe math). Everything a kernel body reaches from here compiles
-//! for a GPU: no allocation, no thread, no file.
-//! Cites: build brief 4.1 and 4.4; docs/DEVICE_INTERFACE.md.
+//! example and the production models of the build behind one closed tag,
+//! each model's layout record, the batches of a circuit, and the staging
+//! layout with its pull map. A production model is its layout record and
+//! the entries of the model library (`vera_map.zig`, over the ABI of
+//! `vera_abi`): nothing here is compiled per production model. Imports
+//! `core`, `exec` (for the device-safe math), `vera_abi` and `production`
+//! (the names of the build's production models). Everything a hand-written
+//! model's kernel body reaches from here compiles for a GPU: no allocation,
+//! no thread, no file; a production model runs on the CPU only.
+//! Cites: build brief 4.1 and 4.4; docs/DEVICE_INTERFACE.md; docs/DECISIONS.md ML1.
 //!
 //! Contents:
 //! - namespaces: `contract` (the contract, `validate`, `Family`), `physics`,
-//!   `staging` (staging cells and the pull map)
-//! - models (`models.zig`): `Kind`, `Device`
-//! - typed batches (`batch.zig`): `Card`, `card`, `kindOf`, `modelOf`, `plane`, `classFields`
+//!   `staging` (staging cells and the pull map), `abi` (the model library's ABI)
+//! - models (`models.zig`): `Kind`, `HandWritten`, `Device`, `handWrittenOf`,
+//!   `productionOf`, `layoutOf`, `entriesOf`; from the VerA mapping
+//!   (`vera_map.zig`): `Parameter`, `CardError`, `checkLayout`
+//! - batches (`batch.zig`): `Card`, `card`, `prepare`, `ProductionCard`,
+//!   `productionCard`, `kindOf`, `modelOf`, `plane`, `classFields`
 
 const models = @import("models.zig");
 const batch = @import("batch.zig");
+const vera_map = @import("vera_map.zig");
 
 /// The device contract: the declarations a device makes and the typed
 /// surface hosts read them through.
@@ -23,16 +32,40 @@ pub const contract = @import("contract.zig");
 pub const physics = @import("physics.zig");
 /// Where evaluation outputs are staged and which of them each slot sums.
 pub const staging = @import("staging.zig");
+/// The ABI of the production model library: its layout record and chunk.
+pub const abi = @import("vera_abi");
 
 /// One tag per shipped model: what a circuit batch stores.
 pub const Kind = models.Kind;
-/// The namespace of a model, by tag.
+/// The five hand-written models: what a kernel instantiates per model.
+pub const HandWritten = models.HandWritten;
+/// The namespace of a hand-written model, by tag.
 pub const Device = models.Device;
+/// The hand-written model a tag names, or null.
+pub const handWrittenOf = models.handWrittenOf;
+/// The production model a tag names, or null.
+pub const productionOf = models.productionOf;
+/// What a model declares, as data.
+pub const layoutOf = models.layoutOf;
+/// A production model's library entries.
+pub const entriesOf = models.entriesOf;
+/// One named value of a production model's card or instance.
+pub const Parameter = vera_map.Parameter;
+/// Why a production model's card or instance value is refused.
+pub const CardError = vera_map.CardError;
+/// Checks a production model's layout record against this core.
+pub const checkLayout = vera_map.check;
 
-/// A batch being filled, typed by its model.
+/// A batch of a hand-written model being filled, typed by its model.
 pub const Card = batch.Card;
-/// Opens a typed batch in a circuit builder.
+/// Opens a batch of a hand-written model in a circuit builder.
 pub const card = batch.card;
+/// Prepares a production model's card.
+pub const prepare = batch.prepare;
+/// A batch of a production model being filled.
+pub const ProductionCard = batch.ProductionCard;
+/// Opens a batch of a production model in a circuit builder.
+pub const productionCard = batch.productionCard;
 /// The model of a circuit batch.
 pub const kindOf = batch.kindOf;
 /// The card of a circuit batch, typed.

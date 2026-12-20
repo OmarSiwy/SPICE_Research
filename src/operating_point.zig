@@ -288,17 +288,17 @@ pub fn Batch(comptime T: type) type {
         fn reseed(batch: *Self, context: Context(T)) void {
             const lanes = batch.lane_count;
             const layout = context.layout;
-            for (context.circuit.batches, layout.offsets) |circuit_batch, offsets| switch (device.kindOf(circuit_batch)) {
-                inline else => |kind| if (comptime device.contract.declares(device.Device(kind), .limit)) {
-                    const count = device.contract.unknownCount(device.Device(kind)) * offsets.instance_count;
-                    const first = offsets.first_unknown;
-                    for (layout.entries[first..][0..count], first..) |unknown, entry| {
-                        for (batch.ladder.moved, 0..) |moved, lane| {
-                            if (moved) batch.stage.limited[laneIndex(entry, lane, lanes)] = batch.x[laneIndex(unknown, lane, lanes)];
-                        }
+            for (context.circuit.batches, layout.offsets) |circuit_batch, offsets| {
+                const record = device.layoutOf(device.kindOf(circuit_batch));
+                if (!record.limits) continue;
+                const count = @as(usize, record.unknown_count) * offsets.instance_count;
+                const first = offsets.first_unknown;
+                for (layout.entries[first..][0..count], first..) |unknown, entry| {
+                    for (batch.ladder.moved, 0..) |moved, lane| {
+                        if (moved) batch.stage.limited[laneIndex(entry, lane, lanes)] = batch.x[laneIndex(unknown, lane, lanes)];
                     }
-                },
-            };
+                }
+            }
         }
     };
 }

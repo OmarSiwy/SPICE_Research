@@ -4,8 +4,9 @@
 //
 // An import is a module name, or `alias=module` to import a module under
 // another name. Besides the entries below, `build.zig` itself makes
-// `gompute`, `probe_options`, `probe_options_on`, `probe_options_off` and
-// `bench_options` (the `-Dcase` name).
+// `gompute`, `vera_abi` (the model library's ABI), `production` (the models
+// `-Dmodels` chose), `probe_options`,
+// `probe_options_on`, `probe_options_off` and `bench_options` (the `-Dcase` name).
 .{
     // The module DAG, leaves first. An entry may import only entries above
     // it; an import of one below panics the build. An entry is a source
@@ -25,11 +26,13 @@
         // The solvers by purpose. Above `kernel`, whose root exports their GPU entries.
         .{ .name = "solver", .path = "src/solver/root.zig", .imports = .{ "core", "exec", "events" } },
         // What a device is, and the hand-written models. Above `kernel`, whose root exports their GPU entries.
-        .{ .name = "device", .path = "src/device/root.zig", .imports = .{ "core", "exec" } },
+        // `vera_abi` and `production` are made by build.zig: the model library's ABI and the
+        // production models' names (build/models.zig, docs/DECISIONS.md ML1).
+        .{ .name = "device", .path = "src/device/root.zig", .imports = .{ "core", "exec", "vera_abi", "production" } },
         .{ .name = "kernel", .path = "src/kernel/root.zig", .imports = .{ "core", "exec", "device", "solver" } },
         // The device stage of the spine: where the device kernels are driven and their regions open.
-        .{ .name = "assembly", .path = "src/device/assembly.zig", .imports = .{ "core", "probe", "exec", "device", "kernel" } },
-        .{ .name = "assembly_on", .path = "src/device/assembly.zig", .imports = .{ "core", "probe=probe_on", "exec", "device", "kernel" }, .tested = false },
+        .{ .name = "assembly", .path = "src/device/assembly.zig", .imports = .{ "core", "probe", "exec", "events", "device", "kernel" } },
+        .{ .name = "assembly_on", .path = "src/device/assembly.zig", .imports = .{ "core", "probe=probe_on", "exec", "events", "device", "kernel" }, .tested = false },
         .{ .name = "registry", .path = "src/registry/root.zig", .imports = .{ "core", "probe", "exec", "solver", "assembly" } },
         // The operating point of a lane batch: Newton with limiting and the continuation ladder, as op and dc run it.
         .{ .name = "operating_point", .path = "src/operating_point.zig", .imports = .{ "core", "probe", "exec", "solver", "device", "assembly" } },
@@ -44,7 +47,9 @@
         .{ .name = "circuit_core", .path = "src/root.zig", .imports = .{ "core", "probe", "exec", "kernel", "analyses", "techniques" } },
         // The bench's circuit generators, which the case files build their circuits with.
         .{ .name = "circuits", .path = "src/bench/circuits/root.zig", .imports = .{ "core", "device" } },
-        .{ .name = "cases", .glob = "bench", .contract = "case", .linked = "analyses", .imports = .{ "core", "probe", "registry", "analyses", "circuits" } },
+        // The bench's cards, one module so that every case reads the same files.
+        .{ .name = "bench_cards", .path = "bench/cards/root.zig", .imports = .{"circuits"}, .tested = false },
+        .{ .name = "cases", .glob = "bench", .contract = "case", .linked = "analyses", .imports = .{ "core", "probe", "registry", "analyses", "circuits", "bench_cards" } },
 
         // The scheduler and the planner take plain data in and give plain data
         // out; neither imports a registry.
@@ -77,6 +82,10 @@
     // modules above, as the build makes them.
     .codegen = .{ .name = "codegen", .path = "tests/codegen.zig", .imports = .{ "core", "probe", "exec", "device", "kernel", "solver" } },
     .asserts = .{ .name = "asserts", .path = "tests/asserts.zig", .imports = .{"core"} },
+    // The model library against a second copy of the same sources compiled
+    // in the test, one root per model of the default set (build.zig makes
+    // its imports: `vera_abi`, `model_link_options`, `inline_copy`).
+    .model_link = .{ .name = "model_link", .path = "tests/model_link.zig" },
 
     // Suites under tests/: each is a test root of its own.
     .suites = .{
@@ -109,6 +118,8 @@
         .{ .name = "adjoint_noise", .path = "tests/adjoint_noise.zig", .imports = .{ "core", "exec", "solver" } },
         // The operating point's continuation ladder, MOS limiting and nodesets, against ngspice and closed forms.
         .{ .name = "continuation", .probed = true, .path = "tests/continuation.zig", .imports = .{ "core", "exec", "probe", "device", "solver", "assembly", "registry", "plan", "techniques", "analyses", "run", "sched", "circuits", "cases", "bottleneck" } },
+        // The production models through the mapping file: cards, contract claims, operating points against ngspice.
+        .{ .name = "models", .path = "tests/models.zig", .imports = .{ "core", "exec", "probe", "events", "solver", "device", "kernel", "assembly", "plan", "run", "analyses" } },
     },
 
     // Files that must fail to compile. The case passes only when one error
@@ -191,12 +202,6 @@
             .path = "tests/compile_fail/stage_commits.zig",
             .imports = .{"solver"},
             .message = "error: cannot assign to constant",
-        },
-        .{
-            .name = "device_stateful",
-            .path = "tests/compile_fail/device_stateful.zig",
-            .imports = .{ "device", "kernel" },
-            .message = "device 'latch' declares State: its committed state is a plane of its own that src/events/ owns, which is not built (docs/DEVICE_INTERFACE.md section 6)",
         },
     },
 }

@@ -136,7 +136,7 @@ transient drives no device state (DECISIONS T16); no calibration tool.
 |---|---|---|
 | D1 | The device contract keeps VerA's shape and changes sixteen things, each written as a request in DEVICE_INTERFACE.md | adopt `lib/contract.zig` unchanged, with its `SimState` and retained state |
 | D3 | A declared Jacobian pattern is exact; a device widens on purpose | VerA's over-approximation, where a set bit may be a zero |
-| D8 | A device declaring `State` or `batch_lead` is refused at compile time | evaluate them as stateless or at width 1, a silent wrong number |
+| D8 | A device declaring `batch_lead` is refused at compile time; a stateful one reads its committed state (lifted by the production models) | evaluate them as stateless or at width 1, a silent wrong number |
 | D22 | A staging cell is written and reduced by one worker each, not the same one | ESpice's N8 lane-affine staging, worth up to 18% of cycles at 8 lanes |
 | K2 | Each lane chooses its pivot sequence on its own first factor; lanes that agree share the planes | a template value set per topology, as ESpice's sweeps replay |
 | K10 | A lane's first factor replays on trial when the planes hold the order's own sequence | K2 unchanged: one fresh pivoted factor per lane |

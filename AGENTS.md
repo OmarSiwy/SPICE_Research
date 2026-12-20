@@ -18,6 +18,14 @@ python3 -m ziglang build bench -Dprobe                || exit 1
 python3 tools/check_style.py src tests bench tools build build.zig || exit 1
 ```
 
+The release tier, before a release (docs/TESTING.md):
+
+```sh
+python3 -m ziglang build test-release -Drelease       || exit 1
+python3 -m ziglang build bench -Drelease              || exit 1
+python3 -I tools/model_cache.py                       || exit 1
+```
+
 - Gate on the exit code. `cmd | tail` swallows it; use `exit "${PIPESTATUS[0]}"`.
 - A new test is seen red before it is trusted green.
 - Commit as you go with short factual messages. Never rewrite history.
@@ -76,7 +84,8 @@ for this repository.
   an output argument, every checking step an exit-code check, every file read
   at run time is declared.
 - Every dependency is pinned by commit and content hash in `build.zig.zon`
-  (Gompute, the one dependency; docs/DECISIONS.md V1).
+  (Gompute, docs/DECISIONS.md V1; VerA, which generates the production
+  models, M1).
 - Machine limits here: 2 cores and 7 GB shared. One build at a time, no `-j`
   above 2.
 
@@ -113,3 +122,22 @@ governs.
   `docs/REQUESTS.md`, never an edit to their file.
 - Every borrow from ESpice, VerA, Gompute or the research scripts is a row in
   `docs/PROVENANCE.md`.
+- A production model is a `.va` file in `models/`, copied byte for byte,
+  chosen with `-Dmodels` (docs/DECISIONS.md M2). Everything that names VerA
+  is the model library's (`src/vera/`), compiled once per model,
+  ReleaseFast, into `libvera_models.a` for every development build, and
+  inline only for a release build (`-Drelease`; ML1). The core reaches a
+  model only through the ABI (`src/vera/abi.zig`) and
+  `src/device/vera_map.zig`, and compiles nothing per model; never edit
+  the generated code. Its operating-point fixtures come from ngspice
+  through OSDI: `python3 -I tests/fixtures/models/generate.py NGSPICE VERA
+  ZIG` rewrites `tests/fixtures/models.zon` and the decks beside the script;
+  its transient fixture is a deck of `tests/fixtures/ngspice_transient.py`.
+- Build time (2 cores, the default models; docs/DECISIONS.md ML5): `zig build`
+  cold 374 s (VerA's compiler 290 s of it, the four model objects about
+  60 s, both once per cache); `zig build test` warm 3 s, about 4 min after
+  any core edit, none of it a model (the roots recompile in under a
+  minute; the rest is the suites running, mostly `bench_cases`, request
+  35); `test -Doptimize=ReleaseFast` cold about 17 min. `zig build check`
+  is the edit loop. A second worktree can point `ZIG_LOCAL_CACHE_DIR` at
+  this one's cache to skip VerA's compile; nothing else is shared.

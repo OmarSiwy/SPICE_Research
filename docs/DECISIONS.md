@@ -296,12 +296,15 @@ each in that shape, and the first caller (`src/events/`, the Newton
 builder, P2) checks the signature it calls. Alternative: check full
 signatures now, for functions nothing calls.
 
-**D8. A stateful device and a `batch_lead` device are refused by the kernel, at compile time.**
-Without `src/events/` there is no owner for the state planes, and without
-the lead protocol a body that decides per point is wrong at width above 1.
-`Evaluate` names the reason (`tests/compile_fail/device_stateful.zig`).
-Alternative: evaluate them as if stateless or at width 1, which is a silent
-wrong number.
+**D8. A `batch_lead` device is refused by the kernel, at compile time; a stateful device is evaluated on its committed state (updated by M5).**
+Without the lead protocol a body that decides per point is wrong at width
+above 1, and `Evaluate` names the reason. The refusal of `State` is lifted
+(request 22a): `Evaluate(D, mode)` reads one input column per `State`
+field from the committed plane of `events.state.Planes`, `kernel.accept`
+runs a device's `accept` into the pending plane, and the assembly stage
+owns the planes (`Stage.state`, `assembly.accept`). The compile-fail case
+`device_stateful` is gone. Alternative: evaluate a stateful device as if
+stateless, a silent wrong number.
 
 **D9. The scalar family's residue, measured by hand.**
 The codegen probe in `build.zig` is the foundation's and compiles the kernel
@@ -1286,7 +1289,7 @@ audit (`evaluate`, `assemble`); the past moved or restored
 (`commit_snapshot`); the accepted points (`output`). The first iterate
 shares the attempt's region rather than opening its own: each region call
 costs the probe about 30 ns (V4), and on the transient cases what is left
-outside the regions is 0.5% to 3% of wall (docs/BENCH.md section 11).
+outside the regions is 0.5% to 3% of wall (docs/BENCH.md section 12).
 
 **T8. A located event is checked by one device evaluation; no joint solve.**
 A lane watches crossings (`Params.crossings`, a node and a level) and
@@ -1363,7 +1366,7 @@ switches at once and no case depends on noise to leave the metastable
 operating point. The single-circuit transient is a 333-stage ring and
 `two_time_scales` grew from 11 to 101 stages: on 27 or 14 unknowns a
 step's work is near the probe's clock reads, and the 25-stage ring
-measured 8.8% of wall outside every region (docs/BENCH.md section 11).
+measured 8.8% of wall outside every region (docs/BENCH.md section 12).
 
 **T15. Files outside the transient's own, edited for it.**
 `src/core/circuit.zig` (the waveform columns of the source table, T1);
@@ -1377,7 +1380,7 @@ integrators runnable); `tests/shared_example.zig` (`buildDriven`);
 transient cases); `build/modules.zon` (the suites). Each change adds;
 nothing an existing caller reads changed meaning.
 
-**T16. Stateful devices are not driven by the loop yet.**
+**T16. Stateful devices are not driven by the loop yet (superseded by ML7).**
 No device on `main` declares `State`, so the loop moves only the
 unknowns' and charges' past (`integrate.past`); `events/state.zig`'s
 `commit` on accept and `discard` on reject, the stage's read-only view and
@@ -1592,3 +1595,389 @@ recorded; where an earlier entry holds it, this names it.
   left to S1; replacing the bench BSIM4 card (no BSIM4 here); no device LU
   for datacenter cards (the planner's rent-or-buy prices it, no card file
   has the rows).
+
+## The production models
+
+**M1. VerA is a pinned dependency; its package came from a git clone.**
+`build.zig.zon` pins ESpice `main`'s URL, commit and hash. Zig's own fetch
+fails through this workspace's proxy, so the package was put in the global
+cache by `zig fetch` of a `git archive` of commit 0bc0092 from a clone of
+`https://github.com/scouren/vera`; `zig fetch` printed the pinned hash.
+The `vera` executable is built for the host at ReleaseFast (VerA's build
+script compiles unchanged on Zig 0.17.1). Ceiling: as V1 for Gompute.
+
+**M2. `-Dmodels` chooses the models; the default is `bsim4va`, `diode`, `mos1`, `psp103`.**
+`all` is every model ESpice `main` builds from `models/` (`build/models.zig`
+has its tables); a comma list names some. `gummel_poon` maps and compiles
+but nothing in the suites or the bench uses it, and it would add a
+ReleaseFast library to every build; `bsimcmg` generates but declares
+`setupInstance`, which the mapping refuses (docs/BENCH.md section 11 has
+every model). `all` is the 48 models the core compiles: the 50 the mapping
+takes less the NQS PSPs, whose size exceeds the core's comptime quotas
+(request 30); `zig build check -Dmodels=all` passes. The suites name
+`bsim4va` and `psp103` (and the device suite `diode` and `mos1` through
+its default cards), so `zig build test` needs them in the choice.
+Alternative: always build every model, about 90 libraries.
+
+**M3. A production model compiles once, as a static library rooted at the mapping file, ReleaseFast (superseded by ML1).**
+A generated model is about 24,000 lines; compiled inside the kernels, it
+would be analysed again in every test root that dispatches over
+`device.Kind` (about ten) and in each instance of the graph. Instead
+`build/models.zig` builds `src/device/vera_map.zig` as the root of one
+library per model, which instantiates the device in VerA's reference
+family and exports its calls over `f64` arrays; `device` reads only the
+model's tables (which unknowns, which patterns) and links the libraries.
+The libraries are ReleaseFast in every build mode, so one compile serves
+Debug tests, ReleaseFast tests and the bench. Cost: the bodies run without
+safety checks in a Debug test (the mapping's own code keeps its mode).
+Alternative: generic kernels over VerA's family in every root (the
+round-4 host's 37 to 60 s per root).
+
+**M4. A production model's `Model` is the prepared VerA card as `f64` words.**
+The library prepares the card (parameters by name, `derive`, `checkShape`,
+`checkCard`, `checkRange`, `setup`) and the core stores, copies and passes
+the bytes as `f64` words only the library reads; the words default to
+zero, which is no card (`card` makes one). This is request V16's adapter:
+VerA's card-time hooks run once per card on the host. A geometry is part
+of VerA's card, so each geometry is a batch (V2). Alternative: one named
+`f64` field per parameter and per setup value, converted back on every
+evaluation (about 1,400 conversions per BSIM4 call).
+
+**M5. VerA's remembered fields are the core's `State`; `accept` is `updateState` then `stateCtl(.commit)`.**
+Every `Instance` field the host does not write and every `State` field (as
+`staged__<name>`) is a committed column. `accept` rebuilds VerA's instance
+and state from the columns, runs `updateState` and `stateCtl(.commit)`,
+and returns the columns; the host commits, snapshots and restores them as
+array copies, so `stateCtl(.revert)` and `.query` have no caller. A
+device without `updateState` declares an empty `State`. An `updateState`
+that asks to reject (`request_reject_at`) gives NaN state: no caller can
+act on it (V12). Alternative: VerA's own staging in the core, which V10
+asks VerA to drop.
+
+**M6. Every evaluation is VerA's DC operating point, `SimState{}`.**
+The contract passes no analysis, time or iteration (V1). For BSIM4,
+PSP103 and the diode `sim_reads` is all false; MOS1 reads `iteration` and
+`$abstime` only outside a static analysis (its Meyer charges), so its
+static values are exact. A time-domain analysis needs V1 answered before
+MOS1's transient charges can be mapped. Alternative: a host-written
+`SimState` column, which changes the contract.
+
+**M7. A production model runs one point per library call, at any lane width (updated by ML2: one call per chunk, one point per element).**
+The kernel at width W calls the library W times, a lane each, so width W
+is width 1 lane by lane (tested bitwise) and `ddx` costs nothing extra
+(V6). The kernel needs no width-1 path and no model is refused. GPU
+entries are not generated for production models (D6: they are written by
+hand), so `kernel.evaluate.kernels` and `kernel.limit.kernels` list the
+hand-written models only. Alternative: a VerA family over `@Vector` lanes
+with the lead protocol, for the `batch_ok` models only.
+
+**M8. A batch merges the unknowns its card collapses (VerA's `collapse`).**
+`device.card` asks the library for the card's collapse and gives the
+circuit per device unknown the unknown it merges into
+(`BatchSpec.merges`); the circuit allocates only the unmerged internal
+unknowns and `Batch.unknownOf` follows a merge for the gather and the
+stamps, and the bodies run in families with `collapse_applied`. On the
+round-4 cards a BSIM4 instance has its 4 terminals and no internal unknown
+(18 uncollapsed); with `rdsmod`, `rgatemod` and `rbodymod` on, 6 internal
+nodes, as ngspice through OSDI (tested). The first version kept all 18 and
+made the 0 V branch flows of a dropped arm `x = 0`: correct, and the
+sparse factor took 31 to 46% of the bench (docs/BENCH.md section 11).
+Alternative: no collapse (V17 asks VerA for a device complete without it).
+
+**M9. `$mfactor` scales every row, charge and noise density, in the library.**
+VerA leaves LRM 6.3.6's scaling to its host (`docs/host/osdi.md`); the
+instance field `mfactor` is the core's, so the library multiplies what it
+returns. A mirror with m = 2 matches ngspice's `m=2` (tested; it failed
+before the scaling). Alternative: an instance field VerA ignores.
+
+**M10. Noise maps the white generators only.**
+The contract's noise is one density per generator with no frequency, so
+thermal and shot generators map (`coeff^2 * white`, times `mfactor`);
+flicker and table generators are left out, and a generator whose term is
+correlated or has a flicker part reads NaN (V18). Alternative: a
+frequency argument, which changes the contract.
+
+**M11. The operating-point oracle is ngspice loading the same source through OSDI, and ngspice's own BSIM4.**
+The ngspice 45.2 of round 4 was configured with `--disable-osdi`; the same
+source tree was rebuilt here with OSDI (`/home/claude/work/ngosdi`), and
+`vera --emit-osdi` builds the libraries. That oracle shares the device
+equations with the core and checks the mapping, the stamps and the
+solver; ngspice's own C BSIM4 on the deck's original card is the
+independent one, and on these circuits it agrees with the Verilog-A port to
+1.2e-15 V, so both carry ngspice's own tolerance (1e-8 relative plus
+1e-9 V at reltol 1e-10). PSP103 has only the first (ngspice 45 has no PSP).
+Each fixture also checks the ladder's rung against ngspice's log and, under
+OSDI, the unknown count.
+
+**M12. `zig build test` keeps the whole production suite.**
+On this host (docs/BENCH.md section 11) the models cost a cold build the
+`vera` executable once (about 290 s) and the four libraries (18 s for
+`bsim4va`, 34 s for `psp103`, about 1 s each for `diode` and `mos1`,
+ReleaseFast, one compile for every mode); after that a cold
+`zig build test` took 68 s and a warm one 2.3 s, and only an edit to the
+mapping file rebuilds the libraries (99 s for `zig build test`). The
+suite itself runs in seconds, so no `test-models` step was needed and the
+gates in `AGENTS.md` are unchanged. Alternative (the brief's, for a much
+slower default): diode, MOS1 and one BSIM4 test in `test`, the rest in
+`test-models`.
+
+## The model library (production models precompiled)
+
+The owner's two rules for this work: development builds link the
+production models from one precompiled ReleaseFast static library, so
+iterating never recompiles them, while a release build still compiles
+them inline with the core, both giving the same bits; and the core's
+device interface does not change, `src/device/vera_map.zig` staying the
+one temporary mapping file on the core side. The lead added a third: the
+core's compile cost must not grow with the number of models.
+
+**ML1. Two link paths, one core: a development build links the model library, a release build compiles the models inline.**
+`build/models.zig` compiles each chosen model as one object, rooted at a
+generated file whose only line calls `exportModel` of the library's
+sources (`src/vera/`) over the model's generated device, ReleaseFast for
+the build's target whatever `-Doptimize` says, and archives the objects
+into `libvera_models.a`; every instance's `device` links it. A release
+build is defined in one place, `build.zig`: `-Drelease` is ReleaseFast
+with `-Dmodel-link=inline`, where each artifact's `production` module
+imports one module per model and the same sources compile inside the
+artifact, the core's externals resolving in that one compilation;
+`-Dmodel-link=library|inline` forces either path for any build. The core
+is the same code on both paths and compiles nothing per production model:
+a production model is a layout record (`abi.Layout`) and a table of
+entries (`abi.Entries`) indexed by kind (rung 7, one call per chunk of
+4,096 elements); `device.Kind` still names every model, but only the five
+hand-written models are dispatched `inline else` (`device.HandWritten`),
+and every stage that only lays out, gathers or flags reads the layout
+record of either kind. `Device(kind)` takes a hand-written model; a
+production model has no comptime namespace, and its doors are
+`device.prepare`, `device.productionCard` and `ProductionCard.instance`.
+The brief asked for the release path to be "the generic path, so the
+compiler can inline model bodies into the evaluation kernels"; with the
+lead's rule the evaluation kernel of a production model is the library's
+chunk loop, where the model's body is inlined on both paths, and the
+release path adds only that core and models share a compilation. What
+that buys at run time is measured in ML5. Alternative: the core's generic
+kernels (`Evaluate`, `Limit`, `Shift`, `Accept` at four widths and two
+modes) instantiated per model in a release build, which is what made the
+`-Dmodels=all` ReleaseFast bench build run past 50 minutes.
+
+**ML2. One per-chunk C ABI, every symbol generated from one description.**
+`src/vera/abi.zig` (module `vera_abi`, no VerA and no core type) holds the
+layout record, the chunk (`inputs`, `outputs`, `card`, `first`, `end` over
+a batch's SoA columns) and `Entries`, a struct of the entry pointers:
+`layout`, `initialize`, `set` and `finish` (the card, with VerA's defaults,
+`derive`, `checkShape`, `checkCard`, `checkRange` and `setup`, and a
+status out), `instance` (an instance value by name, a status out),
+`collapse`, and the chunk entries `linearize` (values with derivatives),
+`residual` (values only, the rows and the charges; the brief's "values
+only", "residual-only" and "charges" families are this one entry, which is
+all the contract's `residual` and `q` ask), `limit`, `accept` (state
+commit) and `noise`. The library exports each field of `Entries` under
+`symbol(prefix, model, field)` = `vera_v1_<model>__<field>` in one
+comptime loop (`src/vera/root.zig`), and the core declares each as an
+external in another (`abi.externs`), so a field added is a compile error
+on the side that lacks it, `-Dmodels=all` links 48 models without a clash,
+and a library built from another ABI version does not link. The record
+carries the version and the sizes of the record and the chunk, and
+`vera_map.check` refuses a record that disagrees, or whose lists point
+outside the core's tables, before the first card (`error.LibraryMismatch`).
+Widths: every entry runs width 1, one element at a time, as M7 did per
+call. Widths 4 and 8 are not built for the `batch_ok` models: of the
+default set only `diode` and `mos1` declare `batch_ok`, both with
+`batch_lead`, so a wide entry needs VerA's lead protocol over a vector
+family with derivative lanes, which VerA's `lib/` does not ship (its
+testbench carries a values-only one), and round 4 measured divergent,
+unsorted batches slower than scalar; `bsim4va` and `psp103` do not
+declare `batch_ok` (V6). A wide entry is a new field of `Entries` and a
+width in the record, nothing in the callers' shape. The shift that
+carries a limited batch's `f` back to the iterate is the core's own
+arithmetic, `kernel.limit.Shift`'s written over the record's outputs
+(`kernel/library.zig`), run in the same chunk after `limit` and
+`linearize`.
+
+**ML3. The two paths give the same bits, and nothing changes the float mode.**
+`tests/model_link.zig`, one root per model of the default set: the
+library's entries against a second copy of the same sources compiled in
+the test (symbols under the prefix `inline_`) at the build's mode,
+ReleaseFast under `zig build test-release -Drelease`, which is the release
+build's mode (Debug without `-Drelease`): the layout records with the
+instance fields' names, the prepared card, the collapse, and every chunk
+entry on 64 seeded biases, bit for bit. The copy compiles each model a
+second time, so the check is its own step of the release tier and never
+part of `zig build test`, which compiles no production model. Seen
+red: a factor of one ulp applied only where the library's mode is
+ReleaseFast failed it on every model. Neither `src/vera/` nor a generated
+device calls `@setFloatMode`, and Zig's ReleaseFast neither reassociates
+nor contracts unless asked; the one fused operation is VerA's own, its
+reference family's derivative lanes as `@mulAdd` where the target has FMA
+(`fma_lanes`, chosen per target, not per mode), the same on both paths
+because both compile for the build's target. Setting `.optimized` in the
+library's chunk loop alone moved no bit, because a float mode is per scope
+and the arithmetic sits in VerA's family functions; that run proves
+nothing and is recorded only so nobody reads it as proof. The release tier
+also builds the release executable and runs every case on it, `zig build
+bench -Drelease`; the whole suite on the inline path, `zig build test
+-Dmodel-link=inline`, still builds, but compiles every model into each of
+its roots, and is not a gate.
+
+**ML4. GPU images of the model set: the seam, not built (plan phase 6).**
+The same model set will be compiled once to PTX and SASS per card. The
+seam is where ML1 put the CPU objects: `build/models.zig` already makes one
+module per model over `src/vera/`; a GPU image is the same module compiled
+for `nvptx64` with one exported kernel per chunk entry (one thread per
+element, the chunk's `first` from the thread index), embedded as machine
+code (round 4: 3 to 9 ms to load embedded SASS against 14.5 to 49.5 s from
+PTX). The layout record is shared with the CPU objects, and the core's
+table gains one entry set per backend. Nothing of it is built.
+
+**ML5. Build and run time, before and after.**
+Host: 2 cores, 7.5 GB, shared with other builders (one of them held a core
+through most of the "after" runs), the default four models. "Before" is
+the `models` builder's figures at 783054c (BENCH section 11), whose suite
+was smaller; "after" is this design, measured once each, at a3c512d (the
+cold column, before `main`'s small-signal merge) and at the head (the
+edits, with `tests/model_link.zig` out of `zig build test`). A cold row is
+the first run of its command in an empty `.zig-cache`, after the rows
+above it.
+
+| Command | Before | After |
+|---|---|---|
+| `zig build`, cold (VerA's compiler about 290 s of it) | 586 s | 374 s |
+| `zig build test`, cold, after it | 68 s | 244 s (the model-link copies in Debug inside) |
+| `zig build test -Doptimize=ReleaseFast`, cold | not measured | 1,022 s (the copies inside); 1,007 s at the head, no model in it: LLVM on the 44 roots |
+| `zig build test`, warm, nothing changed | 2.3 s | 3.2 s |
+| `zig build test` after an edit to `src/core/root.zig` | not measured | 244 s; no model compiles |
+| `zig build test` after an edit to `src/device/vera_map.zig` | 99 s (the four libraries rebuilt) | 275 s; no model compiles |
+| `zig build test` after an edit to the library (`src/vera/`) | (no library) | 299 s (the four objects and the copies) |
+| `zig build test-release -Drelease` (the four copies, ReleaseFast) | (none) | 126 s |
+| `zig build bench -Dprobe` (most of it the run) | 35 s | 83 s |
+| `zig build bench -Drelease -Dprobe` (models inline) | (none) | 198 s |
+| `zig build bench -Dmodels=all`, ReleaseFast | over 50 min, unfinished | not measured |
+
+Where the edits' time goes, from Zig's own summary: no step compiles a
+model; the 44 test roots recompile in about 47 s of compiler time
+together, and the rest is the tests running again, 180 s of it
+`bench_cases` (Debug, built with the probe in and out, 90 s each;
+request 35). The model objects cost about 63 s of one core, once per
+cache (`psp103` 40 s, `bsim4va` 21 s, `mos1` and `diode` 1 s each), and
+are rebuilt only by an edit to `src/vera/`, the generated models or VerA;
+`tools/model_cache.py` checks that a core edit and another build mode
+reuse them. The core's compile does not grow with the model count (a
+model is one row of the externals' table), so `-Dmodels=all` costs the
+48 objects once and nothing per test root; the before design instantiated
+every kernel per model in every root, which is what ran past 50 minutes.
+Worktrees can share one local cache (`ZIG_LOCAL_CACHE_DIR` set to one
+directory), and it pays for the largest cold step only: a second worktree
+on this cache reused VerA's compiler (the 290 s step) and the GPU tool,
+and compiled everything else again (`zig build check` in 61 s, mostly
+the four objects), because Zig keys a source file of the build root,
+and a run step's input file, on its absolute path, so the same file in
+another worktree is another input. No build option changes that.
+
+At run time the library costs nothing measurable against the inline
+path. The two bench executables (`zig build bench -Dprobe`, and with
+`-Drelease`) ran three times each, alternating, on the seven BSIM4 cases;
+the best `evaluate` rate of each path differs by -2.4% to +4.6% per case
+(inline faster on six), inside the host's run-to-run spread (up to 40%
+with another builder running); docs/BENCH.md section 14 has the rows.
+What does show is the per-chunk call against the per-point one of the
+design before: the four operating-point cases' best rates are 18% to 27%
+below section 11's (909 against 1,144 ns per item on the small chain).
+The inline path is kept for what a release needs, one artifact with
+nothing to link, and the bitwise check (ML3) is what makes it safe to
+ship the path the tests did not run.
+
+**ML6. Files outside the model library's own, edited for it.**
+`src/device/models.zig`, `batch.zig`, `root.zig`, `assembly.zig` (the
+production arm, the layout record read by every layout-only stage);
+`src/kernel/root.zig` and `library.zig`; `src/technique/charge_flux_mna.zig`
+(device contributions from the layout record), `src/operating_point.zig`
+(re-seeding a limiting batch), `src/small_signal/noise_sources.zig` and
+`parameters.zig` (ML10), `src/events/state.zig` and
+`src/analysis/tran.zig` (ML7), `src/run/features.zig` and
+`src/bench/measure.zig` (a batch's name from its tag); `src/bench/circuits/cmos.zig`,
+`tests/fixtures/models/circuits.zig`, `tests/models.zig`,
+`tests/devices.zig`, `tests/assembly.zig` (the production doors and
+`HandWritten`); `src/registry/case.zig` (a branch quota the merged case
+registry exceeded: every case's size text counts against one budget, and
+the merge of `main` brought it to eighteen cases); `build.zig` (the
+options `-Drelease` and `-Dmodel-link`, the `test-release` step, the
+ABI module in every instance). Each adds or reads the record in place of
+a per-model instantiation; no contract declaration and no meaning
+changed.
+
+**ML7. The time loop drives device state: committed at the start point and on every accepted step, set back elsewhere.**
+`assembly.acceptStep` runs every stateful batch's `accept` at the step's
+unknowns and then `events.state.Planes.settle`: the accepted lanes commit
+their pending values, every other lane's pending values are set back to
+its committed ones, so a rejected or staged lane (a stage point of TR-BDF2
+too) leaves the committed plane as it was and the two planes agree after
+every step. `tran.zig` calls it once in `commit` (after the
+`commit_snapshot` region, because `accept` opens its own `evaluate`
+regions) and once at the start point, before the start's charges are read,
+since the start point is an accepted point (ngspice accepts its operating
+point the same way). No lane accepted, no evaluation. Cost: one more
+model evaluation per instance and accepted step on a stateful batch
+(VerA's `acceptQ`, which shares one core pass with the charges, is not
+used: the contract keeps `accept` apart from `q`). On the BSIM4 deck of
+ML8 the path latches move no value: the deck matches ngspice with the
+commits removed as well, so the protocol is proved by the two-lane test
+in `tests/models.zig` (a rejected lane bitwise as before, an accepted
+one as `accept` alone gives), seen red on a step end that commits every
+lane. Alternative: commit inside the integrator's own state; the loop
+already owned `commit_snapshot`.
+
+**ML8. BSIM4 in time against ngspice's own BSIM4 (decision T13's policy).**
+`tests/fixtures/ngspice_transient.py` writes a fourth deck: five CMOS
+inverters of ngspice 45.2's own C BSIM4 on the round-4 cards (their
+`.model` lines unchanged), 0.4 and 0.8 um by 0.1 um with their junction
+areas, driven by a 1.2 V pulse train, to 2 ns at ngspice's default
+temperature (the hand-written decks keep 300 K). The core runs the
+Verilog-A port through its library and takes ngspice's 232 points (times
+within 2e-25 s), its 0 rejections and its 549 iterations, the values
+within 2.8e-9 V capped and at the default control; the tolerance is 3e-8
+V, about ten times that, as T13 sets them. The oracle is independent of
+the port (another implementation of the same equations). Seen red: with
+the carry of a limited production batch's currents to the iterate
+removed, the operating points still pass and this deck fails.
+
+**ML9. The production models in the bench, in time.**
+Three cases beside the four operating points: `tran_prelayout_bsim4_single`
+(500 CMOS inverters, the oracle's 1k transistors), `tran_prelayout_bsim4_sweep`
+(25 inverters at 16 supplies in one lane batch) and `tran_postlayout_bsim4`
+(100 inverters, every wire an RC ladder of 10 segments), each under the
+fixture's pulse train for 2 ns. They start from the logic state of a low
+input (`circuits.cmosLow`, ngspice's `uic` with every unknown given) and
+not from an operating point: when they were written the bench sized its
+ledger for the case's own queries, and an operating-point prerequisite was
+one query more (it corrupted the ledger in a ReleaseFast run); the merge
+of `main` brought a ledger sized for prerequisites, and the bench's other
+transients start from a kicked state the same way. docs/BENCH.md section
+14 has the report.
+
+**ML10. Production models in the small-signal analyses (the merge of `main`).**
+The small-signal module dispatched on `device.Device(kind)` for every
+model; a production model has no such namespace (ML1), so its noise
+sources and its parameters' names now come from the layout record, which
+gained the instance fields' names (`abi.Layout.field_names`), and a
+production model's densities come from its library's `noise` entry, one
+call per instance and operating point (this runs once per analysis, not
+per iteration), at its default state; a card field of a production model
+is named by its word (`<model>.<batch>.word<k>`: the card is VerA's
+prepared `Model`, not named parameters). So AC, noise and sensitivity
+run with production models; `operating_point.zig`'s re-seed reads the
+record as `op`'s did. What the generators are (request 34): the record
+lists each model's white generators by name and rows (M10): `bsim4va`
+16 (channel thermal, five shot, the gate, drain, source and body
+resistances; its flicker generator left out), `psp103` 14, `mos1` 3,
+`diode` 2. A generator on a resistance the card collapses enters and
+leaves the same row and adds nothing; a correlated or flicker term reads
+NaN, so a noise analysis over such a model reports NaN until V18. The
+AC fixture: `tests/fixtures/ngspice_ac.py` runs a BSIM4 common-source
+amplifier on ngspice 45.2's own BSIM4, 26 frequencies from 1 MHz to
+100 GHz; the core's output phasor is within 5.6e-12 of its magnitude at
+the worst frequency and its operating point 5.6e-16 V from ngspice's, and
+the tolerance is 6e-11, about ten times that (T13). Seen red: a
+production model's capacitance stamps entered unsigned fail it (and the
+BSIM4 transient deck of ML8).
+
