@@ -1,11 +1,9 @@
-//! Known-gap checks of the time loop: B5 (registered item 2), A6 (item 3),
-//! and S4 (item 8). Each check is the test that
-//! will hold once its body lands, against a closed form or an independent
+//! Known-gap checks of the time loop: A6 (item 3) and S4 (item 8). Each
+//! check is the test that will hold once its body lands, against a closed form or an independent
 //! recursion; while a body is a stub the check fails with its error.
-//! Cites: build brief 2.5 items 2, 3 and 8, 4.6, 4.7 and 4.10.
+//! Cites: build brief 2.5 items 3 and 8, 4.6, 4.7 and 4.10.
 //!
 //! Contents:
-//! - `pub fn stepMachine(gpa: Allocator) anyerror!void`
 //! - `pub fn adjointNoise(gpa: Allocator) anyerror!void`
 //! - `pub fn warpedEnvelope(gpa: Allocator) anyerror!void`
 
@@ -16,41 +14,6 @@ const device = @import("device");
 const solver = @import("solver");
 const integrate = solver.integrate;
 const ground = core.circuit.ground;
-
-/// Oracle (brief 4.10, B5 against the trapezoid at matched accuracy): an RC
-/// whose source steps from 0 to 1 V at t = 0, `v(t) = 1 - exp(-t / RC)`.
-/// B5's worst error over its points must be within 5 reltol of the step's
-/// 1 V, its audit finite, and a fixed-step trapezoid (the incumbent's
-/// formula, `coefficients.zig`) must need at least as many steps to reach
-/// the same worst error.
-pub fn stepMachine(gpa: Allocator) anyerror!void {
-    const resistance: f64 = 1e3;
-    const capacitance: f64 = 1e-9;
-    const tau = resistance * capacitance;
-    var circuit = try rcCircuit(gpa, resistance, capacitance);
-    defer circuit.deinit();
-    const out = core.circuit.Circuit.unknownOf(.from(1)).index();
-    const points_max = 4_096;
-    const times = try gpa.alloc(f64, points_max);
-    defer gpa.free(times);
-    const values = try gpa.alloc(f64, points_max * circuit.unknown_count);
-    defer gpa.free(values);
-    var trace: integrate.step_machine.Trace = .{ .times = times, .values = values };
-    const accuracy: core.Accuracy = .{};
-    try integrate.step_machine.run(gpa, &circuit, .{ .source = 0, .volts = 1, .end = 5 * tau }, accuracy, &trace);
-    if (trace.point_count < 2) return error.NoPoints;
-    if (!std.math.isFinite(trace.audit)) return error.AuditNotFinite;
-    var worst: f64 = 0;
-    for (0..trace.point_count) |point| {
-        const exact = 1 - @exp(-times[point] / tau);
-        worst = @max(worst, @abs(values[point * circuit.unknown_count + out] - exact));
-    }
-    if (worst > 5 * accuracy.reltol) return error.ErrorAboveTolerance;
-    // At most 2^20 steps: a trapezoid that needs more has lost already.
-    var steps: u32 = 4;
-    while (steps < 1 << 20 and fixedTrapezoidWorst(steps, 5 * tau, tau) > worst) steps *= 2;
-    if (trace.point_count - 1 > steps) return error.MoreStepsThanTrapezoid;
-}
 
 /// Oracle (brief 4.10, A6 against the covariance recursion): two nodes,
 /// `G` not symmetric (a one-way transconductance from node 0 to node 1),
@@ -153,18 +116,6 @@ pub fn warpedEnvelope(gpa: Allocator) anyerror!void {
 
 // ---- private ----
 
-/// A source at node `in` (0 V at its operating point), R from `in` to
-/// `out`, C from `out` to ground. Nodes in creation order: `in`, `out`.
-fn rcCircuit(gpa: Allocator, resistance: f64, capacitance: f64) !core.circuit.Circuit {
-    var b: core.circuit.Builder = try .init(gpa, .{ .nodes = 2, .name_bytes = 8, .voltage_sources = 1, .resistors = 1, .capacitors = 1 });
-    errdefer b.deinit();
-    const in = b.node("in");
-    const out = b.node("out");
-    b.voltageSource(in, ground, 0);
-    b.resistor(in, out, resistance);
-    b.capacitor(out, ground, capacitance);
-    return b.finish();
-}
 
 /// A capacitor from `top` to ground in parallel with an LRS coil.
 fn tankCircuit(gpa: Allocator, inductance: f64, series: f64, capacitance: f64) !core.circuit.Circuit {
@@ -177,28 +128,7 @@ fn tankCircuit(gpa: Allocator, inductance: f64, series: f64, capacitance: f64) !
     return b.finish();
 }
 
-/// The worst error over the grid of `C dv/dt + (v - 1) / R = 0` from
-/// `v(0) = 0` integrated by the trapezoid in `steps` equal steps to `end`,
-/// the first step backward Euler, as after a breakpoint.
-fn fixedTrapezoidWorst(steps: u32, end: f64, tau: f64) f64 {
-    const Scalar = core.lanes.Lanes(f64, 1);
-    const h = end / @as(f64, @floatFromInt(steps));
-    // In units where R = 1 and C = tau: q = tau v, current v - 1.
-    var v: f64 = 0;
-    var q_old: f64 = 0;
-    var rate_old: f64 = 1;
-    var worst: f64 = 0;
-    for (0..steps) |k| {
-        const w = integrate.coefficients.weights(if (k == 0) .backward_euler else .trapezoid, h, h);
-        const history = w.previous * q_old + w.before * q_old + w.slope * rate_old;
-        v = (1 - history) / (1 + w.current * tau);
-        const q_new = tau * v;
-        rate_old = integrate.coefficients.rate(Scalar, w, q_new, q_old, q_old, rate_old);
-        q_old = q_new;
-        worst = @max(worst, @abs(v - (1 - @exp(-@as(f64, @floatFromInt(k + 1)) * h / tau))));
-    }
-    return worst;
-}
+
 
 /// `a^-1 m a^-T` for 2 by 2 matrices.
 fn sandwich(a: [2][2]f64, m: [2][2]f64) [2][2]f64 {

@@ -78,6 +78,10 @@ pub const Waveform = struct {
     /// count of the analysis's `schema` less the time). Grown with the
     /// allocator the analysis's `run` is given; the spine frees it.
     points: std.ArrayList(f64) = .empty,
+    /// The time of every event located on the row's dense output and
+    /// settled (a step cut there, or landed on), in order; grown and freed
+    /// the same way.
+    events: std.ArrayList(f64) = .empty,
 };
 
 /// What a row's time loop did: its steps, solves, events and audit.

@@ -104,7 +104,6 @@ test fails when it differs, and prints the block to paste.
 | Marker | Registered item (brief 2.5) | Body | To adapt | Fails with |
 |---|---|---|---|---|
 | `nested_dissection` | 1, `nested_dissection` | `src/solver/linear/nested_dissection.zig` | ESpice `development` `src/solver/nd.zig` (a5364cd) | `NotBuilt` |
-| `step_machine` | 2, `step_machine` | `src/solver/integrate/step_machine.zig` | ESpice `development` `src/analysis/tran/trbdf2.zig` (a5364cd); round 2 `x5_step_machine.py` | `NotBuilt` |
 | `adjoint_sampled_noise` | 3, `adjoint_sampled_noise` | `src/solver/integrate/adjoint_noise.zig` | round 1 `e1_noise_mc.py` | `NotBuilt` |
 | `torn_krylov` | 5, `torn_krylov` | `src/solver/linear/torn_krylov.zig` | ESpice `main` `src/solver/gmres.zig`, `bbd.zig` (9578555); round 4 `bigdesigns/run_design.py` | `NotBuilt` |
 | `bit_equal_bypass` | 6, `bit_equal_bypass` | `src/solver/nonlinear/bypass.zig` | round 3 `prelayout/p1_dedup.py` | `NotBuilt` |

@@ -97,6 +97,8 @@ pub const Report = struct {
     continuation: []solver.nonlinear.continuation.Record,
     /// What each transient query's time loop did; zero counts elsewhere.
     steps: []registry.analysis.Steps,
+    /// The times of the events each transient query settled.
+    events: [][]const f64,
     /// The plan of each query's lane batch.
     plans: []plan.Plan,
     /// Why each query's batch did not run, or null.
@@ -183,7 +185,10 @@ const Spine = struct {
         }
         for (spine.solo) |*solo| solo.deinit(gpa);
         gpa.free(spine.solo);
-        for (spine.waveforms) |*row| row.points.deinit(gpa);
+        for (spine.waveforms) |*row| {
+            row.points.deinit(gpa);
+            row.events.deinit(gpa);
+        }
         gpa.free(spine.waveforms);
         gpa.free(spine.steps);
         gpa.free(spine.converged);
@@ -250,10 +255,14 @@ const Spine = struct {
                     .newton_iterations = A.iterations_estimate,
                     .lanes = view.population,
                 }, models);
-                const placing = plan.place(spine.session.machine, &problem, spine.session.contract, spine.session.overrides);
+                // An integrator pin reaches the batches that step in time
+                // (DECISIONS T9): a session of transients holds their operating points too.
+                var overrides = spine.session.overrides;
+                if (problem.family != .transient) overrides.integrator = null;
+                const placing = plan.place(spine.session.machine, &problem, spine.session.contract, overrides);
                 probe.end(planned, spine.io, spine.ledger, worker, first, .plan, view.lanes.len);
                 const placed = placing catch |cause| {
-                    const field = plan.refusal(spine.session.machine, &problem, spine.session.contract, spine.session.overrides).?.field;
+                    const field = plan.refusal(spine.session.machine, &problem, spine.session.contract, overrides).?.field;
                     return refuse(spine, view, lane_outcomes, .{ .pin = .{ .field = field, .cause = cause } });
                 };
                 for (view.lanes) |lane| spine.plans[lane.index()] = placed;
@@ -412,6 +421,7 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
         .iterations = try arena.alloc(u16, query_count),
         .continuation = try arena.alloc(solver.nonlinear.continuation.Record, query_count),
         .steps = try arena.alloc(registry.analysis.Steps, query_count),
+        .events = try arena.alloc([]const f64, query_count),
         .plans = try arena.alloc(plan.Plan, query_count),
         .refusals = try arena.alloc(?Refusal, query_count),
     };
@@ -421,6 +431,7 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
         report.iterations[query] = spine.iterations[row.index()];
         report.continuation[query] = spine.continuation[row.index()];
         report.steps[query] = spine.steps[row.index()];
+        report.events[query] = try arena.dupe(f64, spine.waveforms[row.index()].events.items);
         report.plans[query] = spine.plans[row.index()];
         report.refusals[query] = spine.refusals[row.index()];
         const points = spine.waveforms[row.index()].points.items;
@@ -529,8 +540,7 @@ fn unbuilt(placed: plan.Plan) ?plan.Field {
         .torn_krylov => return .linear,
     }
     switch (placed.what.integrator) {
-        .none, .trapezoid_gear2 => {},
-        .step_machine => return .integrator,
+        .none, .trapezoid_gear2, .step_machine => {},
     }
     switch (placed.what.steady) {
         .none => {},
