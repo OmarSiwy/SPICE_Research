@@ -93,7 +93,5 @@ fn wideShare(counts: sparse_lu.Counts) f64 {
 
 /// The kernel name of a device batch: its model's name, the key of its machine-file rows.
 fn kernelName(batch: core.circuit.Batch) []const u8 {
-    return switch (device.kindOf(batch)) {
-        inline else => |kind| device.Device(kind).name,
-    };
+    return @tagName(device.kindOf(batch));
 }

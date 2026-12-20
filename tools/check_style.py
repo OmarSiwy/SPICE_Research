@@ -22,9 +22,11 @@ SEPARATOR = re.compile(r"^// -+ private -+$")
 TEST_SEPARATOR = re.compile(r"^// -+ tests -+$")
 SKIP_DIRS = {".git", "target", "zig-out", ".zig-cache", "zig-cache", "zig-pkg", "node_modules"}
 # Copied from ESpice main at 9578555 on the owner's instruction and kept
-# byte-identical (docs/PROVENANCE.md holds the proof commands). Restyling them
+# byte-identical (docs/PROVENANCE.md holds the proof commands); `models/` is
+# ESpice's Verilog-A sources, also byte-identical. Restyling them
 # would break that proof, so the gate does not read them.
 COPIED = (
+    "models/",
     "src/output/",
     "src/core/result.zig",
     "src/core/measure_card.zig",

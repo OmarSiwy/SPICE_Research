@@ -1,6 +1,7 @@
-//! Suite: the transient against ngspice 45.2 on three decks a committed
+//! Suite: the transient against ngspice 45.2 on four decks a committed
 //! generator writes (an RC pulse train, a rectifier with the hand-written
-//! EM1, an inverter chain with the hand-written SQL), each a fixture with
+//! EM1, an inverter chain with the hand-written SQL, a CMOS chain of the
+//! production BSIM4 against ngspice's own BSIM4), each a fixture with
 //! its own tolerance (decision 6.12): capped at 2 ps against ngspice
 //! capped; at the default step control no further from that reference
 //! than ngspice is, on about as many points; and the RC deck's accepted
@@ -26,6 +27,7 @@ const registry = @import("registry");
 const Circuit = core.circuit.Circuit;
 const ground = core.circuit.ground;
 const fixture: Fixture = @import("fixtures/ngspice_transient.zon");
+const cards = @import("fixtures/models/circuits.zig").cards;
 
 /// A host with no card: every plan runs on the CPU.
 const machine: plan.machine.Machine = .{ .host = .{ .name = "test host" } };
@@ -64,6 +66,7 @@ const Fixture = struct {
     rc_pulse: Deck,
     rectifier: Deck,
     inverter_chain: Deck,
+    bsim4_chain: Deck,
 };
 
 /// The inverter chain's length.
@@ -71,6 +74,9 @@ const stages = 5;
 
 /// The nodes the inverter chain watches, in the fixture's order.
 const chain_nodes: []const []const u8 = &.{ "v(o0)", "v(o1)", "v(o2)", "v(o3)", "v(o4)" };
+
+/// The nodes the BSIM4 chain watches, in the fixture's order.
+const bsim4_nodes: []const []const u8 = &.{ "v(s1)", "v(s2)", "v(s3)", "v(s4)", "v(s5)" };
 
 // ---- private ----
 
@@ -180,6 +186,35 @@ fn inverterChain(gpa: Allocator) !Circuit {
     return b.finish();
 }
 
+/// Five CMOS inverters of the production BSIM4 on the round-4 cards, as
+/// the generator's `bsim4_chain` deck: each transistor its own geometry,
+/// so one card (and one batch) per polarity.
+fn bsim4Chain(gpa: Allocator) !Circuit {
+    const geometry_n: []const device.Parameter = &.{ .{ .name = "w", .value = 0.4e-6 }, .{ .name = "l", .value = 0.1e-6 }, .{ .name = "ad", .value = 0.1e-12 }, .{ .name = "as", .value = 0.1e-12 }, .{ .name = "pd", .value = 1.3e-6 }, .{ .name = "ps", .value = 1.3e-6 } };
+    const geometry_p: []const device.Parameter = &.{ .{ .name = "w", .value = 0.8e-6 }, .{ .name = "l", .value = 0.1e-6 }, .{ .name = "ad", .value = 0.2e-12 }, .{ .name = "as", .value = 0.2e-12 }, .{ .name = "pd", .value = 2.1e-6 }, .{ .name = "ps", .value = 2.1e-6 } };
+    const n_card = try device.prepare(gpa, .bsim4va, cards.bsim4_nch.parameters, geometry_n);
+    defer gpa.free(n_card);
+    const p_card = try device.prepare(gpa, .bsim4va, cards.bsim4_pch.parameters, geometry_p);
+    defer gpa.free(p_card);
+    var b: core.circuit.Builder = try .init(gpa, .{ .nodes = 2 + stages, .name_bytes = 32, .voltage_sources = 2, .waveform_values = 8, .batches = 2 });
+    errdefer b.deinit();
+    const vdd = b.node("vdd");
+    const in = b.node("in");
+    b.voltageSource(vdd, ground, 1.2);
+    b.voltageWaveform(in, ground, .{ .pulse = .{ .low = 0, .high = 1.2, .delay = 0.1e-9, .rise = 50e-12, .fall = 50e-12, .width = 0.45e-9, .period = 1e-9 } });
+    const downs = try device.productionCard(&b, .bsim4va, n_card, stages);
+    const ups = try device.productionCard(&b, .bsim4va, p_card, stages);
+    var previous = in;
+    for (0..stages) |stage| {
+        var name: [2]u8 = .{ 's', '1' + @as(u8, @intCast(stage)) };
+        const out = b.node(&name);
+        try downs.instance(&b, &.{ out, previous, ground, ground }, &.{});
+        try ups.instance(&b, &.{ out, previous, vdd, vdd }, &.{});
+        previous = out;
+    }
+    return b.finish();
+}
+
 /// Runs `deck` on `circuit` capped and at the default control and checks
 /// both against ngspice's: the capped run within the deck's tolerance at
 /// the reference's times; the default run on ngspice's points (times within
@@ -225,4 +260,13 @@ test "an inverter chain with SQL: capped and at the default control, ngspice's p
     var circuit = try inverterChain(gpa);
     defer circuit.deinit();
     try checkDeck(gpa, &circuit, fixture.inverter_chain, chain_nodes);
+}
+
+test "a BSIM4 CMOS chain: capped and at the default control, ngspice's own BSIM4's points and values within the fixture's tolerances" {
+    // Oracle: ngspice 45.2's own C BSIM4 on the round-4 deck's cards; the
+    // core runs the Verilog-A port of the same model through its library.
+    const gpa = testing.allocator;
+    var circuit = try bsim4Chain(gpa);
+    defer circuit.deinit();
+    try checkDeck(gpa, &circuit, fixture.bsim4_chain, bsim4_nodes);
 }

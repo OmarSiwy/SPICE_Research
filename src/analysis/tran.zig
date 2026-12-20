@@ -438,6 +438,9 @@ fn Batch(comptime T: type) type {
             }
             for (0..count) |lane| self.watch.settle(lane, self.x);
             assembly.seedLimits(context.circuit, context.layout, &self.stage, self.x, context.pool);
+            // The start point is accepted: device state is committed there before its charges are read.
+            @memset(self.flags[0], true);
+            assembly.acceptStep(context.circuit, context.layout, &self.stage, self.x, self.flags[0], context.pool, context.width, site);
             assembly.linearize(.iteration, context.circuit, context.layout, &self.stage, self.x, context.pool, context.width, site);
             T.deviceCharges(context.system, self.stage, &self.planes, context.pool, context.width);
             T.charges(context.system, &self.planes, unknowns, self.dx, context.pool, context.width);
@@ -650,7 +653,9 @@ fn Batch(comptime T: type) type {
 
         /// The accepted lanes' past moved one point on, the staged lanes'
         /// stage point kept, the rejected lanes' iterate set back to their
-        /// accepted point (`commit_snapshot`, its items the bytes moved).
+        /// accepted point (`commit_snapshot`, its items the bytes moved);
+        /// then device state committed for the accepted lanes and set back
+        /// for the others (`assembly.acceptStep`, its own `evaluate` regions).
         fn commit(self: *Self, context: Context(T)) void {
             const site = context.site;
             const committed = probe.begin(site.io);
@@ -672,6 +677,7 @@ fn Batch(comptime T: type) type {
                 .rejected => 1,
             };
             probe.end(committed, site.io, site.ledger, site.worker, site.query, .commit_snapshot, moved * context.system.unknown_count * @sizeOf(f64));
+            assembly.acceptStep(context.circuit, context.layout, &self.stage, self.x, self.flags[0], context.pool, context.width, site);
         }
 
         /// Appends each lane flagged accepted in `results` (every lane when

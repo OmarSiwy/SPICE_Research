@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Generates tests/fixtures/ngspice_transient.zon: ngspice 45.2's transients
-of three decks, each a fixture with its own tolerance (brief decision 6.12).
+of four decks, each a fixture with its own tolerance (brief decision 6.12).
 
 Usage:
     python3 -I tests/fixtures/ngspice_transient.py <ngspice> > tests/fixtures/ngspice_transient.zon
@@ -18,6 +18,13 @@ The decks, written below and typed once more in tests/ngspice_transient.zig:
    and w = l, which is the hand-written SQL), 10 fF on every output, driven
    by a 1.8 V pulse train (delay 0.1 ns, edges 50 ps, width 1.9 ns,
    period 4 ns), to 8 ns.
+4. `bsim4_chain`: five CMOS inverters of ngspice's own BSIM4 (level 54) on
+   the round-4 deck's cards (`tests/cards/bsim4_nch.zon`, `bsim4_pch.zon`,
+   their `.model` lines unchanged; 0.4 um and 0.8 um by 0.1 um with their
+   junction areas), from 1.2 V, driven by a 1.2 V pulse train (delay
+   0.1 ns, edges 50 ps, width 0.45 ns, period 1 ns), to 2 ns, at ngspice's
+   default temperature. The core runs the same source ported to Verilog-A
+   (`models/bsim4va.va`) through VerA, so the oracle is independent of it.
 
 Each deck runs twice. With the step capped at 2 ps (the round-4 decks'
 cap) the script keeps every accepted point at least `SPACING` after the
@@ -39,11 +46,14 @@ not a 1e-6 oracle.
 """
 import math
 import os
+import re
 import subprocess
 import sys
 import tempfile
 
 CAP = 2e-12
+CARDS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "cards")
+HAND_WRITTEN_TEMPERATURE = ".options temp=26.85 tnom=26.85"
 SPACING = 0.05e-9
 CLOSED_FORM_BOUND = 1e-3
 
@@ -80,6 +90,34 @@ INVERTER_CHAIN = {
               "capped and 3.5e-5 V at the default control on a 1.8 V swing; MOS1's gmin through "
               "20 kohm adds 3.8e-8 V.",
 }
+
+
+def bsim4_card(name):
+    """The `.model` line of `tests/cards/<name>.zon`, renamed `name`."""
+    with open(os.path.join(CARDS, name + ".zon")) as handle:
+        line = re.search(r'\.line = "([^"]*)"', handle.read()).group(1)
+    return re.sub(r"^\.model\s+\S+", f".model {name}", line, flags=re.I)
+
+
+BSIM4_CHAIN = {
+    "lines": ["vdd vdd 0 1.2", "vin in 0 pulse(0 1.2 0.1n 50p 50p 0.45n 1n)", bsim4_card("bsim4_nch"), bsim4_card("bsim4_pch")],
+    "options": "",
+    "tran": (10e-12, 2e-9),
+    "nodes": [f"s{k}" for k in range(1, 6)],
+    "capped": 3e-8,
+    "default": 3e-8,
+    "reason": "The same 232 points (times within 2e-25 s), 0 rejections and 549 iterations as ngspice's "
+              "own BSIM4; the values within 2.8e-9 V capped and at the default control on a 1.2 V swing, "
+              "which is where Newton stops at ngspice's default tolerances: at a converged point its C "
+              "BSIM4 and the Verilog-A port agree to 1.2e-15 V (DECISIONS M11).",
+}
+previous = "in"
+for stage in range(1, 6):
+    BSIM4_CHAIN["lines"] += [
+        f"mp{stage} s{stage} {previous} vdd vdd bsim4_pch w=0.8u l=0.1u ad=0.2p as=0.2p pd=2.1u ps=2.1u",
+        f"mn{stage} s{stage} {previous} 0 0 bsim4_nch w=0.4u l=0.1u ad=0.1p as=0.1p pd=1.3u ps=1.3u",
+    ]
+    previous = f"s{stage}"
 STAGES = 5
 previous = "in"
 for stage in range(STAGES):
@@ -98,7 +136,7 @@ def run_ngspice(ngspice, deck, tmax):
         out = os.path.join(work, "out.txt")
         vectors = " ".join(f"v({name})" for name in deck["nodes"])
         body = deck["lines"] + [
-            ".options temp=26.85 tnom=26.85",
+            deck.get("options", HAND_WRITTEN_TEMPERATURE),
             ".control", "set wr_singlescale", "set wr_vecnames", "option numdgt=17",
             f"tran {step!r} {stop!r}{cap}", f"wrdata {out} {vectors}", "rusage traniter rejected",
             "quit", ".endc", ".end",
@@ -232,7 +270,7 @@ def main():
             raise SystemExit(f"rc_pulse: ngspice's {label} run lies {deviation!r} V from the closed form")
     write_deck(out, "rc_pulse", RC_PULSE, rc, [
         f".closed_form_capped_volts = {capped!r},", f".closed_form_default_volts = {default!r},"])
-    for name, deck in (("rectifier", RECTIFIER), ("inverter_chain", INVERTER_CHAIN)):
+    for name, deck in (("rectifier", RECTIFIER), ("inverter_chain", INVERTER_CHAIN), ("bsim4_chain", BSIM4_CHAIN)):
         write_deck(out, name, deck, measure(ngspice, deck), [])
     out.append("}")
     sys.stdout.write("\n".join(out) + "\n")

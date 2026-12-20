@@ -23,6 +23,7 @@
 //!     - `pub fn view(planes: *const Planes) View`
 //!     - `pub fn commit(planes: *Planes, accepted: []const bool) void`
 //!     - `pub fn discard(planes: *Planes, rejected: []const bool) void`
+//!     - `pub fn settle(planes: *Planes, accepted: []const bool) void`
 //!     - `pub fn snapshot(planes: *const Planes, saved: []f64) void`
 //!     - `pub fn restore(planes: *Planes, saved: []const f64) void`
 
@@ -99,6 +100,17 @@ pub const Planes = struct {
         copyLanes(planes.pending, planes.committed, rejected, planes.lane_count);
     }
 
+    /// Ends a step for every lane at once: an accepted lane commits its
+    /// pending values, every other lane's pending values are set back to
+    /// its committed ones, so afterwards the two planes agree on every
+    /// lane. Asserts one flag per lane.
+    pub fn settle(planes: *Planes, accepted: []const bool) void {
+        assert(accepted.len == planes.lane_count);
+        planes.commit(accepted);
+        @memcpy(planes.pending, planes.committed);
+        assert(planes.pending.len == planes.committed.len);
+    }
+
     /// Copies the committed plane into `saved` (a checkpoint).
     /// Asserts that `saved` is as long as the plane.
     pub fn snapshot(planes: *const Planes, saved: []f64) void {
@@ -170,6 +182,19 @@ test "commit takes the pending values of the accepted lanes only" {
     planes.commit(&.{ true, false, true });
     try testing.expectEqualSlices(f64, &.{ 10, 2, 30, 40, 5, 60 }, planes.committed);
     planes.discard(&.{ false, true, false });
+    try testing.expectEqualSlices(f64, &.{ 10, 2, 30, 40, 5, 60 }, planes.pending);
+}
+
+test "settle commits the accepted lanes and sets every other lane's pending values back" {
+    // Oracle: a hand-worked plane of two entries and three lanes, lane 1
+    // rejected: its committed values stay, and both planes end equal.
+    const gpa = testing.allocator;
+    var planes: Planes = try .init(gpa, 2, 3);
+    defer planes.deinit(gpa);
+    @memcpy(planes.committed, &[_]f64{ 1, 2, 3, 4, 5, 6 });
+    @memcpy(planes.pending, &[_]f64{ 10, 20, 30, 40, 50, 60 });
+    planes.settle(&.{ true, false, true });
+    try testing.expectEqualSlices(f64, &.{ 10, 2, 30, 40, 5, 60 }, planes.committed);
     try testing.expectEqualSlices(f64, &.{ 10, 2, 30, 40, 5, 60 }, planes.pending);
 }
 
