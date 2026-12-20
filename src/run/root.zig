@@ -72,8 +72,7 @@ pub const Refusal = union(enum) {
     /// `place` refused a pin.
     pin: plan.Refusal,
     /// The plan chose, for this field, a body this spine does not run (the
-    /// plan holds which): the torn-Krylov solver, nested dissection, the
-    /// wave-order start, bypass, the multilevel estimator, an integrator or
+    /// plan holds which): the torn-Krylov solver, the wave-order start, bypass, the multilevel estimator, an integrator or
     /// a steady-state solver, a card, or a solve form other than replay.
     /// A pin is never run without the body it names.
     not_built: plan.Field,
@@ -175,12 +174,16 @@ const Spine = struct {
         layout: assembly.Layout,
         system: techniques.Module(.charge_flux_mna).System,
         sparse: sparse_lu.Symbolic,
+        /// The symbolic step under nested dissection, when the planner
+        /// may want it: a thick block, or a pinned ordering.
+        dissected: ?sparse_lu.Symbolic,
         dense: ?dense_lu.Symbolic,
     };
 
     fn deinit(spine: *Spine, gpa: Allocator) void {
         if (spine.topology) |*topology| {
             if (topology.dense) |*dense| dense.deinit(gpa);
+            if (topology.dissected) |*dissected| dissected.deinit(gpa);
             topology.sparse.deinit(gpa);
             topology.system.deinit();
             topology.layout.deinit(gpa);
@@ -201,9 +204,10 @@ const Spine = struct {
     }
 
     /// The symbolic step of the pattern: the device layout, the technique's
-    /// system, the sparse LU's symbolic step under minimum degree and, when
-    /// pinned, the dense factor's shape, as one `symbolic` region with the
-    /// Jacobian's slots as items.
+    /// system, the sparse LU's symbolic step under minimum degree, under
+    /// nested dissection too when that factor is thick or the ordering is
+    /// pinned, and, when pinned, the dense factor's shape, as one `symbolic`
+    /// region with the Jacobian's slots as items.
     fn symbolic(spine: *Spine, pattern: sched.PatternId, worker: u32, whole_pool: ?*exec.Pool) void {
         _ = whole_pool;
         assert(pattern == sched.PatternId.from(0));
@@ -232,9 +236,14 @@ const Spine = struct {
         const pattern = system.conductance.pattern;
         var sparse: sparse_lu.Symbolic = try .init(gpa, pattern, .minimum_degree);
         errdefer sparse.deinit(gpa);
+        // Nested dissection's counts only where the planner may take it.
+        const thick = @as(f64, @floatFromInt(sparse.counts.pairs)) >= plan.thick_pairs_per_unknown * @as(f64, @floatFromInt(sparse.n));
+        const dissect = thick or session.overrides.ordering == .nested_dissection;
+        var dissected: ?sparse_lu.Symbolic = if (dissect) try .init(gpa, pattern, .nested_dissection) else null;
+        errdefer if (dissected) |*made| made.deinit(gpa);
         const dense_pinned = session.overrides.linear == .dense_lu and pattern.unknownCount() <= dense_lu.unknowns_max;
         const dense: ?dense_lu.Symbolic = if (dense_pinned) try .init(gpa, pattern) else null;
-        return .{ .layout = layout, .system = system, .sparse = sparse, .dense = dense };
+        return .{ .layout = layout, .system = system, .sparse = sparse, .dissected = dissected, .dense = dense };
     }
 
     /// One lane batch: its features and plan, then its analysis on the
@@ -252,7 +261,8 @@ const Spine = struct {
                 const models = spine.gpa.alloc(plan.ModelCount, spine.session.circuit.batches.len) catch
                     return refuse(spine, view, lane_outcomes, .out_of_memory);
                 defer spine.gpa.free(models);
-                const problem = features.of(spine.session.circuit, topology.system.conductance.pattern.slotCount(), topology.sparse.counts, .{
+                const dissected_counts: ?sparse_lu.Counts = if (topology.dissected) |*dissected| dissected.counts else null;
+                const problem = features.of(spine.session.circuit, topology.system.conductance.pattern.slotCount(), topology.sparse.counts, dissected_counts, .{
                     .family = @field(plan.Family, @tagName(A.family)),
                     .newton_iterations = A.iterations_estimate,
                     .lanes = view.population,
@@ -274,7 +284,10 @@ const Spine = struct {
                 if (unbuilt(placed)) |field| return refuse(spine, view, lane_outcomes, .{ .not_built = field });
                 if (placed.what.linear == .dense_lu and unmet(A, dense_lu.provides)) return refuse(spine, view, lane_outcomes, .{ .not_built = .linear });
                 const linear: direct.Symbolic = switch (placed.what.linear) {
-                    .sparse_lu => .{ .sparse_lu = &topology.sparse },
+                    .sparse_lu => .{ .sparse_lu = switch (placed.where.ordering) {
+                        .minimum_degree => &topology.sparse,
+                        .nested_dissection => &topology.dissected.?,
+                    } },
                     .dense_lu => .{ .dense_lu = &topology.dense.? },
                     .torn_krylov => unreachable, // `unbuilt` refused it
                 };
@@ -577,10 +590,6 @@ fn unbuilt(placed: plan.Plan) ?plan.Field {
     switch (placed.what.estimator) {
         .none, .independent => {},
         .multilevel => return .estimator,
-    }
-    switch (placed.where.ordering) {
-        .minimum_degree => {},
-        .nested_dissection => return .ordering,
     }
     switch (placed.where.evaluate) {
         .cpu => {},

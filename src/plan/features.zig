@@ -11,7 +11,9 @@
 //! - `pub const Family = enum(u8)`: the lane family of a query.
 //! - `pub const Hints = struct`: what the caller knows about the circuit's behaviour.
 //! - `pub const ModelCount = struct`: one device batch.
+//! - `pub const Factor = struct`: what one ordering gives the factor.
 //! - `pub const Features = struct`: the planner's whole view of a problem.
+//!     - `pub fn withFactor(features: Features, factor: Factor) Features
 //!     - `pub fn passes(features: Features) u64`
 //!     - `pub fn refactors(features: Features) u64`
 //!     - `pub fn rightHandSides(features: Features) u64`
@@ -55,6 +57,22 @@ pub const ModelCount = struct {
     kernel: []const u8,
     /// Instances in the batch, at least 1.
     instances: u32,
+};
+
+/// What one ordering gives a block's factor: the planner's three objectives
+/// (fill, critical-path depth, widest front) and the share of the work in
+/// wide fronts. The symbolic step counts it (`sparse_lu.Counts`).
+pub const Factor = struct {
+    /// nnz(L+U).
+    nonzeros: u64,
+    /// F: multiply-add pairs of one refactor.
+    pairs: u64,
+    /// Columns on the longest dependency chain.
+    depth: u32,
+    /// Order of the widest front.
+    widest_front: u32,
+    /// The share of F in wide fronts, 0 to 1.
+    wide_front_share: f64,
 };
 
 /// Everything the planner knows about one query. Plain data; every count is
@@ -102,6 +120,9 @@ pub const Features = struct {
     widest_front: u32,
     /// The share of F in wide fronts, once known.
     wide_front_share: ?f64 = null,
+    /// The factor under nested dissection, when the symbolic step counted
+    /// it (a thick block); the four fields above are minimum degree's.
+    dissected: ?Factor = null,
 
     /// One entry per device batch, in any order.
     models: []const ModelCount = &.{},
@@ -146,6 +167,21 @@ pub const Features = struct {
     pub fn thick(features: Features) bool {
         return features.pairsPerUnknown() >= thick_pairs_per_unknown;
     }
+
+    /// The same problem with the factor `factor` describes in place of the
+    /// incumbent's: what the prices of a plan under another ordering read.
+    /// Asserts that the factor holds at least the matrix's own entries.
+    pub fn withFactor(features: Features, factor: Factor) Features {
+        assert(factor.nonzeros >= features.jacobian_nonzeros);
+        assert(factor.wide_front_share >= 0);
+        var priced = features;
+        priced.factor_nonzeros = factor.nonzeros;
+        priced.factor_pairs = factor.pairs;
+        priced.critical_path_depth = factor.depth;
+        priced.widest_front = factor.widest_front;
+        priced.wide_front_share = factor.wide_front_share;
+        return priced;
+    }
 };
 
 /// F/n from which a block counts as thick. It is the per-unknown bar of
@@ -181,4 +217,7 @@ test "Features derives its work counts from the symbols" {
     var thin = features;
     thin.factor_pairs = 499_999;
     try std.testing.expect(!thin.thick());
+    const dissected = features.withFactor(.{ .nonzeros = 30_000, .pairs = 300_000, .depth = 12, .widest_front = 40, .wide_front_share = 0 });
+    try std.testing.expectEqual(@as(f64, 300), dissected.pairsPerUnknown());
+    try std.testing.expectEqual(@as(u32, 12), dissected.critical_path_depth);
 }

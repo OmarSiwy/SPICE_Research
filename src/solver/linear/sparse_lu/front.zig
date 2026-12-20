@@ -68,6 +68,9 @@ pub const Run = struct {
     value_entry: u32,
 };
 
+/// Steps of a run whose values and offsets stay in registers across the rows.
+const chunk_steps = 16;
+
 /// Applies `run` to the target held in `planes.work` (lanes `first ..
 /// first + width` of a batch of `lane_count`): for each step `k` of the run,
 /// in order, its value `x_k` is the work entry at `k`, which is cleared and
@@ -161,9 +164,6 @@ pub fn exactProduct(a: []const f64, b: []const f64, c: []f64, rows: usize, inner
     assert(c.len == rows * columns);
     return error.NotBuilt;
 }
-
-/// Steps of a run whose values and offsets stay in registers across the rows.
-const chunk_steps = 16;
 
 comptime {
     assert(core.precision.allowed(.answer, Kernel.native.precision().?));

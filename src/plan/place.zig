@@ -123,6 +123,7 @@ fn build(plan: *Plan, at: *Field, machine: *const Machine, features: *const Feat
     }
     const what = try combine(at, features, contract, overrides);
     const where = try locate(at, what.values, machine, features, contract, overrides);
+    const priced = pricedUnder(features, where.values.ordering);
     plan.what = what.values;
     plan.where = where.values;
     inline for (comptime std.enums.values(Field)) |field| {
@@ -131,7 +132,7 @@ fn build(plan: *Plan, at: *Field, machine: *const Machine, features: *const Feat
         plan.classes[@backingInt(field)] = from.classes[index];
         plan.reasons[@backingInt(field)] = from.reasons[index];
     }
-    plan.estimate_nanoseconds = estimate(plan.where, machine, features);
+    plan.estimate_nanoseconds = estimate(plan.where, machine, &priced);
 
     const on_a_card = plan.where.evaluate != .cpu or plan.where.factor != .cpu;
     if (on_a_card) assert(plan.where.card != null);
@@ -202,14 +203,18 @@ fn combine(at: *Field, features: *const Features, contract: Contract, overrides:
 
 /// Where and how `what` runs. It returns only the placement, so no price
 /// can reach the combination.
-fn locate(at: *Field, what: planning.Combination, machine: *const Machine, features: *const Features, contract: Contract, overrides: Overrides) Error!Decided(planning.Placement) {
+fn locate(at: *Field, what: planning.Combination, machine: *const Machine, problem: *const Features, contract: Contract, overrides: Overrides) Error!Decided(planning.Placement) {
     const host = &machine.host;
     var located: Decided(planning.Placement) = undefined;
     located.values.card = null;
     located.values.factor_buy_after = 0;
 
+    // The ordering first: every price after it reads its factor's counts.
     at.* = .ordering;
-    set(&located, .ordering, try registeredOr(planning.Ordering, overrides.ordering, .minimum_degree, .nested_dissection, .nested_dissection, features, contract));
+    const registered_ordering = try registeredOr(planning.Ordering, overrides.ordering, .minimum_degree, .nested_dissection, .nested_dissection, problem, contract);
+    set(&located, .ordering, orderingByCounts(registered_ordering, problem, overrides.factor));
+    const priced = pricedUnder(problem, located.values.ordering);
+    const features = &priced;
 
     at.* = .threads;
     const measured = cost.bestThreads(host, features);
@@ -366,6 +371,31 @@ fn estimate(where: planning.Placement, machine: *const Machine, features: *const
         assert(value >= 0);
     };
     return nanoseconds;
+}
+
+/// The registered choice of ordering, kept only where its counts beat the
+/// incumbent's on the objective that binds: depth when the factor is
+/// pinned to a card (a dependent chain's latency binds there, brief 2.5,
+/// "The rule for H2"), else the pairs a host refactor streams. A pin is
+/// kept whatever its counts; an admitted alternative with no counts loses.
+fn orderingByCounts(choice: Choice(planning.Ordering), features: *const Features, factor_pin: ?exec.Backend) Choice(planning.Ordering) {
+    if (choice.reason != .registered) return choice;
+    assert(choice.value == .nested_dissection);
+    const incumbent: Choice(planning.Ordering) = .{ .value = .minimum_degree, .reason = .features_do_not_admit };
+    const dissected = features.dissected orelse return incumbent;
+    const on_card = if (factor_pin) |pin| pin != .cpu else false;
+    const better = if (on_card) dissected.depth < features.critical_path_depth else dissected.pairs < features.factor_pairs;
+    if (!better) return .{ .value = .minimum_degree, .reason = .incumbent_counts_lower };
+    return choice;
+}
+
+/// The problem as the prices of a plan under `ordering` read it: the
+/// dissected factor's counts under nested dissection when they are known.
+fn pricedUnder(features: *const Features, ordering: planning.Ordering) Features {
+    return switch (ordering) {
+        .minimum_degree => features.*,
+        .nested_dissection => if (features.dissected) |factor| features.withFactor(factor) else features.*,
+    };
 }
 
 /// Writes one choice into the half of the plan it belongs to: its value,

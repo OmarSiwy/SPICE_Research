@@ -11,7 +11,7 @@
 //!
 //! Contents:
 //! - `pub const Analysis = struct`: what an analysis says of one batch.
-//! - `pub fn of(circuit: *const Circuit, jacobian_nonzeros: u64, counts: sparse_lu.Counts, analysis: Analysis, kernels: []plan.ModelCount) plan.Features`
+//! - `pub fn of(circuit: *const Circuit, jacobian_nonzeros: u64, counts: sparse_lu.Counts, dissected: ?sparse_lu.Counts, analysis: Analysis, kernels: []plan.ModelCount) plan.Features`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -31,14 +31,16 @@ pub const Analysis = struct {
     lanes: u32,
 };
 
-/// The features of one lane batch. `counts` are the symbolic step's,
-/// under the sequence a pivot keeps while it passes its test; a lane
-/// whose first factor pivots elsewhere stores and costs somewhat more.
+/// The features of one lane batch. `counts` are the symbolic step's under
+/// minimum degree and `dissected` its counts under nested dissection, when
+/// it built them, each under the sequence a pivot keeps while it passes
+/// its test; a lane whose first factor pivots elsewhere stores and costs
+/// somewhat more.
 /// `kernels` receives one entry per device batch of the circuit, in batch
 /// order, and is what `models` points at.
 /// Asserts that `kernels` holds one entry per device batch and that the
 /// circuit has an unknown.
-pub fn of(circuit: *const Circuit, jacobian_nonzeros: u64, counts: sparse_lu.Counts, analysis: Analysis, kernels: []plan.ModelCount) plan.Features {
+pub fn of(circuit: *const Circuit, jacobian_nonzeros: u64, counts: sparse_lu.Counts, dissected: ?sparse_lu.Counts, analysis: Analysis, kernels: []plan.ModelCount) plan.Features {
     assert(kernels.len == circuit.batches.len);
     assert(circuit.unknown_count >= 1);
     var instances: u32 = 0;
@@ -66,7 +68,14 @@ pub fn of(circuit: *const Circuit, jacobian_nonzeros: u64, counts: sparse_lu.Cou
         .factor_pairs = counts.pairs,
         .critical_path_depth = counts.depth,
         .widest_front = counts.widest_front,
-        .wide_front_share = if (counts.pairs == 0) 0 else @as(f64, @floatFromInt(counts.wide_pairs)) / @as(f64, @floatFromInt(counts.pairs)),
+        .wide_front_share = wideShare(counts),
+        .dissected = if (dissected) |other| .{
+            .nonzeros = other.nonzeros,
+            .pairs = other.pairs,
+            .depth = other.depth,
+            .widest_front = other.widest_front,
+            .wide_front_share = wideShare(other),
+        } else null,
         .models = kernels,
     };
     assert(features.duplicate_state_fraction >= 0);
@@ -75,6 +84,12 @@ pub fn of(circuit: *const Circuit, jacobian_nonzeros: u64, counts: sparse_lu.Cou
 }
 
 // ---- private ----
+
+/// The share of F in wide fronts; 0 for a factor with no pairs.
+fn wideShare(counts: sparse_lu.Counts) f64 {
+    if (counts.pairs == 0) return 0;
+    return @as(f64, @floatFromInt(counts.wide_pairs)) / @as(f64, @floatFromInt(counts.pairs));
+}
 
 /// The kernel name of a device batch: its model's name, the key of its machine-file rows.
 fn kernelName(batch: core.circuit.Batch) []const u8 {

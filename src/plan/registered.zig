@@ -117,8 +117,10 @@ pub const Contract = struct {
     ceiling: core.LeverClass = .mode,
     /// The items that have met the requested accuracy against their own
     /// oracle. Only these are chosen automatically; any other is chosen
-    /// only by a pin. Empty until an item's builder proves it.
-    proven: Set = .empty,
+    /// only by a pin. Nested dissection is proven (its tests in
+    /// `sparse_lu/nested_dissection/root.zig` and `tests/orderings.zig`);
+    /// every other item is empty until its builder proves it.
+    proven: Set = .initOne(.nested_dissection),
 
     /// The `reference` setting: the incumbent with exact levers, for regression runs.
     pub const reference: Contract = .{ .ceiling = .exact };
@@ -265,10 +267,10 @@ test "Contract: the reference setting holds exact choices only, and only proven 
 
     var thick = base_features;
     thick.factor_pairs = 500_000;
-    try std.testing.expect(!standard.chooses(.nested_dissection, &thick));
-    const proven: Contract = .{ .proven = .initOne(.nested_dissection) };
-    try std.testing.expect(proven.chooses(.nested_dissection, &thick));
-    try std.testing.expect(!proven.chooses(.nested_dissection, &base_features));
+    try std.testing.expect(standard.chooses(.nested_dissection, &thick));
+    try std.testing.expect(!standard.chooses(.nested_dissection, &base_features));
+    const unproven: Contract = .{ .proven = .empty };
+    try std.testing.expect(!unproven.chooses(.nested_dissection, &thick));
     const proven_start: Contract = .{ .ceiling = .exact, .proven = .initOne(.wave_order_start) };
     try std.testing.expect(!proven_start.chooses(.wave_order_start, &base_features));
 }

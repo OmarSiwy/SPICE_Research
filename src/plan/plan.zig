@@ -134,6 +134,8 @@ pub const Reason = enum(u8) {
     registered,
     /// An alternative exists and the features do not admit it.
     features_do_not_admit,
+    /// The alternative is admitted, and the incumbent's counts are as low on the objective that binds.
+    incumbent_counts_lower,
     /// The features admit an alternative whose class the contract does not allow.
     contract_forbids,
     /// The features admit a registered alternative that has not met its own oracle yet.
@@ -177,6 +179,7 @@ pub const Reason = enum(u8) {
             .not_applicable => "does not apply here",
             .registered => "registered item, admitted by the features and proven",
             .features_do_not_admit => "the features do not admit the alternative",
+            .incumbent_counts_lower => "the incumbent's counts are as low on the objective that binds",
             .contract_forbids => "the accuracy contract does not allow the alternative's class",
             .oracle_pending => "the alternative has not met its oracle",
             .hint_linear => "the circuit is hinted linear",

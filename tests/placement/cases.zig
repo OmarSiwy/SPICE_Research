@@ -51,6 +51,15 @@ const thick: Features = .{
     .krylov_iterations = 30,
 };
 
+/// The same deck with its factor counted under nested dissection too: half
+/// minimum degree's pairs (the brief's 0.38 to 0.55 on real designs) and a
+/// shallower chain.
+const thick_dissected: Features = blk: {
+    var dissected = thick;
+    dissected.dissected = .{ .nonzeros = 1_300_000, .pairs = 73_000_000, .depth = 450, .widest_front = 640, .wide_front_share = 0.9 };
+    break :blk dissected;
+};
+
 /// Every registered item the planner chooses among.
 const all_proven: plan.ItemSet = .initMany(&.{ .nested_dissection, .step_machine, .multilevel_monte_carlo, .torn_krylov, .bit_equal_bypass, .wave_order_start });
 
@@ -131,31 +140,64 @@ test "a thick post-layout deck: nested dissection and the torn solver are named,
     // Oracle: the brief's rules by hand. 146M pairs over 73,000 unknowns is 2,000 per
     // unknown, a thick block. With g = 30 the iterative bar is 2g + 4 = 64 pairs per
     // factor nonzero and the deck has 100; with g = 60 the bar is 124 and it does not pay.
-    const unproven = try plan.place(&machines.laptop, &thick, .{}, .{});
+    const unproven = try plan.place(&machines.laptop, &thick_dissected, .{ .proven = .empty }, .{});
     try testing.expectEqual(plan.Ordering.minimum_degree, unproven.where.ordering);
     try testing.expectEqual(plan.Reason.oracle_pending, unproven.reasonOf(.ordering));
     try testing.expectEqual(plan.Linear.sparse_lu, unproven.what.linear);
     try testing.expectEqual(plan.Reason.oracle_pending, unproven.reasonOf(.linear));
 
-    const proven = try plan.place(&machines.laptop, &thick, .{ .proven = all_proven }, .{});
+    const proven = try plan.place(&machines.laptop, &thick_dissected, .{ .proven = all_proven }, .{});
     try testing.expectEqual(plan.Ordering.nested_dissection, proven.where.ordering);
     try testing.expectEqual(plan.Class.exact, proven.classOf(.ordering));
     try testing.expectEqual(plan.Reason.registered, proven.reasonOf(.ordering));
     try testing.expectEqual(plan.Linear.torn_krylov, proven.what.linear);
     try testing.expectEqual(plan.Class.tolerance, proven.classOf(.linear));
 
-    var slow_krylov = thick;
+    var slow_krylov = thick_dissected;
     slow_krylov.krylov_iterations = 60;
     const direct = try plan.place(&machines.laptop, &slow_krylov, .{ .proven = all_proven }, .{});
     try testing.expectEqual(plan.Linear.sparse_lu, direct.what.linear);
     try testing.expectEqual(plan.Reason.features_do_not_admit, direct.reasonOf(.linear));
 
-    var thin = thick;
+    var thin = thick_dissected;
     thin.factor_pairs = 73_000 * 499;
     thin.krylov_iterations = null;
     const kept = try plan.place(&machines.laptop, &thin, .{ .proven = all_proven }, .{});
     try testing.expectEqual(plan.Ordering.minimum_degree, kept.where.ordering);
     try testing.expectEqual(plan.Reason.features_do_not_admit, kept.reasonOf(.ordering));
+}
+
+test "the ordering follows its counts on the objective that binds, and its counts price the factor" {
+    // Oracle: the rule of `orderingByCounts` by hand, with nested dissection proven by
+    // its builder (the default contract). Without its counts it is not taken; with half
+    // the pairs it is, and the factor is priced from them: 3,000 refactors of 73M pairs at
+    // 0.4 ns are 87.6 s. With as many pairs as minimum degree it is not. With the factor
+    // pinned to a card the chain's depth binds: 450 levels against 1,103 win there, and
+    // 2,000 lose, whatever the pairs.
+    const laptop = &machines.laptop;
+    const unknown = try plan.place(laptop, &thick, .{}, .{});
+    try testing.expectEqual(plan.Ordering.minimum_degree, unknown.where.ordering);
+    try testing.expectEqual(plan.Reason.features_do_not_admit, unknown.reasonOf(.ordering));
+
+    const halved = try plan.place(laptop, &thick_dissected, .{}, .{});
+    try testing.expectEqual(plan.Ordering.nested_dissection, halved.where.ordering);
+    try testing.expectEqual(plan.Reason.registered, halved.reasonOf(.ordering));
+    try testing.expectEqual(plan.Class.exact, halved.classOf(.ordering));
+    try testing.expectApproxEqRel(@as(f64, 87.6e9), halved.estimate(.factor).?, 1e-12);
+
+    var level = thick_dissected;
+    level.dissected.?.pairs = thick.factor_pairs;
+    const kept = try plan.place(laptop, &level, .{}, .{});
+    try testing.expectEqual(plan.Ordering.minimum_degree, kept.where.ordering);
+    try testing.expectEqual(plan.Reason.incumbent_counts_lower, kept.reasonOf(.ordering));
+
+    const on_card = try plan.place(&machines.a100, &level, .{}, .{ .factor = .cuda });
+    try testing.expectEqual(plan.Ordering.nested_dissection, on_card.where.ordering);
+    var deep = thick_dissected;
+    deep.dissected.?.depth = 2_000;
+    const deep_on_card = try plan.place(&machines.a100, &deep, .{}, .{ .factor = .cuda });
+    try testing.expectEqual(plan.Ordering.minimum_degree, deep_on_card.where.ordering);
+    try testing.expectEqual(plan.Reason.incumbent_counts_lower, deep_on_card.reasonOf(.ordering));
 }
 
 test "a thick deck on the laptop: the factor is priced from the host's pair row and the threads from BSIM4's gain" {
@@ -420,7 +462,7 @@ test "a card that has not passed its oracle is never chosen, and a pin to it is 
 test "the reference setting keeps the incumbent with exact levers; the default takes every proven item" {
     // Oracle: decisions 6.1 and 6.3 of the brief, enumerated by hand for a deck whose
     // features admit every registered item the planner chooses among.
-    var features = thick;
+    var features = thick_dissected;
     features.digital_share = 0.3;
     features.duplicate_state_fraction = 0.5;
     features.samples = 64;
