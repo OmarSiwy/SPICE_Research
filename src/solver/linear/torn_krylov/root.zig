@@ -111,6 +111,8 @@ pub const Totals = struct {
     iterations: u64 = 0,
     /// Lane solves done directly instead (every outcome but `converged`).
     fallbacks: u64 = 0,
+    /// Of those, the ones whose preconditioner was refused.
+    refused: u64 = 0,
     /// Multiply-adds of the Krylov solves: operator, preconditioner,
     /// orthogonalisation and the recomputed residual; the direct
     /// fallbacks' factors and solves too.
@@ -436,6 +438,7 @@ pub fn solve(symbolic: *const Symbolic, numeric: *Numeric, rhs: []f64, gpa: Allo
         }
         numeric.outcomes[lane] = if (numeric.refused[lane]) .refused else .exhausted;
         numeric.totals.fallbacks += 1;
+        numeric.totals.refused += @intFromBool(numeric.refused[lane]);
         numeric.totals.pairs += try fallbackSolve(symbolic, numeric, rhs, gpa, pool, lane);
     }
 }
