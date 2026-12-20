@@ -12,6 +12,7 @@
 //! Contents:
 //! - `pub const Linearized`: `G` and `C` at a lane batch of operating points (`linearized.zig`).
 //! - `pub const admittance`: `G + jwC` of frequency lanes (`admittance.zig`).
+//! - `pub const Order`: the pivot order of one operating point, for its frequencies' factors (`order.zig`).
 //! - `pub const Sweep`, `pub const Scale`: frequency sweeps (`sweep.zig`).
 //! - `pub const noise_sources`: the circuit's noise sources and their densities (`noise_sources.zig`).
 //! - `pub const parameters`: the circuit's parameters and the derivatives the core has of them (`parameters.zig`).
@@ -20,6 +21,8 @@
 pub const Linearized = @import("linearized.zig").Linearized;
 /// `G + jwC` of frequency lanes.
 pub const admittance = @import("admittance.zig");
+/// The pivot order of one operating point.
+pub const Order = @import("order.zig").Order;
 /// A frequency sweep.
 pub const Sweep = @import("sweep.zig").Sweep;
 /// How a sweep spreads its points.
@@ -34,6 +37,7 @@ pub const parameters = @import("parameters.zig");
 test {
     _ = @import("linearized.zig");
     _ = admittance;
+    _ = @import("order.zig");
     _ = @import("sweep.zig");
     _ = noise_sources;
     _ = parameters;

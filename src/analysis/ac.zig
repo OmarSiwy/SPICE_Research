@@ -10,11 +10,13 @@
 //! the source's phasor on its branch row. No Newton iteration: the system
 //! is linear. A frequency's bytes depend on its own operating point and
 //! frequency alone, so they equal its run as a one-point sweep. The
-//! batch's spine, each stage one region: its lanes gathered and its planes
-//! made (`schedule`); `G` and `C` at the operating points (`evaluate`,
-//! `stamp_linear`, `assemble`); `G + jwC` and the source's phasor per
-//! frequency (`assemble`); the complex factor (`factor`); the solve
-//! (`solve`); the rows written (`output`).
+//! batch's spine, each stage one region: its lanes gathered (`schedule`);
+//! `G` and `C` at the operating points (`evaluate`, `stamp_linear`,
+//! `assemble`); then per lane its planes (`schedule`), `G`'s own pivot
+//! order (`factor`, `small_signal.Order`), `G + jwC` and the source's
+//! phasor per frequency (`assemble`), the complex factor of its
+//! frequencies on that order (`factor`), the solve (`solve`) and its rows
+//! (`output`).
 //! Cites: circuit-sim-by-hand `analyses/04-ac-polezero-sparameters.md`
 //! section 1 (R1, R2, R6; `(G + jwC) X = B`, `B` the source's phasor);
 //! ngspice 44 manual 11.3.1 (`.ac`, its three scales); build brief 4.2,
@@ -115,9 +117,10 @@ pub fn Context(comptime T: type) type {
 }
 
 /// Runs one lane batch of AC sweeps on `technique`: lane `l` is session row
-/// `lanes.rows[l]` at its row of `table`. Writes into that row of `outcome`
-/// its waveform (per frequency: the frequency, zero, then each unknown's
-/// real and imaginary parts) and whether every frequency had a factor.
+/// `lanes.rows[l]` at its row of `table`, its frequencies the lanes of one
+/// complex factor. Writes into that row of `outcome` its waveform (per
+/// frequency: the frequency, zero, then each unknown's real and imaginary
+/// parts) and whether every frequency had a factor.
 /// Allocates its working planes from `gpa` and frees them before it
 /// returns; the waveform is grown with `gpa`, as the spine expects.
 /// Errors: `OutOfMemory`. Asserts a sparse factor (the spine refuses
@@ -135,89 +138,23 @@ pub fn run(
     const count = lanes.count();
     const system = context.system;
     const n: usize = system.unknown_count;
-    const symbolic = context.linear.sparse_lu;
     assert(outcome.waveforms.len == outcome.converged.len);
 
     const gathered = probe.begin(site.io);
-    var frequencies: u32 = 0;
-    for (0..count) |lane| frequencies += table[lanes.parameterRow(lane)].sweep.count();
     var linearized: small_signal.Linearized(T) = try .init(gpa, context.circuit, context.layout, system, count);
     defer linearized.deinit(gpa);
-    const point_of_lane = try gpa.alloc(u32, frequencies);
-    defer gpa.free(point_of_lane);
-    const omega = try gpa.alloc(f64, 2 * @as(usize, frequencies));
-    defer gpa.free(omega);
-    const hertz = omega[frequencies..];
-    const slots: usize = system.conductance.pattern.slotCount();
-    const values = try sparse_lu.allocatePlane(gpa, .complex, slots * frequencies);
-    defer sparse_lu.freePlane(gpa, values);
-    const phasors = try sparse_lu.allocatePlane(gpa, .complex, n * frequencies);
-    defer sparse_lu.freePlane(gpa, phasors);
-    var numeric: sparse_lu.ComplexNumeric = try .init(gpa, frequencies);
-    defer numeric.deinit(gpa);
-    var next: u32 = 0;
     for (0..count) |lane| {
-        const row = table[lanes.parameterRow(lane)];
-        assert(row.source.index() < context.circuit.voltage_sources.volts.len);
-        const point = lanes.prerequisite(lane, 0).index();
-        linearized.set(lane, outcome.values[point * n ..][0..n]);
-        for (0..row.sweep.count()) |index| {
-            point_of_lane[next] = @intCast(lane);
-            hertz[next] = row.sweep.frequency(@intCast(index));
-            omega[next] = 2 * std.math.pi * hertz[next];
-            next += 1;
-        }
+        assert(table[lanes.parameterRow(lane)].source.index() < system.source_rows.len);
+        linearized.set(lane, outcome.values[lanes.prerequisite(lane, 0).index() * n ..][0..n]);
     }
-    assert(next == frequencies);
     probe.end(gathered, site.io, site.ledger, site.worker, site.query, .schedule, count);
 
     linearized.evaluate(context.circuit, context.layout, system, context.pool, context.width, site);
-
-    const assembled = probe.begin(site.io);
-    small_signal.admittance.fill(.{
-        .point_count = count,
-        .conductance_slots = @intCast(slots),
-        .conductance = linearized.conductance(),
-        .capacitance = linearized.capacitance(),
-        .capacitance_slots = system.capacitance_slots,
-    }, point_of_lane, omega[0..frequencies], values);
-    @memset(phasors.re, 0);
-    @memset(phasors.im, 0);
-    for (point_of_lane, 0..) |point, lane| {
-        const row = table[lanes.parameterRow(point)];
-        phasors.re[laneIndex(system.source_rows[row.source.index()], lane, frequencies)] = row.magnitude;
-    }
-    probe.end(assembled, site.io, site.ledger, site.worker, site.query, .assemble, @as(u64, slots + n) * frequencies);
-
-    const factored = probe.begin(site.io);
-    const pairs = try sparse_lu.factor(symbolic, &numeric, .{ .re = values.re, .im = values.im }, .of(context.accuracy), gpa, context.pool, context.width);
-    probe.end(factored, site.io, site.ledger, site.worker, site.query, .factor, pairs);
-
-    const solved = probe.begin(site.io);
-    sparse_lu.solve(&numeric, phasors, context.pool, context.width);
-    probe.end(solved, site.io, site.ledger, site.worker, site.query, .solve, frequencies);
-
-    const published = probe.begin(site.io);
-    var first: usize = 0;
     for (lanes.rows, 0..) |session_row, lane| {
-        const points = table[lanes.parameterRow(lane)].sweep.count();
         const waveform = &outcome.waveforms[session_row.index()];
-        try waveform.points.ensureUnusedCapacity(gpa, 2 * (n + 1) * points);
-        var factored_all = true;
-        for (first..first + points) |frequency| {
-            waveform.points.appendSliceAssumeCapacity(&.{ hertz[frequency], 0 });
-            for (0..n) |unknown| {
-                const at = laneIndex(unknown, frequency, frequencies);
-                waveform.points.appendSliceAssumeCapacity(&.{ phasors.re[at], phasors.im[at] });
-            }
-            factored_all = factored_all and !numeric.singular[frequency];
-        }
-        outcome.converged[session_row.index()] = factored_all;
+        outcome.converged[session_row.index()] = try sweep(T, gpa, context, linearized, lane, table[lanes.parameterRow(lane)], waveform);
         outcome.iterations[session_row.index()] = 0;
-        first += points;
     }
-    assert(first == frequencies);
-    probe.end(published, site.io, site.ledger, site.worker, site.query, .output, @as(u64, frequencies) * (n + 1) * 2 * @sizeOf(f64));
 }
 
 /// The result of one sweep: the frequency and every unknown, complex, one
@@ -232,4 +169,78 @@ pub fn publish(arena: Allocator, circuit: *const Circuit, params: Params, points
     const varnames = try arena.dupe([]const u8, names);
     varnames[0] = "frequency";
     return .{ .plotname = "AC Analysis", .varnames = varnames, .is_complex = true, .npoints = points.len / stride, .data = try arena.dupe(f64, points) };
+}
+
+// ---- private ----
+
+/// One lane's sweep at its operating point, lane `lane` of `linearized`:
+/// `G`'s own pivot order (`factor`), `G + jwC` and the source's phasor per
+/// frequency (`schedule` for the planes, `assemble`), one complex factor of
+/// every frequency as lanes (`factor`), one solve (`solve`), the rows
+/// appended to `waveform` (`output`). Returns whether every frequency had
+/// a factor.
+fn sweep(comptime T: type, gpa: Allocator, context: Context(T), linearized: small_signal.Linearized(T), lane: usize, row: Params, waveform: *registry.analysis.Waveform) Allocator.Error!bool {
+    const site = context.site;
+    const system = context.system;
+    const n: usize = system.unknown_count;
+    const count = linearized.lane_count;
+    const frequencies = row.sweep.count();
+    const slots: usize = system.conductance.pattern.slotCount();
+
+    const gathered = probe.begin(site.io);
+    const point_of_lane = try gpa.alloc(u32, frequencies);
+    defer gpa.free(point_of_lane);
+    const omega = try gpa.alloc(f64, 2 * @as(usize, frequencies));
+    defer gpa.free(omega);
+    const hertz = omega[frequencies..];
+    const values = try sparse_lu.allocatePlane(gpa, .complex, slots * frequencies);
+    defer sparse_lu.freePlane(gpa, values);
+    const phasors = try sparse_lu.allocatePlane(gpa, .complex, n * frequencies);
+    defer sparse_lu.freePlane(gpa, phasors);
+    var numeric: sparse_lu.ComplexNumeric = try .init(gpa, frequencies);
+    defer numeric.deinit(gpa);
+    @memset(point_of_lane, @intCast(lane));
+    for (hertz, 0..) |*f, index| f.* = row.sweep.frequency(@intCast(index));
+    for (omega[0..frequencies], hertz) |*w, f| w.* = 2 * std.math.pi * f;
+    probe.end(gathered, site.io, site.ledger, site.worker, site.query, .schedule, frequencies);
+
+    const ordered = probe.begin(site.io);
+    var order: small_signal.Order = try .init(gpa, context.linear.sparse_lu, linearized.conductance(), lane, count, context.accuracy, context.pool);
+    defer order.deinit(gpa);
+    probe.end(ordered, site.io, site.ledger, site.worker, site.query, .factor, system.conductance.pattern.slotCount());
+
+    const assembled = probe.begin(site.io);
+    small_signal.admittance.fill(.{
+        .point_count = count,
+        .conductance_slots = @intCast(slots),
+        .conductance = linearized.conductance(),
+        .capacitance = linearized.capacitance(),
+        .capacitance_slots = system.capacitance_slots,
+    }, point_of_lane, omega[0..frequencies], values);
+    @memset(phasors.re, 0);
+    @memset(phasors.im, 0);
+    for (0..frequencies) |frequency| phasors.re[laneIndex(system.source_rows[row.source.index()], frequency, frequencies)] = row.magnitude;
+    probe.end(assembled, site.io, site.ledger, site.worker, site.query, .assemble, @as(u64, slots + n) * frequencies);
+
+    const factored = probe.begin(site.io);
+    const pairs = try sparse_lu.factor(order.symbolic(), &numeric, .{ .re = values.re, .im = values.im }, .of(context.accuracy), gpa, context.pool, context.width);
+    probe.end(factored, site.io, site.ledger, site.worker, site.query, .factor, pairs);
+
+    const solved = probe.begin(site.io);
+    sparse_lu.solve(&numeric, phasors, context.pool, context.width);
+    probe.end(solved, site.io, site.ledger, site.worker, site.query, .solve, frequencies);
+
+    const published = probe.begin(site.io);
+    try waveform.points.ensureUnusedCapacity(gpa, 2 * (n + 1) * frequencies);
+    var factored_all = true;
+    for (0..frequencies) |frequency| {
+        waveform.points.appendSliceAssumeCapacity(&.{ hertz[frequency], 0 });
+        for (0..n) |unknown| {
+            const at = laneIndex(unknown, frequency, frequencies);
+            waveform.points.appendSliceAssumeCapacity(&.{ phasors.re[at], phasors.im[at] });
+        }
+        factored_all = factored_all and !numeric.singular[frequency];
+    }
+    probe.end(published, site.io, site.ledger, site.worker, site.query, .output, @as(u64, frequencies) * (n + 1) * 2 * @sizeOf(f64));
+    return factored_all;
 }

@@ -7,7 +7,7 @@
 //! Cites: build brief 4.11; docs/BENCH.md; docs/ARCHITECTURE.md section 16.
 //!
 //! Contents:
-//! - `pub const measure`, `pub const session`, `pub const Measurement`, `pub const Counts`,
+//! - `pub const measure`, `pub const session`, `pub const ledgerRows`, `pub const Measurement`, `pub const Counts`,
 //!   `pub const Outcome`, `pub const Pools`, `pub const Error`, `pub const pins`,
 //!   `pub const repeats`, `pub const warm_ups`: the runner.
 //! - `pub const report`: the summary, the TSV and the table.
@@ -24,6 +24,7 @@ pub const machine: plan.machine.Machine = @import("machine.zon");
 
 pub const measure = measuring.measure;
 pub const session = measuring.session;
+pub const ledgerRows = measuring.ledgerRows;
 pub const Measurement = measuring.Measurement;
 pub const Counts = measuring.Counts;
 pub const Outcome = measuring.Outcome;

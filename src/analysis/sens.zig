@@ -309,7 +309,9 @@ fn respond(comptime T: type, gpa: Allocator, context: Context(T), output: core.U
     probe.end(assembled, site.io, site.ledger, site.worker, site.query, .assemble, @as(u64, slots + n) * frequencies);
 
     const factored = probe.begin(site.io);
-    const pairs = try sparse_lu.factor(context.linear.sparse_lu, &numeric, .{ .re = values.re, .im = values.im }, .of(context.accuracy), gpa, context.pool, context.width);
+    var order: small_signal.Order = try .init(gpa, context.linear.sparse_lu, moved.conductance(), 0, moved_count, context.accuracy, context.pool);
+    defer order.deinit(gpa);
+    const pairs = try sparse_lu.factor(order.symbolic(), &numeric, .{ .re = values.re, .im = values.im }, .of(context.accuracy), gpa, context.pool, context.width);
     probe.end(factored, site.io, site.ledger, site.worker, site.query, .factor, pairs);
 
     const solved = probe.begin(site.io);
@@ -329,7 +331,7 @@ fn respond(comptime T: type, gpa: Allocator, context: Context(T), output: core.U
     try out.ensureUnusedCapacity(gpa, 2 * (1 + @as(usize, total)) * frequencies);
     var factored_all = true;
     for (0..frequencies) |lane| {
-        out.appendSliceAssumeCapacity(&.{ omega[lane] / (2 * std.math.pi), 0 });
+        out.appendSliceAssumeCapacity(&.{ alternating.sweep.frequency(@intCast(lane)), 0 });
         for (0..n) |unknown| {
             phasor[0][unknown] = forward.re[laneIndex(unknown, lane, frequencies)];
             phasor[1][unknown] = forward.im[laneIndex(unknown, lane, frequencies)];
