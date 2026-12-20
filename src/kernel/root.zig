@@ -16,6 +16,7 @@
 //! - `pub const sum`: element sums of two or three planes.
 //! - the solvers' entries, each a `pub const name` and `pub const entry` for `exportKernel`:
 //!   `lu_factor`, `lu_solve`, `lu_replay`, `lu_replay_solve`, `apply_matrix`, `newton_update`.
+//! - `pub const exported`: every kernel a GPU compilation exports, each with its `name` and `entry`.
 
 const device = @import("exec").device;
 const solver = @import("solver");
@@ -65,19 +66,15 @@ const solver_entries = [_]type{
     },
 };
 
+/// Every kernel a GPU compilation of this root exports, each a type with
+/// its `name` and `entry`: the list the bitwise oracle of the cards covers
+/// (`tests/gpu_oracle.zig`).
+pub const exported: []const type = &[_]type{exponential} ++ evaluate.kernels ++ &[_]type{ gather, reduce } ++
+    limit.kernels ++ sum.kernels ++ &solver_entries;
+
 comptime {
-    device.exportKernel(exponential);
-    // The device kernels are named only in a GPU compilation: the codegen
-    // probe of `build.zig` builds this root with `core` and `exec` alone
-    // (docs/REQUESTS.md, request 12), and a host build exports nothing.
-    if (device.is_device) {
-        for (evaluate.kernels) |K| device.exportKernel(K);
-        device.exportKernel(gather);
-        device.exportKernel(reduce);
-        for (limit.kernels) |K| device.exportKernel(K);
-        for (sum.kernels) |K| device.exportKernel(K);
-        for (solver_entries) |K| device.exportKernel(K);
-    }
+    // A host compilation exports nothing and instantiates no entry.
+    if (device.is_device) for (exported) |K| device.exportKernel(K);
 }
 
 // ---- tests ----
