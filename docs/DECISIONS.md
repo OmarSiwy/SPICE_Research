@@ -2296,3 +2296,29 @@ transient, 1.48x on `postlayout_thin_dc`; the small rings move within
 noise. Alternative: fold the product into the slot pass, which would put
 every slot on one worker at one lane (a column product scatters into
 rows), losing the slot pass's chunks across the pool.
+
+**A2. The pool's workers spin about one wake's length before they sleep; the chunking is unchanged.**
+Research item 5: a pool run that wakes a sleeping worker on an idle core
+costs 22 to 24 us here (measured again, `pool_bench` beside this branch:
+22.4 us for two empty chunks). Two ways were measured. A spin before
+sleeping, bounded by the clock: the helpers after each run and the caller
+waiting for them spin up to `Pool.spin_nanoseconds`, which the bench sets
+from the machine file's new host row `pool_wake_microseconds` (22): two
+empty chunks then cost 0.2 to 0.3 us when runs follow within the spin,
+and sixteen chunks of 1.5 us run in 12.2 us against 35.7 (one worker:
+23.5). Bigger chunks for every map, reduce and pull (16,384 elements
+against 4,096) on top of it moved no case beyond its spread (0.99 to 1.05x
+wall), so the chunks stay as they were and only the spin is kept. The
+spin moves no byte: chunk boundaries and the fixed-order joins are those
+of the worker count's blocks as before, and the pool's tests run sleeping
+and spinning. Measured at 2 workers against `main`'s pool after items 3
+and 4 (docs/BENCH.md section 17): 1.03 to 1.11x wall where runs are short
+and many (`tran_prelayout_sweep`, `prelayout_single_large`,
+`tran_postlayout_bsim4`, `ensemble_op`), within noise elsewhere; with
+items 3 and 4 the 64-lane sweeps at 2 workers are back to 0.97 to 1.05x
+of one worker, from 0.54x. A spin costs the other core up to 22 us after a
+run, which a second tenant feels; zero turns it off (the default for a
+pool nobody configures, so tests and library users sleep at once).
+Alternative: a cost estimate per run deciding whether to wake a worker at
+all, which needs every call site's cost per element; not needed once the
+wake is gone.
