@@ -14,7 +14,7 @@
 //!
 //! Contents:
 //! - `pub const Evidence = enum(u8)`: what a number rests on.
-//! - `pub const TimeRow`, `ScalingRow`, `PairRow`, `FactorRow`, `LaneRow`: measured rows.
+//! - `pub const TimeRow`, `ScalingRow`, `PairRow`, `FactorRow`, `LaneRow`, `SolveFormRow`: measured rows.
 //! - `pub const KernelForm = enum(u8)`: the memory form of a batched factor kernel.
 //! - `pub const HostModel`, `HostFactor`, `Host`: the host side.
 //! - `pub const CardModel`, `Card`: one card.
@@ -31,6 +31,7 @@ const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const exec = @import("exec");
 const Family = @import("features.zig").Family;
+const SolveForm = @import("plan.zig").SolveForm;
 
 /// What a number rests on, strongest first. The labels are the build
 /// brief's own (section 2.0).
@@ -127,6 +128,20 @@ pub const HostModel = struct {
     scaling: []const ScalingRow = &.{},
 };
 
+/// One solve form timed against replay on the host, one factor shared by
+/// many right-hand sides, on one thickness class of factor.
+pub const SolveFormRow = struct {
+    form: SolveForm,
+    /// Whether the timed factor was thick (`Features.thick`).
+    thick: bool,
+    /// Right-hand sides sharing one factor from which the form, its
+    /// inversion included, beat replay.
+    right_hand_sides_min: u32,
+    /// Replay's time over the form's at that count, the inversion included.
+    gain: f64,
+    evidence: Evidence,
+};
+
 /// The sparse factor on the host.
 pub const HostFactor = struct {
     /// One multiply-add pair of a refactor or a triangular solve, on one thread.
@@ -134,6 +149,9 @@ pub const HostFactor = struct {
     width: ?Known(exec.Width) = null,
     /// Sorted by `threads`, strictly ascending.
     scaling: []const ScalingRow = &.{},
+    /// The solve forms that beat replay on this host; one row per form and
+    /// thickness at most, none for replay. A form with no row never did.
+    solve_forms: []const SolveFormRow = &.{},
 };
 
 /// The host: the machine every card is priced against.
@@ -267,6 +285,10 @@ pub fn flaw(machine: *const Machine) ?Flaw {
     if (host.factor.nanoseconds_per_pair) |price| if (!positive(price.value)) return .value_not_positive;
     if (host.stream_gigabytes_per_second) |rate| if (!positive(rate.value)) return .value_not_positive;
     if (scalingFlaw(host.factor.scaling)) |found| return found;
+    for (host.factor.solve_forms, 0..) |row, index| {
+        if (row.form == .replay or row.right_hand_sides_min == 0 or !positive(row.gain)) return .value_not_positive;
+        for (host.factor.solve_forms[0..index]) |earlier| if (earlier.form == row.form and earlier.thick == row.thick) return .key_repeated;
+    }
     for (host.models, 0..) |model, index| {
         for (host.models[0..index]) |earlier| if (std.mem.eql(u8, earlier.kernel, model.kernel)) return .key_repeated;
         if (timeFlaw(model.evaluate)) |found| return found;

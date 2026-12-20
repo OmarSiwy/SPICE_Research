@@ -17,6 +17,7 @@
 //!     - `pub fn passes(features: Features) u64`
 //!     - `pub fn refactors(features: Features) u64`
 //!     - `pub fn rightHandSides(features: Features) u64`
+//!     - `pub fn sharedRightHandSides(features: Features) u64`
 //!     - `pub fn pairsPerUnknown(features: Features) f64`
 //!     - `pub fn thick(features: Features) bool`
 //! - `pub const thick_pairs_per_unknown: f64`: where a block starts to count as thick.
@@ -154,6 +155,12 @@ pub const Features = struct {
     pub fn rightHandSides(features: Features) u64 {
         assert(features.lanes >= 1);
         return @as(u64, features.lanes) * (1 + @as(u64, features.parameters));
+    }
+
+    /// Right-hand sides one lane's factor serves at once: its own and one
+    /// per sensitivity parameter.
+    pub fn sharedRightHandSides(features: Features) u64 {
+        return 1 + @as(u64, features.parameters);
     }
 
     /// F/n: refactor pairs per unknown, the thickness of the factor.

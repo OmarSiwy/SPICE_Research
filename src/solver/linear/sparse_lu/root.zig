@@ -23,6 +23,8 @@
 //! - `pub const Symbolic`, `Ordering`, `Counts`, `wide_front`, `Error`: the symbolic step (`symbolic.zig`).
 //! - `pub const Pivoting`: the pivot thresholds (`pivot.zig`).
 //! - `pub const nested_dissection`: registered item 1, one of the symbolic step's orderings.
+//! - `pub const front`: the dense-front kernel, its implementations named by `front.Kernel` (`front.zig`).
+//! - `pub const solve_forms`: replay, inverted blocks and inverse products, with a factor per lane or one shared (`solve_forms.zig`).
 //! - `pub const Element`, `pub const Split`: the element a factor holds, and a complex plane (`element.zig`).
 //! - `pub const allocatePlane`, `pub const freePlane`: a value plane of either element, whole.
 //! - `pub fn NumericOf(comptime kind: Element) type`: the factors of one lane batch.
@@ -50,6 +52,10 @@ const replay = @import("replay.zig");
 const element = @import("element.zig");
 /// Nested dissection, registered item 1: an ordering of the symbolic step for thick blocks.
 pub const nested_dissection = @import("nested_dissection/root.zig");
+/// The solve forms of a factor: replay, inverted blocks, inverse products.
+pub const solve_forms = @import("solve_forms.zig");
+/// The dense-front kernel and its implementations.
+pub const front = @import("front.zig");
 const Lanes = core.lanes.Lanes;
 
 /// R5 (`solveTransposed`, the transpose on the same factors) and R6
@@ -484,6 +490,7 @@ test {
     _ = @import("minimum_degree.zig");
     _ = @import("transversal.zig");
     _ = nested_dissection;
+    _ = solve_forms;
 }
 
 const testing = std.testing;

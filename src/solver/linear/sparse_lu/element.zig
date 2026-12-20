@@ -30,7 +30,9 @@
 //! - `pub fn Real(comptime F: type) type`, `pub fn Complex(comptime F: type) type`: the two, each with
 //!     - `pub const Lane`, `pub const V`, `pub const kind`
 //!     - `pub inline fn load(plane: anytype, at: usize) V`, `pub inline fn store(plane: anytype, at: usize, v: V) void`
-//!     - `pub inline fn zero() V`, `pub inline fn sub(a: V, b: V) V`, `pub inline fn mul(a: V, b: V) V`, `pub inline fn div(a: V, b: V) V`
+//!     - `pub inline fn broadcast(plane: anytype, at: usize) V`: one entry in every lane.
+//!     - `pub inline fn zero() V`, `pub inline fn one() V`
+//!     - `pub inline fn add(a: V, b: V) V`, `pub inline fn sub(a: V, b: V) V`, `pub inline fn mul(a: V, b: V) V`, `pub inline fn div(a: V, b: V) V`
 //!     - `pub inline fn magnitude(a: V) F.V`, `pub inline fn residue(a: V) F.V`
 
 const std = @import("std");
@@ -193,9 +195,24 @@ pub fn Real(comptime F: type) type {
             F.store(plane, at, v);
         }
 
+        /// `plane[at]` in every lane: an entry of a factor that all lanes share.
+        pub inline fn broadcast(plane: anytype, at: usize) V {
+            return F.splat(plane[at]);
+        }
+
         /// Zero in every lane.
         pub inline fn zero() V {
             return F.splat(0);
+        }
+
+        /// One in every lane.
+        pub inline fn one() V {
+            return F.splat(1);
+        }
+
+        /// `a + b`.
+        pub inline fn add(a: V, b: V) V {
+            return a + b;
         }
 
         /// `a - b`.
@@ -246,9 +263,24 @@ pub fn Complex(comptime F: type) type {
             F.store(plane.im, at, v.im);
         }
 
+        /// `plane.re[at]` and `plane.im[at]` in every lane: an entry of a factor that all lanes share.
+        pub inline fn broadcast(plane: anytype, at: usize) V {
+            return .{ .re = F.splat(plane.re[at]), .im = F.splat(plane.im[at]) };
+        }
+
         /// Zero in every lane.
         pub inline fn zero() V {
             return .{ .re = F.splat(0), .im = F.splat(0) };
+        }
+
+        /// One in every lane.
+        pub inline fn one() V {
+            return .{ .re = F.splat(1), .im = F.splat(0) };
+        }
+
+        /// `a + b`.
+        pub inline fn add(a: V, b: V) V {
+            return .{ .re = a.re + b.re, .im = a.im + b.im };
         }
 
         /// `a - b`.

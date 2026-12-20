@@ -72,7 +72,7 @@ pub fn refactorLanes(
     var largest_input: Bits(F) = bitsOf(F, F.splat(0));
     var largest_factor = largest_input;
     var largest_pivot = largest_input;
-    var smallest_pivot = bitsOf(F, F.splat(std.math.inf(f64)));
+    var smallest_pivot = bitsOf(F, F.splat(std.math.inf(F.Scalar)));
     // The bits of `x - x`: zero for a finite `x`, a NaN's otherwise.
     var not_finite = largest_input;
     var failed = F.none;
@@ -109,9 +109,9 @@ pub fn refactorLanes(
             column_largest = @max(column_largest, bitsOf(F, E.magnitude(v)));
             E.store(planes.lower, laneIndex(below, first, lane_count), E.div(v, pivot));
         }
-        const kept = F.cmp(.gte, magnitude, F.splat(relative) * valueOf(F, column_largest));
-        const above_floor = F.cmp(.gt, magnitude, F.splat(absolute));
-        const finite = F.cmp(.lt, magnitude, F.splat(std.math.inf(f64)));
+        const kept = F.cmp(.gte, magnitude, F.splat(@floatCast(relative)) * valueOf(F, column_largest));
+        const above_floor = F.cmp(.gt, magnitude, F.splat(@floatCast(absolute)));
+        const finite = F.cmp(.lt, magnitude, F.splat(std.math.inf(F.Scalar)));
         failed = F.either(failed, F.not(F.both(kept, F.both(above_floor, finite))));
         largest_factor = @max(largest_factor, bitsOf(F, magnitude));
         largest_pivot = @max(largest_pivot, bitsOf(F, magnitude));
@@ -151,7 +151,7 @@ pub fn refactorSupernodes(
     var largest_input: Bits(F) = bitsOf(F, F.splat(0));
     var largest_factor = largest_input;
     var largest_pivot = largest_input;
-    var smallest_pivot = bitsOf(F, F.splat(std.math.inf(f64)));
+    var smallest_pivot = bitsOf(F, F.splat(std.math.inf(F.Scalar)));
     var not_finite = largest_input;
     var failed = F.none;
     for (0..n) |step| {
@@ -188,9 +188,9 @@ pub fn refactorSupernodes(
             column_largest = @max(column_largest, bitsOf(F, E.magnitude(v)));
             E.store(planes.lower, laneIndex(below, first, lane_count), E.div(v, pivot));
         }
-        const kept = F.cmp(.gte, magnitude, F.splat(relative) * valueOf(F, column_largest));
-        const above_floor = F.cmp(.gt, magnitude, F.splat(absolute));
-        const finite = F.cmp(.lt, magnitude, F.splat(std.math.inf(f64)));
+        const kept = F.cmp(.gte, magnitude, F.splat(@floatCast(relative)) * valueOf(F, column_largest));
+        const above_floor = F.cmp(.gt, magnitude, F.splat(@floatCast(absolute)));
+        const finite = F.cmp(.lt, magnitude, F.splat(std.math.inf(F.Scalar)));
         failed = F.either(failed, F.not(F.both(kept, F.both(above_floor, finite))));
         largest_factor = @max(largest_factor, bitsOf(F, magnitude));
         largest_pivot = @max(largest_pivot, bitsOf(F, magnitude));
@@ -375,7 +375,8 @@ inline fn backwardThenOut(comptime E: type, tables: anytype, planes: anytype, rh
 /// The bit patterns of `F.V`, as signed integers: for magnitudes their
 /// order is the values' order, with a NaN above infinity.
 fn Bits(comptime F: type) type {
-    return if (F.width == 1) i64 else @Vector(F.width, i64);
+    const Int = @Int(.signed, @bitSizeOf(F.Scalar));
+    return if (F.width == 1) Int else @Vector(F.width, Int);
 }
 
 inline fn bitsOf(comptime F: type, v: F.V) Bits(F) {

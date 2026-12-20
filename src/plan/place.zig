@@ -39,6 +39,7 @@ const cost = @import("cost.zig");
 const Machine = machine_file.Machine;
 const Host = machine_file.Host;
 const Card = machine_file.Card;
+const SolveFormRow = machine_file.SolveFormRow;
 const Features = describing.Features;
 const Class = registered.Class;
 const Item = registered.Item;
@@ -293,7 +294,7 @@ fn locate(at: *Field, what: planning.Combination, machine: *const Machine, probl
         const class: Class = if (pin == .replay) .exact else .rounding;
         if (!contract.allows(class)) return error.PinForbidden;
         break :blk .{ .value = pin, .class = class, .reason = .pinned };
-    } else solveForm(on_card, features, contract);
+    } else solveForm(&machine.host, on_card, features, contract);
     set(&located, .solve_form, form_choice);
 
     // A single-precision factor used only as a preconditioner errs by about
@@ -579,11 +580,24 @@ fn buyAfter(host: *const Host, card: *const Card, features: *const Features, thr
     return if (count >= std.math.maxInt(u32)) std.math.maxInt(u32) else @max(1, @as(u32, @intFromFloat(count)));
 }
 
-/// The solve form when no pin names one: replay on the host; on a card, a
-/// level schedule over inverted supernode blocks once enough right-hand
-/// sides share the factor and the contract allows a rounding-class form.
-fn solveForm(card: ?*const Card, features: *const Features, contract: Contract) Choice(planning.SolveForm) {
-    const on_card = card orelse return .{ .value = .replay, .reason = .incumbent };
+/// The solve form when no pin names one. On the host, the measured row of
+/// the factor's thickness with the largest gain whose count the right-hand
+/// sides sharing one lane's factor reach, else replay; on a card, a level
+/// schedule over inverted supernode blocks once enough right-hand sides
+/// share the factor. A rounding-class form needs the contract's leave.
+fn solveForm(host: *const Host, card: ?*const Card, features: *const Features, contract: Contract) Choice(planning.SolveForm) {
+    const on_card = card orelse {
+        const rows = host.factor.solve_forms;
+        if (rows.len == 0) return .{ .value = .replay, .reason = .incumbent };
+        var best: ?SolveFormRow = null;
+        for (rows) |row| {
+            if (row.thick != features.thick() or features.sharedRightHandSides() < row.right_hand_sides_min) continue;
+            if (best == null or row.gain > best.?.gain) best = row;
+        }
+        const chosen = best orelse return .{ .value = .replay, .reason = .measured_row };
+        if (!contract.allows(.rounding)) return .{ .value = .replay, .reason = .contract_forbids };
+        return .{ .value = chosen.form, .class = .rounding, .reason = .measured_row };
+    };
     const least = on_card.inverted_blocks_right_hand_sides_min orelse return .{ .value = .replay, .reason = .rows_absent };
     if (features.rightHandSides() < least.value) return .{ .value = .replay, .reason = .features_do_not_admit };
     if (!contract.allows(.rounding)) return .{ .value = .replay, .reason = .contract_forbids };
