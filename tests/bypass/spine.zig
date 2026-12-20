@@ -3,8 +3,8 @@
 //! square-law model, a chain of the production BSIM4) in; every result of
 //! an operating point, a DC sweep (its points the lanes of one batch) and a
 //! transient with bypass pinned, against the same session without it,
-//! bitwise, with the same Newton iterations and steps. A pin on an
-//! analysis that does not run it is refused, never dropped.
+//! bitwise, with the same Newton iterations and steps. (A pin on an
+//! analysis that does not run it is refused: `tests/spine.zig`.)
 //! Cites: build brief 2.5 item 6, 4.10 (P2's oracle) and 7 (nothing is a
 //! silent fallback).
 //!
@@ -83,28 +83,4 @@ test "op, dc and tran give the same bytes with bypass pinned as without, on an S
             }
         }
     }
-}
-
-test "a bypass pin on an analysis that does not run it is refused" {
-    // Oracle: build brief 7, nothing is a silent fallback: AC linearizes its operating
-    // points without bypass, so a pin refuses its batch, while the op row it needs runs.
-    const gpa = testing.allocator;
-    var arena: std.heap.ArenaAllocator = .init(gpa);
-    defer arena.deinit();
-    var pool: exec.Pool = try .init(gpa, testing.io, 1);
-    defer pool.deinit(gpa);
-    var circuit = try circuits.chain(gpa, .{ .stages = 3, .input_volts = 0.5 });
-    defer circuit.deinit();
-    const queries = [_]core.Query{.{ .analysis = run.tagOf("ac"), .params = 0 }};
-    var ledger: probe.Ledger = try .init(gpa, 1, 2);
-    defer ledger.deinit(gpa);
-    const report = try run.run(gpa, arena.allocator(), testing.io, &pool, &ledger, .{
-        .circuit = &circuit,
-        .queries = &queries,
-        .parameters = .{ .op = &.{.{}}, .ac = &.{.{ .source = .from(1), .sweep = .{ .points = 2, .start = 1e3, .stop = 1e4 } }} },
-        .accuracy = .{},
-        .machine = &machine,
-        .overrides = .{ .bypass = .bit_equal },
-    });
-    try testing.expectEqual(.failed, report.statuses[0]);
 }

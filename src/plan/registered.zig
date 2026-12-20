@@ -16,6 +16,7 @@
 //!     - `pub fn admits(item: Item, features: *const Features) bool`
 //! - `pub const Set = std.EnumSet(Item)`: a set of items.
 //! - `pub const Contract = struct`: which classes and items a plan may hold.
+//! - `pub const wave_order_outputs_min`: the outputs per instance that admit P4.
 //!     - `pub const reference: Contract`
 //!     - `pub fn allows(contract: Contract, class: Class) bool`
 //!     - `pub fn chooses(contract: Contract, item: Item, features: *const Features) bool`
@@ -69,7 +70,8 @@ pub const Item = enum(u8) {
     torn_krylov,
     /// P1 and P2, bypass at bit-equal keys. Exact. Admitted by any duplicate device state.
     bit_equal_bypass,
-    /// P4, the wave-order operating-point initialiser. Mode. Admitted by an operating point.
+    /// P4, the wave-order operating-point initialiser. Mode. Admitted by an
+    /// operating point whose devices are dear to evaluate (`dearEvaluation`).
     wave_order_start,
     /// S4, the warped envelope. An analysis. Admitted by a transient of an autonomous oscillator.
     warped_envelope,
@@ -97,7 +99,7 @@ pub const Item = enum(u8) {
             .multilevel_monte_carlo => features.samples > 1,
             .torn_krylov => iterativePays(features),
             .bit_equal_bypass => features.duplicate_state_fraction > 0,
-            .wave_order_start => features.family == .operating_point,
+            .wave_order_start => features.family == .operating_point and dearEvaluation(features),
             .warped_envelope => features.family == .transient and features.hints.oscillatory,
             .host_ceiling_gate => true,
         };
@@ -121,9 +123,11 @@ pub const Contract = struct {
     /// `sparse_lu/nested_dissection/root.zig` and `tests/orderings.zig`),
     /// and so is the torn-Krylov solver (`torn_krylov/tests.zig`,
     /// `tests/torn.zig`: the direct solve, the recomputed residual, the
-    /// fallback, the lanes; docs/DECISIONS.md TK6); every other item is
-    /// empty until its builder proves it.
-    proven: Set = .initMany(&.{ .nested_dissection, .torn_krylov }),
+    /// fallback, the lanes; docs/DECISIONS.md TK6), and so is the
+    /// wave-order start (`tests/wave_order.zig`: the unchanged acceptance
+    /// test; decision RM6); every other item is empty until its builder
+    /// proves it.
+    proven: Set = .initMany(&.{ .nested_dissection, .torn_krylov, .wave_order_start }),
 
     /// The `reference` setting: the incumbent with exact levers, for regression runs.
     pub const reference: Contract = .{ .ceiling = .exact };
@@ -148,7 +152,28 @@ pub const Contract = struct {
     }
 };
 
+/// The outputs per instance, weighted by instances, from which P4's pass
+/// repays its own host work per unknown: BSIM4 (142 outputs, about 1 us an
+/// evaluation) gains 2.7 to 9.7 times in wall time on the bench's operating
+/// points, the square-law model (8 outputs, about 5 ns) loses up to 11
+/// times (docs/BENCH.md section 20).
+pub const wave_order_outputs_min = 64;
+
 // ---- private ----
+
+/// Whether the circuit's device instances stage, on average, at least
+/// `wave_order_outputs_min` outputs each: an evaluation dear enough that
+/// replacing Newton's passes by P4's per-unknown host work pays.
+fn dearEvaluation(features: *const Features) bool {
+    var instances: u64 = 0;
+    var outputs: u64 = 0;
+    for (features.models) |model| {
+        instances += model.instances;
+        outputs += @as(u64, model.instances) * model.outputs;
+    }
+    assert(outputs >= instances or instances > 0 or outputs == 0);
+    return instances > 0 and outputs >= wave_order_outputs_min * instances;
+}
 
 /// ESpice's rule for an iterative path: it pays when one refactor costs
 /// more than the g iterations that replace it, each of which walks the
@@ -212,6 +237,12 @@ test "Item.admits follows the features each item is registered for" {
     ensemble.samples = 64;
     var duplicates = base_features;
     duplicates.duplicate_state_fraction = 0.9;
+    // P4's admission weighs the instances' outputs: 100 at 142 (BSIM4's) and 300 at 8 (the
+    // square law's) average 41.5, under the floor of 64; 300 at 142 average 75, over it.
+    var cheap = base_features;
+    cheap.models = &.{ .{ .kernel = "bsim4va", .instances = 100, .outputs = 142 }, .{ .kernel = "sql", .instances = 300, .outputs = 8 } };
+    var dear = cheap;
+    dear.models = &.{ .{ .kernel = "bsim4va", .instances = 300, .outputs = 142 }, .{ .kernel = "sql", .instances = 300, .outputs = 8 } };
 
     const cases = [_]struct { features: Features, item: Item, expected: bool }{
         .{ .features = base_features, .item = .nested_dissection, .expected = false },
@@ -227,7 +258,9 @@ test "Item.admits follows the features each item is registered for" {
         .{ .features = ensemble, .item = .multilevel_monte_carlo, .expected = true },
         .{ .features = base_features, .item = .bit_equal_bypass, .expected = false },
         .{ .features = duplicates, .item = .bit_equal_bypass, .expected = true },
-        .{ .features = base_features, .item = .wave_order_start, .expected = true },
+        .{ .features = base_features, .item = .wave_order_start, .expected = false },
+        .{ .features = cheap, .item = .wave_order_start, .expected = false },
+        .{ .features = dear, .item = .wave_order_start, .expected = true },
         .{ .features = mixed, .item = .wave_order_start, .expected = false },
         .{ .features = mixed, .item = .host_ceiling_gate, .expected = true },
     };

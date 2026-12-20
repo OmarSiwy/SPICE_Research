@@ -8,6 +8,8 @@
 //! passes and then released; a lane plain Newton does not settle within
 //! `itl1` climbs the ladder (gmin stepping, then source stepping) on its
 //! own. Each lane is solved on its own, so its bytes equal its run alone.
+//! With the wave-order start (P4, registered item 7) Newton starts from
+//! the point its pass gives (`waves.zig`), under the same acceptance.
 //! The `op` analysis runs one point per session row; `dc` runs the points
 //! of its sweeps as the lanes of one batch. The stages and their regions
 //! are `op`'s (src/analysis/op.zig).
@@ -15,7 +17,8 @@
 //! `analyses/02-dc-sweep-and-transfer-function.md` section 5 (a sweep's
 //! points solved at once as a batch); ngspice `niiter.c` and `cktop.c`
 //! through the `spice-engine` skill, step 3; build brief 4.6 (nodesets
-//! cost O(nodesets)); docs/DECISIONS.md C1 to C8 and SS5.
+//! cost O(nodesets), P4 as a step before Newton); docs/DECISIONS.md C1 to
+//! C8 and SS5.
 //!
 //! Contents:
 //! - `pub const SourceId`: a voltage source of the circuit, by table row.
@@ -23,6 +26,8 @@
 //! - `pub const Field = struct`: one instance field of the circuit at a value of its own.
 //! - `pub const Point = struct`: one operating point.
 //! - `pub fn Context(comptime T: type) type`: what one lane batch runs on.
+//! - `pub const Initialiser = enum`: where Newton starts.
+//! - `pub const Census`: what P4's pass did (`waves.zig`).
 //! - `pub fn Batch(comptime T: type) type`: the working planes of one lane batch.
 //!     - `pub fn init(gpa: Allocator, context: Context(T), lane_count: u32) Allocator.Error!Self`
 //!     - `pub fn deinit(batch: *Self, gpa: Allocator) void`
@@ -45,6 +50,7 @@ const direct = solver.linear.direct;
 const newton = solver.nonlinear.newton;
 const continuation = solver.nonlinear.continuation;
 const homotopy = solver.nonlinear.homotopy;
+const waves = @import("waves.zig");
 const Circuit = core.circuit.Circuit;
 
 /// A voltage source of the circuit: a row of its source table.
@@ -81,6 +87,15 @@ pub const Point = struct {
     nodesets: []const Nodeset = &.{},
 };
 
+/// Where an operating point's Newton starts: from zero with the ladder
+/// behind it (`continuation`), or from P4's wave-order pass, the ladder
+/// still behind it (`wave_order`); `plan.Initialiser` names the same
+/// choice, and `none` is its tag for a batch that solves no operating point.
+pub const Initialiser = enum { none, continuation, wave_order };
+
+/// What P4's pass did on a batch (`waves.zig`).
+pub const Census = waves.Census;
+
 /// What one lane batch runs on: the topology's circuit, device layout,
 /// technique system, the direct solver the plan named with its symbolic
 /// part, the accuracy options, where its kernels and regions go, and the
@@ -98,8 +113,11 @@ pub fn Context(comptime T: type) type {
         /// Whether the batch's Newton iterations evaluate every instance or
         /// run bit-equal bypass (registered item 6): the same bits either way.
         bypass: assembly.Bypass = .none,
+        /// Where Newton starts: zero, or P4's wave-order pass (registered item 7).
+        initialiser: Initialiser = .continuation,
     };
 }
+
 
 /// The working planes of one lane batch on technique `T`.
 pub fn Batch(comptime T: type) type {
@@ -120,6 +138,8 @@ pub fn Batch(comptime T: type) type {
         targets: homotopy.Targets,
         /// Every lane's held nodesets.
         holds: homotopy.Holds,
+        /// What P4's pass did, when the context names it.
+        census: Census = .{},
 
         const Self = @This();
 
@@ -271,10 +291,26 @@ pub fn Batch(comptime T: type) type {
         }
 
         /// Iterates until no lane runs: each lane converges, or fails on
-        /// every rung of the ladder. Allocates only where a lane's sparse
-        /// factor chooses its pivots afresh. Errors: `OutOfMemory`, after
-        /// which the batch is not to be iterated.
+        /// every rung of the ladder; with the wave-order start, from the
+        /// point P4's pass gives. Allocates only where a lane's sparse
+        /// factor chooses its pivots afresh, and P4's tables. Errors:
+        /// `OutOfMemory`, after which the batch is not to be iterated.
         pub fn solve(batch: *Self, gpa: Allocator, context: Context(T)) Allocator.Error!void {
+            if (context.initialiser == .wave_order) {
+                batch.census = try waves.start(T, gpa, .{
+                    .circuit = context.circuit,
+                    .layout = context.layout,
+                    .system = context.system,
+                    .accuracy = context.accuracy,
+                    .pool = context.pool,
+                    .width = context.width,
+                    .site = context.site,
+                    .stage = &batch.stage,
+                    .planes = &batch.planes,
+                    .x = batch.x,
+                });
+                assembly.seedLimits(context.circuit, context.layout, &batch.stage, batch.x, context.pool);
+            }
             const iterations_max = batch.ladder.options.iterationsMax();
             var iteration: u64 = 0;
             while (batch.state.running()) : (iteration += 1) {
@@ -308,3 +344,8 @@ pub fn Batch(comptime T: type) type {
     };
 }
 
+// ---- tests ----
+
+test {
+    _ = waves;
+}

@@ -39,7 +39,7 @@ of the known-gap table (docs/TESTING.md).
 | 4 | B4 multilevel Monte Carlo | estimator | `src/estimate/multilevel.zig` | real, tested against plain Monte Carlo; the shared factor is requested (request 19) |
 | 5 | N2 torn Krylov | tolerance | `src/solver/linear/torn_krylov.zig` | known gap |
 | 6 | P1 and P2 bit-equal bypass | exact | `src/solver/nonlinear/bypass.zig`, `src/device/assembly/bypass.zig` | real, bitwise against every instance evaluated; pinned, not chosen (DECISIONS RM4) |
-| 7 | P4 wave-order start | mode | `src/solver/nonlinear/wave_order.zig` | known gap |
+| 7 | P4 wave-order start | mode | `src/solver/nonlinear/wave_order.zig`, `src/operating_point/waves.zig` | real, under the unchanged acceptance test; chosen for dear devices (DECISIONS RM6) |
 | 8 | S4 warped envelope | analysis | `src/solver/integrate/warped_envelope.zig` | known gap |
 | 9 | H1 host-ceiling gate | exact | `src/plan/place.zig` | real (the planner's) |
 
@@ -197,7 +197,16 @@ of the known-gap table (docs/TESTING.md).
   mid-rail input (round 4 `oracle`).
 - **Kill experiment** (round 3 `prelayout`): ESpice's operating-point decks;
   dead if evaluations fall less than 3 times or the largest component holds
-  over half the unknowns after tearing the rails. **Not run.**
+  over half the unknowns after tearing the rails. **Run here** with the
+  core on the bench's cold-start cases (docs/BENCH.md section 20): with
+  BSIM4, 6.1 to 18.9 times fewer evaluations (900 against 6,100 on 25
+  stages, 90,000 against 1,700,000 on 5,000, 9,000 against 146,000 on the
+  post-layout case), 2 Newton iterations after the pass against 61 to 170
+  on the ladder, wall time 2.7 to 9.7 times less; the largest component of
+  a chain, rails torn, one unknown. On the square-law model it loses where
+  plain Newton needs 5 iterations (its evaluations cost about 5 ns).
+  **Verdict: keep**; chosen by the planner where instances stage at least 64
+  outputs on average (DECISIONS RM5, RM6).
 
 ### 8. S4 warped envelope
 

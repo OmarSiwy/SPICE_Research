@@ -46,7 +46,7 @@ pub fn of(circuit: *const Circuit, jacobian_nonzeros: u64, counts: sparse_lu.Cou
     var instances: u32 = 0;
     var classes: u32 = 0;
     for (circuit.batches, kernels) |batch, *kernel| {
-        kernel.* = .{ .kernel = kernelName(batch), .instances = batch.instance_count };
+        kernel.* = .{ .kernel = kernelName(batch), .instances = batch.instance_count, .outputs = device.layoutOf(device.kindOf(batch)).linearize_count };
         instances += batch.instance_count;
         classes += batch.class_count;
     }

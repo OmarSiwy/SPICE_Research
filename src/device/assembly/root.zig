@@ -34,6 +34,7 @@
 //! - `pub fn evaluate(mode: Mode, circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, pool: *exec.Pool, width: exec.Width, site: Site) void`
 //! - `pub fn seedLimits(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, pool: *exec.Pool) void`
 //! - `pub fn linearize(plane: ValuePlane, circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, pool: *exec.Pool, width: exec.Width, site: Site) void`
+//! - `pub fn linearizeInstances(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, index: usize, first: u32, end: u32, pool: *exec.Pool, width: exec.Width, site: Site) void`
 //! - `pub fn limitedLanes(circuit: *const Circuit, layout: Layout, stage: Stage, limited: []bool) void`
 //! - `pub fn assemble(map: PullMap, stage: Stage, plane: []f64, pool: *exec.Pool, width: exec.Width, site: Site) void`
 //! - `pub fn accept(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, pool: *exec.Pool, width: exec.Width, site: Site) void`
@@ -156,6 +157,31 @@ pub fn linearize(
         };
         probe.end(scope, site.io, site.ledger, site.worker, site.query, .evaluate, items);
     }
+}
+
+/// Evaluates instances `first .. end` of batch `index` of `circuit` in
+/// `linearize` at the unknowns `x`, every lane, as `linearize` evaluates
+/// them (limited against `stage.limited`, which keeps their new points):
+/// the sub-batch evaluation P4 solves one wave with. Every instance is
+/// computed alone, so their staged bytes are those of evaluating the whole
+/// batch at `x`. A bypassed stage forgets the batch. Opens one `evaluate`
+/// region, with the instances times lanes as items. Allocates nothing.
+/// Asserts the size of `x` and that the instances lie in the batch.
+pub fn linearizeInstances(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, index: usize, first: u32, end: u32, pool: *exec.Pool, width: exec.Width, site: Site) void {
+    const lanes = stage.lane_count;
+    const offsets = layout.offsets[index];
+    const batch = circuit.batches[index];
+    assert(x.len == @as(usize, layout.entry_count) * lanes);
+    assert(first < end);
+    assert(end <= offsets.instance_count);
+    const scope = probe.begin(site.io);
+    for (0..device.layoutOf(device.kindOf(batch)).unknown_count) |unknown| {
+        const column = offsets.first_unknown + unknown * offsets.instance_count;
+        kernel.gather.run(pool, x, lanes, layout.entries[column + first .. column + end], stage.unknowns[(column + first) * lanes .. (column + end) * lanes]);
+    }
+    run.linearize(batch, offsets, stage, .{ .first = @as(usize, first) * lanes, .end = @as(usize, end) * lanes }, pool, width);
+    if (stage.bypass) |*remembered| remembered.remembered[index] = false;
+    probe.end(scope, site.io, site.ledger, site.worker, site.query, .evaluate, @as(u64, end - first) * lanes);
 }
 
 /// Writes into `limited` whether each lane had some instance evaluated away

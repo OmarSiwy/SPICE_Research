@@ -188,7 +188,7 @@ test "the plan printed for the slice names technique, solvers, backend, lane wid
         "technique      charge_flux_mna              exact      the reference path\n",
         "nonlinear      newton_limiting              exact      the reference path\n",
         "linear         sparse_lu                    exact      the features do not admit the alternative\n",
-        "initialiser    continuation                 exact      the alternative has not met its oracle\n",
+        "initialiser    continuation                 exact      the features do not admit the alternative\n",
         "evaluate       cpu                          exact      the machine file lists no card\n",
         "factor         cpu                          exact      the machine file lists no card\n",
         "threads        1                            exact      no measured row; the build's default\n",
@@ -206,26 +206,29 @@ test "the plan printed for the slice names technique, solvers, backend, lane wid
 
 test "a pin of a body the spine does not run refuses its batch, and the refused rows publish NaN" {
     // Oracle: build brief 4.9 ("the user can pin any field") with the rule that nothing is a
-    // silent fallback: the wave-order start is a registered item whose body is a known gap,
-    // so a plan that names it refuses its batch, naming the field, and the batch's lanes
-    // fail. A row no batch wrote publishes NaN in every unknown. (Bypass's refusal outside
-    // the analyses that run it is `tests/bypass/spine.zig`'s.)
+    // silent fallback: AC linearizes its operating points without bit-equal bypass, so a
+    // plan that names bypass refuses the AC batch, naming the field, and its lanes fail;
+    // the operating point the AC row needs runs bypassed. A row no batch wrote publishes
+    // NaN in every unknown.
     const gpa = testing.allocator;
     var circuit = try shared_example.build(gpa, .reference);
     defer circuit.deinit();
     var pool: exec.Pool = try .init(gpa, testing.io, 1);
     defer pool.deinit(gpa);
-    const pins = [_]struct { overrides: plan.Overrides, field: plan.Field }{
-        .{ .overrides = .{ .initialiser = .wave_order }, .field = .initialiser },
-    };
-    for (pins) |pin| {
-        var arena: std.heap.ArenaAllocator = .init(gpa);
-        defer arena.deinit();
-        const report = try runQueries(gpa, arena.allocator(), &pool, &circuit, &.{.{ .analysis = run.tagOf("op"), .params = 0 }}, &.{.{}}, pin.overrides, .{});
-        try testing.expectEqual(sched.Status.failed, report.statuses[0]);
-        try testing.expectEqual(run.Refusal{ .not_built = pin.field }, report.refusals[0].?);
-        for (report.results[0].data) |value| try testing.expect(std.math.isNan(value));
-    }
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    var ledger: probe.Ledger = try .init(gpa, 1, 2);
+    defer ledger.deinit(gpa);
+    const report = try run.run(gpa, arena.allocator(), testing.io, &pool, &ledger, .{
+        .circuit = &circuit,
+        .queries = &.{.{ .analysis = run.tagOf("ac"), .params = 0 }},
+        .parameters = .{ .op = &.{.{}}, .ac = &.{.{ .source = .from(1), .sweep = .{ .points = 2, .start = 1e3, .stop = 1e4 } }} },
+        .machine = &machine,
+        .overrides = .{ .bypass = .bit_equal },
+    });
+    try testing.expectEqual(sched.Status.failed, report.statuses[0]);
+    try testing.expectEqual(run.Refusal{ .not_built = .bypass }, report.refusals[0].?);
+    for (report.results[0].data) |value| try testing.expect(std.math.isNan(value));
 }
 
 test "an accuracy option outside its range stops the run before anything runs" {

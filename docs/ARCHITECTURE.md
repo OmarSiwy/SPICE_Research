@@ -63,7 +63,7 @@ cases.
 | `kernel` | `src/kernel/root.zig` | `core`, `exec`, `device`, `solver` | element functions and their GPU entries: the sample (`exponential`), the evaluation kernel of each hand-written model and mode (a stateful one reading its committed state), `gather`, `reduce`, `limit` (`Limit`, `Shift`), `accept`, `sum`; `library`, a production batch's library calls chunk by chunk with the shift; exports the solvers' entries | real |
 | `assembly` | `src/device/assembly/root.zig` | `core`, `probe`, `exec`, `events`, `device`, `kernel`, `solver` | the device stage of the spine: the layout and the stage planes (the committed and pending state among them, `stage.zig`), `evaluate`, `accept` and `assemble` with their regions; a hand-written batch through its kernel, a production batch through its library's entries, one switch per batch, over any element range (`run.zig`); bit-equal bypass (P1 and P2) when the stage runs with it (`bypass.zig`, DECISIONS RM1 to RM4) | real |
 | `registry` | `src/registry/root.zig` | `core`, `probe`, `exec`, `assembly` | the contracts of globbed files | real |
-| `operating_point` | `src/operating_point.zig` | `core`, `probe`, `exec`, `solver`, `device`, `assembly` | the operating-point Newton batch `op` and `dc` share: `Batch`, `Context`, `Point` (a source value, a field value and nodesets per lane), `prepare`, `solve` (DECISIONS SS6) | real |
+| `operating_point` | `src/operating_point/root.zig` (and `waves.zig`, P4's pass) | `core`, `probe`, `exec`, `solver`, `device`, `assembly` | the operating-point Newton batch `op` and `dc` share: `Batch`, `Context`, `Point` (a source value, a field value and nodesets per lane), `prepare`, `solve` (DECISIONS SS6) | real |
 | `small_signal` | `src/small_signal/root.zig` | as `operating_point` | what the small-signal analyses share: `G` and `C` at a lane batch of operating points, `G + jwC` of frequency lanes, sweeps, noise sources, parameters, the pivot order at the operating point (section 18) | real |
 | `periodic` | `src/periodic/root.zig` | as `operating_point`, and `small_signal` | what the periodic analyses share: shooting's flow over one period with its sensitivities (`Flow`), harmonic balance on collocation samples (`Balance`), the conversion matrix of PAC and PNOISE (`Conversion`) (section 19) | real |
 | `analyses`, `techniques`, `cases` | generated | `registry`, one module per globbed file | the tag enum, the entry table, `Module(tag)` | real: `op`, `tran`, `dc`, `ac`, `tf`, `pz`, `sp`, `noise`, `sens`, `pss`, `pac`, `pnoise`, `charge_flux_mna`, every case under `bench/` |
@@ -955,7 +955,7 @@ the same `commit_snapshot` stage when a model declares it (T16).
 | 4 | B4 multilevel Monte Carlo | `src/estimate/multilevel.zig` | estimator | real; shared factor requested (request 19) |
 | 5 | N2 torn Krylov | `src/solver/linear/torn_krylov/` (and `gmres.zig`) | tolerance | real; proven by default; runs where the session pins it, since g is not measured per circuit (DECISIONS TK1 to TK9, BENCH section 16) |
 | 6 | P1 and P2 bypass | `src/solver/nonlinear/bypass.zig`, `src/device/assembly/bypass.zig` | exact | real, pinned |
-| 7 | P4 wave-order start | `src/solver/nonlinear/wave_order.zig` | mode | known gap |
+| 7 | P4 wave-order start | `src/solver/nonlinear/wave_order.zig`, `src/operating_point/waves.zig` | mode | real, chosen for dear devices |
 | 8 | S4 warped envelope | `src/solver/integrate/warped_envelope.zig` | analysis | known gap |
 | 9 | H1 host-ceiling gate | `src/plan/place.zig` | exact | real |
 

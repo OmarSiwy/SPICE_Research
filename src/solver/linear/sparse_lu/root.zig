@@ -25,6 +25,7 @@
 //! - `pub const Symbolic`, `Ordering`, `Counts`, `wide_front`, `Error`: the symbolic step (`symbolic.zig`).
 //! - `pub const Pivoting`: the pivot thresholds (`pivot.zig`).
 //! - `pub const nested_dissection`: registered item 1, one of the symbolic step's orderings.
+//! - `pub const transversal`: the zero-free diagonal, which P4's waves match equations by (`transversal.zig`).
 //! - `pub const front`: the dense-front kernel, its implementations named by `front.Kernel` (`front.zig`).
 //! - `pub const solve_forms`: replay, inverted blocks and inverse products, with a factor per lane or one shared (`solve_forms.zig`).
 //! - `pub const Element`, `pub const Split`: the element a factor holds, and a complex plane (`element.zig`).
@@ -57,6 +58,8 @@ const replay = @import("replay.zig");
 const element = @import("element.zig");
 /// Nested dissection, registered item 1: an ordering of the symbolic step for thick blocks.
 pub const nested_dissection = @import("nested_dissection/root.zig");
+/// The zero-free diagonal: the symbolic step's, and P4's matching of equations to unknowns.
+pub const transversal = @import("transversal.zig");
 /// The solve forms of a factor: replay, inverted blocks, inverse products.
 pub const solve_forms = @import("solve_forms.zig");
 /// The dense-front kernel and its implementations.

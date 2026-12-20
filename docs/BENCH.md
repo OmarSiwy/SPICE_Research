@@ -1424,3 +1424,40 @@ point (over 30% there only), and its selection costs more than 10% of an
 evaluation exactly where it passes the duplicate line. Wall time: 12%
 less on the BSIM4 transient chain, 19 to 24% less on the deep operating
 point, 11 and 8% more on the two BSIM4 sweeps.
+
+## 20. P4, the wave-order start (registered item 7): the operating-point cases with and without it
+
+Same host, 2026-12-20, branch `remaining`. `zig build bench -Dprobe --
+<case> workers=1 initialiser=continuation|wave_order`, the bench's median
+of 5 (ms). Evaluations are the `evaluate` region's items (instances times
+lanes); with P4 they hold its two probes, its waves' instances and
+ordinary Newton's passes after it. Every lane converges by the unchanged
+acceptance test either way.
+
+| Case | evaluations ladder / P4 | Newton iterations ladder / P4 | wall ladder / P4 |
+|---|---|---|---|
+| `prelayout_bsim4_small` (25 stages, input 0 V) | 6,100 / 900 | 61 / 2 | 6.94 / 1.74 to 2.52 |
+| `prelayout_bsim4_large` (5,000 stages) | 1,700,000 / 90,000 | 170 / 2 | 2,121 / 218 |
+| `prelayout_bsim4_sweep` (25 stages, 64 lanes) | 390,400 / 64,000 | 61 / 2 | 615 / 68 |
+| `postlayout_bsim4_dc` | 146,000 / 9,000 | 146 / 2 | 182 / 22.3 |
+| `cold_op_deep_chain` (square law, 200 stages, mid-rail input) | 119,400 / 3,000 | 298 / 2 | 3.24 / 0.35 |
+| `prelayout_single_large` (square law, 10,000 stages, input 0 V) | 110,011 / 150,015 | 5 / 5 | 9.33 / 10.66 |
+| `prelayout_single_small` (square law, 25 stages) | 275 / 375 | 5 / 2 | 0.036 / 0.061 |
+| `prelayout_sweep` (square law, 64 lanes) | 17,600 / 24,000 | 5 / 2 | 0.257 / 1.6 to 3.0 |
+| `dc_sweep` | 17,600 / 24,000 | 319 / 128 (all lanes) | 0.380 / 2.96 |
+| `ensemble_op` (1,024 lanes) | 281,600 / 384,000 | 5 / 2 | 9.94 / 32.7 |
+| `postlayout_thin_dc` (73,339 unknowns) | 73,337 / 100,005 | 5 / 5 | 44.1 / 50.2 |
+
+BSIM4: 6.1 to 18.9 times fewer evaluations (18 an instance where the
+ladder took 122 to 340) and 2.7 to 9.7 times less wall time, the deep chain
+most. The round-4 ngspice baseline on BSIM4 chains (31 to 552 iterations at
+50 to 10,000 stages) is the same order as this core's ladder. The square
+law: 40 times fewer evaluations where the ladder struggles (the deep chain,
+298 iterations), but where plain Newton takes 5 iterations P4's two probes
+and its own host work cost more than they save: its per-unknown, per-lane
+residuals and dense solves are 73% of the 64-lane sweep's wall, and an
+evaluation there costs about 5 ns. Hence the admission (DECISIONS RM6):
+the planner chooses P4 for an operating point whose instances stage at
+least 64 outputs on average, which takes it on every BSIM4 case above and
+on none of the square-law ones. The largest component of the chains,
+rails torn, is one unknown (`tests/wave_order.zig`).

@@ -2589,3 +2589,42 @@ itself: it is exact, but on the hand-written models (a few ns an element)
 its selection costs more than the evaluations it saves, and on BSIM4 its
 kill lines are mixed (docs/RESEARCH.md item 6); `Contract.proven` does not
 hold it, so it runs under a pin (`bypass=bit_equal` on the bench).
+
+**RM5. P4's DC graph is the Jacobian's own nonzeros at two probe points, matched to the unknowns before its components are cut.**
+The device contract does not say which ports carry no DC current (request
+22b), and the system's pattern is `G`'s and `C`'s union, so a MOS gate row
+is structurally there. P4 evaluates the circuit at two points (every
+unknown at a fixed hash of its index times the sources' largest value, then
+that value mirrored) and keeps the slots nonzero at either: the start point
+itself would not do, since with every node at zero a MOS has no drain
+voltage and no transconductance, and every gate's edge would be cut (seen:
+3 waves on a 6-stage BSIM4 chain). The equations are then matched to the
+unknowns (`sparse_lu.transversal`, now exported), so a source's node is
+solved by its branch row and the rails tear without a list of rails; the
+strongly connected components of the matched graph (`core.classes`) are
+levelled into waves. A wave lists the instances whose current terms on its
+rows were nonzero at a probe, so a gate's instance is not evaluated for the
+wave that drives it. A component of currents alone that nothing reads (a
+rail's branch current, linear) and one above 64 unknowns are left to
+Newton. Costs two evaluations per instance. Alternative: the contract's DC
+pattern (request 22b), which would cost none and miss no edge.
+
+**RM6. P4 is proven and the planner chooses it for an operating point whose instances stage at least 64 outputs on average.**
+Its oracle is the unchanged acceptance test (`tests/wave_order.zig`), so
+`Contract.proven` holds it. Its pass is host work per unknown and lane, so
+it repays only dear evaluations: on the bench it gains 2.7 to 9.7 times in
+wall time on BSIM4 (142 outputs an instance) and loses up to 11 times on
+the square-law model (8 outputs) (docs/BENCH.md section 20). The admission
+weighs `ModelCount.outputs` (a field added to the features; the model
+library sizes its chunks by the same proxy), not a machine file's price:
+`tests/placement/purity.zig` holds that the combination never depends on
+the machine file. Alternative: the machine file's evaluation rows, which
+would move the choice into placement.
+
+**RM7. `operating_point` became a folder (`root.zig`, `waves.zig`) and `assembly` gained `linearizeInstances`.**
+P4's pass reads the technique's planes and pulls as charge/flux MNA writes
+them (`r = G_step x + offset + f_iteration`, `J = G_step + G_iteration`),
+the one technique an operating point runs on, and evaluates a wave's
+instances alone through a range of each batch (the sub-batch evaluation of
+request 22b, in place); a bypassed stage forgets the batch it touched. Its
+graph and tables are charged to `symbolic`, its per-wave solves to `solve`.

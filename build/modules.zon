@@ -35,7 +35,7 @@
         .{ .name = "assembly_on", .path = "src/device/assembly/root.zig", .imports = .{ "core", "probe=probe_on", "exec", "events", "device", "kernel", "solver" }, .tested = false },
         .{ .name = "registry", .path = "src/registry/root.zig", .imports = .{ "core", "probe", "exec", "solver", "assembly" } },
         // The operating point of a lane batch: Newton with limiting and the continuation ladder, as op and dc run it.
-        .{ .name = "operating_point", .path = "src/operating_point.zig", .imports = .{ "core", "probe", "exec", "solver", "device", "assembly" } },
+        .{ .name = "operating_point", .path = "src/operating_point/root.zig", .imports = .{ "core", "probe", "exec", "solver", "device", "assembly" } },
         // What the small-signal analyses share: G and C at operating points, G + jwC of frequency lanes, sweeps, noise sources, parameter derivatives.
         .{ .name = "small_signal", .path = "src/small_signal/root.zig", .imports = .{ "core", "probe", "exec", "solver", "device", "assembly" } },
         // What the periodic analyses share: the shooting flow, harmonic balance, the conversion matrix of PAC and PNOISE.
@@ -135,6 +135,7 @@
         // The slow tier (`zig build test-slow`): checks a Debug build takes seconds to run.
         .{ .name = "bypass_stage", .path = "tests/bypass/stage.zig", .imports = .{ "core", "exec", "probe=probe_on", "device", "assembly=assembly_on", "bench_cards" } },
         .{ .name = "bypass_spine", .path = "tests/bypass/spine.zig", .imports = .{ "core", "exec", "probe", "plan", "run", "circuits", "bench_cards" } },
+        .{ .name = "wave_order", .path = "tests/wave_order.zig", .imports = .{ "core", "exec", "probe", "plan", "run", "solver", "assembly", "analyses", "techniques", "circuits", "bench_cards" } },
         .{ .name = "transient_counts", .slow = true, .path = "tests/slow/transient_counts.zig", .imports = .{ "core", "exec", "probe=probe_on", "sched", "run", "cases", "bottleneck" } },
         .{ .name = "adjoint_monte_carlo", .slow = true, .path = "tests/slow/adjoint_monte_carlo.zig", .imports = .{ "core", "exec", "solver" } },
     },

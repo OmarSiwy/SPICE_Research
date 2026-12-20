@@ -499,6 +499,7 @@ test "the reference setting keeps the incumbent with exact levers; the default t
     var cold = features;
     cold.family = .operating_point;
     cold.time_steps = 1;
+    cold.models = &.{.{ .kernel = "bsim4va", .instances = 100, .outputs = 142 }};
     try testing.expectEqual(plan.Initialiser.wave_order, (try plan.place(&machines.laptop, &cold, .{ .proven = all_proven }, .{})).what.initialiser);
     try testing.expectEqual(plan.Initialiser.continuation, (try plan.place(&machines.laptop, &cold, .reference, .{})).what.initialiser);
 }
