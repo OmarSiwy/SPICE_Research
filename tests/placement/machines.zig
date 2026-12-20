@@ -1,13 +1,17 @@
-//! Suite: the machine files shipped as test data. The four files of
+//! Suite: the machine files shipped as test data. The eight files of
 //! `machines/` in, as typed values the compiler read and as text the
 //! reader parses; out, the checks that both readings agree, that the writer
-//! round-trips them, and that the numbers are the build brief's.
+//! round-trips them, that the example numbers are the build brief's, and
+//! that the calibrated files carry their evidence.
 //! Cites: build brief 2.2 (the laptop), 2.6 (the A100 and H100 columns) and
-//! 4.9 ("Machine file").
+//! 4.9 ("Machine file"); docs/DECISIONS.md G3 to G6 (the calibrated files).
 //!
 //! Contents:
 //! - `pub const laptop`, `a100`, `h100`: the three example files.
 //! - `pub const espice_fixture`: ESpice's hand-built fixture of the laptop.
+//! - `pub const l4_calibrated`, `a100_calibrated`, `h100_calibrated`,
+//!   `host_calibrated`: the files `zig build calibrate` wrote on three cards
+//!   and on this builder's host.
 //! - `pub const laptop_proven`: the laptop as if its card had passed the oracle.
 //! - `pub const datacenter`: the A100 with the rows a composed lane price needs.
 //! - `pub fn withCard(comptime machine: Machine, comptime card: Card) Machine`
@@ -23,6 +27,10 @@ pub const laptop: Machine = @import("machines/laptop_rtx4060.zon");
 pub const a100: Machine = @import("machines/a100.zon");
 pub const h100: Machine = @import("machines/h100.zon");
 pub const espice_fixture: Machine = @import("machines/espice_fixture.zon");
+pub const l4_calibrated: Machine = @import("machines/l4_calibrated.zon");
+pub const a100_calibrated: Machine = @import("machines/a100_calibrated.zon");
+pub const h100_calibrated: Machine = @import("machines/h100_calibrated.zon");
+pub const host_calibrated: Machine = @import("machines/host_xeon_2c_calibrated.zon");
 
 /// The laptop example with the two things a card path needs and the brief
 /// does not give: the oracle flag set, and the 8 GB of card memory that
@@ -64,7 +72,14 @@ const files = [_]File{
     .{ .name = "a100", .machine = a100, .text = @embedFile("machines/a100.zon") },
     .{ .name = "h100", .machine = h100, .text = @embedFile("machines/h100.zon") },
     .{ .name = "espice_fixture", .machine = espice_fixture, .text = @embedFile("machines/espice_fixture.zon") },
+    .{ .name = "l4_calibrated", .machine = l4_calibrated, .text = @embedFile("machines/l4_calibrated.zon") },
+    .{ .name = "a100_calibrated", .machine = a100_calibrated, .text = @embedFile("machines/a100_calibrated.zon") },
+    .{ .name = "h100_calibrated", .machine = h100_calibrated, .text = @embedFile("machines/h100_calibrated.zon") },
+    .{ .name = "host_calibrated", .machine = host_calibrated, .text = @embedFile("machines/host_xeon_2c_calibrated.zon") },
 };
+
+/// The files `zig build calibrate` wrote.
+const calibrated = [_]Machine{ l4_calibrated, a100_calibrated, h100_calibrated, host_calibrated };
 
 /// `machine` with `card` as its only card.
 pub fn withCard(comptime machine: Machine, comptime card: Card) Machine {
@@ -141,9 +156,32 @@ test "the example files hold the brief's numbers and leave the unknown ones abse
 }
 
 test "no shipped example card has passed the oracle" {
-    // Oracle: the fact that no kernel of this core has run on a card
-    // (docs/ARCHITECTURE.md, known gaps). The flag must not be set by a file.
+    // Oracle: the example files come from the brief's table, not from a run
+    // of this core's kernels; only a calibrated file, written after the
+    // oracle passed on its card (DECISIONS G6), may set the flag.
     for ([_]Machine{ laptop, a100, h100 }) |machine| {
         for (machine.cards) |card| try testing.expect(!card.oracle_passed);
     }
+}
+
+test "every calibrated file names its tool and commit, its cards passed the oracle, and its measured rows carry a sample" {
+    // Oracle: the calibration's contract (DECISIONS G3, G6): a file records
+    // the tool and commit that wrote it; a card is written with
+    // `oracle_passed` only after the oracle passed on it, with its driver;
+    // every row the tool measured holds the sample it was taken from.
+    for (calibrated) |machine| {
+        const calibration = machine.calibration.?;
+        try testing.expect(std.mem.indexOf(u8, calibration.tool, "commit 9d539f1") != null);
+        try testing.expect(machine.host.factor.nanoseconds_per_pair.?.sample != null);
+        try testing.expect(machine.host.stream_gigabytes_per_second.?.sample != null);
+        for (machine.host.models) |model| for (model.evaluate) |row| try testing.expect(row.sample != null);
+        for (machine.cards) |card| {
+            try testing.expect(card.oracle_passed);
+            try testing.expect(card.driver != null);
+            try testing.expect(card.launch_microseconds.?.sample != null);
+            try testing.expect(card.pair_lanes.len > 0);
+            for (card.models) |model| for (model.evaluate) |row| try testing.expect(row.sample != null);
+        }
+    }
+    try testing.expectEqual(@as(usize, 0), host_calibrated.cards.len);
 }

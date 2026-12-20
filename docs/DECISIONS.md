@@ -2582,15 +2582,22 @@ elements, 200 launches queued before one wait. Chain step: the slope of
 16,000 unknowns, one step per pivot. Pair price per lane: the slope of
 `lu_replay` on a nested-dissection grid between two lane counts, over the
 pairs, in the `factor_kernel_form` the planner reads. Factor rows: the
-card's single call against the host's one-lane replay and solve.
-`evaluate_instances_min` is the smallest crossover of a model's card and
-host rows (`plan.cost.interpolate` on both); `evaluate_fixed` the
-cheapest size-1 card row. The host: `sum2` stream rate, the replay's pair
-price at width 1, the best width over four, scaling over every core, and
-each model's evaluation pass (`assembly.linearize`, every value plane)
-at five instance counts. Rows below about one microsecond are at the
-clock's resolution (their spread is above 1); they are kept with that
-spread rather than dropped.
+card's single call against the host's one-lane replay and solve. A card
+model row is one pass with the columns already on the card: the model's
+launches (`limit`, evaluation, shift) and one wait. The bus is not in it,
+because the planner adds the pass's `transfer_bytes` at the bus rate
+itself; the first calibration (4f49412) timed the copies inside the row,
+which would have counted them twice, and was measured again.
+`evaluate_fixed` is the cheapest size-1 card row; `evaluate_instances_min`
+the smallest crossover of a model's card and host rows
+(`plan.cost.interpolate` on both, which does not extrapolate, so both
+sides run from 1 to 1,048,576 instances). The host: `sum2` stream rate,
+the replay's pair price at width 1, the best width over four, the gain of
+every core on one lane's replay (about 1: one lane's replay is serial),
+and each model's evaluation pass on one core (`assembly.linearize`, every
+value plane). Rows below about one microsecond are at the clock's
+resolution (their spread is above 1); they are kept with that spread
+rather than dropped.
 
 **G5. The core reaches the Modal volume as a stripped archive plus patches.**
 The network policy refuses the volume's upload URLs from the local shell,
@@ -2604,16 +2611,23 @@ trees, applied in order by the build script. Builds run on a 16-core CPU
 sandbox; the cards only run programs.
 
 **G6. On the cards the ReleaseFast oracle is the gate; the Debug one is reported beside it.**
-Modal's GPU sandboxes (gVisor) report an affinity mask that fills the
-whole 1,024-bit set: the standard library's `CPU_COUNT` sums it into a
-10-bit integer, which a Debug build traps as `integer overflow` in the
-test runner before the first test (and a release build wraps to 0). So
-the Debug program cannot start there, through no kernel of ours. The
-calibration counts cores from the mask only where it lies between 1 and
-the processors `/proc/cpuinfo` lists, and names the CPU by vendor, family
-and model where the sandbox's `model name` reads `unknown`. The ReleaseFast
-kernels are the ones a calibrated, optimised build launches; `oracle_passed`
-is set from them.
+On every Modal GPU sandbox tried (L4 twice), the Debug build of the
+suite stops with `integer overflow` inside the test runner, before the
+runner prints its first test's name, and then prints no trace within 90
+seconds; pinned to the session's CPUs (`taskset`) it does the same. The
+same program passes all 32 tests on the local host (no card, the card
+halves skipped), with stdin closed and with an empty environment. The
+cause is not identified: no test of ours has started when it stops. A
+candidate is the runner's own setup under gVisor (it counts CPUs through
+the standard library, whose count sums the affinity mask into a 10-bit
+integer over a buffer the kernel may fill only in part), not confirmed:
+Python sees an affinity of 24 there. So the gate is the ReleaseFast
+program: its kernels are the ones a calibrated, optimised build launches,
+and `oracle_passed` is set from it. The calibration counts cores from the
+mask only where the count lies between 1 and the processors
+`/proc/cpuinfo` lists, and names the CPU by vendor, family and model
+where the sandbox's `model name` reads `unknown`. Open: the Debug
+program on a card host outside gVisor.
 
 **G7. The bench prices against any machine file: `zig build bench -- machine=<file>`.**
 The planner's decisions on a calibrated file can be seen on every case

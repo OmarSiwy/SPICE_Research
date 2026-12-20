@@ -154,9 +154,9 @@ fn cpuName(arena: Allocator, text: []const u8) Allocator.Error![]const u8 {
 
 /// The cores the process may use: the affinity mask's count when it is
 /// between 1 and the processors `/proc/cpuinfo` lists (or that list is
-/// empty), else that list's count, else 1. A gVisor GPU sandbox's mask can
-/// fill the whole set, which the standard library's 10-bit count wraps to
-/// 0 (DECISIONS G6).
+/// empty), else that list's count, else 1. The standard library counts
+/// the mask into a 10-bit sum over a buffer the kernel may fill only in
+/// part, so a count outside that range is not trusted (DECISIONS G6).
 fn coreCount(affinity: ?usize, listed: u32) u32 {
     if (affinity) |count| if (count >= 1 and (listed == 0 or count <= listed)) return @intCast(count);
     return @max(1, listed);

@@ -1,0 +1,14 @@
+=== start 2026-12-20T23:16:06Z
+8
+24
+vendor_id	: GenuineIntel
+cpu family	: 6
+model		: 106
+model name	: unknown
+affinity 24 cpu_count 24
+name, driver_version, memory.total [MiB], clocks.max.sm [MHz], clocks.max.memory [MHz]
+NVIDIA A100 80GB PCIe, 620.70.10, 81920 MiB, 1410 MHz, 1512 MHz
+pin: taskset -c 0-7
+oracle fast rc=0 ok=32 of 32 milliseconds=895
+calibrate rc=0 milliseconds=5454 flag=oracle=passed
+=== end 2026-12-20T23:16:13Z

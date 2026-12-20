@@ -1,0 +1,14 @@
+=== start 2026-12-20T23:30:44Z
+8
+24
+vendor_id	: AuthenticAMD
+cpu family	: 25
+model		: 1
+model name	: unknown
+affinity 24 cpu_count 24
+name, driver_version, memory.total [MiB], clocks.max.sm [MHz], clocks.max.memory [MHz]
+NVIDIA A100-SXM4-80GB, 620.70.10, 81920 MiB, 1410 MHz, 1593 MHz
+pin: taskset -c 0-7
+oracle fast rc=0 ok=32 of 32 milliseconds=1080
+calibrate rc=0 milliseconds=11728 flag=oracle=passed
+=== end 2026-12-20T23:31:02Z
