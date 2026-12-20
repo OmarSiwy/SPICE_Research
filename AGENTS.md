@@ -14,6 +14,7 @@ python3 -m ziglang build                              || exit 1
 python3 -m ziglang build test                         || exit 1
 python3 -m ziglang build test -Doptimize=ReleaseFast  || exit 1
 python3 -m ziglang build test -Dprobe                 || exit 1
+python3 -m ziglang build test-slow                    || exit 1
 python3 -m ziglang build bench -Dprobe                || exit 1
 python3 tools/check_style.py src tests bench tools build build.zig || exit 1
 ```
@@ -135,9 +136,14 @@ governs.
   its transient fixture is a deck of `tests/fixtures/ngspice_transient.py`.
 - Build time (2 cores, the default models; docs/DECISIONS.md ML5): `zig build`
   cold 374 s (VerA's compiler 290 s of it, the four model objects about
-  60 s, both once per cache); `zig build test` warm 3 s, about 4 min after
-  any core edit, none of it a model (the roots recompile in under a
-  minute; the rest is the suites running, mostly `bench_cases`, request
-  35); `test -Doptimize=ReleaseFast` cold about 17 min. `zig build check`
-  is the edit loop. A second worktree can point `ZIG_LOCAL_CACHE_DIR` at
+  60 s, both once per cache); `zig build test` warm 3 s, about 40 s after
+  a core edit (median of three, research/bottlenecks Q8), none of it a
+  model: the suites under `tests/` are one test binary per probe setting
+  and each module's own unit tests one binary per module, because Zig
+  collects `test` blocks only from a compilation's root module; the two
+  checks a Debug build takes seconds to run are in `zig build test-slow`.
+  `-Dtest-filter=<text>` (repeatable) runs the matching tests only.
+  `test -Doptimize=ReleaseFast` cold about 17 min. `zig build check` is
+  the edit loop; `zig build check --watch -fincremental` re-checks a
+  small edit in about a second here. A second worktree can point `ZIG_LOCAL_CACHE_DIR` at
   this one's cache to skip VerA's compile; nothing else is shared.
