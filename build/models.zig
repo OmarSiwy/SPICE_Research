@@ -129,8 +129,31 @@ const upstream = [_]struct { name: []const u8, file: []const u8, module: []const
 /// Sources with a string escape outside the LRM (W0149) that cannot be edited.
 const escape_models = [_][]const u8{ "hisim2_va", "hisimsotb" };
 
-/// Generates and compiles the models `choice` names: `default`, `all`, or a
-/// comma list of names. Panics, naming it, on a name that is no model.
+/// The models `all` leaves out (docs/BENCH.md section 11); naming one stops
+/// the build at its compile error. The mapping file refuses 36: they declare
+/// `setupInstance`, remember an array or an integer wider than 53 bits, or
+/// have more than 64 charge sites (`asmhemt`). The NQS PSPs (55 unknowns,
+/// 346 outputs) map, but the core's comptime walks over a device's outputs
+/// exceed their branch quotas (docs/REQUESTS.md).
+const unmapped = [_][]const u8{
+    "asmhemt",       "psp103_nqs",     "psp104_nqs",
+    "bsimbulk",      "bsimcmg",        "bsimimg",
+    "bsimsoi_va",    "coupled_ltra",   "coupled_ltra3",
+    "coupled_ltra4", "coupled_tlines", "cswitch",
+    "hisim2_va",     "hisimhv_va",     "hisimsoi",
+    "hisimsotb",     "lossy_tline",    "ltra",
+    "mosvar",        "mvsg",           "r3_cmc",
+    "sparam_1",      "sparam_2",       "sparam_3",
+    "sparam_4",      "tline",          "txl",
+    "vccs_delay",    "vccs_laplace",   "vccs_pole",
+    "vcvs_delay",    "vcvs_laplace",   "vcvs_pole",
+    "vswitch",       "wline_1",        "wline_2",
+    "wline_3",       "wline_4",
+};
+
+/// Generates and compiles the models `choice` names: `default`, `all` (every
+/// model the mapping accepts), or a comma list of names. Panics, naming it,
+/// on a name that is no model.
 pub fn add(b: *Build, target: Build.ResolvedTarget, choice: []const u8) Production {
     const vera = b.dependency("vera", .{ .target = b.graph.host, .optimize = .fast });
     const catalog = discover(b);
@@ -214,9 +237,14 @@ fn isRelease(file: []const u8) bool {
 
 /// The models of `catalog` that `choice` names, sorted by name.
 fn choose(b: *Build, catalog: []const Model, choice: []const u8) []const Model {
-    if (std.mem.eql(u8, choice, "all")) return catalog;
     var names: std.ArrayList([]const u8) = .empty;
-    if (std.mem.eql(u8, choice, "default")) {
+    if (std.mem.eql(u8, choice, "all")) {
+        for (catalog) |model| {
+            for (unmapped) |name| {
+                if (std.mem.eql(u8, model.name, name)) break;
+            } else names.append(b.allocator, model.name) catch @panic("OOM");
+        }
+    } else if (std.mem.eql(u8, choice, "default")) {
         names.appendSlice(b.allocator, &default_choice) catch @panic("OOM");
     } else {
         var split = std.mem.splitScalar(u8, choice, ',');

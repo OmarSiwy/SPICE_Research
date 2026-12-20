@@ -71,10 +71,18 @@ unknowns, the smallest real design of brief 2.5, each a few seconds a run.
 | `two_time_scales` | Widely separated time scales | 11-stage ring fed through a 1 ms RC (`ring`, slow supply) | 14 | step_control | known gap: the transient loop with step control |
 | `periodic_steady_state` | Periodic and RF | 11-stage ring (`ring`) | 13 | solve (argued from counts) | known gap: shooting, harmonic balance |
 | `noise_one_instant` | Noise at one instant | 11-stage ring, whose crossing jitter is noise sampled at an instant | 13 | solve | known gap: A6 adjoint sampled noise |
+| `prelayout_bsim4_small` | Pre-layout, single circuit | chain of 50 CMOS inverters of BSIM4 (`cmosChain`), input low | 54 | evaluate | runnable (section 11) |
+| `prelayout_bsim4_large` | Pre-layout, single circuit | chain of 5,000 BSIM4 inverters, the research deck's 10k transistors | 5,004 | evaluate | runnable (section 11) |
+| `prelayout_bsim4_sweep` | Pre-layout sweeps | the 50-stage BSIM4 chain at 64 supply values, 1.0 to 1.2 V | 54 x 64 lanes | evaluate | runnable (section 11) |
+| `postlayout_bsim4_dc` | Post-layout, single run | chain of 500 BSIM4 inverters, every wire after the first an RC ladder of 10 segments | 5,494 | evaluate | runnable (section 11) |
 
-Every circuit uses the five hand-written models and the builder's linear
-elements only: RT is a gate's load (20 kOhm), SQL its transistor
-(k = 1 mA/V^2, vth 0.5 V), CNL its output load (10 fF), on a 1.8 V supply.
+Every circuit but the four `bsim4` cases uses the five hand-written models
+and the builder's linear elements only: RT is a gate's load (20 kOhm), SQL
+its transistor (k = 1 mA/V^2, vth 0.5 V), CNL its output load (10 fF), on a
+1.8 V supply. The `bsim4` cases use the production model `bsim4va`
+(DECISIONS M1 to M12) with the round-4 deck's two cards
+(`bench/cards/*.zon`, written by `tools/cards.py` from
+`pre_chain_bsim4_10k.sp`): n 0.4/0.1 um, p 0.8/0.1 um, 1.2 V supply.
 Every case's evidence string cites the brief or a report; the report prints
 it under the verdict.
 
@@ -496,3 +504,131 @@ and here the cost is spread over assemble, evaluate and factor, each a
 quarter of wall, because the ladder costs iterations, not per-iteration
 work.
 
+
+## 11. The production models: BSIM4
+
+Intel Xeon @ 2.30 GHz, 2 cores shared with one other builder, 2026-12-20,
+`zig build bench -Dprobe` at 3cfd885 (`-Dmodels=default`). The four cases
+run the production `bsim4va` (DECISIONS M1 to M12) on the round-4 deck's
+cards. Every region's calls and items are exact; times move by about 10%
+between runs on this host.
+
+```
+prelayout_bsim4_small  (Pre-layout, single circuit; stages=50)
+  runnable; queries 1, failed 0, Newton iterations at most 61; unknowns 54; linear sparse_lu, width w4, workers 2
+  wall 8.055 ms, median of 5, spread 2.6% (7.945 to 8.153 ms)
+  region            share     calls          items      ns/item    median ms  spread
+  evaluate          86.7%       122           6100     1144.519       6.9816    3.3%
+  assemble           4.8%       118          24960       15.382       0.3839    6.7%
+  symbolic           3.2%         1            258      996.581       0.2571    5.4%
+  converge           3.1%        61             58     4369.586       0.2534   10.8%
+  factor             1.2%        61           6014       16.376       0.0985    7.8%
+  solve              0.5%        61             61      713.590       0.0435    5.3%
+  weakest   evaluate: 86.7% of wall | expected evaluate: matches
+
+prelayout_bsim4_large  (Pre-layout, single circuit; stages=5000)
+  runnable; queries 1, failed 0, Newton iterations at most 170; unknowns 5004; linear sparse_lu, width w4, workers 2
+  wall 2638.381 ms, median of 5, spread 3.9% (2587.893 to 2690.359 ms)
+  region            share     calls          items      ns/item    median ms  spread
+  evaluate          84.3%       340        1700000     1308.378    2224.2434    4.3%
+  assemble           9.0%       335        6752700       35.168     237.4781    3.8%
+  converge           3.7%       170            164   598689.439      98.1851    9.5%
+  symbolic           1.6%         1          25008     1643.998      41.1131    2.7%
+  factor             0.7%       170        1709658       11.562      19.7674    5.8%
+  solve              0.4%       170            170    66180.082      11.2506    3.3%
+  weakest   evaluate: 84.3% of wall | expected evaluate: matches
+
+prelayout_bsim4_sweep  (Pre-layout sweeps; stages=50 points=64)
+  runnable; queries 64, failed 0, Newton iterations at most 61; unknowns 54; linear sparse_lu, width w4, workers 2
+  wall 682.117 ms, median of 5, spread 19.6% (598.133 to 731.492 ms)
+  region            share     calls          items      ns/item    median ms  spread
+  evaluate          92.3%       122         390400     1613.110     629.7582   17.8%
+  assemble           4.4%       118        1586416       18.758      29.7583   44.4%
+  converge           2.3%        61           3606     4407.189      15.8923   44.5%
+  factor             0.7%        61         378785       11.756       4.4530   24.4%
+  solve              0.1%        61           3904      249.896       0.9756   14.1%
+  weakest   evaluate: 92.3% of wall | expected evaluate: matches
+
+postlayout_bsim4_dc  (Post-layout, single run; stages=500 segments=10)
+  runnable; queries 1, Newton iterations 146; unknowns 5494 (from the TSV: the table was interleaved)
+  wall 239.697 ms, median of 5
+  region            share     calls          items      ns/item    median ms
+  evaluate          70.4%       292         146000     1155.163     168.654
+  assemble          14.6%       287        5048364        6.955      35.110
+  factor             5.5%       146        1613766        8.207      13.244
+  solve              3.9%       146            146    63254.110       9.235
+  converge           2.7%       146            143    45918.566       6.566
+  symbolic           1.7%         1          18476      218.003       4.028
+  weakest   evaluate: 70.4% of wall | expected evaluate: matches
+```
+
+Rows under 0.2% (plan, schedule, output, stamp_linear, unattributed) are
+cut; the TSV has them. How to read it: one `evaluate` item is one BSIM4
+instance at one lane, 1.1 to 1.6 us here, which is one call into the
+model's library (DECISIONS M7: one point per call at any lane width, so the
+sweep's 64 lanes cost 64 calls per instance and gain nothing from the
+width). The research measured device evaluation at 83 to 88% of ngspice's
+pre-layout transient at 1k transistors; the operating point here gives 84
+to 92% and the same binding region. With wires the share falls to 70% and
+`assemble` (the RC stamps, 5 million items) takes 15%. No region has a
+ceiling in the machine file but `factor` and `solve`, so the distance
+column says nothing about evaluation yet; a measured per-point rate of the
+library would give it one.
+
+**Before the collapse.** The first mapping kept a BSIM4 instance's 18
+unknowns (14 internal) and pinned the dropped branch flows at `x = 0`
+(DECISIONS M8). Same cases, same host, the large chain at 1,000 stages:
+
+| Case | Unknowns before | Wall before, ms | Factor share before | Unknowns after | Wall after, ms | Factor share after |
+|---|---|---|---|---|---|---|
+| `prelayout_bsim4_small` | 1,454 | 19.3 | 31.5% | 54 | 8.1 | 1.2% |
+| `prelayout_bsim4_large` (1,000 stages) | 29,004 | 1,044 | 45.6% | 1,004 (5,004 at 5,000 stages) | (2,638 at 5,000 stages) | 0.7% |
+| `prelayout_bsim4_sweep` | 1,454 x 64 | 1,807 | 38.3% | 54 x 64 | 682 | 0.7% |
+| `postlayout_bsim4_dc` | 19,494 | 371 | (evaluate 38%) | 5,494 | 240 | 5.5% |
+
+The collapse moved the binding region from `factor` to `evaluate`, where
+the research puts it, and let the large case grow to the deck's 10k
+transistors in under 3 s.
+
+**Build time.** Same host, nothing else building:
+
+| Command | Cold (no `.zig-cache`) | Warm, no change |
+|---|---|---|
+| `zig build` | 586 s | 0.7 s |
+| `zig build test` (after `zig build`) | 68 s | 2.3 s |
+| `zig build bench -Dprobe` (after both; most of it is the run) | 35 s | 35 s |
+
+The cold `zig build` holds the one-time compile of the `vera` executable
+(about 290 s, ReleaseFast) and the four model libraries. Each library,
+ReleaseFast, alone: `diode` 1.0 s, `mos1` 1.3 s, `psp103` 33.5 s,
+`bsim4va` 18.2 s (and `gummel_poon`, not in the default, 1.4 s). An edit
+to `src/device/vera_map.zig` rebuilds all four: `zig build test` then took
+99 s. An edit anywhere else rebuilds none of them. `zig build check
+-Dmodels=all` (48 libraries) took 395 s from a cache holding the default
+four.
+
+**Which models build.** `python3 -I tools/survey_models.py VERA ZIG
+CONTRACT` generates each of the 86 models ESpice `main` builds with the
+build's flags and compiles its library under the mapping file (Debug, the
+quickest full compile):
+
+- All 86 generate on Zig 0.17.1 with VerA 0.23.0 (21.7 s in all).
+- 50 compile under the mapping (0.4 to 2.9 s each in Debug, about 100 s in all):
+  asmesd, asmesd_dio, b3soidd, b3soifd, bsim1, bsim2, bsim3, bsim4va,
+  bsource, bsource_i, bsource_q, capacitor, cccs, ccvs, diode, diode_cmc,
+  gummel_poon, hfet1, hfet2, hicumL0, hicumL2_va, inductor, isource, jfet,
+  jfet2, juncap200, kinduc, l_utsoi, mes, mesa, mextram, mextram_t, mos1,
+  mos2, mos3, mos6, mos9, psp103, psp103_nqs, psp103t, psp104, psp104_nqs,
+  psp104t, r2_cmc, resistor, vbic13_4t, vccs, vcvs, vdmos, vsource.
+  `-Dmodels=all` builds these less the NQS PSPs (request 30).
+- 17 declare `setupInstance` (first error: ``<model>: `setupInstance` is
+  not mapped``): bsimbulk, bsimcmg, bsimimg, bsimsoi_va, coupled_ltra,
+  coupled_ltra3, coupled_ltra4, hisim2_va, hisimhv_va, hisimsoi,
+  hisimsotb, lossy_tline, ltra, mosvar, mvsg, r3_cmc, txl.
+- 18 remember a field the core's `f64` state cannot hold exactly (first
+  error: `an integer field wider than 53 bits is not mapped` or `a field of
+  type [N]f64 is not mapped`): coupled_tlines, cswitch, sparam_1 to 4,
+  tline, vccs_delay, vccs_laplace, vccs_pole, vcvs_delay, vcvs_laplace,
+  vcvs_pole, vswitch, wline_1 to 4.
+- `asmhemt` has more than 64 charge sites, a core device's limit (`more
+  unknowns or charge sites than a core device holds`).

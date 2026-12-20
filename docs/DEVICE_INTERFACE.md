@@ -364,5 +364,12 @@ Not mappable through this contract, and so left out (requests to VerA in
 docs/REQUESTS.md): a model's transient charges that read `iteration` or
 `$abstime` (MOS1's Meyer charges; V1), flicker and table noise (V18),
 `stateCtl(.query)` and `request_reject_at` (V12), breakpoints (V11),
-`setupInstance` and `mutable_eval` (a compile error names them), and VerA's
-`seed` (section 8, room).
+`setupInstance` and `mutable_eval` (a compile error names them), a
+remembered field that is an array or an integer wider than 53 bits (a
+compile error names its type; V3), more than 64 unknowns or charge sites
+(a core device's mask), and VerA's `seed` (section 8, room). Of the 86
+models ESpice builds, all generate on Zig 0.17.1 and 50 map; 17 declare
+`setupInstance` (BSIM-CMG, BSIM-SOI, HiSIM, the lossy lines), 18 remember
+an array or a 64-bit integer (the delays, Laplace and pole sources,
+switches, S-parameter and W-element lines) and `asmhemt` has more than 64
+charge sites: docs/BENCH.md section 11.

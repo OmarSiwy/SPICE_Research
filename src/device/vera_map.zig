@@ -185,7 +185,7 @@ fn Tables(comptime V: type) type {
     @setEvalBranchQuota(100_000);
     const names = @typeInfo(V.U).@"enum".field_names;
     const n = names.len;
-    if (n > 64) @compileError(@typeName(V) ++ ": more unknowns than a core device holds");
+    if (n > 64 or chargeSites(V).len > 64) @compileError(@typeName(V) ++ ": more unknowns or charge sites than a core device holds");
     if (@hasDecl(V, "q") and !@hasDecl(V, "q_stamps")) @compileError(@typeName(V) ++ ": a device whose charge sites are its rows is not mapped");
     const every: u64 = if (n == 64) ~@as(u64, 0) else (@as(u64, 1) << n) - 1;
     var row_columns: [n]u64 = undefined;

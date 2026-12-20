@@ -1272,10 +1272,13 @@ script compiles unchanged on Zig 0.17.1). Ceiling: as V1 for Gompute.
 
 **M2. `-Dmodels` chooses the models; the default is `bsim4va`, `diode`, `mos1`, `psp103`.**
 `all` is every model ESpice `main` builds from `models/` (`build/models.zig`
-has its tables); a comma list names some. `gummel_poon` and `bsimcmg` are
-not in the default: both generate and compile here (`tools/survey_models.py`,
-docs/BENCH.md section 11), but nothing in the suites or the bench uses
-them, and each adds a ReleaseFast library to every build. The suites name
+has its tables); a comma list names some. `gummel_poon` maps and compiles
+but nothing in the suites or the bench uses it, and it would add a
+ReleaseFast library to every build; `bsimcmg` generates but declares
+`setupInstance`, which the mapping refuses (docs/BENCH.md section 11 has
+every model). `all` is the 48 models the core compiles: the 50 the mapping
+takes less the NQS PSPs, whose size exceeds the core's comptime quotas
+(request 30); `zig build check -Dmodels=all` passes. The suites name
 `bsim4va` and `psp103` (and the device suite `diode` and `mos1` through
 its default cards), so `zig build test` needs them in the choice.
 Alternative: always build every model, about 90 libraries.
@@ -1371,9 +1374,13 @@ Each fixture also checks the ladder's rung against ngspice's log and, under
 OSDI, the unknown count.
 
 **M12. `zig build test` keeps the whole production suite.**
-With one library per model (M3) the suite adds about 6 s to a warm
-`zig build test` and the libraries' one-time compile to a cold one
-(docs/BENCH.md section 11), so no `test-models` step was needed and the
+On this host (docs/BENCH.md section 11) the models cost a cold build the
+`vera` executable once (about 290 s) and the four libraries (18 s for
+`bsim4va`, 34 s for `psp103`, about 1 s each for `diode` and `mos1`,
+ReleaseFast, one compile for every mode); after that a cold
+`zig build test` took 68 s and a warm one 2.3 s, and only an edit to the
+mapping file rebuilds the libraries (99 s for `zig build test`). The
+suite itself runs in seconds, so no `test-models` step was needed and the
 gates in `AGENTS.md` are unchanged. Alternative (the brief's, for a much
 slower default): diode, MOS1 and one BSIM4 test in `test`, the rest in
 `test-models`.
