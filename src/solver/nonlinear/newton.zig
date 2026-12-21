@@ -30,6 +30,7 @@
 //!     - `pub fn fail(state: *State, lanes: []const bool) void`
 //! - `pub fn accept(state: *State, x: []f64, step: []const f64, voltage: []const bool, options: Options, pool: *exec.Pool, width: exec.Width) void`
 //! - `pub fn newton_update(...)`: the width-1 GPU entry of `accept`'s kernel, one thread per lane.
+//! - `pub inline fn rowWithin(comptime F: type, old: F.V, new: F.V, floor: F.V, reltol: f64) F.Mask`: the row test of one unknown.
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -215,6 +216,18 @@ pub fn newton_update(
     converged[lane] = @intFromBool(accepted);
 }
 
+/// SPICE's test on one unknown moving from `old` to `new`: true per lane
+/// where `|new - old| <= reltol * max(|new|, |old|) + floor`, `floor` being
+/// `vntol` on a voltage and `abstol` on a current; false on NaN. The one
+/// form of the test: Newton's lanes, the periodic solvers' updates and the
+/// wave-order pass all call it (the `spice-engine` skill, step 3: one
+/// acceptance function for every solver path).
+pub inline fn rowWithin(comptime F: type, old: F.V, new: F.V, floor: F.V, reltol: f64) F.Mask {
+    const tolerance = F.splat(reltol) * @max(@abs(new), @abs(old)) + floor;
+    // `<=` is false on NaN, so a NaN anywhere fails the lane.
+    return F.cmp(.lte, @abs(new - old), tolerance);
+}
+
 // ---- private ----
 
 /// The test and the update for lanes `first .. first + F.width`. Returns
@@ -239,9 +252,7 @@ fn update(
         const new = old + F.splat(options.scale) * F.load(step, index);
         const on_volts = if (@TypeOf(is_voltage) == bool) is_voltage else is_voltage != 0;
         const floor = F.splat(if (on_volts) options.vntol else options.abstol);
-        const tolerance = F.splat(options.reltol) * @max(@abs(new), @abs(old)) + floor;
-        // `<=` is false on NaN, so a NaN anywhere fails the lane.
-        within = F.both(within, F.cmp(.lte, @abs(new - old), tolerance));
+        within = F.both(within, rowWithin(F, old, new, floor, options.reltol));
     }
     const eligible = F.both(active, F.not(refused));
     const converged = F.both(eligible, within);

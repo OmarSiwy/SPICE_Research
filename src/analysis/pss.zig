@@ -43,6 +43,7 @@ const take = core.take;
 const probe = @import("probe");
 const exec = @import("exec");
 const solver = @import("solver");
+const rowWithin = solver.nonlinear.newton.rowWithin;
 const device = @import("device");
 const assembly = @import("assembly");
 const techniques = @import("techniques");
@@ -420,7 +421,7 @@ fn within(context: anytype, starts: []const f64, delta: []const f64, lane: usize
     for (delta, 0..) |change, unknown| {
         const value = starts[laneIndex(unknown, lane, count)];
         const floor = if (context.system.voltage[unknown]) accuracy.vntol else accuracy.abstol;
-        if (!(@abs(change) <= accuracy.reltol * @max(@abs(value), @abs(value + change)) + floor)) return false;
+        if (!rowWithin(core.lanes.Lanes(f64, 1), value, value + change, floor, accuracy.reltol)) return false;
     }
     return true;
 }

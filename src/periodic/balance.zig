@@ -39,6 +39,7 @@ const Allocator = std.mem.Allocator;
 const core = @import("core");
 const take = core.take;
 const solver = @import("solver");
+const rowWithin = solver.nonlinear.newton.rowWithin;
 const probe = @import("probe");
 const assembly = @import("assembly");
 const small_signal = @import("small_signal");
@@ -331,8 +332,7 @@ pub fn Balance(comptime T: type) type {
             const samples_count = balance.sample_count;
             for (balance.x[0..step.len], step, 0..) |value, change, at| {
                 const floor = if (context.system.voltage[at / samples_count]) accuracy.vntol else accuracy.abstol;
-                const bound = accuracy.reltol * @max(@abs(value), @abs(value + change)) + floor;
-                if (!(@abs(change) <= bound)) return false;
+                if (!rowWithin(core.lanes.Lanes(f64, 1), value, value + change, floor, accuracy.reltol)) return false;
             }
             return true;
         }

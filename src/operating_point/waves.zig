@@ -36,6 +36,7 @@ const solver = @import("solver");
 const device = @import("device");
 const assembly = @import("assembly");
 const laneIndex = core.lanes.laneIndex;
+const rowWithin = solver.nonlinear.newton.rowWithin;
 const Waves = solver.nonlinear.wave_order.Waves;
 const Circuit = core.circuit.Circuit;
 
@@ -368,8 +369,8 @@ fn newtonStep(comptime T: type, pass: Pass(T), tables: *Tables, unknowns: []cons
             const bounded = if (voltage) std.math.clamp(-change, -clamp_volts, clamp_volts) else -change;
             const old = pass.x[at];
             const new = old + bounded;
-            const tolerance = pass.accuracy.reltol * @max(@abs(old), @abs(new)) + if (voltage) pass.accuracy.vntol else pass.accuracy.abstol;
-            converged = converged and bounded == -change and @abs(change) <= tolerance;
+            const floor = if (voltage) pass.accuracy.vntol else pass.accuracy.abstol;
+            converged = converged and bounded == -change and rowWithin(core.lanes.Lanes(f64, 1), old, new, floor, pass.accuracy.reltol);
             pass.x[at] = new;
         }
     }
