@@ -39,6 +39,8 @@ const ground = core.circuit.ground;
 
 /// The most runs one process may time.
 const repeats_max = 64;
+/// The most rows of a session's ledger: one query and its prerequisites.
+const rows_max = 8;
 /// The most nodes a description may watch.
 const watched_max = 64;
 
@@ -100,6 +102,9 @@ pub fn main(init: std.process.Init) !void {
 
     var last: ?run.Report = null;
     var regions: [probe.region_count]probe.Totals = undefined;
+    // Per row of the session (the query, then the prerequisites it names): the
+    // nanoseconds of every region together and the evaluations, of the first run.
+    var rows: [rows_max][2]u64 = @splat(.{ 0, 0 });
     var runs_arena: std.heap.ArenaAllocator = .init(gpa);
     defer runs_arena.deinit();
     for (0..repeats) |repeat| {
@@ -109,7 +114,7 @@ pub fn main(init: std.process.Init) !void {
         const started: std.Io.Timestamp = .now(io, .awake);
         const report = try run.run(gpa, runs_arena.allocator(), io, &pool, &ledger, session);
         timed.run_ns[repeat] = elapsed(started, .now(io, .awake));
-        if (repeat == 0) regions = sumRegions(&ledger, bottleneck.ledgerRows(session));
+        if (repeat == 0) regions = sumRegions(&ledger, bottleneck.ledgerRows(session), &rows);
         if (repeat + 1 == repeats) last = report;
     }
 
@@ -118,6 +123,9 @@ pub fn main(init: std.process.Init) !void {
     defer file.close(io);
     var writer = file.writer(io, &buffer);
     try writeAnswers(&writer.interface, &circuit, timed, last.?, &regions, parsed.watched, workers);
+    if (probe.enabled) for (rows[0..bottleneck.ledgerRows(session)], 0..) |row, index| {
+        try writer.interface.print("ledger_row {d} {d} {d}\n", .{ index, row[0], row[1] });
+    };
     try writer.interface.flush();
 }
 
@@ -363,14 +371,18 @@ fn sessionOf(arena: Allocator, circuit: *const Circuit, analysis: Analysis) !run
     return .{ .circuit = circuit, .queries = queries, .parameters = parameters, .machine = &bottleneck.machine };
 }
 
-/// Every region's calls, items and nanoseconds over every row of the ledger.
-fn sumRegions(ledger: *probe.Ledger, rows: u32) [probe.region_count]probe.Totals {
+/// Every region's calls, items and nanoseconds over every row of the ledger,
+/// and per row its nanoseconds and its evaluations (`per_row`).
+fn sumRegions(ledger: *probe.Ledger, rows: u32, per_row: *[rows_max][2]u64) [probe.region_count]probe.Totals {
+    assert(rows <= rows_max);
     var sums: [probe.region_count]probe.Totals = @splat(.{});
     for (0..rows) |row| for (std.enums.values(probe.Region), &sums) |region, *sum| {
         const totals = ledger.totals(.from(row), region);
         sum.calls += totals.calls;
         sum.items += totals.items;
         sum.nanoseconds += totals.nanoseconds;
+        per_row[row][0] += totals.nanoseconds;
+        if (region == .evaluate) per_row[row][1] += totals.items;
     };
     return sums;
 }

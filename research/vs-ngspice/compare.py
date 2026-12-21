@@ -372,6 +372,8 @@ def parse_core(text):
             out["steps"] = {fields[k]: int(fields[k + 1]) for k in range(1, len(fields), 2)}
         elif head == "continuation":
             out.setdefault("continuation", []).append(" ".join(fields[1:]))
+        elif head == "ledger_row":
+            out.setdefault("ledger_rows", []).append([int(v) for v in fields[1:]])
         elif head == "region":
             out["regions"][fields[1]] = [int(v) for v in fields[2:]]
         elif head == "columns":
@@ -453,8 +455,9 @@ def row_value(rows, times, at, column):
 
 
 def median_spread(values):
-    values = sorted(values)
-    return {"median": statistics.median(values), "min": values[0], "max": values[-1], "n": len(values)}
+    ordered = sorted(values)
+    return {"median": statistics.median(ordered), "min": ordered[0], "max": ordered[-1], "n": len(ordered),
+            "values": list(values)}
 
 
 def ngspice_seconds(result):
@@ -494,7 +497,7 @@ def core_summary(runs_of):
 def profile(variant, description, work, name, pins=()):
     """One run with the probe in, one worker: the regions of a cold run."""
     result = run_core(variant, description.core_text(), work, name + "_probe", 1, pins=pins)
-    return {"regions": result["regions"], "iterations": result["iterations"], "steps": result["steps"],
+    return {"regions": result["regions"], "ledger_rows": result.get("ledger_rows"), "iterations": result["iterations"], "steps": result["steps"],
             "run_s": result["run_ns"][0] * 1e-9, "continuation": result.get("continuation")}
 
 
@@ -560,6 +563,8 @@ def ngspice_summary(ng_runs, kind):
         "parse_s": median_spread(parse), "analysis_s": median_spread(analysis),
         "total_s": median_spread([p + a for p, a in zip(parse, analysis)]),
         "process_wall_s": median_spread([r["wall"] for r in ng_runs]),
+        "tran_s": median_spread([r["rusage"].get("Transient analysis time", 0.0) for r in ng_runs]),
+        "ac_analysis_s": median_spread([r["rusage"].get("AC analysis time", 0.0) for r in ng_runs]),
         "iterations": usage.get("Total iterations"), "transient_iterations": usage.get("Transient iterations"),
         "accepted": usage.get("Accepted timepoints"), "rejected": usage.get("Rejected timepoints"),
         "timepoints": usage.get("Transient timepoints"), "equations": usage.get("Circuit Equations"),
@@ -572,6 +577,9 @@ def ngspice_summary(ng_runs, kind):
         "nonzeros": usage.get("Circuit total non-zeroes"),
         "solver": "KLU" if "Using KLU" in ng_runs[-1]["log"] else "Sparse 1.3",
         "ladder": rung(ng_runs[-1]["log"]),
+        # Per device type, the load time a binary built from the instrumented tree reports (the OSDI build is one).
+        "device_loads": [{"mode": m.group(1), "device": m.group(2), "loads": int(m.group(3)), "seconds": float(m.group(4))}
+                         for m in re.finditer(r"ORACLE dev mode=(\w+) name=(\w+) calls=(\d+) sec=([0-9.]+)", ng_runs[-1]["log"])],
     }
 
 
