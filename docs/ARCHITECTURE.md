@@ -62,13 +62,14 @@ cases.
 | `estimate` | `src/estimate/root.zig` | `core` | point sets with replicates, levels and their allocation, the telescoping combiner, importance weights, the linear surrogate, B4's driver (section 17) | real |
 | `kernel` | `src/kernel/root.zig` | `core`, `exec`, `device`, `solver` | element functions and their GPU entries: the sample (`exponential`), the evaluation kernel of each hand-written model and mode (a stateful one reading its committed state), `gather`, `reduce`, `limit` (`Limit`, `Shift`), `accept`, `sum`; `library`, a production batch's library calls chunk by chunk with the shift; exports the solvers' entries | real |
 | `assembly` | `src/device/assembly/root.zig` | `core`, `probe`, `exec`, `events`, `device`, `kernel`, `solver` | the device stage of the spine: the layout and the stage planes (the committed and pending state among them, `stage.zig`), `evaluate`, `accept` and `assemble` with their regions; a hand-written batch through its kernel, a production batch through its library's entries, one switch per batch, over any element range (`run.zig`); bit-equal bypass (P1 and P2) when the stage runs with it (`bypass.zig`, DECISIONS RM1 to RM4) | real |
-| `registry` | `src/registry/root.zig` | `core`, `probe`, `exec`, `assembly` | the contracts of globbed files | real |
+| `registry` | `src/registry/root.zig` | `core`, `probe`, `exec`, `solver`, `assembly` | the contracts of globbed files | real |
 | `operating_point` | `src/operating_point/root.zig` (and `waves.zig`, P4's pass) | `core`, `probe`, `exec`, `solver`, `device`, `assembly` | the operating-point Newton batch `op` and `dc` share: `Batch`, `Context`, `Point` (a source value, a field value and nodesets per lane), `prepare`, `solve` (DECISIONS SS6) | real |
 | `small_signal` | `src/small_signal/root.zig` | as `operating_point` | what the small-signal analyses share: `G` and `C` at a lane batch of operating points, `G + jwC` of frequency lanes, sweeps, noise sources, parameters, the pivot order at the operating point (section 18) | real |
 | `periodic` | `src/periodic/root.zig` | as `operating_point`, and `small_signal` | what the periodic analyses share: shooting's flow over one period with its sensitivities (`Flow`), harmonic balance on collocation samples (`Balance`), the conversion matrix of PAC and PNOISE (`Conversion`) (section 19) | real |
 | `analyses`, `techniques`, `cases` | generated | `registry`, one module per globbed file | the tag enum, the entry table, `Module(tag)` | real: `op`, `tran`, `dc`, `ac`, `tf`, `pz`, `sp`, `noise`, `sens`, `pss`, `pac`, `pnoise`, `charge_flux_mna`, every case under `bench/` |
 | `circuit_core` | `src/root.zig` | all of the above except `circuits`, `cases` | re-exports | real |
-| `circuits` | `src/bench/circuits/root.zig` | `core`, `device` | the bench's circuit generators: chain, ring (bare, RC-wired, slow supply), SRAM-like array, toggling flip-flops, RC ladder and mesh, a ripple counter of toggle flip-flops (`digital`), a driven diode ladder (`driven`) | real |
+| `circuits` | `src/bench/circuits/root.zig` | `core`, `device` | the bench's circuit generators: chain, ring (bare, RC-wired, slow supply), SRAM-like array, toggling flip-flops, RC ladder and mesh, a ripple counter of toggle flip-flops (`digital`), a driven diode ladder (`driven`), a production model's CMOS chain and its inverter chains on two RC supply meshes (`cmos`, `grid`) | real |
+| `bench_cards` | `bench/cards/root.zig` | `circuits` | the `.model` cards of the round-4 BSIM4 deck, one constant per card, for every case and test that names one | real |
 | `assembly_on` | `src/device/assembly/root.zig` | as `assembly`, with `probe=probe_on` | the device stage with the probe compiled in, for `tests/assembly.zig` | real |
 | `probe_on`, `probe_off` | `src/probe/root.zig` | `core` | the probe compiled in and compiled out whatever `-Dprobe` says, for tests; imported as `probe=probe_on` | real |
 | `measure` | `src/output/measure/root.zig` | `core` | `.meas` evaluation over a result | real, ESpice's, unchanged |
@@ -530,14 +531,19 @@ two to the same bits, under its own step, `zig build test-release`, so
 | registry | which files exist | three directories | generated enum plus `inline else` | compile-fail cases |
 | graph instance | optimize mode and probe setting a module is built for | the build's, the probe flipped, the bench's | a function over `build/modules.zon` | `build.zig`, `addInstance` |
 | pool task | the function a run executes | every kernel | 7 function pointer, one call per worker per run | `exec/pool.zig` |
-| device model | which physics a batch evaluates | five hand-written models | 4 closed enum `device.HandWritten`, one `inline else` per batch | `src/device/models.zig`; compile-fail cases |
+| device model | which physics a batch evaluates | eight hand-written models | 4 closed enum `device.HandWritten`, one `inline else` per batch | `src/device/models.zig`; compile-fail cases |
+| linear solver | which factor a Newton iteration uses | sparse LU, torn Krylov (N2), dense LU (a pin) | 4 closed union `direct.Numeric`, one switch per factor and solve | `src/solver/linear/direct.zig` |
+| plane element | real or complex values in the sparse LU | real (operating point, transient), complex (AC, PAC, noise) | 5 comptime `element.Of(F, P)` | `replay_solve_w4` NEGATIVE through `element.Real` |
+| integrator | which step a transient takes | the trapezoid and Gear-2 on ngspice's grid, B5's step machine | 4 closed enum `tran.Integrator`, one choice per batch | `tests/transient.zig`, `tests/step_machine.zig` |
+| steady solver | how a periodic steady state is found | shooting, harmonic balance | 4 closed enum `plan.Steady`, one choice per query | `tests/steady.zig` |
+| initialiser, bypass, estimator, solve form | the registered items' choices | continuation and wave order; none and bit-equal; independent and multilevel; replay, inverted blocks, inverse products | 4 closed enums of `plan`, each read once per batch by the spine | `tests/wave_order.zig`, `tests/bypass/`, `tests/shared_factor.zig`, `sparse_lu/solve_forms.zig` |
 | production model | which library entries a batch calls | every model of `-Dmodels` (4 by default, 48 with `all`) | 7 function-pointer table (`abi.Entries`) indexed by kind, one call per chunk; a layout record read by every stage that only lays out | `src/device/vera_map.zig`, `kernel/library.zig`; DECISIONS ML1 |
 | model link | where the models are compiled | the library, inline | 4 closed enum `Link` in the build, one choice per build | `build/models.zig`; `tests/model_link.zig` |
 | scalar family | derivative lanes carried, SIMD width | `linearize` and `residual`, widths 1 to 8 | 5 comptime | `tests/devices.zig` (finite difference, bitwise); probe by hand, DECISIONS D9 |
 | batch function of `sched.run` | what a batch runs | each analysis's `run`; the suite's evaluator | 5 comptime parameter, one call per batch | `tests/schedule.zig` |
 | integration method | which companion weights a step uses | backward Euler, the trapezoid, Gear-2 | 4 closed enum `coefficients.Method`, one switch per step | `src/solver/integrate/coefficients.zig` |
 | a step's stage | what a stage point may read | every stage of every integrator | 1 concrete: `integrate.Stage` holds a read-only `events.state.View` | `tests/compile_fail/stage_commits.zig` |
-| known-gap check | which test a gap's row runs | thirteen rows | 7 function pointer, one call per row per run, test code only | `tests/known_gaps.zig` |
+| known-gap check | which test a gap's row runs | four rows | 7 function pointer, one call per row per run, test code only | `tests/known_gaps.zig` |
 
 Change drills (from the brief's own list of likely changes):
 
@@ -618,7 +624,7 @@ against a deliberate break of the code it guards.
 | The weakest region is a large share far from its ceiling | `src/bench/report.zig`, the weakest and verdict tests | scores and lines worked by hand |
 | A non-conforming case does not compile | `build/modules.zon`, `case_missing`, `case_signature` | the exact message |
 | Every file in `bench/` is a case and nothing else is | `tests/bench.zig` | the directory listed at run time |
-| With the probe off the bench refuses and the spine holds no ledger | `tests/bench.zig`, the last test; `measure.zig`, `refusal` | the bytes of the test's own executable; the table by hand; the probe-on build as the control |
+| With the probe out the spine holds no ledger; with it in, it holds one | `tests/bench.zig`, the last test | the bytes of the test's own executable; the probe-on build as the control |
 | A generator builds the circuit its size says, the same bits every time | `src/bench/circuits/root.zig` | element counts drawn by hand; a second build, column by column |
 | The bench's runnable operating points complete | `tests/bench.zig`, `tests/continuation.zig` (the deep chain) | each lane's status; the chain's closed form |
 
@@ -627,64 +633,42 @@ is docs/TESTING.md; the rows above are the foundation's and the slice's.
 
 ## 12. Known gaps
 
-- No GPU has run the emitted kernels. `exec.Launch` compiles, its argument
-  checks are tested, and the PTX is checked for the entry, but the bitwise
-  oracle against the host needs a card (`tests/kernels.zig`, the test named
-  `gpu oracle`, runs it wherever a CUDA device opens). The HSACO is built and
-  never inspected. No backend has passed its oracle, so a planner must not
-  auto-place on one.
-- The bench runs the transient on four cases (docs/BENCH.md section 12);
-  the cases that need a digital model, steady state or noise run the
-  operating point they would start from and are reported as known gaps
-  (docs/BENCH.md section 2). Every case runs the planner's default, sparse
-  LU; the large cases are at 10k transistors and about 73k unknowns
-  (docs/BENCH.md sections 2, 7 and 8).
-- The transient moves the unknowns' and charges' past but no device state:
-  no model on `main` declares `State`, so `events/state.zig`'s commit and
-  discard are not yet driven by the loop (DECISIONS T16).
-- The bench's ceilings are the brief's laptop host-LU rate; no machine file
-  has the five models' rows, so `evaluate` has no ceiling (docs/BENCH.md
-  section 3).
+- Every body that is not built is a row of the known-gap table,
+  `tests/known_gaps.zig`, listed in docs/TESTING.md: four rows today
+  (`bsim4_resistance_modes`, `exact_product_front`,
+  `periodic_digital_state`, `warped_envelope`). Each row's check runs and
+  must fail as its row says.
+- Cards: every exported CUDA entry (31) matched the host's width-1 run bit
+  for bit on an L4, two A100s and an H100 (DECISIONS G1, G2,
+  research/gpu/REPORT.md), and calibrated machine files of those cards and
+  this host ship in `tests/placement/machines/` (G3, G4). On them the
+  planner keeps every bench case on the host. The device stage has no card
+  path, so a plan with work on a card is refused (`not_built`; request 45,
+  G7), and the production models have no CUDA entry (request 46, G8). The
+  HSACO images are built and never run.
+- The production models run on the CPU at width 1, one library call per
+  chunk (DECISIONS ML1, ML2); widths 4 and 8 for the `batch_ok` models are
+  not built (V6, request 44 to VerA).
+- One bench case waits for a piece that has no row in the table:
+  `noise_one_instant` runs plain noise at the operating point in place of
+  A6 on a transient's trajectory (request 32); its status names the
+  request, not a marker (request 23).
+- A6 runs under backward Euler only; the trapezoid and Gear-2 return
+  `MethodNotBuilt` (DECISIONS SS11).
 - What a run does outside every region is the probe's own clock reads,
-  about 30 ns per region call: 2% to 8% of wall on circuits under 30
-  unknowns, under 0.1% from 453 up (DECISIONS V4, docs/BENCH.md 4.3).
-- The pool parks on a futex with no spin (DECISIONS F5). A wake costs 20
-  to 24 us on an idle core of the bench host; a spin before parking was
-  measured and did not pay there (DECISIONS A2, docs/BENCH.md section 18).
-- Gompute's pin resolves from the global cache; Zig's own git client
-  cannot fetch it through this workspace's proxy (DECISIONS V1).
-- No card has run the device kernels either: `tests/devices.zig` compares
-  each with the host only where a CUDA device opens. The PTX check names
-  every exported entry; the codegen probe pins the scalar family on RT only,
-  not the other four models, the limit kernels, the slot reduce or the
-  dense LU's factor (DECISIONS V8).
-- A device that declares `batch_lead` is refused by the evaluation kernel
-  (DECISIONS D8); instance classes are computed and not yet used to
-  evaluate once per class (D17). No analysis commits device state yet: the
-  operating point needs none (M6), and `assembly.accept` waits for a time
-  loop.
-- The production models run on the CPU only, one point per element inside
-  one library call per chunk (DECISIONS ML1, ML2), at width 1: widths 4 and
-  8 for the `batch_ok` models are not built (ML2). GPU images of the model
-  set are the seam of ML4.
+  about 33 ns per region call (DECISIONS V4): 15% to 19% of wall on the
+  small transient and periodic cases with 60,000 to 80,000 region calls
+  (request 42, docs/REVIEW.md, second review).
 - A staging cell is written and reduced by one worker each, not yet by the
   same worker (DECISIONS D22, ESpice's N8).
-- Four machine files are written by a calibration run (`zig build
-  calibrate`, DECISIONS G3 to G6): an L4, an A100, an H100 and this
-  builder's host; the three examples in `tests/placement/machines/` are
-  still the brief's numbers. A card's model rows are the hand-written
-  models' only, and its cache rate is launch-bound (research/gpu/REPORT.md).
-- Every body that is not built is a row of the known-gap table,
-  `tests/known_gaps.zig`, listed in docs/TESTING.md: six registered items.
-  Each row's check runs and must fail as its row says.
+- The pool parks on a futex with no spin (DECISIONS F5, A2).
 - Device-scope requirement codes (R3, R7) are not checked, and an internal
   unknown is tested as a current (request 13).
-- No example card has `oracle_passed` set. The calibrated files of an L4,
-  an A100 and an H100 (`tests/placement/machines/*_calibrated.zon`) do, and
-  on them the planner keeps every bench case on the host
-  (research/gpu/REPORT.md section 4). A plan with work on a card would be
-  refused (`not_built`): the device stage has no card path yet (request
-  45, DECISIONS G7). Production models have no CUDA entry (request 46, G8).
+- The codegen probe pins the lane family, RT's body, the sample, the sum,
+  `y = A x` and the two lane solves; the lane bodies added since (the
+  supernodal refactor and solve, the solve forms, GMRES's lane steps, the
+  step machine's bounds, the pull by existence) are held to their width-1
+  instantiation bitwise by their tests, with no pinned pair (docs/REVIEW.md).
 
 ## 13. Scheduler (`src/sched/`)
 
