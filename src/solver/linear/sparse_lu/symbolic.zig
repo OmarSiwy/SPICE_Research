@@ -43,6 +43,7 @@ const take = core.take;
 const transversal = @import("transversal.zig");
 const minimum_degree = @import("minimum_degree.zig");
 const nested_dissection = @import("nested_dissection/root.zig");
+const etree = @import("etree.zig");
 const Pattern = core.pattern.Pattern;
 
 /// How the columns are ordered before the frozen pivot sequence is laid
@@ -148,6 +149,8 @@ pub const Symbolic = struct {
             .minimum_degree, .nested_dissection => try orderLeadingThenRest(gpa, ordering, column_starts, rows, row_of_column, column_of_step),
         }
         for (column_of_step, 0..) |column, step| step_of_row[row_of_column[column]] = @intCast(step);
+        // The same fill, with each subtree's steps contiguous (K25).
+        if (ordering != .natural) try etree.postorderSteps(gpa, column_starts, rows, column_of_step, step_of_row);
 
         var walk: Walk = try .init(gpa, n);
         defer walk.deinit(gpa);

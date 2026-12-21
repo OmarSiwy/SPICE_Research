@@ -27,6 +27,12 @@
 //! - `pub fn solveLanes(comptime F: type, tables: anytype, planes: anytype, rhs: anytype, n: usize, lane_count: usize, first: usize) void`
 //! - `pub fn solveTransposedLanes(comptime F: type, tables: anytype, planes: anytype, rhs: anytype, n: usize, lane_count: usize, first: usize) void`
 //! - `pub fn refactorSupernodes(comptime F: type, tables: anytype, values: anytype, planes: anytype, condition: anytype, growth: anytype, n: usize, lane_count: usize, first: usize, relative: f64, absolute: f64) F.Mask`: `refactorLanes` by supernode runs, bitwise.
+//! - `pub fn Estimates(comptime F: type) type`: what a replay gathers over its columns, per lane.
+//!     - `pub inline fn input(estimates: *Self, magnitude: F.V) void`
+//!     - `pub inline fn upper(estimates: *Self, magnitude: F.V, residue: F.V) void`
+//!     - `pub inline fn pivot(estimates: *Self, magnitude: F.V, column_largest: F.V, relative: f64, absolute: f64) void`
+//!     - `pub fn finish(estimates: *const Self, condition: anytype, growth: anytype, first: usize) F.Mask`
+//! - `pub inline fn columnByRuns(...)`: one step of `refactorSupernodes`, which the tile replay shares.
 //! - `pub fn solveSupernodes(comptime F: type, tables: anytype, planes: anytype, rhs: anytype, n: usize, lane_count: usize, first: usize) void`: `solveLanes` with the forward sweep by supernodes, bitwise.
 //! - `pub fn lu_replay(...)`, `pub fn lu_replay_solve(...)`: the width-1 GPU entries, one thread per lane.
 
@@ -146,74 +152,116 @@ pub fn refactorSupernodes(
     assert(relative > 0);
     assert(absolute >= 0);
     const E = element.Of(F, @TypeOf(planes.work));
+    for (0..n) |step| E.store(planes.work, laneIndex(step, first, lane_count), E.zero());
+    var estimates: Estimates(F) = .{};
+    for (0..n) |step| columnByRuns(F, tables, values, planes, &estimates, step, lane_count, first, relative, absolute);
+    return estimates.finish(condition, growth, first);
+}
+
+/// What a replay gathers over its columns, per lane: the bit patterns of
+/// the largest input, factor and pivot magnitudes and of the smallest
+/// pivot's, the bits of every U entry's `x - x` (zero for a finite `x`),
+/// and whether a pivot failed its test. Each is a maximum, a minimum or an
+/// OR, so the order the columns report in changes no bit.
+pub fn Estimates(comptime F: type) type {
+    return struct {
+        largest_input: Bits(F) = bitsOf(F, F.splat(0)),
+        largest_factor: Bits(F) = bitsOf(F, F.splat(0)),
+        largest_pivot: Bits(F) = bitsOf(F, F.splat(0)),
+        smallest_pivot: Bits(F) = bitsOf(F, F.splat(std.math.inf(F.Scalar))),
+        not_finite: Bits(F) = bitsOf(F, F.splat(0)),
+        failed: F.Mask = F.none,
+
+        const Self = @This();
+
+        /// One input entry's magnitude.
+        pub inline fn input(estimates: *Self, magnitude: F.V) void {
+            estimates.largest_input = @max(estimates.largest_input, bitsOf(F, magnitude));
+        }
+
+        /// One U entry's magnitude and residue (`x - x`).
+        pub inline fn upper(estimates: *Self, magnitude: F.V, residue: F.V) void {
+            estimates.not_finite |= bitsOf(F, residue);
+            estimates.largest_factor = @max(estimates.largest_factor, bitsOf(F, magnitude));
+        }
+
+        /// One pivot's magnitude and the largest magnitude of its column
+        /// (the pivot and L before the division, a NaN above every number):
+        /// the pivot test.
+        pub inline fn pivot(estimates: *Self, magnitude: F.V, column_largest: F.V, relative: f64, absolute: f64) void {
+            const kept = F.cmp(.gte, magnitude, F.splat(@floatCast(relative)) * column_largest);
+            const above_floor = F.cmp(.gt, magnitude, F.splat(@floatCast(absolute)));
+            const finite = F.cmp(.lt, magnitude, F.splat(std.math.inf(F.Scalar)));
+            estimates.failed = F.either(estimates.failed, F.not(F.both(kept, F.both(above_floor, finite))));
+            estimates.largest_factor = @max(estimates.largest_factor, bitsOf(F, magnitude));
+            estimates.largest_pivot = @max(estimates.largest_pivot, bitsOf(F, magnitude));
+            estimates.smallest_pivot = @min(estimates.smallest_pivot, bitsOf(F, magnitude));
+        }
+
+        /// Writes the lanes' condition and growth estimates and returns the
+        /// lanes whose factor is not to be used.
+        pub fn finish(estimates: *const Self, condition: anytype, growth: anytype, first: usize) F.Mask {
+            F.store(condition, first, valueOf(F, estimates.largest_pivot) / valueOf(F, estimates.smallest_pivot));
+            F.store(growth, first, valueOf(F, estimates.largest_factor) / valueOf(F, estimates.largest_input));
+            return F.either(estimates.failed, nonzero(F, estimates.not_finite));
+        }
+    };
+}
+
+/// Step `step` of `refactorSupernodes`, which every step before it has
+/// run: its column of A scattered into the work plane, its U entries taken
+/// a supernode's run at a time (a run of one step inline), its pivot and L
+/// written and tested into `estimates`. Leaves the work plane zero.
+pub inline fn columnByRuns(comptime F: type, tables: anytype, values: anytype, planes: anytype, estimates: *Estimates(F), step: usize, lane_count: usize, first: usize, relative: f64, absolute: f64) void {
+    const E = element.Of(F, @TypeOf(planes.work));
     comptime assert(element.kindOf(@TypeOf(values)) == E.kind);
     const work = planes.work;
-    for (0..n) |step| E.store(work, laneIndex(step, first, lane_count), E.zero());
-    var largest_input: Bits(F) = bitsOf(F, F.splat(0));
-    var largest_factor = largest_input;
-    var largest_pivot = largest_input;
-    var smallest_pivot = bitsOf(F, F.splat(std.math.inf(F.Scalar)));
-    var not_finite = largest_input;
-    var failed = F.none;
-    for (0..n) |step| {
-        const column = tables.column_of_step[step];
-        for (tables.column_starts[column]..tables.column_starts[column + 1]) |slot| {
-            const value = E.load(values, laneIndex(slot, first, lane_count));
-            largest_input = @max(largest_input, bitsOf(F, E.magnitude(value)));
-            E.store(work, laneIndex(@as(usize, tables.step_of_slot[slot]), first, lane_count), value);
-        }
-        var entry: usize = tables.upper_starts[step];
-        const end = tables.upper_starts[step + 1];
-        while (entry < end) {
-            const earlier = tables.upper_steps[entry];
-            const last_step = tables.supernode_starts[tables.supernode_of_step[earlier] + 1] - 1;
-            const length: u32 = @intCast(@min(last_step, step - 1) - earlier + 1);
-            assert(entry + length <= end);
-            if (length == 1) {
-                // A run of one step is the column walk, inline: no call per entry.
-                const x = E.load(work, laneIndex(@as(usize, earlier), first, lane_count));
-                E.store(work, laneIndex(@as(usize, earlier), first, lane_count), E.zero());
-                E.store(planes.upper, laneIndex(entry, first, lane_count), x);
-                not_finite |= bitsOf(F, E.residue(x));
-                largest_factor = @max(largest_factor, bitsOf(F, E.magnitude(x)));
-                for (tables.lower_starts[earlier]..tables.lower_starts[earlier + 1]) |below| {
-                    const at = laneIndex(@as(usize, tables.lower_steps[below]), first, lane_count);
-                    E.store(work, at, E.sub(E.load(work, at), E.mul(E.load(planes.lower, laneIndex(below, first, lane_count)), x)));
-                }
-                entry += 1;
-                continue;
-            }
-            front.subtract(E, tables, planes, planes.upper, .{ .first_step = earlier, .length = length, .last_step = last_step, .value_entry = @intCast(entry) }, lane_count, first);
-            for (entry..entry + length) |at| {
-                const x = E.load(planes.upper, laneIndex(at, first, lane_count));
-                not_finite |= bitsOf(F, E.residue(x));
-                largest_factor = @max(largest_factor, bitsOf(F, E.magnitude(x)));
-            }
-            entry += length;
-        }
-        const pivot = E.load(work, laneIndex(step, first, lane_count));
-        E.store(work, laneIndex(step, first, lane_count), E.zero());
-        E.store(planes.diagonal, laneIndex(step, first, lane_count), pivot);
-        const magnitude = E.magnitude(pivot);
-        var column_largest = bitsOf(F, magnitude);
-        for (tables.lower_starts[step]..tables.lower_starts[step + 1]) |below| {
-            const at = laneIndex(@as(usize, tables.lower_steps[below]), first, lane_count);
-            const v = E.load(work, at);
-            E.store(work, at, E.zero());
-            column_largest = @max(column_largest, bitsOf(F, E.magnitude(v)));
-            E.store(planes.lower, laneIndex(below, first, lane_count), E.div(v, pivot));
-        }
-        const kept = F.cmp(.gte, magnitude, F.splat(@floatCast(relative)) * valueOf(F, column_largest));
-        const above_floor = F.cmp(.gt, magnitude, F.splat(@floatCast(absolute)));
-        const finite = F.cmp(.lt, magnitude, F.splat(std.math.inf(F.Scalar)));
-        failed = F.either(failed, F.not(F.both(kept, F.both(above_floor, finite))));
-        largest_factor = @max(largest_factor, bitsOf(F, magnitude));
-        largest_pivot = @max(largest_pivot, bitsOf(F, magnitude));
-        smallest_pivot = @min(smallest_pivot, bitsOf(F, magnitude));
+    const column = tables.column_of_step[step];
+    for (tables.column_starts[column]..tables.column_starts[column + 1]) |slot| {
+        const value = E.load(values, laneIndex(slot, first, lane_count));
+        estimates.input(E.magnitude(value));
+        E.store(work, laneIndex(@as(usize, tables.step_of_slot[slot]), first, lane_count), value);
     }
-    F.store(condition, first, valueOf(F, largest_pivot) / valueOf(F, smallest_pivot));
-    F.store(growth, first, valueOf(F, largest_factor) / valueOf(F, largest_input));
-    return F.either(failed, nonzero(F, not_finite));
+    var entry: usize = tables.upper_starts[step];
+    const end = tables.upper_starts[step + 1];
+    while (entry < end) {
+        const earlier = tables.upper_steps[entry];
+        const last_step = tables.supernode_starts[tables.supernode_of_step[earlier] + 1] - 1;
+        const length: u32 = @intCast(@min(last_step, step - 1) - earlier + 1);
+        assert(entry + length <= end);
+        if (length == 1) {
+            // A run of one step is the column walk, inline: no call per entry.
+            const x = E.load(work, laneIndex(@as(usize, earlier), first, lane_count));
+            E.store(work, laneIndex(@as(usize, earlier), first, lane_count), E.zero());
+            E.store(planes.upper, laneIndex(entry, first, lane_count), x);
+            estimates.upper(E.magnitude(x), E.residue(x));
+            for (tables.lower_starts[earlier]..tables.lower_starts[earlier + 1]) |below| {
+                const at = laneIndex(@as(usize, tables.lower_steps[below]), first, lane_count);
+                E.store(work, at, E.sub(E.load(work, at), E.mul(E.load(planes.lower, laneIndex(below, first, lane_count)), x)));
+            }
+            entry += 1;
+            continue;
+        }
+        front.subtract(E, tables, planes, planes.upper, .{ .first_step = earlier, .length = length, .last_step = last_step, .value_entry = @intCast(entry) }, lane_count, first);
+        for (entry..entry + length) |at| {
+            const x = E.load(planes.upper, laneIndex(at, first, lane_count));
+            estimates.upper(E.magnitude(x), E.residue(x));
+        }
+        entry += length;
+    }
+    const pivot = E.load(work, laneIndex(step, first, lane_count));
+    E.store(work, laneIndex(step, first, lane_count), E.zero());
+    E.store(planes.diagonal, laneIndex(step, first, lane_count), pivot);
+    const magnitude = E.magnitude(pivot);
+    var column_largest = bitsOf(F, magnitude);
+    for (tables.lower_starts[step]..tables.lower_starts[step + 1]) |below| {
+        const at = laneIndex(@as(usize, tables.lower_steps[below]), first, lane_count);
+        const v = E.load(work, at);
+        E.store(work, at, E.zero());
+        column_largest = @max(column_largest, bitsOf(F, E.magnitude(v)));
+        E.store(planes.lower, laneIndex(below, first, lane_count), E.div(v, pivot));
+    }
+    estimates.pivot(magnitude, valueOf(F, column_largest), relative, absolute);
 }
 
 /// Solves `A x = rhs` in place for lanes `first .. first + F.width` with
