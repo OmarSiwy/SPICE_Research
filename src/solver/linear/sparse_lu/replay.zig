@@ -8,7 +8,7 @@
 //! index lists, step by step (a topological order, so each column reads
 //! only finished ones), and a pivot that fails its test marks its
 //! lane instead of stopping the others. Every plane stores the lanes of one
-//! entry adjacently (`entry * lane_count + lane`), and the bodies are
+//! entry adjacently (`laneIndex(entry, lane, lane_count)`), and the bodies are
 //! generic over the lane family, so the width-1 instantiation is the
 //! scalar oracle of every wider one and the GPU entry, one thread per lane.
 //! The supernodal bodies walk the same entries in the same order, a run of
@@ -41,7 +41,7 @@ const Global = exec.device.Global;
 
 /// Refactors lanes `first .. first + F.width` on the frozen structure
 /// `tables` (a `Symbolic`, or its arrays as device pointers): scatters each
-/// column of A (`values[slot * lane_count + lane]`) into the work plane,
+/// column of A (`values[laneIndex(slot, lane, lane_count)]`) into the work plane,
 /// subtracts the L columns its U entries name in their stored order,
 /// divides L by the pivot, and writes L, U, the pivots and both estimates.
 /// Returns the lanes whose factor is not to be used: a pivot below

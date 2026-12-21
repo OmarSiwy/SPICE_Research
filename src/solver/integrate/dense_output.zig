@@ -28,6 +28,7 @@ const std = @import("std");
 const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const core = @import("core");
+const laneIndex = core.lanes.laneIndex;
 const events = @import("events");
 
 /// The interpolants of one lane batch's accepted step. Invariant: every
@@ -38,7 +39,7 @@ pub const DenseOutput = struct {
     start: []f64,
     /// Each lane's step length, in seconds.
     step: []f64,
-    /// `coefficients[k][entry * lane_count + lane]` multiplies `theta^k`.
+    /// `coefficients[k][laneIndex(entry, lane, lane_count)]` multiplies `theta^k`.
     coefficients: [4][]f64,
     lane_count: u32,
 

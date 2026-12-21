@@ -1,7 +1,7 @@
 //! The admittance of each frequency lane: `G` and `C` at a lane batch of
 //! operating points and, per frequency lane, its operating point and its
 //! angular frequency in; `Y = G + jwC` on `G`'s pattern out, as a complex
-//! plane whose lanes are frequencies (`entry * lane_count + lane`), ready
+//! plane whose lanes are frequencies (`laneIndex(entry, lane, lane_count)`), ready
 //! for a complex factor on the order the operating point's symbolic step
 //! chose. `C`'s pattern lies inside `G`'s (DECISIONS T2), so `jwC` lands
 //! on the slots `capacitance_slots` names and every other imaginary part is zero.

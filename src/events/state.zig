@@ -31,13 +31,14 @@ const std = @import("std");
 const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const core = @import("core");
+const laneIndex = core.lanes.laneIndex;
 
 /// What a Newton iterate or a stage point may read of committed state: the
 /// committed plane, read-only. The integrator hands evaluations this and
 /// nothing mutable, which is how "a stage point never commits" is a fact of
 /// the types (`tests/compile_fail/stage_commits.zig`).
 pub const View = struct {
-    /// `committed[entry * lane_count + lane]`.
+    /// `committed[laneIndex(entry, lane, lane_count)]`.
     committed: []const f64,
     lane_count: u32,
 

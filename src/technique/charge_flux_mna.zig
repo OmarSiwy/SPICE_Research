@@ -278,7 +278,7 @@ pub fn unknowns(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout
 /// from the constant-Jacobian devices, which `stage` must hold evaluated at
 /// zero (`assembly.linearize(.step_size, ...)`), and from the linear
 /// elements; `volts` holds each voltage source's value per lane,
-/// `volts[source * lane_count + lane]`. Opens one `stamp_linear` region,
+/// `volts[laneIndex(source, lane, lane_count)]`. Opens one `stamp_linear` region,
 /// with the slots and rows written times lanes as items. Allocates nothing.
 /// Asserts the sizes of the planes.
 pub fn stampLinear(

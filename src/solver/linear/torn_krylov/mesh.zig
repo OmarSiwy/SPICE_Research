@@ -244,7 +244,7 @@ test "the mesh factor solves its block, shared when the lanes agree" {
             const row = pattern.row_of[slot].index();
             const g: f64 = 2.0 + if (equal) 0 else @as(f64, @floatFromInt(lane));
             const degree: f64 = @floatFromInt(pattern.column_starts[column + 1] - pattern.column_starts[column] - 1);
-            step[slot * lanes + lane] = if (row == column) g * degree + @as(f64, if (column == 0) 1e-3 else 0) else -g;
+            step[laneIndex(slot, lane, lanes)] = if (row == column) g * degree + @as(f64, if (column == 0) 1e-3 else 0) else -g;
         };
         var factor: Factor(f32) = try .init(gpa, &symbolic, slots, lanes);
         defer factor.deinit(gpa);
@@ -261,9 +261,9 @@ test "the mesh factor solves its block, shared when the lanes agree" {
             for (0..n) |row| {
                 var sum: f64 = 0;
                 for (0..n) |column| for (pattern.column_starts[column]..pattern.column_starts[column + 1]) |slot| {
-                    if (pattern.row_of[slot].index() == row) sum += step[slot * lanes + lane] * rhs[column * lanes + lane];
+                    if (pattern.row_of[slot].index() == row) sum += step[laneIndex(slot, lane, lanes)] * rhs[laneIndex(column, lane, lanes)];
                 };
-                worst = @max(worst, @abs(sum - original[row * lanes + lane]));
+                worst = @max(worst, @abs(sum - original[laneIndex(row, lane, lanes)]));
             }
             try testing.expect(worst <= 1e-2 * 3);
         }
@@ -272,14 +272,14 @@ test "the mesh factor solves its block, shared when the lanes agree" {
         for (0..lanes) |lane| {
             const own = try gpa.alloc(f64, slots);
             defer gpa.free(own);
-            for (own, 0..) |*value, slot| value.* = step[slot * lanes + lane];
+            for (own, 0..) |*value, slot| value.* = step[laneIndex(slot, lane, lanes)];
             var alone: Factor(f32) = try .init(gpa, &symbolic, slots, 1);
             defer alone.deinit(gpa);
             _ = alone.refresh(&symbolic, block, own, .{ .relative = 1e-3, .absolute = 1e-13 }, &pool, .w1);
             var one: [n]f64 = undefined;
-            for (&one, 0..) |*value, row| value.* = original[row * lanes + lane];
+            for (&one, 0..) |*value, row| value.* = original[laneIndex(row, lane, lanes)];
             alone.solve(&symbolic, &one, &pool, .w1);
-            for (one, 0..) |value, row| try testing.expectEqual(@as(u64, @bitCast(value)), @as(u64, @bitCast(rhs[row * lanes + lane])));
+            for (one, 0..) |value, row| try testing.expectEqual(@as(u64, @bitCast(value)), @as(u64, @bitCast(rhs[laneIndex(row, lane, lanes)])));
         }
     }
 }

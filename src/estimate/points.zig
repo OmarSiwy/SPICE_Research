@@ -23,6 +23,7 @@ const std = @import("std");
 const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const core = @import("core");
+const laneIndex = core.lanes.laneIndex;
 
 /// The points of one ensemble. Invariant: `values` holds `dimensions *
 /// points * replicates` values, dimension-major with the lanes adjacent.
@@ -31,7 +32,7 @@ pub const PointSet = struct {
     /// Points per replicate.
     points: u32,
     replicates: u32,
-    /// `values[dimension * lane_count + lane]`.
+    /// `values[laneIndex(dimension, lane, lane_count)]`.
     values: []f64,
 
     /// Allocates the set, unfilled. Caller owns it and frees it with

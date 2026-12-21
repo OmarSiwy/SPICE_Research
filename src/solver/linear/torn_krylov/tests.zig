@@ -11,6 +11,7 @@ const std = @import("std");
 const testing = std.testing;
 const Allocator = std.mem.Allocator;
 const core = @import("core");
+const laneIndex = core.lanes.laneIndex;
 const exec = @import("exec");
 const sparse_lu = @import("../sparse_lu/root.zig");
 const torn = @import("root.zig");
@@ -23,7 +24,7 @@ const Dense = struct {
     n: u32,
     lanes: u32,
     assembly: core.pattern.Assembly,
-    /// `values[slot * lanes + lane]`; the step-size plane is the same matrix.
+    /// `values[laneIndex(slot, lane, lanes)]`; the step-size plane is the same matrix.
     values: []f64,
     voltage: []bool,
     full: sparse_lu.Symbolic,
@@ -50,7 +51,7 @@ const Dense = struct {
         const values = try gpa.alloc(f64, @as(usize, pattern.slotCount()) * lanes);
         errdefer gpa.free(values);
         for (0..n) |column| for (pattern.column_starts[column]..pattern.column_starts[column + 1]) |slot| {
-            for (matrices, 0..) |matrix, lane| values[slot * lanes + lane] = matrix[pattern.row_of[slot].index() * n + column];
+            for (matrices, 0..) |matrix, lane| values[laneIndex(slot, lane, lanes)] = matrix[pattern.row_of[slot].index() * n + column];
         };
         const voltage = try gpa.alloc(bool, n);
         errdefer gpa.free(voltage);
@@ -278,7 +279,7 @@ test "N2 gives each lane the bytes of its run alone, at any width and worker cou
         try testing.expectEqual(range[0] == 0, numeric.mesh.single.shared);
         var x: [5 * n]f64 = undefined;
         for (0..n) |row| for (0..lanes) |lane| {
-            x[row * lanes + lane] = rhs[range[0] + lane][row];
+            x[laneIndex(row, lane, lanes)] = rhs[range[0] + lane][row];
         };
         try torn.solve(&symbolic, &numeric, x[0 .. n * lanes], gpa, &three_workers, .w4);
         for (0..lanes) |lane| {
@@ -295,7 +296,7 @@ test "N2 gives each lane the bytes of its run alone, at any width and worker cou
             try torn.solve(&alone_symbolic, &alone_numeric, &y, gpa, &one_worker, .w1);
             try testing.expectEqual(torn.Outcome.converged, alone_numeric.outcomes[0]);
             try testing.expectEqual(alone_numeric.iterations[0], numeric.iterations[lane]);
-            for (0..n) |row| try testing.expectEqual(@as(u64, @bitCast(y[row])), @as(u64, @bitCast(x[row * lanes + lane])));
+            for (0..n) |row| try testing.expectEqual(@as(u64, @bitCast(y[row])), @as(u64, @bitCast(x[laneIndex(row, lane, lanes)])));
         }
     }
 }

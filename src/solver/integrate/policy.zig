@@ -43,7 +43,7 @@ const laneIndex = core.lanes.laneIndex;
 
 /// What ngspice's bound reads of one step, per row and lane.
 pub const History = struct {
-    /// `charges[k][row * lane_count + lane]`: the charge `k` points back,
+    /// `charges[k][laneIndex(row, lane, lane_count)]`: the charge `k` points back,
     /// `k = 0` the step's new point.
     charges: [4][]const f64,
     /// `rates[k]`: `dq/dt` at the new point (`k = 0`) and the one before,

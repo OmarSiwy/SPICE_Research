@@ -202,7 +202,7 @@ pub fn NumericOf(comptime kind: element.Kind) type {
         const Self = @This();
         /// A value plane of this factor's element.
         pub const Plane = element.Plane(kind);
-        /// The matrix values it factors, `values[slot * lane_count + lane]`.
+        /// The matrix values it factors, `values[laneIndex(slot, lane, lane_count)]`.
         pub const Values = element.ConstPlane(kind);
         const empty: Plane = switch (kind) {
             .real => &.{},
@@ -257,7 +257,7 @@ pub fn NumericOf(comptime kind: element.Kind) type {
 }
 
 /// Factors the `lane_count` matrices whose slot values `values` holds
-/// (`values[slot * lane_count + lane]`, real or complex as `numeric` is),
+/// (`values[laneIndex(slot, lane, lane_count)]`, real or complex as `numeric` is),
 /// on the pattern and order of `ordered` (the symbolic step's), which must
 /// be the same for every `factor` of `numeric` and outlive its every later
 /// `factor` and `solve` (the planes may borrow its structure). A batch
@@ -325,7 +325,7 @@ pub fn factor(ordered: *const Symbolic, numeric: anytype, values: @TypeOf(numeri
 }
 
 /// Solves `A x = rhs` in place for every lane with the factors of the last
-/// `factor`: `rhs[row * lane_count + lane]` becomes `x`, real or complex as
+/// `factor`: `rhs[laneIndex(row, lane, lane_count)]` becomes `x`, real or complex as
 /// `numeric` is. A singular lane's result is meaningless. Allocates nothing.
 /// Asserts that `rhs` holds `n` entries at the batch's lane count.
 pub fn solve(numeric: anytype, rhs: @TypeOf(numeric.*).Plane, pool: *exec.Pool, width: exec.Width) void {
@@ -392,7 +392,7 @@ pub fn invert(numeric: *Numeric, structure: *const Symbolic, applied: Applied, p
 
 /// Solves `A^T y = rhs` in place for every lane with the factors of the
 /// last `factor` (R5): the plain transpose of a complex `A`, never its
-/// conjugate. `rhs[row * lane_count + lane]` becomes `y`. A singular
+/// conjugate. `rhs[laneIndex(row, lane, lane_count)]` becomes `y`. A singular
 /// lane's result is meaningless. Allocates nothing.
 /// Asserts that `rhs` holds `n` entries at the batch's lane count.
 pub fn solveTransposed(numeric: anytype, rhs: @TypeOf(numeric.*).Plane, pool: *exec.Pool, width: exec.Width) void {
@@ -801,7 +801,7 @@ const System = struct {
         const plane = try gpa.alloc(f64, @as(usize, pattern.slotCount()) * lane_count);
         for (0..system.n) |column| for (pattern.column_starts[column]..pattern.column_starts[column + 1]) |slot| {
             const entry = system.dense[@as(usize, pattern.row_of[slot].index()) * system.n + column];
-            for (0..lane_count) |lane| plane[slot * lane_count + lane] = entry * (0.9 + 0.2 * random.float(f64));
+            for (0..lane_count) |lane| plane[laneIndex(slot, lane, lane_count)] = entry * (0.9 + 0.2 * random.float(f64));
         };
         return plane;
     }
@@ -815,11 +815,11 @@ fn backwardError(pattern: core.pattern.Pattern, values: []const f64, lane: usize
     assert(n <= 512);
     var residual: [512]f64 = undefined;
     var row_sums: [512]f64 = @splat(0);
-    for (0..n) |row| residual[row] = b[row * lane_count + lane];
+    for (0..n) |row| residual[row] = b[laneIndex(row, lane, lane_count)];
     for (0..n) |column| for (pattern.column_starts[column]..pattern.column_starts[column + 1]) |slot| {
         const row = pattern.row_of[slot].index();
-        const a = values[slot * lane_count + lane];
-        residual[row] -= a * x[column * lane_count + lane];
+        const a = values[laneIndex(slot, lane, lane_count)];
+        residual[row] -= a * x[laneIndex(column, lane, lane_count)];
         row_sums[row] += @abs(a);
     };
     var residual_norm: f64 = 0;
@@ -828,7 +828,7 @@ fn backwardError(pattern: core.pattern.Pattern, values: []const f64, lane: usize
     for (0..n) |row| {
         residual_norm = @max(residual_norm, @abs(residual[row]));
         matrix_norm = @max(matrix_norm, row_sums[row]);
-        x_norm = @max(x_norm, @abs(x[row * lane_count + lane]));
+        x_norm = @max(x_norm, @abs(x[laneIndex(row, lane, lane_count)]));
     }
     return .{ .error_ratio = residual_norm / (matrix_norm * x_norm), .matrix_norm = matrix_norm };
 }
@@ -892,7 +892,7 @@ test "factor and solve agree with dense LU on random systems, and the residual r
             const eps = std.math.floatEps(f64);
             const sparse_error = backwardError(pattern, values, lane, lanes, x, b);
             var largest: f64 = 0;
-            for (0..pattern.slotCount()) |slot| largest = @max(largest, @abs(values[slot * lanes + lane]));
+            for (0..pattern.slotCount()) |slot| largest = @max(largest, @abs(values[laneIndex(slot, lane, lanes)]));
             const growth = @max(numeric.growth[lane], 1);
             const bound = 3 * size * eps * (1 + (size - 1) / pivoting.relative) * size * growth * largest / sparse_error.matrix_norm;
             try testing.expect(sparse_error.error_ratio <= bound);
@@ -902,7 +902,7 @@ test "factor and solve agree with dense LU on random systems, and the residual r
             defer dense_one.deinit(gpa);
             const lane_values = try gpa.alloc(f64, pattern.slotCount());
             defer gpa.free(lane_values);
-            for (lane_values, 0..) |*value, slot| value.* = values[slot * lanes + lane];
+            for (lane_values, 0..) |*value, slot| value.* = values[laneIndex(slot, lane, lanes)];
             dense_lu.factor(dense_symbolic, &dense_one, lane_values, 0, &pool, .w1);
             var row_sums: [64]f64 = @splat(0);
             var unit: [64]f64 = undefined;
@@ -919,8 +919,8 @@ test "factor and solve agree with dense LU on random systems, and the residual r
             var difference: f64 = 0;
             var reference_norm: f64 = 0;
             for (0..n) |row| {
-                difference = @max(difference, @abs(x[row * lanes + lane] - reference[row * lanes + lane]));
-                reference_norm = @max(reference_norm, @abs(reference[row * lanes + lane]));
+                difference = @max(difference, @abs(x[laneIndex(row, lane, lanes)] - reference[laneIndex(row, lane, lanes)]));
+                reference_norm = @max(reference_norm, @abs(reference[laneIndex(row, lane, lanes)]));
             }
             try testing.expect(difference <= 2 * condition * (sparse_error.error_ratio + dense_error.error_ratio) * reference_norm + 4 * eps * reference_norm);
             checked += 1;
@@ -984,7 +984,7 @@ fn laneFactor(gpa: Allocator, numeric: *const Numeric, lane: usize) ![3][]f64 {
     var result: [3][]f64 = undefined;
     for (&result, [_][]const f64{ numeric.lower, numeric.upper, numeric.diagonal }) |*copy, plane| {
         copy.* = try gpa.alloc(f64, plane.len / lanes);
-        for (copy.*, 0..) |*value, entry| value.* = plane[entry * lanes + lane];
+        for (copy.*, 0..) |*value, entry| value.* = plane[laneIndex(entry, lane, lanes)];
     }
     return result;
 }
@@ -1031,10 +1031,10 @@ test "each lane equals its own run alone at width 1, for every width and worker 
         for ([_][]const f64{ first, next }) |values| {
             const own = try gpa.alloc(f64, pattern.slotCount());
             defer gpa.free(own);
-            for (own, 0..) |*value, slot| value.* = values[slot * lane_count + lane];
+            for (own, 0..) |*value, slot| value.* = values[laneIndex(slot, lane, lane_count)];
             _ = try factor(&ordered, one, own, pivoting, gpa, &single, .w1);
         }
-        for (x[0..n], 0..) |*value, row| value.* = rhs[row * lane_count + lane];
+        for (x[0..n], 0..) |*value, row| value.* = rhs[laneIndex(row, lane, lane_count)];
         solve(one, x[0..n], &single, .w1);
     }
     defer for (&alone) |*one| one.deinit(gpa);
@@ -1059,7 +1059,7 @@ test "each lane equals its own run alone at width 1, for every width and worker 
             try testing.expectEqual(one.singular[0], numeric.singular[lane]);
             if (one.singular[0]) continue;
             try expectSameBits(&.{ one.condition[0], one.growth[0] }, &.{ numeric.condition[lane], numeric.growth[lane] });
-            for (0..n) |row| try expectSameBits(want[row .. row + 1], x[row * lane_count + lane ..][0..1]);
+            for (0..n) |row| try expectSameBits(want[row .. row + 1], x[laneIndex(row, lane, lane_count)..][0..1]);
             const got = try laneFactor(gpa, &numeric, lane);
             defer for (got) |plane| gpa.free(plane);
             const expected = try laneFactor(gpa, one, 0);
@@ -1138,9 +1138,9 @@ test "one lane's factor shared by many right-hand sides gives each the bits of i
     defer gpa.free(expected);
     var one: [32]f64 = undefined;
     for (0..lane_count) |lane| {
-        for (one[0..n], 0..) |*value, row| value.* = rhs[row * lane_count + lane];
+        for (one[0..n], 0..) |*value, row| value.* = rhs[laneIndex(row, lane, lane_count)];
         solve(&nominal, one[0..n], &single, .w1);
-        for (one[0..n], 0..) |value, row| expected[row * lane_count + lane] = value;
+        for (one[0..n], 0..) |value, row| expected[laneIndex(row, lane, lane_count)] = value;
     }
     const shared_rhs = try gpa.alloc(f64, n * lane_count);
     defer gpa.free(shared_rhs);
@@ -1291,9 +1291,9 @@ fn complexValues(system: System, gpa: Allocator, random: std.Random, lane_count:
         const row = pattern.row_of[slot].index();
         const entry = system.dense[@as(usize, row) * n + column];
         for (0..lane_count) |lane| {
-            re[slot * lane_count + lane] = entry * (0.9 + 0.2 * random.float(f64));
-            im[slot * lane_count + lane] = entry * (random.float(f64) * 2 - 1);
-            dense[(lane * n + row) * n + column] = .init(re[slot * lane_count + lane], im[slot * lane_count + lane]);
+            re[laneIndex(slot, lane, lane_count)] = entry * (0.9 + 0.2 * random.float(f64));
+            im[laneIndex(slot, lane, lane_count)] = entry * (random.float(f64) * 2 - 1);
+            dense[(lane * n + row) * n + column] = .init(re[laneIndex(slot, lane, lane_count)], im[laneIndex(slot, lane, lane_count)]);
         }
     };
     return .{ .values = .{ .re = re, .im = im }, .dense = dense };
@@ -1379,19 +1379,19 @@ test "complex factors and solves of A and of A^T agree with dense elimination, a
                 var largest: f64 = 0;
                 var x_norm: f64 = 0;
                 for (0..n) |row| {
-                    var residual = Complex.init(b.re[row * lanes + lane], b.im[row * lanes + lane]);
+                    var residual = Complex.init(b.re[laneIndex(row, lane, lanes)], b.im[laneIndex(row, lane, lanes)]);
                     var row_sum: f64 = 0;
                     for (0..n) |column| {
                         const entry = if (transposed) matrix[column * n + row] else matrix[row * n + column];
                         dense[row * n + column] = entry;
-                        residual = residual.sub(entry.mul(.init(x.re[column * lanes + lane], x.im[column * lanes + lane])));
+                        residual = residual.sub(entry.mul(.init(x.re[laneIndex(column, lane, lanes)], x.im[laneIndex(column, lane, lanes)])));
                         row_sum += @abs(entry.re) + @abs(entry.im);
                         largest = @max(largest, @abs(entry.re) + @abs(entry.im));
                     }
-                    dense[n * n + row] = .init(b.re[row * lanes + lane], b.im[row * lanes + lane]);
+                    dense[n * n + row] = .init(b.re[laneIndex(row, lane, lanes)], b.im[laneIndex(row, lane, lanes)]);
                     residual_norm = @max(residual_norm, @abs(residual.re) + @abs(residual.im));
                     matrix_norm = @max(matrix_norm, row_sum);
-                    x_norm = @max(x_norm, @abs(x.re[row * lanes + lane]) + @abs(x.im[row * lanes + lane]));
+                    x_norm = @max(x_norm, @abs(x.re[laneIndex(row, lane, lanes)]) + @abs(x.im[laneIndex(row, lane, lanes)]));
                 }
                 const size: f64 = @floatFromInt(n);
                 const eps = std.math.floatEps(f64);
@@ -1400,8 +1400,8 @@ test "complex factors and solves of A and of A^T agree with dense elimination, a
                 denseComplexSolve(dense[0 .. n * n], dense[n * n ..], n);
                 for (0..n) |row| {
                     const want = dense[n * n + row];
-                    try testing.expect(@abs(want.re - x.re[row * lanes + lane]) <= 1e-9 * x_norm);
-                    try testing.expect(@abs(want.im - x.im[row * lanes + lane]) <= 1e-9 * x_norm);
+                    try testing.expect(@abs(want.re - x.re[laneIndex(row, lane, lanes)]) <= 1e-9 * x_norm);
+                    try testing.expect(@abs(want.im - x.im[laneIndex(row, lane, lanes)]) <= 1e-9 * x_norm);
                 }
             }
         }
@@ -1443,17 +1443,17 @@ test "a real transposed solve satisfies A^T y = c to the backward-error bound, r
             var largest: f64 = 0;
             var y_norm: f64 = 0;
             for (0..n) |column| {
-                var residual = c[column * lanes + lane];
+                var residual = c[laneIndex(column, lane, lanes)];
                 var column_sum: f64 = 0;
                 for (pattern.column_starts[column]..pattern.column_starts[column + 1]) |slot| {
-                    const a = values[slot * lanes + lane];
-                    residual -= a * y[pattern.row_of[slot].index() * lanes + lane];
+                    const a = values[laneIndex(slot, lane, lanes)];
+                    residual -= a * y[laneIndex(pattern.row_of[slot].index(), lane, lanes)];
                     column_sum += @abs(a);
                     largest = @max(largest, @abs(a));
                 }
                 residual_norm = @max(residual_norm, @abs(residual));
                 matrix_norm = @max(matrix_norm, column_sum);
-                y_norm = @max(y_norm, @abs(y[column * lanes + lane]));
+                y_norm = @max(y_norm, @abs(y[laneIndex(column, lane, lanes)]));
             }
             const size: f64 = @floatFromInt(n);
             const bound = 3 * size * std.math.floatEps(f64) * (1 + (size - 1) / pivoting.relative) * size * @max(numeric.growth[lane], 1) * largest * y_norm;
@@ -1509,8 +1509,8 @@ test "each complex lane equals its own run alone at width 1, factor, solve and t
             const own = try element.allocate(gpa, .complex, pattern.slotCount());
             defer element.free(gpa, own);
             for (0..pattern.slotCount()) |slot| {
-                own.re[slot] = values.re[slot * lane_count + lane];
-                own.im[slot] = values.im[slot * lane_count + lane];
+                own.re[slot] = values.re[laneIndex(slot, lane, lane_count)];
+                own.im[slot] = values.im[laneIndex(slot, lane, lane_count)];
             }
             _ = try factor(&ordered, &one, .{ .re = own.re, .im = own.im }, pivoting, gpa, &single, .w1);
         }
@@ -1521,13 +1521,13 @@ test "each complex lane equals its own run alone at width 1, factor, solve and t
             const x = try element.allocate(gpa, .complex, n);
             defer element.free(gpa, x);
             for (0..n) |row| {
-                x.re[row] = rhs.re[row * lane_count + lane];
-                x.im[row] = rhs.im[row * lane_count + lane];
+                x.re[row] = rhs.re[laneIndex(row, lane, lane_count)];
+                x.im[row] = rhs.im[laneIndex(row, lane, lane_count)];
             }
             if (orientation == 0) solve(&one, x, &single, .w1) else solveTransposed(&one, x, &single, .w1);
             for (0..n) |row| {
-                want[((orientation * 2) * n + row) * lane_count + lane] = x.re[row];
-                want[((orientation * 2 + 1) * n + row) * lane_count + lane] = x.im[row];
+                want[laneIndex((orientation * 2) * n + row, lane, lane_count)] = x.re[row];
+                want[laneIndex((orientation * 2 + 1) * n + row, lane, lane_count)] = x.im[row];
             }
         }
     }
@@ -1582,7 +1582,7 @@ fn gridValues(gpa: Allocator, random: std.Random, side: u32, lane_count: u32, co
                 .real => re,
                 .complex => .{ .re = re, .im = re * (random.float(f64) * 2 - 1) },
             };
-            E.store(values, slot * lane_count + lane, v);
+            E.store(values, laneIndex(slot, lane, lane_count), v);
         }
     };
     return .{ .assembly = assembly, .values = values };
@@ -1774,7 +1774,7 @@ test "lanes that all fall back onto one new sequence re-key the planes, replay t
     var values: [3][7 * lane_count]f64 = undefined;
     for (&values, 0..) |*set, round| for (base, 0..) |entry, slot| for (0..lane_count) |lane| {
         const scale = 1 + 0.03 * @as(f64, @floatFromInt(lane)) + 0.01 * @as(f64, @floatFromInt(round));
-        set[slot * lane_count + lane] = if (slot == 0 and round > 0) 1e-6 * scale else entry * scale;
+        set[laneIndex(slot, lane, lane_count)] = if (slot == 0 and round > 0) 1e-6 * scale else entry * scale;
     };
     var rhs: [3 * lane_count]f64 = undefined;
     for (&rhs, 0..) |*value, at| value.* = @as(f64, @floatFromInt(at % 5)) - 1.5;
@@ -1787,10 +1787,10 @@ test "lanes that all fall back onto one new sequence re-key the planes, replay t
         one.* = try .init(gpa, 1);
         for (values) |set| {
             var own: [7]f64 = undefined;
-            for (&own, 0..) |*value, slot| value.* = set[slot * lane_count + lane];
+            for (&own, 0..) |*value, slot| value.* = set[laneIndex(slot, lane, lane_count)];
             _ = try factor(&ordered, one, &own, pivoting, gpa, &single, .w1);
         }
-        for (x, 0..) |*value, row| value.* = rhs[row * lane_count + lane];
+        for (x, 0..) |*value, row| value.* = rhs[laneIndex(row, lane, lane_count)];
         solve(one, x, &single, .w1);
     }
     defer for (&alone) |*one| one.deinit(gpa);
@@ -1821,7 +1821,7 @@ test "lanes that all fall back onto one new sequence re-key the planes, replay t
             try testing.expect(!numeric.singular[lane]);
             try testing.expectEqual(shared, one.epoch_of_lane[0]);
             try expectSameBits(&.{ one.condition[0], one.growth[0] }, &.{ numeric.condition[lane], numeric.growth[lane] });
-            for (0..3) |row| try expectSameBits(want[row .. row + 1], x[row * lane_count + lane ..][0..1]);
+            for (0..3) |row| try expectSameBits(want[row .. row + 1], x[laneIndex(row, lane, lane_count)..][0..1]);
             const got = try laneFactor(gpa, &numeric, lane);
             defer for (got) |plane| gpa.free(plane);
             const expected = try laneFactor(gpa, one, 0);
@@ -1862,7 +1862,7 @@ test "lanes that re-pivot onto two sequences: trials on the first lane's hold or
             if (round == 0) continue;
             for (0..n) |column| for (pattern.column_starts[column]..pattern.column_starts[column + 1]) |slot| {
                 for (0..lane_count) |lane| {
-                    if (pattern.row_of[slot].index() == rows[lane % 2]) set.*[slot * lane_count + lane] *= 1e-7;
+                    if (pattern.row_of[slot].index() == rows[lane % 2]) set.*[laneIndex(slot, lane, lane_count)] *= 1e-7;
                 }
             };
         }
@@ -1880,10 +1880,10 @@ test "lanes that re-pivot onto two sequences: trials on the first lane's hold or
             for (sets) |set| {
                 const own = try gpa.alloc(f64, pattern.slotCount());
                 defer gpa.free(own);
-                for (own, 0..) |*value, slot| value.* = set[slot * lane_count + lane];
+                for (own, 0..) |*value, slot| value.* = set[laneIndex(slot, lane, lane_count)];
                 _ = try factor(&ordered, one, own, pivoting, gpa, &single, .w1);
             }
-            for (x[0..n], 0..) |*value, row| value.* = rhs[row * lane_count + lane];
+            for (x[0..n], 0..) |*value, row| value.* = rhs[laneIndex(row, lane, lane_count)];
             solve(one, x[0..n], &single, .w1);
         }
         defer for (&alone) |*one| one.deinit(gpa);
@@ -1911,7 +1911,7 @@ test "lanes that re-pivot onto two sequences: trials on the first lane's hold or
                 try testing.expectEqual(one.singular[0], numeric.singular[lane]);
                 if (one.singular[0]) continue;
                 try expectSameBits(&.{ one.condition[0], one.growth[0] }, &.{ numeric.condition[lane], numeric.growth[lane] });
-                for (0..n) |row| try expectSameBits(want[row .. row + 1], x[row * lane_count + lane ..][0..1]);
+                for (0..n) |row| try expectSameBits(want[row .. row + 1], x[laneIndex(row, lane, lane_count)..][0..1]);
                 const got = try laneFactor(gpa, &numeric, lane);
                 defer for (got) |plane| gpa.free(plane);
                 const expected = try laneFactor(gpa, one, 0);

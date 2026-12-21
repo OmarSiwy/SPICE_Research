@@ -30,6 +30,7 @@ const std = @import("std");
 const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const core = @import("core");
+const laneIndex = core.lanes.laneIndex;
 const events = @import("events");
 
 /// R8: `G(t)` and `C(t)` along a trajectory.
@@ -60,11 +61,11 @@ pub const Step = struct {
     time: []const f64,
     /// Length of each lane's step, in seconds.
     step: []const f64,
-    /// `conductance[slot * lane_count + lane]`: `G` at the step's end.
+    /// `conductance[laneIndex(slot, lane, lane_count)]`: `G` at the step's end.
     conductance: []const f64,
     /// `C` at the step's end, on the same slots.
     charge: []const f64,
-    /// `noise[source * lane_count + lane]`: each source's density, in A^2/Hz.
+    /// `noise[laneIndex(source, lane, lane_count)]`: each source's density, in A^2/Hz.
     noise: []const f64,
 };
 

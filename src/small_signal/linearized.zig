@@ -116,7 +116,7 @@ pub fn Linearized(comptime T: type) type {
             probe.end(reduced, site.io, site.ledger, site.worker, site.query, .assemble, @as(u64, system.capacitance.pattern.slotCount()) * lanes);
         }
 
-        /// `G` at each lane's point, `G[slot * lane_count + lane]` on the
+        /// `G` at each lane's point, `G[laneIndex(slot, lane, lane_count)]` on the
         /// conductance pattern; valid after `evaluate`.
         pub fn conductance(linearized: Self) []const f64 {
             return linearized.planes.jacobian;

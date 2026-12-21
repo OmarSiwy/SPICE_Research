@@ -13,6 +13,7 @@ const std = @import("std");
 const testing = std.testing;
 const Allocator = std.mem.Allocator;
 const core = @import("core");
+const laneIndex = core.lanes.laneIndex;
 const exec = @import("exec");
 const probe = @import("probe");
 const device = @import("device");
@@ -91,7 +92,7 @@ const Run = struct {
         for (0..lane_count) |lane| switch (which) {
             .reference => run.setOperatingPoint(lane),
             .floating => for (0..circuit.unknown_count) |unknown| {
-                x[unknown * lane_count + lane] = 0.35 + 0.125 * @as(f64, @floatFromInt(unknown));
+                x[laneIndex(unknown, lane, lane_count)] = 0.35 + 0.125 * @as(f64, @floatFromInt(unknown));
             },
         };
         return run;
@@ -109,9 +110,9 @@ const Run = struct {
     /// sources' nodes, then `x = [v_d, v_e, v_o, i_L]`.
     fn setOperatingPoint(run: *Run, lane: usize) void {
         const lanes = run.stage.lane_count;
-        run.x[Nodes.vdd.index() * lanes + lane] = 5.0;
-        run.x[Nodes.g.index() * lanes + lane] = 1.0;
-        for (reduced(run.circuit), fixture.circuit.x) |unknown, value| run.x[unknown * lanes + lane] = value;
+        run.x[laneIndex(Nodes.vdd.index(), lane, lanes)] = 5.0;
+        run.x[laneIndex(Nodes.g.index(), lane, lanes)] = 1.0;
+        for (reduced(run.circuit), fixture.circuit.x) |unknown, value| run.x[laneIndex(unknown, lane, lanes)] = value;
     }
 
     fn site(run: *Run) assembly.Site {
@@ -387,7 +388,7 @@ test "pulled planes equal a naive scatter in contribution order, bitwise, for 1 
                 defer dense.deinit(gpa);
                 for (0..reference.circuit.unknown_count) |column| {
                     for (pattern.pattern.column_starts[column]..pattern.pattern.column_starts[column + 1]) |slot| {
-                        expected[slot * lane_count + lane] = denseAt(dense, plane, pattern.pattern.row_of[slot].index(), column);
+                        expected[laneIndex(slot, lane, lane_count)] = denseAt(dense, plane, pattern.pattern.row_of[slot].index(), column);
                     }
                 }
             }
@@ -432,7 +433,7 @@ test "each lane of a staged batch equals its own run alone, a NaN lane included"
         for (0..lane_count) |lane| {
             var alone: Run = try .init(gpa, .reference, 1);
             defer alone.deinit(gpa);
-            for (alone.x, 0..) |*value, entry| value.* = batch.x[entry * lane_count + lane];
+            for (alone.x, 0..) |*value, entry| value.* = batch.x[laneIndex(entry, lane, lane_count)];
             assembly.evaluate(mode, &alone.circuit, alone.layout, &alone.stage, alone.x, &pool, .w1, alone.site());
             // `residual` stages into the first cells of each batch's range; the rest keep
             // whatever the allocator left, so only the staged columns are compared.
@@ -442,7 +443,7 @@ test "each lane of a staged batch equals its own run alone, a NaN lane included"
                     const wide = device.staging.column(f64, batch.stage.cells, offsets.first_cell, offsets.instance_count, @intCast(output), lane_count);
                     const one = device.staging.column(f64, alone.stage.cells, offsets.first_cell, offsets.instance_count, @intCast(output), 1);
                     for (one, 0..) |expected, instance| {
-                        try testing.expectEqual(@as(u64, @bitCast(expected)), @as(u64, @bitCast(wide[instance * lane_count + lane])));
+                        try testing.expectEqual(@as(u64, @bitCast(expected)), @as(u64, @bitCast(wide[laneIndex(instance, lane, lane_count)])));
                     }
                 }
             }

@@ -35,7 +35,7 @@ const Layout = planes.Layout;
 const Stage = planes.Stage;
 
 /// Elements `first .. end` of a batch's columns: instances times lanes,
-/// element `instance * lane_count + lane`.
+/// element `laneIndex(instance, lane, lane_count)`.
 pub const Range = struct { first: usize, end: usize };
 
 /// The column pointers of one production batch's calls, in the stage's

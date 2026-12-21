@@ -104,7 +104,7 @@ pub const Numeric = struct {
     /// `L` below the diagonal (unit diagonal implied) and `U` on and above
     /// it, entry `row * n + column`, lanes adjacent.
     factors: []f64,
-    /// The row swapped with row `k` at step `k`, per lane: `pivots[k * lane_count + lane]`.
+    /// The row swapped with row `k` at step `k`, per lane: `pivots[laneIndex(k, lane, lane_count)]`.
     pivots: []u32,
     /// Per lane: the largest over the smallest magnitude on `U`'s
     /// diagonal, a lower bound of `U`'s 2-norm condition number.
@@ -153,7 +153,7 @@ pub const Numeric = struct {
 };
 
 /// Factors the `lane_count` matrices whose slot values `values` holds
-/// (`values[slot * lane_count + lane]`), each lane with its own pivots, and
+/// (`values[laneIndex(slot, lane, lane_count)]`), each lane with its own pivots, and
 /// fills every array of `numeric`. A pivot of magnitude at or below
 /// `pivot_tolerance` (or NaN) marks its lane singular; the other lanes are
 /// untouched by it. The bytes of a lane do not depend on `width`, on the
@@ -175,7 +175,7 @@ pub fn factor(symbolic: Symbolic, numeric: *Numeric, values: []const f64, pivot_
 }
 
 /// Solves `A x = rhs` in place for every lane with the factors of the last
-/// `factor`: `rhs[row * lane_count + lane]` becomes `x`. A singular lane's
+/// `factor`: `rhs[laneIndex(row, lane, lane_count)]` becomes `x`. A singular lane's
 /// result is meaningless. Allocates nothing.
 /// Asserts that `rhs` holds `n` entries at the batch's lane count.
 pub fn solve(numeric: *const Numeric, rhs: []f64, pool: *exec.Pool, width: exec.Width) void {
@@ -445,9 +445,9 @@ test "each lane of a batch equals its own factor and solve alone, for every widt
     for (&alone, 0..) |*one, lane| {
         one.numeric = try .init(gpa, symbolic, 1);
         var own: [n * n]f64 = undefined;
-        for (&own, 0..) |*value, slot| value.* = values[slot * lane_count + lane];
+        for (&own, 0..) |*value, slot| value.* = values[laneIndex(slot, lane, lane_count)];
         factor(symbolic, &one.numeric, &own, 1e-13, &single, .w1);
-        for (&one.x, 0..) |*value, row| value.* = rhs[row * lane_count + lane];
+        for (&one.x, 0..) |*value, row| value.* = rhs[laneIndex(row, lane, lane_count)];
         solve(&one.numeric, &one.x, &single, .w1);
     }
     defer for (&alone) |*one| one.numeric.deinit(gpa);
@@ -466,9 +466,9 @@ test "each lane of a batch equals its own factor and solve alone, for every widt
             try testing.expectEqual(one.numeric.singular[0], numeric.singular[lane]);
             try expectSameBits(one.numeric.condition[0], numeric.condition[lane]);
             try expectSameBits(one.numeric.growth[0], numeric.growth[lane]);
-            for (0..n) |k| try testing.expectEqual(one.numeric.pivots[k], numeric.pivots[k * lane_count + lane]);
-            for (0..n * n) |entry| try expectSameBits(one.numeric.factors[entry], numeric.factors[entry * lane_count + lane]);
-            for (0..n) |row| try expectSameBits(one.x[row], x[row * lane_count + lane]);
+            for (0..n) |k| try testing.expectEqual(one.numeric.pivots[k], numeric.pivots[laneIndex(k, lane, lane_count)]);
+            for (0..n * n) |entry| try expectSameBits(one.numeric.factors[entry], numeric.factors[laneIndex(entry, lane, lane_count)]);
+            for (0..n) |row| try expectSameBits(one.x[row], x[laneIndex(row, lane, lane_count)]);
         }
     };
 }
@@ -509,16 +509,16 @@ test "the scaled residual of every solve, recomputed from A, is within the backw
             var matrix_norm: f64 = 0;
             var x_norm: f64 = 0;
             for (0..n) |row| {
-                var residual = b[row * lane_count + lane];
+                var residual = b[laneIndex(row, lane, lane_count)];
                 var row_sum: f64 = 0;
                 for (0..n) |column| {
-                    const a = values[(column * n + row) * lane_count + lane];
-                    residual -= a * x[column * lane_count + lane];
+                    const a = values[laneIndex(column * n + row, lane, lane_count)];
+                    residual -= a * x[laneIndex(column, lane, lane_count)];
                     row_sum += @abs(a);
                 }
                 residual_norm = @max(residual_norm, @abs(residual));
                 matrix_norm = @max(matrix_norm, row_sum);
-                x_norm = @max(x_norm, @abs(x[row * lane_count + lane]));
+                x_norm = @max(x_norm, @abs(x[laneIndex(row, lane, lane_count)]));
             }
             // The theorem's growth counts every stage, the input included, so it is at least 1.
             const growth = @max(numeric.growth[lane], 1);

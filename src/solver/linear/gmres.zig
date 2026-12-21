@@ -375,8 +375,8 @@ test dot {
             const one_b = try gpa.alloc(f64, n);
             defer gpa.free(one_b);
             for (0..n) |entry| {
-                one_a[entry] = a[entry * lanes + lane];
-                one_b[entry] = b[entry * lanes + lane];
+                one_a[entry] = a[laneIndex(entry, lane, lanes)];
+                one_b[entry] = b[laneIndex(entry, lane, lanes)];
             }
             var sums: [8]f64 = @splat(0);
             for (0..n) |entry| sums[entry % 8] += one_a[entry] * one_b[entry];

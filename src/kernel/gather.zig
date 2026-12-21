@@ -90,7 +90,7 @@ test "run copies every lane of the named entry, for one and for several workers"
         const expected = try gpa.alloc(f64, instance_count * lane_count);
         defer gpa.free(expected);
         for (entries, 0..) |source, instance| for (0..lane_count) |lane| {
-            expected[instance * lane_count + lane] = plane[source * lane_count + lane];
+            expected[laneIndex(instance, lane, lane_count)] = plane[laneIndex(source, lane, lane_count)];
         };
         for ([_]u32{ 1, 3 }) |worker_count| {
             var pool: exec.Pool = try .init(gpa, testing.io, worker_count);

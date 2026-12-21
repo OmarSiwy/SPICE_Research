@@ -87,7 +87,7 @@ pub const Error = Allocator.Error || error{
 };
 
 /// Writes each lane's variance of `observation` into `variances`, and each
-/// source's share into `contributions[source * lane_count + lane]`, for a
+/// source's share into `contributions[laneIndex(source, lane, lane_count)]`, for a
 /// trajectory whose steps `method` took: the store's steps up to and
 /// including `observation.step`, each lane's own lengths. Factors every
 /// step on the pool at `width`. Allocates its planes from `gpa` and frees
@@ -209,8 +209,8 @@ test "the backward sweep equals the forward covariance recursion, source by sour
     for (0..2) |column| for (pattern.column_starts[column]..pattern.column_starts[column + 1]) |slot| {
         const row = pattern.row_of[slot].index();
         for (0..lanes) |lane| {
-            conductance[slot * lanes + lane] = g[row][column];
-            charge[slot * lanes + lane] = if (row == column) c[row] else 0;
+            conductance[laneIndex(slot, lane, lanes)] = g[row][column];
+            charge[laneIndex(slot, lane, lanes)] = if (row == column) c[row] else 0;
         }
     };
     const noise = [_]f64{ densities[0], densities[0], densities[1], densities[1] };
@@ -240,7 +240,7 @@ test "the backward sweep equals the forward covariance recursion, source by sour
                 };
                 p = sandwich(a, inner);
             }
-            for (0..lanes) |lane| try testing.expectApproxEqRel(p[1][1], contributions[source * lanes + lane], 1e-12);
+            for (0..lanes) |lane| try testing.expectApproxEqRel(p[1][1], contributions[laneIndex(source, lane, lanes)], 1e-12);
             total += p[1][1];
         }
         for (variances) |got| try testing.expectApproxEqRel(total, got, 1e-12);

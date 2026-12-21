@@ -28,6 +28,7 @@ const std = @import("std");
 const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const core = @import("core");
+const laneIndex = core.lanes.laneIndex;
 
 /// The two Gauss-Legendre points of a step, in normalised time. The
 /// defect is zero at a step's ends by construction, and these two points
@@ -38,7 +39,7 @@ pub const samples = [2]f64{ 0.5 - @sqrt(3.0) / 6.0, 0.5 + @sqrt(3.0) / 6.0 };
 /// the integral over every accepted step of `f(x~) + C(x~) x~'`, in coulombs
 /// for a node row. Kept across slabs, never reset by one.
 pub const Ledger = struct {
-    /// `charge[row * lane_count + lane]`.
+    /// `charge[laneIndex(row, lane, lane_count)]`.
     charge: []f64,
     lane_count: u32,
 

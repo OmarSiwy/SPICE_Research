@@ -385,7 +385,7 @@ fn valuesOf(comptime kind: element.Kind, gpa: Allocator, random: std.Random, pat
                 .real => re,
                 .complex => .{ .re = re, .im = if (diagonal) random.float(f64) else random.float(f64) * 2 - 1 },
             };
-            E.store(values, slot * lane_count + lane, v);
+            E.store(values, laneIndex(slot, lane, lane_count), v);
         };
     }
     return values;
@@ -502,7 +502,7 @@ fn checkForms(comptime kind: element.Kind, gpa: Allocator, random: std.Random, s
         const every = @field(planes, name);
         for (0..lengthOf(one_lane)) |entry| {
             E.store(one_lane, entry, E.load(every, entry * lanes));
-            for (1..lanes) |lane| E.store(every, entry * lanes + lane, E.load(every, entry * lanes));
+            for (1..lanes) |lane| E.store(every, laneIndex(entry, lane, lanes), E.load(every, entry * lanes));
         }
     }
     const single_blocks = .{

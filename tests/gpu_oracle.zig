@@ -17,6 +17,7 @@ const testing = std.testing;
 const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const core = @import("core");
+const laneIndex = core.lanes.laneIndex;
 const exec = @import("exec");
 const device = @import("device");
 const kernel = @import("kernel");
@@ -144,7 +145,7 @@ const System = struct {
             const diagonal = pattern.row_of[slot].index() == column;
             for (0..lane_count) |lane| {
                 const tiny = diagonal and lane == 5 and column == 3;
-                values[slot * lane_count + lane] = if (tiny) 1e-30 else if (diagonal) 8 + random.float(f64) else random.float(f64) - 0.5;
+                values[laneIndex(slot, lane, lane_count)] = if (tiny) 1e-30 else if (diagonal) 8 + random.float(f64) else random.float(f64) - 0.5;
             }
         };
         return .{ .assembly = assembly, .values = values };

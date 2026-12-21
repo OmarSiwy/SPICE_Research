@@ -120,7 +120,7 @@ pub fn Factor(comptime kind: element.Kind) type {
     };
 }
 
-/// Factors lane `lane` of `values` (`values[slot * lane_count + lane]`,
+/// Factors lane `lane` of `values` (`values[laneIndex(slot, lane, lane_count)]`,
 /// the slots of `ordered`'s pattern; real, or complex as an `element.Split`)
 /// with threshold partial pivoting, in the column order of `ordered`,
 /// preferring the rows its pivot sequence gives. Where every pivot is that

@@ -232,7 +232,7 @@ pub const Stage = struct {
     }
 
     /// Sets field `index` of element `element` (an instance in one lane,
-    /// `instance * lane_count + lane`) of batch `batch` at `offsets` to
+    /// `laneIndex(instance, lane, lane_count)`) of batch `batch` at `offsets` to
     /// `value`: a sweep's point or a sample. Bypass then re-evaluates the
     /// batch from its next `linearize` and keys its states on the fields
     /// themselves, not on the circuit's classes.

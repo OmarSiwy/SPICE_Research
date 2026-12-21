@@ -20,7 +20,7 @@ const Pattern = core.pattern.Pattern;
 const Lanes = core.lanes.Lanes;
 
 /// Writes `y = A x` for every lane, where `A` is `pattern` with the slot
-/// values `values[slot * lane_count + lane]`, and `x` and `y` hold one
+/// values `values[laneIndex(slot, lane, lane_count)]`, and `x` and `y` hold one
 /// entry per unknown, lanes adjacent. `y` must not overlap `x`. Allocates nothing.
 /// Asserts the sizes of the three planes.
 pub fn apply(pattern: Pattern, values: []const f64, x: []const f64, y: []f64, lane_count: u32, pool: *exec.Pool, width: exec.Width) void {
@@ -103,12 +103,12 @@ test apply {
     apply(assembled.pattern, &values, &x, &narrow, lane_count, &pool, .w1);
     try std.testing.expectEqualSlices(u64, @as(*const [15]u64, @ptrCast(&narrow)), @as(*const [15]u64, @ptrCast(&wide)));
     for (0..lane_count) |lane| {
-        const v = [5]f64{ values[lane], values[lane_count + lane], values[2 * lane_count + lane], values[3 * lane_count + lane], values[4 * lane_count + lane] };
+        const v = [5]f64{ values[laneIndex(0, lane, lane_count)], values[laneIndex(1, lane, lane_count)], values[laneIndex(2, lane, lane_count)], values[laneIndex(3, lane, lane_count)], values[laneIndex(4, lane, lane_count)] };
         const xa = x[lane];
-        const xb = x[lane_count + lane];
-        const xc = x[2 * lane_count + lane];
+        const xb = x[laneIndex(1, lane, lane_count)];
+        const xc = x[laneIndex(2, lane, lane_count)];
         try std.testing.expectEqual(v[0] * xa + v[3] * xc, narrow[lane]);
-        try std.testing.expectEqual(v[1] * xa, narrow[lane_count + lane]);
-        try std.testing.expectEqual(v[2] * xb + v[4] * xc, narrow[2 * lane_count + lane]);
+        try std.testing.expectEqual(v[1] * xa, narrow[laneIndex(1, lane, lane_count)]);
+        try std.testing.expectEqual(v[2] * xb + v[4] * xc, narrow[laneIndex(2, lane, lane_count)]);
     }
 }
