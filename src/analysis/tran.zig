@@ -584,7 +584,7 @@ fn Batch(comptime T: type) type {
             }
             probe.end(located, site.io, site.ledger, site.worker, site.query, .events, found);
             if (found == 0) return;
-            self.residualAt(context, self.theta, self.clock.time);
+            self.residualAt(context, self.theta, self.clock.time, .events);
             for (self.flags[2], self.outcomes, self.theta, 0..) |checked, *outcome, theta, lane| {
                 if (!checked) continue;
                 const passed = integrate.watch.passes(self.planes.residual, self.dx, context.system.voltage, context.accuracy, lane);
@@ -606,21 +606,25 @@ fn Batch(comptime T: type) type {
         /// `starts[lane]` into `interpolated` and `slope`, and one device
         /// evaluation there (`evaluate`, `assemble`): the static residual
         /// `f` into `planes.residual`, the dynamic one `C x~'` into `dx`,
-        /// and the charges into `defects[0]`.
-        fn residualAt(self: *Self, context: Context(T), theta: []const f64, starts: []const f64) void {
+        /// and the charges into `defects[0]`; the dense output under `region`.
+        fn residualAt(self: *Self, context: Context(T), theta: []const f64, starts: []const f64, region: probe.Region) void {
             const count = self.lane_count;
             const n: usize = context.system.unknown_count;
             const site = context.site;
             const at = self.interpolated[0 .. n * count];
+            const interpolated = probe.begin(site.io);
             integrate.dense_output.interpolate(self.interpolant(), theta, at, self.slope);
             for (self.defects[1][0..count], starts, self.clock.step, theta) |*time, first, step, fraction| time.* = first + fraction * step;
             self.stampSources(context, self.defects[1][0..count]);
+            probe.end(interpolated, site.io, site.ledger, site.worker, site.query, region, count);
             assembly.linearize(.iteration, context.circuit, context.layout, &self.stage, self.interpolated, context.pool, context.width, site);
             T.assemble(context.system, self.stage, &self.planes, at, context.pool, context.width, site);
+            const charged = probe.begin(site.io);
             T.capacitance(context.system, self.stage, &self.planes, context.pool, context.width);
             solver.linear.apply(context.system.capacitance.pattern, self.planes.capacitance, self.slope, self.dx, count, context.pool, context.width);
             T.deviceCharges(context.system, self.stage, &self.planes, context.pool, context.width);
             T.charges(context.system, &self.planes, at, self.defects[0], context.pool, context.width);
+            probe.end(charged, site.io, site.ledger, site.worker, site.query, .assemble, @as(u64, context.system.capacitance.pattern.slotCount()) * count);
         }
 
         /// The interpolant's ends: the last accepted point and the attempt's new one.
@@ -640,7 +644,7 @@ fn Batch(comptime T: type) type {
             for (self.flags[0], self.results) |*counted, result| counted.* = result == .accepted;
             for (integrate.defect.samples, 0..) |sample, k| {
                 @memset(self.theta, sample);
-                self.residualAt(context, self.theta, self.bounds[1]);
+                self.residualAt(context, self.theta, self.bounds[1], .step_control);
                 samples[k] = self.history[k];
                 integrate.defect.sum(self.planes.residual, self.dx, self.flags[0], context.system.voltage, samples[k]);
             }
