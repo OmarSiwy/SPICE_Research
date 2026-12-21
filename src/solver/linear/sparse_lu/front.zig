@@ -201,14 +201,3 @@ fn rectangleRows(comptime R: type, planes: anytype, rows: []const u32, bases: []
         work[rows[index]] = accumulated;
     }
 }
-
-// ---- tests ----
-
-const testing = std.testing;
-
-test "the exact-product kernel is a known gap" {
-    // Oracle: the stub's error, which the known-gap check (tests/known_gaps/linear.zig)
-    // expects; the check itself compares with products rounded once in f128.
-    var c: [1]f64 = undefined;
-    try testing.expectError(error.NotBuilt, exactProduct(&.{1}, &.{1}, &c, 1, 1, 1));
-}
