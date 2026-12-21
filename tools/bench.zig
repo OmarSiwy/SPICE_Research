@@ -74,11 +74,13 @@ pub fn main(init: std.process.Init) !void {
     defer single.deinit(gpa);
     var all: exec.Pool = try .init(gpa, io, workers);
     defer all.deinit(gpa);
+    // Streaming writers: with both streams sent to one file, positional ones
+    // would each write at their own offset and overwrite the other's lines.
     var tsv_buffer: [4096]u8 = undefined;
-    var tsv_file = std.Io.File.stdout().writer(io, &tsv_buffer);
+    var tsv_file = std.Io.File.stdout().writerStreaming(io, &tsv_buffer);
     const tsv = &tsv_file.interface;
     var table_buffer: [4096]u8 = undefined;
-    var table_file = std.Io.File.stderr().writer(io, &table_buffer);
+    var table_file = std.Io.File.stderr().writerStreaming(io, &table_buffer);
     const table = &table_file.interface;
 
     try table.print("bench: {d} workers, {t} build, machine file: {s}; {d} warm-up and {d} timed runs per case\n\n", .{
