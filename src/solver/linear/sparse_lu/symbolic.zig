@@ -39,6 +39,7 @@ const std = @import("std");
 const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const core = @import("core");
+const take = core.take;
 const transversal = @import("transversal.zig");
 const minimum_degree = @import("minimum_degree.zig");
 const nested_dissection = @import("nested_dissection/root.zig");
@@ -568,13 +569,6 @@ fn nests(lower: []const u32, lower_starts: []const u32, step: u32) bool {
     return before[0] == step and std.mem.eql(u32, before[1..], here);
 }
 
-/// Takes the first `len` words of `rest`.
-fn take(rest: *[]u32, len: usize) []u32 {
-    assert(rest.len >= len);
-    const taken = rest.*[0..len];
-    rest.* = rest.*[len..];
-    return taken;
-}
 
 // ---- tests ----
 

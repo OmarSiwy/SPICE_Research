@@ -11,6 +11,7 @@
 //!     - `pub fn column(table: Self, comptime field: Field) []FieldType(field)`
 //!     - `pub fn len(table: Self) u32`
 //!     - `pub const Field`, `pub fn FieldType(comptime field: Field) type`
+//! - `pub fn take(rest: anytype, len: usize) @TypeOf(rest.*)`: the next `len` entries of a buffer sized once.
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -77,6 +78,18 @@ pub fn Table(comptime Row: type, comptime Id: type) type {
     };
 }
 
+/// The first `len` entries of `rest`, a slice of one allocation sized once
+/// for every plane it holds; `rest` advances past them. `rest` is a pointer
+/// to a slice.
+/// Asserts that `rest` holds `len` entries.
+pub fn take(rest: anytype, len: usize) @TypeOf(rest.*) {
+    assert(rest.len >= len);
+    const taken = rest.*[0..len];
+    rest.* = rest.*[len..];
+    assert(taken.len == len);
+    return taken;
+}
+
 // ---- tests ----
 
 const TestId = handles.Handle("test_row");
@@ -104,6 +117,15 @@ test Table {
 test "Table.init leaks nothing when an allocation fails" {
     // Oracle: std.testing.checkAllAllocationFailures, which fails each allocation in turn.
     try std.testing.checkAllAllocationFailures(std.testing.allocator, initAndDeinit, .{});
+}
+
+test take {
+    // Oracle: the buffer's own entries, read back by position.
+    var buffer = [_]u32{ 1, 2, 3, 4, 5 };
+    var rest: []u32 = &buffer;
+    try std.testing.expectEqualSlices(u32, &.{ 1, 2 }, take(&rest, 2));
+    try std.testing.expectEqualSlices(u32, &.{3}, take(&rest, 1));
+    try std.testing.expectEqualSlices(u32, &.{ 4, 5 }, rest);
 }
 
 fn initAndDeinit(gpa: Allocator) !void {

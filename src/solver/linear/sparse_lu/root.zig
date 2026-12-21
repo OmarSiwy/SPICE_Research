@@ -57,6 +57,7 @@ const symbolic_step = @import("symbolic.zig");
 const pivot = @import("pivot.zig");
 const replay = @import("replay.zig");
 const element = @import("element.zig");
+const lengthOf = element.lengthOf;
 /// Nested dissection, registered item 1: an ordering of the symbolic step for thick blocks.
 pub const nested_dissection = @import("nested_dissection/root.zig");
 /// The zero-free diagonal: the symbolic step's, and P4's matching of equations to unknowns.
@@ -699,13 +700,6 @@ fn bySupernodes(structure: *const Symbolic) bool {
     return structure.counts.widest_supernode >= front.wide_supernode;
 }
 
-/// The entries a plane holds, either part of a complex one.
-fn lengthOf(plane: anytype) usize {
-    return switch (comptime element.kindOf(@TypeOf(plane))) {
-        .real => plane.len,
-        .complex => plane.re.len,
-    };
-}
 
 // ---- tests ----
 

@@ -20,6 +20,7 @@
 //! - `pub fn valuesAt(kinds: []const Kind, starts: []const u32, parameters: []const f64, times: []const f64, held: []const u32, held_volts: []const f64, out: []f64) void`
 
 const std = @import("std");
+const laneIndex = @import("lanes.zig").laneIndex;
 const assert = std.debug.assert;
 
 /// The shape of a source's value over time.
@@ -162,7 +163,7 @@ pub fn value(kind: Kind, parameters: []const f64, time: f64) f64 {
 }
 
 /// Every source's value on every lane at the lane's own time, into
-/// `out[source * lane_count + lane]`: source `k` has shape `kinds[k]` with
+/// `out[laneIndex(source, lane, lane_count)]`: source `k` has shape `kinds[k]` with
 /// its parameters from `parameters[starts[k]..]`; a lane holds source
 /// `held[lane]` (`maxInt` for none) at `held_volts[lane]` instead. Asserts
 /// one time per lane and an output of every source's lanes.
@@ -172,7 +173,7 @@ pub fn valuesAt(kinds: []const Kind, starts: []const u32, parameters: []const f6
     assert(out.len == kinds.len * lanes);
     for (kinds, starts, 0..) |kind, first, source| {
         for (times, held, held_volts, 0..) |time, holds, volts, lane| {
-            out[source * lanes + lane] = if (holds == source) volts else value(kind, parameters[first..], time);
+            out[laneIndex(source, lane, lanes)] = if (holds == source) volts else value(kind, parameters[first..], time);
         }
     }
 }

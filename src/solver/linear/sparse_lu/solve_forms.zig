@@ -345,6 +345,7 @@ inline fn load(comptime E: type, plane: anytype, entry: usize, first: usize, lan
 // ---- tests ----
 
 const testing = std.testing;
+const lengthOf = element.lengthOf;
 const Allocator = std.mem.Allocator;
 const Symbolic = @import("symbolic.zig").Symbolic;
 const core = @import("core");
@@ -390,12 +391,6 @@ fn valuesOf(comptime kind: element.Kind, gpa: Allocator, random: std.Random, pat
     return values;
 }
 
-fn lengthOf(plane: anytype) usize {
-    return switch (comptime element.kindOf(@TypeOf(plane))) {
-        .real => plane.len,
-        .complex => plane.re.len,
-    };
-}
 
 /// Every lane of `actual` within `bound` of `reference` relative to the
 /// reference's largest magnitude, both parts of a complex plane.

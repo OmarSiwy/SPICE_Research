@@ -19,6 +19,7 @@
 //! - `pub fn Split(comptime Plane: type) type`: a complex plane, its two parts.
 //! - `pub fn Plane(comptime kind: Kind) type`, `pub fn ConstPlane(comptime kind: Kind) type`: a factor's planes.
 //! - `pub fn kindOf(comptime P: type) Kind`: the element a plane type holds.
+//! - `pub fn lengthOf(plane: anytype) usize`: the entries a plane holds.
 //! - `pub fn allocate(gpa: Allocator, comptime kind: Kind, len: usize) Allocator.Error!Plane(kind)`, `pub fn free(gpa: Allocator, plane: anytype) void`
 //! - `pub fn range(plane: anytype, start: usize, end: usize) @TypeOf(plane)`: entries `start .. end` of a plane.
 //! - `pub fn List(comptime kind: Kind) type`: a plane grown one entry at a time.
@@ -70,6 +71,14 @@ pub fn kindOf(comptime P: type) Kind {
     const info = @typeInfo(P);
     if (info == .@"struct" and @hasField(P, "re") and @hasField(P, "im")) return .complex;
     return .real;
+}
+
+/// The entries `plane` holds, either part of a complex one.
+pub fn lengthOf(plane: anytype) usize {
+    return switch (comptime kindOf(@TypeOf(plane))) {
+        .real => plane.len,
+        .complex => plane.re.len,
+    };
 }
 
 /// A plane of `len` entries of `kind`, undefined. The caller owns it and

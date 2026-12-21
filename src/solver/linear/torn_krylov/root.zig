@@ -63,6 +63,7 @@ const std = @import("std");
 const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const core = @import("core");
+const laneIndex = core.lanes.laneIndex;
 const exec = @import("exec");
 const sparse_lu = @import("../sparse_lu/root.zig");
 const apply = @import("../apply.zig");
@@ -119,7 +120,7 @@ pub const Totals = struct {
     pairs: u64 = 0,
 };
 
-/// What `factor` reads, each on the full pattern (`[slot * lane_count + lane]`).
+/// What `factor` reads, each on the full pattern (`[laneIndex(slot, lane, lane_count)]`).
 pub const Values = struct {
     /// The Newton matrix.
     jacobian: []const f64,
@@ -422,7 +423,7 @@ pub fn solve(symbolic: *const Symbolic, numeric: *Numeric, rhs: []f64, gpa: Allo
     for (0..lanes) |lane| {
         var sum: f64 = 0;
         for (0..n) |row| {
-            const at = row * lanes + lane;
+            const at = laneIndex(row, lane, lanes);
             const scaled = (rhs[at] - numeric.image[at]) / numeric.tolerance[at];
             sum += scaled * scaled;
         }
@@ -433,7 +434,7 @@ pub fn solve(symbolic: *const Symbolic, numeric: *Numeric, rhs: []f64, gpa: Allo
         numeric.totals.pairs += steps * per_step + gmres.orthogonalisationPairs(steps, n) + symbolic.pattern.slotCount();
         if (sum <= 1) {
             numeric.outcomes[lane] = .converged;
-            for (0..n) |row| rhs[row * lanes + lane] = numeric.solution[row * lanes + lane];
+            for (0..n) |row| rhs[laneIndex(row, lane, lanes)] = numeric.solution[laneIndex(row, lane, lanes)];
             continue;
         }
         numeric.outcomes[lane] = if (numeric.refused[lane]) .refused else .exhausted;
@@ -465,7 +466,7 @@ fn precondition(symbolic: *const Symbolic, numeric: *Numeric, z: []f64, pool: *e
                 @memcpy(numeric.mesh_rhs[local * lanes ..][0..lanes], z[unknown * lanes ..][0..lanes]);
             }
             for (tearing.bridge_slots, tearing.bridge_rows, tearing.bridge_columns) |slot, row, column| {
-                for (0..lanes) |lane| numeric.mesh_rhs[row * lanes + lane] -= numeric.matrix[slot * lanes + lane] * numeric.cell_rhs[column * lanes + lane];
+                for (0..lanes) |lane| numeric.mesh_rhs[laneIndex(row, lane, lanes)] -= numeric.matrix[laneIndex(slot, lane, lanes)] * numeric.cell_rhs[laneIndex(column, lane, lanes)];
             }
             mesh.solve(&symbolic.mesh.?, numeric.mesh_rhs, pool, width);
             for (tearing.mesh.unknowns, 0..) |unknown, local| {
@@ -490,7 +491,7 @@ fn fallbackFactor(symbolic: *const Symbolic, numeric: *Numeric, gpa: Allocator, 
         fallback.values = values;
         fallback.rhs = rhs;
     }
-    for (fallback.values, 0..) |*value, slot| value.* = numeric.matrix[slot * lanes + lane];
+    for (fallback.values, 0..) |*value, slot| value.* = numeric.matrix[laneIndex(slot, lane, lanes)];
     const pairs = try sparse_lu.factor(symbolic.full, &fallback.numeric.?, fallback.values, .of(numeric.accuracy), gpa, pool, .w1);
     fallback.epoch = numeric.epoch;
     numeric.singular[lane] = fallback.numeric.?.singular[0];
@@ -505,10 +506,10 @@ fn fallbackSolve(symbolic: *const Symbolic, numeric: *Numeric, rhs: []f64, gpa: 
     var pairs: u64 = 0;
     if (numeric.fallbacks[lane].epoch != numeric.epoch) pairs += try fallbackFactor(symbolic, numeric, gpa, pool, lane);
     const fallback = &numeric.fallbacks[lane];
-    for (fallback.rhs, 0..) |*value, row| value.* = rhs[row * lanes + lane];
+    for (fallback.rhs, 0..) |*value, row| value.* = rhs[laneIndex(row, lane, lanes)];
     sparse_lu.solve(&fallback.numeric.?, fallback.rhs, pool, .w1);
     const singular = numeric.singular[lane];
-    for (fallback.rhs, 0..) |value, row| rhs[row * lanes + lane] = if (singular) std.math.nan(f64) else value;
+    for (fallback.rhs, 0..) |value, row| rhs[laneIndex(row, lane, lanes)] = if (singular) std.math.nan(f64) else value;
     assert(fallback.epoch == numeric.epoch);
     return pairs + symbolic.full.counts.nonzeros;
 }

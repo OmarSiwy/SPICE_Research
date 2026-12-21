@@ -55,6 +55,7 @@ const std = @import("std");
 const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const core = @import("core");
+const take = core.take;
 const laneIndex = core.lanes.laneIndex;
 const probe = @import("probe");
 const exec = @import("exec");
@@ -433,13 +434,6 @@ comptime {
 
 // ---- private ----
 
-/// Takes the first `len` values of `rest`.
-fn take(rest: *[]f64, len: usize) []f64 {
-    assert(rest.len >= len);
-    const taken = rest.*[0..len];
-    rest.* = rest.*[len..];
-    return taken;
-}
 
 /// The pattern of the contributions of `first` and `second` together, and
 /// the slot of each (`first`'s, then `second`'s), `none` for ground, the

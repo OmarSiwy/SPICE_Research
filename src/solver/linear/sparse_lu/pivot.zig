@@ -35,6 +35,7 @@ const core = @import("core");
 const laneIndex = core.lanes.laneIndex;
 const symbolic_step = @import("symbolic.zig");
 const element = @import("element.zig");
+const lengthOf = element.lengthOf;
 const Symbolic = symbolic_step.Symbolic;
 
 /// The two pivot thresholds of the accuracy set (`pivrel`, `pivtol`): a
@@ -290,16 +291,6 @@ pub fn factor(gpa: Allocator, ordered: *const Symbolic, values: anytype, lane: u
         .deviations = deviations,
         .condition = largest_pivot / smallest_pivot,
         .growth = largest_factor / largest_input,
-    };
-}
-
-// ---- private ----
-
-/// The entries a plane holds, either part of a complex one.
-fn lengthOf(plane: anytype) usize {
-    return switch (comptime element.kindOf(@TypeOf(plane))) {
-        .real => plane.len,
-        .complex => plane.re.len,
     };
 }
 

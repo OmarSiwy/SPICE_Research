@@ -51,6 +51,7 @@ const std = @import("std");
 const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const core = @import("core");
+const take = core.take;
 const probe = @import("probe");
 const exec = @import("exec");
 const solver = @import("solver");
@@ -705,10 +706,3 @@ fn stepMax(row: Params) f64 {
     return if (row.step_max > 0) row.step_max else @min(row.print_step, row.end / 50);
 }
 
-/// Takes the first `len` values of `rest`.
-fn take(rest: *[]f64, len: usize) []f64 {
-    assert(rest.len >= len);
-    const taken = rest.*[0..len];
-    rest.* = rest.*[len..];
-    return taken;
-}

@@ -13,6 +13,7 @@
 //! - `pub fn order(gpa: Allocator, column_starts: []const u32, rows: []const u32, elimination: []u32) Allocator.Error!void`
 
 const std = @import("std");
+const take = @import("core").take;
 const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 
@@ -90,13 +91,6 @@ pub fn order(gpa: Allocator, column_starts: []const u32, rows: []const u32, elim
 
 // ---- private ----
 
-/// Takes the first `len` words of `rest`.
-fn take(rest: *[]u32, len: usize) []u32 {
-    assert(rest.len >= len);
-    const taken = rest.*[0..len];
-    rest.* = rest.*[len..];
-    return taken;
-}
 
 /// One run of the ordering in a slab `room` times the first size. Returns
 /// false, with `elimination` partly written, when the quotient graph

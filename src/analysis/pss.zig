@@ -39,6 +39,7 @@ const std = @import("std");
 const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const core = @import("core");
+const take = core.take;
 const probe = @import("probe");
 const exec = @import("exec");
 const solver = @import("solver");
@@ -424,9 +425,3 @@ fn within(context: anytype, starts: []const f64, delta: []const f64, lane: usize
     return true;
 }
 
-fn take(rest: *[]f64, len: usize) []f64 {
-    assert(rest.len >= len);
-    const taken = rest.*[0..len];
-    rest.* = rest.*[len..];
-    return taken;
-}

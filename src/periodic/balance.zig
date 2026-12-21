@@ -37,6 +37,7 @@ const std = @import("std");
 const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const core = @import("core");
+const take = core.take;
 const solver = @import("solver");
 const probe = @import("probe");
 const assembly = @import("assembly");
@@ -340,12 +341,6 @@ pub fn Balance(comptime T: type) type {
 
 // ---- private ----
 
-fn take(rest: *[]f64, len: usize) []f64 {
-    assert(rest.len >= len);
-    const taken = rest.*[0..len];
-    rest.* = rest.*[len..];
-    return taken;
-}
 
 fn norm(values: []const f64) f64 {
     var sum: f64 = 0;

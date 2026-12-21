@@ -36,6 +36,7 @@ const std = @import("std");
 const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const core = @import("core");
+const take = core.take;
 const solver = @import("solver");
 const probe = @import("probe");
 const assembly = @import("assembly");
@@ -354,13 +355,4 @@ pub fn Flow(comptime T: type) type {
             }
         }
     };
-}
-
-// ---- private ----
-
-fn take(rest: *[]f64, len: usize) []f64 {
-    assert(rest.len >= len);
-    const taken = rest.*[0..len];
-    rest.* = rest.*[len..];
-    return taken;
 }

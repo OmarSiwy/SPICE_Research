@@ -8,7 +8,7 @@
 //! Contents:
 //! - namespaces: `lanes`, `pattern`, `precision`, `requirements`, `circuit`, `accuracy`, `classes`
 //! - handles (`handles.zig`): `Handle`, `index_max`, `UnknownId`, `SlotId`, `CellId`, `QueryId`
-//! - tables (`tables.zig`): `Table`
+//! - tables (`tables.zig`): `Table`, `take`
 //! - options (`accuracy.zig`): `Accuracy`
 //! - classes (`levers.zig`): `LeverClass`
 //! - queries (`queries.zig`): `Query`, `Dependency`
@@ -47,6 +47,7 @@ pub const CellId = handles.CellId;
 pub const QueryId = handles.QueryId;
 
 pub const Table = tables.Table;
+pub const take = tables.take;
 pub const Accuracy = accuracy.Accuracy;
 pub const LeverClass = levers.LeverClass;
 pub const Query = queries.Query;

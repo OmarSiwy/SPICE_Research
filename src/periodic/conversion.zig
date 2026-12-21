@@ -30,6 +30,8 @@ const std = @import("std");
 const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const core = @import("core");
+const laneIndex = core.lanes.laneIndex;
+const take = core.take;
 const solver = @import("solver");
 const probe = @import("probe");
 const small_signal = @import("small_signal");
@@ -260,14 +262,8 @@ pub fn Conversion(comptime T: type) type {
 
 // ---- private ----
 
-fn take(rest: *[]f64, len: usize) []f64 {
-    assert(rest.len >= len);
-    const taken = rest.*[0..len];
-    rest.* = rest.*[len..];
-    return taken;
-}
 
-/// `y = A^T x` per lane, `A` the pattern with `values[slot * lanes + lane]`:
+/// `y = A^T x` per lane, `A` the pattern with `values[laneIndex(slot, lane, lanes)]`:
 /// each column's dot product with `x`.
 fn transposed(pattern: Pattern, values: []const f64, x: []const f64, y: []f64, lanes: u32) void {
     @memset(y, 0);
@@ -283,7 +279,7 @@ fn transposedAdd(pattern: Pattern, values: []const f64, x: []const f64, y: []f64
     for (0..n) |column| {
         for (pattern.column_starts[column]..pattern.column_starts[column + 1]) |slot| {
             const row = pattern.row_of[slot].index();
-            for (0..lanes) |lane| y[column * lanes + lane] += values[slot * lanes + lane] * x[row * lanes + lane];
+            for (0..lanes) |lane| y[laneIndex(column, lane, lanes)] += values[laneIndex(slot, lane, lanes)] * x[laneIndex(row, lane, lanes)];
         }
     }
 }

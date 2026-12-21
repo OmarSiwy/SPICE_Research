@@ -116,7 +116,7 @@ pub fn Factor(comptime T: type) type {
         }
 
         /// Factors the mesh block of every lane from `step`, the step-size
-        /// plane on the full pattern (`step[slot * lane_count + lane]`):
+        /// plane on the full pattern (`step[laneIndex(slot, lane, lane_count)]`):
         /// rows scaled, rounded to `T`, replayed on `symbolic`'s order, each
         /// lane admitted or not. One factor when every lane's values are
         /// equal bit for bit. Returns the multiply-add pairs done.
@@ -129,7 +129,7 @@ pub fn Factor(comptime T: type) type {
             factor.shared = lanes > 1 and equal: {
                 for (block.slots) |slot| {
                     const first: u64 = @bitCast(step[slot * lanes]);
-                    for (1..lanes) |lane| if (@as(u64, @bitCast(step[slot * lanes + lane])) != first) break :equal false;
+                    for (1..lanes) |lane| if (@as(u64, @bitCast(step[laneIndex(slot, lane, lanes)])) != first) break :equal false;
                 }
                 break :equal true;
             };
@@ -139,15 +139,15 @@ pub fn Factor(comptime T: type) type {
             for (0..symbolic.n) |column| for (pattern.column_starts[column]..pattern.column_starts[column + 1]) |slot| {
                 const row = pattern.row_of[slot].index();
                 for (0..lanes) |lane| {
-                    const scale = &factor.row_scale[row * lanes + lane];
-                    scale.* = @max(scale.*, @abs(step[block.slots[slot] * lanes + lane]));
+                    const scale = &factor.row_scale[laneIndex(row, lane, lanes)];
+                    scale.* = @max(scale.*, @abs(step[laneIndex(block.slots[slot], lane, lanes)]));
                 }
             };
             for (factor.row_scale) |*scale| scale.* = if (scale.* > 0) 1 / scale.* else 1;
             for (0..symbolic.n) |column| for (pattern.column_starts[column]..pattern.column_starts[column + 1]) |slot| {
                 const row = pattern.row_of[slot].index();
                 for (0..factored) |lane| {
-                    const value = step[block.slots[slot] * lanes + lane] * factor.row_scale[row * lanes + lane];
+                    const value = step[laneIndex(block.slots[slot], lane, lanes)] * factor.row_scale[laneIndex(row, lane, lanes)];
                     factor.values[slot * factored + lane] = @floatCast(value);
                 }
             };

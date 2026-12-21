@@ -37,6 +37,7 @@ const std = @import("std");
 const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const core = @import("core");
+const take = core.take;
 const minimum_degree = @import("../minimum_degree.zig");
 const bisection = @import("bisect.zig");
 const Graph = bisection.Graph;
@@ -324,15 +325,6 @@ pub fn order(gpa: Allocator, column_starts: []const u32, rows: []const u32, elim
     for (state.side) |side| assert(side == outside);
 }
 
-// ---- private ----
-
-/// Takes the first `len` words of `rest`.
-fn take(rest: *[]u32, len: usize) []u32 {
-    assert(rest.len >= len);
-    const taken = rest.*[0..len];
-    rest.* = rest.*[len..];
-    return taken;
-}
 // ---- tests ----
 
 const testing = std.testing;

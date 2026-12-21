@@ -35,6 +35,7 @@ const std = @import("std");
 const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const core = @import("core");
+const take = core.take;
 const exec = @import("exec");
 const groups = @import("../groups.zig");
 const laneIndex = core.lanes.laneIndex;
@@ -284,13 +285,6 @@ pub fn orthogonalisationPairs(steps: u64, n: u64) u64 {
 
 // ---- private ----
 
-/// The next `count` entries of `rest`.
-fn take(rest: *[]f64, count: usize) []f64 {
-    assert(rest.len >= count);
-    const head = rest.*[0..count];
-    rest.* = rest.*[count..];
-    return head;
-}
 
 /// The rotations of lane `lane` applied to column `j`, a new one zeroing
 /// the entry below the diagonal, the rotated right-hand side and estimate
@@ -303,28 +297,28 @@ fn rotate(space: *Space, j: u16, lane: usize) void {
     assert(space.steps[lane] == j);
     const h = space.hessenberg;
     for (0..column) |i| {
-        const c = space.cosines[i * lanes + lane];
-        const s = space.sines[i * lanes + lane];
-        const upper = h[(i * m + column) * lanes + lane];
-        const lower = h[((i + 1) * m + column) * lanes + lane];
-        h[(i * m + column) * lanes + lane] = c * upper + s * lower;
-        h[((i + 1) * m + column) * lanes + lane] = -s * upper + c * lower;
+        const c = space.cosines[laneIndex(i, lane, lanes)];
+        const s = space.sines[laneIndex(i, lane, lanes)];
+        const upper = h[laneIndex(i * m + column, lane, lanes)];
+        const lower = h[laneIndex((i + 1) * m + column, lane, lanes)];
+        h[laneIndex(i * m + column, lane, lanes)] = c * upper + s * lower;
+        h[laneIndex((i + 1) * m + column, lane, lanes)] = -s * upper + c * lower;
     }
-    const diagonal = h[(column * m + column) * lanes + lane];
-    const below = h[((column + 1) * m + column) * lanes + lane];
+    const diagonal = h[laneIndex(column * m + column, lane, lanes)];
+    const below = h[laneIndex((column + 1) * m + column, lane, lanes)];
     const broke = below == 0;
     // c and s with [c s; -s c] [diagonal; below] = [r; 0], by `hypot` so the squares cannot under- or overflow.
     const r = std.math.hypot(diagonal, below);
     const c: f64 = if (below == 0) 1 else if (diagonal == 0) 0 else diagonal / r;
     const s: f64 = if (below == 0) 0 else if (diagonal == 0) std.math.sign(below) else below / r;
-    space.cosines[column * lanes + lane] = c;
-    space.sines[column * lanes + lane] = s;
-    h[(column * m + column) * lanes + lane] = c * diagonal + s * below;
-    h[((column + 1) * m + column) * lanes + lane] = 0;
-    const g = space.rotated[column * lanes + lane];
-    space.rotated[column * lanes + lane] = c * g;
-    space.rotated[(column + 1) * lanes + lane] = -s * g;
-    const estimate = @abs(space.rotated[(column + 1) * lanes + lane]);
+    space.cosines[laneIndex(column, lane, lanes)] = c;
+    space.sines[laneIndex(column, lane, lanes)] = s;
+    h[laneIndex(column * m + column, lane, lanes)] = c * diagonal + s * below;
+    h[laneIndex((column + 1) * m + column, lane, lanes)] = 0;
+    const g = space.rotated[laneIndex(column, lane, lanes)];
+    space.rotated[laneIndex(column, lane, lanes)] = c * g;
+    space.rotated[laneIndex(column + 1, lane, lanes)] = -s * g;
+    const estimate = @abs(space.rotated[laneIndex(column + 1, lane, lanes)]);
     space.estimate[lane] = estimate;
     space.steps[lane] = j + 1;
     const reached = estimate <= 1;
@@ -341,15 +335,15 @@ fn solveTriangle(space: *Space, lane: usize) void {
     assert(k <= m);
     const h = space.hessenberg;
     var largest: f64 = 0;
-    for (0..k) |i| largest = @max(largest, @abs(h[(i * m + i) * lanes + lane]));
+    for (0..k) |i| largest = @max(largest, @abs(h[laneIndex(i * m + i, lane, lanes)]));
     const floor = std.math.floatEps(f64) * largest;
     var row = k;
     while (row > 0) {
         row -= 1;
-        var sum = space.rotated[row * lanes + lane];
-        for (row + 1..k) |column| sum -= h[(row * m + column) * lanes + lane] * space.coefficients[column * lanes + lane];
-        const pivot = h[(row * m + row) * lanes + lane];
-        space.coefficients[row * lanes + lane] = if (@abs(pivot) <= floor) 0 else sum / pivot;
+        var sum = space.rotated[laneIndex(row, lane, lanes)];
+        for (row + 1..k) |column| sum -= h[laneIndex(row * m + column, lane, lanes)] * space.coefficients[laneIndex(column, lane, lanes)];
+        const pivot = h[laneIndex(row * m + row, lane, lanes)];
+        space.coefficients[laneIndex(row, lane, lanes)] = if (@abs(pivot) <= floor) 0 else sum / pivot;
     }
 }
 
