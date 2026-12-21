@@ -136,14 +136,15 @@ governs.
   its transient fixture is a deck of `tests/fixtures/ngspice_transient.py`.
 - Build time (2 cores, the default models; docs/DECISIONS.md ML5): `zig build`
   cold 374 s (VerA's compiler 290 s of it, the four model objects about
-  60 s, both once per cache); `zig build test` warm 3 s, about 40 s after
-  a core edit (median of three, research/bottlenecks Q8), none of it a
-  model: the suites under `tests/` are one test binary per probe setting
+  60 s, both once per cache); `zig build test` warm 2 to 7 s, 29 to 44 s after
+  a core edit (medians 33 and 41 s of seven runs each, the second review,
+  docs/REVIEW.md R28), none of it a model: the suites under `tests/` are one test binary per probe setting
   and each module's own unit tests one binary per module, because Zig
   collects `test` blocks only from a compilation's root module; the two
   checks a Debug build takes seconds to run are in `zig build test-slow`.
   `-Dtest-filter=<text>` (repeatable) runs the matching tests only.
   `test -Doptimize=ReleaseFast` cold about 17 min. `zig build check` is
   the edit loop; `zig build check --watch -fincremental` re-checks a
-  small edit in about a second here. A second worktree can point `ZIG_LOCAL_CACHE_DIR` at
+  small edit in 0.6 s here, after a first build of about 5 minutes that
+  can meet the memory limit beside another build: run it alone. A second worktree can point `ZIG_LOCAL_CACHE_DIR` at
   this one's cache to skip VerA's compile; nothing else is shared.

@@ -1485,3 +1485,43 @@ Kill lines (round 2, B4): lanes leaving the shared factor 0% (line: 10%);
 on `tests/shared_factor.zig`'s chain the level-1 variance is 0.21 of level
 0's (line: a quarter), with B4 within its error of plain Monte Carlo on
 16,000 independent points.
+
+## 22. The second review: base against head, alternated
+
+The base (`5bd1812`) and the second review's head built as two bench
+binaries and run alternately, three pairs base first and three head
+first, on 2 vCPUs at load 0.8 to 1.2 (`zig-out/bin/circuit-core-bench`,
+no arguments). A wall is the median of the six runs' medians; a spread
+is the slowest of the six less the fastest, over the median. Eight more
+alternated pairs on the four cases that moved most gave 1.009
+(`postlayout_thick_dc`, `postlayout_thin_dc`), 1.012 (`prelayout_sweep`)
+and 1.020 (`tran_prelayout_bsim4_sweep`, 80% BSIM4 evaluation in the
+unchanged model library). docs/REVIEW.md, second review.
+
+| Case | Base ms | Spread | Head ms | Spread | Head / base |
+|---|---|---|---|---|---|
+| `ac_sweep` | 8.670 | 58.6% | 9.396 | 26.9% | 1.084 |
+| `cold_op_deep_chain` | 3.173 | 5.7% | 3.208 | 12.9% | 1.011 |
+| `dc_sweep` | 0.247 | 8.9% | 0.244 | 8.3% | 0.986 |
+| `ensemble_op` | 6.643 | 24.8% | 6.810 | 18.7% | 1.025 |
+| `harmonic_balance` | 3.347 | 1.4% | 3.341 | 7.7% | 0.998 |
+| `mixed_signal_counter` | 14.336 | 1.4% | 14.331 | 2.7% | 1.000 |
+| `noise_one_instant` | 0.072 | 6.9% | 0.075 | 8.2% | 1.030 |
+| `periodic_steady_state` | 13.825 | 4.0% | 13.742 | 15.6% | 0.994 |
+| `postlayout_bsim4_dc` | 21.890 | 5.3% | 21.568 | 7.7% | 0.985 |
+| `postlayout_bsim4_mesh_dc` | 618.251 | 3.3% | 630.114 | 4.3% | 1.019 |
+| `postlayout_thick_dc` | 664.594 | 4.4% | 685.194 | 15.2% | 1.031 |
+| `postlayout_thin_dc` | 48.196 | 12.8% | 51.641 | 14.9% | 1.071 |
+| `prelayout_bsim4_large` | 190.072 | 5.7% | 190.590 | 7.9% | 1.003 |
+| `prelayout_bsim4_small` | 1.675 | 2.1% | 1.680 | 9.0% | 1.003 |
+| `prelayout_bsim4_sweep` | 67.464 | 4.1% | 67.775 | 13.1% | 1.005 |
+| `prelayout_single_large` | 10.928 | 6.6% | 11.034 | 23.7% | 1.010 |
+| `prelayout_single_small` | 0.036 | 8.2% | 0.035 | 7.2% | 0.981 |
+| `prelayout_sweep` | 0.254 | 5.3% | 0.263 | 8.0% | 1.034 |
+| `tran_postlayout_bsim4` | 154.084 | 9.0% | 153.012 | 15.8% | 0.993 |
+| `tran_postlayout_thin` | 1095.807 | 9.7% | 1091.374 | 6.2% | 0.996 |
+| `tran_prelayout_bsim4_single` | 706.140 | 10.6% | 721.413 | 13.5% | 1.022 |
+| `tran_prelayout_bsim4_sweep` | 449.291 | 12.2% | 463.017 | 6.9% | 1.031 |
+| `tran_prelayout_single` | 105.097 | 1.7% | 105.175 | 8.1% | 1.001 |
+| `tran_prelayout_sweep` | 310.581 | 8.1% | 311.509 | 3.7% | 1.003 |
+| `two_time_scales` | 37.438 | 63.3% | 37.480 | 2.8% | 1.001 |

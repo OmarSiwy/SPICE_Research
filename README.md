@@ -22,5 +22,6 @@ python3 -m ziglang build bench    # run every known case; -Dcase=<name> runs one
 `-Dprobe` compiles the region ledger in; without it every probe call site
 compiles to nothing.
 
-Licensed under Apache-2.0. Gompute, the one dependency, is MIT and pinned by
-commit and content hash in `build.zig.zon`.
+Licensed under Apache-2.0. The two dependencies are pinned by commit and
+content hash in `build.zig.zon`: Gompute (MIT), the GPU layer, and VerA
+(Apache-2.0), which compiles the production models in `models/`.

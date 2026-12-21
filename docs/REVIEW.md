@@ -97,7 +97,7 @@ docs name), then each hit read by hand. Out of bounds as before, plus
 device interface was not changed. Rules cited as in the first review,
 plus **se** the `spice-engine` skill.
 
-Counts: 8 must fix (8 fixed), 12 should fix (5 fixed, 7 left, one of them on purpose), 8 notes.
+Counts: 9 must fix (9 fixed), 13 should fix (5 fixed, 8 left, one of them on purpose), 8 notes.
 
 ### Must fix
 
@@ -111,6 +111,7 @@ Counts: 8 must fix (8 fixed), 12 should fix (5 fixed, 7 left, one of them on pur
 | R6 | `src/analysis/tran.zig:610` (`residualAt`) | ARCHITECTURE 3 and DECISIONS V4 (nothing between the first and last region outside one but the probe's clock reads) | the dense output, the sources at its times, `C`'s pull, `C x'` and the charges of a crossing check or an audit sample ran in no region | charged to the stage that reads them (`events` or `step_control`) and to `assemble` | fixed 8b4bc22 |
 | R7 | `docs/ARCHITECTURE.md` sections 2, 10, 11, 12 | the brief, item 1 (the architecture describes the code) | `registry`'s imports and `bench_cards` missing; seams "five models", "thirteen rows"; no row for the linear solver, the element, the integrator, the steady solver or the registered items' choices; a test row naming the removed `refusal`; section 12 said no card had run a kernel and six registered items were gaps | rewritten to the code | fixed 0966568 |
 | R8 | `docs/REPORT.md` | the brief, item 5 | the report was the first review's: one transient case, no card, thirteen gaps | rewritten for the owner as the tree stands | fixed with this table |
+| R30 | `tests/devices.zig:187` (`randomInputs`) | AM (a gate passes by exit code; a wrong number with no crash); test-plan | `zig build test -Doptimize=ReleaseFast` failed at the base: the finite-difference test left a stateful model's committed-bit inputs undefined, 0xAA bytes in Debug and a NaN in ReleaseFast, since the toggle and the NAND landed | each bit drawn as 0 or 1; red under ReleaseFast at the base and before the fix, green after | fixed 6a74b79 |
 
 ### Should fix
 
@@ -128,6 +129,7 @@ Counts: 8 must fix (8 fixed), 12 should fix (5 fixed, 7 left, one of them on pur
 | R18 | `src/plan/plan.zig` and others: `bisect.weightsOf`, `watch.sideOf`, `stage.columnsNeeded`, `host.passTime`, `levels.costPerSample`, `noise_sources.temperature_kelvin` | api ("pub when another module calls it today") | `pub` with callers in their own file only | none | left: no behaviour; dropping `pub` is a sweep for the next pass |
 | R19 | `src/vera/card.zig:42` (`set`), `:72` (`instance`) | dod (fixed tables: `StaticStringMap`); cost | each call compares the name with every parameter of the model, unrolled (about 900 for BSIM4) | none | left: once per card value, cold; a comptime map changes the library's generated code and its compile time, not measured here |
 | R20 | `src/solver/linear/dense_eigen.zig:137` (`factor`, `solve`) | clean | a third dense elimination, LINPACK's `dgefa`/`dgesl` | none | left on purpose: it factors once and solves many (inverse iteration) with a relative pivot floor; `solveDense` is the one-shot form |
+| R29 | `src/registry/technique.zig:22` | the first review's brief, item 4 (contract rows from presence to signature where the spine fixes the signature) | the technique contract names `unknowns`, `stampLinear` and `assemble`; the analyses also call `stampCompanion`, `assembleTransient`, `stampSources`, `capacitance`, `deviceCharges` and `charges` on it, so a second technique missing one fails inside an analysis instead of at the registry naming its file | none | left: one technique exists; the rows are one entry each in `required` with their signatures, the work for whoever adds the second |
 
 ### Notes
 
@@ -155,4 +157,5 @@ on the four that moved most (`postlayout_thin_dc`, `postlayout_thick_dc`,
 `prelayout_sweep`, `tran_prelayout_bsim4_sweep`) gave ratios 1.009 to
 1.020 against spreads of 8% to 15%, and the largest of them is 80% BSIM4
 evaluation in the model library, which no change touched. The full table
-is docs/REPORT.md section 7.
+is docs/BENCH.md section 22; the head's every case with its weakest region is
+docs/REPORT.md section 6.
