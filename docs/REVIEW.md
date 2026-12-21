@@ -159,3 +159,10 @@ on the four that moved most (`postlayout_thin_dc`, `postlayout_thick_dc`,
 evaluation in the model library, which no change touched. The full table
 is docs/BENCH.md section 22; the head's every case with its weakest region is
 docs/REPORT.md section 6.
+
+Gates at hand-back, by exit code, from the working tree and from a fresh
+clone of `6c58e66` with its own cold cache (seconds in the clone, `-j1`):
+`zig build` 469, `zig build test` 37, `test -Dprobe=true` 24,
+`test -Doptimize=ReleaseFast` 539, `test-slow` 21, `bench -Dprobe` 34,
+`test-release -Drelease` 93, `tools/check_style.py` 0; every one exits 0,
+and no test prints on a passing run (every log but the bench's is empty).
