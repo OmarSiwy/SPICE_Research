@@ -1,0 +1,133 @@
+# Is the core faster than ngspice? Measured on this machine
+
+**No single factor holds.** On the same circuits, BSIM4 cards, tolerances and analyses, with the answers agreeing, the core ranges from 10x slower (a 1,024-point DC sweep) to 10x faster (the cold operating point of a 10,000-transistor chain). In transient time stepping, the bulk of real work, it runs at 0.52 to 0.92 of ngspice's speed on one worker and 0.52 to 1.14 on two. Whole transients reach 1.4 to 1.7x at 2,000 to 10,000 transistors, mostly because ngspice's own operating point is slow there.
+
+**Setup.** ngspice side:
+
+- ngspice 45.2 from round 4 (KLU, no OpenMP) and its C BSIM4 (LEVEL=54).
+- `.options klu` (this build defaults to Sparse 1.3); every other option at its default: reltol 1e-3, abstol 1e-12, vntol 1e-6, chgtol 1e-14, trtol 7, trapezoid, bypass off.
+
+Core side:
+
+- The core at `bedcaed`, built `-Drelease`.
+- VerA's `bsim4va` on the bench's cards, with `core.Accuracy` at the same defaults.
+- The planner priced on the bench's machine file.
+
+Method:
+
+- One description per case (`compare.py`) writes both inputs. Every transistor is round 4's inverter cell.
+- Seven fresh processes per simulator, interleaved.
+- Each program's own clock: ngspice's "Total analysis time" (setup, temperature, analysis) against the core's circuit build plus `run.run` (plan, symbolic, solve). No parsing on either side.
+
+Machine: Xeon at 2.30 GHz, 2 vCPUs shown as two cores. Earlier rounds measured them as one shared core; here a second worker gained at most 1.77x. Load average 0.1 to 1.3, the benchmark itself.
+
+## 1. The table
+
+Ratio = ngspice time / core time (above 1: the core is faster). Medians in ms; every run is in `logs/<case>.json`, ranges in `logs/tables.md`.
+
+| Case | Transistors; unknowns | ngspice | core 1w | core 2w | Ratio 1w; 2w | Answers; counts | Rests on |
+|---|---|---|---|---|---|---|---|
+| `op_chain_100` | 100; 54 | 2.02 | 2.21 | 2.12 | 0.92; 0.95 | 7.9e-15 V; iterations 30 vs 2 | P4 pass + 2 Newton: 9 evaluations a transistor vs 31 |
+| `op_chain_1k` | 1,000; 504 | 63.5 | 20.9 | 20.8 | 3.0; 3.0 | 4.4e-16 V; 101 (gmin) vs 2 | 9 vs 102 |
+| `op_chain_10k` | 10,000; 5,004 | 2,423 | 250 | 232 | 9.7; 10.5 | 4.4e-16 V; 412 (gmin) vs 2 | 9 vs 413 |
+| `tran_chain_100` | 100; 54 | 40.2 | 75.1 | 74.9 | 0.54; 0.54 | 1.9e-11 V; same 232 points, 0 rejected, 589 iterations | 822 vs 589 evaluations a transistor; 864 vs 577 ns each |
+| `tran_chain_1k` | 1,000; 504 | 520 | 773 | 742 | 0.67; 0.70 | same | as above; ngspice's OP 12% of its run |
+| `tran_chain_10k` | 10,000; 5,004 | 7,638 | 9,658 | 5,470 | 0.79; 1.40 | same | ngspice's OP 33%; second worker 1.77x |
+| `tran_post_200` | 200 + 990 RC; 1,094 | 121 | 151 | 157 | 0.80; 0.77 | 7.8e-12 V; same 232 / 0 / 476 | 709 vs 476 evaluations |
+| `tran_post_2k` | 2,000 + 9,990 RC; 10,994 | 2,308 | 1,657 | 1,344 | 1.39; 1.72 | same | ngspice's OP 35%; core's non-device work half of ngspice's |
+| `dc_sweep_64` | 100; 54 | 14.6 | 68.7 | 61.3 | 0.21; 0.24 | 1.5e-4 V; differ by design | ngspice warm, 3.5 evaluations a transistor a point; core cold lanes, 9.0 |
+| `dc_sweep_1024` | 100; 54 | 134 | 1,386 | 856 | 0.10; 0.16 | 3.7e-4 V; differ by design | 2.1 vs 9.1 |
+| `ac_cs_1001` | 1; 5 | 0.88 | 0.40 | 0.55 | 2.2; 1.6 | 5.6e-12 relative | fixed costs |
+| `ac_amp_100` | 100 + 100 R; 104 | 17.9 | 24.5 | 15.4 | 0.73; 1.17 | 4.5e-8 relative | complex factors 12.9 ms vs KLU's 4.5 |
+| `op_mesh_1k` | 1,152 + 4,416 R; 3,940 | 183 | 681 | 662 | 0.27; 0.28 | 2.3e-13 V; 26 vs 50 iterations | iterations; 11.5 ms a factor vs KLU's 4.3 |
+
+Tolerances, all met:
+
+- **Operating points:** within ngspice's acceptance on every node (reltol |v| + vntol; the worst is 8e-8 of it).
+- **Waveforms and sweeps:** within 1.2 mV.
+- **AC:** within 1e-3 relative.
+- **Transient steps:** each transient takes ngspice's accepted points, rejections and iterations exactly.
+- **Workers:** one and two workers are bitwise equal.
+
+The sweeps' 0.15 to 0.37 mV lie at the switching threshold, where 50 stages of gain magnify Newton's stopping point. Operating points and sweeps iterate differently by design (P4's start; cold lanes against warm continuation), so those ratios compare native methods; section 4 has like-for-like rows.
+
+## 2. Where the core wins, and why
+
+- **Cold operating points of chains.** The planner picks P4: one stage-order pass and 2 Newton iterations, 9 evaluations a transistor. ngspice's `CKTop` takes 31, then 102 and 413 under dynamic gmin stepping after a singular first factor. The algorithm is the win. On ngspice's ladder the core runs at 0.28 to 0.89.
+- **Work outside the model.** In `tran_post_2k` the core's time loop spends 441 ms outside device evaluation. ngspice spends 838 ms outside BSIM4: restamping 9,990 R and C every iteration, factoring, truncation and output.
+- **A second worker.** It splits evaluation: `tran_chain_10k` drops from 9.66 to 5.47 s. ngspice has no counterpart.
+- **Lanes do not win.** VerA's BSIM4 takes one point per call (DECISIONS M7, request 44), so sweep lanes run at width 1.
+
+## 3. Where it loses, and why
+
+- **BSIM4 per evaluation.** Core: one probe run per case. ngspice: round 4's instrumented binary, whose `DEVload` timer includes stamps.
+
+  | Mode | ngspice C BSIM4 | Core VerA BSIM4 (`evaluate`) | Same `.va` via ngspice's OSDI |
+  |---|---|---|---|
+  | DC, chains, ladder pinned | 466-512 ns | 951-1,155 ns, plus 150 ns of assembly | 2,217-2,459 ns |
+  | Transient | 577-695 ns | 722-935 ns | aborts |
+
+- **More evaluations a step.** The core evaluates every device once more per accepted step: 822 = 589 + 233 a transistor against ngspice's 589, and 709 against 476 post-layout. ngspice reuses the last iteration's charges. On every chain the core's evaluation alone (0.07, 0.65, 7.7 s) exceeds ngspice's whole time loop (0.04, 0.46, 5.1 s).
+- **Sweeps.** ngspice warm-starts each point (2.1 to 3.5 evaluations a transistor). The core solves each lane cold (9.0 to 9.1, at 1,050 to 1,250 ns). The warm start is request 31.
+- **Meshed operating point.** The core takes 50 Newton iterations to ngspice's 26. Each factor costs 11.5 ms (9.9 M pairs at 1.16 ns) against KLU's 4.3 ms. P4 adds 10 iterations over the pinned ladder (681 vs 483 ms). Pinned nested dissection takes 1,165 ms, N2 764 ms.
+- **AC at 100 transistors.** Complex factor and solve take 12.9 + 4.9 ms against KLU's 4.5 + 2.5 ms. ngspice reloads every device per frequency (8.0 ms) and still wins on one worker.
+
+## 4. Like for like, size, and what is not comparable
+
+| Row | 100 | 1k | 10k |
+|---|---|---|---|
+| OP on ngspice's ladder (`initialiser=continuation`): ratio, iterations | 0.28, 61 | 0.51, 106 | 0.89, 184; mesh 0.38, 40 |
+| Transient time loop alone, OP removed on both sides, ratio 1w; 2w | 0.52; 0.52 | 0.60; 0.63 | 0.54; 0.95; post-layout 0.75; 0.72 (200), 0.92; 1.14 (2k) |
+
+With size:
+
+- Operating points climb from 0.92 to 9.7 with ngspice's iteration count.
+- Chain transients go from 0.54 to 0.79 on one worker and to 1.40 on two, while their time loop alone stays near 0.55 on one worker.
+- Sweeps fall from 0.21 to 0.10 as points grow.
+
+Not comparable:
+
+- **Parsing.** The core reads no netlist; ngspice's parse (2 to 208 ms) is logged, outside every ratio.
+- **Two workers.** No ngspice counterpart.
+- **Evaluation costs.** ngspice's per-evaluation figures include stamps (and charge integration in a transient); the core's `evaluate` excludes stamps.
+- **ngspice through OSDI.** The same `.va` is unusable here:
+  - `op_chain_100` takes 55 ms (27x the C model, 155 iterations) and agrees to 7.9e-15 V.
+  - `op_chain_1k` "completes" with node `o474` at 1.3e39 V.
+  - `tran_chain_100` aborts ("Timestep too small", initial point).
+  - Its binary was built from the instrumented tree.
+- **The development path** (ReleaseFast, model library) matches the release within spread:
+
+  | Case | Development, ms | Release, ms |
+  |---|---|---|
+  | `op_chain_100` | 2.15 | 2.21 |
+  | `op_chain_1k` | 20.6 | 20.9 |
+  | `tran_chain_1k` | 771 | 773 |
+
+## 5. Findings for the core (evidence in the logs; nothing changed)
+
+1. One device evaluation per accepted step beyond Newton's: 28% of a transient's evaluations.
+2. The planner picks P4 on the meshed operating point, where the ladder is 1.4x faster (`op_mesh_1k.json`, `core_1` against `core_1_continuation`).
+3. On the pinned ladder, plain Newton gives up after 2 to 3 iterations on every chain (`gmin plain=2`), where ngspice's converges in 30 at 100 transistors. The likely cause, not verified, is the all-zero start against ngspice's `MODEINITJCT`.
+4. Symbolic analysis takes 69 of the 250 ms of the 10k operating point; KLU's reorder takes 1.1 ms.
+5. VerA's BSIM4 costs 2 to 2.5x the C model per DC evaluation, which bounds every BSIM4 row (request 44).
+
+## 6. Reproduce
+
+From `research/vs-ngspice/`, run `./build.sh` once: it builds three drivers from the core's own graph through a path dependency (no core edit) and the OSDI library, about 6 minutes on a warm cache. Then:
+
+```sh
+python3 -I compare.py op_chain_100 runs=7 +development +osdi
+python3 -I compare.py op_chain_1k runs=7 +development +osdi
+python3 -I compare.py op_chain_10k runs=7
+python3 -I compare.py tran_chain_100 runs=7 +osdi
+python3 -I compare.py tran_chain_1k runs=7 +development
+python3 -I compare.py tran_chain_10k runs=7
+python3 -I compare.py tran_post_200 runs=7
+python3 -I compare.py tran_post_2k runs=7
+python3 -I compare.py dc_sweep_64 runs=7
+python3 -I compare.py dc_sweep_1024 runs=7
+python3 -I compare.py ac_cs_1001 runs=7
+python3 -I compare.py ac_amp_100 runs=7
+python3 -I compare.py op_mesh_1k runs=7 +pin:ordering=nested_dissection +pin:linear=torn_krylov
+python3 -I table.py > logs/tables.md
+```

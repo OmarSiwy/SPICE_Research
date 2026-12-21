@@ -5,7 +5,10 @@ simulators timed on this machine, their answers and counts compared, and one
 JSON record per case out (`logs/<case>.json`).
 
 Usage (from this directory, after `./build.sh`):
-    python3 -I compare.py <case>... [runs=<n>]      # runs: processes per simulator, default 7
+    python3 -I compare.py <case>... [runs=<n>] [+development] [+osdi] [+pin:<plan field>=<value>]...
+    # runs: processes per simulator (default 7); +development: also the development
+    # driver; +osdi: also ngspice loading the same .va through OSDI; +pin: also the
+    # release on one worker with that plan field pinned
     python3 -I compare.py list
 
 Each description is written once, below, and rendered twice: as an ngspice
@@ -515,6 +518,9 @@ def measure(name, runs, extras):
         variants["core_1_continuation"] = ("release", 1, ("initialiser=continuation",))
     if "+development" in extras:
         variants["core_1_development"] = ("development", 1, ())
+    for extra in sorted(extras):
+        if extra.startswith("+pin:"):
+            variants["core_1_" + extra[5:].replace("=", "_")] = ("release", 1, (extra[5:],))
     with tempfile.TemporaryDirectory() as work:
         ng_out = os.path.join(work, "ng.txt")
         deck = description.ngspice_deck(ng_out)
@@ -620,7 +626,7 @@ def main():
     for argument in arguments:
         if argument.startswith("runs="):
             runs = int(argument[5:])
-        elif argument in ("+development", "+osdi"):
+        elif argument in ("+development", "+osdi") or argument.startswith("+pin:"):
             extras.add(argument)
         elif argument in CASES:
             names.append(argument)

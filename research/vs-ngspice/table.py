@@ -89,12 +89,43 @@ def evaluations(records):
               f"{100 * evaluate[2] / max(total, 1):.0f}% |")
 
 
+def per_mode(records):
+    """ngspice's BSIM4 load per instance by mode, the core's evaluate per item
+    (its plan, and on the pinned ladder), and each transient's time loop alone:
+    ngspice's "Transient analysis time" against the core's run less its
+    operating-point row (the probe run's share of the two ledger rows)."""
+    print("| Case | ngspice ns per BSIM4 load, dc; tran | core ns per evaluation, plan; ladder pinned | Time loop: ngspice ms, core 1w; 2w ms, ratio 1w; 2w | Outside the model: ngspice; core 1w ms |")
+    print("|---|---|---|---|---|")
+    for r in records:
+        modes = r["ngspice_bsim4"]
+        ng = "; ".join(f"{modes[m]['ns_per_instance']:,.0f}" if m in modes else "-" for m in ("dc", "tran"))
+        regions = r["profile"]["regions"]
+        core = f"{regions['evaluate'][2] / max(regions['evaluate'][1], 1):,.0f}"
+        if "profile_continuation" in r:
+            pinned = r["profile_continuation"]["regions"]["evaluate"]
+            core += f"; {pinned[2] / max(pinned[1], 1):,.0f}"
+        loop = outside = "-"
+        if r["analysis"][0] == "tran":
+            rows = r["profile"]["ledger_rows"]
+            share = rows[0][1] / (rows[0][1] + rows[1][1])
+            ngspice_loop = r["ngspice"]["tran_s"]["median"]
+            one = r["core_1"]["build_run_s"]["median"] * share
+            two = r["core_2"]["build_run_s"]["median"] * share
+            loop = f"{ngspice_loop * 1e3:,.1f}, {one * 1e3:,.1f}; {two * 1e3:,.1f}, {ngspice_loop / one:.2f}; {ngspice_loop / two:.2f}"
+            evaluate_s = regions["evaluate"][2] * 1e-9 * rows[0][2] / regions["evaluate"][1]
+            outside = f"{(ngspice_loop - modes['tran']['seconds']) * 1e3:,.0f}; {(one - evaluate_s) * 1e3:,.0f}"
+        print(f"| `{r['case']}` | {ng} | {core} | {loop} | {outside} |")
+
+
 def extras(records):
     print("| Case | Row | Time, ms | Against ngspice | Counts |")
     print("|---|---|---|---|---|")
     for r in records:
-        for key, label in (("core_1_continuation", "core, ladder pinned (ngspice's algorithm), 1 worker"),
-                           ("core_1_development", "core, development path (model library), 1 worker")):
+        labels = [("core_1_continuation", "core, ladder pinned (ngspice's algorithm), 1 worker"),
+                  ("core_1_development", "core, development path (model library), 1 worker")]
+        labels += [(k, "core, " + k[len("core_1_"):] + " pinned, 1 worker") for k in r
+                    if k.startswith("core_1_") and k not in ("core_1_continuation", "core_1_development")]
+        for key, label in labels:
             if key in r:
                 print(f"| `{r['case']}` | {label} | {ms(r[key]['build_run_s'])} | {ratio(r, key):.2f} | "
                       f"iterations {r[key]['iterations'][0]} |")
@@ -113,6 +144,8 @@ def main():
     headline(records)
     print()
     evaluations(records)
+    print()
+    per_mode(records)
     print()
     extras(records)
     print()
