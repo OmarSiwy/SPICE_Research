@@ -1,5 +1,6 @@
 //! The device models this core ships: a tag in, what the core knows of the
-//! model out. The five hand-written models of the shared example are
+//! model out. The eight hand-written models (the shared example's five,
+//! the cubic conductance and the two digital primitives) are
 //! namespaces under the contract (`Device`), compiled into every kernel
 //! that runs them; each production model of the build (`build/models.zig`,
 //! named by `production`) is a layout record and the entries of the model
@@ -12,7 +13,7 @@
 //!
 //! Contents:
 //! - `pub const Kind = enum(u16)`: one tag per device model.
-//! - `pub const HandWritten = enum(u16)`: the five hand-written models, with `Kind`'s values.
+//! - `pub const HandWritten = enum(u16)`: the eight hand-written models, with `Kind`'s values.
 //! - `pub fn Device(comptime kind: HandWritten) type`: the namespace of a hand-written model.
 //! - `pub fn handWrittenOf(kind: Kind) ?HandWritten`: the hand-written model `kind` names, or null.
 //! - `pub fn productionOf(kind: Kind) ?u16`: the production model `kind` names, or null.
@@ -34,7 +35,7 @@ const toggle = @import("models/toggle.zig");
 const nand = @import("models/nand.zig");
 
 /// One tag per device model; a circuit batch stores its backing integer.
-/// The five hand-written models come first, by their `name`, then the
+/// The hand-written models come first, by their `name`, then the
 /// production models in name order. Adding a hand-written model is one
 /// file under `models/` and one entry of `hand_written`; a production
 /// model is one `.va` file under the repository's `models/`.
@@ -45,7 +46,7 @@ pub const Kind = kinds: {
     break :kinds @Enum(u16, .exhaustive, &tags, &std.simd.iota(u16, tags.len));
 };
 
-/// The five hand-written models, with the values of their `Kind` tags:
+/// The eight hand-written models, with the values of their `Kind` tags:
 /// what a kernel instantiates per model.
 pub const HandWritten = kinds: {
     var tags: [hand_written.len][]const u8 = undefined;
