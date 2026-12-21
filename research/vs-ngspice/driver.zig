@@ -63,6 +63,36 @@ const Census = struct {
     cards: u16 = 0,
 };
 
+/// One element of a description, its nodes as indices into the node list
+/// (`ground_index` for ground).
+const Element = union(enum) {
+    vdc: struct { plus: u32, minus: u32, volts: f64 },
+    vpulse: struct { plus: u32, minus: u32, values: [7]f64 },
+    resistor: struct { a: u32, b: u32, ohms: f64 },
+    capacitor: struct { a: u32, b: u32, farads: f64 },
+    transistor: struct { card: u16, terminals: [4]u32 },
+};
+
+/// The node index that stands for ground.
+const ground_index = std.math.maxInt(u32);
+
+/// A production card as parsed: its model, its instance count, its geometry and its parameters.
+const CardLine = struct {
+    kind: device.Kind,
+    instances: u32,
+    geometry: []const device.Parameter,
+    parameters: []const device.Parameter,
+};
+
+/// A description parsed: its nodes, cards and elements, the analysis and the watched nodes.
+const Parsed = struct {
+    names: []const []const u8,
+    cards: []const CardLine,
+    elements: []const Element,
+    analysis: Analysis,
+    watched: []const []const u8,
+};
+
 /// One process's measurement.
 const Timed = struct {
     parse_ns: u64,
@@ -183,36 +213,6 @@ fn count(text: []const u8) !Census {
     assert(census.nodes > 0);
     return census;
 }
-
-/// One element of a description, its nodes as indices into the node list
-/// (`ground_index` for ground).
-const Element = union(enum) {
-    vdc: struct { plus: u32, minus: u32, volts: f64 },
-    vpulse: struct { plus: u32, minus: u32, values: [7]f64 },
-    resistor: struct { a: u32, b: u32, ohms: f64 },
-    capacitor: struct { a: u32, b: u32, farads: f64 },
-    transistor: struct { card: u16, terminals: [4]u32 },
-};
-
-/// The node index that stands for ground.
-const ground_index = std.math.maxInt(u32);
-
-/// A production card as parsed: its model, its instance count, its geometry and its parameters.
-const CardLine = struct {
-    kind: device.Kind,
-    instances: u32,
-    geometry: []const device.Parameter,
-    parameters: []const device.Parameter,
-};
-
-/// A description parsed: its nodes, cards and elements, the analysis and the watched nodes.
-const Parsed = struct {
-    names: []const []const u8,
-    cards: []const CardLine,
-    elements: []const Element,
-    analysis: Analysis,
-    watched: []const []const u8,
-};
 
 /// The second pass: every line into plain data, node names resolved to indices.
 fn parse(arena: Allocator, text: []const u8, census: Census) !Parsed {

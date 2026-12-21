@@ -1,6 +1,6 @@
 # Is the core faster than ngspice? Measured on this machine
 
-**No single factor holds.** On the same circuits, BSIM4 cards, tolerances and analyses, with the answers agreeing, the core ranges from 10x slower (a 1,024-point DC sweep) to 10x faster (the cold operating point of a 10,000-transistor chain). In transient time stepping, the bulk of real work, it runs at 0.52 to 0.92 of ngspice's speed on one worker and 0.52 to 1.14 on two. Whole transients reach 1.4 to 1.7x at 2,000 to 10,000 transistors, mostly because ngspice's own operating point is slow there.
+**No single factor holds.** On the same circuits, BSIM4 cards, tolerances and analyses, with the answers agreeing, the core ranges from 10x slower (a 1,024-point DC sweep) to 10x faster (the cold operating point of a 10,000-transistor chain). In transient time stepping, the bulk of real work, it runs at 0.52 to 0.92 of ngspice's speed on one worker and 0.52 to 1.14 on two. Whole transients, operating point included, turn faster only at size: 1.39x on one worker and 1.72x on two for 2,000 transistors with RC wires, and 0.79x and 1.40x for a 10,000-transistor chain, largely because ngspice's own operating point is slow there.
 
 **Setup.** ngspice side:
 

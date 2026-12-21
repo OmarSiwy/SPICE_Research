@@ -39,6 +39,8 @@ pub fn build(b: *std.Build) void {
     b.installArtifact(b.addExecutable(.{ .name = "vs-driver", .root_module = root }));
 }
 
+// ---- private ----
+
 /// The module the core's build made for its test root `name`: the instance
 /// of its graph that `-Doptimize`, `-Drelease` and `-Dprobe` chose.
 fn testRoot(dependency: *std.Build.Dependency, name: []const u8) *std.Build.Module {
