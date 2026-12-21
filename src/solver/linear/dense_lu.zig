@@ -27,6 +27,7 @@
 //! - `pub fn factor(symbolic: Symbolic, numeric: *Numeric, values: []const f64, pivot_tolerance: f64, pool: *exec.Pool, width: exec.Width) void`
 //! - `pub fn solve(numeric: *const Numeric, rhs: []f64, pool: *exec.Pool, width: exec.Width) void`
 //! - `pub fn lu_factor(...)`, `pub fn lu_solve(...)`: the width-1 GPU entries, one thread per lane.
+//! - `pub fn solveDense(order: usize, matrix: []f64, rhs: []f64) error{Singular}!void`: one small row-major system in place.
 //! - `pub fn factorLanes(comptime F: type, ...) @Int(.unsigned, F.width)`, `pub fn solveLanes(comptime F: type, ...) void`: one group of lanes, the bodies `factor`, `solve` and the GPU entries share.
 
 const std = @import("std");
@@ -330,6 +331,44 @@ pub fn solveLanes(comptime F: type, factors: anytype, pivots: anytype, rhs: anyt
     }
 }
 
+/// Solves `matrix x = rhs` in place (`rhs` becomes `x`) by Gaussian
+/// elimination with partial pivoting; `matrix` is row-major and destroyed.
+/// Errors: `Singular` when a column has no non-zero finite pivot or the
+/// solution is not finite, `rhs` then undefined. Cost: `n^3 / 3`
+/// multiply-adds; for one small system that is solved once (a shooting
+/// update, a wave's block), not a lane batch.
+/// Asserts the sizes.
+pub fn solveDense(order: usize, matrix: []f64, rhs: []f64) error{Singular}!void {
+    assert(matrix.len == order * order);
+    assert(rhs.len == order);
+    for (0..order) |k| {
+        var pivot = k;
+        for (k + 1..order) |row| {
+            if (@abs(matrix[row * order + k]) > @abs(matrix[pivot * order + k])) pivot = row;
+        }
+        const value = matrix[pivot * order + k];
+        if (value == 0 or !std.math.isFinite(value)) return error.Singular;
+        if (pivot != k) {
+            for (0..order) |column| std.mem.swap(f64, &matrix[k * order + column], &matrix[pivot * order + column]);
+            std.mem.swap(f64, &rhs[k], &rhs[pivot]);
+        }
+        for (k + 1..order) |row| {
+            const multiplier = matrix[row * order + k] / value;
+            if (multiplier == 0) continue;
+            for (k..order) |column| matrix[row * order + column] -= multiplier * matrix[k * order + column];
+            rhs[row] -= multiplier * rhs[k];
+        }
+    }
+    var k = order;
+    while (k > 0) {
+        k -= 1;
+        var sum = rhs[k];
+        for (k + 1..order) |column| sum -= matrix[k * order + column] * rhs[column];
+        rhs[k] = sum / matrix[k * order + k];
+    }
+    for (rhs) |value| if (!std.math.isFinite(value)) return error.Singular;
+}
+
 // ---- private ----
 
 
@@ -491,4 +530,13 @@ test "the scaled residual of every solve, recomputed from A, is within the backw
 
 fn expectSameBits(expected: f64, actual: f64) !void {
     try testing.expectEqual(@as(u64, @bitCast(expected)), @as(u64, @bitCast(actual)));
+}
+
+test "a matrix with a zero column is singular, and so is a NaN" {
+    // Oracle: the negative space of the pivot test, by construction.
+    var zero_column = [4]f64{ 1, 0, 2, 0 };
+    var rhs = [2]f64{ 1, 1 };
+    try testing.expectError(error.Singular, solveDense(2, &zero_column, &rhs));
+    var not_finite = [4]f64{ std.math.nan(f64), 1, 1, 1 };
+    try testing.expectError(error.Singular, solveDense(2, &not_finite, &rhs));
 }

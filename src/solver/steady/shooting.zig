@@ -22,10 +22,10 @@
 //! - `pub const Phase = struct`: the phase condition `x(0)[entry] = level`.
 //! - `pub fn drivenStep(n: usize, monodromy: []const f64, mismatch: []const f64, matrix: []f64, delta: []f64) Error!void`
 //! - `pub fn autonomousStep(n: usize, monodromy: []const f64, period_column: []const f64, mismatch: []const f64, phase: Phase, matrix: []f64, delta: []f64) Error!f64`
-//! - `pub fn solveDense(order: usize, matrix: []f64, rhs: []f64) Error!void`
 
 const std = @import("std");
 const assert = std.debug.assert;
+const solveDense = @import("../linear/dense_lu.zig").solveDense;
 
 /// The largest state a dense update takes: 2,000 unknowns is 32 MB of
 /// matrix and 2.7e9 multiply-adds per update; past it a shooting run needs
@@ -88,40 +88,6 @@ pub fn autonomousStep(n: usize, monodromy: []const f64, period_column: []const f
     return delta[n];
 }
 
-/// Solves `matrix x = rhs` in place (`rhs` becomes `x`) by Gaussian
-/// elimination with partial pivoting; `matrix` is row-major and destroyed.
-/// Errors: `Singular` when a column has no non-zero finite pivot.
-/// Asserts the sizes.
-pub fn solveDense(order: usize, matrix: []f64, rhs: []f64) Error!void {
-    assert(matrix.len == order * order);
-    assert(rhs.len == order);
-    for (0..order) |k| {
-        var pivot = k;
-        for (k + 1..order) |row| {
-            if (@abs(matrix[row * order + k]) > @abs(matrix[pivot * order + k])) pivot = row;
-        }
-        const value = matrix[pivot * order + k];
-        if (value == 0 or !std.math.isFinite(value)) return error.Singular;
-        if (pivot != k) {
-            for (0..order) |column| std.mem.swap(f64, &matrix[k * order + column], &matrix[pivot * order + column]);
-            std.mem.swap(f64, &rhs[k], &rhs[pivot]);
-        }
-        for (k + 1..order) |row| {
-            const factor = matrix[row * order + k] / value;
-            if (factor == 0) continue;
-            for (k..order) |column| matrix[row * order + column] -= factor * matrix[k * order + column];
-            rhs[row] -= factor * rhs[k];
-        }
-    }
-    var k = order;
-    while (k > 0) {
-        k -= 1;
-        var sum = rhs[k];
-        for (k + 1..order) |column| sum -= matrix[k * order + column] * rhs[column];
-        rhs[k] = sum / matrix[k * order + k];
-    }
-    for (rhs) |value| if (!std.math.isFinite(value)) return error.Singular;
-}
 
 // ---- tests ----
 
@@ -154,13 +120,4 @@ test "the autonomous update is the collection's oscillator iteration 0 by hand" 
     try testing.expectApproxEqAbs(@as(f64, 0.25905011), delta[0], 2e-7);
     try testing.expectApproxEqAbs(@as(f64, 0), delta[1], 1e-18);
     try testing.expectApproxEqAbs(@as(f64, 4.7958225e-8), period, 2e-14);
-}
-
-test "a matrix with a zero column is singular, and so is a NaN" {
-    // Oracle: the negative space of the pivot test, by construction.
-    var zero_column = [4]f64{ 1, 0, 2, 0 };
-    var rhs = [2]f64{ 1, 1 };
-    try testing.expectError(error.Singular, solveDense(2, &zero_column, &rhs));
-    var not_finite = [4]f64{ std.math.nan(f64), 1, 1, 1 };
-    try testing.expectError(error.Singular, solveDense(2, &not_finite, &rhs));
 }

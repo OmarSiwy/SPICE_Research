@@ -291,7 +291,7 @@ pub fn start(comptime T: type, gpa: Allocator, pass: Pass(T)) Allocator.Error!Ce
     defer tables.deinit(gpa);
     probe.end(built, site.io, site.ledger, site.worker, site.query, .symbolic, pattern.slotCount());
     var census: Census = .{ .waves = waves.waveCount(), .largest = waves.largest };
-    var scratch: [block_max * block_max + 2 * block_max]f64 = undefined;
+    var scratch: [block_max * block_max + block_max]f64 = undefined;
     for (0..waves.waveCount()) |wave| {
         const blocks = waves.blocksOf(@intCast(wave));
         var moving: u32 = 0;
@@ -324,7 +324,7 @@ pub fn start(comptime T: type, gpa: Allocator, pass: Pass(T)) Allocator.Error!Ce
 /// One Newton step of one component in every lane, from the staged cells
 /// of its instances: its rows' residual and Jacobian, a dense solve, the
 /// node steps clamped.
-fn newtonStep(comptime T: type, pass: Pass(T), tables: *Tables, unknowns: []const u32, rows: []const u32, scratch: *[block_max * block_max + 2 * block_max]f64) Step {
+fn newtonStep(comptime T: type, pass: Pass(T), tables: *Tables, unknowns: []const u32, rows: []const u32, scratch: *[block_max * block_max + block_max]f64) Step {
     const s = unknowns.len;
     const lanes = pass.stage.lane_count;
     assert(s == rows.len);
@@ -340,8 +340,8 @@ fn newtonStep(comptime T: type, pass: Pass(T), tables: *Tables, unknowns: []cons
     var singular = false;
     for (0..lanes) |lane| {
         const jacobian = scratch[0 .. s * s];
-        const residual = scratch[s * s ..][0..s];
-        const step = scratch[s * s + s ..][0..s];
+        // The residual, then the Newton step in its place.
+        const step = scratch[s * s ..][0..s];
         @memset(jacobian, 0);
         for (rows, 0..) |row, i| {
             var sum = planes.offset[laneIndex(row, lane, lanes)];
@@ -356,12 +356,12 @@ fn newtonStep(comptime T: type, pass: Pass(T), tables: *Tables, unknowns: []cons
                 if (tables.pulled[slot] != none) value += pulledSum(system.jacobian.conductance, tables.pulled[slot], cells, lane, lanes);
                 jacobian[i * s + j] += value;
             }
-            residual[i] = sum + pulledSum(system.currents.iteration, row, cells, lane, lanes);
+            step[i] = sum + pulledSum(system.currents.iteration, row, cells, lane, lanes);
         }
-        if (!solveDense(jacobian, residual, step, s)) {
+        solver.linear.dense_lu.solveDense(s, jacobian, step) catch {
             singular = true;
             continue;
-        }
+        };
         for (unknowns, step) |unknown, change| {
             const at = laneIndex(unknown, lane, lanes);
             const voltage = system.voltage[unknown];
@@ -428,37 +428,4 @@ fn pulledSum(map: device.staging.PullMap, segment: u32, cells: []const f64, lane
         sum += if (term.negate) -value else value;
     }
     return sum;
-}
-
-/// Solves `a step = b` for an `s` by `s` matrix `a` (rows of `s`), by
-/// Gaussian elimination with partial pivoting, overwriting `a` and `b`.
-/// Returns false on a zero or non-finite pivot, `step` then undefined.
-fn solveDense(a: []f64, b: []f64, step: []f64, s: usize) bool {
-    assert(a.len == s * s);
-    assert(b.len == s);
-    for (0..s) |k| {
-        var pivot = k;
-        for (k + 1..s) |row| {
-            if (@abs(a[row * s + k]) > @abs(a[pivot * s + k])) pivot = row;
-        }
-        if (!(@abs(a[pivot * s + k]) > 0) or !std.math.isFinite(a[pivot * s + k])) return false;
-        if (pivot != k) {
-            for (0..s) |column| std.mem.swap(f64, &a[k * s + column], &a[pivot * s + column]);
-            std.mem.swap(f64, &b[k], &b[pivot]);
-        }
-        for (k + 1..s) |row| {
-            const factor = a[row * s + k] / a[k * s + k];
-            for (k..s) |column| a[row * s + column] -= factor * a[k * s + column];
-            b[row] -= factor * b[k];
-        }
-    }
-    var k = s;
-    while (k > 0) {
-        k -= 1;
-        var sum = b[k];
-        for (k + 1..s) |column| sum -= a[k * s + column] * step[column];
-        step[k] = sum / a[k * s + k];
-    }
-    for (step) |value| if (!std.math.isFinite(value)) return false;
-    return true;
 }
