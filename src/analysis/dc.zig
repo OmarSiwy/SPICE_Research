@@ -9,13 +9,13 @@
 //! on the continuation ladder, so a point's bytes equal its run as an
 //! operating point alone (DECISIONS SS5). Warm (tolerance class, as
 //! ngspice's `dctrcurv.c` sweeps): each sweep is cut into segments of at
-//! most `segment_points` points, each segment a lane; a segment's first
-//! point starts cold and every later one from the point before it, moved
-//! on by the last two points' slope (a first-order predictor), within
-//! `itl2`, falling back to zero on the ladder where that fails; the lanes
-//! step together, so the segments run side by side on the pool, and the
-//! cut depends on the sweep alone, so a point's bytes do not depend on the
-//! workers (DECISIONS PA2). The batch's spine, each stage one region: its
+//! most `segment_points` points; a segment's first point starts cold and
+//! every later one from the point before it, moved on by the last two
+//! points' difference (a first-order predictor), within `itl2`, falling
+//! back to zero on the ladder where that fails. The segments go to the
+//! workers in contiguous blocks, each solved alone on a pool of one
+//! worker, and the cut depends on the sweep alone, so a point's bytes do
+//! not depend on the workers (DECISIONS PA2). The batch's spine, each stage one region: its
 //! points gathered and its planes made, and each warm step's points and
 //! starts (`schedule`); the operating point's stages (`evaluate`,
 //! `stamp_linear`, `assemble`, `factor`, `solve`, `converge`); the rows
@@ -49,6 +49,7 @@ const core = @import("core");
 const probe = @import("probe");
 const techniques = @import("techniques");
 const registry = @import("registry");
+const exec = @import("exec");
 const operating_point = @import("operating_point");
 const laneIndex = core.lanes.laneIndex;
 const Circuit = core.circuit.Circuit;
@@ -231,15 +232,33 @@ pub fn publish(arena: Allocator, circuit: *const Circuit, params: Params, points
 
 // ---- private ----
 
-/// One lane of a warm sweep: points `first .. first + length` of sweep
-/// `lane` (a lane of the session's batch), whose solutions start at point
-/// `offset` of the batch's whole list.
+/// One segment of a warm sweep: points `first .. first + length` of the
+/// batch's sweep `lane`, whose solutions start at point `offset` of the
+/// batch's whole list.
 const Segment = struct { lane: u32, first: u32, length: u32, offset: u32 };
 
+/// What every segment of a warm sweep reads and writes; each segment
+/// writes only its own points' entries and its own slot of `iterations`
+/// and `failed`.
+fn Warm(comptime T: type) type {
+    return struct {
+        gpa: Allocator,
+        context: Context(T),
+        table: []const Params,
+        lanes: registry.analysis.Lanes,
+        segments: []const Segment,
+        solutions: []f64,
+        settled: []bool,
+        iterations: []u64,
+        failed: []bool,
+    };
+}
+
 /// The warm sweep (`run` under `sweep = warm`): every sweep cut into
-/// segments, each a lane; the first point of every segment solved cold on
-/// the operating point's path, then each later point from the one before
-/// it, all segments stepping together. Writes what `run` writes.
+/// balanced segments of at most `segment_points` points; the segments go
+/// to the workers in contiguous blocks, each solved alone on a pool of one
+/// worker (`solveSegment`), so a point's bytes depend on its segment alone.
+/// Writes what `run` writes.
 fn runWarm(
     comptime T: type,
     gpa: Allocator,
@@ -262,7 +281,6 @@ fn runWarm(
     }
     const segments = try gpa.alloc(Segment, segment_count);
     defer gpa.free(segments);
-    var longest: u32 = 0;
     var at: u32 = 0;
     var offset: u32 = 0;
     for (0..count) |lane| {
@@ -273,7 +291,6 @@ fn runWarm(
         for (0..pieces) |piece| {
             const length = points / pieces + @intFromBool(piece < points % pieces);
             segments[at] = .{ .lane = @intCast(lane), .first = first, .length = length, .offset = offset + first };
-            longest = @max(longest, length);
             first += length;
             at += 1;
         }
@@ -286,51 +303,26 @@ fn runWarm(
     defer gpa.free(solutions);
     const settled = try gpa.alloc(bool, total);
     defer gpa.free(settled);
-    const iterations = try gpa.alloc(u64, count);
+    const iterations = try gpa.alloc(u64, segment_count);
     defer gpa.free(iterations);
-    @memset(iterations, 0);
-    const next = try gpa.alloc(?operating_point.Point, segment_count);
-    defer gpa.free(next);
-    const firsts = try gpa.alloc(operating_point.Point, segment_count);
-    defer gpa.free(firsts);
-    const plane = (n + 1) * segment_count;
-    const planes = try gpa.alloc(f64, 3 * plane);
-    defer gpa.free(planes);
-    @memset(planes, 0);
-    const starts = planes[0..plane];
-    const previous = planes[plane..][0..plane];
-    const before = planes[2 * plane ..];
-    var batch: operating_point.Batch(T) = try .init(gpa, context, segment_count);
-    defer batch.deinit(gpa);
-    for (segments, firsts) |segment, *point| point.* = pointOf(table[lanes.parameterRow(segment.lane)], segment.first);
-    try batch.prepare(gpa, context, firsts);
+    const failed = try gpa.alloc(bool, segment_count);
+    defer gpa.free(failed);
+    @memset(failed, false);
     probe.end(gathered, site.io, site.ledger, site.worker, site.query, .schedule, segment_count);
 
-    batch.stampStepSize(context);
-    try batch.solve(gpa, context);
-    record(&batch, segments, 0, solutions, settled, iterations, n);
-    for (1..longest) |index| {
-        const step: u32 = @intCast(index);
-        const moved = probe.begin(site.io);
-        @memcpy(before, previous);
-        @memcpy(previous, batch.x);
-        for (segments, next, 0..) |segment, *point, lane| {
-            point.* = if (step < segment.length) pointOf(table[lanes.parameterRow(segment.lane)], segment.first + step) else null;
-            // The points are evenly spaced, so the predictor moves on by the
-            // last two points' difference where both settled; else it holds the last point.
-            const sloped = step >= 2 and point.* != null and settled[segment.offset + step - 1] and settled[segment.offset + step - 2];
-            for (0..n + 1) |unknown| {
-                const entry = laneIndex(unknown, lane, segment_count);
-                starts[entry] = if (sloped) previous[entry] + (previous[entry] - before[entry]) else previous[entry];
-            }
+    const warm: Warm(T) = .{ .gpa = gpa, .context = context, .table = table, .lanes = lanes, .segments = segments, .solutions = solutions, .settled = settled, .iterations = iterations, .failed = failed };
+    context.pool.run(segment_count, &warm, struct {
+        fn segment(shared: *const Warm(T), index: u32, worker: u32) void {
+            solveSegment(T, shared, index, worker) catch {
+                shared.failed[index] = true;
+            };
         }
-        probe.end(moved, site.io, site.ledger, site.worker, site.query, .schedule, segment_count);
-        try batch.solveNext(gpa, context, next, starts, previous);
-        record(&batch, segments, step, solutions, settled, iterations, n);
-    }
+    }.segment);
+    if (std.mem.findScalar(bool, failed, true) != null) return error.OutOfMemory;
 
     const published = probe.begin(site.io);
     var first: usize = 0;
+    var segment_at: usize = 0;
     for (lanes.rows, 0..) |row, lane| {
         const sweep = table[lanes.parameterRow(lane)];
         const waveform = &outcome.waveforms[row.index()];
@@ -339,12 +331,62 @@ fn runWarm(
             waveform.points.appendAssumeCapacity(sweep.value(@intCast(index)));
             waveform.points.appendSliceAssumeCapacity(solutions[(first + index) * n ..][0..n]);
         }
+        var sum: u64 = 0;
+        while (segment_at < segment_count and segments[segment_at].lane == lane) : (segment_at += 1) sum += iterations[segment_at];
         outcome.converged[row.index()] = std.mem.allEqual(bool, settled[first..][0..sweep.count()], true);
-        outcome.iterations[row.index()] = @intCast(@min(iterations[lane], std.math.maxInt(u16)));
+        outcome.iterations[row.index()] = @intCast(@min(sum, std.math.maxInt(u16)));
         first += sweep.count();
     }
     assert(first == total);
+    assert(segment_at == segment_count);
     probe.end(published, site.io, site.ledger, site.worker, site.query, .output, @as(u64, total) * (n + 1) * @sizeOf(f64));
+}
+
+/// Segment `index` of `shared`, solved alone on a pool of one worker whose
+/// regions are charged to `worker`: its first point cold on the operating
+/// point's path (the ladder, or P4 when the plan names it), then each
+/// later point from the one before, moved on by the last two points'
+/// difference where both settled (the points are evenly spaced). Errors:
+/// `OutOfMemory`, `SystemResources` from a pool that cannot start.
+fn solveSegment(comptime T: type, shared: *const Warm(T), index: u32, worker: u32) !void {
+    const segment = shared.segments[index];
+    const sweep = shared.table[shared.lanes.parameterRow(segment.lane)];
+    const gpa = shared.gpa;
+    const n: usize = shared.context.system.unknown_count;
+    var solo: exec.Pool = try .init(gpa, shared.context.site.io, 1);
+    defer solo.deinit(gpa);
+    var context = shared.context;
+    context.pool = &solo;
+    context.site.worker = worker;
+    const site = context.site;
+
+    const gathered = probe.begin(site.io);
+    var batch: operating_point.Batch(T) = try .init(gpa, context, 1);
+    defer batch.deinit(gpa);
+    const planes = try gpa.alloc(f64, 3 * (n + 1));
+    defer gpa.free(planes);
+    @memset(planes, 0);
+    const starts = planes[0 .. n + 1];
+    const previous = planes[n + 1 ..][0 .. n + 1];
+    const before = planes[2 * (n + 1) ..];
+    try batch.prepare(gpa, context, &.{pointOf(sweep, segment.first)});
+    probe.end(gathered, site.io, site.ledger, site.worker, site.query, .schedule, 1);
+
+    batch.stampStepSize(context);
+    try batch.solve(gpa, context);
+    var total = record(&batch, segment.offset, shared.solutions, shared.settled, n);
+    for (1..segment.length) |step| {
+        const moved = probe.begin(site.io);
+        @memcpy(before, previous);
+        @memcpy(previous, batch.x);
+        const point = segment.offset + step;
+        const sloped = step >= 2 and shared.settled[point - 1] and shared.settled[point - 2];
+        for (starts, previous, before) |*start, last, earlier| start.* = if (sloped) last + (last - earlier) else last;
+        probe.end(moved, site.io, site.ledger, site.worker, site.query, .schedule, 1);
+        try batch.solveNext(gpa, context, &.{pointOf(sweep, segment.first + @as(u32, @intCast(step)))}, starts, previous);
+        total += record(&batch, point, shared.solutions, shared.settled, n);
+    }
+    shared.iterations[index] = total;
 }
 
 /// Point `index` of `sweep` as an operating point.
@@ -356,17 +398,12 @@ fn pointOf(sweep: Params, index: u32) operating_point.Point {
     };
 }
 
-/// Copies each segment's point `step`, where it has one, out of `batch`:
-/// its unknowns, whether it converged, and its iterations into its sweep's.
-fn record(batch: anytype, segments: []const Segment, step: u32, solutions: []f64, settled: []bool, iterations: []u64, n: usize) void {
-    const lanes = batch.lane_count;
-    assert(segments.len == lanes);
-    assert(solutions.len == settled.len * n);
-    for (segments, 0..) |segment, lane| {
-        if (step >= segment.length) continue;
-        const point = segment.offset + step;
-        for (solutions[point * n ..][0..n], 0..) |*value, unknown| value.* = batch.x[laneIndex(unknown, lane, lanes)];
-        settled[point] = batch.state.verdicts[lane] == .converged;
-        iterations[segment.lane] += batch.ladder.records[lane].total();
-    }
+/// Copies the one lane of `batch` out as point `point`: its unknowns and
+/// whether it converged. Returns the iterations it took.
+fn record(batch: anytype, point: usize, solutions: []f64, settled: []bool, n: usize) u64 {
+    assert(batch.lane_count == 1);
+    assert(point < settled.len);
+    @memcpy(solutions[point * n ..][0..n], batch.x[0..n]);
+    settled[point] = batch.state.verdicts[0] == .converged;
+    return batch.ladder.records[0].total();
 }
