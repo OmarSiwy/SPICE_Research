@@ -6,8 +6,9 @@
 //! file, as the bench runs a case, so the planner chooses as it would for a
 //! caller. Nothing of the core is changed or bypassed.
 //!
-//! Usage: `vs-driver <description> <answers> workers=<n> repeats=<n> [<plan field>=<value>...]`,
-//! a plan field pinned as `zig build bench` pins one (`initialiser=continuation`).
+//! Usage: `vs-driver <description> <answers> workers=<n> repeats=<n> [<plan field>=<value>...] [accuracy.<option>=<number>...]`,
+//! a plan field pinned as `zig build bench` pins one (`initialiser=continuation`),
+//! an option of `core.Accuracy` set by its name (`accuracy.itl1=200`).
 //! The first run of the process is cold (`run_ns` lists every run in order).
 //!
 //! The description, one element per line, whitespace-separated, SI units:
@@ -128,7 +129,9 @@ pub fn main(init: std.process.Init) !void {
     var pool: exec.Pool = try .init(gpa, io, workers);
     defer pool.deinit(gpa);
     var session = try sessionOf(arena, &circuit, analysis);
-    for (arguments[5..]) |argument| if (!pin(&session.overrides, argument)) return error.Usage;
+    for (arguments[5..]) |argument| {
+        if (!pin(&session.overrides, argument) and !try option(&session.accuracy, argument)) return error.Usage;
+    }
 
     var last: ?run.Report = null;
     var regions: [probe.region_count]probe.Totals = undefined;
@@ -169,6 +172,24 @@ fn pin(overrides: anytype, argument: []const u8) bool {
         const Value = @typeInfo(@FieldType(Overrides, name)).optional.child;
         if (@typeInfo(Value) == .@"enum" and std.mem.startsWith(u8, argument, name ++ "=")) {
             @field(overrides, name) = std.meta.stringToEnum(Value, argument[name.len + 1 ..]) orelse return false;
+            return true;
+        }
+    }
+    return false;
+}
+
+/// Sets the option of `core.Accuracy` that `argument` names
+/// (`accuracy.<option>=<number>`); false when it names none.
+fn option(accuracy: *core.Accuracy, argument: []const u8) !bool {
+    const value = valueOf(argument, "accuracy.") orelse return false;
+    inline for (@typeInfo(core.Accuracy).@"struct".field_names) |name| {
+        if (std.mem.startsWith(u8, value, name ++ "=")) {
+            const text = value[name.len + 1 ..];
+            @field(accuracy, name) = switch (@typeInfo(@FieldType(core.Accuracy, name))) {
+                .float => try std.fmt.parseFloat(f64, text),
+                .int => try std.fmt.parseInt(@FieldType(core.Accuracy, name), text, 10),
+                else => return false,
+            };
             return true;
         }
     }
