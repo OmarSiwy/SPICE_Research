@@ -78,3 +78,81 @@ left), 9 notes.
 | N7 | D22 | 4.3 | a staging cell's writer and reducer are not the same worker; flagged for the owner (docs/REPORT.md) |
 | N8 | the bench | 4.11 | `symbolic` is the weakest region of the large ring (30% of 12 ms); minimum degree and the technique's system are the next code to measure |
 | N9 | `src/kernel/sum.zig` | style (imports at the top) | the GPU entries import `core` at their call site |
+
+## Second review
+
+The second review, after phases 1 to 7 (`git diff --stat e1cbad7 e132861`:
+505 files, 223k lines with the generated fixtures and research logs; about
+44k lines of code in 262 files). Every changed file under `src/`,
+`bench/`, `tests/`, `tools/` and `build*` was read or scanned against the
+checklist of the first review's brief, with the three questions of the
+second: duplication across builders, seams and options with no second
+case or no reader, and the layout against docs/ARCHITECTURE.md. The scans
+are scripts over the tree (functions defined in more than one file, the
+layout's arithmetic outside `laneIndex`, `pub` items without an outside
+caller, assertion density, unbounded loops, `else` arms, prints, paths the
+docs name), then each hit read by hand. Out of bounds as before, plus
+`models/` and the generated VerA code; `src/vera/` and
+`src/device/vera_map.zig` were reviewed for cost and clarity, and the
+device interface was not changed. Rules cited as in the first review,
+plus **se** the `spice-engine` skill.
+
+Counts: 8 must fix (8 fixed), 12 should fix (5 fixed, 7 left, one of them on purpose), 8 notes.
+
+### Must fix
+
+| # | File and line | Rule | Finding | Fix | Status |
+|---|---|---|---|---|---|
+| R1 | `src/solver/linear/gmres.zig:300-346`, `torn_krylov/root.zig`, `torn_krylov/mesh.zig`, `src/periodic/conversion.zig:286`, `src/core/waveform.zig:175` | 4.2 ("one accessor"); ARCHITECTURE 5 ("no other file writes that arithmetic"); DECISIONS V6 | 33 places in code written after V6 wrote `entry * lanes + lane` by hand | each is `laneIndex` | fixed 21c77cb |
+| R2 | ten files: `pss.zig`, `tran.zig`, `balance.zig`, `conversion.zig`, `flow.zig`, `gmres.zig`, `minimum_degree.zig`, `nested_dissection/root.zig`, `symbolic.zig`, `charge_flux_mna.zig` | clean (no duplicate in the tree); ponytail rung 2 | ten private copies of `take`, the carve of a buffer sized once | one `core.take`, asserted and tested in `core/tables.zig:85` | fixed 21c77cb |
+| R3 | `src/operating_point/waves.zig` (`solveDense`), `src/solver/steady/shooting.zig` (`solveDense`) | clean; the brief ("keep the better one, port its callers, delete the other") | two dense row-major Gaussian eliminations with partial pivoting, one per builder | one, `dense_lu.solveDense` (`dense_lu.zig:341`), with its singular test; the wave pass solves in place on its residual | fixed bcddf94 |
+| R4 | `newton.zig` (`update`), `pss.zig` (`within`), `balance.zig` (`within`), `waves.zig` (`newtonStep`) | se step 3 ("one acceptance function serves every solver path") | four copies of SPICE's row test, two forms (`|new - old|` and `|change|`) | one, `newton.rowWithin` (`newton.zig:225`), ngspice's form, lane-generic; the three scalar callers use width 1 | fixed 5ad9503 |
+| R5 | `tools/bench.zig:80` | 4.11 ("one command"); request 37 | with both streams in one file the tables were lost or glued to TSV lines: two positional writers each wrote at their own offset of the same file | streaming writers; a three-case log checked by eye, every table whole | fixed 81a2623 |
+| R6 | `src/analysis/tran.zig:610` (`residualAt`) | ARCHITECTURE 3 and DECISIONS V4 (nothing between the first and last region outside one but the probe's clock reads) | the dense output, the sources at its times, `C`'s pull, `C x'` and the charges of a crossing check or an audit sample ran in no region | charged to the stage that reads them (`events` or `step_control`) and to `assemble` | fixed 8b4bc22 |
+| R7 | `docs/ARCHITECTURE.md` sections 2, 10, 11, 12 | the brief, item 1 (the architecture describes the code) | `registry`'s imports and `bench_cards` missing; seams "five models", "thirteen rows"; no row for the linear solver, the element, the integrator, the steady solver or the registered items' choices; a test row naming the removed `refusal`; section 12 said no card had run a kernel and six registered items were gaps | rewritten to the code | fixed 0966568 |
+| R8 | `docs/REPORT.md` | the brief, item 5 | the report was the first review's: one transient case, no card, thirteen gaps | rewritten for the owner as the tree stands | fixed with this table |
+
+### Should fix
+
+| # | File and line | Rule | Finding | Fix | Status |
+|---|---|---|---|---|---|
+| R9 | `sparse_lu/{pivot,root,solve_forms}.zig` (`lengthOf`) | clean | three copies of a plane's length | one, `element.lengthOf` | fixed 21c77cb |
+| R10 | the test sections of 25 files, `tests/assembly.zig`, `tests/gpu_oracle.zig` | DECISIONS V6 | about 80 tests indexed planes by hand | `laneIndex`; the hand sides of `tests/codegen.zig` stay hand-written, being the probe's reference | fixed da1feed |
+| R11 | `src/solver/linear/sparse_lu/front.zig:209` | AM ("a known failure is a named marker"); request 23 | a test asserting the stub's `NotBuilt`: the known gap `exact_product_front` under a second mechanism | deleted; the row's check is the one test | fixed cd58be8 |
+| R12 | `src/device/models.zig`, `src/device/root.zig` | docs (headers accurate) | "the five hand-written models": there are eight | corrected | fixed 4567a5c |
+| R13 | `docs/PROVENANCE.md` | the brief, item 4 | a row for `src/solver/linear/nested_dissection.zig`, "nothing ported": the file is `sparse_lu/nested_dissection/`, ported, with its own row | removed | fixed 0966568 |
+| R14 | `bench/noise_one_instant.zig:48` | AM (one marker per known failure); request 23 | the one bench case with a gap names a request, not a row of `tests/known_gaps.zig`: a second gap mechanism | none | left: the row needs a check that runs A6 on a transient's recorded trajectory, which waits for request 32 (the transient filling a `trajectory.Store`) |
+| R15 | `src/analysis/tran.zig` (`audited`, `locate`) | DECISIONS V4 | the B5 audit's defect sums and the crossing decision are O(unknowns x lanes) loops outside regions | none | left: `tran.zig` is at 499 of 500 code lines; the fix is the transient's batch as a module of its own (an analysis directory is globbed, so it cannot hold a sibling file) |
+| R16 | `tests/codegen.zig` | AM ("an abstraction on a hot path carries an assembly probe"); zig step 4 | the lane bodies added since the first review (supernodal refactor and solve, the three solve forms, GMRES's lane steps, the step machine's bounds, the pull by existence, the bypass) have no pinned pair | none | left: each is generic over the lane family, held bitwise to its width-1 instantiation by its tests, and the element seam is proven by `replay_solve_w4` (NEGATIVE through `element.Real`); a hand side per body is the remaining work |
+| R17 | `src/calibrate/*.zig`, `src/vera/card.zig`, `src/registry/case.zig`, `sparse_lu/schedule.zig`, `device/models/{sql,toggle,nand}.zig`, `kernel/evaluate/entries.zig` | assertions (two per function on average) | 0 to 0.6 per function | none | left: the GPU entries and model bodies hold none by design (first review S15); the calibration is a measuring tool whose inputs are its own; the rest is the next assertion pass |
+| R18 | `src/plan/plan.zig` and others: `bisect.weightsOf`, `watch.sideOf`, `stage.columnsNeeded`, `host.passTime`, `levels.costPerSample`, `noise_sources.temperature_kelvin` | api ("pub when another module calls it today") | `pub` with callers in their own file only | none | left: no behaviour; dropping `pub` is a sweep for the next pass |
+| R19 | `src/vera/card.zig:42` (`set`), `:72` (`instance`) | dod (fixed tables: `StaticStringMap`); cost | each call compares the name with every parameter of the model, unrolled (about 900 for BSIM4) | none | left: once per card value, cold; a comptime map changes the library's generated code and its compile time, not measured here |
+| R20 | `src/solver/linear/dense_eigen.zig:137` (`factor`, `solve`) | clean | a third dense elimination, LINPACK's `dgefa`/`dgesl` | none | left on purpose: it factors once and solves many (inverse iteration) with a relative pivot floor; `solveDense` is the one-shot form |
+
+### Notes
+
+| # | Where | Rule | Note |
+|---|---|---|---|
+| R21 | request 42, `mixed_signal_counter`, `periodic_steady_state` | 4.11 (unattributed above a few percent) | the 15% to 19% unattributed is the probe's own clock reads: 33.0 to 33.5 ns per region call on four cases (60,000 to 81,000 calls), before and after R6; R6 moved 660 calls of work into regions and left the share where it was |
+| R22 | `src/plan/machine.zig` (`cache_bytes`, `memory_channels`, `wave_width`, `tensor_teraflops`, the stream rates, `sockets`, `numa_nodes`) | the brief's question (rows nothing uses) | written by the calibration, read by no price; kept because brief 4.9 names each as a machine-file row |
+| R23 | `src/bench/report.zig:281`, `src/calibrate/timing.zig:53` | clean | two medians: a fixed odd count of `u64` and any count of `f64` with a spread; different shapes, kept |
+| R24 | `gmres.Space` with three drivers (`balance.zig`, `conversion.zig`, `torn_krylov/root.zig`) | api (the caller owns flow) | one GMRES; each caller writes its own Arnoldi loop because it applies its own operator and preconditioner: a request loop, not a duplicate |
+| R25 | `plan.Linear.dense_lu` | the brief's question (a knob for measurement only) | pin-only, but also the sparse LU's test oracle and two GPU entries; stays |
+| R26 | `src/solver/linear/torn_krylov/tests.zig` | style (tests below the separator) | a test-only file beside `root.zig`, imported from its tests; all test code, so nothing ships |
+| R27 | `src/device/vera_map.zig:115` (`prepare`) | cost | the layout check runs per card, not once per model: cold, a few comparisons |
+| R28 | the build loop | the brief, item 3 | after a unique edit to `src/core/root.zig`, `zig build test` took 29 to 41 s on the base (median 32.8 s of 7) and 35 to 44 s at the review's head (median 40.9 s of 7), alternated; the per-step compile and run times summed to 43.1 s and 44.5 s on one alternated pair. Nothing regressed that a step shows; the wall spread is the two vCPUs' scheduling. `check --watch -fincremental`: first build 307 s, then 0.60 to 0.66 s per re-check |
+
+### Measured
+
+Bench (`zig build bench -Dprobe`, the base binary and the head binary
+alternated, three pairs base first and three head first; medians of the
+six runs' medians, each run five timed repeats; load 0.8 to 1.2 on 2
+vCPUs that share one core). The cases on the changed paths:
+`harmonic_balance` (90% GMRES) 3.347 to 3.341 ms, `periodic_steady_state`
+13.825 to 13.742 ms, `mixed_signal_counter` 14.336 to 14.331 ms. Every
+other case moved by less than its own spread; eight more alternated pairs
+on the four that moved most (`postlayout_thin_dc`, `postlayout_thick_dc`,
+`prelayout_sweep`, `tran_prelayout_bsim4_sweep`) gave ratios 1.009 to
+1.020 against spreads of 8% to 15%, and the largest of them is 80% BSIM4
+evaluation in the model library, which no change touched. The full table
+is docs/REPORT.md section 7.

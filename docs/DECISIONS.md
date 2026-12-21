@@ -2769,3 +2769,49 @@ compiled for `nvptx64` by the build as Gompute compiles the hand-written
 ones, `ptxas` per card architecture for SASS beside the PTX, and an oracle
 test per entry. Round 4 measured what it costs (research/gpu/REPORT.md
 section 5); it does not fit this phase's build budget (REQUESTS 46).
+
+## The second review
+
+**W1. One carve of a buffer sized once: `core.take`.** Ten files had a
+private `take(rest, len)`, two element types. It is one generic function
+in `core/tables.zig`, inferring the slice type from `rest`, so every call
+site stayed as it was (`const take = core.take;`). Alternative: an arena
+per batch; the planes already come from one allocation each, which is
+what the carve serves.
+
+**W2. One dense one-shot solve: `dense_lu.solveDense`.** The shooting
+update and the wave-order pass each had Gaussian elimination with partial
+pivoting on a small row-major system. Shooting's (in place, `Singular` on
+a zero or non-finite pivot or solution, skipping zero multipliers) moved
+to `solver/linear/dense_lu.zig`, the linear solvers' owner; the wave pass
+now solves in place on its residual. `dense_eigen.zig` keeps LINPACK's
+factor-and-solve pair: it factors once and solves many with a relative
+pivot floor, a different granularity. Alternative: one LINPACK pair for
+all three, which needs a pivot array from the one-shot callers.
+
+**W3. One row test: `newton.rowWithin`.** SPICE's test on one unknown,
+`|new - old| <= reltol * max(|new|, |old|) + floor`, lane-generic.
+Newton's lanes, shooting's update, harmonic balance's step and the wave
+pass call it (the `spice-engine` skill: one acceptance function for every
+solver path). The three periodic and wave callers wrote `|change|` for
+`|new - old|`; they now take ngspice's form, which differs only where
+`(old + change) - old` rounds away from `change`. Alternative: keep each
+solver's own copy.
+
+**W4. The bench writes both streams as streams (request 37).** Positional
+writers each keep their own file offset, so with standard output and
+error sent to one file each overwrote the other's lines. Alternative: one
+stream holding both texts; the TSV and the table serve different readers.
+
+**W5. The transient's residual at a crossing or an audit sample is
+charged to regions (request 42).** Its dense output and the sources at its
+times go to the stage that reads them (`events` for a crossing,
+`step_control` for B5's audit), its charges and `C x'` to `assemble`. The
+audit's defect sums and the crossing decision stay outside: `tran.zig` is
+at its 500-line bound (docs/REVIEW.md R15). Request 42's third of
+`mixed_signal_counter` was the probe's own clock reads, 33 ns per region
+call (R21), not this work.
+
+**W6. Tests read the batched planes through `laneIndex` as well (V6).**
+The one exception is `tests/codegen.zig`, whose hand sides are the plain
+code the probe compares against.
