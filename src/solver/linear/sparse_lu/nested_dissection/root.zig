@@ -14,7 +14,7 @@
 //! topology and every lane shares it. The ordering moves the factor's
 //! fill, depth and front widths, never the solution beyond the factor's own
 //! rounding; the planner takes it where its counts repay its cost
-//! (`plan.place`, docs/DECISIONS.md K24).
+//! (`plan.place`, docs/DECISIONS.md OR3).
 //!
 //! Evidence: METIS reached 0.38 to 0.55 of minimum degree's flops on six
 //! sky130 designs of 73k to 795k unknowns (round 4 `bigdesigns`); this
@@ -34,6 +34,7 @@
 //! - `pub const item`, `pub const class`, `pub const requires`: the registration.
 //! - `pub const leaf_size: u32`: parts of at most this many vertices go to minimum degree.
 //! - `pub fn order(gpa: Allocator, column_starts: []const u32, rows: []const u32, elimination: []u32) Allocator.Error!void`
+//! - `pub const Counts`, `pub const countsOf`: an order's pairs on A + A^T without its factor (`count.zig`).
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -42,6 +43,7 @@ const core = @import("core");
 const minimum_degree = @import("../minimum_degree.zig");
 const graphs = @import("graph.zig");
 const bisection = @import("bisect.zig");
+const counting = @import("count.zig");
 const Graph = graphs.Graph;
 const none = graphs.none;
 
@@ -54,6 +56,11 @@ pub const requires: core.requirements.Set = .empty;
 
 /// Parts of at most this many vertices are ordered by minimum degree (METIS's `MMDSWITCH`).
 pub const leaf_size: u32 = 120;
+
+/// What an order gives the Cholesky factor of A + A^T: the planner's cheap count.
+pub const Counts = counting.Counts;
+/// The counts of an order without building its factor, O(nnz(L)) time and O(n) words.
+pub const countsOf = counting.countsOf;
 
 /// A graph without weights: A + A^T without the diagonal, each edge once
 /// at both ends.
@@ -514,6 +521,7 @@ test {
     _ = @import("coarsen.zig");
     _ = @import("separator.zig");
     _ = @import("initial.zig");
+    _ = counting;
 }
 const Symbolic = @import("../symbolic.zig").Symbolic;
 

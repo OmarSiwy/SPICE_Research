@@ -41,6 +41,7 @@ const analyses = @import("analyses");
 const sched = @import("sched");
 const plan = @import("plan");
 const features = @import("features.zig");
+const admission = @import("admission.zig");
 const sparse_lu = solver.linear.sparse_lu;
 const dense_lu = solver.linear.dense_lu;
 const direct = solver.linear.direct;
@@ -190,6 +191,8 @@ const Spine = struct {
         schedules: [2]?solve_forms.Schedule = .{ null, null },
         /// N2's symbolic part, borrowing `sparse` for its fallback.
         torn: ?torn_krylov.Symbolic = null,
+        /// What N2's trial solve measured, when it ran and solved.
+        trial: ?admission.Trial = null,
     };
 
     fn deinit(spine: *Spine, gpa: Allocator) void {
@@ -220,11 +223,12 @@ const Spine = struct {
 
     /// The symbolic step of the pattern: the device layout, the technique's
     /// system, the sparse LU's symbolic step under minimum degree, under
-    /// nested dissection too when that factor is thick or the ordering is
+    /// nested dissection too where its counts repay it or the ordering is
     /// pinned, and, when pinned, the dense factor's shape, as one `symbolic`
-    /// region with the Jacobian's slots as items.
+    /// region with the Jacobian's slots as items; then, where N2 is torn
+    /// but not pinned, its trial solve (DECISIONS OR4), whose evaluation and
+    /// assembly are their own regions.
     fn symbolic(spine: *Spine, pattern: sched.PatternId, worker: u32, whole_pool: ?*exec.Pool) void {
-        _ = whole_pool;
         assert(pattern == sched.PatternId.from(0));
         assert(spine.topology == null);
         const scope = probe.begin(spine.io);
@@ -242,32 +246,44 @@ const Spine = struct {
             error.StructurallySingular => spine.structurally_singular = true,
             error.OutOfMemory => spine.out_of_memory = true,
         };
-        const slots = spine.topology.?.system.conductance.pattern.slotCount();
+        const topology = &spine.topology.?;
+        const slots = topology.system.conductance.pattern.slotCount();
         probe.end(scope, spine.io, spine.ledger, worker, .from(0), .symbolic, slots);
+        const torn = if (topology.torn) |*built| built else return;
+        if (spine.session.overrides.linear == .torn_krylov) return;
+        const site: assembly.Site = .{ .io = spine.io, .ledger = spine.ledger, .worker = worker, .query = .from(0) };
+        topology.trial = admission.trial(spine.gpa, spine.session.circuit, topology.layout, &topology.system, torn, spine.session.accuracy, whole_pool orelse &spine.solo[worker], site) catch blk: {
+            spine.out_of_memory = true;
+            break :blk null;
+        };
     }
 
     /// The parts of the topology that borrow its own fields, built once it
     /// has its place: the schedules of a pinned rounding-class solve form,
-    /// and, where the session pins N2, its tearing (the supply meshes of
-    /// at least `plan.mesh_block_unknowns_min` unknowns, the coupling
-    /// capacitors nothing else joins) with the incumbent's factor for its
-    /// fallback and the iteration bound the 2g + 4 rule sets on it.
+    /// and, where the session pins N2 or its contract allows N2's class and
+    /// a supply mesh could make it pay (`admission.tearingMayPay`), its
+    /// tearing (the supply meshes of at least `plan.mesh_block_unknowns_min`
+    /// unknowns, the coupling capacitors nothing else joins) with the
+    /// incumbent's factor for its fallback and the iteration bound the
+    /// 2g + 4 rule sets on it.
     fn extend(gpa: Allocator, session: Session, topology: *Topology) sparse_lu.Error!void {
         if (session.overrides.solve_form) |form| if (form != .replay) {
             topology.schedules[0] = try .init(gpa, &topology.sparse);
             if (topology.dissected) |*dissected| topology.schedules[1] = try .init(gpa, dissected);
         };
-        if (session.overrides.linear != .torn_krylov) return;
+        const pinned = session.overrides.linear == .torn_krylov;
+        if (!pinned and !session.contract.allows(plan.Item.torn_krylov.class())) return;
         const circuit = session.circuit;
         const pattern = topology.system.conductance.pattern;
         var blocks = try core.classes.meshBlocks(gpa, circuit, plan.mesh_block_unknowns_min);
         defer blocks.deinit(gpa);
+        const full = if (topology.dissected) |*dissected| dissected else &topology.sparse;
+        if (!pinned and !admission.tearingMayPay(blocks, full.counts)) return;
         const mesh_of = try gpa.alloc(bool, circuit.unknown_count);
         defer gpa.free(mesh_of);
         for (mesh_of, blocks.block_of) |*flag, block| flag.* = block != core.classes.Blocks.outside;
         const lumped = try torn_krylov.lumpedSlots(gpa, circuit, pattern);
         defer gpa.free(lumped);
-        const full = if (topology.dissected) |*dissected| dissected else &topology.sparse;
         topology.torn = try .init(gpa, pattern, topology.system.voltage, mesh_of, lumped, full, torn_krylov.iterationsMax(full.counts));
     }
 
@@ -280,11 +296,8 @@ const Spine = struct {
         const pattern = system.conductance.pattern;
         var sparse: sparse_lu.Symbolic = try .init(gpa, pattern, .minimum_degree);
         errdefer sparse.deinit(gpa);
-        // Nested dissection's counts only where the planner may take it
-        // and its ordering can repay its own cost: a thick block in a
-        // session that refactors many times (DECISIONS K14), or a pin.
-        const thick = @as(f64, @floatFromInt(sparse.counts.pairs)) >= plan.thick_pairs_per_unknown * @as(f64, @floatFromInt(sparse.n));
-        const dissect = (thick and refactorsMany(session.queries)) or session.overrides.ordering == .nested_dissection;
+        // Nested dissection's symbolic step where a pin asks for it or its counts repay it (DECISIONS OR3).
+        const dissect = try admission.dissects(gpa, pattern, &sparse, session.overrides, session.contract, session.queries);
         var dissected: ?sparse_lu.Symbolic = if (dissect) try .init(gpa, pattern, .nested_dissection) else null;
         errdefer if (dissected) |*made| made.deinit(gpa);
         const dense_pinned = session.overrides.linear == .dense_lu and pattern.unknownCount() <= dense_lu.unknowns_max;
@@ -308,7 +321,7 @@ const Spine = struct {
                     return refuse(spine, view, lane_outcomes, .out_of_memory);
                 defer spine.gpa.free(models);
                 const dissected_counts: ?sparse_lu.Counts = if (topology.dissected) |*dissected| dissected.counts else null;
-                const problem = features.of(spine.session.circuit, topology.system.conductance.pattern.slotCount(), topology.sparse.counts, dissected_counts, .{
+                const problem = features.of(spine.session.circuit, topology.system.conductance.pattern.slotCount(), topology.sparse.counts, dissected_counts, topology.trial, .{
                     .family = @field(plan.Family, @tagName(A.family)),
                     .newton_iterations = A.iterations_estimate,
                     .lanes = view.population,
@@ -332,7 +345,7 @@ const Spine = struct {
                 if (unbuilt(placed)) |field| return refuse(spine, view, lane_outcomes, .{ .not_built = field });
                 if (placed.what.linear == .dense_lu and unmet(A, dense_lu.provides)) return refuse(spine, view, lane_outcomes, .{ .not_built = .linear });
                 if (placed.what.linear == .torn_krylov and unmet(A, torn_krylov.provides)) return refuse(spine, view, lane_outcomes, .{ .not_built = .linear });
-                // N2 is torn only where the session pins it; a plan that chose it otherwise is refused.
+                // N2 is torn where the session pins it or its trial ran; a plan that chose it otherwise is refused.
                 if (placed.what.linear == .torn_krylov and topology.torn == null) return refuse(spine, view, lane_outcomes, .{ .not_built = .linear });
                 const ordered = @intFromEnum(placed.where.ordering);
                 const form_schedule = &topology.schedules[ordered];
@@ -669,20 +682,6 @@ fn unbuilt(placed: plan.Plan) ?plan.Field {
         .replay, .inverted_blocks, .inverse_products => {},
     }
     return null;
-}
-
-/// Whether a session refactors its pattern many times: it holds a query of
-/// a family that factors once per time step or frequency, not a handful of
-/// Newton iterations, so a second ordering's symbolic step (a few
-/// refactors' worth on a thick block) can repay itself.
-fn refactorsMany(queries: []const core.Query) bool {
-    for (queries) |query| switch (@as(analyses.Tag, @fromBackingInt(query.analysis))) {
-        inline else => |tag| switch (@as(plan.Family, analyses.Module(tag).family)) {
-            .operating_point => {},
-            .transient, .periodic, .frequency => return true,
-        },
-    };
-    return false;
 }
 
 /// Writes every result through the output layer, in query order, when the

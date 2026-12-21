@@ -127,8 +127,9 @@ pub const Features = struct {
     widest_front: u32,
     /// The share of F in wide fronts, once known.
     wide_front_share: ?f64 = null,
-    /// The factor under nested dissection, when the symbolic step counted
-    /// it (a thick block); the four fields above are minimum degree's.
+    /// The factor under nested dissection, when the symbolic step built it
+    /// (a pin, or counts that repay it, `plan.ordering.pays`); the four
+    /// fields above are minimum degree's.
     dissected: ?Factor = null,
 
     /// One entry per device batch, in any order.

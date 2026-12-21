@@ -40,7 +40,7 @@ const tries_large = 7;
 const passes = 10;
 /// How uncoarsening refines each level: one-sided node moves, METIS's
 /// default for orderings (`SEP1SIDED`). Two-sided passes gave 1.0 to 1.26
-/// times the pairs on round 4's sky130 blocks (docs/DECISIONS.md K24).
+/// times the pairs on round 4's sky130 blocks (docs/DECISIONS.md OR2).
 const uncoarsening_sides: separator.Sides = .one;
 /// A coarsening level must shrink the graph below this fraction of the one before.
 const shrink_numerator = 85;

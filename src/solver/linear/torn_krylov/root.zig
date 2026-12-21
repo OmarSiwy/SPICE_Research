@@ -55,6 +55,7 @@
 //! - `pub const Numeric = struct`: one lane batch's factors, Krylov space and fallbacks.
 //!     - `pub fn init(gpa: Allocator, symbolic: *const Symbolic, precision: Precision, lane_count: u32) Allocator.Error!Numeric`
 //!     - `pub fn deinit(numeric: *Numeric, gpa: Allocator) void`
+//!     - `pub fn condition(numeric: *const Numeric, lane: u32) ?f64`
 //! - `pub fn iterationsMax(counts: sparse_lu.Counts) u16`
 //! - `pub fn factor(symbolic: *const Symbolic, numeric: *Numeric, values: Values, accuracy: core.Accuracy, gpa: Allocator, pool: *exec.Pool, width: exec.Width) Allocator.Error!u64`
 //! - `pub fn solve(symbolic: *const Symbolic, numeric: *Numeric, rhs: []f64, gpa: Allocator, pool: *exec.Pool, width: exec.Width) Allocator.Error!void`
@@ -285,6 +286,18 @@ pub const Numeric = struct {
         numeric.mesh.deinit(gpa);
         numeric.cell.deinit(gpa);
         numeric.* = undefined;
+    }
+
+    /// Lane `lane`'s scaled-condition estimate of its last mesh factor (the
+    /// largest over the smallest pivot of the row-scaled block), which the
+    /// guard of a single-precision preconditioner reads; null without a mesh
+    /// block. Asserts a lane of the batch.
+    pub fn condition(numeric: *const Numeric, lane: u32) ?f64 {
+        assert(lane < numeric.lane_count);
+        return switch (numeric.mesh) {
+            .none => null,
+            inline else => |factor_of| factor_of.condition[lane],
+        };
     }
 };
 
