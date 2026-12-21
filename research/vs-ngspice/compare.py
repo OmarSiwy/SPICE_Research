@@ -1,0 +1,667 @@
+#!/usr/bin/env python3
+"""ngspice 45.2 against the circuit core on the same circuits: one description
+per case in; an ngspice deck and a core description written from it, both
+simulators timed on this machine, their answers and counts compared, and one
+JSON record per case out (`logs/<case>.json`).
+
+Usage (from this directory, after `./build.sh`):
+    python3 -I compare.py <case>... [runs=<n>] [+development] [+osdi] [+pin:<plan field>=<value>]...
+    # runs: processes per simulator (default 7); +development: also the development
+    # driver; +osdi: also ngspice loading the same .va through OSDI; +pin: also the
+    # release on one worker with that plan field pinned
+    python3 -I compare.py list
+
+Each description is written once, below, and rendered twice: as an ngspice
+deck (ngspice's built-in C BSIM4, LEVEL=54, on the bench's `.model` lines,
+`.options klu`, every other option at ngspice's default) and as the core's
+description, which `driver.zig` builds through the core's builder (the
+Verilog-A BSIM4 of `models/bsim4va.va` through VerA, the same cards as the
+bench, `bench/cards/*.zon`). Every transistor is the round-4 decks' inverter
+cell (`pre_chain_bsim4_1k.sp`: 0.4/0.8 um by 0.1 um with junction areas).
+
+Timing: each simulator runs `runs` times as a fresh process, alternating
+ngspice, the core on one worker and the core on two workers, so load drifts
+hit all three alike. Times are each program's own clock: ngspice's `rusage`
+(netlist loading, expansion and parsing; total analysis time, which holds
+CKTsetup, CKTtemp and the analysis), the driver's (parse; circuit build;
+the spine's run, which holds planning, symbolic analysis and the solve).
+The wall around each process is recorded too. The load average is read
+before every case.
+"""
+import glob
+import json
+import math
+import os
+import re
+import statistics
+import subprocess
+import sys
+import tempfile
+import time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
+LOGS = os.path.join(HERE, "logs")
+NGSPICE = "/home/claude/work/r4/oracle/ng/bin/ngspice"
+NGSPICE_OSDI = "/home/claude/work/ngosdi/ng/bin/ngspice"
+NGSPICE_INSTR = "/home/claude/work/r4/oracle/ng-instr/ngspice"
+OSDI_LIBRARY = os.path.join(HERE, "zig-out", "osdi", "bsim4va.osdi")
+DRIVER = {
+    "release": os.path.join(HERE, "zig-out", "release", "bin", "vs-driver"),
+    "release_probe": os.path.join(HERE, "zig-out", "release-probe", "bin", "vs-driver"),
+    "development": os.path.join(HERE, "zig-out", "development", "bin", "vs-driver"),
+}
+RELTOL, VNTOL = 1e-3, 1e-6
+SUPPLY = 1.2
+# The round-4 decks' inverter cell (pre_chain_bsim4_1k.sp, subckt `inv`).
+GEOMETRY = {
+    "nch": {"w": 0.4e-6, "l": 0.1e-6, "ad": 0.1e-12, "as": 0.1e-12, "pd": 1.3e-6, "ps": 1.3e-6},
+    "pch": {"w": 0.8e-6, "l": 0.1e-6, "ad": 0.2e-12, "as": 0.2e-12, "pd": 2.1e-6, "ps": 2.1e-6},
+}
+CARD_FILES = {"nch": "bsim4_nch.zon", "pch": "bsim4_pch.zon"}
+
+
+def card(name):
+    """The `.model` line and the bsim4va parameters of `bench/cards/<file>`."""
+    text = open(os.path.join(ROOT, "bench", "cards", CARD_FILES[name])).read()
+    line = re.search(r'\.line = "([^"]*)"', text).group(1)
+    parameters = [(n, float(v)) for n, v in re.findall(r'\.name = "([^"]+)", \.value = ([^ ]+) \}', text)]
+    return re.sub(r"^\.model\s+\S+", f".model {name}", line, flags=re.I), parameters
+
+
+class Description:
+    """One circuit and its analysis, rendered for both simulators."""
+
+    def __init__(self):
+        self.nodes, self.known = [], set()
+        self.sources, self.resistors, self.capacitors, self.transistors = [], [], [], []
+        self.analysis, self.watch = ("op",), []
+
+    def node(self, name):
+        if name != "0" and name not in self.known:
+            self.known.add(name)
+            self.nodes.append(name)
+        return name
+
+    def vdc(self, name, plus, minus, volts, ac=None):
+        self.sources.append((name, self.node(plus), self.node(minus), ("dc", volts), ac))
+
+    def vpulse(self, name, plus, minus, low, high, delay, rise, fall, width, period):
+        self.sources.append((name, self.node(plus), self.node(minus), ("pulse", (low, high, delay, rise, fall, width, period)), None))
+
+    def r(self, a, b, ohms):
+        self.resistors.append((self.node(a), self.node(b), ohms))
+
+    def c(self, a, b, farads):
+        self.capacitors.append((self.node(a), self.node(b), farads))
+
+    def inverter(self, gate, out, vdd="vdd", vss="0"):
+        self.transistors.append(("pch", self.node(out), self.node(gate), self.node(vdd), self.node(vdd)))
+        self.transistors.append(("nch", out, gate, self.node(vss), self.node(vss)))
+
+    def source_row(self, name):
+        return [s[0] for s in self.sources].index(name)
+
+    def core_text(self):
+        lines = [f"node {n}" for n in self.nodes]
+        for name in ("nch", "pch"):
+            used = sum(1 for t in self.transistors if t[0] == name)
+            if used:
+                geometry = " ".join(f"{k}={v!r}" for k, v in GEOMETRY[name].items())
+                parameters = " ".join(f"{k}={v!r}" for k, v in card(name)[1])
+                lines.append(f"card {name} bsim4va {used} geometry {geometry} parameters {parameters}")
+        for _, plus, minus, (kind, values), _ in self.sources:
+            if kind == "dc":
+                lines.append(f"vdc {plus} {minus} {values!r}")
+            else:
+                lines.append("vpulse " + " ".join([plus, minus] + [repr(v) for v in values]))
+        lines += [f"r {a} {b} {ohms!r}" for a, b, ohms in self.resistors]
+        lines += [f"c {a} {b} {farads!r}" for a, b, farads in self.capacitors]
+        lines += [f"m {t[0]} {t[1]} {t[2]} {t[3]} {t[4]}" for t in self.transistors]
+        kind = self.analysis[0]
+        if kind == "op":
+            lines.append("op")
+        elif kind == "tran":
+            lines.append(f"tran {self.analysis[1]!r} {self.analysis[2]!r}")
+        elif kind == "dc":
+            _, source, start, stop, step = self.analysis
+            lines.append(f"dc {self.source_row(source)} {start!r} {stop!r} {step!r}")
+        else:
+            _, source, per_decade, start, stop = self.analysis
+            lines.append(f"ac {self.source_row(source)} {per_decade} {start!r} {stop!r}")
+        if self.watch:
+            lines.append("watch " + " ".join(self.watch))
+        return "\n".join(lines) + "\n"
+
+    def ngspice_deck(self, out, flavor="builtin", osdi=None):
+        """The deck; `flavor` is `builtin` (C BSIM4) or `osdi` (the same `.va` through OSDI)."""
+        lines = ["* generated by research/vs-ngspice/compare.py"]
+        for name in ("nch", "pch"):
+            line, parameters = card(name)
+            if flavor == "builtin":
+                lines.append(line)
+            else:
+                lines.append(f".model {name} bsim4va " + " ".join(f"{k}={v!r}" for k, v in parameters))
+        for name, plus, minus, (kind, values), ac in self.sources:
+            if kind == "dc":
+                text = f"{name} {plus} {minus} dc {values!r}"
+            else:
+                text = f"{name} {plus} {minus} pulse(" + " ".join(repr(v) for v in values) + ")"
+            if ac is not None:
+                text += f" ac {ac!r}"
+            lines.append(text)
+        lines += [f"r{k} {a} {b} {ohms!r}" for k, (a, b, ohms) in enumerate(self.resistors)]
+        lines += [f"c{k} {a} {b} {farads!r}" for k, (a, b, farads) in enumerate(self.capacitors)]
+        prefix = "m" if flavor == "builtin" else "n"
+        for k, (name, d, g, s, b) in enumerate(self.transistors):
+            geometry = " ".join(f"{key}={value!r}" for key, value in GEOMETRY[name].items())
+            lines.append(f"{prefix}{k} {d} {g} {s} {b} {name} {geometry}")
+        lines += [".options klu", ".control", "set wr_singlescale", "set wr_vecnames", "option numdgt=17"]
+        if flavor == "osdi":
+            lines.append(f"pre_osdi {osdi}")
+        kind = self.analysis[0]
+        if kind == "op":
+            lines += ["op", "rusage all", "print all"]
+        elif kind == "tran":
+            lines += [f"tran {self.analysis[1]!r} {self.analysis[2]!r}", "rusage all"]
+            lines.append(f"wrdata {out} " + " ".join(f"v({n})" for n in self.watch))
+        elif kind == "dc":
+            _, source, start, stop, step = self.analysis
+            lines += [f"dc {source} {start!r} {stop!r} {step!r}", "rusage all"]
+            lines.append(f"wrdata {out} " + " ".join(f"v({n})" for n in self.watch))
+        else:
+            _, source, per_decade, start, stop = self.analysis
+            lines += [f"ac dec {per_decade} {start!r} {stop!r}", "rusage all"]
+            for k, n in enumerate(self.watch):
+                lines += [f"let re{k} = real(v({n}))", f"let im{k} = imag(v({n}))"]
+            lines.append(f"wrdata {out} " + " ".join(f"re{k} im{k}" for k in range(len(self.watch))))
+        lines += ["quit", ".endc", ".end"]
+        return "\n".join(lines) + "\n"
+
+    def size(self):
+        return {"transistors": len(self.transistors), "nodes": len(self.nodes), "resistors": len(self.resistors),
+                "capacitors": len(self.capacitors)}
+
+
+# ---- the circuits ----
+
+PULSE = (0.0, SUPPLY, 0.1e-9, 50e-12, 50e-12, 0.45e-9, 1e-9)
+
+
+def chain(stages, pulse, segments=0, vin=0.0):
+    """`stages` inverters in a row from `in`, optionally through an RC
+    ladder of `segments` (50 ohm, 2 fF each, the bench's `parasitics.ladder`)
+    into every stage after the first: `circuits.cmosChain`'s structure."""
+    d = Description()
+    d.vdc("vdd", "vdd", "0", SUPPLY)
+    if pulse:
+        d.vpulse("vin", "in", "0", *PULSE)
+    else:
+        d.vdc("vin", "in", "0", vin)
+    drive = "in"
+    for stage in range(stages):
+        gate = drive
+        if stage > 0:
+            for segment in range(segments):
+                wire = f"w{stage}_{segment}"
+                d.r(gate, wire, 50.0)
+                d.c(wire, "0", 2e-15)
+                gate = wire
+        d.inverter(gate, f"o{stage}")
+        drive = f"o{stage}"
+    picks = sorted({0, 1, 2, stages // 2, stages - 1})
+    d.watch = [f"o{k}" for k in picks]
+    return d
+
+
+def grid(rows, stages, segments):
+    """`circuits.cmosGrid`'s structure: `rows` chains of `stages` inverters,
+    each stage on its own point of a vdd mesh and a vss mesh (0.5 ohm
+    segments, 20 fF a point), RC wires (50 ohm, 1 fF) between stages
+    coupled row to row by 0.5 fF, every input at 0 V."""
+    d = Description()
+    d.vdc("vdd", "pv0_0", "0", SUPPLY)
+    d.vdc("vss", "pg0_0", "0", 0.0)
+    d.vdc("vin", "in", "0", 0.0)
+    for plane in ("pv", "pg"):
+        for row in range(rows):
+            for column in range(stages):
+                point = f"{plane}{row}_{column}"
+                d.c(point, "0", 20e-15)
+                if column > 0:
+                    d.r(f"{plane}{row}_{column - 1}", point, 0.5)
+                if row > 0:
+                    d.r(f"{plane}{row - 1}_{column}", point, 0.5)
+    previous = {}
+    for row in range(rows):
+        current = {}
+        drive = "in"
+        for stage in range(stages):
+            gate = drive
+            if stage > 0:
+                for segment in range(segments):
+                    wire = f"w{row}_{stage}_{segment}"
+                    d.r(gate, wire, 50.0)
+                    d.c(wire, "0", 1e-15)
+                    current[(stage, segment)] = wire
+                    if row > 0:
+                        d.c(previous[(stage, segment)], wire, 0.5e-15)
+                    gate = wire
+            out = f"o{row}_{stage}"
+            d.inverter(gate, out, vdd=f"pv{row}_{stage}", vss=f"pg{row}_{stage}")
+            drive = out
+        previous = current
+    return d
+
+
+def inverting_chain(stages):
+    """`stages` inverting amplifiers in a row, each an inverter with 10 kohm
+    in and 10 kohm of feedback (a gain near -1 at low frequency) and 5 fF on
+    its output; the input at 0.55 V carries the AC source."""
+    d = Description()
+    d.vdc("vdd", "vdd", "0", SUPPLY)
+    d.vdc("vin", "in", "0", 0.55, ac=1.0)
+    previous = "in"
+    for stage in range(stages):
+        a, out = f"a{stage}", f"o{stage}"
+        d.r(previous, a, 10e3)
+        d.r(out, a, 10e3)
+        d.inverter(a, out)
+        d.c(out, "0", 5e-15)
+        previous = out
+    picks = sorted({0, stages // 2, stages - 1})
+    d.watch = [f"o{k}" for k in picks]
+    return d
+
+
+def common_source():
+    """The AC fixture's amplifier (`tests/fixtures/ngspice_ac.py`): one nMOS,
+    its gate at 0.8 V with the AC source, 10 kohm from 1.2 V, 10 fF."""
+    d = Description()
+    d.vdc("vdd", "vdd", "0", SUPPLY)
+    d.vdc("vg", "g", "0", 0.8, ac=1.0)
+    d.r("vdd", "out", 10e3)
+    d.c("out", "0", 10e-15)
+    d.transistors.append(("nch", d.node("out"), "g", "0", "0"))
+    d.watch = ["out"]
+    return d
+
+
+def with_analysis(d, analysis):
+    d.analysis = analysis
+    return d
+
+
+CASES = {
+    "op_chain_100": lambda: chain(50, False),
+    "op_chain_1k": lambda: chain(500, False),
+    "op_chain_10k": lambda: chain(5000, False),
+    "tran_chain_100": lambda: with_analysis(chain(50, True), ("tran", 10e-12, 2e-9)),
+    "tran_chain_1k": lambda: with_analysis(chain(500, True), ("tran", 10e-12, 2e-9)),
+    "tran_chain_10k": lambda: with_analysis(chain(5000, True), ("tran", 10e-12, 2e-9)),
+    "tran_post_200": lambda: with_analysis(chain(100, True, segments=10), ("tran", 10e-12, 2e-9)),
+    "tran_post_2k": lambda: with_analysis(chain(1000, True, segments=10), ("tran", 10e-12, 2e-9)),
+    "dc_sweep_64": lambda: with_analysis(chain(50, False), ("dc", "vin", 0.0, SUPPLY, SUPPLY / 63)),
+    "dc_sweep_1024": lambda: with_analysis(chain(50, False), ("dc", "vin", 0.0, SUPPLY, SUPPLY / 1023)),
+    "ac_cs_1001": lambda: with_analysis(common_source(), ("ac", "vg", 200, 1e6, 1e11)),
+    "ac_amp_100": lambda: with_analysis(inverting_chain(50), ("ac", "vin", 200, 1e6, 1e11)),
+    "op_mesh_1k": lambda: grid(24, 24, 4),
+}
+
+
+# ---- running ----
+
+def load():
+    return open("/proc/loadavg").read().split()[:3]
+
+
+def run_ngspice(binary, deck, work, tag):
+    """One fresh ngspice process: its rusage fields, its log, its process wall."""
+    path = os.path.join(work, f"{tag}.cir")
+    with open(path, "w") as handle:
+        handle.write(deck)
+    started = time.perf_counter()
+    done = subprocess.run([binary, "-b", path], capture_output=True, text=True, cwd=work)
+    log = done.stdout + "\n" + done.stderr
+    wall = time.perf_counter() - started
+    if done.returncode != 0:
+        raise SystemExit(f"ngspice failed on {tag}:\n{done.stdout[-3000:]}\n{done.stderr[-3000:]}")
+    fields = {}
+    for line in done.stdout.splitlines():
+        match = re.match(r"^([A-Za-z][A-Za-z ,\-]+?)(?: \(seconds\))? = ([-+0-9.eE]+)\s*$", line.strip())
+        if match:
+            fields[match.group(1)] = float(match.group(2))
+    return {"wall": wall, "rusage": fields, "log": log}
+
+
+def run_core(variant, description, work, tag, workers, repeats=1, pins=()):
+    path = os.path.join(work, f"{tag}.txt")
+    if not os.path.exists(path):
+        with open(path, "w") as handle:
+            handle.write(description)
+    answers = os.path.join(work, f"{tag}.{variant}.{workers}.out")
+    started = time.perf_counter()
+    done = subprocess.run([DRIVER[variant], path, answers, f"workers={workers}", f"repeats={repeats}", *pins],
+                          capture_output=True, text=True)
+    wall = time.perf_counter() - started
+    if done.returncode != 0:
+        raise SystemExit(f"the core failed on {tag}: {done.stderr[-3000:]}")
+    return parse_core(open(answers).read()) | {"wall": wall}
+
+
+def parse_core(text):
+    out = {"regions": {}, "rows": [], "plan": []}
+    in_plan = False
+    for line in text.splitlines():
+        fields = line.split()
+        head = fields[0]
+        if head == "plan":
+            in_plan = True
+        elif head == "result":
+            in_plan = False
+            out["points"] = int(fields[2])
+            out["complex"] = fields[4] == "true"
+        elif in_plan:
+            out["plan"].append(line)
+        elif head in ("parse_ns", "build_ns", "unknowns", "workers"):
+            out[head] = int(fields[1])
+        elif head == "run_ns":
+            out["run_ns"] = [int(v) for v in fields[1:]]
+        elif head == "status":
+            out["status"] = fields[1]
+        elif head == "iterations":
+            out["iterations"] = [int(v) for v in fields[1:]]
+        elif head == "steps":
+            out["steps"] = {fields[k]: int(fields[k + 1]) for k in range(1, len(fields), 2)}
+        elif head == "continuation":
+            out.setdefault("continuation", []).append(" ".join(fields[1:]))
+        elif head == "ledger_row":
+            out.setdefault("ledger_rows", []).append([int(v) for v in fields[1:]])
+        elif head == "region":
+            out["regions"][fields[1]] = [int(v) for v in fields[2:]]
+        elif head == "columns":
+            out["columns"] = fields[2:] if fields[1] == "all" else fields[1:]
+        elif head == "row":
+            out["rows"].append([float(v) for v in fields[1:]])
+    return out
+
+
+def ngspice_answers(description, result, out_path):
+    """ngspice's answers in the core's column names."""
+    kind = description.analysis[0]
+    if kind == "op":
+        values = {}
+        for line in result["log"].splitlines():
+            match = re.match(r"^(\S+) = ([-+0-9.eE]+)$", line.strip())
+            if match and "#" not in match.group(1) and match.group(1) in description.known:
+                values[f"v({match.group(1)})"] = float(match.group(2))
+        return values
+    with open(out_path) as handle:
+        rows = [line.split() for line in handle.read().splitlines() if line.strip()]
+    return [[float(v) for v in row] for row in rows[1:]]
+
+
+# ---- comparing ----
+
+def compare(description, ng, core):
+    kind = description.analysis[0]
+    if kind == "op":
+        core_values = dict(zip(core["columns"], core["rows"][0]))
+        worst, bound_worst = 0.0, 0.0
+        for name, want in ng.items():
+            got = core_values[name]
+            worst = max(worst, abs(got - want))
+            bound_worst = max(bound_worst, abs(got - want) / (RELTOL * abs(want) + VNTOL))
+        return {"nodes": len(ng), "max_volts": worst, "max_over_acceptance": bound_worst, "agree": bound_worst <= 1.0}
+    if kind == "ac":
+        worst, worst_db, worst_degrees = 0.0, 0.0, 0.0
+        if len(ng) != len(core["rows"]):
+            return {"agree": False, "why": f"{len(ng)} frequencies against {len(core['rows'])}"}
+        for a, b in zip(ng, core["rows"]):
+            if abs(a[0] - b[0]) > 1e-9 * a[0]:
+                return {"agree": False, "why": f"frequency {a[0]} against {b[0]}"}
+            for k in range(len(description.watch)):
+                want = complex(a[1 + 2 * k], a[2 + 2 * k])
+                got = complex(b[2 + 2 * k], b[3 + 2 * k])
+                worst = max(worst, abs(got - want) / abs(want))
+                worst_db = max(worst_db, abs(20 * math.log10(abs(got) / abs(want))))
+                worst_degrees = max(worst_degrees, abs(math.degrees(math.atan2((got / want).imag, (got / want).real))))
+        return {"frequencies": len(ng), "max_relative": worst, "max_db": worst_db, "max_degrees": worst_degrees,
+                "agree": worst <= 1e-3}
+    # tran and dc: the scale column then the watched nodes, on each side.
+    rows = core["rows"]
+    same_grid = len(ng) == len(rows) and all(
+        abs(a[0] - b[0]) <= 1e-6 * abs(a[0]) + 1e-21 for a, b in zip(ng, rows))
+    watched = range(1, 1 + len(description.watch))
+    if same_grid:
+        worst = max(abs(b[k] - a[k]) for a, b in zip(ng, rows) for k in watched)
+    else:
+        times = [row[0] for row in rows]
+        worst = max(abs(row_value(rows, times, a[0], k) - a[k]) for a in ng for k in watched)
+    bound = RELTOL * SUPPLY + VNTOL
+    return {"points_ngspice": len(ng), "points_core": len(rows), "same_grid": same_grid,
+            "max_volts": worst, "agree": worst <= bound}
+
+
+def row_value(rows, times, at, column):
+    """The core's column at time `at`, linearly between its accepted points."""
+    low, high = 0, len(times) - 1
+    while high - low > 1:
+        middle = (low + high) // 2
+        if times[middle] <= at:
+            low = middle
+        else:
+            high = middle
+    span = times[high] - times[low]
+    theta = 0.0 if span == 0 else (at - times[low]) / span
+    return rows[low][column] + theta * (rows[high][column] - rows[low][column])
+
+
+def median_spread(values):
+    ordered = sorted(values)
+    return {"median": statistics.median(ordered), "min": ordered[0], "max": ordered[-1], "n": len(ordered),
+            "values": list(values)}
+
+
+def ngspice_seconds(result):
+    usage = result["rusage"]
+    parse = sum(usage.get(k, 0.0) for k in ("Netlist loading time", "Subckt and Param expansion time", "Netlist parsing time"))
+    return parse, usage["Total analysis time"]
+
+
+def bsim4_instr(log):
+    """BSIM4's load time and instances visited per mode, from `ng-instr`'s ORACLE lines."""
+    out = {}
+    for mode in ("dc", "tran"):
+        load = re.search(rf"ORACLE dev mode={mode} name=BSIM4 calls=(\d+) sec=([0-9.]+)", log)
+        visited = re.search(rf"ORACLE bsim4 mode={mode} inst_initpred=(\d+) inst_other=(\d+)", log)
+        if load and visited:
+            instances = int(visited.group(1)) + int(visited.group(2))
+            out[mode] = {"loads": int(load.group(1)), "seconds": float(load.group(2)), "instances": instances,
+                         "ns_per_instance": 1e9 * float(load.group(2)) / max(instances, 1)}
+    return out
+
+
+def core_summary(runs_of):
+    last = runs_of[-1]
+    build = [r["build_ns"] * 1e-9 for r in runs_of]
+    spine = [r["run_ns"][0] * 1e-9 for r in runs_of]
+    parse = [r["parse_ns"] * 1e-9 for r in runs_of]
+    return {
+        "parse_s": median_spread(parse), "build_s": median_spread(build), "run_s": median_spread(spine),
+        "build_run_s": median_spread([b + s for b, s in zip(build, spine)]),
+        "process_wall_s": median_spread([r["wall"] for r in runs_of]),
+        "status": last["status"], "iterations": last["iterations"], "steps": last["steps"],
+        "continuation": last.get("continuation"), "unknowns": last["unknowns"], "points": last["points"],
+        "plan": last["plan"],
+    }
+
+
+def profile(variant, description, work, name, pins=()):
+    """One run with the probe in, one worker: the regions of a cold run."""
+    result = run_core(variant, description.core_text(), work, name + "_probe", 1, pins=pins)
+    return {"regions": result["regions"], "ledger_rows": result.get("ledger_rows"), "iterations": result["iterations"], "steps": result["steps"],
+            "run_s": result["run_ns"][0] * 1e-9, "continuation": result.get("continuation")}
+
+
+def measure(name, runs, extras):
+    description = CASES[name]()
+    kind = description.analysis[0]
+    record = {"case": name, "size": description.size(), "analysis": list(description.analysis),
+              "load_before": load(), "runs": runs, "machine": machine()}
+    # What the core runs, interleaved with ngspice: the release on one and two
+    # workers; an operating point also with the continuation ladder pinned
+    # (ngspice's own algorithm: Newton from zero, then gmin and source
+    # stepping); the development path when asked.
+    variants = {"core_1": ("release", 1, ()), "core_2": ("release", 2, ())}
+    if kind == "op":
+        variants["core_1_continuation"] = ("release", 1, ("initialiser=continuation",))
+    if "+development" in extras:
+        variants["core_1_development"] = ("development", 1, ())
+    for extra in sorted(extras):
+        if extra.startswith("+pin:"):
+            variants["core_1_" + extra[5:].replace("=", "_")] = ("release", 1, (extra[5:],))
+    with tempfile.TemporaryDirectory() as work:
+        ng_out = os.path.join(work, "ng.txt")
+        deck = description.ngspice_deck(ng_out)
+        record["deck_lines"] = deck.count("\n")
+        core_text = description.core_text()
+        with open(os.path.join(work, f"{name}.txt"), "w") as handle:
+            handle.write(core_text)
+        ng_runs, osdi_runs = [], []
+        core_runs = {key: [] for key in variants}
+        osdi_out = os.path.join(work, "osdi.txt")
+        osdi_deck = description.ngspice_deck(osdi_out, "osdi", OSDI_LIBRARY)
+        for _ in range(runs):
+            ng_runs.append(run_ngspice(NGSPICE, deck, work, name))
+            for key, (variant, workers, pins) in variants.items():
+                core_runs[key].append(run_core(variant, core_text, work, name, workers, pins=pins))
+            if "+osdi" in extras:
+                osdi_runs.append(run_ngspice(NGSPICE_OSDI, osdi_deck, work, name + "_osdi"))
+        ng_answers = ngspice_answers(description, ng_runs[-1], ng_out)
+        record["agreement"] = {key: compare(description, ng_answers, core_runs[key][-1]) for key in variants}
+        record["bitwise_one_two_workers"] = core_runs["core_1"][-1]["rows"] == core_runs["core_2"][-1]["rows"]
+        record["ngspice"] = ngspice_summary(ng_runs, kind)
+        if osdi_runs:
+            record["ngspice_osdi"] = ngspice_summary(osdi_runs, kind)
+            record["ngspice_osdi"]["aborted"] = "aborted" in osdi_runs[-1]["log"]
+            record["ngspice_osdi"]["messages"] = [line.strip() for line in osdi_runs[-1]["log"].splitlines()
+                                                  if any(w in line for w in ("Timestep too small", "aborted", "gmin", "source stepping"))]
+            record["agreement"]["ngspice_osdi"] = compare_ngspice(description, ng_answers,
+                                                                  ngspice_answers(description, osdi_runs[-1], osdi_out))
+        for key in variants:
+            record[key] = core_summary(core_runs[key])
+        instr = run_ngspice(NGSPICE_INSTR, deck, work, name + "_instr")
+        record["ngspice_bsim4"] = bsim4_instr(instr["log"])
+        record["profile"] = profile("release_probe", description, work, name)
+        if kind == "op" or name == "dc_sweep_64":
+            record["profile_continuation"] = profile("release_probe", description, work, name,
+                                                     ("initialiser=continuation",))
+        record["load_after"] = load()
+    return record
+
+
+def ngspice_summary(ng_runs, kind):
+    parse = [ngspice_seconds(r)[0] for r in ng_runs]
+    analysis = [ngspice_seconds(r)[1] for r in ng_runs]
+    usage = ng_runs[-1]["rusage"]
+    return {
+        "parse_s": median_spread(parse), "analysis_s": median_spread(analysis),
+        "total_s": median_spread([p + a for p, a in zip(parse, analysis)]),
+        "process_wall_s": median_spread([r["wall"] for r in ng_runs]),
+        "tran_s": median_spread([r["rusage"].get("Transient analysis time", 0.0) for r in ng_runs]),
+        "ac_analysis_s": median_spread([r["rusage"].get("AC analysis time", 0.0) for r in ng_runs]),
+        "iterations": usage.get("Total iterations"), "transient_iterations": usage.get("Transient iterations"),
+        "accepted": usage.get("Accepted timepoints"), "rejected": usage.get("Rejected timepoints"),
+        "timepoints": usage.get("Transient timepoints"), "equations": usage.get("Circuit Equations"),
+        "load_s": usage.get("Transient load time") if kind == "tran" else usage.get("Matrix load time"),
+        "factor_s": usage.get("Transient factor time") if kind == "tran" else usage.get("Matrix factor time"),
+        "solve_s": usage.get("Transient solve time") if kind == "tran" else usage.get("Matrix solve time"),
+        "reorder_s": usage.get("Matrix reorder time"), "trunc_s": usage.get("Transient trunc time"),
+        "ac_s": usage.get("AC analysis time"), "ac_load_s": usage.get("AC load time"),
+        "ac_factor_s": usage.get("AC factor time"), "ac_solve_s": usage.get("AC solve time"),
+        "nonzeros": usage.get("Circuit total non-zeroes"),
+        "solver": "KLU" if "Using KLU" in ng_runs[-1]["log"] else "Sparse 1.3",
+        "ladder": rung(ng_runs[-1]["log"]),
+        # Per device type, the load time a binary built from the instrumented tree reports (the OSDI build is one).
+        "device_loads": [{"mode": m.group(1), "device": m.group(2), "loads": int(m.group(3)), "seconds": float(m.group(4))}
+                         for m in re.finditer(r"ORACLE dev mode=(\w+) name=(\w+) calls=(\d+) sec=([0-9.]+)", ng_runs[-1]["log"])],
+    }
+
+
+def compare_ngspice(description, builtin, osdi):
+    """The OSDI run's answers against the built-in model's, in the same shape as `compare`."""
+    kind = description.analysis[0]
+    if kind == "op":
+        worst = max(abs(osdi[k] - v) for k, v in builtin.items())
+        return {"max_volts": worst}
+    if len(builtin) != len(osdi):
+        return {"points_builtin": len(builtin), "points_osdi": len(osdi)}
+    worst = max(abs(a - b) for x, y in zip(builtin, osdi) for a, b in zip(x[1:], y[1:]))
+    return {"points": len(builtin), "max_difference": worst}
+
+
+def machine():
+    cpu = next((line.split(":", 1)[1].strip() for line in open("/proc/cpuinfo") if line.startswith("model name")), "?")
+    return {"cpu": cpu, "vcpus": os.cpu_count(), "memory_kb": int(open("/proc/meminfo").readline().split()[1])}
+
+
+def rung(log):
+    lower = log.lower()
+    if "source stepping" in lower:
+        return "source stepping"
+    return "gmin stepping" if "gmin stepping" in lower else "plain Newton"
+
+
+def main():
+    arguments = sys.argv[1:]
+    if not arguments:
+        sys.stderr.write(__doc__)
+        return 2
+    if arguments == ["list"]:
+        print("\n".join(CASES))
+        return 0
+    runs = 7
+    names, extras = [], set()
+    for argument in arguments:
+        if argument.startswith("runs="):
+            runs = int(argument[5:])
+        elif argument in ("+development", "+osdi") or argument.startswith("+pin:"):
+            extras.add(argument)
+        elif argument in CASES:
+            names.append(argument)
+        else:
+            raise SystemExit(f"no case '{argument}'; the cases: {' '.join(CASES)}")
+    os.makedirs(LOGS, exist_ok=True)
+    for name in names:
+        record = measure(name, runs, extras)
+        with open(os.path.join(LOGS, f"{name}.json"), "w") as handle:
+            json.dump(record, handle, indent=1)
+        summary(record)
+    return 0
+
+
+def summary(record):
+    ng = record["ngspice"]
+    print(f"{record['case']}: {record['size']} load {record['load_before']} -> {record['load_after']}")
+    print(f"  ngspice analysis {ng['analysis_s']['median'] * 1e3:.3f} ms [{ng['analysis_s']['min'] * 1e3:.3f}, "
+          f"{ng['analysis_s']['max'] * 1e3:.3f}] parse {ng['parse_s']['median'] * 1e3:.3f} process "
+          f"{ng['process_wall_s']['median'] * 1e3:.1f}; iterations {ng['iterations']} (tran {ng['transient_iterations']}) "
+          f"accepted {ng['accepted']} rejected {ng['rejected']} {ng['ladder']}")
+    for key in ("ngspice_osdi",):
+        if key in record:
+            o = record[key]
+            print(f"  {key} analysis {o['analysis_s']['median'] * 1e3:.3f} ms iterations {o['iterations']} "
+                  f"accepted {o['accepted']} rejected {o['rejected']} aborted {o['aborted']} {o['messages']}")
+    for key in [k for k in record if k.startswith("core_")]:
+        core = record[key]
+        ratio = ng["analysis_s"]["median"] / core["build_run_s"]["median"]
+        print(f"  {key} build+run {core['build_run_s']['median'] * 1e3:.3f} ms [{core['build_run_s']['min'] * 1e3:.3f}, "
+              f"{core['build_run_s']['max'] * 1e3:.3f}] (build {core['build_s']['median'] * 1e3:.3f}) ratio {ratio:.2f}; "
+              f"iterations {core['iterations']} steps {core['steps']} {core['continuation']}")
+    print(f"  agreement {record['agreement']}; one and two workers bitwise {record['bitwise_one_two_workers']}")
+    print(f"  bsim4 {record['ngspice_bsim4']}")
+
+
+if __name__ == "__main__":
+    sys.exit(main())
