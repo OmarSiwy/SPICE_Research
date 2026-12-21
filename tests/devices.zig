@@ -183,15 +183,20 @@ fn card(comptime kind: device.HandWritten) device.Device(kind).Model {
 }
 
 /// Random inputs of one element of `K`: unknowns in -0.4 to 1.2 (volts or
-/// amperes), instance fields within a factor of two of their defaults.
+/// amperes), instance fields within a factor of two of their defaults, and
+/// each committed bit of a stateful model 0 or 1.
 fn randomInputs(comptime K: type, comptime D: type, random: std.Random) [K.input_count]f64 {
     var in: [K.input_count]f64 = undefined;
     const unknown_count = contract.unknownCount(D);
     for (in[0..unknown_count]) |*value| value.* = random.float(f64) * 1.6 - 0.4;
     const defaults: D.Instance = .{};
-    inline for (@typeInfo(D.Instance).@"struct".field_names, 0..) |field, index| {
+    const field_names = @typeInfo(D.Instance).@"struct".field_names;
+    inline for (field_names, 0..) |field, index| {
         in[unknown_count + index] = @field(defaults, field) * (0.5 + 1.5 * random.float(f64));
     }
+    // Left undefined, a state input read 0xAA bytes in Debug and anything,
+    // a NaN among them, in ReleaseFast.
+    for (in[unknown_count + field_names.len ..]) |*bit| bit.* = @floatFromInt(random.int(u1));
     return in;
 }
 
