@@ -477,6 +477,7 @@ test "the reference setting keeps the incumbent with exact levers; the default t
         .initialiser = .none,
         .bypass = .bit_equal,
         .estimator = .multilevel,
+        .sweep = .none,
     }, standard.what);
     try testing.expectEqual(plan.Class.mode, standard.classOf(.integrator));
     try testing.expectEqual(plan.Class.estimator, standard.classOf(.estimator));
@@ -491,6 +492,7 @@ test "the reference setting keeps the incumbent with exact levers; the default t
         .initialiser = .none,
         .bypass = .bit_equal,
         .estimator = .independent,
+        .sweep = .none,
     }, reference.what);
     try testing.expectEqual(plan.Ordering.nested_dissection, reference.where.ordering);
     for ([_]plan.Field{ .linear, .integrator, .estimator }) |field| try testing.expectEqual(plan.Reason.contract_forbids, reference.reasonOf(field));

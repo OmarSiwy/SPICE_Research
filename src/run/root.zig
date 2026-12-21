@@ -313,6 +313,7 @@ const Spine = struct {
                     .newton_iterations = A.iterations_estimate,
                     .lanes = view.population,
                     .samples = if (A.family == .operating_point) view.population else 1,
+                    .sweep = @hasDecl(A, "sweeps"),
                 }, models);
                 // An integrator pin reaches the batches that step in time and a steady-state
                 // pin the periodic ones (DECISIONS T9, P5): a session holds their operating points too.
@@ -376,9 +377,9 @@ const Spine = struct {
                 if (placed.what.bypass == .bit_equal and !@hasField(@TypeOf(context), "bypass")) return refuse(spine, view, lane_outcomes, .{ .not_built = .bypass });
                 if (placed.what.initialiser == .wave_order and !@hasField(@TypeOf(context), "initialiser")) return refuse(spine, view, lane_outcomes, .{ .not_built = .initialiser });
                 if (placed.what.estimator == .multilevel and !@hasField(@TypeOf(context), "estimator")) return refuse(spine, view, lane_outcomes, .{ .not_built = .estimator });
-                if (@hasField(@TypeOf(context), "bypass")) context.bypass = switch (placed.what.bypass) { inline else => |choice| @field(assembly.Bypass, @tagName(choice)) };
-                if (@hasField(@TypeOf(context), "initialiser")) context.initialiser = switch (placed.what.initialiser) { inline else => |choice| @field(@FieldType(@TypeOf(context), "initialiser"), @tagName(choice)) };
-                if (@hasField(@TypeOf(context), "estimator")) context.estimator = switch (placed.what.estimator) { inline else => |choice| @field(@FieldType(@TypeOf(context), "estimator"), @tagName(choice)) };
+                inline for (.{ "bypass", "initialiser", "estimator", "sweep" }) |name| if (@hasField(@TypeOf(context), name)) {
+                    @field(context, name) = switch (@field(placed.what, name)) { inline else => |choice| @field(@FieldType(@TypeOf(context), name), @tagName(choice)) };
+                };
                 const schedule = spine.schedule.?;
                 const lanes: registry.analysis.Lanes = .{
                     .rows = view.lanes,
@@ -657,6 +658,7 @@ fn unbuilt(placed: plan.Plan) ?plan.Field {
     switch (placed.what.initialiser) { .none, .continuation, .wave_order => {} }
     switch (placed.what.bypass) { .none, .bit_equal => {} }
     switch (placed.what.estimator) { .none, .independent, .multilevel => {} }
+    switch (placed.what.sweep) { .none, .cold, .warm => {} }
     switch (placed.where.evaluate) {
         .cpu => {},
         .cuda, .hip => return .evaluate,

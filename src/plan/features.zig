@@ -111,6 +111,9 @@ pub const Features = struct {
     /// p: the declared population of the lane family this query belongs to
     /// (`sched.Batch.population`), never the size of one batch cut from it.
     lanes: u32 = 1,
+    /// Whether each lane walks the points of a sweep in order (a DC sweep),
+    /// so a point may start from the one before it.
+    sweep: bool = false,
 
     /// The share of elements that are linear parasitics, 0 to 1.
     linear_parasitic_share: f64 = 0,

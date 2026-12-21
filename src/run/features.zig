@@ -32,6 +32,8 @@ pub const Analysis = struct {
     /// The samples of an ensemble: an operating point's population, whose
     /// lanes differ only in their parameters.
     samples: u32 = 1,
+    /// Whether each lane walks the points of a sweep in order (`plan.Features.sweep`).
+    sweep: bool = false,
 };
 
 /// The features of one lane batch. `counts` are the symbolic step's under
@@ -67,6 +69,7 @@ pub fn of(circuit: *const Circuit, jacobian_nonzeros: u64, counts: sparse_lu.Cou
         .newton_iterations = analysis.newton_iterations,
         .lanes = analysis.lanes,
         .samples = analysis.samples,
+        .sweep = analysis.sweep,
         .linear_parasitic_share = if (devices == 0) 0 else @as(f64, @floatFromInt(parasitics)) / @as(f64, @floatFromInt(devices)),
         .duplicate_state_fraction = if (instances == 0) 0 else 1 - @as(f64, @floatFromInt(classes)) / @as(f64, @floatFromInt(instances)),
         .factor_pairs = counts.pairs,
