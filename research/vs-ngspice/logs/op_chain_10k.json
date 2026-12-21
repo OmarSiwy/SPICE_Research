@@ -1,0 +1,224 @@
+{
+ "case": "op_chain_10k",
+ "size": {
+  "transistors": 10000,
+  "nodes": 5002,
+  "resistors": 0,
+  "capacitors": 0
+ },
+ "analysis": [
+  "op"
+ ],
+ "load_before": [
+  "0.62",
+  "0.77",
+  "0.59"
+ ],
+ "runs": 1,
+ "agreement": {
+  "1": {
+   "nodes": 5002,
+   "max_volts": 4.440892098500626e-16,
+   "max_over_acceptance": 6.14856235881142e-11,
+   "agree": true
+  },
+  "2": {
+   "nodes": 5002,
+   "max_volts": 4.440892098500626e-16,
+   "max_over_acceptance": 6.14856235881142e-11,
+   "agree": true
+  }
+ },
+ "agreement_between_workers": true,
+ "ngspice": {
+  "parse_s": {
+   "median": 0.21291870000000002,
+   "min": 0.21291870000000002,
+   "max": 0.21291870000000002,
+   "n": 1
+  },
+  "analysis_s": {
+   "median": 2.38639,
+   "min": 2.38639,
+   "max": 2.38639,
+   "n": 1
+  },
+  "total_s": {
+   "median": 2.5993087,
+   "min": 2.5993087,
+   "max": 2.5993087,
+   "n": 1
+  },
+  "process_wall_s": {
+   "median": 2.5245948130000215,
+   "min": 2.5245948130000215,
+   "max": 2.5245948130000215,
+   "n": 1
+  },
+  "iterations": 412.0,
+  "transient_iterations": 0.0,
+  "accepted": 0.0,
+  "rejected": 0.0,
+  "timepoints": 0.0,
+  "equations": 5005.0,
+  "load_s": 2.11712,
+  "factor_s": 0.0475067,
+  "solve_s": 0.0339284,
+  "reorder_s": 0.00114451,
+  "trunc_s": 0.0,
+  "ac_s": 0.0,
+  "ac_load_s": 0.0,
+  "nonzeros": 20006.0,
+  "solver": "KLU",
+  "ladder": "plain Newton"
+ },
+ "core_1": {
+  "parse_s": {
+   "median": 0.001516395,
+   "min": 0.001516395,
+   "max": 0.001516395,
+   "n": 1
+  },
+  "build_s": {
+   "median": 0.0006289360000000001,
+   "min": 0.0006289360000000001,
+   "max": 0.0006289360000000001,
+   "n": 1
+  },
+  "run_s": {
+   "median": 0.244985901,
+   "min": 0.244985901,
+   "max": 0.244985901,
+   "n": 1
+  },
+  "total_s": {
+   "median": 0.247131232,
+   "min": 0.247131232,
+   "max": 0.247131232,
+   "n": 1
+  },
+  "build_run_s": {
+   "median": 0.245614837,
+   "min": 0.245614837,
+   "max": 0.245614837,
+   "n": 1
+  },
+  "process_wall_s": {
+   "median": 0.25318254200010415,
+   "min": 0.25318254200010415,
+   "max": 0.25318254200010415,
+   "n": 1
+  },
+  "status": "complete",
+  "iterations": [
+   2
+  ],
+  "steps": {
+   "accepted": 0,
+   "rejected": 0,
+   "iterations": 0,
+   "factors": 0
+  },
+  "continuation": [
+   "plain plain=2 gmin=0 source=0"
+  ],
+  "unknowns": 5004,
+  "points": 1,
+  "plan": [
+   "technique      charge_flux_mna              exact      the reference path",
+   "nonlinear      newton_limiting              exact      the reference path",
+   "linear         sparse_lu                    exact      the features do not admit the alternative",
+   "integrator     none                         exact      does not apply here",
+   "steady         none                         exact      does not apply here",
+   "initialiser    wave_order                   mode       registered item, admitted by the features and proven",
+   "bypass         none                         exact      the alternative has not met its oracle",
+   "estimator      none                         exact      does not apply here",
+   "ordering       minimum_degree               exact      the features do not admit the alternative",
+   "evaluate       cpu                          exact      the machine file lists no card",
+   "factor         cpu                          exact      the machine file lists no card",
+   "solve_form     replay                       exact      from the measured row of the binding kernel",
+   "preconditioner double                       exact      does not apply here",
+   "lane_width     w4                           exact      from the measured row of the binding kernel",
+   "threads        1                            exact      no measured row; the build's default",
+   "estimate factor           0.048 ms",
+   "estimate solve            0.119 ms"
+  ]
+ },
+ "core_2": {
+  "parse_s": {
+   "median": 0.00154342,
+   "min": 0.00154342,
+   "max": 0.00154342,
+   "n": 1
+  },
+  "build_s": {
+   "median": 0.0005671210000000001,
+   "min": 0.0005671210000000001,
+   "max": 0.0005671210000000001,
+   "n": 1
+  },
+  "run_s": {
+   "median": 0.221841521,
+   "min": 0.221841521,
+   "max": 0.221841521,
+   "n": 1
+  },
+  "total_s": {
+   "median": 0.223952062,
+   "min": 0.223952062,
+   "max": 0.223952062,
+   "n": 1
+  },
+  "build_run_s": {
+   "median": 0.22240864200000002,
+   "min": 0.22240864200000002,
+   "max": 0.22240864200000002,
+   "n": 1
+  },
+  "process_wall_s": {
+   "median": 0.23066680200008705,
+   "min": 0.23066680200008705,
+   "max": 0.23066680200008705,
+   "n": 1
+  },
+  "status": "complete",
+  "iterations": [
+   2
+  ],
+  "steps": {
+   "accepted": 0,
+   "rejected": 0,
+   "iterations": 0,
+   "factors": 0
+  },
+  "continuation": [
+   "plain plain=2 gmin=0 source=0"
+  ],
+  "unknowns": 5004,
+  "points": 1,
+  "plan": [
+   "technique      charge_flux_mna              exact      the reference path",
+   "nonlinear      newton_limiting              exact      the reference path",
+   "linear         sparse_lu                    exact      the features do not admit the alternative",
+   "integrator     none                         exact      does not apply here",
+   "steady         none                         exact      does not apply here",
+   "initialiser    wave_order                   mode       registered item, admitted by the features and proven",
+   "bypass         none                         exact      the alternative has not met its oracle",
+   "estimator      none                         exact      does not apply here",
+   "ordering       minimum_degree               exact      the features do not admit the alternative",
+   "evaluate       cpu                          exact      the machine file lists no card",
+   "factor         cpu                          exact      the machine file lists no card",
+   "solve_form     replay                       exact      from the measured row of the binding kernel",
+   "preconditioner double                       exact      does not apply here",
+   "lane_width     w4                           exact      from the measured row of the binding kernel",
+   "threads        1                            exact      no measured row; the build's default",
+   "estimate factor           0.048 ms",
+   "estimate solve            0.119 ms"
+  ]
+ },
+ "load_after": [
+  "0.65",
+  "0.77",
+  "0.59"
+ ]
+}
