@@ -7,6 +7,8 @@ The rule, written before any case but logic_10k was timed and before digital_pll
 were priced): relax if no transistor's channel hangs on a wire mesh cut from the blocks (`tied` = 0) and no block has over 64
 unknowns; a circuit without transistors is never relaxed. Killed if it picks the slower method on one large case (1,000
 transistors or more) or on over one in ten of all, a case within 10% counting as right either way.
+Result (logs/choose_1.txt, a disturbed turn): right on 8 of 8 with 1,000 transistors or more, wrong on 4 of 24 in all
+(mesh_600, logic_100, logic_100_rc, chain_analog), so killed by its second condition.
 Against ngspice's own loop with KLU on one core; the method that ships beside it may be faster than that.
 """
 import json
