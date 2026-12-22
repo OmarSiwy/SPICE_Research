@@ -1,0 +1,37 @@
+# Builds the testbed's transistor library the way a runner does, research/testbed/model/public.sh, whenever something it is
+# made of changes. The gate builds the core only: on 22 Dec 2026 a merge broke this script and the gate stayed green.
+# It fails when the script fails, when a generated file has another hash than generated.sha256, or when the library lacks a
+# function that lib.zig exports.
+name: model
+on:
+  push:
+    branches: ["check/**", main]
+    paths:
+      - research/testbed/model/**
+      - src/vera/**
+      - models/bsim4va.va
+      - build.zig.zon
+      - .github/workflows/model.yml
+permissions:
+  contents: read
+concurrency:
+  group: model-${{ github.ref }}
+  cancel-in-progress: true
+defaults:
+  run:
+    shell: bash
+jobs:
+  library:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -m pip install --quiet --break-system-packages ziglang==0.17.1
+      - run: bash research/testbed/model/public.sh "$RUNNER_TEMP/model"
+      - name: every exported function is there
+        run: |
+          nm -D --defined-only "$RUNNER_TEMP/model/libmodel.so" | awk '{ print $3 }' | sort > "$RUNNER_TEMP/there"
+          sed -n 's/^export fn \([a-z_0-9]*\).*/\1/p' research/testbed/model/lib.zig | sort > "$RUNNER_TEMP/asked"
+          test -s "$RUNNER_TEMP/asked"
+          missing=$(comm -13 "$RUNNER_TEMP/there" "$RUNNER_TEMP/asked")
+          [ -z "$missing" ] || { echo "::error::missing from libmodel.so: $missing"; exit 1; }
