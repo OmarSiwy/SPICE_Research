@@ -486,7 +486,7 @@ CASES = {
     "ring_10k": lambda: with_analysis(rings(186), ("tran", 10e-12, 1e-9)),
     "logic_100": lambda: with_analysis(logic(5, 6), ("tran", 10e-12, 2e-9)),
     "logic_1k": lambda: with_analysis(logic(12, 25), ("tran", 10e-12, 2e-9)),
-    "logic_10k": lambda: with_analysis(logic(24, 125), ("tran", 10e-12, 0.45e-9)),
+    "logic_10k": lambda: with_analysis(logic(24, 125), ("tran", 10e-12, 0.36e-9)),
     "sram_100": lambda: with_analysis(sram(4, 3), ("tran", 10e-12, 1e-9)),
     "sram_1k": lambda: with_analysis(sram(16, 10), ("tran", 10e-12, 1e-9)),
     "sram_10k": lambda: with_analysis(sram(64, 26), ("tran", 10e-12, 1e-9)),
