@@ -123,6 +123,7 @@ struct Hooks {
     Hook<bool(Run&, Clock&, const Step&, const Bound&)> judge;  // true: accepted; either way the clock says what next
     Hook<void(Run&, Lane&, const Past&)> bound;             // fills Lane::bound
     Hook<void(Run&, Lane&, const Past&)> formula;           // fills Lane::formula from Lane::step and stage_index
+    Hook<double(Run&, const Lane&, size_t source)> source;  // the value a source node takes in this lane
     // Newton.
     Hook<void(Run&, Lane&, const Past&)> predict;           // the first iterate of a step
     Hook<void(Run&, Lane&)> evaluate;                       // fills Lane::device from Lane::x; may set values_only
