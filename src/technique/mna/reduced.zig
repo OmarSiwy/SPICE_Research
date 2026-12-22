@@ -22,6 +22,7 @@ const kernel = @import("kernel");
 const solver = @import("solver");
 const Circuit = core.circuit.Circuit;
 const Pattern = core.pattern.Pattern;
+const Stretch = kernel.pull.Stretch;
 const Term = device.staging.Term;
 const PullMap = device.staging.PullMap;
 const Reduction = solver.linear.reduction.Reduction;
@@ -61,11 +62,14 @@ pub fn of(memory: Allocator, gpa: Allocator, circuit: *const Circuit, whole: Pat
     const touched = try memory.alloc(u32, count);
     const segments = try gpa.alloc(u32, count);
     defer gpa.free(segments);
-    const bare = try memory.alloc(u32, split.from.len - count);
+    var bare: std.ArrayList(Stretch) = .empty;
     var k: usize = 0;
     for (split.from, 0..) |slot, entry| {
         if (segment_of[slot] == none) {
-            bare[entry - k] = @intCast(entry);
+            const last = if (bare.items.len == 0) null else &bare.items[bare.items.len - 1];
+            if (last != null and last.?.to + last.?.count == entry and last.?.from + last.?.count == slot) {
+                last.?.count += 1;
+            } else try bare.append(memory, .{ .from = slot, .to = @intCast(entry), .count = 1 });
         } else {
             touched[k] = @intCast(entry);
             segments[k] = segment_of[slot];
@@ -74,7 +78,7 @@ pub fn of(memory: Allocator, gpa: Allocator, circuit: *const Circuit, whole: Pat
     }
     return .{ .split = split, .pull = .{
         .from = split.from,
-        .bare = bare,
+        .bare = try bare.toOwnedSlice(memory),
         .touched = touched,
         .conductance = try segmentsOf(memory, pull.conductance, segments),
         .capacitance = try segmentsOf(memory, pull.capacitance, segments),

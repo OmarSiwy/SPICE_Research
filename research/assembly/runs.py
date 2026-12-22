@@ -86,8 +86,10 @@ def times(release, probed, repeats, cases):
                     for name, row in run(probed, case, work, PINS[pin])["regions"].items():
                         region[pin].setdefault(name, []).append(row[2] / 1e6)
         for name, (a, b) in ({"run": (total["whole"], total["reduced"])} | {n: (region["whole"].get(n, [0]), region["reduced"].get(n, [0])) for n in SHOWN}).items():
-            x, y = statistics.median(a), statistics.median(b)
-            print(f"{case} {name}: whole {x:.3f} ms ({min(a):.3f} to {max(a):.3f}), reduced {y:.3f} ({min(b):.3f} to {max(b):.3f}), ratio {y / x if x else float('nan'):.3f}", flush=True)
+            pairs = sorted(q / p if p else math.nan for p, q in zip(a, b))
+            at = [pairs[min(len(pairs) - 1, int(f * len(pairs)))] for f in (0.25, 0.5, 0.75)]
+            print(f"{case} {name}: whole {statistics.median(a):.3f} ms (least {min(a):.3f}, most {max(a):.3f}), reduced {statistics.median(b):.3f} ({min(b):.3f}, {max(b):.3f}), "
+                  f"a pair's ratio {at[1]:.3f} (quartiles {at[0]:.3f} to {at[2]:.3f}), of the least {min(b) / min(a) if min(a) else math.nan:.3f}", flush=True)
     print("load", open("/proc/loadavg").read().strip())
     return 0
 

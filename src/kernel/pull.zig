@@ -21,6 +21,7 @@
 //! Contents:
 //! - `pub const Jacobian = struct`: the iteration plane's terms over the slots they touch.
 //! - `pub const Listed = struct`: a matrix plane some of whose entries are read, each from its own slot.
+//! - `pub const Stretch = struct`: entries of such a plane whose slots lie side by side too.
 //! - `pub const Charges = struct`: the charge part of a transient's residual.
 //! - `pub fn jacobian(pool: *exec.Pool, width: exec.Width, pull: Jacobian, base: []const f64, stage: []const f64, weights: ?[]const f64, out: []f64, lane_count: u32) void`
 //! - `pub fn listed(pool: *exec.Pool, width: exec.Width, pull: Listed, span: [2]u32, base: []const f64, stage: []const f64, weights: ?[]const f64, out: []f64, lane_count: u32) void`
@@ -54,11 +55,14 @@ pub const Jacobian = struct {
 /// together name every entry once.
 pub const Listed = struct {
     from: []const u32,
-    bare: []const u32,
+    bare: []const Stretch,
     touched: []const u32,
     conductance: PullMap,
     capacitance: PullMap,
 };
+
+/// Entries `to ..` of a listed plane that are the slots `from ..` in the same order, `count` of them.
+pub const Stretch = struct { from: u32, to: u32, count: u32 };
 
 /// The charge part of a transient's residual: the step-size devices'
 /// charges at zero (`offset`), the iteration devices' terms per row
@@ -111,7 +115,7 @@ pub fn listed(pool: *exec.Pool, width: exec.Width, pull: Listed, span: [2]u32, b
     assert(lane_count >= 1);
     assert(span[0] <= span[1] and span[1] <= pull.from.len);
     assert(out.len >= pull.from.len * lane_count);
-    assert(pull.bare.len + pull.touched.len == pull.from.len);
+    assert(pull.touched.len <= pull.from.len);
     assert(pull.conductance.slotCount() == pull.touched.len);
     assert(pull.capacitance.slotCount() == pull.touched.len);
     if (weights) |each| assert(each.len == lane_count);
@@ -159,7 +163,7 @@ fn jacobianAt(comptime W: usize, comptime weighted: bool, pool: *exec.Pool, cont
             const first = @as(usize, index) * reduce.slots_per_chunk;
             const end = @min(shared.out.len / lanes, first + reduce.slots_per_chunk);
             assert(first < end);
-            plusZero(W, shared.base, shared.out, first * lanes, end * lanes);
+            plusZero(W, shared.base, first * lanes, shared.out, first * lanes, (end - first) * lanes);
             const slots = shared.pull.slots;
             const touched_end = std.sort.lowerBound(u32, slots, end, order);
             for (std.sort.lowerBound(u32, slots, first, order)..touched_end) |touched| {
@@ -171,15 +175,15 @@ fn jacobianAt(comptime W: usize, comptime weighted: bool, pool: *exec.Pool, cont
     }.chunk);
 }
 
-/// `out = base + 0` for elements `first .. end`, `W` at a time and one at
-/// a time past the last full group.
-fn plusZero(comptime W: usize, base: []const f64, out: []f64, first: usize, end: usize) void {
-    assert(first <= end);
-    assert(end <= out.len);
-    const wide_end = first + (end - first) / W * W;
-    var element = first;
-    while (element < wide_end) : (element += W) Lanes(f64, W).store(out, element, Lanes(f64, W).load(base, element) + Lanes(f64, W).splat(0));
-    while (element < end) : (element += 1) out[element] = base[element] + 0;
+/// `out[to ..] = base[from ..] + 0` for `count` elements, `W` at a time
+/// and one at a time past the last full group.
+fn plusZero(comptime W: usize, base: []const f64, from: usize, out: []f64, to: usize, count: usize) void {
+    assert(from + count <= base.len);
+    assert(to + count <= out.len);
+    const wide_end = count / W * W;
+    var element: usize = 0;
+    while (element < wide_end) : (element += W) Lanes(f64, W).store(out, to + element, Lanes(f64, W).load(base, from + element) + Lanes(f64, W).splat(0));
+    while (element < count) : (element += 1) out[to + element] = base[from + element] + 0;
 }
 
 /// `listed` at width `W`, with or without the weighted capacitance.
@@ -192,10 +196,12 @@ fn listedAt(comptime W: usize, comptime weighted: bool, pool: *exec.Pool, contex
             const wide_end = lanes / W * W;
             const from = shared.pull.from;
             const bare = shared.pull.bare;
-            for (bare[std.sort.lowerBound(u32, bare, first, order)..std.sort.lowerBound(u32, bare, end, order)]) |entry| {
-                const slot: usize = from[entry];
-                plusZeroAt(W, shared.base, shared.out, slot * lanes, entry * lanes, wide_end);
-                plusZeroAt(1, shared.base, shared.out, slot * lanes + wide_end, entry * lanes + wide_end, lanes - wide_end);
+            // From the first stretch that ends past `first`, each cut to the chunk.
+            for (bare[std.sort.lowerBound(Stretch, bare, first, endOrder)..]) |stretch| {
+                const start = @max(first, stretch.to);
+                const stop = @min(end, @as(usize, stretch.to) + stretch.count);
+                if (start >= stop) break;
+                plusZero(W, shared.base, (start - stretch.to + stretch.from) * lanes, shared.out, start * lanes, (stop - start) * lanes);
             }
             const touched = shared.pull.touched;
             const touched_end = std.sort.lowerBound(u32, touched, end, order);
@@ -206,13 +212,6 @@ fn listedAt(comptime W: usize, comptime weighted: bool, pool: *exec.Pool, contex
             }
         }
     }.chunk);
-}
-
-/// `out[to ..] = base[from ..] + 0` for `count` elements, `W` at a time.
-inline fn plusZeroAt(comptime W: usize, base: []const f64, out: []f64, from: usize, to: usize, count: usize) void {
-    const F = Lanes(f64, W);
-    var lane: usize = 0;
-    while (lane < count) : (lane += W) F.store(out, to + lane, F.load(base, from + lane) + F.splat(0));
 }
 
 /// Lanes `first .. end` of touched slot `touched`, `W` at a time.
@@ -287,4 +286,9 @@ inline fn sum(comptime F: type, terms: []const Term, stage: []const f64, lane: u
 /// The order of two slots, for the bisection of a chunk's touched slots.
 fn order(slot: usize, item: u32) std.math.Order {
     return std.math.order(slot, item);
+}
+
+/// The order of `entry` against where a stretch ends: `.lt` where it lies inside or before, so that the bisection stops there.
+fn endOrder(entry: usize, stretch: Stretch) std.math.Order {
+    return if (entry < @as(usize, stretch.to) + stretch.count) .lt else .gt;
 }

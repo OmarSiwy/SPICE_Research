@@ -17,6 +17,7 @@ const assembly = @import("assembly");
 const technique = @import("techniques").Module(.charge_flux_mna);
 const circuits = @import("circuits");
 const laneIndex = core.lanes.laneIndex;
+const Circuit = core.circuit.Circuit;
 const PullMap = @TypeOf(@as(technique.System, undefined).capacitance_iteration);
 
 // ---- private ----
@@ -49,6 +50,71 @@ fn draw(random: std.Random, plane: []f64) void {
 
 fn expectSameBits(expected: []const f64, actual: []const f64) !void {
     try testing.expectEqualSlices(u64, @ptrCast(expected), @ptrCast(actual));
+}
+
+/// The reduced assembly of `circuit` against the whole one, on `workers`.
+fn expectReducedBits(gpa: Allocator, random: std.Random, circuit: *const Circuit, workers: u32) !void {
+    var layout: assembly.Layout = try .init(gpa, circuit);
+    defer layout.deinit(gpa);
+    var system = try technique.unknowns(gpa, circuit, layout);
+    defer system.deinit();
+    try testing.expect(try technique.reduce(&system, gpa, circuit));
+    const split = &system.reduced.?.split;
+    var ledger: probe.Ledger = try .init(gpa, 1, 1);
+    defer ledger.deinit(gpa);
+    const site: assembly.Site = .{ .io = testing.io, .ledger = &ledger, .worker = 0, .query = .from(0) };
+    const n: usize = system.unknown_count;
+    try testing.expectEqual(n - 2 * split.sources.len, split.unknowns.len);
+    const lanes = 3;
+    var stage: assembly.Stage = try .init(gpa, circuit, layout, lanes, .none);
+    defer stage.deinit(gpa);
+    draw(random, stage.cells);
+    var planes: technique.Planes = try .init(gpa, &system, lanes);
+    defer planes.deinit(gpa);
+    var pool: exec.Pool = try .init(gpa, testing.io, workers);
+    defer pool.deinit(gpa);
+    const slots = system.conductance.pattern.slotCount();
+    const volts = try gpa.alloc(f64, circuit.voltage_sources.volts.len * lanes);
+    defer gpa.free(volts);
+    for (volts) |*value| value.* = 1 + random.float(f64);
+    technique.stampLinear(&system, circuit, stage, &planes, volts, &pool, .w2, site);
+    const memory = try gpa.alloc(f64, slots * lanes + 2 * n * lanes);
+    defer gpa.free(memory);
+    const whole = memory[0 .. slots * lanes];
+    const x = memory[slots * lanes ..][0 .. n * lanes];
+    const history = memory[(slots + n) * lanes ..];
+    draw(random, history);
+    const weights = [lanes]f64{ 1e9, 3e10, 2e11 };
+    const jacobian_step = try gpa.alloc(f64, slots * lanes);
+    defer gpa.free(jacobian_step);
+    technique.stampCompanion(&system, &planes, &weights, jacobian_step, &pool, .w2);
+    for (0..split.sources.len + 1) |moving| {
+        for (x) |*value| value.* = random.float(f64);
+        for (split.sources, 0..) |source, k| for (0..lanes) |lane| {
+            const off: f64 = if (k == moving and lane == 1) 0.25 else 0;
+            const value = -planes.offset[laneIndex(source.branch, lane, lanes)] + off;
+            x[laneIndex(source.node, lane, lanes)] = if (source.negative) -value else value;
+        };
+        for ([_]bool{ false, true }) |stepping| for ([_]technique.Form{ .reduced, .reduced_with_columns }) |form| {
+            const companion: technique.Companion = .{ .weights = &weights, .jacobian_step = jacobian_step, .history = history };
+            planes.form = .whole;
+            if (stepping) technique.assembleTransient(&system, stage, &planes, x, companion, &pool, .w2, site) else technique.assemble(&system, stage, &planes, x, &pool, .w2, site);
+            @memcpy(whole, planes.jacobian);
+            planes.form = form;
+            @memset(planes.jacobian, std.math.nan(f64));
+            if (stepping) technique.assembleTransient(&system, stage, &planes, x, companion, &pool, .w2, site) else technique.assemble(&system, stage, &planes, x, &pool, .w2, site);
+            for (split.from, 0..) |slot, entry| {
+                const read = for (0..split.sources.len) |k| {
+                    const span = split.columnOf(k);
+                    if (entry >= span[0] and entry < span[1]) break form == .reduced_with_columns or k == moving;
+                } else true;
+                for (0..lanes) |lane| {
+                    const got = planes.jacobian[laneIndex(entry, lane, lanes)];
+                    if (read) try expectSameBits(&.{whole[laneIndex(slot, lane, lanes)]}, &.{got}) else try testing.expect(std.math.isNan(got));
+                }
+            }
+        };
+    }
 }
 
 test "the Newton matrix and residual pulled at the slots devices touch are bitwise plain sums over every slot and row, DC and transient, at every width and worker count" {
@@ -160,67 +226,10 @@ test "the reduced matrix holds the whole one's bits, and a standing source's col
     const gpa = testing.allocator;
     var prng: std.Random.DefaultPrng = .init(0xa1f);
     const random = prng.random();
-    var circuit = try circuits.ring(gpa, .{ .stages = 5, .segments = 2, .supply = .slow_rc });
-    defer circuit.deinit();
-    var layout: assembly.Layout = try .init(gpa, &circuit);
-    defer layout.deinit(gpa);
-    var system = try technique.unknowns(gpa, &circuit, layout);
-    defer system.deinit();
-    try testing.expect(try technique.reduce(&system, gpa, &circuit));
-    const split = &system.reduced.?.split;
-    var ledger: probe.Ledger = try .init(gpa, 1, 1);
-    defer ledger.deinit(gpa);
-    const site: assembly.Site = .{ .io = testing.io, .ledger = &ledger, .worker = 0, .query = .from(0) };
-    const n: usize = system.unknown_count;
-    try testing.expectEqual(n - 2 * split.sources.len, split.unknowns.len);
-    const lanes = 3;
-    var stage: assembly.Stage = try .init(gpa, &circuit, layout, lanes, .none);
-    defer stage.deinit(gpa);
-    draw(random, stage.cells);
-    var planes: technique.Planes = try .init(gpa, &system, lanes);
-    defer planes.deinit(gpa);
-    var pool: exec.Pool = try .init(gpa, testing.io, 1);
-    defer pool.deinit(gpa);
-    const slots = system.conductance.pattern.slotCount();
-    const volts = try gpa.alloc(f64, circuit.voltage_sources.volts.len * lanes);
-    defer gpa.free(volts);
-    for (volts) |*value| value.* = 1 + random.float(f64);
-    technique.stampLinear(&system, &circuit, stage, &planes, volts, &pool, .w2, site);
-    const memory = try gpa.alloc(f64, slots * lanes + 2 * n * lanes);
-    defer gpa.free(memory);
-    const whole = memory[0 .. slots * lanes];
-    const x = memory[slots * lanes ..][0 .. n * lanes];
-    const history = memory[(slots + n) * lanes ..];
-    draw(random, history);
-    const weights = [lanes]f64{ 1e9, 3e10, 2e11 };
-    const jacobian_step = try gpa.alloc(f64, slots * lanes);
-    defer gpa.free(jacobian_step);
-    technique.stampCompanion(&system, &planes, &weights, jacobian_step, &pool, .w2);
-    for (0..split.sources.len + 1) |moving| {
-        for (x) |*value| value.* = random.float(f64);
-        for (split.sources, 0..) |source, k| for (0..lanes) |lane| {
-            const off: f64 = if (k == moving and lane == 1) 0.25 else 0;
-            const value = -planes.offset[laneIndex(source.branch, lane, lanes)] + off;
-            x[laneIndex(source.node, lane, lanes)] = if (source.negative) -value else value;
-        };
-        for ([_]bool{ false, true }) |stepping| for ([_]technique.Form{ .reduced, .reduced_with_columns }) |form| {
-            const companion: technique.Companion = .{ .weights = &weights, .jacobian_step = jacobian_step, .history = history };
-            planes.form = .whole;
-            if (stepping) technique.assembleTransient(&system, stage, &planes, x, companion, &pool, .w2, site) else technique.assemble(&system, stage, &planes, x, &pool, .w2, site);
-            @memcpy(whole, planes.jacobian);
-            planes.form = form;
-            @memset(planes.jacobian, std.math.nan(f64));
-            if (stepping) technique.assembleTransient(&system, stage, &planes, x, companion, &pool, .w2, site) else technique.assemble(&system, stage, &planes, x, &pool, .w2, site);
-            for (split.from, 0..) |slot, entry| {
-                const read = for (0..split.sources.len) |k| {
-                    const span = split.columnOf(k);
-                    if (entry >= span[0] and entry < span[1]) break form == .reduced_with_columns or k == moving;
-                } else true;
-                for (0..lanes) |lane| {
-                    const got = planes.jacobian[laneIndex(entry, lane, lanes)];
-                    if (read) try expectSameBits(&.{whole[laneIndex(slot, lane, lanes)]}, &.{got}) else try testing.expect(std.math.isNan(got));
-                }
-            }
-        };
+    // The second circuit's wires are untouched entries in stretches longer than a chunk.
+    for ([_]u32{ 2, 2 * exec.chunk_len }, [_]u32{ 1, 3 }) |segments, workers| {
+        var circuit = try circuits.ring(gpa, .{ .stages = 5, .segments = segments, .supply = .slow_rc });
+        defer circuit.deinit();
+        try expectReducedBits(gpa, random, &circuit, workers);
     }
 }
