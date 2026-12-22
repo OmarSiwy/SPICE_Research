@@ -51,7 +51,7 @@ Whole transients, linear part alone, one EPYC 9654 core, **one host, one contain
 
 ## 4. What surprised us
 
-- Iteration counts from synthetic device values were four to seven times too high (17 to 42 a solve for the torn solver). At steps of 10 ps capacitance rules the matrix; the devices hardly matter.
+- At steps of 10 ps capacitance rules the matrix: a held factor that knows no device state needs 4 to 7 sweeps. (Round 4's 17 to 42 for a torn solver were on synthetic device values, another preconditioner and a tighter stop, so the two do not compare.)
 - 3 to 5% of the entries of L do the work. "Extracted layouts are thick" was a statement about exact factors.
 - A linear stop with a floor at a tenth of ngspice's tolerance was 850 to 974 times over the accuracy limit on an open amplifier, while every busy case looked perfect. Our first counts used it and were withdrawn.
 - ngspice was twice as fast on a quiet machine as the plan's denominator said.
