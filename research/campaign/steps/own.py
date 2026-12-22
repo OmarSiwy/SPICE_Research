@@ -11,6 +11,7 @@ Groups added:
   free    no transistor at all: a line, and a supply grid with many slow loads
   stiff   request 38's circuit (0.5 ohm, 20 fF, 10 fs a mesh point) at the sizes it was reported to fail, and a mesh a
           hundred times stiffer
+  short   pulses of 3 to 80 ps with edges of 0.2 and 2 ps
   orbit   free rings of 5 and 11 stages, bare and with 5 fF a stage
   period  driven circuits with a period: an amplifier (the iterations batch's circuit) and random logic on one clock
   edges_* the busy circuits with every fast edge (20 ps) made 1, 10 or 50 ps, the pulse's middle where it was
@@ -25,11 +26,13 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "..", "testbed"))
 import cases  # noqa: E402
 import compare  # noqa: E402  (cases.py puts its folder on the path)
+import own_snaps  # noqa: E402
 
 GROUPS = {
     "big": (["logic_10k"], ["logic_10k", "sram_10k", "tran_chain_10k", "tran_post_2k"]),
     "free": (["line_200", "grid_400"], ["line_2k", "grid_2k"]),
     "stiff": (["mesh_16", "mesh_16_stiff"], ["mesh_16", "mesh_16_stiff", "mesh_600"]),
+    "short": (list(own_snaps.CASES), list(own_snaps.CASES)),
     "orbit": (["ring_5", "ring_11", "ring_11_c"], ["ring_5", "ring_11", "ring_11_c"]),
     "period": (["opamp_loop", "logic_clocked"], ["opamp_loop", "logic_clocked"]),
     "skew": (["skew_17", "skew_50"], ["skew_17", "skew_50", "skew_150"]),
@@ -154,6 +157,7 @@ OWN = {"ring_5": lambda: one_ring(5), "ring_11": lambda: one_ring(11), "ring_11_
        "skew_17": lambda: skew(17), "skew_50": lambda: skew(50), "skew_150": lambda: skew(150)}
 
 cases_before = cases.describe
+OWN.update(own_snaps.CASES)
 OWN.update({f"{name}_e{edge}": (lambda name=name, edge=edge: edged(name, edge * PS)) for name in EDGED for edge in (1, 10, 50)})
 shared = cases.describe
 cases.describe = lambda name: OWN[name]() if name in OWN else shared(name)

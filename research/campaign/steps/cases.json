@@ -143,6 +143,78 @@
    "steps": 419
   }
  },
+ "pulse_10ps": {
+  "files": {
+   ".fine": "fbe6ff900e434dd3",
+   ".ngspice": "57eb194e73960a5f",
+   ".txt": "04f57593504f4f9a"
+  },
+  "tran": {
+   "iterations": 400,
+   "rejected": 0,
+   "steps": 185
+  }
+ },
+ "pulse_25ps": {
+  "files": {
+   ".fine": "f3419bbac040cf3e",
+   ".ngspice": "a7da2f0027fe77fc",
+   ".txt": "a7de43bae607a267"
+  },
+  "tran": {
+   "iterations": 397,
+   "rejected": 0,
+   "steps": 182
+  }
+ },
+ "pulse_3ps": {
+  "files": {
+   ".fine": "ac8a5beb6a9903b9",
+   ".ngspice": "c158fbc41d174cd2",
+   ".txt": "e179915a1e8bc626"
+  },
+  "tran": {
+   "iterations": 388,
+   "rejected": 0,
+   "steps": 182
+  }
+ },
+ "pulse_3ps_e2": {
+  "files": {
+   ".fine": "5dc4c14703e61796",
+   ".ngspice": "b4e030743b386c71",
+   ".txt": "dd57223825809cf8"
+  },
+  "tran": {
+   "iterations": 343,
+   "rejected": 0,
+   "steps": 161
+  }
+ },
+ "pulse_50ps": {
+  "files": {
+   ".fine": "6c807bffcd2cbe84",
+   ".ngspice": "088b409297ba126e",
+   ".txt": "a0b8771b3ce61e93"
+  },
+  "tran": {
+   "iterations": 407,
+   "rejected": 0,
+   "steps": 185
+  }
+ },
+ "pulse_80ps": {
+  "files": {
+   ".fine": "5b828fafdcee1b16",
+   ".ngspice": "00ae3b504e92796d",
+   ".txt": "eea4819056f8d472"
+  },
+  "tran": {
+   "iterations": 419,
+   "rejected": 0,
+   "steps": 185
+  }
+ },
  "ring_11": {
   "files": {
    ".fine": "85d66763cc6580f0",
@@ -285,6 +357,54 @@
    "iterations": 344,
    "rejected": 0,
    "steps": 141
+  }
+ },
+ "train_10ps_100": {
+  "files": {
+   ".fine": "e19cd38aa20530c2",
+   ".ngspice": "87ce9095ad10ea8d",
+   ".txt": "6973ce0231643430"
+  },
+  "tran": {
+   "iterations": 760,
+   "rejected": 2,
+   "steps": 335
+  }
+ },
+ "train_30ps_100": {
+  "files": {
+   ".fine": "6e0dab8394dae39e",
+   ".ngspice": "50005d81aacd2cd6",
+   ".txt": "2485c9c7c0abbeed"
+  },
+  "tran": {
+   "iterations": 785,
+   "rejected": 2,
+   "steps": 335
+  }
+ },
+ "train_3ps_100": {
+  "files": {
+   ".fine": "7d318e00b4ba0477",
+   ".ngspice": "b1f38a84bd7548cf",
+   ".txt": "3a668caf6947815c"
+  },
+  "tran": {
+   "iterations": 738,
+   "rejected": 2,
+   "steps": 332
+  }
+ },
+ "train_3ps_50": {
+  "files": {
+   ".fine": "8e99d5a81381a7c4",
+   ".ngspice": "1c7679dbd349b413",
+   ".txt": "48e5d158c425f047"
+  },
+  "tran": {
+   "iterations": 1254,
+   "rejected": 3,
+   "steps": 557
   }
  },
  "tran_chain_10k": {

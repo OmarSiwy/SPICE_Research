@@ -281,6 +281,7 @@ void run_transient(Run& run, const Vec& start) {
     run.least_step = 1e-11 * natural;
     run.breakpoint_gap = 10 * run.least_step;
     find_breakpoints(run);
+    run.asked.clear();
     run.clock = {};
     run.clock.next_step = std::min(run.end / 100, print) / 10;
     run.clock.saved_step = run.end / 50;
