@@ -446,10 +446,11 @@ test "lanes of a periodic batch equal their runs alone, and one worker equals th
 }
 
 test "lanes of a shooting batch that settle after different iterations equal their runs alone" {
-    // Oracle: each lane run as the only row of its session, bitwise. The supply at 5, 2 and
-    // 0.4 V puts the transistor in other regions, so a step's Newton takes other counts in
-    // each lane: a lane that has settled must keep the factor it settled on, which carries
-    // its sensitivities, while the others iterate.
+    // Oracle: each lane run as the only row of its session, bitwise. Twelve supplies from
+    // 0.3 to 5 V put the transistor in every region, so a step's Newton takes other counts in
+    // the lanes: one that has settled must keep the factor it settled on, which carries its
+    // sensitivities, while the others iterate. At a loose, the usual and a tight tolerance,
+    // since a loose one leaves the last factor furthest from the settled point.
     const gpa = testing.allocator;
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
@@ -457,18 +458,29 @@ test "lanes of a shooting batch that settle after different iterations equal the
     defer one.deinit(gpa);
     var circuit = try driven(gpa);
     defer circuit.deinit();
-    var rows: [3]pss.Params = undefined;
-    for (&rows, [_]f64{ 5, 2, 0.4 }) |*row, volts| row.* = .{ .period = 1.0 / fixture.driven.hertz, .steps = 50, .source = .from(0), .volts = volts };
-    const together = try runSteady(gpa, arena.allocator(), &one, &circuit, &rows, .shooting, .{});
-    var counts: [3]u16 = undefined;
-    for (rows, &counts, 0..) |row, *count, lane| {
-        const alone = try runSteady(gpa, arena.allocator(), &one, &circuit, &.{row}, .shooting, .{});
-        count.* = alone.iterations[0];
-        try testing.expectEqual(alone.statuses[0], together.statuses[lane]);
-        try testing.expectEqual(alone.iterations[0], together.iterations[lane]);
-        try testing.expectEqualSlices(u8, std.mem.sliceAsBytes(alone.results[0].data), std.mem.sliceAsBytes(together.results[lane].data));
+    var rows: [12]pss.Params = undefined;
+    for (&rows, 0..) |*row, lane| row.* = .{ .period = 1.0 / fixture.driven.hertz, .steps = 50, .source = .from(0), .volts = 0.3 + 4.7 / 11.0 * @as(f64, @floatFromInt(lane)) };
+    for ([_]core.Accuracy{ .{ .reltol = 1e-2, .vntol = 1e-3, .itl4 = 50 }, .{ .itl4 = 50 }, tight }) |accuracy| {
+        const together = try runSteady(gpa, arena.allocator(), &one, &circuit, &rows, .shooting, accuracy);
+        var least: u16 = std.math.maxInt(u16);
+        var most: u16 = 0;
+        var moved: u32 = 0;
+        for (rows, 0..) |row, lane| {
+            const alone = try runSteady(gpa, arena.allocator(), &one, &circuit, &.{row}, .shooting, accuracy);
+            least = @min(least, alone.iterations[0]);
+            most = @max(most, alone.iterations[0]);
+            try testing.expectEqual(alone.statuses[0], together.statuses[lane]);
+            const same = std.mem.eql(u8, std.mem.sliceAsBytes(alone.results[0].data), std.mem.sliceAsBytes(together.results[lane].data));
+            if (same and alone.iterations[0] == together.iterations[lane]) continue;
+            moved += 1;
+            for (alone.results[0].data, together.results[lane].data, 0..) |want, got, at| if (want != got) {
+                std.debug.print("reltol {e}, {d} V: value {d} is {e} alone and {e} in the batch; iterations {d} and {d}\n", .{ accuracy.reltol, row.volts, at, want, got, alone.iterations[0], together.iterations[lane] });
+                break;
+            };
+        }
+        try testing.expect(least != most);
+        try testing.expectEqual(@as(u32, 0), moved);
     }
-    try testing.expect(counts[0] != counts[2]);
 }
 
 test "PAC's sidebands are the collection's on the harmonic-balance orbit, and the two-tone transient's" {

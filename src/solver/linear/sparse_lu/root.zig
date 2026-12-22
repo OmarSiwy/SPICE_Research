@@ -63,6 +63,13 @@ const resuming = @import("resume.zig");
 const replay = @import("replay.zig");
 const element = @import("element.zig");
 const lengthOf = element.lengthOf;
+const epoch_states = @import("epoch.zig");
+const unfactored = epoch_states.unfactored;
+const shared = epoch_states.shared;
+const trial = epoch_states.trial;
+const no_slot = epoch_states.no_slot;
+const isOwn = epoch_states.isOwn;
+const holdsPlaneLane = epoch_states.holdsPlaneLane;
 /// Nested dissection, registered item 1: an ordering of the symbolic step for thick blocks.
 pub const nested_dissection = @import("nested_dissection/root.zig");
 /// The zero-free diagonal: the symbolic step's, and P4's matching of equations to unknowns.
@@ -149,14 +156,6 @@ pub const Numeric = NumericOf(.real);
 /// The factors of a lane batch of complex matrices: `G + jwC` at frequencies.
 pub const ComplexNumeric = NumericOf(.complex);
 
-/// A lane with no factor yet.
-const unfactored: u32 = std.math.maxInt(u32);
-/// A lane on the planes' structure.
-const shared: u32 = std.math.maxInt(u32) - 1;
-/// A lane with no factor yet, replaying on the planes to see whether their
-/// structure is the one its own first factor would choose.
-const trial: u32 = std.math.maxInt(u32) - 2;
-
 /// The width of a tile on this target, in doubles.
 const tile_width = front.tileWidth(f64);
 /// A structure's tiles at that width.
@@ -198,15 +197,23 @@ pub fn NumericOf(comptime kind: element.Kind) type {
         /// Per lane: the largest over the smallest pivot magnitude, a lower
         /// bound of U's 2-norm condition number.
         condition: []f64,
-        /// Per lane: the largest magnitude in U over the largest in A.
+        /// Per lane: the largest magnitude in U over the largest in A. Both are infinite on a singular lane.
         growth: []f64,
         /// Per lane: whether the lane has no usable factor.
         singular: []bool,
         /// Per lane: `unfactored`, `shared` (on the planes), or the slot of `own`
         /// holding its factor; `trial` only inside `factor`.
         epoch_of_lane: []u32,
-        /// The factors of lanes whose pivot sequence is not the planes'; a lane keeps its slot.
+        /// Per lane: the slot of `own` it was first given, or `no_slot`. It
+        /// keeps the slot wherever its factor lives, and takes no second.
+        slot_of_lane: []u32,
+        /// The factors of lanes whose pivot sequence is not the planes'.
         own: std.ArrayList(pivot.Factor(kind)) = .empty,
+        /// Whether a fresh factor's structure may seat the planes when no
+        /// lane holds them. Off where the caller runs lanes on the order's
+        /// own structure differently (a solve form, `direct.zig`): a lane's
+        /// arithmetic would then follow what the other lanes pivoted on.
+        reseats: bool = true,
         /// Where the planes' sequence left the rows its columns wanted: none
         /// for the order's own, else those of the fresh factor seated (K23).
         deviations: []pivot.Deviation = &.{},
@@ -238,15 +245,17 @@ pub fn NumericOf(comptime kind: element.Kind) type {
             errdefer gpa.free(estimates);
             const singular = try gpa.alloc(bool, lane_count);
             errdefer gpa.free(singular);
-            const epoch_of_lane = try gpa.alloc(u32, lane_count);
+            const words = try gpa.alloc(u32, 2 * @as(usize, lane_count));
             @memset(singular, true);
-            @memset(epoch_of_lane, unfactored);
+            @memset(words[0..lane_count], unfactored);
+            @memset(words[lane_count..], no_slot);
             return .{
                 .lane_count = lane_count,
                 .condition = estimates[0..lane_count],
                 .growth = estimates[lane_count..],
                 .singular = singular,
-                .epoch_of_lane = epoch_of_lane,
+                .epoch_of_lane = words[0..lane_count],
+                .slot_of_lane = words[lane_count..],
             };
         }
 
@@ -258,7 +267,7 @@ pub fn NumericOf(comptime kind: element.Kind) type {
             freePlanes(numeric, gpa);
             gpa.free(numeric.condition.ptr[0 .. 2 * @as(usize, numeric.lane_count)]);
             gpa.free(numeric.singular);
-            gpa.free(numeric.epoch_of_lane);
+            gpa.free(numeric.epoch_of_lane.ptr[0 .. 2 * @as(usize, numeric.lane_count)]);
             numeric.* = undefined;
         }
 
@@ -320,7 +329,7 @@ pub fn factor(ordered: *const Symbolic, numeric: anytype, values: @TypeOf(numeri
     var rest: usize = 0;
     // Whether the planes still hold the replay of every lane that ran on them.
     var replayed = true;
-    if (!holdsPlanes(numeric)) {
+    if (numeric.reseats and !holdsPlanes(numeric)) {
         rest = lanes;
         for (0..lanes) |lane| {
             if (!numeric.singular[lane]) continue;
@@ -535,7 +544,7 @@ fn replayPlanes(numeric: anytype, values: @TypeOf(numeric.*).Values, pivoting: P
             }
         }
     }.group);
-    return structure.counts.pairs * planeLaneCount(numeric.epoch_of_lane);
+    return structure.counts.pairs * epoch_states.planeLaneCount(numeric.epoch_of_lane);
 }
 
 /// Each lane on a factor of its own replayed alone at width 1, its
@@ -611,16 +620,20 @@ fn failedReplay(numeric: anytype, lane: u32, on_planes: bool) ?resuming.Replayed
 /// are bitwise what a replay of its sequence writes (K10). Otherwise, as
 /// `placement` says, its structure seats the planes and the lane goes on
 /// them, or the lane keeps the factor in its slot of `own`. A singular
-/// lane is marked and keeps no factor. The steps its failed replay shares
+/// lane is marked, its estimates are infinite, and it keeps no factor and no
+/// sequence; its slot, if it has one, waits for its next factor. The steps its failed replay shares
 /// with it are taken from there; `on_planes` says whether the planes still
 /// hold it. Returns the multiply-add pairs done.
 fn freshFactor(ordered: *const Symbolic, numeric: anytype, values: @TypeOf(numeric.*).Values, pivoting: Pivoting, gpa: Allocator, lane: u32, placement: Placement, on_planes: bool) Allocator.Error!u64 {
     const lanes = numeric.lane_count;
-    const previous = numeric.epoch_of_lane[lane];
     var fresh = pivot.factor(gpa, ordered, values, lane, lanes, pivoting, failedReplay(numeric, lane, on_planes)) catch |err| switch (err) {
         error.Singular => {
+            // It starts afresh next time wherever its last factor lay: the planes may be
+            // seated anew before then, so no lane could keep a sequence it had there.
             numeric.singular[lane] = true;
-            numeric.epoch_of_lane[lane] = if (isOwn(previous)) previous else unfactored;
+            numeric.epoch_of_lane[lane] = unfactored;
+            numeric.condition[lane] = std.math.inf(f64);
+            numeric.growth[lane] = std.math.inf(f64);
             return 0;
         },
         error.OutOfMemory => return error.OutOfMemory,
@@ -646,15 +659,19 @@ fn freshFactor(ordered: *const Symbolic, numeric: anytype, values: @TypeOf(numer
             numeric.seat = .{ .owned = fresh.intoSymbolic(gpa) };
             numeric.epoch_of_lane[lane] = shared;
         },
-        .keep => if (isOwn(previous)) {
-            numeric.own.items[previous].deinit(gpa);
-            numeric.own.items[previous] = fresh;
-        } else {
-            numeric.own.append(gpa, fresh) catch |err| {
-                fresh.deinit(gpa);
-                return err;
-            };
-            numeric.epoch_of_lane[lane] = @intCast(numeric.own.items.len - 1);
+        .keep => {
+            const slot = &numeric.slot_of_lane[lane];
+            if (slot.* != no_slot) {
+                numeric.own.items[slot.*].deinit(gpa);
+                numeric.own.items[slot.*] = fresh;
+            } else {
+                numeric.own.append(gpa, fresh) catch |err| {
+                    fresh.deinit(gpa);
+                    return err;
+                };
+                slot.* = @intCast(numeric.own.items.len - 1);
+            }
+            numeric.epoch_of_lane[lane] = slot.*;
         },
     }
     return pairs;
@@ -672,27 +689,6 @@ fn placeOnPlanes(numeric: anytype, fresh: anytype, lane: u32) void {
         const to = @field(numeric, name);
         for (0..lengthOf(from)) |entry| One.store(to, laneIndex(entry, lane, lanes), One.load(from, entry));
     }
-}
-
-/// Whether one of `epochs` is a lane on the planes.
-fn holdsPlaneLane(epochs: []const u32) bool {
-    for (epochs) |epoch| {
-        if (epoch == shared or epoch == trial) return true;
-    }
-    return false;
-}
-
-/// The lanes of `epochs` on the planes.
-fn planeLaneCount(epochs: []const u32) u64 {
-    var count: u64 = 0;
-    for (epochs) |epoch| count += @intFromBool(epoch == shared or epoch == trial);
-    assert(count <= epochs.len);
-    return count;
-}
-
-/// Whether `epoch` is the slot of `own` holding a lane's factor.
-fn isOwn(epoch: u32) bool {
-    return epoch != unfactored and epoch != shared and epoch != trial;
 }
 
 /// Whether a lane on the planes or on trial passed its replay there.
@@ -787,6 +783,7 @@ test {
     _ = tile;
     _ = relax;
     _ = @import("etree.zig");
+    _ = epoch_states;
     _ = lane_batch;
 }
 

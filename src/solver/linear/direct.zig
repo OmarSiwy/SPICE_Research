@@ -117,13 +117,11 @@ pub const Numeric = union(Kind) {
 };
 
 /// The sparse member's factors and, under a rounding-class form, the
-/// inverted planes of every lane, and how the last factor is applied.
+/// inverted planes of every lane.
 const SparseNumeric = struct {
     factor: sparse_lu.Numeric,
     /// The form the plan names, with its planes; `.replay` holds none.
     form: sparse_lu.Applied,
-    /// The form the last factor's lanes on the planes are solved in.
-    applied: sparse_lu.Applied = .replay,
     /// The one allocation of the form's planes.
     memory: []f64 = &.{},
     /// The factors on the lane plan, which then replace `factor`'s; its
@@ -137,6 +135,8 @@ const SparseNumeric = struct {
             return .{ .factor = numeric, .form = .replay, .lanes = if (part.lanes) |plan| try .init(gpa, plan, lane_count) else null };
         }
         assert(part.lanes == null);
+        // The form runs on the order's own structure alone: a lane that has it must find it there.
+        numeric.reseats = false;
         const schedule = part.schedule.?;
         const structure = part.symbolic;
         const lanes: usize = lane_count;
@@ -182,9 +182,9 @@ pub fn factor(symbolic: Symbolic, numeric: *Numeric, values: Values, accuracy: c
             const part = symbolic.sparse_lu;
             if (member.lanes) |*own| return own.factor(part.lanes.?, part.symbolic, values.jacobian, accuracy, member.factor.singular, member.factor.growth, gpa, pool, width);
             const pairs = try sparse_lu.factor(part.symbolic, &member.factor, values.jacobian, .of(accuracy), gpa, pool, width);
-            // A form applies only to the planes of the structure its schedule was built for.
-            member.applied = if (member.factor.structure() == part.symbolic) member.form else .replay;
-            sparse_lu.invert(&member.factor, part.symbolic, member.applied, pool, width);
+            // The planes keep the structure the form's schedule was built for (`reseats`).
+            assert(member.form == .replay or member.factor.structure() == part.symbolic);
+            sparse_lu.invert(&member.factor, part.symbolic, member.form, pool, width);
             return pairs;
         },
         .dense_lu => |*member| {
@@ -205,7 +205,7 @@ pub fn solve(symbolic: Symbolic, numeric: *Numeric, rhs: []f64, gpa: Allocator, 
         .sparse_lu => |*member| if (member.lanes) |*own|
             own.solve(symbolic.sparse_lu.lanes.?, rhs, pool, width)
         else
-            sparse_lu.solveApplied(&member.factor, member.applied, rhs, pool, width),
+            sparse_lu.solveApplied(&member.factor, member.form, rhs, pool, width),
         .dense_lu => |*member| dense_lu.solve(member, rhs, pool, width),
         .torn_krylov => |*member| try torn_krylov.solve(symbolic.torn_krylov.symbolic, member, rhs, gpa, pool, width),
     }
