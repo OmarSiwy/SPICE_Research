@@ -23,6 +23,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstring>
+#include <ctime>
 #include <functional>
 #include <memory>
 
@@ -30,6 +31,7 @@ extern "C" void evaluate_to(const double* card, int kind, size_t count, const do
 
 namespace {
 
+double cpu_now() { timespec t; clock_gettime(CLOCK_THREAD_CPUTIME_ID, &t); return t.tv_sec + 1e-9 * t.tv_nsec; }     // the parts: a busy machine does not enter
 double seconds_now() { return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
 
 // The held factor's solver, which asks for the devices' models only when it makes a factor.
@@ -321,7 +323,7 @@ struct Program {
         hold[0].A.assign(unknown_entries, 0);
         Vec y(c.unknowns), history(N), source_current(c.sources.size()), site_current(charge.size()), next_x(N);
         double clock = 0;
-        auto lap = [&](int part) { if (profile) { const double now = seconds_now(); spent[part] += now - clock; clock = now; } };
+        auto lap = [&](int part) { if (profile) { const double now = cpu_now(); spent[part] += now - clock; clock = now; } };
         while (true) {
             Clock before = run.clock;
             const Step step = run.hooks.propose(run, before);
@@ -335,7 +337,7 @@ struct Program {
             for (int n = 0; n < N; n++) history[n] = q1 * one.Q[n] + i1 * one.I[n];
             int iterations = 0;
             bool good = false;
-            if (profile) clock = seconds_now();
+            if (profile) clock = cpu_now();
             while (true) {
                 test();
                 lap(0);
