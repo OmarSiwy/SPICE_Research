@@ -11,11 +11,11 @@
 // options: width=8, merge=8, rail=64, settle=0.01, still=0.001, enough=1: as in ci-relax. batch=8: blocks in flight.
 //          mixed=1: two cards may share a vector. linear=0; 1: a block whose devices all keep their models at the voltages
 //          just solved for is done: a second solve of the same linear equations moves nothing. Its line, before its first
-//          run: dead under 10% fewer block solves on logic_1k, or if a case leaves its class. threads=1. profile=0
+//          run: dead under 10% fewer block solves on logic_1k, or if a case leaves its class. Dead: 5.8% (1.3 to 5.0% on small ones) threads=1. profile=0
 // kill: the line of ci-relax-timed, 15x stock ngspice 45.2 with KLU on logic_10k, one core, same machine, same turn; this is
 //       the one tuned version that is timed beside it. Or over the accuracy limit on any case of quiet, busy, gain, attack
 // kill-if: max(accuracy("quiet"), accuracy("busy"), accuracy("gain"), accuracy("attack")) > 1
-// record: not timed yet. ci-relax-timed: 1.12 s against 11.99 (10.7x)
+// record: first turn 1.07 s in the best repeat, ci-relax-timed 1.08, ngspice 11.09; repeats 26% apart. Short of 15x
 //
 // Models whose gate carries a direct current are refused: the packing leaves its row out.
 #include "../engine/budget.hpp"
