@@ -17,20 +17,17 @@ const device = @import("device");
 const solver = @import("solver");
 const plan = @import("plan");
 const run = @import("run");
-const analyses = @import("analyses");
 const circuits = @import("circuits");
 const cards = @import("bench_cards");
 const shared_example = @import("shared_example.zig");
-const op = analyses.Module(.op);
-const dc = analyses.Module(.dc);
-const tran = analyses.Module(.tran);
+const op = @import("analyses").Module(.op);
+const dc = @import("analyses").Module(.dc);
+const tran = @import("analyses").Module(.tran);
+const digital = circuits.digital;
 const Rung = solver.nonlinear.continuation.Rung;
 const Circuit = core.circuit.Circuit;
 const NodeId = core.circuit.NodeId;
 const ground = core.circuit.ground;
-
-/// The digital circuits and their clock.
-const digital = circuits.digital;
 
 /// A host with no card: every plan runs on the CPU.
 const machine: plan.machine.Machine = .{ .host = .{ .name = "test host" } };
