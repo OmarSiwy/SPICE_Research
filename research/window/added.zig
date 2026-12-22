@@ -7,7 +7,7 @@
 //! that loop publishing the updated point, as every window does.
 //!
 //! Usage: `window-added <description> [points=<folder>] [tight=<k>] <run>...`, a run a
-//! width or `1u`, those after `tight` with Newton's tolerances `k` times tighter and the same truncation rule; one line a run, and its points into `<folder>/<run>`: a
+//! width, `1u`, or `1nu`: `1u` factored in nested dissection's order, which moves nothing but rounding. Runs after `tight` have Newton's tolerances `k` times tighter and the same truncation rule; one line a run, and its points into `<folder>/<run>`: a
 //! point's time and voltages as doubles, after their two counts.
 //!
 //! Contents:
@@ -53,7 +53,8 @@ pub fn main(init: std.process.Init) !void {
             continue;
         }
         const updated = std.mem.endsWith(u8, argument, "u");
-        const width = try std.fmt.parseInt(u32, argument[0 .. argument.len - @intFromBool(updated)], 10);
+        const dissected = std.mem.endsWith(u8, argument, "nu");
+        const width = try std.fmt.parseInt(u32, argument[0 .. argument.len - @intFromBool(updated) - @intFromBool(dissected)], 10);
         var asked_row = row;
         if (updated) asked_row.published = .updated;
         var results: std.heap.ArenaAllocator = .init(gpa);
@@ -68,7 +69,7 @@ pub fn main(init: std.process.Init) !void {
             .parameters = .{ .op = &.{.{ .nodesets = parsed.nodesets }}, .tran = &.{asked_row} },
             .machine = &bottleneck.machine,
             .accuracy = accuracy,
-            .overrides = .{ .window = width },
+            .overrides = .{ .window = width, .ordering = if (dissected) .nested_dissection else null },
         });
         if (report.statuses[0] != .complete) return error.RunFailed;
         const steps = report.steps[0];
