@@ -1,24 +1,19 @@
 #!/usr/bin/env python3
 """The circuits of the testbed and ngspice's answers to them, made once.
 
-    python3 cases.py [case ...]      make what is missing (all: about an hour, 3 GB of scratch at most)
-    python3 cases.py piece <case> <cap in ps> [rung]
-                                     one of the runs behind a large case's fine table, kept until the table is made: a
-                                     job of minutes where the whole takes half an hour
+    python3 cases.py [case ...]      make what is missing (all: about 10 minutes, 1.5 GB of scratch at most)
     python3 cases.py check           the stored decks and references against cases.json
 
 A transient case leaves in $TESTBED_DATA/cases: `<case>.txt` (what the testbed reads), `<case>.ngspice` (stock ngspice
-45.2 at its defaults, every node: the start and the grid to match), `<case>.fine` (ngspice at its most accurate, taken to a
-step of zero: the judge of every error; fine.py says how, and how sure it is stands in cases.json). An operating point leaves `<case>.op`, a sweep `<case>.ngspice`. The counts
+45.2 at its defaults, every node: the start and the grid to match), `<case>.fine` (ngspice at 1 ps and a tenth of the
+tolerances: the judge of every error). An operating point leaves `<case>.op`, a sweep `<case>.ngspice`. The counts
 ngspice reports and the hash of every file go into cases.json, which is in the repository.
 
 The circuits are those of ../vs-ngspice/compare.py; the variants below are the testbed's.
 """
-import contextlib
 import hashlib
 import json
 import os
-import shutil
 import sys
 import tempfile
 
@@ -28,7 +23,6 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.join(HERE, "..", "vs-ngspice"))
 import compare  # noqa: E402
-import fine  # noqa: E402
 
 DATA = os.environ.get("TESTBED_DATA", "/home/claude/work/testbed-data")
 RECORD = os.path.join(HERE, "cases.json")
@@ -42,7 +36,6 @@ GROUPS = {
     "shuffled": (["tran_post_200_shuffled"], ["tran_post_200_shuffled"]),
     "large": (["logic_1k"], ["sram_10k"]),
     "edges": (["pulse_train"], ["pulse_train"]),
-    "big": ([], ["logic_10k", "ring_10k", "tran_chain_10k"]),       # beside sram_10k: where the target is set
     "gain": (["opamp_loop", "opamp_open", "chain_analog"], ["opamp_loop", "opamp_open", "chain_analog"]),
     "attack": (["sleeper", "latch", "crossing", "snap", "crowd"], ["sleeper", "latch", "crossing", "snap", "crowd"]),
     "op": (["op_chain_100", "op_mesh_1k", "ring_100", "logic_100", "sram_100", "sampler_100"], ["op_chain_1k", "op_mesh_1k", "op_mesh_1k_shuffled", "ring_1k", "logic_1k", "sram_1k", "sampler_1k"]),
@@ -55,7 +48,7 @@ MATRICES = {
     "layout": (["gpio_control_block", "digital_pll", "caravel_clocking"], ["digital_pll", "mgmt_protect", "RAM128"]),
 }
 COMPULSORY = ("gain", "attack")     # no idea has a class of accuracy without them
-TRANSIENT = ("quiet", "busy", "truncation", "linear", "shuffled", "large", "edges", "big") + COMPULSORY
+TRANSIENT = ("quiet", "busy", "truncation", "linear", "shuffled", "large", "edges") + COMPULSORY
 
 
 def wires(d, segments=3):
@@ -242,11 +235,6 @@ def write_table(path, table):
         table.astype(np.float64).tofile(out)
 
 
-def read_table(path):
-    shape = np.fromfile(path, np.int64, 2)
-    return np.fromfile(path, np.float64, offset=16).reshape(shape[0], shape[1] + 1)
-
-
 PART = 1000  # nodes a `wrdata`: ngspice writes nothing for a line of 11,000
 
 
@@ -283,11 +271,6 @@ def spread(name, work):
     return [min(counts), max(counts)]
 
 
-def is_made(path, entry):
-    """Is this the fine table the record speaks of? One of 1 ps steps, as they were until 2026-12-22, has other points."""
-    return "fine" in entry and int(np.fromfile(path, np.int64, 1)[0]) == entry["fine"]["points"]
-
-
 def make(name, as_operating_point, record):
     d = describe(name)
     d.watch = list(d.nodes)
@@ -300,21 +283,15 @@ def make(name, as_operating_point, record):
     entry = record.setdefault(name, {"files": {}})
     kind = "op" if as_operating_point else d.analysis[0]
     wanted = {"op": [".op"], "dc": [".ngspice"], "tran": [".ngspice", ".fine"]}[kind]
-    pieces = os.path.join(DATA, "pieces", name)
-    with (contextlib.nullcontext(pieces) if os.path.isdir(pieces) else tempfile.TemporaryDirectory(dir=DATA)) as work:
+    with tempfile.TemporaryDirectory(dir=DATA) as work:
         for suffix in wanted:
-            if os.path.exists(base + suffix) and suffix in entry["files"] and (suffix != ".fine" or is_made(base + suffix, entry)):
-                continue
-            if suffix == ".fine":
-                entry["fine"] = fine.make(d, read_table(base + ".ngspice"), base + suffix, work)
-                entry["files"][suffix] = digest(base + suffix)
-                print(name, suffix, entry["fine"], flush=True)
+            if os.path.exists(base + suffix) and suffix in entry["files"]:
                 continue
             analysis = d.analysis
             if as_operating_point:
                 d.analysis = ("op",)
             out = os.path.join(work, "out")
-            deck, files = in_parts(d.ngspice_deck(out), out, d.nodes)
+            deck, files = in_parts(d.ngspice_deck(out, fine=suffix == ".fine"), out, d.nodes)
             run = compare.run_ngspice(compare.NGSPICE, deck, work, "deck")
             if kind == "op":
                 values = compare.ngspice_answers(d, run, None)
@@ -332,8 +309,6 @@ def make(name, as_operating_point, record):
             elif suffix == ".ngspice":
                 entry["tran"] = {"steps": int(usage["Accepted timepoints"]) - 1, "rejected": int(usage["Rejected timepoints"]), "iterations": int(usage["Transient iterations"])}
             print(name, suffix, {k: v for k, v in entry.items() if k != "files"}, flush=True)
-    if os.path.isdir(pieces) and "fine" in entry:
-        shutil.rmtree(pieces)
     entry["files"][".txt"] = digest(base + ".txt")
     json.dump(record, open(RECORD, "w"), indent=1, sort_keys=True)
 
@@ -345,15 +320,6 @@ def main():
                if not os.path.exists(os.path.join(DATA, "cases", name + suffix)) or digest(os.path.join(DATA, "cases", name + suffix)) != want]
         print("\n".join(bad) or f"{len(record)} cases as recorded")
         return 1 if bad else 0
-    if sys.argv[1:2] == ["piece"]:
-        name, cap = sys.argv[2], float(sys.argv[3]) * 1e-12
-        d = describe(name)
-        d.watch = list(d.nodes)
-        folder = os.path.join(DATA, "pieces", name)
-        os.makedirs(folder, exist_ok=True)
-        done = fine.run(d, float(f"{cap:.12g}"), folder, 500, int(sys.argv[4]) if len(sys.argv) > 4 else 0)
-        print(name, sys.argv[3], "ps", done[1:] if done else "finishes at no tolerance")
-        return 0 if done else 1
     for group, sizes in GROUPS.items():
         for name in [n for size in sizes for n in size]:
             if len(sys.argv) == 1 or name in sys.argv[1:]:
