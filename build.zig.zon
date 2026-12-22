@@ -11,12 +11,12 @@
             .url = "git+https://github.com/OmarSiwy/Gompute#abd75e41e9027b37b271348ae23e4e80ff002ddc",
             .hash = "gompute-1.4.0-YJVc1u9XCABbNS2dh8sfuPWORX_ZA35Qhvv0OfKSBIil",
         },
-        // VerA 0.23.0 (0bc0092, the commit ESpice main pins) with the core's
-        // requests on top: the local fork's branch `core-requests`, handed to
-        // its owner as a patch series and never pushed. A path until that
-        // series is merged and a commit can be pinned (docs/DECISIONS.md VK6).
+        // VerA 0.23.0 with the core's requests on top (docs/DECISIONS.md VK6,
+        // VK9): branch `claude/straight-line-kernels`, 17 commits over
+        // 0bc0092, the commit ESpice main pins.
         .vera = .{
-            .path = "../vera-fork",
+            .url = "git+https://github.com/Scouren/VerA#591672b03cfb77f31784b8593c7c713315de44c0",
+            .hash = "vera-0.23.0-fzAu7HKjSwHPl9luhicBHNC7VuntS9y2AXX8g6wa-GVx",
         },
     },
     .paths = .{

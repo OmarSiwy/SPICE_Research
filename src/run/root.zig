@@ -22,6 +22,7 @@
 //! - `pub const Session = struct`: what one run is asked.
 //! - `pub const Refusal = union(enum)`: why a lane batch did not run.
 //! - `pub const Report = struct`: what one run returns, per query.
+//! - `pub const Evaluations`, `EvaluationPath`: what evaluated the devices.
 //! - `pub const Error`: why a run stopped.
 //! - `pub fn tagOf(comptime name: []const u8) u16`: the analysis tag a query names.
 //! - `pub fn run(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, ledger: *probe.Ledger, session: Session) Error!Report`
@@ -42,6 +43,7 @@ const sched = @import("sched");
 const plan = @import("plan");
 const features = @import("features.zig");
 const admission = @import("admission.zig");
+const evaluations = @import("evaluations.zig");
 const names = @import("names.zig").names;
 const sparse_lu = solver.linear.sparse_lu;
 const dense_lu = solver.linear.dense_lu;
@@ -49,6 +51,9 @@ const direct = solver.linear.direct;
 const torn_krylov = solver.linear.torn_krylov;
 const solve_forms = sparse_lu.solve_forms;
 const Circuit = core.circuit.Circuit;
+
+pub const Evaluations = evaluations.Evaluations;
+pub const EvaluationPath = evaluations.Path;
 
 /// One parameter table per analysis, the field named as the analysis is:
 /// `.{ .op = &points }`; a table not named is empty. A query's `params` is
@@ -109,6 +114,8 @@ pub const Report = struct {
     plans: []?plan.Plan,
     /// Why each query's batch did not run, or null.
     refusals: []?Refusal,
+    /// The instances of each device kind and so the path that evaluated them.
+    evaluations: Evaluations,
 };
 
 /// Why a run stopped before any result was written: memory, a dependency
@@ -564,6 +571,7 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
         .events = try arena.alloc([]const f64, query_count),
         .plans = try arena.alloc(?plan.Plan, query_count),
         .refusals = try arena.alloc(?Refusal, query_count),
+        .evaluations = .of(session.circuit),
     };
     for (rows, 0..) |row, query| {
         const lane = schedule.laneOf(row);
