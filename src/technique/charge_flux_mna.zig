@@ -210,14 +210,6 @@ const none = std.math.maxInt(u32);
 /// Which value plane a contribution belongs to.
 const Kind = enum(u8) { step, iteration, linear };
 
-/// One place an output enters a plane: a row, a column for a partial, and
-/// whether negated.
-const Place = struct { row: u8, column: ?u8, minus: bool };
-
-/// The most places one output has: two rows for each of 64 unknowns it may
-/// stamp, each with its column and the reference's.
-const places_max = 4 * contract.unknowns_max;
-
 /// The contributions of one plane, one array per field. Device
 /// contributions name a staging cell; linear ones carry their value.
 const Contributions = struct {
@@ -635,7 +627,7 @@ fn contributions(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layou
 
 /// Writes (or, with no list, counts) the device contributions to `plane`:
 /// batch by batch, output by output, instance by instance, each output at
-/// every place it enters (`placesOf`). Counting takes an output's places
+/// every place it enters (`assembly.placesOf`). Counting takes an output's places
 /// times its instances, with no walk of them.
 fn devices(circuit: *const Circuit, layout: assembly.Layout, comptime plane: contract.Plane, list: ?*Contributions) u32 {
     var next: u32 = 0;
@@ -645,8 +637,8 @@ fn devices(circuit: *const Circuit, layout: assembly.Layout, comptime plane: con
         const kind_of: Kind = if (batch.plane == .step_size) .step else .iteration;
         for (layout.staged[batch_index].outputs, 0..) |output, index| {
             if (output.plane != wanted) continue;
-            var buffer: [places_max]Place = undefined;
-            const places = placesOf(record, output, &buffer);
+            var buffer: [assembly.places_max]assembly.Place = undefined;
+            const places = assembly.placesOf(record, output, &buffer);
             const out = list orelse {
                 next += @as(u32, @intCast(places.len)) * batch.instance_count;
                 continue;
@@ -666,39 +658,6 @@ fn devices(circuit: *const Circuit, layout: assembly.Layout, comptime plane: con
         }
     }
     return next;
-}
-
-/// Every place `output` of `record` enters: a current its own row, a charge
-/// each row its site is stamped in, a partial its column in those rows. An
-/// output of an unknown that floats with the record's reference is the
-/// reference's too: a current negated in its row, a partial negated in its column.
-fn placesOf(record: *const device.abi.Layout, output: device.abi.Output, buffer: *[places_max]Place) []const Place {
-    const partial = output.plane == .g or output.plane == .c;
-    var rows: [2 * contract.unknowns_max]struct { row: u8, minus: bool } = undefined;
-    var row_count: usize = 0;
-    if (output.plane == .f or output.plane == .g) {
-        rows[0] = .{ .row = output.row, .minus = false };
-        row_count = 1;
-        if (record.floating >> @intCast(output.row) & 1 != 0) {
-            rows[1] = .{ .row = record.reference, .minus = true };
-            row_count = 2;
-        }
-    } else for (record.q_stamps[0..record.q_stamp_count]) |stamp| {
-        if (stamp.site != output.row) continue;
-        rows[row_count] = .{ .row = stamp.row, .minus = stamp.minus };
-        row_count += 1;
-    }
-    const floats = partial and record.floating >> @intCast(output.column) & 1 != 0;
-    var count: usize = 0;
-    for (rows[0..row_count]) |row| {
-        buffer[count] = .{ .row = row.row, .column = if (partial) output.column else null, .minus = row.minus };
-        count += 1;
-        if (!floats) continue;
-        buffer[count] = .{ .row = row.row, .column = record.reference, .minus = !row.minus };
-        count += 1;
-    }
-    assert(count <= buffer.len);
-    return buffer[0..count];
 }
 
 /// Writes (or counts) the linear elements' stamps from position `first`:

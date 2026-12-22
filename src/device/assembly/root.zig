@@ -31,6 +31,7 @@
 //! - `pub const Mode`: `linearize` or `residual`, from the contract.
 //! - `pub const Site = struct`: where a region is recorded.
 //! - `pub const Offsets`, `pub const Layout`, `pub const Staged`, `pub const Stage`, `pub const Bypass`, `pub const Remembered`, `pub const stateCount`: the layout and the planes (`stage.zig`).
+//! - `pub const Place`, `pub const places_max`, `pub const placesOf`: where a staged output enters the planes (`staged.zig`).
 //! - `pub const StepCharges`: the devices' charges that bound a transient's step (`step_charges.zig`).
 //! - `pub fn evaluate(mode: Mode, circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, pool: *exec.Pool, width: exec.Width, site: Site) void`
 //! - `pub fn seedLimits(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, pool: *exec.Pool) void`
@@ -76,6 +77,10 @@ pub const Offsets = planes.Offsets;
 pub const Layout = planes.Layout;
 /// What one batch stages per instance.
 pub const Staged = staged.Staged;
+/// Where an output of a layout record enters a plane, and the most places one has.
+pub const Place = staged.Place;
+pub const places_max = staged.places_max;
+pub const placesOf = staged.placesOf;
 /// The planes of one lane batch.
 pub const Stage = planes.Stage;
 /// Whether a lane batch's `linearize` evaluates every instance or runs bit-equal bypass.
