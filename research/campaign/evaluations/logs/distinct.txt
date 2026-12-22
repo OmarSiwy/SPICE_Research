@@ -1,0 +1,50 @@
+# distinct=0
+logic_100          evals 25292 iters 1099 rounds 1099 steps 419 rej 1 pairs/factor 235 factors 1099 solve 243 worst 0.045964 rms 0.0033281 s 0.1 {'levels': 15.0}
+ring_100           evals 6020 iters 507 rounds 507 steps 213 rej 0 pairs/factor 170 factors 507 solve 218 worst 0.010438 rms 0.00089207 s 0.0 {'levels': 24.0}
+sram_100           evals 4923 iters 354 rounds 354 steps 140 rej 3 pairs/factor 353 factors 354 solve 244 worst 0.066613 rms 0.0027125 s 0.0 {'levels': 10.0}
+sampler_100        evals 12907 iters 621 rounds 621 steps 258 rej 0 pairs/factor 306 factors 621 solve 304 worst 0.032329 rms 0.0016373 s 0.1 {'levels': 22.0}
+logic_1k           evals 110634 iters 1170 rounds 1170 steps 416 rej 5 pairs/factor 42879 factors 1170 solve 6485 worst 0.040909 rms 0.00094729 s 1.3 {'levels': 63.0}
+ring_1k            evals 54051 iters 507 rounds 507 steps 213 rej 0 pairs/factor 1818 factors 507 solve 2322 worst 0.010438 rms 0.00083935 s 0.4 {'levels': 32.0}
+sram_1k            evals 32904 iters 345 rounds 345 steps 141 rej 3 pairs/factor 9570 factors 345 solve 3176 worst 0.055467 rms 0.001392 s 0.3 {'levels': 22.0}
+sampler_1k         evals 117944 iters 631 rounds 631 steps 258 rej 0 pairs/factor 2946 factors 631 solve 2878 worst 0.033797 rms 0.001754 s 0.6 {'levels': 154.0}
+sram_10k           evals 213012 iters 335 rounds 335 steps 141 rej 3 pairs/factor 248534 factors 335 solve 32720 worst 0.031119 rms 0.00049778 s 4.6 {'levels': 55.0}
+# distinct=1e-6
+logic_100          evals 24831 iters 1099 rounds 1099 steps 419 rej 1 pairs/factor 235 factors 1099 solve 243 worst 0.045964 rms 0.0033281 s 0.1 {'levels': 15.0, 'shared': 461.0}
+ring_100           evals 3763 iters 507 rounds 507 steps 213 rej 0 pairs/factor 170 factors 507 solve 218 worst 0.010438 rms 0.00089207 s 0.1 {'levels': 24.0, 'shared': 2257.0}
+sram_100           evals 1607 iters 354 rounds 354 steps 140 rej 3 pairs/factor 353 factors 354 solve 244 worst 0.066613 rms 0.0027125 s 0.0 {'levels': 10.0, 'shared': 3316.0}
+sampler_100        evals 12763 iters 621 rounds 621 steps 258 rej 0 pairs/factor 306 factors 621 solve 304 worst 0.032329 rms 0.0016373 s 0.1 {'levels': 22.0, 'shared': 144.0}
+logic_1k           evals 108157 iters 1170 rounds 1170 steps 416 rej 5 pairs/factor 42879 factors 1170 solve 6485 worst 0.040909 rms 0.00094729 s 1.4 {'levels': 63.0, 'shared': 2466.0}
+ring_1k            evals 3918 iters 507 rounds 507 steps 213 rej 0 pairs/factor 1818 factors 507 solve 2322 worst 0.010438 rms 0.00083935 s 0.3 {'levels': 32.0, 'shared': 50130.0}
+sram_1k            evals 1553 iters 345 rounds 345 steps 141 rej 3 pairs/factor 9570 factors 345 solve 3176 worst 0.055467 rms 0.001392 s 0.3 {'levels': 22.0, 'shared': 31350.0}
+sampler_1k         evals 115177 iters 631 rounds 631 steps 258 rej 0 pairs/factor 2946 factors 631 solve 2878 worst 0.033797 rms 0.001754 s 0.6 {'levels': 154.0, 'shared': 2770.0}
+sram_10k           evals 1463 iters 335 rounds 335 steps 141 rej 3 pairs/factor 248534 factors 335 solve 32720 worst 0.031119 rms 0.00049778 s 5.2 {'levels': 55.0, 'shared': 211500.0}
+# distinct=1e-5
+logic_100          evals 24792 iters 1099 rounds 1099 steps 419 rej 1 pairs/factor 235 factors 1099 solve 243 worst 0.045964 rms 0.0033281 s 0.1 {'levels': 15.0, 'shared': 500.0}
+ring_100           evals 3078 iters 507 rounds 507 steps 213 rej 0 pairs/factor 170 factors 507 solve 218 worst 0.010438 rms 0.0008921 s 0.0 {'levels': 24.0, 'shared': 2920.0}
+sram_100           evals 1604 iters 354 rounds 354 steps 140 rej 3 pairs/factor 353 factors 354 solve 244 worst 0.066613 rms 0.0027125 s 0.0 {'levels': 10.0, 'shared': 3319.0}
+sampler_100        evals 12710 iters 621 rounds 621 steps 258 rej 0 pairs/factor 306 factors 621 solve 304 worst 0.032329 rms 0.0016373 s 0.1 {'levels': 22.0, 'shared': 197.0}
+logic_1k           evals 107631 iters 1171 rounds 1171 steps 416 rej 5 pairs/factor 42879 factors 1171 solve 6485 worst 0.040909 rms 0.00094729 s 1.4 {'levels': 63.0, 'shared': 2891.0}
+ring_1k            evals 3142 iters 507 rounds 507 steps 213 rej 0 pairs/factor 1818 factors 507 solve 2322 worst 0.010438 rms 0.00083935 s 0.4 {'levels': 32.0, 'shared': 50680.0}
+sram_1k            evals 1553 iters 345 rounds 345 steps 141 rej 3 pairs/factor 9570 factors 345 solve 3176 worst 0.055467 rms 0.001392 s 0.3 {'levels': 22.0, 'shared': 31350.0}
+sampler_1k         evals 110270 iters 631 rounds 631 steps 258 rej 0 pairs/factor 2946 factors 631 solve 2878 worst 0.033797 rms 0.001754 s 0.7 {'levels': 154.0, 'shared': 7664.0}
+sram_10k           evals 1463 iters 335 rounds 335 steps 141 rej 3 pairs/factor 248534 factors 335 solve 32720 worst 0.031119 rms 0.00049778 s 4.6 {'levels': 55.0, 'shared': 211500.0}
+# distinct=1e-4
+logic_100          evals 24727 iters 1099 rounds 1099 steps 419 rej 1 pairs/factor 235 factors 1099 solve 243 worst 0.045964 rms 0.0033281 s 0.1 {'levels': 15.0, 'shared': 566.0}
+ring_100           evals 3022 iters 506 rounds 506 steps 213 rej 0 pairs/factor 170 factors 506 solve 218 worst 0.010438 rms 0.00089203 s 0.0 {'levels': 24.0, 'shared': 2959.0}
+sram_100           evals 1601 iters 354 rounds 354 steps 140 rej 3 pairs/factor 353 factors 354 solve 244 worst 0.066613 rms 0.0027125 s 0.0 {'levels': 10.0, 'shared': 3322.0}
+sampler_100        evals 12301 iters 620 rounds 620 steps 258 rej 0 pairs/factor 306 factors 620 solve 304 worst 0.032329 rms 0.0016373 s 0.1 {'levels': 22.0, 'shared': 607.0}
+logic_1k           evals 106454 iters 1170 rounds 1170 steps 416 rej 5 pairs/factor 42879 factors 1170 solve 6485 worst 0.040909 rms 0.00094725 s 1.0 {'levels': 63.0, 'shared': 3866.0}
+ring_1k            evals 3063 iters 506 rounds 506 steps 213 rej 0 pairs/factor 1818 factors 506 solve 2322 worst 0.010438 rms 0.00083929 s 0.2 {'levels': 32.0, 'shared': 50640.0}
+sram_1k            evals 1547 iters 345 rounds 345 steps 141 rej 3 pairs/factor 9570 factors 345 solve 3176 worst 0.055467 rms 0.001392 s 0.2 {'levels': 22.0, 'shared': 31360.0}
+sampler_1k         evals 93936 iters 633 rounds 633 steps 258 rej 0 pairs/factor 2946 factors 633 solve 2878 worst 0.033797 rms 0.001754 s 0.5 {'levels': 154.0, 'shared': 23900.0}
+sram_10k           evals 1463 iters 335 rounds 335 steps 141 rej 3 pairs/factor 248534 factors 335 solve 32720 worst 0.031119 rms 0.00049778 s 2.9 {'levels': 55.0, 'shared': 211500.0}
+# distinct=1e-3
+logic_100          evals 24517 iters 1101 rounds 1101 steps 419 rej 1 pairs/factor 235 factors 1101 solve 243 worst 0.045945 rms 0.0033271 s 0.1 {'levels': 15.0, 'shared': 853.0}
+ring_100           evals 2987 iters 506 rounds 506 steps 213 rej 0 pairs/factor 170 factors 506 solve 218 worst 0.010438 rms 0.00089202 s 0.0 {'levels': 24.0, 'shared': 2974.0}
+sram_100           evals 1593 iters 355 rounds 355 steps 140 rej 3 pairs/factor 353 factors 355 solve 244 worst 0.066613 rms 0.0027125 s 0.0 {'levels': 10.0, 'shared': 3342.0}
+sampler_100        evals 11046 iters 627 rounds 627 steps 258 rej 0 pairs/factor 306 factors 627 solve 304 worst 0.032329 rms 0.0016373 s 0.1 {'levels': 22.0, 'shared': 1895.0}
+logic_1k           evals 103984 iters 1263 rounds 1263 steps 416 rej 5 pairs/factor 42879 factors 1263 solve 6485 worst 0.040909 rms 0.00094714 s 1.3 {'levels': 63.0, 'shared': 8026.0}
+ring_1k            evals 3019 iters 506 rounds 506 steps 213 rej 0 pairs/factor 1818 factors 506 solve 2322 worst 0.010438 rms 0.00083928 s 0.3 {'levels': 32.0, 'shared': 50500.0}
+sram_1k            evals 1545 iters 345 rounds 345 steps 141 rej 3 pairs/factor 9570 factors 345 solve 3176 worst 0.055467 rms 0.001392 s 0.2 {'levels': 22.0, 'shared': 31360.0}
+sampler_1k         evals 63829 iters 694 rounds 694 steps 258 rej 0 pairs/factor 2946 factors 694 solve 2878 worst 0.033798 rms 0.0017539 s 0.5 {'levels': 154.0, 'shared': 55500.0}
+sram_10k           evals 1463 iters 335 rounds 335 steps 141 rej 3 pairs/factor 248534 factors 335 solve 32720 worst 0.031119 rms 0.00049778 s 3.0 {'levels': 55.0, 'shared': 211500.0}

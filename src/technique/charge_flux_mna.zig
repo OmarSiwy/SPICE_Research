@@ -648,37 +648,32 @@ fn contributions(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layou
 }
 
 /// Writes (or, with no list, counts) the device contributions to `plane`:
-/// batch by batch, output by output, instance by instance. A charge site
-/// enters each row it is stamped in, negated for a minus stamp. Counting
-/// takes an output's stamps times its instances, with no walk of them.
+/// batch by batch, output by output, instance by instance, each output at
+/// every place it enters (`assembly.placesOf`). Counting takes an output's places
+/// times its instances, with no walk of them.
 fn devices(circuit: *const Circuit, layout: assembly.Layout, comptime plane: contract.Plane, list: ?*Contributions) u32 {
     var next: u32 = 0;
     const wanted: device.abi.Plane = @fromBackingInt(@backingInt(plane));
     for (circuit.batches, 0..) |batch, batch_index| {
         const record = device.layoutOf(device.kindOf(batch));
         const kind_of: Kind = if (batch.plane == .step_size) .step else .iteration;
-        for (record.outputs[0..record.linearize_count], 0..) |output, index| {
+        for (layout.staged[batch_index].outputs, 0..) |output, index| {
             if (output.plane != wanted) continue;
-            const charge = plane == .q or plane == .c;
-            // The rows the output enters: its own for `f` and `g`, its site's stamps for `q` and `c`.
-            const own = [1]device.abi.QStamp{.{ .site = 0, .row = output.row, .minus = false }};
-            const stamps: []const device.abi.QStamp = if (charge) record.q_stamps[0..record.q_stamp_count] else &own;
-            if (list == null) {
-                for (stamps) |stamp| next += @intFromBool(!charge or stamp.site == output.row) * batch.instance_count;
+            var buffer: [assembly.places_max]assembly.Place = undefined;
+            const places = assembly.placesOf(record, output, &buffer);
+            const out = list orelse {
+                next += @as(u32, @intCast(places.len)) * batch.instance_count;
                 continue;
-            }
+            };
             for (0..batch.instance_count) |at| {
                 const instance: u32 = @intCast(at);
                 const cell = layout.cell(.from(batch_index), @intCast(index), instance);
-                for (stamps) |stamp| {
-                    if (charge and stamp.site != output.row) continue;
-                    if (list) |out| {
-                        out.rows[next] = batch.unknownOf(stamp.row, instance);
-                        out.columns[next] = if (plane == .g or plane == .c) batch.unknownOf(output.column, instance) else .from(0);
-                        out.kinds[next] = kind_of;
-                        out.terms[next] = .{ .cell = @intCast(cell), .negate = stamp.minus };
-                        out.values[next] = 0;
-                    }
+                for (places) |place| {
+                    out.rows[next] = batch.unknownOf(place.row, instance);
+                    out.columns[next] = if (place.column) |column| batch.unknownOf(column, instance) else .from(0);
+                    out.kinds[next] = kind_of;
+                    out.terms[next] = .{ .cell = @intCast(cell), .negate = place.minus };
+                    out.values[next] = 0;
                     next += 1;
                 }
             }

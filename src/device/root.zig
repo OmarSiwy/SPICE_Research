@@ -17,10 +17,10 @@
 //! - namespaces: `contract` (the contract, `validate`, `Family`), `physics`,
 //!   `staging` (staging cells and the pull map), `abi` (the model library's ABI)
 //! - models (`models.zig`): `Kind`, `HandWritten`, `Device`, `handWrittenOf`,
-//!   `productionOf`, `layoutOf`, `entriesOf`; from the VerA mapping
+//!   `productionOf`, `inLanes`, `modelOfKernel`, `layoutOf`, `entriesOf`; from the VerA mapping
 //!   (`vera_map.zig`): `Parameter`, `CardError`, `checkLayout`
-//! - batches (`batch.zig`): `Card`, `card`, `prepare`, `ProductionCard`,
-//!   `productionCard`, `kindOf`, `modelOf`, `plane`, `classFields`
+//! - batches (`batch.zig`): `Card`, `card`, `prepare`, `example`, `withoutKernel`, `ProductionCard`,
+//!   `productionCard`, `kindOf`, `modelOf`, `mergesOf`, `dcPatternOf`, `plane`, `classFields`
 
 const models = @import("models.zig");
 const batch = @import("batch.zig");
@@ -46,6 +46,11 @@ pub const Device = models.Device;
 pub const handWrittenOf = models.handWrittenOf;
 /// The production model a tag names, or null.
 pub const productionOf = models.productionOf;
+/// Whether a model is evaluated several elements at a time, its bits the
+/// same at every width: a hand-written model or a straight-line kernel.
+pub const inLanes = models.inLanes;
+/// The model whose cards a straight-line kernel serves.
+pub const modelOfKernel = models.modelOfKernel;
 /// What a model declares, as data.
 pub const layoutOf = models.layoutOf;
 /// A production model's library entries.
@@ -63,6 +68,10 @@ pub const Card = batch.Card;
 pub const card = batch.card;
 /// Prepares a production model's card.
 pub const prepare = batch.prepare;
+/// A prepared card that a given production model or kernel evaluates.
+pub const example = batch.example;
+/// Hands a prepared card back to its model's own evaluation.
+pub const withoutKernel = batch.withoutKernel;
 /// A batch of a production model being filled.
 pub const ProductionCard = batch.ProductionCard;
 /// Opens a batch of a production model in a circuit builder.
@@ -71,6 +80,10 @@ pub const productionCard = batch.productionCard;
 pub const kindOf = batch.kindOf;
 /// The card of a circuit batch, typed.
 pub const modelOf = batch.modelOf;
+/// The unknowns a prepared card merges.
+pub const mergesOf = batch.mergesOf;
+/// The DC pattern of a circuit batch's card.
+pub const dcPatternOf = batch.dcPatternOf;
 /// The value plane a model stamps.
 pub const plane = batch.plane;
 /// The instance fields that determine an evaluation of a model.

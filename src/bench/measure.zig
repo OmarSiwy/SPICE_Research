@@ -71,6 +71,8 @@ pub const Measurement = struct {
     /// lane family, and its plan prices the family's whole population.
     plan: plan.Plan,
     outcome: Outcome,
+    /// What evaluated the case's devices.
+    evaluations: run.Evaluations,
     unknowns: u32,
     /// Workers of the timed runs.
     workers: u32,
@@ -125,6 +127,7 @@ pub fn measure(comptime Case: type, gpa: Allocator, io: std.Io, pools: Pools, ma
         .rates = ratesOf(&machine.host, &circuit),
         .plan = reference.plan,
         .outcome = reference.outcome,
+        .evaluations = .of(&circuit),
         .unknowns = circuit.unknown_count,
         .workers = pools.all.workerCount(),
     };

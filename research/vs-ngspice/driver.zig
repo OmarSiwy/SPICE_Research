@@ -444,6 +444,7 @@ fn writeAnswers(
     if (probe.enabled) for (std.enums.values(probe.Region), regions) |region, totals| {
         try writer.print("region {t} {d} {d} {d}\n", .{ region, totals.calls, totals.items, totals.nanoseconds });
     };
+    try report.evaluations.print(writer, "");
     try writer.print("plan\n", .{});
     try report.plans[0].?.print(writer);
     const result = report.results[0];

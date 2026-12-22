@@ -14,11 +14,15 @@
 //!     - `pub fn instance(card: Self, builder: *Builder, terminals: [terminal_count]NodeId, values: D.Instance) void`
 //! - `pub fn card(builder: *Builder, comptime kind: HandWritten, model: Device(kind).Model, instance_capacity: u32) Allocator.Error!Card(kind)`
 //! - `pub fn prepare(gpa: Allocator, kind: Kind, parameters: []const Parameter, geometry: []const Parameter) (CardError || Allocator.Error)![]f64`
+//! - `pub fn example(gpa: Allocator, kind: Kind) (CardError || Allocator.Error)![]f64`: a card `kind` evaluates.
+//! - `pub fn withoutKernel(kind: Kind, words: []f64) void`: a card back to its model's evaluation.
 //! - `pub const ProductionCard = struct`: a batch of a production model being filled.
 //!     - `pub fn instance(card: ProductionCard, builder: *Builder, terminals: []const NodeId, values: []const Parameter) CardError!void`
 //! - `pub fn productionCard(builder: *Builder, kind: Kind, model_card: []const f64, instance_capacity: u32) Allocator.Error!ProductionCard`
 //! - `pub fn kindOf(batch: Batch) Kind`: the model of a circuit batch.
 //! - `pub fn modelOf(comptime kind: HandWritten, batch: Batch) Device(kind).Model`: its card, typed.
+//! - `pub fn mergesOf(kind: Kind, model_card: []const f64, buffer: []u8) []const u8`: the unknowns a card merges.
+//! - `pub fn dcPatternOf(batch: Batch, rows: []u64) void`: its card's DC pattern, per row.
 //! - `pub fn plane(comptime D: type) ValuePlane`: the value plane a device stamps.
 //! - `pub fn classFields(comptime D: type) u64`: the instance fields that determine an evaluation.
 
@@ -111,23 +115,46 @@ pub fn card(
 /// Asserts that `kind` is a production model.
 pub fn prepare(gpa: Allocator, kind: Kind, parameters: []const Parameter, geometry: []const Parameter) (CardError || Allocator.Error)![]f64 {
     const index = models.productionOf(kind).?;
-    const words = try gpa.alloc(f64, vera_map.layout(index).word_count);
+    const words = try gpa.alloc(f64, vera_map.cardWords(index));
     errdefer gpa.free(words);
     try vera_map.prepare(index, words, parameters, geometry);
     return words;
+}
+
+/// A prepared card that `kind` evaluates: a kernel's own, one of the shape
+/// it was generated on, or a model's defaults. For what measures or tests
+/// every kind of the build. Caller owns the words and frees them with `gpa`.
+/// Asserts that `kind` is a production model.
+pub fn example(gpa: Allocator, kind: Kind) (CardError || Allocator.Error)![]f64 {
+    const index = models.productionOf(kind).?;
+    const words = try gpa.alloc(f64, vera_map.cardWords(vera_map.baseOf(index)));
+    errdefer gpa.free(words);
+    try vera_map.example(index, words);
+    return words;
+}
+
+/// Hands the prepared `words` of production model `kind` back to the
+/// model's own evaluation, whatever kernel admitted them: the path every
+/// kernel is held against.
+/// Asserts that `kind` is a model and `words` one of its cards.
+pub fn withoutKernel(kind: Kind, words: []f64) void {
+    vera_map.withoutKernel(models.productionOf(kind).?, words);
 }
 
 /// Opens a batch of production model `kind` with the prepared `model_card` (from
 /// `prepare`) for at most `instance_capacity` instances. The batch stamps
 /// the iteration plane and merges the unknowns the card collapses
 /// (docs/DECISIONS.md M8); every instance field determines an evaluation.
+/// A card a straight-line kernel admitted opens a batch of that kernel: its
+/// unknowns are the ones the card leaves free, terminals first as the model's.
 /// Asserts that `kind` is a production model and that `model_card` is its size.
 pub fn productionCard(builder: *Builder, kind: Kind, model_card: []const f64, instance_capacity: u32) Allocator.Error!ProductionCard {
-    const index = models.productionOf(kind).?;
+    const index = vera_map.served(vera_map.baseOf(models.productionOf(kind).?), model_card);
     const record = vera_map.layout(index);
+    const evaluated = models.kindOfProduction(index);
     var roots: [contract.unknowns_max]u8 = undefined;
-    return .{ .kind = kind, .id = try builder.batch(.{
-        .kind = @backingInt(kind),
+    return .{ .kind = evaluated, .id = try builder.batch(.{
+        .kind = @backingInt(evaluated),
         .terminal_count = record.terminal_count,
         .internal_count = record.unknown_count - record.terminal_count,
         .field_count = record.field_count,
@@ -155,6 +182,38 @@ pub fn modelOf(comptime kind: HandWritten, batch: Batch) Device(kind).Model {
     var model: D.Model = undefined;
     inline for (fields, 0..) |field, index| @field(model, field) = batch.card[index];
     return model;
+}
+
+/// The unknown each unknown of a batch of `kind` with the prepared
+/// `model_card` merges into, itself when none, written into `buffer`,
+/// which the result borrows.
+/// Asserts that `kind` is a production model and `buffer` one entry per unknown.
+pub fn mergesOf(kind: Kind, model_card: []const f64, buffer: []u8) []const u8 {
+    return vera_map.merges(models.productionOf(kind).?, model_card, buffer);
+}
+
+/// Writes into `rows`, one mask per unknown of the batch's model, the
+/// unknowns each row's current depends on at DC under the batch's card:
+/// the model's `dcPattern` (`contract.dcPattern`), from its library for a
+/// production model, every member of a set of merged unknowns with the
+/// row of the whole set, which is what the circuit gives them. Cost: a
+/// production model's library evaluates its device three times; a
+/// hand-written one reads a table.
+/// Asserts that `rows` holds one mask per unknown of the model.
+pub fn dcPatternOf(batch: Batch, rows: []u64) void {
+    const kind = kindOf(batch);
+    assert(rows.len == models.layoutOf(kind).unknown_count);
+    if (models.handWrittenOf(kind)) |hand| switch (hand) {
+        inline else => |model| {
+            const D = Device(model);
+            for (rows, contract.dcPattern(D, modelOf(model, batch))) |*row, mask| row.* = mask;
+        },
+    } else models.entriesOf(kind).dc_pattern(batch.card.ptr, rows.ptr);
+    if (batch.merges.len != 0) {
+        for (batch.merges, rows) |root, row| rows[root] |= row;
+        for (batch.merges, rows) |root, *row| row.* = rows[root];
+    }
+    if (std.debug.runtime_safety and rows.len < 64) for (rows) |row| assert(row >> @intCast(rows.len) == 0);
 }
 
 /// The value plane device `D` stamps: the step-size plane when neither

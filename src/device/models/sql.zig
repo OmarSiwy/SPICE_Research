@@ -24,6 +24,8 @@
 //! - `pub inline fn eval(comptime S: type, x: [3]S.V, model: Model, instance: contract.Lanes(Instance, S.V)) contract.Rows(@This(), S)`
 //! - `pub inline fn noise(comptime S: type, x: [3]S.V, model: Model, instance: contract.Lanes(Instance, S.V)) [1]S.V`
 //! - `pub inline fn limit(comptime F: type, x: [3]F.V, previous: [3]F.V, model: Model, instance: contract.Lanes(Instance, F.V)) Limited(F)`
+//! - `pub const seeds`, `pub inline fn seed(comptime F: type, model: Model, instance: contract.Lanes(Instance, F.V)) [3]F.V`
+//! - `pub fn dcPattern(model: Model) [3]contract.Mask`
 
 const contract = @import("../contract.zig");
 const physics = @import("../physics.zig");
@@ -71,6 +73,8 @@ pub const ddx_reads = contract.mask(Unknown, .{.g});
 pub const limit_reads = terminals;
 /// Limiting keeps the source and moves the gate and the drain.
 pub const limit_writes = contract.mask(Unknown, .{ .d, .g });
+/// A cold start sets the gate and the drain (`seed`).
+pub const seeds = contract.mask(Unknown, .{ .d, .g });
 
 const terminals = contract.mask(Unknown, .{ .d, .g, .s });
 
@@ -139,6 +143,19 @@ pub inline fn limit(
         .x = .{ F.select(drain_changed, s + new_vds, d), F.select(gate_changed, s + new_vgs, g), s },
         .limited = F.either(gate_changed, drain_changed),
     };
+}
+
+/// The cold-start point, ngspice MOS1's `MODEINITJCT`: `vgs` at the
+/// threshold and `vds` at zero, as node voltages from the source at 0 V.
+pub inline fn seed(comptime F: type, model: Model, instance: contract.Lanes(Instance, F.V)) [3]F.V {
+    _ = instance;
+    return .{ F.splat(0), F.splat(model.vth), F.splat(0) };
+}
+
+/// The drain row depends on all three terminals at DC under every card.
+pub fn dcPattern(model: Model) [3]contract.Mask {
+    _ = model;
+    return jac_pattern;
 }
 
 comptime {

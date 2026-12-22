@@ -1750,7 +1750,102 @@ The factor is 8 ms of `tran_post_200` by the first table, 0.3 ms of
 wider than either. On two workers the same runs show no difference either
 way. The gain is the first table's; the second shows that nothing is lost.
 
-## 28. A window of time steps (DECISIONS TW1 to TW9), counts and accuracy
+## 28. Straight-line BSIM4 kernels in the core (round 5, item 1A; DECISIONS VK1 to VK9)
+
+One Sapphire Rapids core (Xeon at 2.30 GHz, 2 vCPUs), release builds.
+
+**The kernel alone**, bench n and p card with the decks' junctions, 1,024
+points, ns a transistor, best of 200 passes; VerA is its own `linearize`
+entry at width 1 (912 to 1,445 between runs on this shared host).
+
+| Body | Width 8 | 4 | 2 | 1 |
+|---|---|---|---|---|
+| transient (I, G, Q, C) | 88 to 106 | 107 | 208 | 455 |
+| static (I, G) | 55 to 66 | 68 | 130 | 293 |
+| values (I, Q) | 65 to 76 | 81 | 154 | 328 |
+
+Flags only 116 (static 76), without junctions; PTM 45 nm 129 (static 90 to
+107) against 1,050 to 1,073. Largest difference from VerA, relative to the
+largest entry of its group: 3e-14.
+
+**The same core built with and without kernels**, 3 interleaved runs, one
+worker, build plus run in ms, taken before the branch `start` was merged.
+Points and rejections equal in every transient; waveforms within 5e-14 V
+but `logic_100` (1.8e-5) and `sram_100` (2.0e-5).
+
+| Case | VerA's path | Kernels | Ratio |
+|---|---|---|---|
+| `tran_chain_100` | 74.4 | 17.2 | 4.3 |
+| `tran_post_200` | 209 | 71.7 | 2.9 |
+| `op_chain_100` | 1.96 | 1.05 | 1.9 |
+| `dc_sweep_64` | 29.7 | 4.4 | 6.7 |
+| `ring_100` | 62.6 | 16.4 | 3.8 |
+| `logic_100` | 180 | 39.5 | 4.6 |
+| `sram_100` | 54.3 | 12.8 | 4.3 |
+| `sampler_100` | 83.8 | 18.3 | 4.6 |
+
+`tran_chain_1k` and `op_chain_1k` are left out: the build without kernels
+had a fault there (VK6). The evaluate region of `tran_chain_100` goes from
+62.2 to 9.4 ms here.
+
+**The kill line is missed, by 1%.** It asks for that region under 10 ms on
+one worker. 15 fresh processes at c7341a7, alone on the machine: median
+10.10 ms, 9.96 to 11.13 (whole run 15.98); the 9.4 above and a 9.6 at
+f09573d were single runs. The kernels stay, because whole runs gain 2 to 7
+times. 10.1 ms over 589 iterations of 100 transistors is 171 ns each, where
+the kernel alone takes 55 to 106: a good part of the region is not the model
+and has not been split yet. The line was named for an EPYC core, where the
+region was 66.8 ms and has not been measured since.
+
+**Against ngspice 45.2** at c7341a7 (before SO8), 7 interleaved fresh
+processes, the machine otherwise idle (load 0.4 to 1.4), KLU. ngspice is built without
+OpenMP: **one thread**. The core: **one worker**. ngspice's analysis time
+against the core's build plus run, ms, median (least to most); "Iterations"
+is the core's Newton iterations beyond ngspice's.
+
+| Case | ngspice, one thread | Core, one worker | Ratio of medians | Iterations |
+|---|---|---|---|---|
+| `op_chain_100` | 2.02 (1.95 to 2.11) | 0.285 (0.277 to 0.531) | 7.07 |  |
+| `op_chain_1k` | 57.4 (56.7 to 59.6) | 1.61 (1.58 to 1.76) | 35.6 |  |
+| `op_chain_10k` | 3,974 (2,720 to 4,696) | 19.5 (16.1 to 24) | 204 |  |
+| `op_mesh_1k` | 244 (196 to 339) | 15.2 (10.6 to 16.3) | 16 |  |
+| `dc_sweep_64` | 21.2 (14.8 to 22.5) | 4.02 (3.02 to 4.27) | 5.28 |  |
+| `dc_sweep_1024` | 275 (208 to 314) | 51.6 (42.9 to 63.6) | 5.34 |  |
+| `ac_cs_1001` | 0.932 (0.882 to 1.81) | 0.498 (0.328 to 0.86) | 1.87 |  |
+| `ac_amp_100` | 24.7 (21.2 to 26.2) | 5.91 (5.24 to 10.1) | 4.18 |  |
+| `tran_chain_100` | 40.4 (40 to 63.1) | 16.7 (15.2 to 22.9) | 2.42 | 0 |
+| `tran_chain_1k` | 613 (584 to 737) | 147 (140 to 191) | 4.18 | 0 |
+| `tran_chain_10k` | 11,697 (10,766 to 14,577) | 1,581 (1,425 to 1,980) | 7.4 | 0 |
+| `tran_post_200` | 114 (108 to 176) | 41.1 (40.1 to 72.8) | 2.76 | 0 |
+| `tran_post_200_shuffled` | 156 (148 to 169) | 56.2 (41.7 to 59.6) | 2.77 | 0 |
+| `tran_post_2k` | 2,721 (2,402 to 4,168) | 501 (416 to 612) | 5.43 | 0 |
+| `ring_100` | 36.2 (35.2 to 42.9) | 13.5 (13.1 to 16.4) | 2.68 | 0 |
+| `ring_1k` | 580 (414 to 623) | 161 (121 to 173) | 3.59 | +2 |
+| `logic_100` | 79.7 (75 to 120) | 30.6 (30.3 to 44) | 2.6 | 0 |
+| `logic_100_m4` | 88.3 (76.3 to 121) | 33.4 (30.8 to 42.6) | 2.64 | 0 |
+| `logic_1k` | 1,480 (1,127 to 2,126) | 369 (348 to 566) | 4.01 | +2 |
+| `sram_100` | 27.5 (22.1 to 33.5) | 13.6 (9.63 to 18.4) | 2.02 | +7 |
+| `sram_1k` | 426 (393 to 497) | 95.7 (91.3 to 113) | 4.46 | 0 |
+| `sampler_100` | 72.8 (64 to 84.1) | 26.3 (26.2 to 31.2) | 2.77 | 0 |
+| `sampler_1k` | 741 (614 to 1,006) | 216 (185 to 253) | 3.43 | 0 |
+
+Every case agrees with ngspice, and every transient takes its accepted
+points and rejections. The spread is wide on this shared host, up to twice
+the least time, so a ratio is good to about a quarter. `op_chain_10k` is
+not a ratio of kernels: ngspice falls back to gmin stepping there and the
+core starts in wave order. `sram_100` and `logic_1k` take more iterations
+than their entry in `compare.py` allows (SC4) and are not explained yet.
+
+**The wave-order start against the continuation ladder pinned**, same runs,
+one worker, ms (iterations): `op_chain_100` 0.285 (2) against 2.03 (142),
+`op_chain_1k` 1.61 (2) against 18.0 (143), `op_chain_10k` 19.5 (2) against
+361 (219), `op_mesh_1k` 15.2 (2) against 74.5 (60). It still pays with an
+evaluation a tenth as dear.
+
+The 10k busy cases were not run. The driver of that commit did not report
+which path evaluated each transistor; the present one does (VK9).
+
+## 29. A window of time steps (DECISIONS TW1 to TW9), counts and accuracy
 
 One worker; no time is quoted: this host has two threads of one core. The
 decks are `research/window/kill_line.py`'s. Rounds, then evaluations of the
