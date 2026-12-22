@@ -2,6 +2,17 @@
 
 The owner's goal (2026-12-22): test all the ideas; then invent more; then write one paper that shows, by category, everything that was tested and why the chosen design is the best.
 
+**The target since 2026-12-22, 10:05: 50x stock ngspice on large circuits**, 3x still the floor on small ones. "Large" is read as 10,000 transistors and more, and extracted layouts; ngspice runs with OpenMP on the same cores. What that asks (arithmetic on measured runs; ngspice's from other hosts, so good to about 1.5x):
+
+| Case | ngspice, 1 thread; 16 | Allowed for 50x over 16 threads | Core with kernels, 1 thread | What stands in the way |
+|---|---|---|---|---|
+| `tran_chain_10k` | 14.3 s; 4.0 | 80 ms, 136 us an iteration | 1.6 s | everything serial: solve, passes and steps. Evaluating all devices on 16 ideal cores is 28 ms by itself, so replay and the window are both needed |
+| `tran_post_2k` | 3.2 s; 1.6 | 31 ms, 66 us an iteration | 0.67 s | the same, with less evaluation to spread |
+| `logic_10k` | 15.8 s; not measured | 315 ms over one thread | 3.2 s | **the factor**: 286 of 4.5 ms in series are 1.3 s, a cap of 12x over one thread |
+| extracted layouts | not run | | not run | the factor: 100 to 1,500 ms each. ngspice's is scalar on a poor ordering, so 50x is most natural here |
+
+So the batches on factor and solve weigh as much as steps, and an idea that only helps under 1,000 transistors is second in line.
+
 **Where it stands** (726 ideas): 155 built, 133 discarded after a measurement, 7 ruled out by the owner. **431 are not settled**: 178 never tested, 94 discarded by argument only, 59 planned, 43 hooks, 39 being built, 18 reachable only by a pin. 94 of the 431 change no cost (tests, records, formats): they get a decision, not a benchmark. That leaves **337 to test**; 115 already state the result that would settle them.
 
 ## How one idea is settled
