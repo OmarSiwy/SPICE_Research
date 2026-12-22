@@ -97,7 +97,7 @@
 - **What would improve or reopen it.** First-order replay faces the same question at once. Test compact against ranges with the kernel at 10, 30 and 60% changed devices.
 - **Evidence.** Gather and scatter of 142 outputs cost 25 to 31%. Best number: 4.8 to 17% overhead (core). [DECISIONS RM2](../../DECISIONS.md#the-remaining-items-plan-phase-7). Code: `src/device/assembly/bypass.zig`.
 
-**2026-12-22, campaign.** Measured again with 44 values and 80 ns, on the lists of real runs. With r5t-R1 at 23, 48 and 70% awake (10,000 transistors) whole blocks in place evaluate 1.37, 1.50 and 1.01 times the packed blocks; with a region of trust at 3.4, 9.5 and 5.7% awake 2.4, 3.1 and 1.9 times. Packed lanes are 97 to 100% full. In place wins only if moving one value costs more than 1.7 to 3.8 ns; `pack_time.cpp` measures PACK_PENDING. [report](../../../research/campaign/evaluations/REPORT.md), `batches.py`.
+**2026-12-22, campaign.** Measured again with 44 values and 80 ns, on the lists of real runs. With r5t-R1, 23, 48 and 70% awake at 10,000 transistors, whole blocks in place evaluate 1.37, 1.50 and 1.01 times the packed blocks. In place wins only where moving one value costs over 0.7, 0.9 and 0.0 ns; timed alone on the machine it costs 0.41, 0.47 and 0.35 (`pack_time.cpp`, AVX-512). So pack, but where most devices are awake, as in the array, neither gains. [report](../../../research/campaign/evaluations/REPORT.md), `batches.py`.
 
 ### D-RM4 Bit-equal bypass (P1) and class sharing (P2): DISCARDED
 
@@ -108,7 +108,7 @@
 - **What would improve or reopen it.** None for the exact key.
 - **Evidence.** P1 skips 0.06 to 4.7% on BSIM4; P2 12% off a transient chain, plus 8 to 11% on sweeps. Best number: as stated (core). [DECISIONS RM4](../../DECISIONS.md#the-remaining-items-plan-phase-7), [FIDELITY row 21](../sources/lead/FIDELITY.md#1-the-fidelity-table). Code: `src/solver/nonlinear/bypass.zig`.
 
-**2026-12-22, campaign.** Closed for good. The key was wrong by more than r5t-R1 corrected: at 10,000 transistors vntol keeps 677,238 of 2,986,984 evaluations of `logic_10k` and 2.42 of 3.48 million of `sram_10k`; a region of trust keeps 100,000 and 213,000. [report](../../../research/campaign/evaluations/REPORT.md).
+**2026-12-22, campaign.** Closed for good on the host, and priced on a card. The exact key skips 0.06 to 4.7%; at vntol r5t-R1 skips 31 to 77% on the same busy circuits of 10,000 transistors. Finding equal states among devices takes a sort, which on a card is several dependent launches of 2.1 us each, to save at most 1.5 us of a 10,000-device launch. [report](../../../research/campaign/evaluations/REPORT.md).
 
 ### D-RM1 Bypass key without the instance fields: TAKEN
 
@@ -189,7 +189,7 @@
 - **What would improve or reopen it.** Run ngspice on the same deck first: if it completes, compare the step bounds attempt by attempt as SC1 did. If it fails too, the deck is wrong. Then use it for N2, tiles and dissection.
 - **Evidence.** Fails after 405 iterations from 4 by 4 cells up; trapezoid ringing suspected, not checked. Best number: no number. [request 38](../../REQUESTS.md). Code: missing.
 
-### R2-B5m Current balance as the wake rule for multirate: DISCARDED
+### R2-B5m Current balance as the wake rule for multirate: OPEN
 
 - **What it is.** Wake a quiet part when its interpolant no longer balances its boundary.
 - **Reasoning.** Multirate failed because a sleeping part did not notice its neighbour. The proposal: hold the sleeping part by its interpolant and check at every fast step whether its boundary currents still balance; if not, wake it. It uses the current tolerance and no hop counts. The defect kernel is built for B5; nobody connected the two.
@@ -197,7 +197,7 @@
 - **What would improve or reopen it.** Replay takes most of multirate's gain (skipped evaluations) without its risk. Reopen only if, after replay, factor and solve of quiet parts dominate a large circuit.
 - **Evidence.** "proposed, not prototyped"; aimed at the RC ladder that stopped multirate. Best number: no number. [round 2, B5](../sources/lead/RESEARCH-challengers-v2.md#b5-one-step-machine-with-dense-output-a-cost-rule-for-the-integrator-events-located-on-the-interpolant-a-defect-audit-fuses-a9-a10-event-prediction). Code: `src/solver/integrate/defect.zig` has the defect.
 
-**2026-12-22, campaign.** The wake rule of a multirate that has nothing left to save: see [r3-S1](04b-parallel-in-time.md#r3-s1-multirate-with-a-charge-ledger-discarded) for the count. Its idea survives in another place: a region of trust wakes a device when its linear model stops balancing, which is the same test made a device at a time. [report](../../../research/campaign/evaluations/REPORT.md).
+**2026-12-22, campaign.** The wake rule of r3-S1, and bounded with it. ce-budget is the same thought a device at a time: a model is let go when it no longer balances its terminals. [report](../../../research/campaign/evaluations/REPORT.md).
 
 ### R2-B5c Integrator chosen by cost: OPEN: re-judge
 
