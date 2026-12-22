@@ -3353,6 +3353,12 @@ answer), one evaluated in part (`linearizeInstances`), and a safety build,
 which walks as well and asserts that both agree in every test. A cold start
 beside lanes under way reports from its second pass alone, the one that
 leaves every lane's final point.
+*The line, committed before the timing.* Old against new on this host,
+interleaved, `tran_chain_10k` and `logic_10k`, one thread and two: the same
+bytes and iterations everywhere; on one thread the paired median of whole
+runs at most 0.99 on `tran_chain_10k` and at most 1.00 on `logic_10k`; no
+paired median over 1.01 anywhere. If the gain is missed the change is taken
+out, since the walk is the simpler code.
 Alternative: the limit hook saying it itself. It knows, but the generated
 one returns points and no mask, and the hand-written one's mask is dropped
 by `Limit`; that is a change to VerA and to the library's ABI for what is
