@@ -11,6 +11,54 @@
    "steps": 419
   }
  },
+ "edge_1fs": {
+  "files": {
+   ".fine": "9220691a1f038289",
+   ".ngspice": "d30ab63a781cb936",
+   ".txt": "365e73792e4b3b6e"
+  },
+  "tran": {
+   "iterations": 1225,
+   "rejected": 0,
+   "steps": 532
+  }
+ },
+ "edge_1ps": {
+  "files": {
+   ".fine": "0c61e62eb809af4e",
+   ".ngspice": "984c0e924107db8a",
+   ".txt": "54fef78c9622a3ea"
+  },
+  "tran": {
+   "iterations": 806,
+   "rejected": 0,
+   "steps": 322
+  }
+ },
+ "floating": {
+  "files": {
+   ".fine": "1f13b7a2f431d371",
+   ".ngspice": "f7d64b2d08ed8472",
+   ".txt": "33cc382f320c2344"
+  },
+  "tran": {
+   "iterations": 476,
+   "rejected": 1,
+   "steps": 231
+  }
+ },
+ "latch_trip": {
+  "files": {
+   ".fine": "5fd677f771716b2d",
+   ".ngspice": "8fc698cde7ffac93",
+   ".txt": "706c0416eff30675"
+  },
+  "tran": {
+   "iterations": 469,
+   "rejected": 2,
+   "steps": 222
+  }
+ },
  "line_200": {
   "files": {
    ".fine": "78240fb334a6176c",
@@ -59,6 +107,18 @@
    "steps": 1004
   }
  },
+ "mesh_stiff": {
+  "files": {
+   ".fine": "9786434003b3beac",
+   ".ngspice": "4c4228c0f3061970",
+   ".txt": "3eae275b8b7bf635"
+  },
+  "tran": {
+   "iterations": 259,
+   "rejected": 0,
+   "steps": 119
+  }
+ },
  "net_2k": {
   "files": {
    ".fine": "ae232c36b9b4dcf4",
@@ -105,6 +165,18 @@
    "iterations": 853,
    "rejected": 0,
    "steps": 419
+  }
+ },
+ "quiet_200": {
+  "files": {
+   ".fine": "d04cd6348d467d94",
+   ".ngspice": "784d04c0283bc755",
+   ".txt": "58a7110b9e2b27b3"
+  },
+  "tran": {
+   "iterations": 483,
+   "rejected": 0,
+   "steps": 231
   }
  },
  "ring_10k": {
