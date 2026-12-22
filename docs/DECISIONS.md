@@ -3386,8 +3386,8 @@ version held `successor` once; the front regraded itself while the entering
 lane still read it, and nearly every run on two workers differed from one
 worker's on `tran_chain_100` at a print step of 50 ps. The tests' own chain,
 whose guesses rarely miss, did not show it; its second grid is there for that.
-A step cut at a crossing changes its published values, so it alone waits
-until every lane is ready.
+A published step's values are `updated`, never `x`, which lanes behind it
+start from in the same round.
 
 **TW8. The replay reference belongs to a (transistor, lane) pair, and a lane owns its planes.**
 The seam for plan item 1C: a lane's stage, and so any reference kept in it,
@@ -3402,3 +3402,24 @@ most 16. Until `window_proven` is set the reason reads `oracle_pending` and
 W is 1. The kill line is 1.5x over the loop on the same team at 16 real
 cores on four of the eight busy cases; under it W stays a pin. "Mostly
 awake" is not a feature the planner has: nothing measures it before a run.
+
+**TW10. A window publishes the point after its last update; the loop keeps ngspice's point.**
+ngspice accepts a step when its last update is under tolerance and publishes
+the point before it, so its error is of first order in that update. In a
+window that error is worse than the loop's: a step retires on the first
+iterate that passes, and the steps behind it already stand on the later
+point. The campaign measured the added error, against the same grid solved
+to convergence, at 4.9 times the limit on an analog chain and 13.9 on
+`logic_10k` at W = 16; published after the update, 0.002 of it on the latter
+(idea `ce-publish`, branch `c-evaluations`). The published values are what a
+lane hands on anyway: `x + dx`, `Q + C dx`, and the rate `w (Q + C dx) + H`,
+which holds the current of the moved charge; the devices' own charges, which
+bound the next steps, move along their own partials
+(`assembly.moveCharges`). One product with the capacitances: no evaluation,
+factor or solve. ngspice's verdict still reads the point it evaluated.
+ESpice published the next iterate with its charges left at the old point and
+lost 9 or 10 decks; the test holds every step, those after a corner
+included, to a hundredth of the loop's added error.
+There is no option: a width over 1 publishes this way and width 1 does not
+(`pass.settle`), so neither can run without the other. Whether the loop
+should publish so too is the owner's to decide.

@@ -103,11 +103,11 @@ fn place(window: anytype, context: anytype, lane: anytype, round: u32, next: *Tu
             lane.moves += 1;
         },
         .enter => {
-            const last = if (next.front) next.past[0] else before.?.point;
-            const second = if (next.front) next.past[1] else if (before.?.front) before.?.past[0] else window.waited(context, .ready, lane.step - 2, next.round).point;
-            sweep.extrapolate(context.pool, context.width, last.x[0..n], second.x[0..n], next.weights.predict, x[0..n]);
+            const last = if (next.front) next.past[0].updated else before.?.point.x;
+            const second = if (next.front) next.past[1].updated else if (before.?.front) before.?.past[0].updated else window.waited(context, .ready, lane.step - 2, next.round).point.x;
+            sweep.extrapolate(context.pool, context.width, last[0..n], second[0..n], next.weights.predict, x[0..n]);
             // Limited against a published point: an iterate before it may be volts off.
-            assembly.seedLimits(context.circuit, context.layout, &lane.stage, next.known.settled.x, context.pool);
+            assembly.seedLimits(context.circuit, context.layout, &lane.stage, next.known.settled.updated, context.pool);
             lane.iterates = 0;
             lane.led = 0;
         },
@@ -117,7 +117,7 @@ fn place(window: anytype, context: anytype, lane: anytype, round: u32, next: *Tu
     lane.sourcesAt(context, next.attempt.at);
     // A step far ahead starts across edges it has not seen: its sources are known.
     if (window.lanes.len > 1) knownNodes(context.circuit, lane.volts, x);
-    if (!next.front) hold(context.system.voltage, window.band, next.known.settled.x[0..n], x[0..n]);
+    if (!next.front) hold(context.system.voltage, window.band, next.known.settled.updated[0..n], x[0..n]);
 }
 
 /// The window's trajectory in round `round` at `time`, for step
@@ -127,14 +127,14 @@ fn follow(window: anytype, context: anytype, step: u64, round: u32, time: f64, o
     const front = window.waited(context, .swept, first, round);
     var trajectory: sweep.Trajectory = .{};
     var back: usize = lanes.past_points;
-    while (back > 0) : (back -= 1) trajectory.append(front.past[back - 1].time, front.past[back - 1].x[0..out.len]);
+    while (back > 0) : (back -= 1) trajectory.append(front.past[back - 1].time, front.past[back - 1].updated[0..out.len]);
     // The cubic wants two points at or past `time`.
     var later: u32 = 0;
     for (first..first + window.lanes.len) |other| {
         if (later == 2) break;
         const turn = window.waited(context, .swept, other, round);
         if (!turn.live) break;
-        trajectory.append(turn.attempt.target, (if (turn.published) turn.point.x else turn.point.updated)[0..out.len]);
+        trajectory.append(turn.attempt.target, turn.point.updated[0..out.len]);
         later += @intFromBool(turn.attempt.target >= time);
     }
     trajectory.through(time, out);

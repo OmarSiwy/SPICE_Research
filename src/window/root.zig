@@ -30,7 +30,7 @@
 //! `dctran.c`, `cktterr.c`, `niconv.c` through `solver.integrate` and
 //! `solver.nonlinear.newton`; Saleh, White, Newton and
 //! Sangiovanni-Vincentelli, MIT VLSI memo 88-481 (the time points factored
-//! in parallel, the solves in series); docs/DECISIONS.md TW1 to TW9.
+//! in parallel, the solves in series); docs/DECISIONS.md TW1 to TW10.
 //!
 //! Contents:
 //! - `pub const lanes_max`: the widest window.
@@ -168,7 +168,7 @@ pub fn run(comptime T: type, gpa: Allocator, context: anytype, problem: Problem,
     try waveform.append(gpa, 0, problem.start, 0, 1);
     context.pool.run(window.owners, &window, Window(T).own);
     if (window.out_of_memory.load(.acquire)) return error.OutOfMemory;
-    @memcpy(last, window.last.x[0..n]);
+    @memcpy(last, window.last.updated[0..n]);
     return .{ .ran = window.totals() };
 }
 
@@ -320,6 +320,7 @@ fn Window(comptime T: type) type {
             window.charges.start(context.circuit, lane.stage, point.x, context.pool, context.width);
             @memcpy(point.device_charge, window.charges.past.at[1]);
             window.watch.settle(0, point.x[0..n]);
+            @memcpy(point.updated, point.x);
             window.origin_point = point.*;
 
             const state: clock.State = .init(window.track.lane, window.track.breakpoints[0]);

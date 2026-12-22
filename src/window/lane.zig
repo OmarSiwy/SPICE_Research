@@ -60,20 +60,22 @@ pub const past_points = 3;
 pub const Point = struct {
     /// Where the step ends, once published.
     time: f64,
-    /// The iterate evaluated: the published values of an accepted step.
+    /// The iterate evaluated; never written again, since lanes behind start from it.
     x: []f64,
-    /// The iterate after the sweep's Newton update.
+    /// The iterate after the sweep's Newton update; of a published step,
+    /// its published values.
     updated: []f64,
-    /// The rows' charges at `x`.
+    /// The rows' charges at `x`; the published ones are `carried`.
     charge: []f64,
     /// What the next steps take for this one's charges and their rate:
     /// those of a published step, else after its update.
     carried: []f64,
     rate: []f64,
-    /// The devices' own charges at `x`, and, once published, their rates.
+    /// The devices' own charges at `x`; once published, those of the
+    /// published values and their rates.
     device_charge: []f64,
     device_rate: []f64,
-    /// The unknowns' rates at `x`, once published, in a window that
+    /// The unknowns' rates, once published, in a window that
     /// watches a crossing; empty in any other.
     slope: []f64,
 };
@@ -108,8 +110,8 @@ pub const Known = struct {
 /// the others once its flag stands at the round. A lane does not wait for
 /// the ones behind it before it goes on to its next phase, so no phase may
 /// write what an earlier one of the round has shown: what changes in a
-/// round is held twice (`known` and `heard`, `successor` and `onward`).
-/// The one exception, a step cut at a crossing, waits (`crossing.zig`).
+/// round is held twice (`known` and `heard`, `successor` and `onward`,
+/// a point's `x` and `updated`).
 pub const Turn = struct {
     round: u32,
     /// The step the lane holds, counted from the start point, step 0.
@@ -191,8 +193,10 @@ pub fn Lane(comptime T: type) type {
         /// `G_step + w C_step`, and the weight `w` it was stamped at.
         jacobian_step: []f64,
         stamped: f64,
-        /// The right-hand side, then the Newton step.
+        /// The right-hand side, then the Newton step, with ground's zero.
         dx: []f64,
+        /// The unknowns at a crossing inside the step, in a window that watches one.
+        at: []f64,
         /// What the past gives of the rows' rates, and of the devices'.
         history: []f64,
         device_history: []f64,
@@ -232,7 +236,11 @@ pub fn Lane(comptime T: type) type {
             lane.planes = try .init(memory, context.system, 1);
             lane.volts = try memory.alloc(f64, context.circuit.voltage_sources.volts.len);
             lane.jacobian_step = try memory.alloc(f64, context.system.conductance.pattern.slotCount());
-            inline for (.{ "base", "dx", "history", "moved" }) |field| @field(lane, field) = try memory.alloc(f64, n);
+            inline for (.{ "base", "history", "moved" }) |field| @field(lane, field) = try memory.alloc(f64, n);
+            lane.dx = try memory.alloc(f64, n + 1);
+            lane.dx[n] = 0;
+            lane.at = try memory.alloc(f64, if (sizes.watches) n + 1 else 0);
+            @memset(lane.at, 0);
             lane.device_history = try memory.alloc(f64, sizes.device_charges);
             const points = try memory.alloc(Point, held);
             for (points) |*point| {

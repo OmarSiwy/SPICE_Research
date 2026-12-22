@@ -3,7 +3,7 @@
 //! worker and on several; each accepted point checked again on its own, by
 //! ngspice's test and its grid rule; the rounds a window saves; what a
 //! window refuses, and memory running out inside one.
-//! Cites: docs/DECISIONS.md TW1 to TW9; round 5 `window`; ngspice `niconv.c`,
+//! Cites: docs/DECISIONS.md TW1 to TW10; round 5 `window`; ngspice `niconv.c`,
 //! `cktterr.c` and `dctran.c` through `solver.integrate`.
 //!
 //! Contents: tests only.
@@ -25,9 +25,9 @@ const cards = @import("bench_cards");
 const technique = @import("techniques").Module(.charge_flux_mna);
 const tran = @import("analyses").Module(.tran);
 const windowed = @import("window");
+const fixture = @import("fixtures/time_window.zig");
+const Bench = fixture.Bench;
 const Circuit = core.circuit.Circuit;
-const newton = solver.nonlinear.newton;
-const clock = solver.integrate.clock;
 
 /// A host with no card: every plan runs on the CPU.
 const machine: plan.machine.Machine = .{ .host = .{ .name = "test host" } };
@@ -48,50 +48,6 @@ const ring_watched = [_]tran.Crossing{
 
 /// A transient through the spine and what it reports.
 const Ran = struct { data: []const f64, events: []const f64, steps: registry.analysis.Steps, status: @import("sched").Status };
-
-/// The parts of a session the certificate and the bare window run on.
-const Bench = struct {
-    pool: exec.Pool,
-    ledger: probe.Ledger,
-    layout: assembly.Layout,
-    system: technique.System,
-    symbolic: solver.linear.sparse_lu.Symbolic,
-
-    fn init(gpa: Allocator, circuit: *const Circuit) !Bench {
-        var bench: Bench = undefined;
-        bench.pool = try .init(gpa, testing.io, 1);
-        errdefer bench.pool.deinit(gpa);
-        bench.ledger = try .init(gpa, 1, 1);
-        errdefer bench.ledger.deinit(gpa);
-        bench.layout = try .init(gpa, circuit);
-        errdefer bench.layout.deinit(gpa);
-        bench.system = try technique.unknowns(gpa, circuit, bench.layout);
-        errdefer bench.system.deinit();
-        bench.symbolic = try .init(gpa, bench.system.conductance.pattern, .minimum_degree);
-        return bench;
-    }
-
-    fn deinit(bench: *Bench, gpa: Allocator) void {
-        bench.symbolic.deinit(gpa);
-        bench.system.deinit();
-        bench.layout.deinit(gpa);
-        bench.ledger.deinit(gpa);
-        bench.pool.deinit(gpa);
-    }
-
-    fn context(bench: *Bench, circuit: *const Circuit) tran.Context(technique) {
-        return .{
-            .circuit = circuit,
-            .layout = bench.layout,
-            .system = &bench.system,
-            .linear = .{ .sparse_lu = .{ .symbolic = &bench.symbolic } },
-            .accuracy = .{},
-            .pool = &bench.pool,
-            .width = .w4,
-            .site = .{ .io = testing.io, .ledger = &bench.ledger, .worker = 0, .query = .from(0) },
-        };
-    }
-};
 
 // ---- private ----
 
@@ -148,105 +104,6 @@ fn offLevel(ran: Ran, watched: []const tran.Crossing, row: usize) !f64 {
     return furthest;
 }
 
-/// The lane of a transient that takes ngspice's grid.
-fn laneOf(params: tran.Params) clock.Lane {
-    return .{ .end = params.end, .print_step = params.print_step, .grid = .of(solver.integrate.policy.stepMax(params.step_max, params.print_step, params.end)), .kind = .ngspice, .method = params.method };
-}
-
-/// Checks each point of `data` (time, then the unknowns) as `every accepted
-/// step` says; returns how many steps end before the clock's own proposal.
-fn certify(gpa: Allocator, circuit: *const Circuit, params: tran.Params, data: []const f64) !u32 {
-    const n: usize = circuit.unknown_count;
-    var bench: Bench = try .init(gpa, circuit);
-    defer bench.deinit(gpa);
-    const context = bench.context(circuit);
-    const pool = context.pool;
-    var memory: std.heap.ArenaAllocator = .init(gpa);
-    defer memory.deinit();
-    const own = memory.allocator();
-    var stage: assembly.Stage = try .init(own, circuit, bench.layout, 1, .none);
-    var planes: technique.Planes = try .init(own, &bench.system, 1);
-    var numeric: solver.linear.direct.Numeric = try .init(gpa, context.linear, 1);
-    defer numeric.deinit(gpa);
-    var rows: solver.integrate.past.Past = try .init(own, @intCast(n), 1);
-    var bounding: assembly.StepCharges = try .init(own, circuit, bench.layout, 1);
-    var state: newton.State = try .init(own, 1, 2);
-    const jacobian_step = try own.alloc(f64, bench.system.conductance.pattern.slotCount());
-    const volts = try own.alloc(f64, circuit.voltage_sources.volts.len);
-    const x = try own.alloc(f64, n + 1);
-    const dx = try own.alloc(f64, n);
-    const history = try own.alloc(f64, n);
-    const lane = laneOf(params);
-    var starts: [2]u32 = undefined;
-    const breakpoints = try events.breakpoints.gather(own, circuit, &.{.{ .end = lane.end, .merge = lane.grid.merge }}, &starts);
-
-    @memset(x, 0);
-    @memset(volts, 0);
-    assembly.linearize(.step_size, circuit, bench.layout, &stage, x, pool, .w4, context.site);
-    technique.stampLinear(&bench.system, circuit, stage, &planes, volts, pool, .w4, context.site);
-    const base = try own.dupe(f64, planes.offset);
-    @memcpy(x[0..n], data[1..][0..n]);
-    assembly.seedLimits(circuit, bench.layout, &stage, x, pool);
-    assembly.linearize(.iteration, circuit, bench.layout, &stage, x, pool, .w4, context.site);
-    technique.deviceCharges(&bench.system, stage, &planes, pool, .w4);
-    technique.charges(&bench.system, &planes, x[0..n], dx, pool, .w4);
-    rows.start(dx);
-    bounding.start(circuit, stage, x, pool, .w4);
-
-    var grid: clock.State = .init(lane, breakpoints[0]);
-    var cut: u32 = 0;
-    const points = data.len / (n + 1);
-    for (1..points) |point| {
-        const at = data[point * (n + 1)];
-        @memcpy(x[0..n], data[point * (n + 1) + 1 ..][0..n]);
-        var attempt, var weights = clock.propose(lane, breakpoints[0..starts[1]], grid);
-        if (attempt.target != at) {
-            // The certificate's bounds are the run's but for their rounding; a rejected step ends earlier.
-            try testing.expect(at < attempt.target + 1e-9 * attempt.step);
-            cut += @intFromBool(at < attempt.target - 1e-9 * attempt.step);
-            grid.proposed = at - grid.time;
-            attempt, weights = clock.propose(lane, breakpoints[0..starts[1]], grid);
-            try testing.expectApproxEqRel(at, attempt.target, 1e-14);
-            attempt.target = at;
-        }
-        const weight = [1]f64{weights.current};
-        const columns: [4][]const f64 = .{ &.{weights.previous}, &.{weights.before}, &.{weights.slope}, &.{0} };
-        technique.stampCompanion(&bench.system, &planes, &weight, jacobian_step, pool, .w4);
-        const sources = circuit.voltage_sources;
-        core.circuit.waveform.valuesAt(sources.shapes, sources.parameter_starts, sources.parameters, &.{at}, &.{std.math.maxInt(u32)}, &.{0}, volts);
-        technique.stampSources(&bench.system, &planes, base, volts);
-        solver.integrate.companion.history(pool, .w4, columns, rows.reads(), history);
-        assembly.seedLimits(circuit, bench.layout, &stage, x, pool);
-        assembly.linearize(.iteration, circuit, bench.layout, &stage, x, pool, .w4, context.site);
-        technique.assembleTransient(&bench.system, stage, &planes, x[0..n], .{ .weights = &weight, .jacobian_step = jacobian_step, .history = history }, pool, .w4, context.site);
-        _ = try solver.linear.direct.factor(context.linear, &numeric, .{ .jacobian = planes.jacobian, .jacobian_step = jacobian_step, .weights = &weight }, .{}, gpa, pool, .w4);
-        for (dx, planes.residual) |*entry, residual| entry.* = -residual;
-        try solver.linear.direct.solve(context.linear, &numeric, dx, gpa, pool, .w4);
-        state.verdicts[0] = .active;
-        state.iterations[0] = 1;
-        state.limited[0] = false;
-        newton.accept(&state, x[0..n], dx, bench.system.voltage, .of(.{}), pool, .w4);
-        try testing.expectEqual(newton.Verdict.converged, state.verdicts[0]);
-
-        technique.charges(&bench.system, &planes, x[0..n], rows.at[0], pool, .w4);
-        rows.rate(&weight, history, pool, .w4);
-        bounding.measure(circuit, stage, x, columns, &weight, pool, .w4);
-        var bound: [2][1]f64 = undefined;
-        for (&bound, [_]u8{ attempt.order, 2 }) |*out, order| solver.integrate.policy.bounds(lane.method, &.{order}, .{
-            .charges = .{ bounding.past.at[0], bounding.past.at[1], bounding.past.at[2], bounding.past.at[3] },
-            .rates = bounding.past.rates,
-            .steps = .{ &.{attempt.step}, &.{attempt.taken}, &.{attempt.taken_before} },
-            .lane_count = 1,
-        }, .{}, out, pool, .w4);
-        grid, const result = clock.verdict(lane, breakpoints[0..starts[1]], attempt, .{ .converged = true, .bound = bound[0][0], .promoted = bound[1][0] });
-        try testing.expectEqual(clock.Result.accepted, result);
-        rows.accept(&.{true});
-        bounding.past.accept(&.{true});
-    }
-    try testing.expectEqual(clock.Status.done, grid.status);
-    return cut;
-}
-
 /// A window of one lane on `params`, which the spine leaves to the loop,
 /// against that loop: the same steps, iterations and events, and every
 /// value within `ulps` units in the last place of the greatest one.
@@ -261,7 +118,7 @@ fn expectLoop(gpa: Allocator, circuit: *const Circuit, params: tran.Params, star
     defer waveform.events.deinit(gpa);
     const last = try gpa.alloc(f64, circuit.unknown_count);
     defer gpa.free(last);
-    const outcome = try windowed.run(technique, gpa, bench.context(circuit), .{ .lane = laneOf(params), .held = std.math.maxInt(u32), .held_volts = 0, .start = start, .crossings = params.crossings, .lanes = 1 }, &waveform, last);
+    const outcome = try windowed.run(technique, gpa, bench.context(circuit), .{ .lane = fixture.laneOf(params), .held = std.math.maxInt(u32), .held_volts = 0, .start = start, .crossings = params.crossings, .lanes = 1 }, &waveform, last);
     try testing.expect(outcome.ran.done);
     try testing.expect(loop.steps.accepted > 50);
     try testing.expectEqual(loop.steps.accepted, outcome.ran.accepted);
@@ -378,10 +235,10 @@ test "every width gives the same bytes on one worker and on several" {
 }
 
 test "every accepted step of a window passes ngspice's test and stands on ngspice's grid" {
-    // Oracle: a certificate, step by step from the published points alone. At each, one
-    // Newton iteration built with the loop's own companion against the points before it must
-    // move no unknown by more than its tolerance (`niconv.c`), with no device limited, and
-    // the truncation bound of the devices' charges must accept the step (`cktterr.c`,
+    // Oracle: a certificate, step by step from the published points alone (`certify`). At
+    // each, one Newton iteration built with the loop's own companion against the points
+    // before it must move no unknown by more than its tolerance (`niconv.c`), and the
+    // truncation bound of the devices' charges must accept the step (`cktterr.c`,
     // `dctran.c`), whose end the clock proposes from the step before; only a step that was
     // rejected first may end earlier, and none later.
     const gpa = testing.allocator;
@@ -393,8 +250,34 @@ test "every accepted step of a window passes ngspice's test and stands on ngspic
     defer arena.deinit();
     for ([_]u32{ 4, 8, 16 }) |lanes| {
         const ran = try transient(gpa, arena.allocator(), &circuit, chainParams(start, print_step), lanes, 2);
-        const cut = try certify(gpa, &circuit, chainParams(start, print_step), ran.data);
-        try testing.expect(cut <= ran.steps.rejected);
+        const found = try fixture.certify(gpa, &circuit, chainParams(start, print_step), ran.data);
+        try testing.expect(found.cut <= ran.steps.rejected);
+    }
+}
+
+test "every window wider than one publishes the point after the last update, charge and current with it" {
+    // Oracle: the same grid solved to convergence at every step from its own converged past
+    // (`certify`). ngspice's rule, which the loop keeps, publishes the point before the last
+    // update and stands a good part of its tolerance away. A window must stand a hundred
+    // times closer, at every width: at the steps after each corner, the shortest of the run,
+    // a charge left at the old point is a current of `C dx` over that step, which the
+    // trapezoid then carries on. No width may ever have the one without the other.
+    const gpa = testing.allocator;
+    var circuit = try circuits.cmosChain(gpa, .bsim4va, shape);
+    defer circuit.deinit();
+    const start = try circuits.cmosLow(gpa, shape);
+    defer gpa.free(start);
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    for ([_]f64{ print_step, 5 * print_step }) |step| {
+        const params = chainParams(start, step);
+        const loop = try transient(gpa, arena.allocator(), &circuit, params, 1, 1);
+        const ngspice = try fixture.certify(gpa, &circuit, params, loop.data);
+        for ([_]u32{ 2, 4, 8, 16 }) |lanes| {
+            const ran = try transient(gpa, arena.allocator(), &circuit, params, lanes, 2);
+            const found = try fixture.certify(gpa, &circuit, params, ran.data);
+            try testing.expectApproxEqAbs(0, found.added, ngspice.added / 100);
+        }
     }
 }
 
@@ -483,7 +366,7 @@ test "a window that runs out of memory anywhere ends with the error and frees ev
             defer waveform.events.deinit(gpa);
             var last: [3]f64 = undefined;
             const outcome = try windowed.run(technique, gpa, of.context(on), .{
-                .lane = laneOf(.{ .end = 4e-9, .print_step = 1e-9 }),
+                .lane = fixture.laneOf(.{ .end = 4e-9, .print_step = 1e-9 }),
                 .held = std.math.maxInt(u32),
                 .held_volts = 0,
                 .start = &.{ 0, 0, 0 },

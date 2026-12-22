@@ -39,6 +39,7 @@
 //! - `pub fn linearizeInstances(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, index: usize, first: u32, end: u32, pool: *exec.Pool, width: exec.Width, site: Site) void`
 //! - `pub fn limitedLanes(circuit: *const Circuit, layout: Layout, stage: Stage, limited: []bool) void`
 //! - `pub fn carryCharges(circuit: *const Circuit, layout: Layout, stage: *Stage) void`
+//! - `pub fn moveCharges(circuit: *const Circuit, layout: Layout, stage: *Stage, step: []const f64) void`
 //! - `pub fn assemble(map: PullMap, stage: Stage, plane: []f64, pool: *exec.Pool, width: exec.Width, site: Site) void`
 //! - `pub fn accept(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, pool: *exec.Pool, width: exec.Width, site: Site) void`
 //! - `pub fn acceptStep(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, accepted: []const bool, pool: *exec.Pool, width: exec.Width, site: Site) void`
@@ -57,6 +58,7 @@ const step_charges = @import("step_charges.zig");
 const staging = device.staging;
 const contract = device.contract;
 const Circuit = core.circuit.Circuit;
+const laneIndex = core.lanes.laneIndex;
 const ValuePlane = core.circuit.ValuePlane;
 const PullMap = staging.PullMap;
 
@@ -234,15 +236,38 @@ pub fn carryCharges(circuit: *const Circuit, layout: Layout, stage: *Stage) void
         const outputs = record.outputs[0..record.linearize_count];
         for (outputs, 0..) |output, index| {
             if (output.plane != .c) continue;
-            const site = for (outputs, 0..) |charge, position| {
-                if (charge.plane == .q and charge.row == output.row) break position;
-            } else unreachable;
-            const charges = staging.column(f64, stage.cells, offsets.first_cell, offsets.instance_count, @intCast(site), stage.lane_count);
+            const site = chargeAt(outputs, output.row) orelse unreachable;
+            const charges = staging.column(f64, stage.cells, offsets.first_cell, offsets.instance_count, site, stage.lane_count);
             const partials = staging.column(f64, stage.cells, offsets.first_cell, offsets.instance_count, @intCast(index), stage.lane_count);
             const first = (@as(usize, offsets.first_unknown) + @as(usize, output.column) * offsets.instance_count) * lanes;
             const iterate = stage.unknowns[first..][0..charges.len];
             const point = stage.limited[first..][0..charges.len];
             for (charges, partials, iterate, point) |*charge, partial, x, p| charge.* += partial * (x - p);
+        }
+    }
+}
+
+/// Moves the staged charges of every batch along their staged capacitances
+/// by `step`, a displacement of the unknowns laid out as `linearize`'s `x`,
+/// ground's entry zero: `q + c step`, the charges of the linear models of
+/// the last `linearize` at the point `step` away. A constant capacitance
+/// stages no charge and is left to its reader (`StepCharges.read`).
+/// Allocates nothing. Asserts the plane's length.
+pub fn moveCharges(circuit: *const Circuit, layout: Layout, stage: *Stage, step: []const f64) void {
+    const lanes: usize = stage.lane_count;
+    assert(step.len == @as(usize, layout.entry_count) * lanes);
+    for (circuit.batches, layout.offsets) |batch, offsets| {
+        const record = device.layoutOf(device.kindOf(batch));
+        const outputs = record.outputs[0..record.linearize_count];
+        for (outputs, 0..) |output, index| {
+            if (output.plane != .c) continue;
+            const site = chargeAt(outputs, output.row) orelse continue;
+            const charges = staging.column(f64, stage.cells, offsets.first_cell, offsets.instance_count, site, stage.lane_count);
+            const partials = staging.column(f64, stage.cells, offsets.first_cell, offsets.instance_count, @intCast(index), stage.lane_count);
+            const first = @as(usize, offsets.first_unknown) + @as(usize, output.column) * offsets.instance_count;
+            for (layout.entries[first..][0..offsets.instance_count], 0..) |entry, instance| for (0..lanes) |lane| {
+                charges[laneIndex(instance, lane, lanes)] += partials[laneIndex(instance, lane, lanes)] * step[laneIndex(entry, lane, lanes)];
+            };
         }
     }
 }
@@ -308,6 +333,12 @@ pub fn acceptStep(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []c
 }
 
 // ---- private ----
+
+/// Which of `outputs` is the charge of site `row`, or null when the site stages none.
+fn chargeAt(outputs: []const contract.Output, row: u8) ?u32 {
+    for (outputs, 0..) |output, position| if (output.plane == .q and output.row == row) return @intCast(position);
+    return null;
+}
 
 /// Gathers the unknowns of instances `first .. end` of batch `index` from
 /// `x` into their columns of `plane` (`stage.unknowns` or `stage.limited`).

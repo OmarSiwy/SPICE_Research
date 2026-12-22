@@ -17,6 +17,7 @@
 const std = @import("std");
 const assert = std.debug.assert;
 const probe = @import("probe");
+const assembly = @import("assembly");
 const solver = @import("solver");
 const crossing = @import("crossing.zig");
 const grade = @import("grade.zig");
@@ -56,8 +57,8 @@ pub fn pass(window: anytype, context: anytype, lane: anytype, round: u32) void {
     if (turn.live and !turn.heard.ended) {
         const passed = update(window, context, lane, turn);
         lane.led += @intFromBool(leads);
-        if (leads) judge(window, context, lane, turn, passed);
-        if (!turn.published) handOn(context, lane, turn, passed);
+        const settled = leads and judge(window, context, lane, turn, passed);
+        if (!settled) handOn(context, lane, turn, passed);
     }
     lane.swept.raise(site.io, round);
 }
@@ -72,19 +73,20 @@ fn update(window: anytype, context: anytype, lane: anytype, turn: *Turn) sweep.M
     const n: usize = context.system.unknown_count;
     const point = turn.point;
     const past = turn.past;
+    const dx = lane.dx[0..n];
     const solved = probe.begin(site.io);
     companion.history(context.pool, context.width, turn.onPast(), .{ past[0].carried, past[1].carried, past[0].rate, past[0].carried }, lane.history);
-    sweep.rightSide(context.pool, context.width, lane.planes.residual, turn.weights.current, lane.planes.charge, lane.history, lane.dx);
+    sweep.rightSide(context.pool, context.width, lane.planes.residual, turn.weights.current, lane.planes.charge, lane.history, dx);
     var moved: sweep.Moved = .{ .within = false, .near = false, .finite = false };
     if (!lane.singular) {
-        direct.solve(context.linear, &lane.numeric, lane.dx, window.gpa, context.pool, context.width) catch {
+        direct.solve(context.linear, &lane.numeric, dx, window.gpa, context.pool, context.width) catch {
             window.out_of_memory.store(true, .release);
-            @memset(lane.dx, std.math.nan(f64));
+            @memset(dx, std.math.nan(f64));
         };
-        moved = sweep.advance(context.width, point.x[0..n], lane.dx, window.floors, context.accuracy.reltol, point.updated[0..n]);
+        moved = sweep.advance(context.width, point.x[0..n], dx, window.floors, context.accuracy.reltol, point.updated[0..n]);
     }
     if (!moved.finite) {
-        @memset(lane.dx, 0);
+        @memset(dx, 0);
         @memcpy(point.updated, point.x);
     }
     turn.near = moved.near;
@@ -96,11 +98,12 @@ fn update(window: anytype, context: anytype, lane: anytype, turn: *Turn) sweep.M
 /// ngspice's verdict on a step every step before which is published:
 /// nothing while Newton goes on; accepted, it is published; rejected
 /// by its truncation bound, or by `itl4` iterations at the front
-/// without converging, it is taken again.
-fn judge(window: anytype, context: anytype, lane: anytype, turn: *Turn, moved: sweep.Moved) void {
+/// without converging, it is taken again. Says whether the step
+/// converged, its values then settled for the steps after it.
+fn judge(window: anytype, context: anytype, lane: anytype, turn: *Turn, moved: sweep.Moved) bool {
     const site = context.site;
     const converged = moved.within and !lane.limited[0] and lane.iterates >= 2;
-    if (!converged and !lane.singular and lane.led < context.accuracy.itl4) return;
+    if (!converged and !lane.singular and lane.led < context.accuracy.itl4) return false;
     const measured = probe.begin(site.io);
     var outcome: clock.Outcome = .{ .converged = converged, .bound = 0, .promoted = 0 };
     if (converged) {
@@ -111,6 +114,7 @@ fn judge(window: anytype, context: anytype, lane: anytype, turn: *Turn, moved: s
         const bounds = grade.boundsOf(window, context, turn, .{ point.device_rate, past[0].device_rate });
         outcome.bound = bounds.bound;
         outcome.promoted = bounds.promoted;
+        settle(window, context, lane, turn, moved);
         if (window.watch.sides.len > 0) outcome.event = crossing.locate(window, context, lane, turn);
     }
     turn.after, const result = clock.verdict(window.track.lane, window.track.breakpoints, turn.attempt, outcome);
@@ -119,31 +123,49 @@ fn judge(window: anytype, context: anytype, lane: anytype, turn: *Turn, moved: s
     turn.rejected = result == .rejected;
     probe.end(measured, site.io, site.ledger, site.worker, site.query, .step_control, 1);
     if (turn.published) publish(window, context, lane, turn, outcome);
-    if (turn.after.status == .running) return;
+    if (turn.after.status == .running) return converged;
     turn.heard.ended = true;
     window.end = turn.after;
     window.rounds = turn.round;
+    return converged;
 }
 
-/// Publishes an accepted step: its charges and their rate as the
-/// steps after it read them, and its point on the waveform, in time
-/// order since the sweep is.
+/// The values a converged step publishes. A window's are those after its
+/// last update, as every lane hands them on: `x + dx`, the charges and the
+/// devices' own moved there along the last evaluation's linear models, and
+/// the rates of the moved charges, never of the old ones: a charge left
+/// behind is a current of `w C dx` in every later step. The lanes ahead
+/// already stand on that point, and Newton's error in it is of second
+/// order, where ngspice's rule leaves it of first (DECISIONS TW10). A
+/// window of one lane is ngspice's loop and publishes the point evaluated.
+fn settle(window: anytype, context: anytype, lane: anytype, turn: *Turn, moved: sweep.Moved) void {
+    const point = turn.point;
+    assert(moved.finite);
+    if (window.lanes.len == 1) {
+        @memcpy(point.updated, point.x);
+        @memcpy(point.carried, point.charge);
+        companion.rate(context.pool, context.width, &.{turn.weights.current}, point.charge, lane.history, point.rate);
+        return;
+    }
+    handOn(context, lane, turn, moved);
+    assembly.moveCharges(context.circuit, context.layout, &lane.stage, lane.dx);
+    window.charges.read(context.circuit, lane.stage, point.updated, point.device_charge, context.pool, context.width);
+    companion.rate(context.pool, context.width, &.{turn.weights.current}, point.device_charge, lane.device_history, point.device_rate);
+}
+
+/// Publishes an accepted step, whose values `settle` left: its point on
+/// the waveform, in time order since the sweep is.
 fn publish(window: anytype, context: anytype, lane: anytype, turn: *Turn, outcome: clock.Outcome) void {
     const site = context.site;
     const n: usize = context.system.unknown_count;
     const point = turn.point;
     const recorded = probe.begin(site.io);
     point.time = turn.after.time;
-    if (outcome.event == .cut) {
-        crossing.cut(window, context, lane, turn, outcome.event.cut);
-    } else {
-        companion.rate(context.pool, context.width, &.{turn.weights.current}, point.charge, lane.history, point.rate);
-    }
-    @memcpy(point.carried, point.charge);
-    window.watch.settle(0, point.x);
+    if (outcome.event == .cut) crossing.cut(window, context, lane, turn, outcome.event.cut);
+    window.watch.settle(0, point.updated);
     turn.heard.settled = point;
     turn.heard.last_promoted = outcome.promoted;
-    window.waveform.append(window.gpa, point.time, point.x[0..n], 0, 1) catch window.out_of_memory.store(true, .release);
+    window.waveform.append(window.gpa, point.time, point.updated[0..n], 0, 1) catch window.out_of_memory.store(true, .release);
     if (!std.math.isNan(turn.after.event_time)) window.waveform.events.append(window.gpa, turn.after.event_time) catch window.out_of_memory.store(true, .release);
     window.last = point;
     lane.keep(turn.round);
@@ -155,7 +177,7 @@ fn handOn(context: anytype, lane: anytype, turn: *Turn, moved: sweep.Moved) void
     const site = context.site;
     const point = turn.point;
     const handed = probe.begin(site.io);
-    if (moved.finite) solver.linear.apply(context.system.capacitance.pattern, lane.planes.capacitance, lane.dx, lane.moved, 1, context.pool, context.width) else @memset(lane.moved, 0);
+    if (moved.finite) solver.linear.apply(context.system.capacitance.pattern, lane.planes.capacitance, lane.dx[0..lane.moved.len], lane.moved, 1, context.pool, context.width) else @memset(lane.moved, 0);
     sweep.handOn(context.pool, context.width, point.charge, lane.moved, turn.weights.current, lane.history, point.carried, point.rate);
     probe.end(handed, site.io, site.ledger, site.worker, site.query, .converge, 1);
 }
