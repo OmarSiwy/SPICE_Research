@@ -1,0 +1,79 @@
+{
+ "line_200": {
+  "longest_ps": 0.125,
+  "ngspice_mV": [
+   2.28375,
+   0.27882,
+   3.64239,
+   0.43963
+  ],
+  "resolution_rms": 0.00054,
+  "resolution_worst": 0.00321
+ },
+ "logic_100": {
+  "longest_ps": 0.25,
+  "ngspice_mV": [
+   47.08058,
+   3.58371,
+   97.99589,
+   3.78509
+  ],
+  "resolution_rms": 0.00056,
+  "resolution_worst": 0.001
+ },
+ "opamp_loop": {
+  "longest_ps": 0.25,
+  "ngspice_mV": [
+   0.34351,
+   0.02888,
+   0.89617,
+   0.03129
+  ],
+  "resolution_rms": 0.00179,
+  "resolution_worst": 0.00149
+ },
+ "ring_100": {
+  "longest_ps": 0.25,
+  "ngspice_mV": [
+   10.77179,
+   0.90428,
+   16.59718,
+   1.01777
+  ],
+  "resolution_rms": 0.00042,
+  "resolution_worst": 0.00094
+ },
+ "sampler_100": {
+  "longest_ps": 0.25,
+  "ngspice_mV": [
+   33.34956,
+   1.6681,
+   48.07945,
+   1.8426
+  ],
+  "resolution_rms": 0.00076,
+  "resolution_worst": 0.00124
+ },
+ "sram_100": {
+  "longest_ps": 0.25,
+  "ngspice_mV": [
+   68.69957,
+   2.8482,
+   98.7319,
+   3.44904
+  ],
+  "resolution_rms": 0.0006,
+  "resolution_worst": 0.0006
+ },
+ "tran_chain_100": {
+  "longest_ps": 0.25,
+  "ngspice_mV": [
+   6.605,
+   0.58714,
+   15.2614,
+   0.77562
+  ],
+  "resolution_rms": 0.00058,
+  "resolution_worst": 0.00266
+ }
+}

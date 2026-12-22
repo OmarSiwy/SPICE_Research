@@ -8,7 +8,9 @@
 // hooks: transient
 // term: factors
 // options: loose=30 (the error estimate against the tolerances: 30 mV at 1 V), growth=4, fixed=0 (a step in seconds, no
-//          control: for the order test), cap=0 (over 0: no step longer than this many times ngspice's longest)
+//          control: for the order test), cap=0 (over 0: no step longer than this many times ngspice's longest),
+//          cut=1 (the first step behind a corner is at most this share of ngspice's longest: a wire answers at once there,
+//          and the points must be close enough to draw it)
 // kill: no value of `loose` that is no worse than ngspice on every fast case at its defaults (classes.py: worst and rms, at
 //       the points and along the lines) while it takes 1.5x fewer factors and 1.3x less evaluation work on logic_1k
 // record: cA12-exp at loose=30 is better than ngspice on five of five small cases for 1.3 to 2x fewer linearisations (this
@@ -36,7 +38,7 @@ void values_at(Run& run, Lane& lane, bool partials) {
 } // namespace
 
 IDEA(rosenbrock, "c-row") {
-    const double loose = run.option("loose", 30), growth = run.option("growth", 4), fixed = run.option("fixed", 0), cap = run.option("cap", 0);
+    const double loose = run.option("loose", 30), growth = run.option("growth", 4), fixed = run.option("fixed", 0), cap = run.option("cap", 0), cut = run.option("cut", 1);
     run.hooks.transient.replace(idea, [=](Run& run) {
         const Circuit& c = run.circuit;
         const Tolerances& t = run.tolerance;
@@ -126,6 +128,7 @@ IDEA(rosenbrock, "c-row") {
             if (fixed > 0) h = fixed;
             else if (!lands) h = step * grow;
             else h = std::max(step, std::min(h, step * grow));
+            if (lands && cut < 1 && fixed <= 0) h = std::min(h, cut * run.longest_step);
             run.count.steps++;
             if (lands) run.count.at_breakpoint++;
             Point point;

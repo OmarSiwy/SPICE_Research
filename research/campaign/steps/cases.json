@@ -143,6 +143,42 @@
    "steps": 419
   }
  },
+ "ring_11": {
+  "files": {
+   ".fine": "85d66763cc6580f0",
+   ".ngspice": "e5f92ab02a6abfe8",
+   ".txt": "159a0cdc9714aff5"
+  },
+  "tran": {
+   "iterations": 2149,
+   "rejected": 0,
+   "steps": 893
+  }
+ },
+ "ring_11_c": {
+  "files": {
+   ".fine": "dd01d35701a235c2",
+   ".ngspice": "0353e962acc17b15",
+   ".txt": "6999310bf6201d87"
+  },
+  "tran": {
+   "iterations": 3738,
+   "rejected": 0,
+   "steps": 1773
+  }
+ },
+ "ring_5": {
+  "files": {
+   ".fine": "830578fa22cdd562",
+   ".ngspice": "206a5ce1f440288e",
+   ".txt": "5c5337139a206f09"
+  },
+  "tran": {
+   "iterations": 969,
+   "rejected": 0,
+   "steps": 413
+  }
+ },
  "sampler_1k_e1": {
   "files": {
    ".fine": "e1690c955ab148a3",
