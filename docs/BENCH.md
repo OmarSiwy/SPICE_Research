@@ -1573,3 +1573,110 @@ stiffer rails, against ngspice's own start. Worst node over ngspice's bound.
 | 117; 231; 341 | 0 | 162; 245; 1,495, gmin stepping | 2; 2; 2 | 0.33 at most |
 | 0.015; 64; 231 | 0.55 | 35; 39; 45 | 2; 2; 4 | 0.51 at most |
 | 2.8 (100 ohm rails); 19 (1 kohm) | 0.55 | 62; 756, gmin stepping | 3; 3 | 0.52 at most |
+
+Known cost: a loaded rail behind a regulator. No ideal source holds it, its
+loads tie it to the other rail, and the start puts it there. Newton then
+runs `itl4` iterations for nothing before the ladder (DECISIONS ST4):
+
+| 6 by 6 BSIM4 grid, 10 kohm a point | From zero, 0 V; 0.55 V in | With the start |
+|---|---|---|
+| Source follower | 14; 15 | 8; 25 |
+| Regulating loop | 18; 17 | 28; 27 |
+| Inductor, no resistance (the start is refused) | 16; 12 | 16; 12 |
+| Current sink under the other rail | 12; 12 | 22; 22 |
+
+Every point is the ladder's, its rail within 10 mV of the hand solution.
+
+## 25. The memo, the static pattern and the sweeps (plan step 3)
+
+Same host and method as section 24, 7 interleaved runs, branch `start-next`
+at `e92fe5c`; before is `audit` at `43e6a6c`. ngspice is stock 45.2.
+
+| Case | ngspice ms, 1 worker | before | after | ngspice / after | 2 workers, after |
+|---|---|---|---|---|---|
+| `op_chain_100` | 2.15 | 2.13 | 1.03 | 2.09 | 0.99 |
+| `op_chain_1k` | 89.8 (62 to 90 between batches) | 27.5 | 12.3 | 7.30 | 8.23 |
+| `op_mesh_1k` | 184.1 | 569.3 | 21.7 | 8.49 | 20.4 |
+| `dc_sweep_64` | 14.8 | 28.1 | 20.8 | 0.71 | 14.3 |
+| `dc_sweep_1024` | 138.9 | 272.6 | 234.1 | 0.59 | 168.8 |
+| `ac_amp_100` | 18.5 | 5.90 | 5.38 | 3.45 | |
+
+Two workers here are two threads of one core, not a parallel result.
+
+- **Memo** (kill line: under 2 times fewer pass evaluations). On
+  `op_chain_1k` the pass evaluates 20 instances, from 5,000; on the mesh 40, from
+  5,760. The two probes and Newton's two iterations are what is left, 4 an instance.
+- **Static pattern.** Set-up on `op_chain_1k` 5.0 to 3.4 ms, on the mesh 17.5
+  to 12.1. As cover, with the start pinned to the ladder (medians of 7; before
+  is `7143450`): the mesh 678.8 to 257.3 ms, 1,176.7 to 225.2 with sparse LU pinned
+  too, in 41 to 61 and 51 to 60 iterations, the worst node 2e-10 of ngspice's
+  bound (kill line: a node outside it); `op_chain_1k`, which has no
+  capacitors, 209.6 to 200.6.
+- **Sweeps** (kill line: under 3 times ngspice). Iterations 236 to 173 and
+  2,166 to 2,144, evaluations 24,998 to 17,970 and 238,964 to 216,346, answers within
+  1.1e-4 V and 9e-4 V of ngspice's. **The line is not met on either sweep on
+  one worker**: 86% of the time is the model at 2 to 3 evaluations a point,
+  which the straight-line kernel (1A) and replay (1C) take, not the start.
+- **Busy circuits** (`research/starts/busy.py`, `36773c7`): the operating point
+  of each from the ladder and from P4, one worker. No node of any lies outside
+  ngspice's bound from either start, so neither left a latch or a cell on
+  another point.
+
+| Operating point | iterations, ladder; P4 | evaluations a transistor, ladder; P4 |
+|---|---|---|
+| `ring_100`; `ring_1k` | 36; 9 and 41; 9 | 36; 41 and 41; 21 |
+| `logic_100`; `logic_1k` | 32; 2 and 42; 2 | 32; 6.6 and 42; 4.8 |
+| `sram_100`; `sram_1k` | 9; 5 and 8; 5 | 9; 8.9 and 8; 7.6 |
+| `sampler_100`; `sampler_1k` | 22; 23 and 22; 23 | 22; 31.6 and 22; 31 |
+| `op_mesh_1k`; `op_mesh_1k_shuffled` | 61; 2 and 49; 2 | 62; 5.0 and 50; 9.8 |
+
+  The samplers lose: P4's point does not settle within `itl4` and the ladder
+  runs anyway. On the shuffled mesh the memo finds fewer copies, since a
+  component's wiring is hashed in the order its unknowns are numbered.
+
+## 26. The step control on device charges, before and after (DECISIONS SC1 to SC5)
+
+`research/vs-ngspice`'s release driver, one worker, alternated processes
+under the machine's lock on 2 shared vCPUs, 2026-12-22: before is `90ee4a2`,
+after `fe3764f`. Set-up and run together, milliseconds, least and median of
+21 pairs at 100 transistors, 9 at 1,000, 5 at 10,000. Ratio: the median of
+the pairs' own, after over before, with its quartiles. Quiet cases give the
+same bits; on the busy ones the steps differ, which is the change.
+
+| Case | Before | After | Ratio | Iterations |
+|---|---|---|---|---|
+| `op_chain_100` (301 pairs) | 1.937, 2.074 | 1.999, 2.153 | 1.03 (1.00 to 1.06) | 2 |
+| `op_chain_1k` | 20.0, 20.6 | 20.4, 20.7 | 1.02 (0.99 to 1.02) | 2 |
+| `op_chain_10k` | 266.6, 309.8 | 273.2, 284.1 | 0.99 (0.95 to 1.02) | 2 |
+| `op_mesh_1k` | 39.2, 52.7 | 39.1, 52.5 | 1.00 (0.86 to 1.01) | 2 |
+| `tran_chain_100` (61 pairs) | 73.5, 100.6 | 74.2, 99.0 | 1.00 (0.95 to 1.05) | 589 |
+| `tran_chain_1k` | 743.4, 755.1 | 754.5, 760.8 | 1.01 (1.00 to 1.05) | 589 |
+| `tran_chain_10k` | 11,954, 13,491 | 12,113, 12,482 | 0.95 (0.87 to 1.01) | 589 |
+| `tran_post_200` | 146.6, 148.2 | 146.6, 148.6 | 1.00 (0.99 to 1.01) | 476 |
+| `tran_post_200_shuffled` | 148.3, 154.1 | 148.4, 153.2 | 1.00 (0.99 to 1.01) | 476 |
+| `tran_post_2k` | 1,565, 1,701 | 1,649, 1,806 | 1.04 (0.98 to 1.13) | 476 |
+| `dc_sweep_64` | 38.3, 39.5 | 33.8, 39.6 | 1.00 (0.97 to 1.03) | 236 |
+| `dc_sweep_1024` | 269.1, 280.8 | 268.6, 275.8 | 1.01 (0.97 to 1.04) | 2166 |
+| `ac_cs_1001` | 0.325, 0.370 | 0.332, 0.371 | 0.99 (0.95 to 1.13) | - |
+| `ac_amp_100` (61 pairs) | 5.149, 6.076 | 5.164, 5.897 | 0.99 (0.97 to 1.06) | - |
+| `ring_100` | 62.4, 66.3 | 62.7, 64.2 | 1.00 (0.95 to 1.04) | 507 |
+| `ring_1k` | 704.2, 745.7 | 682.2, 735.1 | 0.99 (0.97 to 1.01) | 517 to 509 |
+| `ring_10k` | 6,374, 7,396 | 6,527, 7,325 | 1.03 (0.89 to 1.05) | 283 to 273 |
+| `logic_100` | 144.7, 147.4 | 138.8, 140.5 | 0.96 (0.95 to 1.00) | 1165 to 1110 |
+| `logic_1k` | 1,868, 2,083 | 1,807, 2,059 | 0.99 (0.85 to 1.12) | 1299 to 1180 |
+| `logic_10k` | 9,726, 10,531 | 7,092, 8,648 | 0.79 (0.69 to 0.93) | 355 to 286 |
+| `sram_100` | 49.1, 56.9 | 44.4, 52.8 | 0.91 (0.88 to 0.98) | 400 to 357 |
+| `sram_1k` | 525.5, 571.9 | 486.7, 528.3 | 0.94 (0.92 to 0.97) | 378 to 346 |
+| `sram_10k` | 6,429, 7,661 | 6,719, 6,908 | 0.92 (0.84 to 1.06) | 354 to 341 |
+| `sampler_100` | 90.4, 115.2 | 88.3, 106.6 | 0.97 (0.94 to 0.99) | 651 to 625 |
+| `sampler_1k` | 910.7, 955.0 | 868.9, 908.7 | 0.96 (0.92 to 0.97) | 707 to 662 |
+| `sampler_10k` | 6,928, 7,511 | 6,439, 7,044 | 1.01 (0.87 to 1.07) | 342 to 311 |
+
+**Quiet cases over 1%.** `op_chain_100`: 3%, 60 us of 2 ms, seen in both
+sessions; it takes no step, so the control itself does not run there, and
+the cause was not looked for (accepted). `tran_post_2k`: 4%, with quartiles
+from -2 to +13% in nine pairs; neither shown nor excluded, and not split by
+region. `op_chain_1k` (2%) and `tran_chain_1k` (1%) have quartiles that
+reach 1.00 or below. The other quiet cases are within 1%. Four busy cases
+at 10,000 transistors have spreads of 10 to 20%, so there only `logic_10k`
+says anything.

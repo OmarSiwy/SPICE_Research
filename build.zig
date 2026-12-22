@@ -317,11 +317,11 @@ fn addHotPathGate(b: *std.Build, fast: *Instance) void {
     gate.addFileArg(b.path("tools/hotpath/gate.py"));
     gate.addFileInput(b.path("tools/hotpath/loops.py"));
     gate.addArtifactArg(program);
-    gate.addFileArg(b.path("tools/hotpath/known_fails.txt"));
+    gate.addFileArg(b.path("tools/hotpath/known.txt"));
     gate.addPassthruArgs();
     // The verdict also rests on the host's vector width and on the list of branch `main`.
     gate.has_side_effects = true;
-    b.step("hotpath", "Count each analysis's allocations, faults and bytes and its loops' width against tools/hotpath/known_fails.txt (-- report prints every check)").dependOn(&gate.step);
+    b.step("hotpath", "Count each analysis's allocations, faults and bytes and its loops' width against tools/hotpath/known.txt (-- report prints every check)").dependOn(&gate.step);
 }
 
 /// Compiles `src/kernel/root.zig` for both GPU targets, without a card: PTX

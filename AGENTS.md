@@ -18,6 +18,7 @@ python3 -m ziglang build test -Doptimize=ReleaseFast  || exit 1
 python3 -m ziglang build test -Dprobe                 || exit 1
 python3 -m ziglang build test-slow                    || exit 1
 python3 -m ziglang build bench -Dprobe                || exit 1
+python3 -m ziglang build hotpath                      || exit 1
 python3 tools/check_style.py src tests bench tools build build.zig || exit 1
 ```
 
@@ -31,6 +32,9 @@ python3 -I tools/model_cache.py                       || exit 1
 
 - Gate on the exit code. `cmd | tail` swallows it; use `exit "${PIPESTATUS[0]}"`.
 - A new test is seen red before it is trusted green.
+- `build hotpath` holds today's known fails in
+  `tools/hotpath/known.txt`. The list only shrinks: take out what you
+  fix; `-- report` prints every check (docs/DECISIONS.md HG1 to HG4).
 - Commit as you go with short factual messages. Never rewrite history.
 - Edit loop: `python3 -m ziglang build check` type-checks every test root
   without running it.

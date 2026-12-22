@@ -28,7 +28,7 @@
 //! and 6.2; docs/DECISIONS.md C1 to C8.
 //!
 //! Contents:
-//! - `pub const name`, `pub const requires`, `pub const default_technique`, `pub const forms_lane_batches`, `pub const family`
+//! - `pub const name`, `pub const requires`, `pub const default_technique`, `pub const forms_lane_batches`, `pub const family`, `pub const static`
 //! - `pub const SourceId`, `pub const Nodeset`, `pub const Params`: a source, a held node, one operating point (`operating_point.zig`).
 //! - `pub const iterations_estimate`: the planner's guess of Newton iterations.
 //! - `pub fn schema(circuit: *const Circuit) core.QuerySchema`
@@ -64,6 +64,10 @@ pub const forms_lane_batches = true;
 
 /// The lane family the planner prices a batch of operating points as.
 pub const family = .operating_point;
+
+/// It reads no charge: a session of such analyses alone is solved on the
+/// pattern without the capacitors (`technique.staticUnknowns`).
+pub const static = true;
 
 /// A voltage source of the circuit: a row of its source table.
 pub const SourceId = operating_point.SourceId;

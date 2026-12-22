@@ -14,6 +14,7 @@
 //! Cites: build brief 2.5 items 1 and 5, 4.9; docs/DECISIONS.md OR3, OR4 and TK8.
 //!
 //! Contents:
+//! - `pub fn readsNoCharge(queries: []const core.Query) bool`
 //! - `pub fn dissects(gpa: Allocator, pattern: Pattern, incumbent: *const sparse_lu.Symbolic, overrides: plan.Overrides, contract: plan.Contract, queries: []const core.Query) Allocator.Error!bool`
 //! - `pub fn expectedRefactors(queries: []const core.Query) u64`
 //! - `pub fn dissectionPays(gpa: Allocator, pattern: Pattern, incumbent: *const sparse_lu.Symbolic, refactors: u64) Allocator.Error!bool`
@@ -47,6 +48,15 @@ pub const Trial = struct {
 
 /// The technique the trial assembles, the operating point's.
 const Technique = techniques.Module(.charge_flux_mna);
+
+/// Whether every query reads no charge, as its analysis's file declares
+/// (`static`), so that the session's topology may leave the capacitors out.
+pub fn readsNoCharge(queries: []const core.Query) bool {
+    for (queries) |query| switch (@as(analyses.Tag, @fromBackingInt(query.analysis))) {
+        inline else => |tag| if (!@hasDecl(analyses.Module(tag), "static")) return false,
+    };
+    return true;
+}
 
 /// Whether the symbolic step builds nested dissection's factor structure
 /// beside the incumbent's: a pin names the ordering, or the factor is pinned
