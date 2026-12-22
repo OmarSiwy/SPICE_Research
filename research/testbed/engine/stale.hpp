@@ -54,6 +54,9 @@ struct StaleSolver : LinearSolver {
     void analyse(const Rows& rows, Counts& count) override;
     bool factor(const Vec& values, Vec& factor, Counts& count) override;
     void solve(const Vec& values, const Vec& factor, Vec& y, Counts& count) override;
+    double left_over(const Lane& lane, Counts& count) const override;
+    double leaves() const override;
+    int kind() const override { return options.incomplete > 0 ? 2 : options.single; }
 
     void squeeze(std::vector<float>& lower, Counts& count) const;
     void thin(const Vec& held);                 // chooses the entries that stay and orders them
@@ -78,6 +81,10 @@ protected:
     std::unique_ptr<State> state;
     void renew(const Lane* lane, const Vec& values, Counts& count, int place);
     int choose_whole(const Lane* lane, const Vec& values, Counts& count);   // a place on the shelf of whole ones, or -1
+    long left_of = -1;          // the lane whose system `left` belongs to: the residual, unscaled, and its rows' diagonals
+    int left_place = 0;         // ... the held factor it was solved with,
+    Vec left, last;             // ... and the direction added after it, whose product with the matrix nobody made
     int choose(const Lane* lane) const;         // the held factor nearest to a lane, or -1 when none is near enough
     const Lane* lane_of(const Vec& values) const;
+    double volts(const Lane& lane, int unknown) const;     // ngspice's tolerance there
 };
