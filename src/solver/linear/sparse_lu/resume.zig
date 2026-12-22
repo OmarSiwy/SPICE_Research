@@ -15,6 +15,7 @@
 //! - `pub fn Replayed(comptime kind: element.Kind) type`: one lane's replay.
 //!     - `pub fn sameSteps(replayed: *const Self, relative: f64, absolute: f64) u32`
 //!     - `pub fn deviationHolds(replayed: *const Self, deviation: Deviation, relative: f64) bool`
+//!     - `pub inline fn at(replayed: *const Self, entry: usize) usize`: an entry's place in a plane.
 
 const std = @import("std");
 const assert = std.debug.assert;

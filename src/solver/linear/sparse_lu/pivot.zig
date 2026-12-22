@@ -246,7 +246,7 @@ fn Elimination(comptime kind: element.Kind) type {
         fn copy(elimination: *Self, gpa: Allocator, source: anytype, replayed: *const Replayed(kind), steps: u32) Allocator.Error!void {
             const structure = replayed.structure;
             assert(steps <= structure.n);
-            assert(std.mem.eql(u32, structure.column_of_step, elimination.column_of_step));
+            if (std.debug.runtime_safety) assert(std.mem.eql(u32, structure.column_of_step, elimination.column_of_step));
             const lower_count = structure.lower_starts[steps];
             const upper_count = structure.upper_starts[steps];
             try elimination.walk.reserve(gpa, @max(lower_count, upper_count));

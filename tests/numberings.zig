@@ -37,14 +37,14 @@ const cost_ratio_max = 1.3;
 /// A host with no card: every plan runs on the CPU.
 const machine: plan.machine.Machine = .{ .host = .{ .name = "test host" } };
 
-// ---- private ----
-
 /// One Newton system: its pattern, its slot values and its right-hand side.
 const System = struct {
     pattern: Pattern,
     values: []const f64,
     rhs: []const f64,
 };
+
+// ---- private ----
 
 /// `outer` with unknown `u` called `number[u]`, from `arena`.
 fn renumbered(arena: Allocator, outer: System, number: []const u32) !System {
