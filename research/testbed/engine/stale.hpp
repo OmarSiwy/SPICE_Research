@@ -50,7 +50,7 @@ struct StaleSolver : LinearSolver {
     void solve(const Vec& values, const Vec& factor, Vec& y, Counts& count) override;
     double left_over(const Lane& lane, Counts& count) const override;
     double leaves() const override;
-    bool single() const override { return options.single; }
+    int kind() const override { return options.incomplete > 0 ? 2 : options.single; }
 
     void squeeze(std::vector<float>& lower, Counts& count) const;
     void thin(const Vec& held);                 // chooses the entries that stay and orders them

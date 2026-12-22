@@ -2,7 +2,7 @@
 
 One lane a round is the plan of the core: a team shares evaluation, stamps and the vectors of a Krylov solve; two
 barriers a round, two more for every product with the exact matrix, one for every sum. A factor under 1e6 products and
-every sweep stay on one core. `split` says where the time goes. More lanes: a lane belongs to one core, and the sweep walks from core to core (r5 window, section 4).
+the sweeps of a factor in f64 stay on one core. `split` says where the time goes. More lanes: a lane belongs to one core, and the sweep walks from core to core (r5 window, section 4).
 """
 import json
 import math
@@ -34,6 +34,8 @@ class Prices:
         self.solve = value("solve_entry") * on("solve")
         self.solve_large, self.large_from = value("solve_entry_large") * on("solve"), table["solve_entry_large"]["from_entries"]
         self.pair_single, self.sweep_single = value("factor_pair_single") * on("factor"), value("sweep_entry_single") * on("solve")
+        self.pair_sparse, self.sweep_sparse = value("factor_pair_sparse") * on("factor"), value("sweep_entry_sparse") * on("solve")
+        self.split_sweep = {k: {int(t): v for t, v in value(name).items()} for k, name in ((1, "sweep_split_single"), (2, "sweep_split_sparse"))}
         self.product, self.vector = value("product_entry") * on("krylov"), value("vector_entry") * on("krylov")
         self.form = value("form_entry") * on("assembly")
         self.carry = value("carry_entry") * on("carry")
@@ -47,7 +49,7 @@ class Prices:
 
 def read_log(path):
     """Rounds of (retired, lanes); a lane is (evaluations, value evaluations, tests, stamped, pairs, factor entries, solve entries,
-    sweeps, products, product entries, vector entries, reductions, 1 where the factor is in f32)."""
+    sweeps, products, product entries, vector entries, reductions, the solver's kind: 0 f64, 1 dense f32, 2 sparse f32)."""
     rounds = []
     for line in open(path):
         v = [int(x) for x in line.split()]
@@ -66,24 +68,25 @@ def form(p, lane, size, team):
 
 
 def factor(p, lane, team):
+    if lane[12] == 2:
+        return lane[4] * p.pair_sparse
     pair = p.pair_single if lane[12] else p.pair_dense if lane[4] >= p.dense_from else p.pair
     return (lane[4] * pair + (0 if lane[12] else lane[5] * p.entry)) / (p.speedup[team] if lane[4] >= p.wide else 1)
 
 
-def sweeps(p, lane):
-    """The triangular solves, on one core."""
+def sweeps(p, lane, team=1):
+    """The triangular solves: one core for a factor in f64 (the core today), the best split measured for the held ones."""
     if lane[12]:
-        return lane[6] * p.sweep_single
+        return lane[6] * (p.sweep_sparse if lane[12] == 2 else p.sweep_single) / max(v for t, v in p.split_sweep[lane[12]].items() if t <= team)
     return lane[6] * (p.solve_large if lane[7] and lane[6] / lane[7] >= p.large_from else p.solve)
 
 
 def krylov(p, lane, size, team):
-    """Products with the exact matrix, vectors and sums. The sweep is on one core: its vector goes out to the team and the
-    residual comes back."""
+    """Products with the exact matrix, vectors and sums, split over the cores as the sweep is; two barriers a product and
+    two a sum (at 16 cores 2.9 us a product and 6.3 for the vectors of a direction on logic_10k; measured 2.8 and 6.4)."""
     if not lane[8]:
         return 0.0
-    work = (lane[9] * p.product + lane[10] * p.vector) / team
-    return work if team == 1 else work + (2 * lane[8] + lane[11]) * p.barriers[team] + lane[8] * 2 * size["unknowns"] / 8 * (team - 1) / team * p.line
+    return (lane[9] * p.product + lane[10] * p.vector) / team + 2 * (lane[8] + lane[11]) * p.barriers[team]
 
 
 def share(p, size, team):
@@ -94,7 +97,7 @@ def share(p, size, team):
 
 
 def in_order(p, rounds, size, team):
-    return sum(evaluate(p, lane, team) + form(p, lane, size, team) + factor(p, lane, team) + share(p, size, team) + sweeps(p, lane) + min(krylov(p, lane, size, 1), krylov(p, lane, size, team))
+    return sum(evaluate(p, lane, team) + form(p, lane, size, team) + factor(p, lane, team) + share(p, size, team) + sweeps(p, lane, team) + min(krylov(p, lane, size, 1), krylov(p, lane, size, team))
                for _, lanes in rounds for lane in lanes)
 
 
@@ -111,7 +114,7 @@ def split(p, rounds, size, attempts, cores):
                 out["stamps"] += lane[3] * p.stamp / team
                 out["form"] += form(p, lane, size, team)
                 out["factor"] += factor(p, lane, team)
-                out["sweeps"] += sweeps(p, lane)
+                out["sweeps"] += sweeps(p, lane, team)
                 out["krylov"] += min(krylov(p, lane, size, 1), krylov(p, lane, size, team))
                 out["team"] += share(p, size, team)
         out["step"] = attempts * size["sites"] * p.charge / team
@@ -139,7 +142,7 @@ def walking(p, rounds, size, cores):
             owner.append(group)
         t = 0.0
         for k, lane in enumerate(lanes):
-            t = max(t + (hand if k and groups > 1 else 0), ready[k], free[owner[k]]) + sweeps(p, lane) + min(krylov(p, lane, size, 1), krylov(p, lane, size, team)) + carry
+            t = max(t + (hand if k and groups > 1 else 0), ready[k], free[owner[k]]) + sweeps(p, lane, team) + min(krylov(p, lane, size, 1), krylov(p, lane, size, team)) + carry
             free[owner[k]] = max(free[owner[k]], t)
             known[first + k] = t
         front = t

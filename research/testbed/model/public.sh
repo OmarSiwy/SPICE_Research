@@ -1,5 +1,5 @@
 #!/bin/bash
-# Makes the testbed's transistor from public sources alone: VerA with its straight-line kernels at the commit below,
+# Makes the testbed's transistor from public sources alone: VerA with its straight-line kernels at the commit build.zig.zon pins,
 # models/bsim4va.va, the card code of src/vera, and the two card shapes in shapes/ (numbers VerA's writeShape took from
 # bench/cards; make_shapes.sh). Home and the runners use the same generated files, so they agree in the last digit.
 #
@@ -10,8 +10,10 @@ root=$(cd "$here/../../.." && pwd)
 mkdir -p "$1"
 cd "$1"
 zig="python3 -m ziglang"
-commit=591672b03cfb77f31784b8593c7c713315de44c0            # of https://github.com/Scouren/VerA
-[ -d vera-src ] || git clone -q https://github.com/Scouren/VerA vera-src
+pin=$(sed -n 's|.*git+https://github.com/\([^"]*/VerA#[0-9a-f]*\)".*|\1|p' "$root/build.zig.zon")   # owner/VerA#commit
+commit=${pin#*#}
+[ -n "$commit" ] || { echo "no VerA in build.zig.zon" >&2; exit 1; }
+[ -d vera-src ] || git clone -q "https://github.com/${pin%#*}" vera-src
 git -C vera-src checkout -q "$commit"
 (cd vera-src && $zig build -Doptimize=fast -Dcpu=x86_64_v3)
 contract=$PWD/vera-src/lib/contract.zig

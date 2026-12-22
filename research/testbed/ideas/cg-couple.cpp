@@ -312,6 +312,23 @@ void hold(Coupled& s, const std::string& by, double mean, Pencil& pencil) {
     }
 }
 
+// One window's linear problem for a program on a card (research/campaign/card/kernel/solve.cu): lanes of a value adjacent.
+void snapshot(const Coupled& s, const std::string& path, const Vec& b, const Vec& scale, const Vec& x, int used, double stop) {
+    FILE* f = std::fopen(path.c_str(), "wb");
+    const int entries = s.rows.column.size(), head[4] = {s.n, s.width, entries, used};
+    std::fwrite(head, 4, 4, f);
+    std::fwrite(&stop, 8, 1, f);
+    std::fwrite(s.rows.start.data(), 4, s.n + 1, f);
+    std::fwrite(s.rows.column.data(), 4, entries, f);
+    Ints inside(entries);
+    for (int q = 0; q < entries; q++) for (int k = 0; k < s.width; k++) if (s.G0[k][q] != 0 || s.C0[k][q] != 0) inside[q] = 1;
+    std::fwrite(inside.data(), 4, entries, f);
+    for (int part = 0; part < 3; part++) for (const Lane& lane : s.run.window) { const double v = part == 0 ? lane.formula.a : part == 1 ? lane.formula.q[1] : lane.formula.i[1]; std::fwrite(&v, 8, 1, f); }
+    for (const auto* M : {&s.G, &s.C}) for (int q = 0; q < entries; q++) for (int k = 0; k < s.width; k++) std::fwrite(&(*M)[k][q], 8, 1, f);
+    for (const Vec* v : {&b, &scale, &x}) for (int u = 0; u < s.n; u++) for (int k = 0; k < s.width; k++) std::fwrite(&(*v)[(size_t)k * s.n + u], 8, 1, f);
+    std::fclose(f);
+}
+
 } // namespace
 
 IDEA(couple, "cg-couple") {
@@ -364,6 +381,7 @@ IDEA(couple, "cg-couple") {
             for (size_t i = 0; i < x.size(); i++) x[i] += g[j] * Z[j][i];
         }
         auto& notes = run.count.notes;
+        if (run.options.count("snapshot") && notes["rounds_in_all"] == run.option("at", 10)) snapshot(s, run.options.at("snapshot"), b, scale, x, used, stop);
         notes["applications"] += used;
         notes["most"] = std::max(notes["most"], (double)used);
         notes["rounds_in_all"]++;

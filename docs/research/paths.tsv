@@ -65,9 +65,9 @@ ES-C8b	not judged	closed, measured: its verdict
 es-cap8	changes no cost	changes no cost
 ES-chord	closed, measured: its verdict	not judged
 ES-dense-small	closed, measured: its verdict	not judged
-ES-DS	not judged	closed, argued: its verdict
+ES-DS	closed, priced: 9 to 31 f32 operations for one of f64, and a core has only twice the f32 lanes: 4.5x slower at best	closed, argued: its verdict
 ES-elim	closed, argued: its verdict	not judged
-ES-F16	not judged	closed, argued: its verdict
+ES-F16	closed, priced: 6 to 31 operations for one of f32 at twice the lanes: 3x slower at best	closed, argued: its verdict
 ES-f32jac	closed, measured: its verdict	not judged
 ES-FBYP	closed, measured: its host form is D-RM2, 1.01 to 1.50 times the blocks of a packed list	closed, priced: a masked launch takes as long as a full one
 ES-FREQ	not judged	closed, measured: its verdict
@@ -75,7 +75,7 @@ ES-G4	not judged	closed, argued: its verdict
 ES-G5	not judged	closed, argued: its verdict
 ES-GR	not judged	closed, measured: its verdict
 ES-HIST	changes no cost	changes no cost
-ES-I64	not judged	closed, argued: its verdict
+ES-I64	closed, priced: about 30 integer instructions an operation against one, on the same lanes: about 30x slower	closed, argued: its verdict
 ES-jfnk	closed, measured: its verdict	not judged
 es-lane-eval	closed, measured: its verdict	not judged
 ES-lanelu	closed, measured: its verdict	not judged
@@ -96,7 +96,7 @@ es-retry	closed, measured: its verdict	not judged
 ES-rung	closed, measured: its verdict	not judged
 es-SoA	closed, measured: its verdict	not judged
 ES-subtree	closed, measured: its verdict	not judged
-ES-TS	not judged	closed, argued: its verdict
+ES-TS	closed, priced: 38 f32 operations a product at twice the lanes: 19x slower	closed, argued: its verdict
 ES-warps	closed, argued: its verdict	not judged
 ES06-12	closed, measured: its verdict	not judged
 es12-G1	closed, measured: its verdict	not judged
@@ -244,3 +244,4 @@ Y1a	closed, measured: its verdict	not judged
 Y2a	closed, measured: its verdict	not judged
 Y3a	closed, measured: its verdict	not judged
 Y5b	closed, measured: its verdict	not judged
+ES-BG	cannot exist: a processor's kernels are in the program	closed, measured: 0 to 9 ms to load machine code against 503 to 588 from PTX

@@ -29,8 +29,8 @@ struct LinearSolver {
     virtual double left_over(const Lane&, Counts&) const { return 0; }
     // The size of that share itself: the largest update, in ngspice's tolerances, that this solver may leave undone.
     virtual double leaves() const { return 0; }
-    // Factor and sweeps in f32 (price.py has its own prices for those).
-    virtual bool single() const { return false; }
+    // What price.py must know: 0 a factor in f64, 1 dense fronts in f32, 2 a sparse L in f32.
+    virtual int kind() const { return 0; }
 };
 
 // The testbed's own LU: minimum degree on A + A', pivots on the diagonal, a mirrored pattern, one list of targets.

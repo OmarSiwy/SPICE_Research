@@ -108,23 +108,23 @@ void Run::install_solver(const std::string& idea, std::shared_ptr<LinearSolver> 
 }
 
 // A line of the round log: lanes, retired, then per lane: evaluations, value evaluations, tests, stamped values, factor
-// pairs, factor entries, solve entries, sweeps, products, product entries, vector entries, reductions, 1 for a factor in f32.
-static void log_lane(FILE* log, const Lane& l, bool single) {
+// pairs, factor entries, solve entries, sweeps, products, product entries, vector entries, reductions, the solver's kind.
+static void log_lane(FILE* log, const Lane& l, int kind) {
     std::fprintf(log, " %ld %ld %ld %ld %ld %ld %ld %ld %ld %ld %ld %ld %d", l.evaluated_devices, l.value_devices, l.tested_devices, l.stamped, l.pairs, l.factored, l.solved,
-                 l.sweeps, l.products, l.product_entries, l.vector_entries, l.reductions, single);
+                 l.sweeps, l.products, l.product_entries, l.vector_entries, l.reductions, kind);
 }
 
 void Run::end_round(size_t retired) {
     count.rounds++;
     if (!round_log) return;
     std::fprintf(round_log, "%zu %zu", window.size(), retired);
-    for (const Lane& lane : window) log_lane(round_log, lane, solver->single());
+    for (const Lane& lane : window) log_lane(round_log, lane, solver->kind());
     std::fprintf(round_log, "\n");
 }
 
 void Run::end_round_of(Lane& lane) {
     count.rounds++;
-    if (round_log) { std::fprintf(round_log, "1 0"); log_lane(round_log, lane, solver->single()); std::fprintf(round_log, "\n"); }
+    if (round_log) { std::fprintf(round_log, "1 0"); log_lane(round_log, lane, solver->kind()); std::fprintf(round_log, "\n"); }
     lane.clear_work();
 }
 
