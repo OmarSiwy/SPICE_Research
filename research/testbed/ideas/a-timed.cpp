@@ -12,7 +12,7 @@
 // term: time_1
 // options, to leave a part out: replay=budget (vntol: r5t-R1's rule; none: every device evaluated), publish=1, certify=1.
 //          factor=auto (chosen as `Choice` says), held, exact; exact= the first word of a kind in engine/exact.hpp, or none: the
-//          soonest; share=1e-5, incomplete=1e-3, reach_each=0, plain=0 (engine/held_linear.hpp); those of engine/budget.hpp; threads=1;
+//          soonest; share=1e-5, loose=0, incomplete=1e-3, reach_each=0, plain=0 (engine/held_linear.hpp); those of engine/budget.hpp; threads=1;
 //          profile=0: 1 notes the seconds of each part
 // kill: on one core under 15x stock ngspice 45.2 with KLU on logic_10k: the seconds of this loop against ngspice's transient
 //       analysis time, one thread, same machine, same turn (the line ci-relax-timed was given); or over the accuracy limit there; or
@@ -177,7 +177,7 @@ struct Program {
             team.run([&](int t) { sum_charges(first.x, q.charge, q.Q, t); });
         }
         previous = first.x;
-        linear.cut = r.option("incomplete", 1e-3); linear.share = r.option("share", 1e-5); linear.reach_each = r.option("reach_each", 0); linear.plain = r.option("plain", 0);
+        linear.cut = r.option("incomplete", 1e-3); linear.share = r.option("share", 1e-5); linear.loose = r.option("loose", 0); linear.reach_each = r.option("reach_each", 0); linear.plain = r.option("plain", 0);
         linear.analyse(rows);
         linear.device_free = [this](double a, Vec& held) { device_free(a, held); };
         // The counts that the choice starts from: a held factor and an exact one for steps of a tenth of the longest.
@@ -672,6 +672,8 @@ IDEA(program, "a-timed") {
         notes["held_factor_s"] = program.held_factor_s;
         const char* inside[5] = {"in_start", "in_sweeps", "in_products", "in_orthogonal", "in_tests"};
         if (program.profile) { const double all = std::max(1., double(std::accumulate(program.linear.ticks, program.linear.ticks + 5, 0ull))); for (int k = 0; k < 5; k++) notes[inside[k]] = program.linear.ticks[k] / all; }
+        const char* making[4] = {"making_matrix", "making_L", "making_cut", "making_slices"};
+        if (program.profile) { const double all = std::max(1., double(std::accumulate(program.linear.making, program.linear.making + 4, 0ull))); for (int k = 0; k < 4; k++) notes[making[k]] = program.linear.making[k] / all; }
         if (program.linear.again) notes["f64_again"] = program.linear.again;
         const char* names[7] = {"test_s", "evaluate_s", "assemble_s", "held_s", "exact_s", "publish_s", "bound_s"};
         if (program.profile) for (int k = 0; k < 7; k++) notes[names[k]] = program.spent[k];

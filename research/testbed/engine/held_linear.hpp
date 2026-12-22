@@ -83,6 +83,7 @@ struct HeldLinear {
     int n = 0;
     double cut = 1e-3, share = 1e-5, same_a = 1.1;
     int most = 100;
+    double loose = 0;                       // the stop, in Newton's tests, of a solve whose update shows it cannot be the step's last; 0: `share` alone
     bool reach_each = false;                // the reach of the update read at every direction, as stale.cpp does; else once
     std::function<void(double a, Vec& held)> device_free;   // fills the held matrix, in the pattern of `rows`
     // The whole loop in f32 on sliced rows (`plain=1`: in f64, column by column, which is also what a solve falls back on). The stop asks for five digits of the
@@ -103,6 +104,7 @@ struct HeldLinear {
     std::vector<std::vector<float>> owed;
     long sweeps = 0, factors = 0, solutions = 0, again = 0;
     unsigned long long ticks[5] = {};       // single thread: before the loop, sweeps, products, orthogonalisation, tests and sums
+    unsigned long long making[4] = {};      // of a factor: the held matrix, L, its cut into threads, its slices
     int used = 0;
     bool converged = false;
     Ints cuts;                              // rows of each thread, by entries
@@ -137,17 +139,23 @@ if (!plain) {
         double off = std::log(same_a);
         for (const Kept& k : shelf) if (std::fabs(std::log(a / k.a)) <= off) { off = std::fabs(std::log(a / k.a)); best = &k; }
         if (best) return best;
+        unsigned long long at_ = __rdtsc();
+        const auto lap = [&](int k_) { const unsigned long long now = __rdtsc(); making[k_] += now - at_; at_ = now; };
         device_free(a, held);
+        lap(0);
         Ints order(n);
         for (int i = 0; i < n; i++) order[i] = i;
         SparseFactor l;
         if (!l.factor(rows, held.data(), order, cut)) return nullptr;
+        lap(1);
         if (shelf.size() == 40) shelf.erase(shelf.begin());
         shelf.push_back({a, {}, {}});
         SplitFactor& f = shelf.back().factor;
         f.cut(l, team.size, limit);
         limit = f.limit_used;
+        lap(2);
         if (!plain) shelf.back().sliced.build(f.from, f.start, f.row, f.value, f.inverse);
+        lap(3);
         factors++;
         return &shelf.back();
     }
@@ -309,13 +317,22 @@ if (!plain) {
         if (t == 0) { converged = false; if (zf.empty()) { zf.resize(most); cf.resize(most); } if (team.size > 1) later.resize(n + 1); }
         matrix.fill(values, first, last);
         double largest = 0;
-        for (int i = lo; i < hi; i++) {
-            const double s = 1 / (std::fabs(values[diagonal[i]]) * test[i]);
-            scale_f[i] = float(s); inverse_scale[i] = float(1 / s);
-            rf[i] = float(b[i] * s);
-            test_inverse[i] = float(1 / test[i]);
-            if (!(std::fabs(rf[i]) <= largest)) largest = std::fabs(rf[i]);
-            x[i] = 0;
+        {
+            float *scale_ = scale_f.data(), *back_ = inverse_scale.data(), *r_ = rf.data(), *of = test_inverse.data(), most_ = 0;
+            double* x_ = x.data();
+            const int* d_ = diagonal.data();
+            int wild = 0;
+#pragma omp simd reduction(max : most_) reduction(+ : wild)
+            for (int i = lo; i < hi; i++) {
+                const double units = std::fabs(values[d_[i]]) * test[i], s = 1 / units;
+                scale_[i] = float(s); back_[i] = float(units);
+                r_[i] = float(b[i] * s);
+                of[i] = float(1 / test[i]);
+                most_ = std::max(most_, std::fabs(r_[i]));
+                wild += !(std::fabs(r_[i]) < 1e38f);
+                x_[i] = 0;
+            }
+            largest = wild ? 1e300 * 1e300 : most_;
         }
         team.most(t, largest);
         int k = 0;
@@ -342,18 +359,22 @@ if (!plain) {
                     const int here = std::min(64, hi - at);
                     for (int i = 0; i < here; i++) u_[i] = 0;
                     for (int j = 0; j < k; j++) { const float f = float(y[j]), *v = &zf[j][at]; for (int i = 0; i < here; i++) u_[i] += f * v[i]; }
-                    for (int i = 0; i < here; i++) { const float d = std::fabs(u_[i]) * test_inverse[at + i]; most_ = d > most_ ? d : most_; }
+                    const float* of = &test_inverse[at];
+#pragma omp simd reduction(max : most_)
+                    for (int i = 0; i < here; i++) most_ = std::max(most_, std::fabs(u_[i]) * of[i]);
                 }
                 far[0] = most_;
             }
             float worst_ = 0;
-            bool finite = true;
-            for (int i = lo; i < hi; i++) { const float d = std::fabs(z_[i]) * test_inverse[i]; worst_ = d > worst_ ? d : worst_; finite &= d < 1e30f; }
-            far[1] = finite ? worst_ : 1e300;
+            int wild = 0;
+            const float* of = test_inverse.data();
+#pragma omp simd reduction(max : worst_) reduction(+ : wild)
+            for (int i = lo; i < hi; i++) { const float d = std::fabs(z_[i]) * of[i]; worst_ = std::max(worst_, d); wild += !(d < 1e30f); }
+            far[1] = wild ? 1e300 : worst_;
             team.most_of(t, far, 2);
             if (look) reach = far[0];
             lap(4);
-            if (far[1] <= share * reach) { good = true; break; }
+            if (far[1] <= std::max(share * reach, reach > 3 ? loose : 0.)) { good = true; break; }
             shrunk[k] = float(std::min(far[1], 1e38));
             if (far[1] > 1e30 || (k >= 12 && shrunk[k] > .5f * shrunk[k - 6])) break;           // rounding is what is left
             matrix.multiply(z_, scale_f.data(), c_, first, last);

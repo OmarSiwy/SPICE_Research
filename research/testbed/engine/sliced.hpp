@@ -134,7 +134,12 @@ struct SlicedMatrix {
         value.assign(other.size(), 0);
     }
     // Slices first to last; a slice's rows lie in the window it was cut from.
-    void fill(const double* values, int first, int last) { for (size_t k = start[first], end = last < (int)start.size() ? start[last] : other.size(); k < end; k++) value[k] = from[k] < 0 ? 0 : float(values[from[k]]); }
+    void fill(const double* values, int first, int last) {
+        const int *at = from.data(), end = last < (int)start.size() ? start[last] : other.size();
+        float* to = value.data();
+#pragma omp simd
+        for (int k = start[first]; k < end; k++) { const float v = float(values[std::max(at[k], 0)]); to[k] = at[k] < 0 ? 0 : v; }     // loaded either way: no branch
+    }
     // x and y have n + 1 places; x[n] is zero. y = scale (A x).
     void multiply(const float* x, const float* scale, float* y, int first, int last) const {
         for (int s = first; s < last; s++) {
