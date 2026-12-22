@@ -1,0 +1,121 @@
+2026-12-21T07:40:49Z
+Linux modal 7.3.4 #a0043496f847 SMP PREEMPT Mon Dec 14 22:58:00 UTC 2026 x86_64 x86_64 x86_64 GNU/Linux
+nproc 32
+cgroup cpu.max 
+Architecture:                            x86_64
+CPU op-mode(s):                          32-bit, 64-bit
+Address sizes:                           46 bits physical, 57 bits virtual
+Byte Order:                              Little Endian
+CPU(s):                                  32
+On-line CPU(s) list:                     0-31
+Vendor ID:                               AuthenticAMD
+Model name:                              AMD EPYC 9654 96-Core Processor
+BIOS Model name:                           CPU @ 0.0GHz
+BIOS CPU family:                         0
+CPU family:                              25
+Model:                                   17
+Thread(s) per core:                      1
+Core(s) per socket:                      32
+Socket(s):                               1
+Stepping:                                1
+BogoMIPS:                                4800.00
+Flags:                                   fpu vme de pse tsc msr pae mce cx8 apic sep mtrr pge mca cmov pat pse36 clflush mmx fxsr sse sse2 ht syscall nx mmxext fxsr_opt pdpe1gb rdtscp lm constant_tsc rep_good nopl xtopology nonstop_tsc cpuid extd_apicid tsc_known_freq pni pclmulqdq ssse3 fma cx16 pcid sse4_1 sse4_2 x2apic movbe popcnt tsc_deadline_timer aes xsave avx f16c rdrand hypervisor lahf_lm cmp_legacy cr8_legacy abm sse4a misalignsse 3dnowprefetch osvw topoext perfctr_core ssbd perfmon_v2 ibrs ibpb stibp ibrs_enhanced vmmcall fsgsbase tsc_adjust bmi1 avx2 smep bmi2 erms invpcid avx512f avx512dq rdseed adx smap avx512ifma clflushopt clwb avx512cd sha_ni avx512bw avx512vl xsaveopt xsavec xgetbv1 xsaves avx512_bf16 clzero xsaveerptr wbnoinvd arat npt lbrv nrip_save tsc_scale vmcb_clean flushbyasid pausefilter pfthreshold v_vmsave_vmload vgif vnmi avx512vbmi umip pku avx512_vbmi2 gfni vaes vpclmulqdq avx512_vnni avx512_bitalg avx512_vpopcntdq rdpid fsrm flush_l1d arch_capabilities
+Hypervisor vendor:                       KVM
+Virtualization type:                     full
+L1d cache:                               512 KiB (16 instances)
+L1i cache:                               512 KiB (16 instances)
+L2 cache:                                16 MiB (16 instances)
+L3 cache:                                64 MiB (2 instances)
+NUMA node(s):                            1
+NUMA node0 CPU(s):                       0-31
+Vulnerability Gather data sampling:      Not affected
+Vulnerability Ghostwrite:                Not affected
+Vulnerability Indirect target selection: Not affected
+Vulnerability Itlb multihit:             Not affected
+Vulnerability L1tf:                      Not affected
+Vulnerability Mds:                       Not affected
+Vulnerability Meltdown:                  Not affected
+Vulnerability Mmio stale data:           Not affected
+Vulnerability Old microcode:             Not affected
+Vulnerability Reg file data sampling:    Not affected
+Vulnerability Retbleed:                  Not affected
+Vulnerability Spec rstack overflow:      Mitigation; Safe RET
+Vulnerability Spec store bypass:         Mitigation; Speculative Store Bypass disabled via prctl
+Vulnerability Spectre v1:                Mitigation; usercopy/swapgs barriers and __user pointer sanitization
+Vulnerability Spectre v2:                Vulnerable: eIBRS with unprivileged eBPF
+Vulnerability Srbds:                     Not affected
+Vulnerability Tsa:                       Mitigation; Clear CPU buffers
+Vulnerability Tsx async abort:           Not affected
+Vulnerability Vmscape:                   Not affected
+CPU NODE SOCKET CORE L1d:L1i:L2:L3 ONLINE
+  0    0      0    0 0:0:0:0          yes
+  1    0      0    1 0:0:0:0          yes
+  2    0      0    2 1:1:1:0          yes
+  3    0      0    3 1:1:1:0          yes
+  4    0      0    4 2:2:2:0          yes
+  5    0      0    5 2:2:2:0          yes
+  6    0      0    6 3:3:3:0          yes
+  7    0      0    7 3:3:3:0          yes
+  8    0      0    8 4:4:4:0          yes
+  9    0      0    9 4:4:4:0          yes
+ 10    0      0   10 5:5:5:0          yes
+ 11    0      0   11 5:5:5:0          yes
+ 12    0      0   12 6:6:6:0          yes
+ 13    0      0   13 6:6:6:0          yes
+ 14    0      0   14 7:7:7:0          yes
+ 15    0      0   15 7:7:7:0          yes
+ 16    0      0   16 8:8:8:1          yes
+ 17    0      0   17 8:8:8:1          yes
+ 18    0      0   18 9:9:9:1          yes
+ 19    0      0   19 9:9:9:1          yes
+ 20    0      0   20 10:10:10:1       yes
+ 21    0      0   21 10:10:10:1       yes
+ 22    0      0   22 11:11:11:1       yes
+ 23    0      0   23 11:11:11:1       yes
+ 24    0      0   24 12:12:12:1       yes
+ 25    0      0   25 12:12:12:1       yes
+ 26    0      0   26 13:13:13:1       yes
+ 27    0      0   27 13:13:13:1       yes
+ 28    0      0   28 14:14:14:1       yes
+ 29    0      0   29 14:14:14:1       yes
+ 30    0      0   30 15:15:15:1       yes
+ 31    0      0   31 15:15:15:1       yes
+flags		: fpu vme de pse tsc msr pae mce cx8 apic sep mtrr pge mca cmov pat pse36 clflush mmx fxsr sse sse2 ht syscall nx mmxext fxsr_opt pdpe1gb rdtscp lm constant_tsc rep_good nopl xtopology nonstop_tsc cpuid extd_apicid tsc_known_freq pni pclmulqdq ssse3 fma cx16 pcid sse4_1 sse4_2 x2apic movbe popcnt tsc_deadline_timer aes xsave avx f16c rdrand hypervisor lahf_lm cmp_legacy cr8_legacy abm sse4a misalignsse 3dnowprefetch osvw topoext perfctr_core ssbd perfmon_v2 ibrs ibpb stibp ibrs_enhanced vmmcall fsgsbase tsc_adjust bmi1 avx2 smep bmi2 erms invpcid avx512f avx512dq rdseed adx smap avx512ifma clflushopt clwb avx512cd sha_ni avx512bw avx512vl xsaveopt xsavec xgetbv1 xsaves avx512_bf16 clzero xsaveerptr wbnoinvd arat npt lbrv nrip_save tsc_scale vmcb_clean flushbyasid pausefilter pfthreshold v_vmsave_vmload vgif vnmi avx512vbmi umip pku avx512_vbmi2 gfni vaes vpclmulqdq avx512_vnni avx512_bitalg avx512_vpopcntdq rdpid fsrm flush_l1d arch_capabilities
+cpu MHz		: 2400.000
+               total        used        free      shared  buff/cache   available
+Mem:           65331         700       65103           0          30       64631
+Swap:              0           0           0
+cpu0 siblings=0 core=0 package=0
+cpu1 siblings=1 core=1 package=0
+cpu10 siblings=10 core=10 package=0
+cpu11 siblings=11 core=11 package=0
+cpu12 siblings=12 core=12 package=0
+cpu13 siblings=13 core=13 package=0
+cpu14 siblings=14 core=14 package=0
+cpu15 siblings=15 core=15 package=0
+cpu16 siblings=16 core=16 package=0
+cpu17 siblings=17 core=17 package=0
+cpu18 siblings=18 core=18 package=0
+cpu19 siblings=19 core=19 package=0
+cpu2 siblings=2 core=2 package=0
+cpu20 siblings=20 core=20 package=0
+cpu21 siblings=21 core=21 package=0
+cpu22 siblings=22 core=22 package=0
+cpu23 siblings=23 core=23 package=0
+cpu24 siblings=24 core=24 package=0
+cpu25 siblings=25 core=25 package=0
+cpu26 siblings=26 core=26 package=0
+cpu27 siblings=27 core=27 package=0
+cpu28 siblings=28 core=28 package=0
+cpu29 siblings=29 core=29 package=0
+cpu3 siblings=3 core=3 package=0
+cpu30 siblings=30 core=30 package=0
+cpu31 siblings=31 core=31 package=0
+cpu4 siblings=4 core=4 package=0
+cpu5 siblings=5 core=5 package=0
+cpu6 siblings=6 core=6 package=0
+cpu7 siblings=7 core=7 package=0
+cpu8 siblings=8 core=8 package=0
+cpu9 siblings=9 core=9 package=0
+gcc (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0
+0.17.1

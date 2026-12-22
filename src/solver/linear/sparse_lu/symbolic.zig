@@ -431,12 +431,19 @@ const none: u32 = std.math.maxInt(u32);
 /// Writes the elimination order: first, as long as there is one, a column
 /// whose only row not yet taken is its own pivot row, then the rest by
 /// `ordering` (minimum degree or nested dissection) on the matched matrix
-/// (row `c` the row column `c` pivots on). A leading column creates no fill, and taking it first takes
+/// (row `c` the row column `c` pivots on), the columns whose pivot row
+/// holds them alone moved to its front. A leading column creates no fill, and taking it first takes
 /// its row out of every later column's candidates: a grounded source's
 /// branch is one, and its supply's row, which every stage of a chain
 /// touches, would otherwise gather the chain's gain as fill and fail as a
 /// pivot (the leading block of a block triangular form; ESpice `order.zig`
-/// takes it through Tarjan's blocks).
+/// takes it through Tarjan's blocks). The source's equation holds the
+/// supply's voltage alone, and every stage reads that voltage: left where
+/// the ordering puts it (last, by its degree), its column gathers the
+/// chain's gain as growth (22.6 a stage on a BSIM4 chain at zero bias,
+/// 1e60 after fifty) until the threshold rule leaves the source's unit
+/// pivot for it and the last pivot cancels below `pivtol`, which ended
+/// plain Newton at its second iteration (docs/DECISIONS.md PA3).
 fn orderLeadingThenRest(gpa: Allocator, ordering: Ordering, column_starts: []const u32, rows: []const u32, row_of_column: []const u32, elimination: []u32) Allocator.Error!void {
     assert(ordering != .natural);
     const n = elimination.len;
@@ -524,6 +531,28 @@ fn orderLeadingThenRest(gpa: Allocator, ordering: Ordering, column_starts: []con
         remaining += 1;
     }
     for (rest_order) |*column| column.* = queue[column.*];
+
+    // A column whose pivot row holds nothing else leads the rest, the
+    // rest's order otherwise kept: its step updates no later row, so it
+    // creates no fill wherever it stands, and taken first its column
+    // gathers no growth from the steps the ordering put before it.
+    var front: usize = 0;
+    for (rest_order) |column| {
+        const row = row_of_column[column];
+        if (row_starts[row + 1] - row_starts[row] == 1) {
+            queue[front] = column;
+            front += 1;
+        }
+    }
+    var back = front;
+    for (rest_order) |column| {
+        const row = row_of_column[column];
+        if (row_starts[row + 1] - row_starts[row] == 1) continue;
+        queue[back] = column;
+        back += 1;
+    }
+    assert(back == rest_order.len);
+    @memcpy(rest_order, queue[0..back]);
 }
 
 /// Sorts the entries of each column (`entries[starts[c] .. starts[c + 1]]`,
