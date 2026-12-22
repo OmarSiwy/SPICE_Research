@@ -556,9 +556,32 @@
  },
  "ring_1k": {
   "files": {
+   ".fine": "376728c307eec470",
    ".ngspice": "86d0db00a9de3357",
    ".op": "002bbabb8c020edf",
    ".txt": "44875f21d6175470"
+  },
+  "fine": {
+   "abstol": 1e-14,
+   "cap_ps": 0.125,
+   "ngspice_mV": {
+    "along lines": [
+     16.61004,
+     0.93759
+    ],
+    "at its points": [
+     10.77737,
+     0.83314
+    ]
+   },
+   "open_uV": [
+    2.2445,
+    0.0282
+   ],
+   "points": 4028,
+   "share_open": 0.000208,
+   "sure": true,
+   "vntol": 1e-12
   },
   "op": {
    "iterations": 87,
