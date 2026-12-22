@@ -72,5 +72,5 @@ docs/DECISIONS.md holds about 270 entries. Those with a cost, an open end or a l
 | SC2 | Which charges bound the step, a rule per model | TAKEN | Read from ngspice's source; a new model needs its row |
 | ST2, ST3 | Ten iterations for a guessed start; the mesh exclusion removed | TAKEN | D-ST4 |
 
-**Reasons that have fallen away** (the builder was right on the day): F5 and A2 (sibling threads), F6 (4,096 of a cheap item), M7 and ML2 (unsorted vector batches), SS5 (cold lanes without vectors), C3 (no model read `gmin`), G8 (a build budget), D22 (one core has no lines to move), K15 (one block a session), RM6 (64 outputs as a stand-in for "dear"), A1's refusal to fold the product (several workers on small circuits), B4's ceiling (our own rate). Each has its verdict: search the id in [the ledger](../ideas-machine.tsv).
+**Reasons that have fallen away** (the builder was right on the day): F5 and A2 (sibling threads), F6 (4,096 of a cheap item), M7 and ML2 (unsorted vector batches), SS5 (cold lanes without vectors), C3 (no model read `gmin`), G8 (a build budget), D22 (one core has no lines to move), K15 (one block a session), RM6 (64 outputs as a stand-in for "dear"), A1's refusal to fold the product (several workers on small circuits), B4's ceiling (our own rate). Each has its verdict: search the id in [the ledger](../ideas.tsv).
 

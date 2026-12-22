@@ -1,7 +1,7 @@
 # 06. The linear solver: ordering, factor, solve, sweeps
 
 Verdict on every idea, with its reasoning: [06a](verdicts/06a-linear-solver-factor.md), [06b](verdicts/06b-linear-solver-factor-2.md),
-[06c reuse, solve, batches](verdicts/06c-linear-solver-reuse-solve-sweeps.md), [06d on a card](verdicts/06d-linear-solver-on-a-card.md). Index: [ideas-linear.tsv](ideas-linear.tsv).
+[06c reuse, solve, batches](verdicts/06c-linear-solver-reuse-solve-sweeps.md), [06d on a card](verdicts/06d-linear-solver-on-a-card.md). Index: [ideas.tsv](ideas.tsv).
 "Pair" is one multiply and subtract. Large extracted designs: [07](07-large-and-post-layout.md).
 
 ## The answer

@@ -1,6 +1,6 @@
 # 07. Large and post-layout circuits
 
-Verdicts with reasoning: [07](verdicts/07-large-and-post-layout.md). The one-matrix kernels: [06](06-linear-solver.md). Index: [ideas-linear.tsv](ideas-linear.tsv).
+Verdicts with reasoning: [07](verdicts/07-large-and-post-layout.md). The one-matrix kernels: [06](06-linear-solver.md). Index: [ideas.tsv](ideas.tsv).
 
 ## The answer
 

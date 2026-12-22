@@ -1,6 +1,6 @@
 # Cards
 
-State: 2026-12-22, `main` at 12c8d9b. Reasoning per idea: [runtime and evaluation](verdicts/08a-gpu-runtime-and-evaluation.md), [factor and solve](verdicts/08b-gpu-factor-and-solve.md), [placement](verdicts/08c-gpu-placement.md). Index: [ideas-gpu.tsv](ideas-gpu.tsv).
+State: 2026-12-22, `main` at 12c8d9b. Reasoning per idea: [runtime and evaluation](verdicts/08a-gpu-runtime-and-evaluation.md), [factor and solve](verdicts/08b-gpu-factor-and-solve.md), [placement](verdicts/08c-gpu-placement.md). Index: [ideas.tsv](ideas.tsv).
 
 ## The answer
 

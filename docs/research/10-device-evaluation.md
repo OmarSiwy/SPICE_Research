@@ -1,6 +1,6 @@
 # Device evaluation
 
-Verdicts in depth: [kernels](verdicts/10a-device-evaluation-kernels.md), [arithmetic](verdicts/10b-device-evaluation-math.md), [evaluating less](verdicts/10c-device-evaluation-less.md), [the contract](verdicts/10d-device-contract.md). Rows: [ideas-device.tsv](ideas-device.tsv). Ids below are the ledger's.
+Verdicts in depth: [kernels](verdicts/10a-device-evaluation-kernels.md), [arithmetic](verdicts/10b-device-evaluation-math.md), [evaluating less](verdicts/10c-device-evaluation-less.md), [the contract](verdicts/10d-device-contract.md). Rows: [ideas.tsv](ideas.tsv). Ids below are the ledger's.
 
 ## The answer
 

@@ -1,6 +1,6 @@
 # Verdicts: compiling the model
 
-Straight-line kernels: what they fix, fold, eliminate and guard. Topic: [10-device-evaluation.md](../10-device-evaluation.md). Ledger: [ideas-device.tsv](../ideas-device.tsv).
+Straight-line kernels: what they fix, fold, eliminate and guard. Topic: [10-device-evaluation.md](../10-device-evaluation.md). Ledger: [ideas.tsv](../ideas.tsv).
 
 Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Zen 4), a barrier 0.90 µs at 16 workers (real cores). Earlier verdicts often used 900 ns and 20 µs. `OPEN: re-judge` marks a discard those prices may undo. "Argued here" marks arithmetic of this file, not of a source.
 

@@ -1,6 +1,6 @@
 # Lessons from the device and CPU sources
 
-Each: the rule, what happened, how to avoid it. Ids point into [ideas-device.tsv](ideas-device.tsv).
+Each: the rule, what happened, how to avoid it. Ids point into [ideas.tsv](ideas.tsv).
 
 1. **Bound what a change enables, not only what it removes.** ESpice closed branch-free models because all branch misses were 2.5% of cycles ([ESpice 12, Closed leads](sources/espice/12-math-and-contract.md#closed-leads)). Branches cost lanes, not misses: removing them gave over 10x (r5-eval-K1). Before closing, ask what the obstacle prevents.
 

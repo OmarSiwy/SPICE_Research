@@ -1,6 +1,6 @@
 # CPU architecture
 
-Verdicts in depth: [threads](verdicts/11a-cpu-threads.md), [memory and layout](verdicts/11b-cpu-memory.md). Rows: [ideas-device.tsv](ideas-device.tsv).
+Verdicts in depth: [threads](verdicts/11a-cpu-threads.md), [memory and layout](verdicts/11b-cpu-memory.md). Rows: [ideas.tsv](ideas.tsv).
 
 ## The answer
 
