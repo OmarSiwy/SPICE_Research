@@ -309,5 +309,12 @@
   "cpu": "closed, measured: 3 of 6 wrong",
   "card": "closed, counted: in rounds too the drive decides, 3 to 426 for balance against 282 to 6,523 for shooting under a sine, and no balance at all under pulses",
   "text": "A filter, a chain of amplifiers and a switch into an LC filter, each driven by a sine and by pulses with 1% edges; fewest device evaluations for 0.1% of the output's swing. Under a sine harmonic balance wins all three (162 against 1,602 evaluations, 1,560 against 2,830, 1,096 against 13,052); under pulses it does not reach 0.1% with 128 harmonics and shooting wins all three. The share of unknowns behind devices is 3, 91 and 7% and says nothing about it. **What does is the drive:** a source with corners asks for shooting. That is known before the run, and right on these six, from which it was read."
+ },
+ "SH-limit": {
+  "verdict": "TAKEN",
+  "status": "hook",
+  "best": "264 to 165 iterations over 29 self-heating operating points up to 300 K, with the clamp on the voltages (counted)",
+  "reopen": "Only together with the clamp of [ES-DVOPT](verdicts/09b-host-levers-in-these-notes.md#es-dvopt-bound-on-the-newton-update-dv-taken): alone it costs 1.3x",
+  "text": "PSP103 with its thermal node, one transistor and stacks of three and ten, 1.2 and 2.5 V, thermal resistances from 100 to 50,000 K/W. With the clamp of 1 V on the voltages the limiter (a thermal step over 100 K shortened to 100 + log10(step / 100)) saves 37% of the iterations up to 300 K: most circuits take the same, and four stacks stay with plain Newton at 7 or 8 iterations where they went to gmin stepping and took 31 to 33. Without the clamp it is worse, 913 against 699, since the voltages are what goes wrong there. Past 300 K, which no real part survives, it saves more. Every answer is the same and none is lost either way, so it is a saving, not a rescue. A single transistor heated by 210 K needs no limiter: 5 iterations; a fold was not met. On a card the counts are a lane's rounds and the rule is one node's own update, like the clamp."
  }
 }
