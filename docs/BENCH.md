@@ -1907,3 +1907,16 @@ medians of 5 turns (2 at 10,000 transistors), least to most of the three jobs:
 At 10,000 transistors the gain is smallest, because the loop's own threads
 work there: it evaluates in chunks, and up to 1,000 transistors four threads
 gain it nothing. This says nothing yet about 16 cores.
+
+## 30. The matrix without the nodes ideal sources fix (DECISIONS AS1)
+
+**Kill line, written before the first timing.** One worker, medians of runs
+that alternate `unknowns=whole` with the default: the assemble region at most
+0.70 of the whole matrix's on `tran_chain_1k` and at most 0.80 on
+`logic_10k`; no case's whole run more than 2% slower. Any difference in
+accepted steps, rejected steps or iterations on the testbed's cases kills it,
+and so does an answer that moves by more than the added-error limit (the
+larger of ngspice's own distance and 1% of its total error, gain and attack
+included). The campaign's loop gave 0.29 to 0.34 on the chain and 0.53 to
+0.56 on `logic_10k`, but it dropped the held rows; the core pulls them for
+the source currents, so less is expected.
