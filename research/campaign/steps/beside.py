@@ -5,7 +5,7 @@
 
 The rival is ngspice's own rule with ce-publish, its longest step shortened (longest_step_scale) until it costs what c-ros3p
 costs; its error there is read between two scales. Both sides use the same linear solver: the exact factor, then Y5c at its
-taken stop (share=1e-5 relative=1). Time is one core's, priced from counts: prices.json, and for the held f32 factor
+taken stop (share=1e-5 relative=1; c-ros3p at the stop of the rule below). Time is one core's, priced from counts: prices.json, and for the held f32 factor
 0.05 ns a product of the factor, 0.5 ns an entry of a sweep or of the matrix, 0.25 ns a vector entry (from the matrix batch's
 measured rows). Errors are read as sweep.py reads them, against the fine table.
 
@@ -32,6 +32,7 @@ from sweep import Truth
 HERE = os.path.dirname(os.path.abspath(__file__))
 P = {k: v["value"] for k, v in json.load(open(os.path.join(HERE, "..", "..", "testbed", "prices.json"))).items() if isinstance(v, dict) and "value" in v}
 STOP = ["share=1e-5", "relative=1"]
+OURS = ["share=1e-4", "relative=1"]       # by the rule above: 1e-3 grows logic_1k's rms error by 11.6%, 1e-4 none by over 1.1%
 SCALES = (1.4, 1, .7, .5, .35, .25)
 
 
@@ -83,7 +84,7 @@ def main():
         jobs = [("", [])]
         for held in (False, True):
             tail, stop = (",Y5c", STOP) if held else ("", [])
-            jobs += [("ce-publish" + tail, [f"longest_step_scale={s}"] + stop) for s in SCALES] + [("c-ros3p" + tail, stop)]
+            jobs += [("ce-publish" + tail, [f"longest_step_scale={s}"] + stop) for s in SCALES] + [("c-ros3p" + tail, OURS if held else [])]
         with ThreadPoolExecutor(int(os.environ.get("JOBS", 1))) as pool:
             done = list(pool.map(lambda j: run(case, truth, *j), jobs))
         print(f"{case}: the fine table leaves {100 * truth.open:.2f}% open", flush=True)
