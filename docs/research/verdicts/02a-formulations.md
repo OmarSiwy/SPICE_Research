@@ -101,6 +101,8 @@ Topic file: [02-formulations.md](../02-formulations.md). Two questions are asked
 
 ### cF08 State space, the K-method and nodal DK: OPEN: re-judge
 
+**2026-12-22, campaign, both paths.** The card's half stays open and is the card batch's question, the held device-free matrix. What this idea would add is a smaller one: only nodes that touch a transistor are kept, 71% of the unknowns on `digital_pll`, 63% on `caravel_clocking`, 58% on `housekeeping`, 81% on `RAM128`, 20% on `mgmt_protect` (counted, [ports](../../../research/campaign/paths/ports.txt)). Against a dense inverse of everything that is 24 times fewer bytes on `mgmt_protect`, 0.88 GB for 21, and 1.5 to 3 times on the others. Against a thinned inverse (mx-inverse, matrix batch: 51,988 entries on `digital_pll`) a dense one of either size is about a hundred times larger. So it deserves a run only if the card's plan ends up needing an exact dense inverse, and then on `mgmt_protect`.
+
 - **What it is.** Do the linear algebra once: eliminate every linear node, keep the states, and solve each step a small system whose size is the number of nonlinear ports, `v = p + K f(v)`. `K` is the impedance the devices see, constant while the step size is. The states advance by a product with constant matrices.
 - **Reasoning.** Rejected on two grounds: "the port Schur complement measured 1.15x" the work of the full factor, and most small-signal analyses are lost because `G` and `C` are gone. The 1.15 was measured on a synthetic deck of two supply meshes in which 6,401 of 11,201 unknowns touch a device, where eliminating the rest makes a dense border.
 - **Assumed; does it still hold?** **The number does not transfer.** On `tran_post_200` about four fifths of the 1,094 unknowns are wire interiors between 200 transistors; condensing them, eight ladders to a vector, left 1.2 us of solve and test an iteration where the lane factor and solve take 6.0, in the round-5 prototype ([r5s-S7](02a-formulations.md#r5s-s7-ladder-condensation-open)). Two things changed since the discard: the solve is now a visible share, and **in a window the solve sweep is the sequential part**, so a shorter solve is a shorter floor. The small-signal objection vanishes when it is used as a reduction inside MNA and not as the formulation.
@@ -205,6 +207,8 @@ Topic file: [02-formulations.md](../02-formulations.md). Two questions are asked
 - **Evidence.** prototype, regular ladders only. [r5 small 3. Candidates](../sources/r5/small/REPORT.md#3-candidates); [r5 small 6. Same-shape](../sources/r5/small/REPORT.md#6-same-shape-batching-question-3). Code: not in the plan.
 
 ### r5t-C9 Static condensation of the linear network: OPEN: re-judge
+
+**2026-12-22, campaign, both paths.** The card's half stays open with cF08, which has the counts: 20 to 81% of a layout's unknowns touch a transistor.
 
 - **What it is.** The same elimination seen as an ordering: linear-only unknowns first, so their part of the factor is redone only when the step size changes.
 - **Reasoning.** Closed as a separate item because a linear-first ordering with partial refactoring already leaves 1.4% of columns a normal iterate on `tran_post_200`; what remains is the solve.

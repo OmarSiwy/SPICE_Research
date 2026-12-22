@@ -101,7 +101,9 @@ Conventions as in [06a](06a-linear-solver-factor.md). Source: ESpice's study of 
 - **What would improve or reopen it.** None on circuit factors.
 - **Evidence.** [r3 crossfield §3](../sources/r3/crossfield/REPORT.md#3-leads-examined-one-line-each), [audit 3 §5.4](../sources/lead/round3-AUDIT.md#54-dead-measured-and-reproduced-here-unless-marked)
 
-### lin-cudss Vendor sparse solvers (cuDSS, cuSolverRF): OPEN
+### lin-cudss Vendor sparse solvers (cuDSS, cuSolverRF): OPEN (a yardstick, not timed)
+
+**2026-12-22, campaign, both paths.** On a card: open, run D: its verdict's own next step, one hour of a card; as a yardstick it has to factor and solve 28 steps in 2.1 ms a round to matter for a layout of 4,000 unknowns.
 
 - **What it is.** Call NVIDIA's direct solver, with its nested dissection and uniform batches.
 - **Reasoning.** ESpice refused it because its bits can never equal the host loop and its deterministic mode is slower and excludes batching across modes. Neither is a rule of our rounding class. It has never been timed on one of our patterns, and it is the natural yardstick for a card kernel.

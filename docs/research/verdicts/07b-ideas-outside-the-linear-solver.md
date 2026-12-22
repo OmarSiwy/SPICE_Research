@@ -224,6 +224,8 @@ These came from sources only the `linear` writer read (ESpice notes 04, 07, 09 a
 
 ### ES-elim Nonlinear elimination of internal nodes: OPEN
 
+**2026-12-22, campaign, both paths.** For a card, from the iterations batch's count: 33 outer iterations fall to 24 for 48 inner evaluations a device. Inner evaluations inside one kernel need no launch, but each is a chain of 14 us for one transistor (measured, 24.5 us less launch and wait on an H100), so 9 rounds of 432 us and their solves stand against 48 x 14 = 0.7 ms a round if all inner solves run in every round: not a gain as counted, and close enough that the devices with internal nodes decide. The testbed's transistor in its cases has none. Open.
+
 **2026-12-22, campaign.** Before every iteration each device's internal nodes are solved with its terminals held. PSP103 has nothing to gain (its internal node carries no current here: 952 and 952, with the clamp 167 and 167). BSIM4 with gate, body, source and drain networks, six internal nodes: 77 to 68 iterations without the clamp, 33 to 24 with it, for 10 to 13 inner evaluations a device in each solve. **CPU: dead,** 24 iterations plus 48 inner evaluations against 33. **Card: priced, not run.** An evaluation costs 24 us on an H100, 7.4 of them the launch, so a further one inside the same launch about 17. Over the four circuits that is 1,373 us of evaluation against 792, repaid by nine fewer solves once a solve takes 65 us (about 31 queued launches); 1.2x needs about 200 us, a matrix of some 100 launches. It helps cold starts only. [report](../../../research/campaign/iterations/REPORT.md).
 
 - **What it is.** Solve a device's internal nodes inside the device.
@@ -253,6 +255,8 @@ These came from sources only the `linear` writer read (ESpice notes 04, 07, 09 a
 - **Evidence.** [ESpice 07](../sources/espice/07-prior-work.md#closed-in-this-codebase), [ESpice 07](../sources/espice/07-prior-work.md#published-numbers)
 
 ### ES-op-lanes Operating points as lanes on a card: DISCARDED
+
+**2026-12-22, campaign, both paths.** Open on a card, run B. What closed it was 0.23 ms of set-up a lane on one host thread; with the pattern shared and the start made once, a lane needs its card values and nothing else. The core's own set-up of 8,192 lanes has not been timed (R4-LANESET), and that needs no card.
 
 - **What it is.** Sweep operating points on a card.
 - **Reasoning.** Host work per lane was the cost.

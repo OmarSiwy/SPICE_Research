@@ -125,6 +125,8 @@ Topic file: [02-formulations.md](../02-formulations.md). The solver ideas (F1 to
 
 ### r3-port Port reduction as a formulation: DISCARDED
 
+**2026-12-22, campaign, both paths.** The card's half stays open with cF08.
+
 - **What it is.** A Schur complement onto device ports, once a topology.
 - **Reasoning.** 11,201 to 6,401 unknowns but 1.15 times the work, because the rails are touched by devices.
 - **Assumed; does it still hold?** On that family. See [cF08](02a-formulations.md#cf08-state-space-the-k-method-and-nodal-dk-open-re-judge) for the opposite result on RC ladders.

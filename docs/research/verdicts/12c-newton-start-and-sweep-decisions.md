@@ -64,6 +64,8 @@
 
 ### D-SS5 Cold lanes for a sweep: DISCARDED
 
+**2026-12-22, campaign, both paths.** Open on a card, run B. Points from zero are one launch of independent lanes and their rounds are those of the slowest point, where warm points wait for each other. The rival is every point started by its own wave order, also independent and 2 to 4 evaluations in place of 9.0. Count first, without a card: the most iterations any cold point of `dc_sweep_1024` takes against the levels of its wave order.
+
 - **What it is.** Every point from zero, so points batch.
 - **Reasoning.** Every point from zero as a lane of one batch gives independence and full vectors, at 2.6 to 4.3 times the evaluations. BSIM4 did not run in vectors at all, so the lanes bought nothing and sweeps ran at 0.10 to 0.21x ngspice.
 - **What it assumed.** Vectorised evaluation, which did not exist. It does now, 8 wide.

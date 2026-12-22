@@ -91,7 +91,9 @@ Against 76 ns that same kernel repays from about 1,800 instances on one core and
 
 **Evidence.** [espice 05: G5 A resident Newton loop where the host is the](../sources/espice/05-levers-gpu.md#g5-a-resident-newton-loop-where-the-host-is-the-bound), [r4 gpu: T1. Card, driver, start, launch](../sources/r4/gpu/REPORT.md#t1-card-driver-start-launch)
 
-### ES-GR CUDA graphs for the launch chain: OPEN: re-judge
+### ES-GR CUDA graphs for the launch chain: OPEN: re-judge (closed beside a slow factor)
+
+**2026-12-22, campaign, both paths.** The old closing was right for its day and is wrong now. It divided by a factor of 6 to 17 ms a call. The card's loop has no such call: 23 rounds of 27 launches and 175 applications of 7 are 6.1 ms of enqueueing at the measured 3.33 us, 29% of the 21.5 ms priced on an H100, if no kernel outlasts the queue behind it; where kernels are longer than that, less. Fusing kernels by hand attacks the same time and needs no graph: with the kept polynomial (r3-product) enqueueing falls to 4.7 ms by itself. Run C times ten small kernels queued, as one graph, and as one kernel. Kill line, set here: under 5% of the loop. Arithmetic: [shares](../../../research/campaign/paths/shares.txt).
 
 **Settled 2026-12-22 (check): `closed: measured`.** Launch graphs: ESpice removed them, since enqueueing took under 0.5% of a 6 to 17 ms call. Reopens when a launch chain has kernels of 100 us to 2 ms, which small batches on a card would.
 

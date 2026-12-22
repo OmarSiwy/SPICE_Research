@@ -124,6 +124,8 @@ Reasoning behind [the topic file](../07-large-and-post-layout.md). Conventions a
 
 ### lin-mesh-ladder Ladder of mesh factors over step sizes: DISCARDED
 
+**2026-12-22, campaign, both paths.** On a card this is a supply mesh's inverse at several step lengths in place of one for the run. What it could win is bounded: one matrix a mesh for the whole run costs 1.15 to 1.38 times the waits of a fresh one a step (cg-couple, mesh=1, counted), so a ladder lies between. The card batch has that row; the half stays open with it.
+
 - **What it is.** Keep factors at step sizes a factor 4 to 16 apart, or weight two of them.
 - **Reasoning.** Refactoring the mesh at every step change is nearly free, and off-step factors cost 9 to 49 iterations on real meshes with decoupling. The weighted pair gained nothing even on the synthetic mesh.
 - **What it assumed.** RC meshes in one lane.
@@ -191,6 +193,8 @@ Reasoning behind [the topic file](../07-large-and-post-layout.md). Conventions a
 - **Evidence.** [brief §2.2](../sources/lead/circuit-core-build-prompt.md#22-espice-httpsgithubcomscourenespice), [round 1 D](../sources/lead/RESEARCH-challengers.md#d-considered-and-rejected), [r3 sources §1.1](../sources/r3/sources/REPORT.md#11-section-22-espice), [r4 bigdesigns §2](../sources/r4/bigdesigns/REPORT.md#2-larger-designs-how-the-numbers-move-with-size-m), [r5 timeloop C10](../sources/r5/timeloop/REPORT.md). Code: `examples/rc_reduction.py`.
 
 ### lin-port-reduction Port reduction and Schur condensation of the linear part: DISCARDED
+
+**2026-12-22, campaign, both paths.** The card's half stays open with cF08. For the record, the mesh with a port at every cell is one end of the range: on six layouts 20 to 81% of the unknowns touch a transistor (counted).
 
 - **What it is.** Reduce every linear block to its ports, giving a small dense system.
 - **Reasoning.** A supply mesh has a port at every cell, so the condensed block is dense in ports squared.

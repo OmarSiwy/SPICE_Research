@@ -69,7 +69,7 @@ ES-f32jac	closed, measured: its verdict	not judged
 ES-FBYP	closed, measured: its host form is D-RM2, 1.01 to 1.50 times the blocks of a packed list	closed, priced: a masked launch takes as long as a full one
 ES-FREQ	won there: frequencies as lanes of a processor's vector are the host's own path for AC and noise	closed, measured: its verdict
 ES-G4	not judged	closed, argued: its verdict
-ES-GR	not judged	closed, measured: its verdict
+ES-GR	cannot exist: a processor has no launches to record	open, run C: launches are 29% of the priced loop of logic_10k on an H100 and 23% on an A100, where the closing had 0.5%
 ES-HIST	changes no cost	changes no cost
 ES-I64	closed, priced: about 30 integer instructions an operation against one, on the same lanes: about 30x slower	closed, argued: its verdict
 ES-jfnk	closed, measured: its verdict	closed, priced: a product by differences of residuals is an evaluation of the window, 149 us on an H100 and its sums, in place of 7 us of stored matrix: 20 times dearer, for a matrix that comes with the evaluation
@@ -109,7 +109,7 @@ li-block	closed, measured: 25 to 28x against 2,883 to 5,908x for li-IS, and bias
 lin-anderson	closed, measured: its verdict	closed, counted and priced: over the last two rounds it takes 58 rounds on logic_10k against 23, 28.4 ms against 21.5 on an H100; over five 80, over ten 78, and on tran_chain_10k 137 against 27
 lin-batch-gmres	closed, argued: its verdict	closed, measured elsewhere: half the speed of a batched direct solve on a V100 for many small systems, and the small blocks here are inverted directly. A window is one system and not a batch: GMRES over it is taken (cg-couple)
 lin-codegen	closed, argued: its verdict	closed, counted: by its own line, index loads under 15% of the time: with 28 steps of a value side by side an index is 0.6% of the bytes of a product
-lin-cudss	closed, argued: its verdict	not judged
+lin-cudss	closed, argued: its verdict	open, run D: its verdict's own next step, one hour of a card; as a yardstick it has to factor and solve 28 steps in 2.1 ms a round to matter for a layout of 4,000 unknowns
 lin-f32-host	closed, measured: its verdict	not judged
 lin-flat-tear	closed, measured: its verdict	closed, priced: its dense border of cut currents is a chain a column long; at 678 columns and the 1.6 to 2.0 us a step measured on cards that is 1.1 to 1.4 ms, against 0.51 to 0.71 ms for the whole solve of a round
 lin-glu	closed, measured: its verdict	closed, measured: its sums come in another order each run and Newton did not converge; it was only ever a card's method

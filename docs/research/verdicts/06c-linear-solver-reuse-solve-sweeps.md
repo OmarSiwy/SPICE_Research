@@ -47,6 +47,8 @@ Conventions as in [06a](06a-linear-solver-factor.md). The question that decides 
 
 ### lin-stale-krylov GMRES preconditioned by a stale factor: OPEN: re-judge
 
+**2026-12-22, campaign, both paths.** The matrix batch ran this for a CPU under the name es-stale: 1.5 to 2.7 times the linear time of a held device-free factor (measured there, not merged when this was written). The card's half is that same comparison with inverses for factors, the card batch's question on layouts; without wires there is nothing to hold, since the blocks have at most two unknowns and inverting them is 1 of 27 launches a round.
+
 - **What it is.** Keep the whole matrix's factor from an earlier iteration, step or lane, and solve the exact new Jacobian with it as preconditioner.
 - **Reasoning.** ESpice closed it because a plain refactor cost less on 12 of 13 decks, and wrote the bar: it pays when a factor costs more than about 10 solves, or when pairs over nnz(L+U) exceed 2g + 4. Round 4 then measured 93 to 555 on six real designs, so the bar is met by a factor of ten, and round 4's effort went to N2 instead. Nobody has run the plain stale factor on real structure.
 - **What it assumed.** Thin decks. In a window or a sweep one factor can serve all W lanes: a shared factor solved for 64 right-hand sides ran 7 to 15 times faster than 64 copies in our core.
@@ -216,6 +218,8 @@ Conventions as in [06a](06a-linear-solver-factor.md). The question that decides 
 - **Evidence.** [r5 solver §4](../sources/r5/solver/REPORT.md#4-prefetch-m-prefetchc-logs_prefetchtxt), [r5 audit-linear §4](../sources/r5/audit-linear/REPORT.md#4-prefetching), [PLAN](../sources/lead/PLAN.md#not-built-and-why)
 
 ### r5-S12 Rational Krylov, model reduction or recycling for AC: OPEN
+
+**2026-12-22, campaign, both paths.** Open on both paths, with one count that settles both: how many shifts `housekeeping` needs for 1,000 points at 1e-6. On a card frequencies are independent already, so the method would save work and no round; but a thousand complex factors of an extracted design are work that binds there too, 3e10 pairs each. No card is needed for the count.
 
 - **What it is.** Solve a few frequencies and interpolate the rest in a Krylov space.
 - **Reasoning.** Closed on the bench's AC cases. An extracted design inverts the sum: a complex refactor of `housekeeping` is about 3e10 real pairs, seconds a point, a thousand points a sweep, while the reduced model would need tens of factors.
