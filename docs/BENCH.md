@@ -1633,3 +1633,50 @@ Two workers here are two threads of one core, not a parallel result.
   The samplers lose: P4's point does not settle within `itl4` and the ladder
   runs anyway. On the shuffled mesh the memo finds fewer copies, since a
   component's wiring is hashed in the order its unknowns are numbered.
+
+## 26. The step control on device charges, before and after (DECISIONS SC1 to SC5)
+
+`research/vs-ngspice`'s release driver, one worker, alternated processes
+under the machine's lock on 2 shared vCPUs, 2026-12-22: before is `90ee4a2`,
+after `fe3764f`. Set-up and run together, milliseconds, least and median of
+21 pairs at 100 transistors, 9 at 1,000, 5 at 10,000. Ratio: the median of
+the pairs' own, after over before, with its quartiles. Quiet cases give the
+same bits; on the busy ones the steps differ, which is the change.
+
+| Case | Before | After | Ratio | Iterations |
+|---|---|---|---|---|
+| `op_chain_100` (301 pairs) | 1.937, 2.074 | 1.999, 2.153 | 1.03 (1.00 to 1.06) | 2 |
+| `op_chain_1k` | 20.0, 20.6 | 20.4, 20.7 | 1.02 (0.99 to 1.02) | 2 |
+| `op_chain_10k` | 266.6, 309.8 | 273.2, 284.1 | 0.99 (0.95 to 1.02) | 2 |
+| `op_mesh_1k` | 39.2, 52.7 | 39.1, 52.5 | 1.00 (0.86 to 1.01) | 2 |
+| `tran_chain_100` (61 pairs) | 73.5, 100.6 | 74.2, 99.0 | 1.00 (0.95 to 1.05) | 589 |
+| `tran_chain_1k` | 743.4, 755.1 | 754.5, 760.8 | 1.01 (1.00 to 1.05) | 589 |
+| `tran_chain_10k` | 11,954, 13,491 | 12,113, 12,482 | 0.95 (0.87 to 1.01) | 589 |
+| `tran_post_200` | 146.6, 148.2 | 146.6, 148.6 | 1.00 (0.99 to 1.01) | 476 |
+| `tran_post_200_shuffled` | 148.3, 154.1 | 148.4, 153.2 | 1.00 (0.99 to 1.01) | 476 |
+| `tran_post_2k` | 1,565, 1,701 | 1,649, 1,806 | 1.04 (0.98 to 1.13) | 476 |
+| `dc_sweep_64` | 38.3, 39.5 | 33.8, 39.6 | 1.00 (0.97 to 1.03) | 236 |
+| `dc_sweep_1024` | 269.1, 280.8 | 268.6, 275.8 | 1.01 (0.97 to 1.04) | 2166 |
+| `ac_cs_1001` | 0.325, 0.370 | 0.332, 0.371 | 0.99 (0.95 to 1.13) | - |
+| `ac_amp_100` (61 pairs) | 5.149, 6.076 | 5.164, 5.897 | 0.99 (0.97 to 1.06) | - |
+| `ring_100` | 62.4, 66.3 | 62.7, 64.2 | 1.00 (0.95 to 1.04) | 507 |
+| `ring_1k` | 704.2, 745.7 | 682.2, 735.1 | 0.99 (0.97 to 1.01) | 517 to 509 |
+| `ring_10k` | 6,374, 7,396 | 6,527, 7,325 | 1.03 (0.89 to 1.05) | 283 to 273 |
+| `logic_100` | 144.7, 147.4 | 138.8, 140.5 | 0.96 (0.95 to 1.00) | 1165 to 1110 |
+| `logic_1k` | 1,868, 2,083 | 1,807, 2,059 | 0.99 (0.85 to 1.12) | 1299 to 1180 |
+| `logic_10k` | 9,726, 10,531 | 7,092, 8,648 | 0.79 (0.69 to 0.93) | 355 to 286 |
+| `sram_100` | 49.1, 56.9 | 44.4, 52.8 | 0.91 (0.88 to 0.98) | 400 to 357 |
+| `sram_1k` | 525.5, 571.9 | 486.7, 528.3 | 0.94 (0.92 to 0.97) | 378 to 346 |
+| `sram_10k` | 6,429, 7,661 | 6,719, 6,908 | 0.92 (0.84 to 1.06) | 354 to 341 |
+| `sampler_100` | 90.4, 115.2 | 88.3, 106.6 | 0.97 (0.94 to 0.99) | 651 to 625 |
+| `sampler_1k` | 910.7, 955.0 | 868.9, 908.7 | 0.96 (0.92 to 0.97) | 707 to 662 |
+| `sampler_10k` | 6,928, 7,511 | 6,439, 7,044 | 1.01 (0.87 to 1.07) | 342 to 311 |
+
+**Quiet cases over 1%.** `op_chain_100`: 3%, 60 us of 2 ms, seen in both
+sessions; it takes no step, so the control itself does not run there, and
+the cause was not looked for (accepted). `tran_post_2k`: 4%, with quartiles
+from -2 to +13% in nine pairs; neither shown nor excluded, and not split by
+region. `op_chain_1k` (2%) and `tran_chain_1k` (1%) have quartiles that
+reach 1.00 or below. The other quiet cases are within 1%. Four busy cases
+at 10,000 transistors have spreads of 10 to 20%, so there only `logic_10k`
+says anything.

@@ -1,0 +1,149 @@
+# Verdicts: tests, bench and foundation
+
+### D-F2 Lane family generic over its scalar: TAKEN
+
+- **What it is.** `Lanes(T, W)` with T f32 or f64, so precision is a type parameter per kernel.
+- **Reasoning.** One lane family serves f32 and f64, so a preconditioner in single precision is a type argument and not a second copy of a kernel. The torn mesh factor (N2) and the f32 replay bodies use it. Refusing it would have meant widening every kernel body later.
+- **What it assumed.** That single precision is wanted only inside preconditioners. Still true: round 5 closed f32 iterates.
+- **What would improve or reopen it.** None.
+- **Evidence.** Compile-time fact; f32 path exercised by the torn mesh factor and the f32 replay tests. Best number: no number. [DECISIONS F2](../../DECISIONS.md#foundation). Code: `src/core/lanes.zig`.
+
+### D-F4 GPU kernel parameters as one by-value block (T1): OPEN
+
+- **What it is.** Would let the build generate each GPU entry instead of writing it out by hand (31 entries today).
+- **Reasoning.** Zig cannot generate a function's parameter list, so each GPU entry is flattened by hand and checked at compile time against its declaration. The alternative, one struct passed by value, would let the build generate every entry. It was refused because no driver had been run with a block that size. Round 3 emitted PTX with one 200-byte parameter and never launched it, so the reason is an untested doubt, not a failure.
+- **What it assumed.** Five models with a few outputs each. A production model has 24 to 142 outputs, where hand-written lists stop being reasonable.
+- **Lesson.** Two ideas (F4, D6) were refused for the same missing five-minute test, and no later GPU session ran it.
+- **What would improve or reopen it.** In the next card session launch one kernel with a 200-byte block and compare its bits and launch time with the flat form. Kill: a driver refuses it, or a launch costs over 1 us more.
+- **Evidence.** Refused because no driver was ever run with a 200-byte by-value argument. Best number: no number. [DECISIONS F4](../../DECISIONS.md#foundation), [DECISIONS D6](../../DECISIONS.md#devices). Code: `src/exec/launch.zig`.
+
+### D-F8 SASS embedded beside PTX: OPEN
+
+- **What it is.** Machine code per card so a run skips the driver's compile.
+- **Reasoning.** Only PTX is built so that the build does not need `ptxas`. That is right for a core whose card kernels are small hand-written models. For BSIM4 round 4 measured 14.5 s (and 49.5 s for PSP103) to compile PTX at first load against 3 to 9 ms with embedded machine code, so a production model shipped as PTX is unusable.
+- **What it assumed.** No production model on a card.
+- **What would improve or reopen it.** Build machine code per card architecture with the first BSIM4 entry (PLAN step 5, GPU path). Kill: none, the numbers are measured.
+- **Evidence.** In this core only PTX for sm_75 and one HIP target is built; the research measured SASS on cards. Best number: 3 to 9 ms to load SASS against 14.5 to 49.5 s from PTX (round 4, prototype). [DECISIONS F8](../../DECISIONS.md#foundation), [DECISIONS ML4](../../DECISIONS.md#the-model-library-production-models-precompiled). Code: missing; PLAN 5 GPU path.
+
+### D-O2 Output layer taken whole from ESpice: TAKEN
+
+- **What it is.** Writers for raw, CSV, PSF, Touchstone and the `.meas` passes, byte-identical.
+- **Reasoning.** The output layer is ESpice's, unchanged, with six of its core files cut out as the boundary. Stubs would have been new code with no oracle; taking all fifteen files would have made ESpice's request format part of this core. A round-trip suite was seen red on eight mutated writers before it was trusted.
+- **What would improve or reopen it.** Nothing to win here; output is outside the hot path.
+- **Evidence.** Round-trip suite red on eight mutated writers. Best number: no number. [DECISIONS O1](../../DECISIONS.md#output), [DECISIONS O7](../../DECISIONS.md#output). Code: `src/output/`.
+
+### D-B8 Bench checks 1 against N workers on every run: TAKEN
+
+- **What it is.** Counts and items must match or the bench stops.
+- **Reasoning.** Counts of calls and items are exact, so they are compared and never timed. A count that moves between 1 and N workers is a bug found without a clock.
+- **What would improve or reopen it.** None.
+- **Evidence.** `error.CountsMoved`. Best number: no number. [DECISIONS B8](../../DECISIONS.md#the-bench). Code: `src/bench/measure.zig`.
+
+### D-B4 Weakest region: share times distance from ceiling: TAKEN
+
+- **What it is.** Names where to work next instead of the largest region.
+- **Reasoning.** The largest region is often at its limit already; the useful name is the region that is both large and far from its measured ceiling. Score: share x (1 - ceiling / median), only for regions over a tenth of the run.
+- **What it assumed.** Ceilings were another machine's (0.4 ns a pair, a laptop), and most regions have none. BSIM4's evaluation had no ceiling, so the bench printed it as large and never as wrong.
+- **Lesson.** A bench without a ceiling for its largest region cannot say it is 12x too slow. ngspice's own time per evaluation (466 to 695 ns) was the missing ceiling, and the 76 ns kernel is the next one.
+- **What would improve or reopen it.** Write the kernel's rate into the machine file as the ceiling of `evaluate`.
+- **Evidence.** Ceilings come from another machine's rates (B5). Best number: no number. [DECISIONS B4](../../DECISIONS.md#the-bench), [DECISIONS B5](../../DECISIONS.md#the-bench). Code: `src/bench/report.zig`.
+
+### D-F7 Closed set of lane widths: TAKEN
+
+- **What it is.** The machine file picks 1, 2, 4 or 8 per kernel.
+- **Reasoning.** Width is chosen per kernel at run time from a closed list, so bodies compile once a width and the width-1 body checks the others. Round 4 refused width 8 as a default because a body with a scalar `log1p` lost at 8.
+- **What it assumed.** Kernels that call math functions lane by lane.
+- **What would improve or reopen it.** The new model kernels are branch-free with table-free `exp` and `log` and run 8 wide. Re-measure the default width per kernel after they land; keep 4 where 8 gains under 5%.
+- **Evidence.** Width 8 against 4: 1.24x on arithmetic, 1.04x with `exp`, 0.81 to 0.91x with scalar `log1p` (r4). Best number: 1.24x (measured). [DECISIONS F7](../../DECISIONS.md#foundation), [build brief, 3. Decisions taken](../sources/lead/circuit-core-build-prompt.md#3-decisions-taken). Code: `src/exec/run.zig`.
+
+### D-HG Hot-path gate: TAKEN
+
+- **What it is.** `zig build hotpath` runs every circuit and analysis and counts allocations, faults, bytes a worker.
+- **Reasoning.** The first gate only checked results, so allocations inside a step, page faults and scalar code went unseen until an audit counted them. The gate runs six circuits under every analysis and counts them; the count of failures may only fall.
+- **Lesson.** Its four decisions (HG1 to HG4) are cited in the code and exist nowhere. See the lesson on dangling decisions.
+- **What would improve or reopen it.** Write HG1 to HG4 down from `tools/hotpath/main.zig` and `gate.py`.
+- **Evidence.** Decisions HG1 to HG4 cited, never written. Best number: no number. [PLAN, Step 0](../sources/lead/PLAN.md#step-0-a-clean-base). Code: `tools/hotpath/`.
+
+### D-F13 Assertions proved by death cases: TAKEN
+
+- **What it is.** A small program is expected to abort once a case.
+- **Reasoning.** A panic ends a Zig test, so "this assertion exists" can only be shown by a program that is expected to abort. One run a case, checked for the message.
+- **What would improve or reopen it.** None.
+- **Evidence.** A Zig test cannot catch a panic. Best number: not a speed item. [DECISIONS F13](../../DECISIONS.md#foundation). Code: `tests/asserts.zig`.
+
+### D-F20 Codegen verdicts pinned: TAKEN
+
+- **What it is.** The build compares a kernel's machine code with a hand-written twin.
+- **Reasoning.** A script compares the machine code of an abstraction with a hand-written twin and the build pins the verdict. An earlier version accepted "more instructions but some packed" as good, so a residue passed.
+- **Lesson.** The pairs pinned are the solver's and the five toy models'. The kernel that takes 80% of a run, the BSIM4 evaluation, has no pinned pair, which is how a scalar 1 us evaluation stayed unnoticed by the gate.
+- **What would improve or reopen it.** Add a packed-width check for the model kernels (PLAN step 0 gate already asks for it).
+- **Evidence.** A compiler upgrade that moves a verdict fails the tests. Best number: `y = A x`, sample and sum bodies IDENTICAL. [DECISIONS F20](../../DECISIONS.md#foundation), [DECISIONS V8](../../DECISIONS.md#the-review). Code: `tests/codegen.zig`.
+
+### D-BA7 Assertions that scan are guarded: TAKEN
+
+- **What it is.** `std.debug.assert` evaluates its argument in ReleaseFast.
+- **Reasoning.** `std.debug.assert(f(x))` calls `f` even in a release build, because the argument is evaluated before the call. Checks that walk a whole plane therefore ran in the shipped code. They are now guarded by `std.debug.runtime_safety`, and the style check refuses an unguarded one.
+- **Lesson.** An assertion is free only if its argument is.
+- **What would improve or reopen it.** Assertions over lanes stay unguarded by eye; a wide batch (64 lanes) makes those loops cost.
+- **Evidence.** Whole-plane scans ran in the shipped build until round 5. Best number: no isolated number. [DECISIONS BA7](../../DECISIONS.md#round-5-step-0-a-clean-base). Code: `tools/check_style.py`.
+
+### ES06-29 Judge hard starts over a sample of perturbed runs: OPEN
+
+- **What it is.** Repeat with gmin moved within 1% and compare distributions.
+- **Reasoning.** Whether plain Newton converges in 98 or 101 iterations is chance on some circuits, and a limit of 100 turns that into a factor of two in time. One run of one deck then "proves" any change good or bad.
+- **Lesson.** ESpice threw away several timings before finding this.
+- **What would improve or reopen it.** For every claim about a start, run 30 copies with `gmin` or the sources moved within 1% and give the spread. Cheap; add it to `compare.py`.
+- **Evidence.** One deck's plain Newton needs 75 to 139 iterations with the limit at 100: 11 of 30 perturbed runs fell to the ladder, 6.9 s against 4.3. Best number: a test method. [06-open-issues, Incidental findings](../sources/espice/06-open-issues.md#incidental-findings). Code: missing.
+
+### T-Red See a test fail before trusting it: TAKEN
+
+- **What it is.** Every new test is first run against a deliberate break.
+- **Reasoning.** A test that was never seen failing may test nothing. The rule caught a tolerance that hid a one-ulp fault and a comparison of a build mode that changed no bit.
+- **What would improve or reopen it.** None.
+- **Evidence.** Caught a 0-valued `+ 0`, a one-ulp library fault, eight wrong writers. Best number: not a speed item. [TESTING, Testing](../../TESTING.md#testing). Code: `tests/`.
+
+### T-Gap A stub is an expected failure: TAKEN
+
+- **What it is.** One table of checks that must fail as listed.
+- **Reasoning.** A missing body stays visible because its check must fail in the way the table says. When it passes, the run turns red until the row goes.
+- **Lesson.** "Built" then came to mean "its check passes", and A6, N2, B5, the solve forms and the shared factor all passed while no user could reach them.
+- **What would improve or reopen it.** Add a column: the session that reaches the body without a pin.
+- **Evidence.** But three gaps closed on hand-made fixtures while no analysis could reach the body (A6, N2, B5). Best number: not a speed item. [TESTING, Known gaps](../../TESTING.md#known-gaps). Code: `tests/known_gaps.zig`.
+
+### T-Shuffle Same circuit, other numbering: TAKEN
+
+- **What it is.** 100 random declarations must cost within 1.3x and give one answer.
+- **Reasoning.** Real netlists come in the extractor's order. The rule: 100 random numberings cost within 1.3x of each other and give the same answer.
+- **Lesson.** One failing prototype and one 50x slower solver were invisible in the order our generators write.
+- **What would improve or reopen it.** None.
+- **Evidence.** Found a 50 times slower mesh and wrong voltages in a prototype. Best number: 1.3x spread allowed. [TESTING, Bug classes](../../TESTING.md#bug-classes-oracles-files). Code: `tests/numberings.zig`.
+
+### T-Codegen Assembly checks for the kernels that dominate: OPEN
+
+- **What it is.** See D-F20.
+- **Reasoning.** The supernodal factor, the three solve forms, GMRES's lane steps, the integrator's bounds and the bypass have no hand-written twin, and the review left them as "the remaining work".
+- **What it assumed.** That bitwise equality to width 1 is enough. It proves the answer, not that vectors are used.
+- **What would improve or reopen it.** Do not write twins. Count packed against scalar instructions in each hot function and fail under a floor.
+- **Evidence.** Review R16 lists the bodies with no pinned pair. Best number: no number. [REVIEW, Should fix](../../REVIEW.md#should-fix). Code: `tests/codegen.zig`.
+
+### BN-Probe A ledger for workers that no longer stop between stages: OPEN
+
+- **What it is.** Charge each worker's own time to its stage.
+- **Reasoning.** "One region per stage, opened by the spine" works while all workers do the same stage together. With one parallel region an analysis, worker 3 may assemble while worker 5 evaluates, and there is no spine between them to open anything. The rule "a stage no region names means the architecture is wrong" then condemns the faster design.
+- **What would improve or reopen it.** Let each worker keep its own row of nanoseconds a stage (the ledger already has a block per worker) and add a region for waiting at a barrier. Counts stay exact. Test: worker times plus waiting add up to workers times wall within 3%.
+- **Evidence.** Regions are opened by the spine around a stage every worker runs together; PLAN 1B fuses evaluate and assemble inside one parallel region. Best number: about 33 ns a region call today (core). [ARCHITECTURE, 3](../../ARCHITECTURE.md#3-the-spine-of-one-query), [PLAN, Step 1](../sources/lead/PLAN.md#step-1-the-three-that-move-everything). Code: `src/probe/`.
+
+### D-Docs Decisions cited in code and written nowhere: OPEN
+
+- **What it is.** K24, K25, OR2 to OR5, PA2, PA3, PA6, HG1 to HG4.
+- **Reasoning.** Code merged from three stopped sessions cites 13 decisions that are in no document, and prices nested dissection from "BENCH section 23", which is about bug fixes. The measurements behind the tile threshold, the relaxed supernodes, the ordering's quality against METIS and the 32-point segments are lost or live in code comments.
+- **Lesson.** Every gate was green. No gate reads a citation.
+- **What would improve or reopen it.** Twenty lines in `tools/check_style.py`: collect ids cited as `DECISIONS X` and fail on one that has no entry; the same for BENCH sections. Then rebuild the lost entries from commits a238dbf, 8bf030e, 5d61a87, 88b25c7, e39b476 and b286d75 by rerunning `research/factor` and `research/ordering`.
+- **Evidence.** Their builders' sessions stopped before the documents; the merge at b0c0b7d passed every gate. Best number: not a speed item. [DECISIONS K23](../../DECISIONS.md#the-bottleneck-researchs-remaining-fixes-items-3-4-5-and-11). Code: `tools/check_style.py` could hold it.
+
+### r5-critic A second audit by people who built none of it: OPEN
+
+- **What it is.** Repeat the hot-path audit and judge every row of the fidelity table again, by someone who wrote none of the code, on shuffled inputs and circuits the builder did not choose.
+- **Reasoning.** Each independent check so far found a wrong answer its author's tests missed: S1's wrong voltages on 5 of 9 shuffled numberings, the kernel that turned NaN into a current, the missing sign rule of replay, the row-summed step bound.
+- **Improve or reopen.** Plan step 6. The shuffled inputs and busy cases are built (T-Shuffle, NG-Busy); the audit itself is not done.
+- **Evidence.** [PLAN step 6](../sources/lead/PLAN.md#step-6-check-it-again), [r5 check, 1.](../sources/r5/check/REPORT.md#1-corrections-by-what-they-cost-the-plan). Added 2026-12-22 by the check: no row, verdict or topic held it.

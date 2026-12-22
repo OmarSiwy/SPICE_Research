@@ -3004,13 +3004,43 @@ grid.
 ngspice's BSIM4 calls a load unconverged when `pnjlim` moved a junction,
 and says nothing when `fetlim` or `limvds` moved the gate or the drain
 (`b4ld.c`). The core refuses both: the device was not evaluated at the
-point the iteration would accept. It costs at most 3 iterations in 355
-(`sram_100`) and 5 in 1,185 (`logic_1k`) and none on the ten other
-transients checked. So the oracle for iterations is "ngspice's, or more by
-no more than the iterations a limit alone refused". Two other excesses are
-not this rule: `ring_1k` (2) and `ring_10k` (4 of 5) go away under the
+point the iteration would accept. It cost 3 iterations in 355
+(`sram_100`) and 5 in 1,185 (`logic_1k`) when it was measured, and none on
+the ten other transients checked. How many moves with the last digits of
+the start: with ST1's start merged it is 5 and 0, with the continuation
+start 12 and 2, on the same points. So the oracle for iterations is
+"ngspice's, or more by no more than the iterations a limit alone refused".
+Two other excesses are not this rule: `ring_1k` (2) and `ring_10k` (4 of 5) go away under the
 continuation start, so the wave-order point's last digits cause them; the
 fifth of `ring_10k` is unexplained.
+
+**SC5. ngspice's grid is the default; a more careful one is `Accuracy.trtol`, not another rule. Pending the owner's word.**
+With ngspice's grid the core makes ngspice's error, to 0.1 mV on the twelve
+busy cases, judged against ngspice at 1 ps steps with tolerances a tenth.
+Worst error in mV (iterations against `trtol` 7, the default). The `trtol`
+columns are ngspice's, which steps as the core does; the core was not run
+at them.
+
+| Case | `trtol` 7 | `trtol` 3.5 | `trtol` 1 | Rows' bound (before SC1) |
+|---|---|---|---|---|
+| `ring_100` | 10.4 | 10.4 (+0%) | 7.5 (+3%) | 10.4 (+0%) |
+| `ring_1k` | 10.4 | 10.4 (+0%) | 7.5 (+3%) | 10.4 (+2%) |
+| `ring_10k` | 10.4 | 10.4 (+0%) | 7.5 (+5%) | 10.4 (+6%) |
+| `logic_100` | 42.0 | 42.0 (+2%) | 33.0 (+24%) | 42.0 (+5%) |
+| `logic_1k` | 20.6 | 20.6 (+6%) | 23.4 (+41%) | 18.3 (+10%) |
+| `logic_10k` | 9.8 | 10.3 (+12%) | 7.0 (+30%) | 9.8 (+24%) |
+| `sram_100` | 66.6 | 17.8 (+12%) | 4.4 (+40%) | 21.9 (+14%) |
+| `sram_1k` | 55.5 | 17.3 (+14%) | 3.4 (+42%) | 16.1 (+9%) |
+| `sram_10k` | 31.1 | 11.4 (+20%) | 2.8 (+42%) | 31.1 (+4%) |
+| `sampler_100` | 13.8 | 13.8 (+0%) | 3.8 (+18%) | 10.1 (+4%) |
+| `sampler_1k` | 18.5 | 18.5 (-0%) | 6.5 (+19%) | 8.0 (+7%) |
+| `sampler_10k` | 18.3 | 18.3 (+0%) | 5.4 (+16%) | 7.9 (+10%) |
+
+The rows' bound was clearly better on five cases and took up to 24% more
+iterations for nothing on others: it is careful where charges happen to
+add up, and no setting says where. `trtol` is ngspice's own knob, so both
+simulators can be asked for the same care. Which errors are a shifted edge
+and which a level: research/vs-ngspice/REPORT.md, section 9.
 
 ## Operating-point starts and sweeps (round 5, plan step 3)
 
@@ -3112,3 +3142,33 @@ settle. (4) The two probes are half of what is left of a chain's operating
 point; a DC pattern declared by the model removes them. (5) The memo's
 hash follows the numbering, so a shuffled mesh copies less. (6) A divider
 that is not even is held at its nearer end, up to half its span off.
+
+## The hot-path gate (round 5, plan step 0)
+
+**HG1. The gate counts and reads the disassembly; it never times.**
+Allocator calls, page faults, answer bytes and loop widths are the same on a
+loaded machine, so the gate can run beside other work and fail for a reason.
+Times stay in `bench` and `research/vs-ngspice`. Each pair of circuit and
+analysis runs in a process of its own: a crash is one fail, not the end.
+
+**HG2. An allocation check compares two lengths of the same run.**
+Set-up may allocate; a step, point or frequency may not. Twice the length
+may take two more calls, for a list that doubles. Alternative: a probe
+region around the step loop, which each analysis would have to place.
+Faults are judged on the best of runs 2 to 6: a second run read 40 or 105
+for one binary, the allocator still filling its size classes, and settles
+at 0 to 20. The plan's mark for its memory step, 64 faults in the second
+run, stays that step's own to measure.
+
+**HG3. A loop belongs to every source function on its inline stack.**
+Kernels are inlined into the closure a pool runs, so symbol names find
+nothing: the first version, which matched symbols, reported three kernels
+missing and three wide ones as scalar. `loops.py` asks the line tables
+instead. The check sees that a wide loop exists, not that it runs, and a
+renamed function fails it by name.
+
+**HG4. The known fails are a list that only shrinks.**
+One name a line with its reason. A fail that is not listed, a listed check
+that passes, and an entry that branch `main` does not hold each fail the
+gate. Without a branch `main` the last rule is off. The gate therefore
+passes today and holds every later change to today's state.
