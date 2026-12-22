@@ -2124,3 +2124,153 @@ test "lanes that re-pivot onto two sequences: trials on the first lane's hold or
     try testing.expect(held >= 4);
     try testing.expect(refused >= 4);
 }
+
+test "after a singular factor a lane starts afresh, whether its last factor lay on the planes or in a slot of its own" {
+    // Oracle: worked by hand on A = [a 1 0; 1 1 1; 0 1 2] in natural order, each lane against
+    // its run alone bitwise, and b = A [1 2 3] solved back. a = 4 keeps row 0 for column 0;
+    // a = 1e-6 must take row 1 (pivrel against the 1 below); a zero first column has no
+    // pivot. Lane 0 stays at a = 4 and holds the planes. Lane 1 takes a = 1e-6 (a slot of
+    // its own), then no pivot, then a = 4: the old sequence's pivot 1 passes against 4, so a
+    // lane that kept it would solve on row 1, and one that starts afresh takes row 0. Lane 2
+    // takes a = 4 (the planes), no pivot, a = 4. Then lane 1 needs a slot again: the one it had.
+    const gpa = testing.allocator;
+    const r = [_]u32{ 0, 1, 0, 1, 2, 1, 2 };
+    const c = [_]u32{ 0, 0, 1, 1, 1, 2, 2 };
+    var rows: [7]UnknownId = undefined;
+    var columns: [7]UnknownId = undefined;
+    for (&rows, &columns, r, c) |*row, *column, at_row, at_column| {
+        row.* = .from(at_row);
+        column.* = .from(at_column);
+    }
+    var assembled = try core.pattern.build(gpa, 3, &rows, &columns);
+    defer assembled.deinit(gpa);
+    var ordered: Symbolic = try .init(gpa, assembled.pattern, .natural);
+    defer ordered.deinit(gpa);
+    var pool: exec.Pool = try .init(gpa, testing.io, 1);
+    defer pool.deinit(gpa);
+    const lanes = 3;
+    const none = 0.0;
+    const history = [_][lanes]f64{ .{ 4, 1e-6, 4 }, .{ 4, none, none }, .{ 4, 4, 4 }, .{ 4, 1e-6, 4 } };
+    var batch: Numeric = try .init(gpa, lanes);
+    defer batch.deinit(gpa);
+    var alone: [lanes]Numeric = undefined;
+    for (&alone) |*one| one.* = try .init(gpa, 1);
+    defer for (&alone) |*one| one.deinit(gpa);
+    for (history) |heads| {
+        var values: [7 * lanes]f64 = undefined;
+        var x: [3 * lanes]f64 = undefined;
+        for (heads, 0..) |a, lane| {
+            const below: f64 = if (a == none) 0 else 1;
+            for ([_]f64{ a, below, 1, 1, 1, 1, 2 }, 0..) |value, slot| values[laneIndex(slot, lane, lanes)] = value;
+            for ([_]f64{ a + 2, below + 5, 8 }, 0..) |value, row| x[laneIndex(row, lane, lanes)] = value;
+        }
+        const sides = x;
+        _ = try factor(&ordered, &batch, &values, .of(.{}), gpa, &pool, .w2);
+        solve(&batch, &x, &pool, .w2);
+        try testing.expect(batch.own.items.len <= 1);
+        for (&alone, heads, 0..) |*one, a, lane| {
+            var own: [7]f64 = undefined;
+            for (&own, 0..) |*value, slot| value.* = values[laneIndex(slot, lane, lanes)];
+            var y: [3]f64 = undefined;
+            for (&y, 0..) |*value, row| value.* = sides[laneIndex(row, lane, lanes)];
+            _ = try factor(&ordered, one, &own, .of(.{}), gpa, &pool, .w1);
+            solve(one, &y, &pool, .w1);
+            try testing.expectEqual(a == none, one.singular[0]);
+            try testing.expectEqual(a == none, batch.singular[lane]);
+            try expectSameBits(&.{ one.condition[0], one.growth[0] }, &.{ batch.condition[lane], batch.growth[lane] });
+            if (a == none) continue;
+            for (y, [_]f64{ 1, 2, 3 }, 0..) |got, want, row| {
+                try testing.expectApproxEqAbs(want, got, 1e-9);
+                try expectSameBits(&.{got}, &.{x[laneIndex(row, lane, lanes)]});
+            }
+            const got = try laneFactor(gpa, &batch, lane);
+            defer for (got) |plane| gpa.free(plane);
+            const expected = try laneFactor(gpa, one, 0);
+            defer for (expected) |plane| gpa.free(plane);
+            for (expected, got) |e, g| try expectSameBits(e, g);
+        }
+    }
+}
+
+test "lanes through random histories of regular, re-pivoting and singular matrices each equal their run alone" {
+    // Oracle: each lane's matrices factored in turn as a batch of one lane at width 1,
+    // compared after every factor: the singular flag, both estimates, the solution, the count
+    // of fallbacks, bit for bit, real and complex. Every round draws each lane one of: values
+    // near the first ones, a node row scaled by 1e-7 (its frozen pivot fails), a column of
+    // zeros, a NaN. No lane may hold more than one slot of its own.
+    const gpa = testing.allocator;
+    var prng: std.Random.DefaultPrng = .init(0x51a9);
+    const random = prng.random();
+    var single: exec.Pool = try .init(gpa, testing.io, 1);
+    defer single.deinit(gpa);
+    var several: exec.Pool = try .init(gpa, testing.io, 3);
+    defer several.deinit(gpa);
+    const lane_count = 7;
+    inline for (.{ Numeric, ComplexNumeric }) |Batch| for (std.enums.values(exec.Width)) |width| for (0..6) |_| {
+        const kind = comptime element.kindOf(Batch.Plane);
+        const One = element.Of(Lanes(f64, 1), Batch.Plane);
+        var system: System = try .init(gpa, random, 14, 3);
+        defer system.deinit(gpa);
+        const pattern = system.assembly.pattern;
+        const n = system.n;
+        const slots = pattern.slotCount();
+        var ordered: Symbolic = try .init(gpa, pattern, .minimum_degree);
+        defer ordered.deinit(gpa);
+        const values = try element.allocate(gpa, kind, slots * lane_count);
+        defer element.free(gpa, values);
+        const x = try element.allocate(gpa, kind, n * lane_count);
+        defer element.free(gpa, x);
+        const own = try element.allocate(gpa, kind, slots);
+        defer element.free(gpa, own);
+        const ys = try element.allocate(gpa, kind, n * lane_count);
+        defer element.free(gpa, ys);
+        var batch: Batch = try .init(gpa, lane_count);
+        defer batch.deinit(gpa);
+        var alone: [lane_count]Batch = undefined;
+        for (&alone) |*one| one.* = try .init(gpa, 1);
+        defer for (&alone) |*one| one.deinit(gpa);
+        for (0..10) |_| {
+            var singular: [lane_count]bool = @splat(false);
+            for (0..lane_count) |lane| {
+                const fate = random.uintLessThan(u32, 8);
+                const chosen = random.uintLessThan(usize, 14);
+                singular[lane] = fate <= 1;
+                for (0..n) |column| for (pattern.column_starts[column]..pattern.column_starts[column + 1]) |slot| {
+                    const row = pattern.row_of[slot].index();
+                    const scale: f64 = if (fate == 0 and column == chosen) 0 else if (fate == 1 and column == chosen) std.math.nan(f64) else if (fate <= 4 and fate >= 2 and row == chosen) 1e-7 else 1;
+                    const re = system.dense[row * n + column] * (0.9 + 0.2 * random.float(f64)) * scale;
+                    One.store(values, laneIndex(slot, lane, lane_count), if (kind == .real) re else .{ .re = re, .im = 0.1 * re });
+                };
+            }
+            for (0..n * lane_count) |at| {
+                const re = random.float(f64) - 0.5;
+                One.store(x, at, if (kind == .real) re else .{ .re = re, .im = -re });
+            }
+            for (&alone, 0..) |*one, lane| {
+                for (0..slots) |slot| One.store(own, slot, One.load(values, laneIndex(slot, lane, lane_count)));
+                const y = element.range(ys, lane * n, (lane + 1) * n);
+                for (0..n) |row| One.store(y, row, One.load(x, laneIndex(row, lane, lane_count)));
+                _ = try factor(&ordered, one, if (kind == .real) own else .{ .re = own.re, .im = own.im }, .of(.{}), gpa, &single, .w1);
+                solve(one, y, &single, .w1);
+            }
+            _ = try factor(&ordered, &batch, if (kind == .real) values else .{ .re = values.re, .im = values.im }, .of(.{}), gpa, &several, width);
+            solve(&batch, x, &several, width);
+            try testing.expect(batch.own.items.len <= lane_count);
+            var fallbacks: u64 = 0;
+            for (&alone, singular, 0..) |*one, without, lane| {
+                fallbacks += one.fallback_count;
+                try testing.expect(one.own.items.len <= 1);
+                if (without) try testing.expect(one.singular[0]);
+                try testing.expectEqual(one.singular[0], batch.singular[lane]);
+                try expectSameBits(&.{ one.condition[0], one.growth[0] }, &.{ batch.condition[lane], batch.growth[lane] });
+                if (one.singular[0]) continue;
+                for (0..n) |row| {
+                    const want = One.load(ys, lane * n + row);
+                    const got = One.load(x, laneIndex(row, lane, lane_count));
+                    if (kind == .real) try expectSameBits(&.{want}, &.{got}) else try expectSameBits(&.{ want.re, want.im }, &.{ got.re, got.im });
+                }
+            }
+            try testing.expectEqual(fallbacks, batch.fallback_count);
+        }
+    };
+}
