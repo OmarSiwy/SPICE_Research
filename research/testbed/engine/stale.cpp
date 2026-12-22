@@ -24,6 +24,7 @@ StaleOptions StaleOptions::from(const Run& run, StaleOptions o) {
     o.incomplete = run.option("incomplete", o.incomplete);
     o.whole = run.option("whole", o.whole);
     o.whole_ratio = run.option("whole_ratio", o.whole_ratio);
+    o.renew = run.option("renew", o.renew);
     o.inverted = run.option("inverted", o.inverted);
     o.cut = run.option("cut", o.cut);
     o.bits = run.option("bits", o.bits);
@@ -213,11 +214,11 @@ int StaleSolver::choose(const Lane* lane) const {
     return best >= 0 && options.same_a > 0 && least > std::log(options.same_a) ? -1 : best;
 }
 
-int StaleSolver::choose_whole(const Lane* lane, const Vec& values, Counts& count) {
+int StaleSolver::choose_whole(const Lane* lane, const Vec& values, Counts& count, bool now) {
     if (options.whole < 0 || !lane) return -1;
     State& s = *state;
     const double a = lane->formula.a;
-    if (options.whole > 0) {
+    if (options.whole > 0 && !now) {
         const Vec* near = nullptr;
         for (auto& [of, v] : s.free) if (std::fabs(std::log(a / of)) < std::log(1.1)) near = &v;
         if (!near) { s.free.emplace_back(a, Vec()); held_values(lane, values, s.free.back().second); near = &s.free.back().second; }
@@ -232,7 +233,7 @@ int StaleSolver::choose_whole(const Lane* lane, const Vec& values, Counts& count
     for (size_t k = 0; k < s.wholes.size(); k++) if (std::fabs(std::log2(a / s.wholes[k].a)) <= .5) place = k;
     if (place < 0) { place = s.wholes.size(); s.wholes.emplace_back(); s.wholes[place].tired = true; }
     Whole& w = s.wholes[place];
-    if (w.tired) {
+    if (w.tired || now) {
         const double from = cpu();
         if (!w.factor.factor(rows, values.data(), order, options.incomplete)) {
             count.notes["whole_refused"]++;         // a pivot left the diagonal: the exact fallback is for that
@@ -391,8 +392,10 @@ void StaleSolver::solve(const Vec& values, const Vec& chosen, Vec& y, Counts& co
         join(std::move(again));
     }
     const size_t old = space.size();
-    int used = 0, before = 0;       // directions on the factor in use, and on one given up
-    bool fresh = false;
+    int used = 0, before = 0;       // directions on the factor in use, and on those given up
+    bool fresh = false, renewed = false;
+    long given = 0;                 // entries the given-up ones read
+    auto entries_of = [&](int whole) { return (long)(whole >= 0 ? (long)state->wholes[whole].factor.entries() : options.inverted > 0 ? 2 * (long)s.sparse.inverse_value.size() : options.incomplete > 0 ? 2 * (long)s.sparse.value.size() : plan.stored); };   // a symmetric factor's entries are read twice
     if (options.recycle) {
         if (old) size = std::sqrt(dot(r, r));
         while (size > goal) {
@@ -400,7 +403,8 @@ void StaleSolver::solve(const Vec& values, const Vec& chosen, Vec& y, Counts& co
                 if (fresh) refuse("no convergence on the matrix's own factor");
                 fall_back(lane, values, count, place);
                 fresh = true;
-                before = used;
+                before += used;
+                given += used * entries_of(whole);
                 used = 0;
                 space.clear();
             }
@@ -440,16 +444,32 @@ void StaleSolver::solve(const Vec& values, const Vec& chosen, Vec& y, Counts& co
             }
         };
         while (size > goal) {
+            // A solve that has cost as much as a new thinned factor buys one, of this very matrix.
+            if (options.renew > 0 && used == options.renew && !renewed && !fresh) {
+                renewed = true;
+                const int own = choose_whole(lane, values, count, true);
+                if (own >= 0) {
+                    finish(used);
+                    std::fill(part.begin(), part.end(), 0);
+                    std::fill(triangle.begin(), triangle.end(), 0);
+                    count.notes["renewed"]++;
+                    before += used;
+                given += used * entries_of(whole);
+                    whole = own;
+                    used = 0;
+                }
+            }
             if (used == options.most) {
                 if (fresh) refuse("no convergence on the matrix's own factor");
                 finish(used);
                 std::fill(part.begin(), part.end(), 0);
                 std::fill(triangle.begin(), triangle.end(), 0);
                 fall_back(lane, values, count, place);
+                before += used;
+                given += used * entries_of(whole);
                 if (whole >= 0) state->wholes[whole].tired = true;
                 whole = -1;
                 fresh = true;
-                before = used;
                 used = 0;
             }
             Vec &zk = z[used], &ck = c[used];
@@ -464,7 +484,7 @@ void StaleSolver::solve(const Vec& values, const Vec& chosen, Vec& y, Counts& co
                 if (options.relative) {
                     // The update so far, x = Z y with y from the triangle, read at the nodes in units of Newton's test.
                     static Vec so_far, y;
-                    so_far.assign(n, 0);
+                    so_far = x;           // what a factor given up has found counts too
                     y = part;
                     for (int i = used - 1; i >= 0; i--) {
                         for (int j = i + 1; j < used; j++) y[i] -= triangle[(size_t)i * options.most + j] * y[j];
@@ -518,7 +538,7 @@ void StaleSolver::solve(const Vec& values, const Vec& chosen, Vec& y, Counts& co
     left_of = lane && whole < 0 ? lane->id : -1;       // a thinned whole matrix is not on the shelf: what it left is not known
     left_place = place;
     count.solves += used + before;
-    count.solve_entries += (used + before) * (whole >= 0 ? (long)state->wholes[whole].factor.entries() : options.inverted > 0 ? 2 * (long)s.sparse.inverse_value.size() : options.incomplete > 0 ? 2 * (long)s.sparse.value.size() : plan.stored);   // a symmetric factor's entries are read twice
+    count.solve_entries += given + used * entries_of(whole);
     count.notes["directions"] += used + before;
     count.notes["solutions"]++;
     count.notes["most_directions"] = std::max(count.notes["most_directions"], (double)(used + before));
