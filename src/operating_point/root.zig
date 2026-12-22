@@ -171,8 +171,8 @@ pub fn Batch(comptime T: type) type {
         holds: homotopy.Holds,
         /// What P4's pass did, when the context names it.
         census: Census = .{},
-        /// Whether some lane's point sets an instance field.
-        own_fields: bool = false,
+        /// Per lane, whether its point sets an instance field.
+        own_fields: []bool,
         /// Lanes that left B4's shared factor, when the context names it.
         left_shared: u32 = 0,
 
@@ -203,6 +203,9 @@ pub fn Batch(comptime T: type) type {
             const system = context.system;
             var targets: homotopy.Targets = try .init(gpa, system.conductance.pattern, system.voltage, system.source_rows);
             errdefer targets.deinit(gpa);
+            const own_fields = try gpa.alloc(bool, lane_count);
+            errdefer gpa.free(own_fields);
+            @memset(own_fields, false);
             const holds: homotopy.Holds = try .init(gpa, 0);
             assert(context.layout.entry_count == n + 1);
             return .{
@@ -217,6 +220,7 @@ pub fn Batch(comptime T: type) type {
                 .ladder = ladder,
                 .targets = targets,
                 .holds = holds,
+                .own_fields = own_fields,
             };
         }
 
@@ -229,6 +233,7 @@ pub fn Batch(comptime T: type) type {
             batch.numeric.deinit(gpa);
             batch.planes.deinit(gpa);
             batch.stage.deinit(gpa);
+            gpa.free(batch.own_fields);
             gpa.free(batch.volts);
             gpa.free(batch.x);
             gpa.free(batch.step);
@@ -256,7 +261,7 @@ pub fn Batch(comptime T: type) type {
             for (points, 0..) |row, lane| {
                 if (row.source != .none) assert(row.source.index() < sources.len);
                 if (row.field) |field| {
-                    batch.own_fields = true;
+                    batch.own_fields[lane] = true;
                     const offsets = context.layout.offsets[field.batch.index()];
                     assert(field.instance < offsets.instance_count);
                     batch.stage.setField(field.batch, offsets, field.field, laneIndex(field.instance, lane, count), field.value);
@@ -361,7 +366,10 @@ pub fn Batch(comptime T: type) type {
             assert(next.nodesets.len == 0);
             assert(last.len == batch.x.len);
             const ladder = &batch.ladder;
-            if (next.field) |field| batch.stage.setField(field.batch, context.layout.offsets[field.batch.index()], field.field, field.instance, field.value);
+            if (next.field) |field| {
+                batch.own_fields[0] = true;
+                batch.stage.setField(field.batch, context.layout.offsets[field.batch.index()], field.field, field.instance, field.value);
+            }
             for (batch.volts, context.circuit.voltage_sources.volts, 0..) |*set, volts, source| {
                 set.* = if (next.source != .none and next.source.index() == source) next.volts else volts;
             }
@@ -438,16 +446,27 @@ pub fn Batch(comptime T: type) type {
             return true;
         }
 
-        /// What P4's pass knows of the circuit at the batch's own source
-        /// values (`waves.Graph`), built through the batch's stage and
-        /// planes, its iterate untouched: for a sweep, whose segments share
-        /// one through `Context.graph`. Null where P4 has nothing to offer.
+        /// What P4's pass knows of the circuit as built (`waves.Graph`), not
+        /// of the batch's points: through the batch's own stage and planes,
+        /// its iterate untouched, when it is one lane with no field of its
+        /// own, else through a batch made for it. A sweep's segments share one
+        /// through `Context.graph`. Null where P4 has nothing to offer.
         /// Caller owns the result and must `deinit` it with `gpa`.
         pub fn waveGraph(batch: *Self, gpa: Allocator, context: Context(T)) Allocator.Error!?Graph {
-            return Graph.init(T, gpa, batch.passOf(context));
+            if (batch.isPlain()) return Graph.init(T, gpa, batch.passOf(context));
+            var built: Self = try .init(gpa, context, 1);
+            defer built.deinit(gpa);
+            try built.prepare(gpa, context, &.{.{}});
+            built.stampStepSize(context);
+            return Graph.init(T, gpa, built.passOf(context));
         }
 
         // ---- private ----
+
+        /// Whether the batch is one lane with no instance field of its own.
+        fn isPlain(batch: Self) bool {
+            return batch.lane_count == 1 and !batch.own_fields[0];
+        }
 
         /// The batch as P4's pass reads and writes it.
         fn passOf(batch: *Self, context: Context(T)) waves.Pass(T) {
@@ -472,9 +491,9 @@ pub fn Batch(comptime T: type) type {
         /// answer; or, where P4 has nothing to offer, leaves it at zero.
         fn startWaves(batch: *Self, gpa: Allocator, context: Context(T)) Allocator.Error!void {
             // The pass sums every device on a row but evaluates only those that carry a
-            // current there. The rest read zero where the graph's probes staged them; on
-            // a shared graph this stage was never probed.
-            if (context.graph != null) @memset(batch.stage.cells, 0);
+            // current there. The rest read zero where the graph's probes staged them; a
+            // graph made elsewhere never probed this stage.
+            if (context.graph != null or !batch.isPlain()) @memset(batch.stage.cells, 0);
             var own: ?Graph = if (context.graph == null) try batch.waveGraph(gpa, context) else null;
             defer if (own) |*built| built.deinit(gpa);
             if (context.graph orelse if (own) |*built| built else null) |graph| {

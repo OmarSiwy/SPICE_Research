@@ -9,14 +9,18 @@
 //! `wave_init` clamps it.
 //! A memo of solved components spares most of them their evaluations: of
 //! two components of one class, a later one whose boundary lies within
-//! Newton's floors (`vntol`, `abstol`) of an earlier one's in every lane
+//! Newton's floors (`vntol`, `abstol`) of an earlier one's
 //! copies its solution, and any other starts from the solution of the one
 //! whose boundary is nearest. An earlier component's boundary and solution
 //! are read where they stand, in the iterate. The memo only starts Newton:
 //! it copies nothing Newton does not test.
 //! A component larger than `block_max` unknowns, or one of currents alone
 //! that nothing reads (a rail's branch current), keeps its start values:
-//! ordinary Newton solves it. The pass decides nothing Newton accepts; its
+//! ordinary Newton solves it. Every lane is solved as if alone: its waves
+//! end by its own steps, its memo holds its own components, and the
+//! devices' limiting starts afresh each wave, so that an evaluation another
+//! lane still needs leaves no trace in one that has settled (DECISIONS ST11).
+//! The pass decides nothing Newton accepts; its
 //! evaluations count in the `evaluate` region like Newton's own, each wave
 //! iteration's residuals, Jacobians and dense solves in `solve` (items:
 //! components times lanes).
@@ -44,6 +48,7 @@ const solver = @import("solver");
 const device = @import("device");
 const assembly = @import("assembly");
 const describing = @import("wave_graph.zig");
+const Waves = solver.nonlinear.wave_order.Waves;
 const laneIndex = core.lanes.laneIndex;
 const rowWithin = solver.nonlinear.newton.rowWithin;
 const block_max = describing.block_max;
@@ -63,10 +68,10 @@ pub const Census = struct {
     largest: u32 = 0,
     /// Nodes held at their nearest source through a resistive net.
     torn: u32 = 0,
-    /// Components that copied an earlier one's solution, with no evaluation.
+    /// Components, lane by lane, that copied an earlier one's solution.
     copied: u32 = 0,
     /// Components left to ordinary Newton: larger than `block_max`, sinks
-    /// of currents alone, or still moving after `iterations_max`.
+    /// of currents alone, or still moving in some lane after `iterations_max`.
     left: u32 = 0,
 };
 
@@ -92,48 +97,58 @@ const Scratch = struct {
     local: []u32,
     /// Per instance (`graph.first_instance[batch] + instance`), the last wave that listed it.
     listed: []u32,
-    /// Per class, its remembered blocks: the last one, how many, and per block the one before it.
+    /// Per class and lane, the lane's remembered blocks: the last one, how
+    /// many, and per block and lane the one before it.
     last_of: []u32,
     count_of: []u32,
     earlier: []u32,
-    /// Per block, the block whose solution it copies, or `none`.
+    /// Per block and lane, the block whose solution the lane copies, or `none`.
     copies: []u32,
-    /// One wave's blocks to solve.
+    /// One wave's blocks some lane solves.
     leaders: []u32,
+    /// Per lane, whether it still steps in this wave, then whether some
+    /// block of it moved in this iteration.
+    running: []bool,
+    moved: []bool,
     /// One wave's instances, then its ranges.
     keys: []u64,
     ranges: []Range,
     /// One block's Jacobian, then its residual.
     dense: [block_max * block_max + block_max]f64,
 
-    fn init(gpa: Allocator, graph: *const Graph) Allocator.Error!Scratch {
+    fn init(gpa: Allocator, graph: *const Graph, lanes: usize) Allocator.Error!Scratch {
         const blocks = graph.solved.len;
         const instances = graph.first_instance[graph.first_instance.len - 1];
-        const memory = try gpa.alloc(u32, graph.waves.unknowns.len + instances + 2 * @as(usize, graph.class_count) + 3 * blocks);
+        const memory = try gpa.alloc(u32, graph.waves.unknowns.len + instances + 2 * graph.class_count * lanes + (2 * lanes + 1) * blocks);
         errdefer gpa.free(memory);
         @memset(memory, none);
         const keys = try gpa.alloc(u64, instances);
         errdefer gpa.free(keys);
         const ranges = try gpa.alloc(Range, instances);
+        errdefer gpa.free(ranges);
+        const flags = try gpa.alloc(bool, 2 * lanes);
         var rest = memory;
         var scratch: Scratch = undefined;
         scratch.memory = memory;
         scratch.local = take(&rest, graph.waves.unknowns.len);
         scratch.listed = take(&rest, instances);
-        scratch.last_of = take(&rest, graph.class_count);
-        scratch.count_of = take(&rest, graph.class_count);
+        scratch.last_of = take(&rest, graph.class_count * lanes);
+        scratch.count_of = take(&rest, graph.class_count * lanes);
         @memset(scratch.count_of, 0);
-        scratch.earlier = take(&rest, blocks);
-        scratch.copies = take(&rest, blocks);
+        scratch.earlier = take(&rest, blocks * lanes);
+        scratch.copies = take(&rest, blocks * lanes);
         scratch.leaders = take(&rest, blocks);
         scratch.keys = keys;
         scratch.ranges = ranges;
+        scratch.running = flags[0..lanes];
+        scratch.moved = flags[lanes..];
         assert(rest.len == 0);
         return scratch;
     }
 
     fn deinit(scratch: *Scratch, gpa: Allocator) void {
         gpa.free(scratch.memory);
+        gpa.free(scratch.running.ptr[0 .. 2 * scratch.running.len]);
         gpa.free(scratch.keys);
         gpa.free(scratch.ranges);
         scratch.* = undefined;
@@ -170,16 +185,6 @@ const Scratch = struct {
     }
 };
 
-/// Where one component stands after a step.
-const Step = enum {
-    /// Some lane's step was outside ngspice's bound, or clamped.
-    moving,
-    /// Every lane's step was within it.
-    settled,
-    /// Some lane's Jacobian had a zero pivot: no step there, left to Newton.
-    singular,
-};
-
 /// Writes into `pass.x` the point ordinary Newton starts from, wave by wave
 /// from the point it holds. The devices' previous points are left where the
 /// pass last evaluated them: the caller seeds them. Allocates its scratch
@@ -193,8 +198,7 @@ pub fn start(comptime T: type, gpa: Allocator, graph: *const Graph, pass: Pass(T
     assert(waves.unknowns.len == n);
     assert(pass.x.len == (n + 1) * lanes);
     graph.supplies.write(pass.circuit, pass.volts, lanes, pass.x);
-    assembly.seedLimits(pass.circuit, pass.layout, pass.stage, pass.x, pass.pool);
-    var scratch: Scratch = try .init(gpa, graph);
+    var scratch: Scratch = try .init(gpa, graph, lanes);
     defer scratch.deinit(gpa);
     const site = pass.site;
     var census: Census = .{ .waves = waves.waveCount(), .largest = waves.largest, .torn = graph.torn, .left = graph.left };
@@ -203,95 +207,109 @@ pub fn start(comptime T: type, gpa: Allocator, graph: *const Graph, pass: Pass(T
         const recalled = probe.begin(site.io);
         const leaders = recall(T, graph, pass, &scratch, blocks);
         const ranges = scratch.instancesOf(graph, leaders, @intCast(wave));
+        for (ranges) |range| assembly.seedInstances(pass.circuit, pass.layout, pass.stage, pass.x, range.batch, range.first, range.end, pass.pool);
         probe.end(recalled, site.io, site.ledger, site.worker, site.query, .solve, 0);
-        var moving = leaders.len;
+        var moving: usize = 0;
         var iteration: u32 = 0;
-        while (moving > 0 and iteration < iterations_max) : (iteration += 1) {
+        while (std.mem.findScalar(bool, scratch.running, true) != null and iteration < iterations_max) : (iteration += 1) {
             for (ranges) |range| assembly.linearizeInstances(pass.circuit, pass.layout, pass.stage, pass.x, range.batch, range.first, range.end, pass.pool, pass.width, site);
             const stepped = probe.begin(site.io);
             moving = 0;
-            for (leaders) |block| {
-                moving += @intFromBool(newtonStep(T, pass, graph, &scratch, waves.unknownsOf(block), waves.rowsOf(block)) == .moving);
-            }
+            @memset(scratch.moved, false);
+            for (leaders) |block| moving += @intFromBool(newtonStep(T, pass, graph, &scratch, block));
+            @memcpy(scratch.running, scratch.moved);
             probe.end(stepped, site.io, site.ledger, site.worker, site.query, .solve, @as(u64, leaders.len) * lanes);
         }
         census.left += @intCast(moving);
         // The wave's copies, now that what they copy is solved.
-        for (blocks[0]..blocks[1]) |block| {
-            const from = scratch.copies[block];
+        for (blocks[0]..blocks[1]) |block| for (scratch.copies[block * lanes ..][0..lanes], 0..) |from, lane| {
             if (from == none) continue;
-            for (waves.unknownsOf(@intCast(block)), waves.unknownsOf(from)) |to, source| {
-                @memcpy(pass.x[to * lanes ..][0..lanes], pass.x[source * lanes ..][0..lanes]);
-            }
+            copySolution(waves, pass.x, lanes, lane, @intCast(block), from);
             census.copied += 1;
-        }
+        };
     }
-    assert(census.left + census.copied <= graph.solved.len);
+    assert(census.left <= graph.solved.len);
     return census;
 }
 
 // ---- private ----
 
-/// The blocks of one wave (`blocks[0] .. blocks[1]`) that must be solved,
-/// each of the others set to copy a remembered block of its class
-/// (`scratch.copies`). A block to solve starts from the solution of the
-/// nearest remembered block of an earlier wave, and is remembered itself.
+/// The blocks of one wave (`blocks[0] .. blocks[1]`) some lane must solve,
+/// each other lane of theirs set to copy a block it remembers of the same
+/// class (`scratch.copies`); and in `scratch.running` the lanes that solve
+/// one. A lane's block to solve starts from the solution of the nearest
+/// block it remembers of an earlier wave, and is remembered itself.
 fn recall(comptime T: type, graph: *const Graph, pass: Pass(T), scratch: *Scratch, blocks: [2]u32) []const u32 {
     const lanes = pass.stage.lane_count;
     var count: usize = 0;
+    @memset(scratch.running, false);
     for (blocks[0]..blocks[1]) |index| {
         if (!graph.solved[index]) continue;
         const block: u32 = @intCast(index);
-        const class = graph.classes[block];
-        var nearest: u32 = none;
-        var least = std.math.inf(f64);
-        var other = if (pass.own_fields) none else scratch.last_of[class];
-        while (other != none) : (other = scratch.earlier[other]) {
-            // Distances in floors: at most 1 is as near as Newton can tell.
-            const distance = boundaryDistance(T, graph, pass, block, other);
-            if (distance <= 1) break;
-            // A block of this wave is not solved yet: near is no use of it.
-            if (distance >= least or other >= blocks[0]) continue;
-            least = distance;
-            nearest = other;
+        var solving = false;
+        for (0..lanes) |lane| {
+            const class = laneIndex(graph.classes[block], lane, lanes);
+            var nearest: u32 = none;
+            var least = std.math.inf(f64);
+            var other = if (pass.own_fields[lane]) none else scratch.last_of[class];
+            while (other != none) : (other = scratch.earlier[laneIndex(other, lane, lanes)]) {
+                // Distances in floors: at most 1 is as near as Newton can tell.
+                const distance = boundaryDistance(T, graph, pass, lane, block, other);
+                if (distance <= 1) break;
+                // A block of this wave is not solved yet: near is no use of it.
+                if (distance >= least or other >= blocks[0]) continue;
+                least = distance;
+                nearest = other;
+            }
+            if (other != none) {
+                scratch.copies[laneIndex(block, lane, lanes)] = other;
+                continue;
+            }
+            solving = true;
+            scratch.running[lane] = true;
+            if (nearest != none) copySolution(graph.waves, pass.x, lanes, lane, block, nearest);
+            if (scratch.count_of[class] < remembered_max) {
+                scratch.earlier[laneIndex(block, lane, lanes)] = scratch.last_of[class];
+                scratch.last_of[class] = block;
+                scratch.count_of[class] += 1;
+            }
         }
-        if (other != none) {
-            scratch.copies[block] = other;
-            continue;
-        }
-        if (nearest != none) for (graph.waves.unknownsOf(block), graph.waves.unknownsOf(nearest)) |to, source| {
-            @memcpy(pass.x[to * lanes ..][0..lanes], pass.x[source * lanes ..][0..lanes]);
-        };
-        if (scratch.count_of[class] < remembered_max) {
-            scratch.earlier[block] = scratch.last_of[class];
-            scratch.last_of[class] = block;
-            scratch.count_of[class] += 1;
-        }
+        if (!solving) continue;
         scratch.leaders[count] = block;
         count += 1;
     }
     return scratch.leaders[0..count];
 }
 
+/// Copies lane `lane`'s solution of block `from` into block `to`, of the same class.
+fn copySolution(waves: Waves, x: []f64, lanes: usize, lane: usize, to: u32, from: u32) void {
+    for (waves.unknownsOf(to), waves.unknownsOf(from)) |target, source| x[laneIndex(target, lane, lanes)] = x[laneIndex(source, lane, lanes)];
+}
+
 /// How far apart the boundaries of `a` and `b`, two blocks of one class,
-/// stand: the largest difference of any entry in any lane, over Newton's
+/// stand in lane `lane`: the largest difference of any entry over Newton's
 /// floor of its kind.
-fn boundaryDistance(comptime T: type, graph: *const Graph, pass: Pass(T), a: u32, b: u32) f64 {
+fn boundaryDistance(comptime T: type, graph: *const Graph, pass: Pass(T), lane: usize, a: u32, b: u32) f64 {
     const lanes = pass.stage.lane_count;
     const n = pass.system.unknown_count;
     var widest: f64 = 0;
     for (graph.boundaryOf(a), graph.boundaryOf(b)) |of_a, of_b| {
         assert(of_a < n and of_b < n);
         const floor = if (pass.system.voltage[of_a]) pass.accuracy.vntol else pass.accuracy.abstol;
-        for (pass.x[of_a * lanes ..][0..lanes], pass.x[of_b * lanes ..][0..lanes]) |x_a, x_b| widest = @max(widest, @abs(x_a - x_b) / floor);
+        widest = @max(widest, @abs(pass.x[laneIndex(of_a, lane, lanes)] - pass.x[laneIndex(of_b, lane, lanes)]) / floor);
     }
     return widest;
 }
 
-/// One Newton step of one component in every lane, from the staged cells
-/// of its instances: its rows' residual and Jacobian, a dense solve, the
-/// node steps clamped.
-fn newtonStep(comptime T: type, pass: Pass(T), graph: *const Graph, scratch: *Scratch, unknowns: []const u32, rows: []const u32) Step {
+/// One Newton step of block `block` in every lane that still runs and
+/// solves it, from the staged cells of its instances: its rows' residual
+/// and Jacobian, a dense solve, the node steps clamped. Flags in
+/// `scratch.moved` the lanes whose step was outside ngspice's bound, or
+/// clamped, and returns whether there is one. A lane whose Jacobian has a
+/// zero pivot takes no step and is left to Newton.
+fn newtonStep(comptime T: type, pass: Pass(T), graph: *const Graph, scratch: *Scratch, block: u32) bool {
+    const unknowns = graph.waves.unknownsOf(block);
+    const rows = graph.waves.rowsOf(block);
     const s = unknowns.len;
     const lanes = pass.stage.lane_count;
     assert(s == rows.len);
@@ -303,9 +321,9 @@ fn newtonStep(comptime T: type, pass: Pass(T), graph: *const Graph, scratch: *Sc
     const system = pass.system;
     const planes = pass.planes;
     const cells = pass.stage.cells;
-    var converged = true;
-    var singular = false;
+    var moved = false;
     for (0..lanes) |lane| {
+        if (!scratch.running[lane] or scratch.copies[laneIndex(block, lane, lanes)] != none) continue;
         const jacobian = scratch.dense[0 .. s * s];
         // The residual, then the Newton step in its place.
         const step = scratch.dense[s * s ..][0..s];
@@ -325,10 +343,8 @@ fn newtonStep(comptime T: type, pass: Pass(T), graph: *const Graph, scratch: *Sc
             }
             step[i] = sum + pulledSum(system.currents.iteration, row, cells, lane, lanes);
         }
-        solver.linear.dense_lu.solveDense(s, jacobian, step) catch {
-            singular = true;
-            continue;
-        };
+        solver.linear.dense_lu.solveDense(s, jacobian, step) catch continue;
+        var settled = true;
         for (unknowns, step) |unknown, change| {
             const at = laneIndex(unknown, lane, lanes);
             const voltage = system.voltage[unknown];
@@ -336,12 +352,13 @@ fn newtonStep(comptime T: type, pass: Pass(T), graph: *const Graph, scratch: *Sc
             const old = pass.x[at];
             const new = old + bounded;
             const floor = if (voltage) pass.accuracy.vntol else pass.accuracy.abstol;
-            converged = converged and bounded == -change and rowWithin(core.lanes.Lanes(f64, 1), old, new, floor, pass.accuracy.reltol);
+            settled = settled and bounded == -change and rowWithin(core.lanes.Lanes(f64, 1), old, new, floor, pass.accuracy.reltol);
             pass.x[at] = new;
         }
+        scratch.moved[lane] = scratch.moved[lane] or !settled;
+        moved = moved or !settled;
     }
-    if (singular) return .singular;
-    return if (converged) .settled else .moving;
+    return moved;
 }
 
 /// The signed sum of segment `segment` of `map`'s terms at lane `lane`, in term order.

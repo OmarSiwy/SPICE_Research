@@ -3202,6 +3202,24 @@ point; a DC pattern declared by the model removes them. (5) The memo's
 hash follows the numbering, so a shuffled mesh copies less. (6) A divider
 that is not even is held at its nearer end, up to half its span off.
 
+**ST11. A lane's start depends on that lane alone.**
+`solver` found that an operating point solved as a lane of a batch differed in its last
+bits from the same point alone under P4 (530 to 1,091 values of
+`tran_post_200`'s circuit at four supplies), and not under the ladder. The
+pass was decided per batch in four places: (1) a component stepped in every
+lane until the slowest settled; (2) the extra evaluations moved the
+devices' previous limiting point, which the next wave reads; (3) the graph
+was probed at the lanes' own sources and fields, over their largest
+supply, and a node was released from its net by the worst lane; (4) a
+component was copied from the memo only when every lane was near enough.
+Now each lane's wave ends by its own steps, limiting starts afresh at every
+wave, the graph is the circuit's as built, from one lane, and the memo is
+kept per lane. A batch of L lanes also probes once and not L times.
+`tests/wave_lanes.zig` holds it bitwise on a chain, a chain with RC wires, a
+grid on resistive meshes and a lane with a field of its own, at every width
+and at 1 and 3 workers. Alternative: solving a batch's lanes one after another, which
+gives up the vector evaluation of a wave.
+
 ## The hot-path gate (round 5, plan step 0)
 
 **HG1. The gate counts and reads the disassembly; it never times.**
