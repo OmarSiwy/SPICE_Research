@@ -176,25 +176,31 @@ OWN = {"line_200": lambda: line(200), "line_2k": lambda: line(2000), "net_400": 
        "latch_trip": latch_trip, "quiet_200": quiet_node, "floating": floating, "edge_1ps": lambda: edges(1e-12),
        "edge_1fs": lambda: edges(1e-15), "mesh_stiff": stiff_mesh}
 
-def keep_baselines():
-    """A baseline (no idea) is kept on disk under a hash of the engine, the prices and the case, so that it runs once."""
+def baseline_path(kind, case, options):
+    """Where the result of a run without ideas is kept: under a hash of the engine, the prices, the case and its tolerances."""
     import glob
     import hashlib
     import testbed
     folder = os.path.join(cases.DATA, "baselines")
     os.makedirs(folder, exist_ok=True)
-    engine = hashlib.sha256()
-    for path in sorted(glob.glob(os.path.join(testbed.HERE, "engine", "*")) + [os.path.join(testbed.HERE, f) for f in ("prices.json", "price.py")]):
-        engine.update(open(path, "rb").read())
+    text = hashlib.sha256()
+    for path in sorted(glob.glob(os.path.join(testbed.HERE, "engine", "*")) + [os.path.join(testbed.HERE, f) for f in ("prices.json", "price.py", "ideas/ci-grid.cpp")]):
+        text.update(open(path, "rb").read())
+    circuit = cases.digest(os.path.join(cases.DATA, "cases", case + ".txt"))
+    known = {k: str(float(v)) for k, v in options.items() if k in ("scale", "rel", "volt", "current", "charge", "truncation", "longest_step_scale")}
+    name = hashlib.sha256(repr((text.hexdigest(), kind, case, circuit, sorted(known.items()))).encode()).hexdigest()[:24]
+    return os.path.join(folder, name + ".json")
+
+
+def keep_baselines():
+    """A run without ideas happens once; run.py and sweep.py then read it."""
+    import testbed
     fresh = testbed.run
 
     def run(bench, case, ideas=(), prices=None, keep_rounds=False, **options):
         if ideas or keep_rounds or prices is None or bench == "matrix" or {"waveform", "matrices"} & set(options):
             return fresh(bench, case, ideas, prices, keep_rounds, **options)
-        circuit = cases.digest(os.path.join(cases.DATA, "cases", case + ".txt"))
-        known = {k: str(v) for k, v in options.items() if k in ("scale", "rel", "volt", "current", "charge", "truncation", "longest_step_scale")}
-        name = hashlib.sha256(repr((engine.hexdigest(), bench, case, circuit, sorted(known.items()))).encode()).hexdigest()[:24]
-        path = os.path.join(folder, name + ".json")
+        path = baseline_path(bench, case, options)
         if os.path.exists(path):
             return json.load(open(path))
         result = fresh(bench, case, ideas, prices, keep_rounds, **options)
