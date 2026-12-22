@@ -30,7 +30,7 @@ def conductance(v, vc): return -G0 * (1 + 1.5 * (vc - .6)) + 3 * B * v ** 2
 
 # Trigonometric differentiation on N samples of one turn.
 j = np.arange(N)
-D = np.array([[0 if a == b else .5 * (-1) ** (a - b) / np.sin(np.pi * (a - b) / N) for b in j] for a in j])
+D = np.array([[0 if a == b else .5 * (-1.) ** (a - b) / np.sin(np.pi * (a - b) / N) for b in j] for a in j])
 
 
 def periodic(vc, guess):
