@@ -5,14 +5,16 @@ Usage (after `zig build command` and `circuit-core calibrate store=<folder>`):
     python3 -I accept.py run <circuit-core> <store>    # timed: hold the machine alone
     python3 -I accept.py table                         # from logs/runs.json alone
 
-`run` tells every case with an empty log and runs the pick, then times it on one
-thread and on every core, `REPEATS` turns of the two in turn; then it asks again for each case with the
+`run` tells every case with an empty log and runs the pick; then it times every
+case on one thread and on every core, in `REPEATS` passes over the whole
+suite, so a case's turns lie minutes apart and not in one drift of the host; then it asks again for each case with the
 log of all the others. A case's own record would hand it its own counts, so
 two logs are used: without the case (`others`), and without its whole family
 (`strangers`: no other size or shuffle of the same circuit either). The
 time taken is the median of the turns on the picked threads, the same for
-every telling. A case whose turns spread over a fifth is marked: the
-machine was not quiet, and its time is to be taken again.
+every telling. A case whose turns spread over a fifth, least to most, is marked,
+and so is one whose middle half does: the median of the first still stands
+on turns that agree, that of the second does not.
 
 The line, set before any result was seen (`LINE`), judged on `strangers`, the
 hardest telling: the time inside the range in at least 9 of 10 cases, with a
@@ -39,7 +41,7 @@ RECORDS = os.path.join(HERE, "logs", "runs.json")
 PEAKS = {}
 # Runs this close are a tie: neither choice is wrong.
 TIE = 1.05
-REPEATS = 3
+REPEATS = 7
 LINE = {"inside": 0.9, "width_median": 4.0, "width_most": 10.0, "middle": 0.7, "pick": 0.9}
 
 
@@ -96,13 +98,16 @@ def run(binary, store):
             record, failure = simulate(binary, work, dump)
             case = {"family": family(name), "kind": description.analysis[0], "record": record, "failure": failure, "seconds": {"1": [], str(cores): []}, "load": compare.load()}
             out["cases"][name] = case
-            for _ in range(REPEATS):
+            print(name, "told and run" if record else failure, flush=True)
+        for turn in range(REPEATS):
+            for name, case in out["cases"].items():
+                dump = os.path.join(work, f"{name}.txt")
                 for threads, seconds in case["seconds"].items():
                     again, _ = simulate(binary, work, dump, (f"threads={threads}",))
                     if again:
                         seconds.append(field(again, "taken_seconds"))
-            case["peak_bytes"] = PEAKS[dump]
-            print(name, "taken", case["seconds"] if record else failure, flush=True)
+                case["peak_bytes"] = PEAKS[dump]
+            print("pass", turn + 1, compare.load(), flush=True)
         for name, case in out["cases"].items():
             if not case["record"]:
                 continue
@@ -170,7 +175,7 @@ def table():
         print()
     right, both = 0, 0
     print("the pick: threads picked, one thread's time, every core's")
-    noisy = []
+    noisy, unsettled = [], []
     for name, case in cases.items():
         one, every = case["seconds"].values()
         if not one or not every or not case["record"]:
@@ -179,6 +184,8 @@ def table():
         threads = int(field(case["record"], "threads"))
         a, b = statistics.median(one), statistics.median(every)
         noisy += [name] if max((max(t) - min(t)) / statistics.median(t) for t in (one, every)) > 0.2 else []
+        quartiles = [statistics.quantiles(t, n=4) for t in (one, every)]
+        unsettled += [name] if max((q[2] - q[0]) / q[1] for q in quartiles) > 0.2 else []
         chosen, other = (a, b) if threads == 1 else (b, a)
         ok = chosen <= other * TIE
         right += ok
@@ -187,7 +194,7 @@ def table():
     verdict("pick the faster", right / both, LINE["pick"], right / both >= LINE["pick"])
     told_bytes = {n: c["strangers"]["bytes"] / c["peak_bytes"] for n, c in cases.items() if c["record"]}
     print(f"memory told over the peak held: median {statistics.median(told_bytes.values()):.2f}, {min(told_bytes.values()):.2f} to {max(told_bytes.values()):.2f}")
-    print(f"turns spread over a fifth, to be timed again: {', '.join(noisy) or 'none'}")
+    print(f"turns spread over a fifth: {len(noisy)}; their middle half too, so not settled: {', '.join(unsettled) or 'none'}")
     print(f"did not complete, so not counted: {', '.join(failed) or 'none'}")
     for name in failed:
         print(f"  {name}: {cases[name]['failure'][-300:]}")
