@@ -1,0 +1,16 @@
+case             transistors  terms/slot  slots with one term  cells stored straight  cells that end nowhere  colours
+tran_chain_100           100        2.40                   0%                     0%                     58%        4
+tran_chain_1k           1000        2.40                   0%                     0%                     57%        4
+tran_chain_10k         10000        2.40                   0%                     0%                     57%        4
+tran_post_200            200        2.00                   0%                     0%                     57%        2
+tran_post_2k            2000        2.00                   0%                     0%                     57%        2
+ring_100                  92        2.46                   5%                     1%                     57%        6
+ring_1k                  972        2.45                   4%                     1%                     57%        6
+logic_100                 98        2.93                  24%                     5%                     53%       11
+logic_1k                1046        2.81                  31%                     8%                     47%       13
+logic_10k              10444        2.78                  32%                     9%                     46%       18
+sram_100                  92        3.57                  26%                     0%                     46%       12
+sram_1k                 1032        3.57                  28%                     0%                     41%       36
+sram_10k               10216        3.57                  28%                     0%                     39%       68
+sampler_1k               962        3.61                  25%                     3%                     42%        7
+op_mesh_1k              1152        2.00                  17%                     0%                     57%        2

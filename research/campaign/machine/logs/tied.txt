@@ -1,0 +1,3 @@
+the kernel as it is: {'exp, log': 22, 'divide, root': 92, 'load': 15, 'other': 1585, 'all': 1714} constants 259 outputs 19
+tied: {'exp, log': 18, 'divide, root': 88, 'load': 14, 'other': 1475, 'all': 1595} constants read 212 outputs 11
+forward: {'exp, log': 18, 'divide, root': 81, 'load': 14, 'other': 1178, 'all': 1291} constants read 180 outputs 11
