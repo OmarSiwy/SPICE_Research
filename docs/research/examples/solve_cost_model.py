@@ -40,3 +40,16 @@ for name, share, w in rows:
 floor = 2 * 231
 print(f"dependent iterations: {quiet['iters']} today, floor {floor}; at best {quiet['iters'] / floor:.2f}x from iteration tricks")
 assert quiet["iters"] / floor < 1.3
+
+# Where can a window of W steps beat threads inside one step? Gains in rounds are the TOY's (r5/window, 20 busy paths);
+# factor and solve times are r5/solver's or scaled from them. A guess to aim the study with, not a result; no replay.
+def threads_us(n, factor, solve, assemble, p): return min(n * 0.087 + factor + solve + assemble, (n * 0.087 + assemble) / p + factor + solve + 1.8)
+def window_us(n, factor, solve, assemble, p, W): return W * (n * 0.087 + assemble) / p + max(1, W / p) * factor + 1.8 + W * solve
+GAIN = {4: 3.6, 8: 6.3, 16: 10.8}
+for name, n, iters, costs in (("logic_100", 98, 1110, (0.5, 0.25, 0.3)), ("logic_1k", 1046, 1185, (3.0, 1.4, 2.5)),
+                              ("tran_post_200", 200, 476, (3.4, 2.7, 0.6))):
+    for p in (16, 64):
+        inside = iters * threads_us(n, *costs, p) * 1e-3
+        ms, W = min((iters / GAIN[W] * window_us(n, *costs, p, W) * 1e-3, W) for W in GAIN)
+        print(f"{name:14s} {p:2d} cores: threads inside a step {inside:5.2f} ms, window of {W:2d} {ms:5.2f} ms ({inside / ms:.1f}x)")
+        assert ms > iters * costs[1] * 1e-3                  # the sweep is the floor: every solve stays sequential

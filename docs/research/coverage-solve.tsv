@@ -1,0 +1,571 @@
+source	section	where
+sources/collection/00-shared-example.md	00 · The shared example: one circuit, five custom models	not relevant: title
+sources/collection/00-shared-example.md	1. The circuit	not relevant: definition of the circuit; it is the test circuit of examples newton_limiting, charge_conservation, adjoint_sensitivity_noise, multilevel_monte_carlo
+sources/collection/00-shared-example.md	2. The five custom models	cF03 (device contract)
+sources/collection/00-shared-example.md	Verilog-A sketches of the same models	not relevant: model listings, not compiled
+sources/collection/00-shared-example.md	3. The circuit equations in one line	cF03
+sources/collection/00-shared-example.md	4. Reference results	examples newton_limiting.py and charge_conservation.py assert these values
+sources/collection/00-shared-example.md	5. Stimuli and variants used later	variants used by cF05-hybrid, cA06, cA08-shoot, cA10
+sources/collection/00-shared-example.md	6. The requirement vocabulary	02-formulations.md#what-to-do; the codes are in src/core/requirements.zig
+sources/collection/00-shared-example.md	7. Symbols used in the complexity sections	not relevant: symbols
+sources/collection/README.md	Circuit simulation by hand	not relevant: title
+sources/collection/README.md	Start here	not relevant: reading order of the collection
+sources/collection/README.md	Formulations	one ledger row a formulation: cF01 to cF12-comp
+sources/collection/README.md	Analyses	cA01-* to cA13-*
+sources/collection/README.md	Complexity and references	01-cost-model.md; cx-batch
+sources/collection/README.md	Which analysis works on which formulation	02-formulations.md#what-we-measured (matrix linked, not copied)
+sources/collection/README.md	Maturity labels	not relevant: state of other tools
+sources/collection/README.md	How the numbers were produced, and their limits	r3-S6, cA09-pac (the unverified figure since checked); lessons-solve.md
+sources/collection/README.md	Layout	not relevant: folder listing
+sources/collection/REFERENCES.md	References	not relevant: title
+sources/collection/REFERENCES.md	Textbooks	not relevant: none read by any round
+sources/collection/REFERENCES.md	Formulations	02-formulations.md#references
+sources/collection/REFERENCES.md	Analyses	03-operating-point-and-newton.md#references; 04-transient-and-time.md#references; 05-other-analyses.md#references
+sources/collection/REFERENCES.md	Linear solvers and GPU	not relevant: solver papers: writer `linear`
+sources/collection/REFERENCES.md	Open-source simulators referred to	not relevant: tool list
+sources/collection/analyses/01-dc-operating-point.md	A01 · DC operating point	not relevant: title
+sources/collection/analyses/01-dc-operating-point.md	1. The algorithm	03-operating-point-and-newton.md#what-to-do
+sources/collection/analyses/01-dc-operating-point.md	2. How each formulation does it	cF03 to cF11 (all reach the same point)
+sources/collection/analyses/01-dc-operating-point.md	3. Walk-through: starting from zero, and why limiting exists	cA01-pnjlim; example newton_limiting.py
+sources/collection/analyses/01-dc-operating-point.md	4. Continuation methods (when Newton alone fails)	dec-C1, dec-C3, cA01-ptran, cA01-arc
+sources/collection/analyses/01-dc-operating-point.md	5. Strengths and weaknesses	03-operating-point-and-newton.md#the-answer
+sources/collection/analyses/01-dc-operating-point.md	6. Complexity	superseded by 01-cost-model.md; "iterations cannot be parallelised" is re-judged in r5w-W
+sources/collection/analyses/01-dc-operating-point.md	7. Where to see it	not relevant: pointers to tools; papers kept in the topic files' References
+sources/collection/analyses/02-dc-sweep-and-transfer-function.md	A02 · DC sweep and DC transfer function (.TF)	not relevant: title
+sources/collection/analyses/02-dc-sweep-and-transfer-function.md	1. DC sweep	dc-warm, cA01-arc (folds)
+sources/collection/analyses/02-dc-sweep-and-transfer-function.md	2. DC transfer function (.TF)	cA05-adj
+sources/collection/analyses/02-dc-sweep-and-transfer-function.md	3. How formulations differ	not relevant: which form can sweep; matrix linked in 02-formulations.md
+sources/collection/analyses/02-dc-sweep-and-transfer-function.md	4. Strengths and weaknesses	cA01-arc
+sources/collection/analyses/02-dc-sweep-and-transfer-function.md	5. Complexity	dc-warm (its argument for cold lanes cost 5x)
+sources/collection/analyses/02-dc-sweep-and-transfer-function.md	6. Where to see it	not relevant: pointers to tools; papers kept in the topic files' References
+sources/collection/analyses/03-transient.md	A03 · Transient analysis	not relevant: title
+sources/collection/analyses/03-transient.md	1. The algorithm	dec-T3; 02-formulations.md#what-to-do
+sources/collection/analyses/03-transient.md	2. Walk-through: the first backward-Euler step	example charge_conservation.py
+sources/collection/analyses/03-transient.md	3. Walk-through: five steps with three methods	dec-T3 (trapezoid 10 to 170x more accurate than backward Euler on the toy)
+sources/collection/analyses/03-transient.md	4. Step-size control by local truncation error (LTE)	dec-T3, dec-SC1
+sources/collection/analyses/03-transient.md	5. Known failure: trapezoidal ringing	cA03-ring
+sources/collection/analyses/03-transient.md	6. How each formulation does transient	02-formulations.md#what-we-measured
+sources/collection/analyses/03-transient.md	7. Strengths and weaknesses	dec-T3
+sources/collection/analyses/03-transient.md	8. Complexity	01-cost-model.md; r5w-W re-judges "time is inherently sequential"
+sources/collection/analyses/03-transient.md	9. Where to see it	not relevant: pointers to tools; papers kept in the topic files' References
+sources/collection/analyses/04-ac-polezero-sparameters.md	A04 · AC small-signal, pole-zero and S-parameters	not relevant: title
+sources/collection/analyses/04-ac-polezero-sparameters.md	1. AC analysis	cA04-ac
+sources/collection/analyses/04-ac-polezero-sparameters.md	2. Pole-zero analysis	cA04-pz
+sources/collection/analyses/04-ac-polezero-sparameters.md	3. Two-port parameters	cA04-sp
+sources/collection/analyses/04-ac-polezero-sparameters.md	4. How formulations differ	not relevant: which form supports it; 02-formulations.md
+sources/collection/analyses/04-ac-polezero-sparameters.md	5. Strengths and weaknesses	cA04-ac, cA04-pz
+sources/collection/analyses/04-ac-polezero-sparameters.md	6. Complexity	cA04-ac
+sources/collection/analyses/04-ac-polezero-sparameters.md	7. Where to see it	not relevant: pointers to tools; papers kept in the topic files' References
+sources/collection/analyses/05-noise-and-sensitivity-adjoint.md	A05 · Noise and sensitivity: the adjoint method	not relevant: title
+sources/collection/analyses/05-noise-and-sensitivity-adjoint.md	1. The adjoint idea	cA05-adj
+sources/collection/analyses/05-noise-and-sensitivity-adjoint.md	2. Noise analysis	cA05-noise; example adjoint_sensitivity_noise.py
+sources/collection/analyses/05-noise-and-sensitivity-adjoint.md	3. Sensitivity analysis	cA05-sens, cA05-tradj
+sources/collection/analyses/05-noise-and-sensitivity-adjoint.md	4. Direct or adjoint?	cA05-adj, cA05-tradj
+sources/collection/analyses/05-noise-and-sensitivity-adjoint.md	5. How formulations differ	02-formulations.md#what-we-measured
+sources/collection/analyses/05-noise-and-sensitivity-adjoint.md	6. Strengths and weaknesses	cA05-sens
+sources/collection/analyses/05-noise-and-sensitivity-adjoint.md	7. Complexity	cA05-tradj (memory of the backward sweep)
+sources/collection/analyses/05-noise-and-sensitivity-adjoint.md	8. Where to see it	not relevant: pointers to tools; papers kept in the topic files' References
+sources/collection/analyses/06-loop-gain-stability.md	A06 · Loop gain and stability (Tian's two-injection method)	cA06
+sources/collection/analyses/06-loop-gain-stability.md	1. Why not just cut the loop?	cA06
+sources/collection/analyses/06-loop-gain-stability.md	2. The definition	cA06
+sources/collection/analyses/06-loop-gain-stability.md	3. Measuring it with two injections	cA06
+sources/collection/analyses/06-loop-gain-stability.md	4. Walk-through on the feedback variant	cA06
+sources/collection/analyses/06-loop-gain-stability.md	Probe in the gate wire (a one-way point)	cA06
+sources/collection/analyses/06-loop-gain-stability.md	Probe in the emitter wire (a two-way point)	cA06
+sources/collection/analyses/06-loop-gain-stability.md	Over frequency	cA06
+sources/collection/analyses/06-loop-gain-stability.md	5. What this method does not see	cA06
+sources/collection/analyses/06-loop-gain-stability.md	6. How formulations differ	cA06
+sources/collection/analyses/06-loop-gain-stability.md	7. Strengths and weaknesses	cA06
+sources/collection/analyses/06-loop-gain-stability.md	8. Complexity	cA06
+sources/collection/analyses/06-loop-gain-stability.md	9. Where to see it	not relevant: pointers to tools; papers kept in the topic files' References
+sources/collection/analyses/07-harmonic-balance.md	A07 · Harmonic balance (HB), with Volterra distortion as the small-signal limit	not relevant: title
+sources/collection/analyses/07-harmonic-balance.md	1. The algorithm	cA07-hb
+sources/collection/analyses/07-harmonic-balance.md	2. Walk-through: a diode with three harmonics	cA07-hb (oversampling: 3 harmonics give the third 37% too large)
+sources/collection/analyses/07-harmonic-balance.md	3. The shared circuit	cA07-hb (mild and strong drive)
+sources/collection/analyses/07-harmonic-balance.md	4. Volterra distortion: HB's small-signal limit	cA07-volterra
+sources/collection/analyses/07-harmonic-balance.md	5. How formulations differ	02-formulations.md#what-we-measured
+sources/collection/analyses/07-harmonic-balance.md	6. Strengths and weaknesses	cA07-hb
+sources/collection/analyses/07-harmonic-balance.md	7. Complexity	cA07-hb; example harmonic_balance_krylov.py
+sources/collection/analyses/07-harmonic-balance.md	8. Where to see it	not relevant: pointers to tools; papers kept in the topic files' References
+sources/collection/analyses/08-shooting-pss-and-oscillators.md	A08 · Shooting, periodic steady state, and oscillator phase noise	not relevant: title
+sources/collection/analyses/08-shooting-pss-and-oscillators.md	1. The algorithm	cA08-shoot
+sources/collection/analyses/08-shooting-pss-and-oscillators.md	2. Walk-through: the driven circuit	cA08-shoot
+sources/collection/analyses/08-shooting-pss-and-oscillators.md	3. Oscillators: unknown period and a phase condition	cA08-shoot, cA07-hb (poor guesses)
+sources/collection/analyses/08-shooting-pss-and-oscillators.md	4. From the orbit to phase noise	cA08-ppv
+sources/collection/analyses/08-shooting-pss-and-oscillators.md	5. How formulations differ	02-formulations.md#what-we-measured
+sources/collection/analyses/08-shooting-pss-and-oscillators.md	6. Strengths and weaknesses	cA08-shoot
+sources/collection/analyses/08-shooting-pss-and-oscillators.md	7. Complexity	cA08-mf, cA08-ms
+sources/collection/analyses/08-shooting-pss-and-oscillators.md	8. Where to see it	not relevant: pointers to tools; papers kept in the topic files' References
+sources/collection/analyses/09-periodic-small-signal-pac-pnoise.md	A09 · Periodic small-signal analyses: PAC, PXF, PNOISE	not relevant: title
+sources/collection/analyses/09-periodic-small-signal-pac-pnoise.md	1. The idea	cA09-pac
+sources/collection/analyses/09-periodic-small-signal-pac-pnoise.md	2. Walk-through: PAC on the shared circuit	cA09-pac
+sources/collection/analyses/09-periodic-small-signal-pac-pnoise.md	3. Walk-through: PNOISE	cA09-pac, r3-S6
+sources/collection/analyses/09-periodic-small-signal-pac-pnoise.md	4. Autonomous circuits: a known limitation	cA08-ppv, cA09-pac
+sources/collection/analyses/09-periodic-small-signal-pac-pnoise.md	5. How formulations differ	02-formulations.md#what-we-measured
+sources/collection/analyses/09-periodic-small-signal-pac-pnoise.md	6. Strengths and weaknesses	cA09-pac
+sources/collection/analyses/09-periodic-small-signal-pac-pnoise.md	7. Complexity	cA09-pac
+sources/collection/analyses/09-periodic-small-signal-pac-pnoise.md	8. Where to see it	not relevant: pointers to tools; papers kept in the topic files' References
+sources/collection/analyses/10-mpde-envelope.md	A10 · Multi-time (MPDE) and envelope analysis	not relevant: title
+sources/collection/analyses/10-mpde-envelope.md	1. The idea	cA10
+sources/collection/analyses/10-mpde-envelope.md	2. Walk-through	cA10
+sources/collection/analyses/10-mpde-envelope.md	3. Variants	cA10, r3-S4
+sources/collection/analyses/10-mpde-envelope.md	4. How formulations differ	02-formulations.md#what-we-measured
+sources/collection/analyses/10-mpde-envelope.md	5. Strengths and weaknesses	cA10
+sources/collection/analyses/10-mpde-envelope.md	6. Complexity	cA10
+sources/collection/analyses/10-mpde-envelope.md	7. Where to see it	not relevant: pointers to tools; papers kept in the topic files' References
+sources/collection/analyses/11-relaxation-and-event-driven.md	A11 · Relaxation methods and event-driven simulation	not relevant: title
+sources/collection/analyses/11-relaxation-and-event-driven.md	1. Waveform relaxation (WR)	cA11-WR, r5w-order
+sources/collection/analyses/11-relaxation-and-event-driven.md	2. Related relaxation schemes	cA11-ITA, cA11-MOTIS, cA11-MLN
+sources/collection/analyses/11-relaxation-and-event-driven.md	3. Event-driven simulation: bypass and latency	cA11-latency, r5t-R1
+sources/collection/analyses/11-relaxation-and-event-driven.md	4. How formulations differ	02-formulations.md#what-we-measured
+sources/collection/analyses/11-relaxation-and-event-driven.md	5. Strengths and weaknesses	cA11-WR, cA11-latency
+sources/collection/analyses/11-relaxation-and-event-driven.md	6. Complexity	cA11-WR, cA11-latency
+sources/collection/analyses/11-relaxation-and-event-driven.md	7. Where to see it	not relevant: pointers to tools; papers kept in the topic files' References
+sources/collection/analyses/12-exponential-integrators-and-mor.md	A12 · Exponential integrators and model-order reduction	not relevant: title
+sources/collection/analyses/12-exponential-integrators-and-mor.md	Part 1 · Exponential integrators	cA12-exp
+sources/collection/analyses/12-exponential-integrators-and-mor.md	1.1 The idea	cA12-exp
+sources/collection/analyses/12-exponential-integrators-and-mor.md	1.2 Walk-through: the reduced two-state circuit	cA12-exp
+sources/collection/analyses/12-exponential-integrators-and-mor.md	1.3 The practical obstacles	cA12-exp
+sources/collection/analyses/12-exponential-integrators-and-mor.md	1.4 Complexity	cA12-exp
+sources/collection/analyses/12-exponential-integrators-and-mor.md	Part 2 · Model-order reduction (MOR)	cA12-mor
+sources/collection/analyses/12-exponential-integrators-and-mor.md	2.1 The idea	cA12-mor
+sources/collection/analyses/12-exponential-integrators-and-mor.md	2.2 Walk-through: moments by hand	cA12-mor
+sources/collection/analyses/12-exponential-integrators-and-mor.md	2.3 Asymptotic Waveform Evaluation (AWE): a Padé approximation	cA12-mor
+sources/collection/analyses/12-exponential-integrators-and-mor.md	2.4 Projection methods (PVL, PRIMA)	cA12-mor
+sources/collection/analyses/12-exponential-integrators-and-mor.md	2.5 Other reduction methods in one line each	cA12-mor
+sources/collection/analyses/12-exponential-integrators-and-mor.md	2.6 Complexity	cA12-mor
+sources/collection/analyses/12-exponential-integrators-and-mor.md	3. How formulations differ	cA12-exp, cA12-mor
+sources/collection/analyses/12-exponential-integrators-and-mor.md	4. Where to see it	not relevant: pointers to tools; papers kept in the topic files' References
+sources/collection/analyses/13-statistical-monte-carlo-pce.md	A13 · Statistical analyses: Monte Carlo, sensitivity-based mismatch, polynomial chaos	not relevant: title
+sources/collection/analyses/13-statistical-monte-carlo-pce.md	1. Sensitivity-based estimate (DC match)	cA13-dc
+sources/collection/analyses/13-statistical-monte-carlo-pce.md	2. Monte Carlo	cA13-mc
+sources/collection/analyses/13-statistical-monte-carlo-pce.md	3. Polynomial chaos expansion (PCE)	cA13-pce, cA13-intr
+sources/collection/analyses/13-statistical-monte-carlo-pce.md	Walk-through: one variable ($V_{th}$)	cA13-pce
+sources/collection/analyses/13-statistical-monte-carlo-pce.md	Walk-through: two variables ($V_{th}$ and $\beta_F$)	cA13-pce
+sources/collection/analyses/13-statistical-monte-carlo-pce.md	4. Comparison	cA13-pce
+sources/collection/analyses/13-statistical-monte-carlo-pce.md	5. How formulations differ	02-formulations.md#what-we-measured
+sources/collection/analyses/13-statistical-monte-carlo-pce.md	6. Strengths and weaknesses	cA13-mc, cA13-dc, cA13-pce
+sources/collection/analyses/13-statistical-monte-carlo-pce.md	7. Complexity	cA13-intr, cA13-mc
+sources/collection/analyses/13-statistical-monte-carlo-pce.md	8. Where to see it	not relevant: pointers to tools; papers kept in the topic files' References
+sources/collection/complexity/01-cpu-and-gpu-complexity.md	Space and time complexity: CPU first, then GPU	not relevant: title
+sources/collection/complexity/01-cpu-and-gpu-complexity.md	Part 1 · CPU	01-cost-model.md
+sources/collection/complexity/01-cpu-and-gpu-complexity.md	1.1 Where the time goes	01-cost-model.md#the-answer
+sources/collection/complexity/01-cpu-and-gpu-complexity.md	1.2 What "LU" costs for circuit matrices	not relevant: factor cost: writer `linear`
+sources/collection/complexity/01-cpu-and-gpu-complexity.md	1.3 Formulations on a CPU	02-formulations.md#what-we-measured; measured by r3 formulations
+sources/collection/complexity/01-cpu-and-gpu-complexity.md	1.4 Analyses on a CPU	01-cost-model.md; 05-other-analyses.md
+sources/collection/complexity/01-cpu-and-gpu-complexity.md	Part 2 · GPU	cx-batch
+sources/collection/complexity/01-cpu-and-gpu-complexity.md	2.1 Principles	cx-batch
+sources/collection/complexity/01-cpu-and-gpu-complexity.md	2.2 Formulations on a GPU	cx-batch, cF12-LIM
+sources/collection/complexity/01-cpu-and-gpu-complexity.md	2.3 Analyses on a GPU	cx-batch, cA08-ms
+sources/collection/complexity/01-cpu-and-gpu-complexity.md	2.4 Ranking	cx-batch
+sources/collection/complexity/01-cpu-and-gpu-complexity.md	2.5 Space on a GPU, in one table	not relevant: card memory: writer `gpu`; the two history rows are in r1-A6 and cA08-mf
+sources/collection/complexity/01-cpu-and-gpu-complexity.md	Sources for the general statements	01-cost-model.md#references
+sources/collection/formulations/01-nodal-analysis.md	F01 · Nodal Analysis (NA)	cF01
+sources/collection/formulations/01-nodal-analysis.md	1. The math	cF01
+sources/collection/formulations/01-nodal-analysis.md	2. Representing the custom models: stamps	cF01
+sources/collection/formulations/01-nodal-analysis.md	3. Equations for the shared circuit	cF01
+sources/collection/formulations/01-nodal-analysis.md	4. Walk-through: one Newton iteration by hand	cF01 (3 iterations from a good guess)
+sources/collection/formulations/01-nodal-analysis.md	5. NA in transient	cF01 (inductor companions), r3-F4
+sources/collection/formulations/01-nodal-analysis.md	6. Strengths and weaknesses	cF01
+sources/collection/formulations/01-nodal-analysis.md	7. Complexity	cF01
+sources/collection/formulations/01-nodal-analysis.md	8. Where to see it	not relevant: pointers to tools; papers kept in the topic files' References
+sources/collection/formulations/02-modified-nodal-analysis.md	F02 · Modified Nodal Analysis (MNA)	cF02
+sources/collection/formulations/02-modified-nodal-analysis.md	1. The math	cF02
+sources/collection/formulations/02-modified-nodal-analysis.md	2. Representing the custom models: MNA stamps	cF02
+sources/collection/formulations/02-modified-nodal-analysis.md	3. The full system for the shared circuit	cF02 (zero diagonals), r5s-S3
+sources/collection/formulations/02-modified-nodal-analysis.md	4. Walk-through: first Newton step, reduced 4×4	cF02
+sources/collection/formulations/02-modified-nodal-analysis.md	5. What the extra unknowns buy	cF02
+sources/collection/formulations/02-modified-nodal-analysis.md	6. Strengths and weaknesses	cF02
+sources/collection/formulations/02-modified-nodal-analysis.md	7. Complexity	cF02
+sources/collection/formulations/02-modified-nodal-analysis.md	8. Where to see it	not relevant: pointers to tools; papers kept in the topic files' References
+sources/collection/formulations/03-charge-flux-mna-hub.md	F03 · Charge/flux-oriented MNA: the f/q split (hub chapter)	cF03
+sources/collection/formulations/03-charge-flux-mna-hub.md	1. The math	cF03
+sources/collection/formulations/03-charge-flux-mna-hub.md	2. Representing the custom models	cF03
+sources/collection/formulations/03-charge-flux-mna-hub.md	3. Why charge and not capacitance: a by-hand demonstration	cF03; example charge_conservation.py
+sources/collection/formulations/03-charge-flux-mna-hub.md	4. Walk-through: one backward-Euler step	example charge_conservation.py
+sources/collection/formulations/03-charge-flux-mna-hub.md	5. Small-signal use	cF03
+sources/collection/formulations/03-charge-flux-mna-hub.md	6. Strengths and weaknesses	cF03
+sources/collection/formulations/03-charge-flux-mna-hub.md	7. Complexity	cF03
+sources/collection/formulations/03-charge-flux-mna-hub.md	8. Where to see it	not relevant: pointers to tools; papers kept in the topic files' References
+sources/collection/formulations/04-sparse-tableau.md	F04 · Sparse Tableau Analysis (STA)	cF04
+sources/collection/formulations/04-sparse-tableau.md	1. The math	cF04
+sources/collection/formulations/04-sparse-tableau.md	2. Representing the custom models	cF04
+sources/collection/formulations/04-sparse-tableau.md	3. The tableau for the shared circuit	cF04
+sources/collection/formulations/04-sparse-tableau.md	4. Walk-through: the same Newton step as F01 and F02	cF04
+sources/collection/formulations/04-sparse-tableau.md	5. How the tableau collapses to MNA	cF04 (the collapse claim was refuted)
+sources/collection/formulations/04-sparse-tableau.md	6. Strengths and weaknesses	cF04
+sources/collection/formulations/04-sparse-tableau.md	7. Complexity	cF04
+sources/collection/formulations/04-sparse-tableau.md	8. Where to see it	not relevant: pointers to tools; papers kept in the topic files' References
+sources/collection/formulations/05-loop-cutset-hybrid-and-index.md	F05 · Loop, cutset and hybrid analysis, and the DAE index	cF05-loop
+sources/collection/formulations/05-loop-cutset-hybrid-and-index.md	1. The math of loop analysis	cF05-loop
+sources/collection/formulations/05-loop-cutset-hybrid-and-index.md	2. Representing the custom models: Thévenin companions	cF05-loop
+sources/collection/formulations/05-loop-cutset-hybrid-and-index.md	3. Loop equations for the shared circuit (DC)	cF05-loop
+sources/collection/formulations/05-loop-cutset-hybrid-and-index.md	4. Walk-through: one Newton iteration	cF05-loop
+sources/collection/formulations/05-loop-cutset-hybrid-and-index.md	5. The DAE index, and why the formulation changes it	cF05-hybrid, r4-Y4
+sources/collection/formulations/05-loop-cutset-hybrid-and-index.md	By-hand example: a CV-loop	cF05-hybrid, cA03-ring
+sources/collection/formulations/05-loop-cutset-hybrid-and-index.md	What hybrid analysis does differently	cF05-hybrid
+sources/collection/formulations/05-loop-cutset-hybrid-and-index.md	6. Strengths and weaknesses	cF05-loop
+sources/collection/formulations/05-loop-cutset-hybrid-and-index.md	7. Complexity	cF05-loop
+sources/collection/formulations/05-loop-cutset-hybrid-and-index.md	8. Where to see it	not relevant: pointers to tools; papers kept in the topic files' References
+sources/collection/formulations/06-mona-magnetic-oriented-nodal.md	F06 · MONA: magnetic-oriented nodal analysis	cF06
+sources/collection/formulations/06-mona-magnetic-oriented-nodal.md	1. The math	cF06
+sources/collection/formulations/06-mona-magnetic-oriented-nodal.md	2. Representing the custom models	cF06
+sources/collection/formulations/06-mona-magnetic-oriented-nodal.md	3. Equations for the shared circuit	cF06
+sources/collection/formulations/06-mona-magnetic-oriented-nodal.md	4. Walk-through: one backward-Euler step	cF06
+sources/collection/formulations/06-mona-magnetic-oriented-nodal.md	5. Walk-through: the CV-loop from F05 in MONA	cF06, cF05-hybrid
+sources/collection/formulations/06-mona-magnetic-oriented-nodal.md	6. Strengths and weaknesses	cF06
+sources/collection/formulations/06-mona-magnetic-oriented-nodal.md	7. Complexity	cF06
+sources/collection/formulations/06-mona-magnetic-oriented-nodal.md	8. Reference	02-formulations.md#references
+sources/collection/formulations/07-acausal-equation-based-dae.md	F07 · Acausal, equation-based DAEs (Modelica style)	cF07
+sources/collection/formulations/07-acausal-equation-based-dae.md	1. The math: four symbolic steps	cF07
+sources/collection/formulations/07-acausal-equation-based-dae.md	2. Representing the custom models	cF07
+sources/collection/formulations/07-acausal-equation-based-dae.md	3. Structural analysis of the shared circuit	cF07
+sources/collection/formulations/07-acausal-equation-based-dae.md	4. Walk-through: tearing the 2×2 loop	cF07, r3-causality
+sources/collection/formulations/07-acausal-equation-based-dae.md	5. Walk-through: index reduction on the CV-loop	cF07-index
+sources/collection/formulations/07-acausal-equation-based-dae.md	6. Strengths and weaknesses	cF07
+sources/collection/formulations/07-acausal-equation-based-dae.md	7. Complexity	cF07
+sources/collection/formulations/07-acausal-equation-based-dae.md	8. Where to see it	not relevant: pointers to tools; papers kept in the topic files' References
+sources/collection/formulations/08-state-space-k-method-dk.md	F08 · State-space, the K-method and the nodal DK method	cF08
+sources/collection/formulations/08-state-space-k-method-dk.md	1. The math	cF08
+sources/collection/formulations/08-state-space-k-method-dk.md	2. Representing the custom models	cF08
+sources/collection/formulations/08-state-space-k-method-dk.md	3. Matrices for the shared circuit	cF08
+sources/collection/formulations/08-state-space-k-method-dk.md	4. Walk-through: the first time step	cF08
+sources/collection/formulations/08-state-space-k-method-dk.md	5. What changes when a parameter changes	cF08
+sources/collection/formulations/08-state-space-k-method-dk.md	6. The nonlinear capacitor	cF08
+sources/collection/formulations/08-state-space-k-method-dk.md	7. Strengths and weaknesses	cF08, cF08-table
+sources/collection/formulations/08-state-space-k-method-dk.md	8. Complexity	cF08
+sources/collection/formulations/08-state-space-k-method-dk.md	9. Where to see it	not relevant: pointers to tools; papers kept in the topic files' References
+sources/collection/formulations/09-wave-digital-filters.md	F09 · Wave Digital Filters (WDF), with SIM and wave-domain Newton iteration	cF09
+sources/collection/formulations/09-wave-digital-filters.md	1. The math	cF09
+sources/collection/formulations/09-wave-digital-filters.md	2. Representing the custom models	cF09
+sources/collection/formulations/09-wave-digital-filters.md	3. The tree for the shared circuit	cF09
+sources/collection/formulations/09-wave-digital-filters.md	4. Walk-through: the first time step	cF09
+sources/collection/formulations/09-wave-digital-filters.md	5. When the tree is not enough	cF09
+sources/collection/formulations/09-wave-digital-filters.md	6. SIM and wave-domain Newton–Raphson, by hand	cF09-SIM
+sources/collection/formulations/09-wave-digital-filters.md	7. Strengths and weaknesses	cF09
+sources/collection/formulations/09-wave-digital-filters.md	8. Complexity	cF09
+sources/collection/formulations/09-wave-digital-filters.md	9. Where to see it	not relevant: pointers to tools; papers kept in the topic files' References
+sources/collection/formulations/10-port-hamiltonian.md	F10 · Port-Hamiltonian (pH) formulation	cF10
+sources/collection/formulations/10-port-hamiltonian.md	1. The math	cF10
+sources/collection/formulations/10-port-hamiltonian.md	2. Representing the custom models	cF10
+sources/collection/formulations/10-port-hamiltonian.md	3. The shared circuit in pH form	cF10
+sources/collection/formulations/10-port-hamiltonian.md	4. Walk-through: discrete-gradient steps	cF10
+sources/collection/formulations/10-port-hamiltonian.md	5. The general structure	cF10
+sources/collection/formulations/10-port-hamiltonian.md	6. Strengths and weaknesses	cF10
+sources/collection/formulations/10-port-hamiltonian.md	7. Complexity	cF10
+sources/collection/formulations/10-port-hamiltonian.md	8. Where to see it	not relevant: pointers to tools; papers kept in the topic files' References
+sources/collection/formulations/11-complementarity-lcp-nonsmooth.md	F11 · Complementarity (LCP) and nonsmooth formulations	cF11
+sources/collection/formulations/11-complementarity-lcp-nonsmooth.md	1. The math	cF11
+sources/collection/formulations/11-complementarity-lcp-nonsmooth.md	2. Representing the custom models	cF11
+sources/collection/formulations/11-complementarity-lcp-nonsmooth.md	3. Walk-through: an ideal-diode peak detector	cF11
+sources/collection/formulations/11-complementarity-lcp-nonsmooth.md	4. The shared amplifier in piecewise-linear form	cF11
+sources/collection/formulations/11-complementarity-lcp-nonsmooth.md	5. Strengths and weaknesses	cF11
+sources/collection/formulations/11-complementarity-lcp-nonsmooth.md	6. Complexity	cF11
+sources/collection/formulations/11-complementarity-lcp-nonsmooth.md	7. Where to see it	not relevant: pointers to tools; papers kept in the topic files' References
+sources/collection/formulations/12-explicit-and-other-formulations.md	F12 · Other formulations from the literature: LIM, TLM, symbolic/nullor, compiled	not relevant: title
+sources/collection/formulations/12-explicit-and-other-formulations.md	A. Latency Insertion Method (LIM)	cF12-LIM
+sources/collection/formulations/12-explicit-and-other-formulations.md	B. Transmission-Line Modelling (TLM) with link and stub elements	cF12-TLM
+sources/collection/formulations/12-explicit-and-other-formulations.md	C. Symbolic analysis and nullors	cF12-sym
+sources/collection/formulations/12-explicit-and-other-formulations.md	D. Compiled simulation	cF12-comp, r5s-D1
+sources/r3/formulations/DELTA.md	DELTA: lane `formulations`	not relevant: title
+sources/r3/formulations/DELTA.md	Facts to add or correct	cF04, cF06, r3-F1, r3-F2
+sources/r3/formulations/DELTA.md	Win-table changes	r3-F1, r3-F2; superseded by the round-3 audit
+sources/r3/formulations/DELTA.md	New or changed hooks	r3-F1 to r3-F4
+sources/r3/formulations/DELTA.md	New open decisions	r3-F1, r3-F4
+sources/r3/formulations/DELTA.md	Confirmed	cF03, r2-B7
+sources/r3/formulations/DELTA.md	Refuted	r3-product, r3-tear, r3-port, cF04
+sources/r3/formulations/DELTA.md	Still unknown	r3-F1, r3-F2, r3-F4
+sources/r3/formulations/REPORT.md	Round 3, lane `formulations`: (a) is charge/flux MNA the right formulation, (b) can the post-layout dependency chain be shortened	not relevant: title
+sources/r3/formulations/REPORT.md	1. Verdicts	cF03, cF04, cF06, r3-F1, r3-F2
+sources/r3/formulations/REPORT.md	2. Part (a): formulations, measured	02-formulations.md#what-we-measured
+sources/r3/formulations/REPORT.md	2.1 Same circuit, four formulations (`f1_forms.py`)	cF01, cF02, cF04, cF05-loop; 02-formulations.md#what-we-measured
+sources/r3/formulations/REPORT.md	2.2 What changes Newton (`f1b_mona.py`, part 3)	r3-causality, cF04
+sources/r3/formulations/REPORT.md	2.3 MONA, tested numerically (`f1b_mona.py`, parts 1 and 2)	cF06
+sources/r3/formulations/REPORT.md	2.4 Tearing as a formulation (`f3_direct_depth.py tear`, 40x40)	r3-tear, r3-port, cF08
+sources/r3/formulations/REPORT.md	2.5 Verdict per formulation and hardware class	cF01 to cF12-LIM (each re-judged under independence)
+sources/r3/formulations/REPORT.md	3. Part (b): depth	r3-F1, r3-F2
+sources/r3/formulations/REPORT.md	3.1 Units and the bound	r3-F1; bounds in r2-LB
+sources/r3/formulations/REPORT.md	3.2 Replacing the triangular solves inside B1 (`f2_depth.py`)	r3-product, r3-F3
+sources/r3/formulations/REPORT.md	3.3 The direct path (`f3_direct_depth.py`)	r3-F1, r3-F2
+sources/r3/formulations/REPORT.md	3.4 The depth-first stack for H2	r3-F2; superseded for real designs by the round-3 audit 2(a)
+sources/r3/formulations/REPORT.md	4. Candidates	r3-F1 to r3-F4
+sources/r3/formulations/REPORT.md	F1. Inverted-supernode solves (selective inversion) with dense bottom blocks	r3-F1
+sources/r3/formulations/REPORT.md	F2. Warm-started Newton-Schulz fronts (inverse multifrontal)	r3-F2
+sources/r3/formulations/REPORT.md	F3. All-product B1: per-block explicit inverses for the cells, a local approximate inverse for the mesh	r3-F3
+sources/r3/formulations/REPORT.md	F4. Nodal-companion (reluctance) form inside the mesh block	r3-F4
+sources/r3/formulations/REPORT.md	Killed here	r3-product, r3-tear, r3-port
+sources/r3/formulations/REPORT.md	5. Limits	limits repeated in the verdicts' "Assumed" lines
+sources/r3/formulations/REPORT.md	Experiments	scripts were cut down into docs/research/examples/; the source lists the originals
+sources/r3/formulations/REPORT.md	Sources	papers opened are in the topic files' References; the rest stays in the source
+sources/r3/timescales/DELTA.md	DELTA from `timescales` (round 3)	not relevant: title
+sources/r3/timescales/DELTA.md	Facts to add or correct	cA09-pac, r3-S1, r3-S4, r3-S5pins, r3-gpulogic
+sources/r3/timescales/DELTA.md	Win-table changes	r3-S1, r3-S4, r2-B5; corrected by the round-3 audit
+sources/r3/timescales/DELTA.md	New or changed hooks	r3-S1, r3-S2, r3-S3, r3-S4, r3-S5w, r3-S6, r3-S7
+sources/r3/timescales/DELTA.md	New open decisions	r3-S1
+sources/r3/timescales/DELTA.md	Confirmed	r2-B5, cA07-hb
+sources/r3/timescales/DELTA.md	Refuted	r2-defect, r3-S1fix, r3-phase, r3-P2pc, r3-cyc
+sources/r3/timescales/DELTA.md	Still unknown	r3-S1, r4-D5, r3-RNM, r3-gpulogic
+sources/r3/timescales/REPORT.md	Round 3, lane `timescales`: separated time scales, periodic/RF, mixed-signal at scale	not relevant: title
+sources/r3/timescales/REPORT.md	0. Verdict per class	r3-S1, r3-S4, cA07-hb, r2-B5; 05-other-analyses.md
+sources/r3/timescales/REPORT.md	1. Multirate on the case that fails	r3-S1, r3-S1fix, r1-A10
+sources/r3/timescales/REPORT.md	2. Separated time scales beyond multirate	r3-S4, r3-cyc, r3-S5w
+sources/r3/timescales/REPORT.md	3. Periodic and RF	cA07-hb, cA08-mf
+sources/r3/timescales/REPORT.md	3.1 Harmonic-balance preconditioners (`s3_periodic.py` a, measured here)	cA07-hb, r3-S7, r3-P2pc
+sources/r3/timescales/REPORT.md	3.2 Shooting, matrix-free (`s3_periodic.py` b, measured here)	cA08-mf
+sources/r3/timescales/REPORT.md	3.3 Oscillators (`s3_periodic.py` c, measured here)	cA07-hb, r3-phase
+sources/r3/timescales/REPORT.md	3.4 The PNOISE figure is verified (`s3_pnoise.py`, measured here)	cA09-pac, r3-S6
+sources/r3/timescales/REPORT.md	4. Mixed-signal at scale	r3-S5pins
+sources/r3/timescales/REPORT.md	4.1 What was read	br-engine, r3-gpulogic, r3-RNM
+sources/r3/timescales/REPORT.md	4.2 Can the device contract host RNM and XMODEL-style blocks?	r3-RNM
+sources/r3/timescales/REPORT.md	4.3 Prototype (`s4_mixed.py`, measured here)	r2-B5, r3-S2, r3-S3
+sources/r3/timescales/REPORT.md	4.4 Cost model of the boundary (from the counts above)	r3-S5pins, r2-event
+sources/r3/timescales/REPORT.md	5. Candidates	r3-S1 to r3-S7
+sources/r3/timescales/REPORT.md	S1. Charge-ledger promotion multirate (new: on-the-fly promotion, charge kept; prototypes B5 iv)	r3-S1
+sources/r3/timescales/REPORT.md	S2. Lookahead validity window at the analog/digital boundary (new)	r3-S2
+sources/r3/timescales/REPORT.md	S3. Charge-exact PWL sources with cluster-first clipping (new; hook only)	r3-S3
+sources/r3/timescales/REPORT.md	S4. WaMPDE as the envelope mode for autonomous circuits (new to the catalogue; published)	r3-S4
+sources/r3/timescales/REPORT.md	S5. Sum-exact weights for cycle-map envelope following (new detail)	r3-S5w
+sources/r3/timescales/REPORT.md	S6. Sideband-injection lanes as the PNOISE/PXF oracle (new oracle, not a solver)	r3-S6
+sources/r3/timescales/REPORT.md	S7. Two-level HB preconditioner P12 (hook only)	r3-S7
+sources/r3/timescales/REPORT.md	6. GPU statements (no measurement possible)	r3-gpulogic, r3-S1
+sources/r3/timescales/REPORT.md	7. Killed or refuted here	r3-phase, r3-P2pc, r3-S1fix, r3-cyc
+sources/r3/timescales/REPORT.md	Experiments	scripts were cut down into docs/research/examples/; the source lists the originals
+sources/r3/timescales/REPORT.md	Sources	papers opened are in the topic files' References; the rest stays in the source
+sources/r3/prelayout/DELTA.md	DELTA: lane `prelayout`	not relevant: title
+sources/r3/prelayout/DELTA.md	Facts to add or correct	r3-P1, r3-dedup, r3-C1b, cF08-table
+sources/r3/prelayout/DELTA.md	Win-table changes	r3-P1, r3-P3, r3-P4; toned down by the round-3 audit
+sources/r3/prelayout/DELTA.md	New or changed hooks	r3-P1 to r3-P4, r1-A7
+sources/r3/prelayout/DELTA.md	New open decisions	r3-P3, r3-P5
+sources/r3/prelayout/DELTA.md	Confirmed	r5t-C8, r3-pred, cF08-table
+sources/r3/prelayout/DELTA.md	Refuted	r3-A7MOS, r1-A14, r3-dedup
+sources/r3/prelayout/DELTA.md	Still unknown	r3-P4 (since measured in core), r3-P3
+sources/r3/prelayout/REPORT.md	Round 3, lane `prelayout`: device evaluation, Newton modes and cold operating points	not relevant: title
+sources/r3/prelayout/REPORT.md	0. Verdict in one table	r3-P1 to r3-P5, cF08-table, r3-A7MOS, r3-C1b, r1-A14, r5t-C8
+sources/r3/prelayout/REPORT.md	1. Device evaluation alternatives	cF08-table; writer `device`
+sources/r3/prelayout/REPORT.md	1.1 Tables and splines: killed (measured here + argued)	cF08-table
+sources/r3/prelayout/REPORT.md	1.2 Duplicate states and bypass (measured here)	r3-P1, r3-dedup (chain figure corrected by the audit)
+sources/r3/prelayout/REPORT.md	P1. Bypass that admits the first iterate	r3-P1
+sources/r3/prelayout/REPORT.md	P2. Unique-state evaluation	r3-dedup
+sources/r3/prelayout/REPORT.md	2. Newton-level modes (measured here)	r3-P3, r3-C1b, r1-A14, r5t-C8, r3-pred
+sources/r3/prelayout/REPORT.md	P3. Residual-confirmed Newton step	r3-P3
+sources/r3/prelayout/REPORT.md	3. Hard operating points (measured here)	r3-P4, r3-clamp, cA01-ptran, cA01-arc, r3-A7MOS; 03-operating-point-and-newton.md#what-we-measured
+sources/r3/prelayout/REPORT.md	P4. SCC wave initialiser	r3-P4
+sources/r3/prelayout/REPORT.md	P5. Deflated Newton: all operating points	r3-P5
+sources/r3/prelayout/REPORT.md	4. Other fast-SPICE ideas	r3-P4 (prior art); the rest unread by the source
+sources/r3/prelayout/REPORT.md	Experiments	scripts were cut down into docs/research/examples/; the source lists the originals
+sources/r3/prelayout/REPORT.md	Sources	papers opened are in the topic files' References; the rest stays in the source
+sources/r3/literature/DELTA.md	DELTA from agent `literature`	not relevant: title
+sources/r3/literature/DELTA.md	Facts to add or correct	r2-B1, r3-L2, r1-A6, r2-event
+sources/r3/literature/DELTA.md	Win-table changes	r3-L2, r3-L1, li-IS, r3-wavepipe
+sources/r3/literature/DELTA.md	New or changed hooks	r3-L1, r3-L3, li-block, r2-B8
+sources/r3/literature/DELTA.md	New open decisions	r5t-R4, es-retry
+sources/r3/literature/DELTA.md	Confirmed	r2-B1, r2-B8
+sources/r3/literature/DELTA.md	Refuted	r3-L1, r3-L2, r1-A12
+sources/r3/literature/DELTA.md	Still unknown	r1-A11, r2-B4, r3-L1
+sources/r3/literature/REPORT.md	Round 3, agent `literature`: the unread literature and novelty checks	not relevant: title
+sources/r3/literature/REPORT.md	0. Summary	r3-L1, r3-L2, r3-L3, li-IS, r1-A6
+sources/r3/literature/REPORT.md	1. What was read, by topic	not relevant: heading
+sources/r3/literature/REPORT.md	1.1 Power-grid and circuit multigrid	not relevant: grid solvers: writer `linear`
+sources/r3/literature/REPORT.md	1.2 Preconditioned Krylov for transistor-level Jacobians (bears on B1)	r2-B1; 01-cost-model.md#references; writer `linear`
+sources/r3/literature/REPORT.md	1.3 Carson and Higham (bears on B1, B3, ESpice's closed f32 factor)	r3-L2; writer `gpu`
+sources/r3/literature/REPORT.md	1.4 Parallel in time	r3-wavepipe, r5t-C3, r3-MGRIT, cA05-tradj
+sources/r3/literature/REPORT.md	1.5 Defect control, dense output, event location (bears on B5)	r2-event
+sources/r3/literature/REPORT.md	1.6 Noise in the time domain (bears on A6)	r1-A6, r3-L3
+sources/r3/literature/REPORT.md	1.7 Variance reduction, mismatch, high sigma (bears on B4 and A5)	li-IS, li-block, li-pseudo
+sources/r3/literature/REPORT.md	1.8 Piecewise-linear and event-driven analog (bears on round 1's A12)	r1-A12, r3-RNM
+sources/r3/literature/REPORT.md	1.9 W-matrix and partitioned inverse	r3-L1
+sources/r3/literature/REPORT.md	1.10 Commercial GPU SPICE: what is actually disclosed	not relevant: vendor card claims: writer `gpu`
+sources/r3/literature/REPORT.md	2. Novelty verdicts	r1-A3, r1-A6, r1-A7, r1-A11, r2-B1, r2-B3, r2-B4, r2-B5, r2-B8
+sources/r3/literature/REPORT.md	3. Measured results against the win table	04-transient-and-time.md, 05-other-analyses.md; r3-wavepipe, li-IS, r1-A6
+sources/r3/literature/REPORT.md	4. Techniques the rounds missed, and three candidates	r3-L1, r3-L2, r3-L3
+sources/r3/literature/REPORT.md	L1. Partitioned-inverse solve form for factor-once blocks	r3-L1
+sources/r3/literature/REPORT.md	L2. Shifted f32 mesh factor with an f64 constant-vector correction	r3-L2
+sources/r3/literature/REPORT.md	L3. Saltation in A6's backward sweep	r3-L3
+sources/r3/literature/REPORT.md	5. The dagger entries of `REFERENCES.md`	not relevant: bibliography checks: writer `machine`, 14-references-and-patents.md
+sources/r3/literature/REPORT.md	6. Corrected bibliography with status	References of the topic files; writer `machine`
+sources/r3/literature/REPORT.md	Experiments	scripts were cut down into docs/research/examples/; the source lists the originals
+sources/r3/literature/REPORT.md	Sources	papers opened are in the topic files' References; the rest stays in the source
+sources/r4/dynamics/DELTA.md	DELTA, lane `dynamics` (round 4)	not relevant: title
+sources/r4/dynamics/DELTA.md	Facts to add or correct	r3-S1, r4-D2, r4-D5
+sources/r4/dynamics/DELTA.md	Win-table changes	r3-S1, r4-D5 (figures corrected by the round-4 audit)
+sources/r4/dynamics/DELTA.md	New or changed hooks	r4-D1, r4-D2, r4-D3, r4-D5, r4-D6, r4-D7
+sources/r4/dynamics/DELTA.md	New open decisions	r3-S1, r3-S4
+sources/r4/dynamics/DELTA.md	Confirmed	r3-S1, r2-B5
+sources/r4/dynamics/DELTA.md	Refuted	r4-D2, r4-D1, cA10, r4-D3, r4-D4
+sources/r4/dynamics/DELTA.md	Still unknown	r3-L3, r3-S1, r4-D6
+sources/r4/dynamics/REPORT.md	Round 4, lane `dynamics`: multirate with nonlinear devices, and a PLL	not relevant: title
+sources/r4/dynamics/REPORT.md	0. Verdicts	r3-S1, r4-D2, r4-D5, r2-B5, cA10
+sources/r4/dynamics/REPORT.md	1. What was built	r3-S1, r4-D1 (test set-up)
+sources/r4/dynamics/REPORT.md	2. Multirate on nonlinear circuits	r3-S1
+sources/r4/dynamics/REPORT.md	2.1 D1: the free leaky ledger	r4-D1
+sources/r4/dynamics/REPORT.md	2.2 Results, ideal rail	r3-S1, r4-D1, r3-S1fix
+sources/r4/dynamics/REPORT.md	2.3 Promotions, demotions, fast-set size	r4-D1
+sources/r4/dynamics/REPORT.md	2.4 D3: do not solve known-fast rows in the macro step	r4-D3
+sources/r4/dynamics/REPORT.md	2.5 The supply rail	r4-D2, r4-D4, r3-S1
+sources/r4/dynamics/REPORT.md	2.6 What a real rail means for the class (argued)	r4-D4, r3-S1
+sources/r4/dynamics/REPORT.md	2.7 S1: hook, not registration	r3-S1 (reopen condition)
+sources/r4/dynamics/REPORT.md	3. A charge-pump PLL	r4-D5
+sources/r4/dynamics/REPORT.md	3.1 The model (`d2_pll.py`)	r4-D5
+sources/r4/dynamics/REPORT.md	3.2 D5: phase events on a warped envelope	r4-D5
+sources/r4/dynamics/REPORT.md	3.3 Results	r4-D5, r4-D6, r4-D7, r2-B5
+sources/r4/dynamics/REPORT.md	3.4 ESpice's period-boundary failure	dec-P9
+sources/r4/dynamics/REPORT.md	4. Noise on a mixed-signal trajectory (not run)	r3-L3
+sources/r4/dynamics/REPORT.md	5. Candidates	r4-D1 to r4-D7
+sources/r4/dynamics/REPORT.md	6. GPU statements (no measurement possible)	r3-S1; writer `gpu`
+sources/r4/dynamics/REPORT.md	7. Killed or refuted here	r4-D3, r4-D4, r4-D2, r2-B5, cA10
+sources/r4/dynamics/REPORT.md	Experiments	scripts were cut down into docs/research/examples/; the source lists the originals
+sources/r4/dynamics/REPORT.md	Sources	papers opened are in the topic files' References; the rest stays in the source
+sources/r5/timeloop/REPORT.md	Round 5, `timeloop`: fewer iterations, fewer steps, more steps at once	not relevant: title
+sources/r5/timeloop/REPORT.md	1. Candidates	r5t-R1 to r5t-R6, r5t-C1 to r5t-C12
+sources/r5/timeloop/REPORT.md	2. What to build	not relevant: heading
+sources/r5/timeloop/REPORT.md	2.1 R1: first-order replay	r5t-R1; example replay_first_order.py
+sources/r5/timeloop/REPORT.md	2.2 R2 and R3: starts for operating points	r5t-R2, r5t-R3; example wave_order_start.py
+sources/r5/timeloop/REPORT.md	2.3 R4: forward pipelining, bitwise or discard	r5t-R4; patents in 04-transient-and-time.md#references
+sources/r5/timeloop/REPORT.md	2.4 R5 and R6	r5t-R5, r5t-R6
+sources/r5/timeloop/REPORT.md	3. The deaths worth knowing	r5t-C3, r3-pred, r5t-C5
+sources/r5/timeloop/REPORT.md	4. Effect on all 13 cases	superseded by r5 check section 8; 01-cost-model.md#what-we-measured
+sources/r5/timeloop/REPORT.md	5. Not settled	r5t-R1, r5t-R4 (settled since by r5 check and the modal batch)
+sources/r5/timeloop/REPORT.md	Files (`exp/`)	scripts stay in the source folder; patents and papers read are in 03-operating-point-and-newton.md#references and 04-transient-and-time.md#references
+sources/r5/small/REPORT.md	Round 5, `small`: is 3x possible on 100 to 200 transistors?	not relevant: title
+sources/r5/small/REPORT.md	1. Where the time goes today, and the floor	01-cost-model.md#what-we-measured; r5-passes; example solve_cost_model.py
+sources/r5/small/REPORT.md	2. Independent check of `timeloop`'s R1	r5t-R1, r5-accept
+sources/r5/small/REPORT.md	3. Candidates	r5s-S2 to r5s-S7, r5s-D1 to r5s-D12
+sources/r5/small/REPORT.md	4. What to build	not relevant: heading
+sources/r5/small/REPORT.md	S2 and S3: root staging and source elimination	r5s-S2, r5s-S3; example source_elimination.py
+sources/r5/small/REPORT.md	S4: a memo of solved stages in P4	r5s-S4
+sources/r5/small/REPORT.md	S5: the fixed costs of `op_chain_100`	r5s-S5
+sources/r5/small/REPORT.md	Sweeps	dc-warm
+sources/r5/small/REPORT.md	S6: the lockstep team	r5s-S6
+sources/r5/small/REPORT.md	5. Compiling the circuit (question 2)	r5s-D1
+sources/r5/small/REPORT.md	6. Same-shape batching (question 3)	r5s-S7, r5s-D2
+sources/r5/small/REPORT.md	7. Effect on the 13 cases	superseded by r5 check section 8
+sources/r5/small/REPORT.md	8. Not settled	r5s-S5, r5s-S6; 01-cost-model.md#open
+sources/lead/RESEARCH-challengers.md	Challengers to the incumbent simulator core	not relevant: title
+sources/lead/RESEARCH-challengers.md	How to read each candidate	not relevant: labels
+sources/lead/RESEARCH-challengers.md	A. Candidates	not relevant: heading
+sources/lead/RESEARCH-challengers.md	A1. Rail-torn block-triangular Krylov (RTK)	r1-A1
+sources/lead/RESEARCH-challengers.md	A2. Rail block on the GPU in f32: SpMV-only PCG inside f64 flexible GMRES	r1-A2
+sources/lead/RESEARCH-challengers.md	A3. Delta-anchored device contract (delta-MNA)	r1-A3
+sources/lead/RESEARCH-challengers.md	A4. Shared-factor ensemble Newton	r1-A4
+sources/lead/RESEARCH-challengers.md	A5. Adjoint control-variate Monte Carlo with linear-model importance sampling	r1-A5
+sources/lead/RESEARCH-challengers.md	A6. Adjoint sampled-noise analysis	r1-A6
+sources/lead/RESEARCH-challengers.md	A7. Load-line junction limiter	r1-A7
+sources/lead/RESEARCH-challengers.md	A8. ParaDiag transient: a time window as batched complex-shift solves	r1-A8
+sources/lead/RESEARCH-challengers.md	A9. Restart-free one-step integration with a commit/rollback device-state protocol	r1-A9
+sources/lead/RESEARCH-challengers.md	A10. Event-scoped multirate	r1-A10
+sources/lead/RESEARCH-challengers.md	A11. Lane-parallel envelope: all-at-once collocation on the slow axis	r1-A11
+sources/lead/RESEARCH-challengers.md	A12. Mode-cached piecewise-linear exponential engine	r1-A12
+sources/lead/RESEARCH-challengers.md	A13. Pull-style assembly from a contribution map	r1-A13
+sources/lead/RESEARCH-challengers.md	A14. Linearly implicit steps for ensembles (fixed work per lane)	r1-A14
+sources/lead/RESEARCH-challengers.md	B. Win table	superseded by round 2 E and the round-3 audit 5.1
+sources/lead/RESEARCH-challengers.md	C. Architecture hooks	br-classes, br-planes, r1-A9, r2-event; built parts in docs/ARCHITECTURE.md
+sources/lead/RESEARCH-challengers.md	D. Considered and rejected	r1-pars, r5t-C9, es-stale, es-JFNK, cF12-LIM, cA11-WR, cF08-table, es-retry
+sources/lead/RESEARCH-challengers.md	E. Experiments	examples adjoint_sensitivity_noise.py, multilevel_monte_carlo.py
+sources/lead/RESEARCH-challengers.md	F. Sources	04-transient-and-time.md#references
+sources/lead/RESEARCH-challengers-v2.md	Challengers, round 2: critique, better candidates, precision representations, lower bounds	not relevant: title
+sources/lead/RESEARCH-challengers-v2.md	Hardware classes used throughout	not relevant: hardware classes: writer `gpu`
+sources/lead/RESEARCH-challengers-v2.md	A. Critique of round 1	not relevant: heading
+sources/lead/RESEARCH-challengers-v2.md	A1. Rail-torn block-triangular Krylov: **stands, at about half the claimed ratio; superseded by B1**	r1-A1
+sources/lead/RESEARCH-challengers-v2.md	A2. f32 SpMV-only PCG on the rail block: **dead as written; survives as an f32 factor or an AMG V-cycle inside B1**	r1-A2
+sources/lead/RESEARCH-challengers-v2.md	A3. Delta-anchored device contract: **stands on H1 only, as a tolerance-class kernel; dead on H0 and H2; one part is promoted (B8)**	r1-A3
+sources/lead/RESEARCH-challengers-v2.md	A4. Shared-factor ensemble Newton: **strengthened on H2; fused into B4**	r1-A4
+sources/lead/RESEARCH-challengers-v2.md	A5. Control-variate and importance-sampled Monte Carlo: **stands; fused into B4**	r1-A5
+sources/lead/RESEARCH-challengers-v2.md	A6. Adjoint sampled noise: **stands on all three classes**	r1-A6
+sources/lead/RESEARCH-challengers-v2.md	A7. Load-line junction limiter: **weakened in scope; keep the hook**	r1-A7
+sources/lead/RESEARCH-challengers-v2.md	A8. ParaDiag transient: **verdict changed for H2: a conditional win; still loses on H0 and H1. Superseded by B6**	r1-A8
+sources/lead/RESEARCH-challengers-v2.md	A9. TR-BDF2 with a commit/rollback protocol: **weakened: the protocol stands, the speed claim does not survive matched accuracy**	r1-A9
+sources/lead/RESEARCH-challengers-v2.md	A10. Event-scoped multirate: **stands as blocked; scoped to H0**	r1-A10
+sources/lead/RESEARCH-challengers-v2.md	The rest, briefly	r1-A11, r1-A12, r1-A13, r1-A14
+sources/lead/RESEARCH-challengers-v2.md	Round-1 statements that were decided by laptop arithmetic, redone for H2	r1-A8, r1-A11; card arithmetic: writer `gpu`
+sources/lead/RESEARCH-challengers-v2.md	B. Round-2 candidates	not relevant: heading
+sources/lead/RESEARCH-challengers-v2.md	B1. Mesh-once torn Krylov (supersedes A1 and A2; fusion)	r2-B1
+sources/lead/RESEARCH-challengers-v2.md	B2. Lane-shared mesh, lane-own cells (new; fuses B1 with A4)	r2-B2
+sources/lead/RESEARCH-challengers-v2.md	B3. Exact-product dense fronts on tensor cores (new; the owner's narrow-format lead applied)	r2-B3
+sources/lead/RESEARCH-challengers-v2.md	B4. Iteration-level multilevel Monte Carlo on a shared factor (new estimator; fuses A4, A5, A14, and A6's adjoint)	r2-B4
+sources/lead/RESEARCH-challengers-v2.md	B5. One step machine with dense output: a cost rule for the integrator, events located on the interpolant, a defect audit (fuses A9, A10, event prediction)	r2-B5
+sources/lead/RESEARCH-challengers-v2.md	B6. Time lanes on a chain-bound factor (supersedes A8; H2 only)	r2-B6
+sources/lead/RESEARCH-challengers-v2.md	B7. Order for depth on H2 (ESpice's M6, now measured on the synthetic family)	r2-B7
+sources/lead/RESEARCH-challengers-v2.md	B8. Cancellation-free charge contract (new; all classes; accuracy, not speed)	r2-B8
+sources/lead/RESEARCH-challengers-v2.md	C. Precision representations: what exists, what it guarantees, where it fits this workload	v2-pair, v2-adaptJ, r2-B3; writer `gpu`, 09-toolchain-and-precision.md
+sources/lead/RESEARCH-challengers-v2.md	C.1 Techniques	v2-pair, v2-adaptJ, es-f32; writer `gpu`
+sources/lead/RESEARCH-challengers-v2.md	C.2 Fit to each simulator kernel	writer `gpu`, 09-toolchain-and-precision.md
+sources/lead/RESEARCH-challengers-v2.md	C.3 Verdict by hardware class	writer `gpu`, 09-toolchain-and-precision.md
+sources/lead/RESEARCH-challengers-v2.md	D. Lower bounds, and how far each stack is from them	r2-LB, r2-adj2
+sources/lead/RESEARCH-challengers-v2.md	E. Revised win table	superseded by the round-3 audit 5.1 and brief 2.5
+sources/lead/RESEARCH-challengers-v2.md	F. Architecture hooks: changes and additions to round 1's list	r1-A9, r2-event, r2-defect, r2-B4, r2-B8, br-cache
+sources/lead/RESEARCH-challengers-v2.md	G. Experiments	example trbdf2_dense_event.py, multilevel_monte_carlo.py
+sources/lead/RESEARCH-challengers-v2.md	H. Sources	References of the topic files; writer `gpu`
+sources/lead/round3-AUDIT.md	Round 3 audit	not relevant: title
+sources/lead/round3-AUDIT.md	1. Rerun	lessons-solve.md
+sources/lead/round3-AUDIT.md	1.1 Result per lane	lessons-solve.md
+sources/lead/round3-AUDIT.md	1.2 Mismatches (stated value against observed value)	r3-dedup, r3-P3, r3-L2, r3-F4 (corrected figures used)
+sources/lead/round3-AUDIT.md	1.3 `toolchain` log and rebuild checks	not relevant: toolchain: writer `gpu`
+sources/lead/round3-AUDIT.md	2. Contradictions	not relevant: heading
+sources/lead/round3-AUDIT.md	(a) Post-layout depth: F1, X1, L1 and the real matrices	r3-F1, r3-F2, r3-L1
+sources/lead/round3-AUDIT.md	(b) B1 on real designs, and the work built on B1	r2-B1, br-N2, br-N3
+sources/lead/round3-AUDIT.md	(c) `hardware` against round 2	r1-A8, r2-B6; writer `gpu`
+sources/lead/round3-AUDIT.md	(d) `sources` corrections against the cited files	not relevant: corrections to ESpice facts: writers `linear`, `machine`
+sources/lead/round3-AUDIT.md	(e) "287 unchanged files compile on Zig 0.17.1 with zero errors"	not relevant: toolchain: writer `gpu`
+sources/lead/round3-AUDIT.md	(f) The owner's ruling against "an accuracy number of the simulator's own"	r3-P3, r2-B4; brief decision 6.1
+sources/lead/round3-AUDIT.md	(g) The ensemble estimators	r2-B4, r3-X4, r3-X5, li-IS
+sources/lead/round3-AUDIT.md	Other contradictions found	r3-L2, r2-B2, r2-B6
+sources/lead/round3-AUDIT.md	3. Citations	li-IS, r3-gpulogic; writer `machine`
+sources/lead/round3-AUDIT.md	4. Overclaims	r3-F2, r3-P4, r3-dedup, r3-S1, r3-S2, cA09-pac, r3-X6, r3-X11
+sources/lead/round3-AUDIT.md	5. Reconciled state	not relevant: heading
+sources/lead/round3-AUDIT.md	5.1 Win table	01-cost-model.md to 05-other-analyses.md; the later rounds supersede single cells
+sources/lead/round3-AUDIT.md	5.2 Candidates to register (each with its kill experiment and a fallback to the incumbent)	br-ND, r2-B5, r1-A6, r2-B4, br-N2, r3-P1, r3-dedup, r3-P4, r3-S4, br-H1
+sources/lead/round3-AUDIT.md	5.3 Hooks only	the `hook` rows of ideas-solve.tsv
+sources/lead/round3-AUDIT.md	5.4 Dead (measured, and reproduced here unless marked)	the `closed: measured` rows of ideas-solve.tsv; r1-A14 re-judged
+sources/lead/round3-AUDIT.md	5.5 Corrections the brief needs	not relevant: edits to the brief, applied there
+sources/lead/round3-AUDIT.md	5.6 Open decisions for the owner	r3-P3, r3-S1, r5t-R4, r2-B4; decisions recorded in brief 6
+sources/lead/round4-AUDIT.md	Round 4 audit	not relevant: title
+sources/lead/round4-AUDIT.md	1. Rerun	r3-P3 (ratios), r3-S1; writer `device`
+sources/lead/round4-AUDIT.md	2. `gpu`, from its files	not relevant: card logs: writer `gpu`
+sources/lead/round4-AUDIT.md	3. Citations	writer `machine`
+sources/lead/round4-AUDIT.md	4. Over-reach	r4-D5, r3-S1, r4-Y4, r4-Y1
+sources/lead/round4-AUDIT.md	5. Consistency	r3-P3, r3-S1; 05-other-analyses.md#open
+sources/lead/round4-AUDIT.md	Changes to the brief, verified	applied in the brief; r3-S1, r4-D5, br-nodeset, r3-P3, r3-dedup
+sources/lead/round4-AUDIT.md	Do not adopt	r4-D5, r3-S1 (corrected figures used)
+sources/lead/round4-AUDIT.md	Still unknown	r4-D5, r3-S1; 04-transient-and-time.md#open
+sources/lead/circuit-core-build-prompt.md	Circuit-solver core: research digest, plan and build brief	not relevant: title
+sources/lead/circuit-core-build-prompt.md	1. Goal and ground rules	not relevant: rules of work
+sources/lead/circuit-core-build-prompt.md	2. What is already known	not relevant: heading
+sources/lead/circuit-core-build-prompt.md	2.0 How far to trust it	01-cost-model.md to 05-other-analyses.md use the brief's evidence labels
+sources/lead/circuit-core-build-prompt.md	2.1 The formulation and analysis collection (`circuit-sim-by-hand/`)	cF03, cA09-pac
+sources/lead/circuit-core-build-prompt.md	2.2 ESpice (https://github.com/Scouren/ESpice)	br-planes, es-stale, es-JFNK, es-retry, cA12-mor; 01-cost-model.md#what-we-measured
+sources/lead/circuit-core-build-prompt.md	2.3 Gompute (https://github.com/OmarSiwy/Gompute)	not relevant: Gompute: writer `gpu`
+sources/lead/circuit-core-build-prompt.md	2.4 VerA (https://github.com/Scouren/VerA)	not relevant: VerA: writer `device`
+sources/lead/circuit-core-build-prompt.md	2.5 The state of the research	every registered item and hook has a ledger row: r2-B5, r1-A6, r2-B4, br-N2, r3-P1, r3-dedup, r3-P4, r3-S4, br-H1, br-ND and the `hook` rows
+sources/lead/circuit-core-build-prompt.md	2.6 GPU claims: what was measured on cards, and what is still a model	not relevant: cards: writer `gpu`; r2-B6
+sources/lead/circuit-core-build-prompt.md	3. Decisions taken	cF03; toolchain: writer `gpu`
+sources/lead/circuit-core-build-prompt.md	4. Architecture	not relevant: heading
+sources/lead/circuit-core-build-prompt.md	4.1 Layout	not relevant: folder layout: docs/ARCHITECTURE.md
+sources/lead/circuit-core-build-prompt.md	4.2 Data	br-planes, br-classes, br-lanes
+sources/lead/circuit-core-build-prompt.md	4.3 Kernels and the execution layer	r1-A13
+sources/lead/circuit-core-build-prompt.md	4.4 Device contract	cF03, r1-A9, r2-B8, r3-S2
+sources/lead/circuit-core-build-prompt.md	4.5 Techniques, analyses, the registry and capabilities	not relevant: registry: writer `machine`
+sources/lead/circuit-core-build-prompt.md	4.6 Solvers	br-nodeset, br-cache, r1-A6
+sources/lead/circuit-core-build-prompt.md	4.7 The time loop, events and mixed-signal	r1-A9, r2-event, r2-defect, br-engine
+sources/lead/circuit-core-build-prompt.md	4.8 Scheduler	not relevant: scheduler: writer `machine`
+sources/lead/circuit-core-build-prompt.md	4.9 Planner	br-plan
+sources/lead/circuit-core-build-prompt.md	4.10 Testability	r3-S6; writer `machine`
+sources/lead/circuit-core-build-prompt.md	4.11 The bottleneck bench	br-bench
+sources/lead/circuit-core-build-prompt.md	5. Build order	not relevant: build order, done
+sources/lead/circuit-core-build-prompt.md	6. Open decisions (take the default, log it)	r3-P3, r2-B4, r3-S1; 04-transient-and-time.md#open (the oracle)
+sources/lead/circuit-core-build-prompt.md	7. Done when	not relevant: acceptance of the skeleton
+sources/lead/PLAN.md	The build plan: 3x stock ngspice on every case	not relevant: title
+sources/lead/PLAN.md	Binding rules	O-TI in r2-event, O-BA in br-planes and r5t-R1, O-NV in 02-formulations.md
+sources/lead/PLAN.md	What it should reach	01-cost-model.md#what-we-measured
+sources/lead/PLAN.md	Step 0. A clean base	dec-SC1, r5-BA1
+sources/lead/PLAN.md	Step 1. The three that move everything	pl-1A, pl-1B, r5t-R1
+sources/lead/PLAN.md	Step 2. What is left around the model	r5s-S2, r5s-S3, r5-accept, r5-passes, r5s-S5, pl-memory, pl-prefetch
+sources/lead/PLAN.md	Step 3. Operating points and sweeps	r5t-R2, dec-ST7, r5s-S4, dc-warm
+sources/lead/PLAN.md	Step 4. The linear solver	pl-diag, pl-thin, pl-tiles, pl-prune, pl-wide, cA04-ac, pl-hbtables
+sources/lead/PLAN.md	Step 5. Close the gaps to the original architecture plan	r1-A6, r3-S4, r2-B4, cA08-mf, cA04-pz, cA05-noise, cA05-sens, dec-C3, pl-gpu
+sources/lead/PLAN.md	Step 6. Check it again	r5-critic
+sources/lead/PLAN.md	Not built, and why	pl-sort, pl-tree, pl-prefetch, r5t-R4, r5s-S6, r5s-D1, r5t-C3, r5t-C5, r5t-C8, r5-valuesonly
+sources/lead/FIDELITY.md	Fidelity: what the research chose, what `main` built, and the way to 3x	not relevant: title
+sources/lead/FIDELITY.md	1. The fidelity table	cF03, fid-seed, dec-C1, r5-accept, dc-warm, cA05-noise, cA05-sens, cA04-pz, cA08-mf, cA07-hb, r2-B5, r1-A6, r2-B4, r3-P1, r3-P4, r3-S4; solver rows: writer `linear`
+sources/lead/FIDELITY.md	2. The 3x plan	superseded by r5 check section 8; fid-W
+sources/lead/FIDELITY.md	3. Ordered work list	fid-W
+sources/lead/FIDELITY.md	Decisions for the owner	taken: PLAN
