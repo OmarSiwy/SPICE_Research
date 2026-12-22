@@ -23,7 +23,7 @@
 //!     - `pub fn holds(supplies: Supplies, unknown: usize) bool`
 //!     - `pub fn torn(supplies: Supplies, unknown: usize) bool`
 //!     - `pub fn write(supplies: Supplies, circuit: *const Circuit, volts: []const f64, lanes: usize, x: []f64) void`
-//!     - `pub fn release(supplies: *Supplies, pattern: Pattern, jacobian: []const f64, lanes: usize) void`
+//!     - `pub fn release(supplies: *Supplies, pattern: Pattern, jacobian: []const f64) void`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -50,9 +50,10 @@ pub const Supplies = struct {
     edge_starts: []u32,
     edge_nodes: []u32,
     edge_siemens: []f64,
-    /// `release`'s work: every node's row at the last probe, and the nodes to look at again.
-    row_sums: []f64,
-    lane_sums: []f64,
+    /// `release`'s work: every node's row at the last probe, its sum of
+    /// magnitudes and its sum, and the nodes to look at again.
+    magnitudes: []f64,
+    balances: []f64,
     pending: []u32,
 
     /// The nodes of `circuit` its sources reach, every one a resistor path
@@ -66,10 +67,10 @@ pub const Supplies = struct {
         errdefer gpa.free(memory);
         const edge_siemens = try gpa.alloc(f64, edges);
         errdefer gpa.free(edge_siemens);
-        const row_sums = try gpa.alloc(f64, nodes);
-        errdefer gpa.free(row_sums);
-        const lane_sums = try gpa.alloc(f64, 2 * (nodes - 1));
-        errdefer gpa.free(lane_sums);
+        const magnitudes = try gpa.alloc(f64, nodes);
+        errdefer gpa.free(magnitudes);
+        const balances = try gpa.alloc(f64, nodes);
+        errdefer gpa.free(balances);
         var rest = memory;
         var supplies: Supplies = .{
             .memory = memory,
@@ -80,8 +81,8 @@ pub const Supplies = struct {
             .edge_nodes = take(&rest, edges),
             .pending = take(&rest, nodes),
             .edge_siemens = edge_siemens,
-            .row_sums = row_sums,
-            .lane_sums = lane_sums,
+            .magnitudes = magnitudes,
+            .balances = balances,
         };
         assert(rest.len == 0);
         supplies.link(circuit);
@@ -92,11 +93,11 @@ pub const Supplies = struct {
 
     /// Frees the arrays with the `gpa` that made them.
     pub fn deinit(supplies: *Supplies, gpa: Allocator) void {
-        assert(supplies.origin.len == supplies.row_sums.len);
+        assert(supplies.origin.len == supplies.magnitudes.len);
         gpa.free(supplies.memory);
         gpa.free(supplies.edge_siemens);
-        gpa.free(supplies.row_sums);
-        gpa.free(supplies.lane_sums);
+        gpa.free(supplies.magnitudes);
+        gpa.free(supplies.balances);
         supplies.* = undefined;
     }
 
@@ -140,28 +141,22 @@ pub const Supplies = struct {
     }
 
     /// Frees every held node whose net does not hold it at the point
-    /// `jacobian` (on `pattern`, `lanes` lanes) was assembled at, and the
+    /// `jacobian` (on `pattern`, one lane) was assembled at, and the
     /// nodes that leaves without a hold of their own. Everything on a node
     /// stamps its conductance twice in the node's row, once at the far end,
     /// so a node stays while four times its conductance to neighbours of its
     /// own origin exceeds its row's sum of magnitudes. The entry at ground,
     /// which no column holds, is what the others leave: a row sums to zero
     /// over every node. Asserts the size of `jacobian`.
-    pub fn release(supplies: *Supplies, pattern: Pattern, jacobian: []const f64, lanes: usize) void {
-        assert(jacobian.len == pattern.slotCount() * lanes);
+    pub fn release(supplies: *Supplies, pattern: Pattern, jacobian: []const f64) void {
+        assert(jacobian.len == pattern.slotCount());
         const last = supplies.origin.len - 1;
-        @memset(supplies.row_sums, 0);
-        const magnitudes = supplies.lane_sums[0..last];
-        const balances = supplies.lane_sums[last..];
-        for (0..lanes) |lane| {
-            @memset(supplies.lane_sums, 0);
-            for (pattern.row_of, 0..) |row, slot| {
-                if (row.index() >= last) continue;
-                const value = jacobian[laneIndex(slot, lane, lanes)];
-                magnitudes[row.index()] += @abs(value);
-                balances[row.index()] += value;
-            }
-            for (supplies.row_sums[0..last], magnitudes, balances) |*sum, magnitude, balance| sum.* = @max(sum.*, magnitude + @abs(balance));
+        @memset(supplies.magnitudes, 0);
+        @memset(supplies.balances, 0);
+        for (pattern.row_of, jacobian) |row, value| {
+            if (row.index() >= last) continue;
+            supplies.magnitudes[row.index()] += @abs(value);
+            supplies.balances[row.index()] += value;
         }
         // A node is looked at once, then again each time a neighbour of its
         // net is freed; it is listed at most once at a time.
@@ -193,7 +188,7 @@ pub const Supplies = struct {
         for (supplies.edge_nodes[edges[0]..edges[1]], supplies.edge_siemens[edges[0]..edges[1]]) |neighbour, siemens| {
             same += if (supplies.origin[neighbour] == supplies.origin[node]) siemens else 0;
         }
-        return 4 * same > supplies.row_sums[node];
+        return 4 * same > supplies.magnitudes[node] + @abs(supplies.balances[node]);
     }
 
     /// The resistors by node: a counting sort of the table, both ways.
@@ -343,7 +338,7 @@ test "a node is freed where its net does not outweigh what else hangs on it, and
         var supplies: Supplies = try .init(gpa, &circuit);
         defer supplies.deinit(gpa);
         const half = 2 + device / 2;
-        supplies.release(pattern, &.{ 1, 2, 2, half, 1, -1, -2, -2, -half, -1 }, 1);
+        supplies.release(pattern, &.{ 1, 2, 2, half, 1, -1, -2, -2, -half, -1 });
         for (1..5) |node| try testing.expectEqual(expected, supplies.torn(node));
         try testing.expect(!supplies.torn(0));
     }
@@ -361,7 +356,7 @@ test "the middle of an even divider to ground is not held" {
         defer circuit.deinit();
         var supplies: Supplies = try .init(gpa, &circuit);
         defer supplies.deinit(gpa);
-        supplies.release(pattern, &.{ -1, 1 + 1 / ohms }, 1);
+        supplies.release(pattern, &.{ -1, 1 + 1 / ohms });
         try testing.expectEqual(expected, supplies.torn(1));
     }
 }
