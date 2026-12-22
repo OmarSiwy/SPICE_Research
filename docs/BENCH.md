@@ -1847,7 +1847,7 @@ which path evaluated each transistor; the present one does (VK9).
 
 ## 29. A window of time steps (DECISIONS TW1 to TW9), counts and accuracy
 
-One worker; no time is quoted: this host has two threads of one core. The
+One worker; no time is quoted: this host shares its two CPUs. The
 decks are `research/window/kill_line.py`'s. Rounds, then evaluations of the
 circuit; `win.cpp` is round 5's prototype.
 
