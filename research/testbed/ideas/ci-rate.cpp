@@ -13,6 +13,9 @@
 //          local=1: K by node, against the largest update among the nodes it shares a device with; a node whose
 //          neighbourhood has not moved since the start takes the largest K seen lately. local=0: one K for the circuit (the
 //          first form that worked, one lane only: 1.45x on the small cases, 1.19x on logic_10k, where some node always switches)
+//          polish=1: where ngspice's own test accepts, its last update is taken too instead of thrown away. It costs one
+//          product and leaves the square of that update's error where ngspice leaves the update (added after the first
+//          classes: some cases stayed over their limit however small `skip` was)
 // kill: under 1.3x fewer factors at equal error on the busy or the gain group, or an error over 1.1 of ngspice's there
 // kill-if: at_equal_error("busy", "factors") < 1.3 or at_equal_error("gain", "factors") < 1.3 or error_ratio("busy") > 1.1 or error_ratio("gain") > 1.1
 // record: none
@@ -27,6 +30,7 @@
 static void by_node(Run& run, double skip, double forget, double wrong) {
     struct State { Vec constant, around; std::map<long, Vec> before; double recent = -1; };   // `before` by lane
     auto state = std::make_shared<State>();
+    const bool polish = run.option("polish", 1);
     run.hooks.accept.wrap([=](auto inner) {
         return [=](Run& run, Lane& lane) {
             const Answer answer = inner(run, lane);
@@ -56,7 +60,8 @@ static void by_node(Run& run, double skip, double forget, double wrong) {
             }
             before = s.around;
             while (s.before.size() > 80) s.before.erase(s.before.begin());
-            if (answer == Answer::accept || lane.limited || lane.before.first) return answer;
+            if (answer == Answer::accept) { if (polish) take_update(run, lane); return answer; }
+            if (lane.limited || lane.before.first) return answer;
             if (lane.iterations == 1 && after_corner(run, lane)) return answer;
             if (s.recent < 0) return answer;
             for (int n : c.node_of) {

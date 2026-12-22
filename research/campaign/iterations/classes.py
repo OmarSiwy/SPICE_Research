@@ -47,7 +47,7 @@ def run(case, who, options):
     return result
 
 
-print(f"{'+'.join(ideas)} {' '.join(a.options)}\n{'case':16s} scale | iterations a step | fewer: rounds iters evals factors solves entries | of limit | total: worst  rms | notes")
+print(f"{'+'.join(ideas)} {' '.join(a.options)}\n{'case':16s} scale | iterations a step | fewer: rounds iters evals factors solves entries | of limit, of ngspice's | total: worst  rms | notes")
 worse, total = [], {}
 for scale in (float(s) for s in a.scales.split(",")):
     with ThreadPoolExecutor(2) as pool:
@@ -71,6 +71,6 @@ for scale in (float(s) for s in a.scales.split(",")):
             total.setdefault(t, []).append(v)
         notes = " ".join(f"{n}={v:g}" for n, v in idea["notes"].items() if n != "levels")
         print(f"{case:16s} {scale:5g} | {b['iterations'] / b['steps']:6.2f} {i['iterations'] / i['steps']:8.2f}  | " + " ".join(f"{v:6.2f}" for v in fewer) +
-              f" | {judged['share']:8.3f} | {whole['worst']:7.4f} {whole['rms']:7.4f} | {'WORSE ' if bad else ''}{'grid ' if moved else ''}{notes}", flush=True)
+              f" | {judged['share']:8.3f} {idea['added']['worst'] / base['added']['worst'] if 'added' in idea and 'added' in base else float('nan'):8.3f} | {whole['worst']:7.4f} {whole['rms']:7.4f} | {'WORSE ' if bad else ''}{'grid ' if moved else ''}{notes}", flush=True)
 print("geometric mean: " + " ".join(f"{t} {math.exp(sum(math.log(v) for v in vs) / len(vs)):.2f}" for t, vs in total.items() if all(0 < v < math.inf for v in vs)))
 print("class: " + ("worse on " + ", ".join(dict.fromkeys(worse)) if worse else "no worse on every case run"))
