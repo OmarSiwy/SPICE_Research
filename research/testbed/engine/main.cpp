@@ -34,19 +34,50 @@ struct Table {
 
 struct Error { double worst = 0, rms = 0; };
 
-// The error at the run's own points against a table with finer ones, read along its lines. Every node counts.
-static Error against(const Table& fine, const std::vector<Point>& points) {
+// The times at which a source bends, ascending, 0 and the end among them.
+static Vec corners_of(const Circuit& c) {
+    const double end = c.analysis.end;
+    Vec all{0, end};
+    for (const Source& s : c.sources) {
+        if (s.is_dc) continue;
+        for (int n = 0; s.delay + n * s.period < end; n++) {
+            const double t = s.delay + n * s.period;
+            for (double corner : {t, t + s.rise, t + s.rise + s.width, t + s.rise + s.width + s.fall}) if (corner < end) all.push_back(corner);
+        }
+    }
+    std::sort(all.begin(), all.end());
+    return all;
+}
+
+// The error at the run's own points against the fine table, which is read by the cubic through four of its points that no
+// corner parts (fine.py's `read`). Every node counts.
+static Error against(const Table& fine, const Vec& corners, const std::vector<Point>& points) {
+    const double near = 1e-17;
+    std::vector<long> edges{0};                 // the rows at corners
+    for (double corner : corners) {
+        long r = edges.back();
+        while (r < fine.rows - 1 && fine.row(r)[0] < corner - near) r++;
+        if (r > edges.back()) edges.push_back(r);
+    }
+    if (edges.back() < fine.rows - 1) edges.push_back(fine.rows - 1);
     Error e;
     double sum = 0, weight = 0;
     long at = 0;
+    size_t piece = 0;
     for (const Point& p : points) {
-        while (at + 2 < fine.rows && fine.row(at + 1)[0] < p.time) at++;
-        while (at > 0 && fine.row(at)[0] > p.time) at--;
-        const double *low = fine.row(at), *high = fine.row(at + 1);
-        const double u = (p.time - low[0]) / (high[0] - low[0]);
+        while (at + 2 < fine.rows && fine.row(at + 1)[0] <= p.time + near) at++;
+        while (piece + 2 < edges.size() && edges[piece + 1] <= at) piece++;
+        const long low = edges[piece], high = edges[piece + 1], count = std::min(high - low + 1, 4L);
+        const long first = std::max(low, std::min(at - 1, high - count + 1));
+        double w[4];
+        for (long j = 0; j < count; j++) {
+            w[j] = 1;
+            for (long m = 0; m < count; m++) if (m != j) w[j] *= (p.time - fine.row(first + m)[0]) / (fine.row(first + j)[0] - fine.row(first + m)[0]);
+        }
         double square = 0;
         for (long n = 1; n <= fine.columns; n++) {
-            const double d = p.x[n] - (low[n] + u * (high[n] - low[n]));
+            double d = p.x[n];
+            for (long j = 0; j < count; j++) d -= w[j] * fine.row(first + j)[n];
             e.worst = std::max(e.worst, std::fabs(d));
             square += d * d;
         }
@@ -170,6 +201,7 @@ int main(int argc, char** argv) {
         for (long n = 1; n <= ngspice.columns; n++) start[n] = ngspice.row(0)[n];
         run_transient(run, start);
         extra << "\"seconds\": " << seconds() << ", ";
+        if (run.clocked) { extra << "\"parts\": {"; const char* comma = ""; for (auto& [what, v] : run.seconds) { extra << comma << "\"" << what << "\": " << v; comma = ", "; } extra << "}, "; }
         unsigned long bits = 14695981039346656037ul;
         for (const Point& p : run.published) bits = digest(bits, p.x);
         extra << "\"answer\": \"" << std::hex << bits << std::dec << "\", ";
@@ -183,7 +215,7 @@ int main(int argc, char** argv) {
         extra << "\"same_grid\": " << (same ? "true" : "false") << ", ";
         if (same) extra << "\"from_ngspice\": " << apart << ", ";
         if (fine.read(data + "/cases/" + name + ".fine")) {
-            const Error e = against(fine, run.published);
+            const Error e = against(fine, corners_of(run.circuit), run.published);
             extra << "\"error\": {\"worst\": " << e.worst << ", \"rms\": " << e.rms << "}, ";
             const Error f = at_fine_times(fine, start, run.published);
             extra << "\"error_at_fine\": {\"worst\": " << f.worst << ", \"rms\": " << f.rms << "}, ";

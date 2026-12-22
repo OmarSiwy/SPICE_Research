@@ -50,7 +50,7 @@ $R get  <name> <folder>     # the records it wrote (runs/*.json and other files 
 - It pushes the branch's **last commit**, with its history, to the owner's **public** repository. Commit first; publish nothing that is not ours.
 - Commands run in `research/testbed`. Data, ngspice and the transistor are built from public sources (`remote/setup.sh`) and cached; `remote/check.py` compares them with `cases.json` and `matrices.json`. A branch with cases of its own makes the missing ones by itself; commit its `cases.json`.
 - **Counts only.** `timed.sh` and `--timed` refuse there, and the matrix bench's microseconds mean nothing.
-- The straight-line kernels are not published, so evaluations there are VerA's own: the same counts at ngspice's defaults, more time. The last digits differ. On the other scales of a sweep a busy case can then take a slightly different grid (`logic_1k`: 645 steps here, 628 there, at 0.35), and `ring_*` and `op_mesh_*` from a cold start, and the matrices of `mesh_1k_shuffled`, take another path: compare those within one machine.
+- Both sides use the same generated transistor (research/testbed/model/public.sh: VerA at Scouren/VerA 591672b0 with its straight-line kernels). On the other scales of a sweep a busy case can then take a slightly different grid (`logic_1k`: 645 steps here, 628 there, at 0.35), and `ring_*` and `op_mesh_*` from a cold start, and the matrices of `mesh_1k_shuffled`, take another path: compare those within one machine.
 
 ## Reading the table
 
@@ -67,14 +67,19 @@ An idea is as good as its worst case, and has no class until the groups `gain` a
 
 Passing ngspice's own test is no proof of accuracy, and solving its steps better does not always lower the total: judge by this.
 
+**An idea that moves the time grid is judged by `../campaign/steps/sweep.py` as well.** The error above is read at the points a run publishes, so a rule that publishes no point where the answer is hard looks better than it is. `sweep.py <case> <idea> [name=value] / <idea> ...` reads every run at each time of the fine run too, along the lines between its points, which is what `wrdata` gives a user, and prints the whole curve of work against error, so that one lucky grid shows. **The saving to quote is the least over the worst node and time and the root mean square, on both readings, and on every case**: one case that ends above ngspice's error puts the idea in the class `worse` (CAMPAIGN.md). The third reading it prints, along a monotone cubic, is for information: at tight tolerances it is up to nine times further from the fine run than the lines are, so it measures the cubic.
+
+`clock=1` prints the seconds spent evaluating, factoring and solving, `threads=<n>` spreads the evaluation over cores, `klu=1` takes ngspice's solver in place of the testbed's: for timed runs of the program itself.
+
 **Times are modelled**, from the log of every round and the prices in `prices.json`, each with its source. They leave out set-up. `--timed` measures this program on one core; `--timed` takes the lock itself. The matrix bench always measures: its times count only when the whole command ran under `/home/claude/work/build/timed.sh`. Never put `--timed` under it: it would wait for itself.
 
 ## What it cannot say
+
+(Settled 2026-12-22: ngspice's odd refusals on repeated short pulses. A source there asks for its next corner only when it lands on the one before; where a period begins, a rounding can make it ask for the present time, the request is ignored, and the next step runs into an edge it does not know. The testbed now does the same arithmetic, down to how ngspice reads a number: `next_known_corner` in `engine/baseline.cpp`, `ngspice_number` in `engine/circuit.cpp`. All transients agree in steps, refusals and iterations, `campaign/steps/own_snaps.py`'s ten among them. An idea that replaces `propose` does not have this quirk.)
 
 - Models other than BSIM4, inductors, floating sources, events and digital blocks.
 - Anything about threads, cache lines or a card that is not a price in `prices.json`: those need the machine.
 - An error smaller than the fine run's own.
 - A saving in Newton iterations from a cold start on `ring_*` and `op_mesh_*` below about 3x: ngspice's own count moves that much with the order of the nodes (`spread` in `cases.json`; `--baseline` prints `chaotic`).
 - One price a product: a solver that makes a product cheaper (lanes, blocks) shows it only in the matrix bench, where it is timed. The testbed's own LU refuses factors of over 3e8 products (`mgmt_protect`, `RAM128`): an idea for those brings its own.
-- Pulses under some 50 ps: ngspice rejects 2 to 6 steps there that the testbed takes, and the grids part (found with `snap`; cause not looked for).
 - The layouts have real wires and synthetic device values.

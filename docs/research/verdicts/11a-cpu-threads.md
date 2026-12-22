@@ -228,7 +228,9 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **Evidence.** [r5 small, 3. Candidates](../sources/r5/small/REPORT.md#3-candidates) (D11).
 - **Best number.** 0.35 ms (measured). **Where:** none.
 
-### own-indep What a cheap evaluation does to parallelism: OPEN
+### own-indep What a cheap evaluation does to parallelism: TAKEN (answered)
+
+**2026-12-22, campaign (no change).** What is independent now: the steps of a window, after linearising. Dependent rounds at the same error for W = 8, 16, 32, 64: logic_1k 218, 156, 125, 93 (ngspice 1,180); sampler_1k 104, 69, 44, 30 (662); sram_1k 61, 43, 35, 26 (346); ring_1k 74, 41, 25, 24 (507). The iterations grow by 1.2 to 1.5x at W = 8 and 2.6 to 4.7x at 64, which a card gives away and cores do not. [report](../../../research/campaign/steps/REPORT.md).
 
 - **What it is.** The owner's question: which work is independent, now that arithmetic is cheap. Within an iterate, device evaluations are independent of each other. Iterates of a step and steps of a run are not. The evaluation is now 80 ns and a meeting 0.9 µs, so a meeting costs 11 evaluations; it used to cost 20 µs against 900 ns, 22 evaluations.
 - **Reasoning.** The ratio of meeting to evaluation has only halved, although both fell by more than ten. So parallelism inside an iterate has the same shape as before: it needs hundreds of awake devices. Small and quiet circuits are sequential at 3 to 4 µs an iterate, and only fewer iterates, or work on several steps at once, can shorten them further (argued here).

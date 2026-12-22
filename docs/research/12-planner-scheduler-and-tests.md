@@ -73,7 +73,7 @@ Ordered by what they could be worth. Each has a verdict with its next experiment
 7. **Refactors are assumed to be 300 for every transient** (D-OR3), so long runs refuse the ordering that would repay them.
 8. **Starts judged on one run** (ES06-29): move `gmin` by 1% thirty times and compare spreads.
 
-9. **Internal nodes of BSIM4 are judged as currents** (D-L7): a floor of 1e-12 V in place of 1e-6, and no gmin in the ladder. Read from the code, not run; a cheap candidate for the known gap `bsim4_resistance_modes`.
+9. **Internal nodes of BSIM4 are judged as currents** (D-L7): a floor of 1e-12 V in place of 1e-6, and no gmin in the ladder. Read from the code, not run; it was not the cause of the known gap `bsim4_resistance_modes`, which closed without it.
 10. **No measured ensemble has device mismatch** (D-B11).
 
 *Contradictions.* [ARCHITECTURE, 17. The time loop, events and the registered items](../ARCHITECTURE.md#17-the-time-loop-events-and-the-registered-items) still says N2 runs only when pinned; the code runs a trial solve since 5d61a87. `src/plan/registered.zig` counts B5 and N2 as proven; neither has a wall-time win on a case a user would run through the planner.

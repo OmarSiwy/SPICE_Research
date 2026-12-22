@@ -89,7 +89,7 @@ Ordered by expected gain over cost of the test.
 | **Bordered blocks** along the design's hierarchy [ES-bbd](verdicts/06c-linear-solver-reuse-solve-sweeps.md#es-bbd-bordered-block-diagonal-form-with-block-bypass-open) | unchanged blocks skip, equal blocks batch | border pairs on RAM256; kill over 30% |
 | **B2 with N2's block** [B2](verdicts/07-large-and-post-layout.md#b2-one-mesh-factor-for-all-lanes-thin-cells-per-lane-open-re-judge) | per-lane factor at most 12% of the whole | 16 BSIM4 corners; kill under 2x |
 
-Also open, not ranked: [G2](verdicts/07-large-and-post-layout.md#g2-n3-keeping-capacitors-inside-each-block-n3i-open) for logic designs, [r5s-S7](verdicts/02a-formulations.md#r5s-s7-ladder-condensation-open) for regular wire ladders. No transient has yet run on a stiff mesh in our core, so N2's gain in time over a transient is unmeasured ([RQ-38](verdicts/12f-time-loop-and-skipping-decisions.md#rq-38-transient-on-a-stiff-supply-mesh-open)).
+Also open, not ranked: [G2](verdicts/07-large-and-post-layout.md#g2-n3-keeping-capacitors-inside-each-block-n3i-open) for logic designs, [r5s-S7](verdicts/02a-formulations.md#r5s-s7-ladder-condensation-open) for regular wire ladders. Transients on a stiff mesh complete in our core since DECISIONS SC6, but N2's gain in time over one is unmeasured ([RQ-38](verdicts/12f-time-loop-and-skipping-decisions.md#rq-38-transient-on-a-stiff-supply-mesh-taken-a-defect-of-ours-fixed)).
 
 Weak evidence, to keep in mind:
 

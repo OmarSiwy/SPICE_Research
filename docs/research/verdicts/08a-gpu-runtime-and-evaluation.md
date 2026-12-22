@@ -161,7 +161,7 @@ Against 76 ns that same kernel repays from about 1,800 instances on one core and
 
 ### A11 Lane-parallel envelope: pointer to r1-A11
 
-**Settled 2026-12-22.** One idea, one verdict: [r1-A11](05a-small-signal-periodic-envelope.md#r1-a11-all-slow-points-of-an-envelope-at-once-open-re-judge). Below is this lane's reading, kept for its numbers. Its ledger row said: status never tested; argued; best number 3 to 5x at 64 slow points on a datacenter card (argued).
+**Settled 2026-12-22.** One idea, one verdict: [r1-A11](05a-small-signal-periodic-envelope.md#r1-a11-all-slow-points-of-an-envelope-at-once-taken). Below is this lane's reading, kept for its numbers. Its ledger row said: status never tested; argued; best number 3 to 5x at 64 slow points on a datacenter card (argued).
 
 **What it is.** Envelope analysis with all P points of the slow axis solved at once, each point one lane that integrates one fast period.
 

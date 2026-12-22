@@ -25,7 +25,6 @@ const plan = @import("plan");
 const documents = @import("documents");
 const linear = @import("known_gaps/linear.zig");
 const time = @import("known_gaps/time.zig");
-const models = @import("known_gaps/models.zig");
 const periodic = @import("known_gaps/periodic.zig");
 
 /// One known gap.
@@ -49,7 +48,6 @@ const Gap = struct {
 /// Every known gap of the tree. Removing a body's stub without removing its
 /// row fails the run, and so does a row whose check stops failing.
 const gaps = [_]Gap{
-    .{ .name = "bsim4_resistance_modes", .item = null, .body = "`src/device/vera_map.zig` or `src/analysis/op.zig`", .source = "ngspice 45.2 through OSDI (plain Newton; its cold start, `MODEINITJCT`, is one candidate)", .expected = error.LaneFailed, .check = models.resistanceModes },
     .{ .name = "exact_product_front", .item = null, .hook = "none: B3, a hook for FP64-poor cards", .body = "`src/solver/linear/sparse_lu/front.zig` (`exactProduct`)", .source = "Ozaki, Ogita, Oishi and Rump, Numer. Algorithms 59, 2012 (error-free splitting); round 4 brief 2.5, \"Narrow precision\"", .expected = error.NotBuilt, .check = linear.exactProductFront },
     .{ .name = "periodic_digital_state", .item = null, .hook = "none: a digital primitive's bits in a periodic steady state", .body = "`src/analysis/pss.zig` (`shoot`) and `src/periodic/flow.zig`", .source = "ESpice `development` `src/analysis/pss/Shoot.zig` and `TODO.md` Part B 5.2 (a5364cd)", .expected = error.LaneFailed, .check = periodic.periodicDigitalState },
     .{ .name = "warped_envelope", .item = .warped_envelope, .body = "`src/solver/integrate/warped_envelope.zig`", .source = "round 3 `timescales/s2_envelope.py`", .expected = error.NotBuilt, .check = time.warpedEnvelope },

@@ -4,12 +4,17 @@ The owner's goal (2026-12-22): test all the ideas; then invent more; then write 
 
 **The target since 2026-12-22, 10:05: 50x stock ngspice on large circuits**, 3x still the floor on small ones. "Large" is read as 10,000 transistors and more, and extracted layouts; ngspice runs with OpenMP on the same cores. What that asks (arithmetic on measured runs; ngspice's from other hosts, so good to about 1.5x):
 
-| Case | ngspice, 1 thread; 16 | Allowed for 50x over 16 threads | Core with kernels, 1 thread | What stands in the way |
+**Corrected 22 Dec, 13:45.** The first table here mixed machines: ngspice's 14 to 16 s came from our own slow, loaded host, the new designs' times from modern server cores. A ratio is only quoted from one machine, one turn, against the faster of ngspice's two solvers, which is KLU by 6 to 8x; ngspice's default is Sparse 1.3. On one EPYC 9655P core (research/campaign/matrix):
+
+| Transient | ngspice, KLU, 1 thread: whole; its factor and solve | ngspice, Sparse 1.3 (default) | Allowed for 50x over KLU, 1 thread | Known of our new designs |
 |---|---|---|---|---|
-| `tran_chain_10k` | 14.3 s; 4.0 | 80 ms, 136 us an iteration | 1.6 s | everything serial: solve, passes and steps. Evaluating all devices on 16 ideal cores is 28 ms by itself, so replay and the window are both needed |
-| `tran_post_2k` | 3.2 s; 1.6 | 31 ms, 66 us an iteration | 0.67 s | the same, with less evaluation to spread |
-| `logic_10k` | 15.8 s; not measured | 315 ms over one thread | 3.2 s | **the factor**: 286 of 4.5 ms in series are 1.3 s, a cap of 12x over one thread |
-| extracted layouts | not run | | not run | the factor: 100 to 1,500 ms each. ngspice's is scalar on a poor ordering, so 50x is most natural here |
+| `logic_10k` | 7.2 s; 4.0 | 57 s | 140 ms | held factor: linear part alone 157 ms on one core, about 46 on 8 (priced); blocks: 339 ms on one core, 23 on 16 (priced) |
+| `digital_pll`, 4,343 transistors | 3.3 s; 1.7 | 22 s | 65 ms | linear part 383 ms on one core: **6x too slow** |
+| `caravel_clocking`, 4,624 | 2.9 s; 1.3 | 18 s | 58 ms | 373 ms: the same |
+| `mgmt_protect`, 48,356 | about 2,760 s (5.5 s a system, scaled from 1 ps) | not run | 55 s | linear part 10.1 s |
+| `tran_chain_10k` | not run there | | | home host, same turn: 11.7 s against 1.58, 7.4x |
+
+ngspice with OpenMP on 16 cores speeds up its evaluation only: `logic_10k` cannot fall under its 4.0 s of factor and solve, so 50x over 16 threads allows at least 80 ms there.
 
 So the batches on factor and solve weigh as much as steps, and an idea that only helps under 1,000 transistors is second in line.
 

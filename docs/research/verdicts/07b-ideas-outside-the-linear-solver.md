@@ -14,7 +14,7 @@ These came from sources only the `linear` writer read (ESpice notes 04, 07, 09 a
 
 ### X5 Pilot surrogate as control variate and start: pointer to r3-X5
 
-**Settled 2026-12-22.** One idea, one verdict: [r3-X5](05b-ensembles-and-mixed-signal.md#r3-x5-surrogate-as-control-variate-open). Below is this lane's reading, kept for its numbers. Its ledger row said: status hook; Unbiased whatever the fit; best number 25x lower variance floor with 56 pilots, 45 to 1,448x under B4 (measured, toy).
+**Settled 2026-12-22.** One idea, one verdict: [r3-X5](05b-ensembles-and-mixed-signal.md#r3-x5-surrogate-as-control-variate-taken). Below is this lane's reading, kept for its numbers. Its ledger row said: status hook; Unbiased whatever the fit; best number 25x lower variance floor with 56 pilots, 45 to 1,448x under B4 (measured, toy).
 
 - **What it is.** Fit a low-degree polynomial of the parameters to a few full solves; use it as a control variate with known mean and as every lane's start.
 - **Reasoning.** Unbiased whatever the fit. Terms grow with the square of the dimension, so about 30 parameters is the argued limit; measured at 6.
@@ -23,7 +23,7 @@ These came from sources only the `linear` writer read (ESpice notes 04, 07, 09 a
 
 ### X6 Rational one-shot window: pointer to r3-X6
 
-**Settled 2026-12-22.** One idea, one verdict: [r3-X6](04b-parallel-in-time.md#r3-x6-rational-one-shot-window-open). Below is this lane's reading, kept for its numbers. Its ledger row said: status never tested; Kept for full-rate cards only because five complex factors cost more than one real one on a host; best number 4 to 5 independent complex solves give a linear window to 1e-8 to 1e-10 at any length, against 6 to 16 sequential solves (measured, counts).
+**Settled 2026-12-22.** One idea, one verdict: [r3-X6](04b-parallel-in-time.md#r3-x6-rational-one-shot-window-taken-circuits-without-a-transistor). Below is this lane's reading, kept for its numbers. Its ledger row said: status never tested; Kept for full-rate cards only because five complex factors cost more than one real one on a host; best number 4 to 5 independent complex solves give a linear window to 1e-8 to 1e-10 at any length, against 6 to 16 sequential solves (measured, counts).
 
 - **What it is.** exp(z) is approximated by a sum of c_k / (z - p_k); then x(h) is a sum of independent shifted solves (h G + p_k C)^-1 C x0, half of them by symmetry.
 - **Reasoning.** Kept for full-rate cards only because five complex factors cost more than one real one on a host. The shifted solves are exactly the fused AC kernel (0.83 us a frequency at 100 stages), and the four or five of them fit one vector of eight lanes. It handles linear parts only and must be cut at source breakpoints.
@@ -70,7 +70,7 @@ These came from sources only the `linear` writer read (ESpice notes 04, 07, 09 a
 
 ### Y2c Tensor-train or cut-HDMR surrogate: pointer to r4-Y2c
 
-**Settled 2026-12-22.** One idea, one verdict: [r4-Y2c](05b-ensembles-and-mixed-signal.md#r4-y2c-cut-hdmr-surrogate-open). Below is this lane's reading, kept for its numbers. Its ledger row said: status hook; Better than X5 below about 10 parameters, useless above 20; best number 0.010 mV at 577 solves against X5's 0.10 mV at 500 (measured, toy).
+**Settled 2026-12-22.** One idea, one verdict: [r4-Y2c](05b-ensembles-and-mixed-signal.md#r4-y2c-cut-hdmr-surrogate-open-on-its-line-at-120-parameters-good-at-20). Below is this lane's reading, kept for its numbers. Its ledger row said: status hook; Better than X5 below about 10 parameters, useless above 20; best number 0.010 mV at 577 solves against X5's 0.10 mV at 500 (measured, toy).
 
 - **What it is.** Sum of one- and two-parameter functions on a small grid.
 - **Reasoning.** Better than X5 below about 10 parameters, useless above 20.
@@ -329,7 +329,9 @@ These came from sources only the `linear` writer read (ESpice notes 04, 07, 09 a
 - **What would improve or reopen it.** Next to `lin-pz-sparse`: 16 points around the band of interest on `ac_amp_100`, against the dense path.
 - **Evidence.** [r3 crossfield §3](../sources/r3/crossfield/REPORT.md#3-leads-examined-one-line-each)
 
-### lin-flows Subset simulation, cross-entropy and flow-based importance sampling: OPEN
+### lin-flows Subset simulation, cross-entropy and flow-based importance sampling: TAKEN (the mixture; no flow was trained)
+
+**2026-12-22, campaign (unbiased).** Two and a half regions of failure at 1.9e-5 in 12 parameters. The planned mean shift finds one and stays 28 to 31% low however many runs it gets, with no warning. Cross-entropy with six Gaussians is within 10% at 16,000 runs (3% at 64,000), but 99% off at 1,000; subset simulation needs over 64,000. Runs are independent, so cores and card alike. **Lesson.** A sampler that misses a region reports a small error bar: demand two starts. [report](../../../research/campaign/steps/REPORT.md).
 
 - **What it is.** Learn a better sampling density for rare failures.
 - **Reasoning.** Unbiased because the density is exact. Mean-shift sampling is planned first.
@@ -359,7 +361,9 @@ These came from sources only the `linear` writer read (ESpice notes 04, 07, 09 a
 
 **2026-12-22, campaign.** Counted with replay on, as asked. A second entry at vntol saves 1.6% of what is left on `logic_1k`, 3.1% on `ring_1k`, 0.2% on `sram_1k`, 0.1% on `sampler_1k` and on ten clocked periods. At a hundred times that radius, judged by the true error, two entries save 4 to 13%, and an entry is 40 more values a device to keep and compare. Trajectories do not come back to old points, they pass near them. [report](../../../research/campaign/evaluations/REPORT.md), `ce-census`.
 
-### src-growth Step growth of 4x on linear decks: OPEN
+### src-growth Step growth of 4x on linear decks: DISCARDED
+
+**2026-12-22, campaign (worse).** The same idea as [RS-Grow](12f-time-loop-and-skipping-decisions.md#rs-grow-let-the-step-grow-four-times-on-linear-circuits-discarded), measured there. [report](../../../research/campaign/steps/REPORT.md).
 
 - **What it is.** Let the step grow four times after an accepted step instead of twice.
 - **Reasoning.** RSpice does it on linear circuits; ESpice filed it as a change of grid. It saves steps only after breakpoints.

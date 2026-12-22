@@ -183,7 +183,7 @@ Topic: [08-gpu](../08-gpu.md). The host these ideas must beat has moved: thin fa
 
 ### B6 Time lanes on a chain-bound factor: pointer to r2-B6
 
-**Settled 2026-12-22.** One idea, one verdict: [r2-B6](04b-parallel-in-time.md#r2-b6-time-lanes-on-a-chain-bound-factor-open). Below is this lane's reading, kept for its numbers. Its ledger row said: status never tested; re-priced from 7-57x to 0.8-12x (model); best number 0.8 to 12x (model).
+**Settled 2026-12-22.** One idea, one verdict: [r2-B6](04b-parallel-in-time.md#r2-b6-time-lanes-on-a-chain-bound-factor-discarded). Below is this lane's reading, kept for its numbers. Its ledger row said: status never tested; re-priced from 7-57x to 0.8-12x (model); best number 0.8 to 12x (model).
 
 **What it is.** Solve a window of 55 to 263 time steps as complex lanes of one factor, on a circuit whose factor is bound by its dependency chain (ParaDiag as a preconditioner).
 
@@ -217,7 +217,7 @@ The discard covers this preconditioner, not windows in general. WIN's exact swee
 
 ### X6 Rational window solver: pointer to r3-X6
 
-**Settled 2026-12-22.** One idea, one verdict: [r3-X6](04b-parallel-in-time.md#r3-x6-rational-one-shot-window-open). Below is this lane's reading, kept for its numbers. Its ledger row said: status never tested; solve counts on source-free windows; best number 4 to 5 parallel against 6 to 16 sequential solves (counts).
+**Settled 2026-12-22.** One idea, one verdict: [r3-X6](04b-parallel-in-time.md#r3-x6-rational-one-shot-window-taken-circuits-without-a-transistor). Below is this lane's reading, kept for its numbers. Its ledger row said: status never tested; solve counts on source-free windows; best number 4 to 5 parallel against 6 to 16 sequential solves (counts).
 
 **What it is.** A rational approximation of the matrix exponential turns a linear window into 4 to 5 independent complex solves instead of 6 to 16 steps.
 

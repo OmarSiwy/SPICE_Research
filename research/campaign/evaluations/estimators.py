@@ -271,9 +271,8 @@ def compare_tail(problem, truth, n, second=None, replicates=40):
     }
     if second is not None:
         def both(r):
-            a, u = found(r)
-            b, v = search(problem, r, start=second(a))
-            return shifted(problem, r, n - u - v, [a, b], u + v)
+            a, u = found(r)                     # a cell's two sides are alike, so the second point needs no search of its own
+            return shifted(problem, r, n - u, [a, second(a)], u)
         methods["shift to both regions"] = both
     for name, method in methods.items():
         got = replicated(method, range(2000, 2000 + replicates))
