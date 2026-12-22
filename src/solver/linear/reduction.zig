@@ -221,10 +221,13 @@ pub const Reduction = struct {
                 for (split.unknowns, 0..) |unknown, to| shared.store(F, shared.inner, to, first, shared.load(F, shared.rhs, unknown, first));
                 for (split.sources, 0..) |source, k| {
                     const step = shared.stepOf(F, source, first);
-                    if (!F.any(F.cmp(.neq, step, F.splat(0)))) continue;
+                    const moves = F.cmp(.neq, step, F.splat(0));
+                    if (!F.any(moves)) continue;
                     for (split.column_starts[k]..split.column_starts[k + 1], split.columnRows(k)) |entry, row| {
                         if (row >= split.unknowns.len) continue;
-                        shared.store(F, shared.inner, row, first, shared.load(F, shared.inner, row, first) - shared.load(F, shared.jacobian, entry, first) * step);
+                        // A lane that stands keeps its bits, a negative zero's sign too, whatever its neighbours do.
+                        const before = shared.load(F, shared.inner, row, first);
+                        shared.store(F, shared.inner, row, first, F.select(moves, before - shared.load(F, shared.jacobian, entry, first) * step, before));
                     }
                 }
             }
@@ -252,11 +255,13 @@ pub const Reduction = struct {
                 }
                 for (split.sources, 0..) |source, k| {
                     const step = shared.load(F, shared.rhs, source.node, first);
-                    if (!F.any(F.cmp(.neq, step, F.splat(0)))) continue;
+                    const moves = F.cmp(.neq, step, F.splat(0));
+                    if (!F.any(moves)) continue;
                     for (split.column_starts[k]..split.column_starts[k + 1], split.columnRows(k)) |entry, row| {
                         if (row < split.unknowns.len) continue;
                         const branch = split.sources[row - split.unknowns.len].branch;
-                        shared.store(F, shared.rhs, branch, first, shared.load(F, shared.rhs, branch, first) - shared.load(F, shared.jacobian, entry, first) * step);
+                        const before = shared.load(F, shared.rhs, branch, first);
+                        shared.store(F, shared.rhs, branch, first, F.select(moves, before - shared.load(F, shared.jacobian, entry, first) * step, before));
                     }
                 }
                 for (split.sources) |source| {
@@ -444,5 +449,30 @@ test "the reduced step is the whole system's, held nodes and branch currents inc
             try dense_lu.solveDense(n, whole_matrix, want);
             for (want, 0..) |value, at| try testing.expectApproxEqAbs(value, step[laneIndex(at, lane, lanes)], 1e-12);
         }
+    }
+}
+
+test "a lane whose source stands keeps its right-hand side's bits beside one whose source moves" {
+    // Oracle: by hand. Node 0 is held by branch 2 and couples to node 1 with -1. Lane 0
+    // steps the source by 1, so its right-hand side gains 1; lane 1 does not, and its
+    // negative zero, less -1 times zero, would turn positive.
+    const gpa = testing.allocator;
+    var pool: exec.Pool = try .init(gpa, testing.io, 1);
+    defer pool.deinit(gpa);
+    const rows = [_]core.UnknownId{ .from(0), .from(1), .from(0), .from(1), .from(0), .from(2) };
+    const columns = [_]core.UnknownId{ .from(0), .from(0), .from(1), .from(1), .from(2), .from(0) };
+    var whole = try core.pattern.build(gpa, 3, &rows, &columns);
+    defer whole.deinit(gpa);
+    var reduction: Reduction = try .init(gpa, whole.pattern, &.{.{ .node = 0, .branch = 2, .negative = false }});
+    defer reduction.deinit();
+    const plane = try gpa.alloc(f64, reduction.entryCount() * 2);
+    defer gpa.free(plane);
+    @memset(plane, -1);
+    var inner: [2]f64 = undefined;
+    const rhs = [_]f64{ 0, 0, -0.0, -0.0, 1, 0 };
+    for (std.enums.values(exec.Width)) |width| {
+        reduction.enter(plane, &rhs, &inner, &pool, width);
+        try testing.expectEqual(@as(f64, 1), inner[0]);
+        try testing.expectEqual(@as(u64, @bitCast(@as(f64, -0.0))), @as(u64, @bitCast(inner[1])));
     }
 }
