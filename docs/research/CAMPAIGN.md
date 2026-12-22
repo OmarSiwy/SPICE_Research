@@ -28,6 +28,24 @@ Every idea has its kill line committed before its run, in a commit of its own, a
 
 **One testbed, not 337 programs.** `research/testbed/`: one transient, one operating-point and one matrix bench on real BSIM4 and real matrices, with every idea a switch, W = 1 and all switches off equal to ngspice's counts. It starts from `research/window/win.cpp`, which already reproduces them. Runs are scripted, so a verdict can be repeated years later.
 
+**Accuracy (the owner, 2026-12-22, 11:27: be careful with ideas that lose it).** Every idea is put in one class, and the class is in its verdict:
+
+| Class | Meaning | May become |
+|---|---|---|
+| exact | the same equations solved to the same tests as ngspice; only the way there differs (a held factor as preconditioner of the exact matrix, skipping a system the new point already solves) | the default |
+| no worse | another rule, but on **every** case, at default tolerances, worst node, worst time and rms are at or below ngspice's error against the fine run, and the cases built to break it pass | the default, after the owner agrees |
+| worse | above ngspice's error on any one case, by however little | never a default; an option the user switches on, or discarded |
+
+An average hides the case that matters, so averages do not decide a class. An idea in the third class may be tightened until it is in the second; its saving is then the one measured there. The built-to-break set: an open-loop amplifier, a latch near its trip point, a stiff supply mesh, a node with 200 quiet devices, floating nodes, edges of 1 ps, the smallest step.
+
+**On a card the cost is another formula.** On a processor, time is work over cores plus the chain. On a card, work is nearly free and whatever waits for something else is not:
+
+`time = set-up + rounds x (launches x latency + levels x latency + work / throughput) + transfers`
+
+So an idea is judged there by how many dependent rounds and levels it leaves, and may spend many times more work to remove one. An idea closed for costing more work on a processor is open again on a card.
+
+**Both paths, or it stays open (the owner, 2026-12-22, 11:29).** No idea is closed on the CPU's verdict alone, nor on the card's. `paths.tsv` holds one line for each closed idea, `cpu` and `card`, each saying how it was judged there (measured, counted, priced from measured rows) with the number and the link, or why the idea cannot exist there. A price from our own card rows is enough to close; a sentence is not. An idea that loses on one path and wins on the other is taken for that path. Ideas closed before this rule on one side only are open on the other: `python3 find.py --half` lists them, and `check.py -b` must be empty before the campaign is called done.
+
 **Batches by cost factor**, so ideas that compete are judged together: steps, iterations, evaluations, time per evaluation, assembly, factor, solve, set-up and memory, cards. After each batch, the survivors are tested **together**: add one, leave one out. Speed-ups are never multiplied on paper.
 
 ## Order

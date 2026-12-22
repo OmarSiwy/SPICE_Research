@@ -2,6 +2,7 @@
 """Mechanical checks of the knowledge base. Prints only failures; exit code 1 if there is one.
 
     python3 check.py        links, anchors, ledger against verdicts, coverage of every source
+    python3 check.py -b     the same, and every closed idea judged on one path only
     python3 check.py -x     the same, then runs every example (compiled ones under the heavy lock)
 """
 import collections, fcntl, glob, os, re, subprocess, sys
@@ -104,6 +105,16 @@ def ledger():
                         bad.append(f"ideas.tsv: {r['id']}: {why}")
 
 
+def paths():
+    """The owner's rule: an idea closes only when it was judged on the CPU and on a card."""
+    judged = {r["id"]: r for r in table("paths.tsv")}
+    for r in table("ideas.tsv"):
+        if r["status"].startswith("closed") and not (r["id"] in judged and judged[r["id"]]["cpu"] and judged[r["id"]]["card"]):
+            bad.append(f"paths.tsv: {r['id']} is closed without a verdict on both paths, CPU and card")
+    if "-b" in sys.argv:
+        bad.extend(f"paths.tsv: {i}: not judged on both paths" for i, r in judged.items() if "not judged" in (r["cpu"], r["card"]))
+
+
 def coverage():
     covered = {r["source"] for r in table("coverage.tsv")}
     for line in read(f"{HERE}/sources/MAP.tsv").splitlines():
@@ -140,7 +151,7 @@ def examples():
             bad.append(f"{rel(path)}: exit {done.returncode}: {(done.stderr or done.stdout).strip()[-300:]}")
 
 
-links(); ledger(); coverage()
+links(); ledger(); paths(); coverage()
 if "-x" in sys.argv:
     examples()
 print("\n".join(sorted(set(bad))), end="\n" if bad else "")

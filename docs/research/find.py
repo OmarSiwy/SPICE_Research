@@ -5,14 +5,15 @@
     python3 find.py text [text ...]         rows holding every text (any case)
     python3 find.py -s "never tested"       by status; -f steps  by factor; -l gpu  by lane
     python3 find.py -v r1-A14               the whole verdict of one id
+    python3 find.py --half                  closed on one path only: still open on the other (paths.tsv)
 """
 import argparse, collections, glob, os, re, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 
-def rows():
-    lines = open(os.path.join(HERE, "ideas.tsv"), encoding="utf-8").read().splitlines()
+def rows(name="ideas.tsv"):
+    lines = open(os.path.join(HERE, name), encoding="utf-8").read().splitlines()
     head = lines[0].split("\t")
     return [dict(zip(head, line.split("\t"))) for line in lines[1:]]
 
@@ -28,7 +29,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("text", nargs="*")
     p.add_argument("-s", "--status"); p.add_argument("-f", "--factor"); p.add_argument("-l", "--lane")
-    p.add_argument("-v", "--verdict")
+    p.add_argument("-v", "--verdict"); p.add_argument("--half", action="store_true")
     a = p.parse_args()
     if a.verdict:
         asked = a.verdict.lower()
@@ -40,18 +41,21 @@ def main():
         for path, block in found:
             print(f"[{path}]\n{block}\n")
         sys.exit(0 if found else f"no verdict '{a.verdict}'")
+    half = {r["id"]: r for r in rows("paths.tsv") if "not judged" in (r["cpu"], r["card"])}
     kept = [r for r in rows()
-            if (not a.status or a.status.lower() in r["status"].lower())
+            if (not a.half or r["id"] in half)
+            and (not a.status or a.status.lower() in r["status"].lower())
             and (not a.factor or a.factor.lower() in r["factor"].lower())
             and (not a.lane or a.lane == r["lane"])
             and all(t.lower() in "\t".join(r.values()).lower() for t in a.text)]
-    if not (a.text or a.status or a.factor or a.lane):
+    if not (a.text or a.status or a.factor or a.lane or a.half):
         for key in ("status", "factor"):
             print(key + ": " + ", ".join(f"{n} {k}" for k, n in collections.Counter(r[key] for r in kept).most_common(12)))
         return
     for r in kept:
         also = f" (also {r['also']})" if r["also"] else ""
-        print(f"{r['id']:14s} {r['status']:18s} {r['name']}{also}\n{'':14s} {r['best_number'][:150]}")
+        side = " [open on the " + ("card" if half[r["id"]]["card"] == "not judged" else "CPU") + "]" if r["id"] in half else ""
+        print(f"{r['id']:14s} {r['status'] + side:18s} {r['name']}{also}\n{'':14s} {r['best_number'][:150]}")
     print(f"{len(kept)} rows")
 
 
