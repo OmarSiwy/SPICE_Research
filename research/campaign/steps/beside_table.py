@@ -19,6 +19,10 @@ def at(p,k,e,q):
             u=(math.log(e)-math.log(a[k]))/(math.log(b[k])-math.log(a[k])); return math.exp(math.log(q(a))*(1-u)+math.log(q(b))*u),''
     return (q(p[-1]),'>') if e<p[-1][k] else (q(p[0]),'<')
 cost=lambda r:r['ms']
+def bought(p,time,k):
+    """the rival's error for a time; the slope of the nearest two scales beyond them"""
+    p=sorted(p,key=cost); i=min(max(sum(r['ms']<time for r in p),1),len(p)-1); a,b=p[i-1],p[i]
+    return math.exp(math.log(a[k])+(math.log(time)-math.log(a['ms']))/(math.log(b['ms'])-math.log(a['ms']))*(math.log(b[k])-math.log(a[k])))
 for c,R in rows.items():
     if ('ngspice',0) not in R: continue
     ng=R[('ngspice',0)]
@@ -32,4 +36,12 @@ for c,R in rows.items():
         for q,mine in ((cost,o['ms']),(wait,ours)):
             for k in 'wr':
                 v,m=at(p,k,o[k],q); out.append(f"{m}{v/mine:.2f}")
-        print(f"{c:15s}{'Y5c' if tail else 'exact':6s} err/ngspice {o['w']/ng['w']:.2f} {o['r']/ng['r']:.2f} | cost against its grid {base['ms']/o['ms']:.2f}, at equal worst {out[0]}, equal rms {out[1]} | waits against its grid {wait(base)/ours:.2f}, equal worst {out[2]}, equal rms {out[3]} | {o['ms']:.0f} ms, Newton rounds a step {base['sys']/base['steps']:.2f}")
+        print(f"{c:15s}{'Y5c' if tail else 'exact':6s} err/ngspice {o['w']/ng['w']:.2f} {o['r']/ng['r']:.2f} | cost against its grid {base['ms']/o['ms']:.2f}, at equal worst {out[0]}, equal rms {out[1]} | waits against its grid {wait(base)/ours:.2f}, equal worst {out[2]}, equal rms {out[3]} | at equal time its error over ours {bought(p,o['ms'],'w')/o['w']:.1f} {bought(p,o['ms'],'r')/o['r']:.1f} | {o['ms']:.0f} ms, Newton rounds a step {base['sys']/base['steps']:.2f}")
+print("\neach side with its cheaper linear solver: ngspice's grid | equal worst error | equal rms error (the rival's cost over ours)")
+for c,R in rows.items():
+    if ('ngspice',0) not in R or ('c-ros3p,Y5c',0) not in R: continue
+    ours=min((R[('c-ros3p'+t,0)] for t in ('',',Y5c')),key=cost)
+    out=[f"{min(R[('ce-publish'+t,1.0)]['ms'] for t in ('',',Y5c'))/ours['ms']:.2f}"]
+    for k in 'wr':
+        v,m=min((at([v for (n,s),v in R.items() if n=='ce-publish'+t],k,ours[k],cost) for t in ('',',Y5c')),key=lambda q:q[0]); out.append(f"{m}{v/ours['ms']:.2f}")
+    print(f"{c:17s}"+" | ".join(out)+(" | ours with "+('exact factor' if ours is R[('c-ros3p',0)] else 'Y5c')))

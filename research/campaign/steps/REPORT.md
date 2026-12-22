@@ -1,20 +1,20 @@
 # Steps: 33 ideas settled, and what holds the time grid
 
-Counts on real BSIM4 (`../../testbed`), 2026-12-22. "Factors" are ngspice's over the idea's. Errors are read against ngspice taken to a step of zero (`../../testbed/fine.py`), at a run's own points and along the lines between them, worst and rms; a class is the worst case at **one** setting (`classes.py`). Kill lines were committed before each first run; where one was set after a first look, the row says so.
+Counts on real BSIM4 (`../../testbed`), 2026-12-22. Errors are read against ngspice taken to a step of zero (`../../testbed/fine.py`), at a run's own points and along the lines between them, worst and rms; a class is the worst case at **one** setting (`classes.py`). Kill lines were committed before each first run; where one was set after a first look, the row says so.
 
 ## What it says
 
 1. **ngspice's truncation test hardly acts.** It compares charges with `chgtol`, ten times a gate's charge: 0 to 10% of the steps are set by it on 12 of 13 cases. The longest step and the restart behind corners hold the grid. So cleverer step rules under the trapezoid save 1.0 to 1.15x once no case may lose accuracy.
 2. **Order pays, not cleverness.** A third-order method with one linearisation a step and no Newton (`c-ros3p`) is far more accurate than ngspice for the same time. It is not faster on large logic.
 3. **It cuts work, not the chain.** Rounds in a row fall 1.08x (chain) to 1.85x (logic) at ngspice's error. The window cuts the chain: 1,180 rounds to 93 at W = 64 on `logic_1k`.
-4. **Where the grid is known, all steps at once is overwhelming:** periodic steady states take 4 to 22 rounds instead of 804 to 10,638.
+4. **Where the grid is known, all steps at once works:** a periodic steady state then takes 4 to 22 rounds. The warm-up before it stays in a row, so the whole answer gains 1.9, 2.5 and 37x.
 
 ## The list
 
 | Idea | Measured | Line | Verdict |
 |---|---|---|---|
 | RQ-38 | ngspice runs the stiff mesh in 119 steps; the core refuses an iterate for one rounding | diagnosis reproduced | our bug, with a builder |
-| cA08-ms | 4, 14, 22 rounds against 804, 10,638, 4,878 | 4x | taken |
+| cA08-ms | behind a warm-up 4, 14, 22 rounds against 804, 10,638, 4,878; with it 1.9, 37, 2.5x fewer | 4x behind it | taken |
 | r1-A11 | 1.6 to 2.2x the cycles, 7 to 10x fewer in a row | 3x the cycles | taken |
 | r3-S4, D-P13 | 6 to 16 harmonics for 1% on BSIM4 rings | 30 | taken |
 | cA10 | 163 cycles for 2,000 at 3 mV | none new | taken |
@@ -40,11 +40,11 @@ Counts on real BSIM4 (`../../testbed`), 2026-12-22. "Factors" are ngspice's over
 | r3-RNM, r4-D5 | | | not testable here |
 | cA07-hb | amplifier under a pulse: 4.1% at K = 8, 1.2% at 64, 0.2% at 128; open loop 11.6% at 8 | 1% at K = 8 | fails for pulses; stays pinned, for smooth waveforms |
 
-New: `c-ros3p` (taken); `c-row` (its parent), `c-volts`, `c-through`, `c-corner` (out: worse on some case); `c-cap` @CAP@.
+New: `c-ros3p` (taken); `c-row` (its parent), `c-volts`, `c-through`, `c-corner` (out: worse on some case); `c-cap` (out: 0.76x on `logic_1k`, worse on six of six).
 
 ## The survivors
 
-**`c-ros3p`**, one setting, chosen on 12 cases, committed, then run on the others: no worse on all 31 shared cases and on 15 of 18 larger, wire, skewed and edge decks (worst reading 0.91). The three with 1 ps edges read 1.00, 1.06 and 1.07 at its own points, inside what their references leave open: undecided.
+**`c-ros3p`**, one setting, chosen on 12 cases, committed, then run on the others: no worse on those 31 (worst reading 0.91) and on 21 of 24 larger, wire, skewed, edge and layout decks. The three with 1 ps edges read 1.00 to 1.07 at its own points, inside what their references leave open: undecided.
 
 | Case | Factors fewer | Evaluation work less | Error over ngspice's (worst reading) |
 |---|---|---|---|
@@ -54,15 +54,27 @@ New: `c-ros3p` (taken); `c-row` (its parent), `c-volts`, `c-through`, `c-corner`
 | `mesh_600`, `tran_post_2k` | 2.15, 2.02 | 1.23, 1.16 | 0.21, 0.50 |
 | `skew_150`, `grid_2k` | 2.93, 2.25 | 1.67, wires only | 0.68, 0.71 |
 
-**Error at equal time** (`beside.py`; one core, priced from counts). With an exact factor, on seven decks of 600 to 1,000 transistors, it costs 1.00 to 1.76x less than ngspice's grid and errs 3.3 to 13x less at the worst node; the trapezoid needs at least 1.5 to 4.4x the time for the same error. Beside Y5c its three solves a step cost more than Newton's: @Y5C@
+**Cost at equal error** (`beside.py`, `logs/beside_table.txt`; one core, priced from counts). The rival is ngspice's step rule with ce-publish and a shorter longest step; the figures are its cost over `c-ros3p`'s.
 
-**Together.** `c-ros3p` and the window exclude each other: it has no iterates to overlap. RS-Volt in a window of 8 halves `logic_1k`'s error (45 mV for 92) for 250 rounds instead of 218. The one-shot method serves only circuits without a transistor. So there is no one pile: the window for speed, `c-ros3p` for accuracy.
+| Case | On ngspice's grid | Same worst error, each side's cheaper solver | Same, Y5c on both | Waits on a card, Y5c |
+|---|---|---|---|---|
+| `logic_1k`, `logic_10k` | 1.00, 0.46 | >1.94, >0.91 | >1.19, >0.91 | >0.94, >0.74 |
+| `sram_1k`, `sram_10k` | 1.29, 1.32 | >3.42, >3.48 | >2.42, >2.86 | >1.49, >1.52 |
+| `ring_10k`, `tran_chain_10k` | 1.16, 1.17 | 2.44, 1.92 | 2.05, 1.63 | 1.32, 1.06 |
+| `mesh_600`, `tran_post_2k` | 0.78, 1.16 | 1.68, 2.54 | 1.45, 1.33 | 1.51, 1.21 |
+| `caravel_clocking`, `digital_pll` | 0.90, 0.68 | 1.32, 1.24 | 0.89, 1.03 | 0.77, 0.88 |
 
-Priced from measured rows, ms on 1 / 16 cores: `logic_1k` 142 / 51 plain, 216 / 22 window at 8; `mesh_600` 289 / 141, 344 / 45. `c-ros3p` at its first, looser setting: 104 / 36 and 152 / 86; at the final one `logic_1k` is 142 on one core.
+">": the rival had not reached that error at a quarter of ngspice's longest step. Beside Y5c `c-ros3p` fails both lines set for the pair. So it is a processor's accuracy choice, not a speed idea, and nothing for a card.
+
+**To build next: none of these for speed.** Beyond the window, already being built, nothing here saves 1.5x on a large transient. `c-ros3p` is worth building only if the owner wants more accuracy than ngspice's.
+
+**Together.** `c-ros3p` and the window exclude each other: it has no iterates to overlap. RS-Volt in a window of 8 halves `logic_1k`'s error (45 mV for 92) for 250 rounds instead of 218. The one-shot method serves only circuits without a transistor. So: the window for speed, `c-ros3p` for accuracy.
+
+Priced from measured rows, ms on 1 / 16 cores: `logic_1k` 142 / 51 plain, 216 / 22 window at 8; `mesh_600` 289 / 141, 344 / 45.
 
 ## For a card
 
-Dependent rounds at W = 8, 16, 32, 64: `logic_1k` 218, 156, 125, 93 (ngspice 1,180); `sram_1k` 61, 43, 35, 26 (346); `sampler_1k` 104, 69, 44, 30 (662); `ring_1k` 74, 41, 25, 24 (507), for 2.6 to 4.7x the iterations at 64. **At W = 8 `logic_1k` errs 1.42x ngspice's worst along lines**: this testbed's window takes 421 steps for 416; the `card` batch has a version that keeps the grid. Best shaped for a card: all steps of a period at once, and the envelope's cycles.
+Dependent rounds at W = 8, 16, 32, 64: `logic_1k` 218, 156, 125, 93 (ngspice 1,180); `sram_1k` 61, 43, 35, 26 (346); `sampler_1k` 104, 69, 44, 30 (662); `ring_1k` 74, 41, 25, 24 (507), for 2.6 to 4.7x the iterations at 64. **At W = 8 `logic_1k` errs 1.42x ngspice's worst along lines**: this testbed's window takes 421 steps for 416; the `card` batch has a version that keeps the grid. Next best shaped for a card: a period's steps at once.
 
 ## What surprised us
 
