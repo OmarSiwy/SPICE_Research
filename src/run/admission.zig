@@ -83,7 +83,7 @@ pub fn readsNoCharge(queries: []const core.Query) bool {
 /// Whether the symbolic step builds nested dissection's factor structure
 /// beside the incumbent's: a pin names the ordering, or the factor is pinned
 /// to a card (where its depth binds), or, with no ordering pinned and the
-/// item proven under `contract`, its counts repay it over the session's
+/// item proven under `contract`, its counts repay it over a lane's
 /// expected refactors (`dissectionPays`).
 pub fn dissects(gpa: Allocator, pattern: Pattern, incumbent: *const sparse_lu.Symbolic, overrides: plan.Overrides, contract: plan.Contract, queries: []const core.Query) Allocator.Error!bool {
     if (overrides.ordering == .nested_dissection) return true;
@@ -92,14 +92,16 @@ pub fn dissects(gpa: Allocator, pattern: Pattern, incumbent: *const sparse_lu.Sy
     return dissectionPays(gpa, pattern, incumbent, expectedRefactors(queries));
 }
 
-/// The refactors one lane of the session is expected to take: each query's
-/// analysis's estimate of its Newton iterations (a transient's 300, an
-/// operating point's 11; a frequency analysis's factors are complex and
-/// counted elsewhere).
+/// The refactors one lane of the session is expected to take: the most any
+/// kind of analysis among `queries` estimates of a row's Newton iterations
+/// (a transient's 300, an operating point's 11; a frequency analysis's
+/// factors are complex and counted elsewhere). A maximum and not a sum: rows
+/// of one kind are lanes of a batch, and an order that followed their number
+/// would give a lane other bits than its run alone (DECISIONS SO7).
 pub fn expectedRefactors(queries: []const core.Query) u64 {
     var refactors: u64 = 0;
     for (queries) |query| switch (@as(analyses.Tag, @fromBackingInt(query.analysis))) {
-        inline else => |tag| refactors += analyses.Module(tag).iterations_estimate,
+        inline else => |tag| refactors = @max(refactors, analyses.Module(tag).iterations_estimate),
     };
     return refactors;
 }
@@ -274,4 +276,39 @@ test "the lane order is chosen alike at every vector width" {
         }
         if (arm == n) try testing.expect(chosen.?);
     }
+}
+
+test "nested dissection is admitted by the kinds of analysis asked for, never by how many rows ask" {
+    // Oracle: the answer for one row, against thousands of the same kind, which may be the
+    // lanes of one batch: an order that followed their number would give a lane other bits
+    // than its run alone (DECISIONS SO7). Square grids, the first of them on which the
+    // rule itself (`dissectionPays`) answers no to one operating point's refactors and yes to
+    // all of theirs together, so that a sum over the rows would change the answer.
+    const gpa = testing.allocator;
+    const many = try gpa.alloc(core.Query, 20_000);
+    defer gpa.free(many);
+    @memset(many, .{ .analysis = @backingInt(analyses.Tag.op), .params = 0 });
+    const alone = analyses.Module(.op).iterations_estimate;
+    for ([_]u32{ 40, 64, 96, 128 }) |side| {
+        var rows: std.ArrayList(core.UnknownId) = .empty;
+        defer rows.deinit(gpa);
+        var columns: std.ArrayList(core.UnknownId) = .empty;
+        defer columns.deinit(gpa);
+        for (0..side * side) |node| {
+            for ([_]?usize{ node, if (node % side + 1 < side) node + 1 else null, if (node + side < side * side) node + side else null }) |maybe| if (maybe) |other| {
+                try rows.appendSlice(gpa, &.{ .from(node), .from(other) });
+                try columns.appendSlice(gpa, &.{ .from(other), .from(node) });
+            };
+        }
+        var grid = try core.pattern.build(gpa, side * side, rows.items, columns.items);
+        defer grid.deinit(gpa);
+        var incumbent: sparse_lu.Symbolic = try .init(gpa, grid.pattern, .minimum_degree);
+        defer incumbent.deinit(gpa);
+        if (try dissectionPays(gpa, grid.pattern, &incumbent, alone)) continue;
+        if (!try dissectionPays(gpa, grid.pattern, &incumbent, alone * many.len)) continue;
+        try testing.expect(!try dissects(gpa, grid.pattern, &incumbent, .{}, .{}, many[0..1]));
+        try testing.expect(!try dissects(gpa, grid.pattern, &incumbent, .{}, .{}, many));
+        return;
+    }
+    return error.NoGridTellsThemApart;
 }
