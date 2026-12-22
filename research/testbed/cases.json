@@ -1,0 +1,142 @@
+{
+ "logic_100": {
+  "files": {
+   ".fine": "1997d40342a5dcd3",
+   ".ngspice": "158db12794297379",
+   ".op": "37fb97b7fc04a0be",
+   ".txt": "afa6024c1d37191c"
+  },
+  "op": {
+   "iterations": 26,
+   "ladder": "plain Newton"
+  },
+  "tran": {
+   "iterations": 1110,
+   "rejected": 1,
+   "steps": 419
+  }
+ },
+ "logic_100_rc": {
+  "files": {
+   ".fine": "b9dc5e480b2f850c",
+   ".ngspice": "4ac2a05d0c0ff034",
+   ".txt": "91bb76c5d9424141"
+  },
+  "tran": {
+   "iterations": 1114,
+   "rejected": 0,
+   "steps": 419
+  }
+ },
+ "logic_100_t50": {
+  "files": {
+   ".fine": "1997d40342a5dcd3",
+   ".ngspice": "ed309bc54ba36624",
+   ".txt": "7e30e9223342506e"
+  },
+  "tran": {
+   "iterations": 928,
+   "rejected": 5,
+   "steps": 337
+  }
+ },
+ "mesh_100": {
+  "files": {
+   ".fine": "3ec96a55c71aad4c",
+   ".ngspice": "4710a2f29acf3e0b",
+   ".txt": "617a89ac5a24a276"
+  },
+  "tran": {
+   "iterations": 267,
+   "rejected": 0,
+   "steps": 119
+  }
+ },
+ "ring_100": {
+  "files": {
+   ".fine": "d71fc38cf85b6258",
+   ".ngspice": "f266b6bfe6a681c7",
+   ".op": "fb67f9109843443f",
+   ".txt": "0b72917767943e61"
+  },
+  "op": {
+   "iterations": 87,
+   "ladder": "plain Newton"
+  },
+  "tran": {
+   "iterations": 507,
+   "rejected": 0,
+   "steps": 213
+  }
+ },
+ "sampler_100": {
+  "files": {
+   ".fine": "3a7d9b14785ea015",
+   ".ngspice": "1f4def245843d7db",
+   ".op": "66768f39590329f8",
+   ".txt": "f7d89a1af4e214ba"
+  },
+  "op": {
+   "iterations": 22,
+   "ladder": "plain Newton"
+  },
+  "tran": {
+   "iterations": 625,
+   "rejected": 0,
+   "steps": 258
+  }
+ },
+ "sampler_100_t50": {
+  "files": {
+   ".fine": "3a7d9b14785ea015",
+   ".ngspice": "736bbe9b8476af15",
+   ".txt": "d843e8314b41755b"
+  },
+  "tran": {
+   "iterations": 368,
+   "rejected": 2,
+   "steps": 125
+  }
+ },
+ "sram_100": {
+  "files": {
+   ".fine": "89ff4cf5475e1371",
+   ".ngspice": "a6a8d3bf19debd57",
+   ".op": "134678af004ff47a",
+   ".txt": "21980a6a9e1c0da2"
+  },
+  "op": {
+   "iterations": 7,
+   "ladder": "plain Newton"
+  },
+  "tran": {
+   "iterations": 352,
+   "rejected": 3,
+   "steps": 140
+  }
+ },
+ "tran_chain_100": {
+  "files": {
+   ".fine": "a0aa2818052e95db",
+   ".ngspice": "08104da71e2c3c19",
+   ".txt": "567e542383c0e5eb"
+  },
+  "tran": {
+   "iterations": 589,
+   "rejected": 0,
+   "steps": 231
+  }
+ },
+ "tran_post_200": {
+  "files": {
+   ".fine": "3b12f08e32f22e6c",
+   ".ngspice": "b80c14cb3d51e60e",
+   ".txt": "1dfe023a464c08b6"
+  },
+  "tran": {
+   "iterations": 476,
+   "rejected": 0,
+   "steps": 231
+  }
+ }
+}

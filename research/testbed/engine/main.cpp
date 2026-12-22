@@ -1,0 +1,166 @@
+// testbed tran|op|dc <case> [ideas=a,b] [data=folder] [name=value ...]: one run, one JSON object on standard output.
+// testbed matrix <case> [ideas=..]: see matrix.cpp. testbed list: the ideas compiled in.
+//
+// Options every bench knows: rel, volt, current, charge, truncation (tolerances); scale (all of them at once, the
+// longest step by its root: the knob of a comparison at equal error); rounds=<file>, waveform=<file>.
+#include "run.hpp"
+#include <algorithm>
+#include <chrono>
+#include <cmath>
+#include <cstdlib>
+#include <cstring>
+#include <sstream>
+
+int run_matrix_bench(Run& run, const std::string& path);    // matrix.cpp
+
+// A table written by cases.py: rows of the scale (time, sweep value) and then every node but ground.
+struct Table {
+    long rows = 0, columns = 0;
+    Vec values;
+    const double* row(long r) const { return &values[r * (columns + 1)]; }
+    bool read(const std::string& path) {
+        FILE* f = std::fopen(path.c_str(), "rb");
+        if (!f) return false;
+        long header[2];
+        bool good = std::fread(header, 8, 2, f) == 2;
+        rows = header[0]; columns = header[1];
+        values.resize(rows * (columns + 1));
+        good = good && std::fread(values.data(), 8, values.size(), f) == values.size();
+        std::fclose(f);
+        return good;
+    }
+};
+
+struct Error { double worst = 0, rms = 0; };
+
+// The error at the run's own points against a table with finer ones, read along its lines. Every node counts.
+static Error against(const Table& fine, const std::vector<Point>& points) {
+    Error e;
+    double sum = 0, weight = 0;
+    long at = 0;
+    for (const Point& p : points) {
+        while (at + 2 < fine.rows && fine.row(at + 1)[0] < p.time) at++;
+        while (at > 0 && fine.row(at)[0] > p.time) at--;
+        const double *low = fine.row(at), *high = fine.row(at + 1);
+        const double u = (p.time - low[0]) / (high[0] - low[0]);
+        double square = 0;
+        for (long n = 1; n <= fine.columns; n++) {
+            const double d = p.x[n] - (low[n] + u * (high[n] - low[n]));
+            e.worst = std::max(e.worst, std::fabs(d));
+            square += d * d;
+        }
+        sum += p.h * square / fine.columns;
+        weight += p.h;
+    }
+    e.rms = std::sqrt(sum / weight);
+    return e;
+}
+
+static void print(const Run& run, const std::string& extra) {
+    std::ostringstream out;
+    out.precision(12);
+    out << "{" << extra << "\"counts\": {";
+    bool first = true;
+    run.count.each([&](const char* name, auto value) { out << (first ? "" : ", ") << "\"" << name << "\": " << value; first = false; });
+    out << "}, \"notes\": {";
+    first = true;
+    for (auto& [name, value] : run.count.notes) { out << (first ? "" : ", ") << "\"" << name << "\": " << value; first = false; }
+    out << "}}\n";
+    std::fputs(out.str().c_str(), stdout);
+}
+
+static std::string sizes(const Run& run) {
+    std::ostringstream out;
+    out << "\"size\": {\"devices\": " << run.circuit.devices.size() << ", \"unknowns\": " << run.circuit.unknowns << ", \"sites\": " << run.circuit.sites()
+        << ", \"entries\": " << run.circuit.pattern.entries() << ", \"resistors\": " << run.circuit.resistors.size() << ", \"capacitors\": " << run.circuit.capacitors.size() << "}, ";
+    return out.str();
+}
+
+int main(int argc, char** argv) {
+    if (argc < 3) {
+        if (argc == 2 && !std::strcmp(argv[1], "list")) { for (auto& i : ideas()) std::printf("%s\n", i.id.c_str()); return 0; }
+        std::fprintf(stderr, "testbed tran|op|dc|matrix <case> [ideas=a,b] [name=value ...]\n");
+        return 2;
+    }
+    const std::string bench = argv[1], name = argv[2];
+    Run run;
+    for (int i = 3; i < argc; i++) {
+        const char* equals = std::strchr(argv[i], '=');
+        if (!equals) { std::fprintf(stderr, "%s is not name=value\n", argv[i]); return 2; }
+        run.options[std::string(argv[i], equals - argv[i])] = equals + 1;
+    }
+    const std::string data = run.options.count("data") ? run.options["data"] : "/home/claude/work/testbed-data";
+
+    ngspice_hooks(run);
+    const double scale = run.option("scale", 1);
+    if (scale != 1 && !run.options.count("longest_step_scale")) run.options["longest_step_scale"] = std::to_string(std::sqrt(scale));
+    Tolerances& t = run.tolerance;
+    t.rel = run.option("rel", t.rel) * scale;
+    t.volt = run.option("volt", t.volt) * scale;
+    t.current = run.option("current", t.current) * scale;
+    t.charge = run.option("charge", t.charge) * scale;
+    t.truncation = run.option("truncation", t.truncation);
+
+    if (bench != "matrix") run.circuit = Circuit::read(data + "/cases/" + name + ".txt");
+    std::istringstream wanted(run.options["ideas"]);
+    for (std::string id; std::getline(wanted, id, ',');) {
+        auto found = std::find_if(ideas().begin(), ideas().end(), [&](const IdeaEntry& i) { return i.id == id; });
+        if (found == ideas().end()) refuse("no idea " + id + " in this program");
+        found->install(run, id);
+    }
+    if (bench == "matrix") return run_matrix_bench(run, data + "/matrices/" + name + ".matrices");
+    if (run.options.count("rounds")) run.round_log = std::fopen(run.options["rounds"].c_str(), "w");
+    if (bench == "op") run.circuit.analysis.kind = Analysis::Op;
+    run.prepare();
+    std::ostringstream extra;
+    extra.precision(12);
+    extra << sizes(run) << "\"solver\": \"" << run.solver->name() << "\", ";
+
+    const auto began = std::chrono::steady_clock::now();
+    auto seconds = [&] { return std::chrono::duration<double>(std::chrono::steady_clock::now() - began).count(); };
+    if (bench == "tran") {
+        Table ngspice, fine;
+        if (!ngspice.read(data + "/cases/" + name + ".ngspice")) { std::fprintf(stderr, "no reference for %s: run cases.py\n", name.c_str()); return 2; }
+        Vec start(run.circuit.nodes, 0);
+        for (long n = 1; n <= ngspice.columns; n++) start[n] = ngspice.row(0)[n];
+        run_transient(run, start);
+        extra << "\"seconds\": " << seconds() << ", ";
+        // The same grid as ngspice's own run, and how far from its values there.
+        bool same = ngspice.rows == (long)run.published.size() + 1;
+        double apart = 0;
+        for (size_t k = 0; same && k < run.published.size(); k++) {
+            if (std::fabs(run.published[k].time - ngspice.row(k + 1)[0]) > 1e-6 * run.longest_step) same = false;
+            for (long n = 1; n <= ngspice.columns; n++) apart = std::max(apart, std::fabs(run.published[k].x[n] - ngspice.row(k + 1)[n]));
+        }
+        extra << "\"same_grid\": " << (same ? "true" : "false") << ", ";
+        if (same) extra << "\"from_ngspice\": " << apart << ", ";
+        if (fine.read(data + "/cases/" + name + ".fine")) {
+            const Error e = against(fine, run.published);
+            extra << "\"error\": {\"worst\": " << e.worst << ", \"rms\": " << e.rms << "}, ";
+        }
+        if (run.options.count("waveform")) {
+            FILE* f = std::fopen(run.options["waveform"].c_str(), "wb");
+            const long header[2] = {(long)run.published.size(), run.circuit.nodes - 1};
+            std::fwrite(header, 8, 2, f);
+            for (const Point& p : run.published) { std::fwrite(&p.time, 8, 1, f); std::fwrite(&p.x[1], 8, header[1], f); }
+            std::fclose(f);
+        }
+    } else {
+        std::vector<Vec> points = bench == "op" ? std::vector<Vec>{run_operating_point(run)} : run_sweep(run);
+        extra << "\"seconds\": " << seconds() << ", ";
+        Table ngspice;
+        if (ngspice.read(data + "/cases/" + name + (bench == "op" ? ".op" : ".ngspice"))) {
+            double apart = 0, over = 0;
+            for (size_t k = 0; k < points.size() && (long)k < ngspice.rows; k++)
+                for (long n = 1; n <= ngspice.columns; n++) {
+                    const double a = points[k][n], b = ngspice.row(k)[n], d = std::fabs(a - b);
+                    apart = std::max(apart, d);
+                    over = std::max(over, d / (1e-3 * std::max(std::fabs(a), std::fabs(b)) + 1e-6));
+                }
+            extra << "\"same_grid\": " << ((long)points.size() == ngspice.rows ? "true" : "false") << ", \"from_ngspice\": " << apart
+                  << ", \"error\": {\"worst\": " << apart << ", \"over_tolerance\": " << over << "}, ";
+        }
+    }
+    print(run, extra.str());
+    return 0;
+}
