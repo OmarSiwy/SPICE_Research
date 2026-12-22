@@ -1,11 +1,13 @@
 //! What P4's pass knows of a circuit before it solves one (registered item
-//! 7): a lane batch at two probe points in; out, the DC graph's waves
+//! 7): the circuit as built, one lane at two probe points, in; out, the DC graph's waves
 //! (`wave_order.Waves`) with the supply nets torn (`supplies.zig`), which of
 //! their components the pass solves, and per component the rows, slots and
 //! instances its Newton steps read, what it reads from outside itself (its
 //! boundary) and its class: two components of one class are the same
 //! equations, so that where their boundaries agree so do their solutions.
-//! Immutable once built, so the segments of a sweep share one.
+//! It is the circuit's alone, whatever points are solved from it, so that a
+//! lane's start does not depend on the lanes beside it; and immutable, so
+//! that the lanes of a batch and the segments of a sweep share one.
 //! The DC Jacobian's pattern is not declared (request 22): it is the slots
 //! nonzero at one of the two probes. A class is a hash of the component's
 //! wiring: per row its devices (batch, instance class, where each terminal
@@ -79,21 +81,23 @@ pub const Graph = struct {
     classes: []u32,
     class_count: u32,
 
-    /// The graph of `pass`'s circuit at its source values. Evaluates every
+    /// The graph of `pass`'s circuit as built: `pass` is one lane with no
+    /// instance field of its own, and its source values are not read. Evaluates every
     /// iteration instance twice and leaves the devices' previous points at
     /// the last probe; the iterate `pass.x` is not touched. Null when P4 has
     /// nothing to offer: no zero-free diagonal (a node with no DC path), or
     /// one component past `block_max` that holds over half the unknowns
     /// (its registered kill line). Caller owns the result and must `deinit`
     /// it with `gpa`, which scratch comes from too.
-    /// Asserts the sizes of the planes.
+    /// Asserts one lane and the sizes of the planes.
     pub fn init(comptime T: type, gpa: Allocator, pass: Pass(T)) Allocator.Error!?Graph {
         const n: usize = pass.system.unknown_count;
         const pattern = pass.system.conductance.pattern;
-        assert(pass.x.len == (n + 1) * pass.stage.lane_count);
-        assert(pass.planes.lane_count == pass.stage.lane_count);
+        assert(pass.stage.lane_count == 1);
+        assert(pass.x.len == n + 1);
+        assert(!pass.own_fields[0]);
         // One flag per slot, then one per term of the iteration devices'
-        // currents: nonzero in some lane at some probe. An instance whose
+        // currents: nonzero at some probe. An instance whose
         // terms on a row are all zero carries no DC current there (a gate).
         const terms = pass.system.currents.iteration.terms.len;
         const flags = try gpa.alloc(bool, pattern.slotCount() + terms);
@@ -141,7 +145,7 @@ pub const Graph = struct {
         }
         try graph.gatherRows(gpa, pass.circuit, pass.layout, pattern, pass.system.jacobian.slots, pass.system.currents.iteration, dc, live);
         errdefer graph.freeRows(gpa);
-        try graph.classify(gpa, pass.circuit, pass.layout, pass.planes.conductance_step, pass.planes.offset, pass.stage.lane_count);
+        try graph.classify(gpa, pass.circuit, pass.layout, pass.planes.conductance_step, pass.planes.offset);
         return graph;
     }
 
@@ -238,10 +242,9 @@ pub const Graph = struct {
         for (pulled_slots, 0..) |slot, segment| graph.pulled[slot] = @intCast(segment);
     }
 
-    /// Every solved block's boundary and class. A linear entry's and a
-    /// constant's bits are lane 0's: only an instance field differs by lane,
-    /// and the pass drops the classes then (`Pass.own_fields`).
-    fn classify(graph: *Graph, gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, conductance_step: []const f64, offset: []const f64, lanes: usize) Allocator.Error!void {
+    /// Every solved block's boundary and class. A source's row is of no
+    /// class but its own, since its constant is the lane's, not the circuit's.
+    fn classify(graph: *Graph, gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, conductance_step: []const f64, offset: []const f64) Allocator.Error!void {
         const block_count = graph.solved.len;
         const n = graph.waves.unknowns.len;
         graph.boundary_starts = try gpa.alloc(u32, block_count + 1);
@@ -256,6 +259,8 @@ pub const Graph = struct {
         defer gpa.free(names);
         @memset(names, none);
         names[n] = 0;
+        const sources = circuit.voltage_sources;
+        const branches = if (sources.volts.len == 0) [2]usize{ 0, 0 } else [2]usize{ sources.first_branch.index(), sources.first_branch.index() + sources.volts.len };
         var known: std.AutoHashMapUnmanaged(u64, u32) = .empty;
         defer known.deinit(gpa);
         for (0..block_count) |index| {
@@ -268,7 +273,8 @@ pub const Graph = struct {
             for (unknowns, 1..) |unknown, name| names[unknown] = @intCast(name);
             var hash: std.hash.Wyhash = .init(unknowns.len);
             for (graph.waves.rowsOf(block)) |row| {
-                hash.update(std.mem.asBytes(&[2]u64{ row_mark, @bitCast(offset[row * lanes]) }));
+                const constant: u64 = if (row >= branches[0] and row < branches[1]) row else @bitCast(offset[row]);
+                hash.update(std.mem.asBytes(&[2]u64{ row_mark, constant }));
                 for (graph.touching[graph.row_starts[row]..graph.row_starts[row + 1]]) |key| {
                     const batch: u32 = @intCast(key >> 32);
                     const instance: u32 = @truncate(key);
@@ -281,7 +287,7 @@ pub const Graph = struct {
                 }
                 for (graph.row_slots[graph.slot_starts[row]..graph.slot_starts[row + 1]], graph.row_columns[graph.slot_starts[row]..graph.slot_starts[row + 1]]) |slot, column| {
                     const name: u64 = try nameOf(gpa, names, &boundary, column, first, unknowns.len);
-                    hash.update(std.mem.asBytes(&[2]u64{ name, @bitCast(conductance_step[slot * lanes]) }));
+                    hash.update(std.mem.asBytes(&[2]u64{ name, @bitCast(conductance_step[slot]) }));
                 }
             }
             for (unknowns) |unknown| names[unknown] = none;
@@ -315,9 +321,9 @@ pub fn Pass(comptime T: type) type {
         planes: *T.Planes,
         volts: []const f64,
         x: []f64,
-        /// Whether some lane holds an instance field apart from the circuit's,
-        /// so that the graph's classes do not speak for it.
-        own_fields: bool,
+        /// Per lane, whether it holds an instance field apart from the
+        /// circuit's, so that the graph's classes do not speak for it.
+        own_fields: []const bool,
     };
 }
 
@@ -332,31 +338,27 @@ pub fn Pass(comptime T: type) type {
 /// one freed at the first probe is spread at the second.
 fn probed(comptime T: type, gpa: Allocator, pass: Pass(T), supplies: *Supplies, dc: []bool, live: []bool) Allocator.Error!void {
     const n: usize = pass.system.unknown_count;
-    const lanes = pass.stage.lane_count;
+    const volts = pass.circuit.voltage_sources.volts;
     @memset(dc, false);
     @memset(live, false);
-    const point = try gpa.alloc(f64, pass.x.len);
+    const point = try gpa.alloc(f64, n + 1);
     defer gpa.free(point);
     var span: f64 = 0;
-    for (pass.volts) |volts| span = @max(span, @abs(volts));
+    for (volts) |value| span = @max(span, @abs(value));
     if (span == 0) span = 1;
     for ([_]bool{ false, true }) |mirrored| {
-        for (0..n) |unknown| {
+        for (point[0..n], 0..) |*value, unknown| {
             const spread = probeFraction(unknown);
-            @memset(point[unknown * lanes ..][0..lanes], span * if (mirrored) 1 - spread else spread);
+            value.* = span * if (mirrored) 1 - spread else spread;
         }
-        @memset(point[n * lanes ..], 0);
-        supplies.write(pass.circuit, pass.volts, lanes, point);
+        point[n] = 0;
+        supplies.write(pass.circuit, volts, 1, point);
         assembly.seedLimits(pass.circuit, pass.layout, pass.stage, point, pass.pool);
         assembly.linearize(.iteration, pass.circuit, pass.layout, pass.stage, point, pass.pool, pass.width, pass.site);
-        T.assemble(pass.system, pass.stage.*, pass.planes, point[0 .. n * lanes], pass.pool, pass.width, pass.site);
-        for (dc, 0..) |*flag, slot| {
-            for (pass.planes.jacobian[slot * lanes ..][0..lanes]) |value| flag.* = flag.* or value != 0;
-        }
-        for (pass.system.currents.iteration.terms, live) |term, *flag| {
-            for (pass.stage.cells[@as(usize, term.cell) * lanes ..][0..lanes]) |value| flag.* = flag.* or value != 0;
-        }
-        supplies.release(pass.system.conductance.pattern, pass.planes.jacobian, lanes);
+        T.assemble(pass.system, pass.stage.*, pass.planes, point[0..n], pass.pool, pass.width, pass.site);
+        for (dc, pass.planes.jacobian) |*flag, value| flag.* = flag.* or value != 0;
+        for (pass.system.currents.iteration.terms, live) |term, *flag| flag.* = flag.* or pass.stage.cells[term.cell] != 0;
+        supplies.release(pass.system.conductance.pattern, pass.planes.jacobian);
     }
 }
 

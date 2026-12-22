@@ -351,10 +351,11 @@ failure is a per-lane flag, not an `F.Mask`, because a batch holds up to
 
 **Sparse LU** (`sparse_lu/`, exact, the reference). The symbolic step,
 `Symbolic.init(gpa, pattern, ordering)`, once per pattern: a zero-free
-diagonal (`transversal.zig`, MC21), then the columns whose only row left is
+diagonal (`transversal.zig`, MC21 with shortest paths, SO1), then the columns whose only row left is
 their own pivot row (the leading block of a block triangular form: a
 grounded source's branch), then minimum degree on the matched pattern
-(`minimum_degree.zig`, ported AMD); the structure of L and U under that
+(`minimum_degree.zig`, ported AMD, on two numberings where the factor is
+thick, SO2); the structure of L and U under that
 sequence by the Gilbert-Peierls reach, the level sets, and the counts the
 planner prices (`Counts`: nnz(L+U), F, depth, widest front, the pairs in
 fronts of 256 and more, the fundamental supernodes and the widest).
@@ -369,6 +370,17 @@ columns are a dense triangle over shared rows and the supernodal path
 bits (K11). The host runs it where a supernode is at least
 `front.wide_supernode` (16) steps wide, the column walk in step order
 elsewhere (K12).
+A thin factor has no supernodes, but its rows repeat. Where its counts and
+the expected refactors repay a second plan (`run.admission.lanesOf`, SO6),
+the topology also holds `row_lanes.Plan` (`lanes.zig`): rows ordered by
+rounds of independent sets (`independent_sets.zig`), sorted by level and
+shape, eliminated in a work buffer (O-NV, SO5): eight alike rows at a time
+for one circuit, a row at a time at eight lanes for a batch
+(`lane_batch.zig`), one body (`lane_kernel.zig`) and so the same bits (SO7).
+It is `plan.Ordering.independent_sets`, rounding class. A lane whose pivots
+fail its test takes a general factor of its own (`thin.zig`). One lane on
+the caller's thread, without a pool or an allocation, is
+`row_lanes.Numeric.factor` and `solve`.
 Numeric (`Numeric`, per lane batch): each lane's first `factor` is a fresh
 Gilbert-Peierls factor with threshold partial pivoting (`pivot.zig`;
 `pivrel`, `pivtol`, the preferred row kept while it passes, ESpice's

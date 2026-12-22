@@ -138,6 +138,9 @@ pub const Features = struct {
     /// (a pin, or counts that repay it, `plan.ordering.pays`); the four
     /// fields above are minimum degree's.
     dissected: ?Factor = null,
+    /// Whether the symbolic step laid the thin factor's rows out in lanes
+    /// (a pin, or counts that repay it, `run.admission.lanesPay`).
+    rows_in_lanes: bool = false,
 
     /// One entry per device batch, in any order.
     models: []const ModelCount = &.{},

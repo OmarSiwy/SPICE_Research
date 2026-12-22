@@ -2946,8 +2946,9 @@ nothing for it. Same bits either way; one is the oracle of the other.
 **SO4. A reused pivot keeps the threshold test at `pivrel`.**
 ngspice calls `klu_refactor`, which tests nothing, and pivots afresh only
 when a factor is singular. The core tests a reused pivot too. Counted on
-the thirteen cases: 0 fallbacks on twelve, 22 on `op_mesh_1k` under sparse
-LU and 16 under the torn solver. They come from the plain Newton start:
+six of the thirteen cases (the mesh, `op_chain_100`, `tran_chain_100`,
+`tran_post_200`, `dc_sweep_64`, `ac_amp_100`): 22 on `op_mesh_1k` under
+sparse LU, 16 under the torn solver, 0 on the other five. They come from the plain Newton start:
 output nodes whose transistors are both nearly off leave pivots of 1e-6 to
 1e-12 S under millisiemens, at 1 to 440 steps of 3,940, up to 283 of them
 below 1e-6 of their column. A looser test there takes fewer fresh factors
@@ -2964,6 +2965,64 @@ rails (plan step 3), which leaves two to four iterations, and the plan
 rests nothing on the count from this start. `pivrel` stays the caller's
 option. Alternative, open to the owner: ngspice's own rule, the test on a
 fresh factor alone, worth up to 2.5x wherever a mesh starts cold.
+
+**SO5. The thin factor in lanes: rows alike in shape, one level at a time, through a buffer.**
+Minimum degree eliminates an RC chain end to end: 1,089 dependent steps of
+one multiply-add. Rounds of independent sets give 13 levels for four times
+the arithmetic, and 98% of the rows then have fellows of the same shape to
+run with, eight to a group (72% at 54 unknowns). With A = L U by rows and
+U's diagonal one, a row's level counts every row it depends on in any of the
+three passes: it stands above every row its L entries name, which it reads
+in the factor and in the forward sweep, and below every row its U entries
+name, which it reads in the backward sweep, run from the last level to the
+first. The two rules say the same only where L and U mirror each other,
+which matching off the diagonal breaks. The research prototype kept the
+first rule alone (its report says "from U alone": it factors the transpose,
+whose U is this L), so its backward sweep read rows not yet solved: finite,
+wrong answers on 5 of 9 numberings. Every numbering suite here runs 100.
+Within a round, ties go in the order a
+search along the wires meets the rows, rails left out of it: by number the
+cost moved 2.0x between numberings, by a search through the rails 1.4x,
+now by less than the suite's 1.3x. A group is gathered into a buffer of
+one row's entries, eliminated there and stored finished (O-NV). The pivot
+test is absolute (`pivtol`), finite, and keeps at least four digits of the
+diagonal entry both ways; there is none on U's entries, because a chain's
+gains multiply along it and are the circuit's own. An iteration that fails
+it takes the general factor. Alternative: subtree parallelism, which has
+nothing to run in parallel under minimum degree.
+
+**SO6. The lanes are admitted by the topology, the contract and the kind of analysis.**
+At least 32 unknowns (argued, not measured), at most 8 pairs a row under
+minimum degree (independent sets fill a mesh), and fewer vector operations
+than the incumbent has scalar ones, a column counted as 8: fitted on 54 and
+1,094 unknowns (BENCH 27.2). The operations are counted for groups of eight
+on every host, so a host with narrower vectors takes the same order. The plan costs what it saves in 31 factors and
+solves at 1,094 unknowns and in 140 to 220 at 54, so transients and warm
+sweeps take it and one operating point never does. A sweep of a few points
+at 54 unknowns loses up to 0.1 ms by that rule. It is
+`plan.Ordering.independent_sets`, rounding class, so a `reference` contract
+keeps minimum degree.
+
+**SO7. One order and one arithmetic for a lone circuit and for a lane of a batch.**
+Each lane equals its run alone, bitwise, so neither the lane count nor the
+number of queries may choose the order. A first version gave the lane order
+to lone circuits only and broke that (`tests/transient.zig` went red). The
+general replay on the same order cannot repair it: it keeps L's diagonal
+one and divides L by the pivot, the tape keeps U's diagonal one and
+multiplies U by the pivot's inverse, and the products round apart. So a
+batch runs the same tape, a row at a time, `width` lanes a vector, through
+the same elimination body (`lane_kernel.zig`); its planes lie in blocks of
+eight lanes, not strided over the batch. A refused lane takes a general
+factor of its own, alone and in a batch alike.
+The order does up to 4.0x minimum degree's pairs on wires (1,089 to 4,302 on
+`tran_post_200`), 3.3x on the 54-unknown chain, 1.00x on rings, up to 1.15x
+on samplers. Taken because a lane of 64 still costs 0.81x and 0.84 to 0.90x
+of the batch replay on minimum degree (the bar was 1.15x). Part of that is
+the replay's stride: laid out in blocks as well, it would come close. At 8
+lanes the sum is about even, and the factor alone dearer: 5.0 to 5.2 us
+against 3.6 to 3.9 on `tran_post_200`.
+Alternative: minimum degree for both, which gives up 2.8x on a lone
+`tran_post_200` and 1.6x on the lone chain.
 
 ## Step control on the devices' charges (plan step 0)
 
@@ -3142,6 +3201,24 @@ settle. (4) The two probes are half of what is left of a chain's operating
 point; a DC pattern declared by the model removes them. (5) The memo's
 hash follows the numbering, so a shuffled mesh copies less. (6) A divider
 that is not even is held at its nearer end, up to half its span off.
+
+**ST11. A lane's start depends on that lane alone.**
+`solver` found that an operating point solved as a lane of a batch differed in its last
+bits from the same point alone under P4 (530 to 1,091 values of
+`tran_post_200`'s circuit at four supplies), and not under the ladder. The
+pass was decided per batch in four places: (1) a component stepped in every
+lane until the slowest settled; (2) the extra evaluations moved the
+devices' previous limiting point, which the next wave reads; (3) the graph
+was probed at the lanes' own sources and fields, over their largest
+supply, and a node was released from its net by the worst lane; (4) a
+component was copied from the memo only when every lane was near enough.
+Now each lane's wave ends by its own steps, limiting starts afresh at every
+wave, the graph is the circuit's as built, from one lane, and the memo is
+kept per lane. A batch of L lanes also probes once and not L times.
+`tests/wave_lanes.zig` holds it bitwise on a chain, a chain with RC wires, a
+grid on resistive meshes and a lane with a field of its own, at every width
+and at 1 and 3 workers. Alternative: solving a batch's lanes one after another, which
+gives up the vector evaluation of a wave.
 
 ## The hot-path gate (round 5, plan step 0)
 
