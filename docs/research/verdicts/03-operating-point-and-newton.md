@@ -244,6 +244,8 @@ Topic file: [03-operating-point-and-newton.md](../03-operating-point-and-newton.
 
 ### r5t-C8 Chord, Broyden, Anderson, ASPIN, RASPEN, inexact Newton: DISCARDED
 
+**2026-12-22, campaign, both paths.** On a card: closed for chord and mixing, counted and priced: 58 rounds at best on logic_10k against 23, 28.4 ms against 21.5 on an H100. Inexact Newton is what the card's loop does: its solve stops at 1e-3 of its start; looser stops are over the accuracy limit on latch, chain_analog, snap and opamp_open. Arithmetic: [shares](../../../research/campaign/paths/shares.txt).
+
 - **What it is.** Cheaper or globally better iterations than Newton with a fresh factor.
 - **Reasoning.** Newton already takes 2.06 to 2.55 iterations a step and the test needs 2, so 3 to 21% is the most they can save. Chord, Broyden and Anderson were also run on toys: 2.5 to 4.8 times the error at the tight tolerance on rings and chains.
 - **Assumed; does it still hold?** The bound was taken from quiet cases; on the busy set it is 1.2x to 1.4x. Still small against a window. ASPIN and RASPEN (local nonlinear solves as a preconditioner) were never run on anything.

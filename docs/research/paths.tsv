@@ -63,7 +63,7 @@ es-C4	closed, measured: its verdict	closed, priced: 3% of the evaluations skippe
 ES-C5	closed, measured: its verdict	closed, measured: one right side on a card is 2.2 to 8.9 times slower than on one core even with whole supernodes inverted (F1, U3)
 ES-C8b	closed, measured: its counts are a processor's: no budget serves both chains of 10,000, one circuit of 958 cycles, 11 of 30 nudged runs fail plain Newton	closed, measured: its verdict
 es-cap8	changes no cost	changes no cost
-ES-chord	closed, measured: its verdict	not judged
+ES-chord	closed, measured: its verdict	closed, counted and priced: one application of the held blocks an evaluation takes 67 rounds on logic_10k at a window of 32 where GMRES takes 23, and 94 against 27 on tran_chain_10k; 31.3 ms against 21.5 on an H100, 48.7 against 31.8 on an A100
 ES-dense-small	closed, measured: its verdict	closed, priced: a card's factor costs 8.3 ps a pair and lane on an H100 (measured), and at 25 unknowns the dense form has several times the pairs, since 80% of the matrix is zeros
 ES-DS	closed, priced: 9 to 31 f32 operations for one of f64, and a core has only twice the f32 lanes: 4.5x slower at best	closed, argued: its verdict
 ES-elim	closed, argued: its verdict	not judged
@@ -109,7 +109,7 @@ F3	not judged	closed, measured: its verdict
 G-sub	closed, measured: its verdict	closed, priced: 120 to 112 levels are 8 launches fewer of 120, and even at the 31 levels of the best form exact solves through a window's steps cost 5.8 ms a round on an H100, 2.8 times what a layout of 4,000 unknowns may spend
 lay-tiles	closed, measured: its verdict	closed, priced: with 28 steps of an output side by side a read is 224 bytes in one piece, so tiles could save at most one 32-byte sector in seven of the 26% of a round's bytes that are scattered, under 1% of the loop
 li-block	closed, measured: 25 to 28x against 2,883 to 5,908x for li-IS, and biased by 12 to 16%	closed: a run is a lane, so runs saved are lanes saved on either machine, and the bias is the method's
-lin-anderson	closed, measured: its verdict	not judged
+lin-anderson	closed, measured: its verdict	closed, counted and priced: over the last two rounds it takes 58 rounds on logic_10k against 23, 28.4 ms against 21.5 on an H100; over five 80, over ten 78, and on tran_chain_10k 137 against 27
 lin-batch-gmres	closed, argued: its verdict	closed, measured elsewhere: half the speed of a batched direct solve on a V100 for many small systems, and the small blocks here are inverted directly. A window is one system and not a batch: GMRES over it is taken (cg-couple)
 lin-codegen	closed, argued: its verdict	closed, counted: by its own line, index loads under 15% of the time: with 28 steps of a value side by side an index is 0.6% of the bytes of a product
 lin-cudss	closed, argued: its verdict	not judged
@@ -227,7 +227,7 @@ r5t-C3	closed, measured: its verdict	closed, counted: it is r3-MGRIT with two le
 r5t-C4	closed, argued: its verdict	taken there: ParaExp with r3-X6 makes a linear run one round of independent complex solves (counted, 24 for 462 in a row); PFASST is closed with r3-MGRIT
 r5t-C5	closed, measured: its verdict	not judged
 r5t-C7	closed, argued: its verdict	not judged
-r5t-C8	closed, argued: its verdict	not judged
+r5t-C8	closed, argued: its verdict	closed for chord and mixing, counted and priced: 58 rounds at best on logic_10k against 23, 28.4 ms against 21.5 on an H100. Inexact Newton is what the card's loop does: its solve stops at 1e-3 of its start; looser stops are over the accuracy limit on latch, chain_analog, snap and opamp_open
 r5t-C9	closed, argued: its verdict	not judged
 r5t-R3	closed, measured: its verdict	cannot exist there: the wave order is the host's work, 0.02 ms on logic_10k after its memo, and this is its stricter form
 r5t-R4	closed, measured: its verdict	closed, counted: a pipeline of two steps saves 1.64 to 1.93x of the rounds; the window that generalises it saves 12.7x on logic_10k at 32

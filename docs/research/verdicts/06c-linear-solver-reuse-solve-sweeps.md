@@ -36,6 +36,8 @@ Conventions as in [06a](06a-linear-solver-factor.md). The question that decides 
 
 ### ES-chord Modified (chord) Newton on a held factor: DISCARDED
 
+**2026-12-22, campaign, both paths.** Judged for a card as it asks to be: no linear solve, one application of the blocks for each evaluation of a window of 32, with ce-publish. It takes 67 rounds on `logic_10k` where the solve takes 23, and 94 against 27 on `tran_chain_10k`. It has the fewest waits of all, 67 against 198, and still loses, because a round costs as much as 6 or 7 applications there (432 us against 66 on an H100, priced): 31.3 ms against 21.5. Counting waits alone would have taken it. [counts](../../../research/campaign/paths/logs/apply-1.txt). Arithmetic: [shares](../../../research/campaign/paths/shares.txt).
+
 - **What it is.** Keep one factor for several iterations or steps and accept linear convergence.
 - **Reasoning.** It failed nine oracle decks because it also published a different iterate. Round 5 looked again without that change (r5-S11): the last step's factor misses Newton's step by 16 tolerances (post-layout) to 160 (chains) at the 90th percentile.
 - **What it assumed.** The factor was 12% of an iteration. With evaluation at 76 ns and extracted designs the factor is nearly everything, and each extra iteration now costs milliseconds, not hundreds.
@@ -298,6 +300,8 @@ Conventions as in [06a](06a-linear-solver-factor.md). The question that decides 
 - **Evidence.** [r5 audit-linear §0](../sources/r5/audit-linear/REPORT.md#0-bugs-in-the-code-these-outrank-the-rest), [PLAN](../sources/lead/PLAN.md#step-5-close-the-gaps-to-the-original-architecture-plan). Code: PLAN step 5.
 
 ### lin-anderson Anderson mixing as Newton's fallback: DISCARDED
+
+**2026-12-22, campaign, both paths.** Judged for a card, in a window of 32 with one application of the blocks an evaluation: mixing over 1, 2, 5 and 10 earlier rounds takes 62, 58, 80 and 78 rounds on `logic_10k`, where plain chord takes 67 and GMRES 23. Best price 28.4 ms against 21.5 on an H100. On `tran_chain_10k` mixing over five makes it worse, 137 rounds against 94 for chord. Whether that is the method or this form of it: steps that enter, leave or move in time have no history, and the far steps dominate the least squares; a mixing step by step was not tried. [counts](../../../research/campaign/paths/logs/apply-1.txt).
 
 - **What it is.** Combine past iterates instead of refactoring.
 - **Reasoning.** Judged together with stale-factor GMRES at a factor of 12% of an iteration.

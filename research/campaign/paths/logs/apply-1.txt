@@ -1,0 +1,124 @@
+run paths-apply-1 for c-paths 536868e at 19:33:26 | in_progress 
+--- job data: success
+--- job 6: success
+=== command: python3 ../campaign/paths/tally.py tran_chain_10k 16,32 gmres:stop=1e-1 gmres:stop=1e-2 gmres:stop=3e-1 apply:stop=1e-1:poly=1:learn=4 apply:stop=1e-2:poly=1:learn=4 apply:stop=1e-1:poly=1:learn=8 apply:stop=1e-1:passes=1:narrow=7 apply:mix=0 apply:mix=5
+tran_chain_10k .ngspice {'tran': {'steps': 231, 'rejected': 0, 'iterations': 589}}
+tran_chain_10k .fine {'points': 0}
+case              W variant                          steps rej rounds   evals krylov  prods  waits  added: worst, rms     moved fail     left  H100, A100 ms
+tran_chain_10k   16 gmres:stop=1e-1                    231   0     69    1075    224      0    293  3.93e-06 3.08e-08  2.1e-13    0  0.0e+00
+tran_chain_10k   16 gmres:stop=1e-2                    231   0     53     822    271      0    324  6.24e-07 6.17e-09  2.1e-13    0  0.0e+00
+tran_chain_10k   16 gmres:stop=3e-1                    231   0     98    1522    195      0    293  1.04e-04 9.39e-07  2.1e-13    0  0.0e+00
+tran_chain_10k   16 apply:stop=1e-1:poly=1:learn=4     231   0     50     792     76    185    163  6.71e-07 2.59e-09  2.1e-13    5  7.9e+01
+tran_chain_10k   16 apply:stop=1e-2:poly=1:learn=4     231   0     47     731    107    245    189  1.34e-07 6.75e-10  2.1e-13   12  5.9e+00
+tran_chain_10k   16 apply:stop=1e-1:poly=1:learn=8     231   0     54     856     61    200    162  1.24e-06 1.23e-08  2.1e-13   16  7.9e+01
+tran_chain_10k   16 apply:stop=1e-1:passes=1:narrow=7   231   0     69    1074    224      0    293  3.93e-06 3.08e-08  2.1e-13    0  0.0e+00
+tran_chain_10k   16 apply:mix=0                        231   0    160    2498      0      0    160  4.06e-05 2.67e-07  2.1e-13    0  0.0e+00
+tran_chain_10k   16 apply:mix=5                        231   0    196    3059      0      0    196  2.59e-02 8.87e-05  2.1e-13    0  0.0e+00
+tran_chain_10k   32 gmres:stop=1e-1                    231   0     39    1156    131      0    170  8.89e-06 4.07e-08  2.1e-13    0  0.0e+00
+tran_chain_10k   32 gmres:stop=1e-2                    231   0     29     888    165      0    194  2.34e-06 1.99e-08  2.1e-13    0  0.0e+00
+tran_chain_10k   32 gmres:stop=3e-1                    231   0     56    1678    114      0    170  1.71e-05 1.71e-07  2.1e-13    0  0.0e+00
+tran_chain_10k   32 apply:stop=1e-1:poly=1:learn=4     231   0     30     892     49    121    101  1.16e-06 8.88e-09  2.1e-13    4  4.1e-01
+tran_chain_10k   32 apply:stop=1e-2:poly=1:learn=4     231   0     27     814     64    162    111  8.79e-08 9.83e-10  2.1e-13    4  1.5e-01
+tran_chain_10k   32 apply:stop=1e-1:poly=1:learn=8     231   0     29     880     26    122     80  4.36e-07 3.26e-09  2.1e-13    4  4.1e-01
+tran_chain_10k   32 apply:stop=1e-1:passes=1:narrow=7   231   0     39    1156    131      0    170  8.89e-06 4.07e-08  2.1e-13    0  0.0e+00
+tran_chain_10k   32 apply:mix=0                        231   0     94    2782      0      0     94  3.75e-05 3.17e-07  2.1e-13    0  0.0e+00
+tran_chain_10k   32 apply:mix=5                        231   0    137    4209      0      0    137  2.59e-02 8.96e-05  2.1e-13    0  0.0e+00
+=== exit 0
+--- job 2: success
+=== command: python3 ../campaign/paths/tally.py logic_10k 32 gmres:stop=1e-3 gmres:stop=1e-2 gmres:stop=1e-1 apply:mix=0 apply:mix=1 apply:mix=2 apply:mix=5 apply:mix=10
+logic_10k .ngspice {'tran': {'steps': 101, 'rejected': 0, 'iterations': 286}}
+logic_10k .fine {'points': 0}
+case              W variant                          steps rej rounds   evals krylov  prods  waits  added: worst, rms     moved fail     left  H100, A100 ms
+logic_10k        32 gmres:stop=1e-3                    101   0     23     649    175      0    198  7.85e-07 5.14e-09  1.3e-05    0  0.0e+00   21.5  31.8
+logic_10k        32 gmres:stop=1e-2                    101   0     27     824    131      0    158  9.59e-07 1.06e-08  1.3e-05    0  0.0e+00   20.9  31.3
+logic_10k        32 gmres:stop=1e-1                    101   0     33    1006     83      0    116  8.84e-06 1.17e-07  1.3e-05    0  0.0e+00   20.3  30.8
+logic_10k        32 apply:mix=0                        101   0     67    1963      0      0     67  1.76e-05 2.36e-07  1.3e-05    0  0.0e+00   31.3  48.7
+logic_10k        32 apply:mix=1                        101   0     62    1747      0      0     62  2.72e-05 8.05e-07  1.3e-05    0  0.0e+00   28.4  44.0
+logic_10k        32 apply:mix=2                        101   0     58    1784      0      0     58  1.86e-05 5.24e-07  1.3e-05    0  0.0e+00   28.4  44.4
+logic_10k        32 apply:mix=5                        101   0     80    2181      0      0     80  1.72e-05 4.32e-07  1.3e-05    0  0.0e+00   36.5  56.7
+logic_10k        32 apply:mix=10                       101   0     78    2428      0      0     78  6.65e-05 1.89e-06  1.3e-05    0  0.0e+00   40.1  63.2
+=== exit 0
+--- job 11: success
+=== command: python3 ../campaign/paths/tally.py logic_1k 32 gmres:stop=1e-3 apply:narrow=7 apply:passes=1 apply:narrow=7:passes=1 apply:poly=1:learn=2 apply:poly=1:learn=4 apply:poly=1:learn=8 apply:poly=1:learn=4:margin=0.3 apply:poly=2:sweeps=4 apply:poly=2:sweeps=8
+case              W variant                          steps rej rounds   evals krylov  prods  waits  added: worst, rms     moved fail     left  H100, A100 ms
+logic_1k         32 gmres:stop=1e-3                    416   5    112    3481    831      0    943  1.04e-07 2.71e-09  8.8e-05    0  0.0e+00
+logic_1k         32 apply:narrow=7                     416   5    112    3481    831      0    943  1.04e-07 2.71e-09  8.8e-05    0  0.0e+00
+logic_1k         32 apply:passes=1                     416   5    112    3481    831      0    943  1.04e-07 2.71e-09  8.8e-05    0  0.0e+00
+logic_1k         32 apply:narrow=7:passes=1            416   5    112    3481    831      0    943  1.04e-07 2.71e-09  8.8e-05    0  0.0e+00
+logic_1k         32 apply:poly=1:learn=2               416   5    113    3513    585    574    754  9.74e-08 7.57e-10  8.8e-05    2  2.1e-03
+logic_1k         32 apply:poly=1:learn=4               416   5    113    3513    305    882    502  9.77e-08 7.45e-10  8.8e-05    3  1.4e-03
+logic_1k         32 apply:poly=1:learn=8               416   5    113    3513    158   1036    369  9.74e-08 7.69e-10  8.8e-05    1  1.1e-03
+logic_1k         32 apply:poly=1:learn=4:margin=0.3    416   5    113    3513    285    762    482  9.75e-08 1.10e-09  8.8e-05   15  1.0e-02
+logic_1k         32 apply:poly=2:sweeps=4              416   5    119    3705    463    476    701  9.87e-08 2.46e-09  8.8e-05  119  3.5e-01
+logic_1k         32 apply:poly=2:sweeps=8              416   5    111    3449    162    888    384  9.88e-08 1.93e-09  8.8e-05   87  3.6e-02
+=== exit 0
+--- job 4: success
+=== command: python3 ../campaign/paths/tally.py tran_chain_10k 32 gmres:stop=1e-3 apply:narrow=7 apply:passes=1 apply:narrow=7:passes=1 apply:poly=1:learn=2 apply:poly=1:learn=4 apply:poly=1:learn=8 apply:poly=1:learn=4:margin=0.3 apply:poly=2:sweeps=4 apply:poly=2:sweeps=8
+tran_chain_10k .ngspice {'tran': {'steps': 231, 'rejected': 0, 'iterations': 589}}
+tran_chain_10k .fine {'points': 0}
+case              W variant                          steps rej rounds   evals krylov  prods  waits  added: worst, rms     moved fail     left  H100, A100 ms
+tran_chain_10k   32 gmres:stop=1e-3                    231   0     27     816    225      0    252  2.39e-06 1.49e-08  2.1e-13    0  0.0e+00
+tran_chain_10k   32 apply:narrow=7                     231   0     27     816    225      0    252  2.39e-06 1.49e-08  2.1e-13    0  0.0e+00
+tran_chain_10k   32 apply:passes=1                     231   0     27     816    225      0    252  2.39e-06 1.49e-08  2.1e-13    0  0.0e+00
+tran_chain_10k   32 apply:narrow=7:passes=1            231   0     27     816    225      0    252  2.39e-06 1.49e-08  2.1e-13    0  0.0e+00
+tran_chain_10k   32 apply:poly=1:learn=2               231   0     27     816    147    133    187  8.79e-09 8.23e-11  2.1e-13    3  3.3e-03
+tran_chain_10k   32 apply:poly=1:learn=4               231   0     27     816     83    211    130  5.46e-09 5.47e-11  2.1e-13    5  2.1e-02
+tran_chain_10k   32 apply:poly=1:learn=8               231   0     27     816     56    239    106  4.24e-09 3.71e-11  2.1e-13    6  2.1e-02
+tran_chain_10k   32 apply:poly=1:learn=4:margin=0.3    231   0     27     809     75    192    122  3.10e-08 2.30e-10  2.1e-13    4  2.1e-02
+tran_chain_10k   32 apply:poly=2:sweeps=4              231   0     27     812    118    108    172  2.01e-07 9.78e-10  2.1e-13   27  5.0e-01
+tran_chain_10k   32 apply:poly=2:sweeps=8              231   0     30     880     51    240    111  6.78e-08 4.54e-10  2.1e-13   24  3.3e-02
+=== exit 0
+--- job 1: success
+=== command: python3 ../campaign/paths/tally.py logic_10k 32 gmres:stop=1e-3 apply:narrow=7 apply:passes=1 apply:narrow=7:passes=1 apply:poly=1:learn=2 apply:poly=1:learn=4 apply:poly=1:learn=8 apply:poly=1:learn=4:margin=0.3 apply:poly=2:sweeps=4 apply:poly=2:sweeps=8
+logic_10k .ngspice {'tran': {'steps': 101, 'rejected': 0, 'iterations': 286}}
+logic_10k .fine {'points': 0}
+case              W variant                          steps rej rounds   evals krylov  prods  waits  added: worst, rms     moved fail     left  H100, A100 ms
+logic_10k        32 gmres:stop=1e-3                    101   0     23     649    175      0    198  7.85e-07 5.14e-09  1.3e-05    0  0.0e+00   21.5  31.8
+logic_10k        32 apply:narrow=7                     101   0     23     649    175      0    198  7.85e-07 5.14e-09  1.3e-05    0  0.0e+00   20.0  29.0
+logic_10k        32 apply:passes=1                     101   0     23     649    175      0    198  7.85e-07 5.14e-09  1.3e-05    0  0.0e+00   19.3  28.5
+logic_10k        32 apply:narrow=7:passes=1            101   0     23     649    175      0    198  7.85e-07 5.14e-09  1.3e-05    0  0.0e+00   18.0  26.2
+logic_10k        32 apply:poly=1:learn=2               101   0     23     649    122    111    156  7.87e-07 5.08e-09  1.3e-05    0  7.7e-04   21.6  32.0
+logic_10k        32 apply:poly=1:learn=4               101   0     23     649     60    170    100  7.91e-07 5.10e-09  1.3e-05    0  7.7e-04   19.6  29.3
+logic_10k        32 apply:poly=1:learn=8               101   0     23     649     31    193     74  7.91e-07 5.10e-09  1.3e-05    2  1.3e-03   18.6  28.0
+logic_10k        32 apply:poly=1:learn=4:margin=0.3    101   0     23     649     59    144     99  7.87e-07 5.09e-09  1.3e-05    6  4.0e-03   18.6  27.8
+logic_10k        32 apply:poly=2:sweeps=4              101   0     23     649     95     92    141  7.90e-07 5.22e-09  1.3e-05   23  4.9e-01   19.1  28.4
+logic_10k        32 apply:poly=2:sweeps=8              101   0     23     649     36    184     82  7.91e-07 5.12e-09  1.3e-05   18  5.9e-02   18.6  27.9
+=== exit 0
+--- job 10: in_progress
+--- job 9: in_progress
+--- job 5: success
+=== command: python3 ../campaign/paths/tally.py sram_10k 32 gmres:stop=1e-3 apply:narrow=7 apply:passes=1 apply:narrow=7:passes=1 apply:poly=1:learn=2 apply:poly=1:learn=4 apply:poly=1:learn=8 apply:poly=1:learn=4:margin=0.3 apply:poly=2:sweeps=4 apply:poly=2:sweeps=8
+case              W variant                          steps rej rounds   evals krylov  prods  waits  added: worst, rms     moved fail     left  H100, A100 ms
+sram_10k         32 gmres:stop=1e-3                    141   3     30     797    172      0    202  4.60e-08 1.24e-09  7.3e-05    0  0.0e+00
+sram_10k         32 apply:narrow=7                     141   3     30     797    172      0    202  4.60e-08 1.24e-09  7.3e-05    0  0.0e+00
+sram_10k         32 apply:passes=1                     141   3     30     797    172      0    202  4.60e-08 1.24e-09  7.3e-05    0  0.0e+00
+sram_10k         32 apply:narrow=7:passes=1            141   3     30     797    172      0    202  4.59e-08 1.24e-09  7.3e-05    0  0.0e+00
+sram_10k         32 apply:poly=1:learn=2               141   3     29     795    114    102    157  1.58e-09 3.84e-11  5.8e-05    5  4.8e-03
+sram_10k         32 apply:poly=1:learn=4               141   3     30     796     63    159    115  1.36e-09 5.29e-11  4.9e-05    6  1.2e-02
+sram_10k         32 apply:poly=1:learn=8               141   3     30     796     37    196     93  4.17e-10 1.18e-11  5.8e-05    5  5.5e-03
+sram_10k         32 apply:poly=1:learn=4:margin=0.3    141   3     30     796     67    138    119  6.36e-09 2.57e-10  7.4e-05   12  1.5e-02
+sram_10k         32 apply:poly=2:sweeps=4              141   3     31     828     82    124    144  8.19e-09 4.43e-10  4.7e-05   31  2.9e+00
+sram_10k         32 apply:poly=2:sweeps=8              141   3     29     796     28    232     86  4.19e-09 1.52e-10  5.6e-05   20  3.6e-02
+=== exit 0
+--- job 3: success
+=== command: python3 ../campaign/paths/tally.py logic_10k 16,24 gmres:stop=1e-1 gmres:stop=1e-2 gmres:stop=3e-1 apply:stop=1e-1:poly=1:learn=4 apply:stop=1e-2:poly=1:learn=4 apply:stop=1e-1:poly=1:learn=8 apply:stop=1e-1:passes=1:narrow=7
+logic_10k .ngspice {'tran': {'steps': 101, 'rejected': 0, 'iterations': 286}}
+logic_10k .fine {'points': 0}
+case              W variant                          steps rej rounds   evals krylov  prods  waits  added: worst, rms     moved fail     left  H100, A100 ms
+logic_10k        16 gmres:stop=1e-1                    101   0     42     647    112      0    154  1.72e-05 1.65e-07  1.3e-05    0  0.0e+00   17.6  25.0
+logic_10k        16 gmres:stop=1e-2                    101   0     36     537    189      0    225  9.74e-07 1.51e-08  1.3e-05    0  0.0e+00   19.4  27.1
+logic_10k        16 gmres:stop=3e-1                    101   0     65     996    119      0    184  2.98e-05 2.42e-07  1.2e-05    0  0.0e+00   24.6  35.2
+logic_10k        16 apply:stop=1e-1:poly=1:learn=4     101   0     36     537     49    147    112  5.73e-07 1.09e-08  1.3e-05    0  8.1e-02   16.1  23.0
+logic_10k        16 apply:stop=1e-2:poly=1:learn=4     101   0     36     522     70    204    133  3.38e-07 3.14e-09  1.3e-05    2  1.9e-02   18.1  25.7
+logic_10k        16 apply:stop=1e-1:poly=1:learn=8     101   0     35     507     27    160     92  1.29e-06 2.51e-08  1.3e-05    2  1.7e-01   14.8  21.3
+logic_10k        16 apply:stop=1e-1:passes=1:narrow=7   101   0     42     647    112      0    154  1.72e-05 1.65e-07  1.3e-05    0  0.0e+00   16.3  23.1
+logic_10k        24 gmres:stop=1e-1                    101   0     41     867    107      0    148  5.42e-06 1.57e-07  1.3e-05    0  0.0e+00   20.2  29.7
+logic_10k        24 gmres:stop=1e-2                    101   0     35     745    186      0    221  1.14e-05 1.76e-07  1.4e-05    0  0.0e+00   22.8  32.9
+logic_10k        24 gmres:stop=3e-1                    101   0     53    1021     93      0    146  5.78e-05 6.78e-07  1.6e-05    0  0.0e+00   22.5  33.0
+logic_10k        24 apply:stop=1e-1:poly=1:learn=4     101   0     29     620     41    108     91  8.81e-06 3.41e-08  1.4e-05    1  1.2e-01   15.7  23.2
+logic_10k        24 apply:stop=1e-2:poly=1:learn=4     101   0     27     574     55    154    102  4.47e-07 1.52e-09  1.3e-05    1  1.2e-02   17.0  25.0
+logic_10k        24 apply:stop=1e-1:poly=1:learn=8     101   0     27     589     23    124     73  3.95e-07 5.73e-09  1.2e-05    1  1.2e-01   14.7  21.9
+logic_10k        24 apply:stop=1e-1:passes=1:narrow=7   101   0     41     867    107      0    148  5.42e-06 1.57e-07  1.3e-05    0  0.0e+00   18.8  27.5
+=== exit 0
+--- job 7: in_progress
+--- job 8: in_progress
