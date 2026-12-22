@@ -1,0 +1,17 @@
+digital_pll     width variant          steps  rej rounds evals/dev  applied a round  most  in all     worst        rms   moved added error (worst, rms) on its own grid
+digital_pll        32 block:1e-3!!       164    0     44      1371      956    21.7    88    1000   0.01767  0.0003364      -1 5.69e-08 7.82e-09   blocks 738, largest 624, levels 47, entries 12009, step factors 0, rail 1233, flow levels 0
+caravel_clocking width variant          steps  rej rounds evals/dev  applied a round  most  in all     worst        rms   moved added error (worst, rms) on its own grid
+caravel_clocking    16 block:1e-3!!       164    0     44       677      550    12.5    35     594   0.01070  0.0002297      -1 4.65e-08 9.42e-10   blocks 918, largest 962, levels 67, entries 18694, step factors 0, rail 1923, flow levels 0
+caravel_clocking width variant          steps  rej rounds evals/dev  applied a round  most  in all     worst        rms   moved added error (worst, rms) on its own grid
+caravel_clocking    32 block:1e-3!!       164    0     29       881      381    13.1    38     410   0.01070  0.0002297      -1 5.71e-08 3.72e-09   blocks 918, largest 962, levels 67, entries 18694, step factors 0, rail 1923, flow levels 0
+digital_pll     width variant          steps  rej rounds evals/dev  applied a round  most  in all     worst        rms   moved added error (worst, rms) on its own grid
+digital_pll        32 net:1e-3!!         164    0     42      1251     1265    30.1   100    1307   0.01767  0.0003364      -1 1.30e-08 1.94e-09   blocks 738, largest 624, levels 47, entries 12009, step factors 18, rail 1233, flow levels 0
+caravel_clocking width variant          steps  rej rounds evals/dev  applied a round  most  in all     worst        rms   moved added error (worst, rms) on its own grid
+caravel_clocking    32 net:1e-3!!         164    0     30       875      497    16.6    28     527   0.01070  0.0002297      -1 7.89e-08 4.60e-09   blocks 918, largest 962, levels 67, entries 18694, step factors 12, rail 1923, flow levels 0
+caravel_clocking width variant          steps  rej rounds evals/dev  applied a round  most  in all     worst        rms   moved added error (worst, rms) on its own grid
+caravel_clocking    32 block+mesh:1e-3!!   164    0     28       811      539    19.2    64     567   0.01070  0.0002297      -1 2.63e-08 1.44e-09   blocks 918, largest 962, levels 67, entries 18694, step factors 0, rail 1923, flow levels 0
+caravel_clocking    32 net+mesh:1e-3!!    164    0     29       835      578    19.9    46     607   0.01070  0.0002297      -1 3.43e-07 8.74e-09   blocks 918, largest 962, levels 67, entries 18694, step factors 14, rail 1923, flow levels 0
+digital_pll     width variant          steps  rej rounds evals/dev  applied a round  most  in all     worst        rms   moved added error (worst, rms) on its own grid
+digital_pll        32 net:1e-3!!         164    0     42      1251     1265    30.1   100    1307   0.01767  0.0003364      -1 1.30e-08 1.94e-09   blocks 738, largest 624, levels 47, entries 12009, step factors 18, rail 1233, flow levels 0
+digital_pll     width variant          steps  rej rounds evals/dev  applied a round  most  in all     worst        rms   moved added error (worst, rms) on its own grid
+digital_pll        32 net+mesh:1e-3!!    164    0     46      1391     1671    36.3   160    1717   0.01767  0.0003363      -1 7.36e-06 3.03e-07   blocks 738, largest 624, levels 47, entries 12009, step factors 12, rail 1233, flow levels 0

@@ -6,7 +6,7 @@ AC, noise, sensitivity, poles, periodic steady state, envelope, ensembles, mixed
 
 1. **Everything small-signal is linear and independent by frequency**: frequencies are lanes of one complex factor on the operating point's pivots ([cA04-ac](verdicts/05a-small-signal-periodic-envelope.md#ca04-ac-ac-as-one-complex-solve-a-frequency-frequencies-as-lanes-taken)); one transposed solve gives every noise source and every sensitivity ([cA05-adj](verdicts/05a-small-signal-periodic-envelope.md#ca05-adj-the-adjoint-one-transposed-solve-for-all-sources-and-parameters-taken)).
 2. **Noise at one instant** of any trajectory is one backward sweep over a stored transient ([r1-A6](verdicts/05a-small-signal-periodic-envelope.md#r1-a6-noise-at-one-instant-by-an-adjoint-sweep-taken)), not hundreds of noise lanes.
-3. **Periodic steady state**: harmonic balance for smooth waves ([cA07-hb](verdicts/05a-small-signal-periodic-envelope.md#ca07-hb-harmonic-balance-matrix-free-with-the-mean-as-preconditioner-taken)), shooting for sharp ones ([cA08-shoot](verdicts/05a-small-signal-periodic-envelope.md#ca08-shoot-shooting-on-a-fixed-grid-taken)). Balance has no chain of steps; shooting's chain is the best place to try a window, because its grid is known ([cA08-ms](verdicts/04b-parallel-in-time.md#ca08-ms-multiple-shooting-open)).
+3. **Periodic steady state**: harmonic balance for smooth waves ([cA07-hb](verdicts/05a-small-signal-periodic-envelope.md#ca07-hb-harmonic-balance-matrix-free-with-the-mean-as-preconditioner-taken)), shooting for sharp ones ([cA08-shoot](verdicts/05a-small-signal-periodic-envelope.md#ca08-shoot-shooting-on-a-fixed-grid-taken)). Balance has no chain of steps; shooting's chain is the best place to try a window, because its grid is known ([cA08-ms](verdicts/04b-parallel-in-time.md#ca08-ms-multiple-shooting-taken)).
 4. **Slow envelopes**: a warped envelope with the frequency unknown ([r3-S4](verdicts/05a-small-signal-periodic-envelope.md#r3-s4-warped-envelope-for-oscillators-taken)); add phase events for loops with dividers ([r4-D5](verdicts/05a-small-signal-periodic-envelope.md#r4-d5-phase-events-on-a-warped-envelope-open)).
 5. **Ensembles**: multilevel sampling over chord iterations on one nominal factor ([r2-B4](verdicts/05b-ensembles-and-mixed-signal.md#r2-b4-multilevel-monte-carlo-over-the-iteration-index-discarded-as-a-default)), Sobol points ([r3-X4](verdicts/05b-ensembles-and-mixed-signal.md#r3-x4-scrambled-sobol-points-taken)), shifted sampling for tails ([li-IS](verdicts/05b-ensembles-and-mixed-signal.md#li-is-adaptive-mean-shift-importance-sampling-for-tails-taken-with-a-centre-for-every-region)).
 6. **Mixed-signal**: digital blocks are devices with committed bits ([dec-P9](verdicts/05b-ensembles-and-mixed-signal.md#dec-p9-digital-blocks-as-devices-with-committed-bits-taken)); TR-BDF2 with located events; cost follows pins and edges, not gates.
@@ -28,7 +28,7 @@ AC, noise, sensitivity, poles, periodic steady state, envelope, ensembles, mixed
 
 **Ensembles.** `E[y] = y_0 + E[y_1 - y_lin] + sum E[y_l - y_(l-1)]`; lanes a level in proportion to `sqrt(V_l / C_l)`. Switch off the control variate under a correlation of 0.9, the shared factor over a contraction of 0.5, shifted sampling when there is more than one failure region ([round 2 B4](sources/lead/RESEARCH-challengers-v2.md#b4-iteration-level-multilevel-monte-carlo-on-a-shared-factor-new-estimator-fuses-a4-a5-a14-and-a6s-adjoint)). The acceptance test of a chord iteration must include its rate, or points up to 65 times further from the root pass ([round 1 A4](sources/lead/RESEARCH-challengers.md#a4-shared-factor-ensemble-newton)).
 
-**Mixed-signal.** Evaluation is pure; `accept` computes proposed bits; the host commits on accepted steps only. Ask digital blocks for a shortest response delay ([r3-S2](verdicts/05b-ensembles-and-mixed-signal.md#r3-s2-lookahead-at-the-digital-boundary-open)).
+**Mixed-signal.** Evaluation is pure; `accept` computes proposed bits; the host commits on accepted steps only. Ask digital blocks for a shortest response delay ([r3-S2](verdicts/05b-ensembles-and-mixed-signal.md#r3-s2-lookahead-at-the-digital-boundary-taken-for-correctness-of-a-window-and-for-the-digital-sides-runs)).
 
 ## What we measured
 
@@ -68,12 +68,12 @@ AC, noise, sensitivity, poles, periodic steady state, envelope, ensembles, mixed
 
 - [cA06](verdicts/05a-small-signal-periodic-envelope.md#ca06-loop-gain-by-two-injections-tian-open) loop gain by two injections: one extra solve a frequency.
 - [cA08-ppv](verdicts/05a-small-signal-periodic-envelope.md#ca08-ppv-oscillator-phase-noise-by-the-projection-vector-open) oscillator phase noise. Periodic noise is wrong at an oscillator's carrier and nothing refuses it.
-- [cA08-ms](verdicts/04b-parallel-in-time.md#ca08-ms-multiple-shooting-open) multiple shooting.
+- [cA08-ms](verdicts/04b-parallel-in-time.md#ca08-ms-multiple-shooting-taken) multiple shooting.
 - [cA07-volterra](verdicts/05a-small-signal-periodic-envelope.md#ca07-volterra-distortion-from-three-linear-solves-open) distortion from three linear solves; [cA05-tradj](verdicts/05a-small-signal-periodic-envelope.md#ca05-tradj-transient-sensitivities-by-a-backward-sweep-open) transient sensitivities.
 
 **Argued, never tested**
 
-- [r1-A11](verdicts/05a-small-signal-periodic-envelope.md#r1-a11-all-slow-points-of-an-envelope-at-once-open-re-judge) all slow points of an envelope at once: dismissed with GPU lane arithmetic; on many cores each point is one large independent task.
+- [r1-A11](verdicts/05a-small-signal-periodic-envelope.md#r1-a11-all-slow-points-of-an-envelope-at-once-taken) all slow points of an envelope at once: dismissed with GPU lane arithmetic; on many cores each point is one large independent task.
 - [r3-L3](verdicts/05a-small-signal-periodic-envelope.md#r3-l3-carrying-a-linearisation-across-an-event-open) events in the backward sweep: without them A6 is wrong on clocked comparators.
 - [r2-B4f32](verdicts/05b-ensembles-and-mixed-signal.md#r2-b4f32-a-cheap-level-in-f32-open) an f32 first level: the new kernel is twice as fast in f32.
 - [r2-adj2](verdicts/05b-ensembles-and-mixed-signal.md#r2-adj2-second-order-adjoint-control-variate-discarded) curvature in the control variate.
