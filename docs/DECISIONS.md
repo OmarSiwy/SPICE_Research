@@ -3340,7 +3340,7 @@ ngspice's counts with it.
 `bsim4_resistance_modes` is closed by this and not by the junction start:
 its circuit passes with this alone, and fails with the junction start alone.
 
-**SC7. Which lanes a limiter moved is asked in the chunk that limited them.**
+**SC8. Which lanes a limiter moved is asked in the chunk that limited them.**
 `limitedLanes` walked every unknown of every limiting transistor, one at a
 time on one thread, outside any region: 3 to 4 ns a transistor, 30 to 41 us
 an iteration at 10,000 (the `machine` batch). Each chunk now compares its
