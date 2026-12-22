@@ -18,6 +18,7 @@ for width in widths:
         if variant == "sweep+": options.append("carry_accepted=1")
         elif variant != "sweep":
             by, stop, *mean = variant.split(":")
+            if by.endswith("+mesh"): by = by[:-5]; options.append("mesh=1")     # one matrix a supply mesh, for the whole run
             by, _, flow = by.partition("/")             # block/4: groups of four levels in signal order
             if flow: options.append(f"flow={flow}")
             options[0] += ",cg-couple"

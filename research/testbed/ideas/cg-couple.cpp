@@ -12,11 +12,13 @@
 //          to the cells it feeds, which would make one block of the whole chip.
 //          flow=L (with block): the couplings that run forward in signal order stay inside groups of L levels of blocks, so
 //          one application is L solves of blocks deep in place of one
+//          mesh=1: the supply meshes take one matrix for the whole run (wires, mean taps, capacitors at the first window's
+//          last step length) and no memory in time: one dense inverse, one product for all steps at once
 // class: exact, at a stop that leaves Newton's rounds as they are
 // bench: tran
 // hooks: couple
 // term: rounds
-// options: by, mean=1, rail=128, flow=0, stop=1e-3 (share of the first residual, each row over its diagonal and ngspice's tolerance of its
+// options: by, mean=1, rail=128, flow=0, mesh=0, stop=1e-3 (share of the first residual, each row over its diagonal and ngspice's tolerance of its
 //          node; never satisfied from the start), floor=0 (or: under this many tolerances, whatever the share), most=400, width of r5w-W
 // kill: a constant-in-time preconditioner (free or window) is dead when, at every width from 16 to 128 on logic_1k, the
 //       dependent rounds (evaluations of the window plus applications of the preconditioner) are over half of the least a
@@ -32,6 +34,8 @@
 //       width 32 and stop=1e-3 needs over 25 applications a round, or an added error over its limit
 //       flow (written before its first run): dead when for no L from 2 to 8 rounds + L x applications falls under
 //       rounds + applications of flow=0 on logic_1k at width 32, stop=1e-3 (943)
+//       mesh=1 (written before its first run): dead when rounds plus applications at width 32, stop=1e-3 are over 1.2 times
+//       those without it on digital_pll or caravel_clocking, for block and for net each
 //       all of them: an added error over its limit on any case of gain and attack
 // kill-if: note("logic_1k", "applications") + note("logic_1k", "rounds_in_all") > 2000
 // record: ParaDiag's averaged Jacobian: 2 to 3 passes when linear, 319 to 540 once a transistor cuts off (round 1, A8, toy)
@@ -147,6 +151,8 @@ struct Pencil {
     Vec G, C;
     int blocks = 0, largest = 0;
     Rows thin;                                      // the entries inside blocks
+    std::vector<char> rail;                         // by unknown: part of a supply mesh
+    double mesh_a = 0;                              // the one step length of the mesh's matrix
     Ints kept;                                      // entry of the pattern -> entry of `thin` or -1
     std::shared_ptr<StaticLU> solver;
     std::vector<std::pair<double, Vec>> of_step;    // a factor for each coefficient met
@@ -223,6 +229,8 @@ void make_pencil(Run& run, const Rows& rows, double mean, bool nets, Pencil& p) 
     };
     for (int r = 0; r < rows.n; r++) for (int q = rows.start[r]; q < rows.start[r + 1]; q++)
         if (find(r) != find(rows.column[q])) p.C[q] = p.G[q] = 0;                    // the far end is held
+    p.rail = rail;
+    p.mesh_a = run.window.back().formula.a;
     p.thin.n = rows.n;
     p.thin.start = {0};
     p.kept.assign(rows.column.size(), -1);
@@ -257,6 +265,11 @@ void hold(Coupled& s, const std::string& by, double mean, Pencil& pencil) {
             const double a = run.window[k].formula.a;
             s.G0[k] = by == "block" ? inside(s.G[k]) : pencil.G;
             s.C0[k] = by == "block" ? inside(s.C[k]) : pencil.C;
+            if (run.option("mesh", 0))
+                for (int r = 0; r < s.n; r++) if (pencil.rail[r]) for (int q = s.rows.start[r]; q < s.rows.start[r + 1]; q++) {
+                    s.G0[k][q] = pencil.G[q] + pencil.mesh_a * pencil.C[q];
+                    s.C0[k][q] = 0;
+                }
             const Vec* found = nullptr;
             if (by != "block") for (auto& [of, f] : pencil.of_step) if (std::fabs(of - a) <= 1e-9 * a) found = &f;
             if (!found) {
@@ -274,6 +287,7 @@ void hold(Coupled& s, const std::string& by, double mean, Pencil& pencil) {
     else if (by == "exact") { s.G0 = s.G; s.C0 = s.C; }     // the check of this file: one application, whatever the window
     else if (by == "lane") { s.in_time = false; s.G0 = s.G; s.C0 = s.C; }
     else {
+        if (by != "free" && by != "window") refuse("cg-couple has no by=" + by);
         for (int k = 0; k < s.width; k++) for (size_t p = 0; p < G.size(); p++) { G[p] += s.G[k][p] / s.width; C[p] += s.C[k][p] / s.width; }
         if (by == "free") {
             std::fill(G.begin(), G.end(), 0);
