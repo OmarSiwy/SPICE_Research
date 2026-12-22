@@ -3102,3 +3102,13 @@ at most 64 segments of 4 points or more; from zero it costs tens of
 iterations, so those segments keep 32. The cut depends on the sweep and the
 plan alone. Replay along a segment (plan item 1C) goes where `solveNext`
 starts from the last point.
+
+**ST10. What plan step 3 leaves open** (held by the owner's call: architecture research first).
+(1) Both sweeps miss their line, 3 times ngspice, on one worker; the model
+is 86% of them and waits for 1A and 1C. (2) A loaded rail behind a
+regulator pays 10 iterations for nothing (ST4). (3) A sampler's operating
+point pays about 9 evaluations a transistor for a start that does not
+settle. (4) The two probes are half of what is left of a chain's operating
+point; a DC pattern declared by the model removes them. (5) The memo's
+hash follows the numbering, so a shuffled mesh copies less. (6) A divider
+that is not even is held at its nearer end, up to half its span off.
