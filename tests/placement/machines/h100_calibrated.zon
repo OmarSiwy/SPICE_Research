@@ -2,7 +2,9 @@
 // its Modal sandbox's host (8 cores of an Intel family 6 model 143),
 // measured by `zig build calibrate` at commit 9d539f1 on 2026-12-20 (run
 // h100-2). The bitwise oracle passed on this card in the same session, so
-// `oracle_passed` is set. Every row carries its evidence and sample.
+// `oracle_passed` is set. Every row of that run carries its evidence and
+// sample. It is older than the straight-line kernels: the host has no rows
+// for them, so a plan prices them at a fallback and says so.
 // research/gpu/REPORT.md, DECISIONS G3 to G6.
 .{
     .host = .{
@@ -852,6 +854,20 @@
                     .evidence = .measured,
                     .sample = .{ .repeats = 7, .spread = 0.04869320466425412 },
                 },
+            } },
+            // The straight-line BSIM4 of `bsim4va_bench`, outside this core's GPU path
+            // (research/campaign/card/kernel/run1.txt, 2026-12-22, one container, median
+            // of 25): launch and wait, without limiting, gathering and pulling.
+            .{ .kernel = "bsim4va_bench", .covers = .kernel, .evaluate = .{
+                .{ .size = 1, .microseconds = 24.5, .evidence = .measured_on_card },
+                .{ .size = 1024, .microseconds = 25.5, .evidence = .measured_on_card },
+                .{ .size = 4096, .microseconds = 26.5, .evidence = .measured_on_card },
+                .{ .size = 16384, .microseconds = 26.8, .evidence = .measured_on_card },
+                .{ .size = 65536, .microseconds = 45.9, .evidence = .measured_on_card },
+                .{ .size = 163840, .microseconds = 91.0, .evidence = .measured_on_card },
+                .{ .size = 327680, .microseconds = 163.4, .evidence = .measured_on_card },
+                .{ .size = 655360, .microseconds = 309.6, .evidence = .measured_on_card },
+                .{ .size = 1048576, .microseconds = 483.2, .evidence = .measured_on_card },
             } },
         },
         .factors = .{
