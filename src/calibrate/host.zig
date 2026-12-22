@@ -41,6 +41,8 @@ pub const Sizes = struct {
     stream_elements: usize,
     /// Timed runs of each measurement.
     repeats: u32,
+    /// Timed runs a short pass of a model may take: a shared host disturbs it more.
+    short_repeats: u32,
 };
 
 /// SPICE's pivot thresholds (`pivrel`, `pivtol`): every factor the
@@ -49,6 +51,10 @@ pub const pivoting: sparse_lu.Pivoting = .{ .relative = 1e-3, .absolute = 1e-13 
 
 /// Lanes the factor's width is chosen on: one group of the widest width.
 const width_lanes = 8;
+/// The most instances a model's width is chosen on.
+const width_instances = 1000;
+/// Instances from which a pass is long, and repeats `Sizes.repeats` times.
+const long_instances = 100_000;
 
 /// Measures the host: its identity from the operating system, then every
 /// rate on its own cores. Every slice of the result lives in `arena`;
@@ -275,13 +281,19 @@ fn replayTime(gpa: Allocator, io: std.Io, symbolic: *const sparse_lu.Symbolic, p
 }
 
 /// Every model's and every kernel's rows: each width's pass on one thread
-/// at the largest count, for one evaluated in lanes, and the fastest;
+/// at the largest count up to `width_instances`, for one evaluated in
+/// lanes, and the fastest;
 /// one pass per instance count on one thread at that width, and the gain
 /// of the largest pass on every core.
 fn models(gpa: Allocator, arena: Allocator, io: std.Io, one: *exec.Pool, all: *exec.Pool, sizes: Sizes) ![]const machine.HostModel {
     const kinds = std.enums.values(device.Kind);
     const rows = try arena.alloc(machine.HostModel, kinds.len);
     const largest = sizes.instances[sizes.instances.len - 1];
+    // In cache, where a circuit's batch sits: past it memory picks the width, and the noise.
+    var typical = sizes.instances[0];
+    for (sizes.instances) |count| {
+        if (count <= width_instances) typical = count;
+    }
     for (kinds, rows) |kind, *row| {
         row.* = .{ .kernel = @tagName(kind) };
         var width: exec.Width = .w1;
@@ -291,8 +303,8 @@ fn models(gpa: Allocator, arena: Allocator, io: std.Io, one: *exec.Pool, all: *e
             const widths = try arena.alloc(machine.WidthRow, candidates.len);
             row.widths = widths;
             for (candidates, widths) |candidate, *width_row| {
-                const timed = try passTime(gpa, io, kind, largest, one, candidate, sizes.repeats);
-                width_row.* = .{ .width = candidate, .size = largest, .microseconds = timed.nanoseconds * 1e-3, .evidence = .measured, .sample = timed.sample };
+                const timed = try passTime(gpa, io, kind, typical, one, candidate, repeatsAt(sizes, typical));
+                width_row.* = .{ .width = candidate, .size = typical, .microseconds = timed.nanoseconds * 1e-3, .evidence = .measured, .sample = timed.sample };
                 if (timed.nanoseconds >= fastest) continue;
                 fastest = timed.nanoseconds;
                 width = candidate;
@@ -301,7 +313,7 @@ fn models(gpa: Allocator, arena: Allocator, io: std.Io, one: *exec.Pool, all: *e
         }
         const evaluate = try arena.alloc(machine.TimeRow, sizes.instances.len);
         for (sizes.instances, evaluate) |count, *time_row| {
-            const timed = try passTime(gpa, io, kind, count, one, width, sizes.repeats);
+            const timed = try passTime(gpa, io, kind, count, one, width, repeatsAt(sizes, count));
             time_row.* = .{ .size = count, .microseconds = timed.nanoseconds * 1e-3, .evidence = .measured, .sample = timed.sample };
         }
         row.evaluate = evaluate;
@@ -312,6 +324,12 @@ fn models(gpa: Allocator, arena: Allocator, io: std.Io, one: *exec.Pool, all: *e
         }
     }
     return rows;
+}
+
+/// The timed runs of a pass of `count` instances: `sizes.repeats` of a long
+/// one, more of a short one, `sizes.short_repeats` at most.
+fn repeatsAt(sizes: Sizes, count: u32) u32 {
+    return @max(sizes.repeats, @min(sizes.short_repeats, sizes.repeats * @max(1, long_instances / count)));
 }
 
 // ---- tests ----
