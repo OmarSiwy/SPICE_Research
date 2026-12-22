@@ -124,6 +124,8 @@ The accuracy argument stands: a high-impedance node held by gmin alone errs by 4
 
 ### ES-LTE32 Step control in f32: DISCARDED
 
+**Campaign, 2026-12-22 (batch `card`): on a processor under 1%.** By the testbed's prices the bound costs 3 ns a device and step, an evaluation 80.5 ns and a step takes 2.8 of them (`logic_1k`): 1.3% of the evaluations alone, of which f32 saves half.
+
 **What it is.** Compute the step bound in f32.
 
 **Reasoning.** At most 1.07x, and it changes every printed time.
@@ -270,6 +272,8 @@ Replay (PLAN 1C) is the first-order version of the same idea at f64, already cho
 
 ### R5-K1 Straight-line kernel per card shape: TAKEN
 
+**Campaign, 2026-12-22 (batch `card`): taken on a card too.** The same generated kernel (VerA 591672b0), compiled to PTX through Zig, evaluates BSIM4 in 0.555 ns a transistor at 163,840 on an H100 and 0.912 on an A100, launch and wait included; 26.8 and 32.8 us at 16,384. Kill line 4 ns. ESpice's kernel: about 15 and 21 ns there. 255 registers and about 500 bytes spilled a thread, which did not matter. Within 1.7e-13 of VerA's own evaluation at 400 points on four cards. Without limiting, gather and reduce; one container a card. [run 1](../../../research/campaign/card/kernel/run1.txt)
+
 **What it is.** Compile a model to one branch-free kernel per card shape, 24 outputs, no charges at DC. Owned by `device`; here only what it means for cards.
 
 **Reasoning.** 76 ns here and 80.5 on Zen 4 against 900 to 1,111. It is also the right card kernel: no divergence and no lead protocol, tables or library calls.
@@ -281,6 +285,8 @@ Replay (PLAN 1C) is the first-order version of the same idea at f64, already cho
 **Evidence.** [r5 evaluation: 2. Candidates](../sources/r5/evaluation/REPORT.md#2-candidates), [PLAN: Step 1. The three that move everything](../sources/lead/PLAN.md#step-1-the-three-that-move-everything); [card_entry.zig](../examples/card_entry.zig)
 
 ### R5-K5 Table-free exp and log: TAKEN
+
+**Campaign, 2026-12-22 (batch `card`): bit equality on a card is measured.** 0 of 76,000 outputs of the BSIM4 kernel, which calls both functions, differ in any bit between the host and an H100 or an A100. [run 1](../../../research/campaign/card/kernel/run1.txt)
 
 **What it is.** Vector `exp` and `log` from IEEE operations only, without tables.
 

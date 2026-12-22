@@ -2,11 +2,11 @@
 
 Modal's limit was reached on 22 December 2026, about 13:17, after $17.77 of logged runs. Nothing starts there until the owner adds credit. Runs stand in the order in which they decide the most for a dollar; each is one command and stops itself. Costs are estimates.
 
-**The first three, about $17, decide the design.** All seven: about $50.
+**The first three, about $15, decide the design.** The six with a price: about $43.
 
 | # | Run | Where | Cost | What it settles | Ready |
 |---|---|---|---|---|---|
-| 1 | The whole time loop of busy logic, 10,000 transistors, on a real card | H100, A100 | about $3 (guess) | Is 23 to 27 ms real? ngspice takes 7.2 s. Over 140 ms means no 50x there | Written and checked on a CPU; not yet compiled for a card |
+| 1 | The whole time loop of busy logic, 10,000 transistors, on real cards, twice each | 1 CPU host to compile, then H100 and A100 | $0.85, at most $2.67; allow one repeat | Is 23 to 27 ms real? Pass: at most 80 ms on the H100, at most 100 us a solve, every step as on the CPU, voltages within 0.01 mV | Yes: `modal run --detach research/campaign/card/kernel/modal_cards.py`, branch `c-card`. Compiles for a card; the launch script itself is untested |
 | 2 | The matrix method, 1 to 32 cores | 2 hosts | $5 | Does a solve on busy logic fall under 20 us? First ratio to ngspice on one machine | Yes: `research/campaign/matrix/real_cores.sh`, branch `c-matrix` |
 | 3 | The window of time steps, 16 real cores | Intel and AMD | $9 | Does it ship? The line: 1.5x on 4 of 8 busy circuits | Yes: `research/window/real_cores.sh`, branch `window` |
 | 4 | Every case against ngspice's fastest build, solver and thread count | Intel and AMD | $16 | Where we stand today, 10,000-transistor circuits included | Script written; waits for the branch `kernel-rows` |

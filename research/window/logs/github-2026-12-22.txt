@@ -1,0 +1,272 @@
+# remote.sh run window1 of 570b900 on GitHub's runners (4 vCPU, 2 cores, shared): red check, counts.sh, kill_line.py at 4 threads.
+# Its times are a shared machine's: only their ratios within a job are quoted (BENCH 29).
+--- job data: success
+cases: 113 files as recorded; other bytes, judged by their counts: none
+matrices: RAM128 as recorded
+matrices: caravel_clocking as recorded
+matrices: digital_pll as recorded
+matrices: gpio_control_block as recorded
+matrices: logic_1k differs in rounding, its counts agree
+matrices: mesh_1k_shuffled TOOK ANOTHER PATH: 20 matrices and 143859660 pairs here, 19 and 136666677 at home; compare an idea with KLU on one machine only
+matrices: mgmt_protect as recorded
+matrices: post_200_shuffled differs in rounding, its counts agree
+matrices: ring_1k differs in rounding, its counts agree
+matrices: sampler_1k differs in rounding, its counts agree
+matrices: sram_1k differs in rounding, its counts agree
+every count as recorded, but for what took another path
+--- job 6: success
+=== command: mkdir -p ../../zig-pkg; cd ../vs-ngspice && python3 -m ziglang build --cache-dir ../../.zig-cache -Doptimize=ReleaseFast --prefix /tmp/driver > /tmp/log 2>&1 || tail -20 /tmp/log; lscpu | grep -E "Model name|^CPU|Thread|L2"; cd ../window; python3 -B kill_line.py decks /tmp/d; python3 -B kill_line.py run /tmp/driver/bin/vs-driver /tmp/d teams=4 turns=5 ngspice=/home/claude/work/r4/oracle/ng/bin/ngspice || true
+CPU op-mode(s):                          32-bit, 64-bit
+CPU(s):                                  4
+Model name:                              Intel(R) Xeon(R) 6975P-C
+CPU family:                              6
+Thread(s) per core:                      2
+L2 cache:                                4 MiB (2 instances)
+ring_100 | loop ms 1: 11.3, 4: 11.3 | window ms 4: 7.0 | ngspice ms 1: 34.3, 4: 34.2
+  window 4: gain 1.63 on its team, 1.63 over the loop at its best; 6.9 to 7.0 ms; iterations 507, rounds 142, evaluations 566, steps 213, 0 against 0 rejected; 2.46 mV from the loop; cold 7.4 ms, 4.6x ngspice on one thread, 4.6x on 4, 4.6x at its best
+logic_100 | loop ms 1: 27.2, 4: 27.1 | window ms 4: 16.9 | ngspice ms 1: 74.0, 4: 74.1
+  window 4: gain 1.60 on its team, 1.60 over the loop at its best; 16.7 to 17.2 ms; iterations 1110, rounds 338, evaluations 1345, steps 419, 1 against 1 rejected; 2.66 mV from the loop; cold 17.7 ms, 4.2x ngspice on one thread, 4.2x on 4, 4.2x at its best
+sram_100 | loop ms 1: 8.5, 4: 8.5 | window ms 4: 5.6 | ngspice ms 1: 21.9, 4: 21.7
+  window 4: gain 1.50 on its team, 1.50 over the loop at its best; 5.6 to 5.7 ms; iterations 352, rounds 111, evaluations 438, steps 140, 3 against 3 rejected; 0.16 mV from the loop; cold 6.1 ms, 3.6x ngspice on one thread, 3.6x on 4, 3.6x at its best
+sampler_100 | loop ms 1: 16.9, 4: 17.0 | window ms 4: 10.6 | ngspice ms 1: 44.7, 4: 44.5
+  window 4: gain 1.60 on its team, 1.60 over the loop at its best; 10.5 to 10.8 ms; iterations 625, rounds 177, evaluations 707, steps 258, 0 against 0 rejected; 0.07 mV from the loop; cold 11.3 ms, 4.0x ngspice on one thread, 3.9x on 4, 3.9x at its best
+ring_1k | loop ms 1: 109.4, 4: 106.9 | window ms 4: 61.5 | ngspice ms 1: 389.7, 4: 389.6
+  window 4: gain 1.74 on its team, 1.74 over the loop at its best; 61.4 to 61.8 ms; iterations 509, rounds 143, evaluations 570, steps 213, 0 against 0 rejected; 2.46 mV from the loop; cold 63.4 ms, 6.1x ngspice on one thread, 6.1x on 4, 6.1x at its best
+logic_1k | loop ms 1: 311.3, 4: 312.6 | window ms 4: 208.3 | ngspice ms 1: 1021.0, 4: 1022.4
+  window 4: gain 1.50 on its team, 1.49 over the loop at its best; 206.9 to 210.0 ms; iterations 1180, rounds 382, evaluations 1524, steps 416, 5 against 5 rejected; 0.03 mV from the loop; cold 211.4 ms, 4.8x ngspice on one thread, 4.8x on 4, 4.8x at its best
+sram_1k | loop ms 1: 86.1, 4: 86.7 | window ms 4: 55.7 | ngspice ms 1: 282.5, 4: 282.4
+  window 4: gain 1.56 on its team, 1.55 over the loop at its best; 55.2 to 56.9 ms; iterations 346, rounds 110, evaluations 437, steps 141, 3 against 3 rejected; 0.11 mV from the loop; cold 56.6 ms, 5.0x ngspice on one thread, 5.0x on 4, 5.0x at its best
+sampler_1k | loop ms 1: 149.5, 4: 151.3 | window ms 4: 87.4 | ngspice ms 1: 500.8, 4: 500.7
+  window 4: gain 1.73 on its team, 1.71 over the loop at its best; 86.9 to 88.8 ms; iterations 662, rounds 184, evaluations 733, steps 258, 0 against 0 rejected; 0.05 mV from the loop; cold 89.5 ms, 5.6x ngspice on one thread, 5.6x on 4, 5.6x at its best
+tran_chain_10k | loop ms 1: 1299.3, 4: 819.7 | window ms 4: 698.2 | ngspice ms 1: 6159.8, 4: 6137.3
+  window 4: gain 1.17 on its team, 1.17 over the loop at its best; 688.5 to 707.9 ms; iterations 589, rounds 160, evaluations 638, steps 231, 0 against 0 rejected; 0.00 mV from the loop; cold 693.7 ms, 8.9x ngspice on one thread, 8.8x on 4, 8.8x at its best
+logic_10k | loop ms 1: 1785.8, 4: 1708.4 | window ms 4: 1273.1 | ngspice ms 1: 10270.9, 4: 10160.1
+  window 4: gain 1.34 on its team, 1.34 over the loop at its best; 1247.7 to 1298.4 ms; iterations 286, rounds 101, evaluations 395, steps 101, 0 against 0 rejected; 0.00 mV from the loop; cold 1295.2 ms, 7.9x ngspice on one thread, 7.8x on 4, 7.8x at its best
+sram_10k | loop ms 1: 879.3, 4: 608.7 | window ms 4: 515.7 | ngspice ms 1: 3696.0, 4: 3537.9
+  window 4: gain 1.18 on its team, 1.18 over the loop at its best; 514.1 to 517.4 ms; iterations 341, rounds 102, evaluations 404, steps 141, 3 against 3 rejected; 0.00 mV from the loop; cold 525.7 ms, 7.0x ngspice on one thread, 6.7x on 4, 6.7x at its best
+ring_10k | loop ms 1: 646.8, 4: 431.6 | window ms 4: 359.0 | ngspice ms 1: 2501.2, 4: 2516.4
+  window 4: gain 1.20 on its team, 1.20 over the loop at its best; 357.9 to 360.0 ms; iterations 271, rounds 75, evaluations 298, steps 113, 0 against 0 rejected; 0.87 mV from the loop; cold 366.9 ms, 6.8x ngspice on one thread, 6.9x on 4, 6.8x at its best
+kill line at 4 (1.5x over the loop on the same team on 4 of the 8): met, 8: ring_100 logic_100 sram_100 sampler_100 ring_1k logic_1k sram_1k sampler_1k
+=== exit 0
+--- job 2: success
+=== command: cd ../window && ./counts.sh ring_100 logic_100 sram_100 sampler_100 ring_1k logic_1k sram_1k sampler_1k
+ring_100 window 1: status complete steps accepted 213 rejected 0 iterations 507 factors 507 rounds 507 moves 0 | same on 2 to 4 workers: yes
+ring_100 window 4: status complete steps accepted 213 rejected 0 iterations 566 factors 566 rounds 142 moves 0 | same on 2 to 4 workers: yes
+ring_100 window 8: status complete steps accepted 213 rejected 0 iterations 729 factors 729 rounds 92 moves 0 | same on 2 to 4 workers: yes
+ring_100 window 16: status complete steps accepted 213 rejected 0 iterations 885 factors 885 rounds 57 moves 0 | same on 2 to 4 workers: yes
+logic_100 window 1: status complete steps accepted 419 rejected 1 iterations 1110 factors 1110 rounds 1110 moves 0 | same on 2 to 4 workers: yes
+logic_100 window 4: status complete steps accepted 419 rejected 1 iterations 1345 factors 1345 rounds 338 moves 57 | same on 2 to 4 workers: yes
+logic_100 window 8: status complete steps accepted 419 rejected 1 iterations 1663 factors 1663 rounds 209 moves 165 | same on 2 to 4 workers: yes
+logic_100 window 16: status complete steps accepted 419 rejected 1 iterations 2079 factors 2079 rounds 132 moves 291 | same on 2 to 4 workers: yes
+sram_100 window 1: status complete steps accepted 140 rejected 3 iterations 352 factors 352 rounds 352 moves 0 | same on 2 to 4 workers: yes
+sram_100 window 4: status complete steps accepted 140 rejected 3 iterations 438 factors 438 rounds 111 moves 22 | same on 2 to 4 workers: yes
+sram_100 window 8: status complete steps accepted 140 rejected 3 iterations 535 factors 535 rounds 70 moves 60 | same on 2 to 4 workers: yes
+sram_100 window 16: status complete steps accepted 140 rejected 3 iterations 654 factors 654 rounds 46 moves 109 | same on 2 to 4 workers: yes
+sampler_100 window 1: status complete steps accepted 258 rejected 0 iterations 625 factors 625 rounds 625 moves 0 | same on 2 to 4 workers: yes
+sampler_100 window 4: status complete steps accepted 258 rejected 0 iterations 707 factors 707 rounds 177 moves 5 | same on 2 to 4 workers: yes
+sampler_100 window 8: status complete steps accepted 258 rejected 0 iterations 837 factors 837 rounds 106 moves 66 | same on 2 to 4 workers: yes
+sampler_100 window 16: status complete steps accepted 258 rejected 0 iterations 1075 factors 1075 rounds 69 moves 50 | same on 2 to 4 workers: yes
+ring_1k window 1: status complete steps accepted 213 rejected 0 iterations 509 factors 509 rounds 509 moves 0 | same on 2 to 4 workers: yes
+ring_1k window 4: status complete steps accepted 213 rejected 0 iterations 570 factors 570 rounds 143 moves 0 | same on 2 to 4 workers: yes
+ring_1k window 8: status complete steps accepted 213 rejected 0 iterations 729 factors 729 rounds 92 moves 0 | same on 2 to 4 workers: yes
+ring_1k window 16: status complete steps accepted 213 rejected 0 iterations 885 factors 885 rounds 57 moves 0 | same on 2 to 4 workers: yes
+logic_1k window 1: status complete steps accepted 416 rejected 5 iterations 1180 factors 1180 rounds 1180 moves 0 | same on 2 to 4 workers: yes
+logic_1k window 4: status complete steps accepted 416 rejected 5 iterations 1524 factors 1524 rounds 382 moves 123 | same on 2 to 4 workers: yes
+logic_1k window 8: status complete steps accepted 416 rejected 5 iterations 1958 factors 1958 rounds 246 moves 302 | same on 2 to 4 workers: yes
+logic_1k window 16: status complete steps accepted 416 rejected 5 iterations 2605 factors 2605 rounds 166 moves 533 | same on 2 to 4 workers: yes
+sram_1k window 1: status complete steps accepted 141 rejected 3 iterations 346 factors 346 rounds 346 moves 0 | same on 2 to 4 workers: yes
+sram_1k window 4: status complete steps accepted 141 rejected 3 iterations 437 factors 437 rounds 110 moves 32 | same on 2 to 4 workers: yes
+sram_1k window 8: status complete steps accepted 141 rejected 3 iterations 523 factors 523 rounds 68 moves 65 | same on 2 to 4 workers: yes
+sram_1k window 16: status complete steps accepted 141 rejected 3 iterations 667 factors 667 rounds 46 moves 162 | same on 2 to 4 workers: yes
+sampler_1k window 1: status complete steps accepted 258 rejected 0 iterations 662 factors 662 rounds 662 moves 0 | same on 2 to 4 workers: yes
+sampler_1k window 4: status complete steps accepted 258 rejected 0 iterations 733 factors 733 rounds 184 moves 5 | same on 2 to 4 workers: yes
+sampler_1k window 8: status complete steps accepted 258 rejected 0 iterations 862 factors 862 rounds 109 moves 60 | same on 2 to 4 workers: yes
+sampler_1k window 16: status complete steps accepted 258 rejected 0 iterations 1125 factors 1125 rounds 71 moves 55 | same on 2 to 4 workers: yes
+ring_100 | ngspice | 214; 0; 507 | worst 10.4 mV at r0s0, 65.0 ps; on a 259 mV swing shifted +0.12 ps (5 points), 9.2 mV left; flat 1.3 mV; 4 edges shifted at most -0.62 ps (r0s0, 144 ps)
+ring_100 | w1 | 214; 0; 507 | worst 10.4 mV at r0s0, 65.0 ps; on a 259 mV swing shifted +0.12 ps (5 points), 9.2 mV left; flat 1.3 mV; 4 edges shifted at most -0.62 ps (r0s0, 144 ps)
+ring_100 | w4 | 214; 0; 566 | worst 10.5 mV at r0s0, 65.0 ps; on a 259 mV swing shifted +0.12 ps (5 points), 9.3 mV left; flat 1.4 mV; 4 edges shifted at most -0.63 ps (r0s0, 144 ps)
+ring_100 | w8 | 214; 0; 729 | worst 10.5 mV at r0s0, 65.0 ps; on a 259 mV swing shifted +0.12 ps (5 points), 9.3 mV left; flat 1.4 mV; 4 edges shifted at most -0.63 ps (r0s0, 144 ps)
+ring_100 | w16 | 214; 0; 885 | worst 10.5 mV at r0s0, 65.0 ps; on a 259 mV swing shifted +0.12 ps (5 points), 9.3 mV left; flat 1.4 mV; 4 edges shifted at most -0.63 ps (r0s0, 144 ps)
+logic_100 | ngspice | 420; 1; 1110 | worst 42.0 mV at g1_3_x, 1485.0 ps; level only, 42.0 mV left; flat 39.5 mV; 76 edges shifted at most +2.28 ps (g3_0, 1676 ps)
+logic_100 | w1 | 420; 1; 1110 | worst 42.0 mV at g1_3_x, 1485.0 ps; level only, 42.0 mV left; flat 39.5 mV; 76 edges shifted at most +2.28 ps (g3_0, 1676 ps)
+logic_100 | w4 | 420; 1; 1345 | worst 42.0 mV at g1_3_x, 1485.0 ps; level only, 42.0 mV left; flat 39.4 mV; 76 edges shifted at most +2.30 ps (g3_0, 1676 ps)
+logic_100 | w8 | 420; 1; 1663 | worst 42.0 mV at g1_3_x, 1485.0 ps; level only, 42.0 mV left; flat 39.4 mV; 76 edges shifted at most +2.30 ps (g3_0, 1676 ps)
+logic_100 | w16 | 420; 1; 2079 | worst 42.0 mV at g1_3_x, 1485.0 ps; level only, 42.0 mV left; flat 39.4 mV; 76 edges shifted at most +2.30 ps (g3_0, 1676 ps)
+sram_100 | ngspice | 141; 3; 352 | worst 66.6 mV at bl0, 695.0 ps; on a 1717 mV swing shifted -0.57 ps (9 points), 53.6 mV left; flat 2.5 mV; 18 edges shifted at most -0.57 ps (bl0, 709 ps)
+sram_100 | w1 | 141; 3; 352 | worst 66.6 mV at bl0, 695.0 ps; on a 1717 mV swing shifted -0.57 ps (9 points), 53.6 mV left; flat 2.5 mV; 18 edges shifted at most -0.57 ps (bl0, 709 ps)
+sram_100 | w4 | 141; 3; 438 | worst 66.6 mV at bl0, 695.0 ps; on a 1717 mV swing shifted -0.57 ps (9 points), 53.6 mV left; flat 2.5 mV; 18 edges shifted at most -0.57 ps (bl0, 709 ps)
+sram_100 | w8 | 141; 3; 535 | worst 66.6 mV at bl1, 695.0 ps; on a 1717 mV swing shifted -0.57 ps (9 points), 53.6 mV left; flat 2.5 mV; 18 edges shifted at most -0.57 ps (bl0, 709 ps)
+sram_100 | w16 | 141; 3; 654 | worst 66.6 mV at bl0, 695.0 ps; on a 1717 mV swing shifted -0.57 ps (9 points), 53.6 mV left; flat 2.5 mV; 18 edges shifted at most -0.57 ps (bl0, 709 ps)
+sampler_100 | ngspice | 259; 0; 625 | worst 13.8 mV at t2, 265.0 ps; level only, 13.8 mV left; flat 13.8 mV; 0 edges shifted at most +0.00 ps (none, 0 ps)
+sampler_100 | w1 | 259; 0; 625 | worst 13.8 mV at t2, 265.0 ps; level only, 13.8 mV left; flat 13.8 mV; 0 edges shifted at most +0.00 ps (none, 0 ps)
+sampler_100 | w4 | 259; 0; 707 | worst 13.8 mV at t2, 265.0 ps; level only, 13.8 mV left; flat 13.8 mV; 0 edges shifted at most +0.00 ps (none, 0 ps)
+sampler_100 | w8 | 259; 0; 837 | worst 13.8 mV at t2, 265.0 ps; level only, 13.8 mV left; flat 13.8 mV; 0 edges shifted at most +0.00 ps (none, 0 ps)
+sampler_100 | w16 | 259; 0; 1075 | worst 13.8 mV at t2, 265.0 ps; level only, 13.8 mV left; flat 13.8 mV; 0 edges shifted at most +0.00 ps (none, 0 ps)
+ring_1k | ngspice | 214; 0; 507 | worst 10.4 mV at r0s0, 65.0 ps; on a 259 mV swing shifted +0.12 ps (5 points), 9.2 mV left; flat 1.3 mV; 4 edges shifted at most -0.62 ps (r0s0, 144 ps)
+ring_1k | w1 | 214; 0; 509 | worst 10.4 mV at r0s0, 65.0 ps; on a 259 mV swing shifted +0.12 ps (5 points), 9.2 mV left; flat 1.3 mV; 4 edges shifted at most -0.62 ps (r0s0, 144 ps)
+ring_1k | w4 | 214; 0; 570 | worst 10.5 mV at r0s0, 65.0 ps; on a 259 mV swing shifted +0.12 ps (5 points), 9.3 mV left; flat 1.4 mV; 4 edges shifted at most -0.63 ps (r0s0, 144 ps)
+ring_1k | w8 | 214; 0; 729 | worst 10.5 mV at r0s0, 65.0 ps; on a 259 mV swing shifted +0.12 ps (5 points), 9.3 mV left; flat 1.4 mV; 4 edges shifted at most -0.63 ps (r0s0, 144 ps)
+ring_1k | w16 | 214; 0; 885 | worst 10.5 mV at r0s0, 65.0 ps; on a 259 mV swing shifted +0.12 ps (5 points), 9.3 mV left; flat 1.4 mV; 4 edges shifted at most -0.63 ps (r0s0, 144 ps)
+logic_1k | ngspice | 417; 5; 1180 | worst 20.6 mV at g0_20_x, 900.0 ps; on a 635 mV swing shifted -0.74 ps (12 points), 0.7 mV left; flat 7.3 mV; 44 edges shifted at most -2.08 ps (g2_12, 1076 ps)
+logic_1k | w1 | 417; 5; 1180 | worst 20.6 mV at g0_20_x, 900.0 ps; on a 635 mV swing shifted -0.74 ps (12 points), 0.7 mV left; flat 7.3 mV; 44 edges shifted at most -2.08 ps (g2_12, 1076 ps)
+logic_1k | w4 | 417; 5; 1524 | worst 20.6 mV at g0_20_x, 900.0 ps; on a 635 mV swing shifted -0.74 ps (12 points), 0.7 mV left; flat 7.3 mV; 44 edges shifted at most -2.08 ps (g2_12, 1076 ps)
+logic_1k | w8 | 417; 5; 1958 | worst 20.6 mV at g0_20_x, 900.0 ps; on a 635 mV swing shifted -0.74 ps (12 points), 0.7 mV left; flat 7.3 mV; 44 edges shifted at most -2.08 ps (g2_12, 1076 ps)
+logic_1k | w16 | 417; 5; 2605 | worst 20.6 mV at g0_20_x, 900.0 ps; on a 635 mV swing shifted -0.74 ps (12 points), 0.7 mV left; flat 7.3 mV; 44 edges shifted at most -2.08 ps (g2_12, 1076 ps)
+sram_1k | ngspice | 142; 3; 346 | worst 55.5 mV at bl9, 695.0 ps; on a 1608 mV swing shifted -0.60 ps (10 points), 44.6 mV left; flat 2.0 mV; 17 edges shifted at most -0.78 ps (wl1, 775 ps)
+sram_1k | w1 | 142; 3; 346 | worst 55.5 mV at bl9, 695.0 ps; on a 1608 mV swing shifted -0.60 ps (10 points), 44.6 mV left; flat 2.0 mV; 17 edges shifted at most -0.78 ps (wl1, 775 ps)
+sram_1k | w4 | 142; 3; 437 | worst 55.5 mV at bl9, 695.0 ps; on a 1608 mV swing shifted -0.60 ps (10 points), 44.6 mV left; flat 2.0 mV; 17 edges shifted at most -0.78 ps (wl1, 775 ps)
+sram_1k | w8 | 142; 3; 523 | worst 55.5 mV at bl9, 695.0 ps; on a 1608 mV swing shifted -0.60 ps (10 points), 44.6 mV left; flat 2.0 mV; 17 edges shifted at most -0.78 ps (wl1, 775 ps)
+sram_1k | w16 | 142; 3; 667 | worst 55.5 mV at bl9, 695.0 ps; on a 1608 mV swing shifted -0.60 ps (10 points), 44.6 mV left; flat 2.0 mV; 17 edges shifted at most -0.78 ps (wl1, 775 ps)
+sampler_1k | ngspice | 259; 0; 662 | worst 18.5 mV at t18, 265.0 ps; level only, 18.5 mV left; flat 5.1 mV; 0 edges shifted at most +0.00 ps (none, 0 ps)
+sampler_1k | w1 | 259; 0; 662 | worst 18.5 mV at t18, 265.0 ps; level only, 18.5 mV left; flat 5.1 mV; 0 edges shifted at most +0.00 ps (none, 0 ps)
+sampler_1k | w4 | 259; 0; 733 | worst 18.5 mV at t18, 265.0 ps; level only, 18.5 mV left; flat 5.1 mV; 0 edges shifted at most +0.00 ps (none, 0 ps)
+sampler_1k | w8 | 259; 0; 862 | worst 18.5 mV at t18, 265.0 ps; level only, 18.5 mV left; flat 5.1 mV; 0 edges shifted at most +0.00 ps (none, 0 ps)
+sampler_1k | w16 | 259; 0; 1125 | worst 18.5 mV at t18, 265.0 ps; level only, 18.5 mV left; flat 5.1 mV; 0 edges shifted at most +0.00 ps (none, 0 ps)
+=== exit 0
+--- job 3: success
+=== command: cd ../window && ./counts.sh tran_chain_10k logic_10k
+tran_chain_10k window 1: status complete steps accepted 231 rejected 0 iterations 589 factors 589 rounds 589 moves 0 | same on 2 to 4 workers: yes
+tran_chain_10k window 4: status complete steps accepted 231 rejected 0 iterations 638 factors 638 rounds 160 moves 0 | same on 2 to 4 workers: yes
+tran_chain_10k window 8: status complete steps accepted 231 rejected 0 iterations 812 factors 812 rounds 103 moves 11 | same on 2 to 4 workers: yes
+tran_chain_10k window 16: status complete steps accepted 231 rejected 0 iterations 995 factors 995 rounds 64 moves 16 | same on 2 to 4 workers: yes
+logic_10k window 1: status complete steps accepted 101 rejected 0 iterations 286 factors 286 rounds 286 moves 0 | same on 2 to 4 workers: yes
+logic_10k window 4: status complete steps accepted 101 rejected 0 iterations 395 factors 395 rounds 101 moves 34 | same on 2 to 4 workers: yes
+logic_10k window 8: status complete steps accepted 101 rejected 0 iterations 480 factors 480 rounds 64 moves 58 | same on 2 to 4 workers: yes
+logic_10k window 16: status complete steps accepted 101 rejected 0 iterations 570 factors 570 rounds 38 moves 67 | same on 2 to 4 workers: yes
+tran_chain_10k | ngspice | 232; 0; 589 | worst 6.5 mV at o0, 650.0 ps; on a 1291 mV swing shifted -0.44 ps (20 points), 0.3 mV left; flat 5.1 mV; 12 edges shifted at most -0.44 ps (o0, 704 ps)
+tran_chain_10k | w1 | 232; 0; 589 | worst 6.5 mV at o0, 650.0 ps; on a 1291 mV swing shifted -0.44 ps (20 points), 0.3 mV left; flat 5.1 mV; 12 edges shifted at most -0.44 ps (o0, 704 ps)
+tran_chain_10k | w4 | 232; 0; 638 | worst 6.5 mV at o0, 1650.0 ps; on a 1291 mV swing shifted -0.44 ps (20 points), 0.2 mV left; flat 5.2 mV; 12 edges shifted at most -0.44 ps (o0, 704 ps)
+tran_chain_10k | w8 | 232; 0; 812 | worst 6.5 mV at o0, 1650.0 ps; on a 1291 mV swing shifted -0.44 ps (20 points), 0.2 mV left; flat 5.2 mV; 12 edges shifted at most -0.44 ps (o0, 704 ps)
+tran_chain_10k | w16 | 232; 0; 995 | worst 6.5 mV at o0, 1650.0 ps; on a 1291 mV swing shifted -0.44 ps (20 points), 0.2 mV left; flat 5.2 mV; 12 edges shifted at most -0.44 ps (o0, 704 ps)
+logic_10k | ngspice | 102; 0; 286 | worst 9.8 mV at g0_82, 350.0 ps; on a 413 mV swing shifted -0.25 ps (5 points), 0.0 mV left; flat 1.2 mV; 22 edges shifted at most -0.62 ps (g0_106, 319 ps)
+logic_10k | w1 | 102; 0; 286 | worst 9.8 mV at g0_82, 350.0 ps; on a 413 mV swing shifted -0.25 ps (5 points), 0.0 mV left; flat 1.2 mV; 22 edges shifted at most -0.62 ps (g0_106, 319 ps)
+logic_10k | w4 | 102; 0; 395 | worst 9.8 mV at g0_82, 350.0 ps; on a 413 mV swing shifted -0.25 ps (5 points), 0.0 mV left; flat 1.2 mV; 22 edges shifted at most -0.62 ps (g0_106, 319 ps)
+logic_10k | w8 | 102; 0; 480 | worst 9.8 mV at g0_82, 350.0 ps; on a 413 mV swing shifted -0.25 ps (5 points), 0.0 mV left; flat 1.2 mV; 22 edges shifted at most -0.62 ps (g0_106, 319 ps)
+logic_10k | w16 | 102; 0; 570 | worst 9.8 mV at g0_82, 350.0 ps; on a 413 mV swing shifted -0.25 ps (5 points), 0.0 mV left; flat 1.2 mV; 22 edges shifted at most -0.62 ps (g0_106, 319 ps)
+=== exit 0
+--- job 7: success
+=== command: mkdir -p ../../zig-pkg; cd ../vs-ngspice && python3 -m ziglang build --cache-dir ../../.zig-cache -Doptimize=ReleaseFast --prefix /tmp/driver > /tmp/log 2>&1 || tail -20 /tmp/log; lscpu | grep -E "Model name|^CPU|Thread|L2"; cd ../window; python3 -B kill_line.py decks /tmp/d; python3 -B kill_line.py run /tmp/driver/bin/vs-driver /tmp/d teams=4 turns=5 ngspice=/home/claude/work/r4/oracle/ng/bin/ngspice || true
+CPU op-mode(s):                          32-bit, 64-bit
+CPU(s):                                  4
+Model name:                              Intel(R) Xeon(R) 6975P-C
+CPU family:                              6
+Thread(s) per core:                      2
+L2 cache:                                4 MiB (2 instances)
+ring_100 | loop ms 1: 11.2, 4: 11.3 | window ms 4: 7.0 | ngspice ms 1: 34.3, 4: 34.2
+  window 4: gain 1.62 on its team, 1.61 over the loop at its best; 6.9 to 7.1 ms; iterations 507, rounds 142, evaluations 566, steps 213, 0 against 0 rejected; 2.46 mV from the loop; cold 7.4 ms, 4.7x ngspice on one thread, 4.6x on 4, 4.6x at its best
+logic_100 | loop ms 1: 26.8, 4: 26.7 | window ms 4: 16.7 | ngspice ms 1: 74.0, 4: 73.8
+  window 4: gain 1.60 on its team, 1.60 over the loop at its best; 16.6 to 16.8 ms; iterations 1110, rounds 338, evaluations 1345, steps 419, 1 against 1 rejected; 2.66 mV from the loop; cold 17.4 ms, 4.3x ngspice on one thread, 4.3x on 4, 4.3x at its best
+sram_100 | loop ms 1: 8.5, 4: 8.5 | window ms 4: 5.6 | ngspice ms 1: 21.9, 4: 21.9
+  window 4: gain 1.52 on its team, 1.51 over the loop at its best; 5.6 to 5.6 ms; iterations 352, rounds 111, evaluations 438, steps 140, 3 against 3 rejected; 0.16 mV from the loop; cold 6.1 ms, 3.6x ngspice on one thread, 3.6x on 4, 3.6x at its best
+sampler_100 | loop ms 1: 16.6, 4: 16.8 | window ms 4: 10.4 | ngspice ms 1: 44.7, 4: 44.5
+  window 4: gain 1.61 on its team, 1.59 over the loop at its best; 10.3 to 10.8 ms; iterations 625, rounds 177, evaluations 707, steps 258, 0 against 0 rejected; 0.07 mV from the loop; cold 11.3 ms, 4.0x ngspice on one thread, 3.9x on 4, 3.9x at its best
+ring_1k | loop ms 1: 108.7, 4: 108.3 | window ms 4: 61.9 | ngspice ms 1: 391.3, 4: 389.6
+  window 4: gain 1.75 on its team, 1.75 over the loop at its best; 61.3 to 62.2 ms; iterations 509, rounds 143, evaluations 570, steps 213, 0 against 0 rejected; 2.46 mV from the loop; cold 63.2 ms, 6.2x ngspice on one thread, 6.2x on 4, 6.2x at its best
+logic_1k | loop ms 1: 311.7, 4: 311.1 | window ms 4: 206.6 | ngspice ms 1: 1011.4, 4: 1015.4
+  window 4: gain 1.51 on its team, 1.51 over the loop at its best; 205.9 to 208.2 ms; iterations 1180, rounds 382, evaluations 1524, steps 416, 5 against 5 rejected; 0.03 mV from the loop; cold 209.6 ms, 4.8x ngspice on one thread, 4.8x on 4, 4.8x at its best
+sram_1k | loop ms 1: 85.7, 4: 86.2 | window ms 4: 54.9 | ngspice ms 1: 279.8, 4: 280.3
+  window 4: gain 1.57 on its team, 1.56 over the loop at its best; 54.6 to 56.6 ms; iterations 346, rounds 110, evaluations 437, steps 141, 3 against 3 rejected; 0.11 mV from the loop; cold 56.5 ms, 4.9x ngspice on one thread, 5.0x on 4, 4.9x at its best
+sampler_1k | loop ms 1: 149.0, 4: 150.6 | window ms 4: 86.9 | ngspice ms 1: 494.9, 4: 495.6
+  window 4: gain 1.73 on its team, 1.72 over the loop at its best; 86.5 to 87.8 ms; iterations 662, rounds 184, evaluations 733, steps 258, 0 against 0 rejected; 0.05 mV from the loop; cold 88.7 ms, 5.6x ngspice on one thread, 5.6x on 4, 5.6x at its best
+tran_chain_10k | loop ms 1: 1295.0, 4: 815.0 | window ms 4: 678.5 | ngspice ms 1: 6085.9, 4: 6097.2
+  window 4: gain 1.20 on its team, 1.20 over the loop at its best; 676.6 to 680.5 ms; iterations 589, rounds 160, evaluations 638, steps 231, 0 against 0 rejected; 0.00 mV from the loop; cold 688.0 ms, 8.8x ngspice on one thread, 8.9x on 4, 8.8x at its best
+logic_10k | loop ms 1: 1765.7, 4: 1668.3 | window ms 4: 1240.3 | ngspice ms 1: 9866.5, 4: 9783.5
+  window 4: gain 1.35 on its team, 1.35 over the loop at its best; 1234.4 to 1246.3 ms; iterations 286, rounds 101, evaluations 395, steps 101, 0 against 0 rejected; 0.00 mV from the loop; cold 1250.6 ms, 7.9x ngspice on one thread, 7.8x on 4, 7.8x at its best
+sram_10k | loop ms 1: 881.8, 4: 603.3 | window ms 4: 510.2 | ngspice ms 1: 3396.2, 4: 3396.9
+  window 4: gain 1.18 on its team, 1.18 over the loop at its best; 509.9 to 510.6 ms; iterations 341, rounds 102, evaluations 404, steps 141, 3 against 3 rejected; 0.00 mV from the loop; cold 517.7 ms, 6.6x ngspice on one thread, 6.6x on 4, 6.6x at its best
+ring_10k | loop ms 1: 638.5, 4: 431.7 | window ms 4: 358.3 | ngspice ms 1: 2506.8, 4: 2539.1
+  window 4: gain 1.20 on its team, 1.20 over the loop at its best; 357.0 to 359.7 ms; iterations 271, rounds 75, evaluations 298, steps 113, 0 against 0 rejected; 0.87 mV from the loop; cold 368.6 ms, 6.8x ngspice on one thread, 6.9x on 4, 6.8x at its best
+kill line at 4 (1.5x over the loop on the same team on 4 of the 8): met, 8: ring_100 logic_100 sram_100 sampler_100 ring_1k logic_1k sram_1k sampler_1k
+=== exit 0
+--- job 1: success
+=== command: cd ../..; mkdir -p zig-pkg; run() { python3 -m ziglang build test -Dtest-filter=window -Dtest-filter="moved along" > /tmp/$1.log 2>&1; echo "== $1: exit $?"; grep -E "failed|expected|actual|tests passed|error:" /tmp/$1.log | cut -c1-200 | head -12; git diff --stat | tail -1; git checkout -q src; }
+run as_is
+sed -i 's/if (window.lanes.len == 1) {/if (window.lanes.len >= 1) {/' src/window/pass.zig; run ngspice_point
+python3 -c "
+p='src/window/pass.zig'; s=open(p).read()
+i=s.index('    handOn(context, lane, turn, moved);\n    assembly.moveCharges'); j=s.index('\n}\n',i)
+s=s[:i]+'    @memcpy(point.carried, point.charge);\n    companion.rate(context.pool, context.width, &.{turn.weights.current}, point.charge, lane.history, point.rate);'+s[j:]
+s=s.replace('const assembly = @import(\"assembly\");\n','')
+open(p,'w').write(s)"; run charges_left_behind
+sed -i 's/if (floats) moved/if (floats and false) moved/' src/device/assembly/moved_charges.zig; run no_reference_column
+== as_is: exit 0
+== ngspice_point: exit 1
+error: 'window.test.every window wider than one publishes the point after the last update, charge and current with it' failed:
+       actual 0.0005397420848776147, not within absolute tolerance 0.0000053043131005137135 of expected 0
+           return expectApproxEqAbsInner(T, expected, actual, tolerance);
+failed command: ./.zig-cache/o/141984a0daee6db6660efb132d8cb6f9/suites_probe_off --cache-dir=./.zig-cache --seed=0xe509d30f --listen=-
+Build Summary: 167/169 steps succeeded (1 failed); 15/16 tests passed (1 failed)
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+== charges_left_behind: exit 1
+error: 'window.test.every accepted step of a window passes ngspice's test and stands on ngspice's grid' failed:
+       expected .converged, found .failed
+           return expectEqualInner(T, expected, actual);
+error: 'window.test.every window wider than one publishes the point after the last update, charge and current with it' failed:
+       expected .converged, found .failed
+           return expectEqualInner(T, expected, actual);
+failed command: ./.zig-cache/o/d1e10fd2216f832b30ac60fd18de190f/suites_probe_off --cache-dir=./.zig-cache --seed=0x8ad68346 --listen=-
+Build Summary: 167/169 steps succeeded (1 failed); 14/16 tests passed (2 failed)
+ 1 file changed, 2 insertions(+), 5 deletions(-)
+== no_reference_column: exit 1
+error: 'moved_charges.test.a charge moved along its linear model is the charge evaluated there, kernel or not' failed:
+       actual -0.0000000000000019348956421539105, not within absolute tolerance 0.000000000000000000002716988322519552 of expected -0.000000000000001934851270618816
+           return expectApproxEqAbsInner(T, expected, actual, tolerance);
+failed command: ./.zig-cache/o/eaa3e40d81f29d3960660a90bc548965/assembly --cache-dir=./.zig-cache --seed=0x57c77aef --listen=-
+Build Summary: 167/169 steps succeeded (1 failed); 23/24 tests passed (1 failed)
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+=== exit 0
+--- job 5: success
+=== command: mkdir -p ../../zig-pkg; cd ../vs-ngspice && python3 -m ziglang build --cache-dir ../../.zig-cache -Doptimize=ReleaseFast --prefix /tmp/driver > /tmp/log 2>&1 || tail -20 /tmp/log; lscpu | grep -E "Model name|^CPU|Thread|L2"; cd ../window; python3 -B kill_line.py decks /tmp/d; python3 -B kill_line.py run /tmp/driver/bin/vs-driver /tmp/d teams=4 turns=5 ngspice=/home/claude/work/r4/oracle/ng/bin/ngspice || true
+CPU op-mode(s):                          32-bit, 64-bit
+CPU(s):                                  4
+Model name:                              AMD EPYC 7763 64-Core Processor
+CPU family:                              25
+Thread(s) per core:                      2
+L2 cache:                                1 MiB (2 instances)
+ring_100 | loop ms 1: 16.9, 4: 17.0 | window ms 4: 10.1 | ngspice ms 1: 58.8, 4: 58.6
+  window 4: gain 1.68 on its team, 1.67 over the loop at its best; 10.1 to 10.2 ms; iterations 507, rounds 142, evaluations 566, steps 213, 0 against 0 rejected; 2.46 mV from the loop; cold 10.7 ms, 5.5x ngspice on one thread, 5.5x on 4, 5.5x at its best
+logic_100 | loop ms 1: 40.3, 4: 40.5 | window ms 4: 24.8 | ngspice ms 1: 125.9, 4: 125.7
+  window 4: gain 1.63 on its team, 1.63 over the loop at its best; 24.7 to 25.0 ms; iterations 1110, rounds 338, evaluations 1345, steps 419, 1 against 1 rejected; 2.66 mV from the loop; cold 25.6 ms, 4.9x ngspice on one thread, 4.9x on 4, 4.9x at its best
+sram_100 | loop ms 1: 13.1, 4: 13.1 | window ms 4: 8.4 | ngspice ms 1: 37.2, 4: 37.2
+  window 4: gain 1.56 on its team, 1.55 over the loop at its best; 8.4 to 8.6 ms; iterations 352, rounds 111, evaluations 438, steps 140, 3 against 3 rejected; 0.16 mV from the loop; cold 9.1 ms, 4.1x ngspice on one thread, 4.1x on 4, 4.1x at its best
+sampler_100 | loop ms 1: 24.8, 4: 24.5 | window ms 4: 15.0 | ngspice ms 1: 75.7, 4: 75.8
+  window 4: gain 1.64 on its team, 1.64 over the loop at its best; 14.9 to 15.4 ms; iterations 625, rounds 177, evaluations 707, steps 258, 0 against 0 rejected; 0.07 mV from the loop; cold 15.7 ms, 4.8x ngspice on one thread, 4.8x on 4, 4.8x at its best
+ring_1k | loop ms 1: 166.3, 4: 157.1 | window ms 4: 90.1 | ngspice ms 1: 612.2, 4: 612.7
+  window 4: gain 1.74 on its team, 1.74 over the loop at its best; 89.8 to 91.2 ms; iterations 509, rounds 143, evaluations 570, steps 213, 0 against 0 rejected; 2.46 mV from the loop; cold 93.0 ms, 6.6x ngspice on one thread, 6.6x on 4, 6.6x at its best
+logic_1k | loop ms 1: 493.2, 4: 497.0 | window ms 4: 299.3 | ngspice ms 1: 1476.2, 4: 1477.8
+  window 4: gain 1.66 on its team, 1.65 over the loop at its best; 297.6 to 306.9 ms; iterations 1180, rounds 382, evaluations 1524, steps 416, 5 against 5 rejected; 0.03 mV from the loop; cold 303.1 ms, 4.9x ngspice on one thread, 4.9x on 4, 4.9x at its best
+sram_1k | loop ms 1: 132.7, 4: 132.6 | window ms 4: 80.8 | ngspice ms 1: 416.0, 4: 416.9
+  window 4: gain 1.64 on its team, 1.64 over the loop at its best; 80.2 to 82.0 ms; iterations 346, rounds 110, evaluations 437, steps 141, 3 against 3 rejected; 0.11 mV from the loop; cold 83.8 ms, 5.0x ngspice on one thread, 5.0x on 4, 5.0x at its best
+sampler_1k | loop ms 1: 229.0, 4: 226.9 | window ms 4: 128.1 | ngspice ms 1: 743.7, 4: 741.9
+  window 4: gain 1.77 on its team, 1.77 over the loop at its best; 127.8 to 136.5 ms; iterations 662, rounds 184, evaluations 733, steps 258, 0 against 0 rejected; 0.05 mV from the loop; cold 131.0 ms, 5.7x ngspice on one thread, 5.7x on 4, 5.7x at its best
+tran_chain_10k | loop ms 1: 1913.1, 4: 1235.4 | window ms 4: 999.4 | ngspice ms 1: 10883.9, 4: 11018.4
+  window 4: gain 1.24 on its team, 1.24 over the loop at its best; 998.0 to 1000.7 ms; iterations 589, rounds 160, evaluations 638, steps 231, 0 against 0 rejected; 0.00 mV from the loop; cold 1022.7 ms, 10.6x ngspice on one thread, 10.8x on 4, 10.6x at its best
+logic_10k | loop ms 1: 3214.9, 4: 2926.9 | window ms 4: 2190.6 | ngspice ms 1: 14251.5, 4: 14464.4
+  window 4: gain 1.34 on its team, 1.34 over the loop at its best; 2173.5 to 2207.6 ms; iterations 286, rounds 101, evaluations 395, steps 101, 0 against 0 rejected; 0.00 mV from the loop; cold 2194.5 ms, 6.5x ngspice on one thread, 6.6x on 4, 6.5x at its best
+sram_10k | loop ms 1: 1331.0, 4: 949.1 | window ms 4: 759.7 | ngspice ms 1: 6499.6, 4: 6591.5
+  window 4: gain 1.25 on its team, 1.25 over the loop at its best; 755.7 to 763.7 ms; iterations 341, rounds 102, evaluations 404, steps 141, 3 against 3 rejected; 0.00 mV from the loop; cold 767.5 ms, 8.5x ngspice on one thread, 8.6x on 4, 8.5x at its best
+ring_10k | loop ms 1: 937.8, 4: 647.0 | window ms 4: 527.8 | ngspice ms 1: 4324.5, 4: 4312.6
+  window 4: gain 1.23 on its team, 1.23 over the loop at its best; 526.6 to 529.0 ms; iterations 271, rounds 75, evaluations 298, steps 113, 0 against 0 rejected; 0.87 mV from the loop; cold 544.3 ms, 7.9x ngspice on one thread, 7.9x on 4, 7.9x at its best
+kill line at 4 (1.5x over the loop on the same team on 4 of the 8): met, 8: ring_100 logic_100 sram_100 sampler_100 ring_1k logic_1k sram_1k sampler_1k
+=== exit 0
+--- job 4: success
+=== command: cd ../window && ./counts.sh sram_10k ring_10k
+sram_10k window 1: status complete steps accepted 141 rejected 3 iterations 341 factors 341 rounds 341 moves 0 | same on 2 to 4 workers: yes
+sram_10k window 4: status complete steps accepted 141 rejected 3 iterations 404 factors 404 rounds 102 moves 24 | same on 2 to 4 workers: yes
+sram_10k window 8: status complete steps accepted 141 rejected 3 iterations 490 factors 490 rounds 65 moves 78 | same on 2 to 4 workers: yes
+sram_10k window 16: status complete steps accepted 141 rejected 3 iterations 637 factors 637 rounds 45 moves 179 | same on 2 to 4 workers: yes
+ring_10k window 1: status complete steps accepted 113 rejected 0 iterations 271 factors 271 rounds 271 moves 0 | same on 2 to 4 workers: yes
+ring_10k window 4: status complete steps accepted 113 rejected 0 iterations 298 factors 298 rounds 75 moves 0 | same on 2 to 4 workers: yes
+ring_10k window 8: status complete steps accepted 113 rejected 0 iterations 378 factors 378 rounds 48 moves 0 | same on 2 to 4 workers: yes
+ring_10k window 16: status complete steps accepted 113 rejected 0 iterations 459 factors 459 rounds 31 moves 0 | same on 2 to 4 workers: yes
+sram_10k | ngspice | 142; 3; 341 | worst 31.1 mV at bl10, 695.0 ps; on a 1411 mV swing shifted -0.65 ps (13 points), 24.9 mV left; flat 1.2 mV; 26 edges shifted at most -1.01 ps (wl0, 398 ps)
+sram_10k | w1 | 142; 3; 341 | worst 31.1 mV at bl10, 695.0 ps; on a 1411 mV swing shifted -0.65 ps (13 points), 24.9 mV left; flat 1.2 mV; 26 edges shifted at most -1.01 ps (wl0, 398 ps)
+sram_10k | w4 | 142; 3; 404 | worst 31.1 mV at bl10, 695.0 ps; on a 1411 mV swing shifted -0.65 ps (13 points), 24.9 mV left; flat 1.2 mV; 26 edges shifted at most -1.01 ps (wl0, 398 ps)
+sram_10k | w8 | 142; 3; 490 | worst 31.1 mV at bl10, 695.0 ps; on a 1411 mV swing shifted -0.65 ps (13 points), 24.9 mV left; flat 1.2 mV; 26 edges shifted at most -1.01 ps (wl0, 398 ps)
+sram_10k | w16 | 142; 3; 637 | worst 31.1 mV at bl10, 695.0 ps; on a 1411 mV swing shifted -0.65 ps (13 points), 24.9 mV left; flat 1.2 mV; 26 edges shifted at most -1.01 ps (wl0, 398 ps)
+ring_10k | ngspice | 114; 0; 268 | worst 10.4 mV at r0s0, 65.0 ps; on a 259 mV swing shifted +0.12 ps (5 points), 9.2 mV left; flat 0.8 mV; 2 edges shifted at most -0.62 ps (r0s0, 144 ps)
+ring_10k | w1 | 114; 0; 271 | worst 10.4 mV at r0s0, 65.0 ps; on a 259 mV swing shifted +0.12 ps (5 points), 9.2 mV left; flat 0.8 mV; 2 edges shifted at most -0.62 ps (r0s0, 144 ps)
+ring_10k | w4 | 114; 0; 298 | worst 10.5 mV at r0s0, 65.0 ps; on a 259 mV swing shifted +0.12 ps (5 points), 9.3 mV left; flat 0.8 mV; 2 edges shifted at most -0.63 ps (r0s0, 144 ps)
+ring_10k | w8 | 114; 0; 378 | worst 10.5 mV at r0s0, 65.0 ps; on a 259 mV swing shifted +0.12 ps (5 points), 9.3 mV left; flat 0.8 mV; 2 edges shifted at most -0.63 ps (r0s0, 144 ps)
+ring_10k | w16 | 114; 0; 459 | worst 10.5 mV at r0s0, 65.0 ps; on a 259 mV swing shifted +0.12 ps (5 points), 9.3 mV left; flat 0.8 mV; 2 edges shifted at most -0.63 ps (r0s0, 144 ps)
+=== exit 0
