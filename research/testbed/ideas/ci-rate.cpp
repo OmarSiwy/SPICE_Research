@@ -15,7 +15,7 @@
 //          first form that worked, one lane only: 1.45x on the small cases, 1.19x on logic_10k, where some node always switches)
 //          reach=2: a node's K is trusted up to this many times the update it was measured at; beyond it the step
 //          iterates (1e9: no limit, as in the first classes, where the same few steps failed at every `skip`).
-//          Use it after ce-publish, which takes the last update where ngspice's own test accepts; this file takes it where
+//          Name ce-publish after it: that takes the last update where ngspice's own test accepts; this file takes it where
 //          the rate does
 // kill: under 1.3x fewer factors at equal error on the busy or the gain group, or an error over 1.1 of ngspice's there
 // kill-if: at_equal_error("busy", "factors") < 1.3 or at_equal_error("gain", "factors") < 1.3 or error_ratio("busy") > 1.1 or error_ratio("gain") > 1.1
