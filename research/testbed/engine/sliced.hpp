@@ -1,0 +1,132 @@
+// The two sweeps of a thinned L D L' in slices of sixteen rows: rows of one level of the elimination, sorted by length, so that
+// sixteen of them take their entries side by side. A row with no fifteen fellows in its level runs alone.
+#pragma once
+#include "sparse_factor.hpp"
+#include <algorithm>
+#include <numeric>
+
+struct Sliced {
+    static const int S = 16;
+    struct Slice { int first, rows, length, at; };      // its rows in `row`, its entries in `value` (length x rows)
+    struct Side {
+        std::vector<Slice> slices;
+        Ints row, other;
+        std::vector<float> value;
+        int levels = 0;
+        // rows of lists: list[k] = (other, value) pairs of row k; rows that wait for each other are on different levels
+        void build(int n, const Ints& start, const Ints& index, const std::vector<float>& values, bool backwards) {
+            Ints level(n, 0), order(n);
+            levels = 0;
+            for (int q = 0; q < n; q++) {
+                const int i = backwards ? n - 1 - q : q;
+                for (int p = start[i]; p < start[i + 1]; p++) level[i] = std::max(level[i], level[index[p]] + 1);
+                levels = std::max(levels, level[i] + 1);
+            }
+            std::iota(order.begin(), order.end(), 0);
+            std::stable_sort(order.begin(), order.end(), [&](int a, int b) { return level[a] != level[b] ? level[a] < level[b] : start[a + 1] - start[a] > start[b + 1] - start[b]; });
+            for (int k = 0; k < n;) {
+                int end = k;
+                while (end < n && level[order[end]] == level[order[k]]) end++;
+                for (; k < end;) {
+                    const int rows = end - k >= S ? S : 1, length = start[order[k] + 1] - start[order[k]];
+                    slices.push_back({(int)row.size(), rows, length, (int)value.size()});
+                    for (int l = 0; l < rows; l++) row.push_back(order[k + l]);
+                    for (int e = 0; e < length; e++) for (int l = 0; l < rows; l++) {
+                        const int i = order[k + l], p = start[i] + e;
+                        const bool there = p < start[i + 1];
+                        other.push_back(there ? index[p] : n);              // place n holds a zero
+                        value.push_back(there ? values[p] : 0);
+                    }
+                    k += rows;
+                }
+            }
+        }
+        template <class F> void run(float* w, F finish) const {
+            for (const Slice& s : slices) {
+                const float* v = &value[s.at];
+                const int *o = &other[s.at], *r = &row[s.first];
+                if (s.rows == S) {
+                    float sum[S];
+                    for (int l = 0; l < S; l++) sum[l] = w[r[l]];
+                    for (int e = 0; e < s.length; e++, v += S, o += S) {
+                        float got[S];
+                        for (int l = 0; l < S; l++) got[l] = w[o[l]];
+                        for (int l = 0; l < S; l++) sum[l] -= v[l] * got[l];
+                    }
+                    for (int l = 0; l < S; l++) w[r[l]] = finish(sum[l], r[l]);
+                } else {
+                    float sum = w[r[0]];
+                    for (int e = 0; e < s.length; e++) sum -= v[e] * w[o[e]];
+                    w[r[0]] = finish(sum, r[0]);
+                }
+            }
+        }
+    };
+    int n = 0;
+    Side down, up;
+    std::vector<float> inverse;
+
+    // From L by columns below the diagonal.
+    void build(const Ints& start, const Ints& row, const std::vector<float>& value, const std::vector<float>& inverse_) {
+        n = inverse_.size();
+        inverse = inverse_;
+        Ints by_row(n + 1, 0), index(row.size());
+        std::vector<float> values(row.size());
+        for (int r : row) by_row[r + 1]++;
+        for (int r = 0; r < n; r++) by_row[r + 1] += by_row[r];
+        Ints next(by_row.begin(), by_row.end() - 1);
+        for (int j = 0; j < n; j++) for (int p = start[j]; p < start[j + 1]; p++) { const int q = next[row[p]]++; index[q] = j; values[q] = value[p]; }
+        down.build(n, by_row, index, values, false);
+        up.build(n, start, row, value, true);
+    }
+    // w has n + 1 places.
+    void solve(float* w) const {
+        w[n] = 0;
+        down.run(w, [](float v, int) { return v; });
+        for (int i = 0; i < n; i++) w[i] *= inverse[i];
+        up.run(w, [](float v, int) { return v; });
+    }
+};
+
+// A sparse matrix in slices of sixteen rows, sorted by length within windows of 256, for y = A x in f32.
+struct SlicedMatrix {
+    static const int S = 16;
+    int n = 0;
+    Ints row, start, length, other, from;       // from: place -> entry of the caller's matrix, or -1
+    std::vector<float> value;
+    void build(const Rows& rows) {
+        n = rows.n;
+        row.resize(n);
+        std::iota(row.begin(), row.end(), 0);
+        for (int w = 0; w < n; w += 256) std::stable_sort(row.begin() + w, row.begin() + std::min(n, w + 256), [&](int a, int b) { return rows.start[a + 1] - rows.start[a] > rows.start[b + 1] - rows.start[b]; });
+        while (row.size() % S) row.push_back(n);
+        for (size_t k = 0; k < row.size(); k += S) {
+            int longest = 0;
+            for (int l = 0; l < S; l++) if (row[k + l] < n) longest = std::max(longest, rows.start[row[k + l] + 1] - rows.start[row[k + l]]);
+            start.push_back(other.size());
+            length.push_back(longest);
+            for (int e = 0; e < longest; e++) for (int l = 0; l < S; l++) {
+                const int r = row[k + l], p = r < n ? rows.start[r] + e : 0;
+                const bool there = r < n && p < rows.start[r + 1];
+                other.push_back(there ? rows.column[p] : n);
+                from.push_back(there ? p : -1);
+            }
+        }
+        value.assign(other.size(), 0);
+    }
+    void fill(const double* values) { for (size_t k = 0; k < from.size(); k++) value[k] = from[k] < 0 ? 0 : float(values[from[k]]); }
+    // x and y have n + 1 places; x[n] is zero. y = scale (A x).
+    void multiply(const float* x, const float* scale, float* y) const {
+        for (size_t s = 0; s < start.size(); s++) {
+            const float* v = &value[start[s]];
+            const int *o = &other[start[s]], *r = &row[s * S];
+            float sum[S] = {};
+            for (int e = 0; e < length[s]; e++, v += S, o += S) {
+                float got[S];
+                for (int l = 0; l < S; l++) got[l] = x[o[l]];
+                for (int l = 0; l < S; l++) sum[l] += v[l] * got[l];
+            }
+            for (int l = 0; l < S; l++) y[r[l]] = sum[l] * scale[r[l]];
+        }
+    }
+};
