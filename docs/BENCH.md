@@ -1526,7 +1526,29 @@ unchanged model library). docs/REVIEW.md, second review.
 | `tran_prelayout_sweep` | 310.581 | 8.1% | 311.509 | 3.7% | 1.003 |
 | `two_time_scales` | 37.438 | 63.3% | 37.480 | 2.8% | 1.001 |
 
-## 23. The torn start on supply meshes (plan step 3)
+## 23. The step-0 bug fixes, before and after (DECISIONS BA1 to BA7)
+
+`research/hotpath/linear`'s driver, one worker, alternated processes under
+the machine's lock on 2 shared vCPUs: before is the audit's own binary (the
+code at c7fc7d8), after is this branch. Milliseconds, least and median of
+seven runs (three for `sens` and `pss`). Answers are the driver's hash.
+
+| Case | Before | After | Answers | Evaluations |
+|---|---|---|---|---|
+| `tran_chain_100` | 74.2, 78.0 | 73.6, 79.9 | same bits | same |
+| `tran_post_200` | 149.6, 152.7 | 148.4, 150.0 | same bits | same |
+| `op_chain_100` | 2.25, 2.30 | 2.09, 2.22 | same bits | same |
+| `ac_amp_100`, AC `sens` | 1,367, 1,447; 1,057 MB | **88.5, 95.8; 66 MB** | same bits | 560,200 to 31,000 |
+| `ac_amp_100`, `pss`, 100 steps | fails, 45.1 | **converges, 46.8** | | 20,500 to 20,700 |
+| `ac_amp_100`, `pss`, 101 steps | 45.8, 47.9 | 46.9, 47.8 | another discrete orbit | 20,700 to 20,900 |
+| `ac_amp_100`, `tf` | 1.18, 1.29 | 1.24, 1.32 | same bits | same |
+
+The guarded assertion of `acceptStep` does not show here: this build
+compares the planes at full width (0.35 to 2 cycles an entry). The 29 to 35
+cycles the loop audit found are a `znver4` build's; the real-core batch is
+what can show them gone. Everything but `sens` is within this host's noise.
+
+## 24. The torn start on supply meshes (plan step 3)
 
 2 vCPUs of one core, one worker, 2026-12-21, branch `start` at `cfffb9b`
 against `audit` at `43e6a6c`. Medians of 7 runs, interleaved with stock

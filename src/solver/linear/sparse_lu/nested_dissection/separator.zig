@@ -119,7 +119,7 @@ pub fn partition(graph: Graph, side: []u8, workspace: *Workspace) Partition {
         part.weights[side[vertex]] += graph.vertex_weights[vertex];
         part.member_slot[vertex] = none;
         if (side[vertex] != in_separator) {
-            for (graph.adjacent(vertex)) |other| assert(side[other] == side[vertex] or side[other] == in_separator);
+            if (std.debug.runtime_safety) for (graph.adjacent(vertex)) |other| assert(side[other] == side[vertex] or side[other] == in_separator);
             continue;
         }
         addMember(&part, vertex);

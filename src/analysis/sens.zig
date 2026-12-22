@@ -111,7 +111,7 @@ pub fn depends(params: Params) registry.analysis.Prerequisites {
 pub fn evaluations(params: Params, circuit: *const Circuit) u64 {
     var instances: u64 = 0;
     for (circuit.batches) |batch| instances += batch.instance_count;
-    return if (params.alternating == null) instances else instances * (1 + 2 * @as(u64, parameters.count(circuit)));
+    return if (params.alternating == null) instances else instances * (1 + 2 * @as(u64, parameters.declaredCount(circuit)));
 }
 
 /// What one lane batch runs on, as an operating point's.
@@ -186,7 +186,9 @@ fn one(comptime T: type, gpa: Allocator, context: Context(T), row: Params, point
     const circuit = context.circuit;
     const system = context.system;
     const n: usize = system.unknown_count;
-    const total = parameters.count(circuit);
+    // The declared parameters are the first of the list (`parameters.at`).
+    const declared = parameters.declaredCount(circuit);
+    const undeclared = parameters.count(circuit) - declared;
     assert(row.output.index() < n);
 
     // DC: G at the point, the adjoint, df/dp and dx/dp of each declared parameter.
@@ -196,10 +198,10 @@ fn one(comptime T: type, gpa: Allocator, context: Context(T), row: Params, point
     linearized.set(0, point);
     var numeric: sparse_lu.Numeric = try .init(gpa, 1);
     defer numeric.deinit(gpa);
-    // Per parameter: df/dp, then dx/dp; and the adjoint.
-    const planes = try gpa.alloc(f64, (2 * @as(usize, total) + 1) * n);
+    // Per declared parameter: df/dp, then dx/dp; and the adjoint.
+    const planes = try gpa.alloc(f64, (2 * @as(usize, declared) + 1) * n);
     defer gpa.free(planes);
-    const adjoint = planes[2 * total * n ..];
+    const adjoint = planes[2 * @as(usize, declared) * n ..];
     probe.end(gathered, site.io, site.ledger, site.worker, site.query, .schedule, 1);
 
     linearized.evaluate(circuit, context.layout, system, context.pool, context.width, site);
@@ -213,12 +215,10 @@ fn one(comptime T: type, gpa: Allocator, context: Context(T), row: Params, point
     adjoint[row.output.index()] = 1;
     sparse_lu.solveTransposed(&numeric, adjoint, context.pool, context.width);
     var solves: u64 = 1;
-    for (0..total) |index| {
-        const parameter = parameters.at(circuit, @intCast(index));
+    for (0..declared) |index| {
         const slope = planes[2 * index * n ..][0..n];
         const move = planes[(2 * index + 1) * n ..][0..n];
-        if (!parameter.declared()) continue;
-        parameters.residualSlope(circuit, parameter, point, slope);
+        parameters.residualSlope(circuit, parameters.at(circuit, @intCast(index)), point, slope);
         if (row.alternating == null) continue;
         for (move, slope) |*value, s| value.* = -s;
         sparse_lu.solve(&numeric, move, context.pool, context.width);
@@ -226,49 +226,50 @@ fn one(comptime T: type, gpa: Allocator, context: Context(T), row: Params, point
     }
     probe.end(solved, site.io, site.ledger, site.worker, site.query, .solve, solves);
 
-    if (row.alternating) |alternating| return try respond(T, gpa, context, row.output, alternating, point, planes[0 .. 2 * total * n], out);
+    if (row.alternating) |alternating| return try respond(T, gpa, context, row.output, alternating, point, planes[0 .. 2 * @as(usize, declared) * n], out);
     const published = probe.begin(site.io);
-    try out.ensureUnusedCapacity(gpa, total);
-    for (0..total) |index| {
-        const parameter = parameters.at(circuit, @intCast(index));
+    try out.ensureUnusedCapacity(gpa, declared + undeclared);
+    for (0..declared) |index| {
         var sum: f64 = 0;
         for (adjoint, planes[2 * index * n ..][0..n]) |l, s| sum += l * s;
-        out.appendAssumeCapacity(if (parameter.declared()) -sum else std.math.nan(f64));
+        out.appendAssumeCapacity(-sum);
     }
-    probe.end(published, site.io, site.ledger, site.worker, site.query, .output, @as(u64, total) * @sizeOf(f64));
+    out.appendNTimesAssumeCapacity(std.math.nan(f64), undeclared);
+    probe.end(published, site.io, site.ledger, site.worker, site.query, .output, @as(u64, declared + undeclared) * @sizeOf(f64));
     return true;
 }
 
 /// The AC part of `one`: the moved points' `G` and `C`, then per frequency
 /// the response, the adjoint and each parameter's derivative, appended to
-/// `out` as rows. `slopes` holds `df/dp` and `dx/dp` of each parameter.
+/// `out` as rows. `slopes` holds `df/dp` and `dx/dp` of each declared
+/// parameter; only those have moved points.
 fn respond(comptime T: type, gpa: Allocator, context: Context(T), output: core.UnknownId, alternating: Alternating, point: []const f64, slopes: []const f64, out: *std.ArrayList(f64)) Allocator.Error!bool {
     const site = context.site;
     const circuit = context.circuit;
     const system = context.system;
     const n: usize = system.unknown_count;
-    const total = parameters.count(circuit);
+    const declared = parameters.declaredCount(circuit);
+    const undeclared = parameters.count(circuit) - declared;
     const frequencies = alternating.sweep.count();
     const slots: usize = system.conductance.pattern.slotCount();
     assert(alternating.source.index() < system.source_rows.len);
 
-    // The operating point, then each parameter's point moved by +h dx/dp and -h dx/dp.
+    // The operating point, then each declared parameter's point moved by +h dx/dp and -h dx/dp.
     const gathered = probe.begin(site.io);
-    const moved_count: u32 = 1 + 2 * total;
+    const moved_count: u32 = 1 + 2 * declared;
     var moved: small_signal.Linearized(T) = try .init(gpa, circuit, context.layout, system, moved_count);
     defer moved.deinit(gpa);
-    const steps = try gpa.alloc(f64, total);
+    const steps = try gpa.alloc(f64, declared);
     defer gpa.free(steps);
     const shifted = try gpa.alloc(f64, n);
     defer gpa.free(shifted);
     moved.set(0, point);
-    for (0..total) |index| {
-        const parameter = parameters.at(circuit, @intCast(index));
-        const size = @abs(valueOf(circuit, parameter));
+    for (0..declared) |index| {
+        const size = @abs(valueOf(circuit, parameters.at(circuit, @intCast(index))));
         steps[index] = relative_step * (if (size > 0) size else 1);
         const direction = slopes[(2 * index + 1) * n ..][0..n];
         for ([_]f64{ 1, -1 }, 0..) |sign, side| {
-            for (shifted, point, direction) |*value, x, d| value.* = if (parameter.declared()) x + sign * steps[index] * d else x;
+            for (shifted, point, direction) |*value, x, d| value.* = x + sign * steps[index] * d;
             moved.set(1 + 2 * index + side, shifted);
         }
     }
@@ -328,7 +329,7 @@ fn respond(comptime T: type, gpa: Allocator, context: Context(T), output: core.U
     const conductance = moved.conductance();
     const capacitance = moved.capacitance();
     const pattern = system.conductance.pattern;
-    try out.ensureUnusedCapacity(gpa, 2 * (1 + @as(usize, total)) * frequencies);
+    try out.ensureUnusedCapacity(gpa, 2 * (1 + @as(usize, declared) + undeclared) * frequencies);
     var factored_all = true;
     for (0..frequencies) |lane| {
         out.appendSliceAssumeCapacity(&.{ alternating.sweep.frequency(@intCast(lane)), 0 });
@@ -336,13 +337,8 @@ fn respond(comptime T: type, gpa: Allocator, context: Context(T), output: core.U
             phasor[0][unknown] = forward.re[laneIndex(unknown, lane, frequencies)];
             phasor[1][unknown] = forward.im[laneIndex(unknown, lane, frequencies)];
         }
-        for (0..total) |index| {
-            const parameter = parameters.at(circuit, @intCast(index));
-            if (!parameter.declared()) {
-                out.appendSliceAssumeCapacity(&.{ std.math.nan(f64), std.math.nan(f64) });
-                continue;
-            }
-            parameters.admittanceSlope(circuit, parameter, omega[lane], .{ phasor[0], phasor[1] }, own);
+        for (0..declared) |index| {
+            parameters.admittanceSlope(circuit, parameters.at(circuit, @intCast(index)), omega[lane], .{ phasor[0], phasor[1] }, own);
             // (G+ - G-) / 2h X and w (C+ - C-) / 2h X, slot by slot.
             for (shift) |part| @memset(part, 0);
             const plus = 1 + 2 * index;
@@ -373,21 +369,21 @@ fn respond(comptime T: type, gpa: Allocator, context: Context(T), output: core.U
             }
             out.appendSliceAssumeCapacity(&.{ -re, -im });
         }
+        out.appendNTimesAssumeCapacity(std.math.nan(f64), 2 * @as(usize, undeclared));
         factored_all = factored_all and !numeric.singular[lane];
     }
-    probe.end(published, site.io, site.ledger, site.worker, site.query, .output, @as(u64, frequencies) * total * 2 * @sizeOf(f64));
+    probe.end(published, site.io, site.ledger, site.worker, site.query, .output, @as(u64, frequencies) * (declared + undeclared) * 2 * @sizeOf(f64));
     return factored_all;
 }
 
-/// The value of a declared parameter in the circuit, in its units; zero
-/// for a device field, whose point is never moved. A step is a millionth
-/// of it, or a millionth of one unit for a parameter at zero.
+/// The value of a declared parameter in the circuit, in its units. A step
+/// is a millionth of it, or a millionth of one unit for a parameter at zero.
 fn valueOf(circuit: *const Circuit, parameter: parameters.Parameter) f64 {
     return switch (parameter.kind) {
         .source => circuit.voltage_sources.volts[parameter.row],
         .resistor => 1 / circuit.resistors.siemens[parameter.row],
         .grounded_capacitor => circuit.grounded_capacitors.farads[parameter.row],
         .coupling_capacitor => circuit.coupling_capacitors.farads[parameter.row],
-        .instance_field, .card_field => 0,
+        .instance_field, .card_field => unreachable, // not declared
     };
 }

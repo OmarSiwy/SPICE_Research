@@ -226,3 +226,58 @@ test "a node a transistor drives through its load resistor is not torn from the 
     try expectWithinAcceptance(&circuit, zero.results[0].data, waved.results[0].data);
     try testing.expect(zero.results[0].data[2] < 1.0);
 }
+
+test "a session whose operating point takes the wave-order start runs what depends on it, and a pinned start reaches the operating point alone" {
+    // Oracle: the same session under the continuation start, both points taken to 1e-9
+    // of a volt: the transfer function and the sensitivities agree within 1e-5 of the
+    // largest of their row, and the transient runs. None of the three
+    // starts from anything but the solved point, so the plan names no start for them.
+    // The planner chooses P4 for this chain by itself (its evaluations are dear enough).
+    const gpa = testing.allocator;
+    var circuit = try circuits.cmosChain(gpa, .bsim4va, .{ .stages = 4, .n = cards.bsim4_nch.parameters, .p = cards.bsim4_pch.parameters });
+    defer circuit.deinit();
+    var pool: exec.Pool = try .init(gpa, testing.io, 1);
+    defer pool.deinit(gpa);
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const output: core.UnknownId = .from(5);
+    const starts = [_]?plan.Initialiser{ .continuation, null, .wave_order };
+    var reports: [starts.len]run.Report = undefined;
+    for (starts, &reports) |start, *report| {
+        var ledger: probe.Ledger = try .init(gpa, 1, 8);
+        defer ledger.deinit(gpa);
+        report.* = try run.run(gpa, arena.allocator(), testing.io, &pool, &ledger, .{
+            .circuit = &circuit,
+            .queries = &.{
+                .{ .analysis = run.tagOf("op"), .params = 0 },
+                .{ .analysis = run.tagOf("tf"), .params = 0 },
+                .{ .analysis = run.tagOf("sens"), .params = 0 },
+                .{ .analysis = run.tagOf("tran"), .params = 0 },
+            },
+            .parameters = .{
+                .op = &.{.{}},
+                .tf = &.{.{ .output = output, .source = .from(1) }},
+                .sens = &.{.{ .output = output }},
+                .tran = &.{.{ .end = 1e-11, .print_step = 1e-12 }},
+            },
+            .accuracy = .{ .reltol = 1e-9, .vntol = 1e-12, .abstol = 1e-15 },
+            .machine = &machine,
+            .overrides = .{ .initialiser = start },
+        });
+        for (report.statuses, report.refusals) |status, refusal| {
+            try testing.expectEqual(@as(?run.Refusal, null), refusal);
+            try testing.expectEqual(.complete, status);
+        }
+        try testing.expectEqual(start orelse .wave_order, report.plans[0].?.what.initialiser);
+        for (report.plans[1..]) |other| try testing.expectEqual(plan.Initialiser.none, other.?.what.initialiser);
+    }
+    for (reports[1..]) |report| for ([_]usize{ 1, 2 }) |query| {
+        const want = reports[0].results[query].data;
+        try testing.expectEqual(want.len, report.results[query].data.len);
+        var size: f64 = 0;
+        for (want) |value| if (std.math.isFinite(value)) {
+            size = @max(size, @abs(value));
+        };
+        for (want, report.results[query].data) |a, b| if (std.math.isFinite(a)) try testing.expectApproxEqAbs(a, b, 1e-5 * size);
+    };
+}

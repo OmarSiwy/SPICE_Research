@@ -14,6 +14,11 @@ on import; about two minutes in all):
   to 25); the Van der Pol oscillator's parameters (`Lv`, `Cv`, `Gl`, `ga`,
   `g3`), its guess (0.8 V, `2 pi sqrt(Lv Cv)`), its converged `v0` and
   `Tp`, its multipliers `mu` and the harmonics of its orbit `xs`;
+- the same shooting with its first step taken as TR-BDF2, as the core's
+  flow opens a period (docs/DECISIONS.md BA1): `opened`, below, writes that
+  step from the published formula (Bank et al. 1985: the trapezoid to
+  `gamma h`, then Gear-2 on the three charges) on the script's `f`, `q`,
+  `Cm` and `G`, and leaves the other 99 steps to its `tran`;
 - `s05_hb.py`: `hb_diode(K)` and `hb_full(K, A)` with `harm`;
 - `s05b.py`: `ref(A)` (the trapezoid at 1,000 steps a period, its 30th
   period: the long transient's settled period), `pac(A, K)` and
@@ -37,6 +42,46 @@ def numbers(values) -> str:
 
 def complexes(values) -> str:
     return ", ".join(f".{{ {float(v.real)!r}, {float(v.imag)!r} }}" for v in values)
+
+
+def opened(np, m, shoot, start, steps=100):
+    """One period from the states `start`, the first step TR-BDF2, the rest the script's `tran`."""
+    h, gamma = shoot.Tper / steps, 2 - np.sqrt(2)
+    x0 = shoot.alg(start, shoot.vin(0.0), (3.5, 2.8))
+    rate = -m.f(x0, shoot.vin(0.0), m.P)
+    rate[:2] = 0
+
+    def newton(x, vin, weight, held):
+        for _ in range(60):
+            dx = np.linalg.solve(weight * m.Cm(x, m.P) + m.G(x, vin, m.P), -(weight * m.q(x, m.P) + held + m.f(x, vin, m.P)))
+            x = x + dx
+            if np.abs(dx).max() < 1e-13:
+                return x
+        raise RuntimeError("the opening step did not converge")
+
+    q0 = m.q(x0, m.P)
+    middle = newton(x0, shoot.vin(gamma * h), 2 / (gamma * h), -2 / (gamma * h) * q0 - rate)
+    # Gear-2 through t, t + gamma h and t + h, from its Lagrange polynomial's slope at t + h.
+    at_end, at_middle, at_start = (2 - gamma) / (1 - gamma) / h, -1 / (gamma * (1 - gamma)) / h, (1 - gamma) / gamma / h
+    first = newton(middle, shoot.vin(h), at_end, at_middle * m.q(middle, m.P) + at_start * q0)
+    rest, _ = m.tran("TR", h, steps - 1, shoot.vin, x0=first, t0=h)
+    return np.vstack([x0, rest])
+
+
+def shot(np, period, start):
+    """The start whose `period` returns to it, by the script's own Newton with central differences."""
+    s = np.array(start, float)
+    for _ in range(12):
+        monodromy = np.zeros((2, 2))
+        for j, d in enumerate([1e-6, 1e-9]):
+            e = np.zeros(2)
+            e[j] = d
+            monodromy[:, j] = (period(s + e)[-1, 2:] - period(s - e)[-1, 2:]) / (2 * d)
+        step = np.linalg.solve(monodromy - np.eye(2), s - period(s)[-1, 2:])
+        s = s + step
+        if abs(step[0]) < 1e-13 and abs(step[1]) < 1e-15:
+            return s
+    raise RuntimeError("the opened shooting did not converge")
 
 
 def main() -> int:
@@ -65,7 +110,8 @@ def main() -> int:
     out.write(".{\n")
     out.write(f'    .source = "{"; ".join(digests)}",\n')
 
-    # The driven circuit by shooting: its orbit (vd, ve, vo, iL per point) and multipliers.
+    # The driven circuit by shooting: its harmonics and multipliers, and the opened
+    # flow's orbit (vd, ve, vo, iL per point).
     with contextlib.redirect_stdout(io.StringIO()):
         orbit = shoot.period(shoot.s)
         monodromy = np.zeros((2, 2))
@@ -73,13 +119,15 @@ def main() -> int:
             e = np.zeros(2)
             e[j] = d
             monodromy[:, j] = (shoot.period(shoot.s + e)[-1, 2:] - shoot.period(shoot.s - e)[-1, 2:]) / (2 * d)
+        from_opened = lambda s: opened(np, m, shoot, s)
+        opened_orbit = from_opened(shot(np, from_opened, shoot.s))
     vk = np.fft.fft(orbit[:-1, 2]) / 100
     out.write("    .driven = .{\n")
     out.write(f"        .amplitude = {float(shoot.A)!r}, .hertz = {float(shoot.f0)!r}, .steps = {len(orbit) - 1},\n")
     out.write(f"        .vo = .{{{numbers([vk[0].real, 2 * abs(vk[1]), 2 * abs(vk[2]), 2 * abs(vk[3])])}}},\n")
     out.write(f"        .multipliers = .{{{numbers(sorted(abs(np.linalg.eigvals(monodromy))))}}},\n")
     out.write("        .orbit = .{\n")
-    for point in orbit:
+    for point in opened_orbit:
         out.write(f"            .{{{numbers(point)}}},\n")
     out.write("        },\n    },\n")
 

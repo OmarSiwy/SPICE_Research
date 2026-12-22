@@ -111,6 +111,10 @@ pub const Features = struct {
     /// p: the declared population of the lane family this query belongs to
     /// (`sched.Batch.population`), never the size of one batch cut from it.
     lanes: u32 = 1,
+    /// Whether an operating-point family's lanes iterate from a start the
+    /// planner chooses; false for one that reads a solved point (a
+    /// transfer function, a sensitivity).
+    chooses_start: bool = true,
     /// Whether each lane walks the points of a sweep in order (a DC sweep),
     /// so a point may start from the one before it.
     sweep: bool = false,

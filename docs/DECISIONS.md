@@ -2256,10 +2256,8 @@ the discrete map, and the phase row `x(0)[entry] = level` (A08's
 unknowns); matrix-free GMRES on `M - I` is not built: the planner has no
 field that would choose it (request 39). The bound is `itl1` periods, the
 acceptance SPICE's update test on every unknown and `reltol` on the
-period. Known ceiling: the trapezoid's stiff modes have multipliers near
-`(-1)^steps`, so `M - I` is near singular on a circuit with modes much
-faster than the step; Gear-2 or a backward-Euler opening step would damp
-them (not built).
+period. The trapezoid's stiff modes had multipliers near `(-1)^steps`, so
+`M - I` was singular at even step counts: the opening step of BA1 cures it.
 
 **P4. Harmonic balance on the collocation basis, the samples the lanes of one stage.**
 `periodic.Balance` evaluates every device at every sample in one batched
@@ -2816,6 +2814,90 @@ call (R21), not this work.
 The one exception is `tests/codegen.zig`, whose hand sides are the plain
 code the probe compares against.
 
+## Round 5, step 0: a clean base
+
+**BA1. A shooting period opens with one step of TR-BDF2, the rest stays the trapezoid.**
+The audit's guess is right and is now derived: the trapezoid multiplies a
+mode far faster than the step, and the current of a capacitor across a
+source, by -1 a step, so after an even count `M` has an eigenvalue 1 and
+`M - I` is singular. The cure must forget the start's fast part once a
+period without costing the order. Compared on a linear circuit with a
+closed form (a capacitor across the sine source, a slow RC, a 1e-13 s RC;
+error of the slow node's voltage over a 1 V drive):
+
+| Method | 100 steps | 101 | 200 | Condition of `M - I` |
+|---|---|---|---|---|
+| Trapezoid | singular | 1.57e-4 | singular | infinite; 2.6 at odd counts |
+| First step backward Euler | 9.25e-4 | 9.07e-4 | 2.41e-4 | 1.0 |
+| Theta = 1/2 + 1/N | 3.46e-4 | 3.39e-4 | 8.64e-5 | 1.0 |
+| **First step TR-BDF2** | **1.60e-4** | **1.57e-4** | **4.01e-5** | **1.0** |
+
+TR-BDF2 keeps the trapezoid's error and costs one solve more a period
+(1 in 100). Both its stages weigh `C` alike, so the opening shares one
+step-size plane, and Gear-2's history is the trapezoid's with
+`(1 - gamma) / 2 * w (q_g - q_0)` in the old rate's place: no plane is
+added and `carry` takes the same path. The fixture's orbit is regenerated
+with the opening written from Bank's formula in `steady.py`; it moves the
+collection's orbit by under 2e-6 (its smallest current by 2e-3), and every other number
+of the file is byte for byte the old one. Alternatives: an odd default,
+which leaves every even count a user asks for broken; TR-BDF2 throughout,
+twice the solves for half the accuracy a solve.
+
+**BA2. A cancelled lane is dropped before its batch, and `Report.plans` is optional.**
+`Spine.batch` hands the analysis the lanes no failed prerequisite
+cancelled and returns when none is left, so nothing is planned for a
+cancelled query and its plan is null, as is that of a batch refused before
+its plan (both were undefined memory or a plan never run). `runLanes`
+returns why it did not run; one place, `settle`, writes the outcomes.
+
+**BA3. A start is planned only where the analysis iterates from one.**
+`Features.chooses_start` is whether the analysis's context carries an
+`initialiser` (`op`, `dc`). `tf` and `sens` are operating-point families
+that read a solved point: the planner names no start for them, and a pin of
+a start reaches `op` and `dc` alone, as an integrator's reaches the
+transient (T9). A refusal for a missing `initialiser` field can no longer
+occur and is gone. Alternative: a family of their own for `tf` and `sens`;
+the planner prices them as operating points.
+
+**BA4. A row that did not run publishes its columns and no point.**
+`tf`, `noise`, `sp` and `dc` asserted a full table, undefined in
+ReleaseFast; a transient without points was published as an operating
+point of NaN. Every `publish` now takes zero points, and the output layer
+writes the empty table. A pole-zero row without a root has one column,
+`pole(1)`, since the writers refuse a table without columns. An operating
+point that did not run stays one point of NaN.
+
+**BA5. Pole-zero: peel the pencil, judge a pivot by its own rounding, publish poles whatever the zeros do.**
+The zeros' pencil of a cascade has its gain at the shift as last pivot: a
+small exact number that a floor relative to the largest entry refuses from
+three stages on. A pivot is now refused under `n` epsilons of the
+magnitudes summed into its own entry: 1 at 50 stages, 1e-16 where the
+terms cancel (a prototype over ten cascades, ladders and dead paths). That
+alone gives wrong zeros: a ladder's infinite eigenvalues lie on Jordan
+chains as long as the ladder, which rounding scatters to finite values
+(eight nodes: 350 times the shift), and the cut relative to `M`'s norm that
+hides them also drops all 20 real zeros of a 20-stage attenuator. So rows and columns with one entry
+left are peeled first, each a factor of the determinant: chains go without
+arithmetic, and a feedthrough stage's zero `g / C` is exact. This is
+`balance`'s permutation step carried to the pencil. A zeros' pencil that
+is singular is a transfer function that vanishes, which has no zeros.
+Alternative: QZ, which has the same scatter on a Jordan chain.
+
+**BA6. AC sensitivity evaluates the declared parameters only.**
+The declared ones are the first of `parameters.at`'s order
+(`declaredCount`), so the planes and lanes are sized by them and the rest
+are NaN columns. `Parameter.field` is `u16`: a prepared BSIM4 card has more
+than 255 words, which overflowed a `u8` (a panic in Debug, wrong names in
+ReleaseFast).
+
+**BA7. An assertion that walks a slice is guarded by `std.debug.runtime_safety`, and the style check says so.**
+`std.debug.assert` evaluates its argument in ReleaseFast. Every assertion
+of `src/` whose argument or loop is O(n) is guarded; `check_style.py`
+refuses an unguarded one that calls a scanning function (red on four
+places of the code before). Loops of assertions over lanes, columns or
+other small counts stay: the tool cannot see a count, so those are the
+reviewer's.
+
 ## Operating-point starts and sweeps (round 5, plan step 3)
 
 **ST1. A supply net is torn before P4's pass: a node its net holds takes the nearest source's voltage.**
@@ -2830,7 +2912,7 @@ The rule needs no number: it is the row's own dominance. Alternatives: the
 circuit's mesh blocks (`core.classes.meshBlocks`), which hold amplifiers
 joined by resistors too; contracting by net name, as the check did.
 Newton's acceptance is unchanged. The answers stay within 0.52 of ngspice's
-bound with 0 to 341 mV of drop (BENCH section 23). Not tested: regulated
+bound with 0 to 341 mV of drop (BENCH section 24). Not tested: regulated
 supplies.
 
 **ST2. A start P4 gives has `itl4` iterations; then the lane climbs from zero.**

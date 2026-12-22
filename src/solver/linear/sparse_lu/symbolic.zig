@@ -326,8 +326,8 @@ pub const Walk = struct {
         for (lower) |*entry| entry.* = step_of_row[entry.*];
         if (lower_order == null) {
             try sortColumns(gpa, n, upper_starts, walk.upper_steps.items, null);
-        } else for (0..n) |step| {
-            assert(std.sort.isSorted(u32, walk.upper_steps.items[upper_starts[step]..upper_starts[step + 1]], {}, std.sort.asc(u32)));
+        } else if (std.debug.runtime_safety) {
+            for (upper_starts[0..n], upper_starts[1..]) |first, end| assert(std.sort.isSorted(u32, walk.upper_steps.items[first..end], {}, std.sort.asc(u32)));
         }
         try sortColumns(gpa, n, lower_starts, lower, lower_order);
 
@@ -403,7 +403,7 @@ pub const Walk = struct {
             return err;
         };
         for (step_of_slot, rows) |*step, row| step.* = step_of_row[row];
-        for (step_of_row) |step| assert(step < n);
+        if (std.debug.runtime_safety) for (step_of_row) |step| assert(step < n);
         return .{
             .n = n,
             .column_starts = starts,
@@ -587,7 +587,7 @@ fn sortColumns(gpa: Allocator, n: u32, starts: []const u32, entries: []u32, orde
         sorted[position] = entries[entry];
         if (order) |from| from[position] = entry;
     }
-    for (cursor, starts[1..]) |end, next| assert(end == next);
+    if (std.debug.runtime_safety) for (cursor, starts[1..]) |end, next| assert(end == next);
     @memcpy(entries, sorted);
 }
 
