@@ -14,6 +14,8 @@ StaleOptions StaleOptions::from(const Run& run, StaleOptions o) {
     o.relative = run.option("relative", o.relative);
     // A stop named on the command line replaces the default one.
     o.volts = run.options.count("volts") ? run.option("volts", 0) : run.options.count("share") || run.options.count("inner") ? 0 : o.volts;
+    if (run.options.count("dump")) o.dump = run.options.at("dump");
+    o.dump_at = run.option("dump_at", o.dump_at);
     if (run.options.count("trace")) o.trace = run.options.at("trace");
     o.most = run.option("most", o.most);
     o.ratio = run.option("ratio", o.ratio);
@@ -122,7 +124,7 @@ void StaleSolver::renew(const Lane* lane, const Vec& values, Counts& count, int 
     Held& h = *s.shelf[place];
     static Vec held;
     held_values(lane, values, held);
-    if (!options.trace.empty()) h.of = held;
+    if (!options.trace.empty() || !options.dump.empty()) h.of = held;
     if (options.drop > 0) {
         if (entry_kept.empty()) {
             thin(held);
@@ -280,6 +282,15 @@ void StaleSolver::solve(const Vec& values, const Vec&, Vec& y, Counts& count) {
     Held& s = *state->shelf[place];
     s.used_at = ++state->clock;
     const double began = cpu();
+    if (++solutions == options.dump_at && !options.dump.empty()) {
+        FILE* f = std::fopen(options.dump.c_str(), "wb");
+        const long header[3] = {n, (long)values.size(), 2};
+        std::fwrite(header, 8, 3, f);
+        std::fwrite(rows.start.data(), 4, n + 1, f);
+        std::fwrite(rows.column.data(), 4, values.size(), f);
+        for (const Vec* v : {(const Vec*)&s.of, &values}) { std::fwrite(v->data(), 8, v->size(), f); std::fwrite(y.data(), 8, n, f); }
+        std::fclose(f);
+    }
     static Vec scale, test;
     scale.assign(n, 1);
     test.assign(n, 1);

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """One harness for every sampling idea of the batch: estimators against a known answer, then on real BSIM4 (mismatch.cpp).
 
-    TESTBED_DATA=<folder with build/libmismatch.so> python3 estimators.py known | offset <units> <runs> | ring <runs> <replicates> | rate <seed> | tail
+    TESTBED_DATA=<folder with build/libmismatch.so> python3 estimators.py known | offset <units> <runs> | ring <runs> <replicates> | rate <parts of 65,536> | tail
 
 `known`: a quadratic function whose mean, variance and tail are exact: every estimator must agree within its own error.
 `offset`, `ring`: mean and sigma of an amplifier's offset (10 and 120 parameters) and of a ring's period (20).
@@ -25,6 +25,7 @@ Kill lines, from the verdicts, written before the first run of this file:
 import ctypes
 import json
 import math
+import multiprocessing
 import os
 import sys
 
@@ -178,13 +179,28 @@ def moment_methods(problem, n):
     return out
 
 
+METHOD = None        # what the forked workers of `replicated` run
+
+
+def one_replicate(seed):
+    return METHOD(np.random.default_rng(seed))
+
+
+def replicated(method, seeds):
+    """One result a seed, on $JOBS processes: a seed gives the same result whatever their number."""
+    global METHOD
+    METHOD = method
+    with multiprocessing.get_context("fork").Pool(int(os.environ.get("JOBS", 1))) as pool:
+        return np.array(pool.map(one_replicate, seeds, chunksize=1))
+
+
 def compare_moments(problem, truth, n, replicates=60):
     mean, second = truth
     sigma = math.sqrt(second - mean ** 2)
     base = None
     print(f"{problem.name}: {problem.d} parameters, {n} runs, truth mean {mean:.5g} sigma {sigma:.5g}")
     for name, method in moment_methods(problem, n).items():
-        got = np.array([method(np.random.default_rng(1000 + r)) for r in range(replicates)])
+        got = replicated(method, range(1000, 1000 + replicates))
         e_mean = got[:, 0] - mean
         e_sigma = np.sqrt(np.maximum(got[:, 1] - got[:, 0] ** 2, 0)) - sigma
         mse = np.array([(e_mean ** 2).mean(), (e_sigma ** 2).mean()])
@@ -260,7 +276,7 @@ def compare_tail(problem, truth, n, second=None, replicates=40):
             return shifted(problem, r, n - u - v, [a, b], u + v)
         methods["shift to both regions"] = both
     for name, method in methods.items():
-        got = np.array([method(np.random.default_rng(2000 + r)) for r in range(replicates)])
+        got = replicated(method, range(2000, 2000 + replicates))
         error, runs = got[:, 0] - truth[0], got[:, 1].mean()
         plain = truth[0] * (1 - truth[0])       # variance a run of plain sampling
         print(f"  {name:40s} estimate {got[:, 0].mean():.4g}, relative error {math.sqrt((error ** 2).mean()) / truth[0]:.3f} at {runs:.0f} runs: {plain / runs / (error ** 2).mean():9.0f}x fewer; "
@@ -269,10 +285,13 @@ def compare_tail(problem, truth, n, second=None, replicates=40):
 
 def reference(problem, total):
     """Mean and second moment from many plain runs, the linear part taken exactly."""
-    g = problem.gradient()
-    z = np.random.default_rng(99).standard_normal((total, problem.d))
-    y, s = problem.run(z), z @ g
-    return (y - s).mean(), g @ g + (y ** 2 - s ** 2).mean()
+    g, parts = problem.gradient(), 64
+    def part(rng):
+        z = rng.standard_normal((total // parts, problem.d))
+        y, s = problem.run(z), z @ g
+        return (y - s).mean(), (y ** 2 - s ** 2).mean()
+    mean, second = replicated(part, range(9000, 9000 + parts)).mean(0)
+    return mean, g @ g + second
 
 
 def main():
@@ -310,21 +329,15 @@ def main():
         mirror = np.r_[6:12, 0:6]
         two = Problem("SRAM write, either state (mV)", lambda z: np.minimum(write(z * scale), write(z[:, mirror] * scale)), 12)
         store = os.path.join(HERE, "logs", "sram_rate.json")
-        done = json.load(open(store)) if os.path.exists(store) else {"seeds": [], "runs": 0, "one": 0, "either": 0}
-        if what == "rate":                          # plain sampling, a part at a time: the known answer of the tail
-            seed = int(sys.argv[2])
-            if seed in done["seeds"]:
-                return
-            rng = np.random.default_rng(97 + seed)
-            for _ in range(4):
-                z = rng.standard_normal((2 ** 18, 12))
+        if what == "rate":                          # plain sampling: the known answer of the tail
+            def part(rng):
+                z = rng.standard_normal((2 ** 16, 12))
                 a, b = one.run(z) < 0, one.run(z[:, mirror]) < 0
-                done["runs"] += len(z)
-                done["one"] += int(a.sum() + b.sum())
-                done["either"] += int((a | b).sum())
-            done["seeds"].append(seed)
-            json.dump(done, open(store, "w"))
+                return len(z), a.sum() + b.sum(), (a | b).sum()
+            runs, count, either = replicated(part, range(97, 97 + int(sys.argv[2]))).sum(0)
+            json.dump({"runs": int(runs), "one": int(count), "either": int(either)}, open(store, "w"))
             return
+        done = json.load(open(store))
         total = done["runs"]
         rate, rate_two = done["one"] / 2 / total, done["either"] / total
         compare_tail(one, (rate, math.sqrt(rate / 2 / total)), 4000)
