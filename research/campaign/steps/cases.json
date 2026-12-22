@@ -118,5 +118,17 @@
    "rejected": 0,
    "steps": 967
   }
+ },
+ "tran_chain_10k": {
+  "files": {
+   ".fine": "28d7ee06c75d90cf",
+   ".ngspice": "84aacdc3dbfa296d",
+   ".txt": "cf60b1fc5cdbfa42"
+  },
+  "tran": {
+   "iterations": 589,
+   "rejected": 0,
+   "steps": 231
+  }
  }
 }
