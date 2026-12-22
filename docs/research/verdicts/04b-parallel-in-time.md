@@ -6,6 +6,8 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). The owner's
 
 **Decided 2026-12-22 by the owner, as the lead relayed it: build it now**, without waiting on the patent question. Status `building`, branch `window`. In this order, each landing on its own: a pure step clock; a team of threads that stays awake (plan item 1B) with point-to-point flags; the window, one step a lane, dealt round-robin, W at most the team's size; its limits; admission by the planner. W = 1 must stay today's loop byte for byte.
 
+**2026-12-22, built in the core as a pin (`window=<W>`), the kill line not run.** With the published point (`ce-publish`) in every window wider than one, and no way to have one without the other. The loop's accepted and rejected steps in all 12 cases at W = 4, 8 and 16; at W = 16 7.1 to 9.3 times fewer rounds than its iterations for 1.69 to 2.21 times the evaluations. Indicative only, shared machine, 4 threads of 2 cores, W = 4: 1.50 to 1.77 over the loop at 100 and 1,000 transistors, 1.17 to 1.35 at 10,000 (BENCH 29). Next: `research/window/real_cores.sh` on 16 real cores.
+
 **Kill line, in the core:** at least 1.5x at 16 real cores over the plain loop on the same team, on at least four of the eight busy cases. Under it the window stays a pinned option, with the reason recorded here.
 
 **Tested 2026-12-22 (check): passed the study's kill line.** The study finished after this verdict was written; what follows below is the state before it.
