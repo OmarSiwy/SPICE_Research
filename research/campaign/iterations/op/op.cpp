@@ -13,6 +13,7 @@
 //   mismatch=0.05           r3-X11: twenty samples of the circuit, started two ways from the nominal solution
 //   sweep=60                cA01-arc: the source `in` up and down over so many points, each started from the last
 //   arc=1 reach=0.02        cA01-arc itself: past a fold along the solution curve; ladder= only where that fails
+//   torn=1.2 giveup=0|10|3  D-ST4: start with a regulated rail at a guess; when to go back to zero
 //   deck=<file>             write the same circuit as an ngspice deck and stop
 //   print=1                 the node voltages too
 #include "osdi.h"
@@ -142,6 +143,11 @@ static Circuit build(const std::string& name) {
         mos(c, false, 4, "m", "m", "vin", "vin"); mos(c, false, 4, "g", "m", "vin", "vin");
         mos(c, false, 100, "vdd", "g", "vin", "vin");
         c.r("vdd", "fb", 50e3); c.r("fb", "0", 50e3);
+        for (int k = 0; k < n; k++) inverter(c, k ? at("o", k - 1) : "a", at("o", k));
+    } else if (kind == "follower") {                            // a source follower feeds a chain's supply
+        c.v("vin", 1.8); c.v("ref", 1.7); c.v("a", 0);
+        mos(c, true, 100, "vin", "ref", "vdd", "0");
+        c.r("vdd", "0", 50e3);
         for (int k = 0; k < n; k++) inverter(c, k ? at("o", k - 1) : "a", at("o", k));
     } else if (kind == "feedback") {                            // inverters each biased by its own resistor, coupled by resistors
         c.v("vdd", supply); c.v("in", .5);
@@ -469,7 +475,10 @@ struct Simulation {
         right[node] = scale * volts;
     }
 
+    int give_up = 0;                                            // D-ST4: 10 or 3, see KILL.md
     bool newton(int most, bool first) {
+        double move2 = 0;
+        int taken = 0;
         most = std::max(most, least);
         setting = first && !c.nodesets.empty();
         for (int k = 1;; k++) {
@@ -502,6 +511,10 @@ struct Simulation {
                 setting = false;
             }
             x = next;
+            taken++;
+            if (give_up == 10 && taken >= 10) return false;
+            if (give_up == 3 && taken >= 3 && move > .5 * move2 && move > 1e-3) return false;
+            move2 = move;
         }
     }
 
@@ -632,6 +645,21 @@ int main(int argc, char** argv) {
             }
         }
         printf("{\"circuit\": \"%s\", \"samples\": %d, \"from_nominal\": %.3f, \"predicted\": %.3f, \"failed\": %ld, \"shift\": %.3g}\n", argv[1], samples, double(plain) / samples, double(moved) / samples, failed, shift);
+        return 0;
+    }
+    if (options.count("torn")) {
+        s.prepare();
+        const double guess = number("torn", 0);
+        for (auto& [node, volts] : s.c.held) s.x[node] = volts;
+        if (s.c.index.count("vdd")) s.x[s.c.index.at("vdd")] = guess;
+        for (int k = 0; s.c.index.count("o" + std::to_string(k)); k++) s.x[s.c.index.at("o" + std::to_string(k))] = k % 2 ? 0 : guess;
+        s.give_up = number("giveup", 0);
+        const bool good = s.newton(100, false);
+        const long spent = s.iterations;
+        s.give_up = 0;
+        std::string how = "torn";
+        if (!good) { std::fill(s.x.begin(), s.x.end(), 0); how = s.solve(); }
+        printf("{\"circuit\": \"%s\", \"how\": \"%s\", \"spent\": %ld, \"iterations\": %ld, \"rail\": %.5f}\n", argv[1], how.c_str(), good ? 0 : spent, s.iterations, s.x[s.c.index.at("vdd")]);
         return 0;
     }
     if (options.count("sweep")) {
