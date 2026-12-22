@@ -1,16 +1,37 @@
-// See fronts.hpp. The kernels are written for AVX-512 with fused products (FRONTS_NO_FUSED turns the fusing off).
+// See fronts.hpp. The kernels are written for AVX-512 with fused products (FRONTS_NO_FUSED turns the fusing off). Without
+// it, plain loops stand in: the same counts, no speed.
 #include "fronts.hpp"
 #include "run.hpp"
 #include "amd.h"
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#ifdef __AVX512F__
 #include <immintrin.h>
-#include <numeric>
+#endif
+#include <type_traits>
 
 namespace {
 
 template <class T> struct Wide;
+#ifndef __AVX512F__
+template <class T> struct Wide {
+    static constexpr int lanes = 64 / sizeof(T);
+    struct V { T at[lanes]; };
+    using M = std::conditional_t<sizeof(T) == 8, uint8_t, uint16_t>;
+    template <class F> static V each(F f) { V v; for (int i = 0; i < lanes; i++) v.at[i] = f(i); return v; }
+    static V load(const T* p) { return each([&](int i) { return p[i]; }); }
+    static V load(M m, const T* p) { return each([&](int i) { return m >> i & 1 ? p[i] : T(0); }); }
+    static void store(T* p, V v) { for (int i = 0; i < lanes; i++) p[i] = v.at[i]; }
+    static void store(M m, T* p, V v) { for (int i = 0; i < lanes; i++) if (m >> i & 1) p[i] = v.at[i]; }
+    static V all(T x) { return each([&](int) { return x; }); }
+    static V zero() { return all(0); }
+    static V sub(V a, V b) { return each([&](int i) { return a.at[i] - b.at[i]; }); }
+    static V mul(V a, V b) { return each([&](int i) { return a.at[i] * b.at[i]; }); }
+    static V add_product(V s, V a, V b) { return each([&](int i) { return s.at[i] + a.at[i] * b.at[i]; }); }
+    static T sum(V v) { T t = 0; for (T x : v.at) t += x; return t; }
+};
+#else
 template <> struct Wide<double> {
     using V = __m512d; using M = __mmask8;
     static constexpr int lanes = 8;
@@ -47,6 +68,8 @@ template <> struct Wide<float> {
 #endif
     static float sum(V v) { return _mm512_reduce_add_ps(v); }
 };
+
+#endif
 
 constexpr int COLUMNS = 8, VECTORS = 3;   // the register block: 3 vectors of rows by 8 columns
 

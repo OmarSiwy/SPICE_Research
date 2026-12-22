@@ -31,6 +31,7 @@ StaleOptions StaleOptions::from(const Run& run) {
 struct Direction { Vec z, az, pz; };        // az and pz carry the row scaling of the solve they belong to
 
 struct Held {
+    bool exact = false;                     // `twice` holds a factor of a whole matrix: the fallback
     SparseFactor sparse;
     Fronts<float> single;
     Fronts<double> twice;
@@ -137,6 +138,7 @@ void StaleSolver::renew(const Lane* lane, const Vec& values, Counts& count, int 
         if (!options.symmetric || !options.single) refuse("cut and bits are for a symmetric factor in f32");
         squeeze(h.single_symmetric.lower, count);
     }
+    h.exact = false;
     h.tired = false;
     h.a = lane ? lane->formula.a : 0;
     h.spent = options.ratio;
@@ -153,9 +155,30 @@ void StaleSolver::renew(const Lane* lane, const Vec& values, Counts& count, int 
     count.factor_entries += options.symmetric ? plan.stored / 2 : plan.stored;
 }
 
+// The held factor failed this matrix. An exact f64 factor of the matrix itself takes its place on the shelf, and serves
+// until a solve costs more than the mean, as any held factor does.
+void StaleSolver::fall_back(const Lane* lane, const Vec& values, Counts& count, int place) {
+    Held& h = *state->shelf[place];
+    if (!whole.n) whole.build(rows, options.order == "amd" || options.order.empty() ? least_degree(rows) : order_for(rows, options.order));
+    const double from = cpu();
+    if (!h.twice.factor(whole, values.data())) refuse("singular matrix");
+    count.notes["factor_s"] += cpu() - from;
+    count.notes["fallbacks"]++;
+    h.exact = true;
+    h.tired = false;
+    h.a = lane ? lane->formula.a : 0;
+    h.spent = options.ratio;
+    h.solves = 0;
+    h.kept.clear();
+    count.factors++;
+    count.factor_pairs += (long)whole.exact_pairs;
+    count.factor_entries += whole.stored;
+}
+
 void StaleSolver::sweep(int place, double* y) const {
     const Held& h = *state->shelf[place];
-    if (options.incomplete > 0) h.sparse.solve(y);
+    if (h.exact) h.twice.solve<1>(y);
+    else if (options.incomplete > 0) h.sparse.solve(y);
     else if (options.symmetric) options.single ? h.single_symmetric.solve<1>(y) : h.twice_symmetric.solve<1>(y);
     else options.single ? h.single.solve<1>(y) : h.twice.solve<1>(y);
 }
@@ -258,14 +281,14 @@ void StaleSolver::solve(const Vec& values, const Vec&, Vec& y, Counts& count) {
     }
     const size_t old = space.size();
     if (old) size = std::sqrt(dot(r, r));
-    int used = 0;
+    int used = 0, before = 0;       // directions on the factor in use, and on one given up
     bool fresh = false;
     while (size > goal) {
         if (used == options.most) {
             if (fresh) refuse("no convergence on the matrix's own factor");
-            renew(lane, values, count, place);
+            fall_back(lane, values, count, place);
             fresh = true;
-            count.notes["given_up"]++;
+            before = used;
             used = 0;
             space.clear();
         }
@@ -289,11 +312,11 @@ void StaleSolver::solve(const Vec& values, const Vec&, Vec& y, Counts& count) {
         size = now;
     }
     y = x;
-    count.solves += used;
-    count.solve_entries += used * (options.incomplete > 0 ? 2 * (long)s.sparse.value.size() : plan.stored);   // a symmetric factor's entries are read twice
-    count.notes["directions"] += used;
+    count.solves += used + before;
+    count.solve_entries += (used + before) * (options.incomplete > 0 ? 2 * (long)s.sparse.value.size() : plan.stored);   // a symmetric factor's entries are read twice
+    count.notes["directions"] += used + before;
     count.notes["solutions"]++;
-    count.notes["most_directions"] = std::max(count.notes["most_directions"], (double)used);
+    count.notes["most_directions"] = std::max(count.notes["most_directions"], (double)(used + before));
 
     // Renew when one more solve costs more than the mean since the factor was made, the factor included.
     s.solves++;

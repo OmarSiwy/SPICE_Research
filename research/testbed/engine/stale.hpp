@@ -17,7 +17,7 @@ struct StaleOptions {
     // by node; z is then added, so what is left is smaller by one more sweep.
     double share = 0;           // the worst node's error as a share of Newton's own test there (reltol |x| + vntol)
     double volts = 0;           // the worst node's error in volts: 1e-12 is rounding for a circuit of volts
-    int most = 40;              // directions a solve before it asks for its own factor
+    int most = 40;              // directions a solve before it falls back on an exact factor of its own matrix
     double ratio = 20;          // what a factor costs, in solves: sets when to renew
     int recycle = 0;            // directions carried from solve to solve
     double same_a = 0;          // another factor when the formula's coefficient moved by more than this factor (0: never for that)
@@ -46,6 +46,8 @@ struct StaleSolver : LinearSolver {
     Ints entry_kept, row_diagonal, row_of;      // entry of the pattern -> entry of the thinned one or -1; row -> its diagonal entry
     Rows thinned;
     Ints order;
+    FrontPlan whole;                            // of the whole pattern, for the fallback; made when it is first needed
+    void fall_back(const Lane* lane, const Vec& values, Counts& count, int place);
     void sweep(int place, double* y) const;     // y = P^-1 y, one right side, by unknown
 
     // What the held factor is of; the matrix itself unless an idea says otherwise. `lane` may be null.
