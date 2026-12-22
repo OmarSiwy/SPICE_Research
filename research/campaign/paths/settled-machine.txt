@@ -19,19 +19,11 @@ card: cannot exist there: the hardware deals blocks of threads to whichever part
 card: cannot exist there: the pattern is made on the host before the card is used, and reading it back saves the same host time on either path
 == small-D10
 card: cannot exist there: as r5s-D10
-== R3-W8
-cpu: closed, measured: 8 lanes gain 1.24x over 4 on plain arithmetic and lose where a library function runs lane by lane; the straight-line kernel takes 86 ns at 8 and 100 at 4, so the width is a row per kernel and no default
 == cF01
 cpu: taken as a reduction, not as the formulation: known source voltages leave the matrix (r5s-S3), and 17% less factor work with inductance eliminated (counted); floating sources and noise keep MNA around it
 card: taken there the same way: the card's loop holds node voltages only, 5,222 unknowns for the 5,232 nodes of logic_10k, and no branch current. Decks with floating sources need MNA rows, which its blocks do not have yet
-== cF07
-card: closed, counted: blocks solved in signal order inside one application wait 1,562 times against 943 for blocks solved side by side, on logic_1k at a window of 32 (cg-couple, flow). Its sorting of the operating point is the wave order, which the host does
 == D-SC4
 card: closed, counted: 3 iterations in 355 and 5 in 1,185 are the same share of the rounds there, under 1%
-== dec-C2
-card: cannot exist there: the ladder of the operating point runs on the host, and the card's loop starts from its answer
-== r5t-R6
-card: closed, counted: 16 scout points in a row to start 16 segments, where every point of a sweep can start from its own wave order at the price of a warm one
 == D-P6c
 card: cannot exist there: periodic small-signal analysis runs on the host, and a second body for complex numbers would be host code
 == D-P2f

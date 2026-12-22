@@ -52,7 +52,7 @@ These came from sources only the `linear` writer read (ESpice notes 04, 07, 09 a
 
 ### X11 Predict a lane's start from its neighbours in parameter space: pointer to r3-X11
 
-**Settled 2026-12-22.** One idea, one verdict: [r3-X11](05b-ensembles-and-mixed-signal.md#r3-x11-predicted-start-of-each-lane-open). Below is this lane's reading, kept for its numbers. Its ledger row said: status hook; Warm sweep segments start from the previous point only; best number 2.00 to 1.27 iterations with sensitivities, 1.00 with a quadratic (measured, toy).
+**Settled 2026-12-22.** One idea, one verdict: [r3-X11](05b-ensembles-and-mixed-signal.md#r3-x11-predicted-start-of-each-lane-discarded). Below is this lane's reading, kept for its numbers. Its ledger row said: status hook; Warm sweep segments start from the previous point only; best number 2.00 to 1.27 iterations with sensitivities, 1.00 with a quadratic (measured, toy).
 
 - **What it is.** Start each sweep or sample lane from x0 plus S dp, or from a surrogate.
 - **Reasoning.** Warm sweep segments start from the previous point only. The plan's sweeps still fail their 3x line on one worker at 2 to 3 evaluations a point, and one forward solve gives S for the swept source.
@@ -206,6 +206,8 @@ These came from sources only the `linear` writer read (ESpice notes 04, 07, 09 a
 
 ### ES-qpred Quadratic predictor in time: DISCARDED
 
+**2026-12-22, campaign, both paths.** On a card: closed, counted: as r5t-C5: 1.1 to 1.5 times the waits of the line in a window of 32 on four of six circuits.
+
 - **What it is.** Extrapolate three points instead of two.
 - **Reasoning.** It moved the time grid and broke at source edges. Halving iterations is large.
 - **What it assumed.** ngspice's grid as the oracle.
@@ -220,7 +222,9 @@ These came from sources only the `linear` writer read (ESpice notes 04, 07, 09 a
 - **What would improve or reopen it.** An f64 retry on failure; only of use on consumer cards.
 - **Evidence.** [ESpice 07](../sources/espice/07-prior-work.md#closed-in-this-codebase)
 
-### ES-elim Nonlinear elimination of internal nodes: DISCARDED
+### ES-elim Nonlinear elimination of internal nodes: OPEN
+
+**2026-12-22, campaign.** Before every iteration each device's internal nodes are solved with its terminals held. PSP103 has nothing to gain (its internal node carries no current here: 952 and 952, with the clamp 167 and 167). BSIM4 with gate, body, source and drain networks, six internal nodes: 77 to 68 iterations without the clamp, 33 to 24 with it, for 10 to 13 inner evaluations a device in each solve. **CPU: dead,** 24 iterations plus 48 inner evaluations against 33. **Card: priced, not run.** An evaluation costs 24 us on an H100, 7.4 of them the launch, so a further one inside the same launch about 17. Over the four circuits that is 1,373 us of evaluation against 792, repaid by nine fewer solves once a solve takes 65 us (about 31 queued launches); 1.2x needs about 200 us, a matrix of some 100 launches. It helps cold starts only. [report](../../../research/campaign/iterations/REPORT.md).
 
 - **What it is.** Solve a device's internal nodes inside the device.
 - **Reasoning.** Closed by a census. The prototype it asked for on three decks was never written.

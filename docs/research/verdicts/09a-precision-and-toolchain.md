@@ -330,7 +330,7 @@ Replay (PLAN 1C) is the first-order version of the same idea at f64, already cho
 
 ### R3-W8 Width 8 as the default: DISCARDED (as a default)
 
-**2026-12-22, campaign, both paths.** On the CPU: closed, measured: 8 lanes gain 1.24x over 4 on plain arithmetic and lose where a library function runs lane by lane; the straight-line kernel takes 86 ns at 8 and 100 at 4, so the width is a row per kernel and no default.
+**2026-12-22, campaign, both paths.** On the CPU: closed, measured: 8 lanes gain 1.24x over 4 on plain arithmetic and lose where a library function runs lane by lane; the straight-line kernel takes 86 ns at 8 and 100 at 4, so the width is a row per kernel and no default. On a card: cannot exist there: the width of a warp is fixed at 32; what a card can choose is the threads a block, and that is not this idea.
 
 **What it is.** Eight f64 lanes everywhere on AVX-512.
 

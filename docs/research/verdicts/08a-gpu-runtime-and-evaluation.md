@@ -267,7 +267,9 @@ Against 76 ns that same kernel repays from about 1,800 instances on one core and
 
 **Evidence.** [espice 16: 2. Analyses on the card today](../sources/espice/16-gpu-parity.md#2-analyses-on-the-card-today)
 
-### ES-DV Voltage clamp in the card's update kernel: OPEN
+### ES-DV Voltage clamp in the card's update kernel: TAKEN
+
+**2026-12-22, campaign.** The same rule as [ES-DVOPT](09b-host-levers-in-these-notes.md#es-dvopt-bound-on-the-newton-update-dv-taken), which was measured: 5.7x fewer iterations, each a dependent round on a card, and the clamp needs nothing but the node's own update. No card has run the kernel. [report](../../../research/campaign/iterations/REPORT.md).
 
 **What it is.** The voltage clamp `dv` inside the lane update kernel.
 
@@ -276,6 +278,8 @@ Against 76 ns that same kernel repays from about 1,800 instances on one core and
 **Evidence.** [espice 16: State](../sources/espice/16-gpu-parity.md#state)
 
 ### ES-LADDER Continuation ladder on lanes: OPEN
+
+**2026-12-22, campaign.** Not run on a card; counted for how often a lane would need it. With the clamp ([ES-DVOPT](09b-host-levers-in-these-notes.md#es-dvopt-bound-on-the-newton-update-dv-taken)) none of 17 PSP103 and ten diode circuits leaves plain Newton, nor do 160 samples at 5% mismatch (nor at 50%). Only points past a fold do. So the state machine a lane is not worth building first: send the failed lane to the host, whose ladder is there anyway, and keep device gmin for sweeps across a fold. [report](../../../research/campaign/iterations/REPORT.md).
 
 **What it is.** gmin and source stepping as a state machine a lane: the host decides each lane's rung, the card runs every lane's Newton.
 
@@ -286,6 +290,8 @@ Against 76 ns that same kernel repays from about 1,800 instances on one core and
 **Evidence.** [espice 16: State](../sources/espice/16-gpu-parity.md#state)
 
 ### ES-UIC Start values and hold rows on lanes: OPEN
+
+**2026-12-22, campaign.** Not testable here: it is rows of the lane Newton, which runs only on a card. The rule itself was exercised on the host (a node held by a 1e10 row in the first solve, released after it) by the latch circuits of the operating-point harness: 5 iterations, the chosen state every time. [report](../../../research/campaign/iterations/REPORT.md).
 
 **What it is.** Start values, nodesets and hold rows in the lane Newton.
 

@@ -46,6 +46,7 @@ card: closed, measured: mixing regions in a warp cost under 0.5% of a card run i
 cpu: closed, measured: fused bodies are 1.24 to 1.64x a call faster, but the calls are gone: the straight-line kernel's own table-free functions made a transistor 76 ns where it was 900, with one set of bits
 card: cannot exist there: a card has one class, and the kernel's functions are the host's source and the host's bits (0 of 76,000 values differ, measured)
 == R3-W8
+cpu: closed, measured: 8 lanes gain 1.24x over 4 on plain arithmetic and lose where a library function runs lane by lane; the straight-line kernel takes 86 ns at 8 and 100 at 4, so the width is a row per kernel and no default
 card: cannot exist there: the width of a warp is fixed at 32; what a card can choose is the threads a block, and that is not this idea
 == ng-bypass
 card: closed: it moves waveforms by 1.6 to 3.3 mV, the same on any machine, where 1% of the 2 to 100 mV that ngspice itself is off allows 0.02 to 1 mV. Priced as well: 24 to 35% fewer evaluations are at most 4 to 6% of the loop

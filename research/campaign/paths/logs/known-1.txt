@@ -1,0 +1,51 @@
+run paths-known-1 for c-paths 7282c13 at 19:36:53 | completed success
+--- job data: success
+--- job 1: success
+=== command: for c in logic_10k tran_chain_10k sram_10k logic_1k ring_1k sampler_1k; do python3 ../campaign/paths/tally.py $c 32 gmres gmres+cp-known gmres+cp-known:start=1 gmres+cp-known:grid=0:start=1 gmres+r5t-C5 gmres+ce-early; done
+logic_10k .ngspice {'tran': {'steps': 101, 'rejected': 0, 'iterations': 286}}
+logic_10k .fine {'points': 0}
+case              W variant                          steps rej rounds   evals krylov  prods  waits  added: worst, rms     moved fail     left  H100, A100 ms
+logic_10k        32 gmres                              101   0     23     649    175      0    198  7.85e-07 5.14e-09  1.3e-05    0  0.0e+00   21.5  31.8
+logic_10k        32 gmres+cp-known                     101   0     20     554    142      0    162  1.03e-06 5.24e-09  5.2e-12    0  0.0e+00   17.8  26.2
+logic_10k        32 gmres+cp-known:start=1             101   0     11     289     83      0     94  8.95e-09 8.96e-11  5.2e-12    0  0.0e+00    9.8  14.4
+logic_10k        32 gmres+cp-known:grid=0:start=1      101   0     19     493    169      0    188  5.67e-07 4.45e-09  1.3e-05    0  0.0e+00   18.7  27.3
+logic_10k        32 gmres+r5t-C5                       101   0     25     637    199      0    224  2.79e-07 1.95e-09  1.3e-05    0  0.0e+00   22.7  33.0
+logic_10k        32 gmres+ce-early                     101   0     21     635    156      0    177  4.70e-06 1.88e-08  1.3e-05    0  0.0e+00   20.2  30.0
+tran_chain_10k .ngspice {'tran': {'steps': 231, 'rejected': 0, 'iterations': 589}}
+tran_chain_10k .fine {'points': 0}
+case              W variant                          steps rej rounds   evals krylov  prods  waits  added: worst, rms     moved fail     left  H100, A100 ms
+tran_chain_10k   32 gmres                              231   0     27     816    225      0    252  2.39e-06 1.49e-08  2.1e-13    0  0.0e+00
+tran_chain_10k   32 gmres+cp-known                     231   0     27     816    225      0    252  2.39e-06 1.49e-08        0    0  0.0e+00
+tran_chain_10k   32 gmres+cp-known:start=1             231   0     23     688    209      0    232  4.94e-08 3.71e-10        0    0  0.0e+00
+tran_chain_10k   32 gmres+cp-known:grid=0:start=1      231   0     23     690    215      0    238  1.06e-07 4.58e-10  2.1e-13    0  0.0e+00
+tran_chain_10k   32 gmres+r5t-C5                       231   0     38    1130    336      0    374  2.64e-08 2.73e-10  2.1e-13    0  0.0e+00
+tran_chain_10k   32 gmres+ce-early                     231   0     25     742    204      0    229  3.61e-07 2.81e-09  2.1e-13    0  0.0e+00
+case              W variant                          steps rej rounds   evals krylov  prods  waits  added: worst, rms     moved fail     left  H100, A100 ms
+sram_10k         32 gmres                              141   3     30     797    172      0    202  4.60e-08 1.24e-09  7.3e-05    0  0.0e+00
+sram_10k         32 gmres+cp-known                     141   0     16     460     91      0    107  2.95e-08 4.83e-10  1.5e-11    0  0.0e+00
+sram_10k         32 gmres+cp-known:start=1             141   0     13     365     83      0     96  3.90e-09 1.75e-10  1.5e-11    0  0.0e+00
+sram_10k         32 gmres+cp-known:grid=0:start=1      141   3     29     794    165      0    194  3.16e-09 1.21e-10  6.4e-05    0  0.0e+00
+sram_10k         32 gmres+r5t-C5                       141   3     30     797    171      0    201  4.60e-08 1.64e-09  8.2e-05    0  0.0e+00
+sram_10k         32 gmres+ce-early                     141   3     24     672    138      0    162  7.93e-07 2.65e-08   0.0018    0  0.0e+00
+case              W variant                          steps rej rounds   evals krylov  prods  waits  added: worst, rms     moved fail     left  H100, A100 ms
+logic_1k         32 gmres                              416   5    112    3481    831      0    943  1.04e-07 2.71e-09  8.8e-05    0  0.0e+00
+logic_1k         32 gmres+cp-known                     416   0     72    2187    525      0    597  7.54e-07 9.35e-09  1.6e-10    0  0.0e+00
+logic_1k         32 gmres+cp-known:start=1             416   0     41    1258    314      0    355  9.43e-08 3.07e-09  1.6e-10    0  0.0e+00
+logic_1k         32 gmres+cp-known:grid=0:start=1      416   5    101    3130    763      0    864  1.29e-06 2.05e-08  8.8e-05    0  0.0e+00
+logic_1k         32 gmres+r5t-C5                       416   5    121    3770    927      0   1048  1.02e-07 1.56e-09  8.9e-05    0  0.0e+00
+logic_1k         32 gmres+ce-early                     416   5    103    3215    777      0    880  3.03e-06 2.49e-08    0.002    0  0.0e+00
+case              W variant                          steps rej rounds   evals krylov  prods  waits  added: worst, rms     moved fail     left  H100, A100 ms
+ring_1k          32 gmres                              213   0     25     754    228      0    253  1.16e-07 1.16e-08        0    0  0.0e+00
+ring_1k          32 gmres+cp-known                     213   0     25     754    228      0    253  1.16e-07 1.16e-08        0    0  0.0e+00
+ring_1k          32 gmres+cp-known:start=1             213   0     20     621    197      0    217  9.20e-08 4.57e-09        0    0  0.0e+00
+ring_1k          32 gmres+cp-known:grid=0:start=1      213   0     20     621    197      0    217  9.20e-08 4.57e-09        0    0  0.0e+00
+ring_1k          32 gmres+r5t-C5                       213   0     36    1090    323      0    359  1.25e-08 7.43e-10        0    0  0.0e+00
+ring_1k          32 gmres+ce-early                     213   0     23     693    217      0    240  4.80e-07 5.35e-08        0    0  0.0e+00
+case              W variant                          steps rej rounds   evals krylov  prods  waits  added: worst, rms     moved fail     left  H100, A100 ms
+sampler_1k       32 gmres                              258   0     41    1276    285      0    326  2.90e-07 2.40e-08  2.1e-13    0  0.0e+00
+sampler_1k       32 gmres+cp-known                     258   0     39    1149    274      0    313  1.40e-07 8.37e-09        0    0  0.0e+00
+sampler_1k       32 gmres+cp-known:start=1             258   0     23     706    150      0    173  1.28e-07 6.78e-09        0    0  0.0e+00
+sampler_1k       32 gmres+cp-known:grid=0:start=1      258   0     23     706    150      0    173  1.28e-07 6.78e-09  2.1e-13    0  0.0e+00
+sampler_1k       32 gmres+r5t-C5                       258   0     51    1558    350      0    401  4.59e-07 3.89e-08  2.1e-13    0  0.0e+00
+sampler_1k       32 gmres+ce-early                     258   0     42    1271    286      0    328  1.52e-06 2.65e-07  2.1e-13    0  0.0e+00
+=== exit 0

@@ -28,7 +28,7 @@ These ideas belong to other topics; the owner of each file is named. They are he
 
 ### ES-C3 Linear circuits: one confirm per factor: pointer to ES-C3
 
-**Settled 2026-12-22.** One idea, one verdict: [ES-C3](12f-time-loop-and-skipping-decisions.md#es-c3-one-solve-a-step-for-linear-circuits-open). Below is this lane's reading, kept for its numbers. Its ledger row said: status closed: measured; inside the noise; best number 1.00x (ESpice-measured).
+**Settled 2026-12-22.** One idea, one verdict: [ES-C3](12f-time-loop-and-skipping-decisions.md#es-c3-one-solve-a-step-for-linear-circuits-taken). Below is this lane's reading, kept for its numbers. Its ledger row said: status closed: measured; inside the noise; best number 1.00x (ESpice-measured).
 
 **What it is.** Skip the confirming factor on a linear circuit.
 
@@ -118,7 +118,9 @@ These ideas belong to other topics; the owner of each file is named. They are he
 
 **Evidence.** [espice 13: Wave 5 binary: C8 by part](../sources/espice/13-implementation.md#wave-5-binary-c8-by-part)
 
-### ES-DVOPT Bound on the Newton update (`dv`): OPEN
+### ES-DVOPT Bound on the Newton update (`dv`): TAKEN
+
+**2026-12-22, campaign.** Swept on PSP103 in a harness that repeats ngspice's Newton and ladder on the compiled model (its voltages agree with ngspice-OSDI to 0.2 tolerances, its iterations to two). 17 circuits, sum of iterations: none 952; clamp at 0.3, 0.5, 1 and 2 V: 202, 333, **167**, 182. No circuit is lost and none needs the ladder any more. On a regulated supply the ladder ends, as ngspice does, in the regulator's dead state (0.2 mV on the rail) and the clamp in its working one (1.199 V); both are operating points. On ten diode circuits without `pnjlim`: 2,101 to 257. [report](../../../research/campaign/iterations/REPORT.md).
 
 **What it is.** Clamp each node's change per Newton iteration (HSPICE's `DV`), counting a clamped iteration as limited, never accepted.
 
@@ -302,7 +304,7 @@ These ideas belong to other topics; the owner of each file is named. They are he
 
 ### A7 Load-line junction limiter: pointer to r1-A7
 
-**Settled 2026-12-22.** One idea, one verdict: [r1-A7](03-operating-point-and-newton.md#r1-a7-load-line-junction-limiter-open). Below is this lane's reading, kept for its numbers. Its ledger row said: status hook; toy; fails on MOS; best number 4 against 8 iterations (toy).
+**Settled 2026-12-22.** One idea, one verdict: [r1-A7](03-operating-point-and-newton.md#r1-a7-load-line-junction-limiter-taken). Below is this lane's reading, kept for its numbers. Its ledger row said: status hook; toy; fails on MOS; best number 4 against 8 iterations (toy).
 
 **What it is.** Limit a junction to the crossing of its curve with the circuit's load line. Owner: `solve`.
 

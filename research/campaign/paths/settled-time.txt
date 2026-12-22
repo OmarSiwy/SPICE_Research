@@ -31,8 +31,6 @@ note: Beside the counts above, for a card: a cheaper device model does not short
 card: closed, counted: it is r3-MGRIT with two levels. On transistors the finest level alone takes about the 60 rounds the whole window takes on logic_100 at W = 64, and the coarse pass adds 110 to 390 in a row. A cheaper coarse model does not help: at one step at a time a round there is launches and waits, not evaluation
 == cA01-ptran
 card: closed: it did not converge on 7 of 9 circuits, on any machine; where it did, 379 evaluations in a row stand against the wave order's one pass
-== cA11-MOTIS
-card: closed: one sweep a step without a test leaves an error nobody bounds, the same on any machine
 == r3-cyc
 card: closed, counted: 42 mV of error at 1.61x is the method's; each envelope step takes 3 to 5 cycles that wait for the one before, so the chain is no shorter than the work
 == r3-phase

@@ -1,0 +1,7 @@
+# What a better start or a better guess of the steps is worth in a window of 32: ideas/cp-known.cpp, logs/known-1.txt.
+== r5t-C5
+card: closed, counted: worse in a window: 374 waits against 252 on tran_chain_10k, 359 against 253 on ring_1k, 224 against 198 on logic_10k, level on sram_10k; a parabola carried up to 32 steps ahead leaves the waveform sooner than a line does
+== ES-qpred
+card: closed, counted: as r5t-C5: 1.1 to 1.5 times the waits of the line in a window of 32 on four of six circuits
+== r5s-D4
+card: closed, counted: rounds do not change with the machine, and the last period as a guess saves 1.09x of a window's (r5w-pred); the exact answer itself as the guess, on the steps the window forecasts, saves 1.0 to 1.2x of the waits on five of six circuits and 1.9x on sampler_1k at a window of 32

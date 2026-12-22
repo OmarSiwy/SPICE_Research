@@ -76,7 +76,7 @@ Conventions as in [06a](06a-linear-solver-factor.md). The question that decides 
 
 ### ES-C3 Linear circuits: one confirm per factor: pointer to ES-C3
 
-**Settled 2026-12-22.** One idea, one verdict: [ES-C3](12f-time-loop-and-skipping-decisions.md#es-c3-one-solve-a-step-for-linear-circuits-open). Below is this lane's reading, kept for its numbers. Its ledger row said: status never tested; It is an exact lever by argument; best number 1.37x (skip the solve) to about 2x (skip the iteration) on the Newton loop (estimate, ESpice).
+**Settled 2026-12-22.** One idea, one verdict: [ES-C3](12f-time-loop-and-skipping-decisions.md#es-c3-one-solve-a-step-for-linear-circuits-taken). Below is this lane's reading, kept for its numbers. Its ledger row said: status never tested; It is an exact lever by argument; best number 1.37x (skip the solve) to about 2x (skip the iteration) on the Newton loop (estimate, ESpice).
 
 - **What it is.** With every stamp independent of x, the second iteration must return the first one's x, so skip its solve, then the whole iteration.
 - **Reasoning.** It is an exact lever by argument. ESpice built it and never took its deciding timing. The audit of round 3 warns twice that "one-solve linear steps" being closed as unsound is another idea. Our core caches the factor of a device-free circuit (K15) but nothing says it skips the second iteration.
