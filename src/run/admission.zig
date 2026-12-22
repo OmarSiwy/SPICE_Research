@@ -17,6 +17,7 @@
 //! - `pub const LanePlan`: the thin factor's rows laid out in lanes for this host.
 //! - `pub fn lanesOf(gpa: Allocator, pattern: Pattern, incumbent: sparse_lu.Counts, overrides: plan.Overrides, contract: plan.Contract, queries: []const core.Query) sparse_lu.Error!?LanePlan`
 //! - `pub fn lanesMayPay(unknowns: u32, incumbent: sparse_lu.Counts) bool`, `pub fn lanesPay(unknowns: u32, incumbent: sparse_lu.Counts, lanes: sparse_lu.row_lanes.Counts) bool`
+//! - `pub fn fixedNodes(gpa: Allocator, circuit: *const Circuit, overrides: plan.Overrides, contract: plan.Contract, queries: []const core.Query) Allocator.Error!plan.FixedNodes`
 //! - `pub fn readsNoCharge(queries: []const core.Query) bool`
 //! - `pub fn dissects(gpa: Allocator, pattern: Pattern, incumbent: *const sparse_lu.Symbolic, overrides: plan.Overrides, contract: plan.Contract, queries: []const core.Query) Allocator.Error!bool`
 //! - `pub fn expectedRefactors(queries: []const core.Query) u64`
@@ -70,6 +71,28 @@ const lane_column_operations = 8;
 
 /// The technique the trial assembles, the operating point's.
 const Technique = techniques.Module(.charge_flux_mna);
+
+/// Whether the session may solve on the matrix without the nodes that ideal
+/// sources fix: `.taken_out`, or the first reason against it. One matrix
+/// serves the whole session, so every query's analysis must factor through
+/// `linear.direct` and nothing else, as its file declares (`reduces`); the
+/// contract must allow rounding class; and a solver that splits the whole
+/// matrix, or a supply mesh one may tear out of it, keeps it whole.
+pub fn fixedNodes(gpa: Allocator, circuit: *const Circuit, overrides: plan.Overrides, contract: plan.Contract, queries: []const core.Query) Allocator.Error!plan.FixedNodes {
+    if (overrides.unknowns == .whole) return .none;
+    if (!contract.allows(.rounding)) return .contract_forbids;
+    if (overrides.linear) |pin| if (pin != .sparse_lu) return .other_solver;
+    if ((overrides.factor orelse .cpu) != .cpu) return .other_solver;
+    for (queries) |query| switch (@as(analyses.Tag, @fromBackingInt(query.analysis))) {
+        inline else => |tag| if (!@hasDecl(analyses.Module(tag), "reduces")) return .read_whole,
+    };
+    if (overrides.linear == null and contract.allows(plan.Item.torn_krylov.class())) {
+        var blocks = try core.classes.meshBlocks(gpa, circuit, plan.mesh_block_unknowns_min);
+        defer blocks.deinit(gpa);
+        if (blocks.count() != 0) return .mesh_may_tear;
+    }
+    return .taken_out;
+}
 
 /// Whether every query reads no charge, as its analysis's file declares
 /// (`static`), so that the session's topology may leave the capacitors out.

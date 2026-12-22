@@ -40,6 +40,8 @@ pub const Analysis = struct {
     sweep: bool = false,
     /// Whether the topology holds the lane factor's plan (`plan.Features.rows_in_lanes`).
     rows_in_lanes: bool = false,
+    /// What the topology did with the nodes ideal sources fix (`plan.Features.fixed_nodes`).
+    fixed_nodes: plan.FixedNodes = .none,
     /// Whether its lanes take a start the planner chooses (`plan.Features.chooses_start`).
     chooses_start: bool = true,
 };
@@ -99,6 +101,7 @@ pub fn of(circuit: *const Circuit, jacobian_nonzeros: u64, counts: sparse_lu.Cou
             .wide_front_share = wideShare(other),
         } else null,
         .rows_in_lanes = analysis.rows_in_lanes,
+        .fixed_nodes = analysis.fixed_nodes,
         .models = kernels,
         .krylov_iterations = if (trial) |measured| measured.iterations else null,
         .scaled_condition = if (trial) |measured| measured.condition else null,

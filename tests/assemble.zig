@@ -166,7 +166,7 @@ test "the reduced matrix holds the whole one's bits, and a standing source's col
     defer layout.deinit(gpa);
     var system = try technique.unknowns(gpa, &circuit, layout);
     defer system.deinit();
-    try testing.expect(try system.reduce(gpa, &circuit));
+    try testing.expect(try technique.reduce(&system, gpa, &circuit));
     const split = &system.reduced.?.split;
     var ledger: probe.Ledger = try .init(gpa, 1, 1);
     defer ledger.deinit(gpa);

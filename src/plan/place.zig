@@ -36,6 +36,8 @@ const describing = @import("features.zig");
 const registered = @import("registered.zig");
 const planning = @import("plan.zig");
 const cost = @import("cost.zig");
+const factoring = @import("factoring.zig");
+const Choice = factoring.Choice;
 const Machine = machine_file.Machine;
 const Host = machine_file.Host;
 const Card = machine_file.Card;
@@ -111,11 +113,6 @@ pub fn refusal(machine: *const Machine, features: *const Features, contract: Con
 
 // ---- private ----
 
-/// One choice as it is decided: its value, its class and the reason.
-fn Choice(comptime T: type) type {
-    return struct { value: T, class: Class = .exact, reason: Reason };
-}
-
 /// What one of the two decisions returns: the values of `Values`
 /// (`Combination` or `Placement`) and the class and reason of each of its
 /// choices, in `Field` order.
@@ -139,7 +136,7 @@ fn build(plan: *Plan, at: *Field, machine: *const Machine, features: *const Feat
     }
     const what = try combine(at, features, contract, overrides);
     const where = try locate(at, what.values, machine, features, contract, overrides);
-    const priced = pricedUnder(features, where.values.ordering);
+    const priced = factoring.pricedUnder(features, where.values.ordering);
     plan.what = what.values;
     plan.where = where.values;
     inline for (comptime std.enums.values(Field)) |field| {
@@ -237,12 +234,14 @@ fn locate(at: *Field, what: planning.Combination, machine: *const Machine, probl
     located.values.card = null;
     located.values.factor_buy_after = 0;
 
-    // The ordering first: every price after it reads its factor's counts.
+    // The factor's matrix first: every price after it reads its counts.
+    at.* = .unknowns;
+    set(&located, .unknowns, try factoring.unknownsOf(problem, overrides));
     at.* = .ordering;
     const registered_ordering = try registeredOr(planning.Ordering, overrides.ordering, .minimum_degree, .nested_dissection, .nested_dissection, problem, contract);
-    const filling = orderingByCounts(registered_ordering, problem, overrides.factor);
-    set(&located, .ordering, try orderingInLanes(filling, what, problem, contract, overrides));
-    const priced = pricedUnder(problem, located.values.ordering);
+    const filling = factoring.orderingByCounts(registered_ordering, problem, overrides.factor);
+    set(&located, .ordering, try factoring.orderingInLanes(filling, what, problem, contract, overrides));
+    const priced = factoring.pricedUnder(problem, located.values.ordering);
     const features = &priced;
 
     at.* = .threads;
@@ -432,53 +431,6 @@ fn estimate(where: planning.Placement, machine: *const Machine, features: *const
         assert(value >= 0);
     };
     return nanoseconds;
-}
-
-/// The registered choice of ordering, kept only where its counts beat the
-/// incumbent's on the objective that binds: depth when the factor is
-/// pinned to a card (a dependent chain's latency binds there, brief 2.5,
-/// "The rule for H2"), else the pairs a host refactor streams. A pin is
-/// kept whatever its counts; an admitted alternative with no counts loses.
-fn orderingByCounts(choice: Choice(planning.Ordering), features: *const Features, factor_pin: ?exec.Backend) Choice(planning.Ordering) {
-    if (choice.reason != .registered) return choice;
-    assert(choice.value == .nested_dissection);
-    const incumbent: Choice(planning.Ordering) = .{ .value = .minimum_degree, .reason = .features_do_not_admit };
-    const dissected = features.dissected orelse return incumbent;
-    const on_card = if (factor_pin) |pin| pin != .cpu else false;
-    const better = if (on_card) dissected.depth < features.critical_path_depth else dissected.pairs < features.factor_pairs;
-    if (!better) return .{ .value = .minimum_degree, .reason = .incumbent_counts_lower };
-    return choice;
-}
-
-/// The lane factor's order in place of `filling`, the choice made for its
-/// fill: where the symbolic step laid the thin factor out in lanes and the
-/// analysis refactors enough to repay it whatever its rows ask for, a
-/// transient or a warm sweep, on the host, replayed. It never reads the
-/// lane count: a lane of a batch has the order, and so the bits, of its run
-/// alone (DECISIONS SO7). A pin takes any Newton analysis.
-fn orderingInLanes(filling: Choice(planning.Ordering), what: planning.Combination, features: *const Features, contract: Contract, overrides: Overrides) Error!Choice(planning.Ordering) {
-    const pinned = overrides.ordering == .independent_sets;
-    if (!pinned and filling.value != .minimum_degree) return filling;
-    if (overrides.ordering != null and !pinned) return filling;
-    const steps = features.family == .operating_point or features.family == .transient;
-    const repeats = features.family == .transient or what.sweep == .warm;
-    const replayed = (overrides.solve_form orelse .replay) == .replay and (overrides.factor orelse .cpu) == .cpu;
-    const admitted = features.rows_in_lanes and (repeats or pinned and steps) and replayed and what.linear == .sparse_lu;
-    // A session's pin says nothing to its analyses that never step a real factor.
-    if (pinned and !steps) return .{ .value = .minimum_degree, .reason = .not_applicable };
-    if (pinned and !admitted) return error.PinNotApplicable;
-    if (!admitted) return filling;
-    if (!contract.allows(.rounding)) return if (pinned) error.PinForbidden else .{ .value = filling.value, .class = filling.class, .reason = .contract_forbids };
-    return .{ .value = .independent_sets, .class = .rounding, .reason = if (pinned) .pinned else .rows_alike };
-}
-
-/// The problem as the prices of a plan under `ordering` read it: the
-/// dissected factor's counts under nested dissection when they are known.
-fn pricedUnder(features: *const Features, ordering: planning.Ordering) Features {
-    return switch (ordering) {
-        .minimum_degree, .independent_sets => features.*,
-        .nested_dissection => if (features.dissected) |factor| features.withFactor(factor) else features.*,
-    };
 }
 
 /// Writes one choice into the half of the plan it belongs to: its value,

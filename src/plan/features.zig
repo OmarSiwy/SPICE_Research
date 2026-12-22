@@ -12,6 +12,7 @@
 //! - `pub const Hints = struct`: what the caller knows about the circuit's behaviour.
 //! - `pub const ModelCount = struct`: one device batch.
 //! - `pub const Factor = struct`: what one ordering gives the factor.
+//! - `pub const FixedNodes = enum`: what became of the nodes that ideal sources fix.
 //! - `pub const Features = struct`: the planner's whole view of a problem.
 //!     - `pub fn withFactor(features: Features, factor: Factor) Features
 //!     - `pub fn passes(features: Features) u64`
@@ -82,6 +83,22 @@ pub const Factor = struct {
     wide_front_share: f64,
 };
 
+/// What the symbolic step did with the nodes that ideal sources fix.
+pub const FixedNodes = enum(u8) {
+    /// They are out of the factored matrix.
+    taken_out,
+    /// No source alone ties a node to ground, or the caller pinned the whole matrix.
+    none,
+    /// An analysis of the session reads the whole matrix.
+    read_whole,
+    /// A supply mesh may be torn out of it.
+    mesh_may_tear,
+    /// The contract allows no rounding class.
+    contract_forbids,
+    /// The pinned solver, or a card, takes the whole matrix.
+    other_solver,
+};
+
 /// Everything the planner knows about one query. Plain data; every count is
 /// per lane unless its doc says otherwise. A value the caller does not know
 /// stays `null`, and the planner then refuses the choices that need it.
@@ -141,6 +158,9 @@ pub const Features = struct {
     /// Whether the symbolic step laid the thin factor's rows out in lanes
     /// (a pin, or counts that repay it, `run.admission.lanesPay`).
     rows_in_lanes: bool = false,
+    /// Whether the symbolic step took the nodes that ideal sources fix out
+    /// of the matrix, or why not (`run.admission.fixedNodes`).
+    fixed_nodes: FixedNodes = .none,
 
     /// One entry per device batch, in any order.
     models: []const ModelCount = &.{},
