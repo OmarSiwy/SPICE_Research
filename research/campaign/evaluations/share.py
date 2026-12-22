@@ -14,6 +14,7 @@ import testbed  # noqa: E402
 arguments = [a for a in sys.argv[1:] if a != "-v"]
 names, ideas = arguments[0].split(","), tuple(i for i in arguments[1].split(",") if i)
 swept, _, values = (arguments[2] if len(arguments) > 2 else "scale=1").partition("=")
+own = testbed.own_steps(testbed.headers()[i] for i in ideas)
 fixed = dict(a.split("=", 1) for a in arguments[3:])
 
 
@@ -33,7 +34,7 @@ with ThreadPoolExecutor(int(os.environ.get("JOBS", 2))) as pool:
             if "refused" in r:
                 print(f"    {c} refused: {r['refused']}")
                 continue
-            a = testbed.accuracy(base[c], r)
+            a = testbed.accuracy(base[c], r, own)
             save = lambda t: base[c]["counts"][t] / max(1, r["counts"][t])
             judged[c] = a["share"], save("evaluations"), save("iterations")
             if "-v" in sys.argv:
