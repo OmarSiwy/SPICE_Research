@@ -3,7 +3,7 @@
 // long memory of ngspice's LTRA (which evaluates Bessel functions or erfc in the same place, so its loop costs more).
 // Every accepted point sums over all segments before it, on steps of unlike length, as a transient makes them.
 //   scalar      the loop as SPICE writes it
-//   history     the same sum in eight lanes along the history (rounding differs)
+//   history     weights once a step, then each line's sum in eight lanes along the history (rounding differs)
 //   lines       eight lines of one circuit at once: the times are shared, so are the weights; each line's sum in order (exact)
 //   exponents   1 / sqrt(t) as a sum of exponentials, each moved on by one multiplication a step: no history at all
 // Known answer: a ramp v = t gives 2 sqrt(t) times the constant; a ramp that stops gives 2 (sqrt(t) - sqrt(t - t0)).
@@ -24,7 +24,7 @@ const int L = 8;
 
 // Weights of 1 / sqrt(t) = 2 / sqrt(pi) * integral of exp(-t e^{2 u}) e^u du: the trapezoid in u, exact to rounding for its step.
 static void exponents(double shortest, double longest, Vec& rate, Vec& weight) {
-    const double step = .55, from = std::log(1e-4 / std::sqrt(longest)), to = std::log(4 / std::sqrt(shortest));
+    const double step = .35, from = std::log(1e-3 / std::sqrt(longest)), to = std::log(5 / std::sqrt(shortest));
     // Below `from` the exponentials are one over the run: one constant term holds them.
     for (double u = from; u <= to; u += step) { rate.push_back(std::exp(2 * u)); weight.push_back(2 / std::sqrt(M_PI) * step * std::exp(u)); }
     weight[0] += 2 / std::sqrt(M_PI) * (std::exp(from) - .5 * step * std::exp(from));
@@ -55,12 +55,21 @@ int main(int argc, char** argv) {
         }
         double t1 = now();
         best[0] = std::min(best[0], t1 - t0);
-        for (int l = 0; l < L; l++) for (int m = 1; m <= n; m++) {
-            double sum = 0;
-            const double *s = slope[l].data(), *at = t.data(), end = t[m];
-            #pragma omp simd reduction(+ : sum) simdlen(8)
-            for (int k = 0; k < m; k++) sum += s[k] * (std::sqrt(end - at[k]) - std::sqrt(end - at[k + 1]));
-            history[l][m] = 2 * sum;
+        Vec root(n + 1), w(n);
+        for (int m = 1; m <= n; m++) {
+            const double *at = t.data(), end = t[m];
+            double *r = root.data(), *weight = w.data();
+            #pragma omp simd simdlen(8)
+            for (int k = 0; k <= m; k++) r[k] = std::sqrt(end - at[k]);
+            #pragma omp simd simdlen(8)
+            for (int k = 0; k < m; k++) weight[k] = r[k] - r[k + 1];
+            for (int l = 0; l < L; l++) {
+                double sum = 0;
+                const double* s = slope[l].data();
+                #pragma omp simd reduction(+ : sum) simdlen(8)
+                for (int k = 0; k < m; k++) sum += s[k] * weight[k];
+                history[l][m] = 2 * sum;
+            }
         }
         double t2 = now();
         best[1] = std::min(best[1], t2 - t1);
