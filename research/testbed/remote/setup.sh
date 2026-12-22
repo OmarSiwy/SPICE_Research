@@ -11,7 +11,8 @@ case $1 in
 machine)
   sudo mkdir -p $work && sudo chown -R "$USER" /home/claude
   mkdir -p $work/build $work/testbed-data $work/r4/bigdesigns
-  python3 -m pip install --quiet --break-system-packages ziglang==0.17.1 numpy==2.5.3 scipy==1.18.1
+  # System-wide: `python3 -I`, which reads the layouts, does not see packages installed for one user.
+  sudo python3 -m pip install --quiet --break-system-packages ziglang==0.17.1 numpy==2.5.3 scipy==1.18.1
   printf '#!/bin/bash\nexec "$@"\n' > $work/build/count.sh
   printf '#!/bin/bash\necho "no timing on a runner: its processor is shared and unknown" >&2; exit 5\n' > $work/build/timed.sh
   chmod +x $work/build/*.sh ;;
