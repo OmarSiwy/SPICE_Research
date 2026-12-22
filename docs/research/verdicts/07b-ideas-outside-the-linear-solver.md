@@ -93,7 +93,9 @@ These came from sources only the `linear` writer read (ESpice notes 04, 07, 09 a
 - **What would improve or reopen it.** A cross-coupled LC with BSIM4. Kill at 10% amplitude error after 10 cycles.
 - **Evidence.** [r4 crossfield2 §3](../sources/r4/crossfield2/REPORT.md#3-koopman-operators-and-dynamic-mode-decomposition)
 
-### Y3c Slow-axis predictor for the envelope: OPEN
+### Y3c Slow-axis predictor for the envelope: DISCARDED
+
+**2026-12-22, campaign.** A switching converter's start-up (switch, inductor, two capacitors, 65 samples a period) in 100 and in 40 slow steps, at two tolerances. Newton iterations a slow step without a predictor 2.35, 3.17, 2.72 and 3.52; with a straight line 2.59, 3.58, 2.92 and 4.00; with one decaying mode 2.23, 3.38, 2.47 and 3.62. The straight line is worse everywhere: the switching edges do not move along the envelope. [report](../../../research/campaign/iterations/REPORT.md).
 
 - **What it is.** Extrapolate the envelope along its slow axis.
 - **Reasoning.** Moves no grid, one line to add once S4 exists.

@@ -89,7 +89,9 @@
 - **What would improve or reopen it.** Count GMRES steps with and without a bordered preconditioner (one more solve, stored). Kill under 1.3x.
 - **Evidence.** "the border is not preconditioned". Best number: no number. [DECISIONS P4](../../DECISIONS.md#steady-periodic-steady-state-pac-and-pnoise-digital-primitives-plan-phase-5). Code: `src/periodic/balance.zig`.
 
-### D-P6c Complex GMRES for periodic small signal: OPEN
+### D-P6c Complex GMRES for periodic small signal: TAKEN
+
+**2026-12-22, campaign.** The periodic small-signal systems of a mixer, an LC oscillator and rings of three and nine, at 8 and 32 harmonics and ten offsets, same preconditioner and tolerance: 1,877 iterations on the real system of twice the size, 1,186 on the complex one. The mixer and the LC oscillator need one to four iterations each way and gain nothing; the rings, which switch hard, gain 1.54 to 1.77x. A product and a preconditioner cost the same either way; an orthogonalisation step costs twice as much, over fewer vectors. On a card an iteration is a dependent round, so the gain is the same 1.58x. Smooth transistors in a toy harness, not the core's own circuits. [report](../../../research/campaign/iterations/REPORT.md).
 
 - **What it is.** A complex body in place of the real equivalent.
 - **Reasoning.** Complex systems are solved as real ones of twice the size with the same GMRES. A complex body would take up to half the iterations (argued). Refused to avoid a second body.
@@ -181,7 +183,9 @@
 - **What would improve or reopen it.** Fill it from `sens` (one per parameter) and solve in lanes. Bits must equal the one-at-a-time solve. Part of PLAN step 4's shared driver.
 - **Evidence.** `sharedRightHandSides` is filled by no analysis, so the measured 7 to 15x is never used. Best number: 7 to 15x (core, kernel). [request 36](../../REQUESTS.md), [DECISIONS K16](../../DECISIONS.md#depth-ordering-supernodes-solve-forms-the-factor-cache-plan-phase-4a). Code: missing; `src/analysis/sens.zig`.
 
-### RQ-39 Choose the periodic solver from the circuit: OPEN
+### RQ-39 Choose the periodic solver from the circuit: DISCARDED
+
+**2026-12-22, campaign.** A filter, a chain of amplifiers and a switch into an LC filter, each driven by a sine and by pulses with 1% edges; fewest device evaluations for 0.1% of the output's swing. Under a sine harmonic balance wins all three (162 against 1,602 evaluations, 1,560 against 2,830, 1,096 against 13,052); under pulses it does not reach 0.1% with 128 harmonics and shooting wins all three. The share of unknowns behind devices is 3, 91 and 7% and says nothing about it. **What does is the drive:** a source with corners asks for shooting. That is known before the run, and right on these six, from which it was read. [report](../../../research/campaign/iterations/REPORT.md).
 
 - **What it is.** Harmonic balance where few unknowns are nonlinear.
 - **Reasoning.** Harmonic balance wins on nearly linear circuits and shooting on switching ones, and the planner cannot tell them apart, so it always shoots.

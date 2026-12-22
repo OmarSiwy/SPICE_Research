@@ -173,9 +173,9 @@
  "cA11-MLN": {
   "verdict": "TAKEN",
   "status": "hook",
-  "best": "1.76x fewer global systems with ce-early and ce-publish over 20 small cases, 1.42x on logic_10k; no worse on the 22 cases run, 0.585 of the added-error limit at worst (counted)",
-  "reopen": "Not yet run on ring_10k, sram_10k, sampler_1k, mesh_600 and a layout: before it goes into the core. The relaxation ([r5w-order](verdicts/04b-parallel-in-time.md#r5w-order-wave-order-in-time-taken)) uses the same block solves without the global system; this stays where a global solve does",
-  "text": "Alone it lost its kill line: 1.196x fewer systems on the busy set where 1.2 was asked, and at operating points 2 to 22 outer iterations against the wave start's 2 everywhere. The repair keeps the block solves to the first iteration of a step (`first=1`) and adds early acceptance and the published last iterate: **1.76x fewer systems on the small cases and 2.83 to 2.00 iterations a step on logic_1k and logic_10k (1.43x)**, against 1.40x and 1.20x without the block solves; device evaluations 0.61 to 0.64x of ngspice's; no worse on each of the 22 cases run. **What that rests on:** the added error, the distance from the converged solution on the same grid, may be ngspice's own or 1% of ngspice's total error, whichever is more. The 20 small cases (quiet, busy, gain, truncation and attack sets) and logic_1k and logic_10k stay inside it: `opamp_open` comes nearest at 0.585 of the limit, then `chain_analog` 0.19 and `mesh_stiff` 0.035; the two logic circuits are at 0.001 or less. **Taken, not yet run on ring_10k, sram_10k, sampler_1k, mesh_600 and an extracted layout:** those runs come before anyone builds it into the core. On a card the block solves are one batch of small systems and one evaluation more a step, so it must save over one global solve a step there: at 2.00 against 2.83 it does where a factor and solve take longer than an evaluation (24 us)."
+  "best": "1.76x fewer global systems with ce-early and ce-publish over 20 small cases, 1.42x on logic_10k, 1.71x on sram_10k, 1.25x on ring_10k; no worse on the 24 cases run (counted)",
+  "reopen": "Not yet run on sampler_1k, mesh_600 and a layout: before it goes into the core. The relaxation ([r5w-order](verdicts/04b-parallel-in-time.md#r5w-order-wave-order-in-time-taken)) uses the same block solves without the global system; this stays where a global solve does",
+  "text": "Alone it lost its kill line: 1.196x fewer systems on the busy set where 1.2 was asked, and at operating points 2 to 22 outer iterations against the wave start's 2 everywhere. The repair keeps the block solves to the first iteration of a step (`first=1`) and adds early acceptance and the published last iterate: **1.76x fewer systems on the small cases and 2.83 to 2.00 iterations a step on logic_1k and logic_10k (1.43x)**, against 1.40x and 1.20x without the block solves; device evaluations 0.61 to 0.64x of ngspice's; no worse on each of the 24 cases run. **What that rests on:** the added error, the distance from the converged solution on the same grid, may be ngspice's own or 1% of ngspice's total error, whichever is more. The 20 small cases (quiet, busy, gain, truncation and attack sets) and logic_1k and logic_10k stay inside it: `opamp_open` comes nearest at 0.585 of the limit, then `chain_analog` 0.19 and `mesh_stiff` 0.035; the two logic circuits are at 0.001 or less. Added since: ring_10k (1.25x, 0.000 of the limit) and sram_10k (1.71x, 0.010). **Taken, not yet run on sampler_1k, mesh_600 and an extracted layout:** those runs come before anyone builds it into the core. On a card the block solves are one batch of small systems and one evaluation more a step, so it must save over one global solve a step there: at 2.00 against 2.83 it does where a factor and solve take longer than an evaluation (24 us)."
  },
  "r5w-order": {
   "verdict": "TAKEN",
@@ -284,5 +284,30 @@
   "cpu": "closed, measured: following ngspice would save 0 iterations on 26 runs",
   "card": "closed, counted: the same rounds",
   "text": "The core refuses an iterate in which any device was limited; ngspice refuses only a limited junction. Run the core's way on ngspice's loop, six transients of 1,000 transistors, six of 100, twelve operating points and two sweeps take the same iterations and give the same bits. So the stricter rule is free and following ngspice saves nothing. The core's 3 in 355 and 5 in 1,185 must come from another difference."
+ },
+ "Y3c": {
+  "verdict": "DISCARDED",
+  "status": "closed: measured",
+  "best": "1.10x fewer Newton iterations a slow step at best, 0.94x at worst, where 1.15x was asked (counted)",
+  "reopen": "A smooth tuned envelope, where the toy had 1.5x; not a converter's",
+  "cpu": "closed, measured: 0.94 to 1.10x on a converter's envelope",
+  "card": "closed, counted: the same iterations are the rounds; a guess costs nothing on either",
+  "text": "A switching converter's start-up (switch, inductor, two capacitors, 65 samples a period) in 100 and in 40 slow steps, at two tolerances. Newton iterations a slow step without a predictor 2.35, 3.17, 2.72 and 3.52; with a straight line 2.59, 3.58, 2.92 and 4.00; with one decaying mode 2.23, 3.38, 2.47 and 3.62. The straight line is worse everywhere: the switching edges do not move along the envelope."
+ },
+ "D-P6c": {
+  "verdict": "TAKEN",
+  "status": "hook",
+  "best": "1.58x fewer GMRES iterations over four circuits at ten offsets, 1.5 to 1.8x on rings, 1.0x where one iteration is enough (counted)",
+  "reopen": "Build it when periodic noise over many frequencies is wanted; the element-generic factor shows how one body serves both",
+  "text": "The periodic small-signal systems of a mixer, an LC oscillator and rings of three and nine, at 8 and 32 harmonics and ten offsets, same preconditioner and tolerance: 1,877 iterations on the real system of twice the size, 1,186 on the complex one. The mixer and the LC oscillator need one to four iterations each way and gain nothing; the rings, which switch hard, gain 1.54 to 1.77x. A product and a preconditioner cost the same either way; an orthogonalisation step costs twice as much, over fewer vectors. On a card an iteration is a dependent round, so the gain is the same 1.58x. Smooth transistors in a toy harness, not the core's own circuits."
+ },
+ "RQ-39": {
+  "verdict": "DISCARDED",
+  "status": "closed: measured",
+  "best": "the share of unknowns behind devices names the wrong solver on 3 of 6 circuits (counted)",
+  "reopen": "In another form: shooting where a source has corners, harmonic balance where every source is smooth. Right on the same six; it needs others",
+  "cpu": "closed, measured: 3 of 6 wrong",
+  "card": "closed, counted: in rounds too the drive decides, 3 to 426 for balance against 282 to 6,523 for shooting under a sine, and no balance at all under pulses",
+  "text": "A filter, a chain of amplifiers and a switch into an LC filter, each driven by a sine and by pulses with 1% edges; fewest device evaluations for 0.1% of the output's swing. Under a sine harmonic balance wins all three (162 against 1,602 evaluations, 1,560 against 2,830, 1,096 against 13,052); under pulses it does not reach 0.1% with 128 harmonics and shooting wins all three. The share of unknowns behind devices is 3, 91 and 7% and says nothing about it. **What does is the drive:** a source with corners asks for shooting. That is known before the run, and right on these six, from which it was read."
  }
 }
