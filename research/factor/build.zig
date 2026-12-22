@@ -4,7 +4,7 @@
 //! suites' test root (probe out).
 //!
 //! Contents:
-//! - `pub fn build(b: *std.Build) void`: step `install` (zig-out/bin/factor-driver).
+//! - `pub fn build(b: *std.Build) void`: step `install` (zig-out/bin/factor-driver), and `solver-tests` and `suite-tests` for the edit loop.
 
 const std = @import("std");
 
@@ -35,6 +35,8 @@ pub fn build(b: *std.Build) void {
     const filters = b.option([]const []const u8, "test-filter", "Run only the tests whose names contain this text") orelse &.{};
     const solver_tests = b.addTest(.{ .name = "solver-tests", .root_module = testRoot(dependency, "solver"), .filters = filters });
     b.step("solver-tests", "Run the solver module's tests").dependOn(&b.addRunArtifact(solver_tests).step);
+    const suite_tests = b.addTest(.{ .name = "suite-tests", .root_module = suites, .filters = filters });
+    b.step("suite-tests", "Run the merge tier's suites that take the probe out").dependOn(&b.addRunArtifact(suite_tests).step);
 }
 
 // ---- private ----
