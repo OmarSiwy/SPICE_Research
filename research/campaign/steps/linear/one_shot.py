@@ -9,12 +9,26 @@ R is read off a contour (Weideman and Trefethen, Math. Comp. 76, 2007: the hyper
 source, the same s_k for every time lag within a decade or so. Nothing waits for anything: no step, no chain.
 Checked against ngspice's fine run (1 ps, a tenth of the tolerances) and against a trapezoid of 0.05 ps on the small case.
 
-Prints, for each count of points a contour: the worst error at ngspice's own time points, and what was solved.
+A contour is fitted to lags of one decade; a band of lags takes as many points as its share of the tolerance asks.
+
+    ... <tolerance in volts> ...          prints the worst error at ngspice's own time points, and what was solved
+    ... time                              (under timed.sh) one core: a complex factor, solve and the combination, against a
+                                          trapezoid that factors once a step length and solves once a step
+
+Kill line, set after the first check of its accuracy and before any time was taken: dead if it is under 2x faster than that
+trapezoid on 16 cores (each part measured on one core, independent parts dealt to 16) on both line_2k and grid_2k, at an
+error no worse than ngspice's.
 """
 import sys
 import numpy as np
 import scipy.sparse as sp
 import scipy.sparse.linalg as spl
+
+# Points: the worst error of a unit ramp through any single pole, over a decade of lags ending at 1; angle, step, scale.
+# Fitted by Nelder-Mead over 240 poles and 25 lags.
+FITTED = {4: (1.02e-3, .91619, .34315, 15.69415), 5: (4.23e-4, 1.00029, .27501, 20.30118), 6: (1.91e-4, 1.07499, .22435, 26.2597),
+          7: (7.7e-5, .74981, .35761, 9.63814), 8: (2.13e-5, .79001, .31363, 11.42346), 10: (2.18e-6, .82547, .25504, 13.16511),
+          12: (1.64e-7, .92573, .19915, 20.9639)}
 
 
 def read(path):
@@ -88,45 +102,91 @@ def main():
     theirs = ngspice[1:, [n for n in free]]
     print(f"{sys.argv[1].split('/')[-1]}: {size} unknowns, {len(moving)} moving sources, {len(corners)} slope changes, {len(times)} points; ngspice's own worst error {np.abs(theirs - want).max():.2e} V")
 
-    lu0 = spl.splu(G)
-    print("  points a decade |  complex factors | complex solves | in a row | worst error against the fine run")
-    for points in (6, 8, 10, 12, 16):
-        # Lags from `end` down to 0.1 ps in bands of a factor `ratio`; one hyperbola a band. A lag under 0.1 ps has moved nothing.
-        ratio, low = 10.0, 1e-13
-        bands, top = [], end * 1.0000001
-        while top > low:
-            bands.append((max(top / ratio, 0), top))
-            top /= ratio
-        x = np.tile(x_dc, (len(times), 1))
-        factors = solves = 0
-        for low_lag, high_lag in bands:
-            alpha = 1.1721 * .75                               # a flatter hyperbola stays accurate over a decade of lags
-            step = 1.0818 / points * 1.6
-            mu = 4.4921 * points / high_lag * .42
-            u = (np.arange(points) + .5) * step
-            z = mu * (1 + np.sin(1j * u - alpha))
-            dz = 1j * mu * np.cos(1j * u - alpha)
+    def contour(points, top):
+        angle, step, scale = FITTED[points][1:]
+        u = (np.arange(points) + .5) * step
+        z = scale / top * (1 + np.sin(1j * u - angle))
+        return z, step / np.pi * 1j * scale / top * np.cos(1j * u - angle)
+
+    def solve(tolerance, clock=None):
+        """The answer at `times`; `clock` collects the seconds of each kind of work."""
+        import time
+        steepest, top, answer = max(abs(d) for _, d, _ in corners), end * 1.0000001, np.tile(x_dc, (len(times), 1))
+        done = {"factors": 0, "solves": 0, "factor": 0.0, "solve": 0.0, "combine": 0.0}
+        while top > 1e-13:
+            points = next((n for n in sorted(FITTED) if FITTED[n][0] * steepest * top <= tolerance), max(FITTED))
             need = {}
             for t, d, k in corners:
                 lag = times - t
-                rows = np.nonzero((lag > low_lag) & (lag <= high_lag))[0]
+                rows = np.nonzero((lag > top / 10) & (lag <= top))[0]
                 if len(rows):
                     need.setdefault(k, []).append((rows, lag[rows], d))
+            top /= 10
             if not need:
                 continue
-            for zk, dzk in zip(z, dz):
-                lu = spl.splu((G + zk * C).tocsc())
-                factors += 1
-                right = -(Gs[:, list(need)] + zk * Cs[:, list(need)]).astype(complex)
-                solved = lu.solve(right) / zk ** 2
-                solves += right.shape[1]
+            poles, weights = contour(points, top * 10)
+            columns, basis = [], []
+            for zk, wk in zip(poles, weights):
+                t0 = time.perf_counter()
+                lu = spl.splu((G + zk * C).tocsc(), permc_spec="MMD_AT_PLUS_A", options={"SymmetricMode": True}, diag_pivot_thresh=0.0)
+                t1 = time.perf_counter()
+                solved = lu.solve(-(Gs[:, list(need)] + zk * Cs[:, list(need)]).astype(complex))
+                t2 = time.perf_counter()
+                done["factors"] += 1
+                done["solves"] += solved.shape[1]
+                done["factor"] += t1 - t0
+                done["solve"] += t2 - t1
                 for column, parts in enumerate(need.values()):
                     weight = np.zeros(len(times), complex)
                     for rows, lag, d in parts:
                         weight[rows] += d * np.exp(zk * lag)
-                    x += (step / np.pi * np.imag(np.outer(weight * dzk, solved[:, column])))
-        # Lags under the last band still move with their source where a capacitor or a resistor ties them to it: nothing here.
-        print(f"  {points:15d} | {factors:16d} | {solves:14d} | {1:8d} | {np.abs(x - want).max():.2e}")
+                    columns.append(weight * wk / zk ** 2)
+                    basis.append(solved[:, column])
+            t0 = time.perf_counter()
+            W, X = np.array(columns), np.array(basis)
+            answer += W.imag.T @ X.real + W.real.T @ X.imag
+            done["combine"] += time.perf_counter() - t0
+        return answer, done
+
+    if sys.argv[4:] == ["time"]:
+        return clock(G, C, times, theirs, want, solve, corners)
+    print("  tolerance | complex factors | complex solves | in a row | worst error against the fine run")
+    for tolerance in [float(v) for v in sys.argv[4:]] or (1e-2, 1e-3, 1e-4, 1e-5, 1e-6):
+        answer, done = solve(tolerance)
+        print(f"  {tolerance:9.0e} | {done['factors']:15d} | {done['solves']:14d} | {1:8d} | {np.abs(answer - want).max():.2e}")
+
+
+def clock(G, C, times, theirs, want, solve, corners):
+    import time
+    steps = np.diff(np.concatenate([[0], times]))
+    lengths = len({float(f"{h:.6g}") for h in steps})
+    options = dict(permc_spec="MMD_AT_PLUS_A", options={"SymmetricMode": True}, diag_pivot_thresh=0.0)
+    factor, one = [], []
+    b = np.ones(G.shape[0])
+    for _ in range(9):
+        t0 = time.perf_counter()
+        lu = spl.splu((G + 2e11 * C).tocsc(), **options)
+        t1 = time.perf_counter()
+        for _ in range(50):
+            lu.solve(b)
+        factor.append(t1 - t0)
+        one.append((time.perf_counter() - t1) / 50)
+    f, s = np.median(factor), np.median(one)
+    own = np.abs(theirs - want).max()
+    march = lengths * f + len(times) * s
+    march16 = np.ceil(lengths / 16) * f + len(times) * s        # its factors dealt out too; its solves are a chain
+    print(f"  trapezoid: {lengths} step lengths, factor {f * 1e6:.0f} us, solve {s * 1e6:.1f} us: {march * 1e3:.1f} ms on one core, {march16 * 1e3:.1f} on 16")
+    for tolerance in (1e-2, 3e-3, 1e-3, 3e-4, 1e-4, 1e-5, 1e-6, 1e-7):
+        runs = [solve(tolerance) for _ in range(3)]
+        error = np.abs(runs[0][0] - want).max()
+        if error > own:
+            continue
+        done = {k: np.median([r[1][k] for r in runs]) for k in runs[0][1]}
+        total = done["factor"] + done["solve"] + done["combine"]
+        on16 = np.ceil(done["factors"] / 16) * (done["factor"] + done["solve"]) / done["factors"] + done["combine"] / 16
+        print(f"  one shot: error {error:.1e} (ngspice {own:.1e}), {done['factors']:.0f} factors {done['factor'] * 1e3:.1f} ms, {done['solves']:.0f} solves {done['solve'] * 1e3:.1f}, combination {done['combine'] * 1e3:.1f}: "
+              f"{total * 1e3:.1f} ms on one core ({march / total:.2f}x), {on16 * 1e3:.2f} on 16 ({march16 / on16:.2f}x)")
+        break
 
 
 main()
