@@ -170,16 +170,17 @@ pub fn run(
 
 /// The result of one two-port sweep: the frequency and `column_names`,
 /// complex, one point per frequency. Copies `points` into `arena`.
-/// Asserts whole points.
+/// Asserts
+/// every point, or none for a row that did not run.
 pub fn publish(arena: Allocator, circuit: *const Circuit, params: Params, points: []const f64, names: []const []const u8) Allocator.Error!core.Result {
     _ = circuit;
     _ = names;
     const stride = 2 * (1 + column_names.len);
-    assert(points.len == stride * params.sweep.count());
+    assert(points.len == 0 or points.len == stride * params.sweep.count());
     const varnames = try arena.alloc([]const u8, 1 + column_names.len);
     varnames[0] = "frequency";
     @memcpy(varnames[1..], &column_names);
-    return .{ .plotname = "SP Analysis", .varnames = varnames, .is_complex = true, .npoints = params.sweep.count(), .data = try arena.dupe(f64, points) };
+    return .{ .plotname = "SP Analysis", .varnames = varnames, .is_complex = true, .npoints = points.len / stride, .data = try arena.dupe(f64, points) };
 }
 
 // ---- private ----

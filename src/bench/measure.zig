@@ -199,7 +199,7 @@ fn runOnce(gpa: Allocator, io: std.Io, pool: *exec.Pool, asked: run.Session) run
         .counts = .{},
         .nanoseconds = @splat(0),
         .wall_nanoseconds = @intCast(wall),
-        .plan = report.plans[0],
+        .plan = report.plans[0].?,
         .outcome = .{ .queries = query_count, .failed = 0, .iterations_max = 0 },
     };
     for (0..row_count) |query| for (std.enums.values(probe.Region)) |region| {

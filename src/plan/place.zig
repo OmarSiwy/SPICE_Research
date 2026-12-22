@@ -182,7 +182,7 @@ fn combine(at: *Field, features: *const Features, contract: Contract, overrides:
         try registeredOr(planning.Integrator, overrides.integrator, .trapezoid_gear2, .step_machine, .step_machine, features, contract));
 
     at.* = .initialiser;
-    set(&combined, .initialiser, if (family != .operating_point)
+    set(&combined, .initialiser, if (family != .operating_point or !features.chooses_start)
         try unused(planning.Initialiser, overrides.initialiser)
     else if (overrides.initialiser == .none)
         return error.PinNotApplicable

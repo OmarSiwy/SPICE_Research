@@ -168,7 +168,8 @@ fn harmonics(result: core.Result, samples: usize, unknown: usize) [4]f64 {
 }
 
 test "shooting reaches the collection's driven orbit, point by point" {
-    // Oracle: s06_pss.py's shooting run (trapezoid, 100 steps, Newton to 1e-13, the
+    // Oracle: s06_pss.py's shooting run (100 steps, the first TR-BDF2 as the fixture's
+    // generator writes it, the rest the script's trapezoid, Newton to 1e-13, the
     // monodromy by central differences), its converged orbit through the fixture. The
     // core shoots on every unknown from the operating point at t = 0 with the step
     // sensitivities; the orbit is the same discrete one, so the two agree to Newton's
@@ -193,12 +194,13 @@ test "shooting reaches the collection's driven orbit, point by point" {
     try testing.expect(report.iterations[0] <= 6);
 }
 
-test "shooting's orbit is the long transient's settled period on the same grid" {
-    // Oracle: the core's own transient on the shooting grid (the trapezoid, 100 fixed
-    // steps a period) run for 20 periods from the operating point, which converges to
-    // the same discrete orbit at the multiplier's 0.045 a period (A08 section 2): its
-    // last period equals the orbit to Newton's tolerance. The transient marches; the
-    // shooting solves for the fixed point: two routes to one orbit.
+test "shooting's orbit is the long transient's settled period, their distance falling as h^2" {
+    // Oracle: the core's own transient on the shooting grid (the trapezoid at fixed
+    // steps) run for 20 periods from the operating point, which settles at the
+    // multiplier's 0.045 a period (A08 section 2) to far below the methods' error. The
+    // transient marches on the trapezoid alone, the shooting opens each period with
+    // TR-BDF2: both are of second order, so their last periods differ by O(h^2), a
+    // quarter at twice the steps (within 10%), and by under 1e-4 of the swing at 100.
     const gpa = testing.allocator;
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
@@ -207,26 +209,92 @@ test "shooting's orbit is the long transient's settled period on the same grid" 
     var circuit = try driven(gpa);
     defer circuit.deinit();
     const period = 1.0 / fixture.driven.hertz;
-    const steps = fixture.driven.steps;
-    const report = try runSteady(gpa, arena.allocator(), &pool, &circuit, &.{.{ .period = period, .steps = steps }}, .shooting, tight);
-    const orbit = report.results[0];
-    const periods: u32 = 20;
-    const queries = [_]core.Query{.{ .analysis = run.tagOf("tran"), .params = 0 }};
-    var ledger: probe.Ledger = try .init(gpa, 1, 2);
-    defer ledger.deinit(gpa);
-    const marched = try run.run(gpa, arena.allocator(), testing.io, &pool, &ledger, .{
-        .circuit = &circuit,
-        .queries = &queries,
-        .parameters = .{ .op = &.{.{}}, .tran = &.{.{ .end = @as(f64, @floatFromInt(periods)) * period, .print_step = period / @as(f64, @floatFromInt(steps)), .grid = .fixed }} },
-        .accuracy = tight,
-        .machine = &machine,
-    });
-    const settled = marched.results[0];
-    try testing.expectEqual(periods * steps + 1, settled.npoints);
-    for (0..steps + 1) |point| for (0..circuit.unknown_count) |unknown| {
-        const want = sample(settled, (periods - 1) * steps + point, unknown);
-        try testing.expectApproxEqAbs(want, sample(orbit, point, unknown), 1e-9 * @abs(want) + 1e-12);
-    };
+    var distances: [2]f64 = undefined;
+    for ([_]u32{ 100, 200 }, &distances) |steps, *distance| {
+        const report = try runSteady(gpa, arena.allocator(), &pool, &circuit, &.{.{ .period = period, .steps = steps }}, .shooting, tight);
+        try testing.expectEqual(.complete, report.statuses[0]);
+        const orbit = report.results[0];
+        const periods: u32 = 20;
+        const queries = [_]core.Query{.{ .analysis = run.tagOf("tran"), .params = 0 }};
+        var ledger: probe.Ledger = try .init(gpa, 1, 2);
+        defer ledger.deinit(gpa);
+        const marched = try run.run(gpa, arena.allocator(), testing.io, &pool, &ledger, .{
+            .circuit = &circuit,
+            .queries = &queries,
+            .parameters = .{ .op = &.{.{}}, .tran = &.{.{ .end = @as(f64, @floatFromInt(periods)) * period, .print_step = period / @as(f64, @floatFromInt(steps)), .grid = .fixed }} },
+            .accuracy = tight,
+            .machine = &machine,
+        });
+        const settled = marched.results[0];
+        try testing.expectEqual(periods * steps + 1, settled.npoints);
+        distance.* = 0;
+        const out = collection_unknowns[2];
+        for (0..steps + 1) |point| {
+            distance.* = @max(distance.*, @abs(sample(settled, (periods - 1) * steps + point, out) - sample(orbit, point, out)));
+        }
+    }
+    try testing.expect(distances[0] < 1e-4 * 2 * fixture.driven.vo[1]);
+    try testing.expectApproxEqRel(@as(f64, 4), distances[0] / distances[1], 0.1);
+}
+
+test "shooting converges at any step count with a capacitor across its source and modes far faster than the step" {
+    // Oracle: the phasors of a linear circuit, worked by hand. V sin(wt) drives node a; C1
+    // across it, R1 to node b with C2 to ground, then R2 to node c with C3, whose time
+    // constant is 1e-13 s against steps of 1e-8 s. With b's admittance
+    // Yb = jwC2 + 1 / (R2 + 1/(jwC3)): b = V / (1 + R1 Yb), c = b / (1 + jwR2C3) and the
+    // source's current -(jwC1 V + (V - b) / R1). The trapezoid multiplies that current and
+    // node c by -1 a step: at an even count its M - I is singular (the bug this pins).
+    // Shooting on a linear circuit takes one update; the method's error is second order:
+    // under twice (wh)^2 / 12 of the swing, and a quarter at twice the steps.
+    const gpa = testing.allocator;
+    const Complex = std.math.Complex(f64);
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    var pool: exec.Pool = try .init(gpa, testing.io, 1);
+    defer pool.deinit(gpa);
+    const period: f64 = 1e-6;
+    const w = 2 * std.math.pi / period;
+    const r1 = 1e3;
+    const r2 = 1e3;
+    const c = [3]f64{ 1e-12, 2e-10, 1e-16 };
+    var b: core.circuit.Builder = try .init(gpa, .{ .nodes = 3, .name_bytes = 3, .voltage_sources = 1, .waveform_values = 8, .resistors = 2, .capacitors = 3 });
+    errdefer b.deinit();
+    const nodes = [3]core.circuit.NodeId{ b.node("a"), b.node("b"), b.node("c") };
+    b.voltageWaveform(nodes[0], ground, .{ .sine = .{ .offset = 0, .amplitude = 1, .frequency = 1 / period } });
+    b.resistor(nodes[0], nodes[1], r1);
+    b.resistor(nodes[1], nodes[2], r2);
+    for (nodes, c) |node, farads| b.capacitor(node, ground, farads);
+    var circuit = try b.finish();
+    defer circuit.deinit();
+
+    const one: Complex = .init(1, 0);
+    const last = one.add(.init(0, w * r2 * c[2])); // 1 + jw R2 C3
+    const load = Complex.init(0, w * c[1]).add(Complex.init(0, w * c[2]).div(last));
+    const middle = one.div(one.add(load.mul(.init(r1, 0))));
+    const current = Complex.init(0, w * c[0]).add(one.sub(middle).div(.init(r1, 0)));
+    const phasors = [4]Complex{ one, middle, middle.div(last), current.neg() };
+
+    var errors: [4][4]f64 = undefined;
+    for ([_]u32{ 100, 101, 200, 400 }, &errors) |steps, *worst| {
+        const report = try runSteady(gpa, arena.allocator(), &pool, &circuit, &.{.{ .period = period, .steps = steps }}, .shooting, tight);
+        try testing.expectEqual(.complete, report.statuses[0]);
+        try testing.expect(report.iterations[0] <= 3);
+        const angle = w * period / @as(f64, @floatFromInt(steps));
+        for (phasors, worst, 0..) |phasor, *most, unknown| {
+            most.* = 0;
+            for (0..steps + 1) |step| {
+                const at = angle * @as(f64, @floatFromInt(step));
+                const want = phasor.re * @sin(at) + phasor.im * @cos(at);
+                most.* = @max(most.*, @abs(sample(report.results[0], step, unknown) - want));
+            }
+            try testing.expect(most.* <= angle * angle / 6 * phasor.magnitude() + 1e-15);
+        }
+    }
+    for (1..4) |unknown| {
+        try testing.expectApproxEqRel(errors[0][unknown], errors[1][unknown], 0.05);
+        try testing.expectApproxEqRel(@as(f64, 4), errors[0][unknown] / errors[2][unknown], 0.05);
+        try testing.expectApproxEqRel(@as(f64, 4), errors[2][unknown] / errors[3][unknown], 0.05);
+    }
 }
 
 test "the oscillator's period and amplitude by shooting are the collection's, the error falling as h^2" {

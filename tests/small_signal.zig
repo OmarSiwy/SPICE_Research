@@ -327,7 +327,7 @@ test "a cold DC sweep of the input gives the collection's sweep table, each poin
     const queries = [_]core.Query{.{ .analysis = run.tagOf("dc"), .params = 0 }};
     const report = try session(gpa, arena, &pool, &circuit, &queries, .{ .dc = &sweeps }, .{ .sweep = .cold });
     try testing.expectEqual(sched.Status.complete, report.statuses[0]);
-    try testing.expectEqual(plan.Sweep.cold, report.plans[0].what.sweep);
+    try testing.expectEqual(plan.Sweep.cold, report.plans[0].?.what.sweep);
     const result = report.results[0];
     try testing.expectEqual(@as(usize, fixture.sweep.len), result.npoints);
     const stride = result.varnames.len;
@@ -371,8 +371,8 @@ test "a warm DC sweep lies within the solve tolerance of the cold one, in fewer 
     }
     const cold = reports[0];
     const warm = reports[1];
-    try testing.expectEqual(plan.Sweep.warm, warm.plans[0].what.sweep);
-    try testing.expectEqual(plan.Class.tolerance, warm.plans[0].classOf(.sweep));
+    try testing.expectEqual(plan.Sweep.warm, warm.plans[0].?.what.sweep);
+    try testing.expectEqual(plan.Class.tolerance, warm.plans[0].?.classOf(.sweep));
     const stride = cold.results[0].varnames.len;
     try testing.expectEqual(@as(usize, 61), cold.results[0].npoints);
     for (0..61) |point| {
@@ -721,5 +721,76 @@ test "AC sensitivities of v_o follow the central difference of the operating poi
             try testing.expectApproxEqAbs(want_re, got_re, 1e-4 * size);
             try testing.expectApproxEqAbs(want_im, got_im, 1e-4 * size);
         }
+    }
+}
+
+test "the poles and zeros of a five-stage amplifier rebuild its AC response, and an output the input does not reach has poles alone" {
+    // Oracle: the AC sweep, a complex sparse factor per frequency that knows no root:
+    // H(jw) must be K prod(jw - z) / prod(jw - p) with one K, taken at the first
+    // frequency, at the others within 1e-6. Five square-law inverting stages, each biased
+    // at 1 V in and out (vov = 0.5 V, 0.25 mA through 16 kOhm from 5 V), each with a load
+    // and a gate-to-drain capacitor; the zeros' pencil at the frequency the poles' was
+    // solved at falls below any fixed pivot threshold from three stages on. The second
+    // circuit bridges two stages, so that part of the pencil keeps a core to iterate on.
+    // The supply does not move with the input: its transfer function is zero for every s.
+    const gpa = testing.allocator;
+    var pool: exec.Pool = try .init(gpa, testing.io, 1);
+    defer pool.deinit(gpa);
+    var arena_state: std.heap.ArenaAllocator = .init(gpa);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const stages = 5;
+    for ([_]bool{ false, true }) |bridged| {
+        var b: core.circuit.Builder = try .init(gpa, .{ .nodes = 2 + stages, .name_bytes = 32, .voltage_sources = 2, .resistors = stages + 1, .capacitors = 2 * stages, .batches = 1 });
+        errdefer b.deinit();
+        const vdd = b.node("vdd");
+        var nodes: [stages + 1]core.circuit.NodeId = undefined;
+        for (&nodes, 0..) |*node, k| {
+            var label: [4]u8 = undefined;
+            node.* = b.node(try std.fmt.bufPrint(&label, "s{d}", .{k}));
+        }
+        b.voltageSource(vdd, ground, 5);
+        b.voltageSource(nodes[0], ground, 1);
+        const card = try device.card(&b, .sql, .{ .vth = 0.5 }, stages);
+        for (nodes[0..stages], nodes[1..], 1..) |gate, drain, k| {
+            const step: f64 = @floatFromInt(k);
+            card.instance(&b, .{ drain, gate, ground }, .{ .k = 2e-3 });
+            b.resistor(vdd, drain, 16e3);
+            b.capacitor(drain, ground, 1e-14 * step);
+            b.capacitor(gate, drain, 1e-15 / step);
+        }
+        if (bridged) b.resistor(nodes[2], nodes[4], 20e3);
+        var circuit = try b.finish();
+        defer circuit.deinit();
+        const out: core.UnknownId = .from(1 + stages);
+        const sweeps = [_]ac.Params{.{ .source = .from(1), .sweep = .{ .points = 3, .start = 1e6, .stop = 1e12 } }};
+        const queries = [_]core.Query{
+            .{ .analysis = run.tagOf("ac"), .params = 0 },
+            .{ .analysis = run.tagOf("pz"), .params = 0 },
+            .{ .analysis = run.tagOf("pz"), .params = 1 },
+        };
+        const rows = [_]pz.Params{ .{ .source = .from(1), .output = out }, .{ .source = .from(1), .output = .from(0) } };
+        const report = try session(gpa, arena, &pool, &circuit, &queries, .{ .op = &.{.{}}, .ac = &sweeps, .pz = &rows }, .{});
+        for (report.statuses) |status| try testing.expectEqual(sched.Status.complete, status);
+        const roots = report.results[1];
+        var poles: usize = 0;
+        for (roots.varnames) |varname| poles += @intFromBool(std.mem.startsWith(u8, varname, "pole"));
+        try testing.expectEqual(@as(usize, stages), poles);
+        try testing.expectEqual(@as(usize, stages), roots.varnames.len - poles);
+        const response = report.results[0];
+        var scale: std.math.Complex(f64) = undefined;
+        for (0..response.npoints) |point| {
+            const jw: std.math.Complex(f64) = .init(0, 2 * std.math.pi * response.data[point * 2 * response.varnames.len]);
+            var value: std.math.Complex(f64) = .init(1, 0);
+            for (0..poles) |k| {
+                value = value.mul(jw.sub(.init(roots.data[2 * (poles + k)], roots.data[2 * (poles + k) + 1])));
+                value = value.div(jw.sub(.init(roots.data[2 * k], roots.data[2 * k + 1])));
+            }
+            const ratio = phasor(response, point, out.index()).div(value);
+            if (point == 0) scale = ratio;
+            try testing.expect(ratio.sub(scale).magnitude() <= 1e-6 * scale.magnitude());
+        }
+        for (report.results[2].varnames) |varname| try testing.expect(std.mem.startsWith(u8, varname, "pole"));
+        try testing.expectEqualSlices(f64, roots.data[0 .. 2 * poles], report.results[2].data);
     }
 }

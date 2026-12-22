@@ -507,6 +507,10 @@ test "the reference setting keeps the incumbent with exact levers; the default t
     cold.models = &.{.{ .kernel = "bsim4va", .instances = 100, .outputs = 142 }};
     try testing.expectEqual(plan.Initialiser.wave_order, (try plan.place(&machines.laptop, &cold, .{ .proven = all_proven }, .{})).what.initialiser);
     try testing.expectEqual(plan.Initialiser.continuation, (try plan.place(&machines.laptop, &cold, .reference, .{})).what.initialiser);
+    // A lane that reads a solved point starts from nothing, whatever its circuit admits.
+    cold.chooses_start = false;
+    try testing.expectEqual(plan.Initialiser.none, (try plan.place(&machines.laptop, &cold, .{ .proven = all_proven }, .{})).what.initialiser);
+    try expectRefused(.initialiser, error.PinNotApplicable, &machines.laptop, &cold, .{}, .{ .initialiser = .wave_order });
 }
 
 test "a pin the plan cannot honour is an error that names its field, never a fallback" {

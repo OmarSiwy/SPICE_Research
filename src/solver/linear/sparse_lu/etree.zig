@@ -77,7 +77,7 @@ pub fn parents(gpa: Allocator, column_starts: []const u32, step_of_slot: []const
             parent[at] = @intCast(step);
         }
     };
-    for (parent, 0..) |up, step| assert(up == none or up > step);
+    if (std.debug.runtime_safety) for (parent, 0..) |up, step| assert(up == none or up > step);
 }
 
 /// Writes a postorder of the forest `parent` (`order[k]` is the step the
@@ -151,7 +151,7 @@ pub fn postorderSteps(gpa: Allocator, column_starts: []const u32, rows: []const 
     for (parent, order) |*column, old| column.* = column_of_step[old];
     @memcpy(column_of_step, parent);
     for (step_of_row) |*step| step.* = step_of_old[step.*];
-    for (column_of_step, 0..) |column, step| assert(column < n and step < n);
+    if (std.debug.runtime_safety) for (column_of_step, 0..) |column, step| assert(column < n and step < n);
 }
 
 // ---- tests ----

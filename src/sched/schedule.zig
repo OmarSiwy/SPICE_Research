@@ -226,8 +226,6 @@ pub const Schedule = struct {
         }
         symbolic_starts[waves.count] = @intCast(symbolic.items.len);
         assert(symbolic.items.len == listed.count());
-        var lanes_seen: std.AutoHashMapUnmanaged(Family, u32) = .empty;
-        try lanes_seen.ensureTotalCapacity(scratch, batch_count);
 
         const schedule: Schedule = .{
             .arena = arena,
@@ -244,7 +242,11 @@ pub const Schedule = struct {
             .prerequisite_starts = needs.starts,
             .prerequisites = needs.items,
         };
-        schedule.assertLanesIndependent(queries, patterns, waves.of_row, limits.forms_lane_batches, &lanes_seen);
+        if (std.debug.runtime_safety) {
+            var lanes_seen: std.AutoHashMapUnmanaged(Family, u32) = .empty;
+            try lanes_seen.ensureTotalCapacity(scratch, batch_count);
+            schedule.assertLanesIndependent(queries, patterns, waves.of_row, limits.forms_lane_batches, &lanes_seen);
+        }
         return schedule;
     }
 

@@ -391,7 +391,7 @@ fn dissect(gpa: Allocator, working: *const Working, working_order: []u32) Alloca
         }
         top = try split(&parts, part, low, stack, top);
     }
-    for (parts.local) |index| assert(index == none);
+    if (std.debug.runtime_safety) for (parts.local) |index| assert(index == none);
 }
 
 /// Orders `part` by minimum degree on its own graph.

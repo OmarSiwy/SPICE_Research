@@ -19,6 +19,7 @@
 //! - `pub const Kind = enum(u8)`: what a parameter is.
 //! - `pub const Parameter = struct`: one parameter.
 //!     - `pub fn declared(parameter: Parameter) bool`
+//! - `pub fn declaredCount(circuit: *const Circuit) u32`
 //! - `pub fn count(circuit: *const Circuit) u32`
 //! - `pub fn at(circuit: *const Circuit, index: u32) Parameter`
 //! - `pub fn name(arena: Allocator, circuit: *const Circuit, parameter: Parameter) Allocator.Error![]const u8`
@@ -67,10 +68,17 @@ pub const Parameter = struct {
     }
 };
 
+/// How many of `circuit`'s parameters have a derivative: the linear
+/// tables' values. They are the first of `at`'s order.
+pub fn declaredCount(circuit: *const Circuit) u32 {
+    return @intCast(circuit.voltage_sources.volts.len + circuit.resistors.siemens.len +
+        circuit.grounded_capacitors.farads.len + circuit.coupling_capacitors.farads.len);
+}
+
 /// How many parameters `circuit` has: every linear element's value, every
 /// instance field of every device, every card field of every batch.
 pub fn count(circuit: *const Circuit) u32 {
-    var total = linearCount(circuit);
+    var total = declaredCount(circuit);
     for (circuit.batches) |batch| total += @as(u32, batch.field_count) * batch.instance_count + @as(u32, @intCast(batch.card.len));
     return total;
 }
@@ -196,12 +204,6 @@ pub fn admittanceSlope(circuit: *const Circuit, parameter: Parameter, omega: f64
 }
 
 // ---- private ----
-
-/// Parameters of the linear tables.
-fn linearCount(circuit: *const Circuit) u32 {
-    return @intCast(circuit.voltage_sources.volts.len + circuit.resistors.siemens.len +
-        circuit.grounded_capacitors.farads.len + circuit.coupling_capacitors.farads.len);
-}
 
 /// Node `node`'s entry of a plane of unknowns; zero for ground.
 fn voltageOf(x: []const f64, node: NodeId) f64 {

@@ -267,7 +267,7 @@ fn tileStep(comptime T: type, comptime width: comptime_int, tables: *const Symbo
         }
         tile[step * width ..][0..width].* = @splat(0);
     }
-    for (cursors[0..columns], start + 1..) |cursor, next| assert(cursor == tables.upper_starts[next]);
+    if (std.debug.runtime_safety) for (cursors[0..columns], start + 1..) |cursor, next| assert(cursor == tables.upper_starts[next]);
 }
 
 /// One source run of a tile: `steps`, consecutive steps of the supernode
