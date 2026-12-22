@@ -2,7 +2,9 @@
 
 Topic: [08-gpu](../08-gpu.md). Two costs changed under these ideas after they were judged. The host's BSIM4 evaluation goes from about 900 ns to 76 ns (PLAN 1A, prototype), and a barrier on 16 cores costs 0.9 us (PLAN 1B). Entries say whether the verdict survives that. Figures marked "argued here" are arithmetic on the cited rows, checked by `examples/card_batch_break_even.py`.
 
-### WIN A window of time steps as the card's batch: DISCARDED
+### WIN A window of time steps as the card's batch: TAKEN (planned for cards; loop written, never run on one)
+
+**Campaign, 2026-12-22 (batch `card`): reopened and taken for cards.** Its reason, "the sweep cannot be cut", fell: [cg-couple](08b-gpu-factor-and-solve.md#cg-couple-the-window-solved-at-once-krylov-over-all-steps-small-blocks-as-preconditioner-taken-planned-for-cards-loop-written-never-run-on-one). `logic_10k` needs 198 waits at width 32; priced at 23 to 27 ms on an H100 against 7.2 s of ngspice on one EPYC core. Never run on a card.
 
 **Settled 2026-12-22 (check): `closed: argued` for one circuit of 1,000 transistors.** [window 5](../sources/r5/window/REPORT.md#5-cards-question-4), modelled on counted rounds and round 4's stand-in card times: an *infinitely fast* card gives 1.5 to 1.8x over the same window on 16 cores, so the 2x line cannot be met. The sweep is the floor, as argued below, and cannot be cut ([r5w-sweep](04b-parallel-in-time.md#r5w-sweep-shortening-the-sweep-in-time-discarded)). At 200 transistors the card's floor of 27 us alone exceeds the 16 us that 16 cores need. **Reopen** at about 10,000 transistors on an H100 with a straight-line kernel and the sweep overlapped: 1.4 to 1.8x, untested. The window itself moves to the host: [r5w-W](04b-parallel-in-time.md#r5w-w-newton-over-a-window-of-time-steps-taken-building-with-ce-publish). The text below is the state before.
 
@@ -67,7 +69,9 @@ Against 76 ns that same kernel repays from about 1,800 instances on one core and
 
 **Evidence.** [r4 gpu2: 5. Transient lanes and the BSIM4 lane kernel](../sources/r4/gpu2/REPORT.md#5-transient-lanes-and-the-bsim4-lane-kernel), [r4 gpu2: 7. What this changes](../sources/r4/gpu2/REPORT.md#7-what-this-changes), [espice 05: G8 Lane kernels: one thread per instance and lan](../sources/espice/05-levers-gpu.md#g8-lane-kernels-one-thread-per-instance-and-lane)
 
-### ES-G5 Resident Newton loop on the card: OPEN: re-judge
+### ES-G5 Resident Newton loop on the card: TAKEN (planned; loop written, never run on a card)
+
+**Campaign, 2026-12-22 (batch `card`): the loop is written.** `research/campaign/card/kernel/loop.cu` keeps the whole time loop on the card: the host keeps the clock and reads a few numbers a step. It hangs on [cg-couple](08b-gpu-factor-and-solve.md#cg-couple-the-window-solved-at-once-krylov-over-all-steps-small-blocks-as-preconditioner-taken-planned-for-cards-loop-written-never-run-on-one). Never run on a card.
 
 **What it is.** Keep the whole Newton loop on the card: evaluate, reduce, factor, solve, update, limit, test; read one verdict word a pass.
 
