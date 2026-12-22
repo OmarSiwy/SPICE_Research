@@ -74,7 +74,8 @@ class Judge:
         same = lambda *where: all(r["same_counts"] for r in self._of(list(where)))
         bits = lambda *where: all(r.get("same_bits", False) for r in self._of(list(where)))
         iterations = lambda case: self._of([case])[0]["counts"]["iterations"]
-        return {"saving": saving, "least_saving": least, "at_equal_error": equal, "least_at_equal_error": least_equal,
+        note = lambda case, name: self._of([case])[0].get("notes", {}).get(name, 0)
+        return {"note": note, "saving": saving, "least_saving": least, "at_equal_error": equal, "least_at_equal_error": least_equal,
                 "error_ratio": ratio, "same_counts": same, "same_bits": bits, "iterations": iterations, "min": min, "max": max}
 
     def verdict(self, header):

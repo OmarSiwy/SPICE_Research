@@ -82,6 +82,7 @@ void StaticLU::analyse(const Rows& rows, Counts& count) {
         for (int p = rows.start[r]; p < rows.start[r + 1]; p++) entry_of[p] = position(place[r], place[rows.column[p]]);
     work.assign(n, 0);
     count.analyses++;
+    count.notes["levels"] = levels;                        // the longest chain of dependent pivots
 }
 
 bool StaticLU::factor(const Vec& values, Vec& f, Counts& count) {

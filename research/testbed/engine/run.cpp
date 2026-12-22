@@ -66,7 +66,7 @@ void Run::evaluate_devices(Lane& lane, const Ints& devices, const std::vector<st
 }
 
 void Run::solve(Lane& lane, Vec& y) {
-    if (matrix_every && count.solves % matrix_every == 0) matrices.push_back({lane.A, y});
+    if (matrix_every && count.solves % matrix_every == matrix_every - 1) matrices.push_back({lane.A, y});
     const long before = count.solve_entries;
     solver->solve(lane.A, lane.factor, y, count);
     lane.solved += count.solve_entries - before;

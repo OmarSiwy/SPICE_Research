@@ -21,7 +21,7 @@ Data live in `/home/claude/work/testbed-data` (`$TESTBED_DATA`), with their hash
 2. Copy the nearest file of `ideas/` to `ideas/<ledger id>.cpp`. Fill the header **before the first run**: `idea`, `name`, `changes`, `class` (bitwise, tolerance or approximate; a bitwise idea that changes one bit is killed), `bench` (tran, op, dc, matrix), `hooks`, `term` (the count it should lower), `kill` in words, and `kill-if` as an expression that is true when the idea is dead. Optional: `options`, `record`.
 3. Write `IDEA(tag, "<ledger id>") { ... }`. Read `engine/run.hpp`: it holds every hook and all that a hook sees. `replace` puts a function in ngspice's place (one idea a hook); `wrap` adds to whatever is there.
 4. Evaluate, factor, solve and multiply through `Run`'s primitives: they count. Arithmetic of your own must add to `run.count`. Numbers of your own go to `run.count.notes`.
-5. A linear solver, an ordering or a preconditioner is a `LinearSolver` (`engine/linear.hpp`) given to `run.install_solver`. The same file then runs in the matrix bench and in the transient.
+5. A linear solver, an ordering or a preconditioner is a `LinearSolver` (`engine/linear.hpp`) given to `run.install_solver`. The same file then runs in the matrix bench and in the transient; `ideas/r5-S1.cpp` is the example.
 
 | Changes | Hook |
 |---|---|
@@ -34,7 +34,7 @@ Data live in `/home/claude/work/testbed-data` (`$TESTBED_DATA`), with their hash
 | Several steps at once, their order | `window`, `next_clock`, `regrid` |
 | Anything else in time | `transient`: the whole loop, on the same primitives |
 
-`kill-if` may use, for a case or a group: `saving(where, term)` (ngspice's count over the idea's, at the defaults), `at_equal_error(where, term)`, `least_saving`, `least_at_equal_error` (the worst case instead of the geometric mean), `error_ratio(where)`, `same_counts(where, ...)`, `same_bits(where, ...)`, `iterations(case)`. Terms are the counts of `engine/counts.hpp`, `time_1`, `time_4`, `time_16`, `time_64`, `time_card`, and in the matrix bench `us_factor`, `us_solve`, `us_factor_solve`.
+`kill-if` may use, for a case or a group: `saving(where, term)` (ngspice's count over the idea's, at the defaults), `at_equal_error(where, term)`, `least_saving`, `least_at_equal_error` (the worst case instead of the geometric mean), `error_ratio(where)`, `same_counts(where, ...)`, `same_bits(where, ...)`, `iterations(case)`, `note(case, name)`. Terms are the counts of `engine/counts.hpp`, `time_1`, `time_4`, `time_16`, `time_64`, `time_card`, and in the matrix bench `us_factor`, `us_solve`, `us_factor_solve`.
 
 ## Reading the table
 

@@ -8,7 +8,10 @@
 // term: factors, evaluations
 // kill: over 0.8 of the factors on the busy group at equal error, or any change of steps on the five quiet and busy cases of r5
 // kill-if: at_equal_error("busy", "factors") < 1.25
-// record: factors x0.711 on tran_chain_100 and x0.62 on tran_post_200, along ngspice's own iterates (r5 solver, S7)
+// record: factors x0.711 on tran_chain_100 and x0.62 on tran_post_200, along ngspice's own iterates (r5 solver, S7).
+//         Run forward they are 0.61 and 0.55: the record measured a step's first update from the last solution, because
+//         its dumps do not hold the predicted point, and so held the factor less often than its own rule allows. With
+//         that distance in place of the true one the testbed gives 0.72 and 0.63.
 #include "../engine/run.hpp"
 #include <map>
 #include <memory>
