@@ -361,8 +361,8 @@ test "a diode-connected transistor and one whose bulk is its source keep each te
     // Oracle: `b4trunc.c`, which tests qg, qd and qb of an instance wherever its terminals
     // are wired. The staged charges are typed, not evaluated: qgate 1, qdrn 10, qbulk 100,
     // qbs 1000 and qbd 10000 for the first instance, ten times as much for the second, of
-    // two parallel devices. By `b4ld.c`: qg = qgate, qd = qdrn - qbd = -9990 and qb =
-    // qbulk + qbs + qbd = 11100 for one, and of the pair one device's half.
+    // four parallel devices. By `b4ld.c`: qg = qgate, qd = qdrn - qbd = -9990 and qb =
+    // qbulk + qbs + qbd = 11100 for one, and of the four one device's quarter.
     const gpa = testing.allocator;
     const words = try device.prepare(gpa, .bsim4va, &.{}, &.{});
     defer gpa.free(words);
@@ -373,7 +373,7 @@ test "a diode-connected transistor and one whose bulk is its source keep each te
         const batch = try device.productionCard(&b, .bsim4va, words, 2);
         // Gate tied to drain; then bulk tied to a source that is not ground.
         try batch.instance(&b, &.{ nodes[0], nodes[0], core.circuit.ground, core.circuit.ground }, &.{});
-        try batch.instance(&b, &.{ nodes[0], nodes[1], nodes[2], nodes[2] }, &.{.{ .name = "mfactor", .value = 2 }});
+        try batch.instance(&b, &.{ nodes[0], nodes[1], nodes[2], nodes[2] }, &.{.{ .name = "mfactor", .value = 4 }});
         break :built try b.finish();
     };
     defer circuit.deinit();
@@ -400,5 +400,5 @@ test "a diode-connected transistor and one whose bulk is its source keep each te
     @memset(x, 0);
     charges.start(&circuit, stage, x, &pool, .w4);
     // Terminal by terminal (drain, gate, bulk), the two instances side by side.
-    for ([_]f64{ -9990, -49950, 1, 5, 11100, 55500 }, charges.past.at[1]) |want, got| try testing.expectApproxEqRel(want, got, 1e-14);
+    for ([_]f64{ -9990, -24975, 1, 2.5, 11100, 27750 }, charges.past.at[1]) |want, got| try testing.expectApproxEqRel(want, got, 1e-14);
 }

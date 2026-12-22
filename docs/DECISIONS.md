@@ -2999,3 +2999,41 @@ the planes' places instead of copying them. The minimum of a vector is the
 minimum of its entries in any order, so every width gives the same bytes.
 Alternative: keep the rows' bound and widen it by a factor; it matches no
 grid.
+
+**SC4. An iteration a limit moved is refused whatever the limit: a deliberate difference from ngspice.**
+ngspice's BSIM4 calls a load unconverged when `pnjlim` moved a junction,
+and says nothing when `fetlim` or `limvds` moved the gate or the drain
+(`b4ld.c`). The core refuses both: the device was not evaluated at the
+point the iteration would accept. It costs at most 3 iterations in 355
+(`sram_100`) and 5 in 1,185 (`logic_1k`) and none on the ten other
+transients checked. So the oracle for iterations is "ngspice's, or more by
+no more than the iterations a limit alone refused". Two other excesses are
+not this rule: `ring_1k` (2) and `ring_10k` (4 of 5) go away under the
+continuation start, so the wave-order point's last digits cause them; the
+fifth of `ring_10k` is unexplained.
+
+## Operating-point starts and sweeps (round 5, plan step 3)
+
+**ST1. A supply net is torn before P4's pass: a node its net holds takes the nearest source's voltage.**
+On a resistive mesh every stage reads every other's current, the DC graph
+is one component and P4 had nothing to solve. The pass now gives each node
+of a resistive net the value of its nearest source by resistance (ground
+counts as one) and takes it out of the graph (`operating_point/supplies.zig`).
+A node is held only while its conductance to neighbours held at the same
+source outweighs everything else on its row at the probe points, so a drain
+under a load resistor, or an amplifier's feedback net, stays an unknown.
+The rule needs no number: it is the row's own dominance. Alternatives: the
+circuit's mesh blocks (`core.classes.meshBlocks`), which hold amplifiers
+joined by resistors too; contracting by net name, as the check did.
+Newton's acceptance is unchanged. The answers stay within 0.52 of ngspice's
+bound with 0 to 341 mV of drop (BENCH section 24). Not tested: regulated
+supplies.
+
+**ST2. A start P4 gives has `itl4` iterations; then the lane climbs from zero.**
+The torn start is a guess, so it needs a way back. Round 5's report named
+a first update over 0.3 V, which refuses the 341 mV mesh that converges in
+2 iterations. `itl4` (10) is SPICE's own limit for a solve that starts from
+a prediction. The start is refused before any wave is solved where one
+component past `block_max` holds over half the unknowns, P4's registered line.
+
+**ST3. `Features.mesh_share` is gone.** It kept P4 off meshes; ST1 removes the reason.

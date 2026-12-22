@@ -1,6 +1,9 @@
 //! P4's pass over one lane batch (registered item 7): the iterate at the
-//! start point in; out, the point ordinary Newton starts from. The DC
-//! Jacobian at two probe points gives the graph (`wave_order.Waves`); each
+//! start point in; out, the point ordinary Newton starts from. The supply
+//! nets are torn first (`supplies.zig`): a node its net holds takes the
+//! voltage of its nearest source and leaves the graph, so a resistive mesh
+//! ties no stage to another. The DC Jacobian at two probe points, the held
+//! nodes at their values in both, gives the graph (`wave_order.Waves`); each
 //! wave's components are then solved in order, every earlier wave final:
 //! Newton on a component's own unknowns, its rows' residual and Jacobian
 //! read from the instances on those rows alone (`assembly.linearizeInstances`)
@@ -12,6 +15,9 @@
 //! count in the `evaluate` region like Newton's own, its graph and tables
 //! in `symbolic` (items: slots), each wave iteration's residuals, Jacobians
 //! and dense solves in `solve` (items: components times lanes).
+//! The start is refused, the iterate left as it was, where the graph has no
+//! waves worth the name: no zero-free diagonal, or one component past
+//! `block_max` that holds over half the unknowns (P4's registered line).
 //! Reads the technique's planes and pulls as charge/flux MNA writes them:
 //! `r = G_step x + offset + f_iteration`, `J = G_step + G_iteration`
 //! (`technique/charge_flux_mna.zig`), the one technique an operating point
@@ -38,12 +44,15 @@ const assembly = @import("assembly");
 const laneIndex = core.lanes.laneIndex;
 const rowWithin = solver.nonlinear.newton.rowWithin;
 const Waves = solver.nonlinear.wave_order.Waves;
+const Supplies = @import("supplies.zig").Supplies;
 const Circuit = core.circuit.Circuit;
 
 /// What the pass did, for its report.
 pub const Census = struct {
-    /// Waves of the DC graph; 0 when it had none (no zero-free diagonal).
+    /// Waves of the DC graph; 0 when the start was refused, the iterate untouched.
     waves: u32 = 0,
+    /// Nodes held at their nearest source through a resistive net.
+    torn: u32 = 0,
     /// Unknowns in the largest component.
     largest: u32 = 0,
     /// Components left to ordinary Newton: larger than `block_max`, sinks
@@ -167,10 +176,10 @@ const Tables = struct {
 
     /// The instances on the rows of `wave`'s components (`blocks`), as
     /// ranges of consecutive instances, batch by batch.
-    fn instancesOf(tables: *Tables, waves: Waves, blocks: [2]u32, wave: u32, voltage: []const bool) []const Range {
+    fn instancesOf(tables: *Tables, waves: Waves, blocks: [2]u32, wave: u32, solved: []const bool) []const Range {
         var count: usize = 0;
         for (blocks[0]..blocks[1]) |block| {
-            if (!solves(waves, @intCast(block), voltage)) continue;
+            if (!solved[block]) continue;
             for (waves.rowsOf(@intCast(block))) |row| {
                 for (tables.touching[tables.row_starts[row]..tables.row_starts[row + 1]]) |key| {
                     const global = tables.first_instance[@intCast(key >> 32)] + @as(u32, @truncate(key));
@@ -226,12 +235,16 @@ pub fn Pass(comptime T: type) type {
         site: assembly.Site,
         stage: *assembly.Stage,
         planes: *T.Planes,
+        /// Every source's value per lane.
+        volts: []const f64,
         x: []f64,
     };
 }
 
 /// Writes into `pass.x` the point ordinary Newton starts from, wave by
-/// wave from the point it holds. Allocates its tables from `gpa` and frees
+/// wave from the point it holds; or leaves it, the census's `waves` 0, when
+/// the start is refused. The devices' previous points are left where the
+/// pass last evaluated them: the caller seeds them. Allocates its tables from `gpa` and frees
 /// them before it returns. Errors: `OutOfMemory`, with `pass.x` partly
 /// moved, still a start.
 /// Asserts the sizes of the planes.
@@ -243,10 +256,11 @@ pub fn start(comptime T: type, gpa: Allocator, pass: Pass(T)) Allocator.Error!Ce
     const pattern = pass.system.conductance.pattern;
 
     // The DC graph: the Jacobian's slots nonzero in some lane at one of two
-    // probe points, each unknown spread over the sources' range and then
+    // probe points, each free unknown spread over the sources' range and then
     // mirrored in it. At the start point every node sits at zero, where a
     // MOS has no drain voltage and so no transconductance either: a probe
-    // there would cut every gate's edge.
+    // there would cut every gate's edge. A node its supply net does not hold
+    // at the first probe is free at the second.
     const dc = try gpa.alloc(bool, pattern.slotCount());
     defer gpa.free(dc);
     @memset(dc, false);
@@ -258,6 +272,9 @@ pub fn start(comptime T: type, gpa: Allocator, pass: Pass(T)) Allocator.Error!Ce
     @memset(live, false);
     const probe_point = try gpa.alloc(f64, pass.x.len);
     defer gpa.free(probe_point);
+    const site = pass.site;
+    var supplies: Supplies = try .init(gpa, pass.circuit);
+    defer supplies.deinit(gpa);
     var span: f64 = 0;
     for (pass.circuit.voltage_sources.volts) |volts| span = @max(span, @abs(volts));
     if (span == 0) span = 1;
@@ -267,54 +284,67 @@ pub fn start(comptime T: type, gpa: Allocator, pass: Pass(T)) Allocator.Error!Ce
             @memset(probe_point[unknown * lanes ..][0..lanes], span * if (mirrored) 1 - spread else spread);
         }
         @memset(probe_point[n * lanes ..], 0);
+        supplies.write(pass.circuit, pass.volts, lanes, probe_point);
         assembly.seedLimits(pass.circuit, pass.layout, pass.stage, probe_point, pass.pool);
-        assembly.linearize(.iteration, pass.circuit, pass.layout, pass.stage, probe_point, pass.pool, pass.width, pass.site);
-        T.assemble(pass.system, pass.stage.*, pass.planes, probe_point[0 .. n * lanes], pass.pool, pass.width, pass.site);
+        assembly.linearize(.iteration, pass.circuit, pass.layout, pass.stage, probe_point, pass.pool, pass.width, site);
+        T.assemble(pass.system, pass.stage.*, pass.planes, probe_point[0 .. n * lanes], pass.pool, pass.width, site);
         for (dc, 0..) |*flag, slot| {
             for (pass.planes.jacobian[slot * lanes ..][0..lanes]) |value| flag.* = flag.* or value != 0;
         }
         for (currents.terms, live) |term, *flag| {
             for (pass.stage.cells[@as(usize, term.cell) * lanes ..][0..lanes]) |value| flag.* = flag.* or value != 0;
         }
+        supplies.release(pattern, pass.planes.jacobian, lanes);
     }
-    assembly.seedLimits(pass.circuit, pass.layout, pass.stage, pass.x, pass.pool);
-    const site = pass.site;
     const built = probe.begin(site.io);
-    var waves = Waves.init(gpa, pattern, dc) catch |failure| switch (failure) {
-        error.OutOfMemory => return error.OutOfMemory,
-        error.StructurallySingular => {
-            probe.end(built, site.io, site.ledger, site.worker, site.query, .symbolic, pattern.slotCount());
-            return .{};
-        },
+    // A torn node's row reads nothing but the node.
+    for (0..n) |column| for (pattern.column_starts[column]..pattern.column_starts[column + 1]) |slot| {
+        const row = pattern.row_of[slot].index();
+        dc[slot] = dc[slot] and (row == column or !supplies.torn(row));
     };
-    defer waves.deinit(gpa);
+    var graph: ?Waves = Waves.init(gpa, pattern, dc) catch |failure| switch (failure) {
+        error.OutOfMemory => return error.OutOfMemory,
+        error.StructurallySingular => null,
+    };
+    defer if (graph) |*made| made.deinit(gpa);
+    if (graph == null or (graph.?.largest > block_max and 2 * @as(usize, graph.?.largest) > n)) {
+        probe.end(built, site.io, site.ledger, site.worker, site.query, .symbolic, pattern.slotCount());
+        return .{};
+    }
+    const waves = graph.?;
+    supplies.write(pass.circuit, pass.volts, lanes, pass.x);
+    assembly.seedLimits(pass.circuit, pass.layout, pass.stage, pass.x, pass.pool);
     var tables: Tables = try .init(gpa, pass.circuit, pass.layout, pattern, pass.system.jacobian.slots, currents, live);
     defer tables.deinit(gpa);
-    probe.end(built, site.io, site.ledger, site.worker, site.query, .symbolic, pattern.slotCount());
     var census: Census = .{ .waves = waves.waveCount(), .largest = waves.largest };
+    // Which blocks the pass solves: not a torn node, whose value is given.
+    const solved = try gpa.alloc(bool, waves.read.len);
+    defer gpa.free(solved);
+    for (solved, 0..) |*flag, block| {
+        const torn = supplies.torn(waves.unknownsOf(@intCast(block))[0]);
+        flag.* = !torn and solves(waves, @intCast(block), pass.system.voltage);
+        census.torn += @intFromBool(torn);
+        census.left += @intFromBool(!torn and !flag.*);
+    }
+    probe.end(built, site.io, site.ledger, site.worker, site.query, .symbolic, pattern.slotCount());
     var scratch: [block_max * block_max + block_max]f64 = undefined;
     for (0..waves.waveCount()) |wave| {
         const blocks = waves.blocksOf(@intCast(wave));
-        var moving: u32 = 0;
-        for (blocks[0]..blocks[1]) |block| {
-            const solved = solves(waves, @intCast(block), pass.system.voltage);
-            moving += @intFromBool(solved);
-            census.left += @intFromBool(!solved);
-        }
+        var moving: usize = std.mem.countScalar(bool, solved[blocks[0]..blocks[1]], true);
         if (moving == 0) continue;
-        const ranges = tables.instancesOf(waves, blocks, @intCast(wave), pass.system.voltage);
+        const ranges = tables.instancesOf(waves, blocks, @intCast(wave), solved);
         var iteration: u32 = 0;
         while (moving > 0 and iteration < iterations_max) : (iteration += 1) {
-            for (ranges) |range| assembly.linearizeInstances(pass.circuit, pass.layout, pass.stage, pass.x, range.batch, range.first, range.end, pass.pool, pass.width, pass.site);
-            const solved = probe.begin(site.io);
+            for (ranges) |range| assembly.linearizeInstances(pass.circuit, pass.layout, pass.stage, pass.x, range.batch, range.first, range.end, pass.pool, pass.width, site);
+            const stepped = probe.begin(site.io);
             moving = 0;
             for (blocks[0]..blocks[1]) |block| {
-                if (!solves(waves, @intCast(block), pass.system.voltage)) continue;
+                if (!solved[block]) continue;
                 moving += @intFromBool(newtonStep(T, pass, &tables, waves.unknownsOf(@intCast(block)), waves.rowsOf(@intCast(block)), &scratch) == .moving);
             }
-            probe.end(solved, site.io, site.ledger, site.worker, site.query, .solve, @as(u64, blocks[1] - blocks[0]) * lanes);
+            probe.end(stepped, site.io, site.ledger, site.worker, site.query, .solve, @as(u64, blocks[1] - blocks[0]) * lanes);
         }
-        census.left += moving;
+        census.left += @intCast(moving);
     }
     assert(census.left <= waves.block_starts.len - 1);
     return census;
@@ -429,4 +459,10 @@ fn pulledSum(map: device.staging.PullMap, segment: u32, cells: []const f64, lane
         sum += if (term.negate) -value else value;
     }
     return sum;
+}
+
+// ---- tests ----
+
+test {
+    _ = @import("supplies.zig");
 }

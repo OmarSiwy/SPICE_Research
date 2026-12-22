@@ -193,8 +193,6 @@ const Spine = struct {
         schedules: [2]?solve_forms.Schedule = .{ null, null },
         /// N2's symbolic part, borrowing `sparse` for its fallback.
         torn: ?torn_krylov.Symbolic = null,
-        /// Unknowns in supply meshes (`core.classes.meshBlocks`), for the planner.
-        mesh_unknowns: u32 = 0,
         /// What N2's trial solve measured, when it ran and solved.
         trial: ?admission.Trial = null,
     };
@@ -264,8 +262,7 @@ const Spine = struct {
 
     /// The parts of the topology that borrow its own fields, built once it
     /// has its place: the schedules of a pinned rounding-class solve form,
-    /// the unknowns in supply meshes (the planner's P4 rule), and, where
-    /// the session pins N2 or its contract allows N2's class and a supply
+    /// and, where the session pins N2 or its contract allows N2's class and a supply
     /// mesh could make it pay (`admission.tearingMayPay`), its tearing (the
     /// supply meshes of at least `plan.mesh_block_unknowns_min` unknowns,
     /// the coupling capacitors nothing else joins) with the incumbent's
@@ -276,12 +273,11 @@ const Spine = struct {
             topology.schedules[0] = try .init(gpa, &topology.sparse);
             if (topology.dissected) |*dissected| topology.schedules[1] = try .init(gpa, dissected);
         };
+        const pinned = session.overrides.linear == .torn_krylov;
+        if (!pinned and !session.contract.allows(plan.Item.torn_krylov.class())) return;
         const circuit = session.circuit;
         var blocks = try core.classes.meshBlocks(gpa, circuit, plan.mesh_block_unknowns_min);
         defer blocks.deinit(gpa);
-        topology.mesh_unknowns = @intCast(blocks.members.len);
-        const pinned = session.overrides.linear == .torn_krylov;
-        if (!pinned and !session.contract.allows(plan.Item.torn_krylov.class())) return;
         const full = if (topology.dissected) |*dissected| dissected else &topology.sparse;
         if (!pinned and !admission.tearingMayPay(blocks, full.counts)) return;
         const pattern = topology.system.conductance.pattern;
@@ -354,7 +350,6 @@ const Spine = struct {
                     .samples = if (A.family == .operating_point) view.population else 1,
                     .sweep = @hasDecl(A, "sweeps"),
                     .chooses_start = chooses_start,
-                    .mesh_unknowns = topology.mesh_unknowns,
                 }, models);
                 // An integrator pin reaches the batches that step in time, a steady-state pin the
                 // periodic ones and a start's pin those that start (DECISIONS T9, P5, BA3): a
