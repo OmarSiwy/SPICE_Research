@@ -27,6 +27,8 @@
 //! - `pub const nested_dissection`: registered item 1, one of the symbolic step's orderings.
 //! - `pub const transversal`: the zero-free diagonal, which P4's waves match equations by (`transversal.zig`).
 //! - `pub const front`: the dense-front kernel, its implementations named by `front.Kernel` (`front.zig`).
+//! - `pub const tile`: the supernode-panel update, a structure's tiles and the replay by them (`tile.zig`).
+//! - `pub const relax`: relaxed supernodes, a structure amalgamated with explicit zeros (`relax.zig`).
 //! - `pub const solve_forms`: replay, inverted blocks and inverse products, with a factor per lane or one shared (`solve_forms.zig`).
 //! - `pub const Element`, `pub const Split`: the element a factor holds, and a complex plane (`element.zig`).
 //! - `pub const allocatePlane`, `pub const freePlane`: a value plane of either element, whole.
@@ -66,6 +68,10 @@ pub const transversal = @import("transversal.zig");
 pub const solve_forms = @import("solve_forms.zig");
 /// The dense-front kernel and its implementations.
 pub const front = @import("front.zig");
+/// The supernode-panel update: a structure's tiles and the replay by them.
+pub const tile = @import("tile.zig");
+/// Relaxed supernodes: a structure amalgamated, with explicit zeros.
+pub const relax = @import("relax.zig");
 const Lanes = core.lanes.Lanes;
 
 /// R5 (`solveTransposed`, the transpose on the same factors) and R6
@@ -144,6 +150,11 @@ const shared: u32 = std.math.maxInt(u32) - 1;
 /// structure is the one its own first factor would choose.
 const trial: u32 = std.math.maxInt(u32) - 2;
 
+/// The width of a tile on this target, in doubles.
+const tile_width = front.tileWidth(f64);
+/// A structure's tiles at that width.
+const TilePlan = tile.Plan(tile_width);
+
 /// Which system a solve solves: `A x = b` or `A^T y = b`.
 const Orientation = enum { direct, transposed };
 
@@ -198,6 +209,11 @@ pub fn NumericOf(comptime kind: element.Kind) type {
         deviations: []pivot.Deviation = &.{},
         /// Fresh pivoted factors taken because a lane's replay failed its pivot check.
         fallback_count: u64 = 0,
+        /// The seat's tiles, for a batch of one real lane on a thick
+        /// structure (`tile.zig`, K24): its replays go tile by tile.
+        tiles: ?TilePlan = null,
+        /// That lane's tile plane: `tile_width` entries per step, zero between factors.
+        tile_plane: []f64 = &.{},
 
         const Self = @This();
         /// A value plane of this factor's element.
@@ -485,10 +501,18 @@ fn replayPlanes(numeric: anytype, values: @TypeOf(numeric.*).Values, pivoting: P
             // The replay writes every lane's estimates; a lane off the planes keeps its own.
             const condition = batch.condition[first..][0..F.width].*;
             const growth = batch.growth[first..][0..F.width].*;
-            const failed = if (bySupernodes(tables))
-                replay.refactorSupernodes(F, tables, shared_context.values, batch, batch.condition, batch.growth, tables.n, batch.lane_count, first, thresholds.relative, thresholds.absolute)
-            else
-                replay.refactorLanes(F, tables, shared_context.values, batch, batch.condition, batch.growth, tables.n, batch.lane_count, first, thresholds.relative, thresholds.absolute);
+            const failed: F.Mask = failed: {
+                // One real lane with tiles replays tile by tile (K24).
+                if (comptime F.width == 1 and element.kindOf(Batch.Plane) == .real) if (batch.tiles) |*plan| {
+                    assert(batch.lane_count == 1);
+                    const planes = .{ .lower = batch.lower, .upper = batch.upper, .diagonal = batch.diagonal, .work = batch.work, .tile = batch.tile_plane };
+                    break :failed tile.refactor(f64, tile_width, tables, plan, shared_context.values, planes, batch.condition, batch.growth, thresholds.relative, thresholds.absolute);
+                };
+                break :failed if (bySupernodes(tables))
+                    replay.refactorSupernodes(F, tables, shared_context.values, batch, batch.condition, batch.growth, tables.n, batch.lane_count, first, thresholds.relative, thresholds.absolute)
+                else
+                    replay.refactorLanes(F, tables, shared_context.values, batch, batch.condition, batch.growth, tables.n, batch.lane_count, first, thresholds.relative, thresholds.absolute);
+            };
             var lanes_failed: [F.width]bool = @splat(false);
             var mask = F.each(failed);
             while (mask.next()) |lane| lanes_failed[lane] = true;
@@ -659,10 +683,12 @@ fn admitsTrials(numeric: anytype) bool {
     return numeric.deviations.len == 0 or comptime element.kindOf(@TypeOf(numeric.*).Plane) == .real;
 }
 
-/// Allocates the planes of every lane on `structure`.
+/// Allocates the planes of every lane on `structure`, and for one real
+/// lane on a structure where tiles pay (`tile.pays`) its tiles and tile plane.
 fn allocatePlanes(numeric: anytype, gpa: Allocator, structure: *const Symbolic) Allocator.Error!void {
     const kind = comptime element.kindOf(@TypeOf(numeric.*).Plane);
     assert(numeric.seat == .none);
+    assert(numeric.tiles == null);
     const lanes: usize = numeric.lane_count;
     const n: usize = structure.n;
     const lower = try element.allocate(gpa, kind, structure.lower_steps.len * lanes);
@@ -672,6 +698,18 @@ fn allocatePlanes(numeric: anytype, gpa: Allocator, structure: *const Symbolic) 
     const diagonal = try element.allocate(gpa, kind, n * lanes);
     errdefer element.free(gpa, diagonal);
     const work = try element.allocate(gpa, kind, n * lanes);
+    errdefer element.free(gpa, work);
+    if (kind == .real and lanes == 1 and tile.pays(structure)) {
+        var plan: TilePlan = try .init(gpa, structure, tile.lane_use_min);
+        if (plan.tile_count == 0) {
+            plan.deinit(gpa);
+        } else {
+            errdefer plan.deinit(gpa);
+            numeric.tile_plane = try gpa.alloc(f64, n * tile_width);
+            @memset(numeric.tile_plane, 0);
+            numeric.tiles = plan;
+        }
+    }
     numeric.lower = lower;
     numeric.upper = upper;
     numeric.diagonal = diagonal;
@@ -686,6 +724,10 @@ fn freePlanes(numeric: anytype, gpa: Allocator) void {
         .owned => |*owned| owned.deinit(gpa),
     }
     inline for (.{ numeric.lower, numeric.upper, numeric.diagonal, numeric.work }) |plane| element.free(gpa, plane);
+    if (numeric.tiles) |*plan| plan.deinit(gpa);
+    numeric.tiles = null;
+    gpa.free(numeric.tile_plane);
+    numeric.tile_plane = &.{};
     gpa.free(numeric.deviations);
     numeric.deviations = &.{};
     numeric.seat = .none;
@@ -712,6 +754,9 @@ test {
     _ = @import("transversal.zig");
     _ = nested_dissection;
     _ = solve_forms;
+    _ = tile;
+    _ = relax;
+    _ = @import("etree.zig");
 }
 
 const testing = std.testing;
