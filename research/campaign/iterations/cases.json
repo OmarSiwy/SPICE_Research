@@ -1,14 +1,14 @@
 {
  "chain_analog": {
   "files": {
-   ".fine": "5aedb061b2276604",
-   ".ngspice": "6b8e1e185e7c8958",
-   ".txt": "c615c5e36d6c13ad"
+   ".fine": "a7428de27b269ba9",
+   ".ngspice": "69c172f725fd3d98",
+   ".txt": "2e3441635091448a"
   },
   "tran": {
-   "iterations": 438,
+   "iterations": 911,
    "rejected": 0,
-   "steps": 219
+   "steps": 419
   }
  },
  "line_200": {
@@ -33,6 +33,18 @@
    "iterations": 462,
    "rejected": 0,
    "steps": 231
+  }
+ },
+ "logic_10k": {
+  "files": {
+   ".fine": "9bde7d988b2fdf91",
+   ".ngspice": "e15864f6c37df30b",
+   ".txt": "7ca9a1e4c712b267"
+  },
+  "tran": {
+   "iterations": 286,
+   "rejected": 0,
+   "steps": 101
   }
  },
  "logic_clocked": {
@@ -73,26 +85,50 @@
  },
  "opamp_loop": {
   "files": {
-   ".fine": "5298291a6f5e6b7b",
-   ".ngspice": "0bb0071e3e6671c0",
-   ".txt": "000bdf51c0547d46"
+   ".fine": "9254b4c58eace419",
+   ".ngspice": "b8adaef9abd48853",
+   ".txt": "7c7ff1b7cf2fb32a"
   },
   "tran": {
-   "iterations": 840,
+   "iterations": 847,
    "rejected": 0,
    "steps": 419
   }
  },
  "opamp_open": {
   "files": {
-   ".fine": "81377d09ff3087be",
-   ".ngspice": "aa73a48458943037",
-   ".txt": "bbf0a2d4d2ae6eb4"
+   ".fine": "1eeac1df5696b8d7",
+   ".ngspice": "cce37eb361394687",
+   ".txt": "f453bd12ee98f38d"
   },
   "tran": {
-   "iterations": 838,
+   "iterations": 853,
    "rejected": 0,
    "steps": 419
+  }
+ },
+ "ring_10k": {
+  "files": {
+   ".fine": "5bda3791e3c1034b",
+   ".ngspice": "b652f9a730520d00",
+   ".txt": "22ce38e3c319d942"
+  },
+  "tran": {
+   "iterations": 268,
+   "rejected": 0,
+   "steps": 113
+  }
+ },
+ "tran_chain_10k": {
+  "files": {
+   ".fine": "28d7ee06c75d90cf",
+   ".ngspice": "84aacdc3dbfa296d",
+   ".txt": "cf60b1fc5cdbfa42"
+  },
+  "tran": {
+   "iterations": 589,
+   "rejected": 0,
+   "steps": 231
   }
  }
 }
