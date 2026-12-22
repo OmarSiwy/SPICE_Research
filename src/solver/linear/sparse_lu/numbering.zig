@@ -16,6 +16,7 @@
 //! Contents:
 //! - `pub const thick_ratio: u64`: the pairs per entry from which a second run repays.
 //! - `pub fn order(gpa: Allocator, column_starts: []const u32, rows: []const u32, elimination: []u32) Allocator.Error!void`
+//! - `pub fn breadthFirst(column_starts: []const u32, rows: []const u32, vertex_of: []u32, number_of: []u32) void`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -69,13 +70,12 @@ pub fn order(gpa: Allocator, column_starts: []const u32, rows: []const u32, elim
     for (elimination, other) |*column, number| column.* = vertex_of[number];
 }
 
-// ---- private ----
-
 /// Numbers the vertices by the reverse of a breadth-first search from a
-/// vertex at the structure's edge: `vertex_of[number]` and its inverse.
+/// vertex at the structure's edge: `vertex_of[number]` and its inverse, so
+/// that neighbours have near numbers whatever the caller called them.
 /// Each part of the structure the search does not reach starts at its
 /// lowest vertex.
-fn breadthFirst(column_starts: []const u32, rows: []const u32, vertex_of: []u32, number_of: []u32) void {
+pub fn breadthFirst(column_starts: []const u32, rows: []const u32, vertex_of: []u32, number_of: []u32) void {
     const n = vertex_of.len;
     const seen = number_of;
     // The first search starts at a vertex of least degree.

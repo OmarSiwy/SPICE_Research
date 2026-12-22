@@ -122,6 +122,20 @@ fn solved(gpa: Allocator, system: System, x: []f64) !u64 {
     return symbolic.counts.pairs;
 }
 
+/// Solves `system` through the lane factor's own order and groups into `x`;
+/// returns its operations.
+fn solvedInLanes(gpa: Allocator, system: System, x: []f64) !u64 {
+    var plan_made: sparse_lu.row_lanes.Plan(sparse_lu.row_lanes.host_width) = try .init(gpa, system.pattern);
+    defer plan_made.deinit(gpa);
+    var numeric: sparse_lu.row_lanes.Numeric(sparse_lu.row_lanes.host_width) = try .init(gpa, &plan_made);
+    defer numeric.deinit(gpa);
+    const accuracy: core.Accuracy = .{};
+    try testing.expect(numeric.factor(&plan_made, system.values, accuracy.pivtol));
+    @memcpy(x, system.rhs);
+    numeric.solve(&plan_made, x);
+    return plan_made.counts.operations;
+}
+
 /// Fails unless `x` satisfies `system` row by row to a thousandth of
 /// ngspice's own bound (`reltol` of the row's terms plus `abstol`): the
 /// residual recomputed from the slots, with no factor in it. It holds
@@ -147,12 +161,12 @@ fn expectSatisfied(system: System, x: []const f64, scratch: []f64) !void {
     }
 }
 
-/// Fails unless `circuit`'s system at step weight `weight` costs the same
+/// Fails unless `circuit`'s system, solved by `solve`, at step weight `weight` costs the same
 /// within `cost_ratio_max` under every numbering, every solution satisfies
 /// it, and, where the step's charges keep it well conditioned (`weight`
 /// not zero), every solution is the first within ngspice's own bound
 /// (`reltol` relative plus `vntol` on a voltage, `abstol` on a current).
-fn expectNumberingFree(gpa: Allocator, circuit: *const Circuit, weight: f64, seed: u64) !void {
+fn expectNumberingFree(gpa: Allocator, circuit: *const Circuit, weight: f64, seed: u64, solve: *const fn (Allocator, System, []f64) anyerror!u64) !void {
     var prng: std.Random.DefaultPrng = .init(seed);
     const random = prng.random();
     var kept: std.heap.ArenaAllocator = .init(gpa);
@@ -163,7 +177,7 @@ fn expectNumberingFree(gpa: Allocator, circuit: *const Circuit, weight: f64, see
     const expected = try kept.allocator().alloc(f64, n);
     const x = try kept.allocator().alloc(f64, n);
     const scratch = try kept.allocator().alloc(f64, 2 * n);
-    var least = try solved(gpa, own, expected);
+    var least = try solve(gpa, own, expected);
     var most = least;
     try expectSatisfied(own, expected, scratch);
     for (number, 0..) |*to, from| to.* = @intCast(from);
@@ -173,7 +187,7 @@ fn expectNumberingFree(gpa: Allocator, circuit: *const Circuit, weight: f64, see
         var arena: std.heap.ArenaAllocator = .init(gpa);
         defer arena.deinit();
         const system = try renumbered(arena.allocator(), own, number);
-        const pairs = try solved(gpa, system, x);
+        const pairs = try solve(gpa, system, x);
         least = @min(least, pairs);
         most = @max(most, pairs);
         try expectSatisfied(system, x, scratch);
@@ -196,7 +210,7 @@ test "a supply mesh with cells costs the same and answers the same under 100 num
     const gpa = testing.allocator;
     var circuit = try circuits.cmosGrid(gpa, .bsim4va, .{ .rows = 12, .stages = 12, .segments = 4, .n = cards.bsim4_nch.parameters, .p = cards.bsim4_pch.parameters });
     defer circuit.deinit();
-    for ([_]f64{ 0, 1e9 }) |weight| try expectNumberingFree(gpa, &circuit, weight, 0x5ee1);
+    for ([_]f64{ 0, 1e9 }) |weight| try expectNumberingFree(gpa, &circuit, weight, 0x5ee1, solved);
 }
 
 test "a chain through RC wires in a transient step costs the same and answers the same under 100 numberings of its unknowns" {
@@ -204,5 +218,19 @@ test "a chain through RC wires in a transient step costs the same and answers th
     const gpa = testing.allocator;
     var circuit = try circuits.cmosChain(gpa, .bsim4va, .{ .stages = 100, .segments = 10, .pulse = true, .n = cards.bsim4_nch.parameters, .p = cards.bsim4_pch.parameters });
     defer circuit.deinit();
-    try expectNumberingFree(gpa, &circuit, 2e12, 0x7a41);
+    try expectNumberingFree(gpa, &circuit, 2e12, 0x7a41, solved);
+}
+
+test "thin circuits in lanes cost the same and answer the same under 100 numberings of their unknowns" {
+    // Oracle: as above, through the lane factor (`sparse_lu.row_lanes`), whose rows are
+    // laid out by level and shape: a level rule that misses a row reads it before it is
+    // solved, and the residual shows it. The chain through RC wires in a 1 ps step, and
+    // the bare chain at its operating point, 54 unknowns, where groups are short.
+    const gpa = testing.allocator;
+    var wired = try circuits.cmosChain(gpa, .bsim4va, .{ .stages = 100, .segments = 10, .pulse = true, .n = cards.bsim4_nch.parameters, .p = cards.bsim4_pch.parameters });
+    defer wired.deinit();
+    try expectNumberingFree(gpa, &wired, 2e12, 0x7a41, solvedInLanes);
+    var bare = try circuits.cmosChain(gpa, .bsim4va, .{ .stages = 50, .segments = 0, .pulse = true, .n = cards.bsim4_nch.parameters, .p = cards.bsim4_pch.parameters });
+    defer bare.deinit();
+    for ([_]f64{ 0, 2e12 }) |weight| try expectNumberingFree(gpa, &bare, weight, 0x54, solvedInLanes);
 }

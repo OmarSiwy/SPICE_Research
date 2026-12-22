@@ -14,6 +14,9 @@
 //! Cites: build brief 2.5 items 1 and 5, 4.9; docs/DECISIONS.md OR3, OR4 and TK8.
 //!
 //! Contents:
+//! - `pub const LanePlan`: the thin factor's rows laid out in lanes for this host.
+//! - `pub fn lanesOf(gpa: Allocator, pattern: Pattern, incumbent: sparse_lu.Counts, overrides: plan.Overrides, contract: plan.Contract, queries: []const core.Query) sparse_lu.Error!?LanePlan`
+//! - `pub fn lanesMayPay(unknowns: u32, incumbent: sparse_lu.Counts, refactors: u64) bool`, `pub fn lanesPay(unknowns: u32, incumbent: sparse_lu.Counts, lanes: sparse_lu.row_lanes.Counts) bool`
 //! - `pub fn dissects(gpa: Allocator, pattern: Pattern, incumbent: *const sparse_lu.Symbolic, overrides: plan.Overrides, contract: plan.Contract, queries: []const core.Query) Allocator.Error!bool`
 //! - `pub fn expectedRefactors(queries: []const core.Query) u64`
 //! - `pub fn dissectionPays(gpa: Allocator, pattern: Pattern, incumbent: *const sparse_lu.Symbolic, refactors: u64) Allocator.Error!bool`
@@ -37,6 +40,9 @@ const nested_dissection = sparse_lu.nested_dissection;
 const Pattern = core.pattern.Pattern;
 const Circuit = core.circuit.Circuit;
 
+/// The thin factor's rows laid out in lanes for this host.
+pub const LanePlan = sparse_lu.row_lanes.Plan(sparse_lu.row_lanes.host_width);
+
 /// What N2's trial solve measured on one topology.
 pub const Trial = struct {
     /// g: the Krylov steps of the one preconditioned solve.
@@ -44,6 +50,18 @@ pub const Trial = struct {
     /// The mesh factor's scaled-condition estimate; null without a mesh block.
     condition: ?f64,
 };
+
+/// The most multiply-add pairs a row of the incumbent's factor may average
+/// for the lane factor to be tried: independent sets quadruple a chain's.
+const lane_pairs_max = 8;
+
+/// The fewest refactors a session is expected to take for the plan to be
+/// made: it costs about LANES_COST of them.
+const lane_refactors_min = 100;
+
+/// What a column of the incumbent's factor and solve costs beside its
+/// entries, in the unit of `lanes.Counts.operations`.
+const lane_column_operations = 8;
 
 /// The technique the trial assembles, the operating point's.
 const Technique = techniques.Module(.charge_flux_mna);
@@ -100,6 +118,40 @@ pub fn dissectionPays(gpa: Allocator, pattern: Pattern, incumbent: *const sparse
         .entries = entries,
         .symmetric_pairs = .{ minimum.pairs, nested.pairs },
     });
+}
+
+/// The thin factor of `pattern` laid out in lanes (`sparse_lu.row_lanes`),
+/// which the caller owns, or null where it would not repay itself: under a
+/// contract without rounding class, on a factor too thick for the order
+/// (`incumbent`, minimum degree's counts), over too few refactors, or where
+/// too few rows are alike. A pin of the order builds it on any pattern.
+/// Allocates the plan from `gpa`. Errors: `OutOfMemory`,
+/// `StructurallySingular`.
+pub fn lanesOf(gpa: Allocator, pattern: Pattern, incumbent: sparse_lu.Counts, overrides: plan.Overrides, contract: plan.Contract, queries: []const core.Query) sparse_lu.Error!?LanePlan {
+    const pinned = overrides.ordering == .independent_sets;
+    if (!pinned) {
+        if (overrides.ordering != null or !contract.allows(.rounding)) return null;
+        if (!lanesMayPay(pattern.unknownCount(), incumbent, expectedRefactors(queries))) return null;
+    }
+    var made: LanePlan = try .init(gpa, pattern);
+    if (pinned or lanesPay(pattern.unknownCount(), incumbent, made.counts)) return made;
+    made.deinit(gpa);
+    return null;
+}
+
+/// Whether laying the rows out in lanes could repay itself, before it is
+/// done: a thin factor by the incumbent's counts (`lane_pairs_max` a row, or
+/// independent sets fill it in) and enough refactors.
+pub fn lanesMayPay(unknowns: u32, incumbent: sparse_lu.Counts, refactors: u64) bool {
+    assert(unknowns >= 1);
+    return incumbent.pairs <= lane_pairs_max * unknowns and refactors >= lane_refactors_min;
+}
+
+/// Whether the plan made is the cheaper: its vector operations against the
+/// incumbent's scalar ones, a pair, an entry and a column each at its cost.
+pub fn lanesPay(unknowns: u32, incumbent: sparse_lu.Counts, lanes: sparse_lu.row_lanes.Counts) bool {
+    const columns = lane_column_operations * @as(u64, unknowns);
+    return lanes.operations < incumbent.pairs + 2 * incumbent.nonzeros + columns;
 }
 
 /// Whether N2 could pay on this topology at the fewest Krylov steps: a

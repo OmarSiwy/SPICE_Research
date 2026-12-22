@@ -28,6 +28,7 @@
 //! - `pub const transversal`: the zero-free diagonal, which P4's waves match equations by (`transversal.zig`).
 //! - `pub const front`: the dense-front kernel, its implementations named by `front.Kernel` (`front.zig`).
 //! - `pub const tile`: the supernode-panel update, a structure's tiles and the replay by them (`tile.zig`).
+//! - `pub const row_lanes`: the thin factor of one circuit, its alike rows in lanes (`lanes.zig`).
 //! - `pub const relax`: relaxed supernodes, a structure amalgamated with explicit zeros (`relax.zig`).
 //! - `pub const solve_forms`: replay, inverted blocks and inverse products, with a factor per lane or one shared (`solve_forms.zig`).
 //! - `pub const Element`, `pub const Split`: the element a factor holds, and a complex plane (`element.zig`).
@@ -71,6 +72,8 @@ pub const solve_forms = @import("solve_forms.zig");
 pub const front = @import("front.zig");
 /// The supernode-panel update: a structure's tiles and the replay by them.
 pub const tile = @import("tile.zig");
+/// The thin factor of one circuit, its alike rows in lanes.
+pub const row_lanes = @import("lanes.zig");
 /// Relaxed supernodes: a structure amalgamated, with explicit zeros.
 pub const relax = @import("relax.zig");
 const Lanes = core.lanes.Lanes;
@@ -773,6 +776,7 @@ test {
     _ = element;
     _ = @import("minimum_degree.zig");
     _ = @import("numbering.zig");
+    _ = @import("independent_sets.zig");
     _ = @import("resume.zig");
     _ = @import("transversal.zig");
     _ = nested_dissection;

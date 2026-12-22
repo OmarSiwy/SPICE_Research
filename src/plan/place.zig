@@ -225,7 +225,8 @@ fn locate(at: *Field, what: planning.Combination, machine: *const Machine, probl
     // The ordering first: every price after it reads its factor's counts.
     at.* = .ordering;
     const registered_ordering = try registeredOr(planning.Ordering, overrides.ordering, .minimum_degree, .nested_dissection, .nested_dissection, problem, contract);
-    set(&located, .ordering, orderingByCounts(registered_ordering, problem, overrides.factor));
+    const filling = orderingByCounts(registered_ordering, problem, overrides.factor);
+    set(&located, .ordering, try orderingInLanes(filling, what, problem, contract, overrides));
     const priced = pricedUnder(problem, located.values.ordering);
     const features = &priced;
 
@@ -402,11 +403,31 @@ fn orderingByCounts(choice: Choice(planning.Ordering), features: *const Features
     return choice;
 }
 
+/// The lane factor's order in place of `filling`, the choice made for its
+/// fill: where the symbolic step laid the thin factor out in lanes and the
+/// problem factors one circuit at a time (one lane, or a warm sweep, whose
+/// segments run alone), on the host, replayed. A pin is held to the same.
+fn orderingInLanes(filling: Choice(planning.Ordering), what: planning.Combination, features: *const Features, contract: Contract, overrides: Overrides) Error!Choice(planning.Ordering) {
+    const pinned = overrides.ordering == .independent_sets;
+    if (!pinned and filling.value != .minimum_degree) return filling;
+    if (overrides.ordering != null and !pinned) return filling;
+    const alone = features.lanes == 1 or what.sweep == .warm;
+    const steps = features.family == .operating_point or features.family == .transient;
+    const replayed = (overrides.solve_form orelse .replay) == .replay and (overrides.factor orelse .cpu) == .cpu;
+    const admitted = features.rows_in_lanes and alone and steps and replayed and what.linear == .sparse_lu;
+    // A session's pin says nothing to its analyses that never step a real factor.
+    if (pinned and !steps) return .{ .value = .minimum_degree, .reason = .not_applicable };
+    if (pinned and !admitted) return error.PinNotApplicable;
+    if (!admitted) return filling;
+    if (!contract.allows(.rounding)) return if (pinned) error.PinForbidden else .{ .value = filling.value, .class = filling.class, .reason = .contract_forbids };
+    return .{ .value = .independent_sets, .class = .rounding, .reason = if (pinned) .pinned else .rows_alike };
+}
+
 /// The problem as the prices of a plan under `ordering` read it: the
 /// dissected factor's counts under nested dissection when they are known.
 fn pricedUnder(features: *const Features, ordering: planning.Ordering) Features {
     return switch (ordering) {
-        .minimum_degree => features.*,
+        .minimum_degree, .independent_sets => features.*,
         .nested_dissection => if (features.dissected) |factor| features.withFactor(factor) else features.*,
     };
 }
