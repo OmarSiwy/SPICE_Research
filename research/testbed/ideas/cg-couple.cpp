@@ -3,7 +3,9 @@
 // changes: the exact all-at-once Newton system of r5w-W is solved by GMRES in place of the solves in a row. What is held
 //          constant over the window: by=free (wires, mean capacitances, `mean` times the mean channel conductance of each
 //          card), by=window (every device's own mean over the window: the best any constant matrix could know), by=lane
-//          (each step's own matrix, no coupling in time)
+//          (each step's own matrix, no coupling in time), by=pencil (free, made symmetric and once for the whole run: one
+//          sparse symmetric factor for each length of step), by=net (pencil without the capacitors between
+//          channel-connected blocks: factors, inverses and eigenbases fall into small blocks)
 // class: exact, at a stop that leaves Newton's rounds as they are
 // bench: tran
 // hooks: couple
@@ -12,6 +14,8 @@
 // kill: a constant-in-time preconditioner (free or window) is dead when, at every width from 16 to 128 on logic_1k, the
 //       dependent rounds (evaluations of the window plus applications of the preconditioner) are over half of the least a
 //       window of one needs with the same preconditioner; Newton's rounds within 5% of the exact sweep's
+//       pencil and net (written before their first run): dead when, at stop=1e-1 on logic_1k, their least number of rounds
+//       plus applications over widths 8 to 64 is over 1.5 times that of by=free (801), so over 1,200
 // kill-if: note("logic_1k", "applications") + note("logic_1k", "rounds_in_all") > 2000
 // record: ParaDiag's averaged Jacobian: 2 to 3 passes when linear, 319 to 540 once a transistor cuts off (round 1, A8, toy)
 #include "../engine/run.hpp"
@@ -118,12 +122,52 @@ struct Coupled {
     }
 };
 
-void hold(Coupled& s, const std::string& by, double mean) {
+// A symmetric pencil of the wires, the devices' own capacitances as branches and a mean channel conductance, made once.
+struct Pencil { Vec G, C; int blocks = 0, largest = 0; };
+
+void make_pencil(const Run& run, const Rows& rows, double mean, bool nets, Pencil& p) {
+    const Circuit& c = run.circuit;
+    p.G.assign(rows.column.size(), 0);
+    p.C = p.G;
+    auto branch = [&](Vec& M, int aa, int ab, int ba, int bb, double v) {
+        for (auto [slot, value] : {std::pair<int, double>{aa, v}, {ab, -v}, {ba, -v}, {bb, v}}) if (run.entry_of_slot[slot] >= 0) M[run.entry_of_slot[slot]] += value;
+    };
+    for (size_t i = 0; i < c.resistors.size(); i++) { const auto& t = c.resistor_slots[i]; branch(p.G, t[0], t[1], t[2], t[3], 1 / c.resistors[i].value); }
+    for (size_t i = 0; i < c.capacitors.size(); i++) { const auto& t = c.capacitor_slots[i]; branch(p.C, t[0], t[1], t[2], t[3], c.capacitors[i].value); }
+    const Lane& lane = run.window[0];
+    Vec sum(c.cards.size()), met(c.cards.size());
+    for (size_t i = 0; i < c.devices.size(); i++) { sum[c.devices[i].card] += std::fabs(lane.device[i].model.g[0]); met[c.devices[i].card]++; }
+    for (size_t i = 0; i < c.devices.size(); i++) {
+        const auto& t = c.device_slots[i];
+        const auto& m = lane.device[i].model;
+        for (int a = 0; a < 4; a++) for (int b = a + 1; b < 4; b++)
+            branch(p.C, t[4 * a + a], t[4 * a + b], t[4 * b + a], t[4 * b + b], std::max(0., -(m.c[4 * a + b] + m.c[4 * b + a]) / 2));
+        branch(p.G, t[0], t[2], t[8], t[10], mean * sum[c.devices[i].card] / met[c.devices[i].card] + 1e-9);
+    }
+    Ints parent(rows.n);
+    for (int i = 0; i < rows.n; i++) parent[i] = i;
+    auto find = [&](int i) { while (parent[i] != i) i = parent[i] = parent[parent[i]]; return i; };
+    for (int r = 0; r < rows.n; r++) for (int q = rows.start[r]; q < rows.start[r + 1]; q++)
+        if (rows.column[q] != r && (p.G[q] != 0 || (!nets && p.C[q] != 0))) parent[find(r)] = find(rows.column[q]);
+    for (int r = 0; r < rows.n; r++) for (int q = rows.start[r]; q < rows.start[r + 1]; q++)
+        if (find(r) != find(rows.column[q])) p.C[q] = 0;                    // the far end is held
+    Ints size(rows.n);
+    for (int i = 0; i < rows.n; i++) p.largest = std::max(p.largest, ++size[find(i)]);
+    for (int v : size) p.blocks += v > 0;
+}
+
+void hold(Coupled& s, const std::string& by, double mean, Pencil& pencil) {
     Run& run = s.run;
     const Circuit& c = run.circuit;
     s.G0.resize(s.width); s.C0.resize(s.width); s.factor.resize(s.width);
     Vec G(s.rows.column.size()), C(s.rows.column.size());
-    if (by == "exact") { s.G0 = s.G; s.C0 = s.C; }     // the check of this file: one application, whatever the window
+    if (by == "pencil" || by == "net") {
+        if (pencil.G.empty()) make_pencil(run, s.rows, mean, by == "net", pencil);
+        run.count.notes["blocks"] = pencil.blocks;
+        run.count.notes["largest_block"] = pencil.largest;
+        for (int k = 0; k < s.width; k++) { s.G0[k] = pencil.G; s.C0[k] = pencil.C; }
+    }
+    else if (by == "exact") { s.G0 = s.G; s.C0 = s.C; }     // the check of this file: one application, whatever the window
     else if (by == "lane") { s.in_time = false; s.G0 = s.G; s.C0 = s.C; }
     else {
         for (int k = 0; k < s.width; k++) for (size_t p = 0; p < G.size(); p++) { G[p] += s.G[k][p] / s.width; C[p] += s.C[k][p] / s.width; }
@@ -156,11 +200,12 @@ IDEA(couple, "cg-couple") {
     const std::string by = run.options.count("by") ? run.options.at("by") : "free";
     const double mean = run.option("mean", 1), stop = run.option("stop", 1e-3);
     const int most = run.option("most", 400);
+    auto pencil = std::make_shared<Pencil>();
     run.hooks.couple.replace(idea, [=](Run& run, std::vector<Vec>& dx) {
         Coupled s(run);
         const int n = s.n, width = s.width;
         for (const Lane& lane : run.window) { s.G.push_back(s.unknown(lane.G)); s.C.push_back(s.unknown(lane.C)); }
-        hold(s, by, mean);
+        hold(s, by, mean, *pencil);
         Vec b = s.right_side(), scale(b.size());
         for (int k = 0; k < width; k++) for (int u = 0; u < n; u++) {
             const Lane& lane = run.window[k];

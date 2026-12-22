@@ -27,4 +27,4 @@ for width in widths:
             print(f"{case:15} {width:>5} {variant:16} {done.stderr.strip()[-90:]}", flush=True); continue
         d = json.loads(done.stdout); c, n, e = d["counts"], d["notes"], d.get("error", {"worst": 0, "rms": 0})
         a = int(n.get("applications", 0))
-        print(f"{case:15} {width:>5} {variant:16} {c['steps']:5} {c['rejected']:4} {c['rounds']:6} {c['evaluations'] / d['size']['devices']:9.0f} {a:8} {a / c['rounds']:7.1f} {int(n.get('most', 0)):5} {a + c['rounds']:7} {e['worst']:9.5f} {e['rms']:10.7f}", flush=True)
+        print(f"{case:15} {width:>5} {variant:16} {c['steps']:5} {c['rejected']:4} {c['rounds']:6} {c['evaluations'] / d['size']['devices']:9.0f} {a:8} {a / c['rounds']:7.1f} {int(n.get('most', 0)):5} {a + c['rounds']:7} {e['worst']:9.5f} {e['rms']:10.7f} {'' if 'blocks' not in n else 'blocks %d, largest %d' % (n['blocks'], n['largest_block'])}", flush=True)
