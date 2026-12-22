@@ -101,7 +101,7 @@ def ready(name):
 def simulate(case, idea, settings, wave):
     base = case.partition("@")[0]
     order = os.path.join(HERE, "orders", base + ".metis.order")
-    order = [f"order={order}"] if os.path.exists(order) else [] if idea == "fronts" else ["order=amd"]
+    order = [f"order={order}"] if os.path.exists(order) and "~" not in case else [] if idea == "fronts" else ["order=amd"]
     named = [] if idea == "static" else [f"ideas={idea}", *order]
     done = subprocess.run([BINARY, "tran", case, f"data={DATA}", *named, *settings, f"waveform={wave}"], capture_output=True, text=True)
     return json.loads(done.stdout) if done.returncode == 0 else {"refused": done.stderr.strip()[-200:]}
