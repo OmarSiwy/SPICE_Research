@@ -15,6 +15,11 @@
 //          Newton ends with an update under this, which is taken
 //          rail=64: wires of more nodes in one piece are a mesh: a linear block of its own, solved with its own matrix
 //          alone (one factor a step length, kept), the transistors' currents on its right side
+//          A mesh whose iteration does not halve takes the transistors' slopes and a factor of its own for that solve.
+//          rate=1: accept by what the sweeps still have to give, r / (1 - r) x the last change under `settle`, r being the
+//          ratio of a step's last two changes (R1-A4r, for sweeps): a loop that creeps is not mistaken for one that stands.
+//          0: the last change alone. A step with a block that did not settle is never accepted.
+//          budget=0: 1 lets engine/budget.hpp say when a device keeps its model, in place of `replay`
 // kill: priced on 16 cores (work / 16 + the longest dependent path) over 160 ms on logic_10k, half of what 50x allows; or
 //       over the accuracy limit on any case of quiet, busy, gain and attack
 // kill-if: note("logic_10k", "ms_16") > 160 or max(accuracy("quiet"), accuracy("busy"), accuracy("gain"), accuracy("attack")) > 1
@@ -23,6 +28,7 @@
 // Notes: ms_1, ms_16, ms_32 the priced loop on so many cores without barriers; ms_16_barriers with one of 0.92 us after
 // every level of every sweep; path_ms the longest dependent path alone; sweeps a step is in; moved steps; fill, the share of
 // the eight lanes of an evaluation block that is used when the blocks of a level are evaluated together.
+#include "../engine/budget.hpp"
 #include "flow.hpp"
 #include <cmath>
 #include <map>
@@ -37,13 +43,20 @@ struct Relaxation {
     const int width;
     const double settle, still, replay, enough;
     double low = 0, high = 0;
+    const bool by_rate, budget;
+    const ReplayBudget rule;
+    std::vector<Curve> curve;
 
     // What a step of the window holds beside its lane.
     struct Side {
         std::vector<Vec> seen;                              // by block: what it read when it was last solved
         std::vector<char> valid;                            // by device: its model belongs to this step or the one before
         Vec ready;                                          // by node: priced time at which its value was known
-        double moved = 1e300;                               // the largest change in the last sweep, in tolerances
+        double moved = 1e300, before = 1e300;               // the largest change in the last sweep and in the one before, in tolerances
+        double left() const {                               // what the sweeps to come would still change
+            const double r = std::min(std::max(before > 0 ? moved / before : 1, .05), 1.);
+            return moved == 0 ? 0 : r >= 1 ? 1e300 : moved * r / (1 - r);
+        }
         int sweeps = 0;
         bool bounded = false;
     };
@@ -69,7 +82,7 @@ struct Relaxation {
         std::vector<Ints> rows(n);
         for (int j = 0; j < n; j++) rows[j].push_back(j);
         auto couple = [&](int p, int q) { if (p >= 0 && q >= 0) rows[p].push_back(q); };
-        if (!block.mesh) for (int i : block.devices) for (int p : c.devices[i].node) for (int q : c.devices[i].node) couple(column[p], column[q]);
+        for (int i : block.devices) for (int p : c.devices[i].node) for (int q : c.devices[i].node) couple(column[p], column[q]);
         for (auto* list : {&block.resistors, &block.capacitors})
             for (int i : *list) { const auto& e = (list == &block.resistors ? c.resistors : c.capacitors)[i]; couple(column[e.a], column[e.b]); couple(column[e.b], column[e.a]); }
         found->rows.n = n;
@@ -88,7 +101,8 @@ struct Relaxation {
     }
 
     explicit Relaxation(Run& r) : run(r), c(r.circuit), flow(signal_flow(r.circuit, r.option("merge", 64), r.option("rail", 64))), width(r.option("width", 8)),
-        settle(r.option("settle", 1)), still(r.option("still", .1)), replay(r.option("replay", 1e-4)), enough(r.option("enough", 3)) {
+        settle(r.option("settle", 1)), still(r.option("still", .1)), replay(r.option("replay", 1e-4)), enough(r.option("enough", 3)),
+        by_rate(r.option("rate", 1)), budget(r.option("budget", 0)), rule([&] { ReplayBudget b = ReplayBudget::of(r); b.length = r.end; return b; }()), curve(r.circuit.devices.size()) {
         for (const Source& s : c.sources) { low = std::min(low, s.is_dc ? s.value : std::min(s.low, s.high)); high = std::max(high, s.is_dc ? s.value : std::max(s.low, s.high)); }
         column.assign(c.nodes, -1);
         front_ready.assign(c.nodes, 0);
@@ -163,19 +177,24 @@ struct Relaxation {
         double cost = 0;
         Sparse* large = n > 6 ? &factor_of(b) : nullptr;
         Ints late;
+        std::vector<Linear> old;
+        double last = 1e300;
+        bool whole = !block.mesh, failed = false;            // whole: with the transistors' slopes
         for (int iteration = 1;; iteration++) {
-            late.clear(); points.clear();
+            late.clear(); points.clear(); old.clear();
             for (int i : block.devices) {
                 const double* at = lane.device[i].model.at;
                 std::array<double, 4> p;
                 double move = 0;
                 for (int q = 0; q < 4; q++) { p[q] = lane.x[c.devices[i].node[q]]; move = std::max(move, std::fabs(p[q] - at[q])); }
                 const bool crossed = (p[0] >= p[2]) != (at[0] >= at[2]);        // the charges have a kink there
-                if (mine.valid[i] && move <= replay && !crossed) continue;
+                if (mine.valid[i] && (budget ? rule.replays(curve[i], p.data(), at) : move <= replay && !crossed)) continue;
+                if (budget) old.push_back(lane.device[i].model);
                 late.push_back(i); points.push_back(p); mine.valid[i] = 1;
             }
             run.count.tests += block.devices.size();
             if (!late.empty()) run.evaluate_devices(lane, late, points);
+            for (size_t j = 0; j < old.size(); j++) rule.learn(curve[late[j]], lane.device[late[j]].model, old[j]);
             together[((long)block.level << 40) | ((long)k << 20) | iteration] += late.size();
             if (large) entry.assign(large->rows.column.size(), 0); else A.assign(n * n, 0);
             y.assign(n, 0);
@@ -191,7 +210,7 @@ struct Relaxation {
                     for (int q = 0; q < 4; q++) {
                         const double slope = m.g[4 * r + q] + alpha * m.c[4 * r + q];
                         f += slope * d[q];
-                        if (column[node[q]] >= 0 && !block.mesh) add(large, n, row, column[node[q]], slope);
+                        if (column[node[q]] >= 0 && whole) add(large, n, row, column[node[q]], slope);
                     }
                     y[row] -= f;
                 }
@@ -212,7 +231,7 @@ struct Relaxation {
             } else {
                 const Counts was = run.count;
                 Vec* factor = &large->factor;
-                if (block.mesh) {
+                if (!whole) {
                     factor = &large->kept[alpha];
                     if (factor->empty()) { large->lu.factor(entry, *factor, run.count); run.count.notes["mesh_factors"]++; }
                     if (large->kept.size() > 40) { Vec keep = *factor; large->kept.clear(); factor = &(large->kept[alpha] = keep); }
@@ -232,7 +251,9 @@ struct Relaxation {
             }
             run.count.notes["block_iterations"]++;
             if (worst <= enough) break;
-            if (iteration == 60) { run.count.notes["blocks_not_solved"]++; break; }
+            if (iteration == 60) { run.count.notes["blocks_not_solved"]++; failed = true; break; }
+            if (!whole && worst > .5 * last) { whole = true; run.count.notes["mesh_whole"]++; }
+            last = worst;
         }
         // Its charges at the new point, along the same models.
         for (int j = 0; j < n; j++) y[j] = 0;
@@ -247,7 +268,7 @@ struct Relaxation {
             if (column[e.a] >= 0) y[column[e.a]] += q;
             if (column[e.b] >= 0) y[column[e.b]] -= q;
         }
-        double change = 0, at = 0;
+        double change = failed ? 1e300 : 0, at = 0;
         const Vec& earlier = k ? side[k - 1].ready : front_ready;
         for (int j = 0; j < n; j++) {
             const int m = block.nodes[j];
@@ -272,7 +293,7 @@ struct Relaxation {
         sweeps++;
         run.count.rounds++;
         run.count.iterations += run.window.size();
-        for (Side& s : side) { s.moved = 0; s.sweeps++; }
+        for (Side& s : side) { s.before = s.moved; s.moved = 0; s.sweeps++; }
         std::fill(level_work.begin(), level_work.end(), 0);
         std::fill(level_longest.begin(), level_longest.end(), 0);
         together.clear();
@@ -341,7 +362,7 @@ struct Relaxation {
             const double u = std::min((lane.time - time[j - 1]) / (time[j] - time[j - 1]), 1.);
             for (int m : c.node_of) lane.x[m] = old[j - 1][m] + u * (old[j][m] - old[j - 1][m]);
             for (Vec& seen : side[k].seen) if (!seen.empty()) seen.assign(seen.size(), 1e300);       // solve again, from these values
-            side[k].moved = 1e300;
+            side[k].moved = side[k].before = 1e300;
             side[k].bounded = false;
             run.count.notes["moved"]++;
         }
@@ -352,7 +373,7 @@ struct Relaxation {
         size_t done = 0;
         while (done < run.window.size()) {
             Lane& lane = run.window[done];
-            if (!(side[done].moved <= settle)) break;
+            if (!((by_rate ? side[done].left() : side[done].moved) <= settle)) break;
             Clock clock = lane.before;
             const bool good = run.hooks.judge(run, clock, lane.step, lane.bound);
             run.clock = clock;
