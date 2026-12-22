@@ -384,10 +384,11 @@ fn measured(regions: []const struct { region: Region, median: u64, items: u64 = 
         .rates = @splat(null),
         .plan = .{
             .what = .{ .technique = .charge_flux_mna, .nonlinear = .newton_limiting, .linear = .dense_lu, .integrator = .none, .steady = .none, .initialiser = .continuation, .bypass = .none, .estimator = .none, .sweep = .none },
-            .where = .{ .ordering = .minimum_degree, .evaluate = .cpu, .factor = .cpu, .solve_form = .replay, .preconditioner = .double, .lane_width = .w1, .threads = 1, .card = null, .factor_buy_after = 0 },
+            .where = .{ .ordering = .minimum_degree, .evaluate = .cpu, .factor = .cpu, .solve_form = .replay, .preconditioner = .double, .lane_width = .w1, .model_width = .w1, .threads = 1, .card = null, .factor_buy_after = 0 },
             .classes = @splat(.exact),
             .reasons = @splat(.incumbent),
             .estimate_nanoseconds = @splat(null),
+            .evaluate_basis = .measured,
         },
         .outcome = .{ .queries = 1, .failed = 0, .iterations_max = 6 },
         .evaluations = .{ .instances = .initFill(0) },

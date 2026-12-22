@@ -19,7 +19,7 @@
 //! - `pub const TimeRow`, `ScalingRow`, `PairRow`, `FactorRow`, `LaneRow`, `WidthRow`, `SolveFormRow`: measured rows.
 //! - `pub const KernelForm = enum(u8)`: the memory form of a batched factor kernel.
 //! - `pub const HostModel`, `HostFactor`, `Host`: the host side.
-//! - `pub const CardModel`, `Card`: one card.
+//! - `pub const Coverage`, `CardModel`, `Card`: one card.
 //! - `pub const Machine = struct`: one host and its cards.
 //! - `pub const Flaw = enum(u8)`: why a machine cannot be planned on.
 //! - `pub const ParseError`: why `parse` refused.
@@ -40,7 +40,7 @@ const SolveForm = @import("plan.zig").SolveForm;
 pub const Evidence = enum(u8) {
     /// Measured by this core's calibration on this machine.
     measured,
-    /// Measured on the card with stand-in kernels (research round 4).
+    /// Measured on the card with stand-in kernels, or kernels of this core outside it (research round 4, `research/campaign/card/kernel`).
     measured_on_card,
     /// Measured by ESpice on this machine.
     espice_measured,
@@ -208,10 +208,21 @@ pub const Host = struct {
     models: []const HostModel = &.{},
 };
 
+/// What the evaluation rows of a card's model time.
+pub const Coverage = enum(u8) {
+    /// A whole pass of the device stage, as the host's rows time it.
+    pass,
+    /// The evaluation kernel's launch and its wait alone, without limiting,
+    /// gathering and pulling: a floor under a pass. It may say how long at
+    /// least; it never places work.
+    kernel,
+};
+
 /// One device model on a card.
 pub const CardModel = struct {
     kernel: []const u8,
-    /// One evaluation pass end to end, the fixed cost of the round trip included, by instance count.
+    covers: Coverage = .pass,
+    /// One evaluation pass, or the part of it `covers` names, the fixed cost of the round trip included, by instance count.
     evaluate: []const TimeRow = &.{},
 };
 

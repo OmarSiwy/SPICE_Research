@@ -714,6 +714,7 @@ test "place with nothing known keeps the incumbent on one host thread" {
         .solve_form = .replay,
         .preconditioner = .double,
         .lane_width = exec.width_suggested,
+        .model_width = exec.width_suggested,
         .threads = 1,
         .card = null,
         .factor_buy_after = 0,
@@ -721,6 +722,9 @@ test "place with nothing known keeps the incumbent on one host thread" {
     try std.testing.expectEqual(Reason.no_card, plan.reasonOf(.evaluate));
     try std.testing.expectEqual(Reason.unmeasured_default, plan.reasonOf(.threads));
     for (plan.classes) |class| try std.testing.expectEqual(Class.exact, class);
-    for (plan.estimate_nanoseconds) |priced| try std.testing.expectEqual(@as(?f64, null), priced);
+    // Nothing but the diodes has a price, and the plan says that it is a default.
+    for (std.enums.values(probe.Region), plan.estimate_nanoseconds) |region, priced| try std.testing.expectEqual(region == .evaluate, priced != null);
+    try std.testing.expectEqual(planning.Basis.class_default, plan.evaluate_basis);
+    try std.testing.expectEqual(Reason.model_has_no_row, plan.reasonOf(.model_width));
     try std.testing.expectEqual(@as(?Refusal, null), refusal(&bare, &features, .{}, .{}));
 }

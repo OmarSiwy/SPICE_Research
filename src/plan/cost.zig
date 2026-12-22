@@ -15,6 +15,7 @@
 //! - `pub const default_nanoseconds_per_output`: the price of a model nobody measured.
 //!     - `pub const in_lanes`, `alone`: by how it is evaluated.
 //! - `pub const ModelPrice = struct`, `pub fn modelPrice(host: *const Host, model: *const ModelCount) ModelPrice`
+//! - `pub const CardPrice = struct`, `pub fn cardModelPrice(card: *const Card, model: *const ModelCount, instances: u64) ?CardPrice`
 //! - `pub fn interpolate(rows: []const TimeRow, size: u64) ?f64`
 //! - `pub fn threadGain(rows: []const ScalingRow, threads: u32) f64`
 //! - `pub fn hostEvaluate(host: *const Host, features: *const Features, threads: u32) f64`
@@ -61,6 +62,8 @@ pub const default_nanoseconds_per_output = struct {
     pub const in_lanes: f64 = 2;
     pub const alone: f64 = 8;
 };
+/// The outputs a model whose features do not count them is taken to stage: a transistor kernel's.
+const uncounted_outputs = 20;
 
 /// One evaluation pass of one model on one host core, never without a price.
 pub const ModelPrice = struct {
@@ -130,8 +133,26 @@ pub fn modelPrice(host: *const Host, model: *const ModelCount) ModelPrice {
         .scaling = if (scaling.len > 0) scaling else rows.scaling,
     };
     const each = if (model.in_lanes) default_nanoseconds_per_output.in_lanes else default_nanoseconds_per_output.alone;
-    const outputs: f64 = @floatFromInt(@max(model.outputs, 1));
+    const outputs: f64 = @floatFromInt(if (model.outputs == 0) uncounted_outputs else model.outputs);
     return .{ .microseconds = toFloat(model.instances) * outputs * each * 1e-3, .basis = .class_default, .scaling = scaling };
+}
+
+/// One evaluation pass of one lane's instances of `model` on `card`, the
+/// round trip included, and what it rests on; `covers` says whether it is
+/// the whole pass or a floor under it. Null where the card has no row of
+/// this very kernel: no other row stands in on a card.
+pub const CardPrice = struct { microseconds: f64, basis: Basis, covers: machine.Coverage };
+
+/// The price of `instances` of `model`, instances times lanes, on `card`.
+/// Asserts that there is an instance.
+pub fn cardModelPrice(card: *const Card, model: *const ModelCount, instances: u64) ?CardPrice {
+    assert(instances >= 1);
+    const rows = cardModel(card, model.kernel) orelse return null;
+    if (rows.evaluate.len == 0) return null;
+    if (interpolate(rows.evaluate, instances)) |time| return .{ .microseconds = time, .basis = .measured, .covers = rows.covers };
+    // A launch costs the same however few the instances, so below the rows the smallest stands.
+    const time = if (instances < rows.evaluate[0].size) rows.evaluate[0].microseconds else inProportion(rows.evaluate, instances);
+    return .{ .microseconds = time, .basis = .nearest_row, .covers = rows.covers };
 }
 
 /// The time at `size` on the line between the two rows that bracket it, or
@@ -256,9 +277,11 @@ pub fn evaluateBothSides(host: *const Host, card: *const Card, features: *const 
     var sides: BothSides = .{ .host = 0, .card_kernels = 0, .priced = 0 };
     for (features.models) |model| {
         const host_rows = hostModel(host, model.kernel) orelse continue;
-        const card_rows = cardModel(card, model.kernel) orelse continue;
         const on_host = interpolate(host_rows.evaluate, model.instances) orelse continue;
-        const on_card = interpolate(card_rows.evaluate, @as(u64, model.instances) * lanes) orelse continue;
+        const priced = cardModelPrice(card, &model, @as(u64, model.instances) * lanes) orelse continue;
+        // Only a whole pass, measured at this size, may move work.
+        if (priced.basis != .measured or priced.covers != .pass) continue;
+        const on_card = priced.microseconds;
         sides.host += on_host / threadGain(host_rows.scaling, threads);
         sides.card_kernels += @max(0, on_card - fixed);
         sides.priced += 1;
@@ -516,7 +539,7 @@ test modelPrice {
     // Oracle: hand arithmetic. The fixture's heavy model ends at 16,384 instances in 1,094.4 us
     // and starts at 64 in 6.4: twice the last is 2,188.8, a quarter of the first 1.6. A kernel of
     // it without a row costs what the model does, 70.4 us at 1,024. One nobody measured, 10
-    // instances of 30 outputs: 0.6 us in lanes at 2 ns, 2.4 us alone at 8.
+    // instances of 30 outputs: 0.6 us in lanes at 2 ns, 2.4 us alone at 8; uncounted, 20 outputs.
     const Case = struct { model: ModelCount, microseconds: f64, basis: Basis };
     for ([_]Case{
         .{ .model = .{ .kernel = "heavy", .instances = 1024 }, .microseconds = 70.4, .basis = .measured },
@@ -525,7 +548,7 @@ test modelPrice {
         .{ .model = .{ .kernel = "heavy_shape", .instances = 1024, .model = "heavy" }, .microseconds = 70.4, .basis = .model_row },
         .{ .model = .{ .kernel = "unmeasured", .instances = 10, .outputs = 30 }, .microseconds = 0.6, .basis = .class_default },
         .{ .model = .{ .kernel = "unmeasured", .instances = 10, .outputs = 30, .in_lanes = false }, .microseconds = 2.4, .basis = .class_default },
-        .{ .model = .{ .kernel = "uncounted", .instances = 10 }, .microseconds = 0.02, .basis = .class_default },
+        .{ .model = .{ .kernel = "uncounted", .instances = 10 }, .microseconds = 0.4, .basis = .class_default },
     }) |case| {
         const price = modelPrice(&host_fixture, &case.model);
         try std.testing.expectApproxEqRel(case.microseconds, price.microseconds, 1e-12);
@@ -535,6 +558,23 @@ test modelPrice {
     try std.testing.expectEqual(Basis.measured, evaluateBasis(&host_fixture, &mixed));
     mixed.models = &.{ features_fixture.models[0], .{ .kernel = "heavy_shape", .instances = 1024, .model = "heavy" } };
     try std.testing.expectEqual(Basis.model_row, evaluateBasis(&host_fixture, &mixed));
+}
+
+test cardModelPrice {
+    // Oracle: the fixture's card rows, and by hand past them. A floor under a pass and a
+    // price outside the rows are prices, and move nothing.
+    const heavy = &features_fixture.models[0];
+    const rows = card_fixture.models[0].evaluate;
+    const first = cardModelPrice(&card_fixture, heavy, rows[0].size).?;
+    try std.testing.expectEqual(CardPrice{ .microseconds = rows[0].microseconds, .basis = .measured, .covers = .pass }, first);
+    const last = rows[rows.len - 1];
+    const past = cardModelPrice(&card_fixture, heavy, 2 * last.size).?;
+    try std.testing.expectEqual(CardPrice{ .microseconds = 2 * last.microseconds, .basis = .nearest_row, .covers = .pass }, past);
+    try std.testing.expectEqual(@as(?CardPrice, null), cardModelPrice(&card_fixture, &.{ .kernel = "heavy_shape", .instances = 1, .model = "heavy" }, 1));
+    try std.testing.expect(evaluateBothSides(&host_fixture, &card_fixture, &features_fixture, 1, 1).?.priced > 0);
+    var floor = card_fixture;
+    floor.models = &.{.{ .kernel = "heavy", .covers = .kernel, .evaluate = card_fixture.models[0].evaluate }};
+    try std.testing.expectEqual(@as(?BothSides, null), evaluateBothSides(&host_fixture, &floor, &features_fixture, 1, 1));
 }
 
 test bindingModel {
