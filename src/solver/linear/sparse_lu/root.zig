@@ -57,6 +57,7 @@ const exec = @import("exec");
 const groups = @import("../../groups.zig");
 const symbolic_step = @import("symbolic.zig");
 const pivot = @import("pivot.zig");
+const resuming = @import("resume.zig");
 const replay = @import("replay.zig");
 const element = @import("element.zig");
 const lengthOf = element.lengthOf;
@@ -161,10 +162,6 @@ const Orientation = enum { direct, transposed };
 /// Where a fresh factor goes when its sequence is not the planes': its
 /// structure seats them (`seat`), or it keeps a slot of `own` (`keep`).
 const Placement = enum { seat, keep };
-
-/// The smallest pivot magnitude whose step a trial reads off L (K23): above
-/// it, `relative` times the pivot is a normal number.
-const normal_pivot: f64 = 0x1p-900;
 
 /// The structure a batch's planes hold, and whose it is.
 const Seat = union(enum) {
@@ -315,15 +312,18 @@ pub fn factor(ordered: *const Symbolic, numeric: anytype, values: @TypeOf(numeri
     }
     // Lanes below `rest` need nothing more.
     var rest: usize = 0;
+    // Whether the planes still hold the replay of every lane that ran on them.
+    var replayed = true;
     if (!holdsPlanes(numeric)) {
         rest = lanes;
         for (0..lanes) |lane| {
             if (!numeric.singular[lane]) continue;
-            pairs += try freshFactor(ordered, numeric, values, pivoting, gpa, @intCast(lane), .seat);
+            pairs += try freshFactor(ordered, numeric, values, pivoting, gpa, @intCast(lane), .seat, true);
             if (numeric.singular[lane]) continue;
             rest = lane + 1;
             break;
         }
+        replayed = rest == lanes or admitsTrials(numeric);
         if (rest < lanes and admitsTrials(numeric)) {
             for (numeric.epoch_of_lane[rest..], numeric.singular[rest..]) |*epoch, singular| {
                 if (singular) epoch.* = trial;
@@ -332,7 +332,7 @@ pub fn factor(ordered: *const Symbolic, numeric: anytype, values: @TypeOf(numeri
         }
     }
     for (rest..lanes) |lane| {
-        if (numeric.singular[lane]) pairs += try freshFactor(ordered, numeric, values, pivoting, gpa, @intCast(lane), .keep);
+        if (numeric.singular[lane]) pairs += try freshFactor(ordered, numeric, values, pivoting, gpa, @intCast(lane), .keep, replayed);
     }
     for (numeric.epoch_of_lane) |*epoch| {
         if (epoch.* == trial) epoch.* = shared;
@@ -524,7 +524,7 @@ fn replayPlanes(numeric: anytype, values: @TypeOf(numeric.*).Values, pivoting: P
                 }
                 flag.* = lane_failed;
                 if (comptime element.kindOf(Batch.Plane) == .real) {
-                    if (epoch == trial and !lane_failed) flag.* = !trialHolds(batch, tables, thresholds.relative, lane);
+                    if (epoch == trial and !lane_failed) flag.* = !trialHolds(batch, thresholds.relative, lane);
                 }
             }
         }
@@ -558,27 +558,46 @@ fn replayOwn(numeric: anytype, values: @TypeOf(numeric.*).Values, pivoting: Pivo
 /// Whether lane `lane`'s replay on the planes, which passed its pivot
 /// check, is also the fresh factor of its values (K23). Where the planes'
 /// sequence keeps the row a column wanted, the check is the fresh factor's
-/// own keep test (K10). At a step that left it (`deviations`), a fresh
-/// factor takes the same row only if that row is the column's strict
-/// largest and the wanted row fails its keep test, read off L: `|l| < 1`
-/// only where a candidate is below the pivot, and `|l| <= relative / 2`
-/// puts the wanted row below `relative` times the pivot whatever the
-/// rounding of either quotient. Anything nearer the edges fails the trial,
-/// which only costs the lane a fresh factor.
-fn trialHolds(numeric: *const Numeric, structure: *const Symbolic, relative: f64, lane: usize) bool {
-    const lanes = numeric.lane_count;
-    assert(lane < lanes);
-    for (numeric.deviations) |deviation| {
-        const step = deviation.step;
-        if (!(@abs(numeric.diagonal[laneIndex(step, lane, lanes)]) >= normal_pivot)) return false;
-        for (structure.lower_starts[step]..structure.lower_starts[step + 1]) |entry| {
-            if (!(@abs(numeric.lower[laneIndex(entry, lane, lanes)]) < 1)) return false;
-        }
-        if (deviation.wanted == pivot.unwanted) continue;
-        assert(deviation.wanted >= structure.lower_starts[step]);
-        if (!(@abs(numeric.lower[laneIndex(deviation.wanted, lane, lanes)]) <= 0.5 * relative)) return false;
-    }
+/// own keep test (K10); a step that left it must hold as
+/// `resuming.Replayed.deviationHolds` reads it off L. A refusal only costs
+/// the lane a fresh factor.
+fn trialHolds(numeric: *const Numeric, relative: f64, lane: usize) bool {
+    const replayed = planesReplay(numeric, lane);
+    for (numeric.deviations) |deviation| if (!replayed.deviationHolds(deviation, relative)) return false;
     return true;
+}
+
+/// Lane `lane`'s replay on the planes, as the last `replayPlanes` left it.
+fn planesReplay(numeric: anytype, lane: usize) resuming.Replayed(element.kindOf(@TypeOf(numeric.*).Plane)) {
+    assert(lane < numeric.lane_count);
+    return .{
+        .structure = numeric.structure().?,
+        .lower = numeric.lower,
+        .upper = numeric.upper,
+        .diagonal = numeric.diagonal,
+        .lane = @intCast(lane),
+        .lane_count = numeric.lane_count,
+        .deviations = numeric.deviations,
+    };
+}
+
+/// Lane `lane`'s failed replay of the values being factored: in its own
+/// slot, or on the planes while they still hold it (`on_planes`). Null for
+/// a lane that had no sequence to replay.
+fn failedReplay(numeric: anytype, lane: u32, on_planes: bool) ?resuming.Replayed(element.kindOf(@TypeOf(numeric.*).Plane)) {
+    const epoch = numeric.epoch_of_lane[lane];
+    if (epoch == unfactored) return null;
+    if (epoch == shared or epoch == trial) return if (on_planes) planesReplay(numeric, lane) else null;
+    const own = &numeric.own.items[epoch];
+    return .{
+        .structure = &own.symbolic,
+        .lower = own.lower,
+        .upper = own.upper,
+        .diagonal = own.diagonal,
+        .lane = 0,
+        .lane_count = 1,
+        .deviations = own.deviations,
+    };
 }
 
 /// A fresh pivoted factor of lane `lane`, and where it now lives. A lane
@@ -586,11 +605,13 @@ fn trialHolds(numeric: *const Numeric, structure: *const Symbolic, relative: f64
 /// are bitwise what a replay of its sequence writes (K10). Otherwise, as
 /// `placement` says, its structure seats the planes and the lane goes on
 /// them, or the lane keeps the factor in its slot of `own`. A singular
-/// lane is marked and keeps no factor. Returns the factor's multiply-add pairs.
-fn freshFactor(ordered: *const Symbolic, numeric: anytype, values: @TypeOf(numeric.*).Values, pivoting: Pivoting, gpa: Allocator, lane: u32, placement: Placement) Allocator.Error!u64 {
+/// lane is marked and keeps no factor. The steps its failed replay shares
+/// with it are taken from there; `on_planes` says whether the planes still
+/// hold it. Returns the multiply-add pairs done.
+fn freshFactor(ordered: *const Symbolic, numeric: anytype, values: @TypeOf(numeric.*).Values, pivoting: Pivoting, gpa: Allocator, lane: u32, placement: Placement, on_planes: bool) Allocator.Error!u64 {
     const lanes = numeric.lane_count;
     const previous = numeric.epoch_of_lane[lane];
-    var fresh = pivot.factor(gpa, ordered, values, lane, lanes, pivoting) catch |err| switch (err) {
+    var fresh = pivot.factor(gpa, ordered, values, lane, lanes, pivoting, failedReplay(numeric, lane, on_planes)) catch |err| switch (err) {
         error.Singular => {
             numeric.singular[lane] = true;
             numeric.epoch_of_lane[lane] = if (isOwn(previous)) previous else unfactored;
@@ -598,7 +619,7 @@ fn freshFactor(ordered: *const Symbolic, numeric: anytype, values: @TypeOf(numer
         },
         error.OutOfMemory => return error.OutOfMemory,
     };
-    const pairs = fresh.symbolic.counts.pairs;
+    const pairs = fresh.pairs;
     numeric.singular[lane] = false;
     numeric.condition[lane] = fresh.condition;
     numeric.growth[lane] = fresh.growth;
@@ -751,6 +772,8 @@ test {
     _ = replay;
     _ = element;
     _ = @import("minimum_degree.zig");
+    _ = @import("numbering.zig");
+    _ = @import("resume.zig");
     _ = @import("transversal.zig");
     _ = nested_dissection;
     _ = solve_forms;
@@ -1004,7 +1027,7 @@ test "a replay of new values is bitwise the fresh pivoted factor of them where i
         const frozen = try gpa.dupe(u32, numeric.structure().?.step_of_row);
         defer gpa.free(frozen);
         _ = try factor(&ordered, &numeric, next, pivoting, gpa, &pool, .w1);
-        var fresh = try pivot.factor(gpa, &ordered, next, 0, 1, pivoting);
+        var fresh = try pivot.factor(gpa, &ordered, next, 0, 1, pivoting, null);
         defer fresh.deinit(gpa);
         if (!std.mem.eql(u32, frozen, fresh.symbolic.step_of_row)) continue;
         try testing.expectEqual(@as(u64, 0), numeric.fallback_count);
@@ -1113,6 +1136,64 @@ test "each lane equals its own run alone at width 1, for every width and worker 
         }
         try testing.expectEqual(fallbacks, numeric.fallback_count);
     };
+}
+
+test "a fallback that takes the steps its failed replay repeats is bitwise the factor from the first step" {
+    // Oracle: `pivot.factor` with no replay to take steps from, on the same values. Each
+    // system is factored, then given values that make one late row's pivots fail (scaled
+    // down by 1e-7), so the lane falls back from the order's own sequence; then a third set
+    // with another row scaled, so it falls back from a sequence that already left some
+    // wanted rows. L, U, the pivots, the sequence and both estimates must match bit for
+    // bit, real and complex; most fallbacks must have taken steps over, or nothing is checked.
+    const gpa = testing.allocator;
+    var prng: std.Random.DefaultPrng = .init(0x2e5a3e);
+    const random = prng.random();
+    var pool: exec.Pool = try .init(gpa, testing.io, 1);
+    defer pool.deinit(gpa);
+    const pivoting: Pivoting = .of(.{});
+    var fallbacks: u32 = 0;
+    var spared: u32 = 0;
+    inline for (.{ element.Kind.real, element.Kind.complex }) |kind| for (0..60) |draw| {
+        const side: u32 = 3 + @as(u32, @intCast(draw % 9));
+        const shape = try gridValues(gpa, random, side, 1, .real);
+        gpa.free(shape.values);
+        var assembly = shape.assembly;
+        defer assembly.deinit(gpa);
+        const pattern = assembly.pattern;
+        var ordered: Symbolic = try .init(gpa, pattern, .minimum_degree);
+        defer ordered.deinit(gpa);
+        var numeric: NumericOf(kind) = try .init(gpa, 1);
+        defer numeric.deinit(gpa);
+        for (0..3) |round| {
+            var made = try gridValues(gpa, random, side, 1, kind);
+            made.assembly.deinit(gpa);
+            defer element.free(gpa, made.values);
+            const weak = random.uintLessThan(usize, pattern.unknownCount());
+            const E = element.Of(Lanes(f64, 1), element.Plane(kind));
+            const tiny: E.V = if (kind == .real) 1e-7 else .{ .re = 1e-7, .im = 0 };
+            if (round > 0) for (pattern.row_of, 0..) |row, slot| if (row.index() == weak) {
+                E.store(made.values, slot, E.mul(E.load(made.values, slot), tiny));
+            };
+            const values: element.ConstPlane(kind) = if (kind == .real) made.values else .{ .re = made.values.re, .im = made.values.im };
+            const replay_pairs = if (numeric.structure()) |seated| seated.counts.pairs else ordered.counts.pairs;
+            const before = numeric.fallback_count;
+            const pairs = try factor(&ordered, &numeric, values, pivoting, gpa, &pool, .w1);
+            try testing.expect(!numeric.singular[0]);
+            if (numeric.fallback_count == before) continue;
+            var whole = try pivot.factor(gpa, &ordered, values, 0, 1, pivoting, null);
+            defer whole.deinit(gpa);
+            try testing.expectEqualSlices(u32, whole.symbolic.step_of_row, numeric.structure().?.step_of_row);
+            try testing.expectEqual(whole.symbolic.counts.pairs, whole.pairs);
+            try expectSamePlane(kind, whole.lower, numeric.lower);
+            try expectSamePlane(kind, whole.upper, numeric.upper);
+            try expectSamePlane(kind, whole.diagonal, numeric.diagonal);
+            try expectSameBits(&.{ whole.condition, whole.growth }, &.{ numeric.condition[0], numeric.growth[0] });
+            fallbacks += 1;
+            spared += @intFromBool(pairs < replay_pairs + whole.pairs);
+        }
+    };
+    try testing.expect(fallbacks >= 60);
+    try testing.expect(2 * spared > fallbacks);
 }
 
 test "the pivot check fires on a matrix built to need a pivot change, and the lane falls back, is counted and solves right" {
@@ -1835,7 +1916,7 @@ test "a batch's very first factor replays on the order's own structure, bitwise 
         _ = try factor(&ordered, &numeric, &values, pivoting, gpa, &pool, .w1);
         try testing.expect(!numeric.singular[0]);
         try testing.expectEqual(shared, numeric.epoch_of_lane[0]);
-        var fresh = try pivot.factor(gpa, &ordered, @as([]const f64, &values), 0, 1, pivoting);
+        var fresh = try pivot.factor(gpa, &ordered, @as([]const f64, &values), 0, 1, pivoting, null);
         defer fresh.deinit(gpa);
         if (corner == 4) {
             try testing.expect(numeric.seat == .borrowed);
