@@ -22,6 +22,7 @@ StaleOptions StaleOptions::from(const Run& run, StaleOptions o) {
     o.recycle = run.option("recycle", o.recycle);
     o.lump = run.option("lump", o.lump);
     o.incomplete = run.option("incomplete", o.incomplete);
+    o.inverted = run.option("inverted", o.inverted);
     o.cut = run.option("cut", o.cut);
     o.bits = run.option("bits", o.bits);
     o.drop = run.option("drop", o.drop);
@@ -156,6 +157,7 @@ void StaleSolver::renew(const Lane* lane, const Vec& values, Counts& count, int 
     if (options.incomplete > 0) {
         count.factor_pairs += (long)h.sparse.products;
         count.factor_entries += h.sparse.value.size();
+        if (options.inverted > 0) { h.sparse.invert(options.inverted); count.notes["inverse_entries"] = h.sparse.inverse_value.size(); }
         count.notes["left"] = h.sparse.value.size();
         count.notes["levels"] = h.sparse.levels();
         return;
@@ -424,7 +426,7 @@ void StaleSolver::solve(const Vec& values, const Vec&, Vec& y, Counts& count) {
     }
     y = x;
     count.solves += used + before;
-    count.solve_entries += (used + before) * (options.incomplete > 0 ? 2 * (long)s.sparse.value.size() : plan.stored);   // a symmetric factor's entries are read twice
+    count.solve_entries += (used + before) * (options.inverted > 0 ? 2 * (long)s.sparse.inverse_value.size() : options.incomplete > 0 ? 2 * (long)s.sparse.value.size() : plan.stored);   // a symmetric factor's entries are read twice
     count.notes["directions"] += used + before;
     count.notes["solutions"]++;
     count.notes["most_directions"] = std::max(count.notes["most_directions"], (double)(used + before));

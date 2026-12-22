@@ -15,6 +15,11 @@ struct SparseFactor {
     // `rows` is the pattern (symmetric, columns ascending), `values` its entries. False on a pivot that is not positive.
     bool factor(const Rows& rows, const double* values, const Ints& order, double cut);
     void solve(double* y) const;        // y = P^-1 y, by unknown
+    // In place of the sweeps, products alone: Z = L^-1 by columns, entries under `cut` left out as they are made, so that
+    // P^-1 = Z' D^-1 Z. No row waits for another. `solve` uses it once it is there.
+    void invert(double cut);
+    Ints inverse_start, inverse_row;
+    std::vector<float> inverse_value;
 private:
     mutable std::vector<float> work;
 };

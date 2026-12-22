@@ -28,6 +28,7 @@ struct StaleOptions {
     std::string order;
     double drop = 0;            // leave out of the held matrix each pair of entries under this share of its rows' diagonals
     bool lump = false;          // 1: what is left out goes onto its row's diagonal, as if the branch were cut; 0: as if its far end were held
+    double inverted = 0;        // with incomplete: the sweeps become products with L^-1, entries under this left out
     // What the sweeps read of an exactly made factor, tried by counting before any kernel is written for it:
     double cut = 0;             // entries of L under this are zero
     int bits = 0;               // the others keep this many bits against the largest of their column in a block of 64 rows

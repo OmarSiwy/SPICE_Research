@@ -2,9 +2,12 @@
 #include "sparse_factor.hpp"
 #include <algorithm>
 #include <cmath>
+#include <functional>
+#include <queue>
 
 bool SparseFactor::factor(const Rows& rows, const double* values, const Ints& order, double cut) {
     n = rows.n;
+    inverse_start.clear();
     step_of.resize(n);
     for (int k = 0; k < n; k++) step_of[order[k]] = k;
     start.assign(1, 0);
@@ -47,6 +50,35 @@ bool SparseFactor::factor(const Rows& rows, const double* values, const Ints& or
     return true;
 }
 
+void SparseFactor::invert(double cut) {
+    inverse_start.assign(1, 0);
+    inverse_row.clear();
+    inverse_value.clear();
+    Vec dense(n, 0);
+    Ints mark(n, -1);
+    for (int j = 0; j < n; j++) {
+        // L z = e_j, forwards over the rows that are met.
+        std::priority_queue<int, Ints, std::greater<int>> waiting;
+        dense[j] = 1;
+        mark[j] = j;
+        waiting.push(j);
+        while (!waiting.empty()) {
+            const int k = waiting.top();
+            waiting.pop();
+            const double z = dense[k];
+            if (std::fabs(z) < cut) continue;
+            inverse_row.push_back(k);
+            inverse_value.push_back(float(z));
+            for (int p = start[k]; p < start[k + 1]; p++) {
+                const int i = row[p];
+                if (mark[i] != j) { mark[i] = j; dense[i] = 0; waiting.push(i); }
+                dense[i] -= value[p] * z;
+            }
+        }
+        inverse_start.push_back(inverse_row.size());
+    }
+}
+
 int SparseFactor::levels() const {
     Ints level(n, 1);
     int most = 0;
@@ -61,6 +93,15 @@ void SparseFactor::solve(double* y) const {
     work.resize(n);
     float* w = work.data();
     for (int i = 0; i < n; i++) w[step_of[i]] = float(y[i]);
+    if (!inverse_start.empty()) {
+        static thread_local std::vector<float> middle;
+        middle.assign(n, 0);
+        for (int j = 0; j < n; j++) for (int p = inverse_start[j]; p < inverse_start[j + 1]; p++) middle[inverse_row[p]] += inverse_value[p] * w[j];
+        for (int j = 0; j < n; j++) middle[j] *= inverse[j];
+        for (int j = 0; j < n; j++) { float x = 0; for (int p = inverse_start[j]; p < inverse_start[j + 1]; p++) x += inverse_value[p] * middle[inverse_row[p]]; w[j] = x; }
+        for (int i = 0; i < n; i++) y[i] = w[step_of[i]];
+        return;
+    }
     for (int j = 0; j < n; j++) {
         const float x = w[j];
         for (int p = start[j]; p < start[j + 1]; p++) w[row[p]] -= value[p] * x;

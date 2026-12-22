@@ -134,7 +134,7 @@ def main():
             c, n = result["counts"], result["notes"]
             print(json.dumps({"case": case, "idea": line, "volts_apart": float(max(np.abs(a[k, 1:] - b[k, 1:]).max() for k in range(len(a)))) if same else None,
                               "iterations": [exact["counts"]["iterations"], c["iterations"]], "factors": c["factors"], "sweeps": c["solves"], "a_solve": round(c["solves"] / c["iterations"], 2),
-                              "worst_solve": n.get("most_directions"), "fallbacks": n.get("fallbacks", 0), "left": n.get("left"), "stored": n.get("stored"), "error": result.get("error"), "exact_error": exact.get("error")}), flush=True)
+                              "worst_solve": n.get("most_directions"), "fallbacks": n.get("fallbacks", 0), "left": n.get("left"), "inverse": n.get("inverse_entries"), "stored": n.get("stored"), "error": result.get("error"), "exact_error": exact.get("error")}), flush=True)
         for path in (exact_wave, wave):
             if os.path.exists(path):
                 os.remove(path)
