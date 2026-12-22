@@ -141,15 +141,8 @@ pf-solver	closed, measured: its verdict	not judged
 pl-prefetch	closed, measured: its verdict	not judged
 r1-A12	measured, toy: 240 stretches against 244 steps at 0.7 mV (line 5x); one stretch against 82 to 165 steps where the switch node rings	counted: 2 to 3 dependent stretches a cycle either way; one circuit has no batch, so no gain over the event path but the ringing case's
 r1-A14	closed, measured: its verdict	not judged
-<<<<<<< HEAD
-<<<<<<< HEAD
 r1-A8	closed, measured: its verdict	not judged
-=======
-=======
-r1-A8	closed, measured: its verdict	not judged for layouts; without wires closed, counted: blocks need 720 waits against 862 and no transform
-R1-Dwood	closed, argued: its verdict	not judged
->>>>>>> main
->>>>>>> main
+R1-Dwood	closed, counted: 33 to 7,000 solves an iteration against 4 to 7	closed, counted: the solves would run side by side, but a dense system of 33 to 7,000 unknowns has to be factored every iteration, where Y5c factors nothing
 r1-pars	closed, measured: its verdict	not judged
 r1-tables	closed, argued: its verdict	not judged
 R2-ABJ	not judged	closed, argued: its verdict
@@ -254,7 +247,6 @@ es-stale	closed, measured: linear part 1.5 to 2.7 times that of the thinned devi
 lin-shared-factor	taken: 8 right sides a sweep at 9.5 us each against 33.5 alone, measured	taken: the `card` batch solves a whole window on one factor
 D-K16s	taken: 3.5x a right side at 8 lanes, measured	taken: many right sides are what gives a card its width
 D-K18	taken: 3% more sweeps for half the bytes, measured	taken: f32 also in the `card` batch, under an f64 residual
-R1-Dwood	closed, counted: 33 to 7,000 solves an iteration against 4 to 7	closed, counted: the solves would run side by side, but a dense system of 33 to 7,000 unknowns has to be factored every iteration, where Y5c factors nothing
 r5t-R5	closed, measured: factors are 6 to 9% of the linear part, and each changes every row	closed, counted: 13 factors a run are left to save, none of them partial
 ES-silca	closed, counted: at least as many factors as Y5c (12 to 24 a run)	closed, counted: the same
 D-K1	closed, counted: at most 0.3 us of an 84 us iteration	closed, priced: a factor of under 1,100 products is shorter than one launch (7.5 us)
