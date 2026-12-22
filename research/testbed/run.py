@@ -31,7 +31,7 @@ import cases  # noqa: E402
 import price  # noqa: E402
 import testbed  # noqa: E402
 
-LOCK = "/home/claude/work/build/heavy.lock"
+LOCKS = [f"/home/claude/work/build/{name}.lock" for name in ("heavy", "turn", "quiet")]  # build/timed.sh takes the same, in this order
 SEEDS = {"logic": 1, "layout draws": [0, 1, 2], "layout right sides": 1, "shuffled": 1}
 SHOWN = {"steps": "steps", "rejected": "rej", "rounds": "rounds", "iterations": "iters", "evaluations": "evals", "value_evaluations": "values", "factors": "factors"}
 
@@ -207,8 +207,9 @@ def timed(benches, ideas, settings, options, repeats=5):
     out = {}
     pin = ["taskset", "-c", "0"]
     print("  waiting for the machine's lock", flush=True)
-    lock = open(LOCK)
-    fcntl.flock(lock, fcntl.LOCK_EX)                       # held for the timed runs alone, released on return
+    locks = [open(path) for path in LOCKS]                 # held for the timed runs alone, released on return
+    for lock in locks:
+        fcntl.flock(lock, fcntl.LOCK_EX)
     for bench in benches:
         if bench == "matrix":
             continue   # matrix.cpp times both sides itself
