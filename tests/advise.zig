@@ -265,3 +265,50 @@ test "the answer in words fits a phone and says what is missing, and the JSON pa
     try testing.expectEqual(false, parsed.value.object.get("calibrated_here").?.bool);
     try testing.expectEqual(@as(usize, 2), parsed.value.object.get("options").?.array.items.len);
 }
+
+test "the front end of docs/EXTENDING.md" {
+    // Oracle: the page's own code, its log line read back; a circuit without devices is priced
+    // by its stages alone.
+    const gpa = testing.allocator;
+    const io = testing.io;
+    var arena_state: std.heap.ArenaAllocator = .init(gpa);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    var transistors = try chain(2);
+    defer transistors.deinit();
+    const calibration = try calibrationOf(arena, &transistors, &.{});
+    const log: []const forecast.history.Record = &.{};
+    var text: std.Io.Writer.Allocating = .init(gpa);
+    defer text.deinit();
+    const log_writer = &text.writer;
+
+    var builder: core.circuit.Builder = try .init(gpa, .{ .nodes = 2, .name_bytes = 5, .voltage_sources = 1, .resistors = 1, .capacitors = 1, .batches = 0 });
+    const in = builder.node("in");
+    const out = builder.node("out");
+    builder.voltageSource(in, core.circuit.ground, 1);
+    builder.resistor(in, out, 1e3);
+    builder.capacitor(out, core.circuit.ground, 1e-12);
+    var circuit = try builder.finish();
+    defer circuit.deinit();
+    var session: run.Session = .{ .circuit = &circuit, .queries = &tran_queries, .parameters = .{ .op = &op_rows, .tran = &tran_rows }, .machine = &calibration.machine };
+
+    const known: advise.Known = .{ .calibration = &calibration, .hardware = hardware, .log = log };
+    session.overrides.lane_width = .w2;
+    const answer = try advise.ask(gpa, arena, io, session, known);
+    const pick = answer.pick() orelse return error.Refused;
+    try testing.expectEqual(exec.Width.w2, pick.queries[0].plan.where.lane_width);
+
+    session.overrides = pick.pins;
+    var pool: exec.Pool = try .init(gpa, io, pick.threads);
+    defer pool.deinit(gpa);
+    var ledger: probe.Ledger = try .init(gpa, pick.threads, @intCast(pick.queries.len));
+    defer ledger.deinit(gpa);
+    const started: std.Io.Timestamp = .now(io, .awake);
+    const report = try run.run(gpa, arena, io, &pool, &ledger, session);
+    const seconds = @as(f64, @floatFromInt(started.durationTo(.now(io, .awake)).nanoseconds)) * 1e-9;
+    if (advise.record(&answer, pick, session, known, &report, &ledger, seconds)) |record| try forecast.history.write(record, log_writer);
+
+    const read = try forecast.history.parse(gpa, arena, text.written());
+    try testing.expectEqual(@as(usize, 1), read.records.len);
+    try testing.expectEqual(seconds, read.records[0].taken_seconds);
+}

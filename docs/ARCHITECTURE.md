@@ -76,6 +76,9 @@ cases.
 | `output` | `src/output/root.zig` | `core`, `measure` | the writers (raw, CSV, PSF, Touchstone, CITI, SST2, FSDB, print), plots and the session | real, ESpice's, unchanged; no importer yet |
 | `sched` | `src/sched/root.zig` | `core`, `exec` | the request tables (queries, edges), the schedule (waves, lane batches, symbolic steps), the run; section 13 | real |
 | `plan` | `src/plan/root.zig` | `core`, `probe`, `exec` | the machine file, problem features, the registered items and the accuracy contract, the cost model, `place` and the plan; section 14 | real |
+| `forecast` | `src/forecast/root.zig` | `probe`, `plan`, `events`, `solver` | how long a query will take, as a pure function: its rounds from the step rule, the machine's stage rows, the log's records; section 20 | real |
+| `advise` | `src/advise/root.zig` | `core`, `probe`, `exec`, `events`, `solver`, `device`, `registry`, `circuits`, `bench_cards`, `plan`, `forecast`, `calibrate`, `run` | what a front end calls: the ways to run a session here and their times, a calibration of whole runs, a run's record; section 20 | real |
+| `description` | `src/description.zig` | `core`, `device`, `plan`, `run` | a plain dump of one circuit and one analysis, for tests and tools; never a netlist | real |
 | `calibrate` | `src/calibrate/root.zig` | `core`, `probe`, `exec`, `device`, `kernel`, `solver`, `assembly`, `plan` | the calibration: this host's rows (stream, the pair price, width, scaling, each model's pass by instance count) and its first CUDA card's (driver start, launch, bus, stream, cache, chain step, pair price per lane, factor rows, model rows, the fixed cost and the break-even), each with its sample; `tools/calibrate.zig` writes them as a machine file (DECISIONS G3, G4) | real |
 | `run` | `src/run/root.zig` | everything above but `circuits`, `cases` | the spine of a session (section 15), the features of a lane batch and the unknowns' names (`names.zig`) | real |
 | `bottleneck` | `src/bench/root.zig` | `core`, `probe`, `exec`, `device`, `registry`, `plan`, `run`, `analyses` | the bench's runner and report, and the machine file it prices against (section 16) | real |
@@ -1017,3 +1020,36 @@ solved on its own and its bytes are its run alone.
 A digital primitive's bits are committed device state; a periodic analysis
 holds committed state, so `pss` refuses a circuit holding one (known gap
 `periodic_digital_state`, P9).
+
+## 20. How long a run will take (`src/forecast/`, `src/advise/`)
+
+In: a session on any circuit of the public builder, this machine's
+calibration, the log of earlier runs. Out: every way the machine could run
+it, each with a range of seconds and what that rests on. Nothing is solved.
+
+```zig
+const answer = try advise.ask(gpa, arena, io, session, .{ .calibration = &calibration, .hardware = hardware, .log = log });
+try advise.print(&answer, known, writer);
+```
+
+| Order | Stage | Where |
+|---|---|---|
+| 1 | the session planned as a run plans it, stopped before the analysis, and timed: its set-up | `run.preview` (`src/run/planning.zig`) |
+| 2 | each query's extent: a transient's corners, a sweep's points | `advise/extent.zig` |
+| 3 | the ways: the host on one thread and on every core, each card of the machine file; the features placed again under each | `advise/ask.zig`, `plan.place` |
+| 4 | each query's rounds: the least from the step rule, the rest from the log | `forecast/rounds.zig`, `history.zig` |
+| 5 | each stage's price a round, times its rounds, summed | `forecast/forecast.zig`, `stages.zig` |
+| 6 | the runnable ways by their middle time; the first is the pick | `advise/ask.zig` |
+
+| Table | Holds | Made by |
+|---|---|---|
+| `forecast.Stages.rows` | wall time a round of one stage, by analysis, threads and size | whole runs of a chain of inverters, `advise/reference.zig` |
+| `forecast.Stages.evaluations` | a run's evaluation over the machine file's bare pass, by analysis, threads and devices | the same runs |
+| `forecast.history.Record` | one run: its hashes, its rounds, its priced, simulated and taken seconds, the range it was told | `advise.record` |
+
+A price carries its `Basis` (measured here, stretched past its rows,
+borrowed from another machine, assumed) and its band; a stage without a row
+is named as not counted. A way that rests on a card nobody measured, or
+that this build cannot run, is shown and never picked. Rounds of a transient:
+attempts, and Newton iterations; an operating point's and a sweep's
+iterations are evaluations of every device.
