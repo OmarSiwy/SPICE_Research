@@ -465,11 +465,13 @@ test "lanes of a shooting batch that settle after different iterations equal the
         var least: u16 = std.math.maxInt(u16);
         var most: u16 = 0;
         var moved: u32 = 0;
+        var complete: u32 = 0;
         for (rows, 0..) |row, lane| {
             const alone = try runSteady(gpa, arena.allocator(), &one, &circuit, &.{row}, .shooting, accuracy);
             least = @min(least, alone.iterations[0]);
             most = @max(most, alone.iterations[0]);
             try testing.expectEqual(alone.statuses[0], together.statuses[lane]);
+            complete += @intFromBool(alone.statuses[0] == .complete);
             const same = std.mem.eql(u8, std.mem.sliceAsBytes(alone.results[0].data), std.mem.sliceAsBytes(together.results[lane].data));
             if (same and alone.iterations[0] == together.iterations[lane]) continue;
             moved += 1;
@@ -479,6 +481,8 @@ test "lanes of a shooting batch that settle after different iterations equal the
             };
         }
         try testing.expect(least != most);
+        if (complete < 8) std.debug.print("reltol {e}: {d} of 12 complete\n", .{ accuracy.reltol, complete });
+        try testing.expect(complete >= 8);
         try testing.expectEqual(@as(u32, 0), moved);
     }
 }
