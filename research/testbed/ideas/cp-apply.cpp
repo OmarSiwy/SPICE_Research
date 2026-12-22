@@ -8,19 +8,30 @@
 //          poly=1 (r3-product, F3, lin-tri-jacobi): GMRES runs only every `learn` rounds, to a stop `margin` times tighter;
 //             its polynomial is kept and applied to the right side of the other rounds, products without a dot product, one
 //             test at the end. Where the test fails GMRES finishes from there. poly=2: Neumann, `sweeps` block Jacobi sweeps
+//          renew=1 (with poly=1): a round whose test failed makes the next one learn again, whatever `learn` says
 //          mix=m (ES-chord, lin-anderson, r5t-C8, ES-jfnk, cF09-SIM): no linear solve. One application of the preconditioner
 //             to Newton's residual an evaluation: m=0 chord and waveform relaxation, m>0 Anderson over the last m rounds
 // class: no worse
 // bench: tran
 // hooks: couple
 // term: rounds
-// options: narrow=0, passes=2, poly=0, learn=4, margin=0.1, sweeps=8, mix=-1, stop=1e-3, most=400, by=block, mean=1, rail=128
+// options: narrow=0, passes=2, poly=0, learn=4, renew=0, margin=0.1, sweeps=8, mix=-1, stop=1e-3, most=400, by=block, mean=1, rail=128
 // kill: width 32, strict=1, ce-publish, against cg-couple by=block stop=1e-3 on logic_10k, tran_chain_10k, sram_10k; the
 //       price is research/campaign/paths/price.py, whose rows and bytes are fixed in the same commit.
 //       narrow=7: dead if rounds or applications rise by over 5% on any of the three, or an added error passes its limit
 //       on any case of gain and attack. If it is, 1, 2 and 4 are judged apart by the same line.
 //       passes=1: the same line.
 //       poly: dead if on logic_10k the best of learn 2, 4, 8 and sweeps 4, 8 is priced over 0.9 of cg-couple's loop on an H100.
+//       renew (written after the first run on logic_100 and before any run of renew or of a 10,000-transistor case): the kept
+//       polynomial is taken for a card only if with renew=1 at one setting of learn (4, 8 or 1000) and margin (0.1 or 0.3) the
+//       price is at most 0.9 of cg-couple's on logic_10k, products plus waits' worth no worse on tran_chain_10k and sram_10k
+//       (waits down, products up by under 1.5x), and every round ends under the stop, which the test of the residual sees to
+//       together (written after the counts of each part, before its run): poly=1 renew=1 learn=8 margin=0.1 narrow=7 passes=1.
+//       The test may be loose where the aim is not: the stop is the loosest of 1e-1, 1e-2 and 1e-3 whose class is `no worse`
+//       on every fast case of run.py at width 32, gain and attack included; 1e-1 alone is over the limit under GMRES, whose
+//       aim is its stop. The chosen one is then run once on the twelve unseen decks of campaign/evaluations/own.py and once at
+//       widths 16, 24, 32 on the three large circuits. If one unseen deck is over its limit the next tighter stop is taken
+//       and said so. Dead as a whole if the price on logic_10k is over 0.85 of cg-couple's at 1e-3 and width 32
 //       mix: dead if on logic_10k the best of m = 0, 1, 2, 5, 10 is priced over cg-couple's loop on an H100, or if its added
 //       error is over its limit there. (At a mean window of 28 steps that is about 45 rounds.)
 // kill-if: False
@@ -51,6 +62,7 @@ struct Learned { Vec c; int since = 1 << 30; };      // the polynomial in B - 1,
 IDEA(apply_less, "cp-apply") {
     const std::string by = run.options.count("by") ? run.options.at("by") : "block";
     const double mean = run.option("mean", 1), stop = run.option("stop", 1e-3), margin = run.option("margin", .1);
+    const bool renew = run.option("renew", 0);
     const int most = run.option("most", 400), narrow = run.option("narrow", 0), passes = run.option("passes", 2), poly = run.option("poly", 0),
               learn = run.option("learn", 4), sweeps = run.option("sweeps", 8), mix = run.option("mix", -1);
     auto pencil = std::make_shared<Pencil>();
@@ -158,6 +170,7 @@ IDEA(apply_less, "cp-apply") {
                 learned->since++;
                 done = left <= stop;
                 notes["polynomial_failed"] += !done;
+                if (!done && renew) learned->since = 1 << 30;
             }
             if (!done) {
                 std::vector<Vec> V, Z, H;
