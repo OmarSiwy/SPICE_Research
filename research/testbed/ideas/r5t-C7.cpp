@@ -7,7 +7,9 @@
 // bench: tran
 // hooks: accept (wraps), evaluate (wraps)
 // term: factors
-// options: skip=0.1: the predicted second update, in ngspice's tolerances
+// options: skip=0.1: the predicted next update, in ngspice's tolerances. every=1: ask after any iterate, with the change of
+//          the partials since the iterate before (0: after the first alone). signed=1: the devices' misses may cancel at a
+//          node (0: their sizes add). The first run, killed at 1.15x on the busy group, was every=0 signed=0
 // kill: under 1.3x fewer factors at equal error on the quiet, the busy or the gain group (the line of the verdict, with
 //       the high-gain circuits added), or an error over 1.5 of ngspice's on a gain case at the defaults
 // kill-if: at_equal_error("quiet", "factors") < 1.3 or at_equal_error("busy", "factors") < 1.3 or at_equal_error("gain", "factors") < 1.3 or error_ratio("gain") > 1.5
@@ -20,14 +22,15 @@
 IDEA(curvature, "r5t-C7") {
     auto old = std::make_shared<std::vector<DeviceState>>();     // the models of the step before
     const double skip = run.option("skip", .1);
+    const bool every = run.option("every", 1), with_sign = run.option("signed", 1);
     if (run.hooks.window(run) > 1) refuse("r5t-C7 is written for one lane");
     run.hooks.evaluate.wrap([=](auto inner) {
-        return [=](Run& run, Lane& lane) { if (lane.iterations == 0) *old = lane.device; inner(run, lane); };
+        return [=](Run& run, Lane& lane) { if (lane.iterations == 0 || every) *old = lane.device; inner(run, lane); };
     });
     run.hooks.accept.wrap([=](auto inner) {
         return [=](Run& run, Lane& lane) {
             const Answer answer = inner(run, lane);
-            if (answer == Answer::accept || lane.iterations > 1 || lane.limited || lane.before.first) return answer;
+            if (answer == Answer::accept || (lane.iterations > 1 && !every) || lane.limited || lane.before.first) return answer;
             const Circuit& c = run.circuit;
             const Tolerances& t = run.tolerance;
             Vec missed(c.nodes, 0);
@@ -45,7 +48,7 @@ IDEA(curvature, "r5t-C7") {
                 for (int r = 0; r < 4; r++) {
                     double f = 0;
                     for (int k = 0; k < 4; k++) f += (now.g[4 * r + k] - then.g[4 * r + k] + lane.formula.a * (now.c[4 * r + k] - then.c[4 * r + k])) * dx[k];
-                    missed[c.devices[i].node[r]] += scale * std::fabs(f);   // no cancellation between devices: the cautious side
+                    missed[c.devices[i].node[r]] += scale * (with_sign ? f : std::fabs(f));
                 }
             }
             Vec y(c.unknowns);
