@@ -5,12 +5,14 @@ Usage (after `zig build command` and `circuit-core calibrate store=<folder>`):
     python3 -I accept.py run <circuit-core> <store>    # timed: hold the machine alone
     python3 -I accept.py table                         # from logs/runs.json alone
 
-`run` tells and times every case three ways with an empty log (the pick, one
-thread pinned, every core pinned), then asks again for each case with the
+`run` tells every case with an empty log and runs the pick, then times it on one
+thread and on every core, `REPEATS` turns of the two in turn; then it asks again for each case with the
 log of all the others. A case's own record would hand it its own counts, so
 two logs are used: without the case (`others`), and without its whole family
 (`strangers`: no other size or shuffle of the same circuit either). The
-time taken is the same run's in all three, so only the telling differs.
+time taken is the median of the turns on the picked threads, the same for
+every telling. A case whose turns spread over a fifth is marked: the
+machine was not quiet, and its time is to be taken again.
 
 The acceptance is plan item 5: the time inside the range in at least 9 of
 10, the middle within 1.5 times in 7 of 10, the pick the faster in 9 of 10. The
@@ -33,6 +35,7 @@ import compare  # noqa: E402
 RECORDS = os.path.join(HERE, "logs", "runs.json")
 # Runs this close are a tie: neither choice is wrong.
 TIE = 1.05
+REPEATS = 3
 
 
 def family(name):
@@ -79,21 +82,24 @@ def run(binary, store):
             dump = os.path.join(work, f"{name}.txt")
             with open(dump, "w") as handle:
                 handle.write(description.core_text())
-            case = {"family": family(name), "kind": description.analysis[0], "runs": {}}
-            for way, pins in (("pick", ()), ("one", ("threads=1",)), ("all", (f"threads={cores}",))):
-                record, failure = simulate(binary, work, dump, pins)
-                case["runs"][way] = {"record": record, "failure": failure}
+            record, failure = simulate(binary, work, dump)
+            case = {"family": family(name), "kind": description.analysis[0], "record": record, "failure": failure, "seconds": {"1": [], str(cores): []}, "load": compare.load()}
             out["cases"][name] = case
-            print(name, "taken", [field(r["record"], "taken_seconds") if r["record"] else r["failure"] for r in case["runs"].values()], flush=True)
+            for _ in range(REPEATS):
+                for threads, seconds in case["seconds"].items():
+                    again, _ = simulate(binary, work, dump, (f"threads={threads}",))
+                    if again:
+                        seconds.append(field(again, "taken_seconds"))
+            print(name, "taken", case["seconds"] if record else failure, flush=True)
         for name, case in out["cases"].items():
-            if not case["runs"]["pick"]["record"]:
+            if not case["record"]:
                 continue
             dump = os.path.join(work, f"{name}.txt")
             for log, keep in (("nothing", lambda n, c: False), ("others", lambda n, c: n != name), ("strangers", lambda n, c: c["family"] != case["family"])):
                 with open(os.path.join(work, "runs.log"), "w") as handle:
                     for other, kept in out["cases"].items():
-                        if keep(other, kept) and kept["runs"]["pick"]["record"]:
-                            handle.write(kept["runs"]["pick"]["record"] + "\n")
+                        if keep(other, kept) and kept["record"]:
+                            handle.write(kept["record"] + "\n")
                 case[log] = ask(binary, work, dump)
     out["load_after"] = compare.load()
     os.makedirs(os.path.dirname(RECORDS), exist_ok=True)
@@ -103,24 +109,29 @@ def run(binary, store):
 
 def told(case, log):
     """The range of the way that ran, as the answer under `log` gives it."""
-    threads = int(field(case["runs"]["pick"]["record"], "threads"))
+    threads = int(field(case["record"], "threads"))
     for option in case[log]["options"]:
         if option["backend"] == "cpu" and option["threads"] == threads:
             return option
     raise SystemExit("the way that ran is no option")
 
 
+def taken_by(case):
+    """The median of the turns on the threads that were picked."""
+    return statistics.median(case["seconds"][str(int(field(case["record"], "threads")))])
+
+
 def table():
     data = json.load(open(RECORDS))
     cases = data["cases"]
     print(f"{data['machine']['cpu']}, {data['machine']['vcpus']} threads, load {data['load']} to {data['load_after']}\n")
-    failed = [n for n, c in cases.items() if not c["runs"]["pick"]["record"]]
+    failed = [n for n, c in cases.items() if not c["record"]]
     for log in ("nothing", "others", "strangers"):
         inside, near, widths, misses, rows = 0, 0, [], [], []
         for name, case in cases.items():
             if name in failed:
                 continue
-            taken = field(case["runs"]["pick"]["record"], "taken_seconds")
+            taken = taken_by(case)
             option = told(case, log)
             low, middle, high = (option["seconds"][k] for k in ("low", "middle", "high"))
             ok = low <= taken <= high
@@ -138,21 +149,24 @@ def table():
         print()
     right, both = 0, 0
     print("the pick: threads picked, one thread's time, every core's")
+    noisy = []
     for name, case in cases.items():
-        one, every = (case["runs"][w]["record"] for w in ("one", "all"))
-        if not one or not every or not case["runs"]["pick"]["record"]:
+        one, every = case["seconds"].values()
+        if not one or not every or not case["record"]:
             continue
         both += 1
-        threads = int(field(case["runs"]["pick"]["record"], "threads"))
-        a, b = field(one, "taken_seconds"), field(every, "taken_seconds")
+        threads = int(field(case["record"], "threads"))
+        a, b = statistics.median(one), statistics.median(every)
+        noisy += [name] if max((max(t) - min(t)) / statistics.median(t) for t in (one, every)) > 0.2 else []
         chosen, other = (a, b) if threads == 1 else (b, a)
         ok = chosen <= other * TIE
         right += ok
         print(f"  {name:24s} {threads}  {a * 1e3:10.2f} {b * 1e3:10.2f} {'' if ok else f'WRONG by {chosen / other:.2f}'}")
     print(f"the pick is the faster, or within {TIE}, in {right} of {both}")
+    print(f"turns spread over a fifth, to be timed again: {', '.join(noisy) or 'none'}")
     print(f"did not complete, so not counted: {', '.join(failed) or 'none'}")
     for name in failed:
-        print(f"  {name}: {cases[name]['runs']['pick']['failure'][-300:]}")
+        print(f"  {name}: {cases[name]['failure'][-300:]}")
 
 
 if __name__ == "__main__":
