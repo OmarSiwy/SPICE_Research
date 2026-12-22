@@ -50,7 +50,7 @@ $R get  <name> <folder>     # the records it wrote (runs/*.json and other files 
 - It pushes the branch's **last commit**, with its history, to the owner's **public** repository. Commit first; publish nothing that is not ours.
 - Commands run in `research/testbed`. Data, ngspice and the transistor are built from public sources (`remote/setup.sh`) and cached; `remote/check.py` compares them with `cases.json` and `matrices.json`. A branch with cases of its own makes the missing ones by itself; commit its `cases.json`.
 - **Counts only.** `timed.sh` and `--timed` refuse there, and the matrix bench's microseconds mean nothing.
-- The straight-line kernels are not published, so evaluations there are VerA's own: the same counts at ngspice's defaults, more time. The last digits differ. On the other scales of a sweep a busy case can then take a slightly different grid (`logic_1k`: 645 steps here, 628 there, at 0.35), and `ring_*` and `op_mesh_*` from a cold start, and the matrices of `mesh_1k_shuffled`, take another path: compare those within one machine.
+- Both sides use the same generated transistor (research/testbed/model/public.sh: VerA at Scouren/VerA 591672b0 with its straight-line kernels). On the other scales of a sweep a busy case can then take a slightly different grid (`logic_1k`: 645 steps here, 628 there, at 0.35), and `ring_*` and `op_mesh_*` from a cold start, and the matrices of `mesh_1k_shuffled`, take another path: compare those within one machine.
 
 ## Reading the table
 
