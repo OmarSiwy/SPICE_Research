@@ -37,7 +37,7 @@ const required = [_]Required{
 
 /// The optional declarations that are functions; every other one is data.
 const functions = [_]contract.Declaration{
-    .q, .evalQ, .residual, .noise, .accept, .breakpoint, .crossing, .min_response_delay, .limit, .region, .q_unlatched,
+    .q, .evalQ, .residual, .noise, .accept, .breakpoint, .crossing, .min_response_delay, .limit, .region, .q_unlatched, .seed, .dcPattern,
 };
 
 /// Groups of optional declarations that only make sense together.
@@ -46,6 +46,7 @@ const together = [_][]const contract.Declaration{
     &.{ .noise, .noise_generators },
     &.{ .limit, .limit_reads, .limit_writes },
     &.{ .State, .accept },
+    &.{ .seeds, .seed },
 };
 
 /// Optional declarations that refine another one, which must be present:
@@ -54,6 +55,7 @@ const refines = [_][2]contract.Declaration{
     .{ .site_classes, .q },
     .{ .q_unlatched, .q },
     .{ .region, .batch_lead },
+    .{ .seeds, .limit },
 };
 
 /// Checks device `D` against the contract. A compile error, naming the
@@ -101,9 +103,11 @@ pub fn validate(comptime D: type) void {
             @compileError(device ++ ": `constant` must be a contract.Constant");
         if (contract.declares(D, .batch_lead) and @TypeOf(D.batch_lead) != bool)
             @compileError(device ++ ": `batch_lead` must be a bool");
-        for ([_]contract.Declaration{ .ddx_reads, .limit_reads, .limit_writes }) |set| {
+        for ([_]contract.Declaration{ .ddx_reads, .limit_reads, .limit_writes, .seeds }) |set| {
             if (contract.declares(D, set)) checkMask(D, device, @tagName(set), @field(D, @tagName(set)), count);
         }
+        if (contract.declares(D, .seeds) and D.seeds & ~D.limit_writes != 0)
+            @compileError(device ++ ": `seeds` names an unknown `limit_writes` does not: a cold start sets only what limiting may move");
         if (contract.declares(D, .class_inputs)) for (D.class_inputs) |field| {
             if (@TypeOf(field) != std.meta.FieldEnum(D.Instance))
                 @compileError(device ++ ": `class_inputs` must hold std.meta.FieldEnum(Instance) tags");
@@ -286,6 +290,15 @@ const Everything = struct {
     }
     pub fn region(comptime S: type, x: [3]S.V, model: Model, instance: Lanes(Instance, S.V), state: Lanes(State, S.V)) S.V {
         _ = .{ x, model, instance, state };
+        unreachable;
+    }
+    pub const seeds = contract.mask(Unknown, .{.i});
+    pub fn seed(comptime F: type, model: Model, instance: Lanes(Instance, F.V)) [3]F.V {
+        _ = .{ model, instance };
+        unreachable;
+    }
+    pub fn dcPattern(model: Model) [3]Mask {
+        _ = model;
         unreachable;
     }
 };

@@ -22,6 +22,7 @@
 //! - `pub const Session = struct`: what one run is asked.
 //! - `pub const Refusal = union(enum)`: why a lane batch did not run.
 //! - `pub const Report = struct`: what one run returns, per query.
+//! - `pub const Evaluations`: what evaluated the devices.
 //! - `pub const Error`: why a run stopped.
 //! - `pub fn tagOf(comptime name: []const u8) u16`: the analysis tag a query names.
 //! - `pub fn run(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, ledger: *probe.Ledger, session: Session) Error!Report`
@@ -50,10 +51,12 @@ const torn_krylov = solver.linear.torn_krylov;
 const solve_forms = sparse_lu.solve_forms;
 const Circuit = core.circuit.Circuit;
 
+pub const Evaluations = @import("evaluations.zig").Evaluations;
+
 /// One parameter table per analysis, the field named as the analysis is:
 /// `.{ .op = &points }`; a table not named is empty. A query's `params` is
 /// a row of its analysis's table.
-pub const Parameters = @Struct(.auto, null, &analysisNames(), &parameterTables(), &emptyTables());
+pub const Parameters = @import("parameters.zig").Parameters;
 
 /// What one run is asked.
 pub const Session = struct {
@@ -109,6 +112,8 @@ pub const Report = struct {
     plans: []?plan.Plan,
     /// Why each query's batch did not run, or null.
     refusals: []?Refusal,
+    /// The instances of each device kind and so the path that evaluated them.
+    evaluations: Evaluations,
 };
 
 /// Why a run stopped before any result was written: memory, a dependency
@@ -564,6 +569,7 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
         .events = try arena.alloc([]const f64, query_count),
         .plans = try arena.alloc(?plan.Plan, query_count),
         .refusals = try arena.alloc(?Refusal, query_count),
+        .evaluations = .of(session.circuit),
     };
     for (rows, 0..) |row, query| {
         const lane = schedule.laneOf(row);
@@ -601,30 +607,6 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
     }
     try publish(gpa, io, session, report.results);
     return .{ .report = report, .published = published };
-}
-
-/// The names of the analyses, in tag order.
-fn analysisNames() [analysis_count][]const u8 {
-    var list: [analysis_count][]const u8 = undefined;
-    for (std.enums.values(analyses.Tag), &list) |tag, *name| name.* = @tagName(tag);
-    return list;
-}
-
-/// An empty table as every field's default, in tag order.
-fn emptyTables() [analysis_count]std.lang.Type.Struct.FieldAttributes {
-    var list: [analysis_count]std.lang.Type.Struct.FieldAttributes = undefined;
-    for (std.enums.values(analyses.Tag), &list) |tag, *attributes| {
-        const empty: []const analyses.Module(tag).Params = &.{};
-        attributes.* = .{ .default_value_ptr = @ptrCast(&empty) };
-    }
-    return list;
-}
-
-/// Each analysis's parameter table type, in tag order.
-fn parameterTables() [analysis_count]type {
-    var list: [analysis_count]type = undefined;
-    for (std.enums.values(analyses.Tag), &list) |tag, *table| table.* = []const analyses.Module(tag).Params;
-    return list;
 }
 
 /// Requests `query` and, before it, everything its analysis says it needs
@@ -710,4 +692,5 @@ fn publish(gpa: Allocator, io: std.Io, session: Session, results: []const core.R
 
 test {
     _ = admission;
+    _ = @import("evaluations.zig");
 }
