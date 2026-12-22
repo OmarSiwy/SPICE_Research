@@ -13,7 +13,7 @@
 // kill: the line of ci-relax-timed, 15x stock ngspice 45.2 with KLU on logic_10k, one core, same machine, same turn; this is
 //       the one tuned version that is timed beside it. Or over the accuracy limit on any case of quiet, busy, gain, attack
 // kill-if: max(accuracy("quiet"), accuracy("busy"), accuracy("gain"), accuracy("attack")) > 1
-// record: ci-relax-timed: 2.07 s against 12.69 (6.1x) in a run that had company
+// record: not timed yet. ci-relax-timed: 1.12 s against 11.99 (10.7x)
 //
 // Models whose gate carries a direct current are refused: the packing leaves its row out.
 #include "../engine/budget.hpp"
@@ -27,8 +27,8 @@
 #include <memory>
 #include <thread>
 
-extern "C" void evaluate_to(const double* card, int kind, size_t count, const double (*points)[4], double* const* out);   // model/lib.zig
-extern "C" void evaluate_two(const double* a, const double* b, uint8_t who, size_t count, const double (*points)[4], double* const* out);
+extern "C" __attribute__((weak)) void evaluate_to(const double* card, int kind, size_t count, const double (*points)[4], double* const* out);   // model/lib.zig
+extern "C" __attribute__((weak)) void evaluate_two(const double* a, const double* b, uint8_t who, size_t count, const double (*points)[4], double* const* out);
 
 namespace {
 
@@ -870,6 +870,7 @@ struct Packed {
 
 IDEA(relaxation_packed, "ci-relax-packed") {
     run.hooks.transient.replace(idea, [](Run& run) {
+        if (!evaluate_to || !evaluate_two) refuse("this model library is older than evaluate_to or evaluate_two: build it again (model/build.sh)");
         static std::function<void(Run&)> kept;                  // as in ci-relax: the converged judge may follow
         kept = std::move(run.hooks.transient.call);
         run.hooks.transient.call = nullptr;

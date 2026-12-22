@@ -2,7 +2,7 @@
 
 The whole of ESpice was built with our toolchain and raced on 2026-12-22, case by case and kernel by kernel: [report](../sources/r5/salvage/REPORT.md). Eight pieces are taken. With the model kernels in, ESpice led on 1 of the 18 cases timed. All but the pool gate tighten code and change no architecture, so they wait for round 6. The report's section 3 lists what stays behind and why; its slot tape is barred by O-NV and was slower as well.
 
-### sv-ac-planes AC planes per group of 8 lanes: TAKEN, after the architecture is settled
+### sv-ac-planes AC planes per group of 8 lanes: TAKEN (fourth)
 
 **Idea.** Give each 8-lane group its own aligned planes instead of striding through 64 lanes an entry; reciprocal pivots by Smith's scaling as a second step.
 
@@ -14,7 +14,9 @@ The whole of ESpice was built with our toolchain and raced on 2026-12-22, case b
 
 **Lesson.** Amends core-ac64; found by racing whole runs, not by reading our own profile.
 
-### sv-by-value Replay slices passed by value: TAKEN, about ten lines
+**2026-12-22, campaign.** **Order: 4 of 6.** 2.5x on factor plus solve at 1,004 unknowns, but AC alone. Nothing in this batch touches AC: its matrix is complex and changes with every frequency. [report](../../../research/campaign/matrix/REPORT.md).
+
+### sv-by-value Replay slices passed by value: TAKEN (first of the six)
 
 **Idea.** Pass the slices of the numeric and symbolic parts by value, so the compiler need not reload them after every store.
 
@@ -26,7 +28,9 @@ The whole of ESpice was built with our toolchain and raced on 2026-12-22, case b
 
 **Lesson.** A port is raced against its source before it is called done.
 
-### sv-run-share Supernode runs admitted by share of the work: TAKEN
+**2026-12-22, campaign.** **Order: 1 of 6.** Held factors (Y5c) take the thick circuits, where a factor is dear; what stays on the exact path is thin, one short column after another, and that is where this gains 1.4x to 1.55x. Ten lines, bits equal, no choice to make at run time. It is `lin-pointer-reload` in another report. [report](../../../research/campaign/matrix/REPORT.md).
+
+### sv-run-share Supernode runs admitted by share of the work: TAKEN (second)
 
 **Idea.** Use supernode runs only where they hold about 0.7 of the pairs, and never in the solve.
 
@@ -38,7 +42,9 @@ The whole of ESpice was built with our toolchain and raced on 2026-12-22, case b
 
 **Lesson.** An admission rule is re-measured when the path it is compared with gets faster.
 
-### sv-pivot-panels Supernodal panels in the fresh pivoted factor: TAKEN, last of the factor items
+**2026-12-22, campaign.** **Order: 2 of 6.** The same thin circuits: `sram_1k` factor 18.4 to 12.6 us and solve 3.8 to 2.7, `logic_1k` solve 9.4 to 5.5. After sv-by-value, since that changes the path it is compared with; its share is measured again then. [report](../../../research/campaign/matrix/REPORT.md).
+
+### sv-pivot-panels Supernodal panels in the fresh pivoted factor: TAKEN (last)
 
 **Idea.** Enter a supernode once in the depth-first search and update by 32-row panels that grow as columns are pivoted.
 
@@ -49,6 +55,8 @@ The whole of ESpice was built with our toolchain and raced on 2026-12-22, case b
 **Kill or reopen.** Kill under 1.3x on `logic_10k` and the mesh. Re-count fresh factors first: the torn-rail start removes most of them.
 
 **Lesson.** 'not needed for correctness' is not a reason to leave out a speed item without a number.
+
+**2026-12-22, campaign.** **Order: 6 of 6.** 1.2x to 1.8x on fresh pivoted factors, of which a transient makes none with Y5c and an operating point few since the torn-rail and wave starts. Count the fresh factors on `logic_10k` before building it. [report](../../../research/campaign/matrix/REPORT.md).
 
 ### sv-pool-gate Pool waits only for helpers that entered: TAKEN into the awake team (1B)
 
@@ -64,7 +72,7 @@ The whole of ESpice was built with our toolchain and raced on 2026-12-22, case b
 
 **Lesson.** Overhead on two busy CPUs says nothing about speed-up.
 
-### sv-dense-panels Dense LU by panels of eight: TAKEN
+### sv-dense-panels Dense LU by panels of eight: TAKEN (fifth)
 
 **Idea.** Factor a dense system by eight-column panels, dividing by the pivot as today.
 
@@ -73,6 +81,8 @@ The whole of ESpice was built with our toolchain and raced on 2026-12-22, case b
 **Why.** Moves harmonic balance, shooting and dense pole-zero only. Below 33 unknowns the panel is the whole matrix.
 
 **Kill or reopen.** Kill under 1.8x at 130.
+
+**2026-12-22, campaign.** **Order: 5 of 6.** 1.65x to 2.9x from 65 unknowns up, for harmonic balance, shooting and dense pole-zero only. [report](../../../research/campaign/matrix/REPORT.md).
 
 ### sv-qz QZ for pole-zero: TAKEN for accuracy
 
@@ -84,7 +94,7 @@ The whole of ESpice was built with our toolchain and raced on 2026-12-22, case b
 
 **Kill or reopen.** Kill if a pole of the shared circuit moves past its tolerance.
 
-### sv-refactor-guards Fill cap and reorder on pivot drift: OPEN: guard taken, reorder half untested
+### sv-refactor-guards Fill cap and reorder on pivot drift: TAKEN (the cap third; the reorder half untested)
 
 **Idea.** A re-pivot that fills past 3x the base factor returns to the previous pivots; drifted pivots trigger a new ordering (ES-C8).
 
@@ -95,3 +105,6 @@ The whole of ESpice was built with our toolchain and raced on 2026-12-22, case b
 **Kill or reopen.** Test: a diverging iterate's values must keep fill bounded. Drop the reorder half if matching on the diagonal already covers it.
 
 **Lesson.** A safeguard is judged by the worst case it prevents.
+
+**2026-12-22, campaign.** **Order: 3, the cap alone of 6.** It bounds a worst case (34 times the fill) for one comparison. Y5c does not remove the need: an operating point has no capacitances to hold a device-free factor by, so pivoted factors stay there. The reorder half waits for a deck where the cap fires. [report](../../../research/campaign/matrix/REPORT.md).
+
