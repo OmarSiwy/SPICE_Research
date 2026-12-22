@@ -12,7 +12,7 @@
 // term: time_1
 // options, to leave a part out: replay=budget (vntol: r5t-R1's rule; none: every device evaluated), publish=1, certify=1.
 //          factor=auto (chosen as `Choice` says), held, exact; exact= the first word of a kind in engine/exact.hpp, or none: the
-//          soonest; share=1e-5, loose=0, incomplete=1e-3, reach_each=0, plain=0 (engine/held_linear.hpp); those of engine/budget.hpp; threads=1;
+//          soonest; share=1e-5, loose=0, near=1, price=40, incomplete=1e-3, reach_each=0, plain=0 (engine/held_linear.hpp); those of engine/budget.hpp; threads=1;
 //          profile=0: 1 notes the seconds of each part
 // kill: on one core under 15x stock ngspice 45.2 with KLU on logic_10k: the seconds of this loop against ngspice's transient
 //       analysis time, one thread, same machine, same turn (the line ci-relax-timed was given); or over the accuracy limit there; or
@@ -177,7 +177,7 @@ struct Program {
             team.run([&](int t) { sum_charges(first.x, q.charge, q.Q, t); });
         }
         previous = first.x;
-        linear.cut = r.option("incomplete", 1e-3); linear.share = r.option("share", 1e-5); linear.loose = r.option("loose", 0); linear.reach_each = r.option("reach_each", 0); linear.plain = r.option("plain", 0);
+        linear.cut = r.option("incomplete", 1e-3); linear.share = r.option("share", 1e-5); linear.loose = r.option("loose", 0); linear.near = r.option("near", 1); linear.price = r.option("price", 40); linear.reach_each = r.option("reach_each", 0); linear.plain = r.option("plain", 0);
         linear.analyse(rows);
         linear.device_free = [this](double a, Vec& held) { device_free(a, held); };
         // The counts that the choice starts from: a held factor and an exact one for steps of a tenth of the longest.

@@ -38,33 +38,50 @@ struct Sliced {
         std::vector<float> value;
         int levels = 0;
         // Rows lo to hi of the lists; what they read outside lo to hi is ready before they begin. Rows that wait for each other
-        // are on different levels.
+        // are on different levels. The rows left of a level, under sixteen, run alone: filling a slice up with rows of zeros is
+        // slower, and so is a vector laid out level by level (campaign/matrix/sweeps.cpp). Everything is counted first and
+        // written once: this is done for every factor.
         void build(int n, int lo, int hi, const Ints& start, const Ints& index, const std::vector<float>& values, bool backwards) {
-            Ints level(n, 0), order(hi - lo);
+            static thread_local Ints level, order, first, by_length, count;
+            level.assign(n, -1);
             levels = 0;
+            int longest = 0;
             for (int q = lo; q < hi; q++) {
                 const int i = backwards ? hi - 1 - (q - lo) : q;
-                for (int p = start[i]; p < start[i + 1]; p++) if (index[p] >= lo && index[p] < hi) level[i] = std::max(level[i], level[index[p]] + 1);
-                levels = std::max(levels, level[i] + 1);
+                int above = -1;
+                for (int p = start[i]; p < start[i + 1]; p++) above = std::max(above, level[index[p]]);      // rows outside lo to hi stay at -1
+                level[i] = above + 1;
+                levels = std::max(levels, above + 2);
+                longest = std::max(longest, start[i + 1] - start[i]);
             }
-            std::iota(order.begin(), order.end(), lo);
-            n = hi - lo;
-            const int zero = level.size();
-            std::stable_sort(order.begin(), order.end(), [&](int a, int b) { return level[a] != level[b] ? level[a] < level[b] : start[a + 1] - start[a] > start[b + 1] - start[b]; });
-            for (int k = 0; k < n;) {
-                int end = k;
-                while (end < n && level[order[end]] == level[order[k]]) end++;
-                for (; k < end;) {
-                    const int rows = end - k >= S ? S : 1, length = start[order[k] + 1] - start[order[k]];
-                    slices.push_back({(int)row.size(), rows, length, (int)value.size()});
-                    for (int l = 0; l < rows; l++) row.push_back(order[k + l]);
-                    for (int e = 0; e < length; e++) for (int l = 0; l < rows; l++) {
-                        const int i = order[k + l], p = start[i] + e;
-                        const bool there = p < start[i + 1];
-                        other.push_back(there ? index[p] : zero);           // the place behind the last holds a zero
-                        value.push_back(there ? values[p] : 0);
-                    }
-                    k += rows;
+            const int m = hi - lo, zero = n;
+            // By level, in a level by length, the longest first: two passes of counting, each keeping the order before it.
+            count.assign(longest + 2, 0);
+            for (int i = lo; i < hi; i++) count[longest - (start[i + 1] - start[i]) + 1]++;
+            for (int k = 0; k <= longest; k++) count[k + 1] += count[k];
+            by_length.resize(m); order.resize(m);
+            for (int i = lo; i < hi; i++) by_length[count[longest - (start[i + 1] - start[i])]++] = i;
+            first.assign(levels + 1, 0);
+            for (int i = lo; i < hi; i++) first[level[i] + 1]++;
+            for (int k = 0; k < levels; k++) first[k + 1] += first[k];
+            for (int i : by_length) order[first[level[i]]++] = i;               // first[k]: the end of level k from here on
+            slices.clear();
+            size_t rows_all = 0, places = 0;
+            for (int k = 0, l = 0; k < m;) {
+                while (first[l] <= k) l++;
+                const int rows = first[l] - k >= S ? S : 1, length = start[order[k] + 1] - start[order[k]];
+                slices.push_back({(int)rows_all, rows, length, (int)places});
+                rows_all += rows; places += (size_t)rows * length;
+                k += rows;
+            }
+            row.resize(rows_all); other.assign(places, zero); value.assign(places, 0);
+            for (const Slice& s : slices) {
+                for (int c = 0; c < s.rows; c++) {
+                    const int i = order[s.first + c], from = start[i], length = start[i + 1] - from;
+                    row[s.first + c] = i;
+                    int* o = &other[0] + s.at + c;
+                    float* v = &value[0] + s.at + c;
+                    for (int e = 0; e < length; e++) { o[e * s.rows] = index[from + e]; v[e * s.rows] = values[from + e]; }
                 }
             }
         }

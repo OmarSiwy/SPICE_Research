@@ -96,8 +96,15 @@ struct HeldLinear {
     double limit = 0;
     Ints slices;                            // of the matrix, each thread's
     Ints windows;                           // rows of each thread in f32: whole windows
-    struct Kept { double a; SplitFactor factor; Sliced sliced; };
+    struct Kept { double a; SplitFactor factor; Sliced sliced; double mean = 0; int solves = 0; };     // mean: directions a solve at its own length
     std::vector<Kept> shelf;
+    // A new length of step first leans on the nearest factor, if that is within `near` of it, and gets its own once the
+    // directions it took beyond that factor's own mean have cost what a factor does, `price` directions.
+    double near = 1;                        // 1: a factor of its own at once
+    int price = 40;
+    struct Length { double a, spent; };
+    std::vector<Length> lengths;
+    int leaning = -1, on = -1;              // the length that leans, and the factor in use
     std::vector<Vec> z, c;
     Vec triangle, part, scale, r, x, held;
     std::vector<float> w;
@@ -136,9 +143,17 @@ if (!plain) {
     // Called by one thread before the team solves: a factor for steps of coefficient `a`.
     const Kept* factor_for(double a) {
         const Kept* best = nullptr;
-        double off = std::log(same_a);
+        double off = std::log(std::max(same_a, near));
         for (const Kept& k : shelf) if (std::fabs(std::log(a / k.a)) <= off) { off = std::fabs(std::log(a / k.a)); best = &k; }
-        if (best) return best;
+        leaning = -1;
+        on = best ? best - shelf.data() : -1;
+        if (best && off <= std::log(same_a)) return best;
+        if (best && best->solves) {
+            for (size_t k = 0; k < lengths.size(); k++) if (std::fabs(std::log(a / lengths[k].a)) <= std::log(same_a)) leaning = k;
+            if (leaning < 0) { leaning = lengths.size(); lengths.push_back({a, 0}); }
+            if (lengths[leaning].spent < price) return best;
+            leaning = -1;
+        }
         unsigned long long at_ = __rdtsc();
         const auto lap = [&](int k_) { const unsigned long long now = __rdtsc(); making[k_] += now - at_; at_ = now; };
         device_free(a, held);
@@ -150,6 +165,7 @@ if (!plain) {
         lap(1);
         if (shelf.size() == 40) shelf.erase(shelf.begin());
         shelf.push_back({a, {}, {}});
+        on = shelf.size() - 1;
         SplitFactor& f = shelf.back().factor;
         f.cut(l, team.size, limit);
         limit = f.limit_used;
@@ -158,6 +174,12 @@ if (!plain) {
         lap(3);
         factors++;
         return &shelf.back();
+    }
+
+    void learn() {
+        Kept& k = shelf[on];
+        if (leaning >= 0) lengths[leaning].spent += std::max(0., used - k.mean);
+        else { k.solves++; k.mean += (used - k.mean) / k.solves; }
     }
 
     static double dot(const double* a, const double* b, int m) {
@@ -260,7 +282,7 @@ if (!plain) {
             for (int i = k - 1; i >= 0; i--) { for (int j = i + 1; j < k; j++) y[i] -= triangle[i * most + j] * y[j]; y[i] /= triangle[i * most + i]; }
             for (int j = 0; j < k; j++) add(&x[lo], y[j], &z[j][lo], m);
         }
-        if (t == 0) { if (size == 0) converged = true; used = k + (converged && size > 0); sweeps += used; solutions++; }
+        if (t == 0) { if (size == 0) converged = true; used = k + (converged && size > 0); sweeps += used; solutions++; learn(); }
         team.wait(t);
     }
 
@@ -396,7 +418,7 @@ if (!plain) {
         combine();
         for (int j = 0; j < k; j++) { const double f = y[j]; const float* v = zf[j].data(); for (int i = lo; i < hi; i++) x[i] += f * v[i]; }
         if (good && largest > 0) for (int i = lo; i < hi; i++) x[i] += zf[k][i];
-        if (t == 0) { converged = good; used = k + (good && largest > 0); sweeps += used; solutions++; }
+        if (t == 0) { converged = good; used = k + (good && largest > 0); sweeps += used; solutions++; learn(); }
         team.wait(t);
         lap(4);
     }
