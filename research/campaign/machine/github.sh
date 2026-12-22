@@ -24,6 +24,11 @@ loops) bash research/testbed/model/public.sh /tmp/model 2>&1 | tail -5; export M
 kernels) bash research/testbed/model/public.sh /tmp/model 2>&1 | tail -5; export MODEL=/tmp/model
   ln -s vera-src/lib /tmp/model/contract
   bash "$here/loops.sh" /tmp/loops 2>&1 | tail -20; cd /tmp/loops; taskset -c 0 ./kernel_loop cards.txt 15 ;;
+assemble) g++ -std=c++20 -O3 -march=native -mprefer-vector-width=512 -Wno-psabi "$here/assemble_loop.cpp" research/testbed/engine/circuit.cpp -o /tmp/assemble_loop
+  (cd research/vs-ngspice && python3 -c "
+import compare
+for name in ('tran_chain_1k', 'logic_1k', 'tran_chain_10k', 'logic_10k', 'sram_10k', 'tran_post_2k'): open('/tmp/' + name, 'w').write(compare.CASES[name]().core_text())")
+  cd /tmp; for r in 1 2; do taskset -c 0 ./assemble_loop 15 tran_chain_1k logic_1k tran_chain_10k logic_10k sram_10k tran_post_2k; done ;;
 visits) bash research/testbed/model/public.sh /tmp/model 2>&1 | tail -5; export MODEL=/tmp/model
   ln -s vera-src/lib /tmp/model/contract
   bash "$here/loops.sh" /tmp/loops 2>&1 | tail -20; cd /tmp/loops
