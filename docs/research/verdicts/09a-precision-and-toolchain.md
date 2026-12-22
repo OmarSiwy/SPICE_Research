@@ -102,6 +102,8 @@ The accuracy argument stands: a high-impedance node held by gmin alone errs by 4
 
 ### ES-CR Correctly rounded exp and log with an f32-word card body: DISCARDED (replaced)
 
+**2026-12-22, campaign, both paths.** On the CPU: closed, measured: the kernel's own table-free functions already give one set of bits. On a card: closed, measured: the card runs the same functions, and 0 of 76,000 values differ in any bit from the host's, so nothing needs a correctly rounded pair.
+
 **What it is.** Correctly rounded `exp` and `log` so that host and card agree through different code, the card's using f32 words.
 
 **Reasoning.** 1.3x at best on an FP64-poor card by hand count, and it needs a proof for each function.
@@ -135,6 +137,8 @@ The accuracy argument stands: a high-impedance node held by gmin alone errs by 4
 **Evidence.** [espice 14: On a full-rate FP64 card, and on the CPU](../sources/espice/14-precision.md#on-a-full-rate-fp64-card-and-on-the-cpu)
 
 ### ES-ARMS Speculation policy of costly arms as a build fact: OPEN
+
+**2026-12-22, campaign, both paths.** OPEN, run E. On a datacenter card the arithmetic fills under half of the time a transistor takes, so computing both arms is right there, and that form is measured (0.555 ns). On a CPU lanes compute both arms by construction. What is left is only a card poor in f64.
 
 **Renamed 2026-12-22**: this was `ES-SPEC`, which differed only by case from another idea, `ES-spec` (speculative retries).
 
@@ -205,6 +209,8 @@ Replay (PLAN 1C) is the first-order version of the same idea at f64, already cho
 **Evidence.** [r5 evaluation: 2. Candidates](../sources/r5/evaluation/REPORT.md#2-candidates)
 
 ### B3 Exact-product fronts on tensor cores: OPEN
+
+**2026-12-22, campaign, both paths.** The CPU is closed by price: 15 to 36 INT8 products for one of f64 at 8 times the lanes is 1.9 to 4.5 times slower. A100 and H100 are closed by measurement, 0.04 to 0.39 of native. Open only on a card poor in f64, where nobody has timed the narrow updates that real fronts make (run E); and since a layout's matrix is factored 3 to 13 times a run, that update is a small part of any run there too.
 
 **Settled 2026-12-22 (check): `hook`.** Lanes disagreed (linear: closed: argued). Measured dead on A100 and H100 (0.04 to 0.39x) and alive on an L4 (4.9x at order 4,000). The core holds the slot, `front.exactProduct`, as a known gap. "Closed" was true of one class of card.
 
@@ -324,7 +330,7 @@ Replay (PLAN 1C) is the first-order version of the same idea at f64, already cho
 
 ### R3-W8 Width 8 as the default: DISCARDED (as a default)
 
-**2026-12-22, campaign, both paths.** On a card: cannot exist there: the width of a warp is fixed at 32; what a card can choose is the threads a block, and that is not this idea.
+**2026-12-22, campaign, both paths.** On the CPU: closed, measured: 8 lanes gain 1.24x over 4 on plain arithmetic and lose where a library function runs lane by lane; the straight-line kernel takes 86 ns at 8 and 100 at 4, so the width is a row per kernel and no default.
 
 **What it is.** Eight f64 lanes everywhere on AVX-512.
 
@@ -353,6 +359,8 @@ Replay (PLAN 1C) is the first-order version of the same idea at f64, already cho
 **Evidence.** [r3 toolchain: 7. Candidates](../sources/r3/toolchain/REPORT.md#7-candidates)
 
 ### R3-Z18 Move to Zig 0.18: OPEN
+
+**2026-12-22, campaign, both paths.** NOT TESTABLE HERE until Zig 0.18 is released.
 
 **What it is.** Move to Zig 0.18 and the Gompute that needs it.
 

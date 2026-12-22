@@ -47,7 +47,7 @@ Conventions as in [06a](06a-linear-solver-factor.md). Source: ESpice's study of 
 
 ### X1 Solve by levels of inverted pivot blocks (F1, G1): pointer to F1
 
-**Settled 2026-12-22.** One idea, one verdict: [F1](08b-gpu-factor-and-solve.md#f1-inverted-supernode-blocks-as-a-solve-form-open). Below is this lane's reading, kept for its numbers. Its ledger row said: status never tested; Round 1 rejected it untested, on the argument that inverses of chains are dense; best number 25 to 126 levels at blocks of 64 columns and +20 to 46% entries (counted, six real designs); stand-in solves 2.2 to 8.8x faster (measured on cards).
+**Settled 2026-12-22.** One idea, one verdict: [F1](08b-gpu-factor-and-solve.md#f1-inverted-supernode-blocks-as-a-solve-form-discarded-for-whole-inverses). Below is this lane's reading, kept for its numbers. Its ledger row said: status never tested; Round 1 rejected it untested, on the argument that inverses of chains are dense; best number 25 to 126 levels at blocks of 64 columns and +20 to 46% entries (counted, six real designs); stand-in solves 2.2 to 8.8x faster (measured on cards).
 
 - **What it is.** Invert each supernode's diagonal block once a factor. A sweep is then one dense product per block and level. Amalgamate chains of supernodes up to a width cap B to trade entries for levels.
 - **Reasoning.** Round 1 rejected it untested, on the argument that inverses of chains are dense. Counted, fundamental blocks need no fill and cut 1,103 to 6,852 column levels to 120 to 1,209; B = 64 leaves 25 to 126 and B = 256 leaves 15 to 36. Real fundamental supernodes are narrow (59 to 196) although fronts are wide, so amalgamation matters more than on the synthetic family. It does nothing for the refactor chain.
@@ -58,7 +58,7 @@ Conventions as in [06a](06a-linear-solver-factor.md). Source: ESpice's study of 
 
 ### X2 Refresh front inverses by products (Newton-Schulz, F2): pointer to F2
 
-**Settled 2026-12-22.** One idea, one verdict: [F2](08b-gpu-factor-and-solve.md#f2-front-refresh-across-newton-passes-open). Below is this lane's reading, kept for its numbers. Its ledger row said: status never tested; The only idea found that attacks the refactor's *chain*: w dependent columns become 2k products; best number 2 to 6 iterations when warm, 38 cold, at 6 dense LUs of arithmetic each (measured on one 150-wide front).
+**Settled 2026-12-22.** One idea, one verdict: [F2](08b-gpu-factor-and-solve.md#f2-front-refresh-across-newton-passes-discarded). Below is this lane's reading, kept for its numbers. Its ledger row said: status never tested; The only idea found that attacks the refactor's *chain*: w dependent columns become 2k products; best number 2 to 6 iterations when warm, 38 cold, at 6 dense LUs of arithmetic each (measured on one 150-wide front).
 
 - **What it is.** Keep the inverse X of a pivot block from the last iterate and repeat X := X + X(I - S X) until the residual, which squares each time, passes a test.
 - **Reasoning.** The only idea found that attacks the refactor's *chain*: w dependent columns become 2k products. It costs 12 to 48 times the arithmetic, which a card has to spare in the chain-bound regime (0.4 to 2.8% of its pipe in use).

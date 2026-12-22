@@ -52,6 +52,8 @@
 
 ### D-SC4 Accept an iteration that only `fetlim` or `limvds` moved: DISCARDED
 
+**2026-12-22, campaign, both paths.** On a card: closed, counted: 3 iterations in 355 and 5 in 1,185 are the same share of the rounds there, under 1%.
+
 - **What it is.** Ngspice's rule; the core refuses it.
 - **Reasoning.** ngspice accepts an iteration in which a MOS gate or drain voltage was limited and only refuses when a junction was. The core refuses both, since the device was not evaluated at the point that would be accepted. It costs at most 3 iterations in 355 and 5 in 1,185.
 - **What it assumed.** An iteration's cost is all that is at stake. Fine.

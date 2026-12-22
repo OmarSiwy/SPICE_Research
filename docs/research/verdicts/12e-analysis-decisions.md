@@ -68,6 +68,8 @@
 
 ### D-P2f Shooting on `tran`'s own adaptive grid: TAKEN (where a period has few edges)
 
+**2026-12-22, campaign, both paths.** On a card: counted: 2.1 to 2.5x fewer steps on an amplifier are as many fewer lanes there, since all steps of a period are solved at once (cA08-ms, 4 to 22 rounds whatever the number of steps); on clocked logic 1.0x.
+
 **2026-12-22, campaign (no worse).** The grid of one ordinary transient period, frozen, every second or third point kept, needs 2.1 to 2.5x fewer steps than even ones on the amplifier, and shooting converges on it in the same 2 periods: the objection (an adaptive grid moves with the start) is gone. On clocked logic, with an edge every 25 ps, frozen and even grids cost the same. The sampling block did not finish in its ten minutes; no oscillator was run. [report](../../../research/campaign/steps/REPORT.md).
 
 - **What it is.** Reuse the transient loop.
@@ -92,6 +94,8 @@
 - **Evidence.** "the border is not preconditioned". Best number: no number. [DECISIONS P4](../../DECISIONS.md#steady-periodic-steady-state-pac-and-pnoise-digital-primitives-plan-phase-5). Code: `src/periodic/balance.zig`.
 
 ### D-P6c Complex GMRES for periodic small signal: OPEN
+
+**2026-12-22, campaign, both paths.** On a card: cannot exist there: periodic small-signal analysis runs on the host, and a second body for complex numbers would be host code.
 
 - **What it is.** A complex body in place of the real equivalent.
 - **Reasoning.** Complex systems are solved as real ones of twice the size with the same GMRES. A complex body would take up to half the iterations (argued). Refused to avoid a second body.

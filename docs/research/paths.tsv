@@ -12,12 +12,12 @@ ce-confirm	closed, measured: 1.49x fewer evaluations for 1.27x more systems, up 
 ce-partial	closed, counted: 1.12 to 1.39x less factor work, 1.01 to 1.09x in a window	closed, priced: the chain of levels to the root is as long as before
 ce-tight	closed, measured: 13% more systems and one case still over; ce-publish costs none	closed, priced: 13% more dependent rounds; ce-publish adds none
 ce-trust	closed, measured: up to 20 times over the accuracy limit	closed: the error is the method's, the same on any machine
-cF01	closed, argued: its verdict	not judged
+cF01	taken as a reduction, not as the formulation: known source voltages leave the matrix (r5s-S3), and 17% less factor work with inductance eliminated (counted); floating sources and noise keep MNA around it	taken there the same way: the card's loop holds node voltages only, 5,222 unknowns for the 5,232 nodes of logic_10k, and no branch current. Decks with floating sources need MNA rows, which its blocks do not have yet
 cF04	changes no cost	changes no cost
 cF05-hybrid	changes no cost	changes no cost
 cF05-loop	changes no cost	changes no cost
 cF06	changes no cost	changes no cost
-cF07	closed, argued: its verdict	not judged
+cF07	closed, argued: its verdict	closed, counted: blocks solved in signal order inside one application wait 1,562 times against 943 for blocks solved side by side, on logic_1k at a window of 32 (cg-couple, flow). Its sorting of the operating point is the wave order, which the host does
 cF07-index	changes no cost	changes no cost
 cF08	closed, argued: its verdict	not judged
 cF08-table	closed, measured: its verdict	closed, priced: a spline that meets the tolerance gathers 512 bytes an output, 4.2 ns a transistor on an H100 and 7.4 on an A100 at the copy rate, ten times what computing it takes (0.44 and 0.75 ns, measured)
@@ -46,17 +46,17 @@ D-K6b	closed, measured: its verdict	closed, priced: the factor of one circuit ov
 D-K6c	closed, argued: its verdict	cannot exist there: as core-K6, rescue rules of a pivoted factor on the host
 D-M6	changes no cost	changes no cost
 D-ML7a	closed, measured: no evaluation at an accepted step, ngspice's counts on every case	closed, priced: the same; a shared launch would cost 36 us a step where none is needed
-D-P2f	closed, argued: its verdict	not judged
-D-P6c	closed, argued: its verdict	not judged
+D-P2f	closed, argued: its verdict	counted: 2.1 to 2.5x fewer steps on an amplifier are as many fewer lanes there, since all steps of a period are solved at once (cA08-ms, 4 to 22 rounds whatever the number of steps); on clocked logic 1.0x
+D-P6c	closed, argued: its verdict	cannot exist there: periodic small-signal analysis runs on the host, and a second body for complex numbers would be host code
 D-RM2	closed, timed: 0.50 to 0.64 ns a value moved, against 0.7 to 0.9 where in place would win on logic and rings	closed, priced: whole blocks in place are a masked launch, see ES-FBYP
 D-RM4	closed, measured: 0.06 to 4.7% skipped (P1); 12% off a chain, 8 to 11% more on sweeps (P2)	closed, priced: a sort is at least four dependent launches (8 us) to save at most 1.5 us of a launch of 10,000 devices
 D-S2	changes no cost	changes no cost
-D-SC4	closed, argued: its verdict	not judged
+D-SC4	closed, argued: its verdict	closed, counted: 3 iterations in 355 and 5 in 1,185 are the same share of the rounds there, under 1%
 D-SO6	closed, measured: its verdict	cannot exist there: it chooses which lanes of a processor's vector to fill
 D-SO6m	changes no cost	changes no cost
 D-SS5	closed, measured: its verdict	not judged
 D-ST7b	closed, argued: its verdict	cannot exist there: the operating point before a transient is the host's
-dec-C2	closed, argued: its verdict	not judged
+dec-C2	closed, argued: its verdict	cannot exist there: the ladder of the operating point runs on the host, and the card's loop starts from its answer
 ES-2C	cannot exist: two cards. Its relative over two sockets is R4-K3	closed, measured: its verdict
 ES-BTF	closed, measured: its verdict	won there as a preconditioner: the blocks that are not in the matrix are in what stands for it: 3,000 blocks of at most two unknowns on logic_10k, solved side by side (cg-couple). Kept exact there is one block, as on the CPU
 es-C4	closed, measured: its verdict	closed, priced: 3% of the evaluations skipped are 0.5% of the loop
@@ -107,7 +107,7 @@ es12-small	closed, argued: its verdict	closed, priced: at most 14 divides fewer 
 es12-softplus	closed, argued: its verdict	closed, priced: the saving was put at 5% of an evaluation, and 5% fewer operations are 0.8 to 0.9% of the loop
 F3	not judged	closed, measured: its verdict
 G-sub	closed, measured: its verdict	closed, priced: 120 to 112 levels are 8 launches fewer of 120, and even at the 31 levels of the best form exact solves through a window's steps cost 5.8 ms a round on an H100, 2.8 times what a layout of 4,000 unknowns may spend
-lay-tiles	closed, measured: its verdict	not judged
+lay-tiles	closed, measured: its verdict	closed, priced: with 28 steps of an output side by side a read is 224 bytes in one piece, so tiles could save at most one 32-byte sector in seven of the 26% of a round's bytes that are scattered, under 1% of the loop
 li-block	closed, measured: 25 to 28x against 2,883 to 5,908x for li-IS, and biased by 12 to 16%	closed: a run is a lane, so runs saved are lanes saved on either machine, and the bias is the method's
 lin-anderson	closed, measured: its verdict	not judged
 lin-batch-gmres	closed, argued: its verdict	closed, measured elsewhere: half the speed of a batched direct solve on a V100 for many small systems, and the small blocks here are inverted directly. A window is one system and not a batch: GMRES over it is taken (cg-couple)
@@ -138,10 +138,10 @@ NG-Par	closed, measured: 7.66x on 8 cores on logic_10k, but the memo leaves 36 o
 NG-ParNg	closed, measured: its verdict	closed, priced: 46% skipped saves at most 7 to 8% of the loop, and 43% more iterations are 43% more dependent rounds
 NG-Restart	closed, measured: its verdict	closed, counted: 0.96 to 1.36x fewer steps and up to 8% more iterations are the same counts on any machine; no round is saved beside them
 own-indep	measured: work on several steps at once is the independence that is left; priced 2.3x on 16 cores for logic_1k at W = 8	counted: 93 dependent rounds in place of 1,180 at W = 64 for 4.7x the evaluations; ring_1k 24, sampler_1k 30, sram_1k 26
-pf-cross	closed, measured: its verdict	not judged
-pf-read	closed, measured: its verdict	not judged
-pf-solver	closed, measured: its verdict	not judged
-pl-prefetch	closed, measured: its verdict	not judged
+pf-cross	closed, measured: its verdict	cannot exist there: a card has no lines that move between cores' private caches, and no prefetch for them
+pf-read	closed, measured: its verdict	cannot exist there: a card has no software prefetch; its answer to a slow read is another thread
+pf-solver	closed, measured: its verdict	cannot exist there: as pf-read, and the card's loop has no sparse factor or sweep to prefetch
+pl-prefetch	closed, measured: its verdict	cannot exist there: as pf-read. Its other half, not to fetch what is not used, is priced: between the best and the worst reading of the scattered loads the loop differs by 1.2 times (bytes.txt)
 r1-A12	measured, toy: 240 stretches against 244 steps at 0.7 mV (line 5x); one stretch against 82 to 165 steps where the switch node rings	counted: 2 to 3 dependent stretches a cycle either way; one circuit has no batch, so no gain over the event path but the ringing case's
 r1-A14	taken in a better form, measured: the third-order method with one linearisation a step (c-ros3p) has 2.0 to 2.7x fewer factors at a tenth to a half of ngspice's error on most cases, and is the choice for one to four cores	closed, priced: 2.0 to 2.7x fewer factors one step at a time is at best 42 ms on an H100 and 48 on an A100 for the loop of logic_10k, against 21.5 and 31.8 for the window, and a method without iterates cannot be put in a window
 r1-A8	closed, measured: its verdict	not judged for layouts; without wires closed, counted: blocks need 720 waits against 862 and no transform
@@ -177,7 +177,7 @@ r3-product	closed, measured: its verdict	not judged
 r3-S1fix	changes no cost	changes no cost
 r3-S3	measured: 0.98x at 17 pins (line 1x), 2.8x at 50; never reaches ngspice's error on a supply grid	counted: dependent steps 971 to 113 at 50 pins but at 8x the error; at equal error the same 0.98x and 2.8x
 r3-tear	closed, measured: its verdict	closed, priced: the border of 678 to 2,743 nodes is factored each iteration in a chain of 1.1 to 4.4 ms on an H100 (1.6 us a step, measured), against 0.51 ms for the whole solve of a round. The blocks beside each other were the good half, and cg-couple keeps them without the border
-R3-W8	not judged	cannot exist there: the width of a warp is fixed at 32; what a card can choose is the threads a block, and that is not this idea
+R3-W8	closed, measured: 8 lanes gain 1.24x over 4 on plain arithmetic and lose where a library function runs lane by lane; the straight-line kernel takes 86 ns at 8 and 100 at 4, so the width is a row per kernel and no default	cannot exist there: the width of a warp is fixed at 32; what a card can choose is the threads a block, and that is not this idea
 r3-wavepipe	computed: an extra point close behind lifts Gear's longest step from 0.72 to 1.00 of the trapezoid's, whose error does not depend on the last step; steps bound by the error test are 0 to 10% on 12 of 13 cases, 28% on one	the same step lengths on a card: no dependent step is saved
 r3-X10	closed, measured: its verdict	closed, priced: 1.01x with exact rules is 0.2% of the loop there; the 1.57x came from one rule that the straight-line kernel already has
 r4-D4	closed, measured: its verdict	closed: 2.4 to 7.1 times the error is the method's, the same on any machine, and what it saves is evaluations, 16 to 18% of a card's loop in all (priced)
@@ -194,16 +194,16 @@ r5-eval-freeze	closed, counted: 97 to 100% of lanes full at 10,000 transistors	c
 r5-eval-rcp	closed, measured: its verdict	closed, priced: a card has no divide unit, so its divide is already an estimate and Newton steps, 8 slots of the pipe; halving that for all 66 divides and 15 roots is 2.4 to 2.7% of the loop at most
 r5-eval-reverse	closed, measured: its verdict	closed, counted: 2,136 operations against 1,515 on any machine, and it removes no dependent round
 R5-F32	not judged	closed, argued: its verdict
-r5-run-R10	closed, measured: its verdict	not judged
+r5-run-R10	closed, measured: its verdict	cannot exist there: two threads that write one line do not pass it to and fro on a card; its caches are written through to one shared L2
 r5-run-R12	closed, measured: its verdict	closed, proved: an elimination without fill of a path of n nodes is at least n/2 deep, on any machine
-r5-run-R13	closed, argued: its verdict	not judged
+r5-run-R13	closed, argued: its verdict	cannot exist there: the hardware deals blocks of threads to whichever part of the card is free, which is the dealing out this asks for; which devices to launch at all is CORE-COMPACT
 r5-run-R14	changes no cost	changes no cost
 r5-run-R15	changes no cost	changes no cost
 r5-S10	closed, measured: its verdict	closed, counted: rank 355 on the mesh is a dense chain of 355 columns to factor each iteration, where the held matrix under GMRES needs 13.4 applications a round on digital_pll and 17.2 on caravel_clocking
 r5-S12	closed, argued: its verdict	not judged
 r5-S13	closed, argued: its verdict	not judged
 r5-S14	closed, argued: its verdict	cannot exist there: as r5-S6, the ordering is the host's, once a run
-r5-S15	closed, measured: its verdict	not judged
+r5-S15	closed, measured: its verdict	cannot exist there: as pf-solver
 r5-S2	closed, measured: its verdict	closed, priced: domains and a cut shorten the chain to the cut's; the cut would have to be under 152 levels with its solve to match a round's whole solve on an H100, and then the window's steps still wait for each other
 r5-S4	closed, measured: its verdict	cannot exist there: panels of 8 columns for a processor's registers. Wide fronts on a card: ES-N1
 r5-S5	closed, measured: its verdict	cannot exist there: flags between a processor's cores. The card's relative, tickets and done stamps, takes 7.2 ms a factor (lin-glu3, measured)
@@ -212,7 +212,7 @@ r5-S9	closed, measured: its verdict	closed, counted: in a batch the wires' part 
 r5-valuesonly	closed, measured: 1.29 to 1.36x fewer factors against 2.5 to 2.8x for r3-P3	closed, priced: r3-P3 has fewer factors at the same rounds, and the levels of a factor are the time there
 r5-W11	closed, measured: its verdict	closed, measured: sorting by region serves code with branches, and the kernel without them is about 30 times faster on both cards than ESpice's with them. No order of the instances is left to find
 r5s-D1	closed, measured: its verdict	closed, counted and measured: an index is 0.6% of a product's bytes with 28 steps side by side, and a driver needs 503 to 588 ms to compile one kernel from PTX
-r5s-D10	closed, argued: its verdict	not judged
+r5s-D10	closed, argued: its verdict	cannot exist there: the pattern is made on the host before the card is used, and reading it back saves the same host time on either path
 r5s-D12	closed, measured: its verdict	closed, counted: 0.012 evaluations a point fewer, and it runs the points in a row where a card runs them side by side
 r5s-D2	closed, measured: its verdict	taken there in its own form, measured: one thread a transistor and step, whatever its region, 0.555 ns each at 163,840 on an H100 and 0.912 on an A100
 r5s-D3	closed, measured: its verdict	cannot exist there: it reruns lanes that disagree on a branch, and the kernel has no branch
@@ -224,7 +224,7 @@ r5s-S6	changes no cost	changes no cost
 r5t-C1	closed, measured: its verdict	not judged
 r5t-C12	closed, measured: its verdict	closed: the same option as ng-bypass, judged there: 1.6 to 3.3 mV of error on any machine, for 4 to 6% of the loop at most (priced)
 r5t-C3	closed, measured: its verdict	closed, counted: it is r3-MGRIT with two levels. On transistors the finest level alone takes about the 60 rounds the whole window takes on logic_100 at W = 64, and the coarse pass adds 110 to 390 in a row. A cheaper coarse model does not help: at one step at a time a round there is launches and waits, not evaluation
-r5t-C4	closed, argued: its verdict	not judged
+r5t-C4	closed, argued: its verdict	taken there: ParaExp with r3-X6 makes a linear run one round of independent complex solves (counted, 24 for 462 in a row); PFASST is closed with r3-MGRIT
 r5t-C5	closed, measured: its verdict	not judged
 r5t-C7	closed, argued: its verdict	not judged
 r5t-C8	closed, argued: its verdict	not judged
@@ -232,13 +232,13 @@ r5t-C9	closed, argued: its verdict	not judged
 r5t-R3	closed, measured: its verdict	cannot exist there: the wave order is the host's work, 0.02 ms on logic_10k after its memo, and this is its stricter form
 r5t-R4	closed, measured: its verdict	closed, counted: a pipeline of two steps saves 1.64 to 1.93x of the rounds; the window that generalises it saves 12.7x on logic_10k at 32
 r5t-R5	closed, argued: its verdict	not judged
-r5t-R6	closed, argued: its verdict	not judged
+r5t-R6	closed, argued: its verdict	closed, counted: 16 scout points in a row to start 16 segments, where every point of a sweep can start from its own wave order at the price of a warm one
 r5w-sweep	closed, measured: its verdict	won there in another form, cg-couple: 831 applications without levels for 3,513 solves in a row
 RS-Acc0	closed, measured: its verdict	closed, counted: a step of logic_10k stands in a window of 32 for 6.4 rounds before it reaches the front (649 evaluations a device for 101 steps), so its first iterate is long gone when it could be accepted
 RS-Grow	measured: 0.77x at equal error on wire-only circuits (line 1.1x), 0.86 to 0.99x elsewhere; 1.22x only with 50 overlapping ramps	counted: it can only save dependent steps, and at equal error it adds them (0.77 to 1.0x), so a card loses as the CPU does
 SH-bjt	changes no cost	changes no cost
 SH-vdmos	changes no cost	changes no cost
-small-D10	closed, argued: its verdict	not judged
+small-D10	closed, argued: its verdict	cannot exist there: as r5s-D10
 src-growth	measured: the same idea as RS-Grow, 0.77x at equal error	counted: as RS-Grow, more dependent steps at equal error
 src-memo	closed, counted: at most 3.1% of the evaluations left	closed, priced: a launch of 10,000 devices costs 36 us and one of a few hundred 34.5 (H100 rows), so work saved there is no time saved
 V14	closed, argued: its verdict	closed: it returns the sort key of r5-W11, and nothing is sorted on a card (r5-W11, measured there)
@@ -249,3 +249,16 @@ Y3a	closed, measured: its verdict	closed, counted: 10 to 17 period sweeps agains
 Y5b	closed, measured: its verdict	closed: the fixed passes diverge, by 1.3 a pass at 1 ps and 12.8 at 10 ps on real structure, whatever runs them. With Krylov in place of passes it is the card batch's held device-free matrix
 ES-BG	cannot exist: a processor's kernels are in the program	closed, measured: 0 to 9 ms to load machine code against 503 to 588 from PTX
 ES-CB	closed: pull assembly, 0.24 us an iteration at 100 transistors, needs no colours (r5s-D8)	closed, priced: 1.6% of the loop to win, a launch a colour to pay
+CORE-LEVEL	cannot exist: it is how a card's threads share one factor; a processor's form is ES-subtree and r5-S5	closed, priced: for one circuit a launch a level is 490 launches a factor on logic_10k, 1.6 ms on an H100, against 0.51 ms for a round's whole solve in the card's loop, which factors no large matrix. For lanes the measured stand-in lost to one core at one lane and tied at 64
+CORE-FROWS	cannot exist: rows of a card's factor; the host's own rows are measured	closed: rows for a factor that no plan puts on a card any more (CORE-LEVEL)
+ES-ACOMB	closed, measured: inside the noise at 900 ns an evaluation, and the host's sums already write A in one pass where a window does not need C apart	closed, priced: a window needs C by itself to couple its steps, so both planes are read anyway; writing A as well would save 4 us of a round's 937 on an H100, 0.5%
+ES-CR	closed, measured: the kernel's own table-free functions already give one set of bits	closed, measured: the card runs the same functions, and 0 of 76,000 values differ in any bit from the host's, so nothing needs a correctly rounded pair
+ES-G2	cannot exist: how a card's threads take columns of one factor	closed, priced: even at its model's best, 0.4 ms a factor on an A100, the solves of the same kernel stay at 4.5 ms (measured), against 0.71 ms for a round's whole solve in the card's loop
+ES-G7	cannot exist: the last blocks of a card's own triangular solve	closed, priced: it shortens the solves behind a whole factor, and that factor alone is 7.2 to 7.4 ms on an A100 (measured), ten times a round's whole solve in the card's loop, 0.71 ms
+ES-SSCARD	won there: small solves price to the host	closed, priced: these analyses are one factor and a few solves with it, and one right side on a card is 2.2 to 8.9 times slower than on one core even in the best form (measured, F1)
+F1	closed, counted: levels fall from 1,691 to 301, and one core does not wait for levels; the inverse adds entries and has to be made (core-K16)	closed, measured and priced: 2.0 to 8.8x faster than rows and still 2.2 to 8.9x behind one core at one right side; for 28 steps on one held factor its 31 levels are 206 us of launches an application on an H100 against 7 for an inverse's two products. Taken to its end, whole blocks inverted, it is the card's loop
+F2	closed, counted: 4.2 to 4.8 times the factor's arithmetic at three iterations, and arithmetic is what a processor pays for	closed, priced: refreshing the inverse of one mesh of 962 nodes for 28 steps by three iterations is 5.2 ms a round on an H100 at the rate of its dense products (18 on an A100), where caravel_clocking may spend 2.0 on everything. One matrix a mesh for the whole run costs 1.15 to 1.38 times the waits and no refresh (counted)
+R2-IDX	cannot exist: it packs the index tables of a card's kernels. Narrower indices in the host's scalar walk, 4 of its 12 bytes a pair, are another idea and untested	closed, counted: with 28 steps of a value side by side an index is 0.6% of the bytes of a product, so half of it is nothing. The 12 of 44 bytes were at one lane of a whole factor
+R4-PANEL	cannot exist: threads of a card holding rows in registers; a processor's form is its tiles	closed, priced: 1.7 to 2.7x on row solves with thousands of right sides. A window brings 28, and there the levels cost 206 us an application at best against 7 for an inverse's two products
+U3	won there for few right sides: one to 16 of them belong on the host (measured), which its solve forms by width already do	closed, priced: a rule to choose between forms of a triangular solve, and the card's loop has none; with a held matrix for 28 steps the best of these forms costs 206 us of launches an application against 7 for an inverse's two products
+B3	closed, priced: 15 to 36 INT8 products stand for one of f64, and a processor's vector has 8 times the INT8 multiply-adds: 1.9 to 4.5 times slower at best	closed on A100 and H100, measured: 0.04 to 0.39 of native. Alive on an L4, 1.4 to 4.9x at orders 1,000 to 4,000: open there, run E

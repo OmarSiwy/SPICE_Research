@@ -46,6 +46,8 @@ The verdict was forced by the bench, not by the card: no case has more than some
 
 ### ES-JG Job-gain and lane rows in the calibration: OPEN
 
+**2026-12-22, campaign, both paths.** OPEN, run B: 8,192 lanes of 26 transistors, both sides on the straight-line kernels. The two rows it asks for are that run's output.
+
 **What it is.** Two rows the calibration lacks: the host's throughput on every core at once, and a card's time per Newton tick at 64 to 16,384 lanes.
 
 **Reasoning.** Without them the planner cannot place any lane batch, which is the one use where cards won: ESpice's lanes gained 2.31x (A100) and 2.58x (H100) at 8,192 points, crossing at 1,560.
@@ -72,6 +74,8 @@ The verdict was forced by the bench, not by the card: no case has more than some
 
 ### ES-G3 Operating-point pivot epochs stay on the host: TAKEN (as ES-RB)
 
+**2026-12-22, campaign, both paths.** Taken on both paths as it stands: operating points, pivots and all, are the host's, and the card's loop starts from the host's answer. Nothing is left to choose at run time, so the number 16 is not needed.
+
 **What it is.** Keep operating-point factors on the host; move only a sequence that has survived 16 refactors.
 
 **Reasoning.** 19 pivot sequences cost 9 s of table builds in a 33.6 s run. The number 16 was never measured, and rent-or-buy replaced it.
@@ -79,6 +83,8 @@ The verdict was forced by the bench, not by the card: no case has more than some
 **Evidence.** [espice 05: G3 Operating-point pivot epochs stay on the host](../sources/espice/05-levers-gpu.md#g3-operating-point-pivot-epochs-stay-on-the-host), [espice 16: What the census sizes (rows 8 and 12)](../sources/espice/16-gpu-parity.md#what-the-census-sizes-rows-8-and-12)
 
 ### ES-HK Host LU kernel hash as a key of LU rows: OPEN
+
+**2026-12-22, campaign, both paths.** Changes no cost; it keeps a wrong row from being used. Smaller than it was: since no plan sends a factor to a card, the rows it guards decide nothing between CPU and card today.
 
 **What it is.** Key each host factor row by a hash of the host factor's source, so rows measured with an old kernel do not load.
 
@@ -132,7 +138,9 @@ The verdict was forced by the bench, not by the card: no case has more than some
 
 **Evidence.** [r4 gpu2: 1. The build](../sources/r4/gpu2/REPORT.md#1-the-build); code `exec.describe`
 
-### CORE-FROWS Factor rows at more sizes: OPEN
+### CORE-FROWS Factor rows at more sizes: DISCARDED (with CORE-LEVEL)
+
+**2026-12-22, campaign, both paths.** On the CPU: cannot exist: rows of a card's factor; the host's own rows are measured. On a card: closed: rows for a factor that no plan puts on a card any more (CORE-LEVEL).
 
 **What it is.** Measure card and host factor rows at more sizes and thicknesses.
 
@@ -146,6 +154,8 @@ The verdict was forced by the bench, not by the card: no case has more than some
 
 ### CORE-CACHE A cache-rate kernel that loops inside L2: OPEN
 
+**2026-12-22, campaign, both paths.** OPEN, run C. Still no rule reads the row. One question now does need a cache-rate number: 26% of the bytes of a round are scattered reads, priced between 3.9 and 6.3 ms of the loop on an H100, and no row says which. Run C times that read pattern itself, which answers this better than the row would. A CPU has its own cache rows. Arithmetic: [shares](../../../research/campaign/paths/shares.txt).
+
 **What it is.** Measure a card's cache rate with one kernel that loops inside L2.
 
 **Reasoning.** Today's row times 200 short launches and reads 1.59 TB/s on an A100, which is the launch rate. Round 4 looped inside a kernel and read 4.1 to 4.6.
@@ -156,7 +166,9 @@ The verdict was forced by the bench, not by the card: no case has more than some
 
 **Evidence.** [core gpu: 3. Calibration rows against round 4's](../../../research/gpu/REPORT.md#3-calibration-rows-against-round-4s)
 
-### CORE-PIN Copies from pinned memory: OPEN
+### CORE-PIN Copies from pinned memory: TAKEN (in loop.cu)
+
+**2026-12-22, campaign, both paths.** Taken, for what it is worth: loop.cu already keeps every word it exchanges in pinned memory. What is left to the bus is the finished waveform, 101 steps of 5,232 nodes, 388 us pageable against 77 pinned on an H100, 1.4% of the loop, and 1.5% on an A100 (priced at the measured rates). With evaluation resident the bus is no obstacle. Run A times the way home; the slow pinned copies of 64 KiB to 1 MiB seen on two containers belong there too. A CPU has no bus to cross. Arithmetic: [shares](../../../research/campaign/paths/shares.txt).
 
 **What it is.** Stage uploads and downloads in pinned memory.
 
@@ -171,6 +183,8 @@ The verdict was forced by the bench, not by the card: no case has more than some
 **Added 2026-12-22 (check).** Pinned is not faster at every size. On the A100 and L4 containers a **blocking pinned copy of 64 KiB took 1,060 us and of 1 MiB up to 1,097 us**, against 24 to 31 us and 102 to 181 us pageable; the H100 took 10 and 29 us, and the evaluation round trip did not show it ([T4](../sources/r4/gpu/tables.md#t4-host-device-copies-blocking-cudamemcpy-gbs-latency-in-us-for-the-small-sizes), [limits](../sources/r4/gpu/REPORT.md#1-what-ran)). The cause is unknown. The voltages of 8,000 to 130,000 unknowns fall in that range, so time these two sizes before choosing, and prefer an asynchronous copy.
 
 ### CORE-DBG Debug oracle on a card: OPEN
+
+**2026-12-22, campaign, both paths.** NOT TESTABLE HERE, run F: it needs a card on a machine without a sandbox. Changes no cost on either path.
 
 **What it is.** Run the safety-checked oracle on a card.
 
@@ -204,7 +218,9 @@ The verdict was forced by the bench, not by the card: no case has more than some
 
 **Evidence.** [espice 16: 1. Refusals, most valuable first](../sources/espice/16-gpu-parity.md#1-refusals-most-valuable-first)
 
-### ES-PRE Driver start on a thread beside the operating point: OPEN
+### ES-PRE Driver start on a thread beside the operating point: TAKEN (not timed)
+
+**2026-12-22, campaign, both paths.** Taken by arithmetic, to be confirmed in run A or C. The start is 260 ms on an H100 and 152 on an A100 (measured), 12 and 5 times the priced loop of `logic_10k`, and nothing in it needs the netlist. Started at the first instruction it hides behind whatever the host does before the loop. It costs one thread and, when the run then stays on the CPU, a start nobody used. A CPU has nothing to start. Arithmetic: [shares](../../../research/campaign/paths/shares.txt).
 
 **What it is.** Start the driver on a helper thread beside the operating point, only if the priced saving of the planned queries exceeds the start.
 
@@ -218,6 +234,8 @@ The verdict was forced by the bench, not by the card: no case has more than some
 
 ### R4-LANESET Lane set-up on the pool: OPEN
 
+**2026-12-22, campaign, both paths.** OPEN, run B. For a CPU it needs no card: time the core's set-up of 8,192 lanes; under 2% of the run closes it.
+
 **What it is.** Build and set up the lanes of a sweep on all cores.
 
 **Reasoning.** At 8,192 lanes ESpice spent 1.16 to 1.26 s making lanes and 0.84 to 0.88 s setting them up, on one thread, out of 6.6 s. It caps any card gain near 3.5x.
@@ -229,6 +247,8 @@ The verdict was forced by the bench, not by the card: no case has more than some
 **Evidence.** [r4 gpu2: 5. Transient lanes and the BSIM4 lane kernel](../sources/r4/gpu2/REPORT.md#5-transient-lanes-and-the-bsim4-lane-kernel)
 
 ### ES-G1 Lane groups: host work on the pool, then a batched dense LU: OPEN
+
+**2026-12-22, campaign, both paths.** OPEN, run C. Stages 1 and 2 are the core's normal way. For stage 3 the flops are easy and the rate is not known: 100 unknowns at 32 harmonics are a dense matrix of 6,500, 1.8e11 operations, 3.2 ms at an H100's measured rate for products, but no row says what a card's dense factor reaches. Run C times batched factors of order 1,300 and 6,500. Beside it stands a rival that needs no dense matrix: all steps of a period at once (cA08-ms, 4 to 22 rounds, counted).
 
 **What it is.** Lane groups whose work is on the host: fan it over the pool, refuse the group if the host binds, and as a last stage factor the dense harmonic-balance matrices as one card batch.
 
@@ -270,6 +290,8 @@ The verdict was forced by the bench, not by the card: no case has more than some
 
 ### R3-H3 Lane ranges across cards: OPEN
 
+**2026-12-22, campaign, both paths.** OPEN, run B with a second card, and only for ensembles. One run cannot use it: its loop waits 198 times and each wait would cross between cards. A CPU's form is a range of lanes for each core, which is built.
+
 **What it is.** Give each card a contiguous range of lanes and copy shared factors to every card.
 
 **Reasoning.** Lanes are independent, so bytes should not change. The gain is capped by host work: a second A100 was modelled at 1.2 to 1.3x with 26% of the wall on the host.
@@ -282,6 +304,8 @@ The verdict was forced by the bench, not by the card: no case has more than some
 
 ### ES-FAKE Fake cards for multi-card tests: OPEN
 
+**2026-12-22, campaign, both paths.** Changes no cost: a way to test R3-H3's code with one card. Stands or falls with R3-H3.
+
 **What it is.** Let one card pose as several, to test multi-card code.
 
 **Reasoning.** Exists in a later Gompute as an environment variable. Useful only with R3-H3.
@@ -289,6 +313,8 @@ The verdict was forced by the bench, not by the card: no case has more than some
 **Evidence.** [espice 19: The variables](../sources/espice/19-environment.md#the-variables)
 
 ### R3-HIP AMD Instinct through HIP: OPEN
+
+**2026-12-22, campaign, both paths.** NOT TESTABLE HERE, run H: nobody rents us an AMD card.
 
 **What it is.** Run the same kernels on AMD Instinct cards through HIP.
 
@@ -312,6 +338,8 @@ The verdict was forced by the bench, not by the card: no case has more than some
 
 ### R4-RTX A consumer card in the machine files: OPEN
 
+**2026-12-22, campaign, both paths.** OPEN, run E or F: two commands on the owner's laptop, no rent.
+
 **What it is.** Measure a consumer card with the core's own oracle and calibration.
 
 **Reasoning.** The L4 stood in: FP64 at 1:49 of FP32 and 0.24 TB/s. ESpice's 4060 numbers are older kernels.
@@ -324,6 +352,8 @@ The verdict was forced by the bench, not by the card: no case has more than some
 
 ### ES-PAR Nothing is CPU only: TAKEN (as a rule; no list exists)
 
+**2026-12-22, campaign, both paths.** A rule and not a cost. The list it asks for, as it stands today: written for a card and checked on a processor are BSIM4, limiting, gather, sums, the window's solve for blocks of at most two unknowns, the step control and the publishing. Missing are resistors and capacitors in that loop, larger blocks and supply meshes, inductors, floating sources, every model but BSIM4, operating points, sweeps, small-signal and periodic analyses.
+
 **What it is.** Nothing is CPU-only: a feature lands with its card form and a host test of that form, or with a written blocker.
 
 **Reasoning.** ESpice kept 18 refusals in a table with sizes. The brief adopts the rule by default (decision 6.11).
@@ -335,6 +365,8 @@ The verdict was forced by the bench, not by the card: no case has more than some
 **Evidence.** [espice 16: 1. Refusals, most valuable first](../sources/espice/16-gpu-parity.md#1-refusals-most-valuable-first), [brief: 6. Open decisions (take the default, log it)](../sources/lead/circuit-core-build-prompt.md#6-open-decisions-take-the-default-log-it)
 
 ### R4-K4 Kernel census at build time: OPEN
+
+**2026-12-22, campaign, both paths.** Has a first use: run 1 read the counts for BSIM4 on two cards from the driver, 255 registers and 504 to 528 bytes spilled a thread. The kernel spills, which is what this check was to catch. A check in the build that reads the same two numbers from `ptxas` would need no card. Nothing for the CPU path, where kernel size is seen in time.
 
 **What it is.** At build time, assemble each kernel with `ptxas` and count its instructions, FP64 slots, bytes and registers. Fail the build when a kernel grows.
 
@@ -360,6 +392,8 @@ The verdict was forced by the bench, not by the card: no case has more than some
 
 ### R4-K2 Bandwidth cap on threads: OPEN
 
+**2026-12-22, campaign, both paths.** OPEN; the matrix batch's queued run on 1 to 32 cores gives the answer. Its first run already points to the idea: one held solve of mgmt_protect took 1,459 us on one core, 613 on 4, 470 on 16 and 515 on 32, so a cap on threads for one kernel is worth 1.1x at 32 (measured, one container). Nothing for a card, whose memory feeds its threads by its own dealing.
+
 **What it is.** Give a streaming kernel only as many threads as the memory can feed: rate / demand.
 
 **Reasoning.** Two threads gained 1.07 to 1.31x beyond L2 against 1.6 to 2.0x inside it. Projected, cheap bodies stop scaling at 17 to 34 cores a socket.
@@ -371,6 +405,8 @@ The verdict was forced by the bench, not by the card: no case has more than some
 **Evidence.** [r4 hardware2: 3.2 Memory bandwidth](../sources/r4/hardware2/REPORT.md#32-memory-bandwidth), [r4 hardware2: 3.3 Measured here](../sources/r4/hardware2/REPORT.md#33-measured-here)
 
 ### R4-K3 A factor copy per NUMA node: OPEN
+
+**2026-12-22, campaign, both paths.** OPEN, run G: no host with two sockets, and a rented guest does not show which memory it got. Cannot exist on a card; the copy of a shared factor on each of two cards is part of R3-H3.
 
 **What it is.** Copy a shared read-only factor to every memory node and let each thread touch its own lanes first.
 

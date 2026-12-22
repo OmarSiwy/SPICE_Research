@@ -21,7 +21,7 @@ State: 2026-12-22, `main` at 12c8d9b. Reasoning per idea: [runtime and evaluatio
 | Planner gates and prices | built; places all 25 bench cases on the host | measured in core, [core gpu](../../research/gpu/REPORT.md#4-first-card-placement) |
 | **A device stage that runs a batch on a card** | **missing**: `run.unbuilt` returns `not_built` (request 45) | [core gpu](../../research/gpu/REPORT.md#4-first-card-placement) |
 | **BSIM4, PSP103 or any production model on a card** | **missing** (request 46) | [core gpu](../../research/gpu/REPORT.md#5-gpu-model-images-item-5) |
-| A factor with many threads inside a lane | missing; the built one is one thread per lane | [CORE-LEVEL](verdicts/08b-gpu-factor-and-solve.md#core-level-a-card-refactor-scheduled-by-level-or-by-column-open) |
+| A factor with many threads inside a lane | missing; the built one is one thread per lane | [CORE-LEVEL](verdicts/08b-gpu-factor-and-solve.md#core-level-a-card-refactor-scheduled-by-level-or-by-column-discarded-for-blocks-under-gmres) |
 | Card rows for lane batches | missing, so no sweep can be placed | [ES-JG](verdicts/08c-gpu-placement.md#es-jg-job-gain-and-lane-rows-in-the-calibration-open) |
 | AMD | images are built; none has ever run | [r3 hardware](sources/r3/hardware/REPORT.md#42-amd-gpus-through-hip) |
 
@@ -34,15 +34,15 @@ Build in this order. Each step ends with a run on a card.
 **2. The resident device stage** ([CORE-45](verdicts/08a-gpu-runtime-and-evaluation.md#core-45-a-card-path-in-the-device-stage-taken-planned-nothing-runs)).
 - Columns: one array per field, lanes of an entry adjacent, `v[entry * W + lane]` ([U1](verdicts/08b-gpu-factor-and-solve.md#u1-lanes-of-one-entry-adjacent-taken)).
 - One pass: gather, limit, evaluate, reduce into matrix slots, all queued; one spinning wait. Never block a launch: 31 to 85 us against 7 to 8 (measured on cards, [r4 gpu](sources/r4/gpu/REPORT.md#t1-card-driver-start-launch)).
-- Threads: one per (device, lane), never one per lane walking its devices ([ES-G8](verdicts/08a-gpu-runtime-and-evaluation.md#es-g8-one-thread-per-instance-and-lane-open)).
-- Down over the bus: matrix values and residuals, or only a verdict once factor and solve are on the card. Pinned buffers: 26 and 55 GB/s against 6.7 and 10.9 pageable on an A100 and H100 ([CORE-PIN](verdicts/08c-gpu-placement.md#core-pin-copies-from-pinned-memory-open)).
-- Start the driver beside the operating point: it takes 152 to 370 ms ([ES-PRE](verdicts/08c-gpu-placement.md#es-pre-driver-start-on-a-thread-beside-the-operating-point-open)).
+- Threads: one per (device, lane), never one per lane walking its devices ([ES-G8](verdicts/08a-gpu-runtime-and-evaluation.md#es-g8-one-thread-per-instance-and-lane-taken-the-evaluation-measured-a-lane-batch-not-run)).
+- Down over the bus: matrix values and residuals, or only a verdict once factor and solve are on the card. Pinned buffers: 26 and 55 GB/s against 6.7 and 10.9 pageable on an A100 and H100 ([CORE-PIN](verdicts/08c-gpu-placement.md#core-pin-copies-from-pinned-memory-taken-in-loopcu)).
+- Start the driver beside the operating point: it takes 152 to 370 ms ([ES-PRE](verdicts/08c-gpu-placement.md#es-pre-driver-start-on-a-thread-beside-the-operating-point-taken-not-timed)).
 
-**3. Production kernels** ([CORE-46](verdicts/08a-gpu-runtime-and-evaluation.md#core-46-production-models-on-a-card-taken-planned-nothing-runs)). Take the straight-line kernels, not VerA's text: branch-free, no table, 66 divides instead of 143. Embed machine code; from PTX the driver needs 14.5 s for BSIM4 ([r4 gpu2](sources/r4/gpu2/REPORT.md#3-calibration-rows-espice-calibrate---compile-all)). Check registers with `ptxas` first, which needs no card: ESpice's kernel used 255 and spilled ([espice 05](sources/espice/05-levers-gpu.md#g8-lane-kernels-one-thread-per-instance-and-lane)).
+**3. Production kernels** ([CORE-46](verdicts/08a-gpu-runtime-and-evaluation.md#core-46-production-models-on-a-card-taken-one-model-measured-on-two-cards)). Take the straight-line kernels, not VerA's text: branch-free, no table, 66 divides instead of 143. Embed machine code; from PTX the driver needs 14.5 s for BSIM4 ([r4 gpu2](sources/r4/gpu2/REPORT.md#3-calibration-rows-espice-calibrate---compile-all)). Check registers with `ptxas` first, which needs no card: ESpice's kernel used 255 and spilled ([espice 05](sources/espice/05-levers-gpu.md#g8-lane-kernels-one-thread-per-instance-and-lane)).
 
 **4. Re-calibrate and re-judge** on both new sides, with host rows keyed to the host kernel ([ES-HK](verdicts/08c-gpu-placement.md#es-hk-host-lu-kernel-hash-as-a-key-of-lu-rows-open)).
 
-**5. Only then a card factor**: one launch per level for lanes of a thick matrix ([CORE-LEVEL](verdicts/08b-gpu-factor-and-solve.md#core-level-a-card-refactor-scheduled-by-level-or-by-column-open)), and the graph replay of a pass ([ES-GR](verdicts/08a-gpu-runtime-and-evaluation.md#es-gr-cuda-graphs-for-the-launch-chain-open-re-judge)).
+**5. Only then a card factor**: one launch per level for lanes of a thick matrix ([CORE-LEVEL](verdicts/08b-gpu-factor-and-solve.md#core-level-a-card-refactor-scheduled-by-level-or-by-column-discarded-for-blocks-under-gmres)), and the graph replay of a pass ([ES-GR](verdicts/08a-gpu-runtime-and-evaluation.md#es-gr-cuda-graphs-for-the-launch-chain-open-re-judge)).
 
 ### Admission rules
 
@@ -54,7 +54,7 @@ Build in this order. Each step ends with a run on a card.
 | One circuit's factor to the card | after `1.3 x (table build + start) / (host - card)` refactors | rule built, never exercised, [ES-RB](verdicts/08c-gpu-placement.md#es-rb-rent-or-buy-for-the-card-lu-taken) |
 | Evaluation, resident data, against 16 cores at 76 ns | from about 7,800 elements a launch on an A100, 4,400 on an H100 | argued: [example](examples/card_batch_break_even.py) on [r4 gpu](sources/r4/gpu/REPORT.md#t8-device-evaluation-stand-in-24-stages-see-text-microseconds-per-call-and-ratios) |
 | Evaluation, copied both ways, same host | never on an A100; about 20,000 on an H100 | argued, same |
-| Right-hand sides before a card solve beats one core | 4 to 16 inverted blocks, 16 to 64 rows | measured on cards, stand-in kernel, [U3](verdicts/08b-gpu-factor-and-solve.md#u3-solve-form-by-right-hand-sides-open) |
+| Right-hand sides before a card solve beats one core | 4 to 16 inverted blocks, 16 to 64 rows | measured on cards, stand-in kernel, [U3](verdicts/08b-gpu-factor-and-solve.md#u3-solve-form-by-right-hand-sides-discarded-no-triangular-solve-is-left-on-a-card) |
 | Divide or square root on an FP64-poor card | 8 pipe slots | counted without a card, [R4-DIV](verdicts/08c-gpu-placement.md#r4-div-price-a-divide-as-8-multiplies-on-fp64-poor-cards-taken) |
 
 ## What we measured
@@ -105,10 +105,10 @@ These verdicts move when the batch grows or evaluation gets cheap: [ES-G5](verdi
 ## Open
 
 - **What one step of a card factor's chain consists of.** 2.0 us on an A100, planned three times, never split ([ES-M0](verdicts/08b-gpu-factor-and-solve.md#es-m0-attribute-one-chain-step-open)).
-- Whether straight-line BSIM4 fits a card's registers, and its time ([CORE-46](verdicts/08a-gpu-runtime-and-evaluation.md#core-46-production-models-on-a-card-taken-planned-nothing-runs)).
+- Whether straight-line BSIM4 fits a card's registers, and its time ([CORE-46](verdicts/08a-gpu-runtime-and-evaluation.md#core-46-production-models-on-a-card-taken-one-model-measured-on-two-cards)).
 - Batched dense factors for harmonic balance: the best-shaped card work in the study, never counted ([ES-G1](verdicts/08c-gpu-placement.md#es-g1-lane-groups-host-work-on-the-pool-then-a-batched-dense-lu-open)).
-- A front's inverse refreshed instead of refactored: the only idea that shortens the factor's chain ([F2](verdicts/08b-gpu-factor-and-solve.md#f2-front-refresh-across-newton-passes-open)).
-- Shared mesh factor with thin cells per lane ([B2](verdicts/07-large-and-post-layout.md#b2-one-mesh-factor-for-all-lanes-thin-cells-per-lane-open-re-judge)); pivot blocks inverted on fronts over 454 wide ([F1](verdicts/08b-gpu-factor-and-solve.md#f1-inverted-supernode-blocks-as-a-solve-form-open)).
+- A front's inverse refreshed instead of refactored: the only idea that shortens the factor's chain ([F2](verdicts/08b-gpu-factor-and-solve.md#f2-front-refresh-across-newton-passes-discarded)).
+- Shared mesh factor with thin cells per lane ([B2](verdicts/07-large-and-post-layout.md#b2-one-mesh-factor-for-all-lanes-thin-cells-per-lane-open-re-judge)); pivot blocks inverted on fronts over 454 wide ([F1](verdicts/08b-gpu-factor-and-solve.md#f1-inverted-supernode-blocks-as-a-solve-form-discarded-for-whole-inverses)).
 - Two cards ([R3-H3](verdicts/08c-gpu-placement.md#r3-h3-lane-ranges-across-cards-open)), AMD ([R3-HIP](verdicts/08c-gpu-placement.md#r3-hip-amd-instinct-through-hip-open)), a consumer card with our own tools ([R4-RTX](verdicts/08c-gpu-placement.md#r4-rtx-a-consumer-card-in-the-machine-files-open)).
 - Contradiction: round 4's stand-in put one card thread at 13 to 22x a core, ESpice's real BSIM4 at 113x. The later, real one wins, for VerA's branchy code. Which holds for a straight-line kernel is unknown ([r4 gpu2](sources/r4/gpu2/REPORT.md#3-calibration-rows-espice-calibrate---compile-all), [r4 gpu](sources/r4/gpu/REPORT.md#t8-device-evaluation-stand-in-24-stages-see-text-microseconds-per-call-and-ratios)).
 - Contradiction: batches of 1,000 delay lines won once and lost once ([ES-HIST](verdicts/08c-gpu-placement.md#es-hist-waveform-history-lines-stay-on-the-host-discarded)).

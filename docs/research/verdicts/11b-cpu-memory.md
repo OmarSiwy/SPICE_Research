@@ -15,6 +15,8 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 
 ### lay-tiles Staged outputs in tiles of instances: OPEN
 
+**2026-12-22, campaign, both paths.** On a card: closed, priced: with 28 steps of an output side by side a read is 224 bytes in one piece, so tiles could save at most one 32-byte sector in seven of the 26% of a round's bytes that are scattered, under 1% of the loop. Arithmetic: [shares](../../../research/campaign/paths/shares.txt).
+
 - **What it is.** All outputs of 8 or 16 instances together, instead of one column an output. Array of structs of arrays: a tile is one vector block of every output.
 - **Reasoning.** With 142 outputs, evaluation x0.95 but assembly x1.28, net x0.97 on `tran_chain_10k`; x0.94 on `tran_post_2k`; x0.97 on `op_chain_10k`. The gain and the loss both came from 142 streams, more than a prefetcher follows.
 
@@ -38,6 +40,8 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 
 ### pf-read Prefetch in the gather and the pull: DISCARDED
 
+**2026-12-22, campaign, both paths.** On a card: cannot exist there: a card has no software prefetch; its answer to a slow read is another thread.
+
 - **What it is.** Fetch solution entries or staged cells ahead through the index list. 16 to 128 entries ahead.
 - **Reasoning.** x1.00 to 1.04, nothing. The solution of 10,000 transistors is 40 KB and sits in L1; the staged cells of a slot are near each other.
 - **What it assumed.** 10,000 transistors. At a million the solution is 4 MB and the gather random: not covered. Independent of the price of an evaluation, though a miss of 100 ns now equals one evaluation where it was a ninth.
@@ -46,6 +50,8 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **Best number.** x1.00 to 1.04 (in core copy). **Where:** none.
 
 ### pf-solver Prefetch in the sparse factor and solves: DISCARDED
+
+**2026-12-22, campaign, both paths.** On a card: cannot exist there: as pf-read, and the card's loop has no sparse factor or sweep to prefetch.
 
 - **What it is.** Fetch the next column or the target entries. Heads 1 to 4 columns ahead, targets 8 to 32 entries ahead.
 - **Reasoning.** 0.57 to 1.02x over nine streams (audit); 0.73 to 1.01x in the solver round, one exception of 1.10x on a 40 MB lane tape. Factors are read in sequence, which hardware does itself, and a thin factor waits on its dependence chain, not on memory. No open solver prefetches on a CPU.
@@ -56,6 +62,8 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **Best number.** 0.57 to 1.10x (prototype). **Where:** none.
 
 ### pf-cross Prefetch or `cldemote` between cores: DISCARDED
+
+**2026-12-22, campaign, both paths.** On a card: cannot exist there: a card has no lines that move between cores' private caches, and no prefetch for them.
 
 - **What it is.** Pull another core's lines early, or push one's own to the shared cache. Reader prefetches 16 lines ahead; writer demotes after writing.
 - **Reasoning.** Across an L3 a prefetching reader was 10 to 22% slower at 100 lines and level at 550 (two CPUs). `cldemote` saved the reader 1 to 3 ns a line and cost the writer 4 to 6 here; the rented CPUs lack it, so across cores it is not tested.
@@ -121,6 +129,8 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **Best number.** 1.02 to 1.34x (measured). **Where:** PLAN step 2.
 
 ### r5-run-R10 Pad chunks and columns to whole cache lines: OPEN
+
+**2026-12-22, campaign, both paths.** On a card: cannot exist there: two threads that write one line do not pass it to and fro on a card; its caches are written through to one shared L2.
 
 - **What it is.** No two workers write the same line of a column. Chunks of 57 share a line in each of 142 columns at every border.
 - **Reasoning.** 0.0% (Intel) and -0.7% (EPYC) on `tran_chain_1k`: under its line of 5%, dropped. The report itself says the line does not cover small cases, where whole lines took `tran_chain_100` from 2.2x to 4.5x (Intel) and 4.0x to 4.6x (EPYC). PLAN lists it as closed "at 1,000 transistors".
@@ -220,6 +230,8 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 
 ### small-D10 Topology cache on disk: DISCARDED
 
+**2026-12-22, campaign, both paths.** On a card: cannot exist there: as r5s-D10.
+
 - **What it is.** Store pattern and ordering between runs. Key by a hash of the netlist.
 - **Reasoning.** Would save about 0.1 ms after the symbolic step is fixed, less the file's cost. Argued for 100 transistors. At 10,000 the symbolic step was 65 of 191 ms and nested dissection is dearer: not considered.
 - **What it assumed.** Small circuits.
@@ -239,6 +251,8 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **Best number.** 16 of 23 failed at first. **Where:** `tools/hotpath/`.
 
 ### pl-prefetch Prefetching, the whole question: TAKEN (one stream)
+
+**2026-12-22, campaign, both paths.** On a card: cannot exist there: as pf-read. Its other half, not to fetch what is not used, is priced: between the best and the worst reading of the scattered loads the loop differs by 1.2 times (bytes.txt). Arithmetic: [shares](../../../research/campaign/paths/shares.txt).
 
 - **What it is.** Software prefetch of data the hardware does not fetch in time, and keeping out data it fetches for nothing.
 - **Reasoning.** Every stream was timed. **Only the staged outputs gained**: 142 columns are more streams than the hardware follows, and a write prefetch one block ahead gave x0.93 on `tran_chain_10k` (pf-stage). In L2 it cost 3 to 4%. The solver, the gather, the assembly and transfers between cores gained nothing or lost (pf-solver, pf-read, pf-cross). The first unpaired run had shown 1.35x in the solver; paired runs showed none.

@@ -204,6 +204,8 @@ Conventions as in [06a](06a-linear-solver-factor.md). The question that decides 
 
 ### r5-S15 Software prefetch in factor and solve: DISCARDED
 
+**2026-12-22, campaign, both paths.** On a card: cannot exist there: as pf-solver.
+
 - **What it is.** Load the next source column's head, or target entries some way ahead.
 - **Reasoning.** L and its indices are read in sequence, which hardware follows, and the random target is a 0.6 MB work vector inside L2. A prefetch per pair costs more than the pair (0.57x). The one gain, 1.10x, is the lane tape past L2, about 200,000 unknowns. No published solver prefetches on a CPU. A first unpaired run showed 1.35x; it was machine load.
 - **What it assumed.** A VM whose 504 MB shared L3 hides memory. Zen 4 was not tried. A 64-lane walk over a factor in memory has another access pattern.

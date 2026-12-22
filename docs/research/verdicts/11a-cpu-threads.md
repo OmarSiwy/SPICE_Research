@@ -105,6 +105,8 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 
 ### r5-run-R13 Work stealing: OPEN
 
+**2026-12-22, campaign, both paths.** On a card: cannot exist there: the hardware deals blocks of threads to whichever part of the card is free, which is the dealing out this asks for; which devices to launch at all is CORE-COMPACT.
+
 - **What it is.** Idle workers take tasks from busy ones. A deque a worker, reduced in a fixed order so that bytes hold.
 - **Reasoning.** Discarded because the graph is known at the symbolic step, tasks are 2 to 60 µs, and stealing moves data off its owner.
 

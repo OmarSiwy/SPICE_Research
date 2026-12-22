@@ -108,6 +108,8 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). The owner's
 
 ### r5t-C4 PFASST and ParaExp: TAKEN (ParaExp, for circuits without a transistor)
 
+**2026-12-22, campaign, both paths.** On a card: taken there: ParaExp with r3-X6 makes a linear run one round of independent complex solves (counted, 24 for 462 in a row); PFASST is closed with r3-MGRIT.
+
 **2026-12-22, campaign (no worse).** ParaExp's split by source and [r3-X6](04b-parallel-in-time.md#r3-x6-rational-one-shot-window-taken-circuits-without-a-transistor)'s one-shot solves are one method: measured there. PFASST is multigrid in time with other smoothers: it has [r3-MGRIT](04b-parallel-in-time.md#r3-mgrit-multigrid-in-time-discarded)'s cycle, whose fine sweeps alone lose to the window. [report](../../../research/campaign/steps/REPORT.md).
 
 - **What it is.** Parareal with spectral sweeps on several levels; and splitting a linear problem into independent source responses.

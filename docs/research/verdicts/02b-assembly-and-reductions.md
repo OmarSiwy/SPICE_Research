@@ -85,7 +85,7 @@ Topic file: [02-formulations.md](../02-formulations.md). The solver ideas (F1 to
 
 ### r3-F1 Inverted supernode blocks in the solve: pointer to F1
 
-**Settled 2026-12-22.** One idea, one verdict: [F1](08b-gpu-factor-and-solve.md#f1-inverted-supernode-blocks-as-a-solve-form-open). Below is this lane's reading, kept for its numbers. Its ledger row said: status hook; counts; stand-in kernels on cards; best number 582 to 70 dependent steps (synthetic counts); 2.2 to 8.8x on one right-hand side (stand-in kernel on cards).
+**Settled 2026-12-22.** One idea, one verdict: [F1](08b-gpu-factor-and-solve.md#f1-inverted-supernode-blocks-as-a-solve-form-discarded-for-whole-inverses). Below is this lane's reading, kept for its numbers. Its ledger row said: status hook; counts; stand-in kernels on cards; best number 582 to 70 dependent steps (synthetic counts); 2.2 to 8.8x on one right-hand side (stand-in kernel on cards).
 
 - **What it is.** Invert each supernode's pivot block after the factor, so a triangular solve takes one dense product a level instead of one step a column.
 - **Reasoning.** On the synthetic meshes the solve depth fell from 582 to 70 steps and 1,034 to 94, at 20 to 24% more entries. On real designs supernodal heights are 120 to 408, 4 to 12 times deeper than the synthetic family suggested, so the gain is 3.6 to 4.6x in dependent products.
@@ -95,7 +95,7 @@ Topic file: [02-formulations.md](../02-formulations.md). The solver ideas (F1 to
 
 ### r3-F2 Warm-started Newton-Schulz fronts: pointer to F2
 
-**Settled 2026-12-22.** One idea, one verdict: [F2](08b-gpu-factor-and-solve.md#f2-front-refresh-across-newton-passes-open). Below is this lane's reading, kept for its numbers. Its ledger row said: status hook; measured on one front; the rest argued; best number 2 to 6 iterations warm (one front).
+**Settled 2026-12-22.** One idea, one verdict: [F2](08b-gpu-factor-and-solve.md#f2-front-refresh-across-newton-passes-discarded). Below is this lane's reading, kept for its numbers. Its ledger row said: status hook; measured on one front; the rest argued; best number 2 to 6 iterations warm (one front).
 
 - **What it is.** Keep each front's inverse from the last Newton iteration and refresh it with two matrix products an iteration instead of eliminating.
 - **Reasoning.** The root front converged in 2 to 6 iterations from a warm start and 6 to 9 cold, for 4.2 to 4.8 times the factor's arithmetic at three iterations. Tested on one front with exact children; the audit marks the end-to-end claim as a model.

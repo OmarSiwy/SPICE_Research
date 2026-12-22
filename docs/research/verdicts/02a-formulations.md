@@ -13,6 +13,8 @@ Topic file: [02-formulations.md](../02-formulations.md). Two questions are asked
 
 ### cF01 Nodal analysis: OPEN: re-judge
 
+**2026-12-22, campaign, both paths.** On the CPU: taken as a reduction, not as the formulation: known source voltages leave the matrix (r5s-S3), and 17% less factor work with inductance eliminated (counted); floating sources and noise keep MNA around it. On a card: taken there the same way: the card's loop holds node voltages only, 5,222 unknowns for the 5,232 nodes of logic_10k, and no branch current. Decks with floating sources need MNA rows, which its blocks do not have yet.
+
 - **What it is.** Node voltages only; a known source voltage moves to the right-hand side; an inductor becomes a conductance once time is discretised.
 - **Reasoning.** As a global formulation it cannot take floating ideal sources or current-controlled elements, and noise and periodic analyses need more. As a **reduction inside** MNA it is what source elimination does (taken, [r5s-S3](02b-assembly-and-reductions.md#r5s-s3-source-elimination-taken)), and for inductive meshes what the companion form does ([r3-F4](07-large-and-post-layout.md#f4-nodal-companion-form-inside-an-inductive-mesh-open)).
 - **Assumed; does it still hold?** The scope argument holds. The counts favour it: 37% fewer unknowns and 17% less work than MNA on an extraction with inductance, and no zero pivots.
@@ -71,6 +73,8 @@ Topic file: [02-formulations.md](../02-formulations.md). Two questions are asked
 - **Evidence.** measured (toy), unknown count argued. [r3 formulations 2.3 MONA](../sources/r3/formulations/REPORT.md#23-mona-tested-numerically-f1b_monapy-parts-1-and-2); [F06 6. Strengths](../sources/collection/formulations/06-mona-magnetic-oriented-nodal.md#6-strengths-and-weaknesses).
 
 ### cF07 Acausal equations sorted before simulation: OPEN: re-judge
+
+**2026-12-22, campaign, both paths.** On a card: closed, counted: blocks solved in signal order inside one application wait 1,562 times against 943 for blocks solved side by side, on logic_1k at a window of 32 (cg-couple, flow). Its sorting of the operating point is the wave order, which the host does.
 
 - **What it is.** Match equations to unknowns, sort them into block lower triangular order, and solve each block alone; inside a block guess a few "tearing" variables and compute the rest. On the shared circuit the transistor pair becomes one scalar unknown and converges in 2 iterations, because the logarithm absorbs the exponential.
 - **Reasoning.** Rejected for speed by argument: compile time grows quickly, there is no noise or periodic analysis, and torn equations can be fragile.

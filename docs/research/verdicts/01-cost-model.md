@@ -90,6 +90,8 @@ Topic file: [01-cost-model.md](../01-cost-model.md). "New costs" below means 76 
 
 ### r5s-D10 Topology cache on disk: DISCARDED
 
+**2026-12-22, campaign, both paths.** On a card: cannot exist there: the pattern is made on the host before the card is used, and reading it back saves the same host time on either path.
+
 - **What it is.** Keep the ordering and pattern of a netlist between runs.
 - **Reasoning.** It would save about 0.1 ms after S5, less the cost of reading the file.
 - **Assumed; does it still hold?** Holds for the 13 cases. It was priced on 54 unknowns. A post-layout design with a dissection ordering spends seconds there, and corner runs repeat it.

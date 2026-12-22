@@ -74,6 +74,8 @@ Topic file: [03-operating-point-and-newton.md](../03-operating-point-and-newton.
 
 ### dec-C2 ngspice's floor of 100 iterations a rung: OPEN
 
+**2026-12-22, campaign, both paths.** On a card: cannot exist there: the ladder of the operating point runs on the host, and the card's loop starts from its answer.
+
 - **What it is.** ngspice raises any limit under 100 to 100 inside NIiter, so its rungs run longer than the option set says.
 - **Reasoning.** Not copied because it is a number the rules do not show.
 - **Assumed; does it still hold?** It makes the core's ladder back off where ngspice would settle in 51 to 100 iterations. Round 5 met the same limit in a sweep: a change walks down a chain about a stage an iteration and needs 60.
@@ -164,6 +166,8 @@ Topic file: [03-operating-point-and-newton.md](../03-operating-point-and-newton.
 - **Evidence.** measured in core; target from a prototype. [r5 small Sweeps](../sources/r5/small/REPORT.md#sweeps); [FIDELITY 1. The fidelity table](../sources/lead/FIDELITY.md#1-the-fidelity-table); [A02 5. Complexity](../sources/collection/analyses/02-dc-sweep-and-transfer-function.md#5-complexity); [PLAN Step 3](../sources/lead/PLAN.md#step-3-operating-points-and-sweeps). Code: `src/analysis/dc.zig`.
 
 ### r5t-R6 Coarse scout sweep: DISCARDED
+
+**2026-12-22, campaign, both paths.** On a card: closed, counted: 16 scout points in a row to start 16 segments, where every point of a sweep can start from its own wave order at the price of a warm one.
 
 - **What it is.** Run 16 points in series first, then one warm segment a worker from its scout point.
 - **Reasoning.** Superseded: a segment started by the wave order costs about a warm point, so no scout is needed.

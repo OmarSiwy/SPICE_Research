@@ -202,6 +202,8 @@ These ideas belong to other topics; the owner of each file is named. They are he
 
 ### ES-N8 Lane-affine claims for stamp chunks: TAKEN (inside PLAN 1B)
 
+**2026-12-22, campaign, both paths.** Nothing for a card: its hardware deals out the threads. On the CPU it is the plan's fixed ownership; 1.00 to 1.04x, inside the noise (ESpice-measured).
+
 **What it is.** The worker that stamped a chunk also reduces it. Owner: `device`.
 
 **Reasoning.** Inside the noise in ESpice at 8 lanes. The core's plan gives each worker its devices and its rows for the whole analysis.
@@ -231,6 +233,8 @@ These ideas belong to other topics; the owner of each file is named. They are he
 **Evidence.** [espice 19: The variables](../sources/espice/19-environment.md#the-variables), [espice 19: Read with no doc](../sources/espice/19-environment.md#read-with-no-doc)
 
 ### ES-BUILD Build-speed fixes: OPEN
+
+**2026-12-22, campaign, both paths.** Changes no run time on either path. Handed to nobody yet: it is an hour of the machine's owner, `zig build test` twice unchanged and once from a second worktree.
 
 **What it is.** Keep absolute paths out of shared build options, and environments out of run steps, or nothing caches.
 
