@@ -2088,12 +2088,19 @@ operating points of `psp103_*` against ngspice, the bypass suite and the
 kernel suite. Three causes were found and fixed in VerA: a dead arm's
 root or logarithm (6% of points), a value needed in more regions than were
 followed, and the partial at zero of a power above one, `Vds ** ax`, a zero
-times an infinity (from 851 points to 178). The cause of the rest is not
-known. To bring it back: name the first value that is no number at such a
-point (a kernel printed value by value at width 1 shows it), fix the rule
-that makes it, add the four PSP103 shapes to `build/shapes.zig` (`TYPE` 1
-and -1, the defaults at 1 um by 0.1 um, with and without units), and have
-`tests/model_kernels.zig`, `tests/models.zig` and `tests/bypass` pass. Until then
+times an infinity (from 851 points to 178). The cause of the rest was found by
+walking back from the bad output through the arms each select takes, at six
+of the 178 points, the same at all six: below the flat band the surface
+potential's square root, which only the branch above it uses, is taken of a
+large negative number, and its NaN reaches the output as a factor of a
+product whose other factor is a partial selected to zero (`v3698 = pick(xg >
+0, ..., 0)`, `v4808 = v3698 * v4270`). `guards.zig` follows where a value is
+needed through selects alone, so a product counts as needing both factors
+everywhere. What it needs is request 48. To bring PSP103 back: that rule in
+VerA, no NaN at the 5,000 points, the four PSP103 shapes in
+`build/shapes.zig` (`TYPE` 1 and -1, the defaults at 1 um by 0.1 um, with
+and without units), and `tests/model_kernels.zig`, `tests/models.zig` and
+`tests/bypass` green. Until then
 a PSP103 card runs VerA's evaluation, as before.
 
 **VK8. Two decisions the kernels moved, and what is open.**
