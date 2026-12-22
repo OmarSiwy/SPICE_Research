@@ -129,6 +129,8 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). Parallel-in
 
 ### r2-starter TR-BDF2 only as a starter after a breakpoint: DISCARDED
 
+**2026-12-22, campaign, both paths.** On a card: closed, counted: 0.92 to 1.23x in iterations, no reliable gain, the same counts on any machine.
+
 - **What it is.** One restart-free step after each edge, the trapezoid elsewhere.
 - **Reasoning.** 0.96 to 1.36 times in steps and 0.92 to 1.23 in iterations: no reliable gain.
 - **Assumed; does it still hold?** Holds as a speed lever. The same opening step was later taken for another reason, to make shooting's period map regular ([r5-BA1](05a-small-signal-periodic-envelope.md#r5-ba1-open-each-shooting-period-with-one-tr-bdf2-step-taken)).
@@ -169,7 +171,9 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). Parallel-in
 - **Improve or reopen.** [r4-Y4](02a-formulations.md#r4-y4-structural-index-check-at-build-time-open) would warn.
 - **Evidence.** measured, toy. [A03 5. Known failure](../sources/collection/analyses/03-transient.md#5-known-failure-trapezoidal-ringing); [F05 By-hand example](../sources/collection/formulations/05-loop-cutset-hybrid-and-index.md#by-hand-example-a-cv-loop). Code: `src/solver/integrate/coefficients.zig`.
 
-### r1-A14 One solve a step: linearly implicit methods: OPEN: re-judge
+### r1-A14 One solve a step: linearly implicit methods: DISCARDED (for c-ros3p)
+
+**2026-12-22, campaign, both paths.** Its own text asked to be judged again, and the steps batch did so under another name: `c-ros3p` is this idea at third order, with 2.0 to 2.7x fewer factors at less error. Taken on one to four cores. On a card the chain decides: one step at a time the loop of `logic_10k` is priced at 113 ms on an H100, 2.7x less is 42, and the window needs 21.5; a method that has no iterates has nothing to overlap. The old discard compared at unequal error, as this page says. Arithmetic: [shares](../../../research/campaign/paths/shares.txt).
 
 - **What it is.** Rosenbrock-type methods take a fixed number of solves a step and no Newton loop; the simplest is one Newton iteration a step, accepted. The step is held by an error estimate of the whole step, not by Newton's convergence. A W-method may even use an old Jacobian.
 - **Reasoning.** On four toy circuits one solve a step cost 0.24 to 0.37 of Newton with **equal error on three** and 2.2 times the error on logic; on that it was called unsound and entered the dead list. ESpice's exponential relative takes 1.06 to 8.1 times the trapezoid's steps with 130 to 870 times better accuracy, at no matched point.
@@ -180,13 +184,17 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). Parallel-in
 
 ### r5s-D7 Many small steps of one iteration each: DISCARDED
 
+**2026-12-22, campaign, both paths.** On a card: closed, priced: one solve a step is 39 ms for the 101 steps of logic_10k on an H100 before a single step is added, against 21.5 for the window; and it asks for more steps, each waiting for the last. Arithmetic: [shares](../../../research/campaign/paths/shares.txt).
+
 - **What it is.** Game physics' sub-stepping: divide a step and take one Newton iteration in each part.
-- **Reasoning.** Closed on [r1-A14](04a-steps-and-skipping.md#r1-a14-one-solve-a-step-linearly-implicit-methods-open-re-judge)'s 2.2 times error, with "no new evidence".
+- **Reasoning.** Closed on [r1-A14](04a-steps-and-skipping.md#r1-a14-one-solve-a-step-linearly-implicit-methods-discarded-for-c-ros3p)'s 2.2 times error, with "no new evidence".
 - **Assumed; does it still hold?** Rests on the same unequal comparison. As stated it lengthens the chain of steps, so the higher-order one-solve methods are the form worth testing.
-- **Improve or reopen.** With [r1-A14](04a-steps-and-skipping.md#r1-a14-one-solve-a-step-linearly-implicit-methods-open-re-judge).
+- **Improve or reopen.** With [r1-A14](04a-steps-and-skipping.md#r1-a14-one-solve-a-step-linearly-implicit-methods-discarded-for-c-ros3p).
 - **Evidence.** argued. [r5 small 3. Candidates](../sources/r5/small/REPORT.md#3-candidates).
 
-### cA12-exp Exponential integrators: OPEN: re-judge
+### cA12-exp Exponential integrators: DISCARDED
+
+**2026-12-22, campaign, both paths.** On the CPU: closed, measured: 1.88x fewer steps on the busy group against a line of 2x, at 20 solves a step; c-ros3p has the gain for 4. On a card: closed, counted: at 1.88x fewer steps and 20 dependent solves a step logic_10k would wait over 1,000 times, against 198 for the window.
 
 - **What it is.** Solve the linearised circuit exactly over a step by the action of a matrix exponential, so error comes only from the change of the Jacobian; no Newton loop.
 - **Reasoning.** On the two-state toy 5 to 17 times more accurate than the trapezoid at every step size. Obstacles: the exponential's action needs 10 to 30 solves a step, `C` is singular in MNA, and strong nonlinearity limits the step. Round 5: "nothing left to save here; the grid is ngspice's". ESpice's linear route was wrong on pulse edges by 50 to 89,000 times tolerance.
@@ -205,6 +213,8 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). Parallel-in
 - **Evidence.** argued; commercial prior art read in part. [round 1 A12](../sources/lead/RESEARCH-challengers.md#a12-mode-cached-piecewise-linear-exponential-engine); [r3 literature 1.8 Piecewise](../sources/r3/literature/REPORT.md#18-piecewise-linear-and-event-driven-analog-bears-on-round-1s-a12).
 
 ### r4-Y5 Implicit-explicit splitting: DISCARDED
+
+**2026-12-22, campaign, both paths.** On a card: closed: one pass has 40 to 80 times the trapezoid's error and two passes diverge above 0.8 ps on real structure; both belong to the method, not to the machine. With Krylov in place of the passes it is taken there (cg-couple by=pencil).
 
 - **What it is.** Treat stiff linear wires implicitly and transistors explicitly, in one pass or two.
 - **Reasoning.** One pass had 40 to 80 times the trapezoid's error. A fixed two-pass form contracts at 1.3 at 1 ps and 12.8 at 10 ps on real structure, that is, it diverges.

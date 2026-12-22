@@ -65,6 +65,8 @@
 
 ### D-A1p Fold the product `J x` into the slot pass: OPEN: re-judge
 
+**2026-12-22, campaign, both paths.** On a card: taken there: no product with the voltages is made for the right side; every transistor carries its own currents along its slopes in the pass that stamps them (carry_to_iterate in loop.cu).
+
 - **What it is.** One pass fewer over the matrix.
 - **Reasoning.** The residual needs `J_step x`, a second walk over the matrix. Doing it inside the slot pass was refused because a column product writes to many rows, so at one lane the pass could not be cut into chunks for the pool.
 - **What it assumed.** That assembly runs on several workers. Circuits under about 1,000 devices now run on one worker, where the objection is void.

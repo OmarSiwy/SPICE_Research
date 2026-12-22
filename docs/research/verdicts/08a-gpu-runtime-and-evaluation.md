@@ -229,6 +229,8 @@ Against 76 ns that same kernel repays from about 1,800 instances on one core and
 
 ### ES-FREQ Frequency lanes on the card: DISCARDED
 
+**2026-12-22, campaign, both paths.** On the CPU: won there: frequencies as lanes of a processor's vector are the host's own path for AC and noise.
+
 **What it is.** One lane a frequency for AC, noise and S-parameters on the card.
 
 **Reasoning.** 99% of the wall was host work, so the card path ran at 0.30x.

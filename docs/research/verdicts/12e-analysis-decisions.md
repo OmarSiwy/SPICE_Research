@@ -19,6 +19,8 @@
 
 ### D-K23c Deviation test inside the replay kernel: OPEN: re-judge
 
+**2026-12-22, campaign, both paths.** On a card: cannot exist there: it tests the pivots of complex lanes, and small-signal analyses stay on the host (ES-FREQ).
+
 - **What it is.** An exact trial for complex lanes as well.
 - **Reasoning.** K23 proves "this lane would have chosen the same pivot" from the multipliers. For complex numbers measured as |re| + |im| that proof fails, because the measure is not multiplicative, so complex lanes that deviate take slow factors. An exact test inside the kernel was refused because no bench case needed it. `ac_amp_100` later ran at 0.74x ngspice with fallbacks suspected and never counted.
 - **What would improve or reopen it.** Count fallbacks on `ac_amp_100` first. A margin of 2 in place of 1 would cover the measure's error (within sqrt 2 of the modulus) and needs no second table; that variant is not in any source and is untested.
@@ -205,6 +207,8 @@
 **2026-12-22, campaign.** Tested: strongest parameter in the first dimension, by the gradient the linear control needs anyway. Better than plain order on 120 parameters (115x against 55x, sigma 2.8x against 1.7x) and for sigma on every circuit (1.4 to 5x); on the ring's mean slightly worse (0.8 to 0.9x). Its line asked 1.2x at 20 parameters or more: met but for the ring's mean. The toy's result against it (13.2 against 24.8) does not repeat. [report](../../../research/campaign/evaluations/REPORT.md).
 
 ### R4-DMD Extrapolated starts for driven shooting: DISCARDED
+
+**2026-12-22, campaign, both paths.** On a card: closed, counted: it needs as many periods as plain warm-up, on any machine.
 
 - **What it is.** Fit a few decaying modes to the settling periods and jump to the limit (dynamic mode decomposition).
 - **Reasoning.** The brief lists it among the dead of round 4: starts from fitted modes needed as many periods as plain warm-up. The numbers are in round 4's `dynamics` or `crossfield2` report, which topic 05's writer holds.

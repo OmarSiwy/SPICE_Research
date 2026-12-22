@@ -53,6 +53,8 @@ Topic file: [02-formulations.md](../02-formulations.md). Two questions are asked
 
 ### r3-causality Junctions written current-controlled: OPEN: re-judge
 
+**2026-12-22, campaign, both paths.** On a card: the same as on a CPU: 10 against 18 iterations cold, 11 against 7 on a collapse; a count that no machine changes. It adds an unknown a junction and no round.
+
 - **What it is.** Give a junction its current as an unknown and write `v = VT ln(1 + i/IS)`, so Newton works on the logarithm.
 - **Reasoning.** From zero it takes 10 iterations against 18 for plain Newton, which is what junction limiting gives (11). When the junction collapses it is worse, 11 against 7. Verdict at the time: a limiter in another form.
 - **Assumed; does it still hold?** Tested on one circuit with two junctions. It costs one unknown a junction, nothing per evaluation. Starts are now made by the wave order, so the cold start it helps is rarer.
@@ -122,6 +124,8 @@ Topic file: [02-formulations.md](../02-formulations.md). Two questions are asked
 
 ### cF09-SIM Wave-domain iteration with adapted port resistances: DISCARDED
 
+**2026-12-22, campaign, both paths.** On a card: closed: each device solved against the load line of the rest is r3-A7MOS, which fails to converge on 7 of 9 MOS circuits on any machine.
+
 - **What it is.** Solve every device alone against a port resistance, scatter all waves through one constant matrix, repeat; setting each resistance to the device's own slope gives quadratic convergence.
 - **Reasoning.** With constant resistances the matrix is factored once, so a sweep is a solve and no factor. Never proposed for the core, since only the collection describes it.
 - **Assumed; does it still hold?** Two measured facts bear on it. The local solve "device against the load line of the rest" is A7, which failed on 7 of 9 MOS circuits. And the factor it saves is now 0.4 to 3.4 us an iteration. So it holds, by a neighbour's measurement.
@@ -179,6 +183,8 @@ Topic file: [02-formulations.md](../02-formulations.md). Two questions are asked
 - **Evidence.** prototype. [F12 D. Compiled](../sources/collection/formulations/12-explicit-and-other-formulations.md#d-compiled-simulation); [r5 evaluation 1. Where the nanoseconds](../sources/r5/evaluation/REPORT.md#1-where-the-nanoseconds-go); [r5 small 5. Compiling](../sources/r5/small/REPORT.md#5-compiling-the-circuit-question-2). Code: PLAN 1A.
 
 ### r3-tear Flat tearing: bordered block diagonal: DISCARDED
+
+**2026-12-22, campaign, both paths.** On a card: closed, priced: the border of 678 to 2,743 nodes is factored each iteration in a chain of 1.1 to 4.4 ms on an H100 (1.6 us a step, measured), against 0.51 ms for the whole solve of a round. The blocks beside each other were the good half, and cg-couple keeps them without the border. Arithmetic: [shares](../../../research/campaign/paths/shares.txt).
 
 - **What it is.** Cut the graph into blocks and a border; factor blocks alone, then a dense border.
 - **Reasoning.** With 16, 64 and 256 blocks the border holds 678 to 2,743 nodes and the work is 17, 167 and 1,128 times nested dissection's, which is the same idea applied recursively.

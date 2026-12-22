@@ -222,6 +222,8 @@ Replay (PLAN 1C) is the first-order version of the same idea at f64, already cho
 
 ### R2-FP8 FP8 or FP4 tensor carriers: DISCARDED
 
+**2026-12-22, campaign, both paths.** On the CPU: cannot exist: no processor we target multiplies FP8 or FP4.
+
 **What it is.** FP8 or FP4 numbers as carriers for exact products.
 
 **Reasoning.** FP8 needs 121 to 196 products where INT8 needs 36; FP4 cannot hold a slice.
@@ -231,6 +233,8 @@ Replay (PLAN 1C) is the first-order version of the same idea at f64, already cho
 **Evidence.** [round 2: C.1 Techniques](../sources/lead/RESEARCH-challengers-v2.md#c1-techniques)
 
 ### R2-CPLX Complex products by residues: DISCARDED
+
+**2026-12-22, campaign, both paths.** On the CPU: closed, priced: 15 to 36 INT8 products for one of f64, and a processor's vector has 8 times the INT8 multiply-adds: 1.9 to 4.5 times slower at best. Arithmetic: [shares](../../../research/campaign/paths/shares.txt).
 
 **What it is.** Exact products for complex matrices.
 
@@ -261,6 +265,8 @@ Replay (PLAN 1C) is the first-order version of the same idea at f64, already cho
 **Evidence.** [round 2: C.1 Techniques](../sources/lead/RESEARCH-challengers-v2.md#c1-techniques), [r3 audit: 5.4 Dead (measured, and reproduced here unless m](../sources/lead/round3-AUDIT.md#54-dead-measured-and-reproduced-here-unless-marked)
 
 ### R2-DSCHUR Dense Schur complement of a rail mesh: DISCARDED
+
+**2026-12-22, campaign, both paths.** On the CPU: closed, counted: 2.2e10 multiply-adds against 1.2e7 for the sparse factor, 1,800 times the work. On a card: closed, priced: 0.38 ms a factor on an H100 at the rate of a dense product, 28 of them a round 11 ms, against 0.51 for the round's whole solve; it fits only as a matrix held for the run, which is another idea (cF08). Arithmetic: [shares](../../../research/campaign/paths/shares.txt).
 
 **What it is.** Form the dense Schur complement of a supply mesh and factor it on a card.
 

@@ -22,12 +22,16 @@
 
 ### D-K2t One template factor for a whole sweep: DISCARDED
 
+**2026-12-22, campaign, both paths.** On a card: cannot exist there: no pivot is chosen on a card. The blocks are inverted as they stand, and the batched factor replays the host's order.
+
 - **What it is.** Every lane replays the pivots of one template value set (ESpice).
 - **Reasoning.** ESpice factors one template value set and every sweep lane replays its pivots. Rejected because a lane's result would depend on another lane's values. K22 and K23 later gave the speed without the dependence: factor 3.7 to 3.9x, wall 1.8 to 2.1x.
 - **What would improve or reopen it.** None; superseded.
 - **Evidence.** Makes a lane's bits depend on another lane. Best number: no number. [DECISIONS K2](../../DECISIONS.md#the-sparse-lu). Code: none.
 
 ### D-K6a Flat slot tape for small factors: DISCARDED
+
+**2026-12-22, campaign, both paths.** On a card: closed, measured: a flat tape is one thread's chain, 102 to 149 ns a dependent step on a card against 0.84 to 1.03 on a core.
 
 - **What it is.** For a small factor, unroll the elimination once into a flat list of (target, left, right) slot triples and run it as one loop, with no column bookkeeping.
 - **Reasoning.** ESpice uses it under about 2,048 pairs. The port left it out as "not needed for a correct factor", and thin factors then cost 8 to 20 ns a pair against 0.5 ns on thick ones: all overhead. Round 5's prototype measured the tape at 1.8 to 2.1x KLU on one core and lanes of like-shaped rows at 2.9 to 5.0x, so the lane factor (SO5) took the place and the tape is gone.
@@ -38,6 +42,8 @@
 
 ### D-K6b Subtree and multicore refactor: OPEN: re-judge for large fronts
 
+**2026-12-22, campaign, both paths.** On a card: closed, priced: the factor of one circuit over a card's threads is a chain of 490 levels on logic_10k, 1.6 ms of launches on an H100, against 0.51 ms for the round's whole solve without a factor. For large layouts, as ES-N1. Arithmetic: [shares](../../../research/campaign/paths/shares.txt).
+
 - **What it is.** Spread one circuit's factor over threads.
 - **Reasoning.** ESpice spreads one factor over threads by subtrees, and found it pays from about 445 pairs an unknown. On 16 real cores round 5 measured 4.6 to 4.9x on thin factors and 2.5x on the mesh, below the lines set for them. Under minimum degree a chain's elimination tree is a path, so there is little to run at once (2x at most).
 - **What it assumed.** A mesh factor of 1.4 ms and a barrier of 0.9 us. Both figures are current.
@@ -46,6 +52,8 @@
 - **Evidence.** PLAN: 4.6 to 4.9x thin and 2.5x mesh on 16 real cores, under their kill lines. Best number: 4.9x thin; 14.0x (Intel) and 8.5x (EPYC) on one 1,500 by 500 front (prototype, 16 cores). [DECISIONS K6](../../DECISIONS.md#the-sparse-lu), [r5 modal batch, What it means for the plan](../sources/r5/modal-batch/REPORT.md#what-it-means-for-the-plan). Code: PLAN "Not built".
 
 ### D-K6c Row-scaled second-chance pivots, fabricated pivots, re-pivot fill cap: OPEN
+
+**2026-12-22, campaign, both paths.** On a card: cannot exist there: as core-K6, rescue rules of a pivoted factor on the host.
 
 - **What it is.** ESpice's rescue rules for bad or void pivots.
 - **Reasoning.** ESpice scales rows for a second try when a pivot fails, and invents a pivot for an unknown nothing determines (a floating node). Both use numbers of its own, so they were left out. The core reports such a circuit as singular.
@@ -62,6 +70,8 @@
 - **Evidence.** 1.5x at width 89 to 105, 0.86 to 0.91x on rings (core). Best number: step order instead of level order: 3.3x on a 73k-unknown ring (core). [DECISIONS K12](../../DECISIONS.md#depth-ordering-supernodes-solve-forms-the-factor-cache-plan-phase-4a). Code: `src/solver/linear/sparse_lu/front.zig`.
 
 ### D-K12r Relaxed supernodes in the exact factor: OPEN
+
+**2026-12-22, campaign, both paths.** On a card: closed, priced: merged supernodes make a tree of fewer levels, but at the 31 levels of the best form counted exact solves through a window still cost 5.8 ms a round on an H100, 2.8 times what a layout of 4,000 unknowns may spend. Arithmetic: [shares](../../../research/campaign/paths/shares.txt).
 
 - **What it is.** Merge almost-equal columns and store computed zeros.
 - **Reasoning.** Merging nearly equal supernodes and computing the padded zeros gives wider tiles. K12 refused it for exactness; the padded entries turn out to be exact zeros, so only the sign of a zero can differ, the class assembly already has (A1). It was built and measured ("not yet used"), and the result was to be decision K25 and a BENCH section. Neither was written, so the number is lost.

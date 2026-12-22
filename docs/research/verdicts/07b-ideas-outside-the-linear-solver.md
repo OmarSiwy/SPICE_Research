@@ -63,6 +63,8 @@ These came from sources only the `linear` writer read (ESpice notes 04, 07, 09 a
 
 ### Y2a Reduced basis across mismatch: DISCARDED
 
+**2026-12-22, campaign, both paths.** On a card: closed, measured: 101 of 120 modes are above 1e-2 at 400 parameters, so no small basis exists; a property of the mismatch, not of the machine.
+
 - **What it is.** Solve in the span of a few earlier solutions.
 - **Reasoning.** Every device moves its own part of the state. Works for five corner parameters (3.25 to 1.00 iterations), where X11 does as well.
 - **What would improve or reopen it.** None for mismatch.
@@ -78,6 +80,8 @@ These came from sources only the `linear` writer read (ESpice notes 04, 07, 09 a
 - **Evidence.** [r4 crossfield2 §2](../sources/r4/crossfield2/REPORT.md#2-tensor-trains-and-reduced-bases-across-parameters)
 
 ### Y3a Dynamic mode decomposition as a start for driven shooting: DISCARDED
+
+**2026-12-22, campaign, both paths.** On a card: closed, counted: 10 to 17 period sweeps against 4 of warm-up, on any machine.
 
 - **What it is.** Extrapolate the sequence of period-end states.
 - **Reasoning.** It equals reduced-rank extrapolation to 1e-4 to 1e-10 V and saves nothing over simply waiting four periods.
@@ -192,6 +196,8 @@ These came from sources only the `linear` writer read (ESpice notes 04, 07, 09 a
 
 ### ES-rung Stop a continuation rung that cannot converge: DISCARDED
 
+**2026-12-22, campaign, both paths.** On a card: closed, measured: which rung to give up is the same question on any machine, and neither a repeated iterate nor a budget answered it.
+
 - **What it is.** End a rung on a repeated iterate or a smaller budget.
 - **Reasoning.** 500 of 616 iterations of one operating point were thrown away, but the update swings by 955 V without repeating, and the budget had both signs across two decks. ESpice noted that a bound on the *update* is what those rungs need, and left it open.
 - **Lesson.** The cause was named and only the symptom was tried.
@@ -223,6 +229,8 @@ These came from sources only the `linear` writer read (ESpice notes 04, 07, 09 a
 - **Evidence.** [ESpice 07](../sources/espice/07-prior-work.md#closed-in-this-codebase)
 
 ### ES-matex Exponential integrators for linear and nonlinear decks: DISCARDED
+
+**2026-12-22, campaign, both paths.** On a card: closed: wrong on pulse edges by 50 to 89,000 tolerances, which is the method's error on any machine. Where the circuit is linear, r3-X6 does the whole run in one round.
 
 - **What it is.** Advance the linear part by a matrix exponential.
 - **Reasoning.** The reopen condition is a correct fast edge, which windows cut at breakpoints would give (X6).

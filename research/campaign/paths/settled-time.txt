@@ -3,6 +3,8 @@
 cpu: taken in a better form, measured: the third-order method with one linearisation a step (c-ros3p) has 2.0 to 2.7x fewer factors at a tenth to a half of ngspice's error on most cases, and is the choice for one to four cores
 card: closed, priced: 2.0 to 2.7x fewer factors one step at a time is at best 42 ms on an H100 and 48 on an A100 for the loop of logic_10k, against 21.5 and 31.8 for the window, and a method without iterates cannot be put in a window
 note: Its own text asked to be judged again, and the steps batch did so under another name: `c-ros3p` is this idea at third order, with 2.0 to 2.7x fewer factors at less error. Taken on one to four cores. On a card the chain decides: one step at a time the loop of `logic_10k` is priced at 113 ms on an H100, 2.7x less is 42, and the window needs 21.5; a method that has no iterates has nothing to overlap. The old discard compared at unequal error, as this page says.
+head: DISCARDED (for c-ros3p)
+status: closed: measured
 == r5s-D7
 card: closed, priced: one solve a step is 39 ms for the 101 steps of logic_10k on an H100 before a single step is added, against 21.5 for the window; and it asks for more steps, each waiting for the last
 == RS-Acc0
@@ -18,6 +20,9 @@ card: closed: wrong on pulse edges by 50 to 89,000 tolerances, which is the meth
 == cA12-exp
 cpu: closed, measured: 1.88x fewer steps on the busy group against a line of 2x, at 20 solves a step; c-ros3p has the gain for 4
 card: closed, counted: at 1.88x fewer steps and 20 dependent solves a step logic_10k would wait over 1,000 times, against 198 for the window
+status: closed: measured
+best: 1.88x fewer steps on the busy group for 20 solves a step (counts); c-ros3p has 2.0 to 2.7x for 4
+head: DISCARDED
 == r4-Y5
 card: closed: one pass has 40 to 80 times the trapezoid's error and two passes diverge above 0.8 ps on real structure; both belong to the method, not to the machine. With Krylov in place of the passes it is taken there (cg-couple by=pencil)
 == r3-MGRIT

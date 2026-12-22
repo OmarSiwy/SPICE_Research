@@ -105,6 +105,8 @@ Topic file: [02-formulations.md](../02-formulations.md). The solver ideas (F1 to
 
 ### r3-F3 All-product torn preconditioner: DISCARDED
 
+**2026-12-22, campaign, both paths.** Its page left it closed "before a torn solver wins on a card". The loop written for a card is this idea with real blocks: no triangular solve at all, small blocks inverted each round, supply meshes inverted whole, GMRES around it. Iterations are 7.6 a round on `logic_10k` and 13.1 and 21.7 on two layouts, not the 33 to 57 counted here on synthetic cells, because the Krylov method also carries the window's coupling in time from one block's exact walk. Priced, not timed on a card.
+
 - **What it is.** Replace every triangular solve by one sparse product: explicit inverses of small cells and a local approximate inverse of the mesh.
 - **Reasoning.** Depth is flat in size (290 and 275 steps) but it needs 33 to 57 Krylov vectors and 13 times the arithmetic, and it ties the exact factor with inverted blocks. Its cells were exact 5 by 5 blocks, which real designs do not have.
 - **Assumed; does it still hold?** Holds; the base it improves (B1) fails on all six extracted designs.

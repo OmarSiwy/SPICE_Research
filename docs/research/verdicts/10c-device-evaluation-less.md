@@ -93,7 +93,7 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 
 ### ng-bypass ngspice's own `bypass=1`: DISCARDED
 
-**2026-12-22, campaign, both paths.** On a card: closed: it moves waveforms by 1.6 to 3.3 mV, which is the method's error on any machine and 5 to 100 times what CAMPAIGN.md allows. Priced as well: 24 to 35% fewer evaluations are at most 4 to 6% of the loop.
+**2026-12-22, campaign, both paths.** On a card: closed: it moves waveforms by 1.6 to 3.3 mV, the same on any machine, where 1% of the 2 to 100 mV that ngspice itself is off allows 0.02 to 1 mV. Priced as well: 24 to 35% fewer evaluations are at most 4 to 6% of the loop.
 
 - **What it is.** Skip on terminal and current tolerances, keep the old current. Zero-order: the old current is reused, not extrapolated.
 - **Reasoning.** Skips 24 to 35% of evaluations, adds up to 8 iterations and moves waveforms by 1.6 to 3.3 mV on the round-5 cases; round 4 gave 15 to 32% skipped and 8 to 15% of time. First-order replay skips more and moves nothing.

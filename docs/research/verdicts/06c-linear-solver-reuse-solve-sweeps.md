@@ -4,6 +4,8 @@ Conventions as in [06a](06a-linear-solver-factor.md). The question that decides 
 
 ### ES-partial Partial refactor by the elimination-tree path (r5-S8, KLU's partial refactor): OPEN: re-judge
 
+**2026-12-22, campaign, both paths.** On a card: closed, counted: 99.2 to 100% of the pairs are redone, and what is skipped does not shorten the chain to the root, which is the time there.
+
 - **What it is.** Refactor only the columns that a changed entry of A can reach.
 - **Reasoning.** Bitwise it saves nothing: the step size scales every capacitance and one changed column near the leaves reaches the trunk. ngspice's own matrices show 17 to 96% of A's columns changing at all, while only 0 to 24% move by more than 1e-6 and 0 to 9% by more than 1e-3.
 - **What it assumed.** Exact reuse, one matrix. Replay makes skipped devices contribute the *same bits*, so at an unchanged step far fewer entries change than when this was counted: `tran_post_200` redoes 0.1% of its pairs at a 1e-3 threshold.
@@ -13,6 +15,8 @@ Conventions as in [06a](06a-linear-solver-factor.md). The question that decides 
 
 ### r5-S9 Constant columns first, refactor only the device part: OPEN: re-judge
 
+**2026-12-22, campaign, both paths.** On a card: closed, counted: in a batch the wires' part is shared but each lane still factors its device block, in a chain. Holding the whole device-free matrix factors nothing after the start, for 13 to 17 applications a round on two layouts.
+
 - **What it is.** Order the wire unknowns first so that their part of the factor never changes at a fixed step, and redo only the device block.
 - **Reasoning.** On thin chains the forced order fills more than it saves; on the mesh it costs 7.6 times more pairs.
 - **What it assumed.** One circuit, one factor at a time. In a batch at one step size the wire part is *shared by every lane*: factored once, stored once, and each lane pays only its device block.
@@ -21,6 +25,8 @@ Conventions as in [06a](06a-linear-solver-factor.md). The question that decides 
 - **Evidence.** [r5 solver §1](../sources/r5/solver/REPORT.md#1-candidates)
 
 ### r5-S10 Low-rank update of a factor (Woodbury, row modification): DISCARDED
+
+**2026-12-22, campaign, both paths.** On a card: closed, counted: rank 355 on the mesh is a dense chain of 355 columns to factor each iteration, where the held matrix under GMRES needs 13.4 applications a round on digital_pll and 17.2 on caravel_clocking.
 
 - **What it is.** Correct the solution for the few device rows that moved instead of refactoring.
 - **Reasoning.** On the mesh 9% of the columns move by over 1e-3. ESpice and round 1 agree from the other side: GMRES on the stale factor does the same in at most rank plus one iterations without bookkeeping.
@@ -87,6 +93,8 @@ Conventions as in [06a](06a-linear-solver-factor.md). The question that decides 
 
 ### ES-C5 Triangular solve over supernodes and threads: DISCARDED
 
+**2026-12-22, campaign, both paths.** On a card: closed, measured: one right side on a card is 2.2 to 8.9 times slower than on one core even with whole supernodes inverted (F1, U3).
+
 - **What it is.** Dense supernode solve, subtree lanes, host threads.
 - **Reasoning.** With one right-hand side a solve moves 12 bytes a pair against 8 for a dense panel, so 1.5x is the ceiling, and starting eight lanes cost as much as the solve. ESpice's page ends: several right-hand sides on one factor would be a different lever.
 - **What it assumed.** 28 task launches of about 20 us. At 0.9 us a barrier the start-up cost is gone, but the byte ceiling stays and the bench mesh solve is 0.23 ms.
@@ -130,6 +138,8 @@ Conventions as in [06a](06a-linear-solver-factor.md). The question that decides 
 - **Evidence.** [r5 audit-linear §3](../sources/r5/audit-linear/REPORT.md#3-the-fails-by-cost), [PLAN](../sources/lead/PLAN.md#step-4-the-linear-solver). Code: PLAN step 4; `examples/batch_one_pattern.zig`.
 
 ### ES-lanelu LaneLu, eight factors in lanes: TAKEN
+
+**2026-12-22, campaign, both paths.** On a card: taken there: one pattern and many value sets, lanes adjacent, is the card's own batched factor (lu_replay), 8.3 ps a pair and lane on an H100, 18.1 on an A100 (measured).
 
 - **What it is.** One pattern, W value sets, one vector per entry.
 - **Reasoning.** ESpice closed it with the condition "AVX-512". Our core is built on it, with lanes adjacent; it is the normal path of every sweep.
@@ -220,6 +230,8 @@ Conventions as in [06a](06a-linear-solver-factor.md). The question that decides 
 
 ### ES-jfnk Jacobian-free Newton-Krylov: DISCARDED
 
+**2026-12-22, campaign, both paths.** On a card: closed, priced: a product by differences of residuals is an evaluation of the window, 149 us on an H100 and its sums, in place of 7 us of stored matrix: 20 times dearer, for a matrix that comes with the evaluation. Arithmetic: [shares](../../../research/campaign/paths/shares.txt).
+
 - **What it is.** Replace the assembled Jacobian by differences of residuals.
 - **Reasoning.** Each Krylov step costs a full evaluation, and circuits need a strong preconditioner, which needs the matrix.
 - **What it assumed.** Evaluation near 1 us. At 76 ns the ratio improves twelvefold, but derivatives come almost free with the values.
@@ -243,6 +255,8 @@ Conventions as in [06a](06a-linear-solver-factor.md). The question that decides 
 - **Evidence.** [round 2 C](../sources/lead/RESEARCH-challengers-v2.md#c1-techniques), [r4 crossfield2 §6](../sources/r4/crossfield2/REPORT.md#6-notes-outside-the-five)
 
 ### lin-batch-gmres Batched GMRES over many small systems: DISCARDED
+
+**2026-12-22, campaign, both paths.** On a card: closed, measured elsewhere: half the speed of a batched direct solve on a V100 for many small systems, and the small blocks here are inverted directly. A window is one system and not a batch: GMRES over it is taken (cg-couple).
 
 - **What it is.** One iterative solver over 20,000 independent systems.
 - **Reasoning.** Batched direct is twice as fast where memory allows, and circuit blocks precondition badly.

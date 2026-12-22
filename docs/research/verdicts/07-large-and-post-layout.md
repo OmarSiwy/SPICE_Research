@@ -13,12 +13,16 @@ Reasoning behind [the topic file](../07-large-and-post-layout.md). Conventions a
 
 ### ES-ND-level Level-structure nested dissection: DISCARDED
 
+**2026-12-22, campaign, both paths.** On a card: closed, counted: 116 times the entries where the partitioner has 2.6; a shallow tree is worth entries on a card, but the partitioner's tree is the shallower one too, and no tree is walked there each round.
+
 - **What it is.** Bisect by breadth-first levels from a far node.
 - **Reasoning.** A level of a circuit graph is a poor separator: supplies make everything near. A multilevel partitioner was the written reopen condition, and it is what ND is.
 - **What would improve or reopen it.** None.
 - **Evidence.** [ESpice 07](../sources/espice/07-prior-work.md#closed-in-this-codebase), [DECISIONS K14](../../DECISIONS.md#depth-ordering-supernodes-solve-forms-the-factor-cache-plan-phase-4a)
 
 ### A1 Rail-torn block-triangular Krylov (A1, B1): DISCARDED
+
+**2026-12-22, campaign, both paths.** On a card: closed, priced: its thin rest is still factored each iteration, 0.35 to 0.67 of the whole matrix's work on six designs, in a chain of levels. What it did right is taken there: the supply meshes are blocks of their own under GMRES (cg-couple), 13.1 and 21.7 applications a round on two layouts. Arithmetic: [shares](../../../research/campaign/paths/shares.txt).
 
 - **What it is.** Move the supply meshes into their own block, factor the thin rest each iteration, factor the mesh once, and let GMRES on the exact Jacobian repair the cut.
 - **Reasoning.** Two rounds of synthetic decks said the supply mesh makes post-layout matrices thick. On real extraction the wires do: wire-interior pivots hold 59 to 82% of the pairs, coupling capacitors outnumber resistors three to one, and with the mesh torn out the rest still costs 0.35 to 0.67 of the whole. It fails its own fill test on six of six designs.
@@ -40,6 +44,8 @@ Reasoning behind [the topic file](../07-large-and-post-layout.md). Conventions a
 
 ### N1 Lumped coupling without tearing: DISCARDED
 
+**2026-12-22, campaign, both paths.** On a card: closed, counted: the mesh keeps the matrix thick whoever factors it. Cutting the capacitors between blocks, and the mesh out as well, is what a card takes (cg-couple by=block).
+
 - **What it is.** Factor the whole Jacobian with coupling capacitors lumped to ground.
 - **Reasoning.** The mesh keeps the matrix thick.
 - **What it assumed.** Designs with a detailed mesh.
@@ -47,6 +53,8 @@ Reasoning behind [the topic file](../07-large-and-post-layout.md). Conventions a
 - **Evidence.** [r3 netlists N1](../sources/r3/netlists/REPORT.md#n1-coupling-lumped-preconditioner-on-the-whole-matrix-killed)
 
 ### N3 One-way stage preconditioner: DISCARDED
+
+**2026-12-22, campaign, both paths.** On a card the half that lumps the gate capacitors away is right and the half that keeps the one-way links is wrong. Blocks joined by channels and resistors with nothing between them, meshes apart, under GMRES over a window: 7.6 applications a round on `logic_10k`, 13.1 and 21.7 on two layouts (counted). Keeping the links in signal order needs 1,562 waits against 943 on `logic_1k`. The merging of blocks recorded here does not happen when every mesh is its own block: in six layouts no other net has over 92 unknowns. Convergence was counted on two layouts of 4,091 and 5,138 unknowns only; the memories on which this idea failed were not run in the new form.
 
 **Settled 2026-12-22 (check): `closed: measured`.** Lanes disagreed (solve: hook). Round 4 kept it as a hook only; its counts fail on both memories and above 500,000 unknowns. What is open is G2.
 
@@ -87,6 +95,8 @@ Reasoning behind [the topic file](../07-large-and-post-layout.md). Conventions a
 
 ### Y5b Fixed passes with a device-free factor (splitting, IMEX): DISCARDED
 
+**2026-12-22, campaign, both paths.** On a card: closed: the fixed passes diverge, by 1.3 a pass at 1 ps and 12.8 at 10 ps on real structure, whatever runs them. With Krylov in place of passes it is the card batch's held device-free matrix.
+
 - **What it is.** Treat wires implicitly and devices explicitly, with one factor for the whole run.
 - **Reasoning.** On a toy two passes matched the trapezoid with one factorisation. On real structure the passes diverge above 0.8 ps, because device nodes are light.
 - **What it assumed.** Toy wires of 0.02 to 1 fF.
@@ -122,6 +132,8 @@ Reasoning behind [the topic file](../07-large-and-post-layout.md). Conventions a
 
 ### A2 Mesh solve by conjugate gradients or multigrid: DISCARDED
 
+**2026-12-22, campaign, both paths.** On a card: closed, priced: 2,225 Jacobi iterations are two launches each at least, 15 ms a solve on an H100 and 18 on an A100, against one product with an inverse that is made once; no V-cycle converged. Arithmetic: [shares](../../../research/campaign/paths/shares.txt).
+
 - **What it is.** Iterate on the mesh block with Jacobi or algebraic multigrid preconditioning, only sparse products, in f32 on a card.
 - **Reasoning.** Real grids of 76k to 280k nodes are thin (12 to 392 pairs an unknown at DC), so a stored factor solves them in half a million operations; Jacobi needs 2,225 iterations or never converges and no stand-alone V-cycle converged. Default multigrid codes only, not tuned ones.
 - **What it assumed.** Up to 280k nodes. The 4.9M-node grid needs 2.6e8 pairs at DC but 8.8e10 with its coupling capacitors.
@@ -131,6 +143,8 @@ Reasoning behind [the topic file](../07-large-and-post-layout.md). Conventions a
 
 ### X7 Randomised Cholesky and graph sparsifiers for meshes: DISCARDED
 
+**2026-12-22, campaign, both paths.** On a card: closed, counted: about 50 levels in each of 30 to 80 outer iterations are 1,500 to 4,000 dependent steps, against one product with a held inverse of the mesh.
+
 - **What it is.** Sample fill entries at random, or keep a spanning tree plus some edges, as a cheap preconditioner.
 - **Reasoning.** On regular meshes the exact factor and multigrid beat it on work and depth. Its depth stays near 50 at any size, and published wins are on irregular graphs.
 - **What it assumed.** Regular grids to 20,000 nodes.
@@ -138,6 +152,8 @@ Reasoning behind [the topic file](../07-large-and-post-layout.md). Conventions a
 - **Evidence.** [r3 crossfield X7](../sources/r3/crossfield/REPORT.md#x7-randomised-approximate-cholesky-on-the-mesh-negative-on-a-regular-mesh), [r3 crossfield §3](../sources/r3/crossfield/REPORT.md#3-leads-examined-one-line-each)
 
 ### Y1a Hierarchical (HODLR, HSS) or low-rank direct factor: DISCARDED
+
+**2026-12-22, campaign, both paths.** On a card: closed, counted: ranks of 46 to 60% of the block at 1e-4 are a property of the matrix; no machine makes them low.
 
 - **What it is.** Store off-diagonal blocks of the big fronts as products of thin matrices.
 - **Reasoning.** Works for sheets of metal (0.13 to 0.20 of dense flops in ESpice, 2D) and not for logic: coupling joins far cells, so separators have no low rank. Pivot blocks over 128 wide hold under 5% of the flops anyway.
@@ -184,6 +200,8 @@ Reasoning behind [the topic file](../07-large-and-post-layout.md). Conventions a
 
 ### lin-flat-tear Flat tearing by branch: DISCARDED
 
+**2026-12-22, campaign, both paths.** On a card: closed, priced: its dense border of cut currents is a chain a column long; at 678 columns and the 1.6 to 2.0 us a step measured on cards that is 1.1 to 1.4 ms, against 0.51 to 0.71 ms for the whole solve of a round. Arithmetic: [shares](../../../research/campaign/paths/shares.txt).
+
 - **What it is.** Cut the circuit into equal parts and solve for the cut currents.
 - **Reasoning.** The interface is too large and dense.
 - **What would improve or reopen it.** See `ES-bbd`: cuts at the hierarchy, not at random.
@@ -215,6 +233,8 @@ Reasoning behind [the topic file](../07-large-and-post-layout.md). Conventions a
 - **Evidence.** [round 2 B3](../sources/lead/RESEARCH-challengers-v2.md#b3-exact-product-dense-fronts-on-tensor-cores-new-the-owners-narrow-format-lead-applied), [brief §2.6](../sources/lead/circuit-core-build-prompt.md#26-gpu-claims-what-was-measured-on-cards-and-what-is-still-a-model), [r4 crossfield2 §1](../sources/r4/crossfield2/REPORT.md#1-hierarchical-matrices-hodlr-hss-h2-block-low-rank). Code: `front.exactProduct` is a known gap.
 
 ### G-sub Dense bottom subtrees to cut depth (round 3's F1 variant): DISCARDED
+
+**2026-12-22, campaign, both paths.** On a card: closed, priced: 120 to 112 levels are 8 launches fewer of 120, and even at the 31 levels of the best form exact solves through a window's steps cost 5.8 ms a round on an H100, 2.8 times what a layout of 4,000 unknowns may spend. Arithmetic: [shares](../../../research/campaign/paths/shares.txt).
 
 - **What it is.** Turn small subtrees into dense blocks.
 - **Reasoning.** The depth of real designs is in the separator chain, not at the leaves.

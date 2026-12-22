@@ -41,6 +41,8 @@ Topic file: [01-cost-model.md](../01-cost-model.md). "New costs" below means 76 
 
 ### r5s-D1 Straight-line code generated for one circuit: DISCARDED
 
+**2026-12-22, campaign, both paths.** On a card: closed, counted and measured: an index is 0.6% of a product's bytes with 28 steps side by side, and a driver needs 503 to 588 ms to compile one kernel from PTX.
+
 - **What it is.** Compile the factor and solve of this circuit's pattern into branch-free machine code.
 - **Reasoning.** At 50 unknowns it takes 0.15 us against a flat tape's 0.52, saving 0.2 ms of the run for 0.4 s of compiling. At 1,092 unknowns the code is 286 kB, outgrows the instruction cache and is no faster than the lane tape (5.90 against 5.96 us).
 - **Assumed; does it still hold?** Holds for one short run. It fails only by its fixed cost, so it is a question of run length: 0.37 us an iteration repays 0.4 s after about 1.1 million iterations, and a copy-and-patch compiler, reported about 100 times faster than LLVM, after about 10,000. A long oscillator run or a large ensemble of a small circuit passes that.

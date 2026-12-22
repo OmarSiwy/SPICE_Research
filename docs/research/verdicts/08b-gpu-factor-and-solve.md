@@ -295,6 +295,8 @@ The discard covers this preconditioner, not windows in general. WIN's exact swee
 
 ### R2-SHARE A shared factor makes a card FP64-bound: DISCARDED
 
+**2026-12-22, campaign, both paths.** On the CPU: cannot exist: a claim about a card's f64 pipe. That one factor serves many right sides is taken on a CPU, 7 to 15 times faster than copies (lin-shared-factor, measured).
+
 **What it is.** The claim that a factor shared by many right-hand sides fills a card's FP64 pipe.
 
 **Reasoning.** Best rate 6.9e11 pairs/s on an H100, 4% of its pipe. Each right-hand side still loads and stores its own value, so bytes bind at any width.
@@ -306,6 +308,8 @@ The discard covers this preconditioner, not windows in general. WIN's exact swee
 **Evidence.** [r4 gpu: 2. Claims: expected, measured, verdict](../sources/r4/gpu/REPORT.md#2-claims-expected-measured-verdict), [r3 audit: (c) `hardware` against round 2](../sources/lead/round3-AUDIT.md#c-hardware-against-round-2)
 
 ### R3-55 55 to 263 free lanes on one chain: DISCARDED
+
+**2026-12-22, campaign, both paths.** On the CPU: cannot exist: lanes that ride free on another's chain are a card's; a processor's lanes are the width of its vector.
 
 **What it is.** "55 to 263 lanes ride free on one chain."
 
@@ -319,6 +323,8 @@ The discard covers this preconditioner, not windows in general. WIN's exact swee
 
 ### R3-H2 Three-ceiling lane price: DISCARDED (replaced)
 
+**2026-12-22, campaign, both paths.** On the CPU: cannot exist: a price for a card's lanes; a processor's batch has its own rows in the machine file.
+
 **What it is.** Free lanes as the smallest of three ceilings: pipe, L2 and HBM.
 
 **Reasoning.** Right in structure. U2 with a measured price a pair says the same with one number instead of three rates.
@@ -326,6 +332,8 @@ The discard covers this preconditioner, not windows in general. WIN's exact swee
 **Evidence.** [r3 hardware: 5. Candidates](../sources/r3/hardware/REPORT.md#5-candidates)
 
 ### R4-K1 Two free-lane counts: DISCARDED (replaced)
+
+**2026-12-22, campaign, both paths.** On the CPU: cannot exist: as R3-H2, a count of a card's free lanes.
 
 **What it is.** Two free-lane counts, one for lanes that own their factor and one for solves on a shared factor.
 

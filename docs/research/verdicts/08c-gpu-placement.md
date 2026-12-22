@@ -254,6 +254,8 @@ The verdict was forced by the bench, not by the card: no case has more than some
 
 ### ES-2C One LU split over two cards: DISCARDED
 
+**2026-12-22, campaign, both paths.** On the CPU: cannot exist: two cards. Its relative over two sockets is R4-K3.
+
 **Settled 2026-12-22 (check): `closed: measured`.** Lanes disagreed (solve: closed: argued). Same idea, same evidence; the status above is the one the code and the sources support.
 
 **What it is.** Split one factor over two cards.

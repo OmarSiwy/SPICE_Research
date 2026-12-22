@@ -108,6 +108,8 @@ These ideas belong to other topics; the owner of each file is named. They are he
 
 ### ES-C8b Rung budget and cycle watch in the ladder: DISCARDED
 
+**2026-12-22, campaign, both paths.** On the CPU: closed, measured: its counts are a processor's: no budget serves both chains of 10,000, one circuit of 958 cycles, 11 of 30 nudged runs fail plain Newton.
+
 **What it is.** Shorter iteration budgets on stepping rungs of the operating-point ladder, and a watch that stops cycles.
 
 **Reasoning.** No budget serves both 10k chains; one circuit of 958 cycles. The cause is the unbounded update (ES-DVOPT).
@@ -352,7 +354,7 @@ These ideas belong to other topics; the owner of each file is named. They are he
 
 ### A14 Linearly implicit steps for ensembles: pointer to r1-A14
 
-**Settled 2026-12-22.** One idea, one verdict: [r1-A14](04a-steps-and-skipping.md#r1-a14-one-solve-a-step-linearly-implicit-methods-open-re-judge). Below is this lane's reading, kept for its numbers. Its ledger row said: status closed: measured; 2.2x the error on logic.
+**Settled 2026-12-22.** One idea, one verdict: [r1-A14](04a-steps-and-skipping.md#r1-a14-one-solve-a-step-linearly-implicit-methods-discarded-for-c-ros3p). Below is this lane's reading, kept for its numbers. Its ledger row said: status closed: measured; 2.2x the error on logic.
 
 **What it is.** One linear solve a step and no Newton loop, so lanes never idle. Owner: `solve`.
 

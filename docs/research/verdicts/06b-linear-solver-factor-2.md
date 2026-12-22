@@ -4,6 +4,8 @@ Conventions as in [06a](06a-linear-solver-factor.md).
 
 ### r5-S2 The lane factor cut into domains over cores: DISCARDED
 
+**2026-12-22, campaign, both paths.** On a card: closed, priced: domains and a cut shorten the chain to the cut's; the cut would have to be under 152 levels with its solve to match a round's whole solve on an H100, and then the window's steps still wait for each other. Arithmetic: [shares](../../../research/campaign/paths/shares.txt).
+
 - **What it is.** Cut the graph into 16 domains whatever the worker count, order each inside, put the cut nodes last; one fork, each worker factors its domains and sweeps forward, one worker does the cut, all sweep back.
 - **Reasoning.** The line was 5x and 9 of 10 passes were under it. At 1,094 unknowns four threads gave 1.00 to 1.52x.
 - **What it assumed.** 5 to 90 us of work a factor. With a 0.9 us barrier the hand-off is no longer the limit; the cut and memory are.
@@ -11,6 +13,8 @@ Conventions as in [06a](06a-linear-solver-factor.md).
 - **Evidence.** [r5 solver S2](../sources/r5/solver/REPORT.md#s2-s1-over-cores), [r5 modal-batch](../sources/r5/modal-batch/REPORT.md#kill-lines)
 
 ### r5-S6 Linear-time peel ordering, minimum degree on the rest: DISCARDED
+
+**2026-12-22, campaign, both paths.** On a card: cannot exist there: the ordering is made once, on the host, before anything goes to a card.
 
 - **What it is.** Rounds of independent eliminations of nodes with at most two neighbours, in place because no list grows, then AMD on what is left.
 - **Reasoning.** The timing is right and the gain is not there. Ordering is 20 of 4,613 samples of the region it was credited with, 0.66 of 55 ms at 10,000 transistors; the rest is `charge_flux_mna.unknowns` and pull maps. Its independent rounds live on inside SO5.
@@ -20,6 +24,8 @@ Conventions as in [06a](06a-linear-solver-factor.md).
 - **Evidence.** [r5 solver S6](../sources/r5/solver/REPORT.md#s6-the-symbolic-step-peelh-symbc), [r5 check §1](../sources/r5/check/REPORT.md#1-corrections-by-what-they-cost-the-plan)
 
 ### r5-S14 Parallel minimum degree: DISCARDED
+
+**2026-12-22, campaign, both paths.** On a card: cannot exist there: as r5-S6, the ordering is the host's, once a run.
 
 - **What it is.** Multiple elimination with bulk-synchronous rounds, arXiv 2504.17097.
 - **Reasoning.** Slower on one thread and no gain at our sizes; nothing was run here.
@@ -45,6 +51,8 @@ Conventions as in [06a](06a-linear-solver-factor.md).
 
 ### ES-subtree Subtree-parallel refactor: DISCARDED
 
+**2026-12-22, campaign, both paths.** On a card: closed, priced: independent subtrees leave the trunk's chain; a factor alone would have to fit in 152 levels to match a round's whole solve on an H100, and logic_10k has 490. Arithmetic: [shares](../../../research/campaign/paths/shares.txt).
+
 - **What it is.** Independent subtrees of the elimination tree go to different cores; the trunk is pipelined.
 - **Reasoning.** On our thin transients minimum degree's tree is a path: 1,089 levels for 1,094 unknowns, nothing is independent. On the mesh whole fronts stop at 2.2x. A checkpoint of the build was reverted.
 - **What it assumed.** Thin circuits and one mesh. ESpice's own subtree lanes on 38,000-unknown logic scale 1.6 to 2.8x of 8.
@@ -53,6 +61,8 @@ Conventions as in [06a](06a-linear-solver-factor.md).
 - **Evidence.** [r5 solver](../sources/r5/solver/REPORT.md#short-answer), [PLAN](../sources/lead/PLAN.md#not-built-and-why), [ESpice 09](../sources/espice/09-after-the-levers.md#class-1-thick-factors)
 
 ### lin-slot-tape Flat slot tape for thin factors (W5): DISCARDED
+
+**2026-12-22, campaign, both paths.** On a card: closed, measured: as D-K6a: 102 to 149 ns a dependent step on a card against 0.84 to 1.03 on a core.
 
 - **What it is.** Record the scalar replay as a flat list of slots so that a thin column has no per-column overhead.
 - **Reasoning.** It was the plan's answer to 8 to 20 ns a pair. The same prototype showed lanes giving 2.9 to 5.0x, so the tape survives only as SO5's scalar groups.
@@ -84,6 +94,8 @@ Conventions as in [06a](06a-linear-solver-factor.md).
 
 ### lin-relaxed-exact Relaxed supernodes in the exact factor: OPEN
 
+**2026-12-22, campaign, both paths.** On a card: closed, priced: as D-K12r, the same merging: fewer levels, and still 2.8 times over at the fewest counted. Arithmetic: [shares](../../../research/campaign/paths/shares.txt).
+
 - **What it is.** Merge small supernodes, storing a few explicit zeros, so that more pairs fall in full tiles.
 - **Reasoning.** ESpice and K12 refused it because `x - 0*u` can flip a signed zero and carries NaN. It was then built and measured, and is not used; the commit says so and gives no number. FIDELITY judged the sign of zero harmless if logged once. The multifrontal prototype gained 1.16x by going from 2,910 to 1,337 supernodes.
 - **What it assumed.** That a changed sign of zero breaks an oracle. The planner's class `rounding` exists for this.
@@ -93,6 +105,8 @@ Conventions as in [06a](06a-linear-solver-factor.md).
 
 ### ES-dense-small Dense LU for tiny circuits: DISCARDED
 
+**2026-12-22, campaign, both paths.** On a card: closed, priced: a card's factor costs 8.3 ps a pair and lane on an H100 (measured), and at 25 unknowns the dense form has several times the pairs, since 80% of the matrix is zeros. Arithmetic: [shares](../../../research/campaign/paths/shares.txt).
+
 - **What it is.** Skip the index work and factor the whole small matrix densely.
 - **Reasoning.** Circuit matrices of 25 unknowns are still 80% zeros, so the arithmetic grows faster than the overhead shrinks.
 - **What it assumed.** One matrix, AVX2. In a batch both forms run one entry a vector, so the ratio is the pair count and sparse still wins.
@@ -100,6 +114,8 @@ Conventions as in [06a](06a-linear-solver-factor.md).
 - **Evidence.** [ESpice 07](../sources/espice/07-prior-work.md#closed-in-this-codebase). Code: `dense_lu.zig` stays as a pin.
 
 ### lin-codegen Generated straight-line solver per circuit: OPEN: re-judge
+
+**2026-12-22, campaign, both paths.** On a card: closed, counted: by its own line, index loads under 15% of the time: with 28 steps of a value side by side an index is 0.6% of the bytes of a product.
 
 - **What it is.** Emit machine code for one circuit's factor and solve, with every position a constant.
 - **Reasoning.** Published results reach parity with KLU at 77 unknowns and lose at 125, on an unpivoted solver that went unstable. The plan closed it by set-up cost on the thirteen cases.
@@ -121,6 +137,8 @@ Conventions as in [06a](06a-linear-solver-factor.md).
 
 ### ES-N9 Pivoted full factors on every core: DISCARDED
 
+**2026-12-22, campaign, both paths.** On a card: closed: fresh pivoted factors belong to the start of a run, on the host; none is left on twelve of thirteen cases, and a card inverts blocks without pivots.
+
 - **What it is.** Run independent subtrees of a fresh pivoted factor in parallel.
 - **Reasoning.** ESpice postponed it until C8 had cut the number of such factors and then deleted the switch unbuilt. Pruning, resume and better starts have since cut ours to none on twelve of thirteen cases.
 - **What it assumed.** A ladder of tens of full factors.
@@ -128,6 +146,8 @@ Conventions as in [06a](06a-linear-solver-factor.md).
 - **Evidence.** [ESpice 09 N9](../sources/espice/09-after-the-levers.md#n9-the-operating-points-full-factors-on-every-lane), [ESpice 18](../sources/espice/18-lever-verdicts.md#unbuilt-levers)
 
 ### ES-BTF Block triangular form kept through the factor: OPEN: re-judge
+
+**2026-12-22, campaign, both paths.** On a card: won there as a preconditioner: the blocks that are not in the matrix are in what stands for it: 3,000 blocks of at most two unknowns on logic_10k, solved side by side (cg-couple). Kept exact there is one block, as on the CPU.
 
 - **What it is.** Tarjan's strongly connected blocks, factored one by one, off-diagonal blocks only multiplied.
 - **Reasoning.** Supplies and coupling tie the whole circuit together. ASIC_100k: one block holds 99.5% of the unknowns.
@@ -138,6 +158,8 @@ Conventions as in [06a](06a-linear-solver-factor.md).
 
 ### lin-levels-host Level-scheduled refactor over threads: DISCARDED
 
+**2026-12-22, campaign, both paths.** On a card: closed, priced: one launch a level is 490 launches for a factor of logic_10k, 1.6 ms on an H100, against 0.51 ms for the round's whole solve. Arithmetic: [shares](../../../research/campaign/paths/shares.txt).
+
 - **What it is.** Fork and join once per level of the elimination order.
 - **Reasoning.** Superseded there by subtree lanes; Basker measures barriers at 11% of time against 2.3% for flags.
 - **What it assumed.** Barriers of tens of microseconds. At 0.9 us and 11 levels (SO5) one fork a level is thinkable from about 50,000 unknowns.
@@ -146,6 +168,8 @@ Conventions as in [06a](06a-linear-solver-factor.md).
 
 ### lin-glu Right-looking updates with float atomics (GLU): DISCARDED
 
+**2026-12-22, campaign, both paths.** On a card: closed, measured: its sums come in another order each run and Newton did not converge; it was only ever a card's method.
+
 - **What it is.** Push each column's update into later columns from many threads at once.
 - **Reasoning.** Sums arrive in a different order every run, so bytes differ between runs and the stamp was not reproducible enough for Newton.
 - **What it assumed.** A card. No change of cost repairs it.
@@ -153,6 +177,8 @@ Conventions as in [06a](06a-linear-solver-factor.md).
 - **Evidence.** [ESpice 07](../sources/espice/07-prior-work.md#closed-in-this-codebase), [ESpice 10 §4](../sources/espice/10-device-lu-chain.md#4-the-bitwise-rule)
 
 ### lin-reciprocal Reciprocal or Markstein pivots: DISCARDED
+
+**2026-12-22, campaign, both paths.** On a card: closed, measured there: the reciprocal was 12% faster and not bitwise, the bitwise form 5 to 7% slower, both on a card (ESpice). The rounding rule that decided it is gone, and the card's loop multiplies by one reciprocal a block of two already.
 
 - **What it is.** Multiply by one stored reciprocal instead of dividing each entry.
 - **Reasoning.** The first breaks the byte rule, the second costs more than it saves.
@@ -178,6 +204,8 @@ Conventions as in [06a](06a-linear-solver-factor.md).
 
 ### core-K6 ESpice's remaining factor safeguards: OPEN
 
+**2026-12-22, campaign, both paths.** On a card: cannot exist there: the safeguards belong to a pivoted factor, and a card has none; a floating node is found on the host before the loop starts.
+
 - **What it is.** Row-scaled second-chance pivots, fabricated pivots for void unknowns, a cap on fill after re-pivoting, and a probe of the solve after a replay.
 - **Reasoning.** Left out because none is needed for a correct factor. Two of them carry accuracy numbers of their own, which the owner's rule keeps out; the fill cap and the scaled pivot do not.
 - **What it assumed.** Well-posed circuits.
@@ -195,6 +223,8 @@ Conventions as in [06a](06a-linear-solver-factor.md).
 - **Evidence.** [r5 solver §7](../sources/r5/solver/REPORT.md#7-patents-to-know-about-not-legal-advice), [r5 check §2](../sources/r5/check/REPORT.md#2-solver-s1-and-s6), [DECISIONS O-NV](../../DECISIONS.md#the-linear-solver-plan-step-4), [PLAN](../sources/lead/PLAN.md#binding-rules). Code: `sparse_lu/tile.zig`, branch `factor` `lanes.zig`.
 
 ### lin-learned-order Learned orderings and preconditioners: DISCARDED
+
+**2026-12-22, campaign, both paths.** On a card: closed, counted: up to 13.6% less fill on graphs of 100 vertices; entries are not what waits there, levels are, and the card's loop has no order of the whole matrix.
 
 - **What it is.** A neural network proposes the elimination order (ReFill) or a flexible preconditioner (Chen 2024, trained per matrix).
 - **Reasoning.** The published evidence stops at toy sizes, has no comparison with nested dissection visible, and trains per matrix.

@@ -66,6 +66,8 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). The owner's
 
 ### r5t-R4 Forward pipelining, bitwise or discard: DISCARDED
 
+**2026-12-22, campaign, both paths.** On a card: closed, counted: a pipeline of two steps saves 1.64 to 1.93x of the rounds; the window that generalises it saves 12.7x on logic_10k at 32.
+
 **Settled 2026-12-22 (check): `closed: measured`.** Lanes disagreed (solve: closed: argued; gpu: closed: argued). Timed on rented cores: 0.67 to 0.69x across L3 caches, 1.06 to 1.24x on one. The second is undecided on bare metal, but a window of steps is its general form.
 
 - **What it is.** While an iterate verifies a step, compute the next step's first iterate from it; if the step converges the work is bitwise what the serial loop would have done, otherwise throw it away.
@@ -95,6 +97,8 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). The owner's
 
 ### r5t-C3 Parareal: OPEN: re-judge
 
+**2026-12-22, campaign, both paths.** On a card: closed, counted: it is r3-MGRIT with two levels. On transistors the finest level alone takes about the 60 rounds the whole window takes on logic_100 at W = 64, and the coarse pass adds 110 to 390 in a row. A cheaper coarse model does not help: at one step at a time a round there is launches and waits, not evaluation.
+
 - **What it is.** A cheap coarse solver runs through all windows in series, a fine solver refines each window in parallel, and corrections are swept until the ends agree.
 - **Reasoning.** On a 30-stage chain with 16 windows every end is within 1.2 mV after 1 or 2 sweeps. It loses because the coarse solver, the same circuit with large steps, takes 174 to 274 Newton iterations against the fine one's 550: at most 1.29 times on 16 cores.
 - **Assumed; does it still hold?** The bound is a ratio of iterations, so cheaper evaluations and barriers do not touch it. **It convicts one coarse solver, not the method.** A coarse pass that costs a tenth (a square-law model in lanes, or the wave order with stage delays) was not tried, and the convergence measured is good. The published adjoint case, a linear problem, reached 12 times on 24 windows.
@@ -113,6 +117,8 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). The owner's
 - **Evidence.** argued. [r5 timeloop 1. Candidates](../sources/r5/timeloop/REPORT.md#1-candidates).
 
 ### r3-MGRIT Multigrid in time: DISCARDED
+
+**2026-12-22, campaign, both paths.** Beside the counts above, for a card: a cheaper device model does not shorten a coarse round there, because 14 us of the 387 us an iteration takes one step at a time are the evaluation's own chain and the rest are launches and waits (priced). Only fewer coarse steps would. The closing stands. Arithmetic: [shares](../../../research/campaign/paths/shares.txt).
 
 **2026-12-22, campaign (no worse).** First run on transistors (two levels, full approximation, ngspice's grid). It converges: 2 to 4 cycles reach ngspice's error with intervals of 4 steps, more with 8 and 16, and the ring needs the most. But a cycle integrates every step once or twice, and the coarse solve is another 110 to 390 rounds in a row, which these numbers leave out. [report](../../../research/campaign/steps/REPORT.md).
 
@@ -179,6 +185,8 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). The owner's
 - **Evidence.** published. [A11 2. Related](../sources/collection/analyses/11-relaxation-and-event-driven.md#2-related-relaxation-schemes).
 
 ### cA11-MOTIS Timing simulation with one sweep a step: DISCARDED
+
+**2026-12-22, campaign, both paths.** On a card: closed: one sweep a step without a test leaves an error nobody bounds, the same on any machine.
 
 - **What it is.** One Gauss-Seidel sweep over the nodes each step and no convergence test.
 - **Reasoning.** Approximate by design; no error control.

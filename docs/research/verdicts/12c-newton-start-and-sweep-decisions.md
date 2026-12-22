@@ -121,6 +121,8 @@
 
 ### D-ST7b Both patterns in every session: OPEN: re-judge
 
+**2026-12-22, campaign, both paths.** On a card: cannot exist there: the operating point before a transient is the host's.
+
 - **What it is.** The operating point before a transient also solves without capacitors.
 - **Reasoning.** Refused because a second symbolic step costs 10 to 12 ms on the mesh and the operating point before a transient now takes 2 iterations.
 - **What it assumed.** 2 iterations holds with ideal supplies only.
@@ -190,6 +192,8 @@
 - **Evidence.** In code every unknown past the circuit's own nodes is taken for a current: its floor is `abstol`, 1e-12, on a voltage, and gmin stepping skips its row. Best number: floor 1e6 times too strict near 0 V (read from the code, main and `vera`). [DECISIONS L7](../../DECISIONS.md#the-slice), [request 13](../../REQUESTS.md). Code: `src/technique/charge_flux_mna.zig` line 248.
 
 ### ES06-12 Stop a rung that repeats itself: DISCARDED
+
+**2026-12-22, campaign, both paths.** On a card: closed, measured: as ES-rung, a rule of the ladder, rejected on its counts.
 
 - **What it is.** End a homotopy rung when an iterate returns bit for bit.
 - **Reasoning.** Four gmin rungs burned 100 iterations each on one deck. ESpice tried ending a rung on a repeated iterate and a smaller budget and rejected both by measurement; the reason is one line in its ranking table ("rejected"), with the detail in its page 13.

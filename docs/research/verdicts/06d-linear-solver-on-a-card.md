@@ -78,6 +78,8 @@ Conventions as in [06a](06a-linear-solver-factor.md). Source: ESpice's study of 
 
 ### lin-tri-sync Synchronisation-free and per-row triangular solves: DISCARDED
 
+**2026-12-22, campaign, both paths.** On a card: closed, measured: ESpice's persistent kernel works this way, and its solves take 4.5 ms on an A100 for a 10,000-transistor SRAM, six times a round's whole solve in the card's loop (0.71 ms, priced). Arithmetic: [shares](../../../research/campaign/paths/shares.txt).
+
 - **What it is.** One thread a row, busy-waiting on the rows it needs, no level analysis.
 - **Reasoning.** ESpice's persistent kernel already works this way; pushing updates by atomics breaks the byte rule. The chain length is untouched.
 - **What would improve or reopen it.** None beyond X1.
@@ -108,6 +110,8 @@ Conventions as in [06a](06a-linear-solver-factor.md). Source: ESpice's study of 
 
 ### lin-strumpack Batched fronts by size class (STRUMPACK, Rennich): DISCARDED
 
+**2026-12-22, campaign, both paths.** On a card: closed, priced: one launch a level of the tree and class of fronts; at the 31 levels of the best form counted, exact solves through a window's steps cost 5.8 ms a round on an H100, 2.8 times what a layout of 4,000 unknowns may spend. For large layouts, as ES-N1. Arithmetic: [shares](../../../research/campaign/paths/shares.txt).
+
 - **What it is.** Walk the tree level by level; all small fronts of one size in one launch; big fronts to vendor BLAS.
 - **Reasoning.** Extend-add changes the order of sums and every level is a launch; ESpice's kernel does the whole refactor in one. For extracted designs, whose fronts reach 3,521, the balance is different and nobody looked.
 - **What it assumed.** Fronts of 16 to 60 columns.
@@ -116,12 +120,16 @@ Conventions as in [06a](06a-linear-solver-factor.md). Source: ESpice's study of 
 
 ### lin-glu3 Level modes, stream modes, task counters (GLU3.0, SFLU, SSIDS, PanguLU, CKTSO-GPU): DISCARDED
 
+**2026-12-22, campaign, both paths.** On a card: closed, measured: ESpice's kernel, a better schedule than these (0.85 us a step modelled against 132 us a level), takes 7.2 to 7.4 ms a factor of a 10,000-transistor SRAM on an A100, ten times a round's whole solve in the card's loop (0.71 ms, priced). Arithmetic: [shares](../../../research/campaign/paths/shares.txt).
+
 - **What it is.** Ways to schedule columns or blocks of a sparse factor on a card.
 - **Reasoning.** They remove launches and barriers; ESpice's one-launch kernel with done stamps already pays 0.85 us a step against GLU3.0's 132 us a level. PanguLU's sparse 2D blocks and kernel choice were never tried on circuits by us.
 - **What would improve or reopen it.** None for scheduling.
 - **Evidence.** [ESpice 10 §3.1](../sources/espice/10-device-lu-chain.md#31-circuit-matrix-lu-column-level), [ESpice 10 §3.2](../sources/espice/10-device-lu-chain.md#32-supernodal-and-multifrontal-on-gpus), [ESpice 07](../sources/espice/07-prior-work.md#published-numbers)
 
 ### lin-two-gpus One factor over two cards, graph capture, persistent kernels: DISCARDED
+
+**2026-12-22, campaign, both paths.** On a card: one factor over two cards: closed with ES-2C. Its other two parts, a recorded chain of launches and one kernel kept alive, are open again under ES-GR: launches are 29% of the loop's price on an H100, not 0.5%.
 
 - **What it is.** Split the factor across cards; record launches once; keep one kernel alive.
 - **Reasoning.** The chain would cross a bus; launches are not the cost; persistence is already the design.
@@ -137,6 +145,8 @@ Conventions as in [06a](06a-linear-solver-factor.md). Source: ESpice's study of 
 - **Evidence.** [ESpice 10 M5](../sources/espice/10-device-lu-chain.md#m5-resident-newton-loop), [ESpice 09](../sources/espice/09-after-the-levers.md#class-6-an-fp64-class-card), [PLAN](../sources/lead/PLAN.md#step-5-close-the-gaps-to-the-original-architecture-plan). Code: PLAN step 5.
 
 ### ES-warps Full FP64 warps on a consumer card: DISCARDED
+
+**2026-12-22, campaign, both paths.** On the CPU: cannot exist: a processor has no warps to fill. On a card: closed, modelled on a 4060 at 2.9 of 10.3 ms at most; on a full-rate card the arithmetic of a transistor fills under half of the pipe's time (0.16 of 0.44 ns on an H100), so half-empty warps are not what binds.
 
 - **What it is.** Pad each lane's trip count so no FP64 warp runs half empty.
 - **Reasoning.** Irrelevant on a full-rate card and the host still wins on the consumer one.
