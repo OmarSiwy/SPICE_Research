@@ -12,7 +12,7 @@
 //! point a transient publishes named (docs/DECISIONS.md SC7).
 //! The first run of the process is cold (`run_ns` lists every run in order).
 //!
-//! The description is `description.zig`'s, which states its lines.
+//! The description's text is `src/description.zig`'s.
 //!
 //! Contents:
 //! - `pub fn main(init: std.process.Init) !void`
@@ -21,12 +21,11 @@ const std = @import("std");
 const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const core = @import("core");
-const device = @import("device");
+const description = @import("description");
 const exec = @import("exec");
 const probe = @import("probe");
 const run = @import("run");
 const bottleneck = @import("bottleneck");
-const description = @import("description.zig");
 const Circuit = core.circuit.Circuit;
 
 /// The most runs one process may time.
@@ -62,13 +61,12 @@ pub fn main(init: std.process.Init) !void {
     var circuit = try description.build(gpa, parsed);
     defer circuit.deinit();
     timed.build_ns = elapsed(built, .now(io, .awake));
-    const analysis = parsed.analysis;
 
     var pool: exec.Pool = try .init(gpa, io, workers);
     defer pool.deinit(gpa);
-    var session = try sessionOf(arena, &circuit, analysis, parsed.nodesets);
+    var session = try description.sessionOf(arena, &circuit, parsed, &bottleneck.machine);
     for (arguments[5..]) |argument| {
-        if (!pin(&session.overrides, argument) and !try option(&session.accuracy, argument) and !try publish(arena, &session, argument)) return error.Usage;
+        if (!description.pin(&session.overrides, argument) and !try description.option(&session.accuracy, argument) and !try description.setting(arena, &session, argument)) return error.Usage;
     }
 
     var last: ?run.Report = null;
@@ -102,53 +100,6 @@ pub fn main(init: std.process.Init) !void {
 
 // ---- private ----
 
-/// Pins the plan field `argument` names (`<field>=<value>`, any enum or
-/// count of `plan.Overrides`, as `zig build bench` pins one); false when it names none.
-fn pin(overrides: anytype, argument: []const u8) bool {
-    const Overrides = @TypeOf(overrides.*);
-    inline for (@typeInfo(Overrides).@"struct".field_names) |name| {
-        const Value = @typeInfo(@FieldType(Overrides, name)).optional.child;
-        if (Value == u32 and std.mem.startsWith(u8, argument, name ++ "=")) {
-            @field(overrides, name) = std.fmt.parseInt(u32, argument[name.len + 1 ..], 10) catch return false;
-            return true;
-        }
-        if (@typeInfo(Value) == .@"enum" and std.mem.startsWith(u8, argument, name ++ "=")) {
-            @field(overrides, name) = std.meta.stringToEnum(Value, argument[name.len + 1 ..]) orelse return false;
-            return true;
-        }
-    }
-    return false;
-}
-
-/// Sets the option of `core.Accuracy` that `argument` names
-/// (`accuracy.<option>=<number>`); false when it names none.
-fn option(accuracy: *core.Accuracy, argument: []const u8) !bool {
-    const value = valueOf(argument, "accuracy.") orelse return false;
-    inline for (@typeInfo(core.Accuracy).@"struct".field_names) |name| {
-        if (std.mem.startsWith(u8, value, name ++ "=")) {
-            const text = value[name.len + 1 ..];
-            @field(accuracy, name) = switch (@typeInfo(@FieldType(core.Accuracy, name))) {
-                .float => try std.fmt.parseFloat(f64, text),
-                .int => try std.fmt.parseInt(@FieldType(core.Accuracy, name), text, 10),
-                else => return false,
-            };
-            return true;
-        }
-    }
-    return false;
-}
-
-/// Asks the session's transient for the point `argument` names
-/// (`published=<point>`); false when it names none or there is no transient.
-fn publish(arena: Allocator, session: *run.Session, argument: []const u8) !bool {
-    const name = valueOf(argument, "published=") orelse return false;
-    const Row = @typeInfo(@TypeOf(session.parameters.tran)).pointer.child;
-    const rows = try arena.dupe(Row, session.parameters.tran);
-    for (rows) |*row| row.published = std.meta.stringToEnum(@typeInfo(@TypeOf(row.published)).optional.child, name) orelse return false;
-    session.parameters.tran = rows;
-    return rows.len > 0;
-}
-
 fn valueOf(argument: []const u8, key: []const u8) ?[]const u8 {
     return if (std.mem.startsWith(u8, argument, key)) argument[key.len..] else null;
 }
@@ -157,32 +108,6 @@ fn elapsed(from: std.Io.Timestamp, to: std.Io.Timestamp) u64 {
     const nanoseconds = from.durationTo(to).nanoseconds;
     assert(nanoseconds >= 0);
     return @intCast(nanoseconds);
-}
-
-/// The session of one query of `analysis` on `circuit`, as the bench asks one:
-/// row 0 of the `op` table is the circuit as built with its nodesets, the start of a transient
-/// and the linearisation of an AC sweep, as ngspice's own `tran` and `ac` do.
-fn sessionOf(arena: Allocator, circuit: *const Circuit, analysis: description.Analysis, nodesets: []const description.Nodeset) !run.Session {
-    var parameters: run.Parameters = undefined;
-    inline for (@typeInfo(run.Parameters).@"struct".field_names) |field| @field(parameters, field) = &.{};
-    parameters.op = try arena.dupe(@typeInfo(@TypeOf(parameters.op)).pointer.child, &.{.{ .nodesets = nodesets }});
-    const tag: u16 = switch (analysis) {
-        .op => run.tagOf("op"),
-        .tran => |row| tag: {
-            parameters.tran = try arena.dupe(@typeInfo(@TypeOf(parameters.tran)).pointer.child, &.{.{ .end = row.end, .print_step = row.print_step, .step_max = row.step_max }});
-            break :tag run.tagOf("tran");
-        },
-        .dc => |row| tag: {
-            parameters.dc = try arena.dupe(@typeInfo(@TypeOf(parameters.dc)).pointer.child, &.{.{ .swept = .{ .source = .from(row.source) }, .start = row.start, .stop = row.stop, .step = row.step }});
-            break :tag run.tagOf("dc");
-        },
-        .ac => |row| tag: {
-            parameters.ac = try arena.dupe(@typeInfo(@TypeOf(parameters.ac)).pointer.child, &.{.{ .source = .from(row.source), .sweep = .{ .scale = .decade, .points = row.per_decade, .start = row.start, .stop = row.stop } }});
-            break :tag run.tagOf("ac");
-        },
-    };
-    const queries = try arena.dupe(core.Query, &.{.{ .analysis = tag, .params = 0 }});
-    return .{ .circuit = circuit, .queries = queries, .parameters = parameters, .machine = &bottleneck.machine };
 }
 
 /// Every region's calls, items and nanoseconds over every row of the ledger,

@@ -3572,21 +3572,24 @@ A rate needs its predecessor's, a chain through the window; a difference is
 local, so the lanes' bounds are taken in parallel. The verdict on the front
 reads rates as `cktterr.c` does. The counts move by under 5%.
 
-**TW5. Three rules for a lane far from its answer, all off at the front.**
-Found by counting against `win.cpp`; without them W = 16 took 1.2 to 2.6
-times its rounds.
-(1) A new lane limits its devices against the last published point. Against
-the iterate of the lane before, which may be volts off, it stays limited
-for up to 30 rounds.
-(2) A limited device's charges are carried back along its capacitances to
+**TW5. Two rules for a lane far from its answer, both off at the front.**
+Found by counting against `win.cpp`.
+(1) A limited device's charges are carried back along its capacitances to
 the iterate (`assembly.carryCharges`), as its currents already are: later
-steps read them.
-(3) The start of a guess, never an iterate, is held to the range of the
+steps read them. With rule (2) and the seed below it is worth little: 44 to
+42 rounds on `sram_100` at W = 16, 59 to 62 on `sampler_100`, nothing on the
+ring and random logic.
+(2) The start of a guess, never an iterate, is held to the range of the
 sources with a twelfth on each side, widened to the last published value.
 The report's "no clip near the rails" is about iterates: a node between two
 stacked transistors truly passes them. `win.cpp` clips starts, which the
-report leaves out: without it `ring_100` needs 61 rounds at W = 16, not 41.
-The front has none of the three, so at W = 1 the window is the loop.
+report leaves out. Without it W = 16 takes 87 rounds on `ring_100`, not 43,
+and 187 on `sampler_100`, not 62.
+A new lane limits its devices against the step before it, iterate or not, as
+`win.cpp` does. The first version took the last published point, which had
+cured wild iterates before rule (2) did; with it, that seed only costs
+rounds, 24% at W = 8 and 39% at W = 16 on `ring_100`: a step past a source's
+corner is limited against a point before the corner.
 
 **TW6. A window evaluates every step from the start's committed device state.**
 A lane cannot wait for a commit. A digital primitive's outputs are its
@@ -3661,3 +3664,58 @@ point used. One routine moves the point in the loop and in the window
 (`T.moveTo` and `pass.settle`, the same bits at one lane), so a window that a
 device with committed state sends back to the loop publishes the same point.
 The step machine publishes its own stages' point alone.
+
+## How long a run will take (the owner's request, 22 December)
+
+**FC1. A transient's least steps come from the step rule itself.**
+`leastSteps` walks ngspice's rule with nothing cutting a step: the first
+step, the doubling, the landings, the restarts. It gives ngspice's own 231
+on `tran_chain` and 213 on `ring_100`. Alternative: the end over the longest
+step, which misses the ramps (200 on `tran_chain`).
+
+**FC2. The high end is what runs did, and it is not a bound.**
+A step may shrink 1e11 times, so no count is safe. Without a log the
+assumption is 3 times the least and 4 iterations a step; from ten logged
+runs on it is their extreme and a fifth more.
+
+**FC3. Every price is a timed stage of a whole run.**
+Counts times kernel prices came out 6 times too low on `logic_10k` for
+another builder: memory traffic was in no kernel's price. So the calibration
+runs a reference chain and reads each stage from the ledger; the
+evaluation, whose price depends on the model, is the machine file's bare pass
+times what a run made of it. It needs a core built with its probe.
+
+**FC4. A band a basis.** Measured prices may be off 1.3 times either way,
+the planner's own margin; stretched rows 2, borrowed 3, assumed 4. The last
+three are argued, not measured. Alternative: a spread per row; the runs'
+spreads are recorded and are smaller than what separates circuits.
+
+**FC5. The log corrects the price too.** From three runs of a kind here,
+the time taken over the time priced (the pace) replaces the bands. A run of
+the same circuit repeats its counts, so its own record beats all others.
+
+**FC6. A card nobody measured is never picked.** Every row its evaluation
+is priced by must have been measured on a card, on this machine.
+
+**FC7. `run.preview` is `run.run` stopped before the analysis**, not a second
+path: a plan foretold by other code would drift from the plan that runs.
+It costs a run's set-up, which is how that is timed.
+
+**FC8. A calibration names its hardware**: the processor's name, the cores,
+the card by its driver's description. On any other it is borrowed, and said
+to be. Alternative: a file per machine name; two machines share a name often.
+
+**FC9. The time told is `run.run`'s.** Reading the circuit is the front
+end's own. The pick is the least middle time among the ways that run; the
+planner's own thread count is shown in the JSON as advice (request 47).
+
+**FC10. A window's time is a model, and says so.** Its rounds are the counts
+measured on 12 circuits (docs/BENCH.md section 29), its prices the loop's one-thread
+stages, a worker for each step it owns; no window was timed on real cores.
+So its basis is `modelled`, its band is 3, no pace is applied to it, and it is never
+picked unless the caller pins it.
+
+**FC11. A sum with a part missing is no estimate.** Where a stage has no
+price the answer says "At least", the low end alone, and names the stage first.
+Alternative: the sum with a note under it, as first built: it read "About
+463 us" for a transient whose evaluation nobody had priced.

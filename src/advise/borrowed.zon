@@ -1,0 +1,1 @@
+.{ .hardware = .{ .cpu = "none", .cores = 1 }, .machine = .{ .host = .{ .name = "none" } }, .stages = .{} }

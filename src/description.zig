@@ -1,9 +1,11 @@
-//! The circuit description `compare.py` writes for the core, the one it
-//! writes the ngspice deck from: its text in; the circuit through the core's
-//! public builder, the analysis and the watched nodes out. Read by the
-//! driver and by `planes.zig`.
+//! A plain dump of one circuit of the core and one analysis of it, for tests
+//! and tools: text in; the public builder's circuit and the session that
+//! asks for the analysis out. It is not a netlist: one element a line, SI
+//! units, no dialect, no expression, no include, and it is never grown into
+//! one. A front end that reads a netlist builds its circuits through
+//! `core.circuit.Builder` itself (docs/EXTENDING.md, "A front end").
 //!
-//! The description, one element per line, whitespace-separated, SI units:
+//! One element per line, whitespace-separated:
 //!   node <name>                                     (every node, in order, before any element)
 //!   card <name> <model> <count> geometry <k=v>... parameters <k=v>...
 //!   vdc <plus> <minus> <volts>
@@ -11,23 +13,27 @@
 //!   r <a> <b> <ohms>          c <a> <b> <farads>          l <a> <b> <henries>
 //!   m <card> <d> <g> <s> <b> [<parallel devices>]
 //!   nodeset <node> <volts>                          (held in the operating point's first solve)
-//!   op | tran <print_step> <end> [<largest step>] | dc <source row> <start> <stop> <step>
+//!   op | tran <print_step> <end> [<longest step>] | dc <source row> <start> <stop> <step>
 //!   ac <source row> <per decade> <start> <stop>
 //!   watch <node>...                                 (the nodes whose waveform is written)
 //!
 //! Contents:
 //! - `pub const watched_max`: the most nodes a description may watch.
 //! - `pub const Analysis = union(enum)`: the analysis asked for.
-//! - `pub const Nodeset`: a node the operating point's first solve holds.
-//! - `pub const Parsed = struct`: a description as plain data.
-//! - `pub fn parse(arena: Allocator, text: []const u8) !Parsed`
-//! - `pub fn build(gpa: Allocator, parsed: Parsed) !Circuit`
+//! - `pub const Description = struct`: a description parsed.
+//! - `pub fn parse(arena: Allocator, text: []const u8) !Description`
+//! - `pub fn build(gpa: Allocator, parsed: Description) !Circuit`
+//! - `pub fn sessionOf(arena: Allocator, circuit: *const Circuit, parsed: Description, machine: *const plan.machine.Machine) Allocator.Error!run.Session`
+//! - `pub fn setting(arena: Allocator, session: *run.Session, argument: []const u8) Allocator.Error!bool`
+//! - `pub fn pin(overrides: *plan.Overrides, argument: []const u8) bool`
+//! - `pub fn option(accuracy: *core.Accuracy, argument: []const u8) !bool`
 
 const std = @import("std");
 const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const core = @import("core");
 const device = @import("device");
+const plan = @import("plan");
 const run = @import("run");
 const Circuit = core.circuit.Circuit;
 const NodeId = core.circuit.NodeId;
@@ -39,24 +45,24 @@ pub const watched_max = 64;
 /// The analysis a description asks for, with its row of parameters.
 pub const Analysis = union(enum) {
     op,
-    /// `step_max` 0: ngspice's own bound.
-    tran: struct { print_step: f64, end: f64, step_max: f64 },
+    /// `step_max` 0 leaves ngspice's own bound.
+    tran: struct { print_step: f64, end: f64, step_max: f64 = 0 },
     dc: struct { source: u32, start: f64, stop: f64, step: f64 },
     ac: struct { source: u32, per_decade: u32, start: f64, stop: f64 },
 };
 
-/// A node the operating point's first solve holds near a value.
-pub const Nodeset = @typeInfo(@FieldType(@typeInfo(@FieldType(run.Parameters, "op")).pointer.child, "nodesets")).pointer.child;
-
-/// A description parsed: its nodes, cards and elements, the analysis and the watched nodes.
-pub const Parsed = struct {
-    census: Census,
+/// A description parsed: its nodes, cards and elements, the analysis and the
+/// watched nodes. Its slices live in the arena `parse` was given and in its text.
+pub const Description = struct {
     names: []const []const u8,
     cards: []const CardLine,
     elements: []const Element,
     nodesets: []const Nodeset,
     analysis: Analysis,
+    /// The nodes whose waveform a tool prints; empty for every one.
     watched: []const []const u8,
+    /// What the circuit's builder must hold.
+    census: Census,
 };
 
 /// What the first pass over a description counts, to size the builder once.
@@ -82,6 +88,12 @@ const Element = union(enum) {
     transistor: struct { card: u16, terminals: [4]u32, parallel: f64 },
 };
 
+/// A node the operating point's first solve holds near a value.
+const Nodeset = @typeInfo(@FieldType(@typeInfo(@FieldType(run.Parameters, "op")).pointer.child, "nodesets")).pointer.child;
+
+/// The node index that stands for ground.
+const ground_index = std.math.maxInt(u32);
+
 /// A production card as parsed: its model, its instance count, its geometry and its parameters.
 const CardLine = struct {
     kind: device.Kind,
@@ -90,11 +102,10 @@ const CardLine = struct {
     parameters: []const device.Parameter,
 };
 
-/// The node index that stands for ground.
-const ground_index = std.math.maxInt(u32);
-
-/// The second pass: every line into plain data, node names resolved to indices.
-pub fn parse(arena: Allocator, text: []const u8) !Parsed {
+/// Reads the text of a description. Everything it returns lives in `arena`
+/// and in `text`, which must outlive it. Errors: `BadLine` and the names of
+/// what a line gets wrong, `OutOfMemory`.
+pub fn parse(arena: Allocator, text: []const u8) !Description {
     const census = try count(text);
     var names: std.ArrayList([]const u8) = try .initCapacity(arena, census.nodes);
     var cards: std.ArrayList(CardLine) = try .initCapacity(arena, census.cards);
@@ -153,11 +164,12 @@ pub fn parse(arena: Allocator, text: []const u8) !Parsed {
     }
     if (watched.items.len > watched_max) return error.TooManyWatched;
     assert(names.items.len == census.nodes);
-    return .{ .census = census, .names = names.items, .cards = cards.items, .elements = elements.items, .nodesets = nodesets.items, .analysis = analysis, .watched = watched.items };
+    return .{ .names = names.items, .cards = cards.items, .elements = elements.items, .nodesets = nodesets.items, .analysis = analysis, .watched = watched.items, .census = census };
 }
 
-/// The circuit of `parsed`, through the core's builder: what a caller of the core does.
-pub fn build(gpa: Allocator, parsed: Parsed) !Circuit {
+/// The circuit of `parsed`, through the core's public builder. Caller owns
+/// it and must `deinit` it. Errors: `OutOfMemory`, and a card VerA's set-up refuses.
+pub fn build(gpa: Allocator, parsed: Description) !Circuit {
     const census = parsed.census;
     var builder: core.circuit.Builder = try .init(gpa, .{
         .nodes = census.nodes,
@@ -193,6 +205,85 @@ pub fn build(gpa: Allocator, parsed: Parsed) !Circuit {
         },
     };
     return builder.finish();
+}
+
+/// The session of one query of `analysis` on `circuit`, as the bench asks one:
+/// row 0 of the `op` table is the circuit as built with its nodesets, the start of a transient
+/// and the linearisation of an AC sweep, as ngspice's own `tran` and `ac` do.
+/// Its tables live in `arena`; it borrows `circuit` and `machine`.
+pub fn sessionOf(arena: Allocator, circuit: *const Circuit, parsed: Description, machine: *const plan.machine.Machine) Allocator.Error!run.Session {
+    var parameters: run.Parameters = undefined;
+    inline for (@typeInfo(run.Parameters).@"struct".field_names) |field| @field(parameters, field) = &.{};
+    parameters.op = try arena.dupe(@typeInfo(@TypeOf(parameters.op)).pointer.child, &.{.{ .nodesets = parsed.nodesets }});
+    const tag: u16 = switch (parsed.analysis) {
+        .op => run.tagOf("op"),
+        .tran => |row| tag: {
+            parameters.tran = try arena.dupe(@typeInfo(@TypeOf(parameters.tran)).pointer.child, &.{.{ .end = row.end, .print_step = row.print_step, .step_max = row.step_max }});
+            break :tag run.tagOf("tran");
+        },
+        .dc => |row| tag: {
+            parameters.dc = try arena.dupe(@typeInfo(@TypeOf(parameters.dc)).pointer.child, &.{.{ .swept = .{ .source = .from(row.source) }, .start = row.start, .stop = row.stop, .step = row.step }});
+            break :tag run.tagOf("dc");
+        },
+        .ac => |row| tag: {
+            parameters.ac = try arena.dupe(@typeInfo(@TypeOf(parameters.ac)).pointer.child, &.{.{ .source = .from(row.source), .sweep = .{ .scale = .decade, .points = row.per_decade, .start = row.start, .stop = row.stop } }});
+            break :tag run.tagOf("ac");
+        },
+    };
+    const queries = try arena.dupe(core.Query, &.{.{ .analysis = tag, .params = 0 }});
+    return .{ .circuit = circuit, .queries = queries, .parameters = parameters, .machine = machine };
+}
+
+/// Sets what the transient's row publishes, `published=updated` or
+/// `published=linearised`: a setting of the result, which no planner chooses
+/// (`tran.Params.published`). False when `argument` is something else, or the
+/// session asks no transient. The new row lives in `arena`.
+pub fn setting(arena: Allocator, session: *run.Session, argument: []const u8) Allocator.Error!bool {
+    const key = "published=";
+    if (!std.mem.startsWith(u8, argument, key) or session.parameters.tran.len == 0) return false;
+    const rows = try arena.dupe(@typeInfo(@TypeOf(session.parameters.tran)).pointer.child, session.parameters.tran);
+    const Point = @typeInfo(@TypeOf(rows[0].published)).optional.child;
+    const point = std.meta.stringToEnum(Point, argument[key.len..]) orelse return false;
+    for (rows) |*row| row.published = point;
+    session.parameters.tran = rows;
+    return true;
+}
+
+/// Pins the plan field `argument` names (`<field>=<value>`, any field of
+/// `plan.Overrides`); false when it names none.
+pub fn pin(overrides: *plan.Overrides, argument: []const u8) bool {
+    const Overrides = plan.Overrides;
+    inline for (@typeInfo(Overrides).@"struct".field_names) |name| {
+        const Value = @typeInfo(@FieldType(Overrides, name)).optional.child;
+        if (std.mem.startsWith(u8, argument, name ++ "=")) {
+            const text = argument[name.len + 1 ..];
+            @field(overrides, name) = if (@typeInfo(Value) == .@"enum")
+                std.meta.stringToEnum(Value, text) orelse return false
+            else
+                std.fmt.parseInt(Value, text, 10) catch return false;
+            return true;
+        }
+    }
+    return false;
+}
+
+/// Sets the option of `core.Accuracy` that `argument` names
+/// (`accuracy.<option>=<number>`); false when it names none.
+pub fn option(accuracy: *core.Accuracy, argument: []const u8) !bool {
+    if (!std.mem.startsWith(u8, argument, "accuracy.")) return false;
+    const value = argument["accuracy.".len..];
+    inline for (@typeInfo(core.Accuracy).@"struct".field_names) |name| {
+        if (std.mem.startsWith(u8, value, name ++ "=")) {
+            const text = value[name.len + 1 ..];
+            @field(accuracy, name) = switch (@typeInfo(@FieldType(core.Accuracy, name))) {
+                .float => try std.fmt.parseFloat(f64, text),
+                .int => try std.fmt.parseInt(@FieldType(core.Accuracy, name), text, 10),
+                else => return false,
+            };
+            return true;
+        }
+    }
+    return false;
 }
 
 // ---- private ----
@@ -264,4 +355,63 @@ fn number(field: ?[]const u8) !f64 {
 
 fn eql(a: []const u8, b: []const u8) bool {
     return std.mem.eql(u8, a, b);
+}
+
+// ---- tests ----
+
+const testing = std.testing;
+
+test "a dump builds the circuit it describes and the session that asks its analysis" {
+    // Oracle: a divider and its transient written by hand, counted by hand: two nodes and one
+    // source are three unknowns; the run ends at 2 ns.
+    const gpa = testing.allocator;
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const text = "node in\nnode out\nvpulse in 0 0 1 1e-10 1e-11 1e-11 1e-9 2e-9\nr in out 1e3\nc out 0 1e-15\ntran 1e-11 2e-9\nwatch out\n";
+    const parsed = try parse(arena.allocator(), text);
+    var circuit = try build(gpa, parsed);
+    defer circuit.deinit();
+    try testing.expectEqual(@as(u32, 3), circuit.unknown_count);
+    try testing.expectEqual(@as(f64, 1e-3), circuit.resistors.siemens[0]);
+    try testing.expectEqualStrings("out", parsed.watched[0]);
+    const machine: plan.machine.Machine = .{ .host = .{ .name = "none" } };
+    var session = try sessionOf(arena.allocator(), &circuit, parsed, &machine);
+    try testing.expectEqual(run.tagOf("tran"), session.queries[0].analysis);
+    try testing.expectEqual(@as(f64, 2e-9), session.parameters.tran[0].end);
+    // A row's own setting is set by name; an unknown point is refused.
+    try testing.expect(try setting(arena.allocator(), &session, "published=updated"));
+    try testing.expectEqual(.updated, session.parameters.tran[0].published.?);
+    try testing.expect(!try setting(arena.allocator(), &session, "published=neither"));
+    // What it does not know is an error, never skipped.
+    try testing.expectError(error.BadLine, parse(arena.allocator(), "node a\n.include models\n"));
+    try testing.expectError(error.UnknownNode, parse(arena.allocator(), "node a\nr a b 1\n"));
+}
+
+test "a coil adds its current as an unknown, and a transient's third number caps its step" {
+    // Oracle: counted by hand: two nodes, the source's current and the coil's.
+    const gpa = testing.allocator;
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const parsed = try parse(arena.allocator(), "node in\nnode out\nvdc in 0 1\nl in out 1e-9\nc out 0 1e-15\ntran 1e-11 2e-9 5e-13\n");
+    var circuit = try build(gpa, parsed);
+    defer circuit.deinit();
+    try testing.expectEqual(@as(u32, 4), circuit.unknown_count);
+    const machine: plan.machine.Machine = .{ .host = .{ .name = "none" } };
+    const session = try sessionOf(arena.allocator(), &circuit, parsed, &machine);
+    try testing.expectEqual(@as(f64, 5e-13), session.parameters.tran[0].step_max);
+}
+
+test "pin and option set the field they name and refuse what they do not know" {
+    // Oracle: the fields read back.
+    var overrides: plan.Overrides = .{};
+    try testing.expect(pin(&overrides, "threads=4"));
+    try testing.expect(pin(&overrides, "initialiser=continuation"));
+    try testing.expectEqual(@as(?u32, 4), overrides.threads);
+    try testing.expectEqual(@as(?plan.Initialiser, .continuation), overrides.initialiser);
+    try testing.expect(!pin(&overrides, "threads=many"));
+    try testing.expect(!pin(&overrides, "color=red"));
+    var accuracy: core.Accuracy = .{};
+    try testing.expect(try option(&accuracy, "accuracy.reltol=1e-4"));
+    try testing.expectEqual(@as(f64, 1e-4), accuracy.reltol);
+    try testing.expect(!try option(&accuracy, "accuracy.nothing=1"));
 }
