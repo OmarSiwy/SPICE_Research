@@ -35,3 +35,6 @@ D-ST4, before its first run (`torn=<volts>`: the start puts a rail that no ideal
 at that guess or zero; `giveup=10`: from zero after ten iterations, as the core; `giveup=3`: after a third move that is over half of
 the second; `giveup=0`: never). Circuits: `regulated-2`, 10, 20 and `follower-2`, 10, 36 (a source follower feeds the rail), guesses
 0, 0.6, 1.2 and 1.8 V, with the clamp and without. Killed if `giveup=3` takes more iterations in total than the start from zero.
+
+D-ST4's repair, before its run: the rail starts at what its own regulator or follower gives with no load (`follower-0`,
+`regulated-0`, solved first; its iterations are added). Killed if the sum is not under the start from zero on the followers.
