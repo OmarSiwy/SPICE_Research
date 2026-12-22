@@ -125,10 +125,11 @@
 - **What would improve or reopen it.** Being merged. Kill over 10 us on `tran_post_200` or any wrong answer on 100 numberings.
 - **Evidence.** Prototype wrong on 5 of 9 numberings from L-only levels; now 100 numberings each suite. Best number: 6.04 us against KLU's 30.1 (prototype); 13 levels in place of 1,089 steps. [DECISIONS SO5](../../DECISIONS.md#the-linear-solver-plan-step-4). Code: branch `factor`; PLAN 4.
 
-### D-SO6 Lanes for each lane of a batch in turn: OPEN: re-judge
+### D-SO6 Lanes for each lane of a batch in turn: DISCARDED, superseded by one shared tape
 
 - **What it is.** Run the thin lane factor inside multi-lane batches too.
 - **Reasoning.** The lane factor is refused when a batch holds several circuits, because the ordinary replay already fills its vectors with lanes. That is true at 8 lanes and more. At 2 to 7 lanes the vectors are partly empty.
+- **2026-12-22.** Settled by DECISIONS SO7: a batch runs the lone circuit's row tape with one circuit a lane, so "alone equals in a sweep" holds without taking lanes in turn. Price: at 8 lanes the factor alone is 1.3 to 1.4x dearer on `tran_post_200`; at 64 lanes factor and solve are 0.81 to 0.90x.
 - **What would improve or reopen it.** Time 2, 4 and 6 lanes both ways on 54 and 1,094 unknowns. Taking lanes in turn would also restore "alone equals in a sweep" (D-SO6m).
 - **Evidence.** Would keep "alone equals in a sweep" but give up the batch's replay. Best number: no number. [DECISIONS SO6](../../DECISIONS.md#the-linear-solver-plan-step-4). Code: branch `factor`.
 
