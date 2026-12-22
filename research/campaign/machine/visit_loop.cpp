@@ -4,13 +4,17 @@
 //   visit_loop <deck.txt> <steps: 8 or 16> <rounds>
 // VISIT: ns a block and step to assemble and solve from kept models. Today's: a record of 384 bytes a transistor and step
 //        (branch c-iterations, ci-relax-timed at 79caaf3: its `iterate`, 64 blocks in flight). Against it: one block at a
-//        time; one step at a time; tiles (a transistor's field at 8 steps is one line); the block's own equation, kept.
+//        time; one step at a time; packed (192 bytes: a line for the gate's row, one for the drain's, one for the bulk's, so
+//        a driven gate costs one line and a transistor of its own two or three); tiles (a transistor's field at 8 steps is
+//        one line). Every visit reads each transistor's own cells: the owner's rule O-BA bars a sum kept over replayed ones.
 // MODEL: ns a transistor and step to make a model anew: today's way (gather points, copy the old record, evaluate_to,
-//        learn the curvature) against eight steps of one transistor as one vector, straight from the waveforms into the tile.
+//        learn the curvature) against the same eight transistors turned into packed lines, and against eight steps of one
+//        transistor as one vector, straight from the waveforms into the tile.
 // All ways solve the same equations: the largest difference of the voltages and of the models is printed.
 #include "../../testbed/engine/device.hpp"
 #include "common.hpp"
 #include <cmath>
+#include <cstddef>
 #include <functional>
 #include <numeric>
 
@@ -27,6 +31,16 @@ const int outs = 19, T = 8;
 const int g_at[3][3] = {{2, 3, 4}, {-1, -1, -1}, {5, -1, 6}}, f_at[3] = {0, -1, 1};
 const int terminal[3] = {0, 1, 3};                          // of d g b, in d g s b
 struct alignas(64) Record { double at[4], v[40]; };         // f, g, q, c in full
+// Points d g b against the source and the gate's charge row; the drain's rows; the bulk's.
+struct alignas(64) Packed { double u[3], qg, cg[3], _0, fd, gd[3], qd, cd[3], fb, gb[2], qb, cb[3], _1; };
+static_assert(sizeof(Packed) == 192 && offsetof(Packed, fd) == 64 && offsetof(Packed, fb) == 128);
+inline void transpose(Eight* r) {                           // eight lines of eight
+    typedef long long Pick __attribute__((vector_size(64)));
+    Eight a[8], b[8];
+    for (int k = 0; k < 8; k += 2) { a[k] = __builtin_shuffle(r[k], r[k + 1], Pick{0, 8, 2, 10, 4, 12, 6, 14}); a[k + 1] = __builtin_shuffle(r[k], r[k + 1], Pick{1, 9, 3, 11, 5, 13, 7, 15}); }
+    for (int k = 0; k < 8; k += 4) for (int j = 0; j < 2; j++) { b[k + j] = __builtin_shuffle(a[k + j], a[k + j + 2], Pick{0, 1, 8, 9, 4, 5, 12, 13}); b[k + j + 2] = __builtin_shuffle(a[k + j], a[k + j + 2], Pick{2, 3, 10, 11, 6, 7, 14, 15}); }
+    for (int j = 0; j < 4; j++) { r[j] = __builtin_shuffle(b[j], b[j + 4], Pick{0, 1, 2, 3, 8, 9, 10, 11}); r[j + 4] = __builtin_shuffle(b[j], b[j + 4], Pick{4, 5, 6, 7, 12, 13, 14, 15}); }
+}
 struct Curve { double current[3][4] = {}, charge[3][4] = {}, travelled[3] = {1e9, 1e9, 1e9}, weight[3] = {}; };
 
 struct Part { int device, node[4]; int8_t local[4]; };
@@ -41,13 +55,12 @@ struct Net {
     Ints level_start, node_start{0}, nodes, part_start{0}, order, place;
     std::vector<Part> parts;
     double *by_step, *by_node, *charge0;                    // [step][node], [node][step]; a node's charge before the window
-    Record* record; uint8_t* ref;
+    Record* record; Packed* packed; uint8_t* ref;
     double *tile, *point;                                   // [device][outs][S]; [device][3][S]
-    // The block's own equation: per block `width` lines a group of eight steps: a[n] qa[n] G[nn] C[nn], then the couplings.
+    // A block's equation, summed at every visit: a[n] qa[n] G[nn] C[nn], then the couplings.
     Ints op_start{0}, couple_start{0}, row_start{0};
     std::vector<Op> ops;
     std::vector<Couple> couples;
-    double* rows;
 
     explicit Net(const char* deck, int steps) : c(Circuit::read(deck)), N(c.nodes), D(c.devices.size()), S(steps), G(steps / T) {
         Ints parent(N);
@@ -124,14 +137,12 @@ struct Net {
         for (Op& o : ops) o.device = place[o.device];
 
         by_step = make<double>((size_t)N * S); by_node = make<double>((size_t)N * S); charge0 = make<double>(N);
-        record = make<Record>((size_t)D * S); ref = make<uint8_t>((size_t)D * 16);
+        record = make<Record>((size_t)D * S); packed = make<Packed>((size_t)D * S); ref = make<uint8_t>((size_t)D * 16);
         tile = make<double>((size_t)D * outs * S); point = make<double>((size_t)D * 3 * S);
-        rows = make<double>((size_t)row_start[B] * S);
         for (int i = 0; i < D; i++) for (int s = 0; s < S; s++) ref[i * 16 + s] = s;
         reset();
         evaluate_across(false);
         spread();
-        for (int b = 0; b < B; b++) build(b);
     }
     // Digital waveforms: levels with an edge of 8 steps somewhere, and what sources give.
     void reset() {
@@ -155,6 +166,9 @@ struct Net {
             const Device& d = c.devices[order[i]];
             const double* t = tile + (size_t)i * outs * S + s;
             for (int k = 0; k < 4; k++) m.at[k] = by_node[(size_t)d.node[k] * S + s];
+            Packed& z = packed[(size_t)i * S + s];
+            for (int y = 0; y < 3; y++) { z.u[y] = m.at[terminal[y]] - m.at[2]; z.gd[y] = t[g_at[0][y] * S]; z.cd[y] = t[(10 + y) * S]; z.cg[y] = t[(13 + y) * S]; z.cb[y] = t[(16 + y) * S]; }
+            z.fd = t[0]; z.fb = t[S]; z.gb[0] = t[5 * S]; z.gb[1] = t[6 * S]; z.qd = t[7 * S]; z.qg = t[8 * S]; z.qb = t[9 * S];
             std::memset(m.v, 0, sizeof m.v);
             for (int x = 0; x < 3; x++) {
                 const double f = f_at[x] < 0 ? 0 : t[f_at[x] * S], q = t[(7 + x) * S];
@@ -190,6 +204,35 @@ struct Net {
                 for (int t = 0; t < 4; t++) if (p.local[t] >= 0) { g_[row * n + p.local[t]] += g[t]; c_[row * n + p.local[t]] += cc[t]; }
             }
         }
+        finish(b, n, x, node, f, q, g_, c_);
+    }
+    // The same from packed lines. Columns d g b s; the source's row is minus the others'.
+    inline void from_packed(int b, int s) {
+        const int n = node_start[b + 1] - node_start[b];
+        const int* node = &nodes[node_start[b]];
+        double* x = by_step + (size_t)s * N;
+        double f[2] = {}, q[2] = {}, g_[4] = {}, c_[4] = {};
+        for (int e = part_start[b]; e < part_start[b + 1]; e++) {
+            const Part& p = parts[e];
+            const Packed& m = packed[(size_t)p.device * S + ref[(size_t)p.device * 16 + s]];
+            const double vs = x[p.node[2]], d0 = x[p.node[0]] - vs - m.u[0], d1 = x[p.node[1]] - vs - m.u[1], d2 = x[p.node[3]] - vs - m.u[2];
+            const int at[4] = {p.local[0], p.local[1], p.local[3], p.local[2]};
+            auto row = [&](int r, double sign, double value, double k0, double k1, double k2, double* into, double* slope) {
+                into[r] += sign * (value + k0 * d0 + k1 * d1 + k2 * d2);
+                const double k[4] = {k0, k1, k2, -(k0 + k1 + k2)};
+                for (int t = 0; t < 4; t++) if (at[t] >= 0) slope[r * n + at[t]] += sign * k[t];
+            };
+            if (at[1] >= 0) row(at[1], 1, m.qg, m.cg[0], m.cg[1], m.cg[2], q, c_);
+            if (at[0] >= 0) { row(at[0], 1, m.fd, m.gd[0], m.gd[1], m.gd[2], f, g_); row(at[0], 1, m.qd, m.cd[0], m.cd[1], m.cd[2], q, c_); }
+            if (at[2] >= 0) { row(at[2], 1, m.fb, m.gb[0], 0, m.gb[1], f, g_); row(at[2], 1, m.qb, m.cb[0], m.cb[1], m.cb[2], q, c_); }
+            if (at[3] >= 0) {
+                row(at[3], -1, m.fd + m.fb, m.gd[0] + m.gb[0], m.gd[1], m.gd[2] + m.gb[1], f, g_);
+                row(at[3], -1, m.qd + m.qg + m.qb, m.cd[0] + m.cg[0] + m.cb[0], m.cd[1] + m.cg[1] + m.cb[1], m.cd[2] + m.cg[2] + m.cb[2], q, c_);
+            }
+        }
+        finish(b, n, x, node, f, q, g_, c_);
+    }
+    inline void finish(int b, int n, double* x, const int* node, const double* f, const double* q, const double* g_, const double* c_) {
         double y[2], a[4];
         for (int j = 0; j < n * n; j++) a[j] = g_[j] + alpha * c_[j];
         double* before = held.data() + 2 * (size_t)b;
@@ -200,21 +243,28 @@ struct Net {
     }
     std::vector<double> held;                               // by block: the charge at the step before
     void start() { held.assign(2 * (size_t)B, 0); for (int b = 0; b < B; b++) for (int j = node_start[b]; j < node_start[b + 1]; j++) held[2 * b + j - node_start[b]] = charge0[nodes[j]]; }
-    void ahead(int b, int s) const { for (int e = part_start[b]; e < part_start[b + 1]; e++) { const char* m = (const char*)&record[(size_t)parts[e].device * S + s]; for (int l = 0; l < 6; l++) __builtin_prefetch(m + 64 * l); } }
+    template <bool Lines> void ahead(int b, int s) const {
+        for (int e = part_start[b]; e < part_start[b + 1]; e++) {
+            const Part& p = parts[e];
+            const char* m = Lines ? (const char*)&packed[(size_t)p.device * S + s] : (const char*)&record[(size_t)p.device * S + s];
+            const int lines = !Lines ? 6 : p.local[2] >= 0 ? 3 : p.local[0] >= 0 ? 2 : 1;
+            for (int l = 0; l < lines; l++) __builtin_prefetch(m + 64 * l);
+        }
+    }
 
-    void sweep_flight(int flight) {                         // `flight` blocks of a level at once, each at its own step
+    template <bool Lines> void sweep_flight(int flight) {                         // `flight` blocks of a level at once, each at its own step
         start();
         struct Item { int block, step; };
         std::vector<Item> items;
         for (int l = 0; l < levels; l++) {
             int next = level_start[l];
-            auto take = [&](Item& item) { if (next == level_start[l + 1]) return false; item = {next++, 0}; ahead(item.block, 0); return true; };
+            auto take = [&](Item& item) { if (next == level_start[l + 1]) return false; item = {next++, 0}; ahead<Lines>(item.block, 0); return true; };
             items.clear();
             for (Item item; (int)items.size() < flight && take(item);) items.push_back(item);
             while (!items.empty()) for (size_t j = 0; j < items.size();) {
                 Item& item = items[j];
-                from_records(item.block, item.step);
-                if (++item.step < S) { ahead(item.block, item.step); j++; }
+                if (Lines) from_packed(item.block, item.step); else from_records(item.block, item.step);
+                if (++item.step < S) { ahead<Lines>(item.block, item.step); j++; }
                 else if (take(item)) j++;
                 else { item = items.back(); items.pop_back(); }
             }
@@ -231,7 +281,6 @@ struct Net {
             to[o.into] += o.point < 0 ? o.scale * v : o.scale * v * *(const Eight*)(point + (size_t)o.device * 3 * S + o.point * S + T * g);
         }
     }
-    void build(int b) { for (int g = 0; g < G; g++) { Eight to[64]; sum(b, g, to); std::memcpy(rows + (size_t)row_start[b] * S + (size_t)(row_start[b + 1] - row_start[b]) * T * g, to, (row_start[b + 1] - row_start[b]) * 64); } }
     // ... and its solution, all that a step does not owe the step before in vectors.
     void solve(int b, int g, const Eight* r, double* before) {
         const int n = node_start[b + 1] - node_start[b], fixed = 2 * n + 2 * n * n;
@@ -263,7 +312,6 @@ struct Net {
         }
     }
     void sweep_tiles() { start(); for (int b = 0; b < B; b++) for (int g = 0; g < G; g++) { Eight to[64]; sum(b, g, to); solve(b, g, to, &held[2 * (size_t)b]); } }
-    void sweep_rows() { start(); for (int b = 0; b < B; b++) { const int w = row_start[b + 1] - row_start[b]; for (int g = 0; g < G; g++) solve(b, g, (const Eight*)(rows + (size_t)row_start[b] * S + (size_t)w * T * g), &held[2 * (size_t)b]); } }
 
     // ---- a model made anew ----
 
@@ -315,6 +363,66 @@ struct Net {
                 evaluate_to(c.cards[k].words, c.cards[k].kernel, points[k].size(), (const double(*)[4])points[k].data(), out[k].data());
                 if (learning) for (size_t j = 0; j < device[k].size(); j++) learn(curve[device[k][j]], *(const Record*)(out[k][j] - 4), old[k][j], 1e-9);
                 points[k].clear(); old[k].clear(); device[k].clear(); out[k].clear();
+            }
+        }
+    }
+    // The same transistors in the same groups, eight at a time from the waveforms to packed lines. `learning`: my vector form
+    // of the rule (see evaluate_across): the worst row's curvature a direction, not each row's kept apart.
+    struct Known { double travelled[3], weight[3], _[2]; };
+    std::vector<Known> known;
+    void evaluate_packed(bool learning) {
+        known.resize(D);
+        alignas(64) static double one[T], zero[T];
+        for (double& v : one) v = 1;
+        static std::vector<std::vector<std::pair<int, const Part*>>> list;
+        list.resize(c.cards.size());
+        std::vector<char> done((size_t)D * S, 0);
+        // Where each output of the kernel lies among a transistor's 24 numbers, and the points.
+        static const int to[outs] = {8, 16, 9, 10, 11, 17, 18, 12, 3, 19, 13, 14, 15, 4, 5, 6, 20, 21, 22};
+        for (int from = 0; from < B; from += 64) for (int s = 0; s < S; s++) {
+            const double* x = by_step + (size_t)s * N;
+            for (int b = from; b < std::min(B, from + 64); b++) for (int e = part_start[b]; e < part_start[b + 1]; e++) {
+                const Part& p = parts[e];
+                if (p.local[0] < 0 && p.local[2] < 0) continue;
+                char& mark = done[(size_t)p.device * S + s];
+                if (mark) continue;
+                mark = 1;
+                list[c.devices[order[p.device]].card].push_back({p.device, &p});
+            }
+            for (size_t card = 0; card < list.size(); card++) {
+                const double* k = card_table(c.cards[card].words);
+                for (size_t j = 0; j < list[card].size(); j += 8) {
+                    const int here = std::min<size_t>(8, list[card].size() - j);
+                    alignas(64) double v[4][8];
+                    Eight now[24] = {}, old[24];
+                    Packed* line[8];
+                    for (int l = 0; l < 8; l++) { const auto& [i, p] = list[card][j + std::min(l, here - 1)]; line[l] = &packed[(size_t)i * S + ref[(size_t)i * 16 + s]]; for (int t = 0; t < 4; t++) v[t][l] = x[p->node[t]]; }
+                    const double* in[16] = {v[0], v[1], v[2], v[3], one};
+                    for (int q = 5; q < 16; q++) in[q] = zero;
+                    double* out[outs];
+                    for (int o = 0; o < outs; o++) out[o] = (double*)&now[to[o]];
+                    transient_8(k, in, out, 0);
+                    for (int y = 0; y < 3; y++) now[y] = *(Eight*)v[terminal[y]] - *(Eight*)v[2];
+                    if (learning) {
+                        for (int w = 0; w < 3; w++) { for (int l = 0; l < 8; l++) old[8 * w + l] = *(const Eight*)((const double*)line[l] + 8 * w); transpose(old + 8 * w); }
+                        auto size = [](Eight u) { return u < 0 ? -u : u; };
+                        auto bigger = [](Eight u, Eight w) { return u > w ? u : w; };
+                        Eight move[3], most{}, worst{};
+                        for (int y = 0; y < 3; y++) { move[y] = size(now[y] - old[y]); most = bigger(most, move[y]); }
+                        const Eight over = 1 / (most + 1e-9), tiny = 1e-300 + Eight{};
+                        const int g_first[3] = {9, -1, 17}, g_count[3] = {3, 0, 2}, c_first[3] = {13, 4, 20}, gd_at[3] = {9, -1, 18};
+                        for (int r = 0; r < 3; r++) {
+                            Eight dg{}, dc{}, ga{}, ca{};
+                            for (int y = 0; y < g_count[r]; y++) { const int f = g_first[r] + y; dg += size(now[f] - old[f]); ga += size(now[f]); }
+                            for (int y = 0; y < 3; y++) { const int f = c_first[r] + y; dc += size(now[f] - old[f]); ca += size(now[f]); }
+                            const Eight volt = .03 * (1e-3 * size(*(Eight*)v[terminal[r]]) + 1e-6), gd = gd_at[r] < 0 ? Eight{} : size(now[gd_at[r]]), cd = size(now[c_first[r] + r]);
+                            worst = bigger(worst, bigger(bigger(dg * over, ga * (1 / .3)) / (volt * (gd + 1e9 * cd) + tiny), bigger(dc * over, ca * (1 / .3)) / (volt * cd + tiny)));
+                        }
+                        for (int l = 0; l < here; l++) { Known& w = known[list[card][j + l].first]; for (int y = 0; y < 3; y++) { w.travelled[y] += most[l]; if (move[y][l] >= .25 * most[l]) { w.travelled[y] = 0; w.weight[y] = worst[l]; } } }
+                    }
+                    for (int w = 0; w < 3; w++) { transpose(now + 8 * w); for (int l = 0; l < here; l++) *(Eight*)((double*)line[l] + 8 * w) = now[8 * w + l]; }
+                }
+                list[card].clear();
             }
         }
     }
@@ -373,10 +481,10 @@ int main(int argc, char** argv) {
     const int rounds = std::atoi(argv[3]);
     if (net.S != 8 && net.S != 16) return 2;
     const double visits = (double)net.B * net.S, models = (double)net.D * net.S;
-    double reads = 0, own = 0;
-    for (const Part& p : net.parts) { reads++; own += p.local[0] >= 0 || p.local[2] >= 0; }
-    std::printf("%s: %d transistors, %d unknowns, %d blocks in %d levels; a block reads %.1f transistors (%.1f its own); its equation is %.0f bytes a step; %d steps: records %.0f MB, tiles %.0f MB, equations %.1f MB\n",
-        argv[1], net.D, net.c.unknowns, net.B, net.levels, reads / net.B, own / net.B, 8. * net.row_start[net.B] / net.B, net.S, models * sizeof(Record) / 1e6, models * 22 * 8 / 1e6, 8e-6 * net.row_start[net.B] * net.S);
+    double reads = 0, own = 0, lines = 0;
+    for (const Part& p : net.parts) { reads++; own += p.local[0] >= 0 || p.local[2] >= 0; lines += p.local[2] >= 0 ? 3 : p.local[0] >= 0 ? 2 : 1; }
+    std::printf("%s: %d transistors, %d unknowns, %d blocks in %d levels; a block reads %.1f transistors (%.1f its own), %.1f lines of records or %.1f packed; %d steps: records %.0f MB, packed %.0f MB, tiles %.0f MB\n",
+        argv[1], net.D, net.c.unknowns, net.B, net.levels, reads / net.B, own / net.B, 6 * reads / net.B, lines / net.B, net.S, models * sizeof(Record) / 1e6, models * sizeof(Packed) / 1e6, models * 22 * 8 / 1e6);
     Table visit, model;
     std::vector<double> answer;
     double apart = 0;
@@ -391,15 +499,11 @@ int main(int argc, char** argv) {
         for (size_t j = 0; j < got.size(); j++) apart = std::max(apart, std::fabs(got[j] - answer[j]));
     };
     for (int r = 0; r < rounds; r++) {
-        time("records, 64 blocks in flight (today)", false, [&] { net.sweep_flight(64); });
-        time("records, 8 blocks in flight", false, [&] { net.sweep_flight(8); });
-        time("records, one block at a time", false, [&] { net.sweep_flight(1); });
+        time("records, 64 blocks in flight (today)", false, [&] { net.sweep_flight<false>(64); });
+        for (int flight : {16, 8, 4, 1}) time(("records, " + std::to_string(flight) + " in flight").c_str(), false, [&] { net.sweep_flight<false>(flight); });
         time("records, one step over all blocks", false, [&] { net.sweep_steps(); });
+        for (int flight : {64, 16, 8, 4, 1}) time(("packed, " + std::to_string(flight) + " in flight").c_str(), false, [&] { net.sweep_flight<true>(flight); });
         time("tiles, eight steps at once", true, [&] { net.sweep_tiles(); });
-        time("its own equation, eight steps at once", true, [&] { net.sweep_rows(); });
-        const double t = now_ns();
-        for (int b = 0; b < net.B; b++) net.build(b);
-        visit.add("(to make that equation anew)", (now_ns() - t) / visits);
     }
     char title[200];
     std::snprintf(title, sizeof title, "VISIT, %d steps: ns a block and step; answers apart by %.1e V", net.S, apart);
@@ -410,13 +514,17 @@ int main(int argc, char** argv) {
         net.evaluate_records(learning);
         model.add(learning ? "records, with old copy and learning (today)" : "records, evaluation alone", (now_ns() - t) / models);
         t = now_ns();
+        net.evaluate_packed(learning);
+        model.add(learning ? "packed lines, with learning" : "packed lines, evaluation alone", (now_ns() - t) / models);
+        t = now_ns();
         net.evaluate_across(learning);
         model.add(learning ? "eight steps a vector, with learning" : "eight steps a vector", (now_ns() - t) / models);
     }
     double off = 0;
     for (int i = 0; i < net.D; i++) for (int s = 0; s < net.S; s++) for (int x = 0; x < 3; x++) for (int y = 0; y < 3; y++) {
         const double a = net.record[(size_t)i * net.S + s].v[24 + 4 * terminal[x] + terminal[y]], b = net.tile[(size_t)i * outs * net.S + (10 + 3 * x + y) * net.S + s];
-        off = std::max(off, std::fabs(a - b) / (std::fabs(a) + 1e-18));
+        const double* z = (const double*)&net.packed[(size_t)i * net.S + s];
+        off = std::max(off, std::max(std::fabs(a - b), std::fabs(z[(x == 0 ? 13 : x == 1 ? 4 : 20) + y] - b)) / (std::fabs(a) + 1e-18));
     }
     std::snprintf(title, sizeof title, "MODEL, %d steps: ns a transistor and step; capacitances apart by %.1e of their size", net.S, off);
     model.print(title);

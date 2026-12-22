@@ -31,9 +31,10 @@ def forms(kind, steps):
     out["record of 128, slopes single"] = (own * single(POINT + 2, 6) + held * single(POINT + 1, 3), (own + held) * 2 * LINE, 128)
     out["tile of 8 steps"] = (own * drain + held * gate, own * drain + held * gate, 176)
     out["tile of 8 steps, slopes single"] = (own * single(POINT + 2, 6) + held * single(POINT + 1, 3),) * 2 + (120,)
+    # NOT TO BE BUILT: owner's rule O-BA, a replay reads each device's own cells. Only the least a visit could read.
     # The block's rows: a constant, and for every column (own and outside) a conductance or a capacitance or both.
     row = {"inverter": 8, "NAND2": 2 * 2 + 2 * 4 + 2 * 2 + 3 * 2}[kind] * 8
-    out["the block's own rows"] = (row, row, None)
+    out["a bound only: one kept sum (rule O-BA)"] = (row, row, None)
     return waves, out, row
 
 def level(megabytes):                         # one Zen 4 or Sapphire Rapids core: L1 32-48 kB, L2 1-2 MB, 2-4 MB of L3 a core

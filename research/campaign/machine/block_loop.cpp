@@ -20,8 +20,6 @@ struct Record192 { double v[24]; };                         // the 22 that are n
 struct Record128 { double v[8]; float s[16]; };             // the same with the 14 slopes in single precision
 struct Tile { double v[fields][T]; };                       // eight steps of one transistor, a field a line
 struct Tile4 { double v[8][T]; float s[14][T]; };
-enum { r_a, r_b, r_qa, r_qb, r_in, r_cin, r_c1, r_c2, row_fields };
-struct Row { double v[row_fields][T]; };                    // eight steps of one block's own equation: all six transistors summed
 
 struct Net {
     int blocks, steps, groups;
@@ -29,7 +27,7 @@ struct Net {
     std::vector<int> input, reader;                         // the block before; two blocks after (their inverters)
     std::vector<double> first;                              // a node's charge before the window
     double *by_step, *by_node;                              // the same waveforms, [step][node] and [node][step]
-    Record352* r352; Record192* r192; Record128* r128; Tile* tile; Tile4* tile4; Row* row;
+    Record352* r352; Record192* r192; Record128* r128; Tile* tile; Tile4* tile4;
 
     static double noise(uint64_t a) { a *= 0x9e3779b97f4a7c15ull; a ^= a >> 31; a *= 0xbf58476d1ce4e5b9ull; a ^= a >> 29; return (a >> 11) * 0x1p-53; }
     double wave(int node, int s) const { return node < 0 ? 0 : supply * (.5 + .5 * std::sin(.05 * s + 6.28 * noise(node + 77))); }
@@ -48,7 +46,7 @@ struct Net {
         const size_t models = (size_t)2 * blocks * steps;
         by_step = make<double>((size_t)steps * blocks, pages); by_node = make<double>((size_t)steps * blocks, pages);
         r352 = make<Record352>(models, pages); r192 = make<Record192>(models, pages); r128 = make<Record128>(models, pages);
-        tile = make<Tile>(models / T, pages); tile4 = make<Tile4>(models / T, pages); row = make<Row>((size_t)blocks * groups, pages);
+        tile = make<Tile>(models / T, pages); tile4 = make<Tile4>(models / T, pages);
         for (int i = 0; i < 2 * blocks; i++) for (int s = 0; s < steps; s++) {
             const int b = i / 2;
             const double source = i & 1 ? supply : 0;
@@ -80,7 +78,6 @@ struct Net {
         }
         for (int b = 0; b < blocks; b++) first[b] = 3e-15 * wave(b, 0);
         reset();
-        for (int b = 0; b < blocks; b++) build(b, [&](int i, int g, int f) { return *(const Eight*)tile[(size_t)i * groups + g].v[f]; });
     }
     void reset() { for (int b = 0; b < blocks; b++) for (int s = 0; s < steps; s++) by_step[(size_t)s * blocks + b] = by_node[(size_t)b * steps + s] = wave(b, s); }
     static double source(int k) { return k & 1 ? 1.2 : 0; }
@@ -169,26 +166,11 @@ struct Net {
         for (int g = 0; g < groups; g++) { Eight a, s, qa, qb, r[4]; sum(b, g, get, a, s, qa, qb, r); moved = std::max(moved, finish(b, g, a, s, qa, qb, r, charge)); }
         return moved;
     }
-    // ---- the block's own row, summed once, summed again only when a transistor was evaluated ----
-    template <class Get> void build(int b, Get get) {
-        for (int g = 0; g < groups; g++) {
-            Eight a, s, qa, qb, r[4];
-            sum(b, g, get, a, s, qa, qb, r);
-            Row& to = row[(size_t)b * groups + g];
-            const Eight all[row_fields] = {a, s, qa, qb, r[0], r[1], r[2], r[3]};
-            std::memcpy(&to, all, sizeof to);
-        }
-    }
-    double visit_row(int b) const {
-        double charge = first[b], moved = 0;
-        for (int g = 0; g < groups; g++) { const Eight* r = (const Eight*)&row[(size_t)b * groups + g]; moved = std::max(moved, finish(b, g, r[r_a], r[r_b], r[r_qa], r[r_qb], r + r_in, charge)); }
-        return moved;
-    }
 };
 
 int main(int argc, char** argv) {
     if (argc < 4) return 2;
-    static_assert(sizeof(Record352) == 384 && sizeof(Record192) == 192 && sizeof(Record128) == 128 && sizeof(Tile) == 1408 && sizeof(Tile4) == 960 && sizeof(Row) == 512);
+    static_assert(sizeof(Record352) == 384 && sizeof(Record192) == 192 && sizeof(Record128) == 128 && sizeof(Tile) == 1408 && sizeof(Tile4) == 960);
     const int rounds = std::atoi(argv[1]), steps = std::atoi(argv[2]);
     if (steps % T) return 2;
     for (int a = 3; a < argc; a++) for (Pages pages : {Pages::small, Pages::huge}) {
@@ -215,12 +197,10 @@ int main(int argc, char** argv) {
             time("records of 128 bytes, slopes single", false, [&](int b) { return net.visit_records(b, [&](int i, int s, int f) { const Record128& m = net.r128[(size_t)i * steps + s]; return f < 8 ? m.v[f] : (double)m.s[f - 8]; }); });
             time("tiles of 8 steps", true, [&](int b) { return net.visit_tiles(b, [&](int i, int g, int f) { return *(const Eight*)net.tile[(size_t)i * net.groups + g].v[f]; }); });
             time("tiles of 8 steps, slopes single", true, [&](int b) { return net.visit_tiles(b, [&](int i, int g, int f) { const Tile4& m = net.tile4[(size_t)i * net.groups + g]; return f < 8 ? *(const Eight*)m.v[f] : wide(m.s[f - 8]); }); });
-            time("the block's row, summed before", true, [&](int b) { return net.visit_row(b); });
-            time("the block's row, summed at every visit", true, [&](int b) { net.build(b, [&](int i, int g, int f) { return *(const Eight*)net.tile[(size_t)i * net.groups + g].v[f]; }); return net.visit_row(b); });
         }
         char title[256];
         std::snprintf(title, sizeof title, "BLOCKS %d transistors, %d steps, %s pages: ns a block and step (six transistors read); answers apart by %.1e V%s", n, steps, pages == Pages::huge ? "2 MB" : "4 kB", apart, sink < 0 ? "!" : "");
         t.print(title);
-        for (void* p : {(void*)net.by_step, (void*)net.by_node, (void*)net.r352, (void*)net.r192, (void*)net.r128, (void*)net.tile, (void*)net.tile4, (void*)net.row}) std::free(p);
+        for (void* p : {(void*)net.by_step, (void*)net.by_node, (void*)net.r352, (void*)net.r192, (void*)net.r128, (void*)net.tile, (void*)net.tile4}) std::free(p);
     }
 }
