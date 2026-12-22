@@ -1,0 +1,13 @@
+# Kill lines of the operating-point group, written before any rule was switched on
+
+Harness: `op.cpp`, PSP103 without a limiter and a plain diode, ngspice's Newton and ladder. Set P (PSP103): chain-3, 5, 10,
+20, 50, middle-5, 20, ring-3, 5, 9, latch-2, 8, regulated-2, 10, 20, feedback-4, 10. Set D (diodes): string-3, 6, 12,
+bridge-1, 3, 6, clamps-4, 16, logdac-8, 16. Totals are sums of iterations; "converges" is judged against rule=none.
+
+| Idea | Killed if |
+|---|---|
+| ES-DVOPT, ES-DV (the same rule on a card) | at its best bound of 0.5, 1 and 2 V the clamp saves under 20% of set P's iterations, or a circuit stops converging |
+| ES-DVscale | at its best bound the scaled update saves under 20% against the clamp at its best, or a circuit stops converging |
+| r1-A7 | under 20% fewer iterations than pnjlim over set D |
+| D-L7 | judging internal nodes as nodes (floor=node) against as currents (floor=flow) changes neither convergence nor 5% of set P's iterations |
+| dec-C2 | no more than one circuit of either set loses convergence or 20% of its iterations when a rung may stop at its own limit (least=50 and least=0) |
