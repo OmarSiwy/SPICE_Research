@@ -13,7 +13,7 @@
 // kill: the line of ci-relax-timed, 15x stock ngspice 45.2 with KLU on logic_10k, one core, same machine, same turn; this is
 //       the one tuned version that is timed beside it. Or over the accuracy limit on any case of quiet, busy, gain, attack
 // kill-if: max(accuracy("quiet"), accuracy("busy"), accuracy("gain"), accuracy("attack")) > 1
-// record: ci-relax-timed: 2.07 s against 12.69 (6.1x) in a run that had company
+// record: not timed yet. ci-relax-timed: 1.12 s against 11.99 (10.7x)
 //
 // Models whose gate carries a direct current are refused: the packing leaves its row out.
 #include "../engine/budget.hpp"
