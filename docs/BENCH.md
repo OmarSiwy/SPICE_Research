@@ -1749,3 +1749,41 @@ The factor is 8 ms of `tran_post_200` by the first table, 0.3 ms of
 `tran_chain_100`: device evaluation is the rest, and this host's noise is
 wider than either. On two workers the same runs show no difference either
 way. The gain is the first table's; the second shows that nothing is lost.
+
+## 28. A window of time steps (DECISIONS TW1 to TW9), counts and accuracy
+
+One worker; no time is quoted: this host has two threads of one core. The
+decks are `research/window/kill_line.py`'s. Rounds, then evaluations of the
+circuit; `win.cpp` is round 5's prototype.
+
+| Case | Loop: iterations | W = 4 | W = 8 | W = 16 | `win.cpp`, W = 4, 8, 16 |
+|---|---|---|---|---|---|
+| `ring_100` | 507 | 142, 566 | 88, 697 | 57, 888 | 142/566, 74/589, 41/640 |
+| `logic_100` | 1,110 | 336, 1,337 | 212, 1,687 | 132, 2,097 | 322/1,285, 184/1,465, 121/1,903 |
+| `sram_100` | 357 | 121, 479 | 75, 579 | 60, 831 | 102/408, 65/507, 44/645 |
+| `sampler_100` | 625 | 177, 707 | 104, 819 | 68, 1,074 | 173/690, 100/789, 63/985 |
+| `ring_1k` | 509 | 143, 570 | 88, 697 | 57, 888 | not run |
+| `logic_1k` | 1,181 | 375, 1,496 | 249, 1,978 | 165, 2,589 | not run |
+| `sram_1k` | 346 | 111, 441 | 70, 540 | 50, 721 | not run |
+| `sampler_1k` | 662 | 184, 733 | 109, 862 | 70, 1,103 | not run |
+| `logic_10k` | 286 | not run | not run | 37, 568 | not run |
+| `tran_chain_10k` | 589 | not run | not run | 66, 1,031 | not run |
+
+Rounds against `win.cpp`: ring 0, +19, +39%; logic +4, +15, +9%; sram +19,
++15, +36%; sampler +2, +4, +8%. The cause is
+not found. It is not the band on guesses alone: the build before it had 77 and
+48 rounds on the ring. A suspect is TW5 (1), seeding from the last published
+point where `win.cpp` seeds from the lane before.
+
+Against ngspice's fine run (`reference.py`), the worst error at W = 4, 8 and
+16 is the loop's within 0.1 mV on ring, logic, sram and sampler at 100 and
+1,000 transistors, `tran_chain_100`, `tran_chain_1k` and `tran_post_200`, or
+smaller (`sram_100` at 4: 45 mV against 67; `sram_1k` at 8 and 16: 41 against
+56). Not run: the 10,000-transistor cases and `tran_post_2k`. This measure is
+dominated by the grid's own error. The campaign's stricter one, added error
+against the converged solution on the same grid, puts the window over its
+limit on 3 of 13 cases, 4.9 times on an analog chain (the lead's run, branch
+`c-evaluations`, idea `ce-publish`): open, see the verdict `r5w-W`.
+
+Bytes on 2, 3 and 4 workers are one worker's in 243 of 243 runs at W = 2 to
+16 (`tran_chain_100` and `logic_100` at a print step of 50 ps, `sram_100`).

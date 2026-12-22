@@ -6,6 +6,8 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). The owner's
 
 **Decided 2026-12-22 by the owner, as the lead relayed it: build it now**, without waiting on the patent question. Status `building`, branch `window`. In this order, each landing on its own: a pure step clock; a team of threads that stays awake (plan item 1B) with point-to-point flags; the window, one step a lane, dealt round-robin, W at most the team's size; its limits; admission by the planner. W = 1 must stay today's loop byte for byte.
 
+**2026-12-22, built in the core as a pin (`window=<W>`), kill line not run.** At W = 16: 6.0 to 9.5 times fewer rounds than the loop's iterations on the eight busy cases for 1.7 to 2.3 times the evaluations, 7.7 on `logic_10k`, 8.9 on `tran_chain_10k`; 0 to 39% more rounds than `win.cpp` at 100 transistors, cause not found (BENCH 28). Bytes do not depend on the workers. **Open before it may be planned:** the added error against the converged solution on the same grid is over the limit on 3 of 13 cases; the cure found is `ce-publish`, publishing the point after the last update with its charge and current moved along. The run on real cores: `research/window/kill_line.py`.
+
 **Kill line, in the core:** at least 1.5x at 16 real cores over the plain loop on the same team, on at least four of the eight busy cases. Under it the window stays a pinned option, with the reason recorded here.
 
 **Tested 2026-12-22 (check): passed the study's kill line.** The study finished after this verdict was written; what follows below is the state before it.
