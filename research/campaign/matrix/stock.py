@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Stock ngspice 45.2 (KLU, one thread) on a layout's deck, from the same start.
+"""Stock ngspice 45.2 (one thread) on a layout's deck, from the same start: with KLU, or with --sparse its default, Sparse 1.3.
 
-    python3 -I stock.py <name> [--fine] [--end <s>] [--no-write]
+    python3 -I stock.py <name> [--fine] [--end <s>] [--no-write] [--sparse]
 
 Writes cases/<name>.ngspice (every node, the start first) or, with --fine, cases/<name>.fine (steps of 1 ps, tolerances a
 tenth). Prints ngspice's own counts and seconds as one line of JSON.
@@ -55,7 +55,7 @@ def deck(name, start, end, fine, out, nodes):
         elif w[0] == "tran":
             step, stop = w[1], end or float(w[2])
     text += [f".ic v({n})={v!r}" for n, v in zip(nodes, start[1:].tolist())]
-    text += [".options klu" + (" reltol=1e-4 vntol=1e-7" if fine else ""), ".control", "set wr_singlescale", "option numdgt=17",
+    text += [(".options acct" if "--sparse" in sys.argv else ".options klu") + (" reltol=1e-4 vntol=1e-7" if fine else ""), ".control", "set wr_singlescale", "option numdgt=17",
              f"tran {step} {stop!r}" + (" 0 1e-12" if fine else "") + " uic", "rusage all", f"wrdata {out} " + " ".join(f"v({n})" for n in nodes), "quit", ".endc", ".end"]
     return "\n".join(text) + "\n"
 
@@ -86,7 +86,7 @@ def main():
         if match:
             fields[match.group(1)] = float(match.group(2))
     keep = {k: v for k, v in fields.items() if re.search("iterations|timepoints|time|load|solve|factor|reorder", k, re.I)}
-    print(json.dumps({"case": name, "fine": fine, "end": end, "wall_s": round(wall, 2), **keep}), flush=True)
+    print(json.dumps({"case": name, "fine": fine, "end": end, "solver": "Sparse 1.3" if "--sparse" in sys.argv else "KLU", "wall_s": round(wall, 2), **keep}), flush=True)
     if not keep:
         print(log[-1500:])
 

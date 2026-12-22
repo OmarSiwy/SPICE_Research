@@ -11,7 +11,10 @@ StaleOptions StaleOptions::from(const Run& run, StaleOptions o) {
     o.inner = run.option("inner", o.inner);
     o.forcing = run.option("forcing", o.forcing);
     o.share = run.option("share", o.share);
-    o.volts = run.option("volts", o.volts);
+    o.relative = run.option("relative", o.relative);
+    // A stop named on the command line replaces the default one.
+    o.volts = run.options.count("volts") ? run.option("volts", 0) : run.options.count("share") || run.options.count("inner") ? 0 : o.volts;
+    if (run.options.count("trace")) o.trace = run.options.at("trace");
     o.most = run.option("most", o.most);
     o.ratio = run.option("ratio", o.ratio);
     o.recycle = run.option("recycle", o.recycle);
@@ -39,6 +42,7 @@ struct Held {
     Fronts<float, true> single_symmetric;
     Fronts<double, true> twice_symmetric;
     bool tired = false;
+    Vec of;                                 // the matrix it was made of, kept for the trace
     double a = 0;                           // the coefficient of the formula it was made for
     double spent = 0;                       // since it was made, in solves, the factor included
     long solves = 0, used_at = 0;
@@ -118,6 +122,7 @@ void StaleSolver::renew(const Lane* lane, const Vec& values, Counts& count, int 
     Held& h = *s.shelf[place];
     static Vec held;
     held_values(lane, values, held);
+    if (!options.trace.empty()) h.of = held;
     if (options.drop > 0) {
         if (entry_kept.empty()) {
             thin(held);
@@ -389,11 +394,23 @@ void StaleSolver::solve(const Vec& values, const Vec&, Vec& y, Counts& count) {
             sweep(place, zk.data());
             count.notes["sweep_s"] += cpu() - from;
             if (by_update) {
-                double worst = 0;
+                double worst = 0, reach = 1;
                 const double volts = options.volts, share = options.share;
-                for (int i = 0; i < n; i++) worst = std::max(worst, std::fabs(zk[i]) / (volts > 0 ? volts : share * test[i]));
+                if (options.relative) {
+                    // The update so far, x = Z y with y from the triangle, read at the nodes in units of Newton's test.
+                    static Vec so_far, y;
+                    so_far.assign(n, 0);
+                    y = part;
+                    for (int i = used - 1; i >= 0; i--) {
+                        for (int j = i + 1; j < used; j++) y[i] -= triangle[(size_t)i * options.most + j] * y[j];
+                        y[i] /= triangle[(size_t)i * options.most + i];
+                        add(so_far, y[i], z[i]);
+                    }
+                    for (int i = 0; i < n; i++) reach = std::max(reach, std::fabs(so_far[i]) / test[i]);
+                }
+                for (int i = 0; i < n; i++) worst = std::max(worst, std::fabs(zk[i]) / (volts > 0 ? volts : share * reach * test[i]));
                 count.reductions++;
-                count.vector_entries += n;
+                count.vector_entries += (options.relative ? used + 2 : 1) * n;
                 if (worst <= 1) { finish(used); used++; add(x, 1, zk); last = zk; break; }
             }
             const double product = cpu();
@@ -420,6 +437,15 @@ void StaleSolver::solve(const Vec& values, const Vec&, Vec& y, Counts& count) {
             used++;
             if (size <= goal) finish(used);
         }
+    }
+    if (!options.trace.empty() && !s.of.empty()) {
+        if (!traced) traced = std::fopen(options.trace.c_str(), "w");
+        static Vec off;
+        off.assign(n, 0);
+        for (size_t p = 0; p < values.size(); p++) off[row_of[p]] += std::fabs(values[p] - s.of[p]);
+        for (int i = 0; i < n; i++) off[i] /= std::fabs(s.of[row_diagonal[i]]);
+        std::sort(off.begin(), off.end());
+        std::fprintf(traced, "%.6g %d %d %.4g %.4g %.4g\n", lane ? lane->formula.a : 0, used + before, (int)fresh, off[n - 1], off[(size_t)(.99 * n)], off[(size_t)(.9 * n)]);
     }
     y = x;
     left.resize(n);
