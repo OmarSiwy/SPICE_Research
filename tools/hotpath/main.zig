@@ -1,7 +1,7 @@
 //! The program behind `zig build hotpath`: one circuit and one analysis in;
 //! what a run of it costs the machine out, for `gate.py` to judge: per run
-//! in one process whether it completed, its allocator calls, its page
-//! faults, the units it went through (steps, points, frequencies) and a hash
+//! in one process whether it completed, what it asked of its allocator, how
+//! often that asked the system, its page faults, the units it went through (steps, points, frequencies) and a hash
 //! of its answer. `list` prints every pair the gate asks for. The circuits
 //! are the bench's generators at about a hundred transistors, one per kind
 //! of structure, so a pair takes well under a second; each analysis asks
@@ -11,7 +11,9 @@
 //! case"); docs/DECISIONS.md HG1 to HG4.
 //!
 //! Usage: `circuit-core-hotpath list`, or `circuit-core-hotpath <circuit>
-//! <analysis> [workers=<n>] [repeats=<n>] [scale=<n>]`.
+//! <analysis> [workers=<n>] [repeats=<n>] [scale=<n>]
+//! [memory=kept|fresh]`, kept unless asked: one `run.Memory` for all repeats, or
+//! the system's allocator for each.
 //!
 //! Contents:
 //! - `pub fn main(init: std.process.Init) !void`
@@ -50,7 +52,7 @@ const Structure = enum {
 const Ask = enum { op, tran, dc, ac, tf, pz, sp, noise, sens, sens_ac, pss, balance, pac, pnoise };
 
 /// How a pair runs.
-const Knobs = struct { workers: u32 = 1, repeats: u32 = 1, scale: u32 = 1 };
+const Knobs = struct { workers: u32 = 1, repeats: u32 = 1, scale: u32 = 1, memory: enum { kept, fresh } = .kept };
 
 /// Stages of the ring.
 const ring_stages = 11;
@@ -87,8 +89,15 @@ pub fn main(init: std.process.Init) !void {
     const session = try sessionOf(arena, &circuit, structure, ask, knobs.scale);
     var pool: exec.Pool = try .init(init.gpa, init.io, knobs.workers);
     defer pool.deinit(init.gpa);
+    var system: Counting = .{ .backing = init.gpa };
+    var memory: run.Memory = .init(system.allocator(), init.io);
+    defer memory.deinit();
     for (0..knobs.repeats) |repeat| {
-        try measure(init.gpa, init.io, &pool, session, repeat, writer);
+        const calls = system.calls.load(.monotonic);
+        var asked: Counting = .{ .backing = if (knobs.memory == .kept) memory.allocator() else system.allocator() };
+        try measure(&asked, init.io, &pool, session, repeat, writer);
+        memory.settle();
+        try writer.print(" system={d}\n", .{system.calls.load(.monotonic) - calls});
         try writer.flush();
     }
 }
@@ -185,31 +194,33 @@ fn Row(comptime name: []const u8) type {
 fn set(knobs: *Knobs, argument: []const u8) bool {
     inline for (@typeInfo(Knobs).@"struct".field_names) |name| {
         if (std.mem.startsWith(u8, argument, name ++ "=")) {
-            @field(knobs, name) = std.fmt.parseInt(u32, argument[name.len + 1 ..], 10) catch return false;
+            const value = argument[name.len + 1 ..];
+            @field(knobs, name) = if (comptime std.mem.eql(u8, name, "memory"))
+                std.meta.stringToEnum(@FieldType(Knobs, name), value) orelse return false
+            else
+                std.fmt.parseInt(u32, value, 10) catch return false;
             return true;
         }
     }
     return false;
 }
 
-/// Runs `session` once under a counting allocator and writes one line of
-/// `key=value` fields. `units` is what the run went through: accepted
-/// steps, or the points of its table.
-fn measure(gpa: Allocator, io: std.Io, pool: *exec.Pool, session: run.Session, repeat: usize, writer: *std.Io.Writer) !void {
-    var counting: Counting = .{ .backing = gpa };
-    const counted = counting.allocator();
-    var results: std.heap.ArenaAllocator = .init(counted);
+/// Runs `session` once with the memory `asked` counts and writes `key=value`
+/// fields. `units` is what the run went through: accepted steps, or the
+/// points of its table.
+fn measure(asked: *Counting, io: std.Io, pool: *exec.Pool, session: run.Session, repeat: usize, writer: *std.Io.Writer) !void {
+    const gpa = asked.allocator();
+    var ledger: probe.Ledger = try .init(asked.backing, pool.workerCount(), bottleneck.ledgerRows(session));
+    defer ledger.deinit(asked.backing);
+    var results: std.heap.ArenaAllocator = .init(gpa);
     defer results.deinit();
-    var ledger: probe.Ledger = try .init(gpa, pool.workerCount(), bottleneck.ledgerRows(session));
-    defer ledger.deinit(gpa);
     const before = std.posix.getrusage(0).minflt;
-    const report = try run.run(counted, results.allocator(), io, pool, &ledger, session);
+    const report = try run.run(gpa, results.allocator(), io, pool, &ledger, session);
     const faults = std.posix.getrusage(0).minflt - before;
     const result = report.results[0];
     const units = if (report.steps[0].accepted > 0) report.steps[0].accepted else result.npoints;
     var hash: std.hash.Wyhash = .init(0);
     hash.update(std.mem.sliceAsBytes(result.data));
-    try writer.print("run={d} status={t} units={d} allocations={d} faults={d} hash={x}", .{ repeat, report.statuses[0], units, counting.calls.load(.monotonic), faults, hash.final() });
+    try writer.print("run={d} status={t} units={d} allocations={d} faults={d} hash={x}", .{ repeat, report.statuses[0], units, asked.calls.load(.monotonic), faults, hash.final() });
     if (report.refusals[0]) |why| try writer.print(" refused={t}", .{why});
-    try writer.writeByte('\n');
 }

@@ -122,6 +122,8 @@
         .{ .name = "placement", .path = "tests/placement/root.zig", .imports = .{ "exec", "plan" } },
         // `probed`: also run against the graph with the probe set the other way.
         .{ .name = "spine", .probed = true, .path = "tests/spine.zig", .imports = .{ "core", "exec", "probe", "device", "output", "sched", "plan", "techniques", "analyses", "run" } },
+        // The memory a session keeps between runs: the same bytes, no call to the system, two at once, sizes, a run that fails.
+        .{ .name = "kept_memory", .path = "tests/kept_memory.zig", .imports = .{ "core", "exec", "probe", "plan", "run", "analyses", "circuits" } },
         .{ .name = "slice", .path = "tests/slice.zig", .imports = .{ "core", "exec", "probe", "device", "solver", "assembly", "registry", "plan", "techniques", "analyses", "run" } },
         // The registered items' files against the planner's own table of them.
         .{ .name = "registered", .path = "tests/registered.zig", .imports = .{ "core", "solver", "estimate", "plan" } },

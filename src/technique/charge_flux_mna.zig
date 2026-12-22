@@ -467,9 +467,10 @@ fn build(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, charg
     const g_count = g_list.rows.len;
     const both = try unionSlots(memory, gpa, n, g_list, c_list);
     defer gpa.free(both.slots);
-    const conductance = try matrix(memory, gpa, gpa, both.pattern, both.slots[0..g_count], g_list);
-    defer gpa.free(conductance.iteration.segment_starts);
-    defer gpa.free(conductance.iteration.terms);
+    // `jacobianPull` reads the iteration plane of `G` and nothing keeps it.
+    var scratch: std.heap.ArenaAllocator = .init(gpa);
+    defer scratch.deinit();
+    const conductance = try matrix(memory, scratch.allocator(), gpa, both.pattern, both.slots[0..g_count], g_list);
     const inner = try core.pattern.subset(memory, gpa, both.pattern, both.slots[g_count..]);
     const capacitance_matrix = try matrix(memory, memory, gpa, inner.pattern, both.slots[g_count..], c_list);
     const jacobian = try jacobianPull(memory, gpa, conductance.iteration, capacitance_matrix.iteration, inner.outer_slots);

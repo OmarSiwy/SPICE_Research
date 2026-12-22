@@ -13,10 +13,10 @@ The checks, one name each (`kind/what`):
 - `allocations/<circuit>/<analysis>`: twice the steps, points or frequencies
   take at most `EXTRA_ALLOCATIONS` more allocator calls (a list that doubles
   takes one).
-- `faults/<circuit>/<analysis>`: of `REPEATS` runs in one process, the best
-  after the first faults at most `FAULTS_MAX` pages: memory is not handed
-  back between runs. The second run alone also counts the allocator still
-  filling its size classes, which moves with the address layout.
+- `faults/<circuit>/<analysis>`: of `REPEATS` runs in one process on one
+  `run.Memory`, none after the first faults a page.
+- `system/<circuit>/<analysis>`: nor does any of them ask the system's
+  allocator for memory.
 - `width/<kernel>`: some innermost loop with at least `LOOP_ARITHMETIC`
   floating-point instructions of the kernel's source function works on whole
   vectors of this host. It sees that such a loop exists, not that it runs.
@@ -32,7 +32,6 @@ import sys
 import loops
 
 EXTRA_ALLOCATIONS = 2
-FAULTS_MAX = 64
 REPEATS = 6
 LOOP_ARITHMETIC = 4
 SECONDS_MAX = 120
@@ -76,8 +75,9 @@ def pair_checks(program, circuit, analysis):
         yield f"runs/{pair}", False, why or " ".join(f"{k}={v}" for k, v in one[0].items() if k in ("status", "refused"))
         return
     yield f"runs/{pair}", True, "complete"
-    faults = min(int(line["faults"]) for line in one[1:])
-    yield f"faults/{pair}", faults <= FAULTS_MAX, f"{faults} page faults in every run after the first (at most {FAULTS_MAX})"
+    for kind, what in (("faults", "page faults"), ("system", "calls to the system's allocator")):
+        worst = max(int(line[kind]) for line in one[1:])
+        yield f"{kind}/{pair}", worst == 0, f"{worst} {what} in some run after the first"
     two, why = run(program, circuit, analysis, "workers=2")
     yield f"workers/{pair}", bool(two) and two[0]["hash"] == one[0]["hash"], why or "the bytes of 1 and 2 workers differ"
     if analysis in SCALED:
