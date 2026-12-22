@@ -1,0 +1,146 @@
+# Verdicts: planner, scheduler and pool
+
+### D-F5 Pool parks at once, never spins: DISCARDED
+
+- **What it is.** Helpers sleep on a futex after each run.
+- **Reasoning.** Helpers slept on a futex after every run and spinning was avoided, on ESpice's report of 11% of cycles spent in spin at 8 threads. The cost of the opposite choice was not seen until the bottleneck research: waking a sleeping worker takes 20 to 24 us, which is more than most Newton iterations of a small circuit. At 0.9 us a barrier (measured on 16 real cores) a short bounded spin wins, so F5's choice no longer holds and PLAN 1B replaces it.
+- **What it assumed.** Evaluations of about 1 us, so a run lasted long enough to hide a 20 us wake; and a pool woken once per kernel run, several times an iteration.
+- **Lesson.** ESpice's 11% was measured with a different pool on a hybrid laptop, and it was cited as if it were a law. Measure the wake on the target before choosing how to wait.
+- **What would improve or reopen it.** PLAN 1B: one parallel region an analysis, spin then yield. Bytes must match for 1 and N workers.
+- **Evidence.** F5 cites ESpice's 11% of cycles in spin; A2 measured the spin on two sibling vCPUs only. Best number: wake 20 to 24 us, spinning run 0.93 us (measured, 2 vCPUs). [DECISIONS F5](../../DECISIONS.md#foundation), [DECISIONS A2](../../DECISIONS.md#the-bottleneck-researchs-remaining-fixes-items-3-4-5-and-11). Code: `src/exec/pool.zig`; PLAN 1B replaces it.
+
+### D-F6 Fixed 4,096-element chunks: TAKEN
+
+- **What it is.** Chunk edges never follow the worker count, so bytes do not depend on threads.
+- **Reasoning.** If chunk edges follow the worker count, the scalar tail moves and any body that is not exact per lane changes its bytes with the thread count. A fixed 4,096 makes the cut a function of the batch alone.
+- **What it assumed.** 4,096 cheap elements. For BSIM4 the library already cuts by cost (57 elements a chunk at 1 us each), which left 100 transistors on two workers at most.
+- **Lesson.** The property to keep is "the cut does not depend on workers". The number 4,096 was never the property. At 76 ns an evaluation a chunk worth 20 us is about 260 transistors, so the size must follow the measured cost.
+- **What would improve or reopen it.** PLAN 1B: chunks sized in microseconds from the machine file, still independent of the worker count.
+- **Evidence.** Argued from determinism; PLAN 1B sizes chunks in microseconds, still independent of workers. Best number: 16,384 against 4,096: 0.99 to 1.05x, within spread (measured, 2 vCPUs). [DECISIONS F6](../../DECISIONS.md#foundation), [DECISIONS A2](../../DECISIONS.md#the-bottleneck-researchs-remaining-fixes-items-3-4-5-and-11). Code: `src/exec/run.zig`; PLAN 1B.
+
+### D-S2 Ready queue for the run DAG: OPEN: re-judge
+
+- **What it is.** Start a query as soon as its prerequisites finish instead of by fixed waves.
+- **Reasoning.** Queries run in waves of longest prerequisite chains, fixed before anything runs. The plan can be printed and is the same for one and many workers. The price is that a slow row holds back the independent rows of the next wave. A ready queue was deferred until the bench shows idle workers.
+- **What it assumed.** One or two workers, where nothing idles. The owner's question is now independence, and this is the one place where work that is independent by construction is made to wait.
+- **Lesson.** "Until the bench shows it" is only a plan if the bench has a case that could show it. No case has many queries of unequal length.
+- **What would improve or reopen it.** Add one bench case: 16 operating points, then 16 transients of very different length, on 16 cores. Kill the queue if the fixed waves keep idle time under 10%. Key the queue by wave and row, never by completion time, or bytes will depend on timing.
+- **Evidence.** Waves are printable and independent of the worker count; a slow row holds back the next wave. Best number: no number. [DECISIONS S2](../../DECISIONS.md#scheduler-and-planner). Code: `src/sched/schedule.zig`.
+
+### D-S3 Lane family placed once from the session's population: TAKEN
+
+- **What it is.** Rows of one analysis on one pattern form one batch, cut at 16,384 lanes.
+- **Reasoning.** Rows of one analysis on one pattern form one batch, placed once from the session's whole population. Placing each cut batch alone could send one family to two devices.
+- **What it assumed.** Lanes are cut at 16,384, a card's figure. On a CPU a batch that leaves L2 is slower; round 5 found 64 lanes an entry best (PLAN step 4).
+- **What would improve or reopen it.** PLAN step 4 "wide batches: 64 lanes an entry".
+- **Evidence.** ESpice's rule 5. Best number: no number. [DECISIONS S3](../../DECISIONS.md#scheduler-and-planner). Code: `src/sched/requests.zig`.
+
+### D-S4 Narrow waves run batch by batch with the whole pool: OPEN: re-judge
+
+- **What it is.** Avoids a nested pool; a wide wave gives each batch one worker.
+- **Reasoning.** The pool cannot be entered twice, so a wave has two modes: many batches with one worker each, or few batches in turn with all workers. With 16 workers and, say, 5 transients of 300 transistors, the first mode leaves 11 cores idle and the second gives each circuit 16 cores it cannot use (circuits under about 1,000 devices run best on one worker, PLAN 1B).
+- **What it assumed.** Two cores.
+- **Lesson.** The rule tests "fewer batches than workers", not "is one batch worth more than one worker". The second question is the one PLAN 1B answers.
+- **What would improve or reopen it.** Give each batch as many workers as its size repays, and run batches side by side in those teams. Test: 5 transients of 300 transistors on 16 cores should take the time of the longest one. Kill under 2x over today's rule.
+- **Evidence.** The pool is not reentrant. Best number: no number. [DECISIONS S4](../../DECISIONS.md#scheduler-and-planner), [DECISIONS S6](../../DECISIONS.md#scheduler-and-planner). Code: `src/sched/run.zig`.
+
+### D-P3 Placement margin 1.3: TAKEN
+
+- **What it is.** A card must win by 1.3x before work moves.
+- **Reasoning.** Moving work costs more than a wrong stay, so a card must win by a margin. ESpice's 3.3 was the largest error of a hand-built price table and kept a deck on the host that a card ran 5.6x faster; 1.3 puts every recorded deck on its measured winner except one whose device had no row.
+- **What it assumed.** ESpice's laptop prices.
+- **What would improve or reopen it.** Refit after the GPU path exists, from the ledger's estimate against actual time.
+- **Evidence.** ESpice's calibrated tie margin; 3.3 kept a 5.6x winner on the host. Best number: every recorded ESpice deck lands right except `txl_wide_batch_1000` (replayed fixture). [DECISIONS P3](../../DECISIONS.md#steady-periodic-steady-state-pac-and-pnoise-digital-primitives-plan-phase-5). Code: `src/plan/place.zig`.
+
+### D-P4 Rent or buy for a card factor: TAKEN
+
+- **What it is.** Move one circuit's factor to a card after the saved time reaches 1.3x the table build.
+- **Reasoning.** Nobody knows in advance how long a pivot order lives. Rent (factor on the host) until the time a card would have saved equals 1.3x the cost of moving, then buy. The bound is within a constant of the best choice made with foresight.
+- **What it assumed.** A card factor worth buying. Round 4 found today's device factor only equals 8 host cores, so nothing is bought yet.
+- **What would improve or reopen it.** The card path of requests 45 and 46.
+- **Evidence.** Pure function, tested on ESpice's rows; no factor runs on a card yet. Best number: no number. [DECISIONS P4](../../DECISIONS.md#steady-periodic-steady-state-pac-and-pnoise-digital-primitives-plan-phase-5). Code: `src/plan/cost.zig`.
+
+### D-P5 Host-ceiling gate (H1): TAKEN
+
+- **What it is.** Refuse a card when the part left on the host bounds the gain.
+- **Reasoning.** If the part that stays on the host already takes as long as the whole host run, no card can win, whatever its price. This needs no card number and decided 9 of ESpice's 20 recorded decks, all correctly.
+- **What it assumed.** Host evaluation at about 1 us. With evaluation 12x cheaper the host part becomes a larger share, so the gate will refuse a card more often, which is right.
+- **What would improve or reopen it.** None.
+- **Evidence.** Decided 9 of 20 ESpice decks. Best number: 9 of 20 decks (replay of ESpice walls). [DECISIONS P5](../../DECISIONS.md#steady-periodic-steady-state-pac-and-pnoise-digital-primitives-plan-phase-5). Code: `src/plan/place.zig`.
+
+### D-P6 Thread count from measured scaling rows: OPEN: re-judge
+
+- **What it is.** Cheapest of 1 and the measured counts.
+- **Reasoning.** The planner takes the cheapest of one thread and the thread counts a scaling row measured. No machine file has such a row, so the choice never happens and the caller's pool decides. It was recorded as "complete" in the fidelity audit with that remark.
+- **Lesson.** A rule whose input nothing writes is not built. The same fault held B5 (`digital_share`) and N2 (`krylov_iterations`) off until an audit looked for features nobody filled.
+- **What would improve or reopen it.** Let the calibrator write rows for 1, 2, 4, 8 and 16 workers on a real host and check the plan on `tran_chain_100` (one worker) and `tran_chain_10k` (all).
+- **Evidence.** No machine file holds a measured scaling row, so the choice is empty today. Best number: no number. [DECISIONS P6](../../DECISIONS.md#steady-periodic-steady-state-pac-and-pnoise-digital-primitives-plan-phase-5). Code: `src/plan/place.zig`, `src/calibrate/host.zig`.
+
+### D-P10 Price kernels from an operation census (K4): OPEN
+
+- **What it is.** Count divides, square roots and multiplies per kernel and weigh them per card.
+- **Reasoning.** Pricing a card kernel from its count of divides and multiplies needs no card. It was left out because every price today is a measured row. A production model on an uncalibrated card has no row, so the planner can only refuse.
+- **What would improve or reopen it.** After BSIM4 runs on a card, predict its time from the census and compare. Kill if the error is over 1.5x; then keep refusing.
+- **Evidence.** No consumer was built; the weight "8 multiplies a divide on H1" has nowhere to go. Best number: no number. [DECISIONS P10](../../DECISIONS.md#steady-periodic-steady-state-pac-and-pnoise-digital-primitives-plan-phase-5). Code: missing.
+
+### D-A2 Bounded spin before sleeping: OPEN: re-judge
+
+- **What it is.** After a parallel run, workers spin for about the time a wake would take before they sleep, and the caller spins for them.
+- **Reasoning.** Built and reverted. In a microbenchmark a run inside the spin cost 0.93 us against 22.6 to 24.2. In the bench it lost on five of seven cases (0.84 to 0.97x), because the host's two processors are two threads of one core: a spinning thread takes half the working one's units.
+- **What it assumed.** Sibling threads. On 16 separate cores round 5 measured a 0.90 us barrier.
+- **Lesson.** The finding was correct for the machine and wrong as a verdict on the idea; the decision said so and named the reopening condition, which is why it could be reopened quickly. The first runs, not interleaved, had shown a gain that was noise.
+- **What would improve or reopen it.** PLAN 1B, starting from commit 9c2599b.
+- **Evidence.** Lost on sibling threads (0.84 to 0.97x on five of seven); 0.93 us a run in the microbenchmark. Best number: barrier 0.90 us at 16 real cores (PLAN 1B). [DECISIONS A2](../../DECISIONS.md#the-bottleneck-researchs-remaining-fixes-items-3-4-5-and-11). Code: body at commit 9c2599b; `src/exec/pool.zig`.
+
+### ES15-Outer Whole runs side by side before threads inside one run: OPEN: re-judge
+
+- **What it is.** Give cores to independent runs first, split one run only when cores are left.
+- **Reasoning.** Two independent circuits on two cores need no barrier, no shared line and no waiting inside a step. ESpice's own numbers say eight cores return two to three times more that way. HSPICE's manual draws the same line. The core's scheduler has only the two modes of D-S4.
+- **What it assumed.** Old engines, separate processes, a laptop with two kinds of core.
+- **Lesson.** This is independence that needs no new mathematics. It was researched for sweeps and never carried into the plan for transients.
+- **What would improve or reopen it.** 16 transients of 300 transistors on 16 cores: one team of one core each against a pool of 16 in turn. Expect over 10x; kill the special rule if D-S4's existing mode already gives it.
+- **Evidence.** In ESpice eight cores returned 5.7 to 7.3x as eight runs and 2.1 to 3.1x as eight lanes of one run. Best number: 7.3x against 3.1x (measured, ESpice; two deck sets). [15-design-sweeps, 6](../sources/espice/15-design-sweeps.md#6-does-parallel-across-runs-always-beat-series). Code: `src/sched/run.zig`.
+
+### ES15-Job A machine-file row for throughput of J runs at once: OPEN
+
+- **What it is.** Price a batch from the measured gain of many runs, by circuit size.
+- **Reasoning.** Outer scaling falls with circuit size (17.0 to 11.1x from 855 to 8,505 unknowns) as runs fight for cache and memory. A planner that assumes J cores give J is wrong by 1.5x.
+- **What would improve or reopen it.** One calibration row a size class. Do it with the thread rows of D-P6.
+- **Evidence.** 24 processes gave 17.0x at 855 unknowns and 11.1x at 8,505. Best number: 17.0x (measured, ESpice laptop). [15-design-sweeps, 5](../sources/espice/15-design-sweeps.md#5-cpu-or-gpu-for-a-batch-of-r-runs). Code: missing; `src/calibrate/host.zig`.
+
+### ES15-Lane Six rules that keep a lane independent of its batch: TAKEN
+
+- **What it is.** Pivots from the template, no batch-wide retry, choices by size alone, fall back per lane, place once, draw by (generation, candidate).
+- **Reasoning.** A lane's bytes must be a function of the circuit, its own values and the backend. Every rule removes one way a neighbour can leak in; the core tests it by running each lane alone.
+- **Lesson.** ESpice listed seven leaks, all from sharing one pivot order and retrying as a group. K2's choice of per-lane pivots came from that list.
+- **What would improve or reopen it.** The lane factor (SO6) relaxes it knowingly for lone transients.
+- **Evidence.** ESpice broke them at seven places on the card. Best number: no number. [15-design-sweeps, 7. Determinism](../sources/espice/15-design-sweeps.md#7-determinism). Code: `src/sched/`, `tests/schedule.zig`.
+
+### ES15-Gen An optimiser generation as a row of the plan: OPEN
+
+- **What it is.** Measures of one generation feed the rows of the next inside the DAG.
+- **Reasoning.** Inside the plan a generation can be printed, cancelled and mixed with other work; outside it is a loop nobody can schedule. The brief advises keeping the optimiser outside for everything beyond the deck's own cards. The core has no netlist cards, so nothing asks for it.
+- **What would improve or reopen it.** Only if the owner wants sizing in the core. The estimator's request loop (R9) already has the right shape.
+- **Evidence.** A brief, nothing built; the core has no optimiser and no measure rows. Best number: no number. [15-design-sweeps, 2](../sources/espice/15-design-sweeps.md#2-the-frontend-shape), [15-design-sweeps, 8](../sources/espice/15-design-sweeps.md#8-verdict-and-stages). Code: missing.
+
+### ES15-Ksec K-section search for pass or fail: OPEN
+
+- **What it is.** Try K points a round where bisection tries one.
+- **Reasoning.** Bisection waits for each answer. K points at once cut the interval by K + 1 a round: more runs, fewer rounds, and the runs are independent. Good only when cores are idle.
+- **What would improve or reopen it.** A few lines over the sweep analysis, for set-up and hold searches. Kill if no user asks for them.
+- **Evidence.** 20 rounds become 7 with 7 points. Best number: 2.9x fewer rounds (argued). [15-design-sweeps, 4](../sources/espice/15-design-sweeps.md#4-which-optimizers-fit-a-batch). Code: missing.
+
+### ES15-Cancel Cancel stragglers and stop early: OPEN
+
+- **What it is.** End a point when its measure is known, cancel the rest of a generation.
+- **Reasoning.** A synchronous batch ends with its slowest lane. The scheduler has no way to stop a run whose measure is already known. ESpice has the first half (`early_stop`, `abort_after`) and names the second as missing.
+- **What would improve or reopen it.** Needs measures inside the run, which the core lacks. Low until sweeps with measures exist.
+- **Evidence.** A synchronous batch waits for its slowest member. Best number: no number. [15-design-sweeps, 6](../sources/espice/15-design-sweeps.md#6-does-parallel-across-runs-always-beat-series). Code: missing.
+
+### ES15-Split One batch split between host and card: OPEN
+
+- **What it is.** The first share of rows on the card, the rest on the cores, at once.
+- **Reasoning.** While the card runs its share, the host's cores are idle. The model predicts 6.4 s where either side alone takes 9.45 or 14.6. Two results of one sweep would then come from two backends.
+- **What it assumed.** That host and card differ in bits. Our hand-written kernels are bitwise equal on four cards, so the objection may not hold here.
+- **What would improve or reopen it.** After the card path exists. Kill under 1.25x over the better side.
+- **Evidence.** Predicts 6.4 s against 9.45 (card) and 14.6 (host) at 8,192 lanes. Best number: 6.4 s (model). [15-design-sweeps, 5](../sources/espice/15-design-sweeps.md#5-cpu-or-gpu-for-a-batch-of-r-runs). Code: missing.
