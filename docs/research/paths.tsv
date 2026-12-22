@@ -251,3 +251,9 @@ ES-silca	closed, counted: at least as many factors as Y5c (12 to 24 a run)	close
 D-K1	closed, counted: at most 0.3 us of an 84 us iteration	closed, priced: a factor of under 1,100 products is shorter than one launch (7.5 us)
 D-K14	closed, measured: ours is within 5% on four layouts	closed, counted: the same orders serve a card; the factor is made 13 times a run
 lin-many-orderings	closed, measured: at most 12% of a factor, 1% of the linear part	closed, counted: at most 12% fewer products in 13 factors a run; work is not what binds there
+sv-by-value	taken: 1.4 to 1.55x on short columns, measured in the race	open there: a host kernel; a card's factor and sweeps have their own rows
+sv-run-share	taken: up to 1.7x on a solve, measured in the race	open there: a host kernel; a card's factor and sweeps have their own rows
+sv-refactor-guards	taken: the cap; the reorder half not tested	open there: a host kernel; a card's factor and sweeps have their own rows
+sv-ac-planes	taken: 1.2x to 2.5x, measured in the race	open there: a host kernel; a card's factor and sweeps have their own rows
+sv-dense-panels	taken: 1.65 to 2.9x at 65 to 400 unknowns, measured in the race	open there: a host kernel; a card's factor and sweeps have their own rows
+sv-pivot-panels	taken last: 1.2 to 1.8x on factors that have become rare	open there: a host kernel; a card's factor and sweeps have their own rows
