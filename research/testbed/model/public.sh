@@ -21,6 +21,7 @@ generate bsim4va.zig
 generate kernel_folded.zig --kernel "$here/shapes/folded.shape"
 generate kernel_flags.zig --kernel "$here/shapes/flags.shape"
 sha256sum bsim4va.zig kernel_folded.zig kernel_flags.zig | tee SHA256
+cmp SHA256 "$here/generated.sha256"
 mkdir -p vera
 cp "$root/src/vera/card.zig" "$root/src/vera/tables.zig" vera/
 cp "$root/src/vera/abi.zig" "$here/lib.zig" .
