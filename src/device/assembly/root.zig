@@ -236,7 +236,7 @@ pub fn carryCharges(circuit: *const Circuit, layout: Layout, stage: *Stage) void
         const outputs = record.outputs[0..record.linearize_count];
         for (outputs, 0..) |output, index| {
             if (output.plane != .c) continue;
-            const site = chargeAt(outputs, output.row) orelse unreachable;
+            const site = chargeAt(record, output.row) orelse unreachable;
             const charges = staging.column(f64, stage.cells, offsets.first_cell, offsets.instance_count, site, stage.lane_count);
             const partials = staging.column(f64, stage.cells, offsets.first_cell, offsets.instance_count, @intCast(index), stage.lane_count);
             const first = (@as(usize, offsets.first_unknown) + @as(usize, output.column) * offsets.instance_count) * lanes;
@@ -261,7 +261,7 @@ pub fn moveCharges(circuit: *const Circuit, layout: Layout, stage: *Stage, step:
         const outputs = record.outputs[0..record.linearize_count];
         for (outputs, 0..) |output, index| {
             if (output.plane != .c) continue;
-            const site = chargeAt(outputs, output.row) orelse continue;
+            const site = chargeAt(record, output.row) orelse continue;
             const charges = staging.column(f64, stage.cells, offsets.first_cell, offsets.instance_count, site, stage.lane_count);
             const partials = staging.column(f64, stage.cells, offsets.first_cell, offsets.instance_count, @intCast(index), stage.lane_count);
             const first = @as(usize, offsets.first_unknown) + @as(usize, output.column) * offsets.instance_count;
@@ -334,9 +334,9 @@ pub fn acceptStep(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []c
 
 // ---- private ----
 
-/// Which of `outputs` is the charge of site `row`, or null when the site stages none.
-fn chargeAt(outputs: []const contract.Output, row: u8) ?u32 {
-    for (outputs, 0..) |output, position| if (output.plane == .q and output.row == row) return @intCast(position);
+/// Which output of `record` is the charge of site `row`, or null when the site stages none.
+fn chargeAt(record: *const device.abi.Layout, row: u8) ?u32 {
+    for (record.outputs[0..record.linearize_count], 0..) |output, position| if (output.plane == .q and output.row == row) return @intCast(position);
     return null;
 }
 
