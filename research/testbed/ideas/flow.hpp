@@ -118,3 +118,61 @@ inline bool solve_dense(int n, Vec& a, Vec& y) {
     for (int k = n - 1; k >= 0; k--) { for (int j = k + 1; j < n; j++) y[k] -= a[k * n + j] * y[j]; y[k] /= a[k * n + k]; }
     return true;
 }
+
+// One time step (or operating point) of one block, everything outside it held at `x`: Newton with full local slopes.
+// `past`: by node, the part of the charge current that the earlier points fix; empty at an operating point.
+struct LocalSolver {
+    Ints column;
+    std::vector<std::array<double, 4>> points;
+    Vec a, y, charge;
+
+    // Returns the iterations taken. `clamp` volts bound a move.
+    int solve(Run& run, Lane& lane, const Block& block, Vec& x, double alpha, const Vec& past, int most, double clamp, double enough = .1) {
+        const Circuit& c = run.circuit;
+        const Tolerances& t = run.tolerance;
+        const int n = block.nodes.size();
+        column.resize(c.nodes, -1);
+        for (int j = 0; j < n; j++) column[block.nodes[j]] = j;
+        points.resize(block.devices.size());
+        int iteration = 0;
+        while (iteration < most) {
+            iteration++;
+            for (size_t j = 0; j < block.devices.size(); j++) for (int q = 0; q < 4; q++) points[j][q] = x[c.devices[block.devices[j]].node[q]];
+            run.evaluate_devices(lane, block.devices, points);
+            a.assign(n * n, 0); y.assign(n, 0);
+            for (int i : block.devices) {
+                const Linear& m = lane.device[i].model;
+                const int* node = c.devices[i].node;
+                for (int r = 0; r < 4; r++) {
+                    const int row = column[node[r]];
+                    if (row < 0) continue;
+                    y[row] -= m.f[r] + alpha * m.q[r];
+                    for (int q = 0; q < 4; q++) if (column[node[q]] >= 0) a[row * n + column[node[q]]] += m.g[4 * r + q] + alpha * m.c[4 * r + q];
+                }
+            }
+            auto two = [&](const TwoTerminal& e, double g) {
+                const double i = g * (x[e.a] - x[e.b]);
+                const int p = column[e.a], q = column[e.b];
+                if (p >= 0) { y[p] -= i; a[p * n + p] += g; if (q >= 0) a[p * n + q] -= g; }
+                if (q >= 0) { y[q] += i; a[q * n + q] += g; if (p >= 0) a[q * n + p] -= g; }
+            };
+            for (int i : block.resistors) two(c.resistors[i], 1 / c.resistors[i].value);
+            if (alpha > 0) for (int i : block.capacitors) two(c.capacitors[i], alpha * c.capacitors[i].value);
+            for (int j = 0; j < n; j++) { if (!past.empty()) y[j] -= past[block.nodes[j]]; a[j * n + j] += 1e-12; }
+            if (!solve_dense(n, a, y)) break;
+            const long pairs = (long)n * n * n / 3 + 1, entries = (long)n * n + n;
+            run.count.factor_pairs += pairs; run.count.solve_entries += entries;
+            lane.pairs += pairs; lane.solved += entries;
+            double worst = 0;
+            for (int j = 0; j < n; j++) {
+                const int m = block.nodes[j];
+                if (!std::isfinite(y[j])) { for (int k = 0; k < n; k++) column[block.nodes[k]] = -1; return -iteration; }
+                worst = std::max(worst, std::fabs(y[j]) / (t.rel * std::max(std::fabs(x[m] + y[j]), std::fabs(x[m])) + t.volt));
+                x[m] += std::min(std::max(y[j], -clamp), clamp);
+            }
+            if (worst <= enough) break;
+        }
+        for (int m : block.nodes) column[m] = -1;
+        return iteration;
+    }
+};

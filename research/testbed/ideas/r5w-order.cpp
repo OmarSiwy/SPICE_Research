@@ -10,6 +10,8 @@
 // term: evaluations
 // options: window=100e-12 (seconds), merge=16 (unknowns of a loop of blocks that is solved as one), still=0.1,
 //          line=0: the first sweep's guess for what is read backwards: 0 the window's start held, 1 the line through it
+//          inner=50: Newton iterations a block and step may take in one sweep; 1 lets the sweeps do Newton's work too.
+//          jacobi=0: 1 reads the sweep before, so that no block waits for another (for a card)
 // kill: on logic_100, one 100 ps window, over 4 sweeps until every node is within 1 mV of the solved step; or one block
 //       holds half of the unknowns of logic_100, sram_100 or sampler_100 (the line of the verdict)
 // kill-if: note("logic_100", "sweeps_to_1mV") > 4 or max(note("logic_100", "largest_share"), note("sampler_100", "largest_share"), note("sram_100", "largest_share")) > 0.5
@@ -18,7 +20,8 @@
 // The grid and the orders are ngspice's own, from a first run that is not counted: this measures the relaxation, not
 // the step control. The same file stands for cA11-WR (the method), cF07 (the sorting of the equations) and, with
 // window=0 (one step at a time), for the nonlinear Gauss-Seidel of cA11-MOTIS (sweeps=1) and cA11-MLN's inner solves.
-// Notes: total_us and longest_us are the priced work and the longest dependent path of it (block, step, sweep).
+// Notes: total_us and longest_us are the priced work and the longest dependent path of it (block, step, sweep); waves is
+// that path in block iterations, each a launch on a card that takes every block that is ready.
 #include "flow.hpp"
 #include <cmath>
 
@@ -49,7 +52,8 @@ IDEA(wave_order, "r5w-order") {
         }
         const Flow flow = signal_flow(c, run.option("merge", 16));
         const double span = run.option("window", 100e-12), still = run.option("still", .1), most = run.option("sweeps", 200);
-        const bool line = run.option("line", 0);
+        const bool line = run.option("line", 0), jacobi = run.option("jacobi", 0);
+        const int inner = run.option("inner", 50);
         auto& notes = run.count.notes;
         notes["blocks"] = flow.blocks.size();
         notes["largest_share"] = double(flow.largest) / c.unknowns;
@@ -59,11 +63,11 @@ IDEA(wave_order, "r5w-order") {
         if (flow.largest > 2000) refuse("one block of " + std::to_string(flow.largest) + " unknowns");
 
         const int K = grid.size(), nodes = c.nodes, blocks = flow.blocks.size();
-        std::vector<Vec> X(K + 1), Q(K + 1), I(K + 1), ready(K + 1);
-        X[0] = start.x; Q[0] = start.Q; I[0] = Vec(nodes, 0); ready[0] = Vec(nodes, 0);
+        std::vector<Vec> X(K + 1), Q(K + 1), I(K + 1), ready(K + 1), wave(K + 1), Old(K + 1);
+        X[0] = start.x; Q[0] = start.Q; I[0] = Vec(nodes, 0); ready[0] = Vec(nodes, 0); wave[0] = Vec(nodes, 0);
         Lane lane = run.make_lane();
         lane.device = start.device;
-        double total = 0, longest = 0, sweeps = 0, to_millivolt = 0, windows = 0, worst_sweeps = 0, worst_millivolt = 0;
+        double total = 0, longest = 0, waves = 0, sweep_wave = 0, sweeps = 0, to_millivolt = 0, windows = 0, worst_sweeps = 0, worst_millivolt = 0;
         std::vector<std::vector<Vec>> used(blocks);             // what a block read when it was last solved, a step of the window
         Ints column(nodes, -1);
         std::vector<std::array<double, 4>> points;
@@ -75,20 +79,23 @@ IDEA(wave_order, "r5w-order") {
                 X[k] = X[from];
                 if (line && from > 0) for (int n : c.node_of) X[k][n] += (grid[k - 1].time - grid[from - 1].time) / grid[from - 1].h * (X[from][n] - X[from - 1][n]);
                 for (size_t s = 0; s < c.sources.size(); s++) X[k][c.sources[s].node] = run.source_at(s, grid[k - 1].time);
-                Q[k].assign(nodes, 0); I[k].assign(nodes, 0); ready[k] = ready[from];
+                Q[k].assign(nodes, 0); I[k].assign(nodes, 0); ready[k] = ready[from]; wave[k] = wave[from];
             }
             for (auto& u : used) u.assign(W, {});
             bool near = false;
             for (int sweep = 1; sweep <= most; sweep++) {
                 double moved = 0;
                 lane.clear_work();
+                if (jacobi) for (int k = from + 1; k <= to; k++) Old[k] = X[k];
+                const double sweep_begins = sweep_wave;
                 for (int b = 0; b < blocks; b++) {
                     const Block& block = flow.blocks[b];
                     const int n = block.nodes.size();
                     for (int j = 0; j < n; j++) column[block.nodes[j]] = j;
                     bool past_moved = false;
                     for (int k = from + 1; k <= to; k++) {
-                        Vec& x = X[k];
+                        Vec x = X[k];                           // what the block sees: its own newest, the others' newest or last
+                        if (jacobi) for (int m : block.reads) x[m] = Old[k][m];
                         Vec& seen = used[b][k - from - 1];
                         bool dirty = past_moved || seen.empty();
                         for (size_t j = 0; !dirty && j < block.reads.size(); j++) dirty = std::fabs(x[block.reads[j]] - seen[j]) > still * (t.rel * std::fabs(seen[j]) + t.volt);
@@ -106,7 +113,9 @@ IDEA(wave_order, "r5w-order") {
                         const double a = (second ? 2 : 1) / grid[k - 1].h;
                         double cost = 0;
                         Vec A(n * n), y(n), charge(n);
-                        for (int iteration = 1; iteration <= 50; iteration++) {
+                        int iterations = 0;
+                        for (int iteration = 1; iteration <= inner; iteration++) {
+                            iterations++;
                             points.resize(block.devices.size());
                             for (size_t j = 0; j < block.devices.size(); j++) for (int q = 0; q < 4; q++) points[j][q] = x[c.devices[block.devices[j]].node[q]];
                             run.evaluate_devices(lane, block.devices, points);
@@ -146,17 +155,22 @@ IDEA(wave_order, "r5w-order") {
                             for (int j = 0; j < n; j++) worst = std::max(worst, std::fabs(y[j]) / (t.rel * std::max(std::fabs(x[block.nodes[j]] + y[j]), std::fabs(x[block.nodes[j]])) + t.volt));
                             if (worst <= 1 && iteration > 1) break;    // as ngspice: the point evaluated is the answer
                             for (int j = 0; j < n; j++) x[block.nodes[j]] += std::min(std::max(y[j], -.3), .3);
-                            if (iteration == 50) notes["blocks_not_solved"]++;
+                            if (iteration == 50 && inner == 50) notes["blocks_not_solved"]++;
                         }
+                        for (int m : block.nodes) X[k][m] = x[m];
                         past_moved = false;
-                        double at = 0;
+                        double at = 0, step_wave = jacobi ? sweep_begins : 0;
                         for (int j = 0; j < n; j++) {
                             const double over = std::fabs(x[block.nodes[j]] - before[j]) / (t.rel * std::max(std::fabs(before[j]), std::fabs(x[block.nodes[j]])) + t.volt);
                             if (sweep == 1 || over > still) past_moved = true;
                             if (sweep > 1) moved = std::max(moved, over);
                             at = std::max(at, std::max(ready[k - 1][block.nodes[j]], ready[k][block.nodes[j]]));
+                            step_wave = std::max(step_wave, std::max(wave[k - 1][block.nodes[j]], wave[k][block.nodes[j]]));
                         }
-                        for (int m : block.reads) at = std::max(at, ready[k][m]);
+                        if (!jacobi) for (int m : block.reads) { at = std::max(at, ready[k][m]); step_wave = std::max(step_wave, wave[k][m]); }
+                        step_wave += iterations;
+                        waves = std::max(waves, step_wave);
+                        for (int m : block.nodes) wave[k][m] = step_wave;
                         at += cost;
                         total += cost;
                         longest = std::max(longest, at);
@@ -164,6 +178,7 @@ IDEA(wave_order, "r5w-order") {
                     }
                     for (int m : block.nodes) column[m] = -1;
                 }
+                sweep_wave = waves;
                 double away = 0;
                 for (int k = from + 1; k <= to; k++) for (int n : c.node_of) away = std::max(away, std::fabs(X[k][n] - grid[k - 1].x[n]));
                 if (!near && away <= 1e-3) { near = true; to_millivolt += sweep; worst_millivolt = std::max(worst_millivolt, (double)sweep); }
@@ -190,5 +205,6 @@ IDEA(wave_order, "r5w-order") {
         notes["most_to_1mV"] = worst_millivolt;
         notes["total_us"] = total;
         notes["longest_us"] = longest;
+        notes["waves"] = waves;
     });
 }

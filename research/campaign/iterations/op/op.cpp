@@ -93,7 +93,7 @@ struct Circuit {
 };
 
 static Library psp, bsim, diode_library;
-static Card nch, pch, junction;
+static Card nch, pch, junction, nres, pres;
 
 static void mos(Circuit& c, bool n, double micrometres, const std::string& d, const std::string& g, const std::string& s, const std::string& b) {
     c.device(n ? nch : pch, {d, g, s, b}, {{"w", micrometres * 1e-6}, {"l", .1e-6}});
@@ -113,6 +113,12 @@ static Circuit build(const std::string& name) {
     if (kind == "chain" || kind == "middle") {                  // inverters in a row; middle: the input at their threshold
         c.v("vdd", supply); c.v("in", kind == "chain" ? 0 : number("vin", .55));
         for (int k = 0; k < n; k++) inverter(c, k ? at("o", k - 1) : "in", at("o", k));
+    } else if (kind == "resist") {                              // the chain on BSIM4 with gate, body and source networks
+        c.v("vdd", supply); c.v("in", 0);
+        for (int k = 0; k < n; k++) for (Card* card : {&pres, &nres}) {
+            const std::string rail = card == &pres ? "vdd" : "0";
+            c.device(*card, {at("o", k), k ? at("o", k - 1) : "in", rail, rail}, {{"w", card == &pres ? 2e-6 : 1e-6}, {"l", .1e-6}});
+        }
     } else if (kind == "ring") {                                // odd: its only operating point is the metastable one
         c.v("vdd", supply);
         for (int k = 0; k < n; k++) inverter(c, at("o", (k + n - 1) % n), at("o", k));
@@ -159,7 +165,7 @@ static Circuit build(const std::string& name) {
 static void write_deck(const Circuit& c, const std::string& path) {
     FILE* f = fopen(path.c_str(), "w");
     fprintf(f, "* op.cpp\n");
-    for (Card* card : {&nch, &pch, &junction}) {
+    for (Card* card : {&nch, &pch, &junction, &nres, &pres}) {
         bool used = false;
         for (auto& d : c.devices) used |= d.card == card;
         if (!used) continue;
@@ -202,7 +208,7 @@ struct Simulation {
     long over_10 = 0, over_1000 = 0;
     klu_common common;
     klu_symbolic* symbolic = nullptr;
-    struct Junction { int a, k; double last = 0, seen = 0; };
+    struct Junction { int a, k; double last = 0, seen = 1e12; };   // seen: ohms of the rest of the circuit between its ends
     std::vector<Junction> junctions;                            // for the limiters that live outside the model
     std::vector<double> driving;                                // the diagonal of the inverse, for the load line
     std::string limiter = word("limiter", "none"), rule = word("rule", "none"), where = word("where", "all"), floor = word("floor", "node");
@@ -287,7 +293,7 @@ struct Simulation {
             } else if (limiter == "loadline" && now > critical && std::fabs(now - old) > 2 * vt) {
                 // v + k phi(v) = v_N + k i_lin(v_N): the junction's curve against what the linearised rest offers it.
                 const double conductance = std::max(1e-12, 1e-14 / vt * std::exp(std::min(old, 1.) / vt)), current = 1e-14 * (std::exp(std::min(old, 1.) / vt) - 1);
-                const double line = current + conductance * (asked - old), k = resistance(j);
+                const double line = current + conductance * (asked - old), k = word("seen", "exact") == "exact" ? j.seen : resistance(j);
                 double low = std::min(old, 0.), high = asked;
                 for (int s = 0; s < 80; s++) { const double v = .5 * (low + high); (v + k * 1e-14 * (std::exp(std::min(v / vt, 200.)) - 1) < asked + k * line ? low : high) = v; }
                 now = .5 * (low + high);
@@ -338,6 +344,15 @@ struct Simulation {
         if (!numeric || common.status != KLU_OK) { if (numeric) klu_free_numeric(&numeric, &common); return false; }
         next = right;
         klu_solve(symbolic, numeric, n, 1, next.data(), &common);
+        if (limiter == "loadline")                              // the inverse between the junction's ends, its own slope taken out
+            for (Junction& j : junctions) {
+                Vec z(n, 0);
+                z[j.a] += 1; z[j.k] -= 1; z[0] = 0;
+                for (auto& [node, volts] : c.held) z[node] = 0;
+                klu_solve(symbolic, numeric, n, 1, z.data(), &common);
+                const double both = 1 / (z[j.a] - z[j.k]), own = 1e-14 / .025864 * std::exp(std::min(j.last, 1.) / .025864);
+                j.seen = both - own > 1e-12 ? 1 / (both - own) : 1e12;
+            }
         klu_free_numeric(&numeric, &common);
         for (double v : next) if (!std::isfinite(v)) return false;
         return true;
@@ -448,6 +463,8 @@ int main(int argc, char** argv) {
     diode_library.open(other + "/diode.osdi");
     nch = {&psp, "nch", {{"type", 1}}};
     pch = {&psp, "pch", {{"type", -1}}};
+    bsim.open(folder + "/bsim4va.osdi");
+    for (Card* card : {&nres, &pres}) *card = {&bsim, card == &nres ? "nres" : "pres", {{"type", card == &nres ? 1. : -1.}, {"rgatemod", 1}, {"rbodymod", 1}, {"rdsmod", 1}, {"rgeomod", 1}, {"rshg", 5}, {"rsh", 5}}};
     junction = {&diode_library, "junction", {}};
     Simulation s;
     s.c = build(argv[1]);
@@ -456,6 +473,14 @@ int main(int argc, char** argv) {
     s.prepare();
     const std::string how = s.solve();
     printf("{\"circuit\": \"%s\", \"how\": \"%s\", \"iterations\": %ld, \"limited\": %ld, \"over_10V\": %ld, \"over_1kV\": %ld, \"largest\": %.3g, \"unknowns\": %d", argv[1], how.c_str(), s.iterations, s.limited, s.over_10, s.over_1000, s.largest_move, s.n - 1);
+    if (number("again", 0)) {                                   // does plain Newton stay where this ended?
+        const Vec end = s.x;
+        s.rule = "none"; s.limiter = "none";
+        const bool stays = s.newton(100, false);
+        double away = 0;
+        for (int i = 1; i < s.n; i++) away = std::max(away, std::fabs(end[i] - s.x[i]));
+        printf(", \"stays\": %s, \"away\": %.3g", stays ? "true" : "false", away);
+    }
     if (number("print", 0)) { printf(", \"volts\": {"); for (int i = 1; i < outer; i++) printf("%s\"%s\": %.15g", i > 1 ? ", " : "", s.c.node_names[i].c_str(), s.x[i]); printf("}"); }
     printf("}\n");
 }

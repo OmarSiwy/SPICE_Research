@@ -22,10 +22,22 @@ inline void take_update(Run& run, Lane& lane) {
     }
     for (size_t i = 0; i < c.capacitors.size(); i++)
         lane.charge[3 * c.devices.size() + i] = c.capacitors[i].value * (lane.x[c.capacitors[i].a] - lane.x[c.capacitors[i].b]);
+    // In a window the bound on the next step was formed before the sweep: form it again at the point that is published.
+    const size_t k = &lane - run.window.data();
+    if (run.window.size() > 1) {
+        const Past past{run, k};
+        for (size_t s = 0; s < lane.charge.size(); s++) {
+            lane.current[s] = lane.formula.a * lane.charge[s];
+            for (int j = 1; j <= Formula::depth; j++) if (lane.formula.q[j] != 0 || lane.formula.i[j] != 0) lane.current[s] += lane.formula.q[j] * past(j).charge[s] + lane.formula.i[j] * past(j).current[s];
+        }
+        run.hooks.bound(run, lane, past);
+    }
     const long touched = 16 * c.devices.size() + c.capacitors.size();
     run.count.assembled += touched;
     lane.stamped += touched;
 }
 
 // After a breakpoint the history says nothing about the devices' next move.
-inline bool after_corner(const Run& run, const Lane& lane) { return lane.before.first || lane.step.order == 1 || run.history.front().h > 5 * lane.h; }
+inline bool after_corner(const Run& run, const Lane& lane) {
+    return lane.before.first || lane.step.order == 1 || Past{run, size_t(&lane - run.window.data())}(1).h > 5 * lane.h;
+}
