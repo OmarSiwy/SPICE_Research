@@ -1,9 +1,11 @@
 //! The production model library: a VerA-generated device namespace in, its
-//! entries exported under the ABI's symbols out (`exportModel`). This is
+//! entries exported under the ABI's symbols out (`exportModel`); and a
+//! straight-line kernel VerA generated of it for one card shape, exported
+//! the same way (`exportKernel`). This is
 //! everything of the mapping that names VerA's contract or a generated
 //! type; the core reaches it only through `vera_abi` and the symbols
 //! (`src/device/vera_map.zig`). `build/models.zig` roots one object per
-//! model at a generated file that calls `exportModel` once, compiles it
+//! model and per kernel at a generated file that calls one of them once, compiles it
 //! ReleaseFast for the build's target and archives the objects into one
 //! static library; a release build compiles the same files inside the core's
 //! own compilation instead. Either way the entries are these functions.
@@ -11,17 +13,18 @@
 //!
 //! Contents:
 //! - `pub fn exportModel(comptime V: type, comptime name: [:0]const u8, comptime prefix: []const u8) void`: exports every entry of device `V`.
-//! - `pub fn Model(comptime V: type, comptime name: [:0]const u8) type`: the entries of device `V`, one declaration per field of `abi.Entries`.
+//! - `pub fn exportKernel(comptime V: type, comptime K: type, comptime name: [:0]const u8, comptime prefix: []const u8) void`: exports every entry of kernel `K` of device `V`.
+//! - `pub fn Model(comptime V: type, comptime name: [:0]const u8) type`: the entries of device `V`, one declaration per field of `abi.Cards` and `abi.Evaluations`.
 //!     - `pub const layout: abi.Layout`
 //!     - `pub const initialize`, `set`, `finish`, `instance`, `collapse`, `dc_pattern`: the card entries (`card.zig`).
-//!     - `pub const linearize`, `linearize_w4`, `linearize_w8`, `residual`, `residual_w4`, `residual_w8`,
-//!       `seed`, `limit`, `accept`, `noise`: the chunk entries (`evaluate.zig`).
+//!     - `pub const linearize`, `linearize_static`, `residual`, `seed`, `limit`, `accept`, `noise`: the chunk entries (`evaluate.zig`).
 
 const std = @import("std");
 const abi = @import("vera_abi");
 const tables = @import("tables.zig");
 const card = @import("card.zig");
 const evaluate = @import("evaluate.zig");
+const kernel = @import("kernel.zig");
 
 /// Exports every entry of device `V` as model `name`, each under
 /// `abi.symbol(prefix, name, entry)`. Call it once per model, from a
@@ -29,15 +32,33 @@ const evaluate = @import("evaluate.zig");
 /// what VerA declares that the mapping refuses.
 pub fn exportModel(comptime V: type, comptime name: [:0]const u8, comptime prefix: []const u8) void {
     const M = Model(V, name);
-    inline for (@typeInfo(abi.Entries).@"struct".field_names) |entry| {
-        const exported = &@field(M, entry);
-        comptime std.debug.assert(@TypeOf(exported) == @FieldType(abi.Entries, entry));
-        @export(exported, .{ .name = abi.symbol(prefix, name, entry) });
-    }
+    exportEntries(abi.Cards, M, name, prefix);
+    exportEntries(abi.Evaluations, M, name, prefix);
+}
+
+/// Exports every entry of `K`, a kernel VerA generated of device `V`, as
+/// `name`, each under `abi.symbol(prefix, name, entry)`. Call it once per
+/// kernel, from a `comptime` block of the kernel's own root file.
+pub fn exportKernel(comptime V: type, comptime K: type, comptime name: [:0]const u8, comptime prefix: []const u8) void {
+    const E = kernel.Kernel(V, K, name);
+    const Named = struct {
+        pub const admit = E.admit;
+        pub const layout = E.layout;
+        pub const dc_pattern = E.dcPattern;
+        pub const linearize = E.linearize;
+        pub const linearize_static = E.linearizeStatic;
+        pub const residual = E.residual;
+        pub const seed = E.seed;
+        pub const limit = E.limit;
+        pub const accept = E.accept;
+        pub const noise = E.noise;
+    };
+    exportEntries(abi.Admission, Named, name, prefix);
+    exportEntries(abi.Evaluations, Named, name, prefix);
 }
 
 /// The entries of device `V` as model `name`: the layout record and the
-/// card, collapse and chunk entries, named as the fields of `abi.Entries`.
+/// card, collapse and chunk entries, named as the fields of `abi.Cards` and `abi.Evaluations`.
 pub fn Model(comptime V: type, comptime name: [:0]const u8) type {
     comptime {
         std.debug.assert(@alignOf(V.Model) <= @alignOf(f64));
@@ -55,14 +76,23 @@ pub fn Model(comptime V: type, comptime name: [:0]const u8) type {
         pub const collapse = C.collapse;
         pub const dc_pattern = C.dcPattern;
         pub const linearize = E.linearize;
-        pub const linearize_w4 = E.linearizeW4;
-        pub const linearize_w8 = E.linearizeW8;
+        /// VerA's `evalQ` gives the charges with the currents.
+        pub const linearize_static = E.linearize;
         pub const residual = E.residual;
-        pub const residual_w4 = E.residualW4;
-        pub const residual_w8 = E.residualW8;
         pub const seed = E.seed;
         pub const limit = E.limit;
         pub const accept = E.accept;
         pub const noise = E.noise;
     };
+}
+
+// ---- private ----
+
+/// Exports `M`'s declaration of every field of `Entries`.
+fn exportEntries(comptime Entries: type, comptime M: type, comptime name: []const u8, comptime prefix: []const u8) void {
+    inline for (@typeInfo(Entries).@"struct".field_names) |entry| {
+        const exported = &@field(M, entry);
+        comptime std.debug.assert(@TypeOf(exported) == @FieldType(Entries, entry));
+        @export(exported, .{ .name = abi.symbol(prefix, name, entry) });
+    }
 }

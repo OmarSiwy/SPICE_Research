@@ -12,8 +12,7 @@
 //! - `pub fn Tables(comptime V: type) type`: the translated tables of device `V`.
 //!     - `pub const unknown_count`, `terminal_count`, `all`, `rows`, `pattern`, `site_pattern`
 //!     - `pub const site_count`, `row_count`, `instance_fields`, `state_fields`, `value_count`
-//!     - `pub const word_count`, `merged`, `wide_basis`, `generator_list`, `seed_writes`, `batched`, `outputs`, `residual_count`
-//! - `pub const Basis = enum`, `pub fn basisOf(comptime V: type, card: [*]const f64) Basis`: a card's derivative basis.
+//!     - `pub const word_count`, `generator_list`, `outputs`, `residual_count`
 //! - `pub fn layout(comptime V: type, comptime name: [:0]const u8) abi.Layout`: its layout record.
 //! - `pub fn constants(comptime V: type) []const ...`: VerA's `jac_const`, or none.
 //! - `pub fn toWord(value: anytype) f64`, `pub fn fromWord(comptime Field: type, word: f64) Field`
@@ -57,39 +56,15 @@ pub fn Tables(comptime V: type) type {
         pub const state_fields = remembered(V);
         /// Instance fields, then state fields: the values one point reads after its unknowns.
         pub const value_count = instance_fields.len + state_fields.len;
-        /// VerA's `Model`, then one word: the card's derivative basis (`basisOf`).
-        pub const word_count = @divCeil(@sizeOf(V.Model), 8) + 1;
-        /// VerA's `collapse_full`, the merges of a card that collapses every
-        /// branch it can; empty for a device without collapse.
-        pub const merged: []const ?u8 = if (@hasDecl(V, "collapse_full")) &V.collapse_full else &.{};
-        /// The basis the wide entries batch in: the reduced one where merges
-        /// exist (the cards that collapse fully, by far the usual ones), else
-        /// the only one there is.
-        pub const wide_basis: Basis = if (merged.len != 0) .reduced else .full;
+        pub const word_count = @divCeil(@sizeOf(V.Model), 8);
         pub const generator_list = mappedGenerators(V);
         /// The unknowns VerA's `seed` sets (SPICE `MODEINITJCT`), none for a device without it.
         pub const seed_writes: u64 = if (@hasDecl(V, "seed_writes")) @as(u64, V.seed_writes) & every else 0;
-        /// Whether VerA's batch family evaluates the device exactly per point.
-        pub const batched = @hasDecl(V, "batch_ok") and V.batch_ok;
         /// The outputs of `linearize` in staging order; those of `residual`
         /// are its `f` and `q` entries.
         pub const outputs = outputList(row_count, rows, &final_pattern, &final_sites);
         pub const residual_count = row_count + site_count;
     };
-}
-
-/// A card's derivative basis: one lane per unknown the body differentiates
-/// by (`full`), or one per root of VerA's `collapse_full`, each merged
-/// unknown's share on its root's lane (`reduced`), for a card whose
-/// collapse merges exactly those (docs/DECISIONS.md VW4).
-pub const Basis = enum { full, reduced };
-
-/// The basis of the prepared card at `card`, as `Card.finish` recorded it
-/// in the card's last word.
-pub fn basisOf(comptime V: type, card: [*]const f64) Basis {
-    const word = card[Tables(V).word_count - 1];
-    std.debug.assert(word == 0 or word == 1);
-    return if (word == 1) .reduced else .full;
 }
 
 /// The layout record of device `V`, exported as model `name`.
@@ -124,7 +99,6 @@ pub fn layout(comptime V: type, comptime name: [:0]const u8) abi.Layout {
         .field_count = T.instance_fields.len,
         .generator_count = T.generator_list.len,
         .limits = @hasDecl(V, "limit"),
-        .batched = T.batched,
         .seeds = T.seed_writes,
         .word_count = T.word_count,
         .state_count = T.state_fields.len,

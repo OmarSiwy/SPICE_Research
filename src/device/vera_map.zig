@@ -11,17 +11,27 @@
 //! development build and inside the core's own compilation for a release
 //! build (docs/DECISIONS.md ML1). The core's calls are the same either way:
 //! one per chunk of a batch, through a table indexed by model.
+//! A model may have straight-line kernels, each serving the cards of one
+//! shape (`src/vera/kernel.zig`): a kernel is a production model of its own
+//! here, after the models, with its own layout and evaluation entries. A
+//! card is prepared for its model; `prepare` then asks the model's kernels
+//! in order, and the first that admits the card fills its table behind the
+//! card's words, so the words alone say what evaluates them (`served`).
 //! Cites: docs/DECISIONS.md M4, M8 and ML1 to ML4; docs/DEVICE_INTERFACE.md section 9.
 //!
 //! Contents:
 //! - `pub const Parameter = struct`: one named card or instance value.
 //! - `pub const CardError = error`: why a card or an instance value is refused.
-//! - `pub const count`: the production models of the build.
+//! - `pub const count`: the production models of the build and their kernels.
 //! - `pub const names`: their names, in `device.Kind` order.
-//! - `pub fn entries(index: u16) *const abi.Entries`: the library's entries of one model.
+//! - `pub fn entries(index: u16) *const abi.Evaluations`: the library's evaluation entries of one of them.
+//! - `pub fn baseOf(index: u16) u16`: the model a kernel serves cards of, or the model itself.
+//! - `pub fn served(index: u16, card: []const f64) u16`: what evaluates a prepared card.
+//! - `pub fn cardWords(index: u16) usize`: the words of a prepared card.
 //! - `pub fn layout(index: u16) *const abi.Layout`: what the model declares.
 //! - `pub fn check(index: u16, record: *const abi.Layout) error{LibraryMismatch}!void`: a layout against this core.
 //! - `pub fn prepare(index: u16, card: []f64, parameters: []const Parameter, geometry: []const Parameter) CardError!void`
+//! - `pub fn withoutKernel(index: u16, card: []f64) void`: hands a card back to its model.
 //! - `pub fn instance(index: u16, fields: []f64, parameters: []const Parameter) CardError!void`
 //! - `pub fn merges(index: u16, card: []const f64, buffer: []u8) []const u8`
 
@@ -52,27 +62,92 @@ pub const CardError = error{
 };
 
 /// How many production models the build has.
-pub const count = production.names.len;
-/// The production models' names, in `device.Kind` order.
-pub const names = production.names;
-
-/// Every model's entries, as declared externals: resolved at link time
-/// against the model library, or in the same compilation for a release.
-const table: [count]abi.Entries = list: {
-    @setEvalBranchQuota(10_000 * (count + 1));
-    var list: [count]abi.Entries = undefined;
-    for (&list, names) |*model, name| model.* = abi.externs("", name);
+const model_count = production.names.len;
+/// The production models of the build and, after them, their kernels.
+pub const count = model_count + production.kernels.len;
+/// Their names, in `device.Kind` order.
+pub const names: [count][:0]const u8 = list: {
+    var list: [count][:0]const u8 = undefined;
+    for (list[0..model_count], production.names) |*into, name| into.* = name;
+    for (list[model_count..], production.kernels) |*into, kernel| into.* = kernel.name;
     break :list list;
 };
 
-/// The library's entries of production model `index`.
-/// Asserts that the model exists.
-pub fn entries(index: u16) *const abi.Entries {
+/// Every model's and kernel's evaluation entries, as declared externals:
+/// resolved at link time against the model library, or in the same
+/// compilation for a release.
+const table: [count]abi.Evaluations = list: {
+    @setEvalBranchQuota(10_000 * (count + 1));
+    var list: [count]abi.Evaluations = undefined;
+    for (&list, names) |*model, name| model.* = abi.externs(abi.Evaluations, "", name);
+    break :list list;
+};
+
+/// Every model's card entries.
+const cards: [model_count]abi.Cards = list: {
+    @setEvalBranchQuota(10_000 * (count + 1));
+    var list: [model_count]abi.Cards = undefined;
+    for (&list, production.names) |*model, name| model.* = abi.externs(abi.Cards, "", name);
+    break :list list;
+};
+
+/// The model whose cards a kernel serves, and how it admits one.
+const Kernel = struct { model: u16, admission: abi.Admission };
+
+/// Every kernel, in the order a card is offered to them.
+const kernels: [production.kernels.len]Kernel = list: {
+    @setEvalBranchQuota(10_000 * (count + 1));
+    var list: [production.kernels.len]Kernel = undefined;
+    for (&list, production.kernels) |*into, kernel| {
+        const model = for (production.names, 0..) |name, index| {
+            if (std.mem.eql(u8, name, kernel.model)) break index;
+        } else unreachable; // the build makes kernels of its own models
+        into.* = .{ .model = model, .admission = abi.externs(abi.Admission, "", kernel.name) };
+    }
+    break :list list;
+};
+
+/// The model kernel `index` serves cards of; `index` for a model.
+/// Asserts that it exists.
+pub fn baseOf(index: u16) u16 {
+    assert(index < count);
+    return if (index < model_count) index else kernels[index - model_count].model;
+}
+
+/// The words of a prepared card of model `index`: the library's own, one
+/// that says which kernel serves the card, and room for the largest table
+/// among the model's kernels.
+/// Asserts that `index` is a model.
+pub fn cardWords(index: u16) usize {
+    assert(index < model_count);
+    var room: u32 = 0;
+    for (kernels, model_count..) |kernel, at| {
+        if (kernel.model == index) room = @max(room, layout(@intCast(at)).word_count);
+    }
+    return @as(usize, layout(index).word_count) + 1 + room;
+}
+
+/// What evaluates the prepared `card` of model `index`: the kernel that
+/// admitted it, or the model itself.
+/// Asserts that `card` is a card `prepare` made.
+pub fn served(index: u16, card: []const f64) u16 {
+    assert(card.len == cardWords(index));
+    const answer = card[layout(index).word_count];
+    if (answer == 0) return index;
+    const at: u16 = @intFromFloat(answer);
+    assert(baseOf(at) == index);
+    assert(at != index);
+    return at;
+}
+
+/// The library's evaluation entries of production model or kernel `index`.
+/// Asserts that it exists.
+pub fn entries(index: u16) *const abi.Evaluations {
     assert(index < count);
     return &table[index];
 }
 
-/// What production model `index` declares.
+/// What production model or kernel `index` declares.
 /// Asserts that the model exists.
 pub fn layout(index: u16) *const abi.Layout {
     assert(index < count);
@@ -91,6 +166,7 @@ pub fn check(index: u16, record: *const abi.Layout) error{LibraryMismatch}!void 
     if (!std.mem.eql(u8, std.mem.span(record.name), names[index])) return error.LibraryMismatch;
     if (record.unknown_count > 64 or record.terminal_count > record.unknown_count) return error.LibraryMismatch;
     if (record.residual_count != @as(u32, record.row_count) + record.site_count or record.linearize_count < record.residual_count) return error.LibraryMismatch;
+    if (record.reference != abi.no_row and (record.reference >= record.unknown_count or record.floating >> @intCast(record.reference) & 1 == 0)) return error.LibraryMismatch;
     for (record.outputs[0..record.linearize_count], 0..) |output, position| {
         const rows: u8 = if (output.plane == .f or output.plane == .g) record.unknown_count else record.site_count;
         if (output.row >= rows or output.column >= record.unknown_count) return error.LibraryMismatch;
@@ -103,41 +179,61 @@ pub fn check(index: u16, record: *const abi.Layout) error{LibraryMismatch}!void 
 
 /// Writes into `card` the card of model `index` from `parameters`, then
 /// `geometry`, applied in order (a later value of a name wins) over VerA's
-/// defaults, then prepared by the model's own `derive`, checks and `setup`.
-/// Cost: one pass of the model's set-up code.
-/// Asserts that `card` holds the layout's `word_count` words.
+/// defaults, then prepared by the model's own `derive`, checks and `setup`;
+/// and behind them which kernel serves it (`served`) with that kernel's table.
+/// Cost: one pass of the model's set-up code, and one short program per
+/// kernel asked.
+/// Asserts that `card` holds `cardWords(index)` words.
 pub fn prepare(index: u16, card: []f64, parameters: []const Parameter, geometry: []const Parameter) CardError!void {
     try check(index, layout(index));
-    const model = entries(index);
-    assert(card.len == model.layout.word_count);
+    const model = &cards[index];
+    assert(card.len == cardWords(index));
+    @memset(card, 0);
     model.initialize(card.ptr);
     for ([_][]const Parameter{ parameters, geometry }) |list| for (list) |parameter| {
         try refused(model.set(card.ptr, parameter.name.ptr, parameter.name.len, parameter.value));
     };
     try refused(model.finish(card.ptr));
+    const words = layout(index).word_count;
+    for (kernels, model_count..) |kernel, at| {
+        if (kernel.model != index) continue;
+        try check(@intCast(at), layout(@intCast(at)));
+        if (!kernel.admission.admit(card.ptr, card[words + 1 ..].ptr)) continue;
+        card[words] = @floatFromInt(at);
+        break;
+    } else @memset(card[words + 1 ..], 0);
 }
 
-/// Writes into `fields` the instance values of model `index`: VerA's
-/// defaults, then `parameters` by name.
+/// Makes the model itself evaluate the prepared `card`, whatever kernel
+/// admitted it: the path every kernel is held against.
+/// Asserts that `card` is a card `prepare` made for model `index`.
+pub fn withoutKernel(index: u16, card: []f64) void {
+    assert(card.len == cardWords(index));
+    @memset(card[layout(index).word_count..], 0);
+}
+
+/// Writes into `fields` the instance values of model or kernel `index`:
+/// VerA's defaults, then `parameters` by name.
 /// Asserts that `fields` holds the layout's `field_count` values.
 pub fn instance(index: u16, fields: []f64, parameters: []const Parameter) CardError!void {
-    const model = entries(index);
-    assert(fields.len == model.layout.field_count);
-    @memcpy(fields, model.layout.field_defaults[0..fields.len]);
+    const model = &cards[baseOf(index)];
+    assert(fields.len == layout(index).field_count);
+    @memcpy(fields, layout(index).field_defaults[0..fields.len]);
     for (parameters) |parameter| try refused(model.instance(fields.ptr, parameter.name.ptr, parameter.name.len, parameter.value));
 }
 
-/// The merges of a batch of model `index` with the prepared `card`, VerA's
-/// `collapse`: per unknown, the unknown it merges into, itself when none;
-/// written into `buffer`, which the result borrows. Cost: one evaluation of
-/// the model's collapse.
+/// The merges of a batch of model or kernel `index` with the prepared
+/// `card`, VerA's `collapse`: per unknown, the unknown it merges into,
+/// itself when none; written into `buffer`, which the result borrows. A
+/// kernel's unknowns are what its cards leave unmerged. Cost: one
+/// evaluation of the model's collapse, nothing for a kernel.
 /// Asserts that `buffer` holds one entry per unknown, and that every
 /// unknown merges into a lower one that merges into nothing.
 pub fn merges(index: u16, card: []const f64, buffer: []u8) []const u8 {
-    const model = entries(index);
-    assert(buffer.len == model.layout.unknown_count);
-    assert(card.len == model.layout.word_count);
-    model.collapse(card.ptr, buffer.ptr);
+    assert(buffer.len == layout(index).unknown_count);
+    if (index < model_count) cards[index].collapse(card.ptr, buffer.ptr) else for (buffer, 0..) |*root, unknown| {
+        root.* = @intCast(unknown);
+    }
     for (buffer, 0..) |root, unknown| {
         assert(root <= unknown);
         assert(buffer[root] == root);

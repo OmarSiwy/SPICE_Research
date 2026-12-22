@@ -417,7 +417,7 @@ fn sourceSpec(name: []const u8) Spec {
 /// The `production` module of a compilation that runs no production model:
 /// a GPU image and the codegen probe, whose devices are the hand-written ones.
 fn noProduction(b: *std.Build) *Module {
-    return b.createModule(.{ .root_source_file = b.addWriteFiles().add("production.zig", "//! No production models in this compilation.\n\npub const names = [_][:0]const u8{};\n") });
+    return b.createModule(.{ .root_source_file = b.addWriteFiles().add("production.zig", "//! No production models in this compilation.\n\npub const names = [_][:0]const u8{};\n\npub const Kernel = struct { name: [:0]const u8, model: [:0]const u8 };\npub const kernels = [_]Kernel{};\n") });
 }
 
 /// The ABI of the model library, `src/vera/abi.zig`, for one compilation.

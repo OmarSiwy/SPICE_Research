@@ -609,9 +609,9 @@ fn contributions(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layou
 }
 
 /// Writes (or, with no list, counts) the device contributions to `plane`:
-/// batch by batch, output by output, instance by instance. A charge site
-/// enters each row it is stamped in, negated for a minus stamp. Counting
-/// takes an output's stamps times its instances, with no walk of them.
+/// batch by batch, output by output, instance by instance, each output at
+/// every place it enters (`placesOf`). Counting takes an output's places
+/// times its instances, with no walk of them.
 fn devices(circuit: *const Circuit, layout: assembly.Layout, comptime plane: contract.Plane, list: ?*Contributions) u32 {
     var next: u32 = 0;
     const wanted: device.abi.Plane = @fromBackingInt(@backingInt(plane));
@@ -620,32 +620,68 @@ fn devices(circuit: *const Circuit, layout: assembly.Layout, comptime plane: con
         const kind_of: Kind = if (batch.plane == .step_size) .step else .iteration;
         for (record.outputs[0..record.linearize_count], 0..) |output, index| {
             if (output.plane != wanted) continue;
-            const charge = plane == .q or plane == .c;
-            // The rows the output enters: its own for `f` and `g`, its site's stamps for `q` and `c`.
-            const own = [1]device.abi.QStamp{.{ .site = 0, .row = output.row, .minus = false }};
-            const stamps: []const device.abi.QStamp = if (charge) record.q_stamps[0..record.q_stamp_count] else &own;
-            if (list == null) {
-                for (stamps) |stamp| next += @intFromBool(!charge or stamp.site == output.row) * batch.instance_count;
+            var buffer: [places_max]Place = undefined;
+            const places = placesOf(record, output, &buffer);
+            const out = list orelse {
+                next += @as(u32, @intCast(places.len)) * batch.instance_count;
                 continue;
-            }
+            };
             for (0..batch.instance_count) |at| {
                 const instance: u32 = @intCast(at);
                 const cell = layout.cell(.from(batch_index), @intCast(index), instance);
-                for (stamps) |stamp| {
-                    if (charge and stamp.site != output.row) continue;
-                    if (list) |out| {
-                        out.rows[next] = batch.unknownOf(stamp.row, instance);
-                        out.columns[next] = if (plane == .g or plane == .c) batch.unknownOf(output.column, instance) else .from(0);
-                        out.kinds[next] = kind_of;
-                        out.terms[next] = .{ .cell = @intCast(cell), .negate = stamp.minus };
-                        out.values[next] = 0;
-                    }
+                for (places) |place| {
+                    out.rows[next] = batch.unknownOf(place.row, instance);
+                    out.columns[next] = if (place.column) |column| batch.unknownOf(column, instance) else .from(0);
+                    out.kinds[next] = kind_of;
+                    out.terms[next] = .{ .cell = @intCast(cell), .negate = place.minus };
+                    out.values[next] = 0;
                     next += 1;
                 }
             }
         }
     }
     return next;
+}
+
+/// One place an output enters a plane: a row, a column for a partial, and
+/// whether negated.
+const Place = struct { row: u8, column: ?u8, minus: bool };
+
+/// The most places one output has: two rows for each of 64 unknowns it may
+/// stamp, each with its column and the reference's.
+const places_max = 4 * contract.unknowns_max;
+
+/// Every place `output` of `record` enters: a current its own row, a charge
+/// each row its site is stamped in, a partial its column in those rows. An
+/// output of an unknown that floats with the record's reference is the
+/// reference's too: a current negated in its row, a partial negated in its column.
+fn placesOf(record: *const device.abi.Layout, output: device.abi.Output, buffer: *[places_max]Place) []const Place {
+    const partial = output.plane == .g or output.plane == .c;
+    var rows: [2 * contract.unknowns_max]struct { row: u8, minus: bool } = undefined;
+    var row_count: usize = 0;
+    if (output.plane == .f or output.plane == .g) {
+        rows[0] = .{ .row = output.row, .minus = false };
+        row_count = 1;
+        if (record.floating >> @intCast(output.row) & 1 != 0) {
+            rows[1] = .{ .row = record.reference, .minus = true };
+            row_count = 2;
+        }
+    } else for (record.q_stamps[0..record.q_stamp_count]) |stamp| {
+        if (stamp.site != output.row) continue;
+        rows[row_count] = .{ .row = stamp.row, .minus = stamp.minus };
+        row_count += 1;
+    }
+    const floats = partial and record.floating >> @intCast(output.column) & 1 != 0;
+    var count: usize = 0;
+    for (rows[0..row_count]) |row| {
+        buffer[count] = .{ .row = row.row, .column = if (partial) output.column else null, .minus = row.minus };
+        count += 1;
+        if (!floats) continue;
+        buffer[count] = .{ .row = row.row, .column = record.reference, .minus = !row.minus };
+        count += 1;
+    }
+    assert(count <= buffer.len);
+    return buffer[0..count];
 }
 
 /// Writes (or counts) the linear elements' stamps from position `first`:

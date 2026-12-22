@@ -9,7 +9,9 @@ model, and the unit conversions both simulators make, are the rules below,
 each with its source.
 
 Rules for `NMOS`/`PMOS` with `LEVEL=54` (BSIM4) onto `bsim4va`:
-- `type` is 1 for NMOS and -1 for PMOS; `LEVEL` selects the model and is dropped.
+- `type` is 1 for NMOS and -1 for PMOS; `LEVEL` selects the model and is dropped,
+  as is `VERSION`, which picks a release of ngspice's C and names no parameter
+  of `bsim4va.va`.
 - `u0` above 1 is in cm^2/Vs and is divided by 1e4: ngspice `b4temp.c` (the
   `BSIM4u0 > 1.0` rule) and `bsim4va.va` apply it to the binned value, and
   `bsim4va.va` refuses such a card value (its range is 0 to 1). Equal to theirs
@@ -30,6 +32,8 @@ def model_lines(text):
     statements = []
     for line in text.splitlines():
         stripped = line.strip()
+        if not stripped or stripped.startswith("*"):
+            continue  # a blank or comment line does not end a statement
         if stripped.startswith("+") and statements:
             statements[-1] += " " + stripped[1:]
         else:
@@ -75,6 +79,8 @@ def bsim4(kind, params):
         if name == "level":
             if number(value) not in (14, 54):
                 raise SystemExit(f"cards.py: LEVEL={value} is not BSIM4")
+            continue
+        if name == "version":
             continue
         converted = number(value)
         if name == "u0" and converted > 1.0:

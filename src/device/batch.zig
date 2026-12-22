@@ -112,7 +112,7 @@ pub fn card(
 /// Asserts that `kind` is a production model.
 pub fn prepare(gpa: Allocator, kind: Kind, parameters: []const Parameter, geometry: []const Parameter) (CardError || Allocator.Error)![]f64 {
     const index = models.productionOf(kind).?;
-    const words = try gpa.alloc(f64, vera_map.layout(index).word_count);
+    const words = try gpa.alloc(f64, vera_map.cardWords(index));
     errdefer gpa.free(words);
     try vera_map.prepare(index, words, parameters, geometry);
     return words;
@@ -122,13 +122,16 @@ pub fn prepare(gpa: Allocator, kind: Kind, parameters: []const Parameter, geomet
 /// `prepare`) for at most `instance_capacity` instances. The batch stamps
 /// the iteration plane and merges the unknowns the card collapses
 /// (docs/DECISIONS.md M8); every instance field determines an evaluation.
+/// A card a straight-line kernel admitted opens a batch of that kernel: its
+/// unknowns are the ones the card leaves free, terminals first as the model's.
 /// Asserts that `kind` is a production model and that `model_card` is its size.
 pub fn productionCard(builder: *Builder, kind: Kind, model_card: []const f64, instance_capacity: u32) Allocator.Error!ProductionCard {
-    const index = models.productionOf(kind).?;
+    const index = vera_map.served(models.productionOf(kind).?, model_card);
     const record = vera_map.layout(index);
+    const evaluated = models.kindOfProduction(index);
     var roots: [contract.unknowns_max]u8 = undefined;
-    return .{ .kind = kind, .id = try builder.batch(.{
-        .kind = @backingInt(kind),
+    return .{ .kind = evaluated, .id = try builder.batch(.{
+        .kind = @backingInt(evaluated),
         .terminal_count = record.terminal_count,
         .internal_count = record.unknown_count - record.terminal_count,
         .field_count = record.field_count,

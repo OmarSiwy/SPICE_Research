@@ -186,6 +186,7 @@ pub fn seed(batch: Batch, offsets: Offsets, stage: *Stage, pool: *exec.Pool) voi
             .evaluate = .{ .call = device.entriesOf(kind).seed, .inputs = columns.fields(), .outputs = columns.point() },
             .card = batch.card.ptr,
             .count = count,
+            .width = .w1,
         }, record.linearize_count);
     }
 }
@@ -198,7 +199,7 @@ pub fn accept(batch: Batch, offsets: Offsets, stage: *Stage, pool: *exec.Pool, w
     assert(device.layoutOf(kind).state_count > 0);
     if (device.handWrittenOf(kind)) |hand| switch (hand) {
         inline else => |model| acceptBatch(model, batch, offsets, stage, pool, width),
-    } else acceptLibrary(kind, batch, offsets, stage, pool);
+    } else acceptLibrary(kind, batch, offsets, stage, pool, width);
 }
 
 // ---- private ----
@@ -306,16 +307,16 @@ fn runEvaluation(
 }
 
 /// Runs one production batch's library evaluation in `mode` over `range`
-/// into its staging cells, at `width` points per library call.
+/// into its staging cells, a kernel's at `width` elements at a time.
 fn evaluateLibrary(kind: device.Kind, mode: Mode, batch: Batch, offsets: Offsets, stage: *Stage, range: Range, pool: *exec.Pool, width: exec.Width) void {
     const record = device.layoutOf(kind);
     const entries = device.entriesOf(kind);
     const columns: Pointers = .fill(record, stage.*, offsets, range.first, stage.unknowns, stage.state.committed, if (mode == .linearize) record.linearize_count else record.residual_count);
     kernel.library.run(pool, .{
-        .evaluate = .{ .call = kernel.library.evaluation(entries, if (mode == .linearize) .linearize else .residual, width), .inputs = columns.evaluation(), .outputs = columns.outputs() },
+        .evaluate = .{ .call = if (mode == .linearize) linearization(entries, stage.*) else entries.residual, .inputs = columns.evaluation(), .outputs = columns.outputs() },
         .card = batch.card.ptr,
         .count = range.end - range.first,
-        .regions = if (kernel.library.groups(width)) stage.regionColumn(offsets)[range.first..].ptr else null,
+        .width = width,
     }, record.linearize_count);
 }
 
@@ -333,16 +334,21 @@ fn linearizeLibrary(kind: device.Kind, batch: Batch, offsets: Offsets, stage: *S
     const columns: Pointers = .fill(record, stage.*, offsets, range.first, stage.limited, stage.state.committed, record.linearize_count);
     kernel.library.run(pool, .{
         .limit = if (stage.junction_start) null else .{ .call = entries.limit, .inputs = columns.limitInputs(), .outputs = columns.point() },
-        .evaluate = .{ .call = kernel.library.evaluation(entries, .linearize, width), .inputs = columns.evaluation(), .outputs = columns.outputs() },
+        .evaluate = .{ .call = linearization(entries, stage.*), .inputs = columns.evaluation(), .outputs = columns.outputs() },
         .shift = .{ .record = record, .iterate = columns.iterate(), .point = columns.evaluation(), .cells = columns.outputs() },
         .card = batch.card.ptr,
         .count = range.end - range.first,
-        .regions = if (kernel.library.groups(width)) stage.regionColumn(offsets)[range.first..].ptr else null,
+        .width = width,
     }, record.linearize_count);
 }
 
+/// The entry a `linearize` runs: without charges while `stage` asks for a static system.
+fn linearization(entries: *const device.abi.Evaluations, stage: Stage) kernel.library.Entry {
+    return if (stage.static) entries.linearize_static else entries.linearize;
+}
+
 /// Runs one stateful production batch's library `accept` into the pending state plane.
-fn acceptLibrary(kind: device.Kind, batch: Batch, offsets: Offsets, stage: *Stage, pool: *exec.Pool) void {
+fn acceptLibrary(kind: device.Kind, batch: Batch, offsets: Offsets, stage: *Stage, pool: *exec.Pool, width: exec.Width) void {
     const record = device.layoutOf(kind);
     var columns: Pointers = .fill(record, stage.*, offsets, 0, stage.unknowns, stage.state.committed, 0);
     for (columns.pointers[columns.first_output..][0..record.state_count], 0..) |*column, index| {
@@ -352,5 +358,6 @@ fn acceptLibrary(kind: device.Kind, batch: Batch, offsets: Offsets, stage: *Stag
         .evaluate = .{ .call = device.entriesOf(kind).accept, .inputs = columns.evaluation(), .outputs = columns.outputs() },
         .card = batch.card.ptr,
         .count = @as(usize, offsets.instance_count) * stage.lane_count,
+        .width = width,
     }, record.linearize_count);
 }

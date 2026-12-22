@@ -1,7 +1,6 @@
 //! The card and instance entries of a generated device: parameters by name
 //! in, VerA's `Model` prepared in the core's `f64` words (its defaults, the
-//! values, `derive`, `checkShape`, `checkCard`, `checkRange`, `setup`, and
-//! in a last word whether the card collapses fully, `tables.basisOf`) and
+//! values, `derive`, `checkShape`, `checkCard`, `checkRange`, `setup`) and
 //! the instance values by name, each with a status, out; and the card's
 //! collapse as per-unknown merges and its DC pattern as per-row masks.
 //! Cites: VerA 0.23.0 `lib/contract.zig` (`derive`, the checks, `setup`,
@@ -67,7 +66,6 @@ pub fn Card(comptime V: type) type {
             if (@hasDecl(V, "checkCard") and V.checkCard(model) != null) return .out_of_range;
             if (@hasDecl(V, "checkRange") and V.checkRange(model) != null) return .out_of_range;
             if (@hasDecl(V, "setup")) V.setup(Bare, model);
-            card[T.word_count - 1] = @floatFromInt(@intFromBool(fullyCollapsed(model)));
             return .ok;
         }
 
@@ -90,35 +88,21 @@ pub fn Card(comptime V: type) type {
         /// Per unknown's row, the unknowns its current depends on at DC with
         /// the prepared card: VerA's `dcPattern` over the collapsed device,
         /// each row closed over the card's merges, since the circuit gives
-        /// merged unknowns one value (and the reduced basis stages a merged
-        /// set's partial at any one of its columns).
+        /// merged unknowns one value.
         pub fn dcPattern(card: [*]const f64, rows: [*]u64) callconv(.c) void {
             @setEvalBranchQuota(1_000_000);
-            const model = modelOf(@constCast(card));
-            const pattern = vera.dcPattern(V, .{ .collapse_applied = true }, model, &V.Instance{});
-            const merged: [n]?u8 = if (@hasDecl(V, "collapse")) V.collapse(Bare, model, &V.Instance{}) else @splat(null);
+            const pattern = vera.dcPattern(V, .{ .collapse_applied = true }, modelOf(@constCast(card)), &V.Instance{});
+            var roots: [n]u8 = undefined;
+            collapse(card, &roots);
             for (rows[0..n], pattern) |*row, mask| {
                 row.* = @as(u64, mask) & T.all;
-                for (0..n) |u| for (0..n) |v| {
-                    const same = (merged[u] orelse u) == (merged[v] orelse v);
-                    if (same and row.* >> @intCast(u) & 1 != 0) row.* |= @as(u64, 1) << @intCast(v);
+                for (0..n) |unknown| for (0..n) |other| {
+                    if (roots[unknown] == roots[other] and row.* >> @intCast(unknown) & 1 != 0) row.* |= @as(u64, 1) << @intCast(other);
                 };
             }
         }
 
         // ---- private ----
-
-        /// Whether the card's collapse merges exactly what VerA's
-        /// `collapse_full` does: the reduced derivative basis applies.
-        fn fullyCollapsed(model: *V.Model) bool {
-            if (comptime T.merged.len == 0) return false;
-            const merged: [n]?u8 = V.collapse(Bare, model, &V.Instance{});
-            for (merged, T.merged) |into, full| {
-                if ((into == null) != (full == null)) return false;
-                if (into != null and into.? != full.?) return false;
-            }
-            return true;
-        }
 
         fn modelOf(card: [*]f64) *V.Model {
             return @ptrCast(@alignCast(card));

@@ -18,7 +18,7 @@
 //!   `staging` (staging cells and the pull map), `abi` (the model library's ABI)
 //! - models (`models.zig`): `Kind`, `HandWritten`, `Device`, `handWrittenOf`,
 //!   `productionOf`, `layoutOf`, `entriesOf`; from the VerA mapping
-//!   (`vera_map.zig`): `Parameter`, `CardError`, `checkLayout`
+//!   (`vera_map.zig`): `Parameter`, `CardError`, `checkLayout`, `withoutKernel`
 //! - batches (`batch.zig`): `Card`, `card`, `prepare`, `ProductionCard`,
 //!   `productionCard`, `kindOf`, `modelOf`, `plane`, `classFields`
 
@@ -63,6 +63,10 @@ pub const Card = batch.Card;
 pub const card = batch.card;
 /// Prepares a production model's card.
 pub const prepare = batch.prepare;
+/// Hands a prepared card back to its model's own evaluation.
+pub fn withoutKernel(kind: Kind, card_words: []f64) void {
+    vera_map.withoutKernel(models.productionOf(kind).?, card_words);
+}
 /// A batch of a production model being filled.
 pub const ProductionCard = batch.ProductionCard;
 /// Opens a batch of a production model in a circuit builder.
