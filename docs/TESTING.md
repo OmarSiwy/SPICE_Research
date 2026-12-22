@@ -154,7 +154,7 @@ its product.
 | Test | Tolerance | ngspice from its own solved step | With the updated point |
 |---|---|---|---|
 | `ngspice_transient`: RC pulse train | 1e-12 V | 0 | holds: a linear step is solved by one iteration |
-| `ngspice_transient`: rectifier | 2e-6 V | 3.5e-4 V default, 9.3e-6 V capped | **fails for being right** |
+| `ngspice_transient`: rectifier | 2e-6 V | 1.4e-4 V default, 9.3e-6 V capped | **fails for being right** |
 | `ngspice_transient`: MOS1 chain | 1e-4 V capped, 4e-4 V default | 6.6e-5 V capped | capped at two thirds of its tolerance; at the default control not known, the steps move |
 | `ngspice_transient`: BSIM4 chain | 3e-8 V | 6.7e-4 V default, 7.0e-5 V capped | **fails for being right** |
 | `limits`: the supply mesh's steps and iterations | equal counts | not a value | holds in ngspice mode; the charges move with the point, so the steps may |
