@@ -1568,3 +1568,39 @@ long L to prune, and pays for the test. It is one factor in hundreds.
 The mesh's pairs fall because the order no longer depends on the node
 numbers; under another numbering the old order cost up to 7 s an operating
 point where the new one costs 0.7 s.
+
+### 24.2 The thin factor in lanes (DECISIONS SO5 and SO6)
+
+`research/factor`'s `lanes-driver` on ngspice 45.2's own matrices (round 5's
+dumps), eight spread over each run, one thread, the two factors taking
+turns; the least of 200 passes, microseconds, on each circuit's own
+numbering. Distances are from ngspice's solutions in its own tolerances,
+the worst over that numbering and 100 random ones; no pivot was refused.
+
+| Matrices | Unknowns | General: factor, solve | Lanes: factor, solve | Sum | Plan | Worst distance |
+|---|---|---|---|---|---|---|
+| `tran_chain_100` | 54 | 0.90, 0.63 | 0.72, 0.28 | 1.53 to **0.99** | 121 | 3.4e-10 |
+| `tran_post_200` | 1,094 | 14.71, 11.52 | 6.86, 2.71 | 26.23 to **9.57** | 521 | 3.1e-8 |
+| `dc_sweep_1024` | 54 | 0.89, 0.63 | 0.71, 0.28 | 1.52 to **0.99** | 77 | 2.2e-12 |
+
+Over the 101 numberings the plan of `tran_post_200` takes 5,027 vector
+operations each time. Three runs of all of them: least 9.34 to 9.58 us,
+median 9.61 to 9.62, most 14.9 to 16.4; the least of the three at each
+numbering is 9.34 to 9.67, so the outliers are the host's. The kill line
+is 10 us. The margin is 3 to 5% on this host.
+
+Through the spine, `vs-driver` (release), the planner's lanes against
+minimum degree pinned, seven alternated fresh processes, least and median
+milliseconds, one worker on a shared host:
+
+| Case | Minimum degree | Lanes | Newton iterations | Distance |
+|---|---|---|---|---|
+| `tran_chain_100` | 73.45, 80.79 | 73.34, 79.77 | 589, 589 | 5.2e-9 |
+| `tran_post_200` | 182.80, 215.45 | 149.15, 209.43 | 476, 476 | 3.3e-9 |
+| `dc_sweep_64` | 38.19, 40.06 | 37.80, 39.86 | 236, 236 | 1.1e-10 |
+| `dc_sweep_1024` | 273.87, 306.46 | 270.85, 299.95 | 2,166, 2,166 | 1.9e-10 |
+
+The factor is 8 ms of `tran_post_200` by the first table, 0.3 ms of
+`tran_chain_100`: device evaluation is the rest, and this host's noise is
+wider than either. On two workers the same runs show no difference either
+way. The gain is the first table's; the second shows that nothing is lost.

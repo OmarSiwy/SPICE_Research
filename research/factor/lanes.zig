@@ -7,7 +7,7 @@
 //! ngspice's, in its tolerances, out. Eight matrices spread over the run;
 //! the two solvers take turns on them.
 //!
-//! Usage: `lanes-driver <dump>... [shuffles=<n>] [repeats=<n>]`
+//! Usage: `lanes-driver <dump>... [shuffles=<n>] [repeats=<n>] [each=true]`
 //!
 //! Contents:
 //! - `pub fn main(init: std.process.Init) !void`
@@ -39,14 +39,16 @@ pub fn main(init: std.process.Init) !void {
     const arguments = try init.minimal.args.toSlice(arena);
     var shuffles: u32 = 0;
     var repeats: u32 = 200;
+    var each = false;
     for (arguments[1..]) |argument| {
         if (std.mem.startsWith(u8, argument, "shuffles=")) shuffles = try std.fmt.parseInt(u32, argument["shuffles=".len..], 10);
+        if (std.mem.eql(u8, argument, "each=true")) each = true;
         if (std.mem.startsWith(u8, argument, "repeats=")) repeats = try std.fmt.parseInt(u32, argument["repeats=".len..], 10);
     }
     for (arguments[1..]) |argument| {
         if (std.mem.findScalar(u8, argument, '=') != null) continue;
         const bytes = try std.Io.Dir.cwd().readFileAlloc(init.io, argument, arena, .unlimited);
-        try measure(init.gpa, init.io, std.fs.path.basename(argument), try read(arena, bytes), shuffles, repeats);
+        try measure(init.gpa, init.io, std.fs.path.basename(argument), try read(arena, bytes), shuffles, repeats, each);
     }
 }
 
@@ -89,7 +91,7 @@ fn read(arena: Allocator, bytes: []const u8) !Dump {
     return dump;
 }
 
-fn measure(gpa: Allocator, io: std.Io, name: []const u8, dump: Dump, shuffles: u32, repeats: u32) !void {
+fn measure(gpa: Allocator, io: std.Io, name: []const u8, dump: Dump, shuffles: u32, repeats: u32, each: bool) !void {
     const systems = @min(dump.rhs.items.len, dump.x.items.len);
     var prng: std.Random.DefaultPrng = .init(0x1a9e);
     const number = try gpa.alloc(u32, dump.n);
@@ -168,6 +170,7 @@ fn measure(gpa: Allocator, io: std.Io, name: []const u8, dump: Dump, shuffles: u
         for (&worst, distance) |*high, here| high.* = @max(high.*, here);
         sums[draw] = best[0][0] + best[0][1];
         refused_everywhere += refused;
+        if (each) std.debug.print("  draw {d}: {d:.2} us, {d} operations\n", .{ draw, sums[draw], plan.counts.operations });
         if (draw > 0 and shuffles > 4) continue;
         const counts = plan.counts;
         std.debug.print(

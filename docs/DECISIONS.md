@@ -2985,10 +2985,20 @@ it takes the general factor. Alternative: subtree parallelism, which has
 nothing to run in parallel under minimum degree.
 
 **SO6. The lanes are admitted on counts and refactors, and only where one circuit is factored at a time.**
-At most 8 pairs a row under minimum degree (independent sets fill a mesh),
-at least 300 expected refactors (a transient, or a warm sweep of 28 points
+At least 32 unknowns, at most 8 pairs a row under minimum degree
+(independent sets fill a mesh), at least 300 expected refactors (a transient, or a warm sweep of 28 points
 and more; one operating point never), and fewer vector operations than the
 incumbent has scalar ones, a column counted as 8. Fitted on 54 and 1,094
 unknowns (BENCH 24.2). It is `plan.Ordering.independent_sets`, rounding
 class, so a `reference` contract keeps minimum degree, and a batch of
 several lanes keeps the replay, which is full already.
+What this costs: a transient run alone no longer has the bytes of the same
+transient as one lane of a sweep, since the two take different orders. They
+agree to rounding (5.2e-9 tolerances at most on the comparison's cases). A
+`reference` contract or `ordering = minimum_degree` keeps the old equality,
+as `sweep = cold` does for a sweep's points against single operating
+points. One worker still equals N and every width equals width 1. As with
+nested dissection, the refactors are the whole session's, so a lone
+operating point asked for beside a transient takes the lanes too.
+Alternative: the lanes for each lane of a batch in turn, which would keep
+the equality and give up the batch's replay.

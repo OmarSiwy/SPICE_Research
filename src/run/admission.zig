@@ -51,14 +51,20 @@ pub const Trial = struct {
     condition: ?f64,
 };
 
+/// The fewest unknowns for the lane factor to be tried. At 54 a factor and
+/// solve saves 0.54 us and the plan costs 77 to 121 (BENCH 24.2); under
+/// about 32 the saving shrinks with the circuit and the plan's fixed cost
+/// does not, so 300 refactors no longer repay it. Argued, not measured.
+const lane_unknowns_min = 32;
+
 /// The most multiply-add pairs a row of the incumbent's factor may average
 /// for the lane factor to be tried: independent sets quadruple a chain's.
 const lane_pairs_max = 8;
 
 /// The fewest refactors a session is expected to take for the plan to be
-/// made. Measured, it costs what the lanes save in 28 factors and solves at
-/// 1,094 unknowns (475 us against 16.7) and in 110 to 300 at 54 (64 to 171
-/// against 0.57), docs/BENCH.md 24.2: a transient or a warm sweep of 28
+/// made. Measured, it costs what the lanes save in 31 factors and solves at
+/// 1,094 unknowns (521 us against 16.7) and in 140 to 220 at 54 (77 to 121
+/// against 0.54), docs/BENCH.md 24.2: a transient or a warm sweep of 28
 /// points and more, never one operating point.
 const lane_refactors_min = 300;
 
@@ -160,11 +166,11 @@ pub fn lanesOf(gpa: Allocator, pattern: Pattern, incumbent: sparse_lu.Counts, ov
 }
 
 /// Whether laying the rows out in lanes could repay itself, before it is
-/// done: a thin factor by the incumbent's counts (`lane_pairs_max` a row, or
+/// done: not a handful of unknowns, a thin factor by the incumbent's counts (`lane_pairs_max` a row, or
 /// independent sets fill it in) and enough refactors.
 pub fn lanesMayPay(unknowns: u32, incumbent: sparse_lu.Counts, refactors: u64) bool {
     assert(unknowns >= 1);
-    return incumbent.pairs <= lane_pairs_max * unknowns and refactors >= lane_refactors_min;
+    return unknowns >= lane_unknowns_min and incumbent.pairs <= lane_pairs_max * unknowns and refactors >= lane_refactors_min;
 }
 
 /// Whether the plan made is the cheaper: its vector operations against the

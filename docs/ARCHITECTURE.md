@@ -376,7 +376,9 @@ the topology also holds `row_lanes.Plan` (`lanes.zig`): rows ordered by
 rounds of independent sets (`independent_sets.zig`), sorted by level and
 shape, eliminated eight at a time in a work buffer (O-NV, SO5). A batch of
 one lane runs it (`plan.Ordering.independent_sets`, rounding class); an
-iteration whose pivots fail its test goes to the general factor.
+iteration whose pivots fail its test goes to the general factor. A run
+alone under it equals the same lane of a sweep to rounding, not bitwise;
+`ordering = minimum_degree` or a `reference` contract keeps that (SO6).
 Numeric (`Numeric`, per lane batch): each lane's first `factor` is a fresh
 Gilbert-Peierls factor with threshold partial pivoting (`pivot.zig`;
 `pivrel`, `pivtol`, the preferred row kept while it passes, ESpice's
