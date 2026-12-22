@@ -135,6 +135,8 @@ struct Hooks {
     Hook<int(Run&)> window;                                 // how many lanes; ngspice: 1
     Hook<Clock(Run&)> next_clock;                           // for a step that joins behind Run::window
     Hook<void(Run&, size_t retired, bool rejected)> regrid; // for the lanes that stay
+    // Solves the window's coupled linear systems in place of the solves in a row: fills each lane's dx over the unknowns.
+    Hook<void(Run&, std::vector<Vec>& dx)> couple;
     // The operating point and the sweep.
     Hook<bool(Run&, Lane&)> start;                          // writes a start into Lane::x, true to use it instead of ngspice's
     Hook<void(Run&, Lane&, const std::deque<Vec>& earlier)> sweep_predict;

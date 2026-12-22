@@ -1,0 +1,37 @@
+logic_1k        width variant          steps  rej rounds evals/dev  applied a round  most  in all     worst        rms
+logic_1k            1 sweep              416    5   1180      1180        0     0.0     0    1180   0.04091  0.0009477
+logic_1k            1 free:1e-3          416    5   1201      1201     4658     3.9     6    5859   0.04092  0.0009455
+logic_1k        width variant          steps  rej rounds evals/dev  applied a round  most  in all     worst        rms
+logic_1k           16 sweep              423    1    156      2461        0     0.0     0     156   0.04090  0.0010015
+logic_1k           16 sweep+             421    0    159      2505        0     0.0     0     159   0.03900  0.0009425
+logic_1k           16 exact:1e-9         421    0    159      2505      159     1.0     1     318   0.03900  0.0009425
+logic_1k           16 free:1e-3          421    0    168      2649     1256     7.5    17    1424   0.04091  0.0009439
+logic_1k           16 window:1e-3        419    0    160      2526      732     4.6    10     892   0.04091  0.0009946
+logic_1k        width variant          steps  rej rounds evals/dev  applied a round  most  in all     worst        rms
+logic_1k           32 free:1e-3          421    1    121      3796     1354    11.2    26    1475   0.04091  0.0009460
+logic_1k           32 window:1e-3        421    1    128      3950      859     6.7    14     987   0.04091  0.0009467
+logic_1k           64 free:1e-3          421    1    102      6137     1638    16.1    39    1740   0.04091  0.0009459
+logic_1k           64 window:1e-3        421    1    101      6039      973     9.6    27    1074   0.04093  0.0009460
+logic_1k        width variant          steps  rej rounds evals/dev  applied a round  most  in all     worst        rms
+logic_1k           16 free:1e-1          421    0    228      3599      639     2.8     8     867   0.04090  0.0009490
+logic_1k           16 free:1e-2          421    2    177      2767      905     5.1    11    1082   0.04071  0.0009458
+logic_1k           16 free:1e-6          421    0    159      2505     2215    13.9    23    2374   0.03900  0.0009425
+logic_1k        width variant          steps  rej rounds evals/dev  applied a round  most  in all     worst        rms
+logic_1k          128 free:1e-3          421    0     86      9953     2360    27.4   103    2446   0.04091  0.0009473
+logic_1k        width variant          steps  rej rounds evals/dev  applied a round  most  in all     worst        rms
+logic_1k            1 free:1e-1          416    5   1563      1563     2745     1.8     3    4308   0.04086  0.0009459
+logic_1k            1 free:1e-2          416    5   1259      1259     3553     2.8     5    4812   0.04092  0.0009432
+logic_1k            1 free:1e-6          416    5   1195      1195     8427     7.1    11    9622   0.04091  0.0009462
+logic_1k        width variant          steps  rej rounds evals/dev  applied a round  most  in all     worst        rms
+logic_1k            4 free:1e-1          421    0    499      1994      936     1.9     5    1435   0.04094  0.0009803
+logic_1k            4 free:1e-3          421    1    375      1495     1719     4.6     9    2094   0.04091  0.0009803
+logic_1k            4 sweep+             420    0    358      1425        0     0.0     0     358   0.04229  0.0010126
+logic_1k            8 free:1e-1          420    0    318      2524      723     2.3     6    1041   0.04092  0.0009477
+logic_1k            8 free:1e-3          421    1    234      1867     1309     5.6    11    1543   0.04089  0.0009472
+logic_1k            8 sweep+             421    1    230      1835        0     0.0     0     230   0.04092  0.0008952
+logic_1k        width variant          steps  rej rounds evals/dev  applied a round  most  in all     worst        rms
+logic_1k           32 free:1e-1          421    0    164      5133      637     3.9    13     801   0.02275  0.0009316
+logic_1k           64 free:1e-1          420    0    148      8904      792     5.4    21     940   0.04091  0.0009748
+logic_1k        width variant          steps  rej rounds evals/dev  applied a round  most  in all     worst        rms
+logic_1k           32 sweep+             421    1    115      3603        0     0.0     0     115   0.04089  0.0009479
+logic_1k           64 sweep+             421    1    100      6006        0     0.0     0     100   0.04090  0.0009459
