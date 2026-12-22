@@ -42,6 +42,13 @@ Every idea has its kill line committed before its run, in a commit of its own, a
 - *An idea that moves the grid* (step rules, integrators, a window that takes other steps) is judged by the total against the fine run, read at every time of the fine run. The fine run is refined until halving its step moves it by under 0.5% of ngspice's error; that figure is the resolution, stated beside the result, and the only allowance.
 - Passing ngspice's own convergence test is not a proof: a replay that did so was 1.58x worse on an open amplifier, since ngspice's last updates are usually far smaller than its test asks.
 
+**ngspice is a competitor, not the truth (the owner, 2026-12-22, 12:06).** Once we publish a better point than ngspice does, a check of the difference from ngspice calls the better answer wrong. So:
+
+1. *Truth is a third answer*, never either simulator at its defaults: a closed form where the circuit has one, otherwise a run refined (step and tolerances) until halving again moves it by under a tenth of ngspice's error. It is made twice, by ngspice and by our core, which share neither loop nor solver; it counts only where the two agree to that tenth. Where they do not, the case is marked unresolved and proves nothing for either side.
+2. *Both simulators are measured from the truth*, worst node and time, rms, and delay at the threshold: ours over ngspice's, case by case. "More accurate" is said only where the gap is larger than the truth's own uncertainty.
+3. *The difference from ngspice stays as a bug detector*, in one mode only: the core publishing ngspice's point on ngspice's grid, where the two must agree to about 1e-9 V. A failure there is a bug in one of them, whatever the errors say.
+4. *The two parts of an error are reported apart*: what the steps' lengths cost, and what stopping Newton costs. Publishing the updated point removes nearly all of the second. It does not touch the first, which is the larger, so it alone does not make a run much closer to the truth.
+
 An average hides the case that matters, so averages do not decide a class. An idea over the limit may be tightened until it is under it; its saving is then the one measured there. The built-to-break set, compulsory for every idea: open-loop amplifier, latch near its trip point, stiff supply mesh, a node with 400 quiet devices, a sleeping device that meets a 1 ps edge, floating nodes, the smallest step (`gain` and `attack` in the testbed).
 
 **On a card the cost is another formula.** On a processor, time is work over cores plus the chain. On a card, work is nearly free and whatever waits for something else is not:
