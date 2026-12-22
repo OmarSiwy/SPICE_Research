@@ -6,3 +6,11 @@ logic_1k           32 pencil:1e-1:0.3    421    0    193      6059      794     
 logic_1k           32 pencil:1e-1:3      421    0    219      6789     1279     5.8    24    1498   0.04091  0.0009466 blocks 5, largest 517
 logic_1k           32 pencil:1e-3        421    0    126      3934     1504    11.9    26    1630   0.04091  0.0009453 blocks 5, largest 517
 logic_1k           32 net:1e-3           421    0    123      3839     1604    13.0    27    1727   0.04091  0.0009477 blocks 300, largest 2
+logic_1k        width variant          steps  rej rounds evals/dev  applied a round  most  in all     worst        rms
+logic_1k           32 pencil:1e-1        419    0    164      5150      680     4.1    12     844   0.04090  0.0010056 blocks 5, largest 517, levels 63, entries 6485, step factors 411
+logic_1k           32 net:1e-1           424    0    162      5029      727     4.5    13     889   0.04091  0.0009497 blocks 300, largest 2, levels 2, entries 969, step factors 385
+logic_1k           32 block:1e-1         421    0    199      6244      521     2.6     6     720   0.04091  0.0009463 blocks 300, largest 2, levels 2, entries 969, step factors 0
+logic_1k           32 block:1e-3         421    1    119      3731      901     7.6    11    1020   0.04091  0.0009461 blocks 300, largest 2, levels 2, entries 969, step factors 0
+logic_1k           32 sweep!             424    2    133      4150        0     0.0     0     133   0.04090  0.0010059 
+logic_1k           32 block:1e-1!        421    0    181      5731      478     2.6     7     659   0.04091  0.0009723 blocks 300, largest 2, levels 2, entries 969, step factors 0
+logic_1k           32 net:1e-1!          423    0    141      4396      660     4.7    11     801   0.04091  0.0009501 blocks 300, largest 2, levels 2, entries 969, step factors 351

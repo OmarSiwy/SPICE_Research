@@ -8,11 +8,15 @@
 //          channel-connected blocks: factors, inverses and eigenbases fall into small blocks)
 //          by=block: each step's own matrix inside the channel-connected blocks and nothing between them; coupled in time.
 //          Not constant at all, and as shallow: a block's chain of steps is short work for one thread of a card
+//          In net and block a wire net of over `rail` unknowns (a supply mesh) is a block of its own: channels do not join it
+//          to the cells it feeds, which would make one block of the whole chip.
+//          flow=L (with block): the couplings that run forward in signal order stay inside groups of L levels of blocks, so
+//          one application is L solves of blocks deep in place of one
 // class: exact, at a stop that leaves Newton's rounds as they are
 // bench: tran
 // hooks: couple
 // term: rounds
-// options: by, mean=1, stop=1e-3 (share of the first residual, in tolerances), most=400, width of r5w-W
+// options: by, mean=1, rail=128, flow=0, stop=1e-3 (share of the first residual, in tolerances), most=400, width of r5w-W
 // kill: a constant-in-time preconditioner (free or window) is dead when, at every width from 16 to 128 on logic_1k, the
 //       dependent rounds (evaluations of the window plus applications of the preconditioner) are over half of the least a
 //       window of one needs with the same preconditioner; Newton's rounds within 5% of the exact sweep's
@@ -20,6 +24,14 @@
 //       plus applications over widths 8 to 64 is over 1.5 times that of by=free (801), so over 1,200
 //       block (written before its first run): dead when, at stop=1e-1, width 32 on logic_1k, rounds plus applications are
 //       over 0.8 of net's 889, so over 711
+//          FAILED: 720 against 711. The line compared at the loosest stop, where Newton itself pays (199 rounds against
+//          162); at stop=1e-3 it is 1,020 against net's 1,727. New line, before the 10,000-transistor runs: block is dead when at
+//          width 32 and stop=1e-3 its rounds plus applications are over 0.8 of net's on logic_10k or tran_chain_10k
+//       with a supply mesh cut out (written before its first run): dead for layouts when digital_pll or caravel_clocking at
+//       width 32 and stop=1e-3 needs over 25 applications a round, or an added error over its limit
+//       flow (written before its first run): dead when for no L from 2 to 8 rounds + L x applications falls under
+//       rounds + applications of flow=0 on logic_1k at width 32, stop=1e-3 (943)
+//       all of them: an added error over its limit on any case of gain and attack
 // kill-if: note("logic_1k", "applications") + note("logic_1k", "rounds_in_all") > 2000
 // record: ParaDiag's averaged Jacobian: 2 to 3 passes when linear, 319 to 540 once a transistor cuts off (round 1, A8, toy)
 #include "../engine/run.hpp"
@@ -162,15 +174,59 @@ void make_pencil(Run& run, const Rows& rows, double mean, bool nets, Pencil& p) 
     Ints parent(rows.n);
     for (int i = 0; i < rows.n; i++) parent[i] = i;
     auto find = [&](int i) { while (parent[i] != i) i = parent[i] = parent[parent[i]]; return i; };
+    std::vector<char> rail(rows.n, 0);
+    if (nets) {
+        for (const auto& w : c.resistors) { const int a = c.unknown_of[w.a], b = c.unknown_of[w.b]; if (a >= 0 && b >= 0) parent[find(a)] = find(b); }
+        Ints wide(rows.n);
+        for (int i = 0; i < rows.n; i++) wide[find(i)]++;
+        for (int i = 0; i < rows.n; i++) rail[i] = wide[find(i)] > run.option("rail", 128);
+        run.count.notes["rail_unknowns"] = std::count(rail.begin(), rail.end(), 1);
+    }
+    for (int r = 0; r < rows.n; r++) for (int q = rows.start[r]; q < rows.start[r + 1]; q++) {
+        const int other = rows.column[q];
+        if (other == r || !(p.G[q] != 0 || (!nets && p.C[q] != 0))) continue;
+        if (!rail[r] && !rail[other]) parent[find(r)] = find(other);
+    }
+    // Signal order: blocks by the gates they read, loops cut where a walk from the inputs closes them.
+    const int group = run.option("flow", 0);
+    Ints level(rows.n, 0);
+    if (group > 0) {
+        std::vector<Ints> feeds(rows.n);
+        std::vector<char> read(rows.n, 0), seen(rows.n, 0);
+        for (const Device& d : c.devices) {
+            const int gate = c.unknown_of[d.node[1]];
+            if (gate < 0 || rail[gate]) continue;
+            for (int k : {0, 2}) { const int u = c.unknown_of[d.node[k]]; if (u >= 0 && !rail[u] && find(u) != find(gate)) { feeds[find(gate)].push_back(find(u)); read[find(u)] = 1; } }
+        }
+        Ints after, place(rows.n, -1);
+        for (int inputs = 1; inputs >= 0; inputs--) for (int from = 0; from < rows.n; from++) {
+            if (find(from) != from || seen[from] || (inputs && read[from])) continue;
+            std::vector<std::pair<int, size_t>> walk{{from, 0}};
+            seen[from] = 1;
+            while (!walk.empty()) {
+                auto& [at, next] = walk.back();
+                if (next == feeds[at].size()) { after.push_back(at); walk.pop_back(); continue; }
+                const int to = feeds[at][next++];
+                if (!seen[to]) { seen[to] = 1; walk.push_back({to, 0}); }
+            }
+        }
+        std::reverse(after.begin(), after.end());
+        for (size_t i = 0; i < after.size(); i++) place[after[i]] = i;
+        int deepest = 0;
+        for (int at : after) for (int to : feeds[at]) if (place[to] > place[at]) { level[to] = std::max(level[to], level[at] + 1); deepest = std::max(deepest, level[to]); }
+        run.count.notes["flow_levels"] = deepest + 1;
+    }
+    auto inside_block = [&](int r, int other) {
+        const int a = find(r), b = find(other);
+        return a == b || (group > 0 && !rail[r] && !rail[other] && level[b] < level[a] && level[b] / group == level[a] / group);
+    };
     for (int r = 0; r < rows.n; r++) for (int q = rows.start[r]; q < rows.start[r + 1]; q++)
-        if (rows.column[q] != r && (p.G[q] != 0 || (!nets && p.C[q] != 0))) parent[find(r)] = find(rows.column[q]);
-    for (int r = 0; r < rows.n; r++) for (int q = rows.start[r]; q < rows.start[r + 1]; q++)
-        if (find(r) != find(rows.column[q])) p.C[q] = 0;                    // the far end is held
+        if (find(r) != find(rows.column[q])) p.C[q] = p.G[q] = 0;                    // the far end is held
     p.thin.n = rows.n;
     p.thin.start = {0};
     p.kept.assign(rows.column.size(), -1);
     for (int r = 0; r < rows.n; r++) {
-        for (int q = rows.start[r]; q < rows.start[r + 1]; q++) if (find(r) == find(rows.column[q])) { p.kept[q] = p.thin.column.size(); p.thin.column.push_back(rows.column[q]); }
+        for (int q = rows.start[r]; q < rows.start[r + 1]; q++) if (inside_block(r, rows.column[q])) { p.kept[q] = p.thin.column.size(); p.thin.column.push_back(rows.column[q]); }
         p.thin.start.push_back(p.thin.column.size());
     }
     p.solver = std::make_shared<StaticLU>();
