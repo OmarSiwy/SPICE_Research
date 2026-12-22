@@ -182,6 +182,8 @@ The verdict was forced by the bench, not by the card: no case has more than some
 
 ### R4-SASS Ship machine code, never PTX: OPEN
 
+**Campaign, 2026-12-22 (batch `card`): needed, by measurement.** From PTX the driver spent 588 ms (H100) and 503 ms (A100) on the straight-line BSIM4 alone, more than a whole 10,000-transistor run is allowed (315 ms). [run 1](../../../research/campaign/card/kernel/run1.txt)
+
 **What it is.** Embed machine code per card architecture next to the PTX.
 
 **Reasoning.** First load of BSIM4 takes 14.5 s and PSP103 49.5 s when the driver compiles PTX; 0 to 9 ms with machine code. The core's build sets `.sass = false` and ships PTX for `sm_75`.
@@ -192,7 +194,9 @@ The verdict was forced by the bench, not by the card: no case has more than some
 
 **Evidence.** [r4 gpu2: 3. Calibration rows (`espice calibrate --compile](../sources/r4/gpu2/REPORT.md#3-calibration-rows-espice-calibrate---compile-all), [core gpu: 5. GPU model images (item 5)](../../../research/gpu/REPORT.md#5-gpu-model-images-item-5), [r4 hardware2: 2. Studying GPU behaviour without a card](../sources/r4/hardware2/REPORT.md#2-studying-gpu-behaviour-without-a-card)
 
-### ES-BG Compile a cold kernel image in the background: OPEN
+### ES-BG Compile a cold kernel image in the background: DISCARDED
+
+**Campaign, 2026-12-22 (batch `card`): closed.** With machine code in the file (R4-SASS) there is nothing left to hide: 0 to 9 ms to load it (measured, round 4) against 503 to 588 ms from PTX. **Reopen** if machine code cannot be shipped for a card.
 
 **What it is.** Compile a cold image in the background and use the host until it is ready.
 

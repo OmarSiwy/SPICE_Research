@@ -37,6 +37,7 @@ const describing = @import("features.zig");
 const registered = @import("registered.zig");
 const planning = @import("plan.zig");
 const cost = @import("cost.zig");
+const estimating = @import("estimate.zig");
 const Machine = machine_file.Machine;
 const Host = machine_file.Host;
 const Card = machine_file.Card;
@@ -71,6 +72,21 @@ pub const Refusal = struct { field: Field, cause: Error };
 /// The most unknowns dense LU takes: each of its n^2 positions is a `u32`
 /// (`solver.linear.dense_lu.unknowns_max`, which the planner cannot import).
 const dense_unknowns_max = 65535;
+
+/// The widest window (`window.lanes_max`, which the planner cannot import),
+/// and the widest it plans: past 16 lanes the far steps start from too long
+/// a guess and evaluations double again (round 5 `window`, section 2).
+const window_max = 64;
+const window_planned_max = 16;
+/// Cores and device instances from which a window can win: under 8 cores
+/// its extra evaluations eat its gain, and under about 100 transistors a
+/// round is shorter than the hand-offs in it (round 5 `window`, section 4).
+const window_cores_min = 8;
+const window_instances_min = 100;
+/// Whether the window has met its kill line inside this core: 1.5 times the
+/// loop on the same team at 16 real cores on four of eight busy cases. Not
+/// yet run (docs/DECISIONS.md TW9); the pin runs it whatever this says.
+const window_proven = false;
 
 /// Whether a card takes a part of the query, and how much host time that
 /// saves beyond the margin, in microseconds.
@@ -146,7 +162,7 @@ fn build(plan: *Plan, at: *Field, machine: *const Machine, features: *const Feat
         plan.classes[@backingInt(field)] = from.classes[index];
         plan.reasons[@backingInt(field)] = from.reasons[index];
     }
-    plan.estimate_nanoseconds = estimate(plan.where, machine, &priced);
+    plan.estimate_nanoseconds = estimating.nanoseconds(plan.where, machine, &priced);
     plan.evaluate_basis = cost.evaluateBasis(&machine.host, &priced);
 
     const on_a_card = plan.where.evaluate != .cpu or plan.where.factor != .cpu;
@@ -257,6 +273,9 @@ fn locate(at: *Field, what: planning.Combination, machine: *const Machine, probl
     set(&located, .threads, thread_choice);
     const threads = located.values.threads;
 
+    at.* = .window;
+    set(&located, .window, try window(host, features, what.integrator, contract, overrides.window));
+
     at.* = .lane_width;
     const width_choice: Choice(exec.Width) = if (overrides.lane_width) |pin|
         .{ .value = pin, .reason = .pinned }
@@ -362,59 +381,27 @@ fn locate(at: *Field, what: planning.Combination, machine: *const Machine, probl
     return located;
 }
 
-/// The nanoseconds of every region a row of the machine file prices, for
-/// the placement `where`; null for every other region. A lane batch priced
-/// by measured lane rows gets none: those rows time the batch whole.
-fn estimate(where: planning.Placement, machine: *const Machine, features: *const Features) [probe.region_count]?f64 {
-    const host = &machine.host;
-    const lanes: f64 = @floatFromInt(features.lanes);
-    const passes: f64 = @floatFromInt(features.passes());
-    const refactors: f64 = @floatFromInt(features.refactors());
-    const host_evaluate = cost.hostEvaluate(host, features, where.threads);
-    const host_factor = cost.hostFactor(host, features, where.threads);
-    const host_solve = cost.hostSolve(host, features);
-    var microseconds: [probe.region_count]?f64 = @splat(null);
-
-    if (where.evaluate == .cpu) {
-        if (features.models.len > 0) microseconds[@backingInt(probe.Region.evaluate)] = passes * lanes * host_evaluate;
-    } else if (features.lanes == 1 or cost.lanePrice(&machine.cards[where.card.?], features.family, features.lanes) == null) {
-        const card = &machine.cards[where.card.?];
-        if (cost.evaluateBothSides(host, card, features, where.threads, features.lanes)) |sides| {
-            const stays = if (features.lanes == 1) host_evaluate - sides.host else 0;
-            microseconds[@backingInt(probe.Region.evaluate)] = passes * (sides.card_kernels + @max(0, stays));
-            const fixed = card.evaluate_fixed_microseconds.?.value;
-            if (card.driver_start_milliseconds) |start| microseconds[@backingInt(probe.Region.launch_sync)] = start.value * 1e3 + passes * fixed;
-            if (card.bus_gigabytes_per_second) |bus| {
-                microseconds[@backingInt(probe.Region.transfer)] = passes * busMicroseconds(features.transfer_bytes, bus.value);
-            }
-        }
-        if (features.lanes > 1) if (cost.cardFactor(card, features, features.lanes)) |batch| {
-            microseconds[@backingInt(probe.Region.factor)] = passes * batch;
-        };
+/// How many time steps are iterated together: the pin where the contract
+/// allows its class, else one until the window has passed its kill line on
+/// real cores inside this core (`window_proven`), and from then on one a
+/// core for a single transient of enough transistors.
+fn window(host: *const Host, features: *const Features, integrator: planning.Integrator, contract: Contract, pin: ?u32) Error!Choice(u32) {
+    const applies = features.family == .transient and features.lanes == 1 and integrator == .trapezoid_gear2;
+    if (pin) |lanes| {
+        if (lanes == 0 or lanes > window_max) return error.PinUnavailable;
+        if (lanes == 1) return .{ .value = 1, .reason = .pinned };
+        if (!applies) return error.PinNotApplicable;
+        if (!contract.allows(.tolerance)) return error.PinForbidden;
+        return .{ .value = lanes, .class = .tolerance, .reason = .pinned };
     }
-
-    if (where.factor == .cpu) {
-        if (host_factor) |one| microseconds[@backingInt(probe.Region.factor)] = refactors * lanes * one;
-        if (host_solve) |one| microseconds[@backingInt(probe.Region.solve)] = refactors * lanes * one;
-    } else if (features.lanes == 1) {
-        // The epoch rents on the host for `factor_buy_after` refactors, then
-        // pays the build once and the card call after that. A card call
-        // includes both solves.
-        if (cost.factorCosts(&machine.cards[where.card.?], features)) |costs| {
-            const rented = @min(refactors, @as(f64, @floatFromInt(where.factor_buy_after)));
-            const bought = refactors - rented;
-            const on_host = costs.host / cost.threadGain(host.factor.scaling, where.threads);
-            microseconds[@backingInt(probe.Region.factor)] = rented * on_host + (if (bought > 0) costs.build + bought * costs.card else 0);
-        }
-    }
-
-    var nanoseconds: [probe.region_count]?f64 = undefined;
-    for (&nanoseconds, microseconds) |*slot, priced| slot.* = if (priced) |value| value * 1e3 else null;
-    if (std.debug.runtime_safety) for (nanoseconds) |slot| if (slot) |value| {
-        assert(std.math.isFinite(value));
-        assert(value >= 0);
-    };
-    return nanoseconds;
+    if (!applies) return .{ .value = 1, .reason = .not_applicable };
+    var instances: u64 = 0;
+    for (features.models) |model| instances += model.instances;
+    const cores = if (host.cores) |known| known.value else 1;
+    if (cores < window_cores_min or instances < window_instances_min) return .{ .value = 1, .reason = .features_do_not_admit };
+    if (!contract.allows(.tolerance)) return .{ .value = 1, .reason = .contract_forbids };
+    if (!window_proven) return .{ .value = 1, .reason = .oracle_pending };
+    return .{ .value = @min(cores, window_planned_max), .class = .tolerance, .reason = .registered };
 }
 
 /// The registered choice of ordering, kept only where its counts beat the
@@ -574,7 +561,7 @@ fn evaluateVerdict(host: *const Host, card: *const Card, features: *const Featur
         if (total < cost.margin * stays) return .{ .wins = false, .reason = .host_ceiling };
     };
 
-    const transfer = if (bus) |rate| busMicroseconds(features.transfer_bytes, rate.value) else 0;
+    const transfer = if (bus) |rate| cost.busMicroseconds(features.transfer_bytes, rate.value) else 0;
     const on_card = card.evaluate_fixed_microseconds.?.value + sides.card_kernels + transfer;
     const passes: f64 = @floatFromInt(features.passes());
     const saving = passes * (sides.host - cost.margin * on_card) - start.value * 1e3;
@@ -670,12 +657,6 @@ fn solveForm(host: *const Host, card: ?*const Card, features: *const Features, c
     return .{ .value = .inverted_blocks, .class = .rounding, .reason = .right_hand_sides };
 }
 
-/// Microseconds to move `bytes` over a pinned bus of `gigabytes_per_second`.
-fn busMicroseconds(bytes: u64, gigabytes_per_second: f64) f64 {
-    assert(gigabytes_per_second > 0);
-    return @as(f64, @floatFromInt(bytes)) / (gigabytes_per_second * 1e3);
-}
-
 // ---- tests ----
 
 test "place with nothing known keeps the incumbent on one host thread" {
@@ -716,6 +697,7 @@ test "place with nothing known keeps the incumbent on one host thread" {
         .lane_width = exec.width_suggested,
         .model_width = exec.width_suggested,
         .threads = 1,
+        .window = 1,
         .card = null,
         .factor_buy_after = 0,
     }, plan.where);

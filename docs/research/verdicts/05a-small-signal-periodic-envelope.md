@@ -46,7 +46,7 @@ Topic file: [05-other-analyses.md](../05-other-analyses.md). Ensembles and mixed
 
 - **What it is.** After a stored transient, one backward sweep gives the derivative of one measure to every parameter.
 - **Reasoning.** Needs the same trajectory store as [r1-A6](05a-small-signal-periodic-envelope.md#r1-a6-noise-at-one-instant-by-an-adjoint-sweep-taken). Published on a linear bridge circuit, where the backward (linear) sweep even ran in parallel in time at half efficiency on 48 windows.
-- **Assumed; does it still hold?** The sweep is linear, so all of [r5t-C3](04b-parallel-in-time.md#r5t-c3-parareal-open-re-judge), [r5t-C4](04b-parallel-in-time.md#r5t-c4-pfasst-and-paraexp-discarded) and [r3-X6](04b-parallel-in-time.md#r3-x6-rational-one-shot-window-open) apply to it without their weakness.
+- **Assumed; does it still hold?** The sweep is linear, so all of [r5t-C3](04b-parallel-in-time.md#r5t-c3-parareal-open-re-judge), [r5t-C4](04b-parallel-in-time.md#r5t-c4-pfasst-and-paraexp-taken-paraexp-for-circuits-without-a-transistor) and [r3-X6](04b-parallel-in-time.md#r3-x6-rational-one-shot-window-taken-circuits-without-a-transistor) apply to it without their weakness.
 - **Improve or reopen.** After A6's store exists. A gradient for sizing is a feature ngspice lacks.
 - **Evidence.** published. [A05 3. Sensitivity](../sources/collection/analyses/05-noise-and-sensitivity-adjoint.md#3-sensitivity-analysis); [r3 literature 1.4 Parallel in time](../sources/r3/literature/REPORT.md#14-parallel-in-time). Code: `src/solver/integrate/trajectory.zig`.
 
@@ -105,8 +105,8 @@ Topic file: [05-other-analyses.md](../05-other-analyses.md). Ensembles and mixed
 
 - **What it is.** Newton on "one period returns to its start", with the derivative of the period map built from the steps' own factors.
 - **Reasoning.** Converges in a handful of periods however long the transient lasts. A fixed grid keeps the period map smooth.
-- **Assumed; does it still hold?** Holds. Each period is a chain of steps, so this is where a window over a **known** grid can be tried first ([cA08-ms](04b-parallel-in-time.md#ca08-ms-multiple-shooting-open)).
-- **Improve or reopen.** [cA08-ms](04b-parallel-in-time.md#ca08-ms-multiple-shooting-open) and [cA08-mf](05a-small-signal-periodic-envelope.md#ca08-mf-matrix-free-shooting-taken).
+- **Assumed; does it still hold?** Holds. Each period is a chain of steps, so this is where a window over a **known** grid can be tried first ([cA08-ms](04b-parallel-in-time.md#ca08-ms-multiple-shooting-taken)).
+- **Improve or reopen.** [cA08-ms](04b-parallel-in-time.md#ca08-ms-multiple-shooting-taken) and [cA08-mf](05a-small-signal-periodic-envelope.md#ca08-mf-matrix-free-shooting-taken).
 - **Evidence.** built. [A08 2. Walk-through](../sources/collection/analyses/08-shooting-pss-and-oscillators.md#2-walk-through-the-driven-circuit); [DECISIONS P2](../../DECISIONS.md#scheduler-and-planner); [DECISIONS P3](../../DECISIONS.md#scheduler-and-planner). Code: `src/periodic/flow.zig`, `src/solver/steady/shooting.zig`.
 
 ### cA08-mf Matrix-free shooting: TAKEN
@@ -192,6 +192,8 @@ Topic file: [05-other-analyses.md](../05-other-analyses.md). Ensembles and mixed
 
 ### cA10 Multi-time envelope: TAKEN
 
+**2026-12-22, campaign (approximate).** Confirmed on a second circuit (a saturating tuned stage and a peak detector, `toys/envelope_at_once.py`): 95, 163 and 263 cycles integrated for 32, 64 and 128 slow points, at 7.5, 3.2 and 2.5 mV, where a transient integrates 2,000. [report](../../../research/campaign/steps/REPORT.md).
+
 - **What it is.** Give the slow and the fast time their own axes: harmonic balance on the fast one, large steps on the slow one.
 - **Reasoning.** 142 Newton iterations against 75,562 on an amplitude-modulated carrier. Its cost does not depend on the carrier's frequency.
 - **Assumed; does it still hold?** Holds for forced carriers. The slow axis is still a chain, now of tens of steps.
@@ -199,6 +201,8 @@ Topic file: [05-other-analyses.md](../05-other-analyses.md). Ensembles and mixed
 - **Evidence.** measured, toy; not built. [A10 2. Walk-through](../sources/collection/analyses/10-mpde-envelope.md#2-walk-through); [DECISIONS P13](../../DECISIONS.md#scheduler-and-planner).
 
 ### r3-S4 Warped envelope for oscillators: TAKEN
+
+**2026-12-22, campaign (approximate).** The question that could have killed it: does a transistor ring fit a harmonic axis? Yes. Collocation with an unknown period on free rings of 5 and 11 stages, bare and with 5 fF a stage, needs 6, 16 and 12 harmonics for 1% in frequency (line 30) and converges in 3 to 13 Newton rounds from 8 harmonics up, 47 at worst with 4; its frequency is the transient's within 0.02%. [report](../../../research/campaign/steps/REPORT.md).
 
 - **What it is.** The same with the local frequency an unknown at every slow step and one phase condition.
 - **Reasoning.** On an oscillator tuned over 4 ms: 127 Newton iterations and 3.8e-4 V of error. The unwarped form loses the oscillation at that step size and needs 6,281 iterations to recover at 17 times the error.
@@ -240,7 +244,9 @@ Topic file: [05-other-analyses.md](../05-other-analyses.md). Ensembles and mixed
 - **Improve or reopen.** Use it if any cycle-skipping code is written.
 - **Evidence.** measured, toy. [r3 timescales S5. Sum-exact](../sources/r3/timescales/REPORT.md#s5-sum-exact-weights-for-cycle-map-envelope-following-new-detail).
 
-### r1-A11 All slow points of an envelope at once: OPEN: re-judge
+### r1-A11 All slow points of an envelope at once: TAKEN
+
+**2026-12-22, campaign (exact against the march).** Its line was 3x the march's cycles. 16 slow points together integrate 1.58 to 2.19x as many cycles, and 10, 16 and 36 of them in a row against 94, 162 and 262; 32 together 5, 10 and 16. The result is the march's to 1e-9. A cycle is a large task with nothing shared: 16 cores gain 4 to 6x. **Card:** 32 lanes of a small circuit do not fill one; with several circuits or corners they do. [report](../../../research/campaign/steps/REPORT.md).
 
 **Settled 2026-12-22 (check): `never tested`.** Lanes disagreed (solve: closed: argued). No source ran it, and round 2 argued 3 to 5x for it, so it was never closed.
 

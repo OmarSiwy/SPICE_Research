@@ -1,0 +1,24 @@
+digital_pll.design: 4091 unknowns, 2726 R, 6154 C, 4343 transistors
+   resistors                1431 blocks, largest [624, 609, 48, 28, 28, 16], unknowns in blocks of at most 8, 32, 128, 512: [54, 68, 69, 69] %
+                            drains and sources on the three largest: [1629, 1496, 20]
+   resistors and channels   37 blocks, largest [3894, 28, 16, 8, 8, 8], unknowns in blocks of at most 8, 32, 128, 512: [3, 4, 4, 4] %
+caravel_clocking.design: 5138 unknowns, 3484 R, 6360 C, 4624 transistors
+   resistors                1851 blocks, largest [962, 961, 48, 48, 48, 48], unknowns in blocks of at most 8, 32, 128, 512: [45, 57, 62, 62] %
+                            drains and sources on the three largest: [1710, 1842, 8]
+   resistors and channels   15 blocks, largest [5083, 5, 4, 4, 4, 4], unknowns in blocks of at most 8, 32, 128, 512: [1, 1, 1, 1] %
+gpio_control_block.design: 1689 unknowns, 979 R, 2425 C, 2764 transistors
+   resistors                757 blocks, largest [233, 205, 18, 17, 16, 14], unknowns in blocks of at most 8, 32, 128, 512: [63, 74, 74, 100] %
+                            drains and sources on the three largest: [1227, 1153, 32]
+   resistors and channels   26 blocks, largest [1533, 9, 9, 9, 8, 8], unknowns in blocks of at most 8, 32, 128, 512: [7, 9, 9, 9] %
+mgmt_protect.design: 73201 unknowns, 67344 R, 176265 C, 48356 transistors
+   resistors                7861 blocks, largest [21068, 20070, 32, 32, 26, 24], unknowns in blocks of at most 8, 32, 128, 512: [24, 43, 43, 43] %
+                            drains and sources on the three largest: [22740, 24273, 16]
+   resistors and channels   1093 blocks, largest [66793, 26, 20, 18, 18, 18], unknowns in blocks of at most 8, 32, 128, 512: [5, 8, 8, 8] %
+housekeeping.design: 125541 unknowns, 84186 R, 218056 C, 111730 transistors
+   resistors                42320 blocks, largest [21665, 21547, 92, 91, 85, 85], unknowns in blocks of at most 8, 32, 128, 512: [42, 53, 65, 65] %
+                            drains and sources on the three largest: [45262, 47051, 24]
+   resistors and channels   175 blocks, largest [124783, 59, 7, 5, 5, 5], unknowns in blocks of at most 8, 32, 128, 512: [0, 0, 0, 0] %
+RAM128.design: 152974 unknowns, 79572 R, 170129 C, 162890 transistors
+   resistors                73775 blocks, largest [14491, 14455, 69, 69, 69, 69], unknowns in blocks of at most 8, 32, 128, 512: [51, 69, 81, 81] %
+                            drains and sources on the three largest: [60663, 61953, 32]
+   resistors and channels   78 blocks, largest [152317, 16, 16, 16, 16, 16], unknowns in blocks of at most 8, 32, 128, 512: [0, 0, 0, 0] %

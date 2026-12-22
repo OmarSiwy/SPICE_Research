@@ -28,6 +28,7 @@
 //! - `pub const BothSides = struct`, `pub fn evaluateBothSides(...) ?BothSides`
 //! - `pub const FactorCosts = struct`, `pub fn factorCosts(card: *const Card, features: *const Features) ?FactorCosts`
 //! - `pub fn cardFactor(card: *const Card, features: *const Features, lanes: u32) ?f64`
+//! - `pub fn busMicroseconds(bytes: u64, gigabytes_per_second: f64) f64`
 //! - `pub const LanePrice = struct`, `pub fn lanePrice(card: *const Card, family: Family, lanes: u32) ?LanePrice`
 
 const std = @import("std");
@@ -380,6 +381,12 @@ pub fn lanePrice(card: *const Card, family: Family, lanes: u32) ?LanePrice {
         };
     }
     return null;
+}
+
+/// Microseconds to move `bytes` over a pinned bus of `gigabytes_per_second`.
+pub fn busMicroseconds(bytes: u64, gigabytes_per_second: f64) f64 {
+    assert(gigabytes_per_second > 0);
+    return @as(f64, @floatFromInt(bytes)) / (gigabytes_per_second * 1e3);
 }
 
 // ---- private ----
