@@ -16,7 +16,7 @@
 // matrix entry it is a voltage, the next update to first order; the step is accepted when that is under `share` of
 // ngspice's tolerance reltol |V_n| + vntol at every node.
 //
-// options: share=0; at=10; least=1: systems a step must have solved (ngspice: 2)
+// options: share=0.01 (by the second kill line: 0.1 is over on opamp_open, 0.03 is not, a third of that); 0 turns to the number; at=10; least=1: systems a step must have solved (ngspice: 2)
 // kill: at the largest `at` among 3, 10, 30, 100, 300 that keeps every case inside its limit, under 1.15x fewer systems than
 //       ngspice on the busy group or on logic_1k
 // second kill line, for the estimate, written before its first run: take the largest `share` among 0.001, 0.003, 0.01, 0.03, 0.1,
@@ -71,7 +71,7 @@ double what_is_left(const Run& run, const Lane& lane, const std::vector<Linear>&
 } // namespace
 
 IDEA(early, "ce-early") {
-    const double at = run.option("at", 10), share = run.option("share", 0);
+    const double at = run.option("at", 10), share = run.option("share", .01);
     const int least = run.option("least", 1);
     auto models = std::make_shared<std::map<long, std::vector<Linear>>>();      // lane -> the models before its last evaluation
     if (share > 0) run.hooks.evaluate.wrap([=](auto inner) {
