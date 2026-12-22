@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """ES15-Tan: 20 derivatives of a ring's period moved along the transient (mismatch.cpp), against differences of whole runs:
 are they right, and what do they cost beside the run? Times count only under timed.sh.
-Line: 20 derivatives for more than one more run, or off by over 1e-4 of the largest."""
+Line: 20 derivatives for more than one more run, or off by over 1e-4 of the largest.
+The differences take 1e-6: over a step of 1e-5 two of 64 samples were off by up to 2.7e-3, because the period is read along the
+lines between time points and has a corner where a crossing passes one; the error falls with the step, so it was the oracle's."""
 import ctypes
 import os
 import time
@@ -26,7 +28,7 @@ for k in range(d):
     q = p.copy()
     z = [np.zeros(n), np.zeros(n)]
     for s, out in zip((1, -1), z):
-        q[:, k] = p[:, k] + s * 1e-5
+        q[:, k] = p[:, k] + s * 1e-6
         lib.ring(ctypes.c_long(n), at(q), at(out), None)
-    worst = max(worst, np.abs((z[0] - z[1]) / 2e-5 - g[:, k]).max())
+    worst = max(worst, np.abs((z[0] - z[1]) / 2e-6 - g[:, k]).max())
 print(f"ring, 10 transistors, 20 parameters: a run {best[0] / n * 1e3:.3f} ms, with its 20 tangents {best[1] / n * 1e3:.3f} ms ({best[1] / best[0]:.2f}x); by differences at least 21 runs. Off by {worst / np.abs(g).max():.1e} of the largest")
