@@ -1974,7 +1974,9 @@ columns too, as a step does whose sources all move:
 | `sram_10k` | 0.81 | 1.00 | 0.70 |
 
 **Counts and answers.** 40 cases of the testbed, gain and attack included,
-nine of them on GitHub (`runs.py counts`): accepted and rejected steps,
+nine of them on GitHub (`runs.py counts`; commits 87c3437 and 241da11, before
+the stretches, which `tests/assemble.zig` holds to the same bits; raw output in
+`research/assembly/logs/`): accepted and rejected steps,
 iterations and rungs equal in every one. With `unknowns=whole` the bits are
 those of `main` in all 31 cases compared. The default moves the watched nodes by at most
 9.1e-11 V (`logic_100`), then 2.4e-11 (`logic_100_rc`) and 4.9e-12
