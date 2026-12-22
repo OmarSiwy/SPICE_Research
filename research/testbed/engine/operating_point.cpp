@@ -22,7 +22,9 @@ void place_cold(Run& run, Lane& lane) {
     run.evaluate_devices(lane, all, points);
 }
 
-void one_iteration(Run& run, Lane& lane, Mode mode) {
+// One linear system, solved for the new voltages themselves as ngspice does, not for the update: the first iterates of
+// a chain reach 1e56 V, where an update would leave nothing of a volt. Returns the new voltages; `lane.dx` is the move.
+Vec one_iteration(Run& run, Lane& lane, Mode mode) {
     const Circuit& c = run.circuit;
     lane.formula = {};
     lane.evaluated_devices = lane.value_devices = lane.tested_devices = lane.pairs = lane.factored = lane.solved = lane.stamped = 0;
@@ -31,15 +33,20 @@ void one_iteration(Run& run, Lane& lane, Mode mode) {
     if (mode == Mode::junction) place_cold(run, lane);
     else run.hooks.evaluate(run, lane);
     lane.full_next = false;
+    Vec next(c.nodes, 0);
+    std::swap(lane.x, next);                               // assembled at zero: the currents of the devices' lines there
     run.hooks.assemble(run, lane);
+    std::swap(lane.x, next);
+    std::fill(next.begin(), next.end(), 0);
 
     // cktload.c: a nodeset replaces its row until the devices have settled once.
     std::vector<char> held(c.nodes, 0);
     if (mode == Mode::junction || mode == Mode::fix)
         for (const Nodeset& set : c.nodesets) held[set.node] = 1;
-    Vec residual = lane.static_current;
-    for (int n = 1; n < c.nodes; n++) residual[n] += run.diagonal_gmin * lane.x[n];
-    for (const Nodeset& set : c.nodesets) if (held[set.node]) residual[set.node] = 1e10 * (lane.x[set.node] - run.source_factor * set.volts);
+    lane.iterations++;                                     // ngspice counts an iteration whose matrix then fails
+    run.count.iterations++;
+    Vec current = lane.static_current;
+    for (const Nodeset& set : c.nodesets) if (held[set.node]) current[set.node] = -1e10 * run.source_factor * set.volts;
     if (!lane.values_only) {
         for (int u = 0; u < c.unknowns; u++) {
             const int n = c.node_of[u];
@@ -51,45 +58,45 @@ void one_iteration(Run& run, Lane& lane, Mode mode) {
             }
         }
         const Counts before = run.count;
-        if (!run.solver->factor(lane.A, lane.factor, run.count)) refuse("singular matrix");
+        if (mode == Mode::junction || lane.iterations == 2) run.solver->choose_pivots();
+        if (!run.solver->factor(lane.A, lane.factor, run.count)) return Vec(c.nodes, NAN);
         lane.pairs += run.count.factor_pairs - before.factor_pairs;
         lane.factored += run.count.factor_entries - before.factor_entries;
     }
-    std::fill(lane.dx.begin(), lane.dx.end(), 0);
-    for (size_t s = 0; s < c.sources.size(); s++) lane.dx[c.sources[s].node] = run.source_at(s, 0) - lane.x[c.sources[s].node];
+    for (size_t s = 0; s < c.sources.size(); s++) next[c.sources[s].node] = run.source_at(s, 0);
     Vec y(c.unknowns);
     for (int u = 0; u < c.unknowns; u++) {
         const int n = c.node_of[u];
-        double r = residual[n];
+        double r = current[n];
         if (!held[n])
             for (int p = c.pattern.row_start[n]; p < c.pattern.row_start[n + 1]; p++)
-                if (c.source_of[c.pattern.column[p]] >= 0) r += lane.G[p] * lane.dx[c.pattern.column[p]];
+                if (c.source_of[c.pattern.column[p]] >= 0) r += lane.G[p] * next[c.pattern.column[p]];
         y[u] = -r;
     }
     run.solve(lane, y);
-    for (int u = 0; u < c.unknowns; u++) lane.dx[c.node_of[u]] = y[u];
+    for (int u = 0; u < c.unknowns; u++) next[c.node_of[u]] = y[u];
+    for (int n = 0; n < c.nodes; n++) lane.dx[n] = next[n] - lane.x[n];
 
     const Tolerances& t = run.tolerance;
     lane.worst = 0;
     for (int n = 1; n < c.nodes; n++) {
-        const double over = std::fabs(lane.dx[n]) / (t.rel * std::max(std::fabs(lane.x[n] + lane.dx[n]), std::fabs(lane.x[n])) + t.volt);
+        const double over = std::fabs(lane.dx[n]) / (t.rel * std::max(std::fabs(next[n]), std::fabs(lane.x[n])) + t.volt);
         if (!(over <= lane.worst)) lane.worst = over;
     }
     lane.sources_settled = true;
     for (size_t s = 0; s < c.sources.size(); s++) {
         const int n = c.sources[s].node;
-        double current = residual[n] + run.diagonal_gmin * lane.dx[n];
-        for (int p = c.pattern.row_start[n]; p < c.pattern.row_start[n + 1]; p++) current += lane.G[p] * lane.dx[c.pattern.column[p]];
+        double sum = current[n] + run.diagonal_gmin * next[n];
+        for (int p = c.pattern.row_start[n]; p < c.pattern.row_start[n + 1]; p++) sum += lane.G[p] * next[c.pattern.column[p]];
         const double before = lane.source_current[s];
-        lane.source_current[s] = -current;
-        if (!(std::fabs(-current - before) <= t.rel * std::max(std::fabs(current), std::fabs(before)) + t.current)) lane.sources_settled = false;
+        lane.source_current[s] = -sum;
+        if (!(std::fabs(-sum - before) <= t.rel * std::max(std::fabs(sum), std::fabs(before)) + t.current)) lane.sources_settled = false;
     }
-    lane.iterations++;
-    run.count.iterations++;
     run.window.clear();
     if (run.round_log) run.window.push_back(lane);         // the round log reads the window
     run.end_round(0);
     run.window.clear();
+    return next;
 }
 
 // NIiter. On success the lane holds the point last linearised at, which is what ngspice publishes.
@@ -98,19 +105,19 @@ bool newton(Run& run, Lane& lane, Mode mode, int limit) {
     lane.iterations = 0;
     bool nodesets_released = false;
     for (;;) {
-        one_iteration(run, lane, mode);
-        for (double v : lane.dx) if (std::isnan(v)) return false;   // KLU refuses such a matrix
+        Vec next = one_iteration(run, lane, mode);
+        for (double v : next) if (std::isnan(v)) return false;   // KLU refuses such a matrix
         if (lane.iterations > limit) return false;
         const Answer answer = run.hooks.accept(run, lane);
         bool converged = answer == Answer::accept;
-        if (answer == Answer::again) { lane.full_next = true; lane.iterations--; std::fill(lane.dx.begin(), lane.dx.end(), 0); }
+        if (answer == Answer::again) { lane.full_next = true; lane.iterations--; next = lane.x; }
         if (mode == Mode::floating) {
             if (!run.circuit.nodesets.empty()) { if (nodesets_released) converged = false; nodesets_released = false; }
             if (converged) return true;
         } else if (mode == Mode::junction) mode = Mode::fix;
         else if (mode == Mode::fix) { if (converged) mode = Mode::floating; nodesets_released = true; }
         else mode = Mode::floating;
-        for (size_t n = 0; n < lane.x.size(); n++) lane.x[n] += lane.dx[n];
+        lane.x = std::move(next);
     }
 }
 

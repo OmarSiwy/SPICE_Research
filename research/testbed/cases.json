@@ -28,7 +28,11 @@
   },
   "op": {
    "iterations": 26,
-   "ladder": "plain Newton"
+   "ladder": "plain Newton",
+   "spread": [
+    26,
+    26
+   ]
   },
   "tran": {
    "iterations": 1110,
@@ -69,7 +73,11 @@
   },
   "op": {
    "iterations": 36,
-   "ladder": "plain Newton"
+   "ladder": "plain Newton",
+   "spread": [
+    36,
+    36
+   ]
   },
   "tran": {
    "iterations": 1180,
@@ -132,7 +140,11 @@
   },
   "op": {
    "iterations": 30,
-   "ladder": "plain Newton"
+   "ladder": "plain Newton",
+   "spread": [
+    30,
+    30
+   ]
   }
  },
  "op_chain_1k": {
@@ -142,7 +154,11 @@
   },
   "op": {
    "iterations": 101,
-   "ladder": "gmin stepping"
+   "ladder": "gmin stepping",
+   "spread": [
+    101,
+    101
+   ]
   }
  },
  "op_mesh_1k": {
@@ -152,7 +168,11 @@
   },
   "op": {
    "iterations": 26,
-   "ladder": "plain Newton"
+   "ladder": "plain Newton",
+   "spread": [
+    28,
+    37
+   ]
   }
  },
  "op_mesh_1k_shuffled": {
@@ -162,7 +182,11 @@
   },
   "op": {
    "iterations": 33,
-   "ladder": "plain Newton"
+   "ladder": "plain Newton",
+   "spread": [
+    26,
+    157
+   ]
   }
  },
  "pulse_train": {
@@ -186,7 +210,11 @@
   },
   "op": {
    "iterations": 87,
-   "ladder": "plain Newton"
+   "ladder": "plain Newton",
+   "spread": [
+    38,
+    142
+   ]
   },
   "tran": {
    "iterations": 507,
@@ -203,7 +231,11 @@
   },
   "op": {
    "iterations": 87,
-   "ladder": "plain Newton"
+   "ladder": "plain Newton",
+   "spread": [
+    58,
+    144
+   ]
   },
   "tran": {
    "iterations": 507,
@@ -220,7 +252,11 @@
   },
   "op": {
    "iterations": 22,
-   "ladder": "plain Newton"
+   "ladder": "plain Newton",
+   "spread": [
+    22,
+    22
+   ]
   },
   "tran": {
    "iterations": 625,
@@ -249,7 +285,11 @@
   },
   "op": {
    "iterations": 29,
-   "ladder": "plain Newton"
+   "ladder": "plain Newton",
+   "spread": [
+    29,
+    29
+   ]
   },
   "tran": {
    "iterations": 662,
@@ -278,7 +318,11 @@
   },
   "op": {
    "iterations": 7,
-   "ladder": "plain Newton"
+   "ladder": "plain Newton",
+   "spread": [
+    7,
+    7
+   ]
   },
   "tran": {
    "iterations": 352,
@@ -307,7 +351,11 @@
   },
   "op": {
    "iterations": 7,
-   "ladder": "plain Newton"
+   "ladder": "plain Newton",
+   "spread": [
+    7,
+    7
+   ]
   },
   "tran": {
    "iterations": 346,

@@ -15,4 +15,5 @@ flock /home/claude/work/build/heavy.lock python3 -m ziglang build-lib -dynamic -
   -Mcontract=contract/contract.zig -Mvera_abi=abi.zig --dep contract -Mgenerated=bsim4va.zig \
   --dep contract -Mkernel_folded=kernel_folded.zig --dep contract -Mkernel_flags=kernel_flags.zig \
   --cache-dir cache -femit-bin=libmodel.so
+ln -sf libmodel.so libroot.so   # the soname Zig gives it: the root module
 sha256sum libmodel.so

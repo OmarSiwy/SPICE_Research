@@ -64,10 +64,16 @@ fn modelOf(card: [*]const f64) *const V.Model { return @ptrCast(@alignCast(card)
 
 const no_lane: [n]u8 = @splat(255);
 const Values = vera.RefFamily(f64, &no_lane, .{ .collapse_applied = true });
-/// A derivative lane for each terminal; a merged unknown shares its root's.
-const lanes: [n]u8 = root;
-const Partials = vera.RefFamily(f64, &lanes, .{ .collapse_applied = true, .merged = T_merged });
-const T_merged: []const ?u8 = &V.collapse_full;
+/// A derivative lane for every unknown; a terminal's partial is the sum over the unknowns merged into it.
+const lanes: [n]u8 = @splat(0);
+const Partials = vera.RefFamily(f64, &lanes, .{ .collapse_applied = true });
+inline fn partial(value: anytype, comptime terminal: usize) f64 {
+    var sum: f64 = 0;
+    inline for (0..n) |u| if (comptime root[u] == terminal) {
+        sum += value.ddxAt(u);
+    };
+    return sum;
+}
 
 fn reference(card: [*]const f64, x: [4]f64, out: *[outputs]f64) void {
     @setEvalBranchQuota(1_000_000);
@@ -78,15 +84,15 @@ fn reference(card: [*]const f64, x: [4]f64, out: *[outputs]f64) void {
     inline for (0..n) |u| {
         const r = comptime root[u];
         out[r] += both.res[u].val();
-        inline for (0..4) |c| out[4 + 4 * r + c] += both.res[u].ddxAt(c);
+        inline for (0..4) |c| out[4 + 4 * r + c] += partial(both.res[u], c);
     }
     // The five path charges, each into the rows of its two ends (dq = +1, -1).
     inline for (.{ .{ 1, 2 }, .{ 0, 2 }, .{ 3, 2 }, .{ 3, 2 }, .{ 3, 0 } }, 0..) |ends, k| {
         out[20 + ends[0]] += both.q[k].val();
         out[20 + ends[1]] -= both.q[k].val();
         inline for (0..4) |c| {
-            out[24 + 4 * ends[0] + c] += both.q[k].ddxAt(c);
-            out[24 + 4 * ends[1] + c] -= both.q[k].ddxAt(c);
+            out[24 + 4 * ends[0] + c] += partial(both.q[k], c);
+            out[24 + 4 * ends[1] + c] -= partial(both.q[k], c);
         }
     }
 }

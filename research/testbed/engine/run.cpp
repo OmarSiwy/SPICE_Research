@@ -138,6 +138,8 @@ void Run::prepare() {
         }
         unknown_rows.start.push_back(unknown_rows.column.size());
     }
+    // An operating point starts far from any solution, where pivots on the diagonal lose the answer: KLU, as ngspice.
+    if (!solver && circuit.analysis.kind != Analysis::Tran) solver = std::make_shared<Klu>();
     if (!solver) solver = std::make_shared<StaticLU>();
     solver->analyse(unknown_rows, count);
 }

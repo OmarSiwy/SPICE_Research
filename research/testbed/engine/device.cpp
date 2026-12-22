@@ -85,7 +85,7 @@ Limited limit_point(double sign, double von, const double x[4], const double pre
     if (old_ds >= 0) { vgs = limit_gate(vgs, old_gs, von); vds = limit_drain(vgs - vgd, old_ds); }
     else { vgd = limit_gate(vgd, old_gs - old_ds, von); vds = -limit_drain(-(vgs - vgd), -old_ds); vgs = vgd + vds; }
     if (vds >= 0) vbs = limit_junction(vbs, old_bs, junction);
-    else vbs = limit_junction(vbs - vds, old_bs - old_ds, junction) + vds;
+    else vbs = limit_junction(vbs0 - vds0, old_bs - old_ds, junction) + vds;   // b4ld.c takes vbd before vds is limited
     const bool moved = std::fabs(vds - vds0) > 1e-12 || std::fabs(vgs - vgs0) > 1e-12 || std::fabs(vbs - vbs0) > 1e-12;
     for (int k = 0; k < 4; k++) point[k] = x[k];
     if (moved) { point[0] = x[2] + sign * vds; point[1] = x[2] + sign * vgs; point[3] = x[2] + sign * vbs; }

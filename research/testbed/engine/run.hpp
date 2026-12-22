@@ -154,6 +154,7 @@ struct Run {
     Vec breakpoints;
     Clock clock;                                            // after the newest accepted point
     std::vector<Lane> window;
+    struct Joined { Clock before; Step step; int stage_index = 0; } newest;  // the last lane that joined, for its next stage
     std::deque<Point> history;                              // newest first
     std::vector<Point> published;                           // time, h and x of every accepted point
     long lanes_made = 0;

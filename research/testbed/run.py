@@ -72,13 +72,16 @@ class Judge:
         least_equal = lambda where, term: min((r["equal"] or {}).get(term, 0) for r in self._of([where]))
         ratio = lambda where: max(r["error_ratio"] for r in self._of([where]))
         same = lambda *where: all(r["same_counts"] for r in self._of(list(where)))
+        bits = lambda *where: all(r.get("same_bits", False) for r in self._of(list(where)))
         iterations = lambda case: self._of([case])[0]["counts"]["iterations"]
         return {"saving": saving, "least_saving": least, "at_equal_error": equal, "least_at_equal_error": least_equal,
-                "error_ratio": ratio, "same_counts": same, "iterations": iterations, "min": min, "max": max}
+                "error_ratio": ratio, "same_counts": same, "same_bits": bits, "iterations": iterations, "min": min, "max": max}
 
     def verdict(self, header):
         if any("refused" in r for r in self.rows):
             return "NOT JUDGED: " + next(r["refused"] for r in self.rows if "refused" in r)
+        if header["class"].startswith("bitwise") and not all(r.get("same_bits", True) for r in self.rows):
+            return "KILLED: it says bitwise, and the answer changed on " + ", ".join(r["case"] for r in self.rows if not r.get("same_bits", True))
         rule = header.get("kill-if")
         if not rule:
             return "no kill-if line: read the kill line yourself"
@@ -111,6 +114,7 @@ def rows_of(bench, ideas, prices, options, settings):
         mine, theirs = testbed.work_of(idea[at]), testbed.work_of(base[at])
         row.update(slim(idea[at]))
         row["saving"] = {t: testbed.ratio(theirs[t], mine[t]) for t in mine}
+        row["same_bits"] = idea[at]["answer"] == base[at]["answer"]
         row["same_counts"] = all(idea[at]["counts"][c] == base[at]["counts"][c] for c in ("steps", "rejected", "iterations"))
         if bench == "tran":
             row["error_ratio"] = max(idea[at]["error"][n] / base[at]["error"][n] for n in ("worst", "rms"))
@@ -239,8 +243,11 @@ def baseline(options, settings):
             counts, want = result["counts"], known[case][bench]
             have = {"steps": counts["steps"], "rejected": counts["rejected"], "iterations": counts["iterations"], "points": counts["steps"]}
             good = all(have[k] == v for k, v in want.items() if k in have)
-            wrong += not good
-            print(f"  {bench:4s} {case:18s} {'equal' if good else 'DIFFERS':8s} testbed { {k: have[k] for k in want if k in have} } ngspice {want} apart {result.get('from_ngspice', float('nan')):.1e} V")
+            low, high = want.get("spread", (0, 0))
+            # ngspice's own count moves with the order of the nodes there (cases.py, `spread`).
+            chaotic = not good and low < high and low / 2 <= have["iterations"] <= 2 * high
+            wrong += not good and not chaotic
+            print(f"  {bench:4s} {case:22s} {'equal' if good else 'chaotic' if chaotic else 'DIFFERS':8s} testbed { {k: have[k] for k in want if k in have} } ngspice {want} apart {result.get('from_ngspice', float('nan')):.1e} V")
     return 1 if wrong else 0
 
 

@@ -156,6 +156,8 @@ void Klu::analyse(const Rows& rows, Counts& count) {
     count.analyses++;
 }
 
+void Klu::choose_pivots() { if (state->numeric) klu_free_numeric(&state->numeric, &state->common); }
+
 bool Klu::factor(const Vec& values, Vec&, Counts& count) {
     State& s = *state;
     for (size_t q = 0; q < s.values.size(); q++) s.values[q] = values[s.from[q]];

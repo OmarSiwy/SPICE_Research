@@ -131,6 +131,18 @@ def digest(path):
     return hashlib.sha256(open(path, "rb").read()).hexdigest()[:16]
 
 
+def spread(name, work):
+    """ngspice's least and most iterations for the same circuit under six node orders. A cold start can throw a chain to
+    1e30 V, and then rounding decides the count: where these two differ, no program can be held to one number."""
+    counts = []
+    for seed in range(1, 7):
+        d = compare.shuffled(describe(name), seed)
+        d.watch, d.analysis = list(d.nodes), ("op",)
+        run = compare.run_ngspice(compare.NGSPICE, d.ngspice_deck(os.path.join(work, "x")), work, "shuffled")
+        counts.append(int(run["rusage"]["Total iterations"]))
+    return [min(counts), max(counts)]
+
+
 def make(name, as_operating_point, record):
     d = describe(name)
     d.watch = list(d.nodes)
@@ -163,7 +175,7 @@ def make(name, as_operating_point, record):
             entry["files"][suffix] = digest(base + suffix)
             usage = run["rusage"]
             if suffix == ".op":
-                entry["op"] = {"iterations": int(usage["Total iterations"]), "ladder": compare.rung(run["log"])}
+                entry["op"] = {"iterations": int(usage["Total iterations"]), "ladder": compare.rung(run["log"]), "spread": spread(name, work)}
             elif kind == "dc":
                 entry["dc"] = {"iterations": int(usage["Total iterations"]), "points": len(rows)}
             elif suffix == ".ngspice":

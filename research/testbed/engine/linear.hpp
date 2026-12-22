@@ -19,6 +19,8 @@ struct LinearSolver {
     virtual void analyse(const Rows& rows, Counts& count) = 0;
     // Returns false when the matrix is singular to it.
     virtual bool factor(const Vec& values, Vec& factor, Counts& count) = 0;
+    // The next matrix has little in common with the last: choose pivots afresh (ngspice's NISHOULDREORDER).
+    virtual void choose_pivots() {}
     // `y` holds the right side and receives the solution.
     virtual void solve(const Vec& values, const Vec& factor, Vec& y, Counts& count) = 0;
 };
@@ -49,6 +51,7 @@ struct Klu : LinearSolver {
     ~Klu() override;
     const char* name() const override { return "KLU"; }
     void analyse(const Rows& rows, Counts& count) override;
+    void choose_pivots() override;
     bool factor(const Vec& values, Vec& factor, Counts& count) override;
     void solve(const Vec& values, const Vec& factor, Vec& y, Counts& count) override;
 private:

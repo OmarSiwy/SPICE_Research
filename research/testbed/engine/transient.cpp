@@ -191,15 +191,16 @@ void retire(Run& run, size_t count) {
     run.window.erase(run.window.begin(), run.window.begin() + count);
 }
 
+// Is the last step that joined still short of a stage? Its earlier ones are in the window or already in the history.
+bool step_is_open(const Run& run) {
+    if (!run.window.empty()) return run.window.back().stage_index + 1 < run.window.back().step.stages;
+    return run.history.front().stage;
+}
+
 // Gives a lane its place in time: the next stage of the step before it, or the first of a new step.
 void join(Run& run) {
     Lane lane = run.make_lane();
-    // A step whose earlier stages are done (in the window or already in the history) goes on.
-    const Lane* before = run.window.empty() ? nullptr : &run.window.back();
-    static Lane open;                           // the last lane that joined, for the step it belongs to
-    if (before && before->stage_index + 1 < before->step.stages) open = *before;
-    const bool goes_on = before ? before->stage_index + 1 < before->step.stages : !run.history.empty() && run.history.front().stage;
-    if (goes_on) { lane.before = open.before; lane.step = open.step; lane.stage_index = open.stage_index + 1; }
+    if (step_is_open(run)) { lane.before = run.newest.before; lane.step = run.newest.step; lane.stage_index = run.newest.stage_index + 1; }
     else { lane.before = run.hooks.next_clock(run); lane.step = run.hooks.propose(run, lane.before); }
     lane.h = lane.step.h;
     lane.time = lane.before.time + lane.step.h;
@@ -208,13 +209,12 @@ void join(Run& run) {
     const Past past{run, run.window.size() - 1};
     run.hooks.formula(run, placed, past);       // an integrator with stages also moves `time` and `h` here
     run.hooks.predict(run, placed, past);
-    if (placed.step.stages > 1) { open.before = placed.before; open.step = placed.step; open.stage_index = placed.stage_index; }
+    run.newest = {placed.before, placed.step, placed.stage_index};
 }
 
 bool finished(const Run& run) {
+    if (step_is_open(run)) return false;
     const double at = run.window.empty() ? run.clock.time : run.window.back().before.time + run.window.back().step.h;
-    if (!run.window.empty() && run.window.back().stage_index + 1 < run.window.back().step.stages) return false;
-    if (run.window.empty() && !run.history.empty() && run.history.front().stage) return false;
     return at >= run.end * (1 - 1e-12) || nearly_equal(at, run.end);
 }
 

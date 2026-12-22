@@ -57,6 +57,12 @@ static Error against(const Table& fine, const std::vector<Point>& points) {
     return e;
 }
 
+// One number for every bit of an answer: a bitwise idea must not change it.
+static unsigned long digest(unsigned long h, const Vec& x) {
+    for (double v : x) { unsigned long bits; std::memcpy(&bits, &v, 8); h = (h ^ bits) * 1099511628211ul; }
+    return h;
+}
+
 static void print(const Run& run, const std::string& extra) {
     std::ostringstream out;
     out.precision(12);
@@ -127,6 +133,9 @@ int main(int argc, char** argv) {
         for (long n = 1; n <= ngspice.columns; n++) start[n] = ngspice.row(0)[n];
         run_transient(run, start);
         extra << "\"seconds\": " << seconds() << ", ";
+        unsigned long bits = 14695981039346656037ul;
+        for (const Point& p : run.published) bits = digest(bits, p.x);
+        extra << "\"answer\": \"" << std::hex << bits << std::dec << "\", ";
         // The same grid as ngspice's own run, and how far from its values there.
         bool same = ngspice.rows == (long)run.published.size() + 1;
         double apart = 0;
@@ -150,6 +159,9 @@ int main(int argc, char** argv) {
     } else {
         std::vector<Vec> points = bench == "op" ? std::vector<Vec>{run_operating_point(run)} : run_sweep(run);
         extra << "\"seconds\": " << seconds() << ", ";
+        unsigned long bits = 14695981039346656037ul;
+        for (const Vec& x : points) bits = digest(bits, x);
+        extra << "\"answer\": \"" << std::hex << bits << std::dec << "\", ";
         Table ngspice;
         if (ngspice.read(data + "/cases/" + name + (bench == "op" ? ".op" : ".ngspice"))) {
             double apart = 0, over = 0;
