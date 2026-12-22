@@ -75,8 +75,9 @@ class Judge:
         same = lambda *where: all(r["same_counts"] for r in self._of(list(where)))
         bits = lambda *where: all(r.get("same_bits", False) for r in self._of(list(where)))
         iterations = lambda case: self._of([case])[0]["counts"]["iterations"]
+        accuracy = lambda where: max(r["accuracy"]["share"] for r in self._of([where]))
         note = lambda case, name: self._of([case])[0].get("notes", {}).get(name, 0)
-        return {"note": note, "saving": saving, "least_saving": least, "at_equal_error": equal, "least_at_equal_error": least_equal,
+        return {"note": note, "accuracy": accuracy, "saving": saving, "least_saving": least, "at_equal_error": equal, "least_at_equal_error": least_equal,
                 "error_ratio": ratio, "same_counts": same, "same_bits": bits, "iterations": iterations, "min": min, "max": max}
 
     def verdict(self, header):
@@ -99,7 +100,7 @@ def rows_of(bench, ideas, prices, options, settings):
         return matrix_rows(chosen, ideas, settings, options)
     scales = (testbed.FULL_SCALES if options.full else testbed.SCALES) if bench == "tran" else (1,)
     # The baseline takes the tolerances of --set but not an idea's own options, which it would not read.
-    jobs = [((bench, case, who, prices), {**settings, "scale": s}) for _, case in chosen for who in ((), ideas) for s in scales]
+    jobs = [((bench, case, who, prices), {**settings, "scale": s, **({"added": 1} if bench == "tran" and s == 1 else {})}) for _, case in chosen for who in ((), ideas) for s in scales]
     results = testbed.many(jobs)
     rows = []
     for k, (group, case) in enumerate(chosen):
@@ -121,6 +122,7 @@ def rows_of(bench, ideas, prices, options, settings):
         if bench == "tran":
             row["error_ratio"] = max(idea[at]["error"][n] / base[at]["error"][n] for n in ("worst", "rms"))
             row["equal"], row["equal_how"] = testbed.equal_error(base, idea, scales)
+            row["accuracy"] = testbed.accuracy(base[at], idea[at])
             row["curve"] = [[s, r["error"]["worst"], r["error"]["rms"], {c: r["counts"][c] for c in testbed.COUNTS}, r["modelled"]] for s, r in zip(scales, idea) if "refused" not in r]
         else:
             # The answer must be ngspice's within its own acceptance; there is no error to trade.
@@ -148,7 +150,7 @@ def matrix_rows(chosen, ideas, settings, options):
 
 
 def slim(result):
-    return {k: v for k, v in result.items() if k in ("counts", "error", "modelled", "same_grid", "from_ngspice", "notes", "size", "solver")}
+    return {k: v for k, v in result.items() if k in ("counts", "error", "error_at_fine", "added", "grid_moved", "modelled", "same_grid", "from_ngspice", "notes", "size", "solver")}
 
 
 def show(title, header, rows):
@@ -227,12 +229,40 @@ def timed(benches, ideas, settings, options, repeats=5):
     return out
 
 
+def classed(rows):
+    """The class of an idea by CAMPAIGN.md's table, from its transient rows: it is that of its worst case."""
+    rows = [r for r in rows if r["bench"] == "tran"]
+    judged = [r for r in rows if "accuracy" in r]
+    if not judged:
+        return None
+    print("  accuracy: added error of ngspice and of the idea, worst node and time, rms (V); its share of the limit")
+    for r in judged:
+        a = r["accuracy"]
+        if a["grid"] == "kept":
+            print(f"  {r['case']:22s} grid kept   {r['baseline']['added']['worst']:.1e} {r['added']['worst']:.1e}, {r['baseline']['added']['rms']:.1e} {r['added']['rms']:.1e} | {a['share']:6.2f} {'' if a['share'] <= 1 else 'OVER'}")
+        else:
+            print(f"  {r['case']:22s} grid moved  total error over ngspice's {a['total']:.4f} (limit {1 + testbed.RESOLUTION}) {'' if a['share'] <= 1 else 'OVER'}")
+    top = max(judged, key=lambda r: r["accuracy"]["share"])
+    refused = [r["case"] for r in rows if "accuracy" not in r]
+    missing = [g for g in cases.COMPULSORY if not any(r["group"] == g for r in judged)]
+    if all(r["same_bits"] for r in judged):
+        name = "exact on these cases (every bit)"
+    elif top["accuracy"]["share"] <= 1:
+        name = "no worse on these cases"
+    else:
+        name = "WORSE"
+    print(f"  class: {name}; nearest its limit on {top['case']}, {top['accuracy']['share']:.2f} of it" + (f"; refused: {' '.join(refused)}" if refused else "")
+          + (f"; not a class yet: the compulsory groups {' and '.join(missing)} were not run" if missing and name != "WORSE" else ""))
+    return {"class": name, "case": top["case"], "share": top["accuracy"]["share"], "missing": missing}
+
+
 def one(ideas, header, options, settings, prices, quiet=False):
     benches = [b.strip() for b in header["bench"].split(",")]
     rows = [r for b in benches for r in rows_of(b, ideas, prices, options, settings)]
     verdict = Judge(rows).verdict(header)
     if not quiet:
         show(f"{' + '.join(ideas)}: {header['name']} ({header['class']})", header, rows)
+        found = classed(rows)
         print(f"  kill line: {header['kill']}\n  {verdict}")
     extra = {}
     if options.timed:

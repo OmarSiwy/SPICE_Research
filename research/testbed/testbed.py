@@ -128,6 +128,24 @@ class Curve:
 CLOSE = 0.05
 
 
+RESOLUTION = 0.005   # of a comparison of total errors, for an idea that moves the grid
+EQUAL = 0.001        # two distances this near are one: the converged run stops at 1e-9 V or below, the smallest distances are 5e-7 V
+SHARE = 0.01         # of ngspice's total error, that an idea which keeps the grid may add
+KEPT = 0.01          # of a step, that a point may shift on a grid that counts as kept
+
+
+def accuracy(base, idea):
+    """How much of its accuracy limit an idea uses on one case at the default tolerances (CAMPAIGN.md, "Added error"): the
+    larger of worst node and rms. A kept grid: its distance from the converged solution on its own grid, over the larger of
+    ngspice's own distance there and 1% of ngspice's total error. A moved one: the total against the fine run at the fine
+    run's times, over ngspice's plus the resolution."""
+    total = max(idea["error_at_fine"][n] / base["error_at_fine"][n] for n in ("worst", "rms"))
+    if "added" in idea and "added" in base and 0 <= idea["grid_moved"] <= KEPT:
+        share = max(idea["added"][n] / max(base["added"][n], SHARE * base["error"][n]) for n in ("worst", "rms"))
+        return {"grid": "kept", "share": 1.0 if 1 < share <= 1 + EQUAL else share, "total": total}
+    return {"grid": "moved", "share": total / (1 + RESOLUTION), "total": total}
+
+
 def ratio(before, after):
     return before / after if after else (math.inf if before else 1.0)
 
