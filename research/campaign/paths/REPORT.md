@@ -38,7 +38,7 @@ State: 2026-12-22, branch `c-paths`. No card and no cloud was used. Counts are f
 
 **First to time on a card:** the sweep of nine products queued in one go. `kernel/sweep.cu` rides in the `card` batch's run (`cards.sh`, `judge.py`, PRIORITY.md), inside its caps. On a processor real f32 leaves 4.685e-4 of the residual, f64 4.686e-4.
 
-@UNSEEN@
+**Unseen decks:** all twelve are `no worse`, at most 0.01 of the limit, in the form before the cap (f32 basis). In the final form the three of 10,000 transistors are, with the same added errors; its nine small ones were still running when this was written (`remote.sh show paths-cap-2`, job 5). `sweep.cu` compiles for both cards (GitHub runner; two printed words were added since).
 
 ## 3. Old closings that were wrong
 

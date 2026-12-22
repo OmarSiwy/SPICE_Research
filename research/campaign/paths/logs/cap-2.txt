@@ -14,7 +14,29 @@ tran_post_2k     32 gmres                              231   0     22     659   
 tran_post_2k     32 apply:poly=1:renew=1:learn=8:narrow=6:passes=1:cap=24:stop=1e-2   231   0     22     654     20     82     60  2.00e-07 2.97e-09  2.1e-13    2  2.0e-01  worst round 5, capped 0, given up 0
 tran_post_2k     32 apply:poly=1:renew=1:learn=8:narrow=6:passes=1:cap=24:stop=1e-3   231   0     22     654     27    115     67  3.99e-09 5.13e-11  2.1e-13    2  1.3e-02  worst round 7, capped 0, given up 0
 === exit 0
---- job 6: in_progress
+--- job 6: success
+=== command: python3 ../campaign/evaluations/own.py make u_logic_10k u_sram_10k u_ring_10k > /tmp/m.txt 2>&1; tail -3 /tmp/m.txt; python3 ../campaign/evaluations/own.py --full --together r5w-W cp-apply ce-publish --set width=32 --set strict=1 --set poly=1 --set renew=1 --set learn=8 --set narrow=6 --set passes=1 --set cap=24 --set stop=1e-2 --only u_logic_10k u_sram_10k u_ring_10k
+u_sram_10k .fine {'cap_ps': 0.25, 'vntol': 1e-10, 'abstol': 1e-12, 'points': 1965, 'open_uV': [11.7471, 0.1297], 'ngspice_mV': {'at its points': [17.49462, 0.38136], 'along lines': [72.4848, 0.67587]}, 'share_open': 0.000671, 'sure': True}
+u_ring_10k .ngspice {'tran': {'steps': 111, 'rejected': 0, 'iterations': 308}}
+u_ring_10k .fine {'cap_ps': 0.25, 'vntol': 1e-11, 'abstol': 1e-13, 'points': 1574, 'open_uV': [9.2821, 0.1668], 'ngspice_mV': {'at its points': [10.83586, 0.91905], 'along lines': [16.62817, 1.00758]}, 'share_open': 0.000857, 'sure': True}
+r5w-W + cp-apply + ce-publish: Newton over a window of time steps with What one application of the window's solve may leave out with Publish the point after the last update (combined)
+  case                  steps      rej   rounds    iters    evals   values  factors |  error | at equal error: time_16, time on 1, 16, 32 cores, card
+  u_logic_10k             102        2      294      294  3065244        0      294 |
+                          102        2       53     1567 16337542        0     1567 |  1.00x |  3.59   0.72  3.59  7.73 12.79
+  u_sram_10k              149        6      353      353  3559652        0      353 |
+                          149        6       35     1038 10467192        0     1038 |  1.00x |  0.76   0.36  0.76  1.32  1.78
+  u_ring_10k              111        0      308      308  3210592        0      308 |
+                          111        0       15      429  4471896        0      429 |  1.00x |  1.16   0.72  1.16  1.77  2.29
+  unseen, mean                                                                      |        |  1.47   0.57  1.47  2.62  3.73
+  accuracy: added error of ngspice and of the idea, worst node and time, rms (V); its share of the limit
+  u_logic_10k            grid kept   1.2e-04 1.8e-07, 1.4e-06 1.5e-09 |   0.00 
+  u_sram_10k             grid kept   9.0e-05 1.2e-07, 1.9e-06 3.5e-09 |   0.00 
+  u_ring_10k             grid kept   9.2e-05 5.6e-09, 5.0e-06 2.4e-10 |   0.00 
+  class: no worse on these cases; nearest its limit on u_logic_10k, 0.00 of it; not a class yet: the compulsory groups gain and attack were not run
+  kill line: none of its own
+  no kill-if line: read the kill line yourself
+  runs/r5w-W+cp-apply+ce-publish.full.json
+=== exit 0
 --- job 4: success
 === command: python3 run.py --together r5w-W cp-apply ce-publish --set width=32 --set strict=1 --set poly=1 --set renew=1 --set learn=8 --set narrow=6 --set passes=1 --set cap=24 --set stop=1e-2
 r5w-W + cp-apply + ce-publish: Newton over a window of time steps with What one application of the window's solve may leave out with Publish the point after the last update (combined)
