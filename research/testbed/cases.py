@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """The circuits of the testbed and ngspice's answers to them, made once.
 
-    python3 cases.py [case ...]      make what is missing (all: about 10 minutes, 1.5 GB of scratch at most)
+    python3 cases.py [case ...]      make what is missing (all: about an hour, 3 GB of scratch at most)
     python3 cases.py check           the stored decks and references against cases.json
 
 A transient case leaves in $TESTBED_DATA/cases: `<case>.txt` (what the testbed reads), `<case>.ngspice` (stock ngspice
-45.2 at its defaults, every node: the start and the grid to match), `<case>.fine` (ngspice at 1 ps and a tenth of the
-tolerances: the judge of every error). An operating point leaves `<case>.op`, a sweep `<case>.ngspice`. The counts
+45.2 at its defaults, every node: the start and the grid to match), `<case>.fine` (ngspice at its most accurate, taken to a
+step of zero: the judge of every error; fine.py says how, and how sure it is stands in cases.json). An operating point leaves `<case>.op`, a sweep `<case>.ngspice`. The counts
 ngspice reports and the hash of every file go into cases.json, which is in the repository.
 
 The circuits are those of ../vs-ngspice/compare.py; the variants below are the testbed's.
@@ -23,6 +23,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.join(HERE, "..", "vs-ngspice"))
 import compare  # noqa: E402
+import fine  # noqa: E402
 
 DATA = os.environ.get("TESTBED_DATA", "/home/claude/work/testbed-data")
 RECORD = os.path.join(HERE, "cases.json")
@@ -235,6 +236,11 @@ def write_table(path, table):
         table.astype(np.float64).tofile(out)
 
 
+def read_table(path):
+    shape = np.fromfile(path, np.int64, 2)
+    return np.fromfile(path, np.float64, offset=16).reshape(shape[0], shape[1] + 1)
+
+
 PART = 1000  # nodes a `wrdata`: ngspice writes nothing for a line of 11,000
 
 
@@ -285,13 +291,18 @@ def make(name, as_operating_point, record):
     wanted = {"op": [".op"], "dc": [".ngspice"], "tran": [".ngspice", ".fine"]}[kind]
     with tempfile.TemporaryDirectory(dir=DATA) as work:
         for suffix in wanted:
-            if os.path.exists(base + suffix) and suffix in entry["files"]:
+            if os.path.exists(base + suffix) and suffix in entry["files"] and (suffix != ".fine" or "fine" in entry):
+                continue
+            if suffix == ".fine":
+                entry["fine"] = fine.make(d, read_table(base + ".ngspice"), base + suffix, work)
+                entry["files"][suffix] = digest(base + suffix)
+                print(name, suffix, entry["fine"], flush=True)
                 continue
             analysis = d.analysis
             if as_operating_point:
                 d.analysis = ("op",)
             out = os.path.join(work, "out")
-            deck, files = in_parts(d.ngspice_deck(out, fine=suffix == ".fine"), out, d.nodes)
+            deck, files = in_parts(d.ngspice_deck(out), out, d.nodes)
             run = compare.run_ngspice(compare.NGSPICE, deck, work, "deck")
             if kind == "op":
                 values = compare.ngspice_answers(d, run, None)
