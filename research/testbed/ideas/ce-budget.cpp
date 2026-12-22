@@ -25,9 +25,11 @@
 // curvature of row r along k: half the change of the row's slopes over the move, when the device's last evaluations moved
 // along k (at least a quarter of the largest move). It stays known until the device has travelled `cap` volts since; an
 // unknown direction may move vntol, as in r5t-R1, and anything more is evaluated. `safety` covers the growth of an exponential
-// within `cap`: e^(20 mV / 35 mV) = 1.8. Vds may not change its sign by over vntol (the charges' corner).
+// within `cap`: e^(20 mV / 35 mV) = 1.8. Vds may not change its sign (the charges' corner); the first run let
+// it, within vntol, and the audit found up to 550 times the budget there: a corner has a first-order remainder.
 //
-// options: theta=0.001, cap=0.02, safety=2; audit=0: 1 evaluates every replaying device beside the run and notes the true
+// options: scale_volts=0.3: no curvature is believed under the slopes over this many volts, since terminals that moved
+//          together can hide it (the audit found 4 times the budget in the stacks of NOR gates); corner=0: volts by which Vds may cross zero; theta=0.001, cap=0.02, safety=2; audit=0: 1 evaluates every replaying device beside the run and notes the true
 //          remainder over its budget (`audit_worst`, `audit_over` of `audit_asked`) and the worst node's sum over the
 //          node's budget (`audit_node`)
 // kill: on any case of the quiet, busy, truncation, linear, edges, gain, attack and big groups, at default tolerances, an error
@@ -72,6 +74,7 @@ IDEA(budget, "ce-budget") {
     auto newest = std::make_shared<long>(-1);
     const double theta = run.option("theta", 1e-3), cap = run.option("cap", .02), safety = run.option("safety", 2);
     const bool audit = run.option("audit", 0);
+    const double corner = run.option("corner", 0), scale = run.option("scale_volts", .3);
     run.hooks.evaluate.replace(idea, [=](Run& run, Lane& lane) {
         const size_t count = lane.device.size();
         const Tolerances& t = run.tolerance;
@@ -95,7 +98,7 @@ IDEA(budget, "ce-budget") {
             move_of(point.data(), at, d);
             const double most = largest(d), vds = point[0] - point[2];
             double used = 0;
-            bool replays = !limited && most <= cap && !((vds >= 0) != (at[0] >= at[2]) && std::fabs(vds) > t.volt);
+            bool replays = !limited && most <= cap && !((vds >= 0) != (at[0] >= at[2]) && std::fabs(vds) > corner);
             for (int k = 0; k < 3; k++) {
                 if (std::fabs(d[k]) <= t.volt) continue;
                 if (curve[i].travelled[k] + most > cap) replays = false;    // unknown, or known too far from here
@@ -119,10 +122,10 @@ IDEA(budget, "ce-budget") {
                 if (std::fabs(d[k]) < .25 * most) continue;
                 c.travelled[k] = 0;
                 for (int r = 0; r < 4; r++) {
-                    double g = 0, q = 0;
-                    for (int l = 0; l < 4; l++) { g += std::fabs(now.g[4 * r + l] - before[j].g[4 * r + l]); q += std::fabs(now.c[4 * r + l] - before[j].c[4 * r + l]); }
-                    c.current[k][r] = .5 * g / most;
-                    c.charge[k][r] = .5 * q / most;
+                    double g = 0, q = 0, g_all = 0, q_all = 0;
+                    for (int l = 0; l < 4; l++) { g += std::fabs(now.g[4 * r + l] - before[j].g[4 * r + l]); q += std::fabs(now.c[4 * r + l] - before[j].c[4 * r + l]); g_all += std::fabs(now.g[4 * r + l]); q_all += std::fabs(now.c[4 * r + l]); }
+                    c.current[k][r] = .5 * std::max(g / most, g_all / scale);
+                    c.charge[k][r] = .5 * std::max(q / most, q_all / scale);
                 }
             }
             const Budget b = budget_of(t, now, theta, length);

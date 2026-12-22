@@ -4,7 +4,9 @@
 //          `theta` of what ngspice's own tolerances allow, not while its terminals stay within vntol. The curvature is
 //          half the change of the slopes between the device's last two evaluations over the distance between them: no
 //          extra evaluation and nothing asked of the model
-// class: approximate (the remainder is bounded by an estimate)
+// class: worse (recorded 2026-12-22: at 40a2e5f up to 1.16x of ngspice's rms on an open-loop amplifier, 1.044x of its worst error on a latch
+//        let go near its balance, 1.015x rms on ring_10k). For the iterates before the accepted one: ce-confirm. The rule to
+//        accept on: ce-budget
 // bench: tran, dc
 // hooks: evaluate
 // term: evaluations
