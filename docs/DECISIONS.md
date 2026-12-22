@@ -3037,3 +3037,33 @@ a prediction. The start is refused before any wave is solved where one
 component past `block_max` holds over half the unknowns, P4's registered line.
 
 **ST3. `Features.mesh_share` is gone.** It kept P4 off meshes; ST1 removes the reason.
+
+## The hot-path gate (round 5, plan step 0)
+
+**HG1. The gate counts and reads the disassembly; it never times.**
+Allocator calls, page faults, answer bytes and loop widths are the same on a
+loaded machine, so the gate can run beside other work and fail for a reason.
+Times stay in `bench` and `research/vs-ngspice`. Each pair of circuit and
+analysis runs in a process of its own: a crash is one fail, not the end.
+
+**HG2. An allocation check compares two lengths of the same run.**
+Set-up may allocate; a step, point or frequency may not. Twice the length
+may take two more calls, for a list that doubles. Alternative: a probe
+region around the step loop, which each analysis would have to place.
+Faults are judged on the best of runs 2 to 6: a second run read 40 or 105
+for one binary, the allocator still filling its size classes, and settles
+at 0 to 20. The plan's mark for its memory step, 64 faults in the second
+run, stays that step's own to measure.
+
+**HG3. A loop belongs to every source function on its inline stack.**
+Kernels are inlined into the closure a pool runs, so symbol names find
+nothing: the first version, which matched symbols, reported three kernels
+missing and three wide ones as scalar. `loops.py` asks the line tables
+instead. The check sees that a wide loop exists, not that it runs, and a
+renamed function fails it by name.
+
+**HG4. The known fails are a list that only shrinks.**
+One name a line with its reason. A fail that is not listed, a listed check
+that passes, and an entry that branch `main` does not hold each fail the
+gate. Without a branch `main` the last rule is off. The gate therefore
+passes today and holds every later change to today's state.

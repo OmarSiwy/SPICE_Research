@@ -13,12 +13,13 @@ The checks, one name each (`kind/what`):
 - `allocations/<circuit>/<analysis>`: twice the steps, points or frequencies
   take at most `EXTRA_ALLOCATIONS` more allocator calls (a list that doubles
   takes one).
-- `faults/<circuit>/<analysis>`: the second run in one process faults at
-  most `FAULTS_MAX` pages: memory was not handed back between batches.
-- `width/<symbol>`: some innermost loop of the symbol with at least
-  `LOOP_ARITHMETIC` floating-point instructions works on whole vectors of
-  this host, and the symbol exists. It sees that such a loop exists, not
-  that it runs.
+- `faults/<circuit>/<analysis>`: of `REPEATS` runs in one process, the best
+  after the first faults at most `FAULTS_MAX` pages: memory is not handed
+  back between runs. The second run alone also counts the allocator still
+  filling its size classes, which moves with the address layout.
+- `width/<kernel>`: some innermost loop with at least `LOOP_ARITHMETIC`
+  floating-point instructions of the kernel's source function works on whole
+  vectors of this host. It sees that such a loop exists, not that it runs.
 
 The list holds one name a line, then `#` and why it fails or what removes it.
 It may only shrink: an entry that passes must go, and a name that the list on
@@ -32,24 +33,27 @@ import loops
 
 EXTRA_ALLOCATIONS = 2
 FAULTS_MAX = 64
+REPEATS = 6
 LOOP_ARITHMETIC = 4
 SECONDS_MAX = 120
 # An analysis whose length `scale` moves; the others go through one unit.
 SCALED = {"tran", "dc", "ac", "sp", "noise", "sens_ac", "pss", "pac", "pnoise"}
-# The per-entry and per-lane bodies the audits named.
+# The per-entry and per-lane bodies the audits named: the source function of each, as `loops.py` prints it.
 WIDE = {
-    "tile replay": r"front\.tileRectangle",
-    "supernode update": r"front\.subtract",
-    "matrix apply": r"linear\.apply\.apply",
-    "limited lanes": r"limitedLanes",
-    "step bounds": r"policy\.bound",
-    "step history": r"past\.Past\.accept",
-    "Newton acceptance": r"newton\.accept",
-    "dense solve": r"dense_lu\.solveDense",
-    "dense eigenvalues": r"dense_eigen\.",
-    "noise output": r"^noise\.(run|sweep)",
-    "spectral transform": r"spectral\.forward",
-    "shooting carry": r"flow\.Flow.*\.(carry|period|advance)",
+    "tile_replay": "linear.sparse_lu.front.tileRectangle",
+    "supernode_update": "linear.sparse_lu.front.subtract",
+    "lane_replay": "linear.sparse_lu.replay.refactorLanes",
+    "lane_solve": "linear.sparse_lu.replay.solveLanes",
+    "matrix_apply": "linear.apply.multiply",
+    "charge_history": "integrate.companion.history.group",
+    "step_bounds": "integrate.policy.bounds.group",
+    "Newton_acceptance": "nonlinear.newton.accept.group",
+    "krylov_dot": "linear.gmres.dot",
+    "dense_solve": "linear.dense_lu.solveDense",
+    "dense_eigenvalues": "linear.dense_eigen.qr",
+    "noise_output": "noise.sweep",
+    "spectral_transform": "steady.spectral.forward",
+    "shooting_carry": "flow.Flow(charge_flux_mna).carry",
 }
 
 
@@ -67,12 +71,13 @@ def run(program, circuit, analysis, *knobs):
 def pair_checks(program, circuit, analysis):
     """The checks of one circuit and analysis: name, whether it passes, what was seen."""
     pair = f"{circuit}/{analysis}"
-    one, why = run(program, circuit, analysis, "repeats=2")
+    one, why = run(program, circuit, analysis, f"repeats={REPEATS}")
     if not one or one[0]["status"] != "complete":
         yield f"runs/{pair}", False, why or " ".join(f"{k}={v}" for k, v in one[0].items() if k in ("status", "refused"))
         return
     yield f"runs/{pair}", True, "complete"
-    yield f"faults/{pair}", int(one[1]["faults"]) <= FAULTS_MAX, f"{one[1]['faults']} page faults in the second run (at most {FAULTS_MAX})"
+    faults = min(int(line["faults"]) for line in one[1:])
+    yield f"faults/{pair}", faults <= FAULTS_MAX, f"{faults} page faults in every run after the first (at most {FAULTS_MAX})"
     two, why = run(program, circuit, analysis, "workers=2")
     yield f"workers/{pair}", bool(two) and two[0]["hash"] == one[0]["hash"], why or "the bytes of 1 and 2 workers differ"
     if analysis in SCALED:
@@ -87,20 +92,13 @@ def pair_checks(program, circuit, analysis):
 
 
 def width_checks(program):
-    """The checks of the named symbols, against this host's vector width."""
+    """The checks of the named kernels, against this host's vector width."""
     with open("/proc/cpuinfo", encoding="ascii", errors="replace") as handle:
         widest = 8 if "avx512f" in handle.read() else 4
-    for label, pattern in WIDE.items():
-        found = list(loops.symbols(program, pattern))
-        best = 0
-        for _, address, size in found:
-            instructions = loops.disassemble(program, address, size)
-            for span in loops.innermost(instructions):
-                counted = loops.census(instructions, span)
-                if sum(counted.values()) >= LOOP_ARITHMETIC:
-                    best = max(best, *counted)
-        name = f"width/{label.replace(' ', '_')}"
-        yield name, best >= widest, f"widest loop {best} lanes of {widest}" if found else f"no symbol matches {pattern}"
+    found = loops.functions(program)
+    for kernel, function in WIDE.items():
+        best = max((max(counted) for counted in found.get(function, []) if sum(counted.values()) >= LOOP_ARITHMETIC), default=0)
+        yield f"width/{kernel}", best >= widest, f"widest loop {best} lanes of {widest}" if function in found else f"no loop of {function}"
 
 
 def listed(text):
