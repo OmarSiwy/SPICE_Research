@@ -1,4 +1,4 @@
-run ce-publish for c-evaluations 891d314 at 17:01:31 | in_progress 
+run ce-publish for c-evaluations 891d314 at 17:01:31 | completed success
 --- job data: success
 --- job 2: success
 === command: export TESTBED_DATA=/home/claude/work/testbed-data JOBS=4; python3 ../campaign/evaluations/share.py opamp_loop,opamp_open,chain_analog,sleeper,latch,crossing,snap,crowd,logic_100,ring_100,sram_100,sampler_100,tran_chain_100,tran_post_200,logic_100_t50,sampler_100_t50,logic_100_rc,mesh_100,pulse_train,tran_chain_1k,logic_1k,ring_1k,sram_1k,sampler_1k,logic_1k_t50,sampler_1k_t50,logic_1k_rc,mesh_600 ce-publish,r5w-W width=8,16 -v; python3 ../campaign/evaluations/share.py opamp_loop,opamp_open,chain_analog,sleeper,latch,crossing,snap,crowd,logic_100,ring_100,sram_100,sampler_100,tran_chain_100,tran_post_200,logic_100_t50,sampler_100_t50,logic_100_rc,mesh_100,pulse_train,tran_chain_1k,logic_1k,ring_1k,sram_1k,sampler_1k,logic_1k_t50,sampler_1k_t50,logic_1k_rc,mesh_600 ce-early,ce-publish,r5w-W at=2,3 -v
@@ -394,7 +394,17 @@ ce-publish+ES-C2 width=8 : worst logic_100 1.002 of the limit, over on 1 of 28; 
     mesh_600             kept  share   0.000 total 1.0023 evaluations   1.05x systems  1.05x rounds  1.05x 
 ce-publish+r5t-C5 width=8 : worst logic_100 1.002 of the limit, over on 1 of 28; evaluations least 0.95x mean 1.02x; systems least 0.95x mean 1.02x
 === exit 0
---- job 4: in_progress
+--- job 4: success
+=== command: export TESTBED_DATA=/home/claude/work/testbed-data JOBS=4; python3 ../campaign/evaluations/own.py make > /dev/null; python3 ../campaign/evaluations/share.py logic_10k ce-publish -v; python3 ../campaign/evaluations/share.py logic_10k ce-early,ce-publish at=3 -v; python3 ../campaign/evaluations/share.py logic_10k ce-early,ce-publish,ce-budget,ce-certify,ce-partial at=3 theta=0.03 -v; python3 ../campaign/evaluations/share.py logic_10k ce-early,ce-publish,r5w-W at=3 -v
+    logic_10k            kept  share   0.000 total 1.0004 evaluations   1.00x systems  1.00x rounds  1.00x 
+ce-publish scale=1 : worst logic_10k 0.000 of the limit, over on 0 of 1; evaluations least 1.00x mean 1.00x; systems least 1.00x mean 1.00x
+    logic_10k            kept  share   0.009 total 1.0004 evaluations   1.08x systems  1.08x rounds  1.08x 
+ce-early+ce-publish at=3 : worst logic_10k 0.009 of the limit, over on 0 of 1; evaluations least 1.08x mean 1.08x; systems least 1.08x mean 1.08x
+    logic_10k            kept  share   0.009 total 1.0004 evaluations   8.49x systems  1.08x rounds  1.08x 
+ce-early+ce-publish+ce-budget+ce-certify+ce-partial at=3 theta=0.03: worst logic_10k 0.009 of the limit, over on 0 of 1; evaluations least 8.49x mean 8.49x; systems least 1.08x mean 1.08x
+    logic_10k            kept  share   0.085 total 1.0004 evaluations   0.67x systems  0.67x rounds  5.02x 
+ce-early+ce-publish+r5w-W at=3 : worst logic_10k 0.085 of the limit, over on 0 of 1; evaluations least 0.67x mean 0.67x; systems least 0.67x mean 0.67x
+=== exit 0
 --- job 3: success
 === command: export TESTBED_DATA=/home/claude/work/testbed-data JOBS=4; python3 ../campaign/evaluations/own.py make > /dev/null; python3 ../campaign/evaluations/share.py tran_chain_10k,sram_10k,ring_10k,tran_post_2k ce-publish -v; python3 ../campaign/evaluations/share.py tran_chain_10k,sram_10k,ring_10k,tran_post_2k ce-early,ce-publish at=3 -v; python3 ../campaign/evaluations/share.py tran_chain_10k,sram_10k,ring_10k,tran_post_2k ce-publish,r5w-W width=8,16 -v
     tran_chain_10k       kept  share   0.000 total 1.0081 evaluations   1.00x systems  1.00x rounds  1.00x 

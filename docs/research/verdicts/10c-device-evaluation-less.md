@@ -18,7 +18,7 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **Evidence.** [r5 timeloop, 2.1 R1](../sources/r5/timeloop/REPORT.md#21-r1-first-order-replay), [r5 small, 2. Independent](../sources/r5/small/REPORT.md#2-independent-check-of-timeloops-r1), [r5 check, 7. Interactions](../sources/r5/check/REPORT.md#7-interactions); example [`replay_device_side.c`](../examples/replay_device_side.c).
 - **Best number.** 3.5x to 218x fewer on 7 quiet cases, 1.4x to 2x on busy logic (prototype). **Where:** PLAN 1C; not in the code.
 
-### r5-kink Models declare where they kink: DISCARDED (a region of trust does not need it)
+### r5-kink Models declare where they kink: TAKEN
 
 - **What it is.** A list of terminal differences whose sign change forbids replay. BSIM4's charges have a corner at Vds = 0, where every resting transistor sits. The core cannot know that, so the model must say it.
 - **Reasoning.** Costs 1.2% more evaluations and keeps the error quadratic in the threshold.
@@ -28,7 +28,7 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **Evidence.** [r5 small, 2. Independent](../sources/r5/small/REPORT.md#2-independent-check-of-timeloops-r1), [PLAN, Step 1](../sources/lead/PLAN.md#step-1-the-three-that-move-everything).
 - **Best number.** error 5.2e-8 to 3.9e-13 V (prototype). **Where:** PLAN 1C; no declaration in `contract.zig`.
 
-**2026-12-22, campaign.** With ce-trust the rule was varied from strict to absent on eight cases, three of them amplifiers with gain. Without any Vds rule the worst error moves from 45.96 to 46.17 mV on `logic_100` and by under 0.1% elsewhere, and evaluations fall 0 to 2%. The curvature is measured between the slopes on both sides, so the corner is seen as curvature. Keep r5t-R1's rule if r5t-R1 is ever used alone. No list from the compiler and no word from the model are needed. [report](../../../research/campaign/evaluations/REPORT.md), `logs/kink.txt`.
+**2026-12-22, campaign.** Tried with the rule loosened: letting Vds cross zero by up to 1 uV put the remainder of single devices at up to 550 times ce-budget's allowance and of single nodes at 230, because a corner in the charge has a first-order remainder. With the rule strict no node was over. On the total error it hardly shows (46.17 against 45.96 mV on `logic_100` with no rule at all), so a test on the total would have called it needless. For BSIM4 the one corner is Vds = 0: the audit of 5.7 million replays found no other. Other models still need the list. [report](../../../research/campaign/evaluations/REPORT.md), `ce-budget`.
 
 ### r5-pending Pending lists evaluated in full vectors: TAKEN
 
@@ -77,7 +77,7 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **Evidence.** [fidelity audit, 1. The fidelity](../sources/lead/FIDELITY.md#1-the-fidelity-table) (row 21), [r4 models, 4.6 P2](../sources/r4/models/REPORT.md#46-p2-evaluate-each-distinct-state-once-on-bsim4), [r3 audit, 5.2](../sources/lead/round3-AUDIT.md#52-candidates-to-register-each-with-its-kill-experiment-and-a-fallback-to-the-incumbent), [build brief, 2.5](../sources/lead/circuit-core-build-prompt.md#25-the-state-of-the-research).
 - **Best number.** 13x on an SRAM toy; -12% to +11% in core. **Where:** `src/solver/nonlinear/bypass.zig`, pinned.
 
-**2026-12-22, campaign.** Equal bits stay discarded. The memory array this verdict asked for was counted at a tolerance: see [r3-dedup](04a-steps-and-skipping.md#r3-dedup-unique-state-evaluation-p2-open-re-judge). [report](../../../research/campaign/evaluations/REPORT.md).
+**2026-12-22, campaign.** Equal bits stay discarded. The memory array this verdict asked for was counted at a tolerance: see r3-dedup. [report](../../../research/campaign/evaluations/REPORT.md).
 
 ### r3-P1 Bit-equal bypass that admits the first iterate (P1): pointer to r3-P1
 
@@ -130,7 +130,7 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **Evidence.** [r5 evaluation, 2. Candidates](../sources/r5/evaluation/REPORT.md#2-candidates), [r5 check, 7. Interactions](../sources/r5/check/REPORT.md#7-interactions).
 - **Best number.** none. **Where:** superseded by PLAN 1C.
 
-**2026-12-22, campaign.** The argument it rested on is refuted by counts: one live lane does not keep its vector, because live devices are packed: 97 to 100% of lanes full at 10,000 transistors, 89% at 1,000, 63% where nine devices are awake. [report](../../../research/campaign/evaluations/REPORT.md), `batches.py`.
+**2026-12-22, campaign.** The argument it rested on is refuted by counts on the lists of real runs: live devices are packed, and 97 to 100% of the lanes are full at 10,000 transistors, 89 to 98% at 1,000, 63 to 81% on a chain where 9 to 29 devices are awake. [report](../../../research/campaign/evaluations/REPORT.md), `batches.py`.
 
 ### r5-patent-replay No pre-summed matrix of skipped devices (O-BA): TAKEN
 
@@ -144,7 +144,7 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 
 ### r3-P3 Values-only evaluation while the factor is kept (P3): pointer to r3-P3
 
-**Settled 2026-12-22.** One idea, one verdict: [r3-P3](03-operating-point-and-newton.md#r3-p3-residual-confirmed-step-open-the-owners-decision). Below is this lane's reading, kept for its numbers. Its ledger row said: status owner ruled out; best number 61 against 78 ns (prototype).
+**Settled 2026-12-22.** One idea, one verdict: [r3-P3](03-operating-point-and-newton.md#r3-p3-residual-confirmed-step-discarded-for-exact-ways-to-hold-a-factor). Below is this lane's reading, kept for its numbers. Its ledger row said: status owner ruled out; best number 61 against 78 ns (prototype).
 
 - **What it is.** Evaluate residuals without partials on iterates that reuse the matrix. The kernel's `values` body, or VerA's family without lanes.
 - **Reasoning.** The ratio of values-only to full time fell short of the assumed 0.37: 0.57 to 0.62 on BSIM4 and 0.67 to 0.72 on PSP103 for VerA (round 4, audited), 61 against 78 ns for the kernel: at most 22% saved. The factor is now 4 to 6 µs where evaluation of 200 devices is 16, so reusing it saves less too. The owner rejected its shape in ESpice (C2) because it needs an accuracy number of the simulator's own.

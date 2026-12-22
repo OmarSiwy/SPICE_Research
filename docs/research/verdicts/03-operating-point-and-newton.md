@@ -214,7 +214,7 @@ Topic file: [03-operating-point-and-newton.md](../03-operating-point-and-newton.
 - **Improve or reopen.** Read the patent's independent claims first. Then count skips on the 13 cases and the busy set at an estimate 100 times under tolerance. It needs an accuracy number derived from `reltol`, so it is the owner's decision (brief 6.1). Dead under 1.3x fewer iterations post-layout.
 - **Evidence.** measured distribution; the method argued. [r5 timeloop 1. Candidates](../sources/r5/timeloop/REPORT.md#1-candidates); [r5 timeloop 2.3 R4](../sources/r5/timeloop/REPORT.md#23-r4-forward-pipelining-bitwise-or-discard); [build brief 6. Open decisions](../sources/lead/circuit-core-build-prompt.md#6-open-decisions-take-the-default-log-it).
 
-### r3-P3 Residual-confirmed step: OPEN: the owner's decision
+### r3-P3 Residual-confirmed step: DISCARDED (for exact ways to hold a factor)
 
 **Settled 2026-12-22 (check): `hook`.** One lane wrote `owner ruled out`. The owner rejected ESpice's C2, not this; the brief keeps this one as a hook that needs a decision (6.2), and the plan leaves it off by default. Nothing builds it.
 
@@ -223,6 +223,8 @@ Topic file: [03-operating-point-and-newton.md](../03-operating-point-and-newton.
 - **Assumed; does it still hold?** The gain has shrunk at every re-pricing. It has the shape of a lever the owner rejected in ESpice (C2) after corpus failures: an operating point 1.6e-6 of tolerance away became 60 times the current tolerance at the first transient point.
 - **Improve or reopen.** Off by default, the owner's decision; needs an accuracy number for how far the held factor may be. On thick factors it halves the factor count, the one place it may still matter.
 - **Evidence.** measured, toy; ratio measured on real models. [r3 prelayout P3. Residual-confirmed](../sources/r3/prelayout/REPORT.md#p3-residual-confirmed-newton-step); [round-4 audit 5. Consistency](../sources/lead/round4-AUDIT.md#5-consistency); [r5 evaluation 2. Candidates](../sources/r5/evaluation/REPORT.md#2-candidates); [round-3 audit (f) The owner's ruling](../sources/lead/round3-AUDIT.md#f-the-owners-ruling-against-an-accuracy-number-of-the-simulators-own); [PLAN Not built](../sources/lead/PLAN.md#not-built-and-why).
+
+**2026-12-22, campaign.** Prototyped (`r3-P3`): one full iterate a step, then values only on the held factor under ngspice's own test: 2.5x fewer factors on the busy group, 2.8x on `logic_1k`, 286 to 101 on `logic_10k` for 347 systems in place of 286. The number is a yardstick. The held factor makes the last update a poor witness of the error left; its twin ES-C2 is up to 16.8 times over the limit on `opamp_loop`. The matrix batch gets the saving with the exact matrix (Y5c, a held factor inside a Krylov method) and the iterations batch with a chord whose rate is watched (r5t-C8). [report](../../../research/campaign/evaluations/REPORT.md).
 
 ### r5t-C8 Chord, Broyden, Anderson, ASPIN, RASPEN, inexact Newton: DISCARDED
 

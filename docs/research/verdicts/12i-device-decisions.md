@@ -61,14 +61,14 @@
 - **What would improve or reopen it.** None.
 - **Evidence.** Same bits as inline; run time within the spread. Best number: per-chunk call 18 to 27% faster than per point (core). [DECISIONS ML1](../../DECISIONS.md#the-model-library-production-models-precompiled), [DECISIONS ML5](../../DECISIONS.md#the-model-library-production-models-precompiled). Code: `src/vera/`.
 
-### D-ML4 Production models on a card: OPEN (one circuit: closed; ensembles: not testable here)
+### D-ML4 Production models on a card: OPEN (not testable here)
 
 - **What it is.** The same model set compiled to PTX and SASS.
 - **Reasoning.** The models would compile to a card the way they compile to a CPU object; only the place for it exists. It fell out of the plan until 2026-12-22.
 - **What would improve or reopen it.** PLAN step 5, GPU path. See topic 08.
 - **Evidence.** Only the seam exists. Best number: see topic 08. [DECISIONS ML4](../../DECISIONS.md#the-model-library-production-models-precompiled), [DECISIONS G8](../../DECISIONS.md#gpu-the-bitwise-oracle-on-cards-the-calibration-tool-measured-machine-files-plan-phase-6). Code: missing.
 
-**2026-12-22, campaign.** For **one circuit** the question is answered by counts: once devices replay inside a region of trust, a window of eight rounds holds 70 to 7,700 live devices, and a launch with its kernel costs 34.5 us at any of these widths. Sixteen cores need 0.12, 0.55, 1.33 and 1.03 ms a run on `tran_chain_10k`, `logic_10k`, `ring_10k`, `sram_10k`; the card 2.52, 1.24, 1.20 and 1.51. Only `ring_10k` is a draw, and evaluation is no longer what those runs wait for. With r5t-R1 alone the card would have won three of the four (1.4 to 2.3 against 3.5 to 12 ms). For **ensembles** nothing here can say. [report](../../../research/campaign/evaluations/REPORT.md), `batches.py`.
+**2026-12-22, campaign.** Priced, and better than this batch first said. **A card does not need a replay to win the evaluation.** Every device of eight steps in one launch, the exact equations, costs 5.4, 3.7 and 2.5 ms a run on `tran_chain_10k`, `sram_10k` and `ring_10k`; 16 cores need 34, 23 and 16 ms for the same work, and with r5t-R1 4.5, 20 and 10. One step at a time the card and 16 replaying cores are about equal (12 against 15 and 9.6 against 8.7 on the busy two; the chain is the host's). That is evaluation alone: the factor and the solves decide whether the data can stay there. [report](../../../research/campaign/evaluations/REPORT.md), `card.py`.
 
 ### D-G4 Splitting one lane's replay over cores in the calibrator: DISCARDED
 
