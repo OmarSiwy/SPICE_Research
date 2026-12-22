@@ -94,18 +94,19 @@ struct Coupled {
         std::vector<Vec> charge(width), current(width);
         Vec b((size_t)width * n);
         for (int k = 0; k < width; k++) {
-            const Lane& lane = run.window[k];
+            Lane& lane = run.window[k];
             const Past past{run, (size_t)k};
-            Vec dx(c.nodes), carried(c.nodes), residual = lane.static_current;
+            Vec dx(c.nodes), carried(c.nodes), residual(c.nodes);
             for (size_t s = 0; s < c.sources.size(); s++) dx[c.sources[s].node] = run.source_at(s, lane.time) - lane.x[c.sources[s].node];
-            for (int v = 0; v < c.nodes; v++) residual[v] += lane.formula.a * lane.Q[v];
+            for (int v = 0; v < c.nodes; v++) lane.I[v] = lane.formula.a * lane.Q[v];     // the lanes behind read it
             for (int j = 1; j <= Formula::depth; j++) {
                 const double q = lane.formula.q[j], i = lane.formula.i[j];
                 if (q == 0 && i == 0) continue;
                 const Point& p = past(j);
-                for (int v = 0; v < c.nodes; v++) residual[v] += q * p.Q[v] + i * p.I[v];
+                for (int v = 0; v < c.nodes; v++) lane.I[v] += q * p.Q[v] + i * p.I[v];
                 if (j <= k) for (int v = 0; v < c.nodes; v++) carried[v] += q * charge[k - j][v] + i * current[k - j][v];
             }
+            for (int v = 0; v < c.nodes; v++) residual[v] = lane.static_current[v] + lane.I[v];
             charge[k] = lane.shift;
             run.multiply(lane.C, dx, charge[k]);
             current[k] = carried;
