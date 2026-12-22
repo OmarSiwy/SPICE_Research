@@ -3,7 +3,7 @@
 
     python3 ../campaign/card/couple.py <case> <width,width,...> <variant> ...
 A variant is `sweep` (solves in a row), `sweep+` (accepted lanes hand their update on, as a solve at once does), or
-by:stop[:mean] of ideas/cg-couple.cpp. `in all` = rounds + applications: evaluations and applications that wait for
+by:stop[:mean] of ideas/cg-couple.cpp. A variant that ends in `!` publishes the point after the last update (ce-publish). `in all` = rounds + applications: evaluations and applications that wait for
 each other. by=exact is the check: it must need one application a round and the rounds of `sweep+`.
 """
 import json, os, subprocess, sys
@@ -12,19 +12,21 @@ case, widths = sys.argv[1], sys.argv[2].split(",")
 print(f"{case:15} {'width':>5} {'variant':16} {'steps':>5} {'rej':>4} {'rounds':>6} {'evals/dev':>9} {'applied':>8} {'a round':>7} {'most':>5} {'in all':>7} {'worst':>9} {'rms':>10}")
 for width in widths:
     for variant in sys.argv[3:]:
-        options = []
+        options, name = [], variant
+        after, variant = variant.endswith("!"), variant.rstrip("!")
         if width != "1" or not variant.startswith("sweep"): options = ["ideas=r5w-W", f"width={width}"]
         if variant == "sweep+": options.append("carry_accepted=1")
         elif variant != "sweep":
             by, stop, *mean = variant.split(":")
             options[0] += ",cg-couple"
             options += [f"by={by}", f"stop={stop}"] + [f"mean={m}" for m in mean]
+        if after: options = [o + ",ce-publish" if o.startswith("ideas=") else o for o in options] if options and options[0].startswith("ideas=") else options + ["ideas=ce-publish"]
         try:
             done = subprocess.run([f"{DATA}/build/testbed", "tran", case, f"data={DATA}"] + options, capture_output=True, text=True, timeout=5400)
         except subprocess.TimeoutExpired:
-            print(f"{case:15} {width:>5} {variant:16} over 90 minutes", flush=True); continue
+            print(f"{case:15} {width:>5} {name:16} over 90 minutes", flush=True); continue
         if done.returncode:
-            print(f"{case:15} {width:>5} {variant:16} {done.stderr.strip()[-90:]}", flush=True); continue
+            print(f"{case:15} {width:>5} {name:16} {done.stderr.strip()[-90:]}", flush=True); continue
         d = json.loads(done.stdout); c, n, e = d["counts"], d["notes"], d.get("error", {"worst": 0, "rms": 0})
         a = int(n.get("applications", 0))
-        print(f"{case:15} {width:>5} {variant:16} {c['steps']:5} {c['rejected']:4} {c['rounds']:6} {c['evaluations'] / d['size']['devices']:9.0f} {a:8} {a / c['rounds']:7.1f} {int(n.get('most', 0)):5} {a + c['rounds']:7} {e['worst']:9.5f} {e['rms']:10.7f} {'' if 'blocks' not in n else 'blocks %d, largest %d' % (n['blocks'], n['largest_block'])}", flush=True)
+        print(f"{case:15} {width:>5} {name:16} {c['steps']:5} {c['rejected']:4} {c['rounds']:6} {c['evaluations'] / d['size']['devices']:9.0f} {a:8} {a / c['rounds']:7.1f} {int(n.get('most', 0)):5} {a + c['rounds']:7} {e['worst']:9.5f} {e['rms']:10.7f} {'' if 'blocks' not in n else 'blocks %d, largest %d, levels %d, entries %d, step factors %d' % (n['blocks'], n['largest_block'], n['block_levels'], n['block_entries'], n.get('step_factors', 0))}", flush=True)

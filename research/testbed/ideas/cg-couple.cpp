@@ -6,6 +6,8 @@
 //          (each step's own matrix, no coupling in time), by=pencil (free, made symmetric and once for the whole run: one
 //          sparse symmetric factor for each length of step), by=net (pencil without the capacitors between
 //          channel-connected blocks: factors, inverses and eigenbases fall into small blocks)
+//          by=block: each step's own matrix inside the channel-connected blocks and nothing between them; coupled in time.
+//          Not constant at all, and as shallow: a block's chain of steps is short work for one thread of a card
 // class: exact, at a stop that leaves Newton's rounds as they are
 // bench: tran
 // hooks: couple
@@ -16,6 +18,8 @@
 //       window of one needs with the same preconditioner; Newton's rounds within 5% of the exact sweep's
 //       pencil and net (written before their first run): dead when, at stop=1e-1 on logic_1k, their least number of rounds
 //       plus applications over widths 8 to 64 is over 1.5 times that of by=free (801), so over 1,200
+//       block (written before its first run): dead when, at stop=1e-1, width 32 on logic_1k, rounds plus applications are
+//       over 0.8 of net's 889, so over 711
 // kill-if: note("logic_1k", "applications") + note("logic_1k", "rounds_in_all") > 2000
 // record: ParaDiag's averaged Jacobian: 2 to 3 passes when linear, 319 to 540 once a transistor cuts off (round 1, A8, toy)
 #include "../engine/run.hpp"
@@ -38,6 +42,8 @@ struct Coupled {
     const int n, width;
     std::vector<Vec> G, C;                          // each lane's, over the unknowns
     std::vector<Vec> G0, C0, factor;                // the preconditioner's
+    std::shared_ptr<StaticLU> small;                // its own solver, over the blocks' entries only
+    std::vector<const Vec*> held;                   // that solver's factor for each lane
     bool in_time;                                   // does the preconditioner couple the lanes?
 
     explicit Coupled(Run& r) : run(r), rows(r.unknown_rows), n(rows.n), width(r.window.size()), in_time(true) {}
@@ -87,7 +93,8 @@ struct Coupled {
             std::fill(before.begin(), before.end(), 0);
             if (in_time) earlier(m, k, before);
             for (int u = 0; u < n; u++) right[u] = y[(size_t)k * n + u] - before[u];
-            run.solver->solve(run.window[k].A, factor[k], right, run.count);
+            if (small) small->solve(run.window[k].A, *held[k], right, run.count);
+            else run.solver->solve(run.window[k].A, factor[k], right, run.count);
             std::copy(right.begin(), right.end(), x.begin() + (size_t)k * n);
             if (in_time) remember(m, k, C0[k], right.data(), before);
         }
@@ -123,9 +130,17 @@ struct Coupled {
 };
 
 // A symmetric pencil of the wires, the devices' own capacitances as branches and a mean channel conductance, made once.
-struct Pencil { Vec G, C; int blocks = 0, largest = 0; };
+struct Pencil {
+    Vec G, C;
+    int blocks = 0, largest = 0;
+    Rows thin;                                      // the entries inside blocks
+    Ints kept;                                      // entry of the pattern -> entry of `thin` or -1
+    std::shared_ptr<StaticLU> solver;
+    std::vector<std::pair<double, Vec>> of_step;    // a factor for each coefficient met
+    double wanted = 0;                              // how many would have been made had each window made its own
+};
 
-void make_pencil(const Run& run, const Rows& rows, double mean, bool nets, Pencil& p) {
+void make_pencil(Run& run, const Rows& rows, double mean, bool nets, Pencil& p) {
     const Circuit& c = run.circuit;
     p.G.assign(rows.column.size(), 0);
     p.C = p.G;
@@ -151,6 +166,18 @@ void make_pencil(const Run& run, const Rows& rows, double mean, bool nets, Penci
         if (rows.column[q] != r && (p.G[q] != 0 || (!nets && p.C[q] != 0))) parent[find(r)] = find(rows.column[q]);
     for (int r = 0; r < rows.n; r++) for (int q = rows.start[r]; q < rows.start[r + 1]; q++)
         if (find(r) != find(rows.column[q])) p.C[q] = 0;                    // the far end is held
+    p.thin.n = rows.n;
+    p.thin.start = {0};
+    p.kept.assign(rows.column.size(), -1);
+    for (int r = 0; r < rows.n; r++) {
+        for (int q = rows.start[r]; q < rows.start[r + 1]; q++) if (find(r) == find(rows.column[q])) { p.kept[q] = p.thin.column.size(); p.thin.column.push_back(rows.column[q]); }
+        p.thin.start.push_back(p.thin.column.size());
+    }
+    p.solver = std::make_shared<StaticLU>();
+    Counts apart;
+    p.solver->analyse(p.thin, apart);
+    run.count.notes["block_levels"] = p.solver->levels;
+    run.count.notes["block_entries"] = p.solver->entries();
     Ints size(rows.n);
     for (int i = 0; i < rows.n; i++) p.largest = std::max(p.largest, ++size[find(i)]);
     for (int v : size) p.blocks += v > 0;
@@ -161,11 +188,31 @@ void hold(Coupled& s, const std::string& by, double mean, Pencil& pencil) {
     const Circuit& c = run.circuit;
     s.G0.resize(s.width); s.C0.resize(s.width); s.factor.resize(s.width);
     Vec G(s.rows.column.size()), C(s.rows.column.size());
-    if (by == "pencil" || by == "net") {
-        if (pencil.G.empty()) make_pencil(run, s.rows, mean, by == "net", pencil);
+    if (by == "pencil" || by == "net" || by == "block") {
+        if (pencil.G.empty()) make_pencil(run, s.rows, mean, by != "pencil", pencil);
         run.count.notes["blocks"] = pencil.blocks;
         run.count.notes["largest_block"] = pencil.largest;
-        for (int k = 0; k < s.width; k++) { s.G0[k] = pencil.G; s.C0[k] = pencil.C; }
+        auto inside = [&](const Vec& all) { Vec e = all; for (size_t q = 0; q < e.size(); q++) if (pencil.kept[q] < 0) e[q] = 0; return e; };
+        s.small = pencil.solver;
+        s.held.resize(s.width);
+        if (pencil.of_step.capacity() < 4096) pencil.of_step.reserve(4096);
+        for (int k = 0; k < s.width; k++) {
+            const double a = run.window[k].formula.a;
+            s.G0[k] = by == "block" ? inside(s.G[k]) : pencil.G;
+            s.C0[k] = by == "block" ? inside(s.C[k]) : pencil.C;
+            const Vec* found = nullptr;
+            if (by != "block") for (auto& [of, f] : pencil.of_step) if (std::fabs(of - a) <= 1e-9 * a) found = &f;
+            if (!found) {
+                Vec values(pencil.thin.column.size());
+                for (size_t q = 0; q < pencil.kept.size(); q++) if (pencil.kept[q] >= 0) values[pencil.kept[q]] = s.G0[k][q] + a * s.C0[k][q];
+                Vec& f = by == "block" ? s.factor[k] : (pencil.of_step.size() == 4096 ? (pencil.of_step.clear(), pencil.of_step.emplace_back(a, Vec()), pencil.of_step.back().second) : (pencil.of_step.emplace_back(a, Vec()), pencil.of_step.back().second));
+                if (!s.small->factor(values, f, run.count)) refuse("the held matrix is singular");
+                found = &f;
+                if (by != "block") run.count.notes["step_factors"]++;
+            }
+            s.held[k] = found;
+        }
+        return;
     }
     else if (by == "exact") { s.G0 = s.G; s.C0 = s.C; }     // the check of this file: one application, whatever the window
     else if (by == "lane") { s.in_time = false; s.G0 = s.G; s.C0 = s.C; }

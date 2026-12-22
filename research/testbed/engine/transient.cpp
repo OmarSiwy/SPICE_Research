@@ -19,7 +19,8 @@ void parallel_phase(Run& run, Lane& lane) {
         for (size_t s = 0; s < lane.G.size(); s++)
             if (run.entry_of_slot[s] >= 0) lane.A[run.entry_of_slot[s]] = lane.G[s] + lane.formula.a * lane.C[s];
         const Counts before = run.count;
-        if (!run.solver->factor(lane.A, lane.factor, run.count)) refuse("singular matrix");
+        if (run.hooks.couple.call) {}                   // it factors what it needs
+        else if (!run.solver->factor(lane.A, lane.factor, run.count)) refuse("singular matrix");
         lane.pairs += run.count.factor_pairs - before.factor_pairs;
         lane.factored += run.count.factor_entries - before.factor_entries;
     }
