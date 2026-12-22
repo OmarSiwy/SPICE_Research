@@ -2,6 +2,7 @@
 // linearised at, so the update must be put into the lane first.
 #pragma once
 #include "../engine/run.hpp"
+#include <algorithm>
 
 // Moves the lane by its update along the lines it was solved with. Its charges are then those of the linear model, which
 // is what the linear system balanced: the next step takes them as its past, so no charge is lost between steps.
@@ -32,6 +33,7 @@ inline void take_update(Run& run, Lane& lane) {
         }
         run.hooks.bound(run, lane, past);
     }
+    std::fill(lane.dx.begin(), lane.dx.end(), 0);               // taken: ce-publish, named after this idea, must not take it again
     const long touched = 16 * c.devices.size() + c.capacitors.size();
     run.count.assembled += touched;
     lane.stamped += touched;
