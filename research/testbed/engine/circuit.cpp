@@ -2,6 +2,7 @@
 #include "circuit.hpp"
 #include "device.hpp"
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -62,6 +63,27 @@ static void finish(Circuit& c) {
     for (auto& e : c.capacitors) c.capacitor_slots.push_back(four(e));
 }
 
+// inpeval.c: ngspice reads a number as digits times a power of ten, which is one unit in the last place from the nearest
+// double now and then. Times are read as it reads them, since a unit decides whether a corner is known (baseline.cpp).
+static double ngspice_number(std::istream& in) {
+    std::string text;
+    in >> text;
+    size_t at = 0;
+    double digits = 0;
+    int power = 0, exponent = 0;
+    const int sign = text[at] == '-' ? -1 : 1;
+    if (text[at] == '-' || text[at] == '+') at++;
+    for (; at < text.size() && std::isdigit((unsigned char)text[at]); at++) digits = 10 * digits + (text[at] - '0');
+    if (at < text.size() && text[at] == '.') for (at++; at < text.size() && std::isdigit((unsigned char)text[at]); at++) { digits = 10 * digits + (text[at] - '0'); power--; }
+    if (at < text.size() && text[at] == 'e') {
+        const int way = text[++at] == '-' ? -1 : 1;
+        if (text[at] == '-' || text[at] == '+') at++;
+        for (; at < text.size() && std::isdigit((unsigned char)text[at]); at++) exponent = 10 * exponent + (text[at] - '0');
+        exponent *= way;
+    }
+    return sign * digits * std::pow(10., (double)(power + exponent));
+}
+
 Circuit Circuit::read(const std::string& path) {
     Circuit c;
     std::ifstream file(path);
@@ -90,7 +112,7 @@ Circuit Circuit::read(const std::string& path) {
             s.node = node(a);
             s.is_dc = kind == "vdc";
             if (s.is_dc) in >> s.value;
-            else { in >> s.low >> s.high >> s.delay >> s.rise >> s.fall >> s.width >> s.period; s.value = s.low; }
+            else { for (double* v : {&s.low, &s.high, &s.delay, &s.rise, &s.fall, &s.width, &s.period}) *v = ngspice_number(in); s.value = s.low; }
             c.sources.push_back(s);
         }
         else if (kind == "r" || kind == "c") { double v; in >> a >> b >> v; int na = node(a), nb = node(b); (kind == "r" ? c.resistors : c.capacitors).push_back({na, nb, v}); }
@@ -104,7 +126,7 @@ Circuit Circuit::read(const std::string& path) {
             c.devices.push_back(d);
         }
         else if (kind == "nodeset") { double v; in >> a >> v; c.nodesets.push_back({node(a), v}); }
-        else if (kind == "tran") { c.analysis.kind = Analysis::Tran; in >> c.analysis.print_step >> c.analysis.end; }
+        else if (kind == "tran") { c.analysis.kind = Analysis::Tran; c.analysis.print_step = ngspice_number(in); c.analysis.end = ngspice_number(in); }
         else if (kind == "dc") { c.analysis.kind = Analysis::Dc; in >> c.analysis.source >> c.analysis.start >> c.analysis.stop >> c.analysis.step; }
         else if (kind == "op") c.analysis.kind = Analysis::Op;
     }

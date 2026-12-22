@@ -14,6 +14,7 @@
 //! Contents:
 //! - `pub const Analysis = struct`: what an analysis says of one batch.
 //! - `pub fn of(circuit: *const Circuit, jacobian_nonzeros: u64, counts: sparse_lu.Counts, dissected: ?sparse_lu.Counts, trial: ?admission.Trial, analysis: Analysis, kernels: []plan.ModelCount) plan.Features`
+//! - `pub fn pinsFor(overrides: plan.Overrides, family: plan.Family, chooses_start: bool) plan.Overrides`: the pins that reach a family's batches.
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -107,6 +108,19 @@ pub fn of(circuit: *const Circuit, jacobian_nonzeros: u64, counts: sparse_lu.Cou
     assert(features.digital_share <= 1);
     assert(features.factor_nonzeros >= features.jacobian_nonzeros);
     return features;
+}
+
+/// The pins of `overrides` that reach a batch of `family`: an integrator
+/// and a window of steps the transients, a steady-state solver the periodic
+/// ones, a start those that choose one (DECISIONS T9, P5, BA3). A session
+/// holds the operating points of the first two and the dependents of the last.
+pub fn pinsFor(overrides: plan.Overrides, family: plan.Family, chooses_start: bool) plan.Overrides {
+    var pins = overrides;
+    if (family != .transient) pins.integrator = null;
+    if (family != .transient) pins.window = null;
+    if (family != .periodic) pins.steady = null;
+    if (!chooses_start) pins.initialiser = null;
+    return pins;
 }
 
 // ---- private ----

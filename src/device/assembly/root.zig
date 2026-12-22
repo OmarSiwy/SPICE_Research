@@ -33,6 +33,7 @@
 //! - `pub const Offsets`, `pub const Layout`, `pub const Staged`, `pub const Stage`, `pub const Bypass`, `pub const Remembered`, `pub const stateCount`: the layout and the planes (`stage.zig`).
 //! - `pub const Place`, `pub const places_max`, `pub const placesOf`: where a staged output enters the planes (`staged.zig`).
 //! - `pub const StepCharges`: the devices' charges that bound a transient's step (`step_charges.zig`).
+//! - `pub const carryCharges`, `pub const moveCharges`: staged charges moved along their linear models (`moved_charges.zig`).
 //! - `pub fn evaluate(mode: Mode, circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, pool: *exec.Pool, width: exec.Width, site: Site) void`
 //! - `pub fn seedLimits(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, pool: *exec.Pool) void`
 //! - `pub fn seedJunctions(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, pool: *exec.Pool) void`
@@ -56,6 +57,7 @@ const staged = @import("staged.zig");
 const run = @import("run.zig");
 const bypass = @import("bypass.zig");
 const step_charges = @import("step_charges.zig");
+const moved_charges = @import("moved_charges.zig");
 const staging = device.staging;
 const contract = device.contract;
 const Circuit = core.circuit.Circuit;
@@ -64,6 +66,9 @@ const PullMap = staging.PullMap;
 
 /// The devices' charges that bound a transient's step, and their past.
 pub const StepCharges = step_charges.StepCharges;
+/// The staged charges of limiting batches back at the iterate, and every batch's at a step from it.
+pub const carryCharges = moved_charges.carryCharges;
+pub const moveCharges = moved_charges.moveCharges;
 /// `linearize` or `residual`: which planes an evaluation fills.
 pub const Mode = contract.Mode;
 
@@ -355,4 +360,5 @@ test {
     _ = run;
     _ = bypass;
     _ = step_charges;
+    _ = moved_charges;
 }

@@ -40,12 +40,14 @@
         .{ .name = "small_signal", .path = "src/small_signal/root.zig", .imports = .{ "core", "probe", "exec", "solver", "device", "assembly" } },
         // What the periodic analyses share: the shooting flow, harmonic balance, the conversion matrix of PAC and PNOISE.
         .{ .name = "periodic", .path = "src/periodic/root.zig", .imports = .{ "core", "probe", "exec", "solver", "device", "assembly", "small_signal" } },
+        // Many consecutive time steps of one transient iterated together, one a worker.
+        .{ .name = "window", .path = "src/window/root.zig", .imports = .{ "core", "probe", "exec", "events", "solver", "device", "assembly", "registry" } },
         // ESpice's output layer, copied unchanged (docs/OUTPUT.md). One `measure`
         // test checks its digits against C's snprintf, so `measure` links libc.
         .{ .name = "measure", .path = "src/output/measure/root.zig", .imports = .{"core"}, .link_libc = true },
         .{ .name = "output", .path = "src/output/root.zig", .imports = .{ "core", "measure" } },
         .{ .name = "techniques", .glob = "src/technique", .contract = "technique", .imports = .{ "core", "probe", "exec", "solver", "device", "kernel", "assembly" } },
-        .{ .name = "analyses", .glob = "src/analysis", .contract = "analysis", .linked = "techniques", .imports = .{ "core", "probe", "exec", "events", "solver", "device", "kernel", "assembly", "registry", "operating_point", "small_signal", "periodic", "techniques" } },
+        .{ .name = "analyses", .glob = "src/analysis", .contract = "analysis", .linked = "techniques", .imports = .{ "core", "probe", "exec", "events", "solver", "device", "kernel", "assembly", "registry", "operating_point", "small_signal", "periodic", "window", "techniques" } },
         .{ .name = "circuit_core", .path = "src/root.zig", .imports = .{ "core", "probe", "exec", "kernel", "analyses", "techniques" } },
         // The bench's circuit generators, which the case files build their circuits with.
         .{ .name = "circuits", .path = "src/bench/circuits/root.zig", .imports = .{ "core", "device" } },
@@ -152,6 +154,8 @@
         .{ .name = "static_pattern", .path = "tests/static_pattern.zig", .imports = .{ "core", "exec", "probe", "plan", "run", "assembly", "techniques", "circuits", "bench_cards" } },
         .{ .name = "wave_lanes", .path = "tests/wave_lanes.zig", .imports = .{ "core", "exec", "probe", "plan", "run", "operating_point", "circuits", "bench_cards" } },
         .{ .name = "wave_order", .path = "tests/wave_order.zig", .imports = .{ "core", "exec", "probe", "plan", "run", "solver", "assembly", "device", "analyses", "techniques", "circuits", "bench_cards" } },
+        // A window of time steps: one lane against the loop, workers, each step certified, what it refuses.
+        .{ .name = "time_window", .path = "tests/window.zig", .imports = .{ "core", "exec", "events", "probe", "solver", "assembly", "registry", "plan", "sched", "run", "analyses", "techniques", "circuits", "bench_cards", "window" } },
         .{ .name = "shared_factor", .path = "tests/shared_factor.zig", .imports = .{ "core", "exec", "probe", "solver", "assembly", "estimate", "analyses", "techniques", "circuits" } },
         .{ .name = "transient_counts", .slow = true, .path = "tests/slow/transient_counts.zig", .imports = .{ "core", "exec", "probe=probe_on", "sched", "run", "cases", "bottleneck" } },
         .{ .name = "adjoint_monte_carlo", .slow = true, .path = "tests/slow/adjoint_monte_carlo.zig", .imports = .{ "core", "exec", "solver" } },

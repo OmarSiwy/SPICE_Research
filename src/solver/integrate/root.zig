@@ -14,6 +14,7 @@
 //! Cites: build brief 4.6, 4.7 and 2.5 items 2, 3 and 8.
 //!
 //! Contents:
+//! - `pub const published`: which point of a converged step a run publishes.
 //! - `pub const Stage = struct`: what one stage point reads.
 //! - `pub const coefficients`: `Method`, `Weights`, `weights`, `rate`.
 //! - `pub const companion`: the per-lane companion system of a transient step.
@@ -28,6 +29,7 @@
 //! - `pub const step_machine`: B5 (a known gap).
 //! - `pub const adjoint_noise`: A6 (a known gap).
 //! - `pub const warped_envelope`: S4 (a known gap).
+//! - `pub const published`: which point of a converged step a run publishes.
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -59,6 +61,8 @@ pub const step_machine = @import("step_machine.zig");
 pub const adjoint_noise = @import("adjoint_noise.zig");
 /// S4, the warped envelope.
 pub const warped_envelope = @import("warped_envelope.zig");
+/// Which point of a converged step a run publishes.
+pub const published = @import("published.zig");
 
 /// What one stage point of a step reads: where it sits in the step, the
 /// weights that turn its charge history into `dq/dt`, and the committed
@@ -95,4 +99,5 @@ test {
     _ = step_machine;
     _ = adjoint_noise;
     _ = warped_envelope;
+    _ = published;
 }

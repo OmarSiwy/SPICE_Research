@@ -124,6 +124,7 @@ struct Hooks {
     Hook<bool(Run&, Clock&, const Step&, const Bound&)> judge;  // true: accepted; either way the clock says what next
     Hook<void(Run&, Lane&, const Past&)> bound;             // fills Lane::bound
     Hook<void(Run&, Lane&, const Past&)> formula;           // fills Lane::formula from Lane::step and stage_index
+    Hook<double(Run&, const Lane&, size_t source)> source;  // the value a source node takes in this lane
     // Newton.
     Hook<void(Run&, Lane&, const Past&)> predict;           // the first iterate of a step
     Hook<void(Run&, Lane&)> evaluate;                       // fills Lane::device from Lane::x; may set values_only
@@ -163,6 +164,9 @@ struct Run {
     std::vector<Point> published;                           // time, h and x of every accepted point
     long lanes_made = 0;
     FILE* round_log = nullptr;
+    int threads = 1;                                        // threads=<n>: of the evaluation alone; timed runs only
+    bool clocked = false;                                   // clock=1: seconds spent evaluating, factoring, solving
+    std::map<std::string, double> seconds;
     // Every `matrix_every`-th linear system, for the matrix bench (layouts.py).
     int matrix_every = 0;
     std::vector<std::pair<Vec, Vec>> matrices;
@@ -176,6 +180,8 @@ struct Run {
     // Primitives. They count; use them.
     double option(const std::string& name, double otherwise) const;
     double source_at(size_t source, double time) const;
+    double next_known_corner(double now);                   // what ngspice's breakpoint table holds when it lands at `now`
+    Vec asked;                                              // per source: the time from which it asks for its next corner
     // Evaluates the listed devices at `points` and makes each point the device's own. With Lane::values_only the
     // currents and charges only: the partials stay those of the last full evaluation.
     void evaluate_devices(Lane& lane, const Ints& devices, const std::vector<std::array<double, 4>>& points);

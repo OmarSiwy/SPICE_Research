@@ -6,6 +6,8 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). The owner's
 
 **Decided 2026-12-22 by the owner, as the lead relayed it: build it now**, without waiting on the patent question. Status `building`, branch `window`. In this order, each landing on its own: a pure step clock; a team of threads that stays awake (plan item 1B) with point-to-point flags; the window, one step a lane, dealt round-robin, W at most the team's size; its limits; admission by the planner. W = 1 must stay today's loop byte for byte.
 
+**2026-12-22, built in the core as a pin (`window=<W>`), the kill line not run.** With the published point (`ce-publish`) in every window wider than one, and no way to have one without the other. The loop's accepted and rejected steps in all 12 cases at W = 4, 8 and 16; at W = 16 7.1 to 9.3 times fewer rounds than its iterations for 1.69 to 2.21 times the evaluations. Indicative only, shared machine, 4 threads of 2 cores, W = 4: 1.50 to 1.77 over the loop at 100 and 1,000 transistors, 1.17 to 1.35 at 10,000 (BENCH 29). Next: `research/window/real_cores.sh` on 16 real cores.
+
 **Kill line, in the core:** at least 1.5x at 16 real cores over the plain loop on the same team, on at least four of the eight busy cases. Under it the window stays a pinned option, with the reason recorded here.
 
 **Tested 2026-12-22 (check): passed the study's kill line.** The study finished after this verdict was written; what follows below is the state before it.
@@ -30,6 +32,8 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). The owner's
 **2026-12-22, campaign.** **Classed: `no worse` with ce-publish and the card batch's fix.** As it was built here the window was `worse`: 4.9 times the accuracy limit on `chain_analog`, 3.2 on `opamp_loop`, 7.7 on `tran_post_200`; it passes ngspice's test, but its last updates are less small than ngspice's. The rows of this batch taken before cb7b178 are **void** where they say that it takes other steps: lanes kept a stale step length past a corner (found by the card batch, `strict=1`). With both changes it takes ngspice's grid on all 28 shared cases at widths 8, 16 and 32, 0.002 of the limit at worst, and at 16 on nine unseen circuits. Rounds 2.6 to 7.8x fewer at width 8 and 3.1 to 14.6x at 16, for 1.32 and 1.6 times the systems on average. The fix without ce-publish is still 4.9 times over. [report](../../../research/campaign/evaluations/REPORT.md).
 
 ### r5w-sweep Shortening the sweep in time: DISCARDED
+
+**Campaign, 2026-12-22 (batch `card`): on a card it is shortened, by not being done.** The exact sweep of `logic_1k` at width 32 is 113 rounds and 3,513 solves in a row; [cg-couple](08b-gpu-factor-and-solve.md#cg-couple-the-window-solved-at-once-krylov-over-all-steps-small-blocks-as-preconditioner-taken-planned-for-cards-loop-written-never-run-on-one) replaces the solves by 831 applications without levels. On a processor the sweep stays, since there each application costs a pass over the window.
 
 **Settled 2026-12-22 (check): `closed: measured`** by [window 4](../sources/r5/window/REPORT.md#the-sweep-is-the-floor-and-it-cannot-be-cut). Cutting the sweep into pieces of S steps does about as well as a window of S (`sampler_100`, W = 8: 100 rounds whole, 155 at S = 4, 551 at S = 1). There are no few state-carrying unknowns: one step passes on 523 of 523 directions on `logic_1k`. A parallel scan costs 13,000 times one sparse solve at 523 unknowns. Pipelining solves through the elimination tree is closed by argument. What works is **overlapping** the sweep with the next evaluations, now part of [r5w-W](04b-parallel-in-time.md#r5w-w-newton-over-a-window-of-time-steps-taken-building-with-ce-publish). **Still open:** a cheaper solve, by condensing wires ([r5s-S7](02a-formulations.md#r5s-s7-ladder-condensation-open)); the study did not try it. The text below is the state before.
 
@@ -75,6 +79,8 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). The owner's
 
 ### r3-wavepipe WavePipe: time pipelining: DISCARDED
 
+**2026-12-22, campaign (exact argument, checked).** Backward pipelining shortens the last step so that a multistep formula allows a longer next one. The trapezoid is a one-step formula: its constant is 1/12 whatever the last step was, and Gear's falls from 2/9 to exactly 1/12 at best (`toys/pipelining.py`). The share of steps the error test holds, its line (half): 0 to 28%. [report](../../../research/campaign/steps/REPORT.md).
+
 - **What it is.** Extra threads compute adjacent time points: backward ones to allow a larger next step, forward ones on speculation.
 - **Reasoning.** Published: 1.33 times on 2 threads to 2.26 on 4, on circuits of 8 to 680 unknowns, over serial backward Euler. Its forward half became [r5t-R4](04b-parallel-in-time.md#r5t-r4-forward-pipelining-bitwise-or-discard-discarded). Its backward half buys a larger next step, and 182 of 231 steps already sit at the largest one.
 - **Assumed; does it still hold?** The argument against the backward half comes from quiet decks with a 10 ps cap. On a busy deck limited by truncation error it was not checked.
@@ -98,7 +104,9 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). The owner's
 - **Improve or reopen.** Coarse solver = the same netlist with a 5 ns square-law transistor and backward Euler. Dead if it needs over 3 sweeps or if the sweep costs over a tenth of the fine run. A window with an exact sweep is likely the better use of the same cores.
 - **Evidence.** measured, toy. [r5 timeloop 3. The deaths](../sources/r5/timeloop/REPORT.md#3-the-deaths-worth-knowing); [r3 literature 1.4 Parallel in time](../sources/r3/literature/REPORT.md#14-parallel-in-time).
 
-### r5t-C4 PFASST and ParaExp: DISCARDED
+### r5t-C4 PFASST and ParaExp: TAKEN (ParaExp, for circuits without a transistor)
+
+**2026-12-22, campaign (no worse).** ParaExp's split by source and [r3-X6](04b-parallel-in-time.md#r3-x6-rational-one-shot-window-taken-circuits-without-a-transistor)'s one-shot solves are one method: measured there. PFASST is multigrid in time with other smoothers: it has [r3-MGRIT](04b-parallel-in-time.md#r3-mgrit-multigrid-in-time-discarded)'s cycle, whose fine sweeps alone lose to the window. [report](../../../research/campaign/steps/REPORT.md).
 
 - **What it is.** Parareal with spectral sweeps on several levels; and splitting a linear problem into independent source responses.
 - **Reasoning.** The same coarse-cost limit; ParaExp needs linear windows.
@@ -108,6 +116,8 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). The owner's
 
 ### r3-MGRIT Multigrid in time: DISCARDED
 
+**2026-12-22, campaign (no worse).** First run on transistors (two levels, full approximation, ngspice's grid). It converges: 2 to 4 cycles reach ngspice's error with intervals of 4 steps, more with 8 and 16, and the ring needs the most. But a cycle integrates every step once or twice, and the coarse solve is another 110 to 390 rounds in a row, which these numbers leave out. [report](../../../research/campaign/steps/REPORT.md).
+
 - **What it is.** A hierarchy of coarser time grids corrects the fine one.
 - **Reasoning.** No result on a transistor circuit was found in the literature; ESpice closed it with parareal because it moves the published grid.
 - **Assumed; does it still hold?** The grid argument is a rule of ESpice's oracle set and does not bind here (brief 6.5). Nothing else is known, so this is a gap, not a result.
@@ -115,6 +125,10 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). The owner's
 - **Evidence.** argued. [r3 literature 1.4 Parallel in time](../sources/r3/literature/REPORT.md#14-parallel-in-time); [round 1 D. Considered](../sources/lead/RESEARCH-challengers.md#d-considered-and-rejected).
 
 ### r1-A8 ParaDiag: a window as shifted complex solves: OPEN: re-judge
+
+**Same day, corrected: open for layouts on a card.** There the whole device-free matrix, coupled in time, is the better preconditioner on `digital_pll`: 445 waits at width 32 against 1,000 for blocks (472 against 410 on `caravel_clocking`); without its coupling in time 1,450 and 1,161. It is constant in time, so where the steps of a window are equal a transform makes its steps independent. Not counted: a window of unequal steps. **Next:** that count, with the matrix batch's thinned inverse (`mx-inverse`) for the shifted matrices. **Kill:** over 1.5 times those waits. [counts](../../../research/campaign/card/chain.txt)
+
+**Campaign, 2026-12-22 (batch `card`): a matrix constant in time does converge as preconditioner of the exact Newton system, and is not needed.** With real BSIM4 its iterations grow slower than the window: 3.9, 7.5, 11.2, 16.1 a round at widths 1, 16, 32, 64 on `logic_1k`. Round 1's 319 passes do not show up here; why its toy needed them was not looked into. In circuits without wires the Fourier transform buys nothing: blocks of two unknowns carry each step's own matrix through time in one thread, in [cg-couple](08b-gpu-factor-and-solve.md#cg-couple-the-window-solved-at-once-krylov-over-all-steps-small-blocks-as-preconditioner-taken-planned-for-cards-loop-written-never-run-on-one).
 
 **Settled 2026-12-22 (check): `closed: measured`.** Pass counts were measured and kill it where a device switches (319 passes against 446 iterations); that it loses on linear windows was argued from one laptop card, so the verdict stays open there.
 
@@ -125,7 +139,9 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). The owner's
 - **Improve or reopen.** Its place is the opposite corner from the window's: large linear or mildly nonlinear post-layout blocks where the sweep of solves dominates. Test it there as the preconditioner of the **sweep**, with the steps' own Jacobians kept. Dead over 10 Krylov iterations with 5% of the devices switching.
 - **Evidence.** measured counts, toy; speed argued. [round 1 A8](../sources/lead/RESEARCH-challengers.md#a8-paradiag-transient-a-time-window-as-batched-complex-shift-solves); [round 2 A8](../sources/lead/RESEARCH-challengers-v2.md#a8-paradiag-transient-verdict-changed-for-h2-a-conditional-win-still-loses-on-h0-and-h1-superseded-by-b6); [round-3 audit (c) `hardware`](../sources/lead/round3-AUDIT.md#c-hardware-against-round-2).
 
-### r2-B6 Time lanes on a chain-bound factor: OPEN
+### r2-B6 Time lanes on a chain-bound factor: DISCARDED
+
+**2026-12-22, campaign (exact).** Its own line, 64 complex lanes under four times one lane, holds by the measured rows (a lane's chain of 43,000 products at 105 ns is 4.5 ms, the arithmetic of 64 complex lanes 0.09 ms). It dies elsewhere: where devices switch the average Jacobian needs hundreds of passes, and where nothing switches [r3-X6](04b-parallel-in-time.md#r3-x6-rational-one-shot-window-taken-circuits-without-a-transistor) has no passes at all. [report](../../../research/campaign/steps/REPORT.md).
 
 **Settled 2026-12-22 (check): `never tested`.** Lanes disagreed (solve: hook). One batched factor was timed on cards; no window ever ran.
 
@@ -135,7 +151,9 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). The owner's
 - **Improve or reopen.** One batched complex refactor of 64 lanes on a card, lanes adjacent. Dead over 4 times one lane.
 - **Evidence.** model. [round 2 B6](../sources/lead/RESEARCH-challengers-v2.md#b6-time-lanes-on-a-chain-bound-factor-supersedes-a8-h2-only); [round-3 audit (c) `hardware`](../sources/lead/round3-AUDIT.md#c-hardware-against-round-2); [build brief 2.6](../sources/lead/circuit-core-build-prompt.md#26-gpu-claims-what-was-measured-on-cards-and-what-is-still-a-model).
 
-### r3-X6 Rational one-shot window: OPEN
+### r3-X6 Rational one-shot window: TAKEN (circuits without a transistor)
+
+**2026-12-22, campaign (no worse).** Circuits without a transistor: the whole transient is a sum of ramp responses, one a slope change, and each response is read off a contour of complex solves (Weideman and Trefethen's hyperbola, fitted to a decade of lags). Nothing waits for anything. A line of 200 segments: 24 complex solves at 0.7 mV against ngspice's 462 factors and solves in a row at 2.0 mV; a supply grid with 16 slow loads: 32 factors and 480 solves at 0.1 uV against 878 at 1 uV. **An input that is no line between corners** is replaced by lines: a solve belongs to a source and a pole, never to a corner, so 50 corners take 34 solves and 4,000 take 42, and only scalar weights grow (a 1 GHz sine: 0.18 mV with 200 corners, 9 uV with 1,000; a 20 GHz ring needs 4,000 for 0.2 mV). Not timed yet; the line for the time is in `linear/one_shot.py`. [report](../../../research/campaign/steps/REPORT.md).
 
 **Settled 2026-12-22 (check): `never tested`.** Lanes disagreed (solve: hook). Solve counts on source-free toy windows only; the code holds no place for it.
 
@@ -219,6 +237,8 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). The owner's
 
 ### r1-A10 Event-scoped multirate: OPEN
 
+**2026-12-22, campaign (bound).** Census on ngspice's own steps, still = under 1 mV a step in a step an event cut: of the evaluations that replay leaves, a scope could still spare 46% on logic_1k (1.84x), 27% on sram_1k, 21% on logic_100, 6% on sampler_1k, 5% on tran_chain_1k. No dependent step goes: the part the event reaches takes them all. **Card:** evaluations are nearly free there and the rounds stay, so 1.0x. Its line (1.25x at 10,000 transistors) was not run at that size. [report](../../../research/campaign/steps/REPORT.md).
+
 - **What it is.** A breakpoint cuts the step only for the parts its signal can reach within one step.
 - **Reasoning.** Never measured alone; it became the scope rule inside S1. ESpice estimated 2.2 to 28 times, and its driver failed one oracle by 0.385 V, which round 3 could not reproduce.
 - **Assumed; does it still hold?** One global step is one of ESpice's three reasons that events are slow. A supply rail puts every source in every scope.
@@ -233,7 +253,9 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). The owner's
 - **Improve or reopen.** None.
 - **Evidence.** measured, toy. [r3 timescales 1. Multirate](../sources/r3/timescales/REPORT.md#1-multirate-on-the-case-that-fails); [r3 timescales 7. Killed](../sources/r3/timescales/REPORT.md#7-killed-or-refuted-here).
 
-### cA08-ms Multiple shooting: OPEN
+### cA08-ms Multiple shooting: TAKEN
+
+**2026-12-22, campaign (no worse).** All steps of a period linearised at once, one exact sweep that closes the period, from one warm-up period: 4 rounds on an operational amplifier, 14 on clocked logic of 98 transistors, 22 on the sampling block, for 200 steps, to the same orbit within 8 uV. Shooting needs 2, 19 and 6 periods of step after step. Line: 4x; measured 200 to 760x. **Card:** the best parallel-in-time case we have, 200 steps x devices a launch and 4 to 22 launches; the sweep of solves stays in a row and belongs to the host or to a cyclic reduction. [report](../../../research/campaign/steps/REPORT.md).
 
 - **What it is.** Cut a period, or any interval, into segments with unknown start states, integrate all segments in parallel, and solve for the starts together.
 - **Reasoning.** The collection names it as what "restores parallelism in time at the cost of a larger Newton system". No round tried or refused it, and it is missing from every ledger before this one.
