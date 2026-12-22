@@ -2096,8 +2096,9 @@ a PSP103 card runs VerA's evaluation, as before.
 **VK8. Two decisions the kernels moved, and what is open.**
 - *The planner counts a model's outputs, not its kernel's*
   (`run/features.zig`): the wave-order start is admitted by 64 outputs an
-  instance, a proxy for a dear evaluation, and a kernel stages 19. Whether
-  that start still pays at a tenth of the cost is measured in BENCH.
+  instance, a proxy for a dear evaluation, and a kernel stages 19. That
+  start still pays at a tenth of the cost: 5 to 19 times faster than the
+  continuation ladder on four operating points (BENCH section 28).
 - *A ladder that begins again from zero begins at the junction start*, as
   `cktop.c` begins each of its ladders in `MODEINITJCT`; without it a start
   that P4 gave up cost 28 iterations where zero took 8. On the shared

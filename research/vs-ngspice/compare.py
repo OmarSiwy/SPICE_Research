@@ -902,7 +902,8 @@ def summary(record):
     if "counts_beyond_ngspice" in record:
         print(f"  steps beyond ngspice's {record['counts_beyond_ngspice']}")
     print(f"  bsim4 {record['ngspice_bsim4']}")
-    print("  evaluated by " + ", ".join(f"{e['path']}: {e['instances']} {e['kind']}" for e in record["core_1"]["evaluations"]))
+    paths = ", ".join(f"{e['path']}: {e['instances']} {e['kind']}" for e in record["core_1"]["evaluations"])
+    print("  evaluated by " + (paths or "UNKNOWN PATH: this driver does not say; rebuild it (build.sh)"))
     slow = slow_path(record["core_1"])
     if slow:
         print(f"  SLOW PATH: {slow} transistors by VerA's own evaluation, not by a straight-line kernel; "
