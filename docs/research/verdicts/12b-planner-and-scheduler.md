@@ -83,7 +83,7 @@
 - **What would improve or reopen it.** After BSIM4 runs on a card, predict its time from the census and compare. Kill if the error is over 1.5x; then keep refusing.
 - **Evidence.** No consumer was built; the weight "8 multiplies a divide on H1" has nowhere to go. Best number: no number. [DECISIONS P10](../../DECISIONS.md#steady-periodic-steady-state-pac-and-pnoise-digital-primitives-plan-phase-5). Code: missing.
 
-### D-A2 Bounded spin before sleeping: TAKEN
+### D-A2 Bounded spin before sleeping: OPEN: re-judge
 
 - **What it is.** After a parallel run, workers spin for about the time a wake would take before they sleep, and the caller spins for them.
 - **Reasoning.** Built and reverted. In a microbenchmark a run inside the spin cost 0.93 us against 22.6 to 24.2. In the bench it lost on five of seven cases (0.84 to 0.97x), because the host's two processors are two threads of one core: a spinning thread takes half the working one's units.
@@ -91,8 +91,6 @@
 - **Lesson.** The finding was correct for the machine and wrong as a verdict on the idea; the decision said so and named the reopening condition, which is why it could be reopened quickly. The first runs, not interleaved, had shown a gain that was noise.
 - **What would improve or reopen it.** PLAN 1B, starting from commit 9c2599b.
 - **Evidence.** Lost on sibling threads (0.84 to 0.97x on five of seven); 0.93 us a run in the microbenchmark. Best number: barrier 0.90 us at 16 real cores (PLAN 1B). [DECISIONS A2](../../DECISIONS.md#the-bottleneck-researchs-remaining-fixes-items-3-4-5-and-11). Code: body at commit 9c2599b; `src/exec/pool.zig`.
-
-**2026-12-22, campaign.** Settled by logged counts at measured prices. `tran_chain_10k` may take 80 ms for 50x; a pool that sleeps pays 20 us in each of its 580 rounds even with one region a round (11.6 ms), and 0.6 to 1.5 s with the regions the core forks today (51,652). A spinning one pays 0.92 us, measured on 16 real cores. The loss on the bench host was its two threads sharing one core. What remains is only to build it (plan 1B). [report](../../../research/campaign/evaluations/REPORT.md).
 
 ### ES15-Outer Whole runs side by side before threads inside one run: OPEN: re-judge
 

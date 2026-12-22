@@ -97,7 +97,7 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **Evidence.** [fidelity audit, 1. The fidelity](../sources/lead/FIDELITY.md#1-the-fidelity-table) (row 2), [device interface, 8. Room](../../DEVICE_INTERFACE.md#8-room-left-not-built).
 - **Best number.** 2-3 iterations then failure, against 26-30 (in core). **Where:** branch `vera`: `assembly.seedJunctions`.
 
-### V22 DC pattern a card (V22): TAKEN (by card, asked of nobody)
+### V22 DC pattern a card (V22): TAKEN
 
 - **What it is.** Which terminals carry no DC current. A MOS gate row is present in the pattern but empty at DC. The start built its graph by evaluating each device at two probe points.
 - **Reasoning.** Saves 2 evaluations an instance in the operating-point start. PLAN's rule: the device interface gains `seed` and the DC pattern, nothing else.
@@ -106,8 +106,6 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **What would improve or reopen it.** Nothing known.
 - **Evidence.** [device interface, 7. Requests](../../DEVICE_INTERFACE.md#7-requests-to-vera), [fidelity audit, 1. The fidelity](../sources/lead/FIDELITY.md#1-the-fidelity-table) (row 22).
 - **Best number.** 2 evaluations an instance (count). **Where:** branch `vera`: `dcPattern`.
-
-**2026-12-22, campaign.** No request to VerA is needed. On the cards of `logic_10k`, `sram_10k`, `op_mesh_1k` and `tran_chain_10k` two probes of **one instance a card** give the same 16 zeros and nonzeros as 4,096 random points (`dc_pattern.py`): rows drain, source and bulk, and an empty gate. The core probes every device: 2 evaluations each, 1.7 ms at 10,000, more than the pass itself needs after the memo. Probe a card, not an instance. [report](../../../research/campaign/evaluations/REPORT.md).
 
 ### r1-A7 Load-line junction limiter: pointer to r1-A7
 

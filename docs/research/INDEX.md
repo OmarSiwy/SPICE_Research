@@ -28,7 +28,7 @@ Everything the project has researched, in one place: what the best simulator sho
 
 | Question | Answer | Reasoning |
 |---|---|---|
-| What makes a run of steps faster? | Solve a window of steps together. 1.45 to 3.75x on 16 real threads with stand-in arithmetic; being built in the core since 2026-12-22 (branch `window`) | [r5w-W](verdicts/04b-parallel-in-time.md#r5w-w-newton-over-a-window-of-time-steps-taken-building-with-ce-publish) |
+| What makes a run of steps faster? | Solve a window of steps together. 1.45 to 3.75x on 16 real threads with stand-in arithmetic; being built in the core since 2026-12-22 (branch `window`) | [r5w-W](verdicts/04b-parallel-in-time.md#r5w-w-newton-over-a-window-of-time-steps-taken-building) |
 | Why is MONA out? | Same voltages and same Newton work as MNA for 2.5x the unknowns; steps stay as coupled as before. Re-judged under independence: still out | [cF06](verdicts/02a-formulations.md#cf06-mona-magnetic-oriented-nodal-analysis-discarded) |
 | When a card for one circuit? | Not below about 10,000 transistors. Above, only for evaluation with the data staying on the card, and nothing runs there yet | [08](08-gpu.md#the-answer), [WIN](verdicts/08a-gpu-runtime-and-evaluation.md#win-a-window-of-time-steps-as-the-cards-batch-discarded) |
 | What about prefetching? | One stream of a dozen paid (x0.93 of a run). Lay data out so that nothing needs it. What the hardware fetches for nothing is unmeasured | [pl-prefetch](verdicts/11b-cpu-memory.md#pl-prefetch-prefetching-the-whole-question-taken-one-stream) |

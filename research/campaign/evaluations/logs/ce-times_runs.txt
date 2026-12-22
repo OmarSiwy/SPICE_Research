@@ -1,7 +1,83 @@
-run ce-times for c-evaluations defa10b at 17:18:28 | in_progress 
+run ce-times for c-evaluations defa10b at 17:18:28 | completed success
 --- job data: success
---- job 2: in_progress
---- job 1: in_progress
+--- job 2: success
+=== command: export TESTBED_DATA=/home/claude/work/testbed-data JOBS=4; python3 ../campaign/evaluations/own.py make > /dev/null; python3 ../campaign/evaluations/times.py logic_10k r5t-R1 ce-budget ce-publish r5t-R1,ce-certify,ce-publish ce-budget,ce-certify,ce-publish ce-budget,ce-certify,ce-partial,ce-publish r5t-R1,ce-certify,ce-partial,ce-publish ce-budget,ce-certify,ce-partial,ce-early,ce-publish ce-budget,ce-partial,ce-publish r3-P3,ce-publish ce-publish,r5w-W:width=16:strict=1 r5t-R1,ce-publish,r5w-W:width=16:strict=1 ce-budget,ce-publish,r5w-W:width=16:strict=1 ce-budget,ce-early,ce-publish,r5w-W:width=16:strict=1 ce-budget,ce-partial,ce-publish,r5w-W:width=16:strict=1 r5t-R1,ce-publish,r5w-W:width=8:strict=1 ce-budget,ce-publish,r5w-W:width=8:strict=1
+logic_10k: ngspice's loop with our kernels, ms on 1, 4, 16, 64 cores, card: 3814.9 2095.1 1631.4 1620.6 1610.5
+  r5t-R1                                                             1.04x   1.02x   1.01x   1.00x   1.00x | kept 0.520 | evaluations 677240 systems 286 rounds 286 pairs 1.00
+  ce-budget                                                          1.05x   1.02x   1.01x   1.00x   1.00x | kept 0.520 | evaluations 351971 systems 286 rounds 286 pairs 1.00
+  ce-publish                                                         1.00x   1.00x   1.00x   1.00x   1.00x | kept 0.000 | evaluations 2986984 systems 286 rounds 286 pairs 1.00
+  r5t-R1,ce-certify,ce-publish                                       1.08x   1.06x   1.05x   1.04x   1.04x | kept 0.000 | evaluations 677253 systems 275 rounds 275 pairs 0.96
+  ce-budget,ce-certify,ce-publish                                    1.09x   1.06x   1.05x   1.04x   1.04x | kept 0.009 | evaluations 351984 systems 275 rounds 275 pairs 0.96
+  ce-budget,ce-certify,ce-partial,ce-publish                         1.18x   1.15x   1.13x   1.13x   1.12x | kept 0.009 | evaluations 351984 systems 275 rounds 275 pairs 0.89
+  r5t-R1,ce-certify,ce-partial,ce-publish                            1.16x   1.13x   1.12x   1.11x   1.11x | kept 0.000 | evaluations 677253 systems 275 rounds 275 pairs 0.90
+  ce-budget,ce-certify,ce-partial,ce-early,ce-publish                1.24x   1.21x   1.19x   1.18x   1.18x | kept 0.009 | evaluations 351646 systems 259 rounds 259 pairs 0.84
+  ce-budget,ce-partial,ce-publish                                    1.18x   1.15x   1.13x   1.12x   1.12x | kept 0.009 | evaluations 351984 systems 286 rounds 286 pairs 0.89
+  r3-P3,ce-publish                                                   2.38x   2.40x   2.40x   2.42x   2.45x | kept 0.205 | evaluations 1054844 systems 348 rounds 348 pairs 0.35
+  ce-publish,r5w-W:width=16:strict=1                                 0.55x   1.10x   3.29x   5.49x   2.62x | kept 0.002 | evaluations 5451768 systems 522 rounds 36 pairs 1.83
+  r5t-R1,ce-publish,r5w-W:width=16:strict=1                          0.57x   1.14x   3.40x   5.57x   2.62x | kept 0.002 | evaluations 1350932 systems 522 rounds 36 pairs 1.83
+  ce-budget,ce-publish,r5w-W:width=16:strict=1                       0.57x   1.15x   3.42x   5.58x   2.63x | kept 0.010 | evaluations 794884 systems 522 rounds 36 pairs 1.83
+  ce-budget,ce-early,ce-publish,r5w-W:width=16:strict=1              0.61x   1.23x   3.68x   6.10x   2.87x | kept 0.020 | evaluations 875322 systems 490 rounds 32 pairs 1.71
+  ce-budget,ce-partial,ce-publish,r5w-W:width=16:strict=1            0.58x   1.15x   3.43x   5.61x   2.63x | kept 0.010 | evaluations 794884 systems 522 rounds 36 pairs 1.81
+  r5t-R1,ce-publish,r5w-W:width=8:strict=1                           0.61x   1.26x   2.67x   3.81x   1.72x | kept 0.002 | evaluations 1225462 systems 487 rounds 63 pairs 1.70
+  ce-budget,ce-publish,r5w-W:width=8:strict=1                        0.62x   1.29x   2.73x   3.87x   1.75x | kept 0.015 | evaluations 661514 systems 479 rounds 62 pairs 1.67
+=== exit 0
+--- job 1: success
+=== command: export TESTBED_DATA=/home/claude/work/testbed-data JOBS=4; python3 ../campaign/evaluations/own.py make > /dev/null; python3 ../campaign/evaluations/times.py tran_chain_10k,sram_10k,ring_10k r5t-R1 ce-budget ce-publish r5t-R1,ce-certify,ce-publish ce-budget,ce-certify,ce-publish ce-budget,ce-certify,ce-partial,ce-publish r5t-R1,ce-certify,ce-partial,ce-publish ce-budget,ce-certify,ce-partial,ce-early,ce-publish ce-budget,ce-partial,ce-publish r3-P3,ce-publish ce-publish,r5w-W:width=16:strict=1 r5t-R1,ce-publish,r5w-W:width=16:strict=1 ce-budget,ce-publish,r5w-W:width=16:strict=1 ce-budget,ce-early,ce-publish,r5w-W:width=16:strict=1 ce-budget,ce-partial,ce-publish,r5w-W:width=16:strict=1 r5t-R1,ce-publish,r5w-W:width=8:strict=1 ce-budget,ce-publish,r5w-W:width=8:strict=1
+tran_chain_10k: ngspice's loop with our kernels, ms on 1, 4, 16, 64 cores, card: 531.0 171.8 81.6 59.9 46.2
+  r5t-R1                                                             4.53x   2.51x   1.47x   1.12x   1.02x | kept 1.000 | evaluations 16902 systems 589 rounds 589 pairs 1.00
+  ce-budget                                                          4.54x   2.52x   1.47x   1.12x   1.02x | kept 1.000 | evaluations 12466 systems 589 rounds 589 pairs 1.00
+  ce-publish                                                         0.98x   0.98x   0.99x   1.00x   1.00x | kept 0.000 | evaluations 5890000 systems 589 rounds 589 pairs 1.00
+  r5t-R1,ce-certify,ce-publish                                       4.14x   2.43x   1.46x   1.13x   1.03x | kept 0.000 | evaluations 16899 systems 572 rounds 572 pairs 0.97
+  ce-budget,ce-certify,ce-publish                                    4.16x   2.44x   1.47x   1.13x   1.04x | kept 0.000 | evaluations 12463 systems 565 rounds 565 pairs 0.96
+  ce-budget,ce-certify,ce-partial,ce-publish                         4.17x   2.45x   1.47x   1.14x   1.04x | kept 0.000 | evaluations 12463 systems 565 rounds 565 pairs 0.94
+  r5t-R1,ce-certify,ce-partial,ce-publish                            4.15x   2.44x   1.47x   1.13x   1.03x | kept 0.000 | evaluations 16899 systems 572 rounds 572 pairs 0.96
+  ce-budget,ce-certify,ce-partial,ce-early,ce-publish                5.10x   3.05x   1.85x   1.43x   1.31x | kept 0.000 | evaluations 11612 systems 459 rounds 459 pairs 0.76
+  ce-budget,ce-partial,ce-publish                                    4.16x   2.44x   1.46x   1.13x   1.03x | kept 0.000 | evaluations 12463 systems 589 rounds 589 pairs 0.94
+  r3-P3,ce-publish                                                   1.13x   1.13x   1.13x   1.13x   1.16x | kept 0.006 | evaluations 2310000 systems 602 rounds 602 pairs 0.39
+  ce-publish,r5w-W:width=16:strict=1                                 0.77x   0.87x   1.47x   2.36x   1.31x | kept 0.000 | evaluations 7250000 systems 725 rounds 47 pairs 1.23
+  r5t-R1,ce-publish,r5w-W:width=16:strict=1                          2.91x   2.50x   3.49x   3.45x   1.44x | kept 0.000 | evaluations 21841 systems 725 rounds 47 pairs 1.23
+  ce-budget,ce-publish,r5w-W:width=16:strict=1                       2.92x   2.50x   3.49x   3.45x   1.44x | kept 0.000 | evaluations 17971 systems 725 rounds 47 pairs 1.23
+  ce-budget,ce-early,ce-publish,r5w-W:width=16:strict=1              3.23x   2.73x   3.70x   3.60x   1.61x | kept 0.000 | evaluations 17633 systems 650 rounds 42 pairs 1.10
+  ce-budget,ce-partial,ce-publish,r5w-W:width=16:strict=1            2.93x   2.50x   3.49x   3.45x   1.44x | kept 0.000 | evaluations 17971 systems 725 rounds 47 pairs 1.20
+  r5t-R1,ce-publish,r5w-W:width=8:strict=1                           3.13x   2.86x   3.06x   2.84x   1.45x | kept 0.000 | evaluations 20190 systems 672 rounds 85 pairs 1.14
+  ce-budget,ce-publish,r5w-W:width=8:strict=1                        3.14x   2.87x   3.06x   2.84x   1.45x | kept 0.000 | evaluations 16071 systems 672 rounds 85 pairs 1.14
+sram_10k: ngspice's loop with our kernels, ms on 1, 4, 16, 64 cores, card: 356.5 144.7 91.5 78.8 69.2
+  r5t-R1                                                             1.17x   1.10x   1.04x   1.01x   1.00x | kept 0.260 | evaluations 2421994 systems 341 rounds 341 pairs 1.00
+  ce-budget                                                          1.58x   1.29x   1.10x   1.03x   1.00x | kept 0.259 | evaluations 1424744 systems 341 rounds 341 pairs 1.00
+  ce-publish                                                         0.98x   0.99x   1.00x   1.00x   1.00x | kept 0.000 | evaluations 3483656 systems 341 rounds 341 pairs 1.00
+  r5t-R1,ce-certify,ce-publish                                       1.16x   1.13x   1.10x   1.09x   1.09x | kept 0.000 | evaluations 2422046 systems 305 rounds 305 pairs 0.89
+  ce-budget,ce-certify,ce-publish                                    1.58x   1.36x   1.20x   1.13x   1.12x | kept 0.001 | evaluations 1424744 systems 295 rounds 295 pairs 0.87
+  ce-budget,ce-certify,ce-partial,ce-publish                         1.63x   1.45x   1.31x   1.25x   1.26x | kept 0.001 | evaluations 1424744 systems 295 rounds 295 pairs 0.72
+  r5t-R1,ce-certify,ce-partial,ce-publish                            1.18x   1.18x   1.18x   1.18x   1.20x | kept 0.000 | evaluations 2422046 systems 305 rounds 305 pairs 0.77
+  ce-budget,ce-certify,ce-partial,ce-early,ce-publish                1.81x   1.66x   1.53x   1.48x   1.47x | kept 0.002 | evaluations 1375953 systems 249 rounds 249 pairs 0.65
+  ce-budget,ce-partial,ce-publish                                    1.62x   1.43x   1.28x   1.22x   1.22x | kept 0.001 | evaluations 1424744 systems 341 rounds 341 pairs 0.72
+  r3-P3,ce-publish                                                   1.18x   1.28x   1.40x   1.45x   1.54x | kept 0.001 | evaluations 1471104 systems 349 rounds 349 pairs 0.42
+  ce-publish,r5w-W:width=16:strict=1                                 0.59x   0.82x   1.87x   3.10x   1.63x | kept 0.000 | evaluations 5659664 systems 554 rounds 38 pairs 1.62
+  r5t-R1,ce-publish,r5w-W:width=16:strict=1                          0.66x   0.89x   1.92x   3.14x   1.66x | kept 0.000 | evaluations 4126354 systems 554 rounds 38 pairs 1.62
+  ce-budget,ce-publish,r5w-W:width=16:strict=1                       0.80x   1.03x   2.06x   3.27x   1.68x | kept 0.002 | evaluations 2963492 systems 554 rounds 38 pairs 1.62
+  ce-budget,ce-early,ce-publish,r5w-W:width=16:strict=1              0.84x   1.09x   2.21x   3.51x   1.94x | kept 0.002 | evaluations 3021587 systems 477 rounds 32 pairs 1.40
+  ce-budget,ce-partial,ce-publish,r5w-W:width=16:strict=1            0.81x   1.04x   2.07x   3.29x   1.68x | kept 0.002 | evaluations 2963492 systems 554 rounds 38 pairs 1.48
+  r5t-R1,ce-publish,r5w-W:width=8:strict=1                           0.84x   1.12x   2.01x   2.85x   1.84x | kept 0.000 | evaluations 3144262 systems 444 rounds 57 pairs 1.30
+  ce-budget,ce-publish,r5w-W:width=8:strict=1                        1.07x   1.35x   2.24x   2.99x   1.87x | kept 0.002 | evaluations 2057048 systems 444 rounds 57 pairs 1.30
+ring_10k: ngspice's loop with our kernels, ms on 1, 4, 16, 64 cores, card: 249.5 85.3 44.0 34.2 27.7
+  r5t-R1                                                             1.52x   1.33x   1.14x   1.04x   1.01x | kept 1.000 | evaluations 1300481 systems 268 rounds 268 pairs 1.00
+  ce-budget                                                          2.01x   1.58x   1.22x   1.06x   1.01x | kept 1.000 | evaluations 800048 systems 268 rounds 268 pairs 1.00
+  ce-publish                                                         0.98x   0.98x   0.99x   1.00x   1.00x | kept 0.000 | evaluations 2691792 systems 268 rounds 268 pairs 1.00
+  r5t-R1,ce-certify,ce-publish                                       1.47x   1.32x   1.15x   1.06x   1.04x | kept 0.000 | evaluations 1299923 systems 256 rounds 256 pairs 0.96
+  ce-budget,ce-certify,ce-publish                                    1.93x   1.56x   1.23x   1.08x   1.04x | kept 0.000 | evaluations 799335 systems 255 rounds 255 pairs 0.95
+  ce-budget,ce-certify,ce-partial,ce-publish                         1.95x   1.58x   1.26x   1.11x   1.07x | kept 0.000 | evaluations 799335 systems 255 rounds 255 pairs 0.87
+  r5t-R1,ce-certify,ce-partial,ce-publish                            1.48x   1.32x   1.16x   1.07x   1.05x | kept 0.000 | evaluations 1299923 systems 256 rounds 256 pairs 0.92
+  ce-budget,ce-certify,ce-partial,ce-early,ce-publish                2.13x   1.79x   1.46x   1.31x   1.26x | kept 0.000 | evaluations 772551 systems 220 rounds 220 pairs 0.76
+  ce-budget,ce-partial,ce-publish                                    1.94x   1.57x   1.25x   1.10x   1.06x | kept 0.000 | evaluations 799335 systems 268 rounds 268 pairs 0.87
+  r3-P3,ce-publish                                                   1.14x   1.16x   1.19x   1.21x   1.24x | kept 0.005 | evaluations 1134972 systems 269 rounds 269 pairs 0.42
+  ce-publish,r5w-W:width=16:strict=1                                 0.74x   0.86x   1.54x   2.43x   1.35x | kept 0.000 | evaluations 3465180 systems 345 rounds 23 pairs 1.29
+  r5t-R1,ce-publish,r5w-W:width=16:strict=1                          0.97x   1.09x   1.78x   2.62x   1.40x | kept 0.000 | evaluations 2005049 systems 345 rounds 23 pairs 1.29
+  ce-budget,ce-publish,r5w-W:width=16:strict=1                       1.17x   1.26x   1.96x   2.73x   1.42x | kept 0.000 | evaluations 1463262 systems 345 rounds 23 pairs 1.29
+  ce-budget,ce-early,ce-publish,r5w-W:width=16:strict=1              1.24x   1.36x   2.13x   2.88x   1.58x | kept 0.000 | evaluations 1438648 systems 309 rounds 21 pairs 1.15
+  ce-budget,ce-partial,ce-publish,r5w-W:width=16:strict=1            1.18x   1.26x   1.96x   2.73x   1.42x | kept 0.000 | evaluations 1463262 systems 345 rounds 23 pairs 1.26
+  r5t-R1,ce-publish,r5w-W:width=8:strict=1                           1.14x   1.29x   1.85x   2.37x   1.47x | kept 0.000 | evaluations 1661383 systems 310 rounds 40 pairs 1.16
+  ce-budget,ce-publish,r5w-W:width=8:strict=1                        1.40x   1.53x   2.07x   2.48x   1.48x | kept 0.000 | evaluations 1154378 systems 310 rounds 40 pairs 1.16
+=== exit 0
 --- job 4: success
 === command: export TESTBED_DATA=/home/claude/work/testbed-data JOBS=4; python3 ../campaign/evaluations/share.py opamp_loop,opamp_open,chain_analog,sleeper,latch,crossing,snap,crowd,logic_100,ring_100,sram_100,sampler_100,tran_chain_100,tran_post_200,logic_100_t50,sampler_100_t50,logic_100_rc,mesh_100,pulse_train,tran_chain_1k,logic_1k,ring_1k,sram_1k,sampler_1k,logic_1k_t50,sampler_1k_t50,logic_1k_rc,mesh_600 ce-publish,r5w-W width=8,16,32 strict=1 -v; python3 ../campaign/evaluations/share.py opamp_loop,opamp_open,chain_analog,sleeper,latch,crossing,snap,crowd,logic_100,ring_100,sram_100,sampler_100,tran_chain_100,tran_post_200,logic_100_t50,sampler_100_t50,logic_100_rc,mesh_100,pulse_train,tran_chain_1k,logic_1k,ring_1k,sram_1k,sampler_1k,logic_1k_t50,sampler_1k_t50,logic_1k_rc,mesh_600 ce-budget,ce-publish,r5w-W width=16 strict=1 -v; python3 ../campaign/evaluations/share.py opamp_loop,opamp_open,chain_analog,sleeper,latch,crossing,snap,crowd,logic_100,ring_100,sram_100,sampler_100,tran_chain_100,tran_post_200,logic_100_t50,sampler_100_t50,logic_100_rc,mesh_100,pulse_train,tran_chain_1k,logic_1k,ring_1k,sram_1k,sampler_1k,logic_1k_t50,sampler_1k_t50,logic_1k_rc,mesh_600 r5w-W width=8,16 strict=1 -v
     opamp_loop           kept  share   0.000 total 1.0002 evaluations   0.98x systems  0.98x rounds  7.84x 
@@ -179,5 +255,135 @@ r5w-W width=8 strict=1: worst tran_post_200 7.655 of the limit, over on 13 of 28
     mesh_600             kept  share   1.011 total 1.0022 evaluations   0.77x systems  0.77x rounds 11.70x 
 r5w-W width=16 strict=1: worst tran_post_200 7.734 of the limit, over on 13 of 28; evaluations least 0.20x mean 0.63x; systems least 0.20x mean 0.63x
 === exit 0
---- job 5: in_progress
---- job 3: in_progress
+--- job 5: success
+=== command: export TESTBED_DATA=/home/claude/work/testbed-data JOBS=4; python3 ../campaign/evaluations/own.py make > /dev/null; JOBS=2 python3 ../campaign/evaluations/share.py tran_chain_10k,sram_10k,ring_10k,tran_post_2k,logic_10k ce-publish,r5w-W width=8,16 strict=1 -v; JOBS=2 python3 ../campaign/evaluations/share.py tran_chain_10k,sram_10k,ring_10k,tran_post_2k,logic_10k r5w-W width=16 strict=1 -v
+    tran_chain_10k       kept  share   0.000 total 1.0081 evaluations   0.88x systems  0.88x rounds  6.93x 
+    sram_10k             kept  share   0.000 total 0.9999 evaluations   0.77x systems  0.77x rounds  5.98x 
+    ring_10k             kept  share   0.000 total 1.0005 evaluations   0.86x systems  0.86x rounds  6.70x 
+    tran_post_2k         kept  share   0.000 total 1.0109 evaluations   0.90x systems  0.90x rounds  7.10x 
+    logic_10k            kept  share   0.002 total 1.0004 evaluations   0.59x systems  0.59x rounds  4.54x 
+ce-publish+r5w-W width=8 strict=1: worst logic_10k 0.002 of the limit, over on 0 of 5; evaluations least 0.59x mean 0.79x; systems least 0.59x mean 0.79x
+    tran_chain_10k       kept  share   0.000 total 1.0081 evaluations   0.81x systems  0.81x rounds 12.53x 
+    sram_10k             kept  share   0.000 total 0.9999 evaluations   0.62x systems  0.62x rounds  8.97x 
+    ring_10k             kept  share   0.000 total 1.0005 evaluations   0.78x systems  0.78x rounds 11.65x 
+    tran_post_2k         kept  share   0.000 total 1.0109 evaluations   0.82x systems  0.82x rounds 12.86x 
+    logic_10k            kept  share   0.002 total 1.0004 evaluations   0.55x systems  0.55x rounds  7.94x 
+ce-publish+r5w-W width=16 strict=1: worst logic_10k 0.002 of the limit, over on 0 of 5; evaluations least 0.55x mean 0.71x; systems least 0.55x mean 0.71x
+    tran_chain_10k       kept  share   0.426 total 1.0040 evaluations   0.82x systems  0.82x rounds 12.53x 
+    sram_10k             kept  share   0.212 total 1.0000 evaluations   0.62x systems  0.62x rounds  8.97x 
+    ring_10k             kept  share   0.655 total 0.9988 evaluations   0.78x systems  0.78x rounds 11.65x 
+    tran_post_2k         kept  share   7.734 total 0.9971 evaluations   0.81x systems  0.81x rounds 12.53x 
+    logic_10k            kept  share  13.935 total 1.0000 evaluations   0.52x systems  0.52x rounds  7.73x 
+r5w-W width=16 strict=1: worst logic_10k 13.935 of the limit, over on 2 of 5; evaluations least 0.52x mean 0.70x; systems least 0.52x mean 0.70x
+=== exit 0
+--- job 3: success
+=== command: export TESTBED_DATA=/home/claude/work/testbed-data JOBS=4; python3 ../campaign/evaluations/own.py make > /dev/null; python3 ../campaign/evaluations/times.py tran_post_2k,logic_1k,sram_1k,ring_1k,sampler_1k,mesh_600 r5t-R1 ce-budget ce-publish r5t-R1,ce-certify,ce-publish ce-budget,ce-certify,ce-publish ce-budget,ce-certify,ce-partial,ce-publish r5t-R1,ce-certify,ce-partial,ce-publish ce-budget,ce-certify,ce-partial,ce-early,ce-publish ce-budget,ce-partial,ce-publish r3-P3,ce-publish ce-publish,r5w-W:width=16:strict=1 r5t-R1,ce-publish,r5w-W:width=16:strict=1 ce-budget,ce-publish,r5w-W:width=16:strict=1 ce-budget,ce-early,ce-publish,r5w-W:width=16:strict=1 ce-budget,ce-partial,ce-publish,r5w-W:width=16:strict=1 r5t-R1,ce-publish,r5w-W:width=8:strict=1 ce-budget,ce-publish,r5w-W:width=8:strict=1
+tran_post_2k: ngspice's loop with our kernels, ms on 1, 4, 16, 64 cores, card: 128.6 92.8 82.5 80.7 59.4
+  r5t-R1                                                             2.07x   1.50x   1.33x   1.30x   1.00x | kept 1.000 | evaluations 5277 systems 476 rounds 476 pairs 1.00
+  ce-budget                                                          2.08x   1.50x   1.33x   1.30x   1.00x | kept 1.004 | evaluations 4047 systems 476 rounds 476 pairs 1.00
+  ce-publish                                                         0.96x   0.98x   1.00x   1.00x   1.00x | kept 0.000 | evaluations 952000 systems 476 rounds 476 pairs 1.00
+  r5t-R1,ce-certify,ce-publish                                       1.93x   1.40x   1.24x   1.21x   1.02x | kept 0.000 | evaluations 5277 systems 459 rounds 459 pairs 0.96
+  ce-budget,ce-certify,ce-publish                                    1.96x   1.42x   1.26x   1.23x   1.04x | kept 0.001 | evaluations 4047 systems 448 rounds 448 pairs 0.94
+  ce-budget,ce-certify,ce-partial,ce-publish                         1.97x   1.42x   1.27x   1.24x   1.04x | kept 0.001 | evaluations 4047 systems 448 rounds 448 pairs 0.92
+  r5t-R1,ce-certify,ce-partial,ce-publish                            1.95x   1.40x   1.25x   1.22x   1.03x | kept 0.000 | evaluations 5277 systems 459 rounds 459 pairs 0.95
+  ce-budget,ce-certify,ce-partial,ce-early,ce-publish                2.46x   1.78x   1.58x   1.54x   1.36x | kept 0.052 | evaluations 3322 systems 353 rounds 353 pairs 0.72
+  ce-budget,ce-partial,ce-publish                                    1.95x   1.40x   1.25x   1.22x   1.03x | kept 0.001 | evaluations 4047 systems 476 rounds 476 pairs 0.92
+  r3-P3,ce-publish                                                   1.13x   1.14x   1.15x   1.15x   1.22x | kept 0.004 | evaluations 462000 systems 477 rounds 477 pairs 0.49
+  ce-publish,r5w-W:width=16:strict=1                                 0.70x   1.11x   2.51x   2.76x   1.25x | kept 0.000 | evaluations 1156000 systems 578 rounds 37 pairs 1.21
+  r5t-R1,ce-publish,r5w-W:width=16:strict=1                          1.25x   1.47x   2.97x   2.91x   1.26x | kept 0.000 | evaluations 6912 systems 578 rounds 37 pairs 1.21
+  ce-budget,ce-publish,r5w-W:width=16:strict=1                       1.25x   1.47x   2.97x   2.91x   1.26x | kept 0.011 | evaluations 5516 systems 578 rounds 37 pairs 1.21
+  ce-budget,ce-early,ce-publish,r5w-W:width=16:strict=1              1.52x   1.80x   3.12x   3.05x   1.55x | kept 0.055 | evaluations 5085 systems 469 rounds 30 pairs 0.99
+  ce-budget,ce-partial,ce-publish,r5w-W:width=16:strict=1            1.26x   1.47x   2.97x   2.91x   1.26x | kept 0.011 | evaluations 5516 systems 578 rounds 37 pairs 1.17
+  r5t-R1,ce-publish,r5w-W:width=8:strict=1                           1.37x   1.72x   2.47x   2.41x   1.31x | kept 0.000 | evaluations 6146 systems 526 rounds 67 pairs 1.11
+  ce-budget,ce-publish,r5w-W:width=8:strict=1                        1.37x   1.72x   2.47x   2.42x   1.31x | kept 0.003 | evaluations 4758 systems 526 rounds 67 pairs 1.11
+logic_1k: ngspice's loop with our kernels, ms on 1, 4, 16, 64 cores, card: 141.6 68.4 51.1 48.9 76.4
+  r5t-R1                                                             1.31x   1.14x   1.05x   1.03x   1.00x | kept 1.000 | evaluations 663639 systems 1180 rounds 1180 pairs 1.00
+  ce-budget                                                          1.71x   1.27x   1.08x   1.04x   1.00x | kept 1.000 | evaluations 351733 systems 1180 rounds 1180 pairs 1.00
+  ce-publish                                                         0.98x   0.99x   1.00x   1.00x   1.00x | kept 0.001 | evaluations 1234280 systems 1180 rounds 1180 pairs 1.00
+  r5t-R1,ce-certify,ce-publish                                       1.29x   1.13x   1.05x   1.03x   1.00x | kept 0.001 | evaluations 663635 systems 1170 rounds 1170 pairs 0.99
+  ce-budget,ce-certify,ce-publish                                    1.68x   1.27x   1.10x   1.06x   1.01x | kept 0.003 | evaluations 351728 systems 1155 rounds 1155 pairs 0.98
+  ce-budget,ce-certify,ce-partial,ce-publish                         1.78x   1.40x   1.22x   1.18x   1.08x | kept 0.003 | evaluations 351728 systems 1155 rounds 1155 pairs 0.86
+  r5t-R1,ce-certify,ce-partial,ce-publish                            1.33x   1.20x   1.13x   1.11x   1.05x | kept 0.001 | evaluations 663635 systems 1170 rounds 1170 pairs 0.91
+  ce-budget,ce-certify,ce-partial,ce-early,ce-publish                1.88x   1.51x   1.33x   1.29x   1.20x | kept 0.003 | evaluations 350500 systems 1043 rounds 1043 pairs 0.79
+  ce-budget,ce-partial,ce-publish                                    1.77x   1.39x   1.21x   1.17x   1.07x | kept 0.003 | evaluations 351728 systems 1180 rounds 1180 pairs 0.86
+  r3-P3,ce-publish                                                   1.14x   1.29x   1.41x   1.42x   1.14x | kept 0.053 | evaluations 440366 systems 1365 rounds 1365 pairs 0.36
+  ce-publish,r5w-W:width=16:strict=1                                 0.47x   0.73x   2.14x   3.55x   2.29x | kept 0.000 | evaluations 2536550 systems 2425 rounds 154 pairs 2.06
+  r5t-R1,ce-publish,r5w-W:width=16:strict=1                          0.58x   0.86x   2.28x   3.66x   2.30x | kept 0.000 | evaluations 1502624 systems 2425 rounds 154 pairs 2.06
+  ce-budget,ce-publish,r5w-W:width=16:strict=1                       0.72x   1.02x   2.68x   3.91x   2.31x | kept 0.002 | evaluations 895700 systems 2425 rounds 154 pairs 2.06
+  ce-budget,ce-early,ce-publish,r5w-W:width=16:strict=1              0.78x   1.12x   2.87x   4.16x   2.59x | kept 0.004 | evaluations 854191 systems 2166 rounds 137 pairs 1.84
+  ce-budget,ce-partial,ce-publish,r5w-W:width=16:strict=1            0.72x   1.03x   2.68x   3.92x   2.31x | kept 0.002 | evaluations 895700 systems 2425 rounds 154 pairs 2.04
+  r5t-R1,ce-publish,r5w-W:width=8:strict=1                           0.76x   1.18x   2.34x   3.13x   2.39x | kept 0.000 | evaluations 1102973 systems 1856 rounds 233 pairs 1.57
+  ce-budget,ce-publish,r5w-W:width=8:strict=1                        0.97x   1.43x   2.68x   3.28x   2.40x | kept 0.003 | evaluations 622952 systems 1856 rounds 233 pairs 1.57
+sram_1k: ngspice's loop with our kernels, ms on 1, 4, 16, 64 cores, card: 34.6 13.3 8.2 7.5 15.8
+  r5t-R1                                                             1.18x   1.11x   1.05x   1.03x   1.00x | kept 1.000 | evaluations 248308 systems 346 rounds 346 pairs 1.00
+  ce-budget                                                          1.59x   1.33x   1.13x   1.07x   1.00x | kept 0.999 | evaluations 153240 systems 346 rounds 346 pairs 1.00
+  ce-publish                                                         0.98x   0.99x   0.99x   1.00x   1.00x | kept 0.000 | evaluations 357072 systems 346 rounds 346 pairs 1.00
+  r5t-R1,ce-certify,ce-publish                                       1.16x   1.13x   1.09x   1.07x   1.02x | kept 0.000 | evaluations 248308 systems 314 rounds 314 pairs 0.91
+  ce-budget,ce-certify,ce-publish                                    1.57x   1.37x   1.20x   1.15x   1.03x | kept 0.001 | evaluations 153240 systems 298 rounds 298 pairs 0.86
+  ce-budget,ce-certify,ce-partial,ce-publish                         1.59x   1.42x   1.26x   1.21x   1.05x | kept 0.001 | evaluations 153240 systems 298 rounds 298 pairs 0.76
+  r5t-R1,ce-certify,ce-partial,ce-publish                            1.17x   1.15x   1.12x   1.11x   1.04x | kept 0.000 | evaluations 248308 systems 314 rounds 314 pairs 0.82
+  ce-budget,ce-certify,ce-partial,ce-early,ce-publish                1.73x   1.60x   1.48x   1.43x   1.33x | kept 0.001 | evaluations 150967 systems 264 rounds 264 pairs 0.68
+  ce-budget,ce-partial,ce-publish                                    1.58x   1.40x   1.23x   1.18x   1.04x | kept 0.001 | evaluations 153240 systems 346 rounds 346 pairs 0.76
+  r3-P3,ce-publish                                                   1.12x   1.17x   1.21x   1.21x   1.05x | kept 0.021 | evaluations 148608 systems 363 rounds 363 pairs 0.42
+  ce-publish,r5w-W:width=16:strict=1                                 0.50x   0.65x   1.51x   2.79x   2.58x | kept 0.000 | evaluations 682152 systems 661 rounds 45 pairs 1.91
+  r5t-R1,ce-publish,r5w-W:width=16:strict=1                          0.54x   0.68x   1.53x   2.83x   2.59x | kept 0.000 | evaluations 527622 systems 661 rounds 45 pairs 1.91
+  ce-budget,ce-publish,r5w-W:width=16:strict=1                       0.65x   0.78x   1.63x   2.96x   2.60x | kept 0.002 | evaluations 394370 systems 661 rounds 45 pairs 1.91
+  ce-budget,ce-early,ce-publish,r5w-W:width=16:strict=1              0.80x   0.99x   2.02x   3.46x   3.47x | kept 0.002 | evaluations 332390 systems 491 rounds 34 pairs 1.42
+  ce-budget,ce-partial,ce-publish,r5w-W:width=16:strict=1            0.65x   0.79x   1.64x   2.97x   2.60x | kept 0.002 | evaluations 394370 systems 661 rounds 45 pairs 1.77
+  r5t-R1,ce-publish,r5w-W:width=8:strict=1                           0.76x   0.96x   1.75x   2.73x   2.79x | kept 0.000 | evaluations 370115 systems 484 rounds 62 pairs 1.40
+  ce-budget,ce-publish,r5w-W:width=8:strict=1                        0.96x   1.15x   1.96x   2.89x   2.80x | kept 0.002 | evaluations 252122 systems 484 rounds 62 pairs 1.40
+ring_1k: ngspice's loop with our kernels, ms on 1, 4, 16, 64 cores, card: 45.8 16.2 9.0 8.0 20.8
+  r5t-R1                                                             1.50x   1.31x   1.11x   1.04x   1.00x | kept 1.000 | evaluations 242757 systems 507 rounds 507 pairs 1.00
+  ce-budget                                                          1.99x   1.55x   1.19x   1.07x   1.00x | kept 1.000 | evaluations 148188 systems 507 rounds 507 pairs 1.00
+  ce-publish                                                         0.98x   0.98x   0.99x   1.00x   1.00x | kept 0.000 | evaluations 492804 systems 507 rounds 507 pairs 1.00
+  r5t-R1,ce-certify,ce-publish                                       1.45x   1.29x   1.12x   1.04x   1.00x | kept 0.000 | evaluations 242682 systems 495 rounds 495 pairs 0.98
+  ce-budget,ce-certify,ce-publish                                    1.91x   1.52x   1.19x   1.08x   1.00x | kept 0.000 | evaluations 148245 systems 492 rounds 492 pairs 0.97
+  ce-budget,ce-certify,ce-partial,ce-publish                         1.94x   1.57x   1.24x   1.13x   1.02x | kept 0.000 | evaluations 148245 systems 492 rounds 492 pairs 0.79
+  r5t-R1,ce-certify,ce-partial,ce-publish                            1.46x   1.32x   1.14x   1.07x   1.01x | kept 0.000 | evaluations 242682 systems 495 rounds 495 pairs 0.85
+  ce-budget,ce-certify,ce-partial,ce-early,ce-publish                2.11x   1.76x   1.43x   1.31x   1.21x | kept 0.000 | evaluations 142932 systems 425 rounds 425 pairs 0.70
+  ce-budget,ce-partial,ce-publish                                    1.94x   1.56x   1.23x   1.12x   1.02x | kept 0.000 | evaluations 148245 systems 507 rounds 507 pairs 0.79
+  r3-P3,ce-publish                                                   1.14x   1.15x   1.16x   1.15x   1.04x | kept 0.005 | evaluations 207036 systems 511 rounds 511 pairs 0.42
+  ce-publish,r5w-W:width=16:strict=1                                 0.74x   0.90x   1.74x   3.05x   4.17x | kept 0.000 | evaluations 630828 systems 649 rounds 42 pairs 1.28
+  r5t-R1,ce-publish,r5w-W:width=16:strict=1                          0.96x   1.11x   2.00x   3.26x   4.21x | kept 0.000 | evaluations 374988 systems 649 rounds 42 pairs 1.28
+  ce-budget,ce-publish,r5w-W:width=16:strict=1                       1.16x   1.30x   2.20x   3.41x   4.23x | kept 0.000 | evaluations 273576 systems 649 rounds 42 pairs 1.28
+  ce-budget,ce-early,ce-publish,r5w-W:width=16:strict=1              1.22x   1.38x   2.33x   3.56x   4.64x | kept 0.000 | evaluations 269046 systems 592 rounds 38 pairs 1.17
+  ce-budget,ce-partial,ce-publish,r5w-W:width=16:strict=1            1.16x   1.30x   2.20x   3.41x   4.23x | kept 0.000 | evaluations 273576 systems 649 rounds 42 pairs 1.25
+  r5t-R1,ce-publish,r5w-W:width=8:strict=1                           1.12x   1.32x   2.02x   2.88x   3.58x | kept 0.000 | evaluations 312507 systems 589 rounds 74 pairs 1.16
+  ce-budget,ce-publish,r5w-W:width=8:strict=1                        1.37x   1.56x   2.25x   3.00x   3.58x | kept 0.000 | evaluations 217005 systems 589 rounds 74 pairs 1.16
+sampler_1k: ngspice's loop with our kernels, ms on 1, 4, 16, 64 cores, card: 60.5 23.1 13.9 12.7 28.4
+  r5t-R1                                                             1.08x   1.05x   1.02x   1.00x   1.00x | kept 0.507 | evaluations 505256 systems 662 rounds 662 pairs 1.00
+  ce-budget                                                          1.46x   1.27x   1.09x   1.03x   1.00x | kept 0.508 | evaluations 323514 systems 662 rounds 662 pairs 1.00
+  ce-publish                                                         0.98x   0.99x   0.99x   1.00x   1.00x | kept 0.000 | evaluations 636844 systems 662 rounds 662 pairs 1.00
+  r5t-R1,ce-certify,ce-publish                                       1.05x   1.04x   1.02x   1.01x   1.00x | kept 0.000 | evaluations 505276 systems 648 rounds 648 pairs 0.98
+  ce-budget,ce-certify,ce-publish                                    1.42x   1.26x   1.10x   1.04x   1.01x | kept 0.001 | evaluations 323501 systems 641 rounds 641 pairs 0.97
+  ce-budget,ce-certify,ce-partial,ce-publish                         1.44x   1.30x   1.15x   1.10x   1.03x | kept 0.001 | evaluations 323501 systems 641 rounds 641 pairs 0.77
+  r5t-R1,ce-certify,ce-partial,ce-publish                            1.06x   1.06x   1.04x   1.03x   1.01x | kept 0.000 | evaluations 505276 systems 648 rounds 648 pairs 0.88
+  ce-budget,ce-certify,ce-partial,ce-early,ce-publish                1.53x   1.42x   1.30x   1.25x   1.20x | kept 0.011 | evaluations 316668 systems 558 rounds 558 pairs 0.72
+  ce-budget,ce-partial,ce-publish                                    1.44x   1.29x   1.14x   1.09x   1.02x | kept 0.001 | evaluations 323501 systems 662 rounds 662 pairs 0.77
+  r3-P3,ce-publish                                                   1.08x   1.10x   1.11x   1.10x   0.98x | kept 0.064 | evaluations 248196 systems 722 rounds 722 pairs 0.39
+  ce-publish,r5w-W:width=16:strict=1                                 0.56x   0.71x   1.58x   2.80x   2.77x | kept 0.000 | evaluations 1075516 systems 1118 rounds 72 pairs 1.69
+  r5t-R1,ce-publish,r5w-W:width=16:strict=1                          0.57x   0.72x   1.54x   2.78x   2.78x | kept 0.000 | evaluations 911246 systems 1118 rounds 72 pairs 1.69
+  ce-budget,ce-publish,r5w-W:width=16:strict=1                       0.69x   0.83x   1.66x   2.90x   2.79x | kept 0.002 | evaluations 696146 systems 1118 rounds 72 pairs 1.69
+  ce-budget,ce-early,ce-publish,r5w-W:width=16:strict=1              0.77x   0.95x   1.89x   3.19x   3.31x | kept 0.003 | evaluations 636957 systems 941 rounds 60 pairs 1.42
+  ce-budget,ce-partial,ce-publish,r5w-W:width=16:strict=1            0.69x   0.83x   1.67x   2.90x   2.79x | kept 0.002 | evaluations 696146 systems 1118 rounds 72 pairs 1.66
+  r5t-R1,ce-publish,r5w-W:width=8:strict=1                           0.79x   1.01x   1.77x   2.70x   3.00x | kept 0.000 | evaluations 656318 systems 821 rounds 104 pairs 1.24
+  ce-budget,ce-publish,r5w-W:width=8:strict=1                        0.98x   1.19x   1.96x   2.83x   3.01x | kept 0.003 | evaluations 467618 systems 821 rounds 104 pairs 1.24
+mesh_600: ngspice's loop with our kernels, ms on 1, 4, 16, 64 cores, card: 289.1 172.4 140.8 140.6 143.4
+  r5t-R1                                                             1.00x   1.00x   1.00x   1.00x   1.00x | kept 1.000 | evaluations 137467 systems 269 rounds 269 pairs 1.00
+  ce-budget                                                          1.02x   1.01x   1.00x   1.00x   1.00x | kept 1.000 | evaluations 78125 systems 269 rounds 269 pairs 1.00
+  ce-publish                                                         1.00x   1.00x   1.00x   1.00x   1.00x | kept 0.000 | evaluations 174312 systems 269 rounds 269 pairs 1.00
+  r5t-R1,ce-certify,ce-publish                                       1.07x   1.07x   1.07x   1.07x   1.07x | kept 0.000 | evaluations 137495 systems 251 rounds 251 pairs 0.93
+  ce-budget,ce-certify,ce-publish                                    1.12x   1.11x   1.10x   1.10x   1.10x | kept 0.000 | evaluations 78136 systems 243 rounds 243 pairs 0.90
+  ce-budget,ce-certify,ce-partial,ce-publish                         1.31x   1.28x   1.26x   1.26x   1.25x | kept 0.000 | evaluations 78136 systems 243 rounds 243 pairs 0.76
+  r5t-R1,ce-certify,ce-partial,ce-publish                            1.14x   1.13x   1.13x   1.13x   1.13x | kept 0.000 | evaluations 137495 systems 251 rounds 251 pairs 0.87
+  ce-budget,ce-certify,ce-partial,ce-early,ce-publish                1.41x   1.38x   1.37x   1.37x   1.36x | kept 0.006 | evaluations 77186 systems 221 rounds 221 pairs 0.71
+  ce-budget,ce-partial,ce-publish                                    1.30x   1.26x   1.23x   1.23x   1.23x | kept 0.000 | evaluations 78136 systems 269 rounds 269 pairs 0.76
+  r3-P3,ce-publish                                                   1.91x   1.79x   1.73x   1.73x   1.71x | kept 0.005 | evaluations 77112 systems 272 rounds 272 pairs 0.44
+  ce-publish,r5w-W:width=16:strict=1                                 0.76x   1.43x   3.74x   5.05x   2.40x | kept 0.000 | evaluations 225504 systems 348 rounds 23 pairs 1.29
+  r5t-R1,ce-publish,r5w-W:width=16:strict=1                          0.77x   1.43x   3.74x   5.06x   2.40x | kept 0.000 | evaluations 176600 systems 348 rounds 23 pairs 1.29
+  ce-budget,ce-publish,r5w-W:width=16:strict=1                       0.77x   1.45x   3.76x   5.07x   2.40x | kept 0.003 | evaluations 131291 systems 348 rounds 23 pairs 1.29
+  ce-budget,ce-early,ce-publish,r5w-W:width=16:strict=1              0.92x   1.71x   4.24x   5.60x   2.89x | kept 0.010 | evaluations 135228 systems 290 rounds 19 pairs 1.08
+  ce-budget,ce-partial,ce-publish,r5w-W:width=16:strict=1            0.82x   1.47x   3.77x   5.07x   2.41x | kept 0.003 | evaluations 131291 systems 348 rounds 23 pairs 1.21
+  r5t-R1,ce-publish,r5w-W:width=8:strict=1                           0.84x   1.62x   3.09x   3.88x   1.95x | kept 0.000 | evaluations 164385 systems 317 rounds 41 pairs 1.18
+  ce-budget,ce-publish,r5w-W:width=8:strict=1                        0.85x   1.64x   3.11x   3.89x   1.95x | kept 0.001 | evaluations 115928 systems 317 rounds 41 pairs 1.18
+=== exit 0

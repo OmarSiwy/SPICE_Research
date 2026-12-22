@@ -108,8 +108,6 @@
 - **What would improve or reopen it.** Being merged. The same memo is untested for transients, where equal gates switch at different times.
 - **Evidence.** Hashed equations; used as a start only. Best number: 300 evaluations to 20 (prototype). [DECISIONS ST5](../../DECISIONS.md#operating-point-starts-and-sweeps-round-5-plan-step-3). Code: branch `start`; PLAN 3.
 
-**2026-12-22, campaign.** See [r5s-S4](03-operating-point-and-newton.md#r5s-s4-memo-of-solved-stages-taken): one idea. On `main` since the merge of `start`. The transient's form of it is r3-dedup. [report](../../../research/campaign/evaluations/REPORT.md).
-
 ### D-ST7 Pattern without capacitors for static sessions: pointer to dec-ST7
 
 **Settled 2026-12-22.** One idea, one verdict: [dec-ST7](02b-assembly-and-reductions.md#dec-st7-a-pattern-without-capacitors-where-nothing-needs-them-taken). Below is this lane's reading, kept for its numbers. Its ledger row said: status building; a session that also has a transient gains nothing; best number mesh 695 to 216 ms (prototype).
