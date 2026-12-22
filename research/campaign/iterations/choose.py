@@ -23,6 +23,7 @@ import cases  # noqa: E402
 
 PROGRAM = os.environ.get("PROGRAM", os.path.join(cases.DATA, "build", "testbed"))
 NGSPICE = "/home/claude/work/r4/oracle/ng/bin/ngspice"
+LAYOUTS = ("digital_pll", "caravel_clocking")
 CASES = ("logic_10k ring_10k digital_pll caravel_clocking logic_1k logic_1k_rc ring_1k sram_1k sampler_1k mesh_600 tran_chain_1k "
          "logic_100 logic_100_rc ring_100 sram_100 sampler_100 tran_chain_100 tran_post_200 mesh_100 opamp_open opamp_loop chain_analog latch crossing").split()
 
@@ -37,6 +38,9 @@ def relax(s): return s["devices"] > 0 and s["tied"] == 0 and s["largest"] <= 64
 
 
 def ngspice(case):
+    if case in LAYOUTS:                                       # the matrix batch's deck: the same start, nothing written
+        done = subprocess.run([sys.executable, "-I", os.path.join(own.HERE, "..", "matrix", "stock.py"), case, "--no-write"], capture_output=True, text=True, env={**os.environ, "MATRIX_DATA": cases.DATA})
+        return json.loads(done.stdout.splitlines()[0])["Transient analysis time"]
     d = cases.describe(case)
     d.watch = d.nodes[:1]
     with tempfile.TemporaryDirectory() as work:
@@ -50,7 +54,7 @@ if __name__ == "__main__":
     words = sys.argv[1:]
     only = words[:1] == ["structure"]
     chosen = words[only:] or CASES
-    own.need([c for c in chosen if c not in ("digital_pll", "caravel_clocking")])
+    own.need([c for c in chosen if c not in LAYOUTS])
     wrong = []
     print(f"{'case':18s} devices largest  tied levels | rule     | ngspice KLU s   relaxation s   (least, most) | faster")
     for case in chosen:
