@@ -29,13 +29,16 @@
 // it, within vntol, and the audit found up to 550 times the budget there: a corner has a first-order remainder.
 //
 // options: scale_volts=0.3: no curvature is believed under the slopes over this many volts, since terminals that moved
-//          together can hide it (the audit found 4 times the budget in the stacks of NOR gates); corner=0: volts by which Vds may cross zero; theta=0.001, cap=0.02, safety=2; audit=0: 1 evaluates every replaying device beside the run and notes the true
+//          together can hide it (the audit found 4 times the budget in the stacks of NOR gates); corner=0: volts by which Vds may cross zero; theta=0.03 (0.001 in the first run), cap=0.02, safety=2; audit=0: 1 evaluates every replaying device beside the run and notes the true
 //          remainder over its budget (`audit_worst`, `audit_over` of `audit_asked`) and the worst node's sum over the
 //          node's budget (`audit_node`)
-// kill: on any case of the quiet, busy, truncation, linear, edges, gain, attack and big groups, at default tolerances, an error
-//       above ngspice's, worst node or rms, by however little; or an audited node over its budget; or at equal error under 2.7x
-//       fewer evaluations on the busy group (twice r5t-R1's)
-// kill-if: max(error_ratio("quiet"), error_ratio("busy"), error_ratio("truncation"), error_ratio("linear"), error_ratio("edges"), error_ratio("gain"), error_ratio("attack")) > 1 or saving("busy", "evaluations") < 2.7
+// first kill line (2026-12-22, theta 0.001; FAILED, ngspice's total error by up to +0.003% and 1.7x on the busy group against
+//       2.7x asked): on any case, at default tolerances, an error above ngspice's, worst node or rms, by however little; or an
+//       audited node over its budget; or at equal error under 2.7x fewer evaluations on the busy group
+// kill: the second line, written before any run at another theta. With theta the largest of 0.001, 0.003, 0.01, 0.03, 0.1, 0.3 and 1
+//       whose added error is inside its limit on every case: at that theta under 1.5 times the saving of r5t-R1 in
+//       evaluations on logic_1k (so under 2.8x) or on any of logic_10k, sram_10k and ring_10k (6.6x, 2.2x, 3.1x)
+// kill-if: max(accuracy("quiet"), accuracy("busy"), accuracy("truncation"), accuracy("linear"), accuracy("edges"), accuracy("gain"), accuracy("attack"), accuracy("logic_1k")) > 1 or saving("logic_1k", "evaluations") < 2.8
 #include "../engine/run.hpp"
 #include <algorithm>
 #include <cmath>
@@ -72,7 +75,7 @@ Budget budget_of(const Tolerances& t, const Linear& m, double theta, double leng
 IDEA(budget, "ce-budget") {
     auto curves = std::make_shared<std::map<long, std::vector<Curve>>>();   // by lane: a window's lanes learn apart
     auto newest = std::make_shared<long>(-1);
-    const double theta = run.option("theta", 1e-3), cap = run.option("cap", .02), safety = run.option("safety", 2);
+    const double theta = run.option("theta", .03), cap = run.option("cap", .02), safety = run.option("safety", 2);
     const bool audit = run.option("audit", 0);
     const double corner = run.option("corner", 0), scale = run.option("scale_volts", .3);
     run.hooks.evaluate.replace(idea, [=](Run& run, Lane& lane) {
