@@ -14,6 +14,9 @@ StaleOptions StaleOptions::from(const Run& run) {
     o.most = run.option("most", o.most);
     o.ratio = run.option("ratio", o.ratio);
     o.recycle = run.option("recycle", o.recycle);
+    o.lump = run.option("lump", o.lump);
+    o.cut = run.option("cut", o.cut);
+    o.bits = run.option("bits", o.bits);
     o.drop = run.option("drop", o.drop);
     o.shelf = run.option("shelf", o.shelf);
     o.symmetric = run.option("symmetric", o.symmetric);
@@ -57,6 +60,29 @@ const Lane* StaleSolver::lane_of(const Vec& values) const {
     return nullptr;
 }
 
+void StaleSolver::squeeze(std::vector<float>& lower, Counts& count) const {
+    double left = 0, all = 0;
+    for (int s = 0; s < plan.count; s++) {
+        const int k = plan.width[s], n = k + plan.border[s];
+        for (int j = 0; j < k; j++) {
+            float* l = &lower[plan.lower_at[s] + (size_t)j * n];
+            for (int from = j + 1; from < n; from += 64) {
+                const int to = std::min(n, from + 64);
+                float largest = 0;
+                for (int i = from; i < to; i++) largest = std::max(largest, std::fabs(l[i]));
+                const float unit = options.bits ? largest / float((1 << (options.bits - 1)) - 1) : 0;
+                for (int i = from; i < to; i++) {
+                    if (std::fabs(l[i]) < options.cut) l[i] = 0;
+                    else if (unit > 0) l[i] = std::nearbyint(l[i] / unit) * unit;
+                    left += l[i] != 0;
+                }
+            }
+            all += n - j - 1;
+        }
+    }
+    count.notes["left"] = left / all;
+}
+
 void StaleSolver::thin(const Vec& held) {
     const int n = rows.n;
     entry_kept.assign(held.size(), -1);
@@ -93,7 +119,7 @@ void StaleSolver::renew(const Lane* lane, const Vec& values, Counts& count, int 
         }
         static Vec less;
         less.assign(thinned.column.size(), 0);
-        for (size_t p = 0; p < held.size(); p++) less[entry_kept[p] >= 0 ? entry_kept[p] : entry_kept[row_diagonal[row_of[p]]]] += held[p];
+        for (size_t p = 0; p < held.size(); p++) if (entry_kept[p] >= 0) less[entry_kept[p]] += held[p]; else if (options.lump) less[entry_kept[row_diagonal[row_of[p]]]] += held[p];
         held.swap(less);
     }
     const double from = cpu();
@@ -101,6 +127,10 @@ void StaleSolver::renew(const Lane* lane, const Vec& values, Counts& count, int 
                                         : (options.single ? h.single.factor(plan, held.data()) : h.twice.factor(plan, held.data()));
     count.notes["factor_s"] += cpu() - from;
     if (!good) refuse("the held factor is singular");
+    if (options.cut > 0 || options.bits) {
+        if (!options.symmetric || !options.single) refuse("cut and bits are for a symmetric factor in f32");
+        squeeze(h.single_symmetric.lower, count);
+    }
     h.tired = false;
     h.a = lane ? lane->formula.a : 0;
     h.spent = options.ratio;

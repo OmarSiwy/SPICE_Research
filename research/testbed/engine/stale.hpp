@@ -19,7 +19,11 @@ struct StaleOptions {
     int shelf = 1;              // factors held, each for its own coefficient
     bool symmetric = false;     // the held matrix is symmetric: L alone
     std::string order;
-    double drop = 0;            // leave out of the held matrix each pair of entries under this share of its rows' diagonals; their sum stays
+    double drop = 0;            // leave out of the held matrix each pair of entries under this share of its rows' diagonals
+    bool lump = false;          // 1: what is left out goes onto its row's diagonal, as if the branch were cut; 0: as if its far end were held
+    // What the sweeps read of an exactly made factor, tried by counting before any kernel is written for it:
+    double cut = 0;             // entries of L under this are zero
+    int bits = 0;               // the others keep this many bits against the largest of their column in a block of 64 rows
     static StaleOptions from(const Run& run);
 };
 
@@ -31,6 +35,7 @@ struct StaleSolver : LinearSolver {
     bool factor(const Vec& values, Vec& factor, Counts& count) override;
     void solve(const Vec& values, const Vec& factor, Vec& y, Counts& count) override;
 
+    void squeeze(std::vector<float>& lower, Counts& count) const;
     void thin(const Vec& held);                 // chooses the entries that stay and orders them
     Ints entry_kept, row_diagonal, row_of;      // entry of the pattern -> entry of the thinned one or -1; row -> its diagonal entry
     Rows thinned;
