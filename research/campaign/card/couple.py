@@ -9,6 +9,8 @@ each other. by=exact is the check: it must need one application a round and the 
 import json, os, subprocess, sys
 DATA = os.environ.get("TESTBED_DATA", "/home/claude/work/testbed-data")
 case, widths = sys.argv[1], sys.argv[2].split(",")
+# An old program ignores the switches it does not know and prints a table all the same (it did, twice).
+if subprocess.run(["make", "-q", f"DATA={DATA}"], capture_output=True).returncode: sys.exit("the program is older than its source: make first")
 print(f"{case:15} {'width':>5} {'variant':34} {'steps':>5} {'rej':>4} {'rounds':>6} {'evals/dev':>9} {'applied':>8} {'a round':>7} {'most':>5} {'in all':>7} {'worst':>9} {'rms':>10} {'moved':>7} added error (worst, rms) on its own grid")
 for width in widths:
     for variant in sys.argv[3:]:
