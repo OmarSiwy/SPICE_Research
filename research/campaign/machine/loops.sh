@@ -4,6 +4,13 @@
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd); root=$(cd "$here/../../.." && pwd)
 model=${MODEL:-/home/claude/work/testbed-data/model}; mkdir -p "$1"; cd "$1"
+if [ ! -d "$model" ]; then                                  # a machine without the testbed's: from the core's own build there
+  model=$PWD/model; mkdir -p "$model"; cp "$root/src/vera/abi.zig" "$model"; cp -r "$root/src/vera" "$model/vera"
+  lib=$(ls -d "$root"/zig-pkg/vera-*/lib ~/.cache/zig/p/vera-*/lib 2>/dev/null | head -1); cp -r "$lib" "$model/contract"
+  find_one() { grep -ls "$1" "$root"/.zig-cache/o/*/bsim4va.zig | head -1; }
+  cp "$(find_one 'constant_count = 259;')" "$model/kernel_folded.zig"; cp "$(find_one 'constant_count = 355;')" "$model/kernel_flags.zig"
+  cp "$(grep -Ls 'a straight-line kernel' "$root"/.zig-cache/o/*/bsim4va.zig | xargs ls -S | head -1)" "$model/bsim4va.zig"
+fi
 cp "$model"/{bsim4va,kernel_folded,kernel_flags,abi}.zig . ; cp -r "$model/contract" "$model/vera" .
 cp "$root/research/testbed/model/lib.zig" "$here/kernels.zig" .
 python3 - "$root" <<'P'

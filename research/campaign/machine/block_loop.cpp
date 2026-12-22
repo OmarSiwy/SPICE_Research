@@ -139,7 +139,9 @@ struct Net {
         for (int s = 0; s < T; s++) { before[s] = charge; charge = keep[s] + pass[s] * charge; }
         const Eight y = base + gain * before, u = y - *(Eight*)x;
         *(Eight*)x = y;
-        return _mm512_reduce_max_pd(_mm512_abs_pd((__m512d)u));
+        double most = 0;
+        for (int s = 0; s < T; s++) most = std::max(most, std::fabs(u[s]));
+        return most;
     }
     template <class Get> void sum(int b, int g, Get get, Eight& a, Eight& slope, Eight& qa, Eight& qb, Eight* row_) const {
         a = slope = qa = Eight{}; qb = wire + Eight{};

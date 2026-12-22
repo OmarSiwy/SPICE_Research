@@ -26,6 +26,11 @@ typedef void (*Body)(const double*, In, Out, size_t);
 static Body transient_of(int w) { return w == 8 ? transient_8 : w == 4 ? transient_4 : w == 2 ? transient_2 : transient_1; }
 static Body limit_of(int w) { return w == 8 ? limit_8 : w == 4 ? limit_4 : w == 2 ? limit_2 : limit_1; }
 typedef double Eight __attribute__((vector_size(64), aligned(8)));
+#ifdef __AVX512F__
+static void stream(double* to, const double* from) { _mm512_stream_pd(to, _mm512_load_pd(from)); }
+#else
+static void stream(double* to, const double* from) { _mm256_stream_pd(to, _mm256_load_pd(from)); _mm256_stream_pd(to + 4, _mm256_load_pd(from + 4)); }
+#endif
 
 const int outs = 19, most_in = 16;                          // checked against the kernel's own counts in main
 // The order of a kernel's outputs: f d b, g dd dg db bd bb, q d g b, c (d g b) x (d g b).
@@ -153,7 +158,7 @@ static void as_core(const Batch& b, const double* v, int width, size_t chunk, Ti
     }
 }
 
-enum Store { plain, ahead, stream };
+enum Store { plain, ahead, past };
 // One loop a block of eight: everything that is not an input or an output stays in registers and one small buffer.
 // `tiles`: outputs of a block side by side (block, output, lane) instead of a column an output.
 static void fused(const Batch& b, const double* v, bool tiles, Store store, double* tile) {
@@ -168,7 +173,7 @@ static void fused(const Batch& b, const double* v, bool tiles, Store store, doub
         li[8] = b.one + i;
         double* lo[4] = {b.point[0] + i, b.point[1] + i, b.point[2] + i, b.point[3] + i};
         limit_8(b.k, li, lo, 0);
-        for (int o = 0; o < outs; o++) made_at[o] = store == stream ? made[o] : tiles ? tile + (i * outs + 8 * o) : b.out[o] + i;
+        for (int o = 0; o < outs; o++) made_at[o] = store == past ? made[o] : tiles ? tile + (i * outs + 8 * o) : b.out[o] + i;
         if (store == ahead) for (int o = 0; o < outs; o++) __builtin_prefetch(tiles ? tile + ((i + 16) * outs + 8 * o) : b.out[o] + i + 16, 1);
         const double* at[most_in];
         for (int j = 0; j < 4; j++) at[j] = b.point[j] + i;
@@ -176,9 +181,9 @@ static void fused(const Batch& b, const double* v, bool tiles, Store store, doub
         transient_8(b.k, at, made_at, 0);
         const Eight xs = *(Eight*)x[2] - *(Eight*)(b.point[2] + i);
         for (int g = 0; g < 5; g++) *(Eight*)made_at[g_row[g] == 0 ? 0 : 1] += *(Eight*)made_at[2 + g] * (*(Eight*)x[g_column[g]] - *(Eight*)(b.point[g_column[g]] + i) - xs);
-        if (store == stream) for (int o = 0; o < outs; o++) _mm512_stream_pd(tiles ? tile + (i * outs + 8 * o) : b.out[o] + i, _mm512_load_pd(made[o]));
+        if (store == past) for (int o = 0; o < outs; o++) stream(tiles ? tile + (i * outs + 8 * o) : b.out[o] + i, made[o]);
     }
-    if (store == stream) _mm_sfence();
+    if (store == past) _mm_sfence();
 }
 
 static void read_cards(const char* path) {
@@ -254,11 +259,11 @@ int main(int argc, char** argv) {
                     time("as the core, huge pages", huge, 0, core(424));
                     time("one loop a block", small, 0, one(false, plain));
                     time("one loop, write prefetch", small, 0, one(false, ahead));
-                    time("one loop, streaming", small, 0, one(false, stream));
+                    time("one loop, streaming", small, 0, one(false, past));
                     time("one loop, tiles", small, 1, one(true, plain));
                     time("one loop, huge pages", huge, 0, one(false, plain));
                     time("one loop, huge pages, write prefetch", huge, 0, one(false, ahead));
-                    time("one loop, huge pages, streaming", huge, 0, one(false, stream));
+                    time("one loop, huge pages, streaming", huge, 0, one(false, past));
                     time("one loop, huge pages, tiles", huge, 1, one(true, plain));
                 }
             }
