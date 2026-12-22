@@ -150,7 +150,7 @@ pub fn linearize(planes: *Remembered, index: usize, batch: Batch, offsets: Offse
     // Each member's outputs (and a limiting model's point) from its representative's.
     const members = planes.members[0..member_count];
     const sources = planes.sources[0..member_count];
-    for (0..record.linearize_count) |output| {
+    for (0..stage.staged[offsets.batch].outputs.len) |output| {
         const cells = staging.column(f64, stage.cells, offsets.first_cell, offsets.instance_count, @intCast(output), lanes);
         for (members, sources) |member, source| cells[member] = cells[source];
     }

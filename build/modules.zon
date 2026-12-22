@@ -140,6 +140,8 @@
         .{ .name = "torn", .path = "tests/torn.zig", .imports = .{ "core", "exec", "probe", "plan", "run", "analyses", "circuits" } },
         // The operating point's continuation ladder, MOS limiting and nodesets, against ngspice and closed forms.
         .{ .name = "continuation", .probed = true, .path = "tests/continuation.zig", .imports = .{ "core", "exec", "probe", "device", "solver", "assembly", "registry", "plan", "techniques", "analyses", "run", "sched", "circuits", "cases", "bottleneck" } },
+        // The straight-line kernels of the build's card shapes, against their width-1 selves and VerA's evaluation.
+        .{ .name = "model_kernels", .path = "tests/model_kernels.zig", .imports = .{ "core", "device" } },
         // The production models through the mapping file: cards, contract claims, operating points against ngspice.
         .{ .name = "models", .path = "tests/models.zig", .imports = .{ "core", "exec", "probe", "events", "solver", "device", "kernel", "assembly", "plan", "run", "analyses" } },
         // The slow tier (`zig build test-slow`): checks a Debug build takes seconds to run.

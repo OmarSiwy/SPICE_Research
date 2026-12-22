@@ -18,6 +18,7 @@
 //! - `pub const Range = struct`: elements of a batch's columns.
 //! - `pub fn linearize(batch: Batch, offsets: Offsets, stage: *Stage, range: Range, pool: *exec.Pool, width: exec.Width) void`
 //! - `pub fn accept(batch: Batch, offsets: Offsets, stage: *Stage, pool: *exec.Pool, width: exec.Width) void`
+//! - `pub fn seed(batch: Batch, offsets: Offsets, stage: *Stage) void`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -84,6 +85,11 @@ const Pointers = struct {
         return columns.pointers[columns.unknown_count..].ptr;
     }
 
+    /// The fields alone.
+    fn fields(columns: Pointers) [*]const [*]const f64 {
+        return @ptrCast(columns.pointers[2 * columns.unknown_count ..].ptr);
+    }
+
     /// The point, the fields and the state.
     fn evaluation(columns: Pointers) [*]const [*]const f64 {
         return @ptrCast(columns.pointers[columns.unknown_count..].ptr);
@@ -119,7 +125,7 @@ pub fn evaluate(mode: Mode, batch: Batch, offsets: Offsets, stage: *Stage, pool:
         inline else => |model| switch (mode) {
             inline else => |m| runEvaluation(model, m, batch, offsets, stage, whole, columnsOf(model, stage.unknowns, offsets, stage.lane_count, whole), pool, width),
         },
-    } else evaluateLibrary(kind, mode, batch, offsets, stage, whole, pool);
+    } else evaluateLibrary(kind, mode, batch, offsets, stage, whole, pool, width);
 }
 
 /// Evaluates elements `range` (instances times lanes, `instance *
@@ -136,11 +142,56 @@ pub fn linearize(batch: Batch, offsets: Offsets, stage: *Stage, range: Range, po
     assert(batch.terminal_count + batch.internal_count == record.unknown_count);
     assert(range.first < range.end);
     assert(range.end <= @as(usize, offsets.instance_count) * stage.lane_count);
+    if (stage.unlimited) assert(record.limits);
     if (device.handWrittenOf(kind)) |hand| switch (hand) {
         inline else => |model| linearizeBatch(model, batch, offsets, stage, range, pool, width),
     } else if (record.limits) {
-        linearizeLibrary(kind, batch, offsets, stage, range, pool);
-    } else evaluateLibrary(kind, .linearize, batch, offsets, stage, range, pool);
+        linearizeLibrary(kind, batch, offsets, stage, range, pool, width);
+    } else evaluateLibrary(kind, .linearize, batch, offsets, stage, range, pool, width);
+}
+
+/// Writes the cold-start point of the batch at `offsets` into its columns
+/// of `stage.limited`, for the lanes of `stage.junction_lanes`: the gathered
+/// iterate, and on the unknowns its model seeds (`seeds`, SPICE's
+/// `MODEINITJCT`) the model's values. Runs once per cold start, so one point
+/// at a time. Allocates nothing.
+/// Asserts that the model limits.
+pub fn seed(batch: Batch, offsets: Offsets, stage: *Stage) void {
+    const kind = device.kindOf(batch);
+    const record = device.layoutOf(kind);
+    assert(record.limits);
+    const lanes: usize = stage.lane_count;
+    const count = @as(usize, offsets.instance_count) * lanes;
+    const first = offsets.first_unknown * lanes;
+    for (stage.unknowns[first..][0 .. record.unknown_count * count], stage.limited[first..][0 .. record.unknown_count * count], 0..) |iterate, *point, at| {
+        if (stage.junction_lanes[at % lanes]) point.* = iterate;
+    }
+    if (record.seeds == 0) return;
+    if (device.handWrittenOf(kind)) |hand| switch (hand) {
+        inline else => |model| {
+            const D = device.Device(model);
+            if (comptime contract.seeds(D) == 0) unreachable;
+            const F = @import("core").lanes.Lanes(f64, 1);
+            const card = device.modelOf(model, batch);
+            const point = columnsOf(model, stage.limited, offsets, stage.lane_count, .{ .first = 0, .end = count });
+            for (0..count) |element| {
+                if (!stage.junction_lanes[element % lanes]) continue;
+                var instance: contract.Lanes(D.Instance, f64) = undefined;
+                inline for (@typeInfo(D.Instance).@"struct".field_names, 0..) |field, index| {
+                    @field(instance, field) = stage.field(offsets, index)[element];
+                }
+                const values = D.seed(F, card, instance);
+                inline for (values, 0..) |value, unknown| {
+                    if (comptime contract.seeds(D) & (@as(contract.Mask, 1) << unknown) != 0) point[unknown][element] = value;
+                }
+            }
+        },
+    } else {
+        const columns: Pointers = .fill(record, stage.*, offsets, 0, stage.limited, stage.state.committed, 0);
+        for (0..count) |element| if (stage.junction_lanes[element % lanes]) {
+            device.entriesOf(kind).seed(&.{ .inputs = columns.fields(), .outputs = columns.point(), .card = batch.card.ptr, .first = element, .end = element + 1 });
+        };
+    }
 }
 
 /// Writes into the pending state plane the state the batch at `offsets`
@@ -151,7 +202,7 @@ pub fn accept(batch: Batch, offsets: Offsets, stage: *Stage, pool: *exec.Pool, w
     assert(device.layoutOf(kind).state_count > 0);
     if (device.handWrittenOf(kind)) |hand| switch (hand) {
         inline else => |model| acceptBatch(model, batch, offsets, stage, pool, width),
-    } else acceptLibrary(kind, batch, offsets, stage, pool);
+    } else acceptLibrary(kind, batch, offsets, stage, pool, width);
 }
 
 // ---- private ----
@@ -174,7 +225,8 @@ fn linearizeBatch(comptime kind: device.HandWritten, batch: Batch, offsets: Offs
     inline for (2 * n..Limit.input_count) |input| limit.inputs[input] = stage.field(offsets, @intCast(input - 2 * n))[range.first..range.end];
     limit.outputs = point;
     limit.params = device.modelOf(kind, batch);
-    exec.map(Limit, pool, width, limit);
+    // A cold start evaluates at the point `seed` left.
+    if (!stage.unlimited) exec.map(Limit, pool, width, limit);
 
     runEvaluation(kind, .linearize, batch, offsets, stage, range, point, pool, width);
 
@@ -257,40 +309,54 @@ fn runEvaluation(
     exec.map(K, pool, width, args);
 }
 
-/// Runs one production batch's library evaluation in `mode` over `range` into its staging cells.
-fn evaluateLibrary(kind: device.Kind, mode: Mode, batch: Batch, offsets: Offsets, stage: *Stage, range: Range, pool: *exec.Pool) void {
+/// Runs one production batch's library evaluation in `mode` over `range`
+/// into its staging cells, a kernel's at `width` elements at a time.
+fn evaluateLibrary(kind: device.Kind, mode: Mode, batch: Batch, offsets: Offsets, stage: *Stage, range: Range, pool: *exec.Pool, width: exec.Width) void {
     const record = device.layoutOf(kind);
     const entries = device.entriesOf(kind);
-    const columns: Pointers = .fill(record, stage.*, offsets, range.first, stage.unknowns, stage.state.committed, if (mode == .linearize) record.linearize_count else record.residual_count);
+    const staged = stage.staged[offsets.batch];
+    const columns: Pointers = .fill(record, stage.*, offsets, range.first, stage.unknowns, stage.state.committed, if (mode == .linearize) @intCast(staged.outputs.len) else record.residual_count);
+    const places = if (mode == .linearize) staged.places else staged.residual_places;
     kernel.library.run(pool, .{
-        .evaluate = .{ .call = if (mode == .linearize) entries.linearize else entries.residual, .inputs = columns.evaluation(), .outputs = columns.outputs() },
+        .evaluate = .{ .call = if (mode == .linearize) linearization(entries, stage.*) else entries.residual, .inputs = columns.evaluation(), .outputs = columns.outputs() },
+        .places = if (places.len == 0) null else places.ptr,
         .card = batch.card.ptr,
         .count = range.end - range.first,
+        .width = width,
     }, record.linearize_count);
 }
 
 /// `evaluateLibrary` in `linearize` for a Newton iteration of a model that
 /// limits: per chunk, its library's `limit` from the iterate and the
-/// previous point in `stage.limited` (which then holds the new point), its
-/// `linearize` there, and its staged `f` carried back to the iterate
-/// along its staged `g` (`shift`), as `kernel.limit.Shift` does for a
+/// previous point in `stage.limited` (which then holds the new point; at a
+/// junction start `stage.limited` is the point already), and its
+/// `linearize` there, which carries its `f` back to the iterate along its
+/// `g` (`abi.Chunk.iterate`), as `kernel.limit.Shift` does for a
 /// hand-written model.
-fn linearizeLibrary(kind: device.Kind, batch: Batch, offsets: Offsets, stage: *Stage, range: Range, pool: *exec.Pool) void {
+fn linearizeLibrary(kind: device.Kind, batch: Batch, offsets: Offsets, stage: *Stage, range: Range, pool: *exec.Pool, width: exec.Width) void {
     const record = device.layoutOf(kind);
     const entries = device.entriesOf(kind);
+    const staged = stage.staged[offsets.batch];
     assert(record.limits);
-    const columns: Pointers = .fill(record, stage.*, offsets, range.first, stage.limited, stage.state.committed, record.linearize_count);
+    const columns: Pointers = .fill(record, stage.*, offsets, range.first, stage.limited, stage.state.committed, @intCast(staged.outputs.len));
     kernel.library.run(pool, .{
-        .limit = .{ .call = entries.limit, .inputs = columns.limitInputs(), .outputs = columns.point() },
-        .evaluate = .{ .call = entries.linearize, .inputs = columns.evaluation(), .outputs = columns.outputs() },
-        .shift = .{ .record = record, .iterate = columns.iterate(), .point = columns.evaluation(), .cells = columns.outputs() },
+        .limit = if (stage.unlimited) null else .{ .call = entries.limit, .inputs = columns.limitInputs(), .outputs = columns.point() },
+        .evaluate = .{ .call = linearization(entries, stage.*), .inputs = columns.evaluation(), .outputs = columns.outputs() },
+        .iterate = columns.iterate(),
+        .places = if (staged.places.len == 0) null else staged.places.ptr,
         .card = batch.card.ptr,
         .count = range.end - range.first,
+        .width = width,
     }, record.linearize_count);
 }
 
+/// The entry a `linearize` runs: without charges while `stage` asks for a static system.
+fn linearization(entries: *const device.abi.Evaluations, stage: Stage) kernel.library.Entry {
+    return if (stage.static) entries.linearize_static else entries.linearize;
+}
+
 /// Runs one stateful production batch's library `accept` into the pending state plane.
-fn acceptLibrary(kind: device.Kind, batch: Batch, offsets: Offsets, stage: *Stage, pool: *exec.Pool) void {
+fn acceptLibrary(kind: device.Kind, batch: Batch, offsets: Offsets, stage: *Stage, pool: *exec.Pool, width: exec.Width) void {
     const record = device.layoutOf(kind);
     var columns: Pointers = .fill(record, stage.*, offsets, 0, stage.unknowns, stage.state.committed, 0);
     for (columns.pointers[columns.first_output..][0..record.state_count], 0..) |*column, index| {
@@ -300,5 +366,6 @@ fn acceptLibrary(kind: device.Kind, batch: Batch, offsets: Offsets, stage: *Stag
         .evaluate = .{ .call = device.entriesOf(kind).accept, .inputs = columns.evaluation(), .outputs = columns.outputs() },
         .card = batch.card.ptr,
         .count = @as(usize, offsets.instance_count) * stage.lane_count,
+        .width = width,
     }, record.linearize_count);
 }

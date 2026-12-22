@@ -1,0 +1,9 @@
+offset (mV), 12 units a transistor: 120 parameters, 256 runs, truth mean -0.10301 sigma 15.347
+  plain                                    gain: mean       1.0x  sigma      1.0x   bias over its error 0.1, 1.1
+  Sobol (r3-X4, D-R16)                     gain: mean      38.5x  sigma      1.5x   bias over its error 1.0, 0.9
+  Sobol, strongest first (R3-X4o)          gain: mean      47.0x  sigma      2.0x   bias over its error 1.7, 0.9
+  linear control (r1-A5)                   gain: mean       4.0x  sigma      1.8x   bias over its error 0.5, 1.8
+  linear control + Sobol                   gain: mean      19.2x  sigma      1.2x   bias over its error 0.6, 0.0
+  curved along 3 (r2-adj2)                 gain: mean       4.2x  sigma      1.8x   bias over its error 0.2, 2.2
+  levels over passes (r2-B4)               gain: mean       0.2x  sigma      0.0x   bias over its error 0.4, 0.3
+  variance of the levels over the output's: 6.35e-01 4.78e-01 2.56e-01 3.96e-02 ; level 2 over level 1: 0.75

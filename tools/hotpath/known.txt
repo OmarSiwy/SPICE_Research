@@ -10,7 +10,6 @@ allocations/sram/ac      # a call every few frequencies; plan step 2, one arena 
 allocations/sram/dc      # a call or more every point; plan step 2, one arena a lifetime
 allocations/wired/ac     # a call every few frequencies; plan step 2, one arena a lifetime
 allocations/wired/dc     # a call or more every point; plan step 2, one arena a lifetime
-faults/mesh/sens_ac      # about 100 MB of fresh pages every run; plan step 2, one arena a lifetime
 runs/chain/pnoise        # the transposed conversion solve does not reach its tolerance at some frequency; cause not found
 runs/mesh/pz             # more unknowns than the dense eigenvalues take (dense_eigen.unknowns_max); no plan step
 runs/ring/balance        # the oscillator's harmonic balance does not converge at 8 harmonics, where shooting does; cause not found

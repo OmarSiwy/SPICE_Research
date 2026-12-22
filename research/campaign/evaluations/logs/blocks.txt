@@ -1,0 +1,12 @@
+op_chain_1k              1000 devices,   500 blocks (largest 1 nodes) in  500 waves, median 1 blocks a wave |      403 us on one core, 1.00x on 8 | memo: 498 blocks alike, devices to solve 1000 -> 4: 250.0x
+tran_chain_10k          10000 devices,  5000 blocks (largest 1 nodes) in 5000 waves, median 1 blocks a wave |     4025 us on one core, 1.00x on 8 | memo: 4998 blocks alike, devices to solve 10000 -> 4: 2500.0x
+logic_100                  98 devices,    30 blocks (largest 2 nodes) in    5 waves, median 6 blocks a wave |       39 us on one core, 3.49x on 8 | memo: 21 blocks alike, devices to solve 98 -> 32: 3.1x
+logic_1k                 1046 devices,   300 blocks (largest 2 nodes) in   12 waves, median 25 blocks a wave |      421 us on one core, 6.40x on 8 | memo: 290 blocks alike, devices to solve 1046 -> 36: 29.1x
+logic_10k               10444 devices,  3000 blocks (largest 2 nodes) in   24 waves, median 125 blocks a wave |     4204 us on one core, 7.66x on 8 | memo: 2990 blocks alike, devices to solve 10444 -> 36: 290.1x
+sram_100                   92 devices,     7 blocks (largest 10 nodes) in    2 waves, median 3 blocks a wave |       37 us on one core, 2.77x on 8 | memo: 4 blocks alike, devices to solve 92 -> 32: 2.9x
+sram_1k                  1032 devices,    26 blocks (largest 34 nodes) in    2 waves, median 13 blocks a wave |      415 us on one core, 4.98x on 8 | memo: 23 blocks alike, devices to solve 1032 -> 104: 9.9x
+sram_10k                10216 devices,    90 blocks (largest 130 nodes) in    2 waves, median 45 blocks a wave |     4112 us on one core, 6.50x on 8 | memo: 87 blocks alike, devices to solve 10216 -> 392: 26.1x
+sampler_100               104 devices,    17 blocks (largest 5 nodes) in    4 waves, median 4 blocks a wave |       42 us on one core, 3.23x on 8 | memo: 9 blocks alike, devices to solve 104 -> 59: 1.8x
+sampler_1k                962 devices,   149 blocks (largest 37 nodes) in    4 waves, median 37 blocks a wave |      388 us on one core, 7.06x on 8 | memo: 108 blocks alike, devices to solve 962 -> 422: 2.3x
+ring_1k                   972 devices,    18 blocks (largest 32 nodes) in    1 waves, median 18 blocks a wave |      391 us on one core, 6.33x on 8 | memo: 12 blocks alike, devices to solve 972 -> 324: 3.0x
+op_mesh_1k               1152 devices,     2 blocks (largest 3929 nodes) in    2 waves, median 1 blocks a wave |      464 us on one core, 1.00x on 8 | memo: 0 blocks alike, devices to solve 1152 -> 1152: 1.0x
