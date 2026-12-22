@@ -28,12 +28,6 @@ pub const Path = enum {
     vera,
 };
 
-/// The path device kind `kind` takes.
-pub fn pathOf(kind: device.Kind) Path {
-    if (device.handWrittenOf(kind) != null) return .hand_written;
-    return if (device.modelOfKernel(kind) != kind) .kernel else .vera;
-}
-
 /// The instances of each device kind of one circuit. Plain data, no allocation.
 pub const Evaluations = struct {
     instances: std.EnumArray(device.Kind, u64),
@@ -64,6 +58,14 @@ pub const Evaluations = struct {
         }
     }
 };
+
+/// The path device kind `kind` takes.
+pub fn pathOf(kind: device.Kind) Path {
+    if (device.handWrittenOf(kind) != null) return .hand_written;
+    return if (device.modelOfKernel(kind) != kind) .kernel else .vera;
+}
+
+// ---- tests ----
 
 test "a circuit's devices are counted under the path that evaluates them" {
     // Oracle: the counts by hand: two square-law devices, written here, and three BSIM4s
