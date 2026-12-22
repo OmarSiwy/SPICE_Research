@@ -15,6 +15,8 @@ struct StaleOptions {
     // the update node by node, is under `volts` everywhere; z is then added, so what is left is smaller by one more sweep.
     double volts = 1e-12;
     double share = 0;           // volts=0: the same test against this share of Newton's own (reltol |x| + vntol)
+    bool relative = false;      // with share: against that share of the update too, where the update is over Newton's test. An
+                                // iterate that Newton will refuse is solved loosely, the one it may accept is not
     double inner = 0.1;         // volts=0, share=0: the scaled residual's norm under this many tolerances ...
     double forcing = 1e-3;      // ... or under this share of what it was at the start
     int most = 40;              // directions a solve before it falls back on an exact factor of its own matrix
@@ -30,6 +32,7 @@ struct StaleOptions {
     double cut = 0;             // entries of L under this are zero
     int bits = 0;               // the others keep this many bits against the largest of their column in a block of 64 rows
     double incomplete = 0;      // an incomplete sparse factor in place of the fronts: entries of L under this are left out as it is made
+    std::string trace;          // a file: one line a solve: the coefficient a, sweeps, how far A is from the held matrix by row (worst, 99%, 90%)
     static StaleOptions from(const Run& run, StaleOptions defaults);
     static StaleOptions from(const Run& run) { return from(run, StaleOptions()); }
     // A factor that no device enters does not tire: one for each length of step, kept for good.
@@ -49,6 +52,7 @@ struct StaleSolver : LinearSolver {
     Ints entry_kept, row_diagonal, row_of;      // entry of the pattern -> entry of the thinned one or -1; row -> its diagonal entry
     Rows thinned;
     Ints order;
+    FILE* traced = nullptr;
     FrontPlan whole;                            // of the whole pattern, for the fallback; made when it is first needed
     void fall_back(const Lane* lane, const Vec& values, Counts& count, int place);
     void sweep(int place, double* y) const;     // y = P^-1 y, one right side, by unknown

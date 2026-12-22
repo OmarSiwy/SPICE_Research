@@ -14,3 +14,7 @@ KLU as ngspice 45.2 calls it (AMD, one pivoted factor, scalar refactors) against
 | `mgmt_protect` | 73,201 | 7.43e9; 8,247; 48 | 937 | 657 | 171 | 9.8 |
 
 **A whole transient with today's method** (a factor and a solve an iteration). The count is ngspice's rules on the real circuit with real BSIM4 (section 2): 489 iterations for 1 ns of `mgmt_protect`. ngspice: 489 x (8.25 + 0.05) = 4,060 s in KLU alone, which its threads do not touch. The core's tiles: 489 x 0.94 + 489 x 0.02 = 468 s, 8.7x. For 50x the matrix may cost 81 s, 166 ms an iteration: under a fifth of one exact factor. (`RAM128` with the same count, assumed: 1,667 s; 151 s, 11x; 33 s allowed.)
+
+## Rule for the one stop (committed before the runs that decide it, 2026-12-22 12:30)
+
+Candidates: Y5c with ce-publish, `share` 1e-2, 1e-3, 1e-4, each flat and `relative=1` (the share is of the update where that is larger than Newton's test). On the fast cases, gain and attack included, a candidate stands if on **every** case (a) its added error is at most half its limit, and (b) its iterations are within 1% of ce-publish's with exact solves on the same machine. Of those that stand, the one with the fewest sweeps over all fast cases is taken. It is then run on the full cases and on `digital_pll`, `caravel_clocking`, `mgmt_protect`; there it must keep the limit on every case and (b). If it fails there, the next tighter of the same kind is run and both are reported; the rule is not changed.
