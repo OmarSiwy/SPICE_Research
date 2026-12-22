@@ -7,6 +7,7 @@ import sys
 
 OP = os.path.join(os.environ["TESTBED_DATA"], "build", "op")
 SETS = {"P": "chain-3 chain-5 chain-10 chain-20 chain-50 middle-5 middle-20 ring-3 ring-5 ring-9 latch-2 latch-8 regulated-2 regulated-10 regulated-20 feedback-4 feedback-10".split(),
+        "B": "resist-1 resist-3 resist-10 resist-20".split(),
         "D": "string-3 string-6 string-12 bridge-1 bridge-3 bridge-6 clamps-4 clamps-16 logdac-8 logdac-16".split()}
 settings = [s.split() for s in sys.argv[2:]]
 rows, reference = {}, {}
