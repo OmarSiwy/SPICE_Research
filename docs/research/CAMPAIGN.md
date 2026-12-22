@@ -32,11 +32,17 @@ Every idea has its kill line committed before its run, in a commit of its own, a
 
 | Class | Meaning | May become |
 |---|---|---|
-| exact | the same equations solved to the same tests as ngspice; only the way there differs (a held factor as preconditioner of the exact matrix, skipping a system the new point already solves) | the default |
-| no worse | another rule, but on **every** case, at default tolerances, worst node, worst time and rms are at or below ngspice's error against the fine run, and the cases built to break it pass | the default, after the owner agrees |
-| worse | above ngspice's error on any one case, by however little | never a default; an option the user switches on, or discarded |
+| exact | the same equations solved to rounding, or a system skipped that the new point provably solves | the default |
+| no worse | its **added error** stays under the limit below on every case, worst node and time and rms | the default, after the owner agrees |
+| worse | over the limit on any one case | never a default; an option the user switches on, or discarded |
 
-An average hides the case that matters, so averages do not decide a class. An idea in the third class may be tightened until it is in the second; its saving is then the one measured there. The built-to-break set: an open-loop amplifier, a latch near its trip point, a stiff supply mesh, a node with 200 quiet devices, floating nodes, edges of 1 ps, the smallest step.
+**Added error, and why not the total.** A run's error has two parts: the time grid's, large, and that of stopping Newton early, small. The total was the first rule here ("above ngspice's by however little"). It was wrong: ngspice's own steps solved **better** came out up to 3.9% worse, because the two parts happen to cancel (`evaluations` batch, 22 Dec). Chance is not a loss, and a lucky case is not a proof. So:
+
+- *An idea that keeps ngspice's grid* is compared with the converged solution **on that same grid** (Newton to rounding, every device evaluated). That distance is its added error. The limit, on every case: the larger of ngspice's own distance there, and 1% of ngspice's total error against the fine run. Within it, the total cannot rise by more than that share, whatever cancels.
+- *An idea that moves the grid* (step rules, integrators, a window that takes other steps) is judged by the total against the fine run, read at every time of the fine run. The fine run is refined until halving its step moves it by under 0.5% of ngspice's error; that figure is the resolution, stated beside the result, and the only allowance.
+- Passing ngspice's own convergence test is not a proof: a replay that did so was 1.58x worse on an open amplifier, since ngspice's last updates are usually far smaller than its test asks.
+
+An average hides the case that matters, so averages do not decide a class. An idea over the limit may be tightened until it is under it; its saving is then the one measured there. The built-to-break set, compulsory for every idea: open-loop amplifier, latch near its trip point, stiff supply mesh, a node with 400 quiet devices, a sleeping device that meets a 1 ps edge, floating nodes, the smallest step (`gain` and `attack` in the testbed).
 
 **On a card the cost is another formula.** On a processor, time is work over cores plus the chain. On a card, work is nearly free and whatever waits for something else is not:
 
