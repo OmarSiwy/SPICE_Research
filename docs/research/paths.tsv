@@ -2,10 +2,10 @@ id	cpu	card
 A1	closed, measured: its verdict	not judged
 A2	closed, measured: its verdict	not judged
 bott-5	closed, measured: its verdict	won there: spinning waits 7.4 us against 30.9 blocking on an H100 (measured)
+cA01-arc	closed, measured: 58,813 iterations against 57,875 with the device gmin rung over 48 sweeps, the same branch every time	closed, counted: the same iterations are dependent rounds of a lane, no fewer than the rung's, and each needs two right-hand sides
 cA01-ptran	closed, measured: its verdict	not judged
 cA07-volterra	changes no cost	changes no cost
-cA11-MOTIS	closed, argued: its verdict	not judged
-cA11-WR	closed, argued: its verdict	not judged
+cA11-MOTIS	closed, measured: over the limit on every case	closed: the error is the method's; and a sweep in signal order is one dependent evaluation a level
 cA12-exp	closed, argued: its verdict	not judged
 cA13-intr	changes no cost	changes no cost
 cA13-pce	closed, measured: 0.94 to 3.6x r3-X5's accuracy, without its error bar	closed: a run is a lane, so runs saved are lanes saved on either machine; the fit is the same
@@ -18,7 +18,6 @@ cF04	changes no cost	changes no cost
 cF05-hybrid	changes no cost	changes no cost
 cF05-loop	changes no cost	changes no cost
 cF06	changes no cost	changes no cost
-cF07	closed, argued: its verdict	not judged
 cF07-index	changes no cost	changes no cost
 cF08	closed, argued: its verdict	not judged
 cF08-table	closed, measured: its verdict	not judged
@@ -33,6 +32,7 @@ cm-divide	closed, timed: x0.99 to 1.21, and shared divides fail the accuracy lin
 cm-lanes-steps	closed, counted: 3.4 times the vectors in the relaxation; 2% to save in the core's window	closed: the resident loop evaluates every step of the window in one launch already
 core-K6	closed, argued: its verdict	not judged
 core-SO4	closed, argued: its verdict	not judged
+D-6.2	closed, measured: 1.23x fewer factors against a line of 1.4x, and 1.15x more time	closed, counted: 1.3x more dependent rounds (1,437 against 1,110 on `logic_100`) to save a factor
 D-A1p	closed, counted: a walk over 3,006 slots and rows on `tran_chain_1k` is some 3 us of an iteration of 180	closed, priced: one launch of 27 a round, 3.3 us of some 110
 D-C10	closed, counted: 2.6% of an ensemble's planes at half an unknown a transistor	closed, counted: the same 2.6%
 D-D11	changes no cost	changes no cost
@@ -48,6 +48,7 @@ D-K2t	closed, argued: its verdict	not judged
 D-K6a	closed, measured: its verdict	not judged
 D-K6b	closed, measured: its verdict	not judged
 D-K6c	closed, argued: its verdict	not judged
+D-L7	closed, measured: 0 and 1% of the iterations	closed, counted: the same dependent rounds either way
 D-M5	changes no cost	changes no cost
 D-M6	changes no cost	changes no cost
 D-ML7a	closed, measured: no evaluation at an accepted step, ngspice's counts on every case	closed, priced: the same; a shared launch would cost 36 us a step where none is needed
@@ -61,7 +62,7 @@ D-SO6	closed, measured: its verdict	not judged
 D-SO6m	changes no cost	changes no cost
 D-SS5	closed, measured: its verdict	not judged
 D-ST7b	closed, argued: its verdict	not judged
-dec-C2	closed, argued: its verdict	not judged
+dec-C2	closed, measured: 0 of 31 operating points differ	closed, counted: the same rounds
 dev-JVP	changes no cost	changes no cost
 ES-2C	not judged	closed, measured: its verdict
 ES-BG	cannot exist: a processor's kernels are in the program	closed, measured: 0 to 9 ms to load machine code against 503 to 588 from PTX
@@ -76,7 +77,7 @@ ES-chord	closed, measured: its verdict	not judged
 ES-colour	closed, counted: over its line of 16 at 10,000 with the sources out, for word lines and wide fan-out	closed, priced: each colour is a dependent launch, 18 to 68 of them at 2.1 us against one pull
 ES-dense-small	closed, measured: its verdict	not judged
 ES-DS	closed, priced: 9 to 31 f32 operations for one of f64, and a core has only twice the f32 lanes: 4.5x slower at best	closed, argued: its verdict
-ES-elim	closed, argued: its verdict	not judged
+ES-DVscale	closed, measured: 301 iterations at its best bound against the clamp's 167	closed, counted: 1.8x more dependent rounds than the clamp, and each waits for a maximum over all nodes
 ES-F16	closed, priced: 6 to 31 operations for one of f32 at twice the lanes: 3x slower at best	closed, argued: its verdict
 ES-f32jac	closed, measured: its verdict	not judged
 ES-FBYP	closed, measured: its host form is D-RM2, 1.01 to 1.50 times the blocks of a packed list	closed, priced: a masked launch takes as long as a full one
@@ -160,6 +161,7 @@ pl-prefetch	closed, measured: its verdict	not judged
 r1-A12	measured, toy: 240 stretches against 244 steps at 0.7 mV (line 5x); one stretch against 82 to 165 steps where the switch node rings	counted: 2 to 3 dependent stretches a cycle either way; one circuit has no batch, so no gain over the event path but the ringing case's
 r1-A14	closed, measured: its verdict	not judged
 r1-A3	closed, priced: single precision at 16 lanes costs 38 ns against 78 (r5), so at best 1.5 times slower	closed, priced: f64 runs at 1 to 1.8 and 1 to 2 of f32 on an H100 and an A100, the same loss; on a card with slow f64 it stays open
+R1-A4r	closed, measured: the guard does not save the chord, 14 of 20 cases over the limit	closed: the error is the method's, the same on any machine; and it adds dependent iterates
 r1-A8	closed, measured: its verdict	not judged for layouts; without wires closed, counted: blocks need 720 waits against 862 and no transform
 R1-Dwood	closed, argued: its verdict	not judged
 r1-pars	closed, measured: its verdict	not judged
@@ -197,6 +199,7 @@ r3-tear	closed, measured: its verdict	not judged
 R3-W8	not judged	closed, measured: its verdict
 r3-wavepipe	computed: an extra point close behind lifts Gear's longest step from 0.72 to 1.00 of the trapezoid's, whose error does not depend on the last step; steps bound by the error test are 0 to 10% on 12 of 13 cases, 28% on one	the same step lengths on a card: no dependent step is saved
 r3-X10	closed, measured: its verdict	not judged
+r3-X11	closed, measured: 2.00 iterations from the nominal solution, 2 and a solve from the prediction	closed, counted: a lane's rounds are already at the least of two, and the prediction adds a round
 r4-D4	closed, measured: its verdict	not judged
 r4-D6	closed, measured: 24 to 29x the phase error of the envelope	closed: the error is the method's, the same on any machine
 R4-DMD	closed, measured: its verdict	not judged
@@ -245,13 +248,14 @@ r5t-C12	closed, measured: its verdict	not judged
 r5t-C3	closed, measured: its verdict	not judged
 r5t-C4	closed, argued: its verdict	not judged
 r5t-C5	closed, measured: its verdict	not judged
-r5t-C7	closed, argued: its verdict	not judged
-r5t-C8	closed, argued: its verdict	not judged
+r5t-C7	closed, measured: 1.32x fewer systems at `no worse` for 1.3x the solves; ce-early gives 1.40x without them	closed, counted: each question is one more dependent solve; ce-early leaves fewer rounds and asks none
+r5t-C8	closed, measured: over the limit on 14 to 15 of 20 cases; Y5c has the same saving and is exact	closed, counted: 1.5 to 1.7x more dependent rounds, and the same error
 r5t-C9	closed, argued: its verdict	not judged
 r5t-R3	closed, measured: its verdict	not judged
 r5t-R4	closed, measured: its verdict	not judged
 r5t-R5	closed, argued: its verdict	not judged
-r5t-R6	closed, argued: its verdict	not judged
+r5t-R6	closed, counted: 34 to 48 iterations in series before the first segment starts, against 7 for a cold start in each	closed, counted: the same 34 to 48 dependent rounds, where cold segments start in one launch
+r5w-pred	closed, measured: 1.09x fewer rounds against a line of 1.3x	closed, counted: a perfect guess would give 1.2 to 1.8x at W = 16; the period gives 1.09x
 r5w-sweep	closed, measured: its verdict	won there in another form, cg-couple: 831 applications without levels for 3,513 solves in a row
 RS-Acc0	closed, measured: its verdict	not judged
 RS-Grow	measured: 0.77x at equal error on wire-only circuits (line 1.1x), 0.86 to 0.99x elsewhere; 1.22x only with 50 overlapping ramps	counted: it can only save dependent steps, and at equal error it adds them (0.77 to 1.0x), so a card loses as the CPU does

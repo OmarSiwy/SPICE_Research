@@ -51,6 +51,17 @@ for path in [p for p in glob.glob(f"{DOCS}/**/*", recursive=True) if p.endswith(
         if os.path.basename(path) == file: text = re.sub(r"\(#" + re.escape(a) + r"\)", f"(#{b})", text)
     if text != old and "--check" not in sys.argv: open(path, "w", encoding="utf-8").write(text)
 
+def repair():
+    """A link to a verdict whose heading has since changed its last word (TAKEN, DISCARDED, OPEN) finds it again."""
+    now = {}
+    for p in glob.glob(f"{DOCS}/verdicts/*.md"):
+        now[os.path.basename(p)] = {re.sub(r"-(taken|discarded|open)(-re-judge)?(-.*)?$", "", slug(h)): slug(h) for h in re.findall(r"(?m)^### (.*)$", read(p))}
+    for path in [p for p in glob.glob(f"{DOCS}/**/*", recursive=True) if p.endswith((".md", ".tsv")) and "/sources/" not in p]:
+        def fix(m):
+            at = now.get(m[1] or os.path.basename(path), {}); a = m[2]
+            return m[0] if a in at.values() else (m[1] or "") + "#" + at.get(re.sub(r"-(taken|discarded|open)(-re-judge)?(-.*)?$", "", a), a)
+        text = read(path); new = re.sub(r"(\w[\w-]*\.md)?#([^)\s]+)", fix, text)
+        if new != text and "--check" not in sys.argv: open(path, "w", encoding="utf-8").write(new)
 def rewrite(name, change):
     lines = read(f"{DOCS}/{name}").split("\n"); head = lines[0].split("\t")
     rows = [dict(zip(head, l.split("\t"))) for l in lines[1:] if l]
@@ -71,3 +82,4 @@ def paths(rows, head):
     return sorted(have.values(), key=lambda r: order.get(r["id"], 1e9))
 order = {l.split("\t")[0]: k for k, l in enumerate(read(f"{DOCS}/ideas.tsv").split("\n"))}
 rewrite("ideas.tsv", ideas); rewrite("paths.tsv", paths)
+repair()
