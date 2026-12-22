@@ -13,6 +13,8 @@
 //          solved again at a step only if something it reads, or its own past, moved by more (in tolerances).
 //          replay=1e-4 volts: a device within this of its linear model keeps it, whichever block asks. enough=3: a block's
 //          Newton ends with an update under this, which is taken
+//          rail=64: wires of more nodes in one piece are a mesh: a linear block of its own, solved with its own matrix
+//          alone (one factor a step length, kept), the transistors' currents on its right side
 // kill: priced on 16 cores (work / 16 + the longest dependent path) over 160 ms on logic_10k, half of what 50x allows; or
 //       over the accuracy limit on any case of quiet, busy, gain and attack
 // kill-if: note("logic_10k", "ms_16") > 160 or max(accuracy("quiet"), accuracy("busy"), accuracy("gain"), accuracy("attack")) > 1
@@ -55,7 +57,37 @@ struct Relaxation {
     std::map<long, long> together;                          // evaluations asked at one level, step and iteration
     long blocks_of_eight = 0, asked = 0, sweeps = 0;
 
-    explicit Relaxation(Run& r) : run(r), c(r.circuit), flow(signal_flow(r.circuit, r.option("merge", 64))), width(r.option("width", 8)),
+    // Blocks of over six unknowns have a sparse factor of their own.
+    struct Sparse { StaticLU lu; Rows rows; Vec factor; std::map<double, Vec> kept; };
+    std::map<int, std::unique_ptr<Sparse>> sparse;
+    Sparse& factor_of(int b) {
+        auto& found = sparse[b];
+        if (found) return *found;
+        found = std::make_unique<Sparse>();
+        const Block& block = flow.blocks[b];
+        const int n = block.nodes.size();
+        std::vector<Ints> rows(n);
+        for (int j = 0; j < n; j++) rows[j].push_back(j);
+        auto couple = [&](int p, int q) { if (p >= 0 && q >= 0) rows[p].push_back(q); };
+        if (!block.mesh) for (int i : block.devices) for (int p : c.devices[i].node) for (int q : c.devices[i].node) couple(column[p], column[q]);
+        for (auto* list : {&block.resistors, &block.capacitors})
+            for (int i : *list) { const auto& e = (list == &block.resistors ? c.resistors : c.capacitors)[i]; couple(column[e.a], column[e.b]); couple(column[e.b], column[e.a]); }
+        found->rows.n = n;
+        found->rows.start.push_back(0);
+        for (Ints& r : rows) { std::sort(r.begin(), r.end()); r.erase(std::unique(r.begin(), r.end()), r.end()); found->rows.column.insert(found->rows.column.end(), r.begin(), r.end()); found->rows.start.push_back(found->rows.column.size()); }
+        Counts ignored;
+        found->lu.analyse(found->rows, ignored);
+        return *found;
+    }
+    // Slopes go to a dense matrix, or for a large block to the entries of its rows.
+    Vec entry;
+    void add(const Sparse* s, int n, int row, int col, double v) {
+        if (!s) { A[row * n + col] += v; return; }
+        const auto from = s->rows.column.begin() + s->rows.start[row], to = s->rows.column.begin() + s->rows.start[row + 1];
+        entry[std::lower_bound(from, to, col) - s->rows.column.begin()] += v;
+    }
+
+    explicit Relaxation(Run& r) : run(r), c(r.circuit), flow(signal_flow(r.circuit, r.option("merge", 64), r.option("rail", 64))), width(r.option("width", 8)),
         settle(r.option("settle", 1)), still(r.option("still", .1)), replay(r.option("replay", 1e-4)), enough(r.option("enough", 3)) {
         for (const Source& s : c.sources) { low = std::min(low, s.is_dc ? s.value : std::min(s.low, s.high)); high = std::max(high, s.is_dc ? s.value : std::max(s.low, s.high)); }
         column.assign(c.nodes, -1);
@@ -129,6 +161,7 @@ struct Relaxation {
         mine.seen[b].clear();
         for (int m : block.reads) mine.seen[b].push_back(lane.x[m]);
         double cost = 0;
+        Sparse* large = n > 6 ? &factor_of(b) : nullptr;
         Ints late;
         for (int iteration = 1;; iteration++) {
             late.clear(); points.clear();
@@ -144,7 +177,7 @@ struct Relaxation {
             run.count.tests += block.devices.size();
             if (!late.empty()) run.evaluate_devices(lane, late, points);
             together[((long)block.level << 40) | ((long)k << 20) | iteration] += late.size();
-            A.assign(n * n, 0);
+            if (large) entry.assign(large->rows.column.size(), 0); else A.assign(n * n, 0);
             y.assign(n, 0);
             for (int i : block.devices) {
                 const Linear& m = lane.device[i].model;
@@ -158,7 +191,7 @@ struct Relaxation {
                     for (int q = 0; q < 4; q++) {
                         const double slope = m.g[4 * r + q] + alpha * m.c[4 * r + q];
                         f += slope * d[q];
-                        if (column[node[q]] >= 0) A[row * n + column[node[q]]] += slope;
+                        if (column[node[q]] >= 0 && !block.mesh) add(large, n, row, column[node[q]], slope);
                     }
                     y[row] -= f;
                 }
@@ -166,15 +199,29 @@ struct Relaxation {
             auto two = [&](const TwoTerminal& e, double g) {
                 const double i = g * (lane.x[e.a] - lane.x[e.b]);
                 const int p = column[e.a], q = column[e.b];
-                if (p >= 0) { y[p] -= i; A[p * n + p] += g; if (q >= 0) A[p * n + q] -= g; }
-                if (q >= 0) { y[q] += i; A[q * n + q] += g; if (p >= 0) A[q * n + p] -= g; }
+                if (p >= 0) { y[p] -= i; add(large, n, p, p, g); if (q >= 0) add(large, n, p, q, -g); }
+                if (q >= 0) { y[q] += i; add(large, n, q, q, g); if (p >= 0) add(large, n, q, p, -g); }
             };
             for (int i : block.resistors) two(c.resistors[i], 1 / c.resistors[i].value);
             for (int i : block.capacitors) two(c.capacitors[i], alpha * c.capacitors[i].value);
             for (int j = 0; j < n; j++) y[j] -= history[j];
-            if (!solve_dense(n, A, y)) refuse("a block's matrix is singular");
-            const long pairs = (long)n * n * n / 3 + 1, entries = (long)n * n + n;
-            run.count.factor_pairs += pairs; run.count.solve_entries += entries;
+            long pairs = (long)n * n * n / 3 + 1, entries = (long)n * n + n;
+            if (!large) {
+                if (!solve_dense(n, A, y)) refuse("a block's matrix is singular");
+                run.count.factor_pairs += pairs; run.count.solve_entries += entries;
+            } else {
+                const Counts was = run.count;
+                Vec* factor = &large->factor;
+                if (block.mesh) {
+                    factor = &large->kept[alpha];
+                    if (factor->empty()) { large->lu.factor(entry, *factor, run.count); run.count.notes["mesh_factors"]++; }
+                    if (large->kept.size() > 40) { Vec keep = *factor; large->kept.clear(); factor = &(large->kept[alpha] = keep); }
+                    run.count.notes["mesh_solves"]++;
+                } else large->lu.factor(entry, *factor, run.count);
+                large->lu.solve(entry, *factor, y, run.count);
+                pairs = run.count.factor_pairs - was.factor_pairs;
+                entries = (run.count.solve_entries - was.solve_entries) / 2 + (run.count.factor_entries - was.factor_entries) / 2;
+            }
             cost += late.size() * .0805 + block.devices.size() * (.010 + 40 * .000125) + pairs * .00035 + entries * .0022 + .02;
             double worst = 0;
             for (int j = 0; j < n; j++) {
@@ -361,7 +408,10 @@ struct Relaxation {
         notes["largest"] = flow.largest;
         notes["depth"] = flow.levels;
         notes["backward"] = flow.backward;
-        if (flow.largest > 700) refuse("one block of " + std::to_string(flow.largest) + " unknowns of " + std::to_string(c.unknowns));
+        notes["mesh"] = flow.mesh;
+        std::map<int, int> sizes;                               // blocks of up to 1, 2, 4, 8 ... unknowns
+        for (const Block& b : flow.blocks) { int up = 1; while (up < (int)b.nodes.size()) up *= 2; sizes[up]++; }
+        for (auto [up, count] : sizes) notes["blocks_to_" + std::to_string(up)] = count;
         for (long guard = 0;; guard++) {
             fill();
             if (run.window.empty()) break;

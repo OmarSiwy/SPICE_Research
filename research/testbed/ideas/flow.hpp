@@ -12,27 +12,35 @@ struct Block {
     Ints devices;                   // every device with a terminal here
     Ints resistors, capacitors;     // likewise
     Ints reads;                     // nodes of other blocks that its equations hold (sources left out)
+    bool mesh = false;              // a wire mesh that feeds many transistors: linear, cut from their channels
     int level = 0;                  // longest path of blocks before it, loops cut
 };
 
 struct Flow {
     std::vector<Block> blocks;      // inputs first, as far as loops allow
-    int largest = 0, levels = 0;
+    int largest = 0, levels = 0, mesh = 0;
     long backward = 0;              // gate edges that point against the order
 };
 
-// Loops of blocks of up to `merge` unknowns together become one block: a latch is one thing.
-inline Flow signal_flow(const Circuit& c, int merge) {
+// Loops of blocks of up to `merge` unknowns together become one block: a latch is one thing. Wires of over `rail` nodes in
+// one piece are a mesh: transistors on it are not joined by it, it does not count in the order, and it comes last.
+inline Flow signal_flow(const Circuit& c, int merge, int rail = 1 << 30) {
     Ints parent(c.nodes);
     std::iota(parent.begin(), parent.end(), 0);
     std::function<int(int)> find = [&](int n) { while (parent[n] != n) n = parent[n] = parent[parent[n]]; return n; };
     auto free = [&](int n) { return c.unknown_of[n] >= 0; };
     auto join = [&](int a, int b) { if (free(a) && free(b)) parent[find(a)] = find(b); };
     for (const auto& r : c.resistors) join(r.a, r.b);
-    for (const Device& d : c.devices) join(d.node[0], d.node[2]);
+    std::vector<char> on_mesh(c.nodes, 0);
+    {
+        Ints size(c.nodes, 0);
+        for (int n : c.node_of) size[find(n)]++;
+        for (int n : c.node_of) on_mesh[n] = size[find(n)] > rail;
+    }
+    for (const Device& d : c.devices) if (!on_mesh[d.node[0]] && !on_mesh[d.node[2]]) join(d.node[0], d.node[2]);
 
     std::vector<std::pair<int, int>> gates;                     // reader's node, gate node
-    for (const Device& d : c.devices) for (int k : {0, 2}) if (free(d.node[k]) && free(d.node[1])) gates.push_back({d.node[k], d.node[1]});
+    for (const Device& d : c.devices) for (int k : {0, 2}) if (free(d.node[k]) && free(d.node[1]) && !on_mesh[d.node[k]] && !on_mesh[d.node[1]]) gates.push_back({d.node[k], d.node[1]});
 
     // Two rounds: components, then loops of them merged, then the order.
     Flow flow;
@@ -75,6 +83,7 @@ inline Flow signal_flow(const Circuit& c, int merge) {
             }
         }
         if (round == 0) continue;
+        std::stable_partition(finished.begin(), finished.end(), [&](int b) { return !on_mesh[members[b]]; });
         Ints place(count);
         for (int k = 0; k < count; k++) place[finished[k]] = k;
         flow.blocks.resize(count);
@@ -94,9 +103,12 @@ inline Flow signal_flow(const Circuit& c, int merge) {
             std::sort(b.reads.begin(), b.reads.end());
             b.reads.erase(std::unique(b.reads.begin(), b.reads.end()), b.reads.end());
             for (int from : reads[finished[k]]) { if (place[from] < k) b.level = std::max(b.level, flow.blocks[place[from]].level + 1); else flow.backward++; }
-            flow.largest = std::max(flow.largest, (int)b.nodes.size());
-            flow.levels = std::max(flow.levels, b.level + 1);
+            b.mesh = on_mesh[b.nodes[0]];
+            if (!b.mesh) { flow.largest = std::max(flow.largest, (int)b.nodes.size()); flow.levels = std::max(flow.levels, b.level + 1); }
+            else flow.mesh = std::max(flow.mesh, (int)b.nodes.size());
         }
+        for (Block& b : flow.blocks) if (b.mesh) b.level = flow.levels;
+        if (flow.mesh) flow.levels++;
     }
     return flow;
 }
