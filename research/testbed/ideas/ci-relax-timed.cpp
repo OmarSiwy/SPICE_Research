@@ -23,6 +23,8 @@
 #include <memory>
 #include <thread>
 
+extern "C" void evaluate_to(const double* card, int kind, size_t count, const double (*points)[4], double* const* out);   // model/lib.zig
+
 namespace {
 
 using clock_type = std::chrono::steady_clock;
@@ -66,15 +68,18 @@ struct Timed {
     Ints level_start, block_level, node_start, block_nodes, part_start, resistor_start, capacitor_start;
     std::vector<Part> parts;
     std::vector<Link> resistors, capacitors;
+    Ints device_at;                                             // place in the arrays below -> device of the circuit, by block
     Ints reader_start, readers, owner;                          // node -> blocks that read it; node -> its block
     std::vector<std::vector<int>> of_level;
 
     // Steps in a ring: slot = (head + k) % slots for lane k; the slot before lane 0 is the last accepted point.
     Aligned<double> X, Q, I, told, charge, current;
     Aligned<Model> pool;
+    std::vector<uint8_t> card_of;
+    Aligned<std::atomic<uint16_t>> touched;                     // [device], a bit a slot: its charge there is out of date
     Aligned<uint8_t> ref;                                       // [device][slot] -> which of the device's models that step uses
     std::vector<std::atomic<uint32_t>> now, later;              // by block: lanes to solve in this sweep, in the next
-    struct Step_ { double time = 0, h = 0, alpha = 0, q1 = 0, i1 = 0, moved = 0; Clock before; Step step; Bound bound; int sweeps = 0; bool bounded = false; };
+    struct Step_ { double time = 0, h = 0, alpha = 0, q1 = 0, i1 = 0, moved = 1e300, before_moved = 1e300; Clock before; Step step; Bound bound; int sweeps = 0; bool bounded = false; };
     Step_ steps[most_slots];
     int head = 0, lanes = 0;
     double low = 0, high = 0;
@@ -85,7 +90,7 @@ struct Timed {
         std::vector<Item> items;
         std::vector<std::vector<std::array<double, 4>>> points; // by card
         std::vector<std::vector<Model*>> targets;
-        std::vector<std::array<double, 40>> out;
+        std::vector<double*> out;
         double moved[most_slots] = {};
         long solves = 0, evaluations = 0, eights = 0;
         double t_gather = 0, t_evaluate = 0, t_solve = 0, t_bound = 0;
@@ -114,6 +119,7 @@ struct Timed {
         std::stable_sort(order.begin(), order.end(), [&](int a, int b) { return flow.blocks[a].level < flow.blocks[b].level; });
         owner.assign(N, -1);
         level_start.assign(levels + 1, 0);
+        Ints place_of(D, -1);
         node_start = part_start = resistor_start = capacitor_start = {0};
         Ints local(N, -1);
         for (int b = 0; b < B; b++) {
@@ -122,6 +128,8 @@ struct Timed {
             level_start[block.level + 1] = b + 1;
             for (size_t j = 0; j < block.nodes.size(); j++) { block_nodes.push_back(block.nodes[j]); owner[block.nodes[j]] = b; local[block.nodes[j]] = j; }
             for (int i : block.devices) {
+                const bool holds = local[c.devices[i].node[0]] >= 0 || local[c.devices[i].node[2]] >= 0;
+                if (holds && place_of[i] < 0) { place_of[i] = device_at.size(); device_at.push_back(i); }
                 Part p{i, {}, {}};
                 for (int k = 0; k < 4; k++) { p.node[k] = c.devices[i].node[k]; p.local[k] = local[p.node[k]]; }
                 parts.push_back(p);
@@ -131,6 +139,8 @@ struct Timed {
             node_start.push_back(block_nodes.size()); part_start.push_back(parts.size()); resistor_start.push_back(resistors.size()); capacitor_start.push_back(capacitors.size());
             for (int m : block.nodes) local[m] = -1;
         }
+        for (int i = 0; i < D; i++) if (place_of[i] < 0) { place_of[i] = device_at.size(); device_at.push_back(i); }
+        for (Part& p : parts) p.device = place_of[p.device];
         for (int l = 0; l < levels; l++) level_start[l + 1] = std::max(level_start[l + 1], level_start[l]);
         std::vector<Ints> reads(N);
         for (int b = 0; b < B; b++) for (int n : flow.blocks[order[b]].reads) reads[n].push_back(b);
@@ -140,6 +150,8 @@ struct Timed {
         for (Aligned<double>* v : {&X, &Q, &I, &told}) v->make((size_t)slots * N);
         sites = 3 * (size_t)D + c.capacitors.size();
         charge.make(slots * sites); current.make(slots * sites);
+        for (int i : device_at) card_of.push_back(c.devices[i].card);
+        touched.make(D);
         pool.make((size_t)D * slots);
         ref.make((size_t)D * most_slots);
         now = std::vector<std::atomic<uint32_t>>(B);
@@ -151,11 +163,12 @@ struct Timed {
         for (int s = 0; s < slots; s++) {
             std::copy(start.x.begin(), start.x.end(), x_of(s));
             std::copy(start.Q.begin(), start.Q.end(), Q.p + (size_t)s * N);
-            std::copy(start.charge.begin(), start.charge.end(), charge.p + s * sites);
+            for (int i = 0; i < D; i++) std::copy(&start.charge[3 * device_at[i]], &start.charge[3 * device_at[i]] + 3, charge.p + s * sites + 3 * i);
+            std::copy(start.charge.begin() + 3 * D, start.charge.end(), charge.p + s * sites + 3 * D);
             steps[s].h = start.h;
         }
         for (int i = 0; i < D; i++) {
-            const Linear& m = start.device[i].model;
+            const Linear& m = start.device[device_at[i]].model;
             Model& to = pool[(size_t)i * slots];
             std::copy(m.at, m.at + 4, to.at);
             std::copy(m.f, m.f + 4, to.v); std::copy(m.g, m.g + 16, to.v + 4); std::copy(m.q, m.q + 4, to.v + 20); std::copy(m.c, m.c + 16, to.v + 24);
@@ -163,6 +176,12 @@ struct Timed {
         workers.resize(team);
         for (Worker& w : workers) { w.points.resize(c.cards.size()); w.targets.resize(c.cards.size()); w.items.reserve(batch); }
         barrier.team = team;
+    }
+
+    // What the sweeps to come would still change (ci-relax, `rate`).
+    static double left(const Step_& s) {
+        const double r = std::min(std::max(s.before_moved > 0 ? s.moved / s.before_moved : 1, .05), 1.);
+        return s.moved == 0 ? 0 : r >= 1 ? 1e300 : s.moved * r / (1 - r);
     }
 
     // ---- the time grid ----
@@ -192,7 +211,9 @@ struct Timed {
         return clock;
     }
     bool over(double at) const { return at >= run.end * (1 - 1e-12) || nearly_equal(at, run.end); }
-    void all_dirty(int k) { for (auto& mask : now) mask.store(mask.load(std::memory_order_relaxed) | 1u << k, std::memory_order_relaxed); }
+    void all_dirty(int k) {
+        for (int i = 0; i < D; i++) touched[i].store(touched[i].load(std::memory_order_relaxed) | 1u << slot(k), std::memory_order_relaxed);
+        for (auto& mask : now) mask.store(mask.load(std::memory_order_relaxed) | 1u << k, std::memory_order_relaxed); }
 
     void fill() {
         while (lanes < width && !over(lanes ? steps[slot(lanes - 1)].time : run.clock.time)) {
@@ -228,7 +249,7 @@ struct Timed {
             for (int m : c.node_of) x[m] = old[j - 1][m] + u * (old[j][m] - old[j - 1][m]);
             std::memcpy(told.p + (size_t)slot(k) * N, x, N * sizeof(double));
             all_dirty(k);
-            s.moved = 1e300;
+            s.moved = s.before_moved = 1e300;
             run.count.notes["moved"]++;
         }
         const uint32_t live = (1u << lanes) - 1;
@@ -261,7 +282,7 @@ struct Timed {
         int done = 0;
         while (done < lanes) {
             Step_& s = steps[slot(done)];
-            if (!(s.moved <= settle)) break;
+            if (!(left(s) <= settle || s.moved <= .1 * settle)) break;
             Clock clock = s.before;
             const bool good = run.hooks.judge(run, clock, s.step, s.bound);
             run.clock = clock;
@@ -307,6 +328,10 @@ struct Timed {
         const int* node = &block_nodes[node_start[b]];
         const int n = node_start[b + 1] - node_start[b];
         for (int j = 0; j < n; j++) item.before[j] = x[node[j]];
+        for (int e = part_start[b]; e < part_start[b + 1]; e++) {
+            const Model& m = pool[(size_t)parts[e].device * slots + ref[(size_t)parts[e].device * most_slots + s]];
+            for (int line = 0; line < 6; line++) __builtin_prefetch((const char*)&m + 64 * line);
+        }
         if (steps[s].sweeps == 0) {                             // new here: along its own last move
             const double *one = x_of(p), *two = x_of(pp), slope = steps[s].h / steps[p].h;
             for (int j = 0; j < n; j++) x[node[j]] = std::min(std::max(one[node[j]] + slope * (one[node[j]] - two[node[j]]), std::min(low - .5, one[node[j]])), std::max(high + .5, one[node[j]]));
@@ -322,7 +347,7 @@ struct Timed {
             const double p[4] = {x[part.node[0]], x[part.node[1]], x[part.node[2]], x[part.node[3]]};
             const double move = std::max(std::max(std::fabs(p[0] - m.at[0]), std::fabs(p[1] - m.at[1])), std::max(std::fabs(p[2] - m.at[2]), std::fabs(p[3] - m.at[3])));
             if (move <= replay && (p[0] >= p[2]) == (m.at[0] >= m.at[2])) continue;
-            const int card = c.devices[part.device].card;
+            const int card = card_of[part.device];
             w.points[card].push_back({p[0], p[1], p[2], p[3]});
             w.targets[card].push_back(place(part.device, s));
         }
@@ -333,8 +358,8 @@ struct Timed {
             auto& points = w.points[card];
             if (points.empty()) continue;
             w.out.resize(points.size());
-            evaluate_points(c.cards[card], points.size(), (const double(*)[4])points.data(), (double(*)[40])w.out.data());
-            for (size_t j = 0; j < points.size(); j++) { Model& m = *w.targets[card][j]; std::memcpy(m.at, points[j].data(), 32); std::memcpy(m.v, w.out[j].data(), 320); }
+            for (size_t j = 0; j < points.size(); j++) { Model& m = *w.targets[card][j]; std::memcpy(m.at, points[j].data(), 32); w.out[j] = m.v; }
+            evaluate_to(c.cards[card].words, c.cards[card].kernel, points.size(), (const double(*)[4])points.data(), w.out.data());
             w.evaluations += points.size();
             w.eights += (points.size() + 7) / 8;
             points.clear();
@@ -402,6 +427,11 @@ struct Timed {
         if (worst > enough && item.iteration < 60) return false;
 
         // Done: charges along the same models, who has to hear of it, and the block's own next step.
+        for (int e = part_start[b]; e < part_start[b + 1]; e++) {
+            auto& mark = touched[parts[e].device];
+            const uint16_t old = mark.load(std::memory_order_relaxed);
+            if (!(old >> s & 1)) mark.fetch_or(1u << s, std::memory_order_relaxed);
+        }
         double change = 0;
         double *Qs = Q.p + (size_t)s * N, *Is = I.p + (size_t)s * N, *said = told.p + (size_t)s * N;
         for (int j = 0; j < n; j++) {
@@ -419,6 +449,7 @@ struct Timed {
                 }
             }
         }
+        if (worst > enough) change = 1e300;                    // not solved: the step may not pass
         w.moved[k] = std::max(w.moved[k], change);
         if ((change > still || step.sweeps == 0) && k + 1 < lanes) now[b].fetch_or(1u << (k + 1), std::memory_order_relaxed);
         return true;
@@ -475,9 +506,13 @@ struct Timed {
         double *q0 = charge.p + s * sites, *i0 = current.p + s * sites;
         const double *qa = charge.p + p * sites, *qb = charge.p + p2 * sites, *qc = charge.p + p3 * sites, *ia = current.p + p * sites;
         const int from = (size_t)D * who / team, to = (size_t)D * (who + 1) / team;
+        const uint16_t bit = 1u << s;
         for (int i = from; i < to; i++) {
+            const uint16_t mark = touched[i].load(std::memory_order_relaxed);
+            if (!(mark & bit)) continue;                        // its nodes and its model stand as they did
+            touched[i].store(mark & ~bit, std::memory_order_relaxed);
             const Model& m = pool[(size_t)i * slots + ref[(size_t)i * most_slots + s]];
-            const int* node = c.devices[i].node;
+            const int* node = c.devices[device_at[i]].node;
             const double d[4] = {x[node[0]] - m.at[0], x[node[1]] - m.at[1], x[node[2]] - m.at[2], x[node[3]] - m.at[3]};
             const int row[3] = {1, 0, 3};
             for (int j = 0; j < 3; j++) { const double* cc = m.v + 24 + 4 * row[j]; q0[3 * i + j] = m.v[20 + row[j]] + cc[0] * d[0] + cc[1] * d[1] + cc[2] * d[2] + cc[3] * d[3]; }
@@ -490,19 +525,30 @@ struct Timed {
         const double r0 = 1 / h0, r1 = 1 / h1, r2 = 1 / h2, r01 = 1 / (h0 + h1), r12 = 1 / (h1 + h2), r012 = 1 / (h0 + h1 + h2);
         double one = 1e300, two = 1e300;
         auto part = [&](size_t a, size_t z) {
-            #pragma GCC ivdep
-            for (size_t j = a; j < z; j++) i0[j] = alpha * q0[j] + q1 * qa[j] + i1 * ia[j];
-            double least1 = one, least2 = two;
-            #pragma omp simd reduction(min : least1, least2)
-            for (size_t j = a; j < z; j++) {
-                const double by_current = t.current + t.rel * std::fmax(std::fabs(i0[j]), std::fabs(ia[j]));
-                const double by_charge = t.rel * std::fmax(std::fmax(std::fabs(q0[j]), std::fabs(qa[j])), t.charge) * r0;
-                const double allowed = t.truncation * std::fmax(by_current, by_charge);
-                const double u = (q0[j] - qa[j]) * r0, v = (qa[j] - qb[j]) * r1, z3 = (qb[j] - qc[j]) * r2, uv = (u - v) * r01, vz = (v - z3) * r12;
-                least1 = std::fmin(least1, allowed / std::fmax(t.current, .5 * std::fabs(uv)));
-                least2 = std::fmin(least2, allowed / std::fmax(t.current, .08333333333 * std::fabs((uv - vz) * r012)));
+            typedef double Eight __attribute__((vector_size(64), aligned(8)));
+            const auto load = [](const double* v) { return *(const Eight*)v; };
+            const auto size = [](Eight v) { return v < 0 ? -v : v; };
+            const auto most = [](Eight u, Eight v) { return u > v ? u : v; };
+            const Eight all = {1, 1, 1, 1, 1, 1, 1, 1};
+            Eight least1 = 1e300 * all, least2 = least1;
+            size_t j = a;
+            for (; j + 8 <= z; j += 8) {
+                const Eight q = load(q0 + j), v1 = load(qa + j), v2 = load(qb + j), v3 = load(qc + j), old = load(ia + j), i = alpha * q + q1 * v1 + i1 * old;
+                *(Eight*)(i0 + j) = i;
+                const Eight allowed = t.truncation * most(t.current + t.rel * most(size(i), size(old)), t.rel * r0 * most(most(size(q), size(v1)), t.charge * all));
+                const Eight u = (q - v1) * r0, v = (v1 - v2) * r1, w3 = (v2 - v3) * r2, uv = (u - v) * r01, vw = (v - w3) * r12;
+                const Eight one_ = allowed / most(t.current * all, .5 * size(uv)), two_ = allowed / most(t.current * all, .08333333333 * size((uv - vw) * r012));
+                least1 = one_ < least1 ? one_ : least1;
+                least2 = two_ < least2 ? two_ : least2;
             }
-            one = least1; two = least2;
+            for (int e = 0; e < 8; e++) { one = std::min(one, least1[e]); two = std::min(two, least2[e]); }
+            for (; j < z; j++) {
+                i0[j] = alpha * q0[j] + q1 * qa[j] + i1 * ia[j];
+                const double allowed = t.truncation * std::max(t.current + t.rel * std::max(std::fabs(i0[j]), std::fabs(ia[j])), t.rel * r0 * std::max(std::max(std::fabs(q0[j]), std::fabs(qa[j])), t.charge));
+                const double u = (q0[j] - qa[j]) * r0, v = (qa[j] - qb[j]) * r1, w3 = (qb[j] - qc[j]) * r2, uv = (u - v) * r01, vw = (v - w3) * r12;
+                one = std::min(one, allowed / std::max(t.current, .5 * std::fabs(uv)));
+                two = std::min(two, allowed / std::max(t.current, .08333333333 * std::fabs((uv - vw) * r012)));
+            }
         };
         part(3 * (size_t)from, 3 * (size_t)to);
         part(first + cap_from, first + cap_to);
@@ -537,6 +583,7 @@ struct Timed {
         for (int k = 0; k < lanes; k++) {
             double moved = 0;
             for (Worker& w : workers) { moved = std::max(moved, w.moved[k]); w.moved[k] = 0; }
+            steps[slot(k)].before_moved = steps[slot(k)].moved;
             steps[slot(k)].moved = moved;
             steps[slot(k)].sweeps++;
         }
