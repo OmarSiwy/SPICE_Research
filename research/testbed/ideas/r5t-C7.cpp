@@ -22,7 +22,6 @@
 IDEA(curvature, "r5t-C7") {
     auto old = std::make_shared<std::vector<DeviceState>>();     // the models of the step before
     const double skip = run.option("skip", .1);
-    const bool polish = run.option("polish", 1);                 // as in ci-rate
     const bool every = run.option("every", 1), with_sign = run.option("signed", 1);
     if (run.hooks.window(run) > 1) refuse("r5t-C7 is written for one lane");
     run.hooks.evaluate.wrap([=](auto inner) {
@@ -31,7 +30,6 @@ IDEA(curvature, "r5t-C7") {
     run.hooks.accept.wrap([=](auto inner) {
         return [=](Run& run, Lane& lane) {
             const Answer answer = inner(run, lane);
-            if (answer == Answer::accept && polish) { take_update(run, lane); return answer; }
             if (answer == Answer::accept || (lane.iterations > 1 && !every) || lane.limited || lane.before.first) return answer;
             const Circuit& c = run.circuit;
             const Tolerances& t = run.tolerance;
