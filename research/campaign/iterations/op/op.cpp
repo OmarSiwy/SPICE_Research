@@ -8,7 +8,7 @@
 //   limiter=none|pnjlim|loadline   for the diodes: ngspice's pnjlim, or r1-A7's exact crossing with the load line
 //   least=100               dec-C2: the least iterations a rung may take (ngspice: 100)
 //   ladder=diagonal|device|transient   the rung after plain Newton: ngspice's diagonal gmin, the models' own, or a
-//                           pseudo-transient (a capacitor at every node, implicit steps that grow while they converge)
+//                           pseudo-transient (a capacitor at every node, implicit steps that grow while they converge); from=last: in a sweep, from the last point
 //   elim=1                  ES-elim: before every iteration each device's internal nodes are solved, its terminals held
 //   mismatch=0.05           r3-X11: twenty samples of the circuit, started two ways from the nominal solution
 //   sweep=60                cA01-arc: the source `in` up and down over so many points, each started from the last
@@ -212,6 +212,7 @@ struct Simulation {
     std::vector<int> diagonal;
     Vec right, x;
     double diagonal_gmin = 0, factor = 1;
+    Vec last_point;                                             // from=last: a sweep's pseudo-transient starts at its last point
     Vec anchor;                                                 // pseudo-transient: where the node capacitors stood
     const bool eliminate = number("elim", 0);
     std::vector<std::vector<int>> inside;                       // by device: its own internal unknowns
@@ -461,8 +462,8 @@ struct Simulation {
         ladder = true;
         const std::string rung = word("ladder", "diagonal");
         if (rung == "transient") {
-            std::fill(x.begin(), x.end(), 0);
-            for (auto& j : junctions) j.last = 0;
+            if (word("from", "zero") == "last" && !last_point.empty()) x = last_point;
+            else { std::fill(x.begin(), x.end(), 0); for (auto& j : junctions) j.last = 0; }
             anchor = x;
             diagonal_gmin = 1;                                  // C / h: a second Newton step is a longer time step
             double grow = 10;
@@ -597,7 +598,7 @@ int main(int argc, char** argv) {
             s.c.held[in] = v;
             const long before = s.iterations;
             const Vec from = s.x;
-            if (!s.newton(100, false)) { ladders++; s.solve(); }
+            if (!s.newton(100, false)) { ladders++; s.last_point = from; s.solve(); }
             total += s.iterations - before;
             most = std::max(most, s.iterations - before);
             if (std::fabs(s.x[out] - last) > .5) trips[way] = v;
@@ -610,7 +611,7 @@ int main(int argc, char** argv) {
     const int outer = s.c.node_names.size();
     s.prepare();
     const std::string how = s.solve();
-    printf("{\"circuit\": \"%s\", \"how\": \"%s\", \"iterations\": %ld, \"limited\": %ld, \"over_10V\": %ld, \"over_1kV\": %ld, \"largest\": %.3g, \"unknowns\": %d", argv[1], how.c_str(), s.iterations, s.limited, s.over_10, s.over_1000, s.largest_move, s.n - 1);
+    printf("{\"circuit\": \"%s\", \"how\": \"%s\", \"iterations\": %ld, \"limited\": %ld, \"over_10V\": %ld, \"over_1kV\": %ld, \"largest\": %.3g, \"unknowns\": %d, \"inner\": %.2f", argv[1], how.c_str(), s.iterations, s.limited, s.over_10, s.over_1000, s.largest_move, s.n - 1, double(s.local_iterations) / std::max<size_t>(1, s.c.devices.size()));
     if (number("again", 0)) {                                   // does plain Newton stay where this ended?
         const Vec end = s.x;
         s.rule = "none"; s.limiter = "none";

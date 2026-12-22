@@ -21,3 +21,7 @@ Added at 14:36 (the commit's time), before any of these options was run (that no
 | ES-elim | `elim=1`: each device's internal nodes solved with its terminals held, before every iteration | under 20% fewer iterations on set P or set B |
 | r3-X11 | `mismatch=0.05`: 20 samples with every width off by up to 5%, from the nominal solution, against the start moved by one solve on the nominal factor | under 1.3x fewer iterations, that solve counted as one |
 | cA01-arc | `sweep=60`: a Schmitt trigger's input up and down, each point from the last | the plain sweep passes both folds, within one point of where a sweep of ten times the points has them, in at most 100 iterations a point |
+
+Two repairs, before their first run: the pseudo-transient may start a sweep's point from the last one (`from=last`), killed for
+folds if a point past a fold still costs over half of the ladder's iterations or lands on another branch; ES-elim beside the clamp
+counts the inner evaluations a device too (`inner`), killed if outer iterations plus inner evaluations are not fewer than without it.
