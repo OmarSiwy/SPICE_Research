@@ -132,7 +132,7 @@ def one_ring(stages, load=0.0):
     if load:
         for k in range(stages):
             d.c(f"s{k}", "0", load)
-    return compare.with_analysis(d, ("tran", 5e-12, 1.5e-9 if not load else 4e-9))
+    return compare.with_analysis(d, ("tran", 10e-12, stages * (0.8e-9 if not load else 1.6e-9)))
 
 
 EDGED = ("logic_1k", "sram_1k", "sampler_1k", "logic_10k", "sram_10k")
