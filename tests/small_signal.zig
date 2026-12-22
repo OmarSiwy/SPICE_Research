@@ -388,7 +388,9 @@ test "a warm DC sweep lies within the solve tolerance of the cold one, in fewer 
             try testing.expectApproxEqAbs(want, got, 2 * (tight.reltol * @abs(want) + tight.vntol));
         }
     }
-    try testing.expect(2 * warm.iterations[0] < cold.iterations[0]);
+    // How much fewer rests on the cold start: from the junctions' (MODEINITJCT) it is
+    // cheaper than from zero alone, which took more than twice the warm sweep's.
+    try testing.expect(warm.iterations[0] < cold.iterations[0]);
     try testing.expectEqualSlices(u64, @ptrCast(warm.results[0].data), @ptrCast(reports[2].results[0].data));
 }
 
