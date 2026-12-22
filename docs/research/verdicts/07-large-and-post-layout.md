@@ -169,7 +169,7 @@ Reasoning behind [the topic file](../07-large-and-post-layout.md). Conventions a
 
 **2026-12-22, campaign.** The pre-pass was counted at last between "keep all" and "lump all". On `mgmt_protect`, at the stop of the report: dropping pairs of entries under 2% of their rows' diagonals keeps the factor as large (18.1 of 18.8 million stored) for 1.2 times the sweeps; under 10% a third of it is left for 3.5 times; under 30% 4%, for 7.2 times and 6% more Newton iterations. Priced with the measured parts of a sweep (8.5 ms for the full factor, by entries for the others, 0.54 ms a product, orthogonalisation by its length) that is 33, 44 and 50 s against 32.2, so its line (0.67 of Y5c) is missed by all; the three were priced, not timed. Leaving small entries out of **L**, not out of the matrix, is what works: mx-incomplete. [report](../../../research/campaign/matrix/REPORT.md).
 
-### TICER RC reduction before simulation: OPEN
+### TICER RC reduction before simulation: DISCARDED (for mx-incomplete; its count on a large layout is still out)
 
 **Settled 2026-12-22 (check): `never tested`.** Lanes disagreed (solve: hook). Built in ESpice, nothing in the core.
 
@@ -179,6 +179,8 @@ Reasoning behind [the topic file](../07-large-and-post-layout.md). Conventions a
 - **Lesson.** A technique can fall between two lists. This is the largest such gap found in these sources.
 - **What would improve or reopen it.** Next: reduce `housekeeping`'s signal nets at a 1 ps step and count nested dissection's pairs before and after, coupling capacitors as ports; then `tran_post_200` against its unreduced waveforms. Kill if pairs fall under 2x: eliminating interior nodes is what the factor does anyway, so the gain must come from the capacitance fill *not* kept.
 - **Evidence.** [brief §2.2](../sources/lead/circuit-core-build-prompt.md#22-espice-httpsgithubcomscourenespice), [round 1 D](../sources/lead/RESEARCH-challengers.md#d-considered-and-rejected), [r3 sources §1.1](../sources/r3/sources/REPORT.md#11-section-22-espice), [r4 bigdesigns §2](../sources/r4/bigdesigns/REPORT.md#2-larger-designs-how-the-numbers-move-with-size-m), [r5 timeloop C10](../sources/r5/timeloop/REPORT.md). Code: `examples/rc_reduction.py`.
+
+**2026-12-22, campaign.** Run on two real layouts with real BSIM4, its line committed first (1.5 times fewer unknowns and 1.5 times less linear work inside the accuracy limit). Every wire node without a transistor that is fast enough goes, conductance passed on exactly, capacitance to first order. The nodes left move by 1.4 and 5.7 uV at a limit of 0.001 ps, 104 and 72 uV at 0.01 ps, 262 and 213 uV at 0.03 ps, where they leave the limit (177 uV on `digital_pll`: 1% of the total error). Capacitors multiply (6,154 to 9,604 at 0.01 ps), so the linear work with a thinned held factor goes from 5% less to 14% more. The gain the ledger hoped for was the fill of an exact factor, and the thinned L leaves that out without touching the circuit. [report](../../../research/campaign/matrix/REPORT.md).
 
 ### lin-port-reduction Port reduction and Schur condensation of the linear part: DISCARDED
 
@@ -302,3 +304,13 @@ Reasoning behind [the topic file](../07-large-and-post-layout.md). Conventions a
 - **What it assumed.** That a product's entry costs what a sweep's does. Nothing of it has been timed.
 - **What would improve or reopen it.** The time on 8 to 32 cores. The unseen circuits have not met it.
 - **Evidence.** [report](../../../research/campaign/matrix/REPORT.md), `research/testbed/ideas/mx-inverse.cpp`.
+
+### mx-window A window of steps on thinned held inverses: DISCARDED (its line missed on digital_pll; open for others)
+
+- **What it is.** r5w-W's coupled system solved for all steps at once by GMRES, the coupling in time exact in the product and left out of the preconditioner (or walked there, step after step).
+- **Reasoning.** One step at a time `digital_pll` prices at 85 ms of linear part on 16 cores, twice what 50 times ngspice on 16 threads allows.
+- **Counted**, with ce-publish and a stop at 1e-3 of the first residual, the price fixed before the run. `digital_pll`: width 8, 102 rounds (79 with exact solves), 1,384 applications, 45 ms; walked, 102 ms; width 16, 80 ms. `caravel_clocking`: width 8, 70 rounds (64), 795 applications, 28 ms. The line was 40 ms on `digital_pll` with rounds within 5%: missed on both counts.
+- **Accuracy.** Within 1 uV of exact solves one step at a time on both layouts; 0.8 mV on the latch at width 16, where ngspice itself is 0.5 mV off. No class was taken.
+- **Lesson.** The loose stop pays in rounds: a cheaper application was bought with 29% more of them.
+- **What would improve or reopen it.** The `card` batch couples blocks in time and needs 44 rounds and 956 applications at width 32. On 16 cores its blocks have not been priced.
+- **Evidence.** [report](../../../research/campaign/matrix/REPORT.md), `research/testbed/ideas/mx-window.cpp`, `research/campaign/matrix/logs/mx-window.jsonl`.

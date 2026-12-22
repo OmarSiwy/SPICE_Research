@@ -30,7 +30,9 @@ One factor, one Intel core, ms: KLU 8,247 on `mgmt_protect`, the core's tiles 93
 | es-stale | 10 iterations a factor | 7.7 | discarded, but the way out at long steps |
 | lin-drop | 0.67 of Y5c's time | 1.0 to 1.6 (priced) | discarded |
 | mx-squeeze (new), Y1b, L1, D-K17 | | beaten by the two above | discarded |
-| TICER | 1.5x fewer unknowns and work | 1.37x and 1.53x fewer nodes; work 5% less at best | see section 5 |
+| TICER | 1.5x fewer unknowns and work | 1.37x and 1.53x fewer nodes; work 5% less at best | discarded |
+| mx-window (new), 8 or 16 steps at once | 40 ms on `digital_pll`, rounds within 5% | 45 ms priced, 29% more rounds; 28 ms on `caravel_clocking` | discarded |
+| lin-relaxed-exact, merged supernodes | 1.05x | 1.3 to 3.6x a dense-front factor; core's tiles not timed | taken |
 | R1-Dwood, r5t-R5, ES-silca | counts | nothing left to save: factors are 6 to 9% of the linear part | discarded |
 | D-K1, D-K14, lin-many-orderings | 3% | under 0.4% of an iteration; ours within 5% of METIS; at most 1% of the linear part | discarded |
 | `sv-*` | | order: by-value, run-share, the fill cap, ac-planes, dense-panels, pivot-panels | decided |
@@ -47,7 +49,9 @@ Whole transients, linear part alone, one EPYC 9654 core, **one host, one contain
 | `mgmt_protect` | 32.2 s | 10.1 s | about 55 s (scaled from 1 ps) |
 
 - Iterations with the thinned L: 15,986 against 15,985 with exact solves on 21 cases, 7,683 against 7,683 on twelve circuits no setting had seen (line committed first).
-- **`mgmt_protect` leaves room for 50x. `logic_10k` needs several cores**: its loops price at 23 to 46 ms on 8 to 16. **The small layouts do not reach it one step at a time**: 85 ms on 16 cores is the best price found.
+**On one machine, interleaved, three rounds** (our Intel, one core; `logs/same_host.txt`): ngspice's factor and solve over our linear part is **22 to 32x on `logic_10k`**, 3.4 to 4.6x on `digital_pll`, 3.4 to 3.8x on `caravel_clocking`. Linear parts only, not whole runs.
+
+- **`mgmt_protect` leaves room for 50x. `logic_10k` needs several cores**: its loops price at 23 to 46 ms on 8 to 16. **The small layouts do not reach it one step at a time**: 85 ms on 16 cores is the best price found for `digital_pll`, and 45 ms in a window of 8, where 39 to 65 are allowed.
 
 ## 4. What surprised us
 
@@ -58,19 +62,26 @@ Whole transients, linear part alone, one EPYC 9654 core, **one host, one contain
 
 ## 5. New ideas, with bounds
 
-WINDOW
+| Idea | Bound |
+|---|---|
+| Lanes of like-shaped rows (D-SO5) in the thinned sweep | the sweep is half to two thirds of an application; 2x there is 1.4x |
+| The last solve of a step only until Newton's test is decided | one solve in 2.8 on `logic_10k`; at most a third of the sweeps |
+| Fallback chosen before the first sweep, by how far the matrix is from the held one | rank correlation 0.8 with the sweeps; saves the 40 to 100 lost ones at steps of 1 ns |
+| Blocks in time on 16 cores, as the `card` batch has them | 1,000 rounds and applications on `digital_pll` against 1,486 here |
 
 ## 6. What we distrust
 
-- The two EPYC models differ (9654 for ours, 9655P for ngspice): no ratio here comes from one machine. A turn that interleaves both is written (`same_host.sh`) and waits.
+- The two EPYC models differ (9654 for ours, 9655P for ngspice): no ratio here comes from one machine. The interleaved turn on our own machine scatters by up to 1.7x between rounds.
 - mx-inverse and every figure for 16 cores but the split sweep's own are prices. The split at a cut of 1e-2 was unbalanced and is not quoted.
 - The layouts have real wires and cells, but another process's transistors, invented input pulses, and a start from a settling run.
 - Steps over about 100 ps on layouts: 20 sweeps an iteration, and at 1 ns 144 fallbacks. Two exact solvers take different grids there, so accuracy was not judged.
+- mx-inverse in `split.cpp` was compiled, and its check against the sweep never ran: check it before timing it.
+- The stop was chosen after six candidates had been seen; the twelve unseen circuits are its only clean test.
 - `lin-recycle` made things worse (13 to 25 sweeps with Y5c). A sound projection should not do that: we suspect our program, and leave the idea open.
 
 ## 7. Not settled
 
-LEFT
+25 of the 91 have a verdict on both paths; 66 have none from this batch. First among them: `ES-N2` (the first test was void, the compiler had fused both programs; `fused.sh` is ready), `lin-recycle` (above), `r5s-S7`, `r5t-C9`, `cF08` (condensing wires: TICER's counts say 1.4 to 1.5 times fewer unknowns on layouts, ladders not run), `B2`, `r1-A4`, `D-RM8` (corners and mismatch at DC, not run), `D-SO5`, `r5-hybrid`. The rest: `cA04-pz`, `cA08-mf`, `cA11-ITA`, `cA12-mor`, `cA12-mor2`, `cF01`, `cF09-SIM`, `core-K16`, `core-K6`, `core-SO4`, `D-K19`, `D-K23c`, `D-K2t`, `D-P3s`, `D-SS8`, `D-ST7b`, `dec-ST7`, `ES-bbd`, `ES-C8`, `ES-M1`, `ES-M2`, `ES-M3`, `ES-M4`, `ES-N9`, `ES-warps`, `F4`, `G2`, `L2`, `lin-alignment`, `lin-apply-lanes`, `lin-autotune`, `lin-batch-gmres`, `lin-codegen`, `lin-cudss`, `lin-dense8`, `lin-hb-tables`, `lin-hylu`, `lin-learned-order`, `lin-lim`, `lin-noise-output`, `lin-packed-divide`, `lin-pointer-reload`, `lin-shooting-lanes`, `lin-sketch`, `lin-strumpack`, `lin-tri-block`, `lin-w64`, `R1-A6k`, `r3-S7`, `r4-D3`, `r5-run-R6`, `r5-S12`, `r5-S3`, `r5s-S3`, `RQ-36`, `X3`.
 
 # Rules and lines, as committed before the runs
 

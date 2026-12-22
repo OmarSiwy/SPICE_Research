@@ -2,6 +2,31 @@
 
 Topic: [08-gpu](../08-gpu.md). The host these ideas must beat has moved: thin factors in 6 us and mesh factors in 1.3 to 1.4 ms on one core (PLAN step 4, prototypes), and a barrier of 0.9 us. No card kernel here has run against that host. "Argued here" marks arithmetic on the cited rows.
 
+### cg-couple The window solved at once: Krylov over all steps, small blocks as preconditioner: TAKEN (planned for cards; loop written, never run on one)
+
+**Campaign, 2026-12-22 (batch `card`): new.** The exact Newton system of a window of steps is solved by GMRES over all steps together. The preconditioner is the matrix inside small blocks (nodes joined by channels and resistors, cut at the supply, whose meshes are blocks of their own), each coupled in time and nothing between them. So one application has no levels in space, and its chain of steps is short work for one thread of a card.
+
+| Case, width 32, stop 1e-3 | Rounds + applications | The same at width 1 |
+|---|---|---|
+| `logic_10k` | 23 + 175 = 198 | 2,549 |
+| `tran_chain_10k` | 27 + 225 = 252 | 4,630 |
+| `sram_10k` | 30 + 174 = 204 | 1,839 |
+| `tran_post_2k` | 22 + 104 = 126 | 2,349 |
+| `digital_pll` | 44 + 956 = 1,000 | 7,080 |
+| `caravel_clocking` | 29 + 381 = 410 | not run |
+
+- **Accuracy: no worse** by `run.py` at full scope on `gain`, `attack`, `quiet`, `busy`, `truncation`, `linear`, `edges`, `shuffled` and `large`: at most 0.07 of the limit, with `strict=1` and [ce-publish](../ideas.tsv). The layouts and the 10,000-transistor logic and chain were not run through it; their added error by the batch's own table is far under 1% of ngspice's total.
+- **The stop is a share of the start, 1e-3, and nothing else.** With "or under 0.1 of tolerance" added, `opamp_open` is 4,117 times over the limit at width 1 and 147 at width 32.
+- **Priced, not run:** `logic_10k`'s loop 23 to 27 ms on an H100, 34 to 41 on an A100 ([bytes](../../../research/campaign/card/bytes.txt)): every load and store of the written loop counted, its own 25 rounds and 192 applications, launches and evaluation measured ([run 1](../../../research/campaign/card/kernel/run1.txt)). The first price, 17.5 and 25.9, counted bytes roughly and 9 kernels a round where the loop has 27. Scattered reads and the kernels themselves are not measured; the processor's block method came out six times slower than its price.
+- **The loop is checked on the processor**, against the testbed: `logic_100`, `logic_1k` and `logic_10k` at widths 1 and 32 take the same steps and rejections; voltages within 7.8e-7 V on `logic_10k` at width 32, 6.3e-5 V at worst (`logic_100`, width 1) ([log](../../../research/campaign/card/kernel/loop_host.txt)). Driver start, 260 and 152 ms, is outside the price.
+- **Variants.** `net` (one matrix for all steps of one length, no device's state in it) needs 295 on `logic_10k`, 1,307 on `digital_pll`, the same on chains: the fallback where a block grows large. Signal order inside an application: 110 + 2 x 726 waits against 943 on `logic_1k`; worth it only if a level costs under a tenth of an application. One matrix a supply mesh for the whole run: 1.15 to 1.38 times the waits in the three pairs counted (`block` on `digital_pll` was not), failed by count, open by price.
+- **Time must stay in the preconditioner, where blocks have more than two unknowns.** Left to the Krylov product (`chain=2`), waits rise 5.6 times on `sram_10k`, 6.5 on `tran_post_2k`, 3.1 on `caravel_clocking`, 2.1 on `digital_pll`; the line was 2.5. Kept only in blocks of up to 8: 2.4 and 1.7 on the layouts, no help on the other two ([counts](../../../research/campaign/card/chain.txt)).
+- **On `digital_pll` blocks are not the best matrix:** the whole device-free one (`pencil`) needs 445 waits against 1,000; on `caravel_clocking` 472 against 410. Its levels, or its chain through time, are then the price: [r1-A8](04b-parallel-in-time.md).
+- **Kill lines.** Passed: under 2,000 on `logic_1k` (943); under 25 applications a round on two layouts (21.7, 13.1). `block` FAILED two: 720 against 711 at stop 1e-1 on `logic_1k`, and 252 against 255 where 0.8 was asked on `tran_chain_10k`.
+- **Lesson.** The coupling in time was called the floor of a card's window. It is not: levels in space are, and small blocks have none.
+- **Reopen or kill.** Run 2: over 100 us an application on an H100. Run 3: the loop over 80 ms, or not the testbed's steps.
+- **Evidence.** [tables](../../../research/campaign/card/couple-2.txt), [layouts](../../../research/campaign/card/layouts.txt), `research/testbed/ideas/cg-couple.cpp`.
+
 ### CORE-LEVEL A card refactor scheduled by level or by column: OPEN
 
 **What it is.** A card refactor in which many threads work inside one lane: one launch per dependency level, a thread per (row, lane), each row subtracting its sources in the host's order.

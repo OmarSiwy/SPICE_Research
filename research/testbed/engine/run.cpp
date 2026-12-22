@@ -27,7 +27,8 @@ bool Run::device_point(Lane& lane, size_t i, std::array<double, 4>& point) {
     for (int k = 0; k < 4; k++) x[k] = lane.x[device.node[k]];
     // The threshold matters to DEVfetlim only when the controlling gate voltage moves by more than half a volt.
     for (int reference : {0, 2}) gate_move = std::max(gate_move, std::fabs((x[1] - x[reference]) - (previous[1] - previous[reference])));
-    const double threshold = gate_move > .5 ? threshold_at(circuit.cards[device.card], previous) : 0;
+    static const double origin[4] = {0, 0, 0, 0};       // zero_bias=1: DEVfetlim's threshold as the loop on a card has it (campaign/card)
+    const double threshold = gate_move > .5 ? threshold_at(circuit.cards[device.card], option("zero_bias", 0) ? origin : previous) : 0;
     const Limited limited = limit_point(device.sign, threshold, x, previous, point.data());
     if (limited.junction) lane.limited = true;
     if (limited.moved) count.limited++;

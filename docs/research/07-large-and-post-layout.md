@@ -80,7 +80,7 @@ Ordered by expected gain over cost of the test.
 
 | Question | Why it may pay | Test and kill line |
 |---|---|---|
-| **TICER** before simulation [TICER](verdicts/07-large-and-post-layout.md#ticer-rc-reduction-before-simulation-open) | wire nodes hold 59 to 82% of the pairs; shrinks every region at once; closed only on a circuit with nothing to save | reduce `housekeeping`'s nets at 1 ps, count pairs; kill under 2x |
+| **TICER** before simulation [TICER](verdicts/07-large-and-post-layout.md#ticer-rc-reduction-before-simulation-discarded-for-mx-incomplete-its-count-on-a-large-layout-is-still-out) | wire nodes hold 59 to 82% of the pairs; shrinks every region at once; closed only on a circuit with nothing to save | reduce `housekeeping`'s nets at 1 ps, count pairs; kill under 2x |
 | **Y5c**, one device-free factor for all states [Y5c](verdicts/07-large-and-post-layout.md#y5c-device-free-symmetric-factor-as-preconditioner-taken-where-a-factor-is-dear-counted-timed-on-one-core) | the only factor every lane, iteration and equal step can share; 9 to 16 iterations at 1 ps | iterations at 0.5 to 5 ps on four designs, then 16 states on one factor; kill if g over 30 at 2 ps |
 | **Plain stale factor** [es-stale](verdicts/03-operating-point-and-newton.md#es-stale-stale-factor-under-gmres-discarded-for-y5c-it-stays-the-way-out-at-long-steps) | its reopen bar (10 solves a factor) is beaten 9 to 55 times over; never run on real structure | g after 1, 5, 20% of devices change; kill over 40 |
 | **Threads on wide fronts** [ES-N1](verdicts/06a-linear-solver-factor.md#es-n1-dense-tail-factored-right-looking-on-every-core-open-re-judge) | 8.5 to 14x on a 1500/500 front, real cores | tree plus tiled trunk on `housekeeping`; kill under 8x at 16 |

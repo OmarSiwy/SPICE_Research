@@ -1,11 +1,28 @@
-//! The thread pool: a chunk count and a function in, that function run once
-//! per chunk across a fixed set of workers out. Chunks are assigned to
-//! workers as contiguous blocks by a pure function of the chunk count and
-//! the worker count, and the caller folds per-chunk results in chunk order,
-//! so a run gives the same bytes for 1 and N workers and a chunk's memory is
-//! touched by one worker.
+//! The team: a chunk count and a function in, that function run once per
+//! chunk across a fixed set of workers out. The workers stay awake between
+//! runs that follow each other closely (`flag.Patience`), so a run costs
+//! about a barrier, and a run whose chunks are a whole analysis's lanes is
+//! the one parallel region of that analysis: a chunk may be a range of
+//! devices or a whole lane, whose owner meets the others through flags
+//! (`flag.Flag`). Chunks are assigned to workers as contiguous blocks by a
+//! pure function of the chunk count and the worker count, and the caller
+//! folds per-chunk results in chunk order, so a run gives the same bytes for
+//! 1 and N workers and a chunk's memory is touched by one worker.
+//!
+//! A run is one barrier in two halves. The caller, worker 0, writes the task
+//! and releases it with one word a group of eight workers (a cache shared
+//! on the parts we know); each worker with a block runs it and raises its
+//! own flag; the first of each group gathers its group, and worker 0 the
+//! groups. A worker without a block is neither waited for nor woken, and a
+//! block whose worker has not come by the time the caller is done with its
+//! own (the host runs something else on that core) the caller runs in its
+//! place: it waits only for workers that entered.
 //! Cites: build brief 4.3 ("A staging cell is written and reduced by one
-//! worker") and 4.10 ("Thread nondeterminism"). Gompute has no thread pool.
+//! worker") and 4.10 ("Thread nondeterminism"); round 5 `runtime` (R1, R9
+//! and the two-level barrier, 0.90 us at 16 workers on real cores); ESpice
+//! `src/core/par_eval.zig` and `par_lanes.zig` (only helpers that entered are
+//! awaited, an epoch keeps stale runs out; docs/PROVENANCE.md). Gompute has
+//! no thread pool.
 //!
 //! Contents:
 //! - `pub const Block = struct`: a contiguous range of chunks.
@@ -14,19 +31,23 @@
 //!     - `pub fn init(gpa: Allocator, io: std.Io, worker_count: u32) InitError!Pool`
 //!     - `pub fn deinit(pool: *Pool, gpa: Allocator) void`
 //!     - `pub fn workerCount(pool: Pool) u32`
+//!     - `pub fn awake(pool: Pool) bool`
 //!     - `pub fn run(pool: *Pool, chunk_count: u32, context: anytype, comptime function: anytype) void`
 //! - `pub fn blockOf(worker: u32, active: u32, chunk_count: u32) Block`: the chunks one worker runs.
 
 const std = @import("std");
 const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
+const flags = @import("flag.zig");
+const Flag = flags.Flag;
 
 /// A contiguous range of chunks, `first` up to but not including `end`.
 pub const Block = struct { first: u32, end: u32 };
 
-/// A fixed set of workers. The thread that calls `run` is worker 0; the
-/// others are threads parked between runs. One run at a time: `run` is not
-/// reentrant and two threads must not call it on one pool at once.
+/// A fixed set of workers. The thread that calls `run` is worker 0. One run
+/// at a time: `run` is not reentrant and two threads must not call it on one
+/// pool at once, except on a pool of one worker, which holds nothing between
+/// calls and may serve any number of threads.
 pub const Pool = struct {
     io: std.Io,
     /// The helper threads, workers 1 and up.
@@ -36,15 +57,24 @@ pub const Pool = struct {
     /// Why `init` failed. Nothing is left running or allocated.
     pub const InitError = Allocator.Error || std.Thread.SpawnError;
 
-    /// Starts `worker_count - 1` helper threads and parks them.
+    /// Starts `worker_count - 1` helper threads. Between runs they poll for
+    /// a short while where the process may use a core for each worker, then
+    /// sleep; with more workers than cores they sleep at once.
     /// Caller owns the pool and must `deinit` it with `gpa`. `io` must
     /// outlive the pool.
-    /// Asserts that `worker_count >= 1`.
+    /// Asserts that `worker_count` is between 1 and `workers_max`.
     pub fn init(gpa: Allocator, io: std.Io, worker_count: u32) InitError!Pool {
         assert(worker_count >= 1);
+        assert(worker_count <= workers_max);
         const shared = try gpa.create(Shared);
         errdefer gpa.destroy(shared);
-        shared.* = .{};
+        shared.* = .{ .awake = worker_count == 1 or worker_count <= flags.coresAllowed(io) };
+        shared.groups = try gpa.alloc(Group, @divCeil(worker_count, group_size));
+        errdefer gpa.free(shared.groups);
+        @memset(shared.groups, .{});
+        shared.members = try gpa.alloc(Member, worker_count);
+        errdefer gpa.free(shared.members);
+        @memset(shared.members, .{});
 
         const threads = try gpa.alloc(std.Thread, worker_count - 1);
         errdefer gpa.free(threads);
@@ -62,9 +92,11 @@ pub const Pool = struct {
     /// Stops and joins every helper thread, in worker order, and frees the pool.
     /// Asserts that no run is in progress.
     pub fn deinit(pool: *Pool, gpa: Allocator) void {
-        assert(pool.shared.pending.load(.acquire) == 0);
+        assert(!pool.shared.running);
         stopHelpers(pool.io, pool.shared, pool.threads);
         gpa.free(pool.threads);
+        gpa.free(pool.shared.members);
+        gpa.free(pool.shared.groups);
         gpa.destroy(pool.shared);
         pool.* = undefined;
     }
@@ -74,20 +106,24 @@ pub const Pool = struct {
         return @intCast(pool.threads.len + 1);
     }
 
+    /// Whether a worker may poll while it waits for another (`Flag.wait`):
+    /// the process may use a core for each.
+    pub fn awake(pool: Pool) bool {
+        return pool.shared.awake;
+    }
+
     /// Calls `function(context, chunk, worker)` once for every chunk in
     /// `0 .. chunk_count` and returns when all calls have returned. Worker
     /// `w` runs the chunks of `blockOf(w, active, chunk_count)` in ascending
     /// order, where `active` is the smaller of the worker count and the
     /// chunk count. `context` is a single-item pointer; calls for different
     /// chunks run concurrently, so `function` may write only memory that
-    /// belongs to its chunk or to its worker. One indirect call per worker
-    /// per run; the helpers are woken only when more than one chunk exists.
+    /// belongs to its chunk or to its worker, or that a flag hands over. One
+    /// indirect call per worker per run; only workers with a chunk take part.
     /// Asserts that no other run is in progress.
     pub fn run(pool: *Pool, chunk_count: u32, context: anytype, comptime function: anytype) void {
         const Context = @TypeOf(context);
         comptime assert(@typeInfo(Context) == .pointer);
-        const shared = pool.shared;
-        assert(shared.pending.load(.acquire) == 0);
         if (chunk_count == 0) return;
 
         const task: Task = .{ .context = @ptrCast(context), .call = &struct {
@@ -99,28 +135,29 @@ pub const Pool = struct {
         const active = @min(pool.workerCount(), chunk_count);
         if (active == 1) return task.call(task.context, blockOf(0, 1, chunk_count), 0);
 
-        // ponytail: one futex wake and one sleep per run, no spin. Add a
-        // bounded spin before parking only when the bench's schedule region
-        // shows the wake latency.
-        const helper_count: u32 = @intCast(pool.threads.len);
+        const shared = pool.shared;
+        assert(!shared.running);
+        shared.running = true;
+        defer shared.running = false;
         shared.task = task;
         shared.chunk_count = chunk_count;
-        shared.active = active;
-        shared.pending.store(helper_count, .release);
-        _ = shared.generation.fetchAdd(1, .release);
-        pool.io.futexWake(u32, &shared.generation.raw, helper_count);
-
+        shared.release(pool.io, active);
         task.call(task.context, blockOf(0, active, chunk_count), 0);
-
-        // Every helper acknowledges every run, so none can carry a stale
-        // generation into the next one.
-        var left = shared.pending.load(.acquire);
-        while (left != 0) : (left = shared.pending.load(.acquire)) {
-            pool.io.futexWaitUncancelable(u32, &shared.pending.raw, left);
+        // Down, so a group's members are seen to before its gatherer.
+        var worker = active - 1;
+        while (worker > 0) : (worker -= 1) {
+            if (shared.members[worker].done.load() < shared.word.run) shared.take(pool.io, worker, shared.word);
         }
-        assert(shared.pending.load(.acquire) == 0);
+        shared.gather(pool.io, 0, active);
     }
 };
+
+/// The most workers a pool may have: what `Word.active` counts.
+const workers_max = std.math.maxInt(u16);
+
+/// Workers that share one release word and one gatherer: a core complex of
+/// the EPYC parts, and what the barrier was measured with.
+const group_size = 8;
 
 /// The function of one run, with its context erased: one indirect call per
 /// worker per run.
@@ -129,18 +166,80 @@ const Task = struct {
     call: *const fn (context: *const anyopaque, block: Block, worker: u32) void,
 };
 
-/// What the caller and the helpers share. `task`, `chunk_count`, `active`
-/// and `stop` are written by the caller before it bumps `generation` and read
-/// by a helper after it sees the bump.
+/// One release: which run it is and how many workers take part, in one
+/// atomic word, so a worker without a block reads nothing else of the run.
+const Word = packed struct(u64) { active: u16 = 0, run: u48 = 0 };
+
+/// The release word of a group, alone on its cache lines.
+const Group = struct { word: std.atomic.Value(u64) align(flags.line_pair) = .init(0) };
+
+/// One worker's own words. A helper sleeps on `asleep`, so a release wakes
+/// the helpers it needs and no other in their group.
+const Member = struct {
+    /// Raised by the worker when its block, and its group's, are done.
+    done: Flag = .{},
+    /// The last run whose block of this worker's a thread has taken: the
+    /// worker itself, or the caller in its place.
+    entered: std.atomic.Value(u64) align(flags.line_pair) = .init(0),
+    asleep: std.atomic.Value(u32) align(flags.line_pair) = .init(0),
+};
+
+/// What the caller and the helpers share. `task`, `chunk_count` and `stop`
+/// are written by the caller before it releases a run and read only by the
+/// helpers that take part in it, whom the caller waits for before it writes again.
 const Shared = struct {
-    /// Bumped once per run and once at shutdown; helpers sleep on it.
-    generation: std.atomic.Value(u32) = .init(0),
-    /// Helpers that have not yet acknowledged the current run; the caller sleeps on it.
-    pending: std.atomic.Value(u32) = .init(0),
+    awake: bool,
+    groups: []Group = &.{},
+    /// One per worker.
+    members: []Member = &.{},
+    /// The last word released; the caller's own.
+    word: Word = .{},
+    running: bool = false,
+    stop: bool = false,
     task: Task = undefined,
     chunk_count: u32 = 0,
-    active: u32 = 0,
-    stop: bool = false,
+
+    /// Starts a run of the workers `0 .. active`: a new word to each of
+    /// their groups, and a wake to each that sleeps.
+    fn release(shared: *Shared, io: std.Io, active: u32) void {
+        assert(active >= 2);
+        assert(active <= shared.members.len);
+        shared.word = .{ .active = @intCast(active), .run = shared.word.run + 1 };
+        for (shared.groups[0..@divCeil(active, group_size)]) |*group| group.word.store(@bitCast(shared.word), .seq_cst);
+        // Stores and loads are in one total order with the helper's
+        // (`helperMain`): it sees the word, or its sleep is seen here.
+        for (shared.members[1..active]) |*member| {
+            if (member.asleep.load(.seq_cst) == 0) continue;
+            member.asleep.store(0, .seq_cst);
+            io.futexWake(u32, &member.asleep.raw, 1);
+        }
+    }
+
+    /// Runs `worker`'s block of the run `word` and reports it, unless another
+    /// thread took it already. A thread that comes late, with a word from an
+    /// earlier run, takes nothing: every block of that run was taken.
+    fn take(shared: *Shared, io: std.Io, worker: u32, word: Word) void {
+        const entered = &shared.members[worker].entered;
+        const before = entered.load(.monotonic);
+        if (before >= word.run) return;
+        if (entered.cmpxchgStrong(before, word.run, .acquire, .monotonic) != null) return;
+        shared.task.call(shared.task.context, blockOf(worker, word.active, shared.chunk_count), worker);
+        shared.gather(io, worker, word.active);
+    }
+
+    /// Worker `worker`'s end of the run of the workers `0 .. active`: the
+    /// first of a group waits for its group, worker 0 then for the groups,
+    /// and every other raises its flag.
+    fn gather(shared: *Shared, io: std.Io, worker: u32, active: u32) void {
+        assert(worker < active);
+        const round: u64 = shared.word.run;
+        if (worker % group_size == 0) {
+            for (shared.members[worker + 1 .. @min(active, worker + group_size)]) |*member| member.done.wait(io, shared.awake, round);
+        }
+        if (worker != 0) return shared.members[worker].done.raise(io, round);
+        var leader: u32 = group_size;
+        while (leader < active) : (leader += group_size) shared.members[leader].done.wait(io, shared.awake, round);
+    }
 };
 
 /// The chunks worker `worker` runs when `chunk_count` chunks are split among
@@ -158,34 +257,44 @@ pub fn blockOf(worker: u32, active: u32, chunk_count: u32) Block {
 
 comptime {
     assert(@sizeOf(Block) == 8);
+    assert(@sizeOf(Group) == flags.line_pair);
+    assert(@sizeOf(Member) == 3 * flags.line_pair);
 }
 
 // ---- private ----
 
-/// The life of helper `worker`: sleep until the generation moves, run this
-/// worker's block if it has one, acknowledge, repeat until told to stop.
+/// The life of helper `worker`: wait for a run it takes part in, run its
+/// block, report it, repeat until told to stop.
 fn helperMain(io: std.Io, shared: *Shared, worker: u32) void {
     assert(worker >= 1);
-    var seen: u32 = 0;
+    const group = &shared.groups[worker / group_size];
+    const asleep = &shared.members[worker].asleep;
+    var seen: u64 = 0;
     while (true) {
-        var generation = shared.generation.load(.acquire);
-        while (generation == seen) : (generation = shared.generation.load(.acquire)) {
-            io.futexWaitUncancelable(u32, &shared.generation.raw, seen);
+        var patience: flags.Patience = .{};
+        var word: Word = undefined;
+        while (true) {
+            const now = group.word.load(.acquire);
+            word = @bitCast(now);
+            if (now != seen) {
+                seen = now;
+                if (worker < word.active) break;
+                continue;
+            }
+            if (patience.staysAwake(io, shared.awake)) continue;
+            asleep.store(1, .seq_cst);
+            if (group.word.load(.seq_cst) == seen) io.futexWaitUncancelable(u32, &asleep.raw, 1) else asleep.store(0, .seq_cst);
         }
-        seen = generation;
         if (shared.stop) return;
-        if (worker < shared.active) {
-            shared.task.call(shared.task.context, blockOf(worker, shared.active, shared.chunk_count), worker);
-        }
-        if (shared.pending.fetchSub(1, .release) == 1) io.futexWake(u32, &shared.pending.raw, 1);
+        shared.take(io, worker, word);
     }
 }
 
-/// Tells `threads` to stop and joins them in worker order.
+/// Tells `threads`, the first helpers, to stop and joins them in worker order.
 fn stopHelpers(io: std.Io, shared: *Shared, threads: []const std.Thread) void {
+    if (threads.len == 0) return;
     shared.stop = true;
-    _ = shared.generation.fetchAdd(1, .release);
-    io.futexWake(u32, &shared.generation.raw, std.math.maxInt(u32));
+    shared.release(io, @intCast(threads.len + 1));
     for (threads) |thread| thread.join();
 }
 
@@ -241,6 +350,73 @@ test "Pool.run runs every chunk once, on contiguous blocks of workers, run after
                 if (index > 0) try testing.expect(record.worker_of[index] >= record.worker_of[index - 1]);
             }
         }
+    }
+}
+
+test "a run wakes the helpers that have a chunk and no other" {
+    // Oracle: the sleep word of a helper, which only a release that needs it clears. The
+    // third worker sleeps through runs of two chunks and takes part in the first of three.
+    const gpa = testing.allocator;
+    var pool: Pool = try .init(gpa, testing.io, 3);
+    defer pool.deinit(gpa);
+    const asleep = &pool.shared.members[2].asleep;
+    while (asleep.load(.seq_cst) == 0) std.Thread.yield() catch {};
+    var visits: [3]u32 = @splat(0);
+    const visit = struct {
+        fn chunk(seen: *[3]u32, index: u32, _: u32) void {
+            seen[index] += 1;
+        }
+    }.chunk;
+    for (0..20) |_| {
+        pool.run(2, &visits, visit);
+        try testing.expectEqual(@as(u32, 1), asleep.load(.seq_cst));
+    }
+    pool.run(3, &visits, visit);
+    try testing.expectEqualSlices(u32, &.{ 21, 21, 1 }, &visits);
+}
+
+test "the caller runs the blocks of helpers that never came" {
+    // Oracle: a visit count per chunk, on a team of eleven whose ten helper threads do not
+    // exist: a caller that waited for them would never return.
+    const gpa = testing.allocator;
+    var shared: Shared = .{ .awake = false, .groups = undefined, .members = undefined };
+    shared.groups = try gpa.alloc(Group, 2);
+    defer gpa.free(shared.groups);
+    @memset(shared.groups, .{});
+    shared.members = try gpa.alloc(Member, 11);
+    defer gpa.free(shared.members);
+    @memset(shared.members, .{});
+    var absent: [10]std.Thread = undefined;
+    var pool: Pool = .{ .io = testing.io, .threads = &absent, .shared = &shared };
+    var visits: [30]u32 = @splat(0);
+    for (0..3) |_| pool.run(30, &visits, struct {
+        fn chunk(seen: *[30]u32, index: u32, _: u32) void {
+            seen[index] += 1;
+        }
+    }.chunk);
+    for (visits) |count| try testing.expectEqual(@as(u32, 3), count);
+}
+
+test "workers more than a group of eight meet in every run" {
+    // Oracle: a count per chunk, each written by one worker without an atomic and summed
+    // by the caller after each run: a run that returned early would miss an addition.
+    const gpa = testing.allocator;
+    var pool: Pool = try .init(gpa, testing.io, 19);
+    defer pool.deinit(gpa);
+    var counts: [19]u64 = @splat(0);
+    for (1..200) |round| {
+        const active: u32 = @intCast(1 + round * 7 % 19);
+        pool.run(active, &counts, struct {
+            fn chunk(each: *[19]u64, index: u32, _: u32) void {
+                each[index] += 1;
+            }
+        }.chunk);
+        var sum: u64 = 0;
+        for (&counts) |*count| {
+            sum += count.*;
+            count.* = 0;
+        }
+        try testing.expectEqual(@as(u64, active), sum);
     }
 }
 

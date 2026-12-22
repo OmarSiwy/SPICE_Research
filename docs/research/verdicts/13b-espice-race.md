@@ -66,6 +66,8 @@ The whole of ESpice was built with our toolchain and raced on 2026-12-22, case b
 
 **Why.** Today every helper acknowledges every run, so a helper that is not scheduled holds the caller. An epoch checked on entry keeps out stale runs. Their 4,096-pause spin is left behind (23.8 CPU-seconds for 3.2 s of wall).
 
+**2026-12-22, built** (`src/exec/pool.zig`, `flag.zig`; DECISIONS TM1 to TM3, branch `window`); the 0.9 us is not measured yet.
+
 **Kill or reopen.** Kill over 0.9 us at 16 workers on real cores.
 
 **Lesson.** Overhead on two busy CPUs says nothing about speed-up.
