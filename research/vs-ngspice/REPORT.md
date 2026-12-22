@@ -171,4 +171,4 @@ The thirteen cases above are quiet: a pulse walks down a chain and most transist
 | `ac_cs_1001` | 1; 5 | 0.895 | 0.385 | 0.414 | 2.33; 2.16 | - | 6e-12 relative apart |
 | `ac_amp_100` | 100; 104 | 17.7 | 5.61 | 5.31 | 3.16; 3.34 | - | 5e-06 relative apart |
 
-**The core leaves ngspice's grid on every busy case but `ring_100`**: up to 11% more points and 24% more iterations. It bounds the step on each row's summed charge, ngspice on each device's own (docs/DECISIONS.md SC1). The thirteen quiet cases cannot see it.
+**The core leaves ngspice's grid on every busy case but `ring_100`**: up to 19% more points and 24% more iterations (`logic_10k`). It bounds the step on each row's summed charge, ngspice on each device's own (docs/DECISIONS.md SC1). The thirteen quiet cases cannot see it.
