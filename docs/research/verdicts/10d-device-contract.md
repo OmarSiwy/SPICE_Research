@@ -60,6 +60,8 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 
 ### V11 Breakpoints, crossings, response delay (V11, V12, V13): OPEN
 
+**2026-12-22, campaign (interface).** The same three functions as [D-D7](12i-device-decisions.md#d-d7-hooks-declared-with-no-caller-crossing-region-q_unlatched-min_response_delay-breakpoint-open), with a measured caller now: crossing and least delay are worth having together, for refused steps and digital runs, not for iterations. [report](../../../research/campaign/steps/REPORT.md).
+
 - **What it is.** Three functions a lane: next known event, event functions, least delay from input to output. `breakpoint(t)`, `crossing(x)` at an interpolated uncommitted state, `min_response_delay`.
 - **Reasoning.** Checked, no caller: the transient takes crossings the caller names, and `accept` receives no time, so digital models have no delay of their own. VerA's rejections a crossing fell from 7.00 to 1.00 with two patches in ESpice.
 - **What it assumed.** Event-driven circuits, outside the 13 and the busy set.

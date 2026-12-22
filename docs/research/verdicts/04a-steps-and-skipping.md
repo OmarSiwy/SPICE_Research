@@ -167,7 +167,9 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). Parallel-in
 - **Improve or reopen.** [r4-Y4](02a-formulations.md#r4-y4-structural-index-check-at-build-time-open) would warn.
 - **Evidence.** measured, toy. [A03 5. Known failure](../sources/collection/analyses/03-transient.md#5-known-failure-trapezoidal-ringing); [F05 By-hand example](../sources/collection/formulations/05-loop-cutset-hybrid-and-index.md#by-hand-example-a-cv-loop). Code: `src/solver/integrate/coefficients.zig`.
 
-### r1-A14 One solve a step: linearly implicit methods: OPEN: re-judge
+### r1-A14 One solve a step: linearly implicit methods: TAKEN (as c-ros3p)
+
+**2026-12-22, campaign (no worse).** The question left open here is answered on real transistors. At first order one solve a step errs 2.2 times ngspice on logic; at third order with an error estimate it errs less than ngspice on every case. See [c-ros3p](04a-steps-and-skipping.md#c-ros3p-one-factor-three-solves-and-two-evaluations-a-step-taken-for-accuracy-at-equal-time). [report](../../../research/campaign/steps/REPORT.md).
 
 - **What it is.** Rosenbrock-type methods take a fixed number of solves a step and no Newton loop; the simplest is one Newton iteration a step, accepted. The step is held by an error estimate of the whole step, not by Newton's convergence. A W-method may even use an old Jacobian.
 - **Reasoning.** On four toy circuits one solve a step cost 0.24 to 0.37 of Newton with **equal error on three** and 2.2 times the error on logic; on that it was called unsound and entered the dead list. ESpice's exponential relative takes 1.06 to 8.1 times the trapezoid's steps with 130 to 870 times better accuracy, at no matched point.
@@ -179,12 +181,14 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). Parallel-in
 ### r5s-D7 Many small steps of one iteration each: DISCARDED
 
 - **What it is.** Game physics' sub-stepping: divide a step and take one Newton iteration in each part.
-- **Reasoning.** Closed on [r1-A14](04a-steps-and-skipping.md#r1-a14-one-solve-a-step-linearly-implicit-methods-open-re-judge)'s 2.2 times error, with "no new evidence".
+- **Reasoning.** Closed on [r1-A14](04a-steps-and-skipping.md#r1-a14-one-solve-a-step-linearly-implicit-methods-taken-as-c-ros3p)'s 2.2 times error, with "no new evidence".
 - **Assumed; does it still hold?** Rests on the same unequal comparison. As stated it lengthens the chain of steps, so the higher-order one-solve methods are the form worth testing.
-- **Improve or reopen.** With [r1-A14](04a-steps-and-skipping.md#r1-a14-one-solve-a-step-linearly-implicit-methods-open-re-judge).
+- **Improve or reopen.** With [r1-A14](04a-steps-and-skipping.md#r1-a14-one-solve-a-step-linearly-implicit-methods-taken-as-c-ros3p).
 - **Evidence.** argued. [r5 small 3. Candidates](../sources/r5/small/REPORT.md#3-candidates).
 
-### cA12-exp Exponential integrators: OPEN: re-judge
+### cA12-exp Exponential integrators: DISCARDED (its gain is the order's: c-ros3p)
+
+**2026-12-22, campaign (worse).** A third-order exponential Rosenbrock step on charges, with exact dense phi functions, so the best any Krylov method can do. One linearisation a step and no Newton: at one setting (loose=60) 2.0 to 3.4x fewer factors than ngspice on five small circuits with 0.13 to 0.74 of its error, and wrong by 8 to 92 times it on a smooth amplifier. **What it taught.** The gain is the order and the single linearisation, not the exponential: [c-ros3p](04a-steps-and-skipping.md#c-ros3p-one-factor-three-solves-and-two-evaluations-a-step-taken-for-accuracy-at-equal-time) keeps both for three solves. [report](../../../research/campaign/steps/REPORT.md).
 
 - **What it is.** Solve the linearised circuit exactly over a step by the action of a matrix exponential, so error comes only from the change of the Jacobian; no Newton loop.
 - **Reasoning.** On the two-state toy 5 to 17 times more accurate than the trapezoid at every step size. Obstacles: the exponential's action needs 10 to 30 solves a step, `C` is singular in MNA, and strong nonlinearity limits the step. Round 5: "nothing left to save here; the grid is ngspice's". ESpice's linear route was wrong on pulse edges by 50 to 89,000 times tolerance.
@@ -284,3 +288,36 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). Parallel-in
 - **Class: exact** (every bit).
 - **On a card** the levels from any changed pivot to the root stay, and levels are the time.
 - **Evidence.** measured, testbed. [report](../../../research/campaign/evaluations/REPORT.md), `logs/ce-times_runs.txt`.
+
+### c-ros3p One factor, three solves and two evaluations a step: TAKEN (for accuracy at equal time)
+
+- **What it is.** Each step linearises the circuit once, at its start, factors G + 1.27 C / h once and solves three systems with it; two evaluations, one of them values only. The method runs on charges and voltages together, so charge is conserved.
+- **What was measured.** One setting (`loose=25 safe=0.75 refuse=2.5 cap=1 cut=0.1 growth=2 gap=0.25 draw=1`), chosen on twelve cases, committed, then run on nineteen others: no worse than ngspice on all 31, read at its own points, along lines and along a cubic; the worst reading is 0.91 (`crossing`). Factors fall 1.65 to 2.7x, evaluation work 0.95 to 1.57x.
+- **Error at equal time.** Priced for one core with an exact factor, against ngspice's step rule with [ce-publish](#ce-publish-publish-the-point-after-the-last-update-taken): it costs 1.00 to 1.76x less than ngspice's own grid and errs 3.3 to 13x less at the worst node, 2.0 to 23x less in rms. For the same error the trapezoid needs 1.5 to 4.4x the time.
+- **What it does not do.** It cuts work, not the chain: rounds in a row fall 1.08 to 1.85x where [the window](04b-parallel-in-time.md#r5w-w-newton-over-a-window-of-time-steps-taken-building-with-ce-publish) cuts them 5 to 13x. It has no iterates to overlap, so the two exclude each other.
+- **Lesson.** Two earlier settings passed eight small cases and failed on `crossing`, `snap` and `pulse_train`: a method with long steps misses what happens between its points. The compulsory cases caught both.
+- **Evidence.** measured, testbed, 2026-12-22 (no worse). [report](../../../research/campaign/steps/REPORT.md).
+
+### c-row One factor, four solves and three evaluations a step: DISCARDED (for c-ros3p)
+
+- **What it is.** The L-stable form of the same idea, with one evaluation and one solve more a step.
+- **Why it is out.** At its one committed setting it is worse than ngspice on two cases, and on rings and chains its third evaluation makes it 1.5x worse than ngspice in rounds at equal error. [c-ros3p](#c-ros3p-one-factor-three-solves-and-two-evaluations-a-step-taken-for-accuracy-at-equal-time) has the order for two evaluations.
+- **Evidence.** measured, testbed, 2026-12-22 (worse). [report](../../../research/campaign/steps/REPORT.md).
+
+### c-corner Through a corner without a restart: DISCARDED
+
+- **What it is.** A node's charge current does not jump at a corner, so nothing forces first order there. The reopening of [NG-Restart](13-against-ngspice.md#ng-restart-keep-the-order-and-step-after-an-edge-discarded).
+- **Why it is out.** The gain is real on logic, but no estimate watches the first steps behind the corner: on wires it loses accuracy.
+- **Evidence.** measured, testbed, 2026-12-22 (worse). [report](../../../research/campaign/steps/REPORT.md).
+
+### c-through Through a corner, with an estimate that holds there: DISCARDED
+
+- **What it is.** The repair of [c-corner](#c-corner-through-a-corner-without-a-restart-discarded).
+- **Why it is out.** The class: worse on seven of eight. The restart that it removes is what keeps ngspice accurate behind an edge, because ngspice's truncation test hardly acts (`chgtol` is ten times a gate's charge).
+- **Evidence.** measured, testbed, 2026-12-22 (worse). [report](../../../research/campaign/steps/REPORT.md).
+
+### c-volts The step held by its error in volts: DISCARDED
+
+- **What it is.** A truncation test that acts, in place of ngspice's.
+- **Why it is out.** Under a second-order method an honest test asks for more steps, not fewer: what ngspice gets wrong it does not notice. The better test pays only with a better order.
+- **Evidence.** measured, testbed, 2026-12-22 (worse). [report](../../../research/campaign/steps/REPORT.md).

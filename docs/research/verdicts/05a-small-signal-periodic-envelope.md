@@ -126,7 +126,9 @@ Topic file: [05-other-analyses.md](../05-other-analyses.md). Ensembles and mixed
 - **Improve or reopen.** None.
 - **Evidence.** measured; built. [DECISIONS BA1](../../DECISIONS.md#round-5-step-0-a-clean-base). Code: `src/periodic/flow.zig`; example `shooting_opening_step.py`.
 
-### cA07-hb Harmonic balance, matrix-free, with the mean as preconditioner: TAKEN
+### cA07-hb Harmonic balance, matrix-free, with the mean as preconditioner: TAKEN (pinned)
+
+**2026-12-22, campaign (approximate).** Asked of transistors: how many harmonics. Its line, 1% of the swing at K = 8 on an amplifier, **fails** for pulse drive: 4.1% closed loop and 11.6% open loop at K = 8, under 1% only from K = 128 and 64. Newton takes 4 to 6 rounds at every K, so on a card the period costs a handful of dependent rounds whatever K is. Free rings are smooth enough: 6 to 16 harmonics for 1% ([r3-S4](05a-small-signal-periodic-envelope.md#r3-s4-warped-envelope-for-oscillators-taken)). For pulse-driven periodic states use [cA08-ms](04b-parallel-in-time.md#ca08-ms-multiple-shooting-taken). The clocked logic deck was not run. [report](../../../research/campaign/steps/REPORT.md).
 
 - **What it is.** Unknowns are the samples of one period; the derivative is a dense spectral matrix; GMRES preconditioned by the period's mean `G + jkwC`, one factor a harmonic.
 - **Reasoning.** All samples are independent lanes of one evaluation, so it has no chain of steps at all. The preconditioner takes 2 to 7 iterations while conductances swing by less than their surroundings and 40 to 73 when a junction swings 34 times. From eight poor guesses it found the oscillator's orbit 7 times and shooting 4.
@@ -206,11 +208,13 @@ Topic file: [05-other-analyses.md](../05-other-analyses.md). Ensembles and mixed
 
 - **What it is.** The same with the local frequency an unknown at every slow step and one phase condition.
 - **Reasoning.** On an oscillator tuned over 4 ms: 127 Newton iterations and 3.8e-4 V of error. The unwarped form loses the oscillation at that step size and needs 6,281 iterations to recover at 17 times the error.
-- **Assumed; does it still hold?** Holds. Fails where the fast waveform is sharp, or where a divider's state is not periodic on it ([r4-D5](05a-small-signal-periodic-envelope.md#r4-d5-phase-events-on-a-warped-envelope-open)). On a forced loop the unwarped form does work, at 6.4 times the cost.
+- **Assumed; does it still hold?** Holds. Fails where the fast waveform is sharp, or where a divider's state is not periodic on it ([r4-D5](05a-small-signal-periodic-envelope.md#r4-d5-phase-events-on-a-warped-envelope-open-not-testable-here)). On a forced loop the unwarped form does work, at 6.4 times the cost.
 - **Improve or reopen.** Plan step 5, against the oscillator of round 3. Then a BSIM4 ring: dead if over 30 harmonics are needed for 1% in frequency.
 - **Evidence.** measured, toy; published method; not built. [r3 timescales 2. Separated](../sources/r3/timescales/REPORT.md#2-separated-time-scales-beyond-multirate); [r3 timescales S4. WaMPDE](../sources/r3/timescales/REPORT.md#s4-wampde-as-the-envelope-mode-for-autonomous-circuits-new-to-the-catalogue-published); [DECISIONS P13](../../DECISIONS.md#scheduler-and-planner); [PLAN Step 5](../sources/lead/PLAN.md#step-5-close-the-gaps-to-the-original-architecture-plan). Code: `src/solver/integrate/warped_envelope.zig` is a stub; example `warped_envelope.py`.
 
-### r4-D5 Phase events on a warped envelope: OPEN
+### r4-D5 Phase events on a warped envelope: OPEN: NOT TESTABLE HERE
+
+**2026-12-22, campaign (approximate).** **Not testable here yet:** its line asks for a ring-oscillator loop with production transistors and a circuit-level phase detector on a warped envelope, and no such envelope exists for them. One of its two unknowns is gone: a transistor ring does fit the fast axis ([r3-S4](05a-small-signal-periodic-envelope.md#r3-s4-warped-envelope-for-oscillators-taken)). Work estimate for the rest: the slow axis over the collocation of `ideas/r3-S4.cpp`. [report](../../../research/campaign/steps/REPORT.md).
 
 - **What it is.** Keep digital blocks out of the fast axis; the envelope exposes its phase, a divider declares its next edge as a count of clock edges, and the step is cut where the phase reaches it.
 - **Reasoning.** On one behavioural PLL 127 to 178 times fewer steps than the best transient and 7.8 to 10.4 times fewer oscillator evaluations than the trapezoid, at 97 to 290 times less error in the control voltage. Plain transient counted cycle slips wrongly in all three configurations, at reltol 1e-3 or 1e-4.
