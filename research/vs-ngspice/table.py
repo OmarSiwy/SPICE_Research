@@ -16,7 +16,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ORDER = ["op_chain_100", "op_chain_1k", "op_chain_10k", "tran_chain_100", "tran_chain_1k", "tran_chain_10k",
          "tran_post_200", "tran_post_2k", "dc_sweep_64", "dc_sweep_1024", "ac_cs_1001", "ac_amp_100", "op_mesh_1k",
          "ring_100", "ring_1k", "ring_10k", "logic_100", "logic_1k", "logic_10k", "sram_100", "sram_1k", "sram_10k",
-         "sampler_100", "sampler_1k", "sampler_10k", "tran_post_200_shuffled", "op_mesh_1k_shuffled"]
+         "sampler_100", "sampler_1k", "sampler_10k", "logic_100_m4", "tran_post_200_shuffled", "op_mesh_1k_shuffled"]
 
 
 def ms(spread):

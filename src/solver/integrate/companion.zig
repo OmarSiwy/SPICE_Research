@@ -23,6 +23,7 @@ const assert = std.debug.assert;
 const core = @import("core");
 const exec = @import("exec");
 const groups = @import("../groups.zig");
+const elements = @import("elements.zig");
 const laneIndex = core.lanes.laneIndex;
 
 /// `out[slots[s]] += weights[lane] * values[s]` for every slot `s` of a
@@ -83,16 +84,16 @@ pub fn rate(pool: *exec.Pool, width: exec.Width, weights: []const f64, charges: 
     assert(history_plane.len == out.len);
     const Context = struct { weights: []const f64, charges: []const f64, history: []const f64, out: []f64 };
     const context: Context = .{ .weights = weights, .charges = charges, .history = history_plane, .out = out };
-    groups.run(pool, width, lane_count, &context, struct {
-        fn group(comptime F: type, shared: *const Context, first: usize) void {
-            const lanes = shared.weights.len;
-            const weight = F.load(shared.weights, first);
-            for (0..shared.out.len / lanes) |entry| {
-                const at = laneIndex(entry, first, lanes);
-                F.store(shared.out, at, weight * F.load(shared.charges, at) + F.load(shared.history, at));
+    elements.run(pool, width, lane_count, out.len / lane_count, &context, struct {
+        fn pass(comptime G: type, shared: *const Context, lane: usize, first: usize, end: usize) void {
+            const weight = G.perLane(shared.weights, lane);
+            var entry = first;
+            while (entry < end) : (entry += G.step) {
+                const at = laneIndex(entry, lane, shared.weights.len);
+                G.F.store(shared.out, at, weight * G.F.load(shared.charges, at) + G.F.load(shared.history, at));
             }
         }
-    }.group);
+    }.pass);
 }
 
 /// The part of `dq/dt` at a step's new point that its past gives, entry by
@@ -109,19 +110,19 @@ pub fn history(pool: *exec.Pool, width: exec.Width, weights: [4][]const f64, pla
     assert(out.len % lane_count == 0);
     const Context = struct { weights: [4][]const f64, planes: [4][]const f64, out: []f64 };
     const context: Context = .{ .weights = weights, .planes = planes, .out = out };
-    groups.run(pool, width, lane_count, &context, struct {
-        fn group(comptime F: type, shared: *const Context, first: usize) void {
-            const lanes = shared.weights[0].len;
-            var weight: [4]F.V = undefined;
-            for (&weight, shared.weights) |*w, column| w.* = F.load(column, first);
-            for (0..shared.out.len / lanes) |entry| {
-                const at = laneIndex(entry, first, lanes);
-                var sum = weight[0] * F.load(shared.planes[0], at);
-                for (weight[1..], shared.planes[1..]) |w, plane| sum += w * F.load(plane, at);
-                F.store(shared.out, at, sum);
+    elements.run(pool, width, lane_count, out.len / lane_count, &context, struct {
+        fn pass(comptime G: type, shared: *const Context, lane: usize, first: usize, end: usize) void {
+            var weight: [4]G.F.V = undefined;
+            for (&weight, shared.weights) |*w, column| w.* = G.perLane(column, lane);
+            var entry = first;
+            while (entry < end) : (entry += G.step) {
+                const at = laneIndex(entry, lane, shared.weights[0].len);
+                var sum = weight[0] * G.F.load(shared.planes[0], at);
+                inline for (weight[1..], shared.planes[1..]) |w, plane| sum += w * G.F.load(plane, at);
+                G.F.store(shared.out, at, sum);
             }
         }
-    }.group);
+    }.pass);
 }
 
 // ---- tests ----

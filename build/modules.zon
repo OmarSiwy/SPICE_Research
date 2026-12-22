@@ -82,6 +82,8 @@
     .bench = .{ .name = "bench", .path = "tools/bench.zig", .imports = .{ "probe", "exec", "plan", "cases", "bottleneck", "bench_options" } },
     // The program `zig build calibrate` runs: the machine file of this host and its first CUDA card.
     .calibrate = .{ .name = "calibrate_tool", .path = "tools/calibrate.zig", .imports = .{ "plan", "calibrate" } },
+    // The program `zig build hotpath` runs under its gate: what a run of each analysis costs the machine.
+    .hotpath = .{ .name = "hotpath_tool", .path = "tools/hotpath/main.zig", .imports = .{ "core", "probe", "exec", "run", "circuits", "bench_cards", "bottleneck" } },
 
     // The codegen probe and the assertion cases: each is built for a fixed
     // target or mode of its own, with these imports made from the source

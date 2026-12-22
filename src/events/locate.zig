@@ -45,7 +45,7 @@ const Turns = struct { points: [2]f64, count: u8 };
 /// several crossings is found. Asserts finite coefficients and a nonzero
 /// value at 0: a crossing at a step's start belongs to the step before.
 pub fn earliest(cubic: Cubic) ?f64 {
-    for (cubic) |coefficient| assert(std.math.isFinite(coefficient));
+    if (std.debug.runtime_safety) for (cubic) |coefficient| assert(std.math.isFinite(coefficient));
     assert(cubic[0] != 0);
     const turns = turningPoints(cubic);
     var start: f64 = 0;

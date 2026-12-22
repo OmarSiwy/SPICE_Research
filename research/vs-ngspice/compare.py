@@ -101,6 +101,7 @@ class Description:
         self.nodes, self.known = [], set()
         self.sources, self.resistors, self.capacitors, self.transistors = [], [], [], []
         self.analysis, self.watch, self.nodesets = ("op",), [], []
+        self.multiplier = 1  # parallel devices each transistor stands for
 
     def node(self, name):
         if name != "0" and name not in self.known:
@@ -159,7 +160,8 @@ class Description:
                 lines.append("vpulse " + " ".join([plus, minus] + [repr(v) for v in values]))
         lines += [f"r {a} {b} {ohms!r}" for a, b, ohms in self.resistors]
         lines += [f"c {a} {b} {farads!r}" for a, b, farads in self.capacitors]
-        lines += [f"m {t[0]} {t[1]} {t[2]} {t[3]} {t[4]}" for t in self.transistors]
+        parallel = "" if self.multiplier == 1 else f" {self.multiplier}"
+        lines += [f"m {t[0]} {t[1]} {t[2]} {t[3]} {t[4]}{parallel}" for t in self.transistors]
         lines += [f"nodeset {n} {volts!r}" for n, volts in self.nodesets]
         kind = self.analysis[0]
         if kind == "op":
@@ -199,7 +201,8 @@ class Description:
         prefix = "m" if flavor == "builtin" else "n"
         for k, (name, d, g, s, b) in enumerate(self.transistors):
             geometry = " ".join(f"{key}={value!r}" for key, value in GEOMETRY[name].items())
-            lines.append(f"{prefix}{k} {d} {g} {s} {b} {card_of(name)} {geometry}")
+            parallel = "" if self.multiplier == 1 else f" m={self.multiplier}"
+            lines.append(f"{prefix}{k} {d} {g} {s} {b} {card_of(name)} {geometry}{parallel}")
         lines += [f".nodeset v({n})={volts!r}" for n, volts in self.nodesets]
         lines += [".options klu" + (" reltol=1e-4 vntol=1e-7" if fine else ""), ".control", "set wr_singlescale", "set wr_vecnames", "option numdgt=17"]
         if flavor == "osdi":
@@ -451,6 +454,12 @@ def sampler(channels):
     return d
 
 
+def multiplied(d, multiplier):
+    """The same circuit with every transistor `multiplier` in parallel (`m=`)."""
+    d.multiplier = multiplier
+    return d
+
+
 def shuffled(d, seed=1):
     """The same circuit with its nodes and elements declared in a random
     order, as an extractor writes them: ngspice numbers a node where it first
@@ -493,6 +502,8 @@ CASES = {
     "sampler_100": lambda: with_analysis(sampler(4), ("tran", 10e-12, 2e-9)),
     "sampler_1k": lambda: with_analysis(sampler(37), ("tran", 10e-12, 2e-9)),
     "sampler_10k": lambda: with_analysis(sampler(370), ("tran", 10e-12, 1e-9)),
+    # Every transistor four in parallel: ngspice keeps one device's charge.
+    "logic_100_m4": lambda: multiplied(CASES["logic_100"](), 4),
     # Two of the thirteen with every declaration in a random order.
     "tran_post_200_shuffled": lambda: shuffled(CASES["tran_post_200"]()),
     "op_mesh_1k_shuffled": lambda: shuffled(CASES["op_mesh_1k"]()),

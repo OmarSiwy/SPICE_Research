@@ -64,10 +64,10 @@ pub fn match(gpa: Allocator, column_starts: []const u32, rows: []const u32, row_
         if (row_of_column[column] != none) continue;
         if (!augment(column_starts, rows, row_of_column, column_of_row, visited, reached_from, queue, @intCast(column))) return error.StructurallySingular;
     }
-    for (row_of_column, 0..) |row, column| {
+    if (std.debug.runtime_safety) for (row_of_column, 0..) |row, column| {
         assert(row != none);
         assert(column_of_row[row] == column);
-    }
+    };
 }
 
 // ---- private ----
