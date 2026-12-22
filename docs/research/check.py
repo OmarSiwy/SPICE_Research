@@ -4,7 +4,7 @@
     python3 check.py        links, anchors, ledger against verdicts, coverage of every source
     python3 check.py -x     the same, then runs every example (compiled ones under the heavy lock)
 """
-import collections, glob, os, re, subprocess, sys
+import collections, fcntl, glob, os, re, subprocess, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
@@ -119,13 +119,17 @@ def coverage():
 
 
 def examples():
-    for path in sorted(glob.glob(f"{HERE}/examples/*")):
+    lock = None  # taken once, for all compiled examples, after the Python ones
+    for path in sorted(glob.glob(f"{HERE}/examples/*"), key=lambda p: (not p.endswith(".py"), p)):
         if path.endswith(".py"):
             command = [sys.executable, "-B", path]
         elif path.endswith((".c", ".zig")):
             head = read(path)[:3000].replace("\\\n//!", " ")
             found = re.search(r"(?m)\b((?:gcc|clang|zig|python3 -m ziglang)\s.*?)(?:\*/|\s{2,}\(|$)", head)
-            command = ["flock", LOCK, "sh", "-c", found[1].strip()] if found else None
+            command = ["sh", "-c", found[1].strip()] if found else None
+            if lock is None and os.path.exists(LOCK):
+                lock = open(LOCK)
+                fcntl.flock(lock, fcntl.LOCK_EX)
         else:
             continue
         if command is None:
