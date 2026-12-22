@@ -424,7 +424,7 @@ test "each lane of a transient sweep equals its run alone, and one worker equals
     // Oracle: each sweep point run alone as a batch of one lane at width 1 on one
     // worker. The sweep (the supply at four values, each lane its own print step, the
     // input a pulse train) as one
-    // lane batch at widths 4 and 2, on one worker and on three, must give every lane's
+    // lane batch at widths 4 and 2, its models at 8 and 1, on one worker and on three, must give every lane's
     // waveform, step counts and iterations bit for bit: lanes step on their own grids.
     const gpa = testing.allocator;
     var circuit = try shared_example.buildDriven(gpa, .reference, .{ .pulse = .{ .low = 0.9, .high = 1.1, .delay = 2e-6, .rise = 1e-6, .fall = 1e-6, .width = 10e-6, .period = 40e-6 } });
@@ -464,7 +464,8 @@ test "each lane of a transient sweep equals its run alone, and one worker equals
             .circuit = &circuit,
             .points = &points,
             .transients = &transients,
-            .overrides = .{ .lane_width = width },
+            // The models at the other width: neither is the other's.
+            .overrides = .{ .lane_width = width, .model_width = if (width == .w4) .w8 else .w1 },
         });
         for (report.results, report.steps, alone) |result, steps, want| {
             try testing.expectEqualSlices(u8, std.mem.asBytes(&want.steps[0]), std.mem.asBytes(&steps));

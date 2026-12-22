@@ -179,7 +179,8 @@ test "the plan printed for the slice names technique, solvers, backend, lane wid
     // are the reference path; sparse LU with replay is too, exact class, since a circuit
     // with no linear parasitics does not admit the torn-Krylov solver;
     // a host with no card evaluates and factors on the CPU; no measured row sets the
-    // width or the threads, so the build's defaults stand.
+    // width or the threads, so the build's defaults stand; no row prices the devices, and
+    // the plan says that a default does.
     const gpa = testing.allocator;
     var circuit = try shared_example.build(gpa, .reference);
     defer circuit.deinit();
@@ -199,7 +200,9 @@ test "the plan printed for the slice names technique, solvers, backend, lane wid
         "initialiser    continuation                 exact      the features do not admit the alternative\n",
         "evaluate       cpu                          exact      the machine file lists no card\n",
         "factor         cpu                          exact      the machine file lists no card\n",
-        "threads        1                            exact      no measured row; the build's default\n",
+        "threads        1 as advice                  exact      no measured row; the build's default\n",
+        " ms  a model without a row, at a default an output\n",
+        "exact      the binding model has no row; a fallback price and the build's default\n",
     };
     for (expected_lines) |line| {
         if (std.mem.indexOf(u8, text, line) == null) {
