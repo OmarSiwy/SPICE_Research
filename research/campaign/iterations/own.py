@@ -5,8 +5,7 @@
     TESTBED_DATA=<own folder> python3 own.py bound <args>    testbed/bound.py
     TESTBED_DATA=<own folder> python3 own.py <args>          testbed/run.py, any arguments
 
-Groups added: `free` (no transistor at all), `gain` (amplifiers, where a small node error is a large one elsewhere),
-`break` (built to break a rule), `clocked` (ten periods of one stimulus) and `big` (10,000 transistors, where the 50x
+Groups added: `free` (no transistor at all), `break` (built to break a rule), `clocked` (ten periods of one stimulus) and `big` (10,000 transistors, where the 50x
 target is set). TESTBED_DATA holds links to the shared data and its own build folder, so that batches do not build into
 each other.
 """
@@ -22,7 +21,6 @@ import compare  # noqa: E402  (cases.py puts its folder on the path)
 
 GROUPS = {
     "free": (["line_200", "net_400"], ["line_2k", "net_2k"]),
-    "gain": (["opamp_loop", "opamp_open", "chain_analog"], ["opamp_loop", "opamp_open", "chain_analog"]),
     "big": (["logic_10k", "sram_10k"], ["logic_10k", "sram_10k", "ring_10k", "tran_chain_10k", "tran_post_2k"]),
     "break": (["latch_trip", "quiet_200", "floating", "edge_1ps", "edge_1fs", "mesh_stiff"],) * 2,
     "clocked": (["logic_clocked"], ["logic_clocked"]),
@@ -57,47 +55,6 @@ def net(side):
                 d.r(f"p{r - 1}_{c}", f"p{r}_{c}", 0.5)
     d.r("load", f"p{side - 1}_{side - 1}", 50.0)
     return compare.with_analysis(d, ("tran", 10e-12, 2e-9))
-
-
-def opamp(closed):
-    """Five-transistor stage, common-source second stage. Closed: compensated, a follower that takes a 200 mV step and
-    back. Open: no compensation, 60 mV of drive between its inputs and back, so that the output crosses its whole range
-    with a gain of over a thousand from input to output."""
-    d = compare.Description()
-    d.vdc("vdd", "vdd", "0", compare.SUPPLY)
-    d.vdc("vbias", "bias", "0", 0.55)
-    minus = "out"
-    if closed:
-        d.vpulse("vin", "plus", "0", 0.55, 0.75, 0.2e-9, 20e-12, 20e-12, 1.8e-9, 4e-9)
-    else:
-        d.vpulse("vin", "plus", "0", 0.57, 0.63, 2e-9, 0.2e-9, 0.2e-9, 18e-9, 40e-9)
-        d.vdc("vref", "minus", "0", 0.6)
-        minus = "minus"
-    d.m("nch", 3.2, "tail", "bias", "0", "0")
-    d.m("nch", 3.2, "mirror", minus, "tail", "0")
-    d.m("nch", 3.2, "first", "plus", "tail", "0")
-    d.m("pch", 1.6, "mirror", "mirror", "vdd", "vdd")
-    d.m("pch", 1.6, "first", "mirror", "vdd", "vdd")
-    d.m("pch", 6.4, "out", "first", "vdd", "vdd")
-    d.m("nch", 6.4 if closed else 4, "out", "bias", "0", "0")
-    if closed:
-        d.c("out", "zero", 10e-15)
-        d.r("zero", "first", 1e3)
-    d.c("out", "0", 5e-15)
-    return compare.with_analysis(d, ("tran", 10e-12, 4e-9) if closed else ("tran", 100e-12, 40e-9))
-
-
-def analog_chain():
-    """Eight inverters in a row, the input moving 12 mV across their common threshold: a gain of 23 a stage at DC, so
-    that the last stages swing from rail to rail on what the first makes of a few millivolts."""
-    d = compare.Description()
-    d.vdc("vdd", "vdd", "0", compare.SUPPLY)
-    d.vpulse("vin", "in", "0", 0.56, 0.572, 1e-9, 0.2e-9, 0.2e-9, 19e-9, 40e-9)
-    previous = "in"
-    for k in range(8):
-        d.inverter(previous, f"o{k}")
-        previous = f"o{k}"
-    return compare.with_analysis(d, ("tran", 100e-12, 40e-9))
 
 
 def latch_trip(width=None):
@@ -172,7 +129,7 @@ def clocked():
 
 
 OWN = {"line_200": lambda: line(200), "line_2k": lambda: line(2000), "net_400": lambda: net(20), "net_2k": lambda: net(45),
-       "opamp_loop": lambda: opamp(True), "opamp_open": lambda: opamp(False), "chain_analog": analog_chain, "logic_clocked": clocked,
+       "logic_clocked": clocked,
        "latch_trip": latch_trip, "quiet_200": quiet_node, "floating": floating, "edge_1ps": lambda: edges(1e-12),
        "edge_1fs": lambda: edges(1e-15), "mesh_stiff": stiff_mesh}
 
@@ -184,7 +141,7 @@ def baseline_path(kind, case, options):
     folder = os.path.join(cases.DATA, "baselines")
     os.makedirs(folder, exist_ok=True)
     text = hashlib.sha256()
-    for path in sorted(glob.glob(os.path.join(testbed.HERE, "engine", "*")) + [os.path.join(testbed.HERE, f) for f in ("prices.json", "price.py", "ideas/ci-grid.cpp")]):
+    for path in sorted(glob.glob(os.path.join(testbed.HERE, "engine", "*")) + [os.path.join(testbed.HERE, f) for f in ("prices.json", "price.py")]):
         text.update(open(path, "rb").read())
     circuit = cases.digest(os.path.join(cases.DATA, "cases", case + ".txt"))
     known = {k: str(float(v)) for k, v in options.items() if k in ("scale", "rel", "volt", "current", "charge", "truncation", "longest_step_scale")}

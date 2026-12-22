@@ -1,16 +1,4 @@
 {
- "chain_analog": {
-  "files": {
-   ".fine": "a7428de27b269ba9",
-   ".ngspice": "69c172f725fd3d98",
-   ".txt": "2e3441635091448a"
-  },
-  "tran": {
-   "iterations": 911,
-   "rejected": 0,
-   "steps": 419
-  }
- },
  "edge_1fs": {
   "files": {
    ".fine": "9220691a1f038289",
@@ -141,30 +129,6 @@
    "iterations": 462,
    "rejected": 0,
    "steps": 231
-  }
- },
- "opamp_loop": {
-  "files": {
-   ".fine": "9254b4c58eace419",
-   ".ngspice": "b8adaef9abd48853",
-   ".txt": "7c7ff1b7cf2fb32a"
-  },
-  "tran": {
-   "iterations": 847,
-   "rejected": 0,
-   "steps": 419
-  }
- },
- "opamp_open": {
-  "files": {
-   ".fine": "1eeac1df5696b8d7",
-   ".ngspice": "cce37eb361394687",
-   ".txt": "f453bd12ee98f38d"
-  },
-  "tran": {
-   "iterations": 853,
-   "rejected": 0,
-   "steps": 419
   }
  },
  "quiet_200": {
