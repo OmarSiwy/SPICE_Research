@@ -329,6 +329,35 @@ void snapshot(const Coupled& s, const std::string& path, const Vec& b, const Vec
     std::fclose(f);
 }
 
+// The whole problem for the loop that lives on a card (research/campaign/card/kernel/loop.cu): circuits of transistors and
+// grounded sources whose blocks have at most two unknowns.
+extern "C" size_t card_words();
+void problem(const Run& run, const Coupled& s, const std::string& path) {
+    const Circuit& c = run.circuit;
+    if (!c.resistors.empty() || !c.capacitors.empty()) refuse("the loop on a card reads circuits of transistors and sources only");
+    Ints partner(s.n, -1);
+    for (int r = 0; r < s.n; r++) for (int q = s.rows.start[r]; q < s.rows.start[r + 1]; q++) for (int k = 0; k < s.width; k++)
+        if (s.rows.column[q] != r && (s.G0[k][q] != 0 || s.C0[k][q] != 0)) { if (partner[r] >= 0 && partner[r] != s.rows.column[q]) refuse("a block of over two unknowns"); partner[r] = s.rows.column[q]; partner[s.rows.column[q]] = r; }
+    FILE* f = std::fopen(path.c_str(), "wb");
+    const int head[8] = {c.nodes, s.n, (int)c.devices.size(), (int)c.sources.size(), (int)c.cards.size(), (int)card_words(), (int)run.breakpoints.size(), (int)s.rows.column.size()};
+    std::fwrite(head, 4, 8, f);
+    const Tolerances& t = run.tolerance;
+    const double real[10] = {run.end, run.longest_step, run.least_step, run.breakpoint_gap, t.rel, t.volt, t.current, t.charge, t.truncation, c.analysis.print_step};
+    std::fwrite(real, 8, 10, f);
+    std::fwrite(c.node_of.data(), 4, s.n, f);
+    std::fwrite(partner.data(), 4, s.n, f);
+    std::fwrite(s.rows.start.data(), 4, s.n + 1, f);
+    std::fwrite(s.rows.column.data(), 4, s.rows.column.size(), f);
+    for (const Device& d : c.devices) { const int v[6] = {d.card, d.node[0], d.node[1], d.node[2], d.node[3], d.sign < 0 ? -1 : 1}; std::fwrite(v, 4, 6, f); }
+    for (const Source& v : c.sources) { const double w[10] = {(double)v.node, (double)v.is_dc, v.value, v.low, v.high, v.delay, v.rise, v.fall, v.width, v.period}; std::fwrite(w, 8, 10, f); }
+    for (const Card& k : c.cards) std::fwrite(k.words, 8, card_words(), f);
+    std::fwrite(run.breakpoints.data(), 8, run.breakpoints.size(), f);
+    std::fwrite(run.history.back().x.data(), 8, c.nodes, f);
+    const double origin[4] = {0, 0, 0, 0};
+    for (const Card& k : c.cards) { const double von = threshold_at(k, origin); std::fwrite(&von, 8, 1, f); }
+    std::fclose(f);
+}
+
 } // namespace
 
 IDEA(couple, "cg-couple") {
@@ -381,6 +410,7 @@ IDEA(couple, "cg-couple") {
             for (size_t i = 0; i < x.size(); i++) x[i] += g[j] * Z[j][i];
         }
         auto& notes = run.count.notes;
+        if (run.options.count("problem") && notes["rounds_in_all"] == 0) problem(run, s, run.options.at("problem"));
         if (run.options.count("snapshot") && notes["rounds_in_all"] == run.option("at", 10)) snapshot(s, run.options.at("snapshot"), b, scale, x, used, stop);
         notes["applications"] += used;
         notes["most"] = std::max(notes["most"], (double)used);
