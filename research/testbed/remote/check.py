@@ -16,6 +16,9 @@ sys.path.insert(0, HERE)
 import cases  # noqa: E402
 
 MATRICES = os.path.join(HERE, "matrices.json")
+# Written along a cold start on which ngspice disagrees with itself (`spread` in cases.json: 26 to 157 iterations), so a
+# last digit of the transistor decides how many matrices there are. Its size must agree; its values are that machine's own.
+OWN_PATH = {"mesh_1k_shuffled"}
 
 
 def matrices():
@@ -44,7 +47,7 @@ def main():
             else:
                 rounded.append(name + suffix)
         wrong += [f"{name} {k}: {new.get(k)} here, {entry[k]} recorded" for k in ("tran", "op", "dc") if k in entry and new.get(k) != entry[k]]
-    print(f"cases: {same} files as recorded; {len(rounded)} differ in rounding only if their counts agree: {' '.join(rounded) or 'none'}")
+    print(f"cases: {same} files as recorded; other bytes, judged by their counts: {' '.join(rounded) or 'none'}")
     here = matrices()
     for name, want in json.load(open(MATRICES)).items():
         have = here.get(name)
@@ -54,9 +57,12 @@ def main():
             print(f"matrices: {name} as recorded")
         elif {k: v for k, v in have.items() if k != "hash"} == {k: v for k, v in want.items() if k != "hash"}:
             print(f"matrices: {name} differs in rounding, its counts agree")
+        elif name in OWN_PATH and all(have[k] == want[k] for k in ("unknowns", "entries")):
+            print(f"matrices: {name} TOOK ANOTHER PATH: {have['matrices']} matrices and {have['klu_pairs']} pairs here, {want['matrices']} and {want['klu_pairs']} at home; "
+                  "compare an idea with KLU on one machine only")
         else:
             wrong.append(f"{name}: {have} here, {want} recorded")
-    print("\n".join(["COUNTS DIFFER:"] + wrong) if wrong else "every count as recorded")
+    print("\n".join(["COUNTS DIFFER:"] + wrong) if wrong else "every count as recorded, but for what took another path")
     subprocess.run(["git", "-C", HERE, "checkout", "-q", "--", "cases.json"], check=True)   # the record stays the repository's
     return 1 if wrong else 0
 
