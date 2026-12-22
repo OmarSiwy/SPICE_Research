@@ -45,6 +45,9 @@ pub const Sparse = struct {
     form: solve_forms.Form = .replay,
     /// Null under replay.
     schedule: ?*const solve_forms.Schedule = null,
+    /// The pool's fork and join priced in factor pairs (`plan.machine`),
+    /// or null: a one-lane factor then stays on one thread (K27).
+    fork_join_pairs: ?u64 = null,
 };
 
 /// N2's symbolic part and the float of its mesh factor (the plan's
@@ -123,6 +126,7 @@ const SparseNumeric = struct {
     fn init(gpa: Allocator, part: Sparse, lane_count: u32) Allocator.Error!SparseNumeric {
         var numeric: sparse_lu.Numeric = try .init(gpa, lane_count);
         errdefer numeric.deinit(gpa);
+        numeric.fork_join_pairs = part.fork_join_pairs;
         if (part.form == .replay) return .{ .factor = numeric, .form = .replay };
         const schedule = part.schedule.?;
         const structure = part.symbolic;

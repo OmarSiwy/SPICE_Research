@@ -19,6 +19,7 @@
 //! - `pub const TimeRow`, `ScalingRow`, `PairRow`, `FactorRow`, `LaneRow`, `SolveFormRow`: measured rows.
 //! - `pub const KernelForm = enum(u8)`: the memory form of a batched factor kernel.
 //! - `pub const HostModel`, `HostFactor`, `Host`: the host side.
+//!     - `pub fn forkJoinPairs(host: *const Host) ?u64`: the pool's fork and join, in factor pairs.
 //! - `pub const CardModel`, `Card`: one card.
 //! - `pub const Machine = struct`: one host and its cards.
 //! - `pub const Flaw = enum(u8)`: why a machine cannot be planned on.
@@ -192,8 +193,22 @@ pub const Host = struct {
     numa_nodes: ?Known(u32) = null,
     /// Measured stream bandwidth of all sockets together.
     stream_gigabytes_per_second: ?Known(f64) = null,
+    /// One run of the thread pool that wakes its parked workers and joins
+    /// them: what work split across the workers must outweigh.
+    pool_fork_join_microseconds: ?Known(f64) = null,
     factor: HostFactor = .{},
     models: []const HostModel = &.{},
+
+    /// The pool's fork and join priced at the factor's rate, in
+    /// multiply-add pairs, or null where either is unmeasured: the least
+    /// work a parallel factor's task may hold.
+    pub fn forkJoinPairs(host: *const Host) ?u64 {
+        const fork_join = host.pool_fork_join_microseconds orelse return null;
+        const price = host.factor.nanoseconds_per_pair orelse return null;
+        // A file with a value not above zero has a flaw (`flaw`) and prices nothing.
+        if (!positive(fork_join.value) or !positive(price.value)) return null;
+        return @intFromFloat(@ceil(fork_join.value * 1000 / price.value));
+    }
 };
 
 /// One device model on a card.
@@ -320,6 +335,7 @@ pub fn flaw(machine: *const Machine) ?Flaw {
     }
     if (host.factor.nanoseconds_per_pair) |price| if (!positive(price.value)) return .value_not_positive;
     if (host.stream_gigabytes_per_second) |rate| if (!positive(rate.value)) return .value_not_positive;
+    if (host.pool_fork_join_microseconds) |cost| if (!positive(cost.value)) return .value_not_positive;
     if (scalingFlaw(host.factor.scaling)) |found| return found;
     for (host.factor.solve_forms, 0..) |row, index| {
         if (row.form == .replay or row.right_hand_sides_min == 0 or !positive(row.gain)) return .value_not_positive;

@@ -31,7 +31,10 @@
 //!     - `pub inline fn input(estimates: *Self, magnitude: F.V) void`
 //!     - `pub inline fn upper(estimates: *Self, magnitude: F.V, residue: F.V) void`
 //!     - `pub inline fn pivot(estimates: *Self, magnitude: F.V, column_largest: F.V, relative: f64, absolute: f64) void`
+//!     - `pub fn merge(estimates: *Self, other: *const Self) void`
 //!     - `pub fn finish(estimates: *const Self, condition: anytype, growth: anytype, first: usize) F.Mask`
+//! - `pub const NoWait = struct`: a replay's wait for steps to be final, in one thread.
+//!     - `pub inline fn waitSteps(_: NoWait, _: u32, _: u32) void`
 //! - `pub inline fn columnByRuns(...)`: one step of `refactorSupernodes`, which the tile replay shares.
 //! - `pub fn solveSupernodes(comptime F: type, tables: anytype, planes: anytype, rhs: anytype, n: usize, lane_count: usize, first: usize) void`: `solveLanes` with the forward sweep by supernodes, bitwise.
 //! - `pub fn lu_replay(...)`, `pub fn lu_replay_solve(...)`: the width-1 GPU entries, one thread per lane.
@@ -154,7 +157,7 @@ pub fn refactorSupernodes(
     const E = element.Of(F, @TypeOf(planes.work));
     for (0..n) |step| E.store(planes.work, laneIndex(step, first, lane_count), E.zero());
     var estimates: Estimates(F) = .{};
-    for (0..n) |step| columnByRuns(F, tables, values, planes, &estimates, step, lane_count, first, relative, absolute);
+    for (0..n) |step| columnByRuns(F, tables, values, planes, &estimates, step, lane_count, first, relative, absolute, NoWait{});
     return estimates.finish(condition, growth, first);
 }
 
@@ -198,6 +201,16 @@ pub fn Estimates(comptime F: type) type {
             estimates.smallest_pivot = @min(estimates.smallest_pivot, bitsOf(F, magnitude));
         }
 
+        /// Takes in what another replay of other steps of the same factor gathered.
+        pub fn merge(estimates: *Self, other: *const Self) void {
+            estimates.largest_input = @max(estimates.largest_input, other.largest_input);
+            estimates.largest_factor = @max(estimates.largest_factor, other.largest_factor);
+            estimates.largest_pivot = @max(estimates.largest_pivot, other.largest_pivot);
+            estimates.smallest_pivot = @min(estimates.smallest_pivot, other.smallest_pivot);
+            estimates.not_finite |= other.not_finite;
+            estimates.failed = F.either(estimates.failed, other.failed);
+        }
+
         /// Writes the lanes' condition and growth estimates and returns the
         /// lanes whose factor is not to be used.
         pub fn finish(estimates: *const Self, condition: anytype, growth: anytype, first: usize) F.Mask {
@@ -208,11 +221,19 @@ pub fn Estimates(comptime F: type) type {
     };
 }
 
-/// Step `step` of `refactorSupernodes`, which every step before it has
-/// run: its column of A scattered into the work plane, its U entries taken
-/// a supernode's run at a time (a run of one step inline), its pivot and L
-/// written and tested into `estimates`. Leaves the work plane zero.
-pub inline fn columnByRuns(comptime F: type, tables: anytype, values: anytype, planes: anytype, estimates: *Estimates(F), step: usize, lane_count: usize, first: usize, relative: f64, absolute: f64) void {
+/// A replay's wait for steps to be final: none in one thread (the steps
+/// before a step are done), done stamps across workers (`parallel.zig`).
+pub const NoWait = struct {
+    /// Returns at once.
+    pub inline fn waitSteps(_: NoWait, _: u32, _: u32) void {}
+};
+
+/// Step `step` of `refactorSupernodes`: its column of A scattered into the
+/// work plane, its U entries taken a supernode's run at a time (a run of
+/// one step inline), each run once `ready.waitSteps` says its steps are
+/// final, its pivot and L written and tested into `estimates`. Leaves the
+/// work plane zero.
+pub inline fn columnByRuns(comptime F: type, tables: anytype, values: anytype, planes: anytype, estimates: *Estimates(F), step: usize, lane_count: usize, first: usize, relative: f64, absolute: f64, ready: anytype) void {
     const E = element.Of(F, @TypeOf(planes.work));
     comptime assert(element.kindOf(@TypeOf(values)) == E.kind);
     const work = planes.work;
@@ -229,6 +250,7 @@ pub inline fn columnByRuns(comptime F: type, tables: anytype, values: anytype, p
         const last_step = tables.supernode_starts[tables.supernode_of_step[earlier] + 1] - 1;
         const length: u32 = @intCast(@min(last_step, step - 1) - earlier + 1);
         assert(entry + length <= end);
+        ready.waitSteps(earlier, earlier + length - 1);
         if (length == 1) {
             // A run of one step is the column walk, inline: no call per entry.
             const x = E.load(work, laneIndex(@as(usize, earlier), first, lane_count));
