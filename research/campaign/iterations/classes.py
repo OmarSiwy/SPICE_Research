@@ -27,6 +27,7 @@ a = parser.parse_args()
 cases.GROUPS.update(own.GROUPS)
 groups = cases.GROUPS
 names = list(dict.fromkeys(c for g in a.on for c in (groups[g][1 if a.full else 0] if g in groups else [g])))
+own.need(names)
 testbed.build()
 own.keep_baselines()
 prices, ideas, setting = price.Prices(), tuple(a.ids.split("+")), dict(o.split("=", 1) for o in a.options)

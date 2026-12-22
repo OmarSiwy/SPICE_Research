@@ -12,19 +12,20 @@
 //          does not make the next bold. wrong=1: K times this, to see what a bad estimate does
 //          local=1: K by node, against the largest update among the nodes it shares a device with; a node whose
 //          neighbourhood has not moved since the start takes the largest K seen lately. local=0: one K for the circuit (the
-//          first form that worked: 1.45x on the small cases, 1.19x on logic_10k, where some node always switches)
+//          first form that worked, one lane only: 1.45x on the small cases, 1.19x on logic_10k, where some node always switches)
 // kill: under 1.3x fewer factors at equal error on the busy or the gain group, or an error over 1.1 of ngspice's there
 // kill-if: at_equal_error("busy", "factors") < 1.3 or at_equal_error("gain", "factors") < 1.3 or error_ratio("busy") > 1.1 or error_ratio("gain") > 1.1
 // record: none
 #include "publish.hpp"
 #include <algorithm>
 #include <cmath>
+#include <map>
 #include <memory>
 
 // The same rule with a K for every node. A carried-over K belongs to a node; the norm it multiplies is the update of the
 // node's neighbourhood, since that is what bends the devices around it.
 static void by_node(Run& run, double skip, double forget, double wrong) {
-    struct State { Vec constant, around, before; double recent = -1; };
+    struct State { Vec constant, around; std::map<long, Vec> before; double recent = -1; };   // `before` by lane
     auto state = std::make_shared<State>();
     run.hooks.accept.wrap([=](auto inner) {
         return [=](Run& run, Lane& lane) {
@@ -42,17 +43,19 @@ static void by_node(Run& run, double skip, double forget, double wrong) {
                 for (int n : d.node) if (c.unknown_of[n] >= 0) s.around[n] = std::max(s.around[n], most);
             }
             run.count.vector_entries += 5 * c.devices.size();
-            if (lane.iterations > 1 && !s.before.empty()) {
+            Vec& before = s.before[lane.id];
+            if (lane.iterations > 1 && !before.empty()) {
                 double most = 0;
                 for (int n : c.node_of) {
-                    if (s.before[n] < 1) continue;               // it did not move: nothing learnt
-                    const double k = over[n] / (s.before[n] * s.before[n]);
+                    if (before[n] < 1) continue;               // it did not move: nothing learnt
+                    const double k = over[n] / (before[n] * before[n]);
                     s.constant[n] = std::max(k, forget * s.constant[n]);
                     most = std::max(most, k);
                 }
                 s.recent = std::max(most, forget * s.recent);
             }
-            s.before = s.around;
+            before = s.around;
+            while (s.before.size() > 80) s.before.erase(s.before.begin());
             if (answer == Answer::accept || lane.limited || lane.before.first) return answer;
             if (lane.iterations == 1 && after_corner(run, lane)) return answer;
             if (s.recent < 0) return answer;
@@ -72,8 +75,8 @@ IDEA(carried_rate, "ci-rate") {
                                                              // `forget` could never bring down: it skipped nothing)
     auto state = std::make_shared<State>();
     const double skip = run.option("skip", .3), forget = run.option("forget", .7), wrong = run.option("wrong", 1);
-    if (run.hooks.window(run) > 1) refuse("ci-rate is written for one lane");
     if (run.option("local", 1)) { by_node(run, skip, forget, wrong); return; }
+    if (run.hooks.window(run) > 1) refuse("ci-rate with one K for the circuit is written for one lane");
     run.hooks.accept.wrap([=](auto inner) {
         return [=](Run& run, Lane& lane) {
             const Answer answer = inner(run, lane);

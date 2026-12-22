@@ -209,6 +209,18 @@ shared = cases.describe
 cases.describe = lambda name: OWN[name]() if name in OWN else shared(name)
 
 
+def need(names):
+    """Makes those of this batch's cases that a run names and the data folder lacks."""
+    record = json.load(open(RECORD))
+    kept, cases.RECORD = cases.RECORD, os.path.join(cases.DATA, "own-cases.json")
+    for name in names:
+        base = os.path.join(cases.DATA, "cases", name)
+        if (name in OWN or name in GROUPS["big"][1]) and not os.path.exists(base + ".fine"):
+            record.pop(name, None)
+            cases.make(name, False, record)
+    cases.RECORD = kept
+
+
 def make():
     record = json.load(open(RECORD)) if os.path.exists(RECORD) else {}
     cases.RECORD = RECORD

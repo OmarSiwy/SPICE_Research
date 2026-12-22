@@ -22,6 +22,8 @@ parser.add_argument("--each", action="store_true", help="a line a case too")
 a = parser.parse_args()
 cases.GROUPS.update(own.GROUPS)
 cases.TRANSIENT = cases.TRANSIENT + tuple(own.GROUPS)
+table = cases.GROUPS
+own.need([c for g in a.only for c in (table[g][1 if a.full else 0] if g in table else [g])])
 testbed.build()
 own.keep_baselines()
 prices, header = price.Prices(), testbed.headers()[a.id.split("+")[0]]
