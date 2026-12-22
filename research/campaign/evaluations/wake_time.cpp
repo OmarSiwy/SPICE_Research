@@ -1,7 +1,9 @@
 // What finding the devices to evaluate costs, on the iterates of a real run (cA11-latency's `trace`): a test of every
 // device, as r5t-R1 does, against one comparison a node and a visit to the devices of the nodes that left their range.
 //   wake_time <case.txt> <trace> <trust 0|1> [repeats]
-// Both sides keep their own references, and both must find every device the trace evaluated; it says so if one misses.
+// Both sides keep their own references, and both must find every device the trace evaluated; it says so if one misses. The visits a
+// round must be those the idea counted (`visited` over its rounds): the first version of this file gave devices that the trace
+// never evaluates no reference, visited them all in every round, and its times were void.
 // One core. Times count only under the machine's lock.
 #include "../../testbed/engine/circuit.hpp"
 #include <algorithm>
@@ -47,12 +49,16 @@ int main(int argc, char** argv) {
     for (int n = 0; n < N; n++) { if (!fixed[n]) for (int i : c.devices_at[n]) at_node.push_back(i); start[n + 1] = at_node.size(); }
     const double kink = trust ? 1e-4 : 0;
 
+    // Every device starts with a model at the start of the run; the first iterate stands for it, a step of 0.01 ps away.
+    std::vector<Vec> first(4, Vec(D));
+    for (int k = 0; k < 4; k++) for (int i = 0; i < D; i++) first[k][i] = xs[0][node[k][i]];
+
     double best_all = 1e300, best_node = 1e300, best_replay = 1e300;
     long compared = 0, visited = 0, rebuilt = 0, evaluated = 0, missed_all = 0, missed_node = 0;
     for (int repeat = 0; repeat < repeats; repeat++) {
         // ---- every device ----
-        std::vector<Vec> ref(4, Vec(D, 1e9));
-        Vec radius(D, 0);
+        std::vector<Vec> ref = first;
+        Vec radius(D, 1e-6);
         Vec g(16 * D, 1e-5), out(4 * D), value(4 * D, 1e-6);     // a linear model to replay: 8 rows of 4 in the real one
         Ints found(D + 8);
         double t_all = 0, t_replay = 0;
@@ -104,9 +110,9 @@ int main(int argc, char** argv) {
         best_replay = std::min(best_replay, t_replay);
 
         // ---- nodes first ----
-        for (Vec& r : ref) std::fill(r.begin(), r.end(), 1e9);
-        std::fill(radius.begin(), radius.end(), 0);
-        Vec low(N, 1e18), high(N, -1e18);           // nothing is known: every node has left
+        ref = first;
+        std::fill(radius.begin(), radius.end(), 1e-6);
+        Vec low(N, 1e18), high(N, -1e18);           // no ranges yet: every node has left
         for (int n = 0; n < N; n++) if (fixed[n]) low[n] = -1e18, high[n] = 1e18;
         Ints left(N + 8), seen(D, -1);
         double t_node = 0;

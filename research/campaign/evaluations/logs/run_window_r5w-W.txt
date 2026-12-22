@@ -1,0 +1,18 @@
+
+r5w-W: Newton over a window of time steps (combined)
+  case                  steps      rej   rounds    iters    evals   values  factors |  error | at equal error: time_16, time on 1, 4, 16, 64 cores, card
+  ring_100                213        0      507      507    46644        0      507 |
+                          213        0       74      589    54188        0      589 |  1.00x |  3.12   0.83  1.21  3.12  4.04  5.94
+  logic_100               419        1     1110     1110   108780        0     1110 |
+                          419        0      185     1473   144354        0     1473 |  0.99x |  2.68   0.72  1.19  2.68  3.74  5.11
+  sram_100                140        3      352      352    32384        0      352 |
+                          140        1       63      490    45080        0      490 |  1.00x |  2.81   0.69  1.06  2.81  3.64  4.82
+  sampler_100             258        0      625      625    65000        0      625 |
+                          258        0      101      796    82784        0      796 |  1.00x |  2.71   0.75  1.25  2.71  3.62  5.17
+  logic_1k                416        5     1180     1180  1234280        0     1180 |
+                          421        0      218     1736  1815856        0     1736 |  1.06x |  2.05   0.57  0.94  2.05  2.85  2.23
+  busy, mean                                                                        |        |  2.83   0.75  1.17  2.83  3.75  5.24
+  large, mean                                                                       |        |  2.05   0.57  0.94  2.05  2.85  2.23
+  kill line: none of its own
+  no kill-if line: read the kill line yourself
+  testbed/runs/r5w-W.fast.json
