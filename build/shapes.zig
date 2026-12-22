@@ -37,8 +37,10 @@ pub const all = [_]Shape{
     .{ .name = "bsim4va_ptm45", .model = "bsim4va", .reference = "s", .units = true, .cards = &ptm45 },
     .{ .name = "bsim4va_bench_flags", .model = "bsim4va", .reference = "s", .units = false, .cards = &bench },
     .{ .name = "bsim4va_ptm45_flags", .model = "bsim4va", .reference = "s", .units = false, .cards = &ptm45 },
-    .{ .name = "psp103_default", .model = "psp103", .reference = "S", .units = true, .cards = &psp },
-    .{ .name = "psp103_default_flags", .model = "psp103", .reference = "S", .units = false, .cards = &psp },
+    .{ .name = "psp103_n", .model = "psp103", .reference = "S", .units = true, .cards = &psp_n },
+    .{ .name = "psp103_p", .model = "psp103", .reference = "S", .units = true, .cards = &psp_p },
+    .{ .name = "psp103_n_flags", .model = "psp103", .reference = "S", .units = false, .cards = &psp_n },
+    .{ .name = "psp103_p_flags", .model = "psp103", .reference = "S", .units = false, .cards = &psp_p },
 };
 
 /// The round-4 bench cards: no gate leakage, no parasitic resistance.
@@ -51,10 +53,9 @@ const ptm45 = [_]Shape.Card{
     .{ .path = "models/cards/ptm45hp_nmos.zon", .parameters = mos("0.1e-6", "45e-9", "") },
     .{ .path = "models/cards/ptm45hp_pmos.zon", .parameters = mos("0.2e-6", "45e-9", "") },
 };
-const psp = [_]Shape.Card{
-    .{ .parameters = mos("1e-6", "0.1e-6", ".{ .name = \"type\", .value = 1.0 },") },
-    .{ .parameters = mos("1e-6", "0.1e-6", ".{ .name = \"type\", .value = -1.0 },") },
-};
+/// PSP103's defaults, a shape a polarity: its body branches on `TYPE`.
+const psp_n = [_]Shape.Card{.{ .parameters = mos("1e-6", "0.1e-6", ".{ .name = \"type\", .value = 1.0 },") }};
+const psp_p = [_]Shape.Card{.{ .parameters = mos("1e-6", "0.1e-6", ".{ .name = \"type\", .value = -1.0 },") }};
 
 /// The shape as Zig: `units`, `reference` and `cards`, each card its
 /// file's `parameters` and the `geometry` the shape adds.

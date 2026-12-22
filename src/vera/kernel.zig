@@ -210,6 +210,7 @@ pub fn Kernel(comptime V: type, comptime K: type, comptime shape: type, comptime
         /// `chunk.iterate`, a floating column's step taken against the
         /// reference's: `evaluate.zig`'s arithmetic, `chunk.width` at a time.
         fn carry(chunk: *const abi.Chunk) void {
+            @setEvalBranchQuota(100_000);
             const iterate = chunk.iterate orelse return;
             switch (chunk.width) {
                 inline 1, 2, 4, 8 => |width| {

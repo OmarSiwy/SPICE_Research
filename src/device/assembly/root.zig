@@ -49,6 +49,7 @@ const exec = @import("exec");
 const device = @import("device");
 const kernel = @import("kernel");
 const planes = @import("stage.zig");
+const staged = @import("staged.zig");
 const run = @import("run.zig");
 const bypass = @import("bypass.zig");
 const staging = device.staging;
@@ -70,7 +71,7 @@ pub const Offsets = planes.Offsets;
 /// The offsets of every batch and the gather tape, built once per topology.
 pub const Layout = planes.Layout;
 /// What one batch stages per instance.
-pub const Staged = @import("staged.zig").Staged;
+pub const Staged = staged.Staged;
 /// The planes of one lane batch.
 pub const Stage = planes.Stage;
 /// Whether a lane batch's `linearize` evaluates every instance or runs bit-equal bypass.
