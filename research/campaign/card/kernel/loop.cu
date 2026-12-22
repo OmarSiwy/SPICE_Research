@@ -1,7 +1,7 @@
 // Card run 3: the whole time loop of a circuit, living on the card. A window of steps is evaluated, assembled, solved at
 // once (GMRES over all steps, blocks of at most two unknowns coupled in time), tested, published and moved along; the host
 // keeps the clock and reads a few numbers a step. The same source builds without a card, to be checked step by step:
-//   nvcc -O3 -std=c++17 --extended-lambda loop.cu -lcuda          loop <problem> <width> <bsim4 image> [testbed's waveform]
+//   nvcc -O3 -std=c++17 --extended-lambda loop.cu -lcuda          LOOP_TABLES=logic_10k_cards.f64 loop <problem> <width> <bsim4 image> [testbed's waveform]
 //   g++ -O2 -std=c++17 -x c++ loop.cu -x none libmodel.so                loop <problem> <width> - [testbed's waveform]
 // Input: cg-couple's `problem=` file. What differs from the testbed: the threshold of DEVfetlim is the card's at zero bias
 // (it bends the path of an iteration, not where it ends).
@@ -329,7 +329,7 @@ int main(int argc, char** argv) {
     Grid grid{p.real[0], p.real[1], p.real[2], p.real[3], p.breaks};
     const double parsed = now();
 #ifdef __CUDACC__
-    ok(cudaSetDeviceFlags(cudaDeviceScheduleSpin)); ok(cudaFree(nullptr)); CUmodule module; CUfunction bsim4; ok(cuModuleLoad(&module, argv[3])); ok(cuModuleGetFunction(&bsim4, module, "bsim4_transient"));
+    ok(cudaSetDeviceFlags(cudaDeviceScheduleSpin)); ok(cudaSetDevice(0)); CUmodule module; CUfunction bsim4; ok(cuModuleLoad(&module, argv[3])); ok(cuModuleGetFunction(&bsim4, module, "bsim4_transient"));
 #endif
     const double ready = now();
 
@@ -365,7 +365,10 @@ int main(int argc, char** argv) {
     Round* r = near<Round>(1); R *first = near<R>(PARTS * (MOST + 2)), *second = near<R>(PARTS * (MOST + 2)), *worst = near<R>(256), *bound = near<R>(512), *sums = near<R>((size_t)2 * S * W + 2), *source_x = near<R>((size_t)512 * S); int *limited = near<int>(512);
     { std::vector<R> ones(wide, 1); up(s.in + 4 * wide, ones.data(), wide); wait(); }
 #ifdef __CUDACC__
-    std::vector<R*> tables; for (int c = 0; c < cards; c++) { std::vector<R> t(&p.words[(size_t)c * words + words - 355], &p.words[(size_t)c * words + words - 355] + TABLE); tables.push_back(put(t)); }
+    // The constants the kernel's image was made for, one table a card in the deck's order (logic_10k_cards.f64).
+    std::vector<R*> tables; { std::vector<R> t((size_t)cards * TABLE); FILE* f = std::getenv("LOOP_TABLES") ? std::fopen(std::getenv("LOOP_TABLES"), "rb") : nullptr;
+        if (!f || std::fread(t.data(), 8, t.size(), f) != t.size() || std::fgetc(f) != EOF) { std::fprintf(stderr, "LOOP_TABLES does not name one table for each of %d cards\n", cards); return 2; }
+        std::fclose(f); for (int c = 0; c < cards; c++) tables.push_back(put(std::vector<R>(t.begin() + (size_t)c * TABLE, t.begin() + (size_t)(c + 1) * TABLE))); }
 #endif
     auto evaluate_all = [&](int w) {
         for (int c = 0; c < cards; c++) {

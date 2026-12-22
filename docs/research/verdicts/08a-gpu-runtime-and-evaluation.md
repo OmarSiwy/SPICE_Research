@@ -111,6 +111,8 @@ Against 76 ns that same kernel repays from about 1,800 instances on one core and
 
 ### ES-CB Colour the instances to stamp without atomics: DISCARDED
 
+**Campaign, 2026-12-22 (batch `card`): bounded on a card.** Pulling every device output into nodes and entries moves 1.05 GB in the whole loop of `logic_10k` (counted from the written loop), 0.36 ms of its 23 on an H100 at the measured copy rate: 1.6%. Ten colours would add more than that in launches alone (25 rounds x 10 x 3.33 us = 0.8 ms). [bytes](../../../research/campaign/card/bytes.txt)
+
 **What it is.** Colour the instances so that no two of a colour touch one matrix cell, and launch a colour at a time.
 
 **Reasoning.** It avoids atomics but costs a launch per colour. Published on a CPU: 4.4x at 26 colours and under 1x at 334, where supply nodes touch everything. The staged reduce has no such limit and is built.

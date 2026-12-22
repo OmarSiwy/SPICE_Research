@@ -1,7 +1,7 @@
 id	cpu	card
 A1	closed, measured: its verdict	not judged
 A2	closed, measured: its verdict	not judged
-bott-5	closed, measured: its verdict	not judged
+bott-5	closed, measured: its verdict	won there: spinning waits 7.4 us against 30.9 blocking on an H100 (measured)
 cA01-ptran	closed, measured: its verdict	not judged
 cA11-MOTIS	closed, argued: its verdict	not judged
 cA11-WR	closed, argued: its verdict	not judged
@@ -79,7 +79,7 @@ ES-jfnk	closed, measured: its verdict	not judged
 es-lane-eval	closed, measured: its verdict	not judged
 ES-lanelu	closed, measured: its verdict	not judged
 es-limitreads	changes no cost	changes no cost
-ES-LTE32	not judged	closed, argued: its verdict
+ES-LTE32	closed, priced: under 1% of a step: 3 ns a device against 80.5 an evaluation, 2.8 of them a step	closed, argued: its verdict
 ES-LUF32	not judged	closed, measured: its verdict
 ES-matex	closed, measured: its verdict	not judged
 ES-N1	closed, measured: its verdict	not judged
@@ -144,7 +144,7 @@ pf-solver	closed, measured: its verdict	not judged
 pl-prefetch	closed, measured: its verdict	not judged
 r1-A12	measured, toy: 240 stretches against 244 steps at 0.7 mV (line 5x); one stretch against 82 to 165 steps where the switch node rings	counted: 2 to 3 dependent stretches a cycle either way; one circuit has no batch, so no gain over the event path but the ringing case's
 r1-A14	closed, measured: its verdict	not judged
-r1-A8	closed, measured: its verdict	closed, counted: converges (862 waits on logic_1k at width 32), but blocks with each step's own matrix need 720 and no transform
+r1-A8	closed, measured: its verdict	not judged for layouts; without wires closed, counted: blocks need 720 waits against 862 and no transform
 R1-Dwood	closed, argued: its verdict	not judged
 r1-pars	closed, measured: its verdict	not judged
 r1-tables	closed, argued: its verdict	not judged
@@ -213,13 +213,12 @@ r5-valuesonly	closed, measured: 1.29 to 1.36x fewer factors against 2.5 to 2.8x 
 r5-W11	closed, measured: its verdict	not judged
 r5s-D1	closed, measured: its verdict	not judged
 r5s-D10	closed, argued: its verdict	not judged
-r5s-D11	closed, measured: its verdict	not judged
 r5s-D12	closed, measured: its verdict	not judged
 r5s-D2	closed, measured: its verdict	not judged
 r5s-D3	closed, measured: its verdict	not judged
 r5s-D4	closed, measured: its verdict	not judged
 r5s-D7	closed, argued: its verdict	not judged
-r5s-D8	closed, argued: its verdict	not judged
+r5s-D8	closed, argued: its verdict	closed, priced: the pull is 1.6% of the loop of logic_10k and each colour costs a launch of 3.3 us
 r5s-D9	changes no cost	changes no cost
 r5s-S6	changes no cost	changes no cost
 r5t-C1	closed, measured: its verdict	not judged
@@ -249,3 +248,4 @@ Y2a	closed, measured: its verdict	not judged
 Y3a	closed, measured: its verdict	not judged
 Y5b	closed, measured: its verdict	not judged
 ES-BG	cannot exist: a processor's kernels are in the program	closed, measured: 0 to 9 ms to load machine code against 503 to 588 from PTX
+ES-CB	closed: pull assembly, 0.24 us an iteration at 100 transistors, needs no colours (r5s-D8)	closed, priced: 1.6% of the loop to win, a launch a colour to pay
