@@ -1,0 +1,56 @@
+{
+ "ideas": [
+  "D-ST8"
+ ],
+ "header": {
+  "file": "ideas/D-ST8.cpp",
+  "idea": "D-ST8",
+  "name": "Warm sweep points with no slope",
+  "changes": "a sweep point starts at the solution of the one before, not on the line through the last two",
+  "class": "tolerance",
+  "bench": "dc",
+  "hooks": "sweep_predict",
+  "term": "iterations",
+  "kill": "more iterations than ngspice's line on either sweep, or an answer over ngspice's tolerance",
+  "kill-if": "least_saving(\"sweep\", \"iterations\") < 1 or error_ratio(\"sweep\") > 1",
+  "record": "the slope saved 0.02 iterations a point and moved answers by 0.95 of the bound (core)"
+ },
+ "verdict": "KILLED",
+ "date": "2026-12-22T15:11:38",
+ "commit": "bdd7eb5ef32f53c59d7dfdf2f0a8795b8b7e0cbc",
+ "changed_files": [
+  "?? research/testbed/runs/fid-seed.fast.json"
+ ],
+ "machine": {
+  "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+  "cores": 2,
+  "system": "6.18.44-fc-v4990",
+  "load": [
+   2.2314,
+   1.9429,
+   1.834
+  ]
+ },
+ "seeds": {
+  "logic": 1,
+  "layout draws": [
+   0,
+   1,
+   2
+  ],
+  "layout right sides": 1,
+  "shuffled": 1
+ },
+ "cases": "fast",
+ "settings": {},
+ "curve_fields": [
+  "scale",
+  "worst error",
+  "rms error",
+  "counts",
+  "modelled ms"
+ ],
+ "class": null,
+ "rows": [
+{"bench": "dc", "group": "sweep", "case": "dc_sweep_64", "baseline": {"size": {"devices": 100, "unknowns": 50, "sites": 300, "entries": 357, "resistors": 0, "capacitors": 0}, "solver": "KLU", "same_grid": true, "from_ngspice": 6.9718e-10, "error": {"worst": 6.9718e-10, "over_tolerance": 5.805e-07}, "counts": {"steps": 64, "rejected": 0, "not_converged": 0, "capped": 0, "at_breakpoint": 0, "by_error": 0, "by_growth": 0, "rounds": 226, "iterations": 226, "evaluations": 22600, "value_evaluations": 0, "tests": 0, "limited": 681, "step_charges": 0, "assembled": 904000, "factors": 226, "factor_pairs": 16498, "factor_entries": 44748, "solves": 226, "solve_entries": 44748, "products": 0, "product_entries": 0, "vector_entries": 0, "reductions": 0, "analyses": 1, "bytes": 24006172}, "notes": {}, "modelled": {"1": 4.2959, "4": 1.6817, "16": 0.94869, "32": 0.94869, "64": 0.94869, "card": 7.9191}}, "size": {"devices": 100, "unknowns": 50, "sites": 300, "entries": 357, "resistors": 0, "capacitors": 0}, "solver": "KLU", "same_grid": true, "from_ngspice": 7.9799e-05, "error": {"worst": 7.9799e-05, "over_tolerance": 0.75672}, "counts": {"steps": 64, "rejected": 0, "not_converged": 0, "capped": 0, "at_breakpoint": 0, "by_error": 0, "by_growth": 0, "rounds": 257, "iterations": 257, "evaluations": 25700, "value_evaluations": 0, "tests": 0, "limited": 653, "step_charges": 0, "assembled": 1028000, "factors": 257, "factor_pairs": 18761, "factor_entries": 50886, "solves": 257, "solve_entries": 50886, "products": 0, "product_entries": 0, "vector_entries": 0, "reductions": 0, "analyses": 1, "bytes": 27299054}, "notes": {}, "modelled": {"1": 4.8826, "4": 1.9117, "16": 1.0787, "32": 1.0787, "64": 1.0787, "card": 9.0052}, "saving": {"steps": 1.0, "rounds": 0.87938, "iterations": 0.87938, "evaluations": 0.87938, "value_evaluations": 1.0, "assembled": 0.87938, "factors": 0.87938, "factor_pairs": 0.87938, "factor_entries": 0.87938, "solves": 0.87938, "solve_entries": 0.87938, "bytes": 0.87938, "evaluation_work": 0.87938, "time_1": 0.87985, "time_4": 0.87968, "time_16": 0.87951, "time_32": 0.87951, "time_64": 0.87951, "time_card": 0.87939}, "same_bits": false, "same_counts": false, "error_ratio": 0.75672, "equal": {"steps": 1.0, "rounds": 0.87938, "iterations": 0.87938, "evaluations": 0.87938, "value_evaluations": 1.0, "assembled": 0.87938, "factors": 0.87938, "factor_pairs": 0.87938, "factor_entries": 0.87938, "solves": 0.87938, "solve_entries": 0.87938, "bytes": 0.87938, "evaluation_work": 0.87938, "time_1": 0.87985, "time_4": 0.87968, "time_16": 0.87951, "time_32": 0.87951, "time_64": 0.87951, "time_card": 0.87939}, "equal_how": "="}
+]}

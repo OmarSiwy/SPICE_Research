@@ -34,9 +34,10 @@ mx-incomplete incomplete=1e-2
 es-stale $stop" taskset -c 1 bash $here/linear_time.sh $c 3 | say linear; done ;;
 split)
   for c in logic_10k digital_pll; do
-    order=$here/orders/$c.metis.order; [ -f $order ] || order=
-    $D/testbed-build/testbed tran $c data=$D ideas=Y5c ${order:+order=$order} $stop dump=$D/$c.dump > /dev/null
-    for cut in 0 1e-3 1e-2; do for r in 1 2; do $D/build/split $D/$c.dump $cut 1,2,4,8,16,32 $order | sed "s/^{/{\"case\": \"$c\", \"cut\": $cut, /" | say split; done; done
+    order=$here/orders/$c.metis.order; [ -f $order ] || order=-
+    inverse=3e-2; [ $c = logic_10k ] && inverse=1e-1
+    $D/testbed-build/testbed tran $c data=$D ideas=Y5c order=${order/#-/amd} $stop dump=$D/$c.dump > /dev/null
+    for cut in 0 1e-3 1e-2; do for r in 1 2; do $D/build/split $D/$c.dump $cut 1,2,4,8,16,32 $order $inverse | sed "s/^{/{\"case\": \"$c\", \"cut\": $cut, /" | say split; done; done
   done ;;
 layout)
   order=$here/orders/mgmt_protect.metis.order
