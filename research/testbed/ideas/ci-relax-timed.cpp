@@ -26,7 +26,7 @@
 #include <memory>
 #include <thread>
 
-extern "C" void evaluate_to(const double* card, int kind, size_t count, const double (*points)[4], double* const* out);   // model/lib.zig
+extern "C" __attribute__((weak)) void evaluate_to(const double* card, int kind, size_t count, const double (*points)[4], double* const* out);   // model/lib.zig
 
 namespace {
 
@@ -654,6 +654,7 @@ struct Timed {
 
 IDEA(relaxation_timed, "ci-relax-timed") {
     run.hooks.transient.replace(idea, [](Run& run) {
+        if (!evaluate_to) refuse("this model library is older than evaluate_to: build it again (model/build.sh)");
         static std::function<void(Run&)> kept;                  // as in ci-relax: the converged judge may follow
         kept = std::move(run.hooks.transient.call);
         run.hooks.transient.call = nullptr;
