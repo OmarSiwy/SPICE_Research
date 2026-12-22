@@ -26,7 +26,7 @@
 // bench: tran
 // hooks: couple
 // term: rounds
-// options: by, mean=1, rail=128, flow=0, mesh=0, chain=0 (all), segment=0 (all), alpha=0 (off), near=0, thin=0, stop=1e-3 (share of the first residual, each row over its diagonal and ngspice's tolerance of its
+// options: by, mean=1, rail=128, flow=0, mesh=0, chain=0 (all), segment=0 (all), alpha=0 (off), near=0, thin=0, by_energy=0, single=0, stop=1e-3 (share of the first residual, each row over its diagonal and ngspice's tolerance of its
 //          node; never satisfied from the start), floor=0 (or: under this many tolerances, whatever the share), most=400, width of r5w-W
 // kill: a constant-in-time preconditioner (free or window) is dead when, at every width from 16 to 128 on logic_1k, the
 //       dependent rounds (evaluations of the window plus applications of the preconditioner) are over half of the least a
@@ -53,6 +53,9 @@
 //         alpha: dead when with at most 64 shifts made a run its waits are over 1.5 times those on either
 //         segment: dead when no s from 2 to 8 gives s x applications under 32 x those of the chain and waits under 2 times
 //         thin: dead when no t keeps waits under 1.25 times with at most 100,000 entries read an application of one step
+//           (failed on caravel_clocking with by_energy=1, the only cut there was: 400 waits need 442,000 entries, 111,000
+//           entries give 1,945. The plain cut, single precision, widths 8 to 32 and stretches of 1 to 4 steps, written before
+//           they ran, are judged by the price alone)
 //         the winner, priced on an H100 from its bytes, launches and set-up, supply mesh inside: dead when digital_pll's
 //         loop is not under 65 ms (50 times ngspice's 3.3 s on one thread with KLU)
 //       all of them: an added error over its limit on any case of gain and attack
@@ -312,7 +315,7 @@ void hold(Coupled& s, const std::string& by, double mean, Pencil& pencil) {
                 double least = std::max(near, 1e-9);
                 for (auto& h : pencil.shifts) { const double off = std::abs(h->shift - want) / std::abs(want); if (off <= least) { least = off; best = h.get(); } }
                 if (best) return best;
-                for (const Complex& c : want.imag() == 0 ? Complexes{want} : Complexes{want, std::conj(want)}) pencil.shifts.push_back(std::make_unique<Shifted>(*s.small, pencil.G, pencil.C, c, thin));
+                for (const Complex& c : want.imag() == 0 ? Complexes{want} : Complexes{want, std::conj(want)}) pencil.shifts.push_back(std::make_unique<Shifted>(*s.small, pencil.G, pencil.C, c, thin, run.option("by_energy", 0), run.option("single", 0)));
                 notes["shifts"]++;
                 notes["held_entries"] = std::max(notes["held_entries"], (double)pencil.shifts.back()->entries());
                 return pencil.shifts[pencil.shifts.size() - (want.imag() == 0 ? 1 : 2)].get();
