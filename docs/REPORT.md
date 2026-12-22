@@ -81,7 +81,6 @@ until its row goes.
 
 | Marker | What is missing |
 |---|---|
-| `bsim4_resistance_modes` | a BSIM4 inverter with `rdsmod` and `rbodymod` on reaches no rung of the ladder, though the residual at ngspice's solution is below 1e-19 A (request 29) |
 | `exact_product_front` | B3's exact-product kernel for cards poor in f64 |
 | `periodic_digital_state` | a periodic steady state of a circuit whose digital bits a period moves |
 | `warped_envelope` | registered item 8, S4 |

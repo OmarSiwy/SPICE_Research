@@ -71,7 +71,7 @@
 1. **One evaluation call a wave** (NG-Wave): FIDELITY's W7, x0.62 argued, dropped from PLAN without a line. The memo helps repeated stages, random logic keeps the loss.
 2. **Blocks of one wave on several cores** (NG-Par): independent, never counted.
 3. **One card family** (R4-Card): every number above is one BSIM4 card pair.
-4. **No mesh transient and no extracted design** has ever been compared; the only mesh transient fails in the core (RQ-38).
+4. **No extracted design** has ever been compared. Mesh transients are cases since the bug that failed them was fixed (RQ-38, DECISIONS SC6).
 5. **The busy set has never run on real cores or against OpenMP**, and PLAN has no estimate for it. Replay gains 1.4 to 2x there, not 200.
 6. **The sweeps miss 3x on one worker even after the new starts** (0.71 and 0.59x): the model is 86% of the time.
 7. **The samplers' start loses**: 23 iterations against 22 with the wave order, 31 evaluations a transistor (branch `start`). Junction start may cure it.

@@ -55,6 +55,8 @@ pub const CmosGrid = struct {
     coupling_farads: f64 = 0.5e-15,
     /// Every row's input, in volts.
     input_volts: f64 = 0,
+    /// Whether the input is `cmos.pulseInput`'s in place of `input_volts`.
+    pulse: bool = false,
     /// A load between the two meshes at every point, in ohms, so that the
     /// supplies drop along them at an operating point; null for none.
     load_ohms: ?f64 = null,
@@ -67,7 +69,7 @@ pub const CmosGrid = struct {
 };
 
 /// Builds the grid from production model `kind`, every row's input held
-/// at `input_volts`. Nodes: both meshes (`p<row>_<stage>`), `vdd`'s pad is the first
+/// at `input_volts`, or pulsed. Nodes: both meshes (`p<row>_<stage>`), `vdd`'s pad is the first
 /// supply point, `in`, then row by row each stage's wire and output.
 /// Caller owns the circuit and must `deinit` it.
 /// Asserts at least one row, one stage and one segment.
@@ -84,6 +86,7 @@ pub fn cmosGrid(gpa: Allocator, kind: device.Kind, shape: CmosGrid) Allocator.Er
         .nodes = nodes,
         .name_bytes = nodes * cells.name_bytes_max,
         .voltage_sources = 5,
+        .waveform_values = if (shape.pulse) 7 else 0,
         .resistors = mesh_resistors + wired + 1 + if (shape.load_ohms != null) points else 0,
         .capacitors = 2 * points + 2 * wired,
         .batches = 3,
@@ -104,7 +107,7 @@ pub fn cmosGrid(gpa: Allocator, kind: device.Kind, shape: CmosGrid) Allocator.Er
     parasitics.mesh(&builder, &names, shape.stages, .{}, vss);
     try feedMeshes(&builder, shape.feed, vdd[0], vss[0]);
     const input = builder.node("in");
-    builder.voltageSource(input, ground, shape.input_volts);
+    if (shape.pulse) cmos.pulseInput(&builder, input) else builder.voltageSource(input, ground, shape.input_volts);
     if (shape.load_ohms) |ohms| for (vdd, vss) |high, low| builder.resistor(high, low, ohms);
 
     // Each row's wires, kept to couple the next row's to them segment by segment.

@@ -647,9 +647,8 @@ is docs/TESTING.md; the rows above are the foundation's and the slice's.
 ## 12. Known gaps
 
 - Every body that is not built is a row of the known-gap table,
-  `tests/known_gaps.zig`, listed in docs/TESTING.md: four rows today
-  (`bsim4_resistance_modes`, `exact_product_front`,
-  `periodic_digital_state`, `warped_envelope`). Each row's check runs and
+  `tests/known_gaps.zig`, listed in docs/TESTING.md: three rows today
+  (`exact_product_front`, `periodic_digital_state`, `warped_envelope`). Each row's check runs and
   must fail as its row says.
 - Cards: every exported CUDA entry (31) matched the host's width-1 run bit
   for bit on an L4, two A100s and an H100 (DECISIONS G1, G2,
