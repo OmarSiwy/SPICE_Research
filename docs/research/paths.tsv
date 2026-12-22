@@ -34,9 +34,7 @@ D-D17	closed, measured: as D-RM4	closed, priced: as D-RM4
 D-D8	closed, argued: its verdict	not judged
 D-F4	changes no cost	changes no cost
 D-G4	closed, measured: its verdict	not judged
-D-K1	closed, argued: its verdict	not judged
 D-K12r	closed, measured: its verdict	not judged
-D-K14	closed, argued: its verdict	not judged
 D-K23c	closed, argued: its verdict	not judged
 D-K2t	closed, argued: its verdict	not judged
 D-K6a	closed, measured: its verdict	not judged
@@ -141,7 +139,6 @@ pf-solver	closed, measured: its verdict	not judged
 pl-prefetch	closed, measured: its verdict	not judged
 r1-A14	closed, measured: its verdict	not judged
 r1-A8	closed, measured: its verdict	not judged
-R1-Dwood	closed, argued: its verdict	not judged
 r1-pars	closed, measured: its verdict	not judged
 r1-tables	closed, argued: its verdict	not judged
 R2-ABJ	not judged	closed, argued: its verdict
@@ -225,7 +222,6 @@ r5t-C8	closed, argued: its verdict	not judged
 r5t-C9	closed, argued: its verdict	not judged
 r5t-R3	closed, measured: its verdict	not judged
 r5t-R4	closed, measured: its verdict	not judged
-r5t-R5	closed, argued: its verdict	not judged
 r5t-R6	closed, argued: its verdict	not judged
 r5w-sweep	closed, measured: its verdict	not judged
 RS-Acc0	closed, measured: its verdict	not judged
@@ -240,3 +236,14 @@ Y1a	closed, measured: its verdict	not judged
 Y2a	closed, measured: its verdict	not judged
 Y3a	closed, measured: its verdict	not judged
 Y5b	closed, measured: its verdict	not judged
+Y5c	taken: 13 factors and 5.8 sweeps an iteration on `logic_10k`, measured	taken up by the `card` batch: one factor for a whole window, applied as an inverse of depth 1
+es-stale	closed, measured: linear part 1.5 to 2.7 times that of the thinned device-free factor	closed, priced: 25 factors a run on `logic_10k` instead of 13, each with 490 dependent levels in the full L; Y5c shares one over a window
+lin-shared-factor	taken: 8 right sides a sweep at 9.5 us each against 33.5 alone, measured	taken: the `card` batch solves a whole window on one factor
+D-K16s	taken: 3.5x a right side at 8 lanes, measured	taken: many right sides are what gives a card its width
+D-K18	taken: 3% more sweeps for half the bytes, measured	taken: f32 also in the `card` batch, under an f64 residual
+R1-Dwood	closed, counted: 33 to 7,000 solves an iteration against 4 to 7	closed, counted: the solves would run side by side, but a dense system of 33 to 7,000 unknowns has to be factored every iteration, where Y5c factors nothing
+r5t-R5	closed, measured: factors are 6 to 9% of the linear part, and each changes every row	closed, counted: 13 factors a run are left to save, none of them partial
+ES-silca	closed, counted: at least as many factors as Y5c (12 to 24 a run)	closed, counted: the same
+D-K1	closed, counted: at most 0.3 us of an 84 us iteration	closed, priced: a factor of under 1,100 products is shorter than one launch (7.5 us)
+D-K14	closed, measured: ours is within 5% on four layouts	closed, counted: the same orders serve a card; the factor is made 13 times a run
+lin-many-orderings	closed, measured: at most 12% of a factor, 1% of the linear part	closed, counted: at most 12% fewer products in 13 factors a run; work is not what binds there

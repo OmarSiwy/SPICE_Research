@@ -21,7 +21,7 @@
 - **What would improve or reopen it.** On a card (2.2 to 8.8x for one right-hand side on stand-ins) and for many right-hand sides. Reopen with the card path.
 - **Evidence.** Never beats replay on this CPU except 1.12x on a thin ring at 64 shared right-hand sides. Best number: 1.12x (core); levels 1,691 to 301. [DECISIONS K16](../../DECISIONS.md#depth-ordering-supernodes-solve-forms-the-factor-cache-plan-phase-4a). Code: `src/solver/linear/sparse_lu/solve_forms.zig`.
 
-### D-K16s One shared factor for many right-hand sides: OPEN: re-judge
+### D-K16s One shared factor for many right-hand sides: TAKEN (for windows, with Y5c)
 
 - **What it is.** 64 lanes read one factor instead of 64 copies.
 - **Reasoning.** When 64 right-hand sides read one factor, each loaded value serves 64 lanes, and the solve ran 7 to 15x faster than 64 copies. The result was filed under solve forms and reaches a session only through B4's pin.
@@ -29,6 +29,8 @@
 - **Lesson.** The largest measured factor in the solve chapter is behind a pin, because it was a by-product of an experiment that lost.
 - **What would improve or reopen it.** Sensitivity with many parameters and transposed solves with many outputs already share one factor: wire those first, they are exact. Then ensembles (D-RM8).
 - **Evidence.** 7 to 15x faster than per-lane copies (core). Best number: 7 to 15x (core). [DECISIONS K16](../../DECISIONS.md#depth-ordering-supernodes-solve-forms-the-factor-cache-plan-phase-4a), [DECISIONS RM8](../../DECISIONS.md#the-remaining-items-plan-phase-7). Code: `sparse_lu.solveShared`.
+
+**2026-12-22, campaign.** Measured again on a sparse f32 L: 33.5 us for one right side, 75.9 for 8, about 160 for 16, one core. Eight lanes give 3.5x, sixteen no more on that machine. On dense f32 fronts of `mgmt_protect` 8 cost 37.9 ms and 16 cost 28.3 against 8.9 for one: there sixteen is the width (an Intel core with AVX-512, alone). [report](../../../research/campaign/matrix/REPORT.md).
 
 ### D-K17 Reordered partitioned inverse: OPEN
 
@@ -45,6 +47,8 @@
 - **What it assumed.** On sky130 meshes f32 cost no extra iteration; the gain is half the bytes, which matters past L2.
 - **What would improve or reopen it.** Scaled condition below 1/eps(f32).
 - **Evidence.** Used by the torn mesh factor when pinned. Best number: within 2^-12 of the double factor (core tests). [DECISIONS K18](../../DECISIONS.md#depth-ordering-supernodes-solve-forms-the-factor-cache-plan-phase-4a), [DECISIONS P8](../../DECISIONS.md#steady-periodic-steady-state-pac-and-pnoise-digital-primitives-plan-phase-5). Code: `src/solver/linear/torn_krylov/`.
+
+**2026-12-22, campaign.** Held factors in f32 need 3% more sweeps than in f64, down to a stop of 1e-12 V, on `digital_pll` and `logic_1k`; a sweep of `mgmt_protect` takes 8.9 ms against 19.4. So f32 costs nothing in accuracy while the residual is f64. [report](../../../research/campaign/matrix/REPORT.md).
 
 ### D-K19 Exact-product front kernel (B3): DISCARDED
 
@@ -113,10 +117,13 @@
 - **What would improve or reopen it.** Same experiment as D-K15's: the torn solver with the mesh's old factor on a real transient (RQ-38 first).
 - **Evidence.** On the synthetic mesh 5 iterations to 1e-6 at a 9% mismatch, 11 at 2x. Best number: 5 iterations (prototype). [round 1, E. Experiments](../sources/lead/RESEARCH-challengers.md#e-experiments). Code: missing.
 
-### R1-Dwood Correct a factor for the few devices that changed: OPEN: re-judge
+### R1-Dwood Correct a factor for the few devices that changed: DISCARDED
 
 - **What it is.** Woodbury's identity on the changed columns.
 - **Reasoning.** If k columns changed, the old factor plus a k by k system gives the exact answer. Rejected in one line because GMRES on the stale factor needs at most rank + 1 steps without bookkeeping.
 - **What it assumed.** Many devices changing every iteration, and one right-hand side. With replay, a quiet or half-quiet circuit re-evaluates perhaps 5 to 50 devices an iteration, each touching about 3 columns.
 - **What would improve or reopen it.** Arithmetic first: k = 100 columns cost 100 solves to set up, so it needs a factor dearer than about 100 solves. On extracted designs that holds, on the 13 cases it does not. Kill unless such a design is in the set.
 - **Evidence.** Said to equal stale-factor GMRES in rank + 1 iterations. Best number: no number. [round 1, D. Considered](../sources/lead/RESEARCH-challengers.md#d-considered-and-rejected). Code: none.
+
+**2026-12-22, campaign.** Bounded by counts. Each changed column costs a solve, so it must beat the 4 to 7 sweeps an iteration of Y5c with fewer than 4 to 7 changed columns. Replay (the `evaluations` batch) leaves 10,444 / 4.41 = 2,370 devices awake on `logic_10k`, 11 on `tran_post_2k`, each with about three columns. [report](../../../research/campaign/matrix/REPORT.md).
+

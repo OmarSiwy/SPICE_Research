@@ -74,7 +74,7 @@ Reasoning behind [the topic file](../07-large-and-post-layout.md). Conventions a
 - **What would improve or reopen it.** Kill if the trial solve alone is as right on changing device states.
 - **Evidence.** [r4 bigdesigns G3](../sources/r4/bigdesigns/REPORT.md#g3-growth-rate-probe-as-the-planners-test-for-a-lumped-preconditioner)
 
-### Y5c Device-free symmetric factor as preconditioner: OPEN: re-judge
+### Y5c Device-free symmetric factor as preconditioner: TAKEN (where a factor is dear; counted, timed on one core)
 
 **Settled 2026-12-22 (check): `never tested`.** Lanes disagreed (solve: hook). Same idea, same evidence; the status above is the one the code and the sources support.
 
@@ -84,6 +84,8 @@ Reasoning behind [the topic file](../07-large-and-post-layout.md). Conventions a
 - **Lesson.** Ranked by its worst step, where its merit is sharing across a batch.
 - **What would improve or reopen it.** Next, cheap: iterations at 0.5, 1, 2, 5 ps on four real patterns, then 16 lanes of different states on one factor with 64-lane solves. Add the *average* device conductance to P (a symmetric guess) and count again. Kill if g exceeds 30 at 2 ps.
 - **Evidence.** [r4 crossfield2 §5](../sources/r4/crossfield2/REPORT.md#5-implicit-explicit-and-operator-splitting-integrators), [r4 crossfield2 delta](../sources/r4/crossfield2/DELTA.md#new-or-changed-hooks)
+
+**2026-12-22, campaign.** Real BSIM4 on real layouts, for the first time. One f32 factor of wires, capacitances and a mean conductance a card, for each length of step, serves every state: 12 to 24 factors a transient. GCR solves the exact matrix to 1e-5 of the update (`share=1e-5 relative=1`) with ce-publish: 4.4 sweeps an iteration over the full cases, 5.8 on `logic_10k`, 6.8 on `digital_pll`; iterations within 0.1% of exact solves over all cases, equal on twelve circuits it had not seen. A stop with a floor at a tenth of the tolerance was 850 times over the accuracy limit on an open amplifier. Its old kill line (over 30 iterations at 2 ps) was not met. Two exact solvers agree to 1e-13 V, so what is left apart is the stop. The committed rule chose no stop at first; the report says so. [report](../../../research/campaign/matrix/REPORT.md).
 
 ### Y5b Fixed passes with a device-free factor (splitting, IMEX): DISCARDED
 

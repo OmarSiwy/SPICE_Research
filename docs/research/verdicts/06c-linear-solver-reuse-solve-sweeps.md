@@ -46,7 +46,7 @@ Conventions as in [06a](06a-linear-solver-factor.md). The question that decides 
 - **What would improve or reopen it.** Next: `housekeeping` and RAM128 with 1, 5 and 20% of the devices re-valued, factor from the unchanged state; count g. Then the same with one factor for 16 step sizes. Kill if median g exceeds 40. Cheap, no new structure needed, and the fallback already exists.
 - **Evidence.** [ESpice 07](../sources/espice/07-prior-work.md#closed-in-this-codebase), [r4 bigdesigns §2](../sources/r4/bigdesigns/REPORT.md#2-larger-designs-how-the-numbers-move-with-size-m), [round 1 E](../sources/lead/RESEARCH-challengers.md#e-experiments), [round 1 D](../sources/lead/RESEARCH-challengers.md#d-considered-and-rejected), [BENCH §15.2](../../BENCH.md#152-the-solve-forms-on-this-cpu). Code: `gmres.zig` and `cache.zig` hold the parts.
 
-### lin-shared-factor One nominal factor for a whole batch (A4's solver side): OPEN: re-judge
+### lin-shared-factor One nominal factor for a whole batch (A4's solver side): TAKEN (as Y5c)
 
 - **What it is.** All lanes iterate with one factor: x_i minus J0 inverse times F(x_i). Memory is one factor plus M vectors.
 - **Reasoning.** Built for Monte Carlo (B4) and reachable only by a pin. A toy at DC contracts at 0.014 an iteration; a lane that switches region leaves the basin, and then J0 becomes its GMRES preconditioner.
@@ -54,6 +54,8 @@ Conventions as in [06a](06a-linear-solver-factor.md). The question that decides 
 - **Lesson.** Kept in the ensemble corner though it is a property of a *batch*.
 - **What would improve or reopen it.** Next: contraction of one factor over 16 consecutive steps of a busy circuit, chord first, then GMRES on it. Kill if over a quarter of the steps need their own factor.
 - **Evidence.** [round 2 A4](../sources/lead/RESEARCH-challengers-v2.md#a4-shared-factor-ensemble-newton-strengthened-on-h2-fused-into-b4), [round 1 A4](../sources/lead/RESEARCH-challengers.md#a4-shared-factor-ensemble-newton), [BENCH §15.2](../../BENCH.md#152-the-solve-forms-on-this-cpu), [DECISIONS K16](../../DECISIONS.md#depth-ordering-supernodes-solve-forms-the-factor-cache-plan-phase-4a). Code: `estimate/`, `operating_point.Batch.chord`.
+
+**2026-12-22, campaign.** Its question, how many consecutive steps can share a factor, has the answer all of them of about equal length: Y5c holds one for each length of step for the whole run, and no case at steps up to 10 ps fell back on its own factor (kill line: a quarter of the steps). With 8 right sides side by side the thinned sweep of `logic_10k` costs 9.5 us each against 33.5 alone, 16 cost about 10. What a window adds in rounds was not counted here. [report](../../../research/campaign/matrix/REPORT.md).
 
 ### ES-C2 Confirming solve on the held factor, values-only last iteration (r5-S7): OPEN: re-judge
 
@@ -249,13 +251,15 @@ Conventions as in [06a](06a-linear-solver-factor.md). The question that decides 
 - **What would improve or reopen it.** Lanes sharing one preconditioner factor (`lin-shared-factor`).
 - **Evidence.** [ESpice 07](../sources/espice/07-prior-work.md#published-numbers)
 
-### ES-silca Successive variable chord (SILCA): OPEN
+### ES-silca Successive variable chord (SILCA): DISCARDED
 
 - **What it is.** Freeze device conductances over ranges of voltage so that the matrix takes few distinct values and factors repeat.
 - **Reasoning.** Known to ESpice from an abstract, with a competitor's remark about stability. It is the piecewise version of chord Newton: its value is not fewer iterations but factors that *repeat*, and in a batch many lanes would then hold the same factor.
 - **What it assumed.** SPICE3 without replay.
 - **What would improve or reopen it.** Next: quantise conductances to steps of 10% on recorded iterates; count distinct matrices per block and iterations. Kill if iterations rise over 1.5x.
 - **Evidence.** [ESpice 07](../sources/espice/07-prior-work.md#published-numbers)
+
+**2026-12-22, campaign.** It makes factors repeat by freezing conductances over ranges of voltage. Y5c needs no repetition: no device enters its factor, and one is made for each length of step, which SILCA would need as well. So it cannot need fewer factors, and it changes the matrix that is solved. [report](../../../research/campaign/matrix/REPORT.md).
 
 ### ES-bbd Bordered block diagonal form with block bypass: OPEN
 
