@@ -60,6 +60,15 @@ const regions = &forecast.run_regions;
 const repeats_max = 16;
 /// Every analysis a forecast covers.
 const kinds = std.enums.values(Kind);
+/// The reference query of each analysis: long enough that a round's share of
+/// the one-off work is a user's, short enough for a calibration.
+const reference_rows: run.Parameters = .{
+    .op = &.{.{}},
+    .dc = &.{.{ .swept = .{ .source = .from(1) }, .start = 0, .stop = 1.2, .step = 1.2 / 63.0 }},
+    .tran = &.{.{ .end = 0.5e-9, .print_step = 10e-12 }},
+    .ac = &.{.{ .source = .from(1), .sweep = .{ .points = 50, .start = 1e6, .stop = 1e11 } }},
+};
+
 /// One size, one analysis and one thread count: the median nanoseconds of a
 /// round of each stage; for the evaluation, its ratio to the bare pass.
 const Measured = struct { size: [regions.len]u64, value: [regions.len]f64, sample: plan.machine.Sample };
@@ -114,27 +123,11 @@ fn chain(gpa: Allocator, stages: u32) Allocator.Error!Circuit {
     return circuits.cmosChain(gpa, kind, .{ .stages = stages, .pulse = true, .n = bench_cards.bsim4_nch.parameters, .p = bench_cards.bsim4_pch.parameters });
 }
 
-/// The reference query of `kind`: long enough that a round's share of the
-/// one-off work is a user's, short enough for a calibration.
 fn sessionOf(arena: Allocator, circuit: *const Circuit, kind: Kind, machine: *const Machine) Allocator.Error!run.Session {
-    var parameters: run.Parameters = .{};
-    parameters.op = &.{.{}};
     const tag = switch (kind) {
-        .op => run.tagOf("op"),
-        .dc => tag: {
-            parameters.dc = &.{.{ .swept = .{ .source = .from(1) }, .start = 0, .stop = 1.2, .step = 1.2 / 63.0 }};
-            break :tag run.tagOf("dc");
-        },
-        .tran => tag: {
-            parameters.tran = &.{.{ .end = 0.5e-9, .print_step = 10e-12 }};
-            break :tag run.tagOf("tran");
-        },
-        .ac => tag: {
-            parameters.ac = &.{.{ .source = .from(1), .sweep = .{ .points = 50, .start = 1e6, .stop = 1e11 } }};
-            break :tag run.tagOf("ac");
-        },
+        inline else => |known| run.tagOf(@tagName(known)),
     };
-    return .{ .circuit = circuit, .queries = try arena.dupe(core.Query, &.{.{ .analysis = tag, .params = 0 }}), .parameters = parameters, .machine = machine };
+    return .{ .circuit = circuit, .queries = try arena.dupe(core.Query, &.{.{ .analysis = tag, .params = 0 }}), .parameters = reference_rows, .machine = machine };
 }
 
 /// Runs one reference query `repeats` times on `threads` threads, after a

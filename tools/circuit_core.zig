@@ -38,7 +38,7 @@ const help =
     \\and builds circuits through the library
     \\(docs/EXTENDING.md). <dump> is a plain list of a
     \\circuit's elements, for tests and tools
-    \\(src/description/root.zig).
+    \\(src/description.zig).
     \\
 ;
 

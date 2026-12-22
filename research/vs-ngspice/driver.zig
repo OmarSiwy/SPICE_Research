@@ -11,7 +11,7 @@
 //! an option of `core.Accuracy` set by its name (`accuracy.itl1=200`).
 //! The first run of the process is cold (`run_ns` lists every run in order).
 //!
-//! The description's text is `src/description/root.zig`'s.
+//! The description's text is `src/description.zig`'s.
 //!
 //! Contents:
 //! - `pub fn main(init: std.process.Init) !void`

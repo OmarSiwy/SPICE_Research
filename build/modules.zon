@@ -64,7 +64,7 @@
         // The spine of a session: below every module it drives.
         .{ .name = "run", .path = "src/run/root.zig", .imports = .{ "core", "probe", "exec", "solver", "device", "assembly", "registry", "output", "techniques", "analyses", "sched", "plan" } },
         // A plain dump of one circuit and one analysis, for tests and tools: never a netlist.
-        .{ .name = "description", .path = "src/description/root.zig", .imports = .{ "core", "device", "plan", "run" } },
+        .{ .name = "description", .path = "src/description.zig", .imports = .{ "core", "device", "plan", "run" } },
         // What a front end calls: how long its session will take here, the ways to run it, the calibration, the log's records.
         .{ .name = "advise", .path = "src/advise/root.zig", .imports = .{ "core", "probe", "exec", "events", "solver", "device", "registry", "circuits", "bench_cards", "plan", "forecast", "calibrate", "run" } },
         // The documents a suite checks, embedded so that an edit to one reruns it.

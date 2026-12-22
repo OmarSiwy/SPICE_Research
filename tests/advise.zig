@@ -21,6 +21,15 @@ const run = @import("run");
 /// The machine of these tests: two cores, a card, and a stage row for each analysis.
 const hardware: advise.Hardware = .{ .cpu = "fixture", .cores = 2 };
 
+const op_queries = [_]core.Query{.{ .analysis = run.tagOf("op"), .params = 0 }};
+const tran_queries = [_]core.Query{.{ .analysis = run.tagOf("tran"), .params = 0 }};
+const op_rows = [_]OpRow{.{}};
+const tran_rows = [_]TranRow{.{ .end = 0.3e-9, .print_step = 10e-12 }};
+const OpRow = @typeInfo(@FieldType(run.Parameters, "op")).pointer.child;
+const TranRow = @typeInfo(@FieldType(run.Parameters, "tran")).pointer.child;
+
+// ---- private ----
+
 /// A calibration of `hardware` in `arena`: every kernel of `circuit`'s plan
 /// at 1 us a device, every stage at 1 us a round on one thread and 0.6 on two.
 fn calibrationOf(arena: std.mem.Allocator, circuit: *const core.circuit.Circuit, cards: []const plan.machine.Card) !advise.calibration.Calibration {
@@ -62,16 +71,11 @@ fn chain(stages: u32) !core.circuit.Circuit {
 }
 
 fn operatingPoint(circuit: *const core.circuit.Circuit, machine: *const plan.machine.Machine) run.Session {
-    return .{ .circuit = circuit, .queries = &.{.{ .analysis = run.tagOf("op"), .params = 0 }}, .parameters = .{ .op = &.{.{}} }, .machine = machine };
+    return .{ .circuit = circuit, .queries = &op_queries, .parameters = .{ .op = &op_rows }, .machine = machine };
 }
 
 fn transient(circuit: *const core.circuit.Circuit, machine: *const plan.machine.Machine) run.Session {
-    return .{
-        .circuit = circuit,
-        .queries = &.{.{ .analysis = run.tagOf("tran"), .params = 0 }},
-        .parameters = .{ .op = &.{.{}}, .tran = &.{.{ .end = 0.3e-9, .print_step = 10e-12 }} },
-        .machine = machine,
-    };
+    return .{ .circuit = circuit, .queries = &tran_queries, .parameters = .{ .op = &op_rows, .tran = &tran_rows }, .machine = machine };
 }
 
 test "a preview holds the plan a run then follows, of the query and of what it needs first" {
