@@ -179,9 +179,12 @@ pub const Stage = struct {
     /// Bit-equal bypass's planes, when the lane batch runs with it;
     /// `linearize` evaluates every instance without them.
     bypass: ?Remembered = null,
-    /// Whether `limited` holds a cold start (`assembly.seedJunctions`): the
-    /// next `linearize` evaluates each limiting batch there, unlimited.
-    junction_start: bool = false,
+    /// The lanes the next `linearize` starts cold (`assembly.seedJunctions`):
+    /// every limiting batch at its model's cold-start point, unlimited.
+    junction_lanes: []bool,
+    /// Whether `linearize` takes `limited` as the points to evaluate at, not
+    /// as the previous ones: set only while a cold start is evaluated.
+    unlimited: bool = false,
     /// Whether the system being solved has no `dq/dt`: a production batch
     /// then stages no charge and no capacitance (`linearize_static`), and
     /// those cells hold nothing until the next evaluation with it false.
@@ -212,6 +215,9 @@ pub const Stage = struct {
         for (circuit.batches) |batch| needed = @max(needed, columnsNeeded(batch));
         const columns = try gpa.alloc([*]f64, needed);
         errdefer gpa.free(columns);
+        const junction_lanes = try gpa.alloc(bool, lane_count);
+        errdefer gpa.free(junction_lanes);
+        @memset(junction_lanes, false);
         for (circuit.batches, layout.offsets) |batch, row| {
             const lanes = fields[@as(usize, row.first_field) * lane_count ..][0 .. batch.values.len * lane_count];
             for (batch.values, 0..) |value, entry| @memset(lanes[entry * lane_count ..][0..lane_count], value);
@@ -220,7 +226,7 @@ pub const Stage = struct {
             .none => null,
             .bit_equal => try .init(gpa, circuit, layout, lane_count),
         };
-        var stage: Stage = .{ .lane_count = lane_count, .staged = layout.staged, .unknowns = unknowns, .fields = fields, .cells = cells, .limited = limited, .state = state, .columns = columns, .bypass = remembered };
+        var stage: Stage = .{ .lane_count = lane_count, .staged = layout.staged, .unknowns = unknowns, .fields = fields, .cells = cells, .limited = limited, .state = state, .columns = columns, .junction_lanes = junction_lanes, .bypass = remembered };
         for (circuit.batches, layout.offsets) |batch, row| {
             const record = device.layoutOf(device.kindOf(batch));
             for (record.state_defaults[0..record.state_count], 0..) |default, index| {
@@ -238,6 +244,7 @@ pub const Stage = struct {
         gpa.free(stage.cells);
         gpa.free(stage.limited);
         gpa.free(stage.columns);
+        gpa.free(stage.junction_lanes);
         stage.state.deinit(gpa);
         if (stage.bypass) |*remembered| remembered.deinit(gpa);
         stage.* = undefined;
