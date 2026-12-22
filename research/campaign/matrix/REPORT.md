@@ -117,6 +117,8 @@ Forms: mx-whole with `renew=25` and `whole` = 1, 1.5, and 1e9 (never chosen ahea
 
 Added before any result was read (15:50, asked for by the lead): on those three decks (3) is **undecided** until the reference holds still; `run/mx-fine` halves it further (`LEAST_STEP`). And each form is also read by its whole linear cost against ngspice with KLU on the same deck, since a quiet stretch has few steps: reported beside (4), which stays as committed.
 
+**A control, committed before it ran (22 Dec, 16:55).** With `renew=25` nine of twelve decks are in; all pass but `digital_pll@100`, which fails (2) and (3), as it did for every form before, with and without fallbacks. There ngspice and our exact solver differ too (2,860 and 2,892 iterations, 1.47 and 1.48 V at the worst). Control: the exact solver against itself, with only the elimination order changed (`run/mx-control`), on `digital_pll@100`, `^100` and `@30`. If two exact solvers part on a deck by more than (2) or (3) allow, that deck cannot judge a linear solver by (2) or (3) and is named as such; if they do not, the form fails there and the line is not met.
+
 ## Blocks in time on 16 cores (22 Dec, second sitting): FAILS its line, by a floor
 
 Line: the linear part of `digital_pll` under 40 ms on 16 cores. Counts are the `card` batch's (`layouts.txt`, `chain.txt`: ngspice's grid, stop 1e-3, ce-publish, added error under 1e-6 V); times are ours, one EPYC 9654 core and its 4-core split (`logs/real_1_split.jsonl`): product 16.4 us a step, orthogonalisation against six directions 8.4 us, sweep of the thinned L 32 us on one core and 18.4 us on four. Nothing coupled in time was timed here: this is a price, and its first column leaves out every barrier, the memory's limits and the preconditioner itself.
