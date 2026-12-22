@@ -30,13 +30,6 @@ pub const Staged = struct {
     places: []const u16,
     /// The same for `residual`, whose staged outputs are the `f` and `q` ones.
     residual_places: []const u16,
-    /// The outputs that hold the device's own charges, one a site and
-    /// contiguous, whether or not a kernel serves the card: what a bound on
-    /// each charge's truncation error reads, as SPICE's does.
-    charges: Charges,
-
-    /// Outputs `first` to `first + count`.
-    pub const Charges = struct { first: u32, count: u32 };
 };
 
 /// What `batch` stages. Slices live in `arena` or are the record's own.
@@ -46,7 +39,7 @@ pub fn of(arena: Allocator, batch: Batch) Allocator.Error!Staged {
     const merges_none = for (batch.merges, 0..) |root, unknown| {
         if (root != unknown) break false;
     } else true;
-    if (merges_none) return .{ .outputs = all, .places = &.{}, .residual_places = &.{}, .charges = chargesOf(record, all) };
+    if (merges_none) return .{ .outputs = all, .places = &.{}, .residual_places = &.{} };
     assert(batch.merges.len == record.unknown_count);
     const outputs = try arena.alloc(abi.Output, all.len);
     const places = try arena.alloc(u16, all.len);
@@ -62,7 +55,6 @@ pub fn of(arena: Allocator, batch: Batch) Allocator.Error!Staged {
             outputs[staged] = output;
             staged += 1;
         }
-        assert(output.plane != .s); // only a kernel has them, and it merges nothing
         if (output.plane != .f and output.plane != .q) continue;
         // The `f` and `q` outputs alone, numbered in the same order.
         var position: u16 = 0;
@@ -71,21 +63,10 @@ pub fn of(arena: Allocator, batch: Batch) Allocator.Error!Staged {
         residuals += 1;
     }
     assert(residuals == record.residual_count);
-    return .{ .outputs = outputs[0..staged], .places = places, .residual_places = residual_places, .charges = chargesOf(record, outputs[0..staged]) };
+    return .{ .outputs = outputs[0..staged], .places = places, .residual_places = residual_places };
 }
 
 // ---- private ----
-
-/// Where `outputs` hold the device's charges: the `s` ones of a kernel, a model's own `q`.
-fn chargesOf(record: *const abi.Layout, outputs: []const abi.Output) Staged.Charges {
-    const plane: abi.Plane = if (record.charge_count != 0) .s else .q;
-    const first = for (outputs, 0..) |output, index| {
-        if (output.plane == plane) break index;
-    } else return .{ .first = 0, .count = 0 };
-    const count: u32 = if (plane == .s) record.charge_count else record.site_count;
-    for (outputs[first..][0..count]) |output| assert(output.plane == plane);
-    return .{ .first = @intCast(first), .count = count };
-}
 
 /// `output` over the unknowns its own merge into; a charge's row is its site.
 fn merged(merges: []const u8, output: abi.Output) abi.Output {
@@ -93,10 +74,10 @@ fn merged(merges: []const u8, output: abi.Output) abi.Output {
         .plane = output.plane,
         .row = switch (output.plane) {
             .f, .g => merges[output.row],
-            .q, .c, .s => output.row,
+            .q, .c => output.row,
         },
         .column = switch (output.plane) {
-            .f, .q, .s => 0,
+            .f, .q => 0,
             .g, .c => merges[output.column],
         },
     };

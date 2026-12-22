@@ -96,10 +96,9 @@ pub fn inLanes(kind: Kind) bool {
     return vera_map.baseOf(index) != index;
 }
 
-/// The model whose cards kernel `kind` serves; `kind` for a model.
-/// Asserts that `kind` is a production model or kernel.
+/// The model whose cards kernel `kind` serves; `kind` itself for a model.
 pub fn modelOfKernel(kind: Kind) Kind {
-    return kindOfProduction(vera_map.baseOf(productionOf(kind).?));
+    return kindOfProduction(vera_map.baseOf(productionOf(kind) orelse return kind));
 }
 
 /// The kind of production model or kernel `index` of `vera_map`.
@@ -126,8 +125,7 @@ pub fn entriesOf(kind: Kind) *const abi.Evaluations {
 comptime {
     for (hand_written, 0..) |D, index| assert(std.mem.eql(u8, @tagName(@as(Kind, @fromBackingInt(index))), D.name));
     // `layoutFrom` converts a contract plane to the ABI's by its backing integer.
-    const planes = @typeInfo(contract.Plane).@"enum".field_names;
-    for (planes, @typeInfo(abi.Plane).@"enum".field_names[0..planes.len]) |a, b| assert(std.mem.eql(u8, a, b));
+    for (@typeInfo(contract.Plane).@"enum".field_names, @typeInfo(abi.Plane).@"enum".field_names) |a, b| assert(std.mem.eql(u8, a, b));
 }
 
 // ---- private ----

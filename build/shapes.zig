@@ -39,10 +39,6 @@ pub const all = [_]Shape{
     .{ .name = "bsim4va_bench_flags", .model = "bsim4va", .reference = "s", .units = false, .cards = &bench },
     .{ .name = "bsim4va_bare_flags", .model = "bsim4va", .reference = "s", .units = false, .cards = &bare },
     .{ .name = "bsim4va_ptm45_flags", .model = "bsim4va", .reference = "s", .units = false, .cards = &ptm45 },
-    .{ .name = "psp103_n", .model = "psp103", .reference = "S", .units = true, .cards = &psp_n },
-    .{ .name = "psp103_p", .model = "psp103", .reference = "S", .units = true, .cards = &psp_p },
-    .{ .name = "psp103_n_flags", .model = "psp103", .reference = "S", .units = false, .cards = &psp_n },
-    .{ .name = "psp103_p_flags", .model = "psp103", .reference = "S", .units = false, .cards = &psp_p },
 };
 
 /// The round-4 bench cards with their junctions, as the decks give them:
@@ -61,10 +57,6 @@ const ptm45 = [_]Shape.Card{
     .{ .path = "models/cards/ptm45hp_nmos.zon", .parameters = mos("0.1e-6", "45e-9", junctions("0.0105e-12", "0.41e-6")) },
     .{ .path = "models/cards/ptm45hp_pmos.zon", .parameters = mos("0.2e-6", "45e-9", junctions("0.021e-12", "0.61e-6")) },
 };
-/// PSP103's defaults, a shape a polarity: its body branches on `TYPE`.
-const psp_n = [_]Shape.Card{.{ .parameters = mos("1e-6", "0.1e-6", ".{ .name = \"type\", .value = 1.0 },") }};
-const psp_p = [_]Shape.Card{.{ .parameters = mos("1e-6", "0.1e-6", ".{ .name = \"type\", .value = -1.0 },") }};
-
 /// The shape as Zig: `units`, `reference` and `cards`, each card its
 /// file's `parameters` and the `geometry` the shape adds.
 pub fn cardsModule(b: *Build, shape: Shape) *Build.Module {

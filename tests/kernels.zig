@@ -89,7 +89,6 @@ fn gathered(record: *const abi.Layout, out: *const Columns, element: usize, plac
         }
     }.of;
     for (record.outputs[0..record.linearize_count], 0..) |output, index| {
-        if (output.plane == .s) continue; // it enters no row
         const value = out.values[index][element];
         const plane = &planes[@backingInt(output.plane)];
         const partial = output.plane == .g or output.plane == .c;
@@ -202,17 +201,6 @@ test "every kernel agrees with VerA's evaluation of the same card, sums over mer
         var out_whole: Columns = try .init(gpa, whole.linearize_count);
         defer out_whole.deinit(gpa);
         out_whole.run(device.entriesOf(model).linearize, card, &in_whole, 1, 0, count);
-
-        // The device's own charges, site by site, beside the sums.
-        for (record.outputs[0..record.linearize_count], out.values) |output, column| if (output.plane == .s) {
-            const at = for (whole.outputs[0..whole.linearize_count], 0..) |candidate, index| {
-                if (candidate.plane == .q and candidate.row == output.row) break index;
-            } else return error.TestUnexpectedResult;
-            var largest: f64 = 0;
-            for (out_whole.values[at]) |value| largest = @max(largest, @abs(value));
-            for (out_whole.values[at], column) |want, have| try testing.expectApproxEqAbs(want, have, 1e-9 * largest + 1e-26);
-        };
-        if (kind == .bsim4va_bench) try testing.expectEqual(@as(u8, 5), record.charge_count);
 
         const bounds: [4]f64 = .{ 1e-9, if (model == .bsim4va) 1e-9 else 1e-6, 1e-9, 1e-6 };
         const floors: [4]f64 = .{ 1e-18, 1e-15, 1e-26, 1e-26 };

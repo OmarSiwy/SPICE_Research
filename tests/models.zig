@@ -120,10 +120,10 @@ fn difference(kind: device.Kind, card: []const f64, in: [columns_max]f64, output
     return (high[0][at] - low[0][at]) / (2 * h);
 }
 
-/// The position among `residual`'s outputs of `linearize`'s output `index`, an `f`, a `q` or an `s`.
+/// The position among `residual`'s outputs of `linearize`'s output `index`, an `f` or a `q`.
 fn residualPosition(record: *const abi.Layout, index: usize) usize {
     var position: usize = 0;
-    for (record.outputs[0..index]) |output| position += @intFromBool(output.plane != .g and output.plane != .c);
+    for (record.outputs[0..index]) |output| position += @intFromBool(output.plane == .f or output.plane == .q);
     return position;
 }
 
@@ -285,7 +285,7 @@ test "the residual-only mode equals the values of the full evaluation, bitwise" 
             call(device.entriesOf(kind).linearize, card, &in, inputCount(record), &full, record.linearize_count);
             call(device.entriesOf(kind).residual, card, &in, inputCount(record), &values, record.residual_count);
             for (record.outputs[0..record.linearize_count], 0..) |output, index| {
-                if (output.plane == .g or output.plane == .c) continue;
+                if (output.plane != .f and output.plane != .q) continue;
                 try testing.expectEqual(@as(u64, @bitCast(full[0][index])), @as(u64, @bitCast(values[0][residualPosition(record, index)])));
             }
         }

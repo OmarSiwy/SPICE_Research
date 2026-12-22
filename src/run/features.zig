@@ -59,7 +59,7 @@ pub fn of(circuit: *const Circuit, jacobian_nonzeros: u64, counts: sparse_lu.Cou
     var digital: u32 = 0;
     for (circuit.batches, kernels) |batch, *kernel| {
         const kind = device.kindOf(batch);
-        kernel.* = .{ .kernel = kernelName(batch), .instances = batch.instance_count, .outputs = device.layoutOf(device.modelOf_(kind)).linearize_count };
+        kernel.* = .{ .kernel = kernelName(batch), .instances = batch.instance_count, .outputs = device.layoutOf(device.modelOfKernel(kind)).linearize_count };
         instances += batch.instance_count;
         classes += batch.class_count;
         if (device.handWrittenOf(kind) != null and device.layoutOf(kind).state_count > 0) digital += batch.instance_count;

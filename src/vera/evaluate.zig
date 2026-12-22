@@ -179,7 +179,6 @@ pub fn Evaluation(comptime V: type) type {
                             .g => partial(model, both.res[output.row], output.row, output.column),
                             .q => both.q[output.row].val(),
                             .c => if (comptime deriv_reads & (@as(u64, 1) << output.column) != 0) both.q[output.row].ddxAt(output.column) else 0,
-                            .s => comptime unreachable, // a model's sites are its own charges
                         };
                     }
                     if (full) if (chunk.iterate) |iterate| carry(row, &x, iterate, element);
