@@ -26,6 +26,7 @@ const assembly = @import("assembly");
 const plan = @import("plan");
 const timing = @import("timing.zig");
 const problems = @import("problems.zig");
+const hardware = @import("hardware.zig");
 const machine = plan.machine;
 const Host = machine.Host;
 const Known = machine.Known;
@@ -41,6 +42,8 @@ pub const Sizes = struct {
     stream_elements: usize,
     /// Timed runs of each measurement.
     repeats: u32,
+    /// Timed runs a short pass of a model may take: a shared host disturbs it more.
+    short_repeats: u32,
 };
 
 /// SPICE's pivot thresholds (`pivrel`, `pivtol`): every factor the
@@ -49,6 +52,10 @@ pub const pivoting: sparse_lu.Pivoting = .{ .relative = 1e-3, .absolute = 1e-13 
 
 /// Lanes the factor's width is chosen on: one group of the widest width.
 const width_lanes = 8;
+/// The most instances a model's width is chosen on.
+const width_instances = 1000;
+/// Instances from which a pass is long, and repeats `Sizes.repeats` times.
+const long_instances = 100_000;
 
 /// Measures the host: its identity from the operating system, then every
 /// rate on its own cores. Every slice of the result lives in `arena`;
@@ -58,15 +65,15 @@ const width_lanes = 8;
 pub fn measure(gpa: Allocator, arena: Allocator, io: std.Io, sizes: Sizes) !Host {
     if (std.debug.runtime_safety) for (sizes.instances[0 .. sizes.instances.len - 1], sizes.instances[1..]) |lower, upper| assert(lower < upper);
     assert(sizes.repeats >= 1);
-    const cpuinfo = readStreaming(gpa, io, "/proc/cpuinfo") catch null;
+    const cpuinfo = hardware.cpuinfo(gpa, io);
     defer if (cpuinfo) |text| gpa.free(text);
-    const cores = coreCount(std.Thread.getCpuCount() catch null, if (cpuinfo) |text| processors(text) else 0);
+    const cores = hardware.coreCount(cpuinfo);
     var all: exec.Pool = try .init(gpa, io, cores);
     defer all.deinit(gpa);
     var one: exec.Pool = try .init(gpa, io, 1);
     defer one.deinit(gpa);
     return .{
-        .name = if (cpuinfo) |text| try cpuName(arena, text) else "unknown",
+        .name = try hardware.cpuName(arena, cpuinfo),
         .cores = .{ .value = cores, .evidence = .measured },
         .sockets = if (cpuinfo) |text| sockets(text) else null,
         .numa_nodes = numaNodes(io),
@@ -121,56 +128,6 @@ pub fn passTime(gpa: Allocator, io: std.Io, kind: device.Kind, count: u32, pool:
 }
 
 // ---- private ----
-
-/// The whole of the file at `path`, read to its end: the kernel reports a
-/// size of zero for the files of `/proc`. Caller owns the result.
-fn readStreaming(gpa: Allocator, io: std.Io, path: []const u8) ![]u8 {
-    var file = try std.Io.Dir.openFileAbsolute(io, path, .{});
-    defer file.close(io);
-    var buffer: [4096]u8 = undefined;
-    var reader = file.readerStreaming(io, &buffer);
-    return reader.interface.allocRemaining(gpa, .limited(1 << 22));
-}
-
-/// The value of the first `key : value` line of `text`, trimmed.
-fn field(text: []const u8, key: []const u8) ?[]const u8 {
-    var lines = std.mem.splitScalar(u8, text, '\n');
-    while (lines.next()) |line| {
-        const colon = std.mem.findScalar(u8, line, ':') orelse continue;
-        if (!std.mem.eql(u8, std.mem.trim(u8, line[0..colon], " \t"), key)) continue;
-        return std.mem.trim(u8, line[colon + 1 ..], " \t");
-    }
-    return null;
-}
-
-/// The processor's name in `/proc/cpuinfo`: its `model name`, else, where
-/// that is missing or says `unknown` (a gVisor sandbox's), its vendor,
-/// family and model numbers; `unknown` when it has none of them.
-fn cpuName(arena: Allocator, text: []const u8) Allocator.Error![]const u8 {
-    if (field(text, "model name")) |model_name| if (!std.mem.eql(u8, model_name, "unknown")) return arena.dupe(u8, model_name);
-    const vendor = field(text, "vendor_id") orelse return "unknown";
-    return std.fmt.allocPrint(arena, "{s} family {s} model {s}", .{ vendor, field(text, "cpu family") orelse "?", field(text, "model") orelse "?" });
-}
-
-/// The cores the process may use: the affinity mask's count when it is
-/// between 1 and the processors `/proc/cpuinfo` lists (or that list is
-/// empty), else that list's count, else 1. The standard library counts
-/// the mask into a 10-bit sum over a buffer the kernel may fill only in
-/// part, so a count outside that range is not trusted (DECISIONS G6).
-fn coreCount(affinity: ?usize, listed: u32) u32 {
-    if (affinity) |count| if (count >= 1 and (listed == 0 or count <= listed)) return @intCast(count);
-    return @max(1, listed);
-}
-
-/// The `processor` lines of `/proc/cpuinfo`.
-fn processors(text: []const u8) u32 {
-    var count: u32 = 0;
-    var lines = std.mem.splitScalar(u8, text, '\n');
-    while (lines.next()) |line| {
-        if (field(line, "processor") != null) count += 1;
-    }
-    return count;
-}
 
 /// Distinct `physical id` values of `/proc/cpuinfo`, or null when it lists none.
 fn sockets(text: []const u8) ?Known(u32) {
@@ -275,13 +232,19 @@ fn replayTime(gpa: Allocator, io: std.Io, symbolic: *const sparse_lu.Symbolic, p
 }
 
 /// Every model's and every kernel's rows: each width's pass on one thread
-/// at the largest count, for one evaluated in lanes, and the fastest;
+/// at the largest count up to `width_instances`, for one evaluated in
+/// lanes, and the fastest;
 /// one pass per instance count on one thread at that width, and the gain
 /// of the largest pass on every core.
 fn models(gpa: Allocator, arena: Allocator, io: std.Io, one: *exec.Pool, all: *exec.Pool, sizes: Sizes) ![]const machine.HostModel {
     const kinds = std.enums.values(device.Kind);
     const rows = try arena.alloc(machine.HostModel, kinds.len);
     const largest = sizes.instances[sizes.instances.len - 1];
+    // In cache, where a circuit's batch sits: past it memory picks the width, and the noise.
+    var typical = sizes.instances[0];
+    for (sizes.instances) |count| {
+        if (count <= width_instances) typical = count;
+    }
     for (kinds, rows) |kind, *row| {
         row.* = .{ .kernel = @tagName(kind) };
         var width: exec.Width = .w1;
@@ -291,8 +254,8 @@ fn models(gpa: Allocator, arena: Allocator, io: std.Io, one: *exec.Pool, all: *e
             const widths = try arena.alloc(machine.WidthRow, candidates.len);
             row.widths = widths;
             for (candidates, widths) |candidate, *width_row| {
-                const timed = try passTime(gpa, io, kind, largest, one, candidate, sizes.repeats);
-                width_row.* = .{ .width = candidate, .size = largest, .microseconds = timed.nanoseconds * 1e-3, .evidence = .measured, .sample = timed.sample };
+                const timed = try passTime(gpa, io, kind, typical, one, candidate, repeatsAt(sizes, typical));
+                width_row.* = .{ .width = candidate, .size = typical, .microseconds = timed.nanoseconds * 1e-3, .evidence = .measured, .sample = timed.sample };
                 if (timed.nanoseconds >= fastest) continue;
                 fastest = timed.nanoseconds;
                 width = candidate;
@@ -301,7 +264,7 @@ fn models(gpa: Allocator, arena: Allocator, io: std.Io, one: *exec.Pool, all: *e
         }
         const evaluate = try arena.alloc(machine.TimeRow, sizes.instances.len);
         for (sizes.instances, evaluate) |count, *time_row| {
-            const timed = try passTime(gpa, io, kind, count, one, width, sizes.repeats);
+            const timed = try passTime(gpa, io, kind, count, one, width, repeatsAt(sizes, count));
             time_row.* = .{ .size = count, .microseconds = timed.nanoseconds * 1e-3, .evidence = .measured, .sample = timed.sample };
         }
         row.evaluate = evaluate;
@@ -314,38 +277,21 @@ fn models(gpa: Allocator, arena: Allocator, io: std.Io, one: *exec.Pool, all: *e
     return rows;
 }
 
+/// The timed runs of a pass of `count` instances: `sizes.repeats` of a long
+/// one, more of a short one, `sizes.short_repeats` at most.
+fn repeatsAt(sizes: Sizes, count: u32) u32 {
+    return @max(sizes.repeats, @min(sizes.short_repeats, sizes.repeats * @max(1, long_instances / count)));
+}
+
 // ---- tests ----
 
 const testing = std.testing;
 
-test "field and sockets read /proc/cpuinfo's lines" {
+test "sockets counts the physical ids of /proc/cpuinfo" {
     // Oracle: a hand-written cpuinfo of two sockets.
     const text = "processor\t: 0\nmodel name\t: Test CPU @ 1.00GHz\nphysical id\t: 0\n\nprocessor\t: 1\nmodel name\t: Test CPU @ 1.00GHz\nphysical id\t: 1\n";
-    try testing.expectEqualStrings("Test CPU @ 1.00GHz", field(text, "model name").?);
     try testing.expectEqual(@as(u32, 2), sockets(text).?.value);
     try testing.expectEqual(@as(?Known(u32), null), sockets("processor\t: 0\n"));
-}
-
-test "coreCount trusts the affinity mask only within the listed processors" {
-    // Oracle: the rule of `coreCount`, case by case.
-    try testing.expectEqual(@as(u32, 8), coreCount(8, 16));
-    try testing.expectEqual(@as(u32, 8), coreCount(8, 0));
-    try testing.expectEqual(@as(u32, 8), coreCount(0, 8));
-    try testing.expectEqual(@as(u32, 8), coreCount(1000, 8));
-    try testing.expectEqual(@as(u32, 8), coreCount(null, 8));
-    try testing.expectEqual(@as(u32, 1), coreCount(null, 0));
-    try testing.expectEqual(@as(u32, 2), processors("processor\t: 0\nmodel\t: 1\n\nprocessor\t: 1\n"));
-}
-
-test "cpuName falls back to the vendor, family and model where the model name is unknown" {
-    // Oracle: hand-written cpuinfo texts, one as a gVisor sandbox writes it.
-    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
-    defer arena.deinit();
-    const a = arena.allocator();
-    try testing.expectEqualStrings("Test CPU @ 1.00GHz", try cpuName(a, "model name\t: Test CPU @ 1.00GHz\n"));
-    const sandbox = "processor\t: 0\nvendor_id\t: AuthenticAMD\ncpu family\t: 25\nmodel\t\t: 1\nmodel name\t: unknown\n";
-    try testing.expectEqualStrings("AuthenticAMD family 25 model 1", try cpuName(a, sandbox));
-    try testing.expectEqualStrings("unknown", try cpuName(a, "processor\t: 0\n"));
 }
 
 test "a pass of a hand-written model and of a production model times something" {

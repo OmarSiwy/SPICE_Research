@@ -78,8 +78,8 @@ Dependent rounds at W = 8, 16, 32, 64: `logic_1k` 218, 156, 125, 93 (ngspice 1,1
 
 ## What surprised us
 
-- On `crossing`, the exact answer drawn by lines on `c-ros3p`'s points errs more than ngspice does: a long-step method must draw between its points.
-- Two earlier settings of `c-ros3p` passed eight small cases and failed on `crossing`, `snap` and `pulse_train`.
+- On `crossing`, the exact answer drawn by lines on `c-ros3p`'s points errs more than ngspice does: long steps need drawing between points.
+- Two earlier `c-ros3p` settings passed eight cases and failed `crossing`, `snap` and `pulse_train`.
 - ngspice does not know the next corner where a repeated pulse begins, by a rounding (`next_known_corner`).
 
 ## Distrust

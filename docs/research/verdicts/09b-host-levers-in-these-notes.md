@@ -386,7 +386,7 @@ These ideas belong to other topics; the owner of each file is named. They are he
 
 ### Y1b Block low-rank as a preconditioner at 1e-2: pointer to Y1b
 
-**Settled 2026-12-22.** One idea, one verdict: [Y1b](07-large-and-post-layout.md#y1b-block-low-rank-at-1e-2-as-a-preconditioner-open). Below is this lane's reading, kept for its numbers. Its ledger row said: status hook; ranks measured on two factors; best number 0.60 to 0.74 of flops at 1e-4 (model).
+**Settled 2026-12-22.** One idea, one verdict: [Y1b](07-large-and-post-layout.md#y1b-block-low-rank-at-1e-2-as-a-preconditioner-discarded-for-mx-incomplete). Below is this lane's reading, kept for its numbers. Its ledger row said: status hook; ranks measured on two factors; best number 0.60 to 0.74 of flops at 1e-4 (model).
 
 **What it is.** Compress wide fronts to low rank at 1e-2 and use the factor as a preconditioner. Owner: `linear`.
 

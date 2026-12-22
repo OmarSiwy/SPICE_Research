@@ -39,9 +39,9 @@ D-D17	closed, measured: as D-RM4	closed, priced: as D-RM4
 D-D8	closed, argued: its verdict	not judged
 D-F4	changes no cost	changes no cost
 D-G4	closed, measured: its verdict	not judged
-D-K1	closed, argued: its verdict	not judged
+D-K1	closed, counted: at most 0.3 us of an 84 us iteration	closed, priced: a factor of under 1,100 products is shorter than one launch (7.5 us)
 D-K12r	closed, measured: its verdict	not judged
-D-K14	closed, argued: its verdict	not judged
+D-K14	closed, measured: ours is within 5% on four layouts	closed, counted: the same orders serve a card; the factor is made 13 times a run
 D-K23c	closed, argued: its verdict	not judged
 D-K2t	closed, argued: its verdict	not judged
 D-K6a	closed, measured: its verdict	not judged
@@ -126,7 +126,7 @@ lin-loopgain	changes no cost	changes no cost
 lin-mesh-ladder	closed, measured: its verdict	not judged
 lin-port-reduction	closed, measured: its verdict	not judged
 lin-reciprocal	closed, measured: its verdict	not judged
-lin-relaxed-exact	closed, argued: its verdict	not judged
+lin-relaxed-exact	taken: 1.3 to 3.6x a factor in dense fronts, measured	taken for structure: fewer, larger fronts are fewer dependent levels; not counted there
 lin-slot-tape	closed, measured: its verdict	not judged
 lin-stale-krylov	closed, measured: its verdict	not judged
 lin-strumpack	closed, argued: its verdict	not judged
@@ -147,7 +147,7 @@ pl-prefetch	closed, measured: its verdict	not judged
 r1-A12	measured, toy: 240 stretches against 244 steps at 0.7 mV (line 5x); one stretch against 82 to 165 steps where the switch node rings	counted: 2 to 3 dependent stretches a cycle either way; one circuit has no batch, so no gain over the event path but the ringing case's
 r1-A14	closed, measured: its verdict	not judged
 r1-A8	closed, measured: its verdict	not judged for layouts; without wires closed, counted: blocks need 720 waits against 862 and no transform
-R1-Dwood	closed, argued: its verdict	not judged
+R1-Dwood	closed, counted: 33 to 7,000 solves an iteration against 4 to 7	closed, counted: the solves would run side by side, but a dense system of 33 to 7,000 unknowns has to be factored every iteration, where Y5c factors nothing
 r1-pars	closed, measured: its verdict	not judged
 r1-tables	closed, argued: its verdict	not judged
 R2-ABJ	not judged	closed, argued: its verdict
@@ -203,7 +203,7 @@ r5-run-R14	changes no cost	changes no cost
 r5-run-R15	changes no cost	changes no cost
 r5-S10	closed, measured: its verdict	not judged
 r5-S12	closed, argued: its verdict	not judged
-r5-S13	closed, argued: its verdict	not judged
+r5-S13	taken: 2.3 to 3.1x on a sweep, measured	closed there: subtrees leave a top of 20 to 32% of the work in a chain; the `card` batch applies an inverse
 r5-S14	closed, argued: its verdict	not judged
 r5-S15	closed, measured: its verdict	not judged
 r5-S2	closed, measured: its verdict	not judged
@@ -233,7 +233,7 @@ r5t-C8	closed, measured: over the limit on 14 to 15 of 20 cases; Y5c has the sam
 r5t-C9	closed, argued: its verdict	not judged
 r5t-R3	closed, measured: its verdict	not judged
 r5t-R4	closed, measured: its verdict	not judged
-r5t-R5	closed, argued: its verdict	not judged
+r5t-R5	closed, measured: factors are 6 to 9% of the linear part, and each changes every row	closed, counted: 13 factors a run are left to save, none of them partial
 r5t-R6	closed, counted: 34 to 48 iterations in series before the first segment starts, against 7 for a cold start in each	closed, counted: the same 34 to 48 dependent rounds, where cold segments start in one launch
 r5w-sweep	closed, measured: its verdict	won there in another form, cg-couple: 831 applications without levels for 3,513 solves in a row
 RS-Acc0	closed, measured: its verdict	not judged
@@ -258,3 +258,26 @@ D-L7	closed, measured: 0 and 1% of the iterations	closed, counted: the same depe
 r5w-pred	closed, measured: 1.09x fewer rounds against a line of 1.3x	closed, counted: a perfect guess would give 1.2 to 1.8x at W = 16; the period gives 1.09x
 cA01-arc	closed, measured: 58,813 iterations against 57,875 with the device gmin rung over 48 sweeps, the same branch every time	closed, counted: the same iterations are dependent rounds of a lane, no fewer than the rung's, and each needs two right-hand sides
 r3-X11	closed, measured: 2.00 iterations from the nominal solution, 2 and a solve from the prediction	closed, counted: a lane's rounds are already at the least of two, and the prediction adds a round
+Y5c	taken: 13 factors and 5.8 sweeps an iteration on `logic_10k`, measured	taken up by the `card` batch: one factor for a whole window, applied as an inverse of depth 1
+es-stale	closed, measured: linear part 1.5 to 2.7 times that of the thinned device-free factor	closed, priced: 25 factors a run on `logic_10k` instead of 13, each with 490 dependent levels in the full L; Y5c shares one over a window
+lin-shared-factor	taken: 8 right sides a sweep at 9.5 us each against 33.5 alone, measured	taken: the `card` batch solves a whole window on one factor
+D-K16s	taken: 3.5x a right side at 8 lanes, measured	taken: many right sides are what gives a card its width
+D-K18	taken: 3% more sweeps for half the bytes, measured	taken: f32 also in the `card` batch, under an f64 residual
+ES-silca	closed, counted: at least as many factors as Y5c (12 to 24 a run)	closed, counted: the same
+lin-many-orderings	closed, measured: at most 12% of a factor, 1% of the linear part	closed, counted: at most 12% fewer products in 13 factors a run; work is not what binds there
+sv-by-value	taken: 1.4 to 1.55x on short columns, measured in the race	open there: a host kernel; a card's factor and sweeps have their own rows
+sv-run-share	taken: up to 1.7x on a solve, measured in the race	open there: a host kernel; a card's factor and sweeps have their own rows
+sv-refactor-guards	taken: the cap; the reorder half not tested	open there: a host kernel; a card's factor and sweeps have their own rows
+sv-ac-planes	taken: 1.2x to 2.5x, measured in the race	open there: a host kernel; a card's factor and sweeps have their own rows
+sv-dense-panels	taken: 1.65 to 2.9x at 65 to 400 unknowns, measured in the race	open there: a host kernel; a card's factor and sweeps have their own rows
+sv-pivot-panels	taken last: 1.2 to 1.8x on factors that have become rare	open there: a host kernel; a card's factor and sweeps have their own rows
+mx-incomplete	taken: 2.3 to 3.2 times less linear time than the full L, measured	open there: 76 to 218 dependent levels a sweep; the `card` batch applies an inverse of depth 1 instead
+mx-squeeze	closed, measured: mx-incomplete leaves the same out and saves the fronts too	closed, counted: the levels of the exact L stay (490 on `logic_10k`), only their entries get fewer
+lin-drop	closed, counted and priced: 1.0 to 1.6 times the linear time of Y5c	closed, counted: 1.2 to 7 times the applications, which are what waits there
+R1-Drung	taken: 4 times fewer factors for up to 6% more sweeps, counted	taken for set-up: 3 inverses to make and send in place of 13
+Y1b	closed, counted: 5% of the entries by leaving out against 16 to 26% by rank	closed, counted: a sweep still walks the tree, 301 to 408 levels on the two layouts where ranks and fronts were measured, against depth 1 for an inverse
+L1	closed, counted: the thinned inverse is one factor deep and reads 0.75 to 3.9 times the entries of the sweeps	closed, counted: two dependent products an application against hundreds
+D-K17	closed, counted: one thinned inverse is two products, where a reordered partition aims at under 301 factors	closed, counted: two dependent products an application against hundreds
+mx-inverse	taken: 0.75 to 3.9 times the entries of the sweeps and no chain, counted	offered to the `card` batch: two products an application, 14,000 to 52,000 entries for circuits of 4,000 to 5,000 unknowns
+TICER	closed, measured: linear work 0.95 to 1.14 times	closed, counted: 4,103 to 4,210 applications against 4,252; nothing that waits is saved
+mx-window	closed, counted and priced: 45 ms on `digital_pll` against a line of 40, with 29% more rounds	closed, counted: 1,486 rounds and applications on `digital_pll` against 1,000 for cg-couple by blocks at width 32

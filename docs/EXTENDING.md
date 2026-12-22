@@ -73,6 +73,47 @@ Required: `name`, `Unknown`, `terminal_count`, `Model`, `Instance`, `jac_rows`, 
 
 Everything else may change if research shows a better architecture. A change to a rule above is the owner's decision, recorded in [DECISIONS.md](DECISIONS.md).
 
+## A front end
+
+The core reads no netlist and never will: a front end of any dialect reads its own, builds a `Circuit` through the public builder, and asks the library. This is a whole one, compiled and run by `tests/advise.zig`:
+
+```zig
+// Its own circuit, from its own netlist.
+var builder: core.circuit.Builder = try .init(gpa, .{ .nodes = 2, .name_bytes = 5, .voltage_sources = 1, .resistors = 1, .capacitors = 1, .batches = 0 });
+const in = builder.node("in");
+const out = builder.node("out");
+builder.voltageSource(in, core.circuit.ground, 1);
+builder.resistor(in, out, 1e3);
+builder.capacitor(out, core.circuit.ground, 1e-12);
+var circuit = try builder.finish();
+defer circuit.deinit();
+var session: run.Session = .{ .circuit = &circuit, .queries = &queries, .parameters = .{ .op = &.{.{}}, .tran = &transients }, .machine = &calibration.machine };
+
+// How long, and how: nothing is solved.
+const known: advise.Known = .{ .calibration = &calibration, .hardware = hardware, .log = log };
+session.overrides.lane_width = .w2; // one choice of its own; every other stays the planner's
+const answer = try advise.ask(gpa, arena, io, session, known);
+const pick = answer.pick() orelse return error.Refused; // or any other of `answer.options`
+
+// Run it that way, and keep the record: the next answer learns from it.
+session.overrides = pick.pins;
+var pool: exec.Pool = try .init(gpa, io, pick.threads);
+defer pool.deinit(gpa);
+var ledger: probe.Ledger = try .init(gpa, pick.threads, @intCast(pick.queries.len));
+defer ledger.deinit(gpa);
+const started: std.Io.Timestamp = .now(io, .awake);
+const report = try run.run(gpa, arena, io, &pool, &ledger, session);
+const seconds = @as(f64, @floatFromInt(started.durationTo(.now(io, .awake)).nanoseconds)) * 1e-9;
+if (advise.record(&answer, pick, session, known, &report, &ledger, seconds)) |record| try forecast.history.write(record, log_writer);
+```
+
+| It keeps | Made by | Read back by |
+|---|---|---|
+| the machine's calibration, once a machine | `advise.calibration.measure`, `write` (a core built with its probe in) | `advise.calibration.parse`; `advise.borrowed` until there is one |
+| the log of runs, a line a run | `advise.record`, `forecast.history.write` | `forecast.history.parse` |
+
+Both are text; where it is kept is the front end's. `advise.print` and `printJson` say an answer in words. `tools/circuit_core.zig` (`zig build command`) is such a front end over a plain dump of a circuit, for tests and tools.
+
 ## The path of a new idea
 
 1. Search the ledger; read its verdict and its relatives'.

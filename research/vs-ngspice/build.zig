@@ -31,7 +31,7 @@ pub fn build(b: *std.Build) void {
             .{ .name = "run", .module = run_module },
             .{ .name = "bottleneck", .module = bottleneck },
             .{ .name = "core", .module = run_module.import_table.get("core").? },
-            .{ .name = "device", .module = run_module.import_table.get("device").? },
+            .{ .name = "description", .module = testRoot(dependency, "description") },
             .{ .name = "exec", .module = run_module.import_table.get("exec").? },
             .{ .name = "probe", .module = run_module.import_table.get("probe").? },
         },
