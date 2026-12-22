@@ -40,6 +40,10 @@
 //       cap): cap=24, the least that is over twice what any round of the 10,000-transistor cases needed at 1e-3 (10). It is part
 //       of the method only if at stop=1e-2 no round of logic_10k, tran_chain_10k, sram_10k, ring_10k, tran_post_2k at widths 16,
 //       24, 32 costs over 48 products, none is given up, and waits are nowhere over those of cg-couple at 1e-3
+//       Cause of the long round (counted, logs/poly-3.txt): the basis in f32 and one pass of Gram-Schmidt at once. Aimed at 1e-4
+//       on tran_chain_10k at width 24 GMRES takes 784 vectors with both, 349 with neither; the polynomial 523 waits with both
+//       and 128 with either alone. So the method is narrow=6 (the basis stays f64: only rounds that learn have one), passes=1,
+//       cap=24, stop=1e-2, by the lines of `together` and `cap`; the unseen decks are judged again for it
 //       mix: dead if on logic_10k the best of m = 0, 1, 2, 5, 10 is priced over cg-couple's loop on an H100, or if its added
 //       error is over its limit there. (At a mean window of 28 steps that is about 45 rounds.)
 // kill-if: False
