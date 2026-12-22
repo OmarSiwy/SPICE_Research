@@ -6,7 +6,7 @@
 //! merged set, so its outputs are summed as they are staged: 45 cells an
 //! instance for BSIM4 instead of 142, and as many terms for every pull map.
 //! Built once per topology.
-//! Cites: docs/DECISIONS.md M8 (the merges) and K4; docs/DEVICE_INTERFACE.md
+//! Cites: docs/DECISIONS.md M8 (the merges) and VK4; docs/DEVICE_INTERFACE.md
 //! section 4 (the staging order).
 //!
 //! Contents:

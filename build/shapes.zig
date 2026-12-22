@@ -6,7 +6,7 @@
 //! order of `all`: first those that also fold the card's zeros and ones
 //! (`units`), then those that serve every card with the same flags. A card
 //! none admits keeps VerA's evaluation.
-//! Cites: docs/DECISIONS.md K1 to K3.
+//! Cites: docs/DECISIONS.md VK1 to VK3.
 //!
 //! Contents:
 //! - `pub const Shape = struct`

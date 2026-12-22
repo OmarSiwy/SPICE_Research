@@ -8,7 +8,7 @@
 //! noise densities and the DC pattern are VerA's own entry points at the
 //! merged unknowns' potentials.
 //! Cites: VerA `docs/host/kernels.md` (what a kernel file declares), LRM
-//! 6.3.6 (`$mfactor`); docs/DECISIONS.md M5, M10 and K1.
+//! 6.3.6 (`$mfactor`); docs/DECISIONS.md M5, M10 and VK1.
 //!
 //! Contents:
 //! - `pub fn Kernel(comptime V: type, comptime K: type, comptime shape: type, comptime name: [:0]const u8) type`: the entries of kernel `K`.

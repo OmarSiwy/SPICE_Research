@@ -392,7 +392,7 @@ each part names the request of section 7 that removes it:
 | Instances | `mfactor` is the instance field; geometry is on VerA's card, so one batch per geometry | V2 |
 | Internal unknowns | VerA's `U`; the card's `collapse` is the batch's merges, applied by the circuit (M8) | V17 |
 | `SimState` | VerA's DC operating point, `SimState{}` (M6) | V1 |
-| Families and `ddx` | one point per element of a chunk in VerA's reference family with `collapse_applied` at width 1; at widths 4 and 8, VerA's batch family (`RefBatch`) with the lead protocol, the chunk's points grouped by the region signature each left at its last evaluation, every element's bits its width-1 bits (VW1 to VW3) | V6 (answered in the fork) |
+| Families and `ddx` | a card one of the build's shapes admits: that shape's straight-line kernel, `width` elements at a time, a chunk's last vector filled with copies of its last element, every element's bits its width-1 bits (DECISIONS VK1, VK2); any other card: one point per element in VerA's reference family with `collapse_applied`, whatever the width | V6 (answered in the fork) |
 | The cold start and the DC pattern | the library's `seed` entry over VerA's `seed` and `seed_writes`; its `dc_pattern` entry over VerA's `contract.dcPattern` of the collapsed device | V21, V22 (answered in the fork) |
 | The Jacobian | VerA's lanes plus its `jac_const` partials | V4 |
 | Limiting | VerA's `limit` per point; `converged` false is a limited lane | V1 |

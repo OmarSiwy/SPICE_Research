@@ -3,7 +3,7 @@
 //! a kernel to its model out: one element's bits at every width and in
 //! every company, VerA's own evaluation within tolerance, the cards it
 //! admits and the ones it does not, and a voltage that is no number.
-//! Cites: docs/DECISIONS.md K1 to K5; docs/DEVICE_INTERFACE.md section 9.
+//! Cites: docs/DECISIONS.md VK1 to VK6; docs/DEVICE_INTERFACE.md section 9.
 //!
 //! Contents: tests, and the helpers only they use.
 

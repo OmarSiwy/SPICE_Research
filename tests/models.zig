@@ -219,8 +219,7 @@ test "every production model's derivatives match a central finite difference at 
     // lanes under test. The unknowns the card's collapse merges move
     // together, as the core gathers them from one entry: the difference
     // perturbs each merged set at once and is compared with the sum of the
-    // set's staged partials (on a card that collapses fully, the library
-    // stages a set's partial once, VW4). A point where the differences at h
+    // set's partials. A point where the differences at h
     // and h / 4 disagree straddles a region boundary of the model; it is
     // not compared, and at most a quarter of the points may be such.
     const gpa = testing.allocator;
