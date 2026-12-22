@@ -4,6 +4,7 @@
 #include <memory>
 
 struct Counts;
+struct Lane;
 
 // A square matrix's pattern by rows, over the unknowns.
 struct Rows {
@@ -23,6 +24,13 @@ struct LinearSolver {
     virtual void choose_pivots() {}
     // `y` holds the right side and receives the solution.
     virtual void solve(const Vec& values, const Vec& factor, Vec& y, Counts& count) = 0;
+    // What the lane's last solve left of its system, as a share of what this solver would leave alone, at the lane's
+    // present voltages. Over 1: it would work on. A direct solver leaves nothing.
+    virtual double left_over(const Lane&, Counts&) const { return 0; }
+    // The size of that share itself: the largest update, in ngspice's tolerances, that this solver may leave undone.
+    virtual double leaves() const { return 0; }
+    // What price.py must know: 0 a factor in f64, 1 dense fronts in f32, 2 a sparse L in f32.
+    virtual int kind() const { return 0; }
 };
 
 // The testbed's own LU: minimum degree on A + A', pivots on the diagonal, a mirrored pattern, one list of targets.

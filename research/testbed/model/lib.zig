@@ -12,6 +12,7 @@ const vera = @import("contract");
 const V = @import("generated");
 const Folded = @import("kernel_folded");
 const Flags = @import("kernel_flags");
+const Two = @import("kernel_two");
 const T = @import("vera/tables.zig").Tables(V);
 const C = @import("vera/card.zig").Card(V);
 
@@ -53,6 +54,27 @@ export fn evaluate_to(card: [*]const f64, kind: c_int, count: usize, x: [*]const
         2 => straightTo(Flags, card, count, x, out),
         else => for (0..count) |k| reference(card, x[k], out[k]),
     }
+}
+
+/// At most eight points of two cards of kind 1 in one vector: bit `k` of `who` gives point `k` card `b`. The arithmetic of
+/// `evaluate`, with a blend a constant (the campaign's machine batch).
+export fn evaluate_two(a: [*]const f64, b: [*]const f64, who: u8, count: usize, x: [*]const [4]f64, out: [*]const *[outputs]f64) void {
+    const W = 8;
+    const inputs = 5 + Two.latches.len;
+    const made = Two.currents.len + Two.conductances.len + Two.charges.len + Two.capacitances.len;
+    var held: [inputs][W]f64 align(64) = @splat(@splat(0));
+    held[4] = @splat(1);
+    var result: [made][W]f64 align(64) = undefined;
+    var in: [inputs][*]const f64 = undefined;
+    var to: [made][*]f64 = undefined;
+    for (&in, &held) |*pointer, *column| pointer.* = column;
+    for (&to, &result) |*pointer, *column| pointer.* = column;
+    for (0..W) |k| for (0..4) |t| {
+        held[t][k] = x[@min(k, count - 1)][t];
+    };
+    const bits: @Vector(W, bool) = @bitCast(who);
+    Two.Kernel(W).transient(.{ .a = (a + T.word_count)[0..Two.constant_count], .b = (b + T.word_count)[0..Two.constant_count], .who = bits }, &in, &to, 0);
+    for (0..count) |k| unfold(Two, made, &result, k, out[k]);
 }
 
 /// b4ld.c's `von`: the threshold at a point, in the n-type frame. ngspice keeps it from the last evaluation.

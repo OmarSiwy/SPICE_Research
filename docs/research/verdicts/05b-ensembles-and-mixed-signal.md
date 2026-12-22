@@ -96,7 +96,9 @@ Topic file: [05-other-analyses.md](../05-other-analyses.md). An ensemble's sampl
 
 **2026-12-22, campaign.** Killed by its line on every circuit: 1.05x on the offset, 1.0x with 120 parameters, 1.2 to 1.35x on the ring. The curvature that matters is not along the gradient and the strongest two parameters. [report](../../../research/campaign/evaluations/REPORT.md).
 
-### r3-X11 Predicted start of each lane: OPEN
+### r3-X11 Predicted start of each lane: DISCARDED
+
+**2026-12-22, campaign.** Eight circuits (PSP103, BSIM4 with resistances, diodes), 20 samples each, every width off by up to 5%. From the nominal solution every sample converges in exactly two iterations, one to move and one to confirm, though nodes move by up to 8 mV. One solve on the nominal factor before that changes nothing. At 50% it is 2.0 to 3.0 against 3.0 to 3.4. The toy's 1.27 counted a test that may accept without a second iteration. [report](../../../research/campaign/iterations/REPORT.md).
 
 - **What it is.** Start a sample's Newton from the linear model's prediction of its whole solution.
 - **Reasoning.** 2.00 to 1.27 iterations on the four-unknown circuit.
