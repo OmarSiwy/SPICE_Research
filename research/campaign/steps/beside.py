@@ -9,7 +9,7 @@ taken stop (share=1e-5 relative=1). Time is one core's, priced from counts: pric
 0.05 ns a product of the factor, 0.5 ns an entry of a sweep or of the matrix, 0.25 ns a vector entry (from the matrix batch's
 measured rows). Errors are read as sweep.py reads them, against the fine table.
 
-Lines, committed before the first run of the pair (2026-12-22 14:35):
+Lines, committed before the first run of the pair (2026-12-22 14:27):
   speed     c-ros3p with Y5c costs 1.3x less than ngspice's rule with ce-publish and Y5c on logic_10k and on the layouts,
             no worse than ngspice. Under that it is no speed idea for large circuits.
   accuracy  at equal time its worst and its rms error (the worse of the three readings each) are both under half the
