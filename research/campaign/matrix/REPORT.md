@@ -23,7 +23,7 @@ One factor, one Intel core, ms: KLU 8,247 on `mgmt_protect`, the core's tiles 93
 |---|---|---|---|
 | **Y5c**, one device-free factor for each length of step | over 10 sweeps an iteration, or dearer than es-stale | 12 to 24 factors a run; 4.4 sweeps an iteration, 5.8 on `logic_10k`, 6.8 on `digital_pll` | taken |
 | **mx-incomplete** (new), that factor thinned as it is made | 3x cheaper than Y5c on `mgmt_protect` | 3.2x at a cut of 1e-3 (1.8x at 1e-2) | taken |
-| **mx-inverse** (new), its thinned inverse | under 4x the entries read | 0.75x on `logic_10k`, 3.0x on `digital_pll`; timed later: 1.3 to 3.9x slower on one or two cores | for cards; open on 8 cores and more |
+| **mx-inverse** (new), its thinned inverse | under 4x the entries read | 0.75x on `logic_10k`, 3.0x on `digital_pll`; timed later: 1.1 to 5.8x slower on one or two cores | for cards; open on 8 cores and more |
 | R1-Drung, one factor for steps within 4x | | 3 factors for 13, up to 6% more sweeps | taken |
 | r5-S13, one sweep on many cores | | 2.3x at 8 cores, 3.1x at 16 on `mgmt_protect` | taken |
 | D-K16s, lin-shared-factor | | 8 right sides in one sweep: 3.5x cheaper each | taken |
@@ -147,6 +147,8 @@ Line for `lin-recycle`, before its first sound run on a circuit: a kept directio
 |---|---|---|---|
 | `logic_10k` | 67 to 71; 38 to 43 | 139; 73 | 90; 43 |
 | `digital_pll` | 66; 30 to 34 | 258; 161 | 188; 82 |
+
+Ratios to the sweep, round by round, medians: 1.1 to 2.0 on `logic_10k`, 2.4 to 5.8 on `digital_pll`.
 
 So counting entries misled us: "taken" on a processor was wrong for one or two cores. The inverse reads its entries through an index at both ends, the sweep mostly runs of neighbours. It has no chain, so on 16 cores it may still win (188 / 16 = 12 us against the best split sweep's 18.4 on an EPYC): a price, not a time. For a card nothing changes. The 2-core sweeps spread by up to 1.6x between rounds, so read that column as a range.
 
