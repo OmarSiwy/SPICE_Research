@@ -414,7 +414,8 @@ pub fn Batch(comptime T: type) type {
             for (0..n) |unknown| @memset(unknowns[unknown * lanes ..][0..lanes], nominal.x[unknown]);
             assembly.seedLimits(context.circuit, context.layout, &batch.stage, batch.x, context.pool);
             const factor = switch (nominal.numeric) {
-                .sparse_lu => |*member| &member.factor,
+                // On the lane plan (a pinned order) there is no sparse factor to share.
+                .sparse_lu => |*member| if (member.lanes == null) &member.factor else return false,
                 .dense_lu, .torn_krylov => return false,
             };
             const work = try gpa.alloc(f64, n * lanes);

@@ -374,11 +374,13 @@ A thin factor has no supernodes, but its rows repeat. Where its counts and
 the expected refactors repay a second plan (`run.admission.lanesOf`, SO6),
 the topology also holds `row_lanes.Plan` (`lanes.zig`): rows ordered by
 rounds of independent sets (`independent_sets.zig`), sorted by level and
-shape, eliminated eight at a time in a work buffer (O-NV, SO5). A batch of
-one lane runs it (`plan.Ordering.independent_sets`, rounding class); an
-iteration whose pivots fail its test goes to the general factor. A run
-alone under it equals the same lane of a sweep to rounding, not bitwise;
-`ordering = minimum_degree` or a `reference` contract keeps that (SO6).
+shape, eliminated in a work buffer (O-NV, SO5): eight alike rows at a time
+for one circuit, a row at a time at eight lanes for a batch
+(`lane_batch.zig`), one body (`lane_kernel.zig`) and so the same bits (SO7).
+It is `plan.Ordering.independent_sets`, rounding class. A lane whose pivots
+fail its test takes a general factor of its own (`thin.zig`). One lane on
+the caller's thread, without a pool or an allocation, is
+`row_lanes.Numeric.factor` and `solve`.
 Numeric (`Numeric`, per lane batch): each lane's first `factor` is a fresh
 Gilbert-Peierls factor with threshold partial pivoting (`pivot.zig`;
 `pivrel`, `pivtol`, the preferred row kept while it passes, ESpice's

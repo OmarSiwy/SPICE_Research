@@ -1675,6 +1675,18 @@ median 9.61 to 9.62, most 14.9 to 16.4; the least of the three at each
 numbering is 9.34 to 9.67, so the outliers are the host's. The kill line
 is 10 us. The margin is 3 to 5% on this host.
 
+A batch on the same tape (DECISIONS SO7), microseconds a lane, the least of
+400 turns, two runs; "replay" is the general batch replay:
+
+| Case, lanes | Tape: factor, solve | Replay, minimum degree: factor, solve | Sum | Replay, lane order: sum |
+|---|---|---|---|---|
+| `tran_chain_100`, 1 | 0.69, 0.26 | 0.91 to 0.96, 0.61 to 0.63 | 1.54 to 1.57, now 0.95 | 1.64 to 1.84 |
+| `tran_chain_100`, 8 | 0.25 to 0.26, 0.09 | 0.18 to 0.25, 0.15 to 0.16 | 0.33 to 0.41, now 0.34 | 0.36 to 0.37 |
+| `tran_chain_100`, 64 | 0.26, 0.09 | 0.23 to 0.24, 0.16 to 0.17 | 0.39 to 0.41, now 0.35 | 0.46 to 0.47 |
+| `tran_post_200`, 1 | 6.55 to 6.70, 2.44 | 14.5 to 14.8, 11.2 | 25.6 to 26.0, now 9.0 to 9.1 | 29.1 to 34.3 |
+| `tran_post_200`, 8 | 5.0 to 5.2, 2.1 to 2.2 | 3.6 to 3.9, 3.9 | 7.5 to 7.9, now 7.1 to 7.3 | 10.1 to 11.2 |
+| `tran_post_200`, 64 | 7.6, 3.8 | 7.9 to 8.0, 6.0 to 6.1 | 14.0, now 11.3 | 26.1 to 26.3 |
+
 Through the spine, `vs-driver` (release), the planner's lanes against
 minimum degree pinned, seven alternated fresh processes, least and median
 milliseconds, one worker on a shared host:

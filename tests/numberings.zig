@@ -251,7 +251,7 @@ fn supplied(arena: Allocator, circuit: *const Circuit, workers: u32, width: exec
         .parameters = .{ .op = points, .tran = transients },
         .accuracy = .{},
         .machine = &machine,
-        .overrides = .{ .lane_width = width },
+        .overrides = .{ .lane_width = width, .initialiser = .continuation },
     });
 }
 
@@ -396,7 +396,10 @@ test "each lane of a supply sweep of a thin circuit's transient has the bytes of
     // step record; the batch of four at widths 8 and 2, on one worker and on three. The
     // chain has 1,094 unknowns, far over the lane factor's floor (SO6), and both runs must
     // be on its order: the lane count chooses no order (SO7). tests/transient.zig holds
-    // the same on a circuit under the floor.
+    // the same on a circuit under the floor. The start is pinned to the continuation
+    // ladder: the wave-order start (`operating_point/waves.zig`) steps a component until
+    // every lane settles and copies one only where every lane allows it, so its point
+    // depends in the ninth digit on the lanes beside it. That gap is its own, not the factor's.
     const gpa = testing.allocator;
     var circuit = try circuits.cmosChain(gpa, .bsim4va, .{ .stages = 100, .segments = 10, .pulse = true, .n = cards.bsim4_nch.parameters, .p = cards.bsim4_pch.parameters });
     defer circuit.deinit();

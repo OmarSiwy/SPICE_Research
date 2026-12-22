@@ -298,6 +298,6 @@ The linear solver's step (plan step 4).
 
 | Here | From | How |
 |---|---|---|
-| `src/solver/linear/sparse_lu/lanes.zig`, `independent_sets.zig` | research round 5 `solver/lanes.h` and `thin.c` (S1, S6) as corrected by its `check/lanes_fixed.h` (levels from L and U both) and `thinbuf.c` (the work buffer, rule O-NV); Liu, ACM TOMS 11(2), 1985 (multiple elimination); Chen, Wang and Yang, arXiv 2411.14082 (row-major, up-looking) | rewritten in Zig on the core's own symbolic step: the shapes, the tapes, the pivot test and the admission are new |
+| `src/solver/linear/sparse_lu/lanes.zig`, `lane_kernel.zig`, `lane_batch.zig`, `independent_sets.zig` | research round 5 `solver/lanes.h` and `thin.c` (S1, S6) as corrected by its `check/lanes_fixed.h` (levels from L and U both) and `thinbuf.c` (the work buffer, rule O-NV); Liu, ACM TOMS 11(2), 1985 (multiple elimination); Chen, Wang and Yang, arXiv 2411.14082 (row-major, up-looking) | rewritten in Zig on the core's own symbolic step: the shapes, the tapes, the pivot test and the admission are new |
 | `src/solver/linear/sparse_lu/symbolic.zig` (`Walk.prune`), `pivot.zig`, `resume.zig` | Eisenstat and Liu, SIAM J. Matrix Anal. Appl. 13(1), 1992, and 14(1), 1993 (symmetric pruning); Davis and Natarajan, ACM TOMS 37(3), 2010 (KLU, which prunes so) | written from the papers |
 | `src/solver/linear/sparse_lu/numbering.zig` | Cuthill and McKee, ACM National Conference 1969 (the breadth-first numbering, its degree sort left out) | written here |

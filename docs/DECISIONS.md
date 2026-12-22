@@ -2984,24 +2984,37 @@ gains multiply along it and are the circuit's own. An iteration that fails
 it takes the general factor. Alternative: subtree parallelism, which has
 nothing to run in parallel under minimum degree.
 
-**SO6. The lanes are admitted on counts and refactors, and only where one circuit is factored at a time.**
-At least 32 unknowns, at most 8 pairs a row under minimum degree
-(independent sets fill a mesh), at least 300 expected refactors (a transient, or a warm sweep of 28 points
-and more; one operating point never), and fewer vector operations than the
-incumbent has scalar ones, a column counted as 8. Fitted on 54 and 1,094
-unknowns (BENCH 26.2). It is `plan.Ordering.independent_sets`, rounding
-class, so a `reference` contract keeps minimum degree, and a batch of
-several lanes keeps the replay, which is full already.
-What this costs: a transient run alone no longer has the bytes of the same
-transient as one lane of a sweep, since the two take different orders. They
-agree to rounding (5.2e-9 tolerances at most on the comparison's cases). A
-`reference` contract or `ordering = minimum_degree` keeps the old equality,
-as `sweep = cold` does for a sweep's points against single operating
-points. One worker still equals N and every width equals width 1. As with
-nested dissection, the refactors are the whole session's, so a lone
-operating point asked for beside a transient takes the lanes too.
-Alternative: the lanes for each lane of a batch in turn, which would keep
-the equality and give up the batch's replay.
+**SO6. The lanes are admitted by the topology, the contract and the kind of analysis.**
+At least 32 unknowns (argued, not measured), at most 8 pairs a row under
+minimum degree (independent sets fill a mesh), and fewer vector operations
+than the incumbent has scalar ones, a column counted as 8: fitted on 54 and
+1,094 unknowns (BENCH 26.2). The plan costs what it saves in 31 factors and
+solves at 1,094 unknowns and in 140 to 220 at 54, so transients and warm
+sweeps take it and one operating point never does. A sweep of a few points
+at 54 unknowns loses up to 0.1 ms by that rule. It is
+`plan.Ordering.independent_sets`, rounding class, so a `reference` contract
+keeps minimum degree.
+
+**SO7. One order and one arithmetic for a lone circuit and for a lane of a batch.**
+Each lane equals its run alone, bitwise, so neither the lane count nor the
+number of queries may choose the order. A first version gave the lane order
+to lone circuits only and broke that (`tests/transient.zig` went red). The
+general replay on the same order cannot repair it: it keeps L's diagonal
+one and divides L by the pivot, the tape keeps U's diagonal one and
+multiplies U by the pivot's inverse, and the products round apart. So a
+batch runs the same tape, a row at a time, `width` lanes a vector, through
+the same elimination body (`lane_kernel.zig`); its planes lie in blocks of
+eight lanes, not strided over the batch. A refused lane takes a general
+factor of its own, alone and in a batch alike.
+The order does up to 4.0x minimum degree's pairs on wires (1,089 to 4,302 on
+`tran_post_200`), 3.3x on the 54-unknown chain, 1.00x on rings, up to 1.15x
+on samplers. Taken because a lane of 64 still costs 0.81x and 0.84 to 0.90x
+of the batch replay on minimum degree (the bar was 1.15x). Part of that is
+the replay's stride: laid out in blocks as well, it would come close. At 8
+lanes the sum is about even, and the factor alone dearer: 5.0 to 5.2 us
+against 3.6 to 3.9 on `tran_post_200`.
+Alternative: minimum degree for both, which gives up 2.8x on a lone
+`tran_post_200` and 1.6x on the lone chain.
 
 ## Step control on the devices' charges (plan step 0)
 
