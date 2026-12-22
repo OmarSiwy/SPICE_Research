@@ -140,6 +140,8 @@ test "a thick post-layout deck: nested dissection and the torn solver are named,
     // Oracle: the brief's rules by hand. 146M pairs over 73,000 unknowns is 2,000 per
     // unknown, a thick block. With g = 30 the iterative bar is 2g + 4 = 64 pairs per
     // factor nonzero and the deck has 100; with g = 60 the bar is 124 and it does not pay.
+    // Nested dissection is admitted by its counts: a block whose symbolic step did not
+    // count it (`dissected` null) keeps minimum degree.
     const unproven = try plan.place(&machines.laptop, &thick_dissected, .{ .proven = .empty }, .{});
     try testing.expectEqual(plan.Ordering.minimum_degree, unproven.where.ordering);
     try testing.expectEqual(plan.Reason.oracle_pending, unproven.reasonOf(.ordering));
@@ -162,6 +164,7 @@ test "a thick post-layout deck: nested dissection and the torn solver are named,
     var thin = thick_dissected;
     thin.factor_pairs = 73_000 * 499;
     thin.krylov_iterations = null;
+    thin.dissected = null;
     const kept = try plan.place(&machines.laptop, &thin, .{ .proven = all_proven }, .{});
     try testing.expectEqual(plan.Ordering.minimum_degree, kept.where.ordering);
     try testing.expectEqual(plan.Reason.features_do_not_admit, kept.reasonOf(.ordering));
@@ -477,6 +480,7 @@ test "the reference setting keeps the incumbent with exact levers; the default t
         .initialiser = .none,
         .bypass = .bit_equal,
         .estimator = .multilevel,
+        .sweep = .none,
     }, standard.what);
     try testing.expectEqual(plan.Class.mode, standard.classOf(.integrator));
     try testing.expectEqual(plan.Class.estimator, standard.classOf(.estimator));
@@ -491,6 +495,7 @@ test "the reference setting keeps the incumbent with exact levers; the default t
         .initialiser = .none,
         .bypass = .bit_equal,
         .estimator = .independent,
+        .sweep = .none,
     }, reference.what);
     try testing.expectEqual(plan.Ordering.nested_dissection, reference.where.ordering);
     for ([_]plan.Field{ .linear, .integrator, .estimator }) |field| try testing.expectEqual(plan.Reason.contract_forbids, reference.reasonOf(field));

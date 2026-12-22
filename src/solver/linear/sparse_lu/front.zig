@@ -28,8 +28,13 @@
 //! - `pub const Run = struct`: where one run lies in the factor's tables.
 //! - `pub fn subtract(comptime E: type, tables: anytype, planes: anytype, values: anytype, run: Run, lane_count: usize, first: usize) void`
 //! - `pub fn exactProduct(a: []const f64, b: []const f64, c: []f64, rows: usize, inner: usize, columns: usize) error{NotBuilt}!void`
+//! - `pub fn tileWidth(comptime T: type) comptime_int`: the target's widest vector of `T`, a tile's width.
+//! - `pub const tile_rows`: the rows of a tile's rectangle held in registers.
+//! - `pub fn tileRectangle(comptime T: type, comptime width: comptime_int, comptime masked: bool, work: []T, lower: []const T, rows: []const u32, bases: []const usize, xs: []const @Vector(width, T), masks: []const @Int(.unsigned, width)) void`
+//! - `pub inline fn subtractMasked(comptime T: type, comptime width: comptime_int, comptime masked: bool, row: @Vector(width, T), l: T, x: @Vector(width, T), mask: @Int(.unsigned, width)) @Vector(width, T)`
 
 const std = @import("std");
+const builtin = @import("builtin");
 const assert = std.debug.assert;
 const core = @import("core");
 const laneIndex = core.lanes.laneIndex;
@@ -75,6 +80,11 @@ pub const Run = struct {
 /// widest supernode of 9 ran 0.90x the column walk, 27 ran 1.02x, 89 and
 /// 105 ran 1.5x at one lane).
 pub const wide_supernode: u32 = chunk_steps;
+
+/// Rows of a tile's rectangle held in registers across the steps of a run:
+/// eight accumulators, the run's values and a product fill sixteen of the
+/// 32 vector registers of AVX-512 and half of AVX's sixteen at width 4.
+pub const tile_rows = 8;
 
 /// Steps of a run whose values and offsets stay in registers across the rows.
 const chunk_steps = 16;
@@ -171,6 +181,60 @@ pub fn exactProduct(a: []const f64, b: []const f64, c: []f64, rows: usize, inner
     assert(b.len == inner * columns);
     assert(c.len == rows * columns);
     return error.NotBuilt;
+}
+
+/// The lanes of `T` in the target's widest vector register: a tile's
+/// width (the target columns a supernode-panel update carries at once),
+/// chosen at compile time per target and never per call: 8 doubles under
+/// AVX-512, 4 under AVX, 2 under SSE2 or NEON, otherwise 1. The 512-bit
+/// width is taken from `avx512f` itself, not from the vector length LLVM
+/// prefers (`prefer-256-bit`), which a supernode-panel update does not
+/// suffer from: its loop body is multiplies and masked subtractions.
+pub fn tileWidth(comptime T: type) comptime_int {
+    const cpu = builtin.cpu;
+    const bits: comptime_int = if (cpu.arch.isX86())
+        (if (cpu.has(.x86, .avx512f)) 512 else if (cpu.has(.x86, .avx)) 256 else if (cpu.has(.x86, .sse2)) 128 else 0)
+    else if (cpu.arch.isAARCH64()) 128 else 0;
+    return @max(1, bits / @bitSizeOf(T));
+}
+
+/// The rectangle of a tile: `width` target columns of each row of `rows`
+/// lie adjacent in `work` (row `r` at `r * width`); for each staged step
+/// `s` in order, every row loses `L(row, s) x_s` in the columns
+/// `masks[s]` names, `L` of row `i` at `lower[bases[s] + i]`. The rows go
+/// `tile_rows` at a time, held in registers across the steps (a register
+/// block of `tile_rows` by `width`), so each entry receives its
+/// subtractions in step order, each a rounded product then a rounded
+/// difference, never fused: bitwise the column walk. `masked` false
+/// promises every mask full. Asserts that the staged lists agree.
+pub fn tileRectangle(comptime T: type, comptime width: comptime_int, comptime masked: bool, work: []T, lower: []const T, rows: []const u32, bases: []const usize, xs: []const @Vector(width, T), masks: []const @Int(.unsigned, width)) void {
+    assert(bases.len == xs.len);
+    assert(masks.len == xs.len);
+    var index: usize = 0;
+    while (index + tile_rows <= rows.len) : (index += tile_rows) {
+        var accumulated: [tile_rows]@Vector(width, T) = undefined;
+        inline for (0..tile_rows) |row| accumulated[row] = work[@as(usize, rows[index + row]) * width ..][0..width].*;
+        for (bases, xs, masks) |base, x, mask| {
+            const column = lower[base + index ..][0..tile_rows];
+            inline for (0..tile_rows) |row| accumulated[row] = subtractMasked(T, width, masked, accumulated[row], column[row], x, mask);
+        }
+        inline for (0..tile_rows) |row| work[@as(usize, rows[index + row]) * width ..][0..width].* = accumulated[row];
+    }
+    while (index < rows.len) : (index += 1) {
+        const at = @as(usize, rows[index]) * width;
+        var accumulated: @Vector(width, T) = work[at..][0..width].*;
+        for (bases, xs, masks) |base, x, mask| accumulated = subtractMasked(T, width, masked, accumulated, lower[base + index], x, mask);
+        work[at..][0..width].* = accumulated;
+    }
+}
+
+/// `row - l x` in the columns `mask` names and `row` in the others (in
+/// every column when `masked` is false): a rounded product, then a
+/// rounded difference, never one fused operation.
+pub inline fn subtractMasked(comptime T: type, comptime width: comptime_int, comptime masked: bool, row: @Vector(width, T), l: T, x: @Vector(width, T), mask: @Int(.unsigned, width)) @Vector(width, T) {
+    const difference = row - @as(@Vector(width, T), @splat(l)) * x;
+    if (!masked) return difference;
+    return @select(T, @as(@Vector(width, bool), @bitCast(mask)), difference, row);
 }
 
 comptime {

@@ -6,10 +6,11 @@
 //! Contents:
 //! - `pub const machine`: the machine file, its reader and its writer.
 //! - `pub const cost`: the prices a plan is decided on.
+//! - `pub const ordering`: the admission of nested dissection by counts, at the symbolic step.
 //! - features (`features.zig`): `Family`, `Hints`, `ModelCount`, `Factor`, `Features`, `thick_pairs_per_unknown`, `mesh_block_unknowns_min`
 //! - the registered items (`registered.zig`): `Class`, `Item`, `ItemSet`, `Contract`
 //! - the plan (`plan.zig`): `Technique`, `Nonlinear`, `Linear`, `Integrator`, `Steady`,
-//!   `Initialiser`, `Bypass`, `Estimator`, `Ordering`, `SolveForm`, `Combination`,
+//!   `Initialiser`, `Bypass`, `Estimator`, `Sweep`, `Ordering`, `SolveForm`, `Combination`,
 //!   `Placement`, `Field`, `Reason`, `Overrides`, `Plan`
 //! - placement (`place.zig`): `Error`, `Refusal`, `place`, `refusal`
 
@@ -22,6 +23,8 @@ const placing = @import("place.zig");
 pub const machine = @import("machine.zig");
 /// The cost model: `margin` and the prices of each part on each side.
 pub const cost = @import("cost.zig");
+/// Whether nested dissection's factor structure is worth building: `worthOrdering`, `pays`.
+pub const ordering = @import("ordering.zig");
 
 pub const Family = features.Family;
 pub const Hints = features.Hints;
@@ -44,6 +47,8 @@ pub const Steady = planning.Steady;
 pub const Initialiser = planning.Initialiser;
 pub const Bypass = planning.Bypass;
 pub const Estimator = planning.Estimator;
+/// How a sweep's points start: cold, or from the point before.
+pub const Sweep = planning.Sweep;
 pub const Ordering = planning.Ordering;
 pub const SolveForm = planning.SolveForm;
 pub const Combination = planning.Combination;
@@ -64,6 +69,7 @@ test {
     _ = features;
     _ = machine;
     _ = cost;
+    _ = ordering;
     _ = registered;
     _ = planning;
     _ = placing;

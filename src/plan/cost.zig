@@ -170,22 +170,28 @@ pub fn bestThreads(host: *const Host, features: *const Features) Threads {
     return best;
 }
 
-/// The measured SIMD width of the kernel the host spends most of a pass
-/// in: the dearest model, or the factor. Null when that kernel has no width
-/// row, or when nothing is priced.
+/// The measured SIMD width of the kernel the host spends most of a query
+/// in: the dearest model over the evaluation passes, or the factor over
+/// the refactors, at least one. An analysis with no Newton pass (AC, noise)
+/// evaluates once and spends its time in factors and solves, so the
+/// factor's width binds there whatever a model's row says (DECISIONS PA6).
+/// Null when that kernel has no width row, or when nothing is priced.
 pub fn bindingWidth(host: *const Host, features: *const Features) ?exec.Width {
+    const passes: f64 = @floatFromInt(features.passes());
+    const factors: f64 = @floatFromInt(@max(features.refactors(), 1));
     var dearest: f64 = 0;
     var width: ?exec.Width = null;
     for (features.models) |model| {
         const rows = hostModel(host, model.kernel) orelse continue;
-        const time = interpolate(rows.evaluate, model.instances) orelse continue;
+        const time = passes * (interpolate(rows.evaluate, model.instances) orelse continue);
         if (time <= dearest) continue;
         dearest = time;
         width = if (rows.width) |known| known.value else null;
     }
-    if (hostFactor(host, features, 1)) |time| if (time > dearest) {
+    if (hostFactor(host, features, 1)) |time| if (factors * time > dearest) {
         width = if (host.factor.width) |known| known.value else null;
     };
+    assert(dearest >= 0);
     return width;
 }
 
@@ -456,13 +462,19 @@ test bestThreads {
 
 test bindingWidth {
     // Oracle: by hand. The factor (100 us) is dearer than the heavy model (70.4 us), so its
-    // width binds; with a thin factor the heavy model's does; the cheap model has no row.
+    // width binds; with a thin factor the heavy model's does; the cheap model has no row;
+    // with no Newton pass no evaluation repeats, and the factor binds again.
     try std.testing.expectEqual(@as(?exec.Width, .w2), bindingWidth(&host_fixture, &features_fixture));
     var thin = features_fixture;
     thin.factor_pairs = 1_000;
     try std.testing.expectEqual(@as(?exec.Width, .w4), bindingWidth(&host_fixture, &thin));
     thin.models = features_fixture.models[1..];
     try std.testing.expectEqual(@as(?exec.Width, null), bindingWidth(&host_fixture, &thin));
+    // With no Newton pass (an AC sweep) the thin factor binds over the heavy model.
+    var linear = features_fixture;
+    linear.factor_pairs = 1_000;
+    linear.newton_iterations = 0;
+    try std.testing.expectEqual(@as(?exec.Width, .w2), bindingWidth(&host_fixture, &linear));
 }
 
 const card_fixture: Card = .{

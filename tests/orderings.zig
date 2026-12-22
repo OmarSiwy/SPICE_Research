@@ -113,6 +113,25 @@ fn circuitPattern(gpa: Allocator, circuit: *const core.circuit.Circuit) !struct 
     return .{ .layout = layout, .system = try technique.unknowns(gpa, circuit, layout) };
 }
 
+/// gpio_control_block's pattern (`fixtures/real_pattern.py`), as a `core.pattern`.
+fn gpioPattern(gpa: Allocator) !core.pattern.Assembly {
+    const bytes = @embedFile("fixtures/gpio_control_block.pattern");
+    const words: []align(1) const u32 = std.mem.bytesAsSlice(u32, bytes);
+    const n = words[0];
+    const entries = words[1];
+    const starts = words[2..][0 .. n + 1];
+    const row_words = words[3 + n ..][0..entries];
+    const rows = try gpa.alloc(core.UnknownId, entries);
+    defer gpa.free(rows);
+    const columns = try gpa.alloc(core.UnknownId, entries);
+    defer gpa.free(columns);
+    for (0..n) |column| for (starts[column]..starts[column + 1]) |entry| {
+        rows[entry] = .from(row_words[entry]);
+        columns[entry] = .from(column);
+    };
+    return core.pattern.build(gpa, n, rows, columns);
+}
+
 test "both orderings' counts equal a dense elimination's on the bench's post-layout generators" {
     // Oracle: the dense bitset elimination above, on an SRAM-like array (6 by 10 and 8 by
     // 16 cells on an RC supply mesh, coupled bit lines) and a ring of 31 inverters whose
@@ -138,22 +157,28 @@ test "both orderings' counts equal a dense elimination's on a real sky130 block'
     // (extracted wires, coupling capacitors, cell transistors) and whose values are not
     // read. Minimum degree's F matches round 4's AMD count class (F/n 1,693 here).
     const gpa = testing.allocator;
-    const bytes = @embedFile("fixtures/gpio_control_block.pattern");
-    const words: []align(1) const u32 = std.mem.bytesAsSlice(u32, bytes);
-    const n = words[0];
-    const entries = words[1];
-    try testing.expectEqual(@as(u32, 1_689), n);
-    const starts = words[2..][0 .. n + 1];
-    const row_words = words[3 + n ..][0..entries];
-    const rows = try gpa.alloc(core.UnknownId, entries);
-    defer gpa.free(rows);
-    const columns = try gpa.alloc(core.UnknownId, entries);
-    defer gpa.free(columns);
-    for (0..n) |column| for (starts[column]..starts[column + 1]) |entry| {
-        rows[entry] = .from(row_words[entry]);
-        columns[entry] = .from(column);
-    };
-    var assembled = try core.pattern.build(gpa, n, rows, columns);
+    var assembled = try gpioPattern(gpa);
     defer assembled.deinit(gpa);
+    try testing.expectEqual(@as(u32, 1_689), assembled.pattern.unknownCount());
     try expectCounts(gpa, assembled.pattern);
+}
+
+test "nested dissection's pairs on a real sky130 block are METIS's, within its seed spread" {
+    // Oracle: METIS 5.2.1's multilevel nested dissection (pymetis 2025.2.2,
+    // `nested_dissection` with default options, as round 4 `bigdesigns/lib.py` called it)
+    // on the same pattern: 2,379,228 pairs, counted by `research/ordering/driver.zig`'s
+    // elimination tree, which equals the symbolic step's count on this symmetric pattern
+    // (`reference_orders.py`, docs/BENCH.md section 23). Minimum degree: 2,858,813. Over
+    // five seeds of the bisections' generator this ordering gave 1.02 to 1.17 times
+    // METIS's pairs, so the bound is 1.2 times; it must also beat minimum degree.
+    const gpa = testing.allocator;
+    var assembled = try gpioPattern(gpa);
+    defer assembled.deinit(gpa);
+    const metis_pairs: u64 = 2_379_228;
+    var dissected: sparse_lu.Symbolic = try .init(gpa, assembled.pattern, .nested_dissection);
+    defer dissected.deinit(gpa);
+    var minimum: sparse_lu.Symbolic = try .init(gpa, assembled.pattern, .minimum_degree);
+    defer minimum.deinit(gpa);
+    try testing.expect(5 * dissected.counts.pairs <= 6 * metis_pairs);
+    try testing.expect(dissected.counts.pairs < minimum.counts.pairs);
 }

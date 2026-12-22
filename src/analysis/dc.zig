@@ -2,16 +2,24 @@
 //! voltage source's value or an instance field of a device, from where to
 //! where in which step) and the accuracy options in; per lane the
 //! operating point at every value of its sweep out, written as rows (the
-//! value, then every unknown) into the session's waveforms. Every point of
-//! every sweep of the batch is one lane of one operating-point batch
-//! (`operating_point.zig`) on the topology's one pattern: each starts from
-//! zero and climbs the continuation ladder on its own, so a point's bytes
-//! equal its run as an operating point alone, and the sweep's points are
-//! solved at once rather than one after another from the point before
-//! (DECISIONS SS5). The batch's spine, each stage one region: its points
-//! gathered and its planes made (`schedule`); the operating point's stages
-//! (`evaluate`, `stamp_linear`, `assemble`, `factor`, `solve`, `converge`);
-//! the rows written (`output`).
+//! value, then every unknown) into the session's waveforms. The plan's
+//! `sweep` says how the points start. Cold (the reference path): every
+//! point of every sweep of the batch is one lane of one operating-point
+//! batch (`operating_point`) on the topology's one pattern, each from zero
+//! on the continuation ladder, so a point's bytes equal its run as an
+//! operating point alone (DECISIONS SS5). Warm (tolerance class, as
+//! ngspice's `dctrcurv.c` sweeps): each sweep is cut into segments of at
+//! most `segment_points` points; a segment's first point starts cold and
+//! every later one from the point before it, moved on by the last two
+//! points' difference (a first-order predictor), within `itl2`, falling
+//! back to zero on the ladder where that fails. The segments go to the
+//! workers in contiguous blocks, each solved alone on a pool of one
+//! worker, and the cut depends on the sweep alone, so a point's bytes do
+//! not depend on the workers (DECISIONS PA2). The batch's spine, each stage one region: its
+//! points gathered and its planes made, and each warm step's points and
+//! starts (`schedule`); the operating point's stages (`evaluate`,
+//! `stamp_linear`, `assemble`, `factor`, `solve`, `converge`); the rows
+//! written (`output`).
 //! Cites: circuit-sim-by-hand `analyses/02-dc-sweep-and-transfer-function.md`
 //! sections 1 and 5 (a sweep repeats the operating point; solving all points
 //! simultaneously as a batch); ngspice 44 manual 11.3.2 (`.dc srcnam
@@ -20,6 +28,8 @@
 //! Contents:
 //! - `pub const name`, `pub const requires`, `pub const default_technique`, `pub const forms_lane_batches`, `pub const family`
 //! - `pub const iterations_estimate`: the planner's guess of Newton iterations per point.
+//! - `pub const sweeps`: a sweep's points are ordered, so each may start from the one before.
+//! - `pub const segment_points`: the most points one lane of a warm sweep walks.
 //! - `pub const SourceId`: a voltage source of the circuit, by table row.
 //! - `pub const Field = struct`: an instance field of the circuit.
 //! - `pub const Swept = union(enum)`: what a sweep moves.
@@ -39,6 +49,7 @@ const core = @import("core");
 const probe = @import("probe");
 const techniques = @import("techniques");
 const registry = @import("registry");
+const exec = @import("exec");
 const operating_point = @import("operating_point");
 const laneIndex = core.lanes.laneIndex;
 const Circuit = core.circuit.Circuit;
@@ -62,6 +73,18 @@ pub const family = .operating_point;
 /// point's (A01's eleven from zero with junction limiting). An estimate
 /// of work, never a limit.
 pub const iterations_estimate = 11;
+
+/// A sweep's points are ordered: the planner may start each from the one
+/// before it (`plan.Sweep`), which it reads from this declaration.
+pub const sweeps = true;
+
+/// The most points one lane of a warm sweep walks, a constant of the
+/// combination and not of the machine, so the cut, and with it a point's
+/// bytes, does not depend on the workers. A segment's cold first point
+/// costs a few warm ones (9 evaluations an instance under P4, 2 to 4 a
+/// warm point), so a segment of 32 adds about a tenth; DECISIONS PA2
+/// has the measurement.
+pub const segment_points = 32;
 
 /// A voltage source of the circuit: a row of its source table.
 pub const SourceId = operating_point.SourceId;
@@ -106,6 +129,11 @@ pub const Params = struct {
 /// What one lane batch runs on, as an operating point's.
 pub const Context = operating_point.Context;
 
+/// One segment of a warm sweep: points `first .. first + length` of the
+/// batch's sweep `lane`, whose solutions start at point `offset` of the
+/// batch's whole list.
+const Segment = struct { lane: u32, first: u32, length: u32, offset: u32 };
+
 /// What a sweep publishes on `circuit`: the swept value, then every unknown.
 pub fn schema(circuit: *const Circuit) core.QuerySchema {
     assert(circuit.unknown_count >= 1);
@@ -147,6 +175,8 @@ pub fn run(
     const count = lanes.count();
     const n: usize = context.system.unknown_count;
     assert(outcome.waveforms.len == outcome.converged.len);
+    // B4's shared factor is a mode of its own over independent points.
+    if (context.sweep == .warm and context.estimator != .multilevel) return runWarm(T, gpa, context, lanes, table, outcome);
 
     const gathered = probe.begin(site.io);
     var total: u32 = 0;
@@ -157,11 +187,7 @@ pub fn run(
     for (0..count) |lane| {
         const sweep = table[lanes.parameterRow(lane)];
         for (0..sweep.count()) |index| {
-            const at = sweep.value(@intCast(index));
-            points[next] = switch (sweep.swept) {
-                .source => |source| .{ .source = source, .volts = at },
-                .field => |field| .{ .field = .{ .batch = field.batch, .field = field.field, .instance = field.instance, .value = at } },
-            };
+            points[next] = pointOf(sweep, @intCast(index));
             next += 1;
         }
     }
@@ -207,4 +233,177 @@ pub fn publish(arena: Allocator, circuit: *const Circuit, params: Params, points
     const varnames = try arena.dupe([]const u8, names);
     varnames[0] = "sweep";
     return .{ .plotname = "DC transfer characteristic", .varnames = varnames, .is_complex = false, .npoints = params.count(), .data = try arena.dupe(f64, points) };
+}
+
+// ---- private ----
+
+/// What every segment of a warm sweep reads and writes; each segment
+/// writes only its own points' entries and its own slot of `iterations`
+/// and `failed`.
+fn Warm(comptime T: type) type {
+    return struct {
+        gpa: Allocator,
+        context: Context(T),
+        table: []const Params,
+        lanes: registry.analysis.Lanes,
+        segments: []const Segment,
+        solutions: []f64,
+        settled: []bool,
+        iterations: []u64,
+        failed: []bool,
+    };
+}
+
+/// The warm sweep (`run` under `sweep = warm`): every sweep cut into
+/// balanced segments of at most `segment_points` points; the segments go
+/// to the workers in contiguous blocks, each solved alone on a pool of one
+/// worker (`solveSegment`), so a point's bytes depend on its segment alone.
+/// Writes what `run` writes.
+fn runWarm(
+    comptime T: type,
+    gpa: Allocator,
+    context: Context(T),
+    lanes: registry.analysis.Lanes,
+    table: []const Params,
+    outcome: registry.analysis.Outcome,
+) Allocator.Error!void {
+    const site = context.site;
+    const count = lanes.count();
+    const n: usize = context.system.unknown_count;
+
+    const gathered = probe.begin(site.io);
+    var segment_count: u32 = 0;
+    var total: u32 = 0;
+    for (0..count) |lane| {
+        const points = table[lanes.parameterRow(lane)].count();
+        segment_count += @divCeil(points, segment_points);
+        total += points;
+    }
+    const segments = try gpa.alloc(Segment, segment_count);
+    defer gpa.free(segments);
+    var at: u32 = 0;
+    var offset: u32 = 0;
+    for (0..count) |lane| {
+        // Balanced: the segments of one sweep differ by at most one point.
+        const points = table[lanes.parameterRow(lane)].count();
+        const pieces = @divCeil(points, segment_points);
+        var first: u32 = 0;
+        for (0..pieces) |piece| {
+            const length = points / pieces + @intFromBool(piece < points % pieces);
+            segments[at] = .{ .lane = @intCast(lane), .first = first, .length = length, .offset = offset + first };
+            first += length;
+            at += 1;
+        }
+        assert(first == points);
+        offset += points;
+    }
+    assert(at == segment_count);
+    assert(offset == total);
+    const solutions = try gpa.alloc(f64, @as(usize, total) * n);
+    defer gpa.free(solutions);
+    const settled = try gpa.alloc(bool, total);
+    defer gpa.free(settled);
+    const iterations = try gpa.alloc(u64, segment_count);
+    defer gpa.free(iterations);
+    const failed = try gpa.alloc(bool, segment_count);
+    defer gpa.free(failed);
+    @memset(failed, false);
+    probe.end(gathered, site.io, site.ledger, site.worker, site.query, .schedule, segment_count);
+
+    const warm: Warm(T) = .{ .gpa = gpa, .context = context, .table = table, .lanes = lanes, .segments = segments, .solutions = solutions, .settled = settled, .iterations = iterations, .failed = failed };
+    context.pool.run(segment_count, &warm, struct {
+        fn segment(shared: *const Warm(T), index: u32, worker: u32) void {
+            solveSegment(T, shared, index, worker) catch {
+                shared.failed[index] = true;
+            };
+        }
+    }.segment);
+    if (std.mem.findScalar(bool, failed, true) != null) return error.OutOfMemory;
+
+    const published = probe.begin(site.io);
+    var first: usize = 0;
+    var segment_at: usize = 0;
+    for (lanes.rows, 0..) |row, lane| {
+        const sweep = table[lanes.parameterRow(lane)];
+        const waveform = &outcome.waveforms[row.index()];
+        try waveform.points.ensureUnusedCapacity(gpa, (n + 1) * sweep.count());
+        for (0..sweep.count()) |index| {
+            waveform.points.appendAssumeCapacity(sweep.value(@intCast(index)));
+            waveform.points.appendSliceAssumeCapacity(solutions[(first + index) * n ..][0..n]);
+        }
+        var sum: u64 = 0;
+        while (segment_at < segment_count and segments[segment_at].lane == lane) : (segment_at += 1) sum += iterations[segment_at];
+        outcome.converged[row.index()] = std.mem.allEqual(bool, settled[first..][0..sweep.count()], true);
+        outcome.iterations[row.index()] = @intCast(@min(sum, std.math.maxInt(u16)));
+        first += sweep.count();
+    }
+    assert(first == total);
+    assert(segment_at == segment_count);
+    probe.end(published, site.io, site.ledger, site.worker, site.query, .output, @as(u64, total) * (n + 1) * @sizeOf(f64));
+}
+
+/// Segment `index` of `shared`, solved alone on a pool of one worker whose
+/// regions are charged to `worker`: its first point cold on the operating
+/// point's path (the ladder, or P4 when the plan names it), then each
+/// later point from the one before, moved on by the last two points'
+/// difference where both settled (the points are evenly spaced). Errors:
+/// `OutOfMemory`, `SystemResources` from a pool that cannot start.
+fn solveSegment(comptime T: type, shared: *const Warm(T), index: u32, worker: u32) !void {
+    const segment = shared.segments[index];
+    const sweep = shared.table[shared.lanes.parameterRow(segment.lane)];
+    const gpa = shared.gpa;
+    const n: usize = shared.context.system.unknown_count;
+    var solo: exec.Pool = try .init(gpa, shared.context.site.io, 1);
+    defer solo.deinit(gpa);
+    var context = shared.context;
+    context.pool = &solo;
+    context.site.worker = worker;
+    const site = context.site;
+
+    const gathered = probe.begin(site.io);
+    var batch: operating_point.Batch(T) = try .init(gpa, context, 1);
+    defer batch.deinit(gpa);
+    const planes = try gpa.alloc(f64, 3 * (n + 1));
+    defer gpa.free(planes);
+    @memset(planes, 0);
+    const starts = planes[0 .. n + 1];
+    const previous = planes[n + 1 ..][0 .. n + 1];
+    const before = planes[2 * (n + 1) ..];
+    try batch.prepare(gpa, context, &.{pointOf(sweep, segment.first)});
+    probe.end(gathered, site.io, site.ledger, site.worker, site.query, .schedule, 1);
+
+    batch.stampStepSize(context);
+    try batch.solve(gpa, context);
+    var total = record(&batch, segment.offset, shared.solutions, shared.settled, n);
+    for (1..segment.length) |step| {
+        const moved = probe.begin(site.io);
+        @memcpy(before, previous);
+        @memcpy(previous, batch.x);
+        const point = segment.offset + step;
+        const sloped = step >= 2 and shared.settled[point - 1] and shared.settled[point - 2];
+        for (starts, previous, before) |*start, last, earlier| start.* = if (sloped) last + (last - earlier) else last;
+        probe.end(moved, site.io, site.ledger, site.worker, site.query, .schedule, 1);
+        try batch.solveNext(gpa, context, &.{pointOf(sweep, segment.first + @as(u32, @intCast(step)))}, starts, previous);
+        total += record(&batch, point, shared.solutions, shared.settled, n);
+    }
+    shared.iterations[index] = total;
+}
+
+/// Point `index` of `sweep` as an operating point.
+fn pointOf(sweep: Params, index: u32) operating_point.Point {
+    const at = sweep.value(index);
+    return switch (sweep.swept) {
+        .source => |source| .{ .source = source, .volts = at },
+        .field => |field| .{ .field = .{ .batch = field.batch, .field = field.field, .instance = field.instance, .value = at } },
+    };
+}
+
+/// Copies the one lane of `batch` out as point `point`: its unknowns and
+/// whether it converged. Returns the iterations it took.
+fn record(batch: anytype, point: usize, solutions: []f64, settled: []bool, n: usize) u64 {
+    assert(batch.lane_count == 1);
+    assert(point < settled.len);
+    @memcpy(solutions[point * n ..][0..n], batch.x[0..n]);
+    settled[point] = batch.state.verdicts[0] == .converged;
+    return batch.ladder.records[0].total();
 }

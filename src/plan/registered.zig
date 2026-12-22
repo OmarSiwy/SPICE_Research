@@ -54,7 +54,9 @@ pub const Class = enum(u8) {
 /// One registered item. The doc of each tag gives its name in the research
 /// reports, its class and the features that admit it.
 pub const Item = enum(u8) {
-    /// Nested-dissection ordering. Exact. Admitted by a thick block (`Features.thick`).
+    /// Nested-dissection ordering. Exact. Admitted when the symbolic step
+    /// counted it (`Features.dissected`): it builds the ordering's factor
+    /// structure only where its counts repay it (`plan.ordering.pays`).
     nested_dissection,
     /// B5, the step machine: TR-BDF2 chosen by cost, events located on the
     /// step's interpolant. Mode. Admitted by a transient with a digital
@@ -93,13 +95,13 @@ pub const Item = enum(u8) {
     /// It says nothing about the contract; `Contract.chooses` adds that.
     pub fn admits(item: Item, features: *const Features) bool {
         return switch (item) {
-            .nested_dissection => features.thick(),
+            .nested_dissection => features.dissected != null,
             .step_machine => features.family == .transient and features.digital_share > 0 and !features.hints.oscillatory,
             .adjoint_sampled_noise => features.family == .transient,
             .multilevel_monte_carlo => features.samples > 1,
             .torn_krylov => iterativePays(features),
             .bit_equal_bypass => features.duplicate_state_fraction > 0,
-            .wave_order_start => features.family == .operating_point and dearEvaluation(features),
+            .wave_order_start => features.family == .operating_point and wavesPay(features),
             .warped_envelope => features.family == .transient and features.hints.oscillatory,
             .host_ceiling_gate => true,
         };
@@ -125,9 +127,12 @@ pub const Contract = struct {
     /// `tests/torn.zig`: the direct solve, the recomputed residual, the
     /// fallback, the lanes; docs/DECISIONS.md TK6), and so is the
     /// wave-order start (`tests/wave_order.zig`: the unchanged acceptance
-    /// test; decision RM6); every other item is empty until its builder
+    /// test; decision RM6), and so is the step machine (`tests/step_machine.zig`:
+    /// its error against the closed forms and fewer steps than the incumbent
+    /// at matched accuracy, T10, T11; `tests/digital.zig`: the counter's
+    /// crossings; decision OR5); every other item is empty until its builder
     /// proves it.
-    proven: Set = .initMany(&.{ .nested_dissection, .torn_krylov, .wave_order_start }),
+    proven: Set = .initMany(&.{ .nested_dissection, .torn_krylov, .wave_order_start, .step_machine }),
 
     /// The `reference` setting: the incumbent with exact levers, for regression runs.
     pub const reference: Contract = .{ .ceiling = .exact };
@@ -160,6 +165,19 @@ pub const Contract = struct {
 pub const wave_order_outputs_min = 64;
 
 // ---- private ----
+
+/// Whether P4's waves can replace Newton's passes and repay their own host
+/// work per unknown: the circuit's device instances stage, on average, at
+/// least `wave_order_outputs_min` outputs each (an evaluation dear enough),
+/// and no supply mesh ties every stage's current to every other's. On a
+/// mesh the DC graph is one strongly connected component through the
+/// rails, larger than the pass solves, so it leaves the circuit to Newton
+/// from a worse start: the bench's meshed operating point takes 50 Newton
+/// iterations after it against the ladder's 44, 1.5 times the wall
+/// (docs/DECISIONS.md PA4).
+fn wavesPay(features: *const Features) bool {
+    return features.mesh_share == 0 and dearEvaluation(features);
+}
 
 /// Whether the circuit's device instances stage, on average, at least
 /// `wave_order_outputs_min` outputs each: an evaluation dear enough that
@@ -226,6 +244,10 @@ test "Item.class is the class the brief registers each item under" {
 
 test "Item.admits follows the features each item is registered for" {
     // Oracle: a table worked by hand from the brief's rules, one feature changed per row.
+    // Nested dissection is admitted by its counts being known (the symbolic step built
+    // them only where they repay it, `plan.ordering`), not by thickness.
+    var counted = base_features;
+    counted.dissected = .{ .nonzeros = 12_000, .pairs = 60_000, .depth = 20, .widest_front = 20, .wide_front_share = 0 };
     var thick = base_features;
     thick.factor_pairs = 500_000;
     var mixed = base_features;
@@ -243,10 +265,15 @@ test "Item.admits follows the features each item is registered for" {
     cheap.models = &.{ .{ .kernel = "bsim4va", .instances = 100, .outputs = 142 }, .{ .kernel = "sql", .instances = 300, .outputs = 8 } };
     var dear = cheap;
     dear.models = &.{ .{ .kernel = "bsim4va", .instances = 300, .outputs = 142 }, .{ .kernel = "sql", .instances = 300, .outputs = 8 } };
+    // The same dear devices on supply meshes (the bench's meshed operating point: 1,152 of
+    // its 3,940 unknowns on the two rails' meshes) are left to the ladder.
+    var meshed = dear;
+    meshed.mesh_share = 1152.0 / 3940.0;
 
     const cases = [_]struct { features: Features, item: Item, expected: bool }{
         .{ .features = base_features, .item = .nested_dissection, .expected = false },
-        .{ .features = thick, .item = .nested_dissection, .expected = true },
+        .{ .features = thick, .item = .nested_dissection, .expected = false },
+        .{ .features = counted, .item = .nested_dissection, .expected = true },
         .{ .features = base_features, .item = .step_machine, .expected = false },
         .{ .features = mixed, .item = .step_machine, .expected = true },
         .{ .features = oscillator, .item = .step_machine, .expected = false },
@@ -261,6 +288,7 @@ test "Item.admits follows the features each item is registered for" {
         .{ .features = base_features, .item = .wave_order_start, .expected = false },
         .{ .features = cheap, .item = .wave_order_start, .expected = false },
         .{ .features = dear, .item = .wave_order_start, .expected = true },
+        .{ .features = meshed, .item = .wave_order_start, .expected = false },
         .{ .features = mixed, .item = .wave_order_start, .expected = false },
         .{ .features = mixed, .item = .host_ceiling_gate, .expected = true },
     };
@@ -301,12 +329,12 @@ test "Contract: the reference setting holds exact choices only, and only proven 
         try std.testing.expectEqual(row[2], reference.allows(row[0]));
     }
 
-    var thick = base_features;
-    thick.factor_pairs = 500_000;
-    try std.testing.expect(standard.chooses(.nested_dissection, &thick));
+    var counted = base_features;
+    counted.dissected = .{ .nonzeros = 12_000, .pairs = 60_000, .depth = 20, .widest_front = 20, .wide_front_share = 0 };
+    try std.testing.expect(standard.chooses(.nested_dissection, &counted));
     try std.testing.expect(!standard.chooses(.nested_dissection, &base_features));
     const unproven: Contract = .{ .proven = .empty };
-    try std.testing.expect(!unproven.chooses(.nested_dissection, &thick));
+    try std.testing.expect(!unproven.chooses(.nested_dissection, &counted));
     const proven_start: Contract = .{ .ceiling = .exact, .proven = .initOne(.wave_order_start) };
     try std.testing.expect(!proven_start.chooses(.wave_order_start, &base_features));
 }

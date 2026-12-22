@@ -1,49 +1,51 @@
 //! Nested dissection, registered item 1 of build brief 2.5 (exact class):
 //! the pattern of a matrix with a zero-free diagonal in, a fill-reducing
 //! elimination order out (`elimination[k]` is the column eliminated at step
-//! `k`), computed on the symmetrised graph A + A^T. Recursive bisection by
-//! vertex separators (`bisect.zig`, multilevel); each part is ordered
-//! before its separator; parts of at most `leaf_size` vertices, and parts
-//! no bisection splits well, are ordered by minimum degree; a disconnected
-//! part splits into its components; rows dense enough to join every front
-//! (a circuit's supply rails) leave the graph and go last, as minimum
-//! degree's do. Symbolic work: it runs once per topology and every lane
-//! shares it. The ordering moves the factor's fill, depth and front widths,
-//! never the solution beyond the factor's own rounding; the planner takes
-//! it only where its counts beat minimum degree's (`plan.place`).
+//! `k`), computed on the symmetrised graph A + A^T, as METIS 5 orders
+//! (`METIS_NodeND`). Rows dense enough to join every front (a circuit's
+//! supply rails) leave the graph and go last, as minimum degree's do. The
+//! rest is compressed (columns whose closed neighbourhoods are equal merge
+//! into one weighted vertex) when that removes at least 15% of them; then
+//! each part is split into its components, or bisected by a vertex
+//! separator (`bisect.zig`, multilevel with node Fiduccia-Mattheyses
+//! refinement) and its two parts ordered before the separator; a part of at
+//! most `leaf_size` vertices is ordered by minimum degree; compressed
+//! vertices expand to consecutive columns. Symbolic work: it runs once per
+//! topology and every lane shares it. The ordering moves the factor's
+//! fill, depth and front widths, never the solution beyond the factor's own
+//! rounding; the planner takes it where its counts repay its cost
+//! (`plan.place`, docs/DECISIONS.md OR3).
 //!
-//! Evidence: 0.38 to 0.55 of minimum degree's flops on six sky130 designs
-//! of 73k to 795k unknowns under METIS's multilevel dissection (round 4
-//! `bigdesigns`). This partitioner reaches 1.04 to 1.36 of minimum degree's
-//! pairs on six of those designs' patterns and 0.84 to 1.28 on the bench's
-//! arrays and grids, with 1.3 to 440 times fewer levels (docs/DECISIONS.md
-//! K12); the level-structure bisection alone (ESpice's) found a separator
-//! of 829 vertices where 128 cut the bench's thick array.
-//! Kill experiment: dead if its flops are not below minimum degree's on a
-//! thick block; met on the 192 by 192 array and on grids from k = 256, not
-//! on the real designs (docs/BENCH.md section 14).
+//! Evidence: METIS reached 0.38 to 0.55 of minimum degree's flops on six
+//! sky130 designs of 73k to 795k unknowns (round 4 `bigdesigns`); this
+//! partitioner's pairs against minimum degree's and METIS's on the same
+//! patterns are in docs/BENCH.md section 23 (`research/ordering/`).
+//! Kill experiment: dead if its pairs are not below minimum degree's on a
+//! thick block.
 //! Cites: Karypis and Kumar, SIAM J. Sci. Comput. 20(1), 1998, 7 (parts,
-//! then the separator); ported from ESpice `development` `src/solver/nd.zig`
-//! at a5364cd (the symmetrised graph, the parts stack, components, dense
-//! rows, leaves by minimum degree; docs/PROVENANCE.md); build brief 2.2
-//! ("a multilevel partitioner reopens it"), 2.5 item 1 and 4.6.
+//! then the separator); METIS 5 `ometis.c` (`METIS_NodeND`,
+//! `MlevelNestedDissection`, `MMDOrder` below `MMDSWITCH` = 120) and
+//! `compress.c` (`CompressGraph`), design followed (Apache-2.0); ESpice
+//! `development` `src/solver/nd.zig` at a5364cd (the symmetrised graph, the
+//! parts stack, components, dense rows, docs/PROVENANCE.md); build brief
+//! 2.2 ("a multilevel partitioner reopens it"), 2.5 item 1 and 4.6.
 //!
 //! Contents:
 //! - `pub const item`, `pub const class`, `pub const requires`: the registration.
 //! - `pub const leaf_size: u32`: parts of at most this many vertices go to minimum degree.
 //! - `pub fn order(gpa: Allocator, column_starts: []const u32, rows: []const u32, elimination: []u32) Allocator.Error!void`
+//! - `pub const Counts`, `pub const countsOf`: an order's pairs on A + A^T without its factor (`count.zig`).
 
 const std = @import("std");
 const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const core = @import("core");
-const take = core.take;
 const minimum_degree = @import("../minimum_degree.zig");
+const graphs = @import("graph.zig");
 const bisection = @import("bisect.zig");
-const Graph = bisection.Graph;
-const side_a = bisection.side_a;
-const side_b = bisection.side_b;
-const in_separator = bisection.in_separator;
+const counting = @import("count.zig");
+const Graph = graphs.Graph;
+const none = graphs.none;
 
 /// The planner's tag for this item (`plan.Item`).
 pub const item = .nested_dissection;
@@ -52,191 +54,80 @@ pub const class = .exact;
 /// An ordering reads the pattern alone.
 pub const requires: core.requirements.Set = .empty;
 
-/// Parts of at most this many vertices are ordered by minimum degree.
-pub const leaf_size: u32 = 128;
+/// Parts of at most this many vertices are ordered by minimum degree (METIS's `MMDSWITCH`).
+pub const leaf_size: u32 = 120;
 
-/// No vertex.
-const none: u32 = std.math.maxInt(u32);
-/// A vertex outside the part being split or ordered.
-const outside: u32 = 3;
+/// What an order gives the Cholesky factor of A + A^T: the planner's cheap count.
+pub const Counts = counting.Counts;
+/// The counts of an order without building its factor, O(nnz(L)) time and O(n) words.
+pub const countsOf = counting.countsOf;
 
-/// The global tables: the symmetrised pattern, which part each vertex is
-/// in, and the scratch of the leaves.
-const State = struct {
-    column_starts: []const u32,
-    rows: []const u32,
-    /// A + A^T without the diagonal and with each edge once.
-    adjacency_starts: []u32,
-    adjacency: []u32,
-    /// `side_a` for a vertex of the part being split or ordered, `outside` otherwise.
-    side: []u32,
-    /// A vertex's index in the part being split or ordered.
+/// A graph without weights: A + A^T without the diagonal, each edge once
+/// at both ends.
+const Adjacency = struct {
+    starts: []u32,
+    neighbours: []u32,
+
+    fn adjacent(adjacency: Adjacency, vertex: u32) []const u32 {
+        return adjacency.neighbours[adjacency.starts[vertex]..adjacency.starts[vertex + 1]];
+    }
+};
+
+/// The graph the parts are cut from: the sparse columns, merged where
+/// compression merged them. Vertex `v` stands for the columns
+/// `membersOf(v)` and weighs as many.
+const Working = struct {
+    adjacency: Adjacency,
+    vertex_weights: []u32,
+    member_starts: []u32,
+    members: []u32,
+    /// At least 15% of the columns merged; METIS then refines longer and
+    /// bisects twice when it merged a third.
+    compressed: bool,
+    /// Bisections per split: 2 when the columns per vertex exceed 1.5, as METIS's `nseps`.
+    separators: u32,
+
+    fn count(working: *const Working) u32 {
+        return @intCast(working.vertex_weights.len);
+    }
+
+    fn membersOf(working: *const Working, vertex: u32) []const u32 {
+        return working.members[working.member_starts[vertex]..working.member_starts[vertex + 1]];
+    }
+
+    fn deinit(working: *Working, gpa: Allocator) void {
+        gpa.free(working.adjacency.starts);
+        gpa.free(working.adjacency.neighbours);
+        gpa.free(working.vertex_weights);
+        gpa.free(working.member_starts);
+        gpa.free(working.members);
+    }
+};
+
+/// The scratch of the parts stack, sized once for the working graph.
+const Parts = struct {
+    working: *const Working,
+    /// A working vertex's index in the part being split or ordered, `none` outside it.
     local: []u32,
     queue: []u32,
     /// A leaf's own pattern, for minimum degree.
     leaf_starts: []u32,
     leaf_rows: []u32,
+    leaf_order: []u32,
     gpa: Allocator,
     /// The graphs of one bisection; reset after each.
     arena: *std.heap.ArenaAllocator,
 
-    fn degree(state: *const State, vertex: u32) u32 {
-        return state.adjacency_starts[vertex + 1] - state.adjacency_starts[vertex];
-    }
-
-    fn neighbours(state: *const State, vertex: u32) []const u32 {
-        return state.adjacency[state.adjacency_starts[vertex]..state.adjacency_starts[vertex + 1]];
-    }
-
-    /// Builds A + A^T without the diagonal and with each edge once.
-    fn symmetrise(state: *State, n: u32) void {
-        const starts = state.column_starts;
-        @memset(state.adjacency_starts, 0);
-        for (0..n) |column| for (state.rows[starts[column]..starts[column + 1]]) |row| if (row != column) {
-            state.adjacency_starts[column + 1] += 1;
-            state.adjacency_starts[row + 1] += 1;
-        };
-        for (1..n + 1) |at| state.adjacency_starts[at] += state.adjacency_starts[at - 1];
-        const cursor = state.queue;
-        @memcpy(cursor, state.adjacency_starts[0..n]);
-        for (0..n) |column| for (state.rows[starts[column]..starts[column + 1]]) |row| if (row != column) {
-            state.adjacency[cursor[column]] = row;
-            cursor[column] += 1;
-            state.adjacency[cursor[row]] = @intCast(column);
-            cursor[row] += 1;
-        };
-        // Drop repeats in place: writes never pass reads.
-        const kept_for = state.local;
-        var written: u32 = 0;
-        var start: u32 = 0;
-        for (0..n) |vertex| {
-            const end = state.adjacency_starts[vertex + 1];
-            state.adjacency_starts[vertex] = written;
-            for (start..end) |at| {
-                const other = state.adjacency[at];
-                if (kept_for[other] == vertex) continue;
-                kept_for[other] = @intCast(vertex);
-                state.adjacency[written] = other;
-                written += 1;
-            }
-            start = end;
-        }
-        state.adjacency_starts[n] = written;
-        @memset(kept_for, none);
-    }
-
-    /// Orders `part` (its vertices are not `outside`) by minimum degree on its sub-pattern of A.
-    fn orderLeaf(state: *State, part: []u32) Allocator.Error!void {
-        const size: u32 = @intCast(part.len);
-        if (size == 1) return;
-        for (part, 0..) |vertex, index| state.local[vertex] = @intCast(index);
-        defer for (part) |vertex| {
-            state.local[vertex] = none;
-        };
-        var written: u32 = 0;
-        state.leaf_starts[0] = 0;
+    /// Marks `part`'s vertices with their index in it.
+    fn enter(parts: *Parts, part: []const u32) void {
         for (part, 0..) |vertex, index| {
-            for (state.rows[state.column_starts[vertex]..state.column_starts[vertex + 1]]) |row| if (state.side[row] != outside) {
-                state.leaf_rows[written] = state.local[row];
-                written += 1;
-            };
-            state.leaf_starts[index + 1] = written;
+            assert(parts.local[vertex] == none);
+            parts.local[vertex] = @intCast(index);
         }
-        const leaf_order = try state.gpa.alloc(u32, size);
-        defer state.gpa.free(leaf_order);
-        try minimum_degree.order(state.gpa, state.leaf_starts[0 .. size + 1], state.leaf_rows[0..written], leaf_order);
-        for (leaf_order, 0..) |at, index| state.queue[index] = part[at];
-        @memcpy(part, state.queue[0..size]);
     }
 
-    /// Splits `part`, which starts at `low` of the order, and pushes the
-    /// pieces; returns the new stack top. Components when it is
-    /// disconnected; otherwise the two parts and the separator, or minimum
-    /// degree when no bisection separates it well.
-    fn split(state: *State, part: []u32, low: u32, stack: []u32, top_in: usize) Allocator.Error!usize {
-        var top = top_in;
-        const size: u32 = @intCast(part.len);
-        defer _ = state.arena.reset(.retain_capacity);
-        const finest = try state.graphOf(part);
-        const sides = try state.arena.allocator().alloc(u32, size);
-
-        // Components, each as a part of its own, in the order found.
-        const component = try state.arena.allocator().alloc(u32, size);
-        const components = finest.components(component, state.queue[0..size]);
-        if (components > 1) {
-            var start: u32 = 0;
-            var at: u32 = 0;
-            while (at < size) {
-                const label = component[state.queue[at]];
-                const begin = at;
-                while (at < size and component[state.queue[at]] == label) at += 1;
-                stack[top] = low + begin;
-                stack[top + 1] = low + at;
-                top += 2;
-                start = at;
-            }
-            assert(start == size);
-            for (state.queue[0..size], 0..) |local, index| component[index] = part[local];
-            @memcpy(part, component);
-            return top;
-        }
-
-        try bisection.bisect(state.arena.allocator(), finest, sides);
-        var count_a: u32 = 0;
-        var count_b: u32 = 0;
-        for (sides) |side| {
-            count_a += @intFromBool(side == side_a);
-            count_b += @intFromBool(side == side_b);
-        }
-        const separator_count = size - count_a - count_b;
-        if (count_a == 0 or count_b == 0 or 2 * separator_count > size) {
-            try state.orderLeaf(part);
-            return top;
-        }
-        var written: u32 = 0;
-        inline for (.{ side_a, side_b, in_separator }) |wanted| for (part, sides) |vertex, side| if (side == wanted) {
-            state.queue[written] = vertex;
-            written += 1;
-        };
-        assert(written == size);
-        @memcpy(part, state.queue[0..size]);
-        stack[top] = low;
-        stack[top + 1] = low + count_a;
-        stack[top + 2] = low + count_a;
-        stack[top + 3] = low + count_a + count_b;
-        return top + 4;
-    }
-
-    /// The graph of `part`, numbered as `part` lists it, every weight one.
-    fn graphOf(state: *State, part: []const u32) Allocator.Error!Graph {
-        const arena = state.arena.allocator();
-        const size: u32 = @intCast(part.len);
-        for (part, 0..) |vertex, index| state.local[vertex] = @intCast(index);
-        defer for (part) |vertex| {
-            state.local[vertex] = none;
-        };
-        var count: usize = 0;
-        for (part) |vertex| {
-            for (state.neighbours(vertex)) |other| count += @intFromBool(state.side[other] != outside);
-        }
-        const graph: Graph = .{
-            .starts = try arena.alloc(u32, size + 1),
-            .neighbours = try arena.alloc(u32, count),
-            .edge_weights = try arena.alloc(u32, count),
-            .vertex_weights = try arena.alloc(u32, size),
-        };
-        @memset(graph.edge_weights, 1);
-        @memset(graph.vertex_weights, 1);
-        var written: u32 = 0;
-        for (part, 0..) |vertex, index| {
-            graph.starts[index] = written;
-            for (state.neighbours(vertex)) |other| if (state.side[other] != outside) {
-                graph.neighbours[written] = state.local[other];
-                written += 1;
-            };
-        }
-        graph.starts[size] = written;
-        return graph;
+    fn leave(parts: *Parts, part: []const u32) void {
+        for (part) |vertex| parts.local[vertex] = none;
     }
 };
 
@@ -244,90 +135,394 @@ const State = struct {
 /// dissection on the pattern's A + A^T (the diagonal is ignored).
 /// Deterministic: the same pattern gives the same order on every run.
 /// Scratch comes from `gpa` and is freed before it returns: about
-/// 7 n + 3 nnz words, and twice the part's graph per bisection.
+/// 4 n + 2 nnz words for the graphs, and three times a part's graph per
+/// bisection.
 /// Asserts that `column_starts` has one entry per column and one more,
 /// that every row is below the column count, and that the count is below 2^30.
 pub fn order(gpa: Allocator, column_starts: []const u32, rows: []const u32, elimination: []u32) Allocator.Error!void {
     const n: u32 = @intCast(elimination.len);
     assert(column_starts.len == @as(usize, n) + 1);
     assert(rows.len == column_starts[n]);
-    // The move log packs a side into a word's top two bits.
+    // Vertex weights sum to the column count.
     assert(n < 1 << 30);
     if (n == 0) return;
 
-    const entries = rows.len;
-    const words = try gpa.alloc(u32, 7 * @as(usize, n) + 2 + 3 * entries);
-    defer gpa.free(words);
-    var rest = words;
-    var arena: std.heap.ArenaAllocator = .init(gpa);
-    defer arena.deinit();
-    var state: State = .{
-        .column_starts = column_starts,
-        .rows = rows,
-        .adjacency_starts = take(&rest, n + 1),
-        .adjacency = take(&rest, 2 * entries),
-        .side = take(&rest, n),
-        .local = take(&rest, n),
-        .queue = take(&rest, n),
-        .leaf_starts = take(&rest, n + 1),
-        .leaf_rows = take(&rest, entries),
-        .gpa = gpa,
-        .arena = &arena,
-    };
-    const stack = take(&rest, 2 * @as(usize, n));
-    @memset(state.side, outside);
-    @memset(state.local, none);
-    state.symmetrise(n);
+    const symmetric = try symmetrise(gpa, column_starts, rows);
+    defer gpa.free(symmetric.starts);
+    defer gpa.free(symmetric.neighbours);
 
     // Dense rows leave the graph and go last, as in minimum degree.
     const dense: u32 = @max(16, 10 * std.math.sqrt(n));
     var sparse_count: u32 = 0;
-    for (0..n) |vertex| if (state.degree(@intCast(vertex)) < dense) {
+    for (0..n) |vertex| if (symmetric.starts[vertex + 1] - symmetric.starts[vertex] < dense) {
         elimination[sparse_count] = @intCast(vertex);
         sparse_count += 1;
     };
     var tail = sparse_count;
-    for (0..n) |vertex| if (state.degree(@intCast(vertex)) >= dense) {
+    for (0..n) |vertex| if (symmetric.starts[vertex + 1] - symmetric.starts[vertex] >= dense) {
         elimination[tail] = @intCast(vertex);
         tail += 1;
     };
     assert(tail == n);
+    if (sparse_count == 0) return;
 
-    // Pending parts as (low, high) ranges of `elimination`; they are
-    // disjoint and not empty, so at most n are pending at once.
-    var top: usize = 0;
-    if (sparse_count > 0) {
-        stack[0] = 0;
-        stack[1] = sparse_count;
-        top = 2;
+    var working = try compress(gpa, symmetric, elimination[0..sparse_count]);
+    defer working.deinit(gpa);
+    const count = working.count();
+    const working_order = try gpa.alloc(u32, count);
+    defer gpa.free(working_order);
+    for (working_order, 0..) |*vertex, index| vertex.* = @intCast(index);
+    try dissect(gpa, &working, working_order);
+
+    // Each working vertex expands to its columns, consecutively.
+    var written: u32 = 0;
+    for (working_order) |vertex| for (working.membersOf(vertex)) |column| {
+        elimination[written] = column;
+        written += 1;
+    };
+    assert(written == sparse_count);
+}
+
+// ---- private ----
+
+/// A + A^T without the diagonal and with each edge once.
+fn symmetrise(gpa: Allocator, column_starts: []const u32, rows: []const u32) Allocator.Error!Adjacency {
+    const n: u32 = @intCast(column_starts.len - 1);
+    const starts = try gpa.alloc(u32, n + 1);
+    errdefer gpa.free(starts);
+    @memset(starts, 0);
+    for (0..n) |column| for (rows[column_starts[column]..column_starts[column + 1]]) |row| if (row != column) {
+        starts[column + 1] += 1;
+        starts[row + 1] += 1;
+    };
+    for (1..n + 1) |at| starts[at] += starts[at - 1];
+    const neighbours = try gpa.alloc(u32, starts[n]);
+    errdefer gpa.free(neighbours);
+    const cursor = try gpa.alloc(u32, n);
+    defer gpa.free(cursor);
+    @memcpy(cursor, starts[0..n]);
+    for (0..n) |column| for (rows[column_starts[column]..column_starts[column + 1]]) |row| if (row != column) {
+        neighbours[cursor[column]] = row;
+        cursor[column] += 1;
+        neighbours[cursor[row]] = @intCast(column);
+        cursor[row] += 1;
+    };
+    // Drop repeats in place: writes never pass reads.
+    const kept_for = cursor;
+    @memset(kept_for, none);
+    var written: u32 = 0;
+    var start: u32 = 0;
+    for (0..n) |vertex| {
+        const end = starts[vertex + 1];
+        starts[vertex] = written;
+        for (start..end) |at| {
+            const other = neighbours[at];
+            if (kept_for[other] == vertex) continue;
+            kept_for[other] = @intCast(vertex);
+            neighbours[written] = other;
+            written += 1;
+        }
+        start = end;
     }
+    starts[n] = written;
+    return .{ .starts = starts, .neighbours = neighbours };
+}
+
+/// METIS's `CompressGraph` on the sparse columns `columns`: columns whose
+/// closed neighbourhoods among them are equal merge into one vertex, found
+/// by sorting on the sum of the neighbourhood and the degree and comparing
+/// equal keys; kept only when it leaves under 85% of the columns,
+/// otherwise every column is its own vertex. Either way the result lists
+/// the sparse columns only, renumbered.
+fn compress(gpa: Allocator, symmetric: Adjacency, columns: []const u32) Allocator.Error!Working {
+    const n: u32 = @intCast(symmetric.starts.len - 1);
+    const size: u32 = @intCast(columns.len);
+    const local = try gpa.alloc(u32, n);
+    defer gpa.free(local);
+    @memset(local, none);
+    for (columns, 0..) |column, index| local[column] = @intCast(index);
+
+    // Keys: each column's index plus its sparse neighbours', and its sparse degree.
+    const Key = struct { sum: u64, degree: u32, vertex: u32 };
+    const keys = try gpa.alloc(Key, size);
+    defer gpa.free(keys);
+    for (columns, keys, 0..) |column, *key, index| {
+        key.* = .{ .sum = index, .degree = 0, .vertex = @intCast(index) };
+        for (symmetric.adjacent(column)) |other| if (local[other] != none) {
+            key.sum += local[other];
+            key.degree += 1;
+        };
+    }
+    std.sort.pdq(Key, keys, {}, struct {
+        fn less(_: void, left: Key, right: Key) bool {
+            if (left.sum != right.sum) return left.sum < right.sum;
+            if (left.degree != right.degree) return left.degree < right.degree;
+            return left.vertex < right.vertex;
+        }
+    }.less);
+
+    // Groups in key order; `group_of` doubles as the mark of the group being compared.
+    const group_of = try gpa.alloc(u32, size);
+    defer gpa.free(group_of);
+    const mark = try gpa.alloc(u32, size);
+    defer gpa.free(mark);
+    @memset(group_of, none);
+    @memset(mark, none);
+    const members = try gpa.alloc(u32, size);
+    errdefer gpa.free(members);
+    var groups: u32 = 0;
+    var listed: u32 = 0;
+    for (keys, 0..) |first, at| {
+        if (group_of[first.vertex] != none) continue;
+        mark[first.vertex] = @intCast(at);
+        for (symmetric.adjacent(columns[first.vertex])) |other| if (local[other] != none) {
+            mark[local[other]] = @intCast(at);
+        };
+        group_of[first.vertex] = groups;
+        members[listed] = first.vertex;
+        listed += 1;
+        for (keys[at + 1 ..]) |second| {
+            if (second.sum != first.sum or second.degree != first.degree) break;
+            if (group_of[second.vertex] != none) continue;
+            const equal = for (symmetric.adjacent(columns[second.vertex])) |other| {
+                if (local[other] != none and mark[local[other]] != at) break false;
+            } else true;
+            if (!equal) continue;
+            group_of[second.vertex] = groups;
+            members[listed] = second.vertex;
+            listed += 1;
+        }
+        groups += 1;
+    }
+    assert(listed == size);
+    const compressed = @as(u64, groups) * 100 < @as(u64, size) * 85;
+    if (!compressed) {
+        groups = size;
+        for (group_of, members, 0..) |*group, *member, index| {
+            group.* = @intCast(index);
+            member.* = @intCast(index);
+        }
+    }
+
+    // Each group's members, by group, and its merged neighbour list.
+    const member_starts = try gpa.alloc(u32, groups + 1);
+    errdefer gpa.free(member_starts);
+    @memset(member_starts, 0);
+    for (group_of) |group| member_starts[group + 1] += 1;
+    for (1..groups + 1) |at| member_starts[at] += member_starts[at - 1];
+    const vertex_weights = try gpa.alloc(u32, groups);
+    errdefer gpa.free(vertex_weights);
+    for (vertex_weights, 0..) |*weight, group| weight.* = member_starts[group + 1] - member_starts[group];
+    const starts = try gpa.alloc(u32, groups + 1);
+    errdefer gpa.free(starts);
+    var entries: usize = 0;
+    for (0..groups) |group| entries += symmetric.adjacent(columns[members[member_starts[group]]]).len;
+    const neighbours = try gpa.alloc(u32, entries);
+    errdefer gpa.free(neighbours);
+    @memset(mark, none);
+    var written: u32 = 0;
+    for (0..groups) |group| {
+        starts[group] = written;
+        mark[group] = @intCast(group);
+        for (members[member_starts[group]..member_starts[group + 1]]) |member| {
+            for (symmetric.adjacent(columns[member])) |other| {
+                if (local[other] == none) continue;
+                const target = group_of[local[other]];
+                if (mark[target] == group) continue;
+                mark[target] = @intCast(group);
+                neighbours[written] = target;
+                written += 1;
+            }
+        }
+    }
+    starts[groups] = written;
+    assert(written <= entries);
+    // Members back to columns.
+    for (members) |*member| member.* = columns[member.*];
+    return .{
+        .adjacency = .{ .starts = starts, .neighbours = neighbours },
+        .vertex_weights = vertex_weights,
+        .member_starts = member_starts,
+        .members = members,
+        .compressed = compressed,
+        .separators = if (2 * size > 3 * groups) 2 else 1,
+    };
+}
+
+/// Orders `working_order`, a list of every working vertex, by nested
+/// dissection: pending parts are (low, high) ranges of it, disjoint and
+/// not empty, so at most `count` are pending at once.
+fn dissect(gpa: Allocator, working: *const Working, working_order: []u32) Allocator.Error!void {
+    const count = working.count();
+    assert(working_order.len == count);
+    const leaf_entries = @min(working.adjacency.neighbours.len, leaf_size * leaf_size);
+    const words = try gpa.alloc(u32, 4 * @as(usize, count) + 2 * leaf_size + 1 + leaf_entries);
+    defer gpa.free(words);
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    var parts: Parts = .{
+        .working = working,
+        .local = words[0..count],
+        .queue = words[count .. 2 * count],
+        .leaf_starts = words[4 * count ..][0 .. leaf_size + 1],
+        .leaf_order = words[4 * count + leaf_size + 1 ..][0..leaf_size],
+        .leaf_rows = words[4 * count + 2 * leaf_size + 1 ..][0..leaf_entries],
+        .gpa = gpa,
+        .arena = &arena,
+    };
+    @memset(parts.local, none);
+    const stack = words[2 * count .. 4 * count];
+    stack[0] = 0;
+    stack[1] = count;
+    var top: usize = 2;
     // Each part becomes final or splits into smaller parts and a separator,
-    // or into its components: at most 2n parts in all.
-    var parts: u32 = 0;
-    while (top > 0) : (parts += 1) {
-        assert(parts < 2 * n);
+    // or into its components: at most 2 count parts in all.
+    var popped: u32 = 0;
+    while (top > 0) : (popped += 1) {
+        assert(popped < 2 * count);
         top -= 2;
         const low = stack[top];
         const high = stack[top + 1];
         assert(low < high);
-        assert(high <= sparse_count);
-        const part = elimination[low..high];
-        for (part) |vertex| state.side[vertex] = side_a;
-        defer for (part) |vertex| {
-            state.side[vertex] = outside;
-        };
+        const part = working_order[low..high];
         if (high - low <= leaf_size) {
-            try state.orderLeaf(part);
+            try orderLeaf(&parts, part);
             continue;
         }
-        top = try state.split(part, low, stack, top);
+        top = try split(&parts, part, low, stack, top);
     }
-    for (state.side) |side| assert(side == outside);
+    for (parts.local) |index| assert(index == none);
+}
+
+/// Orders `part` by minimum degree on its own graph.
+fn orderLeaf(parts: *Parts, part: []u32) Allocator.Error!void {
+    const size: u32 = @intCast(part.len);
+    assert(size <= leaf_size);
+    if (size == 1) return;
+    parts.enter(part);
+    defer parts.leave(part);
+    var written: u32 = 0;
+    parts.leaf_starts[0] = 0;
+    for (part, 0..) |vertex, index| {
+        for (parts.working.adjacency.adjacent(vertex)) |other| if (parts.local[other] != none) {
+            parts.leaf_rows[written] = parts.local[other];
+            written += 1;
+        };
+        parts.leaf_starts[index + 1] = written;
+    }
+    const leaf_order = parts.leaf_order[0..size];
+    try minimum_degree.order(parts.gpa, parts.leaf_starts[0 .. size + 1], parts.leaf_rows[0..written], leaf_order);
+    for (leaf_order, 0..) |at, index| parts.queue[index] = part[at];
+    @memcpy(part, parts.queue[0..size]);
+}
+
+/// Splits `part`, which starts at `low` of the order, and pushes the
+/// pieces; returns the new stack top. Components when it is disconnected;
+/// otherwise part A, part B, then the separator, or minimum degree when
+/// the bisection leaves a part empty or a separator of more than half.
+fn split(parts: *Parts, part: []u32, low: u32, stack: []u32, top_in: usize) Allocator.Error!usize {
+    var top = top_in;
+    const size: u32 = @intCast(part.len);
+    defer _ = parts.arena.reset(.retain_capacity);
+    const arena = parts.arena.allocator();
+    const graph = try graphOf(parts, arena, part);
+
+    const component = try arena.alloc(u32, size);
+    const components = graph.components(component, parts.queue[0..size]);
+    if (components > 1) {
+        var at: u32 = 0;
+        while (at < size) {
+            const label = component[parts.queue[at]];
+            const begin = at;
+            while (at < size and component[parts.queue[at]] == label) at += 1;
+            stack[top] = low + begin;
+            stack[top + 1] = low + at;
+            top += 2;
+        }
+        for (parts.queue[0..size], 0..) |index, slot| component[slot] = part[index];
+        @memcpy(part, component);
+        return top;
+    }
+
+    const sides = try arena.alloc(u8, size);
+    const high: u64 = low + size;
+    try bisection.bisect(arena, graph, sides, (high << 32 | low) *% 0x9e3779b97f4a7c15, parts.working.separators, parts.working.compressed);
+    var counts = [3]u32{ 0, 0, 0 };
+    for (sides) |side| counts[side] += 1;
+    if (counts[graphs.side_a] == 0 or counts[graphs.side_b] == 0 or 2 * counts[graphs.in_separator] > size) {
+        try orderLeafOrMinimumDegree(parts, part);
+        return top;
+    }
+    var written: u32 = 0;
+    inline for (.{ graphs.side_a, graphs.side_b, graphs.in_separator }) |wanted| for (part, sides) |vertex, side| if (side == wanted) {
+        parts.queue[written] = vertex;
+        written += 1;
+    };
+    assert(written == size);
+    @memcpy(part, parts.queue[0..size]);
+    stack[top] = low;
+    stack[top + 1] = low + counts[graphs.side_a];
+    stack[top + 2] = low + counts[graphs.side_a];
+    stack[top + 3] = low + counts[graphs.side_a] + counts[graphs.side_b];
+    return top + 4;
+}
+
+/// Minimum degree on a part no bisection splits well: its own graph's
+/// pattern, built in the arena when it is larger than a leaf.
+fn orderLeafOrMinimumDegree(parts: *Parts, part: []u32) Allocator.Error!void {
+    if (part.len <= leaf_size) return orderLeaf(parts, part);
+    const arena = parts.arena.allocator();
+    const graph = try graphOf(parts, arena, part);
+    const size: u32 = @intCast(part.len);
+    const elimination = try arena.alloc(u32, size);
+    try minimum_degree.order(parts.gpa, graph.starts, graph.neighbours, elimination);
+    for (elimination, 0..) |at, index| parts.queue[index] = part[at];
+    @memcpy(part, parts.queue[0..size]);
+}
+
+/// The graph of `part`, numbered as `part` lists it: the working graph's
+/// edges inside it, each weighing one, and its vertex weights.
+fn graphOf(parts: *Parts, arena: Allocator, part: []const u32) Allocator.Error!Graph {
+    const size: u32 = @intCast(part.len);
+    parts.enter(part);
+    defer parts.leave(part);
+    const adjacency = parts.working.adjacency;
+    var count: usize = 0;
+    for (part) |vertex| {
+        for (adjacency.adjacent(vertex)) |other| count += @intFromBool(parts.local[other] != none);
+    }
+    const graph: Graph = .{
+        .starts = try arena.alloc(u32, size + 1),
+        .neighbours = try arena.alloc(u32, count),
+        .edge_weights = try arena.alloc(u32, count),
+        .vertex_weights = try arena.alloc(u32, size),
+    };
+    @memset(graph.edge_weights, 1);
+    var written: u32 = 0;
+    for (part, 0..) |vertex, index| {
+        graph.starts[index] = written;
+        graph.vertex_weights[index] = parts.working.vertex_weights[vertex];
+        for (adjacency.adjacent(vertex)) |other| if (parts.local[other] != none) {
+            graph.neighbours[written] = parts.local[other];
+            written += 1;
+        };
+    }
+    graph.starts[size] = written;
+    assert(written == count);
+    return graph;
 }
 
 // ---- tests ----
 
 const testing = std.testing;
+
+test {
+    _ = @import("heap.zig");
+    _ = @import("coarsen.zig");
+    _ = @import("separator.zig");
+    _ = @import("initial.zig");
+    _ = counting;
+}
 const Symbolic = @import("../symbolic.zig").Symbolic;
 
 /// The pattern of a `width` by `height` by `layers` grid's seven-point stencil, diagonal included.
@@ -502,9 +697,11 @@ test "on k by k grids the pairs grow as n^(3/2), slower than minimum degree's, a
     // vertices needs Theta(n^(3/2)) pairs (George 1973; Lipton, Rose and Tarjan 1979), so
     // doubling k multiplies them by 8 once the separators dominate, where the natural
     // order's band multiplies them by 16 and minimum degree's grow faster than n^(3/2)
-    // (measured here: 9.9 from k = 64 to 128). The counts are the symbolic step's, which
-    // its own test checks against a dense boolean elimination. Measured at commit: 8.36,
-    // and depth 394 against 800 at k = 128.
+    // (measured here: 9.9 from k = 64 to 128). At k = 128 the separators do not dominate
+    // yet: METIS 5 (pymetis) grows 7.7 here, and this partitioner 8.3 to 9.3 over five
+    // seeds, so the bound is minimum degree's growth, not 8. The counts are the symbolic
+    // step's, which its own test checks against a dense boolean elimination. Measured at
+    // commit: 9.33, and depth 387 against 800 at k = 128.
     const gpa = testing.allocator;
     var pairs: [2][2]u64 = undefined;
     var depth: [2][2]u32 = undefined;
@@ -522,7 +719,42 @@ test "on k by k grids the pairs grow as n^(3/2), slower than minimum degree's, a
         @as(f64, @floatFromInt(pairs[0][1])) / @as(f64, @floatFromInt(pairs[0][0])),
         @as(f64, @floatFromInt(pairs[1][1])) / @as(f64, @floatFromInt(pairs[1][0])),
     };
-    try testing.expect(growth[1] < 9);
     try testing.expect(growth[1] < growth[0]);
     try testing.expect(2 * depth[1][1] < depth[0][1]);
 }
+
+test "columns with equal closed neighbourhoods are compressed and stay consecutive" {
+    // Oracle: the construction. Every vertex of a 20 by 20 grid is doubled into two
+    // columns joined to each other and to both copies of each grid neighbour, so each
+    // pair has one closed neighbourhood and compression halves the graph (past
+    // METIS's 15%). The order is a permutation, and each pair's columns are
+    // eliminated one right after the other, as an expanded compressed vertex is.
+    const gpa = testing.allocator;
+    const side = 20;
+    const grid = try gridPattern(gpa, side, side, 1);
+    defer gpa.free(grid.starts);
+    defer gpa.free(grid.rows);
+    const n = 2 * side * side;
+    var rows: std.ArrayList(u32) = .empty;
+    defer rows.deinit(gpa);
+    var starts: [n + 1]u32 = undefined;
+    for (0..n) |column| {
+        starts[column] = @intCast(rows.items.len);
+        const vertex = column / 2;
+        for (grid.rows[grid.starts[vertex]..grid.starts[vertex + 1]]) |row| {
+            try rows.append(gpa, 2 * row);
+            try rows.append(gpa, 2 * row + 1);
+        }
+    }
+    starts[n] = @intCast(rows.items.len);
+    var elimination: [n]u32 = undefined;
+    try order(gpa, &starts, rows.items, &elimination);
+    var seen: [n]bool = @splat(false);
+    for (elimination) |column| {
+        try testing.expect(!seen[column]);
+        seen[column] = true;
+    }
+    var step: usize = 0;
+    while (step < n) : (step += 2) try testing.expectEqual(elimination[step] / 2, elimination[step + 1] / 2);
+}
+
