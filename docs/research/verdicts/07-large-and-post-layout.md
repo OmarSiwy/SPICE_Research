@@ -270,3 +270,22 @@ Reasoning behind [the topic file](../07-large-and-post-layout.md). Conventions a
 - **Assumed; does it still hold?** The core has no element for sampled data. ESpice's `sparam_1` to `sparam_4` are among the models our mapping refuses (BN-Models).
 - **Improve or reopen.** A user with a Touchstone file: fit it outside, stamp the poles as R, L and C. For speed, compare balanced truncation with TICER on one extracted net under 2,000 nodes.
 - **Evidence.** [A12, 2.5](../sources/collection/analyses/12-exponential-integrators-and-mor.md#25-other-reduction-methods-in-one-line-each). Added 2026-12-22 by the check: no row, verdict or topic held it.
+
+### mx-incomplete A thinned sparse factor of the device-free matrix: TAKEN (cut 1e-3)
+
+- **What it is.** The held matrix of [Y5c](#y5c-device-free-symmetric-factor-as-preconditioner-taken-where-a-factor-is-dear-counted-timed-on-one-core) factored in a sparse L D L' in f32, left-looking, on the given order; an entry of L under 1e-3 is left out as soon as its column is made. The matrix is one of branches (nothing positive off the diagonal, no negative row sum), for which such a factor exists whatever is left out (Meijerink and van der Vorst, 1977).
+- **Reasoning.** With 13 factors a transient the sweeps are the cost, and the exact L is nearly all small numbers.
+- **Measured** (one EPYC 9654 core, one container; the stop of the report, with ce-publish). `logic_10k`: 1,671 sweeps of 45 us, linear part 176 ms; at a cut of 1e-2 1,673 of 39 us, 157 ms; the full L 398 ms. `mgmt_protect`: 10.1 s at 1e-3, 17.5 at 1e-2, 32.2 with the full L. On its committed line: 3.2 times cheaper than Y5c there (line 3), iterations equal (line 5% more), 5.8 to 8.8 sweeps an iteration on the three others (line 10). It passes at 1e-3 and fails at the 1e-2 the idea file starts from (1.8 times).
+- **Accuracy.** Iterations 15,986 against 15,985 with exact solves on 21 full cases, 7,683 against 7,683 on twelve circuits it had not seen; added error at most 0.004 of the limit; no fallback.
+- **Cores.** The sweep of `logic_10k` splits into subtrees for 2.3 times at 8 cores and no more (18 us).
+- **Lesson.** Layouts were called thick for five rounds by counting the entries of an exact factor. What a solve needs of them is a few percent.
+- **What would improve or reopen it.** Lanes of like-shaped rows (D-SO5) in the sweep; admission by the price of a factor.
+- **Evidence.** [report](../../../research/campaign/matrix/REPORT.md), `research/testbed/ideas/mx-incomplete.cpp`.
+
+### mx-squeeze An exact factor, squeezed for the sweeps: DISCARDED (for mx-incomplete)
+
+- **What it is.** Y5c's factor is made exactly; what the sweeps read keeps 8 bits an entry (one scale for 64 rows of a column) or loses the entries under a cut.
+- **Reasoning.** It showed how little of L matters: at a cut of 1e-2 2.8% of the entries of `mgmt_protect` are left for 1.14 times the sweeps, 8 bits cost 1.01 times. Its line (half the entries, 1.25 times) was passed. But [mx-incomplete](#mx-incomplete-a-thinned-sparse-factor-of-the-device-free-matrix-taken-cut-1e-3) leaves the same entries out while the factor is made, and so saves the fronts as well: factors of `mgmt_protect` take 878 ms a run against 1,989.
+- **What it assumed.** The counts were taken at a stop that was later found too loose; the ratio of sweeps was not taken again at the present one.
+- **What would improve or reopen it.** 8 bits on top of a thinned L, where memory binds.
+- **Evidence.** [report](../../../research/campaign/matrix/REPORT.md), `research/testbed/ideas/mx-squeeze.cpp`.
