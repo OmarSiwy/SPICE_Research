@@ -228,9 +228,10 @@ const unmapped = [_][]const u8{
 /// Generates the models `choice` names, `default`, `all` (every model the
 /// mapping accepts) or a comma list of names, and declares the model
 /// library: one object per model, ReleaseFast for `target`, archived.
-/// Panics, naming it, on a name that is no model.
-pub fn add(b: *Build, target: Build.ResolvedTarget, choice: []const u8, link: Link) Production {
-    const vera = b.dependency("vera", .{ .target = b.graph.host, .optimize = .fast });
+/// Panics, naming it, on a name that is no model. `compiler` is the target of
+/// VerA itself, which runs here: its binary is part of every model's cache key.
+pub fn add(b: *Build, target: Build.ResolvedTarget, compiler: Build.ResolvedTarget, choice: []const u8, link: Link) Production {
+    const vera = b.dependency("vera", .{ .target = compiler, .optimize = .fast });
     const catalog = discover(b);
     const models = choose(b, catalog, choice);
     const contract_files = contractFiles(b, vera);
