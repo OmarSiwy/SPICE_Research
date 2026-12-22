@@ -15,7 +15,7 @@ inline Eight wide(const float* p) { return __builtin_convertvector(*(const Eight
 
 // A model against the source: the point (d g b), f (d b), g (dd dg db bd bb), q (d g b), c (d g b) x (d g b).
 enum { at_d, at_g, at_b, f_d, f_b, q_d, q_g, q_b, g_dd, g_dg, g_db, g_bd, g_bb, c_dd, c_dg, c_db, c_gd, c_gg, c_gb, c_bd, c_bg, c_bb, fields };
-struct Record352 { double at[4], v[40]; };                  // ci-relax-timed's: four terminals, all rows and columns, f g q c
+struct alignas(64) Record352 { double at[4], v[40]; };      // ci-relax-timed's: four terminals, all rows and columns, f g q c
 struct Record192 { double v[24]; };                         // the 22 that are not redundant
 struct Record128 { double v[8]; float s[16]; };             // the same with the 14 slopes in single precision
 struct Tile { double v[fields][T]; };                       // eight steps of one transistor, a field a line
@@ -188,7 +188,7 @@ struct Net {
 
 int main(int argc, char** argv) {
     if (argc < 4) return 2;
-    static_assert(sizeof(Record352) == 352 && sizeof(Record192) == 192 && sizeof(Record128) == 128 && sizeof(Tile) == 1408 && sizeof(Tile4) == 960 && sizeof(Row) == 512);
+    static_assert(sizeof(Record352) == 384 && sizeof(Record192) == 192 && sizeof(Record128) == 128 && sizeof(Tile) == 1408 && sizeof(Tile4) == 960 && sizeof(Row) == 512);
     const int rounds = std::atoi(argv[1]), steps = std::atoi(argv[2]);
     if (steps % T) return 2;
     for (int a = 3; a < argc; a++) for (Pages pages : {Pages::small, Pages::huge}) {
