@@ -16,10 +16,15 @@ IDEA(one_solve, "ES-C3") {
     run.hooks.accept.wrap([](auto) {
         return [](Run& run, Lane& lane) {
             for (size_t n = 0; n < lane.x.size(); n++) lane.x[n] += lane.dx[n];
-            const Vec history_current = lane.I;            // I = a Q + the past: only a Q changes
-            const Vec before = lane.Q;
             run.hooks.assemble(run, lane);
-            for (size_t n = 0; n < lane.I.size(); n++) lane.I[n] = history_current[n] + lane.formula.a * (lane.Q[n] - before[n]);
+            // The node currents again in the order the second iteration adds them, for the same bits.
+            const Past past{run, size_t(&lane - run.window.data())};
+            for (size_t n = 0; n < lane.I.size(); n++) lane.I[n] = lane.formula.a * lane.Q[n];
+            for (int j = 1; j <= Formula::depth; j++) {
+                const double q = lane.formula.q[j], i = lane.formula.i[j];
+                if (q == 0 && i == 0) continue;
+                for (size_t n = 0; n < lane.I.size(); n++) lane.I[n] += q * past(j).Q[n] + i * past(j).I[n];
+            }
             return Answer::accept;
         };
     });
