@@ -16,7 +16,7 @@ $(OUT)/fronts.o: $(ENGINE)/fronts.cpp $(ENGINE)/fronts.hpp
 $(OUT)/klu.o: $(ENGINE)/linear.cpp $(ENGINE)/linear.hpp
 	g++ $(FLAGS) -c -o $@ $<
 $(OUT)/kernels-unfused: kernels.cpp common.hpp $(ENGINE)/fronts.cpp $(OUT)/klu.o
-	g++ $(FLAGS) -DFRONTS_NO_FUSED -o $@ kernels.cpp $(ENGINE)/fronts.cpp $(OUT)/klu.o $(KLU) -lm
+	g++ $(FLAGS) -DFRONTS_NO_FUSED -ffp-contract=off -o $@ kernels.cpp $(ENGINE)/fronts.cpp $(OUT)/klu.o $(KLU) -lm
 .PHONY: all
 $(OUT)/sparse_factor.o: $(ENGINE)/sparse_factor.cpp $(ENGINE)/sparse_factor.hpp
 	g++ $(FLAGS) -c -o $@ $<
