@@ -13,6 +13,10 @@ struct StaleOptions {
     bool single = true;         // the held factor in f32
     double inner = 0.1;         // stop when the scaled residual's norm is under this many tolerances ...
     double forcing = 1e-3;      // ... or under this share of what it was at the start
+    // The stop by the error of the update itself, in place of the two above. The next direction z = P^-1 r estimates it, node
+    // by node; z is then added, so what is left is smaller by one more sweep.
+    double share = 0;           // the worst node's error as a share of Newton's own test there (reltol |x| + vntol)
+    double volts = 0;           // the worst node's error in volts: 1e-12 is rounding for a circuit of volts
     int most = 40;              // directions a solve before it asks for its own factor
     double ratio = 20;          // what a factor costs, in solves: sets when to renew
     int recycle = 0;            // directions carried from solve to solve

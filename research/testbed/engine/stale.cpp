@@ -11,6 +11,8 @@ StaleOptions StaleOptions::from(const Run& run) {
     o.single = run.option("single", o.single);
     o.inner = run.option("inner", o.inner);
     o.forcing = run.option("forcing", o.forcing);
+    o.share = run.option("share", o.share);
+    o.volts = run.option("volts", o.volts);
     o.most = run.option("most", o.most);
     o.ratio = run.option("ratio", o.ratio);
     o.recycle = run.option("recycle", o.recycle);
@@ -210,13 +212,15 @@ void StaleSolver::solve(const Vec& values, const Vec&, Vec& y, Counts& count) {
     Held& s = *state->shelf[place];
     s.used_at = ++state->clock;
     const double began = cpu();
-    static Vec scale;
+    static Vec scale, test;
     scale.assign(n, 1);
+    test.assign(n, 1);
     for (int r = 0; r < n; r++) {
         double diagonal = 0;
         for (int p = rows.start[r]; p < rows.start[r + 1]; p++) if (rows.column[p] == r) diagonal = std::fabs(values[p]);
         const double volts = lane ? run.tolerance.rel * std::fabs(lane->x[run.circuit.node_of[r]]) + run.tolerance.volt : 1e-6;
         scale[r] = 1 / (diagonal * volts);
+        test[r] = volts;
     }
     auto multiply = [&](const Vec& x, Vec& out) {
         out.resize(n);
@@ -227,7 +231,8 @@ void StaleSolver::solve(const Vec& values, const Vec&, Vec& y, Counts& count) {
     Vec r(n), x(n, 0);
     for (int i = 0; i < n; i++) r[i] = y[i] * scale[i];
     double size = std::sqrt(dot(r, r));
-    const double goal = std::max(options.inner, options.forcing * size);
+    const bool by_update = options.share > 0 || options.volts > 0;
+    const double goal = by_update ? 0 : std::max(options.inner, options.forcing * size);
     std::vector<Direction> space;
     space.reserve(s.kept.size() + options.most);
     auto join = [&](Direction&& d) {        // orthogonal to the space so far, then the residual's part along it leaves
@@ -271,6 +276,11 @@ void StaleSolver::solve(const Vec& values, const Vec&, Vec& y, Counts& count) {
         const double from = cpu();
         sweep(place, d.z.data());
         count.notes["sweep_s"] += cpu() - from;
+        if (by_update) {
+            double worst = 0;
+            for (int i = 0; i < n; i++) worst = std::max(worst, std::fabs(d.z[i]) / (options.volts > 0 ? options.volts : options.share * test[i]));
+            if (worst <= 1) { add(x, 1, d.z); used++; break; }
+        }
         multiply(d.z, d.az);
         join(std::move(d));
         const double now = std::sqrt(dot(r, r));
