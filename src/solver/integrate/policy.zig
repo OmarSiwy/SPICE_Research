@@ -99,7 +99,7 @@ pub fn bounds(method: coefficients.Method, orders: []const u8, history: History,
     assert(method.order() == 2);
     assert(orders.len == lanes);
     assert(out.len == lanes);
-    for (orders) |order| assert(order == 1 or order == 2);
+    if (std.debug.runtime_safety) for (orders) |order| assert(order == 1 or order == 2);
     for (history.charges ++ history.rates) |plane| assert(plane.len == history.charges[0].len);
     for (history.steps) |plane| assert(plane.len == lanes);
     assert(history.charges[0].len % lanes == 0);

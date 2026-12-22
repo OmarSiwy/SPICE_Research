@@ -84,7 +84,7 @@ pub const DenseOutput = struct {
         assert(x_new.len == length);
         assert(rate_old.len == length);
         assert(rate_new.len == length);
-        for (step) |duration| assert(duration > 0);
+        if (std.debug.runtime_safety) for (step) |duration| assert(duration > 0);
         @memcpy(dense.start, start);
         @memcpy(dense.step, step);
         const Scalar = core.lanes.Lanes(f64, 1);
@@ -155,7 +155,7 @@ pub fn interpolate(ends: Ends, theta: []const f64, values: []f64, slopes: []f64)
     assert(theta.len == lanes);
     assert(values.len == ends.x_old.len);
     assert(slopes.len == ends.x_old.len);
-    for (theta) |at| assert(at >= 0 and at <= 1);
+    if (std.debug.runtime_safety) for (theta) |at| assert(at >= 0 and at <= 1);
     const Scalar = core.lanes.Lanes(f64, 1);
     for (0..values.len / lanes) |entry| for (theta, ends.step, 0..) |at, step, lane| {
         const index = core.lanes.laneIndex(entry, lane, lanes);

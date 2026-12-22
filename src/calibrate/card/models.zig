@@ -37,7 +37,7 @@ const Column = exec.DeviceColumn(.cuda, f64);
 /// Errors: the driver's, allocation.
 /// Asserts that the counts ascend.
 pub fn measure(gpa: Allocator, arena: Allocator, io: std.Io, ordinal: u32, instances: []const u32, repeats: u32) ![]const CardModel {
-    for (instances[0 .. instances.len - 1], instances[1..]) |lower, upper| assert(lower < upper);
+    if (std.debug.runtime_safety) for (instances[0 .. instances.len - 1], instances[1..]) |lower, upper| assert(lower < upper);
     const kinds = comptime std.enums.values(device.HandWritten);
     const models = try arena.alloc(CardModel, kinds.len);
     inline for (kinds, models) |kind, *model| {

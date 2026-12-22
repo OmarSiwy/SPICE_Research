@@ -97,7 +97,7 @@ pub fn evaluate(
 ) void {
     const lane_count = stage.lane_count;
     assert(x.len == @as(usize, layout.entry_count) * lane_count);
-    for (x[x.len - lane_count ..]) |ground| assert(ground == 0);
+    if (std.debug.runtime_safety) for (x[x.len - lane_count ..]) |ground| assert(ground == 0);
     for (circuit.batches, layout.offsets) |batch, offsets| {
         const scope = probe.begin(site.io);
         run.gather(device.layoutOf(device.kindOf(batch)).unknown_count, stage.unknowns, offsets, layout, lane_count, x, pool);
@@ -145,7 +145,7 @@ pub fn linearize(
 ) void {
     const lane_count = stage.lane_count;
     assert(x.len == @as(usize, layout.entry_count) * lane_count);
-    for (x[x.len - lane_count ..]) |ground| assert(ground == 0);
+    if (std.debug.runtime_safety) for (x[x.len - lane_count ..]) |ground| assert(ground == 0);
     if (stage.bypass) |*remembered| bypass.observe(remembered, plane, x);
     for (circuit.batches, layout.offsets, 0..) |batch, offsets, index| {
         if (batch.plane != plane) continue;
@@ -239,7 +239,7 @@ pub fn accept(
 ) void {
     const lane_count = stage.lane_count;
     assert(x.len == @as(usize, layout.entry_count) * lane_count);
-    for (x[x.len - lane_count ..]) |ground| assert(ground == 0);
+    if (std.debug.runtime_safety) for (x[x.len - lane_count ..]) |ground| assert(ground == 0);
     for (circuit.batches, layout.offsets) |batch, offsets| {
         const kind = device.kindOf(batch);
         if (device.layoutOf(kind).state_count == 0) continue;

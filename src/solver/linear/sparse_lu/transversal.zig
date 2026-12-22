@@ -65,10 +65,10 @@ pub fn match(gpa: Allocator, column_starts: []const u32, rows: []const u32, row_
         const path: Path = .{ .columns = path_columns, .rows = path_rows, .cursors = cursors };
         if (!augment(column_starts, rows, row_of_column, column_of_row, visited, path, @intCast(column))) return error.StructurallySingular;
     }
-    for (row_of_column, 0..) |row, column| {
+    if (std.debug.runtime_safety) for (row_of_column, 0..) |row, column| {
         assert(row != none);
         assert(column_of_row[row] == column);
-    }
+    };
 }
 
 // ---- private ----

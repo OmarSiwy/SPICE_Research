@@ -138,10 +138,10 @@ pub fn merges(index: u16, card: []const f64, buffer: []u8) []const u8 {
     assert(buffer.len == model.layout.unknown_count);
     assert(card.len == model.layout.word_count);
     model.collapse(card.ptr, buffer.ptr);
-    for (buffer, 0..) |root, unknown| {
+    if (std.debug.runtime_safety) for (buffer, 0..) |root, unknown| {
         assert(root <= unknown);
         assert(buffer[root] == root);
-    }
+    };
     return buffer;
 }
 

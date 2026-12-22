@@ -18,6 +18,7 @@
 //!   vpulse <plus> <minus> <low> <high> <delay> <rise> <fall> <width> <period>
 //!   r <a> <b> <ohms>          c <a> <b> <farads>
 //!   m <card> <d> <g> <s> <b>
+//!   nodeset <node> <volts>                          (held in the operating point's first solve)
 //!   op | tran <print_step> <end> | dc <source row> <start> <stop> <step>
 //!   ac <source row> <per decade> <start> <stop>
 //!   watch <node>...                                 (the nodes whose waveform is written)
@@ -74,6 +75,9 @@ const Element = union(enum) {
     transistor: struct { card: u16, terminals: [4]u32 },
 };
 
+/// A node the operating point's first solve holds near a value.
+const Nodeset = @typeInfo(@FieldType(@typeInfo(@FieldType(run.Parameters, "op")).pointer.child, "nodesets")).pointer.child;
+
 /// The node index that stands for ground.
 const ground_index = std.math.maxInt(u32);
 
@@ -90,6 +94,7 @@ const Parsed = struct {
     names: []const []const u8,
     cards: []const CardLine,
     elements: []const Element,
+    nodesets: []const Nodeset,
     analysis: Analysis,
     watched: []const []const u8,
 };
@@ -128,7 +133,7 @@ pub fn main(init: std.process.Init) !void {
 
     var pool: exec.Pool = try .init(gpa, io, workers);
     defer pool.deinit(gpa);
-    var session = try sessionOf(arena, &circuit, analysis);
+    var session = try sessionOf(arena, &circuit, analysis, parsed.nodesets);
     for (arguments[5..]) |argument| {
         if (!pin(&session.overrides, argument) and !try option(&session.accuracy, argument)) return error.Usage;
     }
@@ -243,6 +248,7 @@ fn parse(arena: Allocator, text: []const u8, census: Census) !Parsed {
     var indices: std.StringHashMapUnmanaged(u32) = .empty;
     try indices.ensureTotalCapacity(arena, census.nodes);
     var elements: std.ArrayList(Element) = .empty;
+    var nodesets: std.ArrayList(Nodeset) = .empty;
     var watched: std.ArrayList([]const u8) = .empty;
     var analysis: Analysis = .op;
     var lines = std.mem.tokenizeScalar(u8, text, '\n');
@@ -275,6 +281,8 @@ fn parse(arena: Allocator, text: []const u8, census: Census) !Parsed {
             var terminals: [4]u32 = undefined;
             for (&terminals) |*terminal| terminal.* = try node(indices, fields.next());
             try elements.append(arena, .{ .transistor = .{ .card = owner, .terminals = terminals } });
+        } else if (eql(head, "nodeset")) {
+            try nodesets.append(arena, .{ .node = .from(try node(indices, fields.next())), .volts = try number(fields.next()) });
         } else if (eql(head, "op")) {
             analysis = .op;
         } else if (eql(head, "tran")) {
@@ -289,7 +297,7 @@ fn parse(arena: Allocator, text: []const u8, census: Census) !Parsed {
     }
     if (watched.items.len > watched_max) return error.TooManyWatched;
     assert(names.items.len == census.nodes);
-    return .{ .names = names.items, .cards = cards.items, .elements = elements.items, .analysis = analysis, .watched = watched.items };
+    return .{ .names = names.items, .cards = cards.items, .elements = elements.items, .nodesets = nodesets.items, .analysis = analysis, .watched = watched.items };
 }
 
 /// A card line's fields after its name: `<model> <count> geometry k=v... parameters k=v...`.
@@ -367,12 +375,12 @@ fn eql(a: []const u8, b: []const u8) bool {
 }
 
 /// The session of one query of `analysis` on `circuit`, as the bench asks one:
-/// row 0 of the `op` table is the circuit as built, the start of a transient
+/// row 0 of the `op` table is the circuit as built with its nodesets, the start of a transient
 /// and the linearisation of an AC sweep, as ngspice's own `tran` and `ac` do.
-fn sessionOf(arena: Allocator, circuit: *const Circuit, analysis: Analysis) !run.Session {
+fn sessionOf(arena: Allocator, circuit: *const Circuit, analysis: Analysis, nodesets: []const Nodeset) !run.Session {
     var parameters: run.Parameters = undefined;
     inline for (@typeInfo(run.Parameters).@"struct".field_names) |field| @field(parameters, field) = &.{};
-    parameters.op = try arena.dupe(@typeInfo(@TypeOf(parameters.op)).pointer.child, &.{.{}});
+    parameters.op = try arena.dupe(@typeInfo(@TypeOf(parameters.op)).pointer.child, &.{.{ .nodesets = nodesets }});
     const tag: u16 = switch (analysis) {
         .op => run.tagOf("op"),
         .tran => |row| tag: {

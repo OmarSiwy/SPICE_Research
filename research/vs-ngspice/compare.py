@@ -5,10 +5,11 @@ simulators timed on this machine, their answers and counts compared, and one
 JSON record per case out (`logs/<case>.json`).
 
 Usage (from this directory, after `./build.sh`):
-    python3 -I compare.py <case>... [runs=<n>] [+development] [+osdi] [+pin:<plan field>=<value>]...
+    python3 -I compare.py <case>... [runs=<n>] [+development] [+osdi] [+pin:<plan field>=<value>]... [logs=<folder>]
     # runs: processes per simulator (default 7); +development: also the development
     # driver; +osdi: also ngspice loading the same .va through OSDI; +pin: also the
-    # release on one worker with that plan field pinned
+    # release on one worker with that plan field pinned;
+    # logs: where the records go, under this directory (default logs)
     python3 -I compare.py list
 
 Each description is written once, below, and rendered twice: as an ngspice
@@ -32,6 +33,7 @@ import glob
 import json
 import math
 import os
+import random
 import re
 import statistics
 import subprocess
@@ -52,6 +54,7 @@ DRIVER = {
     "development": os.path.join(HERE, "zig-out", "development", "bin", "vs-driver"),
 }
 RELTOL, VNTOL = 1e-3, 1e-6
+REFERENCE_STEP = 1e-12
 SUPPLY = 1.2
 # The round-4 decks' inverter cell (pre_chain_bsim4_1k.sp, subckt `inv`).
 GEOMETRY = {
@@ -59,6 +62,21 @@ GEOMETRY = {
     "pch": {"w": 0.8e-6, "l": 0.1e-6, "ad": 0.2e-12, "as": 0.2e-12, "pd": 2.1e-6, "ps": 2.1e-6},
 }
 CARD_FILES = {"nch": "bsim4_nch.zon", "pch": "bsim4_pch.zon"}
+
+
+def sized(card_name, micrometres):
+    """The geometry of a transistor of any width, its junctions as the round-4 decks draw them."""
+    key = card_name if micrometres == {"nch": 0.4, "pch": 0.8}[card_name] else f"{card_name}_{micrometres}"
+    if key not in GEOMETRY:
+        width = micrometres * 1e-6
+        GEOMETRY[key] = {"w": width, "l": 0.1e-6, "ad": width * 0.25e-6, "as": width * 0.25e-6,
+                         "pd": 2 * width + 0.5e-6, "ps": 2 * width + 0.5e-6}
+    return key
+
+
+def card_of(size):
+    """The card a geometry's transistors use: `nch` or `pch`."""
+    return size.split("_")[0]
 
 
 def card(name):
@@ -75,7 +93,7 @@ class Description:
     def __init__(self):
         self.nodes, self.known = [], set()
         self.sources, self.resistors, self.capacitors, self.transistors = [], [], [], []
-        self.analysis, self.watch = ("op",), []
+        self.analysis, self.watch, self.nodesets = ("op",), [], []
 
     def node(self, name):
         if name != "0" and name not in self.known:
@@ -95,6 +113,24 @@ class Description:
     def c(self, a, b, farads):
         self.capacitors.append((self.node(a), self.node(b), farads))
 
+    def m(self, card_name, width, drain, gate, source, bulk):
+        """One transistor, `width` micrometres by 0.1."""
+        self.transistors.append((sized(card_name, width), *(self.node(n) for n in (drain, gate, source, bulk))))
+
+    def nand2(self, a, b, out):
+        middle = f"{out}_x"
+        self.m("pch", 0.8, out, a, "vdd", "vdd")
+        self.m("pch", 0.8, out, b, "vdd", "vdd")
+        self.m("nch", 0.8, out, a, middle, "0")
+        self.m("nch", 0.8, middle, b, "0", "0")
+
+    def nor2(self, a, b, out):
+        middle = f"{out}_x"
+        self.m("pch", 1.6, middle, a, "vdd", "vdd")
+        self.m("pch", 1.6, out, b, middle, "vdd")
+        self.m("nch", 0.4, out, a, "0", "0")
+        self.m("nch", 0.4, out, b, "0", "0")
+
     def inverter(self, gate, out, vdd="vdd", vss="0"):
         self.transistors.append(("pch", self.node(out), self.node(gate), self.node(vdd), self.node(vdd)))
         self.transistors.append(("nch", out, gate, self.node(vss), self.node(vss)))
@@ -104,12 +140,11 @@ class Description:
 
     def core_text(self):
         lines = [f"node {n}" for n in self.nodes]
-        for name in ("nch", "pch"):
+        for name in sorted({t[0] for t in self.transistors}):
             used = sum(1 for t in self.transistors if t[0] == name)
-            if used:
-                geometry = " ".join(f"{k}={v!r}" for k, v in GEOMETRY[name].items())
-                parameters = " ".join(f"{k}={v!r}" for k, v in card(name)[1])
-                lines.append(f"card {name} bsim4va {used} geometry {geometry} parameters {parameters}")
+            geometry = " ".join(f"{k}={v!r}" for k, v in GEOMETRY[name].items())
+            parameters = " ".join(f"{k}={v!r}" for k, v in card(card_of(name))[1])
+            lines.append(f"card {name} bsim4va {used} geometry {geometry} parameters {parameters}")
         for _, plus, minus, (kind, values), _ in self.sources:
             if kind == "dc":
                 lines.append(f"vdc {plus} {minus} {values!r}")
@@ -118,6 +153,7 @@ class Description:
         lines += [f"r {a} {b} {ohms!r}" for a, b, ohms in self.resistors]
         lines += [f"c {a} {b} {farads!r}" for a, b, farads in self.capacitors]
         lines += [f"m {t[0]} {t[1]} {t[2]} {t[3]} {t[4]}" for t in self.transistors]
+        lines += [f"nodeset {n} {volts!r}" for n, volts in self.nodesets]
         kind = self.analysis[0]
         if kind == "op":
             lines.append("op")
@@ -133,8 +169,9 @@ class Description:
             lines.append("watch " + " ".join(self.watch))
         return "\n".join(lines) + "\n"
 
-    def ngspice_deck(self, out, flavor="builtin", osdi=None):
-        """The deck; `flavor` is `builtin` (C BSIM4) or `osdi` (the same `.va` through OSDI)."""
+    def ngspice_deck(self, out, flavor="builtin", osdi=None, fine=False):
+        """The deck; `flavor` is `builtin` (C BSIM4) or `osdi` (the same `.va` through OSDI).
+        `fine` is a transient's reference: steps of at most `REFERENCE_STEP`, tolerances a tenth."""
         lines = ["* generated by research/vs-ngspice/compare.py"]
         for name in ("nch", "pch"):
             line, parameters = card(name)
@@ -155,15 +192,16 @@ class Description:
         prefix = "m" if flavor == "builtin" else "n"
         for k, (name, d, g, s, b) in enumerate(self.transistors):
             geometry = " ".join(f"{key}={value!r}" for key, value in GEOMETRY[name].items())
-            lines.append(f"{prefix}{k} {d} {g} {s} {b} {name} {geometry}")
-        lines += [".options klu", ".control", "set wr_singlescale", "set wr_vecnames", "option numdgt=17"]
+            lines.append(f"{prefix}{k} {d} {g} {s} {b} {card_of(name)} {geometry}")
+        lines += [f".nodeset v({n})={volts!r}" for n, volts in self.nodesets]
+        lines += [".options klu" + (" reltol=1e-4 vntol=1e-7" if fine else ""), ".control", "set wr_singlescale", "set wr_vecnames", "option numdgt=17"]
         if flavor == "osdi":
             lines.append(f"pre_osdi {osdi}")
         kind = self.analysis[0]
         if kind == "op":
             lines += ["op", "rusage all", "print all"]
         elif kind == "tran":
-            lines += [f"tran {self.analysis[1]!r} {self.analysis[2]!r}", "rusage all"]
+            lines += [f"tran {self.analysis[1]!r} {self.analysis[2]!r}" + (f" 0 {REFERENCE_STEP!r}" if fine else ""), "rusage all"]
             lines.append(f"wrdata {out} " + " ".join(f"v({n})" for n in self.watch))
         elif kind == "dc":
             _, source, start, stop, step = self.analysis
@@ -287,6 +325,135 @@ def common_source():
     return d
 
 
+def rings(count):
+    """`count` free-running ring oscillators of 21 to 31 stages, no two
+    neighbours of one length: a NAND holds each still until `en` rises at 50 ps."""
+    d = Description()
+    d.vdc("vdd", "vdd", "0", SUPPLY)
+    d.vpulse("ven", "en", "0", 0.0, SUPPLY, 50e-12, 20e-12, 20e-12, 50e-9, 100e-9)
+    for ring in range(count):
+        stages = 21 + 2 * (ring % 6)
+        d.nand2("en", f"r{ring}s{stages - 1}", f"r{ring}s0")
+        for stage in range(1, stages):
+            d.inverter(f"r{ring}s{stage - 1}", f"r{ring}s{stage}")
+    d.watch = sorted({"r0s0", "r0s10", f"r{count - 1}s0", f"r{count - 1}s10"})
+    return d
+
+
+def logic(layers, width, seed=1):
+    """Random logic: `layers` of `width` gates (NAND, NOR, inverter), each
+    reading the two layers before it, from eight clocks of unlike periods."""
+    pick = random.Random(seed)
+    d = Description()
+    d.vdc("vdd", "vdd", "0", SUPPLY)
+    clocks = []
+    for k in range(8):
+        period = 200e-12 * (k + 2)
+        d.vpulse(f"vp{k}", f"p{k}", "0", 0.0, SUPPLY, (20 + 10 * k) * 1e-12, 20e-12, 20e-12, period / 2 - 20e-12, period)
+        clocks.append(f"p{k}")
+    before, last = clocks, clocks
+    for layer in range(layers):
+        outputs = [f"g{layer}_{k}" for k in range(width)]
+        for out in outputs:
+            a, b, gate = pick.choice(last), pick.choice(last + before), pick.random()
+            if gate < 0.45 and a != b:
+                d.nand2(a, b, out)
+            elif gate < 0.75 and a != b:
+                d.nor2(a, b, out)
+            else:
+                d.inverter(a, out)
+        before, last = last, outputs
+    d.watch = [f"g{layers // 2}_0"] + [f"g{layers - 1}_{k}" for k in range(min(width, 4))]
+    return d
+
+
+def sram(rows, columns):
+    """A 6T array: the bit lines precharged, row 0 read (0.3 to 0.6 ns), then
+    row 1 written against what it holds. Every cell holds a one by nodeset."""
+    d = Description()
+    d.vdc("vdd", "vdd", "0", SUPPLY)
+    d.vpulse("vread", "read", "0", SUPPLY, 0.0, 0.3e-9, 20e-12, 20e-12, 0.3e-9, 10e-9)
+    d.vpulse("vwrite", "write", "0", SUPPLY, 0.0, 0.7e-9, 20e-12, 20e-12, 0.25e-9, 10e-9)
+    d.vpulse("vwe", "we", "0", 0.0, SUPPLY, 0.68e-9, 20e-12, 20e-12, 0.3e-9, 10e-9)
+    d.vpulse("vpre", "pre", "0", 0.0, SUPPLY, 0.25e-9, 20e-12, 20e-12, 0.8e-9, 10e-9)
+    for row in range(rows):
+        line = {0: "read", 1: "write"}.get(row, "vdd")
+        d.m("pch", 6.4, f"wl{row}", line, "vdd", "vdd")
+        d.m("nch", 3.2, f"wl{row}", line, "0", "0")
+    for column in range(columns):
+        bit, complement = f"bl{column}", f"blb{column}"
+        d.m("pch", 3.2, bit, "pre", "vdd", "vdd")
+        d.m("pch", 3.2, complement, "pre", "vdd", "vdd")
+        d.m("pch", 1.6, bit, "pre", complement, "vdd")
+        d.m("nch", 12.8, bit, "we", "0", "0")
+        for row in range(rows):
+            q, qb = f"q{row}_{column}", f"qb{row}_{column}"
+            d.m("pch", 0.4, q, qb, "vdd", "vdd")
+            d.m("nch", 0.6, q, qb, "0", "0")
+            d.m("pch", 0.4, qb, q, "vdd", "vdd")
+            d.m("nch", 0.6, qb, q, "0", "0")
+            d.m("nch", 0.4, bit, f"wl{row}", q, "0")
+            d.m("nch", 0.4, complement, f"wl{row}", qb, "0")
+            d.nodesets += [(q, SUPPLY), (qb, 0.0)]
+    d.watch = ["wl0", "wl1", "bl0", "blb0", "q0_0", "qb0_0", "q1_0", "qb1_0"]
+    return d
+
+
+def sampler(channels):
+    """A switching analog block, `channels` alike but for their reference: a
+    transmission gate samples a slow ramp onto 10 fF, a five-transistor
+    follower buffers it, a clocked comparator (StrongARM) decides it against
+    a tap of a resistor ladder, and a NAND latch keeps the decision."""
+    d = Description()
+    d.vdc("vdd", "vdd", "0", SUPPLY)
+    d.vdc("vbias", "bias", "0", 0.5)
+    d.vpulse("vin", "in", "0", 0.45, 0.85, 0.05e-9, 1.8e-9, 0.1e-9, 0.1e-9, 10e-9)
+    d.vpulse("vck", "ck", "0", 0.0, SUPPLY, 0.25e-9, 20e-12, 20e-12, 0.23e-9, 0.5e-9)
+    d.vpulse("vckb", "ckb", "0", SUPPLY, 0.0, 0.25e-9, 20e-12, 20e-12, 0.23e-9, 0.5e-9)
+    d.r("vdd", "t0", 2e3)
+    d.r(f"t{channels - 1}", "0", 2e3)
+    for k in range(channels):
+        if k > 0:
+            d.r(f"t{k - 1}", f"t{k}", 2e3 / channels)
+        held, follow, tail, mirror = f"h{k}", f"f{k}", f"ft{k}", f"fm{k}"
+        d.m("nch", 0.8, "in", "ckb", held, "0")
+        d.m("pch", 1.6, "in", "ck", held, "vdd")
+        d.c(held, "0", 10e-15)
+        d.m("nch", 0.8, tail, "bias", "0", "0")
+        d.m("nch", 1.6, mirror, held, tail, "0")
+        d.m("nch", 1.6, follow, follow, tail, "0")
+        d.m("pch", 0.8, mirror, mirror, "vdd", "vdd")
+        d.m("pch", 0.8, follow, mirror, "vdd", "vdd")
+        d.c(follow, "0", 5e-15)
+        foot, left, right, plus, minus = f"cf{k}", f"cl{k}", f"cr{k}", f"cp{k}", f"cm{k}"
+        d.m("nch", 1.6, foot, "ck", "0", "0")
+        d.m("nch", 1.6, left, follow, foot, "0")
+        d.m("nch", 1.6, right, f"t{k}", foot, "0")
+        d.m("nch", 0.8, minus, plus, left, "0")
+        d.m("nch", 0.8, plus, minus, right, "0")
+        for out, other in ((minus, plus), (plus, minus)):
+            d.m("pch", 0.8, out, other, "vdd", "vdd")
+            d.m("pch", 0.8, out, "ck", "vdd", "vdd")
+        d.m("pch", 0.8, left, "ck", "vdd", "vdd")
+        d.m("pch", 0.8, right, "ck", "vdd", "vdd")
+        d.nand2(minus, f"qb{k}", f"q{k}")
+        d.nand2(plus, f"q{k}", f"qb{k}")
+        d.nodesets += [(f"q{k}", 0.0), (f"qb{k}", SUPPLY)]
+    middle = channels // 2
+    d.watch = ["h0", "f0", "q0", f"h{middle}", f"f{middle}", f"q{middle}", f"cp{middle}", f"t{middle}"]
+    return d
+
+
+def shuffled(d, seed=1):
+    """The same circuit with its nodes and elements declared in a random
+    order, as an extractor writes them: ngspice numbers a node where it first
+    meets it, the core where it is declared, so both see the shuffle."""
+    order = random.Random(seed)
+    for declared in (d.nodes, d.resistors, d.capacitors, d.transistors):
+        order.shuffle(declared)
+    return d
+
+
 def with_analysis(d, analysis):
     d.analysis = analysis
     return d
@@ -306,6 +473,22 @@ CASES = {
     "ac_cs_1001": lambda: with_analysis(common_source(), ("ac", "vg", 200, 1e6, 1e11)),
     "ac_amp_100": lambda: with_analysis(inverting_chain(50), ("ac", "vin", 200, 1e6, 1e11)),
     "op_mesh_1k": lambda: grid(24, 24, 4),
+    # The busy set: most transistors move at once, where the thirteen above are quiet.
+    "ring_100": lambda: with_analysis(rings(2), ("tran", 10e-12, 2e-9)),
+    "ring_1k": lambda: with_analysis(rings(18), ("tran", 10e-12, 2e-9)),
+    "ring_10k": lambda: with_analysis(rings(186), ("tran", 10e-12, 1e-9)),
+    "logic_100": lambda: with_analysis(logic(5, 6), ("tran", 10e-12, 2e-9)),
+    "logic_1k": lambda: with_analysis(logic(12, 25), ("tran", 10e-12, 2e-9)),
+    "logic_10k": lambda: with_analysis(logic(24, 125), ("tran", 10e-12, 1e-9)),
+    "sram_100": lambda: with_analysis(sram(4, 3), ("tran", 10e-12, 1e-9)),
+    "sram_1k": lambda: with_analysis(sram(16, 10), ("tran", 10e-12, 1e-9)),
+    "sram_10k": lambda: with_analysis(sram(64, 26), ("tran", 10e-12, 1e-9)),
+    "sampler_100": lambda: with_analysis(sampler(4), ("tran", 10e-12, 2e-9)),
+    "sampler_1k": lambda: with_analysis(sampler(37), ("tran", 10e-12, 2e-9)),
+    "sampler_10k": lambda: with_analysis(sampler(370), ("tran", 10e-12, 1e-9)),
+    # Two of the thirteen with every declaration in a random order.
+    "tran_post_200_shuffled": lambda: shuffled(CASES["tran_post_200"]()),
+    "op_mesh_1k_shuffled": lambda: shuffled(CASES["op_mesh_1k"]()),
 }
 
 
@@ -443,6 +626,17 @@ def compare(description, ng, core):
             "max_volts": worst, "agree": worst <= bound}
 
 
+def compare_errors(ng, core, fine):
+    """Each simulator's worst error against the fine reference `fine`, at its
+    own accepted points: the judge of two transients on different grids. They
+    agree when the core errs by no more than ngspice does, or by ngspice's own bound."""
+    times = [row[0] for row in fine]
+    errors = [max(abs(row_value(fine, times, row[0], k) - row[k]) for row in rows for k in range(1, len(row)))
+              for rows in (ng, core["rows"])]
+    return {"reference_points": len(fine), "ngspice_error_volts": errors[0], "core_error_volts": errors[1],
+            "agree": errors[1] <= max(1.1 * errors[0], RELTOL * SUPPLY + VNTOL)}
+
+
 def row_value(rows, times, at, column):
     """The core's column at time `at`, linearly between its accepted points."""
     low, high = 0, len(times) - 1
@@ -540,6 +734,12 @@ def measure(name, runs, extras):
                 osdi_runs.append(run_ngspice(NGSPICE_OSDI, osdi_deck, work, name + "_osdi"))
         ng_answers = ngspice_answers(description, ng_runs[-1], ng_out)
         record["agreement"] = {key: compare(description, ng_answers, core_runs[key][-1]) for key in variants}
+        if kind == "tran" and not record["agreement"]["core_1"]["same_grid"]:
+            fine_out = os.path.join(work, "fine.txt")
+            fine_run = run_ngspice(NGSPICE, description.ngspice_deck(fine_out, fine=True), work, name + "_fine")
+            fine = ngspice_answers(description, fine_run, fine_out)
+            for key in variants:
+                record["agreement"][key] |= compare_errors(ng_answers, core_runs[key][-1], fine)
         record["bitwise_one_two_workers"] = core_runs["core_1"][-1]["rows"] == core_runs["core_2"][-1]["rows"]
         record["ngspice"] = ngspice_summary(ng_runs, kind)
         if osdi_runs:
@@ -621,21 +821,23 @@ def main():
     if arguments == ["list"]:
         print("\n".join(CASES))
         return 0
-    runs = 7
+    runs, logs = 7, LOGS
     names, extras = [], set()
     for argument in arguments:
         if argument.startswith("runs="):
             runs = int(argument[5:])
+        elif argument.startswith("logs="):
+            logs = os.path.join(HERE, argument[5:])
         elif argument in ("+development", "+osdi") or argument.startswith("+pin:"):
             extras.add(argument)
         elif argument in CASES:
             names.append(argument)
         else:
             raise SystemExit(f"no case '{argument}'; the cases: {' '.join(CASES)}")
-    os.makedirs(LOGS, exist_ok=True)
+    os.makedirs(logs, exist_ok=True)
     for name in names:
         record = measure(name, runs, extras)
-        with open(os.path.join(LOGS, f"{name}.json"), "w") as handle:
+        with open(os.path.join(logs, f"{name}.json"), "w") as handle:
             json.dump(record, handle, indent=1)
         summary(record)
     return 0
