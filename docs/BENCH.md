@@ -1890,7 +1890,22 @@ was the bound of the next step, read from the charges before the last update
 `method.py`: equal steps, each as long to 1e-6 of itself): **fails**, on 21 of
 63 at 10797ad, up to half a step apart, the same cause; on 6 of 63 at
 e5fc98c, 7.6e-6 at most, all counts equal, on `logic_100_t50` and `logic_100_rc`.
-@REST@
+What is left there is where Newton stops, and not another method: with Newton's
+tolerances tighter and the truncation rule as it was, the longest step off is
+
+| Case | as ngspice | 1/100 | 1/1,000 | 1/10,000 | the loop in another elimination order, 1/10,000 |
+|---|---|---|---|---|---|
+| `logic_100_t50`, worst of W = 4, 8, 16 | 7.6e-6 | 2.6e-9 | 3.6e-10 | 3.3e-9 | 2.9e-9 |
+| `logic_100_rc` | 5.8e-6 | 1.1e-6 | 2.9e-9 | 2.7e-9 | 6.4e-11 |
+
+It shows most in a step that ends on a breakpoint, which takes what the steps
+before it left. Three lines were written on the way and none was met whole:
+`leftover.py` (1e-6 at 1/100; over on `logic_100_rc` at W = 8 and 16),
+`rounding.py` (within 3 times the loop's own rounding at 1/100; over on 5 of 6, so it is
+not rounding) and `tighter.py` (1e-8 at 1/10,000, met on all six, and at
+1/100,000, where doubles do not reach: there the loop in another order is 0.87 of a step
+off itself, and `logic_100_rc` does not finish).
+
 **The updated point in the loop, against ngspice's point** (line (b): total
 error against the reference at most 1.005 times): **fails on 9 of 21**.
 
@@ -1962,4 +1977,19 @@ transient's one arena made them more, as guessed: a plane an allocation
 again gives `mesh` 130 for 183, `sram` 60 for 87, `wired` 73 to 103 for 106 to 136, `chain`
 40 for 49.
 
-@TIMES@
+**Time, kept over fresh**, one worker on the reference machine, alone, each
+process its third run, medians over the turns (the line allows 1.02):
+
+| Case | Ratio (least; most) | Case | Ratio (least; most) |
+|---|---|---|---|
+| `ring_100` | 0.996 (0.69; 1.68) | `sram_1k` | 1.001 (0.71; 1.91) |
+| `logic_100` | 1.007 (0.51; 1.40) | `sampler_1k` | 1.010 (0.68; 1.43) |
+| `sram_100` | 1.004 (0.63; 2.16) | `tran_chain_10k` | 0.997 (0.98; 1.09) |
+| `sampler_100` | 1.000 (0.68; 1.46) | `logic_10k` | 0.872 (0.74; 1.06) |
+| `ring_1k` | 0.999 (0.74; 1.29) | `sram_10k` | 1.012 (0.97; 1.03) |
+| `logic_1k` | 1.000 (0.66; 1.99) | `ring_10k` | 1.013 (1.00; 1.15) |
+
+41, 21 and 5 turns by size. A first run of 9 turns on the four smallest read 1.021 on
+`sram_100`, over the line, with 0.81 to 1.40 between turns, and was repeated
+for that spread. The single turns still scatter by more than a fifth, so
+this says "no slower" and no more: no gain is claimed, `logic_10k`'s included.

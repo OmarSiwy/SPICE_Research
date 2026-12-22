@@ -1,0 +1,354 @@
+##### window8
+run window8 for window 10797ad at 21:07:24 | completed failure
+--- job data: success
+--- job 1: failure
+=== command: mkdir -p ../../zig-pkg; ln -sfn ../../zig-pkg ../window/zig-pkg; cd ../window && python3 -m ziglang build --cache-dir ../../.zig-cache -Doptimize=ReleaseFast --prefix /tmp/added > /tmp/log 2>&1 || { grep error: /tmp/log | head; exit 1; }; python3 -B method.py /tmp/added/bin/window-added
+| Case | loop, updated point: steps; rejected | (a) W = 4: steps; rejected; longest step off | (a) W = 8: steps; rejected; longest step off | (a) W = 16: steps; rejected; longest step off | (b) total error over ngspice's: at points worst, rms; along lines worst, rms |
+|---|---|---|---|---|---|
+| `tran_chain_100` | 231; 0 (231; 0 at ngspice's point) | 231; 0; 0.0e+00 | 231; 0; 0.0e+00 | 231; 0; 0.0e+00 | 1.0032, 1.0056, 1.0020, 1.0084 NO |
+| `tran_post_200` | 231; 0 (231; 0 at ngspice's point) | 231; 0; 0.0e+00 | 231; 0; 0.0e+00 | 231; 0; 0.0e+00 | 1.0027, 1.0114, 1.0007, 1.0108 NO |
+| `ring_100` | 213; 0 (213; 0 at ngspice's point) | 213; 0; 0.0e+00 | 213; 0; 0.0e+00 | 213; 0; 0.0e+00 | 1.0055, 0.8940, 1.0005, 0.9211 NO |
+| `logic_100` | 419; 1 (419; 1 at ngspice's point) | 419; 1; 1.8e-01 NO | 419; 1; 2.0e-01 NO | 419; 1; 2.0e-01 NO | 1.0002, 1.0111, 0.9998, 1.0101 NO |
+| `sram_100` | 140; 3 (140; 3 at ngspice's point) | 140; 3; 6.3e-06 NO | 140; 3; 6.6e-06 NO | 140; 3; 2.1e-05 NO | 1.0001, 1.0007, 1.0000, 1.0006 |
+| `sampler_100` | 258; 0 (258; 0 at ngspice's point) | 258; 0; 0.0e+00 | 258; 0; 0.0e+00 | 258; 0; 0.0e+00 | 1.0001, 1.0011, 1.0000, 1.0011 |
+| `logic_100_t50` | 337; 5 (337; 5 at ngspice's point) | 337; 5; 1.9e-02 NO | 337; 5; 5.7e-03 NO | 337; 5; 5.6e-03 NO | 0.9983, 0.9954, 0.9999, 0.9962 |
+| `sampler_100_t50` | 125; 2 (125; 2 at ngspice's point) | 125; 2; 1.9e-06 NO | 125; 2; 1.8e-06 NO | 125; 2; 3.6e-06 NO | 0.9988, 1.0011, 1.0000, 1.0009 |
+| `logic_100_rc` | 419; 0 (419; 0 at ngspice's point) | 418; 0; inf NO | 419; 0; 5.0e-01 NO | 419; 0; 5.0e-01 NO | 1.0000, 1.0019, 1.0000, 1.0018 |
+| `mesh_100` | 119; 0 (119; 0 at ngspice's point) | 119; 0; 0.0e+00 | 119; 0; 0.0e+00 | 119; 0; 0.0e+00 | 1.0024, 0.9943, 1.0005, 0.9996 |
+| `tran_post_200_shuffled` | 231; 0 (231; 0 at ngspice's point) | 231; 0; 0.0e+00 | 231; 0; 0.0e+00 | 231; 0; 0.0e+00 | 1.0027, 1.0114, 1.0007, 1.0108 NO |
+| `logic_1k` | 416; 5 (416; 5 at ngspice's point) | 416; 5; 1.7e-04 NO | 416; 5; 1.7e-04 NO | 416; 5; 1.7e-04 NO | 1.0000, 0.9987, 1.0000, 0.9991 |
+| `pulse_train` | 463; 65 (463; 65 at ngspice's point) | 463; 65; 2.2e-04 NO | 463; 65; 1.1e-03 NO | 463; 65; 4.5e-04 NO | 0.9998, 0.9991, 1.0004, 1.0005 |
+| `opamp_loop` | 419; 0 (419; 0 at ngspice's point) | 419; 0; 0.0e+00 | 419; 0; 0.0e+00 | 419; 0; 0.0e+00 | 1.0008, 0.9759, 1.0002, 0.9809 |
+| `opamp_open` | 419; 0 (419; 0 at ngspice's point) | 419; 0; 0.0e+00 | 419; 0; 0.0e+00 | 419; 0; 0.0e+00 | 0.9861, 0.9878, 1.0037, 0.9884 |
+| `chain_analog` | 419; 0 (419; 0 at ngspice's point) | 419; 0; 0.0e+00 | 419; 0; 0.0e+00 | 419; 0; 0.0e+00 | 0.9985, 0.9976, 0.9979, 0.9991 |
+| `sleeper` | 543; 0 (543; 0 at ngspice's point) | 543; 0; 0.0e+00 | 543; 0; 0.0e+00 | 543; 0; 0.0e+00 | 1.0496, 1.0495, 1.0214, 1.0286 NO |
+| `latch` | 413; 0 (413; 0 at ngspice's point) | 413; 0; 0.0e+00 | 413; 0; 0.0e+00 | 413; 0; 0.0e+00 | 1.0873, 1.0856, 1.0873, 1.0852 NO |
+| `crossing` | 511; 0 (511; 0 at ngspice's point) | 511; 0; 0.0e+00 | 511; 0; 0.0e+00 | 511; 0; 0.0e+00 | 1.0024, 0.9983, 1.0031, 0.9953 |
+| `snap` | 172; 0 (172; 0 at ngspice's point) | 172; 0; 0.0e+00 | 172; 0; 0.0e+00 | 172; 0; 0.0e+00 | 0.9972, 0.8740, 1.0284, 0.9819 NO |
+| `crowd` | 343; 0 (343; 0 at ngspice's point) | 343; 0; 0.0e+00 | 343; 0; 0.0e+00 | 343; 0; 0.0e+00 | 1.0281, 1.0170, 1.0010, 1.0127 NO |
+(a) the window is the loop's method: FAILS on 21: logic_100 at 4, logic_100 at 8, logic_100 at 16, sram_100 at 4, sram_100 at 8, sram_100 at 16, logic_100_t50 at 4, logic_100_t50 at 8, logic_100_t50 at 16, sampler_100_t50 at 4, sampler_100_t50 at 8, sampler_100_t50 at 16, logic_100_rc at 4, logic_100_rc at 8, logic_100_rc at 16, logic_1k at 4, logic_1k at 8, logic_1k at 16, pulse_train at 4, pulse_train at 8, pulse_train at 16
+(b) the updated point does not harm the grid: FAILS on 9: tran_chain_100, tran_post_200, ring_100, logic_100, tran_post_200_shuffled, sleeper, latch, snap, crowd
+=== exit 1
+##### window9
+run window9 for window c06bad9 at 21:39:14 | completed success
+--- job data: success
+--- job 1: success
+=== command: cd ../.. && python3 -m ziglang build hotpath && python3 research/window/memory.py counts $(ls -t .zig-cache/o/*/circuit-core-hotpath | head -1)
+| Circuit | Workers | Faults a run, fresh | Faults a run, kept | Calls to the system a run, fresh | kept | Requests a run |
+|---|---|---|---|---|---|---|
+| chain | 1 | 132 45 25 25 25 25 | 180 0 0 0 0 0 | 194 194 194 194 194 194 | 1 0 0 0 0 0 | 199 |
+| chain | 2 | 138 50 37 45 37 44 | 186 0 0 0 0 0 | 197 197 197 197 197 197 | 1 0 0 0 0 0 | 202 |
+| wired | 1 | 238 136 105 118 117 117 | 304 0 0 0 0 0 | 194 194 194 194 194 194 | 2 0 0 0 0 0 | 208 |
+| wired | 2 | 248 139 118 118 118 119 | 308 0 0 0 0 0 | 197 197 197 197 197 197 | 2 0 0 0 0 0 | 211 |
+| mesh | 1 | 320 138 181 183 183 183 | 364 0 0 0 0 0 | 226 226 226 226 226 226 | 3 0 0 0 0 0 | 270 |
+| mesh | 2 | 303 149 164 176 176 176 | 369 0 0 0 0 0 | 229 229 229 229 229 229 | 3 0 0 0 0 0 | 273 |
+| sram | 1 | 226 87 84 88 85 96 | 256 0 0 0 0 0 | 146 147 147 147 147 147 | 2 0 0 0 0 0 | 184 |
+| sram | 2 | 220 87 88 85 85 85 | 261 0 0 0 0 0 | 150 150 150 150 150 150 | 2 0 0 0 0 0 | 187 |
+| ring | 1 | 47 3 0 0 0 0 | 51 0 0 0 0 0 | 164 164 164 164 164 164 | 1 0 0 0 0 0 | 170 |
+| ring | 2 | 52 3 0 0 1 0 | 57 0 0 0 0 0 | 166 167 167 167 167 167 | 1 0 0 0 0 0 | 173 |
+| ripple | 1 | 36 0 0 1 0 0 | 42 0 0 0 0 0 | 132 132 132 132 132 132 | 1 0 0 0 0 0 | 134 |
+| ripple | 2 | 40 2 0 1 0 0 | 48 0 0 0 0 0 | 134 135 135 135 135 135 | 1 0 0 0 0 0 | 137 |
+holds
+=== exit 0
+--- job 2: success
+=== command: sh ../window/undone_arena.sh
+chain   arena  trimming default 141 51 52 49 49 49 
+chain   arena  trimming never   139 35 16 0 0 0 
+chain   apart  trimming default 127 35 40 40 40 40 
+chain   apart  trimming never   128 35 0 0 0 0 
+wired   arena  trimming default 247 136 107 106 118 118 
+wired   arena  trimming never   222 50 2 0 0 0 
+wired   apart  trimming default 252 103 94 99 73 102 
+wired   apart  trimming never   214 23 1 7 0 4 
+mesh    arena  trimming default 329 137 181 181 183 183 
+mesh    arena  trimming never   288 40 0 0 9 0 
+mesh    apart  trimming default 298 128 142 131 130 130 
+mesh    apart  trimming never   271 28 9 4 0 0 
+sram    arena  trimming default 231 88 88 98 87 87 
+sram    arena  trimming never   196 2 5 24 1 0 
+sram    apart  trimming default 211 68 60 60 60 60 
+sram    apart  trimming never   187 12 0 0 3 0 
+ring    arena  trimming default 50 0 0 3 0 0 
+ring    arena  trimming never   51 1 0 2 0 0 
+ring    apart  trimming default 50 2 0 0 1 0 
+ring    apart  trimming never   50 2 0 0 1 1 
+ripple  arena  trimming default 36 0 0 0 0 0 
+ripple  arena  trimming never   36 0 0 0 0 0 
+ripple  apart  trimming default 38 0 1 0 0 1 
+ripple  apart  trimming never   38 0 1 0 0 1 
+=== exit 0
+##### window10
+run window10 for window e5fc98c at 22:04:46 | completed failure
+--- job data: success
+--- job 6: success
+=== command: bash ../window/counts.sh sram_10k ring_10k
+sram_10k window 1: status complete steps accepted 141 rejected 3 iterations 341 factors 341 rounds 341 moves 0 | same on 2 to 4 workers: yes
+sram_10k window 4: status complete steps accepted 141 rejected 3 iterations 400 factors 400 rounds 101 moves 26 | same on 2 to 4 workers: yes
+sram_10k window 8: status complete steps accepted 141 rejected 3 iterations 472 factors 472 rounds 62 moves 70 | same on 2 to 4 workers: yes
+sram_10k window 16: status complete steps accepted 141 rejected 3 iterations 586 factors 586 rounds 41 moves 164 | same on 2 to 4 workers: yes
+ring_10k window 1: status complete steps accepted 113 rejected 0 iterations 271 factors 271 rounds 271 moves 0 | same on 2 to 4 workers: yes
+ring_10k window 4: status complete steps accepted 113 rejected 0 iterations 298 factors 298 rounds 75 moves 0 | same on 2 to 4 workers: yes
+ring_10k window 8: status complete steps accepted 113 rejected 0 iterations 339 factors 339 rounds 43 moves 0 | same on 2 to 4 workers: yes
+ring_10k window 16: status complete steps accepted 113 rejected 0 iterations 362 factors 362 rounds 24 moves 0 | same on 2 to 4 workers: yes
+sram_10k | ngspice | 142; 3; 341 | worst 31.1 mV at bl10, 695.0 ps; on a 1411 mV swing shifted -0.65 ps (13 points), 24.9 mV left; flat 1.2 mV; 26 edges shifted at most -1.01 ps (wl0, 398 ps)
+sram_10k | w1 | 142; 3; 341 | worst 31.1 mV at bl10, 695.0 ps; on a 1411 mV swing shifted -0.65 ps (13 points), 24.9 mV left; flat 1.2 mV; 26 edges shifted at most -1.01 ps (wl0, 398 ps)
+sram_10k | w4 | 142; 3; 400 | worst 31.1 mV at bl10, 695.0 ps; on a 1411 mV swing shifted -0.65 ps (13 points), 24.9 mV left; flat 1.2 mV; 26 edges shifted at most -1.01 ps (wl0, 398 ps)
+sram_10k | w8 | 142; 3; 472 | worst 31.1 mV at bl10, 695.0 ps; on a 1411 mV swing shifted -0.65 ps (13 points), 24.9 mV left; flat 1.2 mV; 26 edges shifted at most -1.01 ps (wl0, 398 ps)
+sram_10k | w16 | 142; 3; 586 | worst 31.1 mV at bl10, 695.0 ps; on a 1411 mV swing shifted -0.65 ps (13 points), 24.9 mV left; flat 1.2 mV; 26 edges shifted at most -1.01 ps (wl0, 398 ps)
+ring_10k | ngspice | 114; 0; 268 | worst 10.4 mV at r0s0, 65.0 ps; on a 259 mV swing shifted +0.12 ps (5 points), 9.2 mV left; flat 0.8 mV; 2 edges shifted at most -0.62 ps (r0s0, 144 ps)
+ring_10k | w1 | 114; 0; 271 | worst 10.4 mV at r0s0, 65.0 ps; on a 259 mV swing shifted +0.12 ps (5 points), 9.2 mV left; flat 0.8 mV; 2 edges shifted at most -0.62 ps (r0s0, 144 ps)
+ring_10k | w4 | 114; 0; 298 | worst 10.5 mV at r0s0, 65.0 ps; on a 259 mV swing shifted +0.12 ps (5 points), 9.3 mV left; flat 0.8 mV; 2 edges shifted at most -0.63 ps (r0s0, 144 ps)
+ring_10k | w8 | 114; 0; 339 | worst 10.5 mV at r0s0, 65.0 ps; on a 259 mV swing shifted +0.12 ps (5 points), 9.3 mV left; flat 0.8 mV; 2 edges shifted at most -0.63 ps (r0s0, 144 ps)
+ring_10k | w16 | 114; 0; 362 | worst 10.5 mV at r0s0, 65.0 ps; on a 259 mV swing shifted +0.12 ps (5 points), 9.3 mV left; flat 0.8 mV; 2 edges shifted at most -0.63 ps (r0s0, 144 ps)
+=== exit 0
+--- job 5: success
+=== command: bash ../window/counts.sh tran_chain_10k logic_10k
+tran_chain_10k window 1: status complete steps accepted 231 rejected 0 iterations 589 factors 589 rounds 589 moves 0 | same on 2 to 4 workers: yes
+tran_chain_10k window 4: status complete steps accepted 231 rejected 0 iterations 634 factors 634 rounds 159 moves 0 | same on 2 to 4 workers: yes
+tran_chain_10k window 8: status complete steps accepted 231 rejected 0 iterations 672 factors 672 rounds 85 moves 0 | same on 2 to 4 workers: yes
+tran_chain_10k window 16: status complete steps accepted 231 rejected 0 iterations 725 factors 725 rounds 47 moves 0 | same on 2 to 4 workers: yes
+logic_10k window 1: status complete steps accepted 101 rejected 0 iterations 286 factors 286 rounds 286 moves 0 | same on 2 to 4 workers: yes
+logic_10k window 4: status complete steps accepted 101 rejected 0 iterations 388 factors 388 rounds 98 moves 31 | same on 2 to 4 workers: yes
+logic_10k window 8: status complete steps accepted 101 rejected 0 iterations 471 factors 471 rounds 61 moves 59 | same on 2 to 4 workers: yes
+logic_10k window 16: status complete steps accepted 101 rejected 0 iterations 564 factors 564 rounds 38 moves 67 | same on 2 to 4 workers: yes
+tran_chain_10k | ngspice | 232; 0; 589 | worst 6.5 mV at o0, 650.0 ps; on a 1291 mV swing shifted -0.44 ps (20 points), 0.3 mV left; flat 5.1 mV; 12 edges shifted at most -0.44 ps (o0, 704 ps)
+tran_chain_10k | w1 | 232; 0; 589 | worst 6.5 mV at o0, 650.0 ps; on a 1291 mV swing shifted -0.44 ps (20 points), 0.3 mV left; flat 5.1 mV; 12 edges shifted at most -0.44 ps (o0, 704 ps)
+tran_chain_10k | w4 | 232; 0; 634 | worst 6.5 mV at o0, 1650.0 ps; on a 1291 mV swing shifted -0.44 ps (20 points), 0.2 mV left; flat 5.2 mV; 12 edges shifted at most -0.44 ps (o0, 704 ps)
+tran_chain_10k | w8 | 232; 0; 672 | worst 6.5 mV at o0, 1650.0 ps; on a 1291 mV swing shifted -0.44 ps (20 points), 0.2 mV left; flat 5.2 mV; 12 edges shifted at most -0.44 ps (o0, 704 ps)
+tran_chain_10k | w16 | 232; 0; 725 | worst 6.5 mV at o0, 1650.0 ps; on a 1291 mV swing shifted -0.44 ps (20 points), 0.2 mV left; flat 5.2 mV; 12 edges shifted at most -0.44 ps (o0, 704 ps)
+logic_10k | ngspice | 102; 0; 286 | worst 9.8 mV at g0_82, 350.0 ps; on a 413 mV swing shifted -0.25 ps (5 points), 0.0 mV left; flat 1.2 mV; 22 edges shifted at most -0.62 ps (g0_106, 319 ps)
+logic_10k | w1 | 102; 0; 286 | worst 9.8 mV at g0_82, 350.0 ps; on a 413 mV swing shifted -0.25 ps (5 points), 0.0 mV left; flat 1.2 mV; 22 edges shifted at most -0.62 ps (g0_106, 319 ps)
+logic_10k | w4 | 102; 0; 388 | worst 9.8 mV at g0_82, 350.0 ps; on a 413 mV swing shifted -0.25 ps (5 points), 0.0 mV left; flat 1.2 mV; 22 edges shifted at most -0.62 ps (g0_106, 319 ps)
+logic_10k | w8 | 102; 0; 471 | worst 9.8 mV at g0_82, 350.0 ps; on a 413 mV swing shifted -0.25 ps (5 points), 0.0 mV left; flat 1.2 mV; 22 edges shifted at most -0.62 ps (g0_106, 319 ps)
+logic_10k | w16 | 102; 0; 564 | worst 9.8 mV at g0_82, 350.0 ps; on a 413 mV swing shifted -0.25 ps (5 points), 0.0 mV left; flat 1.2 mV; 22 edges shifted at most -0.62 ps (g0_106, 319 ps)
+=== exit 0
+--- job 3: success
+=== command: bash ../window/counts.sh ring_100 logic_100 sram_100 sampler_100
+ring_100 window 1: status complete steps accepted 213 rejected 0 iterations 507 factors 507 rounds 507 moves 0 | same on 2 to 4 workers: yes
+ring_100 window 4: status complete steps accepted 213 rejected 0 iterations 566 factors 566 rounds 142 moves 0 | same on 2 to 4 workers: yes
+ring_100 window 8: status complete steps accepted 213 rejected 0 iterations 589 factors 589 rounds 74 moves 0 | same on 2 to 4 workers: yes
+ring_100 window 16: status complete steps accepted 213 rejected 0 iterations 663 factors 663 rounds 43 moves 0 | same on 2 to 4 workers: yes
+logic_100 window 1: status complete steps accepted 419 rejected 1 iterations 1110 factors 1110 rounds 1110 moves 0 | same on 2 to 4 workers: yes
+logic_100 window 4: status complete steps accepted 419 rejected 1 iterations 1286 factors 1286 rounds 322 moves 41 | same on 2 to 4 workers: yes
+logic_100 window 8: status complete steps accepted 419 rejected 1 iterations 1545 factors 1545 rounds 194 moves 140 | same on 2 to 4 workers: yes
+logic_100 window 16: status complete steps accepted 419 rejected 1 iterations 1857 factors 1857 rounds 117 moves 235 | same on 2 to 4 workers: yes
+sram_100 window 1: status complete steps accepted 140 rejected 3 iterations 352 factors 352 rounds 352 moves 0 | same on 2 to 4 workers: yes
+sram_100 window 4: status complete steps accepted 140 rejected 3 iterations 416 factors 416 rounds 104 moves 16 | same on 2 to 4 workers: yes
+sram_100 window 8: status complete steps accepted 140 rejected 3 iterations 499 factors 499 rounds 65 moves 46 | same on 2 to 4 workers: yes
+sram_100 window 16: status complete steps accepted 140 rejected 3 iterations 587 factors 587 rounds 42 moves 72 | same on 2 to 4 workers: yes
+sampler_100 window 1: status complete steps accepted 258 rejected 0 iterations 625 factors 625 rounds 625 moves 0 | same on 2 to 4 workers: yes
+sampler_100 window 4: status complete steps accepted 258 rejected 0 iterations 690 factors 690 rounds 173 moves 0 | same on 2 to 4 workers: yes
+sampler_100 window 8: status complete steps accepted 258 rejected 0 iterations 803 factors 803 rounds 102 moves 39 | same on 2 to 4 workers: yes
+sampler_100 window 16: status complete steps accepted 258 rejected 0 iterations 974 factors 974 rounds 62 moves 13 | same on 2 to 4 workers: yes
+ring_100 | ngspice | 214; 0; 507 | worst 10.4 mV at r0s0, 65.0 ps; on a 259 mV swing shifted +0.12 ps (5 points), 9.2 mV left; flat 1.3 mV; 4 edges shifted at most -0.62 ps (r0s0, 144 ps)
+ring_100 | w1 | 214; 0; 507 | worst 10.4 mV at r0s0, 65.0 ps; on a 259 mV swing shifted +0.12 ps (5 points), 9.2 mV left; flat 1.3 mV; 4 edges shifted at most -0.62 ps (r0s0, 144 ps)
+ring_100 | w4 | 214; 0; 566 | worst 10.5 mV at r0s0, 65.0 ps; on a 259 mV swing shifted +0.12 ps (5 points), 9.3 mV left; flat 1.4 mV; 4 edges shifted at most -0.63 ps (r0s0, 144 ps)
+ring_100 | w8 | 214; 0; 589 | worst 10.5 mV at r0s0, 65.0 ps; on a 259 mV swing shifted +0.12 ps (5 points), 9.3 mV left; flat 1.4 mV; 4 edges shifted at most -0.63 ps (r0s0, 144 ps)
+ring_100 | w16 | 214; 0; 663 | worst 10.5 mV at r0s0, 65.0 ps; on a 259 mV swing shifted +0.12 ps (5 points), 9.3 mV left; flat 1.4 mV; 4 edges shifted at most -0.63 ps (r0s0, 144 ps)
+logic_100 | ngspice | 420; 1; 1110 | worst 42.0 mV at g1_3_x, 1485.0 ps; level only, 42.0 mV left; flat 39.5 mV; 76 edges shifted at most +2.28 ps (g3_0, 1676 ps)
+logic_100 | w1 | 420; 1; 1110 | worst 42.0 mV at g1_3_x, 1485.0 ps; level only, 42.0 mV left; flat 39.5 mV; 76 edges shifted at most +2.28 ps (g3_0, 1676 ps)
+logic_100 | w4 | 420; 1; 1286 | worst 42.0 mV at g1_3_x, 1485.0 ps; level only, 42.0 mV left; flat 39.4 mV; 76 edges shifted at most +2.30 ps (g3_0, 1676 ps)
+logic_100 | w8 | 420; 1; 1545 | worst 42.0 mV at g1_3_x, 1485.0 ps; level only, 42.0 mV left; flat 39.4 mV; 76 edges shifted at most +2.30 ps (g3_0, 1676 ps)
+logic_100 | w16 | 420; 1; 1857 | worst 42.0 mV at g1_3_x, 1485.0 ps; level only, 42.0 mV left; flat 39.4 mV; 76 edges shifted at most +2.30 ps (g3_0, 1676 ps)
+sram_100 | ngspice | 141; 3; 352 | worst 66.6 mV at bl0, 695.0 ps; on a 1717 mV swing shifted -0.57 ps (9 points), 53.6 mV left; flat 2.5 mV; 18 edges shifted at most -0.57 ps (bl0, 709 ps)
+sram_100 | w1 | 141; 3; 352 | worst 66.6 mV at bl0, 695.0 ps; on a 1717 mV swing shifted -0.57 ps (9 points), 53.6 mV left; flat 2.5 mV; 18 edges shifted at most -0.57 ps (bl0, 709 ps)
+sram_100 | w4 | 141; 3; 416 | worst 66.6 mV at bl0, 695.0 ps; on a 1717 mV swing shifted -0.57 ps (9 points), 53.6 mV left; flat 2.5 mV; 18 edges shifted at most -0.57 ps (bl0, 709 ps)
+sram_100 | w8 | 141; 3; 499 | worst 66.6 mV at bl1, 695.0 ps; on a 1717 mV swing shifted -0.57 ps (9 points), 53.6 mV left; flat 2.5 mV; 18 edges shifted at most -0.57 ps (bl0, 709 ps)
+sram_100 | w16 | 141; 3; 587 | worst 66.6 mV at bl1, 695.0 ps; on a 1717 mV swing shifted -0.57 ps (9 points), 53.6 mV left; flat 2.5 mV; 18 edges shifted at most -0.57 ps (bl0, 709 ps)
+sampler_100 | ngspice | 259; 0; 625 | worst 13.8 mV at t2, 265.0 ps; level only, 13.8 mV left; flat 13.8 mV; 0 edges shifted at most +0.00 ps (none, 0 ps)
+sampler_100 | w1 | 259; 0; 625 | worst 13.8 mV at t2, 265.0 ps; level only, 13.8 mV left; flat 13.8 mV; 0 edges shifted at most +0.00 ps (none, 0 ps)
+sampler_100 | w4 | 259; 0; 690 | worst 13.8 mV at t2, 265.0 ps; level only, 13.8 mV left; flat 13.8 mV; 0 edges shifted at most +0.00 ps (none, 0 ps)
+sampler_100 | w8 | 259; 0; 803 | worst 13.8 mV at t2, 265.0 ps; level only, 13.8 mV left; flat 13.8 mV; 0 edges shifted at most +0.00 ps (none, 0 ps)
+sampler_100 | w16 | 259; 0; 974 | worst 13.8 mV at t2, 265.0 ps; level only, 13.8 mV left; flat 13.8 mV; 0 edges shifted at most +0.00 ps (none, 0 ps)
+=== exit 0
+--- job 1: failure
+=== command: mkdir -p ../../zig-pkg; ln -sfn ../../zig-pkg ../window/zig-pkg; cd ../window && python3 -m ziglang build --cache-dir ../../.zig-cache -Doptimize=ReleaseFast --prefix /tmp/added > /tmp/log 2>&1 || { grep error: /tmp/log | head; exit 1; }; python3 -B method.py /tmp/added/bin/window-added
+| Case | loop, updated point: steps; rejected | (a) W = 4: steps; rejected; longest step off | (a) W = 8: steps; rejected; longest step off | (a) W = 16: steps; rejected; longest step off | (b) total error over ngspice's: at points worst, rms; along lines worst, rms |
+|---|---|---|---|---|---|
+| `tran_chain_100` | 231; 0 (231; 0 at ngspice's point) | 231; 0; 0.0e+00 | 231; 0; 0.0e+00 | 231; 0; 0.0e+00 | 1.0032, 1.0056, 1.0020, 1.0084 NO |
+| `tran_post_200` | 231; 0 (231; 0 at ngspice's point) | 231; 0; 0.0e+00 | 231; 0; 0.0e+00 | 231; 0; 0.0e+00 | 1.0027, 1.0114, 1.0007, 1.0108 NO |
+| `ring_100` | 213; 0 (213; 0 at ngspice's point) | 213; 0; 0.0e+00 | 213; 0; 0.0e+00 | 213; 0; 0.0e+00 | 1.0055, 0.8940, 1.0005, 0.9211 NO |
+| `logic_100` | 419; 1 (419; 1 at ngspice's point) | 419; 1; 6.4e-07 | 419; 1; 4.2e-07 | 419; 1; 4.2e-07 | 1.0002, 1.0081, 0.9998, 1.0074 NO |
+| `sram_100` | 140; 3 (140; 3 at ngspice's point) | 140; 3; 1.0e-09 | 140; 3; 1.0e-09 | 140; 3; 1.0e-09 | 1.0001, 1.0007, 1.0000, 1.0006 |
+| `sampler_100` | 258; 0 (258; 0 at ngspice's point) | 258; 0; 0.0e+00 | 258; 0; 0.0e+00 | 258; 0; 0.0e+00 | 1.0001, 1.0011, 1.0000, 1.0011 |
+| `logic_100_t50` | 337; 5 (337; 5 at ngspice's point) | 337; 5; 7.2e-06 NO | 337; 5; 7.6e-06 NO | 337; 5; 7.5e-06 NO | 0.9983, 0.9955, 0.9999, 0.9963 |
+| `sampler_100_t50` | 125; 2 (125; 2 at ngspice's point) | 125; 2; 6.7e-09 | 125; 2; 3.6e-09 | 125; 2; 3.6e-09 | 0.9988, 1.0011, 1.0000, 1.0009 |
+| `logic_100_rc` | 419; 0 (419; 0 at ngspice's point) | 419; 0; 5.8e-06 NO | 419; 0; 1.4e-06 NO | 419; 0; 1.4e-06 NO | 1.0000, 1.0020, 1.0000, 1.0019 |
+| `mesh_100` | 119; 0 (119; 0 at ngspice's point) | 119; 0; 0.0e+00 | 119; 0; 0.0e+00 | 119; 0; 0.0e+00 | 1.0024, 0.9943, 1.0005, 0.9996 |
+| `tran_post_200_shuffled` | 231; 0 (231; 0 at ngspice's point) | 231; 0; 0.0e+00 | 231; 0; 0.0e+00 | 231; 0; 0.0e+00 | 1.0027, 1.0114, 1.0007, 1.0108 NO |
+| `logic_1k` | 416; 5 (416; 5 at ngspice's point) | 416; 5; 5.6e-11 | 416; 5; 6.6e-10 | 416; 5; 3.3e-10 | 1.0000, 0.9987, 1.0000, 0.9991 |
+| `pulse_train` | 463; 65 (463; 65 at ngspice's point) | 463; 65; 6.2e-07 | 463; 65; 3.0e-07 | 463; 65; 6.3e-07 | 0.9998, 0.9991, 1.0004, 1.0005 |
+| `opamp_loop` | 419; 0 (419; 0 at ngspice's point) | 419; 0; 0.0e+00 | 419; 0; 0.0e+00 | 419; 0; 0.0e+00 | 1.0008, 0.9759, 1.0002, 0.9809 |
+| `opamp_open` | 419; 0 (419; 0 at ngspice's point) | 419; 0; 0.0e+00 | 419; 0; 0.0e+00 | 419; 0; 0.0e+00 | 0.9861, 0.9878, 1.0037, 0.9884 |
+| `chain_analog` | 419; 0 (419; 0 at ngspice's point) | 419; 0; 0.0e+00 | 419; 0; 0.0e+00 | 419; 0; 0.0e+00 | 0.9985, 0.9976, 0.9979, 0.9991 |
+| `sleeper` | 543; 0 (543; 0 at ngspice's point) | 543; 0; 0.0e+00 | 543; 0; 0.0e+00 | 543; 0; 0.0e+00 | 1.0496, 1.0495, 1.0214, 1.0286 NO |
+| `latch` | 413; 0 (413; 0 at ngspice's point) | 413; 0; 0.0e+00 | 413; 0; 0.0e+00 | 413; 0; 0.0e+00 | 1.0873, 1.0856, 1.0873, 1.0852 NO |
+| `crossing` | 511; 0 (511; 0 at ngspice's point) | 511; 0; 0.0e+00 | 511; 0; 0.0e+00 | 511; 0; 0.0e+00 | 1.0024, 0.9983, 1.0031, 0.9953 |
+| `snap` | 172; 0 (172; 0 at ngspice's point) | 172; 0; 0.0e+00 | 172; 0; 0.0e+00 | 172; 0; 0.0e+00 | 0.9972, 0.8740, 1.0284, 0.9819 NO |
+| `crowd` | 343; 0 (343; 0 at ngspice's point) | 343; 0; 0.0e+00 | 343; 0; 0.0e+00 | 343; 0; 0.0e+00 | 1.0281, 1.0170, 1.0010, 1.0127 NO |
+(a) the window is the loop's method: FAILS on 6: logic_100_t50 at 4, logic_100_t50 at 8, logic_100_t50 at 16, logic_100_rc at 4, logic_100_rc at 8, logic_100_rc at 16
+(b) the updated point does not harm the grid: FAILS on 9: tran_chain_100, tran_post_200, ring_100, logic_100, tran_post_200_shuffled, sleeper, latch, snap, crowd
+=== exit 1
+--- job 2: success
+=== command: mkdir -p ../../zig-pkg; ln -sfn ../../zig-pkg ../window/zig-pkg; cd ../window && python3 -m ziglang build --cache-dir ../../.zig-cache -Doptimize=ReleaseFast --prefix /tmp/added > /tmp/log 2>&1 || { grep error: /tmp/log | head; exit 1; }; python3 -B added.py /tmp/added/bin/window-added
+| Case | Steps; rejected | ngspice's distance, worst; rms uV | 1% of its error, uV | W = 4: worst; rms uV; share | W = 8: worst; rms uV; share | W = 16: worst; rms uV; share |
+|---|---|---|---|---|---|---|
+| `tran_chain_100` | 231; 0 | 1.4e+03; 100 | 66.1; 5.76 | 0.00877; 0.000767; 7.6e-06 | 0.0096; 0.000711; 7.1e-06 | 0.0084; 0.000709; 7.1e-06 |
+| `tran_post_200` | 231; 0 | 37.7; 2.22 | 24.1; 1.64 | 0.000808; 4.97e-05; 2.2e-05 | 0.00249; 0.000129; 6.6e-05 | 0.00228; 0.000124; 6.1e-05 |
+| `ring_100` | 213; 0 | 2.46e+03; 242 | 108; 8.85 | 0.0266; 0.00252; 1.1e-05 | 0.104; 0.00433; 4.2e-05 | 0.0373; 0.00311; 1.5e-05 |
+| `logic_100` | 419; 1 | 825; 21.9 | 471; 32.9 | 0.049; 0.00115; 5.9e-05 | 0.128; 0.00211; 0.00015 | 0.128; 0.0025; 0.00015 |
+| `sram_100` | 140; 3 | 160; 8.38 | 687; 26.6 | 0.000227; 2.6e-05; 9.8e-07 | 0.0029; 0.000121; 4.5e-06 | 0.0029; 0.00012; 4.5e-06 |
+| `sampler_100` | 258; 0 | 159; 9.71 | 334; 16 | 0.0253; 0.000727; 7.6e-05 | 0.0123; 0.00035; 3.7e-05 | 0.0251; 0.00066; 7.5e-05 |
+| `logic_100_t50` | 337; 5 | 642; 20.6 | 780; 44.2 | 1.27; 0.0393; 0.0016 | 1.11; 0.0344; 0.0014 | 1.11; 0.0344; 0.0014 |
+| `sampler_100_t50` | 125; 2 | 115; 11.2 | 214; 17.2 | 0.0314; 0.00156; 0.00015 | 0.0255; 0.000555; 0.00012 | 0.0365; 0.00132; 0.00017 |
+| `logic_100_rc` | 419; 0 | 825; 20.7 | 472; 25.2 | 0.521; 0.00245; 0.00063 | 0.422; 0.00269; 0.00051 | 0.168; 0.00167; 0.0002 |
+| `mesh_100` | 119; 0 | 153; 30 | 52.9; 9.03 | 0.00467; 0.00053; 3e-05 | 0.00513; 0.000353; 3.3e-05 | 0.000853; 0.000109; 5.6e-06 |
+| `tran_post_200_shuffled` | 231; 0 | 37.7; 2.22 | 24.1; 1.64 | 0.000808; 4.97e-05; 2.2e-05 | 0.00249; 0.000129; 6.6e-05 | 0.00228; 0.000124; 6.1e-05 |
+| `logic_1k` | 416; 5 | 873; 5.72 | 422; 9.52 | 0.0584; 0.00102; 0.00011 | 0.0987; 0.000836; 0.00011 | 0.0988; 0.000729; 0.00011 |
+| `pulse_train` | 463; 65 | 113; 14.4 | 224; 42.5 | 0.000383; 4.5e-05; 1.7e-06 | 0.0209; 0.00248; 9.4e-05 | 0.000345; 9.13e-06; 1.5e-06 |
+| `opamp_loop` | 419; 0 | 6.16; 1.73 | 3.44; 0.229 | 1.38e-05; 9.49e-07; 2.2e-06 | 1.99e-05; 2.59e-06; 3.2e-06 | 3.73e-05; 7.74e-06; 6.1e-06 |
+| `opamp_open` | 419; 0 | 10.2; 0.575 | 2.04; 0.376 | 0; 0; 0 | 4.36e-05; 9.06e-07; 4.3e-06 | 4.36e-05; 9.06e-07; 4.3e-06 |
+| `chain_analog` | 419; 0 | 1.04e+03; 33.8 | 1.57e+03; 58.8 | 0.054; 0.00122; 3.4e-05 | 0.0253; 0.000467; 1.6e-05 | 0.0129; 0.000364; 8.2e-06 |
+| `sleeper` | 543; 0 | 449; 27.7 | 45.7; 2.71 | 0.134; 0.00183; 0.0003 | 0.00548; 0.000285; 1.2e-05 | 0.0269; 0.00077; 6e-05 |
+| `latch` | 413; 0 | 543; 59.3 | 62.2; 6.9 | 3.01e-05; 1.81e-06; 5.5e-08 | 0.000945; 0.000107; 1.8e-06 | 0.000533; 6.03e-05; 1e-06 |
+| `crossing` | 511; 0 | 77.5; 6.26 | 76.6; 1.41 | 0.00247; 5.49e-05; 3.2e-05 | 0.0962; 0.00163; 0.0012 | 0.00882; 0.00139; 0.00022 |
+| `snap` | 172; 0 | 2.37e+03; 350 | 59; 11.3 | 0.73; 0.0509; 0.00031 | 0.101; 0.00859; 4.2e-05 | 0.0659; 0.00483; 2.8e-05 |
+| `crowd` | 343; 0 | 230; 6.36 | 54.2; 1.92 | 0.00172; 3.12e-05; 7.5e-06 | 0.00173; 4.09e-05; 7.5e-06 | 0.0023; 3.91e-05; 1e-05 |
+the line holds on every case
+=== exit 0
+--- job 4: success
+=== command: bash ../window/counts.sh ring_1k logic_1k sram_1k sampler_1k
+ring_1k window 1: status complete steps accepted 213 rejected 0 iterations 509 factors 509 rounds 509 moves 0 | same on 2 to 4 workers: yes
+ring_1k window 4: status complete steps accepted 213 rejected 0 iterations 566 factors 566 rounds 142 moves 0 | same on 2 to 4 workers: yes
+ring_1k window 8: status complete steps accepted 213 rejected 0 iterations 589 factors 589 rounds 74 moves 0 | same on 2 to 4 workers: yes
+ring_1k window 16: status complete steps accepted 213 rejected 0 iterations 663 factors 663 rounds 43 moves 0 | same on 2 to 4 workers: yes
+logic_1k window 1: status complete steps accepted 416 rejected 5 iterations 1180 factors 1180 rounds 1180 moves 0 | same on 2 to 4 workers: yes
+logic_1k window 4: status complete steps accepted 416 rejected 5 iterations 1480 factors 1480 rounds 371 moves 113 | same on 2 to 4 workers: yes
+logic_1k window 8: status complete steps accepted 416 rejected 5 iterations 1861 factors 1861 rounds 234 moves 278 | same on 2 to 4 workers: yes
+logic_1k window 16: status complete steps accepted 416 rejected 5 iterations 2342 factors 2342 rounds 150 moves 440 | same on 2 to 4 workers: yes
+sram_1k window 1: status complete steps accepted 141 rejected 3 iterations 346 factors 346 rounds 346 moves 0 | same on 2 to 4 workers: yes
+sram_1k window 4: status complete steps accepted 141 rejected 3 iterations 421 factors 421 rounds 106 moves 24 | same on 2 to 4 workers: yes
+sram_1k window 8: status complete steps accepted 141 rejected 3 iterations 498 factors 498 rounds 65 moves 67 | same on 2 to 4 workers: yes
+sram_1k window 16: status complete steps accepted 141 rejected 3 iterations 598 factors 598 rounds 42 moves 123 | same on 2 to 4 workers: yes
+sampler_1k window 1: status complete steps accepted 258 rejected 0 iterations 662 factors 662 rounds 662 moves 0 | same on 2 to 4 workers: yes
+sampler_1k window 4: status complete steps accepted 258 rejected 0 iterations 717 factors 717 rounds 180 moves 0 | same on 2 to 4 workers: yes
+sampler_1k window 8: status complete steps accepted 258 rejected 0 iterations 814 factors 814 rounds 103 moves 45 | same on 2 to 4 workers: yes
+sampler_1k window 16: status complete steps accepted 258 rejected 0 iterations 1069 factors 1069 rounds 68 moves 45 | same on 2 to 4 workers: yes
+ring_1k | ngspice | 214; 0; 507 | worst 10.4 mV at r0s0, 65.0 ps; on a 259 mV swing shifted +0.12 ps (5 points), 9.2 mV left; flat 1.3 mV; 4 edges shifted at most -0.62 ps (r0s0, 144 ps)
+ring_1k | w1 | 214; 0; 509 | worst 10.4 mV at r0s0, 65.0 ps; on a 259 mV swing shifted +0.12 ps (5 points), 9.2 mV left; flat 1.3 mV; 4 edges shifted at most -0.62 ps (r0s0, 144 ps)
+ring_1k | w4 | 214; 0; 566 | worst 10.5 mV at r0s0, 65.0 ps; on a 259 mV swing shifted +0.12 ps (5 points), 9.3 mV left; flat 1.4 mV; 4 edges shifted at most -0.63 ps (r0s0, 144 ps)
+ring_1k | w8 | 214; 0; 589 | worst 10.5 mV at r0s0, 65.0 ps; on a 259 mV swing shifted +0.12 ps (5 points), 9.3 mV left; flat 1.4 mV; 4 edges shifted at most -0.63 ps (r0s0, 144 ps)
+ring_1k | w16 | 214; 0; 663 | worst 10.5 mV at r0s0, 65.0 ps; on a 259 mV swing shifted +0.12 ps (5 points), 9.3 mV left; flat 1.4 mV; 4 edges shifted at most -0.63 ps (r0s0, 144 ps)
+logic_1k | ngspice | 417; 5; 1180 | worst 20.6 mV at g0_20_x, 900.0 ps; on a 635 mV swing shifted -0.74 ps (12 points), 0.7 mV left; flat 7.3 mV; 44 edges shifted at most -2.08 ps (g2_12, 1076 ps)
+logic_1k | w1 | 417; 5; 1180 | worst 20.6 mV at g0_20_x, 900.0 ps; on a 635 mV swing shifted -0.74 ps (12 points), 0.7 mV left; flat 7.3 mV; 44 edges shifted at most -2.08 ps (g2_12, 1076 ps)
+logic_1k | w4 | 417; 5; 1480 | worst 20.6 mV at g0_20_x, 900.0 ps; on a 635 mV swing shifted -0.74 ps (12 points), 0.7 mV left; flat 7.3 mV; 44 edges shifted at most -2.08 ps (g2_12, 1076 ps)
+logic_1k | w8 | 417; 5; 1861 | worst 20.6 mV at g0_20_x, 900.0 ps; on a 635 mV swing shifted -0.74 ps (12 points), 0.7 mV left; flat 7.3 mV; 44 edges shifted at most -2.08 ps (g2_12, 1076 ps)
+logic_1k | w16 | 417; 5; 2342 | worst 20.6 mV at g0_20_x, 900.0 ps; on a 635 mV swing shifted -0.74 ps (12 points), 0.7 mV left; flat 7.3 mV; 44 edges shifted at most -2.08 ps (g2_12, 1076 ps)
+sram_1k | ngspice | 142; 3; 346 | worst 55.5 mV at bl9, 695.0 ps; on a 1608 mV swing shifted -0.60 ps (10 points), 44.6 mV left; flat 2.0 mV; 17 edges shifted at most -0.78 ps (wl1, 775 ps)
+sram_1k | w1 | 142; 3; 346 | worst 55.5 mV at bl9, 695.0 ps; on a 1608 mV swing shifted -0.60 ps (10 points), 44.6 mV left; flat 2.0 mV; 17 edges shifted at most -0.78 ps (wl1, 775 ps)
+sram_1k | w4 | 142; 3; 421 | worst 55.5 mV at bl9, 695.0 ps; on a 1608 mV swing shifted -0.60 ps (10 points), 44.6 mV left; flat 2.0 mV; 17 edges shifted at most -0.78 ps (wl1, 775 ps)
+sram_1k | w8 | 142; 3; 498 | worst 55.5 mV at bl9, 695.0 ps; on a 1608 mV swing shifted -0.60 ps (10 points), 44.6 mV left; flat 2.0 mV; 17 edges shifted at most -0.78 ps (wl1, 775 ps)
+sram_1k | w16 | 142; 3; 598 | worst 55.5 mV at bl9, 695.0 ps; on a 1608 mV swing shifted -0.60 ps (10 points), 44.6 mV left; flat 2.0 mV; 17 edges shifted at most -0.78 ps (wl1, 775 ps)
+sampler_1k | ngspice | 259; 0; 662 | worst 18.5 mV at t18, 265.0 ps; level only, 18.5 mV left; flat 5.1 mV; 0 edges shifted at most +0.00 ps (none, 0 ps)
+sampler_1k | w1 | 259; 0; 662 | worst 18.5 mV at t18, 265.0 ps; level only, 18.5 mV left; flat 5.1 mV; 0 edges shifted at most +0.00 ps (none, 0 ps)
+sampler_1k | w4 | 259; 0; 717 | worst 18.5 mV at t18, 265.0 ps; level only, 18.5 mV left; flat 5.1 mV; 0 edges shifted at most +0.00 ps (none, 0 ps)
+sampler_1k | w8 | 259; 0; 814 | worst 18.5 mV at t18, 265.0 ps; level only, 18.5 mV left; flat 5.1 mV; 0 edges shifted at most +0.00 ps (none, 0 ps)
+sampler_1k | w16 | 259; 0; 1069 | worst 18.5 mV at t18, 265.0 ps; level only, 18.5 mV left; flat 5.1 mV; 0 edges shifted at most +0.00 ps (none, 0 ps)
+=== exit 0
+##### window11
+run window11 for window 2d64734 at 22:27:33 | completed failure
+--- job data: success
+--- job 1: failure
+=== command: mkdir -p ../../zig-pkg; ln -sfn ../../zig-pkg ../window/zig-pkg; cd ../window && python3 -m ziglang build --cache-dir ../../.zig-cache -Doptimize=ReleaseFast --prefix /tmp/added > /tmp/log 2>&1 || { grep error: /tmp/log | head; exit 1; }; python3 -B leftover.py /tmp/added/bin/window-added
+| Case | Tolerances | Loop: steps; rejected; iterations | W = 4: steps; rejected; longest step off | W = 8: steps; rejected; longest step off | W = 16: steps; rejected; longest step off |
+|---|---|---|---|---|---|
+| `logic_100_t50` | 1/1 | 337; 5; 929 | 337; 5; 7.2e-06 | 337; 5; 7.6e-06 | 337; 5; 7.5e-06 |
+| `logic_100_t50` | 1/10 | 337; 5; 1019 | 337; 5; 7.1e-10 | 337; 5; 2.6e-09 | 337; 5; 4.6e-09 |
+| `logic_100_t50` | 1/100 | 337; 5; 1092 | 337; 5; 5.4e-10 | 337; 5; 2.6e-09 | 337; 5; 2.6e-09 |
+| `logic_100_rc` | 1/1 | 419; 0; 1113 | 419; 0; 5.8e-06 | 419; 0; 1.4e-06 | 419; 0; 1.4e-06 |
+| `logic_100_rc` | 1/10 | 419; 0; 1215 | 419; 0; 1.1e-06 | 419; 0; 1.1e-06 | 419; 0; 1.1e-06 |
+| `logic_100_rc` | 1/100 | 419; 0; 1284 | 419; 0; 1.4e-07 | 419; 0; 1.1e-06 | 419; 0; 1.1e-06 |
+the rest is Newton's leftover: FAILS on logic_100_rc at 8, logic_100_rc at 16
+=== exit 1
+##### window12
+run window12 for window f3d580b at 22:40:44 | completed failure
+--- job data: success
+--- job 1: failure
+=== command: mkdir -p ../../zig-pkg; ln -sfn ../../zig-pkg ../window/zig-pkg; cd ../window && python3 -m ziglang build --cache-dir ../../.zig-cache -Doptimize=ReleaseFast --prefix /tmp/added > /tmp/log 2>&1 || { grep error: /tmp/log | head; exit 1; }; python3 -B rounding.py /tmp/added/bin/window-added
+| Case | Tolerances | Loop in another order: steps; rejected; longest step off | W = 4 | W = 8 | W = 16 |
+|---|---|---|---|---|---|
+| `logic_100_t50` | 1/1 | 337; 5; 8.6e-14 | 337; 5; 7.2e-06 | 337; 5; 7.6e-06 | 337; 5; 7.5e-06 |
+| `logic_100_t50` | 1/100 | 337; 5; 1.9e-10 | 337; 5; 5.4e-10 | 337; 5; 2.6e-09 | 337; 5; 2.6e-09 |
+| `logic_100_rc` | 1/1 | 419; 0; 5.4e-10 | 419; 0; 5.8e-06 | 419; 0; 1.4e-06 | 419; 0; 1.4e-06 |
+| `logic_100_rc` | 1/100 | 419; 0; 1.0e-10 | 419; 0; 1.4e-07 | 419; 0; 1.1e-06 | 419; 0; 1.1e-06 |
+the rest is rounding: FAILS on logic_100_t50 at 8, logic_100_t50 at 16, logic_100_rc at 4, logic_100_rc at 8, logic_100_rc at 16
+=== exit 1
+##### the reference machine: memory.py times, the program of c06bad9
+# first, 17:35, 9 turns, alone
+| Case | Fresh, ms | Kept, ms | Kept over fresh, median (least; most) |
+|---|---|---|---|
+| `ring_100` | 13.48 | 12.45 | 0.995 (0.720; 1.296) |
+| `logic_100` | 29.27 | 29.77 | 1.017 (0.945; 1.711) |
+| `sram_100` | 11.56 | 11.99 | 1.021 (0.809; 1.402) |
+| `sampler_100` | 24.65 | 21.32 | 0.998 (0.865; 1.167) |
+FAILS: sram_100: 1.021
+ALONE: others used 7% of a core over 5 s
+# repeat, 17:50, 41, 21 and 5 turns, alone
+1.42 1.30 1.48 1/161 7561
+| Case | Fresh, ms | Kept, ms | Kept over fresh, median (least; most) |
+|---|---|---|---|
+| `ring_100` | 12.48 | 12.36 | 0.996 (0.687; 1.684) |
+| `logic_100` | 30.34 | 30.47 | 1.007 (0.513; 1.398) |
+| `sram_100` | 8.78 | 9.29 | 1.004 (0.626; 2.156) |
+| `sampler_100` | 18.53 | 19.79 | 1.000 (0.676; 1.456) |
+holds
+1.37 1.30 1.47 1/157 7942
+1.37 1.30 1.47 1/157 7943
+| Case | Fresh, ms | Kept, ms | Kept over fresh, median (least; most) |
+|---|---|---|---|
+| `ring_1k` | 118.50 | 119.63 | 0.999 (0.740; 1.289) |
+| `logic_1k` | 465.47 | 456.98 | 1.000 (0.664; 1.989) |
+| `sram_1k` | 89.11 | 88.10 | 1.001 (0.711; 1.913) |
+| `sampler_1k` | 189.60 | 222.86 | 1.010 (0.675; 1.429) |
+holds
+1.06 1.20 1.42 1/166 8631
+1.06 1.20 1.42 1/166 8632
+| Case | Fresh, ms | Kept, ms | Kept over fresh, median (least; most) |
+|---|---|---|---|
+| `tran_chain_10k` | 1542.06 | 1530.84 | 0.997 (0.984; 1.089) |
+| `logic_10k` | 2337.92 | 2238.15 | 0.872 (0.739; 1.059) |
+| `sram_10k` | 948.10 | 934.50 | 1.012 (0.970; 1.027) |
+| `ring_10k` | 684.35 | 700.63 | 1.013 (0.998; 1.145) |
+holds
+1.10 1.16 1.36 1/166 9948
+ALONE: others used 7% of a core over 304 s
+##### window13
+run window13 for window 9863525 at 22:56:22 | completed failure
+--- job data: success
+--- job 1: failure
+=== command: mkdir -p ../../zig-pkg; ln -sfn ../../zig-pkg ../window/zig-pkg; cd ../window && python3 -m ziglang build --cache-dir ../../.zig-cache -Doptimize=ReleaseFast --prefix /tmp/added > /tmp/log 2>&1 || { grep error: /tmp/log | head; exit 1; }; python3 -B tighter.py /tmp/added/bin/window-added
+| Case | Tolerances | Loop: iterations | Loop in another order: longest step off | W = 4: steps; rejected; iterations; longest step off | W = 8: steps; rejected; iterations; longest step off | W = 16: steps; rejected; iterations; longest step off |
+|---|---|---|---|---|---|---|
+| `logic_100_t50` | 1/1 | 929 | 8.6e-14 | 337; 5; 1204; 7.2e-06 | 337; 5; 1483; 7.6e-06 | 337; 5; 1945; 7.5e-06 |
+| `logic_100_t50` | 1/100 | 1092 | 1.9e-10 | 337; 5; 1389; 5.4e-10 | 337; 5; 1776; 2.6e-09 | 337; 5; 2207; 2.6e-09 |
+| `logic_100_t50` | 1/1000 | 1153 | 3.3e-09 | 337; 5; 1422; 2.6e-10 | 337; 5; 1859; 3.6e-10 | 337; 5; 2351; 1.1e-11 |
+| `logic_100_t50` | 1/10000 | 1205 | 2.9e-09 | 337; 5; 1511; 2.9e-09 | 337; 5; 1958; 3.3e-09 | 337; 5; 2513; 2.9e-09 |
+| `logic_100_t50` | 1/100000 | 1275 | 8.7e-01 | 337; 5; 1589; inf | 337; 5; 2014; inf | 337; 5; 2729; inf |
+| `logic_100_rc` | 1/1 | 1113 | 5.4e-10 | 419; 0; 1310; 5.8e-06 | 419; 0; 1520; 1.4e-06 | 419; 0; 2021; 1.4e-06 |
+| `logic_100_rc` | 1/100 | 1284 | 1.0e-10 | 419; 0; 1462; 1.4e-07 | 419; 0; 1759; 1.1e-06 | 419; 0; 2148; 1.1e-06 |
+| `logic_100_rc` | 1/1000 | 1361 | 7.2e-10 | 419; 0; 1577; 2.9e-09 | 419; 0; 1876; 2.3e-09 | 419; 0; 2325; 8.3e-11 |
+| `logic_100_rc` | 1/10000 | 1429 | 6.4e-11 | 419; 0; 1664; 2.7e-09 | 419; 0; 1996; 2.4e-09 | 419; 0; 2482; 2.3e-09 |
+Traceback (most recent call last):
+  File "/home/runner/work/SPICE_Research/SPICE_Research/research/window/tighter.py", line 47, in <module>
+    sys.exit(main())
+             ^^^^^^
+  File "/home/runner/work/SPICE_Research/SPICE_Research/research/window/tighter.py", line 33, in main
+    rows = leftover.solved(program, case, factor)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/SPICE_Research/SPICE_Research/research/window/leftover.py", line 33, in solved
+    done = subprocess.run([program, added.deck(case), f"points={folder}", f"tight={factor}", *RUNS], capture_output=True, text=True, check=True)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/subprocess.py", line 571, in run
+    raise CalledProcessError(retcode, process.args,
+subprocess.CalledProcessError: Command '['/tmp/added/bin/window-added', '/tmp/tmpivlelcf2/logic_100_rc.txt', 'points=/tmp/tmpnrjwghe0', 'tight=100000', '1u', '1nu', '4', '8', '16']' returned non-zero exit status 1.
+=== exit 1

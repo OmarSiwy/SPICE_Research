@@ -6,9 +6,12 @@
 //! ngspice's loop at ngspice's point, and so ngspice's own distance; `1u` is
 //! that loop publishing the updated point, as every window does.
 //!
-//! Usage: `window-added <description> [points=<folder>] [tight=<k>] <run>...`, a run a
-//! width, `1u`, or `1nu`: `1u` factored in nested dissection's order, which moves nothing but rounding. Runs after `tight` have Newton's tolerances `k` times tighter and the same truncation rule; one line a run, and its points into `<folder>/<run>`: a
-//! point's time and voltages as doubles, after their two counts.
+//! Usage: `window-added <description> [points=<folder>] [tight=<k>] <run>...`.
+//! A run is a width, `1u`, or `1nu`: `1u` factored in nested dissection's
+//! order, which moves nothing but rounding. Runs after `tight` have Newton's
+//! tolerances `k` times tighter and the same truncation rule. One line a run,
+//! and its points into `<folder>/<run>`: a point's time and voltages as
+//! doubles, after their two counts.
 //!
 //! Contents:
 //! - `pub fn main(init: std.process.Init) !void`
