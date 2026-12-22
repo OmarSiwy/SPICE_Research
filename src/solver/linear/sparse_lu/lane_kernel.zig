@@ -37,6 +37,15 @@ pub const Shape = struct {
     upper: u32,
 };
 
+/// The least share of a diagonal entry its pivot may be, or of a pivot its
+/// diagonal entry: under it the subtraction left fewer than four of a
+/// double's sixteen digits, or kept that few of the entry. No threshold
+/// test on U: stages of gain multiply along a chain under this order, and a
+/// large U entry there is the circuit's own transfer, exact to rounding.
+/// Newton solves for its update from a residual computed apart, so a
+/// factor good to four digits moves no answer, only the next iterate.
+const digits_kept: f64 = 1e-12;
+
 /// The rows of a group of one circuit, a row an SIMD lane of `F`: every
 /// index is one a row, and a stored entry is `F.width` rows long.
 pub fn AlikeRows(comptime F: type) type {
@@ -193,15 +202,6 @@ pub inline fn backward(at: anytype, shape: Shape, reads: [*]const u32, stored: [
 }
 
 // ---- private ----
-
-/// The least share of a diagonal entry its pivot may be, or of a pivot its
-/// diagonal entry: under it the subtraction left fewer than four of a
-/// double's sixteen digits, or kept that few of the entry. No threshold
-/// test on U: stages of gain multiply along a chain under this order, and a
-/// large U entry there is the circuit's own transfer, exact to rounding.
-/// Newton solves for its update from a residual computed apart, so a
-/// factor good to four digits moves no answer, only the next iterate.
-const digits_kept: f64 = 1e-12;
 
 /// The values of `plane` at `indices`, one a lane of `F`.
 inline fn gather(comptime F: type, plane: [*]const f64, indices: [*]const u32) F.V {

@@ -534,7 +534,7 @@ pub fn Numeric(comptime width: comptime_int) type {
             assert(numeric.values.len >= plan.counts.values);
             assert(pivot_floor >= 0);
             var pass: kernel.Elimination(Wide) = .{ .floor = pivot_floor };
-            const plane = numeric.values.ptr;
+            const plane: [*]f64 = numeric.values.ptr;
             var tape = plan.factor_tape.ptr;
             var stored = plane;
             for (plan.groups) |group| {

@@ -372,13 +372,13 @@ test "a lane of a batch on the matrix of RC wires has the bits of its run alone,
             }
             values[laneIndex(gone, 2, lane_count)] = 0;
             const sides = try arena.dupe(f64, rhs);
-            _ = try direct.factor(member, &many, .{ .jacobian = values }, accuracy, gpa, &pool, width);
+            _ = try direct.factor(member, &many, .{ .jacobian = values, .jacobian_step = &.{} }, accuracy, gpa, &pool, width);
             try direct.solve(member, &many, rhs, gpa, &pool, width);
             for (alone, 0..) |*one, lane| {
                 for (own, 0..) |*value, slot| value.* = values[laneIndex(slot, lane, lane_count)];
                 for (x, 0..) |*value, row| value.* = sides[laneIndex(row, lane, lane_count)];
                 const side = try arena.dupe(f64, x);
-                _ = try direct.factor(member, one, .{ .jacobian = own }, accuracy, gpa, &pool, .w1);
+                _ = try direct.factor(member, one, .{ .jacobian = own, .jacobian_step = &.{} }, accuracy, gpa, &pool, .w1);
                 try direct.solve(member, one, x, gpa, &pool, .w1);
                 try testing.expectEqual(lane == 2, one.sparse_lu.lanes.?.refused[0]);
                 try testing.expectEqual(lane == 2, many.sparse_lu.lanes.?.refused[lane]);
