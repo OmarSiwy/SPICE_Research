@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """Whole runs of the core with the nodes ideal sources fix in the matrix and without them, on the testbed's cases.
 
+    runs.py decks <folder> <case>...                                  their descriptions, for assembly-driver
     runs.py counts <driver> [reference=<driver of main>] <case>...    iterations, steps and the distance of the answers
     runs.py times <driver> <driver with the probe> repeats=<n> <case>...
                                       milliseconds a run and a region, one worker, the two in turn (under timed.sh)
 
-The drivers are research/vs-ngspice's; the cases $TESTBED_DATA/cases/<case>.txt (../testbed/cases.py makes them).
+The drivers are research/vs-ngspice's; the cases those of ../testbed/cases.py, 64 nodes at most watched.
 """
 import math
 import os
@@ -16,17 +17,30 @@ import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True
-sys.path.insert(0, os.path.join(HERE, "..", "vs-ngspice"))
+for folder in ("vs-ngspice", "testbed"):
+    sys.path.insert(0, os.path.join(HERE, "..", folder))
 import compare  # noqa: E402
+import cases as testbed  # noqa: E402
 
-CASES = os.path.join(os.environ.get("TESTBED_DATA", "/home/claude/work/testbed-data"), "cases")
+WATCHED = 64        # what the driver takes
 PINS = {"whole": ("unknowns=whole",), "reduced": ()}
 SHOWN = ("evaluate", "assemble", "factor", "solve", "converge", "symbolic")
 
 
+def write(case, work):
+    path = os.path.join(work, case + ".txt")
+    if not os.path.exists(path):
+        d = testbed.describe(case)
+        nodes = list(d.nodes)
+        d.watch = nodes if len(nodes) <= WATCHED else [nodes[k * len(nodes) // WATCHED] for k in range(WATCHED)]
+        with open(path, "w") as out:
+            out.write(d.core_text())
+    return path
+
+
 def run(driver, case, work, pins):
     answers = os.path.join(work, "answers")
-    done = subprocess.run([driver, os.path.join(CASES, case + ".txt"), answers, "workers=1", "repeats=1", *pins], capture_output=True, text=True, check=False)
+    done = subprocess.run([driver, write(case, work), answers, "workers=1", "repeats=1", *pins], capture_output=True, text=True, check=False)
     if done.returncode:
         raise SystemExit(f"{case} {pins}: {done.stderr[-2000:]}")
     with open(answers) as handle:
@@ -34,7 +48,8 @@ def run(driver, case, work, pins):
 
 
 def chosen(out):
-    return next(line.split()[1] for line in out["plan"] if line.split()[0] == "unknowns")
+    """The plan's unknowns, and its reason."""
+    return next(" ".join(line.split()[1:]) for line in out["plan"] if line.split()[0] == "unknowns")
 
 
 def counts(driver, reference, cases):
@@ -52,7 +67,7 @@ def counts(driver, reference, cases):
         else:
             worst = math.inf
         bits = "" if before is None else f", main's bits {'kept' if before['rows'] == whole['rows'] and before['steps'] == whole['steps'] else 'CHANGED'}"
-        failed += not same or chosen(whole) != "whole" or "CHANGED" in bits
+        failed += not same or not chosen(whole).startswith("whole") or "CHANGED" in bits
         print(f"{case}: {chosen(reduced)}, counts {'equal' if same else 'DIFFER'} {reduced.get('steps')} iterations {reduced.get('iterations')}, answers within {worst:.2e}{bits}", flush=True)
         if not same:
             print("  whole:", {k: whole.get(k) for k in keys})
@@ -81,6 +96,10 @@ if __name__ == "__main__":
     words = [w for w in sys.argv[2:] if "=" not in w]
     options = dict(w.split("=", 1) for w in sys.argv[2:] if "=" in w)
     match sys.argv[1:2]:
+        case ["decks"]:
+            os.makedirs(words[0], exist_ok=True)
+            for name in words[1:]:
+                write(name, words[0])
         case ["counts"]:
             sys.exit(1 if counts(words[0], options.get("reference"), words[1:]) else 0)
         case ["times"]:
