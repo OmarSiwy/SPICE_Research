@@ -1,0 +1,13 @@
+# ngspice
+logic_10k          evals 2986984 iters 286 rounds 286 steps 101 rej 0 pairs/factor 33531643 factors 286 solve 317488 worst 0.015223 rms 0.00022443 s 34.8 {'levels': 527.0}
+sram_10k           evals 3483656 iters 341 rounds 341 steps 141 rej 3 pairs/factor 248534 factors 341 solve 32720 worst 0.031124 rms 0.00049787 s 6.5 {'levels': 55.0}
+tran_post_2k       evals 952000 iters 476 rounds 476 steps 231 rej 0 pairs/factor 10989 factors 476 solve 32968 worst 0.0023186 rms 5.1382e-05 s 2.6 {'levels': 10990.0}
+# r5t-R1
+logic_10k          evals 677238 iters 286 rounds 286 steps 101 rej 0 pairs/factor 33531643 factors 286 solve 317488 worst 0.015223 rms 0.00022443 s 44.0 {'levels': 527.0}
+sram_10k           evals 2421994 iters 341 rounds 341 steps 141 rej 3 pairs/factor 248534 factors 341 solve 32720 worst 0.031124 rms 0.00049787 s 4.1 {'levels': 55.0}
+tran_post_2k       evals 5277 iters 476 rounds 476 steps 231 rej 0 pairs/factor 10989 factors 476 solve 32968 worst 0.0023186 rms 5.1382e-05 s 1.7 {'levels': 10990.0}
+# ce-trust
+logic_10k          evals 96610 iters 284 rounds 284 steps 101 rej 0 pairs/factor 33531643 factors 284 solve 317488 worst 0.015223 rms 0.00022415 s 70.2 {'levels': 527.0}
+sram_10k           evals 194287 iters 336 rounds 336 steps 141 rej 3 pairs/factor 248534 factors 336 solve 32720 worst 0.031119 rms 0.00049742 s 3.3 {'levels': 55.0}
+tran_post_2k       evals 1464 iters 475 rounds 475 steps 231 rej 0 pairs/factor 10989 factors 475 solve 32968 worst 0.0023185 rms 5.1627e-05 s 2.4 {'levels': 10990.0}
+# cA11-latency

@@ -9,7 +9,7 @@
 // hooks: evaluate, assemble (wraps), predict (wraps)
 // term: evaluations
 // options: trust=1, theta, cap, keep, kink as in ce-trust; node_price=0.05: a node's comparison in units of a device's
-//          test (10 ns); check=0: 1 tests every device as well and counts disagreements
+//          test (10 ns); trace=<file>: what wake_time.cpp replays; check=0: 1 tests every device as well and counts disagreements
 // kill: under 3x less time in the test at 10,000 devices (nodes compared and devices visited, at the times that
 //       research/campaign/evaluations/wake_time.cpp measures), or with trust=0 any change of steps or iterations
 // kill-if: note("tran_chain_10k", "test_saving") < 3 or note("logic_10k", "test_saving") < 3
@@ -32,9 +32,8 @@ struct State {
     std::vector<Radius> radius;
     std::map<long, std::vector<Range>> range;   // lane -> node ranges
     std::vector<char> fixed;                    // node held by a source that never moves, or ground
-    std::vector<Ints> watched_by;               // unused rows stay empty
+    FILE* trace = nullptr;
     std::map<long, std::vector<char>> touched;  // lane -> rows to assemble
-    std::map<long, std::vector<std::pair<long, double>>> factored;
 };
 
 double slopes(const double* now, const double* before) {
@@ -53,6 +52,7 @@ double distance(const double* a, const double* b) {
 
 IDEA(latency, "cA11-latency") {
     auto s = std::make_shared<State>();
+    if (run.options.count("trace")) s->trace = std::fopen(run.options["trace"].c_str(), "wb");
     const bool trust = run.option("trust", 1), check = run.option("check", 0);
     const double theta = run.option("theta", .01), cap = run.option("cap", .03), keep = run.option("keep", .5);
     const double kink = trust ? run.option("kink", 1e-4) : 0, node_price = run.option("node_price", .05);
@@ -191,6 +191,12 @@ IDEA(latency, "cA11-latency") {
         run.count.tests += tests;
         lane.tested_devices += tests;
         run.count.bytes += 24. * nodes + 96. * visit.size();
+        if (FILE* f = s->trace) {                       // for wake_time.cpp: the iterate, and what was evaluated with which radius
+            std::fwrite(&lane.x[0], 8, c.nodes, f);
+            const int n = awake.size();
+            std::fwrite(&n, 4, 1, f);
+            for (int i : awake) { std::fwrite(&i, 4, 1, f); const double r = std::max(t.volt, s->radius[i].move); std::fwrite(&r, 8, 1, f); }
+        }
         note["nodes_compared"] += nodes;
         note["nodes_left"] += left;
         note["visited"] += visit.size();
