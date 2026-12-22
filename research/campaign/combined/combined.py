@@ -54,6 +54,21 @@ ROWS = {
     # B: blocks and a window.
     "B-relax": (("ci-relax",), {}),
 }
+# ngspice 45.2 with KLU on one core of the machine the prices are for: transient, loading, factor, solve, in seconds
+# (campaign matrix, logs/real_1_stock.jsonl, means of two runs). Threads speed up its loading alone.
+MACHINE = "AMD EPYC 9655P"
+NGSPICE = {"logic_10k": (7.207, 2.719, 3.962, 0.0783), "digital_pll": (3.259, 1.417, 1.611, 0.0662), "caravel_clocking": (2.897, 1.411, 1.243, 0.0680)}
+LOAD_US = 0.892     # ngspice's loading a transistor and iteration there, from logic_10k: a floor for the cases not run on it
+
+
+def stock_ms(case, base, cores):
+    """ngspice's transient on so many cores, and whether it is only a floor (its loading priced, its matrix left out)."""
+    if NGSPICE.get(case):
+        whole, load, _, _ = NGSPICE[case]
+        return (whole - load + load / cores) * 1e3, False
+    return base["counts"]["evaluations"] * LOAD_US / 1e3 / cores, True
+
+
 CASES = ("logic_10k", "sram_10k", "ring_10k", "tran_chain_10k", "tran_post_2k", "logic_1k", "opamp_loop", "opamp_open", "chain_analog", "sleeper", "latch", "crossing", "snap", "crowd")
 SHOWN = {"steps": "steps", "rejected": "rej", "rounds": "rounds", "evaluations": "evals", "value_evaluations": "values", "factors": "factors", "solves": "sweeps"}
 
@@ -89,7 +104,9 @@ def main():
         with ThreadPoolExecutor(os.cpu_count()) as pool:
             done = dict(zip(rows, pool.map(lambda row: one(case, row, prices, settings), rows)))
         base = done["ngspice"]
-        print(f"\n{case}: {base['size']['devices']} transistors, {base['size']['unknowns']} unknowns\n  {'':14s}" + "".join(f"{s:>9s}" for s in SHOWN.values()) + " | of limit | ms on 1, 16, 32 cores, card | notes")
+        stock = {c: stock_ms(case, base, c) for c in (1, 16, 32)}
+        print(f"\n{case}: {base['size']['devices']} transistors, {base['size']['unknowns']} unknowns; ngspice with KLU " + ("at least " if stock[1][1] else "")
+              + ", ".join(f"{ms:.0f}" for ms, _ in stock.values()) + f" ms on 1, 16, 32 cores ({MACHINE}; its threads load, one factors and solves" + ("; loading alone, priced" if stock[1][1] else "") + f")\n  {'':14s}" + "".join(f"{s:>9s}" for s in SHOWN.values()) + " | of limit | ms on 1, 16, 32 cores, card | ngspice over it on 1, 16, 32 | notes")
         for row, r in done.items():
             if "refused" in r:
                 print(f"  {row:14s} refused: {r['refused']}")
@@ -100,7 +117,7 @@ def main():
             if row != "ngspice":
                 worst[row] = max(worst[row], (share, case))
             print(f"  {row:14s}" + "".join(f"{r['counts'][c]:9d}" for c in SHOWN) + f" | {share:6.3f}{' total' if r['accuracy']['grid'] == 'moved' else ''}{' OVER' if share > 1 and row != 'ngspice' else ''} | "
-                  + " ".join(f"{r['modelled'][k]:8.1f}" for k in ("1", "16", "32", "card")) + " | " + " ".join(f"{k} {v:.3g}" for k, v in r["notes"].items() if k in ("certified", "certified_update", "early", "evaluated_again", "sweeps_of_steps", "path_ms", "applications", "moved")), flush=True)
+                  + " ".join(f"{r['modelled'][k]:8.1f}" for k in ("1", "16", "32", "card")) + " | " + " ".join(f"{stock[c][0] / r['modelled'][str(c)]:6.1f}" for c in stock) + " | " + " ".join(f"{k} {v:.3g}" for k, v in r["notes"].items() if k in ("certified", "certified_update", "early", "evaluated_again", "sweeps_of_steps", "path_ms", "applications", "moved")), flush=True)
         if a.split:
             for cores in (1, 16, 32):
                 names = ("evaluation", "test", "stamps", "form", "factor", "sweeps", "krylov", "team", "step")
