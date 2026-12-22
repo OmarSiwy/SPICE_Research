@@ -27,6 +27,9 @@ with open("cards.txt", "w") as out:
         print("card", card, file=out)
         for name, value in [*compare.card(card)[1], *compare.GEOMETRY[card].items()]: print(name, repr(value), file=out)
 P
+(cd "$root/research/vs-ngspice" && python3 -c "
+import sys, compare
+for name in ('logic_1k', 'logic_10k', 'tran_chain_10k'): open(sys.argv[1] + '/' + name, 'w').write(compare.CASES[name]().core_text())" "$OLDPWD")
 python3 -m ziglang build-lib -static -OReleaseFast -fstrip -j1 -lc -fPIC \
   --dep contract --dep vera_abi --dep generated --dep kernel_folded --dep kernel_flags --dep kernel_lane --dep kernel_two -Mroot=kernels.zig \
   -Mcontract=contract/contract.zig -Mvera_abi=abi.zig --dep contract -Mgenerated=bsim4va.zig \
@@ -35,3 +38,4 @@ python3 -m ziglang build-lib -static -OReleaseFast -fstrip -j1 -lc -fPIC \
 flags="-std=c++20 -O3 -march=native -mprefer-vector-width=512 -Wall -Wno-psabi"
 g++ $flags "$here/evaluate_loop.cpp" libkernels.a -o evaluate_loop
 [ ! -f "$here/block_loop.cpp" ] || g++ $flags "$here/block_loop.cpp" -o block_loop
+g++ $flags "$here/visit_loop.cpp" "$root"/research/testbed/engine/{circuit,device}.cpp libkernels.a -o visit_loop
