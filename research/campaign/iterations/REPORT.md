@@ -7,7 +7,7 @@
 | Idea | Bound or question | Measured | Kill line | Verdict |
 |---|---|---|---|---|
 | r5w-order, cA11-WR, cF07 | sweeps in signal-flow order | **10.7 to 12.0x ngspice KLU on logic_10k, one core; 0.77x and 0.27x on extracted layouts**; 0.03 of the limit | sweeps to 1 mV: passed. Both programs: 15x, **missed** | taken; the programs are dead by their line |
-| cA11-MLN | block solves before each global system | alone 1.20x; repaired and with ce-early, ce-publish 1.76x fewer systems, 1.42x on logic_10k; 1.71x on sram_10k, 2.01x on mesh_600; no worse on 26 cases | 1.2x: missed alone | taken, not yet run on a layout |
+| cA11-MLN | block solves before each global system | alone 1.20x; repaired and with ce-early, ce-publish 1.76x fewer systems, 1.42x on logic_10k; 1.71x on sram_10k, 2.01x on mesh_600, 1.50x on digital_pll; no worse on 27 cases | 1.2x: missed alone | taken, not timed |
 | cA11-MOTIS | one sweep a step | worse on 20 of 20 | class | dead |
 | r5w-pred | perfect guess 1.17 to 1.46x | last period 1.09x | 1.15x | dead |
 | ES-C3 | - | 2.00x fewer solves, device-free, equal bits | equal bits | taken |
@@ -40,7 +40,7 @@
 | RQ-39 | - | names the wrong solver on 3 of 6; the drive's corners name the right one on all 6 | 1 wrong | dead as stated |
 | Y3c | - | 0.94 to 1.10x | 1.15x | dead |
 | SH-limit | - | 264 to 165 iterations with the clamp, 699 to 913 without | 20% | taken with the clamp |
-| D-P4b | - | not run: queued as run/it-11 | 1.3x | open |
+| D-P4b | - | 1.31x fewer GMRES iterations a Newton step | 1.3x: passed by 0.01 | taken, marginal |
 
 ## Survivors together
 
@@ -62,7 +62,7 @@ Repeats lie up to 60% apart. Blocks in flight (4, 8, 16, 64) differ by less than
 
 **logic_10k is not typical.** Packed against ngspice, median of three, others using 14% of a core: tran_chain_1k 9.4x, ring_1k 2.5x, ring_10k 2.4x, sram_1k 1.8x, mesh_600 1.8x, sampler_1k 1.7x, logic_1k 1.3x, logic_1k_rc 1.2x, **caravel_clocking 0.77x, digital_pll 0.27x**. ngspice spends 4.3 us a transistor and iteration on logic_10k, on KLU's factor, and 0.7 to 1.8 us elsewhere. The relaxation wins what the global factor costs.
 
-**digital_pll** needs 86 sweeps a step: one slow direction, 0.94 left each sweep. A jump along it (`mode=1`) takes 1.8x fewer at a window of eight, 2.4x at one step, over the first 40 steps; its class is not known (run/it-11).
+**digital_pll** needs 86 sweeps a step: one slow direction, 0.94 left each sweep. A jump along it (`mode=1`) takes 1.8x fewer at a window of eight, 2.4x at one step, over the first 40 steps. On caravel_clocking 21 sweeps become 14.4, 0.004 of the limit. Its class elsewhere: run/it-11.
 
 **Choice from the graph alone** (`choose.py`): relax where no channel hangs on a cut wire mesh and no block has over 64 unknowns. Right on all 8 cases of 1,000 transistors or more, wrong on 4 of 24 in all, so dead by its line. Better, untested: the flops of the global factor, known before the run.
 

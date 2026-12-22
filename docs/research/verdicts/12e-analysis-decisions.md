@@ -82,7 +82,9 @@
 - **What would improve or reopen it.** PLAN step 5; `linear/gmres.zig` exists. All columns of M use the same step factor, so the shared-factor solve (D-K16s, 7 to 15x) also speeds up the dense form; nobody has connected the two.
 - **Evidence.** Dense update up to 2,000 unknowns, one sensitivity column an unknown. Best number: no number in core. [DECISIONS P3](../../DECISIONS.md#steady-periodic-steady-state-pac-and-pnoise-digital-primitives-plan-phase-5). Code: `src/solver/steady/shooting.zig`.
 
-### D-P4b Precondition the oscillator border in harmonic balance: OPEN
+### D-P4b Precondition the oscillator border in harmonic balance: TAKEN
+
+**2026-12-22, campaign.** The core preconditions harmonic balance with the period's mean and leaves the frequency's column and the phase row to GMRES. Taking them in costs one more preconditioner solve a Newton step, kept, and one update an iteration. On an LC oscillator 26 GMRES iterations become 17 (1.53x) at 8, 16 and 32 harmonics; on a ring of three 44, 43 and 42 become 29, 26 and 26; on a ring of nine, a Newton step, 34 becomes 28, 42 becomes 34 and 42 becomes 35 (1.2x). Summed 179.8 against 136.8. It saves some iterations out of every solve and does not touch what makes the ring of nine hard, which is the hard switching the mean does not see. The same periods come out. On a card an iteration is a dependent round, so the gain is the same. Smooth transistors in a toy harness. [report](../../../research/campaign/iterations/REPORT.md).
 
 - **What it is.** Include the frequency column and phase row.
 - **Reasoning.** For an oscillator the frequency is one more unknown. Its row and column are left out of the preconditioner. No reason recorded.
