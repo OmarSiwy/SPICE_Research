@@ -255,6 +255,8 @@ Reasoning behind [the topic file](../07-large-and-post-layout.md). Conventions a
 
 ### lin-lim Latency insertion for grids: DISCARDED
 
+**2026-12-22, campaign, both paths.** On the CPU: closed, counted: the fastest time constant of a supply mesh is 1.4 fs on its own matrices, 370,000 explicit steps for 1 ns where ngspice takes 119. On a card: closed, counted: 370,000 steps in a row are over a second at one launch each, against 14 rounds for the whole window's solve of the same mesh.
+
 - **What it is.** Add small inductors and capacitors so a grid can be stepped explicitly.
 - **Reasoning.** The step is bound by the smallest root of LC, and the added parts change the circuit. No measurement.
 - **What would improve or reopen it.** None planned; a grid factored once per step size costs little.
