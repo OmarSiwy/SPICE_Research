@@ -1905,5 +1905,5 @@ medians of 5 turns (2 at 10,000 transistors), least to most of the three jobs:
 | `ring_10k` | 1.20 to 1.23 | 6.8 to 7.9 |
 
 At 10,000 transistors the gain is smallest, because the loop's own threads
-work there: it evaluates in chunks, and under 1,000 transistors four threads
+work there: it evaluates in chunks, and up to 1,000 transistors four threads
 gain it nothing. This says nothing yet about 16 cores.
