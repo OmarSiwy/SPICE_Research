@@ -284,10 +284,17 @@ struct Packed {
         const double r = std::min(std::max(s.before_moved > 0 ? s.moved / s.before_moved : 1, .5), 1.);
         return s.moved == 0 ? 0 : r >= 1 ? 1e300 : s.moved * r / (1 - r);
     }
+    // The engine moves ngspice's corner table on only at accepted points, and knows them by an empty run.window. The lanes
+    // here are not kept there, so one stands in for them: without it a look ahead hides the corner a step really starts from.
+    Step ask(Clock& clock) {
+        if (lanes == 0) run.window.clear();
+        else if (run.window.empty()) run.window.emplace_back();
+        return run.hooks.propose(run, clock);
+    }
     void set_time(int k, const Clock& at) {
         Step_& s = steps[slot(k)];
         s.before = at;
-        s.step = run.hooks.propose(run, s.before);
+        s.step = ask(s.before);
         s.h = s.step.h;
         s.time = s.before.time + s.h;
         const bool second = s.step.order == 2;
@@ -357,7 +364,7 @@ struct Packed {
     bool stands(int k, Clock clock) {
         if (over(clock.time)) return false;
         const Step_& next = steps[slot(k)];
-        const Step step = run.hooks.propose(run, clock);
+        const Step step = ask(clock);
         return std::fabs(step.h - next.h) <= 1e-6 * step.h && step.order == next.step.order && std::fabs(clock.time - next.before.time) <= 1e-6 * step.h;
     }
     void retire(int count) {
@@ -393,7 +400,7 @@ struct Packed {
             done++;
             if (done < lanes) {
                 if (!stands(done, clock)) { retire(done); move(0, run.clock); return; }
-                run.hooks.propose(run, clock);
+                ask(clock);
                 steps[slot(done)].before = clock;
             }
         }
@@ -853,6 +860,7 @@ struct Packed {
         if (steps[slot(0)].sweeps > 600) refuse("a step does not settle in 600 sweeps, at " + std::to_string(steps[slot(0)].time * 1e12) + " ps");
         advance();
         fill();
+        if (lanes == 0) run.window.clear();
         if (lanes == 0) stop.store(true, std::memory_order_relaxed);
         if (profile) t_step += now_us() - began;
     }
