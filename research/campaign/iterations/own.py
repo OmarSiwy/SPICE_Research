@@ -110,6 +110,35 @@ def clocked():
 OWN = {"line_200": lambda: line(200), "line_2k": lambda: line(2000), "net_400": lambda: net(20), "net_2k": lambda: net(45),
        "opamp_loop": lambda: opamp(True), "opamp_open": lambda: opamp(False), "chain_analog": analog_chain, "logic_clocked": clocked}
 
+def keep_baselines():
+    """A baseline (no idea) is kept on disk under a hash of the engine, the prices and the case, so that it runs once."""
+    import glob
+    import hashlib
+    import testbed
+    folder = os.path.join(cases.DATA, "baselines")
+    os.makedirs(folder, exist_ok=True)
+    engine = hashlib.sha256()
+    for path in sorted(glob.glob(os.path.join(testbed.HERE, "engine", "*")) + [os.path.join(testbed.HERE, f) for f in ("prices.json", "price.py")]):
+        engine.update(open(path, "rb").read())
+    fresh = testbed.run
+
+    def run(bench, case, ideas=(), prices=None, keep_rounds=False, **options):
+        if ideas or keep_rounds or prices is None or bench == "matrix" or {"waveform", "matrices"} & set(options):
+            return fresh(bench, case, ideas, prices, keep_rounds, **options)
+        circuit = cases.digest(os.path.join(cases.DATA, "cases", case + ".txt"))
+        known = {k: str(v) for k, v in options.items() if k in ("scale", "rel", "volt", "current", "charge", "truncation", "longest_step_scale")}
+        name = hashlib.sha256(repr((engine.hexdigest(), bench, case, circuit, sorted(known.items()))).encode()).hexdigest()[:24]
+        path = os.path.join(folder, name + ".json")
+        if os.path.exists(path):
+            return json.load(open(path))
+        result = fresh(bench, case, ideas, prices, keep_rounds, **options)
+        with open(path + str(os.getpid()), "w") as file:
+            json.dump(result, file)
+        os.replace(path + str(os.getpid()), path)
+        return result
+    testbed.run = run
+
+
 shared = cases.describe
 cases.describe = lambda name: OWN[name]() if name in OWN else shared(name)
 
@@ -138,4 +167,5 @@ if __name__ == "__main__":
         path = os.path.join(cases.DATA, "cases.json")
         json.dump(merged, open(path, "w"))
         cases.RECORD = path
+    keep_baselines()
     sys.exit(run.main())

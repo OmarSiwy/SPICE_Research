@@ -23,6 +23,7 @@ a = parser.parse_args()
 cases.GROUPS.update(own.GROUPS)
 cases.TRANSIENT = cases.TRANSIENT + tuple(own.GROUPS)
 testbed.build()
+own.keep_baselines()
 prices, header = price.Prices(), testbed.headers()[a.id.split("+")[0]]
 names = [o.split("=")[0] for o in a.options]
 terms = a.terms.split(",")
