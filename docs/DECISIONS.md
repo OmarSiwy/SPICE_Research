@@ -2990,3 +2990,68 @@ a prediction. The start is refused before any wave is solved where one
 component past `block_max` holds over half the unknowns, P4's registered line.
 
 **ST3. `Features.mesh_share` is gone.** It kept P4 off meshes; ST1 removes the reason.
+
+**ST4. Where no ideal source holds a rail, the start is a guess with a bounded cost.**
+A rail on a source follower, a regulating loop, an inductor or a current
+sink is a net no source reaches, or one a load alone ties to the other
+rail. The first leaves the stages in one component, which refuses the start
+(ST2); the second is held at the wrong rail, and Newton gives it up after
+`itl4` iterations. Either way the lane then climbs from zero as if there
+had been no start. `tests/wave_order.zig` checks all four, at two inputs,
+against the rail solved by hand and the ladder's own point. On a 6 by 6 BSIM4 grid with 10 kohm
+loads the Newton iterations from zero and with the start, at 0 V and
+0.55 V in, are 14, 8 and 15, 25 on the follower; 18, 28 and 17, 27 on the
+regulating loop; 16, 16 and 12, 12 on the inductor; 12, 22 and 12, 22 on
+the sink. So on a loaded regulated rail, an ordinary block behind an LDO,
+the start is a loss of 10 iterations. Kept: no wrong point, and the cost has
+a bound. To be revisited with a real regulator deck; an early sign, such as
+a third update that does not contract, was not looked for.
+
+**ST5. P4's pass keeps a memo of solved components, as a start only.**
+Two components are of one class when their equations are the same: the
+devices on their rows (batch, instance class, where each terminal lands),
+their linear entries and constants, hashed with unknowns named in the
+order the rows first read them (`operating_point/wave_graph.zig`). A
+component whose boundary lies within Newton's floors of an earlier one of
+its class copies its solution; any other starts from the nearest. Nothing
+is stored: an earlier component's boundary and solution are final in the
+iterate, so the memo is a list of component numbers, 32 a class at most. A
+lane with an instance field of its own drops the memo. Newton judges the
+point as before, so a hash collision costs iterations and no accuracy.
+Alternative: round 5's bit-equal copy with staged outputs (R3), which finds
+18 of the mesh's 1,152 devices alike only at a tolerance.
+
+**ST6. The pass is two parts: a graph built once, and a start run many times.**
+The graph (two probes, the waves, the classes) depends on the topology, so
+the segments of a sweep share one. The pass sums every device on a row but
+evaluates only those that carry a current there, which was right while the
+probes ran on the same stage; on a shared graph the others read memory
+nobody wrote. Such a start zeroes the staged cells first.
+`tests/wave_order.zig` runs a sweep on an allocator that hands out NaN: Debug's
+own fill reads as 1e-103 and hid it.
+
+**ST7. A session of operating points and sweeps alone is solved without the capacitors.**
+`op` and `dc` declare `static`; where every query's analysis does, the
+topology is built by `technique.staticUnknowns`, with no `C`, no `q` and no
+slot a charge alone would add. No second pattern is built beside the first,
+so a session that also runs a transient or an AC sweep pays nothing and
+gains nothing. A pattern the capacitors alone keep whole is built with them,
+as before. Alternative: both patterns in every session, admitted by counts,
+which costs a second symbolic step (10 to 12 ms on the mesh).
+
+**ST8. A warm sweep's points start at the point before, with no slope, and fall to P4's start after `itl4`.**
+The slope between two points saved 0.02 iterations a point in round 5's
+prototype and moved answers by 0.95 of the bound; here it saves none
+(BENCH section 25). A failed warm point used to run its 50 iterations and
+then the ladder's. Round 5 left open why the core met a failing point the
+prototype never did: it met it too. At 0.571 V of `dc_sweep_64` a change
+walks down the 50-stage chain about a stage an iteration, and the prototype
+took 60 iterations there under its own cap of 100; the core stops at `itl2`,
+50. P4's start takes 2.
+
+**ST9. Segments are short only where P4 starts them.**
+A segment's first point costs P4 about a warm point, so a sweep is cut into
+at most 64 segments of 4 points or more; from zero it costs tens of
+iterations, so those segments keep 32. The cut depends on the sweep and the
+plan alone. Replay along a segment (plan item 1C) goes where `solveNext`
+starts from the last point.
