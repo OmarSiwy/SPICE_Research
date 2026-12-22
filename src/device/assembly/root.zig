@@ -117,10 +117,10 @@ pub fn evaluate(
     const lane_count = stage.lane_count;
     assert(x.len == @as(usize, layout.entry_count) * lane_count);
     if (std.debug.runtime_safety) for (x[x.len - lane_count ..]) |ground| assert(ground == 0);
-    for (circuit.batches, layout.offsets) |batch, offsets| {
+    for (circuit.batches, layout.offsets, 0..) |batch, offsets, index| {
         const scope = probe.begin(site.io);
         run.gather(device.layoutOf(device.kindOf(batch)).unknown_count, stage.unknowns, offsets, layout, lane_count, x, pool);
-        run.evaluate(mode, batch, offsets, stage, pool, width);
+        run.evaluate(mode, batch, offsets, stage, pool, layout.widthOf(index, width));
         const items = @as(u64, batch.instance_count) * lane_count;
         probe.end(scope, site.io, site.ledger, site.worker, site.query, .evaluate, items);
     }
@@ -199,14 +199,15 @@ pub fn linearize(
         const record = device.layoutOf(device.kindOf(batch));
         run.gather(record.unknown_count, stage.unknowns, offsets, layout, lane_count, x, pool);
         const cold = starting and record.limits;
+        const own = layout.widthOf(index, width);
         const all: run.Range = .{ .first = 0, .end = @as(usize, batch.instance_count) * lane_count };
-        const items: u64 = if (stage.bypass != null and !cold) bypass.linearize(&stage.bypass.?, index, batch, offsets, layout.entries, stage, pool, width) else every: {
+        const items: u64 = if (stage.bypass != null and !cold) bypass.linearize(&stage.bypass.?, index, batch, offsets, layout.entries, stage, pool, own) else every: {
             // Beside lanes under way, their points first: then every lane at its own.
-            if (!cold or !alone) run.linearize(batch, offsets, stage, all, pool, width);
+            if (!cold or !alone) run.linearize(batch, offsets, stage, all, pool, own);
             if (cold) {
                 run.seed(batch, offsets, stage);
                 stage.unlimited = true;
-                run.linearize(batch, offsets, stage, all, pool, width);
+                run.linearize(batch, offsets, stage, all, pool, own);
                 stage.unlimited = false;
             }
             // A cold start's point is none bypass remembers.
@@ -235,7 +236,7 @@ pub fn linearizeInstances(circuit: *const Circuit, layout: Layout, stage: *Stage
     assert(end <= offsets.instance_count);
     const scope = probe.begin(site.io);
     gatherInstances(circuit, layout, stage.unknowns, lanes, x, index, first, end, pool);
-    run.linearize(batch, offsets, stage, .{ .first = @as(usize, first) * lanes, .end = @as(usize, end) * lanes }, pool, width);
+    run.linearize(batch, offsets, stage, .{ .first = @as(usize, first) * lanes, .end = @as(usize, end) * lanes }, pool, layout.widthOf(index, width));
     if (stage.bypass) |*remembered| remembered.remembered[index] = false;
     probe.end(scope, site.io, site.ledger, site.worker, site.query, .evaluate, @as(u64, end - first) * lanes);
 }
@@ -295,12 +296,12 @@ pub fn accept(
     const lane_count = stage.lane_count;
     assert(x.len == @as(usize, layout.entry_count) * lane_count);
     if (std.debug.runtime_safety) for (x[x.len - lane_count ..]) |ground| assert(ground == 0);
-    for (circuit.batches, layout.offsets) |batch, offsets| {
+    for (circuit.batches, layout.offsets, 0..) |batch, offsets, index| {
         const kind = device.kindOf(batch);
         if (device.layoutOf(kind).state_count == 0) continue;
         const scope = probe.begin(site.io);
         run.gather(device.layoutOf(kind).unknown_count, stage.unknowns, offsets, layout, lane_count, x, pool);
-        run.accept(batch, offsets, stage, pool, width);
+        run.accept(batch, offsets, stage, pool, layout.widthOf(index, width));
         const items = @as(u64, batch.instance_count) * lane_count;
         probe.end(scope, site.io, site.ledger, site.worker, site.query, .evaluate, items);
     }

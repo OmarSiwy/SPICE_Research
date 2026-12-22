@@ -30,3 +30,11 @@ cA01-arc was not killed by its line above (343 iterations at the worst point), s
 sweep's plain Newton fails, pseudo-arc-length from the last two points until the source comes past the point asked for. Before its
 first run: killed if past the folds it takes no fewer iterations than the device gmin rung started from zero (240 at 60 points), or
 ends on another branch than that rung.
+
+D-ST4, before its first run (`torn=<volts>`: the start puts a rail that no ideal source reaches at a guess, and the gates behind it
+at that guess or zero; `giveup=10`: from zero after ten iterations, as the core; `giveup=3`: after a third move that is over half of
+the second; `giveup=0`: never). Circuits: `regulated-2`, 10, 20 and `follower-2`, 10, 36 (a source follower feeds the rail), guesses
+0, 0.6, 1.2 and 1.8 V, with the clamp and without. Killed if `giveup=3` takes more iterations in total than the start from zero.
+
+D-ST4's repair, before its run: the rail starts at what its own regulator or follower gives with no load (`follower-0`,
+`regulated-0`, solved first; its iterations are added). Killed if the sum is not under the start from zero on the followers.
