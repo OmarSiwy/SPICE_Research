@@ -130,12 +130,15 @@ Sweep sweep(Run& run) {
     std::vector<Carry> carry(run.window.size());
     std::vector<Vec> known;
     if (run.hooks.couple.call) run.hooks.couple(run, known);
+    // 1: an accepted lane hands its last update on although its point is published without it, as a solve of all lanes at once does.
+    const bool carry_accepted = run.option("carry_accepted", run.hooks.couple.call ? 1 : 0);
     bool in_front = true;                       // every lane so far was accepted: this one is solved against published points
     for (size_t k = 0; k < run.window.size(); k++) {
         Lane& lane = run.window[k];
         linear_step(run, k, carry, known.empty() ? nullptr : &known[k]);
         const Answer answer = run.hooks.accept(run, lane);
         if (in_front && answer == Answer::accept) {
+            if (carry_accepted) pass_on(run, k, carry);
             const bool last_stage = lane.stage_index + 1 == lane.step.stages;
             site_currents(run, k);
             if (!last_stage) { result.retired = k + 1; continue; }

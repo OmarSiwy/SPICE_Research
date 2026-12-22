@@ -123,7 +123,8 @@ void hold(Coupled& s, const std::string& by, double mean) {
     const Circuit& c = run.circuit;
     s.G0.resize(s.width); s.C0.resize(s.width); s.factor.resize(s.width);
     Vec G(s.rows.column.size()), C(s.rows.column.size());
-    if (by == "lane") { s.in_time = false; s.G0 = s.G; s.C0 = s.C; }
+    if (by == "exact") { s.G0 = s.G; s.C0 = s.C; }     // the check of this file: one application, whatever the window
+    else if (by == "lane") { s.in_time = false; s.G0 = s.G; s.C0 = s.C; }
     else {
         for (int k = 0; k < s.width; k++) for (size_t p = 0; p < G.size(); p++) { G[p] += s.G[k][p] / s.width; C[p] += s.C[k][p] / s.width; }
         if (by == "free") {
