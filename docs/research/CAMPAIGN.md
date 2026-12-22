@@ -28,6 +28,30 @@ Every idea has its kill line committed before its run, in a commit of its own, a
 
 **One testbed, not 337 programs.** `research/testbed/`: one transient, one operating-point and one matrix bench on real BSIM4 and real matrices, with every idea a switch, W = 1 and all switches off equal to ngspice's counts. It starts from `research/window/win.cpp`, which already reproduces them. Runs are scripted, so a verdict can be repeated years later.
 
+**Accuracy (the owner, 2026-12-22, 11:27: be careful with ideas that lose it).** Every idea is put in one class, and the class is in its verdict:
+
+| Class | Meaning | May become |
+|---|---|---|
+| exact | the same equations solved to rounding, or a system skipped that the new point provably solves | the default |
+| no worse | its **added error** stays under the limit below on every case, worst node and time and rms | the default, after the owner agrees |
+| worse | over the limit on any one case | never a default; an option the user switches on, or discarded |
+
+**Added error, and why not the total.** A run's error has two parts: the time grid's, large, and that of stopping Newton early, small. The total was the first rule here ("above ngspice's by however little"). It was wrong: ngspice's own steps solved **better** came out up to 3.9% worse, because the two parts happen to cancel (`evaluations` batch, 22 Dec). Chance is not a loss, and a lucky case is not a proof. So:
+
+- *An idea that keeps ngspice's grid* is compared with the converged solution **on that same grid** (Newton to rounding, every device evaluated). That distance is its added error. The limit, on every case: the larger of ngspice's own distance there, and 1% of ngspice's total error against the fine run. Within it, the total cannot rise by more than that share, whatever cancels.
+- *An idea that moves the grid* (step rules, integrators, a window that takes other steps) is judged by the total against the fine run, read at every time of the fine run. The fine run is refined until halving its step moves it by under 0.5% of ngspice's error; that figure is the resolution, stated beside the result, and the only allowance.
+- Passing ngspice's own convergence test is not a proof: a replay that did so was 1.58x worse on an open amplifier, since ngspice's last updates are usually far smaller than its test asks.
+
+An average hides the case that matters, so averages do not decide a class. An idea over the limit may be tightened until it is under it; its saving is then the one measured there. The built-to-break set, compulsory for every idea: open-loop amplifier, latch near its trip point, stiff supply mesh, a node with 400 quiet devices, a sleeping device that meets a 1 ps edge, floating nodes, the smallest step (`gain` and `attack` in the testbed).
+
+**On a card the cost is another formula.** On a processor, time is work over cores plus the chain. On a card, work is nearly free and whatever waits for something else is not:
+
+`time = set-up + rounds x (launches x latency + levels x latency + work / throughput) + transfers`
+
+So an idea is judged there by how many dependent rounds and levels it leaves, and may spend many times more work to remove one. An idea closed for costing more work on a processor is open again on a card.
+
+**Both paths, or it stays open (the owner, 2026-12-22, 11:29).** No idea is closed on the CPU's verdict alone, nor on the card's. `paths.tsv` holds one line for each closed idea, `cpu` and `card`, each saying how it was judged there (measured, counted, priced from measured rows) with the number and the link, or why the idea cannot exist there. A price from our own card rows is enough to close; a sentence is not. An idea that loses on one path and wins on the other is taken for that path. Ideas closed before this rule on one side only are open on the other: `python3 find.py --half` lists them, and `check.py -b` must be empty before the campaign is called done.
+
 **Batches by cost factor**, so ideas that compete are judged together: steps, iterations, evaluations, time per evaluation, assembly, factor, solve, set-up and memory, cards. After each batch, the survivors are tested **together**: add one, leave one out. Speed-ups are never multiplied on paper.
 
 ## Order
