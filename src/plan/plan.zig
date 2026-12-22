@@ -59,8 +59,10 @@ pub const Estimator = enum(u8) { none, independent, multilevel };
 /// sweep's do). `none` where a batch sweeps nothing in order.
 pub const Sweep = enum(u8) { none, cold, warm };
 
-/// The fill-reducing ordering of the factor.
-pub const Ordering = enum(u8) { minimum_degree, nested_dissection };
+/// The ordering of the factor. The first two reduce its fill; independent
+/// sets make a thin one shallow, so that its alike rows run in lanes
+/// (`sparse_lu.row_lanes`): another elimination order, rounding class.
+pub const Ordering = enum(u8) { minimum_degree, nested_dissection, independent_sets };
 /// How a factor is applied to right-hand sides. Replay is the reference;
 /// the other two reorder sums and are rounding class.
 pub const SolveForm = enum(u8) { replay, inverted_blocks, inverse_products };
@@ -175,6 +177,8 @@ pub const Reason = enum(u8) {
     condition_guard,
     /// Each point of a sweep starts from the one before it, as ngspice's sweep does.
     previous_point,
+    /// The factor is thin and enough of its rows are alike that lanes of them repay their order.
+    rows_alike,
     /// Taken from the measured row of the kernel that binds.
     measured_row,
     /// No row measures it; the build's default stands.
@@ -205,6 +209,7 @@ pub const Reason = enum(u8) {
             .right_hand_sides => "enough right-hand sides share the factor",
             .condition_guard => "the scaled condition number admits single precision",
             .previous_point => "each point starts from the one before, as ngspice's sweep",
+            .rows_alike => "the thin factor's rows repeat enough to run in lanes",
             .measured_row => "from the measured row of the binding kernel",
             .unmeasured_default => "no measured row; the build's default",
         };

@@ -189,6 +189,8 @@ const Spine = struct {
         /// may want it: a thick block, or a pinned ordering.
         dissected: ?sparse_lu.Symbolic,
         dense: ?dense_lu.Symbolic,
+        /// The thin factor's rows laid out in lanes, where that repays it.
+        lanes: ?admission.LanePlan = null,
         /// The solve forms' schedules of `sparse` and of `dissected`.
         schedules: [2]?solve_forms.Schedule = .{ null, null },
         /// N2's symbolic part, borrowing `sparse` for its fallback.
@@ -199,10 +201,8 @@ const Spine = struct {
 
     fn deinit(spine: *Spine, gpa: Allocator) void {
         if (spine.topology) |*topology| {
-            if (topology.torn) |*torn| torn.deinit(gpa);
+            inline for (.{ &topology.torn, &topology.lanes, &topology.dense, &topology.dissected }) |part| if (part.*) |*built| built.deinit(gpa);
             for (&topology.schedules) |*schedule| if (schedule.*) |*built| built.deinit(gpa);
-            if (topology.dense) |*dense| dense.deinit(gpa);
-            if (topology.dissected) |*dissected| dissected.deinit(gpa);
             topology.sparse.deinit(gpa);
             topology.system.deinit();
             topology.layout.deinit(gpa);
@@ -297,11 +297,10 @@ const Spine = struct {
     }
 
     fn buildOn(gpa: Allocator, session: Session, static: bool) sparse_lu.Error!Topology {
-        const circuit = session.circuit;
-        var layout: assembly.Layout = try .init(gpa, circuit);
+        var layout: assembly.Layout = try .init(gpa, session.circuit);
         errdefer layout.deinit(gpa);
         const technique = techniques.Module(.charge_flux_mna);
-        var system = if (static) try technique.staticUnknowns(gpa, circuit, layout) else try technique.unknowns(gpa, circuit, layout);
+        var system = if (static) try technique.staticUnknowns(gpa, session.circuit, layout) else try technique.unknowns(gpa, session.circuit, layout);
         errdefer system.deinit();
         const pattern = system.conductance.pattern;
         var sparse: sparse_lu.Symbolic = try .init(gpa, pattern, .minimum_degree);
@@ -310,9 +309,10 @@ const Spine = struct {
         const dissect = try admission.dissects(gpa, pattern, &sparse, session.overrides, session.contract, session.queries);
         var dissected: ?sparse_lu.Symbolic = if (dissect) try .init(gpa, pattern, .nested_dissection) else null;
         errdefer if (dissected) |*made| made.deinit(gpa);
-        const dense_pinned = session.overrides.linear == .dense_lu and pattern.unknownCount() <= dense_lu.unknowns_max;
-        const dense: ?dense_lu.Symbolic = if (dense_pinned) try .init(gpa, pattern) else null;
-        return .{ .layout = layout, .system = system, .sparse = sparse, .dissected = dissected, .dense = dense };
+        var lanes = try admission.lanesOf(gpa, pattern, sparse.counts, session.overrides, session.contract, session.queries);
+        errdefer if (lanes) |*made| made.deinit(gpa);
+        const dense: ?dense_lu.Symbolic = if (session.overrides.linear == .dense_lu and pattern.unknownCount() <= dense_lu.unknowns_max) try .init(gpa, pattern) else null;
+        return .{ .layout = layout, .system = system, .sparse = sparse, .dissected = dissected, .dense = dense, .lanes = lanes };
     }
 
     /// One lane batch: the lanes a failed prerequisite did not cancel run
@@ -350,13 +350,13 @@ const Spine = struct {
                 const planned = probe.begin(spine.io);
                 const models = spine.gpa.alloc(plan.ModelCount, spine.session.circuit.batches.len) catch return .out_of_memory;
                 defer spine.gpa.free(models);
-                const dissected_counts: ?sparse_lu.Counts = if (topology.dissected) |*dissected| dissected.counts else null;
-                const problem = features.of(spine.session.circuit, topology.system.conductance.pattern.slotCount(), topology.sparse.counts, dissected_counts, topology.trial, .{
+                const problem = features.of(spine.session.circuit, topology.system.conductance.pattern.slotCount(), topology.sparse.counts, if (topology.dissected) |*dissected| dissected.counts else null, topology.trial, .{
                     .family = @field(plan.Family, @tagName(A.family)),
                     .newton_iterations = A.iterations_estimate,
                     .lanes = view.population,
                     .samples = if (A.family == .operating_point) view.population else 1,
                     .sweep = @hasDecl(A, "sweeps"),
+                    .rows_in_lanes = topology.lanes != null,
                     .chooses_start = chooses_start,
                 }, models);
                 // An integrator pin reaches the batches that step in time, a steady-state pin the
@@ -381,18 +381,19 @@ const Spine = struct {
                 if (placed.what.linear == .torn_krylov and unmet(A, torn_krylov.provides)) return .{ .not_built = .linear };
                 // N2 is torn where the session pins it or its trial ran; a plan that chose it otherwise is refused.
                 if (placed.what.linear == .torn_krylov and topology.torn == null) return .{ .not_built = .linear };
-                const ordered = @intFromEnum(placed.where.ordering);
+                const ordered: usize = if (placed.where.ordering == .nested_dissection) 1 else 0;
                 const form_schedule = &topology.schedules[ordered];
                 // A rounding-class form runs where its schedule was built: under a pin.
                 if (placed.where.solve_form != .replay and form_schedule.* == null) return .{ .not_built = .solve_form };
                 const linear: direct.Symbolic = switch (placed.what.linear) {
                     .sparse_lu => .{ .sparse_lu = .{
                         .symbolic = switch (placed.where.ordering) {
-                            .minimum_degree => &topology.sparse,
+                            .minimum_degree, .independent_sets => &topology.sparse,
                             .nested_dissection => &topology.dissected.?,
                         },
                         .form = @enumFromInt(@intFromEnum(placed.where.solve_form)),
                         .schedule = if (form_schedule.*) |*built| built else null,
+                        .lanes = if (placed.where.ordering == .independent_sets) &topology.lanes.? else null,
                     } },
                     .dense_lu => .{ .dense_lu = &topology.dense.? },
                     .torn_krylov => .{ .torn_krylov = .{ .symbolic = &topology.torn.?, .precision = placed.where.preconditioner } },
@@ -703,4 +704,10 @@ fn publish(gpa: Allocator, io: std.Io, session: Session, results: []const core.R
         try writer.publish(io, .{ .title = session.title, .result = result });
     }
     try writer.finish(io);
+}
+
+// ---- tests ----
+
+test {
+    _ = admission;
 }

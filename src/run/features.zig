@@ -37,6 +37,8 @@ pub const Analysis = struct {
     samples: u32 = 1,
     /// Whether each lane walks the points of a sweep in order (`plan.Features.sweep`).
     sweep: bool = false,
+    /// Whether the topology holds the lane factor's plan (`plan.Features.rows_in_lanes`).
+    rows_in_lanes: bool = false,
     /// Whether its lanes take a start the planner chooses (`plan.Features.chooses_start`).
     chooses_start: bool = true,
 };
@@ -94,6 +96,7 @@ pub fn of(circuit: *const Circuit, jacobian_nonzeros: u64, counts: sparse_lu.Cou
             .widest_front = other.widest_front,
             .wide_front_share = wideShare(other),
         } else null,
+        .rows_in_lanes = analysis.rows_in_lanes,
         .models = kernels,
         .krylov_iterations = if (trial) |measured| measured.iterations else null,
         .scaled_condition = if (trial) |measured| measured.condition else null,

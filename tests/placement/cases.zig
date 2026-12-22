@@ -203,6 +203,40 @@ test "the ordering follows its counts on the objective that binds, and its count
     try testing.expectEqual(plan.Reason.incumbent_counts_lower, deep_on_card.reasonOf(.ordering));
 }
 
+test "rows laid out in lanes order a thin circuit's factor by its analysis, never by the lane count" {
+    // Oracle: docs/DECISIONS.md SO5 by hand. The symbolic step has admitted the lanes on
+    // counts; the planner takes them for transients and warm sweeps whatever the lane count
+    // (SO7), never for an operating point, a frequency analysis or an exact contract, and a pin
+    // for any Newton analysis.
+    var features = lanesOf(.transient, 1);
+    try testing.expectEqual(plan.Ordering.minimum_degree, (try plan.place(&machines.laptop, &features, .{}, .{})).where.ordering);
+    features.rows_in_lanes = true;
+    const placed = try plan.place(&machines.laptop, &features, .{}, .{});
+    try testing.expectEqual(plan.Ordering.independent_sets, placed.where.ordering);
+    try testing.expectEqual(plan.Reason.rows_alike, placed.reasonOf(.ordering));
+    try testing.expectEqual(plan.Class.rounding, placed.classOf(.ordering));
+
+    const exact = try plan.place(&machines.laptop, &features, .reference, .{});
+    try testing.expectEqual(plan.Ordering.minimum_degree, exact.where.ordering);
+    try testing.expectEqual(plan.Reason.contract_forbids, exact.reasonOf(.ordering));
+    const pin: plan.Overrides = .{ .ordering = .independent_sets };
+    try expectRefused(.ordering, error.PinForbidden, &machines.laptop, &features, .reference, pin);
+
+    var batch = features;
+    batch.lanes = 64;
+    try testing.expectEqual(plan.Ordering.independent_sets, (try plan.place(&machines.laptop, &batch, .{}, .{})).where.ordering);
+    for ([_]Features{ lanesOf(.operating_point, 1), lanesOf(.operating_point, 64), lanesOf(.frequency, 1) }) |case| {
+        var other = case;
+        other.rows_in_lanes = true;
+        try testing.expectEqual(plan.Ordering.minimum_degree, (try plan.place(&machines.laptop, &other, .{}, .{})).where.ordering);
+    }
+    var point = lanesOf(.operating_point, 64);
+    point.rows_in_lanes = true;
+    try testing.expectEqual(plan.Ordering.independent_sets, (try plan.place(&machines.laptop, &point, .{}, pin)).where.ordering);
+    point.rows_in_lanes = false;
+    try expectRefused(.ordering, error.PinNotApplicable, &machines.laptop, &point, .{}, pin);
+}
+
 test "a thick deck on the laptop: the factor is priced from the host's pair row and the threads from BSIM4's gain" {
     // Oracle: hand arithmetic on the brief's laptop numbers. 3,000 refactors of 146M pairs
     // at 0.4 ns are 175.2 s; 3,000 solves of 1.46M pairs are 1.752 s. No row times BSIM4,
