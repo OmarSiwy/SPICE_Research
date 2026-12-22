@@ -12,6 +12,7 @@
 //! between neighbouring wires).
 //!
 //! Contents:
+//! - `pub const Feed = enum`: what holds the grid's supplies.
 //! - `pub const CmosGrid = struct`: the grid's shape and cards.
 //! - `pub fn cmosGrid(gpa: Allocator, kind: device.Kind, shape: CmosGrid) Allocator.Error!Circuit`
 
@@ -27,6 +28,23 @@ const Circuit = core.circuit.Circuit;
 const NodeId = core.circuit.NodeId;
 const ground = core.circuit.ground;
 
+/// What holds the grid's supplies at their first points. Square-law
+/// transistors stand for the regulator's: 1 A/V^2 passes, `vth` 0.5 V.
+pub const Feed = enum {
+    /// Ideal sources: the supply on one mesh, 0 V on the other.
+    source,
+    /// The supply through an nMOS source follower from 2.5 V, its gate at 1.8 V.
+    follower,
+    /// The follower's gate driven by a common-source stage that reads the
+    /// rail (10 kohm from 2.5 V): a loop that settles near the supply.
+    regulator,
+    /// The supply through an inductor with no resistance.
+    inductor,
+    /// An ideal supply, and the other mesh on a transistor in saturation
+    /// that sinks 3.5 mA.
+    sink,
+};
+
 /// The shape of one grid and the cards of its two transistors.
 pub const CmosGrid = struct {
     rows: u32,
@@ -35,6 +53,13 @@ pub const CmosGrid = struct {
     segments: u32,
     /// The capacitor between two neighbouring rows' wires at each segment, in farads.
     coupling_farads: f64 = 0.5e-15,
+    /// Every row's input, in volts.
+    input_volts: f64 = 0,
+    /// A load between the two meshes at every point, in ohms, so that the
+    /// supplies drop along them at an operating point; null for none.
+    load_ohms: ?f64 = null,
+    /// What holds the two meshes.
+    feed: Feed = .source,
     /// The pull-down's card, 0.4 um by 0.1 um.
     n: []const device.Parameter,
     /// The pull-up's card, 0.8 um by 0.1 um.
@@ -42,7 +67,7 @@ pub const CmosGrid = struct {
 };
 
 /// Builds the grid from production model `kind`, every row's input held
-/// at 0 V. Nodes: both meshes (`p<row>_<stage>`), `vdd`'s pad is the first
+/// at `input_volts`. Nodes: both meshes (`p<row>_<stage>`), `vdd`'s pad is the first
 /// supply point, `in`, then row by row each stage's wire and output.
 /// Caller owns the circuit and must `deinit` it.
 /// Asserts at least one row, one stage and one segment.
@@ -52,15 +77,16 @@ pub fn cmosGrid(gpa: Allocator, kind: device.Kind, shape: CmosGrid) Allocator.Er
     assert(shape.segments >= 1);
     const points = shape.rows * shape.stages;
     const wired = shape.rows * (shape.stages - 1) * shape.segments;
-    const nodes = 2 * points + 1 + points + wired;
+    // Beside the grid's own nodes, 2.5 V and a gate (`feed`).
+    const nodes = 2 * points + 1 + points + wired + 2;
     const mesh_resistors = 2 * (shape.rows * (shape.stages - 1) + (shape.rows - 1) * shape.stages);
     var builder: core.circuit.Builder = try .init(gpa, .{
         .nodes = nodes,
         .name_bytes = nodes * cells.name_bytes_max,
-        .voltage_sources = 3,
-        .resistors = mesh_resistors + wired,
+        .voltage_sources = 5,
+        .resistors = mesh_resistors + wired + 1 + if (shape.load_ohms != null) points else 0,
         .capacitors = 2 * points + 2 * wired,
-        .batches = 2,
+        .batches = 3,
     });
     errdefer builder.deinit();
     const pull_down = try prepared(gpa, kind, shape.n, &.{ .{ .name = "w", .value = 0.4e-6 }, .{ .name = "l", .value = 0.1e-6 } });
@@ -76,10 +102,10 @@ pub fn cmosGrid(gpa: Allocator, kind: device.Kind, shape: CmosGrid) Allocator.Er
     const vss = supplies[points..];
     parasitics.mesh(&builder, &names, shape.stages, .{}, vdd);
     parasitics.mesh(&builder, &names, shape.stages, .{}, vss);
-    builder.voltageSource(vdd[0], ground, cmos.supply_volts);
-    builder.voltageSource(vss[0], ground, 0);
+    try feedMeshes(&builder, shape.feed, vdd[0], vss[0]);
     const input = builder.node("in");
-    builder.voltageSource(input, ground, 0);
+    builder.voltageSource(input, ground, shape.input_volts);
+    if (shape.load_ohms) |ohms| for (vdd, vss) |high, low| builder.resistor(high, low, ohms);
 
     // Each row's wires, kept to couple the next row's to them segment by segment.
     const wires = try gpa.alloc(NodeId, 2 * (shape.stages - 1) * shape.segments);
@@ -108,11 +134,43 @@ pub fn cmosGrid(gpa: Allocator, kind: device.Kind, shape: CmosGrid) Allocator.Er
         }
     }
     const circuit = try builder.finish();
-    assert(circuit.nodeCount() == nodes);
+    assert(circuit.nodeCount() <= nodes);
     return circuit;
 }
 
 // ---- private ----
+
+/// Holds the meshes' first points `vdd` and `vss` as `feed` says.
+fn feedMeshes(builder: *core.circuit.Builder, feed: Feed, vdd: NodeId, vss: NodeId) Allocator.Error!void {
+    if (feed != .sink) builder.voltageSource(vss, ground, 0);
+    switch (feed) {
+        .source => builder.voltageSource(vdd, ground, cmos.supply_volts),
+        .follower, .regulator => {
+            const raw = builder.node("raw");
+            const gate = builder.node("gate");
+            builder.voltageSource(raw, ground, 2.5);
+            const transistors = try device.card(builder, .sql, .{ .vth = 0.5 }, if (feed == .regulator) 2 else 1);
+            transistors.instance(builder, .{ raw, gate, vdd }, .{ .k = 1 });
+            if (feed == .follower) return builder.voltageSource(gate, ground, 1.8);
+            builder.resistor(raw, gate, 10e3);
+            transistors.instance(builder, .{ gate, vdd, ground }, .{ .k = 2.86e-4 });
+        },
+        .inductor => {
+            const raw = builder.node("raw");
+            builder.voltageSource(raw, ground, cmos.supply_volts);
+            const coils = try device.card(builder, .lrs, .{}, 1);
+            coils.instance(builder, .{ raw, vdd }, .{ .l = 1e-9, .rs = 0 });
+        },
+        .sink => {
+            builder.voltageSource(vdd, ground, cmos.supply_volts);
+            const gate = builder.node("gate");
+            builder.voltageSource(gate, ground, 0.65);
+            const transistors = try device.card(builder, .sql, .{ .vth = 0.5 }, 1);
+            // k / 2 * (0.65 - 0.5)^2 = 3.5 mA.
+            transistors.instance(builder, .{ vss, gate, ground }, .{ .k = 2 * 3.5e-3 / (0.15 * 0.15) });
+        },
+    }
+}
 
 /// The card's values for `kind`; a bench card the model refuses is a bug in the bench.
 fn prepared(gpa: Allocator, kind: device.Kind, parameters: []const device.Parameter, geometry: []const device.Parameter) Allocator.Error![]f64 {

@@ -9,7 +9,8 @@
 //! `itl1` climbs the ladder (gmin stepping, then source stepping) on its
 //! own. Each lane is solved on its own, so its bytes equal its run alone.
 //! With the wave-order start (P4, registered item 7) Newton starts from
-//! the point its pass gives (`waves.zig`), under the same acceptance.
+//! the point its pass gives (`waves.zig`), under the same acceptance; a
+//! lane that start does not bring home within `itl4` climbs from zero.
 //! The `op` analysis runs one point per session row; `dc` runs the points
 //! of its sweeps as the lanes of one batch. The stages and their regions
 //! are `op`'s (src/analysis/op.zig).
@@ -323,7 +324,9 @@ pub fn Batch(comptime T: type) type {
         /// factor chooses its pivots afresh, and P4's tables. Errors:
         /// `OutOfMemory`, after which the batch is not to be iterated.
         pub fn solve(batch: *Self, gpa: Allocator, context: Context(T)) Allocator.Error!void {
-            if (context.initialiser == .wave_order) {
+            if (context.estimator == .multilevel and batch.lane_count > 1 and batch.holds.len == 0) {
+                batch.left_shared = try batch.solveOnNominal(gpa, context);
+            } else if (context.initialiser == .wave_order) {
                 batch.census = try waves.start(T, gpa, .{
                     .circuit = context.circuit,
                     .layout = context.layout,
@@ -334,14 +337,15 @@ pub fn Batch(comptime T: type) type {
                     .site = context.site,
                     .stage = &batch.stage,
                     .planes = &batch.planes,
+                    .volts = batch.volts,
                     .x = batch.x,
                 });
                 assembly.seedLimits(context.circuit, context.layout, &batch.stage, batch.x, context.pool);
+                if (batch.census.waves > 0) for (batch.state.limits, 0..) |*limit, lane| {
+                    limit.* = batch.ladder.nearStart(lane) orelse limit.*;
+                };
             }
-            if (context.estimator == .multilevel and batch.lane_count > 1 and batch.holds.len == 0) {
-                batch.left_shared = try batch.solveOnNominal(gpa, context);
-            }
-            const iterations_max = batch.ladder.options.iterationsMax();
+            const iterations_max = batch.ladder.options.iterationsMax() + batch.ladder.options.itl4;
             var iteration: u64 = 0;
             while (batch.state.running()) : (iteration += 1) {
                 assert(iteration < iterations_max);

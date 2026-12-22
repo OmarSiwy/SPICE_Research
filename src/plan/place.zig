@@ -118,7 +118,7 @@ fn build(plan: *Plan, at: *Field, machine: *const Machine, features: *const Feat
     assert(features.time_steps >= 1);
     assert(features.samples >= 1);
     assert(features.unknowns >= 1);
-    for ([_]f64{ features.linear_parasitic_share, features.digital_share, features.duplicate_state_fraction, features.mesh_share }) |share| {
+    for ([_]f64{ features.linear_parasitic_share, features.digital_share, features.duplicate_state_fraction }) |share| {
         assert(share >= 0);
         assert(share <= 1);
     }
