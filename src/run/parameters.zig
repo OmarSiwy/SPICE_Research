@@ -10,13 +10,13 @@
 const std = @import("std");
 const analyses = @import("analyses");
 
-/// The analyses of the registry, counted.
-const analysis_count = std.enums.values(analyses.Tag).len;
-
 /// One parameter table per analysis, the field named as the analysis is:
 /// `.{ .op = &points }`; a table not named is empty. A query's `params` is
 /// a row of its analysis's table.
 pub const Parameters = @Struct(.auto, null, &analysisNames(), &parameterTables(), &emptyTables());
+
+/// The analyses of the registry, counted.
+const analysis_count = std.enums.values(analyses.Tag).len;
 
 // ---- private ----
 
