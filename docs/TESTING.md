@@ -168,8 +168,11 @@ What replaces each (`tests/ngspice_transient.zig`):
    `research/vs-ngspice/accuracy.py` is for every comparison case.
 2. *The updated point* (`.updated`): the rectifier and the BSIM4 chain against
    ngspice's own steps solved fully. It is 4.2e-6 V and 2.6e-8 V from them,
-   ngspice's points 3.5e-4 V and 6.7e-4 V. The tolerances, 1e-5 V and 1e-7 V,
-   follow from what second order leaves of the last update.
+   ngspice's points 1.4e-4 V and 6.7e-4 V. The tolerances are 1e-5 V and
+   1e-7 V. The rectifier's 4.2e-6 V was taken apart by replaying its steps:
+   4.0e-6 V is the core's steps, 1.5 fs from ngspice's solved ones; on the
+   same steps it is 1.9e-7 V from the solution, within what second order
+   leaves of the largest last update (1.8e-4 V, so 6.2e-7 V).
    Not against the truth at the truth's own uncertainty: the steps' lengths
    alone cost millivolts at the default control, so nobody would pass.
 3. *Against the truth*: no further from it than ngspice is, but for 1%: on one
