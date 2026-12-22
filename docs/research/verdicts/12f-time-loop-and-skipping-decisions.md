@@ -97,7 +97,7 @@
 - **What would improve or reopen it.** First-order replay faces the same question at once. Test compact against ranges with the kernel at 10, 30 and 60% changed devices.
 - **Evidence.** Gather and scatter of 142 outputs cost 25 to 31%. Best number: 4.8 to 17% overhead (core). [DECISIONS RM2](../../DECISIONS.md#the-remaining-items-plan-phase-7). Code: `src/device/assembly/bypass.zig`.
 
-**2026-12-22, campaign.** Measured again with 44 values and 80 ns, on the lists of real runs. With r5t-R1, 23, 48 and 70% awake at 10,000 transistors, whole blocks in place evaluate 1.37, 1.50 and 1.01 times the packed blocks. In place wins only where moving one value costs over 0.7, 0.9 and 0.0 ns; timed alone on the machine it costs 0.41, 0.47 and 0.35 (`pack_time.cpp`, AVX-512). So pack, but where most devices are awake, as in the array, neither gains. [report](../../../research/campaign/evaluations/REPORT.md), `batches.py`.
+**2026-12-22, campaign.** Measured again with 44 values and 80 ns, on the lists of real runs. With r5t-R1, 23, 48 and 70% awake at 10,000 transistors, whole blocks in place evaluate 1.37, 1.50 and 1.01 times the packed blocks. In place wins only where moving one value costs over 0.7, 0.9 and 0.0 ns; timed on two machines it costs 0.52 to 0.56, 0.56 to 0.64 and 0.50 (`pack_time.cpp`, EPYC 9654). So pack, but where most devices are awake, as in the array, neither gains. [report](../../../research/campaign/evaluations/REPORT.md), `batches.py`.
 
 ### D-RM4 Bit-equal bypass (P1) and class sharing (P2): DISCARDED
 
@@ -183,11 +183,11 @@
 ### RQ-38 Transient on a stiff supply mesh: OPEN
 
 - **What it is.** BSIM4 cells on two RC meshes with a 10 fs time constant.
-- **Reasoning.** Every mesh result in the project is an operating point. The one transient tried fails, probably because the trapezoid rings on a 10 fs mode, and the request has stayed open. So the class the torn solver and nested dissection were built for has no transient at all.
+- **Reasoning.** Every mesh result in the project was an operating point: the one transient tried failed, and for three days the trapezoid ringing on a 10 fs mode was blamed. It was the limiting check. A transistor that conducts backwards on rails no source holds has its bulk rebuilt one rounding off, and the core refused every such iterate ([DECISIONS SC6](../../DECISIONS.md)). With that fixed the 4 by 4 mesh takes ngspice's steps, none rejected.
 - **What it assumed.** The mesh's own capacitance of 20 fF a point at 0.5 ohm.
-- **Lesson.** A failing case was parked as a request and the plan was then written from the cases that run.
-- **What would improve or reopen it.** Run ngspice on the same deck first: if it completes, compare the step bounds attempt by attempt as SC1 did. If it fails too, the deck is wrong. Then use it for N2, tiles and dissection.
-- **Evidence.** Fails after 405 iterations from 4 by 4 cells up; trapezoid ringing suspected, not checked. Best number: no number. [request 38](../../REQUESTS.md). Code: missing.
+- **Lesson.** A failing case was parked as a request and the plan was then written from the cases that run. The cause written beside it was a guess; printing the refused values found the real one in one run.
+- **What would improve or reopen it.** The decks are cases of `research/vs-ngspice` now (`mesh_16`, `mesh_16_stiff`, `mesh_100`, `mesh_600`). Use them for N2, tiles and dissection.
+- **Evidence.** Failed after 405 iterations from 4 by 4 cells up; the refusals were all of the bulk, 1e-20 to 6e-19 V from the iterate. Best number: no time yet. [request 38](../../REQUESTS.md). Code: missing.
 
 ### R2-B5m Current balance as the wake rule for multirate: OPEN
 

@@ -14,7 +14,7 @@ These came from sources only the `linear` writer read (ESpice notes 04, 07, 09 a
 
 ### X5 Pilot surrogate as control variate and start: pointer to r3-X5
 
-**Settled 2026-12-22.** One idea, one verdict: [r3-X5](05b-ensembles-and-mixed-signal.md#r3-x5-surrogate-as-control-variate-open). Below is this lane's reading, kept for its numbers. Its ledger row said: status hook; Unbiased whatever the fit; best number 25x lower variance floor with 56 pilots, 45 to 1,448x under B4 (measured, toy).
+**Settled 2026-12-22.** One idea, one verdict: [r3-X5](05b-ensembles-and-mixed-signal.md#r3-x5-surrogate-as-control-variate-taken). Below is this lane's reading, kept for its numbers. Its ledger row said: status hook; Unbiased whatever the fit; best number 25x lower variance floor with 56 pilots, 45 to 1,448x under B4 (measured, toy).
 
 - **What it is.** Fit a low-degree polynomial of the parameters to a few full solves; use it as a control variate with known mean and as every lane's start.
 - **Reasoning.** Unbiased whatever the fit. Terms grow with the square of the dimension, so about 30 parameters is the argued limit; measured at 6.
@@ -70,7 +70,7 @@ These came from sources only the `linear` writer read (ESpice notes 04, 07, 09 a
 
 ### Y2c Tensor-train or cut-HDMR surrogate: pointer to r4-Y2c
 
-**Settled 2026-12-22.** One idea, one verdict: [r4-Y2c](05b-ensembles-and-mixed-signal.md#r4-y2c-cut-hdmr-surrogate-open). Below is this lane's reading, kept for its numbers. Its ledger row said: status hook; Better than X5 below about 10 parameters, useless above 20; best number 0.010 mV at 577 solves against X5's 0.10 mV at 500 (measured, toy).
+**Settled 2026-12-22.** One idea, one verdict: [r4-Y2c](05b-ensembles-and-mixed-signal.md#r4-y2c-cut-hdmr-surrogate-open-on-its-line-at-120-parameters-good-at-20). Below is this lane's reading, kept for its numbers. Its ledger row said: status hook; Better than X5 below about 10 parameters, useless above 20; best number 0.010 mV at 577 solves against X5's 0.10 mV at 500 (measured, toy).
 
 - **What it is.** Sum of one- and two-parameter functions on a small grid.
 - **Reasoning.** Better than X5 below about 10 parameters, useless above 20.
