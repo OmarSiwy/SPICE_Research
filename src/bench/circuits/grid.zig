@@ -35,6 +35,11 @@ pub const CmosGrid = struct {
     segments: u32,
     /// The capacitor between two neighbouring rows' wires at each segment, in farads.
     coupling_farads: f64 = 0.5e-15,
+    /// Every row's input, in volts.
+    input_volts: f64 = 0,
+    /// A load between the two meshes at every point, in ohms, so that the
+    /// supplies drop along them at an operating point; null for none.
+    load_ohms: ?f64 = null,
     /// The pull-down's card, 0.4 um by 0.1 um.
     n: []const device.Parameter,
     /// The pull-up's card, 0.8 um by 0.1 um.
@@ -42,7 +47,7 @@ pub const CmosGrid = struct {
 };
 
 /// Builds the grid from production model `kind`, every row's input held
-/// at 0 V. Nodes: both meshes (`p<row>_<stage>`), `vdd`'s pad is the first
+/// at `input_volts`. Nodes: both meshes (`p<row>_<stage>`), `vdd`'s pad is the first
 /// supply point, `in`, then row by row each stage's wire and output.
 /// Caller owns the circuit and must `deinit` it.
 /// Asserts at least one row, one stage and one segment.
@@ -58,7 +63,7 @@ pub fn cmosGrid(gpa: Allocator, kind: device.Kind, shape: CmosGrid) Allocator.Er
         .nodes = nodes,
         .name_bytes = nodes * cells.name_bytes_max,
         .voltage_sources = 3,
-        .resistors = mesh_resistors + wired,
+        .resistors = mesh_resistors + wired + if (shape.load_ohms != null) points else 0,
         .capacitors = 2 * points + 2 * wired,
         .batches = 2,
     });
@@ -79,7 +84,8 @@ pub fn cmosGrid(gpa: Allocator, kind: device.Kind, shape: CmosGrid) Allocator.Er
     builder.voltageSource(vdd[0], ground, cmos.supply_volts);
     builder.voltageSource(vss[0], ground, 0);
     const input = builder.node("in");
-    builder.voltageSource(input, ground, 0);
+    builder.voltageSource(input, ground, shape.input_volts);
+    if (shape.load_ohms) |ohms| for (vdd, vss) |high, low| builder.resistor(high, low, ohms);
 
     // Each row's wires, kept to couple the next row's to them segment by segment.
     const wires = try gpa.alloc(NodeId, 2 * (shape.stages - 1) * shape.segments);

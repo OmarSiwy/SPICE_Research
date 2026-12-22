@@ -141,7 +141,7 @@
         // The slow tier (`zig build test-slow`): checks a Debug build takes seconds to run.
         .{ .name = "bypass_stage", .path = "tests/bypass/stage.zig", .imports = .{ "core", "exec", "probe=probe_on", "device", "assembly=assembly_on", "bench_cards" } },
         .{ .name = "bypass_spine", .path = "tests/bypass/spine.zig", .imports = .{ "core", "exec", "probe", "plan", "run", "circuits", "bench_cards" } },
-        .{ .name = "wave_order", .path = "tests/wave_order.zig", .imports = .{ "core", "exec", "probe", "plan", "run", "solver", "assembly", "analyses", "techniques", "circuits", "bench_cards" } },
+        .{ .name = "wave_order", .path = "tests/wave_order.zig", .imports = .{ "core", "exec", "probe", "plan", "run", "solver", "assembly", "device", "analyses", "techniques", "circuits", "bench_cards" } },
         .{ .name = "shared_factor", .path = "tests/shared_factor.zig", .imports = .{ "core", "exec", "probe", "solver", "assembly", "estimate", "analyses", "techniques", "circuits" } },
         .{ .name = "transient_counts", .slow = true, .path = "tests/slow/transient_counts.zig", .imports = .{ "core", "exec", "probe=probe_on", "sched", "run", "cases", "bottleneck" } },
         .{ .name = "adjoint_monte_carlo", .slow = true, .path = "tests/slow/adjoint_monte_carlo.zig", .imports = .{ "core", "exec", "solver" } },

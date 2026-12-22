@@ -19,6 +19,7 @@ const plan = @import("plan");
 const run = @import("run");
 const solver = @import("solver");
 const assembly = @import("assembly");
+const device = @import("device");
 const op = @import("analyses").Module(.op);
 const technique = @import("techniques").Module(.charge_flux_mna);
 const circuits = @import("circuits");
@@ -165,4 +166,58 @@ test "a chain cuts into one wave per stage with the rails torn" {
     try testing.expectEqual(@as(u32, 1), census.largest);
     try testing.expect(census.waves > stages);
     try testing.expectEqual(@as(u32, 2), census.left);
+}
+
+test "on supply meshes that drop, the torn start reaches Newton's point from zero in at most five iterations" {
+    // Oracle: the operating point the ladder reaches from zero on the whole mesh, within the
+    // acceptance test; and the plan's line for the torn start, 5 Newton iterations. Every
+    // point of the two 6 by 6 meshes (0.5 ohm a segment) is loaded: with 100 ohm a point the
+    // far corner sits over 100 mV under the source, checked on the ladder's own answer. A
+    // node of each mesh is a source's, the other 35 are torn.
+    const gpa = testing.allocator;
+    for ([_]f64{ 0, 0.55 }) |input_volts| for ([_]?f64{ null, 100 }) |load_ohms| {
+        var circuit = try circuits.cmosGrid(gpa, .bsim4va, .{ .rows = 6, .stages = 6, .segments = 2, .input_volts = input_volts, .load_ohms = load_ohms, .n = cards.bsim4_nch.parameters, .p = cards.bsim4_pch.parameters });
+        defer circuit.deinit();
+        var arena: std.heap.ArenaAllocator = .init(gpa);
+        defer arena.deinit();
+        const zero = try operatingPoint(gpa, arena.allocator(), &circuit, .{ .initialiser = .continuation });
+        const torn = try operatingPoint(gpa, arena.allocator(), &circuit, .{ .initialiser = .wave_order });
+        try testing.expectEqual(.complete, zero.statuses[0]);
+        try testing.expectEqual(.complete, torn.statuses[0]);
+        try expectWithinAcceptance(&circuit, zero.results[0].data, torn.results[0].data);
+        try testing.expect(torn.iterations[0] <= 5);
+        if (load_ohms != null) try testing.expect(circuits.supply_volts - zero.results[0].data[35] > 0.1);
+        const census = try censusOf(gpa, &circuit);
+        try testing.expectEqual(@as(u32, 2 * 35), census.torn);
+    };
+}
+
+test "a node a transistor drives through its load resistor is not torn from the supply" {
+    // Oracle: by hand. A common-source stage, its gate at 0.8 V, 10 kohm from the supply to
+    // its drain: the transistor's transconductance (some 0.4 mS at 0.4 um by 0.1 um) times
+    // the load is over 1, so the supply does not hold the drain; its point is the ladder's,
+    // over 0.5 V under the supply.
+    const gpa = testing.allocator;
+    var builder: core.circuit.Builder = try .init(gpa, .{ .nodes = 3, .name_bytes = 7, .voltage_sources = 2, .resistors = 1, .batches = 1 });
+    errdefer builder.deinit();
+    const prepared = try device.prepare(gpa, .bsim4va, cards.bsim4_nch.parameters, &.{ .{ .name = "w", .value = 0.4e-6 }, .{ .name = "l", .value = 0.1e-6 } });
+    defer gpa.free(prepared);
+    const transistors = try device.productionCard(&builder, .bsim4va, prepared, 1);
+    const supply = builder.node("vdd");
+    const gate = builder.node("g");
+    const drain = builder.node("out");
+    builder.voltageSource(supply, core.circuit.ground, 1.2);
+    builder.voltageSource(gate, core.circuit.ground, 0.8);
+    builder.resistor(supply, drain, 10e3);
+    try transistors.instance(&builder, &.{ drain, gate, core.circuit.ground, core.circuit.ground }, &.{});
+    var circuit = try builder.finish();
+    defer circuit.deinit();
+    const census = try censusOf(gpa, &circuit);
+    try testing.expectEqual(@as(u32, 0), census.torn);
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const zero = try operatingPoint(gpa, arena.allocator(), &circuit, .{ .initialiser = .continuation });
+    const waved = try operatingPoint(gpa, arena.allocator(), &circuit, .{ .initialiser = .wave_order });
+    try expectWithinAcceptance(&circuit, zero.results[0].data, waved.results[0].data);
+    try testing.expect(zero.results[0].data[drain.index()] < 0.7);
 }

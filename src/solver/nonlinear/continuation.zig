@@ -12,6 +12,8 @@
 //! Gillespie's, every source at zero, under ten decades of gmin if that
 //! fails, then raised by an adaptive step; more than 1: the fixed spice3
 //! ladder), each solve at most `itl2`. A step count of 0 skips its rung.
+//! A lane that starts near its answer (P4's start) has `itl4` iterations to
+//! reach it before it climbs from zero as above.
 //! A lane that converged may climb again for a sweep's next point: warm,
 //! from where its iterate stands within `itl2` and, if that fails, from
 //! zero on the whole ladder (ngspice's `dctrcurv.c`, which then calls
@@ -39,6 +41,7 @@
 //!     - `pub fn init(gpa: Allocator, lane_count: u32, unknown_count: u32, options: Options) Allocator.Error!Ladder`
 //!     - `pub fn deinit(ladder: *Ladder, gpa: Allocator) void`
 //!     - `pub fn hold(ladder: *Ladder, lane: usize) void`
+//!     - `pub fn nearStart(ladder: *Ladder, lane: usize) ?u16`
 //!     - `pub fn settle(ladder: *Ladder, lane: usize, iterations: u32) void`
 //!     - `pub fn warmStart(ladder: *Ladder, lane: usize) u16`
 //!     - `pub fn coldStart(ladder: *Ladder, lane: usize) u16`
@@ -79,6 +82,7 @@ pub const Options = struct {
     gminfactor: f64,
     itl1: u16,
     itl2: u16,
+    itl4: u16,
 
     /// The ladder's options under `accuracy`.
     /// Asserts that the options are in range (`core.accuracy.invalidOption`).
@@ -93,6 +97,7 @@ pub const Options = struct {
             .gminfactor = accuracy.gminfactor,
             .itl1 = accuracy.itl1,
             .itl2 = accuracy.itl2,
+            .itl4 = accuracy.itl4,
         };
     }
 
@@ -241,6 +246,19 @@ pub const Ladder = struct {
         ladder.records[lane].converged_on = .plain;
         ladder.records[lane].iterations.getPtr(.plain).* += iterations;
         assert(ladder.records[lane].total() >= iterations);
+    }
+
+    /// Tells `lane`, not started, that its iterate stands near its answer
+    /// (P4's start): plain Newton within `itl4`, SPICE's limit for a solve
+    /// that starts from a prediction, then, if that fails, the whole ladder
+    /// from zero. Returns the limit of its first solve, or null, the lane
+    /// left as it is, when it holds nodesets.
+    pub fn nearStart(ladder: *Ladder, lane: usize) ?u16 {
+        if (ladder.phases[lane] == .held) return null;
+        assert(ladder.phases[lane] == .plain);
+        assert(!ladder.loads(lane));
+        ladder.phases[lane] = .warm;
+        return ladder.options.itl4;
     }
 
     /// Starts `lane`, whose climb converged, on a sweep's next point from
@@ -567,7 +585,7 @@ const Phase = enum(u8) {
     /// Plain Newton with its nodesets held (ngspice's INITJCT and INITFIX).
     held,
     plain,
-    /// Plain Newton from a sweep's last point, within `itl2`.
+    /// Plain Newton from a sweep's last point, within `itl2`, or from P4's start, within `itl4`.
     warm,
     /// Plain Newton from zero within `itl1` on a new point.
     cold,
@@ -698,6 +716,28 @@ test "dynamic gmin stepping follows cktop.c's schedule: growth, shrink, a failed
     try testing.expectEqual(@as(?Rung, .gmin), record.converged_on);
     try testing.expectEqual(@as(u32, 100), record.iterations.get(.plain));
     try testing.expectEqual(@as(u32, 20 + 40 + 50 + 5 + 20 + 3 + 4), record.iterations.get(.gmin));
+}
+
+test "a start near the answer has itl4 iterations, then the lane climbs from zero as if it had none" {
+    // Oracle: by hand, from ngspice's limits: itl4 is a solve's from a prediction (10), itl1
+    // a cold one's (100), and `CKTop` begins at zero. The third outcome is plain Newton's
+    // own failure, which starts gmin stepping. A lane with nodesets takes no near start.
+    const gpa = testing.allocator;
+    const options: Options = .of(.{});
+    var ladder: Ladder = try .init(gpa, 2, 1, options);
+    defer ladder.deinit(gpa);
+    ladder.hold(1);
+    try testing.expectEqual(@as(?u16, null), ladder.nearStart(1));
+    try testing.expectEqual(@as(?u16, 10), ladder.nearStart(0));
+    var state: newton.State = try .init(gpa, 2, 10);
+    defer state.deinit(gpa);
+    var x = [_]f64{ 3, 3 };
+    try testing.expect(end(&ladder, &state, &x, .failed, 10, 3));
+    try testing.expectEqualSlices(f64, &.{ 0, 3 }, &x);
+    try testing.expectEqual(@as(u16, 100), state.limits[0]);
+    try testing.expect(end(&ladder, &state, &x, .failed, 100, 3));
+    try testing.expectEqual(@as(f64, 0.001), ladder.diagonal[0]);
+    try testing.expectEqual(@as(u32, 110), ladder.records[0].iterations.get(.plain));
 }
 
 test "Gillespie's source stepping follows cktop.c's schedule and ends at every source in full" {
