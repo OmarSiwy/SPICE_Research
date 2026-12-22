@@ -956,8 +956,31 @@
  },
  "sram_10k": {
   "files": {
+   ".fine": "9542f2ab955ff78a",
    ".ngspice": "9101b4fec6d17381",
    ".txt": "3270f8b18fc7d8d1"
+  },
+  "fine": {
+   "abstol": 1e-12,
+   "cap_ps": 0.25,
+   "ngspice_mV": {
+    "along lines": [
+     46.36448,
+     0.53562
+    ],
+    "at its points": [
+     31.88067,
+     0.49406
+    ]
+   },
+   "open_uV": [
+    9.2532,
+    0.0856
+   ],
+   "points": 1965,
+   "share_open": 0.00029,
+   "sure": true,
+   "vntol": 1e-10
   },
   "tran": {
    "iterations": 341,
@@ -1146,8 +1169,31 @@
  },
  "tran_post_2k": {
   "files": {
+   ".fine": "d0504860f0c7967a",
    ".ngspice": "c8c9662fbf73c67b",
    ".txt": "982c57e964a54413"
+  },
+  "fine": {
+   "abstol": 1e-13,
+   "cap_ps": 0.25,
+   "ngspice_mV": {
+    "along lines": [
+     5.02049,
+     0.05476
+    ],
+    "at its points": [
+     2.41201,
+     0.05179
+    ]
+   },
+   "open_uV": [
+    9.5727,
+    0.0071
+   ],
+   "points": 3974,
+   "share_open": 0.00397,
+   "sure": true,
+   "vntol": 1e-11
   },
   "tran": {
    "iterations": 476,
