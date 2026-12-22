@@ -183,12 +183,14 @@ These came from sources only the `linear` writer read (ESpice notes 04, 07, 09 a
 - **What would improve or reopen it.** Fuse the remaining passes.
 - **Evidence.** [ESpice 09 N7](../sources/espice/09-after-the-levers.md#n7-step-bookkeeping), [PLAN](../sources/lead/PLAN.md#step-2-what-is-left-around-the-model). Code: `integrate/`; PLAN step 2.
 
-### ES-N10 Set-up at scale: OPEN
+### ES-N10 Set-up at scale: TAKEN
 
 - **What it is.** Front end and problem creation, linear in the deck.
 - **Reasoning.** For us set-up is the largest region of `op_chain_100`; at large size see `lin-symbolic-large`.
 - **What would improve or reopen it.** Time a million elements.
 - **Evidence.** [ESpice 09 N10](../sources/espice/09-after-the-levers.md#n10-setup-at-scale)
+
+**2026-12-22, campaign (machine).** Take. 100,000 transistors: build 5 ms, symbolic 86 to 111 ms for an operating point, 1,500 ms for a transient (in core, runners). Tested at 100,000. All of it grows with the size but one part: the ordering of `tran_chain_100k` takes 1,230 ms against 10 at 10,000, 118 times for ten times the circuit. Cause not looked for. Look at it with the sources out. [report](../../../research/campaign/machine/REPORT.md)
 
 ### ES-rung Stop a continuation rung that cannot converge: DISCARDED
 

@@ -171,7 +171,7 @@ Conventions as in [06a](06a-linear-solver-factor.md).
 - **What would improve or reopen it.** Next: time per class of column on a real pattern. Kill if thin columns are under 10% of the time.
 - **Evidence.** [r5 solver §2](../sources/r5/solver/REPORT.md#2-what-the-published-solvers-do-that-the-plan-does-not), [ESpice 10 §3.1](../sources/espice/10-device-lu-chain.md#31-circuit-matrix-lu-column-level)
 
-### lin-symbolic-large Cheaper symbolic step on large designs: OPEN
+### lin-symbolic-large Cheaper symbolic step on large designs: TAKEN
 
 - **What it is.** The symbolic step lays the factor out entry by entry with a depth-first walk; its cost follows the pairs, about three refactor pairs each.
 - **Reasoning.** An unreported log of the ordering builder shows the walk at 26 s on `housekeeping`, where the nested dissection ordering itself takes 1.1 s. That is before symmetric pruning, which halves it (1.84x to 2.47x). An elimination-tree symbolic step needs time in proportion to nnz(L), 26 M entries here: well under a second.
@@ -179,6 +179,8 @@ Conventions as in [06a](06a-linear-solver-factor.md).
 - **Lesson.** The log was never entered in BENCH. It is copied beside this file.
 - **What would improve or reopen it.** Next: column counts and structure from the elimination tree of A + A^T (as round 4's `symb.c` does in 0.1 s), with the walk kept as oracle. Kill if the pruned walk is under two refactors.
 - **Evidence.** [log](../ordering-counts-linear.tsv), [r5 audit-linear §3](../sources/r5/audit-linear/REPORT.md#3-the-fails-by-cost), [r4 bigdesigns §1.3](../sources/r4/bigdesigns/REPORT.md#13-counting). Code: `sparse_lu/symbolic.zig`.
+
+**2026-12-22, campaign (machine).** Take. 1.0 to 1.3 ms by the elimination tree against 9.6 to 10.9 by the pruned walk, on two layouts; equal column by column (timed). For extracted layouts: the pruned walk is five refactors there, against its line of two. On 10,000 transistors without wires the structure is 0.5 to 14 ms, 2 to 12% of the symbolic step. The largest layouts were not run. [report](../../../research/campaign/machine/REPORT.md)
 
 ### core-K6 ESpice's remaining factor safeguards: OPEN
 

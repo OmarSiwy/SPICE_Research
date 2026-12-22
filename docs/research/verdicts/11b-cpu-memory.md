@@ -254,6 +254,8 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **Evidence.** [r5 small, 3. Candidates](../sources/r5/small/REPORT.md#3-candidates) (D10).
 - **Best number.** 0.1 ms (argued). **Where:** none.
 
+**2026-12-22, campaign (machine).** Not now. As r5s-D10. One idea with r5s-D10. [report](../../../research/campaign/machine/REPORT.md)
+
 ### gate Hot-path gate in the build: TAKEN
 
 - **What it is.** The five properties as checks that fail. `zig build hotpath`: every analysis on every case runs; 1 and 2 workers give the same bytes; twice the steps cost at most 2 more allocator calls; a second run faults at most 64 pages; named loops contain whole vectors. A list of known fails may only shrink.
@@ -276,7 +278,7 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 ### cm-packed A device's own cells in the lines a block reads together: TAKEN
 
 - **What it is.** For a solver of small blocks over a window of steps: a transistor's linear model at one step in three whole lines, one for the gate's row (with the three voltages), one for the drain's, one for the bulk's. A block that only holds up a gate reads one line, an own transistor two or three. 192 bytes instead of `ci-relax-timed`'s 384.
-- **Reasoning.** A visit of a `logic_10k` block reads 6.8 transistors: 41 lines before, 11 now. Timed on the deck's own blocks with the real kernel, answers equal to 2e-15 V, against 64 blocks in flight on the old records: 0.48, 0.57, 0.41 at 16 in flight on Zen 5, Granite Rapids and Zen 3; 0.29, 0.34, 0.36 at 8; 0.20, 0.27, 0.32 at one. One step over all blocks is no better than one block over all steps.
+- **Reasoning.** A visit of a `logic_10k` block reads 6.8 transistors: 41 lines before, 11 now. Timed on the deck's own blocks with the real kernel, answers equal to 2e-15 V, against 64 blocks in flight on the old records: 0.48, 0.57, 0.41 at 16 in flight on Zen 5, Granite Rapids and Zen 3; 0.29, 0.34, 0.36 at 8; 0.20, 0.27, 0.32 at one; alone on our own Xeon 0.36 at 8 and 0.31 at one. One step over all blocks is no better than one block over all steps.
 - **What it assumed.** Every visit reads each device's own cells: the owner's rule O-BA. A form that kept a block's sum was faster still; it was built before the rule was read, and deleted.
 - **Fewer blocks in flight empty the lanes.** Counted on `ci-relax-timed`: 189,000 vectors at 64, 344,000 at 8 with a list a card, 216,000 at 8 with mixed cards. So it goes with [r5-eval-K2](10a-device-evaluation-kernels.md#r5-eval-k2-constants-per-lane-mixed-cards-in-one-vector-taken).
 - **On a card.** Not needed: the loop there holds each field of all steps side by side and its threads read whole rows.

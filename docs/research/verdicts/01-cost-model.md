@@ -96,6 +96,8 @@ Topic file: [01-cost-model.md](../01-cost-model.md). "New costs" below means 76 
 - **Improve or reopen.** Time the symbolic step of a 100,000-unknown design. Worth building if it exceeds 5% of a run that is repeated.
 - **Evidence.** argued. [r5 small 3. Candidates](../sources/r5/small/REPORT.md#3-candidates).
 
+**2026-12-22, campaign (machine).** Not now. The symbolic step is 3 to 6% of a one-thread run at 10,000 transistors, 35% on `tran_chain_100k` (in core, runners). Open again: at 50x its 25 to 120 ms are a third to all of what is allowed. First make the step cheaper; then a cache for repeated runs of one netlist. [report](../../../research/campaign/machine/REPORT.md)
+
 ### r5s-D11 Warm process: TAKEN (planned, for cards)
 
 **Campaign, 2026-12-22 (batch `card`): won on a card.** What a second run in one process saves there is not 0.35 ms but the driver's start: 260 ms on an H100, 152 on an A100 (measured, [run 1](../../../research/campaign/card/kernel/run1.txt)), about ten and five times the priced loop of `logic_10k`. At those prices 50x over one ngspice thread (140 ms) needs three runs a process on an H100 and two on an A100. **Taken for cards**; on a processor the arena is still enough.

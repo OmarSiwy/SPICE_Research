@@ -1,21 +1,21 @@
 # Batch `machine`: time per evaluation, assembly, memory, set-up, and 78 ideas that change no time
 
-154 ideas, and 6 of its own. Loops and decks stand beside this file; every verdict is in the ledger, closed ones with a line for processor and card in `paths.tsv`. **Modal closed before the first run.** Times come from GitHub's runners, shared machines: variants interleaved in one job, three or more jobs, so ratios are *indicative*. `home` marks the few run alone on our own Xeon. Nothing here was measured on 16 cores or on a card.
+154 ideas, and 6 of its own. Loops and decks stand beside this file; every verdict is in the ledger, closed ones with a line for processor and card in `paths.tsv`. **Modal closed before the first run.** Times come from GitHub's runners, shared machines: variants interleaved in one job, three or more jobs, so ratios are *indicative*. `home` marks two loops run on our own Xeon, alone by the lock's own check. Nothing here was measured on 16 cores or on a card.
 
 ## The answer
 
-1. **The kernel ran at width 4.** The planner had no row for it and took the factor's width. Width 8 gives x0.69 to 0.82 of the evaluate region with AVX-512 and x0.79 to 0.97 of a one-thread run, the same bits. Home: x0.75 to 0.88. Branch `kernel-rows`.
-2. **Around the kernel there is nothing left; in assembly there is.** The kernel is 85 to 92% of its region at 1,000 transistors and up. Assembly is 18 to 24% of a run on chains and `logic_1k`, 10 to 12% on `logic_10k`, and can be 3 to 5 times cheaper. Branch `assembly`.
+1. **The kernel ran at width 4.** The planner had no row for it and took the factor's width. Width 8 gives x0.69 to 0.82 of the evaluate region with AVX-512 and x0.79 to 0.97 of a one-thread run, the same bits. Branch `kernel-rows`.
+2. **Around the kernel there is nothing left; in assembly there is.** The kernel is 85 to 92% of its region at 1,000 transistors and up. Assembly is 18 to 24% of a run on chains and `logic_1k`, 20% on `sram_10k`, 10 to 12% on `logic_10k`, and can be 3 to 5 times cheaper. Branch `assembly`.
 3. **Small blocks want each transistor's cells in three lines,** and few blocks in flight want mixed cards.
-4. **Set-up will be the largest part of a 50x run.** SETUP_LINE
+4. **Set-up will be the largest part of a 50x run.** At 10,000 transistors building and symbolic work take 25 ms (`sram_10k`), 37 (`tran_chain_10k`) and 120 (`logic_10k`), 3 to 6% of today's run. Of what 50x allows that is half on the chain and over a third on logic. The largest part is building the matrix pattern and its pull maps: 23 of 34 ms, 67 of 119, 22 of 25. Leaving the sources out (r5s-S3) cuts their terms 2.5 to 4 times. At 100,000 the ordering of the chain takes 1,230 ms against 10: not linear, cause not looked for.
 
 ## Table
 
 | Idea | Measured | Line | Verdict |
 |---|---|---|---|
 | split of the region at 10,000, width 8, ns a transistor | gather 1.4 to 2.5, limit 6 to 10, kernel 86 to 91 (164 on AVX2), carry 2 to 3 | | |
-| cm-groups with r5s-S3 | x0.17 to 0.36 of the core's loop, copied; equal bits | alone failed (1.1 to 1.5x), together passed | taken |
-| cm-packed | a visit x0.29 to 0.36 at 8 blocks in flight, x0.20 to 0.32 at one; home x0.39 and 0.27 | passed | taken |
+| cm-groups with r5s-S3 | x0.17 to 0.36 of the core's loop, copied; home x0.19 to 0.32; equal bits | alone failed (1.1 to 1.5x), together passed | taken |
+| cm-packed | a visit x0.29 to 0.36 at 8 blocks in flight, x0.20 to 0.32 at one; home x0.36 and 0.31 | passed | taken |
 | r5-eval-K2, mixed cards | lists of 4 to 8: x0.51 to 0.58; of 64: x0.99 to 1.13 | passed | taken for lists; open for whole batches |
 | cm-accept | the region is 1.13 to 1.28x `linearize`; suspect: a kernel pass at each accepted step | | with the kernel builder |
 | fid-W2, `limitedLanes` | 41 to 55 us an iteration at 10,000, serial | | taken |
@@ -28,6 +28,9 @@
 | mem-pages | stage x0.99 to 1.00; cold `op_chain_100k` x0.84 | failed for the stage | taken for set-up |
 | r5-check-denormal | x0.98 to 1.02 up to 1,000 V | failed | closed |
 | ES-C7b, ES-colour, r5s-D8 | 0 to 9% of slopes; 18 and 68 colours at 10,000 | failed | closed |
+| lin-symbolic-large, the elimination tree | 1.0 to 1.3 ms against 9.6 to 10.9 of the pruned walk, two layouts | passed | taken for layouts |
+| ES-N10, 100,000 transistors | build 5 ms, symbolic 86 to 1,500 | | taken: the ordering |
+| D-A3s, r5s-D10, small-D10 | after r5s-S3 | | open |
 | D-A1p, D-C10, ES-reorder-inst, r5-eval-GaC | 1 to 2.6% | bound | closed |
 
 **decide.txt**: 78 decided, 31 take, 25 not now, 21 discard, 1 the owner's (REF-P6: what carries the plan now has had no recorded patent search). Those that would have caught a real mistake:
@@ -66,14 +69,15 @@ Not run together: the parts live in three branches. By shares of a one-thread ru
 
 ## What I distrust
 
-- Every time but the home ones, and those shared a host. No AMD machine of ours, no second run on another day.
+- Every time but the home ones. No second run on another day.
+- The set-up times come from one or two runners each; `structure` and `ordering` are my own ticks.
 - `assemble_loop` copies the core's loop and costs 1.1 to 1.6 times its ns a slot. It leaves out the source currents' rows.
 - `cm-accept`: that the pass is all of the remainder, and that the point is the last evaluated one.
 - `visit_loop` uses invented waveforms on the deck's real blocks, and every transistor has its own model at every step.
 
 ## Left
 
-Not done: lin-compressed. Waiting for real cores (`modal-wanted.tsv`): adm-awake, r5-run-R1, R2, R3, R13, D-D22, r4-bwcap, r4-numa, ES15-Outer. mem-stream's own line at 16 threads.
+Not done: lin-compressed, the cause of the ordering's growth, first touch on more than one core. Waiting for real cores (`modal-wanted.tsv`): adm-awake, r5-run-R1, R2, R3, R13, D-D22, r4-bwcap, r4-numa, ES15-Outer. mem-stream's own line at 16 threads.
 
 ## Running it
 

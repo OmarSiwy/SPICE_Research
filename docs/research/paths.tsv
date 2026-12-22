@@ -242,7 +242,6 @@ r5-S9	closed, measured: its verdict	not judged
 r5-valuesonly	closed, measured: 1.29 to 1.36x fewer factors against 2.5 to 2.8x for r3-P3	closed, priced: r3-P3 has fewer factors at the same rounds, and the levels of a factor are the time there
 r5-W11	closed, measured: its verdict	not judged
 r5s-D1	closed, measured: its verdict	not judged
-r5s-D10	closed, argued: its verdict	not judged
 r5s-D12	closed, measured: its verdict	not judged
 r5s-D2	closed, measured: its verdict	not judged
 r5s-D3	closed, measured: its verdict	not judged
@@ -269,7 +268,6 @@ RS-Acc0	closed, measured: its verdict	not judged
 RS-Grow	measured: 0.77x at equal error on wire-only circuits (line 1.1x), 0.86 to 0.99x elsewhere; 1.22x only with 50 overlapping ramps	counted: it can only save dependent steps, and at equal error it adds them (0.77 to 1.0x), so a card loses as the CPU does
 SH-bjt	changes no cost	changes no cost
 SH-vdmos	changes no cost	changes no cost
-small-D10	closed, argued: its verdict	not judged
 src-growth	measured: the same idea as RS-Grow, 0.77x at equal error	counted: as RS-Grow, more dependent steps at equal error
 src-memo	closed, counted: at most 3.1% of the evaluations left	closed, priced: a launch of 10,000 devices costs 36 us and one of a few hundred 34.5 (H100 rows), so work saved there is no time saved
 sv-ac-planes	taken: 1.2x to 2.5x, measured in the race	open there: a host kernel; a card's factor and sweeps have their own rows
