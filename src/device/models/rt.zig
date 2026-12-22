@@ -12,6 +12,7 @@
 //! - `pub const noise_generators`
 //! - `pub inline fn eval(comptime S: type, x: [2]S.V, model: Model, instance: contract.Lanes(Instance, S.V)) contract.Rows(@This(), S)`
 //! - `pub inline fn noise(comptime S: type, x: [2]S.V, model: Model, instance: contract.Lanes(Instance, S.V)) [1]S.V`
+//! - `pub fn dcPattern(model: Model) [2]contract.Mask`
 
 const contract = @import("../contract.zig");
 const physics = @import("../physics.zig");
@@ -76,6 +77,12 @@ pub inline fn noise(
     _ = x;
     const F = S.Lane;
     return .{F.splat(4 * physics.boltzmann * model.temperature) * conductance(F, model, instance)};
+}
+
+/// The pattern of every card: nothing switches off at DC.
+pub fn dcPattern(model: Model) [2]contract.Mask {
+    _ = model;
+    return jac_pattern;
 }
 
 comptime {

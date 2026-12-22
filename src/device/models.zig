@@ -5,7 +5,8 @@
 //! that runs them; each production model of the build (`build/models.zig`,
 //! named by `production`) is a layout record and the entries of the model
 //! library (`vera_map.zig`), so the core compiles nothing per production
-//! model. Every model has a layout record (`layoutOf`), which is all the
+//! model; a straight-line kernel of a production model is one more such
+//! pair, after them. Every model has a layout record (`layoutOf`), which is all the
 //! layout, staging and stamping code reads; only the evaluation dispatches
 //! on the two kinds, once per batch.
 //! Cites: build brief 4.4 ("Hand-write the five models"); circuit-sim-by-hand
@@ -17,8 +18,11 @@
 //! - `pub fn Device(comptime kind: HandWritten) type`: the namespace of a hand-written model.
 //! - `pub fn handWrittenOf(kind: Kind) ?HandWritten`: the hand-written model `kind` names, or null.
 //! - `pub fn productionOf(kind: Kind) ?u16`: the production model `kind` names, or null.
+//! - `pub fn inLanes(kind: Kind) bool`: whether it is evaluated several elements at a time.
+//! - `pub fn modelOfKernel(kind: Kind) Kind`: the model whose cards a kernel serves.
+//! - `pub fn kindOfProduction(index: u16) Kind`: the kind of a production model or kernel.
 //! - `pub fn layoutOf(kind: Kind) *const abi.Layout`: what a model declares, as data.
-//! - `pub fn entriesOf(kind: Kind) *const abi.Entries`: a production model's library entries.
+//! - `pub fn entriesOf(kind: Kind) *const abi.Evaluations`: a production model's evaluation entries.
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -36,7 +40,8 @@ const nand = @import("models/nand.zig");
 
 /// One tag per device model; a circuit batch stores its backing integer.
 /// The hand-written models come first, by their `name`, then the
-/// production models in name order. Adding a hand-written model is one
+/// production models in name order, then their kernels, in the order a card
+/// is offered to them. Adding a hand-written model is one
 /// file under `models/` and one entry of `hand_written`; a production
 /// model is one `.va` file under the repository's `models/`.
 pub const Kind = kinds: {
@@ -84,6 +89,24 @@ pub fn productionOf(kind: Kind) ?u16 {
     return if (tag >= hand_written.len) @intCast(tag - hand_written.len) else null;
 }
 
+/// Whether `kind` is evaluated several elements at a time: every
+/// hand-written model, and of the production models the kernels.
+pub fn inLanes(kind: Kind) bool {
+    const index = productionOf(kind) orelse return true;
+    return vera_map.baseOf(index) != index;
+}
+
+/// The model whose cards kernel `kind` serves; `kind` itself for a model.
+pub fn modelOfKernel(kind: Kind) Kind {
+    return kindOfProduction(vera_map.baseOf(productionOf(kind) orelse return kind));
+}
+
+/// The kind of production model or kernel `index` of `vera_map`.
+pub fn kindOfProduction(index: u16) Kind {
+    assert(index < vera_map.count);
+    return @fromBackingInt(@intCast(hand_written.len + index));
+}
+
 /// What model `kind` declares, as the plain record a production model's
 /// library exports: counts, the staging order of its outputs, its charge
 /// stamps, its defaults. For a hand-written model it is computed from the
@@ -93,9 +116,9 @@ pub fn layoutOf(kind: Kind) *const abi.Layout {
     return vera_map.layout(productionOf(kind).?);
 }
 
-/// The library entries of production model `kind`.
+/// The evaluation entries of production model `kind`.
 /// Asserts that `kind` is a production model.
-pub fn entriesOf(kind: Kind) *const abi.Entries {
+pub fn entriesOf(kind: Kind) *const abi.Evaluations {
     return vera_map.entries(productionOf(kind).?);
 }
 
@@ -156,6 +179,7 @@ fn layoutFrom(comptime D: type) abi.Layout {
         .field_count = fields.len,
         .generator_count = generators.len,
         .limits = contract.declares(D, .limit),
+        .seeds = contract.seeds(D),
         .word_count = @typeInfo(D.Model).@"struct".field_names.len,
         .state_count = state_fields.len,
         .linearize_count = outputs.len,

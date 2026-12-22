@@ -1,6 +1,19 @@
-run card-couple-2 for c-card 7d50052 at 17:13:45 | in_progress 
+run card-couple-2 for c-card 7d50052 at 17:13:45 | completed success
 --- job data: success
---- job 1: in_progress
+--- job 1: success
+logic_10k .ngspice {'tran': {'steps': 101, 'rejected': 0, 'iterations': 286}}
+logic_10k .fine {'tran': {'steps': 101, 'rejected': 0, 'iterations': 286}}
+logic_10k       width variant          steps  rej rounds evals/dev  applied a round  most  in all     worst        rms   moved added error (worst, rms) on its own grid
+logic_10k           1 sweep!!            101    0    286       286        0     0.0     0     286   0.01523  0.0002245 1.3e-05 2.36e-09 1.43e-11   
+logic_10k           1 block:1e-3!!       101    0    292       292     2257     7.7    11    2549   0.01523  0.0002245 1.3e-05 5.76e-08 5.03e-10   blocks 3000, largest 2, levels 2, entries 9666, step factors 0
+logic_10k           1 net:1e-3!!         101    0    291       291     2306     7.9    11    2597   0.01523  0.0002245 1.3e-05 8.95e-08 8.38e-10   blocks 3000, largest 2, levels 2, entries 9666, step factors 19
+logic_10k           1 block:1e-1!!       101    0    385       385     1206     3.1     5    1591   0.01523  0.0002245 1.3e-05 3.10e-06 6.04e-08   blocks 3000, largest 2, levels 2, entries 9666, step factors 0
+logic_10k           1 block:1e-2!!       101    0    297       297     1613     5.4     8    1910   0.01523  0.0002245 1.2e-05 7.22e-07 9.89e-09   blocks 3000, largest 2, levels 2, entries 9666, step factors 0
+logic_10k          32 sweep!!            101    0     23       649        0     0.0     0      23   0.01523  0.0002245 1.3e-05 7.91e-07 5.12e-09   
+logic_10k          32 block:1e-3!!       101    0     23       649      175     7.6    10     198   0.01523  0.0002245 1.3e-05 7.85e-07 5.14e-09   blocks 3000, largest 2, levels 2, entries 9666, step factors 0
+logic_10k          32 net:1e-3!!         101    0     23       651      272    11.8    19     295   0.01523  0.0002245 1.3e-05 7.85e-07 5.36e-09   blocks 3000, largest 2, levels 2, entries 9666, step factors 35
+logic_10k          32 block:1e-1!!       101    0     33      1006       83     2.5     4     116   0.01523  0.0002245 1.3e-05 8.84e-06 1.17e-07   blocks 3000, largest 2, levels 2, entries 9666, step factors 0
+logic_10k          32 block:1e-2!!       101    0     27       824      131     4.9     7     158   0.01522  0.0002245 1.3e-05 9.59e-07 1.06e-08   blocks 3000, largest 2, levels 2, entries 9666, step factors 0
 --- job 2: success
 logic_10k .ngspice {'tran': {'steps': 101, 'rejected': 0, 'iterations': 286}}
 logic_10k .fine {'tran': {'steps': 101, 'rejected': 0, 'iterations': 286}}

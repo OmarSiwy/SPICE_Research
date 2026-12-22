@@ -12,6 +12,7 @@
 //! - `pub const Model = extern struct`, `pub const Instance = extern struct`
 //! - `pub const jac_rows`, `pub const jac_pattern`
 //! - `pub inline fn eval(comptime S: type, x: [2]S.V, model: Model, instance: contract.Lanes(Instance, S.V)) contract.Rows(@This(), S)`
+//! - `pub fn dcPattern(model: Model) [2]contract.Mask`
 
 const contract = @import("../contract.zig");
 
@@ -53,6 +54,12 @@ pub inline fn eval(
     const across = v.p.sub(v.n);
     const current = across.mul(S.lift(instance.g1)).add(across.mul(across).mul(across).mul(S.lift(instance.g3)));
     return contract.rows(@This(), S, .{ .p = current, .n = current.neg() });
+}
+
+/// The pattern of every card: nothing switches off at DC.
+pub fn dcPattern(model: Model) [2]contract.Mask {
+    _ = model;
+    return jac_pattern;
 }
 
 comptime {
