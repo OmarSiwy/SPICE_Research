@@ -883,7 +883,7 @@ def main():
 def summary(record):
     ng = record["ngspice"]
     print(f"{record['case']}: {record['size']} load {record['load_before']} -> {record['load_after']}")
-    print(f"  ngspice, one thread, analysis {ng['analysis_s']['median'] * 1e3:.3f} ms [{ng['analysis_s']['min'] * 1e3:.3f}, "
+    print(f"  ngspice, KLU on one thread (the gain over its fastest: fastest.py), analysis {ng['analysis_s']['median'] * 1e3:.3f} ms [{ng['analysis_s']['min'] * 1e3:.3f}, "
           f"{ng['analysis_s']['max'] * 1e3:.3f}] parse {ng['parse_s']['median'] * 1e3:.3f} process "
           f"{ng['process_wall_s']['median'] * 1e3:.1f}; iterations {ng['iterations']} (tran {ng['transient_iterations']}) "
           f"accepted {ng['accepted']} rejected {ng['rejected']} {ng['ladder']}")
