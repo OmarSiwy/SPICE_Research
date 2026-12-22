@@ -20,6 +20,7 @@
 //! - `pub const rounds_kept`: rounds a lane's points and turns stay readable.
 //! - `pub const past_points`: the published points a step reads.
 //! - `pub const Point = struct`: one step at one iterate.
+//! - `pub const Known = struct`: what a lane has heard of the published steps.
 //! - `pub const Turn = struct`: one round of a lane.
 //!     - `pub fn onPast(turn: *const Turn) [4][]const f64`
 //! - `pub const Sizes = struct`: what a lane is sized by beside the circuit.
@@ -94,8 +95,21 @@ pub const Move = enum(u8) {
     idle,
 };
 
-/// One round of a lane: written by its owner in four phases, each read by
-/// the others once its flag stands at the round.
+/// What a lane has heard of the published steps.
+pub const Known = struct {
+    /// Whether the run ended at the lane's step or before it.
+    ended: bool,
+    /// The last published point, and the order-2 bound of its step.
+    settled: *const Point,
+    last_promoted: f64,
+};
+
+/// One round of a lane, written by its owner in three phases, each read by
+/// the others once its flag stands at the round. A lane does not wait for
+/// the ones behind it before it goes on to its next phase, so no phase may
+/// write what an earlier one of the round has shown: what changes in a
+/// round is held twice (`known` and `heard`, `successor` and `onward`).
+/// The one exception, a step cut at a crossing, waits (`crossing.zig`).
 pub const Turn = struct {
     round: u32,
     /// The step the lane holds, counted from the start point, step 0.
@@ -109,6 +123,9 @@ pub const Turn = struct {
     attempt: clock.State,
     weights: clock.StepWeights,
     point: *Point,
+    known: Known,
+    /// The state the step after this one starts from, as far as known.
+    successor: clock.State,
     /// The points before it, newest first: at the front from the start of
     /// the round, elsewhere once swept.
     past: [past_points]*const Point,
@@ -119,14 +136,9 @@ pub const Turn = struct {
     /// Whether the step was accepted, or taken again, by ngspice's test.
     published: bool,
     rejected: bool,
-    /// Whether the run ended at this step or before it.
-    ended: bool,
+    heard: Known,
     /// Where an accepted or rejected attempt leaves the clock.
     after: clock.State,
-    /// The last published point the lane knows of, and the order-2 bound
-    /// of its step.
-    settled: *const Point,
-    last_promoted: f64,
     /// Whether the lane stands where its bounds mean something, and
     /// whether its update was no number.
     near: bool,
@@ -138,8 +150,8 @@ pub const Turn = struct {
     changed: bool,
     next: clock.State,
     next_weights: clock.StepWeights,
-    /// The state the step after this one starts from, as far as known.
-    successor: clock.State,
+    /// `successor`, for the next round.
+    onward: clock.State,
 
     /// The weights the step puts on its past, as the companion reads them
     /// (`integrate.companion.history`): one column of one lane each.

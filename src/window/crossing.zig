@@ -67,6 +67,8 @@ pub fn locate(window: anytype, context: anytype, lane: anytype, turn: *Turn) eve
 pub fn cut(window: anytype, context: anytype, lane: anytype, turn: *Turn, theta: f64) void {
     assert(theta > 0);
     assert(theta <= 1);
+    // Lanes entering behind it in this round start from the iterate `x`.
+    for (turn.step + 1..turn.first + window.lanes.len) |step| _ = window.waited(context, .ready, step, turn.round);
     const point = turn.point;
     @memcpy(point.x, point.updated);
     @memcpy(point.slope, lane.moved);

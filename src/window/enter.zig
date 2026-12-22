@@ -42,23 +42,23 @@ pub fn ready(window: anytype, context: anytype, lane: anytype, round: u32) void 
         next.attempt = turn.next;
         next.weights = turn.next_weights;
         next.live = turn.move != .idle;
+        next.known = turn.heard;
+        next.successor = turn.onward;
         if (!turn.front) next.front = window.turnOf(lane.step - 1, round).published;
-        if (!turn.ended and turn.move == .enter and !next.front) before = window.waited(context, .ready, lane.step - 1, next_round);
+        if (!turn.heard.ended and turn.move == .enter and !next.front) before = window.waited(context, .ready, lane.step - 1, next_round);
     } else {
         // Step 0 leads round 0, so step 1 is the first after a round's last too.
         const led = if (round == 0) lane.step == 1 else lane.turnAt(round).front;
         next.* = undefined;
         const pred = if (led) window.waited(context, .graded, lane.step - 1, round) else window.waited(context, .ready, lane.step - 1, next_round);
-        next.ended = pred.ended;
-        next.settled = pred.settled;
-        next.last_promoted = pred.last_promoted;
+        next.known = if (led) pred.heard else pred.known;
         next.front = led and pred.published;
         next.move = .enter;
         before = pred;
         if (next.front) {
             next.past = .{ pred.point, pred.past[0], pred.past[1] };
             next.successor = pred.after;
-        } else if (!pred.ended) {
+        } else if (!next.known.ended) {
             if (led) before = window.waited(context, .ready, lane.step - 1, next_round);
             next.successor = before.?.successor;
         }
@@ -69,7 +69,8 @@ pub fn ready(window: anytype, context: anytype, lane: anytype, round: u32) void 
     next.published = false;
     next.rejected = false;
     next.changed = false;
-    if (!next.ended) {
+    next.heard = next.known;
+    if (!next.known.ended) {
         const controlled = probe.begin(site.io);
         if (joins) {
             // The step's start is `successor` as the step before left it; what follows it is a guess.
@@ -77,7 +78,7 @@ pub fn ready(window: anytype, context: anytype, lane: anytype, round: u32) void 
             next.live = from.status == .running;
             if (next.live) {
                 next.attempt, next.weights = clock.propose(window.track.lane, window.track.breakpoints, from);
-                next.successor = grid.forecast(window.track, next.attempt, null, next.last_promoted);
+                next.successor = grid.forecast(window.track, next.attempt, null, next.known.last_promoted);
             }
         }
         if (next.live) place(window, context, lane, round, next, before);
@@ -106,7 +107,7 @@ fn place(window: anytype, context: anytype, lane: anytype, round: u32, next: *Tu
             const second = if (next.front) next.past[1] else if (before.?.front) before.?.past[0] else window.waited(context, .ready, lane.step - 2, next.round).point;
             sweep.extrapolate(context.pool, context.width, last.x[0..n], second.x[0..n], next.weights.predict, x[0..n]);
             // Limited against a published point: an iterate before it may be volts off.
-            assembly.seedLimits(context.circuit, context.layout, &lane.stage, next.settled.x, context.pool);
+            assembly.seedLimits(context.circuit, context.layout, &lane.stage, next.known.settled.x, context.pool);
             lane.iterates = 0;
             lane.led = 0;
         },
@@ -116,7 +117,7 @@ fn place(window: anytype, context: anytype, lane: anytype, round: u32, next: *Tu
     lane.sourcesAt(context, next.attempt.at);
     // A step far ahead starts across edges it has not seen: its sources are known.
     if (window.lanes.len > 1) knownNodes(context.circuit, lane.volts, x);
-    if (!next.front) hold(context.system.voltage, window.band, next.settled.x[0..n], x[0..n]);
+    if (!next.front) hold(context.system.voltage, window.band, next.known.settled.x[0..n], x[0..n]);
 }
 
 /// The window's trajectory in round `round` at `time`, for step

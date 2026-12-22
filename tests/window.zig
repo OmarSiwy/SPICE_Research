@@ -114,13 +114,22 @@ fn transient(gpa: Allocator, arena: Allocator, circuit: *const Circuit, params: 
 }
 
 /// The run of the chain from its input-low state.
-fn chainParams(start: []const f64) tran.Params {
-    return .{ .end = end, .print_step = print_step, .start = .{ .initial = start } };
+fn chainParams(start: []const f64, step: f64) tran.Params {
+    return .{ .end = end, .print_step = step, .start = .{ .initial = start } };
 }
 
 /// A few periods of the ring from its kicked state.
 fn ringParams(start: []const f64, watched: []const tran.Crossing) tran.Params {
     return .{ .end = 5e-9, .print_step = 50e-12, .start = .{ .initial = start }, .crossings = watched };
+}
+
+/// The first of every run of events closer than 0.1 ps, in `arena`.
+fn placesOf(arena: Allocator, times: []const f64) ![]const f64 {
+    var places: std.ArrayList(f64) = .empty;
+    for (times, 0..) |at, index| {
+        if (index == 0 or at - times[index - 1] > 0.1e-12) try places.append(arena, at);
+    }
+    return places.items;
 }
 
 /// The lane of a transient that takes ngspice's grid.
@@ -283,35 +292,45 @@ test "a window of one lane keeps the loop's steps and iterations on BSIM4" {
     defer circuit.deinit();
     const start = try circuits.cmosLow(gpa, shape);
     defer gpa.free(start);
-    try expectLoop(gpa, &circuit, chainParams(start), start, 4096);
+    try expectLoop(gpa, &circuit, chainParams(start, print_step), start, 4096);
 }
 
-test "watched crossings settle on every width as in the loop" {
-    // Oracle: the loop's own events on the same ring: as many, in the same order, each
-    // within a fiftieth of a gate's delay (load_ohms times output_farads, 200 ps), which
-    // is what the truncation tolerance leaves two step sequences; and every event is an
-    // accepted point standing on its level.
+test "watched crossings settle on every width where the loop has them" {
+    // Oracle: the loop's own events on the driven chain, whose phase its source fixes: a
+    // node crosses its level at as many places, each within 2 ps of the loop's, what the
+    // truncation tolerance leaves two step sequences on an edge; and every event is an
+    // accepted point standing on a watched level. A crossing cut an ulp short of its level is
+    // crossed again at once, in the loop too, so events within 0.1 ps count as one.
     const gpa = testing.allocator;
-    var circuit = try circuits.ring(gpa, ring);
+    var circuit = try circuits.cmosChain(gpa, .bsim4va, shape);
     defer circuit.deinit();
-    const start = try circuits.kicked(gpa, ring, circuits.supply_volts);
+    const start = try circuits.cmosLow(gpa, shape);
     defer gpa.free(start);
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
-    const params = ringParams(start, &ring_watched);
+    const watched = [_]tran.Crossing{
+        .{ .node = .from(4), .threshold = circuits.cmos_supply_volts / 2 },
+        .{ .node = .from(6), .threshold = circuits.cmos_supply_volts / 2 },
+    };
+    var params = chainParams(start, print_step);
+    params.crossings = &watched;
     const row = circuit.unknown_count + 1;
     const loop = try transient(gpa, arena.allocator(), &circuit, params, 1, 1);
-    try testing.expect(loop.events.len >= 4);
+    const places = try placesOf(arena.allocator(), loop.events);
+    try testing.expect(places.len >= 4);
     for ([_]u32{ 2, 4, 8 }) |lanes| {
+        const alone = try transient(gpa, arena.allocator(), &circuit, params, lanes, 1);
         const ran = try transient(gpa, arena.allocator(), &circuit, params, lanes, 2);
-        try testing.expectEqual(loop.events.len, ran.events.len);
-        for (loop.events, ran.events) |want, at| {
-            try testing.expectApproxEqAbs(want, at, 4e-12);
+        try testing.expectEqualSlices(u8, std.mem.sliceAsBytes(alone.data), std.mem.sliceAsBytes(ran.data));
+        const found = try placesOf(arena.allocator(), ran.events);
+        try testing.expectEqual(places.len, found.len);
+        for (places, found) |want, at| try testing.expectApproxEqAbs(want, at, 2e-12);
+        for (ran.events) |at| {
             const point = for (0..ran.data.len / row) |index| {
                 if (ran.data[index * row] == at) break ran.data[index * row + 1 ..][0..circuit.unknown_count];
             } else return error.TestUnexpectedResult;
             var nearest = std.math.inf(f64);
-            for (ring_watched) |crossing| nearest = @min(nearest, @abs(point[crossing.node.index()] - crossing.threshold));
+            for (watched) |crossing| nearest = @min(nearest, @abs(point[crossing.node.index()] - crossing.threshold));
             try testing.expect(nearest < 1e-3);
         }
     }
@@ -320,19 +339,21 @@ test "watched crossings settle on every width as in the loop" {
 test "every width gives the same bytes on one worker and on several" {
     // Oracle: the same window on one worker, whose lanes run one after another: any value a
     // lane read before it was final, or after it was overwritten, would differ on some run.
-    // Several runs a worker count, since the interleaving is the host's.
+    // Several runs a worker count, since the interleaving is the host's; and a second grid,
+    // of steps five times as long, which the truncation test cuts and the guesses miss, so
+    // lanes move and enter while others sweep.
     const gpa = testing.allocator;
     var circuit = try circuits.cmosChain(gpa, .bsim4va, shape);
     defer circuit.deinit();
     const start = try circuits.cmosLow(gpa, shape);
     defer gpa.free(start);
-    for ([_]u32{ 2, 3, 4, 8, 13 }) |lanes| {
+    for ([_]f64{ print_step, 5 * print_step }) |step| for ([_]u32{ 2, 3, 4, 8, 13 }) |lanes| {
         var arena: std.heap.ArenaAllocator = .init(gpa);
         defer arena.deinit();
-        const alone = try transient(gpa, arena.allocator(), &circuit, chainParams(start), lanes, 1);
+        const alone = try transient(gpa, arena.allocator(), &circuit, chainParams(start, step), lanes, 1);
         try testing.expectEqual(.complete, alone.status);
-        for ([_]u32{ 2, 3, 4, 2 }) |workers| {
-            const together = try transient(gpa, arena.allocator(), &circuit, chainParams(start), lanes, workers);
+        for ([_]u32{ 2, 3, 4, 2, 2 }) |workers| {
+            const together = try transient(gpa, arena.allocator(), &circuit, chainParams(start, step), lanes, workers);
             try testing.expectEqualDeep(alone.steps.accepted, together.steps.accepted);
             try testing.expectEqual(alone.steps.rejected, together.steps.rejected);
             try testing.expectEqual(alone.steps.iterations, together.steps.iterations);
@@ -340,7 +361,7 @@ test "every width gives the same bytes on one worker and on several" {
             try testing.expectEqual(alone.steps.moves, together.steps.moves);
             try testing.expectEqualSlices(u8, std.mem.sliceAsBytes(alone.data), std.mem.sliceAsBytes(together.data));
         }
-    }
+    };
 }
 
 test "every accepted step of a window passes ngspice's test and stands on ngspice's grid" {
@@ -358,8 +379,8 @@ test "every accepted step of a window passes ngspice's test and stands on ngspic
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
     for ([_]u32{ 4, 8, 16 }) |lanes| {
-        const ran = try transient(gpa, arena.allocator(), &circuit, chainParams(start), lanes, 2);
-        const cut = try certify(gpa, &circuit, chainParams(start), ran.data);
+        const ran = try transient(gpa, arena.allocator(), &circuit, chainParams(start, print_step), lanes, 2);
+        const cut = try certify(gpa, &circuit, chainParams(start, print_step), ran.data);
         try testing.expect(cut * 10 <= ran.steps.accepted);
     }
 }
@@ -376,11 +397,11 @@ test "a window needs a fraction of the rounds and a little more work" {
     defer gpa.free(start);
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
-    const loop = try transient(gpa, arena.allocator(), &circuit, chainParams(start), 1, 1);
+    const loop = try transient(gpa, arena.allocator(), &circuit, chainParams(start, print_step), 1, 1);
     try testing.expectEqual(loop.steps.iterations, loop.steps.rounds);
     const one: f64 = @floatFromInt(loop.steps.iterations);
     for ([_]u32{ 4, 8, 16 }, [_]f64{ 2.7, 4.0, 4.7 }, [_]f64{ 1.61, 2.29, 3.83 }) |lanes, fewer, more| {
-        const ran = try transient(gpa, arena.allocator(), &circuit, chainParams(start), lanes, 2);
+        const ran = try transient(gpa, arena.allocator(), &circuit, chainParams(start, print_step), lanes, 2);
         try testing.expect(@as(f64, @floatFromInt(ran.steps.rounds)) * fewer <= one);
         try testing.expect(@as(f64, @floatFromInt(ran.steps.iterations)) <= more * one);
         const last = ran.data.len - circuit.unknown_count;

@@ -24,9 +24,9 @@ pub fn grade(window: anytype, context: anytype, lane: anytype, round: u32) void 
     const site = context.site;
     const turn = lane.turnAt(round);
     const track = window.track;
-    if (!turn.ended and turn.published) {
-        turn.successor = turn.after;
-    } else if (!turn.ended) {
+    if (!turn.heard.ended and turn.published) {
+        turn.onward = turn.after;
+    } else if (!turn.heard.ended) {
         const graded = probe.begin(site.io);
         const bounds: ?grid.Bounds = if (turn.live and !turn.rejected) boundsOf(window, context, turn, null) else null;
         probe.end(graded, site.io, site.ledger, site.worker, site.query, .step_control, 1);
@@ -46,7 +46,7 @@ pub fn grade(window: anytype, context: anytype, lane: anytype, round: u32) void 
                 turn.changed = true;
             }
         }
-        turn.successor = if (turn.move == .idle) turn.next else grid.forecast(track, turn.next, if (turn.move == .keep) bounds else null, turn.last_promoted);
+        turn.onward = if (turn.move == .idle) turn.next else grid.forecast(track, turn.next, if (turn.move == .keep) bounds else null, turn.heard.last_promoted);
     }
     lane.graded.raise(site.io, round);
     if (turn.step + 1 == turn.first + window.lanes.len) window.finished.raise(site.io, round);
@@ -79,7 +79,7 @@ pub fn boundsOf(window: anytype, context: anytype, turn: *const Turn, rates: ?[2
 /// unless its attempt was rejected.
 fn regrid(track: grid.Track, turn: *Turn, pred: ?*const Turn) void {
     if (pred == null and !turn.rejected) return;
-    const from = if (turn.rejected) turn.after else pred.?.successor;
+    const from = if (turn.rejected) turn.after else pred.?.onward;
     if (from.status != .running) {
         turn.move = .idle;
         turn.next = from;

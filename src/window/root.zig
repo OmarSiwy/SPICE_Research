@@ -323,6 +323,7 @@ fn Window(comptime T: type) type {
             window.origin_point = point.*;
 
             const state: clock.State = .init(window.track.lane, window.track.breakpoints[0]);
+            const known: lane_file.Known = .{ .ended = false, .settled = &window.origin_point, .last_promoted = std.math.inf(f64) };
             window.origin = .{
                 .round = 0,
                 .step = 0,
@@ -331,21 +332,21 @@ fn Window(comptime T: type) type {
                 .attempt = state,
                 .weights = undefined,
                 .point = &window.origin_point,
+                .known = known,
+                .successor = state,
                 .past = @splat(&window.origin_point),
                 .first = 0,
                 .published = true,
                 .rejected = false,
-                .ended = false,
+                .heard = known,
                 .after = state,
-                .settled = &window.origin_point,
-                .last_promoted = std.math.inf(f64),
                 .near = true,
                 .lost = false,
                 .move = .keep,
                 .changed = false,
                 .next = state,
                 .next_weights = undefined,
-                .successor = state,
+                .onward = state,
             };
             window.last = &window.origin_point;
             window.end = state;
@@ -413,7 +414,7 @@ fn Window(comptime T: type) type {
             byStep(mine);
             for (mine) |lane| enter.ready(window, context, lane, 0);
             var round: u32 = 1;
-            while (!mine[0].turnAt(round).ended) : (round += 1) {
+            while (!mine[0].turnAt(round).heard.ended) : (round += 1) {
                 assert(round < rounds_max);
                 for (mine) |lane| {
                     if (lane.turnAt(round).live) lane.evaluate(window.gpa, context, &window.charges, lane.turnAt(round)) catch window.out_of_memory.store(true, .release);
@@ -423,7 +424,7 @@ fn Window(comptime T: type) type {
                 byStep(mine);
                 for (mine) |lane| enter.ready(window, context, lane, round);
             }
-            if (std.debug.runtime_safety) for (mine) |lane| assert(lane.turnAt(round).ended);
+            if (std.debug.runtime_safety) for (mine) |lane| assert(lane.turnAt(round).heard.ended);
         }
 
         /// The turn of step `step` in round `round`, which its lane must have reached.

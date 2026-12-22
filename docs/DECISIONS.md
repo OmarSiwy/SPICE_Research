@@ -3347,6 +3347,15 @@ the placement, recorded with the result. With fewer workers than lanes an
 owner holds several, dealt round-robin, and does each phase for all of them
 in step order; every wait is then on an earlier (round, phase, step), so no
 worker count can deadlock.
+A lane never waits for the ones behind it, so what one phase of a round has
+shown no later phase of that round may write: a value that changes in a round
+is held twice (`Turn.known` and `heard`, `successor` and `onward`). The first
+version held `successor` once; the front regraded itself while the entering
+lane still read it, and nearly every run on two workers differed from one
+worker's on `tran_chain_100` at a print step of 50 ps. The tests' own chain,
+whose guesses rarely miss, did not show it; its second grid is there for that.
+A step cut at a crossing changes its published values, so it alone waits
+until every lane is ready.
 
 **TW8. The replay reference belongs to a (transistor, lane) pair, and a lane owns its planes.**
 The seam for plan item 1C: a lane's stage, and so any reference kept in it,

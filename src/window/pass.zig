@@ -42,20 +42,18 @@ pub fn pass(window: anytype, context: anytype, lane: anytype, round: u32) void {
     if (!turn.front) {
         const pred = window.waited(context, .swept, lane.step - 1, round);
         turn.first = pred.first;
-        turn.ended = pred.ended;
-        turn.settled = pred.settled;
-        turn.last_promoted = pred.last_promoted;
+        turn.heard = pred.heard;
         turn.past = .{ pred.point, pred.past[0], pred.past[1] };
-        if (pred.published and turn.live and !turn.ended) {
+        if (pred.published and turn.live and !turn.heard.ended) {
             const exact, const weights = clock.propose(window.track.lane, window.track.breakpoints, pred.after);
             leads = grid.same(exact, turn.attempt);
             if (leads) turn.attempt = exact;
             if (leads) turn.weights = weights;
         }
     } else if (window.out_of_memory.load(.acquire)) {
-        turn.ended = true;
+        turn.heard.ended = true;
     }
-    if (turn.live and !turn.ended) {
+    if (turn.live and !turn.heard.ended) {
         const passed = update(window, context, lane, turn);
         lane.led += @intFromBool(leads);
         if (leads) judge(window, context, lane, turn, passed);
@@ -122,7 +120,7 @@ fn judge(window: anytype, context: anytype, lane: anytype, turn: *Turn, moved: s
     probe.end(measured, site.io, site.ledger, site.worker, site.query, .step_control, 1);
     if (turn.published) publish(window, context, lane, turn, outcome);
     if (turn.after.status == .running) return;
-    turn.ended = true;
+    turn.heard.ended = true;
     window.end = turn.after;
     window.rounds = turn.round;
 }
@@ -143,8 +141,8 @@ fn publish(window: anytype, context: anytype, lane: anytype, turn: *Turn, outcom
     }
     @memcpy(point.carried, point.charge);
     window.watch.settle(0, point.x);
-    turn.settled = point;
-    turn.last_promoted = outcome.promoted;
+    turn.heard.settled = point;
+    turn.heard.last_promoted = outcome.promoted;
     window.waveform.append(window.gpa, point.time, point.x[0..n], 0, 1) catch window.out_of_memory.store(true, .release);
     if (!std.math.isNan(turn.after.event_time)) window.waveform.events.append(window.gpa, turn.after.event_time) catch window.out_of_memory.store(true, .release);
     window.last = point;
