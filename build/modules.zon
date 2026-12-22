@@ -57,6 +57,8 @@
         // out; neither imports a registry.
         .{ .name = "sched", .path = "src/sched/root.zig", .imports = .{ "core", "exec" } },
         .{ .name = "plan", .path = "src/plan/root.zig", .imports = .{ "core", "probe", "exec" } },
+        // How long a run will take: rounds, the machine's stage rows, the log of earlier runs. Pure, on the planner's data.
+        .{ .name = "forecast", .path = "src/forecast/root.zig", .imports = .{ "probe", "plan", "events", "solver" } },
         // The calibration: this host and its first CUDA card measured through the core's own kernels, as a machine file.
         .{ .name = "calibrate", .path = "src/calibrate/root.zig", .imports = .{ "core", "probe", "exec", "device", "kernel", "solver", "assembly", "plan" } },
         // The spine of a session: below every module it drives.

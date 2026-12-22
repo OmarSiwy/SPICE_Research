@@ -1,0 +1,329 @@
+//! The forecast of one query: its plan, its features, what it asks, the
+//! machine and the machine's stage rows, and the log's habits in; how long
+//! it will take as a range of seconds, stage by stage, with what each number
+//! rests on, out. Pure: no clock, no file, no allocation, so the same inputs
+//! give the same forecast. The set-up is not in it: a caller that has
+//! planned the query has just timed it.
+//! Cites: docs/DECISIONS.md FC1 to FC6; `plan.cost` (the prices of the
+//! models, the pairs and the cards).
+//!
+//! Contents:
+//! - `pub const Asked = struct`: everything a forecast reads.
+//! - `pub const Term = struct`: one stage of the time.
+//!     - `pub fn seconds(term: Term) f64`
+//! - `pub const Forecast = struct`: the range, its rounds and its terms.
+//!     - `pub fn basis(forecast: *const Forecast) Basis`
+//!     - `pub fn unpriced(forecast: *const Forecast) RegionSet`
+//!     - `pub fn pricedAt(forecast: *const Forecast, steps: u64, iterations: u64) f64`
+//! - `pub const RegionSet`: a set of stages.
+//! - `pub fn of(asked: Asked) Forecast`
+//! - `pub fn cardMeasured(card: *const Card, features: *const Features) bool`
+
+const std = @import("std");
+const assert = std.debug.assert;
+const plan = @import("plan");
+const probe = @import("probe");
+const rounds_file = @import("rounds.zig");
+const stages_file = @import("stages.zig");
+const Pace = @import("history.zig").Pace;
+const Range = rounds_file.Range;
+const Rounds = rounds_file.Rounds;
+const Basis = stages_file.Basis;
+const Count = stages_file.Count;
+const Price = stages_file.Price;
+const Region = probe.Region;
+const Features = plan.Features;
+const Card = plan.machine.Card;
+
+/// Everything a forecast reads.
+pub const Asked = struct {
+    extent: rounds_file.Extent,
+    plan: *const plan.Plan,
+    /// The threads the run will have: its pool's workers.
+    threads: u32,
+    features: *const Features,
+    machine: *const plan.machine.Machine,
+    stages: *const stages_file.Stages,
+    /// Whether the rows were measured on the machine that will run it.
+    rows_here: bool,
+    habits: rounds_file.Habits,
+    /// What runs here took over their price; null when too few are recorded.
+    pace: ?Pace = null,
+};
+
+/// One stage of the time.
+pub const Term = struct {
+    region: Region,
+    count: Count,
+    /// How often it runs.
+    rounds: Range,
+    /// One round of it; null when no row prices the stage here.
+    price: ?Price,
+
+    /// Its middle time.
+    pub fn seconds(term: Term) f64 {
+        const known = term.price orelse return 0;
+        return term.rounds.middle * known.nanoseconds * 1e-9;
+    }
+};
+
+/// A set of stages.
+pub const RegionSet = std.EnumSet(Region);
+
+/// How long one query will take, without its set-up.
+pub const Forecast = struct {
+    seconds: Range,
+    rounds: Rounds,
+    terms: [stages_file.run_regions.len]Term,
+    /// The factor the log's runs put on the priced time; null without them.
+    pace: ?Pace,
+
+    /// What the time rests on: the weakest basis among the stages that
+    /// make up all but a twentieth of it.
+    pub fn basis(forecast: *const Forecast) Basis {
+        var total: f64 = 0;
+        for (forecast.terms) |term| total += term.seconds();
+        var weakest: Basis = .measured;
+        for ([_]Basis{ .stretched, .borrowed, .assumed }) |candidate| {
+            var share: f64 = 0;
+            for (forecast.terms) |term| if (term.price) |known| if (@backingInt(known.basis) >= @backingInt(candidate)) {
+                share += term.seconds();
+            };
+            if (share > total / 20) weakest = candidate;
+        }
+        return weakest;
+    }
+
+    /// The stages no row prices: the range does not count them.
+    pub fn unpriced(forecast: *const Forecast) RegionSet {
+        var set: RegionSet = .empty;
+        for (forecast.terms) |term| if (term.price == null) set.insert(term.region);
+        return set;
+    }
+
+    /// The seconds these prices give `steps` and `iterations`, without the
+    /// pace: what a finished run's record holds its time against.
+    pub fn pricedAt(forecast: *const Forecast, steps: u64, iterations: u64) f64 {
+        const taken: Rounds = .{ .steps = .exactly(@floatFromInt(steps)), .iterations = .exactly(@floatFromInt(iterations)) };
+        var sum: f64 = 0;
+        for (forecast.terms) |term| if (term.price) |known| {
+            sum += countIn(taken, term.count).middle * known.nanoseconds * 1e-9;
+        };
+        return sum;
+    }
+};
+
+/// Forecasts one query. The range is the product of two: the rounds, and
+/// the price of a round, each stage's from its rows within its basis's
+/// band, or, where runs here have shown a pace, that pace's own range.
+/// Asserts at least one thread.
+pub fn of(asked: Asked) Forecast {
+    assert(asked.threads >= 1);
+    const taken = rounds_file.of(asked.extent, asked.habits);
+    var forecast: Forecast = .{ .seconds = .exactly(0), .rounds = taken, .terms = undefined, .pace = asked.pace };
+    for (stages_file.run_regions, &forecast.terms) |region, *term| {
+        const count = stages_file.countOf(asked.extent, region);
+        term.* = .{ .region = region, .count = count, .rounds = countIn(taken, count), .price = priceOf(asked, region) };
+        const known = term.price orelse continue;
+        const band = known.basis.band();
+        const wander: Range = if (asked.pace) |pace| pace.ratio else .{ .low = 1 / band, .middle = 1, .high = band };
+        const each: Range = .exactly(known.nanoseconds * 1e-9);
+        forecast.seconds = forecast.seconds.plus(term.rounds.times(each).times(wander));
+    }
+    assert(forecast.seconds.low <= forecast.seconds.high);
+    return forecast;
+}
+
+/// Whether every row that prices this circuit's evaluation on `card` was
+/// measured on a card, the fixed costs included. A card that is not
+/// measured never wins a pick, whatever its estimate (docs/DECISIONS.md FC6).
+pub fn cardMeasured(card: *const Card, features: *const Features) bool {
+    for ([_]?plan.machine.Known(f64){ card.evaluate_fixed_microseconds, card.driver_start_milliseconds, card.bus_gigabytes_per_second }) |known| {
+        if (!byMeasurement((known orelse return false).evidence)) return false;
+    }
+    for (features.models) |model| {
+        const rows = for (card.models) |row| {
+            if (std.mem.eql(u8, row.kernel, model.kernel)) break row.evaluate;
+        } else return false;
+        if (rows.len == 0) return false;
+        for (rows) |row| if (!byMeasurement(row.evidence)) return false;
+    }
+    return true;
+}
+
+// ---- private ----
+
+fn byMeasurement(evidence: plan.machine.Evidence) bool {
+    return switch (evidence) {
+        .measured, .measured_on_card => true,
+        .espice_measured, .espice_model, .published, .argued => false,
+    };
+}
+
+/// How often something that repeats with `count` runs in `taken`.
+fn countIn(taken: Rounds, count: Count) Range {
+    return switch (count) {
+        .once => .exactly(1),
+        .step => taken.steps,
+        .iteration => taken.iterations,
+        .pass => taken.iterations.plus(taken.steps),
+    };
+}
+
+/// One round of `region`, or null when no row prices it.
+fn priceOf(asked: Asked, region: Region) ?Price {
+    const found = (if (region == .evaluate) evaluationOf(asked) else stageOf(asked, region)) orelse return null;
+    if (asked.rows_here) return found;
+    return .{ .nanoseconds = found.nanoseconds, .basis = found.basis.weaker(.borrowed) };
+}
+
+/// A stage of the host from its row, and the factor's pairs beyond the
+/// entries, which the row's thin factors do not show, at the pair price.
+fn stageOf(asked: Asked, region: Region) ?Price {
+    const features = asked.features;
+    var found = asked.stages.price(asked.extent, region, asked.threads, stages_file.sizeOf(region, features)) orelse return null;
+    if (region == .factor) {
+        const thick = 1e3 * (plan.cost.hostFactor(&asked.machine.host, features, asked.threads) orelse return null);
+        // Where the pairs bind, the price is the pair's, whatever the entries.
+        if (thick > found.nanoseconds) found.basis = .measured;
+        found.nanoseconds += thick;
+    }
+    return found;
+}
+
+/// The device evaluation: on the host the bare pass of the machine file
+/// times what a run of this kind makes of it; on a card the planner's own
+/// estimate of the pass, its launch and its transfer.
+fn evaluationOf(asked: Asked) ?Price {
+    const features = asked.features;
+    if (features.models.len == 0) return .{ .nanoseconds = 0, .basis = .measured };
+    if (asked.plan.where.evaluate == .cpu) {
+        const bare = plan.cost.hostEvaluate(&asked.machine.host, features, 1) orelse return null;
+        const ratio = asked.stages.evaluationRatio(asked.extent, asked.threads, stages_file.sizeOf(.evaluate, features)) orelse return null;
+        return .{ .nanoseconds = bare * 1e3 * ratio, .basis = .measured };
+    }
+    const passes: f64 = @floatFromInt(@max(features.passes(), 1));
+    var sum = asked.plan.estimate(.evaluate) orelse return null;
+    for ([_]Region{ .launch_sync, .transfer }) |region| sum += asked.plan.estimate(region) orelse return null;
+    const card = &asked.machine.cards[asked.plan.where.card.?];
+    return .{ .nanoseconds = sum / passes, .basis = if (cardMeasured(card, features)) .measured else .assumed };
+}
+
+// ---- tests ----
+
+const testing = std.testing;
+const TimeRow = plan.machine.TimeRow;
+
+/// A host whose one model evaluates 100 instances in 10 us and whose factor costs 1 ns a pair.
+const machine_fixture: plan.machine.Machine = .{ .host = .{
+    .name = "fixture host",
+    .factor = .{ .nanoseconds_per_pair = .{ .value = 1, .evidence = .measured } },
+    .models = &.{.{ .kernel = "device", .evaluate = &.{.{ .size = 100, .microseconds = 10, .evidence = .measured }} }},
+} };
+
+const features_fixture: Features = .{
+    .family = .transient,
+    .unknowns = 50,
+    .devices = 100,
+    .jacobian_nonzeros = 200,
+    .factor_nonzeros = 300,
+    .newton_iterations = 300,
+    .factor_pairs = 1_000,
+    .critical_path_depth = 10,
+    .widest_front = 4,
+    .models = &.{.{ .kernel = "device", .instances = 100, .outputs = 8 }},
+};
+
+/// Rows for a transient on one thread: a run's evaluation takes twice the
+/// bare pass, the assembly 5 us, the factor 3, the solve 2 and the step control 4.
+const stages_fixture: stages_file.Stages = .{
+    .rows = &.{
+        .{ .kind = .tran, .region = .assemble, .threads = 1, .rows = &.{timeRow(1000, 5)} },
+        .{ .kind = .tran, .region = .factor, .threads = 1, .rows = &.{timeRow(300, 3)} },
+        .{ .kind = .tran, .region = .solve, .threads = 1, .rows = &.{timeRow(300, 2)} },
+        .{ .kind = .tran, .region = .step_control, .threads = 1, .rows = &.{timeRow(50, 4)} },
+    },
+    .evaluations = &.{.{ .kind = .tran, .threads = 1, .rows = &.{.{ .size = 100, .ratio = 2 }} }},
+};
+
+fn timeRow(size: u64, microseconds: f64) TimeRow {
+    return .{ .size = size, .microseconds = microseconds, .evidence = .measured };
+}
+
+/// A plan of `features_fixture` on the fixture host, and the fixture asked of a
+/// fixed grid of 100 steps at 2 iterations each.
+fn askedOf(placed: *const plan.Plan) Asked {
+    return .{
+        .extent = .{ .tran = .{ .end = 10, .print_step = 0.1, .step_max = 0.1, .corners = &.{10}, .adaptive = false } },
+        .plan = placed,
+        .threads = 1,
+        .features = &features_fixture,
+        .machine = &machine_fixture,
+        .stages = &stages_fixture,
+        .rows_here = true,
+        .habits = .{ .steps = .exactly(1), .iterations = .exactly(2), .runs = 1, .same_circuit = true },
+    };
+}
+
+test "a forecast is rounds times prices, and names what it could not price" {
+    // Oracle: hand arithmetic. 100 steps of 2 iterations are 300 passes of 20 us and 5 us, 200
+    // iterations of 3 + 1 us (1,000 pairs at 1 ns) and 2 us, and 100 steps of 4 us:
+    // 6,000 + 1,500 + 800 + 400 + 400 = 9,100 us, within 1.3 either way for measured rows.
+    const placed = try plan.place(&machine_fixture, &features_fixture, .{}, .{});
+    const told = of(askedOf(&placed));
+    try testing.expectApproxEqRel(@as(f64, 9_100e-6), told.seconds.middle, 1e-9);
+    try testing.expectApproxEqRel(@as(f64, 7_000e-6), told.seconds.low, 1e-9);
+    try testing.expectApproxEqRel(@as(f64, 11_830e-6), told.seconds.high, 1e-9);
+    try testing.expectEqual(Basis.measured, told.basis());
+    try testing.expect(told.unpriced().contains(.output));
+    try testing.expect(!told.unpriced().contains(.factor));
+    // A run of 110 steps and 230 iterations is 340 x 25 + 230 x 6 + 110 x 4 = 10,320 us.
+    try testing.expectApproxEqRel(@as(f64, 10_320e-6), told.pricedAt(110, 230), 1e-9);
+}
+
+test "borrowed rows say so and widen the range; a pace replaces the band" {
+    // Oracle: by hand on the 9,100 us above: 3 times either way for another machine's rows;
+    // with a pace of 1 to 2 around 1.5, 9,100 to 18,200 around 13,650.
+    const placed = try plan.place(&machine_fixture, &features_fixture, .{}, .{});
+    var asked = askedOf(&placed);
+    asked.rows_here = false;
+    const borrowed = of(asked);
+    try testing.expectEqual(Basis.borrowed, borrowed.basis());
+    try testing.expectApproxEqRel(@as(f64, 27_300e-6), borrowed.seconds.high, 1e-9);
+    asked.pace = .{ .ratio = .{ .low = 1, .middle = 1.5, .high = 2 }, .runs = 5 };
+    const paced = of(asked);
+    try testing.expectApproxEqRel(@as(f64, 9_100e-6), paced.seconds.low, 1e-9);
+    try testing.expectApproxEqRel(@as(f64, 13_650e-6), paced.seconds.middle, 1e-9);
+    try testing.expectApproxEqRel(@as(f64, 18_200e-6), paced.seconds.high, 1e-9);
+}
+
+test "without rows of this machine or any other nothing is priced, and the forecast says so" {
+    // Oracle: the rule that a price nobody measured is absent.
+    const placed = try plan.place(&machine_fixture, &features_fixture, .{}, .{});
+    var asked = askedOf(&placed);
+    asked.stages = &.{};
+    const told = of(asked);
+    try testing.expectEqual(@as(usize, stages_file.run_regions.len), told.unpriced().count());
+    try testing.expectEqual(Range.exactly(0), told.seconds);
+}
+
+test "a card is measured only when every row it is priced by was" {
+    // Oracle: a table of hand-made cards: one published constant, one absent model, one modelled row.
+    const fixed: plan.machine.Known(f64) = .{ .value = 40, .evidence = .measured };
+    var card: Card = .{
+        .name = "fixture card",
+        .backend = .cuda,
+        .evaluate_fixed_microseconds = fixed,
+        .driver_start_milliseconds = fixed,
+        .bus_gigabytes_per_second = fixed,
+        .models = &.{.{ .kernel = "device", .evaluate = &.{timeRow(100, 50)} }},
+    };
+    try testing.expect(cardMeasured(&card, &features_fixture));
+    card.bus_gigabytes_per_second = .{ .value = 25, .evidence = .published };
+    try testing.expect(!cardMeasured(&card, &features_fixture));
+    card.bus_gigabytes_per_second = fixed;
+    card.models = &.{.{ .kernel = "device", .evaluate = &.{.{ .size = 100, .microseconds = 50, .evidence = .espice_model }} }};
+    try testing.expect(!cardMeasured(&card, &features_fixture));
+    card.models = &.{};
+    try testing.expect(!cardMeasured(&card, &features_fixture));
+}
