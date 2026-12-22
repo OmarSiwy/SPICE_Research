@@ -177,18 +177,19 @@ pub fn run(
 /// and input densities (`onoise_spectrum`, `inoise_spectrum`, per root
 /// hertz), their running integrals (`onoise_integral`, `inoise_integral`,
 /// squared units) and one contribution per source (`onoise.<source>`).
-/// Copies `points` into `arena`. Asserts whole points.
+/// Copies `points` into `arena`. Asserts
+/// every point, or none for a row that did not run.
 pub fn publish(arena: Allocator, circuit: *const Circuit, params: Params, points: []const f64, names: []const []const u8) Allocator.Error!core.Result {
     _ = names;
     const total = noise_sources.count(circuit);
     const stride = leading_columns + @as(usize, total);
-    assert(points.len == stride * params.sweep.count());
+    assert(points.len == 0 or points.len == stride * params.sweep.count());
     const varnames = try arena.alloc([]const u8, stride);
     varnames[0..leading_columns].* = .{ "frequency", "onoise_spectrum", "inoise_spectrum", "onoise_integral", "inoise_integral" };
     for (varnames[leading_columns..], 0..) |*varname, source| {
         varname.* = try std.fmt.allocPrint(arena, "onoise.{s}", .{try noise_sources.name(arena, circuit, @intCast(source))});
     }
-    return .{ .plotname = "Noise Spectral Density Curves", .varnames = varnames, .is_complex = false, .npoints = params.sweep.count(), .data = try arena.dupe(f64, points) };
+    return .{ .plotname = "Noise Spectral Density Curves", .varnames = varnames, .is_complex = false, .npoints = points.len / stride, .data = try arena.dupe(f64, points) };
 }
 
 // ---- private ----

@@ -108,7 +108,7 @@ pub const Layout = struct {
             }
         }
         // The gather reads `entries` with no bound of its own: every entry names the plane.
-        for (entries) |source| assert(source <= circuit.unknown_count);
+        if (std.debug.runtime_safety) for (entries) |source| assert(source <= circuit.unknown_count);
         return .{
             .offsets = offsets,
             .entries = entries,

@@ -77,7 +77,7 @@ cases.
 | `sched` | `src/sched/root.zig` | `core`, `exec` | the request tables (queries, edges), the schedule (waves, lane batches, symbolic steps), the run; section 13 | real |
 | `plan` | `src/plan/root.zig` | `core`, `probe`, `exec` | the machine file, problem features, the registered items and the accuracy contract, the cost model, `place` and the plan; section 14 | real |
 | `calibrate` | `src/calibrate/root.zig` | `core`, `probe`, `exec`, `device`, `kernel`, `solver`, `assembly`, `plan` | the calibration: this host's rows (stream, the pair price, width, scaling, each model's pass by instance count) and its first CUDA card's (driver start, launch, bus, stream, cache, chain step, pair price per lane, factor rows, model rows, the fixed cost and the break-even), each with its sample; `tools/calibrate.zig` writes them as a machine file (DECISIONS G3, G4) | real |
-| `run` | `src/run/root.zig` | everything above but `circuits`, `cases` | the spine of a session (section 15) and the features of a lane batch | real |
+| `run` | `src/run/root.zig` | everything above but `circuits`, `cases` | the spine of a session (section 15), the features of a lane batch and the unknowns' names (`names.zig`) | real |
 | `bottleneck` | `src/bench/root.zig` | `core`, `probe`, `exec`, `device`, `registry`, `plan`, `run`, `analyses` | the bench's runner and report, and the machine file it prices against (section 16) | real |
 | `documents` | `docs/documents.zig` | std | docs/TESTING.md embedded, so the known-gap suite's check of it is keyed on its contents | real |
 
@@ -839,7 +839,7 @@ The DC operating point of a circuit, through every layer:
 |---|---|---|---|
 | 1 | requests and the schedule | `run.run`: each query's row and its `depends`, `sched.Schedule.build` | `schedule` |
 | 2 | symbolic, once per pattern | `Spine.symbolic`: `assembly.Layout`, `charge_flux_mna.unknowns`, `sparse_lu.Symbolic` (and `dense_lu.Symbolic` when the session pins it) | `symbolic` |
-| 3 | features and `place`, once per lane batch | `Spine.batch`: `run/features.zig`, `plan.place`; the plan names the technique, the linear solver and the width | `plan` |
+| 3 | features and `place`, once per lane batch, over the lanes no failed prerequisite cancelled | `Spine.runLanes`: `run/features.zig`, `plan.place`; the plan names the technique, the linear solver and the width | `plan` |
 | 4 | the batch's lanes, once per batch | `op.run`: `op.Batch.init`, `prepare` (each lane's source values and nodesets, one binary search per nodeset, the iterate at zero, the limit seeds) | `schedule` |
 | 5 | stamp linear, once per batch | `op.Batch.stampStepSize`: `assembly.linearize(.step_size)` at zero, `stampLinear` | `evaluate`, `stamp_linear` |
 | 6 | Newton, each lane on its own rung of the ladder | `op.Batch.iterate`: `assembly.linearize(.iteration)` (limit, evaluate, shift), `assemble`, `homotopy.load` while some lane loads a rung's terms or holds nodesets, `direct.factor`, `direct.solve`, `limitedLanes`, `newton.accept` and `continuation.Ladder.advance` (with the limit seeds of the lanes it restarted) | `evaluate`, `assemble`, `factor`, `solve`, `converge` |
@@ -991,7 +991,7 @@ solved on its own and its bytes are its run alone.
 
 | Piece | File | What it does |
 |---|---|---|
-| `Flow` | `src/periodic/flow.zig` | one period of `steps` equal trapezoid steps on the transient's pieces (companion, device stage, Newton's acceptance, the direct factor), every lane at once; carries the sensitivity of the end to the start, and to the period, column by column on each step's own factor (P2, P3) |
+| `Flow` | `src/periodic/flow.zig` | one period of `steps` equal trapezoid steps, the first opened with TR-BDF2 (DECISIONS BA1), on the transient's pieces (companion, device stage, Newton's acceptance, the direct factor), every lane at once; carries the sensitivity of the end to the start, and to the period, column by column on each step's own factor (P2, P3) |
 | `steady.shooting` | `src/solver/steady/shooting.zig` | the dense update `(M - I) dx = -(x(T) - x(0))`, bordered for an oscillator with the period's column and the phase row |
 | `Balance` | `src/periodic/balance.zig` | Newton on `f(x_n) - b(t_n) + sum_m D_nm q(x_m)` at `S = 2K + 1` samples, flexible GMRES (`solver.linear.gmres`) preconditioned by the mean `G + jkwC` per harmonic, one complex factor with `K + 1` lanes; the oscillator's `w` bordered (P4) |
 | `steady.spectral` | `src/solver/steady/spectral.zig` | the real and complex transforms on the samples and the spectral differentiation matrix (odd and even `S`) |

@@ -264,7 +264,7 @@ pub fn acceptStep(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []c
     if (std.mem.findScalar(bool, accepted, true) == null) return;
     accept(circuit, layout, stage, x, pool, width, site);
     stage.state.settle(accepted);
-    assert(std.mem.eql(u8, std.mem.sliceAsBytes(stage.state.pending), std.mem.sliceAsBytes(stage.state.committed)));
+    if (std.debug.runtime_safety) assert(std.mem.eql(u8, std.mem.sliceAsBytes(stage.state.pending), std.mem.sliceAsBytes(stage.state.committed)));
 }
 
 // ---- tests ----

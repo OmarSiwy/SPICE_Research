@@ -142,7 +142,7 @@ test "a ripple counter counts the clock's rising edges, each output edge at the 
     for (runs, [_]plan.Integrator{ .trapezoid_gear2, .step_machine }) |overrides, integrator| {
         const report = try runCounter(gpa, arena.allocator(), &pool, &circuit, stages, end, overrides);
         try testing.expectEqual(.complete, report.statuses[0]);
-        try testing.expectEqual(integrator, report.plans[0].what.integrator);
+        try testing.expectEqual(integrator, report.plans[0].?.what.integrator);
         const result = report.results[0];
         var count: u32 = 0;
         for (0..stages) |stage| {

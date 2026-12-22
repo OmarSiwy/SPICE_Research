@@ -4,8 +4,9 @@
 Checks: `//!` header first, header Contents names every `pub` item, file-level order
 (imports, pub types, private types, pub fns, private separator, private fns, tests
 separator, tests), each separator present where its region starts, no top-level helper or
-type above the tests separator that only tests use, code lines before tests <=
-MAX_CODE_LINES, no `item_x` file beside `item` (nest it as `item/x`), and no source folder
+type above the tests separator that only tests use, no assertion that scans a slice
+in a release build (its argument is evaluated there: guard it with
+`std.debug.runtime_safety`), code lines before tests <= MAX_CODE_LINES, no `item_x` file beside `item` (nest it as `item/x`), and no source folder
 holding a single file. Prints `path:line: rule: message` per violation and exits 1
 if any. `--self-test` runs the built-in cases.
 
@@ -21,6 +22,8 @@ MAX_CODE_LINES = 500
 SEPARATOR = re.compile(r"^// -+ private -+$")
 TEST_SEPARATOR = re.compile(r"^// -+ tests -+$")
 SKIP_DIRS = {".git", "target", "zig-out", ".zig-cache", "zig-cache", "zig-pkg", "node_modules"}
+# An assertion whose argument walks a slice: `std.debug.assert` evaluates it in ReleaseFast too.
+SCANNING_ASSERT = re.compile(r"\bassert\(.*\b(std\.mem\.(eql|allEqual|find\w*|indexOf\w*|containsAtLeast\w*|count)|std\.sort\.isSorted)\b")
 # Copied from ESpice main at 9578555 on the owner's instruction and kept
 # byte-identical (docs/PROVENANCE.md holds the proof commands); `models/` is
 # ESpice's Verilog-A sources, also byte-identical. Restyling them
@@ -203,6 +206,14 @@ def check_file(path):
         if not used and word.search(test_text):
             out.append((n, "test-only", f"`{m.group(1)}` is used only by tests: move it below `// ---- tests ----`"))
 
+    if zig and not suite:
+        in_comptime = False
+        for n, l in enumerate(code_lines, 1):
+            in_comptime = l == "comptime {" or (in_comptime and l != "}")
+            guarded = in_comptime or "runtime_safety" in l or "comptime" in l or (n > 1 and re.search(r"runtime_safety.*\{$", code_lines[n - 2]) is not None)
+            if SCANNING_ASSERT.search(l) and not guarded and not l.lstrip().startswith("//"):
+                out.append((n, "assert", "the assertion scans a slice in ReleaseFast: guard it with `std.debug.runtime_safety`"))
+
     code = sum(1 for l in code_lines if l.strip() and not l.lstrip().startswith("//"))
     if code > MAX_CODE_LINES:
         out.append((1, "size", f"{code} code lines before tests (max {MAX_CODE_LINES}): split along its transforms"))
@@ -366,6 +377,22 @@ test "t" {
     try std.testing.expectEqual(1, fixture());
 }
 """
+    scanning_zig = """//! Demo.
+const std = @import("std");
+const assert = std.debug.assert;
+
+comptime {
+    assert(std.mem.eql(u8, "a", "a"));
+}
+
+// ---- private ----
+
+fn settle(a: []const u8, b: []const u8) void {
+    assert(a.len == b.len);
+    if (std.debug.runtime_safety) assert(std.mem.eql(u8, a, b));
+    assert(std.mem.eql(u8, a, b));
+}
+"""
     with tempfile.TemporaryDirectory() as t:
         def write(rel, body):
             p = os.path.join(t, rel)
@@ -383,6 +410,7 @@ test "t" {
         bad = {r for _, r, _ in check_file(write("bad_tests.zig", bad_tests_zig))}
         assert bad == {"tests", "test-only"}, bad
         assert check_file(write("tests/suite.zig", bad_tests_zig)) == []
+        assert [(n, r) for n, r, _ in check_file(write("scanning.zig", scanning_zig))] == [(14, "assert")]
         big = "//! Big.\n" + "".join(f"pub const c{i} = {i};\n" for i in range(MAX_CODE_LINES + 1))
         assert "size" in {r for _, r, _ in check_file(write("big.zig", big))}
 

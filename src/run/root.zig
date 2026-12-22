@@ -42,6 +42,7 @@ const sched = @import("sched");
 const plan = @import("plan");
 const features = @import("features.zig");
 const admission = @import("admission.zig");
+const names = @import("names.zig").names;
 const sparse_lu = solver.linear.sparse_lu;
 const dense_lu = solver.linear.dense_lu;
 const direct = solver.linear.direct;
@@ -103,8 +104,9 @@ pub const Report = struct {
     krylov: []registry.analysis.Krylov,
     /// The times of the events each transient query settled.
     events: [][]const f64,
-    /// The plan of each query's lane batch.
-    plans: []plan.Plan,
+    /// The plan of each query's lane batch, or null for a query that was
+    /// never planned: cancelled, or refused before its plan.
+    plans: []?plan.Plan,
     /// Why each query's batch did not run, or null.
     refusals: []?Refusal,
 };
@@ -164,7 +166,7 @@ const Spine = struct {
     krylov: []registry.analysis.Krylov,
     /// The schedule the run follows; its prerequisite lists reach the analyses.
     schedule: ?*const sched.Schedule = null,
-    plans: []plan.Plan,
+    plans: []?plan.Plan,
     refusals: []?Refusal,
     /// One pool of one worker per worker of the run's pool: what a batch
     /// that runs beside others gives its kernels.
@@ -309,20 +311,40 @@ const Spine = struct {
         return .{ .layout = layout, .system = system, .sparse = sparse, .dissected = dissected, .dense = dense };
     }
 
-    /// One lane batch: its features and plan, then its analysis on the
-    /// technique and linear solver the plan names.
+    /// One lane batch: the lanes a failed prerequisite did not cancel run
+    /// together, and each gets its outcome. A batch with none left does nothing.
     fn batch(spine: *Spine, view: sched.Batch, lane_outcomes: []sched.Status, worker: u32, whole_pool: ?*exec.Pool) void {
         assert(view.lanes.len == lane_outcomes.len);
+        const live = spine.gpa.alloc(core.QueryId, view.lanes.len) catch return spine.settle(view, lane_outcomes, .out_of_memory);
+        defer spine.gpa.free(live);
+        var count: usize = 0;
+        for (view.lanes, lane_outcomes) |lane, status| {
+            live[count] = lane;
+            count += @intFromBool(status != .cancelled);
+        }
+        if (count == 0) return;
+        var running = view;
+        running.lanes = live[0..count];
+        spine.settle(view, lane_outcomes, spine.runLanes(running, worker, whole_pool));
+    }
+
+    /// Runs the lanes of `view`: their features and plan, then their
+    /// analysis on the technique and linear solver the plan names. Returns
+    /// why they did not run, or null.
+    fn runLanes(spine: *Spine, view: sched.Batch, worker: u32, whole_pool: ?*exec.Pool) ?Refusal {
+        assert(view.lanes.len >= 1);
         assert(view.pattern == sched.PatternId.from(0));
         const kernels_pool = whole_pool orelse &spine.solo[worker];
         const first = view.lanes[0];
-        const topology = if (spine.topology) |*built| built else return refuse(spine, view, lane_outcomes, if (spine.structurally_singular) .structurally_singular else .out_of_memory);
+        const topology = if (spine.topology) |*built| built else return if (spine.structurally_singular) .structurally_singular else .out_of_memory;
         switch (@as(analyses.Tag, @fromBackingInt(view.analysis))) {
             inline else => |tag| {
                 const A = analyses.Module(tag);
+                const technique = comptime @field(techniques.Tag, @tagName(plan.Technique.charge_flux_mna));
+                const Context = A.Context(techniques.Module(technique));
+                const chooses_start = comptime @hasField(Context, "initialiser");
                 const planned = probe.begin(spine.io);
-                const models = spine.gpa.alloc(plan.ModelCount, spine.session.circuit.batches.len) catch
-                    return refuse(spine, view, lane_outcomes, .out_of_memory);
+                const models = spine.gpa.alloc(plan.ModelCount, spine.session.circuit.batches.len) catch return .out_of_memory;
                 defer spine.gpa.free(models);
                 const dissected_counts: ?sparse_lu.Counts = if (topology.dissected) |*dissected| dissected.counts else null;
                 const problem = features.of(spine.session.circuit, topology.system.conductance.pattern.slotCount(), topology.sparse.counts, dissected_counts, topology.trial, .{
@@ -331,32 +353,35 @@ const Spine = struct {
                     .lanes = view.population,
                     .samples = if (A.family == .operating_point) view.population else 1,
                     .sweep = @hasDecl(A, "sweeps"),
+                    .chooses_start = chooses_start,
                     .mesh_unknowns = topology.mesh_unknowns,
                 }, models);
-                // An integrator pin reaches the batches that step in time and a steady-state
-                // pin the periodic ones (DECISIONS T9, P5): a session holds their operating points too.
+                // An integrator pin reaches the batches that step in time, a steady-state pin the
+                // periodic ones and a start's pin those that start (DECISIONS T9, P5, BA3): a
+                // session holds the operating points of the first two and the dependents of the last.
                 var overrides = spine.session.overrides;
                 if (problem.family != .transient) overrides.integrator = null;
                 if (problem.family != .periodic) overrides.steady = null;
+                if (!chooses_start) overrides.initialiser = null;
                 const placing = plan.place(spine.session.machine, &problem, spine.session.contract, overrides);
                 probe.end(planned, spine.io, spine.ledger, worker, first, .plan, view.lanes.len);
                 const placed = placing catch |cause| {
                     const field = plan.refusal(spine.session.machine, &problem, spine.session.contract, overrides).?.field;
-                    return refuse(spine, view, lane_outcomes, .{ .pin = .{ .field = field, .cause = cause } });
+                    return .{ .pin = .{ .field = field, .cause = cause } };
                 };
                 for (view.lanes) |lane| spine.plans[lane.index()] = placed;
                 // Ifs up: a plan that names a body this spine does not run, or
                 // a linear solver without the codes the analysis needs, is
                 // refused; then the plan picks the linear solver.
-                if (unbuilt(placed)) |field| return refuse(spine, view, lane_outcomes, .{ .not_built = field });
-                if (placed.what.linear == .dense_lu and unmet(A, dense_lu.provides)) return refuse(spine, view, lane_outcomes, .{ .not_built = .linear });
-                if (placed.what.linear == .torn_krylov and unmet(A, torn_krylov.provides)) return refuse(spine, view, lane_outcomes, .{ .not_built = .linear });
+                if (unbuilt(placed)) |field| return .{ .not_built = field };
+                if (placed.what.linear == .dense_lu and unmet(A, dense_lu.provides)) return .{ .not_built = .linear };
+                if (placed.what.linear == .torn_krylov and unmet(A, torn_krylov.provides)) return .{ .not_built = .linear };
                 // N2 is torn where the session pins it or its trial ran; a plan that chose it otherwise is refused.
-                if (placed.what.linear == .torn_krylov and topology.torn == null) return refuse(spine, view, lane_outcomes, .{ .not_built = .linear });
+                if (placed.what.linear == .torn_krylov and topology.torn == null) return .{ .not_built = .linear };
                 const ordered = @intFromEnum(placed.where.ordering);
                 const form_schedule = &topology.schedules[ordered];
                 // A rounding-class form runs where its schedule was built: under a pin.
-                if (placed.where.solve_form != .replay and form_schedule.* == null) return refuse(spine, view, lane_outcomes, .{ .not_built = .solve_form });
+                if (placed.where.solve_form != .replay and form_schedule.* == null) return .{ .not_built = .solve_form };
                 const linear: direct.Symbolic = switch (placed.what.linear) {
                     .sparse_lu => .{ .sparse_lu = .{
                         .symbolic = switch (placed.where.ordering) {
@@ -369,9 +394,8 @@ const Spine = struct {
                     .dense_lu => .{ .dense_lu = &topology.dense.? },
                     .torn_krylov => .{ .torn_krylov = .{ .symbolic = &topology.torn.?, .precision = placed.where.preconditioner } },
                 };
-                const technique = comptime @field(techniques.Tag, @tagName(plan.Technique.charge_flux_mna));
                 assert(placed.what.technique == .charge_flux_mna);
-                var context: A.Context(techniques.Module(technique)) = .{
+                var context: Context = .{
                     .circuit = spine.session.circuit,
                     .layout = topology.layout,
                     .system = &topology.system,
@@ -391,10 +415,9 @@ const Spine = struct {
                     .none => unreachable, // a periodic plan always names one
                     inline else => |steady| @field(@FieldType(@TypeOf(context), "steady"), @tagName(steady)),
                 };
-                // Bypass (op, dc, tran), the wave-order start and B4's shared factor (op, dc) run where a context carries them.
-                if (placed.what.bypass == .bit_equal and !@hasField(@TypeOf(context), "bypass")) return refuse(spine, view, lane_outcomes, .{ .not_built = .bypass });
-                if (placed.what.initialiser == .wave_order and !@hasField(@TypeOf(context), "initialiser")) return refuse(spine, view, lane_outcomes, .{ .not_built = .initialiser });
-                if (placed.what.estimator == .multilevel and !@hasField(@TypeOf(context), "estimator")) return refuse(spine, view, lane_outcomes, .{ .not_built = .estimator });
+                // Bypass (op, dc, tran) and B4's shared factor (op, dc) run where a context carries them.
+                if (placed.what.bypass == .bit_equal and !@hasField(@TypeOf(context), "bypass")) return .{ .not_built = .bypass };
+                if (placed.what.estimator == .multilevel and !@hasField(@TypeOf(context), "estimator")) return .{ .not_built = .estimator };
                 inline for (.{ "bypass", "initialiser", "estimator", "sweep" }) |name| if (@hasField(@TypeOf(context), name)) {
                     @field(context, name) = switch (@field(placed.what, name)) { inline else => |choice| @field(@FieldType(@TypeOf(context), name), @tagName(choice)) };
                 };
@@ -414,23 +437,24 @@ const Spine = struct {
                     .steps = spine.steps,
                     .krylov = spine.krylov,
                 };
-                A.run(technique, spine.gpa, context, lanes, @field(spine.session.parameters, A.name), outcome) catch
-                    return refuse(spine, view, lane_outcomes, .out_of_memory);
-                for (view.lanes, lane_outcomes) |lane, *status| {
-                    if (status.* == .cancelled) continue;
-                    status.* = if (spine.converged[lane.index()]) .complete else .failed;
-                }
+                A.run(technique, spine.gpa, context, lanes, @field(spine.session.parameters, A.name), outcome) catch return .out_of_memory;
+                return null;
             },
         }
     }
 
-    /// Fails every pending lane of the batch and records why.
-    fn refuse(spine: *Spine, view: sched.Batch, lane_outcomes: []sched.Status, why: Refusal) void {
+    /// Gives every pending lane of a batch its outcome: failed for the
+    /// reason `why`, or whether it converged when the batch ran.
+    fn settle(spine: *Spine, view: sched.Batch, lane_outcomes: []sched.Status, why: ?Refusal) void {
         assert(view.lanes.len == lane_outcomes.len);
-        if (why == .out_of_memory) spine.out_of_memory = true;
-        for (view.lanes, lane_outcomes) |lane, *outcome| {
+        if (why) |reason| if (reason == .out_of_memory) {
+            spine.out_of_memory = true;
+        };
+        for (view.lanes, lane_outcomes) |lane, *status| {
+            if (status.* == .cancelled) continue;
+            assert(status.* == .pending);
             spine.refusals[lane.index()] = why;
-            if (outcome.* == .pending) outcome.* = .failed;
+            status.* = if (why == null and spine.converged[lane.index()]) .complete else .failed;
         }
     }
 };
@@ -497,7 +521,7 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
         .waveforms = try gpa.alloc(registry.analysis.Waveform, row_count),
         .steps = try gpa.alloc(registry.analysis.Steps, row_count),
         .krylov = try gpa.alloc(registry.analysis.Krylov, row_count),
-        .plans = try gpa.alloc(plan.Plan, row_count),
+        .plans = try gpa.alloc(?plan.Plan, row_count),
         .refusals = try gpa.alloc(?Refusal, row_count),
         .solo = try gpa.alloc(exec.Pool, pool.workerCount()),
     };
@@ -511,6 +535,7 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
     @memset(spine.steps, .{});
     @memset(spine.krylov, .{});
     spine.schedule = &schedule;
+    @memset(spine.plans, null);
     @memset(spine.refusals, null);
     for (spine.solo, 0..) |*solo, built| {
         errdefer for (spine.solo[0..built]) |*earlier| earlier.deinit(gpa);
@@ -533,7 +558,7 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
         .steps = try arena.alloc(registry.analysis.Steps, query_count),
         .krylov = try arena.alloc(registry.analysis.Krylov, query_count),
         .events = try arena.alloc([]const f64, query_count),
-        .plans = try arena.alloc(plan.Plan, query_count),
+        .plans = try arena.alloc(?plan.Plan, query_count),
         .refusals = try arena.alloc(?Refusal, query_count),
     };
     for (rows, 0..) |row, query| {
@@ -549,13 +574,14 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
         const points = spine.waveforms[row.index()].points.items;
         // An analysis that publishes its own shape (a sweep's scale, complex
         // values, a table of its own columns) names its columns; the
-        // operating point and the transient publish the unknowns.
+        // operating point and the transient publish the unknowns. A row that
+        // did not run has no points; an operating point's are then NaN.
         report.results[query] = switch (@as(analyses.Tag, @fromBackingInt(session.queries[query].analysis))) {
             inline else => |tag| if (@hasDecl(analyses.Module(tag), "publish"))
                 try analyses.Module(tag).publish(arena, session.circuit, @field(session.parameters, @tagName(tag))[session.queries[query].params], points, varnames)
             else
                 null,
-        } orelse if (points.len == 0) .{
+        } orelse if (session.queries[query].analysis == tagOf("op")) .{
             .plotname = "Operating Point",
             .varnames = varnames[1..],
             .is_complex = false,
@@ -625,30 +651,6 @@ fn tagByName(name: []const u8) u16 {
     unreachable;
 }
 
-/// The variable names of a waveform, as the output layer types them: the
-/// scale `time`, then the unknowns, a node voltage `v(name)`, a source's
-/// branch current `i(v<k>)`, a device's internal unknown
-/// `i(<model>.<batch>.<instance>.<unknown>)`; a single point drops the scale.
-fn names(arena: Allocator, circuit: *const Circuit) Allocator.Error![]const []const u8 {
-    const named_list = try arena.alloc([]const u8, circuit.unknown_count + 1);
-    named_list[0] = "time";
-    const list = named_list[1..];
-    for (0..circuit.nodeCount()) |node| list[node] = try std.fmt.allocPrint(arena, "v({s})", .{circuit.nodeName(.from(node))});
-    for (0..circuit.voltage_sources.volts.len) |k| {
-        list[circuit.voltage_sources.first_branch.index() + k] = try std.fmt.allocPrint(arena, "i(v{d})", .{k});
-    }
-    var named: usize = circuit.nodeCount() + circuit.voltage_sources.volts.len;
-    for (circuit.batches, 0..) |batch, batch_index| for (0..batch.internal_count) |internal| for (0..batch.instance_count) |instance| {
-        if (!batch.ownsInternal(@intCast(internal))) continue;
-        const unknown = batch.internal(@intCast(internal), @intCast(instance));
-        list[unknown.index()] = try std.fmt.allocPrint(arena, "i(batch{d}.{d}.{d})", .{ batch_index, instance, internal });
-        named += 1;
-    };
-    // Nodes, branches and internal unknowns are every unknown, once.
-    assert(named == list.len);
-    return named_list;
-}
-
 /// Whether analysis `A` on its default technique needs a code that the
 /// linear solver providing `provides` lacks.
 fn unmet(comptime A: type, provides: core.requirements.Set) bool {
@@ -662,9 +664,10 @@ fn unmet(comptime A: type, provides: core.requirements.Set) bool {
 /// compile error here until someone says whether the spine runs it.
 /// `continuation` runs the operating point's ladder (plain Newton, gmin
 /// stepping, source stepping; `solver.nonlinear.continuation`).
-/// `independent` runs each sample as its own lane. `bit_equal` bypass, the
-/// `wave_order` start and the `multilevel` estimator's shared factor run in
-/// the analyses whose context carries them and are refused in `batch` elsewhere.
+/// `independent` runs each sample as its own lane. `bit_equal` bypass and
+/// the `multilevel` estimator's shared factor run in the analyses whose
+/// context carries them and are refused in `runLanes` elsewhere; the
+/// `wave_order` start is planned only for those that carry it.
 fn unbuilt(placed: plan.Plan) ?plan.Field {
     switch (placed.what.linear) { .sparse_lu, .dense_lu, .torn_krylov => {} }
     switch (placed.what.integrator) { .none, .trapezoid_gear2, .step_machine => {} }

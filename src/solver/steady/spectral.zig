@@ -87,7 +87,7 @@ pub fn differentiation(samples: u32, omega: f64, out: []f64) void {
         out[at] = 0.5 * omega * sign * shape;
     };
     // Each row annihilates a constant: the derivative of a constant is zero.
-    assert(@abs(sumRow(out[0..samples])) <= 1e-9 * @abs(omega) * s);
+    if (std.debug.runtime_safety) assert(@abs(sumRow(out[0..samples])) <= 1e-9 * @abs(omega) * s);
 }
 
 /// The harmonics `X_k = (1/S) sum_n x_n exp(-jk 2 pi n / S)`, `k = 0 ..
