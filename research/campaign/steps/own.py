@@ -11,6 +11,7 @@ Groups added:
   free    no transistor at all: a line, and a supply grid with many slow loads
   stiff   request 38's circuit (0.5 ohm, 20 fF, 10 fs a mesh point) at the sizes it was reported to fail, and a mesh a
           hundred times stiffer
+  orbit   free rings of 5 and 11 stages, bare and with 5 fF a stage
   period  driven circuits with a period: an amplifier (the iterations batch's circuit) and random logic on one clock
   edges_* the busy circuits with every fast edge (20 ps) made 1, 10 or 50 ps, the pulse's middle where it was
   skew    pins that ramp one after another, each start 3 ps or less behind the one before (r3-S3's circuit)
@@ -29,6 +30,7 @@ GROUPS = {
     "big": (["logic_10k"], ["logic_10k", "sram_10k", "tran_chain_10k", "tran_post_2k"]),
     "free": (["line_200", "grid_400"], ["line_2k", "grid_2k"]),
     "stiff": (["mesh_16", "mesh_16_stiff"], ["mesh_16", "mesh_16_stiff", "mesh_600"]),
+    "orbit": (["ring_5", "ring_11", "ring_11_c"], ["ring_5", "ring_11", "ring_11_c"]),
     "period": (["opamp_loop", "logic_clocked"], ["opamp_loop", "logic_clocked"]),
     "skew": (["skew_17", "skew_50"], ["skew_17", "skew_50", "skew_150"]),
 }
@@ -119,6 +121,20 @@ def clocked():
     return compare.with_analysis(d, ("tran", 10e-12, 2e-9))
 
 
+def one_ring(stages, load=0.0):
+    """A free ring of inverters behind a NAND, `load` farads on every output."""
+    d = compare.Description()
+    d.vdc("vdd", "vdd", "0", compare.SUPPLY)
+    d.vpulse("ven", "en", "0", 0.0, compare.SUPPLY, 20 * PS, 20 * PS, 20 * PS, 50e-9, 100e-9)
+    d.nand2("en", f"s{stages - 1}", "s0")
+    for k in range(1, stages):
+        d.inverter(f"s{k - 1}", f"s{k}")
+    if load:
+        for k in range(stages):
+            d.c(f"s{k}", "0", load)
+    return compare.with_analysis(d, ("tran", 5e-12, 1.5e-9 if not load else 4e-9))
+
+
 EDGED = ("logic_1k", "sram_1k", "sampler_1k", "logic_10k", "sram_10k")
 
 
@@ -133,7 +149,7 @@ def edged(name, edge):
     return d
 
 
-OWN = {"opamp_loop": opamp, "logic_clocked": clocked, "line_200": lambda: line(200), "line_2k": lambda: line(2000), "grid_400": lambda: supply_grid(20), "grid_2k": lambda: supply_grid(45),
+OWN = {"ring_5": lambda: one_ring(5), "ring_11": lambda: one_ring(11), "ring_11_c": lambda: one_ring(11, 5e-15), "opamp_loop": opamp, "logic_clocked": clocked, "line_200": lambda: line(200), "line_2k": lambda: line(2000), "grid_400": lambda: supply_grid(20), "grid_2k": lambda: supply_grid(45),
        "mesh_16": lambda: pulsed_mesh(4, 4, 2), "mesh_16_stiff": lambda: pulsed_mesh(4, 4, 2, 0.005),
        "skew_17": lambda: skew(17), "skew_50": lambda: skew(50), "skew_150": lambda: skew(150)}
 
