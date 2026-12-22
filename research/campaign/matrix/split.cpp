@@ -44,17 +44,17 @@ static Split cut_tree(const SparseFactor& l, int threads) {
     std::vector<double> work(n, 1), under(n, 0);
     double all = 0;
     for (int j = 0; j < n; j++) { if (l.start[j] < l.start[j + 1]) parent[j] = l.row[l.start[j]]; work[j] = 2 + l.start[j + 1] - l.start[j]; all += work[j]; }
-    // The first row under the diagonal is the parent only of an exact factor; of a thinned one take every row as a tie, so
-    // that no entry of L joins two cores: a step's group is that of all rows it touches, found from the top down.
     for (int j = 0; j < n; j++) { under[j] += work[j]; if (parent[j] >= 0) under[parent[j]] += under[j]; }
     Split best;
     double least = 1e300;
-    for (double limit : {1.0, .7, .5, .35, .25, .17, .12, .08, .05, .03}) {
-        // A step is in the top when its subtree is over the limit, or when it is touched from two pieces; closed upwards.
+    // Two ways to choose the top, each at several sizes; the shortest chain wins. A negative limit takes the last steps of the
+    // order (a dissection puts its separators there, minimum degree its core); a positive one the steps with too much under
+    // them. A thinned L hides part of its tree, and then only the first way finds pieces of equal size.
+    for (double limit : {-.005, -.01, -.02, -.03, -.05, -.08, -.12, -.18, -.25, 1.0, .7, .5, .35, .25, .17, .12, .08, .05, .03}) {
         std::vector<char> top(n, 0);
-        const double most = threads == 1 ? 1e300 : limit * all / threads;
+        const double most = threads == 1 || limit < 0 ? 1e300 : limit * all / threads;
         for (int j = 0; j < n; j++) {
-            if (under[j] > most) top[j] = 1;
+            if (under[j] > most || (threads > 1 && limit < 0 && j >= n * (1 + limit))) top[j] = 1;
             if (top[j]) for (int p = l.start[j]; p < l.start[j + 1]; p++) top[l.row[p]] = 1;
         }
         Ints piece(n);
