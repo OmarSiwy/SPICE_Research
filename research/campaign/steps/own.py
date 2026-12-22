@@ -11,6 +11,7 @@ Groups added:
   free    no transistor at all: a line, and a supply grid with many slow loads
   stiff   request 38's circuit (0.5 ohm, 20 fF, 10 fs a mesh point) at the sizes it was reported to fail, and a mesh a
           hundred times stiffer
+  digital transistor circuits around behavioural flip-flops, which r3-S2.cpp drives
   short   pulses of 3 to 80 ps with edges of 0.2 and 2 ps
   orbit   free rings of 5 and 11 stages, bare and with 5 fF a stage
   period  driven circuits with a period: an amplifier (the iterations batch's circuit) and random logic on one clock
@@ -32,6 +33,7 @@ GROUPS = {
     "big": (["logic_10k"], ["logic_10k", "sram_10k", "tran_chain_10k", "tran_post_2k"]),
     "free": (["line_200", "grid_400"], ["line_2k", "grid_2k"]),
     "stiff": (["mesh_16", "mesh_16_stiff"], ["mesh_16", "mesh_16_stiff", "mesh_600"]),
+    "digital": (["flops_16", "flops_64"], ["flops_16", "flops_64"]),
     "short": (list(own_snaps.CASES), list(own_snaps.CASES)),
     "orbit": (["ring_5", "ring_11", "ring_11_c"], ["ring_5", "ring_11", "ring_11_c"]),
     "period": (["opamp_loop", "logic_clocked"], ["opamp_loop", "logic_clocked"]),
@@ -138,6 +140,27 @@ def one_ring(stages, load=0.0):
     return compare.with_analysis(d, ("tran", 10e-12, stages * (0.8e-9 if not load else 1.6e-9)))
 
 
+def flops(count):
+    """A clock through four inverters to `ck`; `count` pins that behavioural flip-flops drive (r3-S2.cpp) through 1 kohm into inverters,
+    a quarter of whose outputs are sensed and drive pins of their own."""
+    d = compare.Description()
+    d.vdc("vdd", "vdd", "0", compare.SUPPLY)
+    d.vpulse("vck", "c0", "0", 0.0, compare.SUPPLY, 100 * PS, 20 * PS, 20 * PS, 230 * PS, 500 * PS)
+    for k in range(4):
+        d.inverter(f"c{k}", "ck" if k == 3 else f"c{k + 1}")
+    d.c("ck", "0", 10e-15)
+    for k in range(count):
+        d.vdc(f"vp{k}", f"p{k}", "0", 0.0)
+        d.r(f"p{k}", f"g{k}", 1e3)
+        d.inverter(f"g{k}", f"o{k}")
+        d.c(f"o{k}", "0", 2e-15)
+    for k in range(count // 4):
+        d.vdc(f"va{k}", f"a{k}", "0", 0.0)
+        d.r(f"a{k}", f"h{k}", 1e3)
+        d.inverter(f"h{k}", f"q{k}")
+    return compare.with_analysis(d, ("tran", 10e-12, 4e-9))
+
+
 EDGED = ("logic_1k", "sram_1k", "sampler_1k", "logic_10k", "sram_10k")
 
 
@@ -152,7 +175,7 @@ def edged(name, edge):
     return d
 
 
-OWN = {"ring_5": lambda: one_ring(5), "ring_11": lambda: one_ring(11), "ring_11_c": lambda: one_ring(11, 5e-15), "opamp_loop": opamp, "logic_clocked": clocked, "line_200": lambda: line(200), "line_2k": lambda: line(2000), "grid_400": lambda: supply_grid(20), "grid_2k": lambda: supply_grid(45),
+OWN = {"flops_16": lambda: flops(16), "flops_64": lambda: flops(64), "ring_5": lambda: one_ring(5), "ring_11": lambda: one_ring(11), "ring_11_c": lambda: one_ring(11, 5e-15), "opamp_loop": opamp, "logic_clocked": clocked, "line_200": lambda: line(200), "line_2k": lambda: line(2000), "grid_400": lambda: supply_grid(20), "grid_2k": lambda: supply_grid(45),
        "mesh_16": lambda: pulsed_mesh(4, 4, 2), "mesh_16_stiff": lambda: pulsed_mesh(4, 4, 2, 0.005),
        "skew_17": lambda: skew(17), "skew_50": lambda: skew(50), "skew_150": lambda: skew(150)}
 
