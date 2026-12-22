@@ -93,8 +93,10 @@ RECTIFIER = {
     "nodes": ["out"],
     "capped": 2e-6,
     "default": 2e-6,
-    # What is left after the last update `d` is `d^2 / (2 Vt)` on a junction: 2.4e-6 V for the
-    # 3.5e-4 V ngspice's points are off, 3.3e-5 V for the 1.3e-3 V its test accepts. Measured: 4.2e-6 V.
+    # Measured: 4.2e-6 V, of which 4.0e-6 V is the steps: the core's are 1.5 fs from ngspice's solved
+    # ones, and a fully solved run on steps that much apart ends that much apart. On the same steps the
+    # core is 1.9e-7 V from the solution; second order leaves at most d^2 / (2 Vt) = 6.2e-7 V after the
+    # largest last update d, 1.8e-4 V. ngspice's published points are 1.4e-4 V off.
     "updated": 1e-5,
     "corners": (0.0, 5e-9),
     "reason": "The same 111 points, 5 rejections and 306 iterations; the values differ by what "

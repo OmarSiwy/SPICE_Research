@@ -238,8 +238,9 @@ fn bsim4Chain(gpa: Allocator) !Circuit {
 }
 
 /// Runs `deck` on `circuit` at the default control, publishing the updated
-/// point, and checks it as `Updated` says: ngspice's solved steps, a time
-/// that differs by a rounding of the step control carried along the slope;
+/// point, and checks it as `Updated` says: ngspice's solved steps, whose
+/// times it must keep to 1e-4 print steps, the rest carried along the slope
+/// (a step's length moves the solution too, by more than the slope says);
 /// and the truth, no further than ngspice but for `cancelling`.
 fn checkUpdated(gpa: Allocator, circuit: *const Circuit, deck: Deck, nodes: []const []const u8) !void {
     const wanted = deck.updated.?;
@@ -257,7 +258,7 @@ fn checkUpdated(gpa: Allocator, circuit: *const Circuit, deck: Deck, nodes: []co
         const index = column(ran.result, node);
         for (wanted.solved.times, solved, truth, slopes, 0..) |at, at_solved, at_truth, slope, point| {
             const late = ran.result.data[point * width] - at;
-            try testing.expect(@abs(late) <= 1e-2 * deck.print_step);
+            try testing.expect(@abs(late) <= 1e-4 * deck.print_step);
             const volts = ran.result.data[point * width + index] - slope * late;
             from_solved = @max(from_solved, @abs(volts - at_solved));
             from_truth = @max(from_truth, @abs(volts - at_truth));
@@ -327,7 +328,7 @@ test "a BSIM4 CMOS chain: capped and at the default control, ngspice's own BSIM4
 test "a rectifier that publishes the updated point has ngspice's steps solved, and is no further from the truth" {
     // Oracle: ngspice 45.2 with Newton 1e4 times tighter on its own steps, and the same
     // simulator refined and extrapolated to a step of zero. The published points of ngspice's
-    // default run are 3.5e-4 V from the first.
+    // default run are 1.4e-4 V from the first.
     const gpa = testing.allocator;
     var circuit = try rectifier(gpa);
     defer circuit.deinit();
