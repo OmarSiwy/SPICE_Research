@@ -100,11 +100,14 @@ def make(d, stock, path, work, part=500):
     """Writes the fine table of `d` to `path`; `stock` is ngspice's own run at its defaults. Returns the record of how sure
     it is. The caps are halved while the answer leaves more open than SURE and the runs stay small."""
     size = d.analysis[2] * len(d.nodes)
+    shortest = min([1e-9] + [edge for _, _, _, (kind, v), _ in d.sources if kind == "pulse" for edge in (v[3], v[4])])
     caps = [1e-12, .5e-12, .25e-12] if size / .125e-12 > 3e7 else [.5e-12, .25e-12, .125e-12]
+    while caps[2] > shortest / 16:                  # at least sixteen steps on the shortest edge
+        caps = [cap / 2 for cap in caps]
     runs = [run(d, cap, work, part) for cap in caps]
     while True:
         record = extrapolate(d, stock, path, caps, runs, part)
-        if record["sure"] or caps[2] < .01e-12 or size / caps[2] > 6e6:
+        if record["sure"] or caps[2] < min(.05e-12, shortest / 60) or size / caps[2] > 6e6:
             break
         for file in runs[0][0]:
             os.remove(file)
