@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """One harness for every sampling idea of the batch: estimators against a known answer, then on real BSIM4 (mismatch.cpp).
 
-    TESTBED_DATA=<folder with build/libmismatch.so> python3 estimators.py known|moments|tail
+    TESTBED_DATA=<folder with build/libmismatch.so> python3 estimators.py known | offset <units> <runs> | ring <runs> <replicates> | tail
 
 `known`: a quadratic function whose mean, variance and tail are exact: every estimator must agree within its own error.
-`moments`: mean and sigma of an amplifier's offset (10 and 120 parameters) and of a ring's period (20).
+`offset`, `ring`: mean and sigma of an amplifier's offset (10 and 120 parameters) and of a ring's period (20).
 `tail`: the failure rate of an SRAM write, one state (one failure region) and either state (two).
 
 Gain: how many times fewer simulated runs than plain sampling for the same mean square error, pilots, gradients and
@@ -262,6 +262,14 @@ def compare_tail(problem, truth, n, second=None, replicates=40):
               f"bias {error.mean() / truth[0]:+.1%} ({abs(error.mean()) / (error.std() / math.sqrt(replicates)):.1f} of its error)", flush=True)
 
 
+def reference(problem, total):
+    """Mean and second moment from many plain runs, the linear part taken exactly."""
+    g = problem.gradient()
+    z = np.random.default_rng(99).standard_normal((total, problem.d))
+    y, s = problem.run(z), z @ g
+    return (y - s).mean(), g @ g + (y ** 2 - s ** 2).mean()
+
+
 def main():
     what = sys.argv[1]
     if what == "known":
@@ -279,28 +287,18 @@ def main():
         compare_tail(near, (norm.sf(4) + norm.sf(4.05), 0), 4000, second=lambda c: -c)
         return
     ota, ring, write = library()
-    if what == "moments":
-        for units in (1, 12):
-            scale = np.tile([.0075, .015], 5 * units) * math.sqrt(units)
-            f = ota(units)
-            problem = Problem(f"offset (mV), {units} units a transistor", lambda z, s=scale, f=f: f(z * s), 10 * units, lambda z, k, s=scale, f=f: f(z * s, k), 5)
-            total = 2 ** 20 if units == 1 else 2 ** 18
-            g = problem.gradient()
-            z = np.random.default_rng(99).standard_normal((total, problem.d))
-            y, s = problem.run(z), z @ g
-            truth = ((y - s).mean(), g @ g + (y ** 2 - s ** 2).mean())
-            for n in (256, 1024):
-                compare_moments(problem, truth, n)
+    if what.startswith("offset"):
+        units, n = int(sys.argv[2]), int(sys.argv[3])
+        scale = np.tile([.0075, .015], 5 * units) * math.sqrt(units)
+        f = ota(units)
+        problem = Problem(f"offset (mV), {units} units a transistor", lambda z: f(z * scale), 10 * units, lambda z, k: f(z * scale, k), 5)
+        compare_moments(problem, reference(problem, 2 ** 20 // units), n)
+    elif what == "ring":
+        n, replicates = int(sys.argv[2]), int(sys.argv[3])
         scale = np.tile([.0075, .015], 10)
-        problem = Problem("ring period (ps)", lambda z: ring(z * scale) - nominal, 20)
-        nominal = 0.0
         nominal = ring(np.zeros((1, 20)))[0]
-        g = problem.gradient(h=1e-2)
-        z = np.random.default_rng(98).standard_normal((2 ** 15, 20))
-        y, s = problem.run(z), z @ g
-        truth = ((y - s).mean(), g @ g + (y ** 2 - s ** 2).mean())
-        for n, replicates in ((256, 40), (1024, 25)):
-            compare_moments(problem, truth, n, replicates)
+        problem = Problem("ring period (ps)", lambda z: ring(z * scale) - nominal, 20)
+        compare_moments(problem, reference(problem, 2 ** 14), n, replicates)
     else:
         scale = .025
         one = Problem("SRAM write, one state (mV)", lambda z: write(z * scale), 12)

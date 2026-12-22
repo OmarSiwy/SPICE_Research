@@ -5,7 +5,7 @@
 //          which no real test knows: these are upper bounds
 // class: bitwise
 // bench: tran
-// hooks: evaluate (wraps)
+// hooks: evaluate (wraps), bound (wraps)
 // term: evaluations
 // options: theta=0.01: the error allowed in a terminal's current and charge, as a share of the larger of ngspice's
 //          current tolerance and of reltol x chgtol a step, which is what its truncation test allows (before trtol)
@@ -54,6 +54,7 @@ struct Census {
     std::vector<Kept> own;                       // per device: its own references, first order, only the newest used
     std::vector<Kept> second, two, four, sixteen;
     std::vector<Linear> exact;                   // reference of the vntol rule
+    std::vector<Linear> exact_two[2];            // the two references of the same rule with a second entry
     std::vector<char> known;
     struct Hash { size_t operator()(const std::array<int, 4>& k) const { size_t h = 0; for (int v : k) h = h * 1000003u + (unsigned)v; return h; } };
     std::unordered_map<std::array<int, 4>, std::vector<Linear>, Hash> table;
@@ -61,14 +62,44 @@ struct Census {
 
 } // namespace
 
+// ngspice's truncation bound for one charge at the order in use (cktterr.c, as in engine/baseline.cpp).
+static double own_step(const Tolerances& t, const double q[4], double i0, double i1, double h0, double h1, double h2, int order) {
+    const double current = t.current + t.rel * std::max(std::fabs(i0), std::fabs(i1));
+    const double charge = t.rel * std::max(std::max(std::fabs(q[0]), std::fabs(q[1])), t.charge) / h0;
+    const double tolerance = t.truncation * std::max(current, charge);
+    const double a = (q[0] - q[1]) / h0, b = (q[1] - q[2]) / h1;
+    if (order == 1) return tolerance / std::max(t.current, .5 * std::fabs((a - b) / (h0 + h1)));
+    const double c = (q[2] - q[3]) / h2, ab = (a - b) / (h0 + h1), bc = (b - c) / (h1 + h2);
+    return std::sqrt(tolerance / std::max(t.current, .08333333333 * std::fabs((ab - bc) / (h0 + h1 + h2))));
+}
+
 IDEA(census, "ce-census") {
     auto c = std::make_shared<Census>();
     const double theta = run.option("theta", .01), cell = run.option("cell", .02);
+    // Multirate: the steps each device would take on its own truncation bound, under the longest step and without the
+    // steps that breakpoints force on the others: what `steps x devices` shrinks to if every device had its own clock.
+    run.hooks.bound.wrap([=](auto inner) {
+        return [=](Run& run, Lane& lane, const Past& past) {
+            inner(run, lane, past);
+            const Point &one = past(1), &two = past(2), &three = past(3);
+            double steps = 0;
+            for (size_t i = 0; i < lane.device.size(); i++) {
+                double h = run.longest_step;
+                for (size_t s = 3 * i; s < 3 * i + 3; s++) {
+                    const double q[4] = {lane.charge[s], one.charge[s], two.charge[s], three.charge[s]};
+                    h = std::min(h, own_step(run.tolerance, q, lane.current[s], one.current[s], lane.h, one.h, two.h, lane.step.order));
+                }
+                steps += lane.h / std::max(h, lane.h);
+            }
+            run.count.notes["device_steps_own"] += steps;
+            run.count.notes["device_steps"] += lane.device.size();
+        };
+    });
     run.hooks.evaluate.wrap([=](auto inner) {
         return [=](Run& run, Lane& lane) {
             inner(run, lane);
             const size_t count = lane.device.size();
-            if (c->known.empty()) { for (auto* v : {&c->own, &c->second, &c->two, &c->four, &c->sixteen}) v->resize(count); c->exact.resize(count); c->known.assign(count, 0); }
+            if (c->known.empty()) { for (auto* v : {&c->own, &c->second, &c->two, &c->four, &c->sixteen}) v->resize(count); c->exact.resize(count); for (auto& e : c->exact_two) e.resize(count); c->known.assign(count, 0); }
             auto& note = run.count.notes;
             std::unordered_set<std::string> states;
             long awake = 0;
@@ -83,6 +114,15 @@ IDEA(census, "ce-census") {
                 double move = 0;
                 for (int k = 0; k < 4; k++) move = std::max(move, std::fabs(now.at[k] - c->exact[i].at[k]));
                 const bool crossed = (now.at[0] >= now.at[2]) != (c->exact[i].at[0] >= c->exact[i].at[2]);
+                auto within = [&](const Linear& m) {
+                    double d = 0;
+                    for (int k = 0; k < 4; k++) d = std::max(d, std::fabs(now.at[k] - m.at[k]));
+                    return c->known[i] && d <= t.volt && (now.at[0] >= now.at[2]) == (m.at[0] >= m.at[2]);
+                };
+                if (!within(c->exact_two[0][i])) {
+                    if (!within(c->exact_two[1][i])) { note["vntol_two"]++; c->exact_two[1][i] = c->exact_two[0][i]; c->exact_two[0][i] = now; }
+                    else std::swap(c->exact_two[0][i], c->exact_two[1][i]);
+                }
                 const bool moved = !c->known[i] || crossed || move > t.volt;
                 if (moved) {
                     c->exact[i] = now;
