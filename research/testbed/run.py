@@ -96,7 +96,7 @@ def rows_of(bench, ideas, prices, options, settings):
     chosen = selected(bench, options)
     if bench == "matrix":
         return matrix_rows(chosen, ideas, settings, options)
-    scales = testbed.SCALES if bench == "tran" else (1,)
+    scales = (testbed.FULL_SCALES if options.full else testbed.SCALES) if bench == "tran" else (1,)
     # The baseline takes the tolerances of --set but not an idea's own options, which it would not read.
     jobs = [((bench, case, who, prices), {**settings, "scale": s}) for _, case in chosen for who in ((), ideas) for s in scales]
     results = testbed.many(jobs)
@@ -119,8 +119,8 @@ def rows_of(bench, ideas, prices, options, settings):
         row["same_counts"] = all(idea[at]["counts"][c] == base[at]["counts"][c] for c in ("steps", "rejected", "iterations"))
         if bench == "tran":
             row["error_ratio"] = max(idea[at]["error"][n] / base[at]["error"][n] for n in ("worst", "rms"))
-            row["equal"], row["equal_how"] = testbed.equal_error(base, idea)
-            row["curve"] = [{"scale": s, **slim(r)} for s, r in zip(scales, idea) if "refused" not in r]
+            row["equal"], row["equal_how"] = testbed.equal_error(base, idea, scales)
+            row["curve"] = [[s, r["error"]["worst"], r["error"]["rms"], {c: r["counts"][c] for c in testbed.COUNTS}, r["modelled"]] for s, r in zip(scales, idea) if "refused" not in r]
         else:
             # The answer must be ngspice's within its own acceptance; there is no error to trade.
             row["error_ratio"] = idea[at].get("error", {}).get("over_tolerance", 0)
@@ -189,10 +189,13 @@ def record(name, header, rows, settings, options, verdict, extra=None):
         "ideas": name, "header": header, "verdict": verdict, "date": datetime.datetime.now().isoformat(timespec="seconds"),
         "commit": git("rev-parse", "HEAD"), "changed_files": git("status", "--porcelain", "--", testbed.HERE).splitlines(),
         "machine": {"cpu": next((l.split(":", 1)[1].strip() for l in open("/proc/cpuinfo") if l.startswith("model name")), "?"), "cores": os.cpu_count(), "system": platform.release(), "load": os.getloadavg()},
-        "seeds": SEEDS, "cases": "full" if options.full else "fast", "settings": settings, "scales": testbed.SCALES, "rows": rows, **(extra or {}),
+        "seeds": SEEDS, "cases": "full" if options.full else "fast", "settings": settings, "curve_fields": ["scale", "worst error", "rms error", "counts", "modelled ms"], "rows": rows, **(extra or {}),
     }
     path = os.path.join(testbed.HERE, "runs", f"{'+'.join(name)}.{'full' if options.full else 'fast'}.json")
-    json.dump(out, open(path, "w"), indent=1)
+    short = lambda v: float(f"{v:.5g}") if isinstance(v, float) else {k: short(x) for k, x in v.items()} if isinstance(v, dict) else [short(x) for x in v] if isinstance(v, (list, tuple)) else v
+    with open(path, "w") as file:                          # a row a line: 337 ideas stay small and can be compared
+        rows = out.pop("rows")
+        file.write(json.dumps(short(out), indent=1)[:-2] + ',\n "rows": [\n' + ",\n".join(json.dumps(short(r)) for r in rows) + "\n]}\n")
     return path
 
 

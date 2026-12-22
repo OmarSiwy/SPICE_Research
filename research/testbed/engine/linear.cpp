@@ -1,5 +1,6 @@
 #include "linear.hpp"
 #include "counts.hpp"
+#include "run.hpp"
 #include "klu.h"
 #include <algorithm>
 #include <cmath>
@@ -74,7 +75,11 @@ void StaticLU::analyse(const Rows& rows, Counts& count) {
         int e = std::lower_bound(index.begin() + start[k], index.begin() + start[k + 1], other) - index.begin();
         return r < c ? n + e : n + m + e;
     };
+    double pairs = 0;
+    for (int k = 0; k < n; k++) pairs += double(row[k].size()) * row[k].size();
+    if (pairs > 3e8) refuse("the testbed's own LU lists every product, and this factor has " + std::to_string(pairs) + ": bring a solver with blocks");
     targets.clear();
+    targets.reserve((size_t)pairs);
     for (int k = 0; k < n; k++)
         for (int a = start[k]; a < start[k + 1]; a++) for (int b = start[k]; b < start[k + 1]; b++) targets.push_back(position(index[a], index[b]));
     entry_of.assign(rows.column.size(), 0);

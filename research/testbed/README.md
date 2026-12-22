@@ -1,6 +1,6 @@
 # The testbed: one program in which every idea is a switch
 
-With every switch off it is ngspice 45.2: the same accepted steps, rejected steps and Newton iterations on every transient case. An idea is one file. The runner tries it on the cases, compares it with ngspice **at equal error**, and says whether its kill line held.
+With every switch off it is ngspice 45.2: the same accepted steps, rejected steps and Newton iterations on every transient case and sweep, and on every operating point where ngspice agrees with itself. An idea is one file. The runner tries it on the cases, compares it with ngspice **at equal error**, and says whether its kill line held.
 
 ```sh
 model/build.sh                          # once: the transistor (VerA's BSIM4 and its straight-line kernels)
@@ -38,7 +38,7 @@ Data live in `/home/claude/work/testbed-data` (`$TESTBED_DATA`), with their hash
 
 ## Reading the table
 
-Two lines a case: ngspice's counts, then the idea's at the same tolerances. `error` is the idea's error over ngspice's, against ngspice's fine run (1 ps, a tenth of the tolerances): the larger of the worst node and time and of the root mean square. The savings after it are **at equal error**: the tolerances are swept over twelve scales (the longest step moves with their root), and the work is read where the error is what ngspice reaches at its defaults, for both norms; the smaller saving counts. Errors within 5% of each other are compared where they are. `(at least)`: even the loosest scale was more accurate.
+Two lines a case: ngspice's counts, then the idea's at the same tolerances. `error` is the idea's error over ngspice's, against ngspice's fine run (1 ps, a tenth of the tolerances): the larger of the worst node and time and of the root mean square. The savings after it are **at equal error**: the tolerances are swept over twelve scales, six with `--full` (the longest step moves with their root), and the work is read where the error is what ngspice reaches at its defaults, for both norms; the smaller saving counts. Errors within 5% of each other are compared where they are. `(at least)`: even the loosest scale was more accurate.
 
 **Times are modelled**, from the log of every round and the prices in `prices.json`, each with its source. They leave out set-up. `--timed` measures this program on one core under the lock; the matrix bench always measures, so run it under the lock when the time matters.
 
@@ -47,4 +47,6 @@ Two lines a case: ngspice's counts, then the idea's at the same tolerances. `err
 - Models other than BSIM4, inductors, floating sources, events and digital blocks.
 - Anything about threads, cache lines or a card that is not a price in `prices.json`: those need the machine.
 - An error smaller than the fine run's own.
+- A saving in Newton iterations from a cold start on `ring_*` and `op_mesh_*` below about 3x: ngspice's own count moves that much with the order of the nodes (`spread` in `cases.json`; `--baseline` prints `chaotic`).
+- One price a product: a solver that makes a product cheaper (lanes, blocks) shows it only in the matrix bench, where it is timed. The testbed's own LU refuses factors of over 3e8 products (`mgmt_protect`, `RAM128`): an idea for those brings its own.
 - The layouts have real wires and synthetic device values.

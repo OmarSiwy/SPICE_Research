@@ -16,6 +16,7 @@ DATA = cases.DATA
 PROGRAM = os.path.join(DATA, "build", "testbed")
 # Loosest to tightest. The knob scales reltol, vntol, abstol and chgtol together, and the longest step by its root.
 SCALES = (8, 4, 2, 1.4, 1, 0.7, 0.5, 0.35, 0.25, 0.125, 0.06, 0.03)
+FULL_SCALES = (4, 2, 1, 0.5, 0.25, 0.125)   # the full cases: the tight end costs the most and decides the least
 COUNTS = ("steps", "rounds", "iterations", "evaluations", "value_evaluations", "assembled", "factors", "factor_pairs", "factor_entries", "solves", "solve_entries", "bytes")
 
 
@@ -101,7 +102,7 @@ def work_of(result):
 
 
 class Curve:
-    """Work against error over SCALES. The error of a tolerance is the worst at it or at any tighter one, so that one
+    """Work against error over the scales. The error of a tolerance is the worst at it or at any tighter one, so that one
     lucky run cannot win; the same rule reads the baseline."""
 
     def __init__(self, results, norm):
@@ -131,13 +132,13 @@ def ratio(before, after):
     return before / after if after else (math.inf if before else 1.0)
 
 
-def equal_error(base, idea):
+def equal_error(base, idea, scales):
     """The saving on every kind of work at the error the baseline reaches at its defaults, the smaller of two norms
     (worst node and time; root mean square over nodes and time). An idea whose error at the defaults is within `CLOSE`
     of the baseline's is compared there: error is a noisy function of tolerance, and a curve that is flat turns a
     thousandth of error into a fifth of the work."""
     out, marks = None, ""
-    at = SCALES.index(1)
+    at = scales.index(1)
     for norm in ("worst", "rms"):
         if "refused" not in idea[at] and abs(idea[at]["error"][norm] / base[at]["error"][norm] - 1) <= CLOSE:
             b, i = work_of(base[at]), work_of(idea[at])
@@ -145,7 +146,7 @@ def equal_error(base, idea):
             out, marks = saving if out is None else {k: min(out[k], saving[k]) for k in out}, marks + "="
             continue
         ours, theirs = Curve(base, norm), Curve(idea, norm)
-        target = max(r["error"][norm] for r, s in zip(base, SCALES) if s <= 1 and "refused" not in r)
+        target = max(r["error"][norm] for r, s in zip(base, scales) if s <= 1 and "refused" not in r)
         (b, _), (i, mark) = ours.at(target), theirs.at(target)
         marks += mark
         if i is None:
