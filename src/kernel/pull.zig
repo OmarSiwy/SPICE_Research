@@ -20,8 +20,10 @@
 //!
 //! Contents:
 //! - `pub const Jacobian = struct`: the iteration plane's terms over the slots they touch.
+//! - `pub const Listed = struct`: a matrix plane some of whose entries are read, each from its own slot.
 //! - `pub const Charges = struct`: the charge part of a transient's residual.
 //! - `pub fn jacobian(pool: *exec.Pool, width: exec.Width, pull: Jacobian, base: []const f64, stage: []const f64, weights: ?[]const f64, out: []f64, lane_count: u32) void`
+//! - `pub fn listed(pool: *exec.Pool, width: exec.Width, pull: Listed, span: [2]u32, base: []const f64, stage: []const f64, weights: ?[]const f64, out: []f64, lane_count: u32) void`
 //! - `pub fn residual(pool: *exec.Pool, width: exec.Width, product: []const f64, offset: []const f64, currents: PullMap, stage: []const f64, charges: ?Charges, out: []f64, lane_count: u32) void`
 
 const std = @import("std");
@@ -45,6 +47,15 @@ pub const Jacobian = struct {
     capacitance: PullMap,
 };
 
+/// A plane whose entries stand for slots of the matrix in an order of
+/// their own: entry `e` is slot `from[e]` with segment `e` of `conductance`
+/// and `capacitance`, empty where no iteration device stamps it.
+pub const Listed = struct {
+    from: []const u32,
+    conductance: PullMap,
+    capacitance: PullMap,
+};
+
 /// The charge part of a transient's residual: the step-size devices'
 /// charges at zero (`offset`), the iteration devices' terms per row
 /// (`pull`), each lane's weight of a charge and the step's history.
@@ -59,6 +70,9 @@ pub const Charges = struct {
 
 /// What `jacobian` passes to every chunk.
 const JacobianContext = struct { pull: Jacobian, base: []const f64, stage: []const f64, weights: []const f64, out: []f64, lane_count: u32 };
+
+/// What `listed` passes to every chunk.
+const ListedContext = struct { pull: Listed, span: [2]u32, base: []const f64, stage: []const f64, weights: []const f64, out: []f64, lane_count: u32 };
 
 /// What `residual` passes to every chunk.
 const ResidualContext = struct { product: []const f64, offset: []const f64, currents: PullMap, stage: []const f64, charges: ?Charges, out: []f64, lane_count: u32 };
@@ -82,6 +96,24 @@ pub fn jacobian(pool: *exec.Pool, width: exec.Width, pull: Jacobian, base: []con
     const context: JacobianContext = .{ .pull = pull, .base = base, .stage = stage, .weights = weights orelse &.{}, .out = out, .lane_count = lane_count };
     switch (width) {
         inline else => |w| if (weights == null) jacobianAt(comptime w.lanes(), false, pool, &context) else jacobianAt(comptime w.lanes(), true, pool, &context),
+    }
+}
+
+/// Writes entries `span[0] .. span[1]` of `pull` into `out`: each the
+/// bits `jacobian` gives its slot. `base` holds the matrix's slots and
+/// `out` the entries, at `lane_count` lanes, adjacent. Allocates nothing.
+/// Asserts the span, the planes' sizes and one weight per lane.
+pub fn listed(pool: *exec.Pool, width: exec.Width, pull: Listed, span: [2]u32, base: []const f64, stage: []const f64, weights: ?[]const f64, out: []f64, lane_count: u32) void {
+    assert(lane_count >= 1);
+    assert(span[0] <= span[1] and span[1] <= pull.from.len);
+    assert(out.len >= pull.from.len * lane_count);
+    assert(pull.conductance.slotCount() == pull.from.len);
+    assert(pull.capacitance.slotCount() == pull.from.len);
+    if (weights) |each| assert(each.len == lane_count);
+    if (span[0] == span[1]) return;
+    const context: ListedContext = .{ .pull = pull, .span = span, .base = base, .stage = stage, .weights = weights orelse &.{}, .out = out, .lane_count = lane_count };
+    switch (width) {
+        inline else => |w| if (weights == null) listedAt(comptime w.lanes(), false, pool, &context) else listedAt(comptime w.lanes(), true, pool, &context),
     }
 }
 
@@ -145,21 +177,42 @@ fn plusZero(comptime W: usize, base: []const f64, out: []f64, first: usize, end:
     while (element < end) : (element += 1) out[element] = base[element] + 0;
 }
 
-/// Lanes `first .. end` of touched slot `touched`, `W` at a time:
-/// `(base + conductance terms) + weight * capacitance terms`.
+/// `listed` at width `W`, with or without the weighted capacitance.
+fn listedAt(comptime W: usize, comptime weighted: bool, pool: *exec.Pool, context: *const ListedContext) void {
+    pool.run(@divCeil(context.span[1] - context.span[0], reduce.slots_per_chunk), context, struct {
+        fn chunk(shared: *const ListedContext, index: u32, _: u32) void {
+            const first = @as(usize, shared.span[0]) + @as(usize, index) * reduce.slots_per_chunk;
+            const wide_end = shared.lane_count / W * W;
+            for (first..@min(shared.span[1], first + reduce.slots_per_chunk)) |entry| {
+                const slot = shared.pull.from[entry];
+                entryLanes(W, weighted, shared, slot, entry, entry, 0, wide_end);
+                entryLanes(1, weighted, shared, slot, entry, entry, wide_end, shared.lane_count);
+            }
+        }
+    }.chunk);
+}
+
+/// Lanes `first .. end` of touched slot `touched`, `W` at a time.
 inline fn touchedLanes(comptime W: usize, comptime weighted: bool, shared: *const JacobianContext, touched: usize, first: usize, end: usize) void {
+    const slot = shared.pull.slots[touched];
+    entryLanes(W, weighted, shared, slot, touched, slot, first, end);
+}
+
+/// Lanes `first .. end` of one entry, `W` at a time, into entry `to` of
+/// `shared.out`: `(slot's base + conductance terms) + weight * capacitance
+/// terms`, the terms those of `segment` of `shared.pull`.
+inline fn entryLanes(comptime W: usize, comptime weighted: bool, shared: anytype, slot: usize, segment: usize, to: usize, first: usize, end: usize) void {
     const F = Lanes(f64, W);
     const pull = shared.pull;
     const lanes = shared.lane_count;
-    const slot = pull.slots[touched];
-    const conductance = pull.conductance.terms[pull.conductance.segment_starts[touched]..pull.conductance.segment_starts[touched + 1]];
-    const capacitance = pull.capacitance.terms[pull.capacitance.segment_starts[touched]..pull.capacitance.segment_starts[touched + 1]];
+    const conductance = pull.conductance.terms[pull.conductance.segment_starts[segment]..pull.conductance.segment_starts[segment + 1]];
+    const capacitance = pull.capacitance.terms[pull.capacitance.segment_starts[segment]..pull.capacitance.segment_starts[segment + 1]];
     assert((end - first) % W == 0);
     var lane = first;
     while (lane < end) : (lane += W) {
         var value = F.load(shared.base, laneIndex(slot, lane, lanes)) + sum(F, conductance, shared.stage, lane, lanes);
         if (weighted) value = value + F.load(shared.weights, lane) * sum(F, capacitance, shared.stage, lane, lanes);
-        F.store(shared.out, laneIndex(slot, lane, lanes), value);
+        F.store(shared.out, laneIndex(to, lane, lanes), value);
     }
 }
 

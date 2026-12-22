@@ -234,6 +234,7 @@ pub fn Lane(comptime T: type) type {
             errdefer lane.numeric.deinit(gpa);
             lane.stage = try .init(memory, context.circuit, context.layout, 1, .none);
             lane.planes = try .init(memory, context.system, 1);
+            lane.planes.form = if (context.linear.split() == null) .whole else .reduced;
             lane.volts = try memory.alloc(f64, context.circuit.voltage_sources.volts.len);
             lane.jacobian_step = try memory.alloc(f64, context.system.conductance.pattern.slotCount());
             inline for (.{ "base", "history", "moved" }) |field| @field(lane, field) = try memory.alloc(f64, n);
