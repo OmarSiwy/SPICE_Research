@@ -227,6 +227,8 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). The owner's
 
 ### r4-D4 Linear followers: DISCARDED
 
+**2026-12-22, campaign, both paths.** On a card: closed: 2.4 to 7.1 times the error is the method's, the same on any machine, and what it saves is evaluations, 16 to 18% of a card's loop in all (priced). Arithmetic: [shares](../../../research/campaign/paths/shares.txt).
+
 - **What it is.** Let quiet outputs that follow a noisy rail stay linear up to 5 or 25 mV.
 - **Reasoning.** 0.02 to 0.63 times single-rate work, that is, slower, at 2.4 to 7.1 times the error.
 - **Assumed; does it still hold?** Holds; dynamic rail noise in real designs is tens of millivolts.

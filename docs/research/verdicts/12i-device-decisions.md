@@ -9,6 +9,8 @@
 
 ### D-D8 VerA's lead protocol for wide models: DISCARDED
 
+**2026-12-22, campaign, both paths.** On a card: closed, measured: the protocol steers lanes through branches; a card's kernel without branches is about 30 times faster than ESpice's with them.
+
 - **What it is.** A per-point decision taken by lanes together so `batch_lead` models run at width over 1.
 - **Reasoning.** A model with branches decides for the first unfinished point and others follow or run again. Unsorted BSIM4 took 2.7 to 3.7 runs a batch, slower than scalar. The straight-line kernel computes both sides and selects.
 - **What it assumed.** Taking both sides was thought too dear. Measured, it is 12 times faster than the scalar model.

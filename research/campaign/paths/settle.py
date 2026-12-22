@@ -75,6 +75,8 @@ def main():
             assert path_row[i][1] and path_row[i][2], f"{i}: one path has no line"
         said = [f"On the CPU: {e['cpu']}." if "cpu" in e else "", f"On a card: {e['card']}." if "card" in e else ""]
         note = DATE + e.get("note", " ".join(s for s in said if s))
+        if "priced" in note:
+            note += " Arithmetic: [shares](../../../research/campaign/paths/shares.txt)."
         found = [(p, m) for p, t in texts.items() for m in re.finditer(r"(?m)^### (.*)$", t) if m[1].split()[0].rstrip(":").lower() == i.lower() and ": pointer to " not in m[1]]
         assert len(found) == 1, f"{i}: {len(found)} verdicts"
         p, m = found[0]

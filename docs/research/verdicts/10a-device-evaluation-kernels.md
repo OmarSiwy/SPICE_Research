@@ -94,6 +94,8 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 
 ### r5-eval-every Fold every card value: DISCARDED
 
+**2026-12-22, campaign, both paths.** On a card: closed, counted and priced: the same 5% of operations, 0.8 to 0.9% of the loop, for one compiled kernel a model card. Arithmetic: [shares](../../../research/campaign/paths/shares.txt).
+
 - **What it is.** One kernel a card, all 288 constants inlined. As K1 with no table at all.
 - **Reasoning.** 1,515 operations against 1,592: 5%, for one compiled kernel a card and no mixed vectors.
 - **What it assumed.** Counts; holds on any machine.
@@ -102,6 +104,8 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **Best number.** 5% of operations (count). **Where:** none.
 
 ### r5-eval-const Card as a compile-time constant in VerA's code: DISCARDED
+
+**2026-12-22, campaign, both paths.** On a card: cannot exist there: it hands VerA's branching source to the compiler with the card known; what may be folded is decided by the same IEEE rules, and the card runs the straight-line kernel, folded before the compiler sees it.
 
 - **What it is.** Instantiate VerA's generated Zig with the card known to the compiler. Pass the prepared `Model` as a `comptime` value and let LLVM fold it.
 - **Reasoning.** 660 ns either way. Strict floating point may not fold `x*0`, and the flag branches predict well, so nothing disappears.
@@ -203,6 +207,8 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **Best number.** 3% of value operations (count). **Where:** PLAN 1A.
 
 ### r5-eval-reverse Reverse mode for the partials: DISCARDED
+
+**2026-12-22, campaign, both paths.** On a card: closed, counted: 2,136 operations against 1,515 on any machine, and it removes no dependent round.
 
 - **What it is.** One backward sweep an output. Six outputs and three inputs: reverse mode pays when outputs are few and inputs many.
 - **Reasoning.** 2,136 operations against 1,845 forward and 1,515 eliminated. ESpice discarded it by argument (a four-lane multiply is one micro-operation); the count now settles it.

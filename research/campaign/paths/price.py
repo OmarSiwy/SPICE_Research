@@ -58,7 +58,7 @@ if __name__ == "__main__":
         show(" ".join(sys.argv[1:]), *v[:4], **dict(zip(("narrow", "passes", "mixed"), map(int, v[4:]))))
     else:
         show("written loop (22.8 and 33.5 in bytes.txt)", 25, 657, 192)
-        for width, stop, *counts in ((32, "1e-3", 23, 649, 175), (32, "1e-2", 27, 824, 131), (32, "1e-1", 33, 1006, 83), (64, "1e-3", 19, 947, 136), (64, "1e-1", 24, 1273, 56), (16, "1e-3", 36, 522, 277), (16, "1e-1", 42, 647, 112)):
+        for width, stop, *counts in ((16, "1e-3", 36, 522, 277), (32, "1e-3", 23, 649, 175), (64, "1e-3", 19, 947, 136)):
             show(f"W {width} stop {stop}", *counts)
         for name, options in (("f32 basis", dict(narrow=1)), ("f32 inverses", dict(narrow=2)), ("f32 matrices", dict(narrow=4)), ("f32 all", dict(narrow=7)), ("one pass", dict(passes=1)), ("f32 all, one pass", dict(narrow=7, passes=1))):
             show("bound, W 32 stop 1e-3, " + name, 23, 649, 175, **options)

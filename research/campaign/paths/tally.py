@@ -3,7 +3,8 @@
 another circuit). Run in research/testbed.
 
     python3 ../campaign/paths/tally.py <case> <width,width> <variant> ...
-A variant is `gmres` (cg-couple as it stands) or `apply`, with other ideas after plus signs (gmres+r5t-C5), then options as name=value after colons: apply:poly=1:learn=4.
+A variant is `gmres` (cg-couple as it stands) or `apply`, `sweep` (r5w-W's
+solves in a row) or `newton` (no window), with other ideas after plus signs (gmres+r5t-C5), then options as name=value after colons: apply:poly=1:learn=4.
 Every run keeps ngspice's grid (strict=1) and publishes the point after the last update. `moved` 0: ngspice's own grid.
 Needs only the deck and ngspice's own answer, not the fine run: the 10,000-transistor cases are made without it.
 """
@@ -35,7 +36,8 @@ def run(job):
     case, width, variant = job
     kind, *options = variant.split(":")
     kind, *more = kind.split("+")
-    ideas = ",".join(["r5w-W", "cg-couple" if kind == "gmres" else "cp-apply"] + more + ["ce-publish"])
+    base = {"gmres": ["r5w-W", "cg-couple"], "apply": ["r5w-W", "cp-apply"], "sweep": ["r5w-W"], "newton": []}[kind]
+    ideas = ",".join(base + more + ["ce-publish"])
     done = subprocess.run([f"{BUILD}/testbed", "tran", case, f"data={DATA}", f"ideas={ideas}", f"width={width}", "strict=1", "added=1", "by=block"] + options, capture_output=True, text=True)
     if done.returncode:
         return f"{case:15} {width:>3} {variant:32} {done.stderr.strip()[-120:]}"
@@ -50,6 +52,7 @@ def run(job):
     ms = [sum(price.loop(card, c["rounds"], evals, krylov, products, int(set_.get("narrow", 0)), int(set_.get("passes", 2)), max(mix, 0)).values()) / 1e3 for card in price.ROWS]
     return (f"{case:15} {width:>3} {variant:32} {c['steps']:5} {c['rejected']:3} {c['rounds']:6} {evals:7.0f} {krylov:6} {products:6} {waits:6}  "
             f"{d['added']['worst']:.2e} {d['added']['rms']:.2e} {d.get('grid_moved', -1):8.2g} {int(n.get('polynomial_failed', 0)):4} {n.get('worst_left', 0):8.1e}"
+            + (f"  narrow {n['narrow_evaluations'] / c['evaluations']:.2f}" if "narrow_evaluations" in n else "")
             + (f"  {ms[0]:5.1f} {ms[1]:5.1f}" if case == "logic_10k" else ""))
 
 

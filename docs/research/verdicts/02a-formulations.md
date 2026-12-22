@@ -104,6 +104,8 @@ Topic file: [02-formulations.md](../02-formulations.md). Two questions are asked
 
 ### cF08-table Tabulating the nonlinear map: DISCARDED
 
+**2026-12-22, campaign, both paths.** On a card: closed, priced: a spline that meets the tolerance gathers 512 bytes an output, 4.2 ns a transistor on an H100 and 7.4 on an A100 at the copy rate, ten times what computing it takes (0.44 and 0.75 ns, measured). Arithmetic: [shares](../../../research/campaign/paths/shares.txt).
+
 - **What it is.** Store `f(v)` of a small port group on a grid and interpolate.
 - **Reasoning.** For a transistor, a cubic spline over three voltages meets reltol 1e-3 only at 129 points an axis: 17 MB and 512 bytes gathered an output. The kernel is 368 instructions a transistor.
 - **Assumed; does it still hold?** Stronger: the kernel got ten times cheaper and memory did not.

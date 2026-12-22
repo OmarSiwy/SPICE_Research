@@ -258,6 +258,8 @@ These came from sources only the `linear` writer read (ESpice notes 04, 07, 09 a
 
 ### ES-reorder-inst Reorder instances for cache and warps: DISCARDED
 
+**2026-12-22, campaign, both paths.** On a card: closed, measured: mixing regions in a warp cost under 0.5% of a card run in ESpice, whose kernel has branches; the straight-line kernel has none, so the order cannot matter to it at all. Sorting for memory: the scattered reads of a round are priced at 1.2x the loop between best and worst, which is a question of layout (bytes.txt), not of the devices' order. Arithmetic: [shares](../../../research/campaign/paths/shares.txt).
+
 - **What it is.** Sort instances by neighbourhood or region.
 - **Reasoning.** Not the bound in ESpice, whose factor dominated. In our plan each worker owns contiguous devices, which is the useful half.
 - **What would improve or reopen it.** See the device topic on sorting by region (0.75 to 1.01x).

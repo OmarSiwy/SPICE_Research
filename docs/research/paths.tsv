@@ -20,7 +20,7 @@ cF06	changes no cost	changes no cost
 cF07	closed, argued: its verdict	not judged
 cF07-index	changes no cost	changes no cost
 cF08	closed, argued: its verdict	not judged
-cF08-table	closed, measured: its verdict	not judged
+cF08-table	closed, measured: its verdict	closed, priced: a spline that meets the tolerance gathers 512 bytes an output, 4.2 ns a transistor on an H100 and 7.4 on an A100 at the copy rate, ten times what computing it takes (0.44 and 0.75 ns, measured)
 cF09	changes no cost	changes no cost
 cF09-SIM	closed, argued: its verdict	not judged
 cF10	changes no cost	changes no cost
@@ -33,7 +33,7 @@ core-SO4	closed, argued: its verdict	not judged
 D-A1p	closed, argued: its verdict	not judged
 D-D11	closed, argued: its verdict	not judged
 D-D17	closed, measured: as D-RM4	closed, priced: as D-RM4
-D-D8	closed, argued: its verdict	not judged
+D-D8	closed, argued: its verdict	closed, measured: the protocol steers lanes through branches; a card's kernel without branches is about 30 times faster than ESpice's with them
 D-F4	changes no cost	changes no cost
 D-G4	closed, measured: its verdict	not judged
 D-K1	closed, argued: its verdict	not judged
@@ -52,14 +52,14 @@ D-RM2	closed, timed: 0.50 to 0.64 ns a value moved, against 0.7 to 0.9 where in 
 D-RM4	closed, measured: 0.06 to 4.7% skipped (P1); 12% off a chain, 8 to 11% more on sweeps (P2)	closed, priced: a sort is at least four dependent launches (8 us) to save at most 1.5 us of a launch of 10,000 devices
 D-S2	changes no cost	changes no cost
 D-SC4	closed, argued: its verdict	not judged
-D-SO6	closed, measured: its verdict	not judged
+D-SO6	closed, measured: its verdict	cannot exist there: it chooses which lanes of a processor's vector to fill
 D-SO6m	changes no cost	changes no cost
 D-SS5	closed, measured: its verdict	not judged
 D-ST7b	closed, argued: its verdict	not judged
 dec-C2	closed, argued: its verdict	not judged
 ES-2C	not judged	closed, measured: its verdict
 ES-BTF	closed, measured: its verdict	not judged
-es-C4	closed, measured: its verdict	not judged
+es-C4	closed, measured: its verdict	closed, priced: 3% of the evaluations skipped are 0.5% of the loop
 ES-C5	closed, measured: its verdict	not judged
 ES-C8b	not judged	closed, measured: its verdict
 es-cap8	changes no cost	changes no cost
@@ -76,35 +76,35 @@ ES-GR	not judged	closed, measured: its verdict
 ES-HIST	changes no cost	changes no cost
 ES-I64	closed, priced: about 30 integer instructions an operation against one, on the same lanes: about 30x slower	closed, argued: its verdict
 ES-jfnk	closed, measured: its verdict	not judged
-es-lane-eval	closed, measured: its verdict	not judged
+es-lane-eval	closed, measured: its verdict	cannot exist there: it packs four instances into one processor vector for the calls alone; a card gives every instance a thread
 ES-lanelu	closed, measured: its verdict	not judged
 es-limitreads	changes no cost	changes no cost
 ES-LTE32	closed, priced: under 1% of a step: 3 ns a device against 80.5 an evaluation, 2.8 of them a step	closed, argued: its verdict
 ES-LUF32	not judged	closed, measured: its verdict
 ES-matex	closed, measured: its verdict	not judged
 ES-N1	closed, measured: its verdict	not judged
-ES-N4	not judged	closed, argued: its verdict
-es-N6	closed, measured: its verdict	not judged
+ES-N4	closed, measured: fused bodies are 1.24 to 1.64x a call faster, but the calls are gone: the straight-line kernel's own table-free functions made a transistor 76 ns where it was 900, with one set of bits	cannot exist there: a card has one class, and the kernel's functions are the host's source and the host's bits (0 of 76,000 values differ, measured)
+es-N6	closed, measured: its verdict	cannot exist there: there is no separate charge pass to skip; one launch returns currents, charges and slopes together, and the last update moves the charges without an evaluation (ce-publish)
 ES-N9	closed, argued: its verdict	not judged
 ES-ND-level	closed, measured: its verdict	not judged
 ES-op-lanes	closed, measured: its verdict	not judged
 ES-partial	closed, measured: its verdict	not judged
 ES-qpred	closed, measured: its verdict	not judged
-ES-reorder-inst	closed, argued: its verdict	not judged
+ES-reorder-inst	closed, argued: its verdict	closed, measured: mixing regions in a warp cost under 0.5% of a card run in ESpice, whose kernel has branches; the straight-line kernel has none, so the order cannot matter to it at all. Sorting for memory: the scattered reads of a round are priced at 1.2x the loop between best and worst, which is a question of layout (bytes.txt), not of the devices' order
 es-retry	closed, measured: its verdict	not judged
 ES-rung	closed, measured: its verdict	not judged
-es-SoA	closed, measured: its verdict	not judged
+es-SoA	closed, measured: its verdict	closed, measured: it is a layout for code with branches. ESpice's branching BSIM4 has a slope of about 15 ns a transistor on an H100 and 21 on an A100, the straight-line one 0.44 and 0.75
 ES-subtree	closed, measured: its verdict	not judged
 ES-TS	closed, priced: 38 f32 operations a product at twice the lanes: 19x slower	closed, argued: its verdict
 ES-warps	closed, argued: its verdict	not judged
 ES06-12	closed, measured: its verdict	not judged
-es12-G1	closed, measured: its verdict	not judged
-es12-inline	closed, argued: its verdict	not judged
-es12-M4	closed, measured: its verdict	not judged
-es12-M5	closed, measured: its verdict	not judged
+es12-G1	closed, measured: its verdict	cannot exist there: the card runs the host's straight-line kernel bit for bit (0 of 76,000 values differ, measured), and its exp has no range test to merge
+es12-inline	closed, argued: its verdict	taken there as on the CPU: the straight-line kernel holds every exp and log inline and makes no call; it was measured that way, 0.555 ns a transistor on an H100
+es12-M4	closed, measured: its verdict	cannot exist there: no scalar library function is called in the kernel a card runs; its functions are the kernel's own, the same source and the same bits as the host's
+es12-M5	closed, measured: its verdict	cannot exist there: it makes calls cheaper, and the kernel a card runs has none
 es12-sliced	changes no cost	changes no cost
-es12-small	closed, argued: its verdict	not judged
-es12-softplus	closed, argued: its verdict	not judged
+es12-small	closed, argued: its verdict	closed, priced: at most 14 divides fewer of 66, which is under 1% of the loop, since halving all 81 divides and roots is worth 2.4 to 2.7% at most
+es12-softplus	closed, argued: its verdict	closed, priced: the saving was put at 5% of an evaluation, and 5% fewer operations are 0.8 to 0.9% of the loop
 F3	not judged	closed, measured: its verdict
 G-sub	closed, measured: its verdict	not judged
 lay-tiles	closed, measured: its verdict	not judged
@@ -133,9 +133,9 @@ lin-tri-sync	closed, measured: its verdict	not judged
 lin-two-gpus	closed, measured: its verdict	not judged
 N1	closed, measured: its verdict	not judged
 N3	closed, measured: its verdict	not judged
-ng-bypass	closed, measured: its verdict	not judged
+ng-bypass	closed, measured: its verdict	closed: it moves waveforms by 1.6 to 3.3 mV, which is the method's error on any machine and 5 to 100 times what CAMPAIGN.md allows. Priced as well: 24 to 35% fewer evaluations are at most 4 to 6% of the loop
 NG-Par	closed, measured: 7.66x on 8 cores on logic_10k, but the memo leaves 36 of 10,444 devices to solve	closed, priced: a wave is a dependent launch, 29 us: 24 waves are 0.7 ms on logic_10k and 5,000 are 0.15 s on a chain, against 0.02 ms of host work after the memo
-NG-ParNg	closed, measured: its verdict	not judged
+NG-ParNg	closed, measured: its verdict	closed, priced: 46% skipped saves at most 7 to 8% of the loop, and 43% more iterations are 43% more dependent rounds
 NG-Restart	closed, measured: its verdict	not judged
 own-indep	measured: work on several steps at once is the independence that is left; priced 2.3x on 16 cores for logic_1k at W = 8	counted: 93 dependent rounds in place of 1,180 at W = 64 for 4.7x the evaluations; ring_1k 24, sampler_1k 30, sram_1k 26
 pf-cross	closed, measured: its verdict	not judged
@@ -147,7 +147,7 @@ r1-A14	closed, measured: its verdict	not judged
 r1-A8	closed, measured: its verdict	not judged for layouts; without wires closed, counted: blocks need 720 waits against 862 and no transform
 R1-Dwood	closed, argued: its verdict	not judged
 r1-pars	closed, measured: its verdict	not judged
-r1-tables	closed, argued: its verdict	not judged
+r1-tables	closed, argued: its verdict	closed, priced: the 1,536 bytes a transistor of the smallest table take 0.52 ns at an H100's copy rate and 0.93 at an A100's, if every read were in order, against 0.44 and 0.75 ns for computing it (measured); and the table misses ngspice's tolerance
 R2-ABJ	not judged	closed, argued: its verdict
 r2-B6	measured: an averaged Jacobian needs 319 to 540 passes once a transistor cuts off (r1-A8); linear windows are solved without a chain by r3-X6	priced: 64 complex lanes of logic_1k's factor are 0.09 ms on an H100 against 4.5 ms for one lane's chain, so its line (4 lanes' worth) holds, but the passes multiply it by 319; the one-shot contour needs 1
 r2-adj2	closed, measured: 1.0 to 1.4x less variance where 3x was asked	closed: a run is a lane, so runs saved are lanes saved on either machine
@@ -177,22 +177,22 @@ r3-product	closed, measured: its verdict	not judged
 r3-S1fix	changes no cost	changes no cost
 r3-S3	measured: 0.98x at 17 pins (line 1x), 2.8x at 50; never reaches ngspice's error on a supply grid	counted: dependent steps 971 to 113 at 50 pins but at 8x the error; at equal error the same 0.98x and 2.8x
 r3-tear	closed, measured: its verdict	not judged
-R3-W8	not judged	closed, measured: its verdict
+R3-W8	not judged	cannot exist there: the width of a warp is fixed at 32; what a card can choose is the threads a block, and that is not this idea
 r3-wavepipe	computed: an extra point close behind lifts Gear's longest step from 0.72 to 1.00 of the trapezoid's, whose error does not depend on the last step; steps bound by the error test are 0 to 10% on 12 of 13 cases, 28% on one	the same step lengths on a card: no dependent step is saved
-r3-X10	closed, measured: its verdict	not judged
-r4-D4	closed, measured: its verdict	not judged
+r3-X10	closed, measured: its verdict	closed, priced: 1.01x with exact rules is 0.2% of the loop there; the 1.57x came from one rule that the straight-line kernel already has
+r4-D4	closed, measured: its verdict	closed: 2.4 to 7.1 times the error is the method's, the same on any machine, and what it saves is evaluations, 16 to 18% of a card's loop in all (priced)
 r4-D6	closed, measured: 24 to 29x the phase error of the envelope	closed: the error is the method's, the same on any machine
 R4-DMD	closed, measured: its verdict	not judged
 R4-K1	not judged	closed, measured: its verdict
 r4-M1	closed, measured: with r3-dedup as built nothing is read twice	closed: the same count; a card evaluates current and charge in one launch
 r4-Y3	closed, measured: its verdict	not judged
 r4-Y5	closed, measured: its verdict	not judged
-r5-eval-const	closed, measured: its verdict	not judged
-r5-eval-every	closed, measured: its verdict	not judged
+r5-eval-const	closed, measured: its verdict	cannot exist there: it hands VerA's branching source to the compiler with the card known; what may be folded is decided by the same IEEE rules, and the card runs the straight-line kernel, folded before the compiler sees it
+r5-eval-every	closed, measured: its verdict	closed, counted and priced: the same 5% of operations, 0.8 to 0.9% of the loop, for one compiled kernel a model card
 r5-eval-f32	closed, measured: its verdict	not judged
 r5-eval-freeze	closed, counted: 97 to 100% of lanes full at 10,000 transistors	closed, priced: a card has no fixed vector membership; whether to pack there is CORE-COMPACT
-r5-eval-rcp	closed, measured: its verdict	not judged
-r5-eval-reverse	closed, measured: its verdict	not judged
+r5-eval-rcp	closed, measured: its verdict	closed, priced: a card has no divide unit, so its divide is already an estimate and Newton steps, 8 slots of the pipe; halving that for all 66 divides and 15 roots is 2.4 to 2.7% of the loop at most
+r5-eval-reverse	closed, measured: its verdict	closed, counted: 2,136 operations against 1,515 on any machine, and it removes no dependent round
 R5-F32	not judged	closed, argued: its verdict
 r5-run-R10	closed, measured: its verdict	not judged
 r5-run-R12	closed, measured: its verdict	not judged
@@ -210,19 +210,19 @@ r5-S5	closed, measured: its verdict	not judged
 r5-S6	closed, measured: its verdict	not judged
 r5-S9	closed, measured: its verdict	not judged
 r5-valuesonly	closed, measured: 1.29 to 1.36x fewer factors against 2.5 to 2.8x for r3-P3	closed, priced: r3-P3 has fewer factors at the same rounds, and the levels of a factor are the time there
-r5-W11	closed, measured: its verdict	not judged
+r5-W11	closed, measured: its verdict	closed, measured: sorting by region serves code with branches, and the kernel without them is about 30 times faster on both cards than ESpice's with them. No order of the instances is left to find
 r5s-D1	closed, measured: its verdict	not judged
 r5s-D10	closed, argued: its verdict	not judged
 r5s-D12	closed, measured: its verdict	not judged
-r5s-D2	closed, measured: its verdict	not judged
-r5s-D3	closed, measured: its verdict	not judged
+r5s-D2	closed, measured: its verdict	taken there in its own form, measured: one thread a transistor and step, whatever its region, 0.555 ns each at 163,840 on an H100 and 0.912 on an A100
+r5s-D3	closed, measured: its verdict	cannot exist there: it reruns lanes that disagree on a branch, and the kernel has no branch
 r5s-D4	closed, measured: its verdict	not judged
 r5s-D7	closed, argued: its verdict	not judged
 r5s-D8	closed, argued: its verdict	closed, priced: the pull is 1.6% of the loop of logic_10k and each colour costs a launch of 3.3 us
 r5s-D9	changes no cost	changes no cost
 r5s-S6	changes no cost	changes no cost
 r5t-C1	closed, measured: its verdict	not judged
-r5t-C12	closed, measured: its verdict	not judged
+r5t-C12	closed, measured: its verdict	closed: the same option as ng-bypass, judged there: 1.6 to 3.3 mV of error on any machine, for 4 to 6% of the loop at most (priced)
 r5t-C3	closed, measured: its verdict	not judged
 r5t-C4	closed, argued: its verdict	not judged
 r5t-C5	closed, measured: its verdict	not judged
@@ -241,7 +241,7 @@ SH-vdmos	changes no cost	changes no cost
 small-D10	closed, argued: its verdict	not judged
 src-growth	measured: the same idea as RS-Grow, 0.77x at equal error	counted: as RS-Grow, more dependent steps at equal error
 src-memo	closed, counted: at most 3.1% of the evaluations left	closed, priced: a launch of 10,000 devices costs 36 us and one of a few hundred 34.5 (H100 rows), so work saved there is no time saved
-V14	closed, argued: its verdict	not judged
+V14	closed, argued: its verdict	closed: it returns the sort key of r5-W11, and nothing is sorted on a card (r5-W11, measured there)
 X7	closed, measured: its verdict	not judged
 Y1a	closed, measured: its verdict	not judged
 Y2a	closed, measured: its verdict	not judged

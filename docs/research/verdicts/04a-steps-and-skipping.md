@@ -80,6 +80,8 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). Parallel-in
 
 ### r5t-C12 ngspice's own bypass option: DISCARDED
 
+**2026-12-22, campaign, both paths.** On a card: closed: the same option as ng-bypass, judged there: 1.6 to 3.3 mV of error on any machine, for 4 to 6% of the loop at most (priced). Arithmetic: [shares](../../../research/campaign/paths/shares.txt).
+
 - **What it is.** SPICE's tolerance-keyed bypass with `bypass=1`.
 - **Reasoning.** Skips 24 to 35% of evaluations, adds up to 8 iterations and moves waveforms 1.6 to 3.3 mV. It tests currents and voltages with looser rules and keeps the wrong reference.
 - **Assumed; does it still hold?** Holds.

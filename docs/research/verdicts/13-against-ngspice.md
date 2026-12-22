@@ -64,6 +64,8 @@
 
 ### NG-ParNg ngspice's tolerance-keyed bypass: DISCARDED
 
+**2026-12-22, campaign, both paths.** On a card: closed, priced: 46% skipped saves at most 7 to 8% of the loop, and 43% more iterations are 43% more dependent rounds. Arithmetic: [shares](../../../research/campaign/paths/shares.txt).
+
 - **What it is.** Skip a device whose voltages and currents moved under reltol and vntol.
 - **Reasoning.** ngspice reuses a device's old currents and slopes when its voltages and currents moved little, never on the predicted first iterate (half of all evaluations). It bought 8 to 15% before layout and nothing certain after, and cost up to 43% more iterations on a large SRAM, because old currents at a new voltage are a first-order error that Newton must repair.
 - **Lesson.** The predicted first iterate is where the skipping should happen: on a quiet device it is already right.

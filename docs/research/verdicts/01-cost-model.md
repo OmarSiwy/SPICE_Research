@@ -49,6 +49,8 @@ Topic file: [01-cost-model.md](../01-cost-model.md). "New costs" below means 76 
 
 ### r5s-D2 SIMD across transistors in small transients: OPEN: re-judge
 
+**2026-12-22, campaign, both paths.** The CPU's side was closed on VerA's branching code and reopened by the straight-line kernel, which does what this asks for (95 to 112 ns against 740, plan item 1A). On a card the same kernel gives every transistor a thread: 0.555 ns each at 163,840 on an H100, 0.912 on an A100, measured. Taken on both, under R5-K1's name; nothing is left to test here.
+
 - **What it is.** Evaluate 4 or 8 transistors of one circuit per vector call.
 - **Reasoning.** Closed because the transistors left awake after replay sit in different regions, and VerA's batches rerun when points disagree: widths 4 and 8 were no faster than 1.
 - **Assumed; does it still hold?** Does not hold. The straight-line kernel has no branches, so mixed regions cost nothing, and the check measured pending lists filling 78 to 90% of eight lanes: 95 to 112 ns an evaluation with gather and scatter against 740. It is taken as plan item 1A with 1C.
@@ -57,6 +59,8 @@ Topic file: [01-cost-model.md](../01-cost-model.md). "New costs" below means 76 
 - **Evidence.** prototype, superseded by a later prototype. [r5 small 3. Candidates](../sources/r5/small/REPORT.md#3-candidates); [r5 check 7. Interactions](../sources/r5/check/REPORT.md#7-interactions). Code: PLAN 1A.
 
 ### r5s-D3 Eight-wide groups that mix regions of VerA's code: DISCARDED
+
+**2026-12-22, campaign, both paths.** On a card: cannot exist there: it reruns lanes that disagree on a branch, and the kernel has no branch.
 
 - **What it is.** Fill a vector with transistors of any region and rerun the ones that disagree with the first.
 - **Reasoning.** 16.5 ms against 13.2 with the odd ones run alone.

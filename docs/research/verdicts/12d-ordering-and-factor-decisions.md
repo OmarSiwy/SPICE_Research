@@ -127,6 +127,8 @@
 
 ### D-SO6 Lanes for each lane of a batch in turn: DISCARDED, superseded by one shared tape
 
+**2026-12-22, campaign, both paths.** On a card: cannot exist there: it chooses which lanes of a processor's vector to fill.
+
 - **What it is.** Run the thin lane factor inside multi-lane batches too.
 - **Reasoning.** The lane factor is refused when a batch holds several circuits, because the ordinary replay already fills its vectors with lanes. That is true at 8 lanes and more. At 2 to 7 lanes the vectors are partly empty.
 - **2026-12-22.** Settled by DECISIONS SO7: a batch runs the lone circuit's row tape with one circuit a lane, so "alone equals in a sweep" holds without taking lanes in turn. Price: at 8 lanes the factor alone is 1.3 to 1.4x dearer on `tran_post_200`; at 64 lanes factor and solve are 0.81 to 0.90x.
