@@ -9,6 +9,9 @@
 // hooks: propose, judge, bound
 // term: steps
 // options: millivolts=2 (at reltol 1e-3, in proportion to it) cut=0.3 growth=3 first=1 cap=5
+//          whole=1: the error of all nodes together, by one more solve with the step's own factor; 0: each node by itself,
+//          which misses a line whose nodes all err the same way (line_200: 20 mV at any setting)
+//          safety=0.85: the next step aims under the bound; a step is refused beyond `refuse`=1.25 times its bound
 // kill: under 1.5x fewer iterations at equal error on logic_1k or on the busy group, at the best of 0.5, 2 and 8 mV
 // kill-if: at_equal_error("logic_1k", "iterations") < 1.5 or at_equal_error("busy", "iterations") < 1.5
 // record: RS-Volt at 0.4 V a step alone is worth 1.35x on the busy group, c-corner 1.46x (this campaign)
@@ -27,11 +30,12 @@ bool is_corner(const Run& run, double time) {
 
 // The step whose error reaches `volts` at the worst node: the trapezoid's h^3/2 times the third difference of the node's
 // charge, through the node's own share of the matrix.
-double step_for(const Run& run, const Lane& lane, const Past& past, double volts, double first) {
+double step_for(Run& run, Lane& lane, const Past& past, double volts, double first, bool whole) {
     const Point &one = past(1), &two = past(2), &three = past(3);
     const double h = lane.h, h1 = one.h, h2 = two.h, a = lane.formula.a;
     const bool behind_one = is_corner(run, one.time) || one.time == 0, behind_two = !behind_one && (is_corner(run, two.time) || two.time == 0);
     double worst = 0;
+    Vec wrong_current(run.circuit.unknowns);
     for (int n : run.circuit.node_of) {
         double now = a * lane.Q[n];
         for (int j = 1; j <= Formula::depth; j++) {
@@ -47,9 +51,14 @@ double step_for(const Run& run, const Lane& lane, const Past& past, double volts
             if (behind_two) third = (high - (before - two.I[n]) / h1) / (h + h1);
             else third = (high - (before - (two.Q[n] - three.Q[n]) / h2) / (h1 + h2)) / (h + h1 + h2);
         }
+        const double current = .5 * h * h * h * third * a;
+        wrong_current[run.circuit.unknown_of[n]] = current;
         const int own = run.circuit.pattern.find(n, n);
-        const double wrong = .5 * h * h * h * std::fabs(third) * a / (a * lane.C[own] + lane.G[own]);
-        worst = std::max(worst, wrong);
+        if (!whole) worst = std::max(worst, std::fabs(current) / (a * lane.C[own] + lane.G[own]));
+    }
+    if (whole) {
+        run.solve(lane, wrong_current);
+        for (double v : wrong_current) worst = std::max(worst, std::fabs(v));
     }
     return worst > 0 ? h * std::cbrt(volts / worst) : 1e300;
 }
@@ -69,7 +78,8 @@ void keep_currents(const Run& run, Lane& lane, const Past& past) {
 } // namespace
 
 IDEA(by_volts, "c-volts") {
-    const double cut = run.option("cut", .3), g = run.option("growth", 3), first = run.option("first", 1), cap = run.option("cap", 5);
+    const double cut = run.option("cut", .3), g = run.option("growth", 3), first = run.option("first", 1), cap = run.option("cap", 5), safety = run.option("safety", .85), refuse_at = run.option("refuse", 1.25);
+    const bool whole = run.option("whole", 1);
     const double volts = 1e-3 * run.option("millivolts", 2) * run.tolerance.rel / 1e-3;
     auto capped = std::make_shared<bool>(false);
     run.hooks.propose.replace(idea, [=](Run& run, Clock& c) {
@@ -98,10 +108,10 @@ IDEA(by_volts, "c-volts") {
     run.hooks.judge.replace(idea, [=](Run& run, Clock& c, const Step& step, const Bound& bound) {
         const double h = step.h;
         if (c.first) { c.first = false; c.time += h; return true; }
-        double next = std::min(g * h, bound.at(c.order));
         c.limit = Limit::error;
-        if (next <= .9 * h) { c.next_step = next; return false; }
-        if (c.order == 1) { next = std::min(g * h, bound.second); c.order = next <= 1.05 * h ? 1 : 2; }
+        if (bound.second * refuse_at < h) { c.next_step = safety * bound.second; return false; }
+        const double next = std::min(g * h, safety * bound.second);
+        c.order = 2;
         if (next == g * h) c.limit = Limit::growth;
         c.time += h;
         if (is_corner(run, c.time)) c.limit = Limit::growth;   // the landing is what holds the next step, not the error
@@ -110,7 +120,7 @@ IDEA(by_volts, "c-volts") {
     });
     run.hooks.bound.replace(idea, [=](Run& run, Lane& lane, const Past& past) {
         keep_currents(run, lane, past);
-        lane.bound.first = lane.bound.second = step_for(run, lane, past, volts, first);
+        lane.bound.first = lane.bound.second = step_for(run, lane, past, volts, first, whole);
         run.count.step_charges += run.circuit.unknowns;
     });
 }
