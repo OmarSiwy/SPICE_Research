@@ -275,3 +275,33 @@ test "the lane order is chosen alike at every vector width" {
         if (arm == n) try testing.expect(chosen.?);
     }
 }
+
+test "nested dissection is admitted by the kinds of analysis asked for, never by how many rows ask" {
+    // Oracle: the answer for one row, against two hundred of the same kind, which may be the
+    // lanes of one batch: an order that followed their number would give a lane other bits
+    // than its run alone (DECISIONS SO7). A square grid of 48 by 48 nodes, where one
+    // operating point's few refactors do not repay the ordering and two hundred's sum would.
+    const gpa = testing.allocator;
+    const side = 48;
+    var rows: std.ArrayList(core.UnknownId) = .empty;
+    defer rows.deinit(gpa);
+    var columns: std.ArrayList(core.UnknownId) = .empty;
+    defer columns.deinit(gpa);
+    for (0..side * side) |node| {
+        for ([_]?usize{ node, if (node % side + 1 < side) node + 1 else null, if (node + side < side * side) node + side else null }) |maybe| if (maybe) |other| {
+            try rows.appendSlice(gpa, &.{ .from(node), .from(other) });
+            try columns.appendSlice(gpa, &.{ .from(other), .from(node) });
+        };
+    }
+    var grid = try core.pattern.build(gpa, side * side, rows.items, columns.items);
+    defer grid.deinit(gpa);
+    var incumbent: sparse_lu.Symbolic = try .init(gpa, grid.pattern, .minimum_degree);
+    defer incumbent.deinit(gpa);
+    for ([_][]const u8{ "op", "dc", "tran" }) |name| {
+        var many: [200]core.Query = undefined;
+        for (&many) |*query| query.* = .{ .analysis = @backingInt(std.meta.stringToEnum(analyses.Tag, name).?), .params = 0 };
+        const one = try dissects(gpa, grid.pattern, &incumbent, .{}, .{}, many[0..1]);
+        const all = try dissects(gpa, grid.pattern, &incumbent, .{}, .{}, &many);
+        try testing.expectEqual(one, all);
+    }
+}
