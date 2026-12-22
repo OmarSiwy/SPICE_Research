@@ -101,7 +101,7 @@ pub fn dissects(gpa: Allocator, pattern: Pattern, incumbent: *const sparse_lu.Sy
 pub fn expectedRefactors(queries: []const core.Query) u64 {
     var refactors: u64 = 0;
     for (queries) |query| switch (@as(analyses.Tag, @fromBackingInt(query.analysis))) {
-        inline else => |tag| refactors += analyses.Module(tag).iterations_estimate,
+        inline else => |tag| refactors = @max(refactors, analyses.Module(tag).iterations_estimate),
     };
     return refactors;
 }
