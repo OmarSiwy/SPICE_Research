@@ -4,12 +4,14 @@
 //          devices' own linear models summed into the matrix and the right side, the system solved on a held sparse L in f32
 //          with GCR on the exact matrix (mx-incomplete), the point after the last update published (ce-publish). The same
 //          arithmetic as ce-budget, ce-publish and mx-incomplete in the testbed's loop, on arrays laid out for it; partials
-//          are kept in f32. ce-certify is left out: it saves the assembly of one round in 25
+//          are kept in f32. where the last system was solved exactly and every device keeps its model at the new point, the step is accepted without
+//          another system (ce-certify)
 // class: no worse
 // bench: tran
 // hooks: transient
 // term: time_1
-// options: factor=auto (chosen as `Choice` says), held, exact; exact= the first word of a kind in engine/exact.hpp, or none: the
+// options, to leave a part out: replay=budget (vntol: r5t-R1's rule; none: every device evaluated), publish=1, certify=1.
+//          factor=auto (chosen as `Choice` says), held, exact; exact= the first word of a kind in engine/exact.hpp, or none: the
 //          soonest; share=1e-5, incomplete=1e-3, reach_each=0 (engine/held_linear.hpp); those of engine/budget.hpp; threads=1;
 //          profile=0: 1 notes the seconds of each part
 // kill: on one core under 15x stock ngspice 45.2 with KLU on logic_10k: the seconds of this loop against ngspice's transient
@@ -73,7 +75,8 @@ struct Program {
     const Circuit& c;
     const int N, U, D, blocks;
     ReplayBudget rule;
-    const bool profile;
+    const bool profile, publish, certify;
+    int replay = 0;                             // 0 by budget, 1 within vntol, 2 never
     Team team;
     HeldLinear linear;
     std::unique_ptr<ExactFactor> exact;
@@ -109,10 +112,13 @@ struct Program {
     double held_factor_s = 0;
     int held_iterations = 0;
 
-    Program(Run& r) : run(r), c(r.circuit), N(c.nodes), U(c.unknowns), D(c.devices.size()), blocks((D + W - 1) / W), rule(ReplayBudget::of(r)), profile(r.option("profile", 0)), team(r.option("threads", 1)), linear(team),
+    Program(Run& r) : run(r), c(r.circuit), N(c.nodes), U(c.unknowns), D(c.devices.size()), blocks((D + W - 1) / W), rule(ReplayBudget::of(r)), profile(r.option("profile", 0)), publish(r.option("publish", 1)), certify(r.option("certify", 1)), team(r.option("threads", 1)), linear(team),
         asked(blocks), cells(blocks), curve(D), past(4), x(N), target(N), dx(N), sum(N), charge(3 * (size_t)blocks * W + c.capacitors.size()), node_charge(N), previous(N), y(U), tolerance_of(U), limited_at(D), was_limited(D), workers(team.size), wake(c.cards.size()), point_of(D) {
         auto text = [&](const char* name, const char* otherwise) { const auto at = r.options.find(name); return at == r.options.end() ? std::string(otherwise) : at->second; };
-        wanted = text("factor", "auto"); exact_kind = text("exact", ""); data = text("data", ".");
+        wanted = text("factor", "auto"); exact_kind = text("exact", "");
+        const std::string rule_ = text("replay", "budget");
+        replay = rule_ == "vntol" ? 1 : rule_ == "none" ? 2 : 0;
+        data = text("data", ".");
         rule.length = r.end;
         for (Worker& w : workers) { w.wake.resize(c.cards.size()); w.node.resize(N); }
         for (size_t k = 0; k < c.cards.size(); k++) for (int i = 0; i < D; i++) if (c.devices[i].card == (int)k) device_at.push_back(i);
@@ -259,6 +265,7 @@ struct Program {
                 const float most = std::max(m0, std::max(m1, m2));
                 const bool far = (m0 > volt && a.travelled[0][l] + most > cap) | (m1 > volt && a.travelled[1][l] + most > cap) | (m2 > volt && a.travelled[2][l] + most > cap);
                 const float used = (m0 > volt ? a.weight[0][l] * m0 : 0) + (m1 > volt ? a.weight[1][l] * m1 : 0) + (m2 > volt ? a.weight[2][l] * m2 : 0);
+                if (replay) { awake[l] = replay == 2 || !(most <= volt) || (d[0][l] >= 0) != (a.at[0][l] >= 0); continue; }
                 awake[l] = far | !(most <= cap) | !(used * most <= 1) | ((d[0][l] >= 0) != (a.at[0][l] >= 0));
             }
             unsigned long any;
@@ -495,19 +502,26 @@ struct Program {
             for (int n = 0; n < N; n++) x[n] = one.x[n] + slope * (one.x[n] - two.x[n]);
             for (int n = 0; n < N; n++) history[n] = q1 * one.Q[n] + i1 * one.I[n];
             int iterations = 0;
-            bool good = false;
+            bool good = false, solved_exactly = false;
             if (profile) clock = seconds_now();
             while (true) {
                 target = x;
                 for (size_t s = 0; s < c.sources.size(); s++) target[c.sources[s].node] = run.source_at(s, time);
+                // The last system, solved exactly, is this one's too when no device moves off its model: nothing is left to do.
+                auto empty = [&] { return certify && solved_exactly && chunks.empty() && limited_now.empty() && !junction; };
                 if (profile) {
                     team.run([&](int who) { test(who); }); lap(0);
-                    team.run([&](int who) { evaluate(who); }); lap(1);
-                    team.run([&](int who) { assemble(a, who); });
-                } else team.run([&](int who) { test(who); evaluate(who); assemble(a, who); });
+                    if (!empty()) {
+                        team.run([&](int who) { evaluate(who); }); lap(1);
+                        team.run([&](int who) { assemble(a, who); });
+                    }
+                } else team.run([&](int who) { test(who); if (empty()) return; evaluate(who); assemble(a, who); });
+                if (empty()) { run.count.notes["certified"]++; previous = x; good = true; break; }
                 for (int k = 0; k < U; k++) { const int n = node_at[k]; b[k] = -(sum[n] + history[n]); }
                 lap(2);
+                const long exact_ones = run.count.factors;
                 solve_system(a, b, y);
+                solved_exactly = run.count.factors != exact_ones;
                 iterations++;
                 run.count.iterations++;
                 run.count.rounds++;
@@ -544,6 +558,7 @@ struct Program {
                 continue;
             }
             if (profile) clock = seconds_now();
+            if (!publish) x = previous;                         // ngspice keeps the point before the last update
             team.run([&](int who) { sum_charges(x, charge, node_charge, who); });
             lap(5);
             team.run([&](int who) { bound(site_current, a, q1, i1, h, before.order, who); });

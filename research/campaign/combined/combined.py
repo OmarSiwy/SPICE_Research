@@ -58,6 +58,12 @@ ROWS = {
     "A-program-held": (("a-timed",), {"factor": "held"}),
     "A-program-exact": (("a-timed",), {"factor": "exact"}),
     "A-program-4": (("a-timed",), {"threads": 4}),
+    # The program with one part left out or put back to what it replaces.
+    "A-no-replay": (("a-timed",), {"replay": "none"}),
+    "A-vntol": (("a-timed",), {"replay": "vntol"}),
+    "A-no-publish": (("a-timed",), {"publish": 0}),
+    "A-no-certify": (("a-timed",), {"certify": 0}),
+    "A-whole-L": (("a-timed",), {"incomplete": 0}),
     "B-program": (("ci-relax-timed",), {}),
 }
 # ngspice 45.2 with KLU on one core of the machine the prices are for: transient, loading, factor, solve, in seconds
