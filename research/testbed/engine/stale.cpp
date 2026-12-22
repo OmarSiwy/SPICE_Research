@@ -15,6 +15,7 @@ StaleOptions StaleOptions::from(const Run& run) {
     o.ratio = run.option("ratio", o.ratio);
     o.recycle = run.option("recycle", o.recycle);
     o.lump = run.option("lump", o.lump);
+    o.incomplete = run.option("incomplete", o.incomplete);
     o.cut = run.option("cut", o.cut);
     o.bits = run.option("bits", o.bits);
     o.drop = run.option("drop", o.drop);
@@ -28,6 +29,7 @@ StaleOptions StaleOptions::from(const Run& run) {
 struct Direction { Vec z, az, pz; };        // az and pz carry the row scaling of the solve they belong to
 
 struct Held {
+    SparseFactor sparse;
     Fronts<float> single;
     Fronts<double> twice;
     Fronts<float, true> single_symmetric;
@@ -50,7 +52,9 @@ void StaleSolver::analyse(const Rows& r, Counts& count) {
     for (int i = 0; i < rows.n; i++) for (int p = rows.start[i]; p < rows.start[i + 1]; p++) { row_of[p] = i; if (rows.column[p] == i) row_diagonal[i] = p; }
     count.analyses++;
     if (options.drop > 0) return;           // the values choose the pattern
-    plan.build(rows, options.order == "amd" ? least_degree(rows) : order_for(rows, options.order));
+    order = options.order == "amd" ? least_degree(rows) : order_for(rows, options.order);
+    if (options.incomplete > 0) return;
+    plan.build(rows, order);
     count.notes["exact_pairs"] = plan.exact_pairs;
     count.notes["stored"] = plan.stored;
 }
@@ -123,7 +127,7 @@ void StaleSolver::renew(const Lane* lane, const Vec& values, Counts& count, int 
         held.swap(less);
     }
     const double from = cpu();
-    const bool good = options.symmetric ? (options.single ? h.single_symmetric.factor(plan, held.data()) : h.twice_symmetric.factor(plan, held.data()))
+    const bool good = options.incomplete > 0 ? h.sparse.factor(rows, held.data(), order, options.incomplete) : options.symmetric ? (options.single ? h.single_symmetric.factor(plan, held.data()) : h.twice_symmetric.factor(plan, held.data()))
                                         : (options.single ? h.single.factor(plan, held.data()) : h.twice.factor(plan, held.data()));
     count.notes["factor_s"] += cpu() - from;
     if (!good) refuse("the held factor is singular");
@@ -137,13 +141,20 @@ void StaleSolver::renew(const Lane* lane, const Vec& values, Counts& count, int 
     h.solves = 0;
     h.kept.clear();
     count.factors++;
+    if (options.incomplete > 0) {
+        count.factor_pairs += (long)h.sparse.products;
+        count.factor_entries += h.sparse.value.size();
+        count.notes["left"] = h.sparse.value.size();
+        return;
+    }
     count.factor_pairs += (long)(options.symmetric ? plan.exact_pairs / 2 : plan.exact_pairs);
     count.factor_entries += options.symmetric ? plan.stored / 2 : plan.stored;
 }
 
 void StaleSolver::sweep(int place, double* y) const {
     const Held& h = *state->shelf[place];
-    if (options.symmetric) options.single ? h.single_symmetric.solve<1>(y) : h.twice_symmetric.solve<1>(y);
+    if (options.incomplete > 0) h.sparse.solve(y);
+    else if (options.symmetric) options.single ? h.single_symmetric.solve<1>(y) : h.twice_symmetric.solve<1>(y);
     else options.single ? h.single.solve<1>(y) : h.twice.solve<1>(y);
 }
 
@@ -269,7 +280,7 @@ void StaleSolver::solve(const Vec& values, const Vec&, Vec& y, Counts& count) {
     }
     y = x;
     count.solves += used;
-    count.solve_entries += used * plan.stored;   // a symmetric factor's entries are read twice
+    count.solve_entries += used * (options.incomplete > 0 ? 2 * (long)s.sparse.value.size() : plan.stored);   // a symmetric factor's entries are read twice
     count.notes["directions"] += used;
     count.notes["solutions"]++;
     count.notes["most_directions"] = std::max(count.notes["most_directions"], (double)used);

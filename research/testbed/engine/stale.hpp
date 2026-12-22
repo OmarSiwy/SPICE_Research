@@ -6,6 +6,7 @@
 #pragma once
 #include "fronts.hpp"
 #include "run.hpp"
+#include "sparse_factor.hpp"
 #include <memory>
 
 struct StaleOptions {
@@ -24,6 +25,7 @@ struct StaleOptions {
     // What the sweeps read of an exactly made factor, tried by counting before any kernel is written for it:
     double cut = 0;             // entries of L under this are zero
     int bits = 0;               // the others keep this many bits against the largest of their column in a block of 64 rows
+    double incomplete = 0;      // an incomplete sparse factor in place of the fronts: entries of L under this are left out as it is made
     static StaleOptions from(const Run& run);
 };
 
@@ -39,6 +41,7 @@ struct StaleSolver : LinearSolver {
     void thin(const Vec& held);                 // chooses the entries that stay and orders them
     Ints entry_kept, row_diagonal, row_of;      // entry of the pattern -> entry of the thinned one or -1; row -> its diagonal entry
     Rows thinned;
+    Ints order;
     void sweep(int place, double* y) const;     // y = P^-1 y, one right side, by unknown
 
     // What the held factor is of; the matrix itself unless an idea says otherwise. `lane` may be null.
