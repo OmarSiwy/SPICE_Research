@@ -3715,3 +3715,12 @@ from the least to the most of them. Of n runs in any order the next falls outsid
 shorter record is widened a fifth, and never under the measured band. It
 assumes the next circuit is like the logged ones; nothing can promise that.
 Without a record of this machine the product of worst cases stands.
+
+**FC13. A stage is priced for the work the plan makes, not for the circuit's worst.**
+The first timed acceptance told circuits with thick or torn factors about
+twice too long, and those few set the width for every other transient. Three faults: the
+minimum-degree factor was priced where the plan orders by nested dissection;
+the torn solver was charged a whole factor, 25 times what it took on
+`mesh_600`, and none of its Krylov steps; a wire's node was charged step
+control and convergence as a device's node, 4 times too much on
+`tran_post_2k`. The calibration now runs the chain with wires too.

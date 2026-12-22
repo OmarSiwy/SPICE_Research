@@ -44,7 +44,7 @@ pub const Sizes = struct { machine: calibrate.Options, reference: reference.Size
 
 /// The whole machine file.
 pub const full: Sizes = .{ .machine = calibrate.full, .reference = reference.full };
-/// The machine file up to 16,384 devices a pass, and the whole reference: what a user waits for.
+/// The machine file up to 10,000 devices a pass, and the whole reference: what a user waits for.
 pub const everyday: Sizes = everyday: {
     var sizes = full;
     sizes.machine.host.instances = full.machine.host.instances[0..4];

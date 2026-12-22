@@ -11,11 +11,13 @@
 //! - `pub const Hardware`, `pub const hardwareNow`: what this machine says it is.
 //! - `pub const borrowed: Calibration`: another machine's, for one never calibrated.
 //! - the question (`ask.zig`): `Known`, `Standing`, `Told`, `Option`, `Answer`, `ask`, `record`
+//! - a run beside its forecast (`taken.zig`): `Taken`, `StageTaken`, `roundsOf`, `stagesOf`
 //! - the answer in words (`print.zig`): `Duration`, `print`, `printJson`
 
 const calibrate = @import("calibrate");
 const asking = @import("ask.zig");
 const printing = @import("print.zig");
+const taken = @import("taken.zig");
 
 /// A machine measured for forecasts: measured, written, read.
 pub const calibration = @import("calibration.zig");
@@ -34,6 +36,11 @@ pub const Answer = asking.Answer;
 pub const ask = asking.ask;
 pub const record = asking.record;
 
+pub const Taken = taken.Taken;
+pub const StageTaken = taken.StageTaken;
+pub const roundsOf = taken.roundsOf;
+pub const stagesOf = taken.stagesOf;
+
 pub const Duration = printing.Duration;
 pub const print = printing.print;
 pub const printJson = printing.printJson;
@@ -44,4 +51,5 @@ test {
     _ = calibration;
     _ = asking;
     _ = printing;
+    _ = taken;
 }
