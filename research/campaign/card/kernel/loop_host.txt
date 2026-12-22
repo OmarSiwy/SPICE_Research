@@ -36,3 +36,9 @@ loop exit 0
 ms: read 0.3, card ready 0.0, lists and upload 222.6, LOOP 25923.96, answer back 2264.6, ALL 28411.5
 against the testbed: every step there; largest difference in time 2.19e-21 s, in voltage 7.83e-07 V
 loop exit 0
+
+What the differences are (22 Dec, zero_bias=1 gives the testbed the loop's threshold in DEVfetlim):
+logic_10k W 32: testbed 25 rounds, 192 applications, as the loop; 1.35e-12 V apart (7.8e-7 V, 23 and 175 without it)
+logic_100 W 32: 88 and 665, as the loop; 7.3e-11 V apart (2.6e-7 without it)
+logic_100 W 1: unchanged by it, 6.3e-5 V. The testbed bounds a step after publication when its window is one lane, the loop always before.
+logic_100 W 2: 1.6e-11 V apart; logic_1k W 2: 1.5e-13 V.
