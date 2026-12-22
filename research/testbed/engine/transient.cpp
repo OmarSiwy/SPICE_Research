@@ -19,7 +19,8 @@ void parallel_phase(Run& run, Lane& lane) {
         for (size_t s = 0; s < lane.G.size(); s++)
             if (run.entry_of_slot[s] >= 0) lane.A[run.entry_of_slot[s]] = lane.G[s] + lane.formula.a * lane.C[s];
         const Counts before = run.count;
-        if (!run.solver->factor(lane.A, lane.factor, run.count)) refuse("singular matrix");
+        if (run.hooks.couple.call) {}                   // it factors what it needs
+        else if (!run.solver->factor(lane.A, lane.factor, run.count)) refuse("singular matrix");
         lane.pairs += run.count.factor_pairs - before.factor_pairs;
         lane.factored += run.count.factor_entries - before.factor_entries;
     }
@@ -51,7 +52,7 @@ void site_currents(Run& run, size_t k) {
 }
 
 // The exact linear step of lane k, given the updates of the lanes before it.
-void linear_step(Run& run, size_t k, std::vector<Carry>& carry) {
+void linear_step(Run& run, size_t k, std::vector<Carry>& carry, const Vec* known) {
     const Circuit& c = run.circuit;
     Lane& lane = run.window[k];
     const Past past{run, k};
@@ -81,7 +82,7 @@ void linear_step(Run& run, size_t k, std::vector<Carry>& carry) {
             if (c.source_of[c.pattern.column[p]] >= 0) r += (lane.G[p] + a * lane.C[p]) * lane.dx[c.pattern.column[p]];
         y[u] = -r;
     }
-    run.solve(lane, y);
+    if (known) y = *known; else run.solve(lane, y);
     for (int u = 0; u < c.unknowns; u++) lane.dx[c.node_of[u]] = y[u];
 
     // ngspice's test (niconv.c) reads every node and every source current.
@@ -118,22 +119,30 @@ void pass_on(Run& run, size_t k, std::vector<Carry>& carry) {
 }
 
 // Does the lane behind stand where the step control now wants the next step?
-bool on_the_grid(Run& run, Clock clock, const Lane& next) {
+// If so its clock becomes the true one: two clocks can ask for steps that end at the same corner.
+bool on_the_grid(Run& run, Clock clock, Lane& next) {
     if (clock.time >= run.end || nearly_equal(clock.time, run.end)) return false;
     const Step step = run.hooks.propose(run, clock);
     const double end = clock.time + step.h, there = next.before.time + next.step.h;
-    return std::fabs(end - there) <= 1e-9 * step.h && step.order == next.step.order && next.stage_index == 0;
+    const bool same = std::fabs(end - there) <= 1e-9 * step.h && step.order == next.step.order && next.stage_index == 0;
+    if (same) next.before = clock;
+    return same;
 }
 
 Sweep sweep(Run& run) {
     Sweep result;
     std::vector<Carry> carry(run.window.size());
+    std::vector<Vec> known;
+    if (run.hooks.couple.call) run.hooks.couple(run, known);
+    // 1: an accepted lane hands its last update on although its point is published without it, as a solve of all lanes at once does.
+    const bool carry_accepted = run.option("carry_accepted", run.hooks.couple.call ? 1 : 0);
     bool in_front = true;                       // every lane so far was accepted: this one is solved against published points
     for (size_t k = 0; k < run.window.size(); k++) {
         Lane& lane = run.window[k];
-        linear_step(run, k, carry);
+        linear_step(run, k, carry, known.empty() ? nullptr : &known[k]);
         const Answer answer = run.hooks.accept(run, lane);
         if (in_front && answer == Answer::accept) {
+            if (carry_accepted) pass_on(run, k, carry);
             const bool last_stage = lane.stage_index + 1 == lane.step.stages;
             site_currents(run, k);
             if (!last_stage) { result.retired = k + 1; continue; }
