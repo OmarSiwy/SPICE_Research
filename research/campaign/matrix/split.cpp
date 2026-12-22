@@ -126,20 +126,63 @@ template <int W> static void sweep(const Split& s, float* w, std::vector<std::ve
     barrier.wait();
 }
 
+// The thinned inverse in place of the sweeps: Z by rows for the first product, by columns for the second. Cores take equal
+// shares of the entries; a barrier stands between the two products and after the second.
+struct Products { Ints start[2], other[2]; std::vector<float> value[2]; std::vector<Ints> from; };
+
+static Products products_of(const SparseFactor& l, int threads) {
+    Products z;
+    z.start[1] = l.inverse_start; z.other[1] = l.inverse_row; z.value[1] = l.inverse_value;
+    z.start[0].assign(l.n + 1, 0);
+    for (int r : l.inverse_row) z.start[0][r + 1]++;
+    for (int r = 0; r < l.n; r++) z.start[0][r + 1] += z.start[0][r];
+    z.other[0].resize(l.inverse_row.size());
+    z.value[0].resize(l.inverse_row.size());
+    Ints next(z.start[0].begin(), z.start[0].end() - 1);
+    for (int j = 0; j < l.n; j++) for (int p = l.inverse_start[j]; p < l.inverse_start[j + 1]; p++) { const int q = next[l.inverse_row[p]]++; z.other[0][q] = j; z.value[0][q] = l.inverse_value[p]; }
+    for (int side = 0; side < 2; side++) {
+        Ints cut;
+        for (int t = 0; t <= threads; t++) cut.push_back(std::lower_bound(z.start[side].begin(), z.start[side].end(), (long)z.other[side].size() * t / threads) - z.start[side].begin());
+        cut[threads] = l.n;
+        z.from.push_back(cut);
+    }
+    return z;
+}
+
+template <int W> static void multiply(const Products& z, const std::vector<float>& inverse, const float* in, float* middle, float* out, int t, Barrier& barrier, bool alone) {
+    for (int side = 0; side < 2; side++) {
+        const float* x = side ? middle : in;
+        float* y = side ? out : middle;
+        for (int r = z.from[side][t]; r < z.from[side][t + 1]; r++) {
+            float sum[W] = {};
+            for (int p = z.start[side][r]; p < z.start[side][r + 1]; p++) { const float v = z.value[side][p]; const float* a = x + (size_t)z.other[side][p] * W; for (int k = 0; k < W; k++) sum[k] += v * a[k]; }
+            const float d = side ? 1 : inverse[r];
+            for (int k = 0; k < W; k++) y[(size_t)r * W + k] = sum[k] * d;
+        }
+        if (!alone) barrier.wait();
+    }
+}
+
 static double dot(const double* a, const double* b, int n) { double t[8] = {}; int i = 0; for (; i + 8 <= n; i += 8) for (int k = 0; k < 8; k++) t[k] += a[i + k] * b[i + k]; for (; i < n; i++) t[0] += a[i] * b[i]; return t[0] + t[1] + t[2] + t[3] + t[4] + t[5] + t[6] + t[7]; }
 
 int main(int argc, char** argv) {
-    if (argc < 4) stop("split <dump> <cut> <threads,...> [order]");
+    if (argc < 4) stop("split <dump> <cut> <threads,...> [order file, - for none] [cut of the inverse]");
     const Sequence q = read_sequence(argv[1]);
-    const Ints order = order_for(q.rows, argc > 4 ? argv[4] : "");
+    const Ints order = order_for(q.rows, argc > 4 && std::string(argv[4]) != "-" ? argv[4] : "");
     SparseFactor l;
     if (!l.factor(q.rows, q.values[0].data(), order, std::atof(argv[2]))) stop("not positive");
     const int n = l.n;
+    const SparseFactor plain = l;
+    const bool inverted = argc > 5;
+    if (inverted) l.invert(std::atof(argv[5]));
     Vec check;
     std::string list = argv[3];
     for (char* word = std::strtok(&list[0], ","); word; word = std::strtok(nullptr, ",")) {
         const int threads = std::atoi(word);
         const Split s = cut_tree(l, threads);
+        const Products z = inverted ? products_of(l, threads) : Products();
+        std::vector<float> in(n), middle((size_t)n * 8), out(n), in8((size_t)n * 8), out8((size_t)n * 8);
+        for (int k = 0; k < n; k++) { in[k] = float(q.right[1][order[k]]); for (int w = 0; w < 8; w++) in8[(size_t)k * 8 + w] = in[k]; }
         std::vector<float> w1(n), w8((size_t)n * 8), w16((size_t)n * 16), start(n);
         for (int i = 0; i < n; i++) start[i] = float(q.right[1][order[s.back[i]]]);
         std::vector<std::vector<float>> owed(threads);
@@ -148,7 +191,7 @@ int main(int argc, char** argv) {
         Vec x(n, 1.0), y(n, 0);
         std::vector<std::vector<double>> part(threads, std::vector<double>(64, 0));
         Barrier barrier(threads);
-        double least[5] = {1e9, 1e9, 1e9, 1e9, 1e9};
+        double least[7] = {1e9, 1e9, 1e9, 1e9, 1e9, 1e9, 1e9};
         const int repeats = std::max(20, int(4e7 / (l.value.size() + n)));
         auto body = [&](int t) {
             cpu_set_t set; CPU_ZERO(&set); CPU_SET(t, &set); pthread_setaffinity_np(pthread_self(), sizeof set, &set);
@@ -166,6 +209,10 @@ int main(int argc, char** argv) {
             timed(0, repeats, [&] { for (int i = s.from[t]; i < s.from[t + 1]; i++) w1[i] = start[i]; if (t == 0) for (int i = s.from[threads]; i < n; i++) w1[i] = start[i]; sweep<1>(s, w1.data(), owed, t, barrier); });
             timed(1, repeats / 4, [&] { for (int i = s.from[t]; i < s.from[t + 1]; i++) for (int k = 0; k < 8; k++) w8[(size_t)i * 8 + k] = start[i]; if (t == 0) for (int i = s.from[threads]; i < n; i++) for (int k = 0; k < 8; k++) w8[(size_t)i * 8 + k] = start[i]; sweep<8>(s, w8.data(), owed, t, barrier); });
             timed(2, repeats / 4, [&] { for (int i = s.from[t]; i < s.from[t + 1]; i++) for (int k = 0; k < 16; k++) w16[(size_t)i * 16 + k] = start[i]; if (t == 0) for (int i = s.from[threads]; i < n; i++) for (int k = 0; k < 16; k++) w16[(size_t)i * 16 + k] = start[i]; sweep<16>(s, w16.data(), owed, t, barrier); });
+            if (inverted) {
+                timed(5, repeats, [&] { multiply<1>(z, l.inverse, in.data(), middle.data(), out.data(), t, barrier, threads == 1); });
+                timed(6, repeats / 4, [&] { multiply<8>(z, l.inverse, in8.data(), middle.data(), out8.data(), t, barrier, threads == 1); });
+            }
             timed(3, repeats, [&] {
                 for (int r = lo; r < hi; r++) { double v = 0; for (int p = q.rows.start[r]; p < q.rows.start[r + 1]; p++) v += q.values[1][p] * x[q.rows.column[p]]; y[r] = v; }
                 if (threads > 1) barrier.wait();
@@ -189,13 +236,15 @@ int main(int argc, char** argv) {
         body(0);
         for (auto& t : pool) t.join();
         // The answer by the factor's own steps against one plain sweep, and each lane with the single one.
-        if (check.empty()) { check.assign(q.right[1].begin(), q.right[1].end()); l.solve(check.data()); }
+        if (check.empty()) { check.assign(q.right[1].begin(), q.right[1].end()); plain.solve(check.data()); }
         double sum = 0, lanes = 0, size = 0;
         for (int i = 0; i < n; i++) { sum = std::max(sum, std::fabs(w1[i] - check[order[s.back[i]]])); size = std::max(size, std::fabs(check[i])); }
         sum /= size;
         for (int i = 0; i < n; i++) { for (int k = 0; k < 8; k++) lanes = std::max<double>(lanes, std::fabs(w8[(size_t)i * 8 + k] - w1[i])); for (int k = 0; k < 16; k++) lanes = std::max<double>(lanes, std::fabs(w16[(size_t)i * 16 + k] - w1[i])); }
-        std::printf("{\"n\": %d, \"entries_L\": %zu, \"entries_A\": %zu, \"levels\": %d, \"threads\": %d, \"top\": %.3f, \"worst_core\": %.3f, \"us\": {\"sweep\": %.2f, \"sweep_8\": %.2f, \"sweep_16\": %.2f, \"product\": %.2f, \"orthogonal_6\": %.2f}, \"off\": %.2g, \"lanes_apart\": %.2g}\n",
-                    n, l.value.size(), q.values[1].size(), l.levels(), threads, s.top_share, s.worst_share, 1e6 * least[0], 1e6 * least[1], 1e6 * least[2], 1e6 * least[3], 1e6 * least[4], sum, lanes);
+        double wrong = 0;       // of the thinned inverse, against the sweep of the same L
+        if (inverted) for (int k = 0; k < n; k++) wrong = std::max(wrong, std::fabs(out[k] - check[order[k]]) / size);
+        std::printf("{\"n\": %d, \"entries_L\": %zu, \"entries_A\": %zu, \"levels\": %d, \"threads\": %d, \"top\": %.3f, \"worst_core\": %.3f, \"us\": {\"sweep\": %.2f, \"sweep_8\": %.2f, \"sweep_16\": %.2f, \"product\": %.2f, \"orthogonal_6\": %.2f, \"inverse\": %.2f, \"inverse_8\": %.2f}, \"entries_inverse\": %zu, \"inverse_off\": %.2g, \"off\": %.2g, \"lanes_apart\": %.2g}\n",
+                    n, l.value.size(), q.values[1].size(), l.levels(), threads, s.top_share, s.worst_share, 1e6 * least[0], 1e6 * least[1], 1e6 * least[2], 1e6 * least[3], 1e6 * least[4], inverted ? 1e6 * least[5] : 0., inverted ? 1e6 * least[6] : 0., l.inverse_value.size(), wrong, sum, lanes);
         std::fflush(stdout);
     }
 }

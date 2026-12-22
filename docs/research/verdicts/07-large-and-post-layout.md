@@ -76,7 +76,7 @@ Reasoning behind [the topic file](../07-large-and-post-layout.md). Conventions a
 
 **2026-12-22, campaign (machine).** Discard. The probe costs what the trial solve costs, and the core falls back once a topology. [report](../../../research/campaign/machine/REPORT.md)
 
-### Y5c Device-free symmetric factor as preconditioner: OPEN: re-judge
+### Y5c Device-free symmetric factor as preconditioner: TAKEN (where a factor is dear; counted, timed on one core)
 
 **Settled 2026-12-22 (check): `never tested`.** Lanes disagreed (solve: hook). Same idea, same evidence; the status above is the one the code and the sources support.
 
@@ -86,6 +86,8 @@ Reasoning behind [the topic file](../07-large-and-post-layout.md). Conventions a
 - **Lesson.** Ranked by its worst step, where its merit is sharing across a batch.
 - **What would improve or reopen it.** Next, cheap: iterations at 0.5, 1, 2, 5 ps on four real patterns, then 16 lanes of different states on one factor with 64-lane solves. Add the *average* device conductance to P (a symmetric guess) and count again. Kill if g exceeds 30 at 2 ps.
 - **Evidence.** [r4 crossfield2 §5](../sources/r4/crossfield2/REPORT.md#5-implicit-explicit-and-operator-splitting-integrators), [r4 crossfield2 delta](../sources/r4/crossfield2/DELTA.md#new-or-changed-hooks)
+
+**2026-12-22, campaign.** Real BSIM4 on real layouts, for the first time. One f32 factor of wires, capacitances and a mean conductance a card, for each length of step, serves every state: 12 to 24 factors a transient. GCR solves the exact matrix to 1e-5 of the update (`share=1e-5 relative=1`) with ce-publish: 4.4 sweeps an iteration over the full cases, 5.8 on `logic_10k`, 6.8 on `digital_pll`; iterations within 0.1% of exact solves over all cases, equal on twelve circuits it had not seen. A stop with a floor at a tenth of the tolerance was 850 times over the accuracy limit on an open amplifier. Its old kill line (over 30 iterations at 2 ps) was not met. Two exact solvers agree to 1e-13 V, so what is left apart is the stop. The committed rule chose no stop at first; the report says so. [report](../../../research/campaign/matrix/REPORT.md).
 
 ### Y5b Fixed passes with a device-free factor (splitting, IMEX): DISCARDED
 
@@ -147,7 +149,7 @@ Reasoning behind [the topic file](../07-large-and-post-layout.md). Conventions a
 - **What would improve or reopen it.** A top separator whose rank is under a quarter at 1e-8.
 - **Evidence.** [r4 crossfield2 §1](../sources/r4/crossfield2/REPORT.md#1-hierarchical-matrices-hodlr-hss-h2-block-low-rank), [round 1 D](../sources/lead/RESEARCH-challengers.md#d-considered-and-rejected)
 
-### Y1b Block low-rank at 1e-2 as a preconditioner: OPEN
+### Y1b Block low-rank at 1e-2 as a preconditioner: DISCARDED (for mx-incomplete)
 
 **Settled 2026-12-22 (check): `never tested`.** Lanes disagreed (gpu: hook). Ranks at 1e-2 were measured on two factors; no preconditioned solve was run and the code has no place for it.
 
@@ -156,7 +158,9 @@ Reasoning behind [the topic file](../07-large-and-post-layout.md). Conventions a
 - **What would improve or reopen it.** Next: MUMPS or STRUMPACK in low-rank mode on `housekeeping` and RAM128, an afternoon's work with installed codes. Kill above 0.3 of the flops or 20 iterations to 1e-10.
 - **Evidence.** [r4 crossfield2 §1](../sources/r4/crossfield2/REPORT.md#1-hierarchical-matrices-hodlr-hss-h2-block-low-rank)
 
-### lin-drop Dropping weak couplings from the factor by size: OPEN
+**2026-12-22, campaign.** No low-rank solve was run. It is closed by what does the same job for less: leaving out the entries of L under 1e-3 keeps 5% of the factor of `mgmt_protect` (501,325 of 9.4 million entries) for 1.17 times the sweeps, and never forms a front. Round 4's own compression at 1e-2 kept 16 to 26% of the bytes of two large pivot blocks, before their borders, and its ranks were measured on synthetic device values. [report](../../../research/campaign/matrix/REPORT.md).
+
+### lin-drop Dropping weak couplings from the factor by size: DISCARDED (as a pre-pass; for mx-incomplete)
 
 - **What it is.** An incomplete factor, or a pre-pass that lumps only the capacitors too small to matter, in place of all of them.
 - **Reasoning.** N2 lumps every coupling capacitor and pays with iterations that grow with size and switching. Y1b's ranks say few couplings matter. No source tried a size threshold between "keep all" and "lump all", though N3i's success came from putting a few entries back.
@@ -165,7 +169,9 @@ Reasoning behind [the topic file](../07-large-and-post-layout.md). Conventions a
 - **What would improve or reopen it.** Next: keep the largest 1, 5 and 20% of the coupling entries by alpha C over the diagonal, count fill and g on RAM128 under stress. Kill if fill grows faster than g falls.
 - **Evidence.** [r4 bigdesigns §4.2](../sources/r4/bigdesigns/REPORT.md#42-n3-on-every-design), [r3 netlists N2](../sources/r3/netlists/REPORT.md#n2-torn-krylov-with-a-coupling-lumped-cell-block), [r4 crossfield2 §1](../sources/r4/crossfield2/REPORT.md#1-hierarchical-matrices-hodlr-hss-h2-block-low-rank)
 
-### TICER RC reduction before simulation: OPEN
+**2026-12-22, campaign.** The pre-pass was counted at last between "keep all" and "lump all". On `mgmt_protect`, at the stop of the report: dropping pairs of entries under 2% of their rows' diagonals keeps the factor as large (18.1 of 18.8 million stored) for 1.2 times the sweeps; under 10% a third of it is left for 3.5 times; under 30% 4%, for 7.2 times and 6% more Newton iterations. Priced with the measured parts of a sweep (8.5 ms for the full factor, by entries for the others, 0.54 ms a product, orthogonalisation by its length) that is 33, 44 and 50 s against 32.2, so its line (0.67 of Y5c) is missed by all; the three were priced, not timed. Leaving small entries out of **L**, not out of the matrix, is what works: mx-incomplete. [report](../../../research/campaign/matrix/REPORT.md).
+
+### TICER RC reduction before simulation: DISCARDED (for mx-incomplete; its count on a large layout is still out)
 
 **Settled 2026-12-22 (check): `never tested`.** Lanes disagreed (solve: hook). Built in ESpice, nothing in the core.
 
@@ -175,6 +181,8 @@ Reasoning behind [the topic file](../07-large-and-post-layout.md). Conventions a
 - **Lesson.** A technique can fall between two lists. This is the largest such gap found in these sources.
 - **What would improve or reopen it.** Next: reduce `housekeeping`'s signal nets at a 1 ps step and count nested dissection's pairs before and after, coupling capacitors as ports; then `tran_post_200` against its unreduced waveforms. Kill if pairs fall under 2x: eliminating interior nodes is what the factor does anyway, so the gain must come from the capacitance fill *not* kept.
 - **Evidence.** [brief §2.2](../sources/lead/circuit-core-build-prompt.md#22-espice-httpsgithubcomscourenespice), [round 1 D](../sources/lead/RESEARCH-challengers.md#d-considered-and-rejected), [r3 sources §1.1](../sources/r3/sources/REPORT.md#11-section-22-espice), [r4 bigdesigns §2](../sources/r4/bigdesigns/REPORT.md#2-larger-designs-how-the-numbers-move-with-size-m), [r5 timeloop C10](../sources/r5/timeloop/REPORT.md). Code: `examples/rc_reduction.py`.
+
+**2026-12-22, campaign.** Run on two real layouts with real BSIM4, its line committed first (1.5 times fewer unknowns and 1.5 times less linear work inside the accuracy limit). Every wire node without a transistor that is fast enough goes, conductance passed on exactly, capacitance to first order. The nodes left move by 1.4 and 5.7 uV at a limit of 0.001 ps, 104 and 72 uV at 0.01 ps, 262 and 213 uV at 0.03 ps, where they leave the limit (177 uV on `digital_pll`: 1% of the total error). Capacitors multiply (6,154 to 9,604 at 0.01 ps), so the linear work with a thinned held factor goes from 5% less to 14% more. The gain the ledger hoped for was the fill of an exact factor, and the thinned L leaves that out without touching the circuit. [report](../../../research/campaign/matrix/REPORT.md).
 
 ### lin-port-reduction Port reduction and Schur condensation of the linear part: DISCARDED
 
@@ -270,3 +278,41 @@ Reasoning behind [the topic file](../07-large-and-post-layout.md). Conventions a
 - **Assumed; does it still hold?** The core has no element for sampled data. ESpice's `sparam_1` to `sparam_4` are among the models our mapping refuses (BN-Models).
 - **Improve or reopen.** A user with a Touchstone file: fit it outside, stamp the poles as R, L and C. For speed, compare balanced truncation with TICER on one extracted net under 2,000 nodes.
 - **Evidence.** [A12, 2.5](../sources/collection/analyses/12-exponential-integrators-and-mor.md#25-other-reduction-methods-in-one-line-each). Added 2026-12-22 by the check: no row, verdict or topic held it.
+
+### mx-incomplete A thinned sparse factor of the device-free matrix: TAKEN (cut 1e-3)
+
+- **What it is.** The held matrix of [Y5c](#y5c-device-free-symmetric-factor-as-preconditioner-taken-where-a-factor-is-dear-counted-timed-on-one-core) factored in a sparse L D L' in f32, left-looking, on the given order; an entry of L under 1e-3 is left out as soon as its column is made. The matrix is one of branches (nothing positive off the diagonal, no negative row sum), for which such a factor exists whatever is left out (Meijerink and van der Vorst, 1977).
+- **Reasoning.** With 13 factors a transient the sweeps are the cost, and the exact L is nearly all small numbers.
+- **Measured** (one EPYC 9654 core, one container; the stop of the report, with ce-publish). `logic_10k`: 1,671 sweeps of 45 us, linear part 176 ms; at a cut of 1e-2 1,673 of 39 us, 157 ms; the full L 398 ms. `mgmt_protect`: 10.1 s at 1e-3, 17.5 at 1e-2, 32.2 with the full L. On its committed line: 3.2 times cheaper than Y5c there (line 3), iterations equal (line 5% more), 5.8 to 8.8 sweeps an iteration on the three others (line 10). It passes at 1e-3 and fails at the 1e-2 the idea file starts from (1.8 times).
+- **Accuracy.** Iterations 15,986 against 15,985 with exact solves on 21 full cases, 7,683 against 7,683 on twelve circuits it had not seen; added error at most 0.004 of the limit; no fallback.
+- **Cores.** The sweep of `logic_10k` splits into subtrees for 2.3 times at 8 cores and no more (18 us).
+- **Lesson.** Layouts were called thick for five rounds by counting the entries of an exact factor. What a solve needs of them is a few percent.
+- **What would improve or reopen it.** Lanes of like-shaped rows (D-SO5) in the sweep; admission by the price of a factor.
+- **Evidence.** [report](../../../research/campaign/matrix/REPORT.md), `research/testbed/ideas/mx-incomplete.cpp`.
+
+### mx-squeeze An exact factor, squeezed for the sweeps: DISCARDED (for mx-incomplete)
+
+- **What it is.** Y5c's factor is made exactly; what the sweeps read keeps 8 bits an entry (one scale for 64 rows of a column) or loses the entries under a cut.
+- **Reasoning.** It showed how little of L matters: at a cut of 1e-2 2.8% of the entries of `mgmt_protect` are left for 1.14 times the sweeps, 8 bits cost 1.01 times. Its line (half the entries, 1.25 times) was passed. But [mx-incomplete](#mx-incomplete-a-thinned-sparse-factor-of-the-device-free-matrix-taken-cut-1e-3) leaves the same entries out while the factor is made, and so saves the fronts as well: factors of `mgmt_protect` take 878 ms a run against 1,989.
+- **What it assumed.** The counts were taken at a stop that was later found too loose; the ratio of sweeps was not taken again at the present one.
+- **What would improve or reopen it.** 8 bits on top of a thinned L, where memory binds.
+- **Evidence.** [report](../../../research/campaign/matrix/REPORT.md), `research/testbed/ideas/mx-squeeze.cpp`.
+
+### mx-inverse A thinned inverse of the thinned factor: TAKEN (up to a few thousand unknowns; not timed yet)
+
+- **What it is.** Z = L^-1 of [mx-incomplete](#mx-incomplete-a-thinned-sparse-factor-of-the-device-free-matrix-taken-cut-1e-3), entries under a cut left out as they are made, so that the held solve is Z' D^-1 Z: two sparse products in f32.
+- **Reasoning.** The sweeps of a thinned L split over cores for 2.3 times and then their chain binds. A held matrix need not be inverted exactly.
+- **Counted** (its line: under 4 times the entries read of the sweeps, on `logic_10k` and `digital_pll`; passed on both). `logic_10k`, cut 0.1: 13,859 entries held, 1,844 applications, 0.75 times the entries of 1,671 sweeps; cut 0.03: 22,276, 1,712, 1.1 times. `digital_pll`, cut 0.03: 51,988, 5,260, 3.0 times. `caravel_clocking`: 64,494, 4,314, 3.1 times. `mgmt_protect`, cut 0.01: 1.57 million, 4,531, 3.9 times. Iterations within 1% of exact solves, 1.6% over on `caravel_clocking` at the cut of 0.03.
+- **What it assumed.** That a product's entry costs what a sweep's does. Nothing of it has been timed.
+- **What would improve or reopen it.** The time on 8 to 32 cores. The unseen circuits have not met it.
+- **Evidence.** [report](../../../research/campaign/matrix/REPORT.md), `research/testbed/ideas/mx-inverse.cpp`.
+
+### mx-window A window of steps on thinned held inverses: DISCARDED (its line missed on digital_pll; open for others)
+
+- **What it is.** r5w-W's coupled system solved for all steps at once by GMRES, the coupling in time exact in the product and left out of the preconditioner (or walked there, step after step).
+- **Reasoning.** One step at a time `digital_pll` prices at 85 ms of linear part on 16 cores, twice what 50 times ngspice on 16 threads allows.
+- **Counted**, with ce-publish and a stop at 1e-3 of the first residual, the price fixed before the run. `digital_pll`: width 8, 102 rounds (79 with exact solves), 1,384 applications, 45 ms; walked, 102 ms; width 16, 80 ms. `caravel_clocking`: width 8, 70 rounds (64), 795 applications, 28 ms. The line was 40 ms on `digital_pll` with rounds within 5%: missed on both counts.
+- **Accuracy.** Within 1 uV of exact solves one step at a time on both layouts; 0.8 mV on the latch at width 16, where ngspice itself is 0.5 mV off. No class was taken.
+- **Lesson.** The loose stop pays in rounds: a cheaper application was bought with 29% more of them.
+- **What would improve or reopen it.** The `card` batch couples blocks in time and needs 44 rounds and 956 applications at width 32. On 16 cores its blocks have not been priced.
+- **Evidence.** [report](../../../research/campaign/matrix/REPORT.md), `research/testbed/ideas/mx-window.cpp`, `research/campaign/matrix/logs/mx-window.jsonl`.
