@@ -206,8 +206,18 @@ bool StaleSolver::factor(const Vec& values, Vec&, Counts& count) {
     return true;
 }
 
-static double dot(const Vec& a, const Vec& b) { double t = 0; const size_t n = a.size(); for (size_t i = 0; i < n; i++) t += a[i] * b[i]; return t; }
-static void add(Vec& y, double f, const Vec& x) { const size_t n = y.size(); for (size_t i = 0; i < n; i++) y[i] += f * x[i]; }
+static double dot(const double* a, const double* b, size_t n) {
+    double t[16] = {};                      // sixteen sums, so that the loop fills vectors without reassociation
+    size_t i = 0;
+    for (; i + 16 <= n; i += 16) for (int k = 0; k < 16; k++) t[k] += a[i + k] * b[i + k];
+    for (; i < n; i++) t[0] += a[i] * b[i];
+    double sum = 0;
+    for (double v : t) sum += v;
+    return sum;
+}
+static double dot(const Vec& a, const Vec& b) { return dot(a.data(), b.data(), a.size()); }
+static void add(double* y, double f, const double* x, size_t n) { for (size_t i = 0; i < n; i++) y[i] += f * x[i]; }
+static void add(Vec& y, double f, const Vec& x) { add(y.data(), f, x.data(), y.size()); }
 
 // The eigenvectors of a small symmetric matrix by Jacobi's rotations, largest value first.
 static void eigen(int n, std::vector<double>& a, std::vector<double>& v) {
@@ -239,8 +249,7 @@ void StaleSolver::solve(const Vec& values, const Vec&, Vec& y, Counts& count) {
     scale.assign(n, 1);
     test.assign(n, 1);
     for (int r = 0; r < n; r++) {
-        double diagonal = 0;
-        for (int p = rows.start[r]; p < rows.start[r + 1]; p++) if (rows.column[p] == r) diagonal = std::fabs(values[p]);
+        const double diagonal = std::fabs(values[row_diagonal[r]]);
         const double volts = lane ? run.tolerance.rel * std::fabs(lane->x[run.circuit.node_of[r]]) + run.tolerance.volt : 1e-6;
         scale[r] = 1 / (diagonal * volts);
         test[r] = volts;
@@ -280,36 +289,99 @@ void StaleSolver::solve(const Vec& values, const Vec&, Vec& y, Counts& count) {
         join(std::move(again));
     }
     const size_t old = space.size();
-    if (old) size = std::sqrt(dot(r, r));
     int used = 0, before = 0;       // directions on the factor in use, and on one given up
     bool fresh = false;
-    while (size > goal) {
-        if (used == options.most) {
-            if (fresh) refuse("no convergence on the matrix's own factor");
-            fall_back(lane, values, count, place);
-            fresh = true;
-            before = used;
-            used = 0;
-            space.clear();
+    if (options.recycle) {
+        if (old) size = std::sqrt(dot(r, r));
+        while (size > goal) {
+            if (used == options.most) {
+                if (fresh) refuse("no convergence on the matrix's own factor");
+                fall_back(lane, values, count, place);
+                fresh = true;
+                before = used;
+                used = 0;
+                space.clear();
+            }
+            Direction d;
+            d.z.resize(n);
+            for (int i = 0; i < n; i++) d.z[i] = r[i] / scale[i];
+            if (options.recycle) d.pz = r;
+            const double from = cpu();
+            sweep(place, d.z.data());
+            count.notes["sweep_s"] += cpu() - from;
+            if (by_update) {
+                double worst = 0;
+                for (int i = 0; i < n; i++) worst = std::max(worst, std::fabs(d.z[i]) / (options.volts > 0 ? options.volts : options.share * test[i]));
+                if (worst <= 1) { add(x, 1, d.z); used++; break; }
+            }
+            multiply(d.z, d.az);
+            join(std::move(d));
+            const double now = std::sqrt(dot(r, r));
+            used++;
+            if (!std::isfinite(now)) refuse("the held factor's solve is not finite");
+            size = now;
         }
-        Direction d;
-        d.z.resize(n);
-        for (int i = 0; i < n; i++) d.z[i] = r[i] / scale[i];
-        if (options.recycle) d.pz = r;
-        const double from = cpu();
-        sweep(place, d.z.data());
-        count.notes["sweep_s"] += cpu() - from;
-        if (by_update) {
-            double worst = 0;
-            for (int i = 0; i < n; i++) worst = std::max(worst, std::fabs(d.z[i]) / (options.volts > 0 ? options.volts : options.share * test[i]));
-            if (worst <= 1) { add(x, 1, d.z); used++; break; }
+    } else {
+        // GCR as GMRES keeps it: A Z = C R with C orthonormal, and x = Z y at the end. Z is what the f32 sweep gave.
+        static std::vector<Vec> z, c;
+        static Vec triangle, part;
+        if ((int)z.size() < options.most) { z.resize(options.most); c.resize(options.most); }
+        triangle.assign((size_t)options.most * options.most, 0);
+        part.assign(options.most, 0);
+        auto finish = [&](int k) {
+            for (int i = k - 1; i >= 0; i--) {
+                double t = part[i];
+                for (int j = i + 1; j < k; j++) t -= triangle[(size_t)i * options.most + j] * part[j];
+                part[i] = t / triangle[(size_t)i * options.most + i];
+                add(x, part[i], z[i]);
+            }
+        };
+        while (size > goal) {
+            if (used == options.most) {
+                if (fresh) refuse("no convergence on the matrix's own factor");
+                finish(used);
+                std::fill(part.begin(), part.end(), 0);
+                std::fill(triangle.begin(), triangle.end(), 0);
+                fall_back(lane, values, count, place);
+                fresh = true;
+                before = used;
+                used = 0;
+            }
+            Vec &zk = z[used], &ck = c[used];
+            zk.resize(n);
+            for (int i = 0; i < n; i++) zk[i] = r[i] / scale[i];
+            const double from = cpu();
+            sweep(place, zk.data());
+            count.notes["sweep_s"] += cpu() - from;
+            if (by_update) {
+                double worst = 0;
+                const double volts = options.volts, share = options.share;
+                for (int i = 0; i < n; i++) worst = std::max(worst, std::fabs(zk[i]) / (volts > 0 ? volts : share * test[i]));
+                if (worst <= 1) { finish(used); used++; add(x, 1, zk); break; }
+            }
+            const double product = cpu();
+            multiply(zk, ck);
+            const double orthogonal = cpu();
+            count.notes["product_s"] += orthogonal - product;
+            // Against all earlier ones, a piece of the vectors at a time, so that each piece stays in cache.
+            double* column = &triangle[0];
+            constexpr int piece = 2048;
+            std::vector<double> f(used, 0);
+            for (int at = 0; at < n; at += piece) { const int here = std::min(piece, n - at); for (int j = 0; j < used; j++) f[j] += dot(&ck[at], &c[j][at], here); }
+            for (int at = 0; at < n; at += piece) { const int here = std::min(piece, n - at); for (int j = 0; j < used; j++) add(&ck[at], -f[j], &c[j][at], here); }
+            for (int j = 0; j < used; j++) column[(size_t)j * options.most + used] = f[j];
+            const double length = std::sqrt(dot(ck, ck));
+            if (!(length > 0) || !std::isfinite(length)) refuse("the held factor's solve is not finite");
+            column[(size_t)used * options.most + used] = length;
+            for (double& v : ck) v /= length;
+            part[used] = dot(r, ck);
+            add(r, -part[used], ck);
+            size = std::sqrt(dot(r, r));
+            count.vector_entries += (4L * used + 7) * n;
+            count.notes["orthogonal_s"] += cpu() - orthogonal;
+            used++;
+            if (size <= goal) finish(used);
         }
-        multiply(d.z, d.az);
-        join(std::move(d));
-        const double now = std::sqrt(dot(r, r));
-        used++;
-        if (!std::isfinite(now)) refuse("the held factor's solve is not finite");
-        size = now;
     }
     y = x;
     count.solves += used + before;
