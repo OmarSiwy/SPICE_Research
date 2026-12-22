@@ -551,6 +551,7 @@ int main(int argc, char** argv) {
         if (s.solve() == "failed") return 1;
         const Vec nominal = s.x;
         long plain = 0, moved = 0, failed = 0;
+        double shift = 0;                                       // the farthest a sample's solution lies from the nominal one
         const int samples = number("samples", 20);
         srand48(1);
         for (int k = 0; k < samples; k++) {
@@ -577,9 +578,10 @@ int main(int argc, char** argv) {
                 }
                 if (!t.newton(100, false)) failed++;
                 (way ? moved : plain) += t.iterations;
+                for (int i = 0; i < t.n; i++) shift = std::max(shift, std::fabs(t.x[i] - nominal[i]));
             }
         }
-        printf("{\"circuit\": \"%s\", \"samples\": %d, \"from_nominal\": %.3f, \"predicted\": %.3f, \"failed\": %ld}\n", argv[1], samples, double(plain) / samples, double(moved) / samples, failed);
+        printf("{\"circuit\": \"%s\", \"samples\": %d, \"from_nominal\": %.3f, \"predicted\": %.3f, \"failed\": %ld, \"shift\": %.3g}\n", argv[1], samples, double(plain) / samples, double(moved) / samples, failed, shift);
         return 0;
     }
     if (options.count("sweep")) {

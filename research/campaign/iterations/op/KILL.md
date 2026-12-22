@@ -12,7 +12,7 @@ bridge-1, 3, 6, clamps-4, 16, logdac-8, 16. Totals are sums of iterations; "conv
 | D-L7 | judging internal nodes as nodes (floor=node) against as currents (floor=flow) changes neither convergence nor 5% of set P's iterations |
 | dec-C2 | no more than one circuit of either set loses convergence or 20% of its iterations when a rung may stop at its own limit (least=50 and least=0) |
 
-Added at 14:55, before any of these options was run (that no circuit of sets P, B and D fails both ladders was already known):
+Added at 14:36 (the commit's time), before any of these options was run (that no circuit of sets P, B and D fails both ladders was already known):
 
 | Idea | Option of `op.cpp` | Killed if |
 |---|---|---|

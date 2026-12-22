@@ -18,7 +18,7 @@ for circuit in SETS[sys.argv[1]]:
             r = json.loads(done)
         except (subprocess.TimeoutExpired, json.JSONDecodeError):
             r = {"how": "failed", "iterations": 0, "volts": {}}
-        if r["how"] in ("plain", "gmin", "source"):
+        if r["how"] in ("plain", "gmin", "source", "transient"):
             first = reference.setdefault(circuit, r["volts"])
             if max(abs(v - first[n]) / (1e-3 * abs(v) + 1e-6) for n, v in r["volts"].items()) > 3:
                 r["how"] += "*"                          # another operating point than the first setting's
