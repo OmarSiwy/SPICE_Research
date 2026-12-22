@@ -144,7 +144,7 @@ pf-solver	closed, measured: its verdict	not judged
 pl-prefetch	closed, measured: its verdict	not judged
 r1-A12	measured, toy: 240 stretches against 244 steps at 0.7 mV (line 5x); one stretch against 82 to 165 steps where the switch node rings	counted: 2 to 3 dependent stretches a cycle either way; one circuit has no batch, so no gain over the event path but the ringing case's
 r1-A14	closed, measured: its verdict	not judged
-r1-A8	closed, measured: its verdict	closed, counted: converges (862 waits on logic_1k at width 32), but blocks with each step's own matrix need 720 and no transform
+r1-A8	closed, measured: its verdict	not judged for layouts; without wires closed, counted: blocks need 720 waits against 862 and no transform
 R1-Dwood	closed, argued: its verdict	not judged
 r1-pars	closed, measured: its verdict	not judged
 r1-tables	closed, argued: its verdict	not judged

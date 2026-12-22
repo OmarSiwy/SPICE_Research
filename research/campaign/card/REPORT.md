@@ -60,24 +60,35 @@ ngspice needs 7.2 s on one EPYC core, so 50x allows 140 ms, and 80 against 16 th
 ## 5. What I distrust
 
 - Every card time but the evaluation. Scattered reads and all other kernels are unmeasured.
-- One container a card for run 1; not repeated.
+- One container a card for run 1; not repeated. The one-command run itself is untested.
+- Errors were read against the references of before 14:00; the classes rest on added error, which does not use them except through the 1% share.
 - The two layouts have synthetic device values and no ngspice run beside them. The largest, 73,000 unknowns, was not tried.
 - Counts I voided on the way: a stale right side (6 times too many rounds), a wrong fix of the clock (0.28 V), two rows under a name that ran something else. Each was caught by a check against an exact twin, so I would trust a new variant only with such a check.
+- Layouts: I called `block` the main line before counting the whole device-free matrix there, which beats it 2.2 times on `digital_pll`.
 - `block` was shaped on `logic_1k` and confirmed on others; no circuit was held back as unseen.
 
 ## 6. Next, with bounds
 
 1. The loop on a card: one command, $0.85, at most $2.67 (`kernel/modal_cards.py`; lines in `solve.cu`, `loop.cu`).
-2. Blocks of 3 to 64 unknowns, which layouts need. Counted next: section 7.
+2. Layouts: the device-free matrix with its steps made independent by a transform, for unequal steps too. Bound: 445 and 472 waits (section 7).
 3. Ordered block sweeps with this Krylov correction, jointly with `ci-relax`. Bound: rounds alone, 23 of the 198 waits.
 4. Many corners in one launch, and 100,000 transistors: they hide the driver's start. Not written.
 
 ## 7. Time inside larger blocks, or left to the Krylov product
 
-COUNT RUNNING.
+Waits at W = 32, stop 1e-3 (`chain.txt`). Line: leaving time out is dead where it costs over 2.5 times.
+
+| Case | Blocks, time kept | out over 8 unknowns | out over 2 | Whole device-free matrix, time kept | without |
+|---|---|---|---|---|---|
+| `sram_10k` | 201 | 1,125 | 1,125: dead, 5.6x | | |
+| `tran_post_2k` | 126 | 813 | 813: dead, 6.5x | 107 | |
+| `caravel_clocking` | 410 | 988 | 1,281: dead, 3.1x | 472 | 1,161 |
+| `digital_pll` | 1,000 | 1,654 | 2,111: alive, 2.1x | **445** | 1,450 |
+
+So large blocks must be walked through time, or the time coupling removed another way. The device-free matrix is constant in time: with equal steps a transform makes its steps independent (`r1-A8`, which I had closed on cards and reopened). The last column but one is what that could reach. **It also bounds the matrix batch's thinned inverse**, which I did not port: an exact inverse of such a matrix needs 1,161 and 1,450 waits without time, 472 and 445 with it. ngspice's 2.9 and 3.3 s there allow 58 and 65 ms; at a guessed 40 us a wait the first pair is 46 and 58 ms, the second about 19.
 
 ## 8. Left
 
 Not judged, 62: B3 B4-f32 CORE-45 CORE-46 CORE-CACHE CORE-DBG CORE-FROWS CORE-LEVEL CORE-PIN ES-ACOMB ES-ARMS ES-BUILD ES-CR ES-DLINE ES-EMIR ES-FAKE ES-G1 ES-G2 ES-G3 ES-G4 ES-G7 ES-G8 ES-G9 ES-H1 ES-H2 ES-H3 ES-HBS ES-HK ES-JG ES-LCONF ES-M0 ES-N4 ES-N8 ES-PAR ES-PRE ES-SSCARD ES-XSTATE F1 F2 R2-ABJ R2-CBG R2-CPLX R2-DSCHUR R2-FP8 R2-IDX R3-55 R3-APPLE R3-H3 R3-HIP R3-T1 R3-Z18 R4-CTR R4-CUDSS R4-K2 R4-K3 R4-K4 R4-LANESET R4-PANEL R4-RES R4-RTX R5-F32 U3.
 
-Of the 199 ideas judged on one path, 185 are still half open. Of the short list sent early, only the coupling in time (`r1-A8`, `r5w-sweep`, `WIN`) was judged; the other six groups were not.
+Of the 199 ideas judged on one path, 185 are still half open. Of the short list sent early, only the coupling in time (`r5w-sweep`, `WIN`, and `r1-A8` without wires) was judged; the other six groups were not.
