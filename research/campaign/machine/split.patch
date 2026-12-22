@@ -1,5 +1,5 @@
 diff --git a/research/vs-ngspice/driver.zig b/research/vs-ngspice/driver.zig
-index b6a2e80..cd2427d 100644
+index f2f7a00..5777c38 100644
 --- a/research/vs-ngspice/driver.zig
 +++ b/research/vs-ngspice/driver.zig
 @@ -39,6 +39,17 @@ const Circuit = core.circuit.Circuit;
@@ -32,10 +32,10 @@ index b6a2e80..cd2427d 100644
          if (repeat == 0) regions = sumRegions(&ledger, bottleneck.ledgerRows(session), &rows);
          if (repeat + 1 == repeats) last = report;
 diff --git a/src/device/assembly/root.zig b/src/device/assembly/root.zig
-index 4e6e829..59b41e7 100644
+index 2d49821..2cb43f3 100644
 --- a/src/device/assembly/root.zig
 +++ b/src/device/assembly/root.zig
-@@ -192,7 +192,12 @@ pub fn linearize(
+@@ -197,7 +197,12 @@ pub fn linearize(
          if (batch.plane != plane) continue;
          const scope = probe.begin(site.io);
          const record = device.layoutOf(device.kindOf(batch));
@@ -48,7 +48,7 @@ index 4e6e829..59b41e7 100644
          const cold = starting and record.limits;
          const all: run.Range = .{ .first = 0, .end = @as(usize, batch.instance_count) * lane_count };
          const items: u64 = if (stage.bypass != null and !cold) bypass.linearize(&stage.bypass.?, index, batch, offsets, layout.entries, stage, pool, width) else every: {
-@@ -242,6 +247,8 @@ pub fn linearizeInstances(circuit: *const Circuit, layout: Layout, stage: *Stage
+@@ -247,6 +252,8 @@ pub fn linearizeInstances(circuit: *const Circuit, layout: Layout, stage: *Stage
  pub fn limitedLanes(circuit: *const Circuit, layout: Layout, stage: Stage, limited: []bool) void {
      const lane_count = stage.lane_count;
      assert(limited.len == lane_count);
@@ -94,7 +94,7 @@ index 2770f8a..43359a1 100644
              evaluate.call(&.{ .inputs = evaluate.inputs, .outputs = evaluate.outputs, .card = shared.card, .first = first, .end = end, .width = width, .iterate = shared.iterate, .places = shared.places });
          }
 diff --git a/src/run/root.zig b/src/run/root.zig
-index c5612a7..3c581ac 100644
+index 2b48149..d662754 100644
 --- a/src/run/root.zig
 +++ b/src/run/root.zig
 @@ -28,6 +28,16 @@
@@ -114,7 +114,7 @@ index c5612a7..3c581ac 100644
  const assert = std.debug.assert;
  const Allocator = std.mem.Allocator;
  const core = @import("core");
-@@ -239,6 +249,7 @@ const Spine = struct {
+@@ -248,6 +258,7 @@ const Spine = struct {
          assert(pattern == sched.PatternId.from(0));
          assert(spine.topology == null);
          const scope = probe.begin(spine.io);
@@ -122,7 +122,7 @@ index c5612a7..3c581ac 100644
          spine.topology = build(spine.gpa, spine.session) catch |err| switch (err) {
              error.StructurallySingular => {
                  spine.structurally_singular = true;
-@@ -249,6 +260,8 @@ const Spine = struct {
+@@ -258,6 +269,8 @@ const Spine = struct {
                  return;
              },
          };
@@ -132,7 +132,7 @@ index c5612a7..3c581ac 100644
              error.StructurallySingular => spine.structurally_singular = true,
              error.OutOfMemory => spine.out_of_memory = true,
 diff --git a/src/solver/linear/sparse_lu/symbolic.zig b/src/solver/linear/sparse_lu/symbolic.zig
-index 73d85ae..e44ebc7 100644
+index 73d85ae..e131fd8 100644
 --- a/src/solver/linear/sparse_lu/symbolic.zig
 +++ b/src/solver/linear/sparse_lu/symbolic.zig
 @@ -42,6 +42,16 @@
@@ -152,16 +152,7 @@ index 73d85ae..e44ebc7 100644
  const assert = std.debug.assert;
  const Allocator = std.mem.Allocator;
  const core = @import("core");
-@@ -57,6 +67,8 @@ const Pattern = core.pattern.Pattern;
- /// on them: a choice of the symbolic step, which the planner makes per
- /// block from the counts each order gives (`plan.Ordering`).
- pub const Ordering = enum(u8) {
-+    const began = tick();
-+    defer split_ticks[14] += tick() - began;
-     /// The pattern's own column order: the reference a fill-reducing order is measured against.
-     natural,
-     /// Approximate minimum degree on the matched pattern's A + A^T.
-@@ -480,7 +492,11 @@ pub fn sequence(gpa: Allocator, pattern: Pattern, ordering: Ordering, column_of_
+@@ -480,7 +490,11 @@ pub fn sequence(gpa: Allocator, pattern: Pattern, ordering: Ordering, column_of_
      const column_starts = pattern.column_starts;
      const row_of_column = try gpa.alloc(u32, n);
      defer gpa.free(row_of_column);
@@ -173,6 +164,15 @@ index 73d85ae..e44ebc7 100644
      switch (ordering) {
          .natural => for (column_of_step, 0..) |*column, step| {
              column.* = @intCast(step);
+@@ -498,6 +512,8 @@ pub fn sequence(gpa: Allocator, pattern: Pattern, ordering: Ordering, column_of_
+ /// they stay the caller's. Errors: `OutOfMemory`.
+ /// Asserts that every step's pivot is an entry of the pattern.
+ pub fn structureOf(gpa: Allocator, column_starts: []const u32, rows: []const u32, column_of_step: []u32, step_of_row: []u32) Allocator.Error!Symbolic {
++    const began = tick();
++    defer split_ticks[14] += tick() - began;
+     const n: u32 = @intCast(column_of_step.len);
+     const row_of_step = try gpa.alloc(u32, n);
+     defer gpa.free(row_of_step);
 diff --git a/src/vera/kernel.zig b/src/vera/kernel.zig
 index bc1abdc..43ff4d9 100644
 --- a/src/vera/kernel.zig
