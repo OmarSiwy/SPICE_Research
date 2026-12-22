@@ -153,6 +153,10 @@ A quiet stretch does not excuse the dearer steps: with bursts kept and the quiet
 
 So on long steps: twelve decks, eleven pass, one fails; of the five unseen, two pass, one cannot judge, two (`mgmt_protect`) are still running.
 
+**The two `mgmt_protect` decks, 20:05: both pass.** `@10`: 191 steps, 28 rejections, 857 iterations for 858, no fallback, at most 29 directions; `^10`: 333, 20, 1,225 for 1,226, at most 28. The error is the exact solver's to 5 uV; the references hold still to 0.4 and 0.3% (they were solved by the held factor to 1e-12 V, as said before). So of the five unseen decks four pass and one cannot judge.
+
+**The noise that decides `digital_pll@100` (`run/mx-noise`; reading committed before the run).** The exact solver with every answer moved at random by up to 1e-12 V, four seeds, and by up to 1e-9 V, two. If any seed at 1e-12 V breaks (2) or (3) against the exact solver without noise, the deck magnifies what no iterative solver can avoid leaving, and it cannot judge one; if none does at 1e-12 V, our solver has a fault to be found. The same on `digital_pll@30`, which every form passed, must break neither.
+
 ## Blocks in time on 16 cores (22 Dec, second sitting): FAILS its line, by a floor
 
 Line: the linear part of `digital_pll` under 40 ms on 16 cores. Counts are the `card` batch's (`layouts.txt`, `chain.txt`: ngspice's grid, stop 1e-3, ce-publish, added error under 1e-6 V); times are ours, one EPYC 9654 core and its 4-core split (`logs/real_1_split.jsonl`): product 16.4 us a step, orthogonalisation against six directions 8.4 us, sweep of the thinned L 32 us on one core and 18.4 us on four. Nothing coupled in time was timed here: this is a price, and its first column leaves out every barrier, the memory's limits and the preconditioner itself.
