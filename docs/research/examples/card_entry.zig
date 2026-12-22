@@ -4,8 +4,8 @@
 //!         8, and the same source compiles to PTX with no card and no fused multiply-add.
 //! Topic   ../09-toolchain-and-precision.md, ../verdicts/09a-precision-and-toolchain.md (R3-GEN, CORE-46)
 //! Source  sources/r3/toolchain/REPORT.md section 2; the table-free `exp` follows R5-K5's rule
-//! Run     zig run -O ReleaseFast card_entry.zig
-//!         zig build-obj -O ReleaseFast -fstrip -target nvptx64-freestanding -mcpu sm_80 \
+//! Run     python3 -m ziglang run -O ReleaseFast card_entry.zig
+//!         python3 -m ziglang build-obj -O ReleaseFast -fstrip -target nvptx64-freestanding -mcpu sm_80 \
 //!             -fno-emit-bin -femit-asm=/tmp/card_entry.ptx card_entry.zig
 const std = @import("std");
 const builtin = @import("builtin");

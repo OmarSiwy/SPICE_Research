@@ -2217,3 +2217,21 @@ device	../BENCH.md	11. The production models: which models build	BN-Models
 gpu	sources/r3/sources/REPORT.md	2.10 and 1.2 Gompute facts	R3-GTRAP
 gpu	sources/r3/literature/REPORT.md	1.10 Commercial GPU SPICE	08-gpu.md#open
 linear	sources/r3/literature/REPORT.md	1.1 Power-grid and circuit multigrid	07-large-and-post-layout.md#open
+check	sources/r5/window/REPORT.md	Topic `window`: Newton over a window of time steps	r5w-W
+check	sources/r5/window/REPORT.md	1. The lead's toy	r5w-W; 04 toy table
+check	sources/r5/window/REPORT.md	2. Counts on real circuits (question 1)	r5w-W; 04-transient-and-time.md#making-steps-independent
+check	sources/r5/window/REPORT.md	3. Answers (question 2)	r5w-W
+check	sources/r5/window/REPORT.md	4. Critical path (question 3)	r5w-W; 01-cost-model.md#the-sequential-floor
+check	sources/r5/window/REPORT.md	The sweep is the floor, and it cannot be cut	r5w-sweep
+check	sources/r5/window/REPORT.md	5. Cards (question 4)	WIN; 08-gpu.md
+check	sources/r5/window/REPORT.md	6. Convergence (question 5)	r5w-W, r5w-pred
+check	sources/r5/window/REPORT.md	7. Prior art and patents (question 6)	14-references-and-patents.md#what-we-measured
+check	sources/r5/window/REPORT.md	8. Architecture (question 7)	r5w-W
+check	sources/r5/window/REPORT.md	9. Not settled	r5w-W
+check	../../research/window/logs/real-cores-2026-12-22.md	whole file	r5w-W
+check	sources/core/RESEARCH-2026-12-21.md	1. The registered items	r3-nd and D-K14, r2-B5, r1-A6, r2-B4, N2, r3-P1, r3-P2, r3-P4, r3-S4, R3-H1
+check	sources/core/RESEARCH-2026-12-21.md	2. The hooks	every hook looked up: 40 rows by id or alias; G1 in verdicts/06d
+check	sources/core/RESEARCH-2026-12-21.md	3. What the audits settled	superseded by the audits themselves (sources/r3/audit, sources/r4/audit)
+check	sources/core/RESEARCH-2026-12-21.md	4. GPU measurements still to run	08-gpu.md#open
+check	sources/core/RESEARCH-2026-12-21.md	5. Prior art, facts only	14-references-and-patents.md
+check	sources/core/RESEARCH-2026-12-21.md	6. Run in this repository	r3-P1, r3-P2, r3-P4, r2-B4; ../BENCH.md sections 19 to 21

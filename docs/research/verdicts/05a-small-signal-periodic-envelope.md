@@ -225,7 +225,7 @@ Topic file: [05-other-analyses.md](../05-other-analyses.md). Ensembles and mixed
 ### r3-cyc Envelope by skipping cycles: DISCARDED
 
 - **What it is.** Integrate one cycle, extrapolate its change over m cycles, repeat.
-- **Reasoning.** On a converter whose filter rings over 187 cycles it needs 0.33 to 1.61 times the cycles of brute force: each envelope step costs 3 to 5 cycles.
+- **Reasoning.** On a converter whose filter rings over 187 cycles it gains 0.33x to 1.61x over brute force (corrected 2026-12-22: this said "needs", which turned the ratio over). Against 4,000 cycles it integrates 2,483 at 42 mV of error and 12,299 at 0.78 mV, since each envelope step costs 3 to 5 cycles: at any useful accuracy it is three times dearer.
 - **Assumed; does it still hold?** Holds for converters. A correctness detail survives ([r3-S5w](05a-small-signal-periodic-envelope.md#r3-s5w-exact-weights-for-skipped-cycles-open)).
 - **Improve or reopen.** None.
 - **Evidence.** measured, toy. [r3 timescales 2. Separated](../sources/r3/timescales/REPORT.md#2-separated-time-scales-beyond-multirate).

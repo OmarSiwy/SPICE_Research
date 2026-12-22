@@ -149,7 +149,7 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). Parallel-in
 ### cA03-ring Cures for trapezoidal ringing: TAKEN
 
 - **What it is.** Backward Euler for the step after a breakpoint, or a method that damps, so a variable with no dynamics of its own does not alternate for ever.
-- **Reasoning.** A source current across a capacitor rings at twice its true value under the trapezoid. ngspice's order drop handles it at breakpoints.
+- **Reasoning.** The current of a source across a capacitor rings at ±1 uA for ever under the trapezoid, where the truth is -0.5 uA during the ramp and then 0 (reworded 2026-12-22). ngspice's order drop handles it at breakpoints.
 - **Assumed; does it still hold?** Holds. Where nothing ever drops the order (a periodic flow), the opening step of [r5-BA1](05a-small-signal-periodic-envelope.md#r5-ba1-open-each-shooting-period-with-one-tr-bdf2-step-taken) is needed.
 - **Improve or reopen.** [r4-Y4](02a-formulations.md#r4-y4-structural-index-check-at-build-time-open) would warn.
 - **Evidence.** measured, toy. [A03 5. Known failure](../sources/collection/analyses/03-transient.md#5-known-failure-trapezoidal-ringing); [F05 By-hand example](../sources/collection/formulations/05-loop-cutset-hybrid-and-index.md#by-hand-example-a-cv-loop). Code: `src/solver/integrate/coefficients.zig`.

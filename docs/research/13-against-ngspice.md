@@ -56,7 +56,7 @@
 
 **ngspice's own weak points** (measured, [r4 oracle, 3. Where the time goes](sources/r4/oracle/REPORT.md#3-where-the-time-goes)): 21 to 28% of thin extracted runs restamping R and C; about 5.6 steps at each edge of a pulse; 65 of 67 s of one SRAM start on nodesets; gmin stepping from 200 to 1,000 stages up (291 to 552 iterations).
 
-**OpenMP in ngspice** threads the model loads only: 1.5 to 3.6x at 16 threads, 4.8x at 32 on 10,000 transistors, nothing on AC or the mesh ([multicore, 4. Stock ngspice](../../research/multicore/REPORT.md#4-stock-ngspice-with-openmp)).
+**OpenMP in ngspice** threads the model loads only: 1.2 to 3.6x at 16 threads, 4.8x at 32 on 10,000 transistors, nothing on AC or the mesh ([multicore, 4. Stock ngspice](../../research/multicore/REPORT.md#4-stock-ngspice-with-openmp)).
 
 ## Closed, and why
 

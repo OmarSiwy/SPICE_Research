@@ -26,6 +26,6 @@ The mistakes that cost the most, each with the rule it gave. Longer lists, with 
 14. **Count calls before tuning a kernel.** Three builders tuned a 1.4 ms replay while ten 45 ms fallbacks took 80% of the run; a better start then removed 48 of 50 factors.
 15. **Built is not reachable.** Several finished methods could never be chosen, because nothing filled the number that chooses them. The GPU kernels have no path from a session.
 16. **Items must not leave a plan in silence.** The GPU path did. A new plan ends with what it dropped and why.
-17. **Check patents before the prototype.**
+17. **Check patents before the prototype.** Not done for the window of steps: a patent listed as active turned up after the counts and the timing ([14](14-references-and-patents.md#open)).
 18. **Write the decision before the merge.** Thirteen decision ids are cited in the code and exist nowhere.
 19. **A hand-over between writers needs a receipt.** Five writers split the sources; "belongs to the other topic" was written 80 times about files the other writer never had. A start for chains, seven silent traps of our kernel library and the vendors' own claims fell through. *Do:* whoever passes an item on names the row that received it.

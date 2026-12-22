@@ -3,7 +3,7 @@
 ### D-D17 Evaluate once per instance class: DISCARDED
 
 - **What it is.** Identical instances at identical inputs share one evaluation (P2).
-- **Reasoning.** See D-RM4. Two bugs found on the way: the class key must include the lane's own fields once one is set.
+- **Reasoning.** See D-RM4. The class key must include the lane's own fields once one is set, or lanes share a wrong evaluation (corrected 2026-12-22: this said two bugs were found; RM1 names it as a rejected key).
 - **What would improve or reopen it.** See D-RM4.
 - **Evidence.** Built after D17 as bypass's class key (RM1). Best number: see D-RM4. [DECISIONS D17](../../DECISIONS.md#devices), [DECISIONS RM1](../../DECISIONS.md#the-remaining-items-plan-phase-7). Code: `src/solver/nonlinear/bypass.zig`.
 
@@ -98,7 +98,7 @@
 - **What it is.** Skip an evaluation whose inputs are the same bits.
 - **Reasoning.** Bit-equal inputs almost never recur on BSIM4 (0.06 to 4.7% skipped); sharing equal devices took 12% off one chain and added 8 to 11% on sweeps.
 - **What it assumed.** A toy model with exact repeats had promised 13x on memory and 2.1x on chains. Real voltages differ in the last bits.
-- **Lesson.** Exactness was the owner's default, and exact keys cannot see "almost the same". First-order replay keeps the linear model within `vntol` and skips 3.5 to 218x on the same circuits. The idea was right and the key was wrong.
+- **Lesson.** Exactness was the owner's default, and exact keys cannot see "almost the same". First-order replay keeps the linear model within `vntol` and leaves 3.5 to 218x fewer evaluations on the 13 cases, 1.4 to 2x on busy logic (corrected 2026-12-22: these are other circuits than the bench cases above). The idea was right and the key was wrong.
 - **What would improve or reopen it.** None for the exact key.
 - **Evidence.** P1 skips 0.06 to 4.7% on BSIM4; P2 12% off a transient chain, plus 8 to 11% on sweeps. Best number: as stated (core). [DECISIONS RM4](../../DECISIONS.md#the-remaining-items-plan-phase-7), [FIDELITY row 21](../sources/lead/FIDELITY.md#1-the-fidelity-table). Code: `src/solver/nonlinear/bypass.zig`.
 

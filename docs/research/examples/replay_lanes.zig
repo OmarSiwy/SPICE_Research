@@ -2,7 +2,7 @@
 //! list for the transistors that moved. The decision is per element, so width 8 and width 1 give the same bytes, as one
 //! worker and many do. Layout: one array a quantity, elements adjacent. No branch in the loop but the append.
 //! Topic: 04-transient-and-time.md. Sources: r5 timeloop section 2.1; exp/replay_bench.c (2.3 to 3.2 ns a device).
-//! Command: zig run -O ReleaseFast replay_lanes.zig   (Zig 0.17.1)
+//! Command: python3 -m ziglang run -O ReleaseFast replay_lanes.zig   (Zig 0.17.1)
 const std = @import("std");
 const n = 4096;
 const terminals = 3; // gate, drain, bulk against the source

@@ -121,7 +121,7 @@
 - **What it is.** Independent-set rounds, eight rows at a time through a buffer.
 - **Reasoning.** Under minimum degree an RC chain is one long chain of single multiply-adds. Eliminating independent sets gives 13 rounds for four times the arithmetic, and almost all rows of a round have the same shape, so eight run in one vector: 6.04 us against KLU's 30.1.
 - **What it assumed.** At least 300 refactors, at most 8 pairs a row, one circuit at a time.
-- **Lesson.** The prototype took levels from L alone and gave finite wrong voltages on 5 of 9 numberings. It had been tested on one numbering. A row must stand above all rows its L names and below all its U names.
+- **Lesson.** The prototype took levels from **U** alone (corrected 2026-12-22: this said L, after decision SO5 on branch `factor`; the prototype's `lanes.h`, the round 5 check and the plan all say U) and gave finite wrong voltages on 5 of 9 numberings. It had been tested on one numbering. A row must stand above all rows its L names and below all its U names.
 - **What would improve or reopen it.** Being merged. Kill over 10 us on `tran_post_200` or any wrong answer on 100 numberings.
 - **Evidence.** Prototype wrong on 5 of 9 numberings from L-only levels; now 100 numberings each suite. Best number: 6.04 us against KLU's 30.1 (prototype); 13 levels in place of 1,089 steps. [DECISIONS SO5](../../DECISIONS.md#the-linear-solver-plan-step-4). Code: branch `factor`; PLAN 4.
 

@@ -14,7 +14,7 @@ time = set-up
 2. What is left is per-step passes, assembly, factor and solve: microseconds each, and serial.
 3. **Steps x iterations is the length of the chain, and no taken lever shortens it.** It is 589 for a 2 ns chain and 1,185 for a busy block of 1,000 transistors. ngspice's rule needs two iterates a step, so better Newton methods save at most 1.3x (quiet) to 1.4x (busy).
 4. Threads divide only the evaluations inside one iteration. Under about 1,000 transistors an iteration is a few microseconds and they stop helping.
-5. Three ideas shorten the chain: many steps iterated together ([r5w-W](verdicts/04b-parallel-in-time.md#r5w-w-newton-over-a-window-of-time-steps-open), study running), one solve a step ([r1-A14](verdicts/04a-steps-and-skipping.md#r1-a14-one-solve-a-step-linearly-implicit-methods-open-re-judge)), and blocks relaxed over a window ([cA11-WR](verdicts/04b-parallel-in-time.md#ca11-wr-waveform-relaxation-open-re-judge)).
+5. Three ideas shorten the chain: many steps iterated together ([r5w-W](verdicts/04b-parallel-in-time.md#r5w-w-newton-over-a-window-of-time-steps-open); counted on real BSIM4 and timed at 1.45 to 3.75x the planned loop on 16 real threads, stand-in arithmetic), one solve a step ([r1-A14](verdicts/04a-steps-and-skipping.md#r1-a14-one-solve-a-step-linearly-implicit-methods-open-re-judge)), and blocks relaxed over a window ([cA11-WR](verdicts/04b-parallel-in-time.md#ca11-wr-waveform-relaxation-open-re-judge)).
 
 ## What to do
 
@@ -58,7 +58,7 @@ Three levels, from the inside out.
 
 Level 3 is why a window can work. Its floor is the sweep: every solve of the run stays in series, 589 x 0.2 us at 54 unknowns and 476 x 2.7 us at 1,094.
 
-An estimate (model: the toy's gain in rounds, measured costs, no replay; the example computes it):
+**Superseded 2026-12-22 by real cores** ([log](../../research/window/logs/real-cores-2026-12-22.md)): at 16 threads 2.3 to 3.8x at 100 transistors, 1.5 to 2.2x at 1,000, with the sweep walking from core to core. The estimate before it (model: the toy's gain in rounds, measured costs, no replay; the example computes it):
 
 | Case | Cores | Threads inside a step | Window | Ratio |
 |---|---|---|---|---|
@@ -105,7 +105,7 @@ So a window pays most where threads fail: small busy circuits on many cores. It 
 | Prices for placement | `src/plan/cost.zig`, `src/plan/machine.zig` | built; prices predate the kernel |
 | Kernel, awake threads, replay | PLAN 1A, 1B, 1C | 1A building (branch `vera`), others planned |
 | Passes, assembly, set-up | PLAN step 2 | partly landed |
-| Window of steps | none | study running, `/home/claude/work/r5/window/` |
+| Window of steps | `research/window/` (study programs, not the core) | passed its kill line, undecided |
 
 ## References
 

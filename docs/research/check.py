@@ -10,7 +10,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 LOCK = "/home/claude/work/build/heavy.lock"
 STATUS = {"built", "building", "planned", "hook", "pinned only", "closed: measured", "closed: argued",
-          "never tested", "owner ruled out"}
+          "never tested", "owner ruled out", "passed, undecided"}
 bad = []
 
 
@@ -113,6 +113,9 @@ def coverage():
             bad.append(f"sources/MAP.tsv: no file {copy}")
         elif not covered & {copy, rel(path), os.path.relpath(path, ROOT)}:
             bad.append(f"coverage.tsv: no row for {copy}")
+    mapped = read(f"{HERE}/sources/MAP.tsv")
+    bad.extend(f"sources/MAP.tsv: no line for {rel(p)}" for p in glob.glob(f"{HERE}/sources/**/*.md", recursive=True)
+               if rel(p) not in mapped)
 
 
 def examples():

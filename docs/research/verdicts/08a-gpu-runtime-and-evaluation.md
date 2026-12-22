@@ -2,7 +2,10 @@
 
 Topic: [08-gpu](../08-gpu.md). Two costs changed under these ideas after they were judged. The host's BSIM4 evaluation goes from about 900 ns to 76 ns (PLAN 1A, prototype), and a barrier on 16 cores costs 0.9 us (PLAN 1B). Entries say whether the verdict survives that. Figures marked "argued here" are arithmetic on the cited rows, checked by `examples/card_batch_break_even.py`.
 
-### WIN A window of time steps as the card's batch: OPEN
+### WIN A window of time steps as the card's batch: DISCARDED
+
+**Settled 2026-12-22 (check): `closed: argued` for one circuit of 1,000 transistors.** [window 5](../sources/r5/window/REPORT.md#5-cards-question-4), modelled on counted rounds and round 4's stand-in card times: an *infinitely fast* card gives 1.5 to 1.8x over the same window on 16 cores, so the 2x line cannot be met. The sweep is the floor, as argued below, and cannot be cut ([r5w-sweep](04b-parallel-in-time.md#r5w-sweep-shortening-the-sweep-in-time-discarded)). At 200 transistors the card's floor of 27 us alone exceeds the 16 us that 16 cores need. **Reopen** at about 10,000 transistors on an H100 with a straight-line kernel and the sweep overlapped: 1.4 to 1.8x, untested. The window itself moves to the host: [r5w-W](04b-parallel-in-time.md#r5w-w-newton-over-a-window-of-time-steps-open). The text below is the state before.
+
 
 **What it is.** Newton on W consecutive time steps of one circuit at once. A round evaluates N devices at W steps (independent), assembles and factors W matrices of one pattern (independent), then one forward sweep in time couples them exactly: `J_n dx_n = -F_n + (C/h) dx_(n-1)`, one triangular solve a step. Steps that pass SPICE's test leave at the front; new ones join at the back. For a card the point is the batch: W x N evaluations a launch out of a single circuit.
 

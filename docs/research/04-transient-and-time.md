@@ -7,7 +7,7 @@ Integration, step control, events, skipping, and every way to make steps indepen
 1. Integrate by the **trapezoid on ngspice's step rules**, with the truncation bound on **each device's own charge** ([dec-SC1](verdicts/04a-steps-and-skipping.md#dec-sc1-step-bound-on-each-devices-own-charge-taken)). The core then takes ngspice's points and rejections on all 18 transients compared, and its iterations on 14 (the other four differ by 2 to 5).
 2. **Evaluate only what moved**: replay a transistor's linear model until a terminal has moved more than `vntol` ([r5t-R1](verdicts/04a-steps-and-skipping.md#r5t-r1-first-order-replay-taken)), and never evaluate to accept a step ([r5-accept](verdicts/04a-steps-and-skipping.md#r5-accept-no-evaluation-at-an-accepted-step-taken)).
 3. Use **TR-BDF2** where a step costs more than its solves, today only for digital circuits ([r2-B5](verdicts/04a-steps-and-skipping.md#r2-b5-step-machine-tr-bdf2-chosen-by-cost-taken)). Locate events on the dense output; **never solve jointly for state and crossing time** (O-TI).
-4. **Nothing taken makes steps independent.** One idea says it can be done exactly: Newton over a window of steps ([r5w-W](verdicts/04b-parallel-in-time.md#r5w-w-newton-over-a-window-of-time-steps-open)), on toys 4 to 14 times fewer dependent rounds. *Never tested on real circuits, study running.*
+4. **To make a run of steps faster, iterate a window of them together** ([r5w-W](verdicts/04b-parallel-in-time.md#r5w-w-newton-over-a-window-of-time-steps-open)). At W = 8 on real BSIM4: 5.2 to 6.9 times fewer sequential rounds. On 16 real threads, W = 16, stand-in arithmetic: 1.45 to 3.75 times the loop of plan items 1A to 1C. *Passed its kill line; not in a plan or in the core; the owner must first read US 10,282,498.*
 5. Several parallel-in-time discards were priced on a laptop GPU or on quiet circuits. Re-judged, four should be reopened: [cA11-WR](verdicts/04b-parallel-in-time.md#ca11-wr-waveform-relaxation-open-re-judge), [r1-A14](verdicts/04a-steps-and-skipping.md#r1-a14-one-solve-a-step-linearly-implicit-methods-open-re-judge), [cA08-ms](verdicts/04b-parallel-in-time.md#ca08-ms-multiple-shooting-open) (never tried), [r5t-C3](verdicts/04b-parallel-in-time.md#r5t-c3-parareal-open-re-judge) with a cheap coarse solver.
 
 ## What to do
@@ -38,7 +38,7 @@ One Newton step of W time steps together is a block-bidiagonal system: W evaluat
 
 | Method | What is independent | What stays sequential | What stops it | Status |
 |---|---|---|---|---|
-| Window of Newton, exact sweep [r5w-W](verdicts/04b-parallel-in-time.md#r5w-w-newton-over-a-window-of-time-steps-open) | evaluation and factor of W steps | one solve a step | guessing far steps and the grid; limiting; commits | study running |
+| Window of Newton, exact sweep [r5w-W](verdicts/04b-parallel-in-time.md#r5w-w-newton-over-a-window-of-time-steps-open) | evaluation and factor of W steps | one solve a step | the sweep is a floor that cannot be cut; needs hand-off from core to core; a patent to read | passed, undecided |
 | Pipelining, two steps [r5t-R4](verdicts/04b-parallel-in-time.md#r5t-r4-forward-pipelining-bitwise-or-discard-discarded) | the next step's first iterate | the rest | hand-off across caches, 0.67x | discarded |
 | ParaDiag [r1-A8](verdicts/04b-parallel-in-time.md#r1-a8-paradiag-a-window-as-shifted-complex-solves-open-re-judge) | all steps of a window | passes | averaged Jacobian: 319+ passes when a device switches | re-judge for near-linear blocks |
 | Parareal [r5t-C3](verdicts/04b-parallel-in-time.md#r5t-c3-parareal-open-re-judge) | fine windows | a coarse run | coarse run costs 1/3 to 1/2 of the fine one | re-judge with a cheap coarse model |
@@ -48,7 +48,18 @@ One Newton step of W time steps together is a block-bidiagonal system: W evaluat
 | One solve a step [r1-A14](verdicts/04a-steps-and-skipping.md#r1-a14-one-solve-a-step-linearly-implicit-methods-open-re-judge) | nothing, but the chain halves | one or two solves a step | error 2.2x on logic, never at matched accuracy | re-judge |
 | Multirate [r3-S1](verdicts/04b-parallel-in-time.md#r3-s1-multirate-with-a-charge-ledger-open) | slow blocks walk their own steps | the fast block | a shared resistive rail; sampling | hook |
 
-**The window's toy numbers** (smooth model, fixed steps, no limiting; `/home/claude/work/r5/window/window.log`, `stress.log`):
+**The window on real circuits** ([window 2](sources/r5/window/REPORT.md#2-counts-on-real-circuits-question-1), counted; [real cores](../../research/window/logs/real-cores-2026-12-22.md), 16 threads, best W, stand-in arithmetic, against plan items 1A to 1C):
+
+| Case | W = 8: fewer rounds; evaluations | Intel; EPYC, sweep walking | EPYC, with barriers |
+|---|---|---|---|
+| `ring_100` | 6.9x; 1.28 | 3.72; 3.75x | 2.03x |
+| `logic_100` | 6.0x; 1.33 | 2.59; 2.70x | 1.49x |
+| `sram_100` | 5.4x; 1.58 | 2.25; 2.28x | 1.20x |
+| `logic_1k` | 5.2x; 1.61 | 2.14; 2.16x | 1.07x |
+| `sram_1k` | 5.7x; 1.48 | cut off by the time limit; 1.45x | 0.84x |
+| `logic_1k`, steps set by truncation | 4.0x; 2.18 | not run | |
+
+**The window's toy numbers**, kept for what they hid (smooth model, fixed steps, no limiting; `/home/claude/work/r5/window/window.log`, `stress.log`):
 
 | Toy | W = 4 | 8 | 16 | 32 |
 |---|---|---|---|---|
@@ -58,7 +69,7 @@ One Newton step of W time steps together is a block-bidiagonal system: W evaluat
 | 8 latches, 0.5 ps | 4.0x; 1.00 | 7.5x; 1.06 | 13.4x; 1.17 | 22.2x; 1.38 |
 | Chain, 8 ps | 3.4x; 1.17 | 3.9x; 1.91 | 3.9x; 3.50 | 3.7x; 5.83 |
 
-The last row is the warning: real grids take the largest step that accuracy allows. Kill line: at least 1.5x over plan items 1A to 1C at 16 cores on two busy cases. An estimate of where it pays is in [01](01-cost-model.md#the-sequential-floor).
+The last row is the warning: real grids take the largest step that accuracy allows. Kill line: at least 1.5x over plan items 1A to 1C at 16 cores on two busy cases. The study above answered it.
 
 ## What we measured
 
@@ -111,7 +122,7 @@ The last row is the warning: real grids take the largest step that accuracy allo
 | Events, state | `src/events/` | built |
 | Replay | `src/solver/nonlinear/bypass.zig` holds the bit-equal form | PLAN 1C |
 | No evaluation at acceptance, rotated planes | `assembly.acceptStep`, `past.zig` | PLAN step 2, planes landed |
-| Windows, relaxation, multirate | none (`events/scope.zig` is a hook) | study, hooks |
+| Windows, relaxation, multirate | none (`events/scope.zig` is a hook) | window: `research/window/`, undecided; others hooks |
 
 ## References
 
@@ -119,4 +130,4 @@ The last row is the warning: real grids take the largest step that accuracy allo
 - Gander et al., ParaDiag, [arXiv 2005.09158](https://arxiv.org/abs/2005.09158) (abstract). Sarpe et al., [arXiv 2307.00802](https://arxiv.org/abs/2307.00802): parareal on a linear adjoint (read).
 - Bank et al., IEEE TCAD 4(4), 1985: TR-BDF2. Lelarasmee et al. 1982: waveform relaxation (collection, not read).
 - Verhoeven et al., compound-fast multirate (abstract). US 8,437,988 (active; never implement), US 10,002,217 (active; no summed matrix), US 9,002,692, US 10,380,290: [r5 timeloop 2.3 R4](sources/r5/timeloop/REPORT.md#23-r4-forward-pipelining-bitwise-or-discard), [DECISIONS O-TI](../DECISIONS.md#the-registered-items-and-the-time-loop).
-- To read for windows, named by the study and opened by no round: DEER, arXiv 2309.12252; arXiv 2407.19115, 2509.21716, 2603.16850.
+- Windows, opened by the study ([window 7](sources/r5/window/REPORT.md#7-prior-art-and-patents-question-6)): Saleh et al. 1988 (MIT memo 88-481), DEER arXiv 2309.12252, arXiv 2407.19115, 2508.16817, 2603.16850. Not opened: 2509.21716.
