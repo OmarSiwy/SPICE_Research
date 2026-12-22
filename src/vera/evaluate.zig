@@ -181,10 +181,31 @@ pub fn Evaluation(comptime V: type) type {
                             .c => if (comptime deriv_reads & (@as(u64, 1) << output.column) != 0) both.q[output.row].ddxAt(output.column) else 0,
                         };
                     }
+                    if (full) if (chunk.iterate) |iterate| carry(row, &x, iterate, element);
                 }
-                for (chunk.outputs[0..outputs.len], 0..) |column, index| {
-                    for (column[first..][0..count], rows[0..count]) |*value, *row| value.* = row[index];
+                var stored: usize = 0;
+                for (0..outputs.len) |index| {
+                    const at = if (chunk.places) |places| places[index] else index;
+                    const values = chunk.outputs[at][first..][0..count];
+                    assert(at <= stored);
+                    if (at == stored) {
+                        for (values, rows[0..count]) |*value, *row| value.* = row[index];
+                        stored += 1;
+                    } else for (values, rows[0..count]) |*value, *row| value.* += row[index];
                 }
+            }
+        }
+
+        /// The currents of `row` carried from the point `x` to `iterate`
+        /// along its conductances, each row's terms in ascending column
+        /// order after its own current (`kernel.limit.Shift`'s arithmetic).
+        fn carry(row: *[T.outputs.len]f64, x: *const [n]f64, iterate: [*]const [*]const f64, element: usize) void {
+            inline for (T.outputs, 0..) |output, index| {
+                if (comptime output.plane != .g) continue;
+                const at = comptime for (T.outputs[0..T.row_count], 0..) |current, position| {
+                    if (current.row == output.row) break position;
+                } else unreachable;
+                row[at] += row[index] * (iterate[output.column][element] - x[output.column]);
             }
         }
 

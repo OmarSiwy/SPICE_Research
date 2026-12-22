@@ -12,7 +12,7 @@
 //! - `pub fn Tables(comptime V: type) type`: the translated tables of device `V`.
 //!     - `pub const unknown_count`, `terminal_count`, `all`, `rows`, `pattern`, `site_pattern`
 //!     - `pub const site_count`, `row_count`, `instance_fields`, `state_fields`, `value_count`
-//!     - `pub const word_count`, `generator_list`, `outputs`, `residual_count`
+//!     - `pub const word_count`, `generator_list`, `seed_writes`, `outputs`, `residual_count`
 //! - `pub fn layout(comptime V: type, comptime name: [:0]const u8) abi.Layout`: its layout record.
 //! - `pub fn constants(comptime V: type) []const ...`: VerA's `jac_const`, or none.
 //! - `pub fn toWord(value: anytype) f64`, `pub fn fromWord(comptime Field: type, word: f64) Field`

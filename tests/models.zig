@@ -672,4 +672,3 @@ test "a BSIM4 common-source amplifier's AC response is ngspice's own BSIM4's wit
     const point = try circuits.operatingPoint(gpa, arena.allocator(), &circuit, circuits.tight, &pool);
     try testing.expectApproxEqAbs(ac_fixture.operating_volts, circuits.voltageOf(point, "out"), 1e-10);
 }
-

@@ -4,6 +4,9 @@
 //! shape file `vera --kernel` reads, taken from the device's own set-up
 //! code (`contract.writeShape`). Runs on the build host once per shape.
 //! Cites: VerA `docs/host/kernels.md`; docs/DECISIONS.md K1.
+//!
+//! Contents:
+//! - `pub fn main(init: std.process.Init) !void`
 
 const std = @import("std");
 const vera = @import("contract");

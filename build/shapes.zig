@@ -17,10 +17,6 @@
 const std = @import("std");
 const Build = std.Build;
 
-/// A card of a shape: its ZON file (`bench/cards`, `models/cards`; none for
-/// the model's defaults) and what it adds, as `.{ .name, .value }` text.
-const Card = struct { path: ?[]const u8 = null, parameters: []const u8 };
-
 /// One shape: the kernel's name (a Zig identifier), what it is made of, and its tier.
 pub const Shape = struct {
     name: []const u8,
@@ -29,21 +25,10 @@ pub const Shape = struct {
     /// Whether card values that are 0, 1 or -1 on every card are folded.
     units: bool,
     cards: []const Card,
-};
 
-/// The round-4 bench cards: no gate leakage, no parasitic resistance.
-const bench = [_]Card{
-    .{ .path = "bench/cards/bsim4_nch.zon", .parameters = mos("0.4e-6", "0.1e-6", "") },
-    .{ .path = "bench/cards/bsim4_pch.zon", .parameters = mos("0.8e-6", "0.1e-6", "") },
-};
-/// PTM 45 nm HP: gate leakage, gate and body resistance.
-const ptm45 = [_]Card{
-    .{ .path = "models/cards/ptm45hp_nmos.zon", .parameters = mos("0.1e-6", "45e-9", "") },
-    .{ .path = "models/cards/ptm45hp_pmos.zon", .parameters = mos("0.2e-6", "45e-9", "") },
-};
-const psp = [_]Card{
-    .{ .parameters = mos("1e-6", "0.1e-6", ".{ .name = \"type\", .value = 1.0 },") },
-    .{ .parameters = mos("1e-6", "0.1e-6", ".{ .name = \"type\", .value = -1.0 },") },
+    /// A card: its ZON file (`bench/cards`, `models/cards`; none for the
+    /// model's defaults) and what the shape adds, as `.{ .name, .value }` text.
+    const Card = struct { path: ?[]const u8 = null, parameters: []const u8 };
 };
 
 /// Every shape, in the order a card is offered to them.
@@ -54,6 +39,21 @@ pub const all = [_]Shape{
     .{ .name = "bsim4va_ptm45_flags", .model = "bsim4va", .reference = "s", .units = false, .cards = &ptm45 },
     .{ .name = "psp103_default", .model = "psp103", .reference = "S", .units = true, .cards = &psp },
     .{ .name = "psp103_default_flags", .model = "psp103", .reference = "S", .units = false, .cards = &psp },
+};
+
+/// The round-4 bench cards: no gate leakage, no parasitic resistance.
+const bench = [_]Shape.Card{
+    .{ .path = "bench/cards/bsim4_nch.zon", .parameters = mos("0.4e-6", "0.1e-6", "") },
+    .{ .path = "bench/cards/bsim4_pch.zon", .parameters = mos("0.8e-6", "0.1e-6", "") },
+};
+/// PTM 45 nm HP: gate leakage, gate and body resistance.
+const ptm45 = [_]Shape.Card{
+    .{ .path = "models/cards/ptm45hp_nmos.zon", .parameters = mos("0.1e-6", "45e-9", "") },
+    .{ .path = "models/cards/ptm45hp_pmos.zon", .parameters = mos("0.2e-6", "45e-9", "") },
+};
+const psp = [_]Shape.Card{
+    .{ .parameters = mos("1e-6", "0.1e-6", ".{ .name = \"type\", .value = 1.0 },") },
+    .{ .parameters = mos("1e-6", "0.1e-6", ".{ .name = \"type\", .value = -1.0 },") },
 };
 
 /// The shape as Zig: `units`, `reference` and `cards`, each card its

@@ -41,21 +41,8 @@ pub fn exportModel(comptime V: type, comptime name: [:0]const u8, comptime prefi
 /// kernel, from a `comptime` block of the kernel's own root file.
 pub fn exportKernel(comptime V: type, comptime K: type, comptime shape: type, comptime name: [:0]const u8, comptime prefix: []const u8) void {
     const E = kernel.Kernel(V, K, shape, name);
-    const Named = struct {
-        pub const example = E.example;
-        pub const admit = E.admit;
-        pub const layout = E.layout;
-        pub const dc_pattern = E.dcPattern;
-        pub const linearize = E.linearize;
-        pub const linearize_static = E.linearizeStatic;
-        pub const residual = E.residual;
-        pub const seed = E.seed;
-        pub const limit = E.limit;
-        pub const accept = E.accept;
-        pub const noise = E.noise;
-    };
-    exportEntries(abi.Admission, Named, name, prefix);
-    exportEntries(abi.Evaluations, Named, name, prefix);
+    exportEntries(abi.Admission, E, name, prefix);
+    exportEntries(abi.Evaluations, E, name, prefix);
 }
 
 /// The entries of device `V` as model `name`: the layout record and the

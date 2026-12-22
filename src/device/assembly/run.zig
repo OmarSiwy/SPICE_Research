@@ -311,9 +311,12 @@ fn runEvaluation(
 fn evaluateLibrary(kind: device.Kind, mode: Mode, batch: Batch, offsets: Offsets, stage: *Stage, range: Range, pool: *exec.Pool, width: exec.Width) void {
     const record = device.layoutOf(kind);
     const entries = device.entriesOf(kind);
-    const columns: Pointers = .fill(record, stage.*, offsets, range.first, stage.unknowns, stage.state.committed, if (mode == .linearize) record.linearize_count else record.residual_count);
+    const staged = stage.staged[offsets.batch];
+    const columns: Pointers = .fill(record, stage.*, offsets, range.first, stage.unknowns, stage.state.committed, if (mode == .linearize) @intCast(staged.outputs.len) else record.residual_count);
+    const places = if (mode == .linearize) staged.places else staged.residual_places;
     kernel.library.run(pool, .{
         .evaluate = .{ .call = if (mode == .linearize) linearization(entries, stage.*) else entries.residual, .inputs = columns.evaluation(), .outputs = columns.outputs() },
+        .places = if (places.len == 0) null else places.ptr,
         .card = batch.card.ptr,
         .count = range.end - range.first,
         .width = width,
@@ -323,19 +326,21 @@ fn evaluateLibrary(kind: device.Kind, mode: Mode, batch: Batch, offsets: Offsets
 /// `evaluateLibrary` in `linearize` for a Newton iteration of a model that
 /// limits: per chunk, its library's `limit` from the iterate and the
 /// previous point in `stage.limited` (which then holds the new point; at a
-/// junction start `stage.limited` is the point already), its
-/// `linearize` there, and its staged `f` carried back to the iterate
-/// along its staged `g` (`shift`), as `kernel.limit.Shift` does for a
+/// junction start `stage.limited` is the point already), and its
+/// `linearize` there, which carries its `f` back to the iterate along its
+/// `g` (`abi.Chunk.iterate`), as `kernel.limit.Shift` does for a
 /// hand-written model.
 fn linearizeLibrary(kind: device.Kind, batch: Batch, offsets: Offsets, stage: *Stage, range: Range, pool: *exec.Pool, width: exec.Width) void {
     const record = device.layoutOf(kind);
     const entries = device.entriesOf(kind);
+    const staged = stage.staged[offsets.batch];
     assert(record.limits);
-    const columns: Pointers = .fill(record, stage.*, offsets, range.first, stage.limited, stage.state.committed, record.linearize_count);
+    const columns: Pointers = .fill(record, stage.*, offsets, range.first, stage.limited, stage.state.committed, @intCast(staged.outputs.len));
     kernel.library.run(pool, .{
         .limit = if (stage.junction_start) null else .{ .call = entries.limit, .inputs = columns.limitInputs(), .outputs = columns.point() },
         .evaluate = .{ .call = linearization(entries, stage.*), .inputs = columns.evaluation(), .outputs = columns.outputs() },
-        .shift = .{ .record = record, .iterate = columns.iterate(), .point = columns.evaluation(), .cells = columns.outputs() },
+        .iterate = columns.iterate(),
+        .places = if (staged.places.len == 0) null else staged.places.ptr,
         .card = batch.card.ptr,
         .count = range.end - range.first,
         .width = width,

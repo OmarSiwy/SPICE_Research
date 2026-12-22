@@ -30,7 +30,7 @@
 //! Contents:
 //! - `pub const Mode`: `linearize` or `residual`, from the contract.
 //! - `pub const Site = struct`: where a region is recorded.
-//! - `pub const Offsets`, `pub const Layout`, `pub const Stage`, `pub const Bypass`, `pub const Remembered`, `pub const stateCount`: the layout and the planes (`stage.zig`).
+//! - `pub const Offsets`, `pub const Layout`, `pub const Staged`, `pub const Stage`, `pub const Bypass`, `pub const Remembered`, `pub const stateCount`: the layout and the planes (`stage.zig`).
 //! - `pub fn evaluate(mode: Mode, circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, pool: *exec.Pool, width: exec.Width, site: Site) void`
 //! - `pub fn seedLimits(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, pool: *exec.Pool) void`
 //! - `pub fn seedJunctions(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, pool: *exec.Pool) void`
@@ -69,6 +69,8 @@ pub const Site = struct { io: std.Io, ledger: *probe.Ledger, worker: u32, query:
 pub const Offsets = planes.Offsets;
 /// The offsets of every batch and the gather tape, built once per topology.
 pub const Layout = planes.Layout;
+/// What one batch stages per instance.
+pub const Staged = @import("staged.zig").Staged;
 /// The planes of one lane batch.
 pub const Stage = planes.Stage;
 /// Whether a lane batch's `linearize` evaluates every instance or runs bit-equal bypass.

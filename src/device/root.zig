@@ -17,10 +17,10 @@
 //! - namespaces: `contract` (the contract, `validate`, `Family`), `physics`,
 //!   `staging` (staging cells and the pull map), `abi` (the model library's ABI)
 //! - models (`models.zig`): `Kind`, `HandWritten`, `Device`, `handWrittenOf`,
-//!   `productionOf`, `inLanes`, `layoutOf`, `entriesOf`; from the VerA mapping
-//!   (`vera_map.zig`): `Parameter`, `CardError`, `checkLayout`, `withoutKernel`
-//! - batches (`batch.zig`): `Card`, `card`, `prepare`, `example`, `ProductionCard`,
-//!   `productionCard`, `kindOf`, `modelOf`, `plane`, `classFields`
+//!   `productionOf`, `inLanes`, `modelOfKernel`, `layoutOf`, `entriesOf`; from the VerA mapping
+//!   (`vera_map.zig`): `Parameter`, `CardError`, `checkLayout`
+//! - batches (`batch.zig`): `Card`, `card`, `prepare`, `example`, `withoutKernel`, `ProductionCard`,
+//!   `productionCard`, `kindOf`, `modelOf`, `mergesOf`, `dcPatternOf`, `plane`, `classFields`
 
 const models = @import("models.zig");
 const batch = @import("batch.zig");
@@ -71,9 +71,7 @@ pub const prepare = batch.prepare;
 /// A prepared card that a given production model or kernel evaluates.
 pub const example = batch.example;
 /// Hands a prepared card back to its model's own evaluation.
-pub fn withoutKernel(kind: Kind, card_words: []f64) void {
-    vera_map.withoutKernel(models.productionOf(kind).?, card_words);
-}
+pub const withoutKernel = batch.withoutKernel;
 /// A batch of a production model being filled.
 pub const ProductionCard = batch.ProductionCard;
 /// Opens a batch of a production model in a circuit builder.

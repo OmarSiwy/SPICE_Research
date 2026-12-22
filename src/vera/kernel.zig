@@ -16,6 +16,7 @@
 //!     - `pub fn example(card: [*]f64) callconv(.c) abi.Status`
 //!     - `pub fn admit(card: [*]const f64, table: [*]f64) callconv(.c) bool`
 //!     - `pub fn dcPattern(card: [*]const f64, rows: [*]u64) callconv(.c) void`
+//!     - `pub const dc_pattern`, `linearize_static`: the two entries under their names in `abi.Evaluations`.
 //!     - `pub fn linearize`, `linearizeStatic`, `residual`, `seed`, `limit`, `accept`, `noise`: the chunk entries.
 
 const std = @import("std");
@@ -72,6 +73,9 @@ pub fn Kernel(comptime V: type, comptime K: type, comptime shape: type, comptime
             break :record record;
         };
 
+        pub const dc_pattern = dcPattern;
+        pub const linearize_static = linearizeStatic;
+
         /// Writes the shape's first card, prepared.
         pub fn example(card: [*]f64) callconv(.c) abi.Status {
             return Card(V).fill(card, shape.cards[0]);
@@ -98,12 +102,14 @@ pub fn Kernel(comptime V: type, comptime K: type, comptime shape: type, comptime
         /// Inputs: unknowns, multiplier, latches. Outputs: the layout's.
         pub fn linearize(chunk: *const abi.Chunk) callconv(.c) void {
             run(.transient, evaluation_inputs, staged.len, chunk);
+            carry(chunk);
         }
 
         /// As `linearize`, the currents and conductances only; the other
         /// columns keep what they hold.
         pub fn linearizeStatic(chunk: *const abi.Chunk) callconv(.c) void {
             run(.static, evaluation_inputs, K.currents.len + K.conductances.len, chunk);
+            carry(chunk);
         }
 
         /// As `linearize`, the currents and charges only.
@@ -158,6 +164,7 @@ pub fn Kernel(comptime V: type, comptime K: type, comptime shape: type, comptime
         /// Runs `body` over the chunk, `chunk.width` elements at a time.
         fn run(comptime body: Body, comptime input_count: usize, comptime output_count: usize, chunk: *const abi.Chunk) void {
             assert(chunk.first <= chunk.end);
+            assert(chunk.places == null); // a kernel's unknowns are merged already
             const table: *const [K.constant_count]f64 = chunk.card[T.word_count + 1 ..][0..K.constant_count];
             switch (chunk.width) {
                 inline 1, 2, 4, 8 => |width| {
@@ -197,6 +204,32 @@ pub fn Kernel(comptime V: type, comptime K: type, comptime shape: type, comptime
         fn rest_or_line(comptime width: usize, comptime body: Body, comptime input_count: usize, comptime output_count: usize, table: *const [K.constant_count]f64, chunk: *const abi.Chunk, at: usize) void {
             if (chunk.end - at == width) return line(width, body, table, chunk.inputs, chunk.outputs, at);
             return rest(width, body, input_count, output_count, table, chunk, at);
+        }
+
+        /// The chunk's currents carried from the point evaluated at to
+        /// `chunk.iterate`, a floating column's step taken against the
+        /// reference's: `evaluate.zig`'s arithmetic, `chunk.width` at a time.
+        fn carry(chunk: *const abi.Chunk) void {
+            const iterate = chunk.iterate orelse return;
+            switch (chunk.width) {
+                inline 1, 2, 4, 8 => |width| {
+                    const vectors_end = chunk.first + (chunk.end - chunk.first) / width * width;
+                    inline for (K.conductances, K.currents.len..) |entry, index| {
+                        const row = comptime std.mem.findScalar(u8, &K.currents, entry[0]).?;
+                        var at = chunk.first;
+                        while (at < vectors_end) : (at += width) carried(width, entry[1], chunk, iterate, chunk.outputs[row], chunk.outputs[index], at);
+                        while (at < chunk.end) : (at += 1) carried(1, entry[1], chunk, iterate, chunk.outputs[row], chunk.outputs[index], at);
+                    }
+                },
+                else => unreachable, // else: `exec.Width` has these four
+            }
+        }
+
+        inline fn carried(comptime width: usize, comptime column: u8, chunk: *const abi.Chunk, iterate: [*]const [*]const f64, f: [*]f64, g: [*]const f64, at: usize) void {
+            const L = vera.Straight(width);
+            var step = L.load(iterate[column], at) - L.load(chunk.inputs[column], at);
+            if (comptime K.floating >> column & 1 != 0) step -= L.load(iterate[K.reference], at) - L.load(chunk.inputs[K.reference], at);
+            L.store(f, at, L.load(f, at) + L.load(g, at) * step);
         }
 
         fn modelOf(card: [*]const f64) *const V.Model {

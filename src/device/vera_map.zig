@@ -62,17 +62,18 @@ pub const CardError = error{
     LibraryMismatch,
 };
 
-/// How many production models the build has.
-const model_count = production.names.len;
 /// The production models of the build and, after them, their kernels.
-pub const count = model_count + production.kernels.len;
+pub const count = production.names.len + production.kernels.len;
 /// Their names, in `device.Kind` order.
 pub const names: [count][:0]const u8 = list: {
     var list: [count][:0]const u8 = undefined;
-    for (list[0..model_count], production.names) |*into, name| into.* = name;
-    for (list[model_count..], production.kernels) |*into, kernel| into.* = kernel.name;
+    for (list[0..production.names.len], production.names) |*into, name| into.* = name;
+    for (list[production.names.len..], production.kernels) |*into, kernel| into.* = kernel.name;
     break :list list;
 };
+
+/// How many production models the build has.
+const model_count: usize = production.names.len;
 
 /// Every model's and kernel's evaluation entries, as declared externals:
 /// resolved at link time against the model library, or in the same

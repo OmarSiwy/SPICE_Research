@@ -128,7 +128,9 @@ pub const Layout = extern struct {
 /// (limiting writes the previous point over itself): each element reads
 /// all its inputs before it writes. A kernel computes `width` elements at
 /// once (1, 2, 4 or 8), with the same bits for each at every width; a
-/// model's own entries compute one at a time.
+/// model's own entries compute one at a time. With `iterate`, one column
+/// per unknown, an evaluation at a limited point carries its currents
+/// back there along its conductances: `f + g (iterate - x)`.
 pub const Chunk = extern struct {
     inputs: [*]const [*]const f64,
     outputs: [*]const [*]f64,
@@ -136,6 +138,12 @@ pub const Chunk = extern struct {
     first: usize,
     end: usize,
     width: u32 = 1,
+    iterate: ?[*]const [*]const f64 = null,
+    /// Per output of the entry, the column of `outputs` it is added into,
+    /// which holds the outputs of unknowns the card merges in one; the
+    /// first output of a column stores it, so columns number their outputs'
+    /// first ones in order. Null when each output is a column of its own.
+    places: ?[*]const u16 = null,
 };
 
 /// The entries that make a model's cards and instances.

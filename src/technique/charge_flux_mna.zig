@@ -209,6 +209,14 @@ const none = std.math.maxInt(u32);
 /// Which value plane a contribution belongs to.
 const Kind = enum(u8) { step, iteration, linear };
 
+/// One place an output enters a plane: a row, a column for a partial, and
+/// whether negated.
+const Place = struct { row: u8, column: ?u8, minus: bool };
+
+/// The most places one output has: two rows for each of 64 unknowns it may
+/// stamp, each with its column and the reference's.
+const places_max = 4 * contract.unknowns_max;
+
 /// The contributions of one plane, one array per field. Device
 /// contributions name a staging cell; linear ones carry their value.
 const Contributions = struct {
@@ -434,7 +442,6 @@ comptime {
 
 // ---- private ----
 
-
 /// The pattern of the contributions of `first` and `second` together, and
 /// the slot of each (`first`'s, then `second`'s), `none` for ground, the
 /// slots from `gpa`.
@@ -618,7 +625,7 @@ fn devices(circuit: *const Circuit, layout: assembly.Layout, comptime plane: con
     for (circuit.batches, 0..) |batch, batch_index| {
         const record = device.layoutOf(device.kindOf(batch));
         const kind_of: Kind = if (batch.plane == .step_size) .step else .iteration;
-        for (record.outputs[0..record.linearize_count], 0..) |output, index| {
+        for (layout.staged[batch_index].outputs, 0..) |output, index| {
             if (output.plane != wanted) continue;
             var buffer: [places_max]Place = undefined;
             const places = placesOf(record, output, &buffer);
@@ -642,14 +649,6 @@ fn devices(circuit: *const Circuit, layout: assembly.Layout, comptime plane: con
     }
     return next;
 }
-
-/// One place an output enters a plane: a row, a column for a partial, and
-/// whether negated.
-const Place = struct { row: u8, column: ?u8, minus: bool };
-
-/// The most places one output has: two rows for each of 64 unknowns it may
-/// stamp, each with its column and the reference's.
-const places_max = 4 * contract.unknowns_max;
 
 /// Every place `output` of `record` enters: a current its own row, a charge
 /// each row its site is stamped in, a partial its column in those rows. An

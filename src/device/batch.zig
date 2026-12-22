@@ -15,6 +15,7 @@
 //! - `pub fn card(builder: *Builder, comptime kind: HandWritten, model: Device(kind).Model, instance_capacity: u32) Allocator.Error!Card(kind)`
 //! - `pub fn prepare(gpa: Allocator, kind: Kind, parameters: []const Parameter, geometry: []const Parameter) (CardError || Allocator.Error)![]f64`
 //! - `pub fn example(gpa: Allocator, kind: Kind) (CardError || Allocator.Error)![]f64`: a card `kind` evaluates.
+//! - `pub fn withoutKernel(kind: Kind, words: []f64) void`: a card back to its model's evaluation.
 //! - `pub const ProductionCard = struct`: a batch of a production model being filled.
 //!     - `pub fn instance(card: ProductionCard, builder: *Builder, terminals: []const NodeId, values: []const Parameter) CardError!void`
 //! - `pub fn productionCard(builder: *Builder, kind: Kind, model_card: []const f64, instance_capacity: u32) Allocator.Error!ProductionCard`
@@ -132,6 +133,14 @@ pub fn example(gpa: Allocator, kind: Kind) (CardError || Allocator.Error)![]f64 
     return words;
 }
 
+/// Hands the prepared `words` of production model `kind` back to the
+/// model's own evaluation, whatever kernel admitted them: the path every
+/// kernel is held against.
+/// Asserts that `kind` is a model and `words` one of its cards.
+pub fn withoutKernel(kind: Kind, words: []f64) void {
+    vera_map.withoutKernel(models.productionOf(kind).?, words);
+}
+
 /// Opens a batch of production model `kind` with the prepared `model_card` (from
 /// `prepare`) for at most `instance_capacity` instances. The batch stamps
 /// the iteration plane and merges the unknowns the card collapses
@@ -186,8 +195,10 @@ pub fn mergesOf(kind: Kind, model_card: []const f64, buffer: []u8) []const u8 {
 /// Writes into `rows`, one mask per unknown of the batch's model, the
 /// unknowns each row's current depends on at DC under the batch's card:
 /// the model's `dcPattern` (`contract.dcPattern`), from its library for a
-/// production model. Cost: a production model's library evaluates its
-/// device three times; a hand-written one reads a table.
+/// production model, every member of a set of merged unknowns with the
+/// row of the whole set, which is what the circuit gives them. Cost: a
+/// production model's library evaluates its device three times; a
+/// hand-written one reads a table.
 /// Asserts that `rows` holds one mask per unknown of the model.
 pub fn dcPatternOf(batch: Batch, rows: []u64) void {
     const kind = kindOf(batch);
@@ -198,6 +209,10 @@ pub fn dcPatternOf(batch: Batch, rows: []u64) void {
             for (rows, contract.dcPattern(D, modelOf(model, batch))) |*row, mask| row.* = mask;
         },
     } else models.entriesOf(kind).dc_pattern(batch.card.ptr, rows.ptr);
+    if (batch.merges.len != 0) {
+        for (batch.merges, rows) |root, row| rows[root] |= row;
+        for (batch.merges, rows) |root, *row| row.* = rows[root];
+    }
     if (rows.len < 64) for (rows) |row| assert(row >> @intCast(rows.len) == 0);
 }
 

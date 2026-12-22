@@ -42,6 +42,8 @@ const Columns = struct {
     }
 };
 
+// ---- private ----
+
 /// Every kernel of the build.
 fn kernels(buffer: []device.Kind) []device.Kind {
     var found: usize = 0;
@@ -66,6 +68,45 @@ fn points(record: *const abi.Layout, columns: *Columns, random: std.Random, span
             };
         } else value.* = if (index == n) 2 else 1e-15 * random.float(f64);
     };
+}
+
+/// The outputs of `linearize_static` a caller may read: the `f` and `g` ones.
+fn staticCount(record: *const abi.Layout) usize {
+    for (record.outputs[0..record.linearize_count], 0..) |output, index| {
+        if (output.plane != .f and output.plane != .g) return index;
+    }
+    return record.linearize_count;
+}
+
+/// The staged outputs of one element as `f`, `g`, `q` and `c` by row and
+/// column: charges at the rows their sites stamp, the reference's row and
+/// column restored, and every unknown at `place` when it is given.
+fn gathered(record: *const abi.Layout, out: *const Columns, element: usize, place: ?*const [64]u8) [4][64][64]f64 {
+    var planes: [4][64][64]f64 = @splat(@splat(@splat(0)));
+    const floats = struct {
+        fn of(layout: *const abi.Layout, unknown: u8) bool {
+            return layout.floating >> @intCast(unknown) & 1 != 0;
+        }
+    }.of;
+    for (record.outputs[0..record.linearize_count], 0..) |output, index| {
+        const value = out.values[index][element];
+        const plane = &planes[@backingInt(output.plane)];
+        const partial = output.plane == .g or output.plane == .c;
+        for (0..record.unknown_count) |row| {
+            var sign: f64 = 0;
+            if (output.plane == .f or output.plane == .g) {
+                if (row == output.row) sign = 1 else if (row == record.reference and floats(record, output.row)) sign = -1;
+            } else for (record.q_stamps[0..record.q_stamp_count]) |stamp| {
+                if (stamp.site == output.row and stamp.row == row) sign += if (stamp.minus) -1 else 1;
+            }
+            if (sign == 0) continue;
+            const at = if (place) |merged| merged[row] else row;
+            const column = if (!partial) 0 else if (place) |merged| merged[output.column] else output.column;
+            plane[at][column] += sign * value;
+            if (partial and floats(record, output.column)) plane[at][record.reference] -= sign * value;
+        }
+    }
+    return planes;
 }
 
 test "every kernel gives an element the width-1 bits at every width and wherever its chunk ends" {
@@ -233,43 +274,4 @@ test "a kernel at a voltage that is no number gives currents that are none, and 
             if (element % 8 == 3 and element / 8 < bad.len) try testing.expect(std.math.isNan(value)) else try testing.expectEqual(known, value);
         };
     }
-}
-
-/// The outputs of `linearize_static` a caller may read: the `f` and `g` ones.
-fn staticCount(record: *const abi.Layout) usize {
-    for (record.outputs[0..record.linearize_count], 0..) |output, index| {
-        if (output.plane != .f and output.plane != .g) return index;
-    }
-    return record.linearize_count;
-}
-
-/// The staged outputs of one element as `f`, `g`, `q` and `c` by row and
-/// column: charges at the rows their sites stamp, the reference's row and
-/// column restored, and every unknown at `place` when it is given.
-fn gathered(record: *const abi.Layout, out: *const Columns, element: usize, place: ?*const [64]u8) [4][64][64]f64 {
-    var planes: [4][64][64]f64 = @splat(@splat(@splat(0)));
-    const floats = struct {
-        fn of(layout: *const abi.Layout, unknown: u8) bool {
-            return layout.floating >> @intCast(unknown) & 1 != 0;
-        }
-    }.of;
-    for (record.outputs[0..record.linearize_count], 0..) |output, index| {
-        const value = out.values[index][element];
-        const plane = &planes[@backingInt(output.plane)];
-        const partial = output.plane == .g or output.plane == .c;
-        for (0..record.unknown_count) |row| {
-            var sign: f64 = 0;
-            if (output.plane == .f or output.plane == .g) {
-                if (row == output.row) sign = 1 else if (row == record.reference and floats(record, output.row)) sign = -1;
-            } else for (record.q_stamps[0..record.q_stamp_count]) |stamp| {
-                if (stamp.site == output.row and stamp.row == row) sign += if (stamp.minus) -1 else 1;
-            }
-            if (sign == 0) continue;
-            const at = if (place) |merged| merged[row] else row;
-            const column = if (!partial) 0 else if (place) |merged| merged[output.column] else output.column;
-            plane[at][column] += sign * value;
-            if (partial and floats(record, output.column)) plane[at][record.reference] -= sign * value;
-        }
-    }
-    return planes;
 }

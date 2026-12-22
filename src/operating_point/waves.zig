@@ -324,28 +324,25 @@ fn dcGraph(comptime T: type, gpa: Allocator, pass: Pass(T), dc: []bool, live: []
     for (batches, 0..) |batch, index| device.dcPatternOf(batch, rows[first[index]..first[index + 1]]);
     for (jacobian.slots, 0..) |slot, segment| {
         for (jacobian.conductance.terms[jacobian.conductance.segment_starts[segment]..jacobian.conductance.segment_starts[segment + 1]]) |term| {
-            const output = outputOf(pass.circuit, pass.layout, term.cell);
+            const output = outputOf(pass.layout, term.cell);
             assert(output.output.plane == .g);
             const pattern = rows[first[output.batch] + output.output.row];
             dc[slot] = dc[slot] or pattern >> @intCast(output.output.column) & 1 != 0;
         }
     }
     for (currents.terms, live) |term, *flag| {
-        const output = outputOf(pass.circuit, pass.layout, term.cell);
+        const output = outputOf(pass.layout, term.cell);
         assert(output.output.plane == .f);
         flag.* = rows[first[output.batch] + output.output.row] != 0;
     }
 }
 
-/// The batch and the staged output a staging cell holds, as `layoutOf`'s
-/// record lists it.
-fn outputOf(circuit: *const Circuit, layout: assembly.Layout, cell: u32) struct { batch: u32, output: device.abi.Output } {
+/// The batch and the staged output a staging cell holds, as the layout lists it.
+fn outputOf(layout: assembly.Layout, cell: u32) struct { batch: u32, output: device.abi.Output } {
     const batch: u32 = @intCast(instanceOf(layout, cell) >> 32);
     const offsets = layout.offsets[batch];
-    const record = device.layoutOf(device.kindOf(circuit.batches[batch]));
     const position = (cell - offsets.first_cell) / offsets.instance_count;
-    assert(position < record.linearize_count);
-    return .{ .batch = batch, .output = record.outputs[position] };
+    return .{ .batch = batch, .output = layout.staged[batch].outputs[position] };
 }
 
 /// One Newton step of one component in every lane, from the staged cells
