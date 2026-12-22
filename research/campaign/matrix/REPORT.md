@@ -114,3 +114,19 @@ No form of the first line stands: each has solves over 40 directions, and exact 
 New, `renew=25`: a solve that has spent the price of a new thinned factor makes one, of its own matrix, and goes on from where it was. 25 is that price as counted before, not a fitted number, so such a solve costs at most twice what making the factor at once would have.
 
 Forms: mx-whole with `renew=25` and `whole` = 1, 1.5, and 1e9 (never chosen ahead: is choosing ahead worth its rule?). Decks, criteria (1) to (4) and the choice are those of the first line, and so is the one run on the five unseen decks. Of (1), the count of directions of a solve includes those spent on the factor it gave up. On `digital_pll^100` and `caravel_clocking^100` and `@100` the reference still moved by 4%, 2% and 2% of ngspice's error at its last halving, against the 0.5% asked for: (3) is read there as the distance between two errors against one and the same reference, and said to be so.
+
+## Blocks in time on 16 cores (22 Dec, second sitting): FAILS its line, by a floor
+
+Line: the linear part of `digital_pll` under 40 ms on 16 cores. Counts are the `card` batch's (`layouts.txt`, `chain.txt`: ngspice's grid, stop 1e-3, ce-publish, added error under 1e-6 V); times are ours, one EPYC 9654 core and its 4-core split (`logs/real_1_split.jsonl`): product 16.4 us a step, orthogonalisation against six directions 8.4 us, sweep of the thinned L 32 us on one core and 18.4 us on four. Nothing coupled in time was timed here: this is a price, and its first column leaves out every barrier, the memory's limits and the preconditioner itself.
+
+`digital_pll`, 32 steps on 16 cores, two steps a core:
+
+| Preconditioner | Applications | Product and vectors alone | With its sweeps |
+|---|---|---|---|
+| blocks, each walked through time | 956 | 62 us each: **59 ms** | about 97 ms if the blocks balanced; the supply mesh is one block of 1,233 of the 4,091 unknowns and does not |
+| device-free matrix, time kept | 414 | 49 us each: 20 ms | 32 sweeps in a row, 18.4 us each: 264 ms |
+| device-free matrix, time left out | 1,417 | 92 us each: 130 ms | 221 ms |
+
+`caravel_clocking` (pieces scaled by unknowns): blocks 381 applications, 24 ms before and about 48 ms with the block sweeps, where eight steps at once with a held factor (mx-window) are priced at 28.
+
+Why a card gains and a processor does not: 32 steps at once cut the *waits* 7 times and raise the *work* 7 times (956 x 32 = 30,592 step-applications against 4,252 sweeps). A card pays for waits; 16 cores pay for a sixteenth of the work, and 30,592 / 16 = 1,912 is not enough under 4,252 to pay for the rest. It reopens on a processor when an application count under about 300 is found that needs no chain through time.
