@@ -1272,6 +1272,72 @@ test "a chain of gain-2 stages on a shared supply factors, and its solve has a s
     try testing.expect(measured.error_ratio <= 3 * size * std.math.floatEps(f64) * (1 + (size - 1) / 1e-3) * size * @max(numeric.growth[0], 1));
 }
 
+test "a chain whose stages read their supply's voltage factors with no growth" {
+    // Oracle: the matrix is block triangular with 1 by 1 blocks (the supply and the input
+    // fixed by their sources, then each stage by the one before), so elimination in that
+    // order pivots on the matrix's own entries and grows nothing; a growth near 1 and the
+    // backward-error bound of the first test say the factor is that one. The values are
+    // a BSIM4 inverter chain's at plain Newton's second iterate from zero (50 stages,
+    // gm / gds = 22.6): every stage's current reads the supply's voltage and the supply's
+    // row reads every stage. Left to minimum degree the supply's column comes last,
+    // gathers 22.6^k of growth, and the threshold rule leaves the source's unit pivot
+    // for it, so the last pivot cancels below pivtol (docs/DECISIONS.md PA3).
+    const gpa = testing.allocator;
+    const stages = 50;
+    const n = stages + 4;
+    var rows: std.ArrayList(UnknownId) = .empty;
+    defer rows.deinit(gpa);
+    var columns: std.ArrayList(UnknownId) = .empty;
+    defer columns.deinit(gpa);
+    const dense = try gpa.alloc(f64, n * n);
+    defer gpa.free(dense);
+    @memset(dense, 0);
+    const Stamp = struct {
+        fn add(list_rows: *std.ArrayList(UnknownId), list_columns: *std.ArrayList(UnknownId), matrix: []f64, allocator: Allocator, row: usize, column: usize, value: f64) !void {
+            if (matrix[row * n + column] == 0) {
+                try list_rows.append(allocator, .from(row));
+                try list_columns.append(allocator, .from(column));
+            }
+            matrix[row * n + column] += value;
+        }
+    };
+    // Unknowns: the supply 0, the input 1, stage k's output 1 + k, then the two branches.
+    try Stamp.add(&rows, &columns, dense, gpa, 0, 0, 6.8e-4);
+    for (1..stages + 1) |stage| {
+        const out = 1 + stage;
+        const gate = if (stage == 1) 1 else out - 1;
+        // The gate's row holds the output too, at zero: the gate-drain capacitance's slot.
+        for ([_][3]f64{ .{ @floatFromInt(out), @floatFromInt(out), 1.79e-6 }, .{ @floatFromInt(out), @floatFromInt(gate), 4.05e-5 }, .{ @floatFromInt(gate), @floatFromInt(out), 0 }, .{ @floatFromInt(out), 0, -1.02e-5 }, .{ 0, @floatFromInt(out), -1.02e-5 } }) |entry| {
+            try Stamp.add(&rows, &columns, dense, gpa, @intFromFloat(entry[0]), @intFromFloat(entry[1]), entry[2]);
+        }
+    }
+    for ([_][3]usize{ .{ 0, n - 2, 1 }, .{ n - 2, 0, 1 }, .{ 1, n - 1, 1 }, .{ n - 1, 1, 1 } }) |entry| try Stamp.add(&rows, &columns, dense, gpa, entry[0], entry[1], @floatFromInt(entry[2]));
+    var assembled = try core.pattern.build(gpa, n, rows.items, columns.items);
+    defer assembled.deinit(gpa);
+    const pattern = assembled.pattern;
+    const values = try gpa.alloc(f64, pattern.slotCount());
+    defer gpa.free(values);
+    for (0..n) |column| for (pattern.column_starts[column]..pattern.column_starts[column + 1]) |slot| {
+        values[slot] = dense[@as(usize, pattern.row_of[slot].index()) * n + column];
+    };
+    var ordered: Symbolic = try .init(gpa, pattern, .minimum_degree);
+    defer ordered.deinit(gpa);
+    var pool: exec.Pool = try .init(gpa, testing.io, 1);
+    defer pool.deinit(gpa);
+    var numeric: Numeric = try .init(gpa, 1);
+    defer numeric.deinit(gpa);
+    _ = try factor(&ordered, &numeric, values, .of(.{}), gpa, &pool, .w1);
+    try testing.expect(!numeric.singular[0]);
+    try testing.expect(numeric.growth[0] <= 2);
+    var b: [n]f64 = undefined;
+    for (&b, 0..) |*value, row| value.* = @as(f64, @floatFromInt(row % 7)) - 3;
+    var x = b;
+    solve(&numeric, &x, &pool, .w1);
+    const measured = backwardError(pattern, values, 0, 1, &x, &b);
+    const size: f64 = n;
+    try testing.expect(measured.error_ratio <= 3 * size * std.math.floatEps(f64) * (1 + (size - 1) / 1e-3) * size * @max(numeric.growth[0], 1));
+}
+
 /// The complex slot values of `lane_count` lanes on `system`'s pattern:
 /// each entry's real part the dense matrix scaled as `System.values` does,
 /// its imaginary part the entry times a draw in [-1, 1], as `jwC` adds a

@@ -99,7 +99,7 @@ pub const Item = enum(u8) {
             .multilevel_monte_carlo => features.samples > 1,
             .torn_krylov => iterativePays(features),
             .bit_equal_bypass => features.duplicate_state_fraction > 0,
-            .wave_order_start => features.family == .operating_point and dearEvaluation(features),
+            .wave_order_start => features.family == .operating_point and wavesPay(features),
             .warped_envelope => features.family == .transient and features.hints.oscillatory,
             .host_ceiling_gate => true,
         };
@@ -160,6 +160,19 @@ pub const Contract = struct {
 pub const wave_order_outputs_min = 64;
 
 // ---- private ----
+
+/// Whether P4's waves can replace Newton's passes and repay their own host
+/// work per unknown: the circuit's device instances stage, on average, at
+/// least `wave_order_outputs_min` outputs each (an evaluation dear enough),
+/// and no supply mesh ties every stage's current to every other's. On a
+/// mesh the DC graph is one strongly connected component through the
+/// rails, larger than the pass solves, so it leaves the circuit to Newton
+/// from a worse start: the bench's meshed operating point takes 50 Newton
+/// iterations after it against the ladder's 44, 1.5 times the wall
+/// (docs/DECISIONS.md PA4).
+fn wavesPay(features: *const Features) bool {
+    return features.mesh_share == 0 and dearEvaluation(features);
+}
 
 /// Whether the circuit's device instances stage, on average, at least
 /// `wave_order_outputs_min` outputs each: an evaluation dear enough that
@@ -243,6 +256,10 @@ test "Item.admits follows the features each item is registered for" {
     cheap.models = &.{ .{ .kernel = "bsim4va", .instances = 100, .outputs = 142 }, .{ .kernel = "sql", .instances = 300, .outputs = 8 } };
     var dear = cheap;
     dear.models = &.{ .{ .kernel = "bsim4va", .instances = 300, .outputs = 142 }, .{ .kernel = "sql", .instances = 300, .outputs = 8 } };
+    // The same dear devices on supply meshes (the bench's meshed operating point: 1,152 of
+    // its 3,940 unknowns on the two rails' meshes) are left to the ladder.
+    var meshed = dear;
+    meshed.mesh_share = 1152.0 / 3940.0;
 
     const cases = [_]struct { features: Features, item: Item, expected: bool }{
         .{ .features = base_features, .item = .nested_dissection, .expected = false },
@@ -261,6 +278,7 @@ test "Item.admits follows the features each item is registered for" {
         .{ .features = base_features, .item = .wave_order_start, .expected = false },
         .{ .features = cheap, .item = .wave_order_start, .expected = false },
         .{ .features = dear, .item = .wave_order_start, .expected = true },
+        .{ .features = meshed, .item = .wave_order_start, .expected = false },
         .{ .features = mixed, .item = .wave_order_start, .expected = false },
         .{ .features = mixed, .item = .host_ceiling_gate, .expected = true },
     };

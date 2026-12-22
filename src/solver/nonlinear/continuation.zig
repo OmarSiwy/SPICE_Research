@@ -12,6 +12,10 @@
 //! Gillespie's, every source at zero, under ten decades of gmin if that
 //! fails, then raised by an adaptive step; more than 1: the fixed spice3
 //! ladder), each solve at most `itl2`. A step count of 0 skips its rung.
+//! A lane that converged may climb again for a sweep's next point: warm,
+//! from where its iterate stands within `itl2` and, if that fails, from
+//! zero on the whole ladder (ngspice's `dctrcurv.c`, which then calls
+//! `CKTop`), or cold, from zero on the whole ladder.
 //! Every number is SPICE's own option or a constant of `cktop.c`. Each lane
 //! climbs on its own: a lane decides only from its own verdicts and moves
 //! only its own entries, and a lane that has finished never changes again,
@@ -36,6 +40,8 @@
 //!     - `pub fn deinit(ladder: *Ladder, gpa: Allocator) void`
 //!     - `pub fn hold(ladder: *Ladder, lane: usize) void`
 //!     - `pub fn settle(ladder: *Ladder, lane: usize, iterations: u32) void`
+//!     - `pub fn warmStart(ladder: *Ladder, lane: usize) u16`
+//!     - `pub fn coldStart(ladder: *Ladder, lane: usize) u16`
 //!     - `pub fn loading(ladder: Ladder) bool`
 //!     - `pub fn advance(ladder: *Ladder, state: *newton.State, x: []f64) bool`
 
@@ -237,6 +243,36 @@ pub const Ladder = struct {
         assert(ladder.records[lane].total() >= iterations);
     }
 
+    /// Starts `lane`, whose climb converged, on a sweep's next point from
+    /// where its iterate stands: plain Newton within `itl2`, then, if that
+    /// fails, the whole ladder from zero; its record cleared. Returns the
+    /// limit of the solve it starts, for `newton.State.restart`. The caller
+    /// sets the point, the iterate and the devices' previous point.
+    /// Asserts that the lane's climb converged.
+    pub fn warmStart(ladder: *Ladder, lane: usize) u16 {
+        assert(ladder.phases[lane] == .converged);
+        assert(!ladder.loads(lane));
+        ladder.phases[lane] = .warm;
+        ladder.records[lane] = .{};
+        return ladder.options.itl2;
+    }
+
+    /// Starts `lane`, whose climb has ended, on a new point from zero on the
+    /// whole ladder, as a lane that has not started; its record cleared.
+    /// Returns the limit of the solve it starts. The caller sets the point,
+    /// a zero iterate and a zero previous point for its devices.
+    /// Asserts that the lane's climb has ended.
+    pub fn coldStart(ladder: *Ladder, lane: usize) u16 {
+        assert(ladder.phases[lane] == .converged or ladder.phases[lane] == .failed);
+        assert(!ladder.loads(lane));
+        ladder.phases[lane] = .cold;
+        ladder.step[lane] = 0;
+        ladder.good[lane] = 0;
+        ladder.rungs[lane] = 0;
+        ladder.records[lane] = .{};
+        return ladder.options.itl1;
+    }
+
     pub fn loading(ladder: Ladder) bool {
         assert(ladder.loading_lanes <= ladder.lane_count);
         return ladder.loading_lanes > 0;
@@ -291,8 +327,8 @@ pub const Ladder = struct {
         const limit = switch (ladder.phases[lane]) {
             // Released nodesets: the hold's iterations came out of the same `itl1`.
             .plain => ladder.options.itl1 - state.iterations[lane],
-            .gmin_final => ladder.options.itl1,
-            .gmin_dynamic, .gmin_fixed, .source_zero, .source_zero_gmin, .source_dynamic, .source_fixed => ladder.options.itl2,
+            .gmin_final, .cold => ladder.options.itl1,
+            .warm, .gmin_dynamic, .gmin_fixed, .source_zero, .source_zero_gmin, .source_dynamic, .source_fixed => ladder.options.itl2,
             .held, .converged, .failed => unreachable,
         };
         assert(limit >= 1);
@@ -316,7 +352,12 @@ pub const Ladder = struct {
                 }
                 return ladder.startGmin(lane);
             },
-            .plain => return if (converged) ladder.finish(lane, .plain) else ladder.startGmin(lane),
+            .plain, .cold => return if (converged) ladder.finish(lane, .plain) else ladder.startGmin(lane),
+            .warm => {
+                if (converged) return ladder.finish(lane, .plain);
+                ladder.phases[lane] = .cold;
+                return .zero;
+            },
             .gmin_dynamic => return ladder.dynamicGmin(lane, converged, iterations, x),
             .gmin_fixed => {
                 ladder.rungs[lane] += 1;
@@ -416,7 +457,7 @@ pub const Ladder = struct {
     /// Gmin stepping as `gminsteps` chooses, or source stepping when it is 0.
     fn startGmin(ladder: *Ladder, lane: usize) Start {
         const options = ladder.options;
-        assert(ladder.phases[lane] == .plain or ladder.phases[lane] == .held);
+        assert(ladder.phases[lane] == .plain or ladder.phases[lane] == .held or ladder.phases[lane] == .cold);
         assert(ladder.diagonal[lane] == 0);
         switch (options.gminsteps) {
             0 => return ladder.startSource(lane),
@@ -526,6 +567,10 @@ const Phase = enum(u8) {
     /// Plain Newton with its nodesets held (ngspice's INITJCT and INITFIX).
     held,
     plain,
+    /// Plain Newton from a sweep's last point, within `itl2`.
+    warm,
+    /// Plain Newton from zero within `itl1` on a new point.
+    cold,
     /// A rung of ngspice's dynamic gmin stepping (`gminsteps` 1).
     gmin_dynamic,
     /// A rung of spice3 gmin stepping (`gminsteps` above 1).
@@ -589,7 +634,7 @@ comptime {
 /// The rung a phase's iterations count to.
 fn rungOf(phase: Phase) Rung {
     return switch (phase) {
-        .held, .plain => .plain,
+        .held, .plain, .warm, .cold => .plain,
         .gmin_dynamic, .gmin_fixed, .gmin_final => .gmin,
         .source_zero, .source_zero_gmin, .source_dynamic, .source_fixed => .source,
         .converged, .failed => unreachable,

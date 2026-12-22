@@ -308,12 +308,13 @@ test "a dense LU pin under AC is refused, not run without the complex factor" {
     try testing.expectEqual(run.Refusal{ .not_built = .linear }, report.refusals[1].?);
 }
 
-test "a DC sweep of the input gives the collection's sweep table, each point its operating point alone" {
+test "a cold DC sweep of the input gives the collection's sweep table, each point its operating point alone" {
     // Oracles. (1) `models.dcop` stepped outward from u = 1 as A02 section 1 walks it,
     // through the fixture: every point within ten times the acceptance test's bound
     // (reltol |x| + vntol, abstol on the coil's current). (2) Each point solved as an
     // operating point query of its own, one lane on one worker: the sweep's row of that
-    // point equals it bit for bit, whatever the sweep's other points.
+    // point equals it bit for bit, whatever the sweep's other points (the reference
+    // path, `sweep = cold`).
     const gpa = testing.allocator;
     var circuit = try shared_example.build(gpa, .reference);
     defer circuit.deinit();
@@ -324,8 +325,9 @@ test "a DC sweep of the input gives the collection's sweep table, each point its
     const arena = arena_state.allocator();
     const sweeps = [_]dc.Params{.{ .swept = .{ .source = gate_source }, .start = 0, .stop = 3, .step = 0.25 }};
     const queries = [_]core.Query{.{ .analysis = run.tagOf("dc"), .params = 0 }};
-    const report = try session(gpa, arena, &pool, &circuit, &queries, .{ .dc = &sweeps }, .{});
+    const report = try session(gpa, arena, &pool, &circuit, &queries, .{ .dc = &sweeps }, .{ .sweep = .cold });
     try testing.expectEqual(sched.Status.complete, report.statuses[0]);
+    try testing.expectEqual(plan.Sweep.cold, report.plans[0].what.sweep);
     const result = report.results[0];
     try testing.expectEqual(@as(usize, fixture.sweep.len), result.npoints);
     const stride = result.varnames.len;
@@ -341,6 +343,48 @@ test "a DC sweep of the input gives the collection's sweep table, each point its
         const alone = try session(gpa, arena, &single, &circuit, &.{.{ .analysis = run.tagOf("op"), .params = 0 }}, .{ .op = &.{.{ .source = gate_source, .volts = expected.volts }} }, .{ .lane_width = .w1 });
         try testing.expectEqualSlices(u64, @ptrCast(alone.results[0].data), @ptrCast(row[1..]));
     }
+}
+
+test "a warm DC sweep lies within the solve tolerance of the cold one, in fewer iterations, and one worker equals two" {
+    // Oracles. (1) The cold sweep, each point its operating point alone (the test above):
+    // both stop where Newton's last update passed the acceptance test, so a warm point lies
+    // within twice its bound (reltol |x| plus vntol, the larger floor, on every unknown)
+    // of the cold one. (2) The iteration counts: from the point before, a point settles in fewer
+    // iterations than from zero. (3) Determinism: the segments are cut by the sweep alone,
+    // so one worker and two give the same bytes. The default contract chooses warm; the
+    // `reference` contract keeps the cold path.
+    const gpa = testing.allocator;
+    var circuit = try shared_example.build(gpa, .reference);
+    defer circuit.deinit();
+    var arena_state: std.heap.ArenaAllocator = .init(gpa);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    // 61 points: two segments, 31 and 30.
+    const sweeps = [_]dc.Params{.{ .swept = .{ .source = gate_source }, .start = 0, .stop = 3, .step = 0.05 }};
+    const queries = [_]core.Query{.{ .analysis = run.tagOf("dc"), .params = 0 }};
+    var reports: [3]run.Report = undefined;
+    for (&reports, [_]u32{ 1, 1, 2 }, [_]?plan.Sweep{ .cold, null, null }) |*report, workers, pin| {
+        var pool: exec.Pool = try .init(gpa, testing.io, workers);
+        defer pool.deinit(gpa);
+        report.* = try session(gpa, arena, &pool, &circuit, &queries, .{ .dc = &sweeps }, .{ .sweep = pin });
+        try testing.expectEqual(sched.Status.complete, report.statuses[0]);
+    }
+    const cold = reports[0];
+    const warm = reports[1];
+    try testing.expectEqual(plan.Sweep.warm, warm.plans[0].what.sweep);
+    try testing.expectEqual(plan.Class.tolerance, warm.plans[0].classOf(.sweep));
+    const stride = cold.results[0].varnames.len;
+    try testing.expectEqual(@as(usize, 61), cold.results[0].npoints);
+    for (0..61) |point| {
+        const cold_row = cold.results[0].data[point * stride ..][0..stride];
+        const warm_row = warm.results[0].data[point * stride ..][0..stride];
+        try testing.expectEqual(cold_row[0], warm_row[0]);
+        for (cold_row[1..], warm_row[1..]) |want, got| {
+            try testing.expectApproxEqAbs(want, got, 2 * (tight.reltol * @abs(want) + tight.vntol));
+        }
+    }
+    try testing.expect(2 * warm.iterations[0] < cold.iterations[0]);
+    try testing.expectEqualSlices(u64, @ptrCast(warm.results[0].data), @ptrCast(reports[2].results[0].data));
 }
 
 test "a sweep of a load resistance moves v_o by the collection's sensitivity" {

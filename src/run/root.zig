@@ -190,6 +190,8 @@ const Spine = struct {
         schedules: [2]?solve_forms.Schedule = .{ null, null },
         /// N2's symbolic part, borrowing `sparse` for its fallback.
         torn: ?torn_krylov.Symbolic = null,
+        /// Unknowns in supply meshes (`core.classes.meshBlocks`), for the planner.
+        mesh_unknowns: u32 = 0,
     };
 
     fn deinit(spine: *Spine, gpa: Allocator) void {
@@ -248,7 +250,8 @@ const Spine = struct {
 
     /// The parts of the topology that borrow its own fields, built once it
     /// has its place: the schedules of a pinned rounding-class solve form,
-    /// and, where the session pins N2, its tearing (the supply meshes of
+    /// the unknowns in supply meshes (the planner's P4 rule), and, where
+    /// the session pins N2, its tearing (the supply meshes of
     /// at least `plan.mesh_block_unknowns_min` unknowns, the coupling
     /// capacitors nothing else joins) with the incumbent's factor for its
     /// fallback and the iteration bound the 2g + 4 rule sets on it.
@@ -257,11 +260,12 @@ const Spine = struct {
             topology.schedules[0] = try .init(gpa, &topology.sparse);
             if (topology.dissected) |*dissected| topology.schedules[1] = try .init(gpa, dissected);
         };
-        if (session.overrides.linear != .torn_krylov) return;
         const circuit = session.circuit;
-        const pattern = topology.system.conductance.pattern;
         var blocks = try core.classes.meshBlocks(gpa, circuit, plan.mesh_block_unknowns_min);
         defer blocks.deinit(gpa);
+        topology.mesh_unknowns = @intCast(blocks.members.len);
+        if (session.overrides.linear != .torn_krylov) return;
+        const pattern = topology.system.conductance.pattern;
         const mesh_of = try gpa.alloc(bool, circuit.unknown_count);
         defer gpa.free(mesh_of);
         for (mesh_of, blocks.block_of) |*flag, block| flag.* = block != core.classes.Blocks.outside;
@@ -313,6 +317,8 @@ const Spine = struct {
                     .newton_iterations = A.iterations_estimate,
                     .lanes = view.population,
                     .samples = if (A.family == .operating_point) view.population else 1,
+                    .sweep = @hasDecl(A, "sweeps"),
+                    .mesh_unknowns = topology.mesh_unknowns,
                 }, models);
                 // An integrator pin reaches the batches that step in time and a steady-state
                 // pin the periodic ones (DECISIONS T9, P5): a session holds their operating points too.
@@ -376,9 +382,9 @@ const Spine = struct {
                 if (placed.what.bypass == .bit_equal and !@hasField(@TypeOf(context), "bypass")) return refuse(spine, view, lane_outcomes, .{ .not_built = .bypass });
                 if (placed.what.initialiser == .wave_order and !@hasField(@TypeOf(context), "initialiser")) return refuse(spine, view, lane_outcomes, .{ .not_built = .initialiser });
                 if (placed.what.estimator == .multilevel and !@hasField(@TypeOf(context), "estimator")) return refuse(spine, view, lane_outcomes, .{ .not_built = .estimator });
-                if (@hasField(@TypeOf(context), "bypass")) context.bypass = switch (placed.what.bypass) { inline else => |choice| @field(assembly.Bypass, @tagName(choice)) };
-                if (@hasField(@TypeOf(context), "initialiser")) context.initialiser = switch (placed.what.initialiser) { inline else => |choice| @field(@FieldType(@TypeOf(context), "initialiser"), @tagName(choice)) };
-                if (@hasField(@TypeOf(context), "estimator")) context.estimator = switch (placed.what.estimator) { inline else => |choice| @field(@FieldType(@TypeOf(context), "estimator"), @tagName(choice)) };
+                inline for (.{ "bypass", "initialiser", "estimator", "sweep" }) |name| if (@hasField(@TypeOf(context), name)) {
+                    @field(context, name) = switch (@field(placed.what, name)) { inline else => |choice| @field(@FieldType(@TypeOf(context), name), @tagName(choice)) };
+                };
                 const schedule = spine.schedule.?;
                 const lanes: registry.analysis.Lanes = .{
                     .rows = view.lanes,
@@ -647,16 +653,13 @@ fn unmet(comptime A: type, provides: core.requirements.Set) bool {
 /// `wave_order` start and the `multilevel` estimator's shared factor run in
 /// the analyses whose context carries them and are refused in `batch` elsewhere.
 fn unbuilt(placed: plan.Plan) ?plan.Field {
-    switch (placed.what.linear) {
-        .sparse_lu, .dense_lu, .torn_krylov => {},
-    }
-    switch (placed.what.integrator) {
-        .none, .trapezoid_gear2, .step_machine => {},
-    }
+    switch (placed.what.linear) { .sparse_lu, .dense_lu, .torn_krylov => {} }
+    switch (placed.what.integrator) { .none, .trapezoid_gear2, .step_machine => {} }
     switch (placed.what.steady) { .none, .shooting, .harmonic_balance => {} }
     switch (placed.what.initialiser) { .none, .continuation, .wave_order => {} }
     switch (placed.what.bypass) { .none, .bit_equal => {} }
     switch (placed.what.estimator) { .none, .independent, .multilevel => {} }
+    switch (placed.what.sweep) { .none, .cold, .warm => {} }
     switch (placed.where.evaluate) {
         .cpu => {},
         .cuda, .hip => return .evaluate,
@@ -665,9 +668,7 @@ fn unbuilt(placed: plan.Plan) ?plan.Field {
         .cpu => {},
         .cuda, .hip => return .factor,
     }
-    switch (placed.where.solve_form) {
-        .replay, .inverted_blocks, .inverse_products => {},
-    }
+    switch (placed.where.solve_form) { .replay, .inverted_blocks, .inverse_products => {} }
     return null;
 }
 
