@@ -1834,8 +1834,9 @@ Every case agrees with ngspice, and every transient takes its accepted
 points and rejections. The spread is wide on this shared host, up to twice
 the least time, so a ratio is good to about a quarter. `op_chain_10k` is
 not a ratio of kernels: ngspice falls back to gmin stepping there and the
-core starts in wave order. `sram_100` and `logic_1k` take more iterations
-than their entry in `compare.py` allows (SC4) and are not explained yet.
+core starts in wave order. Every extra iteration of `sram_100` and
+`logic_1k` is one a voltage limit alone refused, by the rule the core keeps
+on purpose (SC4).
 
 **The wave-order start against the continuation ladder pinned**, same runs,
 one worker, ms (iterations): `op_chain_100` 0.285 (2) against 2.03 (142),
