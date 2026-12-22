@@ -38,6 +38,18 @@
 // kill: the second line, written before any run at another theta. With theta the largest of 0.001, 0.003, 0.01, 0.03, 0.1, 0.3 and 1
 //       whose added error is inside its limit on every case: at that theta under 1.5 times the saving of r5t-R1 in
 //       evaluations on logic_1k (so under 2.8x) or on any of logic_10k, sram_10k and ring_10k (6.6x, 2.2x, 3.1x)
+// second line, result: FAILED alone. The largest theta inside every limit is 0.003 (at 0.01 tran_post_200 is 0.1% over); there
+//       2.90x on logic_1k, 6.97x on logic_10k, but 2.00x on sram_10k and 2.87x on ring_10k
+// third line, for ce-budget with ce-publish at theta 0.03, a setting found on 33 cases, so judged on twelve circuits it has not
+//       seen (own.py, UNSEEN: other seeds, sizes, widths, supplies of 1.0 and 0.7 V, wires, a mesh, analog chain), written before any of
+//       them was made: over the limit on any one of them, or under 1.5x fewer evaluations than r5t-R1 with ce-publish on any
+//       of u_logic_10k, u_sram_10k and u_ring_10k. Then r5t-R1 stays
+//
+// Which bound protects the answer: the node's. A single device may pass its own share, since its curvature is an estimate (up to
+// 1.28 times at theta 0.03, 3 of 175,000 on logic_100, by the audit); what moves a voltage is the sum of the
+// remainders at a node against the node's diagonal, and devices that use little of their shares leave room for one that
+// uses too much. The proof bounds the sum by bounding every term, so it is sure only where the estimates are; the audit measures the
+// sum itself: 0.43 of the node's budget at worst on the small cases.
 // kill-if: max(accuracy("quiet"), accuracy("busy"), accuracy("truncation"), accuracy("linear"), accuracy("edges"), accuracy("gain"), accuracy("attack"), accuracy("logic_1k")) > 1 or saving("logic_1k", "evaluations") < 2.8
 #include "../engine/run.hpp"
 #include <algorithm>
