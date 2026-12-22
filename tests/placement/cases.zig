@@ -240,15 +240,59 @@ test "rows laid out in lanes order a thin circuit's factor by its analysis, neve
 test "a thick deck on the laptop: the factor is priced from the host's pair row and the threads from BSIM4's gain" {
     // Oracle: hand arithmetic on the brief's laptop numbers. 3,000 refactors of 146M pairs
     // at 0.4 ns are 175.2 s; 3,000 solves of 1.46M pairs are 1.752 s. No row times BSIM4,
-    // so evaluation has no estimate; its measured gain of 3.3 at 8 threads picks the threads.
+    // so a default prices it, 20 outputs at 2 ns over its measured gain of 3.3 at 8 threads:
+    // 3,000 passes of 10,000 x 40 / 3.3 ns, 0.3636 s, said to be a default. The gain picks the threads.
     const placed = try plan.place(&machines.laptop, &thick, .{}, .{});
     try testing.expectApproxEqRel(@as(f64, 175.2e9), placed.estimate(.factor).?, 1e-12);
     try testing.expectApproxEqRel(@as(f64, 1.752e9), placed.estimate(.solve).?, 1e-12);
-    try testing.expectEqual(@as(?f64, null), placed.estimate(.evaluate));
+    try testing.expectApproxEqRel(@as(f64, 1.2e9 / 3.3), placed.estimate(.evaluate).?, 1e-12);
+    try testing.expectEqual(plan.Basis.class_default, placed.evaluate_basis);
+    try testing.expectEqual(plan.Reason.model_has_no_row, placed.reasonOf(.model_width));
     try testing.expectEqual(@as(u32, 8), placed.where.threads);
     try testing.expectEqual(plan.Reason.measured_row, placed.reasonOf(.threads));
     try testing.expectEqual(exec.width_suggested, placed.where.lane_width);
     try testing.expectEqual(plan.Reason.unmeasured_default, placed.reasonOf(.lane_width));
+}
+
+test "the factor's width and each model's are chosen apart, and a kernel without a row says so" {
+    // Oracle: the rules, by hand, on a host whose factor is fastest at width 4 and whose
+    // kernel at 8. The factor being dearer or cheaper moves neither. A kernel without a row
+    // is priced at its model's, takes the build's width and not that model's, and the plan
+    // names both; a pin of the models' width leaves the factor's, one of the lanes' sets both.
+    const rows = [_]plan.machine.TimeRow{ .{ .size = 100, .microseconds = 20, .evidence = .argued }, .{ .size = 10_000, .microseconds = 2_000, .evidence = .argued } };
+    var host: Machine = .{ .host = .{
+        .name = "two widths",
+        .factor = .{ .nanoseconds_per_pair = .{ .value = 0.5, .evidence = .argued }, .width = .{ .value = .w4, .evidence = .argued } },
+        .models = &.{
+            .{ .kernel = "bsim4", .width = .{ .value = .w1, .evidence = .argued }, .evaluate = &rows },
+            .{ .kernel = "bsim4_shape", .width = .{ .value = .w8, .evidence = .argued }, .evaluate = &rows },
+        },
+    } };
+    var features = small;
+    const models = [_]plan.ModelCount{ .{ .kernel = "bsim4_shape", .instances = 400, .model = "bsim4" }, .{ .kernel = "bsim4", .instances = 100, .in_lanes = false } };
+    features.models = &models;
+    for ([_]u64{ 1_000, 100_000_000 }) |pairs| {
+        features.factor_pairs = pairs;
+        const placed = try plan.place(&host, &features, .{}, .{});
+        try testing.expectEqual(exec.Width.w4, placed.where.lane_width);
+        try testing.expectEqual(exec.Width.w8, placed.where.model_width);
+        try testing.expectEqual(plan.Reason.measured_row, placed.reasonOf(.model_width));
+        try testing.expectEqual(plan.Basis.measured, placed.evaluate_basis);
+        var widths: [2]exec.Width = undefined;
+        plan.modelWidths(&placed, &host, &models, &widths);
+        try testing.expectEqualSlices(exec.Width, &.{ .w8, .w1 }, &widths);
+    }
+    host.host.models = host.host.models[0..1];
+    const unmeasured = try plan.place(&host, &features, .{}, .{});
+    try testing.expectEqual(plan.Reason.model_has_no_row, unmeasured.reasonOf(.model_width));
+    try testing.expectEqual(exec.width_suggested, unmeasured.where.model_width);
+    try testing.expectEqual(plan.Basis.model_row, unmeasured.evaluate_basis);
+    try testing.expect(unmeasured.estimate(.evaluate).? > 0);
+    const models_pinned = try plan.place(&host, &features, .{}, .{ .model_width = .w2 });
+    try testing.expectEqual(exec.Width.w4, models_pinned.where.lane_width);
+    try testing.expectEqual(exec.Width.w2, models_pinned.where.model_width);
+    const both_pinned = try plan.place(&host, &features, .{}, .{ .lane_width = .w1 });
+    try testing.expectEqual(exec.Width.w1, both_pinned.where.model_width);
 }
 
 test "an LU-bound deck: the factor moves to the card by rent or buy" {
