@@ -1,0 +1,43 @@
+// One factor for many matrices: a held preconditioner and a Krylov method that repairs the difference.
+//
+// The method is GCR (GMRES in another form): every direction z = P^-1 r keeps A z and P z beside it, so that directions
+// can be used again for the next matrix at the price of a sparse product and no solve. The error is measured in ngspice's own
+// unit: a residual is divided by its row's diagonal and by the tolerance of its node.
+#pragma once
+#include "fronts.hpp"
+#include "run.hpp"
+#include <memory>
+
+struct StaleOptions {
+    bool single = true;         // the held factor in f32
+    double inner = 0.1;         // stop when the scaled residual's norm is under this many tolerances ...
+    double forcing = 1e-3;      // ... or under this share of what it was at the start
+    int most = 40;              // directions a solve before it asks for its own factor
+    double ratio = 20;          // what a factor costs, in solves: sets when to renew
+    int recycle = 0;            // directions carried from solve to solve
+    double same_a = 0;          // renew when the formula's coefficient moved by more than this factor (0: never for that)
+    std::string order;
+    static StaleOptions from(const Run& run);
+};
+
+struct StaleSolver : LinearSolver {
+    StaleSolver(Run& run, StaleOptions options);
+    ~StaleSolver() override;
+    const char* name() const override { return "held factor and GCR"; }
+    void analyse(const Rows& rows, Counts& count) override;
+    bool factor(const Vec& values, Vec& factor, Counts& count) override;
+    void solve(const Vec& values, const Vec& factor, Vec& y, Counts& count) override;
+
+    // What the held factor is of; the matrix itself unless an idea says otherwise. `lane` may be null.
+    virtual void held_values(const Lane* lane, const Vec& values, Vec& held) { (void)lane; held = values; }
+
+    Run& run;
+    StaleOptions options;
+    Rows rows;
+    FrontPlan plan;
+protected:
+    struct State;
+    std::unique_ptr<State> state;
+    void renew(const Lane* lane, const Vec& values, Counts& count);
+    const Lane* lane_of(const Vec& values) const;
+};
