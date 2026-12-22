@@ -129,6 +129,11 @@ pub const Params = struct {
 /// What one lane batch runs on, as an operating point's.
 pub const Context = operating_point.Context;
 
+/// One segment of a warm sweep: points `first .. first + length` of the
+/// batch's sweep `lane`, whose solutions start at point `offset` of the
+/// batch's whole list.
+const Segment = struct { lane: u32, first: u32, length: u32, offset: u32 };
+
 /// What a sweep publishes on `circuit`: the swept value, then every unknown.
 pub fn schema(circuit: *const Circuit) core.QuerySchema {
     assert(circuit.unknown_count >= 1);
@@ -231,11 +236,6 @@ pub fn publish(arena: Allocator, circuit: *const Circuit, params: Params, points
 }
 
 // ---- private ----
-
-/// One segment of a warm sweep: points `first .. first + length` of the
-/// batch's sweep `lane`, whose solutions start at point `offset` of the
-/// batch's whole list.
-const Segment = struct { lane: u32, first: u32, length: u32, offset: u32 };
 
 /// What every segment of a warm sweep reads and writes; each segment
 /// writes only its own points' entries and its own slot of `iterations`
