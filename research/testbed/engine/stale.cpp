@@ -454,7 +454,7 @@ void StaleSolver::solve(const Vec& values, const Vec& chosen, Vec& y, Counts& co
                     std::fill(triangle.begin(), triangle.end(), 0);
                     count.notes["renewed"]++;
                     before += used;
-                given += used * entries_of(whole);
+                    given += used * entries_of(whole);
                     whole = own;
                     used = 0;
                 }
