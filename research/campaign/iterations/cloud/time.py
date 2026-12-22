@@ -36,7 +36,7 @@ def ngspice(folder, solver, cores):
         open(path, "w").write(deck)
         done = subprocess.run([f"{ORACLE}/{folder}/bin/ngspice", "-b", path], capture_output=True, text=True, cwd=work, env={**os.environ, "OMP_NUM_THREADS": str(cores)})
         text = done.stdout + done.stderr
-        found = re.search(r"ransient analysis time \(seconds\) = ([0-9.e+-]+)", text) or re.search(r"[Tt]ran(?:sient)?.*time.*= ([0-9.e+-]+)", text)
+        found = re.search(r"Transient analysis time = ([0-9.e+-]+)", text)
         if not found:
             raise SystemExit(text[-3000:])
         return float(found[1]), int(re.search(r"Transient iterations = (\d+)", text)[1])
