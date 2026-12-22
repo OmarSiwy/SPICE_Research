@@ -65,6 +65,11 @@ pub const ModelCount = struct {
     /// file, as the model library sizes its chunks by (`kernel.library`). 0
     /// when not counted.
     outputs: u32 = 0,
+    /// The model a kernel serves the cards of: its row prices the kernel
+    /// while the kernel has none. Empty for a model.
+    model: []const u8 = "",
+    /// Whether the batch is evaluated in lanes, `width` elements at a time.
+    in_lanes: bool = true,
 };
 
 /// What one ordering gives a block's factor: the planner's three objectives

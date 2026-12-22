@@ -16,10 +16,10 @@
 //! - `pub const Evidence = enum(u8)`: what a number rests on.
 //! - `pub const Sample = struct`: the runs a measured number is the median of.
 //! - `pub const Calibration = struct`: when and by what a file was measured.
-//! - `pub const TimeRow`, `ScalingRow`, `PairRow`, `FactorRow`, `LaneRow`, `SolveFormRow`: measured rows.
+//! - `pub const TimeRow`, `ScalingRow`, `PairRow`, `FactorRow`, `LaneRow`, `WidthRow`, `SolveFormRow`: measured rows.
 //! - `pub const KernelForm = enum(u8)`: the memory form of a batched factor kernel.
 //! - `pub const HostModel`, `HostFactor`, `Host`: the host side.
-//! - `pub const CardModel`, `Card`: one card.
+//! - `pub const Coverage`, `CardModel`, `Card`: one card.
 //! - `pub const Machine = struct`: one host and its cards.
 //! - `pub const Flaw = enum(u8)`: why a machine cannot be planned on.
 //! - `pub const ParseError`: why `parse` refused.
@@ -40,7 +40,7 @@ const SolveForm = @import("plan.zig").SolveForm;
 pub const Evidence = enum(u8) {
     /// Measured by this core's calibration on this machine.
     measured,
-    /// Measured on the card with stand-in kernels (research round 4).
+    /// Measured on the card with stand-in kernels, or kernels of this core outside it (research round 4, `research/campaign/card/kernel`).
     measured_on_card,
     /// Measured by ESpice on this machine.
     espice_measured,
@@ -142,13 +142,25 @@ pub const LaneRow = struct {
     sample: ?Sample = null,
 };
 
+/// One device model's evaluation pass on one core at one SIMD width.
+pub const WidthRow = struct {
+    width: exec.Width,
+    /// Instances of the pass.
+    size: u64,
+    microseconds: f64,
+    evidence: Evidence,
+    sample: ?Sample = null,
+};
+
 /// One device model on the host.
 pub const HostModel = struct {
     /// The model's kernel name: the key `Features.models` uses.
     kernel: []const u8,
     /// The SIMD width this kernel ran fastest at.
     width: ?Known(exec.Width) = null,
-    /// One evaluation pass on one core, by instance count.
+    /// The passes `width` is the fastest of, for a model evaluated in lanes: one row a width.
+    widths: []const WidthRow = &.{},
+    /// One evaluation pass on one core at `width`, by instance count.
     evaluate: []const TimeRow = &.{},
     /// Sorted by `threads`, strictly ascending.
     scaling: []const ScalingRow = &.{},
@@ -196,10 +208,21 @@ pub const Host = struct {
     models: []const HostModel = &.{},
 };
 
+/// What the evaluation rows of a card's model time.
+pub const Coverage = enum(u8) {
+    /// A whole pass of the device stage, as the host's rows time it.
+    pass,
+    /// The evaluation kernel's launch and its wait alone, without limiting,
+    /// gathering and pulling: a floor under a pass. It may say how long at
+    /// least; it never places work.
+    kernel,
+};
+
 /// One device model on a card.
 pub const CardModel = struct {
     kernel: []const u8,
-    /// One evaluation pass end to end, the fixed cost of the round trip included, by instance count.
+    covers: Coverage = .pass,
+    /// One evaluation pass, or the part of it `covers` names, the fixed cost of the round trip included, by instance count.
     evaluate: []const TimeRow = &.{},
 };
 
@@ -329,6 +352,10 @@ pub fn flaw(machine: *const Machine) ?Flaw {
         for (host.models[0..index]) |earlier| if (std.mem.eql(u8, earlier.kernel, model.kernel)) return .key_repeated;
         if (timeFlaw(model.evaluate)) |found| return found;
         if (scalingFlaw(model.scaling)) |found| return found;
+        for (model.widths, 0..) |row, at| {
+            if (row.size == 0 or !positive(row.microseconds)) return .value_not_positive;
+            for (model.widths[0..at]) |earlier| if (earlier.width == row.width) return .key_repeated;
+        }
     }
     for (machine.cards) |*card| if (cardFlaw(card)) |found| return found;
     if (!samplesValid(machine.*)) return .sample_invalid;
@@ -382,9 +409,9 @@ fn scalingFlaw(rows: []const ScalingRow) ?Flaw {
 fn cardFlaw(card: *const Card) ?Flaw {
     if (card.backend == .cpu) return .card_on_cpu;
     const rates = [_]?Known(f64){
-        card.fp32_per_fp64,                 card.driver_start_milliseconds,   card.launch_microseconds,
-        card.evaluate_fixed_microseconds,   card.bus_gigabytes_per_second,    card.stream_terabytes_per_second,
-        card.cache_terabytes_per_second,    card.chain_step_microseconds,     card.tensor_teraflops,
+        card.fp32_per_fp64,               card.driver_start_milliseconds, card.launch_microseconds,
+        card.evaluate_fixed_microseconds, card.bus_gigabytes_per_second,  card.stream_terabytes_per_second,
+        card.cache_terabytes_per_second,  card.chain_step_microseconds,   card.tensor_teraflops,
         card.evaluate_instances_min,
     };
     for (rates) |rate| if (rate) |known| if (!positive(known.value)) return .value_not_positive;

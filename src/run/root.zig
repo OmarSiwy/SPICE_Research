@@ -44,6 +44,7 @@ const plan = @import("plan");
 const features = @import("features.zig");
 const admission = @import("admission.zig");
 const Topology = @import("topology.zig").Topology;
+const unbuilt = @import("unbuilt.zig").unbuilt;
 const names = @import("names.zig").names;
 const sparse_lu = solver.linear.sparse_lu;
 const dense_lu = solver.linear.dense_lu;
@@ -303,6 +304,11 @@ const Spine = struct {
                     return .{ .pin = .{ .field = field, .cause = cause } };
                 };
                 for (view.lanes) |lane| spine.plans[lane.index()] = placed;
+                const widths = spine.gpa.alloc(exec.Width, models.len) catch return .out_of_memory;
+                defer spine.gpa.free(widths);
+                plan.modelWidths(&placed, spine.session.machine, models, widths);
+                var layout = topology.layout;
+                layout.widths = widths;
                 if (@hasField(A.Params, "published")) for (view.lanes) |lane| {
                     const asked = rows[spine.row_queries[lane.index()].params].published;
                     spine.published[lane.index()] = publishing.publishedBy(asked, placed.where.window, placed.what.integrator == .step_machine) orelse return .{ .published = asked.? };
@@ -336,7 +342,7 @@ const Spine = struct {
                 assert(placed.what.technique == .charge_flux_mna);
                 var context: Context = .{
                     .circuit = spine.session.circuit,
-                    .layout = topology.layout,
+                    .layout = layout,
                     .system = &topology.system,
                     .linear = linear,
                     .accuracy = spine.session.accuracy,
@@ -578,35 +584,6 @@ fn unmet(comptime A: type, provides: core.requirements.Set) bool {
     const T = techniques.Module(analyses.entries[@backingInt(@field(analyses.Tag, A.name))].default_technique);
     const required = A.requires.differenceWith(device_scope);
     return !required.subsetOf(T.provides.unionWith(provides));
-}
-
-/// The first field of `placed` that names a body this spine does not run,
-/// or null. Every switch is exhaustive, so a new tag of a plan field is a
-/// compile error here until someone says whether the spine runs it.
-/// `continuation` runs the operating point's ladder (plain Newton, gmin
-/// stepping, source stepping; `solver.nonlinear.continuation`).
-/// `independent` runs each sample as its own lane. `bit_equal` bypass and
-/// the `multilevel` estimator's shared factor run in the analyses whose
-/// context carries them and are refused in `runLanes` elsewhere; the
-/// `wave_order` start is planned only for those that carry it.
-fn unbuilt(placed: plan.Plan) ?plan.Field {
-    switch (placed.what.linear) { .sparse_lu, .dense_lu, .torn_krylov => {} }
-    switch (placed.what.integrator) { .none, .trapezoid_gear2, .step_machine => {} }
-    switch (placed.what.steady) { .none, .shooting, .harmonic_balance => {} }
-    switch (placed.what.initialiser) { .none, .continuation, .wave_order => {} }
-    switch (placed.what.bypass) { .none, .bit_equal => {} }
-    switch (placed.what.estimator) { .none, .independent, .multilevel => {} }
-    switch (placed.what.sweep) { .none, .cold, .warm => {} }
-    switch (placed.where.evaluate) {
-        .cpu => {},
-        .cuda, .hip => return .evaluate,
-    }
-    switch (placed.where.factor) {
-        .cpu => {},
-        .cuda, .hip => return .factor,
-    }
-    switch (placed.where.solve_form) { .replay, .inverted_blocks, .inverse_products => {} }
-    return null;
 }
 
 /// Writes every result through the output layer, in query order, when the

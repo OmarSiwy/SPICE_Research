@@ -25,6 +25,7 @@
 //! - `pub const Refusal = struct`: the pin that was refused.
 //! - `pub fn place(machine: *const Machine, features: *const Features, contract: Contract, overrides: Overrides) Error!Plan`
 //! - `pub fn refusal(machine: *const Machine, features: *const Features, contract: Contract, overrides: Overrides) ?Refusal`
+//! - `pub fn modelWidths(plan: *const Plan, machine: *const Machine, models: []const ModelCount, widths: []exec.Width) void`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -36,6 +37,7 @@ const describing = @import("features.zig");
 const registered = @import("registered.zig");
 const planning = @import("plan.zig");
 const cost = @import("cost.zig");
+const estimating = @import("estimate.zig");
 const factoring = @import("factoring.zig");
 const Choice = factoring.Choice;
 const Machine = machine_file.Machine;
@@ -43,6 +45,7 @@ const Host = machine_file.Host;
 const Card = machine_file.Card;
 const SolveFormRow = machine_file.SolveFormRow;
 const Features = describing.Features;
+const ModelCount = describing.ModelCount;
 const Class = registered.Class;
 const Item = registered.Item;
 const Contract = registered.Contract;
@@ -111,6 +114,17 @@ pub fn refusal(machine: *const Machine, features: *const Features, contract: Con
     return null;
 }
 
+/// Writes into `widths` the SIMD width each of `models` runs at under
+/// `plan`: its own, from its row, or the build's default; the pinned one
+/// for all where the caller pinned it. A width changes no result.
+/// Asserts one width per model.
+pub fn modelWidths(plan: *const Plan, machine: *const Machine, models: []const ModelCount, widths: []exec.Width) void {
+    assert(widths.len == models.len);
+    for (models, widths) |*model, *width| {
+        width.* = if (plan.reasonOf(.model_width) == .pinned) plan.where.model_width else cost.modelWidth(&machine.host, model) orelse exec.width_suggested;
+    }
+}
+
 // ---- private ----
 
 /// What one of the two decisions returns: the values of `Values`
@@ -145,7 +159,8 @@ fn build(plan: *Plan, at: *Field, machine: *const Machine, features: *const Feat
         plan.classes[@backingInt(field)] = from.classes[index];
         plan.reasons[@backingInt(field)] = from.reasons[index];
     }
-    plan.estimate_nanoseconds = estimate(plan.where, machine, &priced);
+    plan.estimate_nanoseconds = estimating.nanoseconds(plan.where, machine, &priced);
+    plan.evaluate_basis = cost.evaluateBasis(&machine.host, &priced);
 
     const on_a_card = plan.where.evaluate != .cpu or plan.where.factor != .cpu;
     if (on_a_card) assert(plan.where.card != null);
@@ -263,11 +278,21 @@ fn locate(at: *Field, what: planning.Combination, machine: *const Machine, probl
     at.* = .lane_width;
     const width_choice: Choice(exec.Width) = if (overrides.lane_width) |pin|
         .{ .value = pin, .reason = .pinned }
-    else if (cost.bindingWidth(host, features)) |width|
-        .{ .value = width, .reason = .measured_row }
+    else if (host.factor.width) |known|
+        .{ .value = known.value, .reason = .measured_row }
     else
         .{ .value = exec.width_suggested, .reason = .unmeasured_default };
     set(&located, .lane_width, width_choice);
+
+    // The models' cells are columns of their own: no plane is laid out by either width.
+    at.* = .model_width;
+    const model_choice: Choice(exec.Width) = if (overrides.model_width orelse overrides.lane_width) |pin|
+        .{ .value = pin, .reason = .pinned }
+    else if (cost.bindingModel(host, features)) |binding|
+        .{ .value = cost.modelWidth(host, binding) orelse exec.width_suggested, .reason = if (cost.modelWidth(host, binding) != null) .measured_row else .model_has_no_row }
+    else
+        .{ .value = width_choice.value, .reason = .not_applicable };
+    set(&located, .model_width, model_choice);
 
     at.* = .evaluate;
     if (overrides.evaluate) |pin| {
@@ -378,61 +403,6 @@ fn window(host: *const Host, features: *const Features, integrator: planning.Int
     return .{ .value = @min(cores, window_planned_max), .class = .tolerance, .reason = .registered };
 }
 
-/// The nanoseconds of every region a row of the machine file prices, for
-/// the placement `where`; null for every other region. A lane batch priced
-/// by measured lane rows gets none: those rows time the batch whole.
-fn estimate(where: planning.Placement, machine: *const Machine, features: *const Features) [probe.region_count]?f64 {
-    const host = &machine.host;
-    const lanes: f64 = @floatFromInt(features.lanes);
-    const passes: f64 = @floatFromInt(features.passes());
-    const refactors: f64 = @floatFromInt(features.refactors());
-    const host_evaluate = cost.hostEvaluate(host, features, where.threads);
-    const host_factor = cost.hostFactor(host, features, where.threads);
-    const host_solve = cost.hostSolve(host, features);
-    var microseconds: [probe.region_count]?f64 = @splat(null);
-
-    if (where.evaluate == .cpu) {
-        if (host_evaluate) |one| microseconds[@backingInt(probe.Region.evaluate)] = passes * lanes * one;
-    } else if (features.lanes == 1 or cost.lanePrice(&machine.cards[where.card.?], features.family, features.lanes) == null) {
-        const card = &machine.cards[where.card.?];
-        if (cost.evaluateBothSides(host, card, features, where.threads, features.lanes)) |sides| {
-            const stays = if (features.lanes == 1) (host_evaluate orelse sides.host) - sides.host else 0;
-            microseconds[@backingInt(probe.Region.evaluate)] = passes * (sides.card_kernels + @max(0, stays));
-            const fixed = card.evaluate_fixed_microseconds.?.value;
-            if (card.driver_start_milliseconds) |start| microseconds[@backingInt(probe.Region.launch_sync)] = start.value * 1e3 + passes * fixed;
-            if (card.bus_gigabytes_per_second) |bus| {
-                microseconds[@backingInt(probe.Region.transfer)] = passes * busMicroseconds(features.transfer_bytes, bus.value);
-            }
-        }
-        if (features.lanes > 1) if (cost.cardFactor(card, features, features.lanes)) |batch| {
-            microseconds[@backingInt(probe.Region.factor)] = passes * batch;
-        };
-    }
-
-    if (where.factor == .cpu) {
-        if (host_factor) |one| microseconds[@backingInt(probe.Region.factor)] = refactors * lanes * one;
-        if (host_solve) |one| microseconds[@backingInt(probe.Region.solve)] = refactors * lanes * one;
-    } else if (features.lanes == 1) {
-        // The epoch rents on the host for `factor_buy_after` refactors, then
-        // pays the build once and the card call after that. A card call
-        // includes both solves.
-        if (cost.factorCosts(&machine.cards[where.card.?], features)) |costs| {
-            const rented = @min(refactors, @as(f64, @floatFromInt(where.factor_buy_after)));
-            const bought = refactors - rented;
-            const on_host = costs.host / cost.threadGain(host.factor.scaling, where.threads);
-            microseconds[@backingInt(probe.Region.factor)] = rented * on_host + (if (bought > 0) costs.build + bought * costs.card else 0);
-        }
-    }
-
-    var nanoseconds: [probe.region_count]?f64 = undefined;
-    for (&nanoseconds, microseconds) |*slot, priced| slot.* = if (priced) |value| value * 1e3 else null;
-    if (std.debug.runtime_safety) for (nanoseconds) |slot| if (slot) |value| {
-        assert(std.math.isFinite(value));
-        assert(value >= 0);
-    };
-    return nanoseconds;
-}
-
 /// Writes one choice into the half of the plan it belongs to: its value,
 /// its class and its reason. A field of the other half does not compile.
 fn set(decided: anytype, comptime field: Field, choice: anytype) void {
@@ -536,13 +506,14 @@ fn evaluateVerdict(host: *const Host, card: *const Card, features: *const Featur
 
     // The host-ceiling gate: with the movable work free, the query speeds
     // up by total over what stays. Below the margin no card can win.
-    if (cost.hostEvaluate(host, features, threads)) |all_models| if (cost.hostFactor(host, features, threads)) |factor| if (cost.hostSolve(host, features)) |solve| {
+    const all_models = cost.hostEvaluate(host, features, threads);
+    if (cost.hostFactor(host, features, threads)) |factor| if (cost.hostSolve(host, features)) |solve| {
         const total = all_models + factor + solve;
         const stays = (all_models - sides.host) + (if (moves_factor) 0 else factor + solve);
         if (total < cost.margin * stays) return .{ .wins = false, .reason = .host_ceiling };
     };
 
-    const transfer = if (bus) |rate| busMicroseconds(features.transfer_bytes, rate.value) else 0;
+    const transfer = if (bus) |rate| cost.busMicroseconds(features.transfer_bytes, rate.value) else 0;
     const on_card = card.evaluate_fixed_microseconds.?.value + sides.card_kernels + transfer;
     const passes: f64 = @floatFromInt(features.passes());
     const saving = passes * (sides.host - cost.margin * on_card) - start.value * 1e3;
@@ -638,12 +609,6 @@ fn solveForm(host: *const Host, card: ?*const Card, features: *const Features, c
     return .{ .value = .inverted_blocks, .class = .rounding, .reason = .right_hand_sides };
 }
 
-/// Microseconds to move `bytes` over a pinned bus of `gigabytes_per_second`.
-fn busMicroseconds(bytes: u64, gigabytes_per_second: f64) f64 {
-    assert(gigabytes_per_second > 0);
-    return @as(f64, @floatFromInt(bytes)) / (gigabytes_per_second * 1e3);
-}
-
 // ---- tests ----
 
 test "place with nothing known keeps the incumbent on one host thread" {
@@ -682,6 +647,7 @@ test "place with nothing known keeps the incumbent on one host thread" {
         .solve_form = .replay,
         .preconditioner = .double,
         .lane_width = exec.width_suggested,
+        .model_width = exec.width_suggested,
         .threads = 1,
         .window = 1,
         .card = null,
@@ -690,6 +656,9 @@ test "place with nothing known keeps the incumbent on one host thread" {
     try std.testing.expectEqual(Reason.no_card, plan.reasonOf(.evaluate));
     try std.testing.expectEqual(Reason.unmeasured_default, plan.reasonOf(.threads));
     for (plan.classes) |class| try std.testing.expectEqual(Class.exact, class);
-    for (plan.estimate_nanoseconds) |priced| try std.testing.expectEqual(@as(?f64, null), priced);
+    // Nothing but the diodes has a price, and the plan says that it is a default.
+    for (std.enums.values(probe.Region), plan.estimate_nanoseconds) |region, priced| try std.testing.expectEqual(region == .evaluate, priced != null);
+    try std.testing.expectEqual(planning.Basis.class_default, plan.evaluate_basis);
+    try std.testing.expectEqual(Reason.model_has_no_row, plan.reasonOf(.model_width));
     try std.testing.expectEqual(@as(?Refusal, null), refusal(&bare, &features, .{}, .{}));
 }

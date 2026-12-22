@@ -17,6 +17,8 @@
 //! - `pub const field_count`: how many there are.
 //! - `pub const Reason = enum(u8)`: why a choice came out as it did.
 //!     - `pub fn text(reason: Reason) []const u8`
+//! - `pub const Basis = enum(u8)`: what the price of an evaluation rests on.
+//!     - `pub fn text(basis: Basis) []const u8`
 //! - `pub const Overrides = struct`: the caller's pins.
 //! - `pub const Plan = struct`
 //!     - `pub fn classOf(plan: Plan, field: Field) Class`
@@ -99,9 +101,16 @@ pub const Placement = struct {
     solve_form: SolveForm,
     /// The float type of a preconditioner's factor; `.double` when the linear solver has none.
     preconditioner: core.precision.Precision,
-    /// The SIMD width of the query's kernels on the host.
+    /// The SIMD width of the host's kernels over the planes: the factor's,
+    /// the solves', the assembly's. Device models run at their own.
     lane_width: exec.Width,
-    /// Host threads the query's kernels run on, at least 1.
+    /// The SIMD width of the model the host spends most of an evaluation
+    /// pass in. Every other model has its own (`plan.modelWidths`), unless
+    /// this one is pinned, which pins them all.
+    model_width: exec.Width,
+    /// Host threads the query's kernels would run best on, at least 1.
+    /// Advice: a run uses every worker of its caller's pool
+    /// (docs/REQUESTS.md request 47).
     threads: u32,
     /// Consecutive time steps of one transient iterated together, one a
     /// thread (`src/window/`); 1 solves one step at a time. Tolerance class
@@ -137,6 +146,7 @@ pub const Field = enum(u8) {
     solve_form,
     preconditioner,
     lane_width,
+    model_width,
     threads,
     window,
 };
@@ -204,6 +214,8 @@ pub const Reason = enum(u8) {
     measured_row,
     /// No row measures it; the build's default stands.
     unmeasured_default,
+    /// The binding model has no row of its own in the machine file: its price is a fallback, its width the build's default.
+    model_has_no_row,
 
     /// The reason as a clause a person can read after the choice it explains.
     pub fn text(reason: Reason) []const u8 {
@@ -237,6 +249,29 @@ pub const Reason = enum(u8) {
             .mesh_may_tear => "a supply mesh may be torn out of the whole matrix",
             .measured_row => "from the measured row of the binding kernel",
             .unmeasured_default => "no measured row; the build's default",
+            .model_has_no_row => "the binding model has no row; a fallback price and the build's default",
+        };
+    }
+};
+
+/// What the price of an evaluation pass on the host rests on, best first.
+pub const Basis = enum(u8) {
+    /// Rows of each model's own that cover its instance count.
+    measured,
+    /// A model's own row at the nearest count, in proportion to the instances.
+    nearest_row,
+    /// A kernel without a row, at the row of its model's own evaluation: too dear.
+    model_row,
+    /// A model without any row, at a default a staged output (`cost`).
+    class_default,
+
+    /// The basis as a clause a person can read after the price; empty when measured.
+    pub fn text(basis: Basis) []const u8 {
+        return switch (basis) {
+            .measured => "",
+            .nearest_row => "  a model outside its rows, in proportion to the nearest",
+            .model_row => "  a kernel without a row, at its model's own evaluation",
+            .class_default => "  a model without a row, at a default an output",
         };
     }
 };
@@ -261,7 +296,9 @@ pub const Overrides = struct {
     factor: ?exec.Backend = null,
     solve_form: ?SolveForm = null,
     preconditioner: ?core.precision.Precision = null,
+    /// Pins the models' width too, unless `model_width` pins that.
     lane_width: ?exec.Width = null,
+    model_width: ?exec.Width = null,
     threads: ?u32 = null,
     window: ?u32 = null,
 };
@@ -278,6 +315,8 @@ pub const Plan = struct {
     /// together, indexed by `probe.Region`. Null where no row of the
     /// machine file prices the region.
     estimate_nanoseconds: [probe.region_count]?f64,
+    /// The weakest basis any model's host price rests on.
+    evaluate_basis: Basis,
 
     /// The class of the choice `field`.
     pub fn classOf(plan: Plan, field: Field) Class {
@@ -308,13 +347,15 @@ pub const Plan = struct {
             if (field == .factor and plan.where.factor_buy_after > 0) {
                 column += try printCounted(writer, " after {d}", .{plan.where.factor_buy_after});
             }
+            if (field == .threads) column += try printCounted(writer, " as advice", .{});
             try writer.splatByteAll(' ', value_width -| column);
             try writer.print(" {s:<10} {s}\n", .{ @tagName(plan.classOf(field)), plan.reasonOf(field).text() });
         }
         for (plan.estimate_nanoseconds, 0..) |priced, index| {
             const nanoseconds = priced orelse continue;
             const region: probe.Region = @fromBackingInt(@as(u8, @intCast(index)));
-            try writer.print("estimate {s:<16} {d:.3} ms\n", .{ @tagName(region), nanoseconds / 1e6 });
+            const basis = if (region == .evaluate and plan.where.evaluate == .cpu) plan.evaluate_basis.text() else "";
+            try writer.print("estimate {s:<16} {d:.3} ms{s}\n", .{ @tagName(region), nanoseconds / 1e6, basis });
         }
     }
 
@@ -381,7 +422,8 @@ test "Plan.print writes one line per choice and one per priced region" {
         \\solve_form     replay                       exact      the reference path
         \\preconditioner double                       exact      the reference path
         \\lane_width     w4                           exact      the reference path
-        \\threads        8                            exact      the reference path
+        \\model_width    w8                           exact      the reference path
+        \\threads        8 as advice                  exact      the reference path
         \\window         1                            exact      the reference path
         \\estimate evaluate         2500.000 ms
         \\estimate factor           1.250 ms
@@ -440,11 +482,13 @@ fn samplePlan() Plan {
             .solve_form = .replay,
             .preconditioner = .double,
             .lane_width = .w4,
+            .model_width = .w8,
             .threads = 8,
             .window = 1,
             .card = 0,
             .factor_buy_after = 45,
         },
+        .evaluate_basis = .measured,
         .classes = @splat(.exact),
         .reasons = @splat(.incumbent),
         .estimate_nanoseconds = @splat(null),
