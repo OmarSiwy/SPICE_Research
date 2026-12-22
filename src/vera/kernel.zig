@@ -37,7 +37,7 @@ pub fn Kernel(comptime V: type, comptime K: type, comptime shape: type, comptime
     const T = tables.Tables(V);
     const n = K.unknowns.len;
     comptime {
-        assert(std.mem.eql(u8, K.vera_version, V.vera_version));
+        if (!std.mem.eql(u8, K.vera_version, V.vera_version)) @compileError("kernel " ++ name ++ " and its model come from two versions of VerA");
         assert(K.unknowns.len <= 64);
         for (K.unknowns[0..T.terminal_count], 0..) |unknown, terminal| assert(unknown == terminal);
         assert(T.instance_fields.len == 1); // `mfactor`, which the kernel applies

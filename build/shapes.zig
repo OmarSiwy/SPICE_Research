@@ -57,6 +57,7 @@ const ptm45 = [_]Shape.Card{
     .{ .path = "models/cards/ptm45hp_nmos.zon", .parameters = mos("0.1e-6", "45e-9", junctions("0.0105e-12", "0.41e-6")) },
     .{ .path = "models/cards/ptm45hp_pmos.zon", .parameters = mos("0.2e-6", "45e-9", junctions("0.021e-12", "0.61e-6")) },
 };
+
 /// The shape as Zig: `units`, `reference` and `cards`, each card its
 /// file's `parameters` and the `geometry` the shape adds.
 pub fn cardsModule(b: *Build, shape: Shape) *Build.Module {
