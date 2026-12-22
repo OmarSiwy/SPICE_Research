@@ -11,6 +11,7 @@ Groups added:
   free    no transistor at all: a line, and a supply grid with many slow loads
   stiff   request 38's circuit (0.5 ohm, 20 fF, 10 fs a mesh point) at the sizes it was reported to fail, and a mesh a
           hundred times stiffer
+  period  driven circuits with a period: an amplifier (the iterations batch's circuit) and random logic on one clock
   skew    pins that ramp one after another, each start 3 ps or less behind the one before (r3-S3's circuit)
 """
 import json
@@ -27,6 +28,7 @@ GROUPS = {
     "big": (["logic_10k"], ["logic_10k", "sram_10k", "tran_chain_10k", "tran_post_2k"]),
     "free": (["line_200", "grid_400"], ["line_2k", "grid_2k"]),
     "stiff": (["mesh_16", "mesh_16_stiff"], ["mesh_16", "mesh_16_stiff", "mesh_600"]),
+    "period": (["opamp_loop", "logic_clocked"], ["opamp_loop", "logic_clocked"]),
     "skew": (["skew_17", "skew_50"], ["skew_17", "skew_50", "skew_150"]),
 }
 RECORD = os.path.join(HERE, "cases.json")
@@ -86,7 +88,35 @@ def skew(pins):
     return compare.with_analysis(d, ("tran", 10e-12, 1e-9))
 
 
-OWN = {"line_200": lambda: line(200), "line_2k": lambda: line(2000), "grid_400": lambda: supply_grid(20), "grid_2k": lambda: supply_grid(45),
+def opamp():
+    """Five-transistor stage and a common-source second stage, compensated, as a follower that takes a 200 mV step and back."""
+    d = compare.Description()
+    d.vdc("vdd", "vdd", "0", compare.SUPPLY)
+    d.vdc("vbias", "bias", "0", 0.55)
+    d.vpulse("vin", "plus", "0", 0.55, 0.75, 0.2e-9, 20e-12, 20e-12, 1.8e-9, 4e-9)
+    d.m("nch", 3.2, "tail", "bias", "0", "0")
+    d.m("nch", 3.2, "mirror", "out", "tail", "0")
+    d.m("nch", 3.2, "first", "plus", "tail", "0")
+    d.m("pch", 1.6, "mirror", "mirror", "vdd", "vdd")
+    d.m("pch", 1.6, "first", "mirror", "vdd", "vdd")
+    d.m("pch", 6.4, "out", "first", "vdd", "vdd")
+    d.m("nch", 6.4, "out", "bias", "0", "0")
+    d.c("out", "zero", 10e-15)
+    d.r("zero", "first", 1e3)
+    d.c("out", "0", 5e-15)
+    return compare.with_analysis(d, ("tran", 10e-12, 4e-9))
+
+
+def clocked():
+    """`logic_100` with its eight clocks at one period of 400 ps, each at its own phase."""
+    d = compare.logic(5, 6)
+    period = 400e-12
+    d.sources = [(n, p, m, ("pulse", (0.0, compare.SUPPLY, (20 + 40 * int(n[2:])) * PS, 20 * PS, 20 * PS, period / 2 - 20 * PS, period)) if n.startswith("vp") else kind, ac)
+                 for n, p, m, kind, ac in d.sources]
+    return compare.with_analysis(d, ("tran", 10e-12, 2e-9))
+
+
+OWN = {"opamp_loop": opamp, "logic_clocked": clocked, "line_200": lambda: line(200), "line_2k": lambda: line(2000), "grid_400": lambda: supply_grid(20), "grid_2k": lambda: supply_grid(45),
        "mesh_16": lambda: pulsed_mesh(4, 4, 2), "mesh_16_stiff": lambda: pulsed_mesh(4, 4, 2, 0.005),
        "skew_17": lambda: skew(17), "skew_50": lambda: skew(50), "skew_150": lambda: skew(150)}
 

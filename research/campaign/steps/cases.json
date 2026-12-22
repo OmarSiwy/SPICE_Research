@@ -59,6 +59,18 @@
    "steps": 101
   }
  },
+ "logic_clocked": {
+  "files": {
+   ".fine": "c1032fdb2297a744",
+   ".ngspice": "c64c41fb47ebb39d",
+   ".txt": "f84ad21da64b7959"
+  },
+  "tran": {
+   "iterations": 1403,
+   "rejected": 0,
+   "steps": 504
+  }
+ },
  "mesh_16": {
   "files": {
    ".fine": "dd3311cecaa3a672",
@@ -81,6 +93,18 @@
    "iterations": 276,
    "rejected": 0,
    "steps": 119
+  }
+ },
+ "opamp_loop": {
+  "files": {
+   ".fine": "9254b4c58eace419",
+   ".ngspice": "b8adaef9abd48853",
+   ".txt": "7c7ff1b7cf2fb32a"
+  },
+  "tran": {
+   "iterations": 847,
+   "rejected": 0,
+   "steps": 419
   }
  },
  "skew_150": {
