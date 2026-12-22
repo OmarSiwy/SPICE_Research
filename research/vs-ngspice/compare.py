@@ -91,6 +91,9 @@ def card(name):
     return re.sub(r"^\.model\s+\S+", f".model {name}", line, flags=re.I), parameters
 
 
+# Newton iterations a transient takes beyond ngspice's, by case, and why (docs/DECISIONS.md SC4):
+# an iteration a FET voltage limit alone refused, or the wave-order start's last digits.
+EXTRA_ITERATIONS = {"sram_100": 3, "logic_1k": 5, "ring_1k": 2, "ring_10k": 5}
 SWINGING = None  # the watch list of a case that watches the nodes that switch
 
 
@@ -604,6 +607,15 @@ def ngspice_answers(description, result, out_path):
 
 # ---- comparing ----
 
+def compare_counts(name, ngspice, core):
+    """Whether a transient took ngspice's points and rejections, and its
+    iterations plus at most the case's known extras."""
+    extra = core["steps"]["iterations"] - int(ngspice["transient_iterations"])
+    return {"points": core["points"] - int(ngspice["accepted"]), "rejected": core["steps"]["rejected"] - int(ngspice["rejected"]),
+            "iterations": extra, "agree": core["points"] == int(ngspice["accepted"]) and
+            core["steps"]["rejected"] == int(ngspice["rejected"]) and 0 <= extra <= EXTRA_ITERATIONS.get(name, 0)}
+
+
 def watch_swinging(description, work, name):
     """For a case that watches what switches: one ngspice run with every node
     kept picks `WATCHED` nodes, spread over the declared order, among those
@@ -772,6 +784,8 @@ def measure(name, runs, extras):
                                                                   ngspice_answers(description, osdi_runs[-1], osdi_out))
         for key in variants:
             record[key] = core_summary(core_runs[key])
+        if kind == "tran":
+            record["counts_beyond_ngspice"] = compare_counts(name, record["ngspice"], record["core_1"])
         instr = run_ngspice(NGSPICE_INSTR, deck, work, name + "_instr")
         record["ngspice_bsim4"] = bsim4_instr(instr["log"])
         record["profile"] = profile("release_probe", description, work, name)
@@ -883,6 +897,8 @@ def summary(record):
               f"{core['build_run_s']['max'] * 1e3:.3f}] (build {core['build_s']['median'] * 1e3:.3f}) ratio {ratio:.2f}; "
               f"iterations {core['iterations']} steps {core['steps']} {core['continuation']}")
     print(f"  agreement {record['agreement']}; one and two workers bitwise {record['bitwise_one_two_workers']}")
+    if "counts_beyond_ngspice" in record:
+        print(f"  steps beyond ngspice's {record['counts_beyond_ngspice']}")
     print(f"  bsim4 {record['ngspice_bsim4']}")
 
 
