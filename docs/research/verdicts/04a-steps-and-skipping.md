@@ -29,6 +29,8 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). Parallel-in
 - **Improve or reopen.** Kill line: grid or iterations change. Until it lands, 28% is the cheapest gain on the list.
 - **Evidence.** measured, prototype. [FIDELITY 1. The fidelity table](../sources/lead/FIDELITY.md#1-the-fidelity-table); [r5 small 2. Independent](../sources/r5/small/REPORT.md#2-independent-check-of-timeloops-r1); [r5 timeloop 2.1 R1](../sources/r5/timeloop/REPORT.md#21-r1-first-order-replay). Code: PLAN step 2; `assembly.acceptStep`.
 
+**2026-12-22, campaign.** Its kill line (grid or iterations change) was run: the testbed takes charges and currents of an accepted point from its last iterate and evaluates nothing there, and gives ngspice's steps, rejections and iterations on all 13 fast transients and at 10,000 transistors. An evaluation there would add steps / iterations: 39% on `tran_chain_100`, 38% on `logic_100`, 35% on `logic_10k`. With a replay it would cost a test. [report](../../../research/campaign/evaluations/REPORT.md).
+
 ### r5-passes Step passes as few vector sweeps: TAKEN
 
 - **What it is.** Keep the charge history as a ring of planes so an accept copies nothing, and run the predictor, the truncation test and the archive over whole vectors.
@@ -61,6 +63,8 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). Parallel-in
 - **Assumed; does it still hold?** Superseded by [r5t-R1](04a-steps-and-skipping.md#r5t-r1-first-order-replay-taken), which kept its half that worked (the first iterate) and changed the key.
 - **Improve or reopen.** Remove it when replay lands, or keep it as the threshold-zero oracle.
 - **Evidence.** measured in core. [r3 prelayout P1. Bypass](../sources/r3/prelayout/REPORT.md#p1-bypass-that-admits-the-first-iterate); [FIDELITY 1. The fidelity table](../sources/lead/FIDELITY.md#1-the-fidelity-table); [DECISIONS RM1](../../DECISIONS.md#the-remaining-items-plan-phase-7). Code: `src/solver/nonlinear/bypass.zig`.
+
+**2026-12-22, campaign.** The testbed agrees: even at vntol, three orders looser than a bit, busy circuits keep 54 to 85% of their evaluations. [report](../../../research/campaign/evaluations/REPORT.md).
 
 ### r3-dedup Unique-state evaluation (P2): OPEN: re-judge
 

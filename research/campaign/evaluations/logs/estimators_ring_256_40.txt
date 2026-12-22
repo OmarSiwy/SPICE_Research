@@ -1,0 +1,8 @@
+ring period (ps): 20 parameters, 256 runs, truth mean 0.92366 sigma 13.512
+  plain                                    gain: mean       1.0x  sigma      1.0x   bias over its error 0.8, 1.4
+  Sobol (r3-X4, D-R16)                     gain: mean     956.2x  sigma      7.7x   bias over its error 0.1, 1.7
+  Sobol, strongest first (R3-X4o)          gain: mean     671.3x  sigma     12.0x   bias over its error 2.5, 0.4
+  linear control (r1-A5)                   gain: mean     858.2x  sigma     87.9x   bias over its error 2.0, 0.9
+  linear control + Sobol                   gain: mean    3160.6x  sigma    313.4x   bias over its error 0.8, 3.2
+  curved along 3 (r2-adj2)                 gain: mean    1200.1x  sigma    120.5x   bias over its error 2.5, 1.2
+  one-parameter fit as control (r4-Y2c)    gain: mean    1571.6x  sigma    938.5x   bias over its error 3.5, 5.5

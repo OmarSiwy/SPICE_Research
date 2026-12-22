@@ -1,0 +1,2 @@
+/home/claude/work/build/count.sh: line 6: syntax error near unexpected token `('
+/home/claude/work/build/count.sh: line 6: `uld deadlock with timed.sh (22 Dec, 10:50): use build.sh.'
