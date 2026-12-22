@@ -19,9 +19,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 MATRIX = os.path.join(HERE, "..", "matrix")
 sys.dont_write_bytecode = True
 sys.path[:0] = [HERE, MATRIX, os.path.join(HERE, "..", "..", "testbed"), os.path.join(HERE, "..", "..", "vs-ngspice")]
+import reference  # noqa: E402  (first: vs-ngspice has a module of that name)
 import cases  # noqa: E402
 import compare  # noqa: E402
-import reference  # noqa: E402
 import settle  # noqa: E402
 import stock  # noqa: E402
 

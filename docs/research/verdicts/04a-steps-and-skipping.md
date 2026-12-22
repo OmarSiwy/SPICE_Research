@@ -324,3 +324,10 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). Parallel-in
 - **What it is.** A truncation test that acts, in place of ngspice's.
 - **Why it is out.** Under a second-order method an honest test asks for more steps, not fewer: what ngspice gets wrong it does not notice. The better test pays only with a better order.
 - **Evidence.** measured, testbed, 2026-12-22 (worse). [report](../../../research/campaign/steps/REPORT.md).
+
+### c-cap No longest step: truncation alone sets the step: DISCARDED
+
+- **What it is.** ngspice caps its step at the print step; this lifts the cap and leaves the truncation test alone in charge.
+- **Why it is out.** Its line asked for 1.2x fewer iterations at equal error on the large cases at the best `trtol`. `logic_1k` takes a third more at each of 7, 1 and 0.3; `sram_10k` reaches 1.19x. (3.5, also named in the line, was not run: it lies between 7 and 1, and `logic_1k` gives 0.73x at both.) At its defaults it errs up to 27 times ngspice on chains and rings.
+- **What it teaches.** The print step is what holds ngspice's accuracy on chains and rings, not the truncation test.
+- **Evidence.** measured, testbed, 2026-12-22 (worse). [report](../../../research/campaign/steps/REPORT.md).
