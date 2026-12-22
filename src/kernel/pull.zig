@@ -187,7 +187,7 @@ fn listedAt(comptime W: usize, comptime weighted: bool, pool: *exec.Pool, contex
     pool.run(@divCeil(context.span[1] - context.span[0], reduce.slots_per_chunk), context, struct {
         fn chunk(shared: *const ListedContext, index: u32, _: u32) void {
             const first = @as(usize, shared.span[0]) + @as(usize, index) * reduce.slots_per_chunk;
-            const end = @min(shared.span[1], first + reduce.slots_per_chunk);
+            const end: usize = @min(shared.span[1], first + reduce.slots_per_chunk);
             const lanes = shared.lane_count;
             const wide_end = lanes / W * W;
             const from = shared.pull.from;
