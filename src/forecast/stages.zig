@@ -102,12 +102,12 @@ pub const Stages = struct {
     rows: []const Row = &.{},
     evaluations: []const Evaluation = &.{},
 
-    /// Whether some list is empty, unsorted, or holds a value that is not positive.
+    /// Whether some list is empty, unsorted, or holds a time that is negative, or a ratio or a size that is not positive.
     pub fn flawed(stages: Stages) bool {
         for (stages.rows) |row| {
             if (row.rows.len == 0 or row.threads == 0) return true;
             for (row.rows, 0..) |time, index| {
-                if (!positive(time.microseconds) or time.size == 0) return true;
+                if (!(std.math.isFinite(time.microseconds) and time.microseconds >= 0) or time.size == 0) return true;
                 if (index > 0 and row.rows[index - 1].size >= time.size) return true;
             }
         }

@@ -1,0 +1,263 @@
+//! Suite: what a front end calls before it runs a circuit (`advise`), on
+//! circuits built through the public builder: the plan it foretells is the
+//! plan a run follows, the rounds a run took lie on its least, the record
+//! of a run teaches the next answer, and an unmeasured or unbuilt way is
+//! never picked. Prices come from a machine file written here, never from
+//! this host's clock, so nothing depends on how busy it is.
+//! Cites: docs/DECISIONS.md FC1 to FC9.
+
+const std = @import("std");
+const testing = std.testing;
+const advise = @import("advise");
+const bench_cards = @import("bench_cards");
+const circuits = @import("circuits");
+const core = @import("core");
+const exec = @import("exec");
+const forecast = @import("forecast");
+const plan = @import("plan");
+const probe = @import("probe");
+const run = @import("run");
+
+/// The machine of these tests: two cores, a card, and a stage row for each analysis.
+const hardware: advise.Hardware = .{ .cpu = "fixture", .cores = 2 };
+
+/// A calibration of `hardware` in `arena`: every kernel of `circuit`'s plan
+/// at 1 us a device, every stage at 1 us a round on one thread and 0.6 on two.
+fn calibrationOf(arena: std.mem.Allocator, circuit: *const core.circuit.Circuit, cards: []const plan.machine.Card) !advise.calibration.Calibration {
+    const bare: plan.machine.Machine = .{ .host = .{ .name = "bare" } };
+    const planned = try run.preview(testing.allocator, arena, testing.io, operatingPoint(circuit, &bare));
+    const kernels = planned.rows[0].features.models;
+    var models: std.ArrayList(plan.machine.HostModel) = .empty;
+    for (kernels, 0..) |model, index| {
+        for (kernels[0..index]) |earlier| {
+            if (std.mem.eql(u8, earlier.kernel, model.kernel)) break;
+        } else try models.append(arena, .{ .kernel = model.kernel, .evaluate = &.{
+            .{ .size = 1, .microseconds = 1, .evidence = .measured },
+            .{ .size = 1000, .microseconds = 1000, .evidence = .measured },
+        } });
+    }
+    var rows: std.ArrayList(forecast.Row) = .empty;
+    var evaluations: std.ArrayList(forecast.Evaluation) = .empty;
+    for (std.enums.values(forecast.Kind)) |kind| for ([_]u32{ 1, 2 }) |threads| {
+        const each: f64 = if (threads == 1) 1 else 0.6;
+        const ratio = try arena.dupe(forecast.RatioRow, &.{.{ .size = 1, .ratio = each }});
+        try evaluations.append(arena, .{ .kind = kind, .threads = threads, .rows = ratio });
+        const time = try arena.dupe(plan.machine.TimeRow, &.{.{ .size = 1_000_000, .microseconds = each, .evidence = .measured }});
+        for (forecast.run_regions) |region| if (region != .evaluate) try rows.append(arena, .{ .kind = kind, .region = region, .threads = threads, .rows = time });
+    };
+    return .{
+        .hardware = hardware,
+        .machine = .{ .host = .{
+            .name = "fixture",
+            .cores = .{ .value = 2, .evidence = .measured },
+            .factor = .{ .nanoseconds_per_pair = .{ .value = 0.5, .evidence = .measured } },
+            .models = models.items,
+        }, .cards = cards },
+        .stages = .{ .rows = rows.items, .evaluations = evaluations.items },
+    };
+}
+
+fn chain(stages: u32) !core.circuit.Circuit {
+    return circuits.cmosChain(testing.allocator, .bsim4va, .{ .stages = stages, .pulse = true, .n = bench_cards.bsim4_nch.parameters, .p = bench_cards.bsim4_pch.parameters });
+}
+
+fn operatingPoint(circuit: *const core.circuit.Circuit, machine: *const plan.machine.Machine) run.Session {
+    return .{ .circuit = circuit, .queries = &.{.{ .analysis = run.tagOf("op"), .params = 0 }}, .parameters = .{ .op = &.{.{}} }, .machine = machine };
+}
+
+fn transient(circuit: *const core.circuit.Circuit, machine: *const plan.machine.Machine) run.Session {
+    return .{
+        .circuit = circuit,
+        .queries = &.{.{ .analysis = run.tagOf("tran"), .params = 0 }},
+        .parameters = .{ .op = &.{.{}}, .tran = &.{.{ .end = 0.3e-9, .print_step = 10e-12 }} },
+        .machine = machine,
+    };
+}
+
+test "a preview holds the plan a run then follows, of the query and of what it needs first" {
+    // Oracle: the plan the run itself reports, choice by choice; and the plan `place` gives again
+    // from the features and the pins the preview kept.
+    const gpa = testing.allocator;
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    var circuit = try chain(3);
+    defer circuit.deinit();
+    const calibration = try calibrationOf(arena.allocator(), &circuit, &.{});
+    const session = transient(&circuit, &calibration.machine);
+    const preview = try run.preview(gpa, arena.allocator(), testing.io, session);
+    try testing.expectEqual(@as(?run.Refusal, null), preview.refusal);
+    try testing.expectEqual(@as(usize, 2), preview.rows.len);
+    try testing.expectEqual(run.tagOf("op"), preview.rows[1].query.analysis);
+    var pool: exec.Pool = try .init(gpa, testing.io, 1);
+    defer pool.deinit(gpa);
+    var ledger: probe.Ledger = try .init(gpa, 1, 5);
+    defer ledger.deinit(gpa);
+    const report = try run.run(gpa, arena.allocator(), testing.io, &pool, &ledger, session);
+    try testing.expectEqualDeep(report.plans[0].?, preview.rows[0].plan);
+    for (preview.rows) |*row| try testing.expectEqualDeep(row.plan, try plan.place(&calibration.machine, &row.features, session.contract, row.pins));
+}
+
+test "the pick is the quicker thread count, a pin is kept, and the rounds bound the run" {
+    // Oracle: the fixture's own prices: every stage on two threads costs 0.6 of one, so two
+    // win; with one pinned there is nothing to choose. The run's own attempts are no fewer than
+    // the least the answer gave.
+    const gpa = testing.allocator;
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    var circuit = try chain(3);
+    defer circuit.deinit();
+    const calibration = try calibrationOf(arena.allocator(), &circuit, &.{});
+    const known: advise.Known = .{ .calibration = &calibration, .hardware = hardware };
+    var session = transient(&circuit, &calibration.machine);
+    const answer = try advise.ask(gpa, arena.allocator(), testing.io, session, known);
+    const pick = answer.pick().?;
+    try testing.expectEqual(@as(u32, 2), pick.threads);
+    try testing.expectEqual(@as(u32, 1), answer.runnerUp().?.threads);
+    try testing.expectEqual(forecast.Basis.measured, pick.basis());
+    try testing.expectEqual(@as(?plan.Reason, .no_card), answer.card_refused);
+    try testing.expectEqual(@as(usize, 0), pick.queries[0].forecast.?.unpriced().count());
+
+    session.overrides.threads = 1;
+    const pinned = try advise.ask(gpa, arena.allocator(), testing.io, session, known);
+    try testing.expectEqual(@as(usize, 1), pinned.options.len);
+    try testing.expectEqual(@as(u32, 1), pinned.pick().?.threads);
+
+    var pool: exec.Pool = try .init(gpa, testing.io, 1);
+    defer pool.deinit(gpa);
+    var ledger: probe.Ledger = try .init(gpa, 1, 2);
+    defer ledger.deinit(gpa);
+    session.overrides = pinned.pick().?.pins;
+    const report = try run.run(gpa, arena.allocator(), testing.io, &pool, &ledger, session);
+    const steps = pinned.pick().?.queries[0].forecast.?.rounds.steps;
+    try testing.expect(@as(f64, @floatFromInt(report.steps[0].accepted + report.steps[0].rejected)) >= steps.low);
+}
+
+test "a run's record gives the same circuit its own counts back, and only it" {
+    // Oracle: the report of the run the record was made from.
+    const gpa = testing.allocator;
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    var circuit = try chain(3);
+    defer circuit.deinit();
+    const calibration = try calibrationOf(arena.allocator(), &circuit, &.{});
+    var known: advise.Known = .{ .calibration = &calibration, .hardware = hardware };
+    var session = transient(&circuit, &calibration.machine);
+    const answer = try advise.ask(gpa, arena.allocator(), testing.io, session, known);
+    const pick = answer.pick().?;
+    session.overrides = pick.pins;
+    var pool: exec.Pool = try .init(gpa, testing.io, pick.threads);
+    defer pool.deinit(gpa);
+    var ledger: probe.Ledger = try .init(gpa, pick.threads, @intCast(pick.queries.len));
+    defer ledger.deinit(gpa);
+    const report = try run.run(gpa, arena.allocator(), testing.io, &pool, &ledger, session);
+    const record = advise.record(&answer, pick, session, known, &report, &ledger, 0.5).?;
+    try testing.expectEqual(@as(f64, 0.5), record.taken_seconds);
+
+    known.log = &.{record};
+    const again = try advise.ask(gpa, arena.allocator(), testing.io, session, known);
+    const told = again.pick().?.queries[0].forecast.?;
+    try testing.expect(told.habits.same_circuit);
+    try testing.expectApproxEqRel(@as(f64, @floatFromInt(report.steps[0].iterations)), told.rounds.iterations.middle, 1e-12);
+    // One device more is another circuit.
+    var other = try chain(4);
+    defer other.deinit();
+    const elsewhere = try advise.ask(gpa, arena.allocator(), testing.io, transient(&other, &calibration.machine), known);
+    try testing.expect(!elsewhere.pick().?.queries[0].forecast.?.habits.same_circuit);
+}
+
+test "another machine's calibration is borrowed and widens every price" {
+    // Oracle: the bands of the bases, 1.3 and 3, on one set of prices; the set-up, which is
+    // timed on this host, is taken off both.
+    const gpa = testing.allocator;
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    var circuit = try chain(2);
+    defer circuit.deinit();
+    const calibration = try calibrationOf(arena.allocator(), &circuit, &.{});
+    const session = operatingPoint(&circuit, &calibration.machine);
+    const own = try advise.ask(gpa, arena.allocator(), testing.io, session, .{ .calibration = &calibration, .hardware = hardware });
+    const lent = try advise.ask(gpa, arena.allocator(), testing.io, session, .{ .calibration = &calibration, .hardware = .{ .cpu = "another", .cores = 2 } });
+    try testing.expectEqual(forecast.Basis.measured, own.pick().?.basis());
+    try testing.expectEqual(forecast.Basis.borrowed, lent.pick().?.basis());
+    const measured = own.pick().?.queries[0].forecast.?.seconds;
+    const borrowed = lent.pick().?.queries[0].forecast.?.seconds;
+    try testing.expectApproxEqRel(measured.middle, borrowed.middle, 1e-12);
+    try testing.expectApproxEqRel(measured.high / 1.3 * 3, borrowed.high, 1e-12);
+}
+
+test "a card this build cannot run on, or nobody measured, is shown and never picked" {
+    // Oracle: the owner's rule (no card on an unmeasured price) and request 45 (no card body), on a
+    // card a thousand times faster than the host by its rows: measured, then published.
+    const gpa = testing.allocator;
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    var circuit = try chain(2);
+    defer circuit.deinit();
+    const host_only = try calibrationOf(arena.allocator(), &circuit, &.{});
+    for ([_]struct { plan.machine.Evidence, advise.Standing }{ .{ .measured, .not_built }, .{ .published, .not_measured } }) |case| {
+        const models = try arena.allocator().alloc(plan.machine.CardModel, host_only.machine.host.models.len);
+        for (host_only.machine.host.models, models) |host_model, *model| model.* = .{ .kernel = host_model.kernel, .evaluate = &.{
+            .{ .size = 1, .microseconds = 0.002, .evidence = .measured },
+            .{ .size = 1000, .microseconds = 0.003, .evidence = .measured },
+        } };
+        const constant: plan.machine.Known(f64) = .{ .value = 0.001, .evidence = case[0] };
+        const calibration = try calibrationOf(arena.allocator(), &circuit, &.{.{
+            .name = "fixture card",
+            .backend = .cuda,
+            .oracle_passed = true,
+            .memory_bytes = .{ .value = 1 << 34, .evidence = .published },
+            .driver_start_milliseconds = constant,
+            .evaluate_fixed_microseconds = constant,
+            .bus_gigabytes_per_second = constant,
+            .models = models,
+        }});
+        const answer = try advise.ask(gpa, arena.allocator(), testing.io, operatingPoint(&circuit, &calibration.machine), .{ .calibration = &calibration, .hardware = hardware });
+        try testing.expectEqual(exec.Backend.cpu, answer.pick().?.backend);
+        const last = answer.options[answer.options.len - 1];
+        try testing.expectEqual(exec.Backend.cuda, last.backend);
+        try testing.expectEqual(case[1], last.standing);
+    }
+}
+
+test "a pin the session cannot have is the answer's refusal, not a time" {
+    // Oracle: three threads on a machine of two cores, which `place` refuses.
+    const gpa = testing.allocator;
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    var circuit = try chain(2);
+    defer circuit.deinit();
+    const calibration = try calibrationOf(arena.allocator(), &circuit, &.{});
+    var session = operatingPoint(&circuit, &calibration.machine);
+    session.overrides.threads = 3;
+    const answer = try advise.ask(gpa, arena.allocator(), testing.io, session, .{ .calibration = &calibration, .hardware = hardware });
+    try testing.expectEqual(plan.Field.threads, answer.refusal.?.pin.field);
+    try testing.expectEqual(@as(?*const advise.Option, null), answer.pick());
+}
+
+test "the answer in words fits a phone and says what is missing, and the JSON parses" {
+    // Oracle: 44 characters a line, the words a person must find, and the standard
+    // library's own JSON reader.
+    const gpa = testing.allocator;
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    var circuit = try chain(2);
+    defer circuit.deinit();
+    const calibration = try calibrationOf(arena.allocator(), &circuit, &.{});
+    const session = transient(&circuit, &calibration.machine);
+    const elsewhere: advise.Known = .{ .calibration = &calibration, .hardware = .{ .cpu = "another", .cores = 2 } };
+    const answer = try advise.ask(gpa, arena.allocator(), testing.io, session, elsewhere);
+    var text: std.Io.Writer.Allocating = .init(gpa);
+    defer text.deinit();
+    try advise.print(&answer, elsewhere, &text.writer);
+    var lines = std.mem.splitScalar(u8, text.written(), '\n');
+    while (lines.next()) |line| try testing.expect(line.len <= 60);
+    for ([_][]const u8{ "between", "Runs on the CPU, 2 threads", "Next: the CPU, 1 thread", "NOT CALIBRATED", "no such run is logged", "Change it with" }) |words| {
+        try testing.expect(std.mem.find(u8, text.written(), words) != null);
+    }
+    text.clearRetainingCapacity();
+    try advise.printJson(&answer, elsewhere, &text.writer);
+    const parsed = try std.json.parseFromSlice(std.json.Value, gpa, text.written(), .{});
+    defer parsed.deinit();
+    try testing.expectEqual(false, parsed.value.object.get("calibrated_here").?.bool);
+    try testing.expectEqual(@as(usize, 2), parsed.value.object.get("options").?.array.items.len);
+}

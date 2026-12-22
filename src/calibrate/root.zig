@@ -11,6 +11,7 @@
 //! docs/ARCHITECTURE.md section 14.
 //!
 //! Contents:
+//! - `pub const hardware`: what this machine says it is.
 //! - `pub const host`, `pub const card`, `pub const timing`, `pub const problems`: the parts.
 //! - `pub const Options = struct`: what one calibration times and records.
 //! - `pub const full: Options`, `pub const quick: Options`: the two size sets.
@@ -23,6 +24,8 @@ const Allocator = std.mem.Allocator;
 const plan = @import("plan");
 const Machine = plan.machine.Machine;
 
+/// What this machine says it is, to match a saved calibration by.
+pub const hardware = @import("hardware.zig");
 /// The host's rows.
 pub const host = @import("host.zig");
 /// A card's rows.
@@ -159,6 +162,7 @@ test date {
 }
 
 test {
+    _ = hardware;
     _ = host;
     _ = timing;
     _ = problems;

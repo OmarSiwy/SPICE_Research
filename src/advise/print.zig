@@ -1,0 +1,229 @@
+//! An answer as a person reads it, on a phone's width, and as a program
+//! does: the time as a range, the way picked and why, the next way and its
+//! time, what the time rests on, what it needs, and how to choose otherwise.
+//! Cites: docs/DECISIONS.md FC9.
+//!
+//! Contents:
+//! - `pub fn print(answer: *const Answer, known: Known, writer: *std.Io.Writer) std.Io.Writer.Error!void`
+//! - `pub fn printJson(answer: *const Answer, known: Known, writer: *std.Io.Writer) std.Io.Writer.Error!void`
+//! - `pub const Duration = struct`: seconds in the unit a person would say them in.
+//!     - `pub fn format(duration: Duration, writer: *std.Io.Writer) std.Io.Writer.Error!void`
+
+const std = @import("std");
+const assert = std.debug.assert;
+const core = @import("core");
+const exec = @import("exec");
+const forecast = @import("forecast");
+const plan = @import("plan");
+const asking = @import("ask.zig");
+const Answer = asking.Answer;
+const Known = asking.Known;
+const Option = asking.Option;
+
+/// Seconds, written in the unit a person would say them in.
+pub const Duration = struct {
+    seconds: f64,
+
+    /// Two digits, or three from 100 up: 1.8 ms, 24 s, 3.5 min.
+    pub fn format(duration: Duration, writer: *std.Io.Writer) std.Io.Writer.Error!void {
+        const units = [_]struct { f64, []const u8 }{ .{ 86400, "days" }, .{ 3600, "h" }, .{ 60, "min" }, .{ 1, "s" }, .{ 1e-3, "ms" }, .{ 1e-6, "us" } };
+        const size, const name = for (units, 0..) |unit, index| {
+            // A unit is used from one and a half of it: 80 s, not 1.3 min.
+            if (duration.seconds >= unit[0] * @as(f64, if (index < 3) 1.5 else 1)) break unit;
+        } else units[units.len - 1];
+        const count = duration.seconds / size;
+        if (count < 9.95) try writer.print("{d:.1} {s}", .{ count, name }) else try writer.print("{d:.0} {s}", .{ count, name });
+    }
+};
+
+/// Writes `answer` as lines of at most 44 characters, but for the names of hardware.
+pub fn print(answer: *const Answer, known: Known, writer: *std.Io.Writer) std.Io.Writer.Error!void {
+    if (answer.refusal) |why| {
+        try writer.writeAll("This circuit would not run: ");
+        try printRefusal(why, writer);
+        return writer.writeByte('\n');
+    }
+    const best = answer.pick() orelse &answer.options[0];
+    const seconds = best.seconds;
+    try writer.print("About {f}\n  between {f} and {f}\n", .{ said(seconds.middle), said(seconds.low), said(seconds.high) });
+
+    try writer.writeAll("\nRuns on ");
+    try printWhere(best, writer);
+    try writer.print("\n  {s}\n", .{reasonOf(answer, best)});
+    if (answer.runnerUp()) |next| {
+        try writer.writeAll("Next: ");
+        try printWhere(next, writer);
+        try writer.print(", {f}\n", .{said(next.seconds.middle)});
+        if (next.standing != .runs) try writer.print("  {s}\n", .{next.standing.text()});
+    }
+    if (answer.card_refused) |why| try writer.print("No graphics card: {s}\n", .{why.text()});
+
+    try writer.writeAll("\nRests on\n");
+    try printBasis(best, known, writer);
+    try printCounts(best, writer);
+    if (answer.uncovered) try writer.writeAll("  NOT COUNTED: an analysis no forecast covers\n");
+
+    const placed = &best.queries[0].plan;
+    try writer.print("\nMethod {t}, {t},\n  {t}, vectors of {d}\n", .{ placed.what.integrator, placed.what.linear, placed.where.ordering, placed.where.lane_width.lanes() });
+    try writer.print("Memory about {d} MB\n", .{@max(1, answer.bytes >> 20)});
+    try writer.writeAll("Change it with threads=1, evaluate=cpu,\n  linear=sparse_lu, lane_width=w4 and others\n");
+}
+
+/// Writes `answer` as one JSON object: every option with its terms.
+pub fn printJson(answer: *const Answer, known: Known, writer: *std.Io.Writer) std.Io.Writer.Error!void {
+    var json: std.json.Stringify = .{ .writer = writer, .options = .{ .whitespace = .indent_2 } };
+    try json.beginObject();
+    try json.objectField("refused");
+    try json.write(if (answer.refusal) |why| @as(?[]const u8, @tagName(why)) else null);
+    try json.objectField("calibrated_here");
+    try json.write(known.measuredHere());
+    try json.objectField("setup_seconds");
+    try json.write(answer.setup_seconds);
+    try json.objectField("bytes");
+    try json.write(answer.bytes);
+    try json.objectField("not_covered");
+    try json.write(answer.uncovered);
+    try json.objectField("no_card_because");
+    try json.write(if (answer.card_refused) |why| @as(?[]const u8, @tagName(why)) else null);
+    // The first option is the pick where it runs.
+    try json.objectField("options");
+    try json.beginArray();
+    for (answer.options) |*option| try optionJson(option, &json);
+    try json.endArray();
+    try json.endObject();
+    try writer.writeByte('\n');
+}
+
+// ---- private ----
+
+fn said(seconds: f64) Duration {
+    return .{ .seconds = seconds };
+}
+
+/// `CPU, 2 threads` or `card (cuda)`.
+fn printWhere(option: *const Option, writer: *std.Io.Writer) std.Io.Writer.Error!void {
+    if (option.backend != .cpu) return writer.print("the card ({t})", .{option.backend});
+    try writer.print("the CPU, {d} thread{s}", .{ option.threads, if (option.threads == 1) "" else "s" });
+}
+
+/// Why `best` is the pick, in one clause.
+fn reasonOf(answer: *const Answer, best: *const Option) []const u8 {
+    if (best.standing != .runs) return best.standing.text();
+    var running: usize = 0;
+    for (answer.options) |option| running += @intFromBool(option.standing == .runs);
+    return if (running > 1) "the quicker of the ways it can run here" else "the one way it can run here";
+}
+
+/// What the prices rest on, and what a missing calibration costs.
+fn printBasis(best: *const Option, known: Known, writer: *std.Io.Writer) std.Io.Writer.Error!void {
+    const basis = best.basis();
+    const paced = if (best.queries[0].forecast) |one| one.pace else null;
+    try writer.print("  prices {s}\n", .{basis.text()});
+    if (paced) |pace| try writer.print("  corrected by {d} runs here\n", .{pace.runs});
+    if (!known.measuredHere()) {
+        try writer.print("  NOT CALIBRATED: each price may be off {d:.0}x,\n  not {d:.1}x. Calibrate this machine first.\n", .{ forecast.Basis.borrowed.band(), forecast.Basis.measured.band() });
+    }
+    for (best.queries) |told| if (told.forecast) |*one| {
+        const missing = one.unpriced();
+        if (missing.count() == 0) continue;
+        try writer.writeAll("  NOT COUNTED, no price:");
+        var stages = missing.iterator();
+        while (stages.next()) |region| try writer.print(" {t}", .{region});
+        try writer.writeByte('\n');
+    };
+}
+
+/// The rounds of each query, and the runs they rest on.
+fn printCounts(best: *const Option, writer: *std.Io.Writer) std.Io.Writer.Error!void {
+    for (best.queries) |told| {
+        const one = &(told.forecast orelse continue);
+        const kind: forecast.Kind = told.extent.?;
+        switch (kind) {
+            .tran => try writer.print("  {d:.0} to {d:.0} time steps, {d:.0} to {d:.0}\n  iterations", .{ one.rounds.steps.low, one.rounds.steps.high, one.rounds.iterations.low, one.rounds.iterations.high }),
+            .dc => try writer.print("  {d:.0} points, {d:.0} to {d:.0} iterations", .{ one.rounds.steps.middle, one.rounds.iterations.low, one.rounds.iterations.high }),
+            .op => try writer.print("  start: {d:.0} to {d:.0} iterations", .{ one.rounds.iterations.low, one.rounds.iterations.high }),
+            .ac => {
+                try writer.print("  {d:.0} frequencies\n", .{one.rounds.steps.middle});
+                continue;
+            },
+        }
+        const habits = one.habits;
+        if (habits.same_circuit) {
+            try writer.print(", as this\n  circuit took before\n", .{});
+        } else if (habits.runs == 0) {
+            try writer.writeAll(",\n  assumed: no such run is logged yet\n");
+        } else try writer.print(",\n  from {d} logged runs\n", .{habits.runs});
+    }
+}
+
+fn printRefusal(why: @FieldType(Answer, "refusal"), writer: *std.Io.Writer) std.Io.Writer.Error!void {
+    switch (why.?) {
+        .pin => |pin| try writer.print("{t} cannot be pinned that way ({t})", .{ pin.field, pin.cause }),
+        .not_built => |field| try writer.print("this build has no body for that {t}", .{field}),
+        .structurally_singular => try writer.writeAll("its matrix is singular whatever its values"),
+        .out_of_memory => try writer.writeAll("memory ran out while planning it"),
+    }
+}
+
+fn optionJson(option: *const Option, json: *std.json.Stringify) std.json.Stringify.Error!void {
+    try json.beginObject();
+    try json.objectField("runs");
+    try json.write(option.standing == .runs);
+    try json.objectField("standing");
+    try json.write(option.standing);
+    try json.objectField("backend");
+    try json.write(option.backend);
+    try json.objectField("threads");
+    try json.write(option.threads);
+    try json.objectField("advised_threads");
+    try json.write(option.queries[0].plan.where.threads);
+    try json.objectField("seconds");
+    try json.write(option.seconds);
+    try json.objectField("basis");
+    try json.write(option.basis());
+    try json.objectField("plan");
+    try json.write(.{ .what = option.queries[0].plan.what, .where = option.queries[0].plan.where });
+    try json.objectField("queries");
+    try json.beginArray();
+    for (option.queries) |told| {
+        const one = &(told.forecast orelse continue);
+        try json.beginObject();
+        try json.objectField("analysis");
+        try json.write(@as(forecast.Kind, told.extent.?));
+        try json.objectField("seconds");
+        try json.write(one.seconds);
+        try json.objectField("steps");
+        try json.write(one.rounds.steps);
+        try json.objectField("iterations");
+        try json.write(one.rounds.iterations);
+        try json.objectField("logged_runs");
+        try json.write(one.habits.runs);
+        try json.objectField("pace");
+        try json.write(if (one.pace) |pace| @as(?forecast.Range, pace.ratio) else null);
+        try json.objectField("stages");
+        try json.beginArray();
+        for (one.terms) |term| try json.write(.{
+            .stage = term.region,
+            .rounds = term.rounds.middle,
+            .nanoseconds = if (term.price) |known| @as(?f64, known.nanoseconds) else null,
+            .basis = if (term.price) |known| @as(?forecast.Basis, known.basis) else null,
+        });
+        try json.endArray();
+        try json.endObject();
+    }
+    try json.endArray();
+    try json.endObject();
+}
+
+// ---- tests ----
+
+const testing = std.testing;
+
+test Duration {
+    // Oracle: how a person says them.
+    const cases = [_]struct { f64, []const u8 }{
+        .{ 0.0018, "1.8 ms" }, .{ 0.024, "24 ms" }, .{ 1, "1.0 s" }, .{ 80, "80 s" }, .{ 210, "3.5 min" }, .{ 7200, "2.0 h" }, .{ 3e-7, "0.3 us" }, .{ 864000, "10 days" },
+    };
+    var buffer: [32]u8 = undefined;
+    for (cases) |case| try testing.expectEqualStrings(case[1], try std.fmt.bufPrint(&buffer, "{f}", .{said(case[0])}));
+}

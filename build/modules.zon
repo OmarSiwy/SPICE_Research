@@ -63,6 +63,10 @@
         .{ .name = "calibrate", .path = "src/calibrate/root.zig", .imports = .{ "core", "probe", "exec", "device", "kernel", "solver", "assembly", "plan" } },
         // The spine of a session: below every module it drives.
         .{ .name = "run", .path = "src/run/root.zig", .imports = .{ "core", "probe", "exec", "solver", "device", "assembly", "registry", "output", "techniques", "analyses", "sched", "plan" } },
+        // A plain dump of one circuit and one analysis, for tests and tools: never a netlist.
+        .{ .name = "description", .path = "src/description/root.zig", .imports = .{ "core", "device", "plan", "run" } },
+        // What a front end calls: how long its session will take here, the ways to run it, the calibration, the log's records.
+        .{ .name = "advise", .path = "src/advise/root.zig", .imports = .{ "core", "probe", "exec", "events", "solver", "device", "registry", "circuits", "bench_cards", "plan", "forecast", "calibrate", "run" } },
         // The documents a suite checks, embedded so that an edit to one reruns it.
         .{ .name = "documents", .path = "docs/documents.zig", .tested = false },
         // The bench beside the spine: runs a case of bench/, records its regions and names the weakest.
@@ -85,6 +89,8 @@
     // The program `zig build calibrate` runs: the machine file of this host and its first CUDA card.
     .calibrate = .{ .name = "calibrate_tool", .path = "tools/calibrate.zig", .imports = .{ "plan", "calibrate" } },
     // The program `zig build hotpath` runs under its gate: what a run of each analysis costs the machine.
+    // `circuit-core`: the example front end (estimate, run, calibrate).
+    .command = .{ .name = "command_tool", .path = "tools/circuit_core.zig", .imports = .{ "advise", "description", "exec", "forecast", "probe", "run" } },
     .hotpath = .{ .name = "hotpath_tool", .path = "tools/hotpath/main.zig", .imports = .{ "core", "probe", "exec", "run", "circuits", "bench_cards", "bottleneck" } },
 
     // The codegen probe and the assertion cases: each is built for a fixed
@@ -109,6 +115,8 @@
         .{ .name = "assembly", .path = "tests/assembly.zig", .imports = .{ "core", "exec", "probe=probe_on", "device", "assembly=assembly_on" } },
         .{ .name = "output_round_trip", .path = "tests/output_round_trip.zig", .imports = .{ "core", "output" } },
         .{ .name = "schedule", .path = "tests/schedule.zig", .imports = .{ "core", "exec", "sched" } },
+        // What a front end asks before it runs: the plan foretold, the pick, the record that teaches the next answer.
+        .{ .name = "advise_suite", .path = "tests/advise.zig", .imports = .{ "advise", "bench_cards", "circuits", "core", "exec", "forecast", "plan", "probe", "run" }, .probed = true },
         .{ .name = "placement", .path = "tests/placement/root.zig", .imports = .{ "exec", "plan" } },
         // `probed`: also run against the graph with the probe set the other way.
         .{ .name = "spine", .probed = true, .path = "tests/spine.zig", .imports = .{ "core", "exec", "probe", "device", "output", "sched", "plan", "techniques", "analyses", "run" } },

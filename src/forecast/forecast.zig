@@ -75,6 +75,8 @@ pub const Forecast = struct {
     seconds: Range,
     rounds: Rounds,
     terms: [stages_file.run_regions.len]Term,
+    /// What its rounds rest on.
+    habits: rounds_file.Habits,
     /// The factor the log's runs put on the priced time; null without them.
     pace: ?Pace,
 
@@ -120,7 +122,7 @@ pub const Forecast = struct {
 pub fn of(asked: Asked) Forecast {
     assert(asked.threads >= 1);
     const taken = rounds_file.of(asked.extent, asked.habits);
-    var forecast: Forecast = .{ .seconds = .exactly(0), .rounds = taken, .terms = undefined, .pace = asked.pace };
+    var forecast: Forecast = .{ .seconds = .exactly(0), .rounds = taken, .terms = undefined, .habits = asked.habits, .pace = asked.pace };
     for (stages_file.run_regions, &forecast.terms) |region, *term| {
         const count = stages_file.countOf(asked.extent, region);
         term.* = .{ .region = region, .count = count, .rounds = countIn(taken, count), .price = priceOf(asked, region) };
