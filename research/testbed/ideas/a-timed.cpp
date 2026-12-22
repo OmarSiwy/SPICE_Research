@@ -14,6 +14,10 @@
 // kill: on one core under 15x stock ngspice 45.2 with KLU on logic_10k: the seconds of this loop against ngspice's transient
 //       analysis time, one thread, same machine, same turn (the line ci-relax-timed was given); or over the accuracy limit there; or
 //       a number of iterations or evaluations more than 1% from the testbed's own with the three ideas
+// line for the choice of the factor, written before its first run (22 Dec, 16:30): on every timed case (logic_1k, the four
+//       10,000-transistor circuits, tran_post_2k, digital_pll, caravel_clocking) and every machine timed, the loop with the
+//       choice is at most 10% slower than the better of the two forced ones, the trial's own cost included; where the two are more
+//       than 10% apart it must end on the better one
 // kill-if: accuracy("logic_10k") > 1
 // record: priced at some 280 ms on one core (campaign combined, 22 Dec)
 //
