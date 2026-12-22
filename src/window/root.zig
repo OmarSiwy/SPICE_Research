@@ -455,7 +455,9 @@ fn Window(comptime T: type) type {
             before.swept.wait(io, window.awake, round);
             const turn = before.turnAt(round);
             if (turn.heard.ended or (turn.step == lane.step - 1 and turn.published)) return;
-            before.graded.wait(io, window.awake, round + 1);
+            // A lane that took up a step past the end leaves the run without grading it.
+            before.ready.wait(io, window.awake, round + 1);
+            if (!before.turnAt(round + 1).known.ended) before.graded.wait(io, window.awake, round + 1);
         }
 
         /// The turn of step `step` in round `round`, which its lane must have reached.
