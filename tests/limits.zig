@@ -118,9 +118,11 @@ test "a clamped bulk junction and an iterate that is not a number are refused" {
 }
 
 test "a transient on a resistive supply mesh takes ngspice's steps" {
-    // Oracle: stock ngspice 45.2 on the same deck (`research/vs-ngspice/compare.py`,
-    // `mesh_16`): 120 points with the first, no step rejected, 278 iterations. No source
-    // holds the rails, so a transistor that conducts backwards has no terminal at a round number.
+    // Oracle: stock ngspice 45.2 on the same deck: 120 points with the first, no step
+    // rejected, 284 iterations. The deck is `mesh_16` of `research/vs-ngspice/compare.py`
+    // with transistors of a width and a length alone, as `cmosGrid` makes them; with its
+    // junction areas ngspice takes 278. No source holds the rails, so a transistor that
+    // conducts backwards has no terminal at a round number.
     const gpa = testing.allocator;
     var circuit = try circuits.cmosGrid(gpa, .bsim4va, .{ .rows = 4, .stages = 4, .segments = 2, .pulse = true, .n = cards.bsim4_nch.parameters, .p = cards.bsim4_pch.parameters });
     defer circuit.deinit();
@@ -139,5 +141,5 @@ test "a transient on a resistive supply mesh takes ngspice's steps" {
     try testing.expectEqual(.complete, report.statuses[0]);
     try testing.expectEqual(@as(u32, 119), report.steps[0].accepted);
     try testing.expectEqual(@as(u32, 0), report.steps[0].rejected);
-    try testing.expectEqual(@as(u32, 278), report.steps[0].iterations);
+    try testing.expectEqual(@as(u32, 284), report.steps[0].iterations);
 }

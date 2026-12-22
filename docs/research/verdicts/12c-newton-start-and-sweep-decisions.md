@@ -183,7 +183,8 @@
 - **Reasoning.** That was exact for the first models, whose only internal unknown is a coil's current. BSIM4 with gate, body and source resistances has internal nodes. Their floor is then 1e-12 volts. A body node resting near 0 V has almost no relative allowance, so rounding noise alone can keep it from passing. The ladder's gmin is also loaded only on rows marked as voltages, so those nodes get no help from it.
 - **What it assumed.** Models without internal nodes: the default BSIM4 card collapses all of them.
 - **Lesson.** The request (13) was filed as a missing declaration with "would be wrong for an internal node" in it. The known gap where exactly such nodes fail (request 29) was filed later by someone else and names another cause.
-- **What would improve or reopen it.** Ten lines: mark an internal unknown as a voltage when the layout record says so (VerA knows each unknown's nature), run the check of `bsim4_resistance_modes`. If it passes, the gap closes without the junction start. Kill if the iteration log shows those rows were never the ones that failed. This is an inference from reading the code; it was not run.
+- **What the gap showed.** `bsim4_resistance_modes` closed without this change ([DECISIONS SC6](../../DECISIONS.md)), so those rows were not what failed. The strict floor may still cost iterations.
+- **What would improve or reopen it.** Ten lines: mark an internal unknown as a voltage when the layout record says so (VerA knows each unknown's nature), count the iterations of `bsim4_inverter_modes` (`tests/models.zig`). Kill if the count does not fall. This is an inference from reading the code; it was not run.
 - **Evidence.** In code every unknown past the circuit's own nodes is taken for a current: its floor is `abstol`, 1e-12, on a voltage, and gmin stepping skips its row. Best number: floor 1e6 times too strict near 0 V (read from the code, main and `vera`). [DECISIONS L7](../../DECISIONS.md#the-slice), [request 13](../../REQUESTS.md). Code: `src/technique/charge_flux_mna.zig` line 248.
 
 ### ES06-12 Stop a rung that repeats itself: DISCARDED
@@ -198,7 +199,8 @@
 - **What it is.** Ngspice's cold start for a BSIM4 with gate, body and source networks.
 - **Reasoning.** With gate, body and source resistances on, all rungs fail from zero while ngspice converges plainly. The missing piece is ngspice's first iteration, which places each junction near conduction in place of at zero volts.
 - **Lesson.** The cause was guessed when the gap was filed and stayed "one candidate" because the contract had no way to say it.
-- **What would improve or reopen it.** Branch `vera` adds the start; the known gap turns red by itself when it works.
+- **What it was.** Not the start. The gap closed on 2026-12-22 without one: limiting wrote the bulk as another node plus the voltage between them, one rounding off, and the core refused the iterate for ever ([DECISIONS SC6](../../DECISIONS.md)). A device whose nodes no source holds always hit it.
+- **What would improve or reopen it.** Branch `vera` adds the start. It must now earn its place in iterations, not by closing this gap.
 - **Evidence.** No rung reaches the point though the residual there is under 1e-19 A; branch `vera` adds the junction start. Best number: no number. [request 29](../../REQUESTS.md). Code: branch `vera`.
 
 ### R1-A4r Rate-aware acceptance for held factors: OPEN: re-judge
