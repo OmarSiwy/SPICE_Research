@@ -14,10 +14,12 @@ time taken is the median of the turns on the picked threads, the same for
 every telling. A case whose turns spread over a fifth is marked: the
 machine was not quiet, and its time is to be taken again.
 
-The acceptance is plan item 5: the time inside the range in at least 9 of
-10, the middle within 1.5 times in 7 of 10, the pick the faster in 9 of 10. The
-width of the range is printed beside it: a range that is wide enough
-always holds.
+The line, set before any result was seen (`LINE`), judged on `strangers`, the
+hardest telling: the time inside the range in at least 9 of 10 cases, with a
+range whose high is at most 4 times its low in the median case and 10 times in
+any; the middle within 1.5 times in 7 of 10; the pick the faster in 9 of 10.
+A range of ten times would always hold and tell nothing, so its width is
+part of the line. What a first day tells (`nothing`) is reported, not judged.
 """
 import json
 import os
@@ -33,9 +35,12 @@ sys.path.insert(0, VS)  # `-I` leaves it out
 sys.dont_write_bytecode = True
 import compare  # noqa: E402
 RECORDS = os.path.join(HERE, "logs", "runs.json")
+# The most bytes any run of a dump held.
+PEAKS = {}
 # Runs this close are a tie: neither choice is wrong.
 TIE = 1.05
 REPEATS = 3
+LINE = {"inside": 0.9, "width_median": 4.0, "width_most": 10.0, "middle": 0.7, "pick": 0.9}
 
 
 def family(name):
@@ -55,9 +60,15 @@ def simulate(binary, store, dump, pins=()):
     log = os.path.join(store, "runs.log")
     if os.path.exists(log):
         os.remove(log)
-    done = subprocess.run([binary, "run", dump, f"store={store}", *pins], capture_output=True, text=True)
-    if done.returncode != 0 or not os.path.exists(log):
-        return None, (done.stdout + done.stderr)[-1500:]
+    with tempfile.TemporaryFile("w+") as said:
+        started = subprocess.Popen([binary, "run", dump, f"store={store}", *pins], stdout=said, stderr=said)
+        _, status, usage = os.wait4(started.pid, 0)
+        started.returncode = os.waitstatus_to_exitcode(status)
+        said.seek(0)
+        text = said.read()
+    PEAKS[dump] = max(PEAKS.get(dump, 0), usage.ru_maxrss * 1024)
+    if started.returncode != 0 or not os.path.exists(log):
+        return None, text[-1500:]
     return open(log).read().strip(), None
 
 
@@ -90,6 +101,7 @@ def run(binary, store):
                     again, _ = simulate(binary, work, dump, (f"threads={threads}",))
                     if again:
                         seconds.append(field(again, "taken_seconds"))
+            case["peak_bytes"] = PEAKS[dump]
             print(name, "taken", case["seconds"] if record else failure, flush=True)
         for name, case in out["cases"].items():
             if not case["record"]:
@@ -114,6 +126,10 @@ def told(case, log):
         if option["backend"] == "cpu" and option["threads"] == threads:
             return option
     raise SystemExit("the way that ran is no option")
+
+
+def verdict(what, value, line, passed):
+    print(f"  {'PASS' if passed else 'FAIL'}  {what}: {value:.2f}, line {line}")
 
 
 def taken_by(case):
@@ -144,6 +160,11 @@ def table():
         count = len(rows)
         print(f"log of {log}: inside {inside} of {count}, middle within 1.5x {near} of {count}, "
               f"width high/low median {statistics.median(widths):.1f}, {min(widths):.1f} to {max(widths):.1f}")
+        if log == "strangers":
+            verdict("inside the range", inside / count, LINE["inside"], inside / count >= LINE["inside"])
+            verdict("median width", statistics.median(widths), LINE["width_median"], statistics.median(widths) <= LINE["width_median"])
+            verdict("widest", max(widths), LINE["width_most"], max(widths) <= LINE["width_most"])
+            verdict("middle within 1.5x", near / count, LINE["middle"], near / count >= LINE["middle"])
         for name, low, middle, high, taken, ok in rows:
             print(f"  {name:24s} {low * 1e3:10.2f} {middle * 1e3:10.2f} {high * 1e3:10.2f} ms   taken {taken * 1e3:10.2f}   {taken / middle:5.2f} {'' if ok else 'OUTSIDE'}")
         print()
@@ -163,6 +184,9 @@ def table():
         right += ok
         print(f"  {name:24s} {threads}  {a * 1e3:10.2f} {b * 1e3:10.2f} {'' if ok else f'WRONG by {chosen / other:.2f}'}")
     print(f"the pick is the faster, or within {TIE}, in {right} of {both}")
+    verdict("pick the faster", right / both, LINE["pick"], right / both >= LINE["pick"])
+    told_bytes = {n: c["strangers"]["bytes"] / c["peak_bytes"] for n, c in cases.items() if c["record"]}
+    print(f"memory told over the peak held: median {statistics.median(told_bytes.values()):.2f}, {min(told_bytes.values()):.2f} to {max(told_bytes.values()):.2f}")
     print(f"turns spread over a fifth, to be timed again: {', '.join(noisy) or 'none'}")
     print(f"did not complete, so not counted: {', '.join(failed) or 'none'}")
     for name in failed:
