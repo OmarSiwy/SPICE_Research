@@ -235,10 +235,9 @@ pub fn linearizeInstances(circuit: *const Circuit, layout: Layout, stage: *Stage
     probe.end(scope, site.io, site.ledger, site.worker, site.query, .evaluate, @as(u64, end - first) * lanes);
 }
 
-/// Writes into `limited` whether each lane had some instance evaluated away
-/// from its iterate by the last `linearize`: the lanes a limit hook
-/// changed, and the lanes whose iterate is NaN. A Newton step on such a
-/// lane is not accepted. Allocates nothing.
+/// Writes into `limited` whether each lane had some instance's branch
+/// voltage moved by its limit hook in the last `linearize`, or has a NaN
+/// iterate. A Newton step on such a lane is not accepted. Allocates nothing.
 /// Asserts that `limited` holds one flag per lane.
 pub fn limitedLanes(circuit: *const Circuit, layout: Layout, stage: Stage, limited: []bool) void {
     const lane_count = stage.lane_count;
@@ -251,8 +250,8 @@ pub fn limitedLanes(circuit: *const Circuit, layout: Layout, stage: Stage, limit
         const entries = @as(usize, record.unknown_count) * offsets.instance_count;
         for (0..entries) |entry| {
             const at = first + entry * lane_count;
-            for (limited, stage.unknowns[at..][0..lane_count], stage.limited[at..][0..lane_count]) |*flag, iterate, point| {
-                flag.* = flag.* or iterate != point;
+            for (limited, stage.unknowns[at..][0..lane_count], stage.limited[at..][0..lane_count], at..) |*flag, iterate, point, element| {
+                if (iterate != point and !flag.*) flag.* = !rebuilt(stage, first, @as(usize, offsets.instance_count) * lane_count, record.unknown_count, element - first);
             }
         }
     }
@@ -328,6 +327,25 @@ fn gatherInstances(circuit: *const Circuit, layout: Layout, plane: []f64, lanes:
         const column = offsets.first_unknown + unknown * offsets.instance_count;
         kernel.gather.run(pool, x, lanes, layout.entries[column + first .. column + end], plane[(column + first) * lanes .. (column + end) * lanes]);
     }
+}
+
+/// Whether element `element` of a batch's unknown columns (`stride` apart
+/// from `first`) was evaluated away from its iterate by rounding alone. A
+/// limit hook may write a terminal as another plus the branch voltage
+/// between them; where it moved neither, that gives `base + (iterate -
+/// base)`, whose two roundings need not give the iterate back. So the exact
+/// value of that expression, over a terminal that kept its bits, is no move.
+fn rebuilt(stage: Stage, first: usize, stride: usize, unknown_count: usize, element: usize) bool {
+    assert(element < stride * unknown_count);
+    const iterate = stage.unknowns[first + element];
+    const point = stage.limited[first + element];
+    assert(iterate != point);
+    for (0..unknown_count) |unknown| {
+        const at = first + unknown * stride + element % stride;
+        const base = stage.unknowns[at];
+        if (stage.limited[at] == base and point == base + (iterate - base)) return true;
+    }
+    return false;
 }
 
 // ---- tests ----

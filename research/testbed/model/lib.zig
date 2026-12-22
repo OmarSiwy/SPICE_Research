@@ -46,6 +46,15 @@ export fn evaluate(card: [*]const f64, kind: c_int, count: usize, x: [*]const [4
     }
 }
 
+/// `evaluate` with every point's outputs written where the caller keeps them.
+export fn evaluate_to(card: [*]const f64, kind: c_int, count: usize, x: [*]const [4]f64, out: [*]const *[outputs]f64) void {
+    switch (kind) {
+        1 => straightTo(Folded, card, count, x, out),
+        2 => straightTo(Flags, card, count, x, out),
+        else => for (0..count) |k| reference(card, x[k], out[k]),
+    }
+}
+
 /// b4ld.c's `von`: the threshold at a point, in the n-type frame. ngspice keeps it from the last evaluation.
 export fn threshold(card: [*]const f64, x: *const [4]f64) f64 {
     var full: [n]f64 = undefined;
@@ -118,6 +127,30 @@ fn straight(comptime K: type, card: [*]const f64, count: usize, x: [*]const [4]f
         };
         K.Kernel(W).transient(table, &in, &to, 0);
         for (0..here) |k| unfold(K, made, &result, k, &out[at + k]);
+    }
+}
+
+/// The same with an address a point.
+fn straightTo(comptime K: type, card: [*]const f64, count: usize, x: [*]const [4]f64, out: [*]const *[outputs]f64) void {
+    const W = 8;
+    const inputs = 5 + K.latches.len;
+    const made = K.currents.len + K.conductances.len + K.charges.len + K.capacitances.len;
+    var held: [inputs][W]f64 align(64) = @splat(@splat(0));
+    held[4] = @splat(1); // the multiplier
+    var result: [made][W]f64 align(64) = undefined;
+    var in: [inputs][*]const f64 = undefined;
+    var to: [made][*]f64 = undefined;
+    for (&in, &held) |*pointer, *column| pointer.* = column;
+    for (&to, &result) |*pointer, *column| pointer.* = column;
+    const table: *const [K.constant_count]f64 = (card + T.word_count)[0..K.constant_count];
+    var at: usize = 0;
+    while (at < count) : (at += W) {
+        const here = @min(W, count - at);
+        for (0..W) |k| for (0..4) |t| {
+            held[t][k] = x[at + @min(k, here - 1)][t];
+        };
+        K.Kernel(W).transient(table, &in, &to, 0);
+        for (0..here) |k| unfold(K, made, &result, k, out[at + k]);
     }
 }
 
