@@ -1,0 +1,8 @@
+/home/claude/work/testbed-data-eval2/cases/logic_1k.txt: 1046 devices, 562 a round: 14.6 ns a device moved, 0.33 ns a value
+/home/claude/work/testbed-data-eval2/cases/logic_10k.txt: 10444 devices, 2368 a round: 17.8 ns a device moved, 0.41 ns a value
+/home/claude/work/testbed-data-eval2/cases/ring_10k.txt: 10044 devices, 4853 a round: 20.6 ns a device moved, 0.47 ns a value
+/home/claude/work/testbed-data-eval2/cases/sram_10k.txt: 10216 devices, 7103 a round: 15.4 ns a device moved, 0.35 ns a value
+/home/claude/work/testbed-data-eval2/cases/logic_1k.txt: 1046 devices, 82 a round: 30.0 ns a device moved, 0.68 ns a value
+/home/claude/work/testbed-data-eval2/cases/logic_10k.txt: 10444 devices, 355 a round: 19.0 ns a device moved, 0.43 ns a value
+/home/claude/work/testbed-data-eval2/cases/ring_10k.txt: 10044 devices, 958 a round: 33.9 ns a device moved, 0.77 ns a value
+/home/claude/work/testbed-data-eval2/cases/sram_10k.txt: 10216 devices, 580 a round: 36.8 ns a device moved, 0.84 ns a value
