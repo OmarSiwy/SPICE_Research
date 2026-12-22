@@ -18,7 +18,7 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **Evidence.** [r5 timeloop, 2.1 R1](../sources/r5/timeloop/REPORT.md#21-r1-first-order-replay), [r5 small, 2. Independent](../sources/r5/small/REPORT.md#2-independent-check-of-timeloops-r1), [r5 check, 7. Interactions](../sources/r5/check/REPORT.md#7-interactions); example [`replay_device_side.c`](../examples/replay_device_side.c).
 - **Best number.** 3.5x to 218x fewer on 7 quiet cases, 1.4x to 2x on busy logic (prototype). **Where:** PLAN 1C; not in the code.
 
-### r5-kink Models declare where they kink: TAKEN
+### r5-kink Models declare where they kink: DISCARDED (a region of trust does not need it)
 
 - **What it is.** A list of terminal differences whose sign change forbids replay. BSIM4's charges have a corner at Vds = 0, where every resting transistor sits. The core cannot know that, so the model must say it.
 - **Reasoning.** Costs 1.2% more evaluations and keeps the error quadratic in the threshold.
@@ -27,6 +27,8 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **What would improve or reopen it.** A generic source: the kernel's own selects. A select whose condition is not equal in value on both sides is a kink; the compiler can list them (argued here). Test on BSIM4: the list must contain Vds = 0.
 - **Evidence.** [r5 small, 2. Independent](../sources/r5/small/REPORT.md#2-independent-check-of-timeloops-r1), [PLAN, Step 1](../sources/lead/PLAN.md#step-1-the-three-that-move-everything).
 - **Best number.** error 5.2e-8 to 3.9e-13 V (prototype). **Where:** PLAN 1C; no declaration in `contract.zig`.
+
+**2026-12-22, campaign.** With ce-trust the rule was varied from strict to absent on eight cases, three of them amplifiers with gain. Without any Vds rule the worst error moves from 45.96 to 46.17 mV on `logic_100` and by under 0.1% elsewhere, and evaluations fall 0 to 2%. The curvature is measured between the slopes on both sides, so the corner is seen as curvature. Keep r5t-R1's rule if r5t-R1 is ever used alone. No list from the compiler and no word from the model are needed. [report](../../../research/campaign/evaluations/REPORT.md), `logs/kink.txt`.
 
 ### r5-pending Pending lists evaluated in full vectors: TAKEN
 
@@ -52,7 +54,7 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **Evidence.** [r5 loop audit, 1. The lead's questions](../sources/r5/audit-loops/REPORT.md#1-the-leads-questions), [r5 loop audit, 5. Fails](../sources/r5/audit-loops/REPORT.md#5-fails-by-cost) (F2), [r5 small, 2. Independent](../sources/r5/small/REPORT.md#2-independent-check-of-timeloops-r1), [ESpice 09, N3](../sources/espice/09-after-the-levers.md#n3-one-charge-evaluation-per-accepted-step); example [`path_latch.py`](../examples/path_latch.py).
 - **Best number.** run x0.89 to 0.93 (in core). **Where:** PLAN step 2; `src/device/assembly/root.zig` still evaluates.
 
-### r4-M1 Latch-free charge output (V9 `q_unlatched`): OPEN
+### r4-M1 Latch-free charge output (V9 `q_unlatched`): DISCARDED
 
 - **What it is.** The device returns the charge before the path latch plus its constant; the host adds the latch. `pq + (t - pb) r`, five multiply-adds an instance on the host.
 - **Reasoning.** Proposed so that bit-equal sharing (P2) could avoid re-reading charges at 0.54 to 0.57 of an evaluation. Its kill experiment was never run. In the kernels the latches are ordinary inputs and `accept` is a separate small body, so the path stays inside the kernel. If state is dropped (r5-F2) the need goes.
@@ -60,6 +62,8 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **What would improve or reopen it.** Only if P2 returns.
 - **Evidence.** [r4 models, 5. Candidates](../sources/r4/models/REPORT.md#5-candidates), [device interface, 7. Requests](../../DEVICE_INTERFACE.md#7-requests-to-vera) (V9).
 - **Best number.** 0.55 of an evaluation a hit (argued). **Where:** checked in the contract, no caller.
+
+**2026-12-22, campaign.** It would only have returned with P2. Sharing at a tolerance (r3-dedup) hands over the whole linear model, charges included, moved to the other device's level: no second reading of charges exists to save. [report](../../../research/campaign/evaluations/REPORT.md).
 
 ### r3-P2 Evaluate each distinct state once (P2): DISCARDED
 
@@ -72,6 +76,8 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **What would improve or reopen it.** A memory array in DC or in lockstep lanes. Kill under 30% duplicates.
 - **Evidence.** [fidelity audit, 1. The fidelity](../sources/lead/FIDELITY.md#1-the-fidelity-table) (row 21), [r4 models, 4.6 P2](../sources/r4/models/REPORT.md#46-p2-evaluate-each-distinct-state-once-on-bsim4), [r3 audit, 5.2](../sources/lead/round3-AUDIT.md#52-candidates-to-register-each-with-its-kill-experiment-and-a-fallback-to-the-incumbent), [build brief, 2.5](../sources/lead/circuit-core-build-prompt.md#25-the-state-of-the-research).
 - **Best number.** 13x on an SRAM toy; -12% to +11% in core. **Where:** `src/solver/nonlinear/bypass.zig`, pinned.
+
+**2026-12-22, campaign.** Equal bits stay discarded. The memory array this verdict asked for was counted at a tolerance: see [r3-dedup](04a-steps-and-skipping.md#r3-dedup-unique-state-evaluation-p2-open-re-judge). [report](../../../research/campaign/evaluations/REPORT.md).
 
 ### r3-P1 Bit-equal bypass that admits the first iterate (P1): pointer to r3-P1
 
@@ -123,6 +129,8 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **What would improve or reopen it.** Taken as r5-R1. Watch the case of 70% awake.
 - **Evidence.** [r5 evaluation, 2. Candidates](../sources/r5/evaluation/REPORT.md#2-candidates), [r5 check, 7. Interactions](../sources/r5/check/REPORT.md#7-interactions).
 - **Best number.** none. **Where:** superseded by PLAN 1C.
+
+**2026-12-22, campaign.** The argument it rested on is refuted by counts: one live lane does not keep its vector, because live devices are packed: 97 to 100% of lanes full at 10,000 transistors, 89% at 1,000, 63% where nine devices are awake. [report](../../../research/campaign/evaluations/REPORT.md), `batches.py`.
 
 ### r5-patent-replay No pre-summed matrix of skipped devices (O-BA): TAKEN
 

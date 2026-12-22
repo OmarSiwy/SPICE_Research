@@ -168,24 +168,28 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). The owner's
 - **Improve or reopen.** As a predictor only.
 - **Evidence.** published. [A11 2. Related](../sources/collection/analyses/11-relaxation-and-event-driven.md#2-related-relaxation-schemes).
 
-### r3-S1 Multirate with a charge ledger: OPEN
+### r3-S1 Multirate with a charge ledger: DISCARDED
 
-- **What it is.** Give quiet rows a large step and re-integrate only the few fast rows; carry the charge the neighbours exchange, and promote a quiet row when that charge moves it past its tolerance. The registered form is [r4-D1](04b-parallel-in-time.md#r4-d1-the-free-leaky-ledger-open): the ledger comes from the fast devices' own stamps, decays with the row's conductance, and a substep that overshoots is redone.
+- **What it is.** Give quiet rows a large step and re-integrate only the few fast rows; carry the charge the neighbours exchange, and promote a quiet row when that charge moves it past its tolerance. The registered form is [r4-D1](04b-parallel-in-time.md#r4-d1-the-free-leaky-ledger-discarded): the ledger comes from the fast devices' own stamps, decays with the row's conductance, and a substep that overshoots is redone.
 - **Reasoning.** On linear toys 8 to 69 times fewer unknown-solves; on nonlinear logic with an ideal supply 5.4 to 9.2; with a shared resistive rail the saving in evaluations falls to 0.5 to 2.5, because every transistor on a moving rail must be evaluated; a sample-and-hold misses its error bound by 4 to 5 times. LTE-only acceptance is dead: 4 to 80 times the error. Round 5 closed it for the plan's cases, since replay takes the evaluations.
 - **Assumed; does it still hold?** Partly. Replay takes the evaluations on a uniform grid but not the solves, the tests or **the steps**: a quiet block still walks the fast block's chain. Under independence it is a different object: partitions with their own steps are partly independent. The rail result is a count and holds.
 - **Lesson.** Tuned and judged on the same five circuits, and on ideal rails first. Test on a shared supply from the start.
 - **Improve or reopen.** Reopen when `scaling_inverter_chain_256`, `two_timescale_1000` and `mixed_tff_ladder` give 3 times fewer evaluations at under 2 times the error, or as an ingredient of [r5w-order](04b-parallel-in-time.md#r5w-order-wave-order-in-time-open).
 - **Evidence.** measured, toys. [r3 timescales S1. Charge-ledger](../sources/r3/timescales/REPORT.md#s1-charge-ledger-promotion-multirate-new-on-the-fly-promotion-charge-kept-prototypes-b5-iv); [r4 dynamics 2.2 Results](../sources/r4/dynamics/REPORT.md#22-results-ideal-rail); [r4 dynamics 2.5 The supply](../sources/r4/dynamics/REPORT.md#25-the-supply-rail); [r4 dynamics 2.7 S1](../sources/r4/dynamics/REPORT.md#27-s1-hook-not-registration); [round-4 audit 4. Over-reach](../sources/lead/round4-AUDIT.md#4-over-reach); [r5 timeloop 1. Candidates](../sources/r5/timeloop/REPORT.md#1-candidates).
 
-### r4-D1 The free leaky ledger: OPEN
+**2026-12-22, campaign.** Counted by giving every device its own clock (`ce-census`: the steps its own truncation bound asks for, under ngspice's longest step, breakpoints ignored). That is the most any multirate could save in device-steps: 1.06x on `ring_1k`, 1.13x on `ring_10k`, 1.16x on chains, 1.28x on `sampler_1k`, 1.43x on `sram_1k` and `sram_10k`, 2.10x on `logic_1k`; with the longest step out of the way 2.4x and 6.5x. **A device that replays inside a region of trust is evaluated less often than its own clock would step**: 60,000 against 210,000 on `logic_1k`, 99,600 against 1,025,000 on `sram_10k`. So no evaluation is left for multirate to save, only solves of quiet rows, and those are what ce-partial and ce-certify take without a second clock. Its reopening line (3x fewer evaluations at under twice the error) cannot be met. [report](../../../research/campaign/evaluations/REPORT.md).
+
+### r4-D1 The free leaky ledger: DISCARDED
 
 - **What it is.** Build the interface charge from currents already computed in the fast solve instead of extra evaluations, let it leak through the row's own conductance, and redo a substep that overshoots three times the tolerance.
 - **Reasoning.** Round 3's audit evaluations were 22 to 45% of its total. Without the redo one row of the logic block was wrong by 37.6 mV; without the leak it saved less.
-- **Assumed; does it still hold?** As [r3-S1](04b-parallel-in-time.md#r3-s1-multirate-with-a-charge-ledger-open).
-- **Improve or reopen.** As [r3-S1](04b-parallel-in-time.md#r3-s1-multirate-with-a-charge-ledger-open). Needs each device's terminal currents and charges kept at both ends of a macro step.
+- **Assumed; does it still hold?** As [r3-S1](04b-parallel-in-time.md#r3-s1-multirate-with-a-charge-ledger-discarded).
+- **Improve or reopen.** As [r3-S1](04b-parallel-in-time.md#r3-s1-multirate-with-a-charge-ledger-discarded). Needs each device's terminal currents and charges kept at both ends of a macro step.
 - **Evidence.** measured, toys. [r4 dynamics 2.1 D1](../sources/r4/dynamics/REPORT.md#21-d1-the-free-leaky-ledger); [r4 dynamics 2.2 Results](../sources/r4/dynamics/REPORT.md#22-results-ideal-rail).
 
-### r4-D2 The supply rail as its own block: OPEN
+**2026-12-22, campaign.** The ledger's form of r3-S1, and bounded with it: at most 1.06 to 2.1x in device-steps on the busy cases, and a region of trust already evaluates less often than that. [report](../../../research/campaign/evaluations/REPORT.md).
+
+### r4-D2 The supply rail as its own block: DISCARDED
 
 - **What it is.** Rows with very many neighbours are never promoted; they carry one scalar ledger each and quiet devices on them are replayed from stored slopes.
 - **Reasoning.** It restores 9.8 times on one case where rail noise stays under the tolerance; with 2 mV of dip it gives 2.2, with more it loses.
@@ -193,12 +197,14 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). The owner's
 - **Improve or reopen.** A block with its extracted grid. Dead over 10% of rows promoted.
 - **Evidence.** measured, one toy case. [r4 dynamics 2.5 The supply](../sources/r4/dynamics/REPORT.md#25-the-supply-rail).
 
+**2026-12-22, campaign.** What it was for, quiet devices on a moving rail, is done by the region of trust. On a supply mesh with coupled wires (`mesh_600`, 648 transistors) vntol wakes 79% of the devices, because every rail point moves by more than 1 uV; a region of trust wakes 16%: 174,312 to 28,057 evaluations at the same error (5.16 mV). No rail needs its own block. [report](../../../research/campaign/evaluations/REPORT.md), `logs/rail.txt`.
+
 ### r4-D3 Hold known-fast rows in the macro step: OPEN
 
 - **What it is.** Do not solve rows already known to be fast in the large step; hold them at their start value and let the ledger repair it.
 - **Reasoning.** 1.2 to 1.7 times over D1 on edge-driven parts; fails on rings (2.4 times the error) and sampling circuits (6.3).
 - **Assumed; does it still hold?** Holds: a choice for each part, never a default.
-- **Improve or reopen.** With [r3-S1](04b-parallel-in-time.md#r3-s1-multirate-with-a-charge-ledger-open).
+- **Improve or reopen.** With [r3-S1](04b-parallel-in-time.md#r3-s1-multirate-with-a-charge-ledger-discarded).
 - **Evidence.** measured, toy. [r4 dynamics 2.4 D3](../sources/r4/dynamics/REPORT.md#24-d3-do-not-solve-known-fast-rows-in-the-macro-step).
 
 ### r4-D4 Linear followers: DISCARDED
@@ -214,7 +220,7 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). The owner's
 - **What it is.** A breakpoint cuts the step only for the parts its signal can reach within one step.
 - **Reasoning.** Never measured alone; it became the scope rule inside S1. ESpice estimated 2.2 to 28 times, and its driver failed one oracle by 0.385 V, which round 3 could not reproduce.
 - **Assumed; does it still hold?** One global step is one of ESpice's three reasons that events are slow. A supply rail puts every source in every scope.
-- **Improve or reopen.** With [r3-S1](04b-parallel-in-time.md#r3-s1-multirate-with-a-charge-ledger-open).
+- **Improve or reopen.** With [r3-S1](04b-parallel-in-time.md#r3-s1-multirate-with-a-charge-ledger-discarded).
 - **Evidence.** argued. [round 1 A10](../sources/lead/RESEARCH-challengers.md#a10-event-scoped-multirate); [r3 timescales 1. Multirate](../sources/r3/timescales/REPORT.md#1-multirate-on-the-case-that-fails); [build brief 2.2](../sources/lead/circuit-core-build-prompt.md#22-espice-httpsgithubcomscourenespice). Code: `src/events/scope.zig`.
 
 ### r3-S1fix Two fixes that failed: an L-stable macro step, and correction without promotion: DISCARDED

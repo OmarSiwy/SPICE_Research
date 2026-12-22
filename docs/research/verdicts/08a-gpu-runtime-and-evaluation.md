@@ -117,7 +117,7 @@ Against 76 ns that same kernel repays from about 1,800 instances on one core and
 
 **Evidence.** [espice 05: G8 Lane kernels: one thread per instance and lan](../sources/espice/05-levers-gpu.md#g8-lane-kernels-one-thread-per-instance-and-lane), [r4 hardware2: 3.1 Published scaling](../sources/r4/hardware2/REPORT.md#31-published-scaling)
 
-### ES-FBYP Bypass mask in the card's evaluation kernel: OPEN
+### ES-FBYP Bypass mask in the card's evaluation kernel: DISCARDED (for the packed list)
 
 **What it is.** The card's form of skipping a device whose inputs did not move: a mask, or better a compacted list of live devices.
 
@@ -129,7 +129,9 @@ Against 76 ns that same kernel repays from about 1,800 instances on one core and
 
 **Evidence.** [espice 16: 3. Levers of this branch](../sources/espice/16-gpu-parity.md#3-levers-of-this-branch), [PLAN: Step 1. The three that move everything](../sources/lead/PLAN.md#step-1-the-three-that-move-everything)
 
-### CORE-COMPACT Launch only the lanes and devices still working: OPEN
+**2026-12-22, campaign.** A mask leaves the launch its full width, and the kernel's time is set by its width (`prices.json`, measured on an H100): 2.2 to 4.7 ms a run masked, 1.2 to 2.5 packed, on the four 10,000-transistor cases. [report](../../../research/campaign/evaluations/REPORT.md).
+
+### CORE-COMPACT Launch only the lanes and devices still working: TAKEN (a rule for any card kernel)
 
 **What it is.** Before each launch, gather the indices of the devices and lanes that still need work and launch only those.
 
@@ -138,6 +140,8 @@ Against 76 ns that same kernel repays from about 1,800 instances on one core and
 **Next.** Count live elements a pass on `ensemble_op` and on the window study's busy cases. Kill line: live share above 70% on average.
 
 **Evidence.** [r4 gpu: T8. Device-evaluation stand-in (24 stages; see t](../sources/r4/gpu/REPORT.md#t8-device-evaluation-stand-in-24-stages-see-text-microseconds-per-call-and-ratios), [PLAN: Step 1. The three that move everything](../sources/lead/PLAN.md#step-1-the-three-that-move-everything)
+
+**2026-12-22, campaign.** Settled by counts: eight rounds as the lanes of one launch, 10,000 transistors. Alive a round: 0.1 to 9.5% with a region of trust, 0.3 to 70% with r5t-R1, so the kill line (over 70% alive on average) does not hold. Packing the live ones takes the card's evaluation from 2.2-4.7 ms to 1.2-2.5 ms (1.83 to 1.92x; 1.02x at 1,000 transistors, where the kernel is already flat). What is left is the launch and the flat 27 us of the kernel: sixteen cores do the same lists in 0.1 to 1.3 ms. [report](../../../research/campaign/evaluations/REPORT.md), `batches.py`.
 
 ### R4-RES Residual pass over instances x lanes: OPEN
 

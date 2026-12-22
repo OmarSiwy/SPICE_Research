@@ -1,0 +1,2 @@
+/home/claude/work/build/count.sh: line 8: z: command not found
+count.sh: this command takes heavy.lock; use build.sh and take that lock out of it

@@ -7,6 +7,8 @@
 - **What would improve or reopen it.** See D-RM4.
 - **Evidence.** Built after D17 as bypass's class key (RM1). Best number: see D-RM4. [DECISIONS D17](../../DECISIONS.md#devices), [DECISIONS RM1](../../DECISIONS.md#the-remaining-items-plan-phase-7). Code: `src/solver/nonlinear/bypass.zig`.
 
+**2026-12-22, campaign.** As D-RM4. [report](../../../research/campaign/evaluations/REPORT.md).
+
 ### D-6.2 P3, the residual-confirmed step: OPEN: re-judge
 
 - **What it is.** Newton's last iteration usually only confirms the one before. P3 takes the step with the held factor, evaluates the residual alone at the new point and accepts if it is small, so the confirming iteration costs values without derivatives and no factor.
@@ -77,7 +79,7 @@
 - **What would improve or reopen it.** Quadratic predictor closed by round 5.
 - **Evidence.** Without it an edge lay 5.4 mV from ngspice, with it 7.6 uV. Best number: as stated (core). [DECISIONS T12](../../DECISIONS.md#the-transient-loop-and-b5-plan-phase-2). Code: `src/analysis/tran.zig`.
 
-### D-ML7a `acceptQ`: state commit and charges in one core pass: OPEN: re-judge
+### D-ML7a `acceptQ`: state commit and charges in one core pass: DISCARDED (nothing left to share)
 
 - **What it is.** VerA's entry that shares the evaluation between `accept` and `q`.
 - **Reasoning.** Accepting a step evaluated each device once more to update its remembered state and charges. VerA offers one call that does both, and the contract kept them apart. That call was 28% of all evaluations.
@@ -85,13 +87,17 @@
 - **What would improve or reopen it.** PLAN step 2 removes the evaluation altogether by keeping the last iteration's charges. BSIM4's latches move no value, so it applies.
 - **Evidence.** The contract keeps the two apart, so a stateful batch pays one more evaluation an accepted step. Best number: no number. [DECISIONS ML7](../../DECISIONS.md#the-model-library-production-models-precompiled). Code: missing.
 
-### D-RM2 Bypass evaluated in place over ranges: TAKEN
+**2026-12-22, campaign.** The question is gone: an accepted point needs no evaluation at all (r5-accept), so there is nothing for `accept` and `q` to share. [report](../../../research/campaign/evaluations/REPORT.md).
+
+### D-RM2 Bypass evaluated in place over ranges: DISCARDED (for the packed list)
 
 - **What it is.** Skip only runs of unmoved devices.
 - **Reasoning.** Skipping scattered devices means moving their inputs and 142 outputs in and out of packed arrays, which cost 25 to 31% of an evaluation at 5,000 devices. Evaluating whole ranges that contain a changed device costs 5 to 17% and moves nothing.
 - **What it assumed.** 1 us evaluations and 142 outputs. With 76 ns and 24 outputs both sides shrink; the choice must be measured again.
 - **What would improve or reopen it.** First-order replay faces the same question at once. Test compact against ranges with the kernel at 10, 30 and 60% changed devices.
 - **Evidence.** Gather and scatter of 142 outputs cost 25 to 31%. Best number: 4.8 to 17% overhead (core). [DECISIONS RM2](../../DECISIONS.md#the-remaining-items-plan-phase-7). Code: `src/device/assembly/bypass.zig`.
+
+**2026-12-22, campaign.** Measured again with 44 values and 80 ns, on the lists of real runs. With r5t-R1 at 23, 48 and 70% awake (10,000 transistors) whole blocks in place evaluate 1.37, 1.50 and 1.01 times the packed blocks; with a region of trust at 3.4, 9.5 and 5.7% awake 2.4, 3.1 and 1.9 times. Packed lanes are 97 to 100% full. In place wins only if moving one value costs more than 1.7 to 3.8 ns; `pack_time.cpp` measures PACK_PENDING. [report](../../../research/campaign/evaluations/REPORT.md), `batches.py`.
 
 ### D-RM4 Bit-equal bypass (P1) and class sharing (P2): DISCARDED
 
@@ -101,6 +107,8 @@
 - **Lesson.** Exactness was the owner's default, and exact keys cannot see "almost the same". First-order replay keeps the linear model within `vntol` and leaves 3.5 to 218x fewer evaluations on the 13 cases, 1.4 to 2x on busy logic (corrected 2026-12-22: these are other circuits than the bench cases above). The idea was right and the key was wrong.
 - **What would improve or reopen it.** None for the exact key.
 - **Evidence.** P1 skips 0.06 to 4.7% on BSIM4; P2 12% off a transient chain, plus 8 to 11% on sweeps. Best number: as stated (core). [DECISIONS RM4](../../DECISIONS.md#the-remaining-items-plan-phase-7), [FIDELITY row 21](../sources/lead/FIDELITY.md#1-the-fidelity-table). Code: `src/solver/nonlinear/bypass.zig`.
+
+**2026-12-22, campaign.** Closed for good. The key was wrong by more than r5t-R1 corrected: at 10,000 transistors vntol keeps 677,238 of 2,986,984 evaluations of `logic_10k` and 2.42 of 3.48 million of `sram_10k`; a region of trust keeps 100,000 and 213,000. [report](../../../research/campaign/evaluations/REPORT.md).
 
 ### D-RM1 Bypass key without the instance fields: TAKEN
 
@@ -181,13 +189,15 @@
 - **What would improve or reopen it.** Run ngspice on the same deck first: if it completes, compare the step bounds attempt by attempt as SC1 did. If it fails too, the deck is wrong. Then use it for N2, tiles and dissection.
 - **Evidence.** Fails after 405 iterations from 4 by 4 cells up; trapezoid ringing suspected, not checked. Best number: no number. [request 38](../../REQUESTS.md). Code: missing.
 
-### R2-B5m Current balance as the wake rule for multirate: OPEN
+### R2-B5m Current balance as the wake rule for multirate: DISCARDED
 
 - **What it is.** Wake a quiet part when its interpolant no longer balances its boundary.
 - **Reasoning.** Multirate failed because a sleeping part did not notice its neighbour. The proposal: hold the sleeping part by its interpolant and check at every fast step whether its boundary currents still balance; if not, wake it. It uses the current tolerance and no hop counts. The defect kernel is built for B5; nobody connected the two.
 - **What it assumed.** Round 3 later measured LTE-only multirate dead (15 to 80 times the error) and a stamp ledger with gains of 0.5 to 2.5x in evaluations once a rail is shared.
 - **What would improve or reopen it.** Replay takes most of multirate's gain (skipped evaluations) without its risk. Reopen only if, after replay, factor and solve of quiet parts dominate a large circuit.
 - **Evidence.** "proposed, not prototyped"; aimed at the RC ladder that stopped multirate. Best number: no number. [round 2, B5](../sources/lead/RESEARCH-challengers-v2.md#b5-one-step-machine-with-dense-output-a-cost-rule-for-the-integrator-events-located-on-the-interpolant-a-defect-audit-fuses-a9-a10-event-prediction). Code: `src/solver/integrate/defect.zig` has the defect.
+
+**2026-12-22, campaign.** The wake rule of a multirate that has nothing left to save: see [r3-S1](04b-parallel-in-time.md#r3-s1-multirate-with-a-charge-ledger-discarded) for the count. Its idea survives in another place: a region of trust wakes a device when its linear model stops balancing, which is the same test made a device at a time. [report](../../../research/campaign/evaluations/REPORT.md).
 
 ### R2-B5c Integrator chosen by cost: OPEN: re-judge
 
