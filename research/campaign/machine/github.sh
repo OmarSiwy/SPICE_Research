@@ -21,6 +21,9 @@ loops) bash research/testbed/model/public.sh /tmp/model 2>&1 | tail -5; export M
   taskset -c 0 ./evaluate_loop cards.txt mixed 7 4 8 16 32 64 256
   taskset -c 0 ./evaluate_loop cards.txt volts 5 1000
   for s in 8 32; do taskset -c 0 ./block_loop 7 $s 1000 10000; done ;;
+kernels) bash research/testbed/model/public.sh /tmp/model 2>&1 | tail -5; export MODEL=/tmp/model
+  ln -s vera-src/lib /tmp/model/contract
+  bash "$here/loops.sh" /tmp/loops 2>&1 | tail -20; cd /tmp/loops; taskset -c 0 ./kernel_loop cards.txt 15 ;;
 visits) bash research/testbed/model/public.sh /tmp/model 2>&1 | tail -5; export MODEL=/tmp/model
   ln -s vera-src/lib /tmp/model/contract
   bash "$here/loops.sh" /tmp/loops 2>&1 | tail -20; cd /tmp/loops

@@ -27,15 +27,18 @@ with open("cards.txt", "w") as out:
         print("card", card, file=out)
         for name, value in [*compare.card(card)[1], *compare.GEOMETRY[card].items()]: print(name, repr(value), file=out)
 P
+for k in 2 3 4 8; do python3 "$here/divide.py" kernel_folded.zig kernel_shared$k.zig shared $k; done; python3 "$here/divide.py" kernel_folded.zig kernel_seed.zig seed
+variants=(shared2 shared3 shared4 shared8 seed)
 (cd "$root/research/vs-ngspice" && python3 -c "
 import sys, compare
 for name in ('logic_1k', 'logic_10k', 'tran_chain_10k'): open(sys.argv[1] + '/' + name, 'w').write(compare.CASES[name]().core_text())" "$OLDPWD")
 python3 -m ziglang build-lib -static -OReleaseFast -fstrip -j1 -lc -fPIC \
-  --dep contract --dep vera_abi --dep generated --dep kernel_folded --dep kernel_flags --dep kernel_lane --dep kernel_two -Mroot=kernels.zig \
+  --dep contract --dep vera_abi --dep generated --dep kernel_folded --dep kernel_flags --dep kernel_lane --dep kernel_two $(printf -- '--dep kernel_%s ' "${variants[@]}") -Mroot=kernels.zig \
   -Mcontract=contract/contract.zig -Mvera_abi=abi.zig --dep contract -Mgenerated=bsim4va.zig \
   --dep contract -Mkernel_folded=kernel_folded.zig --dep contract -Mkernel_flags=kernel_flags.zig \
-  --dep contract -Mkernel_lane=kernel_lane.zig --dep contract -Mkernel_two=kernel_two.zig --cache-dir cache -femit-bin=libkernels.a
+  --dep contract -Mkernel_lane=kernel_lane.zig --dep contract -Mkernel_two=kernel_two.zig $(for v in "${variants[@]}"; do echo "--dep contract -Mkernel_$v=kernel_$v.zig"; done) --cache-dir cache -femit-bin=libkernels.a
 flags="-std=c++20 -O3 -march=native -mprefer-vector-width=512 -Wall -Wno-psabi"
 g++ $flags "$here/evaluate_loop.cpp" libkernels.a -o evaluate_loop
 [ ! -f "$here/block_loop.cpp" ] || g++ $flags "$here/block_loop.cpp" -o block_loop
 g++ $flags "$here/visit_loop.cpp" "$root"/research/testbed/engine/{circuit,device}.cpp libkernels.a -o visit_loop
+g++ $flags "$here/kernel_loop.cpp" libkernels.a -o kernel_loop

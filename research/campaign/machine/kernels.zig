@@ -8,6 +8,11 @@ comptime { _ = lib; }
 const One = @import("kernel_folded");
 const Lane = @import("kernel_lane");
 const Two = @import("kernel_two");
+const Shared2 = @import("kernel_shared2");
+const Shared3 = @import("kernel_shared3");
+const Shared4 = @import("kernel_shared4");
+const Shared8 = @import("kernel_shared8");
+const Seed = @import("kernel_seed");
 const Table = *const [One.constant_count]f64;
 const In = [*]const [*]const f64;
 const Out = [*]const [*]f64;
@@ -36,3 +41,12 @@ export fn two_8(a: Table, b: Table, who: u8, in: In, out: Out, i: usize) void {
     K.transient(.{ .a = a, .b = b, .who = bits }, in, out, i);
 }
 export fn lane_8(k: *const [One.constant_count][8]f64, in: In, out: Out, i: usize) void { Lane.Kernel(8).transient(k, in, out, i); }
+
+comptime {
+    for (.{ Shared2, Shared3, Shared4, Shared8, Seed }, .{ "shared2", "shared3", "shared4", "shared8", "seed" }) |K, name| for (.{ 4, 8 }) |w| {
+        const Body = struct {
+            fn transient(k: Table, in: In, out: Out, i: usize) callconv(.c) void { K.Kernel(w).transient(k, in, out, i); }
+        };
+        @export(&Body.transient, .{ .name = std.fmt.comptimePrint("{s}_{d}", .{ name, w }) });
+    };
+}

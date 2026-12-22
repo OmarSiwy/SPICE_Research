@@ -1,0 +1,54 @@
+
+Intel(R) Xeon(R) 6975P-C
+  case             width    gather     limit whole vec   partial     carry   other  region | limitedLanes, ns a transistor | region, run against w4 (paired)
+  tran_chain_100      w8       1.1       5.6      60.4       6.4       1.6     2.3    77.5 |    3.1 | x0.823 x0.885   partial vectors 14%, region 52% of the run
+  tran_chain_100      w4       1.1       6.7      76.0       6.5       2.1     2.4    94.7 |    3.1 | x1.000 x1.000   partial vectors 8%, region 56% of the run
+  tran_chain_100      w2       1.1      11.8     152.2       0.3       3.2     1.6   170.1 |    3.1 | x1.797 x1.529   partial vectors 0%, region 66% of the run
+  tran_chain_1k       w8       0.8       4.5      63.5       0.8       1.7     0.3    71.5 |    2.8 | x0.812 x0.869   partial vectors 2%, region 54% of the run
+  tran_chain_1k       w4       0.8       5.8      79.6       0.1       1.8     0.4    88.5 |    2.7 | x1.000 x1.000   partial vectors 0%, region 58% of the run
+  tran_chain_1k       w2       0.8      10.7     152.0       0.1       2.8     0.2   166.5 |    2.8 | x1.876 x1.609   partial vectors 0%, region 68% of the run
+  logic_1k            w8       0.9       4.8      64.6       1.7       1.7     0.4    74.1 |    2.9 | x0.803 x0.890   partial vectors 2%, region 45% of the run
+  logic_1k            w4       0.9       6.0      81.4       1.1       1.9     0.4    91.7 |    2.9 | x1.000 x1.000   partial vectors 1%, region 49% of the run
+  logic_1k            w2       0.9      11.2     156.9       0.8       2.9     0.3   173.0 |    2.9 | x1.888 x1.510   partial vectors 0%, region 61% of the run
+  tran_chain_10k      w8       1.0       4.3      64.3       0.1       1.5     0.1    71.3 |    3.0 | x0.804 x0.870   partial vectors 0%, region 52% of the run
+  tran_chain_10k      w4       1.0       5.5      80.3       0.0       1.7     0.2    88.7 |    3.0 | x1.000 x1.000   partial vectors 0%, region 57% of the run
+  tran_chain_10k      w2       1.0      10.8     153.9       0.0       2.8     0.2   168.7 |    3.0 | x1.903 x1.613   partial vectors 0%, region 67% of the run
+  logic_10k           w8       1.2       4.9      67.4       0.5       1.7     0.3    75.9 |    3.2 | x0.823 x0.966   partial vectors 0%, region 18% of the run
+  logic_10k           w4       1.1       5.9      82.9       0.3       1.8     0.2    92.3 |    3.2 | x1.000 x1.000   partial vectors 0%, region 21% of the run
+  logic_10k           w2       1.1      11.0     157.9       0.0       2.9     0.2   173.2 |    3.2 | x1.881 x1.224   partial vectors 0%, region 32% of the run
+
+AMD EPYC 7763 64-Core Processor
+  case             width    gather     limit whole vec   partial     carry   other  region | limitedLanes, ns a transistor | region, run against w4 (paired)
+  tran_chain_100      w8       1.6       7.7     114.3       9.6       2.2     2.3   137.6 |    4.0 | x0.940 x0.947   partial vectors 14%, region 58% of the run
+  tran_chain_100      w4       1.6       9.3     121.1       9.4       2.6     2.3   146.3 |    4.1 | x1.000 x1.000   partial vectors 8%, region 59% of the run
+  tran_chain_100      w2       1.6      17.6     229.5       0.3       4.0     2.4   255.4 |    4.1 | x1.745 x1.544   partial vectors 0%, region 67% of the run
+  tran_chain_1k       w8       1.2       6.9     117.4       1.1       1.9     0.4   128.9 |    3.7 | x0.927 x0.935   partial vectors 2%, region 60% of the run
+  tran_chain_1k       w4       1.2       8.8     126.3       0.0       2.3     0.4   139.1 |    3.7 | x1.000 x1.000   partial vectors 0%, region 60% of the run
+  tran_chain_1k       w2       1.2      17.5     229.5       0.0       4.1     0.4   252.8 |    3.7 | x1.821 x1.608   partial vectors 0%, region 68% of the run
+  logic_1k            w8       1.3       7.3     120.5       2.9       2.3     0.4   134.6 |    3.8 | x0.929 x0.945   partial vectors 2%, region 48% of the run
+  logic_1k            w4       1.3       9.2     129.6       1.7       2.6     0.4   144.9 |    3.8 | x1.000 x1.000   partial vectors 1%, region 49% of the run
+  logic_1k            w2       1.4      18.0     236.9       1.1       4.5     0.4   262.3 |    3.8 | x1.811 x1.473   partial vectors 0%, region 60% of the run
+  tran_chain_10k      w8       1.2       6.9     117.8       0.0       2.0     0.1   128.0 |    3.6 | x0.918 x0.926   partial vectors 0%, region 59% of the run
+  tran_chain_10k      w4       1.3       8.9     126.5       0.0       2.4     0.1   139.1 |    3.6 | x1.000 x1.000   partial vectors 0%, region 60% of the run
+  tran_chain_10k      w2       1.3      17.4     230.0       0.0       4.2     0.1   253.0 |    3.6 | x1.815 x1.600   partial vectors 0%, region 68% of the run
+  logic_10k           w8       1.8       7.3     125.1       0.6       2.4     0.2   137.5 |    3.8 | x0.945 x0.991   partial vectors 0%, region 16% of the run
+  logic_10k           w4       1.7       9.2     131.8       0.3       2.8     0.2   146.2 |    3.9 | x1.000 x1.000   partial vectors 0%, region 17% of the run
+  logic_10k           w2       1.5      18.0     238.4       0.0       4.3     0.4   262.6 |    3.8 | x1.802 x1.187   partial vectors 0%, region 27% of the run
+
+AMD EPYC 9V74 80-Core Processor
+  case             width    gather     limit whole vec   partial     carry   other  region | limitedLanes, ns a transistor | region, run against w4 (paired)
+  tran_chain_100      w8       1.4       5.0      59.2       7.3       1.9     1.7    76.5 |    4.1 | x0.723 x0.813   partial vectors 14%, region 49% of the run
+  tran_chain_100      w4       1.3       6.9      86.2       7.3       2.0     1.7   105.5 |    4.2 | x1.000 x1.000   partial vectors 8%, region 55% of the run
+  tran_chain_100      w2       1.3      12.8     177.2       0.2       3.1     1.5   196.1 |    4.2 | x1.859 x1.578   partial vectors 0%, region 65% of the run
+  tran_chain_1k       w8       1.0       4.5      61.1       0.8       1.7     0.5    69.7 |    3.9 | x0.698 x0.788   partial vectors 2%, region 50% of the run
+  tran_chain_1k       w4       1.0       6.5      90.0       0.0       2.0     0.2    99.8 |    4.0 | x1.000 x1.000   partial vectors 0%, region 57% of the run
+  tran_chain_1k       w2       1.0      12.6     177.2       0.0       3.3     0.3   194.4 |    4.0 | x1.952 x1.652   partial vectors 0%, region 67% of the run
+  logic_1k            w8       1.1       4.8      63.1       1.7       1.9     0.4    73.0 |    4.1 | x0.705 x0.837   partial vectors 2%, region 40% of the run
+  logic_1k            w4       1.1       6.8      92.0       1.3       2.1     0.3   103.6 |    4.1 | x1.000 x1.000   partial vectors 1%, region 48% of the run
+  logic_1k            w2       1.1      12.9     182.7       0.9       3.5     0.3   201.5 |    4.1 | x1.945 x1.545   partial vectors 0%, region 60% of the run
+  tran_chain_10k      w8       1.1       4.5      61.6       0.0       1.7     0.1    68.9 |    3.9 | x0.693 x0.787   partial vectors 0%, region 50% of the run
+  tran_chain_10k      w4       1.1       6.5      89.7       0.0       2.0     0.1    99.4 |    3.9 | x1.000 x1.000   partial vectors 0%, region 57% of the run
+  tran_chain_10k      w2       1.1      12.5     177.8       0.0       3.4     0.2   194.9 |    4.0 | x1.960 x1.659   partial vectors 0%, region 67% of the run
+  logic_10k           w8       1.4       4.7      63.9       0.4       2.0     0.2    72.5 |    4.1 | x0.702 x0.941   partial vectors 0%, region 15% of the run
+  logic_10k           w4       1.4       6.8      92.4       0.2       2.2     0.2   103.0 |    4.1 | x1.000 x1.000   partial vectors 0%, region 20% of the run
+  logic_10k           w2       1.4      12.9     183.4       0.0       3.5     0.2   201.4 |    4.1 | x1.954 x1.240   partial vectors 0%, region 32% of the run
