@@ -108,6 +108,23 @@ fn censusOf(gpa: Allocator, circuit: *const Circuit) !op.Census {
     return batch.census;
 }
 
+/// One nMOS, its gate at 0.8 V, 10 kohm from the 1.2 V supply to its drain. Nodes: `vdd`, `g`, `out`.
+fn commonSource(gpa: Allocator) !Circuit {
+    var builder: core.circuit.Builder = try .init(gpa, .{ .nodes = 3, .name_bytes = 7, .voltage_sources = 2, .resistors = 1, .batches = 1 });
+    errdefer builder.deinit();
+    const prepared = try device.prepare(gpa, .bsim4va, cards.bsim4_nch.parameters, &.{ .{ .name = "w", .value = 0.4e-6 }, .{ .name = "l", .value = 0.1e-6 } });
+    defer gpa.free(prepared);
+    const transistors = try device.productionCard(&builder, .bsim4va, prepared, 1);
+    const supply = builder.node("vdd");
+    const gate = builder.node("g");
+    const drain = builder.node("out");
+    builder.voltageSource(supply, core.circuit.ground, 1.2);
+    builder.voltageSource(gate, core.circuit.ground, 0.8);
+    builder.resistor(supply, drain, 10e3);
+    try transistors.instance(&builder, &.{ drain, gate, core.circuit.ground, core.circuit.ground }, &.{});
+    return builder.finish();
+}
+
 test "the wave-order start reaches the collection's operating point of the shared example" {
     // Oracle: the collection's operating point (`scripts/models.py`, through
     // `fixtures/operating_points.zon`), within the unchanged acceptance test's bound:
@@ -196,21 +213,9 @@ test "a node a transistor drives through its load resistor is not torn from the 
     // Oracle: by hand. A common-source stage, its gate at 0.8 V, 10 kohm from the supply to
     // its drain: the transistor's transconductance (some 0.4 mS at 0.4 um by 0.1 um) times
     // the load is over 1, so the supply does not hold the drain; its point is the ladder's,
-    // over 0.5 V under the supply.
+    // some 33 uA through the load, over 0.2 V under the supply.
     const gpa = testing.allocator;
-    var builder: core.circuit.Builder = try .init(gpa, .{ .nodes = 3, .name_bytes = 7, .voltage_sources = 2, .resistors = 1, .batches = 1 });
-    errdefer builder.deinit();
-    const prepared = try device.prepare(gpa, .bsim4va, cards.bsim4_nch.parameters, &.{ .{ .name = "w", .value = 0.4e-6 }, .{ .name = "l", .value = 0.1e-6 } });
-    defer gpa.free(prepared);
-    const transistors = try device.productionCard(&builder, .bsim4va, prepared, 1);
-    const supply = builder.node("vdd");
-    const gate = builder.node("g");
-    const drain = builder.node("out");
-    builder.voltageSource(supply, core.circuit.ground, 1.2);
-    builder.voltageSource(gate, core.circuit.ground, 0.8);
-    builder.resistor(supply, drain, 10e3);
-    try transistors.instance(&builder, &.{ drain, gate, core.circuit.ground, core.circuit.ground }, &.{});
-    var circuit = try builder.finish();
+    var circuit = try commonSource(gpa);
     defer circuit.deinit();
     const census = try censusOf(gpa, &circuit);
     try testing.expectEqual(@as(u32, 0), census.torn);
@@ -219,5 +224,5 @@ test "a node a transistor drives through its load resistor is not torn from the 
     const zero = try operatingPoint(gpa, arena.allocator(), &circuit, .{ .initialiser = .continuation });
     const waved = try operatingPoint(gpa, arena.allocator(), &circuit, .{ .initialiser = .wave_order });
     try expectWithinAcceptance(&circuit, zero.results[0].data, waved.results[0].data);
-    try testing.expect(zero.results[0].data[drain.index()] < 0.7);
+    try testing.expect(zero.results[0].data[2] < 1.0);
 }

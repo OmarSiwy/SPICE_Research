@@ -299,7 +299,7 @@ test "every node a resistor path joins to a source takes the nearest source's va
     defer supplies.deinit(gpa);
     var x: [2 * 9]f64 = @splat(7);
     supplies.write(&circuit, &.{ 1.2, 2, 0.3, 0.3 }, 2, &x);
-    try testing.expectEqualSlices(f64, &.{ 1.2, 2, 1.2 - 0.3, 2 - 0.3, 1.2, 2, 1.2 - 0.3, 2 - 0.3, 7, 7, 7, 7 }, x[0..12]);
+    for ([_]f64{ 1.2, 2, 0.9, 1.7, 1.2, 2, 0.9, 1.7, 7, 7, 7, 7 }, x[0..12]) |expected, held| try testing.expectApproxEqRel(expected, held, 1e-15);
     for ([_]bool{ false, false, true, true, false, false }, 0..) |expected, node| try testing.expectEqual(expected, supplies.torn(node));
 }
 
