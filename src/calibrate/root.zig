@@ -11,6 +11,7 @@
 //! docs/ARCHITECTURE.md section 14.
 //!
 //! Contents:
+//! - `pub const hardware`: what this machine says it is.
 //! - `pub const host`, `pub const card`, `pub const timing`, `pub const problems`: the parts.
 //! - `pub const Options = struct`: what one calibration times and records.
 //! - `pub const full: Options`, `pub const quick: Options`: the two size sets.
@@ -23,6 +24,8 @@ const Allocator = std.mem.Allocator;
 const plan = @import("plan");
 const Machine = plan.machine.Machine;
 
+/// What this machine says it is, to match a saved calibration by.
+pub const hardware = @import("hardware.zig");
 /// The host's rows.
 pub const host = @import("host.zig");
 /// A card's rows.
@@ -52,6 +55,7 @@ pub const full: Options = .{
         .factor_side = 64,
         .stream_elements = 1 << 24,
         .repeats = 7,
+        .short_repeats = 500,
     },
     .card = .{
         .repeats = 7,
@@ -75,7 +79,7 @@ pub const full: Options = .{
 
 /// A small set that runs in seconds: for this module's tests and a quick look.
 pub const quick: Options = .{
-    .host = .{ .instances = &.{ 1, 16, 256 }, .factor_side = 12, .stream_elements = 1 << 16, .repeats = 3 },
+    .host = .{ .instances = &.{ 1, 16, 256 }, .factor_side = 12, .stream_elements = 1 << 16, .repeats = 3, .short_repeats = 3 },
     .card = .{
         .repeats = 3,
         .launch_repeats = 50,
@@ -160,6 +164,7 @@ test date {
 }
 
 test {
+    _ = hardware;
     _ = host;
     _ = timing;
     _ = problems;

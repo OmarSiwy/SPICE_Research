@@ -23,9 +23,11 @@
 //! - `pub const Refusal = union(enum)`: why a lane batch did not run.
 //! - `pub const Report = struct`: what one run returns, per query.
 //! - `pub const Evaluations`: what evaluated the devices.
+//! - `pub const Planned = struct`, `pub const Preview = struct`: a session's queries as a run would plan them.
 //! - `pub const Error`: why a run stopped.
 //! - `pub fn tagOf(comptime name: []const u8) u16`: the analysis tag a query names.
 //! - `pub fn run(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, ledger: *probe.Ledger, session: Session) Error!Report`
+//! - `pub fn preview(gpa: Allocator, arena: Allocator, io: std.Io, session: Session) Error!Preview`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -46,6 +48,7 @@ const admission = @import("admission.zig");
 const Topology = @import("topology.zig").Topology;
 const unbuilt = @import("unbuilt.zig").unbuilt;
 const names = @import("names.zig").names;
+const Planning = @import("planning.zig").Planning;
 const sparse_lu = solver.linear.sparse_lu;
 const dense_lu = solver.linear.dense_lu;
 const direct = solver.linear.direct;
@@ -55,6 +58,9 @@ const solve_forms = sparse_lu.solve_forms;
 const Circuit = core.circuit.Circuit;
 
 pub const Evaluations = @import("evaluations.zig").Evaluations;
+pub const Refusal = @import("refusal.zig").Refusal;
+pub const Planned = @import("planning.zig").Planned;
+pub const Preview = @import("planning.zig").Preview;
 
 /// One parameter table per analysis, the field named as the analysis is:
 /// `.{ .op = &points }`; a table not named is empty. A query's `params` is
@@ -75,25 +81,6 @@ pub const Session = struct {
     destination: output.Selection = .{},
     /// The title of every plot written.
     title: []const u8 = "circuit-core",
-};
-
-/// Why a lane batch did not run. Its lanes are `failed`.
-pub const Refusal = union(enum) {
-    /// `place` refused a pin.
-    pin: plan.Refusal,
-    /// The plan chose, for this field, a body this spine does not run (the
-    /// plan holds which): the torn-Krylov solver, the wave-order start, bypass, the multilevel estimator, an integrator,
-    /// a card, or a solve form other than replay.
-    /// A pin is never run without the body it names.
-    not_built: plan.Field,
-    /// A row asks for this point of its converged steps, which its plan's
-    /// window of steps, or its integrator, does not publish.
-    published: publishing.Published,
-    /// The circuit's matrix has no zero-free diagonal: it is singular
-    /// whatever its values, and no factor exists.
-    structurally_singular,
-    /// Memory ran out inside the batch.
-    out_of_memory,
 };
 
 /// What one run returns, one entry per query in query order. Lives in the
@@ -186,6 +173,8 @@ const Spine = struct {
     /// One pool of one worker per worker of the run's pool: what a batch
     /// that runs beside others gives its kernels.
     solo: []exec.Pool,
+    /// Set in a preview, which records each row's plan in place of running it.
+    planning: ?Planning = null,
     topology: ?Topology = null,
     structurally_singular: bool = false,
     out_of_memory: bool = false,
@@ -304,6 +293,7 @@ const Spine = struct {
                     return .{ .pin = .{ .field = field, .cause = cause } };
                 };
                 for (view.lanes) |lane| spine.plans[lane.index()] = placed;
+                if (spine.planning) |planning| planning.record(view.lanes, spine.row_queries, placed, problem, overrides) catch return .out_of_memory;
                 const widths = spine.gpa.alloc(exec.Width, models.len) catch return .out_of_memory;
                 defer spine.gpa.free(widths);
                 plan.modelWidths(&placed, spine.session.machine, models, widths);
@@ -367,6 +357,7 @@ const Spine = struct {
                 inline for (.{ "bypass", "initialiser", "estimator", "sweep" }) |name| if (@hasField(@TypeOf(context), name)) {
                     @field(context, name) = switch (@field(placed.what, name)) { inline else => |choice| @field(@FieldType(@TypeOf(context), name), @tagName(choice)) };
                 };
+                if (spine.planning != null) return null;
                 const schedule = spine.schedule.?;
                 const lanes: registry.analysis.Lanes = .{
                     .rows = view.lanes,
@@ -400,7 +391,9 @@ const Spine = struct {
             if (status.* == .cancelled) continue;
             assert(status.* == .pending);
             spine.refusals[lane.index()] = why;
-            status.* = if (why == null and spine.converged[lane.index()]) .complete else .failed;
+            // A preview takes every query it plans as solved, so those that need it are planned too.
+            if (spine.planning) |planning| planning.refuse(lane, why);
+            status.* = if (why == null and (spine.converged[lane.index()] or spine.planning != null)) .complete else .failed;
         }
     }
 };
@@ -421,20 +414,36 @@ pub fn tagOf(comptime name: []const u8) u16 {
 /// own is reported in `Report.refusals` and does not stop the run.
 /// Asserts that every query names an analysis and a row of its table.
 pub fn run(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, ledger: *probe.Ledger, session: Session) Error!Report {
-    if (core.accuracy.invalidOption(session.accuracy) != null) return error.InvalidAccuracy;
     // The `output` region opens inside `session` and closes here, after its
     // scratch is freed: the session's teardown is the end of its output stage.
-    const ran = try runSession(gpa, arena, io, pool, ledger, session);
+    const ran = try runSession(gpa, arena, io, pool, ledger, session, null);
     const bytes = @as(u64, session.queries.len) * session.circuit.unknown_count * @sizeOf(f64);
     probe.end(ran.published, io, ledger, 0, .from(0), .output, bytes);
     return ran.report;
 }
 
+/// Plans every query of `session` as `run` would and solves none: the same
+/// schedule, symbolic step, features and refusals, at the cost of a run's
+/// set-up. The rows and their model lists live in `arena`. Errors: `run`'s, but
+/// the output layer's. Asserts what `run` asserts.
+pub fn preview(gpa: Allocator, arena: Allocator, io: std.Io, session: Session) Error!Preview {
+    const planning: Planning = try .init(gpa, arena, session.queries.len * (1 + registry.analysis.Prerequisites.max));
+    defer planning.deinit(gpa);
+    var pool = exec.Pool.init(gpa, io, 1) catch return error.OutOfMemory;
+    defer pool.deinit(gpa);
+    var ledger: probe.Ledger = try .init(gpa, 1, @intCast(planning.rows.len));
+    defer ledger.deinit(gpa);
+    var unwritten = session;
+    unwritten.destination = .{};
+    return planning.finish((try runSession(gpa, arena, io, &pool, &ledger, unwritten, planning)).report.refusals);
+}
+
 // ---- private ----
 
-/// `run` past its validation: every stage of the session, with the
+/// `run` and `preview`: the accuracy options validated, then every stage of the session, with the
 /// `output` region left open for `run` to close once the scratch is freed.
-fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, ledger: *probe.Ledger, session: Session) Error!struct { report: Report, published: probe.Scope } {
+fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, ledger: *probe.Ledger, session: Session, planning: ?Planning) Error!struct { report: Report, published: probe.Scope } {
+    if (core.accuracy.invalidOption(session.accuracy) != null) return error.InvalidAccuracy;
     const query_count = session.queries.len;
     const n: usize = session.circuit.unknown_count;
     assert(n >= 1);
@@ -455,6 +464,7 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
 
     const row_count = schedule.queryCount();
     var spine: Spine = .{
+        .planning = planning,
         .session = session,
         .row_queries = requests.rows.column(.query),
         .io = io,

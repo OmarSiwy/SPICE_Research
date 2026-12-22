@@ -14,7 +14,7 @@ Topic file: [02-formulations.md](../02-formulations.md). The solver ideas (F1 to
 
 ### r5s-S3 Source elimination: TAKEN
 
-**Settled 2026-12-22 (check): `planned`.** `r5-S3` is the solver report's AC kernel; source elimination comes from the small-circuit report.
+**Settled 2026-12-22: `built`** (DECISIONS AS1, BENCH 30): the assembly takes 0.59 to 0.91 of its time and a whole run 0.88 to 1.00 on 12 cases, with ngspice's counts kept on 40. Floating sources, doubly held nodes and sources in a loop were tried; the core has no current-controlled source. `r5-S3` is the solver report's AC kernel; source elimination comes from the small-circuit report.
 
 - **What it is.** Nodes tied to ground through ideal sources leave the matrix; a transistor on a rail then stamps 2 currents and 4 conductances.
 - **Reasoning.** It removes unknowns, zero pivots and the need for matching (the cause of the mesh's sensitivity to node names). Three details decide whether it matches ngspice. (1) The source's current must still pass the convergence test, or the run takes 571 iterations instead of 589. (2) On the first iterate of a step the device sees the predicted source voltage and the linear step carries the rest, as an MNA source row does. (3) The published point is the one last linearised at; publishing the final solve moved waveforms by 87 uV.

@@ -28,7 +28,7 @@
 //!
 //! Contents:
 //! - `pub fn build(b: *std.Build) void`: steps `install`, `test`, `test-slow`,
-//!   `check`, `test-release`, `bench`, `calibrate`, `oracle`;
+//!   `check`, `test-release`, `bench`, `calibrate`, `command`, `oracle`;
 //!   options `-Dprobe`, `-Dcase`, `-Dmodels`, `-Drelease`, `-Dmodel-link`,
 //!   `-Dcuda-arch`, `-Dhip-arch`, `-Dtest-filter`.
 
@@ -77,6 +77,7 @@ const Graph = struct {
     modules: []const Spec,
     bench: Spec,
     calibrate: Spec,
+    command: Spec,
     hotpath: Spec,
     codegen: Spec,
     asserts: Spec,
@@ -301,6 +302,13 @@ pub fn build(b: *std.Build) void {
     const calibrate_step = b.step("calibrate", "Install the calibration, measure this host and its first CUDA card, write the machine file (-- out=<path> driver=<text> commit=<sha> oracle=passed size=quick)");
     calibrate_step.dependOn(&b.addInstallArtifact(calibrate, .{}).step);
     calibrate_step.dependOn(&calibrate_run.step);
+    // The example front end, from the same instance: its calibration reads the ledger.
+    const command = b.addExecutable(.{
+        .name = "circuit-core",
+        .root_module = fast.create(graph.command.name, graph.command.path.?, graph.command.imports, graph.command.link_libc),
+    });
+    b.installArtifact(command);
+    b.step("command", "Build circuit-core into zig-out/bin: how long a circuit takes here, the calibration, a run").dependOn(&b.addInstallArtifact(command, .{}).step);
     addHotPathGate(b, &fast);
     b.getInstallStep().dependOn(steps.check);
 }
