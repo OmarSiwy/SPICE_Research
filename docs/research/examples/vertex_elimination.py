@@ -12,7 +12,6 @@ import random
 
 class Graph:
     """Nodes in creation order, which is a topological order."""
-
     def __init__(self):
         self.op, self.args, self.memo = [], [], {}
 
@@ -20,14 +19,10 @@ class Graph:
         if op in ("add", "mul"):
             args = tuple(sorted(args))
         key = (op, *args)
-        if key not in self.memo:
-            self.memo[key] = len(self.op)
-            self.op.append(op)
-            self.args.append(args)
+        if key not in self.memo: self.memo[key] = len(self.op); self.op.append(op); self.args.append(args)
         return self.memo[key]
 
-    def constant(self, value):
-        return self.make("const", float(value))
+    def constant(self, value): return self.make("const", float(value))
 
     def add(self, a, b):
         zero = self.constant(0)
@@ -41,34 +36,26 @@ class Graph:
     def partials(self, node):
         """The local derivative toward each operand, itself a node."""
         op, args = self.op[node], self.args[node]
-        one = self.constant(1)
-        if op == "add": return [(args[0], one), (args[1], one)]
+        zero, one = self.constant(0), self.constant(1)
+        if op == "add": return [(a, one) for a in args]
         if op == "mul": return [(args[0], args[1]), (args[1], args[0])]
         if op == "rcp": return [(args[0], self.mul(self.constant(-1), self.mul(node, node)))]
-        if op == "exp": return [(args[0], node)]
-        if op == "log": return [(args[0], self.make("rcp", args[0]))]
-        if op == "sel":
-            c, a, b = args
-            return [(a, self.make("sel", c, one, self.constant(0))), (b, self.make("sel", c, self.constant(0), one))]
+        if op in ("exp", "log"): return [(args[0], node if op == "exp" else self.make("rcp", args[0]))]
+        if op == "sel": return [(args[1], self.make("sel", args[0], one, zero)), (args[2], self.make("sel", args[0], zero, one))]
         return []
 
 def reached(g, outputs):
     seen, stack = set(), list(outputs)
     while stack:
-        n = stack.pop()
-        if n not in seen and g.op[n] not in ("const", "in"):
-            seen.add(n)
-            stack += g.args[n]
+        if (n := stack.pop()) not in seen and g.op[n] not in ("const", "in"): seen.add(n); stack += g.args[n]
     return seen
 
+RULES = {"add": lambda a, b: a + b, "mul": lambda a, b: a * b, "rcp": lambda a: 1 / a, "exp": math.exp, "log": math.log,
+         "lt": lambda a, b: a < b, "sel": lambda c, a, b: a if c else b}
+
 def evaluate(g, outputs, inputs):
-    v = {}
-    for n in range(len(g.op)):
-        op, a = g.op[n], g.args[n]
-        x = [v[i] for i in a] if op not in ("const", "in") else a
-        v[n] = {"const": lambda: x[0], "in": lambda: inputs[x[0]], "add": lambda: x[0] + x[1], "mul": lambda: x[0] * x[1],
-                "rcp": lambda: 1 / x[0], "exp": lambda: math.exp(x[0]), "log": lambda: math.log(x[0]),
-                "lt": lambda: x[0] < x[1], "sel": lambda: x[1] if x[0] else x[2]}[op]()
+    v = []
+    for op, args in zip(g.op, g.args): v.append(args[0] if op == "const" else inputs[args[0]] if op == "in" else RULES[op](*(v[i] for i in args)))
     return [v[n] for n in outputs]
 
 def forward(g, outputs, inputs):
@@ -93,12 +80,11 @@ def eliminate(g, outputs, inputs):
     heapq.heapify(heap)
     while heap:
         cost, n = heapq.heappop(heap)
-        if n not in before: continue
-        if size(n) > cost:
-            heapq.heappush(heap, (size(n), n)); continue
-        sources, targets = before.pop(n), after.pop(n)
-        for j in sources: del after[j][n]
-        for k in targets: del before[k][n]
+        if n not in before or size(n) > cost:
+            if n in before: heapq.heappush(heap, (size(n), n))
+            continue
+        for j in (sources := before.pop(n)): del after[j][n]
+        for k in (targets := after.pop(n)): del before[k][n]
         for j, wj in sources.items():
             for k, wk in targets.items():
                 before[k][j] = after[j][k] = g.add(before[k].get(j, g.constant(0)), g.mul(wj, wk))
@@ -107,8 +93,7 @@ def eliminate(g, outputs, inputs):
     return [before[("out", k)].get(i, g.constant(0)) for k in range(len(outputs)) for i in inputs]
 
 def body(g):
-    vds, vgs, vbs = (g.make("in", i) for i in range(3))
-    c = g.constant
+    (vds, vgs, vbs), c = (g.make("in", i) for i in range(3)), g.constant
     vth = g.add(c(0.45), g.mul(c(-0.2), g.make("exp", g.mul(c(0.5), vbs))))
     e = g.make("exp", g.mul(c(20), g.add(vgs, g.mul(c(-1), vth))))
     vov = g.mul(c(0.05), g.make("log", g.add(c(1), e)))
@@ -118,8 +103,7 @@ def body(g):
     return [vds, vgs, vbs], [current, charge]
 
 if __name__ == "__main__":
-    g = Graph()
-    inputs, outputs = body(g)
+    inputs, outputs = body(g := Graph())
     lanes, edges = forward(g, outputs, inputs), eliminate(g, outputs, inputs)
     count = lambda extra: sum(g.op[n] == "mul" for n in reached(g, outputs + extra))
     rng, h = random.Random(1), 1e-6
@@ -127,11 +111,9 @@ if __name__ == "__main__":
         x = [rng.uniform(0.01, 1.8), rng.uniform(0, 1.8), rng.uniform(-0.5, 0)]
         a, b = evaluate(g, lanes, x), evaluate(g, edges, x)
         assert all(math.isclose(p, q, rel_tol=1e-12, abs_tol=1e-13) for p, q in zip(a, b))
-        for k in range(2):
-            for i in range(3):
-                up, down = [*x], [*x]
-                up[i] += h; down[i] -= h
-                slope = (evaluate(g, outputs, up)[k] - evaluate(g, outputs, down)[k]) / (2 * h)
-                assert abs(slope - b[3 * k + i]) < 1e-5 * (1 + abs(slope))
+        for i in range(3):
+            up, down = ([v + s * h * (j == i) for j, v in enumerate(x)] for s in (1, -1))
+            for k, (p, q) in enumerate(zip(evaluate(g, outputs, up), evaluate(g, outputs, down))):
+                assert abs((p - q) / (2 * h) - b[3 * k + i]) < 1e-5 * (1 + abs(b[3 * k + i]))
     print(f"multiplications, values alone {count([])}; with forward lanes {count(lanes)}; with elimination {count(edges)}")
     assert count(edges) < count(lanes)
