@@ -4,10 +4,13 @@ Each must hand over from the last settled step, keep the added error within the 
 give equal bits twice. The loop that takes over publishes the updated point (ce-publish): without it ring_100 and opamp_open end at 1.09
 and 1.11 of ngspice's own added error. The total error is shown, not judged: the grid is ngspice's."""
 import json, os, subprocess, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import own  # noqa: E402
 DATA = os.environ.get("TESTBED_DATA", "/home/claude/work/testbed-data")
 PROGRAM = os.environ.get("PROGRAM", os.path.join(DATA, "build", "testbed"))
 def run(case, *o): return json.loads(subprocess.run([PROGRAM, "tran", case, f"data={DATA}", *o], capture_output=True, text=True, check=True).stdout)
 bad = 0
+own.need(["latch_trip"])                                    # a case of this batch
 for case in "latch_trip ring_100 sampler_100 sram_100 opamp_open logic_100".split():
     plain = run(case, "added=1")
     for how in (["most_sweeps=3", "merge=1"], ["break_at=20"]):

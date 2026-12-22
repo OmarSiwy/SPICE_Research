@@ -28,7 +28,7 @@ if __name__ == "__main__":
     over = {k: [] for k in ROWS}
     for case in sys.argv[1:] or CASES:
         base = run(PROGRAM, case)
-        print(f"{case}: ngspice {base['counts']['steps']} steps, {base['counts']['rejected']} rejected; converged on that grid its total is {base['error_at_fine']['worst']:.3g}, {base['error_at_fine']['rms']:.3g} V")
+        print(f"{case}: ngspice {base['counts']['steps']} steps, {base['counts']['rejected']} rejected; its total error against the fine run {base['error_at_fine']['worst']:.3g}, {base['error_at_fine']['rms']:.3g} V")
         for name, (program, options) in ROWS.items():
             r = run(program, case, *options)
             if "refused" in r: print(f"    {name:24s} refused: {r['refused']}"); continue
