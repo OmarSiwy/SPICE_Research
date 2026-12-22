@@ -6,12 +6,13 @@
 //!
 //! Contents:
 //! - `pub const Bench = struct`: the parts of a session.
-//!     - `pub fn init(gpa: Allocator, circuit: *const Circuit) !Bench`
+//!     - `pub fn init(gpa: Allocator, io: std.Io, circuit: *const Circuit) !Bench`
 //!     - `pub fn deinit(bench: *Bench, gpa: Allocator) void`
 //!     - `pub fn context(bench: *Bench, circuit: *const Circuit) tran.Context(technique)`
 //! - `pub const Certificate = struct`: what the certificate found.
 //! - `pub fn laneOf(params: tran.Params) clock.Lane`
-//! - `pub fn certify(gpa: Allocator, circuit: *const Circuit, params: tran.Params, data: []const f64) !Certificate`
+//! - `pub const Checks = enum`: whether each step is checked, or only measured.
+//! - `pub fn certify(gpa: Allocator, io: std.Io, circuit: *const Circuit, params: tran.Params, data: []const f64, checks: Checks) !Certificate`
 
 const std = @import("std");
 const testing = std.testing;
@@ -37,9 +38,9 @@ pub const Bench = struct {
     system: technique.System,
     symbolic: solver.linear.sparse_lu.Symbolic,
 
-    pub fn init(gpa: Allocator, circuit: *const Circuit) !Bench {
+    pub fn init(gpa: Allocator, io: std.Io, circuit: *const Circuit) !Bench {
         var bench: Bench = undefined;
-        bench.pool = try .init(gpa, testing.io, 1);
+        bench.pool = try .init(gpa, io, 1);
         errdefer bench.pool.deinit(gpa);
         bench.ledger = try .init(gpa, 1, 1);
         errdefer bench.ledger.deinit(gpa);
@@ -68,18 +69,26 @@ pub const Bench = struct {
             .accuracy = .{},
             .pool = &bench.pool,
             .width = .w4,
-            .site = .{ .io = testing.io, .ledger = &bench.ledger, .worker = 0, .query = .from(0) },
+            .site = .{ .io = bench.pool.io, .ledger = &bench.ledger, .worker = 0, .query = .from(0) },
         };
     }
 };
+
+/// Whether `certify` checks each step by ngspice's rules, or only measures.
+pub const Checks = enum { each_step, distance_only };
 
 /// What the certificate found.
 pub const Certificate = struct {
     /// Steps that end before the clock's own proposal.
     cut: u32,
     /// The largest distance in volts of a published voltage from the same
-    /// grid solved to convergence.
+    /// grid solved to convergence, with its unknown and time.
     added: f64,
+    unknown: u32 = 0,
+    time: f64 = 0,
+    /// The root mean square of those distances, over the voltages and, by
+    /// step, over time.
+    rms: f64 = 0,
 };
 
 /// One circuit's Newton system at one step, built by the loop's own pieces.
@@ -150,19 +159,22 @@ const System = struct {
 const bound_slack = 0.02;
 /// The most iterations a step may take to converge fully.
 const converge_max = 40;
-/// Volts under which a further update is rounding.
+/// Volts under which a further update is rounding, and under which one
+/// that stops falling is.
 const converged_volts = 1e-11;
+const rounding_volts = 1e-9;
 
 /// The lane of a transient that takes ngspice's grid.
 pub fn laneOf(params: tran.Params) clock.Lane {
     return .{ .end = params.end, .print_step = params.print_step, .grid = .of(solver.integrate.policy.stepMax(params.step_max, params.print_step, params.end)), .kind = .ngspice, .method = params.method };
 }
 
-/// Checks each point of `data` (time, then the unknowns) as `every accepted
-/// step` says, and solves the same grid to convergence beside it.
-pub fn certify(gpa: Allocator, circuit: *const Circuit, params: tran.Params, data: []const f64) !Certificate {
+/// Solves the grid of `data` (time, then the unknowns) again, every step to
+/// convergence from its own past, and measures the distance; under
+/// `.each_step` also checks each point as `every accepted step` says.
+pub fn certify(gpa: Allocator, io: std.Io, circuit: *const Circuit, params: tran.Params, data: []const f64, checks: Checks) !Certificate {
     const n: usize = circuit.unknown_count;
-    var bench: Bench = try .init(gpa, circuit);
+    var bench: Bench = try .init(gpa, io, circuit);
     defer bench.deinit(gpa);
     var memory: std.heap.ArenaAllocator = .init(gpa);
     defer memory.deinit();
@@ -200,7 +212,7 @@ pub fn certify(gpa: Allocator, circuit: *const Circuit, params: tran.Params, dat
         var attempt, var weights = clock.propose(lane, breakpoints[0..starts[1]], grid);
         if (attempt.target != at) {
             // The run judged its step before the last update, the certificate after it.
-            try testing.expect(at < attempt.target + bound_slack * attempt.step);
+            if (checks == .each_step) try testing.expect(at < attempt.target + bound_slack * attempt.step);
             found.cut += @intFromBool(at < attempt.target - bound_slack * attempt.step);
             grid.proposed = at - grid.time;
             attempt, weights = clock.propose(lane, breakpoints[0..starts[1]], grid);
@@ -217,7 +229,7 @@ pub fn certify(gpa: Allocator, circuit: *const Circuit, params: tran.Params, dat
         state.iterations[0] = 1;
         state.limited[0] = false;
         newton.accept(&state, x[0..n], dx, bench.system.voltage, .of(.{}), pool, .w4);
-        try testing.expectEqual(newton.Verdict.converged, state.verdicts[0]);
+        if (checks == .each_step) try testing.expectEqual(newton.Verdict.converged, state.verdicts[0]);
         technique.charges(&bench.system, &system.planes, x[0..n], rows.at[0], pool, .w4);
         rows.rate(&weight, history, pool, .w4);
         bounding.measure(circuit, system.stage, x, columns, &weight, pool, .w4);
@@ -228,28 +240,42 @@ pub fn certify(gpa: Allocator, circuit: *const Circuit, params: tran.Params, dat
             .steps = .{ &.{attempt.step}, &.{attempt.taken}, &.{attempt.taken_before} },
             .lane_count = 1,
         }, .{}, out, pool, .w4);
-        grid, const result = clock.verdict(lane, breakpoints[0..starts[1]], attempt, .{ .converged = true, .bound = bound[0][0], .promoted = bound[1][0] });
+        grid, const result = clock.verdict(lane, breakpoints[0..starts[1]], attempt, .{ .converged = true, .bound = if (checks == .each_step) bound[0][0] else @max(bound[0][0], 0.91 * attempt.step), .promoted = bound[1][0] });
         try testing.expectEqual(clock.Result.accepted, result);
         rows.accept(&.{true});
         bounding.past.accept(&.{true});
 
         solver.integrate.companion.history(pool, .w4, columns, exact.reads(), history);
+        var least = std.math.inf(f64);
         for (0..converge_max) |_| {
             try system.iterate(gpa, x, &weight, history, dx);
             var furthest: f64 = 0;
             for (dx, bench.system.voltage) |step, is_voltage| if (is_voltage) {
                 furthest = @max(furthest, @abs(step));
             };
-            if (furthest < converged_volts) break;
+            // Or once it no longer falls: the rounding of `w Q` at a step of femtoseconds.
+            if (furthest < converged_volts or (furthest < rounding_volts and furthest > least / 2)) break;
+            least = @min(least, furthest);
             for (x[0..n], dx) |*value, step| value.* += step;
         } else return error.StepDidNotConverge;
         technique.charges(&bench.system, &system.planes, x[0..n], exact.at[0], pool, .w4);
         exact.rate(&weight, history, pool, .w4);
         exact.accept(&.{true});
-        for (published, x[0..n], bench.system.voltage) |value, want, is_voltage| if (is_voltage) {
-            found.added = @max(found.added, @abs(value - want));
+        var squares: f64 = 0;
+        var voltages: f64 = 0;
+        for (published, x[0..n], bench.system.voltage, 0..) |value, want, is_voltage, unknown| if (is_voltage) {
+            const apart = @abs(value - want);
+            squares += apart * apart;
+            voltages += 1;
+            if (apart > found.added) {
+                found.added = apart;
+                found.unknown = @intCast(unknown);
+                found.time = at;
+            }
         };
+        found.rms += attempt.step * squares / voltages;
     }
     try testing.expectEqual(clock.Status.done, grid.status);
+    found.rms = @sqrt(found.rms / params.end);
     return found;
 }

@@ -118,7 +118,7 @@ fn offLevel(ran: Ran, watched: []const tran.Crossing, row: usize) !f64 {
 fn expectLoop(gpa: Allocator, circuit: *const Circuit, params: tran.Params, start: []const f64, ulps: f64) !void {
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
-    var bench: Bench = try .init(gpa, circuit);
+    var bench: Bench = try .init(gpa, testing.io, circuit);
     defer bench.deinit(gpa);
     const loop = try transient(gpa, arena.allocator(), circuit, params, 1, 1);
     var waveform: registry.analysis.Waveform = .{};
@@ -250,6 +250,36 @@ test "every width gives the same bytes on one worker and on several" {
     };
 }
 
+test "the latest order the waits allow gives the bytes of the earliest" {
+    // Oracle: one worker, which readies every lane before any lane sweeps. `late_ready` has
+    // each lane take up a round only after the step before it is through all of it: the
+    // opposite end of what threads may do, forced, so a value one phase shows and a later
+    // phase of the round overwrites differs on every run and not on some. On the fine grid,
+    // on the coarse one, whose guesses miss, and with crossings, which cut steps.
+    const gpa = testing.allocator;
+    var circuit = try circuits.cmosChain(gpa, .bsim4va, shape);
+    defer circuit.deinit();
+    const start = try circuits.cmosLow(gpa, shape);
+    defer gpa.free(start);
+    const watched = [_]tran.Crossing{.{ .node = .from(4), .threshold = circuits.cmos_supply_volts / 2 }};
+    defer windowed.late_ready = false;
+    for ([_]f64{ print_step, 5 * print_step }) |step| for ([_][]const tran.Crossing{ &.{}, &watched }) |crossings| {
+        var params = chainParams(start, step);
+        params.crossings = crossings;
+        for ([_]u32{ 2, 3, 4, 8 }) |lanes| {
+            var arena: std.heap.ArenaAllocator = .init(gpa);
+            defer arena.deinit();
+            windowed.late_ready = false;
+            const earliest = try transient(gpa, arena.allocator(), &circuit, params, lanes, 1);
+            windowed.late_ready = true;
+            const latest = try transient(gpa, arena.allocator(), &circuit, params, lanes, lanes);
+            try testing.expectEqual(earliest.steps.rounds, latest.steps.rounds);
+            try testing.expectEqual(earliest.steps.moves, latest.steps.moves);
+            try testing.expectEqualSlices(u8, std.mem.sliceAsBytes(earliest.data), std.mem.sliceAsBytes(latest.data));
+        }
+    };
+}
+
 test "every accepted step of a window passes ngspice's test and stands on ngspice's grid" {
     // Oracle: a certificate, step by step from the published points alone (`certify`). At
     // each, one Newton iteration built with the loop's own companion against the points
@@ -266,7 +296,7 @@ test "every accepted step of a window passes ngspice's test and stands on ngspic
     defer arena.deinit();
     for ([_]u32{ 4, 8, 16 }) |lanes| {
         const ran = try transient(gpa, arena.allocator(), &circuit, chainParams(start, print_step), lanes, 2);
-        const found = try fixture.certify(gpa, &circuit, chainParams(start, print_step), ran.data);
+        const found = try fixture.certify(gpa, testing.io, &circuit, chainParams(start, print_step), ran.data, .each_step);
         try testing.expect(found.cut <= ran.steps.rejected);
     }
 }
@@ -289,13 +319,13 @@ test "every window wider than one publishes the point after the last update, cha
     for ([_]f64{ print_step, 5 * print_step }) |step| {
         const params = chainParams(start, step);
         const loop = try transient(gpa, arena.allocator(), &circuit, params, 1, 1);
-        const ngspice = try fixture.certify(gpa, &circuit, params, loop.data);
+        const ngspice = try fixture.certify(gpa, testing.io, &circuit, params, loop.data, .each_step);
         // The loop, asked for the same point, is held to the same.
         var updating = params;
         updating.published = .updated;
         for ([_]u32{ 1, 2, 4, 8, 16 }) |lanes| {
             const ran = try transient(gpa, arena.allocator(), &circuit, updating, lanes, 2);
-            const found = try fixture.certify(gpa, &circuit, params, ran.data);
+            const found = try fixture.certify(gpa, testing.io, &circuit, params, ran.data, .each_step);
             try testing.expectApproxEqAbs(0, found.added, ngspice.added / 100);
         }
     }
@@ -410,7 +440,7 @@ test "a window that runs out of memory anywhere ends with the error and frees ev
         break :built try b.finish();
     };
     defer circuit.deinit();
-    var bench: Bench = try .init(testing.allocator, &circuit);
+    var bench: Bench = try .init(testing.allocator, testing.io, &circuit);
     defer bench.deinit(testing.allocator);
     try testing.checkAllAllocationFailures(testing.allocator, struct {
         fn attempt(gpa: Allocator, of: *Bench, on: *const Circuit) !void {

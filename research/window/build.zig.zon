@@ -1,0 +1,10 @@
+.{
+    .name = .window_added,
+    .version = "0.0.0",
+    .fingerprint = 0x1e7e63a466fd1aec,
+    .minimum_zig_version = "0.17.1",
+    .dependencies = .{
+        .core = .{ .path = "../.." },
+    },
+    .paths = .{ "build.zig", "build.zig.zon", "added.zig" },
+}
