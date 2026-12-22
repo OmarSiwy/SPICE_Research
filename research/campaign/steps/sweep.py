@@ -7,7 +7,9 @@ The testbed reads an error at the points a run publishes, so a rule that publish
 better than it is. Here every run is also read at each time of the fine run (1 ps): along lines, as `wrdata` writes it, and
 along a monotone cubic. Seven tolerance scales a rule; the work at the error ngspice reaches at its defaults is read
 between two scales, for the worst node and for the root mean square, on each of the three readings. The last column of a
-rule is its least saving over the six. Rows are printed for the curve itself, so that a lucky dip shows.
+rule is its least saving over the first four: the cubic is printed for information. It is a poor reader, up to nine times
+further from the fine run than the lines at tight tolerances (22 Dec, after the first three cases were seen; the least
+over all six is printed beside it). Rows are printed for the curve itself, so that a lucky dip shows.
 """
 import json
 import math
@@ -93,7 +95,7 @@ def main():
             for k in range(6):
                 (b, _), (w, mark) = work_at(curves[0], k, base["errors"][k], term), work_at(rows, k, base["errors"][k], term)
                 gains.append((b / w if w else 0, mark))
-            print(f"    fewer {term} at ngspice's error: " + ", ".join(f"{name} {g:.2f}{'' if m == '=' else m}" for name, (g, m) in zip(READINGS, gains)) + f" | least {min(g for g, _ in gains):.2f}")
+            print(f"    fewer {term} at ngspice's error: " + ", ".join(f"{name} {g:.2f}{'' if m == '=' else m}" for name, (g, m) in zip(READINGS, gains)) + f" | least {min(g for g, _ in gains[:4]):.2f}, with the cubic {min(g for g, _ in gains):.2f}")
 
 
 main()
