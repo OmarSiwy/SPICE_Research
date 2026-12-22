@@ -1,10 +1,20 @@
 # The gate of AGENTS.md, one step a command, for one branch.
 # `check/<branch>` is that branch's commit with this file on top; the private
-# repository's minutes are limited, so nothing else starts a run.
+# repository's minutes are limited, so nothing else runs the gate.
+#
+# Compiling the models from nothing is most of a cold build, and nothing but
+# the files named in the cache's key changes them. A push to main that touches those files
+# runs `build` alone and stores Zig's cache; every branch may read main's, so a
+# check starts from compiled models. The CPU is pinned because the runners'
+# differ and an object is cached per CPU: x86_64_v3 here, the host's own
+# (AVX-512) in the gate run by hand.
 name: gate
 on:
   push:
-    branches: ["check/**"]
+    branches: ["check/**", main]
+    paths: [build.zig, build.zig.zon, "build/**", "src/**", "tests/**", "bench/**", "tools/**", "models/**", ".github/workflows/gate.yml"]
+env:
+  ZIG: python3 -m ziglang build -Dcpu=x86_64_v3
 permissions:
   contents: read
 concurrency:
@@ -36,27 +46,46 @@ jobs:
           exit $code
           S
           chmod +x "$RUNNER_TEMP/gate"
+      - name: cached models
+        id: cache
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            .zig-cache
+            zig-pkg
+            ~/.cache/zig
+          key: models-v1-${{ hashFiles('build.zig.zon', 'build/**', 'src/vera/**', 'src/device/contract.zig', 'models/**') }}
+          restore-keys: models-v1-
       - name: build
         id: build
-        run: $RUNNER_TEMP/gate python3 -m ziglang build -j1
+        run: $RUNNER_TEMP/gate $ZIG && du -sh .zig-cache ~/.cache/zig
+      - name: store models
+        if: ${{ steps.build.conclusion == 'success' && steps.cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            .zig-cache
+            zig-pkg
+            ~/.cache/zig
+          key: ${{ steps.cache.outputs.cache-primary-key }}
       - name: style
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && github.ref_name != 'main' }}
         run: $RUNNER_TEMP/gate python3 tools/check_style.py src tests bench tools build build.zig
       - name: test
-        if: ${{ !cancelled() && steps.build.conclusion == 'success' }}
-        run: $RUNNER_TEMP/gate python3 -m ziglang build test -j1
+        if: ${{ !cancelled() && github.ref_name != 'main' && steps.build.conclusion == 'success' }}
+        run: $RUNNER_TEMP/gate $ZIG test -j1
       - name: test ReleaseFast
-        if: ${{ !cancelled() && steps.build.conclusion == 'success' }}
-        run: $RUNNER_TEMP/gate python3 -m ziglang build test -Doptimize=ReleaseFast -j1
+        if: ${{ !cancelled() && github.ref_name != 'main' && steps.build.conclusion == 'success' }}
+        run: $RUNNER_TEMP/gate $ZIG test -Doptimize=ReleaseFast -j1
       - name: test probe
-        if: ${{ !cancelled() && steps.build.conclusion == 'success' }}
-        run: $RUNNER_TEMP/gate python3 -m ziglang build test -Dprobe -j1
+        if: ${{ !cancelled() && github.ref_name != 'main' && steps.build.conclusion == 'success' }}
+        run: $RUNNER_TEMP/gate $ZIG test -Dprobe -j1
       - name: test-slow
-        if: ${{ !cancelled() && steps.build.conclusion == 'success' }}
-        run: $RUNNER_TEMP/gate python3 -m ziglang build test-slow -j1
+        if: ${{ !cancelled() && github.ref_name != 'main' && steps.build.conclusion == 'success' }}
+        run: $RUNNER_TEMP/gate $ZIG test-slow -j1
       - name: bench probe
-        if: ${{ !cancelled() && steps.build.conclusion == 'success' }}
-        run: $RUNNER_TEMP/gate python3 -m ziglang build bench -Dprobe -j1
+        if: ${{ !cancelled() && github.ref_name != 'main' && steps.build.conclusion == 'success' }}
+        run: $RUNNER_TEMP/gate $ZIG bench -Dprobe -j1
       - name: test-release
-        if: ${{ !cancelled() && steps.build.conclusion == 'success' }}
-        run: $RUNNER_TEMP/gate python3 -m ziglang build test-release -Drelease -j1
+        if: ${{ !cancelled() && github.ref_name != 'main' && steps.build.conclusion == 'success' }}
+        run: $RUNNER_TEMP/gate $ZIG test-release -Drelease -j1
