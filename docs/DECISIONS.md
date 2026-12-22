@@ -1605,7 +1605,10 @@ recorded; where an earlier entry holds it, this names it.
 home, `OpenFAT` before), 17 commits over it with the core's requests (VK6,
 VK9). Zig's own fetch fails through this workspace's proxy ("unable to
 discover remote git server capabilities"), so here the package is put in
-the global cache by `zig fetch` of an archive. The hash was taken from two
+the global cache by `zig fetch` of a `git archive` with no `--prefix`: of a
+tarball whose files sit in a top folder (GitHub's own is one) this Zig
+prints the right hash and caches the folder too, and the next build refuses
+the package as another hash. The hash was taken from two
 downloads of the published commit, GitHub's archive of it and an archive of
 a fresh clone, which agree; the GitHub gate fetches the URL itself.
 The `vera` executable is built for the host at ReleaseFast (VerA's build
