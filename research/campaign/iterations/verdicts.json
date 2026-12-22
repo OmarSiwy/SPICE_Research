@@ -1,0 +1,111 @@
+{
+ "ES-C3": {
+  "verdict": "TAKEN",
+  "status": "hook",
+  "best": "2.00x fewer solves and factors, every bit equal, on four device-free decks; 1.6 to 2.0x of the loop (counted, time modelled)",
+  "reopen": "In the core: publish the first solve where a step has no device batch; dead if one byte differs",
+  "text": "Prototyped (`ES-C3`) on two RC lines and two supply nets without a transistor (201 to 2,026 unknowns): the first solve is moved into the point, its charges are formed as the second iteration forms them, and the step is accepted. 462 solves become 231 on each, **the bits are equal**, and decks with devices are untouched. Class `exact`. Modelled: 1.63x of the loop on a line, 1.93 to 1.97x on a net; where the factor is already kept (K15) the solve is most of what is left. On a card it halves the dependent solves of a linear net, the only thing that waits there."
+ },
+ "r5t-C7": {
+  "verdict": "DISCARDED",
+  "status": "closed: measured",
+  "best": "first form 1.15x fewer factors on busy circuits (killed); repaired, 1.32x fewer systems where it is `no worse`, for 1.3x the solves (counted)",
+  "reopen": "Nothing here: ce-early saves 1.40x at 0 extra solves",
+  "cpu": "closed, measured: 1.32x fewer systems at `no worse` for 1.3x the solves; ce-early gives 1.40x without them",
+  "card": "closed, counted: each question is one more dependent solve; ce-early leaves fewer rounds and asks none",
+  "text": "Three forms, all recorded. (1) As proposed, asked after the first iterate only: 1.15x fewer factors on the busy group, **killed by its line** (1.3x). (2) Repaired to ask after every iterate, with signed misses: 1.8x at the first settings, which passed the line, but judged by added error it was up to 5.4 times over the limit. (3) Tightened until every case holds (`skip` 0.001): 1.32x fewer systems, and the solve it asks with each time makes 1.3x more solves. US 9,002,692 (Synopsys, listed active; read through a page summary) claims Newton run only where a value from second-order effects passes a threshold, which reads on this. `ce-early` does the same without the solve."
+ },
+ "D-6.2": {
+  "verdict": "DISCARDED",
+  "status": "closed: measured",
+  "best": "1.23x fewer factors on busy circuits at equal error, 0.87x of the modelled time (counted)",
+  "reopen": "r3-P3 with ce-publish holds the same place: 2.3 to 2.9x less factor work at 10,000 transistors",
+  "cpu": "closed, measured: 1.23x fewer factors against a line of 1.4x, and 1.15x more time",
+  "card": "closed, counted: 1.3x more dependent rounds (1,437 against 1,110 on `logic_100`) to save a factor",
+  "text": "Prototyped (`D-6.2`): from the second iterate on, values alone, accepted where the current left at every node is under a tenth of reltol of what flows there. 1.23x fewer factors on the busy group (line: 1.4x) and **more** work in all, since half the questions are answered no and the point is evaluated again: 0.87x of the time on one core. **Killed.** Solving on the held factor instead of testing the residual (r3-P3) is the better form of the same idea."
+ },
+ "R1-A4r": {
+  "verdict": "DISCARDED",
+  "status": "closed: measured",
+  "best": "guarded chord still over the accuracy limit on 14 of 20 cases at every rate from 0.1 to 0.01 (counted)",
+  "reopen": "Nothing for a held factor of Newton. The rule itself lives on in ci-relax, which accepts a sweep by it",
+  "cpu": "closed, measured: the guard does not save the chord, 14 of 20 cases over the limit",
+  "card": "closed: the error is the method's, the same on any machine; and it adds dependent iterates",
+  "text": "Prototyped on the chord of `r5t-C8`, accepting only where rate / (1 - rate) of the last update is in tolerance: over the limit on 14 of 20 cases at a rate of 0.1, 15 at 0.03, 14 at 0.01, for 8.1, 6.2 and 5.0x fewer factors and 1.33 to 1.43x more solves. **The guard is right and the thing it guards is not worth guarding.** Where a rate does decide well is relaxation: `ci-relax` accepts a sweep by it, and without it a mesh that crept passed for settled."
+ },
+ "r5t-C8": {
+  "verdict": "DISCARDED",
+  "status": "closed: measured",
+  "best": "chord, Broyden, Anderson: 11.5x fewer factors for 1.5 to 1.7x the solves, and up to 48 times over the accuracy limit, 310 times ngspice's total error on 1 fs edges (counted)",
+  "reopen": "Y5c gives the few factors without the error, by solving the exact matrix",
+  "cpu": "closed, measured: over the limit on 14 to 15 of 20 cases; Y5c has the same saving and is exact",
+  "card": "closed, counted: 1.5 to 1.7x more dependent rounds, and the same error",
+  "text": "All six run on BSIM4 (`r5t-C8`, `cA11-MLN`). Chord, Broyden and Anderson on a factor kept over iterates and steps: 11.5x fewer factors, 1.5 to 1.7x more solves and evaluations, and **over the accuracy limit on 14, 14 and 15 of 20 cases**: 48 times on `tran_post_200`, 40 on `opamp_open`, 310 times the total error with edges of 1 fs. The old total error had shown 1.01 to 1.10 and hidden it. Inexact Newton (GMRES on the exact matrix, stopped early) is over it on 10 of 20 even at a thousandth of a tolerance, because a stale factor understates what is left by the ratio of gains; solved to the end it is Y5c. ASPIN and RASPEN, as local solves before each system: 1.20x fewer systems for 2.5 to 2.9x the evaluations ([cA11-MLN](03-operating-point-and-newton.md#ca11-mln-multilevel-newton-open))."
+ },
+ "ES-DVOPT": {
+  "verdict": "TAKEN",
+  "status": "hook",
+  "best": "952 to 167 iterations over 17 PSP103 operating points at a bound of 1 V, none lost (counted)",
+  "reopen": "In the core: `dv` for models without a limiter, 1 V of a 1.2 V supply; PSP104 and higher supplies are not measured",
+  "text": "Swept on PSP103 in a harness that repeats ngspice's Newton and ladder on the compiled model (its voltages agree with ngspice-OSDI to 0.2 tolerances, its iterations to two). 17 circuits, sum of iterations: none 952; clamp at 0.3, 0.5, 1 and 2 V: 202, 333, **167**, 182. No circuit is lost and none needs the ladder any more. On a regulated supply the ladder ends, as ngspice does, in the regulator's dead state (0.2 mV on the rail) and the clamp in its working one (1.199 V); both are operating points. On ten diode circuits without `pnjlim`: 2,101 to 257."
+ },
+ "ES-DV": {
+  "verdict": "TAKEN",
+  "status": "hook",
+  "best": "the rule: 952 to 167 dependent rounds on 17 PSP103 operating points (counted on a processor)",
+  "reopen": "A run of the kernel on a card: only its speed is open, the rule is ES-DVOPT's",
+  "text": "The same rule as [ES-DVOPT](09b-host-levers-in-these-notes.md#es-dvopt-bound-on-the-newton-update-dv-taken), which was measured: 5.7x fewer iterations, each a dependent round on a card, and the clamp needs nothing but the node's own update. No card has run the kernel."
+ },
+ "ES-DVscale": {
+  "verdict": "DISCARDED",
+  "status": "closed: measured",
+  "best": "301 iterations over 17 PSP103 operating points against 167 with the clamp and 952 with neither (counted)",
+  "reopen": "Nothing: it was tried at 0.5, 1, 2 and 10 V",
+  "cpu": "closed, measured: 301 iterations at its best bound against the clamp's 167",
+  "card": "closed, counted: 1.8x more dependent rounds than the clamp, and each waits for a maximum over all nodes",
+  "text": "Run at last, beside the clamp, on the same 17 PSP103 circuits: 1,082, **301**, 345 and 369 iterations at 0.5, 1, 2 and 10 V against the clamp's 167. It loses no circuit, but one far node holds back all others: a chain of 50 needs 56 iterations where the clamp needs 7, one stage after another. **Killed by its line.** Keeping Newton's direction is not worth that."
+ },
+ "r1-A7": {
+  "verdict": "TAKEN",
+  "status": "hook",
+  "best": "96 iterations over ten diode circuits against 144 with pnjlim, 33% fewer (counted)",
+  "reopen": "Bipolar circuits, not measured. Dead there under 20% fewer",
+  "text": "Run on ten diode circuits (strings, bridges, clamps, current trees) against ngspice's `pnjlim`: 96 iterations against 144, **33% fewer; it passes its line of 20%**. Bridges gain most (26 to 10), current trees lose (9 to 12). It must know the resistance the junction really sees: from the inverse of the last matrix, its own slope taken out, one more solve a junction. With the neighbouring resistors alone it gains nothing (146). So it pays where junctions are few and the start is hard. On a card the extra solves go together and the rounds saved are what counts."
+ },
+ "D-L7": {
+  "verdict": "DISCARDED",
+  "status": "closed: measured",
+  "best": "no change: 952 iterations both ways on 17 PSP103 circuits, 77 against 78 on four BSIM4 chains with resistance networks (counted)",
+  "reopen": "A model whose internal node rests at 0 V and is held by nothing but noise",
+  "cpu": "closed, measured: 0 and 1% of the iterations",
+  "card": "closed, counted: the same dependent rounds either way",
+  "text": "Both floors run in the operating-point harness. PSP103 has one internal node a device and BSIM4 with `rgatemod`, `rbodymod`, `rdsmod` and `rgeomod` four: judged as nodes or as currents the counts are 952 and 952, 77 and 78. **The floor is not what fails there.** It also moves the suspicion about `bsim4_resistance_modes`: ngspice's Newton from zero volts, without a junction start, solves chains of 1 to 20 such stages in 7 to 31 iterations with either floor. The wrong declaration stays wrong; it costs nothing measured."
+ },
+ "dec-C2": {
+  "verdict": "DISCARDED",
+  "status": "closed: measured",
+  "best": "no change on 31 operating points whether a rung may take 100, 50 or its own limit (counted)",
+  "reopen": "A circuit whose rung settles between 51 and 100 iterations",
+  "cpu": "closed, measured: 0 of 31 operating points differ",
+  "card": "closed, counted: the same rounds",
+  "text": "31 operating points (17 PSP103, 4 BSIM4 with resistances, 10 diode circuits) with ngspice's floor of 100 iterations a rung, with 50, and with none: the same iterations on every one. **Killed by its line**, which asked for two circuits. The sweep that walks a chain a stage an iteration is another case, and D-ST8 takes it."
+ },
+ "cA11-MOTIS": {
+  "verdict": "DISCARDED",
+  "status": "closed: measured",
+  "best": "one sweep a step: over the accuracy limit on 20 of 20 cases, by up to 487 times; two sweeps: 19 of 20 (counted)",
+  "reopen": "Its sweep as the first guess of a step is worth having: cA11-MLN",
+  "cpu": "closed, measured: over the limit on every case",
+  "card": "closed: the error is the method's; and a sweep in signal order is one dependent evaluation a level",
+  "text": "Run at last on BSIM4 (`r5w-order`, `window=0 sweeps=1`): one sweep in signal order and no test is over the accuracy limit on all 20 cases, by up to 487 times (`sampler_100`), 5 times ngspice's total error on `logic_100`, 17 on `ring_100`; two sweeps still fail 19. As the guess for far steps of a window it is worse than a straight line (3.2x fewer rounds against 6.1x). As the first iterate of a step it works: [cA11-MLN](03-operating-point-and-newton.md#ca11-mln-multilevel-newton-open)."
+ },
+ "r5w-pred": {
+  "verdict": "DISCARDED",
+  "status": "closed: measured",
+  "best": "the last period saves 1.09x of a window's rounds at W = 8; a perfect guess 1.17 to 1.46x, at W = 16 1.19 to 1.80x (counted)",
+  "reopen": "A guess that needs no evaluation and comes near the perfect one, at W = 16 or more",
+  "cpu": "closed, measured: 1.09x fewer rounds against a line of 1.3x",
+  "card": "closed, counted: a perfect guess would give 1.2 to 1.8x at W = 16; the period gives 1.09x",
+  "text": "Prototyped beside `r5w-W`. On `logic_clocked` (ten periods of one stimulus) the waveform of a period ago gives 6.72x fewer rounds than ngspice against the straight line's 6.19: **1.09x, killed** (line: 1.3x). A sweep of the blocks at the far time is worse than the line (3.9), holding the last point too (4.8). **The solution itself as the guess**, the bound on every predictor: 1.30, 1.37, 1.17 and 1.46x at W = 8 on logic, ring, sram and sampler, 1.30, 1.37, 1.19 and 1.80x at W = 16. So a guess can win at most what is lost to moved steps and second iterates, and none of the cheap ones comes near."
+ }
+}

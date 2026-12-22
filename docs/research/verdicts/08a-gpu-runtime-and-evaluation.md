@@ -243,7 +243,9 @@ Against 76 ns that same kernel repays from about 1,800 instances on one core and
 
 **Evidence.** [espice 16: 2. Analyses on the card today](../sources/espice/16-gpu-parity.md#2-analyses-on-the-card-today)
 
-### ES-DV Voltage clamp in the card's update kernel: OPEN
+### ES-DV Voltage clamp in the card's update kernel: TAKEN
+
+**2026-12-22, campaign.** The same rule as [ES-DVOPT](09b-host-levers-in-these-notes.md#es-dvopt-bound-on-the-newton-update-dv-taken), which was measured: 5.7x fewer iterations, each a dependent round on a card, and the clamp needs nothing but the node's own update. No card has run the kernel. [report](../../../research/campaign/iterations/REPORT.md).
 
 **What it is.** The voltage clamp `dv` inside the lane update kernel.
 

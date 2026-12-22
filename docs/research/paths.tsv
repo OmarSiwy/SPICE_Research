@@ -3,7 +3,7 @@ A1	closed, measured: its verdict	not judged
 A2	closed, measured: its verdict	not judged
 bott-5	closed, measured: its verdict	not judged
 cA01-ptran	closed, measured: its verdict	not judged
-cA11-MOTIS	closed, argued: its verdict	not judged
+cA11-MOTIS	closed, measured: over the limit on every case	closed: the error is the method's; and a sweep in signal order is one dependent evaluation a level
 cA11-WR	closed, argued: its verdict	not judged
 cA12-exp	closed, argued: its verdict	not judged
 cA13-intr	changes no cost	changes no cost
@@ -56,7 +56,7 @@ D-SO6	closed, measured: its verdict	not judged
 D-SO6m	changes no cost	changes no cost
 D-SS5	closed, measured: its verdict	not judged
 D-ST7b	closed, argued: its verdict	not judged
-dec-C2	closed, argued: its verdict	not judged
+dec-C2	closed, measured: 0 of 31 operating points differ	closed, counted: the same rounds
 ES-2C	not judged	closed, measured: its verdict
 ES-BTF	closed, measured: its verdict	not judged
 es-C4	closed, measured: its verdict	not judged
@@ -228,8 +228,8 @@ r5t-C12	closed, measured: its verdict	not judged
 r5t-C3	closed, measured: its verdict	not judged
 r5t-C4	closed, argued: its verdict	not judged
 r5t-C5	closed, measured: its verdict	not judged
-r5t-C7	closed, argued: its verdict	not judged
-r5t-C8	closed, argued: its verdict	not judged
+r5t-C7	closed, measured: 1.32x fewer systems at `no worse` for 1.3x the solves; ce-early gives 1.40x without them	closed, counted: each question is one more dependent solve; ce-early leaves fewer rounds and asks none
+r5t-C8	closed, measured: over the limit on 14 to 15 of 20 cases; Y5c has the same saving and is exact	closed, counted: 1.5 to 1.7x more dependent rounds, and the same error
 r5t-C9	closed, argued: its verdict	not judged
 r5t-R3	closed, measured: its verdict	not judged
 r5t-R4	closed, measured: its verdict	not judged
@@ -251,3 +251,8 @@ Y2a	closed, measured: its verdict	not judged
 Y3a	closed, measured: its verdict	not judged
 Y5b	closed, measured: its verdict	not judged
 ES-BG	cannot exist: a processor's kernels are in the program	closed, measured: 0 to 9 ms to load machine code against 503 to 588 from PTX
+D-6.2	closed, measured: 1.23x fewer factors against a line of 1.4x, and 1.15x more time	closed, counted: 1.3x more dependent rounds (1,437 against 1,110 on `logic_100`) to save a factor
+R1-A4r	closed, measured: the guard does not save the chord, 14 of 20 cases over the limit	closed: the error is the method's, the same on any machine; and it adds dependent iterates
+ES-DVscale	closed, measured: 301 iterations at its best bound against the clamp's 167	closed, counted: 1.8x more dependent rounds than the clamp, and each waits for a maximum over all nodes
+D-L7	closed, measured: 0 and 1% of the iterations	closed, counted: the same dependent rounds either way
+r5w-pred	closed, measured: 1.09x fewer rounds against a line of 1.3x	closed, counted: a perfect guess would give 1.2 to 1.8x at W = 16; the period gives 1.09x

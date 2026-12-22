@@ -34,7 +34,7 @@ time = set-up
 | Factor | Taken | Quiet circuit | Busy circuit | Would do more |
 |---|---|---|---|---|
 | Steps | ngspice's grid; TR-BDF2 where a step costs more than its solves | capped by the deck's largest step on 182 of 231 | set by edges and error | [r2-B5](verdicts/04a-steps-and-skipping.md#r2-b5-step-machine-tr-bdf2-chosen-by-cost-taken), [r3-S1](verdicts/04b-parallel-in-time.md#r3-s1-multirate-with-a-charge-ledger-open) |
-| Iterations | prediction, wave-order start, torn rails | 2.06 to 2.55 a step | 2.4 to 2.8 a step | [r1-A14](verdicts/04a-steps-and-skipping.md#r1-a14-one-solve-a-step-linearly-implicit-methods-open-re-judge), [r5t-C7](verdicts/03-operating-point-and-newton.md#r5t-c7-skip-the-confirming-iterate-on-an-estimate-of-curvature-open-re-judge) |
+| Iterations | prediction, wave-order start, torn rails | 2.06 to 2.55 a step | 2.4 to 2.8 a step | [r1-A14](verdicts/04a-steps-and-skipping.md#r1-a14-one-solve-a-step-linearly-implicit-methods-open-re-judge), [r5t-C7](verdicts/03-operating-point-and-newton.md#r5t-c7-skip-the-confirming-iterate-on-an-estimate-of-curvature-discarded) |
 | Dependent rounds | none | 476 to 589 | up to 1,185 | [r5w-W](verdicts/04b-parallel-in-time.md#r5w-w-newton-over-a-window-of-time-steps-taken-building-with-ce-publish), [cA08-ms](verdicts/04b-parallel-in-time.md#ca08-ms-multiple-shooting-taken) |
 | Evaluations | replay; none at acceptance | 3.5x to 218x fewer | 1.4x to 3x fewer | [cA11-latency](verdicts/04a-steps-and-skipping.md#ca11-latency-latency-idle-regions-cost-nothing-discarded-on-busy-circuits-an-option-where-nearly-all-sleep) |
 | ns an evaluation | straight-line kernel in lanes | 10x | 10x | see file 10 |

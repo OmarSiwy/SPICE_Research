@@ -7,7 +7,7 @@ Starts, ladders, sweeps, acceptance, and every idea for fewer iterations. Verdic
 1. **A better start beats a better solver.** Tear the supply nets at their nearest source ([r5t-R2](verdicts/03-operating-point-and-newton.md#r5t-r2-torn-rail-start-taken)), solve the stages in signal-flow order ([r3-P4](verdicts/03-operating-point-and-newton.md#r3-p4-wave-order-start-taken)) with a memo of solved ones ([r5s-S4](verdicts/03-operating-point-and-newton.md#r5s-s4-memo-of-solved-stages-taken)), then run ordinary Newton under the ordinary test. Chains to 10,000 transistors and a supply mesh take 2 iterations; ngspice takes 26 to 412.
 2. Where the start is refused or does not settle in `itl4` (10) iterations, climb ngspice's ladder from zero ([dec-C1](verdicts/03-operating-point-and-newton.md#dec-c1-continuation-ladder-per-lane-taken)), each lane alone.
 3. Newton itself stays SPICE's: junction and MOS limiting, prediction by a line, acceptance by a second iterate, and the point *last linearised at* published ([dec-pub](verdicts/03-operating-point-and-newton.md#dec-pub-publish-the-point-last-linearised-at-taken)).
-4. **In a transient, no trick on Newton's rate is worth much**: 2.06 to 2.8 iterations a step against a floor of 2. What could pass the floor is skipping the confirming iterate where it is provably idle ([r5t-C7](verdicts/03-operating-point-and-newton.md#r5t-c7-skip-the-confirming-iterate-on-an-estimate-of-curvature-open-re-judge)), or one-solve methods ([r1-A14](verdicts/04a-steps-and-skipping.md#r1-a14-one-solve-a-step-linearly-implicit-methods-open-re-judge)).
+4. **In a transient, no trick on Newton's rate is worth much**: 2.06 to 2.8 iterations a step against a floor of 2. What could pass the floor is skipping the confirming iterate where it is provably idle ([r5t-C7](verdicts/03-operating-point-and-newton.md#r5t-c7-skip-the-confirming-iterate-on-an-estimate-of-curvature-discarded)), or one-solve methods ([r1-A14](verdicts/04a-steps-and-skipping.md#r1-a14-one-solve-a-step-linearly-implicit-methods-open-re-judge)).
 5. Sweeps run warm, in segments started by the wave order ([dc-warm](verdicts/03-operating-point-and-newton.md#dc-warm-warm-sweeps-in-segments-taken)).
 
 ## What to do
@@ -79,13 +79,13 @@ Source: [r3 prelayout 3. Hard operating points](sources/r3/prelayout/REPORT.md#3
 
 | Idea | State | Next |
 |---|---|---|
-| [r5t-C7](verdicts/03-operating-point-and-newton.md#r5t-c7-skip-the-confirming-iterate-on-an-estimate-of-curvature-open-re-judge) skip an idle confirming iterate | closed because pipelining would cover it; pipelining was not built | read US 9,002,692; count skips on busy cases |
+| [r5t-C7](verdicts/03-operating-point-and-newton.md#r5t-c7-skip-the-confirming-iterate-on-an-estimate-of-curvature-discarded) skip an idle confirming iterate | closed because pipelining would cover it; pipelining was not built | read US 9,002,692; count skips on busy cases |
 | [r5t-C5](verdicts/03-operating-point-and-newton.md#r5t-c5-quadratic-prediction-open-re-judge) quadratic prediction | failed against ngspice's points, not against the true waveform | judge on the fine-step reference |
 | [r3-P3](verdicts/03-operating-point-and-newton.md#r3-p3-residual-confirmed-step-open-passed-with-ce-publish-the-owner-decides), [r5-valuesonly](verdicts/04a-steps-and-skipping.md#r5-valuesonly-values-only-last-iteration-discarded-for-r3-p3) held-factor confirm | saves at most 11% of evaluations now | owner's decision |
 | [r3-P5](verdicts/03-operating-point-and-newton.md#r3-p5-deflation-all-operating-points-open) all operating points | found 3 of 3 states on toys; nothing like it in ngspice | a bandgap's dead state |
 | [cA11-MLN](verdicts/03-operating-point-and-newton.md#ca11-mln-multilevel-newton-open) multilevel Newton | never mentioned by any round | the sampler circuits |
-| [r3-causality](verdicts/02a-formulations.md#r3-causality-junctions-written-current-controlled-open-re-judge), [r1-A7](verdicts/03-operating-point-and-newton.md#r1-a7-load-line-junction-limiter-open) junctions | two-junction toys | ten bipolar decks |
-| [dec-C2](verdicts/03-operating-point-and-newton.md#dec-c2-ngspices-floor-of-100-iterations-a-rung-open), [dec-C3](verdicts/03-operating-point-and-newton.md#dec-c3-two-missing-rungs-device-gmin-and-an-operating-point-by-transient-taken), [fid-seed](verdicts/03-operating-point-and-newton.md#fid-seed-junction-start-taken) ladder parity | missing rungs and junction start | plan step 5; branch `vera` |
+| [r3-causality](verdicts/02a-formulations.md#r3-causality-junctions-written-current-controlled-open-re-judge), [r1-A7](verdicts/03-operating-point-and-newton.md#r1-a7-load-line-junction-limiter-taken) junctions | two-junction toys | ten bipolar decks |
+| [dec-C2](verdicts/03-operating-point-and-newton.md#dec-c2-ngspices-floor-of-100-iterations-a-rung-discarded), [dec-C3](verdicts/03-operating-point-and-newton.md#dec-c3-two-missing-rungs-device-gmin-and-an-operating-point-by-transient-taken), [fid-seed](verdicts/03-operating-point-and-newton.md#fid-seed-junction-start-taken) ladder parity | missing rungs and junction start | plan step 5; branch `vera` |
 | [cA01-arc](verdicts/03-operating-point-and-newton.md#ca01-arc-arc-length-homotopy-open) folds | nothing built for bistable sweeps | on demand |
 
 **Weak evidence.** Regulated supplies were tried on a 6 by 6 grid only. Why `ring_10k` takes one iteration more than ngspice is unknown ([vs-ngspice 8.](../../research/vs-ngspice/REPORT.md#8-the-step-bounded-on-the-devices-own-charges-docsdecisionsmd-sc1-to-sc3)).
@@ -95,7 +95,7 @@ Source: [r3 prelayout 3. Hard operating points](sources/r3/prelayout/REPORT.md#3
 Added by the check, 2026-12-22:
 
 - [r5-run-R7](verdicts/03-operating-point-and-newton.md#r5-run-r7-chain-operating-points-in-segments-solved-for-both-input-rails-open): solve chain segments for both input rails at once and pick by the solved input. The only idea that breaks a serial chain by guessing a discrete value; modelled at 2.4 to 5.4x, never timed.
-- [ES-DVscale](verdicts/03-operating-point-and-newton.md#es-dvscale-scale-the-whole-newton-update-to-a-bound-open): scale the whole Newton update instead of clamping each node. PSP103 has no limiter, and only the clamp was ever built.
+- [ES-DVscale](verdicts/03-operating-point-and-newton.md#es-dvscale-scale-the-whole-newton-update-to-a-bound-discarded): scale the whole Newton update instead of clamping each node. PSP103 has no limiter, and only the clamp was ever built.
 
 ## Where it lives in the code
 

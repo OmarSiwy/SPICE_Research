@@ -2,7 +2,7 @@
 
 ### D-C2 NIiter's floor of 100 iterations: pointer to dec-C2
 
-**Settled 2026-12-22.** One idea, one verdict: [dec-C2](03-operating-point-and-newton.md#dec-c2-ngspices-floor-of-100-iterations-a-rung-open). Below is this lane's reading, kept for its numbers. Its ledger row said: status closed: argued; a rung that needs 51 to 100 iterations fails here and passes there; counted among the reasons the core needs 50 iterations where ngspice needs 26 on the mesh; best number no isolated number.
+**Settled 2026-12-22.** One idea, one verdict: [dec-C2](03-operating-point-and-newton.md#dec-c2-ngspices-floor-of-100-iterations-a-rung-discarded). Below is this lane's reading, kept for its numbers. Its ledger row said: status closed: argued; a rung that needs 51 to 100 iterations fails here and passes there; counted among the reasons the core needs 50 iterations where ngspice needs 26 on the mesh; best number no isolated number.
 
 - **What it is.** Ngspice raises any limit under 100 to 100, so its ladder rungs run on where ours stop at 50.
 - **Reasoning.** ngspice raises any iteration limit under 100 to 100 inside its solver, so each rung of its ladder may run 100 iterations. Ours stops at `itl2` (50) and backs off. The floor was left out because "the rules of `cktop.c` do not see it".
@@ -179,7 +179,9 @@
 - **What would improve or reopen it.** None.
 - **Evidence.** A stage never probed read unwritten memory until it was zeroed. Best number: no number. [DECISIONS ST6](../../DECISIONS.md#operating-point-starts-and-sweeps-round-5-plan-step-3). Code: branch `start`.
 
-### D-L7 Internal nodes of a model judged as nodes: OPEN: re-judge
+### D-L7 Internal nodes of a model judged as nodes: DISCARDED
+
+**2026-12-22, campaign.** Both floors run in the operating-point harness. PSP103 has one internal node a device and BSIM4 with `rgatemod`, `rbodymod`, `rdsmod` and `rgeomod` four: judged as nodes or as currents the counts are 952 and 952, 77 and 78. **The floor is not what fails there.** It also moves the suspicion about `bsim4_resistance_modes`: ngspice's Newton from zero volts, without a junction start, solves chains of 1 to 20 such stages in 7 to 31 iterations with either floor. The wrong declaration stays wrong; it costs nothing measured. [report](../../../research/campaign/iterations/REPORT.md).
 
 - **What it is.** Newton accepts an unknown when it moved by less than reltol times its size plus a floor: 1 uV for a voltage, 1 pA for a current. The contract cannot say whether a model's internal unknown is a node or a current, so the core takes all of them for currents.
 - **Reasoning.** That was exact for the first models, whose only internal unknown is a coil's current. BSIM4 with gate, body and source resistances has internal nodes. Their floor is then 1e-12 volts. A body node resting near 0 V has almost no relative allowance, so rounding noise alone can keep it from passing. The ladder's gmin is also loaded only on rows marked as voltages, so those nodes get no help from it.
@@ -205,7 +207,9 @@
 - **What would improve or reopen it.** Branch `vera` adds the start. It must now earn its place in iterations, not by closing this gap.
 - **Evidence.** No rung reaches the point though the residual there is under 1e-19 A; branch `vera` adds the junction start. Best number: no number. [request 29](../../REQUESTS.md). Code: branch `vera`.
 
-### R1-A4r Rate-aware acceptance for held factors: OPEN: re-judge
+### R1-A4r Rate-aware acceptance for held factors: DISCARDED
+
+**2026-12-22, campaign.** Prototyped on the chord of `r5t-C8`, accepting only where rate / (1 - rate) of the last update is in tolerance: over the limit on 14 of 20 cases at a rate of 0.1, 15 at 0.03, 14 at 0.01, for 8.1, 6.2 and 5.0x fewer factors and 1.33 to 1.43x more solves. **The guard is right and the thing it guards is not worth guarding.** Where a rate does decide well is relaxation: `ci-relax` accepts a sweep by it, and without it a mesh that crept passed for settled. [report](../../../research/campaign/iterations/REPORT.md).
 
 - **What it is.** With an exact factor each iteration squares the error, so a small last move means a tiny error. With a held factor the error only shrinks by a constant rho, and the true error is about rho / (1 - rho) times the last move.
 - **Reasoning.** Round 1 proposed the test with the shared factor and measured the plain one accepting points 65 times further out (3.8e-4 V at worst on a toy). The core built the shared factor and kept the plain test, and no decision mentions the other half.

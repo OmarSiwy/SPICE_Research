@@ -40,7 +40,9 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). The owner's
 - **Improve or reopen.** After the counts: rank of `C` against unknowns on every case, then the condensed sweep.
 - **Evidence.** argued. [r5 small 3. Candidates](../sources/r5/small/REPORT.md#3-candidates); [r5 timeloop 2.4 R5 and R6](../sources/r5/timeloop/REPORT.md#24-r5-and-r6).
 
-### r5w-pred Better guesses for far steps: OPEN
+### r5w-pred Better guesses for far steps: DISCARDED
+
+**2026-12-22, campaign.** Prototyped beside `r5w-W`. On `logic_clocked` (ten periods of one stimulus) the waveform of a period ago gives 6.72x fewer rounds than ngspice against the straight line's 6.19: **1.09x, killed** (line: 1.3x). A sweep of the blocks at the far time is worse than the line (3.9), holding the last point too (4.8). **The solution itself as the guess**, the bound on every predictor: 1.30, 1.37, 1.17 and 1.46x at W = 8 on logic, ring, sram and sampler, 1.30, 1.37, 1.19 and 1.80x at W = 16. So a guess can win at most what is lost to moved steps and second iterates, and none of the cheap ones comes near. [report](../../../research/campaign/iterations/REPORT.md).
 
 **Bounded 2026-12-22 (check).** A perfect predictor could save 1.4 to 2.1 times at W = 8, no more; a line or a flat start is within 12% either way ([window 6](../sources/r5/window/REPORT.md#6-convergence-question-5)). Iterates a step grow from 2.4-2.8 to 2.8-4.3 at W = 8 because far steps start across an edge they have not seen, so the prize is at edges. Still never tested.
 
@@ -174,9 +176,11 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). The owner's
 
 ### cA11-MOTIS Timing simulation with one sweep a step: DISCARDED
 
+**2026-12-22, campaign.** Run at last on BSIM4 (`r5w-order`, `window=0 sweeps=1`): one sweep in signal order and no test is over the accuracy limit on all 20 cases, by up to 487 times (`sampler_100`), 5 times ngspice's total error on `logic_100`, 17 on `ring_100`; two sweeps still fail 19. As the guess for far steps of a window it is worse than a straight line (3.2x fewer rounds against 6.1x). As the first iterate of a step it works: [cA11-MLN](03-operating-point-and-newton.md#ca11-mln-multilevel-newton-open). [report](../../../research/campaign/iterations/REPORT.md).
+
 - **What it is.** One Gauss-Seidel sweep over the nodes each step and no convergence test.
 - **Reasoning.** Approximate by design; no error control.
-- **Assumed; does it still hold?** Fails on accuracy at any cost. As a cheap coarse pass for [r5t-C3](04b-parallel-in-time.md#r5t-c3-parareal-open-re-judge) or a guess for [r5w-pred](04b-parallel-in-time.md#r5w-pred-better-guesses-for-far-steps-open) it might serve.
+- **Assumed; does it still hold?** Fails on accuracy at any cost. As a cheap coarse pass for [r5t-C3](04b-parallel-in-time.md#r5t-c3-parareal-open-re-judge) or a guess for [r5w-pred](04b-parallel-in-time.md#r5w-pred-better-guesses-for-far-steps-discarded) it might serve.
 - **Improve or reopen.** As a predictor only.
 - **Evidence.** published. [A11 2. Related](../sources/collection/analyses/11-relaxation-and-event-driven.md#2-related-relaxation-schemes).
 
