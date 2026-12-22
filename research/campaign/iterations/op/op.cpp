@@ -640,7 +640,8 @@ int main(int argc, char** argv) {
         const double top = number("top", 1.2);
         s.c.held[in] = 0;
         s.solve();
-        long most = 0, total = 0, ladders = 0, arcs_lost = 0;
+        long most = 0, total = 0, ladders = 0, arcs_lost = 0, lost = 0;
+        Vec landed;                                             // the output at every point plain Newton failed at
         Vec older = s.x;
         double trips[2] = {-1, -1}, last = s.x[out];
         for (int way = 0; way < 2; way++) for (int k = 1; k <= points; k++) {
@@ -652,7 +653,8 @@ int main(int argc, char** argv) {
                 Vec step = from;
                 for (int i = 0; i < s.n; i++) step[i] -= older[i];
                 s.x = from;
-                if (!number("arc", 0) || !s.arc(in, s.c.held[in] - (way ? -top : top) / points, v, step, number("reach", .02))) { s.c.held[in] = v; s.last_point = from; s.solve(); arcs_lost++; }
+                if (!number("arc", 0) || !s.arc(in, s.c.held[in] - (way ? -top : top) / points, v, step, number("reach", .02))) { s.c.held[in] = v; s.last_point = from; if (s.solve() == "failed") lost++; arcs_lost++; }
+                landed.push_back(s.x[out]);
             }
             older = from;
             total += s.iterations - before;
@@ -660,7 +662,9 @@ int main(int argc, char** argv) {
             if (std::fabs(s.x[out] - last) > .5) trips[way] = v;
             last = s.x[out];
         }
-        printf("{\"circuit\": \"%s\", \"points\": %d, \"up\": %.4f, \"down\": %.4f, \"iterations\": %ld, \"most\": %ld, \"ladders\": %ld, \"without_arc\": %ld}\n", argv[1], points, trips[0], trips[1], total, most, ladders, arcs_lost);
+        printf("{\"circuit\": \"%s\", \"points\": %d, \"up\": %.4f, \"down\": %.4f, \"iterations\": %ld, \"most\": %ld, \"ladders\": %ld, \"without_arc\": %ld, \"failed\": %ld, \"landed\": [", argv[1], points, trips[0], trips[1], total, most, ladders, arcs_lost, lost);
+        for (size_t i = 0; i < landed.size(); i++) printf("%s%.6f", i ? ", " : "", landed[i]);
+        printf("]}\n");
         return 0;
     }
     if (options.count("deck")) { write_deck(s.c, options["deck"]); return 0; }

@@ -253,5 +253,5 @@ R1-A4r	closed, measured: the guard does not save the chord, 14 of 20 cases over 
 ES-DVscale	closed, measured: 301 iterations at its best bound against the clamp's 167	closed, counted: 1.8x more dependent rounds than the clamp, and each waits for a maximum over all nodes
 D-L7	closed, measured: 0 and 1% of the iterations	closed, counted: the same dependent rounds either way
 r5w-pred	closed, measured: 1.09x fewer rounds against a line of 1.3x	closed, counted: a perfect guess would give 1.2 to 1.8x at W = 16; the period gives 1.09x
-cA01-arc	closed, measured: 257 to 272 iterations past a fold against 240 with the device gmin rung	closed, counted: the same iterations are dependent rounds of a lane, no fewer than the rung's, and each needs two right-hand sides
+cA01-arc	closed, measured: 58,813 iterations against 57,875 with the device gmin rung over 48 sweeps, the same branch every time	closed, counted: the same iterations are dependent rounds of a lane, no fewer than the rung's, and each needs two right-hand sides
 r3-X11	closed, measured: 2.00 iterations from the nominal solution, 2 and a solve from the prediction	closed, counted: a lane's rounds are already at the least of two, and the prediction adds a round
