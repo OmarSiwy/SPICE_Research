@@ -181,6 +181,18 @@ bool StaleSolver::factor(const Vec& values, Vec&, Counts& count) {
     return true;
 }
 
+double StaleSolver::volts(const Lane& lane, int unknown) const { return run.tolerance.rel * std::fabs(lane.x[run.circuit.node_of[unknown]]) + run.tolerance.volt; }
+
+// The size `solve` would start from if this lane's system came back unchanged, over the size it would leave alone.
+double StaleSolver::left_over(const Lane& lane, Counts& count) const {
+    if (lane.id != left_of) return 1e300;
+    double sum = 0;
+    for (int r = 0; r < rows.n; r++) { const double v = left[r] / (left_diagonal[r] * volts(lane, r)); sum += v * v; }
+    count.vector_entries += rows.n;
+    count.reductions++;
+    return std::sqrt(sum) / options.inner;
+}
+
 static double dot(const Vec& a, const Vec& b) { double t = 0; const size_t n = a.size(); for (size_t i = 0; i < n; i++) t += a[i] * b[i]; return t; }
 static void add(Vec& y, double f, const Vec& x) { const size_t n = y.size(); for (size_t i = 0; i < n; i++) y[i] += f * x[i]; }
 
@@ -212,29 +224,42 @@ void StaleSolver::solve(const Vec& values, const Vec&, Vec& y, Counts& count) {
     const double began = cpu();
     static Vec scale;
     scale.assign(n, 1);
+    left_diagonal.resize(n);
     for (int r = 0; r < n; r++) {
-        double diagonal = 0;
-        for (int p = rows.start[r]; p < rows.start[r + 1]; p++) if (rows.column[p] == r) diagonal = std::fabs(values[p]);
-        const double volts = lane ? run.tolerance.rel * std::fabs(lane->x[run.circuit.node_of[r]]) + run.tolerance.volt : 1e-6;
-        scale[r] = 1 / (diagonal * volts);
+        left_diagonal[r] = std::fabs(values[row_diagonal[r]]);
+        scale[r] = 1 / (left_diagonal[r] * (lane ? volts(*lane, r) : 1e-6));
     }
     auto multiply = [&](const Vec& x, Vec& out) {
+        const double from = cpu();
         out.resize(n);
         for (int r = 0; r < n; r++) { double t = 0; for (int p = rows.start[r]; p < rows.start[r + 1]; p++) t += values[p] * x[rows.column[p]]; out[r] = t * scale[r]; }
         count.products++;
         count.product_entries += values.size();
+        count.notes["product_s"] += cpu() - from;
     };
     Vec r(n), x(n, 0);
     for (int i = 0; i < n; i++) r[i] = y[i] * scale[i];
     double size = std::sqrt(dot(r, r));
+    count.reductions++;
+    count.vector_entries += n;
     const double goal = std::max(options.inner, options.forcing * size);
     std::vector<Direction> space;
     space.reserve(s.kept.size() + options.most);
-    auto join = [&](Direction&& d) {        // orthogonal to the space so far, then the residual's part along it leaves
-        for (int pass = 0; pass < 2; pass++)
-            for (const Direction& e : space) { const double f = dot(d.az, e.az); add(d.az, -f, e.az); add(d.z, -f, e.z); if (options.recycle) add(d.pz, -f, e.pz); }
+    // Orthogonal to the space so far, then the residual's part along it leaves. Gram and Schmidt twice, all products of a
+    // pass at once: a pass is one sum for the cores to wait for, however large the space; length, part and the size of what
+    // is left are a third.
+    Vec along;
+    auto join = [&](Direction&& d) {
+        const double from = cpu();
+        for (int pass = 0; pass < 2 && !space.empty(); pass++) {
+            along.clear();
+            for (const Direction& e : space) along.push_back(dot(d.az, e.az));
+            for (size_t k = 0; k < space.size(); k++) { add(d.az, -along[k], space[k].az); add(d.z, -along[k], space[k].z); if (options.recycle) add(d.pz, -along[k], space[k].pz); }
+            count.reductions++;
+        }
         const double length = std::sqrt(dot(d.az, d.az));
-        count.vector_entries += (8 * space.size() + 6) * n;
+        count.reductions++;
+        count.vector_entries += ((options.recycle ? 8 : 6) * space.size() + 6) * n;
         if (!(length > 0)) return;
         const double f = 1 / length;
         for (Vec* v : {&d.z, &d.az, &d.pz}) for (double& q : *v) q *= f;
@@ -242,6 +267,7 @@ void StaleSolver::solve(const Vec& values, const Vec&, Vec& y, Counts& count) {
         add(r, -part, d.az);
         add(x, part, d.z);
         space.push_back(std::move(d));
+        count.notes["vector_s"] += cpu() - from;
     };
     if (size > goal) for (Direction& d : s.kept) {
         Direction again;
@@ -279,6 +305,9 @@ void StaleSolver::solve(const Vec& values, const Vec&, Vec& y, Counts& count) {
         size = now;
     }
     y = x;
+    left.resize(n);
+    for (int i = 0; i < n; i++) left[i] = r[i] / scale[i];
+    left_of = lane ? lane->id : -1;
     count.solves += used;
     count.solve_entries += used * (options.incomplete > 0 ? 2 * (long)s.sparse.value.size() : plan.stored);   // a symmetric factor's entries are read twice
     count.notes["directions"] += used;

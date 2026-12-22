@@ -4,6 +4,7 @@
 #include <memory>
 
 struct Counts;
+struct Lane;
 
 // A square matrix's pattern by rows, over the unknowns.
 struct Rows {
@@ -23,6 +24,11 @@ struct LinearSolver {
     virtual void choose_pivots() {}
     // `y` holds the right side and receives the solution.
     virtual void solve(const Vec& values, const Vec& factor, Vec& y, Counts& count) = 0;
+    // What the lane's last solve left of its system, as a share of what this solver would leave alone, at the lane's
+    // present voltages. Over 1: it would work on. A direct solver leaves nothing.
+    virtual double left_over(const Lane&, Counts&) const { return 0; }
+    // Factor and sweeps in f32 (price.py has its own prices for those).
+    virtual bool single() const { return false; }
 };
 
 // The testbed's own LU: minimum degree on A + A', pivots on the diagonal, a mirrored pattern, one list of targets.

@@ -86,7 +86,8 @@ struct Lane : Point {
     Vec source_current;
     long evaluated_devices = 0, value_devices = 0, tested_devices = 0;  // this round
     long pairs = 0, factored = 0, solved = 0, stamped = 0;              // this round
-    void clear_work() { evaluated_devices = value_devices = tested_devices = pairs = factored = solved = stamped = 0; }
+    long sweeps = 0, products = 0, product_entries = 0, vector_entries = 0, reductions = 0;  // of its solve, this round
+    void clear_work() { evaluated_devices = value_devices = tested_devices = pairs = factored = solved = stamped = sweeps = products = product_entries = vector_entries = reductions = 0; }
 };
 
 // The points before a lane: past(1) is the one before it, a lane of the window or an accepted point.

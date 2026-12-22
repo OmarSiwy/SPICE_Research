@@ -8,7 +8,10 @@
 // Proof. Iterate k of a step solves A x' = b, where A and b are sums over the devices' linear models, the wires, the
 // integrator's formula and its history. Take x' as the next iterate. If every device replays there, none is limited, and the
 // step has the same time and formula, then every linear model, and so A and b, are what they were, bit for bit: x'
-// already solves the system of iterate k + 1. Its update is x' - x' = 0, its source currents repeat, no device stands at a
+// already solves the system of iterate k + 1 as well as it solved that of iterate k: exactly behind a direct solver. A
+// solver that stops early leaves a residual; it is the residual of iterate k + 1 at x' too, and the round is left out only
+// where that, in the tolerances at x', is under what the solver leaves alone. Then the solver would do nothing: the
+// update is x' - x' = 0, its source currents repeat, no device stands at a
 // limited point, and iterate k + 1 is at least the second: every part of ngspice's test (niconv.c, b4cvtest.c) holds.
 // Without a replay it never applies. What the replay itself changes is the replay's class, not this one's.
 // The testbed still solves the round and stops the run (`refuse`) if a matrix entry differs, an update is over 1e-6 of
@@ -35,8 +38,15 @@ IDEA(certify, "ce-certify") {
             const bool started = lane.evaluated;                 // a system was solved at this time already
             const long before = lane.evaluated_devices + lane.value_devices;
             inner(run, lane);
-            if (started && lane.evaluated_devices + lane.value_devices == before) certified->insert(lane.id);
-            else certified->erase(lane.id);
+            bool empty = started && lane.evaluated_devices + lane.value_devices == before;
+            if (empty) {
+                const Counts c = run.count;
+                empty = run.solver->left_over(lane, run.count) <= .999;     // the rest is rounding
+                lane.vector_entries += run.count.vector_entries - c.vector_entries;
+                lane.reductions += run.count.reductions - c.reductions;
+                run.count.notes[empty ? "left_nothing" : "left_too_much"]++;
+            }
+            if (empty) certified->insert(lane.id); else certified->erase(lane.id);
         };
     });
     run.hooks.accept.wrap([=](auto inner) {
@@ -52,11 +62,16 @@ IDEA(certify, "ce-certify") {
             c.factors -= lane.pairs > 0 || lane.factored > 0;
             c.factor_pairs -= lane.pairs;
             c.factor_entries -= lane.factored;
-            c.solves--;
+            c.solves -= lane.sweeps;
             c.solve_entries -= lane.solved;
+            c.products -= lane.products;
+            c.product_entries -= lane.product_entries;
+            c.assembled -= lane.stamped;
+            // The check's own sum stays; the solve's went over the same entries.
+            if (lane.reductions > 1) { c.vector_entries -= lane.vector_entries / 2; c.reductions--; lane.vector_entries /= 2; lane.reductions = 1; }
             c.iterations--;
             c.rounds--;
-            lane.pairs = lane.factored = lane.solved = 0;
+            lane.pairs = lane.factored = lane.solved = lane.sweeps = lane.products = lane.product_entries = lane.stamped = 0;
             return answer;
         };
     });
