@@ -2088,12 +2088,19 @@ operating points of `psp103_*` against ngspice, the bypass suite and the
 kernel suite. Three causes were found and fixed in VerA: a dead arm's
 root or logarithm (6% of points), a value needed in more regions than were
 followed, and the partial at zero of a power above one, `Vds ** ax`, a zero
-times an infinity (from 851 points to 178). The cause of the rest is not
-known. To bring it back: name the first value that is no number at such a
-point (a kernel printed value by value at width 1 shows it), fix the rule
-that makes it, add the four PSP103 shapes to `build/shapes.zig` (`TYPE` 1
-and -1, the defaults at 1 um by 0.1 um, with and without units), and have
-`tests/model_kernels.zig`, `tests/models.zig` and `tests/bypass` pass. Until then
+times an infinity (from 851 points to 178). The cause of the rest was found by
+walking back from the bad output through the arms each select takes, at six
+of the 178 points, the same at all six: below the flat band the surface
+potential's square root, which only the branch above it uses, is taken of a
+large negative number, and its NaN reaches the output as a factor of a
+product whose other factor is a partial selected to zero (`v3698 = pick(xg >
+0, ..., 0)`, `v4808 = v3698 * v4270`). `guards.zig` follows where a value is
+needed through selects alone, so a product counts as needing both factors
+everywhere. What it needs is request 48. To bring PSP103 back: that rule in
+VerA, no NaN at the 5,000 points, the four PSP103 shapes in
+`build/shapes.zig` (`TYPE` 1 and -1, the defaults at 1 um by 0.1 um, with
+and without units), and `tests/model_kernels.zig`, `tests/models.zig` and
+`tests/bypass` green. Until then
 a PSP103 card runs VerA's evaluation, as before.
 
 **VK8. Two decisions the kernels moved, and what is open.**
@@ -2131,6 +2138,37 @@ them, and `compare.py` prints `SLOW PATH` with the count beside any time
 that had a transistor on VerA's evaluation. Alternative: a build option
 naming a local checkout, with a fallback for a VerA without kernels; not
 needed once the branch was published.
+
+## What a model costs and how wide it runs (branch `kernel-rows`)
+
+**KR1. Each model has its own SIMD width, and the factor has its own.**
+A plan had one width, from the measured row of its dearest kernel. The
+BSIM4 kernels had no row, so the factor's row decided alone and they ran at
+width 4 on this host. Now `lane_width` is the width of the kernels over the
+planes and `model_width` that of the dearest model; every other model takes
+its own row's (`plan.modelWidths`), or the build's default where it has
+none. No plane is laid out by either: a batch's cells are columns, and its
+width reaches it through `assembly.Layout.widths`. Results are the same bits
+at every pair of widths (`tests/transient.zig`, `tests/model_kernels.zig`).
+A pin of `lane_width` still sets both; `model_width` pins the models alone.
+The plan's `threads` was never applied to a run and is printed "as advice"
+(request 47).
+
+**KR2. A model without a row is priced, never at zero, and the plan says from what.**
+In order: its own rows; the nearest of them in proportion, outside their
+sizes; for a kernel, its model's own evaluation, which is several times too
+dear; else a default an output, 2 ns in lanes and 8 ns alone. Those round
+two measurements: 7.8 ns an output for VerA's BSIM4 (4,518 us for 4,096
+instances of 142), and 1.2 for its kernel in a run (171 ns an instance).
+`ModelPrice.basis` and `Plan.evaluate_basis` carry which it was, and the
+plan prints it. A card has no fallback, and a row that covers its kernel
+alone (`covers = .kernel`) is a floor: neither moves work.
+A model's calibration row times VerA's evaluation, whatever kernel would
+serve its card; before, it could time a kernel.
+Open: this host's own rows for the kernels, measured with `zig build
+calibrate` at 1, 100, 1,000, 10,000 and 100,000 instances, and with them
+which plans change. Until they are in `src/bench/machine.zon`, a kernel is
+priced at VerA's row and runs at the build's width.
 
 ## Depth: ordering, supernodes, solve forms, the factor cache (plan phase 4a)
 
@@ -3610,3 +3648,58 @@ point used. One routine moves the point in the loop and in the window
 (`T.moveTo` and `pass.settle`, the same bits at one lane), so a window that a
 device with committed state sends back to the loop publishes the same point.
 The step machine publishes its own stages' point alone.
+
+## How long a run will take (the owner's request, 22 December)
+
+**FC1. A transient's least steps come from the step rule itself.**
+`leastSteps` walks ngspice's rule with nothing cutting a step: the first
+step, the doubling, the landings, the restarts. It gives ngspice's own 231
+on `tran_chain` and 213 on `ring_100`. Alternative: the end over the longest
+step, which misses the ramps (200 on `tran_chain`).
+
+**FC2. The high end is what runs did, and it is not a bound.**
+A step may shrink 1e11 times, so no count is safe. Without a log the
+assumption is 3 times the least and 4 iterations a step; from ten logged
+runs on it is their extreme and a fifth more.
+
+**FC3. Every price is a timed stage of a whole run.**
+Counts times kernel prices came out 6 times too low on `logic_10k` for
+another builder: memory traffic was in no kernel's price. So the calibration
+runs a reference chain and reads each stage from the ledger; the
+evaluation, whose price depends on the model, is the machine file's bare pass
+times what a run made of it. It needs a core built with its probe.
+
+**FC4. A band a basis.** Measured prices may be off 1.3 times either way,
+the planner's own margin; stretched rows 2, borrowed 3, assumed 4. The last
+three are argued, not measured. Alternative: a spread per row; the runs'
+spreads are recorded and are smaller than what separates circuits.
+
+**FC5. The log corrects the price too.** From three runs of a kind here,
+the time taken over the time priced (the pace) replaces the bands. A run of
+the same circuit repeats its counts, so its own record beats all others.
+
+**FC6. A card nobody measured is never picked.** Every row its evaluation
+is priced by must have been measured on a card, on this machine.
+
+**FC7. `run.preview` is `run.run` stopped before the analysis**, not a second
+path: a plan foretold by other code would drift from the plan that runs.
+It costs a run's set-up, which is how that is timed.
+
+**FC8. A calibration names its hardware**: the processor's name, the cores,
+the card by its driver's description. On any other it is borrowed, and said
+to be. Alternative: a file per machine name; two machines share a name often.
+
+**FC9. The time told is `run.run`'s.** Reading the circuit is the front
+end's own. The pick is the least middle time among the ways that run; the
+planner's own thread count is shown in the JSON as advice (request 47).
+
+**FC10. A window's time is a model, and says so.** Its rounds are the counts
+measured on 12 circuits (docs/BENCH.md section 29), its prices the loop's one-thread
+stages, a worker for each step it owns; no window was timed on real cores.
+So its basis is `modelled`, its band is 3, no pace is applied to it, and it is never
+picked unless the caller pins it.
+
+**FC11. A sum with a part missing is no estimate.** Where a stage has no
+price the answer says "At least", the low end alone, and names the stage first.
+Alternative: the sum with a note under it, as first built: it read "About
+463 us" for a transient whose evaluation nobody had priced.

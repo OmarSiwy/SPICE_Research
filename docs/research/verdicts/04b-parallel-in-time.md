@@ -44,7 +44,9 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). The owner's
 - **Improve or reopen.** After the counts: rank of `C` against unknowns on every case, then the condensed sweep.
 - **Evidence.** argued. [r5 small 3. Candidates](../sources/r5/small/REPORT.md#3-candidates); [r5 timeloop 2.4 R5 and R6](../sources/r5/timeloop/REPORT.md#24-r5-and-r6).
 
-### r5w-pred Better guesses for far steps: OPEN
+### r5w-pred Better guesses for far steps: DISCARDED
+
+**2026-12-22, campaign.** Prototyped beside `r5w-W`. On `logic_clocked` (ten periods of one stimulus) the waveform of a period ago gives 6.72x fewer rounds than ngspice against the straight line's 6.19: **1.09x, killed** (line: 1.3x). A sweep of the blocks at the far time is worse than the line (3.9), holding the last point too (4.8). **The solution itself as the guess**, the bound on every predictor: 1.30, 1.37, 1.17 and 1.46x at W = 8 on logic, ring, sram and sampler, 1.30, 1.37, 1.19 and 1.80x at W = 16. So a guess can win at most what is lost to moved steps and second iterates, and none of the cheap ones comes near. [report](../../../research/campaign/iterations/REPORT.md).
 
 **Bounded 2026-12-22 (check).** A perfect predictor could save 1.4 to 2.1 times at W = 8, no more; a line or a flat start is within 12% either way ([window 6](../sources/r5/window/REPORT.md#6-convergence-question-5)). Iterates a step grow from 2.4-2.8 to 2.8-4.3 at W = 8 because far steps start across an edge they have not seen, so the prize is at edges. Still never tested.
 
@@ -55,12 +57,14 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). The owner's
 - **Improve or reopen.** Rounds on a clocked deck with a stored period against the line. Worth keeping above 1.3 times fewer rounds.
 - **Evidence.** argued. [r5 small 3. Candidates](../sources/r5/small/REPORT.md#3-candidates).
 
-### r5w-order Wave order in time: OPEN
+### r5w-order Wave order in time: TAKEN
+
+**2026-12-22, campaign.** Survived its line: 3.90 sweeps to 1 mV on `logic_100`, no worse than ngspice on every small case at windows of 20 to 200 ps. That run took ngspice's grid as known; `ci-relax` chooses its own steps, with a window of eight that slides, blocks from the channel-connected parts in signal-flow order, and the acceptance test's own rule on every block. Added error, as a share of the limit: 0.03 on logic_10k, 0.02 to 0.04 on the samplers, 0.00 on ring_10k, 0.02 to 0.20 on the extracted `digital_pll`, 0.01 to 0.02 on `caravel_clocking`; logic_100 1.00, as every converged run there. logic_10k is 3,000 blocks of one or two unknowns in 24 levels. An extracted supply mesh must be cut from the blocks (`rail=64`), or one block holds 95% of the circuit; `digital_pll` then needs 59 to 84 sweeps a step and is the open problem. On a card a sweep is 24 dependent launches of small blocks, or one launch when unordered with a Krylov correction (the card batch's form). **Timed twice, one core, same program and bits, alternating with ngspice 45.2 and KLU:** 12.69 against 2.07 s (6.1x, median of three) while a compiler ran beside it, then 11.99 (11.02 to 12.84) against 1.12 s (0.98 to 1.67), 10.7x, median of five, with nothing beside it but two calls to GitHub. The second stands. Its line was 15x, so that program is dead by its line; the method is not. Its loop: solving blocks 35%, evaluating 25%, the truncation bound 18%, gathering and the replay test 18%. [report](../../../research/campaign/iterations/REPORT.md).
 
 **Bounded 2026-12-22 (check).** As a guess for a window it can save at most 1.4 to 2.1 times at W = 8 ([window 6](../sources/r5/window/REPORT.md#6-convergence-question-5)). Still never tested.
 
 
-- **What it is.** Relax a window of waveforms gate by gate in signal-flow order: each stage's whole waveform is solved with its input waveform final, then the next stage. Waveform relaxation ([cA11-WR](04b-parallel-in-time.md#ca11-wr-waveform-relaxation-open-re-judge)) in the order that [r3-P4](03-operating-point-and-newton.md#r3-p4-wave-order-start-taken) finds. In logic a gate feeds forward through its transconductance and back only through the gate-to-drain capacitance, so one sweep nearly suffices and a second corrects the feedback. All stages at the same depth, and all time steps of independent paths, run at once.
+- **What it is.** Relax a window of waveforms gate by gate in signal-flow order: each stage's whole waveform is solved with its input waveform final, then the next stage. Waveform relaxation ([cA11-WR](04b-parallel-in-time.md#ca11-wr-waveform-relaxation-taken)) in the order that [r3-P4](03-operating-point-and-newton.md#r3-p4-wave-order-start-taken) finds. In logic a gate feeds forward through its transconductance and back only through the gate-to-drain capacitance, so one sweep nearly suffices and a second corrects the feedback. All stages at the same depth, and all time steps of independent paths, run at once.
 - **Reasoning.** Not proposed as such in any report; the study's task names the wave-order start as a guess for far steps. It joins two results that were judged apart: P4 solves `op_chain_10k` in 2 iterations where ngspice takes 412 and our own ladder 170 on the same length (corrected 2026-12-22: 412 was ngspice's), and relaxation converges in a few sweeps where the coupling passes a storage element or a one-way gate, and stalls (0.857 a sweep) only across a two-way conducting cut.
 - **Assumed; does it still hold?** Relaxation was closed for moving the published grid and because its known failure is tight coupling. Neither applies to a **guess** that Newton then checks.
 - **Improve or reopen.** On `logic_100` with the toy or `small`'s engine: components of the DC graph as blocks, one 100 ps window, sweeps until 1 mV. Dead over 4 sweeps, or if a pass-gate or SRAM column makes one block of half the circuit.
@@ -163,13 +167,15 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). The owner's
 - **Improve or reopen.** Linear post-layout networks between edges only.
 - **Evidence.** measured counts. [r3 crossfield X6](../sources/r3/crossfield/REPORT.md#x6-rational-one-shot-window); [round-3 audit 4. Overclaims](../sources/lead/round3-AUDIT.md#4-overclaims).
 
-### cA11-WR Waveform relaxation: OPEN: re-judge
+### cA11-WR Waveform relaxation: TAKEN
+
+**2026-12-22, campaign.** Re-judged on transistors: it converges fast exactly where blocks are channel-connected parts taken in signal-flow order and the window is short (eight steps). Unordered sweeps on the same blocks are the card's form. See r5w-order in this file. [report](../../../research/campaign/iterations/REPORT.md).
 
 - **What it is.** Cut the circuit into blocks; each block runs over a whole window with its neighbours' waveforms as known sources; repeat until nothing moves.
 - **Reasoning.** Where the cut passes an inductor the error falls 1.7e-1 to 1.1e-5 in 12 sweeps and faster every sweep. Across a junction between two algebraic nodes it falls by 0.857 a sweep, predicted by the loop gain of the cut, and needs 60. ESpice closed it as a default because it moves the grid. Round 1 called it superseded by using the partition as a preconditioner. Round 5 closed the family "for these cases: replay takes the evaluations; what stays is 3 ns a quiet device".
 - **Assumed; does it still hold?** **None of the three reasons concerns independence.** Replay reduces work and leaves the chain as it is; relaxation is the one classical method where blocks, and with Jacobi sweeps whole windows, are independent, and each block can take its own steps. MOS gates are the ideal cut: one-way but for a small capacitance. It was never run on a transistor circuit here, in any round.
 - **Lesson.** Closed by a mismatch of questions: "does it save evaluations" was answered, "does it free the chain" was not asked.
-- **Improve or reopen.** As [r5w-order](04b-parallel-in-time.md#r5w-order-wave-order-in-time-open): blocks from the DC graph, sweeps against window length on `logic_100`, `ring_100`, `sram_100`. Rings and SRAM columns are where it should fail; that tells how to choose blocks.
+- **Improve or reopen.** As [r5w-order](04b-parallel-in-time.md#r5w-order-wave-order-in-time-taken): blocks from the DC graph, sweeps against window length on `logic_100`, `ring_100`, `sram_100`. Rings and SRAM columns are where it should fail; that tells how to choose blocks.
 - **Evidence.** measured, toy of four unknowns; the rest argued. [A11 1. Waveform](../sources/collection/analyses/11-relaxation-and-event-driven.md#1-waveform-relaxation-wr); [r5 timeloop 1. Candidates](../sources/r5/timeloop/REPORT.md#1-candidates); [round 1 D. Considered](../sources/lead/RESEARCH-challengers.md#d-considered-and-rejected); [build brief 2.2](../sources/lead/circuit-core-build-prompt.md#22-espice-httpsgithubcomscourenespice).
 
 ### cA11-ITA Iterated timing analysis: OPEN
@@ -182,9 +188,11 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). The owner's
 
 ### cA11-MOTIS Timing simulation with one sweep a step: DISCARDED
 
+**2026-12-22, campaign.** Run at last on BSIM4 (`r5w-order`, `window=0 sweeps=1`): one sweep in signal order and no test is over the accuracy limit on all 20 cases, by up to 487 times (`sampler_100`), 5 times ngspice's total error on `logic_100`, 17 on `ring_100`; two sweeps still fail 19. As the guess for far steps of a window it is worse than a straight line (3.2x fewer rounds against 6.1x). As the first iterate of a step it works: [cA11-MLN](03-operating-point-and-newton.md#ca11-mln-multilevel-newton-taken). [report](../../../research/campaign/iterations/REPORT.md).
+
 - **What it is.** One Gauss-Seidel sweep over the nodes each step and no convergence test.
 - **Reasoning.** Approximate by design; no error control.
-- **Assumed; does it still hold?** Fails on accuracy at any cost. As a cheap coarse pass for [r5t-C3](04b-parallel-in-time.md#r5t-c3-parareal-open-re-judge) or a guess for [r5w-pred](04b-parallel-in-time.md#r5w-pred-better-guesses-for-far-steps-open) it might serve.
+- **Assumed; does it still hold?** Fails on accuracy at any cost. As a cheap coarse pass for [r5t-C3](04b-parallel-in-time.md#r5t-c3-parareal-open-re-judge) or a guess for [r5w-pred](04b-parallel-in-time.md#r5w-pred-better-guesses-for-far-steps-discarded) it might serve.
 - **Improve or reopen.** As a predictor only.
 - **Evidence.** published. [A11 2. Related](../sources/collection/analyses/11-relaxation-and-event-driven.md#2-related-relaxation-schemes).
 
@@ -194,7 +202,7 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). The owner's
 - **Reasoning.** On linear toys 8 to 69 times fewer unknown-solves; on nonlinear logic with an ideal supply 5.4 to 9.2; with a shared resistive rail the saving in evaluations falls to 0.5 to 2.5, because every transistor on a moving rail must be evaluated; a sample-and-hold misses its error bound by 4 to 5 times. LTE-only acceptance is dead: 4 to 80 times the error. Round 5 closed it for the plan's cases, since replay takes the evaluations.
 - **Assumed; does it still hold?** Partly. Replay takes the evaluations on a uniform grid but not the solves, the tests or **the steps**: a quiet block still walks the fast block's chain. Under independence it is a different object: partitions with their own steps are partly independent. The rail result is a count and holds.
 - **Lesson.** Tuned and judged on the same five circuits, and on ideal rails first. Test on a shared supply from the start.
-- **Improve or reopen.** Reopen when `scaling_inverter_chain_256`, `two_timescale_1000` and `mixed_tff_ladder` give 3 times fewer evaluations at under 2 times the error, or as an ingredient of [r5w-order](04b-parallel-in-time.md#r5w-order-wave-order-in-time-open).
+- **Improve or reopen.** Reopen when `scaling_inverter_chain_256`, `two_timescale_1000` and `mixed_tff_ladder` give 3 times fewer evaluations at under 2 times the error, or as an ingredient of [r5w-order](04b-parallel-in-time.md#r5w-order-wave-order-in-time-taken).
 - **Evidence.** measured, toys. [r3 timescales S1. Charge-ledger](../sources/r3/timescales/REPORT.md#s1-charge-ledger-promotion-multirate-new-on-the-fly-promotion-charge-kept-prototypes-b5-iv); [r4 dynamics 2.2 Results](../sources/r4/dynamics/REPORT.md#22-results-ideal-rail); [r4 dynamics 2.5 The supply](../sources/r4/dynamics/REPORT.md#25-the-supply-rail); [r4 dynamics 2.7 S1](../sources/r4/dynamics/REPORT.md#27-s1-hook-not-registration); [round-4 audit 4. Over-reach](../sources/lead/round4-AUDIT.md#4-over-reach); [r5 timeloop 1. Candidates](../sources/r5/timeloop/REPORT.md#1-candidates).
 
 **2026-12-22, campaign.** Bounded, not settled. Every device was given its own clock (`ce-census`: the steps its own truncation bound asks for, under ngspice's longest step, breakpoints ignored): the most any multirate could save in device-steps is 1.06x on `ring_1k`, 1.13x on `ring_10k`, 1.16x on chains, 1.28x on `sampler_1k`, 1.43x on `sram_1k` and `sram_10k`, 2.10x on `logic_1k`. With the longest step out of the way 2.4x and 6.5x (100 transistors). At ngspice's defaults its reopening line, 3x fewer evaluations, cannot be met; with a coarse print step it could. On a card it is worse than nothing at these sizes: its fast steps are as many dependent rounds as before, and a launch of 10,000 devices costs 36 us and one of a few hundred 34.5 (H100 rows), so work saved there is no time saved. [report](../../../research/campaign/evaluations/REPORT.md).

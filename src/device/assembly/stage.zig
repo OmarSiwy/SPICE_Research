@@ -12,6 +12,7 @@
 //! - `pub const Layout = struct`: the offsets of every batch and the gather tape.
 //!     - `pub fn init(gpa: Allocator, circuit: *const Circuit) Allocator.Error!Layout`
 //!     - `pub fn deinit(layout: *Layout, gpa: Allocator) void`
+//!     - `pub fn widthOf(layout: Layout, index: usize, call: exec.Width) exec.Width`
 //!     - `pub fn cell(layout: Layout, batch: BatchId, output: u32, instance: u32) u32`
 //! - `pub const Stage = struct`: the planes of one lane batch.
 //!     - `pub fn init(gpa: Allocator, circuit: *const Circuit, layout: Layout, lane_count: u32, bypass: Bypass) Allocator.Error!Stage`
@@ -34,6 +35,7 @@ const core = @import("core");
 const events = @import("events");
 const device = @import("device");
 const solver = @import("solver");
+const exec = @import("exec");
 const staged_file = @import("staged.zig");
 const Staged = staged_file.Staged;
 const staging = device.staging;
@@ -60,6 +62,10 @@ pub const Layout = struct {
     entry_count: u32,
     /// What each batch stages, in batch order; the lists it made live in `arena`.
     staged: []const Staged,
+    /// The SIMD width each batch is evaluated at, in batch order, where a
+    /// plan gives them; empty, and every batch takes the width of the call.
+    /// The cells do not depend on it.
+    widths: []const exec.Width = &.{},
     arena: std.heap.ArenaAllocator,
     /// Instance field values of all batches together.
     field_count: u32,
@@ -136,6 +142,13 @@ pub const Layout = struct {
         gpa.free(layout.entries);
         layout.arena.deinit();
         layout.* = undefined;
+    }
+
+    /// The SIMD width batch `index` is evaluated at: its own where the
+    /// layout carries one, else the call's.
+    pub fn widthOf(layout: Layout, index: usize, call: exec.Width) exec.Width {
+        if (layout.widths.len == 0) return call;
+        return layout.widths[index];
     }
 
     /// The staging cell of output `output` of instance `instance` of

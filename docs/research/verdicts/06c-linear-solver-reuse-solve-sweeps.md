@@ -46,7 +46,7 @@ Conventions as in [06a](06a-linear-solver-factor.md). The question that decides 
 - **What would improve or reopen it.** Next: `housekeeping` and RAM128 with 1, 5 and 20% of the devices re-valued, factor from the unchanged state; count g. Then the same with one factor for 16 step sizes. Kill if median g exceeds 40. Cheap, no new structure needed, and the fallback already exists.
 - **Evidence.** [ESpice 07](../sources/espice/07-prior-work.md#closed-in-this-codebase), [r4 bigdesigns §2](../sources/r4/bigdesigns/REPORT.md#2-larger-designs-how-the-numbers-move-with-size-m), [round 1 E](../sources/lead/RESEARCH-challengers.md#e-experiments), [round 1 D](../sources/lead/RESEARCH-challengers.md#d-considered-and-rejected), [BENCH §15.2](../../BENCH.md#152-the-solve-forms-on-this-cpu). Code: `gmres.zig` and `cache.zig` hold the parts.
 
-### lin-shared-factor One nominal factor for a whole batch (A4's solver side): OPEN: re-judge
+### lin-shared-factor One nominal factor for a whole batch (A4's solver side): TAKEN (as Y5c)
 
 - **What it is.** All lanes iterate with one factor: x_i minus J0 inverse times F(x_i). Memory is one factor plus M vectors.
 - **Reasoning.** Built for Monte Carlo (B4) and reachable only by a pin. A toy at DC contracts at 0.014 an iteration; a lane that switches region leaves the basin, and then J0 becomes its GMRES preconditioner.
@@ -54,6 +54,8 @@ Conventions as in [06a](06a-linear-solver-factor.md). The question that decides 
 - **Lesson.** Kept in the ensemble corner though it is a property of a *batch*.
 - **What would improve or reopen it.** Next: contraction of one factor over 16 consecutive steps of a busy circuit, chord first, then GMRES on it. Kill if over a quarter of the steps need their own factor.
 - **Evidence.** [round 2 A4](../sources/lead/RESEARCH-challengers-v2.md#a4-shared-factor-ensemble-newton-strengthened-on-h2-fused-into-b4), [round 1 A4](../sources/lead/RESEARCH-challengers.md#a4-shared-factor-ensemble-newton), [BENCH §15.2](../../BENCH.md#152-the-solve-forms-on-this-cpu), [DECISIONS K16](../../DECISIONS.md#depth-ordering-supernodes-solve-forms-the-factor-cache-plan-phase-4a). Code: `estimate/`, `operating_point.Batch.chord`.
+
+**2026-12-22, campaign.** Its question, how many consecutive steps can share a factor, has the answer all of them of about equal length: Y5c holds one for each length of step for the whole run, and no case at steps up to 10 ps fell back on its own factor (kill line: a quarter of the steps). With 8 right sides side by side the thinned sweep of `logic_10k` costs 9.5 us each against 33.5 alone, 16 cost about 10. What a window adds in rounds was not counted here. [report](../../../research/campaign/matrix/REPORT.md).
 
 ### ES-C2 Confirming solve on the held factor, values-only last iteration (r5-S7): OPEN: re-judge
 
@@ -68,7 +70,7 @@ Conventions as in [06a](06a-linear-solver-factor.md). The question that decides 
 
 ### ES-C3 Linear circuits: one confirm per factor: pointer to ES-C3
 
-**Settled 2026-12-22.** One idea, one verdict: [ES-C3](12f-time-loop-and-skipping-decisions.md#es-c3-one-solve-a-step-for-linear-circuits-open). Below is this lane's reading, kept for its numbers. Its ledger row said: status never tested; It is an exact lever by argument; best number 1.37x (skip the solve) to about 2x (skip the iteration) on the Newton loop (estimate, ESpice).
+**Settled 2026-12-22.** One idea, one verdict: [ES-C3](12f-time-loop-and-skipping-decisions.md#es-c3-one-solve-a-step-for-linear-circuits-taken). Below is this lane's reading, kept for its numbers. Its ledger row said: status never tested; It is an exact lever by argument; best number 1.37x (skip the solve) to about 2x (skip the iteration) on the Newton loop (estimate, ESpice).
 
 - **What it is.** With every stamp independent of x, the second iteration must return the first one's x, so skip its solve, then the whole iteration.
 - **Reasoning.** It is an exact lever by argument. ESpice built it and never took its deciding timing. The audit of round 3 warns twice that "one-solve linear steps" being closed as unsound is another idea. Our core caches the factor of a device-free circuit (K15) but nothing says it skips the second iteration.
@@ -93,13 +95,15 @@ Conventions as in [06a](06a-linear-solver-factor.md). The question that decides 
 - **What would improve or reopen it.** Extracted designs: nnz(L+U) of 1e7 to 1e8 makes a solve 20 to 200 ms, and CKTSO reports 2.3x at 16 threads. Test with ES-N1.
 - **Evidence.** [ESpice 04 C5](../sources/espice/04-levers-cpu.md#c5-solve-and-update-at-lane-scale), [r5 solver §1](../sources/r5/solver/REPORT.md#1-candidates)
 
-### r5-S13 Parallel triangular solve of one mesh factor: DISCARDED
+### r5-S13 Parallel triangular solve of one mesh factor: TAKEN (by subtrees, for large layouts)
 
 - **What it is.** Collapse subtrees into about 80 tasks and pipeline the rest.
 - **Reasoning.** Tied to r5-S5, which failed on real cores; one task a supernode loses below 16 cores.
 - **What it assumed.** A 0.28 ms solve.
 - **What would improve or reopen it.** As ES-C5.
 - **Evidence.** [r5 solver §1](../sources/r5/solver/REPORT.md#1-candidates)
+
+**2026-12-22, campaign.** Measured on real cores, on the thinned L: each core takes whole subtrees, one core the top between two barriers. 41 us on one core become 18 on 8 and 26 on 32 for `logic_10k`; 1,459 become 613 on 4, 470 on 16, 515 on 32 for `mgmt_protect`. One container, an EPYC 9654. On circuits of a few thousand unknowns the thinned inverse has more to give (mx-inverse); on `mgmt_protect` the inverse reads 3.9 times the entries, so there the split sweep stays level with it. [report](../../../research/campaign/matrix/REPORT.md).
 
 ### core-K16 Inverted pivot blocks on the host: DISCARDED
 
@@ -109,7 +113,7 @@ Conventions as in [06a](06a-linear-solver-factor.md). The question that decides 
 - **What would improve or reopen it.** None on a host with up to 16 cores.
 - **Evidence.** [BENCH §15.2](../../BENCH.md#152-the-solve-forms-on-this-cpu), [DECISIONS K16](../../DECISIONS.md#depth-ordering-supernodes-solve-forms-the-factor-cache-plan-phase-4a). Code: `solve_forms.zig`.
 
-### L1 Partitioned inverse (products only): DISCARDED on a host, OPEN on a card
+### L1 Partitioned inverse (products only): DISCARDED (for mx-inverse)
 
 **Settled 2026-12-22 (check): `pinned only`.** Lanes disagreed (gpu: hook; solve: hook). `solve_forms.zig` builds it and a pin runs it on the host, where it loses; on a card nobody ran it.
 
@@ -119,6 +123,8 @@ Conventions as in [06a](06a-linear-solver-factor.md). The question that decides 
 - **Lesson.** Half a method was ported and the whole method judged by it.
 - **What would improve or reopen it.** Next: greedy grouping with the reordering, counts only. Kill if factors stay above a tenth of the levels. Of interest for cards and shared-factor batches only.
 - **Evidence.** [DECISIONS K17](../../DECISIONS.md#depth-ordering-supernodes-solve-forms-the-factor-cache-plan-phase-4a), [audit 3 (a)](../sources/lead/round3-AUDIT.md#a-post-layout-depth-f1-x1-l1-and-the-real-matrices), [ESpice 10 §3.3](../sources/espice/10-device-lu-chain.md#33-triangular-solve). Code: `solve_forms.zig`.
+
+**2026-12-22, campaign.** It asks for an inverse in few sparse factors without fill. A held matrix does not need the inverse exactly, and then one factor is enough: mx-inverse inverts the thinned L once and leaves out its small entries, 13,859 left on `logic_10k` and 51,988 on `digital_pll`, for 1.10 and 1.24 times the applications. The partition with reordering was not built; its best hope, hundreds of dependent products, is far from two. [report](../../../research/campaign/matrix/REPORT.md).
 
 ### lin-w64 64 lanes a vector over a wide batch: TAKEN
 
@@ -249,13 +255,15 @@ Conventions as in [06a](06a-linear-solver-factor.md). The question that decides 
 - **What would improve or reopen it.** Lanes sharing one preconditioner factor (`lin-shared-factor`).
 - **Evidence.** [ESpice 07](../sources/espice/07-prior-work.md#published-numbers)
 
-### ES-silca Successive variable chord (SILCA): OPEN
+### ES-silca Successive variable chord (SILCA): DISCARDED
 
 - **What it is.** Freeze device conductances over ranges of voltage so that the matrix takes few distinct values and factors repeat.
 - **Reasoning.** Known to ESpice from an abstract, with a competitor's remark about stability. It is the piecewise version of chord Newton: its value is not fewer iterations but factors that *repeat*, and in a batch many lanes would then hold the same factor.
 - **What it assumed.** SPICE3 without replay.
 - **What would improve or reopen it.** Next: quantise conductances to steps of 10% on recorded iterates; count distinct matrices per block and iterations. Kill if iterations rise over 1.5x.
 - **Evidence.** [ESpice 07](../sources/espice/07-prior-work.md#published-numbers)
+
+**2026-12-22, campaign.** It makes factors repeat by freezing conductances over ranges of voltage. Y5c needs no repetition: no device enters its factor, and one is made for each length of step, which SILCA would need as well. So it cannot need fewer factors, and it changes the matrix that is solved. [report](../../../research/campaign/matrix/REPORT.md).
 
 ### ES-bbd Bordered block diagonal form with block bypass: OPEN
 
