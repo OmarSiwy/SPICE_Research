@@ -12,7 +12,7 @@
 // kill: on one core under 15x stock ngspice 45.2 on logic_10k: the seconds of this loop against ngspice's transient
 //       analysis time, one thread, same machine, same turn; or over the accuracy limit there
 // kill-if: accuracy("logic_10k") > 1
-// record: ci-relax prices it at 417 ms on one core
+// record: 1.12 s against 11.99 (10.7x, medians of five): dead by the line. First run, with a compiler beside it: 2.07 against 12.69 (6.1x)
 //
 // Blocks of up to eight unknowns only; no meshes: those come after the first timing.
 #include "../engine/budget.hpp"
@@ -26,7 +26,7 @@
 #include <memory>
 #include <thread>
 
-extern "C" void evaluate_to(const double* card, int kind, size_t count, const double (*points)[4], double* const* out);   // model/lib.zig
+extern "C" __attribute__((weak)) void evaluate_to(const double* card, int kind, size_t count, const double (*points)[4], double* const* out);   // model/lib.zig
 
 namespace {
 
@@ -654,6 +654,7 @@ struct Timed {
 
 IDEA(relaxation_timed, "ci-relax-timed") {
     run.hooks.transient.replace(idea, [](Run& run) {
+        if (!evaluate_to) refuse("this model library is older than evaluate_to: build it again (model/build.sh)");
         static std::function<void(Run&)> kept;                  // as in ci-relax: the converged judge may follow
         kept = std::move(run.hooks.transient.call);
         run.hooks.transient.call = nullptr;

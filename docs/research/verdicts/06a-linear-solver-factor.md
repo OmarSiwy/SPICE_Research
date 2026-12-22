@@ -28,7 +28,7 @@ Reasoning behind [the topic file](../06-linear-solver.md) . Ids are the sources'
 - **What would improve or reopen it.** See `lin-many-orderings`: the published form tries ten.
 - **Evidence.** [DECISIONS SO2](../../DECISIONS.md#the-linear-solver-plan-step-4). Code: `sparse_lu/numbering.zig`.
 
-### lin-many-orderings Try many orderings, keep the least fill (CKTSO): OPEN
+### lin-many-orderings Try many orderings, keep the least fill (CKTSO): DISCARDED
 
 - **What it is.** CKTSO runs ten orderings of the same matrix and keeps the one with the least fill, since circuit simulation factors one pattern thousands of times.
 - **Reasoning.** Named in round 5's survey of published solvers and never judged. Our spread between numberings is still 1.29x on the mesh, so the best of ten should sit below the best of two. The cost is ten orderings (about 1 ms each on the mesh) once per topology, and they are independent, so they can run on idle cores. It pays when refactors times pairs saved exceeds that: on the mesh, 10% of 1.4 ms repays 10 ms in about 70 refactors.
@@ -36,6 +36,8 @@ Reasoning behind [the topic file](../06-linear-solver.md) . Ids are the sources'
 - **Lesson.** A survey row without a verdict is how an idea gets lost.
 - **What would improve or reopen it.** Next: count pairs over 10 seeds on the bench mesh, `gpio_control_block` and the round 4 patterns with `research/ordering/driver.zig`. Kill if the best of ten is under 5% better than the best of two. Weigh depth as well as pairs where a card or many cores factor.
 - **Evidence.** [r5 solver §2](../sources/r5/solver/REPORT.md#2-what-the-published-solvers-do-that-the-plan-does-not)
+
+**2026-12-22, campaign.** Ten numberings given to AMD save 0 to 17% of the products over two, so its line (5%) is not met on three of six. But nested dissection, which is counted anyway, beats the best of ten 1.8 times on `mgmt_protect` and 1.6 times on `RAM128`; against the better of it and two AMD runs, ten save 12% on `caravel_clocking`, 4% on `digital_pll`, 3% on `logic_10k`, nothing elsewhere. With a held factor all factors are 6 to 9% of the linear part, so at most 1% of it. [report](../../../research/campaign/matrix/REPORT.md).
 
 ### core-K2 Each lane owns its pivot sequence: TAKEN
 

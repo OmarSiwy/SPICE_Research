@@ -92,9 +92,7 @@ Conventions as in [06a](06a-linear-solver-factor.md).
 - **What would improve or reopen it.** Together with relaxed supernodes, which move pairs from the triangle into the rectangle.
 - **Evidence.** [r5 audit-linear §3](../sources/r5/audit-linear/REPORT.md#3-the-fails-by-cost), [PLAN](../sources/lead/PLAN.md#step-4-the-linear-solver). Code: PLAN step 4.
 
-### lin-relaxed-exact Relaxed supernodes in the exact factor: OPEN
-
-**2026-12-22, campaign, both paths.** On a card: closed, priced: as D-K12r, the same merging: fewer levels, and still 2.8 times over at the fewest counted. Arithmetic: [shares](../../../research/campaign/paths/shares.txt).
+### lin-relaxed-exact Relaxed supernodes in the exact factor: TAKEN (in dense fronts; the core's tiles not timed)
 
 - **What it is.** Merge small supernodes, storing a few explicit zeros, so that more pairs fall in full tiles.
 - **Reasoning.** ESpice and K12 refused it because `x - 0*u` can flip a signed zero and carries NaN. It was then built and measured, and is not used; the commit says so and gives no number. FIDELITY judged the sign of zero harmless if logged once. The multifrontal prototype gained 1.16x by going from 2,910 to 1,337 supernodes.
@@ -102,6 +100,8 @@ Conventions as in [06a](06a-linear-solver-factor.md).
 - **Lesson.** Built, measured, and the number was not written down.
 - **What would improve or reopen it.** Next: time the mesh replay with `relax.zig` at growth 1.1 and 1.3. Kill under 1.05x.
 - **Evidence.** [ESpice 10 §3.4](../sources/espice/10-device-lu-chain.md#34-shortening-the-chain-and-keeping-the-loop-on-the-device), [DECISIONS K12](../../DECISIONS.md#depth-ordering-supernodes-solve-forms-the-factor-cache-plan-phase-4a), [FIDELITY §3](../sources/lead/FIDELITY.md#3-ordered-work-list). Code: `sparse_lu/relax.zig` (unused).
+
+**2026-12-22, campaign.** Timed at last, in the campaign's dense fronts and not in the core: f64, unsymmetric, one Intel core alone, the variants in turn. Merging until a supernode holds a tenth of explicit zeros makes 10 to 18% more products and 3.6, 1.8 and 1.3 times faster factors on `mgmt_protect`, `logic_10k` and `digital_pll`. Merging further loses again (482, 7.2, 2.5 ms). Fronts gain more from it than tiles can, since each front also costs its assembly, so the line on the core's own replay still has to be run. Where Y5c holds, factors are 6 to 9% of the linear part. [report](../../../research/campaign/matrix/REPORT.md).
 
 ### ES-dense-small Dense LU for tiny circuits: DISCARDED
 

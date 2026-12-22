@@ -106,6 +106,8 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). Parallel-in
 - **Improve or reopen.** At 10,000 unknowns and more, with [cA11-latency](04a-steps-and-skipping.md#ca11-latency-latency-idle-regions-cost-nothing-discarded-on-busy-circuits-an-option-where-nearly-all-sleep): both need the list of changed rows. Dead if the lane factor is under twice its cost.
 - **Evidence.** measured counts; the competition argued. [r5 timeloop 2.4 R5 and R6](../sources/r5/timeloop/REPORT.md#24-r5-and-r6); [r5 check 7. Interactions](../sources/r5/check/REPORT.md#7-interactions); [build brief 2.2](../sources/lead/circuit-core-build-prompt.md#22-espice-httpsgithubcomscourenespice).
 
+**2026-12-22, campaign.** What it would save is gone: with Y5c a transient has 12 to 24 factors. On `logic_10k` they are 6% of the linear part, on `digital_pll` 6% (22.7 of 383 ms), on `mgmt_protect` 9%, and none of them is a refactor of nearly the same matrix: each is for another length of step, which changes every row with a capacitor. [report](../../../research/campaign/matrix/REPORT.md).
+
 ### r5-valuesonly Values-only last iteration: DISCARDED (for r3-P3)
 
 - **What it is.** Keep the factor for the confirming iterate and evaluate currents and charges without derivatives.

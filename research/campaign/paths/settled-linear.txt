@@ -58,8 +58,6 @@ card: closed, measured: a flat tape is one thread's chain, 102 to 149 ns a depen
 card: closed, measured: as D-K6a: 102 to 149 ns a dependent step on a card against 0.84 to 1.03 on a core
 == D-K12r
 card: closed, priced: merged supernodes make a tree of fewer levels, but at the 31 levels of the best form counted exact solves through a window still cost 5.8 ms a round on an H100, 2.8 times what a layout of 4,000 unknowns may spend
-== lin-relaxed-exact
-card: closed, priced: as D-K12r, the same merging: fewer levels, and still 2.8 times over at the fewest counted
 == D-K2t
 card: cannot exist there: no pivot is chosen on a card. The blocks are inverted as they stand, and the batched factor replays the host's order
 == D-K23c

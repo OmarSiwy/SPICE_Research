@@ -19,7 +19,7 @@ note: The card's half stays open with cF08. For the record, the mesh with a port
 == r3-port
 note: The card's half stays open with cF08.
 == lin-stale-krylov
-note: The matrix batch ran this for a CPU under the name es-stale: 1.5 to 2.7 times the linear time of a held device-free factor (measured there, not merged when this was written). The card's half is that same comparison with inverses for factors, the card batch's question on layouts; without wires there is nothing to hold, since the blocks have at most two unknowns and inverting them is 1 of 27 launches a round.
+note: The matrix batch ran this for a CPU under the name es-stale: 1.5 to 2.7 times the linear time of a held device-free factor (measured there). The card's half is that same comparison with inverses for factors, the card batch's question on layouts; without wires there is nothing to hold, since the blocks have at most two unknowns and inverting them is 1 of 27 launches a round.
 == lin-mesh-ladder
 note: On a card this is a supply mesh's inverse at several step lengths in place of one for the run. What it could win is bounded: one matrix a mesh for the whole run costs 1.15 to 1.38 times the waits of a fresh one a step (cg-couple, mesh=1, counted), so a ladder lies between. The card batch has that row; the half stays open with it.
 == r5-S12

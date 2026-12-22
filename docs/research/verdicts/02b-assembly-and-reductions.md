@@ -135,7 +135,7 @@ Topic file: [02-formulations.md](../02-formulations.md). The solver ideas (F1 to
 
 ### r3-L1 Partitioned inverse: pointer to L1
 
-**Settled 2026-12-22.** One idea, one verdict: [L1](06c-linear-solver-reuse-solve-sweeps.md#l1-partitioned-inverse-products-only-discarded-on-a-host-open-on-a-card). Below is this lane's reading, kept for its numbers. Its ledger row said: status hook; published; best number 16x fewer steps (published, other matrices).
+**Settled 2026-12-22.** One idea, one verdict: [L1](06c-linear-solver-reuse-solve-sweeps.md#l1-partitioned-inverse-products-only-discarded-for-mx-inverse). Below is this lane's reading, kept for its numbers. Its ledger row said: status hook; published; best number 16x fewer steps (published, other matrices).
 
 - **What it is.** Store the inverse of a triangular factor as a few sparse factors with no extra fill and solve by that many products.
 - **Reasoning.** Published: about 16 times fewer dependent steps on 11 structural matrices under minimum degree. Never measured on a circuit matrix by the literature lane; the core's own version without reordering gave 12,868 factors against 1,691 levels.
