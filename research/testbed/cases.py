@@ -37,6 +37,7 @@ GROUPS = {
     "shuffled": (["tran_post_200_shuffled"], ["tran_post_200_shuffled"]),
     "large": (["logic_1k"], ["sram_10k"]),
     "edges": (["pulse_train"], ["pulse_train"]),
+    "big": ([], ["logic_10k", "ring_10k", "tran_chain_10k"]),       # beside sram_10k: where the target is set
     "gain": (["opamp_loop", "opamp_open", "chain_analog"], ["opamp_loop", "opamp_open", "chain_analog"]),
     "attack": (["sleeper", "latch", "crossing", "snap", "crowd"], ["sleeper", "latch", "crossing", "snap", "crowd"]),
     "op": (["op_chain_100", "op_mesh_1k", "ring_100", "logic_100", "sram_100", "sampler_100"], ["op_chain_1k", "op_mesh_1k", "op_mesh_1k_shuffled", "ring_1k", "logic_1k", "sram_1k", "sampler_1k"]),
@@ -49,7 +50,7 @@ MATRICES = {
     "layout": (["gpio_control_block", "digital_pll", "caravel_clocking"], ["digital_pll", "mgmt_protect", "RAM128"]),
 }
 COMPULSORY = ("gain", "attack")     # no idea has a class of accuracy without them
-TRANSIENT = ("quiet", "busy", "truncation", "linear", "shuffled", "large", "edges") + COMPULSORY
+TRANSIENT = ("quiet", "busy", "truncation", "linear", "shuffled", "large", "edges", "big") + COMPULSORY
 
 
 def wires(d, segments=3):

@@ -23,28 +23,34 @@ import price  # noqa: E402
 import testbed  # noqa: E402
 
 REPLAY = ("ce-budget", "ce-certify", "ce-publish")
+STOP = {"volts": 0, "share": 1e-5, "relative": 1}              # the matrix batch's stop, with ce-publish only
+THIN = {"incomplete": 1e-3, **STOP}
+WINDOW = lambda width: {"width": width, "strict": 1}
 ROWS = {
     "ngspice": ((), {}),
     # Each alone.
     "budget": (("ce-budget",), {}),
     "R1": (("r5t-R1",), {}),
-    "certify": (("r5t-R1", "ce-certify"), {}),
+    "R1-certify": (("r5t-R1", "ce-certify"), {}),
     "publish": (("ce-publish",), {}),
-    "Y5c": (("Y5c",), {}),
-    "P3": (("ce-publish", "r3-P3"), {}),
+    "publish-Y5c": (("ce-publish", "Y5c"), STOP),
+    "publish-thin": (("ce-publish", "mx-incomplete"), THIN),
+    "publish-P3": (("ce-publish", "r3-P3"), {}),
+    "publish-W8": (("ce-publish", "r5w-W"), WINDOW(8)),
     # A: Newton on one system, step by step or on a window.
-    "A-Y5c": ((*REPLAY, "Y5c"), {}),
-    "A-P3": ((*REPLAY, "r3-P3"), {}),
     "A-LU": (REPLAY, {}),
-    "A-Y5c-early": (("ce-budget", "ce-certify", "ce-early", "ce-publish", "Y5c"), {}),
-    "A-Y5c-W8": ((*REPLAY, "Y5c", "r5w-W"), {"width": 8, "strict": 1}),
-    "A-Y5c-W16": ((*REPLAY, "Y5c", "r5w-W"), {"width": 16, "strict": 1}),
-    "A-LU-W8": ((*REPLAY, "r5w-W"), {"width": 8, "strict": 1}),
-    "A-LU-W16": ((*REPLAY, "r5w-W"), {"width": 16, "strict": 1}),
-    # A-Y5c with one part left out.
-    "less-budget": (("ce-publish", "Y5c"), {}),
-    "less-certify": (("ce-budget", "ce-publish", "Y5c"), {}),
-    "less-publish": (("ce-budget", "ce-certify", "Y5c"), {}),
+    "A-P3": ((*REPLAY, "r3-P3"), {}),
+    "A-Y5c": ((*REPLAY, "Y5c"), STOP),
+    "A-thin": ((*REPLAY, "mx-incomplete"), THIN),
+    "A-thin-early": (("ce-budget", "ce-certify", "ce-early", "ce-publish", "mx-incomplete"), THIN),
+    "A-LU-W8": ((*REPLAY, "r5w-W"), WINDOW(8)),
+    "A-LU-W16": ((*REPLAY, "r5w-W"), WINDOW(16)),
+    "A-thin-W8": ((*REPLAY, "mx-incomplete", "r5w-W"), {**THIN, **WINDOW(8)}),
+    "A-thin-W16": ((*REPLAY, "mx-incomplete", "r5w-W"), {**THIN, **WINDOW(16)}),
+    # A-thin with one part left out. Without ce-publish the stop has no class, and the window is never run.
+    "less-budget": (("ce-publish", "mx-incomplete"), THIN),
+    "less-certify": (("ce-budget", "ce-publish", "mx-incomplete"), THIN),
+    "less-publish": (("ce-budget", "ce-certify", "mx-incomplete"), {"incomplete": 1e-3}),
     # B: blocks and a window.
     "B-relax": (("ci-relax",), {}),
 }
@@ -69,7 +75,7 @@ def one(case, row, prices, settings):
 
 def main():
     parser = argparse.ArgumentParser(usage=__doc__)
-    parser.add_argument("--rows", default="ngspice,A-LU,A-Y5c,A-P3,A-Y5c-early")
+    parser.add_argument("--rows", default="A-LU,A-P3,A-Y5c,A-thin,A-thin-early,A-LU-W8,A-thin-W8,A-thin-W16,B-relax")
     parser.add_argument("--cases", default=",".join(CASES))
     parser.add_argument("--set", nargs="*", default=[])
     parser.add_argument("--split", action="store_true")
