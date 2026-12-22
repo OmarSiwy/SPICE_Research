@@ -10,7 +10,8 @@
 // term: evaluations
 // options: theta=0.01; cap=0.03: never replay a move over this many volts, since curvature grows e-fold in 35 mV;
 //          keep=0.5: how much of the last curvature survives a smaller new one; kink=1e-4: Vds may change its sign
-//          within this many volts of zero
+//          within this many volts of zero; share=1, floor=1: what part of the current tolerance and of the
+//          charge a step the static current's remainder may take
 // kill: at equal error under twice the saving of r5t-R1 in evaluations on the busy group (1.37x there, so under 2.7x)
 //       or on logic_1k (1.86x, so under 3.7x)
 // kill-if: at_equal_error("busy", "evaluations") < 2.7 or at_equal_error("logic_1k", "evaluations") < 3.7
@@ -42,6 +43,7 @@ double distance(const double* a, const double* b) {      // of the voltages from
 IDEA(trust, "ce-trust") {
     auto known = std::make_shared<std::vector<Curvature>>();
     const double theta = run.option("theta", .01), cap = run.option("cap", .03), keep = run.option("keep", .5), kink = run.option("kink", 1e-4);
+    const double share = run.option("share", 1), floor = run.option("floor", 1);
     run.hooks.evaluate.replace(idea, [=](Run& run, Lane& lane) {
         known->resize(lane.device.size());
         const Tolerances& t = run.tolerance;
@@ -56,7 +58,7 @@ IDEA(trust, "ce-trust") {
             const Curvature& c = (*known)[i];
             const double move = distance(point.data(), at), square = move * move, vds = point[0] - point[2];
             const bool crossed = (vds >= 0) != (at[0] >= at[2]) && std::fabs(vds) > kink;
-            const bool near = move <= t.volt || (move <= cap && square * c.current <= theta * std::max(t.rel * c.largest_current + t.current, per_step)
+            const bool near = move <= t.volt || (move <= cap && square * c.current <= theta * std::max(share * (t.rel * c.largest_current + t.current), floor * per_step)
                                                  && square * c.charge <= theta * t.rel * std::max(c.largest_charge, t.charge));
             if (!limited && !crossed && near) { std::copy(point.begin(), point.end(), device.point); continue; }
             awake.push_back(i);

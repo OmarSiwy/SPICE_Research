@@ -1,0 +1,1 @@
+logic_10k          evals 677238 iters 286 rounds 286 steps 101 rej 0 pairs/factor 33531643 factors 286 solve 317488 worst 0.015223 rms 0.00022443 s 217.2 {'devices': 2987000.0, 'levels': 527.0, 'nodes_compared': 1496000.0, 'nodes_left': 328700.0, 'quiet_rounds': 23.0, 'rebuilt': 1471000.0, 'rows': 1493000.0, 'rows_touched': 383700.0, 'test_saving': 2.055, 'visited': 855900.0}
