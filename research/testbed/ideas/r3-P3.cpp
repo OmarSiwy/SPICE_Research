@@ -11,6 +11,10 @@
 //          ngspice's tolerance times `near` (r5-valuesonly: the confirming iterate alone); near=30; shrink=0.5
 // kill: under 1.25x fewer factors at equal error on the busy group; or, beside ce-trust and ce-certify, no better modelled
 //       time on 16 cores than they reach without it
+// second line, for r3-P3 with ce-publish, on the twelve unseen circuits of ce-budget (own.py, UNSEEN), written before its run
+//       there: over the accuracy limit on any one of them; or under 2x fewer factors on any of u_logic_10k, u_sram_10k and
+//       u_ring_10k; or under 1.5x less modelled time than ce-publish alone on 16 cores on u_logic_10k. It holds a factor within
+//       a step, a shape the owner declined once (ES-C2): if it passes it goes to the owner as an option
 // kill-if: at_equal_error("busy", "factors") < 1.25
 #include "../engine/run.hpp"
 #include <map>
