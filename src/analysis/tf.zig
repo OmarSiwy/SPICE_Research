@@ -180,9 +180,10 @@ pub fn run(
 }
 
 /// The result of one transfer function: one point of three columns, named
-/// as ngspice names them. Copies `points` into `arena`. Asserts one point.
+/// as ngspice names them; no point for a row that did not run. Copies
+/// `points` into `arena`. Asserts one point or none.
 pub fn publish(arena: Allocator, circuit: *const Circuit, params: Params, points: []const f64, names: []const []const u8) Allocator.Error!core.Result {
-    assert(points.len == 3);
+    assert(points.len == 0 or points.len == 3);
     assert(params.output.index() < circuit.unknown_count);
     const output = names[1 + params.output.index()];
     const varnames = try arena.dupe([]const u8, &.{
@@ -190,5 +191,5 @@ pub fn publish(arena: Allocator, circuit: *const Circuit, params: Params, points
         try std.fmt.allocPrint(arena, "output_impedance_at_{s}", .{output}),
         try std.fmt.allocPrint(arena, "v{d}#input_impedance", .{params.source.index()}),
     });
-    return .{ .plotname = "Transfer Function", .varnames = varnames, .is_complex = false, .npoints = 1, .data = try arena.dupe(f64, points) };
+    return .{ .plotname = "Transfer Function", .varnames = varnames, .is_complex = false, .npoints = points.len / 3, .data = try arena.dupe(f64, points) };
 }

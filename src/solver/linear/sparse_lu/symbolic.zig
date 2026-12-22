@@ -13,7 +13,9 @@
 //! proportional to arithmetic operations", SIAM J. Sci. Stat. Comput. 9(5),
 //! 1988 (the reach); Demmel, Eisenstat, Gilbert, Li and Liu, "A
 //! supernodal approach to sparse partial pivoting", SIAM J. Matrix Anal.
-//! Appl. 20(3), 1999 (supernodes of L); ESpice `main`
+//! Appl. 20(3), 1999 (supernodes of L); Eisenstat and Liu, "Exploiting
+//! structural symmetry in a sparse partial pivoting code", SIAM J. Sci.
+//! Comput. 14(1), 1993 (symmetric pruning, as KLU does it); ESpice `main`
 //! `src/solver/lu_factor.zig` (the walk), `lu_census.zig` (levels and F)
 //! and `lu_panel.zig` (a supernode run subtracts per row in step order) at
 //! 9578555; build brief 4.6 and 4.9 ("Features"); docs/DECISIONS.md,
@@ -28,10 +30,12 @@
 //!     - `pub fn init(gpa: Allocator, pattern: Pattern, ordering: Ordering) Error!Symbolic`
 //!     - `pub fn deinit(symbolic: *Symbolic, gpa: Allocator) void`
 //! - `pub const Walk = struct`: the column-by-column build both factors share.
-//!     - `pub fn init(gpa: Allocator, n: u32) Allocator.Error!Walk`
+//!     - `pub const prune_length: u32`, `pub const never: u32`: the L columns worth pruning, and none.
+//!     - `pub fn init(gpa: Allocator, n: u32, prune_from: u32) Allocator.Error!Walk`
 //!     - `pub fn deinit(walk: *Walk, gpa: Allocator) void`
 //!     - `pub fn begin(walk: *Walk, step: u32) void`
 //!     - `pub fn reach(walk: *Walk, column_rows: []const u32, step_of_row: []const u32, step: u32) []const u32`
+//!     - `pub fn prune(walk: *Walk, step: u32, pivot_row: u32, step_of_row: []const u32) void`
 //!     - `pub fn reserve(walk: *Walk, gpa: Allocator, count: usize) Allocator.Error!void`
 //!     - `pub fn finish(walk: *Walk, gpa: Allocator, column_starts: []const u32, rows: []const u32, column_of_step: []u32, step_of_row: []u32, lower_order: ?[]u32) Allocator.Error!Symbolic`
 
@@ -41,7 +45,7 @@ const Allocator = std.mem.Allocator;
 const core = @import("core");
 const take = core.take;
 const transversal = @import("transversal.zig");
-const minimum_degree = @import("minimum_degree.zig");
+const numbering = @import("numbering.zig");
 const nested_dissection = @import("nested_dissection/root.zig");
 const etree = @import("etree.zig");
 const Pattern = core.pattern.Pattern;
@@ -152,7 +156,10 @@ pub const Symbolic = struct {
         // The same fill, with each subtree's steps contiguous (K25).
         if (ordering != .natural) try etree.postorderSteps(gpa, column_starts, rows, column_of_step, step_of_row);
 
-        var walk: Walk = try .init(gpa, n);
+        const row_of_step = try gpa.alloc(u32, n);
+        defer gpa.free(row_of_step);
+        for (step_of_row, 0..) |step, row| row_of_step[step] = @intCast(row);
+        var walk: Walk = try .init(gpa, n, Walk.prune_length);
         defer walk.deinit(gpa);
         for (0..n) |step_index| {
             const step: u32 = @intCast(step_index);
@@ -165,6 +172,7 @@ pub const Symbolic = struct {
             for (reached) |row| if (step_of_row[row] < step) walk.upper_steps.appendAssumeCapacity(step_of_row[row]);
             for (reached) |row| if (step_of_row[row] > step) walk.lower_rows.appendAssumeCapacity(row);
             assert(walk.lower_rows.items.len - walk.lower_starts[step] < reached.len);
+            walk.prune(step, row_of_step[step], step_of_row);
         }
         return walk.finish(gpa, column_starts, rows, column_of_step, step_of_row, null);
     }
@@ -182,9 +190,15 @@ pub const Symbolic = struct {
 /// frozen analysis and the fresh pivoted factor so that both lay out L and
 /// U, and order U, identically: the reach of each column through the graph
 /// of L, then `finish`. While it runs, L entries name rows; `finish` turns
-/// them into steps. Scratch and lists are owned by the walk until `finish`.
+/// them into steps. The search follows `edges`, L's rows cut by symmetric
+/// pruning: once a later step's pivot row lies in an L column and that
+/// column's step in the later step's U, every row below is reached through
+/// the later step too, and the search need not see it twice. Scratch and
+/// lists are owned by the walk until `finish`.
 pub const Walk = struct {
     n: u32,
+    /// The shortest L column `prune` cuts.
+    prune_from: u32,
     /// The step + 1 whose reach last visited each row.
     mark: []u32,
     /// The depth-first stack and each stacked row's scan position in its L column.
@@ -194,30 +208,51 @@ pub const Walk = struct {
     reached: []u32,
     lower_starts: []u32,
     upper_starts: []u32,
+    /// Where each step's edges end; they start where its L column does.
+    edge_ends: []u32,
+    /// 1 where a step's edges are cut already.
+    pruned: []u32,
     lower_rows: std.ArrayList(u32) = .empty,
     upper_steps: std.ArrayList(u32) = .empty,
+    /// What the search follows: L's rows, column for column in the same
+    /// place, each cut column's kept rows first.
+    edges: std.ArrayList(u32) = .empty,
 
-    /// Allocates the scratch of an `n`-column build. Caller owns the result
-    /// and must `deinit` it with `gpa`.
-    pub fn init(gpa: Allocator, n: u32) Allocator.Error!Walk {
+    /// The L column length from which cutting repays the search for the
+    /// pivot row: a search passes over a shorter column in as much time.
+    pub const prune_length: u32 = 8;
+    /// A walk that cuts nothing, whose caller changes L after a step.
+    pub const never: u32 = std.math.maxInt(u32);
+
+    /// Words of scratch a row or step takes, and the two tables' one word more.
+    const words_per_row = 8;
+
+    /// Allocates the scratch of an `n`-column build that cuts L columns of
+    /// `prune_from` rows and more (`prune_length`, or `never`). Caller owns
+    /// the result and must `deinit` it with `gpa`.
+    pub fn init(gpa: Allocator, n: u32, prune_from: u32) Allocator.Error!Walk {
         assert(n >= 1);
-        const words = try gpa.alloc(u32, 4 * @as(usize, n) + 2 * (@as(usize, n) + 1));
+        const words = try gpa.alloc(u32, words_per_row * @as(usize, n) + 2);
         @memset(words, 0);
         var rest = words;
         return .{
             .n = n,
+            .prune_from = prune_from,
             .mark = take(&rest, n),
             .stack = take(&rest, n),
             .cursors = take(&rest, n),
             .reached = take(&rest, n),
             .lower_starts = take(&rest, n + 1),
             .upper_starts = take(&rest, n + 1),
+            .edge_ends = take(&rest, n),
+            .pruned = take(&rest, n),
         };
     }
 
     /// Frees the scratch and any list `finish` did not take.
     pub fn deinit(walk: *Walk, gpa: Allocator) void {
-        gpa.free(walk.mark.ptr[0 .. 4 * @as(usize, walk.n) + 2 * (@as(usize, walk.n) + 1)]);
+        gpa.free(walk.mark.ptr[0 .. words_per_row * @as(usize, walk.n) + 2]);
+        walk.edges.deinit(gpa);
         walk.lower_rows.deinit(gpa);
         walk.upper_steps.deinit(gpa);
         walk.* = undefined;
@@ -234,14 +269,17 @@ pub const Walk = struct {
 
     /// The rows reachable from `column_rows` (one column of A) through the
     /// graph of L, in depth-first finish order: a row pivoted before `step`
-    /// leads on to the rows of its L column, any other row is a leaf. Every
+    /// leads on to its step's edges, any other row is a leaf. Every
     /// row of the column's L and U is among them. The result is valid until
     /// the next `reach`. O(entries visited).
     /// Asserts that `step` is the open step and every row is below `n`.
     pub fn reach(walk: *Walk, column_rows: []const u32, step_of_row: []const u32, step: u32) []const u32 {
         assert(walk.lower_starts[step] == walk.lower_rows.items.len);
         const stamp = step + 1;
-        const lower = walk.lower_rows.items;
+        // A walk that never cuts follows L itself.
+        const cuts = walk.prune_from != never;
+        const edges = if (cuts) walk.edges.items else walk.lower_rows.items;
+        const edge_ends = if (cuts) walk.edge_ends else walk.lower_starts[1..];
         var count: usize = 0;
         for (column_rows) |root| {
             assert(root < walk.n);
@@ -256,9 +294,9 @@ pub const Walk = struct {
             while (true) : (passes += 1) {
                 assert(passes <= 2 * walk.n);
                 const row = walk.stack[depth];
-                const end = if (step_of_row[row] < step) walk.lower_starts[step_of_row[row] + 1] else 0;
+                const end = if (step_of_row[row] < step) edge_ends[step_of_row[row]] else 0;
                 const descended = while (walk.cursors[depth] < end) {
-                    const child = lower[walk.cursors[depth]];
+                    const child = edges[walk.cursors[depth]];
                     walk.cursors[depth] += 1;
                     if (walk.mark[child] == stamp) continue;
                     walk.mark[child] = stamp;
@@ -278,11 +316,43 @@ pub const Walk = struct {
         return walk.reached[0..count];
     }
 
+    /// Closes step `step`, whose L and U entries are appended and whose
+    /// pivot is row `pivot_row`: its L rows become its edges, and every
+    /// step its U names whose L column holds `pivot_row` keeps as edges only
+    /// the rows pivoted by now (`step_of_row` at most `step`), once, since
+    /// the rows left out lie in this step's L column too. Which rows
+    /// `reach` returns is unchanged; their order is not. Nothing to do in a
+    /// walk that never cuts. O(entries of the columns looked through), each
+    /// of which the caller's elimination walks as well.
+    /// Asserts that `step` is open and `reserve` made the room.
+    pub fn prune(walk: *Walk, step: u32, pivot_row: u32, step_of_row: []const u32) void {
+        if (walk.prune_from == never) return;
+        const start = walk.lower_starts[step];
+        assert(walk.edges.items.len == start);
+        assert(step_of_row[pivot_row] == step);
+        walk.edges.appendSliceAssumeCapacity(walk.lower_rows.items[start..]);
+        walk.edge_ends[step] = @intCast(walk.edges.items.len);
+        for (walk.upper_steps.items[walk.upper_starts[step]..]) |earlier| {
+            const edges = walk.edges.items[walk.lower_starts[earlier]..walk.edge_ends[earlier]];
+            if (walk.pruned[earlier] == 1 or edges.len < walk.prune_from) continue;
+            if (std.mem.findScalar(u32, edges, pivot_row) == null) continue;
+            var kept: u32 = 0;
+            for (edges) |row| {
+                edges[kept] = row;
+                kept += @intFromBool(step_of_row[row] <= step);
+            }
+            assert(kept >= 1);
+            walk.edge_ends[earlier] = walk.lower_starts[earlier] + kept;
+            walk.pruned[earlier] = 1;
+        }
+    }
+
     /// Makes room for one column's entries, at most `count` in each list,
     /// before any is appended, so an allocation failure leaves the lists whole.
     pub fn reserve(walk: *Walk, gpa: Allocator, count: usize) Allocator.Error!void {
         try walk.lower_rows.ensureUnusedCapacity(gpa, count);
         try walk.upper_steps.ensureUnusedCapacity(gpa, count);
+        if (walk.prune_from != never) try walk.edges.ensureUnusedCapacity(gpa, count);
     }
 
     /// Closes the build of a factor of the pattern `column_starts`, `rows`:
@@ -326,8 +396,8 @@ pub const Walk = struct {
         for (lower) |*entry| entry.* = step_of_row[entry.*];
         if (lower_order == null) {
             try sortColumns(gpa, n, upper_starts, walk.upper_steps.items, null);
-        } else for (0..n) |step| {
-            assert(std.sort.isSorted(u32, walk.upper_steps.items[upper_starts[step]..upper_starts[step + 1]], {}, std.sort.asc(u32)));
+        } else if (std.debug.runtime_safety) {
+            for (upper_starts[0..n], upper_starts[1..]) |first, end| assert(std.sort.isSorted(u32, walk.upper_steps.items[first..end], {}, std.sort.asc(u32)));
         }
         try sortColumns(gpa, n, lower_starts, lower, lower_order);
 
@@ -403,7 +473,7 @@ pub const Walk = struct {
             return err;
         };
         for (step_of_slot, rows) |*step, row| step.* = step_of_row[row];
-        for (step_of_row) |step| assert(step < n);
+        if (std.debug.runtime_safety) for (step_of_row) |step| assert(step < n);
         return .{
             .n = n,
             .column_starts = starts,
@@ -520,7 +590,7 @@ fn orderLeadingThenRest(gpa: Allocator, ordering: Ordering, column_starts: []con
     const rest_order = elimination[leading..];
     switch (ordering) {
         .natural => unreachable,
-        .minimum_degree => try minimum_degree.order(gpa, local_starts[0 .. at + 1], local_rows[0..entries], rest_order),
+        .minimum_degree => try numbering.order(gpa, local_starts[0 .. at + 1], local_rows[0..entries], rest_order),
         .nested_dissection => try nested_dissection.order(gpa, local_starts[0 .. at + 1], local_rows[0..entries], rest_order),
     }
     // Back to the pattern's columns: the k-th remaining column in column order.
@@ -587,7 +657,7 @@ fn sortColumns(gpa: Allocator, n: u32, starts: []const u32, entries: []u32, orde
         sorted[position] = entries[entry];
         if (order) |from| from[position] = entry;
     }
-    for (cursor, starts[1..]) |end, next| assert(end == next);
+    if (std.debug.runtime_safety) for (cursor, starts[1..]) |end, next| assert(end == next);
     @memcpy(entries, sorted);
 }
 
@@ -773,4 +843,65 @@ test "nonzeros, F, depth, the widest front and the supernodes equal a dense bool
             }
         }
     }
+}
+
+test "a walk that cuts L's columns reaches the same rows as one that never does, and builds the same structure" {
+    // Oracle: the walk with nothing cut, whose search passes over every entry of L. Twelve
+    // grids and random unsymmetric patterns with their diagonal, under minimum degree;
+    // every step's reached rows as a set, and the finished structure entry for entry,
+    // with every column cut and with the length the factors use.
+    const gpa = testing.allocator;
+    var prng: std.Random.DefaultPrng = .init(0x9a4e);
+    const random = prng.random();
+    var cut_total: usize = 0;
+    for (0..12) |draw| {
+        const n: u32 = 40 + 30 * @as(u32, @intCast(draw));
+        const present = try gpa.alloc(bool, @as(usize, n) * n);
+        defer gpa.free(present);
+        const share = 3.0 / @as(f64, @floatFromInt(n));
+        for (present, 0..) |*here, at| here.* = at % (@as(usize, n) + 1) == 0 or random.float(f64) < share;
+        if (draw % 2 == 0) for (0..n) |a| for (0..a) |b| {
+            present[a * n + b] = present[b * n + a];
+        };
+        const Drawn = struct { present: []const bool, n: usize };
+        const drawn: Drawn = .{ .present = present, .n = n };
+        var assembled = try assembledOf(gpa, n, drawn, struct {
+            fn has(context: Drawn, row: usize, column: usize) bool {
+                return context.present[row * context.n + column];
+            }
+        }.has);
+        defer assembled.deinit(gpa);
+        const rows: []const u32 = @ptrCast(assembled.pattern.row_of);
+        const column_starts = assembled.pattern.column_starts;
+        var expected: Symbolic = try .init(gpa, assembled.pattern, .minimum_degree);
+        defer expected.deinit(gpa);
+        const row_of_step = try gpa.alloc(u32, n);
+        defer gpa.free(row_of_step);
+        for (expected.step_of_row, 0..) |step, row| row_of_step[step] = @intCast(row);
+
+        var walks: [3]Walk = undefined;
+        for (&walks, [_]u32{ Walk.never, 1, Walk.prune_length }) |*walk, prune_from| walk.* = try .init(gpa, n, prune_from);
+        defer for (&walks) |*walk| walk.deinit(gpa);
+        for (expected.column_of_step, 0..) |column, step_index| {
+            const step: u32 = @intCast(step_index);
+            for (&walks) |*walk| {
+                walk.begin(step);
+                const reached = walk.reach(rows[column_starts[column]..column_starts[column + 1]], expected.step_of_row, step);
+                try walk.reserve(gpa, reached.len);
+                std.mem.sort(u32, walk.reached[0..reached.len], {}, std.sort.asc(u32));
+                try testing.expectEqualSlices(u32, walks[0].reached[0..reached.len], reached);
+                for (reached) |row| if (expected.step_of_row[row] < step) walk.upper_steps.appendAssumeCapacity(expected.step_of_row[row]);
+                for (reached) |row| if (expected.step_of_row[row] > step) walk.lower_rows.appendAssumeCapacity(row);
+                walk.prune(step, row_of_step[step], expected.step_of_row);
+            }
+        }
+        for (&walks) |*walk| {
+            var finished = try walk.finish(gpa, column_starts, rows, try gpa.dupe(u32, expected.column_of_step), try gpa.dupe(u32, expected.step_of_row), null);
+            defer finished.deinit(gpa);
+            try testing.expectEqualSlices(u32, expected.lower_steps, finished.lower_steps);
+            try testing.expectEqualSlices(u32, expected.upper_steps, finished.upper_steps);
+        }
+        for (walks[2].pruned) |cut| cut_total += cut;
+    }
+    try testing.expect(cut_total > 0);
 }

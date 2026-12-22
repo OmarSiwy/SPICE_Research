@@ -64,7 +64,8 @@ pub fn relax(gpa: Allocator, fundamental: *const Symbolic, growth: f64) Allocato
     defer gpa.free(seen);
     @memset(seen, 0);
 
-    var walk: Walk = try .init(gpa, n);
+    // Padding changes L after a step's walk, so nothing is cut.
+    var walk: Walk = try .init(gpa, n, Walk.never);
     defer walk.deinit(gpa);
     for (group_starts[0 .. group_starts.len - 1], group_starts[1..], 1..) |first, end, group| {
         const last = end - 1;

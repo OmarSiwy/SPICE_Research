@@ -2256,10 +2256,8 @@ the discrete map, and the phase row `x(0)[entry] = level` (A08's
 unknowns); matrix-free GMRES on `M - I` is not built: the planner has no
 field that would choose it (request 39). The bound is `itl1` periods, the
 acceptance SPICE's update test on every unknown and `reltol` on the
-period. Known ceiling: the trapezoid's stiff modes have multipliers near
-`(-1)^steps`, so `M - I` is near singular on a circuit with modes much
-faster than the step; Gear-2 or a backward-Euler opening step would damp
-them (not built).
+period. The trapezoid's stiff modes had multipliers near `(-1)^steps`, so
+`M - I` was singular at even step counts: the opening step of BA1 cures it.
 
 **P4. Harmonic balance on the collocation basis, the samples the lanes of one stage.**
 `periodic.Balance` evaluates every device at every sample in one batched
@@ -2815,3 +2813,154 @@ call (R21), not this work.
 **W6. Tests read the batched planes through `laneIndex` as well (V6).**
 The one exception is `tests/codegen.zig`, whose hand sides are the plain
 code the probe compares against.
+
+## Round 5, step 0: a clean base
+
+**BA1. A shooting period opens with one step of TR-BDF2, the rest stays the trapezoid.**
+The audit's guess is right and is now derived: the trapezoid multiplies a
+mode far faster than the step, and the current of a capacitor across a
+source, by -1 a step, so after an even count `M` has an eigenvalue 1 and
+`M - I` is singular. The cure must forget the start's fast part once a
+period without costing the order. Compared on a linear circuit with a
+closed form (a capacitor across the sine source, a slow RC, a 1e-13 s RC;
+error of the slow node's voltage over a 1 V drive):
+
+| Method | 100 steps | 101 | 200 | Condition of `M - I` |
+|---|---|---|---|---|
+| Trapezoid | singular | 1.57e-4 | singular | infinite; 2.6 at odd counts |
+| First step backward Euler | 9.25e-4 | 9.07e-4 | 2.41e-4 | 1.0 |
+| Theta = 1/2 + 1/N | 3.46e-4 | 3.39e-4 | 8.64e-5 | 1.0 |
+| **First step TR-BDF2** | **1.60e-4** | **1.57e-4** | **4.01e-5** | **1.0** |
+
+TR-BDF2 keeps the trapezoid's error and costs one solve more a period
+(1 in 100). Both its stages weigh `C` alike, so the opening shares one
+step-size plane, and Gear-2's history is the trapezoid's with
+`(1 - gamma) / 2 * w (q_g - q_0)` in the old rate's place: no plane is
+added and `carry` takes the same path. The fixture's orbit is regenerated
+with the opening written from Bank's formula in `steady.py`; it moves the
+collection's orbit by under 2e-6 (its smallest current by 2e-3), and every other number
+of the file is byte for byte the old one. Alternatives: an odd default,
+which leaves every even count a user asks for broken; TR-BDF2 throughout,
+twice the solves for half the accuracy a solve.
+
+**BA2. A cancelled lane is dropped before its batch, and `Report.plans` is optional.**
+`Spine.batch` hands the analysis the lanes no failed prerequisite
+cancelled and returns when none is left, so nothing is planned for a
+cancelled query and its plan is null, as is that of a batch refused before
+its plan (both were undefined memory or a plan never run). `runLanes`
+returns why it did not run; one place, `settle`, writes the outcomes.
+
+**BA3. A start is planned only where the analysis iterates from one.**
+`Features.chooses_start` is whether the analysis's context carries an
+`initialiser` (`op`, `dc`). `tf` and `sens` are operating-point families
+that read a solved point: the planner names no start for them, and a pin of
+a start reaches `op` and `dc` alone, as an integrator's reaches the
+transient (T9). A refusal for a missing `initialiser` field can no longer
+occur and is gone. Alternative: a family of their own for `tf` and `sens`;
+the planner prices them as operating points.
+
+**BA4. A row that did not run publishes its columns and no point.**
+`tf`, `noise`, `sp` and `dc` asserted a full table, undefined in
+ReleaseFast; a transient without points was published as an operating
+point of NaN. Every `publish` now takes zero points, and the output layer
+writes the empty table. A pole-zero row without a root has one column,
+`pole(1)`, since the writers refuse a table without columns. An operating
+point that did not run stays one point of NaN.
+
+**BA5. Pole-zero: peel the pencil, judge a pivot by its own rounding, publish poles whatever the zeros do.**
+The zeros' pencil of a cascade has its gain at the shift as last pivot: a
+small exact number that a floor relative to the largest entry refuses from
+three stages on. A pivot is now refused under `n` epsilons of the
+magnitudes summed into its own entry: 1 at 50 stages, 1e-16 where the
+terms cancel (a prototype over ten cascades, ladders and dead paths). That
+alone gives wrong zeros: a ladder's infinite eigenvalues lie on Jordan
+chains as long as the ladder, which rounding scatters to finite values
+(eight nodes: 350 times the shift), and the cut relative to `M`'s norm that
+hides them also drops all 20 real zeros of a 20-stage attenuator. So rows and columns with one entry
+left are peeled first, each a factor of the determinant: chains go without
+arithmetic, and a feedthrough stage's zero `g / C` is exact. This is
+`balance`'s permutation step carried to the pencil. A zeros' pencil that
+is singular is a transfer function that vanishes, which has no zeros.
+Alternative: QZ, which has the same scatter on a Jordan chain.
+
+**BA6. AC sensitivity evaluates the declared parameters only.**
+The declared ones are the first of `parameters.at`'s order
+(`declaredCount`), so the planes and lanes are sized by them and the rest
+are NaN columns. `Parameter.field` is `u16`: a prepared BSIM4 card has more
+than 255 words, which overflowed a `u8` (a panic in Debug, wrong names in
+ReleaseFast).
+
+**BA7. An assertion that walks a slice is guarded by `std.debug.runtime_safety`, and the style check says so.**
+`std.debug.assert` evaluates its argument in ReleaseFast. Every assertion
+of `src/` whose argument or loop is O(n) is guarded; `check_style.py`
+refuses an unguarded one that calls a scanning function (red on four
+places of the code before). Loops of assertions over lanes, columns or
+other small counts stay: the tool cannot see a count, so those are the
+reviewer's.
+
+## The linear solver (plan step 4)
+
+**O-NV. A refactor never writes the new matrix into the zeroed L+U pattern and eliminates there (owner, plan of 2026-12-21; US 9,170,836).**
+Values pass through a work buffer: the column walk's and the tiles' work
+planes hold one column, or one tile's columns, at a time, and only finished
+values are stored in L, U and the pivots. The lane factor of SO5 keeps to
+it with a buffer of one row's entries.
+
+**O-BA. No pre-summed matrix of skipped devices' conductances or capacitances (owner; US 10,002,217).**
+Nothing in the linear solver sums devices: it reads the assembled Newton
+matrix. Recorded here because a partial refactor would be the place to
+break it, and there is none (research round 5, S8 and S9, closed).
+
+**SO1. The zero-free diagonal moves the fewest pivots: a shortest augmenting path a source.**
+MC21's depth-first path from a source's branch column wandered through the
+mesh and took every node it passed off the diagonal: 68 columns moved where
+6 suffice on a 12 by 12 grid with three sources, and A + A^T of that
+matching fills. The mesh's run went from 0.6 s to 2.1 and 7.1 s on two
+renumberings (32 to 39 s in the check's). Breadth first, a grounded source
+moves two columns and no more, whatever the numbering. Alternative: match
+sources by a rule of their own; the shortest path covers floating sources
+and inductors with no case.
+
+**SO2. Minimum degree on two numberings where the factor is thick.**
+With SO1 the mesh still cost 1.40x between its cheapest and dearest of 60
+numberings, minimum degree's ties alone. A second run on the reversed
+breadth-first numbering and the cheaper of the two gives 1.29x (1.27x on
+the SRAM array, from 1.45x) and a median 7% lower, for 1.8 ms on the mesh,
+taken from 64 pairs an entry on; chains never pay it. The pairs come from
+the ordering's own fronts, so nothing is counted twice. Alternatives: the
+breadth-first numbering alone spreads less (1.20x) but loses the layout's
+own order, which on the bench's mesh is the cheapest by a fifth;
+reverse Cuthill-McKee's degree sort bought nothing over plain breadth first.
+
+**SO3. The fresh pivoted factor: symmetric pruning, resumed after the steps its failed replay repeats.**
+Pruning (Eisenstat and Liu, as in KLU) cuts the search only: `reach`
+returns the same rows, in another order, so a tie for the largest
+candidate now goes to the lowest row and not to the first met. Columns
+under 8 rows are left alone, which spares chains the bookkeeping. A
+fallback takes from the failed replay every step a fresh factor would
+repeat: those that kept their wanted row with multipliers at most half of
+what the test allows, and deviations `trialHolds` would pass. The failing
+step is read off the planes once a fallback, so the replay's loop carries
+nothing for it. Same bits either way; one is the oracle of the other.
+
+**SO4. A reused pivot keeps the threshold test at `pivrel`.**
+ngspice calls `klu_refactor`, which tests nothing, and pivots afresh only
+when a factor is singular. The core tests a reused pivot too. Counted on
+the thirteen cases: 0 fallbacks on twelve, 22 on `op_mesh_1k` under sparse
+LU and 16 under the torn solver. They come from the plain Newton start:
+output nodes whose transistors are both nearly off leave pivots of 1e-6 to
+1e-12 S under millisiemens, at 1 to 440 steps of 3,940, up to 283 of them
+below 1e-6 of their column. A looser test there takes fewer fresh factors
+and the same answers (one worker, the planner's own solver; `pivrel` moved
+for fresh and reused pivots alike, which is all the option can say today):
+
+| `pivrel` | 1e-3 | 1e-5 | 1e-7 | 1e-9 | 1e-12 |
+|---|---|---|---|---|---|
+| Fresh factors | 16 | 13 | 5 | 5 | 0 |
+| Run, ms | 366 | 278 | 179 | 198 | 143 |
+
+It is not taken: the case it helps gets a consistent start from the torn
+rails (plan step 3), which leaves two to four iterations, and the plan
+rests nothing on the count from this start. `pivrel` stays the caller's
+option. Alternative, open to the owner: ngspice's own rule, the test on a
+fresh factor alone, worth up to 2.5x wherever a mesh starts cold.

@@ -126,7 +126,7 @@ fn operatingPoint(gpa: Allocator, arena: Allocator, circuit: *const Circuit, acc
         .overrides = .{ .linear = linear },
     });
     try testing.expectEqual(@as(?run.Refusal, null), report.refusals[0]);
-    try testing.expectEqual(linear orelse .sparse_lu, report.plans[0].what.linear);
+    try testing.expectEqual(linear orelse .sparse_lu, report.plans[0].?.what.linear);
     try testing.expectEqual(.complete, report.statuses[0]);
     return report.results[0];
 }

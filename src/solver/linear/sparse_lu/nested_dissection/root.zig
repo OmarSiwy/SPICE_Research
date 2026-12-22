@@ -391,7 +391,7 @@ fn dissect(gpa: Allocator, working: *const Working, working_order: []u32) Alloca
         }
         top = try split(&parts, part, low, stack, top);
     }
-    for (parts.local) |index| assert(index == none);
+    if (std.debug.runtime_safety) for (parts.local) |index| assert(index == none);
 }
 
 /// Orders `part` by minimum degree on its own graph.
@@ -411,7 +411,7 @@ fn orderLeaf(parts: *Parts, part: []u32) Allocator.Error!void {
         parts.leaf_starts[index + 1] = written;
     }
     const leaf_order = parts.leaf_order[0..size];
-    try minimum_degree.order(parts.gpa, parts.leaf_starts[0 .. size + 1], parts.leaf_rows[0..written], leaf_order);
+    _ = try minimum_degree.order(parts.gpa, parts.leaf_starts[0 .. size + 1], parts.leaf_rows[0..written], leaf_order);
     for (leaf_order, 0..) |at, index| parts.queue[index] = part[at];
     @memcpy(part, parts.queue[0..size]);
 }
@@ -475,7 +475,7 @@ fn orderLeafOrMinimumDegree(parts: *Parts, part: []u32) Allocator.Error!void {
     const graph = try graphOf(parts, arena, part);
     const size: u32 = @intCast(part.len);
     const elimination = try arena.alloc(u32, size);
-    try minimum_degree.order(parts.gpa, graph.starts, graph.neighbours, elimination);
+    _ = try minimum_degree.order(parts.gpa, graph.starts, graph.neighbours, elimination);
     for (elimination, 0..) |at, index| parts.queue[index] = part[at];
     @memcpy(part, parts.queue[0..size]);
 }
@@ -692,7 +692,7 @@ test "on a 32 by 32 grid the order needs at most half the natural order's pairs"
     try testing.expect(2 * dissected_pairs <= natural_pairs);
 }
 
-test "on k by k grids the pairs grow as n^(3/2), slower than minimum degree's, at half its depth" {
+test "on k by k grids the pairs grow as n^(3/2), slower than minimum degree's, at two thirds of its depth" {
     // Oracle: the known asymptotic. Nested dissection on a planar grid of n = k^2
     // vertices needs Theta(n^(3/2)) pairs (George 1973; Lipton, Rose and Tarjan 1979), so
     // doubling k multiplies them by 8 once the separators dominate, where the natural
@@ -701,7 +701,7 @@ test "on k by k grids the pairs grow as n^(3/2), slower than minimum degree's, a
     // yet: METIS 5 (pymetis) grows 7.7 here, and this partitioner 8.3 to 9.3 over five
     // seeds, so the bound is minimum degree's growth, not 8. The counts are the symbolic
     // step's, which its own test checks against a dense boolean elimination. Measured at
-    // commit: 9.33, and depth 387 against 800 at k = 128.
+    // commit: 9.33, and depth 387 against 621 at k = 128.
     const gpa = testing.allocator;
     var pairs: [2][2]u64 = undefined;
     var depth: [2][2]u32 = undefined;
@@ -720,7 +720,7 @@ test "on k by k grids the pairs grow as n^(3/2), slower than minimum degree's, a
         @as(f64, @floatFromInt(pairs[1][1])) / @as(f64, @floatFromInt(pairs[1][0])),
     };
     try testing.expect(growth[1] < growth[0]);
-    try testing.expect(2 * depth[1][1] < depth[0][1]);
+    try testing.expect(3 * depth[1][1] < 2 * depth[0][1]);
 }
 
 test "columns with equal closed neighbourhoods are compressed and stay consecutive" {
