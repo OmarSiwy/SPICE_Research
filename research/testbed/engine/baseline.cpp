@@ -9,7 +9,7 @@ bool nearly_equal(double a, double b) { return std::fabs(a - b) <= 100 * 2.3e-16
 
 // vsrcacct.c, cktsetbk.c: a source asks for its next corner only when a point is accepted at the one before, reckoned from
 // that point. Where a period begins, (t - delay) / period may round to just under a whole number: then the corner asked
-// for is the present time, the request is ignored (within 3 units in the last place), and the first step behind the landing
+// for is the present time, the request is ignored (cktsetbk.c merges what is this close), and the first step behind the landing
 // does not know the next corner. With edges of a few ps that step is long, and the truncation test refuses it once or
 // more. With one lane the list of corners takes ngspice's own values, for the next landing decides the next rounding.
 double Run::next_known_corner(double now) {
@@ -30,7 +30,7 @@ double Run::next_known_corner(double now) {
         else if (ahead < s.rise + s.width + s.fall) wait = s.rise + s.width + s.fall - time;
         const double corner = now + wait;
         if (real) asked[k] = corner - breakpoint_gap;
-        if (std::fabs(corner - now) <= 3 * (std::nextafter(now, 1e300) - now)) continue;
+        if (corner - now <= breakpoint_gap) continue;       // ignored, or merged with the corner just reached
         next = std::min(next, corner);
         if (!real) continue;
         auto near = std::lower_bound(breakpoints.begin(), breakpoints.end(), corner - breakpoint_gap);

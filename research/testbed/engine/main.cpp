@@ -201,6 +201,7 @@ int main(int argc, char** argv) {
         for (long n = 1; n <= ngspice.columns; n++) start[n] = ngspice.row(0)[n];
         run_transient(run, start);
         extra << "\"seconds\": " << seconds() << ", ";
+        if (run.clocked) { extra << "\"parts\": {"; const char* comma = ""; for (auto& [what, v] : run.seconds) { extra << comma << "\"" << what << "\": " << v; comma = ", "; } extra << "}, "; }
         unsigned long bits = 14695981039346656037ul;
         for (const Point& p : run.published) bits = digest(bits, p.x);
         extra << "\"answer\": \"" << std::hex << bits << std::dec << "\", ";
