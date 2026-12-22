@@ -9,9 +9,9 @@
 // bench: tran
 // hooks: transient
 // term: evaluations
-// options: width=8 steps in the window. merge=64: unknowns of a loop of blocks solved as one. settle=1. still=0.1: a block is
+// options: width=8 steps in the window. merge=64: unknowns of a loop of blocks solved as one. settle=0.01. still=0.001: a block is
 //          solved again at a step only if something it reads, or its own past, moved by more (in tolerances).
-//          replay=1e-4 volts: a device within this of its linear model keeps it, whichever block asks. enough=3: a block's
+//          replay=1e-4 volts (budget=0): a device within this of its linear model keeps it, whichever block asks. enough=1: a block's
 //          Newton ends with an update under this, which is taken
 //          rail=64: wires of more nodes in one piece are a mesh: a linear block of its own, solved with its own matrix
 //          alone, its factor kept from solve to solve
@@ -20,7 +20,9 @@
 //          rate=1: accept by what the sweeps still have to give, r / (1 - r) x the last change under `settle`, r being the
 //          ratio of a step's last two changes (R1-A4r, for sweeps): a loop that creeps is not mistaken for one that stands.
 //          0: the last change alone. A step with a block that did not settle is never accepted.
-//          budget=0: 1 lets engine/budget.hpp say when a device keeps its model, in place of `replay`
+//          budget=1: engine/budget.hpp says when a device keeps its model; 0: `replay` does.
+//          Until 22 Dec, 18:05 the defaults were settle=1 still=0.1 enough=3 budget=0, which have no class: 38 times the
+//          limit on opamp_open, 3.6 on chain_analog, 1.45 on logic_10k (batch combined)
 // kill: priced on 16 cores (work / 16 + the longest dependent path) over 160 ms on logic_10k, half of what 50x allows; or
 //       over the accuracy limit on any case of quiet, busy, gain and attack
 // kill-if: note("logic_10k", "ms_16") > 160 or max(accuracy("quiet"), accuracy("busy"), accuracy("gain"), accuracy("attack")) > 1
@@ -123,8 +125,8 @@ struct Relaxation {
     }
 
     explicit Relaxation(Run& r) : run(r), c(r.circuit), flow(signal_flow(r.circuit, r.option("merge", 64), r.option("rail", 64))), width(r.option("width", 8)),
-        settle(r.option("settle", 1)), still(r.option("still", .1)), replay(r.option("replay", 1e-4)), enough(r.option("enough", 3)),
-        by_rate(r.option("rate", 1)), budget(r.option("budget", 0)), rule([&] { ReplayBudget b = ReplayBudget::of(r); b.length = r.end; return b; }()), curve(r.circuit.devices.size()) {
+        settle(r.option("settle", .01)), still(r.option("still", .001)), replay(r.option("replay", 1e-4)), enough(r.option("enough", 1)),
+        by_rate(r.option("rate", 1)), budget(r.option("budget", 1)), rule([&] { ReplayBudget b = ReplayBudget::of(r); b.length = r.end; return b; }()), curve(r.circuit.devices.size()) {
         for (const Source& s : c.sources) { low = std::min(low, s.is_dc ? s.value : std::min(s.low, s.high)); high = std::max(high, s.is_dc ? s.value : std::max(s.low, s.high)); }
         column.assign(c.nodes, -1);
         front_ready.assign(c.nodes, 0);
