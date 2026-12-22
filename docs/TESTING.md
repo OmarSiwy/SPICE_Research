@@ -141,7 +141,7 @@ Gate on the exit code, never on a piped tail.
 
 ngspice is a competitor, not the truth (docs/research/CAMPAIGN.md): it
 publishes the point its last iteration was linearised at, which is not yet
-the solution of its own step. Once the core publishes the updated point
+the solution of its own step. Where the core publishes the updated point
 (DECISIONS SC7), a test that asks for ngspice's point fails the better
 answer. How far ngspice's published point is from its own solved step was
 measured on each deck: ngspice again with `reltol`, `abstol` and `vntol` 1e4
@@ -162,14 +162,16 @@ What replaces each, when `published` exists:
 
 1. *ngspice mode* (`.linearised`): the four decks and the mesh, at today's
    tolerances. The bug detector.
-2. *The default*: the same decks against ngspice's own solved steps, where it
+2. *The updated point* (`.updated`): the same decks against ngspice's own solved steps, where it
    takes the same steps. That is what publishing the update aims at, and what
    is left is second order in the last update; the tolerance is measured
    when the option lands. Not against the truth at the truth's own
    uncertainty: at the default control the steps' lengths alone cost
    millivolts (`research/vs-ngspice/accuracy.py`), so nobody would pass.
 3. *Against the truth*: no further from it than ngspice is, on the capped and
-   the default run.
+   the default run, but for the resolution measured for the deck: on one case
+   the steps' part and Newton's part can cancel by chance (8.8% on a latch in
+   the campaign), so check 2 carries the weight.
 
 ## Known gaps
 

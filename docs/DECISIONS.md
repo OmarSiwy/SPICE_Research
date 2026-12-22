@@ -3303,12 +3303,15 @@ ngspice's counts with it.
 its circuit passes with this alone, and fails with the junction start alone.
 
 **SC7. ngspice mode: `tran.Params.grid = .ngspice` and `tran.Params.published = .linearised`.** (The second is not built: it comes with the window.)
-A transient will publish the point after the last update (`ce-publish`), not
+A transient may publish the point after the last update (`ce-publish`), not
 the point the last iteration was linearised at, which is what ngspice
 publishes (L2). Agreement with ngspice stays the bug detector, so its point
-must stay available: `published: Published = .updated`, a closed enum
+must stay available: `published: ?Published = null`, with the closed enum
 `Published = enum(u8) { updated, linearised }` in `src/analysis/tran.zig`,
-beside `grid`, which already names ngspice's steps. With both, the core must
+beside `grid`, which already names ngspice's steps. Null leaves it to the
+run: `.updated` for a window over 1, `.linearised` at width 1 until the
+owner chooses. `.linearised` with a window over 1 is refused by name, and
+the run's report says which was used. With both, the core must
 agree with ngspice to about 1e-9 V on the same steps.
 Not in `plan.Overrides`: a plan never changes an answer past its class. Not
 in `core.Accuracy`: it is no tolerance, and no solver reads it but the
