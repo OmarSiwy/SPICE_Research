@@ -1,0 +1,1 @@
+cd /home/claude/work/r5/audit-loops; rm -rf lab/src; cp -r /home/claude/work/cc-audit/src lab/src; python3 scripts/patch_lab.py && scripts/build_lab.sh; grep -E "error:|^exit" logs/build-lab.log | sort -u | head

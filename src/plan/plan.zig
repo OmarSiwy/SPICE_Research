@@ -9,7 +9,7 @@
 //!
 //! Contents:
 //! - `pub const Technique`, `Nonlinear`, `Linear`, `Integrator`, `Steady`, `Initialiser`,
-//!   `Bypass`, `Estimator`: the names of one combination, per purpose.
+//!   `Bypass`, `Estimator`, `Sweep`: the names of one combination, per purpose.
 //! - `pub const Ordering`, `SolveForm`: the names of two placement choices.
 //! - `pub const Combination = struct`: what is computed.
 //! - `pub const Placement = struct`: where and how it runs.
@@ -53,6 +53,11 @@ pub const Initialiser = enum(u8) { none, continuation, wave_order };
 pub const Bypass = enum(u8) { none, bit_equal };
 /// How an ensemble's samples are combined. `none` for a single run.
 pub const Estimator = enum(u8) { none, independent, multilevel };
+/// How the points of a sweep start: each from zero on the ladder (`cold`,
+/// the reference path), or each from the point before it (`warm`,
+/// tolerance class: a point moves within Newton's tolerance, as ngspice's
+/// sweep's do). `none` where a batch sweeps nothing in order.
+pub const Sweep = enum(u8) { none, cold, warm };
 
 /// The fill-reducing ordering of the factor.
 pub const Ordering = enum(u8) { minimum_degree, nested_dissection };
@@ -72,6 +77,7 @@ pub const Combination = struct {
     initialiser: Initialiser,
     bypass: Bypass,
     estimator: Estimator,
+    sweep: Sweep,
 };
 
 /// Where and how the combination runs. A function of the machine file as
@@ -110,6 +116,7 @@ pub const Field = enum(u8) {
     initialiser,
     bypass,
     estimator,
+    sweep,
     ordering,
     evaluate,
     factor,
@@ -166,6 +173,8 @@ pub const Reason = enum(u8) {
     right_hand_sides,
     /// The scaled condition number keeps a single-precision preconditioner's error below one.
     condition_guard,
+    /// Each point of a sweep starts from the one before it, as ngspice's sweep does.
+    previous_point,
     /// Taken from the measured row of the kernel that binds.
     measured_row,
     /// No row measures it; the build's default stands.
@@ -195,6 +204,7 @@ pub const Reason = enum(u8) {
             .whole_batch => "a lane batch goes whole to one side",
             .right_hand_sides => "enough right-hand sides share the factor",
             .condition_guard => "the scaled condition number admits single precision",
+            .previous_point => "each point starts from the one before, as ngspice's sweep",
             .measured_row => "from the measured row of the binding kernel",
             .unmeasured_default => "no measured row; the build's default",
         };
@@ -214,6 +224,7 @@ pub const Overrides = struct {
     initialiser: ?Initialiser = null,
     bypass: ?Bypass = null,
     estimator: ?Estimator = null,
+    sweep: ?Sweep = null,
     ordering: ?Ordering = null,
     evaluate: ?exec.Backend = null,
     factor: ?exec.Backend = null,
@@ -330,6 +341,7 @@ test "Plan.print writes one line per choice and one per priced region" {
         \\initialiser    none                         exact      the reference path
         \\bypass         none                         exact      the reference path
         \\estimator      none                         exact      the reference path
+        \\sweep          none                         exact      the reference path
         \\ordering       minimum_degree               exact      the reference path
         \\evaluate       cuda card 0                  exact      the card repays its fixed costs by the margin
         \\factor         cuda card 0 after 45         exact      the epoch moves once the rent paid reaches the margin times the price
@@ -385,6 +397,7 @@ fn samplePlan() Plan {
             .initialiser = .none,
             .bypass = .none,
             .estimator = .none,
+            .sweep = .none,
         },
         .where = .{
             .ordering = .minimum_degree,

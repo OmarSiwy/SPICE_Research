@@ -118,7 +118,7 @@ fn build(plan: *Plan, at: *Field, machine: *const Machine, features: *const Feat
     assert(features.time_steps >= 1);
     assert(features.samples >= 1);
     assert(features.unknowns >= 1);
-    for ([_]f64{ features.linear_parasitic_share, features.digital_share, features.duplicate_state_fraction }) |share| {
+    for ([_]f64{ features.linear_parasitic_share, features.digital_share, features.duplicate_state_fraction, features.mesh_share }) |share| {
         assert(share >= 0);
         assert(share <= 1);
     }
@@ -199,6 +199,18 @@ fn combine(at: *Field, features: *const Features, contract: Contract, overrides:
         return error.PinNotApplicable
     else
         try registeredOr(planning.Estimator, overrides.estimator, .independent, .multilevel, .multilevel_monte_carlo, features, contract));
+
+    // A sweep's points start from their neighbours wherever the contract
+    // allows a tolerance-class choice; `reference` keeps them cold.
+    at.* = .sweep;
+    const warm: Choice(planning.Sweep) = .{ .value = .warm, .class = .tolerance, .reason = .previous_point };
+    set(&combined, .sweep, if (!features.sweep)
+        try unused(planning.Sweep, overrides.sweep)
+    else if (overrides.sweep) |pin| switch (pin) {
+        .none => return error.PinNotApplicable,
+        .cold => Choice(planning.Sweep){ .value = .cold, .reason = .pinned },
+        .warm => if (contract.allows(.tolerance)) Choice(planning.Sweep){ .value = .warm, .class = .tolerance, .reason = .pinned } else return error.PinForbidden,
+    } else if (contract.allows(.tolerance)) warm else Choice(planning.Sweep){ .value = .cold, .reason = .contract_forbids });
     return combined;
 }
 
@@ -639,6 +651,7 @@ test "place with nothing known keeps the incumbent on one host thread" {
         .initialiser = .none,
         .bypass = .none,
         .estimator = .none,
+        .sweep = .none,
     }, plan.what);
     try std.testing.expectEqual(planning.Placement{
         .ordering = .minimum_degree,

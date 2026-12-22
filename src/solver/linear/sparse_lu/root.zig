@@ -27,6 +27,8 @@
 //! - `pub const nested_dissection`: registered item 1, one of the symbolic step's orderings.
 //! - `pub const transversal`: the zero-free diagonal, which P4's waves match equations by (`transversal.zig`).
 //! - `pub const front`: the dense-front kernel, its implementations named by `front.Kernel` (`front.zig`).
+//! - `pub const tile`: the supernode-panel update, a structure's tiles and the replay by them (`tile.zig`).
+//! - `pub const relax`: relaxed supernodes, a structure amalgamated with explicit zeros (`relax.zig`).
 //! - `pub const solve_forms`: replay, inverted blocks and inverse products, with a factor per lane or one shared (`solve_forms.zig`).
 //! - `pub const Element`, `pub const Split`: the element a factor holds, and a complex plane (`element.zig`).
 //! - `pub const allocatePlane`, `pub const freePlane`: a value plane of either element, whole.
@@ -66,6 +68,10 @@ pub const transversal = @import("transversal.zig");
 pub const solve_forms = @import("solve_forms.zig");
 /// The dense-front kernel and its implementations.
 pub const front = @import("front.zig");
+/// The supernode-panel update: a structure's tiles and the replay by them.
+pub const tile = @import("tile.zig");
+/// Relaxed supernodes: a structure amalgamated, with explicit zeros.
+pub const relax = @import("relax.zig");
 const Lanes = core.lanes.Lanes;
 
 /// R5 (`solveTransposed`, the transpose on the same factors) and R6
@@ -144,6 +150,11 @@ const shared: u32 = std.math.maxInt(u32) - 1;
 /// structure is the one its own first factor would choose.
 const trial: u32 = std.math.maxInt(u32) - 2;
 
+/// The width of a tile on this target, in doubles.
+const tile_width = front.tileWidth(f64);
+/// A structure's tiles at that width.
+const TilePlan = tile.Plan(tile_width);
+
 /// Which system a solve solves: `A x = b` or `A^T y = b`.
 const Orientation = enum { direct, transposed };
 
@@ -198,6 +209,11 @@ pub fn NumericOf(comptime kind: element.Kind) type {
         deviations: []pivot.Deviation = &.{},
         /// Fresh pivoted factors taken because a lane's replay failed its pivot check.
         fallback_count: u64 = 0,
+        /// The seat's tiles, for a batch of one real lane on a thick
+        /// structure (`tile.zig`, K24): its replays go tile by tile.
+        tiles: ?TilePlan = null,
+        /// That lane's tile plane: `tile_width` entries per step, zero between factors.
+        tile_plane: []f64 = &.{},
 
         const Self = @This();
         /// A value plane of this factor's element.
@@ -485,10 +501,18 @@ fn replayPlanes(numeric: anytype, values: @TypeOf(numeric.*).Values, pivoting: P
             // The replay writes every lane's estimates; a lane off the planes keeps its own.
             const condition = batch.condition[first..][0..F.width].*;
             const growth = batch.growth[first..][0..F.width].*;
-            const failed = if (bySupernodes(tables))
-                replay.refactorSupernodes(F, tables, shared_context.values, batch, batch.condition, batch.growth, tables.n, batch.lane_count, first, thresholds.relative, thresholds.absolute)
-            else
-                replay.refactorLanes(F, tables, shared_context.values, batch, batch.condition, batch.growth, tables.n, batch.lane_count, first, thresholds.relative, thresholds.absolute);
+            const failed: F.Mask = failed: {
+                // One real lane with tiles replays tile by tile (K24).
+                if (comptime F.width == 1 and element.kindOf(Batch.Plane) == .real) if (batch.tiles) |*plan| {
+                    assert(batch.lane_count == 1);
+                    const planes = .{ .lower = batch.lower, .upper = batch.upper, .diagonal = batch.diagonal, .work = batch.work, .tile = batch.tile_plane };
+                    break :failed tile.refactor(f64, tile_width, tables, plan, shared_context.values, planes, batch.condition, batch.growth, thresholds.relative, thresholds.absolute);
+                };
+                break :failed if (bySupernodes(tables))
+                    replay.refactorSupernodes(F, tables, shared_context.values, batch, batch.condition, batch.growth, tables.n, batch.lane_count, first, thresholds.relative, thresholds.absolute)
+                else
+                    replay.refactorLanes(F, tables, shared_context.values, batch, batch.condition, batch.growth, tables.n, batch.lane_count, first, thresholds.relative, thresholds.absolute);
+            };
             var lanes_failed: [F.width]bool = @splat(false);
             var mask = F.each(failed);
             while (mask.next()) |lane| lanes_failed[lane] = true;
@@ -659,10 +683,12 @@ fn admitsTrials(numeric: anytype) bool {
     return numeric.deviations.len == 0 or comptime element.kindOf(@TypeOf(numeric.*).Plane) == .real;
 }
 
-/// Allocates the planes of every lane on `structure`.
+/// Allocates the planes of every lane on `structure`, and for one real
+/// lane on a structure where tiles pay (`tile.pays`) its tiles and tile plane.
 fn allocatePlanes(numeric: anytype, gpa: Allocator, structure: *const Symbolic) Allocator.Error!void {
     const kind = comptime element.kindOf(@TypeOf(numeric.*).Plane);
     assert(numeric.seat == .none);
+    assert(numeric.tiles == null);
     const lanes: usize = numeric.lane_count;
     const n: usize = structure.n;
     const lower = try element.allocate(gpa, kind, structure.lower_steps.len * lanes);
@@ -672,6 +698,18 @@ fn allocatePlanes(numeric: anytype, gpa: Allocator, structure: *const Symbolic) 
     const diagonal = try element.allocate(gpa, kind, n * lanes);
     errdefer element.free(gpa, diagonal);
     const work = try element.allocate(gpa, kind, n * lanes);
+    errdefer element.free(gpa, work);
+    if (kind == .real and lanes == 1 and tile.pays(structure)) {
+        var plan: TilePlan = try .init(gpa, structure, tile.lane_use_min);
+        if (plan.tile_count == 0) {
+            plan.deinit(gpa);
+        } else {
+            errdefer plan.deinit(gpa);
+            numeric.tile_plane = try gpa.alloc(f64, n * tile_width);
+            @memset(numeric.tile_plane, 0);
+            numeric.tiles = plan;
+        }
+    }
     numeric.lower = lower;
     numeric.upper = upper;
     numeric.diagonal = diagonal;
@@ -686,6 +724,10 @@ fn freePlanes(numeric: anytype, gpa: Allocator) void {
         .owned => |*owned| owned.deinit(gpa),
     }
     inline for (.{ numeric.lower, numeric.upper, numeric.diagonal, numeric.work }) |plane| element.free(gpa, plane);
+    if (numeric.tiles) |*plan| plan.deinit(gpa);
+    numeric.tiles = null;
+    gpa.free(numeric.tile_plane);
+    numeric.tile_plane = &.{};
     gpa.free(numeric.deviations);
     numeric.deviations = &.{};
     numeric.seat = .none;
@@ -712,6 +754,9 @@ test {
     _ = @import("transversal.zig");
     _ = nested_dissection;
     _ = solve_forms;
+    _ = tile;
+    _ = relax;
+    _ = @import("etree.zig");
 }
 
 const testing = std.testing;
@@ -1263,6 +1308,72 @@ test "a chain of gain-2 stages on a shared supply factors, and its solve has a s
     defer numeric.deinit(gpa);
     _ = try factor(&ordered, &numeric, values, .of(.{}), gpa, &pool, .w1);
     try testing.expect(!numeric.singular[0]);
+    var b: [n]f64 = undefined;
+    for (&b, 0..) |*value, row| value.* = @as(f64, @floatFromInt(row % 7)) - 3;
+    var x = b;
+    solve(&numeric, &x, &pool, .w1);
+    const measured = backwardError(pattern, values, 0, 1, &x, &b);
+    const size: f64 = n;
+    try testing.expect(measured.error_ratio <= 3 * size * std.math.floatEps(f64) * (1 + (size - 1) / 1e-3) * size * @max(numeric.growth[0], 1));
+}
+
+test "a chain whose stages read their supply's voltage factors with no growth" {
+    // Oracle: the matrix is block triangular with 1 by 1 blocks (the supply and the input
+    // fixed by their sources, then each stage by the one before), so elimination in that
+    // order pivots on the matrix's own entries and grows nothing; a growth near 1 and the
+    // backward-error bound of the first test say the factor is that one. The values are
+    // a BSIM4 inverter chain's at plain Newton's second iterate from zero (50 stages,
+    // gm / gds = 22.6): every stage's current reads the supply's voltage and the supply's
+    // row reads every stage. Left to minimum degree the supply's column comes last,
+    // gathers 22.6^k of growth, and the threshold rule leaves the source's unit pivot
+    // for it, so the last pivot cancels below pivtol (docs/DECISIONS.md PA3).
+    const gpa = testing.allocator;
+    const stages = 50;
+    const n = stages + 4;
+    var rows: std.ArrayList(UnknownId) = .empty;
+    defer rows.deinit(gpa);
+    var columns: std.ArrayList(UnknownId) = .empty;
+    defer columns.deinit(gpa);
+    const dense = try gpa.alloc(f64, n * n);
+    defer gpa.free(dense);
+    @memset(dense, 0);
+    const Stamp = struct {
+        fn add(list_rows: *std.ArrayList(UnknownId), list_columns: *std.ArrayList(UnknownId), matrix: []f64, allocator: Allocator, row: usize, column: usize, value: f64) !void {
+            if (matrix[row * n + column] == 0) {
+                try list_rows.append(allocator, .from(row));
+                try list_columns.append(allocator, .from(column));
+            }
+            matrix[row * n + column] += value;
+        }
+    };
+    // Unknowns: the supply 0, the input 1, stage k's output 1 + k, then the two branches.
+    try Stamp.add(&rows, &columns, dense, gpa, 0, 0, 6.8e-4);
+    for (1..stages + 1) |stage| {
+        const out = 1 + stage;
+        const gate = if (stage == 1) 1 else out - 1;
+        // The gate's row holds the output too, at zero: the gate-drain capacitance's slot.
+        for ([_][3]f64{ .{ @floatFromInt(out), @floatFromInt(out), 1.79e-6 }, .{ @floatFromInt(out), @floatFromInt(gate), 4.05e-5 }, .{ @floatFromInt(gate), @floatFromInt(out), 0 }, .{ @floatFromInt(out), 0, -1.02e-5 }, .{ 0, @floatFromInt(out), -1.02e-5 } }) |entry| {
+            try Stamp.add(&rows, &columns, dense, gpa, @intFromFloat(entry[0]), @intFromFloat(entry[1]), entry[2]);
+        }
+    }
+    for ([_][3]usize{ .{ 0, n - 2, 1 }, .{ n - 2, 0, 1 }, .{ 1, n - 1, 1 }, .{ n - 1, 1, 1 } }) |entry| try Stamp.add(&rows, &columns, dense, gpa, entry[0], entry[1], @floatFromInt(entry[2]));
+    var assembled = try core.pattern.build(gpa, n, rows.items, columns.items);
+    defer assembled.deinit(gpa);
+    const pattern = assembled.pattern;
+    const values = try gpa.alloc(f64, pattern.slotCount());
+    defer gpa.free(values);
+    for (0..n) |column| for (pattern.column_starts[column]..pattern.column_starts[column + 1]) |slot| {
+        values[slot] = dense[@as(usize, pattern.row_of[slot].index()) * n + column];
+    };
+    var ordered: Symbolic = try .init(gpa, pattern, .minimum_degree);
+    defer ordered.deinit(gpa);
+    var pool: exec.Pool = try .init(gpa, testing.io, 1);
+    defer pool.deinit(gpa);
+    var numeric: Numeric = try .init(gpa, 1);
+    defer numeric.deinit(gpa);
+    _ = try factor(&ordered, &numeric, values, .of(.{}), gpa, &pool, .w1);
+    try testing.expect(!numeric.singular[0]);
+    try testing.expect(numeric.growth[0] <= 2);
     var b: [n]f64 = undefined;
     for (&b, 0..) |*value, row| value.* = @as(f64, @floatFromInt(row % 7)) - 3;
     var x = b;

@@ -28,6 +28,7 @@
 //! - `pub fn Context(comptime T: type) type`: what one lane batch runs on.
 //! - `pub const Initialiser = enum`: where Newton starts.
 //! - `pub const Estimator = enum`: one factor per lane, or B4's shared nominal factor.
+//! - `pub const Sweep = enum`: whether a sweep's points start cold or from the point before.
 //! - `pub const Census`: what P4's pass did (`waves.zig`).
 //! - `pub fn Batch(comptime T: type) type`: the working planes of one lane batch.
 //!     - `pub fn init(gpa: Allocator, context: Context(T), lane_count: u32) Allocator.Error!Self`
@@ -36,6 +37,7 @@
 //!     - `pub fn stampStepSize(batch: *Self, context: Context(T)) void`
 //!     - `pub fn iterate(batch: *Self, gpa: Allocator, context: Context(T)) Allocator.Error!void`
 //!     - `pub fn solve(batch: *Self, gpa: Allocator, context: Context(T)) Allocator.Error!void`
+//!     - `pub fn solveNext(batch: *Self, gpa: Allocator, context: Context(T), next: []const ?Point, starts: []const f64, previous: []const f64) Allocator.Error!void`
 //!     - `pub fn chord(batch: *Self, gpa: Allocator, context: Context(T), nominal: *const Self, chords: *newton.State) Allocator.Error!bool`
 
 const std = @import("std");
@@ -106,6 +108,13 @@ pub const Census = waves.Census;
 /// names the same choice; `none` is its tag where no samples exist.
 pub const Estimator = enum { none, independent, multilevel };
 
+/// How the points of a sweep start (`plan.Sweep` names the same choice):
+/// each from zero on the ladder (`cold`, the reference path), or each from
+/// the point before it along a segment of the sweep, falling back to zero
+/// on the ladder where that fails (`warm`, tolerance class: a point moves
+/// within Newton's tolerance, as ngspice's sweep's do); `none` outside a sweep.
+pub const Sweep = enum { none, cold, warm };
+
 /// What one lane batch runs on: the topology's circuit, device layout,
 /// technique system, the direct solver the plan named with its symbolic
 /// part, the accuracy options, where its kernels and regions go, and the
@@ -128,6 +137,8 @@ pub fn Context(comptime T: type) type {
         /// Whether the lanes first iterate on one nominal factor (B4's
         /// shared factor, registered item 4) or each on its own.
         estimator: Estimator = .independent,
+        /// How a sweep's points start; read by `dc`.
+        sweep: Sweep = .cold,
     };
 }
 
@@ -337,6 +348,56 @@ pub fn Batch(comptime T: type) type {
                 try batch.iterate(gpa, context);
             }
             assert(!batch.state.running());
+        }
+
+        /// Solves each lane with a point in `next` at that point, as a
+        /// sweep's next point: a lane whose last climb converged starts warm
+        /// from its column of `starts`, its limiting devices' previous point
+        /// its column of `previous` (both `(unknowns + 1) * lanes`, ground
+        /// last); any other starts cold from zero; a lane with no point
+        /// keeps its point, iterate and verdict. The step-size plane is
+        /// stamped again at zero for the new points. Allocates as `iterate`
+        /// does. Errors: `OutOfMemory`, after which the batch is not to be
+        /// iterated.
+        /// Asserts one entry per lane and points with no nodesets.
+        pub fn solveNext(batch: *Self, gpa: Allocator, context: Context(T), next: []const ?Point, starts: []const f64, previous: []const f64) Allocator.Error!void {
+            const lanes = batch.lane_count;
+            const n: usize = context.system.unknown_count;
+            assert(next.len == lanes);
+            assert(starts.len == batch.x.len);
+            assert(previous.len == batch.x.len);
+            const sources = context.circuit.voltage_sources.volts;
+            for (next, 0..) |entry, lane| {
+                const point = entry orelse continue;
+                assert(point.nodesets.len == 0);
+                if (point.field) |field| batch.stage.setField(field.batch, context.layout.offsets[field.batch.index()], field.field, laneIndex(field.instance, lane, lanes), field.value);
+                for (sources, 0..) |volts, source| {
+                    const set = point.source != .none and point.source.index() == source;
+                    batch.volts[laneIndex(source, lane, lanes)] = if (set) point.volts else volts;
+                }
+            }
+            @memset(batch.x, 0);
+            batch.stampStepSize(context);
+            @memcpy(batch.x, starts);
+            assembly.seedLimits(context.circuit, context.layout, &batch.stage, previous, context.pool);
+            @memset(batch.ladder.moved, false);
+            for (next, 0..) |entry, lane| {
+                if (entry == null) continue;
+                if (batch.state.verdicts[lane] == .converged) {
+                    batch.state.restart(lane, batch.ladder.warmStart(lane));
+                    continue;
+                }
+                for (0..n) |unknown| batch.x[laneIndex(unknown, lane, lanes)] = 0;
+                batch.ladder.moved[lane] = true;
+                batch.state.restart(lane, batch.ladder.coldStart(lane));
+            }
+            batch.reseed(context);
+            const iterations_max = batch.ladder.options.iterationsMax() + batch.ladder.options.itl2;
+            var iteration: u64 = 0;
+            while (batch.state.running()) : (iteration += 1) {
+                assert(iteration < iterations_max);
+                try batch.iterate(gpa, context);
+            }
         }
 
         /// Iterates every lane from the converged point of the single-lane
