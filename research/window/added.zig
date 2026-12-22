@@ -6,8 +6,8 @@
 //! ngspice's loop at ngspice's point, and so ngspice's own distance; `1u` is
 //! that loop publishing the updated point, as every window does.
 //!
-//! Usage: `window-added <description> [points=<folder>] <run>...`, a run a
-//! width or `1u`; one line a run, and its points into `<folder>/<run>`: a
+//! Usage: `window-added <description> [points=<folder>] [tight=<k>] <run>...`, a run a
+//! width or `1u`, those after `tight` with Newton's tolerances `k` times tighter and the same truncation rule; one line a run, and its points into `<folder>/<run>`: a
 //! point's time and voltages as doubles, after their two counts.
 //!
 //! Contents:
@@ -38,9 +38,18 @@ pub fn main(init: std.process.Init) !void {
     var buffer: [1 << 12]u8 = undefined;
     var out = std.Io.File.stdout().writer(io, &buffer);
     var folder: ?[]const u8 = null;
+    var accuracy: core.Accuracy = .{};
     for (arguments[2..]) |argument| {
         if (std.mem.startsWith(u8, argument, "points=")) {
             folder = argument["points=".len..];
+            continue;
+        }
+        if (std.mem.startsWith(u8, argument, "tight=")) {
+            // A bound is `trtol tol / max(abstol, difference)` with `tol` in proportion to `reltol` and `abstol`.
+            const factor = try std.fmt.parseFloat(f64, argument["tight=".len..]);
+            accuracy = .{};
+            for ([_]*f64{ &accuracy.reltol, &accuracy.abstol, &accuracy.vntol }) |tolerance| tolerance.* /= factor;
+            accuracy.trtol *= factor;
             continue;
         }
         const updated = std.mem.endsWith(u8, argument, "u");
@@ -58,6 +67,7 @@ pub fn main(init: std.process.Init) !void {
             .queries = &.{.{ .analysis = run.tagOf("tran"), .params = 0 }},
             .parameters = .{ .op = &.{.{ .nodesets = parsed.nodesets }}, .tran = &.{asked_row} },
             .machine = &bottleneck.machine,
+            .accuracy = accuracy,
             .overrides = .{ .window = width },
         });
         if (report.statuses[0] != .complete) return error.RunFailed;
