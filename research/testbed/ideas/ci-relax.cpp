@@ -84,6 +84,7 @@ struct Relaxation {
     std::map<long, long> together;                          // evaluations asked at one level, step and iteration
     long blocks_of_eight = 0, asked = 0, sweeps = 0;
     const long most_sweeps = run.option("most_sweeps", 400);
+    const long break_at = run.option("break_at", 1L << 40);     // for the test of the way out: a block fails after so many steps
     const int mode = run.option("mode", 0);
     const double leave = run.option("leave", .3);
     const double line = run.option("line", .95);
@@ -539,7 +540,10 @@ struct Relaxation {
             fill();
             if (run.window.empty()) break;
             bool broken = false;
-            try { sweep(); } catch (Broken) { broken = true; }
+            try {
+                sweep();
+                if (run.count.steps >= break_at) throw Broken{};
+            } catch (Broken) { broken = true; }
             if (broken || side[0].sweeps > most_sweeps) {                 // from the last step that settled, in full
                 notes["whole_from_ps"] = run.history.front().time * 1e12;
                 notes["whole_at_step"] = run.count.steps;
