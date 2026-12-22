@@ -2235,3 +2235,10 @@ check	sources/core/RESEARCH-2026-12-21.md	3. What the audits settled	superseded 
 check	sources/core/RESEARCH-2026-12-21.md	4. GPU measurements still to run	08-gpu.md#open
 check	sources/core/RESEARCH-2026-12-21.md	5. Prior art, facts only	14-references-and-patents.md
 check	sources/core/RESEARCH-2026-12-21.md	6. Run in this repository	r3-P1, r3-P2, r3-P4, r2-B4; ../BENCH.md sections 19 to 21
+linear	sources/r5/salvage/REPORT.md	1. The race	13b-espice-race; measurements
+linear	sources/r5/salvage/REPORT.md	2. Take	sv-ac-planes to sv-refactor-guards
+linear	sources/r5/salvage/REPORT.md	The card path, file by file (read, not run)	CORE-45; read when the card path is built
+linear	sources/r5/salvage/REPORT.md	3. Leave	13b-espice-race, header; r5-S7, ES-C5, D-K15
+linear	sources/r5/salvage/REPORT.md	4. Ports that lost speed on the way	sv-by-value, sv-run-share, sv-pivot-panels, sv-ac-planes, sv-pool-gate
+linear	sources/r5/salvage/REPORT.md	5. Traps worth copying as tests	test list for the testbed and the replay (1C)
+linear	sources/r5/salvage/REPORT.md	What I distrust	13b-espice-race

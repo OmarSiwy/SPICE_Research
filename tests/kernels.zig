@@ -66,11 +66,12 @@ const Columns = struct {
 
 // ---- private ----
 
-/// Fails unless `actual` holds the same bit patterns as `expected`, NaN payloads included.
+/// Fails unless `actual` holds the same bit patterns as `expected`. Any NaN equals any
+/// other: its sign and payload follow the order of the operands, which the compiler chooses.
 fn expectSameBits(expected: []const f64, actual: []const f64) !void {
     try testing.expectEqual(expected.len, actual.len);
     for (expected, actual, 0..) |e, a, element| {
-        if (@as(u64, @bitCast(e)) == @as(u64, @bitCast(a))) continue;
+        if (@as(u64, @bitCast(e)) == @as(u64, @bitCast(a)) or (std.math.isNan(e) and std.math.isNan(a))) continue;
         std.debug.print("element {d}: expected {x}, found {x}\n", .{ element, @as(u64, @bitCast(e)), @as(u64, @bitCast(a)) });
         return error.TestExpectedEqual;
     }
