@@ -120,6 +120,8 @@
         .{ .name = "transient", .path = "tests/transient.zig", .imports = .{ "core", "exec", "probe", "device", "solver", "sched", "plan", "analyses", "run" } },
         // The transient against ngspice 45.2: three decks, each a fixture with its own tolerance.
         .{ .name = "ngspice_transient", .path = "tests/ngspice_transient.zig", .imports = .{ "core", "exec", "probe", "device", "sched", "plan", "registry", "analyses", "run" } },
+        // Which iterations limiting refuses: a branch voltage a limiter moved, on rails no source holds too.
+        .{ .name = "limits", .path = "tests/limits.zig", .imports = .{ "core", "exec", "probe", "device", "assembly", "plan", "run", "circuits", "bench_cards" } },
         // B5, the step machine, against the incumbent at matched accuracy, its events and its audit.
         .{ .name = "step_machine", .path = "tests/step_machine.zig", .imports = .{ "core", "exec", "probe", "device", "solver", "sched", "plan", "registry", "analyses", "run" } },
         // The small-signal analyses on the shared example against the collection's scripts.
@@ -140,6 +142,8 @@
         .{ .name = "torn", .path = "tests/torn.zig", .imports = .{ "core", "exec", "probe", "plan", "run", "analyses", "circuits" } },
         // The operating point's continuation ladder, MOS limiting and nodesets, against ngspice and closed forms.
         .{ .name = "continuation", .probed = true, .path = "tests/continuation.zig", .imports = .{ "core", "exec", "probe", "device", "solver", "assembly", "registry", "plan", "techniques", "analyses", "run", "sched", "circuits", "cases", "bottleneck" } },
+        // The straight-line kernels of the build's card shapes, against their width-1 selves and VerA's evaluation.
+        .{ .name = "model_kernels", .path = "tests/model_kernels.zig", .imports = .{ "core", "device" } },
         // The production models through the mapping file: cards, contract claims, operating points against ngspice.
         .{ .name = "models", .path = "tests/models.zig", .imports = .{ "core", "exec", "probe", "events", "solver", "device", "kernel", "assembly", "plan", "run", "analyses" } },
         // The slow tier (`zig build test-slow`): checks a Debug build takes seconds to run.

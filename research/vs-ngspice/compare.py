@@ -93,7 +93,7 @@ def card(name):
 
 # Newton iterations a transient takes beyond ngspice's, by case, and why (docs/DECISIONS.md SC4):
 # an iteration a FET voltage limit alone refused, or the wave-order start's last digits.
-EXTRA_ITERATIONS = {"sram_100": 5, "ring_1k": 2, "ring_10k": 5}
+EXTRA_ITERATIONS = {"ring_1k": 2, "ring_10k": 3}
 SWINGING = None  # the watch list of a case that watches the nodes that switch
 
 
@@ -305,6 +305,16 @@ def grid(rows, stages, segments):
     return d
 
 
+def pulsed_mesh(rows, stages, segments, ohms=0.5):
+    """`grid` with its input switching and `ohms` a mesh segment: rails that no
+    source holds move under every transistor."""
+    d = grid(rows, stages, segments)
+    d.sources = [(name, plus, minus, ("pulse", PULSE) if name == "vin" else kind, ac) for name, plus, minus, kind, ac in d.sources]
+    d.resistors = [(a, b, ohms if value == 0.5 else value) for a, b, value in d.resistors]
+    d.watch = SWINGING
+    return d
+
+
 def inverting_chain(stages):
     """`stages` inverting amplifiers in a row, each an inverter with 10 kohm
     in and 10 kohm of feedback (a gain near -1 at low frequency) and 5 fF on
@@ -505,6 +515,11 @@ CASES = {
     "sampler_100": lambda: with_analysis(sampler(4), ("tran", 10e-12, 2e-9)),
     "sampler_1k": lambda: with_analysis(sampler(37), ("tran", 10e-12, 2e-9)),
     "sampler_10k": lambda: with_analysis(sampler(370), ("tran", 10e-12, 1e-9)),
+    # Supply meshes under a switching input: the first of 32 transistors, then 100 times stiffer.
+    "mesh_16": lambda: with_analysis(pulsed_mesh(4, 4, 2), ("tran", 10e-12, 1e-9)),
+    "mesh_16_stiff": lambda: with_analysis(pulsed_mesh(4, 4, 2, ohms=0.005), ("tran", 10e-12, 1e-9)),
+    "mesh_100": lambda: with_analysis(pulsed_mesh(8, 8, 4), ("tran", 10e-12, 1e-9)),
+    "mesh_600": lambda: with_analysis(pulsed_mesh(18, 18, 4), ("tran", 10e-12, 1e-9)),
     # Every transistor four in parallel: ngspice keeps one device's charge.
     "logic_100_m4": lambda: multiplied(CASES["logic_100"](), 4),
     # Two of the thirteen with every declaration in a random order.
@@ -554,7 +569,7 @@ def run_core(variant, description, work, tag, workers, repeats=1, pins=()):
 
 
 def parse_core(text):
-    out = {"regions": {}, "rows": [], "plan": []}
+    out = {"regions": {}, "rows": [], "plan": [], "evaluations": []}
     in_plan = False
     for line in text.splitlines():
         fields = line.split()
@@ -579,6 +594,8 @@ def parse_core(text):
             out["steps"] = {fields[k]: int(fields[k + 1]) for k in range(1, len(fields), 2)}
         elif head == "continuation":
             out.setdefault("continuation", []).append(" ".join(fields[1:]))
+        elif head == "evaluation":
+            out["evaluations"].append({"model": fields[1], "path": fields[2], "instances": int(fields[3]), "kind": fields[4]})
         elif head == "ledger_row":
             out.setdefault("ledger_rows", []).append([int(v) for v in fields[1:]])
         elif head == "region":
@@ -718,7 +735,7 @@ def core_summary(runs_of):
         "process_wall_s": median_spread([r["wall"] for r in runs_of]),
         "status": last["status"], "iterations": last["iterations"], "steps": last["steps"],
         "continuation": last.get("continuation"), "unknowns": last["unknowns"], "points": last["points"],
-        "plan": last["plan"],
+        "plan": last["plan"], "evaluations": last["evaluations"],
     }
 
 
@@ -881,7 +898,7 @@ def main():
 def summary(record):
     ng = record["ngspice"]
     print(f"{record['case']}: {record['size']} load {record['load_before']} -> {record['load_after']}")
-    print(f"  ngspice analysis {ng['analysis_s']['median'] * 1e3:.3f} ms [{ng['analysis_s']['min'] * 1e3:.3f}, "
+    print(f"  ngspice, one thread, analysis {ng['analysis_s']['median'] * 1e3:.3f} ms [{ng['analysis_s']['min'] * 1e3:.3f}, "
           f"{ng['analysis_s']['max'] * 1e3:.3f}] parse {ng['parse_s']['median'] * 1e3:.3f} process "
           f"{ng['process_wall_s']['median'] * 1e3:.1f}; iterations {ng['iterations']} (tran {ng['transient_iterations']}) "
           f"accepted {ng['accepted']} rejected {ng['rejected']} {ng['ladder']}")
@@ -900,6 +917,17 @@ def summary(record):
     if "counts_beyond_ngspice" in record:
         print(f"  steps beyond ngspice's {record['counts_beyond_ngspice']}")
     print(f"  bsim4 {record['ngspice_bsim4']}")
+    paths = ", ".join(f"{e['path']}: {e['instances']} {e['kind']}" for e in record["core_1"]["evaluations"])
+    print("  evaluated by " + (paths or "UNKNOWN PATH: this driver does not say; rebuild it (build.sh)"))
+    slow = slow_path(record["core_1"])
+    if slow:
+        print(f"  SLOW PATH: {slow} transistors by VerA's own evaluation, not by a straight-line kernel; "
+              "a card of another shape (docs/DECISIONS.md VK2) or a model without kernels (VK7)")
+
+
+def slow_path(core):
+    """The instances a run left to VerA's own evaluation, several times slower than a kernel."""
+    return sum(e["instances"] for e in core["evaluations"] if e["path"] == "vera")
 
 
 if __name__ == "__main__":

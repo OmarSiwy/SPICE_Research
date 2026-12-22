@@ -22,10 +22,20 @@ comptime {
     _ = @import("inline_copy");
 }
 
+/// The model's entries under one prefix: its cards' and its evaluations'.
+const Entries = struct {
+    cards: abi.Cards,
+    evaluations: abi.Evaluations,
+
+    fn of(comptime prefix: []const u8) Entries {
+        return .{ .cards = abi.externs(abi.Cards, prefix, options.model), .evaluations = abi.externs(abi.Evaluations, prefix, options.model) };
+    }
+};
+
 /// The model's entries in the model library.
-const library = abi.externs("", options.model);
+const library: Entries = .of("");
 /// The same model's entries compiled in this test.
-const copy = abi.externs("inline_", options.model);
+const copy: Entries = .of("inline_");
 
 /// Elements per chunk in the entry comparisons.
 const element_count = 64;
@@ -34,26 +44,26 @@ const element_count = 64;
 
 /// The card the entries are compared at: VerA's defaults, then a 1 um
 /// square channel where the model has `w` and `l`, prepared. Caller frees it.
-fn defaultCard(gpa: Allocator, entries: abi.Entries) ![]f64 {
-    const card = try gpa.alloc(f64, entries.layout.word_count);
+fn defaultCard(gpa: Allocator, entries: Entries) ![]f64 {
+    const card = try gpa.alloc(f64, entries.evaluations.layout.word_count);
     errdefer gpa.free(card);
-    entries.initialize(card.ptr);
-    for ([_][]const u8{ "w", "l" }) |name| _ = entries.set(card.ptr, name.ptr, name.len, 1e-6);
-    try testing.expectEqual(abi.Status.ok, entries.finish(card.ptr));
+    entries.cards.initialize(card.ptr);
+    for ([_][]const u8{ "w", "l" }) |name| _ = entries.cards.set(card.ptr, name.ptr, name.len, 1e-6);
+    try testing.expectEqual(abi.Status.ok, entries.cards.finish(card.ptr));
     return card;
 }
 
 /// Runs `entry` of each copy over the same input columns and expects every
-/// output element to be the same bits.
+/// output element to be the same bits, those it leaves unwritten included.
 fn expectSameBits(gpa: Allocator, entry: []const u8, card: []const f64, input_count: usize, output_count: usize, random: std.Random) !void {
     const inputs = try gpa.alloc([element_count]f64, input_count);
     defer gpa.free(inputs);
-    const n = library.layout.unknown_count;
+    const n = library.evaluations.layout.unknown_count;
     for (inputs, 0..) |*column, index| for (column, 0..) |*value, element| {
         // Unknowns and the limit's previous point: biases in -0.4 to 1.6 V
         // with a few exact zeros and equal terminals; fields and state at
         // their defaults.
-        const unknown = index < n or (std.mem.eql(u8, entry, "limit") and index < 2 * n);
+        const unknown = !std.mem.eql(u8, entry, "seed") and (index < n or (std.mem.eql(u8, entry, "limit") and index < 2 * n));
         value.* = if (!unknown) defaultOf(index, entry) else if (element % 16 == 0) 0 else -0.4 + 2 * random.float(f64);
     };
     std.debug.assert(input_count <= 1024);
@@ -64,6 +74,7 @@ fn expectSameBits(gpa: Allocator, entry: []const u8, card: []const f64, input_co
     defer gpa.free(outputs);
     var pointers: [2][1024][*]f64 = undefined;
     for (outputs, 0..) |*pair, index| for (pair, 0..) |*column, side| {
+        @memset(column, 0);
         pointers[side][index] = column;
     };
     const calls = [2]*const fn (*const abi.Chunk) callconv(.c) void{ entryOf(library, entry), entryOf(copy, entry) };
@@ -78,17 +89,17 @@ fn expectSameBits(gpa: Allocator, entry: []const u8, card: []const f64, input_co
 
 /// The default of input column `index` past the unknowns of `entry`.
 fn defaultOf(index: usize, entry: []const u8) f64 {
-    const record = library.layout;
+    const record = library.evaluations.layout;
     const n: usize = record.unknown_count;
-    const first: usize = if (std.mem.eql(u8, entry, "limit")) 2 * n else n;
+    const first: usize = if (std.mem.eql(u8, entry, "limit")) 2 * n else if (std.mem.eql(u8, entry, "seed")) 0 else n;
     const field = index - first;
     return if (field < record.field_count) record.field_defaults[field] else record.state_defaults[field - record.field_count];
 }
 
 /// The chunk entry named `entry` of `entries`.
-fn entryOf(entries: abi.Entries, entry: []const u8) *const fn (*const abi.Chunk) callconv(.c) void {
-    inline for (.{ "linearize", "residual", "limit", "accept", "noise" }) |name| {
-        if (std.mem.eql(u8, entry, name)) return @field(entries, name);
+fn entryOf(entries: Entries, entry: []const u8) *const fn (*const abi.Chunk) callconv(.c) void {
+    inline for (.{ "linearize", "linearize_static", "residual", "seed", "limit", "accept", "noise" }) |name| {
+        if (std.mem.eql(u8, entry, name)) return @field(entries.evaluations, name);
     }
     unreachable;
 }
@@ -97,10 +108,10 @@ test "the library and the copy compiled here declare the same layout" {
     // Oracle: the copy compiled in this test from the same sources; any
     // count, order or default that differs would size the core's tables
     // differently on the two link paths.
-    const a = library.layout;
-    const b = copy.layout;
+    const a = library.evaluations.layout;
+    const b = copy.evaluations.layout;
     try testing.expectEqualStrings(std.mem.span(a.name), std.mem.span(b.name));
-    inline for (.{ "version", "layout_bytes", "chunk_bytes", "unknown_count", "terminal_count", "row_count", "site_count", "field_count", "generator_count", "limits", "word_count", "state_count", "linearize_count", "residual_count", "q_stamp_count" }) |field| {
+    inline for (.{ "version", "layout_bytes", "chunk_bytes", "unknown_count", "terminal_count", "row_count", "site_count", "field_count", "generator_count", "limits", "reference", "floating", "seeds", "word_count", "state_count", "linearize_count", "residual_count", "q_stamp_count" }) |field| {
         try testing.expectEqual(@field(a, field), @field(b, field));
     }
     try testing.expectEqualSlices(u8, std.mem.sliceAsBytes(a.outputs[0..a.linearize_count]), std.mem.sliceAsBytes(b.outputs[0..b.linearize_count]));
@@ -117,7 +128,7 @@ test "the library and the copy compiled here declare the same layout" {
     }
 }
 
-test "the library and the copy compiled here prepare the same card and collapse it the same way" {
+test "the library and the copy compiled here prepare the same card, with the same collapse and DC pattern" {
     // Oracle: the copy compiled in this test; a card is the input of every
     // evaluation, so its words must agree before any output can.
     const gpa = testing.allocator;
@@ -127,10 +138,14 @@ test "the library and the copy compiled here prepare the same card and collapse 
     defer gpa.free(b);
     try testing.expectEqualSlices(u8, std.mem.sliceAsBytes(a), std.mem.sliceAsBytes(b));
     var roots: [2][64]u8 = undefined;
-    library.collapse(a.ptr, &roots[0]);
-    copy.collapse(b.ptr, &roots[1]);
-    const n = library.layout.unknown_count;
+    library.cards.collapse(a.ptr, &roots[0]);
+    copy.cards.collapse(b.ptr, &roots[1]);
+    const n = library.evaluations.layout.unknown_count;
     try testing.expectEqualSlices(u8, roots[0][0..n], roots[1][0..n]);
+    var rows: [2][64]u64 = undefined;
+    library.evaluations.dc_pattern(a.ptr, &rows[0]);
+    copy.evaluations.dc_pattern(b.ptr, &rows[1]);
+    try testing.expectEqualSlices(u64, rows[0][0..n], rows[1][0..n]);
 }
 
 test "every chunk entry of the library gives the bits of the copy compiled here" {
@@ -139,13 +154,15 @@ test "every chunk entry of the library gives the bits of the copy compiled here"
     // without), on 64 seeded biases per entry. Neither
     // side changes the float mode, so the same source gives the same bits.
     const gpa = testing.allocator;
-    const record = library.layout;
+    const record = library.evaluations.layout;
     const card = try defaultCard(gpa, library);
     defer gpa.free(card);
     var prng: std.Random.DefaultPrng = .init(0x11b);
     const n: usize = record.unknown_count;
     const values = n + record.field_count + record.state_count;
     try expectSameBits(gpa, "linearize", card, values, record.linearize_count, prng.random());
+    try expectSameBits(gpa, "linearize_static", card, values, record.linearize_count, prng.random());
+    try expectSameBits(gpa, "seed", card, record.field_count, n, prng.random());
     try expectSameBits(gpa, "residual", card, values, record.residual_count, prng.random());
     try expectSameBits(gpa, "noise", card, values, record.generator_count, prng.random());
     try expectSameBits(gpa, "accept", card, values, record.state_count, prng.random());

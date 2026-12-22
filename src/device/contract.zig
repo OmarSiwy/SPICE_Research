@@ -25,6 +25,7 @@
 //! - `pub fn rowCount(comptime D: type) comptime_int`, `pub fn rowAt(comptime D: type, comptime position: usize) comptime_int`
 //! - `pub fn siteCount(comptime D: type) comptime_int`, `pub fn generatorCount(comptime D: type) comptime_int`
 //! - `pub fn constant(comptime D: type) Constant`
+//! - `pub fn seeds(comptime D: type) Mask`, `pub fn dcPattern(comptime D: type, model: D.Model) [unknownCount(D)]Mask`
 //! - `pub fn Lanes(comptime Row: type, comptime V: type) type`: `Row` with every field a `V`.
 //! - `pub fn Probes(comptime D: type, comptime S: type) type`, `pub inline fn probes(...)`
 //! - `pub fn Rows(comptime D: type, comptime S: type) type`, `pub inline fn rows(...)`
@@ -78,6 +79,9 @@ pub const Declaration = enum {
     batch_lead,
     region,
     q_unlatched,
+    seeds,
+    seed,
+    dcPattern,
 };
 
 /// The direction a charge site's current enters a row with.
@@ -195,6 +199,23 @@ pub fn generatorCount(comptime D: type) comptime_int {
 /// The device's `constant` declaration; nothing constant when it makes none.
 pub fn constant(comptime D: type) Constant {
     return if (comptime declares(D, .constant)) D.constant else .{};
+}
+
+/// The unknowns `D`'s cold start sets (its `seeds`), none when it declares none.
+pub fn seeds(comptime D: type) Mask {
+    return if (comptime declares(D, .seeds)) D.seeds else 0;
+}
+
+/// Per row, the unknowns `D`'s current depends on at DC under card
+/// `model`: its `dcPattern`, or `jac_pattern` when it declares none. A row
+/// outside `jac_rows` depends on nothing.
+pub fn dcPattern(comptime D: type, model: D.Model) [unknownCount(D)]Mask {
+    var pattern: [unknownCount(D)]Mask = if (comptime declares(D, .dcPattern)) D.dcPattern(model) else D.jac_pattern;
+    for (&pattern, 0..) |*row, unknown| {
+        if (D.jac_rows & (@as(Mask, 1) << @intCast(unknown)) == 0) row.* = 0;
+        assert(row.* & ~D.jac_pattern[unknown] == 0);
+    }
+    return pattern;
 }
 
 /// `Row` with every field retyped to `V`: one lane bundle of an instance

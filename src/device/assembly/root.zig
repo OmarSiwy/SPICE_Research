@@ -30,10 +30,12 @@
 //! Contents:
 //! - `pub const Mode`: `linearize` or `residual`, from the contract.
 //! - `pub const Site = struct`: where a region is recorded.
-//! - `pub const Offsets`, `pub const Layout`, `pub const Stage`, `pub const Bypass`, `pub const Remembered`, `pub const stateCount`: the layout and the planes (`stage.zig`).
+//! - `pub const Offsets`, `pub const Layout`, `pub const Staged`, `pub const Stage`, `pub const Bypass`, `pub const Remembered`, `pub const stateCount`: the layout and the planes (`stage.zig`).
+//! - `pub const Place`, `pub const places_max`, `pub const placesOf`: where a staged output enters the planes (`staged.zig`).
 //! - `pub const StepCharges`: the devices' charges that bound a transient's step (`step_charges.zig`).
 //! - `pub fn evaluate(mode: Mode, circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, pool: *exec.Pool, width: exec.Width, site: Site) void`
 //! - `pub fn seedLimits(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, pool: *exec.Pool) void`
+//! - `pub fn seedJunctions(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, pool: *exec.Pool) void`
 //! - `pub fn seedInstances(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, index: usize, first: u32, end: u32, pool: *exec.Pool) void`
 //! - `pub fn linearize(plane: ValuePlane, circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, pool: *exec.Pool, width: exec.Width, site: Site) void`
 //! - `pub fn linearizeInstances(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, index: usize, first: u32, end: u32, pool: *exec.Pool, width: exec.Width, site: Site) void`
@@ -50,6 +52,7 @@ const exec = @import("exec");
 const device = @import("device");
 const kernel = @import("kernel");
 const planes = @import("stage.zig");
+const staged = @import("staged.zig");
 const run = @import("run.zig");
 const bypass = @import("bypass.zig");
 const step_charges = @import("step_charges.zig");
@@ -73,6 +76,12 @@ pub const Site = struct { io: std.Io, ledger: *probe.Ledger, worker: u32, query:
 pub const Offsets = planes.Offsets;
 /// The offsets of every batch and the gather tape, built once per topology.
 pub const Layout = planes.Layout;
+/// What one batch stages per instance.
+pub const Staged = staged.Staged;
+/// Where an output of a layout record enters a plane, and the most places one has.
+pub const Place = staged.Place;
+pub const places_max = staged.places_max;
+pub const placesOf = staged.placesOf;
 /// The planes of one lane batch.
 pub const Stage = planes.Stage;
 /// Whether a lane batch's `linearize` evaluates every instance or runs bit-equal bypass.
@@ -123,6 +132,20 @@ pub fn seedLimits(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []c
         const record = device.layoutOf(device.kindOf(batch));
         if (record.limits) run.gather(record.unknown_count, stage.limited, offsets, layout, stage.lane_count, x, pool);
     }
+    @memset(stage.junction_lanes, false);
+}
+
+/// A cold start of every lane, SPICE's `MODEINITJCT`: `seedLimits`, and the
+/// next `linearize` evaluates every limiting batch, without limiting, at its
+/// iterate but for the unknowns its model seeds (`seeds`), which take the
+/// model's cold-start values, its currents carried back to the iterate along
+/// its own Jacobian as a limited point's are. Call it once before the first
+/// iteration of a solve from no earlier point; one lane starts cold alone by
+/// its flag in `stage.junction_lanes`. Allocates nothing.
+/// Asserts the size of `x`.
+pub fn seedJunctions(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, pool: *exec.Pool) void {
+    seedLimits(circuit, layout, stage, x, pool);
+    @memset(stage.junction_lanes, true);
 }
 
 /// `seedLimits` for instances `first .. end` of batch `index` alone, before
@@ -162,16 +185,32 @@ pub fn linearize(
     assert(x.len == @as(usize, layout.entry_count) * lane_count);
     if (std.debug.runtime_safety) for (x[x.len - lane_count ..]) |ground| assert(ground == 0);
     if (stage.bypass) |*remembered| bypass.observe(remembered, plane, x);
+    // Limiting batches stamp the iteration plane: its pass spends the start.
+    const starting = plane == .iteration and std.mem.findScalar(bool, stage.junction_lanes, true) != null;
+    const alone = std.mem.allEqual(bool, stage.junction_lanes, true);
     for (circuit.batches, layout.offsets, 0..) |batch, offsets, index| {
         if (batch.plane != plane) continue;
         const scope = probe.begin(site.io);
-        run.gather(device.layoutOf(device.kindOf(batch)).unknown_count, stage.unknowns, offsets, layout, lane_count, x, pool);
-        const items: u64 = if (stage.bypass) |*remembered| bypass.linearize(remembered, index, batch, offsets, layout.entries, stage, pool, width) else every: {
-            run.linearize(batch, offsets, stage, .{ .first = 0, .end = @as(usize, batch.instance_count) * lane_count }, pool, width);
-            break :every @as(u64, batch.instance_count) * lane_count;
+        const record = device.layoutOf(device.kindOf(batch));
+        run.gather(record.unknown_count, stage.unknowns, offsets, layout, lane_count, x, pool);
+        const cold = starting and record.limits;
+        const all: run.Range = .{ .first = 0, .end = @as(usize, batch.instance_count) * lane_count };
+        const items: u64 = if (stage.bypass != null and !cold) bypass.linearize(&stage.bypass.?, index, batch, offsets, layout.entries, stage, pool, width) else every: {
+            // Beside lanes under way, their points first: then every lane at its own.
+            if (!cold or !alone) run.linearize(batch, offsets, stage, all, pool, width);
+            if (cold) {
+                run.seed(batch, offsets, stage);
+                stage.unlimited = true;
+                run.linearize(batch, offsets, stage, all, pool, width);
+                stage.unlimited = false;
+            }
+            // A cold start's point is none bypass remembers.
+            if (stage.bypass) |*remembered| remembered.remembered[index] = false;
+            break :every @as(u64, all.end) * (1 + @intFromBool(cold and !alone));
         };
         probe.end(scope, site.io, site.ledger, site.worker, site.query, .evaluate, items);
     }
+    if (starting) @memset(stage.junction_lanes, false);
 }
 
 /// Evaluates instances `first .. end` of batch `index` of `circuit` in
@@ -196,10 +235,9 @@ pub fn linearizeInstances(circuit: *const Circuit, layout: Layout, stage: *Stage
     probe.end(scope, site.io, site.ledger, site.worker, site.query, .evaluate, @as(u64, end - first) * lanes);
 }
 
-/// Writes into `limited` whether each lane had some instance evaluated away
-/// from its iterate by the last `linearize`: the lanes a limit hook
-/// changed, and the lanes whose iterate is NaN. A Newton step on such a
-/// lane is not accepted. Allocates nothing.
+/// Writes into `limited` whether each lane had some instance's branch
+/// voltage moved by its limit hook in the last `linearize`, or has a NaN
+/// iterate. A Newton step on such a lane is not accepted. Allocates nothing.
 /// Asserts that `limited` holds one flag per lane.
 pub fn limitedLanes(circuit: *const Circuit, layout: Layout, stage: Stage, limited: []bool) void {
     const lane_count = stage.lane_count;
@@ -212,8 +250,8 @@ pub fn limitedLanes(circuit: *const Circuit, layout: Layout, stage: Stage, limit
         const entries = @as(usize, record.unknown_count) * offsets.instance_count;
         for (0..entries) |entry| {
             const at = first + entry * lane_count;
-            for (limited, stage.unknowns[at..][0..lane_count], stage.limited[at..][0..lane_count]) |*flag, iterate, point| {
-                flag.* = flag.* or iterate != point;
+            for (limited, stage.unknowns[at..][0..lane_count], stage.limited[at..][0..lane_count], at..) |*flag, iterate, point, element| {
+                if (iterate != point and !flag.*) flag.* = !rebuilt(stage, first, @as(usize, offsets.instance_count) * lane_count, record.unknown_count, element - first);
             }
         }
     }
@@ -289,6 +327,25 @@ fn gatherInstances(circuit: *const Circuit, layout: Layout, plane: []f64, lanes:
         const column = offsets.first_unknown + unknown * offsets.instance_count;
         kernel.gather.run(pool, x, lanes, layout.entries[column + first .. column + end], plane[(column + first) * lanes .. (column + end) * lanes]);
     }
+}
+
+/// Whether element `element` of a batch's unknown columns (`stride` apart
+/// from `first`) was evaluated away from its iterate by rounding alone. A
+/// limit hook may write a terminal as another plus the branch voltage
+/// between them; where it moved neither, that gives `base + (iterate -
+/// base)`, whose two roundings need not give the iterate back. So the exact
+/// value of that expression, over a terminal that kept its bits, is no move.
+fn rebuilt(stage: Stage, first: usize, stride: usize, unknown_count: usize, element: usize) bool {
+    assert(element < stride * unknown_count);
+    const iterate = stage.unknowns[first + element];
+    const point = stage.limited[first + element];
+    assert(iterate != point);
+    for (0..unknown_count) |unknown| {
+        const at = first + unknown * stride + element % stride;
+        const base = stage.unknowns[at];
+        if (stage.limited[at] == base and point == base + (iterate - base)) return true;
+    }
+    return false;
 }
 
 // ---- tests ----

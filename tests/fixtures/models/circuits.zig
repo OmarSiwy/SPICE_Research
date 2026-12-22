@@ -10,7 +10,6 @@
 //! - `pub const cards`: the cards the fixture names.
 //! - `pub const Example = struct`: one circuit of the fixture.
 //! - `pub const fixture`: `models.zon`.
-//! - `pub const gaps`: the circuits whose operating point is a known gap.
 //! - `pub const tight: core.Accuracy`: the core's accuracy in the comparison.
 //! - `pub fn exampleNamed(name: []const u8, oracle: []const u8) Example`
 //! - `pub fn expectOperatingPoint(gpa: Allocator, pool: *exec.Pool, example: Example) anyerror!void`
@@ -77,13 +76,6 @@ pub const fixture: struct {
     sources: []const struct { path: []const u8, sha256: []const u8 },
     circuits: []const Example,
 } = @import("../models.zon");
-
-/// The circuits whose operating point the core does not reach yet, each
-/// under both oracles: the check of a row of `tests/known_gaps.zig`. With
-/// BSIM4's `rdsmod` and `rbodymod` both on, the core's residual at
-/// ngspice's solution is below 1e-19 A at every internal row, yet no rung
-/// of the ladder converges, from zero or from a nodeset at ngspice's output.
-pub const gaps = [_][]const u8{"bsim4_inverter_modes"};
 
 /// The core's accuracy in the comparison: an acceptance test that sees an
 /// error of a few picovolts, tighter than the oracle's own, so the

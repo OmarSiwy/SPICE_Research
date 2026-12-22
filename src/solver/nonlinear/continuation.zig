@@ -45,6 +45,7 @@
 //!     - `pub fn settle(ladder: *Ladder, lane: usize, iterations: u32) void`
 //!     - `pub fn warmStart(ladder: *Ladder, lane: usize) u16`
 //!     - `pub fn coldStart(ladder: *Ladder, lane: usize) u16`
+//!     - `pub fn startsCold(ladder: Ladder, lane: usize) bool`
 //!     - `pub fn loading(ladder: Ladder) bool`
 //!     - `pub fn advance(ladder: *Ladder, state: *newton.State, x: []f64) bool`
 
@@ -288,6 +289,13 @@ pub const Ladder = struct {
         ladder.rungs[lane] = 0;
         ladder.records[lane] = .{};
         return ladder.options.itl1;
+    }
+
+    /// Whether `lane` has just been moved to a plain Newton from zero, which
+    /// begins as the first solve of a session does, junctions included. The
+    /// ladder's own rungs from zero do not.
+    pub fn startsCold(ladder: Ladder, lane: usize) bool {
+        return ladder.moved[lane] and ladder.phases[lane] == .cold;
     }
 
     pub fn loading(ladder: Ladder) bool {

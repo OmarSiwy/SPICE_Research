@@ -220,9 +220,10 @@ test "the 200-stage chain converges from a cold start: plain Newton runs out, gm
 test "a circuit no rung settles in three iterations needs source stepping, and reaches the collection's operating point" {
     // Oracle: the collection's operating point of the shared example (`fixtures/
     // generate.py`, `models.dcop`), within reltol |v| + vntol. With itl1 = itl2 = 3 plain
-    // Newton (8 iterations from zero) and every gmin rung run out; Gillespie's sources-off
-    // start and small raises each settle in three. With itl1 = 4 and the default itl2, gmin
-    // stepping carries it instead (the former known gap `continuation_ladder`).
+    // Newton and every gmin rung run out; Gillespie's sources-off start and small raises
+    // each settle in three. With itl1 = 4, plain Newton settles from the junction start
+    // (ngspice's `MODEINITJCT`: EM1 at its critical voltage, SQL at its threshold), where
+    // from all zeros it took 8 iterations and gmin stepping carried it.
     const gpa = testing.allocator;
     var pool: exec.Pool = try .init(gpa, testing.io, 1);
     defer pool.deinit(gpa);
@@ -231,7 +232,7 @@ test "a circuit no rung settles in three iterations needs source stepping, and r
     const Case = struct { accuracy: core.Accuracy, rung: continuation.Rung };
     const runs = [_]Case{
         .{ .accuracy = .{ .itl1 = 3, .itl2 = 3 }, .rung = .source },
-        .{ .accuracy = .{ .itl1 = 4 }, .rung = .gmin },
+        .{ .accuracy = .{ .itl1 = 4 }, .rung = .plain },
     };
     for (runs) |case| {
         var arena: std.heap.ArenaAllocator = .init(gpa);
@@ -240,8 +241,13 @@ test "a circuit no rung settles in three iterations needs source stepping, and r
         try testing.expectEqual(sched.Status.complete, report.statuses[0]);
         const record = report.continuation[0];
         try testing.expectEqual(@as(?continuation.Rung, case.rung), record.converged_on);
-        try testing.expectEqual(@as(u32, case.accuracy.itl1), record.iterations.get(.plain));
-        try testing.expect(record.iterations.get(.gmin) > 0);
+        if (case.rung == .plain) {
+            try testing.expect(record.iterations.get(.plain) <= case.accuracy.itl1);
+            try testing.expectEqual(@as(u32, 0), record.iterations.get(.gmin));
+        } else {
+            try testing.expectEqual(@as(u32, case.accuracy.itl1), record.iterations.get(.plain));
+            try testing.expect(record.iterations.get(.gmin) > 0);
+        }
         try expectReference(&circuit, case.accuracy, report.results[0].data);
     }
 }

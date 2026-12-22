@@ -1,13 +1,15 @@
 //! The C ABI between the production model library and the core: per model,
 //! one layout record (what the model declares, as plain data) and one entry
 //! point per family of work (the card, an instance value, the collapse, the
-//! two evaluation modes, limiting, the state update and noise). Every entry
+//! evaluation modes, limiting, the cold start, the state update and noise);
+//! and per straight-line kernel of a model the same evaluation entries over
+//! the unknowns its card shape leaves free. Every entry
 //! that evaluates takes one chunk of a batch, a range of elements over the
 //! batch's SoA columns, so the core crosses the boundary once per chunk and
-//! never per element. `Entries` is the one description both halves are
-//! generated from: the library exports each of its fields under `symbol`,
-//! the core declares each as an external of the same name, so a field added
-//! here is a compile error on whichever side lacks it. No VerA type and no
+//! never per element. `Cards`, `Admission` and `Evaluations` are the one description both
+//! halves are generated from: the library exports each of their fields
+//! under `symbol`, the core declares each as an external of the same name,
+//! so a field added here is a compile error on whichever side lacks it. No VerA type and no
 //! core type appears here.
 //! Cites: docs/DECISIONS.md ML1 to ML4; docs/DEVICE_INTERFACE.md sections 4
 //! (the staging order of the outputs) and 9 (the mapping).
@@ -21,16 +23,18 @@
 //! - `pub const no_row: u8`: a generator with no return row.
 //! - `pub const Layout = extern struct`: what one model declares.
 //! - `pub const Chunk = extern struct`: one range of one batch's columns.
-//! - `pub const Entries = struct`: every entry point of one model.
+//! - `pub const Cards = struct`: the entries that make a model's cards and instances.
+//! - `pub const Admission = struct`: the entries that say which cards a kernel serves.
+//! - `pub const Evaluations = struct`: the entries that evaluate a model, or a kernel of it.
 //! - `pub fn symbol(comptime prefix: []const u8, comptime model: []const u8, comptime entry: []const u8) [:0]const u8`
-//! - `pub fn externs(comptime prefix: []const u8, comptime model: []const u8) Entries`: the entries as declared externals.
+//! - `pub fn externs(comptime Entries: type, comptime prefix: []const u8, comptime model: []const u8) Entries`: one of the three, declared external.
 
 const std = @import("std");
 
 /// The ABI's version. It is part of every symbol, so a core and a library
 /// built from different versions of this file do not link, and every
 /// layout records it, so a library that links is checked at start.
-pub const version: u32 = 1;
+pub const version: u32 = 2;
 
 /// What a card or instance entry answers.
 pub const Status = enum(u8) {
@@ -87,7 +91,18 @@ pub const Layout = extern struct {
     generator_count: u8,
     /// Whether `limit` moves a point; when false the core never calls it.
     limits: bool,
-    /// `f64` words of a prepared card.
+    /// The unknown whose current, charge and partials no output holds:
+    /// they are minus the sum of the others' over `floating`, whose
+    /// potentials enter the evaluation only as differences from its own.
+    /// `no_row` when every output is staged.
+    reference: u8 = no_row,
+    /// The unknowns that float with `reference`, itself included: one bit each.
+    floating: u64 = 0,
+    /// The unknowns a cold start sets (`seed`), a subset of those `limit`
+    /// may move; zero for a model that sets none.
+    seeds: u64,
+    /// `f64` words of a prepared card; for a kernel, those its table adds
+    /// after the model's.
     word_count: u32,
     /// Committed state fields: one column each, defaults in `state_defaults`.
     state_count: u32,
@@ -111,24 +126,28 @@ pub const Layout = extern struct {
 /// column each, in the order the entry documents; `card` is the batch's
 /// prepared card. An output column may be the very same column as an input
 /// (limiting writes the previous point over itself): each element reads
-/// all its inputs before it writes.
+/// all its inputs before it writes. A kernel computes `width` elements at
+/// once (1, 2, 4 or 8), with the same bits for each at every width; a
+/// model's own entries compute one at a time. With `iterate`, one column
+/// per unknown, an evaluation at a limited point carries its currents
+/// back there along its conductances: `f + g (iterate - x)`.
 pub const Chunk = extern struct {
     inputs: [*]const [*]const f64,
     outputs: [*]const [*]f64,
     card: [*]const f64,
     first: usize,
     end: usize,
+    width: u32 = 1,
+    iterate: ?[*]const [*]const f64 = null,
+    /// Per output of the entry, the column of `outputs` it is added into,
+    /// which holds the outputs of unknowns the card merges in one; the
+    /// first output of a column stores it, so columns number their outputs'
+    /// first ones in order. Null when each output is a column of its own.
+    places: ?[*]const u16 = null,
 };
 
-/// Every entry point of one model, the description both halves are
-/// generated from. Evaluation entries take a `Chunk` whose inputs are, in
-/// order: the unknowns, the instance fields, the committed state (`limit`:
-/// the unknowns at the iterate, at the previous point, then the fields).
-/// Their outputs: `linearize` and `residual` the layout's outputs of that
-/// mode; `limit` the point, one column per unknown; `accept` the state
-/// after the point; `noise` one density per generator.
-pub const Entries = struct {
-    layout: *const Layout,
+/// The entries that make a model's cards and instances.
+pub const Cards = struct {
     /// Writes VerA's defaults into a card of `word_count` words.
     initialize: *const fn (card: [*]f64) callconv(.c) void,
     /// Sets the parameter named `name` (any case) of a card.
@@ -139,8 +158,35 @@ pub const Entries = struct {
     instance: *const fn (fields: [*]f64, name: [*]const u8, name_len: usize, value: f64) callconv(.c) Status,
     /// Per unknown of a prepared card, the unknown it merges into: itself for none.
     collapse: *const fn (card: [*]const f64, roots: [*]u8) callconv(.c) void,
+};
+
+/// The entries a kernel has beside its evaluations.
+pub const Admission = struct {
+    /// Writes a prepared card the kernel was generated on, the model's words.
+    example: *const fn (card: [*]f64) callconv(.c) Status,
+    /// Fills the kernel's table of a prepared card, `word_count` words, and
+    /// answers whether the kernel is this card's.
+    admit: *const fn (card: [*]const f64, table: [*]f64) callconv(.c) bool,
+};
+
+/// The entries that evaluate a model, or a kernel of it. Those that
+/// evaluate a point take a `Chunk` whose inputs are, in order: the
+/// unknowns, the instance fields, the committed state (`limit`: the
+/// unknowns at the iterate, at the previous point, then the fields;
+/// `seed`: the fields). Their outputs: `linearize` and `residual` the
+/// layout's outputs of that mode; `linearize_static` at least the `f` and
+/// `g` ones, which is all a caller may read of it; `limit` the point, one
+/// column per unknown; `seed` the cold-start point, one column per
+/// unknown, of which those in `seeds` are set; `accept` the state after
+/// the point; `noise` one density per generator.
+pub const Evaluations = struct {
+    layout: *const Layout,
+    /// Per row, the unknowns its current depends on at DC with a prepared card.
+    dc_pattern: *const fn (card: [*]const f64, rows: [*]u64) callconv(.c) void,
     linearize: *const fn (chunk: *const Chunk) callconv(.c) void,
+    linearize_static: *const fn (chunk: *const Chunk) callconv(.c) void,
     residual: *const fn (chunk: *const Chunk) callconv(.c) void,
+    seed: *const fn (chunk: *const Chunk) callconv(.c) void,
     limit: *const fn (chunk: *const Chunk) callconv(.c) void,
     accept: *const fn (chunk: *const Chunk) callconv(.c) void,
     noise: *const fn (chunk: *const Chunk) callconv(.c) void,
@@ -153,10 +199,11 @@ pub fn symbol(comptime prefix: []const u8, comptime model: []const u8, comptime 
     return std.fmt.comptimePrint("{s}vera_v{d}_{s}__{s}", .{ prefix, version, model, entry });
 }
 
-/// The entries of `model`, each the external `symbol(prefix, model, name)`
-/// of its field: resolved by the linker against the library, or against
-/// the same compilation when the model is compiled inline.
-pub fn externs(comptime prefix: []const u8, comptime model: []const u8) Entries {
+/// `Entries` (`Cards`, `Admission` or `Evaluations`) of `model`, each the
+/// external `symbol(prefix, model, name)` of its field: resolved by the
+/// linker against the library, or against the same compilation when the
+/// model is compiled inline.
+pub fn externs(comptime Entries: type, comptime prefix: []const u8, comptime model: []const u8) Entries {
     var entries: Entries = undefined;
     inline for (@typeInfo(Entries).@"struct".field_names) |name| {
         @field(entries, name) = @extern(@FieldType(Entries, name), .{ .name = symbol(prefix, model, name) });
