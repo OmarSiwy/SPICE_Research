@@ -6,7 +6,8 @@
 // bench: tran
 // hooks: window, next_clock, predict (wraps), regrid
 // term: rounds
-// options: width=8
+// options: width=8, strict=0 (1: a step is shortened only once it converged and ngspice's verdict rejects it, so that
+//          the accepted grid is ngspice's own; the lanes behind a doomed step are then wasted)
 // kill: under 4x fewer rounds at width 8 on two busy cases, or a worst error over 1.1 of ngspice's
 // kill-if: saving("busy", "rounds") < 4 or error_ratio("busy") > 1.1
 // record: 6.9, 6.0, 5.4, 6.3x fewer rounds for 1.28, 1.33, 1.58, 1.28x the evaluations on ring, logic, sram and
@@ -94,7 +95,7 @@ void regrid(Run& run, const Window& w, size_t retired, bool rejected) {
             Lane& before = lanes[i - 1];
             const double bound = before.bound.at(before.before.order);
             const bool near = before.worst < 30;
-            if (std::min(2 * before.h, bound) <= .9 * before.h && near && !before.limited) {
+            if (!run.option("strict", 0) && std::min(2 * before.h, bound) <= .9 * before.h && near && !before.limited) {
                 // The lane before will be rejected: shorten it now.
                 Clock shorter = before.before;
                 shorter.next_step = std::max(bound, .1 * before.h);
@@ -122,6 +123,9 @@ void regrid(Run& run, const Window& w, size_t retired, bool rejected) {
             }
             changed = true;
         }
+        // The step stays, the clock behind it may not: a step cut to land on a corner ends there whatever length was asked,
+        // and the asked length (saved_step) sets the first step after the corner.
+        if (!move && step.order == lane.step.order && std::fabs(probe.time + step.h - lane.time) <= 1e-9 * lane.h && std::fabs(step.h - lane.h) <= 1e-9 * lane.h) lane.before = probe;
         if (lane.time > run.end * (1 + 1e-12) || (i > 0 && lanes[i - 1].time >= run.end * (1 - 1e-12))) { lanes.resize(i); break; }
     }
 }

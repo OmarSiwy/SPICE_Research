@@ -50,7 +50,7 @@ $R get  <name> <folder>     # the records it wrote (runs/*.json and other files 
 - It pushes the branch's **last commit**, with its history, to the owner's **public** repository. Commit first; publish nothing that is not ours.
 - Commands run in `research/testbed`. Data, ngspice and the transistor are built from public sources (`remote/setup.sh`) and cached; `remote/check.py` compares them with `cases.json` and `matrices.json`. A branch with cases of its own makes the missing ones by itself; commit its `cases.json`.
 - **Counts only.** `timed.sh` and `--timed` refuse there, and the matrix bench's microseconds mean nothing.
-- The straight-line kernels are not published, so evaluations there are VerA's own: the same counts at ngspice's defaults, more time. The last digits differ. On the other scales of a sweep a busy case can then take a slightly different grid (`logic_1k`: 645 steps here, 628 there, at 0.35), and `ring_*` and `op_mesh_*` from a cold start, and the matrices of `mesh_1k_shuffled`, take another path: compare those within one machine.
+- Both sides use the same generated transistor (research/testbed/model/public.sh: VerA at Scouren/VerA 591672b0 with its straight-line kernels). On the other scales of a sweep a busy case can then take a slightly different grid (`logic_1k`: 645 steps here, 628 there, at 0.35), and `ring_*` and `op_mesh_*` from a cold start, and the matrices of `mesh_1k_shuffled`, take another path: compare those within one machine.
 
 ## Reading the table
 
@@ -60,8 +60,8 @@ Two lines a case: ngspice's counts, then the idea's at the same tolerances. `err
 
 Every transient run of `run.py` ends with a class (CAMPAIGN.md, "Accuracy"), read at the default tolerances:
 
-- **grid kept** (as many points as ngspice, none moved by over 1% of its step): the program solves the idea's own accepted grid again, every device evaluated, Newton to 1e-9 V or below (`added=1`, `engine/converged.cpp`). `added error` is the distance to that solution, worst node and time and rms. Its limit is the larger of ngspice's own distance on its grid and 1% of ngspice's total error; the last column is the share of the limit used.
-- **grid moved**: the total against the fine run, read at the fine run's times, over ngspice's; 0.5% is the resolution. An idea with its own time loop, stages or orders above 2 is judged here too.
+- **grid kept** (the idea leaves the hooks of the step rule alone, and accepts and rejects as many steps as ngspice; its points may shift, because the truncation test reads its charges): the program solves the idea's own accepted grid again, every device evaluated, Newton to 1e-9 V or below (`added=1`, `engine/converged.cpp`). `added error` is the distance to that solution, worst node and time and rms. Its limit is the larger of ngspice's own distance on its grid and 1% of ngspice's total error; the last column is the share of the limit used.
+- **grid moved**: the total against the fine run, read at the fine run's times, over ngspice's; 0.5% is the resolution. An idea with a step rule, an integrator or a time loop of its own is judged here too.
 
 An idea is as good as its worst case, and has no class until the groups `gain` and `attack` ran: they are part of every run without `--only`. `kill-if` may use `accuracy("group")`: over 1 is over the limit. Checked: with ngspice's Newton tolerance cut by 10, 100 and 1,000 the added error of `opamp_open` falls from 1.0e-5 to 7e-7, 1.5e-7 and 5e-8 V, that of `logic_100` from 8.3e-4 to 5e-7 V.
 

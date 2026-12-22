@@ -36,6 +36,8 @@ Topic file: [03-operating-point-and-newton.md](../03-operating-point-and-newton.
 - **Improve or reopen.** On a shuffled mesh it finds fewer copies because the wiring is hashed in the order unknowns are numbered: use a canonical order. Not valid where a gate draws current unless the load enters the key.
 - **Evidence.** measured in core on a branch. [r5 small S4: a memo](../sources/r5/small/REPORT.md#s4-a-memo-of-solved-stages-in-p4); [r5 check 4. Timeloop](../sources/r5/check/REPORT.md#4-timeloop-r2-and-small-s4); [PLAN Step 3](../sources/lead/PLAN.md#step-3-operating-points-and-sweeps). Code: branch `start`, `src/operating_point/wave_graph.zig` (decision ST5 there).
 
+**2026-12-22, campaign.** Counted at 10,000 transistors on ngspice's solutions (`blocks.py`; boundary equal within reltol and vntol): blocks to solve fall 290x on `logic_10k`, 26x on `sram_10k`, 2,500x on the chain; 29, 10, 2.3 and 3.0x on logic, sram, sampler and ring of 1,000. The pass itself is then under 0.2 ms, and probing the graph (V22) costs more than solving it. Merged on `main`. [report](../../../research/campaign/evaluations/REPORT.md).
+
 ### cA01-pnjlim Junction limiting: TAKEN
 
 - **What it is.** Limit a junction voltage's change logarithmically, evaluate the device at the limited voltage, and never accept that iteration.
@@ -212,7 +214,7 @@ Topic file: [03-operating-point-and-newton.md](../03-operating-point-and-newton.
 - **Improve or reopen.** Read the patent's independent claims first. Then count skips on the 13 cases and the busy set at an estimate 100 times under tolerance. It needs an accuracy number derived from `reltol`, so it is the owner's decision (brief 6.1). Dead under 1.3x fewer iterations post-layout.
 - **Evidence.** measured distribution; the method argued. [r5 timeloop 1. Candidates](../sources/r5/timeloop/REPORT.md#1-candidates); [r5 timeloop 2.3 R4](../sources/r5/timeloop/REPORT.md#23-r4-forward-pipelining-bitwise-or-discard); [build brief 6. Open decisions](../sources/lead/circuit-core-build-prompt.md#6-open-decisions-take-the-default-log-it).
 
-### r3-P3 Residual-confirmed step: OPEN: the owner's decision
+### r3-P3 Residual-confirmed step: OPEN (passed, with ce-publish; the owner decides)
 
 **Settled 2026-12-22 (check): `hook`.** One lane wrote `owner ruled out`. The owner rejected ESpice's C2, not this; the brief keeps this one as a hook that needs a decision (6.2), and the plan leaves it off by default. Nothing builds it.
 
@@ -221,6 +223,8 @@ Topic file: [03-operating-point-and-newton.md](../03-operating-point-and-newton.
 - **Assumed; does it still hold?** The gain has shrunk at every re-pricing. It has the shape of a lever the owner rejected in ESpice (C2) after corpus failures: an operating point 1.6e-6 of tolerance away became 60 times the current tolerance at the first transient point.
 - **Improve or reopen.** Off by default, the owner's decision; needs an accuracy number for how far the held factor may be. On thick factors it halves the factor count, the one place it may still matter.
 - **Evidence.** measured, toy; ratio measured on real models. [r3 prelayout P3. Residual-confirmed](../sources/r3/prelayout/REPORT.md#p3-residual-confirmed-newton-step); [round-4 audit 5. Consistency](../sources/lead/round4-AUDIT.md#5-consistency); [r5 evaluation 2. Candidates](../sources/r5/evaluation/REPORT.md#2-candidates); [round-3 audit (f) The owner's ruling](../sources/lead/round3-AUDIT.md#f-the-owners-ruling-against-an-accuracy-number-of-the-simulators-own); [PLAN Not built](../sources/lead/PLAN.md#not-built-and-why).
+
+**2026-12-22, campaign.** Prototyped (`r3-P3`): one full iterate a step, then values only on the held factor under ngspice's own test. Its fault was accuracy (its twin ES-C2 is 16.8 times over the limit on `opamp_loop`), and **ce-publish removes it**: 0.21 of the limit at worst on 22 cases. Then a line on twelve circuits it had not seen, committed before the run: inside on all (0.163 at worst), at least 2x fewer factors on the three of 10,000 (2.3 to 2.9x less factor work) and 1.5x less modelled time than ce-publish alone on `u_logic_10k` (2.41x): **passed**. Smaller where the factor is not the run: 1.34x on SRAM, 1.16x on rings. It costs 2 to 26% more systems. On a card it trades a factor for those rounds; modelled 2.46x on logic, where the factor's levels are the time. [report](../../../research/campaign/evaluations/REPORT.md).
 
 ### r5t-C8 Chord, Broyden, Anderson, ASPIN, RASPEN, inexact Newton: DISCARDED
 

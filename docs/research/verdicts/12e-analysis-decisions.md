@@ -1,12 +1,14 @@
 # Verdicts: the builders' choices in the analyses
 
-### D-R16 Sobol points and scrambled replicates: OPEN
+### D-R16 Sobol points and scrambled replicates: TAKEN (for means)
 
 - **What it is.** Low-discrepancy samples for ensembles.
 - **Reasoning.** Independent samples are the default because their error bar is standard. Scrambled Sobol cut the variance of B4's cheap level 15 to 53x on six parameters and 24.8x inside 96 dimensions, both on toys; published gains (1.9 to 51x at 31 to 403 variables) ordered the dimensions by sensitivity and did not scramble.
 - **What it assumed.** That an error estimate is needed; scrambling with 8 to 16 replicates provides one.
 - **What would improve or reopen it.** PLAN step 5, B4. Kill as an option if it gives under 3x on 100 mismatch parameters of a real amplifier.
 - **Evidence.** Independent normal sampling is the only built choice. Best number: no number here. [DECISIONS R16](../../DECISIONS.md#the-registered-items-and-the-time-loop), [DECISIONS Brief 6.1](../../DECISIONS.md#the-registered-items-and-the-time-loop). Code: `src/estimate/points.zig`.
+
+**2026-12-22, campaign.** Its line was 3x on 100 mismatch parameters of a real amplifier: passed for the mean by far, failed for sigma. Take it with replicates where a mean is asked, and expect little for a sigma in many dimensions. See r3-X4. [report](../../../research/campaign/evaluations/REPORT.md).
 
 ### D-SS3 AC on the operating point's pivot order: TAKEN
 
@@ -160,7 +162,7 @@
 - **What would improve or reopen it.** 256 lanes, sigma 10 mV on every threshold, on the amplifier and the SRAM. Report lanes that leave the factor and the variance ratio of the levels.
 - **Evidence.** Every measured ensemble and the shared-factor result move the supply, which moves all devices alike. Best number: no number. [DECISIONS B11](../../DECISIONS.md#the-bench), [BENCH, 21](../../BENCH.md#21-b4s-shared-factor-registered-item-4-request-19-the-ensemble-against-the-per-lane-path). Code: `bench/ensemble_op.zig`; `operating_point.Field` can set one field a lane.
 
-### ES15-Tan Tangents along a transient: OPEN
+### ES15-Tan Tangents along a transient: TAKEN (needs nothing from the model for mismatch)
 
 - **What it is.** Move each parameter's derivative by one solve a step on the held factor.
 - **Reasoning.** Derivatives along the run cost one extra solve per parameter and step on a factor that exists, in place of a whole second run per parameter. Exact on the same time grid, so no difference noise. Not built because models declare no parameter derivatives.
@@ -168,6 +170,8 @@
 - **Lesson.** One missing hook (parameter derivatives) blocks tangents, device sensitivities, control variates and ordered Sobol. It is on the plan as a detail of "noise and sensitivity".
 - **What would improve or reopen it.** After D-SS10. With shared-factor solves (D-K16s) many parameters ride on one factor.
 - **Evidence.** A 32-stage fit 1.05 to 0.69 s at a residual 6e5 times lower; a 128-stage fit got slower. Best number: 1.5x (measured, ESpice). [15-design-sweeps, 4](../sources/espice/15-design-sweeps.md#4-which-optimizers-fit-a-batch). Code: missing.
+
+**2026-12-22, campaign.** Prototyped in `mismatch.cpp`: one solve a parameter and step on the step's own matrix. Timed on two machines: 12.8 and 13.1 ms a run, 13.7 and 14.0 with 20 tangents. Right to 6e-8 of the largest at the median and 3e-5 at worst against differences of 1e-6. (With a difference of 1e-5 two of 64 samples were off by up to 2.7e-3: the period is read along the lines between time points and has a corner there. The differences were wrong, not the tangents.) **What blocked it does not block mismatch:** a threshold shift is a shift of the gate voltage and a current factor scales the current, so both derivatives come out of the evaluation. It feeds r1-A5, R3-X4o and li-IS. On a card the tangents are more right-hand sides on one factor: more work, no more rounds. [report](../../../research/campaign/evaluations/REPORT.md).
 
 ### RQ-36 Many right-hand sides on one factor in `sens` and `noise`: OPEN: re-judge
 
@@ -191,12 +195,14 @@
 - **What would improve or reopen it.** After A6 runs: 8 instants in one sweep should cost under 1.5 sweeps.
 - **Evidence.** Argued in round 2. Best number: no number. [round 2, A6](../sources/lead/RESEARCH-challengers-v2.md#a6-adjoint-sampled-noise-stands-on-all-three-classes). Code: missing.
 
-### R3-X4o Sobol dimensions ordered by sensitivity: OPEN
+### R3-X4o Sobol dimensions ordered by sensitivity: TAKEN
 
 - **What it is.** Give the best dimensions to the parameters that matter.
 - **Reasoning.** Low-discrepancy points are best in their first dimensions. The published gains sorted parameters by influence first. Our plan says "Sobol" and mentions no order.
 - **What would improve or reopen it.** Needs sensitivities. One line in the B4 item: order before scrambling.
 - **Evidence.** Published gains used ordered, unscrambled points; ours are unordered, scrambled. Best number: 1.9 to 51x (published). [r3 audit, (g)](../sources/r3/audit/AUDIT.md#g-the-ensemble-estimators). Code: missing.
+
+**2026-12-22, campaign.** Tested: strongest parameter in the first dimension, by the gradient the linear control needs anyway. Better than plain order on 120 parameters (115x against 55x, sigma 2.8x against 1.7x) and for sigma on every circuit (1.4 to 5x); on the ring's mean slightly worse (0.8 to 0.9x). Its line asked 1.2x at 20 parameters or more: met but for the ring's mean. The toy's result against it (13.2 against 24.8) does not repeat. [report](../../../research/campaign/evaluations/REPORT.md).
 
 ### R4-DMD Extrapolated starts for driven shooting: DISCARDED
 

@@ -13,6 +13,7 @@
 //! - `pub const supply_volts: f64`: the CMOS supply.
 //! - `pub const CmosChain = struct`: the chain's shape and cards.
 //! - `pub fn cmosChain(gpa: Allocator, kind: device.Kind, shape: CmosChain) Allocator.Error!Circuit`
+//! - `pub fn pulseInput(builder: *core.circuit.Builder, input: core.circuit.NodeId) void`: the switching input.
 //! - `pub fn cmosLow(gpa: Allocator, shape: CmosChain) Allocator.Error![]f64`: unknowns at the input-low logic state.
 
 const std = @import("std");
@@ -42,9 +43,7 @@ pub const CmosChain = struct {
     stages: u32,
     /// The input source's value, in volts.
     input_volts: f64 = 0,
-    /// Whether the input is a pulse train from 0 V to the supply in place
-    /// of `input_volts` (delay 0.1 ns, edges 50 ps, width 0.45 ns, period
-    /// 1 ns): the transient fixture's (`tests/fixtures/ngspice_transient.py`).
+    /// Whether the input is `pulseInput`'s in place of `input_volts`.
     pulse: bool = false,
     /// RC segments of the wire into every stage after the first; 0 connects the stages directly.
     segments: u32 = 0,
@@ -84,7 +83,7 @@ pub fn cmosChain(gpa: Allocator, kind: device.Kind, shape: CmosChain) Allocator.
     const input = builder.node("in");
     builder.voltageSource(vdd, ground, supply_volts);
     if (shape.pulse) {
-        builder.voltageWaveform(input, ground, .{ .pulse = .{ .low = 0, .high = supply_volts, .delay = 0.1e-9, .rise = 50e-12, .fall = 50e-12, .width = 0.45e-9, .period = 1e-9 } });
+        pulseInput(&builder, input);
     } else builder.voltageSource(input, ground, shape.input_volts);
     var drive = input;
     for (0..shape.stages) |stage| {
@@ -97,6 +96,13 @@ pub fn cmosChain(gpa: Allocator, kind: device.Kind, shape: CmosChain) Allocator.
     const circuit = try builder.finish();
     assert(circuit.nodeCount() == nodes);
     return circuit;
+}
+
+/// Drives `input` with the pulse train of the transient fixture's CMOS
+/// chain (`tests/fixtures/ngspice_transient.py`): 0 V to the supply after
+/// 0.1 ns, 50 ps edges, 0.45 ns high, period 1 ns.
+pub fn pulseInput(builder: *core.circuit.Builder, input: core.circuit.NodeId) void {
+    builder.voltageWaveform(input, ground, .{ .pulse = .{ .low = 0, .high = supply_volts, .delay = 0.1e-9, .rise = 50e-12, .fall = 50e-12, .width = 0.45e-9, .period = 1e-9 } });
 }
 
 /// The unknowns of `cmosChain(shape)` at the logic state a low input

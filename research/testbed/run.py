@@ -102,7 +102,7 @@ def rows_of(bench, ideas, prices, options, settings):
     # The baseline takes the tolerances of --set but not an idea's own options, which it would not read.
     jobs = [((bench, case, who, prices), {**settings, "scale": s, **({"added": 1} if bench == "tran" and s == 1 else {})}) for _, case in chosen for who in ((), ideas) for s in scales]
     results = testbed.many(jobs)
-    rows = []
+    rows, known = [], testbed.headers()
     for k, (group, case) in enumerate(chosen):
         block = results[2 * k * len(scales):(2 * k + 2) * len(scales)]
         base, idea = block[:len(scales)], block[len(scales):]
@@ -122,7 +122,7 @@ def rows_of(bench, ideas, prices, options, settings):
         if bench == "tran":
             row["error_ratio"] = max(idea[at]["error"][n] / base[at]["error"][n] for n in ("worst", "rms"))
             row["equal"], row["equal_how"] = testbed.equal_error(base, idea, scales)
-            row["accuracy"] = testbed.accuracy(base[at], idea[at])
+            row["accuracy"] = testbed.accuracy(base[at], idea[at], testbed.own_steps(known[i] for i in ideas))
             row["curve"] = [[s, r["error"]["worst"], r["error"]["rms"], {c: r["counts"][c] for c in testbed.COUNTS}, r["modelled"]] for s, r in zip(scales, idea) if "refused" not in r]
         else:
             # The answer must be ngspice's within its own acceptance; there is no error to trade.
@@ -259,12 +259,11 @@ def classed(rows):
 def one(ideas, header, options, settings, prices, quiet=False):
     benches = [b.strip() for b in header["bench"].split(",")]
     rows = [r for b in benches for r in rows_of(b, ideas, prices, options, settings)]
-    verdict = Judge(rows).verdict(header)
+    verdict, extra = Judge(rows).verdict(header), {}
     if not quiet:
         show(f"{' + '.join(ideas)}: {header['name']} ({header['class']})", header, rows)
-        found = classed(rows)
+        extra["class"] = classed(rows)
         print(f"  kill line: {header['kill']}\n  {verdict}")
-    extra = {}
     if options.timed:
         print("  timed, one core:")
         extra["timed"] = timed(benches, ideas, settings, options)

@@ -248,6 +248,7 @@ pub fn writeTable(writer: *std.Io.Writer, case: Case, measurement: Measurement, 
     try writer.print("; queries {d}, failed {d}, Newton iterations at most {d}; unknowns {d}; linear {t} ({s}), width {t}, workers {d}\n", .{
         outcome.queries, outcome.failed, outcome.iterations_max, measurement.unknowns, placed.what.linear, placed.reasonOf(.linear).text(), placed.where.lane_width, measurement.workers,
     });
+    try measurement.evaluations.print(writer, "  ");
     const krylov = outcome.krylov;
     if (krylov.solves > 0) try writer.print("  N2: {d} solves, {d} Krylov steps ({d:.1} per solve), {d} solved directly ({d} refused), {d} solve multiply-adds; mesh factor {t}\n", .{
         krylov.solves, krylov.iterations, @as(f64, @floatFromInt(krylov.iterations)) / @as(f64, @floatFromInt(krylov.solves)), krylov.fallbacks, krylov.refused, krylov.pairs, placed.where.preconditioner,
@@ -389,6 +390,7 @@ fn measured(regions: []const struct { region: Region, median: u64, items: u64 = 
             .estimate_nanoseconds = @splat(null),
         },
         .outcome = .{ .queries = 1, .failed = 0, .iterations_max = 6 },
+        .evaluations = .{ .instances = .initFill(0) },
         .unknowns = 27,
         .workers = 2,
     };

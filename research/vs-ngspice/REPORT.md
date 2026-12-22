@@ -210,7 +210,7 @@ The thirteen cases above are quiet: a pulse walks down a chain and most transist
 
 **The iterations left over are not step control.**
 
-- `sram_100` (3) and `logic_1k` (5; 5 and 0 since the torn start of supply nets was merged, which moves the last digits of the operating point): the core calls an iteration unconverged when any voltage of a device was limited. ngspice's BSIM4 raises its flag for `pnjlim` alone, not for `fetlim` or `limvds` (`b4ld.c`). On `sram_100` those are exactly the three attempts where every unknown already passed and a limit alone held the lane; `logic_1k` has five such iterations, counted and not matched attempt by attempt, and the ten other transients checked have none.
+- `sram_100` (3 to 5) and `logic_1k` (0 to 5, both with the start's last digits): not a limiter's work, as this report first said, but rounding: a bulk the limiter rebuilt without moving it (docs/DECISIONS.md SC6). With that fixed they take 352 and 1,180, ngspice's counts.
 - `ring_1k` (2) and `ring_10k` (5): a source current at rest, near `abstol`. With the core's continuation ladder pinned instead of the wave-order start, 507 and 269: the start's last digits decide. The one left at 10k is not explained.
 
 ## 9. What each grid costs and what it is worth
@@ -268,3 +268,16 @@ The logic errors at 1k and 10k are shifts almost whole. The SRAM's is mostly a l
 The rows' bound was more accurate on `sram_100`, `sram_1k` and the samplers, and barely on `logic_1k`; on the others it took up to 24% more iterations for the same worst error. It is not a setting: nothing about it says where it will be careful. `trtol` 1 lowers the worst error on every case but `logic_1k`, for 3 to 42% more iterations.
 
 **Recommendation** (docs/DECISIONS.md SC5, pending the owner's word): ngspice's grid stays the default, and who needs more care lowers `trtol`.
+
+## 10. Supply meshes under a switching input
+
+`compare.py`'s `pulsed_mesh`: inverters on two RC meshes (0.5 ohm, 20 fF a point; `mesh_16_stiff` 0.005 ohm), rails that no source holds. All four failed until docs/DECISIONS.md SC6. Points; rejected; iterations:
+
+| Case | Transistors | ngspice | Core before | Core now |
+|---|---|---|---|---|
+| `mesh_16` | 32 | 120; 0; 278 | failed at 39; 20; 316 | 120; 0; 278 |
+| `mesh_16_stiff` | 32 | 120; 0; 276 | failed at 47; 23; 370 | 120; 0; 276 |
+| `mesh_100` | 128 | 120; 0; 267 | failed at 51,884; 17,301; 377,587 | 120; 0; 267 |
+| `mesh_600` | 648 | 120; 0; 269 | failed at 1,840; 620; 14,521 | 120; 0; 269 |
+
+Counted at `5d86465` on an x86-64 server; no time was taken.

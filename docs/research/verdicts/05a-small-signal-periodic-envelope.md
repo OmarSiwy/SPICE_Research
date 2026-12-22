@@ -218,13 +218,15 @@ Topic file: [05-other-analyses.md](../05-other-analyses.md). Ensembles and mixed
 - **Improve or reopen.** A ring-oscillator PLL with production models and a circuit-level phase detector. Dead if steps a reference cycle exceed 5N or the slip count differs from a tight transient.
 - **Evidence.** measured, one toy. [r4 dynamics 3.2 D5](../sources/r4/dynamics/REPORT.md#32-d5-phase-events-on-a-warped-envelope); [r4 dynamics 3.3 Results](../sources/r4/dynamics/REPORT.md#33-results); [round-4 audit 4. Over-reach](../sources/lead/round4-AUDIT.md#4-over-reach).
 
-### r4-D6 Phase macromodel from harmonic balance: OPEN
+### r4-D6 Phase macromodel from harmonic balance: DISCARDED
 
 - **What it is.** Tabulate an oscillator's frequency and waveform by nine balance solves and integrate its phase alone.
 - **Reasoning.** 468 evaluations in all against 141,336, at the envelope's accuracy, on 3 unknowns.
 - **Assumed; does it still hold?** It should fail where frequency depends on an amplitude that lags the control; no failing case was found.
 - **Improve or reopen.** Such an oscillator with a fast loop. Dead over 10 times D5's error.
 - **Evidence.** measured, one toy. [r4 dynamics 3.3 Results](../sources/r4/dynamics/REPORT.md#33-results); [r4 dynamics 5. Candidates](../sources/r4/dynamics/REPORT.md#5-candidates).
+
+**2026-12-22, campaign.** The failing case it was waiting for (`phase.py`): an oscillator whose amplitude follows the control in about 30 cycles and whose frequency follows its amplitude. All three methods agree on a still control to 2e-8. Against the full run over 400 cycles the static table is off by 0.013 to 0.018 cycles whatever the control's speed; the warped envelope by 0.0005 to 0.004. The ratio is 2.0 and 7.5 for a control period of 2,000 and 400 cycles, **24, 29 and 16** at 100, 40 and 15: over the line of 10. It holds only for a control some ten times slower than the amplitude, and nothing in it tells. [report](../../../research/campaign/evaluations/REPORT.md).
 
 ### r3-cyc Envelope by skipping cycles: DISCARDED
 

@@ -16,6 +16,7 @@
 //! - `pub inline fn eval(comptime S: type, x: [3]S.V, model: Model, instance: contract.Lanes(Instance, S.V)) contract.Rows(@This(), S)`
 //! - `pub inline fn q(comptime S: type, x: [3]S.V, model: Model, instance: contract.Lanes(Instance, S.V)) contract.Sites(@This(), S)`
 //! - `pub inline fn noise(comptime S: type, x: [3]S.V, model: Model, instance: contract.Lanes(Instance, S.V)) [1]S.V`
+//! - `pub fn dcPattern(model: Model) [3]contract.Mask`
 
 const contract = @import("../contract.zig");
 const physics = @import("../physics.zig");
@@ -96,6 +97,12 @@ pub inline fn noise(
 ) [1]S.V {
     _ = x;
     return .{S.Lane.splat(4 * physics.boltzmann * model.temperature) * instance.rs};
+}
+
+/// At DC the branch is its resistance: the pattern of every card.
+pub fn dcPattern(model: Model) [3]contract.Mask {
+    _ = model;
+    return jac_pattern;
 }
 
 comptime {

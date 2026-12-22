@@ -13,6 +13,7 @@
 //! - `pub const q_pattern`, `pub const q_stamps`, `pub const site_classes`
 //! - `pub inline fn eval(comptime S: type, x: [2]S.V, model: Model, instance: contract.Lanes(Instance, S.V)) contract.Rows(@This(), S)`
 //! - `pub inline fn q(comptime S: type, x: [2]S.V, model: Model, instance: contract.Lanes(Instance, S.V)) contract.Sites(@This(), S)`
+//! - `pub fn dcPattern(model: Model) [2]contract.Mask`
 
 const contract = @import("../contract.zig");
 
@@ -73,6 +74,12 @@ pub inline fn q(
     const voltage = v.p.sub(v.n);
     const charge = voltage.add(voltage.mul(voltage).scale(0.5 * model.a)).mul(S.lift(instance.c0));
     return contract.sites(@This(), S, .{charge});
+}
+
+/// No DC current: a charge only.
+pub fn dcPattern(model: Model) [2]contract.Mask {
+    _ = model;
+    return jac_pattern;
 }
 
 comptime {

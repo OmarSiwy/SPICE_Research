@@ -1,0 +1,62 @@
+{
+ "u_feedback_chain": {
+  "files": {
+   ".fine": "4015d4062ed53229",
+   ".ngspice": "0f1fa02de27c815a",
+   ".txt": "f00cf130548f74e9"
+  },
+  "tran": {
+   "iterations": 650,
+   "rejected": 0,
+   "steps": 325
+  }
+ },
+ "u_logic_1v0": {
+  "files": {
+   ".fine": "80322c8be003efa2",
+   ".ngspice": "b6d91ca423f9a624",
+   ".txt": "12969bcd46e42b38"
+  },
+  "tran": {
+   "iterations": 1171,
+   "rejected": 3,
+   "steps": 425
+  }
+ },
+ "u_mixed_chain": {
+  "files": {
+   ".fine": "5a8acdd51b5aca31",
+   ".ngspice": "3d41df6247d88e68",
+   ".txt": "77b1d8b0abe0cd3b"
+  },
+  "tran": {
+   "iterations": 481,
+   "rejected": 0,
+   "steps": 231
+  }
+ },
+ "u_ring_0v7": {
+  "files": {
+   ".fine": "7e88c0029b96e488",
+   ".ngspice": "d6145d44c8128f61",
+   ".txt": "4d0e13c70e7ead76"
+  },
+  "tran": {
+   "iterations": 1285,
+   "rejected": 0,
+   "steps": 631
+  }
+ },
+ "u_sram_500": {
+  "files": {
+   ".fine": "11925795b9390eee",
+   ".ngspice": "82fb970e3bbad487",
+   ".txt": "aca63f027ac84f08"
+  },
+  "tran": {
+   "iterations": 348,
+   "rejected": 3,
+   "steps": 141
+  }
+ }
+}

@@ -11,12 +11,12 @@
             .url = "git+https://github.com/OmarSiwy/Gompute#abd75e41e9027b37b271348ae23e4e80ff002ddc",
             .hash = "gompute-1.4.0-YJVc1u9XCABbNS2dh8sfuPWORX_ZA35Qhvv0OfKSBIil",
         },
-        // VerA 0.23.0, the commit and hash ESpice main pins (9578555). The
-        // hash was checked against `zig fetch` of a `git archive` of that
-        // commit (docs/DECISIONS.md M1).
+        // VerA 0.23.0 with the core's requests on top (docs/DECISIONS.md VK6,
+        // VK9): branch `claude/straight-line-kernels`, 17 commits over
+        // 0bc0092, the commit ESpice main pins.
         .vera = .{
-            .url = "git+https://github.com/OpenFAT/VerA#0bc0092b345e7b87977e7240660ce6767ea78367",
-            .hash = "vera-0.23.0-fzAu7BznSAHTovhsbqKB1WQBFu66b65RDnBfVhQi4EF9",
+            .url = "git+https://github.com/Scouren/VerA#591672b03cfb77f31784b8593c7c713315de44c0",
+            .hash = "vera-0.23.0-fzAu7HKjSwHPl9luhicBHNC7VuntS9y2AXX8g6wa-GVx",
         },
     },
     .paths = .{

@@ -29,6 +29,8 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). Parallel-in
 - **Improve or reopen.** Kill line: grid or iterations change. Until it lands, 28% is the cheapest gain on the list.
 - **Evidence.** measured, prototype. [FIDELITY 1. The fidelity table](../sources/lead/FIDELITY.md#1-the-fidelity-table); [r5 small 2. Independent](../sources/r5/small/REPORT.md#2-independent-check-of-timeloops-r1); [r5 timeloop 2.1 R1](../sources/r5/timeloop/REPORT.md#21-r1-first-order-replay). Code: PLAN step 2; `assembly.acceptStep`.
 
+**2026-12-22, campaign.** Its kill line (grid or iterations change) was run: the testbed takes charges and currents of an accepted point from its last iterate and evaluates nothing there, and gives ngspice's steps, rejections and iterations on every transient case, those of 10,000 transistors included. An evaluation there would add steps over iterations: 39% on `tran_chain_100` and `tran_chain_10k`, 38% on `logic_100`, 35% on `logic_10k`. On a card it would be one more launch a step (36 us, 8 ms on `tran_chain_10k`). With ce-publish the published point is after the last update, and its charges come from the same linear models: still no evaluation. [report](../../../research/campaign/evaluations/REPORT.md).
+
 ### r5-passes Step passes as few vector sweeps: TAKEN
 
 - **What it is.** Keep the charge history as a ring of planes so an accept copies nothing, and run the predictor, the truncation test and the archive over whole vectors.
@@ -41,7 +43,7 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). Parallel-in
 
 - **What it is.** A transistor whose terminals moved at most vntol since it was last evaluated keeps its linear model: current and charge are `ref + slope x move`, and its conductances stay as they are. One reference point, current and charge an element, and a flag. After the gather compute the largest move over the unknowns it reads. Quiet: write the replayed current and charge. Otherwise append it to a pending list, evaluate the list in full vector groups and store the references. Always evaluate when it was limited or when the sign of Vds changed, since charges kink there. The reference is the last **evaluated** point, so errors do not accumulate.
 - **Reasoning.** ngspice's exact-key bypass skipped only 0.06 to 4.7% on BSIM4 because each solve returns a few units of rounding noise. At vntol, 3.5 to 218 times fewer evaluations on the quiet cases, the same grid and iterations in every case, and no waveform moved by more than 5e-13 V. The remainder grows as the square of the threshold: 1.1 of tolerance at 1e-4 V, so vntol is the safe default and no new accuracy number.
-- **Assumed; does it still hold?** Confirmed by three agents on two models and two engines. Its worth changed with the kernel: from 29 ms to 3.9 ms on `tran_chain_100`. The evaluation lane closed bypass for kernel devices ("a hit saves under 80 ns, and one live lane keeps its vector"); the later check measured pending lists filling 78 to 90% of the lanes and overturned that. Busy circuits gain 1.4x to 3x, not 100x. **At 10,000 devices the test itself becomes the cost**: 10 ns a device, 60 ms a run, against 4 us an iteration for the 46 that are awake; see [cA11-latency](04a-steps-and-skipping.md#ca11-latency-latency-idle-regions-cost-nothing-open).
+- **Assumed; does it still hold?** Confirmed by three agents on two models and two engines. Its worth changed with the kernel: from 29 ms to 3.9 ms on `tran_chain_100`. The evaluation lane closed bypass for kernel devices ("a hit saves under 80 ns, and one live lane keeps its vector"); the later check measured pending lists filling 78 to 90% of the lanes and overturned that. Busy circuits gain 1.4x to 3x, not 100x. **At 10,000 devices the test itself becomes the cost**: 10 ns a device, 60 ms a run, against 4 us an iteration for the 46 that are awake; see [cA11-latency](04a-steps-and-skipping.md#ca11-latency-latency-idle-regions-cost-nothing-discarded-on-busy-circuits-an-option-where-nearly-all-sleep).
 - **Lesson.** Two. Round 3's version compared bits and was retired by its own kill line; loosening the key to a tolerance the user already set made it the best lever for quiet circuits. And the written algorithm lacked the Vds rule its code had: an independent rebuild found an error of 5.2e-8 V without it.
 - **Improve or reopen.** Kill line: under 1.3x fewer evaluations on random logic, or any change of step or iteration count. A latch at its trip point was not tested beyond the SRAM deck. PSP103's kinks are unknown.
 - **2026-12-22, testbed.** `logic_1k` 1.86x fewer evaluations, `logic_100` **1.22x: under the 1.3x line on the small circuit**. The testbed's builder named `logic_1k` in the line only after seeing that; the original said "random logic" without a size. Read it as: passes at 1,000 transistors, fails at 100.
@@ -51,6 +53,8 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). Parallel-in
 
 - **ESpice closed the replay of charge as `q0 + C0 dx` as unsound** ([13, C4 first look](../sources/espice/13-implementation.md#wave-5-binary-c4-first-look)): the error is half the second derivative times `dx` squared, and the integrator multiplies it by `2/dt`, about 5e-10 A against an `abstol` of 1e-12. That is this method's own formula. It holds here only because the move allowed is `vntol` (1 uV) and not `reltol` times the voltage (1 mV): the square makes it about a million times smaller (argued; r5 measured a worst remainder of 4.6e-12 V equivalent). **So the threshold may never be loosened to `reltol`,** and a step near `delmin` deserves its own test, since the factor `2/dt` was only exercised at the cases' steps.
 - **When it pays.** A hit pays when the hit rate passes `(mu - 1) / (mu - rho)`, `rho` the cost of a hit and `mu` of a miss in evaluations ([13, Wave 5](../sources/espice/13-implementation.md#wave-5)). With a test of 10 ns and an evaluation of 90 that is 11% of devices quiet; past L2, at 18 ns, 20% (arithmetic). ESpice adds a rule: such costs must be constants of the **model**, compiled in, never read from the machine file, or two machines publish different bits for one circuit.
+
+**2026-12-22, campaign.** Classed by the added error: inside its limit on all 28 shared cases and five large ones, at ngspice's own distance, to a thousandth, on most. At 10,000 transistors: `logic_10k` 4.41x fewer evaluations, `sram_10k` 1.44x, `ring_10k` 2.07x, `tran_chain_10k` 348x, `tran_post_2k` 180x. On a card replay pays only packed and above 23,000 to 52,000 devices a launch (CORE-COMPACT). [report](../../../research/campaign/evaluations/REPORT.md).
 
 ### r3-P1 Bypass that admits the first iterate: DISCARDED (kept as a pin)
 
@@ -62,13 +66,17 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). Parallel-in
 - **Improve or reopen.** Remove it when replay lands, or keep it as the threshold-zero oracle.
 - **Evidence.** measured in core. [r3 prelayout P1. Bypass](../sources/r3/prelayout/REPORT.md#p1-bypass-that-admits-the-first-iterate); [FIDELITY 1. The fidelity table](../sources/lead/FIDELITY.md#1-the-fidelity-table); [DECISIONS RM1](../../DECISIONS.md#the-remaining-items-plan-phase-7). Code: `src/solver/nonlinear/bypass.zig`.
 
-### r3-dedup Unique-state evaluation (P2): OPEN: re-judge
+**2026-12-22, campaign.** The testbed agrees: even at vntol, three orders looser than a bit, busy circuits keep 54 to 85% of their evaluations. [report](../../../research/campaign/evaluations/REPORT.md).
+
+### r3-dedup Unique-state evaluation (P2): OPEN (arrays: worth it on a processor)
 
 - **What it is.** Evaluate each distinct pair of instance class and terminal voltages once and let every other instance read the result.
 - **Reasoning.** 13 times fewer evaluations on a toy SRAM and 2.1 on a chain (first reported as 6; the audit could not reproduce it), nothing on analog. In the core it takes 12% off a transient chain and adds 8 to 11% on sweeps. The evaluation lane then closed everything of its kind, since a hit saves under 80 ns.
 - **Assumed; does it still hold?** That reason was overturned for replay because awake devices are packed into full vectors, and the same packing would serve representatives. What it still could win is arrays: 10,000 cells in a few distinct states. But replay already takes the quiet ones.
 - **Improve or reopen.** On `sram_10k`, count distinct keys at vntol among the devices replay leaves awake. Dead under 2x.
 - **Evidence.** measured, toy; measured in core on chains and sweeps. [r3 prelayout P2. Unique-state](../sources/r3/prelayout/REPORT.md#p2-unique-state-evaluation); [round-3 audit 1.2 Mismatches](../sources/lead/round3-AUDIT.md#12-mismatches-stated-value-against-observed-value); [FIDELITY 1. The fidelity table](../sources/lead/FIDELITY.md#1-the-fidelity-table); [r5 evaluation 2. Candidates](../sources/r5/evaluation/REPORT.md#2-candidates). Code: `src/solver/nonlinear/bypass.zig`.
+
+**2026-12-22, campaign.** Its line (under 2x fewer distinct states among the devices a replay leaves awake, on `sram_10k`) is passed by far: 2,432,000 awake devices at vntol stand in 5,551 distinct states. Built behind a replay (option `distinct` of ce-trust: awake devices of one card within a set distance share one evaluation, its linear model moved to each one's level): `sram_10k` 146x fewer, `ring_1k` 14x, `sampler_1k` 1.02x, `logic_1k` 1.02x, with the same steps and iterations and the same error to five digits. **Not taken:** every cell of these arrays holds the same bit and every ring of one length starts at the same instant, so the count flatters it; and on logic the hash costs more than it finds. On 16 cores the evaluation of `sram_10k` behind r5t-R1 is 15 ms a run, so it is worth a second look there. On a card the sort costs more than the launch it shortens (D-RM4). [report](../../../research/campaign/evaluations/REPORT.md), `logs/distinct.txt`.
 
 ### r5t-C12 ngspice's own bypass option: DISCARDED
 
@@ -78,7 +86,7 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). Parallel-in
 - **Improve or reopen.** None.
 - **Evidence.** measured on ngspice. [r5 timeloop 1. Candidates](../sources/r5/timeloop/REPORT.md#1-candidates); [build brief 2.2](../sources/lead/circuit-core-build-prompt.md#22-espice-httpsgithubcomscourenespice).
 
-### cA11-latency Latency: idle regions cost nothing: OPEN
+### cA11-latency Latency: idle regions cost nothing: DISCARDED on busy circuits; an option where nearly all sleep
 
 - **What it is.** An event queue wakes devices only when a node they read has moved; a region at rest is neither tested, stamped nor refactored. Gnucap is built on this. On the shared circuit, once settled, 200 steps needed no evaluation at all. Work follows activity, not circuit size.
 - **Reasoning.** No round weighed it: ESpice closed "exact latency for the charge and limit passes" alone, and round 5 said of this family "what stays is 3 ns a quiet device".
@@ -86,21 +94,25 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). Parallel-in
 - **Improve or reopen.** On `tran_chain_10k`: keep a reference voltage a node; when a node moves more than vntol from it, wake its devices and reset it. Count woken devices against replay's, and time the test. Two traps. Quiet devices' stamps must be read from their own cells, since a pre-summed matrix of them is ruled out (O-BA). And a row may be skipped only if nothing it reads moved, so rounding noise must not wake it. Kill line: under 3x less time in the test at 10,000 devices, or any changed iteration count.
 - **Evidence.** measured, toy (evaluations only); the rest argued here. [A11 3. Event-driven](../sources/collection/analyses/11-relaxation-and-event-driven.md#3-event-driven-simulation-bypass-and-latency); [r5 timeloop 1. Candidates](../sources/r5/timeloop/REPORT.md#1-candidates); [r5 check 7. Interactions](../sources/r5/check/REPORT.md#7-interactions); [build brief 2.2](../sources/lead/circuit-core-build-prompt.md#22-espice-httpsgithubcomscourenespice); [PLAN Binding rules](../sources/lead/PLAN.md#binding-rules). Code: PLAN 1C is where it would go.
 
+**2026-12-22, campaign.** Built and timed. Every node keeps the range inside which all devices at it may replay; one comparison a node finds the nodes that left it, and only their devices are tested. It evaluates exactly the devices r5t-R1 does (none missed in a check of every device). Timed on two EPYC 9654, one core, r5t-R1's rule: on `tran_chain_10k` the test falls 3.7x (44 to 12 us a round), test and replay together 10 to 11x. On `logic_10k`, `ring_10k` and `sram_10k` it is **0.28, 0.31 and 0.15x: slower**, because where a fifth or more of the nodes move, going through their devices and renewing the ranges costs more than testing all in vectors. Its line asked 3x on the chain and on `logic_10k`: **failed**. With the wider radius of ce-trust 0.7 to 0.8x on the test alone and 2.0 to 2.3x with the replay counted; ce-budget's rule was not timed. The price it was meant to beat was also lower than believed: 1.5 to 4.7 ns a device for the test, 8 to 12 for the replay. On a card the node test is a launch and the list another, 4.2 us against at most 1.5 us that a shorter evaluation saves at 10,000 devices. [report](../../../research/campaign/evaluations/REPORT.md), `logs/timing_epyc.txt`.
+
 ### r5t-R5 Partial refactor: DISCARDED
 
 - **What it is.** Redo only the factor columns below a changed stamp.
 - **Reasoning.** Under a shallow ordering a normal iterate redoes 1.4% of columns on `tran_post_200` and 0.2% on `tran_post_2k`. It competes with the lane factor, which packs rows from all over the circuit into one group, so one changed row redoes eight. The most it could save is 2.8 and 41 ms.
 - **Assumed; does it still hold?** Those savings were priced on a whole factor of 6 us at 1,094 unknowns. Above 10,000 unknowns with few moving nodes it is a different case. ESpice closed it on dense fills, where the redo reaches 99% of the work.
-- **Improve or reopen.** At 10,000 unknowns and more, with [cA11-latency](04a-steps-and-skipping.md#ca11-latency-latency-idle-regions-cost-nothing-open): both need the list of changed rows. Dead if the lane factor is under twice its cost.
+- **Improve or reopen.** At 10,000 unknowns and more, with [cA11-latency](04a-steps-and-skipping.md#ca11-latency-latency-idle-regions-cost-nothing-discarded-on-busy-circuits-an-option-where-nearly-all-sleep): both need the list of changed rows. Dead if the lane factor is under twice its cost.
 - **Evidence.** measured counts; the competition argued. [r5 timeloop 2.4 R5 and R6](../sources/r5/timeloop/REPORT.md#24-r5-and-r6); [r5 check 7. Interactions](../sources/r5/check/REPORT.md#7-interactions); [build brief 2.2](../sources/lead/circuit-core-build-prompt.md#22-espice-httpsgithubcomscourenespice).
 
-### r5-valuesonly Values-only last iteration: OPEN
+### r5-valuesonly Values-only last iteration: DISCARDED (for r3-P3)
 
 - **What it is.** Keep the factor for the confirming iterate and evaluate currents and charges without derivatives.
 - **Reasoning.** It needs an accuracy number for how long a factor may be held, so it is off by default and the owner's to allow. Gain: 61 against 78 ns on the devices replay leaves awake, and one factor.
-- **Assumed; does it still hold?** Shrunk by the kernel, as [r3-P3](03-operating-point-and-newton.md#r3-p3-residual-confirmed-step-open-the-owners-decision).
-- **Improve or reopen.** As [r3-P3](03-operating-point-and-newton.md#r3-p3-residual-confirmed-step-open-the-owners-decision).
+- **Assumed; does it still hold?** Shrunk by the kernel, as [r3-P3](03-operating-point-and-newton.md#r3-p3-residual-confirmed-step-open-passed-with-ce-publish-the-owner-decides).
+- **Improve or reopen.** As [r3-P3](03-operating-point-and-newton.md#r3-p3-residual-confirmed-step-open-passed-with-ce-publish-the-owner-decides).
 - **Evidence.** prototype. [PLAN Not built](../sources/lead/PLAN.md#not-built-and-why); [r5 evaluation 2. Candidates](../sources/r5/evaluation/REPORT.md#2-candidates).
+
+**2026-12-22, campaign.** The mild form of r3-P3 (option `only_last`): holding the factor for the confirming iterate alone saves 1.36x of the factors on the busy group and 1.29x on `logic_1k`. With ce-publish r3-P3 is inside the accuracy limit too, and saves twice as much. [report](../../../research/campaign/evaluations/REPORT.md).
 
 ### r2-B5 Step machine: TR-BDF2 chosen by cost: TAKEN
 
@@ -198,10 +210,77 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). Parallel-in
 - **Improve or reopen.** None.
 - **Evidence.** measured. [r4 crossfield2 5. Implicit-explicit](../sources/r4/crossfield2/REPORT.md#5-implicit-explicit-and-operator-splitting-integrators); [build brief 2.5](../sources/lead/circuit-core-build-prompt.md#25-the-state-of-the-research).
 
-### es-ltra Vectorised history convolution for lossy lines: OPEN
+### es-ltra Vectorised history convolution for lossy lines: TAKEN (as a sum of exponentials)
 
 - **What it is.** A lossy line sums a kernel over every accepted point. Take the sum in vectors along the history (rounding), or across the lines of one circuit in index order (exact).
 - **Reasoning.** ESpice's issue 252. The cost grows with the square of the step count and no other lever touches it; a card loses 88x on one line (ES-HIST), so the host form is the one that matters.
 - **Assumed; does it still hold?** The core cannot run a lossy line yet: `ltra`, `txl` and the coupled lines declare `setupInstance`, which the mapping refuses (BN-Models).
 - **Improve or reopen.** When a line model runs. Two gates: transmission-line circuits, and the stale-cache cases ESpice names.
 - **Evidence.** [ESpice 06, Per issue](../sources/espice/06-open-issues.md#per-issue). Added 2026-12-22 by the check: no row, verdict or topic held it.
+
+**2026-12-22, campaign.** Prototyped outside the core (`lossy.cpp`), on the RC line without end, whose kernel has the same long memory and a known answer (right to 1e-14). A line and step at 1,000 points on EPYC 9654: the loop 1,230 ns; weights once a step and each line's sum in lanes along the history 112 (11x); eight lines at once in index order 154 (8.0x); the kernel as 36 exponentials, each moved on by one product a step, **59 (21x)**, 5.8e-6 apart from the exact sum, and the same at 3,000 points where the loop needs 3,700. All three passed their lines. The lines at once have the loop's own bits only if the compiler may not fuse a product and a sum; otherwise 4e-16 apart. The first two still grow with the square of the steps. On a card one queued launch costs 2.1 us, or 36 lines of the last form on one core, so it pays above some hundreds of lines. [report](../../../research/campaign/evaluations/REPORT.md).
+
+### ce-publish Publish the point after the last update: TAKEN
+
+- **What it is.** ngspice accepts a step because its last update is small, and then publishes the point without that update. This publishes the point with it: voltages x + dx, charges at that point along each device's linear model, and the charge currents that belong to them.
+- **Reasoning.** The update is already computed, so it costs one assembly of values: no evaluation, no factor, no solve. What is left of Newton's error is second order in the last update in place of first.
+- **Class: `no worse`.** Added error at most 0.001 of the limit on all 28 shared cases and five large ones, 10,000 transistors included; on the 12 small cases where it was printed, under 0.1% of ngspice's own. It cures the window (4.9 times over without it), ES-C2 (16.8) and r5t-C5 (2.3). It does not touch the error of the steps' lengths, the larger part, so by itself it does not bring a run much nearer the truth: the total moves either way by up to 9%.
+- **Why this is not ESpice's trap 3.** They published x + dx with the charges of the old point, so the next step integrated from a charge that did not belong to its voltage, and lost 9 or 10 decks. Here charge and charge current both move: Q at the new point, and I + a (Q_new - Q_old). My own first version forgot the current's term and was up to 3.9% worse; the test that found it is the added error.
+- **On a card.** One more pass over arrays already there: with the assembly it is in a launch that runs anyway, and it removes no round by itself. What it buys is a Newton that may stop sooner without loss.
+- **Improve or reopen.** A model whose charge is not smooth between the two points: the corner at Vds = 0 is crossed by the update without a new evaluation. The attack cases cross it and show nothing.
+- **Evidence.** measured, testbed. [report](../../../research/campaign/evaluations/REPORT.md), `ce-publish_runs.txt`, `ce-large_runs.txt`.
+
+### ce-trust Replay in a region of trust from the last slope change: DISCARDED (class: worse)
+
+- **What it is.** r5t-R1 with a radius from the model's own curvature in place of vntol, one number a device.
+- **Reasoning.** It saves the most of all: 97,000 evaluations against 677,000 with r5t-R1 on `logic_10k`, 194,000 against 2.4 million on `sram_10k`. It survived its first kill line, which looked at ngspice's total error on busy circuits.
+- **Why it is out.** Recorded at 40a2e5f as `worse`: 1.16 times ngspice's rms on an open-loop amplifier, 1.044 of its worst error on a latch near its balance, 20 times the added-error limit. At a hundredth of the share it is still 1.04 over on `crowd`. Two faults: the budget was a device's own and not the node's, and a curvature seen while the drain moved was believed for the gate.
+- **Lesson.** The total error on busy circuits hid it; amplifiers and a latch did not.
+- **Evidence.** measured, testbed. [report](../../../research/campaign/evaluations/REPORT.md).
+
+### ce-budget Replay on a budget per terminal: TAKEN (with ce-publish)
+
+- **What it is.** The rule and its proof stand in the file's header. For each terminal the current's remainder may be `theta t (g + c / T)` and the charge's `theta t c`, with g and c the device's own diagonal entries, t ngspice's tolerance at the node and T the length of the run. Curvature is kept by direction; a direction not lately moved in may move 1 uV.
+- **Which bound protects the answer.** The node's: the shares of all devices at a node add up to at most its diagonal, so 200 replaying devices share one budget. The curvatures are estimates, so single devices do pass their own share: ten times in some 41 million audited replays of twelve unseen circuits, by up to 2.43. No node's sum passed 0.46 of its budget. The 2 / h of the integrator multiplies charge error and capacitance alike and drops out.
+- **It decides whether a device is evaluated, not when Newton stops**: ngspice's test does that, unchanged.
+- **Lines.** First (theta 0.001; not above ngspice's total error by however little, 2.7x on the busy group): failed. Second (the largest theta inside every limit, alone): 0.003, with 2.90x on `logic_1k` and 6.97x on `logic_10k` but 2.00x on `sram_10k` (2.2 asked) and 2.87x on `ring_10k` (3.1): **failed**. With ce-publish at 0.03 it met every number (8.5, 2.5 and 3.4x at 10,000 transistors, 0.10 of the limit at worst on 33 cases), but the setting was found on those cases. Third, on twelve circuits it had not seen, committed before they were made (`own.py`, UNSEEN: other seeds, sizes and widths, supplies of 1.0 and 0.7 V, wires, a mesh, an analog chain): inside on all, 0.039 at worst, and 1.90, 1.60 and 1.70 times fewer evaluations than r5t-R1 on logic, SRAM and rings of 10,000 where 1.5 was asked: **passed**.
+- **On a card.** As r5t-R1: nothing to win under some 25,000 devices a launch.
+- **As the replay test of ci-relax.** It needs a device's own model and last move alone, no global matrix, so it fits a solver by blocks; the node's diagonal that bounds the sum is then the block's.
+- **Evidence.** measured, testbed. [report](../../../research/campaign/evaluations/REPORT.md).
+
+### ce-certify No linear system when every device replays: TAKEN (exact; small)
+
+- **Proof.** Iterate k solves A x' = b, where A and b are sums over the devices' linear models, the wires, the formula and its history. If every device replays at x' and none is limited, every model, and so A and b, are bit for bit what they were: x' solves the system of iterate k + 1, its update is zero, the source currents repeat, and every part of ngspice's test holds. The testbed solves the round all the same and stops if a matrix entry differs, an update is over 1e-6 of tolerance or the step is refused: it never did.
+- **Class: exact, given the replay.** It uses no second-order estimate: it stops where nothing is left to compute.
+- **Number.** Its line (1.15x on the busy group) was passed beside ce-trust, which is out. Beside ce-budget: 1.04x on `logic_10k` and `tran_chain_10k`, 1.05x on `ring_10k`, 1.16x on `sram_10k`.
+- **On a card** a round saved is worth more than here: launches, levels and all. It needs the replay test there, 2.1 us a round.
+- **Evidence.** measured, testbed. [report](../../../research/campaign/evaluations/REPORT.md).
+
+### ce-early Accept on an estimate of what is left: OPEN (failed its line by 0.01; an option)
+
+- **What it is.** Since the published point is second order, ngspice's test asks more than is needed. The rest is estimated from the change of slopes between a device's last two evaluations, summed without signs at each node, and divided by the node's matrix entry: the next update to first order.
+- **Number.** The share, 0.01, is a third of the largest that stayed inside on amplifiers and attack cases (0.03; 0.1 is 2.9 times over), a rule committed first. Inside on all 33 cases. Systems: 1.21x fewer on the busy group, **1.14x on `logic_1k` where its line asked 1.15**: failed. A plain number in its place (accept at 3 tolerances) breaks between 5 and 7.
+- **Flag.** Stopping on a value from second-order effects is close to US 9,002,692, found by the `iterations` batch; their ci-rate uses none. The owner decides.
+- **On a card** each system less is a round less, which is where it would be worth most.
+- **Evidence.** measured, testbed. [report](../../../research/campaign/evaluations/REPORT.md).
+
+### ce-confirm Replay on the way, every device evaluated at acceptance: DISCARDED
+
+- **What it is.** An attempt at a replay of class exact.
+- **Why it is out.** By its line: 1.27x more systems on `logic_1k` (1.03 allowed) and 1.49x fewer evaluations (1.9 asked).
+- **Lesson, the reason to keep this.** It passed ngspice's own test at every accepted point with every device evaluated there, and was up to 1.37 times worse at the worst node and 1.58 in rms on an open-loop amplifier. ngspice's test asks for an update under reltol; its own last updates are far smaller. **Passing the test does not make a method as accurate as ngspice.**
+- **Evidence.** measured, testbed. [report](../../../research/campaign/evaluations/REPORT.md).
+
+### ce-tight A smaller last update than ngspice asks for: DISCARDED (for ce-publish)
+
+- **What it is.** The plain cure for a Newton that stops too soon. Tried on the window at 0.3 to 0.001 of the tolerance.
+- **Why it is out.** At a hundredth `opamp_loop` is still 2.6 times over; at a thousandth `sleeper` is 1.02 over and 13% more systems are solved. ce-publish brings all of them to 0.001 and solves none.
+- **Evidence.** measured, testbed. [report](../../../research/campaign/evaluations/REPORT.md).
+
+### ce-partial Factor again only what an evaluated device has changed: DISCARDED (little without a coarse replay, nothing in a window)
+
+- **What it is.** ES-partial again (99.2 to 100% of the products redone there), now that a replay leaves the entries of quiet devices bit for bit alone. The testbed does all the arithmetic and counts what had to be done.
+- **Number.** Its line asked 1.5x on one of `logic_10k` and `sram_10k` beside ce-trust, and it had 1.5 and 2.3x there; but ce-trust is out. Beside ce-budget and ce-publish it is 1.12 and 1.39x, 1.13x to 1.31x of the modelled time on 16 cores with ce-certify. In a window of 16 it saves 1.01x on `logic_10k` and 1.09x on `sram_10k`: a lane's matrix has another step length and shares nothing with the last.
+- **Class: exact** (every bit).
+- **On a card** the levels from any changed pivot to the root stay, and levels are the time.
+- **Evidence.** measured, testbed. [report](../../../research/campaign/evaluations/REPORT.md), `logs/ce-times_runs.txt`.

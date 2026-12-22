@@ -274,7 +274,7 @@ These ideas belong to other topics; the owner of each file is named. They are he
 
 ### A5 Control variate and importance sampling: pointer to r1-A5
 
-**Settled 2026-12-22.** One idea, one verdict: [r1-A5](05b-ensembles-and-mixed-signal.md#r1-a5-control-variate-and-shifted-sampling-from-the-linear-model-taken). Below is this lane's reading, kept for its numbers. Its ledger row said: status pinned only; toy; best number 305x fewer passes for a mean (toy).
+**Settled 2026-12-22.** One idea, one verdict: [r1-A5](05b-ensembles-and-mixed-signal.md#r1-a5-control-variate-and-shifted-sampling-from-the-linear-model-taken-the-control-its-shift-is-discarded). Below is this lane's reading, kept for its numbers. Its ledger row said: status pinned only; toy; best number 305x fewer passes for a mean (toy).
 
 **What it is.** Use the adjoint's linear model as a control variate and to shift samples toward failure. Owner: `solve`.
 
@@ -362,7 +362,7 @@ These ideas belong to other topics; the owner of each file is named. They are he
 
 ### B4 Multilevel Monte Carlo on a shared factor: pointer to r2-B4
 
-**Settled 2026-12-22.** One idea, one verdict: [r2-B4](05b-ensembles-and-mixed-signal.md#r2-b4-multilevel-monte-carlo-over-the-iteration-index-taken). Below is this lane's reading, kept for its numbers. Its ledger row said: status pinned only; toy; best number 580x fewer passes for a mean (toy).
+**Settled 2026-12-22.** One idea, one verdict: [r2-B4](05b-ensembles-and-mixed-signal.md#r2-b4-multilevel-monte-carlo-over-the-iteration-index-discarded-as-a-default). Below is this lane's reading, kept for its numbers. Its ledger row said: status pinned only; toy; best number 580x fewer passes for a mean (toy).
 
 **What it is.** Monte Carlo in levels: nearly every sample stops after one pass on the shared factor, a few run deeper and remove the bias. Owner: `solve`.
 
@@ -400,6 +400,6 @@ These ideas belong to other topics; the owner of each file is named. They are he
 
 **Reasoning.** Published at 1.33 to 2.26x on 2 to 4 threads. Closed because a pass falls to 3 to 4 us, too short to hand over.
 
-**What it assumed.** A barrier costs 0.9 us, a quarter of such a pass. The window (WIN) is its general form with exact coupling; it passed its kill line on 16 real cores ([r5w-W](04b-parallel-in-time.md#r5w-w-newton-over-a-window-of-time-steps-taken-building)).
+**What it assumed.** A barrier costs 0.9 us, a quarter of such a pass. The window (WIN) is its general form with exact coupling; it passed its kill line on 16 real cores ([r5w-W](04b-parallel-in-time.md#r5w-w-newton-over-a-window-of-time-steps-taken-building-with-ce-publish)).
 
 **Evidence.** [PLAN: Not built, and why](../sources/lead/PLAN.md#not-built-and-why)

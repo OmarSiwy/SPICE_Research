@@ -7,6 +7,11 @@ cA11-MOTIS	closed, argued: its verdict	not judged
 cA11-WR	closed, argued: its verdict	not judged
 cA12-exp	closed, argued: its verdict	not judged
 cA13-intr	changes no cost	changes no cost
+cA13-pce	closed, measured: 0.94 to 3.6x r3-X5's accuracy, without its error bar	closed: a run is a lane, so runs saved are lanes saved on either machine; the fit is the same
+ce-confirm	closed, measured: 1.49x fewer evaluations for 1.27x more systems, up to 1.58 times the rms error	closed, priced: more dependent rounds to save work that costs nothing there
+ce-partial	closed, counted: 1.12 to 1.39x less factor work, 1.01 to 1.09x in a window	closed, priced: the chain of levels to the root is as long as before
+ce-tight	closed, measured: 13% more systems and one case still over; ce-publish costs none	closed, priced: 13% more dependent rounds; ce-publish adds none
+ce-trust	closed, measured: up to 20 times over the accuracy limit	closed: the error is the method's, the same on any machine
 cF01	closed, argued: its verdict	not judged
 cF04	changes no cost	changes no cost
 cF05-hybrid	changes no cost	changes no cost
@@ -27,6 +32,7 @@ core-K6	closed, argued: its verdict	not judged
 core-SO4	closed, argued: its verdict	not judged
 D-A1p	closed, argued: its verdict	not judged
 D-D11	closed, argued: its verdict	not judged
+D-D17	closed, measured: as D-RM4	closed, priced: as D-RM4
 D-D8	closed, argued: its verdict	not judged
 D-F4	changes no cost	changes no cost
 D-G4	closed, measured: its verdict	not judged
@@ -39,8 +45,11 @@ D-K6a	closed, measured: its verdict	not judged
 D-K6b	closed, measured: its verdict	not judged
 D-K6c	closed, argued: its verdict	not judged
 D-M6	changes no cost	changes no cost
-D-ML7a	closed, argued: its verdict	not judged
+D-ML7a	closed, measured: no evaluation at an accepted step, ngspice's counts on every case	closed, priced: the same; a shared launch would cost 36 us a step where none is needed
+D-P2f	closed, argued: its verdict	not judged
 D-P6c	closed, argued: its verdict	not judged
+D-RM2	closed, timed: 0.50 to 0.64 ns a value moved, against 0.7 to 0.9 where in place would win on logic and rings	closed, priced: whole blocks in place are a masked launch, see ES-FBYP
+D-RM4	closed, measured: 0.06 to 4.7% skipped (P1); 12% off a chain, 8 to 11% more on sweeps (P2)	closed, priced: a sort is at least four dependent launches (8 us) to save at most 1.5 us of a launch of 10,000 devices
 D-S2	changes no cost	changes no cost
 D-SC4	closed, argued: its verdict	not judged
 D-SO6	closed, measured: its verdict	not judged
@@ -60,6 +69,7 @@ ES-DS	not judged	closed, argued: its verdict
 ES-elim	closed, argued: its verdict	not judged
 ES-F16	not judged	closed, argued: its verdict
 ES-f32jac	closed, measured: its verdict	not judged
+ES-FBYP	closed, measured: its host form is D-RM2, 1.01 to 1.50 times the blocks of a packed list	closed, priced: a masked launch takes as long as a full one
 ES-FREQ	not judged	closed, measured: its verdict
 ES-G4	not judged	closed, argued: its verdict
 ES-G5	not judged	closed, argued: its verdict
@@ -99,6 +109,7 @@ es12-softplus	closed, argued: its verdict	not judged
 F3	not judged	closed, measured: its verdict
 G-sub	closed, measured: its verdict	not judged
 lay-tiles	closed, measured: its verdict	not judged
+li-block	closed, measured: 25 to 28x against 2,883 to 5,908x for li-IS, and biased by 12 to 16%	closed: a run is a lane, so runs saved are lanes saved on either machine, and the bias is the method's
 lin-anderson	closed, measured: its verdict	not judged
 lin-batch-gmres	closed, argued: its verdict	not judged
 lin-codegen	closed, argued: its verdict	not judged
@@ -124,6 +135,7 @@ lin-two-gpus	closed, measured: its verdict	not judged
 N1	closed, measured: its verdict	not judged
 N3	closed, measured: its verdict	not judged
 ng-bypass	closed, measured: its verdict	not judged
+NG-Par	closed, measured: 7.66x on 8 cores on logic_10k, but the memo leaves 36 of 10,444 devices to solve	closed, priced: a wave is a dependent launch, 29 us: 24 waves are 0.7 ms on logic_10k and 5,000 are 0.15 s on a chain, against 0.02 ms of host work after the memo
 NG-ParNg	closed, measured: its verdict	not judged
 NG-Restart	closed, measured: its verdict	not judged
 own-indep	measured: work on several steps at once is the independence that is left; priced 2.3x on 16 cores for logic_1k at W = 8	counted: 93 dependent rounds in place of 1,180 at W = 64 for 4.7x the evaluations; ring_1k 24, sampler_1k 30, sram_1k 26
@@ -139,6 +151,7 @@ r1-pars	closed, measured: its verdict	not judged
 r1-tables	closed, argued: its verdict	not judged
 R2-ABJ	not judged	closed, argued: its verdict
 r2-B6	measured: an averaged Jacobian needs 319 to 540 passes once a transistor cuts off (r1-A8); linear windows are solved without a chain by r3-X6	priced: 64 complex lanes of logic_1k's factor are 0.09 ms on an H100 against 4.5 ms for one lane's chain, so its line (4 lanes' worth) holds, but the passes multiply it by 319; the one-shot contour needs 1
+r2-adj2	closed, measured: 1.0 to 1.4x less variance where 3x was asked	closed: a run is a lane, so runs saved are lanes saved on either machine
 R2-CBG	not judged	closed, argued: its verdict
 R2-CPLX	not judged	closed, argued: its verdict
 R2-DSCHUR	not judged	closed, argued: its verdict
@@ -156,6 +169,8 @@ r3-F3	closed, measured: its verdict	not judged
 r3-gpulogic	changes no cost	changes no cost
 R3-H2	not judged	closed, measured: its verdict
 r3-MGRIT	measured: 1.4 (ring), 2.7 (logic), 2.9 (sram), 3.3x (sampler) fewer rounds on 16 cores at ngspice's error, coarse levels taken as free, up to 15x the evaluations; line 4x	counted: about 60 rounds for the finest level on logic_100 and 240 with four coarse ones, against 60 for the whole window at W = 64
+r3-P1	closed, measured: 0.06 to 4.7% skipped	closed, priced: a launch of 10,000 devices costs 36 us and one of a few hundred 34.5 (H100 rows), so work saved there is no time saved
+r3-P2	closed, measured: 12% off a chain, 8 to 11% more on sweeps	closed, priced: as D-RM4
 r3-P2pc	closed, measured: its verdict	not judged
 r3-phase	closed, measured: its verdict	not judged
 r3-port	closed, measured: its verdict	not judged
@@ -167,14 +182,16 @@ R3-W8	not judged	closed, measured: its verdict
 r3-wavepipe	computed: an extra point close behind lifts Gear's longest step from 0.72 to 1.00 of the trapezoid's, whose error does not depend on the last step; steps bound by the error test are 0 to 10% on 12 of 13 cases, 28% on one	the same step lengths on a card: no dependent step is saved
 r3-X10	closed, measured: its verdict	not judged
 r4-D4	closed, measured: its verdict	not judged
+r4-D6	closed, measured: 24 to 29x the phase error of the envelope	closed: the error is the method's, the same on any machine
 R4-DMD	closed, measured: its verdict	not judged
 R4-K1	not judged	closed, measured: its verdict
+r4-M1	closed, measured: with r3-dedup as built nothing is read twice	closed: the same count; a card evaluates current and charge in one launch
 r4-Y3	closed, measured: its verdict	not judged
 r4-Y5	closed, measured: its verdict	not judged
 r5-eval-const	closed, measured: its verdict	not judged
 r5-eval-every	closed, measured: its verdict	not judged
 r5-eval-f32	closed, measured: its verdict	not judged
-r5-eval-freeze	closed, argued: its verdict	not judged
+r5-eval-freeze	closed, counted: 97 to 100% of lanes full at 10,000 transistors	closed, priced: a card has no fixed vector membership; whether to pack there is CORE-COMPACT
 r5-eval-rcp	closed, measured: its verdict	not judged
 r5-eval-reverse	closed, measured: its verdict	not judged
 R5-F32	not judged	closed, argued: its verdict
@@ -193,6 +210,7 @@ r5-S4	closed, measured: its verdict	not judged
 r5-S5	closed, measured: its verdict	not judged
 r5-S6	closed, measured: its verdict	not judged
 r5-S9	closed, measured: its verdict	not judged
+r5-valuesonly	closed, measured: 1.29 to 1.36x fewer factors against 2.5 to 2.8x for r3-P3	closed, priced: r3-P3 has fewer factors at the same rounds, and the levels of a factor are the time there
 r5-W11	closed, measured: its verdict	not judged
 r5s-D1	closed, measured: its verdict	not judged
 r5s-D10	closed, argued: its verdict	not judged
@@ -208,6 +226,7 @@ r5s-S6	changes no cost	changes no cost
 r5t-C1	closed, measured: its verdict	not judged
 r5t-C12	closed, measured: its verdict	not judged
 r5t-C3	closed, measured: its verdict	not judged
+r5t-C4	closed, argued: its verdict	not judged
 r5t-C5	closed, measured: its verdict	not judged
 r5t-C7	closed, argued: its verdict	not judged
 r5t-C8	closed, argued: its verdict	not judged
@@ -223,6 +242,7 @@ SH-bjt	changes no cost	changes no cost
 SH-vdmos	changes no cost	changes no cost
 small-D10	closed, argued: its verdict	not judged
 src-growth	measured: the same idea as RS-Grow, 0.77x at equal error	counted: as RS-Grow, more dependent steps at equal error
+src-memo	closed, counted: at most 3.1% of the evaluations left	closed, priced: a launch of 10,000 devices costs 36 us and one of a few hundred 34.5 (H100 rows), so work saved there is no time saved
 V14	closed, argued: its verdict	not judged
 WIN	not judged	closed, argued: its verdict
 X7	closed, measured: its verdict	not judged
