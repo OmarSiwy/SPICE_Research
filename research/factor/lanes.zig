@@ -96,7 +96,9 @@ fn measure(gpa: Allocator, io: std.Io, name: []const u8, dump: Dump, shuffles: u
     defer gpa.free(number);
     for (number, 0..) |*to, from| to.* = @intCast(from);
     var worst: [2]f64 = @splat(0);
-    var slowest: f64 = 0;
+    const sums = try gpa.alloc(f64, shuffles + 1);
+    defer gpa.free(sums);
+    var refused_everywhere: u32 = 0;
     for (0..shuffles + 1) |draw| {
         if (draw > 0) prng.random().shuffle(u32, number);
         var arena_state: std.heap.ArenaAllocator = .init(gpa);
@@ -146,7 +148,7 @@ fn measure(gpa: Allocator, io: std.Io, name: []const u8, dump: Dump, shuffles: u
         var best: [2][2]f64 = @splat(@splat(std.math.inf(f64)));
         var distance: [2]f64 = @splat(0);
         var refused: u32 = 0;
-        for (0..if (draw == 0) repeats else 20) |_| {
+        for (0..repeats) |_| {
             var spent: [2][2]f64 = @splat(@splat(0));
             for (0..count) |pick| for (0..2) |which| {
                 const start: std.Io.Timestamp = .now(io, .awake);
@@ -164,7 +166,8 @@ fn measure(gpa: Allocator, io: std.Io, name: []const u8, dump: Dump, shuffles: u
             };
         }
         for (&worst, distance) |*high, here| high.* = @max(high.*, here);
-        slowest = @max(slowest, best[0][0] + best[0][1]);
+        sums[draw] = best[0][0] + best[0][1];
+        refused_everywhere += refused;
         if (draw > 0 and shuffles > 4) continue;
         const counts = plan.counts;
         std.debug.print(
@@ -178,5 +181,6 @@ fn measure(gpa: Allocator, io: std.Io, name: []const u8, dump: Dump, shuffles: u
             best[1][0],           best[1][1], best[1][0] + best[1][1],     distance[1],     general.fallback_count,
         });
     }
-    if (shuffles > 4) std.debug.print("  over {d} numberings: lanes worst {e:.1} tolerances, slowest {d:.2} us; general worst {e:.1}\n", .{ shuffles + 1, worst[0], slowest, worst[1] });
+    std.mem.sortUnstable(f64, sums, {}, std.sort.asc(f64));
+    if (shuffles > 4) std.debug.print("  over {d} numberings: lanes {d:.2} us least, {d:.2} median, {d:.2} most, refused {d}, worst {e:.1} tolerances; general worst {e:.1}\n", .{ shuffles + 1, sums[0], sums[sums.len / 2], sums[sums.len - 1], refused_everywhere, worst[0], worst[1] });
 }

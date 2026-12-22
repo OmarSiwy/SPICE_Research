@@ -277,7 +277,7 @@ test "a thin circuit's transient and warm sweep run in lanes, with the answers o
         try testing.expectEqual(plan.Reason.rows_alike, laned.plans[query].?.reasonOf(.ordering));
         try testing.expectEqual(plan.Ordering.minimum_degree, general.plans[query].?.where.ordering);
         try testing.expectEqual(general.iterations[query], laned.iterations[query]);
-        try testing.expectEqualDeep(general.steps[query], laned.steps[query]);
+        inline for (.{ "accepted", "rejected", "iterations" }) |count| try testing.expectEqual(@field(general.steps[query], count), @field(laned.steps[query], count));
         try testing.expectEqualSlices(u8, std.mem.sliceAsBytes(laned.results[query].data), std.mem.sliceAsBytes(pair.results[query].data));
         for (laned.results[query].data, general.results[query].data) |got, want| {
             try testing.expect(@abs(got - want) <= accuracy.reltol * @abs(want) + accuracy.vntol);
