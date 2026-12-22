@@ -3,7 +3,7 @@
 another circuit). Run in research/testbed.
 
     python3 ../campaign/paths/tally.py <case> <width,width> <variant> ...
-A variant is `gmres` (cg-couple as it stands) or `apply`, then options as name=value after colons: apply:poly=1:learn=4.
+A variant is `gmres` (cg-couple as it stands) or `apply`, with other ideas after plus signs (gmres+r5t-C5), then options as name=value after colons: apply:poly=1:learn=4.
 Every run keeps ngspice's grid (strict=1) and publishes the point after the last update. `moved` 0: ngspice's own grid.
 Needs only the deck and ngspice's own answer, not the fine run: the 10,000-transistor cases are made without it.
 """
@@ -34,7 +34,8 @@ def ready(case):
 def run(job):
     case, width, variant = job
     kind, *options = variant.split(":")
-    ideas = "r5w-W,cg-couple,ce-publish" if kind == "gmres" else "r5w-W,cp-apply,ce-publish"
+    kind, *more = kind.split("+")
+    ideas = ",".join(["r5w-W", "cg-couple" if kind == "gmres" else "cp-apply"] + more + ["ce-publish"])
     done = subprocess.run([f"{BUILD}/testbed", "tran", case, f"data={DATA}", f"ideas={ideas}", f"width={width}", "strict=1", "added=1", "by=block"] + options, capture_output=True, text=True)
     if done.returncode:
         return f"{case:15} {width:>3} {variant:32} {done.stderr.strip()[-120:]}"
