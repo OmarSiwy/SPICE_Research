@@ -132,3 +132,11 @@ Line: the linear part of `digital_pll` under 40 ms on 16 cores. Counts are the `
 `caravel_clocking` (pieces scaled by unknowns): blocks 381 applications, 24 ms before and about 48 ms with the block sweeps, where eight steps at once with a held factor (mx-window) are priced at 28.
 
 Why a card gains and a processor does not: 32 steps at once cut the *waits* 7 times and raise the *work* 7 times (956 x 32 = 30,592 step-applications against 4,252 sweeps). A card pays for waits; 16 cores pay for a sixteenth of the work, and 30,592 / 16 = 1,912 is not enough under 4,252 to pay for the rest. It reopens on a processor when an application count under about 300 is found that needs no chain through time.
+
+## The two doubts in our own programs (22 Dec, second sitting)
+
+**Recycling: our fault, twice, and fixed.** `recycle_check.cpp` has an answer known by hand: matrices that differ from the held one in three dimensions, so once those are kept a solve takes one direction and the one that shows it is done. The old program kept three and still took 3 to 5. It kept the directions along which the two matrices differ most (singular vectors); these are not invariant, so what is projected out comes back. It now keeps the dominant invariant subspace of (A - P) P^-1, and takes 2 (3 once). Second, its branch ignored `relative`, so it was held to a stricter stop than the runs it was compared with. The 13 to 25 sweeps written above are void.
+
+Line for `lin-recycle`, before its first sound run on a circuit: a kept direction costs a product and its place in the orthogonalisation, 20 of the 57 us of a whole direction (`logs/real_1_split.jsonl`). It stands if, for some number kept from 2 to 8, sweeps + 0.35 x kept directions are at most 0.9 of the sweeps without, on both `digital_pll` and `caravel_clocking`, with iterations within 1%. On a card a kept direction costs no wait but its product: there, applications alone at most 0.8.
+
+**The thinned inverse: the program is right.** `split.cpp` against the sweep on `digital_pll`: 4.8e-7 off with nothing cut (f32), 2.3e-5 at 1e-4, 3.2e-4 at 1e-3.

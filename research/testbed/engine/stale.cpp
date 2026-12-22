@@ -416,8 +416,9 @@ void StaleSolver::solve(const Vec& values, const Vec& chosen, Vec& y, Counts& co
             sweep(place, d.z.data());
             count.notes["sweep_s"] += cpu() - from;
             if (by_update) {
-                double worst = 0;
-                for (int i = 0; i < n; i++) worst = std::max(worst, std::fabs(d.z[i]) / (options.volts > 0 ? options.volts : options.share * test[i]));
+                double worst = 0, reach = 1;            // the same stop as below: x holds the update so far
+                if (options.relative) for (int i = 0; i < n; i++) reach = std::max(reach, std::fabs(x[i]) / test[i]);
+                for (int i = 0; i < n; i++) worst = std::max(worst, std::fabs(d.z[i]) / (options.volts > 0 ? options.volts : options.share * reach * test[i]));
                 count.reductions++;
                 if (worst <= 1) { add(x, 1, d.z); last = d.z; used++; break; }
             }
@@ -557,42 +558,57 @@ void StaleSolver::solve(const Vec& values, const Vec& chosen, Vec& y, Counts& co
     s.spent += used;
     if (used * (double)s.solves > s.spent) s.tired = true;
 
-    // Keep the directions along which A and P differ most: the largest of |(A - P) z| over |P z| in the space.
+    // Keep what (A - P) P^-1, seen in the space, maps onto itself most strongly: its dominant invariant subspace. (The
+    // directions along which A and P differ most are its singular vectors; they are not invariant, and once projected out
+    // they come back: recycle_check.cpp.)
     if (options.recycle && !fresh && (space.size() > old || space.size() > (size_t)options.recycle)) {
         const int m = space.size();
-        std::vector<double> top(m * m), low(m * m), v, w;
-        for (int i = 0; i < m; i++) for (int j = 0; j <= i; j++) {
+        std::vector<double> gap(m * m), low(m * m), v;
+        for (int i = 0; i < m; i++) for (int j = 0; j < m; j++) {
             double t = 0, b = 0;
-            const Vec &ai = space[i].az, &aj = space[j].az, &pi = space[i].pz, &pj = space[j].pz;
-            for (int q = 0; q < n; q++) { t += (ai[q] - pi[q]) * (aj[q] - pj[q]); b += pi[q] * pj[q]; }
-            top[i * m + j] = top[j * m + i] = t;
-            low[i * m + j] = low[j * m + i] = b;
+            const Vec &pi = space[i].pz, &aj = space[j].az, &pj = space[j].pz;
+            for (int q = 0; q < n; q++) { t += pi[q] * (aj[q] - pj[q]); b += pi[q] * pj[q]; }
+            gap[i * m + j] = t;
+            low[i * m + j] = b;
         }
-        count.vector_entries += 3L * m * m / 2 * n;
+        count.vector_entries += 2L * m * m * n;
         eigen(m, low, v);                   // low = V diag V'
         std::vector<double> root(m);
         double largest = 0;
         for (int i = 0; i < m; i++) largest = std::max(largest, low[i * m + i]);
         for (int i = 0; i < m; i++) root[i] = low[i * m + i] > 1e-12 * largest ? 1 / std::sqrt(low[i * m + i]) : 0;
         std::vector<double> half(m * m), both(m * m);
-        for (int i = 0; i < m; i++) for (int j = 0; j < m; j++) { double t = 0; for (int q = 0; q < m; q++) t += top[i * m + q] * v[q * m + j]; half[i * m + j] = t * root[j]; }
+        for (int i = 0; i < m; i++) for (int j = 0; j < m; j++) { double t = 0; for (int q = 0; q < m; q++) t += gap[i * m + q] * v[q * m + j]; half[i * m + j] = t * root[j]; }
         for (int i = 0; i < m; i++) for (int j = 0; j < m; j++) { double t = 0; for (int q = 0; q < m; q++) t += v[q * m + i] * half[q * m + j]; both[i * m + j] = t * root[i]; }
-        eigen(m, both, w);
-        Ints rank(m);
-        for (int i = 0; i < m; i++) rank[i] = i;
-        std::sort(rank.begin(), rank.end(), [&](int p, int q) { return both[p * m + p] > both[q * m + q]; });
-        std::vector<Direction> next(std::min(m, options.recycle));
+        const int keep = std::min(m, options.recycle);
+        std::vector<double> w(m * keep);            // by columns; orthogonal iteration
+        for (int k = 0; k < keep; k++) for (int i = 0; i < m; i++) w[k * m + i] = i == k ? 1 : 0.01 * std::cos(1.0 + i * 7 + k * 3);
+        for (int turn = 0; turn < 40; turn++) {
+            std::vector<double> to(m * keep, 0);
+            for (int k = 0; k < keep; k++) for (int i = 0; i < m; i++) for (int q = 0; q < m; q++) to[k * m + i] += both[i * m + q] * w[k * m + q];
+            for (int k = 0; k < keep; k++) {
+                double* c = &to[k * m];
+                const double before = std::sqrt(dot(c, c, m));
+                for (int pass = 0; pass < 2; pass++) for (int e = 0; e < k; e++) add(c, -dot(c, &to[e * m], m), &to[e * m], m);
+                const double length = std::sqrt(dot(c, c, m));
+                if (length > 1e-10 * before && length > 0) for (int i = 0; i < m; i++) c[i] /= length;
+                else std::fill(c, c + m, 0.);       // the space holds fewer than asked for
+            }
+            w = std::move(to);
+        }
+        std::vector<Direction> next(keep);
         for (size_t k = 0; k < next.size(); k++) {
             next[k].z.assign(n, 0);
             next[k].pz.assign(n, 0);
             for (int i = 0; i < m; i++) {
                 double c = 0;
-                for (int q = 0; q < m; q++) c += v[i * m + q] * root[q] * w[q * m + rank[k]];
+                for (int q = 0; q < m; q++) c += v[i * m + q] * root[q] * w[k * m + q];
                 add(next[k].z, c, space[i].z);
                 add(next[k].pz, c, space[i].pz);
             }
             for (int i = 0; i < n; i++) next[k].pz[i] /= scale[i];
         }
+        next.erase(std::remove_if(next.begin(), next.end(), [](const Direction& d) { return dot(d.z, d.z) == 0; }), next.end());
         s.kept = std::move(next);
     }
     count.notes["krylov_s"] += cpu() - began;
