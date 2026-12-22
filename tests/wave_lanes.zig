@@ -99,10 +99,14 @@ test "three supplies of a BSIM4 grid on resistive meshes start together as they 
 
 test "a lane with its own device beside lanes without starts as it starts alone" {
     // Oracle: each point's own run, as above. The memo does not speak for a lane whose
-    // transistor differs from the circuit's; the lanes beside it keep theirs.
-    var circuit = try circuits.chain(testing.allocator, .{ .stages = 12, .input_volts = circuits.supply_volts / 2 });
-    defer circuit.deinit();
-    const transistors: core.circuit.BatchId = .from(1);
-    try testing.expectEqual(@as(usize, 12), circuit.batches[1].instance_count);
-    try expectLanesAlone(&circuit, &.{ .{}, .{ .field = .{ .batch = transistors, .field = 0, .instance = 4, .value = 3e-3 } }, .{ .source = .from(1), .volts = 0.9 } });
+    // transistor differs from the circuit's; the lanes beside it keep theirs. At 0 V in,
+    // the stages alternate between two levels and the memo copies most of them; at
+    // mid-rail each stage differs.
+    for ([_]f64{ 0, circuits.supply_volts / 2 }) |input_volts| {
+        var circuit = try circuits.chain(testing.allocator, .{ .stages = 12, .input_volts = input_volts });
+        defer circuit.deinit();
+        const transistors: core.circuit.BatchId = .from(1);
+        try testing.expectEqual(@as(usize, 12), circuit.batches[1].instance_count);
+        try expectLanesAlone(&circuit, &.{ .{}, .{ .field = .{ .batch = transistors, .field = 0, .instance = 4, .value = 1e-4 } }, .{ .source = .from(0), .volts = 0.7 } });
+    }
 }
