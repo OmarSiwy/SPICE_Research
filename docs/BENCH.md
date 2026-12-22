@@ -1607,7 +1607,11 @@ Two workers here are two threads of one core, not a parallel result.
   `op_chain_1k` the pass evaluates 20 instances, from 5,000; on the mesh 40, from
   5,760. The two probes and Newton's two iterations are what is left, 4 an instance.
 - **Static pattern.** Set-up on `op_chain_1k` 5.0 to 3.4 ms, on the mesh 17.5
-  to 12.1. COVER
+  to 12.1. As cover, with the start pinned to the ladder (medians of 7; before
+  is `7143450`): the mesh 678.8 to 257.3 ms, 1,176.7 to 225.2 with sparse LU pinned
+  too, in 41 to 61 and 51 to 60 iterations, the worst node 2e-10 of ngspice's
+  bound (kill line: a node outside it); `op_chain_1k`, which has no
+  capacitors, 209.6 to 200.6.
 - **Sweeps** (kill line: under 3 times ngspice). Iterations 236 to 173 and
   2,166 to 2,144, evaluations 24,998 to 17,970 and 238,964 to 216,346, answers within
   1.1e-4 V and 9e-4 V of ngspice's. **The line is not met on either sweep on
