@@ -215,18 +215,62 @@ struct Program {
         }
         for (int k = 0; k < 3; k++) { a.weight[k][l] = curve[p].weight[k]; a.travelled[k][l] = curve[p].travelled[k]; }
     }
-    Linear whole(int p) const {
-        const Asked& a = asked[p / W];
-        const Cells& e = cells[p / W];
-        const int l = p % W, t[3] = {0, 1, 3};
-        Linear m{};
-        for (int k = 0; k < 3; k++) m.at[t[k]] = a.at[k][l];
-        for (int r = 0; r < 3; r++) for (int k = 0; k < 3; k++) {
-            const double g = e.g[3 * r + k][l], cc = e.c[3 * r + k][l];
-            m.g[4 * t[r] + t[k]] = g; m.g[4 * t[r] + 2] -= g; m.g[8 + t[k]] -= g; m.g[10] += g;
-            m.c[4 * t[r] + t[k]] = cc; m.c[4 * t[r] + 2] -= cc; m.c[8 + t[k]] -= cc; m.c[10] += cc;
+    // An evaluation into its place, `out` as the kernel writes it (f, g, q, c; d g s b), and what it shows of the device's
+    // curvature: ReplayBudget::learn on the nine partials of each kind that are kept, each row summed once.
+    void learn(int p, const double* point, const double* out) {
+        static const int t[3] = {0, 1, 3};
+        Asked& a = asked[p / W];
+        Cells& e = cells[p / W];
+        const int l = p % W;
+        double at[3], d[3], most = 0;
+        for (int k = 0; k < 3; k++) { at[k] = point[t[k]] - point[2]; d[k] = at[k] - a.at[k][l]; most = std::max(most, std::fabs(d[k])); a.at[k][l] = at[k]; }
+        double whole[2][4], change[2][4], own[2][4];            // by kind (currents, charges) and row (d g b s): sums of magnitudes, and the diagonal's
+        for (int kind = 0; kind < 2; kind++) {
+            const double *f = out + (kind ? 20 : 0), *m = out + (kind ? 24 : 4);
+            auto& cell = kind ? e.c : e.g;
+            auto& zero = kind ? e.q : e.f;
+            double now_s[4] = {}, moved_s[4] = {};              // the source's row, column by column
+            for (int r = 0; r < 3; r++) {
+                double base = f[t[r]], sum = 0, moved = 0, all = 0, by = 0;
+                for (int k = 0; k < 3; k++) {
+                    const float v = m[4 * t[r] + t[k]];
+                    const double w = v, step = w - cell[3 * r + k][l];
+                    cell[3 * r + k][l] = v;
+                    base -= w * at[k];
+                    sum += w; moved += step; all += std::fabs(w); by += std::fabs(step);
+                    now_s[k] += w; moved_s[k] += step;
+                }
+                zero[r][l] = base;
+                now_s[3] += sum; moved_s[3] += moved;
+                whole[kind][r] = all + std::fabs(sum); change[kind][r] = by + std::fabs(moved);
+                own[kind][r] = std::fabs(cell[4 * r][l]);
+            }
+            whole[kind][3] = change[kind][3] = 0;
+            for (int k = 0; k < 4; k++) { whole[kind][3] += std::fabs(now_s[k]); change[kind][3] += std::fabs(moved_s[k]); }
+            own[kind][3] = std::fabs(now_s[3]);
         }
-        return m;
+        Curve& known = curve[p];
+        for (double& v : known.travelled) v += most;
+        if (most >= 1e-6 && most <= 10 * rule.cap) for (int k = 0; k < 3; k++) {
+            if (std::fabs(d[k]) < .25 * most) continue;
+            known.travelled[k] = 0;
+            for (int r = 0; r < 4; r++) {
+                known.current[k][r] = .5 * std::max(change[0][r] / most, whole[0][r] / rule.scale);
+                known.charge[k][r] = .5 * std::max(change[1][r] / most, whole[1][r] / rule.scale);
+            }
+        }
+        double turn[2][4];
+        for (int r = 0; r < 4; r++) {
+            const double volt = rule.theta * (rule.tolerance.rel * std::fabs(point[r == 3 ? 2 : t[r]]) + rule.tolerance.volt);
+            turn[0][r] = rule.safety / (volt * (own[0][r] + (rule.length > 0 ? own[1][r] / rule.length : 0)) + 1e-300);
+            turn[1][r] = rule.length > 0 ? rule.safety / (volt * own[1][r] + 1e-300) : 0;
+        }
+        for (int k = 0; k < 3; k++) {
+            double w = 0;
+            for (int r = 0; r < 4; r++) w = std::max(w, std::max(known.current[k][r] * turn[0][r], known.charge[k][r] * turn[1][r]));
+            known.weight[k] = w;
+            a.weight[k][l] = w; a.travelled[k][l] = known.travelled[k];
+        }
     }
 
     // The matrix the held factor is of (engine/device_free.hpp): wires, the devices' capacitances as branches, a mean conductance
@@ -258,22 +302,25 @@ struct Program {
         me.limited.clear(); me.limited_point.clear();
         me.junction = false;
         const float cap = rule.cap;
-        const double volt = run.tolerance.volt;
+        const float volt = run.tolerance.volt;
         for (int b = team.from(blocks, t); b < team.to(blocks, t); b++) {
             const Asked& a = asked[b];
             double d[3][W];
             for (int l = 0; l < W; l++) { const double s = x[a.node[3][l]]; for (int k = 0; k < 3; k++) d[k][l] = x[a.node[k][l]] - s; }
-            unsigned char awake[W];
-            for (int l = 0; l < W; l++) {
-                float m0 = std::fabs(float(d[0][l] - a.at[0][l])), m1 = std::fabs(float(d[1][l] - a.at[1][l])), m2 = std::fabs(float(d[2][l] - a.at[2][l]));
-                const float most = std::max(m0, std::max(m1, m2));
-                const bool far = (m0 > volt && a.travelled[0][l] + most > cap) | (m1 > volt && a.travelled[1][l] + most > cap) | (m2 > volt && a.travelled[2][l] + most > cap);
-                const float used = (m0 > volt ? a.weight[0][l] * m0 : 0) + (m1 > volt ? a.weight[1][l] * m1 : 0) + (m2 > volt ? a.weight[2][l] * m2 : 0);
-                if (replay) { awake[l] = replay == 2 || !(most <= volt) || (d[0][l] >= 0) != (a.at[0][l] >= 0); continue; }
-                awake[l] = far | !(most <= cap) | !(used * most <= 1) | ((d[0][l] >= 0) != (a.at[0][l] >= 0));
+            // Moves in f32, and one 32-bit word a lane, so that eight devices go through together.
+            float m0[W], m1[W], m2[W], most[W];
+            int awake[W], any = 0;
+            for (int l = 0; l < W; l++) { m0[l] = std::fabs(float(d[0][l] - a.at[0][l])); m1[l] = std::fabs(float(d[1][l] - a.at[1][l])); m2[l] = std::fabs(float(d[2][l] - a.at[2][l])); }
+            for (int l = 0; l < W; l++) { const float two = m1[l] > m2[l] ? m1[l] : m2[l]; most[l] = m0[l] > two ? m0[l] : two; }
+            for (int l = 0; l < W; l++) awake[l] = (d[0][l] >= 0) != (a.at[0][l] >= 0);
+            if (replay) { for (int l = 0; l < W; l++) awake[l] |= (replay == 2) | !(most[l] <= volt); }
+            else for (int l = 0; l < W; l++) {
+                const float f0 = m0[l] > volt ? 1.f : 0.f, f1 = m1[l] > volt ? 1.f : 0.f, f2 = m2[l] > volt ? 1.f : 0.f;
+                const float used = f0 * a.weight[0][l] * m0[l] + f1 * a.weight[1][l] * m1[l] + f2 * a.weight[2][l] * m2[l];
+                const float t0 = f0 * (a.travelled[0][l] + most[l]), t1 = f1 * (a.travelled[1][l] + most[l]), t2 = f2 * (a.travelled[2][l] + most[l]);
+                awake[l] |= (t0 > cap) | (t1 > cap) | (t2 > cap) | !(most[l] <= cap) | !(used * most[l] <= 1);
             }
-            unsigned long any;
-            std::memcpy(&any, awake, 8);
+            for (int l = 0; l < W; l++) any |= awake[l];
             if (!any) continue;
             for (int l = 0; l < W; l++) if (awake[l] && b * W + l < D) {
                 const int p = b * W + l, i = device_at[p];
@@ -317,11 +364,7 @@ struct Program {
             for (int j = 0; j < count; j++) me.point[j] = point_of[place[j]];
             evaluate_to(c.cards[chunk.card].words, c.cards[chunk.card].kernel, count, (const double(*)[4])me.point.data(), me.out.data());
             for (int j = 0; j < count; j++) {
-                Linear now, before = whole(place[j]);
-                std::memcpy(now.at, me.point[j].data(), 32);
-                std::memcpy(now.f, me.made[j].data(), 320);     // f, g, q, c, as the kernel writes them
-                rule.learn(curve[place[j]], now, before);
-                keep(place[j], now);
+                learn(place[j], me.point[j].data(), me.made[j].data());
             }
         }
         team.wait(t);
