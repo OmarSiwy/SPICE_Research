@@ -179,7 +179,10 @@ const Situation = struct {
         const machine = &known.calibration.machine;
         const here = known.measuredHere();
         const queries = try arena.alloc(Told, situation.preview.rows.len);
-        var seconds: Range = .exactly(situation.setup_seconds);
+        // The set-up was timed once, and a run repeats it: it wanders as any measured price does.
+        const band = Basis.measured.band();
+        const setup = situation.setup_seconds;
+        var seconds: Range = .{ .low = setup / band, .middle = setup, .high = setup * band };
         var backend: exec.Backend = .cpu;
         var standing: Standing = .runs;
         var point: ?Published = null;

@@ -357,3 +357,20 @@ test "a window of steps is shown as a model and never picked, and the published 
     const asked = try advise.ask(gpa, arena.allocator(), testing.io, session, known);
     try testing.expectEqual(.updated, asked.pick().?.published.?);
 }
+
+test "the set-up, timed once, has a measured price's band" {
+    // Oracle: the band of 1.3 (docs/DECISIONS.md FC4) by hand on what is left of an option's
+    // range once its queries' own ranges are taken off.
+    const gpa = testing.allocator;
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    var circuit = try chain(2);
+    defer circuit.deinit();
+    const calibration = try calibrationOf(arena.allocator(), &circuit, &.{});
+    const answer = try advise.ask(gpa, arena.allocator(), testing.io, operatingPoint(&circuit, &calibration.machine), .{ .calibration = &calibration, .hardware = hardware });
+    const pick = answer.pick().?;
+    const solving = pick.queries[0].forecast.?.seconds;
+    try testing.expectApproxEqRel(answer.setup_seconds, pick.seconds.middle - solving.middle, 1e-6);
+    try testing.expectApproxEqRel(answer.setup_seconds * 1.3, pick.seconds.high - solving.high, 1e-6);
+    try testing.expectApproxEqRel(answer.setup_seconds / 1.3, pick.seconds.low - solving.low, 1e-6);
+}
