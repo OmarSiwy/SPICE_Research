@@ -38,7 +38,12 @@ const Columns = struct {
     }
 
     fn run(columns: *Columns, entry: *const fn (*const abi.Chunk) callconv(.c) void, card: []const f64, in: *const Columns, width: u32, first: usize, end: usize) void {
-        entry(&.{ .inputs = @ptrCast(&in.pointers), .outputs = &columns.pointers, .card = card.ptr, .first = first, .end = end, .width = width });
+        columns.runTo(entry, card, in, null, width, first, end);
+    }
+
+    /// `run`, the currents carried to the point in the columns of `iterate`.
+    fn runTo(columns: *Columns, entry: *const fn (*const abi.Chunk) callconv(.c) void, card: []const f64, in: *const Columns, iterate: ?*const Columns, width: u32, first: usize, end: usize) void {
+        entry(&.{ .inputs = @ptrCast(&in.pointers), .outputs = &columns.pointers, .card = card.ptr, .first = first, .end = end, .width = width, .iterate = if (iterate) |to| @ptrCast(&to.pointers) else null });
     }
 };
 
@@ -123,9 +128,11 @@ test "every kernel gives an element the width-1 bits at every width and wherever
         defer gpa.free(card);
         const n: usize = record.unknown_count;
         const evaluated = n + record.field_count + record.state_count;
-        const Case = struct { entry: *const fn (*const abi.Chunk) callconv(.c) void, inputs: usize, outputs: usize };
-        for ([_]Case{
+        const Case = struct { entry: *const fn (*const abi.Chunk) callconv(.c) void, inputs: usize, outputs: usize, carried: bool = false };
+        for ([_]f64{ 1.2, 0.3, 1e-3 }) |span| for ([_]Case{
             .{ .entry = entries.linearize, .inputs = evaluated, .outputs = record.linearize_count },
+            .{ .entry = entries.linearize, .inputs = evaluated, .outputs = record.linearize_count, .carried = true },
+            .{ .entry = entries.linearize_static, .inputs = evaluated, .outputs = staticCount(record), .carried = true },
             .{ .entry = entries.linearize_static, .inputs = evaluated, .outputs = staticCount(record) },
             .{ .entry = entries.residual, .inputs = evaluated, .outputs = record.residual_count },
             .{ .entry = entries.accept, .inputs = evaluated, .outputs = record.state_count },
@@ -134,23 +141,30 @@ test "every kernel gives an element the width-1 bits at every width and wherever
             if (case.outputs == 0) continue;
             var in: Columns = try .init(gpa, case.inputs);
             defer in.deinit(gpa);
-            points(record, &in, prng.random(), 1.2);
+            points(record, &in, prng.random(), span);
             if (case.inputs == 2 * n) for (in.values[n..]) |*column| for (column) |*value| {
-                value.* = 1.2 * (2 * prng.random().float(f64) - 1);
+                value.* = span * (2 * prng.random().float(f64) - 1);
             };
+            var to: Columns = try .init(gpa, n);
+            defer to.deinit(gpa);
+            for (to.values) |*column| for (column) |*value| {
+                value.* = span * (2 * prng.random().float(f64) - 1);
+            };
+            const iterate: ?*const Columns = if (case.carried) &to else null;
             var alone: Columns = try .init(gpa, case.outputs);
             defer alone.deinit(gpa);
-            alone.run(case.entry, card, &in, 1, 0, count);
+            alone.runTo(case.entry, card, &in, iterate, 1, 0, count);
             for ([_]u32{ 2, 4, 8 }) |width| for ([_]usize{ 0, 1, 7, count }) |cut| {
                 var together: Columns = try .init(gpa, case.outputs);
                 defer together.deinit(gpa);
-                if (cut > 0) together.run(case.entry, card, &in, width, 0, cut);
-                together.run(case.entry, card, &in, width, cut, count);
-                for (alone.values, together.values) |expected, value| {
+                if (cut > 0) together.runTo(case.entry, card, &in, iterate, width, 0, cut);
+                together.runTo(case.entry, card, &in, iterate, width, cut, count);
+                for (alone.values, together.values, 0..) |expected, value, column| {
+                    errdefer std.debug.print("{t}, span {d}, {d} inputs, carried {}, width {d}, column {d}\n", .{ kind, span, case.inputs, case.carried, width, column });
                     try testing.expectEqualSlices(u64, @ptrCast(&expected), @ptrCast(&value));
                 }
             };
-        }
+        };
     }
 }
 
