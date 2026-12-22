@@ -248,6 +248,8 @@ Conventions as in [06a](06a-linear-solver-factor.md). The question that decides 
 
 ### lin-f32-host Single-precision factor of the whole matrix with refinement: DISCARDED
 
+**2026-12-22, campaign, both paths.** On a card: won there as a preconditioner and not as a factor: the blocks' inverses in f32 change no count on four circuits (cp-apply narrow=7).
+
 - **What it is.** Factor in f32, correct with f64 residuals.
 - **Reasoning.** An index is 4 bytes, so halving values saves 4 of 12; 2.2 refinement steps a solve ate it. ESpice also counts its guard as an accuracy number of its own.
 - **What it assumed.** The indexed column walk, thin decks. In the tile, values are all the traffic and f32 doubles the vector width.

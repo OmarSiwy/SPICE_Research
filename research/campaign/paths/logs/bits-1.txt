@@ -1,0 +1,173 @@
+run paths-bits-1 for c-paths 53c3ef9 at 19:47:41 | in_progress 
+--- job data: success
+--- job 3: success
+=== command: for c in logic_1k sram_1k sampler_1k ring_1k; do python3 ../campaign/paths/tally.py $c 8,32 sweep sweep+cp-bits:slopes=18 sweep+cp-bits:early=1:slopes=18:values=18 sweep+cp-bits:early=1:slopes=24:values=24 sweep+cp-bits:early=1:slopes=18:values=18:far=1000; done
+case              W variant                          steps rej rounds   evals krylov  prods  waits  added: worst, rms     moved fail     left  H100, A100 ms
+logic_1k          8 sweep                              416   5    233    1856      0      0    233  9.83e-08 7.06e-10  0.00075    0  0.0e+00
+logic_1k          8 sweep+cp-bits:slopes=18            416   5    235    1872      0      0    235  9.86e-08 6.99e-10  0.00075    0  0.0e+00  narrow 1.00
+logic_1k          8 sweep+cp-bits:early=1:slopes=18:values=18   416   5    315    2507      0      0    315  1.36e-08 2.63e-11  8.9e-05    0  0.0e+00  narrow 0.61
+logic_1k          8 sweep+cp-bits:early=1:slopes=24:values=24   416   5    243    1936      0      0    243  8.65e-08 7.16e-09  0.00071    0  0.0e+00  narrow 0.78
+logic_1k          8 sweep+cp-bits:early=1:slopes=18:values=18:far=1000   416   5    245    1952      0      0    245  9.83e-08 8.78e-10  0.00075    0  0.0e+00  narrow 0.34
+logic_1k         32 sweep                              416   5    113    3513      0      0    113  9.88e-08 7.66e-10  8.8e-05    0  0.0e+00
+logic_1k         32 sweep+cp-bits:slopes=18            416   5    113    3513      0      0    113  9.88e-08 7.66e-10  8.8e-05    0  0.0e+00  narrow 1.00
+logic_1k         32 sweep+cp-bits:early=1:slopes=18:values=18   416   5    152    4756      0      0    152  1.36e-08 3.20e-11  8.9e-05    0  0.0e+00  narrow 0.78
+logic_1k         32 sweep+cp-bits:early=1:slopes=24:values=24   416   5    119    3680      0      0    119  1.07e-07 6.41e-09  8.2e-05    0  0.0e+00  narrow 0.86
+logic_1k         32 sweep+cp-bits:early=1:slopes=18:values=18:far=1000   416   5    114    3547      0      0    114  9.88e-08 7.72e-10  8.8e-05    0  0.0e+00  narrow 0.37
+case              W variant                          steps rej rounds   evals krylov  prods  waits  added: worst, rms     moved fail     left  H100, A100 ms
+sram_1k           8 sweep                              141   3     62     484      0      0     62  6.38e-09 6.16e-11  4.8e-05    0  0.0e+00
+sram_1k           8 sweep+cp-bits:slopes=18            141   3     62     484      0      0     62  6.58e-09 6.10e-11  4.8e-05    0  0.0e+00  narrow 1.00
+sram_1k           8 sweep+cp-bits:early=1:slopes=18:values=18   141   3     84     655      0      0     84  2.24e-06 1.49e-07  4.8e-05    0  0.0e+00  narrow 0.50
+sram_1k           8 sweep+cp-bits:early=1:slopes=24:values=24   141   3     75     577      0      0     75  3.71e-08 5.94e-09  4.8e-05    0  0.0e+00  narrow 0.57
+sram_1k           8 sweep+cp-bits:early=1:slopes=18:values=18:far=1000   141   3     76     590      0      0     76  6.38e-09 6.32e-11  4.8e-05    0  0.0e+00  narrow 0.31
+sram_1k          32 sweep                              141   3     37    1049      0      0     37  3.28e-09 3.56e-11  4.8e-05    0  0.0e+00
+sram_1k          32 sweep+cp-bits:slopes=18            141   3     37    1049      0      0     37  3.21e-09 3.50e-11  4.8e-05    0  0.0e+00  narrow 1.00
+sram_1k          32 sweep+cp-bits:early=1:slopes=18:values=18   141   3     40    1038      0      0     40  1.93e-06 9.28e-08  4.8e-05    0  0.0e+00  narrow 0.58
+sram_1k          32 sweep+cp-bits:early=1:slopes=24:values=24   141   3     41    1145      0      0     41  4.41e-08 3.08e-09  4.8e-05    0  0.0e+00  narrow 0.65
+sram_1k          32 sweep+cp-bits:early=1:slopes=18:values=18:far=1000   141   3     40    1113      0      0     40  3.28e-09 3.57e-11  4.8e-05    0  0.0e+00  narrow 0.21
+case              W variant                          steps rej rounds   evals krylov  prods  waits  added: worst, rms     moved fail     left  H100, A100 ms
+sampler_1k        8 sweep                              258   0    104     821      0      0    104  1.52e-08 2.41e-10  2.1e-13    0  0.0e+00
+sampler_1k        8 sweep+cp-bits:slopes=18            258   0    104     821      0      0    104  1.52e-08 2.42e-10  2.1e-13    0  0.0e+00  narrow 1.00
+sampler_1k        8 sweep+cp-bits:early=1:slopes=18:values=18   258   0    139    1102      0      0    139  2.48e-06 1.33e-07  2.1e-13    0  0.0e+00  narrow 0.59
+sampler_1k        8 sweep+cp-bits:early=1:slopes=24:values=24   258   0    109     860      0      0    109  4.29e-08 5.97e-09  2.1e-13    0  0.0e+00  narrow 0.76
+sampler_1k        8 sweep+cp-bits:early=1:slopes=18:values=18:far=1000   258   0    119     941      0      0    119  8.00e-09 1.71e-10  2.1e-13    0  0.0e+00  narrow 0.38
+sampler_1k       32 sweep                              258   0     46    1305      0      0     46  4.63e-08 1.24e-09  2.1e-13    0  0.0e+00
+sampler_1k       32 sweep+cp-bits:slopes=18            258   0     46    1305      0      0     46  4.64e-08 1.24e-09  2.1e-13    0  0.0e+00  narrow 1.00
+sampler_1k       32 sweep+cp-bits:early=1:slopes=18:values=18   258   0     54    1628      0      0     54  2.14e-06 6.42e-08  2.1e-13    0  0.0e+00  narrow 0.69
+sampler_1k       32 sweep+cp-bits:early=1:slopes=24:values=24   258   0     48    1435      0      0     48  4.47e-08 6.09e-09  2.1e-13    0  0.0e+00  narrow 0.82
+sampler_1k       32 sweep+cp-bits:early=1:slopes=18:values=18:far=1000   258   0     50    1492      0      0     50  4.03e-08 1.07e-09  2.1e-13    0  0.0e+00  narrow 0.51
+case              W variant                          steps rej rounds   evals krylov  prods  waits  added: worst, rms     moved fail     left  H100, A100 ms
+ring_1k           8 sweep                              213   0     74     589      0      0     74  1.04e-07 4.08e-09        0    0  0.0e+00
+ring_1k           8 sweep+cp-bits:slopes=18            213   0     74     589      0      0     74  1.03e-07 4.07e-09        0    0  0.0e+00  narrow 1.00
+ring_1k           8 sweep+cp-bits:early=1:slopes=18:values=18   213   0    115     910      0      0    115  1.63e-09 1.23e-11        0    0  0.0e+00  narrow 0.52
+ring_1k           8 sweep+cp-bits:early=1:slopes=24:values=24   213   0     78     621      0      0     78  1.09e-07 1.11e-08        0    0  0.0e+00  narrow 0.79
+ring_1k           8 sweep+cp-bits:early=1:slopes=18:values=18:far=1000   213   0     89     696      0      0     89  1.08e-09 1.18e-11        0    0  0.0e+00  narrow 0.36
+ring_1k          32 sweep                              213   0     25     734      0      0     25  6.13e-08 4.93e-09        0    0  0.0e+00
+ring_1k          32 sweep+cp-bits:slopes=18            213   0     25     734      0      0     25  6.11e-08 4.91e-09        0    0  0.0e+00  narrow 1.00
+ring_1k          32 sweep+cp-bits:early=1:slopes=18:values=18   213   0     35    1057      0      0     35  1.47e-09 1.32e-11        0    0  0.0e+00  narrow 0.58
+ring_1k          32 sweep+cp-bits:early=1:slopes=24:values=24   213   0     27     793      0      0     27  8.67e-08 1.13e-08        0    0  0.0e+00  narrow 0.83
+ring_1k          32 sweep+cp-bits:early=1:slopes=18:values=18:far=1000   213   0     28     825      0      0     28  3.90e-08 3.21e-09        0    0  0.0e+00  narrow 0.41
+=== exit 0
+--- job 5: success
+=== command: make -s; python3 ../campaign/paths/tally.py logic_10k 32 gmres; python3 ../campaign/paths/explicit.py ring_100 sram_100 sampler_100 tran_chain_100 tran_post_200 logic_100_rc mesh_100 logic_1k logic_10k
+logic_10k .ngspice {'tran': {'steps': 101, 'rejected': 0, 'iterations': 286}}
+logic_10k .fine {'points': 0}
+case              W variant                          steps rej rounds   evals krylov  prods  waits  added: worst, rms     moved fail     left  H100, A100 ms
+logic_10k        32 gmres                              101   0     23     649    175      0    198  7.85e-07 5.14e-09  1.3e-05    0  0.0e+00   21.5  31.8
+ring_100             2.0 ns in 213 steps; fastest time constant  3204.19 fs (of 8 matrices); explicit Euler       312 steps in a row; 3 stages a step of ngspice's mean length: 639 evaluations in a row; condition of the step's matrix at most 5.2e+00
+sram_100             1.0 ns in 140 steps; fastest time constant  7323.66 fs (of 8 matrices); explicit Euler        68 steps in a row; 2 stages a step of ngspice's mean length: 280 evaluations in a row; condition of the step's matrix at most 1.2e+01
+sampler_100          2.0 ns in 258 steps; fastest time constant   691.41 fs (of 10 matrices); explicit Euler      1446 steps in a row; 5 stages a step of ngspice's mean length: 1290 evaluations in a row; condition of the step's matrix at most 1.7e+01
+tran_chain_100       2.0 ns in 231 steps; fastest time constant  7535.07 fs (of 10 matrices); explicit Euler       133 steps in a row; 2 stages a step of ngspice's mean length: 462 evaluations in a row; condition of the step's matrix at most 4.1e+00
+tran_post_200        2.0 ns in 231 steps; fastest time constant    25.58 fs (of 8 matrices); explicit Euler     39100 steps in a row; 23 stages a step of ngspice's mean length: 5313 evaluations in a row; condition of the step's matrix at most 1.9e+02
+logic_100_rc         2.0 ns in 419 steps; fastest time constant    16.38 fs (of 10 matrices); explicit Euler     61062 steps in a row; 22 stages a step of ngspice's mean length: 9218 evaluations in a row; condition of the step's matrix at most 1.0e+02
+mesh_100             1.0 ns in 119 steps; fastest time constant     1.35 fs (of 8 matrices); explicit Euler    370191 steps in a row; 98 stages a step of ngspice's mean length: 11662 evaluations in a row; condition of the step's matrix at most 4.5e+04
+logic_1k             2.0 ns in 416 steps; fastest time constant  2537.79 fs (of 10 matrices); explicit Euler       394 steps in a row; 2 stages a step of ngspice's mean length: 832 evaluations in a row; condition of the step's matrix at most 3.2e+01
+logic_10k            0.4 ns in 101 steps; fastest time constant  2536.32 fs (of 8 matrices); explicit Euler        71 steps in a row; 2 stages a step of ngspice's mean length: 202 evaluations in a row; condition of the step's matrix at most 4.2e+01
+=== exit 0
+--- job 2: in_progress
+--- job 4: success
+=== command: for c in logic_10k tran_chain_10k; do python3 ../campaign/paths/tally.py $c 8,32 gmres gmres+cp-bits:slopes=18 gmres+cp-bits:early=1:slopes=18:values=18 gmres+cp-bits:early=1:slopes=24:values=24; done
+logic_10k .ngspice {'tran': {'steps': 101, 'rejected': 0, 'iterations': 286}}
+logic_10k .fine {'points': 0}
+case              W variant                          steps rej rounds   evals krylov  prods  waits  added: worst, rms     moved fail     left  H100, A100 ms
+logic_10k         8 gmres                              101   0     63     485    504      0    567  3.42e-07 2.20e-09  1.3e-05    0  0.0e+00   33.5  43.5
+logic_10k         8 gmres+cp-bits:slopes=18            101   0     63     485    504      0    567  3.42e-07 2.20e-09  1.3e-05    0  0.0e+00  narrow 1.00   33.5  43.5
+logic_10k         8 gmres+cp-bits:early=1:slopes=18:values=18   101   0     83     632    644      0    727  1.06e-08 1.77e-10  1.3e-05    0  0.0e+00  narrow 0.63   43.2  56.0
+logic_10k         8 gmres+cp-bits:early=1:slopes=24:values=24   101   0     66     509    512      0    578  1.98e-07 8.03e-09  1.3e-05    0  0.0e+00  narrow 0.77   34.4  44.7
+logic_10k        32 gmres                              101   0     23     649    175      0    198  7.85e-07 5.14e-09  1.3e-05    0  0.0e+00   21.5  31.8
+logic_10k        32 gmres+cp-bits:slopes=18            101   0     23     649    175      0    198  7.86e-07 5.14e-09  1.3e-05    0  0.0e+00  narrow 1.00   21.5  31.8
+logic_10k        32 gmres+cp-bits:early=1:slopes=18:values=18   101   0     32     967    229      0    261  1.23e-08 1.60e-10  1.3e-05    0  0.0e+00  narrow 0.72   30.2  44.8
+logic_10k        32 gmres+cp-bits:early=1:slopes=24:values=24   101   0     25     762    192      0    217  3.43e-07 6.85e-09  1.3e-05    0  0.0e+00  narrow 0.81   24.7  36.7
+tran_chain_10k .ngspice {'tran': {'steps': 231, 'rejected': 0, 'iterations': 589}}
+tran_chain_10k .fine {'points': 0}
+case              W variant                          steps rej rounds   evals krylov  prods  waits  added: worst, rms     moved fail     left  H100, A100 ms
+tran_chain_10k    8 gmres                              231   0     85     672    601      0    686  1.09e-05 4.99e-08  2.1e-13    0  0.0e+00
+tran_chain_10k    8 gmres+cp-bits:slopes=18            231   0     85     672    601      0    686  1.09e-05 4.99e-08  2.1e-13    0  0.0e+00  narrow 1.00
+tran_chain_10k    8 gmres+cp-bits:early=1:slopes=18:values=18   231   0    133    1052    935      0   1068  2.04e-09 5.84e-11  2.1e-13    0  0.0e+00  narrow 0.51
+tran_chain_10k    8 gmres+cp-bits:early=1:slopes=24:values=24   231   0    111     870    765      0    876  5.27e-08 8.99e-09  2.1e-13    0  0.0e+00  narrow 0.64
+tran_chain_10k   32 gmres                              231   0     27     816    225      0    252  2.39e-06 1.49e-08  2.1e-13    0  0.0e+00
+tran_chain_10k   32 gmres+cp-bits:slopes=18            231   0     27     816    225      0    252  2.39e-06 1.49e-08  2.1e-13    0  0.0e+00  narrow 1.00
+tran_chain_10k   32 gmres+cp-bits:early=1:slopes=18:values=18   231   0     43    1322    355      0    398  7.65e-09 5.87e-11  2.1e-13    0  0.0e+00  narrow 0.58
+tran_chain_10k   32 gmres+cp-bits:early=1:slopes=24:values=24   231   0     38    1144    306      0    344  3.66e-08 4.29e-09  2.1e-13    0  0.0e+00  narrow 0.63
+=== exit 0
+--- job 1: success
+=== command: python3 run.py --together cp-bits ce-publish --set slopes=18
+cp-bits + ce-publish: Device outputs rounded to fewer bits: the bit census with Publish the point after the last update (combined)
+  case                  steps      rej   rounds    iters    evals   values  factors |  error | at equal error: time_16, time on 1, 4, 16, 64 cores, card
+  tran_chain_100          231        0      589      589    58900        0      589 |
+                          231        0      589      589    58900        0      589 |  1.01x |  1.00   0.98  0.99  1.00  1.00  1.00
+  tran_post_200           231        0      476      476    95200        0      476 |
+                          231        0      476      476    95200        0      476 |  1.01x |  1.00   0.96  0.99  1.00  1.00  1.00
+  ring_100                213        0      507      507    46644        0      507 |
+                          213        0      507      507    46644        0      507 |  1.01x |  1.00   0.98  0.99  1.00  1.00  1.00
+  logic_100               419        1     1110     1110   108780        0     1110 |
+                          419        1     1109     1109   108682        0     1109 |  1.01x |  1.00   0.98  0.99  1.00  1.00  1.00
+  sram_100                140        3      352      352    32384        0      352 |
+                          140        3      352      352    32384        0      352 |  1.00x |  1.00   0.98  0.99  1.00  1.00  1.00
+  sampler_100             258        0      625      625    65000        0      625 |
+                          258        0      625      625    65000        0      625 |  1.00x |  1.00   0.98  0.99  1.00  1.00  1.00
+  logic_100_t50           337        5      928      928    90944        0      928 |
+                          337        5      929      929    91042        0      929 |  1.00x |  1.00   0.98  0.99  1.00  1.00  1.00
+  sampler_100_t50         125        2      368      368    38272        0      368 |
+                          125        2      368      368    38272        0      368 |  1.00x |  1.00   0.98  0.99  1.00  1.00  1.00
+  logic_100_rc            419        0     1114     1114   109172        0     1114 |
+                          419        0     1113     1113   109074        0     1113 |  1.00x |  1.00   0.98  0.99  1.00  1.00  1.00
+  mesh_100                119        0      267      267    34176        0      267 |
+                          119        0      267      267    34176        0      267 |  1.00x |  1.00   0.99  1.00  1.00  1.00  1.00
+  tran_post_200_shuffled      231        0      476      476    95200        0      476 |
+                          231        0      476      476    95200        0      476 |  1.01x |  1.00   0.96  0.99  1.00  1.00  1.00
+  logic_1k                416        5     1180     1180  1234280        0     1180 |
+                          416        5     1180     1180  1234280        0     1180 |  1.00x |  1.00   0.98  0.99  1.00  1.00  1.00
+  pulse_train             463       65     1576     1576     3152        0     1576 |
+                          463       65     1576     1576     3152        0     1576 |  1.00x |  0.99   0.99  0.99  0.99  0.99  1.00
+  opamp_loop              419        0      847      847     5929        0      847 |
+                          419        0      847      847     5929        0      847 |  1.00x |  0.98   0.98  0.98  0.98  0.98  1.00
+  opamp_open              419        0      853      853     5971        0      853 |
+                          419        0      852      852     5964        0      852 |  0.99x |  0.98   0.98  0.98  0.98  0.98  1.00
+  chain_analog            419        0      911      911    14576        0      911 |
+                          419        0      911      911    14576        0      911 |  1.00x |  0.98   0.98  0.98  0.98  0.98  1.00
+  sleeper                 543        0     1150     1150    18400        0     1150 |
+                          543        0     1150     1150    18400        0     1150 |  1.05x |  0.98   0.97  0.98  0.98  0.98  1.00
+  latch                   413        0      828      828     9936        0      828 |
+                          413        0      828      828     9936        0      828 |  1.09x |  0.90   0.89  0.90  0.90  0.90  0.91
+  crossing                511        0     1043     1043     6258        0     1043 |
+                          511        0     1043     1043     6258        0     1043 |  1.00x |  0.97   0.97  0.97  0.97  0.97  1.00
+  snap                    172        0      406      406     4872        0      406 |
+                          172        0      406      406     4872        0      406 |  1.00x |  0.99   0.98  0.99  0.99  0.99  1.00
+  crowd                   343        0      920      920   772800        0      920 |
+                          343        0      920      920   772800        0      920 |  1.03x |  0.99   0.98  0.99  0.99  1.00  1.00
+  quiet, mean                                                                       |        |  1.00   0.97  0.99  1.00  1.00  1.00
+  busy, mean                                                                        |        |  1.00   0.98  0.99  1.00  1.00  1.00
+  truncation, mean                                                                  |        |  1.00   0.98  0.99  1.00  1.00  1.00
+  linear, mean                                                                      |        |  1.00   0.99  0.99  1.00  1.00  1.00
+  shuffled, mean                                                                    |        |  1.00   0.96  0.99  1.00  1.00  1.00
+  large, mean                                                                       |        |  1.00   0.98  0.99  1.00  1.00  1.00
+  edges, mean                                                                       |        |  0.99   0.99  0.99  0.99  0.99  1.00
+  gain, mean                                                                        |        |  0.98   0.98  0.98  0.98  0.98  1.00
+  attack, mean                                                                      |        |  0.97   0.96  0.97  0.97  0.97  0.98
+  accuracy: added error of ngspice and of the idea, worst node and time, rms (V); its share of the limit
+  tran_chain_100         grid kept   1.4e-03 1.5e-08, 1.0e-04 1.3e-09 |   0.00 
+  tran_post_200          grid kept   3.8e-05 1.3e-11, 2.2e-06 6.7e-13 |   0.00 
+  ring_100               grid kept   2.5e-03 3.1e-08, 2.4e-04 3.0e-09 |   0.00 
+  logic_100              grid kept   8.3e-04 4.9e-07, 2.2e-05 5.2e-09 |   0.00 
+  sram_100               grid kept   1.6e-04 8.1e-10, 8.4e-06 3.7e-11 |   0.00 
+  sampler_100            grid kept   1.6e-04 4.4e-09, 9.7e-06 1.4e-10 |   0.00 
+  logic_100_t50          grid kept   6.4e-04 2.0e-07, 2.1e-05 3.3e-09 |   0.00 
+  sampler_100_t50        grid kept   1.2e-04 2.0e-08, 1.1e-05 1.1e-09 |   0.00 
+  logic_100_rc           grid kept   8.3e-04 4.9e-07, 2.1e-05 3.6e-09 |   0.00 
+  mesh_100               grid kept   1.5e-04 7.5e-10, 3.0e-05 1.4e-10 |   0.00 
+  tran_post_200_shuffled grid kept   3.8e-05 1.3e-11, 2.2e-06 6.7e-13 |   0.00 
+  logic_1k               grid kept   8.7e-04 4.9e-07, 5.7e-06 1.1e-09 |   0.00 
+  pulse_train            grid kept   1.1e-04 1.5e-08, 1.4e-05 1.7e-09 |   0.00 
+  opamp_loop             grid kept   6.2e-06 2.5e-11, 1.7e-06 2.0e-12 |   0.00 
+  opamp_open             grid kept   1.0e-05 1.1e-10, 5.7e-07 3.9e-12 |   0.00 
+  chain_analog           grid kept   1.1e-03 6.8e-09, 3.5e-05 1.1e-10 |   0.00 
+  sleeper                grid kept   4.5e-04 9.7e-08, 2.8e-05 1.4e-09 |   0.00 
+  latch                  grid kept   5.4e-04 7.8e-09, 5.9e-05 5.6e-10 |   0.00 
+  crossing               grid kept   7.7e-05 2.3e-10, 6.3e-06 3.9e-12 |   0.00 
+  snap                   grid kept   2.4e-03 7.1e-07, 3.5e-04 5.4e-08 |   0.00 
+  crowd                  grid kept   2.3e-04 1.0e-09, 6.4e-06 3.1e-11 |   0.00 
+  class: no worse on these cases; nearest its limit on logic_100_rc, 0.00 of it
+  kill line: none of its own
+  no kill-if line: read the kill line yourself
+  runs/cp-bits+ce-publish.fast.json
+=== exit 0

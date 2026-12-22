@@ -236,6 +236,8 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 
 ### r5-eval-f32 Single precision for early iterates: OPEN
 
+**2026-12-22, campaign, both paths.** Judged again as its page asks, on busy circuits: f32 currents and charges in the iterates before the last. At 24 bits a window of 8 takes 4 to 21% more rounds on `logic_1k`, `ring_1k`, `sampler_1k` and `sram_1k` and 31% on `tran_chain_10k`; at the 18 bits a real f32 kernel may leave, 34 to 56%. Narrow only while an update is over 1,000 tolerances, it still costs 5 to 23% at a window of 8 and covers a third of the evaluations. The line was one extra iteration in twenty. Closed; the slopes alone may be narrow (ES-H1). Without a window it was not counted.
+
 - **What it is.** Evaluate the first iterates of a step at 16 f32 lanes and the last in f64. The same kernel at f32. The accepted iterate is always f64, so only the path changes.
 - **Reasoning.** 38 ns against 76 at 16 lanes (measured). Closed because on the 13 quiet cases evaluation is already the smaller part, at most a third of it is early iterates, and the iteration count was not checked.
 - **What it assumed.** Quiet cases with replay. On a busy 10,000-transistor circuit evaluation is most of the run again, and with about two iterates a step up to a quarter of it could go (argued here).

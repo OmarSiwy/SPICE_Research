@@ -217,6 +217,8 @@ These came from sources only the `linear` writer read (ESpice notes 04, 07, 09 a
 
 ### ES-f32jac Single-precision Jacobian planes: DISCARDED
 
+**2026-12-22, campaign, both paths.** On a card, as the matrices of the window's solve (cp-apply, narrow=4): not one round or application more on `logic_1k`, `logic_10k`, `tran_chain_10k` and `sram_10k`, and at most 0.07 of the accuracy limit on 21 cases, the same as in f64 (counted, together with the basis and the inverses in f32). Bytes of an application halve; with the other two parts that is 21.5 to 20.0 ms for the loop of `logic_10k` on an H100, 31.8 to 29.0 on an A100 (priced). The linearisation a user asks for, AC and distortion, stays f64 as this page says. Arithmetic: [shares](../../../research/campaign/paths/shares.txt).
+
 - **What it is.** Derivatives in f32, currents in f64.
 - **Reasoning.** A linearisation that is published (AC, distortion) must stay f64, and one deck stopped converging.
 - **What would improve or reopen it.** An f64 retry on failure; only of use on consumer cards.
