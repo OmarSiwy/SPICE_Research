@@ -1547,3 +1547,29 @@ The guarded assertion of `acceptStep` does not show here: this build
 compares the planes at full width (0.35 to 2 cycles an entry). The 29 to 35
 cycles the loop audit found are a `znver4` build's; the real-core batch is
 what can show them gone. Everything but `sens` is within this host's noise.
+
+## 24. The torn start on supply meshes (plan step 3)
+
+2 vCPUs of one core, one worker, 2026-12-21, branch `start` at `cfffb9b`
+against `audit` at `43e6a6c`. Medians of 7 runs, interleaved with stock
+ngspice 45.2 (total analysis time), under the machine lock.
+
+| Case | ngspice ms | before ms | after ms | ngspice / after | iterations before, after |
+|---|---|---|---|---|---|
+| `op_mesh_1k` | 175.9 | 539.7 | 40.3 | 4.37 | 41, 2 |
+| `op_chain_100` | 2.00 | 2.03 | 2.02 | 0.99 | 2, 2 |
+| `op_chain_1k` | 62.4 | 20.9 | 21.4 | 2.92 | 2, 2 |
+| `ac_amp_100` | 18.4 | 6.17 | 5.71 | 3.22 | 4, 3 (its operating point) |
+
+The mesh spends 18.5 ms in `symbolic` and 17.4 in `evaluate` (10 an instance).
+The kill line, 5 iterations on `op_mesh_1k`, is met.
+
+`research/starts/drops.py`: the same mesh with a load at every tap or
+stiffer rails, against ngspice's own start. Worst node over ngspice's bound.
+
+| Drop, mV | Input, V | ngspice iterations | core iterations | over the bound |
+|---|---|---|---|---|
+| 7e-7; 7; 23; 64 | 0 | 26; 29; 28; 26 | 2; 2; 2; 2 | 0.15 at most |
+| 117; 231; 341 | 0 | 162; 245; 1,495, gmin stepping | 2; 2; 2 | 0.33 at most |
+| 0.015; 64; 231 | 0.55 | 35; 39; 45 | 2; 2; 4 | 0.51 at most |
+| 2.8 (100 ohm rails); 19 (1 kohm) | 0.55 | 62; 756, gmin stepping | 3; 3 | 0.52 at most |
