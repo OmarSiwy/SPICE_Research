@@ -55,7 +55,9 @@ ROWS = {
     "B-relax": (("ci-relax",), {}),
     # The two as programs (time.py has their seconds).
     "A-program": (("a-timed",), {}),
-    "A-program-LU": (("a-timed",), {"direct": 1}),
+    "A-program-held": (("a-timed",), {"factor": "held"}),
+    "A-program-exact": (("a-timed",), {"factor": "exact"}),
+    "A-program-4": (("a-timed",), {"threads": 4}),
     "B-program": (("ci-relax-timed",), {}),
 }
 # ngspice 45.2 with KLU on one core of the machine the prices are for: transient, loading, factor, solve, in seconds
@@ -98,7 +100,7 @@ def one(case, row, prices, settings):
 
 def main():
     parser = argparse.ArgumentParser(usage=__doc__)
-    parser.add_argument("--rows", default="A-LU,A-P3,A-Y5c,A-thin,A-thin-early,A-LU-W8,A-thin-W8,A-thin-W16,B-relax,A-program,A-program-LU,B-program")
+    parser.add_argument("--rows", default="A-LU,A-P3,A-Y5c,A-thin,A-thin-early,A-LU-W8,A-thin-W8,A-thin-W16,B-relax,A-program,A-program-held,A-program-exact,B-program")
     parser.add_argument("--cases", default=",".join(CASES))
     parser.add_argument("--set", nargs="*", default=[])
     parser.add_argument("--split", action="store_true")
