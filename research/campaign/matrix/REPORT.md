@@ -115,6 +115,8 @@ New, `renew=25`: a solve that has spent the price of a new thinned factor makes 
 
 Forms: mx-whole with `renew=25` and `whole` = 1, 1.5, and 1e9 (never chosen ahead: is choosing ahead worth its rule?). Decks, criteria (1) to (4) and the choice are those of the first line, and so is the one run on the five unseen decks. Of (1), the count of directions of a solve includes those spent on the factor it gave up. On `digital_pll^100` and `caravel_clocking^100` and `@100` the reference still moved by 4%, 2% and 2% of ngspice's error at its last halving, against the 0.5% asked for: (3) is read there as the distance between two errors against one and the same reference, and said to be so.
 
+Added before any result was read (15:50, asked for by the lead): on those three decks (3) is **undecided** until the reference holds still; `run/mx-fine` halves it further (`LEAST_STEP`). And each form is also read by its whole linear cost against ngspice with KLU on the same deck, since a quiet stretch has few steps: reported beside (4), which stays as committed.
+
 ## Blocks in time on 16 cores (22 Dec, second sitting): FAILS its line, by a floor
 
 Line: the linear part of `digital_pll` under 40 ms on 16 cores. Counts are the `card` batch's (`layouts.txt`, `chain.txt`: ngspice's grid, stop 1e-3, ce-publish, added error under 1e-6 V); times are ours, one EPYC 9654 core and its 4-core split (`logs/real_1_split.jsonl`): product 16.4 us a step, orthogonalisation against six directions 8.4 us, sweep of the thinned L 32 us on one core and 18.4 us on four. Nothing coupled in time was timed here: this is a price, and its first column leaves out every barrier, the memory's limits and the preconditioner itself.
