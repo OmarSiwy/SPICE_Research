@@ -54,6 +54,17 @@
   "resolution_rms": 0.00056,
   "resolution_worst": 0.001
  },
+ "mesh_100": {
+  "longest_ps": 0.25,
+  "ngspice_mV": [
+   5.30061,
+   0.90602,
+   10.65248,
+   1.03442
+  ],
+  "resolution_rms": 0.00055,
+  "resolution_worst": 0.00197
+ },
  "opamp_loop": {
   "longest_ps": 0.25,
   "ngspice_mV": [

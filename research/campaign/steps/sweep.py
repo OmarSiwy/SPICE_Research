@@ -4,8 +4,8 @@
     TESTBED_DATA=<own folder> python3 sweep.py <case> <ideas or -> [name=value ...] [/ <ideas> [name=value ...]] ...
 
 The testbed reads an error at the points a run publishes, so a rule that publishes no point where the answer is hard looks
-better than it is. Here every run is read against the reference of reference.py (its resolution is printed) three ways: at
-the run's own points; at every time of the reference along lines, as `wrdata` writes it; and there along the cubic through
+better than it is. Here every run is read against the testbed's fine table (testbed/fine.py; what it leaves open is printed) three ways: at
+the run's own points; at every time of that table along lines, as `wrdata` writes it; and there along the cubic through
 four points of one stretch between corners, which is what a simulator with dense output would write. Nodes that a source
 holds are left out. Seven tolerance scales a rule; the work at the error ngspice reaches at its defaults is read between two
 scales, worst and root mean square. The last figure is the least saving over all six.
@@ -20,7 +20,8 @@ from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 
-import reference
+HERE = os.path.dirname(os.path.abspath(__file__))
+import reference  # noqa: E402
 from reference import DATA, PROGRAM, table
 
 SCALES = [float(v) for v in os.environ.get("SCALES", "4 2 1.4 1 0.7 0.5 0.25").split()]
@@ -28,11 +29,18 @@ READINGS = ("own worst", "own rms", "line worst", "line rms", "cubic worst", "cu
 
 
 class Truth:
+    """The testbed's own fine table (testbed/fine.py) and how sure it is, as a share of ngspice's error."""
+
     def __init__(self, case):
         self.columns, self.corners, _ = reference.deck(case)
-        self.t, self.x = reference.load(case)
+        fine = table(os.path.join(DATA, "cases", case + ".fine"))
+        self.t, self.x = np.concatenate([[0.0], fine[fine[:, 0] > 0, 0]]), None
         self.start = table(os.path.join(DATA, "cases", case + ".ngspice"))[0, 1:][self.columns]
-        self.resolution = json.load(open(reference.RECORD))[case]
+        self.x = np.vstack([self.start, fine[fine[:, 0] > 0, 1:][:, self.columns]])
+        records = {}
+        for path in (os.path.join(HERE, "..", "..", "testbed", "cases.json"), os.path.join(HERE, "cases.json")):
+            records.update({k: v["fine"] for k, v in json.load(open(path)).items() if "fine" in v})
+        self.open = records[case]["share_open"]
 
     def errors(self, t, x):
         """Of a run's points (t rising from its first step, x at the nodes no source holds): own, lines, cubic."""
@@ -83,7 +91,7 @@ def main():
         done = list(pool.map(lambda j: run(case, truth, j[0][0], j[0][1], j[1]), jobs))
     curves = [done[k * len(SCALES):(k + 1) * len(SCALES)] for k in range(len(rules))]
     base = next(r for r in curves[0] if r and r["scale"] == 1)
-    print(f"{case}: mV at the points of the run (worst, rms), along lines, along a cubic; the reference is good to {100 * truth.resolution['resolution_worst']:.2f}% and {100 * truth.resolution['resolution_rms']:.2f}% of ngspice's error")
+    print(f"{case}: mV at the points of the run (worst, rms), along lines, along a cubic; the fine table leaves {100 * truth.open:.2f}% of ngspice's error open")
     for (ideas, settings), rows in zip(rules, curves):
         print(f"  {ideas or 'ngspice'} {' '.join(settings)}")
         for r in rows:

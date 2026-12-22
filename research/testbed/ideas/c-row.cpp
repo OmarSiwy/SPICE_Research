@@ -44,8 +44,8 @@ void values_at(Run& run, Lane& lane, bool partials) {
 }
 
 
-void install(Run& run, const std::string& idea, const Method& m) {
-    const double loose = run.option("loose", 30), growth = run.option("growth", 2), fixed = run.option("fixed", 0), cap = run.option("cap", 1), cut = run.option("cut", .1);
+void install(Run& run, const std::string& idea, const Method& m, double usual) {
+    const double loose = run.option("loose", usual), growth = run.option("growth", 2), fixed = run.option("fixed", 0), cap = run.option("cap", 1), cut = run.option("cut", .1);
     run.hooks.transient.replace(idea, [=](Run& run) {
         const Circuit& c = run.circuit;
         const Tolerances& t = run.tolerance;
@@ -152,6 +152,6 @@ void install(Run& run, const std::string& idea, const Method& m) {
 
 } // namespace
 
-IDEA(rosenbrock, "c-row") { install(run, idea, rodas3); }
+IDEA(rosenbrock, "c-row") { install(run, idea, rodas3, 30); }
 
-void install_ros3p(Run& run, const std::string& idea) { install(run, idea, ros3p); }
+void install_ros3p(Run& run, const std::string& idea) { install(run, idea, ros3p, 60); }

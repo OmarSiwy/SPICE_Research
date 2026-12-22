@@ -154,8 +154,31 @@
  },
  "logic_100_rc": {
   "files": {
+   ".fine": "e011e4a51a96fa8a",
    ".ngspice": "4ac2a05d0c0ff034",
    ".txt": "91bb76c5d9424141"
+  },
+  "fine": {
+   "abstol": 1e-14,
+   "cap_ps": 0.125,
+   "ngspice_mV": {
+    "along lines": [
+     97.77658,
+     2.65016
+    ],
+    "at its points": [
+     47.16131,
+     2.518
+    ]
+   },
+   "open_uV": [
+    59.196,
+    0.2319
+   ],
+   "points": 4604,
+   "share_open": 0.00126,
+   "sure": true,
+   "vntol": 1e-12
   },
   "tran": {
    "iterations": 1114,
@@ -241,8 +264,31 @@
  },
  "mesh_100": {
   "files": {
+   ".fine": "98ed62a5367d4c72",
    ".ngspice": "4710a2f29acf3e0b",
    ".txt": "617a89ac5a24a276"
+  },
+  "fine": {
+   "abstol": 1e-15,
+   "cap_ps": 0.125,
+   "ngspice_mV": {
+    "along lines": [
+     10.65479,
+     1.0307
+    ],
+    "at its points": [
+     5.29291,
+     0.90324
+    ]
+   },
+   "open_uV": [
+    11.5279,
+    0.0557
+   ],
+   "points": 2046,
+   "share_open": 0.00218,
+   "sure": true,
+   "vntol": 1e-12
   },
   "tran": {
    "iterations": 267,
