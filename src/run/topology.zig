@@ -80,6 +80,8 @@ pub const Topology = struct {
         };
         const pinned = session.overrides.linear == .torn_krylov;
         if (!pinned and !session.contract.allows(plan.Item.torn_krylov.class())) return;
+        // N2 splits the whole matrix: without the fixed nodes it cannot run, so nothing is built for it.
+        if (topology.fixed_nodes == .taken_out) return;
         const circuit = session.circuit;
         var blocks = try core.classes.meshBlocks(gpa, circuit, plan.mesh_block_unknowns_min);
         defer blocks.deinit(gpa);

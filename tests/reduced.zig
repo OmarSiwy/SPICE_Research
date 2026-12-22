@@ -16,6 +16,7 @@ const probe = @import("probe");
 const device = @import("device");
 const solver = @import("solver");
 const plan = @import("plan");
+const registry = @import("registry");
 const run = @import("run");
 const circuits = @import("circuits");
 const cards = @import("bench_cards");
@@ -138,10 +139,19 @@ fn expectSame(arena: Allocator, circuit: *const Circuit, asked: Asked) !run.Repo
         try testing.expectEqual(.complete, reduced.statuses[query]);
         try testing.expectEqual(whole.iterations[query], reduced.iterations[query]);
         try testing.expectEqual(whole.continuation[query], reduced.continuation[query]);
-        try testing.expectEqual(whole.steps[query], reduced.steps[query]);
+        try expectSteps(whole.steps[query], reduced.steps[query]);
         try expectNear(whole.results[query], reduced.results[query]);
     }
     return reduced;
+}
+
+/// Fails unless two step records count the same; the audit is a value and
+/// may move by rounding.
+fn expectSteps(want: registry.analysis.Steps, got: registry.analysis.Steps) !void {
+    var counted = got;
+    if (!std.math.isNan(want.audit)) try testing.expectApproxEqRel(want.audit, got.audit, 1e-3);
+    counted.audit = want.audit;
+    try testing.expectEqualSlices(u8, std.mem.asBytes(&want), std.mem.asBytes(&counted));
 }
 
 /// Fails unless `got` has `want`'s points, each value within `share` of its
@@ -300,7 +310,7 @@ test "each lane of a supply sweep has the bytes of its run alone, at every width
             try testing.expectEqual(.complete, status);
             try testing.expectEqual(plan.Unknowns.reduced, placed.?.where.unknowns);
             try testing.expectEqual(plan.Unknowns.reduced, one.plans[0].?.where.unknowns);
-            try testing.expectEqual(one.steps[0], steps);
+            try testing.expectEqualSlices(u8, std.mem.asBytes(&one.steps[0]), std.mem.asBytes(&steps));
             try testing.expectEqualSlices(u8, std.mem.sliceAsBytes(one.results[0].data), std.mem.sliceAsBytes(result.data));
         }
     };
@@ -317,7 +327,7 @@ test "a session that reads the whole matrix, forbids rounding or may tear a mesh
     defer circuit.deinit();
     var grid = try circuits.cmosGrid(testing.allocator, .bsim4va, .{ .rows = 12, .stages = 12, .segments = 1, .n = cards.bsim4_nch.parameters, .p = cards.bsim4_pch.parameters });
     defer grid.deinit();
-    const both = [_]core.Query{ .{ .analysis = run.tagOf("ac"), .params = 0 }, .{ .analysis = run.tagOf("tran"), .params = 0 } };
+    const both = [_]core.Query{ .{ .analysis = run.tagOf("op"), .params = 0 }, .{ .analysis = run.tagOf("ac"), .params = 0 }, .{ .analysis = run.tagOf("tran"), .params = 0 } };
     const small: Asked = .{ .queries = &both, .parameters = .{
         .op = &.{.{}},
         .tran = &.{.{ .end = 4e-9, .print_step = 1e-10 }},
@@ -331,10 +341,13 @@ test "a session that reads the whole matrix, forbids rounding or may tear a mesh
     }) |case| {
         try expectWhole(arena.allocator(), case.circuit, case.asked, case.reason);
         const refused = try solve(arena.allocator(), case.circuit, pinned(case.asked, .reduced));
-        for (refused.refusals, refused.statuses) |refusal, status| {
-            try testing.expectEqual(run.Refusal{ .pin = .{ .field = .unknowns, .cause = case.cause } }, refusal.?);
-            try testing.expectEqual(.failed, status);
+        // The operating point is refused, and with it, unplanned, what starts from it.
+        for (refused.refusals, refused.plans, refused.statuses) |refusal, placed, status| {
+            if (refusal) |cause| try testing.expectEqual(run.Refusal{ .pin = .{ .field = .unknowns, .cause = case.cause } }, cause);
+            try testing.expectEqual(null, placed);
+            try testing.expect(status != .complete);
         }
+        try testing.expect(refused.refusals[0] != null);
     }
     _ = try expectSame(arena.allocator(), &grid, .{ .queries = &one_op, .parameters = .{ .op = &.{.{}} }, .pins = .{ .linear = .sparse_lu } });
 }

@@ -125,7 +125,7 @@
         // Which iterations limiting refuses: a branch voltage a limiter moved, on rails no source holds too.
         .{ .name = "limits", .path = "tests/limits.zig", .imports = .{ "core", "exec", "probe", "device", "assembly", "plan", "run", "circuits", "bench_cards" } },
         // The matrix without the nodes ideal sources fix, against the same run with the whole one, source by source and analysis by analysis.
-        .{ .name = "reduced", .path = "tests/reduced.zig", .imports = .{ "core", "exec", "probe", "device", "solver", "plan", "run", "analyses", "circuits", "bench_cards" } },
+        .{ .name = "reduced", .path = "tests/reduced.zig", .imports = .{ "core", "exec", "probe", "device", "solver", "plan", "registry", "run", "analyses", "circuits", "bench_cards" } },
         // B5, the step machine, against the incumbent at matched accuracy, its events and its audit.
         .{ .name = "step_machine", .path = "tests/step_machine.zig", .imports = .{ "core", "exec", "probe", "device", "solver", "sched", "plan", "registry", "analyses", "run" } },
         // The small-signal analyses on the shared example against the collection's scripts.
