@@ -1,0 +1,42 @@
+2.24 1.56 1.66 1/194 16270
+desc/logic_10k: 10444 transistors, 5222 unknowns, 3000 blocks in 24 levels; a block reads 6.8 transistors (3.5 its own), 41.0 lines of records or 11.0 packed; 8 steps: records 32 MB, packed 16 MB, tiles 15 MB
+VISIT, 8 steps: ns a block and step; answers apart by 1.6e-15 V
+  records, 64 blocks in flight (today)            374.33   x1.000 [1.000, 1.000]
+  records, 16 in flight                           241.61   x0.645 [0.624, 0.721]
+  records, 8 in flight                            188.03   x0.508 [0.475, 0.528]
+  records, 4 in flight                            156.03   x0.411 [0.394, 0.422]
+  records, 1 in flight                            146.25   x0.394 [0.371, 0.397]
+  records, one step over all blocks               214.28   x0.559 [0.545, 0.594]
+  packed, 64 in flight                            260.48   x0.703 [0.659, 0.765]
+  packed, 16 in flight                            222.48   x0.586 [0.456, 0.682]
+  packed, 8 in flight                             135.72   x0.363 [0.339, 0.395]
+  packed, 4 in flight                             126.52   x0.332 [0.310, 0.357]
+  packed, 1 in flight                             115.97   x0.307 [0.292, 0.323]
+  tiles, eight steps at once                      172.06   x0.445 [0.421, 0.479]
+MODEL, 8 steps: ns a transistor and step; capacitances apart by 0.0e+00 of their size
+  records, evaluation alone                       292.68   x1.000 [1.000, 1.000]
+  packed lines, evaluation alone                  205.84   x0.718 [0.686, 0.731]
+  eight steps a vector                            127.14   x0.435 [0.425, 0.455]
+  records, with old copy and learning (today)     286.87   x1.003 [0.971, 1.025]
+  packed lines, with learning                     198.48   x0.693 [0.674, 0.708]
+  eight steps a vector, with learning             137.13   x0.468 [0.462, 0.490]
+ASSEMBLE desc/logic_10k: 10444 transistors; with sources 41974 slots and rows, 442044 terms, the longest list 70652; without 33506, 173638, 18; 23 groups; bits equal
+  ns a transistor; divide the first by 4.02 for ns a slot
+  as the core, sources in                          72.86   x1.000 [1.000, 1.000]
+  groups, sources in                               49.85   x0.680 [0.663, 0.699]
+  as the core, sources out                         41.64   x0.576 [0.549, 0.586]
+  groups, sources out                              19.29   x0.264 [0.252, 0.274]
+ASSEMBLE desc/tran_chain_10k: 10000 transistors; with sources 30006 slots and rows, 375000 terms, the longest list 80000; without 19998, 89990, 4; 3 groups; bits equal
+  ns a transistor; divide the first by 3.00 for ns a slot
+  as the core, sources in                          45.78   x1.000 [1.000, 1.000]
+  groups, sources in                               32.47   x0.705 [0.682, 0.739]
+  as the core, sources out                         16.54   x0.359 [0.350, 0.368]
+  groups, sources out                               8.74   x0.191 [0.175, 0.199]
+ASSEMBLE desc/sram_10k: 10216 transistors; with sources 37300 slots and rows, 412870 terms, the longest list 55750; without 30236, 214700, 74; 11 groups; bits equal
+  ns a transistor; divide the first by 3.65 for ns a slot
+  as the core, sources in                          53.10   x1.000 [1.000, 1.000]
+  groups, sources in                               34.34   x0.640 [0.621, 0.692]
+  as the core, sources out                         32.32   x0.613 [0.601, 0.627]
+  groups, sources out                              17.15   x0.324 [0.304, 0.329]
+2.14 1.55 1.66 1/192 16273
+ALONE: others used 1% of a core over 3 s
