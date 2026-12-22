@@ -114,7 +114,7 @@ fn build(gpa: Allocator, structure: Structure) Allocator.Error!Circuit {
         .mesh => circuits.cmosGrid(gpa, .bsim4va, .{ .rows = 8, .stages = 6, .segments = 2, .n = n, .p = p }),
         .sram => circuits.sram(gpa, .{ .rows = 8, .columns = 4 }),
         .ring => circuits.ring(gpa, .{ .stages = ring_stages }),
-        .ripple => circuits.ripple(gpa, .{ .flip_flops = 4 }),
+        .ripple => circuits.digital.ripple(gpa, .{ .flip_flops = 4 }),
     };
 }
 
@@ -129,7 +129,7 @@ fn sessionOf(arena: Allocator, circuit: *const Circuit, structure: Structure, as
     const period: f64 = switch (structure) {
         .chain, .wired, .mesh, .sram => 1e-9,
         .ring => 4.4e-9,
-        .ripple => circuits.clock_period,
+        .ripple => circuits.digital.clock_period,
     };
     const Source = @FieldType(Row("ac"), "source");
     const input: Source = .from(sources - 1);

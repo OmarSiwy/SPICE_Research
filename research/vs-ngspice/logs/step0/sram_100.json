@@ -1,0 +1,522 @@
+{
+ "case": "sram_100",
+ "size": {
+  "transistors": 92,
+  "nodes": 39,
+  "resistors": 0,
+  "capacitors": 0
+ },
+ "analysis": [
+  "tran",
+  1e-11,
+  1e-09
+ ],
+ "load_before": [
+  "1.47",
+  "1.23",
+  "1.17"
+ ],
+ "runs": 7,
+ "machine": {
+  "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+  "vcpus": 2,
+  "memory_kb": 8216280
+ },
+ "deck_lines": 135,
+ "agreement": {
+  "core_1": {
+   "points_ngspice": 141,
+   "points_core": 149,
+   "same_grid": false,
+   "max_volts": 0.0825020628742914,
+   "agree": true,
+   "reference_points": 1040,
+   "ngspice_error_volts": 0.06661133744270109,
+   "core_error_volts": 0.021941969075781054
+  },
+  "core_2": {
+   "points_ngspice": 141,
+   "points_core": 149,
+   "same_grid": false,
+   "max_volts": 0.0825020628742914,
+   "agree": true,
+   "reference_points": 1040,
+   "ngspice_error_volts": 0.06661133744270109,
+   "core_error_volts": 0.021941969075781054
+  }
+ },
+ "bitwise_one_two_workers": true,
+ "ngspice": {
+  "parse_s": {
+   "median": 0.003424232,
+   "min": 0.002355666,
+   "max": 0.003632841,
+   "n": 7,
+   "values": [
+    0.003424232,
+    0.003264608,
+    0.002397447,
+    0.002355666,
+    0.003511286,
+    0.003430766,
+    0.003632841
+   ]
+  },
+  "analysis_s": {
+   "median": 0.0325124,
+   "min": 0.0229547,
+   "max": 0.0332274,
+   "n": 7,
+   "values": [
+    0.0330244,
+    0.0325124,
+    0.0253988,
+    0.0229547,
+    0.0329044,
+    0.0332274,
+    0.0316445
+   ]
+  },
+  "total_s": {
+   "median": 0.035777008,
+   "min": 0.025310366,
+   "max": 0.036658166,
+   "n": 7,
+   "values": [
+    0.036448632,
+    0.035777008,
+    0.027796247,
+    0.025310366,
+    0.036415686,
+    0.036658166,
+    0.035277341
+   ]
+  },
+  "process_wall_s": {
+   "median": 0.041297305000625784,
+   "min": 0.029434215000947006,
+   "max": 0.042027027000585804,
+   "n": 7,
+   "values": [
+    0.041297305000625784,
+    0.04047684599936474,
+    0.03221002200007206,
+    0.029434215000947006,
+    0.04147496200130263,
+    0.042027027000585804,
+    0.041391066000869614
+   ]
+  },
+  "tran_s": {
+   "median": 0.0311006,
+   "min": 0.0219552,
+   "max": 0.031554,
+   "n": 7,
+   "values": [
+    0.0315205,
+    0.0311006,
+    0.0243259,
+    0.0219552,
+    0.0314096,
+    0.031554,
+    0.0301989
+   ]
+  },
+  "ac_analysis_s": {
+   "median": 0.0,
+   "min": 0.0,
+   "max": 0.0,
+   "n": 7,
+   "values": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  "iterations": 359.0,
+  "transient_iterations": 352.0,
+  "accepted": 141.0,
+  "rejected": 3.0,
+  "timepoints": 144.0,
+  "equations": 45.0,
+  "load_s": 0.0266624,
+  "factor_s": 0.000791082,
+  "solve_s": 0.000282823,
+  "reorder_s": 5.2853e-05,
+  "trunc_s": 0.00123773,
+  "ac_s": 0.0,
+  "ac_load_s": 0.0,
+  "ac_factor_s": 0.0,
+  "ac_solve_s": 0.0,
+  "nonzeros": 298.0,
+  "solver": "KLU",
+  "ladder": "plain Newton",
+  "device_loads": []
+ },
+ "core_1": {
+  "parse_s": {
+   "median": 6.1729e-05,
+   "min": 4.5003e-05,
+   "max": 0.00010953200000000001,
+   "n": 7,
+   "values": [
+    6.5524e-05,
+    0.00010953200000000001,
+    4.5003e-05,
+    6.969100000000001e-05,
+    6.1432e-05,
+    4.5616000000000005e-05,
+    6.1729e-05
+   ]
+  },
+  "build_s": {
+   "median": 0.000259271,
+   "min": 0.00019699500000000002,
+   "max": 0.00031256100000000005,
+   "n": 7,
+   "values": [
+    0.000259271,
+    0.000252738,
+    0.00019699500000000002,
+    0.00031256100000000005,
+    0.00030826400000000004,
+    0.00022437300000000001,
+    0.000267167
+   ]
+  },
+  "run_s": {
+   "median": 0.064377137,
+   "min": 0.052008735,
+   "max": 0.067115515,
+   "n": 7,
+   "values": [
+    0.066322396,
+    0.067115515,
+    0.052008735,
+    0.06538943700000001,
+    0.063443945,
+    0.055025354000000005,
+    0.064377137
+   ]
+  },
+  "build_run_s": {
+   "median": 0.064644304,
+   "min": 0.05220573,
+   "max": 0.067368253,
+   "n": 7,
+   "values": [
+    0.06658166700000001,
+    0.067368253,
+    0.05220573,
+    0.06570199800000001,
+    0.063752209,
+    0.055249727000000005,
+    0.064644304
+   ]
+  },
+  "process_wall_s": {
+   "median": 0.06814049499917019,
+   "min": 0.056205107999630854,
+   "max": 0.07030835399928037,
+   "n": 7,
+   "values": [
+    0.06931719299973338,
+    0.07030835399928037,
+    0.056205107999630854,
+    0.06911983000100008,
+    0.06699852299971099,
+    0.05835316100092314,
+    0.06814049499917019
+   ]
+  },
+  "status": "complete",
+  "iterations": [
+   400
+  ],
+  "steps": {
+   "accepted": 148,
+   "rejected": 8,
+   "iterations": 400,
+   "factors": 400
+  },
+  "continuation": [
+   "null plain=0 gmin=0 source=0"
+  ],
+  "unknowns": 44,
+  "points": 149,
+  "plan": [
+   "technique      charge_flux_mna              exact      the reference path",
+   "nonlinear      newton_limiting              exact      the reference path",
+   "linear         sparse_lu                    exact      the features do not admit the alternative",
+   "integrator     trapezoid_gear2              exact      the features do not admit the alternative",
+   "steady         none                         exact      does not apply here",
+   "initialiser    none                         exact      does not apply here",
+   "bypass         none                         exact      the alternative has not met its oracle",
+   "estimator      none                         exact      does not apply here",
+   "sweep          none                         exact      does not apply here",
+   "ordering       minimum_degree               exact      the features do not admit the alternative",
+   "evaluate       cpu                          exact      the machine file lists no card",
+   "factor         cpu                          exact      the machine file lists no card",
+   "solve_form     replay                       exact      from the measured row of the binding kernel",
+   "preconditioner double                       exact      does not apply here",
+   "lane_width     w1                           exact      from the measured row of the binding kernel",
+   "threads        1                            exact      no measured row; the build's default",
+   "estimate factor           0.049 ms",
+   "estimate solve            0.047 ms"
+  ]
+ },
+ "core_2": {
+  "parse_s": {
+   "median": 5.8532e-05,
+   "min": 5.5089e-05,
+   "max": 6.720700000000001e-05,
+   "n": 7,
+   "values": [
+    5.9466e-05,
+    6.3908e-05,
+    5.5089e-05,
+    6.720700000000001e-05,
+    5.7155000000000004e-05,
+    5.7113e-05,
+    5.8532e-05
+   ]
+  },
+  "build_s": {
+   "median": 0.000252872,
+   "min": 0.00021493100000000002,
+   "max": 0.00036300300000000003,
+   "n": 7,
+   "values": [
+    0.000237277,
+    0.000252872,
+    0.00021493100000000002,
+    0.00025307300000000003,
+    0.00031113900000000004,
+    0.000235428,
+    0.00036300300000000003
+   ]
+  },
+  "run_s": {
+   "median": 0.064588958,
+   "min": 0.052011464,
+   "max": 0.067713066,
+   "n": 7,
+   "values": [
+    0.066061256,
+    0.067713066,
+    0.052011464,
+    0.064672531,
+    0.064588958,
+    0.063796063,
+    0.059834107000000004
+   ]
+  },
+  "build_run_s": {
+   "median": 0.064900097,
+   "min": 0.052226395,
+   "max": 0.067965938,
+   "n": 7,
+   "values": [
+    0.06629853299999999,
+    0.067965938,
+    0.052226395,
+    0.06492560400000001,
+    0.064900097,
+    0.064031491,
+    0.060197110000000005
+   ]
+  },
+  "process_wall_s": {
+   "median": 0.06852089800122485,
+   "min": 0.05627469600040058,
+   "max": 0.07146560299952398,
+   "n": 7,
+   "values": [
+    0.0695122060005815,
+    0.07146560299952398,
+    0.05627469600040058,
+    0.06866734499999438,
+    0.06852089800122485,
+    0.06782642299913277,
+    0.06392761899951438
+   ]
+  },
+  "status": "complete",
+  "iterations": [
+   400
+  ],
+  "steps": {
+   "accepted": 148,
+   "rejected": 8,
+   "iterations": 400,
+   "factors": 400
+  },
+  "continuation": [
+   "null plain=0 gmin=0 source=0"
+  ],
+  "unknowns": 44,
+  "points": 149,
+  "plan": [
+   "technique      charge_flux_mna              exact      the reference path",
+   "nonlinear      newton_limiting              exact      the reference path",
+   "linear         sparse_lu                    exact      the features do not admit the alternative",
+   "integrator     trapezoid_gear2              exact      the features do not admit the alternative",
+   "steady         none                         exact      does not apply here",
+   "initialiser    none                         exact      does not apply here",
+   "bypass         none                         exact      the alternative has not met its oracle",
+   "estimator      none                         exact      does not apply here",
+   "sweep          none                         exact      does not apply here",
+   "ordering       minimum_degree               exact      the features do not admit the alternative",
+   "evaluate       cpu                          exact      the machine file lists no card",
+   "factor         cpu                          exact      the machine file lists no card",
+   "solve_form     replay                       exact      from the measured row of the binding kernel",
+   "preconditioner double                       exact      does not apply here",
+   "lane_width     w1                           exact      from the measured row of the binding kernel",
+   "threads        1                            exact      no measured row; the build's default",
+   "estimate factor           0.049 ms",
+   "estimate solve            0.047 ms"
+  ]
+ },
+ "ngspice_bsim4": {
+  "dc": {
+   "loads": 7,
+   "seconds": 0.000364,
+   "instances": 644,
+   "ns_per_instance": 565.2173913043479
+  },
+  "tran": {
+   "loads": 352,
+   "seconds": 0.022387,
+   "instances": 32384,
+   "ns_per_instance": 691.2981719367589
+  }
+ },
+ "profile": {
+  "regions": {
+   "plan": [
+    2,
+    2,
+    17992
+   ],
+   "schedule": [
+    3,
+    4,
+    71402
+   ],
+   "symbolic": [
+    2,
+    638,
+    766992
+   ],
+   "stamp_linear": [
+    158,
+    24542,
+    157624
+   ],
+   "transfer": [
+    0,
+    0,
+    0
+   ],
+   "launch_sync": [
+    0,
+    0,
+    0
+   ],
+   "evaluate": [
+    4502,
+    51788,
+    50577379
+   ],
+   "assemble": [
+    566,
+    302813,
+    4935788
+   ],
+   "factor": [
+    405,
+    151811,
+    984196
+   ],
+   "solve": [
+    421,
+    488,
+    373418
+   ],
+   "converge": [
+    405,
+    405,
+    1863239
+   ],
+   "step_control": [
+    468,
+    468,
+    468436
+   ],
+   "events": [
+    0,
+    0,
+    0
+   ],
+   "commit_snapshot": [
+    156,
+    419584,
+    267637
+   ],
+   "output": [
+    160,
+    54696,
+    96924
+   ]
+  },
+  "ledger_rows": [
+   [
+    0,
+    58604682,
+    50600
+   ],
+   [
+    1,
+    1976345,
+    1188
+   ],
+   [
+    2,
+    0,
+    0
+   ],
+   [
+    3,
+    0,
+    0
+   ],
+   [
+    4,
+    0,
+    0
+   ]
+  ],
+  "iterations": [
+   400
+  ],
+  "steps": {
+   "accepted": 148,
+   "rejected": 8,
+   "iterations": 400,
+   "factors": 400
+  },
+  "run_s": 0.061737877000000004,
+  "continuation": [
+   "null plain=0 gmin=0 source=0"
+  ]
+ },
+ "load_after": [
+  "1.47",
+  "1.23",
+  "1.17"
+ ]
+}
