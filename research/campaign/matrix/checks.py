@@ -21,8 +21,9 @@ def main():
     flags = ["-std=c++17", "-O3", "-march=native", "-fopenmp", "-ffp-contract=off"]
     has_main = [o for o in objects if b" T main" in subprocess.run(["nm", o], capture_output=True).stdout]
     parts = [o for o in objects if o not in has_main]
+    own = [os.path.join(build, k + ".o") for k in ("fronts", "linear", "sparse_factor")]        # split has its own refuse()
     for name in ("recycle_check", "split"):
-        subprocess.run(["g++", *flags, os.path.join(HERE, name + ".cpp"), *parts, klu, os.path.join(model, "libmodel.so"),
+        subprocess.run(["g++", *flags, os.path.join(HERE, name + ".cpp"), *(parts if name == "recycle_check" else own), klu, os.path.join(model, "libmodel.so"),
                         f"-Wl,-rpath,{model}", "-lm", "-lpthread", "-o", os.path.join(D, name)], check=True)
     if not os.path.exists(os.path.join(D, "model")):
         os.symlink(model, os.path.join(D, "model"))

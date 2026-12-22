@@ -23,7 +23,7 @@ One factor, one Intel core, ms: KLU 8,247 on `mgmt_protect`, the core's tiles 93
 |---|---|---|---|
 | **Y5c**, one device-free factor for each length of step | over 10 sweeps an iteration, or dearer than es-stale | 12 to 24 factors a run; 4.4 sweeps an iteration, 5.8 on `logic_10k`, 6.8 on `digital_pll` | taken |
 | **mx-incomplete** (new), that factor thinned as it is made | 3x cheaper than Y5c on `mgmt_protect` | 3.2x at a cut of 1e-3 (1.8x at 1e-2) | taken |
-| **mx-inverse** (new), its thinned inverse | under 4x the entries read | 0.75x on `logic_10k`, 3.0x on `digital_pll`; timed later: 1.3 to 3.9x slower on one or two cores | for cards; open on 8 cores and more |
+| **mx-inverse** (new), its thinned inverse | under 4x the entries read | 0.75x on `logic_10k`, 3.0x on `digital_pll`; timed later: 1.1 to 5.8x slower on one or two cores | for cards; open on 8 cores and more |
 | R1-Drung, one factor for steps within 4x | | 3 factors for 13, up to 6% more sweeps | taken |
 | r5-S13, one sweep on many cores | | 2.3x at 8 cores, 3.1x at 16 on `mgmt_protect` | taken |
 | D-K16s, lin-shared-factor | | 8 right sides in one sweep: 3.5x cheaper each | taken |
@@ -66,22 +66,21 @@ Whole transients, linear part alone, one EPYC 9654 core, **one host, one contain
 |---|---|
 | Lanes of like-shaped rows (D-SO5) in the thinned sweep | the sweep is half to two thirds of an application; 2x there is 1.4x |
 | The last solve of a step only until Newton's test is decided | one solve in 2.8 on `logic_10k`; at most a third of the sweeps |
-| Fallback chosen before the first sweep, by how far the matrix is from the held one | rank correlation 0.8 with the sweeps; saves the 40 to 100 lost ones at steps of 1 ns |
-| Blocks in time on 16 cores, as the `card` batch has them | 1,000 rounds and applications on `digital_pll` against 1,486 here |
+| Wire ladders condensed exactly, once a step (r5s-S7) | linear part up to 4.6x less on `tran_post_2k`, about 3x with one pass over the wires a step, 1.4x on `logic_1k_rc`, `mesh_600`, `mgmt_protect` (counts; not built) |
 
 ## 6. What we distrust
 
 - The two EPYC models differ (9654 for ours, 9655P for ngspice): no ratio here comes from one machine. The interleaved turn on our own machine scatters by up to 1.7x between rounds.
 - mx-inverse and every figure for 16 cores but the split sweep's own are prices. The split at a cut of 1e-2 was unbalanced and is not quoted.
 - The layouts have real wires and cells, but another process's transistors, invented input pulses, and a start from a settling run.
-- Steps over about 100 ps on layouts: 20 sweeps an iteration, and at 1 ns 144 fallbacks. Two exact solvers take different grids there, so accuracy was not judged.
+- **Steps over about 100 ps on layouts.** Better, not closed: with a thinned whole matrix (mx-whole) no fallback and at most 36 directions a solve, 1.5 to 2.0 times the unstretched deck's cost an iteration; the line is failed on one deck of twelve, `digital_pll@100`, and we do not know why (below, "Line for long steps").
 - mx-inverse in `split.cpp`: checked and timed in the second sitting (below).
 - The stop was chosen after six candidates had been seen; the twelve unseen circuits are its only clean test.
-- `lin-recycle` made things worse (13 to 25 sweeps with Y5c). A sound projection should not do that: we suspect our program, and leave the idea open.
+- A control must be shown to differ: one of ours compared a program with itself (`^100`) and read a perfect 0.
 
 ## 7. Not settled
 
-25 of the 91 have a verdict on both paths; 66 have none from this batch. First among them: `ES-N2` (the first test was void, the compiler had fused both programs; `fused.sh` is ready), `lin-recycle` (above), `r5s-S7`, `r5t-C9`, `cF08` (condensing wires: TICER's counts say 1.4 to 1.5 times fewer unknowns on layouts, ladders not run), `B2`, `r1-A4`, `D-RM8` (corners and mismatch at DC, not run), `D-SO5`, `r5-hybrid`. The rest: `cA04-pz`, `cA08-mf`, `cA11-ITA`, `cA12-mor`, `cA12-mor2`, `cF01`, `cF09-SIM`, `core-K16`, `core-K6`, `core-SO4`, `D-K19`, `D-K23c`, `D-K2t`, `D-P3s`, `D-SS8`, `D-ST7b`, `dec-ST7`, `ES-bbd`, `ES-C8`, `ES-M1`, `ES-M2`, `ES-M3`, `ES-M4`, `ES-N9`, `ES-warps`, `F4`, `G2`, `L2`, `lin-alignment`, `lin-apply-lanes`, `lin-autotune`, `lin-batch-gmres`, `lin-codegen`, `lin-cudss`, `lin-dense8`, `lin-hb-tables`, `lin-hylu`, `lin-learned-order`, `lin-lim`, `lin-noise-output`, `lin-packed-divide`, `lin-pointer-reload`, `lin-shooting-lanes`, `lin-sketch`, `lin-strumpack`, `lin-tri-block`, `lin-w64`, `R1-A6k`, `r3-S7`, `r4-D3`, `r5-run-R6`, `r5-S12`, `r5-S3`, `r5s-S3`, `RQ-36`, `X3`.
+27 of the 91 have a verdict from this batch on both paths (`ES-N2` and `lin-recycle` are the last two). 62 have a bound or a reason on both paths in `docs/research/paths.tsv` and **keep their status**: nothing was run for them but the wire counts. `r5s-S3` and `r5-S3` belong to the solver batch now. By bound, the first to build is `r5s-S7`; most of the others serve an exact factor made every iterate (at most 2.4% of a large held run), another analysis, or a batch of value sets, and were not judged on small circuits, where the core still factors every iterate.
 
 # Rules and lines, as committed before the runs
 
@@ -117,6 +116,43 @@ Forms: mx-whole with `renew=25` and `whole` = 1, 1.5, and 1e9 (never chosen ahea
 
 Added before any result was read (15:50, asked for by the lead): on those three decks (3) is **undecided** until the reference holds still; `run/mx-fine` halves it further (`LEAST_STEP`). And each form is also read by its whole linear cost against ngspice with KLU on the same deck, since a quiet stretch has few steps: reported beside (4), which stays as committed.
 
+**A control, committed before it ran (22 Dec, 16:55).** With `renew=25` nine of twelve decks are in; all pass but `digital_pll@100`, which fails (2) and (3), as it did for every form before, with and without fallbacks. There ngspice and our exact solver differ too (2,860 and 2,892 iterations, 1.47 and 1.48 V at the worst). Control: the exact solver against itself, with only the elimination order changed (`run/mx-control`), on `digital_pll@100`, `^100` and `@30`. If two exact solvers part on a deck by more than (2) or (3) allow, that deck cannot judge a linear solver by (2) or (3) and is named as such; if they do not, the form fails there and the line is not met.
+
+**The choice, and the unseen decks (committed before their run, 17:25).** All twelve decks are in. `whole=1 renew=25` costs least of the three (157.6 against 158.0 and 370.4 summed), whatever the control says of `digital_pll@100`, so it is the form that now runs once on the five unseen decks, against (1) to (3) and nothing changed afterwards. One departure, for time: an exact solver would need about five hours for the reference of `mgmt_protect`, so its reference is solved by the held factor to 1e-12 V (`volts=1e-12`, no share), refined and compared with itself as the others are. If the 350 minutes of a runner do not suffice, (3) is undecided there.
+
+**The control's answer (18:00): the line is not met.** On `digital_pll@100` two exact solvers in different orders part by one iteration of 2,892, no rejection and 1e-4 V in the error, far inside (2) and (3); on `@30` by 1e-10 V. (The control on `^100` was void: a deck named with `^` already ran in the AMD order. Repeated as `run/mx-control2`.) So `digital_pll@100` judges fairly, and the form fails (2) and (3) there: 108 rejections for 118, 2,819 iterations for 2,892, 9 mV more error at the worst node where 7.3 are allowed. It passes on the eleven others. What it leaves unsolved, 1e-5 of an update of up to a volt, is what differs from the control.
+
+Next, before its run: `whole=1 renew=25` with `share` = 1e-6 and 1e-7 on the same twelve decks. A stop stands if it meets (1) to (3) on all twelve; (4) is then read against its own unstretched deck. The loosest that stands is taken. The unseen decks have then seen only 1e-5, so that they would run again for the new stop, and both are reported.
+
+**Tighter stops do not help (18:40; `run/mx-long3`).** With `share` = 1e-6 and 1e-7 eleven decks pass (1) to (3) and `digital_pll@100` fails still: worst error 1.4877, 1.4949 and 1.4858 V at 1e-5, 1e-6 and 1e-7, 1.4780 with either exact order. We had blamed the stop; the error does not shrink with it, so that is not the whole story. 1e-5 stays the stop: the other two cost 13 and 24% more over the twelve decks and buy nothing.
+
+**The references that moved (`run/mx-fine`).** Halved to 51,000 steps they hold still: 0.4% on `digital_pll^100`, 0.2% on `caravel_clocking^100`, 0.1% on `caravel_clocking@100`. (3) is decided there, and passes: the form's error is the exact solver's to 5 uV. On `digital_pll@100` the reference still moves by 5.8% of ngspice's error (85 mV), more than the 9 mV that fail it.
+
+**The unseen decks, once each (`run/mx-unseen-long`).** `mesh_600@100` and `tran_post_2k@100` pass (1) and (2), and end within 5 uV of the exact solver's error; their references still move by 1.9 and 5.9%. **`logic_1k_rc@100` fails (2)**: 3,706 iterations for 3,792, 141 rejections for 136. `mgmt_protect@10` and `^10`: still running.
+
+**Whole cost against ngspice with KLU, a price** (our count of sweeps times the measured time of one, 383 and 373 ms on the unstretched decks; ngspice's measured time an iteration; one EPYC core):
+
+| Deck | Our linear part | ngspice's factor and solve over it | ngspice's whole run over it |
+|---|---|---|---|
+| `digital_pll`; `caravel_clocking` | 0.38 s; 0.37 s | 3.4 to 4.6; 3.4 to 3.8 | 8.5; 7.8 |
+| `@10` | 0.84; 0.87 | 2.1 to 2.8; 2.0 to 2.2 | 5.2; 4.6 |
+| `@30` | 1.60; 1.63 | 1.9 to 2.5; 1.9 to 2.1 | 4.7; 4.2 |
+| `@100` | 3.97; 2.50 | 1.9 to 2.6; 1.7 to 1.9 | 4.8; 3.9 |
+| `^10` | 1.17; 1.09 | 2.3 to 3.2; 2.3 to 2.5 | 5.8; 5.2 |
+| `^100` | 4.31; 2.74 | 2.1 to 2.8; 2.2 to 2.4 | 5.1; 4.9 |
+
+A quiet stretch does not excuse the dearer steps: with bursts kept and the quiet stretched, the ratio falls as it does with everything stretched. On one core the last column is the most these layouts can gain, transistors free.
+
+**Next question, before its run (`run/mx-amplify`).** Do these two decks magnify whatever a solver leaves? The held factor converged to 1e-9 and to 1e-12 V, and for `logic_1k_rc@100` an exact solver in the rows' own order. If 1e-12 V passes and 1e-9 V fails, the deck magnifies by more than a million and no iterative solver can meet (2) and (3) there; ngspice's own stops then leave far more, and the fair measure is the spread of ngspice's runs. If both pass, the stop is at fault after all. If both fail, our solver is.
+
+**The answer (19:20).**
+
+`logic_1k_rc@100` cannot judge a linear solver. The same exact program gave 3,792 iterations on one runner and 3,706 on another; in another order 3,789, with 0.2 V more error at the worst node. By the rule of the control it is named as such: its failure of (2) counts neither way. (1) it passes.
+
+`digital_pll@100` fails (2) at 1e-9 V (2,863 iterations, 116 rejections) and at 1e-12 V (2,915 and 123) as at every other stop, against 2,892 and 118. By the rule just written **our solver is at fault until shown otherwise.** What speaks against it: the same program ends within 5 uV of the exact solver on `@30` and `^100` of the same circuit, and rounding alone moves the exact solver's error by 0.1 mV there, so 1e-12 V, far above rounding, may already be magnified past the limit. What would decide it, not run: the exact solver with 1e-12 V of noise added to each solve. If that spreads as widely, the deck is a magnifier; if not, there is a fault to find.
+
+So on long steps: twelve decks, eleven pass, one fails; of the five unseen, two pass, one cannot judge, two (`mgmt_protect`) are still running.
+
 ## Blocks in time on 16 cores (22 Dec, second sitting): FAILS its line, by a floor
 
 Line: the linear part of `digital_pll` under 40 ms on 16 cores. Counts are the `card` batch's (`layouts.txt`, `chain.txt`: ngspice's grid, stop 1e-3, ce-publish, added error under 1e-6 V); times are ours, one EPYC 9654 core and its 4-core split (`logs/real_1_split.jsonl`): product 16.4 us a step, orthogonalisation against six directions 8.4 us, sweep of the thinned L 32 us on one core and 18.4 us on four. Nothing coupled in time was timed here: this is a price, and its first column leaves out every barrier, the memory's limits and the preconditioner itself.
@@ -147,6 +183,8 @@ Line for `lin-recycle`, before its first sound run on a circuit: a kept directio
 |---|---|---|---|
 | `logic_10k` | 67 to 71; 38 to 43 | 139; 73 | 90; 43 |
 | `digital_pll` | 66; 30 to 34 | 258; 161 | 188; 82 |
+
+Ratios to the sweep, round by round, medians: 1.1 to 2.0 on `logic_10k`, 2.4 to 5.8 on `digital_pll`.
 
 So counting entries misled us: "taken" on a processor was wrong for one or two cores. The inverse reads its entries through an index at both ends, the sweep mostly runs of neighbours. It has no chain, so on 16 cores it may still win (188 / 16 = 12 us against the best split sweep's 18.4 on an EPYC): a price, not a time. For a card nothing changes. The 2-core sweeps spread by up to 1.6x between rounds, so read that column as a range.
 
