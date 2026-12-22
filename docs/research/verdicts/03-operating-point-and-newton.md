@@ -268,13 +268,15 @@ Topic file: [03-operating-point-and-newton.md](../03-operating-point-and-newton.
 - **Improve or reopen.** None for transients. Shooting uses it where the matrix is dense ([cA08-mf](05a-small-signal-periodic-envelope.md#ca08-mf-matrix-free-shooting-taken)).
 - **Evidence.** measured elsewhere, quoted by the brief. [build brief 2.2](../sources/lead/circuit-core-build-prompt.md#22-espice-httpsgithubcomscourenespice); [round 1 D. Considered](../sources/lead/RESEARCH-challengers.md#d-considered-and-rejected).
 
-### es-stale Stale factor under GMRES: OPEN
+### es-stale Stale factor under GMRES: DISCARDED (for Y5c; it stays the way out at long steps)
 
 - **What it is.** Keep an old factor as preconditioner while the matrix moves.
 - **Reasoning.** ESpice: a net loss on thin circuits, where a factor costs 0.66 to 1.4 solves. It pays above about `2g + 4` solves a factor; real designs over 70,000 unknowns cost 93 to 555. Round 1: 9, 22 and 46 iterations after 1%, 5% and all cells changed state.
 - **Assumed; does it still hold?** The bar is met by large designs, not by the cases in the plan. The lane factor has since cut the thin factor to about one solve.
 - **Improve or reopen.** The `linear` writer's files; tested form is N2.
 - **Evidence.** measured counts. [build brief 2.2](../sources/lead/circuit-core-build-prompt.md#22-espice-httpsgithubcomscourenespice); [round 1 D. Considered](../sources/lead/RESEARCH-challengers.md#d-considered-and-rejected); [round-4 audit Changes to the brief](../sources/lead/round4-AUDIT.md#changes-to-the-brief-verified).
+
+**2026-12-22, campaign.** Its kill line has two halves and the first fails: under 10 iterations a factor at every stop that is accurate enough (7.7 on `digital_pll` at the chosen one, 4.8 on `mgmt_protect` at rounding). It is exact in the same sense as Y5c, but renews 25 to 63 times where Y5c needs 12 or 13, and its factor is unsymmetric and dense. Measured, linear part, one core: `logic_10k` 431 ms against 157, `digital_pll` 579 against 383, `caravel_clocking` 604 against 373. Where steps reach 100 ps it needs a third of the sweeps, so it is what a fallback should hold. [report](../../../research/campaign/matrix/REPORT.md).
 
 ### dec-pub Publish the point last linearised at: TAKEN
 
