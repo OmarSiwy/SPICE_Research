@@ -3219,6 +3219,10 @@ kept per lane. A batch of L lanes also probes once and not L times.
 grid on resistive meshes and a lane with a field of its own, at every width
 and at 1 and 3 workers. Alternative: solving a batch's lanes one after another, which
 gives up the vector evaluation of a wave.
+Cost: none measurable. On nine cases Newton's iterations are unchanged and
+evaluations equal or up to 0.5% fewer; 21 alternated runs put `op_mesh_1k` at
+20.6 against 20.0 ms and `dc_sweep_64` at 20.1 against 20.3 (least). The supply
+sweep of `tests/numberings.zig` now holds it end to end from the planner's own start.
 
 ## The hot-path gate (round 5, plan step 0)
 
