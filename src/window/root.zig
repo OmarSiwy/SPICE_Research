@@ -38,6 +38,7 @@
 //! - `pub const Refusal = enum`: why a window did not run.
 //! - `pub const Totals = struct`: what the time loop did.
 //! - `pub const Outcome = union(enum)`: the one or the other.
+//! - `pub var late_ready`: in a test build, the latest order of the lanes the waits allow.
 //! - `pub fn run(comptime T: type, gpa: Allocator, context: anytype, problem: Problem, waveform: *registry.analysis.Waveform, last: []f64) Allocator.Error!Outcome`
 //!
 //! `Window` is what the phases (`enter.zig`, `pass.zig` with `crossing.zig`,
@@ -45,6 +46,7 @@
 //! `turnOf` and `waited` reach another lane's turn, `wait` waits for the round.
 
 const std = @import("std");
+const builtin = @import("builtin");
 const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const core = @import("core");
@@ -69,6 +71,13 @@ const Point = lane_file.Point;
 /// The widest window: past it the far steps start from too long a guess
 /// (round 5 `window`: evaluations double by 16 and quadruple by 32).
 pub const lanes_max = 64;
+
+/// In a test build, the latest order the waits allow: each lane readies a
+/// round after the step before it is through all of it, where a window on
+/// one worker readies every lane first. Between the two lie the orders
+/// threads may run in, so a value one phase shows and a later one of the
+/// round overwrites gives them different bytes. Needs a worker a lane.
+pub var late_ready = false;
 
 /// The transient a window solves.
 pub const Problem = struct {
@@ -429,9 +438,24 @@ fn Window(comptime T: type) type {
                 for (mine) |lane| passing.pass(window, context, lane, round);
                 for (mine) |lane| grading.grade(window, context, lane, round);
                 byStep(mine);
-                for (mine) |lane| enter.ready(window, context, lane, round);
+                for (mine) |lane| {
+                    if (builtin.is_test and late_ready) window.waitForStepBefore(lane, round);
+                    enter.ready(window, context, lane, round);
+                }
             }
             if (std.debug.runtime_safety) for (mine) |lane| assert(lane.turnAt(round).heard.ended);
+        }
+
+        /// Returns once the step before the one `lane` takes up next has gone
+        /// through the whole round after `round` (`late_ready`); at once at
+        /// the front and past the end, where no step goes before.
+        fn waitForStepBefore(window: *Self, lane: *Lane, round: u32) void {
+            const io = window.context.site.io;
+            const before = window.laneOf(lane.step - 1);
+            before.swept.wait(io, window.awake, round);
+            const turn = before.turnAt(round);
+            if (turn.heard.ended or (turn.step == lane.step - 1 and turn.published)) return;
+            before.graded.wait(io, window.awake, round + 1);
         }
 
         /// The turn of step `step` in round `round`, which its lane must have reached.

@@ -250,6 +250,36 @@ test "every width gives the same bytes on one worker and on several" {
     };
 }
 
+test "the latest order the waits allow gives the bytes of the earliest" {
+    // Oracle: one worker, which readies every lane before any lane sweeps. `late_ready` has
+    // each lane take up a round only after the step before it is through all of it: the
+    // opposite end of what threads may do, forced, so a value one phase shows and a later
+    // phase of the round overwrites differs on every run and not on some. On the fine grid,
+    // on the coarse one, whose guesses miss, and with crossings, which cut steps.
+    const gpa = testing.allocator;
+    var circuit = try circuits.cmosChain(gpa, .bsim4va, shape);
+    defer circuit.deinit();
+    const start = try circuits.cmosLow(gpa, shape);
+    defer gpa.free(start);
+    const watched = [_]tran.Crossing{.{ .node = .from(4), .threshold = circuits.cmos_supply_volts / 2 }};
+    defer windowed.late_ready = false;
+    for ([_]f64{ print_step, 5 * print_step }) |step| for ([_][]const tran.Crossing{ &.{}, &watched }) |crossings| {
+        var params = chainParams(start, step);
+        params.crossings = crossings;
+        for ([_]u32{ 2, 3, 4, 8 }) |lanes| {
+            var arena: std.heap.ArenaAllocator = .init(gpa);
+            defer arena.deinit();
+            windowed.late_ready = false;
+            const earliest = try transient(gpa, arena.allocator(), &circuit, params, lanes, 1);
+            windowed.late_ready = true;
+            const latest = try transient(gpa, arena.allocator(), &circuit, params, lanes, lanes);
+            try testing.expectEqual(earliest.steps.rounds, latest.steps.rounds);
+            try testing.expectEqual(earliest.steps.moves, latest.steps.moves);
+            try testing.expectEqualSlices(u8, std.mem.sliceAsBytes(earliest.data), std.mem.sliceAsBytes(latest.data));
+        }
+    };
+}
+
 test "every accepted step of a window passes ngspice's test and stands on ngspice's grid" {
     // Oracle: a certificate, step by step from the published points alone (`certify`). At
     // each, one Newton iteration built with the loop's own companion against the points
