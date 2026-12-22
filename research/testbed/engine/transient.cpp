@@ -51,7 +51,7 @@ void site_currents(Run& run, size_t k) {
 }
 
 // The exact linear step of lane k, given the updates of the lanes before it.
-void linear_step(Run& run, size_t k, std::vector<Carry>& carry) {
+void linear_step(Run& run, size_t k, std::vector<Carry>& carry, const Vec* known) {
     const Circuit& c = run.circuit;
     Lane& lane = run.window[k];
     const Past past{run, k};
@@ -81,7 +81,7 @@ void linear_step(Run& run, size_t k, std::vector<Carry>& carry) {
             if (c.source_of[c.pattern.column[p]] >= 0) r += (lane.G[p] + a * lane.C[p]) * lane.dx[c.pattern.column[p]];
         y[u] = -r;
     }
-    run.solve(lane, y);
+    if (known) y = *known; else run.solve(lane, y);
     for (int u = 0; u < c.unknowns; u++) lane.dx[c.node_of[u]] = y[u];
 
     // ngspice's test (niconv.c) reads every node and every source current.
@@ -128,10 +128,12 @@ bool on_the_grid(Run& run, Clock clock, const Lane& next) {
 Sweep sweep(Run& run) {
     Sweep result;
     std::vector<Carry> carry(run.window.size());
+    std::vector<Vec> known;
+    if (run.hooks.couple.call) run.hooks.couple(run, known);
     bool in_front = true;                       // every lane so far was accepted: this one is solved against published points
     for (size_t k = 0; k < run.window.size(); k++) {
         Lane& lane = run.window[k];
-        linear_step(run, k, carry);
+        linear_step(run, k, carry, known.empty() ? nullptr : &known[k]);
         const Answer answer = run.hooks.accept(run, lane);
         if (in_front && answer == Answer::accept) {
             const bool last_stage = lane.stage_index + 1 == lane.step.stages;

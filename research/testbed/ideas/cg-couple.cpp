@@ -1,0 +1,209 @@
+// idea: cg-couple
+// name: The window's coupling in time solved by a Krylov method, preconditioned by a matrix that is constant in time
+// changes: the exact all-at-once Newton system of r5w-W is solved by GMRES in place of the solves in a row. What is held
+//          constant over the window: by=free (wires, mean capacitances, `mean` times the mean channel conductance of each
+//          card), by=window (every device's own mean over the window: the best any constant matrix could know), by=lane
+//          (each step's own matrix, no coupling in time)
+// class: exact, at a stop that leaves Newton's rounds as they are
+// bench: tran
+// hooks: couple
+// term: rounds
+// options: by, mean=1, stop=1e-3 (share of the first residual, in tolerances), most=400, width of r5w-W
+// kill: a constant-in-time preconditioner (free or window) is dead when, at every width from 16 to 128 on logic_1k, the
+//       dependent rounds (evaluations of the window plus applications of the preconditioner) are over half of the least a
+//       window of one needs with the same preconditioner; Newton's rounds within 5% of the exact sweep's
+// kill-if: note("logic_1k", "applications") + note("logic_1k", "rounds_in_all") > 2000
+// record: ParaDiag's averaged Jacobian: 2 to 3 passes when linear, 319 to 540 once a transistor cuts off (round 1, A8, toy)
+#include "../engine/run.hpp"
+#include <algorithm>
+#include <cmath>
+#include <memory>
+
+namespace {
+
+double dot(const Vec& a, const Vec& b) { double t = 0; for (size_t i = 0; i < a.size(); i++) t += a[i] * b[i]; return t; }
+
+// y += entries x over the unknowns' rows and columns.
+void multiply(const Rows& rows, const Vec& entries, const double* x, double* y) {
+    for (int r = 0; r < rows.n; r++) { double t = 0; for (int p = rows.start[r]; p < rows.start[r + 1]; p++) t += entries[p] * x[rows.column[p]]; y[r] += t; }
+}
+
+struct Coupled {
+    Run& run;
+    const Rows& rows;
+    const int n, width;
+    std::vector<Vec> G, C;                          // each lane's, over the unknowns
+    std::vector<Vec> G0, C0, factor;                // the preconditioner's
+    bool in_time;                                   // does the preconditioner couple the lanes?
+
+    explicit Coupled(Run& r) : run(r), rows(r.unknown_rows), n(rows.n), width(r.window.size()), in_time(true) {}
+
+    Vec unknown(const Vec& slots) const {
+        Vec e(rows.column.size());
+        for (size_t s = 0; s < slots.size(); s++) if (run.entry_of_slot[s] >= 0) e[run.entry_of_slot[s]] = slots[s];
+        return e;
+    }
+    // The charge and current every lane hands on, and what the lanes before put into lane k's rows.
+    struct Memory { std::vector<Vec> charge, current; };
+    void earlier(const Memory& m, int k, Vec& into) const {
+        const Formula& f = run.window[k].formula;
+        for (int j = 1; j <= Formula::depth && j <= k; j++) {
+            if (f.q[j] == 0 && f.i[j] == 0) continue;
+            for (int u = 0; u < n; u++) into[u] += f.q[j] * m.charge[k - j][u] + f.i[j] * m.current[k - j][u];
+        }
+    }
+    void remember(Memory& m, int k, const Vec& C, const double* x, const Vec& before) const {
+        m.charge[k].assign(n, 0);
+        multiply(rows, C, x, m.charge[k].data());
+        m.current[k] = before;
+        for (int u = 0; u < n; u++) m.current[k][u] += run.window[k].formula.a * m.charge[k][u];
+    }
+    // y = A x for the whole window.
+    void apply(const Vec& x, Vec& y) const {
+        y.assign(x.size(), 0);
+        Memory m{std::vector<Vec>(width), std::vector<Vec>(width)};
+        Vec before(n);
+        for (int k = 0; k < width; k++) {
+            std::fill(before.begin(), before.end(), 0);
+            earlier(m, k, before);
+            remember(m, k, C[k], &x[(size_t)k * n], before);
+            double* out = &y[(size_t)k * n];
+            multiply(rows, G[k], &x[(size_t)k * n], out);
+            for (int u = 0; u < n; u++) out[u] += m.current[k][u];
+        }
+        run.count.products += width;
+        run.count.product_entries += 2 * width * (long)rows.column.size();
+    }
+    // x = P^-1 y; counted once, however it is done: constant in time, it has no chain of its own.
+    void precondition(const Vec& y, Vec& x) const {
+        x.resize(y.size());
+        Memory m{std::vector<Vec>(width), std::vector<Vec>(width)};
+        Vec before(n), right(n);
+        for (int k = 0; k < width; k++) {
+            std::fill(before.begin(), before.end(), 0);
+            if (in_time) earlier(m, k, before);
+            for (int u = 0; u < n; u++) right[u] = y[(size_t)k * n + u] - before[u];
+            run.solver->solve(run.window[k].A, factor[k], right, run.count);
+            std::copy(right.begin(), right.end(), x.begin() + (size_t)k * n);
+            if (in_time) remember(m, k, C0[k], right.data(), before);
+        }
+    }
+    // The right side: the residuals, with the updates of the source nodes and the shifts of the lanes before.
+    Vec right_side() const {
+        const Circuit& c = run.circuit;
+        std::vector<Vec> charge(width), current(width);
+        Vec b((size_t)width * n);
+        for (int k = 0; k < width; k++) {
+            const Lane& lane = run.window[k];
+            const Past past{run, (size_t)k};
+            Vec dx(c.nodes), carried(c.nodes), residual = lane.static_current;
+            for (size_t s = 0; s < c.sources.size(); s++) dx[c.sources[s].node] = run.source_at(s, lane.time) - lane.x[c.sources[s].node];
+            for (int v = 0; v < c.nodes; v++) residual[v] += lane.formula.a * lane.Q[v];
+            for (int j = 1; j <= Formula::depth; j++) {
+                const double q = lane.formula.q[j], i = lane.formula.i[j];
+                if (q == 0 && i == 0) continue;
+                const Point& p = past(j);
+                for (int v = 0; v < c.nodes; v++) residual[v] += q * p.Q[v] + i * p.I[v];
+                if (j <= k) for (int v = 0; v < c.nodes; v++) carried[v] += q * charge[k - j][v] + i * current[k - j][v];
+            }
+            charge[k] = lane.shift;
+            run.multiply(lane.C, dx, charge[k]);
+            current[k] = carried;
+            for (int v = 0; v < c.nodes; v++) current[k][v] += lane.formula.a * charge[k][v];
+            run.multiply(lane.G, dx, residual);
+            for (int u = 0; u < n; u++) b[(size_t)k * n + u] = -(residual[c.node_of[u]] + current[k][c.node_of[u]]);
+        }
+        return b;
+    }
+};
+
+void hold(Coupled& s, const std::string& by, double mean) {
+    Run& run = s.run;
+    const Circuit& c = run.circuit;
+    s.G0.resize(s.width); s.C0.resize(s.width); s.factor.resize(s.width);
+    Vec G(s.rows.column.size()), C(s.rows.column.size());
+    if (by == "lane") { s.in_time = false; s.G0 = s.G; s.C0 = s.C; }
+    else {
+        for (int k = 0; k < s.width; k++) for (size_t p = 0; p < G.size(); p++) { G[p] += s.G[k][p] / s.width; C[p] += s.C[k][p] / s.width; }
+        if (by == "free") {
+            std::fill(G.begin(), G.end(), 0);
+            auto put = [&](int slot, double v) { if (run.entry_of_slot[slot] >= 0) G[run.entry_of_slot[slot]] += v; };
+            for (size_t i = 0; i < c.resistors.size(); i++) { const double g = 1 / c.resistors[i].value; const auto& t = c.resistor_slots[i]; put(t[0], g); put(t[1], -g); put(t[2], -g); put(t[3], g); }
+            Vec sum(c.cards.size()), met(c.cards.size());
+            for (const Lane& lane : run.window) for (size_t i = 0; i < c.devices.size(); i++) { sum[c.devices[i].card] += std::fabs(lane.device[i].model.g[0]); met[c.devices[i].card]++; }
+            for (size_t i = 0; i < c.devices.size(); i++) {
+                const auto& t = c.device_slots[i];
+                const double g = mean * sum[c.devices[i].card] / met[c.devices[i].card] + 1e-9;
+                put(t[0], g); put(t[2], -g); put(t[8], -g); put(t[10], g);
+            }
+        }
+        for (int k = 0; k < s.width; k++) { s.G0[k] = G; s.C0[k] = C; }
+    }
+    Vec A(G.size());
+    std::vector<double> lengths;
+    for (int k = 0; k < s.width; k++) {
+        const double a = run.window[k].formula.a;
+        for (size_t p = 0; p < A.size(); p++) A[p] = s.G0[k][p] + a * s.C0[k][p];
+        if (!run.solver->factor(A, s.factor[k], run.count)) refuse("the held matrix is singular");
+    }
+}
+
+} // namespace
+
+IDEA(couple, "cg-couple") {
+    const std::string by = run.options.count("by") ? run.options.at("by") : "free";
+    const double mean = run.option("mean", 1), stop = run.option("stop", 1e-3);
+    const int most = run.option("most", 400);
+    run.hooks.couple.replace(idea, [=](Run& run, std::vector<Vec>& dx) {
+        Coupled s(run);
+        const int n = s.n, width = s.width;
+        for (const Lane& lane : run.window) { s.G.push_back(s.unknown(lane.G)); s.C.push_back(s.unknown(lane.C)); }
+        hold(s, by, mean);
+        Vec b = s.right_side(), scale(b.size());
+        for (int k = 0; k < width; k++) for (int u = 0; u < n; u++) {
+            const Lane& lane = run.window[k];
+            double diagonal = 0;
+            for (int p = s.rows.start[u]; p < s.rows.start[u + 1]; p++) if (s.rows.column[p] == u) diagonal = std::fabs(lane.A[p]);
+            scale[(size_t)k * n + u] = 1 / (diagonal * (run.tolerance.rel * std::fabs(lane.x[run.circuit.node_of[u]]) + run.tolerance.volt));
+        }
+        // GMRES on the right of the preconditioner, orthogonalised twice, no restart.
+        std::vector<Vec> V, Z, H;
+        Vec r = b, x(b.size()), g{0}, cosine, sine;
+        for (size_t i = 0; i < r.size(); i++) r[i] *= scale[i];
+        const double first = std::sqrt(dot(r, r));
+        g[0] = first;
+        V.push_back(r);
+        if (first > 0) for (double& v : V[0]) v /= first;
+        int used = 0;
+        for (double left = first; first > 0 && left > stop * first && used < most; used++) {
+            Vec y = V.back(), z, w;
+            for (size_t i = 0; i < y.size(); i++) y[i] /= scale[i];
+            s.precondition(y, z);
+            s.apply(z, w);
+            for (size_t i = 0; i < w.size(); i++) w[i] *= scale[i];
+            Vec h(used + 2);
+            for (int pass = 0; pass < 2; pass++) for (int j = 0; j <= used; j++) { const double f = dot(w, V[j]); h[j] += f; for (size_t i = 0; i < w.size(); i++) w[i] -= f * V[j][i]; }
+            h[used + 1] = std::sqrt(dot(w, w));
+            if (h[used + 1] > 0) for (double& v : w) v /= h[used + 1];
+            for (int j = 0; j < used; j++) { const double t = cosine[j] * h[j] + sine[j] * h[j + 1]; h[j + 1] = cosine[j] * h[j + 1] - sine[j] * h[j]; h[j] = t; }
+            const double size = std::hypot(h[used], h[used + 1]);
+            cosine.push_back(h[used] / size); sine.push_back(h[used + 1] / size);
+            h[used] = size;
+            g.push_back(-sine[used] * g[used]); g[used] *= cosine[used];
+            left = std::fabs(g[used + 1]);
+            V.push_back(std::move(w)); Z.push_back(std::move(z)); H.push_back(std::move(h));
+        }
+        for (int j = used - 1; j >= 0; j--) {
+            for (int i = j + 1; i < used; i++) g[j] -= H[i][j] * g[i];
+            g[j] /= H[j][j];
+            for (size_t i = 0; i < x.size(); i++) x[i] += g[j] * Z[j][i];
+        }
+        auto& notes = run.count.notes;
+        notes["applications"] += used;
+        notes["most"] = std::max(notes["most"], (double)used);
+        notes["rounds_in_all"]++;
+        notes["given_up"] += used == most;
+        dx.assign(width, Vec(n));
+        for (int k = 0; k < width; k++) std::copy(x.begin() + (size_t)k * n, x.begin() + (size_t)(k + 1) * n, dx[k].begin());
+    });
+}
