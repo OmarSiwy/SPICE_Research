@@ -30,7 +30,7 @@ def main():
     testbed.build()
     full = price.Prices()
     without = None if term in ("iterations", "steps") else price.Prices(without=(term,))
-    print(f"{'case':18s} most `{term}` could save: time on 1, 4, 16, 64 cores, with a card")
+    print(f"{'case':18s} most `{term}` could save: time on 1, 4, 16, 32, 64 cores, with a card")
     for case in chosen:
         bench = "op" if case.startswith("op_") else "dc" if case.startswith("dc_") else "tran"
         result = testbed.run(bench, case, ideas, full, keep_rounds=True)
