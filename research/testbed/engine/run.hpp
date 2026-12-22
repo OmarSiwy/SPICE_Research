@@ -72,7 +72,7 @@ struct Lane : Point {
     int stage_index = 0;
     Formula formula;
     int iterations = 0;         // linear systems formed at this time
-    bool evaluated = false;     // since the time was last set
+    bool evaluated = false;     // a factor exists for the time the lane now has
     bool limited = false;       // some device's junction was limited: ngspice refuses to accept
     bool values_only = false;   // set before evaluating: this iterate keeps the partials and the factor
     bool full_next = false;     // set by Answer::again
@@ -86,6 +86,7 @@ struct Lane : Point {
     Vec source_current;
     long evaluated_devices = 0, value_devices = 0, tested_devices = 0;  // this round
     long pairs = 0, factored = 0, solved = 0, stamped = 0;              // this round
+    void clear_work() { evaluated_devices = value_devices = tested_devices = pairs = factored = solved = stamped = 0; }
 };
 
 // The points before a lane: past(1) is the one before it, a lane of the window or an accepted point.
@@ -180,7 +181,8 @@ struct Run {
     void solve(Lane& lane, Vec& y);
     void multiply(const Vec& entries, const Vec& x, Vec& y); // y += entries x over Circuit::pattern
     void install_solver(const std::string& idea, std::shared_ptr<LinearSolver> s);
-    void end_round(size_t retired);                          // logs the round for price.py
+    void end_round(size_t retired);                          // logs the window's work as one round, for price.py
+    void end_round_of(Lane& lane);                           // the same for work on one lane outside the time loop; clears it
     Lane make_lane();
 
     Rows unknown_rows;                                      // the solver's pattern

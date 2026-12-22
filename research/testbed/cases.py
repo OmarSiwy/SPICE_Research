@@ -34,7 +34,7 @@ GROUPS = {
     "truncation": (["logic_100_t50", "sampler_100_t50"], ["logic_1k_t50", "sampler_1k_t50"]),
     "linear": (["logic_100_rc", "mesh_100"], ["logic_1k_rc", "mesh_600"]),
     "shuffled": (["tran_post_200_shuffled"], ["tran_post_200_shuffled"]),
-    "large": (["sram_1k"], ["sram_10k"]),
+    "large": (["logic_1k"], ["sram_10k"]),
     "edges": (["pulse_train"], ["pulse_train"]),
     "op": (["op_chain_100", "op_mesh_1k", "ring_100", "logic_100", "sram_100", "sampler_100"], ["op_chain_1k", "op_mesh_1k", "op_mesh_1k_shuffled", "ring_1k", "logic_1k", "sram_1k", "sampler_1k"]),
     "sweep": (["dc_sweep_64"], ["dc_sweep_64", "dc_sweep_1024"]),

@@ -131,6 +131,9 @@ void solve_block(Run& run, Lane& lane, const Ints& block, const std::vector<std:
         for (int k = n - 1; k >= 0; k--) { for (int j = k + 1; j < n; j++) y[k] -= a[k * n + j] * y[j]; y[k] /= a[k * n + k]; }
         run.count.factor_pairs += (long)n * n * n / 3;
         run.count.solve_entries += (long)n * n;
+        lane.pairs += (long)n * n * n / 3;
+        lane.solved += (long)n * n;
+        run.end_round_of(lane);                            // block after block: exact for a chain, too dear for a wide circuit
         run.count.notes["block_iterations"]++;
         double worst = 0;
         for (int k = 0; k < n; k++) {
@@ -160,6 +163,7 @@ IDEA(torn_start, "r5t-R2") {
         for (size_t i = 0; i < all.size(); i++) { all[i] = i; const double s = c.devices[i].sign; points[i] = {s * .1, s * .6, 0, 0}; }
         run.evaluate_devices(lane, all, points);
 
+        run.end_round_of(lane);
         const Ints origin = held_nodes(run, lane, wires);
         std::vector<char> free(c.nodes, 0);
         for (int n = 1; n < c.nodes; n++) { if (origin[n] >= 0) lane.x[n] = lane.x[origin[n]]; else free[n] = 1; }

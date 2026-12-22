@@ -100,14 +100,24 @@ void Run::install_solver(const std::string& idea, std::shared_ptr<LinearSolver> 
     solver = std::move(s);
 }
 
+// A line of the round log: lanes, retired, then per lane: evaluations, value evaluations, tests, stamped values, factor
+// pairs, factor entries, solve entries.
+static void log_lane(FILE* log, const Lane& l) {
+    std::fprintf(log, " %ld %ld %ld %ld %ld %ld %ld", l.evaluated_devices, l.value_devices, l.tested_devices, l.stamped, l.pairs, l.factored, l.solved);
+}
+
 void Run::end_round(size_t retired) {
     count.rounds++;
     if (!round_log) return;
-    // lanes, retired, then per lane: evaluations, value evaluations, tests, stamped values, factor pairs, factor entries, solve entries
     std::fprintf(round_log, "%zu %zu", window.size(), retired);
-    for (const Lane& l : window)
-        std::fprintf(round_log, " %ld %ld %ld %ld %ld %ld %ld", l.evaluated_devices, l.value_devices, l.tested_devices, l.stamped, l.pairs, l.factored, l.solved);
+    for (const Lane& lane : window) log_lane(round_log, lane);
     std::fprintf(round_log, "\n");
+}
+
+void Run::end_round_of(Lane& lane) {
+    count.rounds++;
+    if (round_log) { std::fprintf(round_log, "1 0"); log_lane(round_log, lane); std::fprintf(round_log, "\n"); }
+    lane.clear_work();
 }
 
 Lane Run::make_lane() {

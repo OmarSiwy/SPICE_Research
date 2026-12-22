@@ -11,7 +11,7 @@
 // record: factors x0.711 on tran_chain_100 and x0.62 on tran_post_200, along ngspice's own iterates (r5 solver, S7).
 //         Run forward they are 0.61 and 0.55: the record measured a step's first update from the last solution, because
 //         its dumps do not hold the predicted point, and so held the factor less often than its own rule allows. With
-//         that distance in place of the true one the testbed gives 0.72 and 0.63.
+//         that distance in place of the true one the testbed gives 0.72 and 0.63. The sweeps: 0.72 and 0.52.
 #include "../engine/run.hpp"
 #include <map>
 #include <memory>
@@ -22,7 +22,7 @@ IDEA(held_factor, "ES-C2") {
     run.hooks.evaluate.wrap([=](auto inner) {
         return [=](Run& run, Lane& lane) {
             (*last_update)[lane.id] = lane.worst;
-            lane.values_only = lane.iterations >= 1 && !lane.full_next && !lane.factor.empty() && lane.worst <= gate;
+            lane.values_only = lane.iterations >= 1 && lane.evaluated && !lane.full_next && lane.worst <= gate;
             inner(run, lane);
         };
     });

@@ -5,8 +5,8 @@
 // bench: tran, dc
 // hooks: evaluate
 // term: evaluations
-// kill: under 1.3x fewer evaluations on logic_100, or any change of steps or iterations on a transient case
-// kill-if: saving("logic_100", "evaluations") < 1.3 or not same_counts("quiet", "busy")
+// kill: under 1.3x fewer evaluations on random logic of 1,000 transistors (r5 timeloop), or any change of steps or iterations on a transient case
+// kill-if: saving("logic_1k", "evaluations") < 1.3 or not same_counts("quiet", "busy")
 // record: 16,904 of 58,900 evaluations left on tran_chain_100 and 5,274 of 95,200 on tran_post_200 (r5 small, section 2)
 #include "../engine/run.hpp"
 #include <algorithm>

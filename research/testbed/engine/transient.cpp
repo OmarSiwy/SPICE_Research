@@ -10,8 +10,7 @@ const Point& Past::operator()(int back) const {
 }
 
 void parallel_phase(Run& run, Lane& lane) {
-    lane.evaluated_devices = lane.value_devices = lane.tested_devices = 0;
-    lane.pairs = lane.factored = lane.solved = lane.stamped = 0;
+    lane.clear_work();
     lane.limited = lane.values_only = false;
     run.hooks.evaluate(run, lane);
     lane.full_next = false;

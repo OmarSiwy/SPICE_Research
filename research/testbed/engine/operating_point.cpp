@@ -27,7 +27,7 @@ void place_cold(Run& run, Lane& lane) {
 Vec one_iteration(Run& run, Lane& lane, Mode mode) {
     const Circuit& c = run.circuit;
     lane.formula = {};
-    lane.evaluated_devices = lane.value_devices = lane.tested_devices = lane.pairs = lane.factored = lane.solved = lane.stamped = 0;
+    lane.clear_work();
     lane.values_only = false;
     lane.limited = mode == Mode::junction;                 // b4ld.c: `Check` stays 1 at the cold start
     if (mode == Mode::junction) place_cold(run, lane);
@@ -92,10 +92,8 @@ Vec one_iteration(Run& run, Lane& lane, Mode mode) {
         lane.source_current[s] = -sum;
         if (!(std::fabs(-sum - before) <= t.rel * std::max(std::fabs(sum), std::fabs(before)) + t.current)) lane.sources_settled = false;
     }
-    run.window.clear();
-    if (run.round_log) run.window.push_back(lane);         // the round log reads the window
-    run.end_round(0);
-    run.window.clear();
+    lane.evaluated = true;
+    run.end_round_of(lane);
     return next;
 }
 
