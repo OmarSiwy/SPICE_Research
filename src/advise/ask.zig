@@ -93,11 +93,16 @@ pub const Option = struct {
     seconds: Range,
     standing: Standing,
 
-    /// What the time rests on: the weakest basis of its queries, by the time of each.
+    /// What the time rests on: the weakest basis among the queries that make
+    /// up all but a twentieth of it. The set-up is left out: it was timed just now.
     pub fn basis(option: *const Option) Basis {
+        var total: f64 = 0;
+        for (option.queries) |told| if (told.forecast) |*one| {
+            total += one.seconds.middle;
+        };
         var weakest: Basis = .measured;
         for (option.queries) |told| if (told.forecast) |*one| {
-            if (one.seconds.middle * 20 > option.seconds.middle) weakest = weakest.weaker(one.basis());
+            if (one.seconds.middle * 20 > total) weakest = weakest.weaker(one.basis());
         };
         return weakest;
     }
