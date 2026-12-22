@@ -6,8 +6,8 @@
 
 | Idea | Bound or question | Measured | Kill line | Verdict |
 |---|---|---|---|---|
-| r5w-order, cA11-WR, cF07 | sweeps in signal-flow order | **10.7x ngspice KLU on logic_10k, one core** (1.12 against 11.99 s); 0.03 of the limit | sweeps to 1 mV: passed. First program: 15x, **missed** | taken; the program is dead by its line |
-| cA11-MLN | block solves before each global system | alone 1.20x; repaired and with ce-early, ce-publish 1.76x fewer systems, 1.42x on logic_10k; no worse on 22 cases | 1.2x: missed alone | taken, not yet run on ring_10k, sram_10k, sampler_1k, mesh_600, a layout |
+| r5w-order, cA11-WR, cF07 | sweeps in signal-flow order | **10.7 to 12.0x ngspice KLU on logic_10k, one core; 0.77x and 0.27x on extracted layouts**; 0.03 of the limit | sweeps to 1 mV: passed. Both programs: 15x, **missed** | taken; the programs are dead by their line |
+| cA11-MLN | block solves before each global system | alone 1.20x; repaired and with ce-early, ce-publish 1.76x fewer systems, 1.42x on logic_10k; 1.71x on sram_10k, 2.01x on mesh_600; no worse on 26 cases | 1.2x: missed alone | taken, not yet run on a layout |
 | cA11-MOTIS | one sweep a step | worse on 20 of 20 | class | dead |
 | r5w-pred | perfect guess 1.17 to 1.46x | last period 1.09x | 1.15x | dead |
 | ES-C3 | - | 2.00x fewer solves, device-free, equal bits | equal bits | taken |
@@ -34,7 +34,13 @@
 | Y3b | - | 11 to 32% off | 10% | dead |
 | cF12-LIM | 1 step for 1 without wires, 100 for 1 with | - | 10x: not met | open: `cp-explicit` (batch `paths`) decides |
 | WIN | - | - | - | settled by batch `card` |
-PENDING
+| r5s-D7 | - | 2.0 to 2.7x fewer iterations, worse on 17 of 20; 15 and 13 at a half and a quarter of the tolerance | iterations: passed; class: failed | dead |
+| D-SC4 | - | 0 iterations in 26 runs, equal bits | 1% | dead |
+| D-P6c | 2x | 1.58x fewer GMRES iterations | 1.3x | taken |
+| RQ-39 | - | names the wrong solver on 3 of 6; the drive's corners name the right one on all 6 | 1 wrong | dead as stated |
+| Y3c | - | 0.94 to 1.10x | 1.15x | dead |
+| SH-limit | - | 264 to 165 iterations with the clamp, 699 to 913 without | 20% | taken with the clamp |
+| D-P4b | - | not run: queued as run/it-11 | 1.3x | open |
 
 ## Survivors together
 
@@ -43,10 +49,24 @@ The relaxation is another loop: of these it uses only the published last iterate
 
 ## The relaxation
 
-- One core, alternating with ngspice 45.2 KLU, same bits both times. First run: 12.69 against 2.07 s, 6.1x, **with a compiler beside it**. Repeat: 11.99 (11.02 to 12.84) against 1.12 s (0.98 to 1.67), 10.7x, medians of five.
-- Time: block solves 35%, evaluation 25%, truncation bound 18%, gathering and replay test 18%.
-- logic_10k is 3,000 blocks of one or two unknowns in 24 levels; 2.52x fewer evaluations.
-- Layouts need the supply mesh cut from the blocks, or one block holds 95%. caravel_clocking then takes 15 to 21 sweeps a step, digital_pll 59 to 84: the open problem.
+Seconds of the time loop, one core, interleaved with ngspice 45.2 KLU:
+
+| Turn on logic_10k | ngspice | First program | Packed |
+|---|---|---|---|
+| 1, median of 3, **a compiler beside it** | 12.69 | 2.07 (6.1x) | - |
+| 2, median of 5 | 11.99 | 1.12 (10.7x) | - |
+| 3, median of 5 | 13.65 | 1.25 (10.9x) | 1.14 (12.0x) |
+| 4, median of 9 | 14.41 | 1.27 (11.3x) | 1.20 (12.0x) |
+
+Repeats lie up to 60% apart. Blocks in flight (4, 8, 16, 64) differ by less than that.
+
+**logic_10k is not typical.** Packed against ngspice, median of three, others using 14% of a core: tran_chain_1k 9.4x, ring_1k 2.5x, ring_10k 2.4x, sram_1k 1.8x, mesh_600 1.8x, sampler_1k 1.7x, logic_1k 1.3x, logic_1k_rc 1.2x, **caravel_clocking 0.77x, digital_pll 0.27x**. ngspice spends 4.3 us a transistor and iteration on logic_10k, on KLU's factor, and 0.7 to 1.8 us elsewhere. The relaxation wins what the global factor costs.
+
+**digital_pll** needs 86 sweeps a step: one slow direction, 0.94 left each sweep. A jump along it (`mode=1`) takes 1.8x fewer at a window of eight, 2.4x at one step, over the first 40 steps; its class is not known (run/it-11).
+
+**Choice from the graph alone** (`choose.py`): relax where no channel hangs on a cut wire mesh and no block has over 64 unknowns. Right on all 8 cases of 1,000 transistors or more, wrong on 4 of 24 in all, so dead by its line. Better, untested: the flops of the global factor, known before the run.
+
+**Way out:** a step that does not settle, or a block without an answer, goes to Newton on the whole circuit. Both forced on six circuits: equal bits, inside the class.
 
 ## What surprised
 
@@ -62,7 +82,8 @@ The relaxation is another loop: of these it uses only the published last iterate
 
 ## What I distrust
 
-- One timed circuit, on a shared two-core host; its extremes give 6.6x to 13.1x.
-- Every prior price of the relaxation was 4 to 6 times too low.
+- Times from a shared two-core host.
+- The class of the packed program: a bug (the step after a source corner ten times too long) passed the large cases and showed on five small ones. Fixed; the full class run is run/it-13.
+- Every price of the relaxation was too low, by up to 7 times on digital_pll.
 - One circuit with a fold; operating points on chains of one inverter.
-- The mesh code of the layouts has one accuracy run.
+- Periodic ideas: toy transistors, four to six circuits.

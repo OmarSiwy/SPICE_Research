@@ -178,6 +178,8 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). Parallel-in
 
 ### r5s-D7 Many small steps of one iteration each: DISCARDED
 
+**2026-12-22, campaign.** Every step is accepted after its first solve, whose update is taken; tighter tolerances give the smaller steps the idea asks for. It passed its line, which asked only for iterations at equal error in the mean of a group (2.29x on quiet, 2.19x on busy, 1.80x on truncation, 1.73x on gain). Case by case it is **worse:** over the added-error limit on 17 of 20, by up to 316 times (`chain_analog`), 83 times on `sampler_100`. Against ngspice at the same tolerance its total error is still larger on 15 of 20 at a half and on 13 of 20 at a quarter, so finer steps do not buy it back: the error of one iteration falls with the step no faster than ngspice's own truncation. [report](../../../research/campaign/iterations/REPORT.md).
+
 - **What it is.** Game physics' sub-stepping: divide a step and take one Newton iteration in each part.
 - **Reasoning.** Closed on [r1-A14](04a-steps-and-skipping.md#r1-a14-one-solve-a-step-linearly-implicit-methods-open-re-judge)'s 2.2 times error, with "no new evidence".
 - **Assumed; does it still hold?** Rests on the same unequal comparison. As stated it lengthens the chain of steps, so the higher-order one-solve methods are the form worth testing.

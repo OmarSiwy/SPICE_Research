@@ -212,7 +212,7 @@ r5s-D12	closed, measured: its verdict	not judged
 r5s-D2	closed, measured: its verdict	not judged
 r5s-D3	closed, measured: its verdict	not judged
 r5s-D4	closed, measured: its verdict	not judged
-r5s-D7	closed, argued: its verdict	not judged
+r5s-D7	closed, measured: worse than ngspice on 17 of 20 cases at its own tolerance, and on 15 and 13 at a half and a quarter of it	closed: one round a step instead of 2.3, but the error is the same on a card
 r5s-D8	closed, argued: its verdict	closed, priced: the pull is 1.6% of the loop of logic_10k and each colour costs a launch of 3.3 us
 r5s-D9	changes no cost	changes no cost
 r5s-S6	changes no cost	changes no cost
