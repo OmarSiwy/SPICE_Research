@@ -59,6 +59,42 @@
    "steps": 101
   }
  },
+ "logic_1k_e1": {
+  "files": {
+   ".fine": "d61b915aa219012c",
+   ".ngspice": "373e3a612441a632",
+   ".txt": "0fb3c33c9f836ec6"
+  },
+  "tran": {
+   "iterations": 1600,
+   "rejected": 1,
+   "steps": 598
+  }
+ },
+ "logic_1k_e10": {
+  "files": {
+   ".fine": "a2a816d315efeb0f",
+   ".ngspice": "a73d936f23918384",
+   ".txt": "3953e03a46eaa125"
+  },
+  "tran": {
+   "iterations": 1344,
+   "rejected": 25,
+   "steps": 455
+  }
+ },
+ "logic_1k_e50": {
+  "files": {
+   ".fine": "b0d342ba3ed92c04",
+   ".ngspice": "435f006dd51cce85",
+   ".txt": "97d2372bba8c22d1"
+  },
+  "tran": {
+   "iterations": 1177,
+   "rejected": 0,
+   "steps": 439
+  }
+ },
  "logic_clocked": {
   "files": {
    ".fine": "c1032fdb2297a744",
@@ -107,6 +143,42 @@
    "steps": 419
   }
  },
+ "sampler_1k_e1": {
+  "files": {
+   ".fine": "e1690c955ab148a3",
+   ".ngspice": "5edadf5b6ea4181c",
+   ".txt": "724f4af2ab01ee4c"
+  },
+  "tran": {
+   "iterations": 710,
+   "rejected": 0,
+   "steps": 289
+  }
+ },
+ "sampler_1k_e10": {
+  "files": {
+   ".fine": "0457397c97bb04f3",
+   ".ngspice": "4c482f412b3754e7",
+   ".txt": "bbe73660fda7e92b"
+  },
+  "tran": {
+   "iterations": 655,
+   "rejected": 0,
+   "steps": 258
+  }
+ },
+ "sampler_1k_e50": {
+  "files": {
+   ".fine": "48d4aec2e6f06a24",
+   ".ngspice": "df762144be4212e3",
+   ".txt": "082c2429613800a5"
+  },
+  "tran": {
+   "iterations": 659,
+   "rejected": 0,
+   "steps": 259
+  }
+ },
  "skew_150": {
   "files": {
    ".fine": "0a4f9702e79cdcd1",
@@ -141,6 +213,42 @@
    "iterations": 1989,
    "rejected": 0,
    "steps": 967
+  }
+ },
+ "sram_1k_e1": {
+  "files": {
+   ".fine": "8796f22009228479",
+   ".ngspice": "ed740ef6cd893909",
+   ".txt": "867c76272793543c"
+  },
+  "tran": {
+   "iterations": 430,
+   "rejected": 4,
+   "steps": 177
+  }
+ },
+ "sram_1k_e10": {
+  "files": {
+   ".fine": "71272d1bcbc8b829",
+   ".ngspice": "fbc44b7bc8eacd4a",
+   ".txt": "aaa74f85b6b71c91"
+  },
+  "tran": {
+   "iterations": 409,
+   "rejected": 9,
+   "steps": 160
+  }
+ },
+ "sram_1k_e50": {
+  "files": {
+   ".fine": "ddb75e15155d1afe",
+   ".ngspice": "c1aea4bf8f8792f5",
+   ".txt": "00c5c1d816579adb"
+  },
+  "tran": {
+   "iterations": 344,
+   "rejected": 0,
+   "steps": 141
   }
  },
  "tran_chain_10k": {
