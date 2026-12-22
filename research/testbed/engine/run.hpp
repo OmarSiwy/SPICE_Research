@@ -95,22 +95,25 @@ struct Past { const Run& run; size_t lane; const Point& operator()(int back) con
 
 [[noreturn]] void refuse(const std::string& why);      // ends the program: the runner reports it as a conflict
 
-// A function of ngspice's that an idea may replace or wrap. Two ideas that replace the same one do not combine.
+// A function of ngspice's that an idea may replace or wrap. Two ideas that replace the same one do not combine; any
+// number may wrap it, in the order the ideas are named, whoever replaces what they wrap.
 template <class F> struct Hook {
     std::function<F> call;
-    std::string owner;
-    void ngspice(std::function<F> f) { call = std::move(f); }
+    void ngspice(std::function<F> f) { inside = std::move(f); compose(); }
     void replace(const std::string& idea, std::function<F> f) {
         if (!owner.empty()) refuse(idea + " and " + owner + " replace the same hook");
-        if (wrapped) refuse(idea + " replaces a hook that is already wrapped: name it before the idea that wraps");
         owner = idea;
-        call = std::move(f);
+        inside = std::move(f);
+        compose();
     }
     // `make` receives the function so far and returns the new one.
-    template <class Make> void wrap(Make make) { call = make(call); wrapped = true; }
+    void wrap(std::function<std::function<F>(std::function<F>)> make) { wrappers.push_back(std::move(make)); compose(); }
     template <class... A> auto operator()(A&&... a) const { return call(std::forward<A>(a)...); }
 private:
-    bool wrapped = false;
+    std::string owner;
+    std::function<F> inside;
+    std::vector<std::function<std::function<F>(std::function<F>)>> wrappers;
+    void compose() { call = inside; for (auto& make : wrappers) call = make(call); }
 };
 
 struct Hooks {

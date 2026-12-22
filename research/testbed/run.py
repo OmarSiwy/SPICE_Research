@@ -77,6 +77,8 @@ class Judge:
                 "error_ratio": ratio, "same_counts": same, "iterations": iterations, "min": min, "max": max}
 
     def verdict(self, header):
+        if any("refused" in r for r in self.rows):
+            return "NOT JUDGED: " + next(r["refused"] for r in self.rows if "refused" in r)
         rule = header.get("kill-if")
         if not rule:
             return "no kill-if line: read the kill line yourself"
@@ -91,6 +93,7 @@ def rows_of(bench, ideas, prices, options, settings):
     if bench == "matrix":
         return matrix_rows(chosen, ideas, settings, options)
     scales = testbed.SCALES if bench == "tran" else (1,)
+    # The baseline takes the tolerances of --set but not an idea's own options, which it would not read.
     jobs = [((bench, case, who, prices), {**settings, "scale": s}) for _, case in chosen for who in ((), ideas) for s in scales]
     results = testbed.many(jobs)
     rows = []
@@ -107,7 +110,7 @@ def rows_of(bench, ideas, prices, options, settings):
             continue
         mine, theirs = testbed.work_of(idea[at]), testbed.work_of(base[at])
         row.update(slim(idea[at]))
-        row["saving"] = {t: theirs[t] / mine[t] if mine[t] else math.inf if theirs[t] else 1.0 for t in mine}
+        row["saving"] = {t: testbed.ratio(theirs[t], mine[t]) for t in mine}
         row["same_counts"] = all(idea[at]["counts"][c] == base[at]["counts"][c] for c in ("steps", "rejected", "iterations"))
         if bench == "tran":
             row["error_ratio"] = max(idea[at]["error"][n] / base[at]["error"][n] for n in ("worst", "rms"))
@@ -129,7 +132,7 @@ def matrix_rows(chosen, ideas, settings, options):
             rows.append({"bench": "matrix", "group": group, "case": case, "refused": str(why), "saving": {}, "equal": None, "error_ratio": math.inf, "same_counts": False, "counts": {"iterations": math.inf}})
             continue
         base, idea = result["reference"], result.get("idea", result["reference"])
-        over = lambda a, b: a / b if b else math.inf if a else 1.0
+        over = testbed.ratio
         saving = {t: over(base["counts"][t], idea["counts"][t]) for t in ("factors", "factor_pairs", "factor_entries", "solves", "solve_entries", "bytes")}
         saving.update({f"us_{t}": over(base["us"][t], idea["us"][t]) for t in base["us"]})
         saving["us_factor_solve"] = over(base["us"]["factor"] + base["us"]["solve"], idea["us"]["factor"] + idea["us"]["solve"])
@@ -169,6 +172,8 @@ def show(title, header, rows):
             print(f"  {'':18s}{counts} | {r['error_ratio']:5.2f}x | {tail}")
         for group in dict.fromkeys(r["group"] for r in part):
             here = [r for r in part if r["group"] == group]
+            if any("refused" in r for r in here):
+                continue
             mean = lambda t: geometric((r["equal"] or {}).get(t) for r in here)
             print(f"  {group + ', mean':18s}{'':63s} | {'':6s} | {mean(term):5.2f}  " + " ".join(f"{mean(f'time_{k}'):5.2f}" for k in ("1", "4", "16", "64", "card")))
 

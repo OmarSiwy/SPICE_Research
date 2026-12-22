@@ -6,8 +6,9 @@
 // bench: tran
 // hooks: propose, judge, bound, formula, predict
 // term: steps
-// options: corner=1: the step that starts on a breakpoint takes its first stage by backward Euler, because the charge
-//          currents before a corner of a source are not those after it. corner=0: as the core has it (DECISIONS T10)
+// options: corner=0: as the core has it (DECISIONS T10). corner=1: the step that starts on a breakpoint takes its first
+//          stage by backward Euler, since a gate at a source sees its charge current jump at the corner; without it the
+//          steps after a corner are rejected again and again (312 of 760 attempts on logic_100)
 // kill: under 1.5x fewer steps at equal error on the truncation group, or over 1.36x the iterations
 // kill-if: at_equal_error("truncation", "steps") < 1.5 or at_equal_error("truncation", "iterations") < 0.73
 // record: 1.53 to 1.91x fewer steps for 1.01 to 1.36x the iterations at equal error, on pulse trains (DECISIONS T11)
@@ -39,7 +40,7 @@ IDEA(trbdf2, "r2-B5") {
             step.limit = Limit::breakpoint;
         }
         step.h = c.next_step;
-        if (run.option("corner", 1) && (on_corner || c.first)) step.order = 1;
+        if (run.option("corner", 0) && (on_corner || c.first)) step.order = 1;
         return step;
     });
     run.hooks.judge.replace(idea, [](Run&, Clock& c, const Step& step, const Bound& bound) {

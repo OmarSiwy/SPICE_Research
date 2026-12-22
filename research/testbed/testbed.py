@@ -50,7 +50,7 @@ def build():
         raise SystemExit(done.stdout + done.stderr)
 
 
-def run(bench, case, ideas=(), prices=None, **options):
+def run(bench, case, ideas=(), prices=None, keep_rounds=False, **options):
     """One run; with `prices` its modelled times too (`modelled`, in ms)."""
     with tempfile.TemporaryDirectory() as work:
         command = [PROGRAM, bench, case, f"ideas={','.join(ideas)}", f"data={DATA}"] + [f"{k}={v}" for k, v in options.items()]
@@ -59,7 +59,7 @@ def run(bench, case, ideas=(), prices=None, **options):
             command.append(f"rounds={log}")
         done = subprocess.run(command, capture_output=True, text=True)
         if done.returncode == 3:
-            raise Refused(done.stderr.strip())
+            raise Refused(done.stderr.strip().removeprefix("refused: "))
         if done.returncode != 0:
             raise SystemExit(f"{' '.join(command)}\n{done.stderr[-2000:]}")
         result = json.loads(done.stdout)
@@ -67,18 +67,27 @@ def run(bench, case, ideas=(), prices=None, **options):
             counts = result["counts"]
             result["rounds"] = price.read_log(log)
             result["modelled"] = {k: v / 1e3 for k, v in price.modelled(prices, result["rounds"], result["size"], counts["steps"] + counts["rejected"]).items()}
-            if not options.pop("keep_rounds", False):
+            if not keep_rounds:
                 del result["rounds"]
         return result
+
+
+BASELINES = {}   # a batch asks for the same baseline once an idea
 
 
 def many(jobs):
     """Runs several at once; counts do not depend on load. A refusal comes back in place of its result."""
     def one(job):
+        (_, _, ideas, _), key = job[0], repr(job)
+        if key in BASELINES:
+            return BASELINES[key]
         try:
-            return run(*job[0], **job[1])
+            result = run(*job[0], **job[1])
         except Refused as why:
-            return {"refused": str(why)}
+            result = {"refused": str(why)}
+        if not ideas:
+            BASELINES[key] = result
+        return result
     with ThreadPoolExecutor(os.cpu_count()) as pool:
         return list(pool.map(one, jobs))
 
@@ -115,17 +124,32 @@ class Curve:
         return {k: between(w0[k], w1[k]) for k in w0}, "="
 
 
+CLOSE = 0.05
+
+
+def ratio(before, after):
+    return before / after if after else (math.inf if before else 1.0)
+
+
 def equal_error(base, idea):
     """The saving on every kind of work at the error the baseline reaches at its defaults, the smaller of two norms
-    (worst node and time; root mean square over nodes and time)."""
+    (worst node and time; root mean square over nodes and time). An idea whose error at the defaults is within `CLOSE`
+    of the baseline's is compared there: error is a noisy function of tolerance, and a curve that is flat turns a
+    thousandth of error into a fifth of the work."""
     out, marks = None, ""
+    at = SCALES.index(1)
     for norm in ("worst", "rms"):
+        if "refused" not in idea[at] and abs(idea[at]["error"][norm] / base[at]["error"][norm] - 1) <= CLOSE:
+            b, i = work_of(base[at]), work_of(idea[at])
+            saving = {k: ratio(b[k], i[k]) for k in b}
+            out, marks = saving if out is None else {k: min(out[k], saving[k]) for k in out}, marks + "="
+            continue
         ours, theirs = Curve(base, norm), Curve(idea, norm)
         target = max(r["error"][norm] for r, s in zip(base, SCALES) if s <= 1 and "refused" not in r)
         (b, _), (i, mark) = ours.at(target), theirs.at(target)
         marks += mark
         if i is None:
             return None, marks
-        saving = {k: (b[k] / i[k] if i[k] else (1.0 if not b[k] else math.inf)) for k in b}
+        saving = {k: ratio(b[k], i[k]) for k in b}
         out = saving if out is None else {k: min(out[k], saving[k]) for k in out}
     return out, marks

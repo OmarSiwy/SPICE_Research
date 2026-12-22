@@ -35,6 +35,7 @@ GROUPS = {
     "linear": (["logic_100_rc", "mesh_100"], ["logic_1k_rc", "mesh_600"]),
     "shuffled": (["tran_post_200_shuffled"], ["tran_post_200_shuffled"]),
     "large": (["sram_1k"], ["sram_10k"]),
+    "edges": (["pulse_train"], ["pulse_train"]),
     "op": (["op_chain_100", "op_mesh_1k", "ring_100", "logic_100", "sram_100", "sampler_100"], ["op_chain_1k", "op_mesh_1k", "op_mesh_1k_shuffled", "ring_1k", "logic_1k", "sram_1k", "sampler_1k"]),
     "sweep": (["dc_sweep_64"], ["dc_sweep_64", "dc_sweep_1024"]),
 }
@@ -44,7 +45,7 @@ MATRICES = {
     "shuffled": (["post_200_shuffled", "mesh_1k_shuffled"], ["post_200_shuffled", "mesh_1k_shuffled"]),
     "layout": (["gpio_control_block", "digital_pll", "caravel_clocking"], ["digital_pll", "mgmt_protect", "RAM128"]),
 }
-TRANSIENT = ("quiet", "busy", "truncation", "linear", "shuffled", "large")
+TRANSIENT = ("quiet", "busy", "truncation", "linear", "shuffled", "large", "edges")
 
 
 def wires(d, segments=3):
@@ -76,8 +77,21 @@ def longer_steps(d, longest):
     return compare.with_analysis(d, ("tran", longest, d.analysis[2]))
 
 
+def pulse_train():
+    """An inverter behind 10 kohm and 10 fF under 13 pulses (52 corners), settled long before each: round 2's kind of
+    deck, where the steps go into starting again after a corner."""
+    d = compare.Description()
+    d.vdc("vdd", "vdd", "0", compare.SUPPLY)
+    d.vpulse("vin", "in", "0", 0.0, compare.SUPPLY, 0.5e-9, 50e-12, 50e-12, 1.95e-9, 4e-9)
+    d.r("in", "a", 10e3)
+    d.c("a", "0", 10e-15)
+    d.inverter("a", "out")
+    d.c("out", "0", 10e-15)
+    return compare.with_analysis(d, ("tran", 1e-9, 52e-9))
+
+
 def describe(name):
-    own = {"mesh_100": lambda: pulsed_mesh(8, 8), "mesh_600": lambda: pulsed_mesh(18, 18)}
+    own = {"pulse_train": pulse_train, "mesh_100": lambda: pulsed_mesh(8, 8), "mesh_600": lambda: pulsed_mesh(18, 18)}
     if name in own:
         return own[name]()
     if name.endswith("_rc"):

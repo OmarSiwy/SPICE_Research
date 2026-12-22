@@ -1,0 +1,50 @@
+# The testbed: one program in which every idea is a switch
+
+With every switch off it is ngspice 45.2: the same accepted steps, rejected steps and Newton iterations on every transient case. An idea is one file. The runner tries it on the cases, compares it with ngspice **at equal error**, and says whether its kill line held.
+
+```sh
+model/build.sh                          # once: the transistor (VerA's BSIM4 and its straight-line kernels)
+python3 cases.py                        # once: decks, ngspice's answers, fine references
+python3 -I layouts.py                   # once: the matrices
+python3 run.py --baseline               # every switch off against ngspice; must say `equal`
+python3 run.py r5t-R1 r5w-W             # a batch: each idea alone, fast cases
+python3 run.py --full r5t-R1            # a verdict: full cases
+python3 run.py --together r5t-R1 r5w-W --leave-out
+python3 bound.py steps                  # the most any idea on a term could save
+```
+
+Data live in `/home/claude/work/testbed-data` (`$TESTBED_DATA`), with their hashes in `cases.json`. The C++ builds by itself.
+
+## Adding an idea
+
+1. Bound it first: `python3 bound.py <term>`. Under 3% everywhere closes it.
+2. Copy the nearest file of `ideas/` to `ideas/<ledger id>.cpp`. Fill the header **before the first run**: `idea`, `name`, `changes`, `class` (bitwise, tolerance or approximate), `bench` (tran, op, dc, matrix), `hooks`, `term` (the count it should lower), `kill` in words, and `kill-if` as an expression that is true when the idea is dead. Optional: `options`, `record`.
+3. Write `IDEA(tag, "<ledger id>") { ... }`. Read `engine/run.hpp`: it holds every hook and all that a hook sees. `replace` puts a function in ngspice's place (one idea a hook); `wrap` adds to whatever is there.
+4. Evaluate, factor, solve and multiply through `Run`'s primitives: they count. Arithmetic of your own must add to `run.count`. Numbers of your own go to `run.count.notes`.
+5. A linear solver, an ordering or a preconditioner is a `LinearSolver` (`engine/linear.hpp`) given to `run.install_solver`. The same file then runs in the matrix bench and in the transient.
+
+| Changes | Hook |
+|---|---|
+| Step length, order, acceptance of a step | `propose`, `judge`, `bound` |
+| The integrator, with stages | `formula` (and `Step::stages`) |
+| Start of a step; of an operating point; of a sweep point | `predict`; `start`; `sweep_predict` |
+| Which devices are evaluated, and how | `evaluate` |
+| The matrix | `assemble` |
+| When Newton stops | `accept` |
+| Several steps at once, their order | `window`, `next_clock`, `regrid` |
+| Anything else in time | `transient`: the whole loop, on the same primitives |
+
+`kill-if` may use, for a case or a group: `saving(where, term)` (ngspice's count over the idea's, at the defaults), `at_equal_error(where, term)`, `least_saving`, `least_at_equal_error` (the worst case instead of the geometric mean), `error_ratio(where)`, `same_counts(where, ...)`, `iterations(case)`. Terms are the counts of `engine/counts.hpp`, `time_1`, `time_4`, `time_16`, `time_64`, `time_card`, and in the matrix bench `us_factor`, `us_solve`, `us_factor_solve`.
+
+## Reading the table
+
+Two lines a case: ngspice's counts, then the idea's at the same tolerances. `error` is the idea's error over ngspice's, against ngspice's fine run (1 ps, a tenth of the tolerances): the larger of the worst node and time and of the root mean square. The savings after it are **at equal error**: the tolerances are swept over thirteen scales (the longest step moves with their root), and the work is read where the error is what ngspice reaches at its defaults, for both norms; the smaller saving counts. Errors within 5% of each other are compared where they are. `(at least)`: even the loosest scale was more accurate.
+
+**Times are modelled**, from the log of every round and the prices in `prices.json`, each with its source. They leave out set-up. `--timed` measures this program on one core under the lock; the matrix bench always measures, so run it under the lock when the time matters.
+
+## What it cannot say
+
+- Models other than BSIM4, inductors, floating sources, events and digital blocks.
+- Anything about threads, cache lines or a card that is not a price in `prices.json`: those need the machine.
+- An error smaller than the fine run's own.
+- The layouts have real wires and synthetic device values.
