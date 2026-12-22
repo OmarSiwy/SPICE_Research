@@ -4,6 +4,30 @@
 #include "sparse_factor.hpp"
 #include <algorithm>
 #include <numeric>
+#include <immintrin.h>
+
+// sum -= v * w[o] (or +=) for sixteen lanes, the loads as gathers: sixteen scalar ones into memory and one wide load back
+// would wait for each other.
+#ifdef __AVX512F__
+struct Sixteen {
+    __m512 v;
+    static Sixteen zero() { return {_mm512_setzero_ps()}; }
+    static Sixteen gather(const float* w, const int* o) { return {_mm512_i32gather_ps(_mm512_loadu_si512(o), w, 4)}; }
+    void less(const float* a, const Sixteen& b) { v = _mm512_fnmadd_ps(_mm512_loadu_ps(a), b.v, v); }
+    void more(const float* a, const Sixteen& b) { v = _mm512_fmadd_ps(_mm512_loadu_ps(a), b.v, v); }
+    void store(float* out) const { _mm512_storeu_ps(out, v); }
+};
+#else
+struct Sixteen {
+    __m256 v[2];
+    static Sixteen zero() { return {{_mm256_setzero_ps(), _mm256_setzero_ps()}}; }
+    static __m256 eight(const float* w, const int* o) { return _mm256_i32gather_ps(w, _mm256_loadu_si256((const __m256i*)o), 4); }
+    static Sixteen gather(const float* w, const int* o) { return {{eight(w, o), eight(w, o + 8)}}; }
+    void less(const float* a, const Sixteen& b) { for (int k = 0; k < 2; k++) v[k] = _mm256_fnmadd_ps(_mm256_loadu_ps(a + 8 * k), b.v[k], v[k]); }
+    void more(const float* a, const Sixteen& b) { for (int k = 0; k < 2; k++) v[k] = _mm256_fmadd_ps(_mm256_loadu_ps(a + 8 * k), b.v[k], v[k]); }
+    void store(float* out) const { _mm256_storeu_ps(out, v[0]); _mm256_storeu_ps(out + 8, v[1]); }
+};
+#endif
 
 struct Sliced {
     static const int S = 16;
@@ -46,13 +70,11 @@ struct Sliced {
                 const float* v = &value[s.at];
                 const int *o = &other[s.at], *r = &row[s.first];
                 if (s.rows == S) {
+                    if (s.length == 0) continue;
+                    Sixteen all = Sixteen::gather(w, r);
+                    for (int e = 0; e < s.length; e++, v += S, o += S) all.less(v, Sixteen::gather(w, o));
                     float sum[S];
-                    for (int l = 0; l < S; l++) sum[l] = w[r[l]];
-                    for (int e = 0; e < s.length; e++, v += S, o += S) {
-                        float got[S];
-                        for (int l = 0; l < S; l++) got[l] = w[o[l]];
-                        for (int l = 0; l < S; l++) sum[l] -= v[l] * got[l];
-                    }
+                    all.store(sum);
                     for (int l = 0; l < S; l++) w[r[l]] = finish(sum[l], r[l]);
                 } else {
                     float sum = w[r[0]];
@@ -120,12 +142,10 @@ struct SlicedMatrix {
         for (size_t s = 0; s < start.size(); s++) {
             const float* v = &value[start[s]];
             const int *o = &other[start[s]], *r = &row[s * S];
-            float sum[S] = {};
-            for (int e = 0; e < length[s]; e++, v += S, o += S) {
-                float got[S];
-                for (int l = 0; l < S; l++) got[l] = x[o[l]];
-                for (int l = 0; l < S; l++) sum[l] += v[l] * got[l];
-            }
+            Sixteen all = Sixteen::zero();
+            for (int e = 0; e < length[s]; e++, v += S, o += S) all.more(v, Sixteen::gather(x, o));
+            float sum[S];
+            all.store(sum);
             for (int l = 0; l < S; l++) y[r[l]] = sum[l] * scale[r[l]];
         }
     }

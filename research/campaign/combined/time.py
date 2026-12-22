@@ -9,6 +9,7 @@ ngspice 45.2 with KLU, one thread, one node saved: its own `Transient analysis t
 from the first step to the last, every node of every point kept. Both leave out reading, set-up and the operating point. Medians of
 REPEATS (5); the added error and the parts come from a run of their own.
 """
+import glob
 import json
 import os
 import re
@@ -43,7 +44,16 @@ def deck_of(case, out):
 
 
 def pin(threads):
-    return ["taskset", "-c", f"0-{threads - 1}" if threads > 1 else "0"]
+    """Real cores first: the processors that share a core with an earlier one come last."""
+    cores, later = {}, []
+    for cpu in range(os.cpu_count()):
+        at = f"/sys/devices/system/cpu/cpu{cpu}/topology/thread_siblings_list"
+        core = open(at).read().strip() if os.path.exists(at) else str(cpu)
+        if core in cores.values():
+            later.append(cpu)
+        else:
+            cores[cpu] = core
+    return ["taskset", "-c", ",".join(str(k) for k in (list(cores) + later)[:threads])]
 
 
 def ngspice(case, threads=1):
@@ -74,7 +84,8 @@ def ours(case, side, *extra):
 def main():
     sides = [s.strip() for s in " ".join(sys.argv[2:]).split(" / ")]
     model = next(line.split(":", 1)[1].strip() for line in open("/proc/cpuinfo") if line.startswith("model name"))
-    print(f"{model}; load {os.getloadavg()[0]:.2f}", flush=True)
+    cores = len({open(p).read() for p in glob.glob("/sys/devices/system/cpu/cpu[0-9]*/topology/thread_siblings_list")})
+    print(f"{model}; {os.cpu_count()} processors on {cores} cores; load {os.getloadavg()[0]:.2f}", flush=True)
     for case in sys.argv[1].split(","):
         stock, mine = [], {}
         teams = {int(t): [] for t in os.environ.get("NGSPICE_THREADS", "").split(",") if t}
