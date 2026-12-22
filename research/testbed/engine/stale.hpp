@@ -15,7 +15,9 @@ struct StaleOptions {
     int most = 40;              // directions a solve before it asks for its own factor
     double ratio = 20;          // what a factor costs, in solves: sets when to renew
     int recycle = 0;            // directions carried from solve to solve
-    double same_a = 0;          // renew when the formula's coefficient moved by more than this factor (0: never for that)
+    double same_a = 0;          // another factor when the formula's coefficient moved by more than this factor (0: never for that)
+    int shelf = 1;              // factors held, each for its own coefficient
+    bool symmetric = false;     // the held matrix is symmetric: L alone
     std::string order;
     static StaleOptions from(const Run& run);
 };
@@ -28,6 +30,8 @@ struct StaleSolver : LinearSolver {
     bool factor(const Vec& values, Vec& factor, Counts& count) override;
     void solve(const Vec& values, const Vec& factor, Vec& y, Counts& count) override;
 
+    void sweep(int place, double* y) const;     // y = P^-1 y, one right side, by unknown
+
     // What the held factor is of; the matrix itself unless an idea says otherwise. `lane` may be null.
     virtual void held_values(const Lane* lane, const Vec& values, Vec& held) { (void)lane; held = values; }
 
@@ -38,6 +42,7 @@ struct StaleSolver : LinearSolver {
 protected:
     struct State;
     std::unique_ptr<State> state;
-    void renew(const Lane* lane, const Vec& values, Counts& count);
+    void renew(const Lane* lane, const Vec& values, Counts& count, int place);
+    int choose(const Lane* lane) const;         // the held factor nearest to a lane, or -1 when none is near enough
     const Lane* lane_of(const Vec& values) const;
 };

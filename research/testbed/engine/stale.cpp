@@ -14,6 +14,8 @@ StaleOptions StaleOptions::from(const Run& run) {
     o.most = run.option("most", o.most);
     o.ratio = run.option("ratio", o.ratio);
     o.recycle = run.option("recycle", o.recycle);
+    o.shelf = run.option("shelf", o.shelf);
+    o.symmetric = run.option("symmetric", o.symmetric);
     o.same_a = run.option("same_a", o.same_a);
     if (run.options.count("order")) o.order = run.options.at("order");
     return o;
@@ -21,15 +23,18 @@ StaleOptions StaleOptions::from(const Run& run) {
 
 struct Direction { Vec z, az, pz; };        // az and pz carry the row scaling of the solve they belong to
 
-struct StaleSolver::State {
+struct Held {
     Fronts<float> single;
     Fronts<double> twice;
-    bool held = false, tired = false;
-    double held_a = 0;
-    double spent = 0;                       // since the factor was made, in solves, the factor included
-    long solves = 0;
+    Fronts<float, true> single_symmetric;
+    Fronts<double, true> twice_symmetric;
+    bool tired = false;
+    double a = 0;                           // the coefficient of the formula it was made for
+    double spent = 0;                       // since it was made, in solves, the factor included
+    long solves = 0, used_at = 0;
     std::vector<Direction> kept;            // z and pz unscaled
 };
+struct StaleSolver::State { std::vector<std::unique_ptr<Held>> shelf; long clock = 0; };
 
 StaleSolver::StaleSolver(Run& r, StaleOptions o) : run(r), options(std::move(o)), state(new State) {}
 StaleSolver::~StaleSolver() = default;
@@ -47,31 +52,53 @@ const Lane* StaleSolver::lane_of(const Vec& values) const {
     return nullptr;
 }
 
-void StaleSolver::renew(const Lane* lane, const Vec& values, Counts& count) {
+void StaleSolver::renew(const Lane* lane, const Vec& values, Counts& count, int place) {
     State& s = *state;
+    if (place == (int)s.shelf.size()) s.shelf.push_back(std::make_unique<Held>());
+    Held& h = *s.shelf[place];
     static Vec held;
     held_values(lane, values, held);
     const double from = cpu();
-    const bool good = options.single ? s.single.factor(plan, held.data()) : s.twice.factor(plan, held.data());
+    const bool good = options.symmetric ? (options.single ? h.single_symmetric.factor(plan, held.data()) : h.twice_symmetric.factor(plan, held.data()))
+                                        : (options.single ? h.single.factor(plan, held.data()) : h.twice.factor(plan, held.data()));
     count.notes["factor_s"] += cpu() - from;
     if (!good) refuse("the held factor is singular");
-    s.held = true;
-    s.tired = false;
-    s.held_a = lane ? lane->formula.a : 0;
-    s.spent = options.ratio;
-    s.solves = 0;
-    s.kept.clear();
+    h.tired = false;
+    h.a = lane ? lane->formula.a : 0;
+    h.spent = options.ratio;
+    h.solves = 0;
+    h.kept.clear();
     count.factors++;
-    count.factor_pairs += (long)plan.exact_pairs;
-    count.factor_entries += plan.stored;
+    count.factor_pairs += (long)(options.symmetric ? plan.exact_pairs / 2 : plan.exact_pairs);
+    count.factor_entries += options.symmetric ? plan.stored / 2 : plan.stored;
+}
+
+void StaleSolver::sweep(int place, double* y) const {
+    const Held& h = *state->shelf[place];
+    if (options.symmetric) options.single ? h.single_symmetric.solve<1>(y) : h.twice_symmetric.solve<1>(y);
+    else options.single ? h.single.solve<1>(y) : h.twice.solve<1>(y);
+}
+
+int StaleSolver::choose(const Lane* lane) const {
+    int best = -1;
+    double least = 1e300;
+    for (size_t k = 0; k < state->shelf.size(); k++) {
+        const double off = lane ? std::fabs(std::log(lane->formula.a / state->shelf[k]->a)) : 0;
+        if (off < least) { least = off; best = k; }
+    }
+    return best >= 0 && options.same_a > 0 && least > std::log(options.same_a) ? -1 : best;
 }
 
 bool StaleSolver::factor(const Vec& values, Vec&, Counts& count) {
     const Lane* lane = lane_of(values);
     State& s = *state;
-    const double a = lane ? lane->formula.a : 0;
-    const bool moved = options.same_a > 0 && s.held && (a > options.same_a * s.held_a || s.held_a > options.same_a * a);
-    if (!s.held || s.tired || moved) renew(lane, values, count);
+    int place = choose(lane);
+    if (place >= 0 && !s.shelf[place]->tired) return true;
+    if (place < 0) {
+        place = s.shelf.size();
+        if (place == options.shelf) for (int k = place = 0; k < options.shelf; k++) if (s.shelf[k]->used_at < s.shelf[place]->used_at) place = k;
+    }
+    renew(lane, values, count, place);
     return true;
 }
 
@@ -98,9 +125,11 @@ static void eigen(int n, std::vector<double>& a, std::vector<double>& v) {
 }
 
 void StaleSolver::solve(const Vec& values, const Vec&, Vec& y, Counts& count) {
-    State& s = *state;
     const int n = rows.n;
     const Lane* lane = lane_of(values);
+    const int place = std::max(0, choose(lane));
+    Held& s = *state->shelf[place];
+    s.used_at = ++state->clock;
     const double began = cpu();
     static Vec scale;
     scale.assign(n, 1);
@@ -150,7 +179,7 @@ void StaleSolver::solve(const Vec& values, const Vec&, Vec& y, Counts& count) {
     while (size > goal) {
         if (used == options.most) {
             if (fresh) refuse("no convergence on the matrix's own factor");
-            renew(lane, values, count);
+            renew(lane, values, count, place);
             fresh = true;
             count.notes["given_up"]++;
             used = 0;
@@ -161,7 +190,7 @@ void StaleSolver::solve(const Vec& values, const Vec&, Vec& y, Counts& count) {
         for (int i = 0; i < n; i++) d.z[i] = r[i] / scale[i];
         if (options.recycle) d.pz = r;
         const double from = cpu();
-        options.single ? s.single.solve<1>(d.z.data()) : s.twice.solve<1>(d.z.data());
+        sweep(place, d.z.data());
         count.notes["sweep_s"] += cpu() - from;
         multiply(d.z, d.az);
         join(std::move(d));
@@ -172,7 +201,7 @@ void StaleSolver::solve(const Vec& values, const Vec&, Vec& y, Counts& count) {
     }
     y = x;
     count.solves += used;
-    count.solve_entries += used * plan.stored;
+    count.solve_entries += used * plan.stored;   // a symmetric factor's entries are read twice
     count.notes["directions"] += used;
     count.notes["solutions"]++;
     count.notes["most_directions"] = std::max(count.notes["most_directions"], (double)used);
