@@ -1,0 +1,14 @@
+=== start tag=8e39dfe run=probe-1 commit=8e39dfe phases=[host probe] cpus=32 2026-12-21T06:59:52Z after 1 s
+avx512: avx512_bf16 avx512_bitalg avx512_vbmi2 avx512_vnni avx512_vpopcntdq avx512bw avx512cd avx512dq avx512f avx512ifma avx512vbmi avx512vl 
+cpu fingerprint 579de3e283966ad4
+=== after host 2026-12-21T06:59:52Z after 1 s
+cores 32 of 32 CPUs; topology confirmed: CPU 0's reported siblings [] are the measured ones
+slowdowns over 1.2: 
+models/bsim4va.va: OK
+models/diode.va: OK
+models/mos1.va: OK
+models/psp103.va: OK
+models: fetched from ESpice on GitHub, sha256 checked
+a80f6e3e95d51534905b1f23410a951802666656	HEAD
+=== after probe 2026-12-21T06:59:58Z after 7 s
+=== end 2026-12-21T06:59:58Z after 7 s
