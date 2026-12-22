@@ -139,7 +139,7 @@ fn judge(window: anytype, context: anytype, lane: anytype, turn: *Turn, moved: s
 fn settle(window: anytype, context: anytype, lane: anytype, turn: *Turn, moved: sweep.Moved) void {
     const point = turn.point;
     assert(moved.finite);
-    if (window.published == .ngspice) {
+    if (window.published == .linearised) {
         assert(window.lanes.len == 1);
         @memcpy(point.updated, point.x);
         @memcpy(point.carried, point.charge);

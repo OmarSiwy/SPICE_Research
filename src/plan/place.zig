@@ -36,8 +36,6 @@ const describing = @import("features.zig");
 const registered = @import("registered.zig");
 const planning = @import("plan.zig");
 const cost = @import("cost.zig");
-const stepping = @import("stepping.zig");
-const Choice = planning.Choice;
 const Machine = machine_file.Machine;
 const Host = machine_file.Host;
 const Card = machine_file.Card;
@@ -72,6 +70,21 @@ pub const Refusal = struct { field: Field, cause: Error };
 /// (`solver.linear.dense_lu.unknowns_max`, which the planner cannot import).
 const dense_unknowns_max = 65535;
 
+/// The widest window (`window.lanes_max`, which the planner cannot import),
+/// and the widest it plans: past 16 lanes the far steps start from too long
+/// a guess and evaluations double again (round 5 `window`, section 2).
+const window_max = 64;
+const window_planned_max = 16;
+/// Cores and device instances from which a window can win: under 8 cores
+/// its extra evaluations eat its gain, and under about 100 transistors a
+/// round is shorter than the hand-offs in it (round 5 `window`, section 4).
+const window_cores_min = 8;
+const window_instances_min = 100;
+/// Whether the window has met its kill line inside this core: 1.5 times the
+/// loop on the same team at 16 real cores on four of eight busy cases. Not
+/// yet run (docs/DECISIONS.md TW9); the pin runs it whatever this says.
+const window_proven = false;
+
 /// Whether a card takes a part of the query, and how much host time that
 /// saves beyond the margin, in microseconds.
 const Verdict = struct { wins: bool, reason: Reason, saving: f64 = 0 };
@@ -97,6 +110,11 @@ pub fn refusal(machine: *const Machine, features: *const Features, contract: Con
 }
 
 // ---- private ----
+
+/// One choice as it is decided: its value, its class and the reason.
+fn Choice(comptime T: type) type {
+    return struct { value: T, class: Class = .exact, reason: Reason };
+}
 
 /// What one of the two decisions returns: the values of `Values`
 /// (`Combination` or `Placement`) and the class and reason of each of its
@@ -241,9 +259,7 @@ fn locate(at: *Field, what: planning.Combination, machine: *const Machine, probl
     const threads = located.values.threads;
 
     at.* = .window;
-    set(&located, .window, try stepping.window(host, features, what.integrator, contract, overrides));
-    at.* = .published;
-    set(&located, .published, try stepping.publishedPoint(features, what.integrator, located.values.window, contract, overrides.published));
+    set(&located, .window, try window(host, features, what.integrator, contract, overrides.window));
 
     at.* = .lane_width;
     const width_choice: Choice(exec.Width) = if (overrides.lane_width) |pin|
@@ -338,6 +354,29 @@ fn locate(at: *Field, what: planning.Combination, machine: *const Machine, probl
     assert(core.precision.allowed(.preconditioner, precision_choice.value));
     set(&located, .preconditioner, precision_choice);
     return located;
+}
+
+/// How many time steps are iterated together: the pin where the contract
+/// allows its class, else one until the window has passed its kill line on
+/// real cores inside this core (`window_proven`), and from then on one a
+/// core for a single transient of enough transistors.
+fn window(host: *const Host, features: *const Features, integrator: planning.Integrator, contract: Contract, pin: ?u32) Error!Choice(u32) {
+    const applies = features.family == .transient and features.lanes == 1 and integrator == .trapezoid_gear2;
+    if (pin) |lanes| {
+        if (lanes == 0 or lanes > window_max) return error.PinUnavailable;
+        if (lanes == 1) return .{ .value = 1, .reason = .pinned };
+        if (!applies) return error.PinNotApplicable;
+        if (!contract.allows(.tolerance)) return error.PinForbidden;
+        return .{ .value = lanes, .class = .tolerance, .reason = .pinned };
+    }
+    if (!applies) return .{ .value = 1, .reason = .not_applicable };
+    var instances: u64 = 0;
+    for (features.models) |model| instances += model.instances;
+    const cores = if (host.cores) |known| known.value else 1;
+    if (cores < window_cores_min or instances < window_instances_min) return .{ .value = 1, .reason = .features_do_not_admit };
+    if (!contract.allows(.tolerance)) return .{ .value = 1, .reason = .contract_forbids };
+    if (!window_proven) return .{ .value = 1, .reason = .oracle_pending };
+    return .{ .value = @min(cores, window_planned_max), .class = .tolerance, .reason = .registered };
 }
 
 /// The nanoseconds of every region a row of the machine file prices, for
@@ -693,7 +732,6 @@ test "place with nothing known keeps the incumbent on one host thread" {
         .lane_width = exec.width_suggested,
         .threads = 1,
         .window = 1,
-        .published = .ngspice,
         .card = null,
         .factor_buy_after = 0,
     }, plan.where);

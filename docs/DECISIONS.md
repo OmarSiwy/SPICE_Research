@@ -3596,12 +3596,14 @@ factor or solve. ngspice's verdict still reads the point it evaluated.
 ESpice published the next iterate with its charges left at the old point and
 lost 9 or 10 decks; the test holds every step, those after a corner
 included, to a hundredth of the loop's added error.
-It is a choice of the plan, `published`, `ngspice` or `updated`, pinned and
-recorded like every other. A width over 1 has `updated` and refuses the
-other by the field's name (`src/plan/stepping.zig`); width 1 has `ngspice`
-unless `updated` is pinned, until the owner decides. One routine moves the
-point in the loop and in the window (`T.moveTo` and `pass.settle`, the same
-bits at one lane), so a window that a device with committed state sends back
-to the loop still publishes what its plan says. The step machine publishes
-its own stages' point alone. Tests that hold the core close to ngspice run
-in `ngspice`.
+It is the row's to ask for, `tran.Params.published`, `.updated` or
+`.linearised` (ngspice's point), beside `grid` (`base`'s SC7: not a pin, since
+a plan never changes an answer past its class, and not an accuracy option,
+since it is no tolerance). Null leaves it to the run: `.updated` for a width
+over 1, `.linearised` at width 1 until the owner decides. A width over 1
+with `.linearised` is refused by name, `Refusal.published`; a row that asks
+for `.linearised` with no width pinned has width 1. The report names the
+point used. One routine moves the point in the loop and in the window
+(`T.moveTo` and `pass.settle`, the same bits at one lane), so a window that a
+device with committed state sends back to the loop publishes the same point.
+The step machine publishes its own stages' point alone.

@@ -753,7 +753,6 @@ try placed.write(writer);   // ZON, for a test or the bench
 | `cost.zig` | prices: measured rows times counts, null where a row is absent |
 | `plan.zig` | the plan's types, `print` and `write` |
 | `place.zig` | `place` and `refusal` |
-| `stepping.zig` | how a transient steps: `window` and `publishedPoint`, one rule |
 
 **Purity.** Every type `place` reaches is a number, an enum or a const
 pointer to more of the same. On Zig 0.17 every clock, file and thread hangs
@@ -774,7 +773,7 @@ machines against one with no row and no card.
 | Half | Choices |
 |---|---|
 | `Combination` (what) | technique, nonlinear, linear, integrator, steady, initialiser, bypass, estimator |
-| `Placement` (where and how) | ordering, evaluate, factor, solve_form, preconditioner, lane_width, threads, window, published; plus the card index and `factor_buy_after` |
+| `Placement` (where and how) | ordering, evaluate, factor, solve_form, preconditioner, lane_width, threads, window; plus the card index and `factor_buy_after` |
 
 Every choice carries a `Class` (`exact`, `rounding`, `tolerance`, `mode`,
 `analysis`, `estimator`) and a `Reason`. `estimate_nanoseconds` holds one

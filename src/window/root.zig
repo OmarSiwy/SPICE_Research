@@ -84,7 +84,7 @@ pub const Problem = struct {
     lanes: u32,
     /// Which point of a converged step is published; over one lane only the
     /// updated one, on which the lanes behind already stand.
-    published: integrate.PublishedPoint,
+    published: integrate.published.Published,
 };
 
 /// Why a window did not run.
@@ -220,7 +220,7 @@ fn Window(comptime T: type) type {
         /// Whether an owner may poll while it waits for another.
         awake: bool,
         track: grid.Track,
-        published: integrate.PublishedPoint,
+        published: integrate.published.Published,
         waveform: *registry.analysis.Waveform,
         lanes: []Lane,
         /// Workers that own lanes: lane `l` is owner `l % owners`'s.

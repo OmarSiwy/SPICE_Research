@@ -39,6 +39,7 @@
 //! - `pub const SourceId`: a voltage source of the circuit, by table row.
 //! - `pub const Integrator = enum(u8)`: the plan's choice of integrator.
 //! - `pub const Start = union(enum)`: where a lane starts.
+//! - `pub const Published = enum(u8)`: the point of a converged step a row publishes.
 //! - `pub const Crossing = struct`: a level a node's crossing of is an event.
 //! - `pub const Params = struct`: one transient.
 //! - `pub fn schema(circuit: *const Circuit) core.QuerySchema`
@@ -106,6 +107,9 @@ pub const Start = union(enum) {
     initial: []const f64,
 };
 
+/// Which point of a converged step is published (`integrate.published`).
+pub const Published = integrate.published.Published;
+
 /// A level whose crossing by a node's voltage is an event (`integrate.watch`).
 pub const Crossing = integrate.watch.Crossing;
 
@@ -120,6 +124,11 @@ pub const Params = struct {
     step_max: f64 = 0,
     start: Start = .{ .operating_point = 0 },
     grid: clock.Grid = .ngspice,
+    /// The point of each converged step the row publishes; null leaves it
+    /// to the run: `.updated` in a window of steps, else ngspice's,
+    /// `.linearised` (`integrate.published`). With `grid = .ngspice`,
+    /// `.linearised` is ngspice mode (DECISIONS SC7).
+    published: ?Published = null,
     /// The method: `.trapezoid` (ngspice's default) or `.gear2`, each
     /// opening at backward Euler; `.backward_euler` throughout on a fixed grid only.
     method: integrate.coefficients.Method = .trapezoid,
@@ -172,9 +181,6 @@ pub fn Context(comptime T: type) type {
         /// Consecutive steps iterated together, each on a worker of its own
         /// (`window`); 1 solves one step at a time.
         window: u32 = 1,
-        /// Which point of a converged step is published; the updated one
-        /// wherever a window is planned, whoever then runs the row.
-        published: integrate.PublishedPoint = .ngspice,
     };
 }
 
@@ -200,7 +206,6 @@ pub fn run(
     const n: usize = context.system.unknown_count;
     assert(outcome.waveforms.len == outcome.converged.len);
     assert(outcome.steps.len == outcome.converged.len);
-    assert(context.window == 1 or context.published == .updated);
     if (context.window > 1 and try runWindow(T, gpa, context, lanes, table, outcome)) return;
 
     const gathered = probe.begin(site.io);
@@ -260,7 +265,7 @@ fn runWindow(comptime T: type, gpa: Allocator, context: Context(T), lanes: regis
         .start = startOf(context.system.unknown_count, lanes, 0, row, outcome),
         .crossings = row.crossings,
         .lanes = context.window,
-        .published = context.published,
+        .published = .updated,
     }, &outcome.waveforms[id], outcome.values[id * context.system.unknown_count ..][0..context.system.unknown_count]);
     const totals = if (ran == .ran) ran.ran else return false;
     outcome.converged[id] = totals.done;
@@ -331,6 +336,8 @@ fn Batch(comptime T: type) type {
         /// weight moves (no device), and each lane's restamps.
         cache: solver.linear.cache.Cache,
         lanes: []clock.Lane,
+        /// Which point of its converged steps each lane publishes.
+        published: []Published,
         /// The source each lane holds constant (`maxInt` for none), and its value.
         held: []u32,
         held_volts: []f64,
@@ -376,7 +383,7 @@ fn Batch(comptime T: type) type {
             inline for (.{ "weights", "bounds", "flags" }) |field| for (&@field(self, field)) |*column| {
                 column.* = try own.alloc(std.meta.Child(@TypeOf(column.*)), count);
             };
-            inline for (.{ "stamped", "theta", "audit", "held_volts", "orders", "outcomes", "results", "iterations", "held", "lanes" }) |field| {
+            inline for (.{ "stamped", "theta", "audit", "held_volts", "orders", "outcomes", "results", "iterations", "held", "lanes", "published" }) |field| {
                 @field(self, field) = try own.alloc(std.meta.Child(@FieldType(Self, field)), count);
             }
             const crossing_lists = try own.alloc([]const Crossing, count);
@@ -395,6 +402,8 @@ fn Batch(comptime T: type) type {
                 held.* = heldRow(row);
                 held_volts.* = row.volts;
                 watched.* = row.crossings;
+                // The spine refused a row that asks for a point the run does not publish.
+                self.published[index] = integrate.published.publishedBy(row.published, context.window, context.integrator == .step_machine).?;
                 run_of.* = .{ .end = row.end, .merge = lane.grid.merge, .held = held.* };
             }
             self.watch = try .init(own, crossing_lists);
@@ -564,7 +573,7 @@ fn Batch(comptime T: type) type {
             for (self.outcomes, self.state.verdicts, self.bounds[0], self.bounds[1]) |*outcome, verdict, bound, promoted| {
                 outcome.* = .{ .converged = verdict == .converged, .bound = bound, .promoted = promoted };
             }
-            if (context.published == .updated) self.update(context);
+            if (std.mem.findScalar(Published, self.published, .updated) != null) self.update(context);
             probe.end(measured, site.io, site.ledger, site.worker, site.query, .step_control, count);
         }
 
@@ -577,18 +586,13 @@ fn Batch(comptime T: type) type {
             if (context.integrator != .step_machine) self.bounding.measure(context.circuit, self.stage, self.x, .{ self.weights[1], self.weights[2], self.weights[3], self.weights[4] }, self.weights[0], context.pool, context.width);
         }
 
-        /// Moves the new point of every running lane that converged past
-        /// Newton's last update, its charges and all rates with it
+        /// Moves the new point of every running lane that converged, and
+        /// publishes the updated one, past Newton's last update, its charges and all rates with it
         /// (DECISIONS TW10); its bounds stay ngspice's, of the point before.
         fn update(self: *Self, context: Context(T)) void {
-            assert(context.integrator != .step_machine);
-            const step = self.interpolated;
-            @memset(step[self.dx.len..], 0);
-            for (step[0..self.dx.len], self.dx, 0..) |*entry, dx, at| {
-                const lane = at % self.lane_count;
-                entry.* = if (self.outcomes[lane].converged and self.clock.column(.status)[lane] == .running) dx else 0;
-            }
-            T.moveTo(context.system, context.circuit, context.layout, &self.stage, &self.planes, step, self.x[0..self.dx.len], self.charges.at[0], self.slope, context.pool, context.width);
+            for (self.flags[0], self.published, self.outcomes, self.clock.column(.status)) |*moves, published, outcome, status| moves.* = published == .updated and outcome.converged and status == .running;
+            integrate.published.stepsOf(self.dx, self.flags[0], self.interpolated);
+            T.moveTo(context.system, context.circuit, context.layout, &self.stage, &self.planes, self.interpolated, self.x[0..self.dx.len], self.charges.at[0], self.slope, context.pool, context.width);
             @memcpy(self.unknowns.at[0], self.x[0..self.dx.len]);
             self.rate(context);
         }

@@ -11,7 +11,7 @@
 //! - the registered items (`registered.zig`): `Class`, `Item`, `ItemSet`, `Contract`
 //! - the plan (`plan.zig`): `Technique`, `Nonlinear`, `Linear`, `Integrator`, `Steady`,
 //!   `Initialiser`, `Bypass`, `Estimator`, `Sweep`, `Ordering`, `SolveForm`, `Combination`,
-//!   `PublishedPoint`, `Placement`, `Field`, `Reason`, `Overrides`, `Plan`
+//!   `Placement`, `Field`, `Reason`, `Overrides`, `Plan`
 //! - placement (`place.zig`): `Error`, `Refusal`, `place`, `refusal`
 
 const features = @import("features.zig");
@@ -51,7 +51,6 @@ pub const Estimator = planning.Estimator;
 pub const Sweep = planning.Sweep;
 pub const Ordering = planning.Ordering;
 pub const SolveForm = planning.SolveForm;
-pub const PublishedPoint = planning.PublishedPoint;
 pub const Combination = planning.Combination;
 pub const Placement = planning.Placement;
 pub const Field = planning.Field;
