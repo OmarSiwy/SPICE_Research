@@ -50,6 +50,18 @@ double beside_corner(const Run& run, const Lane& lane, const Past& past, bool se
     return least;
 }
 
+// The charge current into every node at this iterate. In a window the lanes before this one are still moving: each leaves
+// its own here for the lane behind it.
+void keep_currents(const Run& run, Lane& lane, const Past& past) {
+    for (int n = 0; n < run.circuit.nodes; n++) lane.I[n] = lane.formula.a * lane.Q[n];
+    for (int j = 1; j <= Formula::depth; j++) {
+        const double q = lane.formula.q[j], i = lane.formula.i[j];
+        if (q == 0 && i == 0) continue;
+        const Point& p = past(j);
+        for (int n = 0; n < run.circuit.nodes; n++) lane.I[n] += q * p.Q[n] + i * p.I[n];
+    }
+}
+
 } // namespace
 
 IDEA(through, "c-through") {
@@ -92,6 +104,7 @@ IDEA(through, "c-through") {
     run.hooks.bound.wrap([=](auto inner) {
         return [=](Run& run, Lane& lane, const Past& past) {
             inner(run, lane, past);
+            keep_currents(run, lane, past);
             if (is_corner(run, past(1).time)) lane.bound.first = lane.bound.second = beside_corner(run, lane, past, false, first);
             else if (is_corner(run, past(2).time)) lane.bound.first = lane.bound.second = beside_corner(run, lane, past, true, first);
             if (most <= 0) return;

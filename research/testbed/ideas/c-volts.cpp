@@ -54,6 +54,18 @@ double step_for(const Run& run, const Lane& lane, const Past& past, double volts
     return worst > 0 ? h * std::cbrt(volts / worst) : 1e300;
 }
 
+// The charge current into every node at this iterate. In a window the lanes before this one are still moving: each leaves
+// its own here for the lane behind it.
+void keep_currents(const Run& run, Lane& lane, const Past& past) {
+    for (int n = 0; n < run.circuit.nodes; n++) lane.I[n] = lane.formula.a * lane.Q[n];
+    for (int j = 1; j <= Formula::depth; j++) {
+        const double q = lane.formula.q[j], i = lane.formula.i[j];
+        if (q == 0 && i == 0) continue;
+        const Point& p = past(j);
+        for (int n = 0; n < run.circuit.nodes; n++) lane.I[n] += q * p.Q[n] + i * p.I[n];
+    }
+}
+
 } // namespace
 
 IDEA(by_volts, "c-volts") {
@@ -97,6 +109,7 @@ IDEA(by_volts, "c-volts") {
         return true;
     });
     run.hooks.bound.replace(idea, [=](Run& run, Lane& lane, const Past& past) {
+        keep_currents(run, lane, past);
         lane.bound.first = lane.bound.second = step_for(run, lane, past, volts, first);
         run.count.step_charges += run.circuit.unknowns;
     });

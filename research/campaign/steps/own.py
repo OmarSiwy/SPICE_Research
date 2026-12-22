@@ -12,6 +12,7 @@ Groups added:
   stiff   request 38's circuit (0.5 ohm, 20 fF, 10 fs a mesh point) at the sizes it was reported to fail, and a mesh a
           hundred times stiffer
   period  driven circuits with a period: an amplifier (the iterations batch's circuit) and random logic on one clock
+  edges_* the busy circuits with every fast edge (20 ps) made 1, 10 or 50 ps, the pulse's middle where it was
   skew    pins that ramp one after another, each start 3 ps or less behind the one before (r3-S3's circuit)
 """
 import json
@@ -31,6 +32,8 @@ GROUPS = {
     "period": (["opamp_loop", "logic_clocked"], ["opamp_loop", "logic_clocked"]),
     "skew": (["skew_17", "skew_50"], ["skew_17", "skew_50", "skew_150"]),
 }
+for _edge in (1, 10, 50):
+    GROUPS[f"edges_{_edge}"] = ([f"{n}_e{_edge}" for n in ("logic_1k", "sram_1k", "sampler_1k")], [f"{n}_e{_edge}" for n in ("logic_10k", "sram_10k")])
 RECORD = os.path.join(HERE, "cases.json")
 PS = 1e-12
 
@@ -116,10 +119,26 @@ def clocked():
     return compare.with_analysis(d, ("tran", 10e-12, 2e-9))
 
 
+EDGED = ("logic_1k", "sram_1k", "sampler_1k", "logic_10k", "sram_10k")
+
+
+def edged(name, edge):
+    d = cases_before(name)
+    def turn(kind):
+        if kind[0] != "pulse" or kind[1][3] > 25 * PS:
+            return kind
+        low, high, delay, rise, fall, width, period = kind[1]
+        return ("pulse", (low, high, delay + (rise - edge) / 2, edge, edge, width + (rise - edge) / 2 + (fall - edge) / 2, period))
+    d.sources = [(n, p, m, turn(kind), ac) for n, p, m, kind, ac in d.sources]
+    return d
+
+
 OWN = {"opamp_loop": opamp, "logic_clocked": clocked, "line_200": lambda: line(200), "line_2k": lambda: line(2000), "grid_400": lambda: supply_grid(20), "grid_2k": lambda: supply_grid(45),
        "mesh_16": lambda: pulsed_mesh(4, 4, 2), "mesh_16_stiff": lambda: pulsed_mesh(4, 4, 2, 0.005),
        "skew_17": lambda: skew(17), "skew_50": lambda: skew(50), "skew_150": lambda: skew(150)}
 
+cases_before = cases.describe
+OWN.update({f"{name}_e{edge}": (lambda name=name, edge=edge: edged(name, edge * PS)) for name in EDGED for edge in (1, 10, 50)})
 shared = cases.describe
 cases.describe = lambda name: OWN[name]() if name in OWN else shared(name)
 
