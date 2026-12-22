@@ -36,6 +36,22 @@ Data live in `/home/claude/work/testbed-data` (`$TESTBED_DATA`), with their hash
 
 `kill-if` may use, for a case or a group: `saving(where, term)` (ngspice's count over the idea's, at the defaults), `at_equal_error(where, term)`, `least_saving`, `least_at_equal_error` (the worst case instead of the geometric mean), `error_ratio(where)`, `same_counts(where, ...)`, `same_bits(where, ...)`, `iterations(case)`, `note(case, name)`. Terms are the counts of `engine/counts.hpp`, `time_1`, `time_4`, `time_16`, `time_64`, `time_card`, and in the matrix bench `us_factor`, `us_solve`, `us_factor_solve`.
 
+## Counting on GitHub's runners
+
+The machine at home is one physical core. Counts do not care where they are made, so make them there: 4 cores a job, every command its own job, no limit on minutes.
+
+```sh
+R=/home/claude/work/build/remote.sh
+$R start <branch> <name> 'python3 run.py --full r5w-W' 'python3 bound.py steps'
+$R show <name>              # each job, and what its command printed
+$R get  <name> <folder>     # the records it wrote (runs/*.json and other files under research/)
+```
+
+- It pushes the branch's **last commit**, with its history, to the owner's **public** repository. Commit first; publish nothing that is not ours.
+- Commands run in `research/testbed`. Data, ngspice and the transistor are built from public sources (`remote/setup.sh`) and cached; `remote/check.py` compares them with `cases.json` and `matrices.json`. A branch with cases of its own makes the missing ones by itself; commit its `cases.json`.
+- **Counts only.** `timed.sh` and `--timed` refuse there, and the matrix bench's microseconds mean nothing.
+- The straight-line kernels are not published, so evaluations there are VerA's own: the same counts at ngspice's defaults, more time. The last digits differ. On the other scales of a sweep a busy case can then take a slightly different grid (`logic_1k`: 645 steps here, 628 there, at 0.35), and `ring_*` and `op_mesh_*` from a cold start, and the matrices of `mesh_1k_shuffled`, take another path: compare those within one machine.
+
 ## Reading the table
 
 Two lines a case: ngspice's counts, then the idea's at the same tolerances. `error` is the idea's error over ngspice's, against ngspice's fine run (1 ps, a tenth of the tolerances): the larger of the worst node and time and of the root mean square. The savings after it are **at equal error**: the tolerances are swept over twelve scales, six with `--full` (the longest step moves with their root), and the work is read where the error is what ngspice reaches at its defaults, for both norms; the smaller saving counts. Errors within 5% of each other are compared where they are. `(at least)`: even the loosest scale was more accurate.
