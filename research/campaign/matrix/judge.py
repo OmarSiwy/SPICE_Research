@@ -6,7 +6,7 @@
 A case is a name of the testbed, an attack or gain deck (attack_decks.py), a deck below, or a layout; a layout or `strong`
 may end in `@<factor>`: every time of its deck times that factor, so that the longest step goes from 10 ps to 10 ps x factor.
 The ideas keep ngspice's grid, so the exact solver's run on that grid is the converged answer of the linear part.
-The idea `static` is the testbed's own LU in another order: how far two exact solvers part.
+With ce-publish in the runs (`Y5c,ce-publish`) the exact solver has it too. The idea `static` is the testbed's own LU in another order: how far two exact solvers part.
 """
 import json
 import os
@@ -121,7 +121,7 @@ def main():
     for name in names:
         case = ready(name)
         exact_wave, wave = (os.path.join(DATA, f"{case}.{os.getpid()}.{k}") for k in ("exact", "idea"))
-        exact = simulate(case, "fronts", [], exact_wave)
+        exact = simulate(case, "fronts,ce-publish" if any("ce-publish" in r for r in runs) else "fronts", [], exact_wave)
         print(json.dumps({"case": case, "idea": "exact", **exact}), flush=True)
         for line in runs:
             idea, *settings = line.replace("FRESH", FRESH).split()
