@@ -172,6 +172,9 @@ pub fn Context(comptime T: type) type {
         /// Consecutive steps iterated together, each on a worker of its own
         /// (`window`); 1 solves one step at a time.
         window: u32 = 1,
+        /// Which point of a converged step is published; the updated one
+        /// wherever a window is planned, whoever then runs the row.
+        published: integrate.PublishedPoint = .ngspice,
     };
 }
 
@@ -197,6 +200,7 @@ pub fn run(
     const n: usize = context.system.unknown_count;
     assert(outcome.waveforms.len == outcome.converged.len);
     assert(outcome.steps.len == outcome.converged.len);
+    assert(context.window == 1 or context.published == .updated);
     if (context.window > 1 and try runWindow(T, gpa, context, lanes, table, outcome)) return;
 
     const gathered = probe.begin(site.io);
@@ -256,6 +260,7 @@ fn runWindow(comptime T: type, gpa: Allocator, context: Context(T), lanes: regis
         .start = startOf(context.system.unknown_count, lanes, 0, row, outcome),
         .crossings = row.crossings,
         .lanes = context.window,
+        .published = context.published,
     }, &outcome.waveforms[id], outcome.values[id * context.system.unknown_count ..][0..context.system.unknown_count]);
     const totals = if (ran == .ran) ran.ran else return false;
     outcome.converged[id] = totals.done;
@@ -553,16 +558,39 @@ fn Batch(comptime T: type) type {
             const measured = probe.begin(site.io);
             T.charges(context.system, &self.planes, self.x[0 .. n * count], self.charges.at[0], context.pool, context.width);
             @memcpy(self.unknowns.at[0], self.x[0 .. n * count]);
-            self.charges.rate(self.weights[0], self.history[0], context.pool, context.width);
-            self.unknowns.rate(self.weights[0], self.history[1], context.pool, context.width);
-            // B5 bounds a step by its stages' rates on the rows; ngspice's grid by the devices' charges.
+            self.rate(context);
             const own = context.integrator != .step_machine;
-            if (own) self.bounding.measure(context.circuit, self.stage, self.x, .{ self.weights[1], self.weights[2], self.weights[3], self.weights[4] }, self.weights[0], context.pool, context.width);
             self.clock.bounds(if (own) &self.bounding.past else &self.charges, context.accuracy, self.orders, self.bounds, context.pool, context.width);
             for (self.outcomes, self.state.verdicts, self.bounds[0], self.bounds[1]) |*outcome, verdict, bound, promoted| {
                 outcome.* = .{ .converged = verdict == .converged, .bound = bound, .promoted = promoted };
             }
+            if (context.published == .updated) self.update(context);
             probe.end(measured, site.io, site.ledger, site.worker, site.query, .step_control, count);
+        }
+
+        /// The rates of the new point's charges and unknowns and, for the
+        /// bound of a step, the devices' own charges and theirs: B5 bounds a
+        /// step by its stages' rates on the rows, ngspice's grid by the devices'.
+        fn rate(self: *Self, context: Context(T)) void {
+            self.charges.rate(self.weights[0], self.history[0], context.pool, context.width);
+            self.unknowns.rate(self.weights[0], self.history[1], context.pool, context.width);
+            if (context.integrator != .step_machine) self.bounding.measure(context.circuit, self.stage, self.x, .{ self.weights[1], self.weights[2], self.weights[3], self.weights[4] }, self.weights[0], context.pool, context.width);
+        }
+
+        /// Moves the new point of every running lane that converged past
+        /// Newton's last update, its charges and all rates with it
+        /// (DECISIONS TW10); its bounds stay ngspice's, of the point before.
+        fn update(self: *Self, context: Context(T)) void {
+            assert(context.integrator != .step_machine);
+            const step = self.interpolated;
+            @memset(step[self.dx.len..], 0);
+            for (step[0..self.dx.len], self.dx, 0..) |*entry, dx, at| {
+                const lane = at % self.lane_count;
+                entry.* = if (self.outcomes[lane].converged and self.clock.column(.status)[lane] == .running) dx else 0;
+            }
+            T.moveTo(context.system, context.circuit, context.layout, &self.stage, &self.planes, step, self.x[0..self.dx.len], self.charges.at[0], self.slope, context.pool, context.width);
+            @memcpy(self.unknowns.at[0], self.x[0..self.dx.len]);
+            self.rate(context);
         }
 
         /// For each lane whose attempt ends a converged step and whose

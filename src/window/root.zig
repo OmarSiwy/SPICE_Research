@@ -82,6 +82,9 @@ pub const Problem = struct {
     crossings: []const integrate.watch.Crossing,
     /// Consecutive steps iterated together.
     lanes: u32,
+    /// Which point of a converged step is published; over one lane only the
+    /// updated one, on which the lanes behind already stand.
+    published: integrate.PublishedPoint,
 };
 
 /// Why a window did not run.
@@ -137,6 +140,7 @@ pub fn run(comptime T: type, gpa: Allocator, context: anytype, problem: Problem,
     const n: usize = context.system.unknown_count;
     assert(problem.lanes >= 1);
     assert(problem.lanes <= lanes_max);
+    assert(problem.lanes == 1 or problem.published == .updated);
     assert(problem.lane.kind == .ngspice);
     assert(problem.start.len == n);
     assert(last.len == n);
@@ -216,6 +220,7 @@ fn Window(comptime T: type) type {
         /// Whether an owner may poll while it waits for another.
         awake: bool,
         track: grid.Track,
+        published: integrate.PublishedPoint,
         waveform: *registry.analysis.Waveform,
         lanes: []Lane,
         /// Workers that own lanes: lane `l` is owner `l % owners`'s.
@@ -254,6 +259,7 @@ fn Window(comptime T: type) type {
             window.context = context;
             window.awake = team.awake();
             window.track = track;
+            window.published = problem.published;
             window.waveform = waveform;
             window.owners = @min(problem.lanes, team.workerCount());
             window.finished = .{};

@@ -130,18 +130,17 @@ fn judge(window: anytype, context: anytype, lane: anytype, turn: *Turn, moved: s
     return converged;
 }
 
-/// The values a converged step publishes. A window's are those after its
-/// last update, as every lane hands them on: `x + dx`, the charges and the
-/// devices' own moved there along the last evaluation's linear models, and
-/// the rates of the moved charges, never of the old ones: a charge left
-/// behind is a current of `w C dx` in every later step. The lanes ahead
-/// already stand on that point, and Newton's error in it is of second
-/// order, where ngspice's rule leaves it of first (DECISIONS TW10). A
-/// window of one lane is ngspice's loop and publishes the point evaluated.
+/// The values a converged step publishes: the point evaluated, as ngspice,
+/// or the one after the last update, as every lane hands it on: `x + dx`,
+/// the charges and the devices' own moved there along the last evaluation's
+/// linear models, and the rates of the moved charges, never of the old
+/// ones: a charge left behind is a current of `w C dx` in every later step
+/// (DECISIONS TW10).
 fn settle(window: anytype, context: anytype, lane: anytype, turn: *Turn, moved: sweep.Moved) void {
     const point = turn.point;
     assert(moved.finite);
-    if (window.lanes.len == 1) {
+    if (window.published == .ngspice) {
+        assert(window.lanes.len == 1);
         @memcpy(point.updated, point.x);
         @memcpy(point.carried, point.charge);
         companion.rate(context.pool, context.width, &.{turn.weights.current}, point.charge, lane.history, point.rate);

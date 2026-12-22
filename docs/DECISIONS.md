@@ -3596,6 +3596,12 @@ factor or solve. ngspice's verdict still reads the point it evaluated.
 ESpice published the next iterate with its charges left at the old point and
 lost 9 or 10 decks; the test holds every step, those after a corner
 included, to a hundredth of the loop's added error.
-There is no option: a width over 1 publishes this way and width 1 does not
-(`pass.settle`), so neither can run without the other. Whether the loop
-should publish so too is the owner's to decide.
+It is a choice of the plan, `published`, `ngspice` or `updated`, pinned and
+recorded like every other. A width over 1 has `updated` and refuses the
+other by the field's name (`src/plan/stepping.zig`); width 1 has `ngspice`
+unless `updated` is pinned, until the owner decides. One routine moves the
+point in the loop and in the window (`T.moveTo` and `pass.settle`, the same
+bits at one lane), so a window that a device with committed state sends back
+to the loop still publishes what its plan says. The step machine publishes
+its own stages' point alone. Tests that hold the core close to ngspice run
+in `ngspice`.

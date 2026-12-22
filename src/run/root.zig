@@ -414,6 +414,9 @@ const Spine = struct {
                     inline else => |integrator| @field(@FieldType(@TypeOf(context), "integrator"), @tagName(integrator)),
                 };
                 if (@hasField(@TypeOf(context), "window")) context.window = placed.where.window;
+                if (@hasField(@TypeOf(context), "published")) context.published = switch (placed.where.published) {
+                    inline else => |point| @field(@FieldType(@TypeOf(context), "published"), @tagName(point)),
+                };
                 // A periodic steady state runs the solver the plan names.
                 if (@hasField(@TypeOf(context), "steady")) context.steady = switch (placed.what.steady) {
                     .none => unreachable, // a periodic plan always names one

@@ -704,3 +704,31 @@ test "periodic steady state is solved by shooting, by harmonic balance on a line
     try testing.expectEqual(plan.Steady.harmonic_balance, pinned.what.steady);
     try testing.expectEqual(plan.Reason.pinned, pinned.reasonOf(.steady));
 }
+
+test "a window of steps publishes the updated point alone, and says so by name when pinned otherwise" {
+    // Oracle: the rule (DECISIONS TW10) as a table written by hand: width 1 keeps ngspice's
+    // point unless the other is pinned, a wider window has the updated one, and the pins that
+    // contradict it, or that no loop carries out, are refused with the field's name.
+    const Case = struct { pins: plan.Overrides, contract: plan.Contract = .{}, point: plan.PublishedPoint = .ngspice, refused: ?plan.Refusal = null };
+    const cases = [_]Case{
+        .{ .pins = .{} },
+        .{ .pins = .{ .published = .updated }, .point = .updated },
+        .{ .pins = .{ .window = 1, .published = .ngspice } },
+        .{ .pins = .{ .window = 8 }, .point = .updated },
+        .{ .pins = .{ .window = 8, .published = .updated }, .point = .updated },
+        .{ .pins = .{ .window = 8, .published = .ngspice }, .refused = .{ .field = .published, .cause = error.PinNotApplicable } },
+        .{ .pins = .{ .integrator = .step_machine, .published = .updated }, .refused = .{ .field = .published, .cause = error.PinNotApplicable } },
+        .{ .pins = .{ .integrator = .step_machine, .window = 8 }, .refused = .{ .field = .window, .cause = error.PinNotApplicable } },
+    };
+    var one = thick;
+    one.lanes = 1;
+    for (cases) |case| {
+        if (case.refused) |refused| {
+            try testing.expectEqualDeep(@as(?plan.Refusal, refused), plan.refusal(&fast_card, &one, case.contract, case.pins));
+            continue;
+        }
+        const planned = try plan.place(&fast_card, &one, case.contract, case.pins);
+        try testing.expectEqual(case.point, planned.where.published);
+        try testing.expectEqual(if (case.point == .updated) plan.Class.tolerance else .exact, planned.classOf(.published));
+    }
+}

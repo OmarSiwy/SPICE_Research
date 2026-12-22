@@ -54,6 +54,11 @@ const Ran = struct { data: []const f64, events: []const f64, steps: registry.ana
 /// Runs `params` on `circuit` through the spine with `lanes` steps at once
 /// on `workers`; the waveform lives in `arena`.
 fn transient(gpa: Allocator, arena: Allocator, circuit: *const Circuit, params: tran.Params, lanes: u32, workers: u32) !Ran {
+    return pinned(gpa, arena, circuit, params, .{ .window = lanes }, workers);
+}
+
+/// `transient` with every pin given.
+fn pinned(gpa: Allocator, arena: Allocator, circuit: *const Circuit, params: tran.Params, pins: plan.Overrides, workers: u32) !Ran {
     var pool: exec.Pool = try .init(gpa, testing.io, workers);
     defer pool.deinit(gpa);
     var ledger: probe.Ledger = try .init(gpa, workers, 2);
@@ -63,9 +68,11 @@ fn transient(gpa: Allocator, arena: Allocator, circuit: *const Circuit, params: 
         .queries = &.{.{ .analysis = run.tagOf("tran"), .params = 0 }},
         .parameters = .{ .op = &.{.{}}, .tran = &.{params} },
         .machine = &machine,
-        .overrides = .{ .window = lanes },
+        .overrides = pins,
     });
-    try testing.expectEqual(lanes, report.plans[0].?.where.window);
+    const where = report.plans[0].?.where;
+    try testing.expectEqual(pins.window.?, where.window);
+    try testing.expectEqual(pins.published orelse if (where.window > 1) .updated else .ngspice, where.published);
     return .{ .data = report.results[0].data, .events = report.events[0], .steps = report.steps[0], .status = report.statuses[0] };
 }
 
@@ -107,18 +114,18 @@ fn offLevel(ran: Ran, watched: []const tran.Crossing, row: usize) !f64 {
 /// A window of one lane on `params`, which the spine leaves to the loop,
 /// against that loop: the same steps, iterations and events, and every
 /// value within `ulps` units in the last place of the greatest one.
-fn expectLoop(gpa: Allocator, circuit: *const Circuit, params: tran.Params, start: []const f64, ulps: f64) !void {
+fn expectLoop(gpa: Allocator, circuit: *const Circuit, params: tran.Params, start: []const f64, published: plan.PublishedPoint, ulps: f64) !void {
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
     var bench: Bench = try .init(gpa, circuit);
     defer bench.deinit(gpa);
-    const loop = try transient(gpa, arena.allocator(), circuit, params, 1, 1);
+    const loop = try pinned(gpa, arena.allocator(), circuit, params, .{ .window = 1, .published = published }, 1);
     var waveform: registry.analysis.Waveform = .{};
     defer waveform.points.deinit(gpa);
     defer waveform.events.deinit(gpa);
     const last = try gpa.alloc(f64, circuit.unknown_count);
     defer gpa.free(last);
-    const outcome = try windowed.run(technique, gpa, bench.context(circuit), .{ .lane = fixture.laneOf(params), .held = std.math.maxInt(u32), .held_volts = 0, .start = start, .crossings = params.crossings, .lanes = 1 }, &waveform, last);
+    const outcome = try windowed.run(technique, gpa, bench.context(circuit), .{ .lane = fixture.laneOf(params), .held = std.math.maxInt(u32), .held_volts = 0, .start = start, .crossings = params.crossings, .lanes = 1, .published = if (published == .ngspice) .ngspice else .updated }, &waveform, last);
     try testing.expect(outcome.ran.done);
     try testing.expect(loop.steps.accepted > 50);
     try testing.expectEqual(loop.steps.accepted, outcome.ran.accepted);
@@ -142,7 +149,8 @@ test "a window of one lane is the loop that solves one step at a time, bit for b
     // iterates and verdicts through other code (the sweep, the turns, a point's ring) and
     // must publish the same points, steps, iterations and events. On a ring of limiting
     // square-law transistors, by the trapezoid and by Gear-2, with nothing watched and with
-    // two nodes watched, whose crossings cut steps short or are landed on.
+    // two nodes watched, whose crossings cut steps short or are landed on; publishing
+    // ngspice's point and the updated one.
     const gpa = testing.allocator;
     var circuit = try circuits.ring(gpa, ring);
     defer circuit.deinit();
@@ -152,7 +160,7 @@ test "a window of one lane is the loop that solves one step at a time, bit for b
         for ([_][]const tran.Crossing{ &.{}, &ring_watched }) |watched| {
             var params = ringParams(start, watched);
             params.method = method;
-            try expectLoop(gpa, &circuit, params, start, 0);
+            for ([_]plan.PublishedPoint{ .ngspice, .updated }) |published| try expectLoop(gpa, &circuit, params, start, published, 0);
         }
     }
 }
@@ -166,7 +174,7 @@ test "a window of one lane keeps the loop's steps and iterations on BSIM4" {
     defer circuit.deinit();
     const start = try circuits.cmosLow(gpa, shape);
     defer gpa.free(start);
-    try expectLoop(gpa, &circuit, chainParams(start, print_step), start, 4096);
+    for ([_]plan.PublishedPoint{ .ngspice, .updated }) |published| try expectLoop(gpa, &circuit, chainParams(start, print_step), start, published, 4096);
 }
 
 test "watched crossings settle on every width where the loop has them" {
@@ -261,7 +269,8 @@ test "every window wider than one publishes the point after the last update, cha
     // update and stands a good part of its tolerance away. A window must stand a hundred
     // times closer, at every width: at the steps after each corner, the shortest of the run,
     // a charge left at the old point is a current of `C dx` over that step, which the
-    // trapezoid then carries on. No width may ever have the one without the other.
+    // trapezoid then carries on. No width over 1 can be pinned to ngspice's point
+    // (`tests/placement/cases.zig`).
     const gpa = testing.allocator;
     var circuit = try circuits.cmosChain(gpa, .bsim4va, shape);
     defer circuit.deinit();
@@ -273,8 +282,9 @@ test "every window wider than one publishes the point after the last update, cha
         const params = chainParams(start, step);
         const loop = try transient(gpa, arena.allocator(), &circuit, params, 1, 1);
         const ngspice = try fixture.certify(gpa, &circuit, params, loop.data);
-        for ([_]u32{ 2, 4, 8, 16 }) |lanes| {
-            const ran = try transient(gpa, arena.allocator(), &circuit, params, lanes, 2);
+        // The loop with the choice pinned is held to the same.
+        for ([_]u32{ 1, 2, 4, 8, 16 }) |lanes| {
+            const ran = try pinned(gpa, arena.allocator(), &circuit, params, .{ .window = lanes, .published = .updated }, 2);
             const found = try fixture.certify(gpa, &circuit, params, ran.data);
             try testing.expectApproxEqAbs(0, found.added, ngspice.added / 100);
         }
@@ -330,7 +340,7 @@ test "a window needs a fraction of the rounds and a little more work" {
 }
 
 test "devices that read their own committed state leave a pinned window to the loop" {
-    // Oracle: the loop, bitwise. A ripple counter's flip-flops hold their bits as committed
+    // Oracle: the loop publishing the point a window plans, bitwise. A ripple counter's flip-flops hold their bits as committed
     // state and drive their outputs from them, so no step can be evaluated ahead.
     const gpa = testing.allocator;
     var circuit = try circuits.digital.ripple(gpa, .{ .flip_flops = 2 });
@@ -338,10 +348,10 @@ test "devices that read their own committed state leave a pinned window to the l
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
     const params: tran.Params = .{ .end = 40e-9, .print_step = 1e-9 };
-    const loop = try transient(gpa, arena.allocator(), &circuit, params, 1, 1);
-    const pinned = try transient(gpa, arena.allocator(), &circuit, params, 8, 2);
-    try testing.expectEqual(loop.steps.rounds, pinned.steps.rounds);
-    try testing.expectEqualSlices(u8, std.mem.sliceAsBytes(loop.data), std.mem.sliceAsBytes(pinned.data));
+    const loop = try pinned(gpa, arena.allocator(), &circuit, params, .{ .window = 1, .published = .updated, .integrator = .trapezoid_gear2 }, 1);
+    const wide = try pinned(gpa, arena.allocator(), &circuit, params, .{ .window = 8, .integrator = .trapezoid_gear2 }, 2);
+    try testing.expectEqual(loop.steps.rounds, wide.steps.rounds);
+    try testing.expectEqualSlices(u8, std.mem.sliceAsBytes(loop.data), std.mem.sliceAsBytes(wide.data));
 }
 
 test "a window that runs out of memory anywhere ends with the error and frees everything" {
@@ -372,6 +382,7 @@ test "a window that runs out of memory anywhere ends with the error and frees ev
                 .start = &.{ 0, 0, 0 },
                 .crossings = &.{.{ .node = .from(1), .threshold = 0.5 }},
                 .lanes = 3,
+                .published = .updated,
             }, &waveform, &last);
             try testing.expect(outcome.ran.done);
         }

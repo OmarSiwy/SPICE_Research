@@ -10,7 +10,7 @@
 //! Contents:
 //! - `pub const Technique`, `Nonlinear`, `Linear`, `Integrator`, `Steady`, `Initialiser`,
 //!   `Bypass`, `Estimator`, `Sweep`: the names of one combination, per purpose.
-//! - `pub const Ordering`, `SolveForm`: the names of two placement choices.
+//! - `pub const Ordering`, `SolveForm`, `PublishedPoint`: the names of three placement choices.
 //! - `pub const Combination = struct`: what is computed.
 //! - `pub const Placement = struct`: where and how it runs.
 //! - `pub const Field = enum(u8)`: one choice of a plan.
@@ -18,6 +18,7 @@
 //! - `pub const Reason = enum(u8)`: why a choice came out as it did.
 //!     - `pub fn text(reason: Reason) []const u8`
 //! - `pub const Overrides = struct`: the caller's pins.
+//! - `pub fn Choice(comptime T: type) type`: a choice with its class and its reason.
 //! - `pub const Plan = struct`
 //!     - `pub fn classOf(plan: Plan, field: Field) Class`
 //!     - `pub fn reasonOf(plan: Plan, field: Field) Reason`
@@ -67,6 +68,12 @@ pub const Ordering = enum(u8) { minimum_degree, nested_dissection, independent_s
 /// the other two reorder sums and are rounding class.
 pub const SolveForm = enum(u8) { replay, inverted_blocks, inverse_products };
 
+/// Which point of a converged time step a transient publishes: the one
+/// before Newton's last update, as ngspice does, or the one after it, its
+/// charges and their currents moved with it (tolerance class: a second-order
+/// error of Newton in place of a first-order one, no device evaluated).
+pub const PublishedPoint = enum(u8) { ngspice, updated };
+
 /// What is computed: the technique and one solver per purpose. A function
 /// of the problem features and the accuracy contract alone; no machine file
 /// can change it.
@@ -104,6 +111,9 @@ pub const Placement = struct {
     /// move within the acceptance test, and by this number alone, never by
     /// the threads free when it runs.
     window: u32,
+    /// A window over 1 publishes the updated point and no other, since the
+    /// steps behind it stand on that one.
+    published: PublishedPoint,
     /// The card of the machine file that `evaluate` and `factor` name, as an
     /// index into `Machine.cards`; null when both are the CPU.
     card: ?u8,
@@ -133,6 +143,7 @@ pub const Field = enum(u8) {
     lane_width,
     threads,
     window,
+    published,
 };
 
 /// The number of choices in a plan.
@@ -186,6 +197,8 @@ pub const Reason = enum(u8) {
     previous_point,
     /// The factor is thin and enough of its rows are alike that lanes of them repay their order.
     rows_alike,
+    /// A window of steps publishes the updated point and no other.
+    window_updates,
     /// Taken from the measured row of the kernel that binds.
     measured_row,
     /// No row measures it; the build's default stands.
@@ -217,6 +230,7 @@ pub const Reason = enum(u8) {
             .condition_guard => "the scaled condition number admits single precision",
             .previous_point => "each point starts from the one before, as ngspice's sweep",
             .rows_alike => "the thin factor's rows repeat enough to run in lanes",
+            .window_updates => "a window of steps publishes the updated point and no other",
             .measured_row => "from the measured row of the binding kernel",
             .unmeasured_default => "no measured row; the build's default",
         };
@@ -245,6 +259,7 @@ pub const Overrides = struct {
     lane_width: ?exec.Width = null,
     threads: ?u32 = null,
     window: ?u32 = null,
+    published: ?PublishedPoint = null,
 };
 
 /// The plan of one query, or of one lane batch placed whole.
@@ -336,6 +351,11 @@ fn printCounted(writer: *std.Io.Writer, comptime format: []const u8, arguments: 
     return written.len;
 }
 
+/// One choice as it is decided: its value, its class and the reason.
+pub fn Choice(comptime T: type) type {
+    return struct { value: T, class: Class = .exact, reason: Reason };
+}
+
 // ---- tests ----
 
 test "Plan.print writes one line per choice and one per priced region" {
@@ -363,6 +383,7 @@ test "Plan.print writes one line per choice and one per priced region" {
         \\lane_width     w4                           exact      the reference path
         \\threads        8                            exact      the reference path
         \\window         1                            exact      the reference path
+        \\published      ngspice                      exact      the reference path
         \\estimate evaluate         2500.000 ms
         \\estimate factor           1.250 ms
         \\
@@ -422,6 +443,7 @@ fn samplePlan() Plan {
             .lane_width = .w4,
             .threads = 8,
             .window = 1,
+            .published = .ngspice,
             .card = 0,
             .factor_buy_after = 45,
         },
