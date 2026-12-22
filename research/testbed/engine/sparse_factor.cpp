@@ -114,3 +114,53 @@ void SparseFactor::solve(double* y) const {
     }
     for (int i = 0; i < n; i++) y[i] = w[step_of[i]];
 }
+
+bool SparseLU::factor(const Rows& rows, const double* values, const Ints& order, double cut) {
+    n = rows.n;
+    step_of.resize(n);
+    for (int k = 0; k < n; k++) step_of[order[k]] = k;
+    lower_start.assign(1, 0); upper_start.assign(1, 0);
+    lower.clear(); upper.clear(); lower_value.clear(); upper_value.clear();
+    inverse.resize(n);
+    products = 0;
+    Vec dense(n, 0), pivots(n);
+    Ints mark(n, -1), above;
+    for (int i = 0; i < n; i++) {
+        std::priority_queue<int, Ints, std::greater<int>> below;
+        above.clear();
+        dense[i] = 0;
+        mark[i] = i;
+        auto meet = [&](int j) { if (mark[j] == i) return; mark[j] = i; dense[j] = 0; if (j < i) below.push(j); else above.push_back(j); };
+        const int u = order[i];
+        for (int p = rows.start[u]; p < rows.start[u + 1]; p++) { const int j = step_of[rows.column[p]]; meet(j); dense[j] += values[p]; }
+        while (!below.empty()) {
+            const int k = below.top();
+            below.pop();
+            const double l = dense[k] / pivots[k];
+            if (std::fabs(l) < cut) continue;
+            lower.push_back(k);
+            lower_value.push_back(float(l));
+            for (int p = upper_start[k]; p < upper_start[k + 1]; p++) { meet(upper[p]); dense[upper[p]] -= l * upper_value[p]; }
+            products += upper_start[k + 1] - upper_start[k];
+        }
+        const double pivot = pivots[i] = dense[i];
+        double largest = std::fabs(pivot);
+        for (int j : above) largest = std::max(largest, std::fabs(dense[j]));
+        if (!std::isfinite(pivot) || !(std::fabs(pivot) > 1e-3 * largest)) return false;
+        inverse[i] = float(1 / pivot);
+        std::sort(above.begin(), above.end());
+        for (int j : above) if (dense[j] != 0 && std::fabs(dense[j]) >= cut * std::fabs(pivot)) { upper.push_back(j); upper_value.push_back(float(dense[j])); }
+        lower_start.push_back(lower.size());
+        upper_start.push_back(upper.size());
+    }
+    return true;
+}
+
+void SparseLU::solve(double* y) const {
+    work.resize(n);
+    float* w = work.data();
+    for (int i = 0; i < n; i++) w[step_of[i]] = float(y[i]);
+    for (int i = 0; i < n; i++) { float t = w[i]; for (int p = lower_start[i]; p < lower_start[i + 1]; p++) t -= lower_value[p] * w[lower[p]]; w[i] = t; }
+    for (int i = n - 1; i >= 0; i--) { float t = w[i]; for (int p = upper_start[i]; p < upper_start[i + 1]; p++) t -= upper_value[p] * w[upper[p]]; w[i] = t * inverse[i]; }
+    for (int i = 0; i < n; i++) y[i] = w[step_of[i]];
+}

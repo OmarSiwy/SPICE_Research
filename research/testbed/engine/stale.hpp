@@ -28,6 +28,11 @@ struct StaleOptions {
     std::string order;
     double drop = 0;            // leave out of the held matrix each pair of entries under this share of its rows' diagonals
     bool lump = false;          // 1: what is left out goes onto its row's diagonal, as if the branch were cut; 0: as if its far end were held
+    // With incomplete, for long steps: where 1% of the rows of A are further than this from the device-free matrix (their
+    // difference summed, over its diagonal), hold a thinned L U of the whole matrix instead. It is chosen before the first
+    // sweep, one for each factor of two of the coefficient, and renewed as any factor that tires. 0: always; under 0: never.
+    double whole = -1;
+    double whole_ratio = 25;    // what such a factor costs, in sweeps
     double inverted = 0;        // with incomplete: the sweeps become products with L^-1, entries under this left out
     // What the sweeps read of an exactly made factor, tried by counting before any kernel is written for it:
     double cut = 0;             // entries of L under this are zero
@@ -72,6 +77,7 @@ protected:
     struct State;
     std::unique_ptr<State> state;
     void renew(const Lane* lane, const Vec& values, Counts& count, int place);
+    int choose_whole(const Lane* lane, const Vec& values, Counts& count);   // a place on the shelf of whole ones, or -1
     int choose(const Lane* lane) const;         // the held factor nearest to a lane, or -1 when none is near enough
     const Lane* lane_of(const Vec& values) const;
 };

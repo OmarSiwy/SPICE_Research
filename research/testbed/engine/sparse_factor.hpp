@@ -3,6 +3,23 @@
 #pragma once
 #include "linear.hpp"
 
+// A sparse L U in f32 of any matrix whose pivots stay on the diagonal, small entries left out: ILUT without a limit on the
+// entries of a row (Saad, 1994).
+struct SparseLU {
+    int n = 0;
+    Ints step_of;
+    Ints lower_start, lower, upper_start, upper;        // by rows, strictly below and above the diagonal
+    std::vector<float> lower_value, upper_value, inverse;
+    double products = 0;
+    // An entry of L is left out under `cut`, one of U under `cut` of its row's pivot: on a symmetric matrix the same ones.
+    // False when a pivot is under 1e-3 of the row's largest entry (ngspice's own bound) or not finite.
+    bool factor(const Rows& rows, const double* values, const Ints& order, double cut);
+    void solve(double* y) const;
+    size_t entries() const { return lower.size() + upper.size(); }
+private:
+    mutable std::vector<float> work;
+};
+
 struct SparseFactor {
     int n = 0;
     Ints step_of;                       // unknown -> step

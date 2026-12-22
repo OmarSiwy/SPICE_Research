@@ -22,6 +22,8 @@ StaleOptions StaleOptions::from(const Run& run, StaleOptions o) {
     o.recycle = run.option("recycle", o.recycle);
     o.lump = run.option("lump", o.lump);
     o.incomplete = run.option("incomplete", o.incomplete);
+    o.whole = run.option("whole", o.whole);
+    o.whole_ratio = run.option("whole_ratio", o.whole_ratio);
     o.inverted = run.option("inverted", o.inverted);
     o.cut = run.option("cut", o.cut);
     o.bits = run.option("bits", o.bits);
@@ -51,7 +53,14 @@ struct Held {
     long solves = 0, used_at = 0;
     std::vector<Direction> kept;            // z and pz unscaled
 };
-struct StaleSolver::State { std::vector<std::unique_ptr<Held>> shelf; long clock = 0; };
+// A thinned L U of a whole matrix, and the device-free matrices that the choice is made against, by their coefficient.
+struct Whole { SparseLU factor; double a = 0, spent = 0; long solves = 0; bool tired = false; };
+struct StaleSolver::State {
+    std::vector<std::unique_ptr<Held>> shelf;
+    long clock = 0;
+    std::vector<Whole> wholes;
+    std::vector<std::pair<double, Vec>> free;
+};
 
 StaleSolver::StaleSolver(Run& r, StaleOptions o) : run(r), options(std::move(o)), state(new State) {}
 StaleSolver::~StaleSolver() = default;
@@ -204,9 +213,48 @@ int StaleSolver::choose(const Lane* lane) const {
     return best >= 0 && options.same_a > 0 && least > std::log(options.same_a) ? -1 : best;
 }
 
-bool StaleSolver::factor(const Vec& values, Vec&, Counts& count) {
+int StaleSolver::choose_whole(const Lane* lane, const Vec& values, Counts& count) {
+    if (options.whole < 0 || !lane) return -1;
+    State& s = *state;
+    const double a = lane->formula.a;
+    if (options.whole > 0) {
+        const Vec* near = nullptr;
+        for (auto& [of, v] : s.free) if (std::fabs(std::log(a / of)) < std::log(1.1)) near = &v;
+        if (!near) { s.free.emplace_back(a, Vec()); held_values(lane, values, s.free.back().second); near = &s.free.back().second; }
+        static Vec off;
+        off.assign(rows.n, 0);
+        for (size_t p = 0; p < values.size(); p++) off[row_of[p]] += std::fabs(values[p] - (*near)[p]);
+        for (int i = 0; i < rows.n; i++) off[i] /= std::fabs((*near)[row_diagonal[i]]);
+        std::nth_element(off.begin(), off.begin() + (size_t)(.99 * rows.n), off.end());
+        if (off[(size_t)(.99 * rows.n)] <= options.whole) return -1;
+    }
+    int place = -1;
+    for (size_t k = 0; k < s.wholes.size(); k++) if (std::fabs(std::log2(a / s.wholes[k].a)) <= .5) place = k;
+    if (place < 0) { place = s.wholes.size(); s.wholes.emplace_back(); s.wholes[place].tired = true; }
+    Whole& w = s.wholes[place];
+    if (w.tired) {
+        const double from = cpu();
+        if (!w.factor.factor(rows, values.data(), order, options.incomplete)) {
+            count.notes["whole_refused"]++;         // a pivot left the diagonal: the exact fallback is for that
+            s.wholes.erase(s.wholes.begin() + place);
+            return -1;
+        }
+        count.notes["factor_s"] += cpu() - from;
+        w.a = a; w.spent = options.whole_ratio; w.solves = 0; w.tired = false;
+        count.factors++;
+        count.factor_pairs += (long)w.factor.products;
+        count.factor_entries += w.factor.entries();
+        count.notes["whole_factors"]++;
+        count.notes["whole_entries"] = w.factor.entries();
+    }
+    return place;
+}
+
+bool StaleSolver::factor(const Vec& values, Vec& factor, Counts& count) {
     const Lane* lane = lane_of(values);
     State& s = *state;
+    factor.assign(1, choose_whole(lane, values, count));       // what `solve` is told: a whole one, or -1
+    if (factor[0] >= 0) return true;
     int place = choose(lane);
     if (place >= 0 && !s.shelf[place]->tired) return true;
     if (place < 0) {
@@ -249,12 +297,14 @@ static void eigen(int n, std::vector<double>& a, std::vector<double>& v) {
     }
 }
 
-void StaleSolver::solve(const Vec& values, const Vec&, Vec& y, Counts& count) {
+void StaleSolver::solve(const Vec& values, const Vec& chosen, Vec& y, Counts& count) {
     const int n = rows.n;
     const Lane* lane = lane_of(values);
+    int whole = chosen.empty() ? -1 : (int)chosen[0];
+    if (whole >= 0 && state->shelf.empty()) state->shelf.push_back(std::make_unique<Held>());
     const int place = std::max(0, choose(lane));
     Held& s = *state->shelf[place];
-    s.used_at = ++state->clock;
+    if (whole < 0) s.used_at = ++state->clock;
     const double began = cpu();
     if (++solutions == options.dump_at && !options.dump.empty()) {
         FILE* f = std::fopen(options.dump.c_str(), "wb");
@@ -363,6 +413,8 @@ void StaleSolver::solve(const Vec& values, const Vec&, Vec& y, Counts& count) {
                 std::fill(part.begin(), part.end(), 0);
                 std::fill(triangle.begin(), triangle.end(), 0);
                 fall_back(lane, values, count, place);
+                if (whole >= 0) state->wholes[whole].tired = true;
+                whole = -1;
                 fresh = true;
                 before = used;
                 used = 0;
@@ -371,7 +423,7 @@ void StaleSolver::solve(const Vec& values, const Vec&, Vec& y, Counts& count) {
             zk.resize(n);
             for (int i = 0; i < n; i++) zk[i] = r[i] / scale[i];
             const double from = cpu();
-            sweep(place, zk.data());
+            if (whole >= 0) state->wholes[whole].factor.solve(zk.data()); else sweep(place, zk.data());
             count.notes["sweep_s"] += cpu() - from;
             if (by_update) {
                 double worst = 0, reach = 1;
@@ -426,12 +478,21 @@ void StaleSolver::solve(const Vec& values, const Vec&, Vec& y, Counts& count) {
     }
     y = x;
     count.solves += used + before;
-    count.solve_entries += (used + before) * (options.inverted > 0 ? 2 * (long)s.sparse.inverse_value.size() : options.incomplete > 0 ? 2 * (long)s.sparse.value.size() : plan.stored);   // a symmetric factor's entries are read twice
+    count.solve_entries += (used + before) * (whole >= 0 ? (long)state->wholes[whole].factor.entries() : options.inverted > 0 ? 2 * (long)s.sparse.inverse_value.size() : options.incomplete > 0 ? 2 * (long)s.sparse.value.size() : plan.stored);   // a symmetric factor's entries are read twice
     count.notes["directions"] += used + before;
     count.notes["solutions"]++;
     count.notes["most_directions"] = std::max(count.notes["most_directions"], (double)(used + before));
 
     // Renew when one more solve costs more than the mean since the factor was made, the factor included.
+    if (whole >= 0) {
+        Whole& w = state->wholes[whole];
+        w.solves++;
+        w.spent += used;
+        if (used * (double)w.solves > w.spent) w.tired = true;
+        count.notes["whole_solves"]++;
+        count.notes["whole_sweeps"] += used;
+        return;
+    }
     s.solves++;
     s.spent += used;
     if (used * (double)s.solves > s.spent) s.tired = true;
