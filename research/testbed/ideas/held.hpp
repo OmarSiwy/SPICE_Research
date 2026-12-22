@@ -18,7 +18,8 @@ struct Held : StaticLU {
     bool wanted = true;             // factor at the next chance
     double inexact = .1;            // GMRES stops where what is left would move no node by more than this many tolerances ...
     double relative = 1e-3;         // ... or by this share of the update
-    int longest = 12;               // GMRES steps before a new factor
+    int longest = 12;               // GMRES steps before a new factor at once
+    int tired = 3;                  // GMRES steps that ask for one at the next iterate
     Vec weight;                     // one over ngspice's tolerance, an unknown
     std::vector<Vec> moves, steps;  // this step's updates, and the chord steps they were made from
     bool new_step = true;
@@ -142,6 +143,7 @@ struct Held : StaticLU {
             k++;
         }
         count.notes["krylov_steps"] += k;
+        if (k > tired) wanted = true;                           // an old factor also understates what is left: renew it in time
         Vec z(k);
         for (int i = k - 1; i >= 0; i--) { z[i] = g[i]; for (int j = i + 1; j < k; j++) z[i] -= h[j][i] * z[j]; z[i] /= h[i][i]; }
         std::fill(y.begin(), y.end(), 0);
@@ -162,6 +164,7 @@ inline std::shared_ptr<Held> install_held(Run& run, const std::string& idea, Hel
     held->inexact = run.option("inexact", held->inexact);
     held->relative = run.option("relative", held->relative);
     held->longest = run.option("longest", held->longest);
+    held->tired = run.option("tired", held->tired);
     if (run.hooks.window(run) > 1) refuse(idea + " keeps one factor for one lane");
     run.install_solver(idea, held);
     run.hooks.evaluate.wrap([=](auto inner) {

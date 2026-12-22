@@ -8,7 +8,8 @@
 // term: factors
 // options: method=3: 0 chord, 1 Broyden, 2 Anderson, 3 GMRES. rate=0.3: the share of an update that may be left before a
 //          new factor (0 to 2). inexact=0.1, relative=0.001, longest=12: where GMRES stops, in tolerances and as a share
-//          of the update, and how many steps before it asks for a new factor. aware=0: as R1-A4r
+//          of the update, and how many steps before it asks for a new factor. tired=3: steps that ask for one at the
+//          next iterate (added after the first run, where it never came). aware=0: as R1-A4r
 // kill: with 4.5 ms a factor, 0.5 ms a solve and 0.4 ms an evaluation of all devices (the core on logic_10k), under 1.5x
 //       less time at equal error on logic_10k. One method that passes keeps the idea; each method gets its own number
 // kill-if: 4.5 / at_equal_error("logic_10k", "factors") + 0.5 / at_equal_error("logic_10k", "solve_entries") + 0.4 / at_equal_error("logic_10k", "evaluations") > 3.6
