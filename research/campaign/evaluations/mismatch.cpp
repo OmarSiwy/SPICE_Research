@@ -4,7 +4,7 @@
 //
 //   ota(units, n, p, passes, out)   offset of a five-transistor amplifier as a follower; every transistor is `units` in
 //                                   parallel: 10 x units parameters. passes=0: Newton to the end; k > 0: k chord passes on
-//                                   the nominal factor from the nominal point
+//                                   the nominal factor from the nominal point; k < 0: from where the linear model puts it
 //   sram(n, p, out)                 6 transistors, 12 parameters: out[2 n], margin of a write and of a read, in volts
 //   ring(n, p, out, d_out)          period of a five-stage ring, 20 parameters; d_out (or null): the 20 derivatives of the
 //                                   period, moved along the run by one solve a parameter and step on the step's own matrix
@@ -124,6 +124,7 @@ void ota(int units, long n, const double* p, int passes, double* out) {
     }
     static double nominal[4096][3];
     static double matrix[4096][3][3];
+    static std::vector<double> moved[4096];             // d(nodes)/d(parameters) at the nominal point
     if (nominal[units][2] == 0) {
         double x[B][3];
         for (auto& row : x) { row[T] = .2; row[M] = .6; row[O] = .6; }
@@ -134,12 +135,28 @@ void ota(int units, long n, const double* p, int passes, double* out) {
         double f[B][3], j[B][3][3];
         form<3>(devices, rails, x, zero, f, j);
         std::memcpy(matrix[units], j[0], sizeof j[0]);
+        const int d = 10 * units;
+        std::vector<double> up(d, 0.), down(d, 0.);
+        moved[units].resize(3 * d);
+        for (int e = 0; e < d; e++) {                   // one residual a parameter: no solve but on the held factor
+            up[e] = 1e-6; down[e] = -1e-6;
+            const double* row[B] = {up.data(), down.data()};
+            std::fill(row + 2, row + B, zeros());
+            form<3>(devices, rails, x, row, f, j);
+            double a[3][3], r[3];
+            std::memcpy(a, matrix[units], sizeof a);
+            for (int k = 0; k < 3; k++) r[k] = -(f[0][k] - f[1][k]) / 2e-6;
+            solve<3>(a, r);
+            for (int k = 0; k < 3; k++) moved[units][3 * e + k] = r[k];
+            up[e] = down[e] = 0;
+        }
     }
     in_blocks(n, p, 10 * units, [&](long at, const double* const* row, int count) {
         double x[B][3];
         for (auto& r : x) std::memcpy(r, nominal[units], sizeof r);
         if (passes == 0) newton<3>(devices, rails, x, row);
-        for (int pass = 0; pass < passes; pass++) {
+        if (passes < 0) for (int s = 0; s < count; s++) for (int e = 0; e < 10 * units; e++) for (int k = 0; k < 3; k++) x[s][k] += moved[units][3 * e + k] * row[s][e];
+        for (int pass = 0; pass < std::abs(passes); pass++) {
             double f[B][3], j[B][3][3];
             form<3>(devices, rails, x, row, f, j);
             for (int s = 0; s < B; s++) { double a[3][3]; std::memcpy(a, matrix[units], sizeof a); solve<3>(a, f[s]); for (int k = 0; k < 3; k++) x[s][k] -= f[s][k]; }

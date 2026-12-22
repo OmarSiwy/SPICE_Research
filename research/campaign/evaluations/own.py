@@ -15,7 +15,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "..", "testbed"))
 import cases  # noqa: E402
 
-GROUPS = {"big": (["tran_chain_10k", "logic_10k"], ["tran_chain_10k", "logic_10k", "sram_10k", "ring_10k", "tran_post_2k"])}
+GROUPS = {"big": (["tran_chain_10k", "logic_10k"], ["tran_chain_10k", "logic_10k", "sram_10k", "ring_10k", "tran_post_2k"]),
+          "gain": (["opamp_loop", "opamp_open", "chain_analog"], ["opamp_loop", "opamp_open", "chain_analog"])}
 
 if __name__ == "__main__":
     cases.GROUPS.update(GROUPS)

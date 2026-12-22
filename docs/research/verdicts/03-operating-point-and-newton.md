@@ -36,6 +36,8 @@ Topic file: [03-operating-point-and-newton.md](../03-operating-point-and-newton.
 - **Improve or reopen.** On a shuffled mesh it finds fewer copies because the wiring is hashed in the order unknowns are numbered: use a canonical order. Not valid where a gate draws current unless the load enters the key.
 - **Evidence.** measured in core on a branch. [r5 small S4: a memo](../sources/r5/small/REPORT.md#s4-a-memo-of-solved-stages-in-p4); [r5 check 4. Timeloop](../sources/r5/check/REPORT.md#4-timeloop-r2-and-small-s4); [PLAN Step 3](../sources/lead/PLAN.md#step-3-operating-points-and-sweeps). Code: branch `start`, `src/operating_point/wave_graph.zig` (decision ST5 there).
 
+**2026-12-22, campaign.** Counted at 10,000 transistors on ngspice's solutions (`blocks.py`; boundary equal within reltol and vntol): blocks to solve fall 290x on `logic_10k`, 26x on `sram_10k`, 2,500x on the chain; 29, 10, 2.3 and 3.0x on logic, sram, sampler and ring of 1,000. The pass itself is then under 0.2 ms, and probing the graph (V22) costs more than solving it. Merged on `main`. [report](../../../research/campaign/evaluations/REPORT.md).
+
 ### cA01-pnjlim Junction limiting: TAKEN
 
 - **What it is.** Limit a junction voltage's change logarithmically, evaluate the device at the limited voltage, and never accept that iteration.

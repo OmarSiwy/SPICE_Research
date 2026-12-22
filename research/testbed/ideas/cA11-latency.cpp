@@ -8,7 +8,7 @@
 // bench: tran
 // hooks: evaluate, assemble (wraps), predict (wraps)
 // term: evaluations
-// options: trust=1, theta, cap, keep, kink as in ce-trust; node_price=0.05: a node's comparison in units of a device's
+// options: trust=1, theta, floor, cap, keep, kink as in ce-trust; node_price=0.05: a node's comparison in units of a device's
 //          test (10 ns); trace=<file>: what wake_time.cpp replays; check=0: 1 tests every device as well and counts disagreements
 // kill: under 3x less time in the test at 10,000 devices (nodes compared and devices visited, at the times that
 //       research/campaign/evaluations/wake_time.cpp measures), or with trust=0 any change of steps or iterations
@@ -54,7 +54,7 @@ IDEA(latency, "cA11-latency") {
     auto s = std::make_shared<State>();
     if (run.options.count("trace")) s->trace = std::fopen(run.options["trace"].c_str(), "wb");
     const bool trust = run.option("trust", 1), check = run.option("check", 0);
-    const double theta = run.option("theta", .01), cap = run.option("cap", .03), keep = run.option("keep", .5);
+    const double theta = run.option("theta", .01), cap = run.option("cap", .03), keep = run.option("keep", .5), floor = run.option("floor", .1);
     const double kink = trust ? run.option("kink", 1e-4) : 0, node_price = run.option("node_price", .05);
 
     // May device i replay at `point`? The rule both the visit and the ranges below are made from.
@@ -174,7 +174,7 @@ IDEA(latency, "cA11-latency") {
             if (trust) {
                 double current = 0, charge = 0;
                 for (int q = 0; q < 4; q++) { current = std::max(current, std::fabs(now.f[q])); charge = std::max(charge, std::fabs(now.q[q])); }
-                r.move = std::min({cap, std::sqrt(theta * std::max(t.rel * current + t.current, per_step) / (r.current + 1e-300)),
+                r.move = std::min({cap, std::sqrt(theta * std::max(t.rel * current + t.current, floor * per_step) / (r.current + 1e-300)),
                                    std::sqrt(theta * t.rel * std::max(charge, t.charge) / (r.charge + 1e-300))});
             }
         }

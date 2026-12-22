@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """One harness for every sampling idea of the batch: estimators against a known answer, then on real BSIM4 (mismatch.cpp).
 
-    TESTBED_DATA=<folder with build/libmismatch.so> python3 estimators.py known | offset <units> <runs> | ring <runs> <replicates> | tail
+    TESTBED_DATA=<folder with build/libmismatch.so> python3 estimators.py known | offset <units> <runs> | ring <runs> <replicates> | rate <seed> | tail
 
 `known`: a quadratic function whose mean, variance and tail are exact: every estimator must agree within its own error.
 `offset`, `ring`: mean and sigma of an amplifier's offset (10 and 120 parameters) and of a ring's period (20).
@@ -23,6 +23,7 @@ Kill lines, from the verdicts, written before the first run of this file:
   li-block      blockade: no better than li-IS where there are two regions
 """
 import ctypes
+import json
 import math
 import os
 import sys
@@ -31,6 +32,7 @@ import numpy as np
 from scipy.stats import norm, qmc
 
 P = ctypes.POINTER(ctypes.c_double)
+HERE = os.path.dirname(os.path.abspath(__file__))
 
 
 def library():
@@ -122,10 +124,11 @@ def fitted(problem, rng, pilot, pairs):
     return (lambda x: features(x, pairs) @ c), c[0], c @ c
 
 
-def levels(problem, rng, n, g):
-    """Linear model, then passes 1, 2, 3, then the full run; samples by variance and cost, in passes."""
+def levels(problem, rng, n, g, sign=1):
+    """Linear model, then passes 1, 2, 3, then the full run; samples by variance and cost, in passes. `sign` -1: every
+    lane starts where the linear model puts it, not at the nominal point (the repair tried)."""
     d, budget = problem.d, (n - ADJOINT) * problem.passes
-    value = lambda k, z: z @ g if k == 0 else problem.chord(z, k) if k < 4 else problem.run(z)
+    value = lambda k, z: z @ g if k == 0 else problem.chord(z, sign * k) if k < 4 else problem.run(z)
     cost = [1, 3, 5, 3 + problem.passes]
     pilot = [value(k + 1, z) - value(k, z) for k in range(4) for z in [rng.standard_normal((32, d))]]
     spread = np.array([p.std() for p in pilot]) + 1e-12
@@ -171,6 +174,7 @@ def moment_methods(problem, n):
         out["quadratic fit alone (cA13-pce)"] = lambda r: fitted(problem, r, n, True)[1:]
     if problem.chord:
         out["levels over passes (r2-B4)"] = lambda r: levels(problem, r, n, g)
+        out["the same from the linear start"] = lambda r: levels(problem, r, n, g, -1)
     return out
 
 
@@ -189,9 +193,10 @@ def compare_moments(problem, truth, n, replicates=60):
         print(f"  {name:40s} gain: mean {base[0] / mse[0]:9.1f}x  sigma {base[1] / mse[1]:8.1f}x   bias over its error {bias[0]:.1f}, {bias[1]:.1f}", flush=True)
     if problem.chord:
         g, z = problem.gradient(), np.random.default_rng(5).standard_normal((4096, problem.d))
-        y = [z @ g] + [problem.chord(z, k) for k in (1, 2, 3)] + [problem.run(z)]
-        v = [np.var(b - a) for a, b in zip(y, y[1:])]
-        print("  variance of the levels over the output's:", " ".join(f"{a / np.var(y[-1]):.2e}" for a in v), f"; level 2 over level 1: {v[1] / v[0]:.2f}")
+        for sign, name in ((1, "nominal"), (-1, "linear")):
+            y = [z @ g] + [problem.chord(z, sign * k) for k in (1, 2, 3)] + [problem.run(z)]
+            v = [np.var(b - a) for a, b in zip(y, y[1:])]
+            print(f"  {name} start: variance of the levels over the output's:", " ".join(f"{a / np.var(y[-1]):.2e}" for a in v), f"; level 2 over level 1: {v[1] / v[0]:.2f}")
 
 
 # ---- tails: each returns (estimate, runs) of P(margin < 0) ----
@@ -279,7 +284,7 @@ def main():
         h = .08 * (a + a.T) / 2
         f = lambda z: z @ g + .5 * np.einsum("ni,ij,nj->n", z, h, z)
         mean, variance = .5 * np.trace(h), g @ g + .5 * np.sum(h * h)
-        chord = lambda z, k: z @ g + (1 - .3 ** k) * .5 * np.einsum("ni,ij,nj->n", z, h, z)
+        chord = lambda z, k: z @ g + (1 - .3 ** abs(k)) * .5 * np.einsum("ni,ij,nj->n", z, h, z)
         compare_moments(Problem("quadratic", f, d, chord, 5), (mean, variance + mean ** 2), 512)
         line = Problem("plane at 4 sigma", lambda z: 4 * np.linalg.norm(g) + z @ g, d)
         compare_tail(line, (norm.sf(4), 0), 4000)
@@ -304,15 +309,24 @@ def main():
         one = Problem("SRAM write, one state (mV)", lambda z: write(z * scale), 12)
         mirror = np.r_[6:12, 0:6]
         two = Problem("SRAM write, either state (mV)", lambda z: np.minimum(write(z * scale), write(z[:, mirror] * scale)), 12)
-        total, failed, failed_two = 0, 0, 0
-        rng = np.random.default_rng(97)
-        for _ in range(16):
-            z = rng.standard_normal((2 ** 18, 12))
-            a, b = one.run(z) < 0, one.run(z[:, mirror]) < 0
-            total += len(z)
-            failed += a.sum() + b.sum()
-            failed_two += (a | b).sum()
-        rate, rate_two = failed / 2 / total, failed_two / total
+        store = os.path.join(HERE, "logs", "sram_rate.json")
+        done = json.load(open(store)) if os.path.exists(store) else {"seeds": [], "runs": 0, "one": 0, "either": 0}
+        if what == "rate":                          # plain sampling, a part at a time: the known answer of the tail
+            seed = int(sys.argv[2])
+            if seed in done["seeds"]:
+                return
+            rng = np.random.default_rng(97 + seed)
+            for _ in range(4):
+                z = rng.standard_normal((2 ** 18, 12))
+                a, b = one.run(z) < 0, one.run(z[:, mirror]) < 0
+                done["runs"] += len(z)
+                done["one"] += int(a.sum() + b.sum())
+                done["either"] += int((a | b).sum())
+            done["seeds"].append(seed)
+            json.dump(done, open(store, "w"))
+            return
+        total = done["runs"]
+        rate, rate_two = done["one"] / 2 / total, done["either"] / total
         compare_tail(one, (rate, math.sqrt(rate / 2 / total)), 4000)
         compare_tail(two, (rate_two, math.sqrt(rate_two / total)), 4000, second=lambda c: c[mirror])
 

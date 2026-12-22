@@ -348,12 +348,14 @@ These came from sources only the `linear` writer read (ESpice notes 04, 07, 09 a
 - **What would improve or reopen it.** Register-block shapes and tile thresholds per machine, as part of calibration.
 - **Evidence.** [r3 crossfield §3](../sources/r3/crossfield/REPORT.md#3-leads-examined-one-line-each)
 
-### src-memo Two-entry bit-exact evaluation memo: OPEN
+### src-memo Two-entry bit-exact evaluation memo: DISCARDED
 
 - **What it is.** Each instance keeps its last two voltage points and their outputs.
 - **Reasoning.** RSpice does this. Latches and periodic nets return to old points, but the ES-N6 census found almost no BSIM4 instance holding its bits; first-order replay subsumes the first entry.
 - **What would improve or reopen it.** Count returns within `vntol` of the second-last point on clocked decks, with replay on.
 - **Evidence.** [r3 sources §2.3](../sources/r3/sources/REPORT.md#23-03-rspice), [ESpice 09 N6](../sources/espice/09-after-the-levers.md#n6-latency-for-the-charge-and-limit-passes)
+
+**2026-12-22, campaign.** Counted with replay on, as asked. A second entry at vntol saves 1.6% of what is left on `logic_1k`, 3.1% on `ring_1k`, 0.2% on `sram_1k`, 0.1% on `sampler_1k` and on ten clocked periods. Inside a region of trust, judged by the true error, two entries save 4 to 13%, four 5 to 18%, sixteen 5 to 27%, and an entry is 40 more values a device to keep and compare. Trajectories do not come back to old points, they pass near them. [report](../../../research/campaign/evaluations/REPORT.md), `ce-census`.
 
 ### src-growth Step growth of 4x on linear decks: OPEN
 

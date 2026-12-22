@@ -46,7 +46,7 @@ One Newton step of W time steps together is a block-bidiagonal system: W evaluat
 | Wave order in time [r5w-order](verdicts/04b-parallel-in-time.md#r5w-order-wave-order-in-time-open) | paths and depths | one or two passes | pass gates, SRAM columns | never tested |
 | Multiple shooting [cA08-ms](verdicts/04b-parallel-in-time.md#ca08-ms-multiple-shooting-open) | segments of a period | outer Newton | a denser outer system | never tested |
 | One solve a step [r1-A14](verdicts/04a-steps-and-skipping.md#r1-a14-one-solve-a-step-linearly-implicit-methods-open-re-judge) | nothing, but the chain halves | one or two solves a step | error 2.2x on logic, never at matched accuracy | re-judge |
-| Multirate [r3-S1](verdicts/04b-parallel-in-time.md#r3-s1-multirate-with-a-charge-ledger-open) | slow blocks walk their own steps | the fast block | a shared resistive rail; sampling | hook |
+| Multirate [r3-S1](verdicts/04b-parallel-in-time.md#r3-s1-multirate-with-a-charge-ledger-discarded) | slow blocks walk their own steps | the fast block | a shared resistive rail; sampling | hook |
 
 **The window on real circuits** ([window 2](sources/r5/window/REPORT.md#2-counts-on-real-circuits-question-1), counted; [real cores](../../research/window/logs/real-cores-2026-12-22.md), 16 threads, best W, stand-in arithmetic, against plan items 1A to 1C):
 
