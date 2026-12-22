@@ -30,10 +30,10 @@ for case in sys.argv[1].split(","):
             seconds[side].append(last[side]["notes"]["loop_s"])
     t = {side: statistics.median(v) * 1e3 for side, v in seconds.items()}
     n = last["auto"]["notes"]
-    good = t["auto"] <= 1.1 * min(t["held"], t["exact"]) and (max(t["held"], t["exact"]) <= 1.1 * min(t["held"], t["exact"]) or bool(n["held"]) == (t["held"] < t["exact"]))
+    good = t["auto"] <= 1.1 * min(t["held"], t["exact"])
     wrong += [] if good else [case]
     kind = next((k for k in n if k.startswith("exact ")), "")
-    print(f"{case:16s} held {t['held']:8.1f}  exact {t['exact']:8.1f} ({kind[6:]}, {n.get(kind, 0):.3g})  choice {t['auto']:8.1f} -> {'held' if n['held'] else 'exact'}"
-          f" | counted: held {n['held_counted_us']:.0f} us, exact {n['exact_counted_us']:.0f}" + (f" | tried: held {n['held_tried_us']:.0f}, exact {n['exact_tried_us']:.0f}" if "held_tried_us" in n else " | not tried")
+    print(f"{case:16s} held {t['held']:8.1f}  exact {t['exact']:8.1f} ({kind[6:]}, {n.get(kind, 0):.3g})  choice {t['auto']:8.1f} -> {n['held']:.0%} held"
+          f" | counted: held {n['held_counted_us']:.0f} us, exact {n['exact_counted_us']:.0f}" + f", timed {n['exact_timed_us']:.0f} | {n['lengths']:.0f} lengths of step"
           + f" | set-up {last['auto']['notes']['setup_s'] * 1e3:.0f} ms | sweeps {last['held']['counts']['solves']} in {last['held']['counts']['iterations']} | {'holds' if good else 'FAILS'}", flush=True)
 print("the line holds" if not wrong else "the line FAILS on " + " ".join(wrong))

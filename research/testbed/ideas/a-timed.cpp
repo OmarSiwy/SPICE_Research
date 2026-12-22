@@ -44,16 +44,28 @@ struct alignas(64) Asked { double at[3][W]; float weight[3][W], travelled[3][W];
 struct alignas(64) Cells { double f[3][W], q[3][W]; float g[9][W], c[9][W]; };                         // f, q: at zero volts of the line
 
 // Held or exact? First from counts, before the first step: what an iteration costs either way, in us on one thread.
-//   exact   products x 0.14 ns (tiles) + 2 entries x 1.4 ns; vector operations x 1.1 ns (lanes)
+//   exact   products x 0.25 ns (tiles) + 2 entries x 1.4 ns; vector operations x 0.8 ns + unknowns x 9 ns (lanes)
 //   held    6 directions x (2 entries of L x 1.7 ns + entries of A x 1.4 ns + 20 n x 0.35 ns)
-// Then, unless one is over four times the other, once by the clock: when the steps have grown to half the longest one (or at
-// the 60th iteration) three systems are solved both ways and the sooner one, by its least time, stays. The held factor's own
-// price is spread over the iterations between two of them so far.
+// One over four times the other: the cheaper, for the whole run. Else by the clock, for each length of step on its own, since
+// a held solve takes more directions the longer the step while an exact one costs the same always: the exact one is timed on
+// the first matrix (the least of three), the first three held solves at a length are timed in their place in the run, and if
+// their mean is over the exact one's time, that length is solved exactly from then on. A new length starts as its nearest
+// neighbour ended if that is a shorter one that ended exact, and held otherwise.
 struct Choice {
-    double exact_us = 0, held_us = 0;
+    double exact_us = 0, held_us = 0, exact_timed_us = 0;
     bool held = true, open = false;
-    int tried = 0;
-    double exact_least = 1e300, held_least = 1e300;
+    struct Band { double a; int tried = 0; double us = 0; bool exact = false; };
+    std::vector<Band> bands;
+    long by_held = 0, by_exact = 0;
+    Band& band(double a) {
+        size_t best = 0;
+        double off = 1e300;
+        for (size_t k = 0; k < bands.size(); k++) { const double d = std::fabs(std::log(a / bands[k].a)); if (d < off) { off = d; best = k; } }
+        if (off <= std::log(1.1)) return bands[best];
+        const bool exact = !bands.empty() && bands[best].exact && a <= bands[best].a;
+        bands.push_back({a, 0, 0, exact});
+        return bands.back();
+    }
 };
 
 struct Program {
@@ -164,9 +176,11 @@ struct Program {
         if (wanted != "held") {
             for (int n = 0; n < N; n++) target[n] = first.x[n];
             team.run([&](int t) { assemble(a, t); });
-            exact = best_exact(rows, Vec(A.begin(), A.begin() + entries), data, exact_kind);
+            double timed = 0;
+            exact = best_exact(rows, Vec(A.begin(), A.begin() + entries), data, exact_kind, &timed);
+            choice.exact_timed_us = 1e6 * timed;
             const double e = exact->entries;
-            choice.exact_us = exact->name == "lanes" ? 1.1e-3 * exact->products : exact->name == "plain LU" ? 1e-3 * exact->products + 2e-3 * e : 1.4e-4 * exact->products + 1.4e-3 * 2 * e;
+            choice.exact_us = exact->name == "lanes" ? .8e-3 * exact->products + 9e-3 * U : exact->name == "plain LU" ? 1e-3 * exact->products + 2e-3 * e : 2.5e-4 * exact->products + 1.4e-3 * 2 * e;
         }
         if (l) choice.held_us = 6 * (2 * l->row.size() * 1.7e-3 + entries * 1.4e-3 + 20 * U * .35e-3);
         choice.held = wanted == "held" || (wanted == "auto" && l && choice.held_us <= choice.exact_us);
@@ -444,21 +458,22 @@ struct Program {
         exact->solve(answer.data());
         return true;
     }
-    void solve_system(double a, double h, const Vec& b, Vec& answer) {
-        if (choice.open && (h >= .5 * run.longest_step || run.count.iterations >= 60)) {
-            Vec other;
-            double from = seconds_now();
-            const double made = held_factor_s;
-            by_exact(b, choice.held ? other : answer);
-            const double middle = seconds_now();
-            if (!by_held(a, b, choice.held ? answer : other)) refuse("the held solve did not converge in the trial");
-            choice.exact_least = std::min(choice.exact_least, middle - from);
-            choice.held_least = std::min(choice.held_least, seconds_now() - middle - (held_factor_s - made));
-            if (++choice.tried == 3) {
-                choice.held_least += held_factor_s / linear.factors * std::max(1., double(linear.factors - 1)) / (run.count.iterations + 1);
-                choice.held = choice.held_least <= choice.exact_least;
-                choice.open = false;
+    void solve_system(double a, const Vec& b, Vec& answer) {
+        if (choice.open) {
+            Choice::Band& band = choice.band(a);
+            if (!band.exact) {
+                const double from = seconds_now(), made = held_factor_s;
+                if (by_held(a, b, answer)) {
+                    const double us = 1e6 * (seconds_now() - from - (held_factor_s - made));
+                    band.us = band.tried ? band.us + (us - band.us) / std::min(band.tried + 1, 10) : us;
+                    if (++band.tried >= 3 && band.us > choice.exact_timed_us) band.exact = true;
+                    choice.by_held++;
+                    return;
+                }
+                band.exact = true;
             }
+            choice.by_exact++;
+            by_exact(b, answer);
             return;
         }
         if (choice.held && by_held(a, b, answer)) return;
@@ -492,11 +507,11 @@ struct Program {
                 } else team.run([&](int who) { test(who); evaluate(who); assemble(a, who); });
                 for (int k = 0; k < U; k++) { const int n = node_at[k]; b[k] = -(sum[n] + history[n]); }
                 lap(2);
-                solve_system(a, h, b, y);
+                solve_system(a, b, y);
                 iterations++;
                 run.count.iterations++;
                 run.count.rounds++;
-                lap(choice.held ? 3 : 4);
+                lap(choice.held || choice.open ? 3 : 4);
                 std::fill(dx.begin(), dx.end(), 0);
                 for (size_t s = 0; s < c.sources.size(); s++) { const int n = c.sources[s].node; dx[n] = target[n] - x[n]; }
                 for (int k = 0; k < U; k++) dx[node_at[k]] = y[k];
@@ -580,9 +595,10 @@ IDEA(program, "a-timed") {
         notes["loop_s"] = seconds_now() - begun;
         notes["setup_s"] = begun - from;
         const Choice& choice = program.choice;
-        notes["held"] = choice.held;
+        notes["held"] = choice.open ? double(choice.by_held) / std::max(1l, choice.by_held + choice.by_exact) : choice.held;    // the share of the systems
         notes["exact_counted_us"] = choice.exact_us; notes["held_counted_us"] = choice.held_us;
-        if (choice.tried) { notes["exact_tried_us"] = 1e6 * choice.exact_least; notes["held_tried_us"] = 1e6 * choice.held_least; }
+        notes["exact_timed_us"] = choice.exact_timed_us;
+        notes["lengths"] = choice.bands.size();
         if (program.exact) notes["exact " + program.exact->name] = program.exact->products;
         notes["held_factor_s"] = program.held_factor_s;
         const char* names[7] = {"test_s", "evaluate_s", "assemble_s", "held_s", "exact_s", "publish_s", "bound_s"};

@@ -68,7 +68,7 @@ struct PlainFactor : ExactFactor {
 
 // Of the kinds that suit the pattern the one that factors and solves this matrix soonest, tried twice each. `only`: "" or a
 // name's first word.
-inline std::unique_ptr<ExactFactor> best_exact(const Rows& rows, const Vec& values, const std::string& data, const std::string& only) {
+inline std::unique_ptr<ExactFactor> best_exact(const Rows& rows, const Vec& values, const std::string& data, const std::string& only, double* seconds = nullptr) {
     std::vector<std::unique_ptr<ExactFactor>> kinds;
     const CoreFactor::Library& core = CoreFactor::Library::at(data);
     const auto wanted = [&](const char* word) { return only.empty() || only == word; };
@@ -80,7 +80,7 @@ inline std::unique_ptr<ExactFactor> best_exact(const Rows& rows, const Vec& valu
     if (only == "plain" || (kinds.empty() || (!core.make && kinds.back()->products < 200. * rows.n))) kinds.push_back(std::make_unique<PlainFactor>(rows));
     size_t best = 0;
     double least = 1e300;
-    if (kinds.size() > 1) for (size_t k = 0; k < kinds.size(); k++) for (int r = 0; r < 3; r++) {
+    for (size_t k = 0; k < kinds.size(); k++) for (int r = 0; r < 3; r++) {
         std::vector<double> y(rows.n, 1.0);
         const auto from = std::chrono::steady_clock::now();
         const bool good = kinds[k]->factor(values);
@@ -88,5 +88,6 @@ inline std::unique_ptr<ExactFactor> best_exact(const Rows& rows, const Vec& valu
         const double spent = std::chrono::duration<double>(std::chrono::steady_clock::now() - from).count();
         if (good && spent < least) { least = spent; best = k; }
     }
+    if (seconds) *seconds = least;
     return std::move(kinds[best]);
 }
