@@ -224,18 +224,21 @@ test "a card this build cannot run on, or nobody measured, is shown and never pi
 }
 
 test "a pin the session cannot have is the answer's refusal, not a time" {
-    // Oracle: three threads on a machine of two cores, which `place` refuses.
+    // Oracle: three threads on a machine of two cores, which `place` refuses: of an operating
+    // point itself, and of the one a transient starts from, whose query is then cancelled.
     const gpa = testing.allocator;
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
     var circuit = try chain(2);
     defer circuit.deinit();
     const calibration = try calibrationOf(arena.allocator(), &circuit, &.{});
-    var session = operatingPoint(&circuit, &calibration.machine);
-    session.overrides.threads = 3;
-    const answer = try advise.ask(gpa, arena.allocator(), testing.io, session, .{ .calibration = &calibration, .hardware = hardware });
-    try testing.expectEqual(plan.Field.threads, answer.refusal.?.pin.field);
-    try testing.expectEqual(@as(?*const advise.Option, null), answer.pick());
+    for ([_]run.Session{ operatingPoint(&circuit, &calibration.machine), transient(&circuit, &calibration.machine) }) |asked| {
+        var session = asked;
+        session.overrides.threads = 3;
+        const answer = try advise.ask(gpa, arena.allocator(), testing.io, session, .{ .calibration = &calibration, .hardware = hardware });
+        try testing.expectEqual(plan.Field.threads, answer.refusal.?.pin.field);
+        try testing.expectEqual(@as(?*const advise.Option, null), answer.pick());
+    }
 }
 
 test "the answer in words fits a phone and says what is missing, and the JSON parses" {
