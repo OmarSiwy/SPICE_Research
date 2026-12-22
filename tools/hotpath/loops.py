@@ -1,15 +1,21 @@
 #!/usr/bin/env python3
-"""The innermost loops of a program's symbols, from its disassembly: a binary
-and a regular expression over symbol names in; per matching symbol, per
-innermost loop, its floating-point arithmetic by vector width out.
+"""The innermost loops of a program by the source function they came from: a
+binary with line tables in; per function, over every loop that holds its
+code, the floating-point instructions it has there by vector width out.
 
-Usage: loops.py <binary> <regex>
+A kernel is inlined into the closure a pool runs, whose symbol names nothing,
+so a loop belongs to every function on the inline stack of an instruction.
+
+Usage: loops.py <binary> <regex over function names>
 """
 import re
 import subprocess
 import sys
 
 ARITHMETIC = re.compile(r"^v?(?:add|sub|mul|div|sqrt|max|min|fn?m(?:add|sub)\d+|rcp14|rndscale)([ps])([ds])$")
+INSTRUCTION = re.compile(r"\s*([0-9a-f]+):\s+(\S+)\s*(.*)")
+# What the compiler appends to tell apart the instances of one function.
+INSTANCE = re.compile(r"__(?:func|struct|anon|enum|union)_\d+")
 
 
 def lanes(mnemonic, operands):
@@ -23,21 +29,20 @@ def lanes(mnemonic, operands):
     return bits // (64 if found[2] == "d" else 32)
 
 
-def symbols(binary, pattern):
-    """The defined symbols whose name matches: name, address, size."""
-    listing = subprocess.run(["nm", "-S", "--defined-only", binary], capture_output=True, text=True, check=True).stdout
-    for line in listing.splitlines():
-        fields = line.split(None, 3)
-        if len(fields) == 4 and re.search(pattern, fields[3]):
-            yield fields[3], int(fields[0], 16), int(fields[1], 16)
-
-
-def disassemble(binary, address, size):
-    """The instructions of one symbol: address, mnemonic, operands."""
-    listing = subprocess.run(["objdump", "-d", "-M", "intel", "--no-show-raw-insn", f"--start-address={address}",
-                              f"--stop-address={address + size}", binary], capture_output=True, text=True, check=True).stdout
-    found = (re.match(r"\s*([0-9a-f]+):\s+(\S+)\s*(.*)", line) for line in listing.splitlines())
-    return [(int(match[1], 16), match[2], match[3]) for match in found if match]
+def bodies(binary):
+    """The instructions of each symbol of the program: address, mnemonic, operands."""
+    listing = subprocess.Popen(["objdump", "-d", "-M", "intel", "--no-show-raw-insn", binary], stdout=subprocess.PIPE, text=True)
+    body = []
+    for line in listing.stdout:
+        found = INSTRUCTION.match(line)
+        if found:
+            body.append((int(found[1], 16), found[2], found[3]))
+        elif body and line.endswith(">:\n"):
+            yield body
+            body = []
+    yield body
+    if listing.wait() != 0:
+        sys.exit(f"objdump failed on {binary}")
 
 
 def innermost(instructions):
@@ -50,33 +55,57 @@ def innermost(instructions):
         head = index_of.get(int(target[1], 16)) if target else None
         if head is not None and head <= index:
             heads[head] = max(index, heads.get(head, 0))
+    # By head, so a loop that holds another is followed by one that ends inside it.
     spans = sorted(heads.items())
-    return [(head, end) for head, end in spans
-            if not any((head, end) != (h, e) and head <= h and e <= end for h, e in spans)]
+    return [span for span, after in zip(spans, spans[1:] + [(len(instructions), 0)]) if after[0] > span[1]]
 
 
-def census(instructions, span):
-    """The floating-point instructions of a loop, counted by lanes."""
-    counted = {}
-    for _, mnemonic, operands in instructions[span[0]:span[1] + 1]:
-        width = lanes(mnemonic, operands)
-        if width:
-            counted[width] = counted.get(width, 0) + 1
-    return counted
+def stacks(binary, addresses):
+    """The functions on the inline stack of each address, instance marks taken off."""
+    asked = "".join(f"{address:x}\n" for address in addresses)
+    listing = subprocess.run(["addr2line", "-a", "-i", "-f", "-e", binary], input=asked, capture_output=True, text=True, check=True).stdout
+    found, stack = [], None
+    names = iter(listing.splitlines())
+    for line in names:
+        if line.startswith("0x"):
+            stack = set()
+            found.append(stack)
+        else:
+            stack.add(INSTANCE.sub("", line))
+            next(names)
+    return found
+
+
+def functions(binary):
+    """Function name to its loops, each its floating-point instructions counted by lanes."""
+    loops = []
+    for instructions in bodies(binary):
+        for first, last in innermost(instructions):
+            counted = [(address, lanes(mnemonic, operands)) for address, mnemonic, operands in instructions[first:last + 1]]
+            loops.append([(address, width) for address, width in counted if width])
+    named = stacks(binary, [address for loop in loops for address, _ in loop])
+    found, at = {}, 0
+    for loop in loops:
+        census = {}
+        for _, width in loop:
+            for name in named[at]:
+                counted = census.setdefault(name, {})
+                counted[width] = counted.get(width, 0) + 1
+            at += 1
+        for name, counted in census.items():
+            found.setdefault(name, []).append(counted)
+    return found
 
 
 def main():
     if len(sys.argv) != 3:
         sys.stderr.write(__doc__)
         return 2
-    for name, address, size in symbols(*sys.argv[1:]):
-        print(f"{name} ({size} bytes)")
-        instructions = disassemble(sys.argv[1], address, size)
-        for span in innermost(instructions):
-            counted = census(instructions, span)
-            if counted:
-                text = ", ".join(f"{count} of {width}" for width, count in sorted(counted.items()))
-                print(f"  {instructions[span[0]][0]:x}: {span[1] - span[0] + 1} instructions; lanes: {text}")
+    for name, loops in sorted(functions(sys.argv[1]).items()):
+        if re.search(sys.argv[2], name):
+            print(name)
+            for counted in loops:
+                print("  lanes: " + ", ".join(f"{count} of {width}" for width, count in sorted(counted.items())))
     return 0
 
 

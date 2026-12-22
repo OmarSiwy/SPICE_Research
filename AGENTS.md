@@ -2,8 +2,10 @@
 
 Two rules decide everything below: **every test names its oracle**, and
 **a change is done only when the gate commands pass by exit code**.
-`docs/ARCHITECTURE.md` says which file a feature belongs in; read it instead
-of reading another owner's code.
+`docs/EXTENDING.md` says where a new thing goes, what it must define and what
+must not change; `docs/ARCHITECTURE.md` holds the detail; read them instead of
+reading another owner's code. `docs/research/INDEX.md` holds every idea tried
+and why it was taken or discarded: search it before proposing one.
 
 ## The gate
 
@@ -16,6 +18,7 @@ python3 -m ziglang build test -Doptimize=ReleaseFast  || exit 1
 python3 -m ziglang build test -Dprobe                 || exit 1
 python3 -m ziglang build test-slow                    || exit 1
 python3 -m ziglang build bench -Dprobe                || exit 1
+python3 -m ziglang build hotpath                      || exit 1
 python3 tools/check_style.py src tests bench tools build build.zig || exit 1
 ```
 
@@ -29,6 +32,9 @@ python3 -I tools/model_cache.py                       || exit 1
 
 - Gate on the exit code. `cmd | tail` swallows it; use `exit "${PIPESTATUS[0]}"`.
 - A new test is seen red before it is trusted green.
+- `build hotpath` holds today's known fails in
+  `tools/hotpath/known.txt`. The list only shrinks: take out what you
+  fix; `-- report` prints every check (docs/DECISIONS.md HG1 to HG4).
 - Commit as you go with short factual messages. Never rewrite history.
 - Edit loop: `python3 -m ziglang build check` type-checks every test root
   without running it.

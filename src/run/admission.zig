@@ -53,7 +53,7 @@ pub const Trial = struct {
 };
 
 /// The fewest unknowns for the lane factor to be tried. At 54 a factor and
-/// solve saves 0.54 us and the plan costs 77 to 121 (BENCH 26.2); under
+/// solve saves 0.54 us and the plan costs 77 to 121 (BENCH 27.2); under
 /// about 32 the saving shrinks with the circuit and the plan's fixed cost
 /// does not. Argued, not measured.
 const lane_unknowns_min = 32;
@@ -64,7 +64,7 @@ const lane_pairs_max = 8;
 
 /// What a column of the incumbent's factor and solve costs beside its
 /// entries, in the unit of `lanes.Counts.operations`. With it the
-/// incumbent takes 1.5 ns a unit at 54 unknowns and at 1,094 (BENCH 26.2),
+/// incumbent takes 1.5 ns a unit at 54 unknowns and at 1,094 (BENCH 27.2),
 /// and the lanes 1.3 and 1.9.
 const lane_column_operations = 8;
 
@@ -221,7 +221,7 @@ pub fn trial(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, s
 
 /// Whether `query`'s analysis refactors often enough to repay a plan, which
 /// costs what the lanes save in 31 factors and solves at 1,094 unknowns and
-/// in 140 to 220 at 54 (docs/BENCH.md 26.2): a transient or a sweep, never
+/// in 140 to 220 at 54 (docs/BENCH.md 27.2): a transient or a sweep, never
 /// one operating point. The kind decides and not the row's own length, so
 /// that no lane's order depends on the rows it runs beside.
 fn refactorsOften(query: core.Query) bool {
@@ -230,5 +230,48 @@ fn refactorsOften(query: core.Query) bool {
             const A = analyses.Module(tag);
             return A.family == .transient or @hasDecl(A, "sweeps");
         },
+    }
+}
+
+// ---- tests ----
+
+const testing = std.testing;
+
+test "the lane order is chosen alike at every vector width" {
+    // Oracle: the decision at width 1, where no row has a fellow beside it, against widths 2,
+    // 4 and 8: a host's vectors must not choose the order, or its bytes would be its own
+    // (DECISIONS SO7). Paths of 32 to 200 nodes, whose rows are alike and which must be
+    // admitted, and stars of paths of unequal lengths, whose rows are not all.
+    const gpa = testing.allocator;
+    for (0..24) |draw| {
+        const n: u32 = @intCast(32 + 7 * draw);
+        const arm: u32 = if (draw % 2 == 0) n else @intCast(3 + draw % 5);
+        var rows: std.ArrayList(core.UnknownId) = .empty;
+        defer rows.deinit(gpa);
+        var columns: std.ArrayList(core.UnknownId) = .empty;
+        defer columns.deinit(gpa);
+        for (0..n) |node| {
+            // The node before it on its path; the first of a path hangs on the hub.
+            const before = if (node % arm <= 1) 0 else node - 1;
+            for ([_][2]usize{ .{ node, node }, .{ node, before }, .{ before, node } }) |entry| {
+                try rows.append(gpa, .from(@intCast(entry[0])));
+                try columns.append(gpa, .from(@intCast(entry[1])));
+            }
+        }
+        var assembly_built = try core.pattern.build(gpa, n, rows.items, columns.items);
+        defer assembly_built.deinit(gpa);
+        const pattern = assembly_built.pattern;
+        var incumbent: sparse_lu.Symbolic = try .init(gpa, pattern, .minimum_degree);
+        defer incumbent.deinit(gpa);
+        try testing.expect(lanesMayPay(n, incumbent.counts));
+        var chosen: ?bool = null;
+        inline for (.{ 1, 2, 4, 8 }) |width| {
+            var laid: sparse_lu.row_lanes.Plan(width) = try .init(gpa, pattern);
+            defer laid.deinit(gpa);
+            const pays = lanesPay(n, incumbent.counts, laid.counts);
+            try testing.expectEqual(chosen orelse pays, pays);
+            chosen = pays;
+        }
+        if (arm == n) try testing.expect(chosen.?);
     }
 }

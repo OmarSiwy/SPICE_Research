@@ -1,0 +1,148 @@
+# Verdicts: assembly, reductions inside MNA, and the solver ideas the formulation lane raised
+
+Topic file: [02-formulations.md](../02-formulations.md). The solver ideas (F1 to F3, L1, L2) are judged in depth in the `linear` writer's files; the entries here record what this lane measured.
+
+### r5s-S2 Root staging: TAKEN
+
+**Settled 2026-12-22 (check): `building`.** Lanes disagreed (solve: planned, device: building; branch `vera` stages a kernel's outputs by root, `src/vera/kernel.zig`). Same idea, same evidence; the status above is the one the code and the sources support.
+
+- **What it is.** A transistor whose internal nodes collapse onto its terminals stamps its 4 terminals, not its 18 unknowns: 45 values instead of 142.
+- **Reasoning.** Assembly and factor-side bookkeeping are proportional to stamped values. With source elimination the prototype's assembly fell from 5.0 to 0.14 ms a run on `tran_chain_100` and 13.5 to 0.3 on `tran_post_200`. It must be done in the library entry, which adds the rows of one root before it stores.
+- **Assumed; does it still hold?** Holds. With the straight-line kernel the entry itself is replaced (24 output columns and 5 site charges), so only the pattern half is built.
+- **Improve or reopen.** Kill line: assembly over 1 us an iteration on `tran_chain_100`, or any step or iteration count that differs from ngspice's.
+- **Evidence.** prototype. [r5 small S2 and S3](../sources/r5/small/REPORT.md#s2-and-s3-root-staging-and-source-elimination); [r5 check 7. Interactions](../sources/r5/check/REPORT.md#7-interactions); [PLAN Step 2](../sources/lead/PLAN.md#step-2-what-is-left-around-the-model). Code: PLAN step 2; `src/vera/tables.zig`, `src/core/pattern.zig`.
+
+### r5s-S3 Source elimination: TAKEN
+
+**Settled 2026-12-22 (check): `planned`.** `r5-S3` is the solver report's AC kernel; source elimination comes from the small-circuit report.
+
+- **What it is.** Nodes tied to ground through ideal sources leave the matrix; a transistor on a rail then stamps 2 currents and 4 conductances.
+- **Reasoning.** It removes unknowns, zero pivots and the need for matching (the cause of the mesh's sensitivity to node names). Three details decide whether it matches ngspice. (1) The source's current must still pass the convergence test, or the run takes 571 iterations instead of 589. (2) On the first iterate of a step the device sees the predicted source voltage and the linear step carries the rest, as an MNA source row does. (3) The published point is the one last linearised at; publishing the final solve moved waveforms by 87 uV.
+- **Assumed; does it still hold?** Holds. Floating sources, current-controlled elements and output columns that read source rows were not tried.
+- **Lesson.** A reduction that is exact in algebra can still change the iteration count, because the acceptance test reads the rows that were removed.
+- **Improve or reopen.** Kill line as S2. Then a deck with floating sources and one with current-controlled sources.
+- **Evidence.** prototype on ngspice's grid. [r5 small S2 and S3](../sources/r5/small/REPORT.md#s2-and-s3-root-staging-and-source-elimination); [r5 check 2. Solver](../sources/r5/check/REPORT.md#2-solver-s1-and-s6); [PLAN Step 2](../sources/lead/PLAN.md#step-2-what-is-left-around-the-model). Code: PLAN step 2; example `source_elimination.py`.
+
+### r1-A13 Pull assembly from a contribution map: TAKEN
+
+- **What it is.** Devices write staged values; each matrix slot then sums its own list in a fixed order.
+- **Reasoning.** No atomics, no conflicts, the same bytes at any worker count and on a card. Its price, one indirection a contribution, shows only on one thread.
+- **Assumed; does it still hold?** Holds. It is what makes "one worker equals many" testable.
+- **Improve or reopen.** None. Index compression matters only on a card, where its index streams are the bytes that bind.
+- **Evidence.** built. [round 1 A13](../sources/lead/RESEARCH-challengers.md#a13-pull-style-assembly-from-a-contribution-map); [build brief 4.3](../sources/lead/circuit-core-build-prompt.md#43-kernels-and-the-execution-layer); [FIDELITY 1. The fidelity table](../sources/lead/FIDELITY.md#1-the-fidelity-table). Code: `src/kernel/pull.zig`.
+
+### br-planes Two value planes: TAKEN
+
+- **What it is.** Keep the entries that change only with the step size apart from those that change every iteration.
+- **Reasoning.** ngspice restamps extracted R and C every iteration and spends 21 to 29% of thin post-layout decks there. The device-free matrix is also what preconditioners and the shared mesh factor need.
+- **Assumed; does it still hold?** Holds. Boundary: the sum of **skipped devices'** conductances may never be kept as such a plane (owner rule O-BA, US 10,002,217).
+- **Improve or reopen.** None.
+- **Evidence.** built. [build brief 4.2 Data](../sources/lead/circuit-core-build-prompt.md#42-data); [build brief 2.2](../sources/lead/circuit-core-build-prompt.md#22-espice-httpsgithubcomscourenespice); [DECISIONS T4](../../DECISIONS.md#the-transient-loop-and-b5-plan-phase-2); [PLAN Binding rules](../sources/lead/PLAN.md#binding-rules). Code: `charge_flux_mna.stampCompanion`.
+
+### dec-T2 One pattern for operating point and transient: TAKEN
+
+- **What it is.** The pattern of `G` includes `C`'s, so ordering and pivots are found once a topology.
+- **Reasoning.** It saves a second symbolic step. Its cost appeared later: on a mesh the operating point carries every capacitor's fill, 695 against 216 ms.
+- **Assumed; does it still hold?** The exception was taken as [dec-ST7](02b-assembly-and-reductions.md#dec-st7-a-pattern-without-capacitors-where-nothing-needs-them-taken).
+- **Improve or reopen.** None.
+- **Evidence.** built. [DECISIONS T2](../../DECISIONS.md#the-transient-loop-and-b5-plan-phase-2). Code: `src/technique/charge_flux_mna.zig`.
+
+### dec-ST7 A pattern without capacitors where nothing needs them: TAKEN
+
+- **What it is.** A session of operating points and sweeps alone builds its topology with no `C`, no `q` and no slot a charge alone would add.
+- **Reasoning.** The mesh from the ladder falls from 679 to 257 ms with every node within 2e-10 of ngspice's bound. A session that also runs a transient keeps the full pattern: a second symbolic step costs 10 to 12 ms there.
+- **Assumed; does it still hold?** Holds. With the torn start in place it is cover for circuits the start refuses.
+- **Improve or reopen.** Kill line: any node outside ngspice's tolerance.
+- **Evidence.** measured in core on a branch. [r5 check 3. Runtime](../sources/r5/check/REPORT.md#3-runtime-r4-confirmed-and-the-rise-explained); [PLAN Step 3](../sources/lead/PLAN.md#step-3-operating-points-and-sweeps). Code: branch `start`, `technique.staticUnknowns` (decision ST7 there).
+
+### br-classes Circuit classes as index sets: TAKEN
+
+- **What it is.** Tag every unknown linear-only or device-touched, every large linear mesh as a block, every coupling capacitor, every component of the DC graph.
+- **Reasoning.** The torn solver, the wave order, multirate and RC reduction all cut along these sets. Kept as sets, not baked into the ordering, so each can order as it likes.
+- **Assumed; does it still hold?** Holds. A sixth set is missing: the unknowns that carry state from step to step (see [cF05-hybrid](02a-formulations.md#cf05-hybrid-hybrid-analysis-that-lowers-the-dae-index-open-re-judge)).
+- **Improve or reopen.** Add the state set when the window study needs it.
+- **Evidence.** built. [build brief 4.2 Data](../sources/lead/circuit-core-build-prompt.md#42-data); [round 1 C. Architecture hooks](../sources/lead/RESEARCH-challengers.md#c-architecture-hooks). Code: `src/core/classes.zig`.
+
+### r2-B8 Charge change since the last accepted point: OPEN
+
+**Settled 2026-12-22 (check): `hook`.** Lanes disagreed (solve: never tested; gpu: never tested; device: never tested). `docs/DEVICE_INTERFACE.md` section 8 keeps room for `dq_since_commit`; nothing was run in f64.
+
+- **What it is.** A device returns `dq`, the change of its charge since the committed point, computed by difference rules in f64, so the integrator never subtracts two large charges.
+- **Reasoning.** Subtracting leaves an error current `u |q| / h`: 1.1e-13 A for 0.3 uC at 1 ns, 0.11 of `abstol` for 1 nC at 1 ps. The difference form leaves `u |dq| / h`; even in f32 it reached 2.8e-14 A at a 1 nV change. It is about accuracy, not speed.
+- **Assumed; does it still hold?** Not affected by cost. One requirement was added in round 3: the per-step differences must telescope exactly to `q(end) - q(0)`, since Kundert shows the similar incremental form losing 0.1 nC in one cycle.
+- **Improve or reopen.** A deck with nanocoulomb charges at picosecond steps. Dead if the waveform does not move. It also decides whether charges can ever be narrower than f64.
+- **Evidence.** argued for f64; toy for f32. [round 2 B8](../sources/lead/RESEARCH-challengers-v2.md#b8-cancellation-free-charge-contract-new-all-classes-accuracy-not-speed); [r3 literature 2. Novelty](../sources/r3/literature/REPORT.md#2-novelty-verdicts); [r3 literature DELTA New or changed hooks](../sources/r3/literature/DELTA.md#new-or-changed-hooks).
+
+### r3-F4 Nodal companion form inside an inductive mesh: pointer to F4
+
+**Settled 2026-12-22.** One idea, one verdict: [F4](07-large-and-post-layout.md#f4-nodal-companion-form-inside-an-inductive-mesh-open). Below is this lane's reading, kept for its numbers. Its ledger row said: status hook; measured counts; prior art read (INDUCTWISE); best number 37% fewer unknowns on the inductive variant (counts).
+
+- **What it is.** In a torn mesh write each R-L branch as the conductance `1/(R + aL)` and keep its current as device state, so the block stays positive definite.
+- **Reasoning.** With 0.1 and 1 nH a pad the block stays definite (smallest eigenvalue 4.8e-3); the MNA form has 52 negative eigenvalues. The torn solver takes 5 iterations either way. It keeps Cholesky, multigrid and f32 valid.
+- **Assumed; does it still hold?** Holds for torn meshes. It needs a factor a step-size band of about 4.
+- **Improve or reopen.** A package model with mutual inductance. Dead if the inverse inductance matrix more than doubles the entries.
+- **Evidence.** measured counts; prior art read (INDUCTWISE). [r3 formulations F4. Nodal-companion](../sources/r3/formulations/REPORT.md#f4-nodal-companion-reluctance-form-inside-the-mesh-block); [r3 formulations 2.1 Same circuit](../sources/r3/formulations/REPORT.md#21-same-circuit-four-formulations-f1_formspy).
+
+### r3-F1 Inverted supernode blocks in the solve: pointer to F1
+
+**Settled 2026-12-22.** One idea, one verdict: [F1](08b-gpu-factor-and-solve.md#f1-inverted-supernode-blocks-as-a-solve-form-open). Below is this lane's reading, kept for its numbers. Its ledger row said: status hook; counts; stand-in kernels on cards; best number 582 to 70 dependent steps (synthetic counts); 2.2 to 8.8x on one right-hand side (stand-in kernel on cards).
+
+- **What it is.** Invert each supernode's pivot block after the factor, so a triangular solve takes one dense product a level instead of one step a column.
+- **Reasoning.** On the synthetic meshes the solve depth fell from 582 to 70 steps and 1,034 to 94, at 20 to 24% more entries. On real designs supernodal heights are 120 to 408, 4 to 12 times deeper than the synthetic family suggested, so the gain is 3.6 to 4.6x in dependent products.
+- **Assumed; does it still hold?** Judged only for cards. **A window's sweep is a chain of triangular solves on the CPU**, for which this has not been looked at; on thin circuits the pivot blocks are 1 by 1 and it gives nothing.
+- **Improve or reopen.** Belongs to the `linear` and `gpu` writers' files.
+- **Evidence.** counts; stand-in kernels on cards. [r3 formulations F1. Inverted](../sources/r3/formulations/REPORT.md#f1-inverted-supernode-solves-selective-inversion-with-dense-bottom-blocks); [round-3 audit (a) Post-layout depth](../sources/lead/round3-AUDIT.md#a-post-layout-depth-f1-x1-l1-and-the-real-matrices); [round-4 audit Changes to the brief](../sources/lead/round4-AUDIT.md#changes-to-the-brief-verified). Code: `sparse_lu/solve_forms.zig`.
+
+### r3-F2 Warm-started Newton-Schulz fronts: pointer to F2
+
+**Settled 2026-12-22.** One idea, one verdict: [F2](08b-gpu-factor-and-solve.md#f2-front-refresh-across-newton-passes-open). Below is this lane's reading, kept for its numbers. Its ledger row said: status hook; measured on one front; the rest argued; best number 2 to 6 iterations warm (one front).
+
+- **What it is.** Keep each front's inverse from the last Newton iteration and refresh it with two matrix products an iteration instead of eliminating.
+- **Reasoning.** The root front converged in 2 to 6 iterations from a warm start and 6 to 9 cold, for 4.2 to 4.8 times the factor's arithmetic at three iterations. Tested on one front with exact children; the audit marks the end-to-end claim as a model.
+- **Assumed; does it still hold?** Judged for a datacenter card only. On thin circuits there is no front.
+- **Improve or reopen.** End to end on a real Newton sequence. Dead if any front on the root path needs more than k/2 steps.
+- **Evidence.** measured on one front; the rest argued. [r3 formulations F2. Warm-started](../sources/r3/formulations/REPORT.md#f2-warm-started-newton-schulz-fronts-inverse-multifrontal); [round-3 audit 4. Overclaims](../sources/lead/round3-AUDIT.md#4-overclaims).
+
+### r3-F3 All-product torn preconditioner: DISCARDED
+
+- **What it is.** Replace every triangular solve by one sparse product: explicit inverses of small cells and a local approximate inverse of the mesh.
+- **Reasoning.** Depth is flat in size (290 and 275 steps) but it needs 33 to 57 Krylov vectors and 13 times the arithmetic, and it ties the exact factor with inverted blocks. Its cells were exact 5 by 5 blocks, which real designs do not have.
+- **Assumed; does it still hold?** Holds; the base it improves (B1) fails on all six extracted designs.
+- **Improve or reopen.** None before a torn solver wins on a card.
+- **Evidence.** measured counts. [r3 formulations F3. All-product](../sources/r3/formulations/REPORT.md#f3-all-product-b1-per-block-explicit-inverses-for-the-cells-a-local-approximate-inverse-for-the-mesh); [round-3 audit (b) B1 on real designs](../sources/lead/round3-AUDIT.md#b-b1-on-real-designs-and-the-work-built-on-b1).
+
+### r3-product One-product replacements of a triangular solve: DISCARDED
+
+- **What it is.** Jacobi sweeps, FSAI, ISAI, a multigrid cycle or a polynomial in place of one block's exact solve.
+- **Reasoning.** Outer iterations rose from 4 to between 10 and 98, or diverged, so none was shorter in total depth.
+- **Assumed; does it still hold?** Holds for these blocks. Circuit factors are non-normal and have dense columns, which both published methods exclude.
+- **Improve or reopen.** None.
+- **Evidence.** measured counts. [r3 formulations 3.2 Replacing](../sources/r3/formulations/REPORT.md#32-replacing-the-triangular-solves-inside-b1-f2_depthpy); [r3 formulations Killed here](../sources/r3/formulations/REPORT.md#killed-here).
+
+### r3-port Port reduction as a formulation: DISCARDED
+
+- **What it is.** A Schur complement onto device ports, once a topology.
+- **Reasoning.** 11,201 to 6,401 unknowns but 1.15 times the work, because the rails are touched by devices.
+- **Assumed; does it still hold?** On that family. See [cF08](02a-formulations.md#cf08-state-space-the-k-method-and-nodal-dk-open-re-judge) for the opposite result on RC ladders.
+- **Improve or reopen.** As [cF08](02a-formulations.md#cf08-state-space-the-k-method-and-nodal-dk-open-re-judge).
+- **Evidence.** measured counts. [r3 formulations 2.4 Tearing](../sources/r3/formulations/REPORT.md#24-tearing-as-a-formulation-f3_direct_depthpy-tear-40x40).
+
+### r3-L1 Partitioned inverse: pointer to L1
+
+**Settled 2026-12-22.** One idea, one verdict: [L1](06c-linear-solver-reuse-solve-sweeps.md#l1-partitioned-inverse-products-only-discarded-on-a-host-open-on-a-card). Below is this lane's reading, kept for its numbers. Its ledger row said: status hook; published; best number 16x fewer steps (published, other matrices).
+
+- **What it is.** Store the inverse of a triangular factor as a few sparse factors with no extra fill and solve by that many products.
+- **Reasoning.** Published: about 16 times fewer dependent steps on 11 structural matrices under minimum degree. Never measured on a circuit matrix by the literature lane; the core's own version without reordering gave 12,868 factors against 1,691 levels.
+- **Assumed; does it still hold?** Holds as a hook. The core's result says a circuit factor needs the paper's reordering first.
+- **Improve or reopen.** The reordering of Pothen and Alvarado on one post-layout factor. Dead above a quarter of the levels.
+- **Evidence.** published. [r3 literature L1. Partitioned](../sources/r3/literature/REPORT.md#l1-partitioned-inverse-solve-form-for-factor-once-blocks); [round-3 audit (a) Post-layout depth](../sources/lead/round3-AUDIT.md#a-post-layout-depth-f1-x1-l1-and-the-real-matrices); [FIDELITY 1. The fidelity table](../sources/lead/FIDELITY.md#1-the-fidelity-table). Code: `sparse_lu/solve_forms.zig`.
+
+### r3-L2 Shifted f32 mesh factor with a constant-vector correction: pointer to L2
+
+**Settled 2026-12-22.** One idea, one verdict: [L2](07-large-and-post-layout.md#l2-shift-and-deflation-for-ill-conditioned-mesh-blocks-open). Below is this lane's reading, kept for its numbers. Its ledger row said: status hook; measured, toy; best number 15 to 3 iterations (toy).
+
+- **What it is.** Add a small diagonal shift before rounding a mesh factor to f32 and correct its constant mode in f64.
+- **Reasoning.** At condition numbers of 9e8 to 9e10 on a weakly grounded toy the plain f32 factor needs 11 to 15 iterations, shifted 5, with the correction 3.
+- **Assumed; does it still hold?** Real grids need 3 to 4 refinement steps after Jacobi scaling, so the repair has not been needed.
+- **Improve or reopen.** A real mesh whose f32 factor takes over twice the f64 count.
+- **Evidence.** measured, toy. [r3 literature L2. Shifted](../sources/r3/literature/REPORT.md#l2-shifted-f32-mesh-factor-with-an-f64-constant-vector-correction); [round-4 audit Changes to the brief](../sources/lead/round4-AUDIT.md#changes-to-the-brief-verified).

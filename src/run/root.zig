@@ -705,3 +705,9 @@ fn publish(gpa: Allocator, io: std.Io, session: Session, results: []const core.R
     }
     try writer.finish(io);
 }
+
+// ---- tests ----
+
+test {
+    _ = admission;
+}
