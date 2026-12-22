@@ -34,8 +34,10 @@ pub const Shape = struct {
 /// Every shape, in the order a card is offered to them.
 pub const all = [_]Shape{
     .{ .name = "bsim4va_bench", .model = "bsim4va", .reference = "s", .units = true, .cards = &bench },
+    .{ .name = "bsim4va_bare", .model = "bsim4va", .reference = "s", .units = true, .cards = &bare },
     .{ .name = "bsim4va_ptm45", .model = "bsim4va", .reference = "s", .units = true, .cards = &ptm45 },
     .{ .name = "bsim4va_bench_flags", .model = "bsim4va", .reference = "s", .units = false, .cards = &bench },
+    .{ .name = "bsim4va_bare_flags", .model = "bsim4va", .reference = "s", .units = false, .cards = &bare },
     .{ .name = "bsim4va_ptm45_flags", .model = "bsim4va", .reference = "s", .units = false, .cards = &ptm45 },
     .{ .name = "psp103_n", .model = "psp103", .reference = "S", .units = true, .cards = &psp_n },
     .{ .name = "psp103_p", .model = "psp103", .reference = "S", .units = true, .cards = &psp_p },
@@ -43,15 +45,21 @@ pub const all = [_]Shape{
     .{ .name = "psp103_p_flags", .model = "psp103", .reference = "S", .units = false, .cards = &psp_p },
 };
 
-/// The round-4 bench cards: no gate leakage, no parasitic resistance.
+/// The round-4 bench cards with their junctions, as the decks give them:
+/// no gate leakage, no parasitic resistance.
 const bench = [_]Shape.Card{
+    .{ .path = "bench/cards/bsim4_nch.zon", .parameters = mos("0.4e-6", "0.1e-6", junctions("0.1e-12", "1.3e-6")) },
+    .{ .path = "bench/cards/bsim4_pch.zon", .parameters = mos("0.8e-6", "0.1e-6", junctions("0.2e-12", "2.1e-6")) },
+};
+/// The same cards with no junction area: `eval` skips both diodes, so it is another shape.
+const bare = [_]Shape.Card{
     .{ .path = "bench/cards/bsim4_nch.zon", .parameters = mos("0.4e-6", "0.1e-6", "") },
     .{ .path = "bench/cards/bsim4_pch.zon", .parameters = mos("0.8e-6", "0.1e-6", "") },
 };
-/// PTM 45 nm HP: gate leakage, gate and body resistance.
+/// PTM 45 nm HP: gate leakage, gate and body resistance, junctions.
 const ptm45 = [_]Shape.Card{
-    .{ .path = "models/cards/ptm45hp_nmos.zon", .parameters = mos("0.1e-6", "45e-9", "") },
-    .{ .path = "models/cards/ptm45hp_pmos.zon", .parameters = mos("0.2e-6", "45e-9", "") },
+    .{ .path = "models/cards/ptm45hp_nmos.zon", .parameters = mos("0.1e-6", "45e-9", junctions("0.0105e-12", "0.41e-6")) },
+    .{ .path = "models/cards/ptm45hp_pmos.zon", .parameters = mos("0.2e-6", "45e-9", junctions("0.021e-12", "0.61e-6")) },
 };
 /// PSP103's defaults, a shape a polarity: its body branches on `TYPE`.
 const psp_n = [_]Shape.Card{.{ .parameters = mos("1e-6", "0.1e-6", ".{ .name = \"type\", .value = 1.0 },") }};
@@ -108,4 +116,12 @@ pub fn file(b: *Build, vera: *Build.Dependency, shape: Shape, cards: *Build.Modu
 /// `more` parameters, then a channel's `width` and `length` in metres, as ZON text.
 fn mos(comptime width: []const u8, comptime length: []const u8, comptime more: []const u8) []const u8 {
     return more ++ " .{ .name = \"w\", .value = " ++ width ++ " }, .{ .name = \"l\", .value = " ++ length ++ " }";
+}
+
+/// A drain and a source of `area` square metres and `perimeter` metres, as ZON text.
+fn junctions(comptime area: []const u8, comptime perimeter: []const u8) []const u8 {
+    comptime var text: []const u8 = "";
+    inline for (.{ "ad", "as" }) |name| text = text ++ ".{ .name = \"" ++ name ++ "\", .value = " ++ area ++ " }, ";
+    inline for (.{ "pd", "ps" }) |name| text = text ++ ".{ .name = \"" ++ name ++ "\", .value = " ++ perimeter ++ " }, ";
+    return text;
 }

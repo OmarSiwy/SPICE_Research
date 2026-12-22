@@ -224,17 +224,21 @@ test "every kernel agrees with VerA's evaluation of the same card, sums over mer
 
 test "a card is evaluated by the first kernel whose shape it has, else by its model" {
     // Oracle: `build/shapes.zig`'s order and the shapes' own cards. The
-    // bench n card is its shape's; with a drain area its zeros no longer
-    // match and the flags-only kernel of the same flags serves it; with
-    // `mobmod = 1`, a flag no built shape has, the model does.
+    // bench n card is its shape's with the decks' junctions and the bare
+    // shape's without; `k3b`, zero on both bench cards and read by no
+    // decision, breaks a pattern of zeros and leaves the flags; `mobmod = 1`
+    // is a flag no built shape has, so the model itself serves it.
     const gpa = testing.allocator;
     const Case = struct { more: []const device.Parameter, kind: device.Kind };
+    const junctions = [_]device.Parameter{ .{ .name = "ad", .value = 1e-13 }, .{ .name = "as", .value = 1e-13 }, .{ .name = "pd", .value = 1.3e-6 }, .{ .name = "ps", .value = 1.3e-6 } };
     for ([_]Case{
-        .{ .more = &.{}, .kind = .bsim4va_bench },
-        .{ .more = &.{ .{ .name = "ad", .value = 1e-13 }, .{ .name = "pd", .value = 1.3e-6 } }, .kind = .bsim4va_bench_flags },
+        .{ .more = &.{}, .kind = .bsim4va_bare },
+        .{ .more = &junctions, .kind = .bsim4va_bench },
+        .{ .more = &.{.{ .name = "k3b", .value = 0.1 }}, .kind = .bsim4va_bare_flags },
+        .{ .more = &(junctions ++ .{device.Parameter{ .name = "k3b", .value = 0.1 }}), .kind = .bsim4va_bench_flags },
         .{ .more = &.{.{ .name = "mobmod", .value = 1 }}, .kind = .bsim4va },
     }) |case| {
-        var geometry: [4]device.Parameter = undefined;
+        var geometry: [7]device.Parameter = undefined;
         geometry[0..2].* = .{ .{ .name = "w", .value = 0.4e-6 }, .{ .name = "l", .value = 0.1e-6 } };
         @memcpy(geometry[2..][0..case.more.len], case.more);
         const card = try device.prepare(gpa, .bsim4va, cards.bsim4_nch.parameters, geometry[0 .. 2 + case.more.len]);

@@ -366,6 +366,9 @@ test "a production model's DC pattern holds every DC partial at random biases, a
             for (0..record.unknown_count) |unknown| if (roots[unknown] == roots[output.column]) {
                 staged[output.row] |= @as(u64, 1) << @intCast(unknown);
             };
+            // A kernel's reference has the row and column the others leave it.
+            if (record.floating >> @intCast(output.column) & 1 != 0) staged[output.row] |= @as(u64, 1) << @intCast(record.reference);
+            if (record.floating >> @intCast(output.row) & 1 != 0) staged[record.reference] |= staged[output.row];
         }
         for (rows[0..record.unknown_count], staged[0..record.unknown_count]) |row, structural| try testing.expect(row & ~structural == 0);
         for (0..64) |_| {

@@ -34,7 +34,7 @@ const volts = [_]f64{ 0.0, -0.0, 0.35, 0.7, 1.2 };
 
 /// One batch of `kind`: `instance_count` instances on nodes `n0` to `n2`,
 /// instance `i` on the terminals of group `i % 3`, every field at its
-/// default (BSIM4 on the bench's n-channel card). Caller owns the circuit.
+/// default, on a card `kind` evaluates (BSIM4 on the bench's n-channel one). Caller owns the circuit.
 fn build(gpa: Allocator, comptime kind: device.Kind) !Circuit {
     var builder: core.circuit.Builder = try .init(gpa, .{ .nodes = 3, .name_bytes = 6, .batches = 1 });
     errdefer builder.deinit();
@@ -50,7 +50,7 @@ fn build(gpa: Allocator, comptime kind: device.Kind) !Circuit {
     } else {
         const words = switch (kind) {
             .bsim4va => try device.prepare(gpa, kind, cards.bsim4_nch.parameters, &.{ .{ .name = "w", .value = 1e-6 }, .{ .name = "l", .value = 1e-6 } }),
-            else => try device.prepare(gpa, kind, &.{}, &.{}),
+            else => try device.example(gpa, kind),
         };
         defer gpa.free(words);
         const card = try device.productionCard(&builder, kind, words, instance_count);

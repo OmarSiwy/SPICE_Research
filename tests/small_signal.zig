@@ -70,13 +70,18 @@ const source_names = [_][2][]const u8{
 
 /// Runs `queries` on `circuit` with the operating point as row 0 of the op table.
 fn session(gpa: Allocator, arena: Allocator, pool: *exec.Pool, circuit: *const Circuit, queries: []const core.Query, parameters: run.Parameters, overrides: plan.Overrides) !run.Report {
+    return sessionWithin(tight, gpa, arena, pool, circuit, queries, parameters, overrides);
+}
+
+/// `session` at another accuracy than `tight`.
+fn sessionWithin(accuracy: core.Accuracy, gpa: Allocator, arena: Allocator, pool: *exec.Pool, circuit: *const Circuit, queries: []const core.Query, parameters: run.Parameters, overrides: plan.Overrides) !run.Report {
     var ledger: probe.Ledger = try .init(gpa, pool.workerCount(), @intCast(queries.len * 2 + 2));
     defer ledger.deinit(gpa);
     return run.run(gpa, arena, testing.io, pool, &ledger, .{
         .circuit = circuit,
         .queries = queries,
         .parameters = parameters,
-        .accuracy = tight,
+        .accuracy = accuracy,
         .machine = &machine,
         .overrides = overrides,
     });
@@ -402,7 +407,9 @@ test "a sweep of a load resistance moves v_o by the collection's sensitivity" {
     const arena = arena_state.allocator();
     const sweeps = [_]dc.Params{.{ .swept = .{ .field = .{ .batch = .from(3), .field = 0, .instance = 1 } }, .start = 1e3 - 0.1, .stop = 1e3 + 0.1, .step = 0.1 }};
     const queries = [_]core.Query{.{ .analysis = run.tagOf("dc"), .params = 0 }};
-    const report = try session(gpa, arena, &pool, &circuit, &queries, .{ .dc = &sweeps }, .{});
+    // The slope to 1e-6 is 3e-11 V between the two ends: below what `tight` holds a solution to.
+    const accuracy: core.Accuracy = .{ .reltol = 1e-11, .vntol = 1e-14, .abstol = 1e-17 };
+    const report = try sessionWithin(accuracy, gpa, arena, &pool, &circuit, &queries, .{ .dc = &sweeps }, .{});
     const result = report.results[0];
     try testing.expectEqual(@as(usize, 3), result.npoints);
     const stride = result.varnames.len;
