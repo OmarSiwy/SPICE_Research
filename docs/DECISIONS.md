@@ -3329,8 +3329,11 @@ that merely passes its own test on a slightly different grid is not kept:
 The clock is a small value with two pure functions, `propose` and `verdict`
 (`clock.State`), so a forecast is a call and cannot drift from the loop's
 rule. A lane moves when its predecessor's grid moved, or when a predecessor
-near its answer says the guess is off by over 1e-3 of a step; a step its
-bounds say will be rejected is shortened before it reaches the front. A
+near its answer says the guess is off by over 1e-3 of a step; a step is
+shortened only after ngspice's verdict rejects it at the front (`win.cpp`
+shortens it when its bounds say so, which leaves ngspice's grid: `logic_1k`
+rejected 2 of 5). A guess that stands takes the newest clock behind it, since
+the length asked before a corner sets the step after it. A
 moved lane keeps its iterate on the window's trajectory (a cubic), and its
 iteration count: starting the count again costs up to 5% more rounds.
 

@@ -13,7 +13,6 @@
 //! - `pub const Track = struct`: the run every step of a window belongs to.
 //! - `pub const Bounds = struct`: the truncation bounds an iterate gives its step.
 //! - `pub fn forecast(track: Track, attempt: State, bounds: ?Bounds, last_promoted: f64) State`
-//! - `pub fn shortened(track: Track, attempt: State, bounds: Bounds) ?State`
 //! - `pub fn same(a: State, b: State) bool`, `pub fn drifted(attempt: State, now: State) bool`
 
 const std = @import("std");
@@ -30,14 +29,8 @@ pub const Track = struct { lane: clock.Lane, breakpoints: []const f64 };
 /// the step's order, and at order 2 (the same one for a step of order 2).
 pub const Bounds = struct { bound: f64, promoted: f64 };
 
-/// The share of a step ngspice's verdict must leave it to stand.
-const accepted_share = 0.9;
 /// A forecast never rejects: a bound that would is read as just enough.
 const forecast_share = 0.91;
-/// A step expected to be rejected is not cut below this share at once.
-const cut_share = 0.1;
-/// A cut that leaves a step this long is not worth moving a lane for.
-const cut_worth = 0.95;
 /// How far, relative to a step, its forecast may move before its lane does.
 const drift = 1e-3;
 
@@ -56,21 +49,6 @@ pub fn forecast(track: Track, attempt: State, bounds: ?Bounds, last_promoted: f6
     assert(result == .accepted);
     next.proposed = @max(next.proposed, 2 * track.lane.grid.step_min);
     return next;
-}
-
-/// The shorter attempt `attempt` should make way for, when ngspice's
-/// verdict on its present bounds would reject it, or null: the rejection
-/// foreseen before it reaches the front.
-pub fn shortened(track: Track, attempt: State, bounds: Bounds) ?State {
-    assert(attempt.status == .running);
-    const step = attempt.step;
-    // The first step stands untested (`policy.judge`).
-    if (attempt.accepted == 0) return null;
-    if (!(@min(2 * step, bounds.bound) <= accepted_share * step)) return null;
-    var base = attempt;
-    base.proposed = @max(bounds.bound, cut_share * step);
-    const cut, _ = clock.propose(track.lane, track.breakpoints, base);
-    return if (cut.step < cut_worth * step) cut else null;
 }
 
 /// Whether two attempts are one step: the same end, length and order after
@@ -122,17 +100,6 @@ test forecast {
     try testing.expectEqual(@as(f64, 0.5), forecast(test_track, attempt, null, 0.3).proposed);
     try testing.expectEqual(@as(f64, 0.7), forecast(test_track, attempt, null, 0.7).proposed);
     try testing.expectEqual(@as(f64, 1), forecast(test_track, attempt, null, std.math.inf(f64)).proposed);
-}
-
-test shortened {
-    // Oracle: ngspice's verdict (`policy.judge`) by hand: 0.45 s of 0.5 is rejected, more
-    // stands. The cut goes to the bound, not under a tenth; the first step is never tested.
-    var attempt = halfSecond();
-    try testing.expectEqual(@as(?State, null), shortened(test_track, attempt, .{ .bound = 0.46, .promoted = 0.46 }));
-    try testing.expectEqual(@as(f64, 1.25), shortened(test_track, attempt, .{ .bound = 0.25, .promoted = 0.25 }).?.target);
-    try testing.expectApproxEqRel(@as(f64, 0.05), shortened(test_track, attempt, .{ .bound = 1e-6, .promoted = 1e-6 }).?.step, 1e-14);
-    attempt.accepted = 0;
-    try testing.expectEqual(@as(?State, null), shortened(test_track, attempt, .{ .bound = 0.25, .promoted = 0.25 }));
 }
 
 test same {

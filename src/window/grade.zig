@@ -38,14 +38,6 @@ pub fn grade(window: anytype, context: anytype, lane: anytype, round: u32) void 
         regrid(window.track, turn, pred);
         // Newton cannot go on from a point that gives no number.
         if (turn.move == .keep and turn.lost and !turn.front) turn.move = .enter;
-        const last = turn.step + 1 == turn.first + window.lanes.len;
-        if (turn.move == .keep and !turn.changed and turn.near and !lane.limited[0] and !last) {
-            if (grid.shortened(track, turn.attempt, bounds.?)) |cut| {
-                turn.next, turn.next_weights = clock.propose(track.lane, track.breakpoints, cut);
-                turn.move = .follow;
-                turn.changed = true;
-            }
-        }
         turn.onward = if (turn.move == .idle) turn.next else grid.forecast(track, turn.next, if (turn.move == .keep) bounds else null, turn.heard.last_promoted);
     }
     lane.graded.raise(site.io, round);
@@ -94,7 +86,12 @@ fn regrid(track: grid.Track, turn: *Turn, pred: ?*const Turn) void {
         const guessed = !before.published and !before.changed;
         const stands = if (guessed) !before.near or !grid.drifted(turn.attempt, now) else grid.same(now, turn.attempt);
         turn.move = if (stands) .keep else .follow;
-        if (stands and guessed) return;
+        if (stands and guessed) {
+            // The same step may yet have another clock behind it: a step cut to land on a
+            // corner ends there whatever length was asked, which is what follows the corner.
+            if (grid.same(now, turn.attempt)) turn.next = now;
+            return;
+        }
         turn.changed = !stands or before.changed;
     } else turn.changed = true;
     turn.next = now;

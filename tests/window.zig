@@ -201,12 +201,13 @@ fn certify(gpa: Allocator, circuit: *const Circuit, params: tran.Params, data: [
         @memcpy(x[0..n], data[point * (n + 1) + 1 ..][0..n]);
         var attempt, var weights = clock.propose(lane, breakpoints[0..starts[1]], grid);
         if (attempt.target != at) {
-            try testing.expect(at < attempt.target);
+            // The certificate's bounds are the run's but for their rounding; a rejected step ends earlier.
+            try testing.expect(at < attempt.target + 1e-9 * attempt.step);
+            cut += @intFromBool(at < attempt.target - 1e-9 * attempt.step);
             grid.proposed = at - grid.time;
             attempt, weights = clock.propose(lane, breakpoints[0..starts[1]], grid);
             try testing.expectApproxEqRel(at, attempt.target, 1e-14);
             attempt.target = at;
-            cut += 1;
         }
         const weight = [1]f64{weights.current};
         const columns: [4][]const f64 = .{ &.{weights.previous}, &.{weights.before}, &.{weights.slope}, &.{0} };
@@ -381,8 +382,8 @@ test "every accepted step of a window passes ngspice's test and stands on ngspic
     // Newton iteration built with the loop's own companion against the points before it must
     // move no unknown by more than its tolerance (`niconv.c`), with no device limited, and
     // the truncation bound of the devices' charges must accept the step (`cktterr.c`,
-    // `dctran.c`), whose end the clock proposes from the step before; a step cut before its
-    // rejection may end earlier, never later.
+    // `dctran.c`), whose end the clock proposes from the step before; only a step that was
+    // rejected first may end earlier, and none later.
     const gpa = testing.allocator;
     var circuit = try circuits.cmosChain(gpa, .bsim4va, shape);
     defer circuit.deinit();
@@ -393,7 +394,29 @@ test "every accepted step of a window passes ngspice's test and stands on ngspic
     for ([_]u32{ 4, 8, 16 }) |lanes| {
         const ran = try transient(gpa, arena.allocator(), &circuit, chainParams(start, print_step), lanes, 2);
         const cut = try certify(gpa, &circuit, chainParams(start, print_step), ran.data);
-        try testing.expect(cut * 10 <= ran.steps.accepted);
+        try testing.expect(cut <= ran.steps.rejected);
+    }
+}
+
+test "a window accepts and rejects the steps the loop does, corner after corner" {
+    // Oracle: the loop's own counts. The driven chain has a corner every edge of its pulse:
+    // a step cut to land on one ends there whatever length was asked, and that length sets
+    // the first step after it, so a guess kept for its end alone takes other steps from
+    // there on. On the fine grid and on the coarse one, which the truncation test cuts.
+    const gpa = testing.allocator;
+    var circuit = try circuits.cmosChain(gpa, .bsim4va, shape);
+    defer circuit.deinit();
+    const start = try circuits.cmosLow(gpa, shape);
+    defer gpa.free(start);
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    for ([_]f64{ print_step, 5 * print_step }) |step| {
+        const loop = try transient(gpa, arena.allocator(), &circuit, chainParams(start, step), 1, 1);
+        for ([_]u32{ 8, 16 }) |lanes| {
+            const ran = try transient(gpa, arena.allocator(), &circuit, chainParams(start, step), lanes, 2);
+            try testing.expectEqual(loop.steps.accepted, ran.steps.accepted);
+            try testing.expectEqual(loop.steps.rejected, ran.steps.rejected);
+        }
     }
 }
 
