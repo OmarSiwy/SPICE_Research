@@ -382,7 +382,7 @@ pub const Schedule = struct {
         }
         for (schedule.symbolic, 0..) |pattern, position| {
             assert(pattern != .none);
-            assert(std.mem.findScalar(PatternId, schedule.symbolic[0..position], pattern) == null);
+            for (schedule.symbolic[0..position]) |earlier| assert(earlier != pattern);
         }
 
         // Rule 5: the population is counted from the rows; the lanes are summed here from the batches.

@@ -194,13 +194,14 @@ test "shooting reaches the collection's driven orbit, point by point" {
     try testing.expect(report.iterations[0] <= 6);
 }
 
-test "shooting's orbit is the long transient's settled period, their distance falling as h^2" {
+test "shooting's orbit is the long transient's settled period, their distance falling as h^3" {
     // Oracle: the core's own transient on the shooting grid (the trapezoid at fixed
     // steps) run for 20 periods from the operating point, which settles at the
     // multiplier's 0.045 a period (A08 section 2) to far below the methods' error. The
     // transient marches on the trapezoid alone, the shooting opens each period with
-    // TR-BDF2: both are of second order, so their last periods differ by O(h^2), a
-    // quarter at twice the steps (within 10%), and by under 1e-4 of the swing at 100.
+    // TR-BDF2: the two take one step a period differently, each with a local error of
+    // O(h^3), so their orbits differ by that much, an eighth at twice the steps (within
+    // 10%), an order below the trapezoid's own O(h^2), and by under 1e-5 of the swing at 100.
     const gpa = testing.allocator;
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
@@ -233,8 +234,8 @@ test "shooting's orbit is the long transient's settled period, their distance fa
             distance.* = @max(distance.*, @abs(sample(settled, (periods - 1) * steps + point, out) - sample(orbit, point, out)));
         }
     }
-    try testing.expect(distances[0] < 1e-4 * 2 * fixture.driven.vo[1]);
-    try testing.expectApproxEqRel(@as(f64, 4), distances[0] / distances[1], 0.1);
+    try testing.expect(distances[0] < 1e-5 * 2 * fixture.driven.vo[1]);
+    try testing.expectApproxEqRel(@as(f64, 8), distances[0] / distances[1], 0.1);
 }
 
 test "shooting converges at any step count with a capacitor across its source and modes far faster than the step" {
@@ -257,14 +258,16 @@ test "shooting converges at any step count with a capacitor across its source an
     const r1 = 1e3;
     const r2 = 1e3;
     const c = [3]f64{ 1e-12, 2e-10, 1e-16 };
-    var b: core.circuit.Builder = try .init(gpa, .{ .nodes = 3, .name_bytes = 3, .voltage_sources = 1, .waveform_values = 8, .resistors = 2, .capacitors = 3 });
-    errdefer b.deinit();
-    const nodes = [3]core.circuit.NodeId{ b.node("a"), b.node("b"), b.node("c") };
-    b.voltageWaveform(nodes[0], ground, .{ .sine = .{ .offset = 0, .amplitude = 1, .frequency = 1 / period } });
-    b.resistor(nodes[0], nodes[1], r1);
-    b.resistor(nodes[1], nodes[2], r2);
-    for (nodes, c) |node, farads| b.capacitor(node, ground, farads);
-    var circuit = try b.finish();
+    var circuit = built: {
+        var b: core.circuit.Builder = try .init(gpa, .{ .nodes = 3, .name_bytes = 3, .voltage_sources = 1, .waveform_values = 8, .resistors = 2, .capacitors = 3 });
+        errdefer b.deinit();
+        const nodes = [3]core.circuit.NodeId{ b.node("a"), b.node("b"), b.node("c") };
+        b.voltageWaveform(nodes[0], ground, .{ .sine = .{ .offset = 0, .amplitude = 1, .frequency = 1 / period } });
+        b.resistor(nodes[0], nodes[1], r1);
+        b.resistor(nodes[1], nodes[2], r2);
+        for (nodes, c) |node, farads| b.capacitor(node, ground, farads);
+        break :built try b.finish();
+    };
     defer circuit.deinit();
 
     const one: Complex = .init(1, 0);

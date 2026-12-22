@@ -168,9 +168,9 @@ test "a chain cuts into one wave per stage with the rails torn" {
 }
 
 test "a session whose operating point takes the wave-order start runs what depends on it, and a pinned start reaches the operating point alone" {
-    // Oracle: the same session under the continuation start: the transfer function and
-    // the sensitivities at two points within the acceptance test of each other agree to
-    // a hundred times its relative bound, and the transient runs. None of the three
+    // Oracle: the same session under the continuation start, both points taken to 1e-9
+    // of a volt: the transfer function and the sensitivities agree within 1e-5 of the
+    // largest of their row, and the transient runs. None of the three
     // starts from anything but the solved point, so the plan names no start for them.
     // The planner chooses P4 for this chain by itself (its evaluations are dear enough).
     const gpa = testing.allocator;
@@ -200,6 +200,7 @@ test "a session whose operating point takes the wave-order start runs what depen
                 .sens = &.{.{ .output = output }},
                 .tran = &.{.{ .end = 1e-11, .print_step = 1e-12 }},
             },
+            .accuracy = .{ .reltol = 1e-9, .vntol = 1e-12, .abstol = 1e-15 },
             .machine = &machine,
             .overrides = .{ .initialiser = start },
         });
@@ -217,6 +218,6 @@ test "a session whose operating point takes the wave-order start runs what depen
         for (want) |value| if (std.math.isFinite(value)) {
             size = @max(size, @abs(value));
         };
-        for (want, report.results[query].data) |a, b| if (std.math.isFinite(a)) try testing.expectApproxEqAbs(a, b, 0.1 * size);
+        for (want, report.results[query].data) |a, b| if (std.math.isFinite(a)) try testing.expectApproxEqAbs(a, b, 1e-5 * size);
     };
 }

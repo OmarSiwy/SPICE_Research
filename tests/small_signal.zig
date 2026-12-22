@@ -741,26 +741,28 @@ test "the poles and zeros of a five-stage amplifier rebuild its AC response, and
     const arena = arena_state.allocator();
     const stages = 5;
     for ([_]bool{ false, true }) |bridged| {
-        var b: core.circuit.Builder = try .init(gpa, .{ .nodes = 2 + stages, .name_bytes = 32, .voltage_sources = 2, .resistors = stages + 1, .capacitors = 2 * stages, .batches = 1 });
-        errdefer b.deinit();
-        const vdd = b.node("vdd");
-        var nodes: [stages + 1]core.circuit.NodeId = undefined;
-        for (&nodes, 0..) |*node, k| {
-            var label: [4]u8 = undefined;
-            node.* = b.node(try std.fmt.bufPrint(&label, "s{d}", .{k}));
-        }
-        b.voltageSource(vdd, ground, 5);
-        b.voltageSource(nodes[0], ground, 1);
-        const card = try device.card(&b, .sql, .{ .vth = 0.5 }, stages);
-        for (nodes[0..stages], nodes[1..], 1..) |gate, drain, k| {
-            const step: f64 = @floatFromInt(k);
-            card.instance(&b, .{ drain, gate, ground }, .{ .k = 2e-3 });
-            b.resistor(vdd, drain, 16e3);
-            b.capacitor(drain, ground, 1e-14 * step);
-            b.capacitor(gate, drain, 1e-15 / step);
-        }
-        if (bridged) b.resistor(nodes[2], nodes[4], 20e3);
-        var circuit = try b.finish();
+        var circuit = built: {
+            var b: core.circuit.Builder = try .init(gpa, .{ .nodes = 2 + stages, .name_bytes = 32, .voltage_sources = 2, .resistors = stages + 1, .capacitors = 2 * stages, .batches = 1 });
+            errdefer b.deinit();
+            const vdd = b.node("vdd");
+            var nodes: [stages + 1]core.circuit.NodeId = undefined;
+            for (&nodes, 0..) |*node, k| {
+                var label: [4]u8 = undefined;
+                node.* = b.node(try std.fmt.bufPrint(&label, "s{d}", .{k}));
+            }
+            b.voltageSource(vdd, ground, 5);
+            b.voltageSource(nodes[0], ground, 1);
+            const card = try device.card(&b, .sql, .{ .vth = 0.5 }, stages);
+            for (nodes[0..stages], nodes[1..], 1..) |gate, drain, k| {
+                const step: f64 = @floatFromInt(k);
+                card.instance(&b, .{ drain, gate, ground }, .{ .k = 2e-3 });
+                b.resistor(vdd, drain, 16e3);
+                b.capacitor(drain, ground, 1e-14 * step);
+                b.capacitor(gate, drain, 1e-15 / step);
+            }
+            if (bridged) b.resistor(nodes[2], nodes[4], 20e3);
+            break :built try b.finish();
+        };
         defer circuit.deinit();
         const out: core.UnknownId = .from(1 + stages);
         const sweeps = [_]ac.Params{.{ .source = .from(1), .sweep = .{ .points = 3, .start = 1e6, .stop = 1e12 } }};

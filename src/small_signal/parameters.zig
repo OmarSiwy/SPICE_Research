@@ -56,7 +56,7 @@ pub const Parameter = struct {
     kind: Kind,
     row: u32 = 0,
     batch: u32 = 0,
-    field: u8 = 0,
+    field: u16 = 0,
 
     /// Whether the core has the derivative of the residual by it: the
     /// linear elements' values, and no device field.

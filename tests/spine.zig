@@ -320,6 +320,7 @@ test "a row whose prerequisite failed is cancelled: it evaluates nothing and pub
         &.{ .{ .analysis = run.tagOf("op"), .params = 0 }, .{ .analysis = run.tagOf("tran"), .params = 0 } },
     };
     var evaluated: [sessions.len]u64 = undefined;
+    var planned: ?plan.Plan = undefined;
     for (sessions, &evaluated) |queries, *items| {
         var ledger: probe.Ledger = try .init(gpa, 1, 2);
         defer ledger.deinit(gpa);
@@ -334,12 +335,13 @@ test "a row whose prerequisite failed is cancelled: it evaluates nothing and pub
         items.* = evaluations(ledger, 2);
         if (queries.len == 1) continue;
         try testing.expectEqual(sched.Status.cancelled, report.statuses[1]);
-        try testing.expectEqual(@as(?plan.Plan, null), report.plans[1]);
         try testing.expectEqualStrings("Transient Analysis", report.results[1].plotname);
         try testing.expectEqual(@as(usize, 0), report.results[1].npoints);
         try testing.expectEqual(circuit.unknown_count + 1, report.results[1].varnames.len);
+        planned = report.plans[1];
     }
     try testing.expectEqual(evaluated[0], evaluated[1]);
+    try testing.expectEqual(@as(?plan.Plan, null), planned);
 }
 
 test "every analysis that was refused publishes its columns and no point, and the output layer takes it" {
