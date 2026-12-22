@@ -166,21 +166,27 @@
 - **What would improve or reopen it.** Replay makes the second iteration nearly free.
 - **Evidence.** One-iterate accept fired on at most 10% of steps in round 3 and breaks ngspice's published point. Best number: at most 10% of steps. [03-rspice, Mechanisms that transfer](../sources/espice/03-rspice.md#mechanisms-that-transfer), [r3 audit, 5.4](../sources/r3/audit/AUDIT.md#54-dead-measured-and-reproduced-here-unless-marked). Code: none.
 
-### RS-Volt Bound the voltage a device may move in a step: OPEN
+### RS-Volt Bound the voltage a device may move in a step: TAKEN (an option for accuracy)
+
+**2026-12-22, campaign (no worse).** At 0.4 V a step, one setting: iterations 0.96 to 1.0x of ngspice's on seven of eight small cases (1.09x fewer on pulse trains), errors 0.31 to 1.0 of ngspice's on all of them, never above. It passes its line (1.58x at equal error on sampler_100, 1.35x over the busy group) but as a default it buys accuracy, not speed. It costs a pass over the terminals. Card: the same grid, so nothing gained or lost. [report](../../../research/campaign/steps/REPORT.md).
 
 - **What it is.** 0.4 V a step beside the truncation test.
 - **Reasoning.** No reason recorded for or against. RSpice limits how far any device terminal moves in a step (0.4 V), which catches a gate that switches on and off inside one step. ngspice has no such rule.
 - **What would improve or reopen it.** Only relevant to accuracy: `sram_100` shows ngspice itself 67 mV from the fine reference. Not for speed.
 - **Evidence.** RSpice's rule; no source judges it. Best number: no number. [03-rspice, What RSpice is](../sources/espice/03-rspice.md#what-rspice-is). Code: none.
 
-### RS-Grow Let the step grow four times on linear circuits: OPEN
+### RS-Grow Let the step grow four times on linear circuits: DISCARDED
+
+**2026-12-22, campaign (worse).** Kill line 1.1x on circuits without a transistor: 0.63 on a line, 0.93 on a supply grid. At the defaults it saves 1.05 to 1.3x of the steps and pays with up to 2.1x the error: ngspice's truncation test hardly acts on nodes of a femtofarad (`chgtol` is ten times a gate's charge), so doubling is what holds the step behind a corner. [report](../../../research/campaign/steps/REPORT.md).
 
 - **What it is.** RSpice's growth limit for device-free decks.
 - **Reasoning.** No reason recorded beyond "it moves the grid". On a linear circuit after an edge the step could reach its bound in half the doublings.
 - **What would improve or reopen it.** Count steps on a linear post-layout deck with 2x and 4x at equal error. Kill under 1.1x.
 - **Evidence.** Ngspice's is 2. Best number: no number. [03-rspice, Mechanisms that transfer](../sources/espice/03-rspice.md#mechanisms-that-transfer). Code: none.
 
-### RQ-38 Transient on a stiff supply mesh: OPEN
+### RQ-38 Transient on a stiff supply mesh: TAKEN (a defect of ours, fixed)
+
+**2026-12-22, campaign (diagnosis).** The deck is right and nothing rings: ngspice and the testbed run it at 4 by 4, 8 by 8 and 18 by 18 cells, and with a mesh a hundred times stiffer, in 119 steps with none refused. The core failed because `assembly.limitedLanes` compared iterate and limited point bit for bit, while the model rebuilds the bulk of a transistor that conducts backwards as d + (b - d), one rounding away from b. The same test put into ngspice's loop (`ideas/RQ-38.cpp`) collapses on two of the meshes. Fixed on `main` by SC6. **Lesson.** One run of ngspice on the same deck would have named it a bug. [report](../../../research/campaign/steps/REPORT.md).
 
 - **What it is.** BSIM4 cells on two RC meshes with a 10 fs time constant.
 - **Reasoning.** Every mesh result in the project was an operating point: the one transient tried failed, and for three days the trapezoid ringing on a 10 fs mode was blamed. It was the limiting check. A transistor that conducts backwards on rails no source holds has its bulk rebuilt one rounding off, and the core refused every such iterate ([DECISIONS SC6](../../DECISIONS.md)). With that fixed the 4 by 4 mesh takes ngspice's steps, none rejected.
