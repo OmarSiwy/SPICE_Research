@@ -168,6 +168,8 @@ The verdict was forced by the bench, not by the card: no case has more than some
 
 **Evidence.** [core gpu: 3. Calibration rows against round 4's](../../../research/gpu/REPORT.md#3-calibration-rows-against-round-4s), [r4 gpu: T4. Host-device copies, blocking `cudaMemcpy` (G](../sources/r4/gpu/REPORT.md#t4-host-device-copies-blocking-cudamemcpy-gbs-latency-in-us-for-the-small-sizes)
 
+**Added 2026-12-22 (check).** Pinned is not faster at every size. On the A100 and L4 containers a **blocking pinned copy of 64 KiB took 1,060 us and of 1 MiB up to 1,097 us**, against 24 to 31 us and 102 to 181 us pageable; the H100 took 10 and 29 us, and the evaluation round trip did not show it ([T4](../sources/r4/gpu/tables.md#t4-host-device-copies-blocking-cudamemcpy-gbs-latency-in-us-for-the-small-sizes), [limits](../sources/r4/gpu/REPORT.md#1-what-ran)). The cause is unknown. The voltages of 8,000 to 130,000 unknowns fall in that range, so time these two sizes before choosing, and prefer an asynchronous copy.
+
 ### CORE-DBG Debug oracle on a card: OPEN
 
 **What it is.** Run the safety-checked oracle on a card.

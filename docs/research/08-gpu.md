@@ -113,6 +113,8 @@ These verdicts move when the batch grows or evaluation gets cheap: [ES-G5](verdi
 - Contradiction: round 4's stand-in put one card thread at 13 to 22x a core, ESpice's real BSIM4 at 113x. The later, real one wins, for VerA's branchy code. Which holds for a straight-line kernel is unknown ([r4 gpu2](sources/r4/gpu2/REPORT.md#3-calibration-rows-espice-calibrate---compile-all), [r4 gpu](sources/r4/gpu/REPORT.md#t8-device-evaluation-stand-in-24-stages-see-text-microseconds-per-call-and-ratios)).
 - Contradiction: batches of 1,000 delay lines won once and lost once ([ES-HIST](verdicts/08c-gpu-placement.md#es-hist-waveform-history-lines-stay-on-the-host-discarded)).
 
+**What vendors claim** (added by the check, 2026-12-22; [r3 literature 1.10](sources/r3/literature/REPORT.md#110-commercial-gpu-spice-what-is-actually-disclosed), vendor statements, no independent benchmark): Synopsys 4 to 12x, Cadence up to 8x against 16 threads, Empyrean 10x against 16 cores, all on **large post-layout** circuits. None claims a gain before layout. Two credit the card's own dense or sparse solver, not evaluation.
+
 ## Where it lives in the code
 
 | Module | Holds | State |

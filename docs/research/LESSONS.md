@@ -28,3 +28,4 @@ The mistakes that cost the most, each with the rule it gave. Longer lists, with 
 16. **Items must not leave a plan in silence.** The GPU path did. A new plan ends with what it dropped and why.
 17. **Check patents before the prototype.**
 18. **Write the decision before the merge.** Thirteen decision ids are cited in the code and exist nowhere.
+19. **A hand-over between writers needs a receipt.** Five writers split the sources; "belongs to the other topic" was written 80 times about files the other writer never had. A start for chains, seven silent traps of our kernel library and the vendors' own claims fell through. *Do:* whoever passes an item on names the row that received it.

@@ -140,3 +140,10 @@
 - **Lesson.** Every gate was green. No gate reads a citation.
 - **What would improve or reopen it.** Twenty lines in `tools/check_style.py`: collect ids cited as `DECISIONS X` and fail on one that has no entry; the same for BENCH sections. Then rebuild the lost entries from commits a238dbf, 8bf030e, 5d61a87, 88b25c7, e39b476 and b286d75 by rerunning `research/factor` and `research/ordering`.
 - **Evidence.** Their builders' sessions stopped before the documents; the merge at b0c0b7d passed every gate. Best number: not a speed item. [DECISIONS K23](../../DECISIONS.md#the-bottleneck-researchs-remaining-fixes-items-3-4-5-and-11). Code: `tools/check_style.py` could hold it.
+
+### r5-critic A second audit by people who built none of it: OPEN
+
+- **What it is.** Repeat the hot-path audit and judge every row of the fidelity table again, by someone who wrote none of the code, on shuffled inputs and circuits the builder did not choose.
+- **Reasoning.** Each independent check so far found a wrong answer its author's tests missed: S1's wrong voltages on 5 of 9 shuffled numberings, the kernel that turned NaN into a current, the missing sign rule of replay, the row-summed step bound.
+- **Improve or reopen.** Plan step 6. The shuffled inputs and busy cases are built (T-Shuffle, NG-Busy); the audit itself is not done.
+- **Evidence.** [PLAN step 6](../sources/lead/PLAN.md#step-6-check-it-again), [r5 check, 1.](../sources/r5/check/REPORT.md#1-corrections-by-what-they-cost-the-plan). Added 2026-12-22 by the check: no row, verdict or topic held it.

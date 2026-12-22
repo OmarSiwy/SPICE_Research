@@ -152,3 +152,11 @@
 - **Lesson.** The largest supply of independent work is invisible to the part that hands out work.
 - **What would improve or reopen it.** One number from each analysis: its inner lane count. Kill nothing; it only corrects a price.
 - **Evidence.** `features.lanes` is 1 for `dc` and `ac`, so a sweep's factor is priced as one operating point's: actual over estimate 1,194. Best number: 1,194x wrong price (core). [BENCH, 13](../../BENCH.md#13-the-small-signal-cases). Code: missing; `src/run/features.zig`.
+
+### ES15-Stream Compute measures while running and keep no waveforms: OPEN
+
+- **What it is.** For a sweep or ensemble that asks only for measures, evaluate each measure as points are accepted and store none of the waveform.
+- **Reasoning.** A 1,000-row sweep in ESpice fell from 6.5 GB to 168 MB. Waveforms, not factors, were the larger term of a batch's memory, so this decides how many lanes fit.
+- **Assumed; does it still hold?** Yes, and more so: the core records every unknown of every lane, and growing that array is 9.7 us of a 47 us step on `tran_post_200` (mem-wave). An ensemble of 1,024 lanes writes it all.
+- **Improve or reopen.** `Report` takes a list of measured or saved unknowns; the rest is never written. Test: peak memory and time of `ensemble_op` in transient at 1,024 lanes. Saving chosen unknowns alone is half of it and simpler.
+- **Evidence.** [ESpice 15, 6.](../sources/espice/15-design-sweeps.md#6-does-parallel-across-runs-always-beat-series). Added 2026-12-22 by the check: no row, verdict or topic held it.

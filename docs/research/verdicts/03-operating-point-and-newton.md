@@ -273,3 +273,21 @@ Topic file: [03-operating-point-and-newton.md](../03-operating-point-and-newton.
 - **Assumed; does it still hold?** Holds. Early busy runs showed up to 25 rejections, all caused by the core's own wrong bound.
 - **Improve or reopen.** None.
 - **Evidence.** measured. [r5 timeloop 1. Candidates](../sources/r5/timeloop/REPORT.md#1-candidates); [vs-ngspice 8.](../../../research/vs-ngspice/REPORT.md#8-the-step-bounded-on-the-devices-own-charges-docsdecisionsmd-sc1-to-sc3); [build brief 2.2](../sources/lead/circuit-core-build-prompt.md#22-espice-httpsgithubcomscourenespice).
+
+### r5-run-R7 Chain operating points in segments, solved for both input rails: OPEN
+
+- **What it is.** Cut the wave order where a component has one input from before the cut. Solve every segment at once for both supply values, then pick by the solved input and run the unchanged Newton.
+- **Reasoning.** The waves of a chain are a serial path: `op_chain_100` stays at 2.4x ngspice at 16 cores whatever the barrier costs. Eight segments give 5.4x in the task-graph model, at twice the work. On the real BSIM4 chain all 7 later segments landed within 5e-11 of the tolerance, so the pick was right each time.
+- **Assumed; does it still hold?** Priced before the stage memo (r5s-S4), which solves equal stages once and takes most of the gain on regular chains. What is left is logic with unequal stages, where the memo saves only 2.4 to 2.6x. Mid-biased analog chains always fall back.
+- **Lesson.** Lost in a hand-over: the reader of the runtime report passed it to the operating-point topic, whose writer never had that report. It is also the only idea here that breaks a serial chain by guessing a **discrete** value, which logic allows and voltages do not.
+- **Improve or reopen.** Count cuts with one input on the busy set's random logic, and the share whose solved input is within 1% of a rail. Build if over 80% are and the memo leaves over 100 evaluated stages. The same trick may start far steps of a window: see r5w-pred.
+- **Evidence.** [r5 runtime 2. Candidates](../sources/r5/runtime/REPORT.md#2-candidates), [r5 runtime 4. Survivors](../sources/r5/runtime/REPORT.md#4-how-to-build-the-survivors). Added 2026-12-22 by the check: no row, verdict or topic held it.
+
+### ES-DVscale Scale the whole Newton update to a bound: OPEN
+
+- **What it is.** When the largest node update passes a bound (a small multiple of the largest source), scale the whole update to it. The direction stays Newton's, the iteration counts as limited and is never accepted, and it acts on stepping rungs only.
+- **Reasoning.** PSP103 has no limiter: 154 of 611 iterations on one chain move a node by over 1 kV and 329 by 10 V to 1 kV, on a 1.2 V circuit. Its author preferred scaling to stopping, since the rung at `gmin` 1e-4 passes through 5e8 V and still converges. ESpice then built the **other** form, a clamp a node (ES-DVOPT), because HSPICE documents `DV` that way. The scaled form was never run.
+- **Assumed; does it still hold?** The torn and wave starts avoid most ladders. It matters for circuits they refuse: loops over 64 unknowns, regulated rails, PSP103.
+- **Lesson.** r3-clamp and ES-DVOPT are per-node clamps, which bend the direction. Their results say nothing about this one.
+- **Improve or reopen.** The step scale already exists in `newton.zig`. Compare no bound, clamp and scale on PSP103 operating points. Dead if scaling saves under 20% of iterations against the clamp, or one circuit stops converging.
+- **Evidence.** [ESpice 13, open decision](../sources/espice/13-implementation.md#open-decision-a-bounded-newton-update-on-the-stepping-rungs). Added 2026-12-22 by the check: no row, verdict or topic held it.

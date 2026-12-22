@@ -105,6 +105,8 @@ Ordered by what I would test first.
 10. **Flicker noise** waits on one signature (V18).
 11. **Contradiction, settled by the later measurement:** r5 `evaluation` closed per-device skipping for kernels by argument; the check measured the combination and it works.
 
+**Added by the check, 2026-12-22: 36 of ESpice's 86 models do not run in the core,** every FinFET model among them ([BN-Models](verdicts/10d-device-contract.md#bn-models-which-production-models-the-core-can-run-open)). 17 of them wait for one hook, `setupInstance`.
+
 ## Where it lives in the code
 
 `main` at 12c8d9b, branch `vera` at 3fef1d0 (2026-12-22). By the owner's order of that day no new optimisation item starts before round 6 has judged the architecture.

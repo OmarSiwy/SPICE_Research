@@ -92,6 +92,11 @@ Source: [r3 prelayout 3. Hard operating points](sources/r3/prelayout/REPORT.md#3
 
 **Contradiction settled.** Round 3 gave the start 4 to 9 evaluations an instance and "no gain on five of nine circuits"; the core measures 2 iterations on everything feed-forward and a loss on samplers. The core's figures stand.
 
+Added by the check, 2026-12-22:
+
+- [r5-run-R7](verdicts/03-operating-point-and-newton.md#r5-run-r7-chain-operating-points-in-segments-solved-for-both-input-rails-open): solve chain segments for both input rails at once and pick by the solved input. The only idea that breaks a serial chain by guessing a discrete value; modelled at 2.4 to 5.4x, never timed.
+- [ES-DVscale](verdicts/03-operating-point-and-newton.md#es-dvscale-scale-the-whole-newton-update-to-a-bound-open): scale the whole Newton update instead of clamping each node. PSP103 has no limiter, and only the clamp was ever built.
+
 ## Where it lives in the code
 
 | Piece | Module | State |

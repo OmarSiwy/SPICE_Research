@@ -46,6 +46,11 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). Parallel-in
 - **Improve or reopen.** Kill line: under 1.3x fewer evaluations on random logic, or any change of step or iteration count. A latch at its trip point was not tested beyond the SRAM deck. PSP103's kinks are unknown.
 - **Evidence.** prototype, confirmed independently. [r5 timeloop 2.1 R1](../sources/r5/timeloop/REPORT.md#21-r1-first-order-replay); [r5 small 2. Independent](../sources/r5/small/REPORT.md#2-independent-check-of-timeloops-r1); [r5 check 7. Interactions](../sources/r5/check/REPORT.md#7-interactions); [PLAN Step 1](../sources/lead/PLAN.md#step-1-the-three-that-move-everything). Code: PLAN 1C; `src/solver/nonlinear/bypass.zig`; examples `replay_first_order.py`, `replay_lanes.zig`.
 
+**Added 2026-12-22 (check), two facts from ESpice that no lane kept.**
+
+- **ESpice closed the replay of charge as `q0 + C0 dx` as unsound** ([13, C4 first look](../sources/espice/13-implementation.md#wave-5-binary-c4-first-look)): the error is half the second derivative times `dx` squared, and the integrator multiplies it by `2/dt`, about 5e-10 A against an `abstol` of 1e-12. That is this method's own formula. It holds here only because the move allowed is `vntol` (1 uV) and not `reltol` times the voltage (1 mV): the square makes it about a million times smaller (argued; r5 measured a worst remainder of 4.6e-12 V equivalent). **So the threshold may never be loosened to `reltol`,** and a step near `delmin` deserves its own test, since the factor `2/dt` was only exercised at the cases' steps.
+- **When it pays.** A hit pays when the hit rate passes `(mu - 1) / (mu - rho)`, `rho` the cost of a hit and `mu` of a miss in evaluations ([13, Wave 5](../sources/espice/13-implementation.md#wave-5)). With a test of 10 ns and an evaluation of 90 that is 11% of devices quiet; past L2, at 18 ns, 20% (arithmetic). ESpice adds a rule: such costs must be constants of the **model**, compiled in, never read from the machine file, or two machines publish different bits for one circuit.
+
 ### r3-P1 Bypass that admits the first iterate: DISCARDED (kept as a pin)
 
 **Settled 2026-12-22 (check): `pinned only`.** One lane wrote `closed: measured`. Both are half of it: the code is there (`bypass=bit_equal`) and it measured 0.06 to 4.7% on BSIM4, far under its 30% line. It stays only as the threshold-zero oracle of replay (r5t-R1).
@@ -189,3 +194,11 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). Parallel-in
 - **Assumed; does it still hold?** Holds: transistors on a wire are as stiff as the wire.
 - **Improve or reopen.** None.
 - **Evidence.** measured. [r4 crossfield2 5. Implicit-explicit](../sources/r4/crossfield2/REPORT.md#5-implicit-explicit-and-operator-splitting-integrators); [build brief 2.5](../sources/lead/circuit-core-build-prompt.md#25-the-state-of-the-research).
+
+### es-ltra Vectorised history convolution for lossy lines: OPEN
+
+- **What it is.** A lossy line sums a kernel over every accepted point. Take the sum in vectors along the history (rounding), or across the lines of one circuit in index order (exact).
+- **Reasoning.** ESpice's issue 252. The cost grows with the square of the step count and no other lever touches it; a card loses 88x on one line (ES-HIST), so the host form is the one that matters.
+- **Assumed; does it still hold?** The core cannot run a lossy line yet: `ltra`, `txl` and the coupled lines declare `setupInstance`, which the mapping refuses (BN-Models).
+- **Improve or reopen.** When a line model runs. Two gates: transmission-line circuits, and the stale-cache cases ESpice names.
+- **Evidence.** [ESpice 06, Per issue](../sources/espice/06-open-issues.md#per-issue). Added 2026-12-22 by the check: no row, verdict or topic held it.

@@ -214,3 +214,12 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **What would improve or reopen it.** The series must be merged upstream or the fork maintained.
 - **Evidence.** [fidelity audit, 1. The fidelity](../sources/lead/FIDELITY.md#1-the-fidelity-table) (row 35), [fidelity audit, 3. Ordered](../sources/lead/FIDELITY.md#3-ordered-work-list).
 - **Best number.** none. **Where:** `build.zig.zon` on branch `vera`: `../vera-fork`.
+
+### BN-Models Which production models the core can run: OPEN
+
+- **What it is.** Of the 86 models ESpice builds, 50 pass our mapping and 48 build into the core. 36 do not.
+- **Reasoning.** Compiled one by one (`tools/survey_models.py`). **17 declare `setupInstance`**, a hook the mapping refuses: every FinFET and bulk successor (`bsimcmg`, `bsimimg`, `bsimbulk`, `bsimsoi_va`), HiSIM-HV, SOI and SOTB, `mosvar`, `mvsg`, `r3_cmc`, `ltra`, `txl` and the coupled lines. **18 remember a field an `f64` cannot hold** (wide integers or arrays): lines, delays, Laplace sources, switches, S-parameters. **`asmhemt`** has more than 64 charge sites. The two NQS PSPs map but exceed the comptime quota (request 30).
+- **Assumed; does it still hold?** On `main` at 12c8d9b, yes. So a circuit on a FinFET process does not run at all, and no speed figure of ours covers one.
+- **Lesson.** The survey sat in a section on build times. Every topic says "production models" and means four.
+- **Improve or reopen.** Map `setupInstance` first: one hook, 17 models. It is per-instance work done once, so it belongs beside `derive`. Then an array-valued state field for the 18.
+- **Evidence.** [BENCH 11](../../BENCH.md#11-the-production-models-bsim4), [DECISIONS M2](../../DECISIONS.md#the-production-models). Added 2026-12-22 by the check: no row, verdict or topic held it.

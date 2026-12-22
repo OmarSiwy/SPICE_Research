@@ -237,3 +237,12 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **What would improve or reopen it.** Add: packed share by execution (`packed.py`, floor 60%), mispredictions a thousand instructions, bytes used a line.
 - **Evidence.** [r5 loop audit, 7. Checks](../sources/r5/audit-loops/REPORT.md#7-checks-for-every-build), [r5 linear audit, 7. Gates](../sources/r5/audit-linear/REPORT.md#7-gates-for-every-build); code [`tools/hotpath/gate.py`](../../../tools/hotpath/gate.py).
 - **Best number.** 16 of 23 failed at first. **Where:** `tools/hotpath/`.
+
+### pl-prefetch Prefetching, the whole question: TAKEN (one stream)
+
+- **What it is.** Software prefetch of data the hardware does not fetch in time, and keeping out data it fetches for nothing.
+- **Reasoning.** Every stream was timed. **Only the staged outputs gained**: 142 columns are more streams than the hardware follows, and a write prefetch one block ahead gave x0.93 on `tran_chain_10k` (pf-stage). In L2 it cost 3 to 4%. The solver, the gather, the assembly and transfers between cores gained nothing or lost (pf-solver, pf-read, pf-cross). The first unpaired run had shown 1.35x in the solver; paired runs showed none.
+- **Assumed; does it still hold?** The kernel writes 24 columns, not 142, which the hardware may follow, so the one gain must be timed again.
+- **Lesson.** Where a stream misses, the layout was the cause and the cure: fewer columns, neighbours adjacent, one owner a line.
+- **Improve or reopen.** The owner's other half, **fetching what we do not want**, is unmeasured: count the bytes used of every line fetched, hot loop by hot loop (mem-lines, plan step 6; pass at 75%). Example: `examples/cache_lines_used.py`.
+- **Evidence.** [r5 audit-loops, 4.](../sources/r5/audit-loops/REPORT.md#4-prefetching-stream-by-stream), [r5 audit-linear, 4.](../sources/r5/audit-linear/REPORT.md#4-prefetching). Added 2026-12-22 by the check: no row, verdict or topic held it.

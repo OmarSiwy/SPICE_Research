@@ -94,6 +94,8 @@ Source of the table: [espice 14](sources/espice/14-precision.md#1-which-numbers-
 - Contradiction, settled: `espice 05` prices f32 derivative lanes with 80% of the work in derivatives, `espice 14` with 63%, and the straight-line kernel has 51%. Use the last.
 - Contradiction, open: ESpice counts the f32 factor's guard as an accuracy number of our own; the brief allows it when derived from the user's tolerances ([brief](sources/lead/circuit-core-build-prompt.md#6-open-decisions-take-the-default-log-it), [r3 audit](sources/lead/round3-AUDIT.md#f-the-owners-ruling-against-an-accuracy-number-of-the-simulators-own)). The f32 mesh factor ships under that reading.
 
+- Seven behaviours of the pinned Gompute that fail without an error: [R3-GTRAP](verdicts/09a-precision-and-toolchain.md#r3-gtrap-gompute-behaviours-that-fail-without-an-error-taken) (added by the check, 2026-12-22).
+
 ## Where it lives in the code
 
 | Module | Holds | State |

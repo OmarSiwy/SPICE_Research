@@ -349,3 +349,12 @@ Replay (PLAN 1C) is the first-order version of the same idea at f64, already cho
 **Next.** When 0.18 is released: the codegen probe and the full tests on both.
 
 **Evidence.** [r3 toolchain: 6. Zig 0.18.0-dev](../sources/r3/toolchain/REPORT.md#6-zig-0180-dev), [r3 toolchain: 4. Back-port cost](../sources/r3/toolchain/REPORT.md#4-back-port-cost), [r4 gpu2: 1. The build](../sources/r4/gpu2/REPORT.md#1-the-build)
+
+### R3-GTRAP Gompute behaviours that fail without an error: TAKEN
+
+- **What it is.** Seven facts of the pinned Gompute that a builder of card code must know.
+- **Reasoning.** Read from its source. (1) `sum`, `min` and `max` reassociate, on the host too: none may serve a kernel that must keep its bits. (2) `AutoKernel` falls back to the CPU **silently** unless opened with `initStrict()`. (3) `.auto` probes the machine that **builds**; with no card there the CUDA kernel does not exist, so pin the target. (4) `globalIdX(N)` must equal the launch's block size: right on CUDA, silently wrong on HIP. (5) A fault on the card appears at the next `synchronize`. (6) At this commit f32 math on a card computes in f64, so it runs at the f64 rate. (7) `@atomicRmw` on a card is always relaxed.
+- **Assumed; does it still hold?** For the pinned commit abd75e4. The core obeys (1), by its own reduce, and (3), by pinned targets.
+- **Lesson.** Handed from the reader of the audit to the toolchain topic, whose writer did not have that file.
+- **Improve or reopen.** Recheck each when the pin moves. (2) and (4) deserve a test the day a session launches (CORE-45).
+- **Evidence.** [r3 sources 2.10](../sources/r3/sources/REPORT.md#210-gompute-abd75e4-against-main), [r3 sources 1.2](../sources/r3/sources/REPORT.md#12-section-23-gompute). Added 2026-12-22 by the check: no row, verdict or topic held it.

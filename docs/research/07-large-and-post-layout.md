@@ -97,6 +97,8 @@ Weak evidence, to keep in mind:
 - Counted gains shrink 2 to 6 times in seconds.
 - N2's old kill line of 30 iterations fails on the largest designs; the line is now time ([brief §6](sources/lead/circuit-core-build-prompt.md#6-open-decisions-take-the-default-log-it)).
 
+**Published sizes for meshes** (added by the check, 2026-12-22; [r3 literature 1.1](sources/r3/literature/REPORT.md#11-power-grid-and-circuit-multigrid)): PowerRush solves a static grid of 60 million nodes in 150 s and 22 GB by aggregation multigrid under conjugate gradients, a size no direct factor holds. A multigrid hierarchy used **alone**, without smoothing, left up to 1% of error at DC and 16% in a transient, so a mesh method belongs inside a preconditioner. Reductions nobody tried: [cA12-mor2](verdicts/07-large-and-post-layout.md#ca12-mor2-balanced-truncation-trajectory-models-vector-fitting-open).
+
 ## Where it lives in the code
 
 | Part | Module | State |

@@ -4,7 +4,7 @@
     python3 check.py        links, anchors, ledger against verdicts, coverage of every source
     python3 check.py -x     the same, then runs every example (compiled ones under the heavy lock)
 """
-import collections, glob, os, re, shutil, subprocess, sys, tempfile
+import collections, glob, os, re, subprocess, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
@@ -117,14 +117,12 @@ def coverage():
 
 def examples():
     for path in sorted(glob.glob(f"{HERE}/examples/*")):
-        build = tempfile.mkdtemp(prefix="kb-")
-        exe = f"{build}/a.out"
         if path.endswith(".py"):
             command = [sys.executable, "-B", path]
         elif path.endswith((".c", ".zig")):
-            found = re.search(r"(?m)^\W*((?:cc|gcc|clang|zig)\b.*)$", read(path))
-            own = found[1] if found else ""
-            command = ["flock", LOCK, "sh", "-c", own.strip()] if own else None
+            head = read(path)[:3000].replace("\\\n//!", " ")
+            found = re.search(r"(?m)\b((?:gcc|clang|zig|python3 -m ziglang)\s.*?)(?:\*/|\s{2,}\(|$)", head)
+            command = ["flock", LOCK, "sh", "-c", found[1].strip()] if found else None
         else:
             continue
         if command is None:
@@ -133,7 +131,6 @@ def examples():
         done = subprocess.run(command, cwd=os.path.dirname(path), capture_output=True, text=True)
         if done.returncode:
             bad.append(f"{rel(path)}: exit {done.returncode}: {(done.stderr or done.stdout).strip()[-300:]}")
-        shutil.rmtree(build, ignore_errors=True)
 
 
 links(); ledger(); coverage()

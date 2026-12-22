@@ -99,6 +99,8 @@ The last row is the warning: real grids take the largest step that accuracy allo
 - **Contradiction, settled**: [r5 evaluation 2. Candidates](sources/r5/evaluation/REPORT.md#2-candidates) closed bypass for the new kernel; [r5 check 7. Interactions](sources/r5/check/REPORT.md#7-interactions) measured pending lists filling 78 to 90% of the lanes. The later one stands.
 - **Contradiction, open**: the oracle. Brief 6.5 says ngspice's points are not one; the plan's kill lines use them. A one-solve method, a better predictor or a guessed grid cannot pass the second kind ([build brief 6. Open decisions](sources/lead/circuit-core-build-prompt.md#6-open-decisions-take-the-default-log-it), [PLAN Step 1](sources/lead/PLAN.md#step-1-the-three-that-move-everything)).
 
+- [es-ltra](verdicts/04a-steps-and-skipping.md#es-ltra-vectorised-history-convolution-for-lossy-lines-open) (added by the check, 2026-12-22): the history sum of a lossy line grows with the square of the steps; no model of ours has one yet.
+
 ## Where it lives in the code
 
 | Piece | Module | State |

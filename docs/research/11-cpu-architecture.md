@@ -56,6 +56,8 @@ At the first audit 16 of 23 checks failed ([r5 loop audit, 7. Checks](sources/r5
 
 ## Cache and prefetching
 
+The whole question in one entry: [pl-prefetch](verdicts/11b-cpu-memory.md#pl-prefetch-prefetching-the-whole-question-taken-one-stream).
+
 All of it was timed with 142 outputs a device and 900 ns an evaluation, in a copy of the core unless noted.
 
 | Stream | Result | Verdict now |

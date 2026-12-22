@@ -50,6 +50,8 @@ Against 76 ns that same kernel repays from about 1,800 instances on one core and
 
 **Evidence.** [r4 gpu2: 3. Calibration rows (`espice calibrate --compile](../sources/r4/gpu2/REPORT.md#3-calibration-rows-espice-calibrate---compile-all), [core gpu: 5. GPU model images (item 5)](../../../research/gpu/REPORT.md#5-gpu-model-images-item-5), [r5 evaluation: 2. Candidates](../sources/r5/evaluation/REPORT.md#2-candidates), [r4 hardware2: 0. Bottom line](../sources/r4/hardware2/REPORT.md#0-bottom-line); [card_entry.zig](../examples/card_entry.zig)
 
+**Added 2026-12-22 (check).** Budget the build. Compiling every device kernel of ESpice for a card took 41 minutes, some `ptxas` runs holding 10 to 11 GB each ([13, State of the checks](../sources/espice/13-implementation.md#state-of-the-checks)). A kernel per model and card shape multiplies that; build only the shapes a circuit uses, one at a time.
+
 ### ES-G8 One thread per instance and lane: OPEN
 
 **What it is.** Launch one thread per (instance, lane). ESpice's lane kernel gives each lane one thread that walks its 24 transistors in turn.

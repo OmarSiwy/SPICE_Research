@@ -80,6 +80,8 @@ Ordered by what they could be worth. Each has a verdict with its next experiment
 
 *Weak evidence.* Outer against inner scaling comes from two different deck sets and an old engine. The card crossover is a line through two points.
 
+- [ES15-Stream](verdicts/12b-planner-and-scheduler.md#es15-stream-compute-measures-while-running-and-keep-no-waveforms-open) (added by the check, 2026-12-22): keep measures, not waveforms; 6.5 GB to 168 MB on 1,000 rows in ESpice.
+
 ## Where it lives in the code
 
 | Part | Module | State |

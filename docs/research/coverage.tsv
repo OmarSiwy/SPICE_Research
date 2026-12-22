@@ -2203,3 +2203,17 @@ machine	../../research/vs-ngspice/logs/tables.md	pinned and development rows	NG-
 machine	../../research/vs-ngspice/logs/tables.md	load and process notes	not relevant: run conditions
 machine	sources/lead/round3-AUDIT.md	(whole file)	identical to sources/r3/audit/AUDIT.md, above
 machine	sources/lead/round4-AUDIT.md	(whole file)	identical to sources/r4/audit/AUDIT.md, above
+solve	sources/r5/runtime/REPORT.md	2. Candidates (R7)	r5-run-R7
+solve	sources/r5/runtime/REPORT.md	4. How to build the survivors (R4, R5, R7)	dec-ST7; D-ST8, D-ST9; r5-run-R7
+solve	sources/espice/13-implementation.md	Open decision: a bounded Newton update on the stepping rungs	ES-DVscale (scaled form); ES-DVOPT (clamp)
+solve	sources/espice/13-implementation.md	Wave 5 binary: C4, first look (closed charge replay, break-even)	r5t-R1, added paragraph
+gpu	sources/espice/13-implementation.md	State of the checks (cost of compiling for a card)	CORE-46, added paragraph
+gpu	sources/r4/gpu/tables.md	T4 (pinned copies of 64 KiB to 1 MiB)	CORE-PIN, added paragraph
+solve	sources/espice/06-open-issues.md	Per issue (#252)	es-ltra
+machine	sources/espice/06-open-issues.md	Incidental findings 7, 10, 26, 27	lessons-machine.md
+machine	sources/espice/15-design-sweeps.md	6. (4) memory per run, --measures-only	ES15-Stream
+linear	sources/collection/analyses/12-exponential-integrators-and-mor.md	2.5 Other reduction methods in one line each	cA12-mor2
+device	../BENCH.md	11. The production models: which models build	BN-Models
+gpu	sources/r3/sources/REPORT.md	2.10 and 1.2 Gompute facts	R3-GTRAP
+gpu	sources/r3/literature/REPORT.md	1.10 Commercial GPU SPICE	08-gpu.md#open
+linear	sources/r3/literature/REPORT.md	1.1 Power-grid and circuit multigrid	07-large-and-post-layout.md#open
