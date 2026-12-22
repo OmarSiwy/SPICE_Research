@@ -1,0 +1,1 @@
+[{"index": 1, "run": "bash ../campaign/card/kernel/check_loop.sh logic_100 1 logic_100 32 sram_100 32 ring_100 32 sampler_100 32 tran_chain_100 32"}, {"index": 2, "run": "bash ../campaign/card/kernel/check_loop.sh logic_1k 32 sram_1k 32 ring_1k 16"}]
