@@ -3,7 +3,9 @@
  * and no product is fused. Topic: ../06-linear-solver.md
  * Source: ../sources/espice/04-levers-cpu.md (C1), ../sources/r5/audit-linear/REPORT.md (section 2)
  * Run: gcc -O3 -march=native -ffp-contract=off supernode_tile.c -o /tmp/tile && /tmp/tile
- * Checks: the tile's bits equal the scalar walk's; prints ns a pair of each, for the shape real fronts have (tall, narrow). */
+ * The 16 by 8 block needs 32 vector registers (AVX-512). On AVX2 it spills and loses to the walk (0.6x here): the block
+ * is a property of the machine. Checks: the tile's bits equal the scalar walk's; prints ns a pair of each, on the
+ * shape real fronts have (tall and narrow). */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>

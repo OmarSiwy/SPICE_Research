@@ -30,7 +30,8 @@ static double g_low[N], g_mid[N], g_high[N], c_low[N], c_mid[N], c_high[N], w[PO
                 }                                                                                                      \
                 const V size = 1.0 / (ar * ar + ai * ai);                                                              \
                 pr = ar * size; pi = -ai * size; dr[i] = pr; di[i] = pi; yr[i] = br; yi[i] = bi;                       \
-                worst = size > worst ? size : worst;                                                                   \
+                const __typeof__(size > worst) over = size > worst; /* a mask, not a branch */                         \
+                worst = (V)(((__typeof__(over))size & over) | ((__typeof__(over))worst & ~over));                      \
             }                                                                                                          \
             for (int i = N - 1; i >= 0; i--) {                                                                         \
                 V tr = yr[i], ti = yi[i];                                                                              \
