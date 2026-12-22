@@ -97,7 +97,7 @@
 - **What would improve or reopen it.** First-order replay faces the same question at once. Test compact against ranges with the kernel at 10, 30 and 60% changed devices.
 - **Evidence.** Gather and scatter of 142 outputs cost 25 to 31%. Best number: 4.8 to 17% overhead (core). [DECISIONS RM2](../../DECISIONS.md#the-remaining-items-plan-phase-7). Code: `src/device/assembly/bypass.zig`.
 
-**2026-12-22, campaign.** Measured again with 44 values and 80 ns, on the lists of real runs. With r5t-R1, 23, 48 and 70% awake at 10,000 transistors, whole blocks in place evaluate 1.37, 1.50 and 1.01 times the packed blocks. In place wins only where moving one value costs over 0.7, 0.9 and 0.0 ns; timed alone on the machine it costs 0.41, 0.47 and 0.35 (`pack_time.cpp`, AVX-512). So pack, but where most devices are awake, as in the array, neither gains. [report](../../../research/campaign/evaluations/REPORT.md), `batches.py`.
+**2026-12-22, campaign.** Measured again with 44 values and 80 ns, on the lists of real runs. With r5t-R1, 23, 48 and 70% awake at 10,000 transistors, whole blocks in place evaluate 1.37, 1.50 and 1.01 times the packed blocks. In place wins only where moving one value costs over 0.7, 0.9 and 0.0 ns; timed on two machines it costs 0.52 to 0.56, 0.56 to 0.64 and 0.50 (`pack_time.cpp`, EPYC 9654). So pack, but where most devices are awake, as in the array, neither gains. [report](../../../research/campaign/evaluations/REPORT.md), `batches.py`.
 
 ### D-RM4 Bit-equal bypass (P1) and class sharing (P2): DISCARDED
 

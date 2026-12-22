@@ -103,7 +103,7 @@ The last row is the warning: real grids take the largest step that accuracy allo
 
 ## Open
 
-- **[cA11-latency](verdicts/04a-steps-and-skipping.md#ca11-latency-latency-idle-regions-cost-nothing-open-its-timing-is-still-queued)**: at 10,000 devices the test of quiet devices is the cost, 60 ms against 3. Wake devices by node.
+- **[cA11-latency](verdicts/04a-steps-and-skipping.md#ca11-latency-latency-idle-regions-cost-nothing-discarded-on-busy-circuits-an-option-where-nearly-all-sleep)**: at 10,000 devices the test of quiet devices is the cost, 60 ms against 3. Wake devices by node.
 - **[cA12-exp](verdicts/04a-steps-and-skipping.md#ca12-exp-exponential-integrators-open-re-judge)**, [r1-A12](verdicts/04a-steps-and-skipping.md#r1-a12-piecewise-linear-engine-with-cached-modes-open): larger steps only where the step is not capped.
 - [r3-dedup](verdicts/04a-steps-and-skipping.md#r3-dedup-unique-state-evaluation-p2-open-arrays-worth-it-on-a-processor) on arrays; [r2-B6](verdicts/04b-parallel-in-time.md#r2-b6-time-lanes-on-a-chain-bound-factor-open), [r3-X6](verdicts/04b-parallel-in-time.md#r3-x6-rational-one-shot-window-open) on cards.
 - How many busy steps are bound by error and how many by the cap: not counted. It decides what any higher-order method can win.
