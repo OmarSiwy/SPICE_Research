@@ -66,22 +66,21 @@ Whole transients, linear part alone, one EPYC 9654 core, **one host, one contain
 |---|---|
 | Lanes of like-shaped rows (D-SO5) in the thinned sweep | the sweep is half to two thirds of an application; 2x there is 1.4x |
 | The last solve of a step only until Newton's test is decided | one solve in 2.8 on `logic_10k`; at most a third of the sweeps |
-| Fallback chosen before the first sweep, by how far the matrix is from the held one | rank correlation 0.8 with the sweeps; saves the 40 to 100 lost ones at steps of 1 ns |
-| Blocks in time on 16 cores, as the `card` batch has them | 1,000 rounds and applications on `digital_pll` against 1,486 here |
+| Wire ladders condensed exactly, once a step (r5s-S7) | linear part up to 4.6x less on `tran_post_2k`, about 3x with one pass over the wires a step, 1.4x on `logic_1k_rc`, `mesh_600`, `mgmt_protect` (counts; not built) |
 
 ## 6. What we distrust
 
 - The two EPYC models differ (9654 for ours, 9655P for ngspice): no ratio here comes from one machine. The interleaved turn on our own machine scatters by up to 1.7x between rounds.
 - mx-inverse and every figure for 16 cores but the split sweep's own are prices. The split at a cut of 1e-2 was unbalanced and is not quoted.
 - The layouts have real wires and cells, but another process's transistors, invented input pulses, and a start from a settling run.
-- Steps over about 100 ps on layouts: 20 sweeps an iteration, and at 1 ns 144 fallbacks. Two exact solvers take different grids there, so accuracy was not judged.
+- **Steps over about 100 ps on layouts.** Better, not closed: with a thinned whole matrix (mx-whole) no fallback and at most 36 directions a solve, 1.5 to 2.0 times the unstretched deck's cost an iteration; the line is failed on one deck of twelve, `digital_pll@100`, and we do not know why (below, "Line for long steps").
 - mx-inverse in `split.cpp`: checked and timed in the second sitting (below).
 - The stop was chosen after six candidates had been seen; the twelve unseen circuits are its only clean test.
-- `lin-recycle` made things worse (13 to 25 sweeps with Y5c). A sound projection should not do that: we suspect our program, and leave the idea open.
+- A control must be shown to differ: one of ours compared a program with itself (`^100`) and read a perfect 0.
 
 ## 7. Not settled
 
-25 of the 91 have a verdict on both paths; 66 have none from this batch. First among them: `ES-N2` (the first test was void, the compiler had fused both programs; `fused.sh` is ready), `lin-recycle` (above), `r5s-S7`, `r5t-C9`, `cF08` (condensing wires: TICER's counts say 1.4 to 1.5 times fewer unknowns on layouts, ladders not run), `B2`, `r1-A4`, `D-RM8` (corners and mismatch at DC, not run), `D-SO5`, `r5-hybrid`. The rest: `cA04-pz`, `cA08-mf`, `cA11-ITA`, `cA12-mor`, `cA12-mor2`, `cF01`, `cF09-SIM`, `core-K16`, `core-K6`, `core-SO4`, `D-K19`, `D-K23c`, `D-K2t`, `D-P3s`, `D-SS8`, `D-ST7b`, `dec-ST7`, `ES-bbd`, `ES-C8`, `ES-M1`, `ES-M2`, `ES-M3`, `ES-M4`, `ES-N9`, `ES-warps`, `F4`, `G2`, `L2`, `lin-alignment`, `lin-apply-lanes`, `lin-autotune`, `lin-batch-gmres`, `lin-codegen`, `lin-cudss`, `lin-dense8`, `lin-hb-tables`, `lin-hylu`, `lin-learned-order`, `lin-lim`, `lin-noise-output`, `lin-packed-divide`, `lin-pointer-reload`, `lin-shooting-lanes`, `lin-sketch`, `lin-strumpack`, `lin-tri-block`, `lin-w64`, `R1-A6k`, `r3-S7`, `r4-D3`, `r5-run-R6`, `r5-S12`, `r5-S3`, `r5s-S3`, `RQ-36`, `X3`.
+27 of the 91 have a verdict from this batch on both paths (`ES-N2` and `lin-recycle` are the last two). 62 have a bound or a reason on both paths in `docs/research/paths.tsv` and **keep their status**: nothing was run for them but the wire counts. `r5s-S3` and `r5-S3` belong to the solver batch now. By bound, the first to build is `r5s-S7`; most of the others serve an exact factor made every iterate (at most 2.4% of a large held run), another analysis, or a batch of value sets, and were not judged on small circuits, where the core still factors every iterate.
 
 # Rules and lines, as committed before the runs
 
@@ -145,6 +144,14 @@ Next, before its run: `whole=1 renew=25` with `share` = 1e-6 and 1e-7 on the sam
 A quiet stretch does not excuse the dearer steps: with bursts kept and the quiet stretched, the ratio falls as it does with everything stretched. On one core the last column is the most these layouts can gain, transistors free.
 
 **Next question, before its run (`run/mx-amplify`).** Do these two decks magnify whatever a solver leaves? The held factor converged to 1e-9 and to 1e-12 V, and for `logic_1k_rc@100` an exact solver in the rows' own order. If 1e-12 V passes and 1e-9 V fails, the deck magnifies by more than a million and no iterative solver can meet (2) and (3) there; ngspice's own stops then leave far more, and the fair measure is the spread of ngspice's runs. If both pass, the stop is at fault after all. If both fail, our solver is.
+
+**The answer (19:20).**
+
+`logic_1k_rc@100` cannot judge a linear solver. The same exact program gave 3,792 iterations on one runner and 3,706 on another; in another order 3,789, with 0.2 V more error at the worst node. By the rule of the control it is named as such: its failure of (2) counts neither way. (1) it passes.
+
+`digital_pll@100` fails (2) at 1e-9 V (2,863 iterations, 116 rejections) and at 1e-12 V (2,915 and 123) as at every other stop, against 2,892 and 118. By the rule just written **our solver is at fault until shown otherwise.** What speaks against it: the same program ends within 5 uV of the exact solver on `@30` and `^100` of the same circuit, and rounding alone moves the exact solver's error by 0.1 mV there, so 1e-12 V, far above rounding, may already be magnified past the limit. What would decide it, not run: the exact solver with 1e-12 V of noise added to each solve. If that spreads as widely, the deck is a magnifier; if not, there is a fault to find.
+
+So on long steps: twelve decks, eleven pass, one fails; of the five unseen, two pass, one cannot judge, two (`mgmt_protect`) are still running.
 
 ## Blocks in time on 16 cores (22 Dec, second sitting): FAILS its line, by a floor
 
