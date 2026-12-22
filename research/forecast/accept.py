@@ -59,12 +59,15 @@ def simulate(binary, store, dump, pins=()):
 
 
 def field(record, name):
-    return float(re.search(rf"\.{name} = ([-+0-9.eE]+)", record).group(1))
+    found = re.search(rf"\.{name} ?= ?([-+0-9.eE]+)", record)
+    if not found:
+        raise SystemExit(f"a record without {name}: {record[:300]}")
+    return float(found.group(1))
 
 
 def run(binary, store):
     calibration = open(os.path.join(store, "calibration.zon")).read()
-    cores = int(re.search(r"\.cores = (\d+)", calibration).group(1))
+    cores = int(re.search(r"\.cores ?= ?(\d+)", calibration).group(1))
     out = {"machine": compare.machine(), "load": compare.load(), "cases": {}}
     with tempfile.TemporaryDirectory() as work:
         with open(os.path.join(work, "calibration.zon"), "w") as handle:
