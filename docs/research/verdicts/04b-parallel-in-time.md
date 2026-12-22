@@ -31,6 +31,8 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). The owner's
 
 ### r5w-sweep Shortening the sweep in time: DISCARDED
 
+**Campaign, 2026-12-22 (batch `card`): on a card it is shortened, by not being done.** The exact sweep of `logic_1k` at width 32 is 113 rounds and 3,513 solves in a row; [cg-couple](08b-gpu-factor-and-solve.md#cg-couple-the-window-solved-at-once-krylov-over-all-steps-small-blocks-as-preconditioner-taken-planned-for-cards-loop-written-never-run-on-one) replaces the solves by 831 applications without levels. On a processor the sweep stays, since there each application costs a pass over the window.
+
 **Settled 2026-12-22 (check): `closed: measured`** by [window 4](../sources/r5/window/REPORT.md#the-sweep-is-the-floor-and-it-cannot-be-cut). Cutting the sweep into pieces of S steps does about as well as a window of S (`sampler_100`, W = 8: 100 rounds whole, 155 at S = 4, 551 at S = 1). There are no few state-carrying unknowns: one step passes on 523 of 523 directions on `logic_1k`. A parallel scan costs 13,000 times one sparse solve at 523 unknowns. Pipelining solves through the elimination tree is closed by argument. What works is **overlapping** the sweep with the next evaluations, now part of [r5w-W](04b-parallel-in-time.md#r5w-w-newton-over-a-window-of-time-steps-taken-building-with-ce-publish). **Still open:** a cheaper solve, by condensing wires ([r5s-S7](02a-formulations.md#r5s-s7-ladder-condensation-open)); the study did not try it. The text below is the state before.
 
 
@@ -115,6 +117,8 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). The owner's
 - **Evidence.** argued. [r3 literature 1.4 Parallel in time](../sources/r3/literature/REPORT.md#14-parallel-in-time); [round 1 D. Considered](../sources/lead/RESEARCH-challengers.md#d-considered-and-rejected).
 
 ### r1-A8 ParaDiag: a window as shifted complex solves: OPEN: re-judge
+
+**Campaign, 2026-12-22 (batch `card`): a matrix constant in time does converge as preconditioner of the exact Newton system, and is not needed.** With real BSIM4 its iterations grow slower than the window: 3.9, 7.5, 11.2, 16.1 a round at widths 1, 16, 32, 64 on `logic_1k`. Round 1's 319 passes do not show up here; why its toy needed them was not looked into. But the Fourier transform buys nothing: blocks of two unknowns carry each step's own matrix through time in one thread. The form that is kept is [cg-couple](08b-gpu-factor-and-solve.md#cg-couple-the-window-solved-at-once-krylov-over-all-steps-small-blocks-as-preconditioner-taken-planned-for-cards-loop-written-never-run-on-one).
 
 **Settled 2026-12-22 (check): `closed: measured`.** Pass counts were measured and kill it where a device switches (319 passes against 446 iterations); that it loses on linear windows was argued from one laptop card, so the verdict stays open there.
 
