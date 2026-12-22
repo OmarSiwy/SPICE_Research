@@ -56,7 +56,7 @@ struct Relaxation {
         Vec ready;                                          // by node: priced time at which its value was known
         double moved = 1e300, before = 1e300;               // the largest change in the last sweep and in the one before, in tolerances
         double left() const {                               // what the sweeps to come would still change
-            const double r = std::min(std::max(before > 0 ? moved / before : 1, .05), 1.);
+            const double r = std::min(std::max(before > 0 ? moved / before : 1, .5), 1.);
             return moved == 0 ? 0 : r >= 1 ? 1e300 : moved * r / (1 - r);
         }
         int sweeps = 0;

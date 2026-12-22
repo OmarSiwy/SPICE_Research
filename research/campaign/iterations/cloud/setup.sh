@@ -1,21 +1,32 @@
 #!/bin/bash
 # What the timed runs need on a rented machine, from public sources alone, kept in the volume mounted at /keep.
-# setup.sh: once (about 10 minutes on 16 cores). setup.sh host: on every machine, for its own processor (2 minutes).
+# setup.sh ngspice and setup.sh kernels: once each. setup.sh host: on every machine, for its own processor (2 minutes).
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd); repo=$(cd "$here/../../../.." && pwd); work=/home/claude/work; keep=/keep
 export DEBIAN_FRONTEND=noninteractive
 command -v sudo > /dev/null || { printf '#!/bin/bash\nexec env "$@"\n' > /usr/local/bin/sudo; chmod +x /usr/local/bin/sudo; }
-case ${1:-once} in
-once)
-  bash "$repo/research/testbed/remote/setup.sh" machine > /dev/null 2>&1 || true
-  bash "$repo/research/testbed/remote/setup.sh" tools > /tmp/tools.log 2>&1 || { tail -30 /tmp/tools.log; exit 1; }
-  # The same ngspice with OpenMP, as a user of many cores would build it.
-  source=$(mktemp -d); git clone -q https://github.com/ngspice/ngspice "$source/n"; git -C "$source/n" checkout -q 724dc77
-  (cd "$source/n" && ./autogen.sh && mkdir b && cd b && ../configure --prefix=$work/r4/oracle/ng-omp --disable-debug --without-x --with-readline=no --enable-klu --disable-xspice --disable-cider --disable-osdi --enable-openmp \
-     && make -j"$(nproc)" && make install) > /tmp/omp.log 2>&1 || { tail -30 /tmp/omp.log; exit 1; }
+case $1 in
+ngspice)
+  mkdir -p $work/r4/oracle
+  oracle=$work/r4/oracle; source=$(mktemp -d); git clone -q https://github.com/ngspice/ngspice "$source/ngspice-src"; git -C "$source/ngspice-src" checkout -q 724dc77
+  (cd "$source/ngspice-src" && ./autogen.sh) > /tmp/log 2>&1 || { tail -30 /tmp/log; exit 1; }
+  # Stock, and the same with OpenMP, as a user of many cores would build it.
+  for kind in ng:--disable-openmp ng-omp:--enable-openmp; do
+    b="$source/build-${kind%%:*}"; mkdir "$b"
+    (cd "$b" && ../ngspice-src/configure --prefix=$oracle/${kind%%:*} --disable-debug --without-x --with-readline=no --enable-klu --disable-xspice --disable-cider --disable-osdi ${kind##*:} \
+       && make -j"$(nproc)" && make install) > /tmp/log 2>&1 || { tail -30 /tmp/log; exit 1; }
+    echo "built ${kind%%:*} $(date +%T)"
+  done
+  mkdir -p $oracle/ngspice-src/src $oracle/ngspice-src/src/maths $oracle/build/src/maths/KLU
+  cp -r "$source/ngspice-src/src/include" $oracle/ngspice-src/src/; cp -r "$source/ngspice-src/src/maths/KLU" $oracle/ngspice-src/src/maths/
+  cp -r "$source/build-ng/src/include" $oracle/build/src/; cp -r "$source/build-ng/src/maths/KLU/.libs" $oracle/build/src/maths/KLU/
+  tar -C $work -cf $keep/oracle.tar r4/oracle; ls -la $keep ;;
+kernels)
+  source=$(mktemp -d)
   # The straight-line kernels: the core's build has VerA (Scouren/VerA, pinned in its build.zig.zon) write them.
   git clone -q --depth 1 -b vera https://github.com/OmarSiwy/SPICE_Research.git "$source/core"
-  (cd "$source/core" && python3 -m ziglang build check > /tmp/check.log 2>&1) || tail -5 /tmp/check.log
+  (cd "$source/core" && timeout 1500 python3 -m ziglang build check > /tmp/check.log 2>&1) || tail -5 /tmp/check.log      # its tests do not matter here, only what it generates
+  echo "checked $(date +%T)"; ls "$source"/core/.zig-cache/o/*/bsim4va.zig | wc -l
   mkdir -p $keep/model/vera
   python3 - "$source/core/.zig-cache" $keep/model <<'P'
 import glob, hashlib, re, shutil, sys
@@ -36,7 +47,7 @@ P
   cp "$source"/core/src/vera/{card,tables}.zig $keep/model/vera/; cp "$source/core/src/vera/abi.zig" $keep/model/
   contract=$(find "$source/core" "$HOME/.cache/zig" -path "*lib/contract.zig" -not -path "*/docs/*" | head -1)
   mkdir -p $keep/model/contract; cp -r "$(dirname "$contract")"/. $keep/model/contract/
-  tar -C $work -cf $keep/oracle.tar r4/oracle ;;
+  ls -la $keep/model ;;
 host)
   mkdir -p $work/build $work/testbed-data/{model,cases} $work/r4
   printf '#!/bin/bash\nexec "$@"\n' > $work/build/count.sh; chmod +x $work/build/count.sh

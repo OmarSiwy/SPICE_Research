@@ -7,17 +7,20 @@
 // bench: tran
 // hooks: transient
 // term: time_1
-// options: width=8, merge=8, settle=0.01, still=0.001, enough=1, replay=1e-5: as in ci-relax. batch=64. threads=1. profile=0
+// options: width=8, merge=8, settle=0.01, still=0.001, enough=1: as in ci-relax. budget=1: engine/budget.hpp says when a
+//          device keeps its model; 0: within replay=1e-5 volts. batch=64. threads=1. profile=0
 // kill: on one core under 15x stock ngspice 45.2 on logic_10k: the seconds of this loop against ngspice's transient
 //       analysis time, one thread, same machine, same turn; or over the accuracy limit there
 // kill-if: accuracy("logic_10k") > 1
 // record: ci-relax prices it at 417 ms on one core
 //
 // Blocks of up to eight unknowns only; no meshes: those come after the first timing.
+#include "../engine/budget.hpp"
 #include "flow.hpp"
 #include <atomic>
 #include <chrono>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <cstring>
 #include <memory>
@@ -40,6 +43,7 @@ template <class T> struct Aligned {
 };
 
 struct alignas(64) Model { double at[4], v[40]; };              // v: f, g (row major), q, c, as the kernel writes them
+static_assert(offsetof(Linear, g) == 64 && sizeof(Linear) == 352, "a Model is read as a Linear");
 struct Part { int device, node[4]; int8_t local[4]; };          // a device seen from a block: its terminals' places there, or -1
 struct Link { int a, b; int8_t pa, pb; double value; };         // a resistor (siemens) or a capacitor seen from a block
 
@@ -61,7 +65,9 @@ struct Timed {
     const Circuit& c;
     const int N, D, width, batch, team;
     const double settle, still, replay, enough, rel, volt;
-    const bool profile;
+    const bool profile, budget;
+    const ReplayBudget rule;
+    std::vector<Curve> curve;                                   // by device
     int slots, B = 0, levels = 0;
 
     // Blocks, sorted by level.
@@ -90,6 +96,8 @@ struct Timed {
         std::vector<Item> items;
         std::vector<std::vector<std::array<double, 4>>> points; // by card
         std::vector<std::vector<Model*>> targets;
+        std::vector<std::vector<Model>> old;                    // the models that go, for the budget's curvatures
+        std::vector<std::vector<int>> device;
         std::vector<double*> out;
         double moved[most_slots] = {};
         long solves = 0, evaluations = 0, eights = 0;
@@ -107,7 +115,8 @@ struct Timed {
 
     explicit Timed(Run& r) : run(r), c(r.circuit), N(r.circuit.nodes), D(r.circuit.devices.size()), width(r.option("width", 8)), batch(r.option("batch", 64)),
         team(r.option("threads", 1)), settle(r.option("settle", .01)), still(r.option("still", .001)), replay(r.option("replay", 1e-5)), enough(r.option("enough", 1)),
-        rel(r.tolerance.rel), volt(r.tolerance.volt), profile(r.option("profile", 0)) {
+        rel(r.tolerance.rel), volt(r.tolerance.volt), profile(r.option("profile", 0)),
+        budget(r.option("budget", 1)), rule([&] { ReplayBudget b = ReplayBudget::of(r); b.length = r.end; return b; }()), curve(r.circuit.devices.size()) {
         slots = width + 4;
         if (slots > most_slots) refuse("ci-relax-timed: width is at most 12");
         const Flow flow = signal_flow(c, r.option("merge", 8));
@@ -174,13 +183,13 @@ struct Timed {
             std::copy(m.f, m.f + 4, to.v); std::copy(m.g, m.g + 16, to.v + 4); std::copy(m.q, m.q + 4, to.v + 20); std::copy(m.c, m.c + 16, to.v + 24);
         }
         workers.resize(team);
-        for (Worker& w : workers) { w.points.resize(c.cards.size()); w.targets.resize(c.cards.size()); w.items.reserve(batch); }
+        for (Worker& w : workers) { w.points.resize(c.cards.size()); w.targets.resize(c.cards.size()); w.old.resize(c.cards.size()); w.device.resize(c.cards.size()); w.items.reserve(batch); }
         barrier.team = team;
     }
 
     // What the sweeps to come would still change (ci-relax, `rate`).
     static double left(const Step_& s) {
-        const double r = std::min(std::max(s.before_moved > 0 ? s.moved / s.before_moved : 1, .05), 1.);
+        const double r = std::min(std::max(s.before_moved > 0 ? s.moved / s.before_moved : 1, .5), 1.);
         return s.moved == 0 ? 0 : r >= 1 ? 1e300 : s.moved * r / (1 - r);
     }
 
@@ -331,6 +340,7 @@ struct Timed {
         for (int e = part_start[b]; e < part_start[b + 1]; e++) {
             const Model& m = pool[(size_t)parts[e].device * slots + ref[(size_t)parts[e].device * most_slots + s]];
             for (int line = 0; line < 6; line++) __builtin_prefetch((const char*)&m + 64 * line);
+            if (budget) for (int line = 2; line < 5; line++) __builtin_prefetch((const char*)&curve[parts[e].device] + 64 * line);
         }
         if (steps[s].sweeps == 0) {                             // new here: along its own last move
             const double *one = x_of(p), *two = x_of(pp), slope = steps[s].h / steps[p].h;
@@ -345,7 +355,12 @@ struct Timed {
             const Part& part = parts[q];
             const Model& m = pool[(size_t)part.device * slots + ref[(size_t)part.device * most_slots + s]];
             const double p[4] = {x[part.node[0]], x[part.node[1]], x[part.node[2]], x[part.node[3]]};
-            const double move = std::max(std::max(std::fabs(p[0] - m.at[0]), std::fabs(p[1] - m.at[1])), std::max(std::fabs(p[2] - m.at[2]), std::fabs(p[3] - m.at[3])));
+            if (budget) {
+                if (rule.replays(curve[part.device], p, m.at)) continue;
+                w.old[card_of[part.device]].push_back(m);
+                w.device[card_of[part.device]].push_back(part.device);
+            }
+            const double move = budget ? 1e300 : std::max(std::max(std::fabs(p[0] - m.at[0]), std::fabs(p[1] - m.at[1])), std::max(std::fabs(p[2] - m.at[2]), std::fabs(p[3] - m.at[3])));
             if (move <= replay && (p[0] >= p[2]) == (m.at[0] >= m.at[2])) continue;
             const int card = card_of[part.device];
             w.points[card].push_back({p[0], p[1], p[2], p[3]});
@@ -360,6 +375,11 @@ struct Timed {
             w.out.resize(points.size());
             for (size_t j = 0; j < points.size(); j++) { Model& m = *w.targets[card][j]; std::memcpy(m.at, points[j].data(), 32); w.out[j] = m.v; }
             evaluate_to(c.cards[card].words, c.cards[card].kernel, points.size(), (const double(*)[4])points.data(), w.out.data());
+            if (budget) {
+                for (size_t j = 0; j < points.size(); j++) rule.learn(curve[w.device[card][j]], *reinterpret_cast<const Linear*>(w.targets[card][j]), *reinterpret_cast<const Linear*>(&w.old[card][j]));
+                w.old[card].clear();
+                w.device[card].clear();
+            }
             w.evaluations += points.size();
             w.eights += (points.size() + 7) / 8;
             points.clear();
