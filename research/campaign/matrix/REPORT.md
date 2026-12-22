@@ -125,6 +125,27 @@ Added before any result was read (15:50, asked for by the lead): on those three 
 
 Next, before its run: `whole=1 renew=25` with `share` = 1e-6 and 1e-7 on the same twelve decks. A stop stands if it meets (1) to (3) on all twelve; (4) is then read against its own unstretched deck. The loosest that stands is taken. The unseen decks have then seen only 1e-5, so that they would run again for the new stop, and both are reported.
 
+**Tighter stops do not help (18:40; `run/mx-long3`).** With `share` = 1e-6 and 1e-7 eleven decks pass (1) to (3) and `digital_pll@100` fails still: worst error 1.4877, 1.4949 and 1.4858 V at 1e-5, 1e-6 and 1e-7, 1.4780 with either exact order. We had blamed the stop; the error does not shrink with it, so that is not the whole story. 1e-5 stays the stop: the other two cost 13 and 24% more over the twelve decks and buy nothing.
+
+**The references that moved (`run/mx-fine`).** Halved to 51,000 steps they hold still: 0.4% on `digital_pll^100`, 0.2% on `caravel_clocking^100`, 0.1% on `caravel_clocking@100`. (3) is decided there, and passes: the form's error is the exact solver's to 5 uV. On `digital_pll@100` the reference still moves by 5.8% of ngspice's error (85 mV), more than the 9 mV that fail it.
+
+**The unseen decks, once each (`run/mx-unseen-long`).** `mesh_600@100` and `tran_post_2k@100` pass (1) and (2), and end within 5 uV of the exact solver's error; their references still move by 1.9 and 5.9%. **`logic_1k_rc@100` fails (2)**: 3,706 iterations for 3,792, 141 rejections for 136. `mgmt_protect@10` and `^10`: still running.
+
+**Whole cost against ngspice with KLU, a price** (our count of sweeps times the measured time of one, 383 and 373 ms on the unstretched decks; ngspice's measured time an iteration; one EPYC core):
+
+| Deck | Our linear part | ngspice's factor and solve over it | ngspice's whole run over it |
+|---|---|---|---|
+| `digital_pll`; `caravel_clocking` | 0.38 s; 0.37 s | 3.4 to 4.6; 3.4 to 3.8 | 8.5; 7.8 |
+| `@10` | 0.84; 0.87 | 2.1 to 2.8; 2.0 to 2.2 | 5.2; 4.6 |
+| `@30` | 1.60; 1.63 | 1.9 to 2.5; 1.9 to 2.1 | 4.7; 4.2 |
+| `@100` | 3.97; 2.50 | 1.9 to 2.6; 1.7 to 1.9 | 4.8; 3.9 |
+| `^10` | 1.17; 1.09 | 2.3 to 3.2; 2.3 to 2.5 | 5.8; 5.2 |
+| `^100` | 4.31; 2.74 | 2.1 to 2.8; 2.2 to 2.4 | 5.1; 4.9 |
+
+A quiet stretch does not excuse the dearer steps: with bursts kept and the quiet stretched, the ratio falls as it does with everything stretched. On one core the last column is the most these layouts can gain, transistors free.
+
+**Next question, before its run (`run/mx-amplify`).** Do these two decks magnify whatever a solver leaves? The held factor converged to 1e-9 and to 1e-12 V, and for `logic_1k_rc@100` an exact solver in the rows' own order. If 1e-12 V passes and 1e-9 V fails, the deck magnifies by more than a million and no iterative solver can meet (2) and (3) there; ngspice's own stops then leave far more, and the fair measure is the spread of ngspice's runs. If both pass, the stop is at fault after all. If both fail, our solver is.
+
 ## Blocks in time on 16 cores (22 Dec, second sitting): FAILS its line, by a floor
 
 Line: the linear part of `digital_pll` under 40 ms on 16 cores. Counts are the `card` batch's (`layouts.txt`, `chain.txt`: ngspice's grid, stop 1e-3, ce-publish, added error under 1e-6 V); times are ours, one EPYC 9654 core and its 4-core split (`logs/real_1_split.jsonl`): product 16.4 us a step, orthogonalisation against six directions 8.4 us, sweep of the thinned L 32 us on one core and 18.4 us on four. Nothing coupled in time was timed here: this is a price, and its first column leaves out every barrier, the memory's limits and the preconditioner itself.
