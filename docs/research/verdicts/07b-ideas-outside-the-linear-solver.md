@@ -23,7 +23,7 @@ These came from sources only the `linear` writer read (ESpice notes 04, 07, 09 a
 
 ### X6 Rational one-shot window: pointer to r3-X6
 
-**Settled 2026-12-22.** One idea, one verdict: [r3-X6](04b-parallel-in-time.md#r3-x6-rational-one-shot-window-open). Below is this lane's reading, kept for its numbers. Its ledger row said: status never tested; Kept for full-rate cards only because five complex factors cost more than one real one on a host; best number 4 to 5 independent complex solves give a linear window to 1e-8 to 1e-10 at any length, against 6 to 16 sequential solves (measured, counts).
+**Settled 2026-12-22.** One idea, one verdict: [r3-X6](04b-parallel-in-time.md#r3-x6-rational-one-shot-window-taken-circuits-without-a-transistor). Below is this lane's reading, kept for its numbers. Its ledger row said: status never tested; Kept for full-rate cards only because five complex factors cost more than one real one on a host; best number 4 to 5 independent complex solves give a linear window to 1e-8 to 1e-10 at any length, against 6 to 16 sequential solves (measured, counts).
 
 - **What it is.** exp(z) is approximated by a sum of c_k / (z - p_k); then x(h) is a sum of independent shifted solves (h G + p_k C)^-1 C x0, half of them by symmetry.
 - **Reasoning.** Kept for full-rate cards only because five complex factors cost more than one real one on a host. The shifted solves are exactly the fused AC kernel (0.83 us a frequency at 100 stages), and the four or five of them fit one vector of eight lanes. It handles linear parts only and must be cut at source breakpoints.
@@ -291,6 +291,8 @@ These came from sources only the `linear` writer read (ESpice notes 04, 07, 09 a
 
 ### bott-5 Spin before sleeping in the pool: OPEN: re-judge
 
+**Campaign, 2026-12-22 (batch `card`): spinning is right for the host thread that waits for a card.** Launch and wait: 7.4 us spinning against 30.9 blocking on an H100, 7.1 against 84.6 on an A100 (measured, round 4 T1). The loop of `logic_10k` waits about 270 times, so sleeping would cost 6 and 21 ms.
+
 - **What it is.** Workers spin about 20 us before the futex.
 - **Reasoning.** Reverted on a host whose two CPUs share a core, where a spinner steals from the worker. On real cores the barrier is 0.90 us.
 - **What it assumed.** The wrong machine.
@@ -327,7 +329,9 @@ These came from sources only the `linear` writer read (ESpice notes 04, 07, 09 a
 - **What would improve or reopen it.** Next to `lin-pz-sparse`: 16 points around the band of interest on `ac_amp_100`, against the dense path.
 - **Evidence.** [r3 crossfield §3](../sources/r3/crossfield/REPORT.md#3-leads-examined-one-line-each)
 
-### lin-flows Subset simulation, cross-entropy and flow-based importance sampling: OPEN
+### lin-flows Subset simulation, cross-entropy and flow-based importance sampling: TAKEN (the mixture; no flow was trained)
+
+**2026-12-22, campaign (unbiased).** Two and a half regions of failure at 1.9e-5 in 12 parameters. The planned mean shift finds one and stays 28 to 31% low however many runs it gets, with no warning. Cross-entropy with six Gaussians is within 10% at 16,000 runs (3% at 64,000), but 99% off at 1,000; subset simulation needs over 64,000. Runs are independent, so cores and card alike. **Lesson.** A sampler that misses a region reports a small error bar: demand two starts. [report](../../../research/campaign/steps/REPORT.md).
 
 - **What it is.** Learn a better sampling density for rare failures.
 - **Reasoning.** Unbiased because the density is exact. Mean-shift sampling is planned first.
@@ -357,7 +361,9 @@ These came from sources only the `linear` writer read (ESpice notes 04, 07, 09 a
 
 **2026-12-22, campaign.** Counted with replay on, as asked. A second entry at vntol saves 1.6% of what is left on `logic_1k`, 3.1% on `ring_1k`, 0.2% on `sram_1k`, 0.1% on `sampler_1k` and on ten clocked periods. At a hundred times that radius, judged by the true error, two entries save 4 to 13%, and an entry is 40 more values a device to keep and compare. Trajectories do not come back to old points, they pass near them. [report](../../../research/campaign/evaluations/REPORT.md), `ce-census`.
 
-### src-growth Step growth of 4x on linear decks: OPEN
+### src-growth Step growth of 4x on linear decks: DISCARDED
+
+**2026-12-22, campaign (worse).** The same idea as [RS-Grow](12f-time-loop-and-skipping-decisions.md#rs-grow-let-the-step-grow-four-times-on-linear-circuits-discarded), measured there. [report](../../../research/campaign/steps/REPORT.md).
 
 - **What it is.** Let the step grow four times after an accepted step instead of twice.
 - **Reasoning.** RSpice does it on linear circuits; ESpice filed it as a change of grid. It saves steps only after breakpoints.

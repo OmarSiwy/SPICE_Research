@@ -101,12 +101,16 @@ pub fn main(init: std.process.Init) !void {
 
 // ---- private ----
 
-/// Pins the plan field `argument` names (`<field>=<value>`, any enum field
-/// of `plan.Overrides`, as `zig build bench` pins one); false when it names none.
+/// Pins the plan field `argument` names (`<field>=<value>`, any enum or
+/// count of `plan.Overrides`, as `zig build bench` pins one); false when it names none.
 fn pin(overrides: anytype, argument: []const u8) bool {
     const Overrides = @TypeOf(overrides.*);
     inline for (@typeInfo(Overrides).@"struct".field_names) |name| {
         const Value = @typeInfo(@FieldType(Overrides, name)).optional.child;
+        if (Value == u32 and std.mem.startsWith(u8, argument, name ++ "=")) {
+            @field(overrides, name) = std.fmt.parseInt(u32, argument[name.len + 1 ..], 10) catch return false;
+            return true;
+        }
         if (@typeInfo(Value) == .@"enum" and std.mem.startsWith(u8, argument, name ++ "=")) {
             @field(overrides, name) = std.meta.stringToEnum(Value, argument[name.len + 1 ..]) orelse return false;
             return true;
@@ -200,7 +204,7 @@ fn writeAnswers(
     try writer.print("iterations", .{});
     for (report.iterations) |iterations| try writer.print(" {d}", .{iterations});
     const steps = report.steps[0];
-    try writer.print("\nsteps accepted {d} rejected {d} iterations {d} factors {d}\n", .{ steps.accepted, steps.rejected, steps.iterations, steps.factors });
+    try writer.print("\nsteps accepted {d} rejected {d} iterations {d} factors {d} rounds {d} moves {d}\n", .{ steps.accepted, steps.rejected, steps.iterations, steps.factors, steps.rounds, steps.moves });
     for (report.continuation) |record| {
         try writer.print("continuation {?t}", .{record.converged_on});
         for (std.enums.values(@TypeOf(record.iterations).Key)) |rung| try writer.print(" {t}={d}", .{ rung, record.iterations.get(rung) });

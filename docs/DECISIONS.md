@@ -47,7 +47,7 @@ by-value argument block (round 3, T1), which would let the entry be
 generated; whether a driver accepts a 200-byte by-value argument was never
 run on a card.
 
-**F5. The thread pool parks helpers on a futex and never spins.**
+**F5. The thread pool parks helpers on a futex and never spins.** Superseded by TM1.
 Chosen: persistent helper threads woken once per run through `std.Io`'s
 futex, chunks assigned as contiguous blocks by a pure function. Every helper
 acknowledges every run. Alternatives: spawn per run (the spike; about a
@@ -3470,3 +3470,156 @@ One name a line with its reason. A fail that is not listed, a listed check
 that passes, and an entry that branch `main` does not hold each fail the
 gate. Without a branch `main` the last rule is off. The gate therefore
 passes today and holds every later change to today's state.
+
+## The awake team and the window of time steps (round 5, plan item 1B and `r5w-W`)
+
+**TM1. A worker polls 32 times with a pause, then yields between polls for a millisecond, then sleeps.**
+Supersedes F5 and answers A2: A2's spin never gave its core away and ran on
+two threads of one core. A yield costs nothing where nobody waits for the
+core and gives it up where somebody does. With more workers than the process
+may use (`exec.flag.coresAllowed`: its affinity mask cut by its control
+group's quota) nobody polls at all. Round 5 `runtime` measured 0.90 us a
+barrier at 16 workers on real cores for this order, and 8 to 40 ms for a
+spin that never yields where threads outnumber cores. Alternative: ESpice's
+4,096 pauses before the first yield, 23.8 CPU-seconds in 3.2 s of wall.
+
+**TM2. The caller waits only for helpers that entered.**
+Each worker's block is taken once a run, by a compare-and-swap on the run's
+number: by its worker, or by the caller when it has done its own block and
+the worker has not come. A helper that comes late finds its block taken and
+its run old, and does nothing. A waiter counts itself asleep before it
+parks and looks once more; a waker makes a system call only for a sleeper.
+Each word written by one thread has two cache lines of its own. A worker
+without a block is neither woken nor waited for. Two levels of eight, a
+cache complex of the parts we measured.
+
+**TM3. Work is a chunk count and a function; a chunk may be a whole lane.**
+One region can last an analysis: its chunks meet through `exec.Flag`, a
+round number one thread raises and others await, and the barrier is only the
+region's end. The loop that solves one step at a time runs its device ranges
+on the same team. The bytes never depend on the workers, as before.
+
+**TW1. A window of W consecutive steps, one Newton iteration of all of them a round.**
+Every lane evaluates, assembles and factors its step at its own iterate, on
+its own worker. One sweep in step order then solves them exactly: step k's
+right-hand side takes the charges and rates that step k-1's update leaves,
+so the sweep is the block forward substitution of the window's Newton
+system, and the front makes the iteration it would make alone. The sweep
+walks: the owner of step k starts as soon as step k-1 hands over, and goes
+on to its next evaluation at once. Two barriers a round instead gave 0.84 to
+1.07x at 1,000 transistors on real cores (round 5 `window`).
+
+**TW2. The front is judged by ngspice's test and stands on ngspice's grid.**
+A step is published when every step before it is, its iteration passes
+`niconv.c`'s row test with no device limited and is not its first, the
+truncation bound accepts it, and its attempt is, bit for bit, the one the
+published step before it proposes. Several may retire in one sweep. A guess
+that merely passes its own test on a slightly different grid is not kept:
+431 mV of error against 46 (`win.cpp`).
+
+**TW3. The grid ahead of the front is ngspice's rule run on a copy of the clock.**
+The clock is a small value with two pure functions, `propose` and `verdict`
+(`clock.State`), so a forecast is a call and cannot drift from the loop's
+rule. A lane moves when its predecessor's grid moved, or when a predecessor
+near its answer says the guess is off by over 1e-3 of a step; a step is
+shortened only after ngspice's verdict rejects it at the front (`win.cpp`
+shortens it when its bounds say so, which leaves ngspice's grid: `logic_1k`
+rejected 2 of 5). A guess that stands takes the newest clock behind it, since
+the length asked before a corner sets the step after it. A
+moved lane keeps its iterate on the window's trajectory (a cubic), and its
+iteration count: starting the count again costs up to 5% more rounds.
+
+**TW4. Guessed bounds use charge differences, the front's the devices' rates.**
+A rate needs its predecessor's, a chain through the window; a difference is
+local, so the lanes' bounds are taken in parallel. The verdict on the front
+reads rates as `cktterr.c` does. The counts move by under 5%.
+
+**TW5. Three rules for a lane far from its answer, all off at the front.**
+Found by counting against `win.cpp`; without them W = 16 took 1.2 to 2.6
+times its rounds.
+(1) A new lane limits its devices against the last published point. Against
+the iterate of the lane before, which may be volts off, it stays limited
+for up to 30 rounds.
+(2) A limited device's charges are carried back along its capacitances to
+the iterate (`assembly.carryCharges`), as its currents already are: later
+steps read them.
+(3) The start of a guess, never an iterate, is held to the range of the
+sources with a twelfth on each side, widened to the last published value.
+The report's "no clip near the rails" is about iterates: a node between two
+stacked transistors truly passes them. `win.cpp` clips starts, which the
+report leaves out: without it `ring_100` needs 61 rounds at W = 16, not 41.
+The front has none of the three, so at W = 1 the window is the loop.
+
+**TW6. A window evaluates every step from the start's committed device state.**
+A lane cannot wait for a commit. A digital primitive's outputs are its
+committed state, so a circuit with one goes to the loop. A production model
+is asked: its state is walked through four points that swing every node both
+ways, and its evaluation at the start point must come back the same within
+1e-9. BSIM4 and its path charges pass (`held + c (v - v_held)` is `c v` from
+any held point); the difference is rounding, about one unit in the last
+place, and is why W = 1 is the loop bit for bit on stateless models and to
+that rounding on BSIM4. Alternative: carry pending state lane to lane, a
+second hand-over a round that no admitted model needs.
+Watched crossings are looked for on the front's converged step only, by the
+loop's own pieces, and end or shorten it; there is no joint solve (O-TI).
+Source edges are breakpoints of the clock. A scheduled digital event would
+be one more; nothing schedules one in a circuit a window admits.
+
+**TW7. W is the plan's, never the workers'.**
+Answers are bitwise in workers and tolerance-class in W, so W is a field of
+the placement, recorded with the result. With fewer workers than lanes an
+owner holds several, dealt round-robin, and does each phase for all of them
+in step order; every wait is then on an earlier (round, phase, step), so no
+worker count can deadlock.
+A lane never waits for the ones behind it, so what one phase of a round has
+shown no later phase of that round may write: a value that changes in a round
+is held twice (`Turn.known` and `heard`, `successor` and `onward`). The first
+version held `successor` once; the front regraded itself while the entering
+lane still read it, and nearly every run on two workers differed from one
+worker's on `tran_chain_100` at a print step of 50 ps. The tests' own chain,
+whose guesses rarely miss, did not show it; its second grid is there for that.
+A published step's values are `updated`, never `x`, which lanes behind it
+start from in the same round.
+
+**TW8. The replay reference belongs to a (transistor, lane) pair, and a lane owns its planes.**
+The seam for plan item 1C: a lane's stage, and so any reference kept in it,
+is one lane wide and first touched by its owner. Taking the reference of
+another lane is then one copy of two planes, the point (`Stage.limited`)
+and what was evaluated there (`Stage.cells`), at the place where a lane
+enters a step (`enter.zig`). Nothing of replay is built.
+
+**TW9. The planner knows the rule and does not use it yet.**
+One transient, at least 8 cores and 100 device instances: W is the cores, at
+most 16. Until `window_proven` is set the reason reads `oracle_pending` and
+W is 1. The kill line is 1.5x over the loop on the same team at 16 real
+cores on four of the eight busy cases; under it W stays a pin. "Mostly
+awake" is not a feature the planner has: nothing measures it before a run.
+
+**TW10. A window publishes the point after its last update; the loop keeps ngspice's point.**
+ngspice accepts a step when its last update is under tolerance and publishes
+the point before it, so its error is of first order in that update. In a
+window that error is worse than the loop's: a step retires on the first
+iterate that passes, and the steps behind it already stand on the later
+point. The campaign measured the added error, against the same grid solved
+to convergence, at 4.9 times the limit on an analog chain and 13.9 on
+`logic_10k` at W = 16; published after the update, 0.002 of it on the latter
+(idea `ce-publish`, branch `c-evaluations`). The published values are what a
+lane hands on anyway: `x + dx`, `Q + C dx`, and the rate `w (Q + C dx) + H`,
+which holds the current of the moved charge; the devices' own charges, which
+bound the next steps, move along their own partials
+(`assembly.moveCharges`). One product with the capacitances: no evaluation,
+factor or solve. ngspice's verdict still reads the point it evaluated.
+ESpice published the next iterate with its charges left at the old point and
+lost 9 or 10 decks; the test holds every step, those after a corner
+included, to a hundredth of the loop's added error.
+It is the row's to ask for, `tran.Params.published`, `.updated` or
+`.linearised` (ngspice's point), beside `grid` (`base`'s SC7: not a pin, since
+a plan never changes an answer past its class, and not an accuracy option,
+since it is no tolerance). Null leaves it to the run: `.updated` for a width
+over 1, `.linearised` at width 1 until the owner decides. A width over 1
+with `.linearised` is refused by name, `Refusal.published`; a row that asks
+for `.linearised` with no width pinned has width 1. The report names the
+point used. One routine moves the point in the loop and in the window
+(`T.moveTo` and `pass.settle`, the same bits at one lane), so a window that a
+device with committed state sends back to the loop publishes the same point.
+The step machine publishes its own stages' point alone.

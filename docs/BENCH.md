@@ -1750,7 +1750,6 @@ The factor is 8 ms of `tran_post_200` by the first table, 0.3 ms of
 wider than either. On two workers the same runs show no difference either
 way. The gain is the first table's; the second shows that nothing is lost.
 
-
 ## 28. Straight-line BSIM4 kernels in the core (round 5, item 1A; DECISIONS VK1 to VK9)
 
 One Sapphire Rapids core (Xeon at 2.30 GHz, 2 vCPUs), release builds.
@@ -1845,3 +1844,66 @@ evaluation a tenth as dear.
 
 The 10k busy cases were not run. The driver of that commit did not report
 which path evaluated each transistor; the present one does (VK9).
+
+## 29. A window of time steps (DECISIONS TW1 to TW10)
+
+Commit 570b900, on GitHub's runners; `research/window/counts.sh` and
+`kill_line.py`; the whole output is `research/window/logs/github-2026-12-22.txt`.
+**The kill line, 16 real cores, has not been run**: `research/window/real_cores.sh`
+runs it in one command.
+
+**Counts.** Rounds, then evaluations of the circuit. Accepted and rejected
+steps equal the loop's in all 12 cases at every width, and the answers on 2,
+3 and 4 workers are one worker's, byte for byte. `win.cpp` is round 5's prototype.
+
+| Case | Steps; rejected | Loop: iterations | W = 4 | W = 8 | W = 16 | `win.cpp`: rounds |
+|---|---|---|---|---|---|---|
+| `ring_100` | 213; 0 | 507 | 142; 566 | 92; 729 | 57; 885 | 142, 74, 41 |
+| `logic_100` | 419; 1 | 1,110 | 338; 1,345 | 209; 1,663 | 132; 2,079 | 322, 184, 121 |
+| `sram_100` | 140; 3 | 352 | 111; 438 | 70; 535 | 46; 654 | 102, 65, 44 |
+| `sampler_100` | 258; 0 | 625 | 177; 707 | 106; 837 | 69; 1,075 | 173, 100, 63 |
+| `ring_1k` | 213; 0 | 509 | 143; 570 | 92; 729 | 57; 885 | not run |
+| `logic_1k` | 416; 5 | 1,180 | 382; 1,524 | 246; 1,958 | 166; 2,605 | not run |
+| `sram_1k` | 141; 3 | 346 | 110; 437 | 68; 523 | 46; 667 | not run |
+| `sampler_1k` | 258; 0 | 662 | 184; 733 | 109; 862 | 71; 1,125 | not run |
+| `tran_chain_10k` | 231; 0 | 589 | 160; 638 | 103; 812 | 64; 995 | not run |
+| `logic_10k` | 101; 0 | 286 | 101; 395 | 64; 480 | 38; 570 | not run |
+| `sram_10k` | 141; 3 | 341 | 102; 404 | 65; 490 | 45; 637 | not run |
+| `ring_10k` | 113; 0 | 271 | 75; 298 | 48; 378 | 31; 459 | not run |
+
+At W = 16 the loop's iterations are 7.1 to 9.3 times the window's rounds, for 1.69
+to 2.21 times the evaluations: the ceiling of any gain. Against
+`win.cpp` the rounds are ring +0, +24, +39%, logic +5, +14, +9%, sram +9, +8, +5%, sampler +2, +6, +10%.
+Part is the rule that only ngspice's verdict shortens a step; the ring, which
+rejects none, is not explained.
+
+**Accuracy.** The published point stands within a hundredth of the loop's
+added error on the driven chain at W = 2 to 16 (a test: 540 uV with ngspice's
+point in its place, the limit 5.3 uV). Against ngspice's fine run
+(`reference.py`) the worst error is the loop's within 0.1 mV in all 12 cases
+at W = 4, 8 and 16. That second measure is mostly the grid's own error. The
+added error of the campaign's 13 cases has not been measured in the core.
+
+**Indicative, shared machine.** W = 4 on 4 threads of 2 cores, loop, window
+and ngspice (one thread; that build has no OpenMP) interleaved in one job,
+three jobs, two on an Intel 6975P-C and one on an EPYC 7763; ratios of
+medians of 5 turns (2 at 10,000 transistors), least to most of the three jobs:
+
+| Case | Over the loop on the same 4 threads | Over ngspice, one thread |
+|---|---|---|
+| `ring_100` | 1.62 to 1.68 | 4.6 to 5.5 |
+| `logic_100` | 1.60 to 1.63 | 4.2 to 4.9 |
+| `sram_100` | 1.50 to 1.56 | 3.6 to 4.1 |
+| `sampler_100` | 1.60 to 1.64 | 4.0 to 4.8 |
+| `ring_1k` | 1.74 to 1.75 | 6.1 to 6.6 |
+| `logic_1k` | 1.50 to 1.66 | 4.8 to 4.9 |
+| `sram_1k` | 1.56 to 1.64 | 4.9 to 5.0 |
+| `sampler_1k` | 1.73 to 1.77 | 5.6 to 5.7 |
+| `tran_chain_10k` | 1.17 to 1.24 | 8.8 to 10.6 |
+| `logic_10k` | 1.34 to 1.35 | 6.5 to 7.9 |
+| `sram_10k` | 1.18 to 1.25 | 6.6 to 8.5 |
+| `ring_10k` | 1.20 to 1.23 | 6.8 to 7.9 |
+
+At 10,000 transistors the gain is smallest, because the loop's own threads
+work there: it evaluates in chunks, and up to 1,000 transistors four threads
+gain it nothing. This says nothing yet about 16 cores.
