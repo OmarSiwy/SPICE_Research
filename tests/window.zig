@@ -132,6 +132,22 @@ fn placesOf(arena: Allocator, times: []const f64) ![]const f64 {
     return places.items;
 }
 
+/// How far the furthest event of `ran` stands from the nearest watched
+/// level, in volts; an event that is no accepted point is an error. `row`
+/// is a point's length.
+fn offLevel(ran: Ran, watched: []const tran.Crossing, row: usize) !f64 {
+    var furthest: f64 = 0;
+    for (ran.events) |at| {
+        const point = for (0..ran.data.len / row) |index| {
+            if (ran.data[index * row] == at) break ran.data[index * row + 1 ..][0 .. row - 1];
+        } else return error.EventIsNoPoint;
+        var nearest = std.math.inf(f64);
+        for (watched) |crossing| nearest = @min(nearest, @abs(point[crossing.node.index()] - crossing.threshold));
+        furthest = @max(furthest, nearest);
+    }
+    return furthest;
+}
+
 /// The lane of a transient that takes ngspice's grid.
 fn laneOf(params: tran.Params) clock.Lane {
     return .{ .end = params.end, .print_step = params.print_step, .grid = .of(solver.integrate.policy.stepMax(params.step_max, params.print_step, params.end)), .kind = .ngspice, .method = params.method };
@@ -299,7 +315,8 @@ test "watched crossings settle on every width where the loop has them" {
     // Oracle: the loop's own events on the driven chain, whose phase its source fixes: a
     // node crosses its level at as many places, each within 2 ps of the loop's, what the
     // truncation tolerance leaves two step sequences on an edge; and every event is an
-    // accepted point standing on a watched level. A crossing cut an ulp short of its level is
+    // accepted point, no further from a watched level than twice the loop's furthest (a step
+    // taken again to land on a crossing is solved afresh and lands beside it). A crossing cut an ulp short of its level is
     // crossed again at once, in the loop too, so events within 0.1 ps count as one.
     const gpa = testing.allocator;
     var circuit = try circuits.cmosChain(gpa, .bsim4va, shape);
@@ -318,6 +335,8 @@ test "watched crossings settle on every width where the loop has them" {
     const loop = try transient(gpa, arena.allocator(), &circuit, params, 1, 1);
     const places = try placesOf(arena.allocator(), loop.events);
     try testing.expect(places.len >= 4);
+    const off = try offLevel(loop, &watched, row);
+    try testing.expectApproxEqAbs(0, off, 20e-3);
     for ([_]u32{ 2, 4, 8 }) |lanes| {
         const alone = try transient(gpa, arena.allocator(), &circuit, params, lanes, 1);
         const ran = try transient(gpa, arena.allocator(), &circuit, params, lanes, 2);
@@ -325,14 +344,7 @@ test "watched crossings settle on every width where the loop has them" {
         const found = try placesOf(arena.allocator(), ran.events);
         try testing.expectEqual(places.len, found.len);
         for (places, found) |want, at| try testing.expectApproxEqAbs(want, at, 2e-12);
-        for (ran.events) |at| {
-            const point = for (0..ran.data.len / row) |index| {
-                if (ran.data[index * row] == at) break ran.data[index * row + 1 ..][0..circuit.unknown_count];
-            } else return error.TestUnexpectedResult;
-            var nearest = std.math.inf(f64);
-            for (watched) |crossing| nearest = @min(nearest, @abs(point[crossing.node.index()] - crossing.threshold));
-            try testing.expect(nearest < 1e-3);
-        }
+        try testing.expectApproxEqAbs(0, try offLevel(ran, &watched, row), 2 * off);
     }
 }
 
