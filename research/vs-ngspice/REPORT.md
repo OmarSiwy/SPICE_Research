@@ -172,3 +172,43 @@ The thirteen cases above are quiet: a pulse walks down a chain and most transist
 | `ac_amp_100` | 100; 104 | 17.7 | 5.61 | 5.31 | 3.16; 3.34 | - | 5e-06 relative apart |
 
 **The core leaves ngspice's grid on every busy case but `ring_100`**: up to 19% more points and 24% more iterations (`logic_10k`). It bounds the step on each row's summed charge, ngspice on each device's own (docs/DECISIONS.md SC1). The thirteen quiet cases cannot see it.
+
+## 8. The step bounded on the devices' own charges (docs/DECISIONS.md SC1 to SC3)
+
+**The cause, proven.** Both simulators logged the bound of every attempt: a copy of ngspice with a log in `cktterr.c` and `ckttrunc.c` (`logs/step-control/ngspice-steplog.patch`; it changes no number) and a build of the core that printed both of its bounds. Five cases, 1,260 attempts, each at the same time and step in both. The bound from the devices' charges equals ngspice's within 0.1% on 1,184; on the other 76 both exceed 1 ns, a hundred steps, and bind nothing. The bound from the rows' sums is off on 1,254.
+
+`sram_100`, every attempt where the row sum gives the wrong verdict (all 142 in `logs/step-control/bounds_sram_100.tsv`); a step stands when its bound exceeds 0.9 of it:
+
+| Time, ps | Step, ps | Order | ngspice | Devices' charges | Row sums |
+|---|---|---|---|---|---|
+| 271.00 | 1.000 | 1 | 1.1661, accept | 1.1661 | 0.4860, reject |
+| 301.00 | 1.000 | 1 | 0.8124, reject | 0.8124 | 1.3049, accept |
+| 640.70 | 0.697 | 1 | 0.9506, accept | 0.9506 | 0.5740, reject |
+| 695.00 | 8.000 | 2 | 7.4499, accept | 7.4499 | 5.4733, reject |
+| 990.69 | 0.690 | 1 | 0.9495, accept | 0.9495 | 0.5716, reject |
+
+**The other candidates.** The first step (untested in both), the landing on an edge, the order's promotion, the tolerance on the previous current and the start of the history all agree: any difference would have parted the 1,260 attempts.
+
+**Counts**, points; rejected; iterations. The operating points, sweeps and AC cases do not step and are unchanged by it.
+
+| Case | ngspice | Core before | Core after |
+|---|---|---|---|
+| `ring_100` | 214; 0; 507 | 214; 0; 507 | 214; 0; 507 |
+| `ring_1k` | 214; 0; 507 | 215; 1; 517 | 214; 0; **509** |
+| `ring_10k` | 114; 0; 268 | 115; 1; 283 | 114; 0; **273** |
+| `logic_100` | 420; 1; 1110 | 431; 11; 1165 | 420; 1; 1110 |
+| `logic_1k` | 417; 5; 1180 | 444; 25; 1297 | 417; 5; **1185** |
+| `logic_10k` | 102; 0; 286 | 121; 11; 355 | 102; 0; 286 |
+| `sram_100` | 141; 3; 352 | 149; 8; 400 | 141; 3; **355** |
+| `sram_1k` | 142; 3; 346 | 150; 9; 378 | 142; 3; 346 |
+| `sram_10k` | 142; 3; 341 | 148; 5; 354 | 142; 3; 341 |
+| `sampler_100` | 259; 0; 625 | 265; 6; 651 | 259; 0; 625 |
+| `sampler_1k` | 259; 0; 662 | 267; 12; 707 | 259; 0; 662 |
+| `sampler_10k` | 129; 0; 311 | 137; 6; 342 | 129; 0; 311 |
+| `tran_chain_100`, `1k`, `10k` | 232; 0; 589 | 232; 0; 589 | 232; 0; 589 |
+| `tran_post_200`, shuffled, `2k` | 232; 0; 476 | 232; 0; 476 | 232; 0; 476 |
+
+**The iterations left over are not step control.**
+
+- `sram_100` (3) and `logic_1k` (5): the core calls an iteration unconverged when any voltage of a device was limited. ngspice's BSIM4 raises its flag for `pnjlim` alone, not for `fetlim` or `limvds` (`b4ld.c`). In exactly those iterations, and in no other of the ten cases checked, every unknown already passed and a limit alone held the lane.
+- `ring_1k` (2) and `ring_10k` (5): a source current at rest, near `abstol`. With the core's continuation ladder pinned instead of the wave-order start, 507 and 269: the start's last digits decide. The one left at 10k is not explained.
