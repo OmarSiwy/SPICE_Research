@@ -210,5 +210,5 @@ The thirteen cases above are quiet: a pulse walks down a chain and most transist
 
 **The iterations left over are not step control.**
 
-- `sram_100` (3) and `logic_1k` (5): the core calls an iteration unconverged when any voltage of a device was limited. ngspice's BSIM4 raises its flag for `pnjlim` alone, not for `fetlim` or `limvds` (`b4ld.c`). In exactly those iterations, and in no other of the ten cases checked, every unknown already passed and a limit alone held the lane.
+- `sram_100` (3) and `logic_1k` (5): the core calls an iteration unconverged when any voltage of a device was limited. ngspice's BSIM4 raises its flag for `pnjlim` alone, not for `fetlim` or `limvds` (`b4ld.c`). On `sram_100` those are exactly the three attempts where every unknown already passed and a limit alone held the lane; `logic_1k` has five such iterations, counted and not matched attempt by attempt, and the ten other transients checked have none.
 - `ring_1k` (2) and `ring_10k` (5): a source current at rest, near `abstol`. With the core's continuation ladder pinned instead of the wave-order start, 507 and 269: the start's last digits decide. The one left at 10k is not explained.
