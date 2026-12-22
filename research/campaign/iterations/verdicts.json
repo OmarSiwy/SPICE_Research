@@ -279,10 +279,10 @@
  "D-SC4": {
   "verdict": "DISCARDED",
   "status": "closed: measured",
-  "best": "no difference: 0 iterations on 23 transients, operating points and sweeps, every bit equal (counted)",
+  "best": "no difference: 0 iterations on 26 transients, operating points and sweeps, every bit equal (counted)",
   "reopen": "A circuit whose accepted iterate was limited by `fetlim` or `limvds` alone: none here",
-  "cpu": "closed, measured: following ngspice would save 0 iterations on 23 runs",
+  "cpu": "closed, measured: following ngspice would save 0 iterations on 26 runs",
   "card": "closed, counted: the same rounds",
-  "text": "The core refuses an iterate in which any device was limited; ngspice refuses only a limited junction. Run the core's way on ngspice's loop, six transients of 1,000 transistors, six of 100, nine operating points and two sweeps take the same iterations and give the same bits. So the stricter rule is free and following ngspice saves nothing. The core's 3 in 355 and 5 in 1,185 must come from another difference."
+  "text": "The core refuses an iterate in which any device was limited; ngspice refuses only a limited junction. Run the core's way on ngspice's loop, six transients of 1,000 transistors, six of 100, twelve operating points and two sweeps take the same iterations and give the same bits. So the stricter rule is free and following ngspice saves nothing. The core's 3 in 355 and 5 in 1,185 must come from another difference."
  }
 }
