@@ -137,6 +137,40 @@ Gate on the exit code, never on a piped tail.
 | Wrong periodic AC | `s05b.py`'s conversion-matrix sidebands `k = -2 .. 2` (1e-9 relative, times 4.05 for the gain), its two-tone transient (1e-4 absolute, the transient's own error) | `tests/steady.zig` | merge |
 | A production model in a circuit | ngspice 45.2 through OSDI and its own BSIM4 at operating points (`tests/models.zig`); its own BSIM4 in time on a five-stage CMOS chain (`tests/ngspice_transient.zig`), each with its tolerance; round 4's three decks of `fixtures.json` and an AC fixture are not run | `tests/models.zig`, `tests/ngspice_transient.zig` | merge |
 
+## Tests whose oracle is closeness to ngspice
+
+ngspice is a competitor, not the truth (docs/research/CAMPAIGN.md): it
+publishes the point its last iteration was linearised at, which is not yet
+the solution of its own step. Once the core publishes the updated point
+(DECISIONS SC7), a test that asks for ngspice's point fails the better
+answer. How far ngspice's published point is from its own solved step was
+measured on each deck: ngspice again with `reltol`, `abstol` and `vntol` 1e4
+times smaller and `trtol` as much larger, so that the truncation test keeps
+its product.
+
+| Test | Tolerance | ngspice from its own solved step | With the updated point |
+|---|---|---|---|
+| `ngspice_transient`: RC pulse train | 1e-12 V | 0 | holds: a linear step is solved by one iteration |
+| `ngspice_transient`: rectifier | 2e-6 V | 9.3e-6 V capped | **fails for being right** |
+| `ngspice_transient`: MOS1 chain | 1e-4 V capped, 4e-4 V default | 6.6e-5 V capped | capped at two thirds of its tolerance; at the default control not known, the steps move |
+| `ngspice_transient`: BSIM4 chain | 3e-8 V | 6.7e-4 V default, 7.0e-5 V capped | **fails for being right** |
+| `limits`: the supply mesh's steps and iterations | equal counts | not a value | holds in ngspice mode; the charges move with the point, so the steps may |
+| `models`: operating points, AC | from 1e-10 relative tolerances | solved | holds: nothing is left to update |
+| `continuation`, `kernel/limit`, `policy`, `clock`, `waveform`, `sweep`, `measure` | ngspice's rules, transcribed | not a value | holds |
+
+What replaces each, when `published` exists:
+
+1. *ngspice mode* (`.linearised`): the four decks and the mesh, at today's
+   tolerances. The bug detector.
+2. *The default*: the same decks against ngspice's own solved steps, where it
+   takes the same steps. That is what publishing the update aims at, and what
+   is left is second order in the last update; the tolerance is measured
+   when the option lands. Not against the truth at the truth's own
+   uncertainty: at the default control the steps' lengths alone cost
+   millivolts (`research/vs-ngspice/accuracy.py`), so nobody would pass.
+3. *Against the truth*: no further from it than ngspice is, on the capped and
+   the default run.
+
 ## Known gaps
 
 A known gap is a body that is not built. Each is one row of the table in
