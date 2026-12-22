@@ -1,4 +1,72 @@
 {
+ "flops_16": {
+  "files": {
+   ".fine": "41fee304c5329c5b",
+   ".ngspice": "80394362768307a6",
+   ".txt": "b7b5cfa4e45c9ee6"
+  },
+  "fine": {
+   "abstol": 1e-14,
+   "cap_ps": 0.125,
+   "ngspice_mV": {
+    "along lines": [
+     21.5847,
+     1.2265
+    ],
+    "at its points": [
+     14.93917,
+     1.20733
+    ]
+   },
+   "open_uV": [
+    53.2914,
+    0.1384
+   ],
+   "points": 8298,
+   "share_open": 0.00357,
+   "sure": true,
+   "vntol": 1e-12
+  },
+  "tran": {
+   "iterations": 1258,
+   "rejected": 0,
+   "steps": 503
+  }
+ },
+ "flops_64": {
+  "files": {
+   ".fine": "fea4b08be52b2895",
+   ".ngspice": "df36df811342c7cc",
+   ".txt": "29ae22c628520c69"
+  },
+  "fine": {
+   "abstol": 1e-14,
+   "cap_ps": 0.125,
+   "ngspice_mV": {
+    "along lines": [
+     21.5847,
+     0.63529
+    ],
+    "at its points": [
+     14.93917,
+     0.62536
+    ]
+   },
+   "open_uV": [
+    53.2913,
+    0.0717
+   ],
+   "points": 8298,
+   "share_open": 0.00357,
+   "sure": true,
+   "vntol": 1e-12
+  },
+  "tran": {
+   "iterations": 1258,
+   "rejected": 0,
+   "steps": 503
+  }
+ },
  "grid_2k": {
   "files": {
    ".fine": "921a4bf9f43921f7",

@@ -93,7 +93,7 @@ def run(d, cap, work, part):
         compare.run_ngspice(compare.NGSPICE, "\n".join(text), work, "fine")
         if os.path.exists(files[0]) and raw(files[0])[-1, 0] > .999 * d.analysis[2]:
             return files, volts, amperes
-    raise SystemExit(f"ngspice finishes at no tolerance with a cap of {cap}")
+    return None
 
 
 def make(d, stock, path, work, part=500):
@@ -104,15 +104,24 @@ def make(d, stock, path, work, part=500):
     caps = [1e-12, .5e-12, .25e-12] if size / .125e-12 > 3e7 else [.5e-12, .25e-12, .125e-12]
     while caps[2] > shortest / 16:                  # at least sixteen steps on the shortest edge
         caps = [cap / 2 for cap in caps]
-    runs = [run(d, cap, work, part) for cap in caps]
+    while True:
+        runs = [run(d, cap, work, part) for cap in caps]
+        if all(runs) or caps[0] > 2e-12:
+            break
+        caps = [2 * cap for cap in caps]            # the rounding of C / h stops Newton: `crowd` at 1/8 ps
+    if not all(runs):
+        raise SystemExit("ngspice finishes at no tolerance")
     while True:
         record = extrapolate(d, stock, path, caps, runs, part)
         if record["sure"] or caps[2] < min(.05e-12, shortest / 60) or size / caps[2] > 6e6:
             break
+        finer = run(d, caps[2] / 2, work, part)
+        if finer is None:
+            break
         for file in runs[0][0]:
             os.remove(file)
         caps = [caps[1], caps[2], caps[2] / 2]
-        runs = [runs[1], runs[2], run(d, caps[2], work, part)]
+        runs = [runs[1], runs[2], finer]
     for files, _, _ in runs:
         for file in files:
             os.remove(file)

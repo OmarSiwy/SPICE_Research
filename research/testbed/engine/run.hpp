@@ -162,6 +162,9 @@ struct Run {
     std::vector<Point> published;                           // time, h and x of every accepted point
     long lanes_made = 0;
     FILE* round_log = nullptr;
+    int threads = 1;                                        // threads=<n>: of the evaluation alone; timed runs only
+    bool clocked = false;                                   // clock=1: seconds spent evaluating, factoring, solving
+    std::map<std::string, double> seconds;
     // Every `matrix_every`-th linear system, for the matrix bench (layouts.py).
     int matrix_every = 0;
     std::vector<std::pair<Vec, Vec>> matrices;
