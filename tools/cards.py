@@ -53,7 +53,7 @@ def model_lines(text):
                 index += 3
             else:
                 raise SystemExit(f"cards.py: cannot read `{rest[index]}` in .model {name}")
-        yield name, kind, params, statement
+        yield name, kind, params, " ".join(statement.split())
 
 
 def number(text):
