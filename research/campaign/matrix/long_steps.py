@@ -16,6 +16,7 @@ import judge
 import numpy as np
 
 DATA = judge.DATA
+LEAST = float(os.environ.get("LEAST_STEP", "0.01"))      # the reference is halved until its longest step is under this share
 
 
 def deck(name):
@@ -90,7 +91,7 @@ def main():
                 break
             own, moved = apart(wave["ngspice"], wave["finer"]), apart(wave["fine"], wave["finer"])
             resolution = max(moved[0] / own[0], moved[1] / own[1])
-            if resolution < 0.005 or quarter < 0.01:
+            if resolution < 0.005 or quarter < LEAST:
                 break
             os.replace(wave["finer"], wave["fine"])
         if refused:

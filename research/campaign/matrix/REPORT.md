@@ -23,7 +23,7 @@ One factor, one Intel core, ms: KLU 8,247 on `mgmt_protect`, the core's tiles 93
 |---|---|---|---|
 | **Y5c**, one device-free factor for each length of step | over 10 sweeps an iteration, or dearer than es-stale | 12 to 24 factors a run; 4.4 sweeps an iteration, 5.8 on `logic_10k`, 6.8 on `digital_pll` | taken |
 | **mx-incomplete** (new), that factor thinned as it is made | 3x cheaper than Y5c on `mgmt_protect` | 3.2x at a cut of 1e-3 (1.8x at 1e-2) | taken |
-| **mx-inverse** (new), its thinned inverse | under 4x the entries read | 0.75x on `logic_10k`, 3.0x on `digital_pll`; not timed | taken, to be timed |
+| **mx-inverse** (new), its thinned inverse | under 4x the entries read | 0.75x on `logic_10k`, 3.0x on `digital_pll`; timed later: 1.3 to 3.9x slower on one or two cores | for cards; open on 8 cores and more |
 | R1-Drung, one factor for steps within 4x | | 3 factors for 13, up to 6% more sweeps | taken |
 | r5-S13, one sweep on many cores | | 2.3x at 8 cores, 3.1x at 16 on `mgmt_protect` | taken |
 | D-K16s, lin-shared-factor | | 8 right sides in one sweep: 3.5x cheaper each | taken |
@@ -75,7 +75,7 @@ Whole transients, linear part alone, one EPYC 9654 core, **one host, one contain
 - mx-inverse and every figure for 16 cores but the split sweep's own are prices. The split at a cut of 1e-2 was unbalanced and is not quoted.
 - The layouts have real wires and cells, but another process's transistors, invented input pulses, and a start from a settling run.
 - Steps over about 100 ps on layouts: 20 sweeps an iteration, and at 1 ns 144 fallbacks. Two exact solvers take different grids there, so accuracy was not judged.
-- mx-inverse in `split.cpp` was compiled, and its check against the sweep never ran: check it before timing it.
+- mx-inverse in `split.cpp`: checked and timed in the second sitting (below).
 - The stop was chosen after six candidates had been seen; the twelve unseen circuits are its only clean test.
 - `lin-recycle` made things worse (13 to 25 sweeps with Y5c). A sound projection should not do that: we suspect our program, and leave the idea open.
 
@@ -106,3 +106,48 @@ Decks: `digital_pll` and `caravel_clocking`, each `@10`, `@30`, `@100` (all time
 Forms: (a) mx-incomplete at 1e-3, which already makes a second factor for each length of step; (b) es-stale with one factor for each factor of two of the step (`same_a=2 shelf=8`): the whole matrix, refreshed when h leaves its band; (c) mx-whole with `whole` = 0, 0.7, 1, 1.5, 2, 3: a thinned whole matrix, chosen before the first sweep.
 
 A form stands if on **every** deck: (1) no exact fallback and no solve over 40 directions; (2) steps, rejections and iterations within 1% of the exact solver's; (3) where the grid is kept, the added error is inside its limit (the larger of ngspice's own and 1% of its total error); where it moves, the total error, worst and rms, is at most the exact solver's plus 0.5% of ngspice's; (4) its cost an iteration, in sweeps (sweeps + 25 for a whole thinned factor + 10 for a device-free one + 60 for a full one, a full sweep counting as 3), is at most twice that on the unstretched deck. Of those that stand, the least cost summed over the decks is taken. It then runs **once** on circuits that had no part in the choice: `mgmt_protect@10`, `mgmt_protect^10`, `tran_post_2k@100`, `mesh_600@100`, `logic_1k_rc@100`, against (1) to (3).
+
+### What the runs said, and the second line for long steps (committed before its forms have run, 22 Dec, 15:50)
+
+No form of the first line stands: each has solves over 40 directions, and exact fallbacks, on a deck stretched 30 or 100 times (`run/mx-long`; eleven of the twelve decks were in when this was written). Accuracy, steps and iterations passed everywhere. The thinned whole matrix (`whole=1`) costs 1.5 to 2.1 times the unstretched deck's iteration, where one device-free factor a step length costs 1.8 to 4.9 times. What is left is one kind of solve: the switching step after which the held whole factor no longer fits, which then spends 100 sweeps before anything gives it up.
+
+New, `renew=25`: a solve that has spent the price of a new thinned factor makes one, of its own matrix, and goes on from where it was. 25 is that price as counted before, not a fitted number, so such a solve costs at most twice what making the factor at once would have.
+
+Forms: mx-whole with `renew=25` and `whole` = 1, 1.5, and 1e9 (never chosen ahead: is choosing ahead worth its rule?). Decks, criteria (1) to (4) and the choice are those of the first line, and so is the one run on the five unseen decks. Of (1), the count of directions of a solve includes those spent on the factor it gave up. On `digital_pll^100` and `caravel_clocking^100` and `@100` the reference still moved by 4%, 2% and 2% of ngspice's error at its last halving, against the 0.5% asked for: (3) is read there as the distance between two errors against one and the same reference, and said to be so.
+
+Added before any result was read (15:50, asked for by the lead): on those three decks (3) is **undecided** until the reference holds still; `run/mx-fine` halves it further (`LEAST_STEP`). And each form is also read by its whole linear cost against ngspice with KLU on the same deck, since a quiet stretch has few steps: reported beside (4), which stays as committed.
+
+## Blocks in time on 16 cores (22 Dec, second sitting): FAILS its line, by a floor
+
+Line: the linear part of `digital_pll` under 40 ms on 16 cores. Counts are the `card` batch's (`layouts.txt`, `chain.txt`: ngspice's grid, stop 1e-3, ce-publish, added error under 1e-6 V); times are ours, one EPYC 9654 core and its 4-core split (`logs/real_1_split.jsonl`): product 16.4 us a step, orthogonalisation against six directions 8.4 us, sweep of the thinned L 32 us on one core and 18.4 us on four. Nothing coupled in time was timed here: this is a price, and its first column leaves out every barrier, the memory's limits and the preconditioner itself.
+
+`digital_pll`, 32 steps on 16 cores, two steps a core:
+
+| Preconditioner | Applications | Product and vectors alone | With its sweeps |
+|---|---|---|---|
+| blocks, each walked through time | 956 | 62 us each: **59 ms** | about 97 ms if the blocks balanced; the supply mesh is one block of 1,233 of the 4,091 unknowns and does not |
+| device-free matrix, time kept | 414 | 49 us each: 20 ms | 32 sweeps in a row, 18.4 us each: 264 ms |
+| device-free matrix, time left out | 1,417 | 92 us each: 130 ms | 221 ms |
+
+`caravel_clocking` (pieces scaled by unknowns): blocks 381 applications, 24 ms before and about 48 ms with the block sweeps, where eight steps at once with a held factor (mx-window) are priced at 28.
+
+Why a card gains and a processor does not: 32 steps at once cut the *waits* 7 times and raise the *work* 7 times (956 x 32 = 30,592 step-applications against 4,252 sweeps). A card pays for waits; 16 cores pay for a sixteenth of the work, and 30,592 / 16 = 1,912 is not enough under 4,252 to pay for the rest. It reopens on a processor when an application count under about 300 is found that needs no chain through time.
+
+## The two doubts in our own programs (22 Dec, second sitting)
+
+**Recycling: our fault, twice, and fixed.** `recycle_check.cpp` has an answer known by hand: matrices that differ from the held one in three dimensions, so once those are kept a solve takes one direction and the one that shows it is done. The old program kept three and still took 3 to 5. It kept the directions along which the two matrices differ most (singular vectors); these are not invariant, so what is projected out comes back. It now keeps the dominant invariant subspace of (A - P) P^-1, and takes 2 (3 once). Second, its branch ignored `relative`, so it was held to a stricter stop than the runs it was compared with. The 13 to 25 sweeps written above are void.
+
+Line for `lin-recycle`, before its first sound run on a circuit: a kept direction costs a product and its place in the orthogonalisation, 20 of the 57 us of a whole direction (`logs/real_1_split.jsonl`). It stands if, for some number kept from 2 to 8, sweeps + 0.35 x kept directions are at most 0.9 of the sweeps without, on both `digital_pll` and `caravel_clocking`, with iterations within 1%. On a card a kept direction costs no wait but its product: there, applications alone at most 0.8.
+
+**The thinned inverse: the program is right.** `split.cpp` against the sweep on `digital_pll`: 4.8e-7 off with nothing cut (f32), 2.3e-5 at 1e-4, 3.2e-4 at 1e-3.
+
+**The thinned inverse by the clock** (`logs/fused_and_inverse.txt`, our Intel, alone, three rounds, medians, us an application; the held L cut at 1e-3):
+
+| | Sweep, 1 core; 2 | Inverse cut 1e-3 | Inverse cut 1e-2 |
+|---|---|---|---|
+| `logic_10k` | 67 to 71; 38 to 43 | 139; 73 | 90; 43 |
+| `digital_pll` | 66; 30 to 34 | 258; 161 | 188; 82 |
+
+So counting entries misled us: "taken" on a processor was wrong for one or two cores. The inverse reads its entries through an index at both ends, the sweep mostly runs of neighbours. It has no chain, so on 16 cores it may still win (188 / 16 = 12 us against the best split sweep's 18.4 on an EPYC): a price, not a time. For a card nothing changes. The 2-core sweeps spread by up to 1.6x between rounds, so read that column as a range.
+
+**ES-N2, fused products: discarded.** 1.10 to 1.15x in the median on the largest factor (`mgmt_protect`), line 1.15; the smaller factors' repeats spread over 1.3x and are not quoted.
