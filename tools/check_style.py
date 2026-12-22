@@ -5,8 +5,8 @@ Checks: `//!` header first, header Contents names every `pub` item, file-level o
 (imports, pub types, private types, pub fns, private separator, private fns, tests
 separator, tests), each separator present where its region starts, no top-level helper or
 type above the tests separator that only tests use, no assertion that scans a slice
-in a release build (its argument is evaluated there: guard it with
-`std.debug.runtime_safety`), code lines before tests <= MAX_CODE_LINES, no `item_x` file beside `item` (nest it as `item/x`), and no source folder
+and no loop of nothing but assertions in a release build (the argument is evaluated
+there: guard either with `std.debug.runtime_safety`), code lines before tests <= MAX_CODE_LINES, no `item_x` file beside `item` (nest it as `item/x`), and no source folder
 holding a single file. Prints `path:line: rule: message` per violation and exits 1
 if any. `--self-test` runs the built-in cases.
 
@@ -24,6 +24,11 @@ TEST_SEPARATOR = re.compile(r"^// -+ tests -+$")
 SKIP_DIRS = {".git", "target", "zig-out", ".zig-cache", "zig-cache", "zig-pkg", "node_modules"}
 # An assertion whose argument walks a slice: `std.debug.assert` evaluates it in ReleaseFast too.
 SCANNING_ASSERT = re.compile(r"\bassert\(.*\b(std\.mem\.(eql|allEqual|find\w*|indexOf\w*|containsAtLeast\w*|count)|std\.sort\.isSorted)\b")
+# A loop whose body is one assertion, and the head of one whose block may hold only assertions.
+ASSERT_LOOP = re.compile(r"\bfor \(.*\) \|[^|]*\| (?:if \(.*\) (?:\|[^|]*\| )?)?assert\((.*)")
+BLOCK_LOOP = re.compile(r"\bfor \(.*\|[^|]*\| \{$")
+# Loops over a fixed few: an enum's tags, a tuple, an array literal.
+FIXED_LOOP = re.compile(r"\binline for\b|enums\.values\(|\bfor \(\[_\]")
 # Copied from ESpice main at 9578555 on the owner's instruction and kept
 # byte-identical (docs/PROVENANCE.md holds the proof commands); `models/` is
 # ESpice's Verilog-A sources, also byte-identical. Restyling them
@@ -146,6 +151,38 @@ def rs_items(lines):
         i += 1
 
 
+def only_asserts(lines, start):
+    """Whether the block opened at the end of `lines[start]` holds assertions and nothing else."""
+    close = " " * (len(lines[start]) - len(lines[start].lstrip())) + "}"
+    body = []
+    for line in lines[start + 1:]:
+        if line.startswith(close):
+            break
+        if line.strip() and not line.lstrip().startswith("//"):
+            body.append(line.strip())
+    return bool(body) and all(b.startswith("assert(") for b in body)
+
+
+def release_scans(lines):
+    """The assertions that walk a slice in ReleaseFast: line and what it is. Not
+    reported: one guarded on its line or by the `if` that opens its block, one at
+    compile time, one in a function named `assert...` (its caller guards the call),
+    a loop over a fixed few, and a loop that compares the lengths of its columns."""
+    in_comptime = in_assert = False
+    for n, l in enumerate(lines, 1):
+        in_comptime = l == "comptime {" or (in_comptime and l != "}")
+        named = re.match(r"\s*(?:pub )?(?:inline )?fn (\w+)", l)
+        in_assert = named[1].startswith("assert") if named else in_assert
+        guard = n > 1 and re.search(r"runtime_safety.*\{$", lines[n - 2]) is not None
+        if in_comptime or in_assert or guard or "runtime_safety" in l or "comptime" in l or l.lstrip().startswith("//"):
+            continue
+        one = ASSERT_LOOP.search(l)
+        if SCANNING_ASSERT.search(l):
+            yield n, "the assertion scans a slice"
+        elif not FIXED_LOOP.search(l) and ((one and ".len ==" not in one[1]) or (BLOCK_LOOP.search(l) and only_asserts(lines, n - 1))):
+            yield n, "the loop only asserts, and runs"
+
+
 def check_file(path):
     with open(path, encoding="utf-8") as f:
         text = f.read()
@@ -207,12 +244,8 @@ def check_file(path):
             out.append((n, "test-only", f"`{m.group(1)}` is used only by tests: move it below `// ---- tests ----`"))
 
     if zig and not suite:
-        in_comptime = False
-        for n, l in enumerate(code_lines, 1):
-            in_comptime = l == "comptime {" or (in_comptime and l != "}")
-            guarded = in_comptime or "runtime_safety" in l or "comptime" in l or (n > 1 and re.search(r"runtime_safety.*\{$", code_lines[n - 2]) is not None)
-            if SCANNING_ASSERT.search(l) and not guarded and not l.lstrip().startswith("//"):
-                out.append((n, "assert", "the assertion scans a slice in ReleaseFast: guard it with `std.debug.runtime_safety`"))
+        out += [(n, "assert", f"{what} in ReleaseFast: guard it with `std.debug.runtime_safety`")
+                for n, what in release_scans(code_lines)]
 
     code = sum(1 for l in code_lines if l.strip() and not l.lstrip().startswith("//"))
     if code > MAX_CODE_LINES:
@@ -391,6 +424,18 @@ fn settle(a: []const u8, b: []const u8) void {
     assert(a.len == b.len);
     if (std.debug.runtime_safety) assert(std.mem.eql(u8, a, b));
     assert(std.mem.eql(u8, a, b));
+    for (a) |byte| assert(byte != 0);
+    if (std.debug.runtime_safety) for (a) |byte| assert(byte != 0);
+    for (a, b) |x, y| {
+        // Both planes.
+        assert(x == y);
+    }
+    for ([_][]const u8{ a, b }) |column| assert(column.len == 1);
+    for (a) |byte| count(byte);
+}
+
+fn assertSame(a: []const u8) void {
+    for (a) |byte| assert(byte != 0);
 }
 """
     with tempfile.TemporaryDirectory() as t:
@@ -410,7 +455,7 @@ fn settle(a: []const u8, b: []const u8) void {
         bad = {r for _, r, _ in check_file(write("bad_tests.zig", bad_tests_zig))}
         assert bad == {"tests", "test-only"}, bad
         assert check_file(write("tests/suite.zig", bad_tests_zig)) == []
-        assert [(n, r) for n, r, _ in check_file(write("scanning.zig", scanning_zig))] == [(14, "assert")]
+        assert [(n, r) for n, r, _ in check_file(write("scanning.zig", scanning_zig))] == [(14, "assert"), (15, "assert"), (17, "assert")]
         big = "//! Big.\n" + "".join(f"pub const c{i} = {i};\n" for i in range(MAX_CODE_LINES + 1))
         assert "size" in {r for _, r, _ in check_file(write("big.zig", big))}
 

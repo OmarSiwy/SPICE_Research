@@ -115,7 +115,7 @@ pub fn variance(
     assert(contributions.len == sources.len * variances.len);
     assert(slots == store.capacity.slot_count);
     assert(sources.len == store.capacity.source_count);
-    for (0..lanes) |lane| assert(store.stepCount(@intCast(lane)) > last);
+    if (std.debug.runtime_safety) for (0..lanes) |lane| assert(store.stepCount(@intCast(lane)) > last);
     if (method != .backward_euler) return error.MethodNotBuilt;
 
     var symbolic = sparse_lu.Symbolic.init(gpa, pattern, .minimum_degree) catch |err| switch (err) {

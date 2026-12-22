@@ -99,9 +99,18 @@ pub const Past = struct {
 
     /// Shifts the past of every lane flagged in `lanes` by one accepted
     /// point: the new point and its rate become the accepted ones. Other
-    /// lanes keep their bytes. Asserts one flag per lane.
+    /// lanes keep their bytes. The planes of `at[0]` and `rates[0]` hold
+    /// nothing after it until the next point is written. A lane alone in
+    /// its batch moves no value: its planes change places.
+    /// Asserts one flag per lane.
     pub fn accept(past: *Past, lanes: []const bool) void {
         assert(lanes.len == past.lane_count);
+        if (lanes.len == 1) {
+            if (!lanes[0]) return;
+            std.mem.rotate([]f64, &past.at, 3);
+            std.mem.swap([]f64, &past.rates[0], &past.rates[1]);
+            return;
+        }
         moveLanes(past.at[3], past.at[2], lanes);
         moveLanes(past.at[2], past.at[1], lanes);
         moveLanes(past.at[1], past.at[0], lanes);
@@ -195,6 +204,43 @@ test "accepting shifts only the flagged lanes; a discard gives a lane its accept
     var iterate = [5]f64{ 7, 7, 7, 7, 0 };
     past.discard(&.{ false, true }, &iterate);
     try testing.expectEqualSlices(f64, &.{ 7, 2, 7, 4, 0 }, &iterate);
+}
+
+test "a lane alone keeps the points its batch-mates' copies would give it" {
+    // Oracle: the copying path, the same lane beside another that takes the same steps:
+    // the accepted points, the rate and the first iterate after five steps, one of them
+    // rejected, equal bit for bit.
+    const gpa = testing.allocator;
+    var alone: Past = try .init(gpa, 2, 1);
+    defer alone.deinit(gpa);
+    var beside: Past = try .init(gpa, 2, 2);
+    defer beside.deinit(gpa);
+    alone.start(&.{ 1, 2 });
+    beside.start(&.{ 1, 1, 2, 2 });
+    for (0..5) |step| {
+        const accepted = step != 2;
+        for (0..2) |entry| {
+            const value = @as(f64, @floatFromInt(step * step + 3)) * (@as(f64, @floatFromInt(entry)) + 0.7);
+            alone.at[0][entry] = value;
+            alone.rates[0][entry] = -value;
+            for (0..2) |lane| {
+                beside.at[0][laneIndex(entry, lane, 2)] = value;
+                beside.rates[0][laneIndex(entry, lane, 2)] = -value;
+            }
+        }
+        alone.accept(&.{accepted});
+        beside.accept(&.{ accepted, accepted });
+        for (0..2) |entry| {
+            const both = laneIndex(entry, 0, 2);
+            for (1..4) |k| try testing.expectEqual(beside.at[k][both], alone.at[k][entry]);
+            try testing.expectEqual(beside.rates[1][both], alone.rates[1][entry]);
+        }
+    }
+    var one: [2]f64 = undefined;
+    var two: [4]f64 = undefined;
+    alone.predict(&.{0.5}, &.{0}, &.{true}, &one);
+    beside.predict(&.{ 0.5, 0.5 }, &.{ 0, 0 }, &.{ true, true }, &two);
+    try testing.expectEqualSlices(f64, &.{ two[0], two[2] }, &one);
 }
 
 test "the first iterate is the line through each flagged lane's own two points; other lanes keep theirs" {

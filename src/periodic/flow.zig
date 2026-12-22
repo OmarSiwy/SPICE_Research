@@ -202,7 +202,7 @@ pub fn Flow(comptime T: type) type {
             const plane = n * lanes;
             assert(starts.len == plane);
             assert(periods.len == lanes);
-            for (periods) |length| assert(length > 0);
+            if (std.debug.runtime_safety) for (periods) |length| assert(length > 0);
             const site = context.site;
             flow.weigh(context, periods, gamma);
             @memset(flow.iterations, 0);

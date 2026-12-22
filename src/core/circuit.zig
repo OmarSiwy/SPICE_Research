@@ -397,7 +397,7 @@ pub const Builder = struct {
         assert(spec.field_count <= 64);
         assert(instance_capacity <= handles.index_max);
         assert(spec.merges.len == 0 or spec.merges.len == spec.terminal_count + spec.internal_count);
-        for (spec.merges, 0..) |root, unknown| assert(root <= unknown and spec.merges[root] == root);
+        if (std.debug.runtime_safety) for (spec.merges, 0..) |root, unknown| assert(root <= unknown and spec.merges[root] == root);
         const memory = builder.arena.allocator();
         const terminals = try memory.alloc(NodeId, @as(usize, spec.terminal_count) * instance_capacity);
         const values = try memory.alloc(f64, @as(usize, spec.field_count) * instance_capacity);

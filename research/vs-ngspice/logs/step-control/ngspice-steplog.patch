@@ -1,0 +1,48 @@
+--- src/spicelib/analysis/cktterr.c
++++ src/spicelib/analysis/cktterr.c
+@@ -7,6 +7,11 @@
+ #include "ngspice/cktdefs.h"
+ 
+ #define ccap (qcap+1)
++#include <stdio.h>
++#include <stdlib.h>
++/* STEPLOG measurement patch: the charge that bounds the step, one line an attempt. */
++int steplog_qcap = -1; double steplog_bound = 0; long steplog_calls = 0;
++
+ 
+ 
+ void
+@@ -72,6 +77,8 @@
+     } else if (ckt->CKTorder > 2) {
+         del = exp(log(del)/ckt->CKTorder);
+     }
++    steplog_calls++;
++    if (del < *timeStep) { steplog_qcap = qcap; steplog_bound = del; }
+     *timeStep = MIN(*timeStep,del);
+     return;
+ }
+--- src/spicelib/analysis/ckttrunc.c
++++ src/spicelib/analysis/ckttrunc.c
+@@ -10,6 +10,8 @@
+      */
+ 
+ #include "ngspice/ngspice.h"
++#include <stdio.h>
++#include <stdlib.h>
+ #include "ngspice/cktdefs.h"
+ #include "ngspice/smpdefs.h"
+ #include "ngspice/devdefs.h"
+@@ -50,6 +52,13 @@
+ #endif /* STEPDEBUG */
+         }
+     }
++    {   extern int steplog_qcap; extern double steplog_bound; extern long steplog_calls;
++        static FILE *log = NULL; static int off = 0;
++        if (!log && !off) { char *n = getenv("STEPLOG"); if (n) log = fopen(n, "w"); else off = 1; }
++        if (log) { double *s0 = ckt->CKTstate0 + steplog_qcap, *s1 = ckt->CKTstate1 + steplog_qcap;
++            fprintf(log, "%.17g %.17g %d %d %.17g %.17g %.17g %.17g %.17g %.17g %ld %d\n", ckt->CKTtime, ckt->CKTdelta, ckt->CKTorder, steplog_qcap, timetemp, s0[0], s1[0], ckt->CKTstate2[steplog_qcap], s0[1], s1[1], steplog_calls, ckt->CKTstat->STATnumIter);
++            fflush(log); }
++        steplog_calls = 0; }
+     *timeStep = MIN(2 * *timeStep,timetemp);
+ 
+     ckt->CKTstat->STATtranTruncTime += SPfrontEnd->IFseconds() - startTime;

@@ -155,7 +155,7 @@ pub fn run(
         const row = table[lanes.parameterRow(lane)];
         assert(row.ports[0] != row.ports[1]);
         assert(row.impedance > 0);
-        for (row.ports) |port| assert(port.index() < system.source_rows.len);
+        if (std.debug.runtime_safety) for (row.ports) |port| assert(port.index() < system.source_rows.len);
         linearized.set(lane, outcome.values[lanes.prerequisite(lane, 0).index() * n ..][0..n]);
     }
     probe.end(gathered, site.io, site.ledger, site.worker, site.query, .schedule, count);
