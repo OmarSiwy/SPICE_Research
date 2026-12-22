@@ -73,7 +73,7 @@ void linear_step(Run& run, size_t k, std::vector<Carry>& carry, const Vec* known
 
     // Sources: their nodes move to the source's value; their columns go to the right side.
     std::fill(lane.dx.begin(), lane.dx.end(), 0);
-    for (size_t s = 0; s < c.sources.size(); s++) lane.dx[c.sources[s].node] = run.source_at(s, lane.time) - lane.x[c.sources[s].node];
+    for (size_t s = 0; s < c.sources.size(); s++) lane.dx[c.sources[s].node] = run.hooks.source(run, lane, s) - lane.x[c.sources[s].node];
     Vec y(c.unknowns);
     for (int u = 0; u < c.unknowns; u++) {
         const int n = c.node_of[u];
@@ -229,7 +229,8 @@ bool finished(const Run& run) {
 }
 
 void time_loop(Run& run) {
-    for (long guard = 0; guard < 60000; guard++) {   // the cases take 100 to 1,200 rounds, about 10,000 at the tightest scale
+    const long most = run.option("most_rounds", 60000);   // the cases take 100 to 1,200, about 10,000 at the tightest scale
+    for (long guard = 0; guard < most; guard++) {
         const size_t width = run.hooks.window(run);
         while (run.window.size() < width && !finished(run)) join(run);
         if (run.window.empty()) return;
@@ -245,7 +246,7 @@ void time_loop(Run& run) {
         run.hooks.regrid(run, swept.retired, swept.rejected);
         while (run.history.size() > run.window.size() + width + 8) run.history.pop_back();
     }
-    refuse("over 60,000 rounds: the step collapses");
+    refuse("over 60,000 rounds (most_rounds): the step collapses");
 }
 
 void find_breakpoints(Run& run) {
@@ -289,6 +290,7 @@ void run_transient(Run& run, const Vec& start) {
     run.least_step = 1e-11 * natural;
     run.breakpoint_gap = 10 * run.least_step;
     find_breakpoints(run);
+    run.asked.clear();
     run.clock = {};
     run.clock.next_step = std::min(run.end / 100, print) / 10;
     run.clock.saved_step = run.end / 50;

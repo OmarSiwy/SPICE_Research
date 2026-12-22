@@ -194,7 +194,9 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). Parallel-in
 - **Improve or reopen.** ESpice's open item: nonlinear exponential steps against the trapezoid at matched accuracy.
 - **Evidence.** measured, toy. [A12 1.2 Walk-through](../sources/collection/analyses/12-exponential-integrators-and-mor.md#12-walk-through-the-reduced-two-state-circuit); [A12 1.3 The practical](../sources/collection/analyses/12-exponential-integrators-and-mor.md#13-the-practical-obstacles); [r5 timeloop 1. Candidates](../sources/r5/timeloop/REPORT.md#1-candidates); [round 1 A12](../sources/lead/RESEARCH-challengers.md#a12-mode-cached-piecewise-linear-exponential-engine).
 
-### r1-A12 Piecewise-linear engine with cached modes: OPEN
+### r1-A12 Piecewise-linear engine with cached modes: DISCARDED (no ringing converter among the targets)
+
+**2026-12-22, campaign (exact for linear segments).** Between edges a filter is so smooth that TR-BDF2 with located events also takes 2 to 3 steps a cycle, below 1 mV. With 2 nH and 500 pF ringing at the switch node an edge costs it 82 steps at 160 mV of error and 165 at 36 mV, where the exact propagator takes one stretch. [report](../../../research/campaign/steps/REPORT.md).
 
 - **What it is.** Devices as linear segments; between switching events the circuit is linear and advances exactly; one propagator is cached for each pattern of switches.
 - **Reasoning.** Two to four events a cycle instead of tens to hundreds of steps. It is a commercial idea (SIMPLIS), found to be known in round 3. Accuracy ends with the segments, so it is a modelling choice of the user's.

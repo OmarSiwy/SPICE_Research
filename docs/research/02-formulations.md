@@ -86,7 +86,7 @@ Which unknowns and which equations. Verdicts in depth: [02a formulations](verdic
 | [r2-B8](verdicts/02b-assembly-and-reductions.md#r2-b8-charge-change-since-the-last-accepted-point-open) charge differences | accuracy, not speed; never run on a deck | nanocoulombs at picosecond steps |
 | [r3-F4](verdicts/07-large-and-post-layout.md#f4-nodal-companion-form-inside-an-inductive-mesh-open) companions in inductive meshes | no such deck | a package with mutual inductance |
 | [r4-Y4](verdicts/02a-formulations.md#r4-y4-structural-index-check-at-build-time-open) index check at build | toy circuits only | the 13 cases plus controlled sources |
-| [cF11](verdicts/02a-formulations.md#cf11-complementarity-open) ideal switches | no converter among the cases | a 2 MHz buck |
+| [cF11](verdicts/02a-formulations.md#cf11-complementarity-discarded) ideal switches | no converter among the cases | a 2 MHz buck |
 
 **Contradiction, settled by structure:** "port elimination costs 1.15x" ([r3 formulations 2.4 Tearing](sources/r3/formulations/REPORT.md#24-tearing-as-a-formulation-f3_direct_depthpy-tear-40x40)) and "condensation gives 1.2 us for 6.0" ([r5 small 3. Candidates](sources/r5/small/REPORT.md#3-candidates)) are both right. The first circuit's meshes touch devices everywhere; the second's wires do not. Decide by the share of linear-only unknowns.
 

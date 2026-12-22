@@ -1,6 +1,7 @@
 // The counted primitives.
 #include "run.hpp"
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstdlib>
 
@@ -47,7 +48,15 @@ void Run::evaluate_devices(Lane& lane, const Ints& devices, const std::vector<st
         in.resize(list.size());
         out.resize(list.size());
         for (size_t j = 0; j < list.size(); j++) in[j] = points[list[j]];
-        evaluate_points(circuit.cards[card], list.size(), (const double(*)[4])in.data(), (double(*)[40])out.data());
+        const auto began = std::chrono::steady_clock::now();
+        if (threads <= 1) evaluate_points(circuit.cards[card], list.size(), (const double(*)[4])in.data(), (double(*)[40])out.data());
+        else {
+            const long part = 64, parts = (list.size() + part - 1) / part;
+#pragma omp parallel for schedule(static) num_threads(threads)
+            for (long k = 0; k < parts; k++)
+                evaluate_points(circuit.cards[card], std::min<size_t>(part, list.size() - k * part), (const double(*)[4])(in.data() + k * part), (double(*)[40])(out.data() + k * part));
+        }
+        if (clocked) seconds["evaluate"] += std::chrono::duration<double>(std::chrono::steady_clock::now() - began).count();
         for (size_t j = 0; j < list.size(); j++) {
             DeviceState& state = lane.device[devices[list[j]]];
             const auto& v = out[j];
@@ -133,6 +142,26 @@ Lane Run::make_lane() {
     return lane;
 }
 
+// The solver behind a clock, for `clock=1`.
+namespace {
+struct Clocked : LinearSolver {
+    std::shared_ptr<LinearSolver> inner;
+    std::map<std::string, double>& seconds;
+    Clocked(std::shared_ptr<LinearSolver> s, std::map<std::string, double>& into) : inner(std::move(s)), seconds(into) {}
+    template <class F> auto time(const char* what, F f) {
+        const auto began = std::chrono::steady_clock::now();
+        auto r = f();
+        seconds[what] += std::chrono::duration<double>(std::chrono::steady_clock::now() - began).count();
+        return r;
+    }
+    const char* name() const override { return inner->name(); }
+    void analyse(const Rows& rows, Counts& count) override { inner->analyse(rows, count); }
+    void choose_pivots() override { inner->choose_pivots(); }
+    bool factor(const Vec& values, Vec& factor, Counts& count) override { return time("factor", [&] { return inner->factor(values, factor, count); }); }
+    void solve(const Vec& values, const Vec& factor, Vec& y, Counts& count) override { time("solve", [&] { inner->solve(values, factor, y, count); return 0; }); }
+};
+} // namespace
+
 void Run::prepare() {
     const Pattern& p = circuit.pattern;
     unknown_rows = {};
@@ -150,6 +179,9 @@ void Run::prepare() {
     }
     // An operating point starts far from any solution, where pivots on the diagonal lose the answer: KLU, as ngspice.
     if (!solver && circuit.analysis.kind != Analysis::Tran) solver = std::make_shared<Klu>();
+    if (!solver && option("klu", 0)) solver = std::make_shared<Klu>();      // ngspice's own, refactored on its first pivots
     if (!solver) solver = std::make_shared<StaticLU>();
+    threads = option("threads", 1);
+    if (option("clock", 0)) { clocked = true; solver = std::make_shared<Clocked>(solver, seconds); }
     solver->analyse(unknown_rows, count);
 }
