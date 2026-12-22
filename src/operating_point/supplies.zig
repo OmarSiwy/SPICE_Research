@@ -51,6 +51,7 @@ pub const Supplies = struct {
     edge_siemens: []f64,
     /// `release`'s work: every node's row at the last probe, and the nodes to look at again.
     row_sums: []f64,
+    lane_sums: []f64,
     pending: []u32,
 
     /// The nodes of `circuit` its sources reach, every one a resistor path
@@ -66,6 +67,8 @@ pub const Supplies = struct {
         errdefer gpa.free(edge_siemens);
         const row_sums = try gpa.alloc(f64, nodes);
         errdefer gpa.free(row_sums);
+        const lane_sums = try gpa.alloc(f64, 2 * (nodes - 1));
+        errdefer gpa.free(lane_sums);
         var rest = memory;
         var supplies: Supplies = .{
             .memory = memory,
@@ -77,6 +80,7 @@ pub const Supplies = struct {
             .pending = take(&rest, nodes),
             .edge_siemens = edge_siemens,
             .row_sums = row_sums,
+            .lane_sums = lane_sums,
         };
         assert(rest.len == 0);
         supplies.link(circuit);
@@ -91,6 +95,7 @@ pub const Supplies = struct {
         gpa.free(supplies.memory);
         gpa.free(supplies.edge_siemens);
         gpa.free(supplies.row_sums);
+        gpa.free(supplies.lane_sums);
         supplies.* = undefined;
     }
 
@@ -130,19 +135,27 @@ pub const Supplies = struct {
 
     /// Frees every held node whose net does not hold it at the point
     /// `jacobian` (on `pattern`, `lanes` lanes) was assembled at, and the
-    /// nodes that leaves without a hold of their own. A resistor stamps its
-    /// conductance twice in a row, so a node stays while four times its
-    /// conductance to neighbours of its own origin exceeds its row's sum of
-    /// magnitudes. Asserts the size of `jacobian`.
+    /// nodes that leaves without a hold of their own. Everything on a node
+    /// stamps its conductance twice in the node's row, once at the far end,
+    /// so a node stays while four times its conductance to neighbours of its
+    /// own origin exceeds its row's sum of magnitudes. The entry at ground,
+    /// which no column holds, is what the others leave: a row sums to zero
+    /// over every node. Asserts the size of `jacobian`.
     pub fn release(supplies: *Supplies, pattern: Pattern, jacobian: []const f64, lanes: usize) void {
         assert(jacobian.len == pattern.slotCount() * lanes);
         const last = supplies.origin.len - 1;
         @memset(supplies.row_sums, 0);
-        for (pattern.row_of, 0..) |row, slot| {
-            if (row.index() >= last) continue;
-            var widest: f64 = 0;
-            for (jacobian[slot * lanes ..][0..lanes]) |value| widest = @max(widest, @abs(value));
-            supplies.row_sums[row.index()] += widest;
+        const magnitudes = supplies.lane_sums[0..last];
+        const balances = supplies.lane_sums[last..];
+        for (0..lanes) |lane| {
+            @memset(supplies.lane_sums, 0);
+            for (pattern.row_of, 0..) |row, slot| {
+                if (row.index() >= last) continue;
+                const value = jacobian[laneIndex(slot, lane, lanes)];
+                magnitudes[row.index()] += @abs(value);
+                balances[row.index()] += value;
+            }
+            for (supplies.row_sums[0..last], magnitudes, balances) |*sum, magnitude, balance| sum.* = @max(sum.*, magnitude + @abs(balance));
         }
         // A node is looked at once, then again each time a neighbour of its
         // net is freed; it is listed at most once at a time.
@@ -314,17 +327,36 @@ test "a node is freed where its net does not outweigh what else hangs on it, and
     const gpa = testing.allocator;
     var circuit = try circuitOf(gpa, 5, &.{.{ 'a', '0', 1 }}, &.{ .{ 'a', 'b', 1 }, .{ 'b', 'c', 1 }, .{ 'c', 'd', 1 }, .{ 'd', 'e', 1 } });
     defer circuit.deinit();
-    // One slot a node row, holding the row's sum; the branch row's is not read.
-    const starts = [_]u32{ 0, 1, 2, 3, 4, 5, 6 };
-    var rows: [6]core.UnknownId = undefined;
-    for (&rows, 0..) |*row, index| row.* = .from(index);
+    // Two slots a node row, each half of the row's sum and of opposite signs, so that
+    // nothing is left for ground: its own column's, and one in the branch's column.
+    const starts = [_]u32{ 0, 1, 2, 3, 4, 5, 10 };
+    var rows: [10]core.UnknownId = undefined;
+    for (&rows, 0..) |*row, index| row.* = .from(index % 5);
     const pattern: Pattern = .{ .column_starts = &starts, .row_of = &rows };
     for ([_]f64{ 1, 8 }, [_]bool{ true, false }) |device, expected| {
         var supplies: Supplies = try .init(gpa, &circuit);
         defer supplies.deinit(gpa);
-        supplies.release(pattern, &.{ 3, 4, 4, 4 + device, 2, 1 }, 1);
+        const half = 2 + device / 2;
+        supplies.release(pattern, &.{ 1, 2, 2, half, 1, -1, -2, -2, -half, -1 }, 1);
         for (1..5) |node| try testing.expectEqual(expected, supplies.torn(node));
         try testing.expect(!supplies.torn(0));
+    }
+}
+
+test "the middle of an even divider to ground is not held" {
+    // Oracle: by hand. `b` is 1 ohm from the source and 1 ohm from ground: half its
+    // conductance goes each way, so neither end holds it. Its row's slots are its own, 2,
+    // and the source's, -1; ground's -1 has none. With 3 ohm to ground (1.33 and -1) it is held.
+    const gpa = testing.allocator;
+    const starts = [_]u32{ 0, 1, 2, 2 };
+    const pattern: Pattern = .{ .column_starts = &starts, .row_of = &.{ .from(1), .from(1) } };
+    for ([_]f64{ 1, 3 }, [_]bool{ false, true }) |ohms, expected| {
+        var circuit = try circuitOf(gpa, 2, &.{.{ 'a', '0', 1 }}, &.{ .{ 'a', 'b', 1 }, .{ 'b', '0', ohms } });
+        defer circuit.deinit();
+        var supplies: Supplies = try .init(gpa, &circuit);
+        defer supplies.deinit(gpa);
+        supplies.release(pattern, &.{ -1, 1 + 1 / ohms }, 1);
+        try testing.expectEqual(expected, supplies.torn(1));
     }
 }
 
