@@ -1,31 +1,9 @@
 {
  "chain_analog": {
   "files": {
-   ".fine": "2f5e4660f62469b3",
+   ".fine": "a7428de27b269ba9",
    ".ngspice": "69c172f725fd3d98",
    ".txt": "2e3441635091448a"
-  },
-  "fine": {
-   "abstol": 1e-15,
-   "cap_ps": 0.125,
-   "ngspice_mV": {
-    "along lines": [
-     368.54084,
-     9.50814
-    ],
-    "at its points": [
-     157.26987,
-     5.8789
-    ]
-   },
-   "open_uV": [
-    2.8652,
-    0.0054
-   ],
-   "points": 80046,
-   "share_open": 1.82e-05,
-   "sure": true,
-   "vntol": 1e-12
   },
   "tran": {
    "iterations": 911,
@@ -35,31 +13,9 @@
  },
  "crossing": {
   "files": {
-   ".fine": "9d38d7b1f7ef949a",
+   ".fine": "9bccbfbe499880d6",
    ".ngspice": "60ef61bfd563dbb0",
    ".txt": "6347fa14588be56d"
-  },
-  "fine": {
-   "abstol": 1e-15,
-   "cap_ps": 0.0625,
-   "ngspice_mV": {
-    "along lines": [
-     16.38931,
-     0.14891
-    ],
-    "at its points": [
-     7.6614,
-     0.14078
-    ]
-   },
-   "open_uV": [
-    4.5013,
-    0.1406
-   ],
-   "points": 9577,
-   "share_open": 0.000999,
-   "sure": true,
-   "vntol": 1e-12
   },
   "tran": {
    "iterations": 1043,
@@ -69,31 +25,9 @@
  },
  "crowd": {
   "files": {
-   ".fine": "5fe57ab6f4c1fe05",
+   ".fine": "b43f10dffcb98da9",
    ".ngspice": "01c01b3dd4eee816",
    ".txt": "bfe17b4d605a5d38"
-  },
-  "fine": {
-   "abstol": 1e-12,
-   "cap_ps": 0.25,
-   "ngspice_mV": {
-    "along lines": [
-     12.45522,
-     0.23777
-    ],
-    "at its points": [
-     5.42264,
-     0.1922
-    ]
-   },
-   "open_uV": [
-    10.9665,
-    0.0236
-   ],
-   "points": 5961,
-   "share_open": 0.00202,
-   "sure": true,
-   "vntol": 1e-10
   },
   "tran": {
    "iterations": 920,
@@ -123,31 +57,9 @@
  },
  "latch": {
   "files": {
-   ".fine": "a5abf33be5298516",
+   ".fine": "6218c5e45b75e8fb",
    ".ngspice": "6f617c455cfbebd0",
    ".txt": "cab6ad4a3d56fc8d"
-  },
-  "fine": {
-   "abstol": 1e-15,
-   "cap_ps": 0.125,
-   "ngspice_mV": {
-    "along lines": [
-     6.21916,
-     0.68656
-    ],
-    "at its points": [
-     6.21916,
-     0.68992
-    ]
-   },
-   "open_uV": [
-    8.0997,
-    0.8841
-   ],
-   "points": 8065,
-   "share_open": 0.0013,
-   "sure": true,
-   "vntol": 1e-12
   },
   "tran": {
    "iterations": 828,
@@ -157,32 +69,10 @@
  },
  "logic_100": {
   "files": {
-   ".fine": "7a5642e2173b5357",
+   ".fine": "1997d40342a5dcd3",
    ".ngspice": "158db12794297379",
    ".op": "37fb97b7fc04a0be",
    ".txt": "afa6024c1d37191c"
-  },
-  "fine": {
-   "abstol": 1e-15,
-   "cap_ps": 0.125,
-   "ngspice_mV": {
-    "along lines": [
-     98.14579,
-     3.47903
-    ],
-    "at its points": [
-     47.11694,
-     3.29465
-    ]
-   },
-   "open_uV": [
-    46.0299,
-    0.2557
-   ],
-   "points": 4604,
-   "share_open": 0.000977,
-   "sure": true,
-   "vntol": 1e-12
   },
   "op": {
    "iterations": 26,
@@ -200,31 +90,9 @@
  },
  "logic_100_rc": {
   "files": {
-   ".fine": "e011e4a51a96fa8a",
+   ".fine": "b9dc5e480b2f850c",
    ".ngspice": "4ac2a05d0c0ff034",
    ".txt": "91bb76c5d9424141"
-  },
-  "fine": {
-   "abstol": 1e-14,
-   "cap_ps": 0.125,
-   "ngspice_mV": {
-    "along lines": [
-     97.77658,
-     2.65016
-    ],
-    "at its points": [
-     47.16131,
-     2.518
-    ]
-   },
-   "open_uV": [
-    59.196,
-    0.2319
-   ],
-   "points": 4604,
-   "share_open": 0.00126,
-   "sure": true,
-   "vntol": 1e-12
   },
   "tran": {
    "iterations": 1114,
@@ -234,31 +102,9 @@
  },
  "logic_100_t50": {
   "files": {
-   ".fine": "7a5642e2173b5357",
+   ".fine": "1997d40342a5dcd3",
    ".ngspice": "ed309bc54ba36624",
    ".txt": "7e30e9223342506e"
-  },
-  "fine": {
-   "abstol": 1e-15,
-   "cap_ps": 0.125,
-   "ngspice_mV": {
-    "along lines": [
-     102.50825,
-     5.13154
-    ],
-    "at its points": [
-     77.99575,
-     4.42255
-    ]
-   },
-   "open_uV": [
-    46.0299,
-    0.2557
-   ],
-   "points": 4604,
-   "share_open": 0.00059,
-   "sure": true,
-   "vntol": 1e-12
   },
   "tran": {
    "iterations": 928,
@@ -266,46 +112,12 @@
    "steps": 337
   }
  },
- "logic_10k": {
-  "files": {
-   ".fine": "9bde7d988b2fdf91",
-   ".ngspice": "e15864f6c37df30b",
-   ".txt": "7ca9a1e4c712b267"
-  },
-  "tran": {
-   "iterations": 286,
-   "rejected": 0,
-   "steps": 101
-  }
- },
  "logic_1k": {
   "files": {
-   ".fine": "89fe136e7400db0e",
+   ".fine": "9e4391a6de50e0b8",
    ".ngspice": "7a091addca1b60b7",
    ".op": "b8f2c399f6c1d27f",
    ".txt": "db2b657225cbd9d9"
-  },
-  "fine": {
-   "abstol": 1e-14,
-   "cap_ps": 0.125,
-   "ngspice_mV": {
-    "along lines": [
-     64.86624,
-     1.0594
-    ],
-    "at its points": [
-     42.20526,
-     0.95165
-    ]
-   },
-   "open_uV": [
-    113.2751,
-    0.1961
-   ],
-   "points": 4604,
-   "share_open": 0.00268,
-   "sure": true,
-   "vntol": 1e-12
   },
   "op": {
    "iterations": 36,
@@ -323,31 +135,9 @@
  },
  "logic_1k_rc": {
   "files": {
-   ".fine": "d54d0a8148057adc",
+   ".fine": "9ff91df49a27e53c",
    ".ngspice": "e12885d9c53393a9",
    ".txt": "e876e43d2bb2de7c"
-  },
-  "fine": {
-   "abstol": 1e-14,
-   "cap_ps": 0.125,
-   "ngspice_mV": {
-    "along lines": [
-     64.87312,
-     0.91762
-    ],
-    "at its points": [
-     42.20193,
-     0.85614
-    ]
-   },
-   "open_uV": [
-    114.5976,
-    0.1717
-   ],
-   "points": 4604,
-   "share_open": 0.00272,
-   "sure": true,
-   "vntol": 1e-12
   },
   "tran": {
    "iterations": 1199,
@@ -357,31 +147,9 @@
  },
  "logic_1k_t50": {
   "files": {
-   ".fine": "89fe136e7400db0e",
+   ".fine": "9e4391a6de50e0b8",
    ".ngspice": "299953af5af5009c",
    ".txt": "e020f096fc85d245"
-  },
-  "fine": {
-   "abstol": 1e-14,
-   "cap_ps": 0.125,
-   "ngspice_mV": {
-    "along lines": [
-     113.4174,
-     2.49104
-    ],
-    "at its points": [
-     60.72429,
-     1.77488
-    ]
-   },
-   "open_uV": [
-    113.2751,
-    0.1961
-   ],
-   "points": 4604,
-   "share_open": 0.00187,
-   "sure": true,
-   "vntol": 1e-12
   },
   "tran": {
    "iterations": 1036,
@@ -391,31 +159,9 @@
  },
  "mesh_100": {
   "files": {
-   ".fine": "98ed62a5367d4c72",
+   ".fine": "3ec96a55c71aad4c",
    ".ngspice": "4710a2f29acf3e0b",
    ".txt": "617a89ac5a24a276"
-  },
-  "fine": {
-   "abstol": 1e-15,
-   "cap_ps": 0.125,
-   "ngspice_mV": {
-    "along lines": [
-     10.65479,
-     1.0307
-    ],
-    "at its points": [
-     5.29291,
-     0.90324
-    ]
-   },
-   "open_uV": [
-    11.5279,
-    0.0557
-   ],
-   "points": 2046,
-   "share_open": 0.00218,
-   "sure": true,
-   "vntol": 1e-12
   },
   "tran": {
    "iterations": 267,
@@ -425,31 +171,9 @@
  },
  "mesh_600": {
   "files": {
-   ".fine": "04763838dd149763",
+   ".fine": "331b0e2ea5f0caeb",
    ".ngspice": "8f586984f74ab66a",
    ".txt": "fef156862cff3f25"
-  },
-  "fine": {
-   "abstol": 1e-15,
-   "cap_ps": 0.125,
-   "ngspice_mV": {
-    "along lines": [
-     10.63386,
-     0.67103
-    ],
-    "at its points": [
-     5.25852,
-     0.5881
-    ]
-   },
-   "open_uV": [
-    10.0559,
-    0.0307
-   ],
-   "points": 2046,
-   "share_open": 0.00191,
-   "sure": true,
-   "vntol": 1e-12
   },
   "tran": {
    "iterations": 269,
@@ -515,31 +239,9 @@
  },
  "opamp_loop": {
   "files": {
-   ".fine": "baf1ebc77360fdd8",
+   ".fine": "9254b4c58eace419",
    ".ngspice": "b8adaef9abd48853",
    ".txt": "7c7ff1b7cf2fb32a"
-  },
-  "fine": {
-   "abstol": 1e-15,
-   "cap_ps": 0.125,
-   "ngspice_mV": {
-    "along lines": [
-     0.89752,
-     0.02476
-    ],
-    "at its points": [
-     0.34402,
-     0.02287
-    ]
-   },
-   "open_uV": [
-    0.0193,
-    0.0016
-   ],
-   "points": 8046,
-   "share_open": 7.11e-05,
-   "sure": true,
-   "vntol": 1e-12
   },
   "tran": {
    "iterations": 847,
@@ -549,31 +251,9 @@
  },
  "opamp_open": {
   "files": {
-   ".fine": "1aed965726c43770",
+   ".fine": "1eeac1df5696b8d7",
    ".ngspice": "cce37eb361394687",
    ".txt": "f453bd12ee98f38d"
-  },
-  "fine": {
-   "abstol": 1e-15,
-   "cap_ps": 0.125,
-   "ngspice_mV": {
-    "along lines": [
-     0.35069,
-     0.03782
-    ],
-    "at its points": [
-     0.20405,
-     0.0376
-    ]
-   },
-   "open_uV": [
-    0.0047,
-    0.0
-   ],
-   "points": 80046,
-   "share_open": 2.3e-05,
-   "sure": true,
-   "vntol": 1e-12
   },
   "tran": {
    "iterations": 853,
@@ -583,31 +263,9 @@
  },
  "pulse_train": {
   "files": {
-   ".fine": "8d238bdecd4eee0a",
+   ".fine": "5dddd12039df5ac8",
    ".ngspice": "99e02e188a4321d4",
    ".txt": "d208423af68b3650"
-  },
-  "fine": {
-   "abstol": 1e-15,
-   "cap_ps": 0.125,
-   "ngspice_mV": {
-    "along lines": [
-     67.04568,
-     8.87773
-    ],
-    "at its points": [
-     22.35901,
-     4.25126
-    ]
-   },
-   "open_uV": [
-    0.0017,
-    0.0003
-   ],
-   "points": 104478,
-   "share_open": 7.46e-08,
-   "sure": true,
-   "vntol": 1e-12
   },
   "tran": {
    "iterations": 1576,
@@ -617,32 +275,10 @@
  },
  "ring_100": {
   "files": {
-   ".fine": "7879dfd3fba2a629",
+   ".fine": "d71fc38cf85b6258",
    ".ngspice": "f266b6bfe6a681c7",
    ".op": "fb67f9109843443f",
    ".txt": "0b72917767943e61"
-  },
-  "fine": {
-   "abstol": 1e-14,
-   "cap_ps": 0.125,
-   "ngspice_mV": {
-    "along lines": [
-     16.61004,
-     0.99651
-    ],
-    "at its points": [
-     10.77737,
-     0.88549
-    ]
-   },
-   "open_uV": [
-    2.2444,
-    0.0299
-   ],
-   "points": 4028,
-   "share_open": 0.000208,
-   "sure": true,
-   "vntol": 1e-12
   },
   "op": {
    "iterations": 87,
@@ -658,46 +294,12 @@
    "steps": 213
   }
  },
- "ring_10k": {
-  "files": {
-   ".fine": "5bda3791e3c1034b",
-   ".ngspice": "b652f9a730520d00",
-   ".txt": "22ce38e3c319d942"
-  },
-  "tran": {
-   "iterations": 268,
-   "rejected": 0,
-   "steps": 113
-  }
- },
  "ring_1k": {
   "files": {
-   ".fine": "376728c307eec470",
+   ".fine": "d07fbe34a12948db",
    ".ngspice": "86d0db00a9de3357",
    ".op": "002bbabb8c020edf",
    ".txt": "44875f21d6175470"
-  },
-  "fine": {
-   "abstol": 1e-14,
-   "cap_ps": 0.125,
-   "ngspice_mV": {
-    "along lines": [
-     16.61004,
-     0.93759
-    ],
-    "at its points": [
-     10.77737,
-     0.83314
-    ]
-   },
-   "open_uV": [
-    2.2445,
-    0.0282
-   ],
-   "points": 4028,
-   "share_open": 0.000208,
-   "sure": true,
-   "vntol": 1e-12
   },
   "op": {
    "iterations": 87,
@@ -715,32 +317,10 @@
  },
  "sampler_100": {
   "files": {
-   ".fine": "fa74a1244d6e59d7",
+   ".fine": "3a7d9b14785ea015",
    ".ngspice": "1f4def245843d7db",
    ".op": "66768f39590329f8",
    ".txt": "f7d89a1af4e214ba"
-  },
-  "fine": {
-   "abstol": 1e-14,
-   "cap_ps": 0.125,
-   "ngspice_mV": {
-    "along lines": [
-     48.09224,
-     1.76569
-    ],
-    "at its points": [
-     33.37443,
-     1.59873
-    ]
-   },
-   "open_uV": [
-    59.6696,
-    0.2909
-   ],
-   "points": 4163,
-   "share_open": 0.00179,
-   "sure": true,
-   "vntol": 1e-12
   },
   "op": {
    "iterations": 22,
@@ -758,31 +338,9 @@
  },
  "sampler_100_t50": {
   "files": {
-   ".fine": "fa74a1244d6e59d7",
+   ".fine": "3a7d9b14785ea015",
    ".ngspice": "736bbe9b8476af15",
    ".txt": "d843e8314b41755b"
-  },
-  "fine": {
-   "abstol": 1e-14,
-   "cap_ps": 0.125,
-   "ngspice_mV": {
-    "along lines": [
-     70.53982,
-     2.17512
-    ],
-    "at its points": [
-     21.36613,
-     1.72083
-    ]
-   },
-   "open_uV": [
-    59.6696,
-    0.2909
-   ],
-   "points": 4163,
-   "share_open": 0.00279,
-   "sure": true,
-   "vntol": 1e-12
   },
   "tran": {
    "iterations": 368,
@@ -792,32 +350,10 @@
  },
  "sampler_1k": {
   "files": {
-   ".fine": "2907c7dbdddb97e7",
+   ".fine": "409cac4aff106333",
    ".ngspice": "51b68e92a6a05e35",
    ".op": "dab69b9d8b647d3d",
    ".txt": "f8d489a750505794"
-  },
-  "fine": {
-   "abstol": 1e-14,
-   "cap_ps": 0.125,
-   "ngspice_mV": {
-    "along lines": [
-     50.42662,
-     1.83364
-    ],
-    "at its points": [
-     34.87876,
-     1.71456
-    ]
-   },
-   "open_uV": [
-    53.8913,
-    0.2739
-   ],
-   "points": 4163,
-   "share_open": 0.00155,
-   "sure": true,
-   "vntol": 1e-12
   },
   "op": {
    "iterations": 29,
@@ -835,31 +371,9 @@
  },
  "sampler_1k_t50": {
   "files": {
-   ".fine": "2907c7dbdddb97e7",
+   ".fine": "409cac4aff106333",
    ".ngspice": "136bdb58ceb2533b",
    ".txt": "932561547a523026"
-  },
-  "fine": {
-   "abstol": 1e-14,
-   "cap_ps": 0.125,
-   "ngspice_mV": {
-    "along lines": [
-     73.17766,
-     2.04299
-    ],
-    "at its points": [
-     23.55467,
-     1.72004
-    ]
-   },
-   "open_uV": [
-    53.8913,
-    0.2739
-   ],
-   "points": 4163,
-   "share_open": 0.00229,
-   "sure": true,
-   "vntol": 1e-12
   },
   "tran": {
    "iterations": 371,
@@ -869,31 +383,9 @@
  },
  "sleeper": {
   "files": {
-   ".fine": "7aa776931d9a8f74",
+   ".fine": "1e7ee33493e7771f",
    ".ngspice": "04b2a58a85bb9088",
    ".txt": "2d2ba6679bc883dc"
-  },
-  "fine": {
-   "abstol": 1e-14,
-   "cap_ps": 0.015625,
-   "ngspice_mV": {
-    "along lines": [
-     9.25404,
-     0.45068
-    ],
-    "at its points": [
-     4.56741,
-     0.27065
-    ]
-   },
-   "open_uV": [
-    12.4063,
-    0.0218
-   ],
-   "points": 11222,
-   "share_open": 0.00272,
-   "sure": true,
-   "vntol": 1e-12
   },
   "tran": {
    "iterations": 1150,
@@ -903,31 +395,9 @@
  },
  "snap": {
   "files": {
-   ".fine": "fbb7ded3f5c2bd6e",
+   ".fine": "901d2e7ee5ed3ca4",
    ".ngspice": "a682e675d8c91020",
    ".txt": "22da0504eb228a6f"
-  },
-  "fine": {
-   "abstol": 1e-13,
-   "cap_ps": 0.001953125,
-   "ngspice_mV": {
-    "along lines": [
-     11.98444,
-     1.77362
-    ],
-    "at its points": [
-     5.89776,
-     1.13283
-    ]
-   },
-   "open_uV": [
-    84.1121,
-    0.087
-   ],
-   "points": 11592,
-   "share_open": 0.0143,
-   "sure": false,
-   "vntol": 1e-11
   },
   "tran": {
    "iterations": 406,
@@ -937,32 +407,10 @@
  },
  "sram_100": {
   "files": {
-   ".fine": "1e34b59f300de465",
+   ".fine": "89ff4cf5475e1371",
    ".ngspice": "a6a8d3bf19debd57",
    ".op": "134678af004ff47a",
    ".txt": "21980a6a9e1c0da2"
-  },
-  "fine": {
-   "abstol": 1e-14,
-   "cap_ps": 0.125,
-   "ngspice_mV": {
-    "along lines": [
-     98.74392,
-     3.22187
-    ],
-    "at its points": [
-     68.7475,
-     2.66109
-    ]
-   },
-   "open_uV": [
-    20.7119,
-    0.1243
-   ],
-   "points": 2254,
-   "share_open": 0.000301,
-   "sure": true,
-   "vntol": 1e-12
   },
   "op": {
    "iterations": 7,
@@ -980,6 +428,7 @@
  },
  "sram_10k": {
   "files": {
+   ".fine": "7db1ab6466b9e714",
    ".ngspice": "9101b4fec6d17381",
    ".txt": "3270f8b18fc7d8d1"
   },
@@ -991,32 +440,10 @@
  },
  "sram_1k": {
   "files": {
-   ".fine": "59fbda9a44c1dbd9",
+   ".fine": "f35ee9854d967977",
    ".ngspice": "e15dd25bd1fc798a",
    ".op": "79a290678647e4ad",
    ".txt": "7e15e356c14d563a"
-  },
-  "fine": {
-   "abstol": 1e-13,
-   "cap_ps": 0.125,
-   "ngspice_mV": {
-    "along lines": [
-     81.3891,
-     1.58085
-    ],
-    "at its points": [
-     57.20436,
-     1.37786
-    ]
-   },
-   "open_uV": [
-    5.931,
-    0.0713
-   ],
-   "points": 2109,
-   "share_open": 0.000104,
-   "sure": true,
-   "vntol": 1e-11
   },
   "op": {
    "iterations": 7,
@@ -1034,43 +461,9 @@
  },
  "tran_chain_100": {
   "files": {
-   ".fine": "186cc8e5b64ca6f8",
+   ".fine": "a0aa2818052e95db",
    ".ngspice": "08104da71e2c3c19",
    ".txt": "567e542383c0e5eb"
-  },
-  "fine": {
-   "abstol": 1e-15,
-   "cap_ps": 0.125,
-   "ngspice_mV": {
-    "along lines": [
-     15.26162,
-     0.76079
-    ],
-    "at its points": [
-     6.60815,
-     0.57601
-    ]
-   },
-   "open_uV": [
-    11.4557,
-    0.0343
-   ],
-   "points": 4191,
-   "share_open": 0.00173,
-   "sure": true,
-   "vntol": 1e-12
-  },
-  "tran": {
-   "iterations": 589,
-   "rejected": 0,
-   "steps": 231
-  }
- },
- "tran_chain_10k": {
-  "files": {
-   ".fine": "28d7ee06c75d90cf",
-   ".ngspice": "84aacdc3dbfa296d",
-   ".txt": "cf60b1fc5cdbfa42"
   },
   "tran": {
    "iterations": 589,
@@ -1080,31 +473,9 @@
  },
  "tran_chain_1k": {
   "files": {
-   ".fine": "a6cb4b1b2de73c5b",
+   ".fine": "5088f02626fb640d",
    ".ngspice": "47d7464ae5da8d3a",
    ".txt": "ac4ceac41e0e3bf5"
-  },
-  "fine": {
-   "abstol": 1e-14,
-   "cap_ps": 0.125,
-   "ngspice_mV": {
-    "along lines": [
-     15.26161,
-     0.24482
-    ],
-    "at its points": [
-     6.60815,
-     0.18539
-    ]
-   },
-   "open_uV": [
-    2.9432,
-    0.007
-   ],
-   "points": 4082,
-   "share_open": 0.000445,
-   "sure": true,
-   "vntol": 1e-12
   },
   "tran": {
    "iterations": 589,
@@ -1114,31 +485,9 @@
  },
  "tran_post_200": {
   "files": {
-   ".fine": "36ed255040bcbbad",
+   ".fine": "3b12f08e32f22e6c",
    ".ngspice": "b80c14cb3d51e60e",
    ".txt": "1dfe023a464c08b6"
-  },
-  "fine": {
-   "abstol": 1e-14,
-   "cap_ps": 0.125,
-   "ngspice_mV": {
-    "along lines": [
-     5.02258,
-     0.17381
-    ],
-    "at its points": [
-     2.40852,
-     0.16433
-    ]
-   },
-   "open_uV": [
-    2.9441,
-    0.0057
-   ],
-   "points": 4082,
-   "share_open": 0.00122,
-   "sure": true,
-   "vntol": 1e-12
   },
   "tran": {
    "iterations": 476,
@@ -1148,31 +497,9 @@
  },
  "tran_post_200_shuffled": {
   "files": {
-   ".fine": "ec8de8f1c840df12",
+   ".fine": "099f17a756b1a151",
    ".ngspice": "e855468aa96f1ef4",
    ".txt": "df85cb8adb00ad7b"
-  },
-  "fine": {
-   "abstol": 1e-14,
-   "cap_ps": 0.125,
-   "ngspice_mV": {
-    "along lines": [
-     5.02258,
-     0.17381
-    ],
-    "at its points": [
-     2.40852,
-     0.16433
-    ]
-   },
-   "open_uV": [
-    2.9441,
-    0.0057
-   ],
-   "points": 4082,
-   "share_open": 0.00122,
-   "sure": true,
-   "vntol": 1e-12
   },
   "tran": {
    "iterations": 476,
@@ -1182,6 +509,7 @@
  },
  "tran_post_2k": {
   "files": {
+   ".fine": "2a55fc523c1a53df",
    ".ngspice": "c8c9662fbf73c67b",
    ".txt": "982c57e964a54413"
   },
