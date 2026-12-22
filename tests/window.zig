@@ -118,7 +118,7 @@ fn offLevel(ran: Ran, watched: []const tran.Crossing, row: usize) !f64 {
 fn expectLoop(gpa: Allocator, circuit: *const Circuit, params: tran.Params, start: []const f64, ulps: f64) !void {
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
-    var bench: Bench = try .init(gpa, circuit);
+    var bench: Bench = try .init(gpa, testing.io, circuit);
     defer bench.deinit(gpa);
     const loop = try transient(gpa, arena.allocator(), circuit, params, 1, 1);
     var waveform: registry.analysis.Waveform = .{};
@@ -296,7 +296,7 @@ test "every accepted step of a window passes ngspice's test and stands on ngspic
     defer arena.deinit();
     for ([_]u32{ 4, 8, 16 }) |lanes| {
         const ran = try transient(gpa, arena.allocator(), &circuit, chainParams(start, print_step), lanes, 2);
-        const found = try fixture.certify(gpa, &circuit, chainParams(start, print_step), ran.data);
+        const found = try fixture.certify(gpa, testing.io, &circuit, chainParams(start, print_step), ran.data, .each_step);
         try testing.expect(found.cut <= ran.steps.rejected);
     }
 }
@@ -319,13 +319,13 @@ test "every window wider than one publishes the point after the last update, cha
     for ([_]f64{ print_step, 5 * print_step }) |step| {
         const params = chainParams(start, step);
         const loop = try transient(gpa, arena.allocator(), &circuit, params, 1, 1);
-        const ngspice = try fixture.certify(gpa, &circuit, params, loop.data);
+        const ngspice = try fixture.certify(gpa, testing.io, &circuit, params, loop.data, .each_step);
         // The loop, asked for the same point, is held to the same.
         var updating = params;
         updating.published = .updated;
         for ([_]u32{ 1, 2, 4, 8, 16 }) |lanes| {
             const ran = try transient(gpa, arena.allocator(), &circuit, updating, lanes, 2);
-            const found = try fixture.certify(gpa, &circuit, params, ran.data);
+            const found = try fixture.certify(gpa, testing.io, &circuit, params, ran.data, .each_step);
             try testing.expectApproxEqAbs(0, found.added, ngspice.added / 100);
         }
     }
@@ -440,7 +440,7 @@ test "a window that runs out of memory anywhere ends with the error and frees ev
         break :built try b.finish();
     };
     defer circuit.deinit();
-    var bench: Bench = try .init(testing.allocator, &circuit);
+    var bench: Bench = try .init(testing.allocator, testing.io, &circuit);
     defer bench.deinit(testing.allocator);
     try testing.checkAllAllocationFailures(testing.allocator, struct {
         fn attempt(gpa: Allocator, of: *Bench, on: *const Circuit) !void {
