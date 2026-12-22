@@ -16,7 +16,8 @@
 // bench: tran
 // hooks: couple
 // term: rounds
-// options: by, mean=1, rail=128, flow=0, stop=1e-3 (share of the first residual, in tolerances), most=400, width of r5w-W
+// options: by, mean=1, rail=128, flow=0, stop=1e-3 (share of the first residual, each row over its diagonal and ngspice's tolerance of its
+//          node; never satisfied from the start), floor=0 (or: under this many tolerances, whatever the share), most=400, width of r5w-W
 // kill: a constant-in-time preconditioner (free or window) is dead when, at every width from 16 to 128 on logic_1k, the
 //       dependent rounds (evaluations of the window plus applications of the preconditioner) are over half of the least a
 //       window of one needs with the same preconditioner; Newton's rounds within 5% of the exact sweep's
@@ -301,7 +302,7 @@ void hold(Coupled& s, const std::string& by, double mean, Pencil& pencil) {
 
 IDEA(couple, "cg-couple") {
     const std::string by = run.options.count("by") ? run.options.at("by") : "free";
-    const double mean = run.option("mean", 1), stop = run.option("stop", 1e-3);
+    const double mean = run.option("mean", 1), stop = run.option("stop", 1e-3), low = run.option("floor", 0);
     const int most = run.option("most", 400);
     auto pencil = std::make_shared<Pencil>();
     run.hooks.couple.replace(idea, [=](Run& run, std::vector<Vec>& dx) {
@@ -325,7 +326,7 @@ IDEA(couple, "cg-couple") {
         V.push_back(r);
         if (first > 0) for (double& v : V[0]) v /= first;
         int used = 0;
-        for (double left = first; first > 0 && left > stop * first && used < most; used++) {
+        for (double left = first; first > 0 && left > std::max(low, stop * first) && used < most; used++) {
             Vec y = V.back(), z, w;
             for (size_t i = 0; i < y.size(); i++) y[i] /= scale[i];
             s.precondition(y, z);
