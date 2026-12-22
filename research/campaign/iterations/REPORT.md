@@ -49,6 +49,8 @@ The relaxation is another loop: of these it uses only the published last iterate
 
 ## The relaxation
 
+**Accuracy disputed on five cases** by batch `combined`; until it agrees, no choice may rest on these speeds. Its rows are reproduced: loose defaults, and a missing fix (caa4318). Corrected, by its rule: inside on 22 of its 23 circuits, logic_100 at 1.002 (`dispute.py`, `logs/dispute_1.txt`).
+
 Seconds of the time loop, one core, interleaved with ngspice 45.2 KLU:
 
 | Turn on logic_10k | ngspice | First program | Packed |
