@@ -168,6 +168,7 @@ void ngspice_hooks(Run& run) {
     h.judge.ngspice(judge);
     h.bound.ngspice(bound);
     h.formula.ngspice(formula);
+    h.source.ngspice([](Run& r, const Lane& lane, size_t s) { return r.source_at(s, lane.time); });
     h.predict.ngspice(predict);
     h.evaluate.ngspice(evaluate);
     h.assemble.ngspice(assemble);

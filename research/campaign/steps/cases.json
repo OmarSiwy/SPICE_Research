@@ -1,0 +1,122 @@
+{
+ "grid_2k": {
+  "files": {
+   ".fine": "921a4bf9f43921f7",
+   ".ngspice": "5ec0c3736da5c2df",
+   ".txt": "7b5c46e3bc8703ce"
+  },
+  "tran": {
+   "iterations": 878,
+   "rejected": 0,
+   "steps": 439
+  }
+ },
+ "grid_400": {
+  "files": {
+   ".fine": "1291fd3b6d7986e8",
+   ".ngspice": "5105361b67083561",
+   ".txt": "e6843b0a3aab6791"
+  },
+  "tran": {
+   "iterations": 878,
+   "rejected": 0,
+   "steps": 439
+  }
+ },
+ "line_200": {
+  "files": {
+   ".fine": "78240fb334a6176c",
+   ".ngspice": "72e743c99a5a4df7",
+   ".txt": "2ef748a0757f0d97"
+  },
+  "tran": {
+   "iterations": 462,
+   "rejected": 0,
+   "steps": 231
+  }
+ },
+ "line_2k": {
+  "files": {
+   ".fine": "4d89c27ace2f9a4b",
+   ".ngspice": "6b8904ec0f6af835",
+   ".txt": "a186f5960a938cbe"
+  },
+  "tran": {
+   "iterations": 462,
+   "rejected": 0,
+   "steps": 231
+  }
+ },
+ "logic_10k": {
+  "files": {
+   ".fine": "9bde7d988b2fdf91",
+   ".ngspice": "e15864f6c37df30b",
+   ".txt": "7ca9a1e4c712b267"
+  },
+  "tran": {
+   "iterations": 286,
+   "rejected": 0,
+   "steps": 101
+  }
+ },
+ "mesh_16": {
+  "files": {
+   ".fine": "dd3311cecaa3a672",
+   ".ngspice": "d62e037b6a71aa16",
+   ".txt": "30bf97308776e953"
+  },
+  "tran": {
+   "iterations": 278,
+   "rejected": 0,
+   "steps": 119
+  }
+ },
+ "mesh_16_stiff": {
+  "files": {
+   ".fine": "29da737247784ad8",
+   ".ngspice": "ba1eb4791fe57472",
+   ".txt": "aace09a2e09a0ff7"
+  },
+  "tran": {
+   "iterations": 276,
+   "rejected": 0,
+   "steps": 119
+  }
+ },
+ "skew_150": {
+  "files": {
+   ".fine": "0a4f9702e79cdcd1",
+   ".ngspice": "bcaab5a7477b0b47",
+   ".txt": "ce2b7f75097cbfea"
+  },
+  "tran": {
+   "iterations": 5493,
+   "rejected": 0,
+   "steps": 2730
+  }
+ },
+ "skew_17": {
+  "files": {
+   ".fine": "04386f6e0a99abb4",
+   ".ngspice": "8c18f3251dc331cb",
+   ".txt": "3f32f7a27c3f2649"
+  },
+  "tran": {
+   "iterations": 658,
+   "rejected": 0,
+   "steps": 299
+  }
+ },
+ "skew_50": {
+  "files": {
+   ".fine": "8c042399cd2f7685",
+   ".ngspice": "c85e6fc9f238848f",
+   ".txt": "4967036a72479c07"
+  },
+  "tran": {
+   "iterations": 1989,
+   "rejected": 0,
+   "steps": 967
+  }
+ }
+}

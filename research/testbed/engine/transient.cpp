@@ -72,7 +72,7 @@ void linear_step(Run& run, size_t k, std::vector<Carry>& carry) {
 
     // Sources: their nodes move to the source's value; their columns go to the right side.
     std::fill(lane.dx.begin(), lane.dx.end(), 0);
-    for (size_t s = 0; s < c.sources.size(); s++) lane.dx[c.sources[s].node] = run.source_at(s, lane.time) - lane.x[c.sources[s].node];
+    for (size_t s = 0; s < c.sources.size(); s++) lane.dx[c.sources[s].node] = run.hooks.source(run, lane, s) - lane.x[c.sources[s].node];
     Vec y(c.unknowns);
     for (int u = 0; u < c.unknowns; u++) {
         const int n = c.node_of[u];
