@@ -346,7 +346,6 @@ const Spine = struct {
                         },
                         .form = @enumFromInt(@intFromEnum(placed.where.solve_form)),
                         .schedule = if (form_schedule.*) |*built| built else null,
-                        .fork_join_pairs = spine.session.machine.host.forkJoinPairs(),
                     } },
                     .dense_lu => .{ .dense_lu = &topology.dense.? },
                     .torn_krylov => .{ .torn_krylov = .{ .symbolic = &topology.torn.?, .precision = placed.where.preconditioner } },

@@ -23,13 +23,11 @@
 //! Contents:
 //! - `pub fn Plan(comptime width: comptime_int) type`: a structure's tiles.
 //!     - `pub const Mask`: the columns of a tile, one bit each.
-//!     - `pub fn init(gpa: Allocator, symbolic: *const Symbolic, lane_use_min: f64, breaks: []const bool) Allocator.Error!Self`
+//!     - `pub fn init(gpa: Allocator, symbolic: *const Symbolic, lane_use_min: f64) Allocator.Error!Self`
 //!     - `pub fn deinit(plan: *Self, gpa: Allocator) void`
-//!     - `pub fn unitCount(plan: *const Self) usize`
 //! - `pub const lane_use_min`: the share of a tile's lane-pairs its columns must use.
 //! - `pub fn pays(symbolic: *const Symbolic) bool`: whether a structure is thick enough to plan tiles for.
 //! - `pub fn refactor(comptime T: type, comptime width: comptime_int, tables: *const Symbolic, plan: *const Plan(width), values: []const T, planes: anytype, condition: []T, growth: []T, relative: f64, absolute: f64) bool`
-//! - `pub fn factorUnit(comptime T: type, comptime width: comptime_int, tables: *const Symbolic, plan: *const Plan(width), values: []const T, planes: anytype, estimates: *replay.Estimates(Lanes(T, 1)), unit: usize, relative: f64, absolute: f64, ready: anytype) void`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -82,15 +80,12 @@ pub fn Plan(comptime width: comptime_int) type {
         /// spend (every source step's and own step's L entries times
         /// `width`) is a tile; otherwise its first step is a column and
         /// the next window starts one step on. Supernodes do not bound a
-        /// tile (a column that does not name a source step keeps its
-        /// entries by its mask); a step where `breaks` is set does, when
-        /// `breaks` is not empty: a tile never holds it and the step
-        /// before it (the parallel factor's tasks). Allocates from `gpa`;
-        /// the caller owns the result and must `deinit` it with `gpa`.
-        /// Asserts that `lane_use_min` is a share.
-        pub fn init(gpa: Allocator, symbolic: *const Symbolic, lane_use_min_: f64, breaks: []const bool) Allocator.Error!Self {
+        /// tile: a column that does not name a source step keeps its
+        /// entries by its mask. Allocates from `gpa`; the caller owns the
+        /// result and must `deinit` it with `gpa`. Asserts that
+        /// `lane_use_min` is a share.
+        pub fn init(gpa: Allocator, symbolic: *const Symbolic, lane_use_min_: f64) Allocator.Error!Self {
             assert(lane_use_min_ >= 0 and lane_use_min_ <= 1);
-            assert(breaks.len == 0 or breaks.len == symbolic.n);
             const n = symbolic.n;
             var unit_starts: std.ArrayList(u32) = .empty;
             defer unit_starts.deinit(gpa);
@@ -109,11 +104,7 @@ pub fn Plan(comptime width: comptime_int) type {
             var plan: Self = .{ .unit_starts = &.{}, .source_starts = &.{}, .source_steps = &.{}, .source_masks = &.{}, .inner_masks = inner_masks, .tile_count = 0, .tiled_pairs = 0 };
             var start: u32 = 0;
             while (start < n) {
-                var end = @min(n, start + width);
-                if (breaks.len != 0) for (start + 1..end) |step| if (breaks[step]) {
-                    end = @intCast(step);
-                    break;
-                };
+                const end = @min(n, start + width);
                 const sources_from = source_steps.items.len;
                 var useful: u64 = 0;
                 for (start..end) |step| for (symbolic.upper_steps[symbolic.upper_starts[step]..symbolic.upper_starts[step + 1]]) |earlier| {
@@ -176,7 +167,7 @@ pub fn Plan(comptime width: comptime_int) type {
         }
 
         /// The units, columns and tiles.
-        pub fn unitCount(plan: *const Self) usize {
+        fn unitCount(plan: *const Self) usize {
             return plan.unit_starts.len - 1;
         }
     };
@@ -206,20 +197,15 @@ pub fn refactor(comptime T: type, comptime width: comptime_int, tables: *const S
     @memset(planes.work, 0);
     @memset(planes.tile, 0);
     var estimates: replay.Estimates(F) = .{};
-    for (0..plan.unitCount()) |unit| factorUnit(T, width, tables, plan, values, planes, &estimates, unit, relative, absolute, replay.NoWait{});
-    return estimates.finish(condition, growth, 0);
-}
-
-/// Unit `unit` of `plan`, a column (`replay.columnByRuns`) or a tile, each
-/// source run taken once `ready.waitSteps` says its steps are final: what
-/// `refactor` does per unit, for a worker of the parallel factor.
-pub fn factorUnit(comptime T: type, comptime width: comptime_int, tables: *const Symbolic, plan: *const Plan(width), values: []const T, planes: anytype, estimates: *replay.Estimates(Lanes(T, 1)), unit: usize, relative: f64, absolute: f64, ready: anytype) void {
-    const start = plan.unit_starts[unit];
-    if (plan.unit_starts[unit + 1] - start == 1) {
-        replay.columnByRuns(Lanes(T, 1), tables, values, planes, estimates, start, 1, 0, relative, absolute, ready);
-    } else {
-        tileStep(T, width, tables, plan, values, planes, estimates, unit, relative, absolute, ready);
+    for (0..plan.unitCount()) |unit| {
+        const start = plan.unit_starts[unit];
+        if (plan.unit_starts[unit + 1] - start == 1) {
+            replay.columnByRuns(F, tables, values, planes, &estimates, start, 1, 0, relative, absolute);
+        } else {
+            tileStep(T, width, tables, plan, values, planes, &estimates, unit, relative, absolute);
+        }
     }
+    return estimates.finish(condition, growth, 0);
 }
 
 // ---- private ----
@@ -229,7 +215,7 @@ pub fn factorUnit(comptime T: type, comptime width: comptime_int, tables: *const
 /// plane; every source run in step order (`run`); then its own steps in
 /// order, each finishing its column (pivot, L, test) and, as a source of
 /// the tile's later columns, subtracted from them.
-fn tileStep(comptime T: type, comptime width: comptime_int, tables: *const Symbolic, plan: *const Plan(width), values: []const T, planes: anytype, estimates: *replay.Estimates(Lanes(T, 1)), unit: usize, relative: f64, absolute: f64, ready: anytype) void {
+fn tileStep(comptime T: type, comptime width: comptime_int, tables: *const Symbolic, plan: *const Plan(width), values: []const T, planes: anytype, estimates: *replay.Estimates(Lanes(T, 1)), unit: usize, relative: f64, absolute: f64) void {
     const V = @Vector(width, T);
     const tile = planes.tile;
     const start = plan.unit_starts[unit];
@@ -253,7 +239,6 @@ fn tileStep(comptime T: type, comptime width: comptime_int, tables: *const Symbo
         while (at + length < sources.len and tables.supernode_of_step[sources[at + length]] == supernode) length += 1;
         // A column names a suffix of each supernode before it, so a run's steps are consecutive.
         assert(sources[at + length - 1] - sources[at] == length - 1);
-        ready.waitSteps(sources[at], sources[at + length - 1]);
         run(T, width, tables, planes, estimates, &cursors, sources[at..][0..length], masks[at..][0..length], tables.supernode_starts[supernode + 1] - 1);
         at += length;
     }
@@ -452,7 +437,7 @@ test "the tile replay is bitwise the column walk at every width, f64 and f32, fa
             const expected_failed = replay.refactorLanes(Lanes(T, 1), &symbolic, values, expected, expected_estimates[0..1], expected_estimates[1..2], symbolic.n, 1, 0, 1e-3, 1e-13);
             const widths = if (T == f64) .{ 1, 2, 4, 8 } else .{ 1, 4, 16 };
             inline for (widths) |width| for ([_]f64{ 0, lane_use_min }) |use| {
-                var plan: Plan(width) = try .init(gpa, &symbolic, use, &.{});
+                var plan: Plan(width) = try .init(gpa, &symbolic, use);
                 defer plan.deinit(gpa);
                 tiles_seen += plan.tile_count;
                 const planes = try allocatePlanes(T, gpa, &symbolic, width);

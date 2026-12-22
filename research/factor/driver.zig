@@ -24,7 +24,7 @@ const technique = techniques.Module(.charge_flux_mna);
 
 var measure_fresh = false;
 
-const Structure = enum { mesh, thick, post_200, post_2k, thin_ring, thin_ring_nd, post_2k_nd };
+const Structure = enum { mesh, thick, post_200, post_2k, thin_ring };
 
 pub fn main(init: std.process.Init) !void {
     const gpa = init.gpa;
@@ -55,8 +55,7 @@ fn build(gpa: Allocator, structure: Structure) !core.circuit.Circuit {
         .thick => circuits.sram(gpa, .{ .rows = 64, .columns = 192 }),
         .post_200 => circuits.cmosChain(gpa, .bsim4va, .{ .stages = 100, .segments = 10, .pulse = true, .n = n, .p = p }),
         .post_2k => circuits.cmosChain(gpa, .bsim4va, .{ .stages = 1000, .segments = 10, .pulse = true, .n = n, .p = p }),
-        .thin_ring, .thin_ring_nd => circuits.ring(gpa, .{ .stages = 6667, .segments = 10 }),
-        .post_2k_nd => circuits.cmosChain(gpa, .bsim4va, .{ .stages = 1000, .segments = 10, .pulse = true, .n = n, .p = p }),
+        .thin_ring => circuits.ring(gpa, .{ .stages = 6667, .segments = 10 }),
     };
 }
 
@@ -68,7 +67,7 @@ fn measure(gpa: Allocator, io: std.Io, structure: Structure) !void {
     var system = try technique.unknowns(gpa, &circuit, layout);
     defer system.deinit();
     const pattern = system.conductance.pattern;
-    var symbolic: sparse_lu.Symbolic = try .init(gpa, pattern, if (structure == .thin_ring_nd or structure == .post_2k_nd) .nested_dissection else .minimum_degree);
+    var symbolic: sparse_lu.Symbolic = try .init(gpa, pattern, .minimum_degree);
     defer symbolic.deinit(gpa);
     const counts = symbolic.counts;
     std.debug.print("{s}: n {d}, slots {d}, pairs {d}, nnz(L+U) {d}, depth {d}, widest front {d}, supernodes {d}, widest {d}\n", .{
@@ -102,12 +101,12 @@ fn timePaths(gpa: Allocator, io: std.Io, symbolic: *const sparse_lu.Symbolic, fu
     const repeats: u32 = @intCast(std.math.clamp(@divTrunc(400_000_000, counts.pairs + 10 * @as(u64, symbolic.n)), 3, 2000));
     _ = replay(.columns, symbolic, values, reference, estimates[0..2], relative, absolute);
     const width = sparse_lu.front.tileWidth(f64);
-    var plan: sparse_lu.tile.Plan(width) = try .init(gpa, symbolic, sparse_lu.tile.lane_use_min, &.{});
+    var plan: sparse_lu.tile.Plan(width) = try .init(gpa, symbolic, sparse_lu.tile.lane_use_min);
     defer plan.deinit(gpa);
     std.debug.print("  tiles {d} of width {d}, {d:.3} of the pairs\n", .{ plan.tile_count, width, @as(f64, @floatFromInt(plan.tiled_pairs)) / pairs });
     const tile_plane = try gpa.alloc(f64, @as(usize, symbolic.n) * 16);
     defer gpa.free(tile_plane);
-    var plan16: sparse_lu.tile.Plan(16) = try .init(gpa, symbolic, sparse_lu.tile.lane_use_min, &.{});
+    var plan16: sparse_lu.tile.Plan(16) = try .init(gpa, symbolic, sparse_lu.tile.lane_use_min);
     defer plan16.deinit(gpa);
     std.debug.print("  tiles {d} of width 16, {d:.3} of the pairs\n", .{ plan16.tile_count, @as(f64, @floatFromInt(plan16.tiled_pairs)) / pairs });
     const tiled16: Tiled = .{ .lower = planes.lower, .upper = planes.upper, .diagonal = planes.diagonal, .work = planes.work, .tile = tile_plane };
@@ -126,10 +125,9 @@ fn timePaths(gpa: Allocator, io: std.Io, symbolic: *const sparse_lu.Symbolic, fu
         }
         std.mem.sort(u64, &times, {}, std.sort.asc(u64));
         const per: f64 = @as(f64, @floatFromInt(times[2])) / @as(f64, @floatFromInt(repeats));
-        const got = planes;
-        const same = std.mem.eql(u8, std.mem.sliceAsBytes(got.lower), std.mem.sliceAsBytes(reference.lower)) and
-            std.mem.eql(u8, std.mem.sliceAsBytes(got.upper), std.mem.sliceAsBytes(reference.upper)) and
-            std.mem.eql(u8, std.mem.sliceAsBytes(got.diagonal), std.mem.sliceAsBytes(reference.diagonal));
+        const same = std.mem.eql(u8, std.mem.sliceAsBytes(planes.lower), std.mem.sliceAsBytes(reference.lower)) and
+            std.mem.eql(u8, std.mem.sliceAsBytes(planes.upper), std.mem.sliceAsBytes(reference.upper)) and
+            std.mem.eql(u8, std.mem.sliceAsBytes(planes.diagonal), std.mem.sliceAsBytes(reference.diagonal));
         std.debug.print("  {s:<12} {d:>10.3} us/factor {d:>7.3} ns/pair  bitwise {}\n", .{ @tagName(path), per / 1e3, per / pairs, same });
     }
     if (measure_fresh and symbolic.counts.pairs == fundamental_pairs) try fresh(gpa, io, symbolic, values);

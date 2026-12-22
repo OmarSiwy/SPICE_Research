@@ -28,7 +28,6 @@
 //! - `pub const transversal`: the zero-free diagonal, which P4's waves match equations by (`transversal.zig`).
 //! - `pub const front`: the dense-front kernel, its implementations named by `front.Kernel` (`front.zig`).
 //! - `pub const tile`: the supernode-panel update, a structure's tiles and the replay by them (`tile.zig`).
-//! - `pub const parallel`: the parallel factor of one lane (`parallel.zig`).
 //! - `pub const relax`: relaxed supernodes, a structure amalgamated with explicit zeros (`relax.zig`).
 //! - `pub const solve_forms`: replay, inverted blocks and inverse products, with a factor per lane or one shared (`solve_forms.zig`).
 //! - `pub const Element`, `pub const Split`: the element a factor holds, and a complex plane (`element.zig`).
@@ -71,11 +70,8 @@ pub const solve_forms = @import("solve_forms.zig");
 pub const front = @import("front.zig");
 /// The supernode-panel update: a structure's tiles and the replay by them.
 pub const tile = @import("tile.zig");
-/// The parallel factor of one lane.
-pub const parallel = @import("parallel.zig");
 /// Relaxed supernodes: a structure amalgamated, with explicit zeros.
 pub const relax = @import("relax.zig");
-
 const Lanes = core.lanes.Lanes;
 
 /// R5 (`solveTransposed`, the transpose on the same factors) and R6
@@ -218,11 +214,6 @@ pub fn NumericOf(comptime kind: element.Kind) type {
         tiles: ?TilePlan = null,
         /// That lane's tile plane: `tile_width` entries per step, zero between factors.
         tile_plane: []f64 = &.{},
-        /// The pool's fork and join priced in pairs (the machine file's,
-        /// set by the caller), or null: a one-lane factor stays on one thread.
-        fork_join_pairs: ?u64 = null,
-        /// The seat's split over the pool's workers, when it pays (K27).
-        schedule: ?parallel.Schedule = null,
 
         const Self = @This();
         /// A value plane of this factor's element.
@@ -305,7 +296,7 @@ pub fn factor(ordered: *const Symbolic, numeric: anytype, values: @TypeOf(numeri
     const lanes = numeric.lane_count;
     assert(lengthOf(values) == ordered.step_of_slot.len * lanes);
     if (numeric.seat == .none) {
-        try allocatePlanes(numeric, gpa, ordered, pool.workerCount());
+        try allocatePlanes(numeric, gpa, ordered);
         numeric.seat = .{ .borrowed = ordered };
     }
     if (numeric.seat == .borrowed) assert(numeric.seat.borrowed == ordered);
@@ -328,7 +319,7 @@ pub fn factor(ordered: *const Symbolic, numeric: anytype, values: @TypeOf(numeri
         rest = lanes;
         for (0..lanes) |lane| {
             if (!numeric.singular[lane]) continue;
-            pairs += try freshFactor(ordered, numeric, values, pivoting, gpa, @intCast(lane), .seat, pool.workerCount());
+            pairs += try freshFactor(ordered, numeric, values, pivoting, gpa, @intCast(lane), .seat);
             if (numeric.singular[lane]) continue;
             rest = lane + 1;
             break;
@@ -341,7 +332,7 @@ pub fn factor(ordered: *const Symbolic, numeric: anytype, values: @TypeOf(numeri
         }
     }
     for (rest..lanes) |lane| {
-        if (numeric.singular[lane]) pairs += try freshFactor(ordered, numeric, values, pivoting, gpa, @intCast(lane), .keep, pool.workerCount());
+        if (numeric.singular[lane]) pairs += try freshFactor(ordered, numeric, values, pivoting, gpa, @intCast(lane), .keep);
     }
     for (numeric.epoch_of_lane) |*epoch| {
         if (epoch.* == trial) epoch.* = shared;
@@ -499,20 +490,6 @@ fn solveWith(comptime orientation: Orientation, numeric: anytype, applied: Appli
 fn replayPlanes(numeric: anytype, values: @TypeOf(numeric.*).Values, pivoting: Pivoting, pool: *exec.Pool, width: exec.Width) u64 {
     const Batch = @TypeOf(numeric.*);
     const structure = numeric.structure().?;
-    const pairs = structure.counts.pairs * planeLaneCount(numeric.epoch_of_lane);
-    // One real lane with a schedule factors on the whole pool (K27), the
-    // same bits as its tiles on one thread.
-    if (comptime element.kindOf(Batch.Plane) == .real) if (numeric.schedule) |*schedule| {
-        assert(numeric.lane_count == 1);
-        if (holdsPlaneLane(numeric.epoch_of_lane) and pool.workerCount() >= schedule.workers) {
-            const condition = numeric.condition[0..1].*;
-            const growth = numeric.growth[0..1].*;
-            const planes = .{ .lower = numeric.lower, .upper = numeric.upper, .diagonal = numeric.diagonal, .work = numeric.work, .tile = numeric.tile_plane };
-            const failed = parallel.refactor(f64, tile_width, schedule, structure, &numeric.tiles.?, values, planes, numeric.condition, numeric.growth, pivoting.relative, pivoting.absolute, pool);
-            settle(Lanes(f64, 1), numeric, structure, pivoting.relative, 0, failed, condition, growth);
-            return pairs;
-        }
-    };
     const Context = struct { structure: *const Symbolic, numeric: *Batch, values: Batch.Values, pivoting: Pivoting };
     const context: Context = .{ .structure = structure, .numeric = numeric, .values = values, .pivoting = pivoting };
     groups.run(pool, width, numeric.lane_count, &context, struct {
@@ -536,31 +513,23 @@ fn replayPlanes(numeric: anytype, values: @TypeOf(numeric.*).Values, pivoting: P
                 else
                     replay.refactorLanes(F, tables, shared_context.values, batch, batch.condition, batch.growth, tables.n, batch.lane_count, first, thresholds.relative, thresholds.absolute);
             };
-            settle(F, batch, tables, thresholds.relative, first, failed, condition, growth);
+            var lanes_failed: [F.width]bool = @splat(false);
+            var mask = F.each(failed);
+            while (mask.next()) |lane| lanes_failed[lane] = true;
+            for (batch.epoch_of_lane[first..][0..F.width], batch.singular[first..][0..F.width], lanes_failed, condition, growth, first..) |epoch, *flag, lane_failed, kept_condition, kept_growth, lane| {
+                if (epoch != shared and epoch != trial) {
+                    batch.condition[lane] = kept_condition;
+                    batch.growth[lane] = kept_growth;
+                    continue;
+                }
+                flag.* = lane_failed;
+                if (comptime element.kindOf(Batch.Plane) == .real) {
+                    if (epoch == trial and !lane_failed) flag.* = !trialHolds(batch, tables, thresholds.relative, lane);
+                }
+            }
         }
     }.group);
-    return pairs;
-}
-
-/// After a replay of the group of lanes at `first`: each lane on the
-/// planes (or on trial) takes its failure, a real lane on trial also
-/// `trialHolds`; a lane off them gets back the estimates it had
-/// (`condition`, `growth`), which the replay wrote over.
-fn settle(comptime F: type, batch: anytype, tables: *const Symbolic, relative: f64, first: usize, failed: F.Mask, condition: [F.width]f64, growth: [F.width]f64) void {
-    var lanes_failed: [F.width]bool = @splat(false);
-    var mask = F.each(failed);
-    while (mask.next()) |lane| lanes_failed[lane] = true;
-    for (batch.epoch_of_lane[first..][0..F.width], batch.singular[first..][0..F.width], lanes_failed, condition, growth, first..) |epoch, *flag, lane_failed, kept_condition, kept_growth, lane| {
-        if (epoch != shared and epoch != trial) {
-            batch.condition[lane] = kept_condition;
-            batch.growth[lane] = kept_growth;
-            continue;
-        }
-        flag.* = lane_failed;
-        if (comptime element.kindOf(@TypeOf(batch.*).Plane) == .real) {
-            if (epoch == trial and !lane_failed) flag.* = !trialHolds(batch, tables, relative, lane);
-        }
-    }
+    return structure.counts.pairs * planeLaneCount(numeric.epoch_of_lane);
 }
 
 /// Each lane on a factor of its own replayed alone at width 1, its
@@ -618,7 +587,7 @@ fn trialHolds(numeric: *const Numeric, structure: *const Symbolic, relative: f64
 /// `placement` says, its structure seats the planes and the lane goes on
 /// them, or the lane keeps the factor in its slot of `own`. A singular
 /// lane is marked and keeps no factor. Returns the factor's multiply-add pairs.
-fn freshFactor(ordered: *const Symbolic, numeric: anytype, values: @TypeOf(numeric.*).Values, pivoting: Pivoting, gpa: Allocator, lane: u32, placement: Placement, workers: u32) Allocator.Error!u64 {
+fn freshFactor(ordered: *const Symbolic, numeric: anytype, values: @TypeOf(numeric.*).Values, pivoting: Pivoting, gpa: Allocator, lane: u32, placement: Placement) Allocator.Error!u64 {
     const lanes = numeric.lane_count;
     const previous = numeric.epoch_of_lane[lane];
     var fresh = pivot.factor(gpa, ordered, values, lane, lanes, pivoting) catch |err| switch (err) {
@@ -643,7 +612,7 @@ fn freshFactor(ordered: *const Symbolic, numeric: anytype, values: @TypeOf(numer
         .seat => {
             errdefer fresh.deinit(gpa);
             freePlanes(numeric, gpa);
-            try allocatePlanes(numeric, gpa, &fresh.symbolic, workers);
+            try allocatePlanes(numeric, gpa, &fresh.symbolic);
             placeOnPlanes(numeric, &fresh, lane);
             numeric.deviations = fresh.deviations;
             fresh.deviations = &.{};
@@ -714,15 +683,12 @@ fn admitsTrials(numeric: anytype) bool {
     return numeric.deviations.len == 0 or comptime element.kindOf(@TypeOf(numeric.*).Plane) == .real;
 }
 
-/// Allocates the planes of every lane on `structure`. For one real lane
-/// it also lays out how the lane replays: split over `workers` workers
-/// where the schedule beats one thread by the pool's fork and join
-/// (`parallel.zig`), by tiles where tiles pay (`tile.pays`) or the
-/// schedule needs units, by runs or columns otherwise.
-fn allocatePlanes(numeric: anytype, gpa: Allocator, structure: *const Symbolic, workers: u32) Allocator.Error!void {
+/// Allocates the planes of every lane on `structure`, and for one real
+/// lane on a structure where tiles pay (`tile.pays`) its tiles and tile plane.
+fn allocatePlanes(numeric: anytype, gpa: Allocator, structure: *const Symbolic) Allocator.Error!void {
     const kind = comptime element.kindOf(@TypeOf(numeric.*).Plane);
     assert(numeric.seat == .none);
-    assert(numeric.tiles == null and numeric.schedule == null);
+    assert(numeric.tiles == null);
     const lanes: usize = numeric.lane_count;
     const n: usize = structure.n;
     const lower = try element.allocate(gpa, kind, structure.lower_steps.len * lanes);
@@ -733,26 +699,15 @@ fn allocatePlanes(numeric: anytype, gpa: Allocator, structure: *const Symbolic, 
     errdefer element.free(gpa, diagonal);
     const work = try element.allocate(gpa, kind, n * lanes);
     errdefer element.free(gpa, work);
-    if (kind == .real and lanes == 1) {
-        var schedule: ?parallel.Schedule = if (numeric.fork_join_pairs) |pairs| (if (workers >= 2) try parallel.Schedule.init(gpa, structure, @min(workers, parallel.workers_max), .{ .fork_join_pairs = pairs }) else null) else null;
-        errdefer if (schedule) |*made| made.deinit(gpa);
-        if (schedule != null or tile.pays(structure)) {
-            // Tiles where they pay; a schedule without them still needs units, nearly all columns.
-            const use = if (tile.pays(structure)) tile.lane_use_min else 1;
-            var plan: TilePlan = try .init(gpa, structure, use, if (schedule) |made| made.breaks else &.{});
+    if (kind == .real and lanes == 1 and tile.pays(structure)) {
+        var plan: TilePlan = try .init(gpa, structure, tile.lane_use_min);
+        if (plan.tile_count == 0) {
+            plan.deinit(gpa);
+        } else {
             errdefer plan.deinit(gpa);
-            if (schedule) |*made| if (!try made.assign(gpa, structure, &plan, tile_width)) {
-                made.deinit(gpa);
-                schedule = null;
-            };
-            if (plan.tile_count == 0 and schedule == null) {
-                plan.deinit(gpa);
-            } else {
-                numeric.tile_plane = try gpa.alloc(f64, n * tile_width);
-                @memset(numeric.tile_plane, 0);
-                numeric.tiles = plan;
-                numeric.schedule = schedule;
-            }
+            numeric.tile_plane = try gpa.alloc(f64, n * tile_width);
+            @memset(numeric.tile_plane, 0);
+            numeric.tiles = plan;
         }
     }
     numeric.lower = lower;
@@ -771,8 +726,6 @@ fn freePlanes(numeric: anytype, gpa: Allocator) void {
     inline for (.{ numeric.lower, numeric.upper, numeric.diagonal, numeric.work }) |plane| element.free(gpa, plane);
     if (numeric.tiles) |*plan| plan.deinit(gpa);
     numeric.tiles = null;
-    if (numeric.schedule) |*schedule| schedule.deinit(gpa);
-    numeric.schedule = null;
     gpa.free(numeric.tile_plane);
     numeric.tile_plane = &.{};
     gpa.free(numeric.deviations);
@@ -804,7 +757,6 @@ test {
     _ = tile;
     _ = relax;
     _ = @import("etree.zig");
-    _ = parallel;
 }
 
 const testing = std.testing;
