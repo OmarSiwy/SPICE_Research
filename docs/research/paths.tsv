@@ -88,7 +88,7 @@ ES-op-lanes	closed, measured: its verdict	not judged
 ES-partial	closed, measured: its verdict	closed, counted: 99.2 to 100% of the pairs are redone, and what is skipped does not shorten the chain to the root, which is the time there
 ES-qpred	closed, measured: its verdict	closed, counted: as r5t-C5: 1.1 to 1.5 times the waits of the line in a window of 32 on five of six circuits
 ES-reorder-inst	closed, argued: its verdict	closed, measured: mixing regions in a warp cost under 0.5% of a card run in ESpice, whose kernel has branches; the straight-line kernel has none, so the order cannot matter to it at all. Sorting for memory: the scattered reads of a round are priced at 1.2x the loop between best and worst, which is a question of layout (bytes.txt), not of the devices' order
-es-retry	closed, measured: its verdict	not judged
+es-retry	closed, measured: its verdict	closed, counted and priced: r5t-C1 with two tries: 7 to 17% of the rounds at best for 26 to 52% more of the loop's time
 ES-rung	closed, measured: its verdict	closed, measured: which rung to give up is the same question on any machine, and neither a repeated iterate nor a budget answered it
 es-SoA	closed, measured: its verdict	closed, measured: it is a layout for code with branches. ESpice's branching BSIM4 has a slope of about 15 ns a transistor on an H100 and 21 on an A100, the straight-line one 0.44 and 0.75
 ES-subtree	closed, measured: its verdict	closed, priced: independent subtrees leave the trunk's chain; a factor alone would have to fit in 152 levels to match a round's whole solve on an H100, and logic_10k has 490
@@ -218,7 +218,7 @@ r5s-D7	closed, argued: its verdict	closed, priced: one solve a step is 39 ms for
 r5s-D8	closed, argued: its verdict	closed, priced: the pull is 1.6% of the loop of logic_10k and each colour costs a launch of 3.3 us
 r5s-D9	changes no cost	changes no cost
 r5s-S6	changes no cost	changes no cost
-r5t-C1	closed, measured: its verdict	not judged
+r5t-C1	closed, measured: its verdict	closed, counted and priced: the first wrong step of a window is one the error test shortens in 2 of 30 rounds on sram_10k, 4 of 23 on logic_10k and 17 of 112 on logic_1k, so trying two lengths there saves 7 to 17% of the rounds at best; the steps behind each try have to be solved twice, 26 to 52% more of the loop's time on an H100
 r5t-C12	closed, measured: its verdict	closed: the same option as ng-bypass, judged there: 1.6 to 3.3 mV of error on any machine, for 4 to 6% of the loop at most (priced)
 r5t-C3	closed, measured: its verdict	closed, counted: it is r3-MGRIT with two levels. On transistors the finest level alone takes about the 60 rounds the whole window takes on logic_100 at W = 64, and the coarse pass adds 110 to 390 in a row. A cheaper coarse model does not help: at one step at a time a round there is launches and waits, not evaluation
 r5t-C4	closed, argued: its verdict	taken there: ParaExp with r3-X6 makes a linear run one round of independent complex solves (counted, 24 for 462 in a row); PFASST is closed with r3-MGRIT

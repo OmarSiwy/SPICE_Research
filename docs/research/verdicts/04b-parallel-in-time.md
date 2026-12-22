@@ -95,6 +95,8 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). The owner's
 
 ### r5t-C1 Trying several step sizes at once: DISCARDED
 
+**2026-12-22, campaign, both paths.** Judged for a window on a card, where a second try is more lanes in the same launch. Rejections are 0, 0 and 3 on three circuits of 10,000 transistors. Counting every step that the error test makes shorter than the window assumed, not only the rejected ones, gives the bound in the ledger: 7 to 17% of the rounds. Its price is a second copy of every step behind the try, half a window to a whole one: evaluation and bytes are 11.1 of the 21.5 ms of `logic_10k`, so 26 to 52% more. What does cost a window many rounds is another guess, the step behind a corner: [r5w-W](04b-parallel-in-time.md#r5w-w-newton-over-a-window-of-time-steps-taken-building-with-ce-publish), option `corner`. [counts](../../../research/campaign/paths/logs/known-2.txt).
+
 - **What it is.** Run the truncation test for a few candidate steps in parallel and take the largest that passes.
 - **Reasoning.** No quiet case has a rejection to save.
 - **Assumed; does it still hold?** On the busy set, with the correct bound, at most 5 rejections in 422 attempts. Holds.

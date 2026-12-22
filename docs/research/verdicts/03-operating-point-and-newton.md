@@ -302,6 +302,8 @@ Topic file: [03-operating-point-and-newton.md](../03-operating-point-and-newton.
 
 ### es-retry Speculative retry lanes: DISCARDED
 
+**2026-12-22, campaign, both paths.** On a card: closed, counted and priced: r5t-C1 with two tries: 7 to 17% of the rounds at best for 26 to 52% more of the loop's time. Arithmetic: [shares](../../../research/campaign/paths/shares.txt).
+
 **Settled 2026-12-22 (check): `closed: measured`.** Lanes disagreed (linear: closed: argued). Counted: 0 to 5 rejections a run. `ES-spec` was also written `ES-SPEC` for another idea, now ES-ARMS.
 
 - **What it is.** Run the next attempt at two step sizes side by side in case the first is rejected.
