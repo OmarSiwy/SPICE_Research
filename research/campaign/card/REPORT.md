@@ -62,7 +62,7 @@ ngspice needs 7.2 s on one EPYC core, so 50x allows 140 ms, and 80 against 16 th
 - Every card time but the evaluation. Scattered reads and all other kernels are unmeasured.
 - One container a card for run 1; not repeated. The one-command run itself is untested.
 - Errors were read against the references of before 14:00; the classes rest on added error, which does not use them except through the 1% share.
-- The two layouts have synthetic device values and no ngspice run beside them. The largest, 73,000 unknowns, was not tried.
+- The two layouts have synthetic device values. The largest, 73,000 unknowns, was not tried. (Corrected in the second sitting: this line said there was no ngspice run beside them. There is: 167 steps against 164 of the testbed without any idea and of every window here. They part only in the first 95 ps, where ngspice's deck starts with another first step and a corner at 10 ps, and share 152 time points. The windows keep the testbed's steps.)
 - Counts I voided on the way: a stale right side (6 times too many rounds), a wrong fix of the clock (0.28 V), two rows under a name that ran something else. Each was caught by a check against an exact twin, so I would trust a new variant only with such a check.
 - Layouts: I called `block` the main line before counting the whole device-free matrix there, which beats it 2.2 times on `digital_pll`.
 - `block` was shaped on `logic_1k` and confirmed on others; no circuit was held back as unseen.
