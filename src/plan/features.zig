@@ -110,11 +110,11 @@ pub const FixedNodes = enum(u8) {
 pub const Features = struct {
     family: Family,
 
-    /// N: unknowns of the system.
+    /// N: unknowns of the matrix that is factored (`fixed_nodes`).
     unknowns: u32,
     /// m: device instances, all models together.
     devices: u32,
-    /// z: structural nonzeros of the Jacobian.
+    /// z: structural nonzeros of that matrix.
     jacobian_nonzeros: u64,
     /// z_LU, nnz(L+U): structural nonzeros of the factors.
     factor_nonzeros: u64,

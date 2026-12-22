@@ -13,7 +13,7 @@
 //!
 //! Contents:
 //! - `pub const Analysis = struct`: what an analysis says of one batch.
-//! - `pub fn of(circuit: *const Circuit, jacobian_nonzeros: u64, counts: sparse_lu.Counts, dissected: ?sparse_lu.Counts, trial: ?admission.Trial, analysis: Analysis, kernels: []plan.ModelCount) plan.Features`
+//! - `pub fn of(circuit: *const Circuit, factored: Pattern, counts: sparse_lu.Counts, dissected: ?sparse_lu.Counts, trial: ?admission.Trial, analysis: Analysis, kernels: []plan.ModelCount) plan.Features`
 //! - `pub fn pinsFor(overrides: plan.Overrides, family: plan.Family, chooses_start: bool) plan.Overrides`: the pins that reach a family's batches.
 
 const std = @import("std");
@@ -25,6 +25,7 @@ const plan = @import("plan");
 const admission = @import("admission.zig");
 const sparse_lu = solver.linear.sparse_lu;
 const Circuit = core.circuit.Circuit;
+const Pattern = core.pattern.Pattern;
 
 /// What the analysis and the schedule say of one lane batch.
 pub const Analysis = struct {
@@ -46,7 +47,8 @@ pub const Analysis = struct {
     chooses_start: bool = true,
 };
 
-/// The features of one lane batch. `counts` are the symbolic step's under
+/// The features of one lane batch. `factored` is the pattern the factor
+/// takes, the whole matrix or the one without the fixed nodes; `counts` are the symbolic step's under
 /// minimum degree and `dissected` its counts under nested dissection, when
 /// it built them, each under the sequence a pivot keeps while it passes
 /// its test; a lane whose first factor pivots elsewhere stores and costs
@@ -56,7 +58,7 @@ pub const Analysis = struct {
 /// order, and is what `models` points at.
 /// Asserts that `kernels` holds one entry per device batch and that the
 /// circuit has an unknown.
-pub fn of(circuit: *const Circuit, jacobian_nonzeros: u64, counts: sparse_lu.Counts, dissected: ?sparse_lu.Counts, trial: ?admission.Trial, analysis: Analysis, kernels: []plan.ModelCount) plan.Features {
+pub fn of(circuit: *const Circuit, factored: Pattern, counts: sparse_lu.Counts, dissected: ?sparse_lu.Counts, trial: ?admission.Trial, analysis: Analysis, kernels: []plan.ModelCount) plan.Features {
     assert(kernels.len == circuit.batches.len);
     assert(circuit.unknown_count >= 1);
     var instances: u32 = 0;
@@ -78,9 +80,9 @@ pub fn of(circuit: *const Circuit, jacobian_nonzeros: u64, counts: sparse_lu.Cou
     const devices = instances + linear;
     const features: plan.Features = .{
         .family = analysis.family,
-        .unknowns = circuit.unknown_count,
+        .unknowns = factored.unknownCount(),
         .devices = devices,
-        .jacobian_nonzeros = jacobian_nonzeros,
+        .jacobian_nonzeros = factored.slotCount(),
         .factor_nonzeros = counts.nonzeros,
         .newton_iterations = analysis.newton_iterations,
         .lanes = analysis.lanes,

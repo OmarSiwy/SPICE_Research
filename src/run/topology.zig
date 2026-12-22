@@ -8,6 +8,7 @@
 //! Contents:
 //! - `pub const Topology = struct`
 //!     - `pub fn init(gpa: Allocator, session: Session) sparse_lu.Error!Topology`
+//!     - `pub fn factored(topology: *const Topology) Pattern`
 //!     - `pub fn extend(topology: *Topology, gpa: Allocator, session: Session) sparse_lu.Error!void`
 //!     - `pub fn deinit(topology: *Topology, gpa: Allocator) void`
 
@@ -20,6 +21,7 @@ const techniques = @import("techniques");
 const plan = @import("plan");
 const admission = @import("admission.zig");
 const Session = @import("root.zig").Session;
+const Pattern = core.pattern.Pattern;
 const sparse_lu = solver.linear.sparse_lu;
 const dense_lu = solver.linear.dense_lu;
 const torn_krylov = solver.linear.torn_krylov;
@@ -56,6 +58,11 @@ pub const Topology = struct {
     pub fn init(gpa: Allocator, session: Session) sparse_lu.Error!Topology {
         const static = admission.readsNoCharge(session.queries);
         return buildOn(gpa, session, static) catch |err| if (static and err == error.StructurallySingular) buildOn(gpa, session, false) else err;
+    }
+
+    /// The pattern the direct solvers factor: the whole matrix, or the one without the fixed nodes.
+    pub fn factored(topology: *const Topology) Pattern {
+        return factoredOf(&topology.system);
     }
 
     /// The parts of the topology that borrow its own fields, built once it
@@ -98,6 +105,10 @@ pub const Topology = struct {
 
     // ---- private ----
 
+    fn factoredOf(system: *const techniques.Module(.charge_flux_mna).System) Pattern {
+        return if (system.reduced) |*reduced| reduced.split.pattern else system.conductance.pattern;
+    }
+
     fn buildOn(gpa: Allocator, session: Session, static: bool) sparse_lu.Error!Topology {
         var layout: assembly.Layout = try .init(gpa, session.circuit);
         errdefer layout.deinit(gpa);
@@ -107,7 +118,7 @@ pub const Topology = struct {
         // The factor's matrix: without the nodes that ideal sources fix, where the whole session allows it (AS1).
         var fixed = try admission.fixedNodes(gpa, session.circuit, session.overrides, session.contract, session.queries);
         if (fixed == .taken_out and !try technique.reduce(&system, gpa, session.circuit)) fixed = .none;
-        const pattern = if (system.reduced) |reduced| reduced.split.pattern else system.conductance.pattern;
+        const pattern = factoredOf(&system);
         var sparse: sparse_lu.Symbolic = try .init(gpa, pattern, .minimum_degree);
         errdefer sparse.deinit(gpa);
         // Nested dissection's symbolic step where a pin asks for it or its counts repay it (DECISIONS OR3).
