@@ -392,6 +392,7 @@ void StaleSolver::solve(const Vec& values, const Vec& chosen, Vec& y, Counts& co
         join(std::move(again));
     }
     const size_t old = space.size();
+    if (old) count.notes["kept_directions"] += old;
     int used = 0, before = 0;       // directions on the factor in use, and on those given up
     bool fresh = false, renewed = false;
     long given = 0;                 // entries the given-up ones read

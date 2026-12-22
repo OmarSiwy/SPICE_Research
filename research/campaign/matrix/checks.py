@@ -32,8 +32,8 @@ def main():
         order = os.path.join(HERE, "orders", case + ".metis.order")
         wave = os.path.join(D, "check.wave")
         dump = os.path.join(D, case + ".check.dump")
-        for keep in (0, 2, 4, 8):
-            r = judge.simulate(case, "Y5c,ce-publish", [*STOP, f"recycle={keep}"], wave)
+        for keep in (0, 2, 4, 6, 8):
+            r = judge.simulate(case, "mx-incomplete,ce-publish", [*STOP, "incomplete=1e-3", f"recycle={keep}"], wave)
             print(case, "recycle", keep, r.get("refused") or (r["counts"]["iterations"], r["counts"]["factors"], r["counts"]["solves"], r["notes"]), flush=True)
         judge.simulate(case, "mx-incomplete,ce-publish", [*STOP, "incomplete=1e-3", f"dump={dump}", "dump_at=200"], wave)
         for cut in ("0", "1e-6", "1e-4", "1e-3"):
