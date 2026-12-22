@@ -65,7 +65,19 @@ def at(points, time):
     return math.exp(math.log(e0) + (math.log(time) - math.log(t0)) / (math.log(t1) - math.log(t0)) * (math.log(e1) - math.log(e0)))
 
 
+def stops(cases):
+    for case in cases:
+        truth = Truth(case)
+        exact = run(case, truth, "c-ros3p", [])
+        print(f"{case}: exact factor {exact[2][0]:.3f} {exact[2][1]:.4f} mV", flush=True)
+        for share in ("1e-2", "1e-3", "1e-4", "1e-5"):
+            r = run(case, truth, "c-ros3p,Y5c", [f"share={share}", "relative=1"])
+            print(f"  share={share} " + (r if isinstance(r, str) else f"{r[0]['steps']} steps, {r[0]['solves'] / r[0]['iterations'] / 3:.2f} sweeps a solve, {r[1][0]:.1f} + {r[1][1]:.1f} ms | error over the exact factor's: worst {r[2][0] / exact[2][0]:.3f} rms {r[2][1] / exact[2][1]:.3f}"), flush=True)
+
+
 def main():
+    if sys.argv[1:2] == ["--stops"]:
+        return stops(sys.argv[2:])
     for case in sys.argv[1:]:
         truth = Truth(case)
         jobs = [("", [])]
