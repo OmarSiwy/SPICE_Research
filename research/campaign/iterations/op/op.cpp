@@ -12,6 +12,7 @@
 //   elim=1                  ES-elim: before every iteration each device's internal nodes are solved, its terminals held
 //   mismatch=0.05           r3-X11: twenty samples of the circuit, started two ways from the nominal solution
 //   sweep=60                cA01-arc: the source `in` up and down over so many points, each started from the last
+//   arc=1 reach=0.02        cA01-arc itself: past a fold along the solution curve; ladder= only where that fails
 //   deck=<file>             write the same circuit as an ngspice deck and stop
 //   print=1                 the node voltages too
 #include "osdi.h"
@@ -366,6 +367,54 @@ struct Simulation {
         }
     }
 
+    // Pseudo-arc-length in (x, source `in`): from `x` at `from`, first along `step`, until the source passes `target` on its
+    // way out. Each iteration is one system with two right-hand sides (here two calls, counted once).
+    bool arc(int in, double from, double target, const Vec& step, double reach) {
+        const double way = target > from ? 1 : -1;
+        Vec at = x, tangent = step;
+        double v = from, dv = target - from, size = reach;
+        bool turned = false;
+        const auto normal = [&](Vec& t, double& tv) { double sum = tv * tv; for (int i = 1; i < n; i++) if (!c.internal[i]) sum += t[i] * t[i]; const double by = 1 / std::sqrt(sum); for (double& u : t) u *= by; tv *= by; };
+        normal(tangent, dv);
+        for (int k = 0; k < 4000 && iterations < 100000; k++) {
+            double u = v + size * dv;
+            x = at;
+            for (int i = 1; i < n; i++) x[i] += size * tangent[i];
+            bool good = false;
+            const long before = iterations;
+            for (int tries = 0; tries < 12; tries++) {
+                Vec a, z;
+                bool stopped;
+                const long counted = iterations;
+                c.held[in] = u;
+                if (!iterate(a, stopped)) break;
+                c.held[in] = u + 1e-3;
+                if (!iterate(z, stopped)) break;
+                iterations = counted + 1;
+                double left = size, slope = dv;
+                for (int i = 1; i < n; i++) z[i] = (z[i] - a[i]) / 1e-3;
+                left -= dv * (u - v);
+                for (int i = 1; i < n; i++) if (!c.internal[i]) { left -= tangent[i] * (a[i] - at[i]); slope += tangent[i] * z[i]; }
+                const double du = left / slope;
+                double worst = std::fabs(du) / 1e-5;
+                for (int i = 1; i < n; i++) { const double next = a[i] + du * z[i]; if (!c.internal[i]) worst = std::max(worst, std::fabs(next - x[i]) / (1e-3 * std::max(std::fabs(next), std::fabs(x[i])) + 1e-6)); x[i] = next; }
+                u += du;
+                if (!std::isfinite(worst) || worst > 1e7) break;
+                if (worst <= 1) { good = true; break; }
+            }
+            if (!good) { size *= .5; if (size < 1e-6) return false; continue; }
+            Vec t = x;
+            for (int i = 1; i < n; i++) t[i] -= at[i];
+            double tv = u - v;
+            normal(t, tv);
+            if (tv * way < 0) turned = true;
+            if (turned && tv * way > 0 && (u - target) * way >= 0) { c.held[in] = target; return newton(100, false); }
+            tangent = t; dv = tv; at = x; v = u;
+            if (iterations - before <= 3) size = std::min(size * 2, .5);
+        }
+        return false;
+    }
+
     // One linear system for the new voltages. False where the matrix is singular or the answer no number.
     bool iterate(Vec& next, bool& stopped) {
         std::fill(entry.begin(), entry.end(), 0);
@@ -591,20 +640,27 @@ int main(int argc, char** argv) {
         const double top = number("top", 1.2);
         s.c.held[in] = 0;
         s.solve();
-        long most = 0, total = 0, ladders = 0;
+        long most = 0, total = 0, ladders = 0, arcs_lost = 0;
+        Vec older = s.x;
         double trips[2] = {-1, -1}, last = s.x[out];
         for (int way = 0; way < 2; way++) for (int k = 1; k <= points; k++) {
             const double v = top * (way ? points - k : k) / points;
             s.c.held[in] = v;
             const long before = s.iterations;
             const Vec from = s.x;
-            if (!s.newton(100, false)) { ladders++; s.last_point = from; s.solve(); }
+            if (!s.newton(100, false)) { ladders++;
+                Vec step = from;
+                for (int i = 0; i < s.n; i++) step[i] -= older[i];
+                s.x = from;
+                if (!number("arc", 0) || !s.arc(in, s.c.held[in] - (way ? -top : top) / points, v, step, number("reach", .02))) { s.c.held[in] = v; s.last_point = from; s.solve(); arcs_lost++; }
+            }
+            older = from;
             total += s.iterations - before;
             most = std::max(most, s.iterations - before);
             if (std::fabs(s.x[out] - last) > .5) trips[way] = v;
             last = s.x[out];
         }
-        printf("{\"circuit\": \"%s\", \"points\": %d, \"up\": %.4f, \"down\": %.4f, \"iterations\": %ld, \"most\": %ld, \"ladders\": %ld}\n", argv[1], points, trips[0], trips[1], total, most, ladders);
+        printf("{\"circuit\": \"%s\", \"points\": %d, \"up\": %.4f, \"down\": %.4f, \"iterations\": %ld, \"most\": %ld, \"ladders\": %ld, \"without_arc\": %ld}\n", argv[1], points, trips[0], trips[1], total, most, ladders, arcs_lost);
         return 0;
     }
     if (options.count("deck")) { write_deck(s.c, options["deck"]); return 0; }

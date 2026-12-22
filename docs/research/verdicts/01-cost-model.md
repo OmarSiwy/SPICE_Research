@@ -77,7 +77,7 @@ Topic file: [01-cost-model.md](../01-cost-model.md). "New costs" below means 76 
 - **What it is.** Workers update shared voltages without waiting for each other, as stochastic gradient codes do.
 - **Reasoning.** The answer would depend on timing, which breaks the rule that one worker equals many.
 - **Assumed; does it still hold?** The rule holds, so the discard does. The speed was never estimated.
-- **Improve or reopen.** A deterministic relative exists: Jacobi over blocks with a fixed schedule (see [cA11-WR](04b-parallel-in-time.md#ca11-wr-waveform-relaxation-open-re-judge)). That one is worth a count; this one is not.
+- **Improve or reopen.** A deterministic relative exists: Jacobi over blocks with a fixed schedule (see [cA11-WR](04b-parallel-in-time.md#ca11-wr-waveform-relaxation-taken)). That one is worth a count; this one is not.
 - **Evidence.** argued. [r5 small 3. Candidates](../sources/r5/small/REPORT.md#3-candidates).
 
 ### r5s-D10 Topology cache on disk: DISCARDED

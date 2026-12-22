@@ -68,13 +68,15 @@ Topic file: [02-formulations.md](../02-formulations.md). Two questions are asked
 - **Improve or reopen.** Only if charges, not voltages, are what a method must carry between steps (an exact charge ledger in a window). Then MNA with `q` as an output already has them.
 - **Evidence.** measured (toy), unknown count argued. [r3 formulations 2.3 MONA](../sources/r3/formulations/REPORT.md#23-mona-tested-numerically-f1b_monapy-parts-1-and-2); [F06 6. Strengths](../sources/collection/formulations/06-mona-magnetic-oriented-nodal.md#6-strengths-and-weaknesses).
 
-### cF07 Acausal equations sorted before simulation: OPEN: re-judge
+### cF07 Acausal equations sorted before simulation: TAKEN
+
+**2026-12-22, campaign.** Sorting unknowns into a block triangle is the block order of [r5w-order](04b-parallel-in-time.md#r5w-order-wave-order-in-time-taken): on logic it leaves 3,000 blocks of one or two unknowns in 24 levels, and each block's few unknowns are solved directly. Exact block triangularity does not exist in a transistor circuit (gate capacitances couple back), so the order serves a relaxation, not an elimination. A card takes a level as one launch. [report](../../../research/campaign/iterations/REPORT.md).
 
 - **What it is.** Match equations to unknowns, sort them into block lower triangular order, and solve each block alone; inside a block guess a few "tearing" variables and compute the rest. On the shared circuit the transistor pair becomes one scalar unknown and converges in 2 iterations, because the logarithm absorbs the exponential.
 - **Reasoning.** Rejected for speed by argument: compile time grows quickly, there is no noise or periodic analysis, and torn equations can be fragile.
 - **Assumed; does it still hold?** The rejection was of the whole toolchain. **Its core idea was taken twice under other names**: the wave order of the operating point ([r3-P4](03-operating-point-and-newton.md#r3-p4-wave-order-start-taken)) is this sorting, found again from the DC graph, and it cut a 10,000-transistor operating point from 412 iterations to 2. The same sorting of a time step, or of a window, has not been tried: with gate-to-drain capacitance every net feeds back a little, so the blocks are not exact, only a good order for a sweep.
 - **Lesson.** A formulation discarded whole can hold the best idea of the study. Ask what its mechanism is before closing it.
-- **Improve or reopen.** See [r5w-order](04b-parallel-in-time.md#r5w-order-wave-order-in-time-open): relax a window block by block in signal-flow order and count sweeps.
+- **Improve or reopen.** See [r5w-order](04b-parallel-in-time.md#r5w-order-wave-order-in-time-taken): relax a window block by block in signal-flow order and count sweeps.
 - **Evidence.** argued; mechanism measured in the core for DC. [F07 3. Structural](../sources/collection/formulations/07-acausal-equation-based-dae.md#3-structural-analysis-of-the-shared-circuit); [F07 4. Walk-through](../sources/collection/formulations/07-acausal-equation-based-dae.md#4-walk-through-tearing-the-22-loop); [r3 formulations 2.5 Verdict](../sources/r3/formulations/REPORT.md#25-verdict-per-formulation-and-hardware-class).
 
 ### cF07-index Index reduction by differentiating equations: DISCARDED

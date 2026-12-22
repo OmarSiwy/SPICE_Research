@@ -83,10 +83,10 @@ Source: [r3 prelayout 3. Hard operating points](sources/r3/prelayout/REPORT.md#3
 | [r5t-C5](verdicts/03-operating-point-and-newton.md#r5t-c5-quadratic-prediction-open-re-judge) quadratic prediction | failed against ngspice's points, not against the true waveform | judge on the fine-step reference |
 | [r3-P3](verdicts/03-operating-point-and-newton.md#r3-p3-residual-confirmed-step-open-passed-with-ce-publish-the-owner-decides), [r5-valuesonly](verdicts/04a-steps-and-skipping.md#r5-valuesonly-values-only-last-iteration-discarded-for-r3-p3) held-factor confirm | saves at most 11% of evaluations now | owner's decision |
 | [r3-P5](verdicts/03-operating-point-and-newton.md#r3-p5-deflation-all-operating-points-open) all operating points | found 3 of 3 states on toys; nothing like it in ngspice | a bandgap's dead state |
-| [cA11-MLN](verdicts/03-operating-point-and-newton.md#ca11-mln-multilevel-newton-open) multilevel Newton | never mentioned by any round | the sampler circuits |
+| [cA11-MLN](verdicts/03-operating-point-and-newton.md#ca11-mln-multilevel-newton-taken) multilevel Newton | never mentioned by any round | the sampler circuits |
 | [r3-causality](verdicts/02a-formulations.md#r3-causality-junctions-written-current-controlled-open-re-judge), [r1-A7](verdicts/03-operating-point-and-newton.md#r1-a7-load-line-junction-limiter-taken) junctions | two-junction toys | ten bipolar decks |
 | [dec-C2](verdicts/03-operating-point-and-newton.md#dec-c2-ngspices-floor-of-100-iterations-a-rung-discarded), [dec-C3](verdicts/03-operating-point-and-newton.md#dec-c3-two-missing-rungs-device-gmin-and-an-operating-point-by-transient-taken), [fid-seed](verdicts/03-operating-point-and-newton.md#fid-seed-junction-start-taken) ladder parity | missing rungs and junction start | plan step 5; branch `vera` |
-| [cA01-arc](verdicts/03-operating-point-and-newton.md#ca01-arc-arc-length-homotopy-open) folds | nothing built for bistable sweeps | on demand |
+| [cA01-arc](verdicts/03-operating-point-and-newton.md#ca01-arc-arc-length-homotopy-discarded) folds | nothing built for bistable sweeps | on demand |
 
 **Weak evidence.** Regulated supplies were tried on a 6 by 6 grid only. Why `ring_10k` takes one iteration more than ngspice is unknown ([vs-ngspice 8.](../../research/vs-ngspice/REPORT.md#8-the-step-bounded-on-the-devices-own-charges-docsdecisionsmd-sc1-to-sc3)).
 

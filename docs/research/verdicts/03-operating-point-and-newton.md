@@ -7,8 +7,8 @@ Topic file: [03-operating-point-and-newton.md](../03-operating-point-and-newton.
 - **What it is.** Solve the DC circuit component by component in signal-flow order, then run ordinary Newton from that point under the unchanged acceptance test. Build the graph of which node's current depends on which voltage (gate to drain and source; drain and source both ways; resistors both ways). Contract strongly connected components, level the rest, and solve level by level, each component by its own small Newton with everything upstream final. The core reads the graph from the nonzeros of the Jacobian at two probe points and matches equations to unknowns first, so rails tear without a list.
 - **Reasoning.** Plain Newton dies on a chain because the first linear solve overflows: each stage has gain near 30, so the update grows geometrically with depth, and no limiter that acts after the solve can help. In wave order each device is evaluated only in its own level, so the count does not depend on depth. In the core: 2 Newton iterations on chains of 100 to 10,000 transistors where ngspice takes 30, 101 and 412.
 - **Assumed; does it still hold?** Holds, and it is why the core wins its largest operating points. The round-3 comparison flattered it: its MOS limiting was a simplified port, and on five of nine toys a plain clamp was as good. On the busy set it wins on rings, logic and SRAM (2 to 9 iterations against 8 to 42) and loses on the samplers (23 against 22, 31 evaluations a transistor against 22), whose point does not settle within `itl4`.
-- **Lesson.** The idea is 40 years old (Wei 1982; also the sorting step of [cF07](02a-formulations.md#cf07-acausal-equations-sorted-before-simulation-open-re-judge)). It waited in the "candidate, low confidence" column until it was run on real decks.
-- **Improve or reopen.** An early sign that a start is bad (a third update that does not contract), so the samplers and regulated rails stop paying `itl4` iterations. The same order applied to a window in time is [r5w-order](04b-parallel-in-time.md#r5w-order-wave-order-in-time-open).
+- **Lesson.** The idea is 40 years old (Wei 1982; also the sorting step of [cF07](02a-formulations.md#cf07-acausal-equations-sorted-before-simulation-taken)). It waited in the "candidate, low confidence" column until it was run on real decks.
+- **Improve or reopen.** An early sign that a start is bad (a third update that does not contract), so the samplers and regulated rails stop paying `itl4` iterations. The same order applied to a window in time is [r5w-order](04b-parallel-in-time.md#r5w-order-wave-order-in-time-taken).
 - **Evidence.** measured in core. [r3 prelayout P4. SCC](../sources/r3/prelayout/REPORT.md#p4-scc-wave-initialiser); [DECISIONS RM5](../../DECISIONS.md#the-remaining-items-plan-phase-7); [DECISIONS RM6](../../DECISIONS.md#the-remaining-items-plan-phase-7); [vs-ngspice 7.](../../../research/vs-ngspice/REPORT.md#7-the-busy-set-before-the-round-5-work-logsstep0). Code: `src/operating_point/waves.zig`, `src/solver/nonlinear/wave_order.zig`; test `tests/wave_order.zig`; example `wave_order_start.py`.
 
 ### r5t-R2 Torn-rail start: TAKEN
@@ -82,6 +82,8 @@ Topic file: [03-operating-point-and-newton.md](../03-operating-point-and-newton.
 
 ### dec-C3 Two missing rungs: device gmin and an operating point by transient: TAKEN
 
+**2026-12-22, campaign.** Both rungs were built and counted on 31 operating points and a Schmitt trigger's sweep. **Cold starts:** once the clamp or `pnjlim` is on, no circuit needs any rung. Without either, device gmin takes 941 iterations against the diagonal's 952 over 17 PSP103 circuits, and 4,105 against 2,101 over ten of diodes; there ngspice's order (diagonal first) is right. **Past a fold of a sweep** it is the best rung: 241 iterations against 343 at 60 points, 240 against 1,522 at 600, on the right branch. So one switch: warm point failed, device gmin first. It needs models that read `gmin`; the compiled ones do. On a card the same counts are a lane's dependent rounds, so the switch holds there. The pseudo-transient is the last rung, see [D-C3o](12c-newton-start-and-sweep-decisions.md#d-c3o-optran-taken). [report](../../../research/campaign/iterations/REPORT.md).
+
 - **What it is.** Step the device models' own gmin; or ramp the supplies in a transient and stop when nothing moves.
 - **Reasoning.** No hand-written model reads `gmin`, so the first would have repeated plain Newton then; production models do read it.
 - **Assumed; does it still hold?** The reason expired when production models arrived. The second rung is also the only fallback that follows a physical path.
@@ -96,7 +98,9 @@ Topic file: [03-operating-point-and-newton.md](../03-operating-point-and-newton.
 - **Improve or reopen.** With [dec-C3](03-operating-point-and-newton.md#dec-c3-two-missing-rungs-device-gmin-and-an-operating-point-by-transient-taken).
 - **Evidence.** measured, toy. [r3 prelayout 3. Hard operating points](../sources/r3/prelayout/REPORT.md#3-hard-operating-points-measured-here).
 
-### cA01-arc Arc-length homotopy: OPEN
+### cA01-arc Arc-length homotopy: DISCARDED
+
+**2026-12-22, campaign.** A Schmitt trigger of PSP103 swept up and down, each point from the last. The plain sweep finds both folds in the right interval (0.827 V and 0.376 V) and spends its iterations at the one point past each: 343 at 60 points and 1,522 at 600 with ngspice's ladder. Pseudo-arc-length from the last two points follows the curve round both bends and lands on the right branch every time, at 257 to 272 (60 points) and 227 to 271 (600). The device gmin rung alone takes 240 at both. About 100 of every figure are plain Newton's own, before it gives up. [report](../../../research/campaign/iterations/REPORT.md).
 
 - **What it is.** Follow the solution curve of a deformed problem by its arc length, so the path may turn back.
 - **Reasoning.** Failed on 200 stages and more, took 88 to 271 evaluations an instance where it converged. The one thing it does that nothing else here does is pass a fold: a Schmitt trigger's transfer curve, where a plain sweep has no next point.
@@ -160,6 +164,8 @@ Topic file: [03-operating-point-and-newton.md](../03-operating-point-and-newton.
 - **Evidence.** measured in core; target from a prototype. [r5 small Sweeps](../sources/r5/small/REPORT.md#sweeps); [FIDELITY 1. The fidelity table](../sources/lead/FIDELITY.md#1-the-fidelity-table); [A02 5. Complexity](../sources/collection/analyses/02-dc-sweep-and-transfer-function.md#5-complexity); [PLAN Step 3](../sources/lead/PLAN.md#step-3-operating-points-and-sweeps). Code: `src/analysis/dc.zig`.
 
 ### r5t-R6 Coarse scout sweep: DISCARDED
+
+**2026-12-22, campaign.** The scout pays only if a segment's cold start is dear. With the clamp it is not: 14 of 17 PSP103 circuits start in 4 to 7 iterations, the regulated supplies in 12 to 36. A warm point costs 2 to 3, so 16 scout points are 34 to 48 iterations in series before any worker begins. [report](../../../research/campaign/iterations/REPORT.md).
 
 - **What it is.** Run 16 points in series first, then one warm segment a worker from its scout point.
 - **Reasoning.** Superseded: a segment started by the wave order costs about a warm point, so no scout is needed.
@@ -242,7 +248,9 @@ Topic file: [03-operating-point-and-newton.md](../03-operating-point-and-newton.
 - **Improve or reopen.** Only a circuit that takes 4 or more iterations a step.
 - **Evidence.** argued bound; chord family measured on toys. [r5 timeloop 1. Candidates](../sources/r5/timeloop/REPORT.md#1-candidates); [r3 prelayout 2. Newton-level](../sources/r3/prelayout/REPORT.md#2-newton-level-modes-measured-here); [build brief 2.2](../sources/lead/circuit-core-build-prompt.md#22-espice-httpsgithubcomscourenespice).
 
-### cA11-MLN Multilevel Newton: OPEN
+### cA11-MLN Multilevel Newton: TAKEN
+
+**2026-12-22, campaign.** Alone it lost its kill line: 1.196x fewer systems on the busy set where 1.2 was asked, and at operating points 2 to 22 outer iterations against the wave start's 2 everywhere. The repair keeps the block solves to the first iteration of a step (`first=1`) and adds early acceptance and the published last iterate: **1.76x fewer systems on the small cases and 2.83 to 2.00 iterations a step on logic_1k and logic_10k (1.43x)**, against 1.40x and 1.20x without the block solves; device evaluations 0.61 to 0.64x of ngspice's; no worse on every case. On a card the block solves are one batch of small systems and one evaluation more a step, so it must save over one global solve a step there: at 2.00 against 2.83 it does where a factor and solve take longer than an evaluation (24 us). [report](../../../research/campaign/iterations/REPORT.md).
 
 - **What it is.** An inner Newton solves each subcircuit for given interface voltages; an outer Newton solves the interface with each block's exact slope. Unlike relaxation it has no convergence rate to lose at tight coupling. Inner solves are independent of each other.
 - **Reasoning.** Only the collection names it. No round tried or refused it. The nearest results: nonlinear elimination of internal nodes was closed in ESpice by a census (they lead few hard iterates), and the acceptance floor leaves at most 1.4x in outer iterations.

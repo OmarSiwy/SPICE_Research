@@ -20,7 +20,9 @@
 - **What would improve or reopen it.** PLAN step 5, with `gmin` reaching the kernel as a parameter.
 - **Evidence.** Left out because no hand-written model read gmin; the production models do. Best number: no number. [DECISIONS C3](../../DECISIONS.md#the-continuation-ladder-mos-limiting-and-nodesets-plan-phase-1). Code: missing.
 
-### D-C3o OPtran: OPEN
+### D-C3o OPtran: TAKEN
+
+**2026-12-22, campaign.** Built as a capacitor at every node and implicit steps that grow while they converge. As a default it lost its kill line: no circuit of the 31 needs it, it takes 1,107 iterations against 952 on PSP103 without a clamp, and past a fold, started from the last point, it is dearer than the ladder (517 against 343) and can land on another branch. It fails one of ten diode circuits that the ladder solves, and beats the ladder on three (201, 235 and 306 against 307, 342 and 435). It stays for completeness, as ngspice has it: last, off the common path, from zero. On a card it is the same rung for a lane that failed the others; no lane here did. [report](../../../research/campaign/iterations/REPORT.md).
 
 - **What it is.** Reach the operating point by a pseudo-transient.
 - **Reasoning.** Ramp the sources in time and let the circuit settle. It needed the transient loop, which did not exist then and does now. ngspice runs it only on request.

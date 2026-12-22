@@ -14,7 +14,7 @@ time = set-up
 2. What is left is per-step passes, assembly, factor and solve: microseconds each, and serial.
 3. **Steps x iterations is the length of the chain, and no taken lever shortens it.** It is 589 for a 2 ns chain and 1,185 for a busy block of 1,000 transistors. ngspice's rule needs two iterates a step, so better Newton methods save at most 1.3x (quiet) to 1.4x (busy).
 4. Threads divide only the evaluations inside one iteration. Under about 1,000 transistors an iteration is a few microseconds and they stop helping.
-5. Three ideas shorten the chain: many steps iterated together ([r5w-W](verdicts/04b-parallel-in-time.md#r5w-w-newton-over-a-window-of-time-steps-taken-building-with-ce-publish); counted on real BSIM4 and timed at 1.45 to 3.75x the planned loop on 16 real threads, stand-in arithmetic), one solve a step ([r1-A14](verdicts/04a-steps-and-skipping.md#r1-a14-one-solve-a-step-linearly-implicit-methods-open-re-judge)), and blocks relaxed over a window ([cA11-WR](verdicts/04b-parallel-in-time.md#ca11-wr-waveform-relaxation-open-re-judge)).
+5. Three ideas shorten the chain: many steps iterated together ([r5w-W](verdicts/04b-parallel-in-time.md#r5w-w-newton-over-a-window-of-time-steps-taken-building-with-ce-publish); counted on real BSIM4 and timed at 1.45 to 3.75x the planned loop on 16 real threads, stand-in arithmetic), one solve a step ([r1-A14](verdicts/04a-steps-and-skipping.md#r1-a14-one-solve-a-step-linearly-implicit-methods-open-re-judge)), and blocks relaxed over a window ([cA11-WR](verdicts/04b-parallel-in-time.md#ca11-wr-waveform-relaxation-taken)).
 
 ## What to do
 
