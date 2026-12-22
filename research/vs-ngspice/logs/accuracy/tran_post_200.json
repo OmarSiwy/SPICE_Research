@@ -1,0 +1,91 @@
+{
+ "case": "tran_post_200",
+ "truth": {
+  "ngspice": 1.4584016496460225e-05,
+  "core": 1.4584004863548144e-05,
+  "apart": 1.8632984044586465e-11,
+  "uncertainty": 1.4584016496460225e-05
+ },
+ "source": "both simulators refined",
+ "ngspice": {
+  "worst": 0.0022759827843062616,
+  "node": "o0",
+  "time": 1.6530000000000004e-09,
+  "rms": 0.0007189471951465192,
+  "delay": 9.044919278887794e-13,
+  "points": 232,
+  "solved_times_tighter": 1000.0,
+  "steps_part": 0.0022823306444905433,
+  "newton_part": 3.764062615918551e-05
+ },
+ "core": {
+  "worst": 0.0022759827840088676,
+  "node": "o0",
+  "time": 1.6530000000000004e-09,
+  "rms": 0.000718947195278441,
+  "delay": 9.044919302158293e-13,
+  "points": 232,
+  "solved_times_tighter": 10000.0,
+  "steps_part": 0.0022823356023160095,
+  "newton_part": 3.7713105581538287e-05
+ },
+ "ngspice_mode": {
+  "own_start": {
+   "volts": 7.788769629257786e-12,
+   "start": 8.215650382226158e-15,
+   "first": null
+  },
+  "ngspice_start": {
+   "volts": 7.747802399649117e-12,
+   "start": 7.105427357601002e-15,
+   "first": null
+  },
+  "both_solved": {
+   "volts": 7.810974089750289e-12,
+   "start": 7.993605777301127e-15,
+   "first": null
+  },
+  "agree": true
+ },
+ "careful": {
+  "default": {
+   "worst": 0.0022759827840088676,
+   "node": "o0",
+   "time": 1.6530000000000004e-09,
+   "rms": 0.000718947195278441,
+   "delay": 9.044919302158293e-13,
+   "points": 232,
+   "iterations": 476
+  },
+  "reltol_1e-4": {
+   "worst": 0.002267316910447327,
+   "node": "o0",
+   "time": 1.6530000000000004e-09,
+   "rms": 0.0007232000150446319,
+   "delay": 9.020298623278615e-13,
+   "points": 232,
+   "iterations": 501
+  },
+  "quarter_step": {
+   "worst": 0.00031986450158272284,
+   "node": "o0",
+   "time": 1.0025e-10,
+   "rms": 4.2859329460647414e-05,
+   "delay": 4.600668645444784e-14,
+   "points": 830,
+   "iterations": 1660
+  }
+ },
+ "core_updated": {
+  "worst": 0.0022823355706948177,
+  "node": "o0",
+  "time": 1.6530000000000004e-09,
+  "rms": 0.0007270900559499533,
+  "delay": 9.211797570661722e-13,
+  "points": 232,
+  "newton_part": 9.538703160671957e-10
+ },
+ "resolved": true,
+ "ratio": 0.9999999998693337,
+ "closer": "neither"
+}
