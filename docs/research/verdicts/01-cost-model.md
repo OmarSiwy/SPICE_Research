@@ -8,7 +8,7 @@ Topic file: [01-cost-model.md](../01-cost-model.md). "New costs" below means 76 
 - **Reasoning.** It turned "is this good" into a number: the incumbent stood 232 to 455 times above nnz(A) on a synthetic mesh, B4 stood 1.68 times above its own floor, plain Monte Carlo 977. The time bound is the one that decides now: depth can be bought only with extra arithmetic.
 - **Assumed; does it still hold?** The bounds stand. The conclusion "that purchase is nearly free on a datacenter card and nowhere else" was priced at 900 ns an evaluation on one core. At 76 ns and 16 to 64 cores the purchase is cheap on a CPU too for circuits under a few thousand transistors.
 - **Lesson.** A bound of the form `steps x iterations` was written down in round 2 and nobody asked how to break it for nonlinear circuits until the owner did in round 5.
-- **Improve or reopen.** The window passed its kill line on 2026-12-22; see [r5w-W](04b-parallel-in-time.md#r5w-w-newton-over-a-window-of-time-steps-taken-building).
+- **Improve or reopen.** The window passed its kill line on 2026-12-22; see [r5w-W](04b-parallel-in-time.md#r5w-w-newton-over-a-window-of-time-steps-taken-building-with-ce-publish).
 - **Evidence.** argued bounds, distances measured on prototypes. [round 2 D. Lower bounds](../sources/lead/RESEARCH-challengers-v2.md#d-lower-bounds-and-how-far-each-stack-is-from-them); [round 2 B4](../sources/lead/RESEARCH-challengers-v2.md#b4-iteration-level-multilevel-monte-carlo-on-a-shared-factor-new-estimator-fuses-a4-a5-a14-and-a6s-adjoint).
 
 ### r5-floor2 Two iterates a step: the floor of the acceptance rule: TAKEN

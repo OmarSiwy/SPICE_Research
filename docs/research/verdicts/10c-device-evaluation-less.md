@@ -28,6 +28,8 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **Evidence.** [r5 small, 2. Independent](../sources/r5/small/REPORT.md#2-independent-check-of-timeloops-r1), [PLAN, Step 1](../sources/lead/PLAN.md#step-1-the-three-that-move-everything).
 - **Best number.** error 5.2e-8 to 3.9e-13 V (prototype). **Where:** PLAN 1C; no declaration in `contract.zig`.
 
+**2026-12-22, campaign.** Tried with the rule loosened: letting Vds cross zero by up to 1 uV put the remainder of single devices at up to 550 times ce-budget's allowance and of single nodes at 230, because a corner in the charge has a first-order remainder. With the rule strict no node was over. On the total error it hardly shows (46.17 against 45.96 mV on `logic_100` with no rule at all), so a test on the total would have called it needless. For BSIM4 the one corner is Vds = 0: the audit of 5.7 million replays found no other. Other models still need the list. [report](../../../research/campaign/evaluations/REPORT.md), `ce-budget`.
+
 ### r5-pending Pending lists evaluated in full vectors: TAKEN
 
 - **What it is.** Compact the devices that moved, then evaluate eight at a time whatever their region. Selection by a running count without a branch; the tail repeats its last element. Needs a kernel that does not care about regions.
@@ -52,7 +54,7 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **Evidence.** [r5 loop audit, 1. The lead's questions](../sources/r5/audit-loops/REPORT.md#1-the-leads-questions), [r5 loop audit, 5. Fails](../sources/r5/audit-loops/REPORT.md#5-fails-by-cost) (F2), [r5 small, 2. Independent](../sources/r5/small/REPORT.md#2-independent-check-of-timeloops-r1), [ESpice 09, N3](../sources/espice/09-after-the-levers.md#n3-one-charge-evaluation-per-accepted-step); example [`path_latch.py`](../examples/path_latch.py).
 - **Best number.** run x0.89 to 0.93 (in core). **Where:** PLAN step 2; `src/device/assembly/root.zig` still evaluates.
 
-### r4-M1 Latch-free charge output (V9 `q_unlatched`): OPEN
+### r4-M1 Latch-free charge output (V9 `q_unlatched`): DISCARDED
 
 - **What it is.** The device returns the charge before the path latch plus its constant; the host adds the latch. `pq + (t - pb) r`, five multiply-adds an instance on the host.
 - **Reasoning.** Proposed so that bit-equal sharing (P2) could avoid re-reading charges at 0.54 to 0.57 of an evaluation. Its kill experiment was never run. In the kernels the latches are ordinary inputs and `accept` is a separate small body, so the path stays inside the kernel. If state is dropped (r5-F2) the need goes.
@@ -60,6 +62,8 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **What would improve or reopen it.** Only if P2 returns.
 - **Evidence.** [r4 models, 5. Candidates](../sources/r4/models/REPORT.md#5-candidates), [device interface, 7. Requests](../../DEVICE_INTERFACE.md#7-requests-to-vera) (V9).
 - **Best number.** 0.55 of an evaluation a hit (argued). **Where:** checked in the contract, no caller.
+
+**2026-12-22, campaign.** It would only have returned with P2. Sharing at a tolerance (r3-dedup) hands over the whole linear model, charges included, moved to the other device's level: no second reading of charges exists to save. [report](../../../research/campaign/evaluations/REPORT.md).
 
 ### r3-P2 Evaluate each distinct state once (P2): DISCARDED
 
@@ -72,6 +76,8 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **What would improve or reopen it.** A memory array in DC or in lockstep lanes. Kill under 30% duplicates.
 - **Evidence.** [fidelity audit, 1. The fidelity](../sources/lead/FIDELITY.md#1-the-fidelity-table) (row 21), [r4 models, 4.6 P2](../sources/r4/models/REPORT.md#46-p2-evaluate-each-distinct-state-once-on-bsim4), [r3 audit, 5.2](../sources/lead/round3-AUDIT.md#52-candidates-to-register-each-with-its-kill-experiment-and-a-fallback-to-the-incumbent), [build brief, 2.5](../sources/lead/circuit-core-build-prompt.md#25-the-state-of-the-research).
 - **Best number.** 13x on an SRAM toy; -12% to +11% in core. **Where:** `src/solver/nonlinear/bypass.zig`, pinned.
+
+**2026-12-22, campaign.** Equal bits stay discarded. The memory array this verdict asked for was counted at a tolerance: see r3-dedup. [report](../../../research/campaign/evaluations/REPORT.md).
 
 ### r3-P1 Bit-equal bypass that admits the first iterate (P1): pointer to r3-P1
 
@@ -124,6 +130,8 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **Evidence.** [r5 evaluation, 2. Candidates](../sources/r5/evaluation/REPORT.md#2-candidates), [r5 check, 7. Interactions](../sources/r5/check/REPORT.md#7-interactions).
 - **Best number.** none. **Where:** superseded by PLAN 1C.
 
+**2026-12-22, campaign.** The argument it rested on is refuted by counts on the lists of real runs: live devices are packed, and 97 to 100% of the lanes are full at 10,000 transistors, 89 to 98% at 1,000, 63 to 81% on a chain where 9 to 29 devices are awake. [report](../../../research/campaign/evaluations/REPORT.md), `batches.py`.
+
 ### r5-patent-replay No pre-summed matrix of skipped devices (O-BA): TAKEN
 
 - **What it is.** A rule for replay: a skipped device's stamps are read from its own cells. US 10,002,217 (listed active, adjusted expiry 2037-03-19) recites a per-device bypass whose conductance or capacitance is preloaded in an aggregation matrix.
@@ -136,7 +144,7 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 
 ### r3-P3 Values-only evaluation while the factor is kept (P3): pointer to r3-P3
 
-**Settled 2026-12-22.** One idea, one verdict: [r3-P3](03-operating-point-and-newton.md#r3-p3-residual-confirmed-step-open-the-owners-decision). Below is this lane's reading, kept for its numbers. Its ledger row said: status owner ruled out; best number 61 against 78 ns (prototype).
+**Settled 2026-12-22.** One idea, one verdict: [r3-P3](03-operating-point-and-newton.md#r3-p3-residual-confirmed-step-open-with-ce-publish-beside-y5c). Below is this lane's reading, kept for its numbers. Its ledger row said: status owner ruled out; best number 61 against 78 ns (prototype).
 
 - **What it is.** Evaluate residuals without partials on iterates that reuse the matrix. The kernel's `values` body, or VerA's family without lanes.
 - **Reasoning.** The ratio of values-only to full time fell short of the assumed 0.37: 0.57 to 0.62 on BSIM4 and 0.67 to 0.72 on PSP103 for VerA (round 4, audited), 61 against 78 ns for the kernel: at most 22% saved. The factor is now 4 to 6 µs where evaluation of 200 devices is 16, so reusing it saves less too. The owner rejected its shape in ESpice (C2) because it needs an accuracy number of the simulator's own.

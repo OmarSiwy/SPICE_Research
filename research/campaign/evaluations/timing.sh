@@ -6,7 +6,7 @@ cd "$(dirname "$0")/../../testbed"
 export TESTBED_DATA=/home/claude/work/testbed-data OPENBLAS_NUM_THREADS=1
 E=../campaign/evaluations B=$TESTBED_DATA/build F="-std=c++17 -O3 -march=native -mprefer-vector-width=512"
 make -s
-python3 $E/own.py make tran_chain_10k logic_10k ring_10k sram_10k > /dev/null
+python3 $E/own.py make tran_chain_10k logic_10k ring_10k sram_10k logic_1k > /dev/null
 g++ $F -o $B/wake_time $E/wake_time.cpp engine/circuit.cpp
 g++ $F -o $B/pack_time $E/pack_time.cpp engine/circuit.cpp
 g++ $F -fopenmp-simd -fno-math-errno -o $B/lossy $E/lossy.cpp
