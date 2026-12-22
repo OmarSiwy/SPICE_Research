@@ -32,7 +32,7 @@ index b6a2e80..cd2427d 100644
          if (repeat == 0) regions = sumRegions(&ledger, bottleneck.ledgerRows(session), &rows);
          if (repeat + 1 == repeats) last = report;
 diff --git a/src/device/assembly/root.zig b/src/device/assembly/root.zig
-index 4cfcfd8..48ef89f 100644
+index 4cfcfd8..cd13b41 100644
 --- a/src/device/assembly/root.zig
 +++ b/src/device/assembly/root.zig
 @@ -192,7 +192,12 @@ pub fn linearize(
@@ -48,8 +48,17 @@ index 4cfcfd8..48ef89f 100644
          const cold = starting and record.limits;
          const all: run.Range = .{ .first = 0, .end = @as(usize, batch.instance_count) * lane_count };
          const items: u64 = if (stage.bypass != null and !cold) bypass.linearize(&stage.bypass.?, index, batch, offsets, layout.entries, stage, pool, width) else every: {
+@@ -243,6 +248,8 @@ pub fn linearizeInstances(circuit: *const Circuit, layout: Layout, stage: *Stage
+ pub fn limitedLanes(circuit: *const Circuit, layout: Layout, stage: Stage, limited: []bool) void {
+     const lane_count = stage.lane_count;
+     assert(limited.len == lane_count);
++    const before = kernel.library.tick();
++    defer kernel.library.split_ticks[10] += kernel.library.tick() - before;
+     @memset(limited, false);
+     for (circuit.batches, layout.offsets) |batch, offsets| {
+         const record = device.layoutOf(device.kindOf(batch));
 diff --git a/src/kernel/library.zig b/src/kernel/library.zig
-index 2770f8a..6ba81a1 100644
+index 2770f8a..43359a1 100644
 --- a/src/kernel/library.zig
 +++ b/src/kernel/library.zig
 @@ -41,6 +41,20 @@ pub const Run = struct {
@@ -58,7 +67,7 @@ index 2770f8a..6ba81a1 100644
  
 +/// Ticks and counts of the device stage (research/campaign/machine/split.patch): gather, limit,
 +/// kernel in whole vectors, kernel in a partial one, carry, the whole of `linearize`; then calls
-+/// of `linearize`, elements, whole vectors, partial vectors.
++/// of `linearize`, elements, whole vectors, partial vectors; `limitedLanes`.
 +pub export var split_ticks: [16]u64 = @splat(0);
 +pub inline fn tick() u64 {
 +    var low: u32 = undefined;
