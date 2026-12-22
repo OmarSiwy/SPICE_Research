@@ -10,10 +10,12 @@ root=$(cd "$here/../../.." && pwd)
 mkdir -p "$1"
 cd "$1"
 zig="python3 -m ziglang"
-commit=$(sed -n 's|.*OpenFAT/VerA#\([0-9a-f]*\).*|\1|p' "$root/build.zig.zon")
+pin=$(sed -n 's|.*git+https://github.com/\([^"]*/VerA#[0-9a-f]*\)".*|\1|p' "$root/build.zig.zon")   # owner/VerA#commit
+commit=${pin#*#}
+[ -n "$commit" ] || { echo "no VerA in build.zig.zon" >&2; exit 1; }
 contract=${VERA_LIB:-$PWD/vera-src/lib}/contract.zig
 if [ -n "${VERA_ZIG:-}" ]; then cp "$VERA_ZIG" bsim4va.zig; else
-  [ -d vera-src ] || git clone -q https://github.com/OpenFAT/VerA vera-src
+  [ -d vera-src ] || git clone -q "https://github.com/${pin%#*}" vera-src
   git -C vera-src checkout -q "$commit"
   (cd vera-src && $zig build -Doptimize=fast -Dcpu=x86_64_v3)
   vera-src/zig-out/bin/vera --expect-module=bsim4va --emit-zig --allow=W0650 --allow=W0651 --allow=W0850 --color=never --display=drop \
