@@ -1,0 +1,6 @@
+omp: $ ../src/configure --prefix=/opt/ngspice-omp --disable-debug --without-x --with-readline=no --enable-klu --disable-xspice --disable-cider --disable-osdi
+omp USE_OMP: #define USE_OMP 1
+omp libgomp: 1
+serial: $ ../src/configure --prefix=/opt/ngspice-serial --disable-debug --without-x --with-readline=no --enable-klu --disable-xspice --disable-cider --disable-osdi --disable-openmp
+serial USE_OMP: none
+serial libgomp: 0
