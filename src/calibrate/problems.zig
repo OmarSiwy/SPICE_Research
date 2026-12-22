@@ -89,7 +89,8 @@ pub fn values(gpa: Allocator, pattern: core.pattern.Pattern, lane_count: u32, se
 
 /// A circuit holding one batch of `count` instances of model `kind` and
 /// nothing else, on the model's default card (VerA's defaults for a
-/// production model, a kernel's own card for a kernel). Instance `i`'s terminal `t` is node `(i + t) mod m`
+/// production model, evaluated by VerA's code whatever kernel would admit
+/// them; a kernel's own card for a kernel). Instance `i`'s terminal `t` is node `(i + t) mod m`
 /// of `m` nodes, so neighbouring instances share nodes as a netlist's do.
 /// Caller owns the result.
 /// Errors: a production card VerA's set-up code refuses, and allocation.
@@ -120,6 +121,8 @@ pub fn models(gpa: Allocator, kind: device.Kind, count: u32) (Allocator.Error ||
     } else {
         const card = try device.example(gpa, kind);
         defer gpa.free(card);
+        // A model's row is its own evaluation's; a kernel that admits the card has its own row.
+        if (device.modelOfKernel(kind) == kind) device.withoutKernel(kind, card);
         const batch = try device.productionCard(&builder, kind, card, count);
         for (0..count) |instance| {
             for (terminals[0..terminal_count], 0..) |*terminal, t| terminal.* = nodes[(instance + t) % node_count];

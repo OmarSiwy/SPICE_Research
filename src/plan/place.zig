@@ -25,6 +25,7 @@
 //! - `pub const Refusal = struct`: the pin that was refused.
 //! - `pub fn place(machine: *const Machine, features: *const Features, contract: Contract, overrides: Overrides) Error!Plan`
 //! - `pub fn refusal(machine: *const Machine, features: *const Features, contract: Contract, overrides: Overrides) ?Refusal`
+//! - `pub fn modelWidths(plan: *const Plan, machine: *const Machine, models: []const ModelCount, widths: []exec.Width) void`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -41,6 +42,7 @@ const Host = machine_file.Host;
 const Card = machine_file.Card;
 const SolveFormRow = machine_file.SolveFormRow;
 const Features = describing.Features;
+const ModelCount = describing.ModelCount;
 const Class = registered.Class;
 const Item = registered.Item;
 const Contract = registered.Contract;
@@ -94,6 +96,17 @@ pub fn refusal(machine: *const Machine, features: *const Features, contract: Con
     return null;
 }
 
+/// Writes into `widths` the SIMD width each of `models` runs at under
+/// `plan`: its own, from its row, or the build's default; the pinned one
+/// for all where the caller pinned it. A width changes no result.
+/// Asserts one width per model.
+pub fn modelWidths(plan: *const Plan, machine: *const Machine, models: []const ModelCount, widths: []exec.Width) void {
+    assert(widths.len == models.len);
+    for (models, widths) |*model, *width| {
+        width.* = if (plan.reasonOf(.model_width) == .pinned) plan.where.model_width else cost.modelWidth(&machine.host, model) orelse exec.width_suggested;
+    }
+}
+
 // ---- private ----
 
 /// One choice as it is decided: its value, its class and the reason.
@@ -134,6 +147,7 @@ fn build(plan: *Plan, at: *Field, machine: *const Machine, features: *const Feat
         plan.reasons[@backingInt(field)] = from.reasons[index];
     }
     plan.estimate_nanoseconds = estimate(plan.where, machine, &priced);
+    plan.evaluate_basis = cost.evaluateBasis(&machine.host, &priced);
 
     const on_a_card = plan.where.evaluate != .cpu or plan.where.factor != .cpu;
     if (on_a_card) assert(plan.where.card != null);
@@ -246,11 +260,21 @@ fn locate(at: *Field, what: planning.Combination, machine: *const Machine, probl
     at.* = .lane_width;
     const width_choice: Choice(exec.Width) = if (overrides.lane_width) |pin|
         .{ .value = pin, .reason = .pinned }
-    else if (cost.bindingWidth(host, features)) |width|
-        .{ .value = width, .reason = .measured_row }
+    else if (host.factor.width) |known|
+        .{ .value = known.value, .reason = .measured_row }
     else
         .{ .value = exec.width_suggested, .reason = .unmeasured_default };
     set(&located, .lane_width, width_choice);
+
+    // The models' cells are columns of their own: no plane is laid out by either width.
+    at.* = .model_width;
+    const model_choice: Choice(exec.Width) = if (overrides.model_width orelse overrides.lane_width) |pin|
+        .{ .value = pin, .reason = .pinned }
+    else if (cost.bindingModel(host, features)) |binding|
+        .{ .value = cost.modelWidth(host, binding) orelse exec.width_suggested, .reason = if (cost.modelWidth(host, binding) != null) .measured_row else .model_has_no_row }
+    else
+        .{ .value = width_choice.value, .reason = .not_applicable };
+    set(&located, .model_width, model_choice);
 
     at.* = .evaluate;
     if (overrides.evaluate) |pin| {
@@ -352,11 +376,11 @@ fn estimate(where: planning.Placement, machine: *const Machine, features: *const
     var microseconds: [probe.region_count]?f64 = @splat(null);
 
     if (where.evaluate == .cpu) {
-        if (host_evaluate) |one| microseconds[@backingInt(probe.Region.evaluate)] = passes * lanes * one;
+        if (features.models.len > 0) microseconds[@backingInt(probe.Region.evaluate)] = passes * lanes * host_evaluate;
     } else if (features.lanes == 1 or cost.lanePrice(&machine.cards[where.card.?], features.family, features.lanes) == null) {
         const card = &machine.cards[where.card.?];
         if (cost.evaluateBothSides(host, card, features, where.threads, features.lanes)) |sides| {
-            const stays = if (features.lanes == 1) (host_evaluate orelse sides.host) - sides.host else 0;
+            const stays = if (features.lanes == 1) host_evaluate - sides.host else 0;
             microseconds[@backingInt(probe.Region.evaluate)] = passes * (sides.card_kernels + @max(0, stays));
             const fixed = card.evaluate_fixed_microseconds.?.value;
             if (card.driver_start_milliseconds) |start| microseconds[@backingInt(probe.Region.launch_sync)] = start.value * 1e3 + passes * fixed;
@@ -543,7 +567,8 @@ fn evaluateVerdict(host: *const Host, card: *const Card, features: *const Featur
 
     // The host-ceiling gate: with the movable work free, the query speeds
     // up by total over what stays. Below the margin no card can win.
-    if (cost.hostEvaluate(host, features, threads)) |all_models| if (cost.hostFactor(host, features, threads)) |factor| if (cost.hostSolve(host, features)) |solve| {
+    const all_models = cost.hostEvaluate(host, features, threads);
+    if (cost.hostFactor(host, features, threads)) |factor| if (cost.hostSolve(host, features)) |solve| {
         const total = all_models + factor + solve;
         const stays = (all_models - sides.host) + (if (moves_factor) 0 else factor + solve);
         if (total < cost.margin * stays) return .{ .wins = false, .reason = .host_ceiling };

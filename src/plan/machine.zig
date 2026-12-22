@@ -16,7 +16,7 @@
 //! - `pub const Evidence = enum(u8)`: what a number rests on.
 //! - `pub const Sample = struct`: the runs a measured number is the median of.
 //! - `pub const Calibration = struct`: when and by what a file was measured.
-//! - `pub const TimeRow`, `ScalingRow`, `PairRow`, `FactorRow`, `LaneRow`, `SolveFormRow`: measured rows.
+//! - `pub const TimeRow`, `ScalingRow`, `PairRow`, `FactorRow`, `LaneRow`, `WidthRow`, `SolveFormRow`: measured rows.
 //! - `pub const KernelForm = enum(u8)`: the memory form of a batched factor kernel.
 //! - `pub const HostModel`, `HostFactor`, `Host`: the host side.
 //! - `pub const CardModel`, `Card`: one card.
@@ -142,13 +142,25 @@ pub const LaneRow = struct {
     sample: ?Sample = null,
 };
 
+/// One device model's evaluation pass on one core at one SIMD width.
+pub const WidthRow = struct {
+    width: exec.Width,
+    /// Instances of the pass.
+    size: u64,
+    microseconds: f64,
+    evidence: Evidence,
+    sample: ?Sample = null,
+};
+
 /// One device model on the host.
 pub const HostModel = struct {
     /// The model's kernel name: the key `Features.models` uses.
     kernel: []const u8,
     /// The SIMD width this kernel ran fastest at.
     width: ?Known(exec.Width) = null,
-    /// One evaluation pass on one core, by instance count.
+    /// The passes `width` is the fastest of, for a model evaluated in lanes: one row a width.
+    widths: []const WidthRow = &.{},
+    /// One evaluation pass on one core at `width`, by instance count.
     evaluate: []const TimeRow = &.{},
     /// Sorted by `threads`, strictly ascending.
     scaling: []const ScalingRow = &.{},
@@ -329,6 +341,10 @@ pub fn flaw(machine: *const Machine) ?Flaw {
         for (host.models[0..index]) |earlier| if (std.mem.eql(u8, earlier.kernel, model.kernel)) return .key_repeated;
         if (timeFlaw(model.evaluate)) |found| return found;
         if (scalingFlaw(model.scaling)) |found| return found;
+        for (model.widths, 0..) |row, at| {
+            if (row.size == 0 or !positive(row.microseconds)) return .value_not_positive;
+            for (model.widths[0..at]) |earlier| if (earlier.width == row.width) return .key_repeated;
+        }
     }
     for (machine.cards) |*card| if (cardFlaw(card)) |found| return found;
     if (!samplesValid(machine.*)) return .sample_invalid;
@@ -382,9 +398,9 @@ fn scalingFlaw(rows: []const ScalingRow) ?Flaw {
 fn cardFlaw(card: *const Card) ?Flaw {
     if (card.backend == .cpu) return .card_on_cpu;
     const rates = [_]?Known(f64){
-        card.fp32_per_fp64,                 card.driver_start_milliseconds,   card.launch_microseconds,
-        card.evaluate_fixed_microseconds,   card.bus_gigabytes_per_second,    card.stream_terabytes_per_second,
-        card.cache_terabytes_per_second,    card.chain_step_microseconds,     card.tensor_teraflops,
+        card.fp32_per_fp64,               card.driver_start_milliseconds, card.launch_microseconds,
+        card.evaluate_fixed_microseconds, card.bus_gigabytes_per_second,  card.stream_terabytes_per_second,
+        card.cache_terabytes_per_second,  card.chain_step_microseconds,   card.tensor_teraflops,
         card.evaluate_instances_min,
     };
     for (rates) |rate| if (rate) |known| if (!positive(known.value)) return .value_not_positive;

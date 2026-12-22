@@ -378,6 +378,11 @@ const Spine = struct {
                     return .{ .pin = .{ .field = field, .cause = cause } };
                 };
                 for (view.lanes) |lane| spine.plans[lane.index()] = placed;
+                const widths = spine.gpa.alloc(exec.Width, models.len) catch return .out_of_memory;
+                defer spine.gpa.free(widths);
+                plan.modelWidths(&placed, spine.session.machine, models, widths);
+                var layout = topology.layout;
+                layout.widths = widths;
                 // Ifs up: a plan that names a body this spine does not run, or
                 // a linear solver without the codes the analysis needs, is
                 // refused; then the plan picks the linear solver.
@@ -406,7 +411,7 @@ const Spine = struct {
                 assert(placed.what.technique == .charge_flux_mna);
                 var context: Context = .{
                     .circuit = spine.session.circuit,
-                    .layout = topology.layout,
+                    .layout = layout,
                     .system = &topology.system,
                     .linear = linear,
                     .accuracy = spine.session.accuracy,

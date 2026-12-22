@@ -12,13 +12,18 @@
 //! Contents:
 //! - `pub const margin: f64`: how far a card must beat the host.
 //! - `pub const factor_kernel_form`: the memory form this build's batched factor kernel uses.
+//! - `pub const default_nanoseconds_per_output`: the price of a model nobody measured.
+//!     - `pub const in_lanes`, `alone`: by how it is evaluated.
+//! - `pub const ModelPrice = struct`, `pub fn modelPrice(host: *const Host, model: *const ModelCount) ModelPrice`
 //! - `pub fn interpolate(rows: []const TimeRow, size: u64) ?f64`
 //! - `pub fn threadGain(rows: []const ScalingRow, threads: u32) f64`
-//! - `pub fn hostEvaluate(host: *const Host, features: *const Features, threads: u32) ?f64`
+//! - `pub fn hostEvaluate(host: *const Host, features: *const Features, threads: u32) f64`
+//! - `pub fn evaluateBasis(host: *const Host, features: *const Features) Basis`
 //! - `pub fn hostFactor(host: *const Host, features: *const Features, threads: u32) ?f64`
 //! - `pub fn hostSolve(host: *const Host, features: *const Features) ?f64`
 //! - `pub const Threads = struct`, `pub fn bestThreads(host: *const Host, features: *const Features) Threads`
-//! - `pub fn bindingWidth(host: *const Host, features: *const Features) ?exec.Width`
+//! - `pub fn bindingModel(host: *const Host, features: *const Features) ?*const ModelCount`
+//! - `pub fn modelWidth(host: *const Host, model: *const ModelCount) ?exec.Width`
 //! - `pub const BothSides = struct`, `pub fn evaluateBothSides(...) ?BothSides`
 //! - `pub const FactorCosts = struct`, `pub fn factorCosts(card: *const Card, features: *const Features) ?FactorCosts`
 //! - `pub fn cardFactor(card: *const Card, features: *const Features, lanes: u32) ?f64`
@@ -29,12 +34,14 @@ const assert = std.debug.assert;
 const exec = @import("exec");
 const machine = @import("machine.zig");
 const describing = @import("features.zig");
+const Basis = @import("plan.zig").Basis;
 const Host = machine.Host;
 const Card = machine.Card;
 const TimeRow = machine.TimeRow;
 const ScalingRow = machine.ScalingRow;
 const Features = describing.Features;
 const Family = describing.Family;
+const ModelCount = describing.ModelCount;
 
 /// M: a card takes work only when the host time it replaces exceeds the
 /// card's time by this factor. 1.3 is the run-to-run wander ESpice measured
@@ -45,6 +52,23 @@ pub const margin: f64 = 1.3;
 /// pair-lane row that prices it. The 24-byte form is the one measured on
 /// cards; whoever builds the kernel in another form changes this with it.
 pub const factor_kernel_form: machine.KernelForm = .bytes_24;
+
+/// The price of a model with no row, nanoseconds per output an instance
+/// stages: a guess of the right size, never zero, so that an unmeasured
+/// model still weighs. In lanes, and one element at a time as VerA's
+/// evaluation runs (docs/DECISIONS.md KR2 has the measurements it rounds).
+pub const default_nanoseconds_per_output = struct {
+    pub const in_lanes: f64 = 2;
+    pub const alone: f64 = 8;
+};
+
+/// One evaluation pass of one model on one host core, never without a price.
+pub const ModelPrice = struct {
+    microseconds: f64,
+    basis: Basis,
+    /// The gains of the rows that price it, or that name it.
+    scaling: []const ScalingRow,
+};
 
 /// Host threads to run a query on, and whether a measured row chose them.
 pub const Threads = struct { count: u32, measured: bool };
@@ -80,12 +104,35 @@ pub const LanePrice = struct {
 
 /// What one thread count costs on the host, as far as rows can say.
 const ThreadCost = struct {
-    /// One pass plus one refactor of one lane, over the kernels with a price.
+    /// One pass plus one refactor of one lane; the refactor where it has a price.
     priced: f64,
-    /// The gains of the kernels that have no price: their weight is
-    /// unknown, so they only break a tie between equal priced costs.
+    /// The gain of a factor without a pair price: its weight is
+    /// unknown, so it only breaks a tie between equal priced costs.
     unpriced_gain: f64,
 };
+
+/// The price of one pass of `model`'s instances on one host core: from its
+/// own rows, else from its model's where it is a kernel, else at the
+/// default an output. Outside a row list's sizes the nearest row's time
+/// goes in proportion to the instances.
+/// Asserts that the batch has an instance.
+pub fn modelPrice(host: *const Host, model: *const ModelCount) ModelPrice {
+    assert(model.instances >= 1);
+    const own = hostModel(host, model.kernel);
+    const scaling = if (own) |rows| rows.scaling else &.{};
+    if (own) |rows| if (rows.evaluate.len > 0) {
+        if (interpolate(rows.evaluate, model.instances)) |time| return .{ .microseconds = time, .basis = .measured, .scaling = scaling };
+        return .{ .microseconds = inProportion(rows.evaluate, model.instances), .basis = .nearest_row, .scaling = scaling };
+    };
+    if (model.model.len > 0) if (hostModel(host, model.model)) |rows| if (rows.evaluate.len > 0) return .{
+        .microseconds = interpolate(rows.evaluate, model.instances) orelse inProportion(rows.evaluate, model.instances),
+        .basis = .model_row,
+        .scaling = if (scaling.len > 0) scaling else rows.scaling,
+    };
+    const each = if (model.in_lanes) default_nanoseconds_per_output.in_lanes else default_nanoseconds_per_output.alone;
+    const outputs: f64 = @floatFromInt(@max(model.outputs, 1));
+    return .{ .microseconds = toFloat(model.instances) * outputs * each * 1e-3, .basis = .class_default, .scaling = scaling };
+}
 
 /// The time at `size` on the line between the two rows that bracket it, or
 /// null when `rows` is empty or `size` lies outside its range.
@@ -119,16 +166,25 @@ pub fn threadGain(rows: []const ScalingRow, threads: u32) f64 {
 }
 
 /// Host microseconds of one evaluation pass of one lane on `threads`
-/// threads. Null when a model of the circuit has no host row in range.
-pub fn hostEvaluate(host: *const Host, features: *const Features, threads: u32) ?f64 {
+/// threads: every model's price, measured or fallback (`evaluateBasis`).
+pub fn hostEvaluate(host: *const Host, features: *const Features, threads: u32) f64 {
     var total: f64 = 0;
-    for (features.models) |model| {
-        const rows = hostModel(host, model.kernel) orelse return null;
-        const one_thread = interpolate(rows.evaluate, model.instances) orelse return null;
-        total += one_thread / threadGain(rows.scaling, threads);
+    for (features.models) |*model| {
+        const price = modelPrice(host, model);
+        total += price.microseconds / threadGain(price.scaling, threads);
     }
     assert(total >= 0);
     return total;
+}
+
+/// The weakest basis among the prices `hostEvaluate` sums.
+pub fn evaluateBasis(host: *const Host, features: *const Features) Basis {
+    var weakest: Basis = .measured;
+    for (features.models) |*model| {
+        const basis = modelPrice(host, model).basis;
+        if (@backingInt(basis) > @backingInt(weakest)) weakest = basis;
+    }
+    return weakest;
 }
 
 /// Host microseconds of one refactor of one lane on `threads` threads.
@@ -154,45 +210,40 @@ pub fn hostSolve(host: *const Host, features: *const Features) ?f64 {
 
 /// The thread count that makes one pass plus one refactor cheapest on the
 /// host, among 1 and the counts the scaling rows measured, never above the
-/// host's cores. A kernel with a scaling row and no price (a model with no
-/// time row, a factor with no pair price) cannot be weighed, so it only
-/// breaks ties, towards the larger gain. With no scaling row for this
+/// host's cores. A factor with a scaling row and no pair price cannot be
+/// weighed, so it only breaks ties, towards the larger gain. With no scaling row for this
 /// circuit the answer is one thread, unmeasured.
 pub fn bestThreads(host: *const Host, features: *const Features) Threads {
     var best: Threads = .{ .count = 1, .measured = false };
     var best_cost = threadCost(host, features, 1);
-    for (features.models) |model| {
-        const rows = hostModel(host, model.kernel) orelse continue;
-        for (rows.scaling) |row| considerThreads(host, features, row.threads, &best, &best_cost);
+    for (features.models) |*model| {
+        for (modelPrice(host, model).scaling) |row| considerThreads(host, features, row.threads, &best, &best_cost);
     }
     for (host.factor.scaling) |row| considerThreads(host, features, row.threads, &best, &best_cost);
     assert(best.count >= 1);
     return best;
 }
 
-/// The measured SIMD width of the kernel the host spends most of a query
-/// in: the dearest model over the evaluation passes, or the factor over
-/// the refactors, at least one. An analysis with no Newton pass (AC, noise)
-/// evaluates once and spends its time in factors and solves, so the
-/// factor's width binds there whatever a model's row says (DECISIONS PA6).
-/// Null when that kernel has no width row, or when nothing is priced.
-pub fn bindingWidth(host: *const Host, features: *const Features) ?exec.Width {
-    const passes: f64 = @floatFromInt(features.passes());
-    const factors: f64 = @floatFromInt(@max(features.refactors(), 1));
+/// The model the host spends most of an evaluation pass in, by its price
+/// on one thread; null for a circuit without devices.
+pub fn bindingModel(host: *const Host, features: *const Features) ?*const ModelCount {
     var dearest: f64 = 0;
-    var width: ?exec.Width = null;
-    for (features.models) |model| {
-        const rows = hostModel(host, model.kernel) orelse continue;
-        const time = passes * (interpolate(rows.evaluate, model.instances) orelse continue);
+    var binding: ?*const ModelCount = null;
+    for (features.models) |*model| {
+        const time = modelPrice(host, model).microseconds;
+        assert(time > 0);
         if (time <= dearest) continue;
         dearest = time;
-        width = if (rows.width) |known| known.value else null;
+        binding = model;
     }
-    if (hostFactor(host, features, 1)) |time| if (factors * time > dearest) {
-        width = if (host.factor.width) |known| known.value else null;
-    };
-    assert(dearest >= 0);
-    return width;
+    return binding;
+}
+
+/// The SIMD width `model` ran fastest at on this host, from its own rows
+/// alone: another path's width says nothing of it. Null when no row says.
+pub fn modelWidth(host: *const Host, model: *const ModelCount) ?exec.Width {
+    const rows = hostModel(host, model.kernel) orelse return null;
+    return if (rows.width) |known| known.value else null;
 }
 
 /// One evaluation pass on the host (one lane, `threads` threads) and on
@@ -319,23 +370,27 @@ fn cardModel(card: *const Card, kernel: []const u8) ?*const machine.CardModel {
     return null;
 }
 
+/// The time of the nearest of `rows`, in proportion to `size`.
+/// Asserts that there is a row and that `size` lies outside them.
+fn inProportion(rows: []const TimeRow, size: u64) f64 {
+    const nearest = if (size < rows[0].size) rows[0] else rows[rows.len - 1];
+    assert(size < rows[0].size or size > nearest.size);
+    return nearest.microseconds * toFloat(size) / toFloat(nearest.size);
+}
+
 fn threadCost(host: *const Host, features: *const Features, threads: u32) ThreadCost {
     var total: ThreadCost = .{ .priced = 0, .unpriced_gain = 0 };
     if (features.factor_pairs > 0) {
         if (hostFactor(host, features, threads)) |factor| total.priced += factor else total.unpriced_gain += threadGain(host.factor.scaling, threads);
     }
-    for (features.models) |model| {
-        const rows = hostModel(host, model.kernel) orelse continue;
-        const gain = threadGain(rows.scaling, threads);
-        if (interpolate(rows.evaluate, model.instances)) |one_thread| total.priced += one_thread / gain else total.unpriced_gain += gain;
-    }
+    total.priced += hostEvaluate(host, features, threads);
     assert(total.priced >= 0);
     return total;
 }
 
 /// Takes `threads` as the best count when the host has that many cores and
-/// it is cheaper: less priced time, or as much with more gain on the models
-/// no time row weighs. A full tie keeps the smaller count.
+/// it is cheaper: less priced time, or as much with more gain on a factor
+/// no pair price weighs. A full tie keeps the smaller count.
 fn considerThreads(host: *const Host, features: *const Features, threads: u32, best: *Threads, best_cost: *ThreadCost) void {
     assert(threads >= 1);
     assert(best.count >= 1);
@@ -414,19 +469,16 @@ const features_fixture: Features = .{
     .models = &.{ .{ .kernel = "heavy", .instances = 1024 }, .{ .kernel = "cheap", .instances = 100 } },
 };
 
-test "host prices are rows times counts, and a missing row is no price" {
+test "host prices are rows times counts, and a missing pair price is no price" {
     // Oracle: hand arithmetic. Evaluation: 70.4 + 2 = 72.4 us on one thread; on eight the
     // heavy model gains 3.2 and the cheap one nothing: 22 + 2 = 24 us. Factor: 200,000 pairs
     // at 0.5 ns are 100 us, 25 us at a gain of 4. Solve: 40,000 pairs are 20 us.
-    try std.testing.expectApproxEqRel(@as(f64, 72.4), hostEvaluate(&host_fixture, &features_fixture, 1).?, 1e-12);
-    try std.testing.expectApproxEqRel(@as(f64, 24), hostEvaluate(&host_fixture, &features_fixture, 8).?, 1e-12);
+    try std.testing.expectApproxEqRel(@as(f64, 72.4), hostEvaluate(&host_fixture, &features_fixture, 1), 1e-12);
+    try std.testing.expectApproxEqRel(@as(f64, 24), hostEvaluate(&host_fixture, &features_fixture, 8), 1e-12);
     try std.testing.expectApproxEqRel(@as(f64, 100), hostFactor(&host_fixture, &features_fixture, 1).?, 1e-12);
     try std.testing.expectApproxEqRel(@as(f64, 25), hostFactor(&host_fixture, &features_fixture, 8).?, 1e-12);
     try std.testing.expectApproxEqRel(@as(f64, 20), hostSolve(&host_fixture, &features_fixture).?, 1e-12);
 
-    var unknown_model = features_fixture;
-    unknown_model.models = &.{.{ .kernel = "unmeasured", .instances = 10 }};
-    try std.testing.expectEqual(@as(?f64, null), hostEvaluate(&host_fixture, &unknown_model, 1));
     const bare: Host = .{ .name = "bare" };
     try std.testing.expectEqual(@as(?f64, null), hostFactor(&bare, &features_fixture, 1));
     try std.testing.expectEqual(@as(?f64, null), hostSolve(&bare, &features_fixture));
@@ -444,7 +496,7 @@ test bestThreads {
     const bare: Host = .{ .name = "bare" };
     try std.testing.expectEqual(Threads{ .count = 1, .measured = false }, bestThreads(&bare, &features_fixture));
 
-    // A model with a gain and no time row has no weight; it still breaks the tie.
+    // A model with a gain and no time row has its fallback price, which the gain divides.
     const gain_only: Host = .{ .name = "gain only", .models = &.{
         .{ .kernel = "heavy", .scaling = &.{.{ .threads = 8, .gain = 3.3, .evidence = .espice_measured }} },
     } };
@@ -460,21 +512,43 @@ test bestThreads {
     try std.testing.expectEqual(Threads{ .count = 1, .measured = true }, bestThreads(&factor_gain_only, &no_factor));
 }
 
-test bindingWidth {
-    // Oracle: by hand. The factor (100 us) is dearer than the heavy model (70.4 us), so its
-    // width binds; with a thin factor the heavy model's does; the cheap model has no row;
-    // with no Newton pass no evaluation repeats, and the factor binds again.
-    try std.testing.expectEqual(@as(?exec.Width, .w2), bindingWidth(&host_fixture, &features_fixture));
-    var thin = features_fixture;
-    thin.factor_pairs = 1_000;
-    try std.testing.expectEqual(@as(?exec.Width, .w4), bindingWidth(&host_fixture, &thin));
-    thin.models = features_fixture.models[1..];
-    try std.testing.expectEqual(@as(?exec.Width, null), bindingWidth(&host_fixture, &thin));
-    // With no Newton pass (an AC sweep) the thin factor binds over the heavy model.
-    var linear = features_fixture;
-    linear.factor_pairs = 1_000;
-    linear.newton_iterations = 0;
-    try std.testing.expectEqual(@as(?exec.Width, .w2), bindingWidth(&host_fixture, &linear));
+test modelPrice {
+    // Oracle: hand arithmetic. The fixture's heavy model ends at 16,384 instances in 1,094.4 us
+    // and starts at 64 in 6.4: twice the last is 2,188.8, a quarter of the first 1.6. A kernel of
+    // it without a row costs what the model does, 70.4 us at 1,024. One nobody measured, 10
+    // instances of 30 outputs: 0.6 us in lanes at 2 ns, 2.4 us alone at 8.
+    const Case = struct { model: ModelCount, microseconds: f64, basis: Basis };
+    for ([_]Case{
+        .{ .model = .{ .kernel = "heavy", .instances = 1024 }, .microseconds = 70.4, .basis = .measured },
+        .{ .model = .{ .kernel = "heavy", .instances = 32768 }, .microseconds = 2188.8, .basis = .nearest_row },
+        .{ .model = .{ .kernel = "heavy", .instances = 16 }, .microseconds = 1.6, .basis = .nearest_row },
+        .{ .model = .{ .kernel = "heavy_shape", .instances = 1024, .model = "heavy" }, .microseconds = 70.4, .basis = .model_row },
+        .{ .model = .{ .kernel = "unmeasured", .instances = 10, .outputs = 30 }, .microseconds = 0.6, .basis = .class_default },
+        .{ .model = .{ .kernel = "unmeasured", .instances = 10, .outputs = 30, .in_lanes = false }, .microseconds = 2.4, .basis = .class_default },
+        .{ .model = .{ .kernel = "uncounted", .instances = 10 }, .microseconds = 0.02, .basis = .class_default },
+    }) |case| {
+        const price = modelPrice(&host_fixture, &case.model);
+        try std.testing.expectApproxEqRel(case.microseconds, price.microseconds, 1e-12);
+        try std.testing.expectEqual(case.basis, price.basis);
+    }
+    var mixed = features_fixture;
+    try std.testing.expectEqual(Basis.measured, evaluateBasis(&host_fixture, &mixed));
+    mixed.models = &.{ features_fixture.models[0], .{ .kernel = "heavy_shape", .instances = 1024, .model = "heavy" } };
+    try std.testing.expectEqual(Basis.model_row, evaluateBasis(&host_fixture, &mixed));
+}
+
+test bindingModel {
+    // Oracle: by hand. The heavy model's 70.4 us are more than the cheap one's 2; a kernel
+    // without a row binds at its model's price, and takes no width from that model's row.
+    try std.testing.expectEqualStrings("heavy", bindingModel(&host_fixture, &features_fixture).?.kernel);
+    try std.testing.expectEqual(@as(?exec.Width, .w4), modelWidth(&host_fixture, &features_fixture.models[0]));
+    try std.testing.expectEqual(@as(?exec.Width, null), modelWidth(&host_fixture, &features_fixture.models[1]));
+    var shaped = features_fixture;
+    shaped.models = &.{ .{ .kernel = "cheap", .instances = 100 }, .{ .kernel = "heavy_shape", .instances = 1024, .model = "heavy" } };
+    try std.testing.expectEqualStrings("heavy_shape", bindingModel(&host_fixture, &shaped).?.kernel);
+    try std.testing.expectEqual(@as(?exec.Width, null), modelWidth(&host_fixture, bindingModel(&host_fixture, &shaped).?));
+    shaped.models = &.{};
+    try std.testing.expectEqual(@as(?*const ModelCount, null), bindingModel(&host_fixture, &shaped));
 }
 
 const card_fixture: Card = .{

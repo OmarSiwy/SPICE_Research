@@ -61,8 +61,9 @@ pub fn of(circuit: *const Circuit, jacobian_nonzeros: u64, counts: sparse_lu.Cou
     var digital: u32 = 0;
     for (circuit.batches, kernels) |batch, *kernel| {
         const kind = device.kindOf(batch);
+        const model = device.modelOfKernel(kind);
         // The model's outputs, whatever kernel serves the card: the proxy ranks models.
-        kernel.* = .{ .kernel = kernelName(batch), .instances = batch.instance_count, .outputs = device.layoutOf(device.modelOfKernel(kind)).linearize_count };
+        kernel.* = .{ .kernel = kernelName(batch), .instances = batch.instance_count, .outputs = device.layoutOf(model).linearize_count, .model = if (model == kind) "" else @tagName(model), .in_lanes = device.inLanes(kind) };
         instances += batch.instance_count;
         classes += batch.class_count;
         if (device.handWrittenOf(kind) != null and device.layoutOf(kind).state_count > 0) digital += batch.instance_count;
