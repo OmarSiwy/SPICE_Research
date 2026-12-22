@@ -274,5 +274,5 @@ Y1b	closed, counted: 5% of the entries by leaving out against 16 to 26% by rank	
 L1	closed, counted: the thinned inverse is one factor deep and reads 0.75 to 3.9 times the entries of the sweeps	closed, counted: two dependent products an application against hundreds
 D-K17	closed, counted: one thinned inverse is two products, where a reordered partition aims at under 301 factors	closed, counted: two dependent products an application against hundreds
 mx-inverse	taken: 0.75 to 3.9 times the entries of the sweeps and no chain, counted	offered to the `card` batch: two products an application, 14,000 to 52,000 entries for circuits of 4,000 to 5,000 unknowns
-TICER	closed, measured: linear work 0.95 to 1.14 times	closed, counted: 4,103 to 4,210 applications against 4,252; nothing that waits is saved
+TICER	closed, measured: linear work 0.95 to 1.14 times on the two small layouts, 0.70 on `mgmt_protect` with the waveform 1.6 mV off	closed, counted: 4,103 to 4,210 applications against 4,252, on `mgmt_protect` 3,138 against 3,633; under 15% of what waits is saved
 mx-window	closed, counted and priced: 45 ms on `digital_pll` against a line of 40, with 29% more rounds	closed, counted: 1,486 rounds and applications on `digital_pll` against 1,000 for cg-couple by blocks at width 32
