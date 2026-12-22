@@ -61,6 +61,7 @@ The plan to settle all of it, and how one idea is tested: [CAMPAIGN.md](CAMPAIGN
 |---|---|
 | `NN-*.md` | one topic each: the answer, what to do, measurements, closed, open, code, references |
 | `ideas.tsv`, `find.py` | every idea on one row; the search |
+| `paths.tsv` | each closed idea's verdict on the CPU and on a card; `find.py --half` lists what is open on one of them |
 | `verdicts/` | each idea TAKEN, DISCARDED or OPEN, with reasoning, assumptions, lesson, and what would reopen it |
 | [LESSONS.md](LESSONS.md), `lessons-*.md` | our mistakes and the rule each one gave |
 | `examples/` | small programs that show a technique and check themselves |
@@ -74,8 +75,9 @@ Standing documents: `../DECISIONS.md` (choices in the code), `../ARCHITECTURE.md
 
 1. Put the report, unedited, in `sources/<round>/<topic>/`, with a line in `sources/MAP.tsv` and a row a section in `coverage.tsv`.
 2. Add or change its rows in `ideas.tsv` (tab-separated, sorted by id; ids are never reused).
-3. Write or amend the verdict in `verdicts/`. Amend with a dated line; never delete the old reasoning.
-4. Update the topic's answer, and `LESSONS.md` if something went wrong.
-5. Search for the ids it changes (`grep -rn "<id>"`): a finished study outdates topics, verdicts and lessons that say "running" or "never tested".
-6. Handing an item to another writer or topic? Name the row that received it.
-7. `python3 check.py` must print nothing.
+3. If it closes the idea: its line in `paths.tsv`, judged on the CPU **and** on a card.
+4. Write or amend the verdict in `verdicts/`. Amend with a dated line; never delete the old reasoning.
+5. Update the topic's answer, and `LESSONS.md` if something went wrong.
+6. Search for the ids it changes (`grep -rn "<id>"`): a finished study outdates topics, verdicts and lessons that say "running" or "never tested".
+7. Handing an item to another writer or topic? Name the row that received it.
+8. `python3 check.py` must print nothing.

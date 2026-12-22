@@ -3170,6 +3170,31 @@ against 3.6 to 3.9 on `tran_post_200`.
 Alternative: minimum degree for both, which gives up 2.8x on a lone
 `tran_post_200` and 1.6x on the lone chain.
 
+**SO8. What a lane's order and pivots may depend on: its own matrices, never the batch's other lanes.**
+SO7's rule, carried through the general sparse factor after the BSIM4
+kernels showed one break (a 0.3 V lane) and a search showed two more.
+- A lane whose factor is singular starts afresh, wherever its last factor
+  lay. It used to keep its old pivot sequence if it had a slot of its own
+  and lose it on the shared planes, so its next pivots followed what the
+  others had pivoted on. Keeping the sequence in both cases is not
+  possible: the planes may be seated anew in between. Its condition and
+  growth read as infinite.
+- A lane has one slot of its own, first given and kept. A lane that went
+  back on trial used to forget it and take another, one more each time.
+- Under a pinned solve form the planes keep the order's own structure. The
+  form runs there and nowhere else, so a lane on the order's sequence got
+  the form or the replay depending on which lane had seated the planes. A
+  batch that re-pivots as one no longer shares planes under a form (K22
+  still does under replay).
+- Nested dissection is admitted on the refactors of one lane: the most any
+  kind of analysis asked for expects, not the sum over the rows. Twenty
+  thousand operating points took it on a grid where one does not. An
+  ensemble of points on a thick mesh therefore no longer buys the order
+  that its lanes together would repay; `ordering = nested_dissection` does.
+Not covered: the kinds of analysis in a session still choose the topology
+(the static pattern, the most refactors), so an operating point beside a
+transient may differ in rounding from one asked for alone.
+
 ## Step control on the devices' charges (plan step 0)
 
 **SC1. The step is bounded on each device's own charges, as ngspice bounds it, not on each row's sum.**
