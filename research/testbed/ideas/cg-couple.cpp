@@ -16,11 +16,17 @@
 //          last step length) and no memory in time: one dense inverse, one product for all steps at once
 //          chain=M: only blocks of at most M unknowns are coupled in time; in larger ones each step stands alone in the
 //          preconditioner and the Krylov product carries the rest: no chain of dense products, all steps at once
+//          With by=pencil, the whole held matrix and what breaks its chain through time:
+//          segment=s: coupled in time only inside stretches of s steps, one behind the other
+//          alpha=x: ParaDiag for unequal steps: the first step reads the last with weight x, and the eigenvectors of that
+//          matrix in time leave one complex shift G + s C a step, all independent. near=r: a shift held already serves
+//          when it is within r of the one wanted, so that few are made a run
+//          thin=t: every held matrix is applied as a thinned factorised inverse (held_in_time.hpp), chain or not
 // class: exact, at a stop that leaves Newton's rounds as they are
 // bench: tran
 // hooks: couple
 // term: rounds
-// options: by, mean=1, rail=128, flow=0, mesh=0, chain=0 (all), stop=1e-3 (share of the first residual, each row over its diagonal and ngspice's tolerance of its
+// options: by, mean=1, rail=128, flow=0, mesh=0, chain=0 (all), segment=0 (all), alpha=0 (off), near=0, thin=0, stop=1e-3 (share of the first residual, each row over its diagonal and ngspice's tolerance of its
 //          node; never satisfied from the start), floor=0 (or: under this many tolerances, whatever the share), most=400, width of r5w-W
 // kill: a constant-in-time preconditioner (free or window) is dead when, at every width from 16 to 128 on logic_1k, the
 //       dependent rounds (evaluations of the window plus applications of the preconditioner) are over half of the least a
@@ -42,10 +48,17 @@
 //       for a circuit when its rounds plus applications at width 32, stop=1e-3 are over 2.5 times those of chain=all. (A
 //       chain of 32 dense products is guessed at 60 to 160 us an application, beside 40 for the rest.) If it is dead on
 //       both digital_pll and caravel_clocking, the card must walk the chain or find another way in layouts
+//       layouts, second sitting (written before the first runs; waits = rounds + applications, W = 32, stop=1e-3, against
+//       445 on digital_pll and 472 on caravel_clocking with the chain):
+//         alpha: dead when with at most 64 shifts made a run its waits are over 1.5 times those on either
+//         segment: dead when no s from 2 to 8 gives s x applications under 32 x those of the chain and waits under 2 times
+//         thin: dead when no t keeps waits under 1.25 times with at most 100,000 entries read an application of one step
+//         the winner, priced on an H100 from its bytes, launches and set-up, supply mesh inside: dead when digital_pll's
+//         loop is not under 65 ms (50 times ngspice's 3.3 s on one thread with KLU)
 //       all of them: an added error over its limit on any case of gain and attack
 // kill-if: note("logic_1k", "applications") + note("logic_1k", "rounds_in_all") > 2000
 // record: ParaDiag's averaged Jacobian: 2 to 3 passes when linear, 319 to 540 once a transistor cuts off (round 1, A8, toy)
-#include "../engine/run.hpp"
+#include "held_in_time.hpp"
 #include <algorithm>
 #include <cmath>
 #include <memory>
@@ -67,6 +80,9 @@ struct Coupled {
     std::vector<Vec> G0, C0, factor;                // the preconditioner's
     std::shared_ptr<StaticLU> small;                // its own solver, over the blocks' entries only
     std::vector<const Vec*> held;                   // that solver's factor for each lane
+    int segment = 1 << 30;                          // steps coupled in a row
+    std::vector<const Shifted*> shifted;            // in place of `held`: by lane, or by eigenvalue in time
+    std::shared_ptr<InTime> in_time_diagonal;
     bool in_time;                                   // does the preconditioner couple the lanes?
 
     explicit Coupled(Run& r) : run(r), rows(r.unknown_rows), n(rows.n), width(r.window.size()), in_time(true) {}
@@ -78,9 +94,9 @@ struct Coupled {
     }
     // The charge and current every lane hands on, and what the lanes before put into lane k's rows.
     struct Memory { std::vector<Vec> charge, current; };
-    void earlier(const Memory& m, int k, Vec& into) const {
+    void earlier(const Memory& m, int k, Vec& into, int first = 0) const {
         const Formula& f = run.window[k].formula;
-        for (int j = 1; j <= Formula::depth && j <= k; j++) {
+        for (int j = 1; j <= Formula::depth && j <= k - first; j++) {
             if (f.q[j] == 0 && f.i[j] == 0) continue;
             for (int u = 0; u < n; u++) into[u] += f.q[j] * m.charge[k - j][u] + f.i[j] * m.current[k - j][u];
         }
@@ -110,13 +126,27 @@ struct Coupled {
     // x = P^-1 y; counted once, however it is done: constant in time, it has no chain of its own.
     void precondition(const Vec& y, Vec& x) const {
         x.resize(y.size());
+        if (in_time_diagonal) {
+            const Small &X = in_time_diagonal->X, &back = in_time_diagonal->back;
+            std::vector<Complexes> z(width, Complexes(n));
+            for (int j = 0; j < width; j++) for (int k = 0; k < width; k++) { const Complex f = back(j, k); const double* from = &y[(size_t)k * n]; for (int u = 0; u < n; u++) z[j][u] += f * from[u]; }
+            for (int j = 0; j < width; j++) shifted[j]->solve(*small, z[j]);
+            std::fill(x.begin(), x.end(), 0);
+            for (int k = 0; k < width; k++) for (int j = 0; j < width; j++) { const Complex f = X(k, j); double* to = &x[(size_t)k * n]; for (int u = 0; u < n; u++) to[u] += (f * z[j][u]).real(); }
+            return;
+        }
         Memory m{std::vector<Vec>(width), std::vector<Vec>(width)};
         Vec before(n), right(n);
         for (int k = 0; k < width; k++) {
             std::fill(before.begin(), before.end(), 0);
-            if (in_time) earlier(m, k, before);
+            if (in_time) earlier(m, k, before, k - k % segment);
             for (int u = 0; u < n; u++) right[u] = y[(size_t)k * n + u] - before[u];
-            if (small) small->solve(run.window[k].A, *held[k], right, run.count);
+            if (!shifted.empty()) {
+                static Complexes c;
+                c.assign(right.begin(), right.end());
+                shifted[k]->solve(*small, c);
+                for (int u = 0; u < n; u++) right[u] = c[u].real();
+            } else if (small) small->solve(run.window[k].A, *held[k], right, run.count);
             else run.solver->solve(run.window[k].A, factor[k], right, run.count);
             std::copy(right.begin(), right.end(), x.begin() + (size_t)k * n);
             if (in_time) remember(m, k, C0[k], right.data(), before);
@@ -162,6 +192,7 @@ struct Pencil {
     double mesh_a = 0;                              // the one step length of the mesh's matrix
     Ints kept;                                      // entry of the pattern -> entry of `thin` or -1
     std::shared_ptr<StaticLU> solver;
+    std::vector<std::unique_ptr<Shifted>> shifts;   // every one made, for the whole run
     std::vector<std::pair<double, Vec>> of_step;    // a factor for each coefficient met
     double wanted = 0;                              // how many would have been made had each window made its own
 };
@@ -270,6 +301,31 @@ void hold(Coupled& s, const std::string& by, double mean, Pencil& pencil) {
         auto inside = [&](const Vec& all) { Vec e = all; for (size_t q = 0; q < e.size(); q++) if (pencil.kept[q] < 0) e[q] = 0; return e; };
         s.small = pencil.solver;
         s.held.resize(s.width);
+        if (run.option("segment", 0) > 0) s.segment = run.option("segment", 0);
+        const double alpha = run.option("alpha", 0), thin = run.option("thin", 0), near = run.option("near", 0);
+        if (alpha > 0 || thin > 0) {
+            if (by != "pencil") refuse("alpha and thin are for by=pencil");
+            auto& notes = run.count.notes;
+            // Conjugate shifts share a matrix: the one with the positive imaginary part is made, the other is its mirror.
+            auto held = [&](Complex want) -> const Shifted* {
+                const Shifted* best = nullptr;
+                double least = std::max(near, 1e-9);
+                for (auto& h : pencil.shifts) { const double off = std::abs(h->shift - want) / std::abs(want); if (off <= least) { least = off; best = h.get(); } }
+                if (best) return best;
+                for (const Complex& c : want.imag() == 0 ? Complexes{want} : Complexes{want, std::conj(want)}) pencil.shifts.push_back(std::make_unique<Shifted>(*s.small, pencil.G, pencil.C, c, thin));
+                notes["shifts"]++;
+                notes["held_entries"] = std::max(notes["held_entries"], (double)pencil.shifts.back()->entries());
+                return pencil.shifts[pencil.shifts.size() - (want.imag() == 0 ? 1 : 2)].get();
+            };
+            for (int k = 0; k < s.width; k++) { s.G0[k] = pencil.G; s.C0[k] = pencil.C; }
+            if (alpha > 0) {
+                s.in_time_diagonal = std::make_shared<InTime>(run.window, alpha);
+                for (const Complex& c : s.in_time_diagonal->shift) s.shifted.push_back(held(std::abs(c.imag()) < 1e-9 * std::abs(c) ? Complex(c.real()) : c));
+                notes["condition"] = std::max(notes["condition"], s.in_time_diagonal->condition);
+                notes["wrong_in_time"] = std::max(notes["wrong_in_time"], s.in_time_diagonal->wrong);
+            } else for (int k = 0; k < s.width; k++) s.shifted.push_back(held(run.window[k].formula.a));
+            return;
+        }
         if (pencil.of_step.capacity() < 4096) pencil.of_step.reserve(4096);
         for (int k = 0; k < s.width; k++) {
             const double a = run.window[k].formula.a;
