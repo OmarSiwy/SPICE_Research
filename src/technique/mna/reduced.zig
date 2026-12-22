@@ -56,10 +56,28 @@ pub fn of(memory: Allocator, gpa: Allocator, circuit: *const Circuit, whole: Pat
     defer gpa.free(segment_of);
     @memset(segment_of, none);
     for (pull.slots, 0..) |slot, segment| segment_of[slot] = @intCast(segment);
+    var count: usize = 0;
+    for (split.from) |slot| count += @intFromBool(segment_of[slot] != none);
+    const touched = try memory.alloc(u32, count);
+    const segments = try gpa.alloc(u32, count);
+    defer gpa.free(segments);
+    const bare = try memory.alloc(u32, split.from.len - count);
+    var k: usize = 0;
+    for (split.from, 0..) |slot, entry| {
+        if (segment_of[slot] == none) {
+            bare[entry - k] = @intCast(entry);
+        } else {
+            touched[k] = @intCast(entry);
+            segments[k] = segment_of[slot];
+            k += 1;
+        }
+    }
     return .{ .split = split, .pull = .{
         .from = split.from,
-        .conductance = try listed(memory, pull.conductance, split.from, segment_of),
-        .capacitance = try listed(memory, pull.capacitance, split.from, segment_of),
+        .bare = bare,
+        .touched = touched,
+        .conductance = try segmentsOf(memory, pull.conductance, segments),
+        .capacitance = try segmentsOf(memory, pull.capacitance, segments),
     } };
 }
 
@@ -90,17 +108,13 @@ fn nodeOf(plus: core.circuit.NodeId, minus: core.circuit.NodeId) ?u32 {
     return Circuit.unknownOf(if (plus == core.circuit.ground) minus else plus).index();
 }
 
-/// `map`'s segments in the order of the entries `from` names, from `memory`.
-fn listed(memory: Allocator, map: PullMap, from: []const u32, segment_of: []const u32) Allocator.Error!PullMap {
-    const starts = try memory.alloc(u32, from.len + 1);
+/// `segments` of `map`, one after another, from `memory`.
+fn segmentsOf(memory: Allocator, map: PullMap, segments: []const u32) Allocator.Error!PullMap {
+    const starts = try memory.alloc(u32, segments.len + 1);
     starts[0] = 0;
-    for (from, starts[0..from.len], starts[1..]) |slot, start, *end| end.* = start + @as(u32, @intCast(termsAt(map, segment_of[slot]).len));
-    const terms = try memory.alloc(Term, starts[from.len]);
-    for (from, starts[0..from.len], starts[1..]) |slot, start, end| @memcpy(terms[start..end], termsAt(map, segment_of[slot]));
+    for (segments, starts[0..segments.len], starts[1..]) |segment, start, *end| end.* = start + map.segment_starts[segment + 1] - map.segment_starts[segment];
+    const terms = try memory.alloc(Term, starts[segments.len]);
+    for (segments, starts[0..segments.len], starts[1..]) |segment, start, end| @memcpy(terms[start..end], map.terms[map.segment_starts[segment]..map.segment_starts[segment + 1]]);
     assert(terms.len <= map.terms.len);
     return .{ .segment_starts = starts, .terms = terms };
-}
-
-fn termsAt(map: PullMap, segment: u32) []const Term {
-    return if (segment == none) &.{} else map.terms[map.segment_starts[segment]..map.segment_starts[segment + 1]];
 }

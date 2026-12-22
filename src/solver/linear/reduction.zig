@@ -58,6 +58,8 @@ pub const Reduction = struct {
     /// The pattern the factor is built on, over the remaining unknowns, and each one's own number in the whole system.
     pattern: Pattern,
     unknowns: []const u32,
+    /// `unknowns` as stretches of consecutive numbers: one more than the held unknowns' at most.
+    stretches: []const Stretch,
     /// Per entry of the plane, its slot of the whole pattern.
     from: []const u32,
     /// Per slot of the whole pattern, its entry, or `maxInt` for a branch's incidence.
@@ -175,6 +177,7 @@ pub const Reduction = struct {
         assert(filled == inside and remaining == unknowns.len);
         const pattern: Pattern = .{ .column_starts = starts, .row_of = rows };
         assert(pattern.unknownCount() == unknowns.len);
+        const stretches = try stretchesOf(memory, unknowns);
         const kept = try memory.dupe(Held, sources);
         // Last: the arena is copied into the result, so nothing may allocate after it.
         return .{
@@ -183,6 +186,7 @@ pub const Reduction = struct {
             .sources = kept,
             .pattern = pattern,
             .unknowns = unknowns,
+            .stretches = stretches,
             .from = from,
             .entry_of = entry_of,
             .row_starts = row_starts,
@@ -218,7 +222,7 @@ pub const Reduction = struct {
         groups.run(pool, width, context.lanes, &context, struct {
             fn group(comptime F: type, shared: *const Context, first: usize) void {
                 const split = shared.reduction;
-                for (split.unknowns, 0..) |unknown, to| shared.store(F, shared.inner, to, first, shared.load(F, shared.rhs, unknown, first));
+                for (split.stretches) |each| shared.copy(F, shared.rhs, each.whole, shared.inner, each.inner, each.count, first);
                 for (split.sources, 0..) |source, k| {
                     const step = shared.stepOf(F, source, first);
                     const moves = F.cmp(.neq, step, F.splat(0));
@@ -242,7 +246,7 @@ pub const Reduction = struct {
         groups.run(pool, width, context.lanes, &context, struct {
             fn group(comptime F: type, shared: *const Context, first: usize) void {
                 const split = shared.reduction;
-                for (split.unknowns, 0..) |unknown, from| shared.store(F, shared.rhs, unknown, first, shared.load(F, shared.inner, from, first));
+                for (split.stretches) |each| shared.copy(F, shared.inner, each.inner, shared.rhs, each.whole, each.count, first);
                 // A row's columns are remaining unknowns, whose steps are in place.
                 for (split.sources, 0..) |source, k| {
                     const step = shared.stepOf(F, source, first);
@@ -287,6 +291,9 @@ pub const Reduction = struct {
 /// No entry of the reduction's plane, or no unknown of the remaining system.
 const none = std.math.maxInt(u32);
 
+/// Remaining unknowns `inner ..` that are the whole system's `whole ..`, `count` of them.
+const Stretch = struct { whole: u32, inner: u32, count: u32 };
+
 /// The planes of one solve.
 const Context = struct {
     reduction: *const Reduction,
@@ -310,6 +317,13 @@ const Context = struct {
 
     inline fn store(context: *const Context, comptime F: type, plane: []f64, entry: usize, first: usize, value: F.V) void {
         F.store(plane, laneIndex(entry, first, context.lanes), value);
+    }
+
+    /// Lanes `first ..` of `count` entries of `source` from entry `from` on into `target` from `to` on.
+    inline fn copy(context: *const Context, comptime F: type, source: []const f64, from: usize, target: []f64, to: usize, count: usize, first: usize) void {
+        const lanes = context.lanes;
+        if (lanes == F.width) return @memcpy(target[to * lanes ..][0 .. count * lanes], source[from * lanes ..][0 .. count * lanes]);
+        for (0..count) |k| context.store(F, target, to + k, first, context.load(F, source, from + k, first));
     }
 
     /// How far `source` moves its node: its branch row's right-hand side over the incidence.
@@ -337,6 +351,23 @@ fn kindOf(number: []const u32, held_by: []const u32, row: usize, column: usize) 
         return .incidence;
     }
     return if (column_held) .column else if (row_held) .row else .inside;
+}
+
+/// The stretches of consecutive numbers in `unknowns`, which ascend, from `memory`.
+fn stretchesOf(memory: Allocator, unknowns: []const u32) Allocator.Error![]const Stretch {
+    var count: usize = 0;
+    for (unknowns, 0..) |unknown, k| count += @intFromBool(k == 0 or unknown != unknowns[k - 1] + 1);
+    const stretches = try memory.alloc(Stretch, count);
+    var filled: usize = 0;
+    for (unknowns, 0..) |unknown, k| {
+        if (k == 0 or unknown != unknowns[k - 1] + 1) {
+            stretches[filled] = .{ .whole = unknown, .inner = @intCast(k), .count = 0 };
+            filled += 1;
+        }
+        stretches[filled - 1].count += 1;
+    }
+    assert(filled == count);
+    return stretches;
 }
 
 // ---- tests ----

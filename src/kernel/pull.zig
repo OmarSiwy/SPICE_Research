@@ -48,10 +48,14 @@ pub const Jacobian = struct {
 };
 
 /// A plane whose entries stand for slots of the matrix in an order of
-/// their own: entry `e` is slot `from[e]` with segment `e` of `conductance`
-/// and `capacitance`, empty where no iteration device stamps it.
+/// their own: entry `e` is slot `from[e]`. Entry `touched[k]` adds segment
+/// `k` of `conductance` and `capacitance`; the entries of `bare`, which no
+/// iteration device stamps, are the step-size plane's alone. Both ascend and
+/// together name every entry once.
 pub const Listed = struct {
     from: []const u32,
+    bare: []const u32,
+    touched: []const u32,
     conductance: PullMap,
     capacitance: PullMap,
 };
@@ -107,8 +111,9 @@ pub fn listed(pool: *exec.Pool, width: exec.Width, pull: Listed, span: [2]u32, b
     assert(lane_count >= 1);
     assert(span[0] <= span[1] and span[1] <= pull.from.len);
     assert(out.len >= pull.from.len * lane_count);
-    assert(pull.conductance.slotCount() == pull.from.len);
-    assert(pull.capacitance.slotCount() == pull.from.len);
+    assert(pull.bare.len + pull.touched.len == pull.from.len);
+    assert(pull.conductance.slotCount() == pull.touched.len);
+    assert(pull.capacitance.slotCount() == pull.touched.len);
     if (weights) |each| assert(each.len == lane_count);
     if (span[0] == span[1]) return;
     const context: ListedContext = .{ .pull = pull, .span = span, .base = base, .stage = stage, .weights = weights orelse &.{}, .out = out, .lane_count = lane_count };
@@ -182,14 +187,32 @@ fn listedAt(comptime W: usize, comptime weighted: bool, pool: *exec.Pool, contex
     pool.run(@divCeil(context.span[1] - context.span[0], reduce.slots_per_chunk), context, struct {
         fn chunk(shared: *const ListedContext, index: u32, _: u32) void {
             const first = @as(usize, shared.span[0]) + @as(usize, index) * reduce.slots_per_chunk;
-            const wide_end = shared.lane_count / W * W;
-            for (first..@min(shared.span[1], first + reduce.slots_per_chunk)) |entry| {
-                const slot = shared.pull.from[entry];
-                entryLanes(W, weighted, shared, slot, entry, entry, 0, wide_end);
-                entryLanes(1, weighted, shared, slot, entry, entry, wide_end, shared.lane_count);
+            const end = @min(shared.span[1], first + reduce.slots_per_chunk);
+            const lanes = shared.lane_count;
+            const wide_end = lanes / W * W;
+            const from = shared.pull.from;
+            const bare = shared.pull.bare;
+            for (bare[std.sort.lowerBound(u32, bare, first, order)..std.sort.lowerBound(u32, bare, end, order)]) |entry| {
+                const slot: usize = from[entry];
+                plusZeroAt(W, shared.base, shared.out, slot * lanes, entry * lanes, wide_end);
+                plusZeroAt(1, shared.base, shared.out, slot * lanes + wide_end, entry * lanes + wide_end, lanes - wide_end);
+            }
+            const touched = shared.pull.touched;
+            const touched_end = std.sort.lowerBound(u32, touched, end, order);
+            for (std.sort.lowerBound(u32, touched, first, order)..touched_end) |k| {
+                const entry = touched[k];
+                entryLanes(W, weighted, shared, from[entry], k, entry, 0, wide_end);
+                entryLanes(1, weighted, shared, from[entry], k, entry, wide_end, lanes);
             }
         }
     }.chunk);
+}
+
+/// `out[to ..] = base[from ..] + 0` for `count` elements, `W` at a time.
+inline fn plusZeroAt(comptime W: usize, base: []const f64, out: []f64, from: usize, to: usize, count: usize) void {
+    const F = Lanes(f64, W);
+    var lane: usize = 0;
+    while (lane < count) : (lane += W) F.store(out, to + lane, F.load(base, from + lane) + F.splat(0));
 }
 
 /// Lanes `first .. end` of touched slot `touched`, `W` at a time.
