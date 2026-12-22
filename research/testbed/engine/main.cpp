@@ -3,7 +3,7 @@
 //
 // Options every bench knows: rel, volt, current, charge, truncation (tolerances); scale (all of them at once, the
 // longest step by its root: the knob of a comparison at equal error); rounds=<file>, waveform=<file>,
-// matrices=<file> with matrix_every=<n>.
+// matrices=<file> with matrix_every=<n>; added=1: the distance from the converged solution on the run's own grid.
 #include "run.hpp"
 #include <algorithm>
 #include <chrono>
@@ -52,6 +52,43 @@ static Error against(const Table& fine, const std::vector<Point>& points) {
         }
         sum += p.h * square / fine.columns;
         weight += p.h;
+    }
+    e.rms = std::sqrt(sum / weight);
+    return e;
+}
+
+// The same against the fine run's own times, the run read along its lines: for ideas that move the grid.
+static Error at_fine_times(const Table& fine, const Vec& start, const std::vector<Point>& points) {
+    Error e;
+    double sum = 0, weight = 0;
+    size_t k = 0;
+    for (long r = 1; r < fine.rows && fine.row(r)[0] <= points.back().time; r++) {
+        const double* f = fine.row(r);
+        while (k + 1 < points.size() && points[k].time < f[0]) k++;
+        const double low = k ? points[k - 1].time : 0, u = (f[0] - low) / (points[k].time - low), h = f[0] - fine.row(r - 1)[0];
+        const Vec& before = k ? points[k - 1].x : start;
+        double square = 0;
+        for (long n = 1; n <= fine.columns; n++) {
+            const double d = before[n] + u * (points[k].x[n] - before[n]) - f[n];
+            e.worst = std::max(e.worst, std::fabs(d));
+            square += d * d;
+        }
+        sum += h * square / fine.columns;
+        weight += h;
+    }
+    e.rms = std::sqrt(sum / weight);
+    return e;
+}
+
+// Between two runs on one grid.
+static Error apart_on_grid(const std::vector<Point>& a, const std::vector<Point>& b) {
+    Error e;
+    double sum = 0, weight = 0;
+    for (size_t k = 0; k < a.size(); k++) {
+        double square = 0;
+        for (size_t n = 1; n < a[k].x.size(); n++) { const double d = a[k].x[n] - b[k].x[n]; e.worst = std::max(e.worst, std::fabs(d)); square += d * d; }
+        sum += a[k].h * square / (a[k].x.size() - 1);
+        weight += a[k].h;
     }
     e.rms = std::sqrt(sum / weight);
     return e;
@@ -148,6 +185,19 @@ int main(int argc, char** argv) {
         if (fine.read(data + "/cases/" + name + ".fine")) {
             const Error e = against(fine, run.published);
             extra << "\"error\": {\"worst\": " << e.worst << ", \"rms\": " << e.rms << "}, ";
+            const Error f = at_fine_times(fine, start, run.published);
+            extra << "\"error_at_fine\": {\"worst\": " << f.worst << ", \"rms\": " << f.rms << "}, ";
+        }
+        // How far the grid is from ngspice's: the largest shift of a point, in steps; -1 when the number of points differs.
+        double moved = ngspice.rows == (long)run.published.size() + 1 ? 0 : -1;
+        for (size_t k = 0; moved >= 0 && k < run.published.size(); k++) moved = std::max(moved, std::fabs(run.published[k].time - ngspice.row(k + 1)[0]) / run.published[k].h);
+        extra << "\"grid_moved\": " << moved << ", ";
+        if (run.option("added", 0)) {
+            std::vector<Point> converged;
+            if (converged_on_grid(run, start, converged)) {
+                const Error a = apart_on_grid(run.published, converged);
+                extra << "\"added\": {\"worst\": " << a.worst << ", \"rms\": " << a.rms << "}, ";
+            }
         }
         if (run.options.count("waveform")) {
             FILE* f = std::fopen(run.options["waveform"].c_str(), "wb");
