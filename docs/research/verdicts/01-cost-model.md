@@ -66,6 +66,8 @@ Topic file: [01-cost-model.md](../01-cost-model.md). "New costs" below means 76 
 
 ### r5s-D8 Colouring stamps so that threads can write the matrix directly: DISCARDED
 
+**Campaign, 2026-12-22 (batch `card`): on a card too.** The pull is 1.6% of a loop there and a colour costs a launch: [ES-CB](08a-gpu-runtime-and-evaluation.md#es-cb-colour-the-instances-to-stamp-without-atomics-discarded).
+
 - **What it is.** Colour the graph of transistors that share an entry and stamp one colour at a time in parallel.
 - **Reasoning.** Assembly is 0.24 us an iteration at 100 transistors once outputs are rooted. Pull assembly already gives a fixed order without atomics.
 - **Assumed; does it still hold?** Holds: the time it could save is below one barrier.
@@ -77,7 +79,7 @@ Topic file: [01-cost-model.md](../01-cost-model.md). "New costs" below means 76 
 - **What it is.** Workers update shared voltages without waiting for each other, as stochastic gradient codes do.
 - **Reasoning.** The answer would depend on timing, which breaks the rule that one worker equals many.
 - **Assumed; does it still hold?** The rule holds, so the discard does. The speed was never estimated.
-- **Improve or reopen.** A deterministic relative exists: Jacobi over blocks with a fixed schedule (see [cA11-WR](04b-parallel-in-time.md#ca11-wr-waveform-relaxation-open-re-judge)). That one is worth a count; this one is not.
+- **Improve or reopen.** A deterministic relative exists: Jacobi over blocks with a fixed schedule (see [cA11-WR](04b-parallel-in-time.md#ca11-wr-waveform-relaxation-taken)). That one is worth a count; this one is not.
 - **Evidence.** argued. [r5 small 3. Candidates](../sources/r5/small/REPORT.md#3-candidates).
 
 ### r5s-D10 Topology cache on disk: DISCARDED
@@ -88,7 +90,9 @@ Topic file: [01-cost-model.md](../01-cost-model.md). "New costs" below means 76 
 - **Improve or reopen.** Time the symbolic step of a 100,000-unknown design. Worth building if it exceeds 5% of a run that is repeated.
 - **Evidence.** argued. [r5 small 3. Candidates](../sources/r5/small/REPORT.md#3-candidates).
 
-### r5s-D11 Warm process: DISCARDED
+### r5s-D11 Warm process: TAKEN (planned, for cards)
+
+**Campaign, 2026-12-22 (batch `card`): won on a card.** What a second run in one process saves there is not 0.35 ms but the driver's start: 260 ms on an H100, 152 on an A100 (measured, [run 1](../../../research/campaign/card/kernel/run1.txt)), about ten and five times the priced loop of `logic_10k`. At those prices 50x over one ngspice thread (140 ms) needs three runs a process on an H100 and two on an A100. **Taken for cards**; on a processor the arena is still enough.
 
 - **What it is.** Keep one process alive so that page faults and allocations are paid once.
 - **Reasoning.** A first run costs about 0.35 ms more than a repeat. The comparison starts a process a run, so it cannot count.

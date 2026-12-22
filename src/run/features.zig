@@ -14,6 +14,7 @@
 //! Contents:
 //! - `pub const Analysis = struct`: what an analysis says of one batch.
 //! - `pub fn of(circuit: *const Circuit, jacobian_nonzeros: u64, counts: sparse_lu.Counts, dissected: ?sparse_lu.Counts, trial: ?admission.Trial, analysis: Analysis, kernels: []plan.ModelCount) plan.Features`
+//! - `pub fn pinsFor(overrides: plan.Overrides, family: plan.Family, chooses_start: bool) plan.Overrides`: the pins that reach a family's batches.
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -61,8 +62,9 @@ pub fn of(circuit: *const Circuit, jacobian_nonzeros: u64, counts: sparse_lu.Cou
     var digital: u32 = 0;
     for (circuit.batches, kernels) |batch, *kernel| {
         const kind = device.kindOf(batch);
+        const model = device.modelOfKernel(kind);
         // The model's outputs, whatever kernel serves the card: the proxy ranks models.
-        kernel.* = .{ .kernel = kernelName(batch), .instances = batch.instance_count, .outputs = device.layoutOf(device.modelOfKernel(kind)).linearize_count };
+        kernel.* = .{ .kernel = kernelName(batch), .instances = batch.instance_count, .outputs = device.layoutOf(model).linearize_count, .model = if (model == kind) "" else @tagName(model), .in_lanes = device.inLanes(kind) };
         instances += batch.instance_count;
         classes += batch.class_count;
         if (device.handWrittenOf(kind) != null and device.layoutOf(kind).state_count > 0) digital += batch.instance_count;
@@ -106,6 +108,19 @@ pub fn of(circuit: *const Circuit, jacobian_nonzeros: u64, counts: sparse_lu.Cou
     assert(features.digital_share <= 1);
     assert(features.factor_nonzeros >= features.jacobian_nonzeros);
     return features;
+}
+
+/// The pins of `overrides` that reach a batch of `family`: an integrator
+/// and a window of steps the transients, a steady-state solver the periodic
+/// ones, a start those that choose one (DECISIONS T9, P5, BA3). A session
+/// holds the operating points of the first two and the dependents of the last.
+pub fn pinsFor(overrides: plan.Overrides, family: plan.Family, chooses_start: bool) plan.Overrides {
+    var pins = overrides;
+    if (family != .transient) pins.integrator = null;
+    if (family != .transient) pins.window = null;
+    if (family != .periodic) pins.steady = null;
+    if (!chooses_start) pins.initialiser = null;
+    return pins;
 }
 
 // ---- private ----

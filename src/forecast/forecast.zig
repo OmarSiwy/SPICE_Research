@@ -142,18 +142,19 @@ pub fn of(asked: Asked) Forecast {
 }
 
 /// Whether every row that prices this circuit's evaluation on `card` was
-/// measured on a card, the fixed costs included. A card that is not
+/// measured on a card, over the whole pass, the fixed costs included. A card that is not
 /// measured never wins a pick, whatever its estimate (docs/DECISIONS.md FC6).
 pub fn cardMeasured(card: *const Card, features: *const Features) bool {
     for ([_]?plan.machine.Known(f64){ card.evaluate_fixed_microseconds, card.driver_start_milliseconds, card.bus_gigabytes_per_second }) |known| {
         if (!byMeasurement((known orelse return false).evidence)) return false;
     }
-    for (features.models) |model| {
-        const rows = for (card.models) |row| {
-            if (std.mem.eql(u8, row.kernel, model.kernel)) break row.evaluate;
-        } else return false;
-        if (rows.len == 0) return false;
-        for (rows) |row| if (!byMeasurement(row.evidence)) return false;
+    for (features.models) |*model| {
+        // A price of the kernel alone is a least time, and one from another size is stretched.
+        const price = plan.cost.cardModelPrice(card, model, model.instances) orelse return false;
+        if (price.covers != .pass or price.basis != .measured) return false;
+        for (card.models) |row| if (std.mem.eql(u8, row.kernel, model.kernel)) {
+            for (row.evaluate) |time| if (!byMeasurement(time.evidence)) return false;
+        };
     }
     return true;
 }
@@ -191,6 +192,16 @@ fn ofWindow(asked: Asked) Forecast {
         forecast.seconds = forecast.seconds.plus(term.rounds.times(each));
     }
     return forecast;
+}
+
+/// The planner's basis of a model's price, in the forecast's terms: a price
+/// that is not of this very kernel is a guess, whatever row it came from.
+fn basisOf(basis: plan.Basis) Basis {
+    return switch (basis) {
+        .measured => .measured,
+        .nearest_row => .stretched,
+        .model_row, .class_default => .assumed,
+    };
 }
 
 /// How often something that repeats with `count` runs in `taken`.
@@ -231,9 +242,9 @@ fn evaluationOf(asked: Asked) ?Price {
     const features = asked.features;
     if (features.models.len == 0) return .{ .nanoseconds = 0, .basis = .measured };
     if (asked.plan.where.evaluate == .cpu) {
-        const bare = plan.cost.hostEvaluate(&asked.machine.host, features, 1) orelse return null;
+        const bare = plan.cost.hostEvaluate(&asked.machine.host, features, 1);
         const ratio = asked.stages.evaluationRatio(asked.extent, asked.threads, stages_file.sizeOf(.evaluate, features)) orelse return null;
-        return .{ .nanoseconds = bare * 1e3 * ratio, .basis = .measured };
+        return .{ .nanoseconds = bare * 1e3 * ratio, .basis = basisOf(plan.cost.evaluateBasis(&asked.machine.host, features)) };
     }
     const passes: f64 = @floatFromInt(@max(features.passes(), 1));
     var sum = asked.plan.estimate(.evaluate) orelse return null;
@@ -330,6 +341,19 @@ test "borrowed rows say so and widen the range; a pace replaces the band" {
     try testing.expectApproxEqRel(@as(f64, 18_200e-6), paced.seconds.high, 1e-9);
 }
 
+test "a kernel nobody measured is priced, and its price is called assumed" {
+    // Oracle: the planner's own rule (`cost.modelPrice`): a kernel without a row takes a default,
+    // which the forecast must not show as measured.
+    var features = features_fixture;
+    features.models = &.{.{ .kernel = "unmeasured", .instances = 100, .outputs = 8 }};
+    const placed = try plan.place(&machine_fixture, &features, .{}, .{});
+    var asked = askedOf(&placed);
+    asked.features = &features;
+    const told = of(asked);
+    try testing.expect(!told.unpriced().contains(.evaluate));
+    try testing.expectEqual(Basis.assumed, told.terms[0].price.?.basis);
+}
+
 test "without rows of this machine or any other nothing is priced, and the forecast says so" {
     // Oracle: the rule that a price nobody measured is absent.
     const placed = try plan.place(&machine_fixture, &features_fixture, .{}, .{});
@@ -374,6 +398,9 @@ test "a card is measured only when every row it is priced by was" {
     try testing.expect(!cardMeasured(&card, &features_fixture));
     card.bus_gigabytes_per_second = fixed;
     card.models = &.{.{ .kernel = "device", .evaluate = &.{.{ .size = 100, .microseconds = 50, .evidence = .espice_model }} }};
+    try testing.expect(!cardMeasured(&card, &features_fixture));
+    // A row of the kernel alone is a floor under the pass, never its price.
+    card.models = &.{.{ .kernel = "device", .covers = .kernel, .evaluate = &.{timeRow(100, 50)} }};
     try testing.expect(!cardMeasured(&card, &features_fixture));
     card.models = &.{};
     try testing.expect(!cardMeasured(&card, &features_fixture));

@@ -2,7 +2,9 @@
 
 Topic: [08-gpu](../08-gpu.md). Two costs changed under these ideas after they were judged. The host's BSIM4 evaluation goes from about 900 ns to 76 ns (PLAN 1A, prototype), and a barrier on 16 cores costs 0.9 us (PLAN 1B). Entries say whether the verdict survives that. Figures marked "argued here" are arithmetic on the cited rows, checked by `examples/card_batch_break_even.py`.
 
-### WIN A window of time steps as the card's batch: DISCARDED
+### WIN A window of time steps as the card's batch: TAKEN (planned for cards; loop written, never run on one)
+
+**Campaign, 2026-12-22 (batch `card`): reopened and taken for cards.** Its reason, "the sweep cannot be cut", fell: [cg-couple](08b-gpu-factor-and-solve.md#cg-couple-the-window-solved-at-once-krylov-over-all-steps-small-blocks-as-preconditioner-taken-planned-for-cards-loop-written-never-run-on-one). `logic_10k` needs 198 waits at width 32; priced at 23 to 27 ms on an H100 against 7.2 s of ngspice on one EPYC core. Never run on a card.
 
 **Settled 2026-12-22 (check): `closed: argued` for one circuit of 1,000 transistors.** [window 5](../sources/r5/window/REPORT.md#5-cards-question-4), modelled on counted rounds and round 4's stand-in card times: an *infinitely fast* card gives 1.5 to 1.8x over the same window on 16 cores, so the 2x line cannot be met. The sweep is the floor, as argued below, and cannot be cut ([r5w-sweep](04b-parallel-in-time.md#r5w-sweep-shortening-the-sweep-in-time-discarded)). At 200 transistors the card's floor of 27 us alone exceeds the 16 us that 16 cores need. **Reopen** at about 10,000 transistors on an H100 with a straight-line kernel and the sweep overlapped: 1.4 to 1.8x, untested. The window itself moves to the host: [r5w-W](04b-parallel-in-time.md#r5w-w-newton-over-a-window-of-time-steps-taken-building-with-ce-publish). The text below is the state before.
 
@@ -67,7 +69,9 @@ Against 76 ns that same kernel repays from about 1,800 instances on one core and
 
 **Evidence.** [r4 gpu2: 5. Transient lanes and the BSIM4 lane kernel](../sources/r4/gpu2/REPORT.md#5-transient-lanes-and-the-bsim4-lane-kernel), [r4 gpu2: 7. What this changes](../sources/r4/gpu2/REPORT.md#7-what-this-changes), [espice 05: G8 Lane kernels: one thread per instance and lan](../sources/espice/05-levers-gpu.md#g8-lane-kernels-one-thread-per-instance-and-lane)
 
-### ES-G5 Resident Newton loop on the card: OPEN: re-judge
+### ES-G5 Resident Newton loop on the card: TAKEN (planned; loop written, never run on a card)
+
+**Campaign, 2026-12-22 (batch `card`): the loop is written.** `research/campaign/card/kernel/loop.cu` keeps the whole time loop on the card: the host keeps the clock and reads a few numbers a step. It hangs on [cg-couple](08b-gpu-factor-and-solve.md#cg-couple-the-window-solved-at-once-krylov-over-all-steps-small-blocks-as-preconditioner-taken-planned-for-cards-loop-written-never-run-on-one). Never run on a card.
 
 **What it is.** Keep the whole Newton loop on the card: evaluate, reduce, factor, solve, update, limit, test; read one verdict word a pass.
 
@@ -106,6 +110,8 @@ Against 76 ns that same kernel repays from about 1,800 instances on one core and
 **Evidence.** [core gpu: 2. The bitwise oracle on cards](../../../research/gpu/REPORT.md#2-the-bitwise-oracle-on-cards), [r4 hardware2: 2. Studying GPU behaviour without a card](../sources/r4/hardware2/REPORT.md#2-studying-gpu-behaviour-without-a-card), [round 1: A13. Pull-style assembly from a contribution map](../sources/lead/RESEARCH-challengers.md#a13-pull-style-assembly-from-a-contribution-map); code `kernel/reduce.zig`
 
 ### ES-CB Colour the instances to stamp without atomics: DISCARDED
+
+**Campaign, 2026-12-22 (batch `card`): bounded on a card.** Pulling every device output into nodes and entries moves 1.05 GB in the whole loop of `logic_10k` (counted from the written loop), 0.36 ms of its 23 on an H100 at the measured copy rate: 1.6%. Ten colours would add more than that in launches alone (25 rounds x 10 x 3.33 us = 0.8 ms). [bytes](../../../research/campaign/card/bytes.txt)
 
 **What it is.** Colour the instances so that no two of a colour touch one matrix cell, and launch a colour at a time.
 
@@ -243,7 +249,9 @@ Against 76 ns that same kernel repays from about 1,800 instances on one core and
 
 **Evidence.** [espice 16: 2. Analyses on the card today](../sources/espice/16-gpu-parity.md#2-analyses-on-the-card-today)
 
-### ES-DV Voltage clamp in the card's update kernel: OPEN
+### ES-DV Voltage clamp in the card's update kernel: TAKEN
+
+**2026-12-22, campaign.** The same rule as [ES-DVOPT](09b-host-levers-in-these-notes.md#es-dvopt-bound-on-the-newton-update-dv-taken), which was measured: 5.7x fewer iterations, each a dependent round on a card, and the clamp needs nothing but the node's own update. No card has run the kernel. [report](../../../research/campaign/iterations/REPORT.md).
 
 **What it is.** The voltage clamp `dv` inside the lane update kernel.
 
@@ -252,6 +260,8 @@ Against 76 ns that same kernel repays from about 1,800 instances on one core and
 **Evidence.** [espice 16: State](../sources/espice/16-gpu-parity.md#state)
 
 ### ES-LADDER Continuation ladder on lanes: OPEN
+
+**2026-12-22, campaign.** Not run on a card; counted for how often a lane would need it. With the clamp ([ES-DVOPT](09b-host-levers-in-these-notes.md#es-dvopt-bound-on-the-newton-update-dv-taken)) none of 17 PSP103 and ten diode circuits leaves plain Newton, nor do 160 samples at 5% mismatch (nor at 50%). Only points past a fold do. So the state machine a lane is not worth building first: send the failed lane to the host, whose ladder is there anyway, and keep device gmin for sweeps across a fold. [report](../../../research/campaign/iterations/REPORT.md).
 
 **What it is.** gmin and source stepping as a state machine a lane: the host decides each lane's rung, the card runs every lane's Newton.
 
@@ -262,6 +272,8 @@ Against 76 ns that same kernel repays from about 1,800 instances on one core and
 **Evidence.** [espice 16: State](../sources/espice/16-gpu-parity.md#state)
 
 ### ES-UIC Start values and hold rows on lanes: OPEN
+
+**2026-12-22, campaign.** Not testable here: it is rows of the lane Newton, which runs only on a card. The rule itself was exercised on the host (a node held by a 1e10 row in the first solve, released after it) by the latch circuits of the operating-point harness: 5 iterations, the chosen state every time. [report](../../../research/campaign/iterations/REPORT.md).
 
 **What it is.** Start values, nodesets and hold rows in the lane Newton.
 

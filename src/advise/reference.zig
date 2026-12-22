@@ -48,7 +48,7 @@ pub const quick: Sizes = .{ .stages = &.{ 2, 10 }, .repeats = 1 };
 pub const Error = run.Error || std.Thread.SpawnError || error{
     /// The core was built without its probe, whose ledger the rows are read from.
     ProbeNotCompiled,
-    /// The machine file has no row of the reference circuit's model.
+    /// The machine file has no row that covers the reference circuit's model at its size.
     ModelNotMeasured,
     /// A reference run did not converge or was refused.
     ReferenceFailed,
@@ -141,7 +141,8 @@ fn timed(gpa: Allocator, io: std.Io, circuit: *const Circuit, kind: Kind, thread
     const planned = try run.preview(gpa, arena, io, session);
     if (planned.refusal != null) return error.ReferenceFailed;
     const features = &planned.rows[0].features;
-    const bare = 1e3 * (plan.cost.hostEvaluate(&machine.host, features, 1) orelse return error.ModelNotMeasured);
+    if (plan.cost.evaluateBasis(&machine.host, features) != .measured) return error.ModelNotMeasured;
+    const bare = 1e3 * plan.cost.hostEvaluate(&machine.host, features, 1);
 
     var pool: exec.Pool = try .init(gpa, io, threads);
     defer pool.deinit(gpa);

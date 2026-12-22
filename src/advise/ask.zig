@@ -37,6 +37,8 @@ const taken_file = @import("taken.zig");
 const Basis = forecast.Basis;
 const Range = forecast.Range;
 const Record = forecast.history.Record;
+const published = @import("solver").integrate.published;
+const Published = published.Published;
 
 /// What is known of the machine and its runs. The caller owns all of it for
 /// as long as it uses the answer.
@@ -57,7 +59,7 @@ pub const Known = struct {
 /// Whether an option can be picked. Its order is the order of preference.
 pub const Standing = enum(u8) {
     runs,
-    /// Its time rests on a price nobody measured on a card: shown, never picked.
+    /// Its time rests on a card's price nobody measured, or on a model: shown, never picked.
     not_measured,
     /// This build plans it and does not run it (docs/REQUESTS.md request 45).
     not_built,
@@ -66,7 +68,7 @@ pub const Standing = enum(u8) {
     pub fn text(standing: Standing) []const u8 {
         return switch (standing) {
             .runs => "",
-            .not_measured => "its prices were not measured, so it is not picked",
+            .not_measured => "its time was not measured, so it is not picked",
             .not_built => "this build does not run circuits there yet",
         };
     }
@@ -93,6 +95,10 @@ pub const Option = struct {
     /// Seconds of the whole run, its set-up included.
     seconds: Range,
     standing: Standing,
+    /// The point of each converged step a transient publishes under this
+    /// option: the caller's setting (`tran.Params.published`), or what the run
+    /// takes where it left it open. Shown, never chosen here. Null without a transient.
+    published: ?Published,
 
     /// What the time rests on: the weakest basis among the queries that make
     /// up all but a twentieth of it. The set-up is left out: it was timed just now.
@@ -144,6 +150,10 @@ pub const Answer = struct {
     }
 };
 
+/// The widest window shown where the planner would admit one: past it the
+/// evaluations double again (docs/DECISIONS.md TW9).
+const window_shown_max = 16;
+
 /// What every option of one session shares.
 const Situation = struct {
     session: run.Session,
@@ -171,11 +181,13 @@ const Situation = struct {
         var seconds: Range = .exactly(situation.setup_seconds);
         var backend: exec.Backend = .cpu;
         var standing: Standing = .runs;
+        var point: ?Published = null;
         for (situation.preview.rows, situation.extents, queries) |*row, extent, *told| {
             var own = row.pins;
             own.evaluate = pins.evaluate;
             own.factor = pins.factor;
             own.threads = pins.threads;
+            if (row.features.family == .transient) own.window = pins.window;
             const placed = plan.place(machine, &row.features, situation.session.contract, own) catch return null;
             told.* = .{ .planned = row, .plan = placed, .extent = extent, .forecast = null };
             const where = &told.plan.where;
@@ -183,12 +195,19 @@ const Situation = struct {
                 standing = if (forecast.cardMeasured(&machine.cards[card], &row.features) and here) .not_built else .not_measured;
                 backend = machine.cards[card].backend;
             }
+            if (row.query.analysis == run.tagOf("tran")) {
+                const asked = situation.session.parameters.tran[row.query.params].published;
+                point = published.publishedBy(asked, where.window, told.plan.what.integrator == .step_machine) orelse return null;
+            }
+            // A window nobody asked for is a model of a time: shown, never picked.
+            if (where.window > 1 and situation.session.overrides.window == null) standing = .not_measured;
             const kind = extent orelse continue;
             const circuit = extents.fingerprint(situation.session.circuit, kind);
             told.forecast = forecast.of(.{
                 .extent = kind,
                 .plan = &told.plan,
                 .threads = threads,
+                .window = where.window,
                 .features = &row.features,
                 .machine = machine,
                 .stages = &known.calibration.stages,
@@ -198,15 +217,16 @@ const Situation = struct {
             });
             seconds = seconds.plus(told.forecast.?.seconds);
         }
-        return .{ .pins = pins, .threads = threads, .backend = backend, .queries = queries, .seconds = seconds, .standing = standing };
+        return .{ .pins = pins, .threads = threads, .backend = backend, .queries = queries, .seconds = seconds, .standing = standing, .published = point };
     }
 };
 
 /// Plans `session` as `run.run` would, on `known`'s machine file in place of
 /// the session's own, and forecasts every way to run it: the host on each
-/// thread count the calibration timed, and each card of the machine file. A pin
-/// of the session is kept by every option. The answer lives in `arena`; it
-/// costs the set-up of a run. Errors: `run.preview`'s.
+/// thread count the calibration timed, each card of the machine file, and a
+/// window of steps where the planner would admit one. A pin of the session is
+/// kept by every option. The answer lives in `arena`; it costs the set-up of a
+/// run. Errors: `run.preview`'s.
 pub fn ask(gpa: Allocator, arena: Allocator, io: std.Io, session: run.Session, known: Known) run.Error!Answer {
     const machine = &known.calibration.machine;
     var asked = session;
@@ -251,6 +271,15 @@ pub fn ask(gpa: Allocator, arena: Allocator, io: std.Io, session: run.Session, k
             if (try situation.option(arena, pins, options.items[0].threads)) |made| try options.append(arena, made);
         }
     }
+    if (session.overrides.window == null) for (options.items[0].queries) |*told| {
+        // The planner's own rule admits a window here, and waits for its proof on real cores.
+        if (told.plan.reasonOf(.window) != .oracle_pending) continue;
+        var pins = asked.overrides;
+        pins.threads = cores;
+        pins.window = @min(cores, window_shown_max);
+        if (try situation.option(arena, pins, cores)) |made| try options.append(arena, made);
+        break;
+    };
     std.mem.sort(Option, options.items, {}, better);
     answer.options = options.items;
     for (wanted) |extent| answer.uncovered = answer.uncovered or extent == null;
@@ -262,7 +291,8 @@ pub fn ask(gpa: Allocator, arena: Allocator, io: std.Io, session: run.Session, k
 /// and that took `seconds`, the spine's call alone: append it to the log
 /// (`forecast.history.write`). Null for a session of several queries, whose
 /// time no one query can be charged with, for an analysis no forecast
-/// covers, for a run that did not complete, and where nothing was priced.
+/// covers, for a run that did not complete, where nothing was priced, and
+/// for a window of steps, whose rounds are not the loop's.
 pub fn record(answer: *const Answer, option: *const Option, session: run.Session, known: Known, report: *const run.Report, ledger: *const probe.Ledger, seconds: f64) ?Record {
     assert(seconds > 0);
     if (session.queries.len != 1 or report.statuses[0] != .complete) return null;
@@ -270,6 +300,7 @@ pub fn record(answer: *const Answer, option: *const Option, session: run.Session
     var main: taken_file.Taken = undefined;
     for (option.queries, 0..) |*told, row| {
         const extent = told.extent orelse return null;
+        if (told.plan.where.window > 1) return null;
         const one = &(told.forecast orelse return null);
         // What the query needs first is not in the report: without a ledger, its middle stands.
         const iterations: u64 = if (row == 0) report.iterations[0] else @intFromFloat(one.rounds.iterations.middle);

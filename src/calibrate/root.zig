@@ -50,7 +50,8 @@ pub const Options = struct {
 /// (`plan.cost.interpolate` does not extrapolate).
 pub const full: Options = .{
     .host = .{
-        .instances = &.{ 1, 64, 1024, 16384, 262144, 1048576 },
+        // One transistor, then decades: a circuit's batches of 100, 1,000 and 10,000 are rows.
+        .instances = &.{ 1, 100, 1000, 10000, 100000, 1048576 },
         .factor_side = 64,
         .stream_elements = 1 << 24,
         .repeats = 7,

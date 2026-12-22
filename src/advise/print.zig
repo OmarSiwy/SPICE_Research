@@ -84,6 +84,8 @@ pub fn print(answer: *const Answer, known: Known, writer: *std.Io.Writer) std.Io
 
     const placed = &best.queries[0].plan;
     try writer.print("\nMethod {t}, {t},\n  {t}, vectors of {d}\n", .{ placed.what.integrator, placed.what.linear, placed.where.ordering, placed.where.lane_width.lanes() });
+    if (best.published) |point| try writer.print("Publishes {s}\n  (published={t}, a setting of yours)\n", .{ if (point == .linearised) "ngspice's point of each step" else "each step's updated point", point });
+    if (placed.where.window > 1) try writer.print("{d} time steps solved at once\n", .{placed.where.window});
     try writer.print("Memory about {d} MB\n", .{@max(1, answer.bytes >> 20)});
     try writer.writeAll("Change it with threads=1, evaluate=cpu,\n  linear=sparse_lu, lane_width=w4 and others\n");
 }
@@ -122,6 +124,8 @@ fn said(seconds: f64) Duration {
 /// `CPU, 2 threads` or `card (cuda)`.
 fn printWhere(option: *const Option, writer: *std.Io.Writer) std.Io.Writer.Error!void {
     if (option.backend != .cpu) return writer.print("the card ({t})", .{option.backend});
+    const window = option.queries[0].plan.where.window;
+    if (window > 1) try writer.print("{d} steps at once on ", .{window});
     try writer.print("the CPU, {d} thread{s}", .{ option.threads, if (option.threads == 1) "" else "s" });
 }
 
@@ -171,6 +175,7 @@ fn printRefusal(why: @FieldType(Answer, "refusal"), writer: *std.Io.Writer) std.
     switch (why.?) {
         .pin => |pin| try writer.print("{t} cannot be pinned that way ({t})", .{ pin.field, pin.cause }),
         .not_built => |field| try writer.print("this build has no body for that {t}", .{field}),
+        .published => |point| try writer.print("no such run publishes the {t} point", .{point}),
         .structurally_singular => try writer.writeAll("its matrix is singular whatever its values"),
         .out_of_memory => try writer.writeAll("memory ran out while planning it"),
     }
@@ -199,6 +204,8 @@ fn optionJson(option: *const Option, json: *std.json.Stringify) std.json.Stringi
     var stages = missing.iterator();
     while (stages.next()) |region| try json.write(region);
     try json.endArray();
+    try json.objectField("published");
+    try json.write(option.published);
     try json.objectField("plan");
     try json.write(.{ .what = option.queries[0].plan.what, .where = option.queries[0].plan.where });
     try json.objectField("queries");

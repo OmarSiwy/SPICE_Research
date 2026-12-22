@@ -1,7 +1,9 @@
 //! The calibration program: this machine and its first CUDA card in; the
 //! machine file on standard output, or into the file `out=` names. Run by
 //! `zig build calibrate -- [out=<path>] [driver=<text>] [commit=<sha>]
-//! [oracle=passed] [size=full|quick]`, always ReleaseFast. `oracle=passed`
+//! [oracle=passed] [size=full|quick] [largest=<instances>]`, always
+//! ReleaseFast. `largest=` leaves out the host's model rows above that many
+//! instances, for a host whose memory a million do not fit. `oracle=passed`
 //! is given only by a caller whose run of the bitwise oracle suite
 //! (`tests/gpu_oracle.zig`) passed on this card in the same session; it
 //! sets the card's `oracle_passed`.
@@ -43,6 +45,13 @@ pub fn main(init: std.process.Init) !void {
             const record = options.record;
             options = calibrate.quick;
             options.record = record;
+        } else if (valueOf(argument, "largest=")) |text| {
+            const largest = try std.fmt.parseInt(u32, text, 10);
+            const sizes = options.host.instances;
+            var kept: usize = sizes.len;
+            while (kept > 0 and sizes[kept - 1] > largest) kept -= 1;
+            if (kept == 0) return error.InvalidArgument;
+            options.host.instances = sizes[0..kept];
         } else if (!std.mem.eql(u8, argument, "size=full")) {
             return error.InvalidArgument;
         }

@@ -27,7 +27,8 @@ bool Run::device_point(Lane& lane, size_t i, std::array<double, 4>& point) {
     for (int k = 0; k < 4; k++) x[k] = lane.x[device.node[k]];
     // The threshold matters to DEVfetlim only when the controlling gate voltage moves by more than half a volt.
     for (int reference : {0, 2}) gate_move = std::max(gate_move, std::fabs((x[1] - x[reference]) - (previous[1] - previous[reference])));
-    const double threshold = gate_move > .5 ? threshold_at(circuit.cards[device.card], previous) : 0;
+    static const double origin[4] = {0, 0, 0, 0};       // zero_bias=1: DEVfetlim's threshold as the loop on a card has it (campaign/card)
+    const double threshold = gate_move > .5 ? threshold_at(circuit.cards[device.card], option("zero_bias", 0) ? origin : previous) : 0;
     const Limited limited = limit_point(device.sign, threshold, x, previous, point.data());
     if (limited.junction) lane.limited = true;
     if (limited.moved) count.limited++;
@@ -76,9 +77,16 @@ void Run::evaluate_devices(Lane& lane, const Ints& devices, const std::vector<st
 
 void Run::solve(Lane& lane, Vec& y) {
     if (matrix_every && count.solves % matrix_every == matrix_every - 1) matrices.push_back({lane.A, y});
-    const long before = count.solve_entries;
+    const Counts before = count;
     solver->solve(lane.A, lane.factor, y, count);
-    lane.solved += count.solve_entries - before;
+    lane.solved += count.solve_entries - before.solve_entries;
+    lane.sweeps += count.solves - before.solves;
+    lane.products += count.products - before.products;
+    lane.product_entries += count.product_entries - before.product_entries;
+    lane.vector_entries += count.vector_entries - before.vector_entries;
+    lane.reductions += count.reductions - before.reductions;
+    lane.pairs += count.factor_pairs - before.factor_pairs;      // a factor renewed inside the solve
+    lane.factored += count.factor_entries - before.factor_entries;
 }
 
 void Run::write_matrices(const std::string& path) const {
@@ -110,22 +118,23 @@ void Run::install_solver(const std::string& idea, std::shared_ptr<LinearSolver> 
 }
 
 // A line of the round log: lanes, retired, then per lane: evaluations, value evaluations, tests, stamped values, factor
-// pairs, factor entries, solve entries.
-static void log_lane(FILE* log, const Lane& l) {
-    std::fprintf(log, " %ld %ld %ld %ld %ld %ld %ld", l.evaluated_devices, l.value_devices, l.tested_devices, l.stamped, l.pairs, l.factored, l.solved);
+// pairs, factor entries, solve entries, sweeps, products, product entries, vector entries, reductions, the solver's kind.
+static void log_lane(FILE* log, const Lane& l, int kind) {
+    std::fprintf(log, " %ld %ld %ld %ld %ld %ld %ld %ld %ld %ld %ld %ld %d", l.evaluated_devices, l.value_devices, l.tested_devices, l.stamped, l.pairs, l.factored, l.solved,
+                 l.sweeps, l.products, l.product_entries, l.vector_entries, l.reductions, kind);
 }
 
 void Run::end_round(size_t retired) {
     count.rounds++;
     if (!round_log) return;
     std::fprintf(round_log, "%zu %zu", window.size(), retired);
-    for (const Lane& lane : window) log_lane(round_log, lane);
+    for (const Lane& lane : window) log_lane(round_log, lane, solver->kind());
     std::fprintf(round_log, "\n");
 }
 
 void Run::end_round_of(Lane& lane) {
     count.rounds++;
-    if (round_log) { std::fprintf(round_log, "1 0"); log_lane(round_log, lane); std::fprintf(round_log, "\n"); }
+    if (round_log) { std::fprintf(round_log, "1 0"); log_lane(round_log, lane, solver->kind()); std::fprintf(round_log, "\n"); }
     lane.clear_work();
 }
 

@@ -140,7 +140,7 @@ fn writeAnswers(
     try writer.print("iterations", .{});
     for (report.iterations) |iterations| try writer.print(" {d}", .{iterations});
     const steps = report.steps[0];
-    try writer.print("\nsteps accepted {d} rejected {d} iterations {d} factors {d}\n", .{ steps.accepted, steps.rejected, steps.iterations, steps.factors });
+    try writer.print("\nsteps accepted {d} rejected {d} iterations {d} factors {d} rounds {d} moves {d}\n", .{ steps.accepted, steps.rejected, steps.iterations, steps.factors, steps.rounds, steps.moves });
     for (report.continuation) |record| {
         try writer.print("continuation {?t}", .{record.converged_on});
         for (std.enums.values(@TypeOf(record.iterations).Key)) |rung| try writer.print(" {t}={d}", .{ rung, record.iterations.get(rung) });

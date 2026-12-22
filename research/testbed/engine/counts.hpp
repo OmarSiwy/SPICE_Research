@@ -24,6 +24,7 @@ struct Counts {
     long solves = 0, solve_entries = 0;
     long products = 0, product_entries = 0;  // sparse matrix times vector: carries, Krylov
     long vector_entries = 0;    // dot products and updates of a Krylov method
+    long reductions = 0;        // sums every core must wait for: a norm, or any number of dot products at once
     long analyses = 0;
     double bytes = 0;           // read and written by the primitives above
 
@@ -37,7 +38,7 @@ struct Counts {
         f("step_charges", step_charges); f("assembled", assembled);
         f("factors", factors); f("factor_pairs", factor_pairs); f("factor_entries", factor_entries);
         f("solves", solves); f("solve_entries", solve_entries);
-        f("products", products); f("product_entries", product_entries); f("vector_entries", vector_entries);
+        f("products", products); f("product_entries", product_entries); f("vector_entries", vector_entries); f("reductions", reductions);
         f("analyses", analyses); f("bytes", bytes);
     }
 };

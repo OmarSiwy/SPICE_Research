@@ -1,13 +1,14 @@
-//! Each lane's place on its own time grid, and the incumbent's step
-//! control over it: per lane the last accepted time, the step being
-//! attempted, the order, the steps taken before, the breakpoints still
-//! ahead and whether the lane runs, as one array per field. `propose`
-//! turns each running lane's proposed step into an attempt (clipped onto
-//! the next breakpoint, `events.breakpoints.clip`) and writes the attempt's
-//! companion weights; `settle` takes each attempt's outcome (Newton's
-//! verdict and the truncation bounds of `policy.bounds`) and applies
-//! ngspice's rules (`policy.judge`, `afterFailure`, `afterLanding`,
-//! `floor`), or, on a fixed grid, accepts every converged step. B5's grid
+//! A place on a time grid, and the incumbent's step control over it. The
+//! place is a small value (`State`): the last accepted time, the step being
+//! attempted, the order, the steps taken before. Two pure functions move it.
+//! `propose` turns its proposed step into an attempt (clipped onto the next
+//! breakpoint, `events.breakpoints.clip`) with the attempt's companion
+//! weights; `verdict` takes the attempt's outcome (Newton's verdict and the
+//! truncation bounds of `policy.bounds`) and applies ngspice's rules
+//! (`policy.judge`, `afterFailure`, `afterLanding`, `floor`), or, on a fixed
+//! grid, accepts every converged step. A caller may run either ahead on a
+//! copy and drop it. `Clock` holds one state a lane, one array per field,
+//! and moves every running lane of a batch by the same two functions. B5's grid
 //! takes each step in two stages, the trapezoid to `gamma h` and Gear-2 to
 //! `h` (`step_machine.zig`), with its own estimate and no restart after a
 //! breakpoint. An event located inside a step its grid accepts either cuts
@@ -26,16 +27,22 @@
 //! - `pub const Grid = enum(u8)`: ngspice's grid, or fixed steps.
 //! - `pub const Lane = struct`: what a lane's run is asked for.
 //! - `pub const Weights = struct`: the companion weights of every lane's attempt, one column each.
+//! - `pub const StepWeights = struct`: the companion weights of one attempt.
 //! - `pub const Outcome = struct`: what one attempt of a lane ended with.
-//! - `pub const Result = enum(u8)`: what `settle` did with a lane's attempt.
+//! - `pub const Result = enum(u8)`: what a verdict did with an attempt.
 //!     - `pub fn planesMoved(result: Result) u64`
+//! - `pub const State = struct`: one place on a grid.
+//!     - `pub fn init(lane: Lane, first_breakpoint: f64) State`
 //! - `pub const Clock = struct`: the grids of a lane batch.
 //!     - `pub fn init(gpa: Allocator, lanes: []const Lane, breakpoints: []const f64, starts: []const u32) Allocator.Error!Clock`
 //!     - `pub fn deinit(clock: *Clock, gpa: Allocator) void`
+//!     - `pub fn column(clock: Clock, comptime field: Field) []@FieldType(State, @tagName(field))`, `pub const Field`
 //!     - `pub fn running(clock: Clock) bool`
-//!     - `pub fn propose(clock: *Clock, weights: Weights) void`
+//!     - `pub fn attempt(clock: *Clock, weights: Weights) void`
 //!     - `pub fn bounds(clock: *const Clock, charges: *const Past, accuracy: core.Accuracy, orders: []u8, out: [2][]f64, pool: *exec.Pool, width: exec.Width) void`
 //!     - `pub fn settle(clock: *Clock, outcomes: []const Outcome, results: []Result) void`
+//! - `pub fn propose(lane: Lane, breakpoints: []const f64, state: State) struct { State, StepWeights }`
+//! - `pub fn verdict(lane: Lane, breakpoints: []const f64, state: State, outcome: Outcome) struct { State, Result }`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -98,6 +105,9 @@ pub const Weights = struct {
     predict: []f64,
 };
 
+/// `Weights` of one attempt.
+pub const StepWeights = struct { current: f64, previous: f64, before: f64, slope: f64, stage: f64, predict: f64 };
+
 /// What one lane's attempt ended with.
 pub const Outcome = struct {
     converged: bool,
@@ -109,7 +119,7 @@ pub const Outcome = struct {
     event: events.locate.Decision = .none,
 };
 
-/// What `settle` did with a lane's attempt.
+/// What a verdict did with a lane's attempt.
 pub const Result = enum(u8) {
     /// The lane did not run.
     idle,
@@ -133,187 +143,123 @@ pub const Result = enum(u8) {
     }
 };
 
-/// The grids of a lane batch, one entry per lane in every column.
-/// Invariant: a running lane's `time + step` lies at or before its end.
-pub const Clock = struct {
-    lanes: []const Lane,
-    status: []Status,
+/// One place on a grid: a plain value, so a lane's next steps can be
+/// proposed and judged ahead on a copy.
+/// Invariant: while it runs, `time + step` lies at or before the lane's end.
+pub const State = struct {
+    status: Status = .running,
+    /// Which stage of a two-stage step the attempt is: 0 or 1.
+    stage: u8 = 0,
+    /// The order the attempt integrates at: 1 is backward Euler.
+    order: u8,
+    /// Whether the attempt ends on a breakpoint.
+    lands: bool = false,
+    /// Accepted steps; 0 before the first.
+    accepted: u32 = 0,
+    /// Rejected attempts.
+    rejected: u32 = 0,
+    /// Events completed.
+    events: u32 = 0,
     /// The last accepted time, in seconds.
-    time: []f64,
-    /// The step being attempted.
-    step: []f64,
+    time: f64 = 0,
+    /// The step being attempted; 0 before the first `propose`.
+    step: f64 = 0,
     /// Where the attempt's step ends: `time + step`, or the breakpoint itself
     /// when it lands on one, so a breakpoint is reached bit for bit.
-    target: []f64,
+    target: f64 = 0,
     /// The time the attempt solves at: the step's end, or its stage point.
-    at: []f64,
-    /// A time the lane's next attempt must end on (an event located inside
-    /// a rejected step), or NaN.
-    aimed: []f64,
-    /// Which stage of a two-stage step the attempt is: 0 or 1.
-    stage: []u8,
-    /// The time of an event the last `settle` completed on the lane: a step
-    /// cut at it, or an aimed step that landed on it; NaN otherwise.
-    event_time: []f64,
-    /// Events completed.
-    events: []u32,
+    at: f64 = 0,
+    /// A time the next attempt must end on (an event located inside a
+    /// rejected step), or NaN.
+    aimed: f64 = std.math.nan(f64),
+    /// The time of an event the last verdict completed: a step cut at it,
+    /// or an aimed step that landed on it; NaN otherwise.
+    event_time: f64 = std.math.nan(f64),
     /// The step the next attempt starts from, before any clip.
-    proposed: []f64,
+    proposed: f64,
     /// The step proposed before the attempt was clipped onto a breakpoint.
-    saved: []f64,
-    /// Whether the attempt ends on a breakpoint.
-    lands: []bool,
-    /// The order the attempt integrates at: 1 is backward Euler.
-    order: []u8,
-    /// The last two accepted steps, newest first (ngspice's `CKTdeltaOld`).
-    taken: [2][]f64,
-    /// Accepted steps; 0 before the first.
-    accepted: []u32,
-    /// Rejected attempts.
-    rejected: []u32,
+    saved: f64,
+    /// The last accepted step, and the one before it (ngspice's `CKTdeltaOld`).
+    taken: f64,
+    taken_before: f64,
+
+    /// The start of `lane`'s run at t = 0, on its first step
+    /// (`policy.firstStep`, or the print step on a fixed grid). Asserts a
+    /// second-order method except on a fixed grid.
+    pub fn init(lane: Lane, first_breakpoint: f64) State {
+        if (lane.kind != .fixed) assert(lane.method.order() == 2);
+        const first = switch (lane.kind) {
+            .ngspice, .tr_bdf2 => policy.firstStep(lane.print_step, lane.end, lane.grid, first_breakpoint),
+            .fixed => lane.print_step,
+        };
+        assert(first > 0);
+        return .{
+            .order = if (lane.kind == .fixed and lane.method != .gear2) lane.method.order() else 1,
+            .proposed = first,
+            .saved = first,
+            // ngspice starts the history of steps at the longest step.
+            .taken = lane.grid.step_max,
+            .taken_before = lane.grid.step_max,
+        };
+    }
+};
+
+/// The grids of a lane batch, one state a lane.
+pub const Clock = struct {
+    lanes: []const Lane,
+    states: std.MultiArrayList(State),
     /// Lane `l`'s breakpoints are `breakpoints[starts[l] .. starts[l + 1]]`, its end last.
     breakpoints: []const f64,
     starts: []const u32,
-    /// One allocation for every column of floats above.
-    memory: []f64,
 
-    /// Starts every lane at t = 0 on its first step (`policy.firstStep`, or
-    /// the print step on a fixed grid). `breakpoints` and `starts` are the
-    /// caller's and must outlive the clock. Caller owns the clock and frees
-    /// it with `deinit`. Asserts each lane's list ascending and ending at its end.
+    /// The fields of `State`, as the argument of `column`.
+    pub const Field = std.MultiArrayList(State).Field;
+
+    /// Starts every lane at t = 0 (`State.init`). `lanes`, `breakpoints`
+    /// and `starts` are the caller's and must outlive the clock. Caller
+    /// owns the clock and frees it with `deinit`. Asserts each lane's list
+    /// ending at its end.
     pub fn init(gpa: Allocator, lanes: []const Lane, breakpoints: []const f64, starts: []const u32) Allocator.Error!Clock {
-        const count = lanes.len;
-        assert(count >= 1);
-        assert(starts.len == count + 1);
-        const memory = try gpa.alloc(f64, 10 * count);
-        errdefer gpa.free(memory);
-        const status = try gpa.alloc(Status, count);
-        errdefer gpa.free(status);
-        const flags = try gpa.alloc(bool, count);
-        errdefer gpa.free(flags);
-        const order = try gpa.alloc(u8, 2 * count);
-        errdefer gpa.free(order);
-        const counts = try gpa.alloc(u32, 3 * count);
-        var clock: Clock = .{
-            .lanes = lanes,
-            .status = status,
-            .time = memory[0..count],
-            .step = memory[count..][0..count],
-            .proposed = memory[2 * count ..][0..count],
-            .saved = memory[3 * count ..][0..count],
-            .taken = .{ memory[4 * count ..][0..count], memory[5 * count ..][0..count] },
-            .target = memory[6 * count ..][0..count],
-            .at = memory[7 * count ..][0..count],
-            .aimed = memory[8 * count ..][0..count],
-            .event_time = memory[9 * count ..][0..count],
-            .stage = undefined,
-            .lands = flags,
-            .order = order[0..count],
-            .accepted = counts[0..count],
-            .rejected = counts[count..][0..count],
-            .events = counts[2 * count ..],
-            .breakpoints = breakpoints,
-            .starts = starts,
-            .memory = memory,
-        };
-        clock.stage = order[count..];
-        @memset(clock.stage, 0);
-        @memset(clock.aimed, std.math.nan(f64));
-        @memset(status, .running);
-        @memset(clock.time, 0);
-        @memset(counts, 0);
-        @memset(clock.event_time, std.math.nan(f64));
+        assert(lanes.len >= 1);
+        assert(starts.len == lanes.len + 1);
+        var clock: Clock = .{ .lanes = lanes, .states = .empty, .breakpoints = breakpoints, .starts = starts };
+        try clock.states.setCapacity(gpa, lanes.len);
         for (lanes, 0..) |lane, index| {
-            const own = breakpoints[starts[index]..starts[index + 1]];
+            const own = clock.breakpointsOf(index);
             assert(own.len >= 1);
             assert(own[own.len - 1] == lane.end);
-            const first = switch (lane.kind) {
-                .ngspice, .tr_bdf2 => policy.firstStep(lane.print_step, lane.end, lane.grid, own[0]),
-                .fixed => lane.print_step,
-            };
-            clock.proposed[index] = first;
-            clock.saved[index] = first;
-            if (lane.kind != .fixed) assert(lane.method.order() == 2);
-            clock.order[index] = if (lane.kind == .fixed and lane.method != .gear2) lane.method.order() else 1;
-            // ngspice starts the history of steps at the longest step.
-            for (clock.taken) |column| column[index] = lane.grid.step_max;
+            clock.states.appendAssumeCapacity(.init(lane, own[0]));
         }
         return clock;
     }
 
     /// Frees every column.
     pub fn deinit(clock: *Clock, gpa: Allocator) void {
-        assert(clock.memory.len == 10 * clock.status.len);
-        gpa.free(clock.memory);
-        gpa.free(clock.status);
-        gpa.free(clock.lands);
-        gpa.free(clock.order.ptr[0 .. 2 * clock.status.len]);
-        gpa.free(clock.accepted.ptr[0 .. 3 * clock.status.len]);
+        assert(clock.states.len == clock.lanes.len);
+        clock.states.deinit(gpa);
         clock.* = undefined;
+    }
+
+    /// One field of every lane's state, valid until `deinit`.
+    pub fn column(clock: Clock, comptime field: Field) []@FieldType(State, @tagName(field)) {
+        return clock.states.items(field);
     }
 
     /// Whether some lane still runs.
     pub fn running(clock: Clock) bool {
-        return std.mem.findScalar(Status, clock.status, .running) != null;
+        return std.mem.findScalar(Status, clock.column(.status), .running) != null;
     }
 
-    /// Makes each running lane's attempt from its proposed step: at most
-    /// its longest step, clipped onto the next breakpoint (merged within
-    /// the grid's `merge`, its end included) or onto the time it is aimed
-    /// at, and writes the attempt's weights: backward Euler at order 1,
-    /// else the lane's method, from the attempt's step and the last step
-    /// taken; on B5's grid, its stage's (`step_machine.stageWeights`).
-    /// Writes the first iterate's factor too: the attempt's step over the
-    /// last step taken (on B5's grid, the first stage's), the second
-    /// stage's over the first's for B5's second stage, 0 before the first
-    /// accepted step (ESpice `host_ops.zig` and `trbdf2.zig`).
-    /// Asserts that every running lane is short of its end.
-    pub fn propose(clock: *Clock, weights: Weights) void {
+    /// Makes each running lane's attempt (`propose`) and writes its weights;
+    /// a lane that does not run keeps its last ones.
+    pub fn attempt(clock: *Clock, weights: Weights) void {
+        assert(weights.current.len == clock.lanes.len);
         for (clock.lanes, 0..) |lane, index| {
-            if (clock.status[index] != .running) continue;
-            const now = clock.time[index];
-            assert(now < lane.end);
-            var w: coefficients.Weights = undefined;
-            var on_stage: f64 = 0;
-            if (clock.stage[index] == 0) {
-                const own = clock.breakpoints[clock.starts[index]..clock.starts[index + 1]];
-                var clipped = events.breakpoints.clip(now, clock.proposed[index], lane.grid.step_max, own, lane.grid.merge);
-                var target = if (clipped.lands) breakpointAfter(own, now, lane.grid.merge) else now + clipped.step;
-                const aimed = clock.aimed[index];
-                if (aimed < target) {
-                    clipped = .{ .step = aimed - now, .lands = true };
-                    target = aimed;
-                }
-                clock.step[index] = clipped.step;
-                clock.lands[index] = clipped.lands;
-                clock.target[index] = target;
-                clock.saved[index] = clock.proposed[index];
-            }
-            const step = clock.step[index];
-            switch (lane.kind) {
-                .ngspice, .fixed => {
-                    const method: coefficients.Method = if (clock.order[index] == 1) .backward_euler else lane.method;
-                    w = coefficients.weights(method, step, clock.taken[0][index]);
-                    clock.at[index] = clock.target[index];
-                    weights.predict[index] = step / clock.taken[0][index];
-                },
-                .tr_bdf2 => {
-                    const stage = step_machine.stageWeights(clock.stage[index], step, clock.accepted[index] == 0);
-                    w = stage.weights;
-                    on_stage = stage.on_stage;
-                    clock.at[index] = if (clock.stage[index] == 0) now + step_machine.gamma * step else clock.target[index];
-                    const gamma = step_machine.gamma;
-                    weights.predict[index] = if (clock.stage[index] == 0) gamma * step / clock.taken[0][index] else (1 - gamma) / gamma;
-                },
-            }
-            // Before the first accepted step the point before is the start itself.
-            if (clock.accepted[index] == 0 and clock.stage[index] == 0) weights.predict[index] = 0;
-            weights.current[index] = w.current;
-            weights.previous[index] = w.previous;
-            weights.before[index] = w.before;
-            weights.slope[index] = w.slope;
-            weights.stage[index] = on_stage;
-            assert(clock.at[index] <= lane.end + lane.grid.merge);
+            const state = clock.states.get(index);
+            if (state.status != .running) continue;
+            const attempted, const own = propose(lane, clock.breakpointsOf(index), state);
+            clock.states.set(index, attempted);
+            inline for (@typeInfo(StepWeights).@"struct".field_names) |name| @field(weights, name)[index] = @field(own, name);
         }
     }
 
@@ -326,7 +272,7 @@ pub const Clock = struct {
     pub fn bounds(clock: *const Clock, charges: *const Past, accuracy: core.Accuracy, orders: []u8, out: [2][]f64, pool: *exec.Pool, width: exec.Width) void {
         const lanes: u32 = @intCast(clock.lanes.len);
         assert(orders.len == lanes);
-        for (out) |column| assert(column.len == lanes);
+        for (out) |each| assert(each.len == lanes);
         const method = clock.lanes[0].method;
         if (clock.lanes[0].kind == .tr_bdf2) return step_machine.bounds(.{
             .charge_start = charges.at[1],
@@ -334,101 +280,158 @@ pub const Clock = struct {
             .rate_start = charges.rates[1],
             .rate_stage = charges.stage_point[1],
             .rate_end = charges.rates[0],
-            .steps = clock.step,
+            .steps = clock.column(.step),
         }, accuracy, out[0], pool, width);
         if (method.order() == 1) return;
         const history: policy.History = .{
             .charges = .{ charges.at[0], charges.at[1], charges.at[2], charges.at[3] },
             .rates = .{ charges.rates[0], charges.rates[1] },
-            .steps = .{ clock.step, clock.taken[0], clock.taken[1] },
+            .steps = .{ clock.column(.step), clock.column(.taken), clock.column(.taken_before) },
             .lane_count = lanes,
         };
-        policy.bounds(method, clock.order, history, accuracy, out[0], pool, width);
-        if (std.mem.findScalar(u8, clock.order, 1) == null) return;
+        policy.bounds(method, clock.column(.order), history, accuracy, out[0], pool, width);
+        if (std.mem.findScalar(u8, clock.column(.order), 1) == null) return;
         @memset(orders, 2);
         policy.bounds(method, orders, history, accuracy, out[1], pool, width);
     }
 
-    /// Takes each running lane's outcome: an accepted attempt moves the
-    /// lane's time, counts, steps taken and order, a rejected one only its
-    /// next proposal (`policy`'s rules on ngspice's grid; on a fixed grid
-    /// every converged attempt stands). A lane whose proposal falls under
-    /// its grid's shortest step twice fails; one that reaches its end is
-    /// done. Writes what it did with each lane into `results`.
-    /// Asserts one outcome and one result per lane.
+    /// Takes each running lane's outcome (`verdict`) and writes what it did
+    /// with the lane into `results`. Asserts one outcome and one result per lane.
     pub fn settle(clock: *Clock, outcomes: []const Outcome, results: []Result) void {
         assert(outcomes.len == clock.lanes.len);
         assert(results.len == clock.lanes.len);
         for (clock.lanes, outcomes, results, 0..) |lane, outcome, *result, index| {
-            result.* = .idle;
-            clock.event_time[index] = std.math.nan(f64);
-            if (clock.status[index] != .running) continue;
-            const step = clock.step[index];
-            const first = clock.accepted[index] == 0;
-            if (lane.kind == .tr_bdf2 and clock.stage[index] == 0 and outcome.converged) {
-                clock.stage[index] = 1;
-                result.* = .staged;
-                continue;
-            }
-            clock.stage[index] = 0;
-            var verdict: policy.Verdict = switch (lane.kind) {
-                .ngspice => if (outcome.converged) policy.judge(clock.order[index], step, outcome.bound, outcome.promoted, first) else policy.afterFailure(step),
-                .fixed => if (outcome.converged) .{ .accept = true, .next = lane.print_step, .order = lane.method.order() } else policy.afterFailure(step),
-                .tr_bdf2 => if (outcome.converged) step_machine.judge(step, outcome.bound, first) else policy.afterFailure(step),
-            };
-            // An event inside a step that stands either ends it there or sends it back.
-            if (verdict.accept) switch (outcome.event) {
-                .none => {},
-                .cut => |theta| {
-                    clock.target[index] = clock.time[index] + theta * step;
-                    clock.step[index] = clock.target[index] - clock.time[index];
-                    clock.lands[index] = true;
-                    clock.saved[index] = step;
-                    clock.event_time[index] = clock.target[index];
-                },
-                .reject_and_clip => |theta| {
-                    verdict = .{ .accept = false, .next = theta * step, .order = verdict.order };
-                    clock.aimed[index] = clock.time[index] + theta * step;
-                },
-            };
-            result.* = if (verdict.accept) .accepted else .rejected;
-            if (!verdict.accept) {
-                clock.rejected[index] += 1;
-                clock.order[index] = verdict.order;
-                const next = policy.floor(verdict.next, step, lane.grid) orelse {
-                    clock.status[index] = .failed;
-                    continue;
-                };
-                clock.proposed[index] = next;
-                continue;
-            }
-            clock.time[index] = clock.target[index];
-            clock.accepted[index] += 1;
-            clock.taken[1][index] = clock.taken[0][index];
-            clock.taken[0][index] = clock.step[index];
-            clock.order[index] = verdict.order;
-            var next = @min(verdict.next, lane.grid.step_max);
-            if (clock.time[index] == clock.aimed[index]) {
-                clock.aimed[index] = std.math.nan(f64);
-                clock.event_time[index] = clock.time[index];
-            }
-            if (!std.math.isNan(clock.event_time[index])) clock.events[index] += 1;
-            if (clock.lands[index]) switch (lane.kind) {
-                .ngspice => {
-                    const own = clock.breakpoints[clock.starts[index]..clock.starts[index + 1]];
-                    clock.order[index] = 1;
-                    const gap = if (clock.time[index] < lane.end) breakpointAfter(own, clock.time[index], lane.grid.merge) - clock.time[index] else next;
-                    next = policy.afterLanding(next, clock.saved[index], gap, lane.grid);
-                },
-                .fixed => {},
-                // B5 takes back the step the clip saved: no restart.
-                .tr_bdf2 => next = @min(clock.saved[index], lane.grid.step_max),
-            };
-            if (clock.time[index] >= lane.end - lane.grid.merge) clock.status[index] = .done;
-            clock.proposed[index] = next;
+            const settled, result.* = verdict(lane, clock.breakpointsOf(index), clock.states.get(index), outcome);
+            clock.states.set(index, settled);
         }
     }
+
+    // ---- private ----
+
+    /// Lane `index`'s breakpoints, its end last.
+    fn breakpointsOf(clock: Clock, index: usize) []const f64 {
+        return clock.breakpoints[clock.starts[index]..clock.starts[index + 1]];
+    }
 };
+
+/// The attempt `state` takes from its proposed step, and its weights. The
+/// step is at most the lane's longest, clipped onto the next of
+/// `breakpoints` (the lane's, its end last; merged within the grid's
+/// `merge`) or onto the time it is aimed at. The weights are backward
+/// Euler's at order 1, else the lane's method's, from the attempt's step and
+/// the last step taken; on B5's grid, its stage's
+/// (`step_machine.stageWeights`). The first iterate's factor is the
+/// attempt's step over the last step taken (on B5's grid, the first
+/// stage's), the second stage's over the first's for B5's second stage, 0
+/// before the first accepted step (ESpice `host_ops.zig` and `trbdf2.zig`).
+/// Asserts a running state short of its end.
+pub fn propose(lane: Lane, breakpoints: []const f64, state: State) struct { State, StepWeights } {
+    assert(state.status == .running);
+    assert(state.time < lane.end);
+    var next = state;
+    if (state.stage == 0) {
+        var clipped = events.breakpoints.clip(state.time, state.proposed, lane.grid.step_max, breakpoints, lane.grid.merge);
+        next.target = if (clipped.lands) breakpointAfter(breakpoints, state.time, lane.grid.merge) else state.time + clipped.step;
+        if (state.aimed < next.target) {
+            clipped = .{ .step = state.aimed - state.time, .lands = true };
+            next.target = state.aimed;
+        }
+        next.step = clipped.step;
+        next.lands = clipped.lands;
+        next.saved = state.proposed;
+    }
+    const step = next.step;
+    var w: coefficients.Weights = undefined;
+    var on_stage: f64 = 0;
+    var predict: f64 = undefined;
+    switch (lane.kind) {
+        .ngspice, .fixed => {
+            const method: coefficients.Method = if (state.order == 1) .backward_euler else lane.method;
+            w = coefficients.weights(method, step, state.taken);
+            next.at = next.target;
+            predict = step / state.taken;
+        },
+        .tr_bdf2 => {
+            const stage = step_machine.stageWeights(state.stage, step, state.accepted == 0);
+            w = stage.weights;
+            on_stage = stage.on_stage;
+            const gamma = step_machine.gamma;
+            next.at = if (state.stage == 0) state.time + gamma * step else next.target;
+            predict = if (state.stage == 0) gamma * step / state.taken else (1 - gamma) / gamma;
+        },
+    }
+    // Before the first accepted step the point before is the start itself.
+    if (state.accepted == 0 and state.stage == 0) predict = 0;
+    assert(next.at <= lane.end + lane.grid.merge);
+    return .{ next, .{ .current = w.current, .previous = w.previous, .before = w.before, .slope = w.slope, .stage = on_stage, .predict = predict } };
+}
+
+/// Where `outcome` leaves `state`, whose attempt it ended, and what became
+/// of the attempt: an accepted one moves the time, counts, steps taken and
+/// order, a rejected one only the next proposal (`policy`'s rules on
+/// ngspice's grid; on a fixed grid every converged attempt stands). A state
+/// whose proposal falls under its grid's shortest step twice fails; one that
+/// reaches the end is done; one that does not run is left as it is.
+pub fn verdict(lane: Lane, breakpoints: []const f64, state: State, outcome: Outcome) struct { State, Result } {
+    var next = state;
+    next.event_time = std.math.nan(f64);
+    if (state.status != .running) return .{ next, .idle };
+    const step = state.step;
+    const first = state.accepted == 0;
+    if (lane.kind == .tr_bdf2 and state.stage == 0 and outcome.converged) {
+        next.stage = 1;
+        return .{ next, .staged };
+    }
+    next.stage = 0;
+    var judged: policy.Verdict = switch (lane.kind) {
+        .ngspice => if (outcome.converged) policy.judge(state.order, step, outcome.bound, outcome.promoted, first) else policy.afterFailure(step),
+        .fixed => if (outcome.converged) .{ .accept = true, .next = lane.print_step, .order = lane.method.order() } else policy.afterFailure(step),
+        .tr_bdf2 => if (outcome.converged) step_machine.judge(step, outcome.bound, first) else policy.afterFailure(step),
+    };
+    // An event inside a step that stands either ends it there or sends it back.
+    if (judged.accept) switch (outcome.event) {
+        .none => {},
+        .cut => |theta| {
+            next.target = state.time + theta * step;
+            next.step = next.target - state.time;
+            next.lands = true;
+            next.saved = step;
+            next.event_time = next.target;
+        },
+        .reject_and_clip => |theta| {
+            judged = .{ .accept = false, .next = theta * step, .order = judged.order };
+            next.aimed = state.time + theta * step;
+        },
+    };
+    next.order = judged.order;
+    if (!judged.accept) {
+        next.rejected += 1;
+        if (policy.floor(judged.next, step, lane.grid)) |shorter| next.proposed = shorter else next.status = .failed;
+        return .{ next, .rejected };
+    }
+    next.time = next.target;
+    next.accepted += 1;
+    next.taken_before = state.taken;
+    next.taken = next.step;
+    next.proposed = @min(judged.next, lane.grid.step_max);
+    if (next.time == next.aimed) {
+        next.aimed = std.math.nan(f64);
+        next.event_time = next.time;
+    }
+    if (!std.math.isNan(next.event_time)) next.events += 1;
+    if (next.lands) switch (lane.kind) {
+        .ngspice => {
+            next.order = 1;
+            const gap = if (next.time < lane.end) breakpointAfter(breakpoints, next.time, lane.grid.merge) - next.time else next.proposed;
+            next.proposed = policy.afterLanding(next.proposed, next.saved, gap, lane.grid);
+        },
+        .fixed => {},
+        // B5 takes back the step the clip saved: no restart.
+        .tr_bdf2 => next.proposed = @min(next.saved, lane.grid.step_max),
+    };
+    if (next.time >= lane.end - lane.grid.merge) next.status = .done;
+    return .{ next, .accepted };
+}
 
 // ---- private ----
 
@@ -460,26 +463,26 @@ test "a lane lands on each breakpoint exactly, restarts at order 1 a tenth short
     defer clock.deinit(gpa);
     var columns: [6][1]f64 = undefined;
     const weights: Weights = .{ .current = &columns[0], .previous = &columns[1], .before = &columns[2], .slope = &columns[3], .stage = &columns[4], .predict = &columns[5] };
-    try testing.expectApproxEqRel(@as(f64, 1e-3), clock.proposed[0], 1e-15);
+    try testing.expectApproxEqRel(@as(f64, 1e-3), clock.column(.proposed)[0], 1e-15);
     var landed_at_four = false;
     for (0..200) |_| {
         if (!clock.running()) break;
-        clock.propose(weights);
+        clock.attempt(weights);
         // Order 1 integrates by backward Euler, order 2 by the trapezoid.
-        try testing.expectEqual(if (clock.order[0] == 1) 1 / clock.step[0] else 2 / clock.step[0], columns[0][0]);
-        const lands = clock.lands[0];
+        try testing.expectEqual(if (clock.column(.order)[0] == 1) 1 / clock.column(.step)[0] else 2 / clock.column(.step)[0], columns[0][0]);
+        const lands = clock.column(.lands)[0];
         var result: [1]Result = undefined;
         clock.settle(&.{.{ .converged = true, .bound = 1e9, .promoted = 1e9 }}, &result);
         try testing.expectEqual(Result.accepted, result[0]);
-        if (lands and clock.time[0] == 4) {
+        if (lands and clock.column(.time)[0] == 4) {
             landed_at_four = true;
-            try testing.expectEqual(@as(u8, 1), clock.order[0]);
-            try testing.expect(clock.proposed[0] <= 0.1 * 6);
+            try testing.expectEqual(@as(u8, 1), clock.column(.order)[0]);
+            try testing.expect(clock.column(.proposed)[0] <= 0.1 * 6);
         }
     }
     try testing.expect(landed_at_four);
-    try testing.expectEqual(Status.done, clock.status[0]);
-    try testing.expectEqual(@as(f64, 10), clock.time[0]);
+    try testing.expectEqual(Status.done, clock.column(.status)[0]);
+    try testing.expectEqual(@as(f64, 10), clock.column(.time)[0]);
 }
 
 test "a lane that keeps failing Newton fails under the shortest step; its neighbour is untouched" {
@@ -492,14 +495,49 @@ test "a lane that keeps failing Newton fails under the shortest step; its neighb
     var columns: [6][2]f64 = undefined;
     const weights: Weights = .{ .current = &columns[0], .previous = &columns[1], .before = &columns[2], .slope = &columns[3], .stage = &columns[4], .predict = &columns[5] };
     var attempts: u32 = 0;
-    while (clock.status[0] == .running) : (attempts += 1) {
-        clock.propose(weights);
+    while (clock.column(.status)[0] == .running) : (attempts += 1) {
+        clock.attempt(weights);
         var results: [2]Result = undefined;
         clock.settle(&.{ .{ .converged = false, .bound = 0, .promoted = 0 }, .{ .converged = true, .bound = 1e9, .promoted = 1e9 } }, &results);
         try testing.expect(results[0] != .accepted);
         try testing.expect(attempts < 64);
     }
-    try testing.expectEqual(Status.failed, clock.status[0]);
-    try testing.expectEqual(@as(u32, 0), clock.accepted[0]);
-    try testing.expect(clock.accepted[1] >= attempts);
+    try testing.expectEqual(Status.failed, clock.column(.status)[0]);
+    try testing.expectEqual(@as(u32, 0), clock.column(.accepted)[0]);
+    try testing.expect(clock.column(.accepted)[1] >= attempts);
+}
+
+test "a grid judged ahead on a copy leaves the state it started from, and the real one follows it" {
+    // Oracle: the clock's own run, step by step: a copy run ahead by `propose` and
+    // `verdict` alone must land on the times the clock then takes, and the state it was
+    // copied from must hold its bytes. Bounds that cut, promote and pass in turn.
+    const gpa = testing.allocator;
+    const lane: Lane = .{ .end = 10, .print_step = 1, .grid = .of(2), .kind = .ngspice, .method = .trapezoid };
+    const breakpoints = [_]f64{ 4, 10 };
+    var clock: Clock = try .init(gpa, &.{lane}, &breakpoints, &.{ 0, 2 });
+    defer clock.deinit(gpa);
+    var columns: [6][1]f64 = undefined;
+    const weights: Weights = .{ .current = &columns[0], .previous = &columns[1], .before = &columns[2], .slope = &columns[3], .stage = &columns[4], .predict = &columns[5] };
+    const outcomes = [_]Outcome{ .{ .converged = true, .bound = 1, .promoted = 1 }, .{ .converged = true, .bound = 1e-3, .promoted = 5e-3 }, .{ .converged = false, .bound = 0, .promoted = 0 } };
+    for (0..40) |round| {
+        if (!clock.running()) break;
+        const before = clock.states.get(0);
+        var ahead = before;
+        for (0..3) |k| {
+            if (ahead.status != .running) break;
+            ahead, _ = propose(lane, &breakpoints, ahead);
+            ahead, _ = verdict(lane, &breakpoints, ahead, outcomes[(round + k) % outcomes.len]);
+        }
+        try testing.expectEqual(before.time, clock.column(.time)[0]);
+        try testing.expectEqual(before.proposed, clock.column(.proposed)[0]);
+        for (0..3) |k| {
+            if (!clock.running()) break;
+            clock.attempt(weights);
+            var result: [1]Result = undefined;
+            clock.settle(outcomes[(round + k) % outcomes.len ..][0..1], &result);
+        }
+        try testing.expectEqual(ahead.time, clock.column(.time)[0]);
+        try testing.expectEqual(ahead.taken, clock.column(.taken)[0]);
+        try testing.expectEqual(ahead.rejected, clock.column(.rejected)[0]);
+    }
 }
