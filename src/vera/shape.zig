@@ -19,20 +19,15 @@ pub fn main(init: std.process.Init) !void {
     var words: [shape.cards.len][Tables(V).word_count]f64 = undefined;
     var models: [shape.cards.len]*const V.Model = undefined;
     inline for (shape.cards, &words, &models) |given, *card, *model| {
-        Card(V).initialize(card);
-        inline for (.{ given.parameters, given.geometry }) |list| inline for (list) |parameter| {
-            if (Card(V).set(card, parameter.name.ptr, parameter.name.len, parameter.value) != .ok) return refused(parameter.name);
-        };
-        if (Card(V).finish(card) != .ok) return refused("the card's checks");
+        const status = Card(V).fill(card, given);
+        if (status != .ok) {
+            std.debug.print("shape: the model refuses a card: {t}\n", .{status});
+            return error.CardRefused;
+        }
         model.* = @ptrCast(@alignCast(card));
     }
     var buffer: [4096]u8 = undefined;
     var out = std.Io.File.stdout().writer(init.io, &buffer);
     try vera.writeShape(V, &out.interface, shape.units, @field(V.U, shape.reference), &models);
     try out.interface.flush();
-}
-
-fn refused(what: []const u8) error{CardRefused} {
-    std.debug.print("shape: the model refuses {s}\n", .{what});
-    return error.CardRefused;
 }

@@ -13,7 +13,7 @@
 //!
 //! Contents:
 //! - `pub fn exportModel(comptime V: type, comptime name: [:0]const u8, comptime prefix: []const u8) void`: exports every entry of device `V`.
-//! - `pub fn exportKernel(comptime V: type, comptime K: type, comptime name: [:0]const u8, comptime prefix: []const u8) void`: exports every entry of kernel `K` of device `V`.
+//! - `pub fn exportKernel(comptime V: type, comptime K: type, comptime shape: type, comptime name: [:0]const u8, comptime prefix: []const u8) void`: exports every entry of kernel `K` of device `V`.
 //! - `pub fn Model(comptime V: type, comptime name: [:0]const u8) type`: the entries of device `V`, one declaration per field of `abi.Cards` and `abi.Evaluations`.
 //!     - `pub const layout: abi.Layout`
 //!     - `pub const initialize`, `set`, `finish`, `instance`, `collapse`, `dc_pattern`: the card entries (`card.zig`).
@@ -36,12 +36,13 @@ pub fn exportModel(comptime V: type, comptime name: [:0]const u8, comptime prefi
     exportEntries(abi.Evaluations, M, name, prefix);
 }
 
-/// Exports every entry of `K`, a kernel VerA generated of device `V`, as
-/// `name`, each under `abi.symbol(prefix, name, entry)`. Call it once per
+/// Exports every entry of `K`, a kernel VerA generated of device `V` on the
+/// cards of `shape`, as `name`, each under `abi.symbol(prefix, name, entry)`. Call it once per
 /// kernel, from a `comptime` block of the kernel's own root file.
-pub fn exportKernel(comptime V: type, comptime K: type, comptime name: [:0]const u8, comptime prefix: []const u8) void {
-    const E = kernel.Kernel(V, K, name);
+pub fn exportKernel(comptime V: type, comptime K: type, comptime shape: type, comptime name: [:0]const u8, comptime prefix: []const u8) void {
+    const E = kernel.Kernel(V, K, shape, name);
     const Named = struct {
+        pub const example = E.example;
         pub const admit = E.admit;
         pub const layout = E.layout;
         pub const dc_pattern = E.dcPattern;

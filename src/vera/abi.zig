@@ -24,7 +24,7 @@
 //! - `pub const Layout = extern struct`: what one model declares.
 //! - `pub const Chunk = extern struct`: one range of one batch's columns.
 //! - `pub const Cards = struct`: the entries that make a model's cards and instances.
-//! - `pub const Admission = struct`: the entry that says which cards a kernel serves.
+//! - `pub const Admission = struct`: the entries that say which cards a kernel serves.
 //! - `pub const Evaluations = struct`: the entries that evaluate a model, or a kernel of it.
 //! - `pub fn symbol(comptime prefix: []const u8, comptime model: []const u8, comptime entry: []const u8) [:0]const u8`
 //! - `pub fn externs(comptime Entries: type, comptime prefix: []const u8, comptime model: []const u8) Entries`: one of the three, declared external.
@@ -152,8 +152,10 @@ pub const Cards = struct {
     collapse: *const fn (card: [*]const f64, roots: [*]u8) callconv(.c) void,
 };
 
-/// The entry a kernel has beside its evaluations.
+/// The entries a kernel has beside its evaluations.
 pub const Admission = struct {
+    /// Writes a prepared card the kernel was generated on, the model's words.
+    example: *const fn (card: [*]f64) callconv(.c) Status,
     /// Fills the kernel's table of a prepared card, `word_count` words, and
     /// answers whether the kernel is this card's.
     admit: *const fn (card: [*]const f64, table: [*]f64) callconv(.c) bool,

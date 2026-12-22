@@ -18,6 +18,8 @@
 //! - `pub fn Device(comptime kind: HandWritten) type`: the namespace of a hand-written model.
 //! - `pub fn handWrittenOf(kind: Kind) ?HandWritten`: the hand-written model `kind` names, or null.
 //! - `pub fn productionOf(kind: Kind) ?u16`: the production model `kind` names, or null.
+//! - `pub fn inLanes(kind: Kind) bool`: whether it is evaluated several elements at a time.
+//! - `pub fn modelOfKernel(kind: Kind) Kind`: the model whose cards a kernel serves.
 //! - `pub fn kindOfProduction(index: u16) Kind`: the kind of a production model or kernel.
 //! - `pub fn layoutOf(kind: Kind) *const abi.Layout`: what a model declares, as data.
 //! - `pub fn entriesOf(kind: Kind) *const abi.Evaluations`: a production model's evaluation entries.
@@ -85,6 +87,19 @@ pub fn handWrittenOf(kind: Kind) ?HandWritten {
 pub fn productionOf(kind: Kind) ?u16 {
     const tag = @backingInt(kind);
     return if (tag >= hand_written.len) @intCast(tag - hand_written.len) else null;
+}
+
+/// Whether `kind` is evaluated several elements at a time: every
+/// hand-written model, and of the production models the kernels.
+pub fn inLanes(kind: Kind) bool {
+    const index = productionOf(kind) orelse return true;
+    return vera_map.baseOf(index) != index;
+}
+
+/// The model whose cards kernel `kind` serves; `kind` for a model.
+/// Asserts that `kind` is a production model or kernel.
+pub fn modelOfKernel(kind: Kind) Kind {
+    return kindOfProduction(vera_map.baseOf(productionOf(kind).?));
 }
 
 /// The kind of production model or kernel `index` of `vera_map`.

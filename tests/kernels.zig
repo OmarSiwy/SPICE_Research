@@ -1,187 +1,275 @@
-//! Suite: the execution layer on a transcendental kernel body. Host columns
-//! in, the claims of `exec.map` checked out: every width equals width 1 bit
-//! for bit, every worker count gives the same bytes, a lane never leaks into
-//! its neighbour. The emitted GPU image against the host is
-//! `tests/gpu_oracle.zig`'s.
-//! Cites: build brief 4.10 (the oracle table); the `zig` skill's
-//! simd-first.md, "The differential test".
+//! Suite: the straight-line kernels of the build, through the model
+//! library as the core calls them. Every kernel's own card in; what holds
+//! a kernel to its model out: one element's bits at every width and in
+//! every company, VerA's own evaluation within tolerance, the cards it
+//! admits and the ones it does not, and a voltage that is no number.
+//! Cites: docs/DECISIONS.md K1 to K5; docs/DEVICE_INTERFACE.md section 9.
 //!
-//! Contents: tests only.
+//! Contents: tests, and the helpers only they use.
 
 const std = @import("std");
 const testing = std.testing;
 const core = @import("core");
-const exec = @import("exec");
-const kernel = @import("kernel");
+const device = @import("device");
+const cards = @import("fixtures/models/circuits.zig").cards;
+const abi = device.abi;
 
-const K = kernel.exponential;
-const params: K.Params = .{ .thermal_voltage = 0.025852, .slope = 1e-12, .limit = 0.8 };
-const wide_widths = [_]exec.Width{ .w2, .w4, .w8 };
+/// Elements of one batch of these tests: whole vectors of every width, and seven left over.
+const count = 263;
+/// The most columns one entry takes or writes.
+const columns_max = 512;
 
-/// The columns of one run: two inputs, the output under test and the oracle's output.
+/// The columns of one call and where they lie.
 const Columns = struct {
-    voltage: []f64,
-    scale: []f64,
-    current: []f64,
-    oracle: []f64,
+    values: [][count]f64,
+    pointers: [columns_max][*]f64,
 
-    /// Fills the inputs from `seed`: voltages in -1 V to 1.8 V with a special
-    /// value in every seventh element, scales around 1e-14 A.
-    fn init(gpa: std.mem.Allocator, length: usize, seed: u64) !Columns {
-        const specials = [_]f64{
-            std.math.nan(f64), std.math.inf(f64), -std.math.inf(f64), 0.0, -0.0, 4.9e-324, 1e300, -1e300,
-        };
-        const voltage = try gpa.alloc(f64, length);
-        errdefer gpa.free(voltage);
-        const scale = try gpa.alloc(f64, length);
-        errdefer gpa.free(scale);
-        const current = try gpa.alloc(f64, length + 1);
-        errdefer gpa.free(current);
-        const oracle = try gpa.alloc(f64, length);
-        errdefer gpa.free(oracle);
-
-        var prng: std.Random.DefaultPrng = .init(seed);
-        const random = prng.random();
-        for (voltage, scale, 0..) |*v, *s, element| {
-            v.* = if (element % 7 == 3) specials[element / 7 % specials.len] else random.float(f64) * 2.8 - 1.0;
-            s.* = 1e-14 * (1 + random.float(f64));
+    fn init(gpa: std.mem.Allocator, len: usize) !Columns {
+        var columns: Columns = .{ .values = try gpa.alloc([count]f64, len), .pointers = undefined };
+        for (columns.values, 0..) |*column, index| {
+            @memset(column, std.math.nan(f64));
+            columns.pointers[index] = column;
         }
-        @memset(current, -1);
-        @memset(oracle, -2);
-        return .{ .voltage = voltage, .scale = scale, .current = current[0..length], .oracle = oracle };
+        return columns;
     }
 
-    fn deinit(columns: *Columns, gpa: std.mem.Allocator) void {
-        gpa.free(columns.voltage);
-        gpa.free(columns.scale);
-        gpa.free(columns.current.ptr[0 .. columns.current.len + 1]);
-        gpa.free(columns.oracle);
+    fn deinit(columns: Columns, gpa: std.mem.Allocator) void {
+        gpa.free(columns.values);
     }
 
-    /// The arguments of a run over all of the inputs into `output`.
-    fn args(columns: Columns, output: []f64) exec.HostArgs(K) {
-        return .{ .inputs = .{ columns.voltage, columns.scale }, .outputs = .{output}, .params = params };
+    fn run(columns: *Columns, entry: *const fn (*const abi.Chunk) callconv(.c) void, card: []const f64, in: *const Columns, width: u32, first: usize, end: usize) void {
+        entry(&.{ .inputs = @ptrCast(&in.pointers), .outputs = &columns.pointers, .card = card.ptr, .first = first, .end = end, .width = width });
     }
 };
 
-// ---- private ----
-
-/// Fails unless `actual` holds the same bit patterns as `expected`, NaN payloads included.
-fn expectSameBits(expected: []const f64, actual: []const f64) !void {
-    try testing.expectEqual(expected.len, actual.len);
-    for (expected, actual, 0..) |e, a, element| {
-        if (@as(u64, @bitCast(e)) == @as(u64, @bitCast(a))) continue;
-        std.debug.print("element {d}: expected {x}, found {x}\n", .{ element, @as(u64, @bitCast(e)), @as(u64, @bitCast(a)) });
-        return error.TestExpectedEqual;
+/// Every kernel of the build.
+fn kernels(buffer: []device.Kind) []device.Kind {
+    var found: usize = 0;
+    for (std.enums.values(device.Kind)) |kind| {
+        if (device.handWrittenOf(kind) != null or !device.inLanes(kind)) continue;
+        buffer[found] = kind;
+        found += 1;
     }
+    return buffer[0..found];
 }
 
-test "every width equals the width-1 instantiation bit for bit, at every length and offset" {
-    // Oracle: the width-1 instantiation of the same body on one thread. Lengths run from 0
-    // past three times the widest width; offsets shift the start; the inputs carry NaN,
-    // both infinities, both zeros, a subnormal and a huge value.
-    const gpa = testing.allocator;
-    var pool: exec.Pool = try .init(gpa, testing.io, 1);
-    defer pool.deinit(gpa);
-    const length_max = 3 * 8 + 5;
-    var columns: Columns = try .init(gpa, length_max + 3, 0x5eed);
-    defer columns.deinit(gpa);
-
-    for (0..length_max + 1) |length| for (0..4) |offset| {
-        const voltage = columns.voltage[offset..][0..length];
-        const scale = columns.scale[offset..][0..length];
-        exec.map(K, &pool, .w1, .{ .inputs = .{ voltage, scale }, .outputs = .{columns.oracle[0..length]}, .params = params });
-        for (wide_widths) |width| {
-            @memset(columns.current, -1);
-            exec.map(K, &pool, width, .{ .inputs = .{ voltage, scale }, .outputs = .{columns.current[0..length]}, .params = params });
-            try expectSameBits(columns.oracle[0..length], columns.current[0..length]);
-            try testing.expectEqual(@as(f64, -1), columns.current[length]);
-        }
+/// `count` points of kernel `record`: rails, equal terminals and voltages
+/// in `-span .. span`, the multiplier two, the latches random.
+fn points(record: *const abi.Layout, columns: *Columns, random: std.Random, span: f64) void {
+    const n: usize = record.unknown_count;
+    for (columns.values, 0..) |*column, index| for (column, 0..) |*value, element| {
+        if (index < n) {
+            value.* = switch ((element + index) % 5) {
+                0 => 0,
+                1 => if (index > 0) columns.values[index - 1][element] else span,
+                else => span * (2 * random.float(f64) - 1),
+            };
+        } else value.* = if (index == n) 2 else 1e-15 * random.float(f64);
     };
 }
 
-test "every width equals width 1 across chunk boundaries" {
-    // Oracle: the width-1 instantiation on one thread. The length spans three whole chunks
-    // and a ragged tail, so every chunk seam and the scalar tail are exercised.
+test "every kernel gives an element the width-1 bits at every width and wherever its chunk ends" {
+    // Oracle: the width-1 instantiation on the whole batch, which computes
+    // each element alone; the wide ones share vectors between unrelated
+    // points and pad the last with copies.
     const gpa = testing.allocator;
-    var pool: exec.Pool = try .init(gpa, testing.io, 1);
-    defer pool.deinit(gpa);
-    const length = 3 * exec.chunk_len + 5;
-    var columns: Columns = try .init(gpa, length, 0xc0ffee);
-    defer columns.deinit(gpa);
-
-    exec.map(K, &pool, .w1, columns.args(columns.oracle));
-    for (wide_widths) |width| {
-        exec.map(K, &pool, width, columns.args(columns.current));
-        try expectSameBits(columns.oracle, columns.current);
+    var prng: std.Random.DefaultPrng = .init(0x57a1e);
+    var buffer: [64]device.Kind = undefined;
+    for (kernels(&buffer)) |kind| {
+        const record = device.layoutOf(kind);
+        const entries = device.entriesOf(kind);
+        const card = try device.example(gpa, kind);
+        defer gpa.free(card);
+        const n: usize = record.unknown_count;
+        const evaluated = n + record.field_count + record.state_count;
+        const Case = struct { entry: *const fn (*const abi.Chunk) callconv(.c) void, inputs: usize, outputs: usize };
+        for ([_]Case{
+            .{ .entry = entries.linearize, .inputs = evaluated, .outputs = record.linearize_count },
+            .{ .entry = entries.linearize_static, .inputs = evaluated, .outputs = staticCount(record) },
+            .{ .entry = entries.residual, .inputs = evaluated, .outputs = record.residual_count },
+            .{ .entry = entries.accept, .inputs = evaluated, .outputs = record.state_count },
+            .{ .entry = entries.limit, .inputs = 2 * n, .outputs = if (record.limits) n else 0 },
+        }) |case| {
+            if (case.outputs == 0) continue;
+            var in: Columns = try .init(gpa, case.inputs);
+            defer in.deinit(gpa);
+            points(record, &in, prng.random(), 1.2);
+            if (case.inputs == 2 * n) for (in.values[n..]) |*column| for (column) |*value| {
+                value.* = 1.2 * (2 * prng.random().float(f64) - 1);
+            };
+            var alone: Columns = try .init(gpa, case.outputs);
+            defer alone.deinit(gpa);
+            alone.run(case.entry, card, &in, 1, 0, count);
+            for ([_]u32{ 2, 4, 8 }) |width| for ([_]usize{ 0, 1, 7, count }) |cut| {
+                var together: Columns = try .init(gpa, case.outputs);
+                defer together.deinit(gpa);
+                if (cut > 0) together.run(case.entry, card, &in, width, 0, cut);
+                together.run(case.entry, card, &in, width, cut, count);
+                for (alone.values, together.values) |expected, value| {
+                    try testing.expectEqualSlices(u64, @ptrCast(&expected), @ptrCast(&value));
+                }
+            };
+        }
     }
 }
 
-test "one thread and N threads give the same bytes" {
-    // Oracle: the same run on a pool of one worker. Five chunks and a tail, so with 2, 3
-    // and 4 workers every worker owns at least one chunk.
+test "every kernel agrees with VerA's evaluation of the same card, sums over merged unknowns included" {
+    // Oracle: the model's own `linearize`, VerA's `evalQ` in its reference
+    // dual family, which shares neither the kernel's arithmetic nor its
+    // derivatives. The model's rows and columns are summed over the
+    // unknowns the card merges, and the kernel's reference restored as
+    // minus the others' sum. Relative to the largest entry of the group,
+    // currents, charges and conductances agree within 1e-9 and
+    // capacitances within 1e-6 on +-1.2 V, with a floor of 1e-18 A, 1e-26 C,
+    // 1e-15 S and 1e-26 F under them: near `vds = 0` a conductance is a
+    // difference of rounding errors in both codes (r5 check, section 6).
+    // PSP103's conductances take 1e-6: VerA itself is 2e-8 off there
+    // against 60 digits (r5 evaluation, section 1).
     const gpa = testing.allocator;
-    const length = 5 * exec.chunk_len + 77;
-    var columns: Columns = try .init(gpa, length, 0xbead);
-    defer columns.deinit(gpa);
-    {
-        var pool: exec.Pool = try .init(gpa, testing.io, 1);
-        defer pool.deinit(gpa);
-        exec.map(K, &pool, exec.width_suggested, columns.args(columns.oracle));
-    }
-    for ([_]u32{ 2, 3, 4 }) |worker_count| {
-        var pool: exec.Pool = try .init(gpa, testing.io, worker_count);
-        defer pool.deinit(gpa);
-        @memset(columns.current, -1);
-        exec.map(K, &pool, exec.width_suggested, columns.args(columns.current));
-        try testing.expectEqualSlices(u8, std.mem.sliceAsBytes(columns.oracle), std.mem.sliceAsBytes(columns.current));
-    }
-}
+    var prng: std.Random.DefaultPrng = .init(0xe9a1);
+    var buffer: [64]device.Kind = undefined;
+    for (kernels(&buffer)) |kind| {
+        const model = device.modelOfKernel(kind);
+        const record = device.layoutOf(kind);
+        const whole = device.layoutOf(model);
+        const card = try device.example(gpa, kind);
+        defer gpa.free(card);
+        const n: usize = record.unknown_count;
+        var in: Columns = try .init(gpa, n + record.field_count + record.state_count);
+        defer in.deinit(gpa);
+        points(record, &in, prng.random(), 1.2);
+        for (in.values[n + 1 ..]) |*column| @memset(column, 0);
+        var out: Columns = try .init(gpa, record.linearize_count);
+        defer out.deinit(gpa);
+        out.run(device.entriesOf(kind).linearize, card, &in, 8, 0, count);
 
-test "a lane does not leak into its neighbour, a NaN lane included" {
-    // Oracle: each lane run alone, at width 1 on one thread, from a gathered copy of its
-    // own inputs. Lane 2 is all NaN and lane 4 all infinite; their neighbours must not move.
-    const gpa = testing.allocator;
-    const lane_count = 5;
-    const entry_count = 2 * exec.chunk_len / lane_count + 3;
-    var plane: Columns = try .init(gpa, entry_count * lane_count, 0x1a9e);
-    defer plane.deinit(gpa);
-    for (0..entry_count) |entry| {
-        plane.voltage[core.lanes.laneIndex(entry, 2, lane_count)] = std.math.nan(f64);
-        plane.voltage[core.lanes.laneIndex(entry, 4, lane_count)] = std.math.inf(f64);
-    }
-    var alone: Columns = try .init(gpa, entry_count, 0);
-    defer alone.deinit(gpa);
+        var roots: [64]u8 = undefined;
+        const merges = device.mergesOf(model, card, roots[0..whole.unknown_count]);
+        var place: [64]u8 = undefined;
+        var next: u8 = 0;
+        for (merges, 0..) |root, unknown| {
+            place[unknown] = if (root == unknown) next else place[root];
+            next += @intFromBool(root == unknown);
+        }
+        try testing.expectEqual(record.unknown_count, next);
+        var in_whole: Columns = try .init(gpa, whole.unknown_count + whole.field_count + whole.state_count);
+        defer in_whole.deinit(gpa);
+        for (in_whole.values, 0..) |*column, index| {
+            if (index < whole.unknown_count) column.* = in.values[place[index]] else @memset(column, if (index == whole.unknown_count) 2 else 0);
+        }
+        var out_whole: Columns = try .init(gpa, whole.linearize_count);
+        defer out_whole.deinit(gpa);
+        out_whole.run(device.entriesOf(model).linearize, card, &in_whole, 1, 0, count);
 
-    for ([_]u32{ 1, 3 }) |worker_count| {
-        var pool: exec.Pool = try .init(gpa, testing.io, worker_count);
-        defer pool.deinit(gpa);
-        for (wide_widths) |width| {
-            exec.map(K, &pool, width, plane.args(plane.current));
-            for (0..lane_count) |lane| {
-                for (0..entry_count) |entry| {
-                    alone.voltage[entry] = plane.voltage[core.lanes.laneIndex(entry, lane, lane_count)];
-                    alone.scale[entry] = plane.scale[core.lanes.laneIndex(entry, lane, lane_count)];
-                }
-                var single: exec.Pool = try .init(gpa, testing.io, 1);
-                defer single.deinit(gpa);
-                exec.map(K, &single, .w1, alone.args(alone.oracle));
-                for (0..entry_count) |entry| {
-                    const batched = plane.current[core.lanes.laneIndex(entry, lane, lane_count)];
-                    try testing.expectEqual(@as(u64, @bitCast(alone.oracle[entry])), @as(u64, @bitCast(batched)));
-                }
-                if (lane == 2) for (alone.oracle) |value| try testing.expect(std.math.isNan(value));
+        const bounds: [4]f64 = .{ 1e-9, if (model == .bsim4va) 1e-9 else 1e-6, 1e-9, 1e-6 };
+        const floors: [4]f64 = .{ 1e-18, 1e-15, 1e-26, 1e-26 };
+        for (0..count) |element| {
+            const expected = gathered(whole, &out_whole, element, &place);
+            const value = gathered(record, &out, element, null);
+            for (expected, value, bounds, floors, 0..) |want, have, bound, floor, plane| {
+                var scale: f64 = 0;
+                for (want) |row| for (row) |entry| {
+                    scale = @max(scale, @abs(entry));
+                };
+                for (want[0..n], have[0..n], 0..) |a, b, row| for (a[0..n], b[0..n], 0..) |x, y, column| {
+                    if (@abs(x - y) <= bound * scale + floor) continue;
+                    std.debug.print("{t}: plane {d}, row {d}, column {d}, element {d}: {e} against {e}, largest {e}\n", .{ kind, plane, row, column, element, y, x, scale });
+                    return error.TestUnexpectedResult;
+                };
             }
         }
     }
 }
 
-test "the body gives the hand-worked value" {
-    // Oracle: worked by hand. At voltage 0 the exponential is 1, so the current is
-    // scale * 0 + slope * 0 = 0; at the limit with thermal_voltage = limit it is scale * (e - 1) + slope * limit.
-    const F = core.lanes.Lanes(f64, 1);
-    const unit: K.Params = .{ .thermal_voltage = 0.5, .slope = 2, .limit = 0.5 };
-    try testing.expectEqual(@as(f64, 0), K.body(F, .{ 0, 3 }, unit)[0]);
-    try testing.expectApproxEqRel(3 * (std.math.e - 1.0) + 2 * 0.5, K.body(F, .{ 0.5, 3 }, unit)[0], 1e-15);
-    try testing.expectApproxEqRel(3 * (std.math.e - 1.0) + 2 * 9.0, K.body(F, .{ 9, 3 }, unit)[0], 1e-15);
+test "a card is evaluated by the first kernel whose shape it has, else by its model" {
+    // Oracle: `build/shapes.zig`'s order and the shapes' own cards. The
+    // bench n card is its shape's; with a drain area its zeros no longer
+    // match and the flags-only kernel of the same flags serves it; with
+    // `mobmod = 1`, a flag no built shape has, the model does.
+    const gpa = testing.allocator;
+    const Case = struct { more: []const device.Parameter, kind: device.Kind };
+    for ([_]Case{
+        .{ .more = &.{}, .kind = .bsim4va_bench },
+        .{ .more = &.{ .{ .name = "ad", .value = 1e-13 }, .{ .name = "pd", .value = 1.3e-6 } }, .kind = .bsim4va_bench_flags },
+        .{ .more = &.{.{ .name = "mobmod", .value = 1 }}, .kind = .bsim4va },
+    }) |case| {
+        var geometry: [4]device.Parameter = undefined;
+        geometry[0..2].* = .{ .{ .name = "w", .value = 0.4e-6 }, .{ .name = "l", .value = 0.1e-6 } };
+        @memcpy(geometry[2..][0..case.more.len], case.more);
+        const card = try device.prepare(gpa, .bsim4va, cards.bsim4_nch.parameters, geometry[0 .. 2 + case.more.len]);
+        defer gpa.free(card);
+        var builder: core.circuit.Builder = try .init(gpa, .{ .nodes = 1, .name_bytes = 1, .batches = 2 });
+        defer builder.deinit();
+        try testing.expectEqual(case.kind, (try device.productionCard(&builder, .bsim4va, card, 1)).kind);
+        device.withoutKernel(.bsim4va, card);
+        try testing.expectEqual(device.Kind.bsim4va, (try device.productionCard(&builder, .bsim4va, card, 1)).kind);
+    }
+}
+
+test "a kernel at a voltage that is no number gives currents that are none, and its neighbours their own" {
+    // Oracle: IEEE 754: an evaluation of a NaN or an infinity has no value,
+    // as VerA's own returns for a NaN; `exp`'s clamp alone would turn it
+    // into a finite current the core could accept.
+    const gpa = testing.allocator;
+    var prng: std.Random.DefaultPrng = .init(0xbad);
+    var buffer: [64]device.Kind = undefined;
+    for (kernels(&buffer)) |kind| {
+        const record = device.layoutOf(kind);
+        const card = try device.example(gpa, kind);
+        defer gpa.free(card);
+        const n: usize = record.unknown_count;
+        var in: Columns = try .init(gpa, n + record.field_count + record.state_count);
+        defer in.deinit(gpa);
+        points(record, &in, prng.random(), 1.2);
+        var clean: Columns = try .init(gpa, record.linearize_count);
+        defer clean.deinit(gpa);
+        clean.run(device.entriesOf(kind).linearize, card, &in, 8, 0, count);
+        const bad = [_]f64{ std.math.nan(f64), std.math.inf(f64), -std.math.inf(f64) };
+        for (bad, 0..) |value, k| in.values[k % n][8 * k + 3] = value;
+        var out: Columns = try .init(gpa, record.linearize_count);
+        defer out.deinit(gpa);
+        out.run(device.entriesOf(kind).linearize, card, &in, 8, 0, count);
+        for (out.values[0..record.row_count], clean.values[0..record.row_count]) |column, expected| for (column, expected, 0..) |value, known, element| {
+            if (element % 8 == 3 and element / 8 < bad.len) try testing.expect(std.math.isNan(value)) else try testing.expectEqual(known, value);
+        };
+    }
+}
+
+/// The outputs of `linearize_static` a caller may read: the `f` and `g` ones.
+fn staticCount(record: *const abi.Layout) usize {
+    for (record.outputs[0..record.linearize_count], 0..) |output, index| {
+        if (output.plane != .f and output.plane != .g) return index;
+    }
+    return record.linearize_count;
+}
+
+/// The staged outputs of one element as `f`, `g`, `q` and `c` by row and
+/// column: charges at the rows their sites stamp, the reference's row and
+/// column restored, and every unknown at `place` when it is given.
+fn gathered(record: *const abi.Layout, out: *const Columns, element: usize, place: ?*const [64]u8) [4][64][64]f64 {
+    var planes: [4][64][64]f64 = @splat(@splat(@splat(0)));
+    const floats = struct {
+        fn of(layout: *const abi.Layout, unknown: u8) bool {
+            return layout.floating >> @intCast(unknown) & 1 != 0;
+        }
+    }.of;
+    for (record.outputs[0..record.linearize_count], 0..) |output, index| {
+        const value = out.values[index][element];
+        const plane = &planes[@backingInt(output.plane)];
+        const partial = output.plane == .g or output.plane == .c;
+        for (0..record.unknown_count) |row| {
+            var sign: f64 = 0;
+            if (output.plane == .f or output.plane == .g) {
+                if (row == output.row) sign = 1 else if (row == record.reference and floats(record, output.row)) sign = -1;
+            } else for (record.q_stamps[0..record.q_stamp_count]) |stamp| {
+                if (stamp.site == output.row and stamp.row == row) sign += if (stamp.minus) -1 else 1;
+            }
+            if (sign == 0) continue;
+            const at = if (place) |merged| merged[row] else row;
+            const column = if (!partial) 0 else if (place) |merged| merged[output.column] else output.column;
+            plane[at][column] += sign * value;
+            if (partial and floats(record, output.column)) plane[at][record.reference] -= sign * value;
+        }
+    }
+    return planes;
 }

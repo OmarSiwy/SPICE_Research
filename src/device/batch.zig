@@ -14,11 +14,13 @@
 //!     - `pub fn instance(card: Self, builder: *Builder, terminals: [terminal_count]NodeId, values: D.Instance) void`
 //! - `pub fn card(builder: *Builder, comptime kind: HandWritten, model: Device(kind).Model, instance_capacity: u32) Allocator.Error!Card(kind)`
 //! - `pub fn prepare(gpa: Allocator, kind: Kind, parameters: []const Parameter, geometry: []const Parameter) (CardError || Allocator.Error)![]f64`
+//! - `pub fn example(gpa: Allocator, kind: Kind) (CardError || Allocator.Error)![]f64`: a card `kind` evaluates.
 //! - `pub const ProductionCard = struct`: a batch of a production model being filled.
 //!     - `pub fn instance(card: ProductionCard, builder: *Builder, terminals: []const NodeId, values: []const Parameter) CardError!void`
 //! - `pub fn productionCard(builder: *Builder, kind: Kind, model_card: []const f64, instance_capacity: u32) Allocator.Error!ProductionCard`
 //! - `pub fn kindOf(batch: Batch) Kind`: the model of a circuit batch.
 //! - `pub fn modelOf(comptime kind: HandWritten, batch: Batch) Device(kind).Model`: its card, typed.
+//! - `pub fn mergesOf(kind: Kind, model_card: []const f64, buffer: []u8) []const u8`: the unknowns a card merges.
 //! - `pub fn dcPatternOf(batch: Batch, rows: []u64) void`: its card's DC pattern, per row.
 //! - `pub fn plane(comptime D: type) ValuePlane`: the value plane a device stamps.
 //! - `pub fn classFields(comptime D: type) u64`: the instance fields that determine an evaluation.
@@ -118,6 +120,18 @@ pub fn prepare(gpa: Allocator, kind: Kind, parameters: []const Parameter, geomet
     return words;
 }
 
+/// A prepared card that `kind` evaluates: a kernel's own, one of the shape
+/// it was generated on, or a model's defaults. For what measures or tests
+/// every kind of the build. Caller owns the words and frees them with `gpa`.
+/// Asserts that `kind` is a production model.
+pub fn example(gpa: Allocator, kind: Kind) (CardError || Allocator.Error)![]f64 {
+    const index = models.productionOf(kind).?;
+    const words = try gpa.alloc(f64, vera_map.cardWords(vera_map.baseOf(index)));
+    errdefer gpa.free(words);
+    try vera_map.example(index, words);
+    return words;
+}
+
 /// Opens a batch of production model `kind` with the prepared `model_card` (from
 /// `prepare`) for at most `instance_capacity` instances. The batch stamps
 /// the iteration plane and merges the unknowns the card collapses
@@ -126,7 +140,7 @@ pub fn prepare(gpa: Allocator, kind: Kind, parameters: []const Parameter, geomet
 /// unknowns are the ones the card leaves free, terminals first as the model's.
 /// Asserts that `kind` is a production model and that `model_card` is its size.
 pub fn productionCard(builder: *Builder, kind: Kind, model_card: []const f64, instance_capacity: u32) Allocator.Error!ProductionCard {
-    const index = vera_map.served(models.productionOf(kind).?, model_card);
+    const index = vera_map.served(vera_map.baseOf(models.productionOf(kind).?), model_card);
     const record = vera_map.layout(index);
     const evaluated = models.kindOfProduction(index);
     var roots: [contract.unknowns_max]u8 = undefined;
@@ -159,6 +173,14 @@ pub fn modelOf(comptime kind: HandWritten, batch: Batch) Device(kind).Model {
     var model: D.Model = undefined;
     inline for (fields, 0..) |field, index| @field(model, field) = batch.card[index];
     return model;
+}
+
+/// The unknown each unknown of a batch of `kind` with the prepared
+/// `model_card` merges into, itself when none, written into `buffer`,
+/// which the result borrows.
+/// Asserts that `kind` is a production model and `buffer` one entry per unknown.
+pub fn mergesOf(kind: Kind, model_card: []const f64, buffer: []u8) []const u8 {
+    return vera_map.merges(models.productionOf(kind).?, model_card, buffer);
 }
 
 /// Writes into `rows`, one mask per unknown of the batch's model, the

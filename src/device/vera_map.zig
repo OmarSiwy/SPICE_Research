@@ -31,6 +31,7 @@
 //! - `pub fn layout(index: u16) *const abi.Layout`: what the model declares.
 //! - `pub fn check(index: u16, record: *const abi.Layout) error{LibraryMismatch}!void`: a layout against this core.
 //! - `pub fn prepare(index: u16, card: []f64, parameters: []const Parameter, geometry: []const Parameter) CardError!void`
+//! - `pub fn example(index: u16, card: []f64) CardError!void`: a card a model or kernel evaluates.
 //! - `pub fn withoutKernel(index: u16, card: []f64) void`: hands a card back to its model.
 //! - `pub fn instance(index: u16, fields: []f64, parameters: []const Parameter) CardError!void`
 //! - `pub fn merges(index: u16, card: []const f64, buffer: []u8) []const u8`
@@ -194,14 +195,22 @@ pub fn prepare(index: u16, card: []f64, parameters: []const Parameter, geometry:
         try refused(model.set(card.ptr, parameter.name.ptr, parameter.name.len, parameter.value));
     };
     try refused(model.finish(card.ptr));
-    const words = layout(index).word_count;
     for (kernels, model_count..) |kernel, at| {
-        if (kernel.model != index) continue;
-        try check(@intCast(at), layout(@intCast(at)));
-        if (!kernel.admission.admit(card.ptr, card[words + 1 ..].ptr)) continue;
-        card[words] = @floatFromInt(at);
-        break;
-    } else @memset(card[words + 1 ..], 0);
+        if (kernel.model == index and try admits(@intCast(at), card)) return;
+    }
+    withoutKernel(index, card);
+}
+
+/// Writes into `card` a prepared card that `index` evaluates: for a kernel
+/// one it was generated on, for a model its defaults, whatever serves them.
+/// Asserts that `card` holds the model's `cardWords`.
+pub fn example(index: u16, card: []f64) CardError!void {
+    const model = baseOf(index);
+    if (model == index) return prepare(index, card, &.{}, &.{});
+    assert(card.len == cardWords(model));
+    @memset(card, 0);
+    try refused(kernels[index - model_count].admission.example(card.ptr));
+    if (!try admits(index, card)) return error.LibraryMismatch;
 }
 
 /// Makes the model itself evaluate the prepared `card`, whatever kernel
@@ -242,6 +251,16 @@ pub fn merges(index: u16, card: []const f64, buffer: []u8) []const u8 {
 }
 
 // ---- private ----
+
+/// Whether kernel `index` serves the prepared `card`, which then says so
+/// and holds its table.
+fn admits(index: u16, card: []f64) error{LibraryMismatch}!bool {
+    try check(index, layout(index));
+    const words = layout(baseOf(index)).word_count;
+    if (!kernels[index - model_count].admission.admit(card.ptr, card[words + 1 ..].ptr)) return false;
+    card[words] = @floatFromInt(index);
+    return true;
+}
 
 /// `status` as an error.
 fn refused(status: abi.Status) CardError!void {

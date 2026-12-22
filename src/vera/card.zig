@@ -13,6 +13,7 @@
 //!     - `pub fn initialize(card: [*]f64) callconv(.c) void`
 //!     - `pub fn set(card: [*]f64, name: [*]const u8, name_len: usize, value: f64) callconv(.c) abi.Status`
 //!     - `pub fn finish(card: [*]f64) callconv(.c) abi.Status`
+//!     - `pub fn fill(card: [*]f64, comptime given: anytype) abi.Status`: a shape's card.
 //!     - `pub fn instance(fields: [*]f64, name: [*]const u8, name_len: usize, value: f64) callconv(.c) abi.Status`
 //!     - `pub fn collapse(card: [*]const f64, roots: [*]u8) callconv(.c) void`
 //!     - `pub fn dcPattern(card: [*]const f64, rows: [*]u64) callconv(.c) void`
@@ -67,6 +68,18 @@ pub fn Card(comptime V: type) type {
             if (@hasDecl(V, "checkRange") and V.checkRange(model) != null) return .out_of_range;
             if (@hasDecl(V, "setup")) V.setup(Bare, model);
             return .ok;
+        }
+
+        /// The prepared card of `given`, one of a shape's cards
+        /// (`build/shapes.zig`: `parameters`, then `geometry`), and what the
+        /// first refusal says.
+        pub fn fill(card: [*]f64, comptime given: anytype) abi.Status {
+            initialize(card);
+            inline for (.{ given.parameters, given.geometry }) |list| inline for (list) |parameter| {
+                const status = set(card, parameter.name.ptr, parameter.name.len, parameter.value);
+                if (status != .ok) return status;
+            };
+            return finish(card);
         }
 
         /// Sets instance field `name` (any case) of the layout's fields.

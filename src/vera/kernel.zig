@@ -11,8 +11,9 @@
 //! 6.3.6 (`$mfactor`); docs/DECISIONS.md M5, M10 and K1.
 //!
 //! Contents:
-//! - `pub fn Kernel(comptime V: type, comptime K: type, comptime name: [:0]const u8) type`: the entries of kernel `K`.
+//! - `pub fn Kernel(comptime V: type, comptime K: type, comptime shape: type, comptime name: [:0]const u8) type`: the entries of kernel `K`.
 //!     - `pub const layout: abi.Layout`
+//!     - `pub fn example(card: [*]f64) callconv(.c) abi.Status`
 //!     - `pub fn admit(card: [*]const f64, table: [*]f64) callconv(.c) bool`
 //!     - `pub fn dcPattern(card: [*]const f64, rows: [*]u64) callconv(.c) void`
 //!     - `pub fn linearize`, `linearizeStatic`, `residual`, `seed`, `limit`, `accept`, `noise`: the chunk entries.
@@ -28,8 +29,9 @@ const evaluate = @import("evaluate.zig");
 /// VerA's DC operating point: every evaluation's `SimState` (docs/DECISIONS.md M6).
 const sim: vera.SimState = .{};
 
-/// The entries of kernel `K` of device `V`, exported as `name`.
-pub fn Kernel(comptime V: type, comptime K: type, comptime name: [:0]const u8) type {
+/// The entries of kernel `K` of device `V`, generated on the cards of
+/// `shape` (`build/shapes.zig`) and exported as `name`.
+pub fn Kernel(comptime V: type, comptime K: type, comptime shape: type, comptime name: [:0]const u8) type {
     @setEvalBranchQuota(1_000_000);
     const T = tables.Tables(V);
     const n = K.unknowns.len;
@@ -69,6 +71,11 @@ pub fn Kernel(comptime V: type, comptime K: type, comptime name: [:0]const u8) t
             record.state_defaults = &latch_defaults;
             break :record record;
         };
+
+        /// Writes the shape's first card, prepared.
+        pub fn example(card: [*]f64) callconv(.c) abi.Status {
+            return Card(V).fill(card, shape.cards[0]);
+        }
 
         /// Fills the kernel's table from the prepared card and answers
         /// whether every value and decision the kernel was generated on

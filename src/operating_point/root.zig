@@ -184,6 +184,7 @@ pub fn Batch(comptime T: type) type {
             errdefer gpa.free(volts);
             var stage: assembly.Stage = try .init(gpa, context.circuit, context.layout, lane_count, context.bypass);
             errdefer stage.deinit(gpa);
+            stage.static = true; // an operating point reads no charge
             var planes: T.Planes = try .init(gpa, context.system, lane_count);
             errdefer planes.deinit(gpa);
             var numeric: direct.Numeric = try .init(gpa, context.linear, lane_count);

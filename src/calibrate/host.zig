@@ -274,8 +274,8 @@ fn replayTime(gpa: Allocator, io: std.Io, symbolic: *const sparse_lu.Symbolic, p
     return timing.time(io, repeats, &replay, Replay.run);
 }
 
-/// Every model's rows: its width (a hand-written model's fastest of the
-/// four on one thread at the largest count; a production model has none),
+/// Every model's rows: its width (the fastest of the four on one
+/// thread at the largest count, for a model evaluated in lanes),
 /// one pass per instance count on one thread at that width, and the gain
 /// of the largest pass on every core.
 fn models(gpa: Allocator, arena: Allocator, io: std.Io, one: *exec.Pool, all: *exec.Pool, sizes: Sizes) ![]const machine.HostModel {
@@ -285,7 +285,7 @@ fn models(gpa: Allocator, arena: Allocator, io: std.Io, one: *exec.Pool, all: *e
     for (kinds, rows) |kind, *row| {
         row.* = .{ .kernel = @tagName(kind) };
         var width: exec.Width = .w1;
-        if (device.handWrittenOf(kind) != null) {
+        if (device.inLanes(kind)) {
             var fastest = std.math.inf(f64);
             for (std.enums.values(exec.Width)) |candidate| {
                 const timed = try passTime(gpa, io, kind, largest, one, candidate, sizes.repeats);
