@@ -6,7 +6,8 @@
 //! at the other end (a step may shrink 1e11 times), so the high end is what
 //! past runs did, never a promise.
 //! Cites: out of ngspice `dctran.c` through `solver.integrate.policy` (the
-//! first step, the doubling, the restart after a corner); docs/DECISIONS.md FC1, FC2.
+//! first step, the doubling, the restart after a corner); docs/DECISIONS.md FC1, FC2, FC10;
+//! docs/BENCH.md section 29 (the counts of a window of steps).
 //!
 //! Contents:
 //! - `pub const Range = struct`: a low, a middle and a high value.
@@ -21,6 +22,7 @@
 //! - `pub const Rounds = struct`: the steps and iterations of one query.
 //! - `pub fn leastSteps(span: Span) u64`
 //! - `pub fn least(extent: Extent) u64`
+//! - `pub fn inWindow(iterations: Range, width: u32) Range`
 //! - `pub fn of(extent: Extent, habits: Habits) Rounds`
 
 const std = @import("std");
@@ -98,6 +100,17 @@ pub const Rounds = struct {
     iterations: Range,
 };
 
+/// The loop's Newton iterations over a window's rounds, least, median and
+/// most of the 12 cases of docs/BENCH.md section 29, by the window's width.
+/// Past the last width the far steps start from too long a guess, and
+/// nothing more is taken to be saved.
+const window_savings = [_]struct { width: u32, saved: Range }{
+    .{ .width = 1, .saved = .{ .low = 1, .middle = 1, .high = 1 } },
+    .{ .width = 4, .saved = .{ .low = 2.83, .middle = 3.31, .high = 3.68 } },
+    .{ .width = 8, .saved = .{ .low = 4.47, .middle = 5.41, .high = 6.07 } },
+    .{ .width = 16, .saved = .{ .low = 7.11, .middle = 8.55, .high = 9.32 } },
+};
+
 /// The fewest steps ngspice's rule takes over `span`: from its first step,
 /// doubling up to the longest, landing on every corner and restarting
 /// there a tenth short. Costs a few operations a corner, whatever the length
@@ -158,6 +171,22 @@ pub fn of(extent: Extent, habits: Habits) Rounds {
     return .{ .steps = steps, .iterations = if (extent == .ac) .exactly(0) else steps.times(habits.iterations) };
 }
 
+/// The rounds that must follow one another where `width` consecutive steps
+/// of a transient are iterated together (`src/window/`), for a loop of
+/// `iterations`: every step of the window makes one iteration a round. On the
+/// line between two measured widths. Asserts a width of at least 1.
+pub fn inWindow(iterations: Range, width: u32) Range {
+    assert(width >= 1);
+    const last = window_savings[window_savings.len - 1];
+    const saved = for (window_savings[1..], window_savings[0 .. window_savings.len - 1]) |upper, lower| {
+        if (width > upper.width) continue;
+        const along = @as(f64, @floatFromInt(width - lower.width)) / @as(f64, @floatFromInt(upper.width - lower.width));
+        const from: Range = .{ .low = lower.saved.low * (1 - along), .middle = lower.saved.middle * (1 - along), .high = lower.saved.high * (1 - along) };
+        break from.plus(.{ .low = upper.saved.low * along, .middle = upper.saved.middle * along, .high = upper.saved.high * along });
+    } else last.saved;
+    return .{ .low = iterations.low / saved.high, .middle = iterations.middle / saved.middle, .high = iterations.high / saved.low };
+}
+
 // ---- tests ----
 
 const testing = std.testing;
@@ -202,4 +231,16 @@ test of {
     try testing.expectEqual(Range{ .low = 200, .middle = 312.5, .high = 450 }, stepped.iterations);
     // An AC sweep solves linear systems.
     try testing.expectEqual(Range.exactly(0), of(.{ .ac = 1001 }, .{ .steps = .exactly(1), .iterations = .exactly(3), .runs = 1 }).iterations);
+}
+
+test inWindow {
+    // Oracle: docs/BENCH.md section 29. `logic_1k` took the loop 1,180 iterations and windows of
+    // 4, 8 and 16 steps 382, 246 and 166 rounds; `tran_chain_10k` 589 and 160, 103, 64: each
+    // must lie in the range given for its loop. A window of one step is the loop.
+    const counts = [_]struct { f64, [3]f64 }{ .{ 1180, .{ 382, 246, 166 } }, .{ 589, .{ 160, 103, 64 } } };
+    for (counts) |case| for ([_]u32{ 4, 8, 16 }, case[1]) |width, taken| {
+        try testing.expect(inWindow(.exactly(case[0]), width).holds(taken));
+    };
+    try testing.expectEqual(Range.exactly(589), inWindow(.exactly(589), 1));
+    try testing.expectEqual(inWindow(.exactly(589), 16), inWindow(.exactly(589), 64));
 }

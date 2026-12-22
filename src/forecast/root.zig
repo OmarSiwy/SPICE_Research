@@ -7,7 +7,7 @@
 //!
 //! Contents:
 //! - `pub const history`: the log of runs, and the habits and pace read from it.
-//! - rounds (`rounds.zig`): `Range`, `Kind`, `Span`, `Extent`, `Habits`, `Rounds`, `leastSteps`, `least`
+//! - rounds (`rounds.zig`): `Range`, `Kind`, `Span`, `Extent`, `Habits`, `Rounds`, `leastSteps`, `least`, `inWindow`
 //! - the machine's stage rows (`stages.zig`): `Stages`, `Row`, `RatioRow`, `Evaluation`, `Count`,
 //!   `Basis`, `Price`, `run_regions`, `countOf`, `sizeOf`
 //! - the forecast (`forecast.zig`): `Asked`, `Term`, `Forecast`, `RegionSet`, `of`, `cardMeasured`
@@ -27,6 +27,7 @@ pub const Habits = rounds.Habits;
 pub const Rounds = rounds.Rounds;
 pub const leastSteps = rounds.leastSteps;
 pub const least = rounds.least;
+pub const inWindow = rounds.inWindow;
 
 pub const Stages = stages.Stages;
 pub const Row = stages.Row;

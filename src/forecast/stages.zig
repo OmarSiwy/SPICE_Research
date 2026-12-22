@@ -53,6 +53,8 @@ pub const Basis = enum(u8) {
     stretched,
     /// Rows measured on another machine.
     borrowed,
+    /// Measured prices and counts put together by a model whose own time was never taken.
+    modelled,
     /// A default nobody measured.
     assumed,
 
@@ -63,7 +65,7 @@ pub const Basis = enum(u8) {
         return switch (basis) {
             .measured => plan.cost.margin,
             .stretched => 2,
-            .borrowed => 3,
+            .borrowed, .modelled => 3,
             .assumed => 4,
         };
     }
@@ -74,6 +76,7 @@ pub const Basis = enum(u8) {
             .measured => "measured on this machine",
             .stretched => "measured on this machine at other sizes",
             .borrowed => "measured on another machine",
+            .modelled => "a model, never timed on real cores",
             .assumed => "assumed, not measured",
         };
     }

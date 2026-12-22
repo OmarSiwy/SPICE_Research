@@ -3498,3 +3498,14 @@ to be. Alternative: a file per machine name; two machines share a name often.
 **FC9. The time told is `run.run`'s.** Reading the circuit is the front
 end's own. The pick is the least middle time among the ways that run; the
 planner's own thread count is shown in the JSON as advice (request 47).
+
+**FC10. A window's time is a model, and says so.** Its rounds are the counts
+measured on 12 circuits (docs/BENCH.md section 29), its prices the loop's one-thread
+stages, a worker for each step it owns; no window was timed on real cores.
+So its basis is `modelled`, its band is 3, no pace is applied to it, and it is never
+picked unless the caller pins it.
+
+**FC11. A sum with a part missing is no estimate.** Where a stage has no
+price the answer says "At least", the low end alone, and names the stage first.
+Alternative: the sum with a note under it, as first built: it read "About
+463 us" for a transient whose evaluation nobody had priced.

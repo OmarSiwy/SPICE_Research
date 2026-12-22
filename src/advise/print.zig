@@ -36,6 +36,17 @@ pub const Duration = struct {
     }
 };
 
+/// A count within its range: `213`, or `213 to 640`.
+const Counted = struct {
+    range: forecast.Range,
+
+    pub fn format(counted: Counted, writer: *std.Io.Writer) std.Io.Writer.Error!void {
+        const range = counted.range;
+        try writer.print("{d:.0}", .{range.low});
+        if (@round(range.high) > @round(range.low)) try writer.print(" to {d:.0}", .{range.high});
+    }
+};
+
 /// Writes `answer` as lines of at most 44 characters, but for the names of hardware.
 pub fn print(answer: *const Answer, known: Known, writer: *std.Io.Writer) std.Io.Writer.Error!void {
     if (answer.refusal) |why| {
@@ -45,7 +56,16 @@ pub fn print(answer: *const Answer, known: Known, writer: *std.Io.Writer) std.Io
     }
     const best = answer.pick() orelse &answer.options[0];
     const seconds = best.seconds;
-    try writer.print("About {f}\n  between {f} and {f}\n", .{ said(seconds.middle), said(seconds.low), said(seconds.high) });
+    var missing = best.unpriced();
+    if (missing.count() == 0 and !answer.uncovered) {
+        try writer.print("About {f}\n  between {f} and {f}\n", .{ said(seconds.middle), said(seconds.low), said(seconds.high) });
+    } else {
+        // A sum with a part missing is no estimate: only its low end means something.
+        try writer.print("At least {f}. NOT AN ESTIMATE:\n", .{said(seconds.low)});
+        if (answer.uncovered) try writer.writeAll("  an analysis here has no forecast\n");
+        var stages = missing.iterator();
+        while (stages.next()) |region| try writer.print("  no price for {t}\n", .{region});
+    }
 
     try writer.writeAll("\nRuns on ");
     try printWhere(best, writer);
@@ -53,7 +73,7 @@ pub fn print(answer: *const Answer, known: Known, writer: *std.Io.Writer) std.Io
     if (answer.runnerUp()) |next| {
         try writer.writeAll("Next: ");
         try printWhere(next, writer);
-        try writer.print(", {f}\n", .{said(next.seconds.middle)});
+        if (next.unpriced().count() == 0) try writer.print(", {f}\n", .{said(next.seconds.middle)}) else try writer.writeAll(", no price\n");
         if (next.standing != .runs) try writer.print("  {s}\n", .{next.standing.text()});
     }
     if (answer.card_refused) |why| try writer.print("No graphics card: {s}\n", .{why.text()});
@@ -61,7 +81,6 @@ pub fn print(answer: *const Answer, known: Known, writer: *std.Io.Writer) std.Io
     try writer.writeAll("\nRests on\n");
     try printBasis(best, known, writer);
     try printCounts(best, writer);
-    if (answer.uncovered) try writer.writeAll("  NOT COUNTED: an analysis no forecast covers\n");
 
     const placed = &best.queries[0].plan;
     try writer.print("\nMethod {t}, {t},\n  {t}, vectors of {d}\n", .{ placed.what.integrator, placed.what.linear, placed.where.ordering, placed.where.lane_width.lanes() });
@@ -123,14 +142,6 @@ fn printBasis(best: *const Option, known: Known, writer: *std.Io.Writer) std.Io.
     if (!known.measuredHere()) {
         try writer.print("  NOT CALIBRATED: each price may be off {d:.0}x,\n  not {d:.1}x. Calibrate this machine first.\n", .{ forecast.Basis.borrowed.band(), forecast.Basis.measured.band() });
     }
-    for (best.queries) |told| if (told.forecast) |*one| {
-        const missing = one.unpriced();
-        if (missing.count() == 0) continue;
-        try writer.writeAll("  NOT COUNTED, no price:");
-        var stages = missing.iterator();
-        while (stages.next()) |region| try writer.print(" {t}", .{region});
-        try writer.writeByte('\n');
-    };
 }
 
 /// The rounds of each query, and the runs they rest on.
@@ -139,9 +150,9 @@ fn printCounts(best: *const Option, writer: *std.Io.Writer) std.Io.Writer.Error!
         const one = &(told.forecast orelse continue);
         const kind: forecast.Kind = told.extent.?;
         switch (kind) {
-            .tran => try writer.print("  {d:.0} to {d:.0} time steps, {d:.0} to {d:.0}\n  iterations", .{ one.rounds.steps.low, one.rounds.steps.high, one.rounds.iterations.low, one.rounds.iterations.high }),
-            .dc => try writer.print("  {d:.0} points, {d:.0} to {d:.0} iterations", .{ one.rounds.steps.middle, one.rounds.iterations.low, one.rounds.iterations.high }),
-            .op => try writer.print("  start: {d:.0} to {d:.0} iterations", .{ one.rounds.iterations.low, one.rounds.iterations.high }),
+            .tran => try writer.print("  {f} time steps,\n  {f} iterations", .{ Counted{ .range = one.rounds.steps }, Counted{ .range = one.rounds.iterations } }),
+            .dc => try writer.print("  {d:.0} points, {f} iterations", .{ one.rounds.steps.middle, Counted{ .range = one.rounds.iterations } }),
+            .op => try writer.print("  start: {f} iterations", .{Counted{ .range = one.rounds.iterations }}),
             .ac => {
                 try writer.print("  {d:.0} frequencies\n", .{one.rounds.steps.middle});
                 continue;
@@ -149,10 +160,10 @@ fn printCounts(best: *const Option, writer: *std.Io.Writer) std.Io.Writer.Error!
         }
         const habits = one.habits;
         if (habits.same_circuit) {
-            try writer.print(", as this\n  circuit took before\n", .{});
+            try writer.writeAll(",\n  as this circuit took before\n");
         } else if (habits.runs == 0) {
             try writer.writeAll(",\n  assumed: no such run is logged yet\n");
-        } else try writer.print(",\n  from {d} logged runs\n", .{habits.runs});
+        } else try writer.print(",\n  from {d} logged run{s}\n", .{ habits.runs, if (habits.runs == 1) "" else "s" });
     }
 }
 
@@ -181,6 +192,13 @@ fn optionJson(option: *const Option, json: *std.json.Stringify) std.json.Stringi
     try json.write(option.seconds);
     try json.objectField("basis");
     try json.write(option.basis());
+    // Where this list is not empty the seconds are a least time, not an estimate.
+    try json.objectField("unpriced");
+    try json.beginArray();
+    var missing = option.unpriced();
+    var stages = missing.iterator();
+    while (stages.next()) |region| try json.write(region);
+    try json.endArray();
     try json.objectField("plan");
     try json.write(.{ .what = option.queries[0].plan.what, .where = option.queries[0].plan.where });
     try json.objectField("queries");

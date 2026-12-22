@@ -4,7 +4,7 @@
 //! rests on, out. Pure: no clock, no file, no allocation, so the same inputs
 //! give the same forecast. The set-up is not in it: a caller that has
 //! planned the query has just timed it.
-//! Cites: docs/DECISIONS.md FC1 to FC6; `plan.cost` (the prices of the
+//! Cites: docs/DECISIONS.md FC1 to FC6, FC10; `plan.cost` (the prices of the
 //! models, the pairs and the cards).
 //!
 //! Contents:
@@ -41,6 +41,9 @@ pub const Asked = struct {
     plan: *const plan.Plan,
     /// The threads the run will have: its pool's workers.
     threads: u32,
+    /// Consecutive steps of a transient iterated together, one a worker; 1
+    /// for the loop. Past 1 the time is a model (docs/DECISIONS.md FC10).
+    window: u32 = 1,
     features: *const Features,
     machine: *const plan.machine.Machine,
     stages: *const stages_file.Stages,
@@ -86,7 +89,7 @@ pub const Forecast = struct {
         var total: f64 = 0;
         for (forecast.terms) |term| total += term.seconds();
         var weakest: Basis = .measured;
-        for ([_]Basis{ .stretched, .borrowed, .assumed }) |candidate| {
+        for ([_]Basis{ .stretched, .borrowed, .modelled, .assumed }) |candidate| {
             var share: f64 = 0;
             for (forecast.terms) |term| if (term.price) |known| if (@backingInt(known.basis) >= @backingInt(candidate)) {
                 share += term.seconds();
@@ -118,9 +121,11 @@ pub const Forecast = struct {
 /// Forecasts one query. The range is the product of two: the rounds, and
 /// the price of a round, each stage's from its rows within its basis's
 /// band, or, where runs here have shown a pace, that pace's own range.
-/// Asserts at least one thread.
+/// Asserts at least one thread, and a window over one step on a transient only.
 pub fn of(asked: Asked) Forecast {
     assert(asked.threads >= 1);
+    assert(asked.window >= 1);
+    if (asked.window > 1) return ofWindow(asked);
     const taken = rounds_file.of(asked.extent, asked.habits);
     var forecast: Forecast = .{ .seconds = .exactly(0), .rounds = taken, .terms = undefined, .habits = asked.habits, .pace = asked.pace };
     for (stages_file.run_regions, &forecast.terms) |region, *term| {
@@ -160,6 +165,32 @@ fn byMeasurement(evidence: plan.machine.Evidence) bool {
         .measured, .measured_on_card => true,
         .espice_measured, .espice_model, .published, .argued => false,
     };
+}
+
+/// A transient whose steps are iterated a window at a time: in each round a
+/// worker evaluates, assembles, factors and solves the steps it owns, at one
+/// thread's prices, while the sweep walks behind; what a step costs once is paid
+/// step by step. The rounds are measured counts and the prices the loop's, but
+/// no window's time was ever taken on real cores, so every term is `modelled`.
+fn ofWindow(asked: Asked) Forecast {
+    assert(asked.extent == .tran);
+    var loop = asked;
+    loop.window = 1;
+    loop.threads = 1;
+    loop.pace = null;
+    var forecast = of(loop);
+    const owned: Range = .exactly(@floatFromInt(@divCeil(asked.window, asked.threads)));
+    const rounds = rounds_file.inWindow(forecast.rounds.iterations, asked.window);
+    forecast.seconds = .exactly(0);
+    for (&forecast.terms) |*term| {
+        if (term.count == .iteration or term.count == .pass) term.rounds = rounds.times(owned);
+        const known = term.price orelse continue;
+        term.price = .{ .nanoseconds = known.nanoseconds, .basis = known.basis.weaker(.modelled) };
+        const band = term.price.?.basis.band();
+        const each: Range = .{ .low = known.nanoseconds * 1e-9 / band, .middle = known.nanoseconds * 1e-9, .high = known.nanoseconds * 1e-9 * band };
+        forecast.seconds = forecast.seconds.plus(term.rounds.times(each));
+    }
+    return forecast;
 }
 
 /// How often something that repeats with `count` runs in `taken`.
@@ -307,6 +338,24 @@ test "without rows of this machine or any other nothing is priced, and the forec
     const told = of(asked);
     try testing.expectEqual(@as(usize, stages_file.run_regions.len), told.unpriced().count());
     try testing.expectEqual(Range.exactly(0), told.seconds);
+}
+
+test "a window's time is a model of its rounds on the workers that own its steps, and says so" {
+    // Oracle: hand arithmetic on the 9,100 us loop above. 200 iterations in a window of 4 are
+    // 200 / 3.31 = 60.42 rounds of 20 + 5 + 4 + 2 = 31 us, 1,873.1 us, and 100 steps of 4 us:
+    // 2,273.1 us with a worker a step; with two workers each owns two, 4,146.2 us.
+    const placed = try plan.place(&machine_fixture, &features_fixture, .{}, .{});
+    var asked = askedOf(&placed);
+    asked.window = 4;
+    asked.threads = 4;
+    const told = of(asked);
+    try testing.expectApproxEqRel(@as(f64, 2_273.1e-6), told.seconds.middle, 1e-4);
+    try testing.expectEqual(Basis.modelled, told.basis());
+    asked.threads = 2;
+    try testing.expectApproxEqRel(@as(f64, 4_146.2e-6), of(asked).seconds.middle, 1e-4);
+    // Another machine's pace says nothing of a window, nor does the loop's.
+    asked.pace = .{ .ratio = .exactly(9), .runs = 5 };
+    try testing.expectApproxEqRel(@as(f64, 4_146.2e-6), of(asked).seconds.middle, 1e-4);
 }
 
 test "a card is measured only when every row it is priced by was" {

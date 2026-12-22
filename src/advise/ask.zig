@@ -14,6 +14,7 @@
 //! - `pub const Told = struct`: one query of an option.
 //! - `pub const Option = struct`: one way to run the session.
 //!     - `pub fn basis(option: *const Option) Basis`
+//!     - `pub fn unpriced(option: *const Option) forecast.RegionSet`
 //! - `pub const Answer = struct`: every way, and what a run will need.
 //!     - `pub fn pick(answer: *const Answer) ?*const Option`
 //!     - `pub fn runnerUp(answer: *const Answer) ?*const Option`
@@ -105,6 +106,14 @@ pub const Option = struct {
             if (one.seconds.middle * 20 > total) weakest = weakest.weaker(one.basis());
         };
         return weakest;
+    }
+
+    /// The stages no row prices in some query. Where there is one, `seconds`
+    /// leaves it out: its low end is a least time, and it has no middle to go by.
+    pub fn unpriced(option: *const Option) forecast.RegionSet {
+        var set: forecast.RegionSet = .empty;
+        for (option.queries) |told| if (told.forecast) |*one| set.setUnion(one.unpriced());
+        return set;
     }
 };
 

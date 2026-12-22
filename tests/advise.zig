@@ -258,6 +258,15 @@ test "the answer in words fits a phone and says what is missing, and the JSON pa
     for ([_][]const u8{ "between", "Runs on the CPU, 2 threads", "Next: the CPU, 1 thread", "NOT CALIBRATED", "no such run is logged", "Change it with" }) |words| {
         try testing.expect(std.mem.find(u8, text.written(), words) != null);
     }
+    // Without a price for the devices there is no estimate, and the first words say so.
+    var hollow = calibration;
+    hollow.stages.evaluations = &.{};
+    const partial = try advise.ask(gpa, arena.allocator(), testing.io, session, .{ .calibration = &hollow, .hardware = hardware });
+    text.clearRetainingCapacity();
+    try advise.print(&partial, .{ .calibration = &hollow, .hardware = hardware }, &text.writer);
+    try testing.expect(std.mem.startsWith(u8, text.written(), "At least"));
+    try testing.expect(std.mem.find(u8, text.written(), "no price for evaluate") != null);
+    try testing.expect(std.mem.find(u8, text.written(), "About") == null);
     text.clearRetainingCapacity();
     try advise.printJson(&answer, elsewhere, &text.writer);
     const parsed = try std.json.parseFromSlice(std.json.Value, gpa, text.written(), .{});
