@@ -132,8 +132,6 @@ pub const Params = struct {
 /// The most attempts one lane batch may take before a bug is assumed.
 const attempts_max = 1 << 32;
 
-
-
 /// What a transient publishes on `circuit`: the time, then one column per unknown.
 pub fn schema(circuit: *const Circuit) core.QuerySchema {
     assert(circuit.unknown_count >= 1);
@@ -216,22 +214,21 @@ pub fn run(
     const published = probe.begin(site.io);
     for (lanes.rows, 0..) |row, lane| {
         for (outcome.values[row.index() * n ..][0..n], 0..) |*value, unknown| value.* = batch.x[laneIndex(unknown, lane, count)];
-        outcome.converged[row.index()] = batch.clock.status[lane] == .done;
+        outcome.converged[row.index()] = batch.clock.column(.status)[lane] == .done;
         outcome.iterations[row.index()] = @intCast(@min(batch.iterations[lane], std.math.maxInt(u16)));
         if (outcome.krylov.len != 0 and batch.numeric == .torn_krylov) outcome.krylov[row.index()] = batch.numeric.torn_krylov.totals;
         outcome.steps[row.index()] = .{
-            .accepted = batch.clock.accepted[lane],
-            .rejected = batch.clock.rejected[lane],
+            .accepted = batch.clock.column(.accepted)[lane],
+            .rejected = batch.clock.column(.rejected)[lane],
             .iterations = batch.iterations[lane],
             .factors = if (context.circuit.batches.len == 0) batch.cache.refreshes[lane] else batch.iterations[lane],
             .restamps = batch.cache.restamps[lane],
-            .events = batch.clock.events[lane],
+            .events = batch.clock.column(.events)[lane],
             .audit = batch.audit[lane],
         };
     }
     probe.end(published, site.io, site.ledger, site.worker, site.query, .output, @as(u64, count) * n * @sizeOf(f64));
 }
-
 
 // ---- private ----
 
@@ -462,11 +459,11 @@ fn Batch(comptime T: type) type {
 
             // The attempt, its weights, and its first iterate limited against the point it leaves.
             const controlled = probe.begin(site.io);
-            self.clock.propose(weights);
-            const attempting: u64 = std.mem.countScalar(clock.Status, self.clock.status, .running);
+            self.clock.attempt(weights);
+            const attempting: u64 = std.mem.countScalar(clock.Status, self.clock.column(.status), .running);
             assembly.seedLimits(context.circuit, context.layout, &self.stage, self.x, context.pool);
-            for (self.flags[0], self.clock.status) |*running, status| running.* = status == .running;
-            self.unknowns.predict(self.weights[5], self.clock.stage, self.flags[0], self.x);
+            for (self.flags[0], self.clock.column(.status)) |*running, status| running.* = status == .running;
+            self.unknowns.predict(self.weights[5], self.clock.column(.stage), self.flags[0], self.x);
             probe.end(controlled, site.io, site.ledger, site.worker, site.query, .step_control, attempting);
 
             const stamping = probe.begin(site.io);
@@ -477,7 +474,7 @@ fn Batch(comptime T: type) type {
                 @memcpy(self.stamped, self.weights[0]);
                 items += self.jacobian_step.len;
             }
-            self.stampSources(context, self.clock.at);
+            self.stampSources(context, self.clock.column(.at));
             probe.end(stamping, site.io, site.ledger, site.worker, site.query, .stamp_linear, items);
 
             const assembled = probe.begin(site.io);
@@ -512,7 +509,7 @@ fn Batch(comptime T: type) type {
             const count = self.lane_count;
             const unknowns = self.x[0 .. @as(usize, context.system.unknown_count) * count];
             const site = context.site;
-            for (self.state.verdicts, self.clock.status, 0..) |*verdict, status, lane| {
+            for (self.state.verdicts, self.clock.column(.status), 0..) |*verdict, status, lane| {
                 verdict.* = .converged;
                 if (status == .running) self.state.restart(lane, context.accuracy.itl4);
             }
@@ -540,7 +537,7 @@ fn Batch(comptime T: type) type {
                 newton.accept(&self.state, unknowns, self.dx, context.system.voltage, .of(context.accuracy), context.pool, context.width);
                 probe.end(converged, site.io, site.ledger, site.worker, site.query, .converge, iterating);
             }
-            for (self.iterations, self.state.iterations, self.clock.status) |*total, taken, status| {
+            for (self.iterations, self.state.iterations, self.clock.column(.status)) |*total, taken, status| {
                 if (status == .running) total.* += taken;
             }
         }
@@ -584,22 +581,22 @@ fn Batch(comptime T: type) type {
             for (self.outcomes, self.theta, 0..) |outcome, *theta, lane| {
                 theta.* = 0;
                 self.flags[2][lane] = false;
-                const ending = self.clock.stage[lane] == 1 or self.lanes[lane].kind != .tr_bdf2;
-                if (self.crossings[lane].len == 0 or !outcome.converged or !ending or self.clock.target[lane] == self.clock.aimed[lane]) continue;
-                theta.* = self.watch.earliest(dense, lane, self.lanes[lane].grid.merge / self.clock.step[lane]) orelse continue;
+                const ending = self.clock.column(.stage)[lane] == 1 or self.lanes[lane].kind != .tr_bdf2;
+                if (self.crossings[lane].len == 0 or !outcome.converged or !ending or self.clock.column(.target)[lane] == self.clock.column(.aimed)[lane]) continue;
+                theta.* = self.watch.earliest(dense, lane, self.lanes[lane].grid.merge / self.clock.column(.step)[lane]) orelse continue;
                 self.flags[2][lane] = true;
                 found += 1;
             }
             probe.end(located, site.io, site.ledger, site.worker, site.query, .events, found);
             if (found == 0) return;
-            self.residualAt(context, self.theta, self.clock.time, .events);
+            self.residualAt(context, self.theta, self.clock.column(.time), .events);
             for (self.flags[2], self.outcomes, self.theta, 0..) |checked, *outcome, theta, lane| {
                 if (!checked) continue;
                 const passed = integrate.watch.passes(self.planes.residual, self.dx, context.system.voltage, context.accuracy, lane);
                 outcome.event = events.locate.decide(theta, passed);
                 if (outcome.event != .cut) continue;
                 self.cutAt(lane);
-                self.bounding.cut(context.circuit, self.stage, self.interpolated, lane, theta * self.clock.step[lane], context.pool, context.width);
+                self.bounding.cut(context.circuit, self.stage, self.interpolated, lane, theta * self.clock.column(.step)[lane], context.pool, context.width);
             }
         }
 
@@ -624,7 +621,7 @@ fn Batch(comptime T: type) type {
             const at = self.interpolated[0 .. n * count];
             const interpolated = probe.begin(site.io);
             integrate.dense_output.interpolate(self.interpolant(), theta, at, self.slope);
-            for (self.defects[1][0..count], starts, self.clock.step, theta) |*time, first, step, fraction| time.* = first + fraction * step;
+            for (self.defects[1][0..count], starts, self.clock.column(.step), theta) |*time, first, step, fraction| time.* = first + fraction * step;
             self.stampSources(context, self.defects[1][0..count]);
             probe.end(interpolated, site.io, site.ledger, site.worker, site.query, region, count);
             assembly.linearize(.iteration, context.circuit, context.layout, &self.stage, self.interpolated, context.pool, context.width, site);
@@ -639,7 +636,7 @@ fn Batch(comptime T: type) type {
 
         /// The interpolant's ends: the last accepted point and the attempt's new one.
         fn interpolant(self: *const Self) integrate.dense_output.Ends {
-            return .{ .x_old = self.unknowns.at[1], .x_new = self.unknowns.at[0], .rate_old = self.unknowns.rates[1], .rate_new = self.unknowns.rates[0], .step = self.clock.step };
+            return .{ .x_old = self.unknowns.at[1], .x_new = self.unknowns.at[0], .rate_old = self.unknowns.rates[1], .rate_new = self.unknowns.rates[0], .step = self.clock.column(.step) };
         }
 
         /// B5's audit of every accepted step: the residual of its dense
@@ -650,7 +647,7 @@ fn Batch(comptime T: type) type {
             if (std.mem.findScalar(clock.Result, self.results, .accepted) == null) return;
             var samples: [2][]f64 = undefined;
             // The step just accepted began a step before the lane's new time.
-            for (self.bounds[1], self.clock.time, self.clock.taken[0]) |*first, now, step| first.* = now - step;
+            for (self.bounds[1], self.clock.column(.time), self.clock.column(.taken)) |*first, now, step| first.* = now - step;
             for (self.flags[0], self.results) |*counted, result| counted.* = result == .accepted;
             for (integrate.defect.samples, 0..) |sample, k| {
                 @memset(self.theta, sample);
@@ -658,7 +655,7 @@ fn Batch(comptime T: type) type {
                 samples[k] = self.history[k];
                 integrate.defect.sum(self.planes.residual, self.dx, self.flags[0], context.system.voltage, samples[k]);
             }
-            self.ledger.carry(self.clock.taken[0], samples[0], samples[1]);
+            self.ledger.carry(self.clock.column(.taken), samples[0], samples[1]);
             for (samples) |plane| {
                 integrate.defect.worst(plane, count, self.theta);
                 for (self.audit, self.theta) |*audit, sampled| audit.* = if (std.math.isNan(sampled)) sampled else @max(audit.*, sampled);
@@ -700,8 +697,8 @@ fn Batch(comptime T: type) type {
             for (lanes.rows, 0..) |row, lane| {
                 if (results.len > 0 and results[lane] != .accepted) continue;
                 const waveform_of = &outcome.waveforms[row.index()];
-                try waveform_of.append(gpa, self.clock.time[lane], self.x[0..self.dx.len], lane, self.lane_count);
-                if (!std.math.isNan(self.clock.event_time[lane])) try waveform_of.events.append(gpa, self.clock.event_time[lane]);
+                try waveform_of.append(gpa, self.clock.column(.time)[lane], self.x[0..self.dx.len], lane, self.lane_count);
+                if (!std.math.isNan(self.clock.column(.event_time)[lane])) try waveform_of.events.append(gpa, self.clock.column(.event_time)[lane]);
                 bytes += (self.dx.len / self.lane_count + 1) * @sizeOf(f64);
             }
             probe.end(recorded, site.io, site.ledger, site.worker, site.query, .output, bytes);
