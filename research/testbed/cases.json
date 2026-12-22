@@ -1,8 +1,31 @@
 {
  "chain_analog": {
   "files": {
+   ".fine": "2f5e4660f62469b3",
    ".ngspice": "69c172f725fd3d98",
    ".txt": "2e3441635091448a"
+  },
+  "fine": {
+   "abstol": 1e-15,
+   "cap_ps": 0.125,
+   "ngspice_mV": {
+    "along lines": [
+     368.54084,
+     9.50814
+    ],
+    "at its points": [
+     157.26987,
+     5.8789
+    ]
+   },
+   "open_uV": [
+    2.8652,
+    0.0054
+   ],
+   "points": 80046,
+   "share_open": 1.82e-05,
+   "sure": true,
+   "vntol": 1e-12
   },
   "tran": {
    "iterations": 911,
@@ -365,8 +388,31 @@
  },
  "opamp_loop": {
   "files": {
+   ".fine": "baf1ebc77360fdd8",
    ".ngspice": "b8adaef9abd48853",
    ".txt": "7c7ff1b7cf2fb32a"
+  },
+  "fine": {
+   "abstol": 1e-15,
+   "cap_ps": 0.125,
+   "ngspice_mV": {
+    "along lines": [
+     0.89752,
+     0.02476
+    ],
+    "at its points": [
+     0.34402,
+     0.02287
+    ]
+   },
+   "open_uV": [
+    0.0193,
+    0.0016
+   ],
+   "points": 8046,
+   "share_open": 7.11e-05,
+   "sure": true,
+   "vntol": 1e-12
   },
   "tran": {
    "iterations": 847,
@@ -376,8 +422,31 @@
  },
  "opamp_open": {
   "files": {
+   ".fine": "1aed965726c43770",
    ".ngspice": "cce37eb361394687",
    ".txt": "f453bd12ee98f38d"
+  },
+  "fine": {
+   "abstol": 1e-15,
+   "cap_ps": 0.125,
+   "ngspice_mV": {
+    "along lines": [
+     0.35069,
+     0.03782
+    ],
+    "at its points": [
+     0.20405,
+     0.0376
+    ]
+   },
+   "open_uV": [
+    0.0047,
+    0.0
+   ],
+   "points": 80046,
+   "share_open": 2.3e-05,
+   "sure": true,
+   "vntol": 1e-12
   },
   "tran": {
    "iterations": 853,
@@ -387,8 +456,31 @@
  },
  "pulse_train": {
   "files": {
+   ".fine": "8d238bdecd4eee0a",
    ".ngspice": "99e02e188a4321d4",
    ".txt": "d208423af68b3650"
+  },
+  "fine": {
+   "abstol": 1e-15,
+   "cap_ps": 0.125,
+   "ngspice_mV": {
+    "along lines": [
+     67.04568,
+     8.87773
+    ],
+    "at its points": [
+     22.35901,
+     4.25126
+    ]
+   },
+   "open_uV": [
+    0.0017,
+    0.0003
+   ],
+   "points": 104478,
+   "share_open": 7.46e-08,
+   "sure": true,
+   "vntol": 1e-12
   },
   "tran": {
    "iterations": 1576,
@@ -790,8 +882,31 @@
  },
  "tran_post_200_shuffled": {
   "files": {
+   ".fine": "ec8de8f1c840df12",
    ".ngspice": "e855468aa96f1ef4",
    ".txt": "df85cb8adb00ad7b"
+  },
+  "fine": {
+   "abstol": 1e-14,
+   "cap_ps": 0.125,
+   "ngspice_mV": {
+    "along lines": [
+     5.02258,
+     0.17381
+    ],
+    "at its points": [
+     2.40852,
+     0.16433
+    ]
+   },
+   "open_uV": [
+    2.9441,
+    0.0057
+   ],
+   "points": 4082,
+   "share_open": 0.00122,
+   "sure": true,
+   "vntol": 1e-12
   },
   "tran": {
    "iterations": 476,
