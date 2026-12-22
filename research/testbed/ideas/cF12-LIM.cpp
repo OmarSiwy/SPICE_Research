@@ -8,6 +8,7 @@
 // hooks: judge (wraps)
 // term: iterations
 // options: floor=0: farads given to every node (what an inserted capacitor would buy)
+// verdict: not killed by this line; decided by cp-explicit (batch paths), with an error estimate
 // kill: over ten times ngspice's own dependent iterations on every case of the busy group: an explicit step is one evaluation
 //       of every device, so on one core it costs as much as an iteration without its factor, and on a card one launch
 // record: argued before: about 4,000 steps against 589 iterations

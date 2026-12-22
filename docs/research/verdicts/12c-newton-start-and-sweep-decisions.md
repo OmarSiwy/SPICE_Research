@@ -22,7 +22,7 @@
 
 ### D-C3o OPtran: TAKEN
 
-**2026-12-22, campaign.** Built as a capacitor at every node and implicit steps that grow while they converge. As a default it lost its kill line: no circuit of the 31 needs it, it takes 1,107 iterations against 952 on PSP103 without a clamp, and past a fold, started from the last point, it is dearer than the ladder (517 against 343) and lands on another branch in 34 of 48 sweeps of a Schmitt trigger. **A result that this rung found past a fold must be reported as such, by the rung's name:** only 14 of the 48 sweeps ended on the right branch at both folds, where every other rung did 48. It fails one of ten diode circuits that the ladder solves, and beats the ladder on three (201, 235 and 306 against 307, 342 and 435). It stays for completeness, as ngspice has it: last, off the common path, from zero. On a card it is the same rung for a lane that failed the others; no lane here did. [report](../../../research/campaign/iterations/REPORT.md).
+**2026-12-22, campaign.** **It is needed, and ngspice 45.2 runs it by default** (`init.c` sets step 100 ns, end 10 us); the note that ngspice runs it only on request is wrong. A gate touched by nothing, or a node between capacitors, is singular to both gmin ladders and to source stepping, and only this rung solves it ([D-K6c](12d-ordering-and-factor-decisions.md)). Built as a capacitor at every node and implicit steps that grow while they converge. As a default it lost its kill line: none of the harness's own 31 circuits needs it, it takes 1,107 iterations against 952 on PSP103 without a clamp, and past a fold, started from the last point, it is dearer than the ladder (517 against 343) and lands on another branch in 34 of 48 sweeps of a Schmitt trigger. **A result that this rung found past a fold must be reported as such, by the rung's name:** only 14 of the 48 sweeps ended on the right branch at both folds, where every other rung did 48. It fails one of ten diode circuits that the ladder solves, and beats the ladder on three (201, 235 and 306 against 307, 342 and 435). It stays for completeness, as ngspice has it: last, off the common path, from zero. On a card it is the same rung for a lane that failed the others; no lane here did. [report](../../../research/campaign/iterations/REPORT.md).
 
 - **What it is.** Reach the operating point by a pseudo-transient.
 - **Reasoning.** Ramp the sources in time and let the circuit settle. It needed the transient loop, which did not exist then and does now. ngspice runs it only on request.
@@ -95,7 +95,9 @@
 - **What would improve or reopen it.** None.
 - **Evidence.** Answers within 0.52 of ngspice's bound with 0 to 341 mV of drop. Best number: 2 iterations on `op_mesh_1k` against 26 (core). [DECISIONS ST1](../../DECISIONS.md#operating-point-starts-and-sweeps-round-5-plan-step-3), [DECISIONS ST2](../../DECISIONS.md#operating-point-starts-and-sweeps-round-5-plan-step-3). Code: `src/operating_point/supplies.zig`.
 
-### D-ST4 Early sign that a torn start is wrong: OPEN
+### D-ST4 Early sign that a torn start is wrong: TAKEN
+
+**2026-12-22, campaign.** Two halves. **The early sign loses:** giving up at a third move of over half the second takes 2,088 iterations over 24 guesses where the present rule, after ten, takes 1,674 (574 against 520 with the clamp); it throws away starts that were about to converge. **The solved rail wins where the feed is open loop:** the follower alone takes 11 iterations and gives 1.2502 V; the loaded chain of 2, 10 or 36 gates then needs 2, so 13 against 13, 99 and 57 from zero (11, 19 and 48 with the clamp). Behind an amplifier and pass transistor it does not: with the clamp 22 to 46 iterations, and 11 for the regulator itself, against 12 to 36. On a card the counts are a lane's rounds; the feed is one more small block in front. [report](../../../research/campaign/iterations/REPORT.md).
 
 - **What it is.** Give up at a third update that does not contract, instead of after 10 iterations.
 - **Reasoning.** Where no ideal source reaches the net (a regulator, an inductor, a current sink), the guess is wrong or refused, and the lane loses up to 10 iterations before it starts again. The loss is bounded and was accepted.
@@ -129,7 +131,9 @@
 - **What would improve or reopen it.** Decide by counts: build the static pattern when its saved pairs times expected iterations exceed its own cost, the rule of OR3. Kill if no busy case takes over 10 iterations.
 - **Evidence.** A second symbolic step, 10 to 12 ms on the mesh. Best number: no number. [DECISIONS ST7](../../DECISIONS.md#operating-point-starts-and-sweeps-round-5-plan-step-3). Code: missing.
 
-### D-ST8 Warm sweep points with no slope: TAKEN
+### D-ST8 Warm sweep points with no slope: DISCARDED
+
+**2026-12-22, campaign.** The start at the last point itself against ngspice's line through the last two, same Newton: 0.48 more iterations a point at 64 points and 0.08 at 1,024. Answers stay within 0.76 and 0.99 of the tolerance. Keep the slope; the core's own figure of 0.02 iterations a point was for its dense case. [report](../../../research/campaign/iterations/REPORT.md).
 
 - **What it is.** Start at the last point; fall to P4 after 10 iterations.
 - **Reasoning.** Starting a sweep point at the last one costs 2 to 4 evaluations a transistor against 9 from zero. The slope between points saved 0.02 iterations and moved answers by 0.95 of the bound, so it was dropped. A point that needs over 10 iterations takes the wave start.
@@ -202,6 +206,8 @@
 
 ### RQ-29 Junction start for resistance modes: TAKEN
 
+**2026-12-22, campaign.** The same idea as [fid-seed](03-operating-point-and-newton.md#fid-seed-junction-start-taken), counted there: Newton from zero volts against ngspice's junction start takes 26 and 30 iterations on a chain, 140 and 39 on a mesh, 77 and 55 on a ring; 1.23x fewer with the start in the mean of six. [report](../../../research/campaign/iterations/REPORT.md).
+
 - **What it is.** Ngspice's cold start for a BSIM4 with gate, body and source networks.
 - **Reasoning.** With gate, body and source resistances on, all rungs fail from zero while ngspice converges plainly. The missing piece is ngspice's first iteration, which places each junction near conduction in place of at zero volts.
 - **Lesson.** The cause was guessed when the gap was filed and stayed "one candidate" because the contract had no way to say it.
@@ -221,6 +227,8 @@
 - **Evidence.** Under the plain test a held factor accepted points up to 65 times further from the root. Best number: median error 2.2e-6 V against 9.3e-11 V (toy). [round 1, A4](../sources/lead/RESEARCH-challengers.md#a4-shared-factor-ensemble-newton). Code: `operating_point.Batch.chord`.
 
 ### D-L8 Junction start (ngspice's first iteration): TAKEN
+
+**2026-12-22, campaign.** The same idea as [fid-seed](03-operating-point-and-newton.md#fid-seed-junction-start-taken), counted there: Newton from zero volts against ngspice's junction start takes 26 and 30 iterations on a chain, 140 and 39 on a mesh, 77 and 55 on a ring; 1.23x fewer with the start in the mean of six. [report](../../../research/campaign/iterations/REPORT.md).
 
 - **What it is.** Place every junction and gate near conduction before the first solve instead of at zero volts.
 - **Reasoning.** Newton from zero volts turns every transistor off, then all on, and the chain repairs itself a stage and a half an iteration. ngspice's first iteration ignores the node voltages and evaluates each device at its threshold, so every stage starts with gain. On a 200-stage MOS1 chain that is 8 iterations against 298. The core left it out because the device contract had no way to ask a model for its starting voltages.

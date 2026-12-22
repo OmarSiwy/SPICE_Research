@@ -23,7 +23,6 @@ cF09	changes no cost	changes no cost
 cF09-SIM	closed, argued: its verdict	not judged
 cF10	changes no cost	changes no cost
 cF11	measured, toy: first order at a switch, 33 to 130 steps a cycle at 1 mV against 2 to 3	counted: every step depends on the last, and there are 10 to 60 times more of them
-cF12-LIM	closed, argued: its verdict	not judged
 cF12-sym	changes no cost	changes no cost
 cF12-TLM	changes no cost	changes no cost
 core-K6	closed, argued: its verdict	not judged
@@ -41,7 +40,7 @@ D-K23c	closed, argued: its verdict	not judged
 D-K2t	closed, argued: its verdict	not judged
 D-K6a	closed, measured: its verdict	not judged
 D-K6b	closed, measured: its verdict	not judged
-D-K6c	closed, argued: its verdict	not judged
+D-K6c	closed, measured: ngspice's rule for a void node is its transient operating point, not an invented pivot	closed, by the same rule: such a lane fails its factor and goes to the host's ladder; a pivot invented on the card would give another answer than ngspice
 D-M6	changes no cost	changes no cost
 D-ML7a	closed, measured: no evaluation at an accepted step, ngspice's counts on every case	closed, priced: the same; a shared launch would cost 36 us a step where none is needed
 D-P2f	closed, argued: its verdict	not judged
@@ -253,3 +252,6 @@ D-L7	closed, measured: 0 and 1% of the iterations	closed, counted: the same depe
 r5w-pred	closed, measured: 1.09x fewer rounds against a line of 1.3x	closed, counted: a perfect guess would give 1.2 to 1.8x at W = 16; the period gives 1.09x
 cA01-arc	closed, measured: 58,813 iterations against 57,875 with the device gmin rung over 48 sweeps, the same branch every time	closed, counted: the same iterations are dependent rounds of a lane, no fewer than the rung's, and each needs two right-hand sides
 r3-X11	closed, measured: 2.00 iterations from the nominal solution, 2 and a solve from the prediction	closed, counted: a lane's rounds are already at the least of two, and the prediction adds a round
+Y3b	closed, measured: 11 to 32% off after 10 cycles, 7 to 23% after 14	closed: a start read from the waveform costs nothing on either; its error is what kills it
+D-ST8	closed, measured: 1.04 to 1.14x more iterations than starting on the line	closed, counted: the same iterations are dependent rounds of a segment
+r5-run-R7	closed, counted: 3 to 16% of the blocks can be solved ahead on random logic of 1,000 and 10,000 transistors	closed, counted: the same cuts; a segment waits for its slowest block, so 90% of a level would still wait

@@ -89,6 +89,8 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 
 ### V21 Junction start values (`seed`, V21): TAKEN
 
+**2026-12-22, campaign.** The same idea as [fid-seed](03-operating-point-and-newton.md#fid-seed-junction-start-taken), counted there: Newton from zero volts against ngspice's junction start takes 26 and 30 iterations on a chain, 140 and 39 on a mesh, 77 and 55 on a ring; 1.23x fewer with the start in the mean of six. [report](../../../research/campaign/iterations/REPORT.md).
+
 - **What it is.** The first iterate puts every junction where it conducts. SPICE's `MODEINITJCT`: a mask of seeded unknowns and a function giving their values.
 - **Reasoning.** Newton from all zeros meets devices with no conductance and gave up after 2 to 3 iterations where ngspice converges in 26 to 30.
 - **What it assumed.** Holds.

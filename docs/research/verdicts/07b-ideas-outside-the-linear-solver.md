@@ -84,7 +84,9 @@ These came from sources only the `linear` writer read (ESpice notes 04, 07, 09 a
 - **What would improve or reopen it.** High-Q circuits, where warm-up is long: not tested.
 - **Evidence.** [r4 crossfield2 §3](../sources/r4/crossfield2/REPORT.md#3-koopman-operators-and-dynamic-mode-decomposition)
 
-### Y3b Oscillator start from the squared inverse amplitude: OPEN
+### Y3b Oscillator start from the squared inverse amplitude: DISCARDED
+
+**2026-12-22, campaign.** ngspice, BSIM4 pair, 1 nH and 1 pF a side, 400 to 600 ohm tanks, five pumps from strong to near threshold. The limit read from `a^-2` over 10 cycles is 23, 32, 28, 11 and 25% too low; from the last four of them (the one repair) 10, 24, 26, 5 and 24%. That `a^-2` is linear in time belongs to a cubic nonlinearity, which a fully switching pair is not. Aitken on the amplitude itself after 14 cycles is within 2% for the strong and middle pumps, 20% off for the weak one and useless near threshold. [report](../../../research/campaign/iterations/REPORT.md).
 
 - **What it is.** a^-2 of a growing oscillation evolves linearly, so its limit is read from a few cycles.
 - **Reasoning.** Turns a failing autonomous shooting start into 3 iterations for LC oscillators; ring oscillators do not follow the law.

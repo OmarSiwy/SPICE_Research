@@ -56,6 +56,8 @@ Topic file: [03-operating-point-and-newton.md](../03-operating-point-and-newton.
 
 ### fid-seed Junction start: TAKEN
 
+**2026-12-22, campaign.** Newton from zero volts against ngspice's MODEINITJCT on the same Newton and ladder: chain 26 against 30, mesh 140 against 39, ring 77 against 55, logic 28 against 26, SRAM 5 against 7, sampler 23 against 22. No case fails from zero. The start is worth much on a supply mesh and a ring, next to nothing on logic. D-L8, V21 and RQ-29 are the same idea under other names. On a card it is one evaluation at seeded voltages, so the same counts are a lane's rounds. [report](../../../research/campaign/iterations/REPORT.md).
+
 - **What it is.** Begin Newton from zero with every junction at its critical voltage, as ngspice's MODEINITJCT does.
 - **Reasoning.** On the pinned ladder the core's plain Newton gives up after 2 to 3 iterations where ngspice's converges in 30 at 100 transistors. The likely cause, not verified at the time, is the all-zero start. It needs a `seed` in the device contract, one of the two additions the plan allows.
 - **Assumed; does it still hold?** Holds; it matters wherever the wave order is refused.
@@ -294,7 +296,9 @@ Topic file: [03-operating-point-and-newton.md](../03-operating-point-and-newton.
 - **Improve or reopen.** None.
 - **Evidence.** measured. [r5 timeloop 1. Candidates](../sources/r5/timeloop/REPORT.md#1-candidates); [vs-ngspice 8.](../../../research/vs-ngspice/REPORT.md#8-the-step-bounded-on-the-devices-own-charges-docsdecisionsmd-sc1-to-sc3); [build brief 2.2](../sources/lead/circuit-core-build-prompt.md#22-espice-httpsgithubcomscourenespice).
 
-### r5-run-R7 Chain operating points in segments, solved for both input rails: OPEN
+### r5-run-R7 Chain operating points in segments, solved for both input rails: DISCARDED
+
+**2026-12-22, campaign.** Counted at the settled start of the logic circuits, the levels cut into eight, four and two segments. On `logic_10k` (3,000 blocks, 24 levels) 10, 6 and 3% of the blocks behind a cut hang on at most one net from before it; `logic_1k` 16, 10 and 5%; a chain 100%. The other two conditions hold: every net at a cut lies within 1% of a rail, and 1,149 different stages are left on `logic_10k`. That suggests a cheaper form: compute the logic values first (24 levels of switches, no transistor evaluated) and start every block from them at once. Not run; it saves only the operating point. [report](../../../research/campaign/iterations/REPORT.md).
 
 - **What it is.** Cut the wave order where a component has one input from before the cut. Solve every segment at once for both supply values, then pick by the solved input and run the unchanged Newton.
 - **Reasoning.** The waves of a chain are a serial path: `op_chain_100` stays at 2.4x ngspice at 16 cores whatever the barrier costs. Eight segments give 5.4x in the task-graph model, at twice the work. On the real BSIM4 chain all 7 later segments landed within 5e-11 of the tolerance, so the pick was right each time.
