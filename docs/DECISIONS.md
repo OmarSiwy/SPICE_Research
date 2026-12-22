@@ -2139,6 +2139,33 @@ that had a transistor on VerA's evaluation. Alternative: a build option
 naming a local checkout, with a fallback for a VerA without kernels; not
 needed once the branch was published.
 
+**VK10. A charge under a factor the card fixes needs no memory. (The line below was committed before the first run.)**
+`BSIM4type * ddt(q)` is written five times in `bsim4va.va`. VerA took the
+factor for one that may move, kept the last accepted `q` and a running sum,
+and gave `sum + type (q - q_last)`; the core ran a second pass over every
+transistor at each accepted step to refill them (`accept`: 6 to 11% of a
+one-thread run on chains, the `machine` batch's bound). With a factor that
+never changes that sum is `type q`. VerA now decides it by following the
+factor back through its operands and the branches that choose it to literals
+and parameters alone (`isCardValue`, `src/analog/static.zig`); a voltage,
+the time, an event, the step before, `analysis()`, the temperature or
+`$simparam` anywhere on the way keeps the memory.
+*The line.* Against the build before it, on the same machine:
+- equal accepted steps, rejected steps and iterations on every case of
+  `compare.py` up to 1k transistors and on the testbed's transients;
+- the largest difference of any watched node at any point at most 1e-9 V
+  (the running sum's rounding: 1,000 steps of 1e-16 relative on charges
+  whose slope is a capacitance), and no larger on the operating point, AC
+  and noise than 1e-12 relative;
+- no further from ngspice at its most accurate (`truth.py`) than now, to
+  1% of the distance;
+- the same under trapezoid and Gear 2, across breakpoints and order
+  changes, from an operating point and from given initial conditions, and
+  with the window at 4, 8 and 16;
+- a circuit without state takes no acceptance pass, and the interface files
+  (`src/vera/abi.zig`, `src/device/contract.zig`) do not change.
+A miss of any of these is a stop, not a wider line.
+
 ## What a model costs and how wide it runs (branch `kernel-rows`)
 
 **KR1. Each model has its own SIMD width, and the factor has its own.**
