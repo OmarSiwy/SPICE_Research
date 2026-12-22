@@ -119,11 +119,14 @@ void pass_on(Run& run, size_t k, std::vector<Carry>& carry) {
 }
 
 // Does the lane behind stand where the step control now wants the next step?
-bool on_the_grid(Run& run, Clock clock, const Lane& next) {
+// If so its clock becomes the true one: two clocks can ask for steps that end at the same corner.
+bool on_the_grid(Run& run, Clock clock, Lane& next) {
     if (clock.time >= run.end || nearly_equal(clock.time, run.end)) return false;
     const Step step = run.hooks.propose(run, clock);
     const double end = clock.time + step.h, there = next.before.time + next.step.h;
-    return std::fabs(end - there) <= 1e-9 * step.h && step.order == next.step.order && next.stage_index == 0;
+    const bool same = std::fabs(end - there) <= 1e-9 * step.h && step.order == next.step.order && next.stage_index == 0;
+    if (same) next.before = clock;
+    return same;
 }
 
 Sweep sweep(Run& run) {

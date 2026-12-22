@@ -20,6 +20,10 @@
 //       plus applications over widths 8 to 64 is over 1.5 times that of by=free (801), so over 1,200
 //       block (written before its first run): dead when, at stop=1e-1, width 32 on logic_1k, rounds plus applications are
 //       over 0.8 of net's 889, so over 711
+//          FAILED: 720 against 711. The line compared at the loosest stop, where Newton itself pays (199 rounds against
+//          162); at stop=1e-3 it is 1,020 against net's 1,727. New line, before the 10,000-transistor runs: block is dead when at
+//          width 32 and stop=1e-3 its rounds plus applications are over 0.8 of net's on logic_10k or tran_chain_10k
+//       all of them: an added error over its limit on any case of gain and attack
 // kill-if: note("logic_1k", "applications") + note("logic_1k", "rounds_in_all") > 2000
 // record: ParaDiag's averaged Jacobian: 2 to 3 passes when linear, 319 to 540 once a transistor cuts off (round 1, A8, toy)
 #include "../engine/run.hpp"
