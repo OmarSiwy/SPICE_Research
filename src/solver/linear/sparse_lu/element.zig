@@ -21,6 +21,7 @@
 //! - `pub fn kindOf(comptime P: type) Kind`: the element a plane type holds.
 //! - `pub fn lengthOf(plane: anytype) usize`: the entries a plane holds.
 //! - `pub fn allocate(gpa: Allocator, comptime kind: Kind, len: usize) Allocator.Error!Plane(kind)`, `pub fn free(gpa: Allocator, plane: anytype) void`
+//! - `pub fn empty(comptime kind: Kind) Plane(kind)`: a plane of no entries.
 //! - `pub fn range(plane: anytype, start: usize, end: usize) @TypeOf(plane)`: entries `start .. end` of a plane.
 //! - `pub fn List(comptime kind: Kind) type`: a plane grown one entry at a time.
 //!     - `pub fn deinit(list: *Self, gpa: Allocator) void`
@@ -92,6 +93,14 @@ pub fn allocate(gpa: Allocator, comptime kind: Kind, len: usize) Allocator.Error
             return .{ .re = re, .im = try gpa.alloc(f64, len) };
         },
     }
+}
+
+/// A plane of `kind` with no entries, which `free` takes.
+pub fn empty(comptime kind: Kind) Plane(kind) {
+    return switch (kind) {
+        .real => &.{},
+        .complex => .{ .re = &.{}, .im = &.{} },
+    };
 }
 
 /// Frees a plane `allocate` or `List.toOwned` made, with the same `gpa`.

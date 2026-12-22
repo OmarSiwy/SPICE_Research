@@ -30,6 +30,12 @@ pub fn build(b: *std.Build) void {
     });
     b.installArtifact(b.addExecutable(.{ .name = "factor-driver", .root_module = root }));
 
+    // TEMP
+    const tmp = b.createModule(.{ .root_source_file = b.path("numberings.zig"), .target = target, .optimize = optimize });
+    for (root.import_table.keys(), root.import_table.values()) |name, module| tmp.addImport(name, module);
+    const tmp_exe = b.addExecutable(.{ .name = "numberings", .root_module = tmp });
+    b.step("numberings", "x").dependOn(&b.addInstallArtifact(tmp_exe, .{}).step);
+
     // The solver module's own tests alone, for the edit loop (the core's
     // `zig build test` is the gate).
     const filters = b.option([]const []const u8, "test-filter", "Run only the tests whose names contain this text") orelse &.{};

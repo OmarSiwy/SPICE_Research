@@ -10,7 +10,7 @@
 //! `main` `src/solver/amd.zig` at 9578555 (docs/PROVENANCE.md).
 //!
 //! Contents:
-//! - `pub fn order(gpa: Allocator, column_starts: []const u32, rows: []const u32, elimination: []u32) Allocator.Error!void`
+//! - `pub fn order(gpa: Allocator, column_starts: []const u32, rows: []const u32, elimination: []u32) Allocator.Error!u64`: the order, and what its factor costs.
 
 const std = @import("std");
 const take = @import("core").take;
@@ -68,21 +68,23 @@ const Lists = struct {
 
 /// Writes `elimination[k]`, the column eliminated at step `k` of
 /// approximate minimum degree on the pattern's A + A^T (the diagonal is
-/// ignored). One scratch slab from `gpa`, freed before it returns. About
+/// ignored). Returns the multiply-add pairs of the symmetric factor under
+/// that order, read off the fronts as they form: exact but for the rows
+/// left out as dense, so a lower bound where there are any. One scratch slab from `gpa`, freed before it returns. About
 /// O(nnz) time per step's front, O(5 nnz + 30 n) words of scratch.
 /// Asserts that `column_starts` has one entry per column and one more, that
 /// every row is below the column count, and that the count is below 2^31.
-pub fn order(gpa: Allocator, column_starts: []const u32, rows: []const u32, elimination: []u32) Allocator.Error!void {
+pub fn order(gpa: Allocator, column_starts: []const u32, rows: []const u32, elimination: []u32) Allocator.Error!u64 {
     const n = elimination.len;
     assert(column_starts.len == n + 1);
     assert(rows.len == column_starts[n]);
     assert(n < span_tag);
-    if (n == 0) return;
+    if (n == 0) return 0;
     var room: usize = 1;
     for (0..doublings_max + 1) |_| {
-        if (try orderInSlab(gpa, column_starts, rows, elimination, room)) {
+        if (try orderInSlab(gpa, column_starts, rows, elimination, room)) |pairs| {
             assertPermutation(elimination);
-            return;
+            return pairs;
         }
         room *= 2;
     }
@@ -92,10 +94,10 @@ pub fn order(gpa: Allocator, column_starts: []const u32, rows: []const u32, elim
 // ---- private ----
 
 
-/// One run of the ordering in a slab `room` times the first size. Returns
-/// false, with `elimination` partly written, when the quotient graph
+/// One run of the ordering in a slab `room` times the first size, and the
+/// pairs of its factor. Returns null, with `elimination` partly written, when the quotient graph
 /// outgrew it.
-fn orderInSlab(gpa: Allocator, column_starts: []const u32, rows: []const u32, elimination: []u32, room: usize) Allocator.Error!bool {
+fn orderInSlab(gpa: Allocator, column_starts: []const u32, rows: []const u32, elimination: []u32, room: usize) Allocator.Error!?u64 {
     const n: u32 = @intCast(elimination.len);
     const n_words: usize = n;
     const adjacency_words = room * (4 * rows.len + 4 * n_words + 16);
@@ -224,6 +226,7 @@ fn orderInSlab(gpa: Allocator, column_starts: []const u32, rows: []const u32, el
 
     var smallest_degree: u32 = 0;
     var step: u32 = 0;
+    var pairs: u64 = 0;
     // Each pass eliminates one variable and every variable merged into it.
     while (step < sparse_count) {
         // A live variable remains, so some bucket at or above the smallest degree holds it.
@@ -263,7 +266,7 @@ fn orderInSlab(gpa: Allocator, column_starts: []const u32, rows: []const u32, el
             // The pivot's variable list is spent: its members are in `members`.
             adjacency_len[pivot] = 0;
             adjacency_top = compact(adjacency, adjacency_top, adjacency_start, adjacency_len, weight, live, first_word);
-            if (adjacency_top + member_count > adjacency.len) return false;
+            if (adjacency_top + member_count > adjacency.len) return null;
         }
         adjacency_start[pivot] = @intCast(adjacency_top);
         adjacency_len[pivot] = member_count;
@@ -272,6 +275,8 @@ fn orderInSlab(gpa: Allocator, column_starts: []const u32, rows: []const u32, el
         var pivot_size: u32 = 0;
         for (members[0..member_count]) |variable| pivot_size += weight[variable];
         element_size[pivot] = pivot_size;
+        // The front's columns, each with the members and the pivot's later columns below it.
+        for (0..pivot_weight) |later| pairs += (@as(u64, pivot_size) + later) * (pivot_size + later);
         for (members[0..member_count]) |variable| by_degree.remove(degree[variable], variable);
 
         // Each element touching a member: its weight outside the new element,
@@ -314,7 +319,7 @@ fn orderInSlab(gpa: Allocator, column_starts: []const u32, rows: []const u32, el
                     element_top = compact(elements, element_top, element_start, element_len, weight, weight, first_word);
                     // Compacted spans have no slack left.
                     @memcpy(element_room, element_len);
-                    if (element_top + grown > elements.len) return false;
+                    if (element_top + grown > elements.len) return null;
                 }
                 @memcpy(elements[element_top..][0..kept], elements[element_start[variable]..][0..kept]);
                 elements[element_top + kept] = pivot;
@@ -393,7 +398,7 @@ fn orderInSlab(gpa: Allocator, column_starts: []const u32, rows: []const u32, el
     }
     assert(step == sparse_count);
     @memcpy(elimination[step..][0..dense_count], members[sparse_count..][0..dense_count]);
-    return true;
+    return pairs;
 }
 
 /// Slides every live span of `words` below `top` to the front, keeping
@@ -507,7 +512,7 @@ test order {
         defer gpa.free(pattern.column_starts);
         defer gpa.free(pattern.rows);
         var elimination: [60]u32 = undefined;
-        try order(gpa, pattern.column_starts, pattern.rows, elimination[0..size]);
+        _ = try order(gpa, pattern.column_starts, pattern.rows, elimination[0..size]);
         try expectPermutation(elimination[0..size]);
     }
 
@@ -520,7 +525,7 @@ test order {
     defer gpa.free(arrow.column_starts);
     defer gpa.free(arrow.rows);
     var elimination: [9]u32 = undefined;
-    try order(gpa, arrow.column_starts, arrow.rows, &elimination);
+    _ = try order(gpa, arrow.column_starts, arrow.rows, &elimination);
     try expectPermutation(&elimination);
     try testing.expect(std.mem.indexOfScalar(u32, &elimination, 0).? >= 7);
 }
@@ -539,7 +544,7 @@ test "a row dense enough to join every front is ordered last" {
     defer gpa.free(pattern.column_starts);
     defer gpa.free(pattern.rows);
     var elimination: [400]u32 = undefined;
-    try order(gpa, pattern.column_starts, pattern.rows, &elimination);
+    _ = try order(gpa, pattern.column_starts, pattern.rows, &elimination);
     try expectPermutation(&elimination);
     try testing.expectEqual(@as(u32, 7), elimination[399]);
 }

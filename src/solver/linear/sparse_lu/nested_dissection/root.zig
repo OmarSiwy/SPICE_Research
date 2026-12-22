@@ -411,7 +411,7 @@ fn orderLeaf(parts: *Parts, part: []u32) Allocator.Error!void {
         parts.leaf_starts[index + 1] = written;
     }
     const leaf_order = parts.leaf_order[0..size];
-    try minimum_degree.order(parts.gpa, parts.leaf_starts[0 .. size + 1], parts.leaf_rows[0..written], leaf_order);
+    _ = try minimum_degree.order(parts.gpa, parts.leaf_starts[0 .. size + 1], parts.leaf_rows[0..written], leaf_order);
     for (leaf_order, 0..) |at, index| parts.queue[index] = part[at];
     @memcpy(part, parts.queue[0..size]);
 }
@@ -475,7 +475,7 @@ fn orderLeafOrMinimumDegree(parts: *Parts, part: []u32) Allocator.Error!void {
     const graph = try graphOf(parts, arena, part);
     const size: u32 = @intCast(part.len);
     const elimination = try arena.alloc(u32, size);
-    try minimum_degree.order(parts.gpa, graph.starts, graph.neighbours, elimination);
+    _ = try minimum_degree.order(parts.gpa, graph.starts, graph.neighbours, elimination);
     for (elimination, 0..) |at, index| parts.queue[index] = part[at];
     @memcpy(part, parts.queue[0..size]);
 }
