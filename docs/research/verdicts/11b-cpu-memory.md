@@ -1,0 +1,237 @@
+# Verdicts: layout, cache, memory, the gate
+
+Where bytes live and which are fetched. Topic: [11-cpu-architecture.md](../11-cpu-architecture.md). Ledger: [ideas-device.tsv](../ideas-device.tsv).
+
+Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Zen 4), a barrier 0.90 µs at 16 workers (real cores). Earlier verdicts often used 900 ns and 20 µs. `OPEN: re-judge` marks a discard those prices may undo. "Argued here" marks arithmetic of this file, not of a source.
+
+### lay-soa One column a field, lanes of one entry adjacent: TAKEN
+
+- **What it is.** Struct of arrays, with one definition of the batched index. `v[entry * lanes + lane]` through `core.lanes.laneIndex`; instances, cards, state and staged outputs are columns.
+- **Reasoning.** A SIMD load wants the lanes together. The other order cost 8 to 10x in a batched refactor on an A100 (measured on a card). ESpice's instances are records and its bypass compares whole rows.
+- **What it assumed.** Batches long enough to stream. For calls of 2 instances a column uses a quarter of each line (counted in the example).
+- **What would improve or reopen it.** See mem-lines.
+- **Evidence.** [build brief, 4.2](../sources/lead/circuit-core-build-prompt.md#42-data), [device interface, 5. Batches](../../DEVICE_INTERFACE.md#5-batches-instance-classes-and-the-circuit), [ESpice 01, Facts](../sources/espice/01-hot-path.md#facts-a-change-must-respect); example [`cache_lines_used.py`](../examples/cache_lines_used.py).
+- **Best number.** 8 to 10x on a card (measured). **Where:** `src/core/lanes.zig`.
+
+### lay-tiles Staged outputs in tiles of instances: OPEN
+
+- **What it is.** All outputs of 8 or 16 instances together, instead of one column an output. Array of structs of arrays: a tile is one vector block of every output.
+- **Reasoning.** With 142 outputs, evaluation x0.95 but assembly x1.28, net x0.97 on `tran_chain_10k`; x0.94 on `tran_post_2k`; x0.97 on `op_chain_10k`. The gain and the loss both came from 142 streams, more than a prefetcher follows.
+
+  `OPEN: re-judge.` With 24 outputs a tile of 8 is 1.5 KB. The kernel writes it in one place and the owner assembles from it, which suits pending lists, whose elements are scattered over the columns: a scattered store into 24 columns touches 24 lines a device, into a tile 24 vectors for 8. No one has timed it.
+- **What it assumed.** 142 columns and whole batches.
+- **What would improve or reopen it.** Kernel into tiles against columns, with a pending list 30% full, 10,000 devices. Kill under 5% of evaluate plus assemble.
+- **Evidence.** [r5 loop audit, 4. Prefetching](../sources/r5/audit-loops/REPORT.md#4-prefetching-stream-by-stream).
+- **Best number.** x0.94 to x0.97 of a run (in core copy). **Where:** none.
+
+### pf-stage Write prefetch of staged outputs: OPEN
+
+- **What it is.** Prefetch the next block's output lines for writing, only when the stage exceeds L2. `@prefetch(.{ .rw = .write })` one block (16 instances, 12 µs) ahead, over about 1,700 BSIM4 instances.
+- **Reasoning.** The only prefetch that ever paid: run x0.93 to 0.94 on `tran_chain_10k` (measured in a copy of the core), nothing at 2,000 devices, 3 to 4% lost inside L2.
+
+  `OPEN: re-judge.` It paid because 142 write streams exceed what hardware follows. A kernel writes 24 in whole vectors. The threshold moves too: a device stages 192 bytes instead of 1,136, so L2 holds about six times as many. A block now takes 1.3 µs, not 12, so one block ahead is a shorter lead, still beyond a memory latency of about 0.1 µs.
+- **What it assumed.** 142 outputs, 900 ns a device.
+- **Lesson.** None: the audit stated the rule with its threshold and reason, so it can be recomputed.
+- **What would improve or reopen it.** PLAN already asks for a new timing after 1A. Expect nothing. Kill under 2%.
+- **Evidence.** [r5 loop audit, 4. Prefetching](../sources/r5/audit-loops/REPORT.md#4-prefetching-stream-by-stream), [PLAN, Step 2](../sources/lead/PLAN.md#step-2-what-is-left-around-the-model).
+- **Best number.** run x0.93 (in core copy). **Where:** PLAN step 2; not on `main`.
+
+### pf-read Prefetch in the gather and the pull: DISCARDED
+
+- **What it is.** Fetch solution entries or staged cells ahead through the index list. 16 to 128 entries ahead.
+- **Reasoning.** x1.00 to 1.04, nothing. The solution of 10,000 transistors is 40 KB and sits in L1; the staged cells of a slot are near each other.
+- **What it assumed.** 10,000 transistors. At a million the solution is 4 MB and the gather random: not covered. Independent of the price of an evaluation, though a miss of 100 ns now equals one evaluation where it was a ninth.
+- **What would improve or reopen it.** A 1M-device flattened deck; kill under 5% of evaluate.
+- **Evidence.** [r5 loop audit, 4. Prefetching](../sources/r5/audit-loops/REPORT.md#4-prefetching-stream-by-stream).
+- **Best number.** x1.00 to 1.04 (in core copy). **Where:** none.
+
+### pf-solver Prefetch in the sparse factor and solves: DISCARDED
+
+- **What it is.** Fetch the next column or the target entries. Heads 1 to 4 columns ahead, targets 8 to 32 entries ahead.
+- **Reasoning.** 0.57 to 1.02x over nine streams (audit); 0.73 to 1.01x in the solver round, one exception of 1.10x on a 40 MB lane tape. Factors are read in sequence, which hardware does itself, and a thin factor waits on its dependence chain, not on memory. No open solver prefetches on a CPU.
+- **What it assumed.** A host with a 504 MB shared L3: nothing went to DRAM. A desktop with 32 MB could differ.
+- **Lesson.** An unpaired run showed 1.35x; paired runs made it vanish. It was load.
+- **What would improve or reopen it.** On a desktop with planes past L3. `06-linear-solver.md` owns it.
+- **Evidence.** [r5 solver, 4. Prefetch](../sources/r5/solver/REPORT.md#4-prefetch-m-prefetchc-logs_prefetchtxt), [r5 linear audit, 4. Prefetching](../sources/r5/audit-linear/REPORT.md#4-prefetching).
+- **Best number.** 0.57 to 1.10x (prototype). **Where:** none.
+
+### pf-cross Prefetch or `cldemote` between cores: DISCARDED
+
+- **What it is.** Pull another core's lines early, or push one's own to the shared cache. Reader prefetches 16 lines ahead; writer demotes after writing.
+- **Reasoning.** Across an L3 a prefetching reader was 10 to 22% slower at 100 lines and level at 550 (two CPUs). `cldemote` saved the reader 1 to 3 ns a line and cost the writer 4 to 6 here; the rented CPUs lack it, so across cores it is not tested.
+- **What it assumed.** Small hand-offs. Holds.
+- **What would improve or reopen it.** `cldemote` on a Sapphire Rapids or later server with separate cores.
+- **Evidence.** [r5 real-core batch, Kill lines](../sources/r5/modal-batch/REPORT.md#kill-lines) (K4), [r5 runtime, 3. The questions](../sources/r5/runtime/REPORT.md#3-the-questions).
+- **Best number.** +10 to 22% (measured). **Where:** none.
+
+### mem-pack Hand over a packed copy: TAKEN
+
+- **What it is.** The writer copies only the values the reader needs into consecutive lines. One gather on the writer's side, one stream on the reader's.
+- **Reasoning.** Reader's time down 67 to 83% on Intel, 40% at 100 lines and 30% at 550 on EPYC; on EPYC the writer got cheaper too. The test took one value of each line, the best case. After R3 what crosses is small: 25 lines on `tran_chain_100`, 550 on `tran_post_200`, 4 to 8 µs.
+- **What it assumed.** One needed value a line.
+- **What would improve or reopen it.** With 24 columns and borders of a few rows, count how full the crossing lines are; at over half full the copy buys nothing.
+- **Evidence.** [r5 real-core batch, Kill lines](../sources/r5/modal-batch/REPORT.md#kill-lines) (K4), [r5 runtime, 3. The questions](../sources/r5/runtime/REPORT.md#3-the-questions).
+- **Best number.** -30 to -83% of the reader's time (measured). **Where:** with PLAN 1B.
+
+### mem-stream Streaming stores for large write-only outputs: OPEN
+
+- **What it is.** Write past the cache, so a line is not read before it is overwritten. Non-temporal stores of whole aligned lines for planes written once and read later: waveforms, stages past L2, history planes.
+- **Reasoning.** Named in PLAN step 6 for the owner's cache question, tested nowhere. The staged outputs are read again within the iterate, so streaming them would send them to memory and back: wrong there (argued here). The recorded waveform is written once and read at the end: right there, but recording is under 2% of a run. A toy MOS body moves 256 bytes an element with write-allocate, 18 GB/s a core (measured, round 4), where the third that is write-allocate could go.
+- **What it assumed.** Dear bodies hide bandwidth. The kernel at 80 ns moves about 500 bytes a device, 6 GB/s a core, near 100 GB/s at 16 cores: the order of a socket's bandwidth, for circuits past L2 (argued here).
+- **What would improve or reopen it.** Kernel over 1M devices at 1 to 16 threads, stream against normal stores; watch bandwidth. Kill under 10% at 16 threads.
+- **Evidence.** [PLAN, Step 6](../sources/lead/PLAN.md#step-6-check-it-again), [r4 hardware2, 3.2 Memory](../sources/r4/hardware2/REPORT.md#32-memory-bandwidth).
+- **Best number.** none. **Where:** none.
+
+### mem-lines Bytes used of every line fetched: OPEN
+
+- **What it is.** Measure cache pollution: for each hot loop, the share of fetched bytes it reads. Three ways to waste a line: hot and cold fields together, sparse picks from a wide record, and lines the prefetcher brings past the end of short runs. Pass mark in PLAN: 75% in loops that leave L2, or a measured reason.
+- **Reasoning.** The owner raised it on 2026-12-22 ("sometimes the cache grabs stuff we don't want"); no report measured it. Counted here on layouts: 24 of 142 outputs pulled from records use 17% of the bytes; from columns 100%; a call of two instances in columns 25%. Where the core stands: columns everywhere, so the suspects are the calls of two instances at the operating point, scattered pending lists, and border rows.
+- **What it assumed.** Nothing the new prices touch.
+- **Lesson.** Every audit asked whether prefetching helps and none asked what is fetched for nothing.
+- **What would improve or reopen it.** Cachegrind with a line-utilisation count, or a sampling of load addresses, on `op_chain_10k`, `logic_10k`, `tran_post_2k`; then rerun with the hardware prefetchers off (needs bare metal). Act where under 75%.
+- **Evidence.** [PLAN, Step 6](../sources/lead/PLAN.md#step-6-check-it-again); example [`cache_lines_used.py`](../examples/cache_lines_used.py).
+- **Best number.** 17% to 100% by layout (count here). **Where:** PLAN step 6.
+
+### mem-pages Huge pages for arenas of 2 MB and up: TAKEN
+
+- **What it is.** Align to 2 MiB and `madvise(MADV_HUGEPAGE)`. One allocator wrapper.
+- **Reasoning.** `op_chain_10k` 22,059 faults to 1,118 and 0.926 of the time (7 pairs), `ac_amp_100` 0.906; with kept pages 0.565. Others under 3%, transients within noise. The faults come from set-up and operating points, at about 1.3 µs each.
+- **What it assumed.** 142 columns and a pattern of 68 MB. K1 and root staging shrink the planes about sixfold, so expect less.
+- **What would improve or reopen it.** Time after root staging; page faults of a second run at most 64.
+- **Evidence.** [r5 runtime, 3. The questions](../sources/r5/runtime/REPORT.md#3-the-questions), [r5 loop audit, 5. Fails](../sources/r5/audit-loops/REPORT.md#5-fails-by-cost) (F3).
+- **Best number.** 0.926 and 0.906 (measured, paired). **Where:** PLAN step 2; no `madvise` in `src/`.
+
+### mem-arena One arena a lifetime, kept between batches: TAKEN
+
+- **What it is.** Topology, analysis batch, worker scratch and waveform each own one block, reset instead of freed. Topology: one arena a session. Batch: one block sized at `init`, planes on 64 bytes. Worker: a bump arena reset a segment. Waveform: reserved from the step estimate, handed over instead of copied.
+- **Reasoning.** The allocator returns every block over 32 KiB to the kernel, so each batch faults its pages again. `ac_amp_100` runs at x0.60 with kept pages; `op_chain_1k` x0.92; `op_chain_10k` x0.87. The transient itself already allocates nothing a step or an iteration.
+- **What it assumed.** Holds; fixed costs weigh more now that evaluation is cheap.
+- **Lesson.** Zero allocations a step was checked and faults a batch were not.
+- **What would improve or reopen it.** Gate: twice the steps, at most 2 more calls.
+- **Evidence.** [r5 loop audit, 6. The allocator](../sources/r5/audit-loops/REPORT.md#6-the-allocator-view), [r5 linear audit, 6. Allocation](../sources/r5/audit-linear/REPORT.md#6-allocation); example [`arena_kept.c`](../examples/arena_kept.c).
+- **Best number.** x0.565 on `ac_amp_100` with huge pages (in core copy). **Where:** PLAN step 2; gate in `tools/hotpath/gate.py`.
+
+### mem-align Planes on 64 bytes, elements in whole vectors: TAKEN
+
+- **What it is.** No vector crosses a line, no chunk shares one. glibc's allocator starts large blocks 16 bytes past a line, so every 64-byte vector crosses one.
+- **Reasoning.** 1.06 to 1.08x on tiles, 1.06 to 1.34x on the 8-lane factor, 1.02 to 1.05x on solves. For kernels at width 8 it was not measured; 24 stores and up to 11 loads a block would cross.
+- **What it assumed.** Nothing the new prices touch.
+- **What would improve or reopen it.** Time the kernel at offsets 0 and 16.
+- **Evidence.** [r5 linear audit, 3. The fails](../sources/r5/audit-linear/REPORT.md#3-the-fails-by-cost).
+- **Best number.** 1.02 to 1.34x (measured). **Where:** PLAN step 2.
+
+### r5-run-R10 Pad chunks and columns to whole cache lines: OPEN
+
+- **What it is.** No two workers write the same line of a column. Chunks of 57 share a line in each of 142 columns at every border.
+- **Reasoning.** 0.0% (Intel) and -0.7% (EPYC) on `tran_chain_1k`: under its line of 5%, dropped. The report itself says the line does not cover small cases, where whole lines took `tran_chain_100` from 2.2x to 4.5x (Intel) and 4.0x to 4.6x (EPYC). PLAN lists it as closed "at 1,000 transistors".
+
+  `OPEN: re-judge` for 100 to 300 awake devices, where threads now pay (adm-awake). It is nearly free: chunks are multiples of 8 on branch `vera`; only the 64-byte base is missing.
+- **What it assumed.** Small circuits run on one worker.
+- **Lesson.** A kill line set on one size buried a 2x at another.
+- **What would improve or reopen it.** Comes with mem-align. No separate work.
+- **Evidence.** [r5 real-core batch, Kill lines](../sources/r5/modal-batch/REPORT.md#kill-lines) (K3), [r5 real-core batch, What it](../sources/r5/modal-batch/REPORT.md#what-it-means-for-the-plan), [PLAN, Not built](../sources/lead/PLAN.md#not-built-and-why).
+- **Best number.** 0% at 1,000; 2.2x to 4.5x at 100 devices on Intel (prototype). **Where:** chunk multiple of 8 on branch `vera`.
+
+### r4-numa First touch and replicas on two sockets: OPEN
+
+- **What it is.** Each owner writes its part first; a shared factor is copied to each node. Linux places a page on the node of the first writer. `Stage.init` fills on the calling thread. Round 4's K3 adds a replica of a read-only factor a node.
+- **Reasoning.** Argued up to 2x in memory-bound bodies on two sockets. No two-socket host was measured; the Intel guest spanned two sockets and was not analysed for it. Ownership (1B) makes first touch free.
+- **What it assumed.** One socket.
+- **What would improve or reopen it.** On a two-socket host: kernel over 1M devices, planes touched by owner against by worker 0. Kill under 10%.
+- **Evidence.** [r4 hardware2, 5. Candidates](../sources/r4/hardware2/REPORT.md#5-candidates) (K3), [r5 loop audit, 6. The allocator](../sources/r5/audit-loops/REPORT.md#6-the-allocator-view).
+- **Best number.** none. **Where:** none.
+
+### r4-bwcap Cap threads by bandwidth: OPEN
+
+- **What it is.** Threads = min(cores, stream bandwidth over the kernel's bytes a ns). For cheap bodies: a diode, assembly, residual passes.
+- **Reasoning.** Argued ceilings of 17 to 34 cores a socket. BSIM4 at 900 ns was far from it. At 80 ns and about 500 bytes it needs 6 GB/s a core, so 16 cores are near 100 GB/s: the cap now touches the dear model too (argued here), but only for stages beyond the caches.
+- **What it assumed.** BSIM4 is compute-bound. True inside L2 (about 5,000 devices a core by staged bytes).
+- **Lesson.** The unexplained part of the kernel's 1,000-device run (5 of 12.1 µs is arithmetic) may be this or the barrier: nobody looked.
+- **What would improve or reopen it.** 1M devices, 1 to 32 threads, ns a device; the knee gives the cap.
+- **Evidence.** [r4 hardware2, 5. Candidates](../sources/r4/hardware2/REPORT.md#5-candidates) (K2), [r5 real-core batch, The BSIM4 kernel](../sources/r5/modal-batch/REPORT.md#the-bsim4-kernel-us-an-iterate-epyc-median).
+- **Best number.** none. **Where:** none.
+
+### r5-F1 Assertions that walk data are compiled out: TAKEN
+
+- **What it is.** Guard any slice assertion with `std.debug.runtime_safety`. `std.debug.assert` evaluates its argument in ReleaseFast. One compared two whole state planes at every step.
+- **Reasoning.** On a `znver4` build the comparison assembles vectors a byte at a time: 29 to 35 cycles an entry, about 230 ns a device-step, up to 25% of a 16-worker transient. This matches the real-core figure of 242 to 250 ns by arithmetic; it was not rerun there.
+- **What it assumed.** Nothing the new prices touch.
+- **Lesson.** The slowest line of the transient was a check. The host used for tuning did not show it (0.35 to 2 cycles).
+- **What would improve or reopen it.** One run of `settle_znver4` on Zen 4 proves it.
+- **Evidence.** [r5 loop audit, 1. The lead's questions](../sources/r5/audit-loops/REPORT.md#1-the-leads-questions), [r5 loop audit, 5. Fails](../sources/r5/audit-loops/REPORT.md#5-fails-by-cost) (F1), [BENCH, 23.](../../BENCH.md#23-the-step-0-bug-fixes-before-and-after-decisions-ba1-to-ba7), [DECISIONS, Round 5, step 0](../../DECISIONS.md#round-5-step-0-a-clean-base) (BA7).
+- **Best number.** 6 to 25% of transients on Zen 4 (argued from code and counts). **Where:** `src/device/assembly/root.zig`; style check.
+
+### r5-F5 Vectorise over entries when there is one lane: TAKEN
+
+- **What it is.** A second axis for passes over unknowns: predict, history, rates, bounds, test. Passes vectorise over lanes and a single circuit has one lane, so every pass was scalar.
+- **Reasoning.** x0.94 to 0.96 of a run on five cases, same bits. Commit 18.2 to 1.7 µs a step on `tran_post_200`, record 9.7 to 6.5, bounds 9.6 to 5.6. On `main` the history planes are now rotated and the step bounds and companion passes run in vectors; `limitedLanes` and Newton's acceptance were still scalar at 12c8d9b.
+- **What it assumed.** Evaluation dominated. With K1 and replay these passes and "time no region claims" are what is left, so their share grows several times.
+- **Lesson.** The check says it: at the low estimate the rest dominates, not the model or the solver.
+- **What would improve or reopen it.** Gate: packed width a named loop.
+- **Evidence.** [r5 loop audit, 1. The lead's questions](../sources/r5/audit-loops/REPORT.md#1-the-leads-questions), [r5 loop audit, 5. Fails](../sources/r5/audit-loops/REPORT.md#5-fails-by-cost) (F5), [r5 check, 8. Combined](../sources/r5/check/REPORT.md#8-combined-estimate-16-cores-against-stock-ngspice-at-16-threads).
+- **Best number.** x0.94 to 0.96 (in core copy). **Where:** partly built: `src/solver/integrate/past.zig`, `policy.zig`.
+
+### r5-rotate Rotate planes instead of copying: TAKEN
+
+- **What it is.** Committing a step exchanges pointers. History, rates and state planes as a ring.
+- **Reasoning.** 18.2 µs a step to nearly nothing for one lane (built in `Past.accept`). State planes still copy (`settle`). Lanes that accept at different steps must copy.
+- **What it assumed.** One lane.
+- **What would improve or reopen it.** Swap the state planes too (PLAN step 2).
+- **Evidence.** [r5 loop audit, 1. The lead's questions](../sources/r5/audit-loops/REPORT.md#1-the-leads-questions), [ESpice 09, N7](../sources/espice/09-after-the-levers.md#n7-step-bookkeeping).
+- **Best number.** 18.2 to about 0 µs a step (in core copy). **Where:** `src/solver/integrate/past.zig`.
+
+### bott-4 Assembly by existence: TAKEN
+
+- **What it is.** Pull only the slots a device touches; linear values are stamped once a step size. `J = J_step` first, then device slots. nine passes fused into one slot and one row pass.
+- **Reasoning.** 2.08x on thin post-layout assembly, wall 1.25x (in core). ngspice spends 21 to 29% of thin decks restamping extracted R and C.
+- **What it assumed.** About 88% of slots are linear in post-layout decks.
+- **What would improve or reopen it.** Nothing known.
+- **Evidence.** [BENCH, 18.2](../../BENCH.md#182-item-4-assembly-by-existence-decisions-a1), [bottlenecks, 2. Ranked](../../../research/bottlenecks/REPORT.md#2-ranked-fixes) (item 4), [build brief, 4.4](../sources/lead/circuit-core-build-prompt.md#44-device-contract).
+- **Best number.** 2.08x on thin assembly (in core). **Where:** `src/technique/charge_flux_mna.zig` (A1).
+
+### es-C7 Form the companion matrix inside the reduce: OPEN
+
+- **What it is.** Write `G + αC` in the same pass that sums the staged cells. ESpice's C7, step 1: one sweep fewer over the planes. Step 2: cells with one contributor are written in place.
+- **Reasoning.** The core fuses its passes (bott-4), which covers step 1. Step 2 was never counted: after source elimination a transistor's gate-drain and gate-source cells often have a single contributor.
+- **What it assumed.** Evaluation dominated.
+- **What would improve or reopen it.** Count single-contributor slots on the 13 and busy cases; at over half, let the kernel store them straight into the matrix. Kill if assembly is under 2%.
+- **Evidence.** [ESpice 04, C7 One](../sources/espice/04-levers-cpu.md#c7-one-reduce-pass-that-also-forms-a), [bottlenecks, 2. Ranked](../../../research/bottlenecks/REPORT.md#2-ranked-fixes).
+- **Best number.** none. **Where:** step 1 built.
+
+### mem-wave Reserve the waveform, hand it over: TAKEN
+
+- **What it is.** Size the record from the step estimate; do not copy at publish. Doubling lists copy and fault.
+- **Reasoning.** Recording costs 9.7 µs a step on `tran_post_200`, probably faults; vectorised 6.5.
+- **What it assumed.** Nothing the new prices touch.
+- **What would improve or reopen it.** Nothing known.
+- **Evidence.** [r5 loop audit, 6. The allocator](../sources/r5/audit-loops/REPORT.md#6-the-allocator-view).
+- **Best number.** 9.7 to 6.5 µs a step (in core copy). **Where:** PLAN step 2.
+
+### mem-latency A measured memory latency in the machine file: OPEN
+
+- **What it is.** Prefetch distance = latency over time per element. One pointer chase a level in `calibrate`.
+- **Reasoning.** Asked for by the audit: any short-loop prefetch needs it, and the file has none. With no prefetch surviving, nothing reads it.
+- **What it assumed.** Some prefetch survives.
+- **What would improve or reopen it.** Only if pf-stage or a million-device gather pays.
+- **Evidence.** [r5 loop audit, 4. Prefetching](../sources/r5/audit-loops/REPORT.md#4-prefetching-stream-by-stream).
+- **Best number.** none. **Where:** missing.
+
+### small-D10 Topology cache on disk: DISCARDED
+
+- **What it is.** Store pattern and ordering between runs. Key by a hash of the netlist.
+- **Reasoning.** Would save about 0.1 ms after the symbolic step is fixed, less the file's cost. Argued for 100 transistors. At 10,000 the symbolic step was 65 of 191 ms and nested dissection is dearer: not considered.
+- **What it assumed.** Small circuits.
+- **Lesson.** One size again.
+- **What would improve or reopen it.** A large design solved repeatedly (corners in separate processes): measure read against rebuild.
+- **Evidence.** [r5 small, 3. Candidates](../sources/r5/small/REPORT.md#3-candidates) (D10).
+- **Best number.** 0.1 ms (argued). **Where:** none.
+
+### gate Hot-path gate in the build: TAKEN
+
+- **What it is.** The five properties as checks that fail. `zig build hotpath`: every analysis on every case runs; 1 and 2 workers give the same bytes; twice the steps cost at most 2 more allocator calls; a second run faults at most 64 pages; named loops contain whole vectors. A list of known fails may only shrink.
+- **Reasoning.** The audit's first run failed 16 of 23 checks. First version on `main`, being rewritten on branch `base` because kernels are inlined into closures whose symbols name nothing. It sees that a wide loop exists, not that it runs.
+- **What it assumed.** Nothing the new prices touch.
+- **Lesson.** Properties that were promised and not checked had drifted within weeks.
+- **What would improve or reopen it.** Add: packed share by execution (`packed.py`, floor 60%), mispredictions a thousand instructions, bytes used a line.
+- **Evidence.** [r5 loop audit, 7. Checks](../sources/r5/audit-loops/REPORT.md#7-checks-for-every-build), [r5 linear audit, 7. Gates](../sources/r5/audit-linear/REPORT.md#7-gates-for-every-build); code [`tools/hotpath/gate.py`](../../../tools/hotpath/gate.py).
+- **Best number.** 16 of 23 failed at first. **Where:** `tools/hotpath/`.

@@ -1,0 +1,212 @@
+# Verdicts: the device contract, missing physics, self-heating
+
+What a device declares, and what was asked of VerA. Topic: [10-device-evaluation.md](../10-device-evaluation.md). Ledger: [ideas-device.tsv](../ideas-device.tsv).
+
+Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Zen 4), a barrier 0.90 µs at 16 workers (real cores). Earlier verdicts often used 900 ns and 20 µs. `OPEN: re-judge` marks a discard those prices may undo. "Argued here" marks arithmetic of this file, not of a source.
+
+### V1 No simulator state in an evaluation (V1, V16): TAKEN
+
+- **What it is.** `eval` sees voltages, card, instance and committed state; never time, step size or iteration. Time-dependent behaviour goes through `breakpoint`, `crossing` and `State`; limiting through `limit`. No `vera_version`, `setup` or cache in a hand-written device (V16).
+- **Reasoning.** It lets equal inputs share an evaluation, lets replay work at all, and lets a stage point evaluate without side effects. BSIM4, PSP103 and the diode already read none; MOS1 and MOS2 read the iteration, so MOS1's Meyer charges do not map.
+- **What it assumed.** Holds.
+- **What would improve or reopen it.** MOS1's charges need VerA's side.
+- **Evidence.** [device interface, 1. What](../../DEVICE_INTERFACE.md#1-what-the-solver-wants-from-a-device), [device interface, 7. Requests](../../DEVICE_INTERFACE.md#7-requests-to-vera), [device interface, 9. VerA](../../DEVICE_INTERFACE.md#9-vera-generated-devices-the-temporary-mapping).
+- **Best number.** none. **Where:** `src/device/contract.zig`.
+
+### V2 Instance and card as plain f64 columns (V2, V3): TAKEN
+
+- **What it is.** One array a field, a card by value, no pointers, no host fields inside. `Model`, `Instance` and `State` are `extern struct`s of f64. An instance field is a column with lanes, so a sweep writes its own parameters.
+- **Reasoning.** ESpice keeps instances as records and its bypass compares and copies whole rows. Columns make commit, snapshot and restore array copies, and let lanes vary parameters.
+- **What it assumed.** VerA's geometry sits on the card, so there is one batch a geometry (r5-eval-K2).
+- **What would improve or reopen it.** 18 of ESpice's 86 models remember an array or a 64-bit integer and do not map.
+- **Evidence.** [device interface, 2. Declarations](../../DEVICE_INTERFACE.md#2-declarations), [ESpice 01, Facts](../sources/espice/01-hot-path.md#facts-a-change-must-respect).
+- **Best number.** none. **Where:** `src/device/contract.zig`.
+
+### V4 Exact Jacobian pattern, checked by the compiler: TAKEN
+
+- **What it is.** A row's type carries its dependency set; a wrong pattern does not compile. `S.Of(depends)` types each value. `.to(mask)` widens on purpose.
+- **Reasoning.** Structural zeros cost nothing and a new dependency cannot be missed.
+- **What it assumed.** Hand-written devices. Kernels give their pattern as data.
+- **What would improve or reopen it.** Nothing known.
+- **Evidence.** [device interface, 2. Declarations](../../DEVICE_INTERFACE.md#2-declarations), [device interface, 7. Requests](../../DEVICE_INTERFACE.md#7-requests-to-vera).
+- **Best number.** none. **Where:** `src/device/family.zig`.
+
+### V7 Classes of charge sites (V7): OPEN
+
+- **What it is.** Mark each site capacitive, inductive or gate. So a solver can cut gate-charge stamps and make a device one-way.
+- **Reasoning.** Checked by the contract, no caller. Only torn Krylov's one-way blocks (N3, G2) and the index check (Y4) want it.
+- **What it assumed.** Those hooks.
+- **What would improve or reopen it.** With `07-large-and-post-layout.md`.
+- **Evidence.** [device interface, 7. Requests](../../DEVICE_INTERFACE.md#7-requests-to-vera).
+- **Best number.** none. **Where:** `contract.SiteClass`, no caller.
+
+### V8 Declared inputs of an evaluation (`class_inputs`, ESpice's `field_use`): TAKEN
+
+- **What it is.** Which instance fields can change a residual, a partial or a charge. One mask a field. ESpice asked for read and write bits.
+- **Reasoning.** It is P2's key and was the missing fact behind ESpice's 3% bypass. Replay's key is voltages, so its remaining use is to prove that state does not reach currents.
+- **What it assumed.** Bit-equal sharing.
+- **What would improve or reopen it.** Generated devices do not emit it; a test can derive it (perturb one field, compare).
+- **Evidence.** [device interface, 7. Requests](../../DEVICE_INTERFACE.md#7-requests-to-vera), [ESpice 12, M7](../sources/espice/12-math-and-contract.md#m7-contract-facts), [r4 models, 4.6 P2](../sources/r4/models/REPORT.md#46-p2-evaluate-each-distinct-state-once-on-bsim4).
+- **Best number.** none. **Where:** contract; P2 pinned.
+
+### V10 Pure `accept` and state as columns (V10): TAKEN
+
+- **What it is.** The device computes its next state; the host commits it. `accept` returns values; commit is a copy or a swap of planes, snapshot and restore are copies.
+- **Reasoning.** A stage point cannot commit by accident, which is what kept TR-BDF2 off mixed-signal circuits in ESpice.
+- **What it assumed.** Holds.
+- **What would improve or reopen it.** Nothing known.
+- **Evidence.** [device interface, 6. State](../../DEVICE_INTERFACE.md#6-state-time-events-and-digital-blocks), [r1, A9.](../sources/lead/RESEARCH-challengers.md#a9-restart-free-one-step-integration-with-a-commitrollback-device-state-protocol).
+- **Best number.** none. **Where:** `src/events/state.zig`.
+
+### V11 Breakpoints, crossings, response delay (V11, V12, V13): OPEN
+
+- **What it is.** Three functions a lane: next known event, event functions, least delay from input to output. `breakpoint(t)`, `crossing(x)` at an interpolated uncommitted state, `min_response_delay`.
+- **Reasoning.** Checked, no caller: the transient takes crossings the caller names, and `accept` receives no time, so digital models have no delay of their own. VerA's rejections a crossing fell from 7.00 to 1.00 with two patches in ESpice.
+- **What it assumed.** Event-driven circuits, outside the 13 and the busy set.
+- **Lesson.** Contracts without callers do not get tested.
+- **What would improve or reopen it.** With the mixed-signal items (`05-other-analyses.md`).
+- **Evidence.** [device interface, 6. State](../../DEVICE_INTERFACE.md#6-state-time-events-and-digital-blocks), [device interface, 7. Requests](../../DEVICE_INTERFACE.md#7-requests-to-vera).
+- **Best number.** none. **Where:** contract, no caller.
+
+### V17 Devices complete without collapse (V17), `$mfactor` (V19): OPEN
+
+- **What it is.** A dropped branch flow gets a row of its own; the device scales itself. Without the host's collapse VerA leaves an empty row and column, a singular matrix. The multiplier is the host's job.
+- **Reasoning.** Both are handled by the mapping (M8, M9), at the price of one library call a card. Kernels take `$mfactor` as an input and merge at build time.
+- **What it assumed.** Nothing the new prices touch.
+- **What would improve or reopen it.** Only cleanliness.
+- **Evidence.** [device interface, 7. Requests](../../DEVICE_INTERFACE.md#7-requests-to-vera).
+- **Best number.** none. **Where:** mapping layer.
+
+### V18 Noise as a function of frequency (V18): OPEN
+
+- **What it is.** Flicker, table and correlated generators. The contract's `noise` returns a white density. Flicker needs an exponent or a frequency argument.
+- **Reasoning.** Flicker noise is missing from every analysis because of this one signature. PLAN step 5 requires it.
+- **What it assumed.** Nothing the new prices touch.
+- **Lesson.** A gap in a signature became a gap in an analysis.
+- **What would improve or reopen it.** Return white and flicker parts with an exponent a generator; compare with ngspice.
+- **Evidence.** [device interface, 7. Requests](../../DEVICE_INTERFACE.md#7-requests-to-vera), [fidelity audit, 1. The fidelity](../sources/lead/FIDELITY.md#1-the-fidelity-table) (row 10).
+- **Best number.** none. **Where:** missing; PLAN step 5.
+
+### V21 Junction start values (`seed`, V21): TAKEN
+
+- **What it is.** The first iterate puts every junction where it conducts. SPICE's `MODEINITJCT`: a mask of seeded unknowns and a function giving their values.
+- **Reasoning.** Newton from all zeros meets devices with no conductance and gave up after 2 to 3 iterations where ngspice converges in 26 to 30.
+- **What it assumed.** Holds.
+- **Lesson.** Half a method was ported: limiting without the start it needs. DEVICE_INTERFACE had listed `seed` as "room" from the beginning.
+- **What would improve or reopen it.** Nothing known.
+- **Evidence.** [fidelity audit, 1. The fidelity](../sources/lead/FIDELITY.md#1-the-fidelity-table) (row 2), [device interface, 8. Room](../../DEVICE_INTERFACE.md#8-room-left-not-built).
+- **Best number.** 2-3 iterations then failure, against 26-30 (in core). **Where:** branch `vera`: `assembly.seedJunctions`.
+
+### V22 DC pattern a card (V22): TAKEN
+
+- **What it is.** Which terminals carry no DC current. A MOS gate row is present in the pattern but empty at DC. The start built its graph by evaluating each device at two probe points.
+- **Reasoning.** Saves 2 evaluations an instance in the operating-point start. PLAN's rule: the device interface gains `seed` and the DC pattern, nothing else.
+- **What it assumed.** Nothing the new prices touch.
+- **Lesson.** The brief had asked for it in its list of requests.
+- **What would improve or reopen it.** Nothing known.
+- **Evidence.** [device interface, 7. Requests](../../DEVICE_INTERFACE.md#7-requests-to-vera), [fidelity audit, 1. The fidelity](../sources/lead/FIDELITY.md#1-the-fidelity-table) (row 22).
+- **Best number.** 2 evaluations an instance (count). **Where:** branch `vera`: `dcPattern`.
+
+### r1-A7 Load-line junction limiter: OPEN
+
+- **What it is.** Limit a junction to the intersection of its curve with the linearised rest of the circuit. Solve `v + kappa phi(v) = v_N + kappa i_lin(v_N)`; `kappa` is the inverse diagonal without the junction's own stamp. Per device, no extra solve.
+- **Reasoning.** 4 iterations against `pnjlim`'s 8 on a two-junction toy (measured). Extended to MOS it failed 7 of 9 circuits. Never tried on a diode bridge or a bipolar circuit in the core, though those are its target: the kill experiment names three decks.
+- **What it assumed.** Iterations at the operating point. Nothing about it depends on the price of an evaluation.
+- **Lesson.** The MOS failure was allowed to bury the junction result.
+- **What would improve or reopen it.** Hook the diode and the bipolar model; three hard operating points; dead under 20% fewer iterations.
+- **Evidence.** [r1, A7.](../sources/lead/RESEARCH-challengers.md#a7-load-line-junction-limiter), [r2, A7.](../sources/lead/RESEARCH-challengers-v2.md#a7-load-line-junction-limiter-weakened-in-scope-keep-the-hook), [r3 audit, 5.4](../sources/lead/round3-AUDIT.md#54-dead-measured-and-reproduced-here-unless-marked).
+- **Best number.** 4 against 8 (toy, measured). **Where:** contract leaves room.
+
+### r2-B8 Charge change since commit (B8): OPEN
+
+- **What it is.** The device returns `dq`, so the integrator never subtracts two charges. Delta rules in f64 on the charge body only.
+- **Reasoning.** f64 leaves an error current of `u |q| / h`: 1.1e-13 A for 0.3 µC at 1 ns. ESpice computes 0.11 `abstol` for 1 nC at 1 ps. The f64 form was never run. For MOS charges of femtocoulombs it does not matter. BSIM4's path sum is not such a form: it adds the change back to `pq`, and the integrator still subtracts two totals.
+- **What it assumed.** Large charges at tiny steps: power devices and supply capacitance.
+- **What would improve or reopen it.** One nanocoulomb junction at 1 ps steps, charge against charge change; dead if the published waveform does not move.
+- **Evidence.** [r2, B8.](../sources/lead/RESEARCH-challengers-v2.md#b8-cancellation-free-charge-contract-new-all-classes-accuracy-not-speed), [build brief, 4.4](../sources/lead/circuit-core-build-prompt.md#44-device-contract).
+- **Best number.** none. **Where:** contract leaves room (`dq_since_commit`).
+
+### dev-JVP Jacobian-vector kernel: OPEN
+
+- **What it is.** `J v` for each device without storing partials. One forward direction through the kernel's graph.
+- **Reasoning.** Named for matrix-free solvers, never costed. With K1's graph it is about the cost of one lane; with 24 outputs stored, `J v` from cells costs 18 multiply-adds, so it wins only if the matrix is never needed (argued here).
+- **What it assumed.** Nothing the new prices touch.
+- **What would improve or reopen it.** Only with a Jacobian-free solver, which ESpice closed.
+- **Evidence.** [device interface, 8. Room](../../DEVICE_INTERFACE.md#8-room-left-not-built), [r1, C. Architecture](../sources/lead/RESEARCH-challengers.md#c-architecture-hooks).
+- **Best number.** none. **Where:** room.
+
+### dev-dfdp Parameter derivatives `df/dp`, `dq/dp`: OPEN
+
+- **What it is.** The model's sensitivity to its own card and geometry. Add parameters as inputs of the graph. Many inputs and few outputs: reverse mode.
+- **Reasoning.** Device sensitivities read NaN today; DC mismatch, B4's linear control variate and adjoint estimators all wait on it. Nobody estimated its cost: the audit's F8 only stopped evaluating it.
+- **What it assumed.** The dependency is VerA. With the kernel generator the graph is at hand, so the obstacle fell in round 5 without anyone noticing.
+- **Lesson.** The same missing entry blocks three registered items.
+- **What would improve or reopen it.** Reverse sweep over K1's graph for W, L, vth0, u0, tox; central differences as oracle; compare cost with one evaluation.
+- **Evidence.** [device interface, 8. Room](../../DEVICE_INTERFACE.md#8-room-left-not-built), [fidelity audit, 1. The fidelity](../sources/lead/FIDELITY.md#1-the-fidelity-table) (row 11), [r1, A5.](../sources/lead/RESEARCH-challengers.md#a5-adjoint-control-variate-monte-carlo-with-linear-model-importance-sampling).
+- **Best number.** none. **Where:** missing; PLAN step 5.
+
+### dev-digital Digital blocks through the device contract: TAKEN
+
+- **What it is.** Flip-flops and gates are devices with `State`; no second simulator. Bits are f64 state, the output is a level through a conductance.
+- **Reasoning.** Built for a toggle and a NAND, chained as a ripple counter. No own delay, no clock primitive.
+- **What it assumed.** Nothing the new prices touch.
+- **What would improve or reopen it.** See V11.
+- **Evidence.** [device interface, 6. State](../../DEVICE_INTERFACE.md#6-state-time-events-and-digital-blocks).
+- **Best number.** none. **Where:** `src/device/models/toggle.zig`, `nand.zig`.
+
+### SH-diode Self-heating diode as a compiled variant: OPEN
+
+- **What it is.** `diode_t`: a third port carrying the temperature rise in kelvin, compiled from the same source. `ifdef SELFHEATING` in `diode.va`: `tk = tamb + Temp(tj)`, `Pwr(tj) <+ Temp(tj)/(rth0 m) - P`, `ddt(cth0/m Temp(tj))` outside the truncation test. Chosen only when the card has the node, the `thermal` flag and a non-zero `rth0`, which is ngspice's own condition, measured on six cards.
+- **Reasoning.** A full design with 14 tests, for ESpice; nothing was built, in ESpice or here. The variant exists so that the plain diode pays nothing: with heating, the temperature map depends on an unknown and can no longer be hoisted to set-up. For a kernel that means a second shape, and a larger one: every temperature-dependent constant returns to the body.
+- **What it assumed.** ngspice 44.2 as oracle. Its AC has no thermal pole, a bug: use the analytic pole.
+- **What would improve or reopen it.** Build it only when a thermal circuit is asked for. T1 (a plain diode at the solved temperature gives the same current to 12 digits) is the cheapest oracle.
+- **Evidence.** [ESpice 17, Summary](../sources/espice/17-self-heating.md#summary-what-to-build-in-order), [ESpice 17, 4. Change](../sources/espice/17-self-heating.md#4-change-list), [ESpice 17, 5. Test](../sources/espice/17-self-heating.md#5-test-plan).
+- **Best number.** none. **Where:** missing.
+
+### SH-vdmos Self-heating power MOSFET: DISCARDED
+
+- **What it is.** Thermal network of ngspice's VDMOS. Junction and case nodes, `rthjc`, `rthca`, `cthj`.
+- **Reasoning.** ngspice 44.2, 45 and its development tree compute three different things; 44.2 omits the source resistor's heat (4.57 of 31.87 W) and stamps the case resistor on the wrong rows (measured). There is no oracle. Refuse the card instead.
+- **What it assumed.** Parity with ngspice as the oracle. Physics gives another: energy balance.
+- **Lesson.** A reference can be wrong; check it against conservation before copying it.
+- **What would improve or reopen it.** A release containing commit b3594401c, or our own energy-balance oracle.
+- **Evidence.** [ESpice 17, VDMOS](../sources/espice/17-self-heating.md#vdmos).
+- **Best number.** none. **Where:** refuse.
+
+### SH-bjt Self-heating Gummel-Poon transistor: DISCARDED
+
+- **What it is.** Nothing to build. ngspice reads `rth0` only in its safe-area check.
+- **Reasoning.** Read in its source: no thermal node.
+- **What it assumed.** Nothing the new prices touch.
+- **What would improve or reopen it.** Nothing known.
+- **Evidence.** [ESpice 17, Gummel-Poon](../sources/espice/17-self-heating.md#gummel-poon-bjt).
+- **Best number.** none. **Where:** none.
+
+### SH-limit Limiter on the thermal node: OPEN
+
+- **What it is.** Compress temperature steps over 100 K an iteration, as ngspice does. `old ± (100 + log10(step/100))`. VerA has no such limiter and does not clamp ports. Fallback: compress the rise inside the model, as Mextram does.
+- **Reasoning.** The design leaves it out: the start is milliwatts and the thermal row is linear. Argued, not run.
+- **What it assumed.** Mild heating.
+- **What would improve or reopen it.** If the 45-point golden needs many more than ngspice's 135 iterations.
+- **Evidence.** [ESpice 17, 6. Risks](../sources/espice/17-self-heating.md#6-risks), [ESpice 17, VerA gaps](../sources/espice/17-self-heating.md#vera-gaps-and-unknowns).
+- **Best number.** none. **Where:** missing.
+
+### es-limitreads Tight limiter masks: DISCARDED
+
+- **What it is.** Declare only the unknowns limiting reads. ESpice's snap tolerance came from the largest voltage in the mask, so tightening it changed results.
+- **Reasoning.** The core takes no scale from that mask, so there is nothing to gain. An example of an "exact" change that was not.
+- **What it assumed.** Nothing the new prices touch.
+- **Lesson.** A mask used in a formula is a number, not a fact.
+- **What would improve or reopen it.** Nothing known.
+- **Evidence.** [ESpice 12, M7](../sources/espice/12-math-and-contract.md#m7-contract-facts), [device interface, 7. Requests](../../DEVICE_INTERFACE.md#7-requests-to-vera).
+- **Best number.** none. **Where:** not needed.
+
+### fid-W11 VerA as a dependency with requests: TAKEN
+
+- **What it is.** Change the model compiler through a fork handed over as patches. FIDELITY's W11 collected `ddx`, one divide, symbolic partials, `seed` and the DC pattern as VerA's work.
+- **Reasoning.** The core treated VerA's 900 ns as "VerA's limit, not a shortcut" for four rounds. The gain came as soon as the compiler was in scope: a fork (`core-requests`) with K1 to K5.
+- **What it assumed.** That evaluation speed belonged to someone else. It was 62 to 92% of every run.
+- **Lesson.** When a dependency holds most of the time, the dependency is the project.
+- **What would improve or reopen it.** The series must be merged upstream or the fork maintained.
+- **Evidence.** [fidelity audit, 1. The fidelity](../sources/lead/FIDELITY.md#1-the-fidelity-table) (row 35), [fidelity audit, 3. Ordered](../sources/lead/FIDELITY.md#3-ordered-work-list).
+- **Best number.** none. **Where:** `build.zig.zon` on branch `vera`: `../vera-fork`.
