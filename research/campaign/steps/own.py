@@ -140,6 +140,15 @@ def one_ring(stages, load=0.0):
     return compare.with_analysis(d, ("tran", 10e-12, stages * (0.8e-9 if not load else 1.6e-9)))
 
 
+def at_supply(name, volts):
+    """A case at another supply, every pulse that swings to the old one with it: a corner of a sweep."""
+    d = cases_before(name)
+    old = compare.SUPPLY
+    turn = lambda kind: ("dc", volts) if kind == ("dc", old) else ("pulse", tuple(volts if v == old else v for v in kind[1][:2]) + tuple(kind[1][2:])) if kind[0] == "pulse" else kind
+    d.sources = [(n, p, m, turn(kind), ac) for n, p, m, kind, ac in d.sources]
+    return d
+
+
 def flops(count):
     """A clock through four inverters to `ck`; `count` pins that behavioural flip-flops drive (r3-S2.cpp) through 1 kohm into inverters,
     a quarter of whose outputs are sensed and drive pins of their own."""
@@ -182,6 +191,7 @@ OWN = {"flops_16": lambda: flops(16), "flops_64": lambda: flops(64), "ring_5": l
 cases_before = cases.describe
 OWN.update(own_snaps.CASES)
 OWN.update({f"{name}_e{edge}": (lambda name=name, edge=edge: edged(name, edge * PS)) for name in EDGED for edge in (1, 10, 50)})
+OWN.update({f"{name}_v{mv}": (lambda name=name, mv=mv: at_supply(name, mv / 1000)) for name in ("logic_100", "sampler_100") for mv in range(850, 1301, 30)})
 shared = cases.describe
 cases.describe = lambda name: OWN[name]() if name in OWN else shared(name)
 

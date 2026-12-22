@@ -69,6 +69,8 @@ Passing ngspice's own test is no proof of accuracy, and solving its steps better
 
 **An idea that moves the time grid is judged by `../campaign/steps/sweep.py` as well.** The error above is read at the points a run publishes, so a rule that publishes no point where the answer is hard looks better than it is. `sweep.py <case> <idea> [name=value] / <idea> ...` reads every run at each time of the fine run too, along the lines between its points, which is what `wrdata` gives a user, and prints the whole curve of work against error, so that one lucky grid shows. **The saving to quote is the least over the worst node and time and the root mean square, on both readings, and on every case**: one case that ends above ngspice's error puts the idea in the class `worse` (CAMPAIGN.md). The third reading it prints, along a monotone cubic, is for information: at tight tolerances it is up to nine times further from the fine run than the lines are, so it measures the cubic.
 
+`clock=1` prints the seconds spent evaluating, factoring and solving, `threads=<n>` spreads the evaluation over cores, `klu=1` takes ngspice's solver in place of the testbed's: for timed runs of the program itself.
+
 **Times are modelled**, from the log of every round and the prices in `prices.json`, each with its source. They leave out set-up. `--timed` measures this program on one core; `--timed` takes the lock itself. The matrix bench always measures: its times count only when the whole command ran under `/home/claude/work/build/timed.sh`. Never put `--timed` under it: it would wait for itself.
 
 ## What it cannot say

@@ -20,7 +20,7 @@ import tempfile
 import numpy as np
 
 DATA = os.environ["TESTBED_DATA"]
-PROGRAM = os.path.join(DATA, "build", "testbed")
+PROGRAM = os.environ.get("TESTBED_PROGRAM", os.path.join(DATA, "build", "testbed"))
 RECORD = os.path.join(os.path.dirname(os.path.abspath(__file__)), "references.json")
 
 

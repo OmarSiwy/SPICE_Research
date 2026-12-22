@@ -1,4 +1,72 @@
 {
+ "flops_16": {
+  "files": {
+   ".fine": "41fee304c5329c5b",
+   ".ngspice": "80394362768307a6",
+   ".txt": "b7b5cfa4e45c9ee6"
+  },
+  "fine": {
+   "abstol": 1e-14,
+   "cap_ps": 0.125,
+   "ngspice_mV": {
+    "along lines": [
+     21.5847,
+     1.2265
+    ],
+    "at its points": [
+     14.93917,
+     1.20733
+    ]
+   },
+   "open_uV": [
+    53.2914,
+    0.1384
+   ],
+   "points": 8298,
+   "share_open": 0.00357,
+   "sure": true,
+   "vntol": 1e-12
+  },
+  "tran": {
+   "iterations": 1258,
+   "rejected": 0,
+   "steps": 503
+  }
+ },
+ "flops_64": {
+  "files": {
+   ".fine": "fea4b08be52b2895",
+   ".ngspice": "df36df811342c7cc",
+   ".txt": "29ae22c628520c69"
+  },
+  "fine": {
+   "abstol": 1e-14,
+   "cap_ps": 0.125,
+   "ngspice_mV": {
+    "along lines": [
+     21.5847,
+     0.63529
+    ],
+    "at its points": [
+     14.93917,
+     0.62536
+    ]
+   },
+   "open_uV": [
+    53.2913,
+    0.0717
+   ],
+   "points": 8298,
+   "share_open": 0.00357,
+   "sure": true,
+   "vntol": 1e-12
+  },
+  "tran": {
+   "iterations": 1258,
+   "rejected": 0,
+   "steps": 503
+  }
+ },
  "grid_2k": {
   "files": {
    ".fine": "921a4bf9f43921f7",
@@ -13,9 +81,31 @@
  },
  "grid_400": {
   "files": {
-   ".fine": "1291fd3b6d7986e8",
+   ".fine": "cf136b58b7fbce37",
    ".ngspice": "5105361b67083561",
    ".txt": "e6843b0a3aab6791"
+  },
+  "fine": {
+   "abstol": 1e-15,
+   "cap_ps": 0.125,
+   "ngspice_mV": {
+    "along lines": [
+     0.00153,
+     0.00033
+    ],
+    "at its points": [
+     0.00104,
+     0.00028
+    ]
+   },
+   "open_uV": [
+    0.0011,
+    0.0
+   ],
+   "points": 4542,
+   "share_open": 0.00103,
+   "sure": true,
+   "vntol": 1e-12
   },
   "tran": {
    "iterations": 878,
@@ -25,9 +115,31 @@
  },
  "line_200": {
   "files": {
-   ".fine": "78240fb334a6176c",
+   ".fine": "3c0f7704e769c81b",
    ".ngspice": "72e743c99a5a4df7",
    ".txt": "2ef748a0757f0d97"
+  },
+  "fine": {
+   "abstol": 1e-15,
+   "cap_ps": 0.125,
+   "ngspice_mV": {
+    "along lines": [
+     3.64196,
+     0.4382
+    ],
+    "at its points": [
+     2.27925,
+     0.27819
+    ]
+   },
+   "open_uV": [
+    2.9855,
+    0.063
+   ],
+   "points": 4082,
+   "share_open": 0.00131,
+   "sure": true,
+   "vntol": 1e-12
   },
   "tran": {
    "iterations": 462,

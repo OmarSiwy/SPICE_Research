@@ -44,8 +44,41 @@ void values_at(Run& run, Lane& lane, bool partials) {
 }
 
 
-void install(Run& run, const std::string& idea, const Method& m, double usual) {
-    const double loose = run.option("loose", usual), growth = run.option("growth", 2), fixed = run.option("fixed", 0), cap = run.option("cap", 1), cut = run.option("cut", .1);
+// One more point in the middle of every step, by the cubic through four accepted points that no corner parts: what a program
+// with dense output writes. It asks for no evaluation and no solve; a step waits for the one behind it to be written.
+void draw_between(Run& run) {
+    const std::vector<Point> known = std::move(run.published);
+    run.published.clear();
+    auto corner = [&](double t) { for (double b : run.breakpoints) if (std::fabs(b - t) <= run.breakpoint_gap) return true; return false; };
+    std::vector<size_t> edges{0};                               // indices of points on corners; the first is behind time 0
+    for (size_t k = 1; k + 1 < known.size(); k++) if (corner(known[k].time)) edges.push_back(k);
+    edges.push_back(known.size() - 1);
+    run.published.push_back(known[0]);
+    for (size_t e = 0; e + 1 < edges.size(); e++) {
+        const size_t low = edges[e], high = edges[e + 1], count = std::min<size_t>(high - low + 1, 4);
+        for (size_t k = low; k < high; k++) {
+            if (count == 4) {
+                const size_t first = std::max(low, std::min(k ? k - 1 : 0, high - 3));
+                Point between;
+                between.time = .5 * (known[k].time + known[k + 1].time);
+                between.h = .5 * known[k + 1].h;
+                between.x.assign(known[k].x.size(), 0);
+                for (size_t j = first; j < first + 4; j++) {
+                    double w = 1;
+                    for (size_t m = first; m < first + 4; m++) if (m != j) w *= (between.time - known[m].time) / (known[j].time - known[m].time);
+                    for (size_t n = 0; n < between.x.size(); n++) between.x[n] += w * known[j].x[n];
+                }
+                run.published.push_back(std::move(between));
+            }
+            run.published.push_back(known[k + 1]);
+        }
+    }
+}
+
+void install(Run& run, const std::string& idea, const Method& m, bool two) {
+    const double loose = run.option("loose", two ? 25 : 30), growth = run.option("growth", 2), fixed = run.option("fixed", 0), cap = run.option("cap", 1), cut = run.option("cut", .1), gap = run.option("gap", two ? .25 : 1);
+    const bool draw = run.option("draw", two);
+    const double safe = run.option("safe", two ? .75 : .9), refuse_at = run.option("refuse", two ? 2.5 : 1.2);
     run.hooks.transient.replace(idea, [=](Run& run) {
         const Circuit& c = run.circuit;
         const Tolerances& t = run.tolerance;
@@ -122,8 +155,8 @@ void install(Run& run, const std::string& idea, const Method& m, double usual) {
                 const double over = std::fabs(wrong) / (loose * (t.rel * std::max(std::fabs(next[k]), std::fabs(lane.x[k])) + t.volt));
                 if (!(over <= worst)) worst = over;
             }
-            const double grow = std::isfinite(worst) ? std::min(growth, .9 * std::cbrt(1 / std::max(worst, 1e-9))) : .1;
-            if (fixed <= 0 && !(worst <= 1.2) && step > 1e3 * run.least_step) {
+            const double grow = std::isfinite(worst) ? std::min(growth, safe * std::cbrt(1 / std::max(worst, 1e-9))) : .1;
+            if (fixed <= 0 && !(worst <= refuse_at) && step > 1e3 * run.least_step) {
                 run.count.rejected++;
                 h = step * std::min(.8, std::max(.1, grow));
                 run.end_round_of(lane);
@@ -138,7 +171,11 @@ void install(Run& run, const std::string& idea, const Method& m, double usual) {
             if (fixed > 0) h = fixed;
             else if (!lands) h = step * grow;
             else h = std::max(step, std::min(h, step * grow));
-            if (lands && cut < 1 && fixed <= 0) h = std::min(h, cut * run.longest_step);
+            if (lands && cut < 1 && fixed <= 0) {
+                const size_t next = std::min(corner + 1, run.breakpoints.size() - 1);
+                h = std::min(h, cut * run.longest_step);
+                if (run.breakpoints[next] > now) h = std::min(h, gap * (run.breakpoints[next] - now));
+            }
             run.count.steps++;
             if (lands) run.count.at_breakpoint++;
             Point point;
@@ -147,11 +184,12 @@ void install(Run& run, const std::string& idea, const Method& m, double usual) {
             point.x = lane.x;
             run.published.push_back(std::move(point));
         }
+        if (draw) draw_between(run);
     });
 }
 
 } // namespace
 
-IDEA(rosenbrock, "c-row") { install(run, idea, rodas3, 30); }
+IDEA(rosenbrock, "c-row") { install(run, idea, rodas3, false); }
 
-void install_ros3p(Run& run, const std::string& idea) { install(run, idea, ros3p, 60); }
+void install_ros3p(Run& run, const std::string& idea) { install(run, idea, ros3p, true); }
