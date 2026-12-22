@@ -83,6 +83,7 @@ Gate on the exit code, never on a piped tail.
 | A wrong transient on the shared circuit | the collection's hand-worked runs (`scripts/models.py` `tran`, backward Euler, trapezoid, Gear-2, 10 steps) through `tests/fixtures/transient.py` | `tests/transient.zig` | merge |
 | Charge created or lost by the companion | a floating capacitor island: every node's charge as it started, within Newton's acceptance | `tests/transient.zig` | merge |
 | A source edge stepped over | every pulse corner an accepted time, bit for bit | `tests/transient.zig` | merge |
+| A published point that is not its step's solution | ngspice's own steps with Newton 1e4 times tighter, and the truth (two refined runs extrapolated to a step of zero) | `tests/ngspice_transient.zig` | merge |
 | The time loop not ngspice's | ngspice 45.2 on four decks a committed generator writes (an RC pulse train, a rectifier with EM1, an inverter chain with SQL, a CMOS chain of the production BSIM4 against ngspice's own C BSIM4): the same accepted points, rejections and iterations at the default control, values within each fixture's tolerance capped and not (decision 6.12; the reasons in the fixture) | `tests/ngspice_transient.zig` through `tests/fixtures/ngspice_transient.py` | merge |
 | The first iterate not ngspice's | the line through two points worked by hand; the inverter chain's agreement with ngspice, which moved from 5.4 mV to 7.6 uV with it | `src/solver/integrate/past.zig`, `tests/ngspice_transient.zig` | merge |
 | ngspice's step rules transcribed wrongly | `cktterr.c`'s bound on charges with known divided differences; `dctran.c`'s accept, order, landing and failure rules case by case | `src/solver/integrate/policy.zig`, `src/solver/integrate/clock.zig` | merge |
@@ -153,27 +154,28 @@ its product.
 | Test | Tolerance | ngspice from its own solved step | With the updated point |
 |---|---|---|---|
 | `ngspice_transient`: RC pulse train | 1e-12 V | 0 | holds: a linear step is solved by one iteration |
-| `ngspice_transient`: rectifier | 2e-6 V | 9.3e-6 V capped | **fails for being right** |
+| `ngspice_transient`: rectifier | 2e-6 V | 3.5e-4 V default, 9.3e-6 V capped | **fails for being right** |
 | `ngspice_transient`: MOS1 chain | 1e-4 V capped, 4e-4 V default | 6.6e-5 V capped | capped at two thirds of its tolerance; at the default control not known, the steps move |
 | `ngspice_transient`: BSIM4 chain | 3e-8 V | 6.7e-4 V default, 7.0e-5 V capped | **fails for being right** |
 | `limits`: the supply mesh's steps and iterations | equal counts | not a value | holds in ngspice mode; the charges move with the point, so the steps may |
 | `models`: operating points, AC | from 1e-10 relative tolerances | solved | holds: nothing is left to update |
 | `continuation`, `kernel/limit`, `policy`, `clock`, `waveform`, `sweep`, `measure` | ngspice's rules, transcribed | not a value | holds |
 
-What replaces each, when `published` exists:
+What replaces each (`tests/ngspice_transient.zig`):
 
-1. *ngspice mode* (`.linearised`): the four decks and the mesh, at today's
-   tolerances. The bug detector.
-2. *The updated point* (`.updated`): the same decks against ngspice's own solved steps, where it
-   takes the same steps. That is what publishing the update aims at, and what
-   is left is second order in the last update; the tolerance is measured
-   when the option lands. Not against the truth at the truth's own
-   uncertainty: at the default control the steps' lengths alone cost
-   millivolts (`research/vs-ngspice/accuracy.py`), so nobody would pass.
-3. *Against the truth*: no further from it than ngspice is, on the capped and
-   the default run, but for the resolution measured for the deck: on one case
-   the steps' part and Newton's part can cancel by chance (8.8% on a latch in
-   the campaign), so check 2 carries the weight.
+1. *ngspice mode* (`published = .linearised`): the four decks and the mesh,
+   at today's tolerances. The bug detector, as `ngspice_mode` in
+   `research/vs-ngspice/accuracy.py` is for every comparison case.
+2. *The updated point* (`.updated`): the rectifier and the BSIM4 chain against
+   ngspice's own steps solved fully. It is 4.2e-6 V and 2.6e-8 V from them,
+   ngspice's points 3.5e-4 V and 6.7e-4 V. The tolerances, 1e-5 V and 1e-7 V,
+   follow from what second order leaves of the last update.
+   Not against the truth at the truth's own uncertainty: the steps' lengths
+   alone cost millivolts at the default control, so nobody would pass.
+3. *Against the truth*: no further from it than ngspice is, but for 1%: on one
+   deck the steps' part and Newton's part can cancel by chance (ngspice's
+   solved steps are 0.25% and 0.6% further than its points here, 8.8% on a
+   latch in the campaign), so check 2 carries the weight.
 
 ## Known gaps
 

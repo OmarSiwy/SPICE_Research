@@ -93,7 +93,9 @@ RECTIFIER = {
     "nodes": ["out"],
     "capped": 2e-6,
     "default": 2e-6,
-    "updated": 2e-6,
+    # What is left after the last update `d` is `d^2 / (2 Vt)` on a junction: 2.4e-6 V for the
+    # 3.5e-4 V ngspice's points are off, 3.3e-5 V for the 1.3e-3 V its test accepts. Measured: 4.2e-6 V.
+    "updated": 1e-5,
     "corners": (0.0, 5e-9),
     "reason": "The same 111 points, 5 rejections and 306 iterations; the values differ by what "
               "the models differ in (Gummel-Poon's gmin across each junction, the constants of kT/q): "
@@ -127,6 +129,7 @@ BSIM4_CHAIN = {
     "nodes": [f"s{k}" for k in range(1, 6)],
     "capped": 3e-8,
     "default": 3e-8,
+    # Measured: 2.6e-8 V where ngspice's points are off by 6.7e-4 V.
     "updated": 1e-7,
     "corners": (0.0, 0.1e-9, 0.15e-9, 0.6e-9, 0.65e-9, 1.1e-9, 1.15e-9, 1.6e-9, 1.65e-9, 2e-9),
     "reason": "The same 232 points (times within 2e-25 s), 0 rejections and 549 iterations as ngspice's "

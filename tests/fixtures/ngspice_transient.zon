@@ -785,7 +785,7 @@
             },
         },
         .updated = .{
-            .solved_volts = 2e-06,
+            .solved_volts = 1e-05,
             .ngspice_error_volts = 0.016357884056896976,
         .solved = .{
             .times = .{
