@@ -9,6 +9,7 @@ cA12-exp	closed, argued: its verdict	not judged
 cA13-intr	changes no cost	changes no cost
 cA13-pce	closed, measured: 0.94 to 3.6x r3-X5's accuracy, without its error bar	closed: a run is a lane, so runs saved are lanes saved on either machine; the fit is the same
 ce-confirm	closed, measured: 1.49x fewer evaluations for 1.27x more systems, up to 1.58 times the rms error	closed, priced: more dependent rounds to save work that costs nothing there
+ce-partial	closed, counted: 1.12 to 1.39x less factor work, 1.01 to 1.09x in a window	closed, priced: the chain of levels to the root is as long as before
 ce-tight	closed, measured: 13% more systems and one case still over; ce-publish costs none	closed, priced: 13% more dependent rounds; ce-publish adds none
 ce-trust	closed, measured: up to 20 times over the accuracy limit	closed: the error is the method's, the same on any machine
 cF01	closed, argued: its verdict	not judged

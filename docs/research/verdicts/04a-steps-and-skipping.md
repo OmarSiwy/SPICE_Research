@@ -274,3 +274,11 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). Parallel-in
 - **What it is.** The plain cure for a Newton that stops too soon. Tried on the window at 0.3 to 0.001 of the tolerance.
 - **Why it is out.** At a hundredth `opamp_loop` is still 2.6 times over; at a thousandth `sleeper` is 1.02 over and 13% more systems are solved. ce-publish brings all of them to 0.001 and solves none.
 - **Evidence.** measured, testbed. [report](../../../research/campaign/evaluations/REPORT.md).
+
+### ce-partial Factor again only what an evaluated device has changed: DISCARDED (little without a coarse replay, nothing in a window)
+
+- **What it is.** ES-partial again (99.2 to 100% of the products redone there), now that a replay leaves the entries of quiet devices bit for bit alone. The testbed does all the arithmetic and counts what had to be done.
+- **Number.** Its line asked 1.5x on one of `logic_10k` and `sram_10k` beside ce-trust, and it had 1.5 and 2.3x there; but ce-trust is out. Beside ce-budget and ce-publish it is 1.12 and 1.39x, 1.13x to 1.31x of the modelled time on 16 cores with ce-certify. In a window of 16 it saves 1.01x on `logic_10k` and 1.09x on `sram_10k`: a lane's matrix has another step length and shares nothing with the last.
+- **Class: exact** (every bit).
+- **On a card** the levels from any changed pivot to the root stay, and levels are the time.
+- **Evidence.** measured, testbed. [report](../../../research/campaign/evaluations/REPORT.md), `logs/ce-times_runs.txt`.
