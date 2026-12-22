@@ -218,7 +218,8 @@ bool finished(const Run& run) {
 }
 
 void time_loop(Run& run) {
-    for (long guard = 0; guard < 60000; guard++) {   // the cases take 100 to 1,200 rounds, about 10,000 at the tightest scale
+    const long most = run.option("most_rounds", 60000);   // the cases take 100 to 1,200, about 10,000 at the tightest scale
+    for (long guard = 0; guard < most; guard++) {
         const size_t width = run.hooks.window(run);
         while (run.window.size() < width && !finished(run)) join(run);
         if (run.window.empty()) return;
@@ -234,7 +235,7 @@ void time_loop(Run& run) {
         run.hooks.regrid(run, swept.retired, swept.rejected);
         while (run.history.size() > run.window.size() + width + 8) run.history.pop_back();
     }
-    refuse("over 60,000 rounds: the step collapses");
+    refuse("over 60,000 rounds (most_rounds): the step collapses");
 }
 
 void find_breakpoints(Run& run) {

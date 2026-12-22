@@ -4,12 +4,11 @@
     TESTBED_DATA=<own folder> python3 sweep.py <case> <ideas or -> [name=value ...] [/ <ideas> [name=value ...]] ...
 
 The testbed reads an error at the points a run publishes, so a rule that publishes no point where the answer is hard looks
-better than it is. Here every run is also read at each time of the fine run (1 ps): along lines, as `wrdata` writes it, and
-along a monotone cubic. Seven tolerance scales a rule; the work at the error ngspice reaches at its defaults is read
-between two scales, for the worst node and for the root mean square, on each of the three readings. The last column of a
-rule is its least saving over the first four: the cubic is printed for information. It is a poor reader, up to nine times
-further from the fine run than the lines at tight tolerances (22 Dec, after the first three cases were seen; the least
-over all six is printed beside it). Rows are printed for the curve itself, so that a lucky dip shows.
+better than it is. Here every run is read against the reference of reference.py (its resolution is printed) three ways: at
+the run's own points; at every time of the reference along lines, as `wrdata` writes it; and there along the cubic through
+four points of one stretch between corners, which is what a simulator with dense output would write. Nodes that a source
+holds are left out. Seven tolerance scales a rule; the work at the error ngspice reaches at its defaults is read between two
+scales, worst and root mean square. The last figure is the least saving over all six.
 """
 import json
 import math
@@ -20,39 +19,41 @@ import tempfile
 from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
-from scipy.interpolate import PchipInterpolator
 
-DATA = os.environ["TESTBED_DATA"]
-PROGRAM = os.path.join(DATA, "build", "testbed")
+import reference
+from reference import DATA, PROGRAM, table
+
 SCALES = [float(v) for v in os.environ.get("SCALES", "4 2 1.4 1 0.7 0.5 0.25").split()]
 READINGS = ("own worst", "own rms", "line worst", "line rms", "cubic worst", "cubic rms")
 
 
-def table(path):
-    head = np.fromfile(path, np.int64, 2)
-    return np.fromfile(path, np.float64, offset=16).reshape(head[0], head[1] + 1)
+class Truth:
+    def __init__(self, case):
+        self.columns, self.corners, _ = reference.deck(case)
+        self.t, self.x = reference.load(case)
+        self.start = table(os.path.join(DATA, "cases", case + ".ngspice"))[0, 1:][self.columns]
+        self.resolution = json.load(open(reference.RECORD))[case]
+
+    def errors(self, t, x):
+        """Of a run's points (t rising from its first step, x at the nodes no source holds): own, lines, cubic."""
+        t, x = np.concatenate([[0.0], t]), np.vstack([self.start, x])
+        inside = self.t <= t[-1] * (1 + 1e-12)
+        at, true = np.minimum(self.t[inside], t[-1]), self.x[inside]
+        out = []
+        for d, when in ((x[1:] - reference.read(self.t, self.x, self.corners, t[1:]), t[1:]), (reference.lines(t, x, at) - true, at), (reference.read(t, x, self.corners, at) - true, at)):
+            out += reference.size(d, when)
+        return out
 
 
-def run(case, fine, start, ideas, settings, scale):
+def run(case, truth, ideas, settings, scale):
     with tempfile.TemporaryDirectory() as work:
         out = os.path.join(work, "w")
         done = subprocess.run([PROGRAM, "tran", case, f"ideas={ideas}", f"data={DATA}", f"scale={scale}", f"waveform={out}", *settings], capture_output=True, text=True)
         if done.returncode:
             return None
-        result = json.loads(done.stdout)
-        w = np.vstack([start, table(out)])
-    t, inside = fine[:, 0], fine[:, 0] <= w[-1, 0] * (1 + 1e-12)
-    errors = [result["error"]["worst"], result["error"]["rms"]]
-    weight = np.gradient(t[inside])
-    at = np.minimum(t[inside], w[-1, 0])
-    k = np.clip(np.searchsorted(w[:, 0], at, side="right") - 1, 0, len(w) - 2)
-    u = ((at - w[k, 0]) / (w[k + 1, 0] - w[k, 0]))[:, None]
-    line = w[k, 1:] * (1 - u) + w[k + 1, 1:] * u
-    for values in (line, PchipInterpolator(w[:, 0], w[:, 1:], axis=0)(at)):
-        d = values - fine[inside, 1:]
-        errors += [np.abs(d).max(), math.sqrt((weight * (d * d).mean(1)).sum() / weight.sum())]
+        result, w = json.loads(done.stdout), table(out)
     c = result["counts"]
-    return {"scale": scale, "errors": errors, "steps": c["steps"], "rejected": c["rejected"], "iterations": c["iterations"], "rounds": c["rounds"], "evaluations": c["evaluations"]}
+    return {"scale": scale, "errors": truth.errors(w[:, 0], w[:, 1:][:, truth.columns]), **{k: c[k] for k in ("steps", "rejected", "iterations", "rounds", "evaluations", "value_evaluations", "factors", "solves")}}
 
 
 def work_at(rows, reading, error, term):
@@ -76,26 +77,26 @@ def main():
     for word in " ".join(sys.argv[2:]).split("/"):
         words = word.split()
         rules.append(("" if words[0] == "-" else words[0], words[1:]))
-    fine, start = table(os.path.join(DATA, "cases", case + ".fine")), table(os.path.join(DATA, "cases", case + ".ngspice"))[:1]
+    truth = Truth(case)
     jobs = [(rule, s) for rule in rules for s in SCALES]
     with ThreadPoolExecutor(os.cpu_count()) as pool:
-        done = list(pool.map(lambda j: run(case, fine, start, j[0][0], j[0][1], j[1]), jobs))
+        done = list(pool.map(lambda j: run(case, truth, j[0][0], j[0][1], j[1]), jobs))
     curves = [done[k * len(SCALES):(k + 1) * len(SCALES)] for k in range(len(rules))]
     base = next(r for r in curves[0] if r and r["scale"] == 1)
-    print(f"{case}: mV at the points of the run (worst, rms), along lines, along a cubic")
+    print(f"{case}: mV at the points of the run (worst, rms), along lines, along a cubic; the reference is good to {100 * truth.resolution['resolution_worst']:.2f}% and {100 * truth.resolution['resolution_rms']:.2f}% of ngspice's error")
     for (ideas, settings), rows in zip(rules, curves):
         print(f"  {ideas or 'ngspice'} {' '.join(settings)}")
         for r in rows:
             if r:
                 print(f"    scale {r['scale']:5g}: {r['steps']:5d} steps {r['rejected']:4d} rej {r['iterations']:6d} iters {r['rounds']:6d} rounds | " + " ".join(f"{e * 1e3:8.3f}" for e in r["errors"]))
-        for term in ("iterations", "rounds"):
-            if term == "rounds" and "r5w-W" not in ideas:
+        for term in ("factors", "iterations", "rounds"):
+            if term == "rounds" and rows[0] and rows[0]["rounds"] == rows[0]["iterations"] or term == "factors" and rows[0] and rows[0]["factors"] == rows[0]["iterations"]:
                 continue
             gains = []
             for k in range(6):
                 (b, _), (w, mark) = work_at(curves[0], k, base["errors"][k], term), work_at(rows, k, base["errors"][k], term)
                 gains.append((b / w if w else 0, mark))
-            print(f"    fewer {term} at ngspice's error: " + ", ".join(f"{name} {g:.2f}{'' if m == '=' else m}" for name, (g, m) in zip(READINGS, gains)) + f" | least {min(g for g, _ in gains[:4]):.2f}, with the cubic {min(g for g, _ in gains):.2f}")
+            print(f"    fewer {term} at ngspice's error: " + ", ".join(f"{name} {g:.2f}{'' if m == '=' else m}" for name, (g, m) in zip(READINGS, gains)) + f" | least {min(g for g, _ in gains):.2f}")
 
 
 if __name__ == "__main__":
