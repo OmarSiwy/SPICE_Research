@@ -53,6 +53,10 @@ ROWS = {
     "less-publish": (("ce-budget", "ce-certify", "mx-incomplete"), {"incomplete": 1e-3}),
     # B: blocks and a window.
     "B-relax": (("ci-relax",), {}),
+    # The two as programs (time.py has their seconds).
+    "A-program": (("a-timed",), {}),
+    "A-program-LU": (("a-timed",), {"direct": 1}),
+    "B-program": (("ci-relax-timed",), {}),
 }
 # ngspice 45.2 with KLU on one core of the machine the prices are for: transient, loading, factor, solve, in seconds
 # (campaign matrix, logs/real_1_stock.jsonl, means of two runs). Threads speed up its loading alone.
@@ -70,6 +74,8 @@ def stock_ms(case, base, cores):
 
 
 CASES = ("logic_10k", "sram_10k", "ring_10k", "tran_chain_10k", "tran_post_2k", "logic_1k", "opamp_loop", "opamp_open", "chain_analog", "sleeper", "latch", "crossing", "snap", "crowd")
+# They bring a loop of their own that takes ngspice's step rule: judged by added error where they take as many steps.
+NGSPICE_RULE = {"ci-relax", "ci-relax-timed", "a-timed"}
 SHOWN = {"steps": "steps", "rejected": "rej", "rounds": "rounds", "evaluations": "evals", "value_evaluations": "values", "factors": "factors", "solves": "sweeps"}
 
 
@@ -81,7 +87,9 @@ def one(case, row, prices, settings):
         return {"refused": str(why)}
     rounds = r.pop("rounds")
     attempts = r["counts"]["steps"] + r["counts"]["rejected"]
-    if "ms_1" in r["notes"]:
+    if set(ideas) & {"a-timed", "ci-relax-timed"}:
+        r["modelled"] = dict.fromkeys(("1", "16", "32", "card"), math.nan)      # nothing is modelled where a program is timed
+    elif "ms_1" in r["notes"]:
         r["modelled"] = {"1": r["notes"]["ms_1"], "16": r["notes"]["ms_16_barriers"], "32": r["notes"]["ms_32_barriers"], "card": math.nan}
     elif max((len(lanes) for _, lanes in rounds), default=1) == 1:
         r["split"] = {c: {k: v if k == "cores used" else v / 1e3 for k, v in price.split(prices, rounds, r["size"], attempts, c).items()} for c in (1, 16, 32)}
@@ -90,7 +98,7 @@ def one(case, row, prices, settings):
 
 def main():
     parser = argparse.ArgumentParser(usage=__doc__)
-    parser.add_argument("--rows", default="A-LU,A-P3,A-Y5c,A-thin,A-thin-early,A-LU-W8,A-thin-W8,A-thin-W16,B-relax")
+    parser.add_argument("--rows", default="A-LU,A-P3,A-Y5c,A-thin,A-thin-early,A-LU-W8,A-thin-W8,A-thin-W16,B-relax,A-program,A-program-LU,B-program")
     parser.add_argument("--cases", default=",".join(CASES))
     parser.add_argument("--set", nargs="*", default=[])
     parser.add_argument("--split", action="store_true")
@@ -112,7 +120,7 @@ def main():
                 print(f"  {row:14s} refused: {r['refused']}")
                 worst[row] = (math.inf, case)
                 continue
-            r["accuracy"] = testbed.accuracy(base, r, testbed.own_steps([headers[i] for i in ROWS[row][0]]))
+            r["accuracy"] = testbed.accuracy(base, r, testbed.own_steps([headers[i] for i in ROWS[row][0] if i not in NGSPICE_RULE]))
             share = r["accuracy"]["share"]
             if row != "ngspice":
                 worst[row] = max(worst[row], (share, case))

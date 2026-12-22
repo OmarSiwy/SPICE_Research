@@ -77,7 +77,7 @@ IDEA(budget, "ce-budget") {
             std::array<double, 4> point;
             const bool limited = run.device_point(lane, i, point);
             DeviceState& device = lane.device[i];
-            if (!limited && rule.replays(curve[i], point.data(), device.model.at)) { std::copy(point.begin(), point.end(), device.point); quiet.push_back(i); continue; }
+            if (!limited && !lane.full_next && rule.replays(curve[i], point.data(), device.model.at)) { std::copy(point.begin(), point.end(), device.point); quiet.push_back(i); continue; }
             awake.push_back(i);
             points.push_back(point);
         }

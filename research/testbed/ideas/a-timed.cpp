@@ -9,7 +9,7 @@
 // bench: tran
 // hooks: transient
 // term: time_1
-// options: volts=0 share=1e-5 relative=1 incomplete=1e-3 (engine/stale.hpp), those of engine/budget.hpp; profile=0: 1 notes the
+// options: direct=0: 1 factors every system exactly (engine/linear.hpp's StaticLU), for circuits whose factor stays thin. volts=0 share=1e-5 relative=1 incomplete=1e-3 (engine/stale.hpp), those of engine/budget.hpp; profile=0: 1 notes the
 //          seconds of each part, 2 those inside a solve too
 // kill: on one core under 15x stock ngspice 45.2 with KLU on logic_10k: the seconds of this loop against ngspice's transient
 //       analysis time, one thread, same machine, same turn (the line ci-relax-timed was given); or over the accuracy limit there; or
@@ -55,7 +55,9 @@ struct Program {
     const int N, D, blocks;
     ReplayBudget rule;
     Solver& solver;
-    const bool profile;
+    const bool profile, direct;
+    StaticLU lu;
+    Vec lu_factor;
     std::vector<Asked> asked;
     std::vector<Cells> cells;
     std::vector<Curve> curve;
@@ -77,9 +79,10 @@ struct Program {
     std::vector<double*> out;
     double spent[6] = {};                       // test, evaluate, assemble, solve, publish, bound
 
-    Program(Run& r, Solver& s) : run(r), c(r.circuit), N(c.nodes), D(c.devices.size()), blocks((D + W - 1) / W), rule(ReplayBudget::of(r)), solver(s), profile(r.option("profile", 0)),
+    Program(Run& r, Solver& s) : run(r), c(r.circuit), N(c.nodes), D(c.devices.size()), blocks((D + W - 1) / W), rule(ReplayBudget::of(r)), solver(s), profile(r.option("profile", 0)), direct(r.option("direct", 0)),
         asked(blocks), cells(blocks), curve(D), past(4), x(N), target(N), dx(N), sum(N), charge(3 * (size_t)blocks * W + c.capacitors.size()), node_charge(N), previous(N), limited_at(D), was_limited(D), wake(c.cards.size()), points(c.cards.size()) {
         rule.length = r.end;
+        if (direct) lu.analyse(run.unknown_rows, run.count);
         for (size_t k = 0; k < c.cards.size(); k++) for (int i = 0; i < D; i++) if (c.devices[i].card == (int)k) device_at.push_back(i);
         for (int b = 0; b < blocks; b++) for (int l = 0; l < W; l++) {
             const int p = b * W + l;
@@ -351,8 +354,13 @@ struct Program {
                 for (int u = 0; u < c.unknowns; u++) { const int n = c.node_of[u]; y[u] = -(sum[n] + history[n]); }
                 lap(2);
                 std::swap(run.window, hold);
-                if (!solver.factor(run.window[0].A, run.window[0].factor, run.count)) refuse("singular matrix");
-                solver.solve(run.window[0].A, run.window[0].factor, y, run.count);
+                if (direct) {
+                    if (!lu.factor(run.window[0].A, lu_factor, run.count)) refuse("singular matrix");
+                    lu.solve(run.window[0].A, lu_factor, y, run.count);
+                } else {
+                    if (!solver.factor(run.window[0].A, run.window[0].factor, run.count)) refuse("singular matrix");
+                    solver.solve(run.window[0].A, run.window[0].factor, y, run.count);
+                }
                 std::swap(run.window, hold);
                 iterations++;
                 run.count.iterations++;

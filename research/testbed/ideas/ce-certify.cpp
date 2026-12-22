@@ -37,7 +37,7 @@ IDEA(certify, "ce-certify") {
     auto checked = std::make_shared<std::map<long, std::array<long, 6>>>();     // what asking the solver cost: it stays counted
     run.hooks.evaluate.wrap([=](auto inner) {
         return [=](Run& run, Lane& lane) {
-            const bool started = lane.evaluated;                 // a system was solved at this time already
+            const bool started = lane.evaluated && !lane.full_next;     // a system was solved at this time already, and its update taken
             const long before = lane.evaluated_devices + lane.value_devices;
             inner(run, lane);
             bool empty = started && lane.evaluated_devices + lane.value_devices == before;

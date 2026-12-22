@@ -1,0 +1,741 @@
+run combined for combined adaaa54 at 19:31:32 | completed failure
+--- job data: success
+cases: 113 files as recorded; other bytes, judged by their counts: crossing.fine latch.fine logic_10k.fine ring_10k.fine sram_100.fine tran_chain_100.fine tran_chain_10k.fine
+matrices: RAM128 as recorded
+matrices: caravel_clocking as recorded
+matrices: digital_pll as recorded
+matrices: gpio_control_block as recorded
+matrices: logic_1k differs in rounding, its counts agree
+matrices: mesh_1k_shuffled TOOK ANOTHER PATH: 20 matrices and 143859660 pairs here, 19 and 136666677 at home; compare an idea with KLU on one machine only
+matrices: mgmt_protect as recorded
+matrices: post_200_shuffled differs in rounding, its counts agree
+matrices: ring_1k differs in rounding, its counts agree
+matrices: sampler_1k differs in rounding, its counts agree
+matrices: sram_1k differs in rounding, its counts agree
+every count as recorded, but for what took another path
+--- job 10: failure
+=== command: REPEATS=5 python3 ../campaign/combined/time.py logic_10k,sram_10k,ring_10k,tran_chain_10k,tran_post_2k,logic_1k a-timed / ci-relax-timed
+Intel(R) Xeon(R) 6975P-C; load 0.86
+logic_10k
+  ngspice KLU                                     7886.7 ms (7686.1 to 7955.0)
+  a-timed                                          423.2 ms (422.1 to 424.3)  18.6x
+    parts: assemble_s 0.05917, bound_s 0.01365, evaluate_s 0.07569, factor_s 0.01471, krylov_s 0.195, linear_s 0.218, loop_s 0.4259, orthogonal_s 0.01377, product_s 0.05134, publish_s 0.01304, setup_s 0.005685, sweep_s 0.09018, test_s 0.04104
+    steps 101, rejected 0, iterations 286, evaluations 351993, factors 13, solves 1670; added error {'worst': 1.31165604889e-06, 'rms': 2.07630402557e-08}
+  ci-relax-timed                                   838.0 ms (835.3 to 844.2)  9.4x
+    parts: bound_ms 107.8, evaluate_ms 256, gather_ms 178.4, loop_ms 844.1, solve_ms 278.2, step_ms 5.342
+    steps 101, rejected 0, iterations 1176, evaluations 1137068, factors 0, solves 0; added error {'worst': 2.04008382942e-06, 'rms': 5.04022669421e-08}
+refused: a block of 130 unknowns: this program takes up to 8
+=== exit 1
+--- job 5: success
+=== command: python3 ../campaign/combined/combined.py --split --cases ring_10k
+ring_10k: 10044 transistors, 5022 unknowns; ngspice with KLU at least 2401, 150, 75 ms on 1, 16, 32 cores (AMD EPYC 9655P; its threads load, one factors and solves; loading alone, priced)
+                    steps      rej   rounds    evals   values  factors   sweeps | of limit | ms on 1, 16, 32 cores, card | ngspice over it on 1, 16, 32 | notes
+  ngspice             113        0      268  2691792        0      268      268 |  1.000 |    498.1     59.7     45.3     27.7 |    4.8    2.5    1.7 | 
+  A-LU                113        0      255   799335        0      255      255 |  0.000 |    205.6     40.6     35.3     26.6 |   11.7    3.7    2.1 | certified 13 certified_update 3.86e-10
+  A-P3                113        0      257   430249   408983      113      257 |  0.006 |    190.0     35.0     30.0     21.7 |   12.6    4.3    2.5 | certified 12 certified_update 3.86e-10
+  A-Y5c               113        0      255   799335        0       12     1394 |  0.000 |    278.6     64.6     61.2      nan |    8.6    2.3    1.2 | certified 13 certified_update 4.98e-06
+  A-thin              113        0      255   799335        0       12     1394 |  0.000 |    265.7     48.4     45.0      nan |    9.0    3.1    1.7 | certified 13 certified_update 4.98e-06
+  A-thin-early        113        0      255   799335        0       12     1382 |  0.000 |    263.9     47.6     44.2      nan |    9.1    3.2    1.7 | certified 1 certified_update 4.98e-06 early 12
+  A-LU-W8             113        0       40  1154378        0      310      310 |  0.000 |    288.8     30.1     20.6     18.7 |    8.3    5.0    3.6 | 
+  A-thin-W8           113        0       40  1154378        0       12     1693 |  0.000 |    361.9     54.7     35.7      nan |    6.6    2.7    2.1 | 
+  A-thin-W16          113        0       23  1463262        0       12     1990 |  0.000 |    440.2     78.4     45.3      nan |    5.5    1.9    1.7 | 
+  B-relax             113        0       28  1399867        0    83700    83700 |  0.996 total |    342.0     21.4     10.7      nan |    7.0    7.0    7.0 | path_ms 1.26 sweeps_of_steps 1.89
+    ms on  1 cores   evaluation       test     stamps       form     factor     sweeps     krylov       team       step  cores used
+    ngspice            460.48       0.00      13.46       4.81       9.48       6.43       0.00       0.00       3.40  1
+    A-LU               136.84      26.92      18.48       4.81       9.02       6.12       0.00       0.00       3.40  1
+    A-P3               126.04      27.02      18.58       4.83       4.00       6.17       0.00       0.00       3.40  1
+    A-Y5c              136.84      26.92      18.48       4.81       0.02      35.45      52.65       0.00       3.40  1
+    A-thin             136.84      26.92      18.48       4.81       1.79      20.79      52.65       0.00       3.40  1
+    A-thin-early       136.84      25.71      18.48       4.60       1.79      20.61      52.50       0.00       3.40  1
+    ms on 16 cores   evaluation       test     stamps       form     factor     sweeps     krylov       team       step  cores used
+    ngspice             28.96       0.00       0.84       0.30       9.48       6.43       0.00      13.45       0.21  16
+    A-LU                 8.70       1.68       1.16       0.30       9.02       6.12       0.00      13.45       0.21  16
+    A-P3                 8.02       1.69       1.16       0.30       4.00       6.17       0.00      13.50       0.21  16
+    A-Y5c                8.70       1.68       1.16       0.30       0.02      27.06      12.05      13.45       0.21  16
+    A-thin               8.70       1.68       1.16       0.30       1.79       9.04      12.05      13.45       0.21  16
+    A-thin-early         8.70       1.61       1.16       0.29       1.79       8.96      12.00      12.85       0.21  16
+    ms on 32 cores   evaluation       test     stamps       form     factor     sweeps     krylov       team       step  cores used
+    ngspice             14.66       0.00       0.42       0.15       9.48       6.43       0.00      14.03       0.11  32
+    A-LU                 4.44       0.84       0.58       0.15       9.02       6.12       0.00      14.03       0.11  32
+    A-P3                 4.08       0.84       0.58       0.15       4.00       6.17       0.00      14.08       0.11  32
+    A-Y5c                4.44       0.84       0.58       0.15       0.02      27.06      14.03      14.03       0.11  32
+    A-thin               4.44       0.84       0.58       0.15       1.79       9.04      14.03      14.03       0.11  32
+    A-thin-early         4.44       0.80       0.58       0.14       1.79       8.96      13.96      13.40       0.11  32
+class, by the worst case
+  A-LU           no worse: 0.000 of the limit on ring_10k
+  A-P3           no worse: 0.006 of the limit on ring_10k
+  A-Y5c          no worse: 0.000 of the limit on ring_10k
+  A-thin         no worse: 0.000 of the limit on ring_10k
+  A-thin-early   no worse: 0.000 of the limit on ring_10k
+  A-LU-W8        no worse: 0.000 of the limit on ring_10k
+  A-thin-W8      no worse: 0.000 of the limit on ring_10k
+  A-thin-W16     no worse: 0.000 of the limit on ring_10k
+  B-relax        no worse: 0.996 of the limit on ring_10k
+=== exit 0
+--- job 7: success
+=== command: python3 ../campaign/combined/combined.py --split --cases tran_post_2k,logic_1k
+tran_post_2k: 2000 transistors, 10990 unknowns; ngspice with KLU at least 849, 53, 27 ms on 1, 16, 32 cores (AMD EPYC 9655P; its threads load, one factors and solves; loading alone, priced)
+                    steps      rej   rounds    evals   values  factors   sweeps | of limit | ms on 1, 16, 32 cores, card | ngspice over it on 1, 16, 32 | notes
+  ngspice             231        0      476   952000        0      476      476 |  1.000 |    228.8     88.9     84.2     59.4 |    3.7    0.6    0.3 | 
+  A-LU                231        0      448     4047        0      448      448 |  0.001 |     79.4     77.9     77.9     57.2 |   10.7    0.7    0.3 | certified 28 certified_update 2.61e-10
+  A-P3                231        0      459     2298     1853      231      459 |  0.005 |     70.6     68.9     68.9     48.2 |   12.0    0.8    0.4 | certified 18 certified_update 2.61e-10
+  A-Y5c               231        0      448     4047        0       12     1770 |  0.001 |    262.0    141.7    141.7      nan |    3.2    0.4    0.2 | certified 28 certified_update 5.16e-07
+  A-thin              231        0      448     4047        0       12     1770 |  0.001 |    209.3     85.7     85.7      nan |    4.1    0.6    0.3 | certified 28 certified_update 5.16e-07
+  A-thin-early        231        0      447     4045        0       12     1752 |  0.001 |    207.4     83.8     83.8      nan |    4.1    0.6    0.3 | certified 11 certified_update 5.16e-07 early 18
+  A-LU-W8             231        0       67     4758        0      526      526 |  0.003 |    110.2     35.0     34.3     45.5 |    7.7    1.5    0.8 | 
+  A-thin-W8           231        0       67     4758        0       12     2050 |  0.003 |    263.2     98.0     70.5      nan |    3.2    0.5    0.4 | 
+  A-thin-W16          231        0       37     5514        0       12     2314 |  0.011 |    296.4    144.0     89.2      nan |    2.9    0.4    0.3 | 
+  B-relax             231        0       87     7645        0   232984   232984 |  1.005 total OVER |     47.1    116.9    149.6      nan |   18.0    0.5    0.2 | path_ms 0.674 sweeps_of_steps 2.97
+    ms on  1 cores   evaluation       test     stamps       form     factor     sweeps     krylov       team       step  cores used
+    ngspice            162.79       0.00      11.89      14.03      20.66      15.69       0.00       0.00       3.69  1
+    A-LU                 0.97       9.52      16.96      14.03      19.45      14.77       0.00       0.00       3.69  1
+    A-P3                 0.90       9.54      17.24      14.06      10.03      15.13       0.00       0.00       3.69  1
+    A-Y5c                0.97       9.52      16.96      14.03       0.01     105.71     111.05       0.00       3.69  1
+    A-thin               0.97       9.52      16.96      14.03       2.84      50.18     111.05       0.00       3.69  1
+    A-thin-early         0.97       9.16      16.94      13.50       2.84      49.67     110.59       0.00       3.69  1
+    ms on 16 cores   evaluation       test     stamps       form     factor     sweeps     krylov       team       step  cores used
+    ngspice             10.42       0.00       0.74       0.88      20.66      15.69       0.00      40.30       0.23  16
+    A-LU                 0.59       0.59       1.06       0.88      19.45      14.77       0.00      40.30       0.23  16
+    A-P3                 0.52       0.60       1.08       0.88      10.03      15.13       0.00      40.39       0.23  16
+    A-Y5c                0.59       0.59       1.06       0.88       0.01      80.70      17.36      40.30       0.23  16
+    A-thin               0.59       0.59       1.06       0.88       2.84      21.82      17.36      40.30       0.23  16
+    A-thin-early         0.59       0.57       1.06       0.84       2.84      21.60      17.27      38.78       0.23  16
+    ms on 32 cores   evaluation       test     stamps       form     factor     sweeps     krylov       team       step  cores used
+    ngspice              5.21       0.00       0.37       0.44      20.66      15.69       0.00      41.76       0.12  32
+    A-LU                 0.59       0.59       1.06       0.88      19.45      14.77       0.00      40.30       0.23  16
+    A-P3                 0.52       0.60       1.08       0.88      10.03      15.13       0.00      40.39       0.23  16
+    A-Y5c                0.59       0.59       1.06       0.88       0.01      80.70      17.36      40.30       0.23  16
+    A-thin               0.59       0.59       1.06       0.88       2.84      21.82      17.36      40.30       0.23  16
+    A-thin-early         0.59       0.57       1.06       0.84       2.84      21.60      17.27      38.78       0.23  16
+logic_1k: 1046 transistors, 523 unknowns; ngspice with KLU at least 1101, 69, 34 ms on 1, 16, 32 cores (AMD EPYC 9655P; its threads load, one factors and solves; loading alone, priced)
+                    steps      rej   rounds    evals   values  factors   sweeps | of limit | ms on 1, 16, 32 cores, card | ngspice over it on 1, 16, 32 | notes
+  ngspice             416        5     1180  1234280        0     1180     1180 |  1.000 |    256.2     59.0     53.3     76.4 |    4.3    1.2    0.6 | 
+  A-LU                416        5     1155   351728        0     1155     1155 |  0.002 |    119.3     49.3     47.9     75.7 |    9.2    1.4    0.7 | certified 25 certified_update 5.24e-10
+  A-P3                416        5     1318   217677   157735      421     1318 |  0.074 |    103.8     34.9     33.6     65.8 |   10.6    2.0    1.0 | certified 27 certified_update 5.24e-10
+  A-Y5c               416        5     1157   351913        0       24     7747 |  0.003 |    172.4     91.7     90.2      nan |    6.4    0.8    0.4 | certified 23 certified_update 5.72e-06
+  A-thin              416        5     1157   351915        0       24     7747 |  0.003 |    166.1     75.5     74.0      nan |    6.6    0.9    0.5 | certified 23 certified_update 5.72e-06
+  A-thin-early        416        5     1157   351915        0       24     7738 |  0.003 |    166.0     75.4     73.9      nan |    6.6    0.9    0.5 | certified 14 certified_update 5.72e-06 early 9
+  A-LU-W8             416        5      233   622952        0     1856     1856 |  0.003 |    207.8     24.8     18.9     31.9 |    5.3    2.8    1.8 | moved 270
+  A-thin-W8           416        5      233   623413        0       27    13818 |  0.003 |    299.2     56.7     50.8      nan |    3.7    1.2    0.7 | moved 270
+  A-thin-W16          416        5      153   893554        0       29    18039 |  0.002 |    402.8     72.9     49.2      nan |    2.7    0.9    0.7 | moved 536
+  B-relax             416        1      397  1205487        0        0        0 |  0.995 total |    317.2     37.1     38.6      nan |    3.5    1.9    0.9 | moved 170 path_ms 4.32 sweeps_of_steps 7.56
+    ms on  1 cores   evaluation       test     stamps       form     factor     sweeps     krylov       team       step  cores used
+    ngspice            211.47       0.00       6.17       2.71      26.89       7.65       0.00       0.00       1.32  1
+    A-LU                60.84      12.34       8.24       2.71      26.32       7.49       0.00       0.00       1.32  1
+    A-P3                58.07      14.07       9.09       3.09       9.59       8.55       0.00       0.00       1.32  1
+    A-Y5c               60.86      12.34       8.25       2.71       0.10      45.51      41.32       0.00       1.32  1
+    A-thin              60.86      12.34       8.25       2.71       2.73      36.59      41.32       0.00       1.32  1
+    A-thin-early        60.86      12.25       8.25       2.69       2.73      36.55      41.30       0.00       1.32  1
+    ms on 16 cores   evaluation       test     stamps       form     factor     sweeps     krylov       team       step  cores used
+    ngspice             14.53       0.00       0.39       0.17      26.89       7.65       0.00       9.30       0.08  16
+    A-LU                 4.70       0.77       0.52       0.17      26.32       7.49       0.00       9.30       0.08  16
+    A-P3                 4.46       0.88       0.57       0.19       9.59       8.55       0.00      10.60       0.08  16
+    A-Y5c                4.70       0.77       0.52       0.17       0.10      34.74      41.30       9.30       0.08  16
+    A-thin               4.70       0.77       0.52       0.17       2.73      15.91      41.30       9.30       0.08  16
+    A-thin-early         4.70       0.77       0.52       0.17       2.73      15.89      41.28       9.23       0.08  16
+    ms on 32 cores   evaluation       test     stamps       form     factor     sweeps     krylov       team       step  cores used
+    ngspice              8.07       0.00       0.19       0.08      26.89       7.65       0.00      10.41       0.04  32
+    A-LU                 2.89       0.39       0.26       0.08      26.32       7.49       0.00      10.41       0.04  32
+    A-P3                 2.74       0.44       0.28       0.10       9.59       8.55       0.00      11.86       0.04  32
+    A-Y5c                2.89       0.39       0.26       0.08       0.10      34.74      41.32      10.41       0.04  32
+    A-thin               2.89       0.39       0.26       0.08       2.73      15.91      41.32      10.41       0.04  32
+    A-thin-early         2.89       0.38       0.26       0.08       2.73      15.89      41.30      10.33       0.04  32
+class, by the worst case
+  A-LU           no worse: 0.002 of the limit on logic_1k
+  A-P3           no worse: 0.074 of the limit on logic_1k
+  A-Y5c          no worse: 0.003 of the limit on logic_1k
+  A-thin         no worse: 0.003 of the limit on logic_1k
+  A-thin-early   no worse: 0.003 of the limit on logic_1k
+  A-LU-W8        no worse: 0.003 of the limit on tran_post_2k
+  A-thin-W8      no worse: 0.003 of the limit on tran_post_2k
+  A-thin-W16     no worse: 0.011 of the limit on tran_post_2k
+  B-relax        worse: 1.005 of the limit on tran_post_2k
+=== exit 0
+--- job 1: success
+=== command: python3 run.py --baseline; python3 run.py --baseline --full
+  tran tran_chain_100         equal    testbed {'iterations': 589, 'rejected': 0, 'steps': 231} ngspice {'iterations': 589, 'rejected': 0, 'steps': 231} apart 1.3e-10 V
+  tran tran_post_200          equal    testbed {'iterations': 476, 'rejected': 0, 'steps': 231} ngspice {'iterations': 476, 'rejected': 0, 'steps': 231} apart 7.8e-12 V
+  tran ring_100               equal    testbed {'iterations': 507, 'rejected': 0, 'steps': 213} ngspice {'iterations': 507, 'rejected': 0, 'steps': 213} apart 1.3e-10 V
+  tran logic_100              equal    testbed {'iterations': 1110, 'rejected': 1, 'steps': 419} ngspice {'iterations': 1110, 'rejected': 1, 'steps': 419} apart 2.7e-09 V
+  tran sram_100               equal    testbed {'iterations': 352, 'rejected': 3, 'steps': 140} ngspice {'iterations': 352, 'rejected': 3, 'steps': 140} apart 8.7e-12 V
+  tran sampler_100            equal    testbed {'iterations': 625, 'rejected': 0, 'steps': 258} ngspice {'iterations': 625, 'rejected': 0, 'steps': 258} apart 5.4e-12 V
+  tran logic_100_t50          equal    testbed {'iterations': 928, 'rejected': 5, 'steps': 337} ngspice {'iterations': 928, 'rejected': 5, 'steps': 337} apart 7.1e-09 V
+  tran sampler_100_t50        equal    testbed {'iterations': 368, 'rejected': 2, 'steps': 125} ngspice {'iterations': 368, 'rejected': 2, 'steps': 125} apart 7.3e-12 V
+  tran logic_100_rc           equal    testbed {'iterations': 1114, 'rejected': 0, 'steps': 419} ngspice {'iterations': 1114, 'rejected': 0, 'steps': 419} apart 4.7e-09 V
+  tran mesh_100               equal    testbed {'iterations': 267, 'rejected': 0, 'steps': 119} ngspice {'iterations': 267, 'rejected': 0, 'steps': 119} apart 2.8e-11 V
+  tran tran_post_200_shuffled equal    testbed {'iterations': 476, 'rejected': 0, 'steps': 231} ngspice {'iterations': 476, 'rejected': 0, 'steps': 231} apart 7.8e-12 V
+  tran logic_1k               equal    testbed {'iterations': 1180, 'rejected': 5, 'steps': 416} ngspice {'iterations': 1180, 'rejected': 5, 'steps': 416} apart 1.9e-10 V
+  tran pulse_train            equal    testbed {'iterations': 1576, 'rejected': 65, 'steps': 463} ngspice {'iterations': 1576, 'rejected': 65, 'steps': 463} apart 5.0e-12 V
+  tran opamp_loop             equal    testbed {'iterations': 847, 'rejected': 0, 'steps': 419} ngspice {'iterations': 847, 'rejected': 0, 'steps': 419} apart 1.2e-12 V
+  tran opamp_open             equal    testbed {'iterations': 853, 'rejected': 0, 'steps': 419} ngspice {'iterations': 853, 'rejected': 0, 'steps': 419} apart 1.0e-11 V
+  tran chain_analog           equal    testbed {'iterations': 911, 'rejected': 0, 'steps': 419} ngspice {'iterations': 911, 'rejected': 0, 'steps': 419} apart 1.5e-09 V
+  tran sleeper                equal    testbed {'iterations': 1150, 'rejected': 0, 'steps': 543} ngspice {'iterations': 1150, 'rejected': 0, 'steps': 543} apart 8.4e-11 V
+  tran latch                  equal    testbed {'iterations': 828, 'rejected': 0, 'steps': 413} ngspice {'iterations': 828, 'rejected': 0, 'steps': 413} apart 3.1e-11 V
+  tran crossing               equal    testbed {'iterations': 1043, 'rejected': 0, 'steps': 511} ngspice {'iterations': 1043, 'rejected': 0, 'steps': 511} apart 2.3e-12 V
+  tran snap                   equal    testbed {'iterations': 406, 'rejected': 0, 'steps': 172} ngspice {'iterations': 406, 'rejected': 0, 'steps': 172} apart 1.4e-11 V
+  tran crowd                  equal    testbed {'iterations': 920, 'rejected': 0, 'steps': 343} ngspice {'iterations': 920, 'rejected': 0, 'steps': 343} apart 1.7e-10 V
+  op   op_chain_100           equal    testbed {'iterations': 30} ngspice {'iterations': 30, 'ladder': 'plain Newton', 'spread': [30, 30]} apart 1.2e-15 V
+  op   op_mesh_1k             chaotic  testbed {'iterations': 39} ngspice {'iterations': 26, 'ladder': 'plain Newton', 'spread': [28, 37]} apart 2.3e-14 V
+  op   ring_100               chaotic  testbed {'iterations': 55} ngspice {'iterations': 87, 'ladder': 'plain Newton', 'spread': [38, 142]} apart 1.3e-11 V
+  op   logic_100              equal    testbed {'iterations': 26} ngspice {'iterations': 26, 'ladder': 'plain Newton', 'spread': [26, 26]} apart 6.2e-13 V
+  op   sram_100               equal    testbed {'iterations': 7} ngspice {'iterations': 7, 'ladder': 'plain Newton', 'spread': [7, 7]} apart 6.7e-16 V
+  op   sampler_100            equal    testbed {'iterations': 22} ngspice {'iterations': 22, 'ladder': 'plain Newton', 'spread': [22, 22]} apart 3.2e-15 V
+  dc   dc_sweep_64            equal    testbed {'iterations': 226, 'points': 64} ngspice {'iterations': 226, 'points': 64} apart 7.0e-10 V
+  tran tran_chain_1k          equal    testbed {'iterations': 589, 'rejected': 0, 'steps': 231} ngspice {'iterations': 589, 'rejected': 0, 'steps': 231} apart 1.3e-10 V
+  tran tran_post_2k           equal    testbed {'iterations': 476, 'rejected': 0, 'steps': 231} ngspice {'iterations': 476, 'rejected': 0, 'steps': 231} apart 7.7e-12 V
+  tran ring_1k                equal    testbed {'iterations': 507, 'rejected': 0, 'steps': 213} ngspice {'iterations': 507, 'rejected': 0, 'steps': 213} apart 1.3e-10 V
+  tran logic_1k               equal    testbed {'iterations': 1180, 'rejected': 5, 'steps': 416} ngspice {'iterations': 1180, 'rejected': 5, 'steps': 416} apart 1.9e-10 V
+  tran sram_1k                equal    testbed {'iterations': 346, 'rejected': 3, 'steps': 141} ngspice {'iterations': 346, 'rejected': 3, 'steps': 141} apart 9.3e-12 V
+  tran sampler_1k             equal    testbed {'iterations': 662, 'rejected': 0, 'steps': 258} ngspice {'iterations': 662, 'rejected': 0, 'steps': 258} apart 4.6e-12 V
+  tran logic_1k_t50           equal    testbed {'iterations': 1036, 'rejected': 16, 'steps': 341} ngspice {'iterations': 1036, 'rejected': 16, 'steps': 341} apart 3.1e-10 V
+  tran sampler_1k_t50         equal    testbed {'iterations': 371, 'rejected': 2, 'steps': 125} ngspice {'iterations': 371, 'rejected': 2, 'steps': 125} apart 5.2e-12 V
+  tran logic_1k_rc            equal    testbed {'iterations': 1199, 'rejected': 4, 'steps': 416} ngspice {'iterations': 1199, 'rejected': 4, 'steps': 416} apart 8.7e-11 V
+  tran mesh_600               equal    testbed {'iterations': 269, 'rejected': 0, 'steps': 119} ngspice {'iterations': 269, 'rejected': 0, 'steps': 119} apart 2.8e-11 V
+  tran tran_post_200_shuffled equal    testbed {'iterations': 476, 'rejected': 0, 'steps': 231} ngspice {'iterations': 476, 'rejected': 0, 'steps': 231} apart 7.8e-12 V
+  tran sram_10k               equal    testbed {'iterations': 341, 'rejected': 3, 'steps': 141} ngspice {'iterations': 341, 'rejected': 3, 'steps': 141} apart 1.3e-11 V
+  tran pulse_train            equal    testbed {'iterations': 1576, 'rejected': 65, 'steps': 463} ngspice {'iterations': 1576, 'rejected': 65, 'steps': 463} apart 5.0e-12 V
+  tran logic_10k              equal    testbed {'iterations': 286, 'rejected': 0, 'steps': 101} ngspice {'iterations': 286, 'rejected': 0, 'steps': 101} apart 3.4e-11 V
+  tran ring_10k               equal    testbed {'iterations': 268, 'rejected': 0, 'steps': 113} ngspice {'iterations': 268, 'rejected': 0, 'steps': 113} apart 6.0e-11 V
+  tran tran_chain_10k         equal    testbed {'iterations': 589, 'rejected': 0, 'steps': 231} ngspice {'iterations': 589, 'rejected': 0, 'steps': 231} apart 1.3e-10 V
+  tran opamp_loop             equal    testbed {'iterations': 847, 'rejected': 0, 'steps': 419} ngspice {'iterations': 847, 'rejected': 0, 'steps': 419} apart 1.2e-12 V
+  tran opamp_open             equal    testbed {'iterations': 853, 'rejected': 0, 'steps': 419} ngspice {'iterations': 853, 'rejected': 0, 'steps': 419} apart 1.0e-11 V
+  tran chain_analog           equal    testbed {'iterations': 911, 'rejected': 0, 'steps': 419} ngspice {'iterations': 911, 'rejected': 0, 'steps': 419} apart 1.5e-09 V
+  tran sleeper                equal    testbed {'iterations': 1150, 'rejected': 0, 'steps': 543} ngspice {'iterations': 1150, 'rejected': 0, 'steps': 543} apart 8.4e-11 V
+  tran latch                  equal    testbed {'iterations': 828, 'rejected': 0, 'steps': 413} ngspice {'iterations': 828, 'rejected': 0, 'steps': 413} apart 3.1e-11 V
+  tran crossing               equal    testbed {'iterations': 1043, 'rejected': 0, 'steps': 511} ngspice {'iterations': 1043, 'rejected': 0, 'steps': 511} apart 2.3e-12 V
+  tran snap                   equal    testbed {'iterations': 406, 'rejected': 0, 'steps': 172} ngspice {'iterations': 406, 'rejected': 0, 'steps': 172} apart 1.4e-11 V
+  tran crowd                  equal    testbed {'iterations': 920, 'rejected': 0, 'steps': 343} ngspice {'iterations': 920, 'rejected': 0, 'steps': 343} apart 1.7e-10 V
+  op   op_chain_1k            equal    testbed {'iterations': 101} ngspice {'iterations': 101, 'ladder': 'gmin stepping', 'spread': [101, 101]} apart 6.7e-16 V
+  op   op_mesh_1k             chaotic  testbed {'iterations': 39} ngspice {'iterations': 26, 'ladder': 'plain Newton', 'spread': [28, 37]} apart 2.3e-14 V
+  op   op_mesh_1k_shuffled    chaotic  testbed {'iterations': 38} ngspice {'iterations': 33, 'ladder': 'plain Newton', 'spread': [26, 157]} apart 1.3e-11 V
+  op   ring_1k                chaotic  testbed {'iterations': 88} ngspice {'iterations': 87, 'ladder': 'plain Newton', 'spread': [58, 144]} apart 5.7e-08 V
+  op   logic_1k               equal    testbed {'iterations': 36} ngspice {'iterations': 36, 'ladder': 'plain Newton', 'spread': [36, 36]} apart 4.4e-09 V
+  op   sram_1k                equal    testbed {'iterations': 7} ngspice {'iterations': 7, 'ladder': 'plain Newton', 'spread': [7, 7]} apart 1.3e-15 V
+  op   sampler_1k             equal    testbed {'iterations': 29} ngspice {'iterations': 29, 'ladder': 'plain Newton', 'spread': [29, 29]} apart 6.8e-14 V
+  dc   dc_sweep_64            equal    testbed {'iterations': 226, 'points': 64} ngspice {'iterations': 226, 'points': 64} apart 7.0e-10 V
+  dc   dc_sweep_1024          equal    testbed {'iterations': 2141, 'points': 1024} ngspice {'iterations': 2141, 'points': 1024} apart 3.8e-11 V
+=== exit 0
+--- job 3: success
+=== command: python3 ../campaign/combined/combined.py --split --cases logic_10k
+logic_10k: 10444 transistors, 5222 unknowns; ngspice with KLU 7207, 4658, 4573 ms on 1, 16, 32 cores (AMD EPYC 9655P; its threads load, one factors and solves)
+                    steps      rej   rounds    evals   values  factors   sweeps | of limit | ms on 1, 16, 32 cores, card | ngspice over it on 1, 16, 32 | notes
+  ngspice             101        0      286  2986984        0      286      286 |  0.513 |   1901.3    688.7    672.6    650.4 |    3.8    6.8    6.8 | 
+  A-LU                101        0      275   351986        0      275      275 |  0.009 |   1432.7    638.2    635.2    625.5 |    5.0    7.3    7.2 | certified 11 certified_update 6.36e-10
+  A-P3                101        0      327   217394   159108      101      327 |  0.517 |    669.7    315.1    312.1    301.0 |   10.8   14.8   14.7 | certified 13 certified_update 6.36e-10
+  A-Y5c               101        0      275   351995        0       13     1669 |  0.009 |    519.9    269.7    268.5      nan |   13.9   17.3   17.0 | certified 11 certified_update 6.86e-10
+  A-thin              101        0      275   351993        0       13     1670 |  0.009 |    306.8     96.4     95.2      nan |   23.5   48.3   48.1 | certified 11 certified_update 6.61e-10
+  A-thin-early        101        0      275   351993        0       13     1659 |  0.009 |    304.6     95.3     94.1      nan |   23.7   48.9   48.6 | early 11
+  A-LU-W8             101        0       62   661514        0      479      479 |  0.015 |   2517.9    264.0    213.7    426.3 |    2.9   17.6   21.4 | moved 57
+  A-thin-W8           101        0       62   661523        0       23     3330 |  0.015 |    615.2    112.7     81.2      nan |   11.7   41.3   56.3 | moved 57
+  A-thin-W16          101        0       36   794868        0       19     3752 |  0.010 |    689.9    147.0     91.8      nan |   10.4   31.7   49.8 | moved 30
+  B-relax             101        0       94  1111732        0        0        0 |  0.995 total |    339.4     23.3     13.8      nan |   21.2  199.6  331.5 | moved 12 path_ms 1.03 sweeps_of_steps 7.16
+    ms on  1 cores   evaluation       test     stamps       form     factor     sweeps     krylov       team       step  cores used
+    ngspice            510.97       0.00      14.93       6.50    1288.54      77.18       0.00       0.00       3.16  1
+    A-LU                60.36      29.87      19.63       6.50    1238.98      74.21       0.00       0.00       3.16  1
+    A-P3                57.70      35.51      22.35       7.73     455.04      88.25       0.00       0.00       3.16  1
+    A-Y5c               60.35      29.87      19.63       6.50      40.93     276.01      83.38       0.00       3.16  1
+    A-thin              60.35      29.87      19.63       6.50      17.67      86.18      83.47       0.00       3.16  1
+    A-thin-early        60.35      28.72      19.63       6.25      17.67      85.61      83.23       0.00       3.16  1
+    ms on 16 cores   evaluation       test     stamps       form     factor     sweeps     krylov       team       step  cores used
+    ngspice             32.08       0.00       0.93       0.41     560.23      77.18       0.00      17.64       0.20  16
+    A-LU                 3.96       1.87       1.23       0.41     538.69      74.21       0.00      17.64       0.20  16
+    A-P3                 3.79       2.22       1.40       0.48     197.84      88.25       0.00      20.97       0.20  16
+    A-Y5c                3.96       1.87       1.23       0.41      17.79     210.69      15.91      17.64       0.20  16
+    A-thin               3.96       1.87       1.23       0.41      17.67      37.47      15.92      17.64       0.20  16
+    A-thin-early         3.96       1.80       1.23       0.39      17.67      37.22      15.86      16.96       0.20  16
+    ms on 32 cores   evaluation       test     stamps       form     factor     sweeps     krylov       team       step  cores used
+    ngspice             16.04       0.00       0.47       0.20     560.23      77.18       0.00      18.36       0.10  32
+    A-LU                 2.08       0.93       0.61       0.20     538.69      74.21       0.00      18.36       0.10  32
+    A-P3                 1.99       1.11       0.70       0.24     197.84      88.25       0.00      21.83       0.10  32
+    A-Y5c                2.08       0.93       0.61       0.20      17.79     210.69      17.72      18.36       0.10  32
+    A-thin               2.08       0.93       0.61       0.20      17.67      37.47      17.73      18.36       0.10  32
+    A-thin-early         2.08       0.90       0.61       0.20      17.67      37.22      17.67      17.66       0.10  32
+class, by the worst case
+  A-LU           no worse: 0.009 of the limit on logic_10k
+  A-P3           no worse: 0.517 of the limit on logic_10k
+  A-Y5c          no worse: 0.009 of the limit on logic_10k
+  A-thin         no worse: 0.009 of the limit on logic_10k
+  A-thin-early   no worse: 0.009 of the limit on logic_10k
+  A-LU-W8        no worse: 0.015 of the limit on logic_10k
+  A-thin-W8      no worse: 0.015 of the limit on logic_10k
+  A-thin-W16     no worse: 0.010 of the limit on logic_10k
+  B-relax        no worse: 0.995 of the limit on logic_10k
+=== exit 0
+--- job 2: success
+=== command: python3 run.py r5t-R1
+r5t-R1: First-order replay (tolerance)
+  case                  steps      rej   rounds    iters    evals   values  factors |  error | at equal error: evaluations, time on 1, 16, 32 cores, card
+  tran_chain_100          231        0      589      589    58900        0      589 |
+                          231        0      589      589    16902        0      589 |  1.00x |  3.48   2.49  1.13  1.13  1.00
+  tran_post_200           231        0      476      476    95200        0      476 |
+                          231        0      476      476     5277        0      476 |  1.00x | 18.04   2.64  1.14  1.11  1.00
+  ring_100                213        0      507      507    46644        0      507 |
+                          213        0      507      507    26902        0      507 |  1.00x |  1.73   1.50  1.05  1.05  1.00
+  logic_100               419        1     1110     1110   108780        0     1110 |
+                          419        1     1110     1110    89145        0     1110 |  1.00x |  1.22   1.16  0.99  0.99  1.00
+  sram_100                140        3      352      352    32384        0      352 |
+                          140        3      352      352    22954        0      352 |  1.00x |  1.41   1.27  1.05  1.05  1.00
+  sampler_100             258        0      625      625    65000        0      625 |
+                          258        0      625      625    54848        0      625 |  1.00x |  1.19   1.09  1.00  1.00  1.00
+  logic_100_t50           337        5      928      928    90944        0      928 |
+                          337        5      928      928    74976        0      928 |  1.00x |  1.21   1.15  0.99  0.99  1.00
+  sampler_100_t50         125        2      368      368    38272        0      368 |
+                          125        2      368      368    32904        0      368 |  1.00x |  1.16   1.07  1.00  1.00  1.00
+  logic_100_rc            419        0     1114     1114   109172        0     1114 |
+                          419        0     1114     1114    86815        0     1114 |  1.00x |  1.26   1.18  0.99  0.99  1.00
+  mesh_100                119        0      267      267    34176        0      267 |
+                          119        0      267      267    27855        0      267 |  1.00x |  1.23   1.03  1.00  1.00  1.00
+  tran_post_200_shuffled      231        0      476      476    95200        0      476 |
+                          231        0      476      476     5277        0      476 |  1.00x | 18.04   2.64  1.14  1.11  1.00
+  logic_1k                416        5     1180     1180  1234280        0     1180 |
+                          416        5     1180     1180   663639        0     1180 |  1.00x |  1.86   1.50  1.11  1.07  1.00
+  pulse_train             463       65     1576     1576     3152        0     1576 |
+                          463       65     1576     1576     3092        0     1576 |  1.00x |  1.02   1.00  1.00  1.00  1.00
+  opamp_loop              419        0      847      847     5929        0      847 |
+                          419        0      847      847     5344        0      847 |  1.00x |  1.11   1.01  1.01  1.01  1.00
+  opamp_open              419        0      853      853     5971        0      853 |
+                          419        0      853      853     4546        0      853 |  1.00x |  1.31   1.02  1.02  1.02  1.00
+  chain_analog            419        0      911      911    14576        0      911 |
+                          419        0      911      911     9145        0      911 |  1.00x |  1.59   1.20  0.99  0.99  1.00
+  sleeper                 543        0     1150     1150    18400        0     1150 |
+                          543        0     1150     1150    11634        0     1150 |  1.00x |  1.58   1.39  1.27  1.27  1.00
+  latch                   413        0      828      828     9936        0      828 |
+                          413        0      828      828     7888        0      828 |  1.00x |  1.26   1.18  1.04  1.04  1.00
+  crossing                511        0     1043     1043     6258        0     1043 |
+                          511        0     1043     1043     5852        0     1043 |  1.00x |  1.07   0.98  0.98  0.98  1.00
+  snap                    172        0      406      406     4872        0      406 |
+                          172        0      406      406     4186        0      406 |  1.00x |  1.16   1.10  1.03  1.03  1.00
+  crowd                   343        0      920      920   772800        0      920 |
+                          343        0      920      920   522638        0      920 |  1.00x |  1.48   1.33  1.14  1.08  1.00
+  quiet, mean                                                                       |        |  7.93   2.56  1.14  1.12  1.00
+  busy, mean                                                                        |        |  1.37   1.25  1.02  1.02  1.00
+  truncation, mean                                                                  |        |  1.19   1.11  1.00  1.00  1.00
+  linear, mean                                                                      |        |  1.24   1.10  1.00  1.00  1.00
+  shuffled, mean                                                                    |        | 18.04   2.64  1.14  1.11  1.00
+  large, mean                                                                       |        |  1.86   1.50  1.11  1.07  1.00
+  edges, mean                                                                       |        |  1.02   1.00  1.00  1.00  1.00
+  gain, mean                                                                        |        |  1.32   1.08  1.01  1.01  1.00
+  attack, mean                                                                      |        |  1.30   1.19  1.09  1.08  1.00
+  case                  steps      rej   rounds    iters    evals   values  factors |  error | at equal error: evaluations, time on 1, 16, 32 cores, card
+  dc_sweep_64              64        0      226      226    22600        0      226 |
+                           64        0      226      226     2980        0      226 |  0.00x |  7.58   3.71  1.14  1.14  1.00
+  sweep, mean                                                                       |        |  7.58   3.71  1.14  1.14  1.00
+  accuracy: added error of ngspice and of the idea, worst node and time, rms (V); its share of the limit
+  tran_chain_100         grid kept   1.4e-03 1.4e-03, 1.0e-04 1.0e-04 |   1.00 
+  tran_post_200          grid kept   3.8e-05 3.8e-05, 2.2e-06 2.2e-06 |   1.00 
+  ring_100               grid kept   2.5e-03 2.5e-03, 2.4e-04 2.4e-04 |   1.00 
+  logic_100              grid kept   8.3e-04 8.3e-04, 2.2e-05 2.2e-05 |   1.00 
+  sram_100               grid kept   1.6e-04 1.6e-04, 8.4e-06 8.4e-06 |   0.30 
+  sampler_100            grid kept   1.6e-04 1.6e-04, 9.7e-06 9.7e-06 |   0.59 
+  logic_100_t50          grid kept   6.4e-04 6.4e-04, 2.1e-05 2.1e-05 |   0.82 
+  sampler_100_t50        grid kept   1.2e-04 1.2e-04, 1.1e-05 1.1e-05 |   0.65 
+  logic_100_rc           grid kept   8.3e-04 8.3e-04, 2.1e-05 2.1e-05 |   1.00 
+  mesh_100               grid kept   1.5e-04 1.5e-04, 3.0e-05 3.0e-05 |   1.00 
+  tran_post_200_shuffled grid kept   3.8e-05 3.8e-05, 2.2e-06 2.2e-06 |   1.00 
+  logic_1k               grid kept   8.7e-04 8.7e-04, 5.7e-06 5.7e-06 |   1.00 
+  pulse_train            grid kept   1.1e-04 1.1e-04, 1.4e-05 1.4e-05 |   0.51 
+  opamp_loop             grid kept   6.2e-06 6.2e-06, 1.7e-06 1.7e-06 |   1.00 
+  opamp_open             grid kept   1.0e-05 1.0e-05, 5.7e-07 5.7e-07 |   1.00 
+  chain_analog           grid kept   1.1e-03 1.1e-03, 3.5e-05 3.5e-05 |   0.72 
+  sleeper                grid kept   4.5e-04 4.5e-04, 2.8e-05 2.8e-05 |   1.00 
+  latch                  grid kept   5.4e-04 5.4e-04, 5.9e-05 5.9e-05 |   1.00 
+  crossing               grid kept   7.7e-05 7.7e-05, 6.3e-06 6.3e-06 |   1.00 
+  snap                   grid kept   2.4e-03 2.4e-03, 3.5e-04 3.5e-04 |   1.00 
+  crowd                  grid kept   2.3e-04 2.3e-04, 6.4e-06 6.4e-06 |   1.00 
+  class: no worse on these cases; nearest its limit on tran_chain_100, 1.00 of it
+  kill line: under 1.3x fewer evaluations on random logic of 1,000 transistors (r5 timeloop), or any change of steps or iterations on a transient case
+  SURVIVES
+  runs/r5t-R1.fast.json
+=== exit 0
+--- job 9: failure
+=== command: REPEATS=5 python3 ../campaign/combined/time.py logic_10k,sram_10k,ring_10k,tran_chain_10k,tran_post_2k,logic_1k a-timed / ci-relax-timed
+AMD EPYC 7763 64-Core Processor; load 1.35
+logic_10k
+  ngspice KLU                                    12229.6 ms (12064.7 to 12363.1)
+  a-timed                                          568.5 ms (557.4 to 580.9)  21.5x
+    parts: assemble_s 0.08974, bound_s 0.009431, evaluate_s 0.12, factor_s 0.01965, krylov_s 0.2462, linear_s 0.2765, loop_s 0.5716, orthogonal_s 0.0163, product_s 0.05823, publish_s 0.01796, setup_s 0.007458, sweep_s 0.1202, test_s 0.05101
+    steps 101, rejected 0, iterations 286, evaluations 351993, factors 13, solves 1670; added error {'worst': 1.31165604889e-06, 'rms': 2.07630402557e-08}
+  ci-relax-timed                                  1634.0 ms (1568.7 to 1660.0)  7.5x
+    parts: bound_ms 344.9, evaluate_ms 406.4, gather_ms 300.6, loop_ms 1542, solve_ms 460.1, step_ms 7.284
+    steps 101, rejected 0, iterations 1176, evaluations 1137068, factors 0, solves 0; added error {'worst': 2.04008382942e-06, 'rms': 5.04022669421e-08}
+refused: a block of 130 unknowns: this program takes up to 8
+=== exit 1
+--- job 8: success
+=== command: python3 ../campaign/combined/combined.py --split --cases opamp_loop,opamp_open,chain_analog,sleeper,latch,crossing,snap,crowd
+opamp_loop: 7 transistors, 5 unknowns; ngspice with KLU at least 5, 0, 0 ms on 1, 16, 32 cores (AMD EPYC 9655P; its threads load, one factors and solves; loading alone, priced)
+                    steps      rej   rounds    evals   values  factors   sweeps | of limit | ms on 1, 16, 32 cores, card | ngspice over it on 1, 16, 32 | notes
+  ngspice             419        0      847     5929        0      847      847 |  1.000 |      1.3      1.3      1.3     29.3 |    4.2    0.3    0.1 | 
+  A-LU                419        0      602     3016        0      602      602 |  0.010 |      0.9      0.9      0.9     29.3 |    5.6    0.3    0.2 | certified 245 certified_update 1.4e-12
+  A-P3                419        0      695     2635      539      419      695 |  0.013 |      1.0      1.0      1.0     29.3 |    5.4    0.3    0.2 | certified 152 certified_update 1.4e-12
+  A-Y5c               419        0      602     3016        0       12     1888 |  0.010 |      1.0      1.0      1.0      nan |    5.4    0.3    0.2 | certified 245 certified_update 6.29e-07
+  A-thin              419        0      602     3016        0       12     1888 |  0.010 |      1.0      1.0      1.0      nan |    5.3    0.3    0.2 | certified 245 certified_update 6.29e-07
+  A-thin-early        419        0      568     2982        0       12     1657 |  0.009 |      0.9      0.9      0.9      nan |    5.7    0.4    0.2 | certified 48 certified_update 3.81e-07 early 231
+  A-LU-W8             419        0      108     3622        0      860      860 |  0.010 |      1.1      0.3      0.3      4.0 |    4.6    1.1    0.6 | 
+  A-thin-W8           419        0      108     3622        0       12     2160 |  0.010 |      1.2      0.4      0.4      nan |    4.4    0.9    0.5 | 
+  A-thin-W16          419        0       57     4300        0       12     2460 |  0.008 |      1.3      0.3      0.3      nan |    4.0    1.1    0.6 | certified 1 certified_update 5.67e-07
+  B-relax             419        0      102     2934        0        0        0 |  0.995 total |      0.7      0.8      0.8      nan |    7.6    0.4    0.2 | path_ms 0.589 sweeps_of_steps 1.93
+    ms on  1 cores   evaluation       test     stamps       form     factor     sweeps     krylov       team       step  cores used
+    ngspice              1.16       0.00       0.03       0.02       0.03       0.02       0.00       0.00       0.01  1
+    A-LU                 0.79       0.06       0.04       0.02       0.02       0.01       0.00       0.00       0.01  1
+    A-P3                 0.82       0.06       0.04       0.02       0.01       0.01       0.00       0.00       0.01  1
+    A-Y5c                0.79       0.06       0.04       0.02       0.00       0.01       0.05       0.00       0.01  1
+    A-thin               0.79       0.06       0.04       0.02       0.00       0.04       0.05       0.00       0.01  1
+    A-thin-early         0.74       0.04       0.04       0.02       0.00       0.03       0.04       0.00       0.01  1
+    ms on 16 cores   evaluation       test     stamps       form     factor     sweeps     krylov       team       step  cores used
+    ngspice              1.16       0.00       0.03       0.02       0.03       0.02       0.00       0.00       0.01  1
+    A-LU                 0.79       0.06       0.04       0.02       0.02       0.01       0.00       0.00       0.01  1
+    A-P3                 0.82       0.06       0.04       0.02       0.01       0.01       0.00       0.00       0.01  1
+    A-Y5c                0.79       0.06       0.04       0.02       0.00       0.01       0.05       0.00       0.01  1
+    A-thin               0.79       0.06       0.04       0.02       0.00       0.04       0.05       0.00       0.01  1
+    A-thin-early         0.74       0.04       0.04       0.02       0.00       0.03       0.04       0.00       0.01  1
+    ms on 32 cores   evaluation       test     stamps       form     factor     sweeps     krylov       team       step  cores used
+    ngspice              1.16       0.00       0.03       0.02       0.03       0.02       0.00       0.00       0.01  1
+    A-LU                 0.79       0.06       0.04       0.02       0.02       0.01       0.00       0.00       0.01  1
+    A-P3                 0.82       0.06       0.04       0.02       0.01       0.01       0.00       0.00       0.01  1
+    A-Y5c                0.79       0.06       0.04       0.02       0.00       0.01       0.05       0.00       0.01  1
+    A-thin               0.79       0.06       0.04       0.02       0.00       0.04       0.05       0.00       0.01  1
+    A-thin-early         0.74       0.04       0.04       0.02       0.00       0.03       0.04       0.00       0.01  1
+opamp_open: 7 transistors, 4 unknowns; ngspice with KLU at least 5, 0, 0 ms on 1, 16, 32 cores (AMD EPYC 9655P; its threads load, one factors and solves; loading alone, priced)
+                    steps      rej   rounds    evals   values  factors   sweeps | of limit | ms on 1, 16, 32 cores, card | ngspice over it on 1, 16, 32 | notes
+  ngspice             419        0      853     5971        0      853      853 |  1.000 |      1.3      1.3      1.3     29.5 |    4.3    0.3    0.1 | 
+  A-LU                419        0      654     2673        0      654      654 |  0.100 |      1.0      1.0      1.0     29.5 |    5.3    0.3    0.2 | certified 199 certified_update 1.16e-10
+  A-P3                419        0      698     2037      738      419      698 |  0.096 |      1.0      1.0      1.0     29.4 |    5.5    0.3    0.2 | certified 154 certified_update 1.16e-10
+  A-Y5c               419        0      654     2673        0       12     2293 |  0.098 |      1.0      1.0      1.0      nan |    5.1    0.3    0.2 | certified 199 certified_update 2.1e-06
+  A-thin              419        0      654     2673        0       12     2293 |  0.098 |      1.1      1.1      1.1      nan |    5.1    0.3    0.2 | certified 199 certified_update 2.1e-06
+  A-thin-early        419        0      652     2671        0       12     2221 |  0.100 |      1.0      1.0      1.0      nan |    5.1    0.3    0.2 | certified 129 certified_update 2.1e-06 early 72
+  A-LU-W8             419        0      115     3334        0      914      914 |  0.051 |      1.2      0.3      0.3      4.2 |    4.4    1.1    0.6 | 
+  A-thin-W8           419        0      115     3334        0       12     2687 |  0.050 |      1.3      0.4      0.4      nan |    4.2    0.9    0.5 | 
+  A-thin-W16          419        0       64     4110        0       12     3113 |  0.055 |      1.4      0.3      0.3      nan |    3.7    1.2    0.6 | 
+  B-relax             419        0      148     5983        0        0        0 |  1.003 total OVER |      1.3      1.6      1.7      nan |    4.0    0.2    0.1 | path_ms 0.689 sweeps_of_steps 2.82
+    ms on  1 cores   evaluation       test     stamps       form     factor     sweeps     krylov       team       step  cores used
+    ngspice              1.17       0.00       0.03       0.02       0.01       0.01       0.00       0.00       0.01  1
+    A-LU                 0.86       0.06       0.04       0.02       0.01       0.01       0.00       0.00       0.01  1
+    A-P3                 0.82       0.06       0.04       0.02       0.01       0.01       0.00       0.00       0.01  1
+    A-Y5c                0.86       0.06       0.04       0.02       0.00       0.01       0.05       0.00       0.01  1
+    A-thin               0.86       0.06       0.04       0.02       0.00       0.02       0.05       0.00       0.01  1
+    A-thin-early         0.85       0.05       0.04       0.02       0.00       0.02       0.04       0.00       0.01  1
+    ms on 16 cores   evaluation       test     stamps       form     factor     sweeps     krylov       team       step  cores used
+    ngspice              1.17       0.00       0.03       0.02       0.01       0.01       0.00       0.00       0.01  1
+    A-LU                 0.86       0.06       0.04       0.02       0.01       0.01       0.00       0.00       0.01  1
+    A-P3                 0.82       0.06       0.04       0.02       0.01       0.01       0.00       0.00       0.01  1
+    A-Y5c                0.86       0.06       0.04       0.02       0.00       0.01       0.05       0.00       0.01  1
+    A-thin               0.86       0.06       0.04       0.02       0.00       0.02       0.05       0.00       0.01  1
+    A-thin-early         0.85       0.05       0.04       0.02       0.00       0.02       0.04       0.00       0.01  1
+    ms on 32 cores   evaluation       test     stamps       form     factor     sweeps     krylov       team       step  cores used
+    ngspice              1.17       0.00       0.03       0.02       0.01       0.01       0.00       0.00       0.01  1
+    A-LU                 0.86       0.06       0.04       0.02       0.01       0.01       0.00       0.00       0.01  1
+    A-P3                 0.82       0.06       0.04       0.02       0.01       0.01       0.00       0.00       0.01  1
+    A-Y5c                0.86       0.06       0.04       0.02       0.00       0.01       0.05       0.00       0.01  1
+    A-thin               0.86       0.06       0.04       0.02       0.00       0.02       0.05       0.00       0.01  1
+    A-thin-early         0.85       0.05       0.04       0.02       0.00       0.02       0.04       0.00       0.01  1
+chain_analog: 16 transistors, 8 unknowns; ngspice with KLU at least 13, 1, 0 ms on 1, 16, 32 cores (AMD EPYC 9655P; its threads load, one factors and solves; loading alone, priced)
+                    steps      rej   rounds    evals   values  factors   sweeps | of limit | ms on 1, 16, 32 cores, card | ngspice over it on 1, 16, 32 | notes
+  ngspice             419        0      911    14576        0      911      911 |  0.718 |      2.7      1.7      1.7     31.5 |    4.9    0.5    0.2 | 
+  A-LU                419        0      857     6353        0      857      857 |  0.002 |      1.8      1.7      1.7     31.5 |    7.2    0.5    0.2 | certified 54 certified_update 3.32e-10
+  A-P3           refused: ce-certify: a certified round was not empty
+  A-Y5c               419        0      857     6357        0       12     4961 |  0.003 |      2.2      2.0      2.0      nan |    6.0    0.4    0.2 | certified 54 certified_update 6.48e-06
+  A-thin              419        0      857     6357        0       12     4961 |  0.003 |      2.2      2.0      2.0      nan |    6.0    0.4    0.2 | certified 54 certified_update 6.48e-06
+  A-thin-early        419        0      857     6357        0       12     4944 |  0.003 |      2.2      2.0      2.0      nan |    6.0    0.4    0.2 | certified 37 certified_update 6.48e-06 early 17
+  A-LU-W8             419        0      123     7668        0      978      978 |  0.003 |      2.2      0.4      0.4      4.6 |    6.0    2.1    1.1 | 
+  A-thin-W8           419        0      123     7678        0       12     5715 |  0.002 |      2.6      0.7      0.7      nan |    5.0    1.2    0.6 | 
+  A-thin-W16          419        0       78    10792        0       12     7417 |  0.005 |      3.5      0.6      0.6      nan |    3.7    1.3    0.7 | moved 27
+  B-relax             419        0      185    20090        0        0        0 |  1.000 total OVER |      4.3      5.6      6.2      nan |    3.0    0.1    0.1 | path_ms 0.897 sweeps_of_steps 3.51
+    ms on  1 cores   evaluation       test     stamps       form     factor     sweeps     krylov       team       step  cores used
+    ngspice              2.49       0.00       0.07       0.03       0.03       0.02       0.00       0.00       0.02  1
+    A-LU                 1.47       0.15       0.10       0.03       0.02       0.02       0.00       0.00       0.02  1
+    A-Y5c                1.47       0.15       0.10       0.03       0.00       0.10       0.31       0.00       0.02  1
+    A-thin               1.47       0.15       0.10       0.03       0.00       0.09       0.31       0.00       0.02  1
+    A-thin-early         1.47       0.14       0.10       0.03       0.00       0.09       0.31       0.00       0.02  1
+    ms on 16 cores   evaluation       test     stamps       form     factor     sweeps     krylov       team       step  cores used
+    ngspice              1.25       0.00       0.04       0.01       0.03       0.02       0.00       0.37       0.01  2
+    A-LU                 1.15       0.07       0.05       0.01       0.02       0.02       0.00       0.37       0.01  2
+    A-Y5c                1.15       0.07       0.05       0.01       0.00       0.07       0.31       0.37       0.01  2
+    A-thin               1.15       0.07       0.05       0.01       0.00       0.06       0.31       0.37       0.01  2
+    A-thin-early         1.15       0.07       0.05       0.01       0.00       0.06       0.31       0.37       0.01  2
+    ms on 32 cores   evaluation       test     stamps       form     factor     sweeps     krylov       team       step  cores used
+    ngspice              1.25       0.00       0.04       0.01       0.03       0.02       0.00       0.37       0.01  2
+    A-LU                 1.15       0.07       0.05       0.01       0.02       0.02       0.00       0.37       0.01  2
+    A-Y5c                1.15       0.07       0.05       0.01       0.00       0.07       0.31       0.37       0.01  2
+    A-thin               1.15       0.07       0.05       0.01       0.00       0.06       0.31       0.37       0.01  2
+    A-thin-early         1.15       0.07       0.05       0.01       0.00       0.06       0.31       0.37       0.01  2
+sleeper: 16 transistors, 8 unknowns; ngspice with KLU at least 16, 1, 1 ms on 1, 16, 32 cores (AMD EPYC 9655P; its threads load, one factors and solves; loading alone, priced)
+                    steps      rej   rounds    evals   values  factors   sweeps | of limit | ms on 1, 16, 32 cores, card | ngspice over it on 1, 16, 32 | notes
+  ngspice             543        0     1150    18400        0     1150     1150 |  1.000 |      3.4      2.2      2.2     39.7 |    4.9    0.5    0.2 | 
+  A-LU                543        0      724    10106        0      724      724 |  0.000 |      2.2      1.6      1.6     39.7 |    7.4    0.6    0.3 | certified 426 certified_update 3.13e-10
+  A-P3                543        0      736     8116     2233      543      736 |  0.032 |      2.1      1.6      1.6     39.9 |    7.7    0.6    0.3 | certified 418 certified_update 3.05e-10
+  A-Y5c               543        0      724    10106        0       18     2561 |  0.000 |      2.3      1.7      1.7      nan |    7.1    0.6    0.3 | certified 426 certified_update 7.3e-06
+  A-thin              543        0      724    10106        0       18     2561 |  0.000 |      2.3      1.7      1.7      nan |    7.1    0.6    0.3 | certified 426 certified_update 7.3e-06
+  A-thin-early        543        0      722    10100        0       18     2169 |  0.000 |      2.2      1.5      1.5      nan |    7.4    0.7    0.3 | certified 36 certified_update 7.3e-06 early 392
+  A-LU-W8             543        0      155    11525        0     1235     1235 |  0.000 |      2.6      0.5      0.5      5.7 |    6.2    2.3    1.1 | moved 17
+  A-thin-W8           543        0      155    11525        0       22     3472 |  0.000 |      2.8      0.6      0.6      nan |    5.9    1.9    0.9 | moved 17
+  A-thin-W16          543        0       84    12803        0       18     4048 |  0.000 |      3.1      0.5      0.4      nan |    5.4    1.9    1.2 | moved 12
+  B-relax             543        0      233    22749        0        0        0 |  1.018 total OVER |      5.2      6.9      7.6      nan |    3.1    0.1    0.1 | moved 6 path_ms 0.808 sweeps_of_steps 3.37
+    ms on  1 cores   evaluation       test     stamps       form     factor     sweeps     krylov       team       step  cores used
+    ngspice              3.15       0.00       0.09       0.04       0.03       0.03       0.00       0.00       0.03  1
+    A-LU                 1.82       0.18       0.10       0.04       0.02       0.02       0.00       0.00       0.03  1
+    A-P3                 1.75       0.18       0.10       0.04       0.02       0.02       0.00       0.00       0.03  1
+    A-Y5c                1.82       0.18       0.10       0.04       0.00       0.05       0.10       0.00       0.03  1
+    A-thin               1.82       0.18       0.10       0.04       0.00       0.05       0.10       0.00       0.03  1
+    A-thin-early         1.82       0.12       0.10       0.02       0.00       0.04       0.10       0.00       0.03  1
+    ms on 16 cores   evaluation       test     stamps       form     factor     sweeps     krylov       team       step  cores used
+    ngspice              1.57       0.00       0.05       0.02       0.03       0.03       0.00       0.47       0.01  2
+    A-LU                 0.95       0.09       0.05       0.02       0.02       0.02       0.00       0.47       0.01  2
+    A-P3                 0.91       0.09       0.05       0.02       0.02       0.02       0.00       0.47       0.01  2
+    A-Y5c                0.95       0.09       0.05       0.02       0.00       0.04       0.10       0.47       0.01  2
+    A-thin               0.95       0.09       0.05       0.02       0.00       0.03       0.10       0.47       0.01  2
+    A-thin-early         0.95       0.06       0.05       0.01       0.00       0.03       0.10       0.31       0.01  2
+    ms on 32 cores   evaluation       test     stamps       form     factor     sweeps     krylov       team       step  cores used
+    ngspice              1.57       0.00       0.05       0.02       0.03       0.03       0.00       0.47       0.01  2
+    A-LU                 0.95       0.09       0.05       0.02       0.02       0.02       0.00       0.47       0.01  2
+    A-P3                 0.91       0.09       0.05       0.02       0.02       0.02       0.00       0.47       0.01  2
+    A-Y5c                0.95       0.09       0.05       0.02       0.00       0.04       0.10       0.47       0.01  2
+    A-thin               0.95       0.09       0.05       0.02       0.00       0.03       0.10       0.47       0.01  2
+    A-thin-early         0.95       0.06       0.05       0.01       0.00       0.03       0.10       0.31       0.01  2
+latch: 12 transistors, 4 unknowns; ngspice with KLU at least 9, 1, 0 ms on 1, 16, 32 cores (AMD EPYC 9655P; its threads load, one factors and solves; loading alone, priced)
+                    steps      rej   rounds    evals   values  factors   sweeps | of limit | ms on 1, 16, 32 cores, card | ngspice over it on 1, 16, 32 | notes
+  ngspice             413        0      828     9936        0      828      828 |  1.000 |      2.4      1.5      1.5     28.6 |    3.7    0.4    0.2 | 
+  A-LU                413        0      677     5128        0      677      677 |  0.001 |      1.5      1.3      1.3     28.6 |    5.8    0.4    0.2 | certified 151 certified_update 1.07e-10
+  A-P3                413        0      682     3767     1394      413      682 |  0.000 |      1.4      1.2      1.2     28.6 |    6.3    0.4    0.2 | certified 147 certified_update 2.23e-10
+  A-Y5c               413        0      677     5128        0       12     1861 |  0.001 |      1.5      1.3      1.3      nan |    5.8    0.4    0.2 | certified 151 certified_update 8.72e-06
+  A-thin              413        0      677     5128        0       12     1861 |  0.001 |      1.5      1.4      1.4      nan |    5.7    0.4    0.2 | certified 151 certified_update 8.72e-06
+  A-thin-early        413        0      647     5036        0       12     1737 |  0.002 |      1.5      1.2      1.2      nan |    6.0    0.4    0.2 | certified 57 certified_update 8.72e-06 early 124
+  A-LU-W8             413        0      110     6122        0      874      874 |  0.004 |      1.8      0.3      0.3      4.1 |    5.0    1.7    0.8 | 
+  A-thin-W8           413        0      110     6122        0       12     2102 |  0.002 |      1.8      0.4      0.4      nan |    5.0    1.6    0.8 | 
+  A-thin-W16          413        0       60     7127        0       12     2439 |  0.013 |      2.0      0.3      0.3      nan |    4.4    1.8    1.0 | 
+  B-relax             413        0       99     4948        0        0        0 |  1.078 total OVER |      1.1      0.7      0.8      nan |    8.1    0.8    0.4 | path_ms 0.473 sweeps_of_steps 1.91
+    ms on  1 cores   evaluation       test     stamps       form     factor     sweeps     krylov       team       step  cores used
+    ngspice              2.27       0.00       0.05       0.03       0.01       0.01       0.00       0.00       0.02  1
+    A-LU                 1.29       0.10       0.07       0.03       0.01       0.01       0.00       0.00       0.02  1
+    A-P3                 1.20       0.10       0.07       0.03       0.00       0.01       0.00       0.00       0.02  1
+    A-Y5c                1.29       0.10       0.07       0.03       0.00       0.00       0.03       0.00       0.02  1
+    A-thin               1.29       0.10       0.07       0.03       0.00       0.01       0.03       0.00       0.02  1
+    A-thin-early         1.25       0.08       0.07       0.02       0.00       0.01       0.03       0.00       0.02  1
+    ms on 16 cores   evaluation       test     stamps       form     factor     sweeps     krylov       team       step  cores used
+    ngspice              1.13       0.00       0.03       0.01       0.01       0.01       0.00       0.34       0.01  2
+    A-LU                 0.87       0.05       0.03       0.01       0.01       0.01       0.00       0.34       0.01  2
+    A-P3                 0.79       0.05       0.03       0.01       0.00       0.01       0.00       0.34       0.01  2
+    A-Y5c                0.87       0.05       0.03       0.01       0.00       0.00       0.03       0.34       0.01  2
+    A-thin               0.87       0.05       0.03       0.01       0.00       0.01       0.03       0.34       0.01  2
+    A-thin-early         0.83       0.04       0.03       0.01       0.00       0.01       0.03       0.29       0.01  2
+    ms on 32 cores   evaluation       test     stamps       form     factor     sweeps     krylov       team       step  cores used
+    ngspice              1.13       0.00       0.03       0.01       0.01       0.01       0.00       0.34       0.01  2
+    A-LU                 0.87       0.05       0.03       0.01       0.01       0.01       0.00       0.34       0.01  2
+    A-P3                 0.79       0.05       0.03       0.01       0.00       0.01       0.00       0.34       0.01  2
+    A-Y5c                0.87       0.05       0.03       0.01       0.00       0.00       0.03       0.34       0.01  2
+    A-thin               0.87       0.05       0.03       0.01       0.00       0.01       0.03       0.34       0.01  2
+    A-thin-early         0.83       0.04       0.03       0.01       0.00       0.01       0.03       0.29       0.01  2
+crossing: 6 transistors, 9 unknowns; ngspice with KLU at least 6, 0, 0 ms on 1, 16, 32 cores (AMD EPYC 9655P; its threads load, one factors and solves; loading alone, priced)
+                    steps      rej   rounds    evals   values  factors   sweeps | of limit | ms on 1, 16, 32 cores, card | ngspice over it on 1, 16, 32 | notes
+  ngspice             511        0     1043     6258        0     1043     1043 |  1.000 |      1.6      1.6      1.6     36.1 |    3.5    0.2    0.1 | 
+  A-LU                511        0      998     5196        0      998      998 |  0.000 |      1.6      1.6      1.6     36.0 |    3.6    0.2    0.1 | certified 45 certified_update 3.94e-13
+  A-P3                511        0     1001     2839     2420      511     1001 |  0.013 |      1.4      1.4      1.4     36.1 |    4.0    0.3    0.1 | certified 44 certified_update 3.94e-13
+  A-Y5c               511        0      998     5196        0       14     4470 |  0.000 |      1.8      1.8      1.8      nan |    3.1    0.2    0.1 | certified 45 certified_update 3.63e-06
+  A-thin              511        0      998     5196        0       14     4470 |  0.000 |      1.8      1.8      1.8      nan |    3.0    0.2    0.1 | certified 45 certified_update 3.63e-06
+  A-thin-early        511        0      998     5196        0       14     4439 |  0.000 |      1.8      1.8      1.8      nan |    3.0    0.2    0.1 | certified 14 certified_update 9.62e-07 early 31
+  A-LU-W8             511        0      147     5860        0     1173     1173 |  0.000 |      1.8      0.4      0.4      5.5 |    3.1    0.8    0.4 | certified 1 certified_update 2.04e-13 moved 3
+  A-thin-W8           511        0      147     5860        0       16     5312 |  0.000 |      2.1      0.7      0.7      nan |    2.6    0.5    0.3 | certified 1 certified_update 9.74e-07 moved 3
+  A-thin-W16          511        0       84     6500        0       14     6134 |  0.000 |      2.4      0.6      0.6      nan |    2.3    0.6    0.3 | certified 1 certified_update 8.24e-08
+  B-relax             511        0      126     4691        0        0        0 |  0.998 total |      1.1      0.5      0.6      nan |    5.0    0.7    0.3 | path_ms 0.285 sweeps_of_steps 1.97
+    ms on  1 cores   evaluation       test     stamps       form     factor     sweeps     krylov       team       step  cores used
+    ngspice              1.43       0.00       0.04       0.04       0.03       0.02       0.00       0.00       0.01  1
+    A-LU                 1.34       0.06       0.06       0.04       0.03       0.02       0.00       0.00       0.01  1
+    A-P3                 1.17       0.06       0.06       0.04       0.01       0.02       0.00       0.00       0.01  1
+    A-Y5c                1.34       0.06       0.06       0.04       0.00       0.04       0.25       0.00       0.01  1
+    A-thin               1.34       0.06       0.06       0.04       0.00       0.07       0.25       0.00       0.01  1
+    A-thin-early         1.34       0.06       0.06       0.04       0.00       0.07       0.25       0.00       0.01  1
+    ms on 16 cores   evaluation       test     stamps       form     factor     sweeps     krylov       team       step  cores used
+    ngspice              1.43       0.00       0.04       0.04       0.03       0.02       0.00       0.00       0.01  1
+    A-LU                 1.34       0.06       0.06       0.04       0.03       0.02       0.00       0.00       0.01  1
+    A-P3                 1.17       0.06       0.06       0.04       0.01       0.02       0.00       0.00       0.01  1
+    A-Y5c                1.34       0.06       0.06       0.04       0.00       0.04       0.25       0.00       0.01  1
+    A-thin               1.34       0.06       0.06       0.04       0.00       0.07       0.25       0.00       0.01  1
+    A-thin-early         1.34       0.06       0.06       0.04       0.00       0.07       0.25       0.00       0.01  1
+    ms on 32 cores   evaluation       test     stamps       form     factor     sweeps     krylov       team       step  cores used
+    ngspice              1.43       0.00       0.04       0.04       0.03       0.02       0.00       0.00       0.01  1
+    A-LU                 1.34       0.06       0.06       0.04       0.03       0.02       0.00       0.00       0.01  1
+    A-P3                 1.17       0.06       0.06       0.04       0.01       0.02       0.00       0.00       0.01  1
+    A-Y5c                1.34       0.06       0.06       0.04       0.00       0.04       0.25       0.00       0.01  1
+    A-thin               1.34       0.06       0.06       0.04       0.00       0.07       0.25       0.00       0.01  1
+    A-thin-early         1.34       0.06       0.06       0.04       0.00       0.07       0.25       0.00       0.01  1
+snap: 12 transistors, 6 unknowns; ngspice with KLU at least 4, 0, 0 ms on 1, 16, 32 cores (AMD EPYC 9655P; its threads load, one factors and solves; loading alone, priced)
+                    steps      rej   rounds    evals   values  factors   sweeps | of limit | ms on 1, 16, 32 cores, card | ngspice over it on 1, 16, 32 | notes
+  ngspice             172        0      406     4872        0      406      406 |  1.000 |      1.2      0.7      0.7     14.0 |    3.7    0.4    0.2 | 
+  A-LU                172        0      376     3500        0      376      376 |  0.000 |      1.0      0.7      0.7     14.0 |    4.5    0.4    0.2 | certified 30 certified_update 3.2e-10
+  A-P3                172        0      385     1797     1877      172      385 |  0.022 |      0.9      0.7      0.7     14.3 |    4.9    0.4    0.2 | certified 29 certified_update 3.2e-10
+  A-Y5c               172        0      376     3500        0       20     1563 |  0.000 |      1.0      0.8      0.8      nan |    4.3    0.4    0.2 | certified 30 certified_update 1.31e-06
+  A-thin              172        0      376     3500        0       20     1563 |  0.000 |      1.0      0.8      0.8      nan |    4.2    0.4    0.2 | certified 30 certified_update 1.31e-06
+  A-thin-early        172        0      374     3496        0       20     1541 |  0.000 |      1.0      0.7      0.7      nan |    4.2    0.4    0.2 | certified 10 certified_update 1.31e-06 early 22
+  A-LU-W8             172        0       70     4641        0      548      548 |  0.000 |      1.3      0.2      0.2      2.6 |    3.3    1.5    0.7 | moved 29
+  A-thin-W8           172        0       70     4641        0       21     2075 |  0.000 |      1.4      0.2      0.2      nan |    3.2    1.2    0.6 | moved 29
+  A-thin-W16          172        0       46     6099        0       25     2759 |  0.001 |      1.8      0.2      0.2      nan |    2.4    1.2    0.8 | moved 47
+  B-relax             172        0       91     9504        0        0        0 |  1.022 total OVER |      2.0      1.1      1.1      nan |    2.2    0.3    0.1 | path_ms 0.351 sweeps_of_steps 4.14
+    ms on  1 cores   evaluation       test     stamps       form     factor     sweeps     krylov       team       step  cores used
+    ngspice              1.11       0.00       0.03       0.01       0.01       0.00       0.00       0.00       0.01  1
+    A-LU                 0.87       0.05       0.03       0.01       0.01       0.00       0.00       0.00       0.01  1
+    A-P3                 0.77       0.05       0.03       0.01       0.00       0.00       0.00       0.00       0.01  1
+    A-Y5c                0.87       0.05       0.03       0.01       0.00       0.01       0.05       0.00       0.01  1
+    A-thin               0.87       0.05       0.03       0.01       0.00       0.01       0.05       0.00       0.01  1
+    A-thin-early         0.86       0.05       0.03       0.01       0.00       0.01       0.05       0.00       0.01  1
+    ms on 16 cores   evaluation       test     stamps       form     factor     sweeps     krylov       team       step  cores used
+    ngspice              0.56       0.00       0.01       0.00       0.01       0.00       0.00       0.16       0.00  2
+    A-LU                 0.49       0.02       0.02       0.00       0.01       0.00       0.00       0.16       0.00  2
+    A-P3                 0.43       0.02       0.02       0.01       0.00       0.00       0.00       0.16       0.00  2
+    A-Y5c                0.49       0.02       0.02       0.00       0.00       0.00       0.05       0.16       0.00  2
+    A-thin               0.49       0.02       0.02       0.00       0.00       0.01       0.05       0.16       0.00  2
+    A-thin-early         0.49       0.02       0.02       0.00       0.00       0.01       0.05       0.15       0.00  2
+    ms on 32 cores   evaluation       test     stamps       form     factor     sweeps     krylov       team       step  cores used
+    ngspice              0.56       0.00       0.01       0.00       0.01       0.00       0.00       0.16       0.00  2
+    A-LU                 0.49       0.02       0.02       0.00       0.01       0.00       0.00       0.16       0.00  2
+    A-P3                 0.43       0.02       0.02       0.01       0.00       0.00       0.00       0.16       0.00  2
+    A-Y5c                0.49       0.02       0.02       0.00       0.00       0.00       0.05       0.16       0.00  2
+    A-thin               0.49       0.02       0.02       0.00       0.00       0.01       0.05       0.16       0.00  2
+    A-thin-early         0.49       0.02       0.02       0.00       0.00       0.01       0.05       0.15       0.00  2
+crowd: 840 transistors, 421 unknowns; ngspice with KLU at least 689, 43, 22 ms on 1, 16, 32 cores (AMD EPYC 9655P; its threads load, one factors and solves; loading alone, priced)
+                    steps      rej   rounds    evals   values  factors   sweeps | of limit | ms on 1, 16, 32 cores, card | ngspice over it on 1, 16, 32 | notes
+  ngspice             343        0      920   772800        0      920      920 |  1.000 |    141.0     17.3     14.2     35.1 |    4.9    2.5    1.5 | 
+  A-LU                343        0      874   106648        0      874      874 |  0.006 |     36.4     11.0     10.8     35.0 |   19.0    3.9    2.0 | certified 46 certified_update 5.62e-09
+  A-P3                343        0      899    85917    26358      343      899 |  0.094 |     35.4     10.0      9.8     34.3 |   19.5    4.3    2.2 | certified 27 certified_update 5.62e-09
+  A-Y5c               343        0      875   106646        0       12     3978 |  0.006 |     47.3     21.4     21.2      nan |   14.6    2.0    1.0 | certified 45 certified_update 4.94e-06
+  A-thin              343        0      875   106646        0       12     3978 |  0.006 |     49.8     21.9     21.7      nan |   13.8    2.0    1.0 | certified 45 certified_update 4.94e-06
+  A-thin-early        343        0      870   106640        0       12     3950 |  0.006 |     49.5     21.7     21.4      nan |   13.9    2.0    1.0 | certified 23 certified_update 4.94e-06 early 27
+  A-LU-W8             343        0      125   230803        0      989      989 |  0.003 |     62.2      8.8      5.5      8.2 |   11.1    4.9    3.9 | 
+  A-thin-W8           343        0      125   228833        0       12     4701 |  0.003 |     78.0     16.1     14.1      nan |    8.8    2.7    1.5 | 
+  A-thin-W16          343        0       68   325075        0       12     5113 |  0.004 |     97.4     18.9     13.5      nan |    7.1    2.3    1.6 | 
+  B-relax             343        0       83   199434        0     1353     1353 |  1.008 total OVER |     56.9     55.4     55.4      nan |   12.1    0.8    0.4 | path_ms 42.4 sweeps_of_steps 1.92
+    ms on  1 cores   evaluation       test     stamps       form     factor     sweeps     krylov       team       step  cores used
+    ngspice            132.15       0.00       3.88       1.36       1.59       1.20       0.00       0.00       0.87  1
+    A-LU                18.64       7.73       5.13       1.36       1.51       1.14       0.00       0.00       0.87  1
+    A-P3                18.40       7.78       5.24       1.37       0.59       1.17       0.00       0.00       0.87  1
+    A-Y5c               18.64       7.73       5.14       1.36       0.00       2.11      11.46       0.00       0.87  1
+    A-thin              18.64       7.73       5.14       1.36       0.12       4.51      11.46       0.00       0.87  1
+    A-thin-early        18.63       7.50       5.11       1.32       0.12       4.47      11.43       0.00       0.87  1
+    ms on 16 cores   evaluation       test     stamps       form     factor     sweeps     krylov       team       step  cores used
+    ngspice              8.81       0.00       0.24       0.09       1.59       1.20       0.00       5.36       0.05  16
+    A-LU                 2.05       0.48       0.32       0.09       1.51       1.14       0.00       5.36       0.05  16
+    A-P3                 1.90       0.49       0.33       0.09       0.59       1.17       0.00       5.40       0.05  16
+    A-Y5c                2.05       0.48       0.32       0.09       0.00       1.61      11.46       5.36       0.05  16
+    A-thin               2.05       0.48       0.32       0.09       0.12       1.96      11.46       5.36       0.05  16
+    A-thin-early         2.04       0.47       0.32       0.08       0.12       1.95      11.43       5.21       0.05  16
+    ms on 32 cores   evaluation       test     stamps       form     factor     sweeps     krylov       team       step  cores used
+    ngspice              5.03       0.00       0.12       0.04       1.59       1.20       0.00       6.17       0.03  32
+    A-LU                 1.48       0.24       0.16       0.04       1.51       1.14       0.00       6.17       0.03  32
+    A-P3                 1.33       0.24       0.16       0.04       0.59       1.17       0.00       6.21       0.03  32
+    A-Y5c                1.48       0.24       0.16       0.04       0.00       1.61      11.46       6.17       0.03  32
+    A-thin               1.48       0.24       0.16       0.04       0.12       1.96      11.46       6.17       0.03  32
+    A-thin-early         1.47       0.23       0.16       0.04       0.12       1.95      11.43       5.99       0.03  32
+class, by the worst case
+  A-LU           no worse: 0.100 of the limit on opamp_open
+  A-P3           worse: inf of the limit on chain_analog
+  A-Y5c          no worse: 0.098 of the limit on opamp_open
+  A-thin         no worse: 0.098 of the limit on opamp_open
+  A-thin-early   no worse: 0.100 of the limit on opamp_open
+  A-LU-W8        no worse: 0.051 of the limit on opamp_open
+  A-thin-W8      no worse: 0.050 of the limit on opamp_open
+  A-thin-W16     no worse: 0.055 of the limit on opamp_open
+  B-relax        worse: 1.078 of the limit on latch
+=== exit 0
+--- job 6: success
+=== command: python3 ../campaign/combined/combined.py --split --cases tran_chain_10k
+tran_chain_10k: 10000 transistors, 5000 unknowns; ngspice with KLU at least 5254, 328, 164 ms on 1, 16, 32 cores (AMD EPYC 9655P; its threads load, one factors and solves; loading alone, priced)
+                    steps      rej   rounds    evals   values  factors   sweeps | of limit | ms on 1, 16, 32 cores, card | ngspice over it on 1, 16, 32 | notes
+  ngspice             231        0      589  5890000        0      589      589 |  1.000 |   1074.3    116.0     84.3     46.2 |    4.9    2.8    1.9 | 
+  A-LU                231        0      565    12463        0      565      565 |  0.000 |    138.0     56.6     54.2     44.7 |   38.1    5.8    3.0 | certified 24 certified_update 4.84e-10
+  A-P3                231        0      585     6001     7500      231      585 |  0.008 |    134.1     51.0     48.5     38.9 |   39.2    6.4    3.4 | certified 17 certified_update 4.84e-10
+  A-Y5c               231        0      565    12463        0       12     2766 |  0.000 |    289.4    117.3    117.3      nan |   18.2    2.8    1.4 | certified 24 certified_update 6.76e-06
+  A-thin              231        0      565    12463        0       12     2766 |  0.000 |    251.2     76.8     76.8      nan |   20.9    4.3    2.1 | certified 24 certified_update 6.76e-06
+  A-thin-early        231        0      565    12463        0       12     2749 |  0.000 |    248.8     75.7     75.7      nan |   21.1    4.3    2.2 | certified 7 certified_update 6.76e-06 early 17
+  A-LU-W8             231        0       85    16071        0      672      672 |  0.000 |    182.6     27.5     23.4     31.9 |   28.8   11.9    7.0 | 
+  A-thin-W8           231        0       85    16069        0       12     3444 |  0.000 |    327.1     74.0     52.8      nan |   16.1    4.4    3.1 | 
+  A-thin-W16          231        0       47    17971        0       12     3732 |  0.000 |    352.9    101.0     61.7      nan |   14.9    3.3    2.7 | 
+  B-relax             231        0      163    46228        0        0        0 |  1.000 total |    145.9    859.4   1167.9      nan |   36.0    0.4    0.1 | path_ms 1.18 sweeps_of_steps 5.59
+    ms on  1 cores   evaluation       test     stamps       form     factor     sweeps     krylov       team       step  cores used
+    ngspice           1007.19       0.00      29.45      10.31      11.63       8.83       0.00       0.00       6.93  1
+    A-LU                 2.45      58.90      39.80      10.31      11.16       8.47       0.00       0.00       6.93  1
+    A-P3                 2.27      60.20      40.80      10.54       4.56       8.77       0.00       0.00       6.93  1
+    A-Y5c                2.45      58.90      39.80      10.31       0.01      75.11      95.86       0.00       6.93  1
+    A-thin               2.45      58.90      39.80      10.31       1.29      35.67      95.86       0.00       6.93  1
+    A-thin-early         2.45      57.20      39.80      10.01       1.29      35.46      95.65       0.00       6.93  1
+    ms on 16 cores   evaluation       test     stamps       form     factor     sweeps     krylov       team       step  cores used
+    ngspice             63.65       0.00       1.84       0.64      11.63       8.83       0.00      28.93       0.43  16
+    A-LU                 0.75       3.68       2.49       0.64      11.16       8.47       0.00      28.93       0.43  16
+    A-P3                 0.65       3.76       2.55       0.66       4.56       8.77       0.00      29.57       0.43  16
+    A-Y5c                0.75       3.68       2.49       0.64       0.01      57.34      23.06      28.93       0.43  16
+    A-thin               0.75       3.68       2.49       0.64       1.29      15.51      23.06      28.93       0.43  16
+    A-thin-early         0.75       3.58       2.49       0.63       1.29      15.42      22.98      28.09       0.43  16
+    ms on 32 cores   evaluation       test     stamps       form     factor     sweeps     krylov       team       step  cores used
+    ngspice             32.23       0.00       0.92       0.32      11.63       8.83       0.00      30.18       0.22  32
+    A-LU                 0.75       1.84       1.24       0.32      11.16       8.47       0.00      30.18       0.22  32
+    A-P3                 0.65       1.88       1.27       0.33       4.56       8.77       0.00      30.85       0.22  32
+    A-Y5c                0.75       3.68       2.49       0.64       0.01      57.34      23.06      28.93       0.43  16
+    A-thin               0.75       3.68       2.49       0.64       1.29      15.51      23.06      28.93       0.43  16
+    A-thin-early         0.75       3.58       2.49       0.63       1.29      15.42      22.98      28.09       0.43  16
+class, by the worst case
+  A-LU           no worse: 0.000 of the limit on tran_chain_10k
+  A-P3           no worse: 0.008 of the limit on tran_chain_10k
+  A-Y5c          no worse: 0.000 of the limit on tran_chain_10k
+  A-thin         no worse: 0.000 of the limit on tran_chain_10k
+  A-thin-early   no worse: 0.000 of the limit on tran_chain_10k
+  A-LU-W8        no worse: 0.000 of the limit on tran_chain_10k
+  A-thin-W8      no worse: 0.000 of the limit on tran_chain_10k
+  A-thin-W16     no worse: 0.000 of the limit on tran_chain_10k
+  B-relax        no worse: 1.000 of the limit on tran_chain_10k
+=== exit 0
+--- job 11: failure
+=== command: REPEATS=5 python3 ../campaign/combined/time.py logic_10k,sram_10k,ring_10k,tran_chain_10k,tran_post_2k,logic_1k a-timed / ci-relax-timed
+AMD EPYC 9V74 80-Core Processor; load 1.18
+logic_10k
+  ngspice KLU                                    11015.2 ms (10828.8 to 11217.8)
+  a-timed                                          401.2 ms (398.3 to 411.0)  27.5x
+    parts: assemble_s 0.07175, bound_s 0.008638, evaluate_s 0.09365, factor_s 0.01615, krylov_s 0.1581, linear_s 0.1824, loop_s 0.4227, orthogonal_s 0.01327, product_s 0.03067, publish_s 0.01541, setup_s 0.0064, sweep_s 0.06975, test_s 0.04477
+    steps 101, rejected 0, iterations 286, evaluations 351993, factors 13, solves 1670; added error {'worst': 1.31165604889e-06, 'rms': 2.07630402557e-08}
+  ci-relax-timed                                  1043.0 ms (984.3 to 1192.6)  10.6x
+    parts: bound_ms 116.9, evaluate_ms 318.8, gather_ms 225.9, loop_ms 1005, solve_ms 322.8, step_ms 6.295
+    steps 101, rejected 0, iterations 1176, evaluations 1137068, factors 0, solves 0; added error {'worst': 2.04008382942e-06, 'rms': 5.04022669421e-08}
+refused: a block of 130 unknowns: this program takes up to 8
+=== exit 1
+--- job 4: success
+=== command: python3 ../campaign/combined/combined.py --split --cases sram_10k
+sram_10k: 10216 transistors, 3444 unknowns; ngspice with KLU at least 3107, 194, 97 ms on 1, 16, 32 cores (AMD EPYC 9655P; its threads load, one factors and solves; loading alone, priced)
+                    steps      rej   rounds    evals   values  factors   sweeps | of limit | ms on 1, 16, 32 cores, card | ngspice over it on 1, 16, 32 | notes
+  ngspice             141        3      341  3483656        0      341      341 |  0.256 |    678.7    111.7     92.9     69.2 |    4.6    1.7    1.0 | 
+  A-LU                141        3      295  1424744        0      295      295 |  0.001 |    359.3     85.0     76.0     61.6 |    8.6    2.3    1.3 | certified 46 certified_update 2.38e-09
+  A-P3                141        3      308   784088   691287      144      308 |  0.050 |    321.4     65.7     57.3     43.4 |    9.7    3.0    1.7 | certified 43 certified_update 2.38e-09
+  A-Y5c               141        3      295  1424744        0       17     1279 |  0.001 |    381.5     70.9     63.8      nan |    8.1    2.7    1.5 | certified 46 certified_update 4.84e-06
+  A-thin              141        3      295  1424744        0       17     1279 |  0.001 |    426.8    105.1     98.0      nan |    7.3    1.8    1.0 | certified 46 certified_update 4.85e-06
+  A-thin-early        141        3      294  1424718        0       17     1245 |  0.001 |    421.0    102.5     95.4      nan |    7.4    1.9    1.0 | certified 13 certified_update 4.85e-06 early 34
+  A-LU-W8             141        3       57  2057048        0      444      444 |  0.002 |    529.9     59.0     40.1     37.1 |    5.9    3.3    2.4 | moved 60
+  A-thin-W8           141        3       57  2057022        0       20     1810 |  0.002 |    611.5     98.0     70.7      nan |    5.1    2.0    1.4 | moved 60
+  A-thin-W16          141        3       38  2963492        0       21     2523 |  0.002 |    837.8    126.8     81.7      nan |    3.7    1.5    1.2 | moved 114
+  B-relax             141        2       85  4036642        0    26234    26234 |  0.995 total |    960.8     60.2     34.9      nan |    3.2    3.2    2.8 | moved 68 path_ms 15.5 sweeps_of_steps 4.66
+    ms on  1 cores   evaluation       test     stamps       form     factor     sweeps     krylov       team       step  cores used
+    ngspice            595.71       0.00      17.42       6.95      43.05      11.16       0.00       0.00       4.41  1
+    A-LU               243.76      34.84      22.42       6.95      37.24       9.65       0.00       0.00       4.41  1
+    A-P3               222.68      35.86      23.09       7.15      18.18      10.08       0.00       0.00       4.41  1
+    A-Y5c              243.76      34.84      22.42       6.95       0.42      29.35      39.31       0.00       4.41  1
+    A-thin             243.76      34.84      22.42       6.95      43.23      31.83      39.31       0.00       4.41  1
+    A-thin-early       243.75      31.36      22.37       6.25      43.23      30.98      38.65       0.00       4.41  1
+    ms on 16 cores   evaluation       test     stamps       form     factor     sweeps     krylov       team       step  cores used
+    ngspice             37.32       0.00       1.09       0.43      43.05      11.16       0.00      18.38       0.28  16
+    A-LU                15.41       2.18       1.40       0.43      37.24       9.65       0.00      18.38       0.28  16
+    A-P3                14.08       2.24       1.44       0.45      18.18      10.08       0.00      18.92       0.28  16
+    A-Y5c               15.41       2.18       1.40       0.43       0.42      22.40       9.97      18.38       0.28  16
+    A-thin              15.41       2.18       1.40       0.43      43.23      13.84       9.97      18.38       0.28  16
+    A-thin-early        15.41       1.96       1.40       0.39      43.23      13.47       9.80      16.55       0.28  16
+    ms on 32 cores   evaluation       test     stamps       form     factor     sweeps     krylov       team       step  cores used
+    ngspice             18.66       0.00       0.54       0.22      43.05      11.16       0.00      19.18       0.14  32
+    A-LU                 7.78       1.09       0.70       0.22      37.24       9.65       0.00      19.18       0.14  32
+    A-P3                 7.10       1.12       0.72       0.22      18.18      10.08       0.00      19.74       0.14  32
+    A-Y5c                7.78       1.09       0.70       0.22       0.42      22.40      11.84      19.18       0.14  32
+    A-thin               7.78       1.09       0.70       0.22      43.23      13.84      11.84      19.18       0.14  32
+    A-thin-early         7.78       0.98       0.70       0.20      43.23      13.47      11.65      17.27       0.14  32
+class, by the worst case
+  A-LU           no worse: 0.001 of the limit on sram_10k
+  A-P3           no worse: 0.050 of the limit on sram_10k
+  A-Y5c          no worse: 0.001 of the limit on sram_10k
+  A-thin         no worse: 0.001 of the limit on sram_10k
+  A-thin-early   no worse: 0.001 of the limit on sram_10k
+  A-LU-W8        no worse: 0.002 of the limit on sram_10k
+  A-thin-W8      no worse: 0.002 of the limit on sram_10k
+  A-thin-W16     no worse: 0.002 of the limit on sram_10k
+  B-relax        no worse: 0.995 of the limit on sram_10k
+=== exit 0
