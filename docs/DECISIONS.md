@@ -2995,7 +2995,8 @@ nothing to run in parallel under minimum degree.
 At least 32 unknowns (argued, not measured), at most 8 pairs a row under
 minimum degree (independent sets fill a mesh), and fewer vector operations
 than the incumbent has scalar ones, a column counted as 8: fitted on 54 and
-1,094 unknowns (BENCH 26.2). The plan costs what it saves in 31 factors and
+1,094 unknowns (BENCH 26.2). The operations are counted for groups of eight
+on every host, so a host with narrower vectors takes the same order. The plan costs what it saves in 31 factors and
 solves at 1,094 unknowns and in 140 to 220 at 54, so transients and warm
 sweeps take it and one operating point never does. A sweep of a few points
 at 54 unknowns loses up to 0.1 ms by that rule. It is

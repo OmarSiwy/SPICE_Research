@@ -90,8 +90,10 @@ pub const Counts = struct {
     positions: u32 = 0,
     /// The most entries one row holds, the diagonal included.
     widest_row: u32 = 0,
-    /// Vector operations of one factor and solve: entries gathered,
-    /// subtracted and swept, a row alone counted as one of them.
+    /// Vector operations of one factor and solve in groups of
+    /// `counted_rows`: entries gathered, subtracted and swept, a row alone
+    /// counted as one of them. The same at every width, so that what is
+    /// admitted on it, and with it the order, is the same on every host.
     operations: u64 = 0,
 };
 
@@ -105,6 +107,9 @@ const group_rows_min = 2;
 /// What one group costs beside its entries, in the same unit: the pivot's
 /// division, the loops' set-up and the row's unknown.
 const group_overhead = 8;
+
+/// The rows a group is counted at, whatever the plan's width.
+const counted_rows = 8;
 
 /// Doubles a cache line holds.
 const vector_doubles = 8;
@@ -217,6 +222,19 @@ const Shapes = struct {
 
     fn of(shapes: *const Shapes, step: u32) []const u32 {
         return shapes.words[shapes.starts[step]..shapes.starts[step + 1]];
+    }
+
+    /// What one row costs in the factor and both sweeps, in the unit of
+    /// `Counts.operations`: its entries gathered, its updates, its L and U
+    /// entries stored and swept, and `group_overhead`.
+    fn operationsOf(shapes: *const Shapes, step: u32) u64 {
+        const words = shapes.of(step);
+        const fills = words[0];
+        const lower = words[1];
+        const upper = words[2];
+        // Past the header: a place per entry of A, a count per L entry, a place per update.
+        const updates = words.len - header - fills - lower;
+        return fills + updates + 2 * (@as(u64, lower) + upper) + group_overhead;
     }
 
     /// Whether two rows are eliminated alike. Equal hashes are not enough.
@@ -334,12 +352,12 @@ pub fn Plan(comptime width: comptime_int) type {
                 std.mem.sortUnstable(u32, level, by, ByShape.before);
                 var at: usize = 0;
                 while (at < level.len) {
-                    var end = at + 1;
-                    while (end < level.len and end - at < width and shapes.same(level[at], level[end])) end += 1;
-                    if (end - at < group_rows_min) end = at + 1;
+                    const end = groupEnd(&shapes, level, at, width);
                     try build.append(level[at..end]);
                     at = end;
                 }
+                at = 0;
+                while (at < level.len) : (at = groupEnd(&shapes, level, at, counted_rows)) build.counts.operations += shapes.operationsOf(level[at]);
             }
             return build.finish(gpa, @intCast(levels.starts.len - 1));
         }
@@ -417,7 +435,6 @@ pub fn Plan(comptime width: comptime_int) type {
                             try tape.append(build.arena, at);
                         }
                     }
-                    counts.operations += updates;
                     words = words[1 + updates ..];
                 }
                 assert(words.len == 0);
@@ -429,7 +446,6 @@ pub fn Plan(comptime width: comptime_int) type {
                     try build.forward_tape.append(build.arena, position);
                 };
                 try build.groups.append(build.arena, group);
-                counts.operations += group.shape.fills + 2 * @as(u64, group.shape.lower + group.shape.upper) + group_overhead;
                 counts.widest_row = @max(counts.widest_row, group.shape.lower + 1 + group.shape.upper);
                 counts.rows_in_lanes += if (alone) 0 else @intCast(steps.len);
                 counts.values += group.valueCount(width);
@@ -582,6 +598,14 @@ pub fn Numeric(comptime width: comptime_int) type {
 
 // ---- private ----
 
+/// Where the group that starts at `level[at]` ends: `rows_max` alike rows
+/// at most, or the one row where it has no fellow beside it.
+fn groupEnd(shapes: *const Shapes, level: []const u32, at: usize, rows_max: usize) usize {
+    var end = at + 1;
+    while (end < level.len and end - at < rows_max and shapes.same(level[at], level[end])) end += 1;
+    return if (end - at < group_rows_min) at + 1 else end;
+}
+
 /// The largest lane of `v`.
 fn largestOf(comptime F: type, v: F.V) f64 {
     return if (F.width == 1) v else @reduce(.Max, v);
@@ -714,8 +738,11 @@ test "a thin system under any numbering solves to a small residual, and every gr
             terms[pattern.row_of[slot].index()] += @abs(chain.values[slot] * one[column]);
         };
         for (residual, terms) |left, sum| try testing.expect(@abs(left) <= 1e-9 * sum);
+        const operations = counts.operations;
         inline for (.{ 2, 4, 8 }) |width| {
             try testing.expect(try solved(width, gpa, chain, wide, &counts));
+            // What admission reads is the same on every host.
+            try testing.expectEqual(operations, counts.operations);
             try testing.expectEqualSlices(u64, @ptrCast(one), @ptrCast(wide));
         }
         in_lanes += counts.rows_in_lanes;
