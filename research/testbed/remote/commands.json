@@ -1,0 +1,1 @@
+[{"index": 1, "run": "python3 run.py --together r5w-W cg-couple ce-publish --no-record --set strict=1 --set stop=1e-3 --set by=net --set width=16 --full --only quiet busy truncation linear edges large"}, {"index": 2, "run": "python3 run.py ce-publish --no-record --full --only quiet busy truncation linear edges gain attack"}]
