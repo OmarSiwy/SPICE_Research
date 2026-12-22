@@ -6,9 +6,10 @@
 //! file, as the bench runs a case, so the planner chooses as it would for a
 //! caller. Nothing of the core is changed or bypassed.
 //!
-//! Usage: `vs-driver <description> <answers> workers=<n> repeats=<n> [<plan field>=<value>...] [accuracy.<option>=<number>...]`,
+//! Usage: `vs-driver <description> <answers> workers=<n> repeats=<n> [<plan field>=<value>...] [accuracy.<option>=<number>...] [published=updated|linearised]`,
 //! a plan field pinned as `zig build bench` pins one (`initialiser=continuation`),
-//! an option of `core.Accuracy` set by its name (`accuracy.itl1=200`).
+//! an option of `core.Accuracy` set by its name (`accuracy.itl1=200`), the
+//! point a transient publishes named (docs/DECISIONS.md SC7).
 //! The first run of the process is cold (`run_ns` lists every run in order).
 //!
 //! The description is `description.zig`'s, which states its lines.
@@ -67,7 +68,7 @@ pub fn main(init: std.process.Init) !void {
     defer pool.deinit(gpa);
     var session = try sessionOf(arena, &circuit, analysis, parsed.nodesets);
     for (arguments[5..]) |argument| {
-        if (!pin(&session.overrides, argument) and !try option(&session.accuracy, argument)) return error.Usage;
+        if (!pin(&session.overrides, argument) and !try option(&session.accuracy, argument) and !try publish(arena, &session, argument)) return error.Usage;
     }
 
     var last: ?run.Report = null;
@@ -135,6 +136,17 @@ fn option(accuracy: *core.Accuracy, argument: []const u8) !bool {
         }
     }
     return false;
+}
+
+/// Asks the session's transient for the point `argument` names
+/// (`published=<point>`); false when it names none or there is no transient.
+fn publish(arena: Allocator, session: *run.Session, argument: []const u8) !bool {
+    const name = valueOf(argument, "published=") orelse return false;
+    const Row = @typeInfo(@TypeOf(session.parameters.tran)).pointer.child;
+    const rows = try arena.dupe(Row, session.parameters.tran);
+    for (rows) |*row| row.published = std.meta.stringToEnum(@typeInfo(@TypeOf(row.published)).optional.child, name) orelse return false;
+    session.parameters.tran = rows;
+    return rows.len > 0;
 }
 
 fn valueOf(argument: []const u8, key: []const u8) ?[]const u8 {
