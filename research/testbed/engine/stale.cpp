@@ -211,14 +211,16 @@ bool StaleSolver::factor(const Vec& values, Vec&, Counts& count) {
 double StaleSolver::volts(const Lane& lane, int unknown) const { return run.tolerance.rel * std::fabs(lane.x[run.circuit.node_of[unknown]]) + run.tolerance.volt; }
 double StaleSolver::leaves() const { return options.volts > 0 ? options.volts / run.tolerance.volt : options.share > 0 ? options.share : options.inner; }
 
-// The residual of the lane's last system at its solution, computed with the exact matrix, each row over its diagonal and
-// the tolerance of its node; its norm over what the solver leaves alone.
+// The first test `solve` would make if this lane's system came back unchanged, on its true residual: computed with the exact
+// matrix, then one sweep of the held factor, or the residual's norm where that is what stops the solve.
 double StaleSolver::left_over(const Lane& lane, Counts& count) const {
     if (lane.id != left_of) return 1e300;
-    double sum = 0;
+    Vec z(rows.n);
+    double sum = 0, worst = 0;
     for (int r = 0; r < rows.n; r++) {
         double t = left[r];
         for (int p = rows.start[r]; p < rows.start[r + 1]; p++) t -= lane.A[p] * last[rows.column[p]];
+        z[r] = t;
         t /= std::fabs(lane.A[row_diagonal[r]]) * volts(lane, r);
         sum += t * t;
     }
@@ -226,7 +228,12 @@ double StaleSolver::left_over(const Lane& lane, Counts& count) const {
     count.product_entries += rows.column.size();
     count.vector_entries += rows.n;
     count.reductions++;
-    return std::sqrt(sum) / leaves();
+    if (options.volts <= 0 && options.share <= 0) return std::sqrt(sum) / options.inner;
+    sweep(left_place, z.data());
+    count.solves++;
+    count.solve_entries += options.incomplete > 0 ? 2 * (long)state->shelf[left_place]->sparse.value.size() : plan.stored;
+    for (int r = 0; r < rows.n; r++) worst = std::max(worst, std::fabs(z[r]) / (options.volts > 0 ? options.volts : options.share * volts(lane, r)));
+    return worst;
 }
 
 static double dot(const double* a, const double* b, size_t n) {
@@ -418,6 +425,7 @@ void StaleSolver::solve(const Vec& values, const Vec&, Vec& y, Counts& count) {
     left.resize(n);
     for (int i = 0; i < n; i++) left[i] = r[i] / scale[i];
     left_of = lane ? lane->id : -1;
+    left_place = place;
     count.solves += used + before;
     count.solve_entries += (used + before) * (options.incomplete > 0 ? 2 * (long)s.sparse.value.size() : plan.stored);   // a symmetric factor's entries are read twice
     count.notes["directions"] += used + before;

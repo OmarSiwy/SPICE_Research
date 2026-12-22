@@ -34,7 +34,7 @@
 IDEA(certify, "ce-certify") {
     auto certified = std::make_shared<std::set<long>>();
     auto solved = std::make_shared<std::map<long, Vec>>();        // lane -> the matrix of its last system
-    auto checked = std::make_shared<std::map<long, std::array<long, 4>>>();     // what asking the solver cost: it stays counted
+    auto checked = std::make_shared<std::map<long, std::array<long, 6>>>();     // what asking the solver cost: it stays counted
     run.hooks.evaluate.wrap([=](auto inner) {
         return [=](Run& run, Lane& lane) {
             const bool started = lane.evaluated;                 // a system was solved at this time already
@@ -44,7 +44,9 @@ IDEA(certify, "ce-certify") {
             if (empty) {
                 const Counts c = run.count;
                 empty = run.solver->left_over(lane, run.count) <= .999;     // the rest is rounding
-                (*checked)[lane.id] = {run.count.products - c.products, run.count.product_entries - c.product_entries, run.count.vector_entries - c.vector_entries, run.count.reductions - c.reductions};
+                (*checked)[lane.id] = {run.count.products - c.products, run.count.product_entries - c.product_entries, run.count.vector_entries - c.vector_entries, run.count.reductions - c.reductions, run.count.solves - c.solves, run.count.solve_entries - c.solve_entries};
+                lane.sweeps += run.count.solves - c.solves;
+                lane.solved += run.count.solve_entries - c.solve_entries;
                 lane.products += run.count.products - c.products;
                 lane.product_entries += run.count.product_entries - c.product_entries;
                 lane.vector_entries += run.count.vector_entries - c.vector_entries;
@@ -64,12 +66,12 @@ IDEA(certify, "ce-certify") {
             Counts& c = run.count;
             c.notes["certified"]++;
             c.notes["certified_update"] = std::max(c.notes["certified_update"], lane.worst);
+            const std::array<long, 6> check = (*checked)[lane.id];
             c.factors -= lane.pairs > 0 || lane.factored > 0;
             c.factor_pairs -= lane.pairs;
             c.factor_entries -= lane.factored;
-            c.solves -= lane.sweeps;
-            c.solve_entries -= lane.solved;
-            const std::array<long, 4> check = (*checked)[lane.id];
+            c.solves -= lane.sweeps - check[4];
+            c.solve_entries -= lane.solved - check[5];
             c.products -= lane.products - check[0];
             c.product_entries -= lane.product_entries - check[1];
             c.vector_entries -= lane.vector_entries - check[2];
@@ -77,7 +79,8 @@ IDEA(certify, "ce-certify") {
             c.assembled -= lane.stamped;
             c.iterations--;
             c.rounds--;
-            lane.pairs = lane.factored = lane.solved = lane.sweeps = lane.stamped = 0;
+            lane.pairs = lane.factored = lane.stamped = 0;
+            lane.sweeps = check[4]; lane.solved = check[5];
             lane.products = check[0]; lane.product_entries = check[1]; lane.vector_entries = check[2]; lane.reductions = check[3];
             checked->clear();
             return answer;

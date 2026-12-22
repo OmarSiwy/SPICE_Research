@@ -68,6 +68,7 @@ protected:
     std::unique_ptr<State> state;
     void renew(const Lane* lane, const Vec& values, Counts& count, int place);
     long left_of = -1;          // the lane whose system `left` belongs to: the residual, unscaled, and its rows' diagonals
+    int left_place = 0;         // ... the held factor it was solved with,
     Vec left, last;             // ... and the direction added after it, whose product with the matrix nobody made
     int choose(const Lane* lane) const;         // the held factor nearest to a lane, or -1 when none is near enough
     const Lane* lane_of(const Vec& values) const;
