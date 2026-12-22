@@ -41,6 +41,8 @@ def ngspice(case):
 def ours(case, side, *extra):
     idea, *options = side.split()
     done = subprocess.run([*PIN, PROGRAM, "tran", case, f"ideas={idea}", f"data={cases.DATA}", *options, *extra], capture_output=True, text=True)
+    if done.returncode == 3:
+        raise ValueError(done.stderr.strip())
     if done.returncode:
         raise SystemExit(done.stderr[-2000:])
     r = json.loads(done.stdout)
@@ -50,16 +52,22 @@ def ours(case, side, *extra):
 def main():
     sides = [s.strip() for s in " ".join(sys.argv[2:]).split(" / ")]
     model = next(line.split(":", 1)[1].strip() for line in open("/proc/cpuinfo") if line.startswith("model name"))
-    print(f"{model}; load {os.getloadavg()[0]:.2f}")
+    print(f"{model}; load {os.getloadavg()[0]:.2f}", flush=True)
     for case in sys.argv[1].split(","):
-        stock, mine = [], {s: [] for s in sides}
+        stock, mine = [], {}
+        for s in sides:                         # one run first: a program may refuse a case
+            try:
+                ours(case, s)
+                mine[s] = []
+            except ValueError as why:
+                print(f"{case}: {s} {why}")
         for _ in range(int(os.environ.get("REPEATS", "5"))):
             stock.append(ngspice(case)[0])
-            for s in sides:
+            for s in mine:
                 mine[s].append(ours(case, s)[0])
         middle = statistics.median(stock)
         print(f"{case}\n  {'ngspice KLU':44s} {middle * 1e3:9.1f} ms ({min(stock) * 1e3:.1f} to {max(stock) * 1e3:.1f})")
-        for s in sides:
+        for s in mine:
             print(f"  {s:44s} {statistics.median(mine[s]) * 1e3:9.1f} ms ({min(mine[s]) * 1e3:.1f} to {max(mine[s]) * 1e3:.1f})  {middle / statistics.median(mine[s]):.1f}x")
             r = ours(case, s, "profile=2", "added=1")[1]
             print("    parts: " + ", ".join(f"{k} {v:.4g}" for k, v in r["notes"].items() if k.endswith(("_s", "_ms"))) + "\n    " + ", ".join(f"{k} {r['counts'][k]}" for k in ("steps", "rejected", "iterations", "evaluations", "factors", "solves")) + f"; added error {r.get('added')}", flush=True)
