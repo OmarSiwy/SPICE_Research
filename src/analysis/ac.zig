@@ -83,6 +83,11 @@ pub const Params = struct {
     sweep: small_signal.Sweep,
 };
 
+/// The frequencies one segment of a sweep holds: one host chunk of lanes
+/// (`groups.lanes_per_chunk`), whose planes fit a core's cache on the
+/// bench's circuits; a constant, so the cut does not depend on the workers.
+const segment_lanes = 64;
+
 /// What a sweep publishes on `circuit`: the frequency, then every unknown, complex.
 pub fn schema(circuit: *const Circuit) core.QuerySchema {
     assert(circuit.unknown_count >= 1);
@@ -238,11 +243,6 @@ fn sweep(comptime T: type, gpa: Allocator, context: Context(T), linearized: smal
     probe.end(published, site.io, site.ledger, site.worker, site.query, .output, @as(u64, frequencies) * (n + 1) * 2 * @sizeOf(f64));
     return std.mem.findScalar(bool, job.singular, true) == null;
 }
-
-/// The frequencies one segment of a sweep holds: one host chunk of lanes
-/// (`groups.lanes_per_chunk`), whose planes fit a core's cache on the
-/// bench's circuits; a constant, so the cut does not depend on the workers.
-const segment_lanes = 64;
 
 /// What every segment of one sweep reads and writes; each segment writes
 /// only its own frequencies' phasors and its own flags.
