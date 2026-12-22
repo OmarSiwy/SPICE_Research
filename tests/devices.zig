@@ -214,8 +214,11 @@ fn valueIndex(comptime D: type, comptime output: contract.Output) usize {
     unreachable;
 }
 
+/// The bit pattern of `value`, with one pattern for every NaN: IEEE 754 leaves a
+/// NaN's sign and payload to the order of the operands, which the compiler chooses
+/// for each width and CPU.
 fn bits(value: f64) u64 {
-    return @bitCast(value);
+    return @bitCast(if (std.math.isNan(value)) std.math.nan(f64) else value);
 }
 
 test "every model's derivatives match a central finite difference at random voltages" {
