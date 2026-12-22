@@ -199,7 +199,7 @@ fn bandOf(sources: *const core.circuit.VoltageSources, held_volts: f64) [2]f64 {
     var least = @min(0, held_volts);
     var greatest = @max(0, held_volts);
     for (sources.shapes, sources.parameter_starts) |shape, first| {
-        const reached = core.waveform.span(shape, sources.parameters[first..]);
+        const reached = core.circuit.waveform.span(shape, sources.parameters[first..]);
         least = @min(least, reached[0]);
         greatest = @max(greatest, reached[1]);
     }
