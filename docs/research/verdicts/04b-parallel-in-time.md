@@ -180,7 +180,7 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). The owner's
 
 ### cA11-MOTIS Timing simulation with one sweep a step: DISCARDED
 
-**2026-12-22, campaign.** Run at last on BSIM4 (`r5w-order`, `window=0 sweeps=1`): one sweep in signal order and no test is over the accuracy limit on all 20 cases, by up to 487 times (`sampler_100`), 5 times ngspice's total error on `logic_100`, 17 on `ring_100`; two sweeps still fail 19. As the guess for far steps of a window it is worse than a straight line (3.2x fewer rounds against 6.1x). As the first iterate of a step it works: [cA11-MLN](03-operating-point-and-newton.md#ca11-mln-multilevel-newton-open). [report](../../../research/campaign/iterations/REPORT.md).
+**2026-12-22, campaign.** Run at last on BSIM4 (`r5w-order`, `window=0 sweeps=1`): one sweep in signal order and no test is over the accuracy limit on all 20 cases, by up to 487 times (`sampler_100`), 5 times ngspice's total error on `logic_100`, 17 on `ring_100`; two sweeps still fail 19. As the guess for far steps of a window it is worse than a straight line (3.2x fewer rounds against 6.1x). As the first iterate of a step it works: [cA11-MLN](03-operating-point-and-newton.md#ca11-mln-multilevel-newton-taken). [report](../../../research/campaign/iterations/REPORT.md).
 
 - **What it is.** One Gauss-Seidel sweep over the nodes each step and no convergence test.
 - **Reasoning.** Approximate by design; no error control.

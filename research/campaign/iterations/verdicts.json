@@ -40,7 +40,7 @@
   "reopen": "Y5c gives the few factors without the error, by solving the exact matrix",
   "cpu": "closed, measured: over the limit on 14 to 15 of 20 cases; Y5c has the same saving and is exact",
   "card": "closed, counted: 1.5 to 1.7x more dependent rounds, and the same error",
-  "text": "All six run on BSIM4 (`r5t-C8`, `cA11-MLN`). Chord, Broyden and Anderson on a factor kept over iterates and steps: 11.5x fewer factors, 1.5 to 1.7x more solves and evaluations, and **over the accuracy limit on 14, 14 and 15 of 20 cases**: 48 times on `tran_post_200`, 40 on `opamp_open`, 310 times the total error with edges of 1 fs. The old total error had shown 1.01 to 1.10 and hidden it. Inexact Newton (GMRES on the exact matrix, stopped early) is over it on 10 of 20 even at a thousandth of a tolerance, because a stale factor understates what is left by the ratio of gains; solved to the end it is Y5c. ASPIN and RASPEN, as local solves before each system: 1.20x fewer systems for 2.5 to 2.9x the evaluations ([cA11-MLN](03-operating-point-and-newton.md#ca11-mln-multilevel-newton-open))."
+  "text": "All six run on BSIM4 (`r5t-C8`, `cA11-MLN`). Chord, Broyden and Anderson on a factor kept over iterates and steps: 11.5x fewer factors, 1.5 to 1.7x more solves and evaluations, and **over the accuracy limit on 14, 14 and 15 of 20 cases**: 48 times on `tran_post_200`, 40 on `opamp_open`, 310 times the total error with edges of 1 fs. The old total error had shown 1.01 to 1.10 and hidden it. Inexact Newton (GMRES on the exact matrix, stopped early) is over it on 10 of 20 even at a thousandth of a tolerance, because a stale factor understates what is left by the ratio of gains; solved to the end it is Y5c. ASPIN and RASPEN, as local solves before each system: 1.20x fewer systems for 2.5 to 2.9x the evaluations ([cA11-MLN](03-operating-point-and-newton.md#ca11-mln-multilevel-newton-taken))."
  },
  "ES-DVOPT": {
   "verdict": "TAKEN",
@@ -97,7 +97,7 @@
   "reopen": "Its sweep as the first guess of a step is worth having: cA11-MLN",
   "cpu": "closed, measured: over the limit on every case",
   "card": "closed: the error is the method's; and a sweep in signal order is one dependent evaluation a level",
-  "text": "Run at last on BSIM4 (`r5w-order`, `window=0 sweeps=1`): one sweep in signal order and no test is over the accuracy limit on all 20 cases, by up to 487 times (`sampler_100`), 5 times ngspice's total error on `logic_100`, 17 on `ring_100`; two sweeps still fail 19. As the guess for far steps of a window it is worse than a straight line (3.2x fewer rounds against 6.1x). As the first iterate of a step it works: [cA11-MLN](03-operating-point-and-newton.md#ca11-mln-multilevel-newton-open)."
+  "text": "Run at last on BSIM4 (`r5w-order`, `window=0 sweeps=1`): one sweep in signal order and no test is over the accuracy limit on all 20 cases, by up to 487 times (`sampler_100`), 5 times ngspice's total error on `logic_100`, 17 on `ring_100`; two sweeps still fail 19. As the guess for far steps of a window it is worse than a straight line (3.2x fewer rounds against 6.1x). As the first iterate of a step it works: [cA11-MLN](03-operating-point-and-newton.md#ca11-mln-multilevel-newton-taken)."
  },
  "r5w-pred": {
   "verdict": "DISCARDED",
