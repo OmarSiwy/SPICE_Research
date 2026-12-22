@@ -2970,10 +2970,17 @@ fresh factor alone, worth up to 2.5x wherever a mesh starts cold.
 Minimum degree eliminates an RC chain end to end: 1,089 dependent steps of
 one multiply-add. Rounds of independent sets give 13 levels for four times
 the arithmetic, and 98% of the rows then have fellows of the same shape to
-run with, eight to a group (72% at 54 unknowns). A row stands above every
-row its L names and below every row its U names; levels from L alone gave
-finite, wrong answers on 5 of 9 numberings of the research prototype, and
-every numbering suite here runs 100. Within a round, ties go in the order a
+run with, eight to a group (72% at 54 unknowns). With A = L U by rows and
+U's diagonal one, a row's level counts every row it depends on in any of the
+three passes: it stands above every row its L entries name, which it reads
+in the factor and in the forward sweep, and below every row its U entries
+name, which it reads in the backward sweep, run from the last level to the
+first. The two rules say the same only where L and U mirror each other,
+which matching off the diagonal breaks. The research prototype kept the
+first rule alone (its report says "from U alone": it factors the transpose,
+whose U is this L), so its backward sweep read rows not yet solved: finite,
+wrong answers on 5 of 9 numberings. Every numbering suite here runs 100.
+Within a round, ties go in the order a
 search along the wires meets the rows, rails left out of it: by number the
 cost moved 2.0x between numberings, by a search through the rails 1.4x,
 now by less than the suite's 1.3x. A group is gathered into a buffer of
