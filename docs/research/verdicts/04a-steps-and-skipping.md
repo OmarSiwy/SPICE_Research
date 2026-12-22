@@ -169,7 +169,7 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). Parallel-in
 
 ### r1-A14 One solve a step: linearly implicit methods: TAKEN (as c-ros3p)
 
-**2026-12-22, campaign (no worse).** The question left open here is answered on real transistors. At first order one solve a step errs 2.2 times ngspice on logic; at third order with an error estimate it errs less than ngspice on every case. See [c-ros3p](04a-steps-and-skipping.md#c-ros3p-one-factor-three-solves-and-two-evaluations-a-step-taken-for-accuracy-at-equal-time). [report](../../../research/campaign/steps/REPORT.md).
+**2026-12-22, campaign (no worse).** The question left open here is answered on real transistors. At first order one solve a step errs 2.2 times ngspice on logic; at third order with an error estimate it errs less than ngspice on every case. See [c-ros3p](04a-steps-and-skipping.md#c-ros3p-one-factor-three-solves-and-two-evaluations-a-step-taken-a-processors-accuracy-choice-not-the-default). [report](../../../research/campaign/steps/REPORT.md).
 
 - **What it is.** Rosenbrock-type methods take a fixed number of solves a step and no Newton loop; the simplest is one Newton iteration a step, accepted. The step is held by an error estimate of the whole step, not by Newton's convergence. A W-method may even use an old Jacobian.
 - **Reasoning.** On four toy circuits one solve a step cost 0.24 to 0.37 of Newton with **equal error on three** and 2.2 times the error on logic; on that it was called unsound and entered the dead list. ESpice's exponential relative takes 1.06 to 8.1 times the trapezoid's steps with 130 to 870 times better accuracy, at no matched point.
@@ -188,7 +188,7 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). Parallel-in
 
 ### cA12-exp Exponential integrators: DISCARDED (its gain is the order's: c-ros3p)
 
-**2026-12-22, campaign (worse).** A third-order exponential Rosenbrock step on charges, with exact dense phi functions, so the best any Krylov method can do. One linearisation a step and no Newton: at one setting (loose=60) 2.0 to 3.4x fewer factors than ngspice on five small circuits with 0.13 to 0.74 of its error, and wrong by 8 to 92 times it on a smooth amplifier. **What it taught.** The gain is the order and the single linearisation, not the exponential: [c-ros3p](04a-steps-and-skipping.md#c-ros3p-one-factor-three-solves-and-two-evaluations-a-step-taken-for-accuracy-at-equal-time) keeps both for three solves. [report](../../../research/campaign/steps/REPORT.md).
+**2026-12-22, campaign (worse).** A third-order exponential Rosenbrock step on charges, with exact dense phi functions, so the best any Krylov method can do. One linearisation a step and no Newton: at one setting (loose=60) 2.0 to 3.4x fewer factors than ngspice on five small circuits with 0.13 to 0.74 of its error, and wrong by 8 to 92 times it on a smooth amplifier. **What it taught.** The gain is the order and the single linearisation, not the exponential: [c-ros3p](04a-steps-and-skipping.md#c-ros3p-one-factor-three-solves-and-two-evaluations-a-step-taken-a-processors-accuracy-choice-not-the-default) keeps both for three solves. [report](../../../research/campaign/steps/REPORT.md).
 
 - **What it is.** Solve the linearised circuit exactly over a step by the action of a matrix exponential, so error comes only from the change of the Jacobian; no Newton loop.
 - **Reasoning.** On the two-state toy 5 to 17 times more accurate than the trapezoid at every step size. Obstacles: the exponential's action needs 10 to 30 solves a step, `C` is singular in MNA, and strong nonlinearity limits the step. Round 5: "nothing left to save here; the grid is ngspice's". ESpice's linear route was wrong on pulse edges by 50 to 89,000 times tolerance.
@@ -289,11 +289,14 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). Parallel-in
 - **On a card** the levels from any changed pivot to the root stay, and levels are the time.
 - **Evidence.** measured, testbed. [report](../../../research/campaign/evaluations/REPORT.md), `logs/ce-times_runs.txt`.
 
-### c-ros3p One factor, three solves and two evaluations a step: TAKEN (for accuracy at equal time)
+### c-ros3p One factor, three solves and two evaluations a step: TAKEN (a processor's accuracy choice, not the default)
 
 - **What it is.** Each step linearises the circuit once, at its start, factors G + 1.27 C / h once and solves three systems with it; two evaluations, one of them values only. The method runs on charges and voltages together, so charge is conserved.
-- **What was measured.** One setting (`loose=25 safe=0.75 refuse=2.5 cap=1 cut=0.1 growth=2 gap=0.25 draw=1`), chosen on twelve cases, committed, then run on nineteen others: no worse than ngspice on all 31, read at its own points, along lines and along a cubic; the worst reading is 0.91 (`crossing`). Factors fall 1.65 to 2.7x, evaluation work 0.95 to 1.57x.
-- **Error at equal time.** Priced for one core with an exact factor, against ngspice's step rule with [ce-publish](#ce-publish-publish-the-point-after-the-last-update-taken): it costs 1.00 to 1.76x less than ngspice's own grid and errs 3.3 to 13x less at the worst node, 2.0 to 23x less in rms. For the same error the trapezoid needs 1.5 to 4.4x the time.
+- **What was measured.** One setting (`loose=25 safe=0.75 refuse=2.5 cap=1 cut=0.1 growth=2 gap=0.25 draw=1`), chosen on twelve cases, committed, then run on nineteen others: no worse than ngspice on all 31, read at its own points, along lines and along a cubic; the worst reading is 0.91 (`crossing`). Of 18 further decks 15 are no worse; the three with 1 ps edges are **undecided**: 1.00, 1.06 and 1.07 at its own points, inside the 3 to 10% that their references leave open. Factors fall 1.65 to 2.7x, evaluation work 0.95 to 1.57x.
+- **It is not a speed idea.** On `logic_10k` it takes 251 steps for ngspice's 101 and 1.56x more evaluation work, at a twentieth of the error; on `sram_10k` and `tran_post_2k` 1.29 and 1.16x less.
+- **On a processor, exact factor.** Priced for one core against ngspice's step rule with [ce-publish](#ce-publish-publish-the-point-after-the-last-update-taken), on seven circuits of 600 to 1,000 transistors: 1.00 to 1.76x cheaper than ngspice's own grid with 3.3 to 13x less worst error and 2.0 to 23x less rms. For the same error the trapezoid needs at least 1.5 to 4.4x the time.
+- **On a processor, beside [Y5c](07-large-and-post-layout.md#y5c-device-free-symmetric-factor-as-preconditioner-open-re-judge).** Each step has three solves, each about five sweeps. On ngspice's grid it always costs more, 1.04 to 1.6x. For the same error it is 1.1 to 2.4x cheaper. Its solves may stop at 1e-4 of the update; at 1e-3 the rms error grows 12% on `logic_1k`.
+- **On a card.** What counts is what waits: two evaluations and three solves a step, against 2.3 to 2.9 Newton rounds of one evaluation and one solve. Beside Y5c, at equal error, that is 0.8 to 1.7x fewer waits, under 1 on logic: nothing to gain. A card takes the window.
 - **What it does not do.** It cuts work, not the chain: rounds in a row fall 1.08 to 1.85x where [the window](04b-parallel-in-time.md#r5w-w-newton-over-a-window-of-time-steps-taken-building-with-ce-publish) cuts them 5 to 13x. It has no iterates to overlap, so the two exclude each other.
 - **Lesson.** Two earlier settings passed eight small cases and failed on `crossing`, `snap` and `pulse_train`: a method with long steps misses what happens between its points. The compulsory cases caught both.
 - **Evidence.** measured, testbed, 2026-12-22 (no worse). [report](../../../research/campaign/steps/REPORT.md).
@@ -301,7 +304,7 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). Parallel-in
 ### c-row One factor, four solves and three evaluations a step: DISCARDED (for c-ros3p)
 
 - **What it is.** The L-stable form of the same idea, with one evaluation and one solve more a step.
-- **Why it is out.** At its one committed setting it is worse than ngspice on two cases, and on rings and chains its third evaluation makes it 1.5x worse than ngspice in rounds at equal error. [c-ros3p](#c-ros3p-one-factor-three-solves-and-two-evaluations-a-step-taken-for-accuracy-at-equal-time) has the order for two evaluations.
+- **Why it is out.** At its one committed setting it is worse than ngspice on two cases, and on rings and chains its third evaluation makes it 1.5x worse than ngspice in rounds at equal error. [c-ros3p](#c-ros3p-one-factor-three-solves-and-two-evaluations-a-step-taken-a-processors-accuracy-choice-not-the-default) has the order for two evaluations.
 - **Evidence.** measured, testbed, 2026-12-22 (worse). [report](../../../research/campaign/steps/REPORT.md).
 
 ### c-corner Through a corner without a restart: DISCARDED
