@@ -2,8 +2,10 @@
 
 Two rules decide everything below: **every test names its oracle**, and
 **a change is done only when the gate commands pass by exit code**.
-`docs/ARCHITECTURE.md` says which file a feature belongs in; read it instead
-of reading another owner's code.
+`docs/EXTENDING.md` says where a new thing goes, what it must define and what
+must not change; `docs/ARCHITECTURE.md` holds the detail; read them instead of
+reading another owner's code. `docs/research/INDEX.md` holds every idea tried
+and why it was taken or discarded: search it before proposing one.
 
 ## The gate
 

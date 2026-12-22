@@ -1,0 +1,128 @@
+/home/claude/scouren/espice-development/docs/perf_research/01-hot-path.md	docs/research/sources/espice/01-hot-path.md
+/home/claude/scouren/espice-development/docs/perf_research/02-baseline.md	docs/research/sources/espice/02-baseline.md
+/home/claude/scouren/espice-development/docs/perf_research/03-rspice.md	docs/research/sources/espice/03-rspice.md
+/home/claude/scouren/espice-development/docs/perf_research/04-levers-cpu.md	docs/research/sources/espice/04-levers-cpu.md
+/home/claude/scouren/espice-development/docs/perf_research/05-levers-gpu.md	docs/research/sources/espice/05-levers-gpu.md
+/home/claude/scouren/espice-development/docs/perf_research/06-open-issues.md	docs/research/sources/espice/06-open-issues.md
+/home/claude/scouren/espice-development/docs/perf_research/07-prior-work.md	docs/research/sources/espice/07-prior-work.md
+/home/claude/scouren/espice-development/docs/perf_research/08-placement.md	docs/research/sources/espice/08-placement.md
+/home/claude/scouren/espice-development/docs/perf_research/09-after-the-levers.md	docs/research/sources/espice/09-after-the-levers.md
+/home/claude/scouren/espice-development/docs/perf_research/10-device-lu-chain.md	docs/research/sources/espice/10-device-lu-chain.md
+/home/claude/scouren/espice-development/docs/perf_research/11-lever-gate.md	docs/research/sources/espice/11-lever-gate.md
+/home/claude/scouren/espice-development/docs/perf_research/12-math-and-contract.md	docs/research/sources/espice/12-math-and-contract.md
+/home/claude/scouren/espice-development/docs/perf_research/13-implementation.md	docs/research/sources/espice/13-implementation.md
+/home/claude/scouren/espice-development/docs/perf_research/14-precision.md	docs/research/sources/espice/14-precision.md
+/home/claude/scouren/espice-development/docs/perf_research/15-design-sweeps.md	docs/research/sources/espice/15-design-sweeps.md
+/home/claude/scouren/espice-development/docs/perf_research/16-gpu-parity.md	docs/research/sources/espice/16-gpu-parity.md
+/home/claude/scouren/espice-development/docs/perf_research/17-self-heating.md	docs/research/sources/espice/17-self-heating.md
+/home/claude/scouren/espice-development/docs/perf_research/18-lever-verdicts.md	docs/research/sources/espice/18-lever-verdicts.md
+/home/claude/scouren/espice-development/docs/perf_research/19-environment.md	docs/research/sources/espice/19-environment.md
+/home/claude/scouren/espice-development/docs/perf_research/README.md	docs/research/sources/espice/README.md
+/home/claude/src/research/circuit-sim-by-hand/00-shared-example.md	docs/research/sources/collection/00-shared-example.md
+/home/claude/src/research/circuit-sim-by-hand/README.md	docs/research/sources/collection/README.md
+/home/claude/src/research/circuit-sim-by-hand/REFERENCES.md	docs/research/sources/collection/REFERENCES.md
+/home/claude/src/research/circuit-sim-by-hand/analyses/01-dc-operating-point.md	docs/research/sources/collection/analyses/01-dc-operating-point.md
+/home/claude/src/research/circuit-sim-by-hand/analyses/02-dc-sweep-and-transfer-function.md	docs/research/sources/collection/analyses/02-dc-sweep-and-transfer-function.md
+/home/claude/src/research/circuit-sim-by-hand/analyses/03-transient.md	docs/research/sources/collection/analyses/03-transient.md
+/home/claude/src/research/circuit-sim-by-hand/analyses/04-ac-polezero-sparameters.md	docs/research/sources/collection/analyses/04-ac-polezero-sparameters.md
+/home/claude/src/research/circuit-sim-by-hand/analyses/05-noise-and-sensitivity-adjoint.md	docs/research/sources/collection/analyses/05-noise-and-sensitivity-adjoint.md
+/home/claude/src/research/circuit-sim-by-hand/analyses/06-loop-gain-stability.md	docs/research/sources/collection/analyses/06-loop-gain-stability.md
+/home/claude/src/research/circuit-sim-by-hand/analyses/07-harmonic-balance.md	docs/research/sources/collection/analyses/07-harmonic-balance.md
+/home/claude/src/research/circuit-sim-by-hand/analyses/08-shooting-pss-and-oscillators.md	docs/research/sources/collection/analyses/08-shooting-pss-and-oscillators.md
+/home/claude/src/research/circuit-sim-by-hand/analyses/09-periodic-small-signal-pac-pnoise.md	docs/research/sources/collection/analyses/09-periodic-small-signal-pac-pnoise.md
+/home/claude/src/research/circuit-sim-by-hand/analyses/10-mpde-envelope.md	docs/research/sources/collection/analyses/10-mpde-envelope.md
+/home/claude/src/research/circuit-sim-by-hand/analyses/11-relaxation-and-event-driven.md	docs/research/sources/collection/analyses/11-relaxation-and-event-driven.md
+/home/claude/src/research/circuit-sim-by-hand/analyses/12-exponential-integrators-and-mor.md	docs/research/sources/collection/analyses/12-exponential-integrators-and-mor.md
+/home/claude/src/research/circuit-sim-by-hand/analyses/13-statistical-monte-carlo-pce.md	docs/research/sources/collection/analyses/13-statistical-monte-carlo-pce.md
+/home/claude/src/research/circuit-sim-by-hand/complexity/01-cpu-and-gpu-complexity.md	docs/research/sources/collection/complexity/01-cpu-and-gpu-complexity.md
+/home/claude/src/research/circuit-sim-by-hand/formulations/01-nodal-analysis.md	docs/research/sources/collection/formulations/01-nodal-analysis.md
+/home/claude/src/research/circuit-sim-by-hand/formulations/02-modified-nodal-analysis.md	docs/research/sources/collection/formulations/02-modified-nodal-analysis.md
+/home/claude/src/research/circuit-sim-by-hand/formulations/03-charge-flux-mna-hub.md	docs/research/sources/collection/formulations/03-charge-flux-mna-hub.md
+/home/claude/src/research/circuit-sim-by-hand/formulations/04-sparse-tableau.md	docs/research/sources/collection/formulations/04-sparse-tableau.md
+/home/claude/src/research/circuit-sim-by-hand/formulations/05-loop-cutset-hybrid-and-index.md	docs/research/sources/collection/formulations/05-loop-cutset-hybrid-and-index.md
+/home/claude/src/research/circuit-sim-by-hand/formulations/06-mona-magnetic-oriented-nodal.md	docs/research/sources/collection/formulations/06-mona-magnetic-oriented-nodal.md
+/home/claude/src/research/circuit-sim-by-hand/formulations/07-acausal-equation-based-dae.md	docs/research/sources/collection/formulations/07-acausal-equation-based-dae.md
+/home/claude/src/research/circuit-sim-by-hand/formulations/08-state-space-k-method-dk.md	docs/research/sources/collection/formulations/08-state-space-k-method-dk.md
+/home/claude/src/research/circuit-sim-by-hand/formulations/09-wave-digital-filters.md	docs/research/sources/collection/formulations/09-wave-digital-filters.md
+/home/claude/src/research/circuit-sim-by-hand/formulations/10-port-hamiltonian.md	docs/research/sources/collection/formulations/10-port-hamiltonian.md
+/home/claude/src/research/circuit-sim-by-hand/formulations/11-complementarity-lcp-nonsmooth.md	docs/research/sources/collection/formulations/11-complementarity-lcp-nonsmooth.md
+/home/claude/src/research/circuit-sim-by-hand/formulations/12-explicit-and-other-formulations.md	docs/research/sources/collection/formulations/12-explicit-and-other-formulations.md
+/home/claude/work/build/FIDELITY.md	docs/research/sources/lead/FIDELITY.md
+/home/claude/work/circuit-core/docs/ARCHITECTURE.md	(in repository) docs/ARCHITECTURE.md
+/home/claude/work/circuit-core/docs/BENCH.md	(in repository) docs/BENCH.md
+/home/claude/work/circuit-core/docs/DECISIONS.md	(in repository) docs/DECISIONS.md
+/home/claude/work/circuit-core/docs/DEVICE_INTERFACE.md	(in repository) docs/DEVICE_INTERFACE.md
+/home/claude/work/circuit-core/docs/OUTPUT.md	(in repository) docs/OUTPUT.md
+/home/claude/work/circuit-core/docs/PROVENANCE.md	(in repository) docs/PROVENANCE.md
+/home/claude/work/circuit-core/docs/REPORT.md	(in repository) docs/REPORT.md
+/home/claude/work/circuit-core/docs/REQUESTS.md	(in repository) docs/REQUESTS.md
+/home/claude/work/circuit-core/docs/RESEARCH.md	(in repository) docs/RESEARCH.md
+/home/claude/work/circuit-core/docs/REVIEW.md	(in repository) docs/REVIEW.md
+/home/claude/work/circuit-core/docs/TESTING.md	(in repository) docs/TESTING.md
+/home/claude/work/circuit-core/research/bottlenecks/REPORT.md	(in repository) research/bottlenecks/REPORT.md
+/home/claude/work/circuit-core/research/gpu/REPORT.md	(in repository) research/gpu/REPORT.md
+/home/claude/work/circuit-core/research/gpu/SPEND.md	(in repository) research/gpu/SPEND.md
+/home/claude/work/circuit-core/research/multicore/REPORT.md	(in repository) research/multicore/REPORT.md
+/home/claude/work/circuit-core/research/multicore/SPEND.md	(in repository) research/multicore/SPEND.md
+/home/claude/work/circuit-core/research/vs-ngspice/REPORT.md	(in repository) research/vs-ngspice/REPORT.md
+/home/claude/work/circuit-core/research/vs-ngspice/logs/tables.md	(in repository) research/vs-ngspice/logs/tables.md
+/home/claude/work/out/PLAN.md	docs/research/sources/lead/PLAN.md
+/home/claude/work/out/RESEARCH-challengers-v2.md	docs/research/sources/lead/RESEARCH-challengers-v2.md
+/home/claude/work/out/RESEARCH-challengers.md	docs/research/sources/lead/RESEARCH-challengers.md
+/home/claude/work/out/circuit-core-build-prompt.md	docs/research/sources/lead/circuit-core-build-prompt.md
+/home/claude/work/out/round3-AUDIT.md	docs/research/sources/lead/round3-AUDIT.md
+/home/claude/work/out/round3/audit/AUDIT.md	docs/research/sources/r3/audit/AUDIT.md
+/home/claude/work/out/round3/crossfield/DELTA.md	docs/research/sources/r3/crossfield/DELTA.md
+/home/claude/work/out/round3/crossfield/REPORT.md	docs/research/sources/r3/crossfield/REPORT.md
+/home/claude/work/out/round3/formulations/DELTA.md	docs/research/sources/r3/formulations/DELTA.md
+/home/claude/work/out/round3/formulations/REPORT.md	docs/research/sources/r3/formulations/REPORT.md
+/home/claude/work/out/round3/hardware/DELTA.md	docs/research/sources/r3/hardware/DELTA.md
+/home/claude/work/out/round3/hardware/REPORT.md	docs/research/sources/r3/hardware/REPORT.md
+/home/claude/work/out/round3/literature/DELTA.md	docs/research/sources/r3/literature/DELTA.md
+/home/claude/work/out/round3/literature/REPORT.md	docs/research/sources/r3/literature/REPORT.md
+/home/claude/work/out/round3/netlists/DELTA.md	docs/research/sources/r3/netlists/DELTA.md
+/home/claude/work/out/round3/netlists/REPORT.md	docs/research/sources/r3/netlists/REPORT.md
+/home/claude/work/out/round3/prelayout/DELTA.md	docs/research/sources/r3/prelayout/DELTA.md
+/home/claude/work/out/round3/prelayout/REPORT.md	docs/research/sources/r3/prelayout/REPORT.md
+/home/claude/work/out/round3/sources/DELTA.md	docs/research/sources/r3/sources/DELTA.md
+/home/claude/work/out/round3/sources/REPORT.md	docs/research/sources/r3/sources/REPORT.md
+/home/claude/work/out/round3/timescales/DELTA.md	docs/research/sources/r3/timescales/DELTA.md
+/home/claude/work/out/round3/timescales/REPORT.md	docs/research/sources/r3/timescales/REPORT.md
+/home/claude/work/out/round3/toolchain/DELTA.md	docs/research/sources/r3/toolchain/DELTA.md
+/home/claude/work/out/round3/toolchain/REPORT.md	docs/research/sources/r3/toolchain/REPORT.md
+/home/claude/work/out/round4-AUDIT.md	docs/research/sources/lead/round4-AUDIT.md
+/home/claude/work/out/round4/audit/AUDIT.md	docs/research/sources/r4/audit/AUDIT.md
+/home/claude/work/out/round4/bigdesigns/DELTA.md	docs/research/sources/r4/bigdesigns/DELTA.md
+/home/claude/work/out/round4/bigdesigns/REPORT.md	docs/research/sources/r4/bigdesigns/REPORT.md
+/home/claude/work/out/round4/crossfield2/DELTA.md	docs/research/sources/r4/crossfield2/DELTA.md
+/home/claude/work/out/round4/crossfield2/REPORT.md	docs/research/sources/r4/crossfield2/REPORT.md
+/home/claude/work/out/round4/dynamics/DELTA.md	docs/research/sources/r4/dynamics/DELTA.md
+/home/claude/work/out/round4/dynamics/REPORT.md	docs/research/sources/r4/dynamics/REPORT.md
+/home/claude/work/out/round4/gpu/DELTA.md	docs/research/sources/r4/gpu/DELTA.md
+/home/claude/work/out/round4/gpu/REPORT.md	docs/research/sources/r4/gpu/REPORT.md
+/home/claude/work/out/round4/gpu/SPEND.md	docs/research/sources/r4/gpu/SPEND.md
+/home/claude/work/out/round4/gpu/tables.md	docs/research/sources/r4/gpu/tables.md
+/home/claude/work/out/round4/gpu2/DELTA.md	docs/research/sources/r4/gpu2/DELTA.md
+/home/claude/work/out/round4/gpu2/REPORT.md	docs/research/sources/r4/gpu2/REPORT.md
+/home/claude/work/out/round4/gpu2/SPEND.md	docs/research/sources/r4/gpu2/SPEND.md
+/home/claude/work/out/round4/hardware2/DELTA.md	docs/research/sources/r4/hardware2/DELTA.md
+/home/claude/work/out/round4/hardware2/FOR_GPU.md	docs/research/sources/r4/hardware2/FOR_GPU.md
+/home/claude/work/out/round4/hardware2/REPORT.md	docs/research/sources/r4/hardware2/REPORT.md
+/home/claude/work/out/round4/models/DELTA.md	docs/research/sources/r4/models/DELTA.md
+/home/claude/work/out/round4/models/REPORT.md	docs/research/sources/r4/models/REPORT.md
+/home/claude/work/out/round4/oracle/DELTA.md	docs/research/sources/r4/oracle/DELTA.md
+/home/claude/work/out/round4/oracle/REPORT.md	docs/research/sources/r4/oracle/REPORT.md
+/home/claude/work/out/round4/references/DELTA.md	docs/research/sources/r4/references/DELTA.md
+/home/claude/work/out/round4/references/REPORT.md	docs/research/sources/r4/references/REPORT.md
+/home/claude/work/r5/audit-linear/REPORT.md	docs/research/sources/r5/audit-linear/REPORT.md
+/home/claude/work/r5/audit-loops/REPORT.md	docs/research/sources/r5/audit-loops/REPORT.md
+/home/claude/work/r5/check/REPORT.md	docs/research/sources/r5/check/REPORT.md
+/home/claude/work/r5/evaluation/REPORT.md	docs/research/sources/r5/evaluation/REPORT.md
+/home/claude/work/r5/modal-batch/REPORT.md	docs/research/sources/r5/modal-batch/REPORT.md
+/home/claude/work/r5/runtime/REPORT.md	docs/research/sources/r5/runtime/REPORT.md
+/home/claude/work/r5/small/REPORT.md	docs/research/sources/r5/small/REPORT.md
+/home/claude/work/r5/solver/REPORT.md	docs/research/sources/r5/solver/REPORT.md
+/home/claude/work/r5/timeloop/REPORT.md	docs/research/sources/r5/timeloop/REPORT.md
+/home/claude/work/r5/window/REPORT.md	docs/research/sources/r5/window/REPORT.md
+/home/claude/work/circuit-core/docs/RESEARCH.md (before 2026-12-22)	docs/research/sources/core/RESEARCH-2026-12-21.md
+/home/claude/work/cc-kb/research/window/logs/real-cores-2026-12-22.md	(in repository) research/window/logs/real-cores-2026-12-22.md
