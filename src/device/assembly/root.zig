@@ -37,6 +37,7 @@
 //! - `pub fn linearize(plane: ValuePlane, circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, pool: *exec.Pool, width: exec.Width, site: Site) void`
 //! - `pub fn linearizeInstances(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, index: usize, first: u32, end: u32, pool: *exec.Pool, width: exec.Width, site: Site) void`
 //! - `pub fn limitedLanes(circuit: *const Circuit, layout: Layout, stage: Stage, limited: []bool) void`
+//! - `pub fn carryCharges(circuit: *const Circuit, layout: Layout, stage: *Stage) void`
 //! - `pub fn assemble(map: PullMap, stage: Stage, plane: []f64, pool: *exec.Pool, width: exec.Width, site: Site) void`
 //! - `pub fn accept(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, pool: *exec.Pool, width: exec.Width, site: Site) void`
 //! - `pub fn acceptStep(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, accepted: []const bool, pool: *exec.Pool, width: exec.Width, site: Site) void`
@@ -207,6 +208,33 @@ pub fn limitedLanes(circuit: *const Circuit, layout: Layout, stage: Stage, limit
             for (limited, stage.unknowns[at..][0..lane_count], stage.limited[at..][0..lane_count]) |*flag, iterate, point| {
                 flag.* = flag.* or iterate != point;
             }
+        }
+    }
+}
+
+/// Carries the staged charges of every limiting batch from the point its
+/// last `linearize` evaluated, `stage.limited`, back to the iterate along
+/// their staged capacitances, as `linearize` carries the currents. A step
+/// solved alone leaves them at the point, which only costs it iterations;
+/// a step whose charges other steps read under iteration (`window`) must
+/// not. The bytes do not depend on the lanes a batch holds. Allocates nothing.
+pub fn carryCharges(circuit: *const Circuit, layout: Layout, stage: *Stage) void {
+    const lanes: usize = stage.lane_count;
+    for (circuit.batches, layout.offsets) |batch, offsets| {
+        const record = device.layoutOf(device.kindOf(batch));
+        if (!record.limits) continue;
+        const outputs = record.outputs[0..record.linearize_count];
+        for (outputs, 0..) |output, index| {
+            if (output.plane != .c) continue;
+            const site = for (outputs, 0..) |charge, position| {
+                if (charge.plane == .q and charge.row == output.row) break position;
+            } else unreachable;
+            const charges = staging.column(f64, stage.cells, offsets.first_cell, offsets.instance_count, @intCast(site), stage.lane_count);
+            const partials = staging.column(f64, stage.cells, offsets.first_cell, offsets.instance_count, @intCast(index), stage.lane_count);
+            const first = (@as(usize, offsets.first_unknown) + @as(usize, output.column) * offsets.instance_count) * lanes;
+            const iterate = stage.unknowns[first..][0..charges.len];
+            const point = stage.limited[first..][0..charges.len];
+            for (charges, partials, iterate, point) |*charge, partial, x, p| charge.* += partial * (x - p);
         }
     }
 }

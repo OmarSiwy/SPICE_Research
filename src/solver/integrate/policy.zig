@@ -50,8 +50,10 @@ pub const History = struct {
     /// `k = 0` the step's new point.
     charges: [4][]const f64,
     /// `rates[k]`: `dq/dt` at the new point (`k = 0`) and the one before,
-    /// each by the method that made it (ngspice's companion currents).
-    rates: [2][]const f64,
+    /// each by the method that made it (ngspice's companion currents); or
+    /// null, for a bound that only guides a guess, where the charges' own
+    /// differences stand in and no rate is known yet.
+    rates: ?[2][]const f64,
     /// `steps[k][lane]`: the step `k` back, `k = 0` the step just taken.
     steps: [3][]const f64,
     lane_count: u32,
@@ -112,7 +114,8 @@ pub fn bounds(method: coefficients.Method, orders: []const u8, history: History,
     assert(orders.len == lanes);
     assert(out.len == lanes);
     if (std.debug.runtime_safety) for (orders) |order| assert(order == 1 or order == 2);
-    for (history.charges ++ history.rates) |plane| assert(plane.len == history.charges[0].len);
+    for (history.charges) |plane| assert(plane.len == history.charges[0].len);
+    if (history.rates) |rates| for (rates) |plane| assert(plane.len == history.charges[0].len);
     for (history.steps) |plane| assert(plane.len == lanes);
     assert(history.charges[0].len % lanes == 0);
     const context: Asked = .{ .method = method, .orders = orders, .history = history, .accuracy = accuracy, .out = out };
@@ -241,13 +244,14 @@ fn boundGroup(comptime G: type, asked: Asked, first: usize, from: usize, to: usi
         const q1 = F.load(history.charges[1], at);
         const q2 = F.load(history.charges[2], at);
         const q3 = F.load(history.charges[3], at);
-        const rate0 = F.load(history.rates[0], at);
-        const rate1 = F.load(history.rates[1], at);
+        const newest_difference = (q0 - q1) / h0;
+        const first_difference = (q1 - q2) / h1;
+        const rate0 = if (history.rates) |rates| F.load(rates[0], at) else newest_difference;
+        const rate1 = if (history.rates) |rates| F.load(rates[1], at) else first_difference;
         const current_tolerance = abstol + reltol * @max(@abs(rate0), @abs(rate1));
         const charge_tolerance = reltol * @max(@max(@abs(q0), @abs(q1)), F.splat(accuracy.chgtol)) / h0;
         const tolerance = @max(current_tolerance, charge_tolerance);
-        const first_difference = (q1 - q2) / h1;
-        const second_difference = ((q0 - q1) / h0 - first_difference) / sum01;
+        const second_difference = (newest_difference - first_difference) / sum01;
         const third_difference = (second_difference - (first_difference - (q2 - q3) / h2) / sum12) / sum012;
         const difference = F.select(second, third_difference, second_difference);
         const bound = F.splat(accuracy.trtol) * tolerance / @max(abstol, constant * @abs(difference));

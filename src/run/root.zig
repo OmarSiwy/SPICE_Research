@@ -359,13 +359,7 @@ const Spine = struct {
                     .sweep = @hasDecl(A, "sweeps"),
                     .chooses_start = chooses_start,
                 }, models);
-                // An integrator pin reaches the batches that step in time, a steady-state pin the
-                // periodic ones and a start's pin those that start (DECISIONS T9, P5, BA3): a
-                // session holds the operating points of the first two and the dependents of the last.
-                var overrides = spine.session.overrides;
-                if (problem.family != .transient) overrides.integrator = null;
-                if (problem.family != .periodic) overrides.steady = null;
-                if (!chooses_start) overrides.initialiser = null;
+                const overrides = features.pinsFor(spine.session.overrides, problem.family, chooses_start);
                 const placing = plan.place(spine.session.machine, &problem, spine.session.contract, overrides);
                 probe.end(planned, spine.io, spine.ledger, worker, first, .plan, view.lanes.len);
                 const placed = placing catch |cause| {
@@ -413,6 +407,7 @@ const Spine = struct {
                     .none => unreachable, // a transient's plan always names one
                     inline else => |integrator| @field(@FieldType(@TypeOf(context), "integrator"), @tagName(integrator)),
                 };
+                if (@hasField(@TypeOf(context), "window")) context.window = placed.where.window;
                 // A periodic steady state runs the solver the plan names.
                 if (@hasField(@TypeOf(context), "steady")) context.steady = switch (placed.what.steady) {
                     .none => unreachable, // a periodic plan always names one

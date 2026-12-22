@@ -48,6 +48,7 @@
 //! - `pub fn capacitance(system: *const System, stage: assembly.Stage, planes: *Planes, pool: *exec.Pool, width: exec.Width) void`
 //! - `pub fn stampCompanion(system: *const System, planes: *const Planes, weights: []const f64, jacobian_step: []f64, pool: *exec.Pool, width: exec.Width) void`
 //! - `pub fn assembleTransient(system: *const System, stage: assembly.Stage, planes: *Planes, x: []const f64, companion: Companion, pool: *exec.Pool, width: exec.Width, site: assembly.Site) void`
+//! - `pub fn assembleAhead(system: *const System, stage: assembly.Stage, planes: *Planes, x: []const f64, weights: []const f64, jacobian_step: []const f64, pool: *exec.Pool, width: exec.Width, site: assembly.Site) void`
 //! - `pub fn stampSources(system: *const System, planes: *Planes, base: []const f64, volts: []const f64) void`
 //! - `pub fn deviceCharges(system: *const System, stage: assembly.Stage, planes: *Planes, pool: *exec.Pool, width: exec.Width) void`
 //! - `pub fn charges(system: *const System, planes: *const Planes, x: []const f64, out: []f64, pool: *exec.Pool, width: exec.Width) void`
@@ -358,6 +359,27 @@ pub fn assembleTransient(
     solver.linear.apply(system.conductance.pattern, step.jacobian_step, x, planes.residual, lane_count, pool, width);
     const charges_part: kernel.pull.Charges = .{ .offset = planes.charge_offset, .pull = system.charges.iteration, .weights = step.weights, .history = step.history, .out = planes.charge };
     kernel.pull.residual(pool, width, planes.residual, planes.offset, system.currents.iteration, stage.cells, charges_part, planes.residual, lane_count);
+    const slots = system.conductance.pattern.slotCount() + system.capacitance.pattern.slotCount() + 2 * system.unknown_count;
+    probe.end(scope, site.io, site.ledger, site.worker, site.query, .assemble, @as(u64, slots) * lane_count);
+}
+
+/// The parts of `assembleTransient` that a step's past does not enter, for
+/// a step solved before its past is known (`window`): `J` into
+/// `planes.jacobian`, `r` without its dynamic part into `planes.residual`
+/// and the devices' charges into `planes.charge`, from which `r = residual +
+/// (w charge + history)` has `assembleTransient`'s bits. One `assemble`
+/// region, its items as there. Allocates nothing. Asserts the sizes of `x`,
+/// the weights and `jacobian_step`.
+pub fn assembleAhead(system: *const System, stage: assembly.Stage, planes: *Planes, x: []const f64, weights: []const f64, jacobian_step: []const f64, pool: *exec.Pool, width: exec.Width, site: assembly.Site) void {
+    const lane_count = planes.lane_count;
+    assert(weights.len == lane_count);
+    assert(x.len == @as(usize, system.unknown_count) * lane_count);
+    assert(jacobian_step.len == planes.jacobian.len);
+    const scope = probe.begin(site.io);
+    kernel.pull.jacobian(pool, width, system.jacobian, jacobian_step, stage.cells, weights, planes.jacobian, lane_count);
+    solver.linear.apply(system.conductance.pattern, jacobian_step, x, planes.residual, lane_count, pool, width);
+    kernel.pull.residual(pool, width, planes.residual, planes.offset, system.currents.iteration, stage.cells, null, planes.residual, lane_count);
+    deviceCharges(system, stage, planes, pool, width);
     const slots = system.conductance.pattern.slotCount() + system.capacitance.pattern.slotCount() + 2 * system.unknown_count;
     probe.end(scope, site.io, site.ledger, site.worker, site.query, .assemble, @as(u64, slots) * lane_count);
 }

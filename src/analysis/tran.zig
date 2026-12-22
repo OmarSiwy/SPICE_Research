@@ -65,6 +65,7 @@ const integrate = solver.integrate;
 const clock = integrate.clock;
 const Past = integrate.past.Past;
 const events = @import("events");
+const windowed = @import("window");
 const Circuit = core.circuit.Circuit;
 const waveform = core.circuit.waveform;
 
@@ -168,6 +169,9 @@ pub fn Context(comptime T: type) type {
         integrator: Integrator = .trapezoid_gear2,
         /// Whether the Newton iterations run bit-equal bypass (registered item 6).
         bypass: assembly.Bypass = .none,
+        /// Consecutive steps iterated together, each on a worker of its own
+        /// (`window`); 1 solves one step at a time.
+        window: u32 = 1,
     };
 }
 
@@ -193,6 +197,7 @@ pub fn run(
     const n: usize = context.system.unknown_count;
     assert(outcome.waveforms.len == outcome.converged.len);
     assert(outcome.steps.len == outcome.converged.len);
+    if (context.window > 1 and try runWindow(T, gpa, context, lanes, table, outcome)) return;
 
     const gathered = probe.begin(site.io);
     var batch: Batch(T) = try .init(gpa, context, lanes, table);
@@ -221,6 +226,7 @@ pub fn run(
             .accepted = batch.clock.column(.accepted)[lane],
             .rejected = batch.clock.column(.rejected)[lane],
             .iterations = batch.iterations[lane],
+            .rounds = batch.iterations[lane],
             .factors = if (context.circuit.batches.len == 0) batch.cache.refreshes[lane] else batch.iterations[lane],
             .restamps = batch.cache.restamps[lane],
             .events = batch.clock.column(.events)[lane],
@@ -232,9 +238,56 @@ pub fn run(
 
 // ---- private ----
 
+/// Runs a batch of one transient with `context.window` steps iterated
+/// together, and says whether it did: a window takes ngspice's grid and no
+/// device that depends on its own committed state, and leaves everything
+/// else to the loop, having written nothing. Writes what
+/// `run` writes. Errors: `OutOfMemory`.
+fn runWindow(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome) Allocator.Error!bool {
+    assert(context.window > 1);
+    if (lanes.count() != 1 or context.integrator != .trapezoid_gear2 or context.bypass != .none) return false;
+    const row = table[lanes.parameterRow(0)];
+    if (row.grid != .ngspice) return false;
+    const id = lanes.rows[0].index();
+    const ran = try windowed.run(T, gpa, context, .{
+        .lane = laneOf(row, .ngspice),
+        .held = heldRow(row),
+        .held_volts = row.volts,
+        .start = startOf(context.system.unknown_count, lanes, 0, row, outcome),
+        .crossings = row.crossings,
+        .lanes = context.window,
+    }, &outcome.waveforms[id], outcome.values[id * context.system.unknown_count ..][0..context.system.unknown_count]);
+    const totals = if (ran == .ran) ran.ran else return false;
+    outcome.converged[id] = totals.done;
+    outcome.iterations[id] = @intCast(@min(totals.iterations, std.math.maxInt(u16)));
+    outcome.steps[id] = .{ .accepted = totals.accepted, .rejected = totals.rejected, .iterations = totals.iterations, .rounds = totals.rounds, .moves = totals.moves, .events = totals.events, .factors = totals.iterations };
+    return true;
+}
+
+/// What the clock is asked for by `row`, on the grid `kind`.
+fn laneOf(row: Params, kind: clock.Grid) clock.Lane {
+    const step_max = if (row.grid == .fixed) row.print_step else integrate.policy.stepMax(row.step_max, row.print_step, row.end);
+    return .{ .end = row.end, .print_step = row.print_step, .grid = .of(step_max), .kind = kind, .method = row.method };
+}
+
+/// The source row `row` holds constant, `maxInt` for none.
+fn heldRow(row: Params) u32 {
+    return if (row.source == .none) std.math.maxInt(u32) else row.source.index();
+}
+
+/// Lane `lane`'s `n` start values: its operating point's row, or its own.
+fn startOf(n: usize, lanes: registry.analysis.Lanes, lane: usize, row: Params, outcome: registry.analysis.Outcome) []const f64 {
+    return switch (row.start) {
+        .operating_point => outcome.values[lanes.prerequisite(lane, 0).index() * n ..][0..n],
+        .initial => |values| values[0..n],
+    };
+}
+
 /// The working planes of one lane batch on technique `T`.
 fn Batch(comptime T: type) type {
     return struct {
+        /// What every plane of the batch but its factors lives in.
+        arena: std.heap.ArenaAllocator,
         lane_count: u32,
         /// The iterate: one entry per unknown, then ground, kept at zero.
         x: []f64,
@@ -303,43 +356,27 @@ fn Batch(comptime T: type) type {
             const plane = n * count;
             var self: Self = undefined;
             self.lane_count = count;
-            const unknown_planes = try gpa.alloc(f64, 2 * (plane + count) + 7 * plane);
-            errdefer gpa.free(unknown_planes);
+            self.arena = .init(gpa);
+            errdefer self.arena.deinit();
+            const own = self.arena.allocator();
+            const unknown_planes = try own.alloc(f64, 2 * (plane + count) + 7 * plane);
             var rest = unknown_planes;
             inline for (.{ "x", "interpolated" }) |field| @field(self, field) = take(&rest, plane + count);
             inline for (.{ "dx", "base", "slope" }) |field| @field(self, field) = take(&rest, plane);
-            for (&self.history) |*history| history.* = take(&rest, plane);
-            for (&self.defects) |*defect| defect.* = take(&rest, plane);
-            self.volts = try gpa.alloc(f64, context.circuit.voltage_sources.volts.len * count);
-            errdefer gpa.free(self.volts);
-            self.jacobian_step = try gpa.alloc(f64, @as(usize, context.system.conductance.pattern.slotCount()) * count);
-            errdefer gpa.free(self.jacobian_step);
-            const lane_columns = try gpa.alloc(f64, 12 * @as(usize, count));
-            errdefer gpa.free(lane_columns);
-            var columns = lane_columns;
-            for (&self.weights) |*column| column.* = take(&columns, count);
-            for (&self.bounds) |*column| column.* = take(&columns, count);
-            inline for (.{ "stamped", "theta", "audit", "held_volts" }) |field| @field(self, field) = take(&columns, count);
-            self.orders = try gpa.alloc(u8, count);
-            errdefer gpa.free(self.orders);
-            self.outcomes = try gpa.alloc(clock.Outcome, count);
-            errdefer gpa.free(self.outcomes);
-            self.results = try gpa.alloc(clock.Result, count);
-            errdefer gpa.free(self.results);
-            const flags = try gpa.alloc(bool, 3 * @as(usize, count));
-            errdefer gpa.free(flags);
-            self.flags = .{ flags[0..count], flags[count..][0..count], flags[2 * count ..] };
-            const counters = try gpa.alloc(u32, 2 * @as(usize, count));
-            errdefer gpa.free(counters);
-            self.iterations = counters[0..count];
-            self.held = counters[count..];
-            self.lanes = try gpa.alloc(clock.Lane, count);
-            errdefer gpa.free(self.lanes);
-            const crossing_lists = try gpa.alloc([]const Crossing, count);
-            errdefer gpa.free(crossing_lists);
+            inline for (.{ "history", "defects" }) |field| for (&@field(self, field)) |*of| {
+                of.* = take(&rest, plane);
+            };
+            self.volts = try own.alloc(f64, context.circuit.voltage_sources.volts.len * count);
+            self.jacobian_step = try own.alloc(f64, @as(usize, context.system.conductance.pattern.slotCount()) * count);
+            inline for (.{ "weights", "bounds", "flags" }) |field| for (&@field(self, field)) |*column| {
+                column.* = try own.alloc(std.meta.Child(@TypeOf(column.*)), count);
+            };
+            inline for (.{ "stamped", "theta", "audit", "held_volts", "orders", "outcomes", "results", "iterations", "held", "lanes" }) |field| {
+                @field(self, field) = try own.alloc(std.meta.Child(@FieldType(Self, field)), count);
+            }
+            const crossing_lists = try own.alloc([]const Crossing, count);
             self.crossings = crossing_lists;
-            const runs = try gpa.alloc(events.breakpoints.Run, count);
-            defer gpa.free(runs);
+            const runs = try own.alloc(events.breakpoints.Run, count);
             for (self.lanes, self.held, self.held_volts, crossing_lists, runs, 0..) |*lane, *held, *held_volts, *watched, *run_of, index| {
                 const row = table[lanes.parameterRow(index)];
                 assert(row.end > 0);
@@ -349,37 +386,26 @@ fn Batch(comptime T: type) type {
                 if (row.source != .none) assert(row.source.index() < context.circuit.voltage_sources.volts.len);
                 const kind: clock.Grid = if (context.integrator == .step_machine) .tr_bdf2 else row.grid;
                 if (kind == .tr_bdf2) assert(row.grid == .ngspice);
-                lane.* = .{ .end = row.end, .print_step = row.print_step, .grid = .of(if (row.grid == .fixed) row.print_step else integrate.policy.stepMax(row.step_max, row.print_step, row.end)), .kind = kind, .method = row.method };
-                held.* = if (row.source == .none) std.math.maxInt(u32) else row.source.index();
+                lane.* = laneOf(row, kind);
+                held.* = heldRow(row);
                 held_volts.* = row.volts;
                 watched.* = row.crossings;
                 run_of.* = .{ .end = row.end, .merge = lane.grid.merge, .held = held.* };
             }
-            self.watch = try .init(gpa, crossing_lists);
-            errdefer self.watch.deinit(gpa);
-            self.starts = try gpa.alloc(u32, count + 1);
-            errdefer gpa.free(self.starts);
-            self.breakpoints = try events.breakpoints.gather(gpa, context.circuit, runs, self.starts);
-            errdefer gpa.free(self.breakpoints);
-            self.clock = try .init(gpa, self.lanes, self.breakpoints, self.starts);
-            errdefer self.clock.deinit(gpa);
-            self.charges = try .init(gpa, @intCast(n), count);
-            errdefer self.charges.deinit(gpa);
-            self.unknowns = try .init(gpa, @intCast(n), count);
-            errdefer self.unknowns.deinit(gpa);
-            self.bounding = try .init(gpa, context.circuit, context.layout, count);
-            errdefer self.bounding.deinit(gpa);
-            self.ledger = try .init(gpa, @intCast(n), count);
-            errdefer self.ledger.deinit(gpa);
-            self.stage = try .init(gpa, context.circuit, context.layout, count, context.bypass);
-            errdefer self.stage.deinit(gpa);
-            self.planes = try .init(gpa, context.system, count);
-            errdefer self.planes.deinit(gpa);
+            self.watch = try .init(own, crossing_lists);
+            self.starts = try own.alloc(u32, count + 1);
+            self.breakpoints = try events.breakpoints.gather(own, context.circuit, runs, self.starts);
+            self.clock = try .init(own, self.lanes, self.breakpoints, self.starts);
+            self.charges = try .init(own, @intCast(n), count);
+            self.unknowns = try .init(own, @intCast(n), count);
+            self.bounding = try .init(own, context.circuit, context.layout, count);
+            self.ledger = try .init(own, @intCast(n), count);
+            self.stage = try .init(own, context.circuit, context.layout, count, context.bypass);
+            self.planes = try .init(own, context.system, count);
+            self.state = try .init(own, count, context.accuracy.itl4);
+            self.cache = try .init(own, count);
+            // Last, and from `gpa`: a factor may allocate as the loop runs.
             self.numeric = try .init(gpa, context.linear, count);
-            errdefer self.numeric.deinit(gpa);
-            self.state = try .init(gpa, count, context.accuracy.itl4);
-            errdefer self.state.deinit(gpa);
-            self.cache = try .init(gpa, count);
             @memset(self.iterations, 0);
             @memset(self.stamped, std.math.nan(f64));
             @memset(self.audit, if (context.integrator == .step_machine) 0 else std.math.nan(f64));
@@ -388,30 +414,8 @@ fn Batch(comptime T: type) type {
         }
 
         fn deinit(self: *Self, gpa: Allocator) void {
-            self.cache.deinit(gpa);
-            self.state.deinit(gpa);
             self.numeric.deinit(gpa);
-            self.planes.deinit(gpa);
-            self.stage.deinit(gpa);
-            self.ledger.deinit(gpa);
-            self.bounding.deinit(gpa);
-            self.unknowns.deinit(gpa);
-            self.charges.deinit(gpa);
-            self.clock.deinit(gpa);
-            gpa.free(self.breakpoints);
-            gpa.free(self.starts);
-            self.watch.deinit(gpa);
-            gpa.free(self.crossings);
-            gpa.free(self.lanes);
-            gpa.free(self.iterations.ptr[0 .. 2 * self.lane_count]);
-            gpa.free(self.flags[0].ptr[0 .. 3 * self.lane_count]);
-            gpa.free(self.results);
-            gpa.free(self.outcomes);
-            gpa.free(self.orders);
-            gpa.free(self.weights[0].ptr[0 .. 12 * self.lane_count]);
-            gpa.free(self.jacobian_step);
-            gpa.free(self.volts);
-            gpa.free(self.x.ptr[0 .. 2 * self.x.len + 7 * self.dx.len]);
+            self.arena.deinit();
             self.* = undefined;
         }
 
@@ -432,11 +436,8 @@ fn Batch(comptime T: type) type {
             T.stampLinear(context.system, context.circuit, self.stage, &self.planes, self.volts, context.pool, context.width, site);
             @memcpy(self.base, self.planes.offset);
             for (0..count) |lane| {
-                const row = table[lanes.parameterRow(lane)];
-                for (0..n) |unknown| self.x[laneIndex(unknown, lane, count)] = switch (row.start) {
-                    .operating_point => outcome.values[lanes.prerequisite(lane, 0).index() * n + unknown],
-                    .initial => |values| values[unknown],
-                };
+                const values = startOf(n, lanes, lane, table[lanes.parameterRow(lane)], outcome);
+                for (values, 0..) |value, unknown| self.x[laneIndex(unknown, lane, count)] = value;
             }
             for (0..count) |lane| self.watch.settle(lane, self.x);
             assembly.seedLimits(context.circuit, context.layout, &self.stage, self.x, context.pool);
