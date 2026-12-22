@@ -28,6 +28,8 @@
 //          that geometric series, r / (1 - r) times the last move, then two sweeps before the next such jump
 //          mode=m, m > 1: the same for m directions at once, by least squares over the last m + 1 moves (reduced rank
 //          extrapolation), where that leaves under `leave`=0.3 of the last move unexplained
+//          most_sweeps=400: a step still unsettled then, or a block without an answer, is given up, and ngspice's Newton on the whole circuit goes on
+//          from the last step that settled, to the end of the run (notes whole_from_ps, whole_at_step)
 // kill (mode=1, before its first run): under 2x fewer sweeps a step on digital_pll, or a case that leaves its class
 // record: r5w-order, which took ngspice's grid as known: 63 ms on logic_10k, 9 sweeps, 3.7x the evaluations
 //
@@ -41,6 +43,8 @@
 #include <memory>
 
 namespace {
+
+struct Broken {};                                               // a block without an answer: the whole circuit's turn
 
 struct Relaxation {
     Run& run;
@@ -79,6 +83,7 @@ struct Relaxation {
     std::vector<double> level_work, level_longest;
     std::map<long, long> together;                          // evaluations asked at one level, step and iteration
     long blocks_of_eight = 0, asked = 0, sweeps = 0;
+    const long most_sweeps = run.option("most_sweeps", 400);
     const int mode = run.option("mode", 0);
     const double leave = run.option("leave", .3);
     const double line = run.option("line", .95);
@@ -242,7 +247,7 @@ struct Relaxation {
             bool exact = true;                                  // solved with this iterate's own matrix
             long pairs = (long)n * n * n / 3 + 1, entries = (long)n * n + n;
             if (!large) {
-                if (!solve_dense(n, A, y)) refuse("a block's matrix is singular");
+                if (!solve_dense(n, A, y)) throw Broken{};
                 run.count.factor_pairs += pairs; run.count.solve_entries += entries;
             } else {
                 exact = false;
@@ -262,7 +267,7 @@ struct Relaxation {
             double worst = 0;
             for (int j = 0; j < n; j++) {
                 const int m = block.nodes[j];
-                if (!std::isfinite(y[j])) refuse("a block left the numbers");
+                if (!std::isfinite(y[j])) throw Broken{};
                 worst = std::max(worst, std::fabs(y[j]) / tolerance(lane.x[m] + y[j], lane.x[m]));
                 lane.x[m] += std::min(std::max(y[j], -.3), .3);
             }
@@ -533,8 +538,14 @@ struct Relaxation {
         for (long guard = 0;; guard++) {
             fill();
             if (run.window.empty()) break;
-            sweep();
-            if (side[0].sweeps > 400) refuse("a step does not settle in 400 sweeps, at " + std::to_string(run.window[0].time * 1e12) + " ps; last changes " + std::to_string(side[0].before) + ", " + std::to_string(side[0].moved) + ", unsolved " + std::to_string((long)run.count.notes["blocks_not_solved"]) + ", whole " + std::to_string((long)run.count.notes["mesh_whole"]));
+            bool broken = false;
+            try { sweep(); } catch (Broken) { broken = true; }
+            if (broken || side[0].sweeps > most_sweeps) {                 // from the last step that settled, in full
+                notes["whole_from_ps"] = run.history.front().time * 1e12;
+                notes["whole_at_step"] = run.count.steps;
+                whole_circuit_loop(run);
+                break;
+            }
             advance();
             if (guard > 200000) refuse("no end");
         }

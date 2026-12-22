@@ -267,6 +267,8 @@ void find_breakpoints(Run& run) {
 
 } // namespace
 
+void whole_circuit_loop(Run& run) { run.window.clear(); time_loop(run); }
+
 Point point_at(Run& run, const Vec& x) {
     const Counts before = run.count;
     Lane lane = run.make_lane();
