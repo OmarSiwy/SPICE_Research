@@ -56,6 +56,7 @@ struct Bound { double first = 1e300, second = 1e300; double at(int order) const 
 struct Point {
     double time = 0, h = 0;     // h: the step that led here
     bool stage = false;         // inside a step: used by formulas, never published
+    Bound bound;                // the truncation bound of the step that ended here
     Vec x;                      // node voltages, ground first
     Vec charge, current;        // per charge site (Circuit::sites), and their currents
     Vec Q, I;                   // charge and charge current summed into each node
@@ -73,11 +74,10 @@ struct Lane : Point {
     int iterations = 0;         // linear systems formed at this time
     bool evaluated = false;     // since the time was last set
     bool limited = false;       // some device's junction was limited: ngspice refuses to accept
-    bool values_only = false;   // this iterate kept the matrix and the factor
+    bool values_only = false;   // set before evaluating: this iterate keeps the partials and the factor
     bool full_next = false;     // set by Answer::again
     double worst = 0;           // the last update over ngspice's tolerance, worst node
     bool sources_settled = true; // the source currents pass ngspice's test too
-    Bound bound;
     Vec static_current;         // resistive currents into each node, at x
     Vec shift;                  // charge at x less charge at the limited point, by node
     Vec G, C, A;                // conductance, capacitance (Circuit::pattern); A = G + aC over the unknowns
@@ -127,7 +127,7 @@ struct Hooks {
     // Windows of steps.
     Hook<int(Run&)> window;                                 // how many lanes; ngspice: 1
     Hook<Clock(Run&)> next_clock;                           // for a step that joins behind Run::window
-    Hook<void(Run&, bool rejected)> regrid;                 // after lanes retired
+    Hook<void(Run&, size_t retired, bool rejected)> regrid; // for the lanes that stay
     // The operating point and the sweep.
     Hook<bool(Run&, Lane&)> start;                          // writes a start into Lane::x, true to use it instead of ngspice's
     Hook<void(Run&, Lane&, const std::deque<Vec>& earlier)> sweep_predict;
@@ -155,6 +155,10 @@ struct Run {
     std::vector<Point> published;                           // time, h and x of every accepted point
     long lanes_made = 0;
     FILE* round_log = nullptr;
+    // Every `matrix_every`-th linear system, for the matrix bench (layouts.py).
+    int matrix_every = 0;
+    std::vector<std::pair<Vec, Vec>> matrices;
+    void write_matrices(const std::string& path) const;
 
     // Operating point.
     double diagonal_gmin = 0, source_factor = 1, sweep_value = 0;
@@ -164,8 +168,9 @@ struct Run {
     // Primitives. They count; use them.
     double option(const std::string& name, double otherwise) const;
     double source_at(size_t source, double time) const;
-    // Evaluates the listed devices at `points` and makes each point the device's own. `partials` false: f and q only.
-    void evaluate_devices(Lane& lane, const Ints& devices, const std::vector<std::array<double, 4>>& points, bool partials = true);
+    // Evaluates the listed devices at `points` and makes each point the device's own. With Lane::values_only the
+    // currents and charges only: the partials stay those of the last full evaluation.
+    void evaluate_devices(Lane& lane, const Ints& devices, const std::vector<std::array<double, 4>>& points);
     // The point ngspice would evaluate device i at, from Lane::x and its previous point. Sets Lane::limited.
     bool device_point(Lane& lane, size_t i, std::array<double, 4>& point);
     void solve(Lane& lane, Vec& y);

@@ -33,7 +33,8 @@ bool Run::device_point(Lane& lane, size_t i, std::array<double, 4>& point) {
     return limited.moved;
 }
 
-void Run::evaluate_devices(Lane& lane, const Ints& devices, const std::vector<std::array<double, 4>>& points, bool partials) {
+void Run::evaluate_devices(Lane& lane, const Ints& devices, const std::vector<std::array<double, 4>>& points) {
+    const bool partials = !lane.values_only;
     static std::vector<Ints> of_card;
     static std::vector<std::array<double, 4>> in;
     static std::vector<std::array<double, 40>> out;
@@ -65,9 +66,20 @@ void Run::evaluate_devices(Lane& lane, const Ints& devices, const std::vector<st
 }
 
 void Run::solve(Lane& lane, Vec& y) {
+    if (matrix_every && count.solves % matrix_every == 0) matrices.push_back({lane.A, y});
     const long before = count.solve_entries;
     solver->solve(lane.A, lane.factor, y, count);
     lane.solved += count.solve_entries - before;
+}
+
+void Run::write_matrices(const std::string& path) const {
+    FILE* f = std::fopen(path.c_str(), "wb");
+    const long header[3] = {unknown_rows.n, (long)unknown_rows.column.size(), (long)matrices.size()};
+    std::fwrite(header, 8, 3, f);
+    std::fwrite(unknown_rows.start.data(), 4, unknown_rows.start.size(), f);
+    std::fwrite(unknown_rows.column.data(), 4, unknown_rows.column.size(), f);
+    for (auto& [values, right] : matrices) { std::fwrite(values.data(), 8, values.size(), f); std::fwrite(right.data(), 8, right.size(), f); }
+    std::fclose(f);
 }
 
 void Run::multiply(const Vec& entries, const Vec& x, Vec& y) {

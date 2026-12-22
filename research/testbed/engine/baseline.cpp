@@ -175,7 +175,7 @@ void ngspice_hooks(Run& run) {
     h.window.ngspice([](Run&) { return 1; });
     h.next_clock.ngspice([](Run& r) { return r.clock; });
     // A rejected step is tried again from the last accepted point; nothing of it is kept.
-    h.regrid.ngspice([](Run& r, bool rejected) { if (rejected) r.window.clear(); });
+    h.regrid.ngspice([](Run& r, size_t, bool rejected) { if (rejected) r.window.clear(); });
     h.start.ngspice([](Run&, Lane&) { return false; });
     // dctrcurv.c: the devices see the line through the last two points; the sweep's step is constant.
     h.sweep_predict.ngspice([](Run&, Lane& lane, const std::deque<Vec>& earlier) {

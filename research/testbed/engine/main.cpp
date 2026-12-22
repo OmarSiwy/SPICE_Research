@@ -2,7 +2,8 @@
 // testbed matrix <case> [ideas=..]: see matrix.cpp. testbed list: the ideas compiled in.
 //
 // Options every bench knows: rel, volt, current, charge, truncation (tolerances); scale (all of them at once, the
-// longest step by its root: the knob of a comparison at equal error); rounds=<file>, waveform=<file>.
+// longest step by its root: the knob of a comparison at equal error); rounds=<file>, waveform=<file>,
+// matrices=<file> with matrix_every=<n>.
 #include "run.hpp"
 #include <algorithm>
 #include <chrono>
@@ -110,6 +111,7 @@ int main(int argc, char** argv) {
     }
     if (bench == "matrix") return run_matrix_bench(run, data + "/matrices/" + name + ".matrices");
     if (run.options.count("rounds")) run.round_log = std::fopen(run.options["rounds"].c_str(), "w");
+    if (run.options.count("matrices")) run.matrix_every = run.option("matrix_every", 1);
     if (bench == "op") run.circuit.analysis.kind = Analysis::Op;
     run.prepare();
     std::ostringstream extra;
@@ -161,6 +163,7 @@ int main(int argc, char** argv) {
                   << ", \"error\": {\"worst\": " << apart << ", \"over_tolerance\": " << over << "}, ";
         }
     }
+    if (run.matrix_every) run.write_matrices(run.options["matrices"]);
     print(run, extra.str());
     return 0;
 }

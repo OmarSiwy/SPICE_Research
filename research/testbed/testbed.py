@@ -1,0 +1,131 @@
+"""What run.py and bound.py share: the headers of the ideas, one run of the program, curves of work against error."""
+import glob
+import json
+import math
+import os
+import re
+import subprocess
+import tempfile
+from concurrent.futures import ThreadPoolExecutor
+
+import cases
+import price
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+DATA = cases.DATA
+PROGRAM = os.path.join(DATA, "build", "testbed")
+# Loosest to tightest. The knob scales reltol, vntol, abstol and chgtol together, and the longest step by its root.
+SCALES = (8, 4, 2, 1.4, 1, 0.7, 0.5, 0.35, 0.25, 0.125, 0.06, 0.03)
+COUNTS = ("steps", "rounds", "iterations", "evaluations", "value_evaluations", "assembled", "factors", "factor_pairs", "factor_entries", "solves", "solve_entries", "bytes")
+
+
+class Refused(Exception):
+    """The program will not run this: two ideas in one hook, a singular matrix, no convergence."""
+
+
+def headers():
+    """Idea id -> the fields of its header (README.md lists them)."""
+    found = {}
+    for path in sorted(glob.glob(os.path.join(HERE, "ideas", "*.cpp"))):
+        fields, last = {"file": os.path.relpath(path, HERE)}, None
+        for line in open(path):
+            if not line.startswith("//"):
+                break
+            field = re.match(r"// ([a-z-]+): (.*)", line)
+            if field:
+                last = field.group(1)
+                fields[last] = field.group(2).strip()
+            elif last:
+                fields[last] += " " + line[2:].strip()
+        missing = {"idea", "name", "changes", "class", "bench", "hooks", "term", "kill"} - set(fields)
+        if missing:
+            raise SystemExit(f"{path}: the header lacks {', '.join(sorted(missing))}")
+        found[fields["idea"]] = fields
+    return found
+
+
+def build():
+    done = subprocess.run(["make", "-s", "-C", HERE, f"DATA={DATA}"] + ([f"MODEL={os.environ['TESTBED_MODEL']}"] if "TESTBED_MODEL" in os.environ else []), capture_output=True, text=True)
+    if done.returncode != 0:
+        raise SystemExit(done.stdout + done.stderr)
+
+
+def run(bench, case, ideas=(), prices=None, **options):
+    """One run; with `prices` its modelled times too (`modelled`, in ms)."""
+    with tempfile.TemporaryDirectory() as work:
+        command = [PROGRAM, bench, case, f"ideas={','.join(ideas)}", f"data={DATA}"] + [f"{k}={v}" for k, v in options.items()]
+        log = os.path.join(work, "rounds")
+        if prices and bench != "matrix":
+            command.append(f"rounds={log}")
+        done = subprocess.run(command, capture_output=True, text=True)
+        if done.returncode == 3:
+            raise Refused(done.stderr.strip())
+        if done.returncode != 0:
+            raise SystemExit(f"{' '.join(command)}\n{done.stderr[-2000:]}")
+        result = json.loads(done.stdout)
+        if prices and bench != "matrix":
+            counts = result["counts"]
+            result["rounds"] = price.read_log(log)
+            result["modelled"] = {k: v / 1e3 for k, v in price.modelled(prices, result["rounds"], result["size"], counts["steps"] + counts["rejected"]).items()}
+            if not options.pop("keep_rounds", False):
+                del result["rounds"]
+        return result
+
+
+def many(jobs):
+    """Runs several at once; counts do not depend on load. A refusal comes back in place of its result."""
+    def one(job):
+        try:
+            return run(*job[0], **job[1])
+        except Refused as why:
+            return {"refused": str(why)}
+    with ThreadPoolExecutor(os.cpu_count()) as pool:
+        return list(pool.map(one, jobs))
+
+
+def work_of(result):
+    """Every number a saving can be quoted on."""
+    out = {k: result["counts"][k] for k in COUNTS}
+    out["evaluation_work"] = out["evaluations"] + 0.75 * out["value_evaluations"]
+    out.update({f"time_{k}": v for k, v in result["modelled"].items()})
+    return out
+
+
+class Curve:
+    """Work against error over SCALES. The error of a tolerance is the worst at it or at any tighter one, so that one
+    lucky run cannot win; the same rule reads the baseline."""
+
+    def __init__(self, results, norm):
+        self.points, worst = [], 0.0
+        for result in reversed([r for r in results if "refused" not in r]):   # from the tightest
+            worst = max(worst, result["error"][norm])
+            self.points.append((worst, work_of(result)))
+
+    def at(self, error):
+        """The work at `error`, and how it was found: `=` read between two runs, `<` no run was that bad (the true work
+        is less still), `>` no run was that good."""
+        if not self.points or self.points[0][0] > error:
+            return None, ">"
+        inside = [p for p in self.points if p[0] <= error]
+        if len(inside) == len(self.points):
+            return inside[-1][1], "<"
+        (e0, w0), (e1, w1) = inside[-1], self.points[len(inside)]
+        u = math.log(error / e0) / math.log(e1 / e0)
+        between = lambda a, b: math.exp(math.log(a) * (1 - u) + math.log(b) * u) if a > 0 and b > 0 else a * (1 - u) + b * u
+        return {k: between(w0[k], w1[k]) for k in w0}, "="
+
+
+def equal_error(base, idea):
+    """The saving on every kind of work at the error the baseline reaches at its defaults, the smaller of two norms
+    (worst node and time; root mean square over nodes and time)."""
+    out, marks = None, ""
+    for norm in ("worst", "rms"):
+        ours, theirs = Curve(base, norm), Curve(idea, norm)
+        target = max(r["error"][norm] for r, s in zip(base, SCALES) if s <= 1 and "refused" not in r)
+        (b, _), (i, mark) = ours.at(target), theirs.at(target)
+        marks += mark
+        if i is None:
+            return None, marks
+        saving = {k: (b[k] / i[k] if i[k] else (1.0 if not b[k] else math.inf)) for k in b}
+        out = saving if out is None else {k: min(out[k], saving[k]) for k in out}
+    return out, marks

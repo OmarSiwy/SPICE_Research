@@ -14,9 +14,10 @@ The circuits are those of ../vs-ngspice/compare.py; the variants below are the t
 import hashlib
 import json
 import os
-import struct
 import sys
 import tempfile
+
+import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True
@@ -32,11 +33,18 @@ GROUPS = {
     "busy": (["ring_100", "logic_100", "sram_100", "sampler_100"], ["ring_1k", "logic_1k", "sram_1k", "sampler_1k"]),
     "truncation": (["logic_100_t50", "sampler_100_t50"], ["logic_1k_t50", "sampler_1k_t50"]),
     "linear": (["logic_100_rc", "mesh_100"], ["logic_1k_rc", "mesh_600"]),
+    "shuffled": (["tran_post_200_shuffled"], ["tran_post_200_shuffled"]),
     "large": (["sram_1k"], ["sram_10k"]),
-    "op": (["op_chain_100", "op_mesh_1k", "ring_100", "logic_100", "sram_100", "sampler_100"], ["op_chain_1k", "op_mesh_1k", "ring_1k", "logic_1k", "sram_1k", "sampler_1k"]),
+    "op": (["op_chain_100", "op_mesh_1k", "ring_100", "logic_100", "sram_100", "sampler_100"], ["op_chain_1k", "op_mesh_1k", "op_mesh_1k_shuffled", "ring_1k", "logic_1k", "sram_1k", "sampler_1k"]),
     "sweep": (["dc_sweep_64"], ["dc_sweep_64", "dc_sweep_1024"]),
 }
-TRANSIENT = ("quiet", "busy", "truncation", "linear", "large")
+# The matrix bench: sequences written by layouts.py.
+MATRICES = {
+    "busy": (["logic_1k", "sram_1k"], ["logic_1k", "sram_1k", "ring_1k", "sampler_1k"]),
+    "shuffled": (["post_200_shuffled", "mesh_1k_shuffled"], ["post_200_shuffled", "mesh_1k_shuffled"]),
+    "layout": (["gpio_control_block", "digital_pll", "caravel_clocking"], ["digital_pll", "mgmt_protect", "RAM128"]),
+}
+TRANSIENT = ("quiet", "busy", "truncation", "linear", "shuffled", "large")
 
 
 def wires(d, segments=3):
@@ -79,11 +87,30 @@ def describe(name):
     return compare.CASES[name]()
 
 
-def write_table(path, rows):
+def write_table(path, table):
     with open(path, "wb") as out:
-        out.write(struct.pack("<qq", len(rows), len(rows[0]) - 1))
-        for row in rows:
-            out.write(struct.pack(f"<{len(row)}d", *row))
+        np.array([table.shape[0], table.shape[1] - 1], np.int64).tofile(out)
+        table.astype(np.float64).tofile(out)
+
+
+PART = 1000  # nodes a `wrdata`: ngspice writes nothing for a line of 11,000
+
+
+def in_parts(deck, out, nodes):
+    """The deck with its one `wrdata` split, and the files it then writes."""
+    parts = [nodes[k:k + PART] for k in range(0, len(nodes), PART)]
+    files = [f"{out}.{k}" for k in range(len(parts))]
+    lines = [f"wrdata {file} " + " ".join(f"v({n})" for n in part) for file, part in zip(files, parts)]
+    return "\n".join(line if not line.startswith("wrdata ") else "\n".join(lines) for line in deck.split("\n")), files
+
+
+def read_parts(files):
+    tables = []
+    for file in files:
+        with open(file) as text:
+            columns = len(text.readline().split())
+            tables.append(np.fromfile(text, sep=" ").reshape(-1, columns))
+    return np.hstack([tables[0]] + [t[:, 1:] for t in tables[1:]])
 
 
 def digest(path):
@@ -110,12 +137,13 @@ def make(name, as_operating_point, record):
             if as_operating_point:
                 d.analysis = ("op",)
             out = os.path.join(work, "out")
-            run = compare.run_ngspice(compare.NGSPICE, d.ngspice_deck(out, fine=suffix == ".fine"), work, "deck")
+            deck, files = in_parts(d.ngspice_deck(out, fine=suffix == ".fine"), out, d.nodes)
+            run = compare.run_ngspice(compare.NGSPICE, deck, work, "deck")
             if kind == "op":
                 values = compare.ngspice_answers(d, run, None)
-                rows = [[0.0] + [values[f"v({n})"] for n in d.nodes]]
+                rows = np.array([[0.0] + [values[f"v({n})"] for n in d.nodes]])
             else:
-                rows = compare.ngspice_answers(d, run, out)
+                rows = read_parts(files)
             d.analysis = analysis
             write_table(base + suffix, rows)
             entry["files"][suffix] = digest(base + suffix)

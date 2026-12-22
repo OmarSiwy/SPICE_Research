@@ -127,6 +127,18 @@
    "steps": 231
   }
  },
+ "tran_chain_1k": {
+  "files": {
+   ".fine": "5088f02626fb640d",
+   ".ngspice": "47d7464ae5da8d3a",
+   ".txt": "ac4ceac41e0e3bf5"
+  },
+  "tran": {
+   "iterations": 589,
+   "rejected": 0,
+   "steps": 231
+  }
+ },
  "tran_post_200": {
   "files": {
    ".fine": "3b12f08e32f22e6c",
