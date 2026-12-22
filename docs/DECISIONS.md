@@ -2946,8 +2946,9 @@ nothing for it. Same bits either way; one is the oracle of the other.
 **SO4. A reused pivot keeps the threshold test at `pivrel`.**
 ngspice calls `klu_refactor`, which tests nothing, and pivots afresh only
 when a factor is singular. The core tests a reused pivot too. Counted on
-the thirteen cases: 0 fallbacks on twelve, 22 on `op_mesh_1k` under sparse
-LU and 16 under the torn solver. They come from the plain Newton start:
+six of the thirteen cases (the mesh, `op_chain_100`, `tran_chain_100`,
+`tran_post_200`, `dc_sweep_64`, `ac_amp_100`): 22 on `op_mesh_1k` under
+sparse LU, 16 under the torn solver, 0 on the other five. They come from the plain Newton start:
 output nodes whose transistors are both nearly off leave pivots of 1e-6 to
 1e-12 S under millisiemens, at 1 to 440 steps of 3,940, up to 283 of them
 below 1e-6 of their column. A looser test there takes fewer fresh factors
