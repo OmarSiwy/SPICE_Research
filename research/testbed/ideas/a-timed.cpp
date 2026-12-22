@@ -482,7 +482,8 @@ struct Program {
                     choice.by_held++;
                     return;
                 }
-                band.exact = true;
+                band.exact = true;                              // it did not converge: never again at this length
+                band.us = 1e300; band.tried = 3;
             }
             choice.by_exact++;
             const double from = seconds_now();
