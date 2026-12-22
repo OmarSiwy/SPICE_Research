@@ -122,7 +122,7 @@ pub const Estimator = struct {
     /// past its pilot. Asserts that every earlier request was fed, and that
     /// the point set holds the lanes asked for.
     pub fn next(estimator: *Estimator) ?Request {
-        for (estimator.moments, estimator.asked) |level, asked| assert(level.count == asked);
+        if (std.debug.runtime_safety) for (estimator.moments, estimator.asked) |level, asked| assert(level.count == asked);
         if (estimator.shortfall()) |found| return found;
         if (estimator.allocated) return null;
         estimator.allocated = true;
@@ -145,7 +145,7 @@ pub const Estimator = struct {
     /// The finest level's mean and the variance of that mean, from every
     /// lane fed so far. Asserts every level has a sample.
     pub fn estimate(estimator: Estimator) combine.Estimate {
-        for (estimator.moments) |level| assert(level.count >= 1);
+        if (std.debug.runtime_safety) for (estimator.moments) |level| assert(level.count >= 1);
         return combine.telescope(estimator.moments);
     }
 

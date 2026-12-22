@@ -17,7 +17,7 @@
 //!   vdc <plus> <minus> <volts>
 //!   vpulse <plus> <minus> <low> <high> <delay> <rise> <fall> <width> <period>
 //!   r <a> <b> <ohms>          c <a> <b> <farads>
-//!   m <card> <d> <g> <s> <b>
+//!   m <card> <d> <g> <s> <b> [<parallel devices>]
 //!   nodeset <node> <volts>                          (held in the operating point's first solve)
 //!   op | tran <print_step> <end> | dc <source row> <start> <stop> <step>
 //!   ac <source row> <per decade> <start> <stop>
@@ -72,7 +72,7 @@ const Element = union(enum) {
     vpulse: struct { plus: u32, minus: u32, values: [7]f64 },
     resistor: struct { a: u32, b: u32, ohms: f64 },
     capacitor: struct { a: u32, b: u32, farads: f64 },
-    transistor: struct { card: u16, terminals: [4]u32 },
+    transistor: struct { card: u16, terminals: [4]u32, parallel: f64 },
 };
 
 /// A node the operating point's first solve holds near a value.
@@ -280,7 +280,7 @@ fn parse(arena: Allocator, text: []const u8, census: Census) !Parsed {
             const owner = card_names.get(fields.next().?) orelse return error.UnknownCard;
             var terminals: [4]u32 = undefined;
             for (&terminals) |*terminal| terminal.* = try node(indices, fields.next());
-            try elements.append(arena, .{ .transistor = .{ .card = owner, .terminals = terminals } });
+            try elements.append(arena, .{ .transistor = .{ .card = owner, .terminals = terminals, .parallel = if (fields.next()) |field| try number(field) else 1 } });
         } else if (eql(head, "nodeset")) {
             try nodesets.append(arena, .{ .node = .from(try node(indices, fields.next())), .volts = try number(fields.next()) });
         } else if (eql(head, "op")) {
@@ -350,7 +350,7 @@ fn build(gpa: Allocator, parsed: Parsed, census: Census) !Circuit {
         .transistor => |m| {
             var terminals: [4]NodeId = undefined;
             for (&terminals, m.terminals) |*terminal, index| terminal.* = at(ids, index);
-            try cards[m.card].instance(&builder, &terminals, &.{});
+            try cards[m.card].instance(&builder, &terminals, &.{.{ .name = "mfactor", .value = m.parallel }});
         },
     };
     return builder.finish();

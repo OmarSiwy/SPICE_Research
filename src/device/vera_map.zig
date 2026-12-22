@@ -244,10 +244,10 @@ pub fn merges(index: u16, card: []const f64, buffer: []u8) []const u8 {
     if (index < model_count) cards[index].collapse(card.ptr, buffer.ptr) else for (buffer, 0..) |*root, unknown| {
         root.* = @intCast(unknown);
     }
-    for (buffer, 0..) |root, unknown| {
+    if (std.debug.runtime_safety) for (buffer, 0..) |root, unknown| {
         assert(root <= unknown);
         assert(buffer[root] == root);
-    }
+    };
     return buffer;
 }
 

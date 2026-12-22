@@ -39,7 +39,7 @@ pub fn Kernel(comptime V: type, comptime K: type, comptime shape: type, comptime
     comptime {
         if (!std.mem.eql(u8, K.vera_version, V.vera_version)) @compileError("kernel " ++ name ++ " and its model come from two versions of VerA");
         assert(K.unknowns.len <= 64);
-        for (K.unknowns[0..T.terminal_count], 0..) |unknown, terminal| assert(unknown == terminal);
+        for (K.unknowns[0..T.terminal_count], 0..) |unknown, terminal| if (unknown != terminal) @compileError("kernel " ++ name ++ " merges a terminal");
         assert(T.instance_fields.len == 1); // `mfactor`, which the kernel applies
         assert(K.limits == @hasDecl(V, "limit"));
     }

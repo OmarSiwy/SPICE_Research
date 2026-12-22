@@ -56,7 +56,7 @@ const width_lanes = 8;
 /// Errors: allocation, a pool that does not start, a production card VerA refuses.
 /// Asserts that the sizes ascend.
 pub fn measure(gpa: Allocator, arena: Allocator, io: std.Io, sizes: Sizes) !Host {
-    for (sizes.instances[0 .. sizes.instances.len - 1], sizes.instances[1..]) |lower, upper| assert(lower < upper);
+    if (std.debug.runtime_safety) for (sizes.instances[0 .. sizes.instances.len - 1], sizes.instances[1..]) |lower, upper| assert(lower < upper);
     assert(sizes.repeats >= 1);
     const cpuinfo = readStreaming(gpa, io, "/proc/cpuinfo") catch null;
     defer if (cpuinfo) |text| gpa.free(text);
@@ -270,7 +270,7 @@ fn replayTime(gpa: Allocator, io: std.Io, symbolic: *const sparse_lu.Symbolic, p
     };
     const replay: Replay = .{ .gpa = gpa, .symbolic = symbolic, .numeric = &numeric, .values = values, .pool = pool, .width = width };
     try Replay.run(&replay);
-    for (numeric.singular) |failed| assert(!failed);
+    if (std.debug.runtime_safety) for (numeric.singular) |failed| assert(!failed);
     return timing.time(io, repeats, &replay, Replay.run);
 }
 

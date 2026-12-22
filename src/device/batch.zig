@@ -213,7 +213,7 @@ pub fn dcPatternOf(batch: Batch, rows: []u64) void {
         for (batch.merges, rows) |root, row| rows[root] |= row;
         for (batch.merges, rows) |root, *row| row.* = rows[root];
     }
-    if (rows.len < 64) for (rows) |row| assert(row >> @intCast(rows.len) == 0);
+    if (std.debug.runtime_safety and rows.len < 64) for (rows) |row| assert(row >> @intCast(rows.len) == 0);
 }
 
 /// The value plane device `D` stamps: the step-size plane when neither

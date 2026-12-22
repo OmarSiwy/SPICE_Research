@@ -22,6 +22,7 @@
 //! - `pub const watch`: `Watch`, the crossings each lane watches and the check of one.
 //! - `pub const dense_output`: `DenseOutput`, `hermite`.
 //! - `pub const defect`: `samples`, `Ledger`, `worst`.
+//! - `pub const elements`: a step's passes over every entry, in vectors at any lane count.
 //! - `pub const policy`: ngspice's time-grid policy.
 //! - `pub const trajectory`: the trajectory store (R8).
 //! - `pub const step_machine`: B5 (a known gap).
@@ -46,6 +47,8 @@ pub const watch = @import("watch.zig");
 pub const dense_output = @import("dense_output.zig");
 /// The defect audit and its charge ledger.
 pub const defect = @import("defect.zig");
+/// A step's passes over every entry, in vectors at any lane count.
+pub const elements = @import("elements.zig");
 /// ngspice's time-grid policy.
 pub const policy = @import("policy.zig");
 /// The trajectory store.
@@ -86,6 +89,7 @@ test {
     _ = watch;
     _ = dense_output;
     _ = defect;
+    _ = elements;
     _ = policy;
     _ = trajectory;
     _ = step_machine;

@@ -31,6 +31,7 @@
 //! - `pub const Mode`: `linearize` or `residual`, from the contract.
 //! - `pub const Site = struct`: where a region is recorded.
 //! - `pub const Offsets`, `pub const Layout`, `pub const Staged`, `pub const Stage`, `pub const Bypass`, `pub const Remembered`, `pub const stateCount`: the layout and the planes (`stage.zig`).
+//! - `pub const StepCharges`: the devices' charges that bound a transient's step (`step_charges.zig`).
 //! - `pub fn evaluate(mode: Mode, circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, pool: *exec.Pool, width: exec.Width, site: Site) void`
 //! - `pub fn seedLimits(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, pool: *exec.Pool) void`
 //! - `pub fn seedJunctions(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, pool: *exec.Pool) void`
@@ -52,12 +53,15 @@ const planes = @import("stage.zig");
 const staged = @import("staged.zig");
 const run = @import("run.zig");
 const bypass = @import("bypass.zig");
+const step_charges = @import("step_charges.zig");
 const staging = device.staging;
 const contract = device.contract;
 const Circuit = core.circuit.Circuit;
 const ValuePlane = core.circuit.ValuePlane;
 const PullMap = staging.PullMap;
 
+/// The devices' charges that bound a transient's step, and their past.
+pub const StepCharges = step_charges.StepCharges;
 /// `linearize` or `residual`: which planes an evaluation fills.
 pub const Mode = contract.Mode;
 
@@ -101,7 +105,7 @@ pub fn evaluate(
 ) void {
     const lane_count = stage.lane_count;
     assert(x.len == @as(usize, layout.entry_count) * lane_count);
-    for (x[x.len - lane_count ..]) |ground| assert(ground == 0);
+    if (std.debug.runtime_safety) for (x[x.len - lane_count ..]) |ground| assert(ground == 0);
     for (circuit.batches, layout.offsets) |batch, offsets| {
         const scope = probe.begin(site.io);
         run.gather(device.layoutOf(device.kindOf(batch)).unknown_count, stage.unknowns, offsets, layout, lane_count, x, pool);
@@ -169,7 +173,7 @@ pub fn linearize(
 ) void {
     const lane_count = stage.lane_count;
     assert(x.len == @as(usize, layout.entry_count) * lane_count);
-    for (x[x.len - lane_count ..]) |ground| assert(ground == 0);
+    if (std.debug.runtime_safety) for (x[x.len - lane_count ..]) |ground| assert(ground == 0);
     if (stage.bypass) |*remembered| bypass.observe(remembered, plane, x);
     const junction_start = stage.junction_start;
     for (circuit.batches, layout.offsets, 0..) |batch, offsets, index| {
@@ -271,7 +275,7 @@ pub fn accept(
 ) void {
     const lane_count = stage.lane_count;
     assert(x.len == @as(usize, layout.entry_count) * lane_count);
-    for (x[x.len - lane_count ..]) |ground| assert(ground == 0);
+    if (std.debug.runtime_safety) for (x[x.len - lane_count ..]) |ground| assert(ground == 0);
     for (circuit.batches, layout.offsets) |batch, offsets| {
         const kind = device.kindOf(batch);
         if (device.layoutOf(kind).state_count == 0) continue;
@@ -305,4 +309,5 @@ test {
     _ = planes;
     _ = run;
     _ = bypass;
+    _ = step_charges;
 }

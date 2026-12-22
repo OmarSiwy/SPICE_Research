@@ -77,6 +77,7 @@ const Graph = struct {
     modules: []const Spec,
     bench: Spec,
     calibrate: Spec,
+    hotpath: Spec,
     codegen: Spec,
     asserts: Spec,
     model_link: Spec,
@@ -297,10 +298,31 @@ pub fn build(b: *std.Build) void {
     const calibrate_step = b.step("calibrate", "Install the calibration, measure this host and its first CUDA card, write the machine file (-- out=<path> driver=<text> commit=<sha> oracle=passed size=quick)");
     calibrate_step.dependOn(&b.addInstallArtifact(calibrate, .{}).step);
     calibrate_step.dependOn(&calibrate_run.step);
+    addHotPathGate(b, &fast);
     b.getInstallStep().dependOn(steps.check);
 }
 
 // ---- private ----
+
+/// The hot-path gate: the program of `tools/hotpath/`, built from the
+/// bench's instance, judged by `gate.py` against the known fails. It counts
+/// allocations, faults and bytes and reads the disassembly, never a clock,
+/// so a loaded machine gives the same verdict.
+fn addHotPathGate(b: *std.Build, fast: *Instance) void {
+    const program = b.addExecutable(.{
+        .name = "circuit-core-hotpath",
+        .root_module = fast.create(graph.hotpath.name, graph.hotpath.path.?, graph.hotpath.imports, graph.hotpath.link_libc),
+    });
+    const gate = b.addSystemCommand(&.{ "python3", "-B" });
+    gate.addFileArg(b.path("tools/hotpath/gate.py"));
+    gate.addFileInput(b.path("tools/hotpath/loops.py"));
+    gate.addArtifactArg(program);
+    gate.addFileArg(b.path("tools/hotpath/known_fails.txt"));
+    gate.addPassthruArgs();
+    // The verdict also rests on the host's vector width and on the list of branch `main`.
+    gate.has_side_effects = true;
+    b.step("hotpath", "Count each analysis's allocations, faults and bytes and its loops' width against tools/hotpath/known_fails.txt (-- report prints every check)").dependOn(&gate.step);
+}
 
 /// Compiles `src/kernel/root.zig` for both GPU targets, without a card: PTX
 /// for `cuda_arch` and an HSACO for `hip_arch`. SASS is never built, so the
