@@ -3238,15 +3238,12 @@ grid.
 ngspice's BSIM4 calls a load unconverged when `pnjlim` moved a junction,
 and says nothing when `fetlim` or `limvds` moved the gate or the drain
 (`b4ld.c`). The core refuses both: the device was not evaluated at the
-point the iteration would accept. It cost 3 iterations in 355
-(`sram_100`) and 5 in 1,185 (`logic_1k`) when it was measured, and none on
-the ten other transients checked. How many moves with the last digits of
-the start: with ST1's start merged it is 5 and 0, with the continuation
-start 12 and 2, on the same points. So the oracle for iterations is
-"ngspice's, or more by no more than the iterations a limit alone refused".
-Two other excesses are not this rule: `ring_1k` (2) and `ring_10k` (4 of 5) go away under the
-continuation start, so the wave-order point's last digits cause them; the
-fifth of `ring_10k` is unexplained.
+point the iteration would accept. No transient of the comparison pays for
+it: the iterations first put down to it, 3 to 5 on `sram_100` and up to 5
+on `logic_1k`, were rounding (SC6), and both take ngspice's count since. So the
+oracle for iterations is ngspice's count. Two cases exceed it: `ring_1k`
+(2) and `ring_10k` (4 of 5) by the wave-order start's last digits, since
+the continuation start removes them; the fifth of `ring_10k` is unexplained.
 
 **SC5. ngspice's grid is the default; a more careful one is `Accuracy.trtol`, not another rule. Pending the owner's word.**
 With ngspice's grid the core makes ngspice's error, to 0.1 mV on the twelve
@@ -3275,6 +3272,29 @@ iterations for nothing on others: it is careful where charges happen to
 add up, and no setting says where. `trtol` is ngspice's own knob, so both
 simulators can be asked for the same care. Which errors are a shifted edge
 and which a level: research/vs-ngspice/REPORT.md, section 9.
+
+**SC6. A terminal rebuilt from a branch voltage no limiter moved is not limited.**
+A lane was refused where a device's evaluation point differed from the
+iterate in any bit. VerA's bulk rule (`pnjlimds`) writes the bulk as the
+source, or for a transistor that conducts backwards the drain, plus the
+junction voltage, moved or not: `d + (b - d)`, one rounding off `b` unless
+the rails are round numbers. Such an iterate was refused for ever and the
+step collapsed. Seen in the refused values: 303, 554 and 742 refusals on a
+2-stage mesh, `mesh_16` and the known gap `bsim4_resistance_modes`, all of
+the bulk alone, 1e-28 to 6e-19 V away. ngspice keeps branch voltages and
+never rebuilds a node.
+`limitedLanes` now asks whether the point is exactly `base + (iterate -
+base)` over a terminal that kept its bits; that is what an unmoved branch
+voltage gives, and no tolerance is involved. Alternatives: a threshold in
+volts, which would have to be chosen; VerA's own `converged`, which leaves
+out the gate and drain limits SC4 refuses; writing the bulk only where its
+voltage moved, in VerA's `emitJunction`, which is where it belongs and would
+make this test idle.
+What it changed: the four meshes of the comparison take ngspice's points,
+rejections and iterations; `sram_100` goes from 357 iterations to ngspice's
+352, `logic_1k` from 1,181 to 1,180; the other 26 cases give the same bytes.
+The operating point, shooting, harmonic balance and the transient all ask
+the same function.
 
 ## Operating-point starts and sweeps (round 5, plan step 3)
 

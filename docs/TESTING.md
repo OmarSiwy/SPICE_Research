@@ -41,6 +41,7 @@ Gate on the exit code, never on a piped tail.
 | A ladder that starts where plain Newton converged, or moves its point | the spine as it stood before the ladder, written out stage by stage, bitwise | `tests/continuation.zig` | merge |
 | A rung schedule that is not ngspice's | `cktop.c`'s `dynamic_gmin` and `gillespie_src` transcribed by hand and run on scripted outcomes; `niiter.c`'s nodeset release | `src/solver/nonlinear/continuation.zig` | merge |
 | Nodesets held loosely, moving the point, selecting the wrong state, or costing with the circuit's size | the hold's bound (its current over 1e10 S); the closed form with and without them; a latch's three states in closed form (ngspice reaches the same from the same nodesets); the entries that changed, counted from the planes | `tests/continuation.zig` | merge |
+| Limiting refuses an iterate no limiter moved, or accepts one it did | ngspice's limiters return the new voltage where it equals the old; `DEVpnjlim` by hand; ngspice's steps on a supply mesh no source holds | `tests/limits.zig` | merge |
 | Wrong MOS limiting | ngspice's `DEVfetlim`, `DEVlimvds` and their order in `mos1load.c`, transcribed as scalar branchy code | `src/kernel/limit.zig` | merge |
 | The ladder's counts move with workers, or miss a rung | the records summed by hand against the `converge` items; one worker against three | `tests/continuation.zig` | merge |
 | A wrong Newton point with no crash | an independent KCL residual written from section 3's equations | `tests/slice.zig` | merge |
