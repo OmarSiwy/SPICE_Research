@@ -124,6 +124,8 @@ The accuracy argument stands: a high-impedance node held by gmin alone errs by 4
 
 ### ES-LTE32 Step control in f32: DISCARDED
 
+**Campaign, 2026-12-22 (batch `card`): on a processor under 1%.** By the testbed's prices the bound costs 3 ns a device and step, an evaluation 80.5 ns and a step takes 2.8 of them (`logic_1k`): 1.3% of the evaluations alone, of which f32 saves half.
+
 **What it is.** Compute the step bound in f32.
 
 **Reasoning.** At most 1.07x, and it changes every printed time.
