@@ -307,7 +307,7 @@ pub fn Batch(comptime T: type) type {
             const site = context.site;
             assembly.linearize(.iteration, context.circuit, context.layout, &batch.stage, batch.x, context.pool, context.width, site);
             // A rung scales the sources after the assembly, so any of them may move.
-            batch.planes.form = if (context.linear.split() == null) .whole else if (batch.ladder.loading()) .reduced_with_columns else .reduced;
+            batch.planes.form = if (context.system.reduced == null) .whole else if (batch.ladder.loading()) .reduced_with_columns else .reduced;
             T.assemble(context.system, batch.stage, &batch.planes, unknowns, context.pool, context.width, site);
             if (batch.ladder.loading()) {
                 const loaded = probe.begin(site.io);

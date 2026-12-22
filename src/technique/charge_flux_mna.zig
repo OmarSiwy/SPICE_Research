@@ -175,8 +175,9 @@ pub const Planes = struct {
     /// `J` at the iterate, on `conductance.pattern` or, reduced, on the
     /// entries of `System.reduced`'s split, the first of the same plane.
     jacobian: []f64,
-    /// Which of the two an assembly writes. Set by the owner, who factors it.
-    form: Form = .whole,
+    /// Which of the two an assembly writes: the reduced one where the
+    /// system has it, unless the owner asks otherwise.
+    form: Form,
     /// `C` at the last evaluation.
     capacitance: []f64,
     /// `r` at the iterate; first the step-size plane times the iterate.
@@ -193,7 +194,7 @@ pub const Planes = struct {
         const memory = try gpa.alloc(f64, (2 * g + 2 * c + 4 * n) * lane_count);
         var rest = memory;
         var planes: Planes = undefined;
-        planes.form = .whole;
+        planes.form = if (system.reduced == null) .whole else .reduced;
         planes.lane_count = lane_count;
         planes.memory = memory;
         inline for (.{ "conductance_step", "jacobian" }) |field| @field(planes, field) = take(&rest, g * lane_count);

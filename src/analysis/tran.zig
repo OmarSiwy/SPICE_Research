@@ -416,7 +416,6 @@ fn Batch(comptime T: type) type {
             self.ledger = try .init(own, @intCast(n), count);
             self.stage = try .init(own, context.circuit, context.layout, count, context.bypass);
             self.planes = try .init(own, context.system, count);
-            self.planes.form = if (context.linear.split() == null) .whole else .reduced;
             self.state = try .init(own, count, context.accuracy.itl4);
             self.cache = try .init(own, count);
             // Last, and from `gpa`: a factor may allocate as the loop runs.
