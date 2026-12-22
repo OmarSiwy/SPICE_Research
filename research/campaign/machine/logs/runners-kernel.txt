@@ -1,0 +1,206 @@
+run cm-kernel for c-machine 9926239 at 19:25:45 | completed success
+--- job data: success
+--- job 3: success
+=== command: cd ../.. && bash research/campaign/machine/github.sh kernels
+CPU(s):                                  4
+Model name:                              Intel(R) Xeon(R) 6973P-C
+CPU(s) scaling MHz:                      123%
+L1d cache:                               96 KiB (2 instances)
+L2 cache:                                4 MiB (2 instances)
+L3 cache:                                480 MiB (1 instance)
+avx512f
+9508e53543cebe1e03c67f8f3527cba849f58d2e864c7a27ae37eef073ba4c7c  bsim4va.zig
+e24323ecbe5236ff3d5c503ea1d69e3a686bb8f80af6617c02b58b543454462b  kernel_folded.zig
+e58b08702a4f7edfc996f7312f129e7d3ea814b51f52818824eb09803b89cc2b  kernel_flags.zig
+77 reciprocals in 46 divides, groups [2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]; square roots 15; other divides 0
+77 reciprocals in 34 divides, groups [3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]; square roots 15; other divides 0
+77 reciprocals in 30 divides, groups [4, 4, 4, 4, 4, 4, 4, 4, 4, 3, 3, 3, 3, 3, 3, 3, 3, 2, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1]; square roots 15; other divides 0
+77 reciprocals in 26 divides, groups [8, 8, 8, 6, 5, 4, 3, 3, 3, 3, 3, 3, 3, 2, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1]; square roots 15; other divides 0
+77 reciprocals and 15 roots from estimates
+APART  1.5 V, pairs                worst 2.9e-09 of the row's scale, 0 not finite, 75% of the bits as they were
+APART  1.5 V, up to 3              worst 4.4e-09 of the row's scale, 0 not finite, 71% of the bits as they were
+APART  1.5 V, up to 4              worst 4.4e-09 of the row's scale, 0 not finite, 69% of the bits as they were
+APART  1.5 V, up to 8              worst 1.3e-08 of the row's scale, 0 not finite, 67% of the bits as they were
+APART  1.5 V, estimates (width 8)  worst 4.7e-10 of the row's scale, 0 not finite, 99% of the bits as they were
+APART  4.0 V, pairs                worst 3.3e-02 of the row's scale, 0 not finite, 73% of the bits as they were
+APART  4.0 V, up to 3              worst 6.5e-02 of the row's scale, 0 not finite, 69% of the bits as they were
+APART  4.0 V, up to 4              worst 3.8e-02 of the row's scale, 0 not finite, 68% of the bits as they were
+APART  4.0 V, up to 8              worst 5.6e-02 of the row's scale, 0 not finite, 66% of the bits as they were
+APART  4.0 V, estimates (width 8)  worst 4.5e-05 of the row's scale, 0 not finite, 99% of the bits as they were
+APART 12.0 V, pairs                worst 1.0e-01 of the row's scale, 0 not finite, 74% of the bits as they were
+APART 12.0 V, up to 3              worst 1.1e-01 of the row's scale, 0 not finite, 70% of the bits as they were
+APART 12.0 V, up to 4              worst 1.1e-01 of the row's scale, 0 not finite, 69% of the bits as they were
+APART 12.0 V, up to 8              worst 1.4e-01 of the row's scale, 0 not finite, 67% of the bits as they were
+APART 12.0 V, estimates (width 8)  worst 4.5e-02 of the row's scale, 0 not finite, 99% of the bits as they were
+APART 40.0 V, pairs                worst 1.3e-01 of the row's scale, 0 not finite, 74% of the bits as they were
+APART 40.0 V, up to 3              worst 1.1e-01 of the row's scale, 0 not finite, 71% of the bits as they were
+APART 40.0 V, up to 4              worst 2.4e-01 of the row's scale, 0 not finite, 70% of the bits as they were
+APART 40.0 V, up to 8              worst 1.9e-01 of the row's scale, 0 not finite, 68% of the bits as they were
+APART 40.0 V, estimates (width 8)  worst 2.4e-03 of the row's scale, 0 not finite, 99% of the bits as they were
+KERNEL at width 8, ns a transistor
+  the kernel                                      111.48   x1.000 [1.000, 1.000]
+  pairs                                           115.04   x1.021 [0.963, 1.058]
+  up to 3                                         116.26   x1.045 [0.969, 1.103]
+  up to 4                                         119.17   x1.069 [0.955, 1.139]
+  up to 8                                         115.68   x1.032 [0.968, 1.061]
+  estimates (width 8)                             111.78   x1.006 [0.918, 1.062]
+KERNEL at width 4, ns a transistor
+  the kernel                                      139.69   x1.000 [1.000, 1.000]
+  pairs                                           150.71   x1.105 [1.080, 1.122]
+  up to 3                                         167.22   x1.197 [1.145, 1.227]
+  up to 4                                         166.10   x1.192 [1.155, 1.259]
+  up to 8                                         169.63   x1.225 [1.191, 1.256]
+  estimates (width 8)                             136.00   x0.974 [0.932, 1.004]
+=== exit 0
+--- job 2: success
+=== command: cd ../.. && bash research/campaign/machine/github.sh kernels
+CPU(s):                                  4
+Model name:                              Intel(R) Xeon(R) 6975P-C
+L1d cache:                               96 KiB (2 instances)
+L2 cache:                                4 MiB (2 instances)
+L3 cache:                                480 MiB (1 instance)
+avx512f
+9508e53543cebe1e03c67f8f3527cba849f58d2e864c7a27ae37eef073ba4c7c  bsim4va.zig
+e24323ecbe5236ff3d5c503ea1d69e3a686bb8f80af6617c02b58b543454462b  kernel_folded.zig
+e58b08702a4f7edfc996f7312f129e7d3ea814b51f52818824eb09803b89cc2b  kernel_flags.zig
+77 reciprocals in 46 divides, groups [2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]; square roots 15; other divides 0
+77 reciprocals in 34 divides, groups [3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]; square roots 15; other divides 0
+77 reciprocals in 30 divides, groups [4, 4, 4, 4, 4, 4, 4, 4, 4, 3, 3, 3, 3, 3, 3, 3, 3, 2, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1]; square roots 15; other divides 0
+77 reciprocals in 26 divides, groups [8, 8, 8, 6, 5, 4, 3, 3, 3, 3, 3, 3, 3, 2, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1]; square roots 15; other divides 0
+77 reciprocals and 15 roots from estimates
+APART  1.5 V, pairs                worst 2.9e-09 of the row's scale, 0 not finite, 75% of the bits as they were
+APART  1.5 V, up to 3              worst 4.4e-09 of the row's scale, 0 not finite, 71% of the bits as they were
+APART  1.5 V, up to 4              worst 4.4e-09 of the row's scale, 0 not finite, 69% of the bits as they were
+APART  1.5 V, up to 8              worst 1.3e-08 of the row's scale, 0 not finite, 67% of the bits as they were
+APART  1.5 V, estimates (width 8)  worst 4.7e-10 of the row's scale, 0 not finite, 99% of the bits as they were
+APART  4.0 V, pairs                worst 3.3e-02 of the row's scale, 0 not finite, 73% of the bits as they were
+APART  4.0 V, up to 3              worst 6.5e-02 of the row's scale, 0 not finite, 69% of the bits as they were
+APART  4.0 V, up to 4              worst 3.8e-02 of the row's scale, 0 not finite, 68% of the bits as they were
+APART  4.0 V, up to 8              worst 5.6e-02 of the row's scale, 0 not finite, 66% of the bits as they were
+APART  4.0 V, estimates (width 8)  worst 4.5e-05 of the row's scale, 0 not finite, 99% of the bits as they were
+APART 12.0 V, pairs                worst 1.0e-01 of the row's scale, 0 not finite, 74% of the bits as they were
+APART 12.0 V, up to 3              worst 1.1e-01 of the row's scale, 0 not finite, 70% of the bits as they were
+APART 12.0 V, up to 4              worst 1.1e-01 of the row's scale, 0 not finite, 69% of the bits as they were
+APART 12.0 V, up to 8              worst 1.4e-01 of the row's scale, 0 not finite, 67% of the bits as they were
+APART 12.0 V, estimates (width 8)  worst 4.5e-02 of the row's scale, 0 not finite, 99% of the bits as they were
+APART 40.0 V, pairs                worst 1.3e-01 of the row's scale, 0 not finite, 74% of the bits as they were
+APART 40.0 V, up to 3              worst 1.1e-01 of the row's scale, 0 not finite, 71% of the bits as they were
+APART 40.0 V, up to 4              worst 2.4e-01 of the row's scale, 0 not finite, 70% of the bits as they were
+APART 40.0 V, up to 8              worst 1.9e-01 of the row's scale, 0 not finite, 68% of the bits as they were
+APART 40.0 V, estimates (width 8)  worst 2.4e-03 of the row's scale, 0 not finite, 99% of the bits as they were
+KERNEL at width 8, ns a transistor
+  the kernel                                       90.32   x1.000 [1.000, 1.000]
+  pairs                                            91.11   x1.010 [1.001, 1.018]
+  up to 3                                          91.68   x1.018 [1.011, 1.024]
+  up to 4                                          92.42   x1.026 [1.016, 1.030]
+  up to 8                                          92.33   x1.024 [1.016, 1.028]
+  estimates (width 8)                              89.61   x0.993 [0.985, 1.003]
+KERNEL at width 4, ns a transistor
+  the kernel                                      118.45   x1.000 [1.000, 1.000]
+  pairs                                           130.21   x1.098 [1.093, 1.103]
+  up to 3                                         139.96   x1.181 [1.177, 1.188]
+  up to 4                                         139.92   x1.182 [1.176, 1.184]
+  up to 8                                         142.46   x1.201 [1.163, 1.208]
+  estimates (width 8)                             118.15   x0.998 [0.991, 1.006]
+=== exit 0
+--- job 1: success
+=== command: cd ../.. && bash research/campaign/machine/github.sh kernels
+CPU(s):                                  4
+Model name:                              AMD EPYC 9V74 80-Core Processor
+L1d cache:                               64 KiB (2 instances)
+L2 cache:                                2 MiB (2 instances)
+L3 cache:                                32 MiB (1 instance)
+9508e53543cebe1e03c67f8f3527cba849f58d2e864c7a27ae37eef073ba4c7c  bsim4va.zig
+e24323ecbe5236ff3d5c503ea1d69e3a686bb8f80af6617c02b58b543454462b  kernel_folded.zig
+e58b08702a4f7edfc996f7312f129e7d3ea814b51f52818824eb09803b89cc2b  kernel_flags.zig
+77 reciprocals in 46 divides, groups [2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]; square roots 15; other divides 0
+77 reciprocals in 34 divides, groups [3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]; square roots 15; other divides 0
+77 reciprocals in 30 divides, groups [4, 4, 4, 4, 4, 4, 4, 4, 4, 3, 3, 3, 3, 3, 3, 3, 3, 2, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1]; square roots 15; other divides 0
+77 reciprocals in 26 divides, groups [8, 8, 8, 6, 5, 4, 3, 3, 3, 3, 3, 3, 3, 2, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1]; square roots 15; other divides 0
+77 reciprocals and 15 roots from estimates
+APART  1.5 V, pairs                worst 2.9e-09 of the row's scale, 0 not finite, 75% of the bits as they were
+APART  1.5 V, up to 3              worst 4.4e-09 of the row's scale, 0 not finite, 71% of the bits as they were
+APART  1.5 V, up to 4              worst 4.4e-09 of the row's scale, 0 not finite, 69% of the bits as they were
+APART  1.5 V, up to 8              worst 1.3e-08 of the row's scale, 0 not finite, 67% of the bits as they were
+APART  1.5 V, estimates (width 8)  worst 0.0e+00 of the row's scale, 0 not finite, 100% of the bits as they were
+APART  4.0 V, pairs                worst 3.3e-02 of the row's scale, 0 not finite, 73% of the bits as they were
+APART  4.0 V, up to 3              worst 6.5e-02 of the row's scale, 0 not finite, 69% of the bits as they were
+APART  4.0 V, up to 4              worst 3.8e-02 of the row's scale, 0 not finite, 68% of the bits as they were
+APART  4.0 V, up to 8              worst 5.6e-02 of the row's scale, 0 not finite, 66% of the bits as they were
+APART  4.0 V, estimates (width 8)  worst 0.0e+00 of the row's scale, 0 not finite, 100% of the bits as they were
+APART 12.0 V, pairs                worst 1.0e-01 of the row's scale, 0 not finite, 74% of the bits as they were
+APART 12.0 V, up to 3              worst 1.1e-01 of the row's scale, 0 not finite, 70% of the bits as they were
+APART 12.0 V, up to 4              worst 1.1e-01 of the row's scale, 0 not finite, 69% of the bits as they were
+APART 12.0 V, up to 8              worst 1.4e-01 of the row's scale, 0 not finite, 67% of the bits as they were
+APART 12.0 V, estimates (width 8)  worst 0.0e+00 of the row's scale, 0 not finite, 100% of the bits as they were
+APART 40.0 V, pairs                worst 1.3e-01 of the row's scale, 0 not finite, 74% of the bits as they were
+APART 40.0 V, up to 3              worst 1.1e-01 of the row's scale, 0 not finite, 71% of the bits as they were
+APART 40.0 V, up to 4              worst 2.4e-01 of the row's scale, 0 not finite, 70% of the bits as they were
+APART 40.0 V, up to 8              worst 1.9e-01 of the row's scale, 0 not finite, 68% of the bits as they were
+APART 40.0 V, estimates (width 8)  worst 0.0e+00 of the row's scale, 0 not finite, 100% of the bits as they were
+KERNEL at width 8, ns a transistor
+  the kernel                                      153.62   x1.000 [1.000, 1.000]
+  pairs                                           167.02   x1.087 [1.086, 1.089]
+  up to 3                                         179.05   x1.166 [1.161, 1.168]
+  up to 4                                         175.86   x1.145 [1.142, 1.147]
+  up to 8                                         181.70   x1.182 [1.181, 1.184]
+  estimates (width 8)                             153.72   x1.001 [0.998, 1.003]
+KERNEL at width 4, ns a transistor
+  the kernel                                      172.45   x1.000 [1.000, 1.000]
+  pairs                                           192.08   x1.114 [1.111, 1.116]
+  up to 3                                         199.04   x1.155 [1.150, 1.158]
+  up to 4                                         195.53   x1.135 [1.132, 1.138]
+  up to 8                                         202.62   x1.176 [1.172, 1.178]
+  estimates (width 8)                             172.31   x1.000 [0.997, 1.002]
+=== exit 0
+--- job 4: success
+=== command: cd ../.. && bash research/campaign/machine/github.sh kernels
+CPU(s):                                  4
+Model name:                              Intel(R) Xeon(R) 6975P-C
+L1d cache:                               96 KiB (2 instances)
+L2 cache:                                4 MiB (2 instances)
+L3 cache:                                480 MiB (1 instance)
+avx512f
+9508e53543cebe1e03c67f8f3527cba849f58d2e864c7a27ae37eef073ba4c7c  bsim4va.zig
+e24323ecbe5236ff3d5c503ea1d69e3a686bb8f80af6617c02b58b543454462b  kernel_folded.zig
+e58b08702a4f7edfc996f7312f129e7d3ea814b51f52818824eb09803b89cc2b  kernel_flags.zig
+77 reciprocals in 46 divides, groups [2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]; square roots 15; other divides 0
+77 reciprocals in 34 divides, groups [3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]; square roots 15; other divides 0
+77 reciprocals in 30 divides, groups [4, 4, 4, 4, 4, 4, 4, 4, 4, 3, 3, 3, 3, 3, 3, 3, 3, 2, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1]; square roots 15; other divides 0
+77 reciprocals in 26 divides, groups [8, 8, 8, 6, 5, 4, 3, 3, 3, 3, 3, 3, 3, 2, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1]; square roots 15; other divides 0
+77 reciprocals and 15 roots from estimates
+APART  1.5 V, pairs                worst 2.9e-09 of the row's scale, 0 not finite, 75% of the bits as they were
+APART  1.5 V, up to 3              worst 4.4e-09 of the row's scale, 0 not finite, 71% of the bits as they were
+APART  1.5 V, up to 4              worst 4.4e-09 of the row's scale, 0 not finite, 69% of the bits as they were
+APART  1.5 V, up to 8              worst 1.3e-08 of the row's scale, 0 not finite, 67% of the bits as they were
+APART  1.5 V, estimates (width 8)  worst 4.7e-10 of the row's scale, 0 not finite, 99% of the bits as they were
+APART  4.0 V, pairs                worst 3.3e-02 of the row's scale, 0 not finite, 73% of the bits as they were
+APART  4.0 V, up to 3              worst 6.5e-02 of the row's scale, 0 not finite, 69% of the bits as they were
+APART  4.0 V, up to 4              worst 3.8e-02 of the row's scale, 0 not finite, 68% of the bits as they were
+APART  4.0 V, up to 8              worst 5.6e-02 of the row's scale, 0 not finite, 66% of the bits as they were
+APART  4.0 V, estimates (width 8)  worst 4.5e-05 of the row's scale, 0 not finite, 99% of the bits as they were
+APART 12.0 V, pairs                worst 1.0e-01 of the row's scale, 0 not finite, 74% of the bits as they were
+APART 12.0 V, up to 3              worst 1.1e-01 of the row's scale, 0 not finite, 70% of the bits as they were
+APART 12.0 V, up to 4              worst 1.1e-01 of the row's scale, 0 not finite, 69% of the bits as they were
+APART 12.0 V, up to 8              worst 1.4e-01 of the row's scale, 0 not finite, 67% of the bits as they were
+APART 12.0 V, estimates (width 8)  worst 4.5e-02 of the row's scale, 0 not finite, 99% of the bits as they were
+APART 40.0 V, pairs                worst 1.3e-01 of the row's scale, 0 not finite, 74% of the bits as they were
+APART 40.0 V, up to 3              worst 1.1e-01 of the row's scale, 0 not finite, 71% of the bits as they were
+APART 40.0 V, up to 4              worst 2.4e-01 of the row's scale, 0 not finite, 70% of the bits as they were
+APART 40.0 V, up to 8              worst 1.9e-01 of the row's scale, 0 not finite, 68% of the bits as they were
+APART 40.0 V, estimates (width 8)  worst 2.4e-03 of the row's scale, 0 not finite, 99% of the bits as they were
+KERNEL at width 8, ns a transistor
+  the kernel                                       87.37   x1.000 [1.000, 1.000]
+  pairs                                            88.47   x1.014 [1.013, 1.017]
+  up to 3                                          89.99   x1.031 [1.027, 1.038]
+  up to 4                                          90.49   x1.038 [1.032, 1.059]
+  up to 8                                          89.79   x1.027 [1.024, 1.044]
+  estimates (width 8)                              87.48   x1.001 [0.998, 1.020]
+KERNEL at width 4, ns a transistor
+  the kernel                                      108.44   x1.000 [1.000, 1.000]
+  pairs                                           120.82   x1.112 [1.110, 1.116]
+  up to 3                                         130.23   x1.201 [1.197, 1.205]
+  up to 4                                         131.86   x1.216 [1.210, 1.219]
+  up to 8                                         132.96   x1.224 [1.220, 1.230]
+  estimates (width 8)                             108.44   x0.999 [0.995, 1.003]
+=== exit 0

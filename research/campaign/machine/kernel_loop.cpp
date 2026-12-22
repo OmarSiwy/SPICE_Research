@@ -1,6 +1,8 @@
 // The kernel alone, against rewritings of it that divide less (divide.py): ns a transistor, and how far the outputs move.
 //   kernel_loop <cards.txt> <rounds>
 // Time: 64 transistors of a card in cache, n and p, bias points over all regions, the variants in turn.
+// Subnormals: all four terminals at random up to 1.2, 4, 40 and 1,000 V, against a transistor whose source and bulk are at
+//        a rail, with the processor's subnormals as they are and flushed; and how many outputs flushing moves.
 // Distance: 40,000 random points at each of four voltage ranges, against the kernel at width 1; relative to the largest
 // partial (or current, or charge) of the same row, so that a small entry beside a large one is not judged by itself.
 #include "common.hpp"
@@ -59,5 +61,22 @@ int main(int argc, char** argv) {
             t.add(w.name, (now_ns() - s) / (400. * 2 * n));
         }
         char title[80]; std::snprintf(title, sizeof title, "KERNEL at width %d, ns a transistor", width); t.print(title);
+    }
+    for (double volts : {0., 1.2, 4., 40., 1000.}) {       // 0: source and bulk at a rail, the rest within 1.2 V
+        for (int i = 0; i < many; i++) for (int t = 0; t < 4; t++) x[t * many + i] = volts == 0 ? (t > 1 ? 0 : 1.2 * random.unit()) : volts * (random.unit() * 2 - 1);
+        Table t;
+        const unsigned mode = _mm_getcsr();
+        for (int r = 0; r < std::atoi(argv[2]); r++) for (int flush = 0; flush < 2; flush++) {
+            columns(many, flush ? made : want, in, out);
+            _mm_setcsr(flush ? mode | 0x8040 : mode);
+            const double s = now_ns();
+            for (int i = 0; i < 4000; i += 8) transient_8(table[0], in, out, i);
+            const double ns = (now_ns() - s) / 4000;
+            _mm_setcsr(mode);
+            t.add(flush ? "subnormals flushed" : "as built", ns);
+        }
+        long moved = 0; double most = 0;
+        for (int o = 0; o < outs; o++) for (int i = 0; i < 4000; i++) { const double a = made[o * (size_t)many + i], b = want[o * (size_t)many + i]; if (std::memcmp(&a, &b, 8)) { moved++; most = std::max(most, std::fabs(a - b)); } }
+        char title[120]; std::snprintf(title, sizeof title, "SUBNORMALS %g V: flushing moves %ld of 76000 outputs, by at most %.1e", volts, moved, most); t.print(title);
     }
 }
