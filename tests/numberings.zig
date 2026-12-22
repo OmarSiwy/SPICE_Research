@@ -22,12 +22,15 @@ const plan = @import("plan");
 const run = @import("run");
 const solver = @import("solver");
 const assembly = @import("assembly");
+const analyses = @import("analyses");
 const technique = @import("techniques").Module(.charge_flux_mna);
 const circuits = @import("circuits");
 const cards = @import("bench_cards");
 const Circuit = core.circuit.Circuit;
 const Pattern = core.pattern.Pattern;
 const sparse_lu = solver.linear.sparse_lu;
+const direct = solver.linear.direct;
+const laneIndex = core.lanes.laneIndex;
 
 /// Random numberings each circuit is tried under, beside its own.
 const numbering_count = 100;
@@ -225,6 +228,33 @@ fn stepped(arena: Allocator, circuit: *const Circuit, workers: u32, overrides: p
     });
 }
 
+/// A transient of `circuit` at each of `supplies`, volts on its first
+/// source, each from its own operating point, through the spine.
+fn supplied(arena: Allocator, circuit: *const Circuit, workers: u32, width: exec.Width, supplies: []const f64) !run.Report {
+    const gpa = testing.allocator;
+    var pool: exec.Pool = try .init(gpa, testing.io, workers);
+    defer pool.deinit(gpa);
+    const count: u32 = @intCast(supplies.len);
+    var ledger: probe.Ledger = try .init(gpa, workers, 2 * count);
+    defer ledger.deinit(gpa);
+    const queries = try arena.alloc(core.Query, count);
+    const points = try arena.alloc(analyses.Module(.op).Params, count);
+    const transients = try arena.alloc(analyses.Module(.tran).Params, count);
+    for (queries, points, transients, supplies, 0..) |*query, *point, *transient, volts, row| {
+        query.* = .{ .analysis = run.tagOf("tran"), .params = @intCast(row) };
+        point.* = .{ .source = .from(0), .volts = volts };
+        transient.* = .{ .end = 1e-10, .print_step = 1e-12, .start = .{ .operating_point = @intCast(row) }, .source = .from(0), .volts = volts };
+    }
+    return run.run(gpa, arena, testing.io, &pool, &ledger, .{
+        .circuit = circuit,
+        .queries = queries,
+        .parameters = .{ .op = points, .tran = transients },
+        .accuracy = .{},
+        .machine = &machine,
+        .overrides = .{ .lane_width = width },
+    });
+}
+
 test "a supply mesh with cells costs the same and answers the same under 100 numberings of its unknowns" {
     // Oracle: renumbering is a similarity: the solution is the first one's, relabelled,
     // and the cost of a good order does not know the labels. An operating point's system,
@@ -283,4 +313,108 @@ test "a thin circuit's transient and warm sweep run in lanes, with the answers o
             try testing.expect(@abs(got - want) <= accuracy.reltol * @abs(want) + accuracy.vntol);
         }
     }
+}
+
+test "a lane of a batch on the matrix of RC wires has the bits of its run alone, a refused lane too" {
+    // Oracle: each lane factored and solved as a batch of one, through the same calls, bit
+    // for bit, over two rounds, since a refused lane keeps its general factor's pivots.
+    // Four and eleven points of a chain of 100 stages through 10-segment wires in a 1 ps
+    // step, 1,094 unknowns, every slot moved by up to a tenth. Lane 2 has a wire node whose diagonal
+    // entry is gone, found by trying nodes until the lane order refuses it: that lane alone
+    // must take the general factor, and its solution must satisfy its rows.
+    const gpa = testing.allocator;
+    var circuit = try circuits.cmosChain(gpa, .bsim4va, .{ .stages = 100, .segments = 10, .pulse = true, .n = cards.bsim4_nch.parameters, .p = cards.bsim4_pch.parameters });
+    defer circuit.deinit();
+    var arena_state: std.heap.ArenaAllocator = .init(gpa);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    var prng: std.Random.DefaultPrng = .init(0xa10e);
+    const random = prng.random();
+    const system = try newtonSystem(arena, &circuit, random, 2e12);
+    const n = system.pattern.unknownCount();
+    const slots = system.pattern.slotCount();
+    var symbolic: sparse_lu.Symbolic = try .init(gpa, system.pattern, .minimum_degree);
+    defer symbolic.deinit(gpa);
+    var laid: sparse_lu.row_lanes.Plan(sparse_lu.row_lanes.host_width) = try .init(gpa, system.pattern);
+    defer laid.deinit(gpa);
+    const member: direct.Symbolic = .{ .sparse_lu = .{ .symbolic = &symbolic, .lanes = &laid } };
+    const accuracy: core.Accuracy = .{};
+
+    var trial: sparse_lu.row_lanes.Numeric(sparse_lu.row_lanes.host_width) = try .init(gpa, &laid);
+    defer trial.deinit(gpa);
+    const holed = try arena.dupe(f64, system.values);
+    const gone = for (0..n) |column| {
+        const slot = for (system.pattern.column_starts[column]..system.pattern.column_starts[column + 1]) |slot| {
+            if (system.pattern.row_of[slot].index() == column) break slot;
+        } else continue;
+        holed[slot] = 0;
+        if (!trial.factor(&laid, holed, accuracy.pivtol)) break slot;
+        holed[slot] = system.values[slot];
+    } else return error.NothingRefused;
+
+    for ([_]u32{ 4, 11 }) |lane_count| for ([_]u32{ 1, 3 }) |workers| for (std.enums.values(exec.Width)) |width| {
+        var pool: exec.Pool = try .init(gpa, testing.io, workers);
+        defer pool.deinit(gpa);
+        var many: direct.Numeric = try .init(gpa, member, lane_count);
+        defer many.deinit(gpa);
+        const alone = try arena.alloc(direct.Numeric, lane_count);
+        for (alone) |*one| one.* = try .init(gpa, member, 1);
+        defer for (alone) |*one| one.deinit(gpa);
+        const values = try arena.alloc(f64, slots * lane_count);
+        const rhs = try arena.alloc(f64, n * lane_count);
+        const own = try arena.alloc(f64, slots);
+        const x = try arena.alloc(f64, n);
+        const scratch = try arena.alloc(f64, 2 * n);
+        for (0..2) |_| {
+            for (0..lane_count) |lane| {
+                for (system.values, 0..) |value, slot| values[laneIndex(slot, lane, lane_count)] = value * (1 + 0.1 * random.float(f64));
+                for (system.rhs, 0..) |value, row| rhs[laneIndex(row, lane, lane_count)] = value * (1 + random.float(f64));
+            }
+            values[laneIndex(gone, 2, lane_count)] = 0;
+            const sides = try arena.dupe(f64, rhs);
+            _ = try direct.factor(member, &many, .{ .jacobian = values }, accuracy, gpa, &pool, width);
+            try direct.solve(member, &many, rhs, gpa, &pool, width);
+            for (alone, 0..) |*one, lane| {
+                for (own, 0..) |*value, slot| value.* = values[laneIndex(slot, lane, lane_count)];
+                for (x, 0..) |*value, row| value.* = sides[laneIndex(row, lane, lane_count)];
+                const side = try arena.dupe(f64, x);
+                _ = try direct.factor(member, one, .{ .jacobian = own }, accuracy, gpa, &pool, .w1);
+                try direct.solve(member, one, x, gpa, &pool, .w1);
+                try testing.expectEqual(lane == 2, one.sparse_lu.lanes.?.refused[0]);
+                try testing.expectEqual(lane == 2, many.sparse_lu.lanes.?.refused[lane]);
+                try testing.expect(!many.singular()[lane] and !one.singular()[0]);
+                try testing.expectEqual(@as(u64, @bitCast(one.growth()[0])), @as(u64, @bitCast(many.growth()[lane])));
+                for (x, 0..) |want, row| try testing.expectEqual(@as(u64, @bitCast(want)), @as(u64, @bitCast(rhs[laneIndex(row, lane, lane_count)])));
+                try expectSatisfied(.{ .pattern = system.pattern, .values = own, .rhs = side }, x, scratch);
+            }
+        }
+    };
+}
+
+test "each lane of a supply sweep of a thin circuit's transient has the bytes of its run alone" {
+    // Oracle: each supply's transient alone, one worker, width 1, bit for bit, with its
+    // step record; the batch of four at widths 8 and 2, on one worker and on three. The
+    // chain has 1,094 unknowns, far over the lane factor's floor (SO6), and both runs must
+    // be on its order: the lane count chooses no order (SO7). tests/transient.zig holds
+    // the same on a circuit under the floor.
+    const gpa = testing.allocator;
+    var circuit = try circuits.cmosChain(gpa, .bsim4va, .{ .stages = 100, .segments = 10, .pulse = true, .n = cards.bsim4_nch.parameters, .p = cards.bsim4_pch.parameters });
+    defer circuit.deinit();
+    var arena_state: std.heap.ArenaAllocator = .init(gpa);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const supplies = [_]f64{ 1.2, 1.1, 0.9, 0.3 };
+    var alone: [supplies.len]run.Report = undefined;
+    for (&alone, supplies) |*report, volts| report.* = try supplied(arena, &circuit, 1, .w1, &.{volts});
+    for ([_]u32{ 1, 3 }) |workers| for ([_]exec.Width{ .w8, .w2 }) |width| {
+        const batch = try supplied(arena, &circuit, workers, width, &supplies);
+        for (alone, batch.results, batch.steps, batch.statuses, batch.plans) |one, result, steps, status, placed| {
+            try testing.expectEqual(.complete, status);
+            try testing.expectEqual(.complete, one.statuses[0]);
+            try testing.expectEqual(plan.Ordering.independent_sets, placed.?.where.ordering);
+            try testing.expectEqual(plan.Ordering.independent_sets, one.plans[0].?.where.ordering);
+            try testing.expectEqualSlices(u8, std.mem.asBytes(&one.steps[0]), std.mem.asBytes(&steps));
+            try testing.expectEqualSlices(u8, std.mem.sliceAsBytes(one.results[0].data), std.mem.sliceAsBytes(result.data));
+        }
+    };
 }

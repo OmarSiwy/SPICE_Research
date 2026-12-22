@@ -19,7 +19,10 @@
 //! Rule O-NV (docs/DECISIONS.md): the new matrix is never written into the
 //! factor's pattern and eliminated there. Every group is gathered into and
 //! eliminated in a work buffer of one row's entries, and only its finished
-//! values are stored.
+//! values are stored (`lane_kernel.zig`).
+//!
+//! A batch of circuits on one plan runs the same rows a row at a time and
+//! many circuits a vector, with the same bits (`lane_batch.zig`).
 //!
 //! Rounding class: the elimination order is not the reference's. The bits
 //! do not depend on the group width: each lane does its row's operations
@@ -32,6 +35,7 @@
 //! Contents:
 //! - `pub const Error`: why a pattern has no plan.
 //! - `pub const Group = struct`: the counts of one group's rows.
+//!     - `pub fn valueCount(group: Group, width: u32) u32`
 //! - `pub const Counts = struct`: what a plan stores and costs.
 //! - `pub const host_width`: the rows a group holds on this target.
 //! - `pub fn Plan(comptime width: comptime_int) type`: a thin structure's groups and index tapes.
@@ -50,6 +54,7 @@ const core = @import("core");
 const Lanes = core.lanes.Lanes;
 const Pattern = core.pattern.Pattern;
 const front = @import("front.zig");
+const kernel = @import("lane_kernel.zig");
 const symbolic_step = @import("symbolic.zig");
 const Symbolic = symbolic_step.Symbolic;
 
@@ -59,20 +64,19 @@ pub const host_width = front.tileWidth(f64);
 /// Why a pattern has no plan.
 pub const Error = symbolic_step.Error;
 
-/// What every row of one group has: the counts the loops run to.
+/// What every row of one group has, and how many there are.
 pub const Group = struct {
-    /// Entries of the row's A.
-    fills: u32,
-    /// Entries of L, and of U right of its unit diagonal.
-    lower: u32,
-    upper: u32,
+    /// The counts its rows' loops run to.
+    shape: kernel.Shape,
     /// Values an entry spans: the plan's width, or 1 for a row alone.
     lanes: u32,
+    /// Its rows; the lanes past them hold copies of the first.
+    rows: u32,
 
     /// Values the group takes in the plane, whole vectors of `width`, so
     /// that the next group is aligned whatever this one holds.
-    fn valueCount(group: Group, width: u32) u32 {
-        return std.mem.alignForward(u32, (group.lower + 1 + group.upper) * group.lanes, width);
+    pub fn valueCount(group: Group, width: u32) u32 {
+        return std.mem.alignForward(u32, (group.shape.lower + 1 + group.shape.upper) * group.lanes, width);
     }
 };
 
@@ -94,15 +98,6 @@ pub const Counts = struct {
 /// Bytes a vector of the factor's planes is aligned to: a cache line, so
 /// that no full-width load straddles two.
 const plane_alignment: std.mem.Alignment = .@"64";
-
-/// The least share of a diagonal entry its pivot may be, or of a pivot its
-/// diagonal entry: under it the subtraction left fewer than four of a
-/// double's sixteen digits, or kept that few of the entry. No threshold
-/// test on U: stages of gain multiply along a chain under this order, and a
-/// large U entry there is the circuit's own transfer, exact to rounding.
-/// Newton solves for its update from a residual computed apart, so a
-/// factor good to four digits moves no answer, only the next iterate.
-const digits_kept: f64 = 1e-12;
 
 /// The fewest rows a wide group holds; a row with no fellow runs alone.
 const group_rows_min = 2;
@@ -381,12 +376,12 @@ pub fn Plan(comptime width: comptime_int) type {
                 const rows = build.rows;
                 const counts = &build.counts;
                 const alone = steps.len < group_rows_min;
-                const group: Group = .{
+                const shape: kernel.Shape = .{
                     .fills = @intCast(rows.slotsOf(steps[0]).len),
                     .lower = @intCast(rows.lowerOf(steps[0]).len),
                     .upper = @intCast(rows.upperOf(steps[0]).len),
-                    .lanes = if (alone) 1 else width,
                 };
+                const group: Group = .{ .shape = shape, .lanes = if (alone) 1 else width, .rows = @intCast(steps.len) };
                 const first_member = build.members.items.len;
                 for (0..group.lanes) |lane| {
                     const real = lane < steps.len;
@@ -403,12 +398,12 @@ pub fn Plan(comptime width: comptime_int) type {
                 // the slots and values to gather go between them.
                 var words = build.shapes.of(steps[0])[Shapes.header..];
                 const tape = &build.factor_tape;
-                for (0..group.fills) |fill| {
+                for (0..group.shape.fills) |fill| {
                     try tape.append(build.arena, words[fill] * group.lanes);
                     for (members) |step| try tape.append(build.arena, rows.slotsOf(step)[fill]);
                 }
-                words = words[group.fills..];
-                for (0..group.lower) |term| {
+                words = words[group.shape.fills..];
+                for (0..group.shape.lower) |term| {
                     const updates = words[0];
                     try tape.append(build.arena, updates);
                     for (words[1..][0..updates], 0..) |place, update| {
@@ -428,14 +423,14 @@ pub fn Plan(comptime width: comptime_int) type {
                 assert(words.len == 0);
 
                 for (members) |step| try build.forward_tape.append(build.arena, rows.row_of_step[step]);
-                for (0..group.lower) |term| for (members) |step| {
+                for (0..group.shape.lower) |term| for (members) |step| {
                     const position = build.position_of_step[rows.lowerOf(step)[term]];
                     assert(position < counts.positions);
                     try build.forward_tape.append(build.arena, position);
                 };
                 try build.groups.append(build.arena, group);
-                counts.operations += group.fills + 2 * @as(u64, group.lower + group.upper) + group_overhead;
-                counts.widest_row = @max(counts.widest_row, group.lower + 1 + group.upper);
+                counts.operations += group.shape.fills + 2 * @as(u64, group.shape.lower + group.shape.upper) + group_overhead;
+                counts.widest_row = @max(counts.widest_row, group.shape.lower + 1 + group.shape.upper);
                 counts.rows_in_lanes += if (alone) 0 else @intCast(steps.len);
                 counts.values += group.valueCount(width);
                 counts.positions += width;
@@ -456,7 +451,7 @@ pub fn Plan(comptime width: comptime_int) type {
                     const members = build.members.items[end - group.lanes .. end];
                     end -= group.lanes;
                     position -= width;
-                    for (0..group.upper) |term| for (members) |step| {
+                    for (0..group.shape.upper) |term| for (members) |step| {
                         const later = build.position_of_step[rows.upperOf(step)[term]];
                         // The rule's other half: solved before it is read back.
                         assert(later >= position + width);
@@ -504,7 +499,8 @@ pub fn Numeric(comptime width: comptime_int) type {
 
         const Self = @This();
         const Wide = Lanes(f64, width);
-        const One = Lanes(f64, 1);
+        const alike: kernel.AlikeRows(Wide) = .{};
+        const alone: kernel.AlikeRows(Lanes(f64, 1)) = .{};
 
         /// Allocates the planes of `plan`. Caller owns the result and must
         /// `deinit` it with `gpa`.
@@ -537,17 +533,21 @@ pub fn Numeric(comptime width: comptime_int) type {
             assert(values.len == plan.slot_count);
             assert(numeric.values.len >= plan.counts.values);
             assert(pivot_floor >= 0);
-            var pass: Elimination = .{ .tape = plan.factor_tape.ptr, .stored = numeric.values.ptr, .floor = pivot_floor };
+            var pass: kernel.Elimination(Wide) = .{ .floor = pivot_floor };
+            const plane = numeric.values.ptr;
+            var tape = plan.factor_tape.ptr;
+            var stored = plane;
             for (plan.groups) |group| {
                 // The group's kind, and nothing of the values, decides the branch.
-                if (group.lanes == 1)
-                    pass.eliminate(One, group, values.ptr, numeric.values.ptr, numeric.buffer.ptr)
+                tape = if (group.lanes == 1)
+                    pass.eliminate(alone, group.shape, tape, values.ptr, plane, stored, numeric.buffer.ptr)
                 else
-                    pass.eliminate(Wide, group, values.ptr, numeric.values.ptr, numeric.buffer.ptr);
+                    pass.eliminate(alike, group.shape, tape, values.ptr, plane, stored, numeric.buffer.ptr);
+                stored += group.valueCount(width);
             }
-            assert(pass.tape == plan.factor_tape.ptr + plan.factor_tape.len);
+            assert(tape == plan.factor_tape.ptr + plan.factor_tape.len);
             numeric.growth = largestOf(Wide, pass.largest_factor) / largestOf(Wide, pass.largest_input);
-            return !pass.failed;
+            return !Wide.any(pass.bad);
         }
 
         /// Solves `A x = rhs` in place on the last factor. Allocates nothing.
@@ -560,8 +560,8 @@ pub fn Numeric(comptime width: comptime_int) type {
             var stored: [*]const f64 = numeric.values.ptr;
             var own: [*]f64 = unknowns;
             for (plan.groups) |group| {
-                if (group.lanes == 1) forward(One, group, reads, stored, rhs.ptr, unknowns, own) else forward(Wide, group, reads, stored, rhs.ptr, unknowns, own);
-                reads += (1 + group.lower) * group.lanes;
+                if (group.lanes == 1) kernel.forward(alone, group.shape, reads, stored, rhs.ptr, unknowns, own) else kernel.forward(alike, group.shape, reads, stored, rhs.ptr, unknowns, own);
+                reads += (1 + group.shape.lower) * group.lanes;
                 stored += group.valueCount(width);
                 own += width;
             }
@@ -572,113 +572,15 @@ pub fn Numeric(comptime width: comptime_int) type {
                 const group = plan.groups[index];
                 stored -= group.valueCount(width);
                 own -= width;
-                if (group.lanes == 1) backward(One, group, reads, stored, unknowns, own) else backward(Wide, group, reads, stored, unknowns, own);
-                reads += group.upper * group.lanes;
+                if (group.lanes == 1) kernel.backward(alone, group.shape, reads, stored, unknowns, own) else kernel.backward(alike, group.shape, reads, stored, unknowns, own);
+                reads += group.shape.upper * group.lanes;
             }
             for (rhs, plan.position_of_column) |*x, position| x.* = unknowns[position];
-        }
-
-        // ---- private ----
-
-        /// The factor's pass over the groups: where it reads the tape and
-        /// writes values, and what it gathers on the way.
-        const Elimination = struct {
-            tape: [*]const u32,
-            stored: [*]f64,
-            /// The magnitude a pivot must exceed.
-            floor: f64,
-            largest_input: Wide.V = Wide.splat(0),
-            largest_factor: Wide.V = Wide.splat(0),
-            failed: bool = false,
-
-            /// One group: gathered into the buffer, its L entries' rows
-            /// subtracted in order, its pivots inverted, U scaled, and L, the
-            /// inverse and U stored. A NaN fails whichever test it meets:
-            /// every comparison with one is false.
-            inline fn eliminate(pass: *Elimination, comptime F: type, group: Group, values: [*]const f64, plane: [*]const f64, buffer: [*]f64) void {
-                const W = F.width;
-                const entries = group.lower + 1 + group.upper;
-                var tape = pass.tape;
-                for (0..entries) |place| F.store(buffer, place * W, F.splat(0));
-                var input = F.splat(0);
-                for (0..group.fills) |_| {
-                    const value = gather(F, values, tape + 1);
-                    input = @max(input, @abs(value));
-                    F.store(buffer, tape[0], value);
-                    tape += 1 + W;
-                }
-                const unfinite = F.splat(std.math.inf(f64));
-                const diagonal = @abs(F.load(buffer, group.lower * W));
-                var bad = F.none;
-                var factored = F.splat(0);
-                for (0..group.lower) |term| {
-                    const x = F.load(buffer, term * W);
-                    bad = F.either(bad, F.not(F.cmp(.lt, @abs(x), unfinite)));
-                    factored = @max(factored, @abs(x));
-                    F.store(pass.stored, term * W, x);
-                    const updates = tape[0];
-                    tape += 1;
-                    for (0..updates) |_| {
-                        const from = gather(F, plane, tape + 1);
-                        F.store(buffer, tape[0], F.load(buffer, tape[0]) - from * x);
-                        tape += 1 + W;
-                    }
-                }
-                const pivot = F.load(buffer, group.lower * W);
-                const magnitude = @abs(pivot);
-                bad = F.either(bad, F.not(F.both(F.cmp(.gt, magnitude, F.splat(pass.floor)), F.cmp(.lt, magnitude, unfinite))));
-                const cancelled = F.cmp(.lt, magnitude, F.splat(digits_kept) * diagonal);
-                const swamped = F.both(F.cmp(.lt, diagonal, F.splat(digits_kept) * magnitude), F.cmp(.gt, diagonal, F.splat(0)));
-                bad = F.either(bad, F.either(cancelled, swamped));
-                factored = @max(factored, magnitude);
-                const inverse = F.splat(1) / pivot;
-                F.store(pass.stored, group.lower * W, inverse);
-                for (group.lower + 1..entries) |place| {
-                    const u = F.load(buffer, place * W) * inverse;
-                    bad = F.either(bad, F.not(F.cmp(.lt, @abs(u), unfinite)));
-                    F.store(pass.stored, place * W, u);
-                }
-                pass.tape = tape;
-                pass.stored += group.valueCount(width);
-                pass.failed = pass.failed or F.any(bad);
-                pass.largest_input = @max(pass.largest_input, widen(F, input));
-                pass.largest_factor = @max(pass.largest_factor, widen(F, factored));
-            }
-        };
-
-        /// One group of the forward sweep: its right-hand sides less what its
-        /// L entries read, times the pivots' inverses.
-        inline fn forward(comptime F: type, group: Group, reads: [*]const u32, stored: [*]const f64, rhs: [*]const f64, unknowns: [*]const f64, own: [*]f64) void {
-            const W = F.width;
-            var sum = gather(F, rhs, reads);
-            for (0..group.lower) |term| sum -= F.load(stored, term * W) * gather(F, unknowns, reads + (1 + term) * W);
-            F.store(own, 0, sum * F.load(stored, group.lower * W));
-        }
-
-        /// One group of the backward sweep: its unknowns less what its U entries read.
-        inline fn backward(comptime F: type, group: Group, reads: [*]const u32, stored: [*]const f64, unknowns: [*]const f64, own: [*]f64) void {
-            const W = F.width;
-            var sum = F.load(own, 0);
-            for (0..group.upper) |term| sum -= F.load(stored, (group.lower + 1 + term) * W) * gather(F, unknowns, reads + term * W);
-            F.store(own, 0, sum);
-        }
-
-        /// The value a group of `F` found, in every lane of the pass's.
-        inline fn widen(comptime F: type, v: F.V) Wide.V {
-            return if (F.width == Wide.width) v else Wide.splat(v);
         }
     };
 }
 
 // ---- private ----
-
-/// The values of `plane` at `indices`, one per lane of `F`.
-inline fn gather(comptime F: type, plane: [*]const f64, indices: [*]const u32) F.V {
-    if (F.width == 1) return plane[indices[0]];
-    var values: [F.width]f64 = undefined;
-    inline for (&values, 0..) |*value, lane| value.* = plane[indices[lane]];
-    return values;
-}
 
 /// The largest lane of `v`.
 fn largestOf(comptime F: type, v: F.V) f64 {
@@ -851,3 +753,64 @@ test "a pivot that fails its test, a zero one and a NaN each fail the factor at 
     }
 }
 
+test "each lane of a batch has the bits of its circuit factored alone, refused lanes and all" {
+    // Oracle: `Numeric` on the same plan, one circuit at a time: values, verdicts and growth
+    // bit for bit, for batches past a block and past a chunk, at every width, on one
+    // worker and on three. Every lane has its own values on one random pattern; one in
+    // six has a NaN planted, which must fail there and nowhere else, its
+    // right-hand side untouched.
+    const gpa = testing.allocator;
+    const batch = @import("lane_batch.zig");
+    const exec = @import("exec");
+    const laneIndex = core.lanes.laneIndex;
+    var prng: std.Random.DefaultPrng = .init(0xba7c4);
+    const random = prng.random();
+    for ([_]u32{ 1, 3, 11, 75 }) |lane_count| for (0..6) |draw| {
+        var chain: Chain = try .init(gpa, random, 2 + random.uintLessThan(u32, 30), @intCast(draw), 1);
+        defer chain.deinit(gpa);
+        const n = chain.rhs.len;
+        const slots = chain.values.len;
+        var plan: Plan(host_width) = try .init(gpa, chain.assembly.pattern);
+        defer plan.deinit(gpa);
+        const memory = try gpa.alloc(f64, (slots + 2 * n + 1) * lane_count + slots + n);
+        defer gpa.free(memory);
+        var rest = memory;
+        const values = core.take(&rest, slots * lane_count);
+        const rhs = core.take(&rest, n * lane_count);
+        const x = core.take(&rest, n * lane_count);
+        const growth = core.take(&rest, lane_count);
+        const own_values = core.take(&rest, slots);
+        const own_x = core.take(&rest, n);
+        for (0..lane_count) |lane| {
+            for (chain.values, 0..) |value, slot| values[laneIndex(slot, lane, lane_count)] = value * (1 + 0.5 * random.float(f64));
+            for (chain.rhs, 0..) |value, row| rhs[laneIndex(row, lane, lane_count)] = value + random.float(f64);
+            if (lane % 6 == 4) values[laneIndex(random.uintLessThan(usize, slots), lane, lane_count)] = std.math.nan(f64);
+        }
+        var alone: Numeric(host_width) = try .init(gpa, &plan);
+        defer alone.deinit(gpa);
+        for ([_]u32{ 1, 3 }) |workers| {
+            var pool: exec.Pool = try .init(gpa, testing.io, workers);
+            defer pool.deinit(gpa);
+            for (std.enums.values(exec.Width)) |width| {
+                var many: batch.Numeric(host_width) = try .init(gpa, &plan, lane_count);
+                defer many.deinit(gpa);
+                @memset(many.memory, std.math.nan(f64));
+                many.factor(&plan, values, 1e-13, growth, &pool, width);
+                @memcpy(x, rhs);
+                many.solve(&plan, x, &pool, width);
+                for (0..lane_count) |lane| {
+                    for (own_values, 0..) |*value, slot| value.* = values[laneIndex(slot, lane, lane_count)];
+                    for (own_x, 0..) |*value, row| value.* = rhs[laneIndex(row, lane, lane_count)];
+                    const held = alone.factor(&plan, own_values, 1e-13);
+                    try testing.expectEqual(held, !many.refused[lane]);
+                    try testing.expectEqual(lane % 6 != 4, held);
+                    if (held) {
+                        alone.solve(&plan, own_x);
+                        try testing.expectEqual(@as(u64, @bitCast(alone.growth)), @as(u64, @bitCast(growth[lane])));
+                    }
+                    for (own_x, 0..) |want, row| try testing.expectEqual(@as(u64, @bitCast(want)), @as(u64, @bitCast(x[laneIndex(row, lane, lane_count)])));
+                }
+            }
+        }
+    };
+}

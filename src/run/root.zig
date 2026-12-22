@@ -301,7 +301,7 @@ const Spine = struct {
         const dissect = try admission.dissects(gpa, pattern, &sparse, session.overrides, session.contract, session.queries);
         var dissected: ?sparse_lu.Symbolic = if (dissect) try .init(gpa, pattern, .nested_dissection) else null;
         errdefer if (dissected) |*made| made.deinit(gpa);
-        var lanes = try admission.lanesOf(gpa, pattern, sparse.counts, session.overrides, session.contract, admission.rowRefactors(session.circuit, session.queries, session.parameters));
+        var lanes = try admission.lanesOf(gpa, pattern, sparse.counts, session.overrides, session.contract, session.queries);
         errdefer if (lanes) |*made| made.deinit(gpa);
         const dense: ?dense_lu.Symbolic = if (session.overrides.linear == .dense_lu and pattern.unknownCount() <= dense_lu.unknowns_max) try .init(gpa, pattern) else null;
         return .{ .layout = layout, .system = system, .sparse = sparse, .dissected = dissected, .dense = dense, .lanes = lanes };

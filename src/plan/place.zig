@@ -309,6 +309,12 @@ fn locate(at: *Field, what: planning.Combination, machine: *const Machine, probl
         break :blk .{ .value = pin, .class = class, .reason = .pinned };
     } else solveForm(&machine.host, on_card, features, contract);
     set(&located, .solve_form, form_choice);
+    // Lanes of rows run on the host and replay; a card or a form takes the order made for its fill.
+    if (located.values.ordering == .independent_sets and (located.values.factor != .cpu or located.values.solve_form != .replay)) {
+        at.* = .ordering;
+        if (overrides.ordering != null) return error.PinNotApplicable;
+        set(&located, .ordering, filling);
+    }
 
     // A single-precision factor used only as a preconditioner errs by about
     // the scaled condition number times the single-precision epsilon; past 1
@@ -405,16 +411,18 @@ fn orderingByCounts(choice: Choice(planning.Ordering), features: *const Features
 
 /// The lane factor's order in place of `filling`, the choice made for its
 /// fill: where the symbolic step laid the thin factor out in lanes and the
-/// problem factors one circuit at a time (one lane, or a warm sweep, whose
-/// segments run alone), on the host, replayed. A pin is held to the same.
+/// analysis refactors enough to repay it whatever its rows ask for, a
+/// transient or a warm sweep, on the host, replayed. It never reads the
+/// lane count: a lane of a batch has the order, and so the bits, of its run
+/// alone (DECISIONS SO7). A pin takes any Newton analysis.
 fn orderingInLanes(filling: Choice(planning.Ordering), what: planning.Combination, features: *const Features, contract: Contract, overrides: Overrides) Error!Choice(planning.Ordering) {
     const pinned = overrides.ordering == .independent_sets;
     if (!pinned and filling.value != .minimum_degree) return filling;
     if (overrides.ordering != null and !pinned) return filling;
-    const alone = features.lanes == 1 or what.sweep == .warm;
     const steps = features.family == .operating_point or features.family == .transient;
+    const repeats = features.family == .transient or what.sweep == .warm;
     const replayed = (overrides.solve_form orelse .replay) == .replay and (overrides.factor orelse .cpu) == .cpu;
-    const admitted = features.rows_in_lanes and alone and steps and replayed and what.linear == .sparse_lu;
+    const admitted = features.rows_in_lanes and (repeats or pinned and steps) and replayed and what.linear == .sparse_lu;
     // A session's pin says nothing to its analyses that never step a real factor.
     if (pinned and !steps) return .{ .value = .minimum_degree, .reason = .not_applicable };
     if (pinned and !admitted) return error.PinNotApplicable;
