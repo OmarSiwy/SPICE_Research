@@ -170,14 +170,13 @@ const Filling = struct {
     }
 };
 
-/// Per slot of `full` (a pattern of `circuit`'s unknowns that holds every
-/// coupling capacitor's off-diagonal entries): whether it holds coupling
+/// Per slot of `full` (a pattern of `circuit`'s unknowns that holds both of
+/// a coupling capacitor's off-diagonal entries, or neither): whether it holds coupling
 /// capacitors and nothing else, so that leaving it out of a factor lumps
 /// them. A pair of nodes counts as joined by something else when a
 /// resistor or a source joins them or both are unknowns of one device
 /// instance (which may stamp between them in `G` or `C`). Caller owns the
 /// result and frees it with `gpa`; scratch from `gpa` is freed before return.
-/// Asserts that the pattern holds each coupling capacitor's two entries.
 pub fn lumpedSlots(gpa: Allocator, circuit: *const Circuit, full: Pattern) Allocator.Error![]bool {
     assert(full.unknownCount() == circuit.unknown_count);
     const couplings = circuit.coupling_capacitors;
@@ -214,8 +213,10 @@ pub fn lumpedSlots(gpa: Allocator, circuit: *const Circuit, full: Pattern) Alloc
         if (is_joined) continue;
         const low: u32 = @intCast(key >> 32);
         const high: u32 = @truncate(key);
-        lumped[slotOf(full, low, high)] = true;
-        lumped[slotOf(full, high, low)] = true;
+        // A pattern built without the capacitors holds neither entry.
+        const slots = [2]?u32{ slotOf(full, low, high), slotOf(full, high, low) };
+        assert((slots[0] == null) == (slots[1] == null));
+        for (slots) |slot| lumped[slot orelse continue] = true;
     }
     return lumped;
 }
@@ -250,13 +251,12 @@ fn orderKey(key: u64, item: u64) std.math.Order {
     return std.math.order(key, item);
 }
 
-/// The slot of (`row`, `column`) in `full`.
-/// Asserts that the pattern holds it.
-fn slotOf(full: Pattern, row: u32, column: u32) u32 {
+/// The slot of (`row`, `column`) in `full`, or null when it holds none.
+fn slotOf(full: Pattern, row: u32, column: u32) ?u32 {
     const start = full.column_starts[column];
     const rows: []const u32 = @ptrCast(full.row_of[start..full.column_starts[column + 1]]);
     const at = std.sort.lowerBound(u32, rows, row, orderRow);
-    assert(at < rows.len and rows[at] == row);
+    if (at == rows.len or rows[at] != row) return null;
     return @intCast(start + at);
 }
 

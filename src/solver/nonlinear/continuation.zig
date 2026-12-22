@@ -233,7 +233,6 @@ pub const Ladder = struct {
 
     /// Whether some lane's solve loads a diagonal, scaled sources or holds:
     /// whether the homotopy load has anything to do this iteration.
-
     /// Records that `lane` converged on plain Newton in `iterations`
     /// iterations run outside the ladder's own solves (B4's shared nominal
     /// factor): its phase is final and its record names plain Newton, as
@@ -248,14 +247,14 @@ pub const Ladder = struct {
         assert(ladder.records[lane].total() >= iterations);
     }
 
-    /// Tells `lane`, not started, that its iterate stands near its answer
-    /// (P4's start): plain Newton within `itl4`, SPICE's limit for a solve
+    /// Tells `lane`, at the start of a cold climb, that its iterate stands
+    /// near its answer (P4's start): plain Newton within `itl4`, SPICE's limit for a solve
     /// that starts from a prediction, then, if that fails, the whole ladder
     /// from zero. Returns the limit of its first solve, or null, the lane
     /// left as it is, when it holds nodesets.
     pub fn nearStart(ladder: *Ladder, lane: usize) ?u16 {
         if (ladder.phases[lane] == .held) return null;
-        assert(ladder.phases[lane] == .plain);
+        assert(ladder.phases[lane] == .plain or ladder.phases[lane] == .cold);
         assert(!ladder.loads(lane));
         ladder.phases[lane] = .warm;
         return ladder.options.itl4;

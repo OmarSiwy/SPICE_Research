@@ -30,7 +30,7 @@
 //! - `pub const Initialiser = enum`: where Newton starts.
 //! - `pub const Estimator = enum`: one factor per lane, or B4's shared nominal factor.
 //! - `pub const Sweep = enum`: whether a sweep's points start cold or from the point before.
-//! - `pub const Census`: what P4's pass did (`waves.zig`).
+//! - `pub const Census`, `pub const Graph`: what P4's pass did, and what it knows of a circuit (`waves.zig`).
 //! - `pub fn Batch(comptime T: type) type`: the working planes of one lane batch.
 //!     - `pub fn init(gpa: Allocator, context: Context(T), lane_count: u32) Allocator.Error!Self`
 //!     - `pub fn deinit(batch: *Self, gpa: Allocator) void`
@@ -38,7 +38,8 @@
 //!     - `pub fn stampStepSize(batch: *Self, context: Context(T)) void`
 //!     - `pub fn iterate(batch: *Self, gpa: Allocator, context: Context(T)) Allocator.Error!void`
 //!     - `pub fn solve(batch: *Self, gpa: Allocator, context: Context(T)) Allocator.Error!void`
-//!     - `pub fn solveNext(batch: *Self, gpa: Allocator, context: Context(T), next: []const ?Point, starts: []const f64, previous: []const f64) Allocator.Error!void`
+//!     - `pub fn solveNext(batch: *Self, gpa: Allocator, context: Context(T), next: Point, last: []const f64) Allocator.Error!void`
+//!     - `pub fn waveGraph(batch: *Self, gpa: Allocator, context: Context(T)) Allocator.Error!?Graph`
 //!     - `pub fn chord(batch: *Self, gpa: Allocator, context: Context(T), nominal: *const Self, chords: *newton.State) Allocator.Error!bool`
 
 const std = @import("std");
@@ -101,6 +102,9 @@ pub const Initialiser = enum { none, continuation, wave_order };
 /// What P4's pass did on a batch (`waves.zig`).
 pub const Census = waves.Census;
 
+/// What P4's pass knows of a circuit before it solves one (`wave_graph.zig`).
+pub const Graph = waves.Graph;
+
 /// How an operating-point batch's lanes are factored: each its own
 /// (`independent`), or B4's level on a shared factor (`multilevel`): every
 /// lane iterates from the nominal operating point on the nominal factor
@@ -135,6 +139,9 @@ pub fn Context(comptime T: type) type {
         bypass: assembly.Bypass = .none,
         /// Where Newton starts: zero, or P4's wave-order pass (registered item 7).
         initialiser: Initialiser = .continuation,
+        /// P4's graph of the circuit when the caller built one to share
+        /// (`Batch.waveGraph`); without it each start builds its own.
+        graph: ?*const Graph = null,
         /// Whether the lanes first iterate on one nominal factor (B4's
         /// shared factor, registered item 4) or each on its own.
         estimator: Estimator = .independent,
@@ -142,8 +149,6 @@ pub fn Context(comptime T: type) type {
         sweep: Sweep = .cold,
     };
 }
-
-
 
 /// The working planes of one lane batch on technique `T`.
 pub fn Batch(comptime T: type) type {
@@ -166,6 +171,8 @@ pub fn Batch(comptime T: type) type {
         holds: homotopy.Holds,
         /// What P4's pass did, when the context names it.
         census: Census = .{},
+        /// Whether some lane's point sets an instance field.
+        own_fields: bool = false,
         /// Lanes that left B4's shared factor, when the context names it.
         left_shared: u32 = 0,
 
@@ -250,6 +257,7 @@ pub fn Batch(comptime T: type) type {
             for (points, 0..) |row, lane| {
                 if (row.source != .none) assert(row.source.index() < sources.len);
                 if (row.field) |field| {
+                    batch.own_fields = true;
                     const offsets = context.layout.offsets[field.batch.index()];
                     assert(field.instance < offsets.instance_count);
                     batch.stage.setField(field.batch, offsets, field.field, laneIndex(field.instance, lane, count), field.value);
@@ -328,24 +336,7 @@ pub fn Batch(comptime T: type) type {
             if (context.estimator == .multilevel and batch.lane_count > 1 and batch.holds.len == 0) {
                 batch.left_shared = try batch.solveOnNominal(gpa, context);
             } else if (context.initialiser == .wave_order) {
-                batch.census = try waves.start(T, gpa, .{
-                    .circuit = context.circuit,
-                    .layout = context.layout,
-                    .system = context.system,
-                    .accuracy = context.accuracy,
-                    .pool = context.pool,
-                    .width = context.width,
-                    .site = context.site,
-                    .stage = &batch.stage,
-                    .planes = &batch.planes,
-                    .volts = batch.volts,
-                    .x = batch.x,
-                });
-                // A refused start leaves the cold one, junctions included.
-                if (batch.census.waves > 0) {
-                    assembly.seedLimits(context.circuit, context.layout, &batch.stage, batch.x, context.pool);
-                    for (batch.state.limits, 0..) |*limit, lane| limit.* = batch.ladder.nearStart(lane) orelse limit.*;
-                } else assembly.seedJunctions(context.circuit, context.layout, &batch.stage, batch.x, context.pool);
+                try batch.startWaves(gpa, context);
             }
             const iterations_max = batch.ladder.options.iterationsMax() + batch.ladder.options.itl4;
             var iteration: u64 = 0;
@@ -356,53 +347,49 @@ pub fn Batch(comptime T: type) type {
             assert(!batch.state.running());
         }
 
-        /// Solves each lane with a point in `next` at that point, as a
-        /// sweep's next point: a lane whose last climb converged starts warm
-        /// from its column of `starts`, its limiting devices' previous point
-        /// its column of `previous` (both `(unknowns + 1) * lanes`, ground
-        /// last); any other starts cold from zero; a lane with no point
-        /// keeps its point, iterate and verdict. The step-size plane is
-        /// stamped again at zero for the new points. Allocates as `iterate`
-        /// does. Errors: `OutOfMemory`, after which the batch is not to be
-        /// iterated.
-        /// Asserts one entry per lane and points with no nodesets.
-        pub fn solveNext(batch: *Self, gpa: Allocator, context: Context(T), next: []const ?Point, starts: []const f64, previous: []const f64) Allocator.Error!void {
-            const lanes = batch.lane_count;
-            const n: usize = context.system.unknown_count;
-            assert(next.len == lanes);
-            assert(starts.len == batch.x.len);
-            assert(previous.len == batch.x.len);
-            const sources = context.circuit.voltage_sources.volts;
-            for (next, 0..) |entry, lane| {
-                const point = entry orelse continue;
-                assert(point.nodesets.len == 0);
-                if (point.field) |field| batch.stage.setField(field.batch, context.layout.offsets[field.batch.index()], field.field, laneIndex(field.instance, lane, lanes), field.value);
-                for (sources, 0..) |volts, source| {
-                    const set = point.source != .none and point.source.index() == source;
-                    batch.volts[laneIndex(source, lane, lanes)] = if (set) point.volts else volts;
-                }
+        /// Solves the one lane of the batch at `next`, a sweep's next
+        /// point: warm, from `last` (its unknowns at the point before, then
+        /// ground), if its last climb converged, else cold. With P4 a warm
+        /// solve has `itl4` iterations, and a cold one starts from P4's
+        /// pass; without it the warm solve has `itl2`, as ngspice's sweeps
+        /// do. The ladder from zero stands behind either. The step-size
+        /// plane is stamped again at zero for the new point. Allocates as
+        /// `solve` does. Errors: `OutOfMemory`, after which the batch is not
+        /// to be iterated.
+        /// Asserts a batch of one lane whose climb has ended, and a point with no nodesets.
+        pub fn solveNext(batch: *Self, gpa: Allocator, context: Context(T), next: Point, last: []const f64) Allocator.Error!void {
+            assert(batch.lane_count == 1);
+            assert(next.nodesets.len == 0);
+            assert(last.len == batch.x.len);
+            const ladder = &batch.ladder;
+            if (next.field) |field| batch.stage.setField(field.batch, context.layout.offsets[field.batch.index()], field.field, field.instance, field.value);
+            for (batch.volts, context.circuit.voltage_sources.volts, 0..) |*set, volts, source| {
+                set.* = if (next.source != .none and next.source.index() == source) next.volts else volts;
             }
             @memset(batch.x, 0);
             batch.stampStepSize(context);
-            @memcpy(batch.x, starts);
-            assembly.seedLimits(context.circuit, context.layout, &batch.stage, previous, context.pool);
-            @memset(batch.ladder.moved, false);
-            for (next, 0..) |entry, lane| {
-                if (entry == null) continue;
-                if (batch.state.verdicts[lane] == .converged) {
-                    batch.state.restart(lane, batch.ladder.warmStart(lane));
-                    continue;
-                }
-                for (0..n) |unknown| batch.x[laneIndex(unknown, lane, lanes)] = 0;
-                batch.ladder.moved[lane] = true;
-                batch.state.restart(lane, batch.ladder.coldStart(lane));
+            const waved = context.initialiser == .wave_order;
+            // Whether the lane still has P4's start to fall to.
+            var waves_left = waved;
+            if (batch.state.verdicts[0] == .converged) {
+                const limit = ladder.warmStart(0);
+                batch.state.restart(0, if (waved) ladder.options.itl4 else limit);
+                @memcpy(batch.x, last);
+            } else {
+                batch.state.restart(0, ladder.coldStart(0));
+                if (waved) try batch.startWaves(gpa, context);
+                waves_left = false;
             }
-            batch.reseed(context);
-            const iterations_max = batch.ladder.options.iterationsMax() + batch.ladder.options.itl2;
+            assembly.seedLimits(context.circuit, context.layout, &batch.stage, batch.x, context.pool);
+            const iterations_max = ladder.options.iterationsMax() + ladder.options.itl2 + ladder.options.itl4;
             var iteration: u64 = 0;
             while (batch.state.running()) : (iteration += 1) {
                 assert(iteration < iterations_max);
                 try batch.iterate(gpa, context);
+                // The warm solve failed: the ladder put the lane at zero.
+                if (!waves_left or !ladder.moved[0]) continue;
+                waves_left = false;
+                try batch.startWaves(gpa, context);
             }
         }
 
@@ -451,7 +438,52 @@ pub fn Batch(comptime T: type) type {
             return true;
         }
 
+        /// What P4's pass knows of the circuit at the batch's own source
+        /// values (`waves.Graph`), built through the batch's stage and
+        /// planes, its iterate untouched: for a sweep, whose segments share
+        /// one through `Context.graph`. Null where P4 has nothing to offer.
+        /// Caller owns the result and must `deinit` it with `gpa`.
+        pub fn waveGraph(batch: *Self, gpa: Allocator, context: Context(T)) Allocator.Error!?Graph {
+            return Graph.init(T, gpa, batch.passOf(context));
+        }
+
         // ---- private ----
+
+        /// The batch as P4's pass reads and writes it.
+        fn passOf(batch: *Self, context: Context(T)) waves.Pass(T) {
+            return .{
+                .circuit = context.circuit,
+                .layout = context.layout,
+                .system = context.system,
+                .accuracy = context.accuracy,
+                .pool = context.pool,
+                .width = context.width,
+                .site = context.site,
+                .stage = &batch.stage,
+                .planes = &batch.planes,
+                .volts = batch.volts,
+                .x = batch.x,
+                .own_fields = batch.own_fields,
+            };
+        }
+
+        /// Moves every lane to the point P4's pass gives, on the context's
+        /// graph or one of its own, and tells the ladder it stands near its
+        /// answer; or, where P4 has nothing to offer, leaves it at the cold
+        /// start, junctions included.
+        fn startWaves(batch: *Self, gpa: Allocator, context: Context(T)) Allocator.Error!void {
+            // The pass sums every device on a row but evaluates only those that carry a
+            // current there. The rest read zero where the graph's probes staged them; on
+            // a shared graph this stage was never probed.
+            if (context.graph != null) @memset(batch.stage.cells, 0);
+            var own: ?Graph = if (context.graph == null) try batch.waveGraph(gpa, context) else null;
+            defer if (own) |*built| built.deinit(gpa);
+            if (context.graph orelse if (own) |*built| built else null) |graph| {
+                batch.census = try waves.start(T, gpa, graph, batch.passOf(context));
+                for (batch.state.limits, 0..) |*limit, lane| limit.* = batch.ladder.nearStart(lane) orelse limit.*;
+                assembly.seedLimits(context.circuit, context.layout, &batch.stage, batch.x, context.pool);
+            } else assembly.seedJunctions(context.circuit, context.layout, &batch.stage, batch.x, context.pool);
+        }
 
         /// B4's level on a shared factor (request 19): solves the nominal
         /// operating point (the circuit as built, one lane, the incumbent's

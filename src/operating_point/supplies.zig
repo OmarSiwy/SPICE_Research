@@ -20,6 +20,7 @@
 //! - `pub const Supplies = struct`: which nodes a source holds, and through what.
 //!     - `pub fn init(gpa: Allocator, circuit: *const Circuit) Allocator.Error!Supplies`
 //!     - `pub fn deinit(supplies: *Supplies, gpa: Allocator) void`
+//!     - `pub fn holds(supplies: Supplies, unknown: usize) bool`
 //!     - `pub fn torn(supplies: Supplies, unknown: usize) bool`
 //!     - `pub fn write(supplies: Supplies, circuit: *const Circuit, volts: []const f64, lanes: usize, x: []f64) void`
 //!     - `pub fn release(supplies: *Supplies, pattern: Pattern, jacobian: []const f64, lanes: usize) void`
@@ -99,12 +100,17 @@ pub const Supplies = struct {
         supplies.* = undefined;
     }
 
+    /// Whether `unknown` is a node a source holds, through sources or
+    /// resistors: `write` gives its voltage.
+    pub fn holds(supplies: Supplies, unknown: usize) bool {
+        // Past the nodes, and at ground's place among them, are branches and internal unknowns.
+        return unknown < supplies.origin.len - 1 and supplies.origin[unknown] != none;
+    }
+
     /// Whether `unknown` is a node held through resistors: its voltage is
     /// its nearest source's, and its own equation is not solved.
     pub fn torn(supplies: Supplies, unknown: usize) bool {
-        // Past the nodes, and at ground's place among them, are branches and internal unknowns.
-        if (unknown >= supplies.origin.len - 1) return false;
-        return supplies.origin[unknown] != none and supplies.origin[unknown] != unknown;
+        return supplies.holds(unknown) and supplies.origin[unknown] != unknown;
     }
 
     /// Writes the voltage of every held node into `x` (one entry per
@@ -161,7 +167,7 @@ pub const Supplies = struct {
         // net is freed; it is listed at most once at a time.
         var count: usize = 0;
         for (0..last) |node| {
-            if (!supplies.torn(node) or supplies.holds(node)) continue;
+            if (!supplies.torn(node) or supplies.outweighs(node)) continue;
             supplies.origin[node] = none;
             supplies.pending[count] = @intCast(node);
             count += 1;
@@ -170,7 +176,7 @@ pub const Supplies = struct {
             count -= 1;
             const freed = supplies.pending[count];
             for (supplies.edge_nodes[supplies.edge_starts[freed]..supplies.edge_starts[freed + 1]]) |node| {
-                if (!supplies.torn(node) or supplies.holds(node)) continue;
+                if (!supplies.torn(node) or supplies.outweighs(node)) continue;
                 supplies.origin[node] = none;
                 supplies.pending[count] = node;
                 count += 1;
@@ -181,7 +187,7 @@ pub const Supplies = struct {
 
     /// Whether the conductance of torn node `node` to neighbours of its own
     /// origin outweighs the rest of its row.
-    fn holds(supplies: Supplies, node: usize) bool {
+    fn outweighs(supplies: Supplies, node: usize) bool {
         var same: f64 = 0;
         const edges = [2]usize{ supplies.edge_starts[node], supplies.edge_starts[node + 1] };
         for (supplies.edge_nodes[edges[0]..edges[1]], supplies.edge_siemens[edges[0]..edges[1]]) |neighbour, siemens| {
