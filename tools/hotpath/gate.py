@@ -45,7 +45,7 @@ WIDE = {
     "lane_replay": "linear.sparse_lu.replay.refactorLanes",
     "lane_solve": "linear.sparse_lu.replay.solveLanes",
     "matrix_apply": "linear.apply.multiply",
-    "charge_history": "integrate.companion.history.group",
+    "charge_history": "integrate.companion.history",
     "step_bounds": "integrate.policy.bounds.group",
     "Newton_acceptance": "nonlinear.newton.accept.group",
     "krylov_dot": "linear.gmres.dot",

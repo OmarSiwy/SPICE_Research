@@ -1,19 +1,27 @@
 #!/usr/bin/env python3
-"""Two transients on different grids judged against a third: ngspice at steps
+"""Transients on different grids judged against one more: ngspice at steps
 of at most `compare.REFERENCE_STEP` with tolerances a tenth of its defaults.
 
 Usage (from this directory, after `./build.sh`):
-    python3 reference.py <case>...
+    python3 reference.py [<label>=<driver>]... [trtol=<x>]... <case>...
 
-Runs each case (`compare.py list`) once on ngspice, on the core and on the
-fine ngspice, and prints each simulator's worst error on the watched nodes.
-`compare.py` asks `errors` for every transient whose two grids differ. An
-error is read at a simulator's own accepted points, where it holds an answer;
-the fine run is what is interpolated, over steps short enough for a line.
+Runs each case (`compare.py list`) once on the fine ngspice, on ngspice, on
+ngspice at each `trtol` (7 is its default: the bound on a step's truncation
+error) and on each core driver (the release build when none is named). One
+line a run: points, rejected, iterations; the worst error on the watched
+nodes, its node and time; how far that edge is shifted and what is left of
+the error once it is shifted back; the worst error where the reference moves
+less than `FLAT`. `compare.py` asks `errors` for every transient whose two
+grids differ. An error is read at a run's own accepted points, where it holds
+an answer; the fine run is what is interpolated, over steps short enough for
+a line.
 """
 import os
 import sys
 import tempfile
+
+FLAT = 1e9  # volts a second: 1 mV a picosecond
+SHIFT_MAX = 30e-12
 
 
 def value_at(rows, times, at, column):
@@ -37,26 +45,87 @@ def errors(fine, *grids):
     return [max(abs(value_at(fine, times, row[0], k) - row[k]) for row in rows for k in range(1, len(row))) for rows in grids]
 
 
+def edge_of(fine, times, at, column):
+    """The span of the reference's swing around `at`: outwards while it moves the
+    same way at over a twentieth of its steepest slope within `SHIFT_MAX`."""
+    step = 1e-12
+    slope = lambda t: (value_at(fine, times, t + step / 2, column) - value_at(fine, times, t - step / 2, column)) / step
+    near = [slope(at + k * step) for k in range(-int(SHIFT_MAX / step), int(SHIFT_MAX / step) + 1)]
+    steepest = max(near, key=abs)
+    ends = []
+    for way in (-step, step):
+        t = at
+        while times[0] < t < times[-1] and slope(t) * steepest > 0.05 * steepest * steepest:
+            t += way
+        ends.append(t)
+    return ends
+
+
+def shift_of(fine, times, rows, at, column):
+    """The one shift of time (positive: the run is late) that brings the run's
+    points on the edge around `at` closest to the reference, how many points
+    the edge has, and the error left at `at` itself."""
+    first, last = edge_of(fine, times, at, column)
+    points = [(row[0], row[column]) for row in rows if first <= row[0] <= last or row[0] == at]
+    squares = lambda shift: sum((value_at(fine, times, t - shift, column) - v) ** 2 for t, v in points)
+    best = 0.0
+    for width in (1e-12, 1e-13, 1e-14):
+        reach = SHIFT_MAX if width == 1e-12 else 10 * width
+        best = min((best + k * width for k in range(-round(reach / width), round(reach / width) + 1)), key=squares)
+    left = next(v - value_at(fine, times, t - best, column) for t, v in points if t == at)
+    return best, len(points), left
+
+
+def judged(fine, rows, names):
+    """One run against the reference: the worst error with its place, its edge's shift, and the worst on the flat."""
+    times = [row[0] for row in fine]
+    worst, place, flat = 0.0, (0.0, 1), 0.0
+    for row in rows:
+        for k in range(1, len(row)):
+            error = abs(value_at(fine, times, row[0], k) - row[k])
+            if error > worst:
+                worst, place = error, (row[0], k)
+            slope = (value_at(fine, times, row[0] + 1e-12, k) - value_at(fine, times, row[0] - 1e-12, k)) / 2e-12
+            if abs(slope) < FLAT:
+                flat = max(flat, error)
+    shift, count, left = shift_of(fine, times, rows, *place)
+    return (f"worst {worst * 1e3:.1f} mV at {names[place[1] - 1]}, {place[0] * 1e12:.1f} ps; edge shifted {shift * 1e12:+.2f} ps "
+            f"({count} points), {abs(left) * 1e3:.1f} mV left; flat {flat * 1e3:.1f} mV")
+
+
 def main():
     sys.dont_write_bytecode = True
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import compare
-    if len(sys.argv) < 2 or any(name not in compare.CASES for name in sys.argv[1:]):
+    names = [argument for argument in sys.argv[1:] if "=" not in argument]
+    settings = [argument.split("=", 1) for argument in sys.argv[1:] if "=" in argument]
+    drivers = {label: value for label, value in settings if label != "trtol"} or {"core": compare.DRIVER["release"]}
+    if not names or any(name not in compare.CASES for name in names):
         sys.stderr.write(__doc__)
         return 2
-    for name in sys.argv[1:]:
+    for name in names:
         with tempfile.TemporaryDirectory() as work:
             description = compare.CASES[name]()
             compare.watch_swinging(description, work, name)
-            tables = []
-            for fine in (False, True):
-                out = os.path.join(work, f"{name}.{fine}")
-                run = compare.run_ngspice(compare.NGSPICE, description.ngspice_deck(out, fine=fine), work, f"{name}_{fine}")
-                tables.append(compare.ngspice_answers(description, run, out))
-            core = compare.run_core("release", description.core_text(), work, name, 1)["rows"]
-            ngspice, ours = errors(tables[1], tables[0], core)
-            print(f"{name}: worst error on {len(description.watch)} nodes over {len(tables[1])} reference points: "
-                  f"ngspice {ngspice:.2e} V ({len(tables[0])} points), core {ours:.2e} V ({len(core)} points)")
+
+            def ngspice(tag, fine=False, options=""):
+                out = os.path.join(work, tag)
+                deck = description.ngspice_deck(out, fine=fine).replace(".options klu", ".options klu" + options, 1)
+                run = compare.run_ngspice(compare.NGSPICE, deck, work, f"{name}_{tag}")
+                counts = {field.lower(): int(value) for field, value in run["rusage"].items() if field.lower() in
+                          ("accepted timepoints", "rejected timepoints", "transient iterations")}
+                return compare.ngspice_answers(description, run, out), counts
+
+            fine, _ = ngspice("fine", fine=True)
+            runs = [("ngspice", *ngspice("own"))]
+            runs += [(f"ngspice trtol={value}", *ngspice(f"trtol{value}", options=f" trtol={value}")) for label, value in settings if label == "trtol"]
+            for label, driver in drivers.items():
+                compare.DRIVER[label] = driver
+                core = compare.run_core(label, description.core_text(), work, name, 1)
+                steps = core["steps"]
+                runs.append((label, core["rows"], {"accepted timepoints": core["points"], "rejected timepoints": steps["rejected"], "transient iterations": steps["iterations"]}))
+            for label, rows, counts in runs:
+                print(f"{name} | {label} | {'; '.join(str(value) for value in counts.values())} | {judged(fine, rows, description.watch)}", flush=True)
     return 0
 
 
