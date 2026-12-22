@@ -305,6 +305,16 @@ def grid(rows, stages, segments):
     return d
 
 
+def pulsed_mesh(rows, stages, segments, ohms=0.5):
+    """`grid` with its input switching and `ohms` a mesh segment: rails that no
+    source holds move under every transistor."""
+    d = grid(rows, stages, segments)
+    d.sources = [(name, plus, minus, ("pulse", PULSE) if name == "vin" else kind, ac) for name, plus, minus, kind, ac in d.sources]
+    d.resistors = [(a, b, ohms if value == 0.5 else value) for a, b, value in d.resistors]
+    d.watch = SWINGING
+    return d
+
+
 def inverting_chain(stages):
     """`stages` inverting amplifiers in a row, each an inverter with 10 kohm
     in and 10 kohm of feedback (a gain near -1 at low frequency) and 5 fF on
@@ -505,6 +515,11 @@ CASES = {
     "sampler_100": lambda: with_analysis(sampler(4), ("tran", 10e-12, 2e-9)),
     "sampler_1k": lambda: with_analysis(sampler(37), ("tran", 10e-12, 2e-9)),
     "sampler_10k": lambda: with_analysis(sampler(370), ("tran", 10e-12, 1e-9)),
+    # Supply meshes under a switching input: the first of 32 transistors, then 100 times stiffer.
+    "mesh_16": lambda: with_analysis(pulsed_mesh(4, 4, 2), ("tran", 10e-12, 1e-9)),
+    "mesh_16_stiff": lambda: with_analysis(pulsed_mesh(4, 4, 2, ohms=0.005), ("tran", 10e-12, 1e-9)),
+    "mesh_100": lambda: with_analysis(pulsed_mesh(8, 8, 4), ("tran", 10e-12, 1e-9)),
+    "mesh_600": lambda: with_analysis(pulsed_mesh(18, 18, 4), ("tran", 10e-12, 1e-9)),
     # Every transistor four in parallel: ngspice keeps one device's charge.
     "logic_100_m4": lambda: multiplied(CASES["logic_100"](), 4),
     # Two of the thirteen with every declaration in a random order.
