@@ -31,7 +31,12 @@ def main():
     p.add_argument("-v", "--verdict")
     a = p.parse_args()
     if a.verdict:
-        found = list(verdicts(a.verdict))
+        asked = a.verdict.lower()
+        main_id = next((r["id"] for r in rows() if asked in r["also"].lower().split(", ")), a.verdict)
+        if main_id != a.verdict:
+            print(f"{a.verdict} is the same idea as {main_id}\n")
+        found = list(verdicts(main_id)) + (list(verdicts(a.verdict)) if main_id != a.verdict else [])
+        found.sort(key=lambda f: ": pointer to " in f[1].split("\n")[0])
         for path, block in found:
             print(f"[{path}]\n{block}\n")
         sys.exit(0 if found else f"no verdict '{a.verdict}'")
@@ -45,7 +50,8 @@ def main():
             print(key + ": " + ", ".join(f"{n} {k}" for k, n in collections.Counter(r[key] for r in kept).most_common(12)))
         return
     for r in kept:
-        print(f"{r['id']:14s} {r['status']:18s} {r['name']}\n{'':14s} {r['best_number'][:150]}")
+        also = f" (also {r['also']})" if r["also"] else ""
+        print(f"{r['id']:14s} {r['status']:18s} {r['name']}{also}\n{'':14s} {r['best_number'][:150]}")
     print(f"{len(kept)} rows")
 
 

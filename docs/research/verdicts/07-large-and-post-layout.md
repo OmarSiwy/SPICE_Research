@@ -29,6 +29,8 @@ Reasoning behind [the topic file](../07-large-and-post-layout.md). Conventions a
 
 ### N2 Torn Krylov with coupling capacitors lumped in the preconditioner (registered item 5): TAKEN
 
+**Settled 2026-12-22 (check): `built`.** Since 5d61a87 on `main` the planner chooses it itself when a trial solve gives few enough Krylov steps (D-TK8); before that it needed a pin.
+
 - **What it is.** As A1, and in the cell block of the preconditioner only, each coupling capacitor becomes the same capacitance to ground at both ends. The mesh block is factored in single precision once per step size. Flexible GMRES in f64 on the exact Jacobian, tolerances from `reltol`, `abstol` and `vntol`, stops each row at its own bound; past half of pairs over nnz(L+U) less 4 iterations, or 45, the direct factor takes over.
 - **Reasoning.** Tearing the mesh alone or lumping alone leaves the matrix thick; both together cut the cell factor to 0.00002 to 0.12 of the whole. Iterations are 17 to 24 at 73k to 153k unknowns and 31 to 42 above 500k, with gains that still rise. With half the gates of a memory switching it needs 49 to 81 and gains 1.6 to 2.1x. Without a mesh it is the direct factor plus overhead (0.6 to 0.9x), so the planner admits it only by a trial solve that measures g.
 - **What it assumed.** g from synthetic conductances at a 10 ps step; one right-hand side. At 1 ps coupling weighs ten times more and RAM128 fell to 1.7x. Real BSIM4 on our 3,940-unknown grid needed 3.8 steps a solve, far fewer than 17.
@@ -46,6 +48,8 @@ Reasoning behind [the topic file](../07-large-and-post-layout.md). Conventions a
 
 ### N3 One-way stage preconditioner: DISCARDED
 
+**Settled 2026-12-22 (check): `closed: measured`.** Lanes disagreed (solve: hook). Round 4 kept it as a hook only; its counts fail on both memories and above 500,000 unknowns. What is open is G2.
+
 - **What it is.** Also lump gate capacitors. What then links stages is transconductance, which points one way, so the preconditioner is block triangular over small channel-connected blocks and needs only small dense factors.
 - **Reasoning.** 26 of 28 draws on memories and large designs pass 40 iterations or never converge. Its small blocks (92 unknowns at most) were an artefact: in the value model many device entries cancel exactly, and a lognormal spread on gm merges them into a block of 4,395, or 314,021 on `caravel_core`.
 - **What it assumed.** One value model.
@@ -54,6 +58,8 @@ Reasoning behind [the topic file](../07-large-and-post-layout.md). Conventions a
 - **Evidence.** [r3 netlists N3](../sources/r3/netlists/REPORT.md#n3-one-way-stage-preconditioner), [r4 bigdesigns §4.2](../sources/r4/bigdesigns/REPORT.md#42-n3-on-every-design)
 
 ### G2 N3 keeping capacitors inside each block (N3i): OPEN
+
+**Settled 2026-12-22 (check): `never tested`.** Lanes disagreed (solve: hook). Same idea, same evidence; the status above is the one the code and the sources support.
 
 - **What it is.** N3, but a gate or coupling capacitor whose two ends fall in one block stays exact.
 - **Reasoning.** The slow mode sits on 5 to 64 nodes inside single cells, which N3 lumped for no reason. Memories still fail, and blocks still merge under a spread of gm unless weak entries are thresholded, which was not tried.
@@ -69,6 +75,8 @@ Reasoning behind [the topic file](../07-large-and-post-layout.md). Conventions a
 - **Evidence.** [r4 bigdesigns G3](../sources/r4/bigdesigns/REPORT.md#g3-growth-rate-probe-as-the-planners-test-for-a-lumped-preconditioner)
 
 ### Y5c Device-free symmetric factor as preconditioner: OPEN: re-judge
+
+**Settled 2026-12-22 (check): `never tested`.** Lanes disagreed (solve: hook). Same idea, same evidence; the status above is the one the code and the sources support.
 
 - **What it is.** Factor only P = G_wires + (2/h) C. It is symmetric positive definite, does not depend on the device state, and preconditions the exact Jacobian.
 - **Reasoning.** It was left as a hook because it fails on RAM128 at a 10 ps step. But it is the *only* factor found that is the same for every Newton iteration, every device state, every lane and every time step of equal size: Cholesky, half the bytes, single precision, its inverted blocks built once. The spectral radius of the splitting is 1.3 at 1 ps and 12.8 at 10 ps, so it follows h g / C.
@@ -87,6 +95,8 @@ Reasoning behind [the topic file](../07-large-and-post-layout.md). Conventions a
 - **Evidence.** [r4 crossfield2 §5](../sources/r4/crossfield2/REPORT.md#5-implicit-explicit-and-operator-splitting-integrators)
 
 ### B2 One mesh factor for all lanes, thin cells per lane: OPEN: re-judge
+
+**Settled 2026-12-22 (check): `hook`.** Lanes disagreed (linear: never tested; gpu: never tested). `solve_forms.Ownership` lets one factor serve many lanes; nothing uses it for a mesh.
 
 - **What it is.** In a batch the metal is the same in every lane, so the mesh factor is shared and only the cell factors are per lane.
 - **Reasoning.** Round 2 said 46x from synthetic decks and round 3 cut it to 2 to 2.7x, using A1's thick cell block. Nobody recomputed it with N2's, where the shared part is nearly everything. N2 in our core already shares its mesh factor when the lanes' values agree bit for bit.
@@ -137,6 +147,8 @@ Reasoning behind [the topic file](../07-large-and-post-layout.md). Conventions a
 
 ### Y1b Block low-rank at 1e-2 as a preconditioner: OPEN
 
+**Settled 2026-12-22 (check): `never tested`.** Lanes disagreed (gpu: hook). Ranks at 1e-2 were measured on two factors; no preconditioned solve was run and the code has no place for it.
+
 - **What it is.** Drop weak blocks of the exact factor to a 1e-2 tolerance and iterate.
 - **Reasoning.** At 1e-2 the big fronts of `housekeeping` keep 1 to 5% of their rank: most coupling between far cells hardly matters. It needs no mesh, no element classes, no value model, unlike N2. Iterations for a whole factor were never run.
 - **What would improve or reopen it.** Next: MUMPS or STRUMPACK in low-rank mode on `housekeeping` and RAM128, an afternoon's work with installed codes. Kill above 0.3 of the flops or 20 iterations to 1e-10.
@@ -152,6 +164,8 @@ Reasoning behind [the topic file](../07-large-and-post-layout.md). Conventions a
 - **Evidence.** [r4 bigdesigns §4.2](../sources/r4/bigdesigns/REPORT.md#42-n3-on-every-design), [r3 netlists N2](../sources/r3/netlists/REPORT.md#n2-torn-krylov-with-a-coupling-lumped-cell-block), [r4 crossfield2 §1](../sources/r4/crossfield2/REPORT.md#1-hierarchical-matrices-hodlr-hss-h2-block-low-rank)
 
 ### TICER RC reduction before simulation: OPEN
+
+**Settled 2026-12-22 (check): `never tested`.** Lanes disagreed (solve: hook). Built in ESpice, nothing in the core.
 
 - **What it is.** Eliminate wire nodes whose time constant is far below the step, passing their conductance exactly and their capacitance to first order to the neighbours.
 - **Reasoning.** ESpice has it (430 lines, front end). Round 5 closed it in one table row, "on these cases", because `tran_post_200` has nothing left to save; no round judged it on an extracted design. Yet wire-interior nodes hold 59 to 82% of the pairs on extracted designs, and thin transients are two thirds wire nodes. It shrinks every later cost at once: unknowns, factor, assembly, step passes. It moves answers inside a frequency bound, so its class is tolerance, with a number derived from the shortest step.
@@ -190,7 +204,9 @@ Reasoning behind [the topic file](../07-large-and-post-layout.md). Conventions a
 - **What would improve or reopen it.** A real grid that the guard refuses.
 - **Evidence.** [brief §2.5](../sources/lead/circuit-core-build-prompt.md#25-the-state-of-the-research), [audit 3](../sources/lead/round3-AUDIT.md#other-contradictions-found)
 
-### B3 Exact products on tensor cores for wide fronts: DISCARDED
+### B3 Exact products on tensor cores for wide fronts: pointer to B3
+
+**Settled 2026-12-22.** One idea, one verdict: [B3](09a-precision-and-toolchain.md#b3-exact-product-fronts-on-tensor-cores-open). Below is this lane's reading, kept for its numbers. Its ledger row said: status closed: argued; Dead where f64 is native; best number 0.04 to 0.39 of native on A100, 0.07 to 0.35 on H100, 1.4 to 4.9x on L4 (measured on cards).
 
 - **What it is.** Split f64 products into exact 8-bit integer products and recombine.
 - **Reasoning.** Dead where f64 is native. On consumer cards it needs large square products, and real fronts are rank-k updates with k of 24 to 741 under borders of 500 to 1,600; pivot blocks over 128 wide hold under 5% of the flops.
@@ -227,7 +243,9 @@ Reasoning behind [the topic file](../07-large-and-post-layout.md). Conventions a
 - **What would improve or reopen it.** Only for the mesh block, whose factor is already cheap: low value.
 - **Evidence.** [round 1 D](../sources/lead/RESEARCH-challengers.md#d-considered-and-rejected)
 
-### core-ST1 Torn supply rails as the operating point's start: TAKEN
+### core-ST1 Torn supply rails as the operating point's start: pointer to r5t-R2
+
+**Settled 2026-12-22.** One idea, one verdict: [r5t-R2](03-operating-point-and-newton.md#r5t-r2-torn-rail-start-taken). Below is this lane's reading, kept for its numbers. Its ledger row said: status built; It belongs to 03(../03-operating-point-and-newton.md), and is here because it changes this topic's arithmetic: the mesh that justified five solver projects now needs two factors; best number 41 to 2 iterations, 540 to 40 ms, then 21.7 ms with the memo (measured in core).
 
 - **What it is.** Give each node of a resistive supply net the voltage of its nearest source by resistance and solve the stages in signal order; then plain Newton.
 - **Reasoning.** It belongs to [03](../03-operating-point-and-newton.md), and is here because it changes this topic's arithmetic: the mesh that justified five solver projects now needs two factors.

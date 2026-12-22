@@ -131,7 +131,9 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **Evidence.** [r5 runtime, 3. The questions](../sources/r5/runtime/REPORT.md#3-the-questions).
 - **Best number.** 8 to 40 ms (measured). **Where:** none.
 
-### r5-S6 Lockstep team (small S6): OPEN
+### r5sm-S6 Lockstep team (small S6): pointer to r5s-S6
+
+**Settled 2026-12-22.** One idea, one verdict: [r5s-S6](01-cost-model.md#r5s-s6-lockstep-team-discarded). Below is this lane's reading, kept for its numbers. Its ledger row said: status never tested; 1.02x (Intel, undecided) and 1.07x (EPYC) over fork at 8 workers, a third slower at 16, with a 740 ns stand-in; dropped because an iteration is 3 to 4 µs with replay. Re-judge for busy small circuits.; best number 1.02 to 1.07x at a 740 ns device (prototype).
 
 - **What it is.** Every worker solves the small system itself, so an iteration has one meeting. Devices are split; the staged results are exchanged; each worker then factors and solves the same system and gets the same bytes. Two meetings become one.
 - **Reasoning.** 1.02x (Intel, undecided) and 1.07x (EPYC) over fork at 8 workers, a third slower at 16, with a 740 ns stand-in; dropped because an iteration is 3 to 4 µs with replay.
@@ -143,7 +145,9 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **Evidence.** [r5 small, S6: the lockstep](../sources/r5/small/REPORT.md#s6-the-lockstep-team), [r5 real-core batch, Kill lines](../sources/r5/modal-batch/REPORT.md#kill-lines) (S6), [r5 check, 7. Interactions](../sources/r5/check/REPORT.md#7-interactions).
 - **Best number.** 1.02 to 1.07x at a 740 ns device (prototype). **Where:** none.
 
-### r5-pipe Pipelining on two cores (R4 timeloop): OPEN
+### r5-pipe Pipelining on two cores (R4 timeloop): pointer to r5t-R4
+
+**Settled 2026-12-22.** One idea, one verdict: [r5t-R4](04b-parallel-in-time.md#r5t-r4-forward-pipelining-bitwise-or-discard-discarded). Below is this lane's reading, kept for its numbers. Its ledger row said: status closed: measured; 0.67 to 0.69x across L3s, 1.06 to 1.24x on one L3 (undecided). A guest cannot keep two threads on one L3. On the owner's desktop it can.; best number 0.67x across L3s; 1.06 to 1.24x on one (measured).
 
 - **What it is.** Start the next step on another core before this one is accepted. See `04-transient-and-time.md`. Here only the hand-off: a packed copy to a core on another L3 costs more than the overlap saves.
 - **Reasoning.** 0.67 to 0.69x across L3s, 1.06 to 1.24x on one L3 (undecided). A guest cannot keep two threads on one L3. On the owner's desktop it can.
@@ -201,7 +205,9 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **Evidence.** [r3 audit, (c)](../sources/lead/round3-AUDIT.md#c-hardware-against-round-2), [multicore, 7. The calibrated](../../../research/multicore/REPORT.md#7-the-calibrated-machine-file).
 - **Best number.** 24 to 30x at 32 threads (measured). **Where:** machine file.
 
-### r5-D9 Asynchronous Newton: OPEN
+### r5-D9 Asynchronous Newton: pointer to r5s-D9
+
+**Settled 2026-12-22.** One idea, one verdict: [r5s-D9](01-cost-model.md#r5s-d9-asynchronous-newton-discarded). Below is this lane's reading, kept for its numbers. Its ledger row said: status closed: argued; Closed because one and N workers would differ. That is a rule of ours, not a measurement of the idea. No one priced its gain or tested convergence..
 
 - **What it is.** Workers iterate on stale values without meeting. Hogwild from machine learning; chaotic relaxation in numerics.
 - **Reasoning.** Closed because one and N workers would differ. That is a rule of ours, not a measurement of the idea. No one priced its gain or tested convergence.
@@ -211,7 +217,9 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **Evidence.** [r5 small, 3. Candidates](../sources/r5/small/REPORT.md#3-candidates) (D9).
 - **Best number.** none. **Where:** none.
 
-### r5-D11 Warm process: DISCARDED
+### r5-D11 Warm process: pointer to r5s-D11
+
+**Settled 2026-12-22.** One idea, one verdict: [r5s-D11](01-cost-model.md#r5s-d11-warm-process-discarded). Below is this lane's reading, kept for its numbers. Its ledger row said: status closed: measured; A first run costs 0.35 ms more than a repeat, 15% of `op_chain_100`. Closed because the comparison starts processes; right for an embedded library.; best number 0.35 ms (measured).
 
 - **What it is.** Take page faults and thread starts before the first run. Keep a server process alive.
 - **Reasoning.** A first run costs 0.35 ms more than a repeat, 15% of `op_chain_100`. Closed because the comparison starts processes; right for an embedded library.

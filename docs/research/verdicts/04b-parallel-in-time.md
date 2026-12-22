@@ -37,6 +37,8 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). The owner's
 
 ### r5t-R4 Forward pipelining, bitwise or discard: DISCARDED
 
+**Settled 2026-12-22 (check): `closed: measured`.** Lanes disagreed (solve: closed: argued; gpu: closed: argued). Timed on rented cores: 0.67 to 0.69x across L3 caches, 1.06 to 1.24x on one. The second is undecided on bare metal, but a window of steps is its general form.
+
 - **What it is.** While an iterate verifies a step, compute the next step's first iterate from it; if the step converges the work is bitwise what the serial loop would have done, otherwise throw it away.
 - **Reasoning.** 589 rounds fall to 360 on chains (1.64 times) and 476 to 247 post-layout (1.93); the next step size is known in advance 229 times of 230. Then an iteration fell to 3 to 4 us with replay and the kernel, and on rented cores the toy ran at 1.06 to 1.24 of the serial speed where both threads shared an L3 cache and at 0.67 to 0.69 across caches, which a guest cannot prevent.
 - **Assumed; does it still hold?** **Re-judged on larger circuits: still discarded.** At 1,000 busy transistors on 16 cores an iteration costs about 6 us of evaluation plus 1.8 of barriers; two teams of 8 double the first and keep the second, so 1.8 times fewer rounds buy nothing (my arithmetic). On 64 cores it breaks even. A window of W generalises it and beats it, since its second member need not wait for a converged first.
@@ -87,6 +89,8 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). The owner's
 
 ### r1-A8 ParaDiag: a window as shifted complex solves: OPEN: re-judge
 
+**Settled 2026-12-22 (check): `closed: measured`.** Pass counts were measured and kill it where a device switches (319 passes against 446 iterations); that it loses on linear windows was argued from one laptop card, so the verdict stays open there.
+
 - **What it is.** Replace the time coupling by a circulant one and the steps' Jacobians by their average; a Fourier transform over time splits the window into independent complex systems, used as the preconditioner of the exact all-at-once Newton.
 - **Reasoning.** Passes against sequential iterations on the shared circuit: 2 to 3 against 128 to 1,373 when linear; 18 to 32 against 400 to 1,605 on a mild tone; **319 to 540 against 446 to 1,763 once a transistor cuts off**. It was then declared a loss on every CPU because a GPU lane is 120 times slower than a core and the arithmetic 8 to 32 times larger; round 2 revived it for datacenter cards only and round 3's audit withdrew those figures.
 - **Assumed; does it still hold?** Two reasons, and only one survives. **Convergence**: an averaged Jacobian fails when devices switch, at any cost. **Arithmetic**: priced on one GPU lane; 16 cores of 8 lanes are 128 lanes, so for mildly nonlinear analog blocks the count (32 passes of 400 points on 128 lanes, two to four real solves a complex one, against 1,605) comes out 4 to 8 times ahead (my arithmetic). But the exact sweep of [r5w-W](04b-parallel-in-time.md#r5w-w-newton-over-a-window-of-time-steps-open) converges in far fewer passes, and costs little where a solve is cheap.
@@ -96,6 +100,8 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). The owner's
 
 ### r2-B6 Time lanes on a chain-bound factor: OPEN
 
+**Settled 2026-12-22 (check): `never tested`.** Lanes disagreed (solve: hook). One batched factor was timed on cards; no window ever ran.
+
 - **What it is.** ParaDiag restricted to a datacenter card and to circuits whose factor is bound by its chain of dependent steps.
 - **Reasoning.** First priced at 7 to 57 times; corrected to 1.3 to 12 for linear windows and 0.8 to 7 for mild ones once lanes were priced by bytes. ESpice's own batched refactor on a card showed no free lanes at all: 130 ms at 4 lanes against 0.58 on the host.
 - **Assumed; does it still hold?** Weaker still.
@@ -103,6 +109,8 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). The owner's
 - **Evidence.** model. [round 2 B6](../sources/lead/RESEARCH-challengers-v2.md#b6-time-lanes-on-a-chain-bound-factor-supersedes-a8-h2-only); [round-3 audit (c) `hardware`](../sources/lead/round3-AUDIT.md#c-hardware-against-round-2); [build brief 2.6](../sources/lead/circuit-core-build-prompt.md#26-gpu-claims-what-was-measured-on-cards-and-what-is-still-a-model).
 
 ### r3-X6 Rational one-shot window: OPEN
+
+**Settled 2026-12-22 (check): `never tested`.** Lanes disagreed (solve: hook). Solve counts on source-free toy windows only; the code holds no place for it.
 
 - **What it is.** Cover a linear window by 4 to 5 independent complex solves of a rational approximation to the exponential, instead of 6 to 16 sequential ones.
 - **Reasoning.** Counted on windows with no source and no edge, at 1,009 to 1,600 unknowns.

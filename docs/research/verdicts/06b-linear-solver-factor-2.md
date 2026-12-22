@@ -108,7 +108,9 @@ Conventions as in [06a](06a-linear-solver-factor.md).
 - **What would improve or reopen it.** Only above about 10,000 refactors per topology, or for a card, where index bytes are what binds. Kill if the tape's index loads are under 15% of the time.
 - **Evidence.** [PLAN](../sources/lead/PLAN.md#not-built-and-why), [ESpice 07](../sources/espice/07-prior-work.md#published-numbers)
 
-### ES-C8 Reorder when pivots drift off the diagonal: OPEN
+### ES-C8 Reorder when pivots drift off the diagonal: OPEN: re-judge
+
+**Settled 2026-12-22 (check): `never tested`.** Lanes disagreed (linear: closed: argued; gpu: closed: measured). Measured in ESpice (42.2 to 30.3 s on one deck of four), nothing like it in the core. Matching on the diagonal first does not replace it: matching looks at the pattern, this at pivots the operating point's values pushed off.
 
 - **What it is.** When a pivoted factor fills past 1.3 times the ordering's count, order again with the chosen pivots on the diagonal and factor once more.
 - **Reasoning.** During a continuation ladder threshold pivoting left the order and one factor went from 156 M to 2,185 M pairs. ESpice built it, saw 1.4x on one deck and never finished the verdict. Our core has no fill cap and no reorder (K6 lists both as left out).

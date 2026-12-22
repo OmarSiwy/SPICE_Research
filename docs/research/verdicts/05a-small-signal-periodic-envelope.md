@@ -52,6 +52,8 @@ Topic file: [05-other-analyses.md](../05-other-analyses.md). Ensembles and mixed
 
 ### r1-A6 Noise at one instant by an adjoint sweep: TAKEN
 
+**Settled 2026-12-22 (check): `planned`.** Lanes disagreed (gpu: building). PLAN step 5; no branch holds it. Only the backward-Euler sweep is built.
+
 - **What it is.** Store `G`, `C` and the source densities of a transient, sweep back once with transposed solves, and add each source's share at each step. `lam_N = A_N^-T l`, `lam_(n-1) = A_(n-1)^-T C_(n-1)^T lam_n / h`, `var = sum (b_k . lam_n)^2 S_k,n / 2h` for backward Euler. It answers comparator decisions, sampled values and jitter on any trajectory.
 - **Reasoning.** Two transients of work replace hundreds of noise lanes, with no sampling error and with each source's share: 2.8666 uV, equal to the covariance recursion to 4e-16. The forward alternative carries m(m+1)/2 unknowns a step (2,145 for a 65-node mixer).
 - **Assumed; does it still hold?** Holds. The core has the backward-Euler sweep and nothing to run it on: the transient is trapezoid or Gear-2 and records no trajectory. Memory needs checkpoints on long runs. Small-noise linearisation is its weak point near metastability.
@@ -237,6 +239,8 @@ Topic file: [05-other-analyses.md](../05-other-analyses.md). Ensembles and mixed
 - **Evidence.** measured, toy. [r3 timescales S5. Sum-exact](../sources/r3/timescales/REPORT.md#s5-sum-exact-weights-for-cycle-map-envelope-following-new-detail).
 
 ### r1-A11 All slow points of an envelope at once: OPEN: re-judge
+
+**Settled 2026-12-22 (check): `never tested`.** Lanes disagreed (solve: closed: argued). No source ran it, and round 2 argued 3 to 5x for it, so it was never closed.
 
 - **What it is.** Put P points on the slow axis and solve them together; each needs one cycle integrated from its own state, so the P cycles are independent.
 - **Reasoning.** Never run. Round 1 dismissed it with the lane arithmetic of a laptop card; round 2 argued 3 to 5 times at P = 64 and about 1 at P = 16 on a datacenter card. Parareal on the envelope exists in print; the all-at-once form was not found.

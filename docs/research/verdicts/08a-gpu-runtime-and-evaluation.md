@@ -78,6 +78,8 @@ Against 76 ns that same kernel repays from about 1,800 instances on one core and
 
 ### ES-GR CUDA graphs for the launch chain: OPEN: re-judge
 
+**Settled 2026-12-22 (check): `closed: measured`.** Launch graphs: ESpice removed them, since enqueueing took under 0.5% of a 6 to 17 ms call. Reopens when a launch chain has kernels of 100 us to 2 ms, which small batches on a card would.
+
 **What it is.** Record a pass's launches once as a CUDA graph and replay it with one call.
 
 **Reasoning.** Closed at under 0.5% of a call, measured against LU calls of 9 to 15 ms.
@@ -142,7 +144,9 @@ Against 76 ns that same kernel repays from about 1,800 instances on one core and
 
 **Evidence.** [r3 hardware: 1.10 The model numbers behind B2, B4 and B6](../sources/r3/hardware/REPORT.md#110-the-model-numbers-behind-b2-b4-and-b6), [r5 evaluation: 2. Candidates](../sources/r5/evaluation/REPORT.md#2-candidates)
 
-### A11 Lane-parallel envelope: OPEN
+### A11 Lane-parallel envelope: pointer to r1-A11
+
+**Settled 2026-12-22.** One idea, one verdict: [r1-A11](05a-small-signal-periodic-envelope.md#r1-a11-all-slow-points-of-an-envelope-at-once-open-re-judge). Below is this lane's reading, kept for its numbers. Its ledger row said: status never tested; argued; best number 3 to 5x at 64 slow points on a datacenter card (argued).
 
 **What it is.** Envelope analysis with all P points of the slow axis solved at once, each point one lane that integrates one fast period.
 
@@ -175,6 +179,8 @@ Against 76 ns that same kernel repays from about 1,800 instances on one core and
 **Evidence.** [r4 hardware2: 0. Bottom line](../sources/r4/hardware2/REPORT.md#0-bottom-line), [r4 for-gpu: 2. Entry points and argument layouts](../sources/r4/hardware2/FOR_GPU.md#2-entry-points-and-argument-layouts)
 
 ### R3-T1 One by-value argument block per kernel: OPEN
+
+**Settled 2026-12-22 (check): `never tested`.** Lanes disagreed (solve: hook). Same idea, same evidence; the status above is the one the code and the sources support.
 
 **What it is.** Pass a kernel one by-value struct of addresses, a count and parameters, instead of 25 separate arguments.
 

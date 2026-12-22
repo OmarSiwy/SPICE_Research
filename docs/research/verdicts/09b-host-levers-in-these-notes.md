@@ -12,7 +12,9 @@ These ideas belong to other topics; the owner of each file is named. They are he
 
 **Evidence.** [espice 13: Wave 3 binary: C1 and C5 by phase](../sources/espice/13-implementation.md#wave-3-binary-c1-and-c5-by-phase), [espice 13: Wave 3 censuses](../sources/espice/13-implementation.md#wave-3-censuses), [PLAN: Step 4. The linear solver](../sources/lead/PLAN.md#step-4-the-linear-solver)
 
-### ES-C2 Confirm on the held factor: DISCARDED (owner)
+### ES-C2 Confirm on the held factor: pointer to ES-C2
+
+**Settled 2026-12-22.** One idea, one verdict: [ES-C2](06c-linear-solver-reuse-solve-sweeps.md#es-c2-confirming-solve-on-the-held-factor-values-only-last-iteration-r5-s7-open-re-judge). Below is this lane's reading, kept for its numbers. Its ledger row said: status owner ruled out; passes the corpus only at 1e-6 of the Newton tolerance; best number 1.03 to 1.15x at its loosest (ESpice-measured).
 
 **What it is.** Accept convergence with a solve on an old factor.
 
@@ -24,7 +26,9 @@ These ideas belong to other topics; the owner of each file is named. They are he
 
 **Evidence.** [espice 13: C2 on the corpus](../sources/espice/13-implementation.md#c2-on-the-corpus), [espice 14: What this repository already measured](../sources/espice/14-precision.md#what-this-repository-already-measured)
 
-### ES-C3 Linear circuits: one confirm per factor: DISCARDED
+### ES-C3 Linear circuits: one confirm per factor: pointer to ES-C3
+
+**Settled 2026-12-22.** One idea, one verdict: [ES-C3](12f-time-loop-and-skipping-decisions.md#es-c3-one-solve-a-step-for-linear-circuits-open). Below is this lane's reading, kept for its numbers. Its ledger row said: status closed: measured; inside the noise; best number 1.00x (ESpice-measured).
 
 **What it is.** Skip the confirming factor on a linear circuit.
 
@@ -36,7 +40,9 @@ These ideas belong to other topics; the owner of each file is named. They are he
 
 **Evidence.** [espice 13: Wave 2, one ReleaseFast binary](../sources/espice/13-implementation.md#wave-2-one-releasefast-binary)
 
-### ES-C4 Tolerance bypass with a windowed review: DISCARDED (replaced)
+### ES-C4 Tolerance bypass with a windowed review: pointer to es-C4
+
+**Settled 2026-12-22.** One idea, one verdict: [es-C4](10c-device-evaluation-less.md#es-c4-espices-latency-bypass-and-its-key-discarded). Below is this lane's reading, kept for its numbers. Its ledger row said: status closed: measured; the review keeps it off nine tenths of a run; best number 1.13 to 1.22x on SRAM decks, 0.86x on a diode deck (ESpice-measured).
 
 **What it is.** Replay a device's stamps when its inputs moved less than a tolerance, with a review that turns the scheme off when hits are rare.
 
@@ -48,7 +54,9 @@ These ideas belong to other topics; the owner of each file is named. They are he
 
 **Evidence.** [espice 13: Wave 5 binary: C4, first look](../sources/espice/13-implementation.md#wave-5-binary-c4-first-look), [PLAN: Step 1. The three that move everything](../sources/lead/PLAN.md#step-1-the-three-that-move-everything)
 
-### ES-C5 Solve and update at lane scale: DISCARDED
+### ES-C5 Solve and update at lane scale: pointer to ES-C5
+
+**Settled 2026-12-22.** One idea, one verdict: [ES-C5](06c-linear-solver-reuse-solve-sweeps.md#es-c5-triangular-solve-over-supernodes-and-threads-discarded). Below is this lane's reading, kept for its numbers. Its ledger row said: status closed: measured; every form loses; best number 0.23 to 0.87x (ESpice-measured).
 
 **What it is.** Triangular solves on threads, by supernode or by subtree.
 
@@ -62,6 +70,8 @@ These ideas belong to other topics; the owner of each file is named. They are he
 
 ### ES-C6 More than 8 evaluation lanes: TAKEN
 
+**Settled 2026-12-22 (check): `built`.** Lanes disagreed (linear: closed: measured). `exec.Pool` takes any number of workers and has no cap of 8. How a waiting worker waits is r5-run-R9.
+
 **What it is.** More than 8 evaluation lanes, parking after 256 spins, at most 16 a query. Owner: `device`.
 
 **Reasoning.** 1.10 to 1.19x, the largest exact gain on 1k decks at 8 lanes.
@@ -70,7 +80,9 @@ These ideas belong to other topics; the owner of each file is named. They are he
 
 **Evidence.** [espice 13: Wave 2, one ReleaseFast binary](../sources/espice/13-implementation.md#wave-2-one-releasefast-binary), [PLAN: Step 1. The three that move everything](../sources/lead/PLAN.md#step-1-the-three-that-move-everything)
 
-### ES-C7 The reduce forms A and the companion rows: OPEN: re-judge
+### ES-C7 The reduce forms A and the companion rows: pointer to ES-C7
+
+**Settled 2026-12-22.** One idea, one verdict: [ES-C7](07b-ideas-outside-the-linear-solver.md#es-c7-reduce-and-matrix-sum-in-one-pass-home-ranges-for-staging-c7-n8-taken). Below is this lane's reading, kept for its numbers. Its ledger row said: status closed: measured; inside the noise; best number 1.00 to 1.04x (ESpice-measured).
 
 **What it is.** Let the reduce write `A = G + alpha C` and the companion rows directly.
 
@@ -82,7 +94,9 @@ These ideas belong to other topics; the owner of each file is named. They are he
 
 **Evidence.** [espice 13: Wave 3 censuses](../sources/espice/13-implementation.md#wave-3-censuses), [r5 evaluation: 2. Candidates](../sources/r5/evaluation/REPORT.md#2-candidates)
 
-### ES-C8 Reorder when pivots leave the diagonal: DISCARDED (replaced)
+### ES-C8 Reorder when pivots leave the diagonal: pointer to ES-C8
+
+**Settled 2026-12-22.** One idea, one verdict: [ES-C8](06b-linear-solver-factor-2.md#es-c8-reorder-when-pivots-drift-off-the-diagonal-open-re-judge). Below is this lane's reading, kept for its numbers. Its ledger row said: status closed: measured; gain on one thick deck, none elsewhere; superseded by matching first; best number 42.2 to 30.3 s on `logic_bsim4_10k` (ESpice-measured).
 
 **What it is.** When pivots leave the diagonal, reorder with the chosen pivots on it, and keep the new order if `pairs / 8 + longest path` falls.
 
@@ -112,7 +126,9 @@ These ideas belong to other topics; the owner of each file is named. They are he
 
 **Evidence.** [espice 13: Open decision: a bounded Newton update on the st](../sources/espice/13-implementation.md#open-decision-a-bounded-newton-update-on-the-stepping-rungs), [espice 13: Decisions of 2026-11-11](../sources/espice/13-implementation.md#decisions-of-2026-11-11)
 
-### ES-N1 Trailing block of a thick factor on every lane: DISCARDED
+### ES-N1 Trailing block of a thick factor on every lane: pointer to ES-N1
+
+**Settled 2026-12-22.** One idea, one verdict: [ES-N1](06a-linear-solver-factor.md#es-n1-dense-tail-factored-right-looking-on-every-core-open-re-judge). Below is this lane's reading, kept for its numbers. Its ledger row said: status closed: measured; one deck: 27.0 to 23.8 ms, reordering is faster; best number 1.13x (ESpice-measured).
 
 **What it is.** Factor the last 256 columns of a thick matrix panel by panel on every lane.
 
@@ -122,7 +138,9 @@ These ideas belong to other topics; the owner of each file is named. They are he
 
 **Evidence.** [espice 13: Wave 6 binary: what the LU levers decide](../sources/espice/13-implementation.md#wave-6-binary-what-the-lu-levers-decide)
 
-### ES-N2 FMA in the LU kernels: OPEN
+### ES-N2 FMA in the LU kernels: pointer to ES-N2
+
+**Settled 2026-12-22.** One idea, one verdict: [ES-N2](06a-linear-solver-factor.md#es-n2-fused-multiply-add-in-the-lu-kernels-open). Below is this lane's reading, kept for its numbers. Its ledger row said: status never tested; rounding class; breaks host and card bit equality; best number 2x arithmetic at most (argued).
 
 **What it is.** Fused multiply-add in the factor's kernels.
 
@@ -134,7 +152,9 @@ These ideas belong to other topics; the owner of each file is named. They are he
 
 **Evidence.** [espice 13: Later](../sources/espice/13-implementation.md#later), [espice 16: 3. Levers of this branch](../sources/espice/16-gpu-parity.md#3-levers-of-this-branch)
 
-### ES-N3 One charge evaluation a step: TAKEN
+### ES-N3 One charge evaluation a step: pointer to r5-accept
+
+**Settled 2026-12-22.** One idea, one verdict: [r5-accept](04a-steps-and-skipping.md#r5-accept-no-evaluation-at-an-accepted-step-taken). Below is this lane's reading, kept for its numbers. Its ledger row said: status building; 1.03 to 1.11x; best number run x0.89 to 0.93 (measured in core).
 
 **What it is.** Do not evaluate again at acceptance; use the last pass's charges. Owner: `solve`.
 
@@ -144,13 +164,17 @@ These ideas belong to other topics; the owner of each file is named. They are he
 
 ### ES-N4 FMA bodies of exp, log and pow per CPU class: DISCARDED (replaced)
 
+**Settled 2026-12-22 (check): `closed: argued`.** Lanes disagreed (linear: planned). The idea is one body per class of processor; the core takes table-free functions instead (r5-eval-K5), which give one set of bits.
+
 **What it is.** Separate bodies of `exp`, `log` and `pow` for processors with fused operations.
 
 **Reasoning.** 1.38, 1.24 and 1.64x, at the price of one set of bits per processor class. Table-free functions (R5-K5) give one body and more speed.
 
 **Evidence.** [espice 13: Decisions of 2026-11-11](../sources/espice/13-implementation.md#decisions-of-2026-11-11)
 
-### ES-N6 Exact latency for charge and limit passes: DISCARDED
+### ES-N6 Exact latency for charge and limit passes: pointer to es-N6
+
+**Settled 2026-12-22.** One idea, one verdict: [es-N6](10c-device-evaluation-less.md#es-n6-exact-latency-for-charge-and-limit-passes-discarded). Below is this lane's reading, kept for its numbers. Its ledger row said: status closed: measured; 1 to 2% up on MOS1, down on BSIM4.
 
 **What it is.** Skip charge and limiting passes whose inputs kept their bits.
 
@@ -160,7 +184,9 @@ These ideas belong to other topics; the owner of each file is named. They are he
 
 **Evidence.** [espice 13: Wave 5](../sources/espice/13-implementation.md#wave-5)
 
-### ES-N7 Step bound in lanes: DISCARDED (replaced)
+### ES-N7 Step bound in lanes: pointer to ES-N7
+
+**Settled 2026-12-22.** One idea, one verdict: [ES-N7](07b-ideas-outside-the-linear-solver.md#es-n7-cheaper-step-bookkeeping-taken). Below is this lane's reading, kept for its numbers. Its ledger row said: status closed: measured; serial cost untouched at 17 to 21 ns a state; best number 1.00x (ESpice-measured).
 
 **What it is.** The step bound's minimum in lanes.
 
@@ -180,7 +206,9 @@ These ideas belong to other topics; the owner of each file is named. They are he
 
 **Evidence.** [espice 13: Wave 2, one ReleaseFast binary](../sources/espice/13-implementation.md#wave-2-one-releasefast-binary), [PLAN: Step 1. The three that move everything](../sources/lead/PLAN.md#step-1-the-three-that-move-everything)
 
-### ES-N9 Operating-point full factors per lane: DISCARDED
+### ES-N9 Operating-point full factors per lane: pointer to ES-N9
+
+**Settled 2026-12-22.** One idea, one verdict: [ES-N9](06b-linear-solver-factor-2.md#es-n9-pivoted-full-factors-on-every-core-discarded). Below is this lane's reading, kept for its numbers. Its ledger row said: status closed: argued; 19.5% of pairs below the cut.
 
 **What it is.** Fresh operating-point factors on subtrees in parallel.
 
@@ -208,7 +236,9 @@ These ideas belong to other topics; the owner of each file is named. They are he
 
 **Evidence.** [espice 13: Found while implementing](../sources/espice/13-implementation.md#found-while-implementing)
 
-### A1 Rail-torn Krylov: DISCARDED
+### A1 Rail-torn Krylov: pointer to A1
+
+**Settled 2026-12-22.** One idea, one verdict: [A1](07-large-and-post-layout.md#a1-rail-torn-block-triangular-krylov-a1-b1-discarded). Below is this lane's reading, kept for its numbers. Its ledger row said: status closed: measured; fails its fill test on six real designs; best number superseded by N2.
 
 **What it is.** Tear supply meshes into their own block as a preconditioner.
 
@@ -218,7 +248,9 @@ These ideas belong to other topics; the owner of each file is named. They are he
 
 **Evidence.** [r3 audit: (b) B1 on real designs, and the work built on B1](../sources/lead/round3-AUDIT.md#b-b1-on-real-designs-and-the-work-built-on-b1), [round 2: A1. Rail-torn block-triangular Krylov: **stands,](../sources/lead/RESEARCH-challengers-v2.md#a1-rail-torn-block-triangular-krylov-stands-at-about-half-the-claimed-ratio-superseded-by-b1)
 
-### B1 Mesh-once torn Krylov: DISCARDED
+### B1 Mesh-once torn Krylov: pointer to A1
+
+**Settled 2026-12-22.** One idea, one verdict: [A1](07-large-and-post-layout.md#a1-rail-torn-block-triangular-krylov-a1-b1-discarded). Below is this lane's reading, kept for its numbers. Its ledger row said: status closed: measured; fails on six real designs; best number superseded by N2.
 
 **What it is.** A1 with one f32 mesh factor per topology.
 
@@ -228,7 +260,9 @@ These ideas belong to other topics; the owner of each file is named. They are he
 
 **Evidence.** [r3 audit: (b) B1 on real designs, and the work built on B1](../sources/lead/round3-AUDIT.md#b-b1-on-real-designs-and-the-work-built-on-b1), [r4 audit: Changes to the brief, verified](../sources/lead/round4-AUDIT.md#changes-to-the-brief-verified)
 
-### A4 Shared-factor ensemble Newton: TAKEN (pinned)
+### A4 Shared-factor ensemble Newton: pointer to r1-A4
+
+**Settled 2026-12-22.** One idea, one verdict: [r1-A4](05b-ensembles-and-mixed-signal.md#r1-a4-one-nominal-factor-for-every-lane-taken). Below is this lane's reading, kept for its numbers. Its ledger row said: status pinned only; fused into B4; best number 27x a sample on an A100 (model).
 
 **What it is.** All Monte Carlo lanes iterate on the nominal circuit's factor. Owner: `solve`.
 
@@ -238,7 +272,9 @@ These ideas belong to other topics; the owner of each file is named. They are he
 
 **Evidence.** [round 2: A4. Shared-factor ensemble Newton: **strengthene](../sources/lead/RESEARCH-challengers-v2.md#a4-shared-factor-ensemble-newton-strengthened-on-h2-fused-into-b4), [r3 hardware: 1.10 The model numbers behind B2, B4 and B6](../sources/r3/hardware/REPORT.md#110-the-model-numbers-behind-b2-b4-and-b6)
 
-### A5 Control variate and importance sampling: TAKEN (pinned)
+### A5 Control variate and importance sampling: pointer to r1-A5
+
+**Settled 2026-12-22.** One idea, one verdict: [r1-A5](05b-ensembles-and-mixed-signal.md#r1-a5-control-variate-and-shifted-sampling-from-the-linear-model-taken). Below is this lane's reading, kept for its numbers. Its ledger row said: status pinned only; toy; best number 305x fewer passes for a mean (toy).
 
 **What it is.** Use the adjoint's linear model as a control variate and to shift samples toward failure. Owner: `solve`.
 
@@ -246,7 +282,9 @@ These ideas belong to other topics; the owner of each file is named. They are he
 
 **Evidence.** [round 2: A5. Control-variate and importance-sampled Monte](../sources/lead/RESEARCH-challengers-v2.md#a5-control-variate-and-importance-sampled-monte-carlo-stands-fused-into-b4)
 
-### A6 Adjoint sampled noise: TAKEN
+### A6 Adjoint sampled noise: pointer to r1-A6
+
+**Settled 2026-12-22.** One idea, one verdict: [r1-A6](05a-small-signal-periodic-envelope.md#r1-a6-noise-at-one-instant-by-an-adjoint-sweep-taken). Below is this lane's reading, kept for its numbers. Its ledger row said: status building; toy; best number two transients instead of hundreds of lanes (toy).
 
 **What it is.** Noise at one instant by one backward sweep over a stored transient. Owner: `solve`.
 
@@ -254,7 +292,9 @@ These ideas belong to other topics; the owner of each file is named. They are he
 
 **Evidence.** [round 2: A6. Adjoint sampled noise: **stands on all three](../sources/lead/RESEARCH-challengers-v2.md#a6-adjoint-sampled-noise-stands-on-all-three-classes), [PLAN: Step 5. Close the gaps to the original architect](../sources/lead/PLAN.md#step-5-close-the-gaps-to-the-original-architecture-plan)
 
-### A7 Load-line junction limiter: OPEN
+### A7 Load-line junction limiter: pointer to r1-A7
+
+**Settled 2026-12-22.** One idea, one verdict: [r1-A7](03-operating-point-and-newton.md#r1-a7-load-line-junction-limiter-open). Below is this lane's reading, kept for its numbers. Its ledger row said: status hook; toy; fails on MOS; best number 4 against 8 iterations (toy).
 
 **What it is.** Limit a junction to the crossing of its curve with the circuit's load line. Owner: `solve`.
 
@@ -264,7 +304,9 @@ These ideas belong to other topics; the owner of each file is named. They are he
 
 **Evidence.** [round 2: A7. Load-line junction limiter: **weakened in sc](../sources/lead/RESEARCH-challengers-v2.md#a7-load-line-junction-limiter-weakened-in-scope-keep-the-hook), [r3 audit: 5.4 Dead (measured, and reproduced here unless m](../sources/lead/round3-AUDIT.md#54-dead-measured-and-reproduced-here-unless-marked)
 
-### A9 TR-BDF2 with commit and rollback: TAKEN (as B5, pinned)
+### A9 TR-BDF2 with commit and rollback: pointer to r1-A9
+
+**Settled 2026-12-22.** One idea, one verdict: [r1-A9](04a-steps-and-skipping.md#r1-a9-state-protocol-evaluate-purely-commit-on-acceptance-taken). Below is this lane's reading, kept for its numbers. Its ledger row said: status pinned only; steps fall, iterations do not; best number 1.5 to 2.6x fewer steps (toy).
 
 **What it is.** TR-BDF2, a one-step method that needs no restart after events, with commit and rollback of device state. Owner: `solve`.
 
@@ -274,7 +316,9 @@ These ideas belong to other topics; the owner of each file is named. They are he
 
 **Evidence.** [round 2: A9. TR-BDF2 with a commit/rollback protocol: **w](../sources/lead/RESEARCH-challengers-v2.md#a9-tr-bdf2-with-a-commitrollback-protocol-weakened-the-protocol-stands-the-speed-claim-does-not-survive-matched-accuracy)
 
-### A10 Event-scoped multirate: OPEN
+### A10 Event-scoped multirate: pointer to r1-A10
+
+**Settled 2026-12-22.** One idea, one verdict: [r1-A10](04b-parallel-in-time.md#r1-a10-event-scoped-multirate-open). Below is this lane's reading, kept for its numbers. Its ledger row said: status hook; fails its oracle on an RC ladder; best number 24.5x fewer unknown-solves on one deck (ESpice).
 
 **What it is.** An event shortens the step only for the part of the circuit it can reach. Owner: `solve`.
 
@@ -282,7 +326,9 @@ These ideas belong to other topics; the owner of each file is named. They are he
 
 **Evidence.** [round 1: A10. Event-scoped multirate](../sources/lead/RESEARCH-challengers.md#a10-event-scoped-multirate), [round 2: A10. Event-scoped multirate: **stands as blocked](../sources/lead/RESEARCH-challengers-v2.md#a10-event-scoped-multirate-stands-as-blocked-scoped-to-h0)
 
-### A12 Mode-cached piecewise-linear exponential engine: OPEN
+### A12 Mode-cached piecewise-linear exponential engine: pointer to r1-A12
+
+**Settled 2026-12-22.** One idea, one verdict: [r1-A12](04a-steps-and-skipping.md#r1-a12-piecewise-linear-engine-with-cached-modes-open). Below is this lane's reading, kept for its numbers. Its ledger row said: status never tested; argued; best number 2 to 4 events a cycle against tens of steps (argued).
 
 **What it is.** Treat a converter as linear between switching events and step exactly from event to event, caching one factor per switch pattern. Owner: `solve`.
 
@@ -292,7 +338,9 @@ These ideas belong to other topics; the owner of each file is named. They are he
 
 **Evidence.** [round 1: A12. Mode-cached piecewise-linear exponential en](../sources/lead/RESEARCH-challengers.md#a12-mode-cached-piecewise-linear-exponential-engine)
 
-### A13 Pull-style assembly: TAKEN
+### A13 Pull-style assembly: pointer to r1-A13
+
+**Settled 2026-12-22.** One idea, one verdict: [r1-A13](02b-assembly-and-reductions.md#r1-a13-pull-assembly-from-a-contribution-map-taken). Below is this lane's reading, kept for its numbers. Its ledger row said: status built; bitwise at any thread count and on cards; best number 0.14 ms from 5.0 with 24 columns (prototype).
 
 **What it is.** Each matrix slot gathers its contributions in a fixed order.
 
@@ -300,7 +348,9 @@ These ideas belong to other topics; the owner of each file is named. They are he
 
 **Evidence.** [round 1: A13. Pull-style assembly from a contribution map](../sources/lead/RESEARCH-challengers.md#a13-pull-style-assembly-from-a-contribution-map), [PLAN: Step 2. What is left around the model](../sources/lead/PLAN.md#step-2-what-is-left-around-the-model)
 
-### A14 Linearly implicit steps for ensembles: DISCARDED
+### A14 Linearly implicit steps for ensembles: pointer to r1-A14
+
+**Settled 2026-12-22.** One idea, one verdict: [r1-A14](04a-steps-and-skipping.md#r1-a14-one-solve-a-step-linearly-implicit-methods-open-re-judge). Below is this lane's reading, kept for its numbers. Its ledger row said: status closed: measured; 2.2x the error on logic.
 
 **What it is.** One linear solve a step and no Newton loop, so lanes never idle. Owner: `solve`.
 
@@ -310,7 +360,9 @@ These ideas belong to other topics; the owner of each file is named. They are he
 
 **Evidence.** [round 1: A14. Linearly implicit steps for ensembles (fixe](../sources/lead/RESEARCH-challengers.md#a14-linearly-implicit-steps-for-ensembles-fixed-work-per-lane), [r3 audit: 5.4 Dead (measured, and reproduced here unless m](../sources/lead/round3-AUDIT.md#54-dead-measured-and-reproduced-here-unless-marked)
 
-### B4 Multilevel Monte Carlo on a shared factor: TAKEN (pinned)
+### B4 Multilevel Monte Carlo on a shared factor: pointer to r2-B4
+
+**Settled 2026-12-22.** One idea, one verdict: [r2-B4](05b-ensembles-and-mixed-signal.md#r2-b4-multilevel-monte-carlo-over-the-iteration-index-taken). Below is this lane's reading, kept for its numbers. Its ledger row said: status pinned only; toy; best number 580x fewer passes for a mean (toy).
 
 **What it is.** Monte Carlo in levels: nearly every sample stops after one pass on the shared factor, a few run deeper and remove the bias. Owner: `solve`.
 
@@ -318,7 +370,9 @@ These ideas belong to other topics; the owner of each file is named. They are he
 
 **Evidence.** [round 2: B4. Iteration-level multilevel Monte Carlo on a](../sources/lead/RESEARCH-challengers-v2.md#b4-iteration-level-multilevel-monte-carlo-on-a-shared-factor-new-estimator-fuses-a4-a5-a14-and-a6s-adjoint), [PLAN: Step 5. Close the gaps to the original architect](../sources/lead/PLAN.md#step-5-close-the-gaps-to-the-original-architecture-plan)
 
-### B5 One step machine with dense output: TAKEN (pinned)
+### B5 One step machine with dense output: pointer to r2-B5
+
+**Settled 2026-12-22.** One idea, one verdict: [r2-B5](04a-steps-and-skipping.md#r2-b5-step-machine-tr-bdf2-chosen-by-cost-taken). Below is this lane's reading, kept for its numbers. Its ledger row said: status pinned only; toy; built; best number 1.53 to 1.91x fewer steps (measured in core).
 
 **What it is.** One step machine: integrator by cost, events found on the step's interpolant, an audit of the residual between points. Owner: `solve`.
 
@@ -328,7 +382,9 @@ These ideas belong to other topics; the owner of each file is named. They are he
 
 **Evidence.** [FIDELITY: 1. The fidelity table](../sources/lead/FIDELITY.md#1-the-fidelity-table), [round 2: B5. One step machine with dense output: a cost r](../sources/lead/RESEARCH-challengers-v2.md#b5-one-step-machine-with-dense-output-a-cost-rule-for-the-integrator-events-located-on-the-interpolant-a-defect-audit-fuses-a9-a10-event-prediction)
 
-### Y1b Block low-rank as a preconditioner at 1e-2: OPEN
+### Y1b Block low-rank as a preconditioner at 1e-2: pointer to Y1b
+
+**Settled 2026-12-22.** One idea, one verdict: [Y1b](07-large-and-post-layout.md#y1b-block-low-rank-at-1e-2-as-a-preconditioner-open). Below is this lane's reading, kept for its numbers. Its ledger row said: status hook; ranks measured on two factors; best number 0.60 to 0.74 of flops at 1e-4 (model).
 
 **What it is.** Compress wide fronts to low rank at 1e-2 and use the factor as a preconditioner. Owner: `linear`.
 
@@ -336,7 +392,9 @@ These ideas belong to other topics; the owner of each file is named. They are he
 
 **Evidence.** [brief: 2.5 The state of the research](../sources/lead/circuit-core-build-prompt.md#25-the-state-of-the-research), [brief: 2.2 ESpice (https://github.com/Scouren/ESpice)](../sources/lead/circuit-core-build-prompt.md#22-espice-httpsgithubcomscourenespice)
 
-### R3-PIPE Time pipelining on idle cores: OPEN: re-judge
+### R3-PIPE Time pipelining on idle cores: pointer to r5t-R4
+
+**Settled 2026-12-22.** One idea, one verdict: [r5t-R4](04b-parallel-in-time.md#r5t-r4-forward-pipelining-bitwise-or-discard-discarded). Below is this lane's reading, kept for its numbers. Its ledger row said: status closed: argued; a pass is now 3 to 4 us; best number 1.33 to 2.26x on 2 to 4 threads (published).
 
 **What it is.** Start step n+1 on another core from a prediction before step n is confirmed. Owner: `solve`.
 

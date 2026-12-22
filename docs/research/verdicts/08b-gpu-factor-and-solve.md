@@ -56,6 +56,8 @@ Topic: [08-gpu](../08-gpu.md). The host these ideas must beat has moved: thin fa
 
 ### F1 Inverted supernode blocks as a solve form: OPEN
 
+**Settled 2026-12-22 (check): `hook`.** Lanes disagreed (linear: never tested). Same idea, same evidence; the status above is the one the code and the sources support.
+
 **What it is.** Replace each supernode's pivot block by its inverse, so a whole supernode's rows come from one matrix product and depth falls from rows to supernodes. Bits change once (rounding class).
 
 **Reasoning.** Levels fell from 404 to 1,003 down to 31 to 68 on four factors, and time by 2.0 to 8.8x on three cards. That is still 2.2 to 8.9x behind one host core at one right-hand side.
@@ -68,7 +70,9 @@ Topic: [08-gpu](../08-gpu.md). The host these ideas must beat has moved: thin fa
 
 **Evidence.** [r4 gpu: 2. Claims: expected, measured, verdict](../sources/r4/gpu/REPORT.md#2-claims-expected-measured-verdict), [r4 hardware2: 1.3 Solve depth with inverted blocks or partitio](../sources/r4/hardware2/REPORT.md#13-solve-depth-with-inverted-blocks-or-partitioned-inverses), [r3 audit: (a) Post-layout depth: F1, X1, L1 and the real m](../sources/lead/round3-AUDIT.md#a-post-layout-depth-f1-x1-l1-and-the-real-matrices); [card_solve_inverted_blocks.py](../examples/card_solve_inverted_blocks.py); code `sparse_lu/solve_forms.zig` (host)
 
-### L1 Partitioned inverse solve: OPEN
+### L1 Partitioned inverse solve: pointer to L1
+
+**Settled 2026-12-22.** One idea, one verdict: [L1](06c-linear-solver-reuse-solve-sweeps.md#l1-partitioned-inverse-products-only-discarded-on-a-host-open-on-a-card). Below is this lane's reading, kept for its numbers. Its ledger row said: status hook; built on the host without reordering: 12,868 factors against 1,691 levels; best number 12.4x over cuSPARSE on a V100 (published).
 
 **What it is.** Partitioned inverse: write the inverse of L as a product of a few sparse factors, so a solve is that many sparse products.
 
@@ -138,7 +142,9 @@ Topic: [08-gpu](../08-gpu.md). The host these ideas must beat has moved: thin fa
 
 **Evidence.** [espice 05: G2 Supernode panels in the device LU](../sources/espice/05-levers-gpu.md#g2-supernode-panels-in-the-device-lu), [r3 hardware: 3. GPU measurement plan (ten measurements)](../sources/r3/hardware/REPORT.md#3-gpu-measurement-plan-ten-measurements), [r4 gpu2: 8. Not measured, and why](../sources/r4/gpu2/REPORT.md#8-not-measured-and-why)
 
-### B2 Lane-shared mesh, lane-own cells: OPEN
+### B2 Lane-shared mesh, lane-own cells: pointer to B2
+
+**Settled 2026-12-22.** One idea, one verdict: [B2](07-large-and-post-layout.md#b2-one-mesh-factor-for-all-lanes-thin-cells-per-lane-open-re-judge). Below is this lane's reading, kept for its numbers. Its ledger row said: status never tested; counts only; best number 2.0 to 2.7x less work a lane on real designs (counts).
 
 **What it is.** A mismatch or corner ensemble of one extracted design: one f32 factor of the metal mesh for all lanes, a thin factor per lane for the transistors, and a Krylov loop per lane whose mesh solve handles all lanes at once.
 
@@ -152,7 +158,9 @@ Topic: [08-gpu](../08-gpu.md). The host these ideas must beat has moved: thin fa
 
 **Evidence.** [round 2: B2. Lane-shared mesh, lane-own cells (new; fuses](../sources/lead/RESEARCH-challengers-v2.md#b2-lane-shared-mesh-lane-own-cells-new-fuses-b1-with-a4), [r3 audit: (b) B1 on real designs, and the work built on B1](../sources/lead/round3-AUDIT.md#b-b1-on-real-designs-and-the-work-built-on-b1), [r4 gpu: T7. Triangular solve with a shared factor: (nonz](../sources/r4/gpu/REPORT.md#t7-triangular-solve-with-a-shared-factor-nonzero-right-hand-side-pairs-per-second-u-solve-unless-noted)
 
-### B6 Time lanes on a chain-bound factor: OPEN
+### B6 Time lanes on a chain-bound factor: pointer to r2-B6
+
+**Settled 2026-12-22.** One idea, one verdict: [r2-B6](04b-parallel-in-time.md#r2-b6-time-lanes-on-a-chain-bound-factor-open). Below is this lane's reading, kept for its numbers. Its ledger row said: status never tested; re-priced from 7-57x to 0.8-12x (model); best number 0.8 to 12x (model).
 
 **What it is.** Solve a window of 55 to 263 time steps as complex lanes of one factor, on a circuit whose factor is bound by its dependency chain (ParaDiag as a preconditioner).
 
@@ -166,7 +174,9 @@ Topic: [08-gpu](../08-gpu.md). The host these ideas must beat has moved: thin fa
 
 **Evidence.** [round 2: B6. Time lanes on a chain-bound factor (supersed](../sources/lead/RESEARCH-challengers-v2.md#b6-time-lanes-on-a-chain-bound-factor-supersedes-a8-h2-only), [r3 hardware: 1.10 The model numbers behind B2, B4 and B6](../sources/r3/hardware/REPORT.md#110-the-model-numbers-behind-b2-b4-and-b6), [r4 gpu: 5. Consequences for the brief](../sources/r4/gpu/REPORT.md#5-consequences-for-the-brief)
 
-### A8 ParaDiag transient window: DISCARDED
+### A8 ParaDiag transient window: pointer to r1-A8
+
+**Settled 2026-12-22.** One idea, one verdict: [r1-A8](04b-parallel-in-time.md#r1-a8-paradiag-a-window-as-shifted-complex-solves-open-re-judge). Below is this lane's reading, kept for its numbers. Its ledger row said: status closed: measured; loses on CPU and FP64-poor cards; best number 8 to 32x the arithmetic (toy counts).
 
 **What it is.** ParaDiag: an FFT over a window of equal steps splits it into independent complex systems `(lambda C/h + G) y = r`, used to precondition the whole window.
 
@@ -182,7 +192,9 @@ The discard covers this preconditioner, not windows in general. WIN's exact swee
 
 **Evidence.** [round 1: A8. ParaDiag transient: a time window as batched](../sources/lead/RESEARCH-challengers.md#a8-paradiag-transient-a-time-window-as-batched-complex-shift-solves), [round 2: A8. ParaDiag transient: **verdict changed for H2](../sources/lead/RESEARCH-challengers-v2.md#a8-paradiag-transient-verdict-changed-for-h2-a-conditional-win-still-loses-on-h0-and-h1-superseded-by-b6)
 
-### X6 Rational window solver: OPEN
+### X6 Rational window solver: pointer to r3-X6
+
+**Settled 2026-12-22.** One idea, one verdict: [r3-X6](04b-parallel-in-time.md#r3-x6-rational-one-shot-window-open). Below is this lane's reading, kept for its numbers. Its ledger row said: status never tested; solve counts on source-free windows; best number 4 to 5 parallel against 6 to 16 sequential solves (counts).
 
 **What it is.** A rational approximation of the matrix exponential turns a linear window into 4 to 5 independent complex solves instead of 6 to 16 steps.
 
@@ -193,6 +205,8 @@ The discard covers this preconditioner, not windows in general. WIN's exact swee
 **Evidence.** [r3 audit: (c) `hardware` against round 2](../sources/lead/round3-AUDIT.md#c-hardware-against-round-2), [r3 audit: 4. Overclaims](../sources/lead/round3-AUDIT.md#4-overclaims)
 
 ### F2 Front refresh across Newton passes: OPEN
+
+**Settled 2026-12-22 (check): `never tested`.** Lanes disagreed (solve: hook; solve: hook). Same idea, same evidence; the status above is the one the code and the sources support.
 
 **What it is.** Keep the inverse of the widest front and refresh it each Newton pass by a few Newton-Schulz products instead of factoring again.
 
@@ -216,7 +230,9 @@ The discard covers this preconditioner, not windows in general. WIN's exact swee
 
 **Evidence.** [r3 audit: 5.4 Dead (measured, and reproduced here unless m](../sources/lead/round3-AUDIT.md#54-dead-measured-and-reproduced-here-unless-marked), [round 2: C.1 Techniques](../sources/lead/RESEARCH-challengers-v2.md#c1-techniques)
 
-### A2 f32 PCG on the rail block on a card: DISCARDED
+### A2 f32 PCG on the rail block on a card: pointer to A2
+
+**Settled 2026-12-22.** One idea, one verdict: [A2](07-large-and-post-layout.md#a2-mesh-solve-by-conjugate-gradients-or-multigrid-discarded). Below is this lane's reading, kept for its numbers. Its ledger row said: status closed: measured; 45 to 68 inner iterations an outer; best number 10x the cost of an exact factor (counts).
 
 **What it is.** Solve the supply mesh in f32 on the card by conjugate gradients, inside an f64 Krylov loop on the host.
 
@@ -228,7 +244,9 @@ The discard covers this preconditioner, not windows in general. WIN's exact swee
 
 **Evidence.** [round 2: A2. f32 SpMV-only PCG on the rail block: **dead](../sources/lead/RESEARCH-challengers-v2.md#a2-f32-spmv-only-pcg-on-the-rail-block-dead-as-written-survives-as-an-f32-factor-or-an-amg-v-cycle-inside-b1), [brief: 2.5 The state of the research](../sources/lead/circuit-core-build-prompt.md#25-the-state-of-the-research)
 
-### B7 Order for depth on a card: TAKEN
+### B7 Order for depth on a card: pointer to ES-M6
+
+**Settled 2026-12-22.** One idea, one verdict: [ES-M6](06d-linear-solver-on-a-card.md#es-m6-an-ordering-that-shortens-the-trunk-b7-taken). Below is this lane's reading, kept for its numbers. Its ledger row said: status built; measured on synthetic and real structure; best number depth 1,009 to 291 columns (counts).
 
 **What it is.** Order the matrix by its critical path, not its fill, when a card factors it.
 

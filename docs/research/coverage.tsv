@@ -907,651 +907,651 @@ linear	sources/lead/FIDELITY.md	1. The fidelity table	rows 4, 5, 16, 20, 25 to 2
 linear	sources/lead/FIDELITY.md	2. The 3x plan	superseded by r5 check section 8
 linear	sources/lead/FIDELITY.md	3. Ordered work list	W3 ES-C1b, lin-relaxed-exact, ES-subtree; W4 ND; W5 lin-slot-tape; W6 r5-S3; W12 N2; rest not relevant here: read by every writer, belongs to 03 to 12
 linear	sources/lead/FIDELITY.md	Decisions for the owner	N2 (reachable now); not relevant here: read by every writer, belongs to 13
-gpu	sources/r4/gpu/REPORT.md#0-bottom-line	0. Bottom line	08-gpu.md#what-we-measured; lines 3 to 7: U1 U2 F1 U3 R2-SHARE; line 8: 08-gpu.md#open; line 10: B3
-gpu	sources/r4/gpu/REPORT.md#1-what-ran	1. What ran	kernels described in CORE-LEVEL, F1, R4-PANEL; pattern table: not repeated, see source
-gpu	sources/r4/gpu/REPORT.md#2-claims-expected-measured-verdict	2. Claims: expected, measured, verdict	08-gpu.md#what-we-measured and ids U1 U2 U3 F1 B3 R2-SHARE R4-NOBLOCK; rows 9, 10, 14, 22, 23 superseded by r4 gpu2 (ES-M0, CORE-46, ES-JG)
-gpu	sources/r4/gpu/REPORT.md#3-notes-on-the-measurements-tables-t1-to-t9-are-at-the-end	3. Notes on the measurements (tables T1 to T9 are at the end)	08-gpu.md#what-we-measured; panels R4-PANEL; device bus share CORE-PIN
-gpu	sources/r4/gpu/REPORT.md#4-what-the-stand-ins-settle-and-what-they-do-not	4. What the stand-ins settle, and what they do not	08-gpu.md#what-we-measured (cautions); open items ES-M0, CORE-LEVEL, ES-JG; superseded by r4 gpu2 where that ran
-gpu	sources/r4/gpu/REPORT.md#5-consequences-for-the-brief	5. Consequences for the brief	U1 U2 U3 B3 R4-NOBLOCK B2 B6; the audit's limits on them in U2, U3, F1
-gpu	sources/r4/gpu/REPORT.md#6-tier-b-espice-on-a-card	6. Tier B: ESpice on a card	superseded by r4 gpu2 section 1; compiler mirror in R3-Z18
-gpu	sources/r4/gpu/REPORT.md#7-experiments	7. Experiments	examples/card_lane_factor.c, card_solve_inverted_blocks.py cut from these; script list not repeated
-gpu	sources/r4/gpu/REPORT.md#8-sources	8. Sources	08-gpu.md#references
-gpu	sources/r4/gpu/REPORT.md#9-measured-tables	9. Measured tables	index heading, see T1 to T9
-gpu	sources/r4/gpu/REPORT.md#t1-card-driver-start-launch	T1. Card, driver, start, launch	08-gpu.md#what-we-measured; R4-NOBLOCK, ES-PRE, ES-GR
-gpu	sources/r4/gpu/REPORT.md#t2-multiply-add-rate-2-flops-per-fma-8-chains-per-thread-1048576-threads	T2. Multiply-add rate (2 flops per FMA, 8 chains per thread, 1,048,576 threads)	08-gpu.md#what-we-measured; R4-RTX
-gpu	sources/r4/gpu/REPORT.md#t3-read-and-copy-rate-against-buffer-size-gbs-of-traffic-copy-counts-read-plus-write-corrected-stride	T3. Read and copy rate against buffer size, GB/s of traffic (copy counts read plus write; corrected stride)	08-gpu.md#what-we-measured; CORE-CACHE
-gpu	sources/r4/gpu/REPORT.md#t4-host-device-copies-blocking-cudamemcpy-gbs-latency-in-us-for-the-small-sizes	T4. Host-device copies, blocking `cudaMemcpy` (GB/s; latency in us for the small sizes)	08-gpu.md#what-we-measured; CORE-PIN; the 1 ms small-copy rows are an artefact by the source's own note
-gpu	sources/r4/gpu/REPORT.md#t5-one-gpu-thread-as-a-serial-machine-ns-per-dependent-step-card-against-one-core-of-its-own-host	T5. One GPU thread as a serial machine: ns per dependent step, card against one core of its own host	08-gpu.md#what-we-measured; CORE-LEVEL
-gpu	sources/r4/gpu/REPORT.md#t6-lanes-batched-refactor-level-kernel-lanes-of-one-nonzero-adjacent-seconds-median-of-5-spread-under-3-unless-noted-and-time-relative-to-one-lane	T6. Lanes: batched refactor, level kernel, lanes of one nonzero adjacent. Seconds (median of 5; spread under 3% unless noted) and time relative to one lane	U1, U2, CORE-LEVEL; rule checked in examples/card_batch_break_even.py
-gpu	sources/r4/gpu/REPORT.md#t7-triangular-solve-with-a-shared-factor-nonzero-right-hand-side-pairs-per-second-u-solve-unless-noted	T7. Triangular solve with a shared factor: (nonzero, right-hand side) pairs per second; U-solve unless noted	F1, U3, R4-PANEL, R2-SHARE
-gpu	sources/r4/gpu/REPORT.md#t8-device-evaluation-stand-in-24-stages-see-text-microseconds-per-call-and-ratios	T8. Device-evaluation stand-in (24 stages; see text): microseconds per call and ratios	08-gpu.md#what-we-measured; CORE-45, CORE-46, WIN; examples/card_batch_break_even.py
-gpu	sources/r4/gpu/REPORT.md#t9-dense-matrix-product-gflops-2n3-over-median-time-of-5	T9. Dense matrix product, GFLOP/s (2n^3 over median time of 5)	B3; 08-gpu.md#what-we-measured
-gpu	sources/r4/gpu/tables.md#t2-multiply-add-rate-2-flops-per-fma-8-chains-per-thread-1048576-threads	T2. Multiply-add rate (2 flops per FMA, 8 chains per thread, 1,048,576 threads)	same tables as r4 gpu REPORT section 9, checked line by line: every line is in the report; see the T rows above
-gpu	sources/r4/gpu/tables.md#t3-read-and-copy-rate-against-buffer-size-gbs-of-traffic-copy-counts-read-plus-write-corrected-stride	T3. Read and copy rate against buffer size, GB/s of traffic (copy counts read plus write; corrected stride)	same tables as r4 gpu REPORT section 9, checked line by line: every line is in the report; see the T rows above
-gpu	sources/r4/gpu/tables.md#t4-host-device-copies-blocking-cudamemcpy-gbs-latency-in-us-for-the-small-sizes	T4. Host-device copies, blocking `cudaMemcpy` (GB/s; latency in us for the small sizes)	same tables as r4 gpu REPORT section 9, checked line by line: every line is in the report; see the T rows above
-gpu	sources/r4/gpu/tables.md#t5-one-gpu-thread-as-a-serial-machine-ns-per-dependent-step-card-against-one-core-of-its-own-host	T5. One GPU thread as a serial machine: ns per dependent step, card against one core of its own host	same tables as r4 gpu REPORT section 9, checked line by line: every line is in the report; see the T rows above
-gpu	sources/r4/gpu/tables.md#t6-lanes-batched-refactor-level-kernel-lanes-of-one-nonzero-adjacent-seconds-median-of-5-spread-under-3-unless-noted-and-time-relative-to-one-lane	T6. Lanes: batched refactor, level kernel, lanes of one nonzero adjacent. Seconds (median of 5; spread under 3% unless noted) and time relative to one lane	same tables as r4 gpu REPORT section 9, checked line by line: every line is in the report; see the T rows above
-gpu	sources/r4/gpu/tables.md#t7-triangular-solve-with-a-shared-factor-nonzero-right-hand-side-pairs-per-second-u-solve-unless-noted	T7. Triangular solve with a shared factor: (nonzero, right-hand side) pairs per second; U-solve unless noted	same tables as r4 gpu REPORT section 9, checked line by line: every line is in the report; see the T rows above
-gpu	sources/r4/gpu/tables.md#t8-device-evaluation-stand-in-24-stages-see-text-microseconds-per-call-and-ratios	T8. Device-evaluation stand-in (24 stages; see text): microseconds per call and ratios	same tables as r4 gpu REPORT section 9, checked line by line: every line is in the report; see the T rows above
-gpu	sources/r4/gpu/tables.md#t9-dense-matrix-product-gflops-2n3-over-median-time-of-5	T9. Dense matrix product, GFLOP/s (2n^3 over median time of 5)	same tables as r4 gpu REPORT section 9, checked line by line: every line is in the report; see the T rows above
-gpu	sources/r4/gpu/DELTA.md#facts-to-add-or-correct	Facts to add or correct	08-gpu.md#what-we-measured, corrected by r4-AUDIT section 2 (U2, U3)
-gpu	sources/r4/gpu/DELTA.md#win-table-changes	Win-table changes	B2, B3, B6; post-layout: 08-gpu.md#the-answer
-gpu	sources/r4/gpu/DELTA.md#new-or-changed-hooks	New or changed hooks	U1 U2 U3 R4-NOBLOCK; device threshold superseded by CORE-46
-gpu	sources/r4/gpu/DELTA.md#new-open-decisions	New open decisions	F1 (inverted blocks as default), R4-RTX (L4 class)
-gpu	sources/r4/gpu/DELTA.md#confirmed	Confirmed	08-gpu.md#what-we-measured, F1
-gpu	sources/r4/gpu/DELTA.md#refuted	Refuted	U2, B3, R2-SHARE; "refuted" softened by the audit, see U2
-gpu	sources/r4/gpu/DELTA.md#still-unknown-needs-espice-on-a-card	Still unknown (needs ESpice on a card)	ES-M0, CORE-46, ES-JG
-gpu	sources/r4/gpu/SPEND.md#cpu-only-containers-cap-about-60-minutes-in-total-at-most-8-cores-each	CPU-only containers (cap: about 60 minutes in total, at most 8 cores each)	not relevant: money and time of a finished run
-gpu	sources/r4/gpu/SPEND.md#gpu-containers-caps-l4-15-min-a100-40-min-h100-20-min	GPU containers (caps: L4 15 min, A100 40 min, H100 20 min)	not relevant: ledger; discarded rows are not quoted anywhere here
-gpu	sources/r4/gpu/SPEND.md#reconciliation-against-modal-app-list-container-clock-utc	Reconciliation against `modal app list` (container clock, UTC)	not relevant: ledger
-gpu	sources/r4/gpu/SPEND.md#end-state	End state	not relevant: ledger; volume r4gpu-data holds the sources and may be deleted
-gpu	sources/r4/gpu2/REPORT.md#0-bottom-line	0. Bottom line	08-gpu.md#what-we-measured; ES-G8, ES-JG, CORE-46, ES-G9, CORE-LEVEL
-gpu	sources/r4/gpu2/REPORT.md#1-the-build	1. The build	R4-SASS, R4-UUID, R3-Z18; build times not repeated
-gpu	sources/r4/gpu2/REPORT.md#2-setup	2. Setup	not relevant: decks and hosts of the run; host spread in 08-gpu.md#what-we-measured
-gpu	sources/r4/gpu2/REPORT.md#3-calibration-rows-espice-calibrate---compile-all	3. Calibration rows (`espice calibrate --compile-all`)	CORE-46, R4-SASS, 08-gpu.md#what-we-measured; ES-RB (admission bar as break-even)
-gpu	sources/r4/gpu2/REPORT.md#4-decks-under-cuda-and-cpu-on-the-same-host	4. Decks under `cuda` and `cpu` on the same host	08-gpu.md#what-we-measured; same-answer result in ES-R1 (single circuits agree to 9e-15 V, lanes byte for byte)
-gpu	sources/r4/gpu2/REPORT.md#5-transient-lanes-and-the-bsim4-lane-kernel	5. Transient lanes and the BSIM4 lane kernel	ES-JG, ES-G8, R4-LANESET
-gpu	sources/r4/gpu2/REPORT.md#6-the-device-lu-single-call-and-batched	6. The device LU, single call and batched	ES-M0, ES-G2, ES-G7, ES-G9, CORE-LEVEL
-gpu	sources/r4/gpu2/REPORT.md#7-what-this-changes	7. What this changes	ES-G8, R4-LANESET, CORE-46; depth: ES-G2, F1
-gpu	sources/r4/gpu2/REPORT.md#8-not-measured-and-why	8. Not measured, and why	R4-CTR, R3-H3, R4-RTX, ES-M0
-gpu	sources/r4/gpu2/REPORT.md#experiments	Experiments	not relevant: script list
-gpu	sources/r4/gpu2/REPORT.md#sources	Sources	not relevant: list of files read
-gpu	sources/r4/gpu2/DELTA.md#facts-to-add-or-correct	Facts to add or correct	as r4 gpu2 REPORT sections 3 to 6
-gpu	sources/r4/gpu2/DELTA.md#win-table-changes	Win-table changes	08-gpu.md#what-we-measured
-gpu	sources/r4/gpu2/DELTA.md#new-or-changed-hooks	New or changed hooks	ES-G8, CORE-LEVEL, R4-LANESET, R4-UUID
-gpu	sources/r4/gpu2/DELTA.md#new-open-decisions	New open decisions	ES-G2 (a card LU before chains shorten)
-gpu	sources/r4/gpu2/DELTA.md#confirmed	Confirmed	08-gpu.md#what-we-measured
-gpu	sources/r4/gpu2/DELTA.md#refuted	Refuted	ES-JG, ES-M0
-gpu	sources/r4/gpu2/DELTA.md#still-unknown	Still unknown	ES-JG, R4-CTR, R3-H3, R4-RTX
-gpu	sources/r4/gpu2/SPEND.md#totals-against-the-limits	Totals against the limits	not relevant: ledger
-gpu	sources/r4/gpu2/SPEND.md#end-state	End state	not relevant: ledger; build caches on r4gpu-data/gpu2 may be deleted
-gpu	sources/r4/hardware2/REPORT.md#0-bottom-line	0. Bottom line	R4-K4, R4-DIV, R4-NODIV, R4-K1, R3-W8; 120x: 08-gpu.md#open
-gpu	sources/r4/hardware2/REPORT.md#1-the-low-confidence-claims	1. The low-confidence claims	index heading
-gpu	sources/r4/hardware2/REPORT.md#11-lanes-a-batched-sparse-factorisation-carries	1.1 Lanes a batched sparse factorisation carries	R3-55, R4-K1, R4-CUDSS, R2-IDX; published curves in 08-gpu.md#references
-gpu	sources/r4/hardware2/REPORT.md#12-shared-factor-with-many-right-hand-sides	1.2 Shared factor with many right-hand sides	R4-K1, R2-SHARE
-gpu	sources/r4/hardware2/REPORT.md#13-solve-depth-with-inverted-blocks-or-partitioned-inverses	1.3 Solve depth with inverted blocks or partitioned inverses	F1, L1
-gpu	sources/r4/hardware2/REPORT.md#14-evaluation-plus-lu-on-an-a100-at-15-to-45x	1.4 Evaluation plus LU on an A100 at 1.5 to 4.5x	superseded by r4 gpu2 section 4 (measured 1.17 to 1.61x)
-gpu	sources/r4/hardware2/REPORT.md#15-about-120x-slower-per-gpu-thread	1.5 "About 120x slower per GPU thread"	superseded by r4 gpu2 section 3: 113x for real BSIM4; 08-gpu.md#open
-gpu	sources/r4/hardware2/REPORT.md#16-revised-table	1.6 Revised table	rows spread over R4-DIV, R4-K1, F1, L1; the rest superseded by r4 gpu and gpu2
-gpu	sources/r4/hardware2/REPORT.md#2-studying-gpu-behaviour-without-a-card	2. Studying GPU behaviour without a card	R4-K4
-gpu	sources/r4/hardware2/REPORT.md#3-server-cpus	3. Server CPUs	index heading
-gpu	sources/r4/hardware2/REPORT.md#31-published-scaling	3.1 Published scaling	ES-CB (EEspice); CPU scaling owned by device, verdicts/11a-cpu-threads.md
-gpu	sources/r4/hardware2/REPORT.md#32-memory-bandwidth	3.2 Memory bandwidth	R4-K2
-gpu	sources/r4/hardware2/REPORT.md#33-measured-here	3.3 Measured here	R3-W8, R4-K2, U1 (lanes per cache line)
-gpu	sources/r4/hardware2/REPORT.md#34-which-cells-change-on-a-64-core-host	3.4 Which cells change on a 64-core host	not adopted: the r4 audit rejects these cells (rest on an unverified core ratio)
-gpu	sources/r4/hardware2/REPORT.md#35-machine-file-rows-for-a-server-added-to-round-3s-list	3.5 Machine-file rows for a server (added to round 3's list)	owned by machine, verdicts/12b-planner-and-scheduler.md; R4-K2, R4-K3
-gpu	sources/r4/hardware2/REPORT.md#4-measurement-plan-updated	4. Measurement plan, updated	S1 in R4-K2 and R4-K3; S2 in ES-JG; S3 owned by linear
-gpu	sources/r4/hardware2/REPORT.md#5-candidates	5. Candidates	R4-K1, R4-K2, R4-K3, R4-K4
-gpu	sources/r4/hardware2/REPORT.md#experiments	Experiments	not relevant: script list
-gpu	sources/r4/hardware2/REPORT.md#sources	Sources	08-gpu.md#references
-gpu	sources/r4/hardware2/DELTA.md#facts-to-add-or-correct	Facts to add or correct	R4-DIV, R4-K4, R3-W8; three classes not adopted (audit)
-gpu	sources/r4/hardware2/DELTA.md#revised-26-rows-g--handed-to-the-gpu-lane	Revised 2.6 rows (G = handed to the `gpu` lane)	as r4 hardware2 section 1.6
-gpu	sources/r4/hardware2/DELTA.md#win-table-changes-64-core-host	Win-table changes (64-core host)	not adopted (audit)
-gpu	sources/r4/hardware2/DELTA.md#new-or-changed-hooks	New or changed hooks	R4-K1 to R4-K4, R4-NODIV, R4-DIV
-gpu	sources/r4/hardware2/DELTA.md#new-open-decisions	New open decisions	R4-K4 (ptxas wheel)
-gpu	sources/r4/hardware2/DELTA.md#confirmed	Confirmed	08-gpu.md#the-answer, U1
-gpu	sources/r4/hardware2/DELTA.md#refuted	Refuted	R3-W8; "12.4x not found" is wrong by the audit, see L1
-gpu	sources/r4/hardware2/DELTA.md#still-unknown	Still unknown	superseded by r4 gpu and gpu2
-gpu	sources/r4/hardware2/FOR_GPU.md#1-files-all-under-round4hardware2	1. Files (all under `round4/hardware2/`)	R4-K4; kernels in the original folder only
-gpu	sources/r4/hardware2/FOR_GPU.md#2-entry-points-and-argument-layouts	2. Entry points and argument layouts	R4-NODIV, R3-T1
-gpu	sources/r4/hardware2/FOR_GPU.md#3-static-facts-you-can-rely-on-measured-here-with-ptxas-sm_80--sm_89--sm_90	3. Static facts you can rely on (measured here with `ptxas`, sm_80 / sm_89 / sm_90)	R4-DIV
-gpu	sources/r4/hardware2/FOR_GPU.md#4-measurements-ordered-by-verdicts-decided	4. Measurements, ordered by verdicts decided	superseded by r4 gpu (G1 to G4, G6, G7) and core gpu (G5); two cards R3-H3
-gpu	sources/r4/hardware2/FOR_GPU.md#5-delivered-since-version-1-version-2	5. Delivered since version 1 (version 2)	R4-K4 (counts, reference vectors); published curves 08-gpu.md#references
-gpu	sources/r3/hardware/REPORT.md#0-bottom-line	0. Bottom line	R3-55, B6, R3-H1, 08-gpu.md#the-answer; model figures superseded by r4 gpu2
-gpu	sources/r3/hardware/REPORT.md#1-claims-audit	1. Claims audit	index heading
-gpu	sources/r3/hardware/REPORT.md#11-fp64-to-fp32-ratio-per-card-class	1.1 FP64-to-FP32 ratio per card class	superseded by r4 gpu T2
-gpu	sources/r3/hardware/REPORT.md#12-a-gpu-thread-runs-one-instance-about-120x-slower-than-a-cpu-core	1.2 "A GPU thread runs one instance about 120x slower than a CPU core"	superseded by r4 gpu2 section 3 (113x)
-gpu	sources/r3/hardware/REPORT.md#13-fixed-costs	1.3 Fixed costs	superseded by r4 gpu T1 and gpu2 section 3; ES-M0
-gpu	sources/r3/hardware/REPORT.md#14-device-lu-admission-bars-n--10k-and-f--50m-or-fn--500-with-f--5m	1.4 Device-LU admission bars (n >= 10k and F >= 50M, or F/n >= 500 with F >= 5M)	ES-RB; confirmed as break-even by r4 gpu2
-gpu	sources/r3/hardware/REPORT.md#15-placement-crossovers-on-the-4060	1.5 Placement crossovers on the 4060	ES-JG (crossover now 1,560 on an A100)
-gpu	sources/r3/hardware/REPORT.md#16-on-h2-flops-are-nearly-free-depth-and-bytes-cost	1.6 "On H2 flops are nearly free; depth and bytes cost"	08-gpu.md#the-answer; R2-SHARE; evaluation is the exception
-gpu	sources/r3/hardware/REPORT.md#17-55-to-263-lanes-ride-one-chain	1.7 "55 to 263 lanes ride one chain"	R3-55
-gpu	sources/r3/hardware/REPORT.md#18-a100-predictions-lanes-31-to-41x-at-8192-points-evaluation-plus-lu-15-to-45x	1.8 A100 predictions: lanes 3.1 to 4.1x at 8,192 points, evaluation plus LU 1.5 to 4.5x	superseded by r4 gpu2 sections 4 and 5
-gpu	sources/r3/hardware/REPORT.md#19-op-ac-pss-and-hb-lanes-lose-because-the-host-binds	1.9 OP, AC, PSS and HB lanes lose because the host binds	ES-FREQ, ES-G1, ES-HBS
-gpu	sources/r3/hardware/REPORT.md#110-the-model-numbers-behind-b2-b4-and-b6	1.10 The model numbers behind B2, B4 and B6	B2, B4, B6, R4-RES
-gpu	sources/r3/hardware/REPORT.md#111-exact-product-ozaki-ratios-by-generation	1.11 Exact-product (Ozaki) ratios by generation	B3; superseded by r4 gpu T9 for A100, H100, L4
-gpu	sources/r3/hardware/REPORT.md#112-hip-has-never-run-on-amd-hardware	1.12 HIP has never run on AMD hardware	R3-HIP
-gpu	sources/r3/hardware/REPORT.md#2-espices-model	2. ESpice's model	superseded by measurement (r4 gpu2); lesson R4-SPEED
-gpu	sources/r3/hardware/REPORT.md#3-gpu-measurement-plan-ten-measurements	3. GPU measurement plan (ten measurements)	items run in r4; left over: ES-M0 (6), R3-H3 (10)
-gpu	sources/r3/hardware/REPORT.md#4-platform-breadth	4. Platform breadth	index heading
-gpu	sources/r3/hardware/REPORT.md#41-server-cpus-64-to-128-cores-avx-512-numa	4.1 Server CPUs (64 to 128 cores, AVX-512, NUMA)	owned by device, verdicts/11a-cpu-threads.md; R4-K3
-gpu	sources/r3/hardware/REPORT.md#42-amd-gpus-through-hip	4.2 AMD GPUs through HIP	R3-HIP
-gpu	sources/r3/hardware/REPORT.md#43-several-gpus-for-ensembles	4.3 Several GPUs for ensembles	R3-H3, ES-2C
-gpu	sources/r3/hardware/REPORT.md#44-apple-and-intel-gpus-out	4.4 Apple and Intel GPUs: out	R3-APPLE
-gpu	sources/r3/hardware/REPORT.md#5-candidates	5. Candidates	R3-H1, R3-H2, R3-H3, R3-H4
-gpu	sources/r3/hardware/REPORT.md#experiments	Experiments	not relevant: script list
-gpu	sources/r3/hardware/REPORT.md#sources	Sources	08-gpu.md#references
-gpu	sources/r3/hardware/DELTA.md#facts-to-add-or-correct	Facts to add or correct	R3-55, R3-HIP; bandwidths superseded by r4 gpu T3
-gpu	sources/r3/hardware/DELTA.md#win-table-changes	Win-table changes	B6, ES-JG
-gpu	sources/r3/hardware/DELTA.md#new-or-changed-hooks	New or changed hooks	R3-H1, R3-H2, R3-H3, R3-H4, R4-SPEED
-gpu	sources/r3/hardware/DELTA.md#new-open-decisions	New open decisions	R3-HIP; reference host owned by machine
-gpu	sources/r3/hardware/DELTA.md#confirmed	Confirmed	superseded by r4 gpu and gpu2 row by row
-gpu	sources/r3/hardware/DELTA.md#refuted	Refuted	R3-55, B6, R2-SHARE
-gpu	sources/r3/hardware/DELTA.md#still-unknown	Still unknown	L2 rate settled by r4 gpu T3; ES-M0, R3-HIP open
-gpu	sources/r3/toolchain/REPORT.md#verdict	Verdict	09-toolchain-and-precision.md#the-answer
-gpu	sources/r3/toolchain/REPORT.md#1-gompute-abd75e4-on-zig-0171-zig-build-test	1. Gompute abd75e4 on Zig 0.17.1 (`zig build test`)	09-toolchain-and-precision.md#what-we-measured
-gpu	sources/r3/toolchain/REPORT.md#2-the-spike-spike-depends-on-the-gompute-copy	2. The spike (`spike/`, depends on the Gompute copy)	index heading
-gpu	sources/r3/toolchain/REPORT.md#2a-auto-vectorization-by-disassembly-releasefast-native-cpu	2a. Auto-vectorization, by disassembly (ReleaseFast, native CPU)	R3-GEN, R3-W8, R3-T2, 09-toolchain-and-precision.md#lanes-and-bits
-gpu	sources/r3/toolchain/REPORT.md#2b-cuda-without-a-gpu	2b. CUDA without a GPU	09-toolchain-and-precision.md#card-images; R5-K5
-gpu	sources/r3/toolchain/REPORT.md#2c-device-evaluation-shaped-kernel-8-input-and-12-output-buffers	2c. Device-evaluation-shaped kernel: 8 input and 12 output buffers	R3-T1
-gpu	sources/r3/toolchain/REPORT.md#2d-typed-launch-spikesrcexeczig-61-lines	2d. Typed launch (`spike/src/exec.zig`, 61 lines)	R3-ARG
-gpu	sources/r3/toolchain/REPORT.md#3-registry-on-the-017-build-system-registry-buildzig-67-lines	3. Registry on the 0.17 build system (`registry/`, `build.zig` 67 lines)	09-toolchain-and-precision.md#build-system-traps-on-017
-gpu	sources/r3/toolchain/REPORT.md#4-back-port-cost	4. Back-port cost	09-toolchain-and-precision.md#what-we-measured, limited by the r3 audit section 2(e)
-gpu	sources/r3/toolchain/REPORT.md#5-indicative-timing	5. Indicative timing	09-toolchain-and-precision.md#what-we-measured; R3-W8
-gpu	sources/r3/toolchain/REPORT.md#6-zig-0180-dev	6. Zig 0.18.0-dev	R3-Z18
-gpu	sources/r3/toolchain/REPORT.md#7-candidates	7. Candidates	R3-T1, R3-T2
-gpu	sources/r3/toolchain/REPORT.md#experiments	Experiments	not relevant: script list
-gpu	sources/r3/toolchain/REPORT.md#sources	Sources	09-toolchain-and-precision.md#references
-gpu	sources/r3/toolchain/DELTA.md#facts-to-add-or-correct	Facts to add or correct	R3-GEN, R3-W8, R3-T2, 09-toolchain-and-precision.md#build-system-traps-on-017
-gpu	sources/r3/toolchain/DELTA.md#win-table-changes	Win-table changes	not relevant: says none
-gpu	sources/r3/toolchain/DELTA.md#new-or-changed-hooks	New or changed hooks	R3-W8, R3-T1
-gpu	sources/r3/toolchain/DELTA.md#new-open-decisions	New open decisions	R3-T1, R3-T2
-gpu	sources/r3/toolchain/DELTA.md#confirmed	Confirmed	R3-GEN, R3-ARG
-gpu	sources/r3/toolchain/DELTA.md#refuted	Refuted	09-toolchain-and-precision.md#what-we-measured (287 files), with the audit's limits
-gpu	sources/r3/toolchain/DELTA.md#still-unknown	Still unknown	R3-T1, R3-Z18; generated devices now compile (r4 models)
-gpu	../../research/gpu/REPORT.md#1-in-short	1. In short	08-gpu.md#what-exists-what-is-measured-what-is-missing
-gpu	../../research/gpu/REPORT.md#2-the-bitwise-oracle-on-cards	2. The bitwise oracle on cards	R3-H4
-gpu	../../research/gpu/REPORT.md#3-calibration-rows-against-round-4s	3. Calibration rows against round 4's	ES-CAL, U2, CORE-PIN, CORE-CACHE, 08-gpu.md#admission-rules
-gpu	../../research/gpu/REPORT.md#4-first-card-placement	4. First card placement	ES-G6, CORE-FROWS, R4-SPEED, CORE-45
-gpu	../../research/gpu/REPORT.md#5-gpu-model-images-item-5	5. GPU model images (item 5)	CORE-46, R4-SASS
-gpu	../../research/gpu/REPORT.md#6-spend	6. Spend	not relevant: ledger
-gpu	../../research/gpu/REPORT.md#7-what-remains	7. What remains	CORE-45, CORE-46, CORE-DBG, CORE-CACHE, CORE-FROWS
-gpu	../../research/gpu/SPEND.md#cpu-only-containers	CPU-only containers	not relevant: ledger
-gpu	../../research/gpu/SPEND.md#gpu-containers	GPU containers	CORE-DBG (the Debug failures); the rest not relevant: ledger
-gpu	../../research/gpu/SPEND.md#totals	Totals	not relevant: ledger
-gpu	sources/espice/05-levers-gpu.md#the-two-machines	The two machines	superseded by r4 gpu T2 and T3 for datacenter cards; R4-RTX for the 4060
-gpu	sources/espice/05-levers-gpu.md#where-the-gpu-wall-goes	Where the GPU wall goes	ES-G1, ES-FREQ, ES-HBS, ES-JG
-gpu	sources/espice/05-levers-gpu.md#what-binds-each-kernel	What binds each kernel	ES-M0, ES-G2, ES-G8; A100 predictions superseded by r4 gpu2
-gpu	sources/espice/05-levers-gpu.md#g1-lane-groups-host-work-on-the-pool-then-a-batched-dense-lu	G1 Lane groups: host work on the pool, then a batched dense LU	ES-G1
-gpu	sources/espice/05-levers-gpu.md#g2-supernode-panels-in-the-device-lu	G2 Supernode panels in the device LU	ES-G2, ES-M0
-gpu	sources/espice/05-levers-gpu.md#g3-operating-point-pivot-epochs-stay-on-the-host	G3 Operating-point pivot epochs stay on the host	ES-G3
-gpu	sources/espice/05-levers-gpu.md#g4-f32-derivative-lanes-on-fp64-poor-cards	G4 f32 derivative lanes on FP64-poor cards	ES-G4, ES-H2
-gpu	sources/espice/05-levers-gpu.md#g5-a-resident-newton-loop-where-the-host-is-the-bound	G5 A resident Newton loop where the host is the bound	ES-G5
-gpu	sources/espice/05-levers-gpu.md#g6-placement-by-price-on-a-datacenter-card	G6 Placement by price on a datacenter card	ES-G6; its table superseded by r4 gpu2
-gpu	sources/espice/05-levers-gpu.md#g7-the-dense-tail-of-the-device-solves	G7 The dense tail of the device solves	ES-G7
-gpu	sources/espice/05-levers-gpu.md#g8-lane-kernels-one-thread-per-instance-and-lane	G8 Lane kernels: one thread per instance and lane	ES-G8, ES-CB
-gpu	sources/espice/05-levers-gpu.md#g9-lanes-of-a-thick-circuit	G9 Lanes of a thick circuit	ES-G9
-gpu	sources/espice/08-placement.md#1-what-exists	1. What exists	not relevant: state of ESpice's branches
-gpu	sources/espice/08-placement.md#on-devperformance	On `dev/performance`	not relevant: state of ESpice's branches
-gpu	sources/espice/08-placement.md#on-origindevintegration-only	On `origin/dev/integration` only	ES-CAL
-gpu	sources/espice/08-placement.md#where-the-tree-and-the-issues-disagree	Where the tree and the issues disagree	not relevant: ESpice bookkeeping
-gpu	sources/espice/08-placement.md#2-the-decision	2. The decision	index heading
-gpu	sources/espice/08-placement.md#what-the-measurements-say-auto-should-pick	What the measurements say `auto` should pick	ES-JG, ES-FREQ; model figures superseded by r4 gpu2
-gpu	sources/espice/08-placement.md#rule-1-placement-is-a-pure-function	Rule 1: placement is a pure function	ES-R1
-gpu	sources/espice/08-placement.md#what-is-decided-when	What is decided when	ES-R1, ES-PRE, ES-RB
-gpu	sources/espice/08-placement.md#the-cost-model	The cost model	ES-RB, ES-HIST; evaluation form owned by machine, verdicts/12b-planner-and-scheduler.md
-gpu	sources/espice/08-placement.md#3-the-calibration-run	3. The calibration run	ES-CAL, ES-HK, ES-JG
-gpu	sources/espice/08-placement.md#4-gaps	4. Gaps	ES-HK, ES-RB, ES-HIST, ES-PRE, ES-G9
-gpu	sources/espice/08-placement.md#5-prior-art	5. Prior art	ES-CAL
-gpu	sources/espice/08-placement.md#6-steps	6. Steps	ES-CAL, ES-RB, ES-JG, ES-PRE
-gpu	sources/espice/08-placement.md#7-open-questions-for-the-owner	7. Open questions for the owner	ES-R1 (pure price chosen), ES-HIST; the rest ESpice's owner decisions
-gpu	sources/espice/08-placement.md#could-not-verify	Could not verify	ES-RB (bus not in its device time); superseded elsewhere by r4 gpu2
-gpu	sources/espice/13-implementation.md#state-of-the-checks	State of the checks	not relevant: test status of ESpice's branch
-gpu	sources/espice/13-implementation.md#wave-1	Wave 1	ES-C1 to ES-C7, ES-N3, ES-N7, ES-N8, ES-G1, ES-G2, ES-G3, ES-G7
-gpu	sources/espice/13-implementation.md#wave-2	Wave 2	ES-C1, ES-C8, ES-C5, ES-N3, ES-C7, ES-C6, ES-C4, ES-N6
-gpu	sources/espice/13-implementation.md#red-first-check	Red-first check	lessons-gpu.md (rule 10); method owned by machine, verdicts/12a-tests-bench-and-foundation.md
-gpu	sources/espice/13-implementation.md#c2-on-the-corpus	C2 on the corpus	ES-C2
-gpu	sources/espice/13-implementation.md#wave-3	Wave 3	ES-C1, ES-N9, ES-G2, ES-C5, ES-C3, ES-CAL, ES-RB
-gpu	sources/espice/13-implementation.md#wave-4	Wave 4	ES-C8, ES-C2, ES-C4
-gpu	sources/espice/13-implementation.md#wave-5	Wave 5	ES-N1, ES-N6, ES-N7, ES-C1, ES-C8b, ES-C5, ES-C4
-gpu	sources/espice/13-implementation.md#open-decision-a-bounded-newton-update-on-the-stepping-rungs	Open decision: a bounded Newton update on the stepping rungs	ES-DVOPT
-gpu	sources/espice/13-implementation.md#decisions-of-2026-11-11	Decisions of 2026-11-11	ES-DVOPT, ES-C4, ES-N4, ES-PAR
-gpu	sources/espice/13-implementation.md#later	Later	ES-N2, ES-N9, ES-C7, ES-G8, ES-G9
-gpu	sources/espice/13-implementation.md#order-of-the-remaining-work	Order of the remaining work	ES-ENV; the rest ESpice's schedule
-gpu	sources/espice/13-implementation.md#measured	Measured	index heading
-gpu	sources/espice/13-implementation.md#wave-2-one-releasefast-binary	Wave 2, one ReleaseFast binary	ES-C1, ES-C3, ES-C5, ES-C6, ES-C7, ES-N3, ES-N8, ES-C4, ES-C8
-gpu	sources/espice/13-implementation.md#wave-3-binary-the-c8-guard	Wave 3 binary: the C8 guard	ES-C8
-gpu	sources/espice/13-implementation.md#wave-5-binary-c8-by-part	Wave 5 binary: C8 by part	ES-C8, ES-C8b, ES-DVOPT
-gpu	sources/espice/13-implementation.md#wave-5-binary-c4-first-look	Wave 5 binary: C4, first look	ES-C4
-gpu	sources/espice/13-implementation.md#wave-6-binary-what-the-lu-levers-decide	Wave 6 binary: what the LU levers decide	ES-N1, ES-C1, ES-C8
-gpu	sources/espice/13-implementation.md#wave-3-binary-c1-and-c5-by-phase	Wave 3 binary: C1 and C5 by phase	ES-C1, ES-C5
-gpu	sources/espice/13-implementation.md#wave-3-binary-where-the-time-is-with-the-exact-set-on	Wave 3 binary: where the time is with the exact set on	ES-DVOPT; phase shares superseded by the core's own bench
-gpu	sources/espice/13-implementation.md#wave-3-censuses	Wave 3 censuses	ES-N1, ES-C1, ES-N9, ES-C7, ES-N6, ES-N7
-gpu	sources/espice/13-implementation.md#found-while-implementing	Found while implementing	ES-BUILD, ES-C1; the rest ESpice defects
-gpu	sources/espice/14-precision.md#the-short-answer	The short answer	09-toolchain-and-precision.md#the-answer
-gpu	sources/espice/14-precision.md#sources-and-method	Sources and method	not relevant: method
-gpu	sources/espice/14-precision.md#1-which-numbers-are-the-answer	1. Which numbers are the answer	09-toolchain-and-precision.md#which-numbers-may-be-narrow
-gpu	sources/espice/14-precision.md#where-newton-is-iterative-refinement	Where Newton is iterative refinement	ES-G4, ES-H2
-gpu	sources/espice/14-precision.md#where-it-stops	Where it stops	ES-DS, B8, ES-LUF32
-gpu	sources/espice/14-precision.md#what-this-repository-already-measured	What this repository already measured	ES-G4, ES-C2, lessons-gpu.md (rule 9)
-gpu	sources/espice/14-precision.md#2-multi-word-arithmetic	2. Multi-word arithmetic	index heading
-gpu	sources/espice/14-precision.md#formats	Formats	ES-F16, ES-DS, ES-TS
-gpu	sources/espice/14-precision.md#operation-counts-and-bounds	Operation counts and bounds	ES-DS, ES-TS; examples/precision_double_word.py
-gpu	sources/espice/14-precision.md#exp-log-pow	`exp`, `log`, `pow`	ES-CR, R5-K5
-gpu	sources/espice/14-precision.md#the-plain-answers	The plain answers	ES-F16, ES-DS, ES-TS, ES-I64
-gpu	sources/espice/14-precision.md#3-where-it-would-pay	3. Where it would pay	index heading
-gpu	sources/espice/14-precision.md#what-binds-today	What binds today	ES-DS (the chain argument, re-judged)
-gpu	sources/espice/14-precision.md#the-budget-per-f64-operation	The budget per f64 operation	ES-DS, ES-TS
-gpu	sources/espice/14-precision.md#bsim4s-value-path-in-pairs	BSIM4's value path in pairs	ES-DS; superseded by the straight-line kernel's counts (R5-K1)
-gpu	sources/espice/14-precision.md#the-lane-kernel-on-the-4060	The lane kernel on the 4060	ES-DS, ES-I64, ES-G4, ES-H2
-gpu	sources/espice/14-precision.md#on-a-full-rate-fp64-card-and-on-the-cpu	On a full-rate FP64 card, and on the CPU	ES-LTE32, ES-DS
-gpu	sources/espice/14-precision.md#4-mixed-precision-linear-solves	4. Mixed-precision linear solves	index heading
-gpu	sources/espice/14-precision.md#what-the-literature-proves	What the literature proves	ES-LUF32; 09-toolchain-and-precision.md#references
-gpu	sources/espice/14-precision.md#circuit-jacobians	Circuit Jacobians	ES-H3
-gpu	sources/espice/14-precision.md#newton-as-the-refinement	Newton as the refinement	ES-G4, ES-C2
-gpu	sources/espice/14-precision.md#what-breaks	What breaks	ES-LUF32
-gpu	sources/espice/14-precision.md#the-ceiling-and-what-was-measured	The ceiling, and what was measured	ES-LUF32
-gpu	sources/espice/14-precision.md#5-what-each-idea-does-to-the-contracts	5. What each idea does to the contracts	ES-DS, ES-CR; classes owned by machine
-gpu	sources/espice/14-precision.md#levers	Levers	index heading
-gpu	sources/espice/14-precision.md#h1-the-bit-census	H1 The bit census	ES-H1
-gpu	sources/espice/14-precision.md#h2-f32-lanes-on-the-confirming-iteration-only	H2 f32 lanes on the confirming iteration only	ES-H2
-gpu	sources/espice/14-precision.md#h3-a-condition-census-in-the-solver	H3 A condition census in the solver	ES-H3
-gpu	sources/espice/14-precision.md#6-verdict-and-ranking	6. Verdict and ranking	every row: ES-H1 ES-H3 ES-H2 ES-G4 ES-CR ES-I64 ES-DS ES-LTE32 ES-LUF32 ES-F16 ES-TS
-gpu	sources/espice/14-precision.md#what-this-changes-on-other-pages	What this changes on other pages	09-toolchain-and-precision.md#open (share of derivative work)
-gpu	sources/espice/14-precision.md#not-determined	Not determined	ES-H1, ES-H3, ES-DS
-gpu	sources/espice/14-precision.md#references	References	09-toolchain-and-precision.md#references
-gpu	sources/espice/16-gpu-parity.md#state	State	ES-DV, ES-LADDER, ES-HBS, ES-UIC, ES-XSTATE, ES-RB
-gpu	sources/espice/16-gpu-parity.md#1-refusals-most-valuable-first	1. Refusals, most valuable first	ES-PAR, ES-EMIR, ES-BG, ES-DLINE, ES-UIC
-gpu	sources/espice/16-gpu-parity.md#what-the-census-sizes-rows-8-and-12	What the census sizes (rows 8 and 12)	ES-DLINE, ES-HBS, ES-RB
-gpu	sources/espice/16-gpu-parity.md#2-analyses-on-the-card-today	2. Analyses on the card today	ES-SSCARD, ES-HBS, ES-FREQ
-gpu	sources/espice/16-gpu-parity.md#3-levers-of-this-branch	3. Levers of this branch	ES-FBYP, ES-LCONF, ES-ACOMB, ES-N2
-gpu	sources/espice/16-gpu-parity.md#4-options-the-host-honours-and-the-card-ignores-or-refuses	4. Options the host honours and the card ignores or refuses	ES-DV, ES-UIC
-gpu	sources/espice/16-gpu-parity.md#first-five-and-why	First five, and why	ES-DV, ES-UIC, ES-DLINE; order is ESpice's
-gpu	sources/espice/19-environment.md#kinds	Kinds	ES-ENV
-gpu	sources/espice/19-environment.md#the-variables	The variables	ES-ENV, ES-FAKE
-gpu	sources/espice/19-environment.md#where-the-rule-is-broken	Where the rule is broken	ES-ENV
-gpu	sources/espice/19-environment.md#read-with-no-doc	Read with no doc	ES-ENV
-gpu	sources/espice/19-environment.md#not-a-choice-or-not-in-the-binary	Not a choice, or not in the binary	not relevant: packaging of ESpice
-gpu	sources/espice/19-environment.md#the-route-for-tests	The route for tests	ES-ENV; not relevant to the core, whose tests set options directly
-gpu	sources/espice/19-environment.md#order-of-removal	Order of removal	not relevant: ESpice's removal plan
-gpu	sources/lead/RESEARCH-challengers.md#how-to-read-each-candidate	How to read each candidate	not relevant: labels
-gpu	sources/lead/RESEARCH-challengers.md#a-candidates	A. Candidates	index heading
-gpu	sources/lead/RESEARCH-challengers.md#a1-rail-torn-block-triangular-krylov-rtk	A1. Rail-torn block-triangular Krylov (RTK)	A1
-gpu	sources/lead/RESEARCH-challengers.md#a2-rail-block-on-the-gpu-in-f32-spmv-only-pcg-inside-f64-flexible-gmres	A2. Rail block on the GPU in f32: SpMV-only PCG inside f64 flexible GMRES	A2
-gpu	sources/lead/RESEARCH-challengers.md#a3-delta-anchored-device-contract-delta-mna	A3. Delta-anchored device contract (delta-MNA)	A3
-gpu	sources/lead/RESEARCH-challengers.md#a4-shared-factor-ensemble-newton	A4. Shared-factor ensemble Newton	A4
-gpu	sources/lead/RESEARCH-challengers.md#a5-adjoint-control-variate-monte-carlo-with-linear-model-importance-sampling	A5. Adjoint control-variate Monte Carlo with linear-model importance sampling	A5
-gpu	sources/lead/RESEARCH-challengers.md#a6-adjoint-sampled-noise-analysis	A6. Adjoint sampled-noise analysis	A6
-gpu	sources/lead/RESEARCH-challengers.md#a7-load-line-junction-limiter	A7. Load-line junction limiter	A7
-gpu	sources/lead/RESEARCH-challengers.md#a8-paradiag-transient-a-time-window-as-batched-complex-shift-solves	A8. ParaDiag transient: a time window as batched complex-shift solves	A8
-gpu	sources/lead/RESEARCH-challengers.md#a9-restart-free-one-step-integration-with-a-commitrollback-device-state-protocol	A9. Restart-free one-step integration with a commit/rollback device-state protocol	A9
-gpu	sources/lead/RESEARCH-challengers.md#a10-event-scoped-multirate	A10. Event-scoped multirate	A10
-gpu	sources/lead/RESEARCH-challengers.md#a11-lane-parallel-envelope-all-at-once-collocation-on-the-slow-axis	A11. Lane-parallel envelope: all-at-once collocation on the slow axis	A11
-gpu	sources/lead/RESEARCH-challengers.md#a12-mode-cached-piecewise-linear-exponential-engine	A12. Mode-cached piecewise-linear exponential engine	A12
-gpu	sources/lead/RESEARCH-challengers.md#a13-pull-style-assembly-from-a-contribution-map	A13. Pull-style assembly from a contribution map	A13
-gpu	sources/lead/RESEARCH-challengers.md#a14-linearly-implicit-steps-for-ensembles-fixed-work-per-lane	A14. Linearly implicit steps for ensembles (fixed work per lane)	A14
-gpu	sources/lead/RESEARCH-challengers.md#b-win-table	B. Win table	superseded by the brief section 2.5; owned by solve, 01-cost-model.md
-gpu	sources/lead/RESEARCH-challengers.md#c-architecture-hooks	C. Architecture hooks	precision roles in 09-toolchain-and-precision.md#which-numbers-may-be-narrow; the rest owned by solve, linear and machine
-gpu	sources/lead/RESEARCH-challengers.md#d-considered-and-rejected	D. Considered and rejected	card items: ES-2C, ES-GR, ES-DS, F3, A8; the rest owned by solve, linear and device
-gpu	sources/lead/RESEARCH-challengers.md#e-experiments	E. Experiments	not relevant: script list
-gpu	sources/lead/RESEARCH-challengers.md#f-sources	F. Sources	owned by machine, 14-references-and-patents.md
-gpu	sources/lead/RESEARCH-challengers-v2.md#hardware-classes-used-throughout	Hardware classes used throughout	superseded by r4 gpu T2 and T3; 08-gpu.md#what-we-measured
-gpu	sources/lead/RESEARCH-challengers-v2.md#a-critique-of-round-1	A. Critique of round 1	index heading
-gpu	sources/lead/RESEARCH-challengers-v2.md#a1-rail-torn-block-triangular-krylov-stands-at-about-half-the-claimed-ratio-superseded-by-b1	A1. Rail-torn block-triangular Krylov: **stands, at about half the claimed ratio; superseded by B1**	A1, B1
-gpu	sources/lead/RESEARCH-challengers-v2.md#a2-f32-spmv-only-pcg-on-the-rail-block-dead-as-written-survives-as-an-f32-factor-or-an-amg-v-cycle-inside-b1	A2. f32 SpMV-only PCG on the rail block: **dead as written; survives as an f32 factor or an AMG V-cycle inside B1**	A2
-gpu	sources/lead/RESEARCH-challengers-v2.md#a3-delta-anchored-device-contract-stands-on-h1-only-as-a-tolerance-class-kernel-dead-on-h0-and-h2-one-part-is-promoted-b8	A3. Delta-anchored device contract: **stands on H1 only, as a tolerance-class kernel; dead on H0 and H2; one part is promoted (B8)**	A3, ES-DS
-gpu	sources/lead/RESEARCH-challengers-v2.md#a4-shared-factor-ensemble-newton-strengthened-on-h2-fused-into-b4	A4. Shared-factor ensemble Newton: **strengthened on H2; fused into B4**	A4
-gpu	sources/lead/RESEARCH-challengers-v2.md#a5-control-variate-and-importance-sampled-monte-carlo-stands-fused-into-b4	A5. Control-variate and importance-sampled Monte Carlo: **stands; fused into B4**	A5
-gpu	sources/lead/RESEARCH-challengers-v2.md#a6-adjoint-sampled-noise-stands-on-all-three-classes	A6. Adjoint sampled noise: **stands on all three classes**	A6
-gpu	sources/lead/RESEARCH-challengers-v2.md#a7-load-line-junction-limiter-weakened-in-scope-keep-the-hook	A7. Load-line junction limiter: **weakened in scope; keep the hook**	A7
-gpu	sources/lead/RESEARCH-challengers-v2.md#a8-paradiag-transient-verdict-changed-for-h2-a-conditional-win-still-loses-on-h0-and-h1-superseded-by-b6	A8. ParaDiag transient: **verdict changed for H2: a conditional win; still loses on H0 and H1. Superseded by B6**	A8, WIN
-gpu	sources/lead/RESEARCH-challengers-v2.md#a9-tr-bdf2-with-a-commitrollback-protocol-weakened-the-protocol-stands-the-speed-claim-does-not-survive-matched-accuracy	A9. TR-BDF2 with a commit/rollback protocol: **weakened: the protocol stands, the speed claim does not survive matched accuracy**	A9
-gpu	sources/lead/RESEARCH-challengers-v2.md#a10-event-scoped-multirate-stands-as-blocked-scoped-to-h0	A10. Event-scoped multirate: **stands as blocked; scoped to H0**	A10
-gpu	sources/lead/RESEARCH-challengers-v2.md#the-rest-briefly	The rest, briefly	A11, A12, A13, A14
-gpu	sources/lead/RESEARCH-challengers-v2.md#round-1-statements-that-were-decided-by-laptop-arithmetic-redone-for-h2	Round-1 statements that were decided by laptop arithmetic, redone for H2	ES-JG, ES-FREQ; model figures superseded by r4 gpu2
-gpu	sources/lead/RESEARCH-challengers-v2.md#b-round-2-candidates	B. Round-2 candidates	index heading
-gpu	sources/lead/RESEARCH-challengers-v2.md#b1-mesh-once-torn-krylov-supersedes-a1-and-a2-fusion	B1. Mesh-once torn Krylov (supersedes A1 and A2; fusion)	B1
-gpu	sources/lead/RESEARCH-challengers-v2.md#b2-lane-shared-mesh-lane-own-cells-new-fuses-b1-with-a4	B2. Lane-shared mesh, lane-own cells (new; fuses B1 with A4)	B2
-gpu	sources/lead/RESEARCH-challengers-v2.md#b3-exact-product-dense-fronts-on-tensor-cores-new-the-owners-narrow-format-lead-applied	B3. Exact-product dense fronts on tensor cores (new; the owner's narrow-format lead applied)	B3
-gpu	sources/lead/RESEARCH-challengers-v2.md#b4-iteration-level-multilevel-monte-carlo-on-a-shared-factor-new-estimator-fuses-a4-a5-a14-and-a6s-adjoint	B4. Iteration-level multilevel Monte Carlo on a shared factor (new estimator; fuses A4, A5, A14, and A6's adjoint)	B4, B4-f32
-gpu	sources/lead/RESEARCH-challengers-v2.md#b5-one-step-machine-with-dense-output-a-cost-rule-for-the-integrator-events-located-on-the-interpolant-a-defect-audit-fuses-a9-a10-event-prediction	B5. One step machine with dense output: a cost rule for the integrator, events located on the interpolant, a defect audit (fuses A9, A10, event prediction)	B5
-gpu	sources/lead/RESEARCH-challengers-v2.md#b6-time-lanes-on-a-chain-bound-factor-supersedes-a8-h2-only	B6. Time lanes on a chain-bound factor (supersedes A8; H2 only)	B6
-gpu	sources/lead/RESEARCH-challengers-v2.md#b7-order-for-depth-on-h2-espices-m6-now-measured-on-the-synthetic-family	B7. Order for depth on H2 (ESpice's M6, now measured on the synthetic family)	B7
-gpu	sources/lead/RESEARCH-challengers-v2.md#b8-cancellation-free-charge-contract-new-all-classes-accuracy-not-speed	B8. Cancellation-free charge contract (new; all classes; accuracy, not speed)	B8
-gpu	sources/lead/RESEARCH-challengers-v2.md#c-precision-representations-what-exists-what-it-guarantees-where-it-fits-this-workload	C. Precision representations: what exists, what it guarantees, where it fits this workload	index heading
-gpu	sources/lead/RESEARCH-challengers-v2.md#c1-techniques	C.1 Techniques	B3, R2-FP8, R2-CPLX, R2-CBG, R2-ABJ, ES-LUF32
-gpu	sources/lead/RESEARCH-challengers-v2.md#c2-fit-to-each-simulator-kernel	C.2 Fit to each simulator kernel	R2-IDX, R2-DSCHUR, R2-CPLX; 09-toolchain-and-precision.md#which-numbers-may-be-narrow
-gpu	sources/lead/RESEARCH-challengers-v2.md#c3-verdict-by-hardware-class	C.3 Verdict by hardware class	B3, ES-H2, B4-f32; FP64-bound claims superseded by r4 gpu
-gpu	sources/lead/RESEARCH-challengers-v2.md#d-lower-bounds-and-how-far-each-stack-is-from-them	D. Lower bounds, and how far each stack is from them	owned by solve, 01-cost-model.md; card depth: ES-G2, F2
-gpu	sources/lead/RESEARCH-challengers-v2.md#e-revised-win-table	E. Revised win table	superseded by the brief section 2.5
-gpu	sources/lead/RESEARCH-challengers-v2.md#f-architecture-hooks-changes-and-additions-to-round-1s-list	F. Architecture hooks: changes and additions to round 1's list	09-toolchain-and-precision.md#which-numbers-may-be-narrow; B8; the rest owned by solve, linear and machine
-gpu	sources/lead/RESEARCH-challengers-v2.md#g-experiments	G. Experiments	examples/precision_exact_product.py and precision_double_word.py cut from x3a and x2
-gpu	sources/lead/RESEARCH-challengers-v2.md#h-sources	H. Sources	09-toolchain-and-precision.md#references
-gpu	sources/lead/circuit-core-build-prompt.md#1-goal-and-ground-rules	1. Goal and ground rules	not relevant: task rules
-gpu	sources/lead/circuit-core-build-prompt.md#2-what-is-already-known	2. What is already known	index heading
-gpu	sources/lead/circuit-core-build-prompt.md#20-how-far-to-trust-it	2.0 How far to trust it	not relevant: provenance
-gpu	sources/lead/circuit-core-build-prompt.md#21-the-formulation-and-analysis-collection-circuit-sim-by-hand	2.1 The formulation and analysis collection (`circuit-sim-by-hand/`)	owned by solve, 02-formulations.md
-gpu	sources/lead/circuit-core-build-prompt.md#22-espice-httpsgithubcomscourenespice	2.2 ESpice (https://github.com/Scouren/ESpice)	card rows superseded by section 2.6: ES-JG, ES-GR, ES-2C; the rest owned by solve, linear and device
-gpu	sources/lead/circuit-core-build-prompt.md#23-gompute-httpsgithubcomomarsiwygompute	2.3 Gompute (https://github.com/OmarSiwy/Gompute)	R3-GEN, R3-Z18, R3-ARG, R3-HIP
-gpu	sources/lead/circuit-core-build-prompt.md#24-vera-httpsgithubcomscourenvera	2.4 VerA (https://github.com/Scouren/VerA)	owned by device, 10-device-evaluation.md
-gpu	sources/lead/circuit-core-build-prompt.md#25-the-state-of-the-research	2.5 The state of the research	card cells: B2, B3, B6, F1, F2, R4-K4; precision: B3, ES-DS; the rest owned by solve and linear
-gpu	sources/lead/circuit-core-build-prompt.md#26-gpu-claims-what-was-measured-on-cards-and-what-is-still-a-model	2.6 GPU claims: what was measured on cards, and what is still a model	08-gpu.md#what-we-measured; every row re-read against its source
-gpu	sources/lead/circuit-core-build-prompt.md#3-decisions-taken	3. Decisions taken	R3-GEN, R3-W8, R3-Z18; combination owned by solve
-gpu	sources/lead/circuit-core-build-prompt.md#4-architecture	4. Architecture	index heading
-gpu	sources/lead/circuit-core-build-prompt.md#41-layout	4.1 Layout	not relevant: layout, built
-gpu	sources/lead/circuit-core-build-prompt.md#42-data	4.2 Data	U1; the rest owned by device
-gpu	sources/lead/circuit-core-build-prompt.md#43-kernels-and-the-execution-layer	4.3 Kernels and the execution layer	R3-GEN, R3-ARG, ES-RED
-gpu	sources/lead/circuit-core-build-prompt.md#44-device-contract	4.4 Device contract	B8, A3; the rest owned by device
-gpu	sources/lead/circuit-core-build-prompt.md#45-techniques-analyses-the-registry-and-capabilities	4.5 Techniques, analyses, the registry and capabilities	owned by machine
-gpu	sources/lead/circuit-core-build-prompt.md#46-solvers	4.6 Solvers	U3, F1, B3; the rest owned by linear
-gpu	sources/lead/circuit-core-build-prompt.md#47-the-time-loop-events-and-mixed-signal	4.7 The time loop, events and mixed-signal	owned by solve, 04-transient-and-time.md
-gpu	sources/lead/circuit-core-build-prompt.md#48-scheduler	4.8 Scheduler	owned by machine
-gpu	sources/lead/circuit-core-build-prompt.md#49-planner	4.9 Planner	ES-R1, U2, R4-DIV, R3-H1, ES-RB; the rest owned by machine
-gpu	sources/lead/circuit-core-build-prompt.md#410-testability	4.10 Testability	R3-H4; the rest owned by machine
-gpu	sources/lead/circuit-core-build-prompt.md#411-the-bottleneck-bench	4.11 The bottleneck bench	owned by machine
-gpu	sources/lead/circuit-core-build-prompt.md#5-build-order	5. Build order	not relevant: finished build order
-gpu	sources/lead/circuit-core-build-prompt.md#6-open-decisions-take-the-default-log-it	6. Open decisions (take the default, log it)	card and precision decisions: ES-PAR (11), R3-HIP and R4-RTX (8), F1 and ES-G2 (12), 09-toolchain-and-precision.md#open (1); the rest owned by others
-gpu	sources/lead/circuit-core-build-prompt.md#7-done-when	7. Done when	not relevant: finished task
-gpu	sources/lead/round3-AUDIT.md#1-rerun	1. Rerun	index heading
-gpu	sources/lead/round3-AUDIT.md#11-result-per-lane	1.1 Result per lane	not relevant: rerun log; no card or toolchain number moved
-gpu	sources/lead/round3-AUDIT.md#12-mismatches-stated-value-against-observed-value	1.2 Mismatches (stated value against observed value)	rows 16 to 18 (toolchain) change nothing quoted here; the rest owned by others
-gpu	sources/lead/round3-AUDIT.md#13-toolchain-log-and-rebuild-checks	1.3 `toolchain` log and rebuild checks	R3-GEN, 09-toolchain-and-precision.md#what-we-measured
-gpu	sources/lead/round3-AUDIT.md#2-contradictions	2. Contradictions	index heading
-gpu	sources/lead/round3-AUDIT.md#a-post-layout-depth-f1-x1-l1-and-the-real-matrices	(a) Post-layout depth: F1, X1, L1 and the real matrices	F1, L1
-gpu	sources/lead/round3-AUDIT.md#b-b1-on-real-designs-and-the-work-built-on-b1	(b) B1 on real designs, and the work built on B1	A1, B1, B2
-gpu	sources/lead/round3-AUDIT.md#c-hardware-against-round-2	(c) `hardware` against round 2	R3-55, R2-SHARE, B6, X6
-gpu	sources/lead/round3-AUDIT.md#d-sources-corrections-against-the-cited-files	(d) `sources` corrections against the cited files	owned by machine; device-LU bar in ES-RB
-gpu	sources/lead/round3-AUDIT.md#e-287-unchanged-files-compile-on-zig-0171-with-zero-errors	(e) "287 unchanged files compile on Zig 0.17.1 with zero errors"	09-toolchain-and-precision.md#what-we-measured
-gpu	sources/lead/round3-AUDIT.md#f-the-owners-ruling-against-an-accuracy-number-of-the-simulators-own	(f) The owner's ruling against "an accuracy number of the simulator's own"	09-toolchain-and-precision.md#open
-gpu	sources/lead/round3-AUDIT.md#g-the-ensemble-estimators	(g) The ensemble estimators	owned by solve, 05-other-analyses.md
-gpu	sources/lead/round3-AUDIT.md#other-contradictions-found	Other contradictions found	B2 (mesh factor per step), ES-H3 (f32 guard)
-gpu	sources/lead/round3-AUDIT.md#3-citations	3. Citations	B3 (13x, not 23x), L1 (12.4x); the rest owned by machine
-gpu	sources/lead/round3-AUDIT.md#4-overclaims	4. Overclaims	F2, X6, R3-W8; the rest owned by others
-gpu	sources/lead/round3-AUDIT.md#5-reconciled-state	5. Reconciled state	index heading
-gpu	sources/lead/round3-AUDIT.md#51-win-table	5.1 Win table	superseded by the brief section 2.5
-gpu	sources/lead/round3-AUDIT.md#52-candidates-to-register-each-with-its-kill-experiment-and-a-fallback-to-the-incumbent	5.2 Candidates to register (each with its kill experiment and a fallback to the incumbent)	R3-H1; the rest owned by others
-gpu	sources/lead/round3-AUDIT.md#53-hooks-only	5.3 Hooks only	F1, F2, F3, B2, B3, B6, X6, R3-T1, R3-T2, R3-H2, R3-H3, R3-H4, A3, B8
-gpu	sources/lead/round3-AUDIT.md#54-dead-measured-and-reproduced-here-unless-marked	5.4 Dead (measured, and reproduced here unless marked)	F3, A14, R3-55, B1; the rest owned by others
-gpu	sources/lead/round3-AUDIT.md#55-corrections-the-brief-needs	5.5 Corrections the brief needs	taken into the brief
-gpu	sources/lead/round3-AUDIT.md#56-open-decisions-for-the-owner	5.6 Open decisions for the owner	F1 (4), R3-HIP (9), R3-T1 and ES-PAR (10), ES-M0 (14); the rest owned by others
-gpu	sources/lead/round4-AUDIT.md#1-rerun	1. Rerun	R3-W8 (row 6), L1 (row 7), U2 (row 9)
-gpu	sources/lead/round4-AUDIT.md#2-gpu-from-its-files	2. `gpu`, from its files	U2, U3, F1, 08-gpu.md#what-we-measured
-gpu	sources/lead/round4-AUDIT.md#3-citations	3. Citations	L1, 08-gpu.md#references
-gpu	sources/lead/round4-AUDIT.md#4-over-reach	4. Over-reach	hardware2 cells not adopted; the rest owned by others
-gpu	sources/lead/round4-AUDIT.md#5-consistency	5. Consistency	R4-K4, 08-gpu.md#open; the rest owned by others
-gpu	sources/lead/round4-AUDIT.md#changes-to-the-brief-verified	Changes to the brief, verified	taken into the brief; card items U1, U2, R4-DIV, B3, F1
-gpu	sources/lead/round4-AUDIT.md#do-not-adopt	Do not adopt	U2, U3, B3, L1
-gpu	sources/lead/round4-AUDIT.md#still-unknown	Still unknown	CORE-46 (since run in ESpice), R4-RTX, B3; the rest owned by linear
-gpu	sources/lead/PLAN.md#binding-rules	Binding rules	owned by linear (O-NV, O-BA) and solve (O-TI)
-gpu	sources/lead/PLAN.md#what-it-should-reach	What it should reach	owned by machine, 13-against-ngspice.md
-gpu	sources/lead/PLAN.md#step-0-a-clean-base	Step 0. A clean base	owned by solve and machine
-gpu	sources/lead/PLAN.md#step-1-the-three-that-move-everything	Step 1. The three that move everything	R5-K1, R5-K5, WIN and every "What it assumed" line in verdicts/08a to 09b
-gpu	sources/lead/PLAN.md#step-2-what-is-left-around-the-model	Step 2. What is left around the model	ES-N3, A13, ES-N7; the rest owned by device
-gpu	sources/lead/PLAN.md#step-3-operating-points-and-sweeps	Step 3. Operating points and sweeps	owned by solve
-gpu	sources/lead/PLAN.md#step-4-the-linear-solver	Step 4. The linear solver	ES-C1, ES-C8, ES-FREQ; the rest owned by linear
-gpu	sources/lead/PLAN.md#step-5-close-the-gaps-to-the-original-architecture-plan	Step 5. Close the gaps to the original architecture plan	CORE-45, CORE-46, A6, B4
-gpu	sources/lead/PLAN.md#step-6-check-it-again	Step 6. Check it again	owned by device and machine
-gpu	sources/lead/PLAN.md#not-built-and-why	Not built, and why	R3-PIPE, ES-N2 (f32 iterates: R5-F32); the rest owned by linear and device
-gpu	sources/lead/FIDELITY.md#1-the-fidelity-table	1. The fidelity table	B5, A6, L1, B3, R3-H1; the rest owned by solve, linear and device
-gpu	sources/lead/FIDELITY.md#2-the-3x-plan	2. The 3x plan	superseded by PLAN.md and r5 check
-gpu	sources/lead/FIDELITY.md#3-ordered-work-list	3. Ordered work list	superseded by PLAN.md
-gpu	sources/lead/FIDELITY.md#decisions-for-the-owner	Decisions for the owner	not relevant: answered by the plan
-device	docs/research/sources/espice/01-hot-path.md	The hot path as it is	title, no result
-device	docs/research/sources/espice/01-hot-path.md	One step, one iteration	facts used in ids es-ParEval, es-C4, last-iterate; the loop itself: solve: 04-transient-and-time.md
-device	docs/research/sources/espice/01-hot-path.md	Facts a change must respect	per row: factor every iterate, bitwise factor skip, replay by column, subtree lanes: linear: 06-linear-solver.md; iteration 1 never accepted, publish x_k: last-iterate and solve: 03-operating-point-and-newton.md; limiter memory: es-limitreads; step control: solve: 04-transient-and-time.md; SIMD axis is the derivative: es-SoA; AoS rows: lay-soa; latency bypass: es-C4; ParEval: es-ParEval; 8 lanes: es-cap8; card round trip, FP64 gate: gpu: 08-gpu.md
-device	docs/research/sources/espice/12-math-and-contract.md	Math and the contract: what Gompute and VerA can give device evaluation	title, no result
-device	docs/research/sources/espice/12-math-and-contract.md	The short answer	summary of the levers: es12-M1 to es12-M8, es-N5, es-lane-eval, es12-M6
-device	docs/research/sources/espice/12-math-and-contract.md	Sources and method	not relevant: sources and method
-device	docs/research/sources/espice/12-math-and-contract.md	Where one BSIM4 evaluation goes	parent heading
-device	docs/research/sources/espice/12-math-and-contract.md	The profile	es12-branchless, es12-M5, r5-rcp-share; 10-device-evaluation.md#where-the-time-went (superseded by r5 evaluation's profile of the same function)
-device	docs/research/sources/espice/12-math-and-contract.md	`exp` and `log` inside it (inferred)	r5-eval-K5, es12-M5
-device	docs/research/sources/espice/12-math-and-contract.md	The machine code	es12-sliced, r5-rcp-share, r4-evalQ
-device	docs/research/sources/espice/12-math-and-contract.md	The source	r5-rcp-share, r5-eval-K5 (site counts)
-device	docs/research/sources/espice/12-math-and-contract.md	The seven questions	parent heading
-device	docs/research/sources/espice/12-math-and-contract.md	1. What a call costs	es12-M4, es12-G1
-device	docs/research/sources/espice/12-math-and-contract.md	2. Counts per evaluation	es12-hoist, r5-F2, es12-softplus
-device	docs/research/sources/espice/12-math-and-contract.md	3. The dual numbers	es-N5, es12-basis, r5-rcp-share
-device	docs/research/sources/espice/12-math-and-contract.md	4. Strength reductions the compiler could prove	es12-small, es12-M1, r5-rcp-share
-device	docs/research/sources/espice/12-math-and-contract.md	5. The instance axis	es-lane-eval, es-SoA, r4-M2, r5-W11
-device	docs/research/sources/espice/12-math-and-contract.md	6. Contract facts	pointer to M7: V8
-device	docs/research/sources/espice/12-math-and-contract.md	7. The GPU	es12-M6; gpu: 08-gpu.md
-device	docs/research/sources/espice/12-math-and-contract.md	Levers	parent heading
-device	docs/research/sources/espice/12-math-and-contract.md	M1 `pow` as ngspice writes it	es12-M1
-device	docs/research/sources/espice/12-math-and-contract.md	M2 Reciprocals of setup-constant divisors	r5-rcp-share
-device	docs/research/sources/espice/12-math-and-contract.md	M3 The divider in the dual family	r5-rcp-share
-device	docs/research/sources/espice/12-math-and-contract.md	M4 Fused multiply-add in Gompute's `pow`, `exp` and `log`	es12-M4
-device	docs/research/sources/espice/12-math-and-contract.md	M5 Calls: vector forms and clobbered registers	es12-M5
-device	docs/research/sources/espice/12-math-and-contract.md	M6 FP64-poor cards: the speculation policy and f32 lanes	es12-M6
-device	docs/research/sources/espice/12-math-and-contract.md	M7 Contract facts	V8, V5, es-limitreads, es12-sliced, r4-M1, r5-F2
-device	docs/research/sources/espice/12-math-and-contract.md	M8 One math provider for setup and core	es12-M8
-device	docs/research/sources/espice/12-math-and-contract.md	Closed leads	es12-branchless, es12-inline, es12-softplus, r5-eval-reverse, es12-hoist, es-N5, es-SoA
-device	docs/research/sources/espice/12-math-and-contract.md	Ranking	parent heading
-device	docs/research/sources/espice/12-math-and-contract.md	Gompute	es12-G1, es12-M4, es12-M5, es12-M8
-device	docs/research/sources/espice/12-math-and-contract.md	Measured (2026-11-11)	es12-G1, es12-M4, es12-M5, es12-M8 (measured, supersedes the estimates)
-device	docs/research/sources/espice/12-math-and-contract.md	VerA	V8, es12-M1, r5-rcp-share, es12-M6, es12-sliced, es12-M5, es12-hoist, es-limitreads, r4-M2
-device	docs/research/sources/espice/12-math-and-contract.md	In ESPice, with no dependency change	es12-M1, r3-P3, r5-rcp-share, es12-M6, es-SoA, es-lane-eval
-device	docs/research/sources/espice/12-math-and-contract.md	Not determined	mostly superseded by r4 models 4.4 (counts) and r5 evaluation; PSP103 exponents: es12-M1; `ddx` the only pin: r4-M2
-device	docs/research/sources/espice/17-self-heating.md	Self-heating for the diode (and what to do about VDMOS and the BJT)	title, no result
-device	docs/research/sources/espice/17-self-heating.md	Summary: what to build, in order	SH-diode, SH-vdmos, SH-bjt
-device	docs/research/sources/espice/17-self-heating.md	1. What ngspice computes	parent heading
-device	docs/research/sources/espice/17-self-heating.md	Diode	SH-diode, SH-limit
-device	docs/research/sources/espice/17-self-heating.md	VDMOS	SH-vdmos
-device	docs/research/sources/espice/17-self-heating.md	Gummel-Poon BJT	SH-bjt
-device	docs/research/sources/espice/17-self-heating.md	Also self-heating in ngspice, out of scope	not relevant: lists models out of scope
-device	docs/research/sources/espice/17-self-heating.md	2. How ESPice's existing self-heating models are wired	SH-diode (wiring in ESpice; no numeric test existed there)
-device	docs/research/sources/espice/17-self-heating.md	VerA gaps and unknowns	SH-limit
-device	docs/research/sources/espice/17-self-heating.md	3. GPU	SH-diode; card eligibility: gpu: 08-gpu.md
-device	docs/research/sources/espice/17-self-heating.md	4. Change list	parent heading
-device	docs/research/sources/espice/17-self-heating.md	`models/diode.va`	SH-diode
-device	docs/research/sources/espice/17-self-heating.md	`build.zig`	not relevant: ESpice's build file
-device	docs/research/sources/espice/17-self-heating.md	Frontend	not relevant: ESpice's front end; the condition itself is in SH-diode
-device	docs/research/sources/espice/17-self-heating.md	Tests that change meaning	not relevant: ESpice's tests
-device	docs/research/sources/espice/17-self-heating.md	Docs	not relevant: ESpice's documentation
-device	docs/research/sources/espice/17-self-heating.md	5. Test plan	SH-diode (14 tests; T1 named as the cheapest)
-device	docs/research/sources/espice/17-self-heating.md	6. Risks	SH-limit, SH-diode
-device	docs/research/sources/espice/17-self-heating.md	Open questions	SH-limit, SH-diode, SH-vdmos
-device	docs/research/sources/r4/models/REPORT.md	Round 4, lane `models`: production compact models through VerA on Zig 0.17.1	title, no result
-device	docs/research/sources/r4/models/REPORT.md	1. Answers in one place	r3-P3, r4-M2, r5-W11, r4-evalQ, r3-P2; 10-device-evaluation.md#what-we-measured
-device	docs/research/sources/r4/models/REPORT.md	2. VerA on Zig 0.17.1	gpu: 09-toolchain-and-precision.md
-device	docs/research/sources/r4/models/REPORT.md	3. Generated devices on 0.17.1	gpu: 09-toolchain-and-precision.md
-device	docs/research/sources/r4/models/REPORT.md	4. Measurements	parent heading
-device	docs/research/sources/r4/models/REPORT.md	4.1 Values-only against dual	r3-P3 (PSP103 superseded by the r4 audit)
-device	docs/research/sources/r4/models/REPORT.md	4.2 Vector width	r4-width8, r5-W11, r4-M2
-device	docs/research/sources/r4/models/REPORT.md	4.3 Data dependence and the lead protocol	r5-W11, V14
-device	docs/research/sources/r4/models/REPORT.md	4.4 Where an evaluation goes	r5-rcp-share, r5-eval-K5
-device	docs/research/sources/r4/models/REPORT.md	4.5 `evalQ` against `eval` and `q`	r4-evalQ (PSP103 superseded by the r4 audit)
-device	docs/research/sources/r4/models/REPORT.md	4.6 P2 (evaluate each distinct state once) on BSIM4	r3-P2, r4-M1, V8, r5-F2
-device	docs/research/sources/r4/models/REPORT.md	5. Candidates	r4-M1, r4-M2, r5-rcp-share (its M3)
-device	docs/research/sources/r4/models/REPORT.md	6. What I could not do, and what would unblock it	r5-eval-PSP, r5-eval-K6 (foundry cards still open)
-device	docs/research/sources/r4/models/REPORT.md	Experiments	not relevant: list of files
-device	docs/research/sources/r4/models/REPORT.md	Sources	not relevant: list of sources
-device	docs/research/sources/r4/models/DELTA.md	DELTA, lane `models`	title, no result
-device	docs/research/sources/r4/models/DELTA.md	Facts to add or correct	r4-evalQ, r3-P3, r4-M2, r5-W11, r5-rcp-share (PSP103 numbers superseded by the r4 audit)
-device	docs/research/sources/r4/models/DELTA.md	Win-table changes	r3-P3, r3-P2
-device	docs/research/sources/r4/models/DELTA.md	New or changed hooks	r4-M1, r4-M2, r5-rcp-share
-device	docs/research/sources/r4/models/DELTA.md	New open decisions	r3-P2
-device	docs/research/sources/r4/models/DELTA.md	Confirmed	V8, r5-W11
-device	docs/research/sources/r4/models/DELTA.md	Refuted	r3-P3, r3-P2; toolchain: gpu: 09-toolchain-and-precision.md
-device	docs/research/sources/r4/models/DELTA.md	Still unknown	r5-eval-PSP, r5-eval-K6, r4-width8
-device	docs/research/sources/r5/runtime/REPORT.md	Round 5, `runtime`: getting many cores to a fine-grained solver	title and short answer: r5-run-R1; DC pattern and sweeps: solve: 03-operating-point-and-newton.md
-device	docs/research/sources/r5/runtime/REPORT.md	1. The critical path (question 3)	parent heading: method; solve: 01-cost-model.md
-device	docs/research/sources/r5/runtime/REPORT.md	One Newton iteration of the transients	r5-run-R1, r5-run-R6; solve: 01-cost-model.md
-device	docs/research/sources/r5/runtime/REPORT.md	Whole runs: ratio to stock ngspice at 16 threads, by synchronisation cost	r5-run-R1; solve: 01-cost-model.md (upper bounds, superseded by the r5 check section 8)
-device	docs/research/sources/r5/runtime/REPORT.md	2. Candidates	R1 r5-run-R1; R2 r5-run-R2; R3 r5-run-R3; R4, R5, R7, R16 solve: 03-operating-point-and-newton.md; R6 r5-run-R6; R8 mem-pages; R9 r5-run-R9; R10 r5-run-R10; R11 pf-cross, mem-pack; R12 r5-run-R12; R13 r5-run-R13; R14 r5-run-R14; R15 r5-run-R15
-device	docs/research/sources/r5/runtime/REPORT.md	3. The questions	r5-hybrid, r5-place, r5-run-R9, r5-jump, mem-pages, mem-arena, r5-run-R3, mem-pack, pf-cross
-device	docs/research/sources/r5/runtime/REPORT.md	4. How to build the survivors	r5-run-R1, r5-run-R6, mem-pages; R4, R5, R7: solve: 03-operating-point-and-newton.md
-device	docs/research/sources/r5/runtime/REPORT.md	5. The Modal batch	superseded by r5 modal-batch: r5-run-R1, r5-run-R9, r5-run-R10
-device	docs/research/sources/r5/runtime/REPORT.md	6. Not settled	r5-run-R1 (load imbalance: r5-run-R13)
-device	docs/research/sources/r5/runtime/REPORT.md	Files	not relevant: list of files
-device	docs/research/sources/r5/evaluation/REPORT.md	Round 5, `evaluation`: the cost of one transistor evaluation	title and answer: r5-eval-K1
-device	docs/research/sources/r5/evaluation/REPORT.md	1. Where the nanoseconds go	r5-eval-K1, r5-eval-K3, r5-eval-K4, r5-eval-limit, r5-eval-every, r5-eval-const, es12-hoist, r5-eval-PSP
-device	docs/research/sources/r5/evaluation/REPORT.md	2. Candidates	r5-eval-K1 to K6, r5-eval-flags, r5-eval-GaC, r5-W11, r5-eval-const, r5-eval-reverse, r5-eval-rcp, r3-P3, r5-eval-f32, r5-eval-freeze, r1-tables, r5-MCAST
-device	docs/research/sources/r5/evaluation/REPORT.md	3. K1 to K5: how to build it	r5-eval-K1 to K5, W7, r5-check-oracle; 10-device-evaluation.md#what-to-do
-device	docs/research/sources/r5/evaluation/REPORT.md	4. The 13 cases	superseded by the r5 check, section 8; machine: 13-against-ngspice.md
-device	docs/research/sources/r5/evaluation/REPORT.md	5. Not settled	r5-eval-K6, r5-eval-PSP; Zen 4 time settled by r5 modal-batch: r5-eval-K1
-device	docs/research/sources/r5/audit-loops/REPORT.md	Hot-path audit, scope `loops`	title, no result
-device	docs/research/sources/r5/audit-loops/REPORT.md	0. Bugs in the code	bugs 1 and 2 (even shooting steps, cancelled rows): solve: 05-other-analyses.md, machine: 12-planner-scheduler-and-tests.md; bug 3: r5-F1
-device	docs/research/sources/r5/audit-loops/REPORT.md	1. The lead's questions	r5-F1, r5-F2, r5-rotate, r5-F5, mem-wave
-device	docs/research/sources/r5/audit-loops/REPORT.md	2. Heavy functions and their shares	shares: 10-device-evaluation.md#what-we-measured; r5-eval-limit; other analyses: solve: 05-other-analyses.md
-device	docs/research/sources/r5/audit-loops/REPORT.md	3. Verdicts	per function: r5-eval-K1 (1, 2, 5), r5-F2 (3), r5-F1 (4), pf-read (6), bott-4 and r5-run-R3 (7), fid-W2 (8), r5-F5 (9 to 11), W7 (13), mem-arena (14, 15), r5-F8 (17), r5-F7 (21); rows 12, 16, 18 to 20: machine: 12-planner-scheduler-and-tests.md
-device	docs/research/sources/r5/audit-loops/REPORT.md	4. Prefetching, stream by stream	pf-stage, lay-tiles, pf-read, mem-latency
-device	docs/research/sources/r5/audit-loops/REPORT.md	5. Fails, by cost	F1 r5-F1; F2 r5-F2; F3 mem-pages, mem-arena; F4 r5-F4; F5 r5-F5; F6 r5-run-R2, fid-W2; F7 r5-F7; F8 r5-F8; F9 r5-eval-K5
-device	docs/research/sources/r5/audit-loops/REPORT.md	6. The allocator view	mem-arena, mem-align, mem-wave, r4-numa
-device	docs/research/sources/r5/audit-loops/REPORT.md	7. Checks for every build	gate
-device	docs/research/sources/r5/audit-loops/REPORT.md	8. What I distrust	r5-F1 (Zen 4 unproven)
-device	docs/research/sources/r5/modal-batch/REPORT.md	Round 5: the multi-core batch on Modal	title, no result
-device	docs/research/sources/r5/modal-batch/REPORT.md	Host	r5-place, r5-run-R14
-device	docs/research/sources/r5/modal-batch/REPORT.md	Kill lines	K1 and K5 r5-run-R9; K2 r5-run-R1, r5-run-R6; K3 r5-run-R10; K4 mem-pack, pf-cross; S6 r5-S6; S2, S5: linear: 06-linear-solver.md; R4 r5-pipe and solve: 04-transient-and-time.md; kernel r5-eval-K1
-device	docs/research/sources/r5/modal-batch/REPORT.md	The BSIM4 kernel (us an iterate, EPYC, median)	adm-awake, r5-run-R1, r4-bwcap, r4-width8
-device	docs/research/sources/r5/modal-batch/REPORT.md	What it means for the plan	r5-run-R1, r5-run-R6, r5-run-R10, mem-pack, r5-pipe, r5-S6
-device	docs/research/sources/r5/modal-batch/REPORT.md	Spend	not relevant: spending
-device	docs/research/sources/r5/check/REPORT.md	Round 5: independent check	title, no result
-device	docs/research/sources/r5/check/REPORT.md	1. Corrections, by what they cost the plan	1, 2, 3, 7: linear: 06-linear-solver.md; 4 r5-check-NaN; 5 adm-awake; 6 solve: 03-operating-point-and-newton.md
-device	docs/research/sources/r5/check/REPORT.md	2. Solver S1 and S6	linear: 06-linear-solver.md
-device	docs/research/sources/r5/check/REPORT.md	3. Runtime R4: confirmed, and the rise explained	solve: 03-operating-point-and-newton.md
-device	docs/research/sources/r5/check/REPORT.md	4. Timeloop R2 and small S4	solve: 03-operating-point-and-newton.md
-device	docs/research/sources/r5/check/REPORT.md	5. Solver S4 and S5 on the mesh	linear: 06-linear-solver.md; solve: 03-operating-point-and-newton.md
-device	docs/research/sources/r5/check/REPORT.md	6. Evaluation K1	r5-eval-K1, r5-check-NaN, r5-check-oracle, r5-check-denormal, r5-eval-limit
-device	docs/research/sources/r5/check/REPORT.md	7. Interactions	r5-pending, r5-R1, r5-S2, r5-run-R13, r5-pipe, adm-awake; S1 with partial refactor: linear: 06-linear-solver.md; R2: solve: 03-operating-point-and-newton.md
-device	docs/research/sources/r5/check/REPORT.md	8. Combined estimate, 16 cores against stock ngspice at 16 threads	machine: 13-against-ngspice.md; r5-F5
-device	docs/research/sources/r5/check/REPORT.md	9. What the plan should not rely on	r5-run-R1; rest linear: 06-linear-solver.md, solve: 03-operating-point-and-newton.md
-device	docs/research/sources/r5/check/REPORT.md	10. Not settled	r5-R1, r4-width8
-device	research/multicore/REPORT.md	The core against stock ngspice 45.2 with OpenMP on 32 cores (FIDELITY.md W14, and W1's pool numbers)	title, no result
-device	research/multicore/REPORT.md	Summary	machine: 13-against-ngspice.md; 11-cpu-architecture.md#what-we-measured
-device	research/multicore/REPORT.md	1. The host	r5-place; machine: 13-against-ngspice.md
-device	research/multicore/REPORT.md	2. What was built and how it ran	not relevant: how it was built and run: machine: 13-against-ngspice.md
-device	research/multicore/REPORT.md	3. The core as built from the archive (r2)	r5-run-R2, r5-run-R3, fid-W2; tables: machine: 13-against-ngspice.md
-device	research/multicore/REPORT.md	4. Stock ngspice with OpenMP	machine: 13-against-ngspice.md
-device	research/multicore/REPORT.md	5. The core on this host's machine file (r4)	machine: 13-against-ngspice.md; machine file: machine: 12-planner-scheduler-and-tests.md
-device	research/multicore/REPORT.md	6. The pool	r5-F7, r5-run-R9; 11-cpu-architecture.md#what-we-measured
-device	research/multicore/REPORT.md	7. The calibrated machine file	es-cap8; machine: 12-planner-scheduler-and-tests.md
-device	research/multicore/REPORT.md	8. FIDELITY.md section 2 against the measurement	machine: 13-against-ngspice.md; r5-run-R1 (W1)
-device	research/multicore/REPORT.md	9. Rerun	not relevant: how to rerun: machine: 13-against-ngspice.md
-device	research/multicore/SPEND.md	SPEND ledger, builder `multicore` (FIDELITY.md W14 and W1)	not relevant: spending ledger
-device	research/multicore/SPEND.md	Image	not relevant: spending ledger
-device	research/multicore/SPEND.md	CPU containers	not relevant: spending ledger
-device	research/multicore/SPEND.md	Totals	not relevant: spending ledger
-device	docs/DEVICE_INTERFACE.md	The device interface	title, no result
-device	docs/DEVICE_INTERFACE.md	1. What the solver wants from a device	V1, V2
-device	docs/DEVICE_INTERFACE.md	2. Declarations	parent heading
-device	docs/DEVICE_INTERFACE.md	Required	V1, V2, V4
-device	docs/DEVICE_INTERFACE.md	Optional	V5, V7, V8, V10, V11, V18, V21, V22, r4-M1, es-limitreads
-device	docs/DEVICE_INTERFACE.md	3. Scalar families	r3-T2, V4, V5
-device	docs/DEVICE_INTERFACE.md	4. The evaluation kernel	r4-evalQ, es-ParEval; card entries: gpu: 08-gpu.md
-device	docs/DEVICE_INTERFACE.md	5. Batches, instance classes and the circuit	V2, V8, r3-P2, lay-soa
-device	docs/DEVICE_INTERFACE.md	6. State, time, events and digital blocks	V10, V11, dev-digital
-device	docs/DEVICE_INTERFACE.md	7. Requests to VerA	V1 V1; V2 and V3 V2; V4 V4; V5 V5; V6 r4-M2; V7 V7; V8 V8; V9 r4-M1; V10 V10; V11 to V13 V11; V14 V14; V15 no result; V16 V1; V17 and V19 V17; V18 V18; V20 r5-rcp-share
-device	docs/DEVICE_INTERFACE.md	8. Room left, not built	dev-JVP, dev-dfdp, V18, r1-A7, r2-B8, r1-A3, V11, V21
-device	docs/DEVICE_INTERFACE.md	9. VerA-generated devices: the temporary mapping	V2, V17, r5-eval-PSP (models that do not map)
-device	docs/research/sources/lead/RESEARCH-challengers.md	Challengers to the incumbent simulator core	title and platform facts: gpu: 08-gpu.md
-device	docs/research/sources/lead/RESEARCH-challengers.md	How to read each candidate	not relevant: reading guide
-device	docs/research/sources/lead/RESEARCH-challengers.md	A. Candidates	parent heading
-device	docs/research/sources/lead/RESEARCH-challengers.md	A1. Rail-torn block-triangular Krylov (RTK)	A1 linear: 07-large-and-post-layout.md
-device	docs/research/sources/lead/RESEARCH-challengers.md	A2. Rail block on the GPU in f32: SpMV-only PCG inside f64 flexible GMRES	A2 linear: 07-large-and-post-layout.md
-device	docs/research/sources/lead/RESEARCH-challengers.md	A3. Delta-anchored device contract (delta-MNA)	A3 r1-A3
-device	docs/research/sources/lead/RESEARCH-challengers.md	A4. Shared-factor ensemble Newton	A4 solve: 05-other-analyses.md
-device	docs/research/sources/lead/RESEARCH-challengers.md	A5. Adjoint control-variate Monte Carlo with linear-model importance sampling	A5 solve: 05-other-analyses.md
-device	docs/research/sources/lead/RESEARCH-challengers.md	A6. Adjoint sampled-noise analysis	A6 solve: 05-other-analyses.md
-device	docs/research/sources/lead/RESEARCH-challengers.md	A7. Load-line junction limiter	A7 r1-A7; solve: 03-operating-point-and-newton.md
-device	docs/research/sources/lead/RESEARCH-challengers.md	A8. ParaDiag transient: a time window as batched complex-shift solves	A8 solve: 04-transient-and-time.md
-device	docs/research/sources/lead/RESEARCH-challengers.md	A9. Restart-free one-step integration with a commit/rollback device-state protocol	A9 V10; solve: 04-transient-and-time.md
-device	docs/research/sources/lead/RESEARCH-challengers.md	A10. Event-scoped multirate	A10 solve: 04-transient-and-time.md
-device	docs/research/sources/lead/RESEARCH-challengers.md	A11. Lane-parallel envelope: all-at-once collocation on the slow axis	A11 solve: 05-other-analyses.md
-device	docs/research/sources/lead/RESEARCH-challengers.md	A12. Mode-cached piecewise-linear exponential engine	A12 solve: 04-transient-and-time.md
-device	docs/research/sources/lead/RESEARCH-challengers.md	A13. Pull-style assembly from a contribution map	A13 es-ParEval, bott-4
-device	docs/research/sources/lead/RESEARCH-challengers.md	A14. Linearly implicit steps for ensembles (fixed work per lane)	A14 solve: 04-transient-and-time.md
-device	docs/research/sources/lead/RESEARCH-challengers.md	B. Win table	superseded by the r3 audit 5.1 and the brief 2.5; solve: 01-cost-model.md
-device	docs/research/sources/lead/RESEARCH-challengers.md	C. Architecture hooks	hook 8 V11, dev-JVP, dev-dfdp, r1-A3, r1-A7; hook 9 V10; others: linear: 06-linear-solver.md, solve: 04-transient-and-time.md, solve: 05-other-analyses.md, machine: 12-planner-scheduler-and-tests.md
-device	docs/research/sources/lead/RESEARCH-challengers.md	D. Considered and rejected	tables: r1-tables; f32 pairs: gpu: 09-toolchain-and-precision.md; others: solve: 04-transient-and-time.md, solve: 05-other-analyses.md, linear: 07-large-and-post-layout.md
-device	docs/research/sources/lead/RESEARCH-challengers.md	E. Experiments	not relevant: experiments
-device	docs/research/sources/lead/RESEARCH-challengers.md	F. Sources	machine: 14-references-and-patents.md
-device	docs/research/sources/lead/RESEARCH-challengers-v2.md	Challengers, round 2: critique, better candidates, precision representations, lower bounds	title, no result
-device	docs/research/sources/lead/RESEARCH-challengers-v2.md	Hardware classes used throughout	gpu: 08-gpu.md
-device	docs/research/sources/lead/RESEARCH-challengers-v2.md	A. Critique of round 1	parent heading
-device	docs/research/sources/lead/RESEARCH-challengers-v2.md	A1. Rail-torn block-triangular Krylov: **stands, at about half the claimed ratio; superseded by B1**	A1 linear: 07-large-and-post-layout.md
-device	docs/research/sources/lead/RESEARCH-challengers-v2.md	A2. f32 SpMV-only PCG on the rail block: **dead as written; survives as an f32 factor or an AMG V-cycle inside B1**	A2 linear: 07-large-and-post-layout.md
-device	docs/research/sources/lead/RESEARCH-challengers-v2.md	A3. Delta-anchored device contract: **stands on H1 only, as a tolerance-class kernel; dead on H0 and H2; one part is promoted (B8)**	A3 r1-A3; B8 r2-B8
-device	docs/research/sources/lead/RESEARCH-challengers-v2.md	A4. Shared-factor ensemble Newton: **strengthened on H2; fused into B4**	A4 solve: 05-other-analyses.md
-device	docs/research/sources/lead/RESEARCH-challengers-v2.md	A5. Control-variate and importance-sampled Monte Carlo: **stands; fused into B4**	A5 solve: 05-other-analyses.md
-device	docs/research/sources/lead/RESEARCH-challengers-v2.md	A6. Adjoint sampled noise: **stands on all three classes**	A6 solve: 05-other-analyses.md
-device	docs/research/sources/lead/RESEARCH-challengers-v2.md	A7. Load-line junction limiter: **weakened in scope; keep the hook**	A7 r1-A7
-device	docs/research/sources/lead/RESEARCH-challengers-v2.md	A8. ParaDiag transient: **verdict changed for H2: a conditional win; still loses on H0 and H1. Superseded by B6**	A8 solve: 04-transient-and-time.md
-device	docs/research/sources/lead/RESEARCH-challengers-v2.md	A9. TR-BDF2 with a commit/rollback protocol: **weakened: the protocol stands, the speed claim does not survive matched accuracy**	A9 solve: 04-transient-and-time.md
-device	docs/research/sources/lead/RESEARCH-challengers-v2.md	A10. Event-scoped multirate: **stands as blocked; scoped to H0**	A10 solve: 04-transient-and-time.md
-device	docs/research/sources/lead/RESEARCH-challengers-v2.md	The rest, briefly	A11, A12, A14: solve: 04-transient-and-time.md, solve: 05-other-analyses.md; A13 es-ParEval
-device	docs/research/sources/lead/RESEARCH-challengers-v2.md	Round-1 statements that were decided by laptop arithmetic, redone for H2	gpu: 08-gpu.md
-device	docs/research/sources/lead/RESEARCH-challengers-v2.md	B. Round-2 candidates	parent heading
-device	docs/research/sources/lead/RESEARCH-challengers-v2.md	B1. Mesh-once torn Krylov (supersedes A1 and A2; fusion)	B1 linear: 07-large-and-post-layout.md
-device	docs/research/sources/lead/RESEARCH-challengers-v2.md	B2. Lane-shared mesh, lane-own cells (new; fuses B1 with A4)	B2 linear: 07-large-and-post-layout.md
-device	docs/research/sources/lead/RESEARCH-challengers-v2.md	B3. Exact-product dense fronts on tensor cores (new; the owner's narrow-format lead applied)	B3 gpu: 09-toolchain-and-precision.md
-device	docs/research/sources/lead/RESEARCH-challengers-v2.md	B4. Iteration-level multilevel Monte Carlo on a shared factor (new estimator; fuses A4, A5, A14, and A6's adjoint)	B4 solve: 05-other-analyses.md
-device	docs/research/sources/lead/RESEARCH-challengers-v2.md	B5. One step machine with dense output: a cost rule for the integrator, events located on the interpolant, a defect audit (fuses A9, A10, event prediction)	B5 solve: 04-transient-and-time.md
-device	docs/research/sources/lead/RESEARCH-challengers-v2.md	B6. Time lanes on a chain-bound factor (supersedes A8; H2 only)	B6 solve: 04-transient-and-time.md
-device	docs/research/sources/lead/RESEARCH-challengers-v2.md	B7. Order for depth on H2 (ESpice's M6, now measured on the synthetic family)	B7 linear: 07-large-and-post-layout.md
-device	docs/research/sources/lead/RESEARCH-challengers-v2.md	B8. Cancellation-free charge contract (new; all classes; accuracy, not speed)	B8 r2-B8
-device	docs/research/sources/lead/RESEARCH-challengers-v2.md	C. Precision representations: what exists, what it guarantees, where it fits this workload	gpu: 09-toolchain-and-precision.md
-device	docs/research/sources/lead/RESEARCH-challengers-v2.md	C.1 Techniques	gpu: 09-toolchain-and-precision.md
-device	docs/research/sources/lead/RESEARCH-challengers-v2.md	C.2 Fit to each simulator kernel	gpu: 09-toolchain-and-precision.md; device row: r1-A3, r5-eval-f32
-device	docs/research/sources/lead/RESEARCH-challengers-v2.md	C.3 Verdict by hardware class	gpu: 09-toolchain-and-precision.md
-device	docs/research/sources/lead/RESEARCH-challengers-v2.md	D. Lower bounds, and how far each stack is from them	solve: 01-cost-model.md; the pre-layout bound (11,382 flops an evaluation) is superseded by r5-eval-K1's 1,592 operations
-device	docs/research/sources/lead/RESEARCH-challengers-v2.md	E. Revised win table	superseded by the r3 audit 5.1
-device	docs/research/sources/lead/RESEARCH-challengers-v2.md	F. Architecture hooks: changes and additions to round 1's list	hook 10 r2-B8; others: linear: 06-linear-solver.md, solve: 04-transient-and-time.md, solve: 05-other-analyses.md, machine: 12-planner-scheduler-and-tests.md
-device	docs/research/sources/lead/RESEARCH-challengers-v2.md	G. Experiments	not relevant: experiments
-device	docs/research/sources/lead/RESEARCH-challengers-v2.md	H. Sources	machine: 14-references-and-patents.md
-device	docs/research/sources/lead/round3-AUDIT.md	Round 3 audit	title, no result
-device	docs/research/sources/lead/round3-AUDIT.md	1. Rerun	parent heading
-device	docs/research/sources/lead/round3-AUDIT.md	1.1 Result per lane	not relevant: rerun verdicts: machine: 12-planner-scheduler-and-tests.md
-device	docs/research/sources/lead/round3-AUDIT.md	1.2 Mismatches (stated value against observed value)	rows 1, 2 r3-P2; others by lane: linear: 07-large-and-post-layout.md, solve: 04-transient-and-time.md, gpu: 09-toolchain-and-precision.md
-device	docs/research/sources/lead/round3-AUDIT.md	1.3 `toolchain` log and rebuild checks	gpu: 09-toolchain-and-precision.md
-device	docs/research/sources/lead/round3-AUDIT.md	2. Contradictions	parent heading
-device	docs/research/sources/lead/round3-AUDIT.md	(a) Post-layout depth: F1, X1, L1 and the real matrices	linear: 07-large-and-post-layout.md
-device	docs/research/sources/lead/round3-AUDIT.md	(b) B1 on real designs, and the work built on B1	linear: 07-large-and-post-layout.md
-device	docs/research/sources/lead/round3-AUDIT.md	(c) `hardware` against round 2	gpu: 08-gpu.md; eight threads: es-cap8
-device	docs/research/sources/lead/round3-AUDIT.md	(d) `sources` corrections against the cited files	machine: 12-planner-scheduler-and-tests.md
-device	docs/research/sources/lead/round3-AUDIT.md	(e) "287 unchanged files compile on Zig 0.17.1 with zero errors"	gpu: 09-toolchain-and-precision.md
-device	docs/research/sources/lead/round3-AUDIT.md	(f) The owner's ruling against "an accuracy number of the simulator's own"	r3-P3; linear: 07-large-and-post-layout.md, solve: 05-other-analyses.md
-device	docs/research/sources/lead/round3-AUDIT.md	(g) The ensemble estimators	solve: 05-other-analyses.md
-device	docs/research/sources/lead/round3-AUDIT.md	Other contradictions found	linear: 07-large-and-post-layout.md, gpu: 09-toolchain-and-precision.md
-device	docs/research/sources/lead/round3-AUDIT.md	3. Citations	machine: 14-references-and-patents.md
-device	docs/research/sources/lead/round3-AUDIT.md	4. Overclaims	P1 to P3: r3-P1, r3-P2, r3-P3; others by lane: machine: 12-planner-scheduler-and-tests.md
-device	docs/research/sources/lead/round3-AUDIT.md	5. Reconciled state	parent heading
-device	docs/research/sources/lead/round3-AUDIT.md	5.1 Win table	solve: 01-cost-model.md; r3-P1, r3-P2
-device	docs/research/sources/lead/round3-AUDIT.md	5.2 Candidates to register (each with its kill experiment and a fallback to the incumbent)	6 r3-P1, r3-P2; others: linear: 07-large-and-post-layout.md, solve: 03-operating-point-and-newton.md, solve: 04-transient-and-time.md, solve: 05-other-analyses.md, machine: 12-planner-scheduler-and-tests.md
-device	docs/research/sources/lead/round3-AUDIT.md	5.3 Hooks only	X10 is under dead; T2 r3-T2; T1 gpu: 08-gpu.md; A3 r1-A3; A7 r1-A7; B8 r2-B8; P3 r3-P3; others: linear: 06-linear-solver.md, linear: 07-large-and-post-layout.md, solve: 04-transient-and-time.md, solve: 05-other-analyses.md
-device	docs/research/sources/lead/round3-AUDIT.md	5.4 Dead (measured, and reproduced here unless marked)	tables r1-tables; equality saturation r3-X10; A7 on MOS r1-A7; others: linear: 07-large-and-post-layout.md, solve: 03-operating-point-and-newton.md, solve: 04-transient-and-time.md, solve: 05-other-analyses.md
-device	docs/research/sources/lead/round3-AUDIT.md	5.5 Corrections the brief needs	gpu: 09-toolchain-and-precision.md; machine: 12-planner-scheduler-and-tests.md
-device	docs/research/sources/lead/round3-AUDIT.md	5.6 Open decisions for the owner	2 r3-P3; 6 r3-P2; 13 V7, V8, V11; others: machine: 12-planner-scheduler-and-tests.md
-device	docs/research/sources/lead/round4-AUDIT.md	Round 4 audit	title, no result
-device	docs/research/sources/lead/round4-AUDIT.md	1. Rerun	r3-P3, r4-evalQ (PSP103 corrected); others by lane: machine: 12-planner-scheduler-and-tests.md
-device	docs/research/sources/lead/round4-AUDIT.md	2. `gpu`, from its files	gpu: 08-gpu.md
-device	docs/research/sources/lead/round4-AUDIT.md	3. Citations	machine: 14-references-and-patents.md
-device	docs/research/sources/lead/round4-AUDIT.md	4. Over-reach	`models` 1 to 3: r5-W11, r4-width8; others: linear: 07-large-and-post-layout.md, solve: 04-transient-and-time.md, gpu: 08-gpu.md
-device	docs/research/sources/lead/round4-AUDIT.md	5. Consistency	r3-P3; linear: 07-large-and-post-layout.md, gpu: 08-gpu.md
-device	docs/research/sources/lead/round4-AUDIT.md	Changes to the brief, verified	6 ng-bypass; 10 to 12 r4-M2, r5-W11, r3-P3, r4-evalQ; 21 r3-P2; 27 r3-P3; 31 r4-width8; 33 lay-soa; 34 r4-M1, r4-M2, V14; others: gpu: 08-gpu.md, gpu: 09-toolchain-and-precision.md, linear: 07-large-and-post-layout.md, solve: 03-operating-point-and-newton.md, solve: 04-transient-and-time.md, solve: 05-other-analyses.md, machine: 12-planner-scheduler-and-tests.md
-device	docs/research/sources/lead/round4-AUDIT.md	Do not adopt	1 r3-P3, r4-evalQ; others: machine: 12-planner-scheduler-and-tests.md
-device	docs/research/sources/lead/round4-AUDIT.md	Still unknown	r5-eval-PSP, r5-eval-K6; others: gpu: 08-gpu.md
-device	docs/research/sources/lead/circuit-core-build-prompt.md	Circuit-solver core: research digest, plan and build brief	title, no result
-device	docs/research/sources/lead/circuit-core-build-prompt.md	1. Goal and ground rules	machine: 12-planner-scheduler-and-tests.md
-device	docs/research/sources/lead/circuit-core-build-prompt.md	2. What is already known	parent heading
-device	docs/research/sources/lead/circuit-core-build-prompt.md	2.0 How far to trust it	machine: 12-planner-scheduler-and-tests.md
-device	docs/research/sources/lead/circuit-core-build-prompt.md	2.1 The formulation and analysis collection (`circuit-sim-by-hand/`)	solve: 02-formulations.md
-device	docs/research/sources/lead/circuit-core-build-prompt.md	2.2 ESpice (https://github.com/Scouren/ESpice)	bypass es-C4, ng-bypass; threads es-cap8, es-ParEval; `exp` share r5-eval-K5; closed list: solve: 03-operating-point-and-newton.md, linear: 06-linear-solver.md, linear: 07-large-and-post-layout.md; the rest: gpu: 08-gpu.md, solve: 04-transient-and-time.md
-device	docs/research/sources/lead/circuit-core-build-prompt.md	2.3 Gompute (https://github.com/OmarSiwy/Gompute)	gpu: 09-toolchain-and-precision.md
-device	docs/research/sources/lead/circuit-core-build-prompt.md	2.4 VerA (https://github.com/Scouren/VerA)	r4-M2, r5-W11, r3-P3, r4-evalQ, V8, V10, dev-digital
-device	docs/research/sources/lead/circuit-core-build-prompt.md	2.5 The state of the research	6 r3-P1, r3-P2; hooks P3 r3-P3, A7 r1-A7, B8 r2-B8, A3 r1-A3, T2 r3-T2, T1 and K4 gpu: 08-gpu.md; dead: r3-X10, r1-tables, r4-width8; others: solve: 01-cost-model.md, linear: 07-large-and-post-layout.md, solve: 03-operating-point-and-newton.md, solve: 04-transient-and-time.md, solve: 05-other-analyses.md, gpu: 09-toolchain-and-precision.md
-device	docs/research/sources/lead/circuit-core-build-prompt.md	2.6 GPU claims: what was measured on cards, and what is still a model	gpu: 08-gpu.md
-device	docs/research/sources/lead/circuit-core-build-prompt.md	3. Decisions taken	gpu: 09-toolchain-and-precision.md; width r4-width8; solve: 02-formulations.md
-device	docs/research/sources/lead/circuit-core-build-prompt.md	4. Architecture	parent heading
-device	docs/research/sources/lead/circuit-core-build-prompt.md	4.1 Layout	machine: 12-planner-scheduler-and-tests.md
-device	docs/research/sources/lead/circuit-core-build-prompt.md	4.2 Data	lay-soa, r3-P2; classes: linear: 07-large-and-post-layout.md
-device	docs/research/sources/lead/circuit-core-build-prompt.md	4.3 Kernels and the execution layer	r5-eval-K1, r5-run-R3, es-ParEval; launches: gpu: 08-gpu.md
-device	docs/research/sources/lead/circuit-core-build-prompt.md	4.4 Device contract	V1, V2, V7, V8, V10, V11, r4-M1, r4-M2, V14, dev-JVP, dev-dfdp, r2-B8, r1-A3, r1-A7, bott-4
-device	docs/research/sources/lead/circuit-core-build-prompt.md	4.5 Techniques, analyses, the registry and capabilities	machine: 12-planner-scheduler-and-tests.md
-device	docs/research/sources/lead/circuit-core-build-prompt.md	4.6 Solvers	linear: 06-linear-solver.md
-device	docs/research/sources/lead/circuit-core-build-prompt.md	4.7 The time loop, events and mixed-signal	solve: 04-transient-and-time.md
-device	docs/research/sources/lead/circuit-core-build-prompt.md	4.8 Scheduler	machine: 12-planner-scheduler-and-tests.md
-device	docs/research/sources/lead/circuit-core-build-prompt.md	4.9 Planner	machine: 12-planner-scheduler-and-tests.md
-device	docs/research/sources/lead/circuit-core-build-prompt.md	4.10 Testability	gate; machine: 12-planner-scheduler-and-tests.md
-device	docs/research/sources/lead/circuit-core-build-prompt.md	4.11 The bottleneck bench	machine: 12-planner-scheduler-and-tests.md
-device	docs/research/sources/lead/circuit-core-build-prompt.md	5. Build order	machine: 12-planner-scheduler-and-tests.md
-device	docs/research/sources/lead/circuit-core-build-prompt.md	6. Open decisions (take the default, log it)	2 r3-P3; 11 r3-P1; 12 r3-P2, V7; others: machine: 12-planner-scheduler-and-tests.md
-device	docs/research/sources/lead/circuit-core-build-prompt.md	7. Done when	machine: 12-planner-scheduler-and-tests.md
-device	docs/research/sources/lead/PLAN.md	The build plan: 3x stock ngspice on every case	title: status and the owner's order of 2026-12-22 (architecture before optimisation): 10-device-evaluation.md#where-it-lives-in-the-code
-device	docs/research/sources/lead/PLAN.md	Binding rules	O-BA r5-patent-replay; interface rule V22; bytes and properties 11-cpu-architecture.md#the-five-properties-and-how-each-is-proved; O-TI solve: 04-transient-and-time.md; O-NV linear: 06-linear-solver.md
-device	docs/research/sources/lead/PLAN.md	What it should reach	machine: 13-against-ngspice.md
-device	docs/research/sources/lead/PLAN.md	Step 0. A clean base	assertion r5-F1; gate gate; `sens` r5-F8; others: solve: 04-transient-and-time.md, solve: 05-other-analyses.md, machine: 12-planner-scheduler-and-tests.md
-device	docs/research/sources/lead/PLAN.md	Step 1. The three that move everything	1A r5-eval-K1; 1B r5-run-R1, r5-run-R2, r5-run-R9, adm-awake; 1C r5-R1, r5-kink
-device	docs/research/sources/lead/PLAN.md	Step 2. What is left around the model	r5-S2, r5-S3, r5-F2, r5-rotate, r5-F5, r5-F4, mem-arena, mem-pages, mem-align, pf-stage
-device	docs/research/sources/lead/PLAN.md	Step 3. Operating points and sweeps	solve: 03-operating-point-and-newton.md
-device	docs/research/sources/lead/PLAN.md	Step 4. The linear solver	linear: 06-linear-solver.md
-device	docs/research/sources/lead/PLAN.md	Step 5. Close the gaps to the original architecture plan	flicker V18; device parameters dev-dfdp; others: solve: 05-other-analyses.md, gpu: 08-gpu.md
-device	docs/research/sources/lead/PLAN.md	Step 6. Check it again	mem-lines, mem-stream, gate
-device	docs/research/sources/lead/PLAN.md	Not built, and why	sorting r5-W11; tree-parallel r5-run-R12; prefetch pf-read, pf-solver, pf-cross; padding r5-run-R10; pipelining r5-pipe; teams r5-S6; tables r1-tables; f32 r5-eval-f32; last iteration last-iterate; others: linear: 06-linear-solver.md, solve: 04-transient-and-time.md
-device	docs/research/sources/lead/FIDELITY.md	Fidelity: what the research chose, what `main` built, and the way to 3x	title, no result
-device	docs/research/sources/lead/FIDELITY.md	1. The fidelity table	rows 2 V21; 7 r5-F2; 21 r3-P2, r3-P1; 22 V22; 10 V18; 11 dev-dfdp; 29 r5-run-R2, r5-run-R9; 34 r4-M1, r4-M2, V14, V22; 35 fid-W11, r5-eval-K1; others: linear: 06-linear-solver.md, linear: 07-large-and-post-layout.md, solve: 03-operating-point-and-newton.md, solve: 04-transient-and-time.md, solve: 05-other-analyses.md, machine: 12-planner-scheduler-and-tests.md
-device	docs/research/sources/lead/FIDELITY.md	2. The 3x plan	superseded by the r5 check section 8; W1 r5-run-R1; machine: 13-against-ngspice.md
-device	docs/research/sources/lead/FIDELITY.md	3. Ordered work list	W1 r5-run-R1, r5-run-R2; W2 fid-W2; W7 W7; W9 r5-F5; W10 r5-run-R3; W11 fid-W11, r5-W11, V21; W0, W3 to W6, W8, W12 to W14: linear: 06-linear-solver.md, linear: 07-large-and-post-layout.md, solve: 03-operating-point-and-newton.md, solve: 05-other-analyses.md, machine: 12-planner-scheduler-and-tests.md
-device	docs/research/sources/lead/FIDELITY.md	Decisions for the owner	fid-W11; others: machine: 12-planner-scheduler-and-tests.md
+gpu	sources/r4/gpu/REPORT.md	0. Bottom line	08-gpu.md#what-we-measured; lines 3 to 7: U1 U2 F1 U3 R2-SHARE; line 8: 08-gpu.md#open; line 10: B3
+gpu	sources/r4/gpu/REPORT.md	1. What ran	kernels described in CORE-LEVEL, F1, R4-PANEL; pattern table: not repeated, see source
+gpu	sources/r4/gpu/REPORT.md	2. Claims: expected, measured, verdict	08-gpu.md#what-we-measured and ids U1 U2 U3 F1 B3 R2-SHARE R4-NOBLOCK; rows 9, 10, 14, 22, 23 superseded by r4 gpu2 (ES-M0, CORE-46, ES-JG)
+gpu	sources/r4/gpu/REPORT.md	3. Notes on the measurements (tables T1 to T9 are at the end)	08-gpu.md#what-we-measured; panels R4-PANEL; device bus share CORE-PIN
+gpu	sources/r4/gpu/REPORT.md	4. What the stand-ins settle, and what they do not	08-gpu.md#what-we-measured (cautions); open items ES-M0, CORE-LEVEL, ES-JG; superseded by r4 gpu2 where that ran
+gpu	sources/r4/gpu/REPORT.md	5. Consequences for the brief	U1 U2 U3 B3 R4-NOBLOCK B2 B6; the audit's limits on them in U2, U3, F1
+gpu	sources/r4/gpu/REPORT.md	6. Tier B: ESpice on a card	superseded by r4 gpu2 section 1; compiler mirror in R3-Z18
+gpu	sources/r4/gpu/REPORT.md	7. Experiments	examples/card_lane_factor.c, card_solve_inverted_blocks.py cut from these; script list not repeated
+gpu	sources/r4/gpu/REPORT.md	8. Sources	08-gpu.md#references
+gpu	sources/r4/gpu/REPORT.md	9. Measured tables	index heading, see T1 to T9
+gpu	sources/r4/gpu/REPORT.md	T1. Card, driver, start, launch	08-gpu.md#what-we-measured; R4-NOBLOCK, ES-PRE, ES-GR
+gpu	sources/r4/gpu/REPORT.md	T2. Multiply-add rate (2 flops per FMA, 8 chains per thread, 1,048,576 threads)	08-gpu.md#what-we-measured; R4-RTX
+gpu	sources/r4/gpu/REPORT.md	T3. Read and copy rate against buffer size, GB/s of traffic (copy counts read plus write; corrected stride)	08-gpu.md#what-we-measured; CORE-CACHE
+gpu	sources/r4/gpu/REPORT.md	T4. Host-device copies, blocking `cudaMemcpy` (GB/s; latency in us for the small sizes)	08-gpu.md#what-we-measured; CORE-PIN; the 1 ms small-copy rows are an artefact by the source's own note
+gpu	sources/r4/gpu/REPORT.md	T5. One GPU thread as a serial machine: ns per dependent step, card against one core of its own host	08-gpu.md#what-we-measured; CORE-LEVEL
+gpu	sources/r4/gpu/REPORT.md	T6. Lanes: batched refactor, level kernel, lanes of one nonzero adjacent. Seconds (median of 5; spread under 3% unless noted) and time relative to one lane	U1, U2, CORE-LEVEL; rule checked in examples/card_batch_break_even.py
+gpu	sources/r4/gpu/REPORT.md	T7. Triangular solve with a shared factor: (nonzero, right-hand side) pairs per second; U-solve unless noted	F1, U3, R4-PANEL, R2-SHARE
+gpu	sources/r4/gpu/REPORT.md	T8. Device-evaluation stand-in (24 stages; see text): microseconds per call and ratios	08-gpu.md#what-we-measured; CORE-45, CORE-46, WIN; examples/card_batch_break_even.py
+gpu	sources/r4/gpu/REPORT.md	T9. Dense matrix product, GFLOP/s (2n^3 over median time of 5)	B3; 08-gpu.md#what-we-measured
+gpu	sources/r4/gpu/tables.md	T2. Multiply-add rate (2 flops per FMA, 8 chains per thread, 1,048,576 threads)	same tables as r4 gpu REPORT section 9, checked line by line: every line is in the report; see the T rows above
+gpu	sources/r4/gpu/tables.md	T3. Read and copy rate against buffer size, GB/s of traffic (copy counts read plus write; corrected stride)	same tables as r4 gpu REPORT section 9, checked line by line: every line is in the report; see the T rows above
+gpu	sources/r4/gpu/tables.md	T4. Host-device copies, blocking `cudaMemcpy` (GB/s; latency in us for the small sizes)	same tables as r4 gpu REPORT section 9, checked line by line: every line is in the report; see the T rows above
+gpu	sources/r4/gpu/tables.md	T5. One GPU thread as a serial machine: ns per dependent step, card against one core of its own host	same tables as r4 gpu REPORT section 9, checked line by line: every line is in the report; see the T rows above
+gpu	sources/r4/gpu/tables.md	T6. Lanes: batched refactor, level kernel, lanes of one nonzero adjacent. Seconds (median of 5; spread under 3% unless noted) and time relative to one lane	same tables as r4 gpu REPORT section 9, checked line by line: every line is in the report; see the T rows above
+gpu	sources/r4/gpu/tables.md	T7. Triangular solve with a shared factor: (nonzero, right-hand side) pairs per second; U-solve unless noted	same tables as r4 gpu REPORT section 9, checked line by line: every line is in the report; see the T rows above
+gpu	sources/r4/gpu/tables.md	T8. Device-evaluation stand-in (24 stages; see text): microseconds per call and ratios	same tables as r4 gpu REPORT section 9, checked line by line: every line is in the report; see the T rows above
+gpu	sources/r4/gpu/tables.md	T9. Dense matrix product, GFLOP/s (2n^3 over median time of 5)	same tables as r4 gpu REPORT section 9, checked line by line: every line is in the report; see the T rows above
+gpu	sources/r4/gpu/DELTA.md	Facts to add or correct	08-gpu.md#what-we-measured, corrected by r4-AUDIT section 2 (U2, U3)
+gpu	sources/r4/gpu/DELTA.md	Win-table changes	B2, B3, B6; post-layout: 08-gpu.md#the-answer
+gpu	sources/r4/gpu/DELTA.md	New or changed hooks	U1 U2 U3 R4-NOBLOCK; device threshold superseded by CORE-46
+gpu	sources/r4/gpu/DELTA.md	New open decisions	F1 (inverted blocks as default), R4-RTX (L4 class)
+gpu	sources/r4/gpu/DELTA.md	Confirmed	08-gpu.md#what-we-measured, F1
+gpu	sources/r4/gpu/DELTA.md	Refuted	U2, B3, R2-SHARE; "refuted" softened by the audit, see U2
+gpu	sources/r4/gpu/DELTA.md	Still unknown (needs ESpice on a card)	ES-M0, CORE-46, ES-JG
+gpu	sources/r4/gpu/SPEND.md	CPU-only containers (cap: about 60 minutes in total, at most 8 cores each)	not relevant: money and time of a finished run
+gpu	sources/r4/gpu/SPEND.md	GPU containers (caps: L4 15 min, A100 40 min, H100 20 min)	not relevant: ledger; discarded rows are not quoted anywhere here
+gpu	sources/r4/gpu/SPEND.md	Reconciliation against `modal app list` (container clock, UTC)	not relevant: ledger
+gpu	sources/r4/gpu/SPEND.md	End state	not relevant: ledger; volume r4gpu-data holds the sources and may be deleted
+gpu	sources/r4/gpu2/REPORT.md	0. Bottom line	08-gpu.md#what-we-measured; ES-G8, ES-JG, CORE-46, ES-G9, CORE-LEVEL
+gpu	sources/r4/gpu2/REPORT.md	1. The build	R4-SASS, R4-UUID, R3-Z18; build times not repeated
+gpu	sources/r4/gpu2/REPORT.md	2. Setup	not relevant: decks and hosts of the run; host spread in 08-gpu.md#what-we-measured
+gpu	sources/r4/gpu2/REPORT.md	3. Calibration rows (`espice calibrate --compile-all`)	CORE-46, R4-SASS, 08-gpu.md#what-we-measured; ES-RB (admission bar as break-even)
+gpu	sources/r4/gpu2/REPORT.md	4. Decks under `cuda` and `cpu` on the same host	08-gpu.md#what-we-measured; same-answer result in ES-R1 (single circuits agree to 9e-15 V, lanes byte for byte)
+gpu	sources/r4/gpu2/REPORT.md	5. Transient lanes and the BSIM4 lane kernel	ES-JG, ES-G8, R4-LANESET
+gpu	sources/r4/gpu2/REPORT.md	6. The device LU, single call and batched	ES-M0, ES-G2, ES-G7, ES-G9, CORE-LEVEL
+gpu	sources/r4/gpu2/REPORT.md	7. What this changes	ES-G8, R4-LANESET, CORE-46; depth: ES-G2, F1
+gpu	sources/r4/gpu2/REPORT.md	8. Not measured, and why	R4-CTR, R3-H3, R4-RTX, ES-M0
+gpu	sources/r4/gpu2/REPORT.md	Experiments	not relevant: script list
+gpu	sources/r4/gpu2/REPORT.md	Sources	not relevant: list of files read
+gpu	sources/r4/gpu2/DELTA.md	Facts to add or correct	as r4 gpu2 REPORT sections 3 to 6
+gpu	sources/r4/gpu2/DELTA.md	Win-table changes	08-gpu.md#what-we-measured
+gpu	sources/r4/gpu2/DELTA.md	New or changed hooks	ES-G8, CORE-LEVEL, R4-LANESET, R4-UUID
+gpu	sources/r4/gpu2/DELTA.md	New open decisions	ES-G2 (a card LU before chains shorten)
+gpu	sources/r4/gpu2/DELTA.md	Confirmed	08-gpu.md#what-we-measured
+gpu	sources/r4/gpu2/DELTA.md	Refuted	ES-JG, ES-M0
+gpu	sources/r4/gpu2/DELTA.md	Still unknown	ES-JG, R4-CTR, R3-H3, R4-RTX
+gpu	sources/r4/gpu2/SPEND.md	Totals against the limits	not relevant: ledger
+gpu	sources/r4/gpu2/SPEND.md	End state	not relevant: ledger; build caches on r4gpu-data/gpu2 may be deleted
+gpu	sources/r4/hardware2/REPORT.md	0. Bottom line	R4-K4, R4-DIV, R4-NODIV, R4-K1, R3-W8; 120x: 08-gpu.md#open
+gpu	sources/r4/hardware2/REPORT.md	1. The low-confidence claims	index heading
+gpu	sources/r4/hardware2/REPORT.md	1.1 Lanes a batched sparse factorisation carries	R3-55, R4-K1, R4-CUDSS, R2-IDX; published curves in 08-gpu.md#references
+gpu	sources/r4/hardware2/REPORT.md	1.2 Shared factor with many right-hand sides	R4-K1, R2-SHARE
+gpu	sources/r4/hardware2/REPORT.md	1.3 Solve depth with inverted blocks or partitioned inverses	F1, L1
+gpu	sources/r4/hardware2/REPORT.md	1.4 Evaluation plus LU on an A100 at 1.5 to 4.5x	superseded by r4 gpu2 section 4 (measured 1.17 to 1.61x)
+gpu	sources/r4/hardware2/REPORT.md	1.5 "About 120x slower per GPU thread"	superseded by r4 gpu2 section 3: 113x for real BSIM4; 08-gpu.md#open
+gpu	sources/r4/hardware2/REPORT.md	1.6 Revised table	rows spread over R4-DIV, R4-K1, F1, L1; the rest superseded by r4 gpu and gpu2
+gpu	sources/r4/hardware2/REPORT.md	2. Studying GPU behaviour without a card	R4-K4
+gpu	sources/r4/hardware2/REPORT.md	3. Server CPUs	index heading
+gpu	sources/r4/hardware2/REPORT.md	3.1 Published scaling	ES-CB (EEspice); CPU scaling owned by device, verdicts/11a-cpu-threads.md
+gpu	sources/r4/hardware2/REPORT.md	3.2 Memory bandwidth	R4-K2
+gpu	sources/r4/hardware2/REPORT.md	3.3 Measured here	R3-W8, R4-K2, U1 (lanes per cache line)
+gpu	sources/r4/hardware2/REPORT.md	3.4 Which cells change on a 64-core host	not adopted: the r4 audit rejects these cells (rest on an unverified core ratio)
+gpu	sources/r4/hardware2/REPORT.md	3.5 Machine-file rows for a server (added to round 3's list)	owned by machine, verdicts/12b-planner-and-scheduler.md; R4-K2, R4-K3
+gpu	sources/r4/hardware2/REPORT.md	4. Measurement plan, updated	S1 in R4-K2 and R4-K3; S2 in ES-JG; S3 owned by linear
+gpu	sources/r4/hardware2/REPORT.md	5. Candidates	R4-K1, R4-K2, R4-K3, R4-K4
+gpu	sources/r4/hardware2/REPORT.md	Experiments	not relevant: script list
+gpu	sources/r4/hardware2/REPORT.md	Sources	08-gpu.md#references
+gpu	sources/r4/hardware2/DELTA.md	Facts to add or correct	R4-DIV, R4-K4, R3-W8; three classes not adopted (audit)
+gpu	sources/r4/hardware2/DELTA.md	Revised 2.6 rows (G = handed to the `gpu` lane)	as r4 hardware2 section 1.6
+gpu	sources/r4/hardware2/DELTA.md	Win-table changes (64-core host)	not adopted (audit)
+gpu	sources/r4/hardware2/DELTA.md	New or changed hooks	R4-K1 to R4-K4, R4-NODIV, R4-DIV
+gpu	sources/r4/hardware2/DELTA.md	New open decisions	R4-K4 (ptxas wheel)
+gpu	sources/r4/hardware2/DELTA.md	Confirmed	08-gpu.md#the-answer, U1
+gpu	sources/r4/hardware2/DELTA.md	Refuted	R3-W8; "12.4x not found" is wrong by the audit, see L1
+gpu	sources/r4/hardware2/DELTA.md	Still unknown	superseded by r4 gpu and gpu2
+gpu	sources/r4/hardware2/FOR_GPU.md	1. Files (all under `round4/hardware2/`)	R4-K4; kernels in the original folder only
+gpu	sources/r4/hardware2/FOR_GPU.md	2. Entry points and argument layouts	R4-NODIV, R3-T1
+gpu	sources/r4/hardware2/FOR_GPU.md	3. Static facts you can rely on (measured here with `ptxas`, sm_80 / sm_89 / sm_90)	R4-DIV
+gpu	sources/r4/hardware2/FOR_GPU.md	4. Measurements, ordered by verdicts decided	superseded by r4 gpu (G1 to G4, G6, G7) and core gpu (G5); two cards R3-H3
+gpu	sources/r4/hardware2/FOR_GPU.md	5. Delivered since version 1 (version 2)	R4-K4 (counts, reference vectors); published curves 08-gpu.md#references
+gpu	sources/r3/hardware/REPORT.md	0. Bottom line	R3-55, B6, R3-H1, 08-gpu.md#the-answer; model figures superseded by r4 gpu2
+gpu	sources/r3/hardware/REPORT.md	1. Claims audit	index heading
+gpu	sources/r3/hardware/REPORT.md	1.1 FP64-to-FP32 ratio per card class	superseded by r4 gpu T2
+gpu	sources/r3/hardware/REPORT.md	1.2 "A GPU thread runs one instance about 120x slower than a CPU core"	superseded by r4 gpu2 section 3 (113x)
+gpu	sources/r3/hardware/REPORT.md	1.3 Fixed costs	superseded by r4 gpu T1 and gpu2 section 3; ES-M0
+gpu	sources/r3/hardware/REPORT.md	1.4 Device-LU admission bars (n >= 10k and F >= 50M, or F/n >= 500 with F >= 5M)	ES-RB; confirmed as break-even by r4 gpu2
+gpu	sources/r3/hardware/REPORT.md	1.5 Placement crossovers on the 4060	ES-JG (crossover now 1,560 on an A100)
+gpu	sources/r3/hardware/REPORT.md	1.6 "On H2 flops are nearly free; depth and bytes cost"	08-gpu.md#the-answer; R2-SHARE; evaluation is the exception
+gpu	sources/r3/hardware/REPORT.md	1.7 "55 to 263 lanes ride one chain"	R3-55
+gpu	sources/r3/hardware/REPORT.md	1.8 A100 predictions: lanes 3.1 to 4.1x at 8,192 points, evaluation plus LU 1.5 to 4.5x	superseded by r4 gpu2 sections 4 and 5
+gpu	sources/r3/hardware/REPORT.md	1.9 OP, AC, PSS and HB lanes lose because the host binds	ES-FREQ, ES-G1, ES-HBS
+gpu	sources/r3/hardware/REPORT.md	1.10 The model numbers behind B2, B4 and B6	B2, B4, B6, R4-RES
+gpu	sources/r3/hardware/REPORT.md	1.11 Exact-product (Ozaki) ratios by generation	B3; superseded by r4 gpu T9 for A100, H100, L4
+gpu	sources/r3/hardware/REPORT.md	1.12 HIP has never run on AMD hardware	R3-HIP
+gpu	sources/r3/hardware/REPORT.md	2. ESpice's model	superseded by measurement (r4 gpu2); lesson R4-SPEED
+gpu	sources/r3/hardware/REPORT.md	3. GPU measurement plan (ten measurements)	items run in r4; left over: ES-M0 (6), R3-H3 (10)
+gpu	sources/r3/hardware/REPORT.md	4. Platform breadth	index heading
+gpu	sources/r3/hardware/REPORT.md	4.1 Server CPUs (64 to 128 cores, AVX-512, NUMA)	owned by device, verdicts/11a-cpu-threads.md; R4-K3
+gpu	sources/r3/hardware/REPORT.md	4.2 AMD GPUs through HIP	R3-HIP
+gpu	sources/r3/hardware/REPORT.md	4.3 Several GPUs for ensembles	R3-H3, ES-2C
+gpu	sources/r3/hardware/REPORT.md	4.4 Apple and Intel GPUs: out	R3-APPLE
+gpu	sources/r3/hardware/REPORT.md	5. Candidates	R3-H1, R3-H2, R3-H3, R3-H4
+gpu	sources/r3/hardware/REPORT.md	Experiments	not relevant: script list
+gpu	sources/r3/hardware/REPORT.md	Sources	08-gpu.md#references
+gpu	sources/r3/hardware/DELTA.md	Facts to add or correct	R3-55, R3-HIP; bandwidths superseded by r4 gpu T3
+gpu	sources/r3/hardware/DELTA.md	Win-table changes	B6, ES-JG
+gpu	sources/r3/hardware/DELTA.md	New or changed hooks	R3-H1, R3-H2, R3-H3, R3-H4, R4-SPEED
+gpu	sources/r3/hardware/DELTA.md	New open decisions	R3-HIP; reference host owned by machine
+gpu	sources/r3/hardware/DELTA.md	Confirmed	superseded by r4 gpu and gpu2 row by row
+gpu	sources/r3/hardware/DELTA.md	Refuted	R3-55, B6, R2-SHARE
+gpu	sources/r3/hardware/DELTA.md	Still unknown	L2 rate settled by r4 gpu T3; ES-M0, R3-HIP open
+gpu	sources/r3/toolchain/REPORT.md	Verdict	09-toolchain-and-precision.md#the-answer
+gpu	sources/r3/toolchain/REPORT.md	1. Gompute abd75e4 on Zig 0.17.1 (`zig build test`)	09-toolchain-and-precision.md#what-we-measured
+gpu	sources/r3/toolchain/REPORT.md	2. The spike (`spike/`, depends on the Gompute copy)	index heading
+gpu	sources/r3/toolchain/REPORT.md	2a. Auto-vectorization, by disassembly (ReleaseFast, native CPU)	R3-GEN, R3-W8, R3-T2, 09-toolchain-and-precision.md#lanes-and-bits
+gpu	sources/r3/toolchain/REPORT.md	2b. CUDA without a GPU	09-toolchain-and-precision.md#card-images; R5-K5
+gpu	sources/r3/toolchain/REPORT.md	2c. Device-evaluation-shaped kernel: 8 input and 12 output buffers	R3-T1
+gpu	sources/r3/toolchain/REPORT.md	2d. Typed launch (`spike/src/exec.zig`, 61 lines)	R3-ARG
+gpu	sources/r3/toolchain/REPORT.md	3. Registry on the 0.17 build system (`registry/`, `build.zig` 67 lines)	09-toolchain-and-precision.md#build-system-traps-on-017
+gpu	sources/r3/toolchain/REPORT.md	4. Back-port cost	09-toolchain-and-precision.md#what-we-measured, limited by the r3 audit section 2(e)
+gpu	sources/r3/toolchain/REPORT.md	5. Indicative timing	09-toolchain-and-precision.md#what-we-measured; R3-W8
+gpu	sources/r3/toolchain/REPORT.md	6. Zig 0.18.0-dev	R3-Z18
+gpu	sources/r3/toolchain/REPORT.md	7. Candidates	R3-T1, R3-T2
+gpu	sources/r3/toolchain/REPORT.md	Experiments	not relevant: script list
+gpu	sources/r3/toolchain/REPORT.md	Sources	09-toolchain-and-precision.md#references
+gpu	sources/r3/toolchain/DELTA.md	Facts to add or correct	R3-GEN, R3-W8, R3-T2, 09-toolchain-and-precision.md#build-system-traps-on-017
+gpu	sources/r3/toolchain/DELTA.md	Win-table changes	not relevant: says none
+gpu	sources/r3/toolchain/DELTA.md	New or changed hooks	R3-W8, R3-T1
+gpu	sources/r3/toolchain/DELTA.md	New open decisions	R3-T1, R3-T2
+gpu	sources/r3/toolchain/DELTA.md	Confirmed	R3-GEN, R3-ARG
+gpu	sources/r3/toolchain/DELTA.md	Refuted	09-toolchain-and-precision.md#what-we-measured (287 files), with the audit's limits
+gpu	sources/r3/toolchain/DELTA.md	Still unknown	R3-T1, R3-Z18; generated devices now compile (r4 models)
+gpu	../../research/gpu/REPORT.md	1. In short	08-gpu.md#what-exists-what-is-measured-what-is-missing
+gpu	../../research/gpu/REPORT.md	2. The bitwise oracle on cards	R3-H4
+gpu	../../research/gpu/REPORT.md	3. Calibration rows against round 4's	ES-CAL, U2, CORE-PIN, CORE-CACHE, 08-gpu.md#admission-rules
+gpu	../../research/gpu/REPORT.md	4. First card placement	ES-G6, CORE-FROWS, R4-SPEED, CORE-45
+gpu	../../research/gpu/REPORT.md	5. GPU model images (item 5)	CORE-46, R4-SASS
+gpu	../../research/gpu/REPORT.md	6. Spend	not relevant: ledger
+gpu	../../research/gpu/REPORT.md	7. What remains	CORE-45, CORE-46, CORE-DBG, CORE-CACHE, CORE-FROWS
+gpu	../../research/gpu/SPEND.md	CPU-only containers	not relevant: ledger
+gpu	../../research/gpu/SPEND.md	GPU containers	CORE-DBG (the Debug failures); the rest not relevant: ledger
+gpu	../../research/gpu/SPEND.md	Totals	not relevant: ledger
+gpu	sources/espice/05-levers-gpu.md	The two machines	superseded by r4 gpu T2 and T3 for datacenter cards; R4-RTX for the 4060
+gpu	sources/espice/05-levers-gpu.md	Where the GPU wall goes	ES-G1, ES-FREQ, ES-HBS, ES-JG
+gpu	sources/espice/05-levers-gpu.md	What binds each kernel	ES-M0, ES-G2, ES-G8; A100 predictions superseded by r4 gpu2
+gpu	sources/espice/05-levers-gpu.md	G1 Lane groups: host work on the pool, then a batched dense LU	ES-G1
+gpu	sources/espice/05-levers-gpu.md	G2 Supernode panels in the device LU	ES-G2, ES-M0
+gpu	sources/espice/05-levers-gpu.md	G3 Operating-point pivot epochs stay on the host	ES-G3
+gpu	sources/espice/05-levers-gpu.md	G4 f32 derivative lanes on FP64-poor cards	ES-G4, ES-H2
+gpu	sources/espice/05-levers-gpu.md	G5 A resident Newton loop where the host is the bound	ES-G5
+gpu	sources/espice/05-levers-gpu.md	G6 Placement by price on a datacenter card	ES-G6; its table superseded by r4 gpu2
+gpu	sources/espice/05-levers-gpu.md	G7 The dense tail of the device solves	ES-G7
+gpu	sources/espice/05-levers-gpu.md	G8 Lane kernels: one thread per instance and lane	ES-G8, ES-CB
+gpu	sources/espice/05-levers-gpu.md	G9 Lanes of a thick circuit	ES-G9
+gpu	sources/espice/08-placement.md	1. What exists	not relevant: state of ESpice's branches
+gpu	sources/espice/08-placement.md	On `dev/performance`	not relevant: state of ESpice's branches
+gpu	sources/espice/08-placement.md	On `origin/dev/integration` only	ES-CAL
+gpu	sources/espice/08-placement.md	Where the tree and the issues disagree	not relevant: ESpice bookkeeping
+gpu	sources/espice/08-placement.md	2. The decision	index heading
+gpu	sources/espice/08-placement.md	What the measurements say `auto` should pick	ES-JG, ES-FREQ; model figures superseded by r4 gpu2
+gpu	sources/espice/08-placement.md	Rule 1: placement is a pure function	ES-R1
+gpu	sources/espice/08-placement.md	What is decided when	ES-R1, ES-PRE, ES-RB
+gpu	sources/espice/08-placement.md	The cost model	ES-RB, ES-HIST; evaluation form owned by machine, verdicts/12b-planner-and-scheduler.md
+gpu	sources/espice/08-placement.md	3. The calibration run	ES-CAL, ES-HK, ES-JG
+gpu	sources/espice/08-placement.md	4. Gaps	ES-HK, ES-RB, ES-HIST, ES-PRE, ES-G9
+gpu	sources/espice/08-placement.md	5. Prior art	ES-CAL
+gpu	sources/espice/08-placement.md	6. Steps	ES-CAL, ES-RB, ES-JG, ES-PRE
+gpu	sources/espice/08-placement.md	7. Open questions for the owner	ES-R1 (pure price chosen), ES-HIST; the rest ESpice's owner decisions
+gpu	sources/espice/08-placement.md	Could not verify	ES-RB (bus not in its device time); superseded elsewhere by r4 gpu2
+gpu	sources/espice/13-implementation.md	State of the checks	not relevant: test status of ESpice's branch
+gpu	sources/espice/13-implementation.md	Wave 1	ES-C1 to ES-C7, ES-N3, ES-N7, ES-N8, ES-G1, ES-G2, ES-G3, ES-G7
+gpu	sources/espice/13-implementation.md	Wave 2	ES-C1, ES-C8, ES-C5, ES-N3, ES-C7, ES-C6, ES-C4, ES-N6
+gpu	sources/espice/13-implementation.md	Red-first check	lessons-gpu.md (rule 10); method owned by machine, verdicts/12a-tests-bench-and-foundation.md
+gpu	sources/espice/13-implementation.md	C2 on the corpus	ES-C2
+gpu	sources/espice/13-implementation.md	Wave 3	ES-C1, ES-N9, ES-G2, ES-C5, ES-C3, ES-CAL, ES-RB
+gpu	sources/espice/13-implementation.md	Wave 4	ES-C8, ES-C2, ES-C4
+gpu	sources/espice/13-implementation.md	Wave 5	ES-N1, ES-N6, ES-N7, ES-C1, ES-C8b, ES-C5, ES-C4
+gpu	sources/espice/13-implementation.md	Open decision: a bounded Newton update on the stepping rungs	ES-DVOPT
+gpu	sources/espice/13-implementation.md	Decisions of 2026-11-11	ES-DVOPT, ES-C4, ES-N4, ES-PAR
+gpu	sources/espice/13-implementation.md	Later	ES-N2, ES-N9, ES-C7, ES-G8, ES-G9
+gpu	sources/espice/13-implementation.md	Order of the remaining work	ES-ENV; the rest ESpice's schedule
+gpu	sources/espice/13-implementation.md	Measured	index heading
+gpu	sources/espice/13-implementation.md	Wave 2, one ReleaseFast binary	ES-C1, ES-C3, ES-C5, ES-C6, ES-C7, ES-N3, ES-N8, ES-C4, ES-C8
+gpu	sources/espice/13-implementation.md	Wave 3 binary: the C8 guard	ES-C8
+gpu	sources/espice/13-implementation.md	Wave 5 binary: C8 by part	ES-C8, ES-C8b, ES-DVOPT
+gpu	sources/espice/13-implementation.md	Wave 5 binary: C4, first look	ES-C4
+gpu	sources/espice/13-implementation.md	Wave 6 binary: what the LU levers decide	ES-N1, ES-C1, ES-C8
+gpu	sources/espice/13-implementation.md	Wave 3 binary: C1 and C5 by phase	ES-C1, ES-C5
+gpu	sources/espice/13-implementation.md	Wave 3 binary: where the time is with the exact set on	ES-DVOPT; phase shares superseded by the core's own bench
+gpu	sources/espice/13-implementation.md	Wave 3 censuses	ES-N1, ES-C1, ES-N9, ES-C7, ES-N6, ES-N7
+gpu	sources/espice/13-implementation.md	Found while implementing	ES-BUILD, ES-C1; the rest ESpice defects
+gpu	sources/espice/14-precision.md	The short answer	09-toolchain-and-precision.md#the-answer
+gpu	sources/espice/14-precision.md	Sources and method	not relevant: method
+gpu	sources/espice/14-precision.md	1. Which numbers are the answer	09-toolchain-and-precision.md#which-numbers-may-be-narrow
+gpu	sources/espice/14-precision.md	Where Newton is iterative refinement	ES-G4, ES-H2
+gpu	sources/espice/14-precision.md	Where it stops	ES-DS, B8, ES-LUF32
+gpu	sources/espice/14-precision.md	What this repository already measured	ES-G4, ES-C2, lessons-gpu.md (rule 9)
+gpu	sources/espice/14-precision.md	2. Multi-word arithmetic	index heading
+gpu	sources/espice/14-precision.md	Formats	ES-F16, ES-DS, ES-TS
+gpu	sources/espice/14-precision.md	Operation counts and bounds	ES-DS, ES-TS; examples/precision_double_word.py
+gpu	sources/espice/14-precision.md	`exp`, `log`, `pow`	ES-CR, R5-K5
+gpu	sources/espice/14-precision.md	The plain answers	ES-F16, ES-DS, ES-TS, ES-I64
+gpu	sources/espice/14-precision.md	3. Where it would pay	index heading
+gpu	sources/espice/14-precision.md	What binds today	ES-DS (the chain argument, re-judged)
+gpu	sources/espice/14-precision.md	The budget per f64 operation	ES-DS, ES-TS
+gpu	sources/espice/14-precision.md	BSIM4's value path in pairs	ES-DS; superseded by the straight-line kernel's counts (R5-K1)
+gpu	sources/espice/14-precision.md	The lane kernel on the 4060	ES-DS, ES-I64, ES-G4, ES-H2
+gpu	sources/espice/14-precision.md	On a full-rate FP64 card, and on the CPU	ES-LTE32, ES-DS
+gpu	sources/espice/14-precision.md	4. Mixed-precision linear solves	index heading
+gpu	sources/espice/14-precision.md	What the literature proves	ES-LUF32; 09-toolchain-and-precision.md#references
+gpu	sources/espice/14-precision.md	Circuit Jacobians	ES-H3
+gpu	sources/espice/14-precision.md	Newton as the refinement	ES-G4, ES-C2
+gpu	sources/espice/14-precision.md	What breaks	ES-LUF32
+gpu	sources/espice/14-precision.md	The ceiling, and what was measured	ES-LUF32
+gpu	sources/espice/14-precision.md	5. What each idea does to the contracts	ES-DS, ES-CR; classes owned by machine
+gpu	sources/espice/14-precision.md	Levers	index heading
+gpu	sources/espice/14-precision.md	H1 The bit census	ES-H1
+gpu	sources/espice/14-precision.md	H2 f32 lanes on the confirming iteration only	ES-H2
+gpu	sources/espice/14-precision.md	H3 A condition census in the solver	ES-H3
+gpu	sources/espice/14-precision.md	6. Verdict and ranking	every row: ES-H1 ES-H3 ES-H2 ES-G4 ES-CR ES-I64 ES-DS ES-LTE32 ES-LUF32 ES-F16 ES-TS
+gpu	sources/espice/14-precision.md	What this changes on other pages	09-toolchain-and-precision.md#open (share of derivative work)
+gpu	sources/espice/14-precision.md	Not determined	ES-H1, ES-H3, ES-DS
+gpu	sources/espice/14-precision.md	References	09-toolchain-and-precision.md#references
+gpu	sources/espice/16-gpu-parity.md	State	ES-DV, ES-LADDER, ES-HBS, ES-UIC, ES-XSTATE, ES-RB
+gpu	sources/espice/16-gpu-parity.md	1. Refusals, most valuable first	ES-PAR, ES-EMIR, ES-BG, ES-DLINE, ES-UIC
+gpu	sources/espice/16-gpu-parity.md	What the census sizes (rows 8 and 12)	ES-DLINE, ES-HBS, ES-RB
+gpu	sources/espice/16-gpu-parity.md	2. Analyses on the card today	ES-SSCARD, ES-HBS, ES-FREQ
+gpu	sources/espice/16-gpu-parity.md	3. Levers of this branch	ES-FBYP, ES-LCONF, ES-ACOMB, ES-N2
+gpu	sources/espice/16-gpu-parity.md	4. Options the host honours and the card ignores or refuses	ES-DV, ES-UIC
+gpu	sources/espice/16-gpu-parity.md	First five, and why	ES-DV, ES-UIC, ES-DLINE; order is ESpice's
+gpu	sources/espice/19-environment.md	Kinds	ES-ENV
+gpu	sources/espice/19-environment.md	The variables	ES-ENV, ES-FAKE
+gpu	sources/espice/19-environment.md	Where the rule is broken	ES-ENV
+gpu	sources/espice/19-environment.md	Read with no doc	ES-ENV
+gpu	sources/espice/19-environment.md	Not a choice, or not in the binary	not relevant: packaging of ESpice
+gpu	sources/espice/19-environment.md	The route for tests	ES-ENV; not relevant to the core, whose tests set options directly
+gpu	sources/espice/19-environment.md	Order of removal	not relevant: ESpice's removal plan
+gpu	sources/lead/RESEARCH-challengers.md	How to read each candidate	not relevant: labels
+gpu	sources/lead/RESEARCH-challengers.md	A. Candidates	index heading
+gpu	sources/lead/RESEARCH-challengers.md	A1. Rail-torn block-triangular Krylov (RTK)	A1
+gpu	sources/lead/RESEARCH-challengers.md	A2. Rail block on the GPU in f32: SpMV-only PCG inside f64 flexible GMRES	A2
+gpu	sources/lead/RESEARCH-challengers.md	A3. Delta-anchored device contract (delta-MNA)	A3
+gpu	sources/lead/RESEARCH-challengers.md	A4. Shared-factor ensemble Newton	A4
+gpu	sources/lead/RESEARCH-challengers.md	A5. Adjoint control-variate Monte Carlo with linear-model importance sampling	A5
+gpu	sources/lead/RESEARCH-challengers.md	A6. Adjoint sampled-noise analysis	A6
+gpu	sources/lead/RESEARCH-challengers.md	A7. Load-line junction limiter	A7
+gpu	sources/lead/RESEARCH-challengers.md	A8. ParaDiag transient: a time window as batched complex-shift solves	A8
+gpu	sources/lead/RESEARCH-challengers.md	A9. Restart-free one-step integration with a commit/rollback device-state protocol	A9
+gpu	sources/lead/RESEARCH-challengers.md	A10. Event-scoped multirate	A10
+gpu	sources/lead/RESEARCH-challengers.md	A11. Lane-parallel envelope: all-at-once collocation on the slow axis	A11
+gpu	sources/lead/RESEARCH-challengers.md	A12. Mode-cached piecewise-linear exponential engine	A12
+gpu	sources/lead/RESEARCH-challengers.md	A13. Pull-style assembly from a contribution map	A13
+gpu	sources/lead/RESEARCH-challengers.md	A14. Linearly implicit steps for ensembles (fixed work per lane)	A14
+gpu	sources/lead/RESEARCH-challengers.md	B. Win table	superseded by the brief section 2.5; owned by solve, 01-cost-model.md
+gpu	sources/lead/RESEARCH-challengers.md	C. Architecture hooks	precision roles in 09-toolchain-and-precision.md#which-numbers-may-be-narrow; the rest owned by solve, linear and machine
+gpu	sources/lead/RESEARCH-challengers.md	D. Considered and rejected	card items: ES-2C, ES-GR, ES-DS, F3, A8; the rest owned by solve, linear and device
+gpu	sources/lead/RESEARCH-challengers.md	E. Experiments	not relevant: script list
+gpu	sources/lead/RESEARCH-challengers.md	F. Sources	owned by machine, 14-references-and-patents.md
+gpu	sources/lead/RESEARCH-challengers-v2.md	Hardware classes used throughout	superseded by r4 gpu T2 and T3; 08-gpu.md#what-we-measured
+gpu	sources/lead/RESEARCH-challengers-v2.md	A. Critique of round 1	index heading
+gpu	sources/lead/RESEARCH-challengers-v2.md	A1. Rail-torn block-triangular Krylov: **stands, at about half the claimed ratio; superseded by B1**	A1, B1
+gpu	sources/lead/RESEARCH-challengers-v2.md	A2. f32 SpMV-only PCG on the rail block: **dead as written; survives as an f32 factor or an AMG V-cycle inside B1**	A2
+gpu	sources/lead/RESEARCH-challengers-v2.md	A3. Delta-anchored device contract: **stands on H1 only, as a tolerance-class kernel; dead on H0 and H2; one part is promoted (B8)**	A3, ES-DS
+gpu	sources/lead/RESEARCH-challengers-v2.md	A4. Shared-factor ensemble Newton: **strengthened on H2; fused into B4**	A4
+gpu	sources/lead/RESEARCH-challengers-v2.md	A5. Control-variate and importance-sampled Monte Carlo: **stands; fused into B4**	A5
+gpu	sources/lead/RESEARCH-challengers-v2.md	A6. Adjoint sampled noise: **stands on all three classes**	A6
+gpu	sources/lead/RESEARCH-challengers-v2.md	A7. Load-line junction limiter: **weakened in scope; keep the hook**	A7
+gpu	sources/lead/RESEARCH-challengers-v2.md	A8. ParaDiag transient: **verdict changed for H2: a conditional win; still loses on H0 and H1. Superseded by B6**	A8, WIN
+gpu	sources/lead/RESEARCH-challengers-v2.md	A9. TR-BDF2 with a commit/rollback protocol: **weakened: the protocol stands, the speed claim does not survive matched accuracy**	A9
+gpu	sources/lead/RESEARCH-challengers-v2.md	A10. Event-scoped multirate: **stands as blocked; scoped to H0**	A10
+gpu	sources/lead/RESEARCH-challengers-v2.md	The rest, briefly	A11, A12, A13, A14
+gpu	sources/lead/RESEARCH-challengers-v2.md	Round-1 statements that were decided by laptop arithmetic, redone for H2	ES-JG, ES-FREQ; model figures superseded by r4 gpu2
+gpu	sources/lead/RESEARCH-challengers-v2.md	B. Round-2 candidates	index heading
+gpu	sources/lead/RESEARCH-challengers-v2.md	B1. Mesh-once torn Krylov (supersedes A1 and A2; fusion)	B1
+gpu	sources/lead/RESEARCH-challengers-v2.md	B2. Lane-shared mesh, lane-own cells (new; fuses B1 with A4)	B2
+gpu	sources/lead/RESEARCH-challengers-v2.md	B3. Exact-product dense fronts on tensor cores (new; the owner's narrow-format lead applied)	B3
+gpu	sources/lead/RESEARCH-challengers-v2.md	B4. Iteration-level multilevel Monte Carlo on a shared factor (new estimator; fuses A4, A5, A14, and A6's adjoint)	B4, B4-f32
+gpu	sources/lead/RESEARCH-challengers-v2.md	B5. One step machine with dense output: a cost rule for the integrator, events located on the interpolant, a defect audit (fuses A9, A10, event prediction)	B5
+gpu	sources/lead/RESEARCH-challengers-v2.md	B6. Time lanes on a chain-bound factor (supersedes A8; H2 only)	B6
+gpu	sources/lead/RESEARCH-challengers-v2.md	B7. Order for depth on H2 (ESpice's M6, now measured on the synthetic family)	B7
+gpu	sources/lead/RESEARCH-challengers-v2.md	B8. Cancellation-free charge contract (new; all classes; accuracy, not speed)	B8
+gpu	sources/lead/RESEARCH-challengers-v2.md	C. Precision representations: what exists, what it guarantees, where it fits this workload	index heading
+gpu	sources/lead/RESEARCH-challengers-v2.md	C.1 Techniques	B3, R2-FP8, R2-CPLX, R2-CBG, R2-ABJ, ES-LUF32
+gpu	sources/lead/RESEARCH-challengers-v2.md	C.2 Fit to each simulator kernel	R2-IDX, R2-DSCHUR, R2-CPLX; 09-toolchain-and-precision.md#which-numbers-may-be-narrow
+gpu	sources/lead/RESEARCH-challengers-v2.md	C.3 Verdict by hardware class	B3, ES-H2, B4-f32; FP64-bound claims superseded by r4 gpu
+gpu	sources/lead/RESEARCH-challengers-v2.md	D. Lower bounds, and how far each stack is from them	owned by solve, 01-cost-model.md; card depth: ES-G2, F2
+gpu	sources/lead/RESEARCH-challengers-v2.md	E. Revised win table	superseded by the brief section 2.5
+gpu	sources/lead/RESEARCH-challengers-v2.md	F. Architecture hooks: changes and additions to round 1's list	09-toolchain-and-precision.md#which-numbers-may-be-narrow; B8; the rest owned by solve, linear and machine
+gpu	sources/lead/RESEARCH-challengers-v2.md	G. Experiments	examples/precision_exact_product.py and precision_double_word.py cut from x3a and x2
+gpu	sources/lead/RESEARCH-challengers-v2.md	H. Sources	09-toolchain-and-precision.md#references
+gpu	sources/lead/circuit-core-build-prompt.md	1. Goal and ground rules	not relevant: task rules
+gpu	sources/lead/circuit-core-build-prompt.md	2. What is already known	index heading
+gpu	sources/lead/circuit-core-build-prompt.md	2.0 How far to trust it	not relevant: provenance
+gpu	sources/lead/circuit-core-build-prompt.md	2.1 The formulation and analysis collection (`circuit-sim-by-hand/`)	owned by solve, 02-formulations.md
+gpu	sources/lead/circuit-core-build-prompt.md	2.2 ESpice (https://github.com/Scouren/ESpice)	card rows superseded by section 2.6: ES-JG, ES-GR, ES-2C; the rest owned by solve, linear and device
+gpu	sources/lead/circuit-core-build-prompt.md	2.3 Gompute (https://github.com/OmarSiwy/Gompute)	R3-GEN, R3-Z18, R3-ARG, R3-HIP
+gpu	sources/lead/circuit-core-build-prompt.md	2.4 VerA (https://github.com/Scouren/VerA)	owned by device, 10-device-evaluation.md
+gpu	sources/lead/circuit-core-build-prompt.md	2.5 The state of the research	card cells: B2, B3, B6, F1, F2, R4-K4; precision: B3, ES-DS; the rest owned by solve and linear
+gpu	sources/lead/circuit-core-build-prompt.md	2.6 GPU claims: what was measured on cards, and what is still a model	08-gpu.md#what-we-measured; every row re-read against its source
+gpu	sources/lead/circuit-core-build-prompt.md	3. Decisions taken	R3-GEN, R3-W8, R3-Z18; combination owned by solve
+gpu	sources/lead/circuit-core-build-prompt.md	4. Architecture	index heading
+gpu	sources/lead/circuit-core-build-prompt.md	4.1 Layout	not relevant: layout, built
+gpu	sources/lead/circuit-core-build-prompt.md	4.2 Data	U1; the rest owned by device
+gpu	sources/lead/circuit-core-build-prompt.md	4.3 Kernels and the execution layer	R3-GEN, R3-ARG, ES-RED
+gpu	sources/lead/circuit-core-build-prompt.md	4.4 Device contract	B8, A3; the rest owned by device
+gpu	sources/lead/circuit-core-build-prompt.md	4.5 Techniques, analyses, the registry and capabilities	owned by machine
+gpu	sources/lead/circuit-core-build-prompt.md	4.6 Solvers	U3, F1, B3; the rest owned by linear
+gpu	sources/lead/circuit-core-build-prompt.md	4.7 The time loop, events and mixed-signal	owned by solve, 04-transient-and-time.md
+gpu	sources/lead/circuit-core-build-prompt.md	4.8 Scheduler	owned by machine
+gpu	sources/lead/circuit-core-build-prompt.md	4.9 Planner	ES-R1, U2, R4-DIV, R3-H1, ES-RB; the rest owned by machine
+gpu	sources/lead/circuit-core-build-prompt.md	4.10 Testability	R3-H4; the rest owned by machine
+gpu	sources/lead/circuit-core-build-prompt.md	4.11 The bottleneck bench	owned by machine
+gpu	sources/lead/circuit-core-build-prompt.md	5. Build order	not relevant: finished build order
+gpu	sources/lead/circuit-core-build-prompt.md	6. Open decisions (take the default, log it)	card and precision decisions: ES-PAR (11), R3-HIP and R4-RTX (8), F1 and ES-G2 (12), 09-toolchain-and-precision.md#open (1); the rest owned by others
+gpu	sources/lead/circuit-core-build-prompt.md	7. Done when	not relevant: finished task
+gpu	sources/lead/round3-AUDIT.md	1. Rerun	index heading
+gpu	sources/lead/round3-AUDIT.md	1.1 Result per lane	not relevant: rerun log; no card or toolchain number moved
+gpu	sources/lead/round3-AUDIT.md	1.2 Mismatches (stated value against observed value)	rows 16 to 18 (toolchain) change nothing quoted here; the rest owned by others
+gpu	sources/lead/round3-AUDIT.md	1.3 `toolchain` log and rebuild checks	R3-GEN, 09-toolchain-and-precision.md#what-we-measured
+gpu	sources/lead/round3-AUDIT.md	2. Contradictions	index heading
+gpu	sources/lead/round3-AUDIT.md	(a) Post-layout depth: F1, X1, L1 and the real matrices	F1, L1
+gpu	sources/lead/round3-AUDIT.md	(b) B1 on real designs, and the work built on B1	A1, B1, B2
+gpu	sources/lead/round3-AUDIT.md	(c) `hardware` against round 2	R3-55, R2-SHARE, B6, X6
+gpu	sources/lead/round3-AUDIT.md	(d) `sources` corrections against the cited files	owned by machine; device-LU bar in ES-RB
+gpu	sources/lead/round3-AUDIT.md	(e) "287 unchanged files compile on Zig 0.17.1 with zero errors"	09-toolchain-and-precision.md#what-we-measured
+gpu	sources/lead/round3-AUDIT.md	(f) The owner's ruling against "an accuracy number of the simulator's own"	09-toolchain-and-precision.md#open
+gpu	sources/lead/round3-AUDIT.md	(g) The ensemble estimators	owned by solve, 05-other-analyses.md
+gpu	sources/lead/round3-AUDIT.md	Other contradictions found	B2 (mesh factor per step), ES-H3 (f32 guard)
+gpu	sources/lead/round3-AUDIT.md	3. Citations	B3 (13x, not 23x), L1 (12.4x); the rest owned by machine
+gpu	sources/lead/round3-AUDIT.md	4. Overclaims	F2, X6, R3-W8; the rest owned by others
+gpu	sources/lead/round3-AUDIT.md	5. Reconciled state	index heading
+gpu	sources/lead/round3-AUDIT.md	5.1 Win table	superseded by the brief section 2.5
+gpu	sources/lead/round3-AUDIT.md	5.2 Candidates to register (each with its kill experiment and a fallback to the incumbent)	R3-H1; the rest owned by others
+gpu	sources/lead/round3-AUDIT.md	5.3 Hooks only	F1, F2, F3, B2, B3, B6, X6, R3-T1, R3-T2, R3-H2, R3-H3, R3-H4, A3, B8
+gpu	sources/lead/round3-AUDIT.md	5.4 Dead (measured, and reproduced here unless marked)	F3, A14, R3-55, B1; the rest owned by others
+gpu	sources/lead/round3-AUDIT.md	5.5 Corrections the brief needs	taken into the brief
+gpu	sources/lead/round3-AUDIT.md	5.6 Open decisions for the owner	F1 (4), R3-HIP (9), R3-T1 and ES-PAR (10), ES-M0 (14); the rest owned by others
+gpu	sources/lead/round4-AUDIT.md	1. Rerun	R3-W8 (row 6), L1 (row 7), U2 (row 9)
+gpu	sources/lead/round4-AUDIT.md	2. `gpu`, from its files	U2, U3, F1, 08-gpu.md#what-we-measured
+gpu	sources/lead/round4-AUDIT.md	3. Citations	L1, 08-gpu.md#references
+gpu	sources/lead/round4-AUDIT.md	4. Over-reach	hardware2 cells not adopted; the rest owned by others
+gpu	sources/lead/round4-AUDIT.md	5. Consistency	R4-K4, 08-gpu.md#open; the rest owned by others
+gpu	sources/lead/round4-AUDIT.md	Changes to the brief, verified	taken into the brief; card items U1, U2, R4-DIV, B3, F1
+gpu	sources/lead/round4-AUDIT.md	Do not adopt	U2, U3, B3, L1
+gpu	sources/lead/round4-AUDIT.md	Still unknown	CORE-46 (since run in ESpice), R4-RTX, B3; the rest owned by linear
+gpu	sources/lead/PLAN.md	Binding rules	owned by linear (O-NV, O-BA) and solve (O-TI)
+gpu	sources/lead/PLAN.md	What it should reach	owned by machine, 13-against-ngspice.md
+gpu	sources/lead/PLAN.md	Step 0. A clean base	owned by solve and machine
+gpu	sources/lead/PLAN.md	Step 1. The three that move everything	R5-K1, R5-K5, WIN and every "What it assumed" line in verdicts/08a to 09b
+gpu	sources/lead/PLAN.md	Step 2. What is left around the model	ES-N3, A13, ES-N7; the rest owned by device
+gpu	sources/lead/PLAN.md	Step 3. Operating points and sweeps	owned by solve
+gpu	sources/lead/PLAN.md	Step 4. The linear solver	ES-C1, ES-C8, ES-FREQ; the rest owned by linear
+gpu	sources/lead/PLAN.md	Step 5. Close the gaps to the original architecture plan	CORE-45, CORE-46, A6, B4
+gpu	sources/lead/PLAN.md	Step 6. Check it again	owned by device and machine
+gpu	sources/lead/PLAN.md	Not built, and why	R3-PIPE, ES-N2 (f32 iterates: R5-F32); the rest owned by linear and device
+gpu	sources/lead/FIDELITY.md	1. The fidelity table	B5, A6, L1, B3, R3-H1; the rest owned by solve, linear and device
+gpu	sources/lead/FIDELITY.md	2. The 3x plan	superseded by PLAN.md and r5 check
+gpu	sources/lead/FIDELITY.md	3. Ordered work list	superseded by PLAN.md
+gpu	sources/lead/FIDELITY.md	Decisions for the owner	not relevant: answered by the plan
+device	sources/espice/01-hot-path.md	The hot path as it is	title, no result
+device	sources/espice/01-hot-path.md	One step, one iteration	facts used in ids es-ParEval, es-C4, last-iterate; the loop itself: solve: 04-transient-and-time.md
+device	sources/espice/01-hot-path.md	Facts a change must respect	per row: factor every iterate, bitwise factor skip, replay by column, subtree lanes: linear: 06-linear-solver.md; iteration 1 never accepted, publish x_k: last-iterate and solve: 03-operating-point-and-newton.md; limiter memory: es-limitreads; step control: solve: 04-transient-and-time.md; SIMD axis is the derivative: es-SoA; AoS rows: lay-soa; latency bypass: es-C4; ParEval: es-ParEval; 8 lanes: es-cap8; card round trip, FP64 gate: gpu: 08-gpu.md
+device	sources/espice/12-math-and-contract.md	Math and the contract: what Gompute and VerA can give device evaluation	title, no result
+device	sources/espice/12-math-and-contract.md	The short answer	summary of the levers: es12-M1 to es12-M8, es-N5, es-lane-eval, es12-M6
+device	sources/espice/12-math-and-contract.md	Sources and method	not relevant: sources and method
+device	sources/espice/12-math-and-contract.md	Where one BSIM4 evaluation goes	parent heading
+device	sources/espice/12-math-and-contract.md	The profile	es12-branchless, es12-M5, r5-rcp-share; 10-device-evaluation.md#where-the-time-went (superseded by r5 evaluation's profile of the same function)
+device	sources/espice/12-math-and-contract.md	`exp` and `log` inside it (inferred)	r5-eval-K5, es12-M5
+device	sources/espice/12-math-and-contract.md	The machine code	es12-sliced, r5-rcp-share, r4-evalQ
+device	sources/espice/12-math-and-contract.md	The source	r5-rcp-share, r5-eval-K5 (site counts)
+device	sources/espice/12-math-and-contract.md	The seven questions	parent heading
+device	sources/espice/12-math-and-contract.md	1. What a call costs	es12-M4, es12-G1
+device	sources/espice/12-math-and-contract.md	2. Counts per evaluation	es12-hoist, r5-F2, es12-softplus
+device	sources/espice/12-math-and-contract.md	3. The dual numbers	es-N5, es12-basis, r5-rcp-share
+device	sources/espice/12-math-and-contract.md	4. Strength reductions the compiler could prove	es12-small, es12-M1, r5-rcp-share
+device	sources/espice/12-math-and-contract.md	5. The instance axis	es-lane-eval, es-SoA, r4-M2, r5-W11
+device	sources/espice/12-math-and-contract.md	6. Contract facts	pointer to M7: V8
+device	sources/espice/12-math-and-contract.md	7. The GPU	es12-M6; gpu: 08-gpu.md
+device	sources/espice/12-math-and-contract.md	Levers	parent heading
+device	sources/espice/12-math-and-contract.md	M1 `pow` as ngspice writes it	es12-M1
+device	sources/espice/12-math-and-contract.md	M2 Reciprocals of setup-constant divisors	r5-rcp-share
+device	sources/espice/12-math-and-contract.md	M3 The divider in the dual family	r5-rcp-share
+device	sources/espice/12-math-and-contract.md	M4 Fused multiply-add in Gompute's `pow`, `exp` and `log`	es12-M4
+device	sources/espice/12-math-and-contract.md	M5 Calls: vector forms and clobbered registers	es12-M5
+device	sources/espice/12-math-and-contract.md	M6 FP64-poor cards: the speculation policy and f32 lanes	es12-M6
+device	sources/espice/12-math-and-contract.md	M7 Contract facts	V8, V5, es-limitreads, es12-sliced, r4-M1, r5-F2
+device	sources/espice/12-math-and-contract.md	M8 One math provider for setup and core	es12-M8
+device	sources/espice/12-math-and-contract.md	Closed leads	es12-branchless, es12-inline, es12-softplus, r5-eval-reverse, es12-hoist, es-N5, es-SoA
+device	sources/espice/12-math-and-contract.md	Ranking	parent heading
+device	sources/espice/12-math-and-contract.md	Gompute	es12-G1, es12-M4, es12-M5, es12-M8
+device	sources/espice/12-math-and-contract.md	Measured (2026-11-11)	es12-G1, es12-M4, es12-M5, es12-M8 (measured, supersedes the estimates)
+device	sources/espice/12-math-and-contract.md	VerA	V8, es12-M1, r5-rcp-share, es12-M6, es12-sliced, es12-M5, es12-hoist, es-limitreads, r4-M2
+device	sources/espice/12-math-and-contract.md	In ESPice, with no dependency change	es12-M1, r3-P3, r5-rcp-share, es12-M6, es-SoA, es-lane-eval
+device	sources/espice/12-math-and-contract.md	Not determined	mostly superseded by r4 models 4.4 (counts) and r5 evaluation; PSP103 exponents: es12-M1; `ddx` the only pin: r4-M2
+device	sources/espice/17-self-heating.md	Self-heating for the diode (and what to do about VDMOS and the BJT)	title, no result
+device	sources/espice/17-self-heating.md	Summary: what to build, in order	SH-diode, SH-vdmos, SH-bjt
+device	sources/espice/17-self-heating.md	1. What ngspice computes	parent heading
+device	sources/espice/17-self-heating.md	Diode	SH-diode, SH-limit
+device	sources/espice/17-self-heating.md	VDMOS	SH-vdmos
+device	sources/espice/17-self-heating.md	Gummel-Poon BJT	SH-bjt
+device	sources/espice/17-self-heating.md	Also self-heating in ngspice, out of scope	not relevant: lists models out of scope
+device	sources/espice/17-self-heating.md	2. How ESPice's existing self-heating models are wired	SH-diode (wiring in ESpice; no numeric test existed there)
+device	sources/espice/17-self-heating.md	VerA gaps and unknowns	SH-limit
+device	sources/espice/17-self-heating.md	3. GPU	SH-diode; card eligibility: gpu: 08-gpu.md
+device	sources/espice/17-self-heating.md	4. Change list	parent heading
+device	sources/espice/17-self-heating.md	`models/diode.va`	SH-diode
+device	sources/espice/17-self-heating.md	`build.zig`	not relevant: ESpice's build file
+device	sources/espice/17-self-heating.md	Frontend	not relevant: ESpice's front end; the condition itself is in SH-diode
+device	sources/espice/17-self-heating.md	Tests that change meaning	not relevant: ESpice's tests
+device	sources/espice/17-self-heating.md	Docs	not relevant: ESpice's documentation
+device	sources/espice/17-self-heating.md	5. Test plan	SH-diode (14 tests; T1 named as the cheapest)
+device	sources/espice/17-self-heating.md	6. Risks	SH-limit, SH-diode
+device	sources/espice/17-self-heating.md	Open questions	SH-limit, SH-diode, SH-vdmos
+device	sources/r4/models/REPORT.md	Round 4, lane `models`: production compact models through VerA on Zig 0.17.1	title, no result
+device	sources/r4/models/REPORT.md	1. Answers in one place	r3-P3, r4-M2, r5-W11, r4-evalQ, r3-P2; 10-device-evaluation.md#what-we-measured
+device	sources/r4/models/REPORT.md	2. VerA on Zig 0.17.1	gpu: 09-toolchain-and-precision.md
+device	sources/r4/models/REPORT.md	3. Generated devices on 0.17.1	gpu: 09-toolchain-and-precision.md
+device	sources/r4/models/REPORT.md	4. Measurements	parent heading
+device	sources/r4/models/REPORT.md	4.1 Values-only against dual	r3-P3 (PSP103 superseded by the r4 audit)
+device	sources/r4/models/REPORT.md	4.2 Vector width	r4-width8, r5-W11, r4-M2
+device	sources/r4/models/REPORT.md	4.3 Data dependence and the lead protocol	r5-W11, V14
+device	sources/r4/models/REPORT.md	4.4 Where an evaluation goes	r5-rcp-share, r5-eval-K5
+device	sources/r4/models/REPORT.md	4.5 `evalQ` against `eval` and `q`	r4-evalQ (PSP103 superseded by the r4 audit)
+device	sources/r4/models/REPORT.md	4.6 P2 (evaluate each distinct state once) on BSIM4	r3-P2, r4-M1, V8, r5-F2
+device	sources/r4/models/REPORT.md	5. Candidates	r4-M1, r4-M2, r5-rcp-share (its M3)
+device	sources/r4/models/REPORT.md	6. What I could not do, and what would unblock it	r5-eval-PSP, r5-eval-K6 (foundry cards still open)
+device	sources/r4/models/REPORT.md	Experiments	not relevant: list of files
+device	sources/r4/models/REPORT.md	Sources	not relevant: list of sources
+device	sources/r4/models/DELTA.md	DELTA, lane `models`	title, no result
+device	sources/r4/models/DELTA.md	Facts to add or correct	r4-evalQ, r3-P3, r4-M2, r5-W11, r5-rcp-share (PSP103 numbers superseded by the r4 audit)
+device	sources/r4/models/DELTA.md	Win-table changes	r3-P3, r3-P2
+device	sources/r4/models/DELTA.md	New or changed hooks	r4-M1, r4-M2, r5-rcp-share
+device	sources/r4/models/DELTA.md	New open decisions	r3-P2
+device	sources/r4/models/DELTA.md	Confirmed	V8, r5-W11
+device	sources/r4/models/DELTA.md	Refuted	r3-P3, r3-P2; toolchain: gpu: 09-toolchain-and-precision.md
+device	sources/r4/models/DELTA.md	Still unknown	r5-eval-PSP, r5-eval-K6, r4-width8
+device	sources/r5/runtime/REPORT.md	Round 5, `runtime`: getting many cores to a fine-grained solver	title and short answer: r5-run-R1; DC pattern and sweeps: solve: 03-operating-point-and-newton.md
+device	sources/r5/runtime/REPORT.md	1. The critical path (question 3)	parent heading: method; solve: 01-cost-model.md
+device	sources/r5/runtime/REPORT.md	One Newton iteration of the transients	r5-run-R1, r5-run-R6; solve: 01-cost-model.md
+device	sources/r5/runtime/REPORT.md	Whole runs: ratio to stock ngspice at 16 threads, by synchronisation cost	r5-run-R1; solve: 01-cost-model.md (upper bounds, superseded by the r5 check section 8)
+device	sources/r5/runtime/REPORT.md	2. Candidates	R1 r5-run-R1; R2 r5-run-R2; R3 r5-run-R3; R4, R5, R7, R16 solve: 03-operating-point-and-newton.md; R6 r5-run-R6; R8 mem-pages; R9 r5-run-R9; R10 r5-run-R10; R11 pf-cross, mem-pack; R12 r5-run-R12; R13 r5-run-R13; R14 r5-run-R14; R15 r5-run-R15
+device	sources/r5/runtime/REPORT.md	3. The questions	r5-hybrid, r5-place, r5-run-R9, r5-jump, mem-pages, mem-arena, r5-run-R3, mem-pack, pf-cross
+device	sources/r5/runtime/REPORT.md	4. How to build the survivors	r5-run-R1, r5-run-R6, mem-pages; R4, R5, R7: solve: 03-operating-point-and-newton.md
+device	sources/r5/runtime/REPORT.md	5. The Modal batch	superseded by r5 modal-batch: r5-run-R1, r5-run-R9, r5-run-R10
+device	sources/r5/runtime/REPORT.md	6. Not settled	r5-run-R1 (load imbalance: r5-run-R13)
+device	sources/r5/runtime/REPORT.md	Files	not relevant: list of files
+device	sources/r5/evaluation/REPORT.md	Round 5, `evaluation`: the cost of one transistor evaluation	title and answer: r5-eval-K1
+device	sources/r5/evaluation/REPORT.md	1. Where the nanoseconds go	r5-eval-K1, r5-eval-K3, r5-eval-K4, r5-eval-limit, r5-eval-every, r5-eval-const, es12-hoist, r5-eval-PSP
+device	sources/r5/evaluation/REPORT.md	2. Candidates	r5-eval-K1 to K6, r5-eval-flags, r5-eval-GaC, r5-W11, r5-eval-const, r5-eval-reverse, r5-eval-rcp, r3-P3, r5-eval-f32, r5-eval-freeze, r1-tables, r5-MCAST
+device	sources/r5/evaluation/REPORT.md	3. K1 to K5: how to build it	r5-eval-K1 to K5, W7, r5-check-oracle; 10-device-evaluation.md#what-to-do
+device	sources/r5/evaluation/REPORT.md	4. The 13 cases	superseded by the r5 check, section 8; machine: 13-against-ngspice.md
+device	sources/r5/evaluation/REPORT.md	5. Not settled	r5-eval-K6, r5-eval-PSP; Zen 4 time settled by r5 modal-batch: r5-eval-K1
+device	sources/r5/audit-loops/REPORT.md	Hot-path audit, scope `loops`	title, no result
+device	sources/r5/audit-loops/REPORT.md	0. Bugs in the code	bugs 1 and 2 (even shooting steps, cancelled rows): solve: 05-other-analyses.md, machine: 12-planner-scheduler-and-tests.md; bug 3: r5-F1
+device	sources/r5/audit-loops/REPORT.md	1. The lead's questions	r5-F1, r5-F2, r5-rotate, r5-F5, mem-wave
+device	sources/r5/audit-loops/REPORT.md	2. Heavy functions and their shares	shares: 10-device-evaluation.md#what-we-measured; r5-eval-limit; other analyses: solve: 05-other-analyses.md
+device	sources/r5/audit-loops/REPORT.md	3. Verdicts	per function: r5-eval-K1 (1, 2, 5), r5-F2 (3), r5-F1 (4), pf-read (6), bott-4 and r5-run-R3 (7), fid-W2 (8), r5-F5 (9 to 11), W7 (13), mem-arena (14, 15), r5-F8 (17), r5-F7 (21); rows 12, 16, 18 to 20: machine: 12-planner-scheduler-and-tests.md
+device	sources/r5/audit-loops/REPORT.md	4. Prefetching, stream by stream	pf-stage, lay-tiles, pf-read, mem-latency
+device	sources/r5/audit-loops/REPORT.md	5. Fails, by cost	F1 r5-F1; F2 r5-F2; F3 mem-pages, mem-arena; F4 r5-F4; F5 r5-F5; F6 r5-run-R2, fid-W2; F7 r5-F7; F8 r5-F8; F9 r5-eval-K5
+device	sources/r5/audit-loops/REPORT.md	6. The allocator view	mem-arena, mem-align, mem-wave, r4-numa
+device	sources/r5/audit-loops/REPORT.md	7. Checks for every build	gate
+device	sources/r5/audit-loops/REPORT.md	8. What I distrust	r5-F1 (Zen 4 unproven)
+device	sources/r5/modal-batch/REPORT.md	Round 5: the multi-core batch on Modal	title, no result
+device	sources/r5/modal-batch/REPORT.md	Host	r5-place, r5-run-R14
+device	sources/r5/modal-batch/REPORT.md	Kill lines	K1 and K5 r5-run-R9; K2 r5-run-R1, r5-run-R6; K3 r5-run-R10; K4 mem-pack, pf-cross; S6 r5-S6; S2, S5: linear: 06-linear-solver.md; R4 r5-pipe and solve: 04-transient-and-time.md; kernel r5-eval-K1
+device	sources/r5/modal-batch/REPORT.md	The BSIM4 kernel (us an iterate, EPYC, median)	adm-awake, r5-run-R1, r4-bwcap, r4-width8
+device	sources/r5/modal-batch/REPORT.md	What it means for the plan	r5-run-R1, r5-run-R6, r5-run-R10, mem-pack, r5-pipe, r5-S6
+device	sources/r5/modal-batch/REPORT.md	Spend	not relevant: spending
+device	sources/r5/check/REPORT.md	Round 5: independent check	title, no result
+device	sources/r5/check/REPORT.md	1. Corrections, by what they cost the plan	1, 2, 3, 7: linear: 06-linear-solver.md; 4 r5-check-NaN; 5 adm-awake; 6 solve: 03-operating-point-and-newton.md
+device	sources/r5/check/REPORT.md	2. Solver S1 and S6	linear: 06-linear-solver.md
+device	sources/r5/check/REPORT.md	3. Runtime R4: confirmed, and the rise explained	solve: 03-operating-point-and-newton.md
+device	sources/r5/check/REPORT.md	4. Timeloop R2 and small S4	solve: 03-operating-point-and-newton.md
+device	sources/r5/check/REPORT.md	5. Solver S4 and S5 on the mesh	linear: 06-linear-solver.md; solve: 03-operating-point-and-newton.md
+device	sources/r5/check/REPORT.md	6. Evaluation K1	r5-eval-K1, r5-check-NaN, r5-check-oracle, r5-check-denormal, r5-eval-limit
+device	sources/r5/check/REPORT.md	7. Interactions	r5-pending, r5-R1, r5-S2, r5-run-R13, r5-pipe, adm-awake; S1 with partial refactor: linear: 06-linear-solver.md; R2: solve: 03-operating-point-and-newton.md
+device	sources/r5/check/REPORT.md	8. Combined estimate, 16 cores against stock ngspice at 16 threads	machine: 13-against-ngspice.md; r5-F5
+device	sources/r5/check/REPORT.md	9. What the plan should not rely on	r5-run-R1; rest linear: 06-linear-solver.md, solve: 03-operating-point-and-newton.md
+device	sources/r5/check/REPORT.md	10. Not settled	r5-R1, r4-width8
+device	../../research/multicore/REPORT.md	The core against stock ngspice 45.2 with OpenMP on 32 cores (FIDELITY.md W14, and W1's pool numbers)	title, no result
+device	../../research/multicore/REPORT.md	Summary	machine: 13-against-ngspice.md; 11-cpu-architecture.md#what-we-measured
+device	../../research/multicore/REPORT.md	1. The host	r5-place; machine: 13-against-ngspice.md
+device	../../research/multicore/REPORT.md	2. What was built and how it ran	not relevant: how it was built and run: machine: 13-against-ngspice.md
+device	../../research/multicore/REPORT.md	3. The core as built from the archive (r2)	r5-run-R2, r5-run-R3, fid-W2; tables: machine: 13-against-ngspice.md
+device	../../research/multicore/REPORT.md	4. Stock ngspice with OpenMP	machine: 13-against-ngspice.md
+device	../../research/multicore/REPORT.md	5. The core on this host's machine file (r4)	machine: 13-against-ngspice.md; machine file: machine: 12-planner-scheduler-and-tests.md
+device	../../research/multicore/REPORT.md	6. The pool	r5-F7, r5-run-R9; 11-cpu-architecture.md#what-we-measured
+device	../../research/multicore/REPORT.md	7. The calibrated machine file	es-cap8; machine: 12-planner-scheduler-and-tests.md
+device	../../research/multicore/REPORT.md	8. FIDELITY.md section 2 against the measurement	machine: 13-against-ngspice.md; r5-run-R1 (W1)
+device	../../research/multicore/REPORT.md	9. Rerun	not relevant: how to rerun: machine: 13-against-ngspice.md
+device	../../research/multicore/SPEND.md	SPEND ledger, builder `multicore` (FIDELITY.md W14 and W1)	not relevant: spending ledger
+device	../../research/multicore/SPEND.md	Image	not relevant: spending ledger
+device	../../research/multicore/SPEND.md	CPU containers	not relevant: spending ledger
+device	../../research/multicore/SPEND.md	Totals	not relevant: spending ledger
+device	../DEVICE_INTERFACE.md	The device interface	title, no result
+device	../DEVICE_INTERFACE.md	1. What the solver wants from a device	V1, V2
+device	../DEVICE_INTERFACE.md	2. Declarations	parent heading
+device	../DEVICE_INTERFACE.md	Required	V1, V2, V4
+device	../DEVICE_INTERFACE.md	Optional	V5, V7, V8, V10, V11, V18, V21, V22, r4-M1, es-limitreads
+device	../DEVICE_INTERFACE.md	3. Scalar families	r3-T2, V4, V5
+device	../DEVICE_INTERFACE.md	4. The evaluation kernel	r4-evalQ, es-ParEval; card entries: gpu: 08-gpu.md
+device	../DEVICE_INTERFACE.md	5. Batches, instance classes and the circuit	V2, V8, r3-P2, lay-soa
+device	../DEVICE_INTERFACE.md	6. State, time, events and digital blocks	V10, V11, dev-digital
+device	../DEVICE_INTERFACE.md	7. Requests to VerA	V1 V1; V2 and V3 V2; V4 V4; V5 V5; V6 r4-M2; V7 V7; V8 V8; V9 r4-M1; V10 V10; V11 to V13 V11; V14 V14; V15 no result; V16 V1; V17 and V19 V17; V18 V18; V20 r5-rcp-share
+device	../DEVICE_INTERFACE.md	8. Room left, not built	dev-JVP, dev-dfdp, V18, r1-A7, r2-B8, r1-A3, V11, V21
+device	../DEVICE_INTERFACE.md	9. VerA-generated devices: the temporary mapping	V2, V17, r5-eval-PSP (models that do not map)
+device	sources/lead/RESEARCH-challengers.md	Challengers to the incumbent simulator core	title and platform facts: gpu: 08-gpu.md
+device	sources/lead/RESEARCH-challengers.md	How to read each candidate	not relevant: reading guide
+device	sources/lead/RESEARCH-challengers.md	A. Candidates	parent heading
+device	sources/lead/RESEARCH-challengers.md	A1. Rail-torn block-triangular Krylov (RTK)	A1 linear: 07-large-and-post-layout.md
+device	sources/lead/RESEARCH-challengers.md	A2. Rail block on the GPU in f32: SpMV-only PCG inside f64 flexible GMRES	A2 linear: 07-large-and-post-layout.md
+device	sources/lead/RESEARCH-challengers.md	A3. Delta-anchored device contract (delta-MNA)	A3 r1-A3
+device	sources/lead/RESEARCH-challengers.md	A4. Shared-factor ensemble Newton	A4 solve: 05-other-analyses.md
+device	sources/lead/RESEARCH-challengers.md	A5. Adjoint control-variate Monte Carlo with linear-model importance sampling	A5 solve: 05-other-analyses.md
+device	sources/lead/RESEARCH-challengers.md	A6. Adjoint sampled-noise analysis	A6 solve: 05-other-analyses.md
+device	sources/lead/RESEARCH-challengers.md	A7. Load-line junction limiter	A7 r1-A7; solve: 03-operating-point-and-newton.md
+device	sources/lead/RESEARCH-challengers.md	A8. ParaDiag transient: a time window as batched complex-shift solves	A8 solve: 04-transient-and-time.md
+device	sources/lead/RESEARCH-challengers.md	A9. Restart-free one-step integration with a commit/rollback device-state protocol	A9 V10; solve: 04-transient-and-time.md
+device	sources/lead/RESEARCH-challengers.md	A10. Event-scoped multirate	A10 solve: 04-transient-and-time.md
+device	sources/lead/RESEARCH-challengers.md	A11. Lane-parallel envelope: all-at-once collocation on the slow axis	A11 solve: 05-other-analyses.md
+device	sources/lead/RESEARCH-challengers.md	A12. Mode-cached piecewise-linear exponential engine	A12 solve: 04-transient-and-time.md
+device	sources/lead/RESEARCH-challengers.md	A13. Pull-style assembly from a contribution map	A13 es-ParEval, bott-4
+device	sources/lead/RESEARCH-challengers.md	A14. Linearly implicit steps for ensembles (fixed work per lane)	A14 solve: 04-transient-and-time.md
+device	sources/lead/RESEARCH-challengers.md	B. Win table	superseded by the r3 audit 5.1 and the brief 2.5; solve: 01-cost-model.md
+device	sources/lead/RESEARCH-challengers.md	C. Architecture hooks	hook 8 V11, dev-JVP, dev-dfdp, r1-A3, r1-A7; hook 9 V10; others: linear: 06-linear-solver.md, solve: 04-transient-and-time.md, solve: 05-other-analyses.md, machine: 12-planner-scheduler-and-tests.md
+device	sources/lead/RESEARCH-challengers.md	D. Considered and rejected	tables: r1-tables; f32 pairs: gpu: 09-toolchain-and-precision.md; others: solve: 04-transient-and-time.md, solve: 05-other-analyses.md, linear: 07-large-and-post-layout.md
+device	sources/lead/RESEARCH-challengers.md	E. Experiments	not relevant: experiments
+device	sources/lead/RESEARCH-challengers.md	F. Sources	machine: 14-references-and-patents.md
+device	sources/lead/RESEARCH-challengers-v2.md	Challengers, round 2: critique, better candidates, precision representations, lower bounds	title, no result
+device	sources/lead/RESEARCH-challengers-v2.md	Hardware classes used throughout	gpu: 08-gpu.md
+device	sources/lead/RESEARCH-challengers-v2.md	A. Critique of round 1	parent heading
+device	sources/lead/RESEARCH-challengers-v2.md	A1. Rail-torn block-triangular Krylov: **stands, at about half the claimed ratio; superseded by B1**	A1 linear: 07-large-and-post-layout.md
+device	sources/lead/RESEARCH-challengers-v2.md	A2. f32 SpMV-only PCG on the rail block: **dead as written; survives as an f32 factor or an AMG V-cycle inside B1**	A2 linear: 07-large-and-post-layout.md
+device	sources/lead/RESEARCH-challengers-v2.md	A3. Delta-anchored device contract: **stands on H1 only, as a tolerance-class kernel; dead on H0 and H2; one part is promoted (B8)**	A3 r1-A3; B8 r2-B8
+device	sources/lead/RESEARCH-challengers-v2.md	A4. Shared-factor ensemble Newton: **strengthened on H2; fused into B4**	A4 solve: 05-other-analyses.md
+device	sources/lead/RESEARCH-challengers-v2.md	A5. Control-variate and importance-sampled Monte Carlo: **stands; fused into B4**	A5 solve: 05-other-analyses.md
+device	sources/lead/RESEARCH-challengers-v2.md	A6. Adjoint sampled noise: **stands on all three classes**	A6 solve: 05-other-analyses.md
+device	sources/lead/RESEARCH-challengers-v2.md	A7. Load-line junction limiter: **weakened in scope; keep the hook**	A7 r1-A7
+device	sources/lead/RESEARCH-challengers-v2.md	A8. ParaDiag transient: **verdict changed for H2: a conditional win; still loses on H0 and H1. Superseded by B6**	A8 solve: 04-transient-and-time.md
+device	sources/lead/RESEARCH-challengers-v2.md	A9. TR-BDF2 with a commit/rollback protocol: **weakened: the protocol stands, the speed claim does not survive matched accuracy**	A9 solve: 04-transient-and-time.md
+device	sources/lead/RESEARCH-challengers-v2.md	A10. Event-scoped multirate: **stands as blocked; scoped to H0**	A10 solve: 04-transient-and-time.md
+device	sources/lead/RESEARCH-challengers-v2.md	The rest, briefly	A11, A12, A14: solve: 04-transient-and-time.md, solve: 05-other-analyses.md; A13 es-ParEval
+device	sources/lead/RESEARCH-challengers-v2.md	Round-1 statements that were decided by laptop arithmetic, redone for H2	gpu: 08-gpu.md
+device	sources/lead/RESEARCH-challengers-v2.md	B. Round-2 candidates	parent heading
+device	sources/lead/RESEARCH-challengers-v2.md	B1. Mesh-once torn Krylov (supersedes A1 and A2; fusion)	B1 linear: 07-large-and-post-layout.md
+device	sources/lead/RESEARCH-challengers-v2.md	B2. Lane-shared mesh, lane-own cells (new; fuses B1 with A4)	B2 linear: 07-large-and-post-layout.md
+device	sources/lead/RESEARCH-challengers-v2.md	B3. Exact-product dense fronts on tensor cores (new; the owner's narrow-format lead applied)	B3 gpu: 09-toolchain-and-precision.md
+device	sources/lead/RESEARCH-challengers-v2.md	B4. Iteration-level multilevel Monte Carlo on a shared factor (new estimator; fuses A4, A5, A14, and A6's adjoint)	B4 solve: 05-other-analyses.md
+device	sources/lead/RESEARCH-challengers-v2.md	B5. One step machine with dense output: a cost rule for the integrator, events located on the interpolant, a defect audit (fuses A9, A10, event prediction)	B5 solve: 04-transient-and-time.md
+device	sources/lead/RESEARCH-challengers-v2.md	B6. Time lanes on a chain-bound factor (supersedes A8; H2 only)	B6 solve: 04-transient-and-time.md
+device	sources/lead/RESEARCH-challengers-v2.md	B7. Order for depth on H2 (ESpice's M6, now measured on the synthetic family)	B7 linear: 07-large-and-post-layout.md
+device	sources/lead/RESEARCH-challengers-v2.md	B8. Cancellation-free charge contract (new; all classes; accuracy, not speed)	B8 r2-B8
+device	sources/lead/RESEARCH-challengers-v2.md	C. Precision representations: what exists, what it guarantees, where it fits this workload	gpu: 09-toolchain-and-precision.md
+device	sources/lead/RESEARCH-challengers-v2.md	C.1 Techniques	gpu: 09-toolchain-and-precision.md
+device	sources/lead/RESEARCH-challengers-v2.md	C.2 Fit to each simulator kernel	gpu: 09-toolchain-and-precision.md; device row: r1-A3, r5-eval-f32
+device	sources/lead/RESEARCH-challengers-v2.md	C.3 Verdict by hardware class	gpu: 09-toolchain-and-precision.md
+device	sources/lead/RESEARCH-challengers-v2.md	D. Lower bounds, and how far each stack is from them	solve: 01-cost-model.md; the pre-layout bound (11,382 flops an evaluation) is superseded by r5-eval-K1's 1,592 operations
+device	sources/lead/RESEARCH-challengers-v2.md	E. Revised win table	superseded by the r3 audit 5.1
+device	sources/lead/RESEARCH-challengers-v2.md	F. Architecture hooks: changes and additions to round 1's list	hook 10 r2-B8; others: linear: 06-linear-solver.md, solve: 04-transient-and-time.md, solve: 05-other-analyses.md, machine: 12-planner-scheduler-and-tests.md
+device	sources/lead/RESEARCH-challengers-v2.md	G. Experiments	not relevant: experiments
+device	sources/lead/RESEARCH-challengers-v2.md	H. Sources	machine: 14-references-and-patents.md
+device	sources/lead/round3-AUDIT.md	Round 3 audit	title, no result
+device	sources/lead/round3-AUDIT.md	1. Rerun	parent heading
+device	sources/lead/round3-AUDIT.md	1.1 Result per lane	not relevant: rerun verdicts: machine: 12-planner-scheduler-and-tests.md
+device	sources/lead/round3-AUDIT.md	1.2 Mismatches (stated value against observed value)	rows 1, 2 r3-P2; others by lane: linear: 07-large-and-post-layout.md, solve: 04-transient-and-time.md, gpu: 09-toolchain-and-precision.md
+device	sources/lead/round3-AUDIT.md	1.3 `toolchain` log and rebuild checks	gpu: 09-toolchain-and-precision.md
+device	sources/lead/round3-AUDIT.md	2. Contradictions	parent heading
+device	sources/lead/round3-AUDIT.md	(a) Post-layout depth: F1, X1, L1 and the real matrices	linear: 07-large-and-post-layout.md
+device	sources/lead/round3-AUDIT.md	(b) B1 on real designs, and the work built on B1	linear: 07-large-and-post-layout.md
+device	sources/lead/round3-AUDIT.md	(c) `hardware` against round 2	gpu: 08-gpu.md; eight threads: es-cap8
+device	sources/lead/round3-AUDIT.md	(d) `sources` corrections against the cited files	machine: 12-planner-scheduler-and-tests.md
+device	sources/lead/round3-AUDIT.md	(e) "287 unchanged files compile on Zig 0.17.1 with zero errors"	gpu: 09-toolchain-and-precision.md
+device	sources/lead/round3-AUDIT.md	(f) The owner's ruling against "an accuracy number of the simulator's own"	r3-P3; linear: 07-large-and-post-layout.md, solve: 05-other-analyses.md
+device	sources/lead/round3-AUDIT.md	(g) The ensemble estimators	solve: 05-other-analyses.md
+device	sources/lead/round3-AUDIT.md	Other contradictions found	linear: 07-large-and-post-layout.md, gpu: 09-toolchain-and-precision.md
+device	sources/lead/round3-AUDIT.md	3. Citations	machine: 14-references-and-patents.md
+device	sources/lead/round3-AUDIT.md	4. Overclaims	P1 to P3: r3-P1, r3-P2, r3-P3; others by lane: machine: 12-planner-scheduler-and-tests.md
+device	sources/lead/round3-AUDIT.md	5. Reconciled state	parent heading
+device	sources/lead/round3-AUDIT.md	5.1 Win table	solve: 01-cost-model.md; r3-P1, r3-P2
+device	sources/lead/round3-AUDIT.md	5.2 Candidates to register (each with its kill experiment and a fallback to the incumbent)	6 r3-P1, r3-P2; others: linear: 07-large-and-post-layout.md, solve: 03-operating-point-and-newton.md, solve: 04-transient-and-time.md, solve: 05-other-analyses.md, machine: 12-planner-scheduler-and-tests.md
+device	sources/lead/round3-AUDIT.md	5.3 Hooks only	X10 is under dead; T2 r3-T2; T1 gpu: 08-gpu.md; A3 r1-A3; A7 r1-A7; B8 r2-B8; P3 r3-P3; others: linear: 06-linear-solver.md, linear: 07-large-and-post-layout.md, solve: 04-transient-and-time.md, solve: 05-other-analyses.md
+device	sources/lead/round3-AUDIT.md	5.4 Dead (measured, and reproduced here unless marked)	tables r1-tables; equality saturation r3-X10; A7 on MOS r1-A7; others: linear: 07-large-and-post-layout.md, solve: 03-operating-point-and-newton.md, solve: 04-transient-and-time.md, solve: 05-other-analyses.md
+device	sources/lead/round3-AUDIT.md	5.5 Corrections the brief needs	gpu: 09-toolchain-and-precision.md; machine: 12-planner-scheduler-and-tests.md
+device	sources/lead/round3-AUDIT.md	5.6 Open decisions for the owner	2 r3-P3; 6 r3-P2; 13 V7, V8, V11; others: machine: 12-planner-scheduler-and-tests.md
+device	sources/lead/round4-AUDIT.md	Round 4 audit	title, no result
+device	sources/lead/round4-AUDIT.md	1. Rerun	r3-P3, r4-evalQ (PSP103 corrected); others by lane: machine: 12-planner-scheduler-and-tests.md
+device	sources/lead/round4-AUDIT.md	2. `gpu`, from its files	gpu: 08-gpu.md
+device	sources/lead/round4-AUDIT.md	3. Citations	machine: 14-references-and-patents.md
+device	sources/lead/round4-AUDIT.md	4. Over-reach	`models` 1 to 3: r5-W11, r4-width8; others: linear: 07-large-and-post-layout.md, solve: 04-transient-and-time.md, gpu: 08-gpu.md
+device	sources/lead/round4-AUDIT.md	5. Consistency	r3-P3; linear: 07-large-and-post-layout.md, gpu: 08-gpu.md
+device	sources/lead/round4-AUDIT.md	Changes to the brief, verified	6 ng-bypass; 10 to 12 r4-M2, r5-W11, r3-P3, r4-evalQ; 21 r3-P2; 27 r3-P3; 31 r4-width8; 33 lay-soa; 34 r4-M1, r4-M2, V14; others: gpu: 08-gpu.md, gpu: 09-toolchain-and-precision.md, linear: 07-large-and-post-layout.md, solve: 03-operating-point-and-newton.md, solve: 04-transient-and-time.md, solve: 05-other-analyses.md, machine: 12-planner-scheduler-and-tests.md
+device	sources/lead/round4-AUDIT.md	Do not adopt	1 r3-P3, r4-evalQ; others: machine: 12-planner-scheduler-and-tests.md
+device	sources/lead/round4-AUDIT.md	Still unknown	r5-eval-PSP, r5-eval-K6; others: gpu: 08-gpu.md
+device	sources/lead/circuit-core-build-prompt.md	Circuit-solver core: research digest, plan and build brief	title, no result
+device	sources/lead/circuit-core-build-prompt.md	1. Goal and ground rules	machine: 12-planner-scheduler-and-tests.md
+device	sources/lead/circuit-core-build-prompt.md	2. What is already known	parent heading
+device	sources/lead/circuit-core-build-prompt.md	2.0 How far to trust it	machine: 12-planner-scheduler-and-tests.md
+device	sources/lead/circuit-core-build-prompt.md	2.1 The formulation and analysis collection (`circuit-sim-by-hand/`)	solve: 02-formulations.md
+device	sources/lead/circuit-core-build-prompt.md	2.2 ESpice (https://github.com/Scouren/ESpice)	bypass es-C4, ng-bypass; threads es-cap8, es-ParEval; `exp` share r5-eval-K5; closed list: solve: 03-operating-point-and-newton.md, linear: 06-linear-solver.md, linear: 07-large-and-post-layout.md; the rest: gpu: 08-gpu.md, solve: 04-transient-and-time.md
+device	sources/lead/circuit-core-build-prompt.md	2.3 Gompute (https://github.com/OmarSiwy/Gompute)	gpu: 09-toolchain-and-precision.md
+device	sources/lead/circuit-core-build-prompt.md	2.4 VerA (https://github.com/Scouren/VerA)	r4-M2, r5-W11, r3-P3, r4-evalQ, V8, V10, dev-digital
+device	sources/lead/circuit-core-build-prompt.md	2.5 The state of the research	6 r3-P1, r3-P2; hooks P3 r3-P3, A7 r1-A7, B8 r2-B8, A3 r1-A3, T2 r3-T2, T1 and K4 gpu: 08-gpu.md; dead: r3-X10, r1-tables, r4-width8; others: solve: 01-cost-model.md, linear: 07-large-and-post-layout.md, solve: 03-operating-point-and-newton.md, solve: 04-transient-and-time.md, solve: 05-other-analyses.md, gpu: 09-toolchain-and-precision.md
+device	sources/lead/circuit-core-build-prompt.md	2.6 GPU claims: what was measured on cards, and what is still a model	gpu: 08-gpu.md
+device	sources/lead/circuit-core-build-prompt.md	3. Decisions taken	gpu: 09-toolchain-and-precision.md; width r4-width8; solve: 02-formulations.md
+device	sources/lead/circuit-core-build-prompt.md	4. Architecture	parent heading
+device	sources/lead/circuit-core-build-prompt.md	4.1 Layout	machine: 12-planner-scheduler-and-tests.md
+device	sources/lead/circuit-core-build-prompt.md	4.2 Data	lay-soa, r3-P2; classes: linear: 07-large-and-post-layout.md
+device	sources/lead/circuit-core-build-prompt.md	4.3 Kernels and the execution layer	r5-eval-K1, r5-run-R3, es-ParEval; launches: gpu: 08-gpu.md
+device	sources/lead/circuit-core-build-prompt.md	4.4 Device contract	V1, V2, V7, V8, V10, V11, r4-M1, r4-M2, V14, dev-JVP, dev-dfdp, r2-B8, r1-A3, r1-A7, bott-4
+device	sources/lead/circuit-core-build-prompt.md	4.5 Techniques, analyses, the registry and capabilities	machine: 12-planner-scheduler-and-tests.md
+device	sources/lead/circuit-core-build-prompt.md	4.6 Solvers	linear: 06-linear-solver.md
+device	sources/lead/circuit-core-build-prompt.md	4.7 The time loop, events and mixed-signal	solve: 04-transient-and-time.md
+device	sources/lead/circuit-core-build-prompt.md	4.8 Scheduler	machine: 12-planner-scheduler-and-tests.md
+device	sources/lead/circuit-core-build-prompt.md	4.9 Planner	machine: 12-planner-scheduler-and-tests.md
+device	sources/lead/circuit-core-build-prompt.md	4.10 Testability	gate; machine: 12-planner-scheduler-and-tests.md
+device	sources/lead/circuit-core-build-prompt.md	4.11 The bottleneck bench	machine: 12-planner-scheduler-and-tests.md
+device	sources/lead/circuit-core-build-prompt.md	5. Build order	machine: 12-planner-scheduler-and-tests.md
+device	sources/lead/circuit-core-build-prompt.md	6. Open decisions (take the default, log it)	2 r3-P3; 11 r3-P1; 12 r3-P2, V7; others: machine: 12-planner-scheduler-and-tests.md
+device	sources/lead/circuit-core-build-prompt.md	7. Done when	machine: 12-planner-scheduler-and-tests.md
+device	sources/lead/PLAN.md	The build plan: 3x stock ngspice on every case	title: status and the owner's order of 2026-12-22 (architecture before optimisation): 10-device-evaluation.md#where-it-lives-in-the-code
+device	sources/lead/PLAN.md	Binding rules	O-BA r5-patent-replay; interface rule V22; bytes and properties 11-cpu-architecture.md#the-five-properties-and-how-each-is-proved; O-TI solve: 04-transient-and-time.md; O-NV linear: 06-linear-solver.md
+device	sources/lead/PLAN.md	What it should reach	machine: 13-against-ngspice.md
+device	sources/lead/PLAN.md	Step 0. A clean base	assertion r5-F1; gate gate; `sens` r5-F8; others: solve: 04-transient-and-time.md, solve: 05-other-analyses.md, machine: 12-planner-scheduler-and-tests.md
+device	sources/lead/PLAN.md	Step 1. The three that move everything	1A r5-eval-K1; 1B r5-run-R1, r5-run-R2, r5-run-R9, adm-awake; 1C r5-R1, r5-kink
+device	sources/lead/PLAN.md	Step 2. What is left around the model	r5-S2, r5-S3, r5-F2, r5-rotate, r5-F5, r5-F4, mem-arena, mem-pages, mem-align, pf-stage
+device	sources/lead/PLAN.md	Step 3. Operating points and sweeps	solve: 03-operating-point-and-newton.md
+device	sources/lead/PLAN.md	Step 4. The linear solver	linear: 06-linear-solver.md
+device	sources/lead/PLAN.md	Step 5. Close the gaps to the original architecture plan	flicker V18; device parameters dev-dfdp; others: solve: 05-other-analyses.md, gpu: 08-gpu.md
+device	sources/lead/PLAN.md	Step 6. Check it again	mem-lines, mem-stream, gate
+device	sources/lead/PLAN.md	Not built, and why	sorting r5-W11; tree-parallel r5-run-R12; prefetch pf-read, pf-solver, pf-cross; padding r5-run-R10; pipelining r5-pipe; teams r5-S6; tables r1-tables; f32 r5-eval-f32; last iteration last-iterate; others: linear: 06-linear-solver.md, solve: 04-transient-and-time.md
+device	sources/lead/FIDELITY.md	Fidelity: what the research chose, what `main` built, and the way to 3x	title, no result
+device	sources/lead/FIDELITY.md	1. The fidelity table	rows 2 V21; 7 r5-F2; 21 r3-P2, r3-P1; 22 V22; 10 V18; 11 dev-dfdp; 29 r5-run-R2, r5-run-R9; 34 r4-M1, r4-M2, V14, V22; 35 fid-W11, r5-eval-K1; others: linear: 06-linear-solver.md, linear: 07-large-and-post-layout.md, solve: 03-operating-point-and-newton.md, solve: 04-transient-and-time.md, solve: 05-other-analyses.md, machine: 12-planner-scheduler-and-tests.md
+device	sources/lead/FIDELITY.md	2. The 3x plan	superseded by the r5 check section 8; W1 r5-run-R1; machine: 13-against-ngspice.md
+device	sources/lead/FIDELITY.md	3. Ordered work list	W1 r5-run-R1, r5-run-R2; W2 fid-W2; W7 W7; W9 r5-F5; W10 r5-run-R3; W11 fid-W11, r5-W11, V21; W0, W3 to W6, W8, W12 to W14: linear: 06-linear-solver.md, linear: 07-large-and-post-layout.md, solve: 03-operating-point-and-newton.md, solve: 05-other-analyses.md, machine: 12-planner-scheduler-and-tests.md
+device	sources/lead/FIDELITY.md	Decisions for the owner	fid-W11; others: machine: 12-planner-scheduler-and-tests.md
 machine	sources/espice/02-baseline.md	The Newton split	13-against-ngspice.md#what-we-measured (shares), device and linear writers
 machine	sources/espice/02-baseline.md	Thread scaling	12-planner-scheduler-and-tests.md#what-we-measured; ES15-Outer
 machine	sources/espice/02-baseline.md	The refactor	topic 06 (ideas-linear ES-C1a)

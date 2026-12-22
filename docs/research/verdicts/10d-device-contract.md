@@ -107,7 +107,9 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **Evidence.** [device interface, 7. Requests](../../DEVICE_INTERFACE.md#7-requests-to-vera), [fidelity audit, 1. The fidelity](../sources/lead/FIDELITY.md#1-the-fidelity-table) (row 22).
 - **Best number.** 2 evaluations an instance (count). **Where:** branch `vera`: `dcPattern`.
 
-### r1-A7 Load-line junction limiter: OPEN
+### r1-A7 Load-line junction limiter: pointer to r1-A7
+
+**Settled 2026-12-22.** One idea, one verdict: [r1-A7](03-operating-point-and-newton.md#r1-a7-load-line-junction-limiter-open). Below is this lane's reading, kept for its numbers. Its ledger row said: status never tested.
 
 - **What it is.** Limit a junction to the intersection of its curve with the linearised rest of the circuit. Solve `v + kappa phi(v) = v_N + kappa i_lin(v_N)`; `kappa` is the inverse diagonal without the junction's own stamp. Per device, no extra solve.
 - **Reasoning.** 4 iterations against `pnjlim`'s 8 on a two-junction toy (measured). Extended to MOS it failed 7 of 9 circuits. Never tried on a diode bridge or a bipolar circuit in the core, though those are its target: the kill experiment names three decks.
@@ -117,7 +119,9 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **Evidence.** [r1, A7.](../sources/lead/RESEARCH-challengers.md#a7-load-line-junction-limiter), [r2, A7.](../sources/lead/RESEARCH-challengers-v2.md#a7-load-line-junction-limiter-weakened-in-scope-keep-the-hook), [r3 audit, 5.4](../sources/lead/round3-AUDIT.md#54-dead-measured-and-reproduced-here-unless-marked).
 - **Best number.** 4 against 8 (toy, measured). **Where:** contract leaves room.
 
-### r2-B8 Charge change since commit (B8): OPEN
+### r2-B8 Charge change since commit (B8): pointer to r2-B8
+
+**Settled 2026-12-22.** One idea, one verdict: [r2-B8](02b-assembly-and-reductions.md#r2-b8-charge-change-since-the-last-accepted-point-open). Below is this lane's reading, kept for its numbers. Its ledger row said: status never tested; the f64 form was never run.
 
 - **What it is.** The device returns `dq`, so the integrator never subtracts two charges. Delta rules in f64 on the charge body only.
 - **Reasoning.** f64 leaves an error current of `u |q| / h`: 1.1e-13 A for 0.3 µC at 1 ns. ESpice computes 0.11 `abstol` for 1 nC at 1 ps. The f64 form was never run. For MOS charges of femtocoulombs it does not matter. BSIM4's path sum is not such a form: it adds the change back to `pq`, and the integrator still subtracts two totals.

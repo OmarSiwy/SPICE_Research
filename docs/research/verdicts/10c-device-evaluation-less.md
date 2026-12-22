@@ -4,7 +4,9 @@ Replay and bypass, acceptance, values-only, root staging. Topic: [10-device-eval
 
 Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Zen 4), a barrier 0.90 µs at 16 workers (real cores). Earlier verdicts often used 900 ns and 20 µs. `OPEN: re-judge` marks a discard those prices may undo. "Argued here" marks arithmetic of this file, not of a source.
 
-### r5-R1 First-order replay, device side (r5 timeloop R1, r5 small S1): TAKEN
+### r5-R1 First-order replay, device side (r5 timeloop R1, r5 small S1): pointer to r5t-R1
+
+**Settled 2026-12-22.** One idea, one verdict: [r5t-R1](04a-steps-and-skipping.md#r5t-r1-first-order-replay-taken). Below is this lane's reading, kept for its numbers. Its ledger row said: status planned; Evaluations left at 1 µV: 17,040 of 58,800 (`tran_chain_100`), 26,940 of 5.88 million (`tran_chain_10k`), 5,483 of 95,000 (`tran_post_200`). Same grid, rejections and iterations in all seven cases, waveforms within 4.6e-13 V. Confirmed by a second author on another model and engine.; best number 3.5x to 218x fewer on 7 quiet cases, 1.4x to 2x on busy logic (prototype).
 
 - **What it is.** A device whose terminals moved at most `vntol` since its last evaluation keeps its linear model. Keep per element `x_ref`, `f_ref`, `q_ref` and the staged `g`, `c`. After the gather, in lanes: `m = max |x - x_ref|`. If quiet, write `f = f_ref + g dv`, `q = q_ref + c dv`; else append to a pending list. Evaluate the list in full vectors, store new references. Never quiet: a limited element, one whose Vds changed sign, one with a non-finite move. The decision is per element, so bytes do not depend on workers. Time-loop side: `04-transient-and-time.md`.
 - **Reasoning.** Evaluations left at 1 µV: 17,040 of 58,800 (`tran_chain_100`), 26,940 of 5.88 million (`tran_chain_10k`), 5,483 of 95,000 (`tran_post_200`). Same grid, rejections and iterations in all seven cases, waveforms within 4.6e-13 V. Confirmed by a second author on another model and engine. The error grows as the square of the threshold: 0.026 of tolerance at 10 µV, 1.1 at 100 µV. On busy circuits it leaves 50% (random logic) to 73% (with parasitics).
@@ -36,7 +38,9 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **Evidence.** [r5 check, 7. Interactions](../sources/r5/check/REPORT.md#7-interactions), [r5 small, 3. Candidates](../sources/r5/small/REPORT.md#3-candidates) (D2, D3).
 - **Best number.** 95 and 112 ns against 740 (measured). **Where:** PLAN 1C.
 
-### r5-F2 No device evaluation when a step is accepted: TAKEN
+### r5-F2 No device evaluation when a step is accepted: pointer to r5-accept
+
+**Settled 2026-12-22.** One idea, one verdict: [r5-accept](04a-steps-and-skipping.md#r5-accept-no-evaluation-at-an-accepted-step-taken). Below is this lane's reading, kept for its numbers. Its ledger row said: status planned; `accept` costs 279 ns a device-step, 28% of evaluations. Without it the runs take x0.89 to 0.93, on the same grid, voltages within 6.4e-14 V. Two tests with random states show the state reaches only the 5 charges, by at most 4.1e-14 relative. ESpice had found the same latches by reading (its N3: 6 to 18% of a thread).; best number run x0.89 to 0.93 (in core).
 
 - **What it is.** Commit the last iterate's result; do not evaluate the model again for its state. BSIM4's 22 state fields hold a path sum: `q = pq + r (A(v) - pb)`; accept sets `pq += r (A(v) - pb)`, `pb = A(v)`. The sum telescopes, so with zero state `q = r A(v)`.
 - **Reasoning.** `accept` costs 279 ns a device-step, 28% of evaluations. Without it the runs take x0.89 to 0.93, on the same grid, voltages within 6.4e-14 V. Two tests with random states show the state reaches only the 5 charges, by at most 4.1e-14 relative. ESpice had found the same latches by reading (its N3: 6 to 18% of a thread).
@@ -69,7 +73,9 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **Evidence.** [fidelity audit, 1. The fidelity](../sources/lead/FIDELITY.md#1-the-fidelity-table) (row 21), [r4 models, 4.6 P2](../sources/r4/models/REPORT.md#46-p2-evaluate-each-distinct-state-once-on-bsim4), [r3 audit, 5.2](../sources/lead/round3-AUDIT.md#52-candidates-to-register-each-with-its-kill-experiment-and-a-fallback-to-the-incumbent), [build brief, 2.5](../sources/lead/circuit-core-build-prompt.md#25-the-state-of-the-research).
 - **Best number.** 13x on an SRAM toy; -12% to +11% in core. **Where:** `src/solver/nonlinear/bypass.zig`, pinned.
 
-### r3-P1 Bit-equal bypass that admits the first iterate (P1): DISCARDED
+### r3-P1 Bit-equal bypass that admits the first iterate (P1): pointer to r3-P1
+
+**Settled 2026-12-22.** One idea, one verdict: [r3-P1](04a-steps-and-skipping.md#r3-p1-bypass-that-admits-the-first-iterate-discarded-kept-as-a-pin). Below is this lane's reading, kept for its numbers. Its ledger row said: status closed: measured.
 
 - **What it is.** Skip a device whose inputs have not changed a bit since its last evaluation. As SPICE's bypass, exact class, open from the first iterate.
 - **Reasoning.** Skips 0.06 to 4.7% on BSIM4 in the core. Solver noise moves the bits. The tolerance version is r5-R1 and skips 71 to 99.5%.
@@ -128,7 +134,9 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **Evidence.** [PLAN, Binding rules](../sources/lead/PLAN.md#binding-rules), [r5 timeloop, 2.1 R1](../sources/r5/timeloop/REPORT.md#21-r1-first-order-replay), [r5 small, 2. Independent](../sources/r5/small/REPORT.md#2-independent-check-of-timeloops-r1).
 - **Best number.** none. **Where:** DECISIONS O-BA.
 
-### r3-P3 Values-only evaluation while the factor is kept (P3): DISCARDED
+### r3-P3 Values-only evaluation while the factor is kept (P3): pointer to r3-P3
+
+**Settled 2026-12-22.** One idea, one verdict: [r3-P3](03-operating-point-and-newton.md#r3-p3-residual-confirmed-step-open-the-owners-decision). Below is this lane's reading, kept for its numbers. Its ledger row said: status owner ruled out; best number 61 against 78 ns (prototype).
 
 - **What it is.** Evaluate residuals without partials on iterates that reuse the matrix. The kernel's `values` body, or VerA's family without lanes.
 - **Reasoning.** The ratio of values-only to full time fell short of the assumed 0.37: 0.57 to 0.62 on BSIM4 and 0.67 to 0.72 on PSP103 for VerA (round 4, audited), 61 against 78 ns for the kernel: at most 22% saved. The factor is now 4 to 6 µs where evaluation of 200 devices is 16, so reusing it saves less too. The owner rejected its shape in ESpice (C2) because it needs an accuracy number of the simulator's own.
@@ -166,7 +174,9 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **Evidence.** [r4 models, 4.5 evalQ](../sources/r4/models/REPORT.md#45-evalq-against-eval-and-q), [r4 audit, 1. Rerun](../sources/lead/round4-AUDIT.md#1-rerun).
 - **Best number.** 1.64 to 1.96x (measured). **Where:** `src/vera/evaluate.zig`.
 
-### r5-S2 Root staging: TAKEN
+### r5sm-S2 Root staging: pointer to r5s-S2
+
+**Settled 2026-12-22.** One idea, one verdict: [r5s-S2](02b-assembly-and-reductions.md#r5s-s2-root-staging-taken). Below is this lane's reading, kept for its numbers. Its ledger row said: status building; Assembly fell from 5.0 to 0.14 ms on `tran_chain_100` and 13.5 to 0.3 on `tran_post_200` with source elimination (prototype). It also shrinks the pattern: sorting 142 entries a transistor is nearly all of the symbolic step. The check notes that K1 already gives the 24 columns, so only the pattern half and S3 remain.; best number 5.0 to 0.14 ms (prototype).
 
 - **What it is.** Stage a collapsed transistor's terminal rows, not its 18 unknowns. After `collapse`, sum the rows of one root inside the evaluation: 4 currents, 16 conductances, 5 charges and 20 charge partials instead of 142 outputs. With a kernel: 24.
 - **Reasoning.** Assembly fell from 5.0 to 0.14 ms on `tran_chain_100` and 13.5 to 0.3 on `tran_post_200` with source elimination (prototype). It also shrinks the pattern: sorting 142 entries a transistor is nearly all of the symbolic step. The check notes that K1 already gives the 24 columns, so only the pattern half and S3 remain. The step bound needs each node's charge: the kernel stages row charges and ngspice's own rule reads those (branch `vera`, SC2).
@@ -176,7 +186,9 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **Evidence.** [r5 small, S2 and S3](../sources/r5/small/REPORT.md#s2-and-s3-root-staging-and-source-elimination), [r5 check, 7. Interactions](../sources/r5/check/REPORT.md#7-interactions); example [`root_staging.py`](../examples/root_staging.py).
 - **Best number.** 5.0 to 0.14 ms (prototype). **Where:** PLAN step 2; branch `vera`: `src/device/assembly/staged.zig`.
 
-### r5-S3 Source elimination: TAKEN
+### r5-S3 Source elimination: pointer to r5s-S3
+
+**Settled 2026-12-22.** One idea, one verdict: [r5s-S3](02b-assembly-and-reductions.md#r5s-s3-source-elimination-taken). Below is this lane's reading, kept for its numbers. It was `r5-S3` here, an id the solver report uses for its AC kernel. Its ledger row said: status planned; 5.0 to 0.14 ms with root staging (prototype).
 
 - **What it is.** Nodes held by grounded ideal sources leave the matrix. Drop their rows and columns, read their voltage from the source table. Keep testing the branch current: without it the prototype took 571 iterations, not 589. The matrix side is in `06-linear-solver.md`.
 - **Reasoning.** A transistor on a rail then stamps 2 currents and 4 conductances. It also removes the need to match off the diagonal.

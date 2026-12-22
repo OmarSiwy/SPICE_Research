@@ -1,6 +1,8 @@
 # Verdicts: the builders' choices in solves, assembly and tearing
 
-### D-K15 Exact factor cache: TAKEN
+### D-K15 Exact factor cache: pointer to core-K15
+
+**Settled 2026-12-22.** One idea, one verdict: [core-K15](06c-linear-solver-reuse-solve-sweeps.md#core-k15-exact-factor-cache-keyed-by-topology-block-and-step-size-taken). Below is this lane's reading, kept for its numbers. Its ledger row said: status built; compared bit for bit; epoch and block keys are 0 today; best number mesh factor refresh 0.15% of a full factor (round 4).
 
 - **What it is.** A block with no device keeps its factor until its step weight moves.
 - **Reasoning.** A block that depends only on the step weight keeps its factor until the weight changes, compared bit for bit. It serves circuits with no device and the torn mesh. A circuit with one device refactors everything every iteration.
@@ -9,7 +11,9 @@
 - **What would improve or reopen it.** Post-layout: factor the pure wire part once a step size and only the device part each iteration (partial refactor). ESpice found the changed columns reach 99% of the work under a fill-reducing order; an order that puts wires first changes that count. Nobody has counted it with the wires forced first. Kill if the device part still holds over 60% of the pairs.
 - **Evidence.** Compared bit for bit; epoch and block keys are 0 today. Best number: mesh factor refresh 0.15% of a full factor (round 4). [DECISIONS K15](../../DECISIONS.md#depth-ordering-supernodes-solve-forms-the-factor-cache-plan-phase-4a), [DECISIONS TK3](../../DECISIONS.md#torn-circuit-classes-n2-the-solve-forms-in-the-spine-plan-phase-4b). Code: `src/solver/linear/cache.zig`.
 
-### D-K16 Inverted blocks and partitioned inverse: DISCARDED
+### D-K16 Inverted blocks and partitioned inverse: pointer to core-K16
+
+**Settled 2026-12-22.** One idea, one verdict: [core-K16](06c-linear-solver-reuse-solve-sweeps.md#core-k16-inverted-pivot-blocks-on-the-host-discarded). Below is this lane's reading, kept for its numbers. Its ledger row said: status pinned only; never beats replay on this CPU except 1.12x on a thin ring at 64 shared right-hand sides; best number 1.12x (core); levels 1,691 to 301.
 
 - **What it is.** Solve by dense block inverses, level by level.
 - **Reasoning.** Inverting each pivot block turns a triangular solve into dense products with fewer dependent levels (1,691 to 301). On this CPU the inversion never paid back except 1.12x on a thin ring with 64 right-hand sides. A solve is a small share of a CPU iteration, and one core gains nothing from fewer levels.
@@ -49,7 +53,9 @@
 - **What would improve or reopen it.** An RTX-class card, with rank-k updates of k 24 to 741, which nobody has timed. Low priority.
 - **Evidence.** A known gap with a check waiting. Best number: no number in core. [DECISIONS K19](../../DECISIONS.md#depth-ordering-supernodes-solve-forms-the-factor-cache-plan-phase-4a). Code: `front.exactProduct` (`NotBuilt`).
 
-### D-A1 Assembly by existence: TAKEN
+### D-A1 Assembly by existence: pointer to bott-4
+
+**Settled 2026-12-22.** One idea, one verdict: [bott-4](11b-cpu-memory.md#bott-4-assembly-by-existence-taken). Below is this lane's reading, kept for its numbers. Its ledger row said: status built; bit suite with signed zeros and NaN; best number assemble 2.08x, wall 1.25x on `tran_postlayout_thin` (core).
 
 - **What it is.** Pull only the slots a device touches; one slot pass and one row pass an iteration.
 - **Reasoning.** Nine passes over matrix-sized arrays became two, because on extracted circuits 88% of the slots never see a device. Sums keep their order; adding `+ 0` preserves the sign of zero.
@@ -65,7 +71,9 @@
 - **What would improve or reopen it.** One loop for the one-worker path, writing both. Assembly is 3 to 6% after PLAN step 2, so kill under 0.5 us an iteration on `tran_chain_1k`.
 - **Evidence.** A column product scatters into rows, so at one lane the slot pass loses its chunks across the pool. Best number: no number. [DECISIONS A1](../../DECISIONS.md#the-bottleneck-researchs-remaining-fixes-items-3-4-5-and-11). Code: missing.
 
-### D-A3 One pattern build per topology: TAKEN
+### D-A3 One pattern build per topology: pointer to bott-11
+
+**Settled 2026-12-22.** One idea, one verdict: [bott-11](07b-ideas-outside-the-linear-solver.md#bott-11-one-pattern-build-per-topology-taken). Below is this lane's reading, kept for its numbers. Its ledger row said: status built; same tables; best number symbolic 1.15x (core); the research argued 1.25 to 1.4x.
 
 - **What it is.** `C`'s pattern is read off `G`'s.
 - **Reasoning.** The pattern was sorted twice and counted by walking every instance. One build gives each contribution its slot and the capacitances' pattern is read off it. 1.15x of the symbolic step; the research had argued 1.25 to 1.4x.

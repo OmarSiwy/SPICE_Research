@@ -30,6 +30,8 @@ Topic file: [01-cost-model.md](../01-cost-model.md). "New costs" below means 76 
 
 ### r5s-S6 Lockstep team: DISCARDED
 
+**Settled 2026-12-22 (check): `closed: measured`.** Lanes disagreed (device: never tested). 1.07x at 8 workers on real cores.
+
 - **What it is.** Every worker evaluates its share, meets once, then assembles and solves the same small system on its own copy, so nothing is broadcast and an iteration has one meeting instead of two.
 - **Reasoning.** On real cores it gained 7% over fork and join at 8 workers on an EPYC and lost a third at 16 on an Intel host. The check then showed that `tran_chain_100` with replay and the kernel takes 1.72 ms on one core, so no team is needed there.
 - **Assumed; does it still hold?** Holds. The stand-in device cost 740 ns, nine times the new kernel, which flattered every team shape: at 76 ns the work to share is nine times smaller.

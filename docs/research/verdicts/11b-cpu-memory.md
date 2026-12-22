@@ -189,7 +189,9 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **Evidence.** [BENCH, 18.2](../../BENCH.md#182-item-4-assembly-by-existence-decisions-a1), [bottlenecks, 2. Ranked](../../../research/bottlenecks/REPORT.md#2-ranked-fixes) (item 4), [build brief, 4.4](../sources/lead/circuit-core-build-prompt.md#44-device-contract).
 - **Best number.** 2.08x on thin assembly (in core). **Where:** `src/technique/charge_flux_mna.zig` (A1).
 
-### es-C7 Form the companion matrix inside the reduce: OPEN
+### ES-C7b Store single-contributor stamps straight into the matrix (ESpice C7, step 2): OPEN
+
+**Renamed 2026-12-22**: this was `es-C7`. Step 1 is built and stays ES-C7; the open part is step 2, which nobody has counted.
 
 - **What it is.** Write `G + αC` in the same pass that sums the staged cells. ESpice's C7, step 1: one sweep fewer over the planes. Step 2: cells with one contributor are written in place.
 - **Reasoning.** The core fuses its passes (bott-4), which covers step 1. Step 2 was never counted: after source elimination a transistor's gate-drain and gate-source cells often have a single contributor.

@@ -9,7 +9,9 @@
 - **What would improve or reopen it.** Count pairs with full blocks on the static patterns of `logic_1k`, `sram_1k` and `op_chain_10k`. Independent blocks also factor in parallel, which the general factor cannot. Kill under 1.5x fewer pairs on all three.
 - **Evidence.** Only the leading singleton block was taken; the rest "until a fill count shows it". Best number: no number in core. [DECISIONS K1](../../DECISIONS.md#the-sparse-lu), [DECISIONS K5](../../DECISIONS.md#the-sparse-lu). Code: `src/solver/linear/sparse_lu/symbolic.zig`.
 
-### D-K2 Each lane picks its own pivot sequence: TAKEN
+### D-K2 Each lane picks its own pivot sequence: pointer to core-K2
+
+**Settled 2026-12-22.** One idea, one verdict: [core-K2](06a-linear-solver-factor.md#core-k2-each-lane-owns-its-pivot-sequence-taken). Below is this lane's reading, kept for its numbers. Its ledger row said: status built; bitwise suites at every width and worker count; best number trials (K10, K13, K22, K23): factor 3.7 to 3.9x, wall 1.8 to 2.1x on three sweep cases (core).
 
 - **What it is.** Lanes that agree share planes, so a lane equals its run alone.
 - **Reasoning.** If one lane's values chose the pivots for all, a NaN there would steer the others and a lane alone would give other bytes than the same lane in a batch. So each lane owns its choice; lanes that agree share storage and run in vectors. The cost was one slow pivoted factor per lane, 74% of the factor region's instructions on the operating-point sweeps. Four steps removed it: replay on trial on the order's own structure (K10, K13), re-seat the planes when nobody holds them (K22), and accept a trial on another lane's sequence when the lane would provably have chosen it (K23).
@@ -76,7 +78,9 @@
 - **What would improve or reopen it.** Run `research/ordering/` on the six designs and record the ratio to METIS. If over 1.15, look at the refinement again.
 - **Evidence.** A C dependency the brief does not admit; commit 8bf030e rewrote ours as METIS 5 orders (OR1, OR2, undocumented). Best number: METIS 0.38 to 0.55 of minimum degree's pairs on six sky130 blocks (r4); ours 1.03 to 1.40 before the rewrite (core). [DECISIONS K14](../../DECISIONS.md#depth-ordering-supernodes-solve-forms-the-factor-cache-plan-phase-4a). Code: `src/solver/linear/sparse_lu/nested_dissection/`.
 
-### D-SO1 Zero-free diagonal by shortest augmenting paths: TAKEN
+### D-SO1 Zero-free diagonal by shortest augmenting paths: pointer to core-SO1
+
+**Settled 2026-12-22.** One idea, one verdict: [core-SO1](06a-linear-solver-factor.md#core-so1-shortest-path-matching-diagonal-first-taken). Below is this lane's reading, kept for its numbers. Its ledger row said: status built; mesh run no longer goes from 0.6 to 7.1 s on a renumbering; best number 6 moved columns against 68 (core).
 
 - **What it is.** A grounded source moves two columns and no more.
 - **Reasoning.** Every pivot must be nonzero, so a voltage source's empty diagonal has to be swapped with a neighbour. The textbook depth-first search (MC21) wandered across the mesh and moved 68 columns where 6 suffice; each moved column breaks the symmetry the ordering relies on. Breadth-first search takes the shortest swap.
@@ -84,7 +88,9 @@
 - **What would improve or reopen it.** None.
 - **Evidence.** Mesh run no longer goes from 0.6 to 7.1 s on a renumbering. Best number: 6 moved columns against 68 (core). [DECISIONS SO1](../../DECISIONS.md#the-linear-solver-plan-step-4). Code: `src/solver/linear/sparse_lu/transversal.zig`.
 
-### D-SO2 Minimum degree on two numberings, cheaper kept: TAKEN
+### D-SO2 Minimum degree on two numberings, cheaper kept: pointer to core-SO2
+
+**Settled 2026-12-22.** One idea, one verdict: [core-SO2](06a-linear-solver-factor.md#core-so2-minimum-degree-on-two-numberings-cheaper-kept-taken). Below is this lane's reading, kept for its numbers. Its ledger row said: status built; spread over 60 numberings 1.40x to 1.29x, median 7% lower, for 1.8 ms; best number 1.29x spread (core).
 
 - **What it is.** Second run on the reversed breadth-first numbering.
 - **Reasoning.** Minimum degree breaks ties by node number, which alone moved the cost 1.40x over 60 numberings. Running it on two numberings and keeping the cheaper gives 1.29x and a median 7% lower, for 1.8 ms.
@@ -99,7 +105,9 @@
 - **What would improve or reopen it.** None.
 - **Evidence.** Same bits as the plain path. Best number: 1.84 to 2.44x on the fresh factor (PLAN 4). [DECISIONS SO3](../../DECISIONS.md#the-linear-solver-plan-step-4). Code: `src/solver/linear/sparse_lu/resume.zig`.
 
-### D-SO4 No pivot test on a reused factor: OPEN: re-judge
+### D-SO4 No pivot test on a reused factor: pointer to core-SO4
+
+**Settled 2026-12-22.** One idea, one verdict: [core-SO4](06a-linear-solver-factor.md#core-so4-no-threshold-test-on-a-reused-pivot-ngspices-rule-open). Below is this lane's reading, kept for its numbers. Its ledger row said: status closed: argued; measured to help the mesh from a cold start, left to the owner; best number 366 to 143 ms on `op_mesh_1k` as `pivrel` goes 1e-3 to 1e-12 (core).
 
 - **What it is.** ngspice calls `klu_refactor`, which does not test pivots, and picks new ones only when a factor is singular. The core tests every reused pivot against 1e-3 of its column and takes a slow fresh factor when it fails.
 - **Reasoning.** On twelve of thirteen cases the test never fires. On `op_mesh_1k` from a cold start it fires 16 to 22 times; relaxing it to 1e-12 took the run from 366 to 143 ms with the same answers. It was left alone because the torn start now begins that case near the answer.
@@ -139,7 +147,9 @@
 - **What would improve or reopen it.** See D-SO4, which asks whether the test should exist at all.
 - **Evidence.** Multipliers stay under 1/pivrel, which the error bound uses. Best number: 16 to 22 fresh factors on one of thirteen cases (core). [DECISIONS K3](../../DECISIONS.md#the-sparse-lu), [DECISIONS SO4](../../DECISIONS.md#the-linear-solver-plan-step-4). Code: `src/solver/linear/sparse_lu/replay.zig`.
 
-### D-K5 Leading block of grounded branches first: TAKEN
+### D-K5 Leading block of grounded branches first: pointer to core-K5
+
+**Settled 2026-12-22.** One idea, one verdict: [core-K5](06a-linear-solver-factor.md#core-k5-leading-triangular-block-taken-first-taken). Below is this lane's reading, kept for its numbers. Its ledger row said: status built; without it a gain-2 chain grows 2^k in the supply row and is called singular; best number 300 stages failed, now pass (core).
 
 - **What it is.** A source's branch and node are eliminated before everything.
 - **Reasoning.** Minimum degree leaves the supply row, the densest, to the end. While it waits, elimination adds each stage's gain into it: 2^k after k stages with gain 2, 22.6^k on BSIM4 at zero bias. The pivots then come from that row and the last one cancels, so a sound matrix is called singular. A grounded source's branch pins its node exactly, so eliminating the pair first removes the row with no fill. PA3 later extended it to any column whose pivot row holds nothing else.
@@ -178,7 +188,9 @@
 - **What would improve or reopen it.** None.
 - **Evidence.** Commit b286d75; 22.6 a stage of growth reached 1e60 and ended plain Newton at iteration 2. Best number: chain now settles by plain Newton (core). [DECISIONS K5](../../DECISIONS.md#the-sparse-lu). Code: `symbolic.orderLeadingThenRest`.
 
-### ES-C8 Order again for the pivots the operating point chose: OPEN: re-judge
+### ES-C8 Order again for the pivots the operating point chose: pointer to ES-C8
+
+**Settled 2026-12-22.** One idea, one verdict: [ES-C8](06b-linear-solver-factor-2.md#es-c8-reorder-when-pivots-drift-off-the-diagonal-open-re-judge). Below is this lane's reading, kept for its numbers. Its ledger row said: status never tested; fill grew from 8.9x to 26.5x over 20 pivot changes on `logic_bsim4_10k`; the reorder took the run from 42.2 to 30.3 s; best number 1.4x of a run (measured, ESpice).
 
 - **What it is.** A new ordering when off-diagonal pivots have filled the factor.
 - **Reasoning.** At an operating point's strange voltages the pivots leave the diagonal the order was made for, and fill triples. Ordering again for the pivots really used took one thick deck from 42.2 to 30.3 s and changed nothing on three others.

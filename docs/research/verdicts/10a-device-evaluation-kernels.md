@@ -183,6 +183,8 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 
 ### es-N5 Drop derivative lanes that are zero: TAKEN
 
+**Settled 2026-12-22 (check): `built`.** Lanes disagreed (linear: planned). Done in VerA and in `src/device/family.zig`; the straight-line kernels have no lanes to drop.
+
 - **What it is.** Type each value by the unknowns it depends on. VerA's masks give BSIM4 11 lanes, never more than 5 a value.
 - **Reasoning.** Already done in VerA and in the core's `Family`. Its padding to powers of two makes three lanes cost what four do.
 - **What it assumed.** Forward mode.

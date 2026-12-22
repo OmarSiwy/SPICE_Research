@@ -93,10 +93,10 @@ These verdicts move when the batch grows or evaluation gets cheap: [ES-G5](verdi
 
 ## Closed, and why
 
-- ParaDiag windows: 319 passes and more once a transistor cuts off ([A8](verdicts/08b-gpu-factor-and-solve.md#a8-paradiag-transient-window-discarded)).
+- ParaDiag windows: 319 passes and more once a transistor cuts off ([A8](verdicts/04b-parallel-in-time.md#r1-a8-paradiag-a-window-as-shifted-complex-solves-open-re-judge)).
 - "55 to 263 free lanes": arithmetic read as a lane count; bytes bind first ([R3-55](verdicts/08b-gpu-factor-and-solve.md#r3-55-55-to-263-free-lanes-on-one-chain-discarded)).
 - A shared factor filling the FP64 pipe: 4% at best ([R2-SHARE](verdicts/08b-gpu-factor-and-solve.md#r2-share-a-shared-factor-makes-a-card-fp64-bound-discarded)).
-- f32 conjugate gradients on supply meshes: 10x the work of a factor ([A2](verdicts/08b-gpu-factor-and-solve.md#a2-f32-pcg-on-the-rail-block-on-a-card-discarded)).
+- f32 conjugate gradients on supply meshes: 10x the work of a factor ([A2](verdicts/07-large-and-post-layout.md#a2-mesh-solve-by-conjugate-gradients-or-multigrid-discarded)).
 - Jacobi and approximate-inverse solves: divergence or 10 to 98 iterations ([F3](verdicts/08b-gpu-factor-and-solve.md#f3-chain-free-solves-of-one-block-discarded)).
 - Frequency lanes: a thin complex factor is one chain a lane, and the host does a frequency in under a microsecond ([ES-FREQ](verdicts/08a-gpu-runtime-and-evaluation.md#es-freq-frequency-lanes-on-the-card-discarded)).
 - One factor over two cards ([ES-2C](verdicts/08c-gpu-placement.md#es-2c-one-lu-split-over-two-cards-discarded)); delay lines on a card ([ES-HIST](verdicts/08c-gpu-placement.md#es-hist-waveform-history-lines-stay-on-the-host-discarded)); Apple and Intel client GPUs, no f64 ([R3-APPLE](verdicts/08c-gpu-placement.md#r3-apple-apple-and-intel-gpus-discarded)).
@@ -108,7 +108,7 @@ These verdicts move when the batch grows or evaluation gets cheap: [ES-G5](verdi
 - Whether straight-line BSIM4 fits a card's registers, and its time ([CORE-46](verdicts/08a-gpu-runtime-and-evaluation.md#core-46-production-models-on-a-card-taken-planned-nothing-runs)).
 - Batched dense factors for harmonic balance: the best-shaped card work in the study, never counted ([ES-G1](verdicts/08c-gpu-placement.md#es-g1-lane-groups-host-work-on-the-pool-then-a-batched-dense-lu-open)).
 - A front's inverse refreshed instead of refactored: the only idea that shortens the factor's chain ([F2](verdicts/08b-gpu-factor-and-solve.md#f2-front-refresh-across-newton-passes-open)).
-- Shared mesh factor with thin cells per lane ([B2](verdicts/08b-gpu-factor-and-solve.md#b2-lane-shared-mesh-lane-own-cells-open)); pivot blocks inverted on fronts over 454 wide ([F1](verdicts/08b-gpu-factor-and-solve.md#f1-inverted-supernode-blocks-as-a-solve-form-open)).
+- Shared mesh factor with thin cells per lane ([B2](verdicts/07-large-and-post-layout.md#b2-one-mesh-factor-for-all-lanes-thin-cells-per-lane-open-re-judge)); pivot blocks inverted on fronts over 454 wide ([F1](verdicts/08b-gpu-factor-and-solve.md#f1-inverted-supernode-blocks-as-a-solve-form-open)).
 - Two cards ([R3-H3](verdicts/08c-gpu-placement.md#r3-h3-lane-ranges-across-cards-open)), AMD ([R3-HIP](verdicts/08c-gpu-placement.md#r3-hip-amd-instinct-through-hip-open)), a consumer card with our own tools ([R4-RTX](verdicts/08c-gpu-placement.md#r4-rtx-a-consumer-card-in-the-machine-files-open)).
 - Contradiction: round 4's stand-in put one card thread at 13 to 22x a core, ESpice's real BSIM4 at 113x. The later, real one wins, for VerA's branchy code. Which holds for a straight-line kernel is unknown ([r4 gpu2](sources/r4/gpu2/REPORT.md#3-calibration-rows-espice-calibrate---compile-all), [r4 gpu](sources/r4/gpu/REPORT.md#t8-device-evaluation-stand-in-24-stages-see-text-microseconds-per-call-and-ratios)).
 - Contradiction: batches of 1,000 delay lines won once and lost once ([ES-HIST](verdicts/08c-gpu-placement.md#es-hist-waveform-history-lines-stay-on-the-host-discarded)).

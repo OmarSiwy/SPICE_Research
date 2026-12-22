@@ -84,7 +84,7 @@ Which unknowns and which equations. Verdicts in depth: [02a formulations](verdic
 | [cF05-hybrid](verdicts/02a-formulations.md#cf05-hybrid-hybrid-analysis-that-lowers-the-dae-index-open-re-judge) true states | rejected with loops, on one mesh | rank of `C` against unknowns on every case |
 | [cF07](verdicts/02a-formulations.md#cf07-acausal-equations-sorted-before-simulation-open-re-judge) sorting a window | whole toolchain rejected by argument | with [r5w-order](verdicts/04b-parallel-in-time.md#r5w-order-wave-order-in-time-open) |
 | [r2-B8](verdicts/02b-assembly-and-reductions.md#r2-b8-charge-change-since-the-last-accepted-point-open) charge differences | accuracy, not speed; never run on a deck | nanocoulombs at picosecond steps |
-| [r3-F4](verdicts/02b-assembly-and-reductions.md#r3-f4-nodal-companion-form-inside-an-inductive-mesh-open) companions in inductive meshes | no such deck | a package with mutual inductance |
+| [r3-F4](verdicts/07-large-and-post-layout.md#f4-nodal-companion-form-inside-an-inductive-mesh-open) companions in inductive meshes | no such deck | a package with mutual inductance |
 | [r4-Y4](verdicts/02a-formulations.md#r4-y4-structural-index-check-at-build-time-open) index check at build | toy circuits only | the 13 cases plus controlled sources |
 | [cF11](verdicts/02a-formulations.md#cf11-complementarity-open) ideal switches | no converter among the cases | a 2 MHz buck |
 

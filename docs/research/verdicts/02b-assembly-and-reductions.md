@@ -4,6 +4,8 @@ Topic file: [02-formulations.md](../02-formulations.md). The solver ideas (F1 to
 
 ### r5s-S2 Root staging: TAKEN
 
+**Settled 2026-12-22 (check): `building`.** Lanes disagreed (solve: planned, device: building; branch `vera` stages a kernel's outputs by root, `src/vera/kernel.zig`). Same idea, same evidence; the status above is the one the code and the sources support.
+
 - **What it is.** A transistor whose internal nodes collapse onto its terminals stamps its 4 terminals, not its 18 unknowns: 45 values instead of 142.
 - **Reasoning.** Assembly and factor-side bookkeeping are proportional to stamped values. With source elimination the prototype's assembly fell from 5.0 to 0.14 ms a run on `tran_chain_100` and 13.5 to 0.3 on `tran_post_200`. It must be done in the library entry, which adds the rows of one root before it stores.
 - **Assumed; does it still hold?** Holds. With the straight-line kernel the entry itself is replaced (24 output columns and 5 site charges), so only the pattern half is built.
@@ -11,6 +13,8 @@ Topic file: [02-formulations.md](../02-formulations.md). The solver ideas (F1 to
 - **Evidence.** prototype. [r5 small S2 and S3](../sources/r5/small/REPORT.md#s2-and-s3-root-staging-and-source-elimination); [r5 check 7. Interactions](../sources/r5/check/REPORT.md#7-interactions); [PLAN Step 2](../sources/lead/PLAN.md#step-2-what-is-left-around-the-model). Code: PLAN step 2; `src/vera/tables.zig`, `src/core/pattern.zig`.
 
 ### r5s-S3 Source elimination: TAKEN
+
+**Settled 2026-12-22 (check): `planned`.** `r5-S3` is the solver report's AC kernel; source elimination comes from the small-circuit report.
 
 - **What it is.** Nodes tied to ground through ideal sources leave the matrix; a transistor on a rail then stamps 2 currents and 4 conductances.
 - **Reasoning.** It removes unknowns, zero pivots and the need for matching (the cause of the mesh's sensitivity to node names). Three details decide whether it matches ngspice. (1) The source's current must still pass the convergence test, or the run takes 571 iterations instead of 589. (2) On the first iterate of a step the device sees the predicted source voltage and the linear step carries the rest, as an MNA source row does. (3) The published point is the one last linearised at; publishing the final solve moved waveforms by 87 uV.
@@ -61,13 +65,17 @@ Topic file: [02-formulations.md](../02-formulations.md). The solver ideas (F1 to
 
 ### r2-B8 Charge change since the last accepted point: OPEN
 
+**Settled 2026-12-22 (check): `hook`.** Lanes disagreed (solve: never tested; gpu: never tested; device: never tested). `docs/DEVICE_INTERFACE.md` section 8 keeps room for `dq_since_commit`; nothing was run in f64.
+
 - **What it is.** A device returns `dq`, the change of its charge since the committed point, computed by difference rules in f64, so the integrator never subtracts two large charges.
 - **Reasoning.** Subtracting leaves an error current `u |q| / h`: 1.1e-13 A for 0.3 uC at 1 ns, 0.11 of `abstol` for 1 nC at 1 ps. The difference form leaves `u |dq| / h`; even in f32 it reached 2.8e-14 A at a 1 nV change. It is about accuracy, not speed.
 - **Assumed; does it still hold?** Not affected by cost. One requirement was added in round 3: the per-step differences must telescope exactly to `q(end) - q(0)`, since Kundert shows the similar incremental form losing 0.1 nC in one cycle.
 - **Improve or reopen.** A deck with nanocoulomb charges at picosecond steps. Dead if the waveform does not move. It also decides whether charges can ever be narrower than f64.
 - **Evidence.** argued for f64; toy for f32. [round 2 B8](../sources/lead/RESEARCH-challengers-v2.md#b8-cancellation-free-charge-contract-new-all-classes-accuracy-not-speed); [r3 literature 2. Novelty](../sources/r3/literature/REPORT.md#2-novelty-verdicts); [r3 literature DELTA New or changed hooks](../sources/r3/literature/DELTA.md#new-or-changed-hooks).
 
-### r3-F4 Nodal companion form inside an inductive mesh: OPEN
+### r3-F4 Nodal companion form inside an inductive mesh: pointer to F4
+
+**Settled 2026-12-22.** One idea, one verdict: [F4](07-large-and-post-layout.md#f4-nodal-companion-form-inside-an-inductive-mesh-open). Below is this lane's reading, kept for its numbers. Its ledger row said: status hook; measured counts; prior art read (INDUCTWISE); best number 37% fewer unknowns on the inductive variant (counts).
 
 - **What it is.** In a torn mesh write each R-L branch as the conductance `1/(R + aL)` and keep its current as device state, so the block stays positive definite.
 - **Reasoning.** With 0.1 and 1 nH a pad the block stays definite (smallest eigenvalue 4.8e-3); the MNA form has 52 negative eigenvalues. The torn solver takes 5 iterations either way. It keeps Cholesky, multigrid and f32 valid.
@@ -75,7 +83,9 @@ Topic file: [02-formulations.md](../02-formulations.md). The solver ideas (F1 to
 - **Improve or reopen.** A package model with mutual inductance. Dead if the inverse inductance matrix more than doubles the entries.
 - **Evidence.** measured counts; prior art read (INDUCTWISE). [r3 formulations F4. Nodal-companion](../sources/r3/formulations/REPORT.md#f4-nodal-companion-reluctance-form-inside-the-mesh-block); [r3 formulations 2.1 Same circuit](../sources/r3/formulations/REPORT.md#21-same-circuit-four-formulations-f1_formspy).
 
-### r3-F1 Inverted supernode blocks in the solve: OPEN
+### r3-F1 Inverted supernode blocks in the solve: pointer to F1
+
+**Settled 2026-12-22.** One idea, one verdict: [F1](08b-gpu-factor-and-solve.md#f1-inverted-supernode-blocks-as-a-solve-form-open). Below is this lane's reading, kept for its numbers. Its ledger row said: status hook; counts; stand-in kernels on cards; best number 582 to 70 dependent steps (synthetic counts); 2.2 to 8.8x on one right-hand side (stand-in kernel on cards).
 
 - **What it is.** Invert each supernode's pivot block after the factor, so a triangular solve takes one dense product a level instead of one step a column.
 - **Reasoning.** On the synthetic meshes the solve depth fell from 582 to 70 steps and 1,034 to 94, at 20 to 24% more entries. On real designs supernodal heights are 120 to 408, 4 to 12 times deeper than the synthetic family suggested, so the gain is 3.6 to 4.6x in dependent products.
@@ -83,7 +93,9 @@ Topic file: [02-formulations.md](../02-formulations.md). The solver ideas (F1 to
 - **Improve or reopen.** Belongs to the `linear` and `gpu` writers' files.
 - **Evidence.** counts; stand-in kernels on cards. [r3 formulations F1. Inverted](../sources/r3/formulations/REPORT.md#f1-inverted-supernode-solves-selective-inversion-with-dense-bottom-blocks); [round-3 audit (a) Post-layout depth](../sources/lead/round3-AUDIT.md#a-post-layout-depth-f1-x1-l1-and-the-real-matrices); [round-4 audit Changes to the brief](../sources/lead/round4-AUDIT.md#changes-to-the-brief-verified). Code: `sparse_lu/solve_forms.zig`.
 
-### r3-F2 Warm-started Newton-Schulz fronts: OPEN
+### r3-F2 Warm-started Newton-Schulz fronts: pointer to F2
+
+**Settled 2026-12-22.** One idea, one verdict: [F2](08b-gpu-factor-and-solve.md#f2-front-refresh-across-newton-passes-open). Below is this lane's reading, kept for its numbers. Its ledger row said: status hook; measured on one front; the rest argued; best number 2 to 6 iterations warm (one front).
 
 - **What it is.** Keep each front's inverse from the last Newton iteration and refresh it with two matrix products an iteration instead of eliminating.
 - **Reasoning.** The root front converged in 2 to 6 iterations from a warm start and 6 to 9 cold, for 4.2 to 4.8 times the factor's arithmetic at three iterations. Tested on one front with exact children; the audit marks the end-to-end claim as a model.
@@ -115,7 +127,9 @@ Topic file: [02-formulations.md](../02-formulations.md). The solver ideas (F1 to
 - **Improve or reopen.** As [cF08](02a-formulations.md#cf08-state-space-the-k-method-and-nodal-dk-open-re-judge).
 - **Evidence.** measured counts. [r3 formulations 2.4 Tearing](../sources/r3/formulations/REPORT.md#24-tearing-as-a-formulation-f3_direct_depthpy-tear-40x40).
 
-### r3-L1 Partitioned inverse: OPEN
+### r3-L1 Partitioned inverse: pointer to L1
+
+**Settled 2026-12-22.** One idea, one verdict: [L1](06c-linear-solver-reuse-solve-sweeps.md#l1-partitioned-inverse-products-only-discarded-on-a-host-open-on-a-card). Below is this lane's reading, kept for its numbers. Its ledger row said: status hook; published; best number 16x fewer steps (published, other matrices).
 
 - **What it is.** Store the inverse of a triangular factor as a few sparse factors with no extra fill and solve by that many products.
 - **Reasoning.** Published: about 16 times fewer dependent steps on 11 structural matrices under minimum degree. Never measured on a circuit matrix by the literature lane; the core's own version without reordering gave 12,868 factors against 1,691 levels.
@@ -123,7 +137,9 @@ Topic file: [02-formulations.md](../02-formulations.md). The solver ideas (F1 to
 - **Improve or reopen.** The reordering of Pothen and Alvarado on one post-layout factor. Dead above a quarter of the levels.
 - **Evidence.** published. [r3 literature L1. Partitioned](../sources/r3/literature/REPORT.md#l1-partitioned-inverse-solve-form-for-factor-once-blocks); [round-3 audit (a) Post-layout depth](../sources/lead/round3-AUDIT.md#a-post-layout-depth-f1-x1-l1-and-the-real-matrices); [FIDELITY 1. The fidelity table](../sources/lead/FIDELITY.md#1-the-fidelity-table). Code: `sparse_lu/solve_forms.zig`.
 
-### r3-L2 Shifted f32 mesh factor with a constant-vector correction: OPEN
+### r3-L2 Shifted f32 mesh factor with a constant-vector correction: pointer to L2
+
+**Settled 2026-12-22.** One idea, one verdict: [L2](07-large-and-post-layout.md#l2-shift-and-deflation-for-ill-conditioned-mesh-blocks-open). Below is this lane's reading, kept for its numbers. Its ledger row said: status hook; measured, toy; best number 15 to 3 iterations (toy).
 
 - **What it is.** Add a small diagonal shift before rounding a mesh factor to f32 and correct its constant mode in f64.
 - **Reasoning.** At condition numbers of 9e8 to 9e10 on a weakly grounded toy the plain f32 factor needs 11 to 15 iterations, shifted 5, with the correction 3.

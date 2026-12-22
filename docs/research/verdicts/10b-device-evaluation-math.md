@@ -140,6 +140,8 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 
 ### r3-T2 Lane-exact packed `log1p`, `expm1`, `tanh`: OPEN
 
+**Settled 2026-12-22 (check): `never tested`.** Lanes disagreed (solve: hook). Same idea, same evidence; the status above is the one the code and the sources support.
+
 - **What it is.** Vector bodies with the scalar's bits for the functions that still run one lane at a time. f64 `log1p` calls a scalar routine once a lane, which held a device-shaped body to 1.96x at width 4 and made width 8 slower than 4.
 - **Reasoning.** Proposed in round 3 with a kill line (under 1.2x) and never run. BSIM4 and PSP103 use neither function in their cores, which is why nobody needed it. MESFET, HEMT and behavioural models do.
 - **What it assumed.** The dear models are the two production MOS models.
@@ -196,6 +198,8 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **Best number.** 192 loads against 368 instructions (argued). **Where:** none.
 
 ### r1-A3 Delta-anchored evaluation in f32: OPEN
+
+**Settled 2026-12-22 (check): `hook`.** Lanes disagreed (device: never tested; gpu: never tested). `docs/DEVICE_INTERFACE.md` section 8 keeps room for `eval_delta`; accuracy was measured on a toy, speed never.
 
 - **What it is.** Evaluate only the change since an f64 anchor, in single precision. Per instance keep the accepted point and intermediates in f64; compute `df`, `dq` by delta rules in f32 (`d(ab) = a db + b da + da db`, `d(exp a) = exp(a) expm1(da)`). `F = F_anchor + df`.
 - **Reasoning.** Accuracy was measured on a 4-unknown toy: errors 2.5e-17 to 7.5e-12 A as the change grows. Speed was only argued: 3 to 5 f32 operations an operation, over the budget of 2 where f64 runs at half rate. So it was kept for consumer cards. It was never generated for BSIM4. A region change between anchor and point needs an f64 fallback, which breaks straight-line code.

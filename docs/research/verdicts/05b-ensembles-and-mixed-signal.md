@@ -36,6 +36,8 @@ Topic file: [05-other-analyses.md](../05-other-analyses.md). An ensemble's sampl
 
 ### r2-B4 Multilevel Monte Carlo over the iteration index: TAKEN
 
+**Settled 2026-12-22 (check): `pinned only`.** The planner admits it for more than one sample but does not hold it proven, so only a pin runs it.
+
 - **What it is.** Level 1 is one chord pass minus the linear model; level l is pass l minus pass l-1; most lanes stop after one pass and a few run deep, and the sum has no bias.
 - **Reasoning.** 580 times fewer passes than plain sampling for the mean and 82 for the second moment, with no refactor; 590 at 400 mismatch parameters on one 120-unknown cascade. It stands 1.68 times above the floor of its own control variate under independent sampling.
 - **Assumed; does it still hold?** The structure holds; the size is from toys at DC. Passes became ten times cheaper for every estimator alike.

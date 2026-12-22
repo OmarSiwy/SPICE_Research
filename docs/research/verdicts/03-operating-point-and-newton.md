@@ -118,6 +118,8 @@ Topic file: [03-operating-point-and-newton.md](../03-operating-point-and-newton.
 
 ### r3-P5 Deflation: all operating points: OPEN
 
+**Settled 2026-12-22 (check): `never tested`.** Lanes disagreed (linear: hook; solve: hook). Same idea, same evidence; the status above is the one the code and the sources support.
+
 - **What it is.** After a root is found, divide it out of the equations by a scalar factor and run Newton again; it reuses the ordinary factor and costs one dot product a known root.
 - **Reasoning.** It found all 3 states of a latch cell in 6, 5 and 9 iterations and all 3 of a self-biased loop, including the dead state at start-up. It is a new analysis, not a faster one, so no round built it.
 - **Assumed; does it still hold?** Cost is not the question. Counts grow as 3^k for k latches, so it is for loops of about 100 unknowns.
@@ -125,6 +127,8 @@ Topic file: [03-operating-point-and-newton.md](../03-operating-point-and-newton.
 - **Evidence.** measured, toy; never tested on a production model. [r3 prelayout P5. Deflated](../sources/r3/prelayout/REPORT.md#p5-deflated-newton-all-operating-points); [build brief 2.5](../sources/lead/circuit-core-build-prompt.md#25-the-state-of-the-research). Code: the step-scale hook in `src/solver/nonlinear/newton.zig`.
 
 ### r1-A7 Load-line junction limiter: OPEN
+
+**Settled 2026-12-22 (check): `hook`.** Lanes disagreed (device: never tested). `docs/DEVICE_INTERFACE.md` section 8 keeps room for the hook; measured on a two-junction toy, never on a production circuit.
 
 - **What it is.** Limit a junction to the exact crossing of the device's curve with the load line the linearised circuit already gives, a scalar solve a junction.
 - **Reasoning.** From zero 4 iterations against 8 on the shared circuit at SPICE tolerance. Kept as a hook for junctions only: internal nodes lead just 8.6% of hard iterates in ESpice's census, and the decks where the operating point is expensive are MOS logic.
@@ -208,7 +212,9 @@ Topic file: [03-operating-point-and-newton.md](../03-operating-point-and-newton.
 - **Improve or reopen.** Read the patent's independent claims first. Then count skips on the 13 cases and the busy set at an estimate 100 times under tolerance. It needs an accuracy number derived from `reltol`, so it is the owner's decision (brief 6.1). Dead under 1.3x fewer iterations post-layout.
 - **Evidence.** measured distribution; the method argued. [r5 timeloop 1. Candidates](../sources/r5/timeloop/REPORT.md#1-candidates); [r5 timeloop 2.3 R4](../sources/r5/timeloop/REPORT.md#23-r4-forward-pipelining-bitwise-or-discard); [build brief 6. Open decisions](../sources/lead/circuit-core-build-prompt.md#6-open-decisions-take-the-default-log-it).
 
-### r3-P3 Residual-confirmed step: OPEN
+### r3-P3 Residual-confirmed step: OPEN: the owner's decision
+
+**Settled 2026-12-22 (check): `hook`.** One lane wrote `owner ruled out`. The owner rejected ESpice's C2, not this; the brief keeps this one as a hook that needs a decision (6.2), and the plan leaves it off by default. Nothing builds it.
 
 - **What it is.** One full evaluation, factor and solve; then values only at the new point, one solve on the held factor, and SPICE's own test on that update.
 - **Reasoning.** On four toys it cost 0.69 to 0.79 of Newton with prediction, priced at a values-only evaluation of 0.37 of a full one. The real ratio is 0.56 to 0.62 on BSIM4 with dual numbers, which gives 0.81 to 0.93, and 61 against 78 ns with the new kernel, which leaves at most 11% of the evaluations and one factor in two.
@@ -232,7 +238,9 @@ Topic file: [03-operating-point-and-newton.md](../03-operating-point-and-newton.
 - **Improve or reopen.** The sampler operating points: blocks from the DC graph's weak edges. Dead if outer iterations plus the largest inner count exceed the ladder's 22.
 - **Evidence.** published method; not tried here. [A11 2. Related](../sources/collection/analyses/11-relaxation-and-event-driven.md#2-related-relaxation-schemes); [r5 timeloop 1. Candidates](../sources/r5/timeloop/REPORT.md#1-candidates); [build brief 2.2](../sources/lead/circuit-core-build-prompt.md#22-espice-httpsgithubcomscourenespice).
 
-### es-JFNK Jacobian-free Newton-Krylov as the default: DISCARDED
+### es-JFNK Jacobian-free Newton-Krylov as the default: pointer to ES-jfnk
+
+**Settled 2026-12-22.** One idea, one verdict: [ES-jfnk](06c-linear-solver-reuse-solve-sweeps.md#es-jfnk-jacobian-free-newton-krylov-discarded). Below is this lane's reading, kept for its numbers. Its ledger row said: status closed: measured; measured elsewhere, quoted by the brief; best number slower on every fixture (ESpice).
 
 - **What it is.** Never form the Jacobian; approximate its products by differences of residuals.
 - **Reasoning.** ESpice closed it as slower on every fixture.
@@ -257,6 +265,8 @@ Topic file: [03-operating-point-and-newton.md](../03-operating-point-and-newton.
 - **Evidence.** measured. [r5 small S2 and S3](../sources/r5/small/REPORT.md#s2-and-s3-root-staging-and-source-elimination); [r5 timeloop 2.3 R4](../sources/r5/timeloop/REPORT.md#23-r4-forward-pipelining-bitwise-or-discard). Code: `src/solver/nonlinear/newton.zig`.
 
 ### es-retry Speculative retry lanes: DISCARDED
+
+**Settled 2026-12-22 (check): `closed: measured`.** Lanes disagreed (linear: closed: argued). Counted: 0 to 5 rejections a run. `ES-spec` was also written `ES-SPEC` for another idea, now ES-ARMS.
 
 - **What it is.** Run the next attempt at two step sizes side by side in case the first is rejected.
 - **Reasoning.** ESpice closed it by census. Round 5: no rejections in five of five quiet cases ([r5t-C1](04b-parallel-in-time.md#r5t-c1-trying-several-step-sizes-at-once-discarded)), and at most 5 in 422 attempts on the busy set with the right step bound.

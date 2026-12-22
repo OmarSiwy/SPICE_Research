@@ -1,6 +1,8 @@
 # Verdicts: the builders' choices in Newton, starts and sweeps
 
-### D-C2 NIiter's floor of 100 iterations: OPEN: re-judge
+### D-C2 NIiter's floor of 100 iterations: pointer to dec-C2
+
+**Settled 2026-12-22.** One idea, one verdict: [dec-C2](03-operating-point-and-newton.md#dec-c2-ngspices-floor-of-100-iterations-a-rung-open). Below is this lane's reading, kept for its numbers. Its ledger row said: status closed: argued; a rung that needs 51 to 100 iterations fails here and passes there; counted among the reasons the core needs 50 iterations where ngspice needs 26 on the mesh; best number no isolated number.
 
 - **What it is.** Ngspice raises any limit under 100 to 100, so its ladder rungs run on where ours stop at 50.
 - **Reasoning.** ngspice raises any iteration limit under 100 to 100 inside its solver, so each rung of its ladder may run 100 iterations. Ours stops at `itl2` (50) and backs off. The floor was left out because "the rules of `cktop.c` do not see it".
@@ -9,7 +11,9 @@
 - **What would improve or reopen it.** Make it an option, run the busy operating points both ways, take the fewer iterations. Kill if no case uses 51 to 100.
 - **Evidence.** A rung that needs 51 to 100 iterations fails here and passes there; counted among the reasons the core needs 50 iterations where ngspice needs 26 on the mesh. Best number: no isolated number. [DECISIONS C2](../../DECISIONS.md#the-continuation-ladder-mos-limiting-and-nodesets-plan-phase-1), [DECISIONS L4](../../DECISIONS.md#the-slice). Code: `src/solver/nonlinear/continuation.zig`.
 
-### D-C3 `new_gmin` stepping: OPEN: re-judge
+### D-C3 `new_gmin` stepping: pointer to dec-C3
+
+**Settled 2026-12-22.** One idea, one verdict: [dec-C3](03-operating-point-and-newton.md#dec-c3-two-missing-rungs-device-gmin-and-an-operating-point-by-transient-taken). Below is this lane's reading, kept for its numbers. Its ledger row said: status planned; left out because no hand-written model read gmin; the production models do; best number no number.
 
 - **What it is.** Step the device models' own gmin after dynamic gmin fails.
 - **Reasoning.** After its first gmin method fails ngspice steps the models' own `gmin`. It was left out because no hand-written model read `gmin`. The production models do read it, so the reason has gone.
@@ -30,7 +34,9 @@
 - **What would improve or reopen it.** ngspice also holds nodesets in the first solve of each stepping method; the core does not. Untested on a circuit whose plain Newton fails.
 - **Evidence.** Ngspice's `ZeroNoncurRow` took 37 of 39 s of one SRAM operating point (round 4). Best number: 37 of 39 s removed (measured on ngspice). [DECISIONS C5](../../DECISIONS.md#the-continuation-ladder-mos-limiting-and-nodesets-plan-phase-1). Code: `src/solver/nonlinear/homotopy.zig`.
 
-### D-C6 MOS limiting as `mos1load.c`: TAKEN
+### D-C6 MOS limiting as `mos1load.c`: pointer to dec-C6
+
+**Settled 2026-12-22.** One idea, one verdict: [dec-C6](03-operating-point-and-newton.md#dec-c6-mos-limiting-fetlim-limvds-taken). Below is this lane's reading, kept for its numbers. Its ledger row said: status built; plain Newton settles chains to 140 stages instead of about 10; best number 99 iterations at 138 stages (core).
 
 - **What it is.** `DEVfetlim` and `DEVlimvds` through the limit hook.
 - **Reasoning.** `DEVfetlim` and `DEVlimvds` as in `mos1load.c`, applied to the device's own voltages. Chains settle to about 140 stages in place of 10.
@@ -77,7 +83,9 @@
 - **What would improve or reopen it.** Re-time the break-even at 76 ns. If a wave costs more than it saves, prefer the memo (D-ST5), which evaluates 20 devices in place of 300. Waves are also independent inside a level: nobody has run one level's blocks on several cores.
 - **Evidence.** Admitted at 64 outputs an instance; loses up to 11x on square-law models. Best number: 2.7 to 9.7x wall on BSIM4 (core); loses on the busy samplers, 22 iterations to 23. [DECISIONS RM6](../../DECISIONS.md#the-remaining-items-plan-phase-7). Code: `src/operating_point/waves.zig`.
 
-### D-ST1 Torn supply start: TAKEN
+### D-ST1 Torn supply start: pointer to r5t-R2
+
+**Settled 2026-12-22.** One idea, one verdict: [r5t-R2](03-operating-point-and-newton.md#r5t-r2-torn-rail-start-taken). Below is this lane's reading, kept for its numbers. Its ledger row said: status built; answers within 0.52 of ngspice's bound with 0 to 341 mV of drop; best number 2 iterations on `op_mesh_1k` against 26 (core).
 
 - **What it is.** Each node of a resistive net takes its nearest source's voltage.
 - **Reasoning.** On a resistive supply every stage's current moves every other stage's supply, so the graph is one block and the wave start had nothing to order. Giving each node of the net its nearest source's voltage cuts the graph; Newton then corrects the drop. A node is held only while the net outweighs everything else on its row, so no number is needed. 2 iterations against ngspice's 26.
@@ -100,7 +108,9 @@
 - **What would improve or reopen it.** Being merged. The same memo is untested for transients, where equal gates switch at different times.
 - **Evidence.** Hashed equations; used as a start only. Best number: 300 evaluations to 20 (prototype). [DECISIONS ST5](../../DECISIONS.md#operating-point-starts-and-sweeps-round-5-plan-step-3). Code: branch `start`; PLAN 3.
 
-### D-ST7 Pattern without capacitors for static sessions: TAKEN
+### D-ST7 Pattern without capacitors for static sessions: pointer to dec-ST7
+
+**Settled 2026-12-22.** One idea, one verdict: [dec-ST7](02b-assembly-and-reductions.md#dec-st7-a-pattern-without-capacitors-where-nothing-needs-them-taken). Below is this lane's reading, kept for its numbers. Its ledger row said: status building; a session that also has a transient gains nothing; best number mesh 695 to 216 ms (prototype).
 
 - **What it is.** `op` and `dc` alone drop C and q.
 - **Reasoning.** At rest a capacitor carries nothing, but its slots fill the factor. Sessions of `op` and `dc` alone build a pattern without them (mesh 695 to 216 ms in the prototype).

@@ -54,6 +54,8 @@ The better form today may be on the host: a confirming pass that evaluates value
 
 ### ES-DS Pairs of f32 for f64 values: OPEN: re-judge (FP64-poor cards only)
 
+**Settled 2026-12-22 (check): `closed: argued`.** Lanes disagreed (solve: closed: measured). Closed by counting operations and bits, never by running a kernel.
+
 **What it is.** Carry each f64 value as a pair of f32: the value and what rounding lost. With a fused multiply-add a product takes 9 operations, a sum 20, a divide 18 to 31.
 
 **Reasoning.** It carries 45 to 47 bits, not 53, at f32's exponent range, so no result equals the host's. Closed because on a 4060 the pair form lengthened a chain that already bound the kernel: 1.06 to 1.14x over ES-G4.
@@ -130,7 +132,9 @@ The accuracy argument stands: a high-impedance node held by gmin alone errs by 4
 
 **Evidence.** [espice 14: On a full-rate FP64 card, and on the CPU](../sources/espice/14-precision.md#on-a-full-rate-fp64-card-and-on-the-cpu)
 
-### ES-SPEC Speculation policy of costly arms as a build fact: OPEN
+### ES-ARMS Speculation policy of costly arms as a build fact: OPEN
+
+**Renamed 2026-12-22**: this was `ES-SPEC`, which differed only by case from another idea, `ES-spec` (speculative retries).
 
 **What it is.** For expensive arms of a model, choose per target between computing both arms and selecting (good for lanes) and branching (good where FP64 is scarce).
 
@@ -142,7 +146,9 @@ The accuracy argument stands: a high-impedance node held by gmin alone errs by 4
 
 **Evidence.** [espice 10: 5. Mapping onto `kernels/lu.zig` and `lu_tables.](../sources/espice/10-device-lu-chain.md#5-mapping-onto-kernelsluzig-and-lu_tableszig), [r5 evaluation: 2. Candidates](../sources/r5/evaluation/REPORT.md#2-candidates)
 
-### A3 Delta-anchored f32 evaluation: OPEN
+### A3 Delta-anchored f32 evaluation: pointer to r1-A3
+
+**Settled 2026-12-22.** One idea, one verdict: [r1-A3](10b-device-evaluation-math.md#r1-a3-delta-anchored-evaluation-in-f32-open). Below is this lane's reading, kept for its numbers. Its ledger row said: status never tested; accuracy on a 4-unknown toy only; best number 7.5e-12 A error against 5.6e-10 plain f32 (toy).
 
 **What it is.** Keep an f64 anchor (last accepted point) per device and evaluate only the change since then, in f32, with rules a compiler can apply: `d(ab) = a db + b da + da db`, `d(exp a) = exp(a) expm1(da)`.
 
@@ -156,7 +162,9 @@ Replay (PLAN 1C) is the first-order version of the same idea at f64, already cho
 
 **Evidence.** [round 1: A3. Delta-anchored device contract (delta-MNA)](../sources/lead/RESEARCH-challengers.md#a3-delta-anchored-device-contract-delta-mna), [round 2: A3. Delta-anchored device contract: **stands on](../sources/lead/RESEARCH-challengers-v2.md#a3-delta-anchored-device-contract-stands-on-h1-only-as-a-tolerance-class-kernel-dead-on-h0-and-h2-one-part-is-promoted-b8); [precision_double_word.py](../examples/precision_double_word.py)
 
-### B8 Charge change since commit in f64: OPEN
+### B8 Charge change since commit in f64: pointer to r2-B8
+
+**Settled 2026-12-22.** One idea, one verdict: [r2-B8](02b-assembly-and-reductions.md#r2-b8-charge-change-since-the-last-accepted-point-open). Below is this lane's reading, kept for its numbers. Its ledger row said: status never tested; toy; best number error current u*dq/h instead of u*q/h (toy).
 
 **What it is.** The device returns the change of its charge since the last accepted point, computed in f64, and the integrator never subtracts two charges.
 
@@ -195,6 +203,8 @@ Replay (PLAN 1C) is the first-order version of the same idea at f64, already cho
 **Evidence.** [r5 evaluation: 2. Candidates](../sources/r5/evaluation/REPORT.md#2-candidates)
 
 ### B3 Exact-product fronts on tensor cores: OPEN
+
+**Settled 2026-12-22 (check): `hook`.** Lanes disagreed (linear: closed: argued). Measured dead on A100 and H100 (0.04 to 0.39x) and alive on an L4 (4.9x at order 4,000). The core holds the slot, `front.exactProduct`, as a known gap. "Closed" was true of one class of card.
 
 **What it is.** Do the dense update inside a wide front with exact integer products on tensor cores: split f64 matrices into residues modulo 16 numbers below 256, multiply each pair in INT8 exactly, rebuild and round once.
 
@@ -314,7 +324,9 @@ Replay (PLAN 1C) is the first-order version of the same idea at f64, already cho
 
 **Evidence.** [r4 audit: 1. Rerun](../sources/lead/round4-AUDIT.md#1-rerun), [r3 toolchain: 5. Indicative timing](../sources/r3/toolchain/REPORT.md#5-indicative-timing), [r5 evaluation: 2. Candidates](../sources/r5/evaluation/REPORT.md#2-candidates)
 
-### R3-T2 Lane-exact packed f64 log1p: OPEN
+### R3-T2 Lane-exact packed f64 log1p: pointer to r3-T2
+
+**Settled 2026-12-22.** One idea, one verdict: [r3-T2](10b-device-evaluation-math.md#r3-t2-lane-exact-packed-log1p-expm1-tanh-open). Below is this lane's reading, kept for its numbers. Its ledger row said: status never tested; call count measured; gain not; best number width 4 gained only 1.96x with 4 scalar calls an iteration (measured).
 
 **What it is.** A vector `log1p` (also `expm1`, `tanh`) with the scalar's bits.
 

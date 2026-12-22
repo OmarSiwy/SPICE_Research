@@ -92,7 +92,9 @@
 - **What would improve or reopen it.** Read the kernels on branch `vera` for a `pow` with a constant exponent. Rounding class.
 - **Evidence.** `pow` was 13% of two diode decks; ngspice branches the same way. Best number: 13% of a run (measured, ESpice). [06-open-issues, Incidental findings](../sources/espice/06-open-issues.md#incidental-findings). Code: branch `vera`.
 
-### R3-T2 Packed `log1p`: OPEN
+### R3-T2 Packed `log1p`: pointer to r3-T2
+
+**Settled 2026-12-22.** One idea, one verdict: [r3-T2](10b-device-evaluation-math.md#r3-t2-lane-exact-packed-log1p-expm1-tanh-open). Below is this lane's reading, kept for its numbers. Its ledger row said: status never tested; width 8 falls to 0.81x on a body that calls it; best number 0.81 to 0.91x at width 8 (measured).
 
 - **What it is.** The one math function that runs a lane at a time.
 - **Reasoning.** Gompute's f64 `log1p` runs one lane after another, which made width 8 slower than 4 on a body that uses it.

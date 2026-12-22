@@ -21,6 +21,8 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). Parallel-in
 
 ### r5-accept No evaluation at an accepted step: TAKEN
 
+**Settled 2026-12-22 (check): `planned`.** Lanes disagreed (gpu: building). PLAN step 2; `acceptStep` still evaluates on `main` and on every builder's branch.
+
 - **What it is.** The accepted point is the last one linearised at, so its charges and currents are already there; do not evaluate the models again to accept.
 - **Reasoning.** The core evaluates once more a step: 28% of a transient's evaluations. The reason was committed device state, BSIM4's path latches. They enter as `pq + c (A(x) - pb)` with `c` a constant of the card, so a commit cancels: 200 random commits against none gave identical currents and conductances and charges within 4e-31 C.
 - **Assumed; does it still hold?** Holds for BSIM4. A model whose latch coefficient depends on bias still needs the commit, so the compiler must say which kind a latch is.
@@ -44,7 +46,9 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). Parallel-in
 - **Improve or reopen.** Kill line: under 1.3x fewer evaluations on random logic, or any change of step or iteration count. A latch at its trip point was not tested beyond the SRAM deck. PSP103's kinks are unknown.
 - **Evidence.** prototype, confirmed independently. [r5 timeloop 2.1 R1](../sources/r5/timeloop/REPORT.md#21-r1-first-order-replay); [r5 small 2. Independent](../sources/r5/small/REPORT.md#2-independent-check-of-timeloops-r1); [r5 check 7. Interactions](../sources/r5/check/REPORT.md#7-interactions); [PLAN Step 1](../sources/lead/PLAN.md#step-1-the-three-that-move-everything). Code: PLAN 1C; `src/solver/nonlinear/bypass.zig`; examples `replay_first_order.py`, `replay_lanes.zig`.
 
-### r3-P1 Bypass that admits the first iterate: OPEN
+### r3-P1 Bypass that admits the first iterate: DISCARDED (kept as a pin)
+
+**Settled 2026-12-22 (check): `pinned only`.** One lane wrote `closed: measured`. Both are half of it: the code is there (`bypass=bit_equal`) and it measured 0.06 to 4.7% on BSIM4, far under its 30% line. It stays only as the threshold-zero oracle of replay (r5t-R1).
 
 - **What it is.** Skip a device whose inputs are bit-equal to its last evaluation, on any iterate including a step's first.
 - **Reasoning.** The first iterate is 33 to 43% of evaluations and SPICE never tests it. On a toy it cut evaluations a further 1.6 to 19 times. On BSIM4 bits almost never repeat: 0.06 to 4.7% skipped, so its kill line retired it.
@@ -88,11 +92,13 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). Parallel-in
 
 - **What it is.** Keep the factor for the confirming iterate and evaluate currents and charges without derivatives.
 - **Reasoning.** It needs an accuracy number for how long a factor may be held, so it is off by default and the owner's to allow. Gain: 61 against 78 ns on the devices replay leaves awake, and one factor.
-- **Assumed; does it still hold?** Shrunk by the kernel, as [r3-P3](03-operating-point-and-newton.md#r3-p3-residual-confirmed-step-open).
-- **Improve or reopen.** As [r3-P3](03-operating-point-and-newton.md#r3-p3-residual-confirmed-step-open).
+- **Assumed; does it still hold?** Shrunk by the kernel, as [r3-P3](03-operating-point-and-newton.md#r3-p3-residual-confirmed-step-open-the-owners-decision).
+- **Improve or reopen.** As [r3-P3](03-operating-point-and-newton.md#r3-p3-residual-confirmed-step-open-the-owners-decision).
 - **Evidence.** prototype. [PLAN Not built](../sources/lead/PLAN.md#not-built-and-why); [r5 evaluation 2. Candidates](../sources/r5/evaluation/REPORT.md#2-candidates).
 
 ### r2-B5 Step machine: TR-BDF2 chosen by cost: TAKEN
+
+**Settled 2026-12-22 (check): `built`.** Lanes disagreed (gpu: pinned only). Since 5d61a87 on `main` the planner itself chooses it for a transient with digital primitives and no oscillator hint (`plan/registered.zig`); it was pinned only before that.
 
 - **What it is.** A one-step second-order method with an embedded error estimate that needs no restart after a breakpoint, chosen only where a step costs more than its solves. A trapezoid stage to `t + gamma h` and a BDF2 stage to `t + h`, `gamma = 2 - sqrt 2`, both with the same matrix weight. Rule: it beats the trapezoid when (cost outside Newton a step) x (steps saved) > (cost of an iteration) x (iterations added).
 - **Reasoning.** At matched accuracy it takes 2.0 to 2.6 times fewer steps on edge-dominated toys at equal iterations, but 1.2 to 1.4 times more iterations on analog-active ones. In the core: 1.53 to 1.91 times fewer steps for 1.01 to 1.36 times the iterations. On mixed-signal toys of 10 to 10,000 gates 2.0 to 3.7 times fewer steps. On an oscillator-driven loop it loses: 1.6 times the iterations.
@@ -110,6 +116,8 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). Parallel-in
 - **Evidence.** measured, toy. [round 2 B5](../sources/lead/RESEARCH-challengers-v2.md#b5-one-step-machine-with-dense-output-a-cost-rule-for-the-integrator-events-located-on-the-interpolant-a-defect-audit-fuses-a9-a10-event-prediction); [round 2 A9](../sources/lead/RESEARCH-challengers-v2.md#a9-tr-bdf2-with-a-commitrollback-protocol-weakened-the-protocol-stands-the-speed-claim-does-not-survive-matched-accuracy).
 
 ### r1-A9 State protocol: evaluate purely, commit on acceptance: TAKEN
+
+**Settled 2026-12-22 (check): `built`.** Lanes disagreed (gpu: pinned only). The state protocol is what was built; the TR-BDF2 half is r2-B5.
 
 - **What it is.** Evaluation never changes device state; a commit happens only on an accepted step; snapshot and restore are array copies, for digital blocks too.
 - **Reasoning.** It is what lets a stage point, a rejected step or a located event exist without corrupting a flip-flop, and what stopped TR-BDF2 in ESpice.

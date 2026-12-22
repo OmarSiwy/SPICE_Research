@@ -31,14 +31,18 @@
 - **What would improve or reopen it.** Fill the store first (PLAN step 5, A6), measure bytes a step, then choose square-root checkpointing if a 1k-transistor run exceeds 1 GB.
 - **Evidence.** The store refuses a full record (`StoreFull`) instead. Best number: no number. [DECISIONS R8](../../DECISIONS.md#the-registered-items-and-the-time-loop). Code: `src/solver/integrate/trajectory.zig`; PLAN 5 A6.
 
-### D-T2 One pattern for operating point and transient: TAKEN
+### D-T2 One pattern for operating point and transient: pointer to dec-T2
+
+**Settled 2026-12-22.** One idea, one verdict: [dec-T2](02b-assembly-and-reductions.md#dec-t2-one-pattern-for-operating-point-and-transient-taken). Below is this lane's reading, kept for its numbers. Its ledger row said: status built; a session of `op` and `dc` alone drops the capacitors on branch `start` (ST7); best number second pattern costs 10 to 12 ms on the mesh (core).
 
 - **What it is.** One symbolic step a topology.
 - **Reasoning.** One pattern holds conductances and capacitances, so ordering is done once for the operating point and the transient. The cost: an operating point carries the capacitors' fill. ST7 drops them for sessions without a transient.
 - **What would improve or reopen it.** See D-ST7b for the sessions that have one.
 - **Evidence.** A session of `op` and `dc` alone drops the capacitors on branch `start` (ST7). Best number: second pattern costs 10 to 12 ms on the mesh (core). [DECISIONS T2](../../DECISIONS.md#the-transient-loop-and-b5-plan-phase-2), [DECISIONS ST7](../../DECISIONS.md#operating-point-starts-and-sweeps-round-5-plan-step-3). Code: `src/technique/charge_flux_mna.zig`.
 
-### D-T3 ngspice's step control: TAKEN
+### D-T3 ngspice's step control: pointer to dec-T3
+
+**Settled 2026-12-22.** One idea, one verdict: [dec-T3](04a-steps-and-skipping.md#dec-t3-trapezoid-and-gear-2-on-ngspices-step-rules-taken). Below is this lane's reading, kept for its numbers. Its ledger row said: status built; 460, 111 and 432 points matched, times within 2e-15 s (core); best number grid equal to ngspice's.
 
 - **What it is.** `cktterr.c` bound, `dctran.c` rules, order 1 to 2.
 - **Reasoning.** ngspice's truncation bound, its constants (even their truncated decimals) and its rules after breakpoints, ported exactly. On three decks the accepted points agree to 2e-15 s. This is what makes every comparison fair: same steps, same iterations, only the cost differs.
@@ -46,7 +50,9 @@
 - **What would improve or reopen it.** None.
 - **Evidence.** 460, 111 and 432 points matched, times within 2e-15 s (core). Best number: grid equal to ngspice's. [DECISIONS T3](../../DECISIONS.md#the-transient-loop-and-b5-plan-phase-2), [DECISIONS T13](../../DECISIONS.md#the-transient-loop-and-b5-plan-phase-2). Code: `src/solver/integrate/policy.zig`.
 
-### D-SC1 Step bound on each device's own charges: TAKEN
+### D-SC1 Step bound on each device's own charges: pointer to dec-SC1
+
+**Settled 2026-12-22.** One idea, one verdict: [dec-SC1](04a-steps-and-skipping.md#dec-sc1-step-bound-on-each-devices-own-charge-taken). Below is this lane's reading, kept for its numbers. Its ledger row said: status built; both simulators' bounds logged side by side; best number 25 rejected steps became ngspice's 5 on a busy case (PLAN step 0).
 
 - **What it is.** `DEVtrunc` per device instead of per row sum.
 - **Reasoning.** ngspice bounds the step on each device's own charge. The core first bounded the sum at each node. The sum adds every device's error after an edge and rejects steps ngspice takes; where charges cancel it accepts steps ngspice rejects. Both simulators' bounds were logged for every attempt, which settled it.
@@ -113,6 +119,8 @@
 
 ### ES-C3 One solve a step for linear circuits: OPEN
 
+**Settled 2026-12-22 (check): `never tested`.** Lanes disagreed (gpu: closed: measured). The 0.98 to 1.02x is stage 1, which only skips the confirming factor; the core already keeps that factor (K15). Stage 2, one solve a step, was never timed anywhere (ESpice 18).
+
 - **What it is.** With no nonlinear device, the first solve of a step is exact. The second iteration assembles and solves the same system again only because ngspice's rule never accepts a first iteration.
 - **Reasoning.** ESpice proved the matrix bitwise unchanged at the second iteration on every step of three decks (over a million steps), and argued 1.37x if only the solve is skipped, 2x if the evaluation goes too. RSpice does it. In the core a device-free transient keeps its factor (K15) but still runs both iterations.
 - **What it assumed.** That linear circuits matter. The 13 cases and the busy set have none, so nobody would notice. Extracted grids and package models are linear.
@@ -120,7 +128,9 @@
 - **What would improve or reopen it.** Publish the first solve when the circuit has no device batch; check the bytes against today's run. Exact, small. Kill if bytes differ.
 - **Evidence.** In ESpice every step of three linear decks repeated an identical solve; est. 1.37 to 2x. Best number: 2x (argued). [06-open-issues, Order](../sources/espice/06-open-issues.md#order), [03-rspice, Mechanisms that transfer](../sources/espice/03-rspice.md#mechanisms-that-transfer). Code: missing; `src/solver/linear/cache.zig` is half of it.
 
-### ES-C2 Confirming solve on the held factor: DISCARDED
+### ES-C2 Confirming solve on the held factor: pointer to ES-C2
+
+**Settled 2026-12-22.** One idea, one verdict: [ES-C2](06c-linear-solver-reuse-solve-sweeps.md#es-c2-confirming-solve-on-the-held-factor-values-only-last-iteration-r5-s7-open-re-judge). Below is this lane's reading, kept for its numbers. Its ledger row said: status owner ruled out; census: no wrong accept at half the tolerance on 15 decks, 25 to 50% of factors saved; the corpus still needed a bound of our own; best number 50% fewer factors (measured, ESpice).
 
 - **What it is.** Judge "converged" with the previous iteration's factor.
 - **Reasoning.** The last factor of a step is computed only to say "converged". A census over 15 decks found that the previous factor gives the same verdict with no wrong accept at half the tolerance, saving 25 to 50% of factors. Built, the corpus was clean only with a bound a millionth of the Newton tolerance, because a tiny error at the operating point is amplified by C/h at the first step. A bound of our own breaks the owner's rule, so it was deleted.
@@ -129,7 +139,9 @@
 - **What would improve or reopen it.** First-order replay with a held factor meets the same amplification. Its tests must include the first step after the operating point.
 - **Evidence.** Census: no wrong accept at half the tolerance on 15 decks, 25 to 50% of factors saved; the corpus still needed a bound of our own. Best number: 50% fewer factors (measured, ESpice). [02-baseline, The confirming iteration](../sources/espice/02-baseline.md#the-confirming-iteration), [ESpice index, Ranking](../sources/espice/README.md#ranking). Code: none.
 
-### ES-C4 Bypass keyed on what the model reads: DISCARDED
+### ES-C4 Bypass keyed on what the model reads: pointer to es-C4
+
+**Settled 2026-12-22.** One idea, one verdict: [es-C4](10c-device-evaluation-less.md#es-c4-espices-latency-bypass-and-its-key-discarded). Below is this lane's reading, kept for its numbers. Its ledger row said: status closed: measured; BSIM4 misses 65 to 97% on eleven latch fields that move every step; best number 0.2 to 14.9% hits on BSIM4 (measured, ESpice).
 
 - **What it is.** Leave fields out of the key that change without mattering.
 - **Reasoning.** BSIM4's instance row changes every step through eleven latched fields, so a compare of bytes fails 65 to 97% of the time while the voltages moved in only 3 to 11%. The latches feed charges only, so they can leave a key for currents and slopes.

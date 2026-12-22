@@ -57,6 +57,8 @@ Conventions as in [06a](06a-linear-solver-factor.md). The question that decides 
 
 ### ES-C2 Confirming solve on the held factor, values-only last iteration (r5-S7): OPEN: re-judge
 
+**Settled 2026-12-22 (check): `owner ruled out`.** Rejected by the owner in ESpice on 2026-11-11.
+
 - **What it is.** The last Newton iteration only confirms. Solve it on the previous factor, with currents evaluated but no derivatives, and accept if the step is inside tolerance with a rate test.
 - **Reasoning.** ESpice's owner rejected it: the corpus stayed clean only with an extra bound at 1e-6 of the Newton tolerance, since an operating point 1.6e-6 of a tolerance away became 60 current tolerances at the first tiny step. Round 5 found the held step within 0.041 of a tolerance in all 231 transient calls, and one accepted DC step 3 tolerances off when the previous update was over 1,000 tolerances, so a gate is needed, which is an accuracy number of our own.
 - **What it assumed.** Evaluation at 900 ns, where values-only (0.6 of a full evaluation) was the prize. At 76 ns the prize on small circuits is gone. What is left is half of the *factors*, worth nothing on thin circuits and nearly half the run on extracted ones.
@@ -64,7 +66,9 @@ Conventions as in [06a](06a-linear-solver-factor.md). The question that decides 
 - **What would improve or reopen it.** Owner's decision for thick factors only, with full evaluation kept: accept on the held factor, restore the published point as ngspice does. Kill if any accepted point changes on the busy set.
 - **Evidence.** [ESpice 04 C2](../sources/espice/04-levers-cpu.md#c2-the-confirming-solve-on-the-held-factor), [r5 solver S7](../sources/r5/solver/REPORT.md#s7-values-only-last-iteration-chordc-policyc), [audit 3 (f)](../sources/lead/round3-AUDIT.md#f-the-owners-ruling-against-an-accuracy-number-of-the-simulators-own), [PLAN](../sources/lead/PLAN.md#not-built-and-why)
 
-### ES-C3 Linear circuits: one confirm per factor: OPEN
+### ES-C3 Linear circuits: one confirm per factor: pointer to ES-C3
+
+**Settled 2026-12-22.** One idea, one verdict: [ES-C3](12f-time-loop-and-skipping-decisions.md#es-c3-one-solve-a-step-for-linear-circuits-open). Below is this lane's reading, kept for its numbers. Its ledger row said: status never tested; It is an exact lever by argument; best number 1.37x (skip the solve) to about 2x (skip the iteration) on the Newton loop (estimate, ESpice).
 
 - **What it is.** With every stamp independent of x, the second iteration must return the first one's x, so skip its solve, then the whole iteration.
 - **Reasoning.** It is an exact lever by argument. ESpice built it and never took its deciding timing. The audit of round 3 warns twice that "one-solve linear steps" being closed as unsound is another idea. Our core caches the factor of a device-free circuit (K15) but nothing says it skips the second iteration.
@@ -105,7 +109,9 @@ Conventions as in [06a](06a-linear-solver-factor.md). The question that decides 
 - **What would improve or reopen it.** None on a host with up to 16 cores.
 - **Evidence.** [BENCH §15.2](../../BENCH.md#152-the-solve-forms-on-this-cpu), [DECISIONS K16](../../DECISIONS.md#depth-ordering-supernodes-solve-forms-the-factor-cache-plan-phase-4a). Code: `solve_forms.zig`.
 
-### L1 Partitioned inverse (products only): DISCARDED
+### L1 Partitioned inverse (products only): DISCARDED on a host, OPEN on a card
+
+**Settled 2026-12-22 (check): `pinned only`.** Lanes disagreed (gpu: hook; solve: hook). `solve_forms.zig` builds it and a pin runs it on the host, where it loses; on a card nobody ran it.
 
 - **What it is.** Write the inverse of L as a product of a few sparse factors with no fill (Alvarado and Schreiber), so a sweep is a few sparse products.
 - **Reasoning.** In the order the symbolic step fixed, greedy grouping gives 12,868 factors against 1,691 levels, so its depth advantage never appears; the small gain is the reciprocal in place of a division.

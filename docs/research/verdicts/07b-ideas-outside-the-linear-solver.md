@@ -2,7 +2,9 @@
 
 These came from sources only the `linear` writer read (ESpice notes 04, 07, 09 and 18, the two cross-field lanes, the bottleneck study), so they are judged here and point at the topic that owns them. Conventions as in [06a](06a-linear-solver-factor.md).
 
-### X4 Scrambled Sobol points for Monte Carlo: TAKEN
+### X4 Scrambled Sobol points for Monte Carlo: pointer to r3-X4
+
+**Settled 2026-12-22.** One idea, one verdict: [r3-X4](05b-ensembles-and-mixed-signal.md#r3-x4-scrambled-sobol-points-taken). Below is this lane's reading, kept for its numbers. Its ledger row said: status planned; The gain holds for smooth quantities and shrinks to 3 to 5.5x for tail indicators; best number level-1 variance 15 to 53x lower at 64 to 1,024 lanes (measured, 6 parameters); 1.9 to 51x at 31 to 403 variables (published).
 
 - **What it is.** Draw each batch of samples from a low-discrepancy set, with 8 to 16 random scrambles for the error bar.
 - **Reasoning.** The gain holds for smooth quantities and shrinks to 3 to 5.5x for tail indicators. The published study ordered dimensions by sensitivity and found scrambling harmful; ours needs scrambling for an unbiased error. Aligning one axis with the gradient made it worse (24.8 to 13.2x).
@@ -10,14 +12,18 @@ These came from sources only the `linear` writer read (ESpice notes 04, 07, 09 a
 - **What would improve or reopen it.** 100 or more mismatch parameters. Kill under 2x at 1,024 lanes.
 - **Evidence.** [r3 crossfield X4](../sources/r3/crossfield/REPORT.md#x4-scrambled-sobol-lanes-under-the-b4-telescope), [audit 3 (g)](../sources/lead/round3-AUDIT.md#g-the-ensemble-estimators), [PLAN](../sources/lead/PLAN.md#step-5-close-the-gaps-to-the-original-architecture-plan). Code: PLAN step 5 (B4).
 
-### X5 Pilot surrogate as control variate and start: OPEN
+### X5 Pilot surrogate as control variate and start: pointer to r3-X5
+
+**Settled 2026-12-22.** One idea, one verdict: [r3-X5](05b-ensembles-and-mixed-signal.md#r3-x5-surrogate-as-control-variate-open). Below is this lane's reading, kept for its numbers. Its ledger row said: status hook; Unbiased whatever the fit; best number 25x lower variance floor with 56 pilots, 45 to 1,448x under B4 (measured, toy).
 
 - **What it is.** Fit a low-degree polynomial of the parameters to a few full solves; use it as a control variate with known mean and as every lane's start.
 - **Reasoning.** Unbiased whatever the fit. Terms grow with the square of the dimension, so about 30 parameters is the argued limit; measured at 6.
 - **What would improve or reopen it.** A deck at 30 parameters. Kill if residual variance exceeds a quarter of the linear model's.
 - **Evidence.** [r3 crossfield X5](../sources/r3/crossfield/REPORT.md#x5-pilot-regression-surrogate-as-control-variate-and-chord-start)
 
-### X6 Rational one-shot window: OPEN: re-judge
+### X6 Rational one-shot window: pointer to r3-X6
+
+**Settled 2026-12-22.** One idea, one verdict: [r3-X6](04b-parallel-in-time.md#r3-x6-rational-one-shot-window-open). Below is this lane's reading, kept for its numbers. Its ledger row said: status never tested; Kept for full-rate cards only because five complex factors cost more than one real one on a host; best number 4 to 5 independent complex solves give a linear window to 1e-8 to 1e-10 at any length, against 6 to 16 sequential solves (measured, counts).
 
 - **What it is.** exp(z) is approximated by a sum of c_k / (z - p_k); then x(h) is a sum of independent shifted solves (h G + p_k C)^-1 C x0, half of them by symmetry.
 - **Reasoning.** Kept for full-rate cards only because five complex factors cost more than one real one on a host. The shifted solves are exactly the fused AC kernel (0.83 us a frequency at 100 stages), and the four or five of them fit one vector of eight lanes. It handles linear parts only and must be cut at source breakpoints.
@@ -26,21 +32,27 @@ These came from sources only the `linear` writer read (ESpice notes 04, 07, 09 a
 - **What would improve or reopen it.** Next: a driven RC net of 1,000 unknowns with piecewise-linear sources, one window per source segment, against the trapezoid at equal error, on the fused kernel. Kill under 3x. Then as the linear part of a window method for devices.
 - **Evidence.** [r3 crossfield X6](../sources/r3/crossfield/REPORT.md#x6-rational-one-shot-window), [audit 3 §5.3](../sources/lead/round3-AUDIT.md#53-hooks-only), [r5 solver S3](../sources/r5/solver/REPORT.md#s3-ac-acc)
 
-### X9 Deflated Newton for further operating points: OPEN
+### X9 Deflated Newton for further operating points: pointer to r3-P5
+
+**Settled 2026-12-22.** One idea, one verdict: [r3-P5](03-operating-point-and-newton.md#r3-p5-deflation-all-operating-points-open). Below is this lane's reading, kept for its numbers. Its ledger row said: status hook; An analysis we do not offer, and incomplete beyond one latch; best number 3 of 3 states of one latch, 3 to 5 of 9 for two (measured, toy).
 
 - **What it is.** Multiply the residual by a factor that blows up at roots already found; the step is only rescaled, same factor.
 - **Reasoning.** An analysis we do not offer, and incomplete beyond one latch. Depends on damping (1 of 3 with a 1 V cap).
 - **What would improve or reopen it.** A user need for all stable states.
 - **Evidence.** [r3 crossfield X9](../sources/r3/crossfield/REPORT.md#x9-deflated-newton-for-further-operating-points)
 
-### X10 Equality saturation on device equations: DISCARDED
+### X10 Equality saturation on device equations: pointer to r3-X10
+
+**Settled 2026-12-22.** One idea, one verdict: [r3-X10](10b-device-evaluation-math.md#r3-x10-equality-saturation-of-device-equations-discarded). Below is this lane's reading, kept for its numbers. Its ledger row said: status closed: measured; Pruned derivatives and sharing already take 2.64x; the rest was one rule, division by a set-up constant, which can be applied by hand; best number 1.01x exact, 1.57x with one rounding rule (measured, toy MOS).
 
 - **What it is.** Let an e-graph search for cheaper equivalent formulas.
 - **Reasoning.** Pruned derivatives and sharing already take 2.64x; the rest was one rule, division by a set-up constant, which can be applied by hand.
 - **What would improve or reopen it.** Under the straight-line kernels (K1): only if a census shows many divisions by constants left.
 - **Evidence.** [r3 crossfield X10](../sources/r3/crossfield/REPORT.md#x10-equality-saturation-on-device-equations-with-derivatives)
 
-### X11 Predict a lane's start from its neighbours in parameter space: OPEN
+### X11 Predict a lane's start from its neighbours in parameter space: pointer to r3-X11
+
+**Settled 2026-12-22.** One idea, one verdict: [r3-X11](05b-ensembles-and-mixed-signal.md#r3-x11-predicted-start-of-each-lane-open). Below is this lane's reading, kept for its numbers. Its ledger row said: status hook; Warm sweep segments start from the previous point only; best number 2.00 to 1.27 iterations with sensitivities, 1.00 with a quadratic (measured, toy).
 
 - **What it is.** Start each sweep or sample lane from x0 plus S dp, or from a surrogate.
 - **Reasoning.** Warm sweep segments start from the previous point only. The plan's sweeps still fail their 3x line on one worker at 2 to 3 evaluations a point, and one forward solve gives S for the swept source.
@@ -56,7 +68,9 @@ These came from sources only the `linear` writer read (ESpice notes 04, 07, 09 a
 - **What would improve or reopen it.** None for mismatch.
 - **Evidence.** [r4 crossfield2 §2](../sources/r4/crossfield2/REPORT.md#2-tensor-trains-and-reduced-bases-across-parameters)
 
-### Y2c Tensor-train or cut-HDMR surrogate: OPEN
+### Y2c Tensor-train or cut-HDMR surrogate: pointer to r4-Y2c
+
+**Settled 2026-12-22.** One idea, one verdict: [r4-Y2c](05b-ensembles-and-mixed-signal.md#r4-y2c-cut-hdmr-surrogate-open). Below is this lane's reading, kept for its numbers. Its ledger row said: status hook; Better than X5 below about 10 parameters, useless above 20; best number 0.010 mV at 577 solves against X5's 0.10 mV at 500 (measured, toy).
 
 - **What it is.** Sum of one- and two-parameter functions on a small grid.
 - **Reasoning.** Better than X5 below about 10 parameters, useless above 20.
@@ -84,14 +98,18 @@ These came from sources only the `linear` writer read (ESpice notes 04, 07, 09 a
 - **What would improve or reopen it.** With S4. Kill under 1.15x.
 - **Evidence.** [r4 crossfield2 §3](../sources/r4/crossfield2/REPORT.md#3-koopman-operators-and-dynamic-mode-decomposition)
 
-### Y4 Build-time index check: OPEN
+### Y4 Build-time index check: pointer to r4-Y4
+
+**Settled 2026-12-22.** One idea, one verdict: [r4-Y4](02a-formulations.md#r4-y4-structural-index-check-at-build-time-open). Below is this lane's reading, kept for its numbers. Its ledger row said: status hook; An index-2 current moves by a tolerance over h, so no integrator cures it; best number 39 ms at 152,974 unknowns; right on all index cases tried (measured).
 
 - **What it is.** Look for loops of capacitors and voltage sources and cutsets of inductors and current sources; report them, and exempt the affected unknowns from tests that grow as 1/h.
 - **Reasoning.** An index-2 current moves by a tolerance over h, so no integrator cures it. The lane wanted it registered; the audit said toy evidence and no controlled sources. TR-BDF2 removes the ringing, not the noise.
 - **What would improve or reopen it.** Run it over the corpus. Kill if it flags a deck that runs correctly.
 - **Evidence.** [r4 crossfield2 §4](../sources/r4/crossfield2/REPORT.md#4-structural-analysis-of-chargeflux-mna), [audit 4](../sources/lead/round4-AUDIT.md#do-not-adopt)
 
-### ES-C4 Bypass that pays on production models: DISCARDED
+### ES-C4 Bypass that pays on production models: pointer to es-C4
+
+**Settled 2026-12-22.** One idea, one verdict: [es-C4](10c-device-evaluation-less.md#es-c4-espices-latency-bypass-and-its-key-discarded). Below is this lane's reading, kept for its numbers. Its ledger row said: status closed: measured; Superseded by first-order replay (plan item 1C), which counts 3.5x to 218x fewer evaluations on quiet cases; best number sram_bsim4 1.13 to 1.22x, diode deck 0.86x (measured in ESpice).
 
 - **What it is.** Replay a device's stamps when its voltages moved less than a tolerance, with a better key and re-arming.
 - **Reasoning.** Superseded by first-order replay (plan item 1C), which counts 3.5x to 218x fewer evaluations on quiet cases. ESpice's lesson stands: the key compared bytes the evaluation never reads.
@@ -99,7 +117,9 @@ These came from sources only the `linear` writer read (ESpice notes 04, 07, 09 a
 - **What would improve or reopen it.** See the device topic.
 - **Evidence.** [ESpice 04 C4](../sources/espice/04-levers-cpu.md#c4-bypass-that-pays-on-production-models), [ESpice 18](../sources/espice/18-lever-verdicts.md#verdicts), [PLAN](../sources/lead/PLAN.md#step-1-the-three-that-move-everything). Code: PLAN 1C.
 
-### ES-C6 More than eight lanes, idle lanes parked: TAKEN
+### ES-C6 More than eight lanes, idle lanes parked: pointer to ES-C6
+
+**Settled 2026-12-22.** One idea, one verdict: [ES-C6](09b-host-levers-in-these-notes.md#es-c6-more-than-8-evaluation-lanes-taken). Below is this lane's reading, kept for its numbers. Its ledger row said: status closed: measured; Replaced by the plan's awake threads with owned devices; best number 1.07 to 1.19x (measured in ESpice).
 
 - **What it is.** Park waiting threads sooner and return those nothing uses.
 - **Reasoning.** Replaced by the plan's awake threads with owned devices. The cap of 8 was a constant nobody had measured, yet three rounds quoted it as a fact.
@@ -109,12 +129,16 @@ These came from sources only the `linear` writer read (ESpice notes 04, 07, 09 a
 
 ### ES-C7 Reduce and matrix sum in one pass, home ranges for staging (C7, N8): TAKEN
 
+**Settled 2026-12-22 (check): `built`.** Lanes disagreed (linear: planned; gpu: closed: measured). Step 1, one pass that forms `G + w C` and the residual, is decision A1 on `main`; the home ranges are r5-run-R3, planned; step 2 is ES-C7b, never counted. ESpice's 1.00 to 1.04x was at 900 ns an evaluation.
+
 - **What it is.** The worker that evaluates a device also sums its slots.
 - **Reasoning.** ESpice's own forms measured inside the noise. Our plan's ownership of rows by workers is the same cure taken further.
 - **What would improve or reopen it.** See the CPU topic.
 - **Evidence.** [ESpice 04 C7](../sources/espice/04-levers-cpu.md#c7-one-reduce-pass-that-also-forms-a), [ESpice 09 N8](../sources/espice/09-after-the-levers.md#n8-lane-affine-staging), [PLAN](../sources/lead/PLAN.md#step-1-the-three-that-move-everything). Code: PLAN 1B.
 
-### ES-N3 One charge evaluation per accepted step: TAKEN
+### ES-N3 One charge evaluation per accepted step: pointer to r5-accept
+
+**Settled 2026-12-22.** One idea, one verdict: [r5-accept](04a-steps-and-skipping.md#r5-accept-no-evaluation-at-an-accepted-step-taken). Below is this lane's reading, kept for its numbers. Its ledger row said: status planned; ESpice ran the charge code three times a step; our core evaluated once more per accepted step, 28% of evaluations; best number 1.04 to 1.11x in ESpice; run x0.89 to 0.93 in the plan (measured).
 
 - **What it is.** Commit the charges of the accepted iterate instead of evaluating them again.
 - **Reasoning.** ESpice ran the charge code three times a step; our core evaluated once more per accepted step, 28% of evaluations.
@@ -122,21 +146,27 @@ These came from sources only the `linear` writer read (ESpice notes 04, 07, 09 a
 - **What would improve or reopen it.** None.
 - **Evidence.** [ESpice 09 N3](../sources/espice/09-after-the-levers.md#n3-one-charge-evaluation-per-accepted-step), [PLAN](../sources/lead/PLAN.md#step-2-what-is-left-around-the-model). Code: PLAN step 2.
 
-### ES-N4 Cheaper exp, log and pow: TAKEN
+### ES-N4 Cheaper exp, log and pow: pointer to ES-N4
+
+**Settled 2026-12-22.** One idea, one verdict: [ES-N4](09b-host-levers-in-these-notes.md#es-n4-fma-bodies-of-exp-log-and-pow-per-cpu-class-discarded-replaced). Below is this lane's reading, kept for its numbers. Its ledger row said: status planned; Superseded by table-free exp and log inside the straight-line kernels; best number 1.24 to 1.64x with FMA bodies (measured in ESpice's Gompute).
 
 - **What it is.** Two bodies chosen by the target's FMA class.
 - **Reasoning.** Superseded by table-free exp and log inside the straight-line kernels.
 - **What would improve or reopen it.** See the device topic.
 - **Evidence.** [ESpice 09 N4](../sources/espice/09-after-the-levers.md#n4-the-transcendental-kernels), [ESpice 18](../sources/espice/18-lever-verdicts.md#verdicts). Code: PLAN 1A.
 
-### ES-N5 Only the derivative lanes a value needs: TAKEN
+### ES-N5 Only the derivative lanes a value needs: pointer to es-N5
+
+**Settled 2026-12-22.** One idea, one verdict: [es-N5](10a-device-evaluation-kernels.md#es-n5-drop-derivative-lanes-that-are-zero-taken). Below is this lane's reading, kept for its numbers. Its ledger row said: status planned; Never counted in ESpice; the plan's kernels do it by construction; best number 24 output columns instead of 142 (prototype).
 
 - **What it is.** Skip partials that are structurally zero.
 - **Reasoning.** Never counted in ESpice; the plan's kernels do it by construction.
 - **What would improve or reopen it.** None.
 - **Evidence.** [ESpice 09 N5](../sources/espice/09-after-the-levers.md#n5-derivative-sparsity-in-the-generated-model-code), [PLAN](../sources/lead/PLAN.md#step-1-the-three-that-move-everything). Code: PLAN 1A.
 
-### ES-N6 Skip charge and limit passes at bit-equal voltages: DISCARDED
+### ES-N6 Skip charge and limit passes at bit-equal voltages: pointer to es-N6
+
+**Settled 2026-12-22.** One idea, one verdict: [es-N6](10c-device-evaluation-less.md#es-n6-exact-latency-for-charge-and-limit-passes-discarded). Below is this lane's reading, kept for its numbers. Its ledger row said: status closed: measured; No BSIM4 instance holds its bits between accepted points; best number gains 1 to 2% on MOS1, loses as much on BSIM4 (measured in ESpice).
 
 - **What it is.** Reuse a charge when the instance's voltages are bitwise unchanged.
 - **Reasoning.** No BSIM4 instance holds its bits between accepted points.
@@ -145,6 +175,8 @@ These came from sources only the `linear` writer read (ESpice notes 04, 07, 09 a
 - **Evidence.** [ESpice 09 N6](../sources/espice/09-after-the-levers.md#n6-latency-for-the-charge-and-limit-passes)
 
 ### ES-N7 Cheaper step bookkeeping: TAKEN
+
+**Settled 2026-12-22 (check): `built`.** Lanes disagreed (linear: planned; gpu: closed: measured). Decision SC3 on `main`: bound, history and rates in vectors over entries, planes rotated. ESpice's 1.00x was the vectorised minimum alone. What remains is r5-passes.
 
 - **What it is.** Rotate history instead of copying, vector minimum for the step bound.
 - **Reasoning.** ESpice's first form was inside the noise; one-lane passes and rotated planes have landed in the core.
@@ -197,7 +229,9 @@ These came from sources only the `linear` writer read (ESpice notes 04, 07, 09 a
 - **What would improve or reopen it.** As X6.
 - **Evidence.** [ESpice 07](../sources/espice/07-prior-work.md#closed-in-this-codebase), [r4 crossfield2 §5](../sources/r4/crossfield2/REPORT.md#5-implicit-explicit-and-operator-splitting-integrators)
 
-### ES-spec Speculative retry lanes and WavePipe: OPEN
+### ES-spec Speculative retry lanes and WavePipe: pointer to es-retry
+
+**Settled 2026-12-22.** One idea, one verdict: [es-retry](03-operating-point-and-newton.md#es-retry-speculative-retry-lanes-discarded). Below is this lane's reading, kept for its numbers. Its ledger row said: status closed: argued; Retries never happen on ESpice's corpus; the busy set has 25 rejected steps against ngspice's 5; best number 2 Newton rejections in 3.3 M attempts (counted in ESpice); 2.09 to 2.19x at 4 threads (published).
 
 - **What it is.** Compute a next step, or a retry, on idle cores.
 - **Reasoning.** Retries never happen on ESpice's corpus; the busy set has 25 rejected steps against ngspice's 5. Computing *later steps* early is another idea that shares the row.
@@ -237,14 +271,18 @@ These came from sources only the `linear` writer read (ESpice notes 04, 07, 09 a
 - **What would improve or reopen it.** Re-size in microseconds (plan 1B).
 - **Evidence.** [bottlenecks §2](../../../research/bottlenecks/REPORT.md#2-ranked-fixes). Code: `kernel/library.zig`.
 
-### bott-2 Outputs written sixteen elements at a time: TAKEN
+### bott-2 Outputs written sixteen elements at a time: pointer to bott-2
+
+**Settled 2026-12-22.** One idea, one verdict: [bott-2](10b-device-evaluation-math.md#bott-2-library-writes-16-elements-outputs-at-a-time-taken). Below is this lane's reading, kept for its numbers. Its ledger row said: status built; 142 columns written one element at a time cost half the evaluation; best number entry 30 to 34% faster (measured in core).
 
 - **What it is.** Block the transposition of results into columns.
 - **Reasoning.** 142 columns written one element at a time cost half the evaluation.
 - **What would improve or reopen it.** Gone with 24 columns.
 - **Evidence.** [bottlenecks §2](../../../research/bottlenecks/REPORT.md#2-ranked-fixes). Code: `src/vera/evaluate.zig`.
 
-### bott-4 Assemble only the slots devices touch: TAKEN
+### bott-4 Assemble only the slots devices touch: pointer to bott-4
+
+**Settled 2026-12-22.** One idea, one verdict: [bott-4](11b-cpu-memory.md#bott-4-assembly-by-existence-taken). Below is this lane's reading, kept for its numbers. Its ledger row said: status built; 88% of slots are linear; best number 2.08x, wall 1.25x on the thin transient (measured in core).
 
 - **What it is.** Copy the step plane, then sum device slots only, one slot pass and one row pass.
 - **Reasoning.** 88% of slots are linear.
