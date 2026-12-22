@@ -9,8 +9,9 @@
 // bench: tran
 // hooks: transient
 // term: time_1
-// options: direct=0: 1 factors every system exactly (engine/linear.hpp's StaticLU), for circuits whose factor stays thin. volts=0 share=1e-5 relative=1 incomplete=1e-3 (engine/stale.hpp), those of engine/budget.hpp; profile=0: 1 notes the
-//          seconds of each part, 2 those inside a solve too
+// options: factor=auto (chosen as `Choice` says), held, exact; exact= the first word of a kind in engine/exact.hpp, or none: the
+//          soonest; share=1e-5, incomplete=1e-3, reach_each=0 (engine/held_linear.hpp); those of engine/budget.hpp; threads=1;
+//          profile=0: 1 notes the seconds of each part
 // kill: on one core under 15x stock ngspice 45.2 with KLU on logic_10k: the seconds of this loop against ngspice's transient
 //       analysis time, one thread, same machine, same turn (the line ci-relax-timed was given); or over the accuracy limit there; or
 //       a number of iterations or evaluations more than 1% from the testbed's own with the three ideas
@@ -23,70 +24,85 @@
 //
 // Owner's rule O-BA: nothing is summed ahead over the devices that keep their model; every round reads each device's own cells.
 #include "../engine/budget.hpp"
-#include "../engine/device_free.hpp"
+#include "../engine/exact.hpp"
+#include "../engine/held_linear.hpp"
 #include <chrono>
 #include <cmath>
 #include <cstring>
-#include <ctime>
-#include <functional>
+#include <map>
 #include <memory>
 
 extern "C" void evaluate_to(const double* card, int kind, size_t count, const double (*points)[4], double* const* out);   // model/lib.zig
 
 namespace {
 
-double cpu_now() { timespec t; clock_gettime(CLOCK_THREAD_CPUTIME_ID, &t); return t.tv_sec + 1e-9 * t.tv_nsec; }     // the parts: a busy machine does not enter
 double seconds_now() { return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
-
-// The held factor's solver, which asks for the devices' models only when it makes a factor.
-struct Solver : DeviceFree {
-    std::function<void(Lane&)> fill;
-    using DeviceFree::DeviceFree;
-    void held_values(const Lane* lane, const Vec& values, Vec& held) override {
-        if (lane) fill(const_cast<Lane&>(*lane));
-        DeviceFree::held_values(lane, values, held);
-    }
-};
 
 const int W = 8;
 // Terminals: drain, gate, bulk, each against the source; the source's row and column are minus the sums of the others.
 struct alignas(64) Asked { double at[3][W]; float weight[3][W], travelled[3][W]; int node[4][W]; };     // node: d, g, b, s
 struct alignas(64) Cells { double f[3][W], q[3][W]; float g[9][W], c[9][W]; };                         // f, q: at zero volts of the line
 
+// Held or exact? First from counts, before the first step: what an iteration costs either way, in us on one thread.
+//   exact   products x 0.14 ns (tiles) + 2 entries x 1.4 ns; vector operations x 1.1 ns (lanes)
+//   held    6 directions x (2 entries of L x 1.7 ns + entries of A x 1.4 ns + 20 n x 0.35 ns)
+// Then, unless one is over four times the other, once by the clock: when the steps have grown to half the longest one (or at
+// the 60th iteration) three systems are solved both ways and the sooner one, by its least time, stays. The held factor's own
+// price is spread over the iterations between two of them so far.
+struct Choice {
+    double exact_us = 0, held_us = 0;
+    bool held = true, open = false;
+    int tried = 0;
+    double exact_least = 1e300, held_least = 1e300;
+};
+
 struct Program {
     Run& run;
     const Circuit& c;
-    const int N, D, blocks;
+    const int N, U, D, blocks;
     ReplayBudget rule;
-    Solver& solver;
-    const bool profile, direct;
-    StaticLU lu;
-    Vec lu_factor;
+    const bool profile;
+    Team team;
+    HeldLinear linear;
+    std::unique_ptr<ExactFactor> exact;
+    std::string data, exact_kind, wanted;
+    Choice choice;
     std::vector<Asked> asked;
     std::vector<Cells> cells;
     std::vector<Curve> curve;
     Ints device_at;                             // lane of the blocks -> device, devices of one card together
+    Ints step_of, node_at;                      // unknown -> its place in the elimination order; place -> node
+    Rows rows;                                  // the matrix in that order
     std::vector<int> stamp_start, stamp_slot, stamp_from;       // by block: where each value of its eight 4 x 4 goes
-    int unknown_entries = 0;                    // slots under this are the matrix; the rest the source nodes' rows
-    Ints source_row, source_column;             // of those: the source and the unknown
+    int entries = 0;                            // slots under this are the matrix; the rest the source nodes' rows
+    Ints source_row, source_column;             // of those: the source and the unknown's place
+    Ints pair_slot, held_slot;                  // of a resistor or capacitor; of a device's 4 x 4 (d g b s), 16 each, by place
     Vec A;
+    std::vector<Vec> own_a, own_sum;            // a thread's part of the assembly
     struct Past_ { double h = 0; Vec x, Q, I, charge, current; };
     std::vector<Past_> past;                    // newest first, four
-    Vec x, target, dx, sum, charge, node_charge, previous;
+    Vec x, target, dx, sum, charge, node_charge, previous, y, tolerance_of;
     std::vector<std::array<double, 4>> limited_at;              // points of devices that did not stand at the iterate
     std::vector<char> was_limited;
     Ints limited_now;
     bool junction = false;
-    std::vector<std::vector<int>> wake;         // by card: places
-    std::vector<std::vector<std::array<double, 4>>> points;
-    std::vector<std::array<double, 40>> made;
-    std::vector<double*> out;
-    double spent[6] = {};                       // test, evaluate, assemble, solve, publish, bound
+    struct Chunk { int card, from, to; };
+    struct Worker { std::vector<Ints> wake; Ints limited; std::vector<std::array<double, 4>> point, limited_point; std::vector<std::array<double, 40>> made; std::vector<double*> out; bool junction = false; Vec node; double first[W], second[W]; };
+    std::vector<Worker> workers;
+    std::vector<Ints> wake;                     // by card: places
+    std::vector<Chunk> chunks;
+    std::vector<std::array<double, 4>> point_of;                // by place: the point to be evaluated at
+    std::atomic<int> next_chunk{0};
+    double spent[8] = {};                       // test, evaluate, assemble, held, exact, publish, bound, factors
+    double held_factor_s = 0;
+    int held_iterations = 0;
 
-    Program(Run& r, Solver& s) : run(r), c(r.circuit), N(c.nodes), D(c.devices.size()), blocks((D + W - 1) / W), rule(ReplayBudget::of(r)), solver(s), profile(r.option("profile", 0)), direct(r.option("direct", 0)),
-        asked(blocks), cells(blocks), curve(D), past(4), x(N), target(N), dx(N), sum(N), charge(3 * (size_t)blocks * W + c.capacitors.size()), node_charge(N), previous(N), limited_at(D), was_limited(D), wake(c.cards.size()), points(c.cards.size()) {
+    Program(Run& r) : run(r), c(r.circuit), N(c.nodes), U(c.unknowns), D(c.devices.size()), blocks((D + W - 1) / W), rule(ReplayBudget::of(r)), profile(r.option("profile", 0)), team(r.option("threads", 1)), linear(team),
+        asked(blocks), cells(blocks), curve(D), past(4), x(N), target(N), dx(N), sum(N), charge(3 * (size_t)blocks * W + c.capacitors.size()), node_charge(N), previous(N), y(U), tolerance_of(U), limited_at(D), was_limited(D), workers(team.size), wake(c.cards.size()), point_of(D) {
+        auto text = [&](const char* name, const char* otherwise) { const auto at = r.options.find(name); return at == r.options.end() ? std::string(otherwise) : at->second; };
+        wanted = text("factor", "auto"); exact_kind = text("exact", ""); data = text("data", ".");
         rule.length = r.end;
-        if (direct) lu.analyse(run.unknown_rows, run.count);
+        for (Worker& w : workers) { w.wake.resize(c.cards.size()); w.node.resize(N); }
         for (size_t k = 0; k < c.cards.size(); k++) for (int i = 0; i < D; i++) if (c.devices[i].card == (int)k) device_at.push_back(i);
         for (int b = 0; b < blocks; b++) for (int l = 0; l < W; l++) {
             const int p = b * W + l;
@@ -94,16 +110,26 @@ struct Program {
             const int order[4] = {node[0], node[1], node[3], node[2]};
             for (int k = 0; k < 4; k++) asked[b].node[k][l] = p < D ? order[k] : 0;
         }
-        // The matrix is the solver's pattern over the unknowns; behind it the rows of the source nodes.
-        const Rows& rows = run.unknown_rows;
-        unknown_entries = rows.column.size();
+        // The matrix in the order in which the held factor eliminates; behind it the rows of the source nodes.
+        const Rows& given = run.unknown_rows;
+        const Ints order = least_degree(given);
+        step_of.resize(U); node_at.resize(U);
+        for (int k = 0; k < U; k++) { step_of[order[k]] = k; node_at[k] = c.node_of[order[k]]; }
+        rows.n = U;
+        rows.start.assign(1, 0);
+        for (int k = 0; k < U; k++) {
+            const int u = order[k], from = rows.column.size();
+            for (int p = given.start[u]; p < given.start[u + 1]; p++) rows.column.push_back(step_of[given.column[p]]);
+            std::sort(rows.column.begin() + from, rows.column.end());
+            rows.start.push_back(rows.column.size());
+        }
+        entries = rows.column.size();
         std::map<std::pair<int, int>, int> extra;
         auto slot = [&](int row, int column) {
-            const int v = c.unknown_of[column];
-            if (row == 0 || column == 0 || v < 0) return -1;
-            const int u = c.unknown_of[row];
-            if (u >= 0) return int(std::lower_bound(&rows.column[rows.start[u]], &rows.column[rows.start[u + 1] - 1] + 1, v) - rows.column.data());
-            auto [at, fresh] = extra.insert({{c.source_of[row], v}, unknown_entries + (int)extra.size()});
+            if (row == 0 || column == 0 || c.unknown_of[column] < 0) return -1;
+            const int v = step_of[c.unknown_of[column]];
+            if (c.unknown_of[row] >= 0) { const int u = step_of[c.unknown_of[row]]; return int(std::lower_bound(rows.column.begin() + rows.start[u], rows.column.begin() + rows.start[u + 1], v) - rows.column.begin()); }
+            auto [at, fresh] = extra.insert({{c.source_of[row], v}, entries + (int)extra.size()});
             if (fresh) { source_row.push_back(c.source_of[row]); source_column.push_back(v); }
             return at->second;
         };
@@ -111,6 +137,7 @@ struct Program {
         for (int b = 0; b < blocks; b++) {
             for (int l = 0; l < W; l++) for (int i = 0; i < 4; i++) for (int k = 0; k < 4; k++) {
                 const int s = slot(asked[b].node[i][l], asked[b].node[k][l]);
+                held_slot.push_back(s < entries ? s : -1);
                 if (s >= 0) { stamp_slot.push_back(s); stamp_from.push_back((4 * i + k) * W + l); }
             }
             stamp_start.push_back(stamp_slot.size());
@@ -118,17 +145,34 @@ struct Program {
         pair_slot.resize(4 * (c.resistors.size() + c.capacitors.size()));
         size_t at = 0;
         for (const auto* list : {&c.resistors, &c.capacitors}) for (const TwoTerminal& e : *list) for (auto [i, k] : {std::pair<int, int>{e.a, e.a}, {e.a, e.b}, {e.b, e.a}, {e.b, e.b}}) pair_slot[at++] = slot(i, k);
-        A.assign(unknown_entries + extra.size(), 0);
+        A.assign(entries + extra.size(), 0);
+        own_a.assign(team.size, A); own_sum.assign(team.size, sum);
         const Point& first = run.history.front();
         for (int p = 0; p < D; p++) keep(p, first.device[device_at[p]].model);
         for (Past_& q : past) {
             q.h = first.h; q.x = first.x; q.I.assign(N, 0); q.current.assign(charge.size(), 0);
-            sum_charges(first.x, q.charge, q.Q);
+            q.charge.resize(charge.size()); q.Q.resize(N);
+            team.run([&](int t) { sum_charges(first.x, q.charge, q.Q, t); });
         }
         previous = first.x;
-        solver.fill = [this](Lane& lane) { for (int p = 0; p < D; p++) lane.device[device_at[p]].model = whole(p); };
+        linear.cut = r.option("incomplete", 1e-3); linear.share = r.option("share", 1e-5); linear.reach_each = r.option("reach_each", 0);
+        linear.analyse(rows);
+        linear.device_free = [this](double a, Vec& held) { device_free(a, held); };
+        // The counts that the choice starts from: a held factor and an exact one for steps of a tenth of the longest.
+        const double a = 2 / (.1 * run.longest_step);
+        const SplitFactor* l = wanted == "exact" ? nullptr : linear.factor_for(a);
+        if (wanted != "held") {
+            for (int n = 0; n < N; n++) target[n] = first.x[n];
+            team.run([&](int t) { assemble(a, t); });
+            exact = best_exact(rows, Vec(A.begin(), A.begin() + entries), data, exact_kind);
+            const double e = exact->entries;
+            choice.exact_us = exact->name == "lanes" ? 1.1e-3 * exact->products : exact->name == "plain LU" ? 1e-3 * exact->products + 2e-3 * e : 1.4e-4 * exact->products + 1.4e-3 * 2 * e;
+        }
+        if (l) choice.held_us = 6 * (2 * l->row.size() * 1.7e-3 + entries * 1.4e-3 + 20 * U * .35e-3);
+        choice.held = wanted == "held" || (wanted == "auto" && l && choice.held_us <= choice.exact_us);
+        choice.open = wanted == "auto" && l && std::max(choice.exact_us, choice.held_us) <= 4 * std::min(choice.exact_us, choice.held_us);
+        if (wanted == "auto" && !l) choice.held = false;
     }
-    Ints pair_slot;
 
     // A device's model in and out of its place.
     void keep(int p, const Linear& m) {
@@ -152,8 +196,6 @@ struct Program {
         const Cells& e = cells[p / W];
         const int l = p % W, t[3] = {0, 1, 3};
         Linear m{};
-        const double source = 0;
-        m.at[2] = source;
         for (int k = 0; k < 3; k++) m.at[t[k]] = a.at[k][l];
         for (int r = 0; r < 3; r++) for (int k = 0; k < 3; k++) {
             const double g = e.g[3 * r + k][l], cc = e.c[3 * r + k][l];
@@ -163,15 +205,37 @@ struct Program {
         return m;
     }
 
-    // Which devices must be evaluated at x: their places, by card.
-    void test() {
-        for (auto& list : wake) list.clear();
-        for (auto& list : points) list.clear();
-        limited_now.clear();
-        junction = false;
+    // The matrix the held factor is of (engine/device_free.hpp): wires, the devices' capacitances as branches, a mean conductance
+    // of each card between drain and source.
+    void device_free(double a, Vec& held) {
+        held.assign(entries, 0);
+        size_t at = 0;
+        auto pair = [&](double v) { for (double s : {v, -v, -v, v}) { const int k = pair_slot[at++]; if (k >= 0 && k < entries) held[k] += s; } };
+        for (const TwoTerminal& e : c.resistors) pair(1 / e.value);
+        for (const TwoTerminal& e : c.capacitors) pair(a * e.value);
+        Vec all(c.cards.size(), 0), met(c.cards.size(), 0);
+        for (int p = 0; p < D; p++) { const int card = c.devices[device_at[p]].card; all[card] += std::fabs(cells[p / W].g[0][p % W]); met[card]++; }
+        for (int p = 0; p < D; p++) {
+            const Cells& e = cells[p / W];
+            const int l = p % W, *s = &held_slot[16 * (size_t)p];
+            double m[16] = {};                                  // d g b s
+            for (int i = 0; i < 3; i++) for (int k = 0; k < 3; k++) { const double v = e.c[3 * i + k][l]; m[4 * i + k] = v; m[4 * i + 3] -= v; m[12 + k] -= v; m[15] += v; }
+            auto branch = [&](int i, int k, double g) { for (auto [slot_, v] : {std::pair<int, double>{4 * i + i, g}, {4 * i + k, -g}, {4 * k + i, -g}, {4 * k + k, g}}) if (s[slot_] >= 0) held[s[slot_]] += v; };
+            for (int i = 0; i < 4; i++) for (int k = i + 1; k < 4; k++) branch(i, k, std::max(0.0, -a * (m[4 * i + k] + m[4 * k + i]) / 2));
+            const int card = c.devices[device_at[p]].card;
+            branch(0, 3, all[card] / met[card] + 1e-9);
+        }
+    }
+
+    // Which devices must be evaluated at x. Every thread its share of the blocks; then one lays the chunks out by card.
+    void test(int t) {
+        Worker& me = workers[t];
+        for (auto& list : me.wake) list.clear();
+        me.limited.clear(); me.limited_point.clear();
+        me.junction = false;
         const float cap = rule.cap;
         const double volt = run.tolerance.volt;
-        for (int b = 0; b < blocks; b++) {
+        for (int b = team.from(blocks, t); b < team.to(blocks, t); b++) {
             const Asked& a = asked[b];
             double d[3][W];
             for (int l = 0; l < W; l++) { const double s = x[a.node[3][l]]; for (int k = 0; k < 3; k++) d[k][l] = x[a.node[k][l]] - s; }
@@ -194,41 +258,58 @@ struct Program {
                 double gate = 0;
                 for (int k : {0, 2}) gate = std::max(gate, std::fabs((now[1] - now[k]) - (before[1] - before[k])));
                 const Limited limited = limit_point(device.sign, gate > .5 ? threshold_at(c.cards[device.card], before.data()) : 0, now.data(), before.data(), point.data());
-                junction |= limited.junction;
-                if (limited.moved) { limited_now.push_back(p); limited_at[p] = point; run.count.limited++; }
-                wake[device.card].push_back(p);
-                points[device.card].push_back(point);
+                me.junction |= limited.junction;
+                if (limited.moved) { me.limited.push_back(p); me.limited_point.push_back(point); }
+                me.wake[device.card].push_back(p);
+                point_of[p] = point;
             }
         }
-        run.count.tests += D;
+        team.wait(t);
+        if (t == 0) {
+            chunks.clear(); limited_now.clear(); junction = false;
+            std::fill(was_limited.begin(), was_limited.end(), 0);
+            for (Worker& w : workers) { junction |= w.junction; for (size_t j = 0; j < w.limited.size(); j++) { const int p = w.limited[j]; limited_now.push_back(p); limited_at[p] = w.limited_point[j]; was_limited[p] = 1; } }
+            for (size_t card = 0; card < wake.size(); card++) {
+                wake[card].clear();
+                for (Worker& w : workers) wake[card].insert(wake[card].end(), w.wake[card].begin(), w.wake[card].end());
+                const int count = wake[card].size(), by = team.size == 1 ? 512 : 64;
+                for (int from = 0; from < count; from += by) chunks.push_back({(int)card, from, std::min(count, from + by)});
+                run.count.evaluations += count;
+            }
+            run.count.limited += limited_now.size();
+            run.count.tests += D;
+            next_chunk.store(0, std::memory_order_relaxed);
+        }
+        team.wait(t);
     }
 
-    void evaluate() {
-        for (size_t card = 0; card < wake.size(); card++) {
-            const auto& list = wake[card];
-            if (list.empty()) continue;
-            if (made.size() < list.size()) made.resize(list.size());
-            out.resize(list.size());
-            for (size_t j = 0; j < list.size(); j++) out[j] = made[j].data();
-            evaluate_to(c.cards[card].words, c.cards[card].kernel, list.size(), (const double(*)[4])points[card].data(), out.data());
-            for (size_t j = 0; j < list.size(); j++) {
-                Linear now, before = whole(list[j]);
-                std::memcpy(now.at, points[card][j].data(), 32);
-                std::memcpy(now.f, made[j].data(), 320);        // f, g, q, c, as the kernel writes them
-                rule.learn(curve[list[j]], now, before);
-                keep(list[j], now);
+    void evaluate(int t) {
+        Worker& me = workers[t];
+        for (int at; (at = next_chunk.fetch_add(1, std::memory_order_relaxed)) < (int)chunks.size();) {
+            const Chunk& chunk = chunks[at];
+            const int count = chunk.to - chunk.from, *place = &wake[chunk.card][chunk.from];
+            if ((int)me.made.size() < count) { me.made.resize(count); me.out.resize(count); me.point.resize(count); for (int j = 0; j < count; j++) me.out[j] = me.made[j].data(); }
+            for (int j = 0; j < count; j++) me.point[j] = point_of[place[j]];
+            evaluate_to(c.cards[chunk.card].words, c.cards[chunk.card].kernel, count, (const double(*)[4])me.point.data(), me.out.data());
+            for (int j = 0; j < count; j++) {
+                Linear now, before = whole(place[j]);
+                std::memcpy(now.at, me.point[j].data(), 32);
+                std::memcpy(now.f, me.made[j].data(), 320);     // f, g, q, c, as the kernel writes them
+                rule.learn(curve[place[j]], now, before);
+                keep(place[j], now);
             }
-            run.count.evaluations += list.size();
         }
-        std::fill(was_limited.begin(), was_limited.end(), 0);
-        for (int p : limited_now) was_limited[p] = 1;
+        team.wait(t);
     }
 
     // A = G + a C, and into each node the devices' currents and `a` times their charges at `target`, along their own lines.
-    void assemble(double a) {
-        std::fill(A.begin(), A.end(), 0);
-        std::fill(sum.begin(), sum.end(), 0);
-        for (int b = 0; b < blocks; b++) {
+    // Each thread sums its devices into arrays of its own; then each adds up a share of the places.
+    void assemble(double a, int t) {
+        const bool alone = team.size == 1;
+        Vec &into = alone ? A : own_a[t], &nodes = alone ? sum : own_sum[t];
+        std::fill(into.begin(), into.end(), 0);
+        std::fill(nodes.begin(), nodes.end(), 0);
+        for (int b = team.from(blocks, t); b < team.to(blocks, t); b++) {
             const Asked& q = asked[b];
             const Cells& e = cells[b];
             alignas(64) double d[3][W], m[16][W], flow[4][W];
@@ -243,25 +324,34 @@ struct Program {
                 }
                 for (int l = 0; l < W; l++) flow[3][l] -= flow[r][l];
             }
-            for (int k = 0; k < 4; k++) for (int l = 0; l < W; l++) sum[q.node[k][l]] += flow[k][l];
+            for (int k = 0; k < 4; k++) for (int l = 0; l < W; l++) nodes[q.node[k][l]] += flow[k][l];
             const double* from = &m[0][0];
-            for (int s = stamp_start[b]; s < stamp_start[b + 1]; s++) A[stamp_slot[s]] += from[stamp_from[s]];
+            for (int s = stamp_start[b]; s < stamp_start[b + 1]; s++) into[stamp_slot[s]] += from[stamp_from[s]];
         }
-        size_t at = 0;
-        auto pair = [&](const TwoTerminal& e, double v) {
-            const double u = v * (target[e.a] - target[e.b]);
-            sum[e.a] += u; sum[e.b] -= u;
-            for (double s : {v, -v, -v, v}) { if (pair_slot[at] >= 0) A[pair_slot[at]] += s; at++; }
-        };
-        for (const TwoTerminal& e : c.resistors) pair(e, 1 / e.value);
-        for (const TwoTerminal& e : c.capacitors) pair(e, a * e.value);
+        const int two = c.resistors.size() + c.capacitors.size(), split = c.resistors.size();
+        for (int k = team.from(two, t); k < team.to(two, t); k++) {
+            const TwoTerminal& e = k < split ? c.resistors[k] : c.capacitors[k - split];
+            const double v = k < split ? 1 / e.value : a * e.value, u = v * (target[e.a] - target[e.b]);
+            nodes[e.a] += u; nodes[e.b] -= u;
+            const int* s = &pair_slot[4 * (size_t)k];
+            if (s[0] >= 0) into[s[0]] += v;
+            if (s[1] >= 0) into[s[1]] -= v;
+            if (s[2] >= 0) into[s[2]] -= v;
+            if (s[3] >= 0) into[s[3]] += v;
+        }
+        if (alone) return;
+        team.wait(t);
+        const int n = A.size();
+        for (int k = team.from(n, t, 8); k < team.to(n, t, 8); k++) { double v = 0; for (const Vec& o : own_a) v += o[k]; A[k] = v; }
+        for (int k = team.from(N, t, 8); k < team.to(N, t, 8); k++) { double v = 0; for (const Vec& o : own_sum) v += o[k]; sum[k] = v; }
+        team.wait(t);
     }
 
     // The charges of every site at `at`, along the devices' lines, and their sums into the nodes.
-    void sum_charges(const Vec& at, Vec& site, Vec& node) {
-        site.resize(charge.size());
-        node.assign(N, 0);
-        for (int b = 0; b < blocks; b++) {
+    void sum_charges(const Vec& at, Vec& site, Vec& node, int t) {
+        Vec& mine = workers[t].node;
+        std::fill(mine.begin(), mine.end(), 0);
+        for (int b = team.from(blocks, t); b < team.to(blocks, t); b++) {
             const Asked& q = asked[b];
             const Cells& e = cells[b];
             double* s = &site[3 * W * (size_t)b];
@@ -269,40 +359,42 @@ struct Program {
             for (int l = 0; l < W; l++) { const double v = at[q.node[3][l]]; for (int k = 0; k < 3; k++) d[k][l] = at[q.node[k][l]] - v; }
             for (int r = 0; r < 3; r++) {
                 for (int l = 0; l < W; l++) { double v = e.q[r][l]; for (int k = 0; k < 3; k++) v += e.c[3 * r + k][l] * d[k][l]; s[r * W + l] = v; rest[l] -= v; }
-                for (int l = 0; l < W; l++) node[q.node[r][l]] += s[r * W + l];
+                for (int l = 0; l < W; l++) mine[q.node[r][l]] += s[r * W + l];
             }
-            for (int l = 0; l < W; l++) node[q.node[3][l]] += rest[l];
+            for (int l = 0; l < W; l++) mine[q.node[3][l]] += rest[l];
         }
         const size_t first = 3 * W * (size_t)blocks;
-        for (size_t k = 0; k < c.capacitors.size(); k++) { const TwoTerminal& e = c.capacitors[k]; const double v = e.value * (at[e.a] - at[e.b]); site[first + k] = v; node[e.a] += v; node[e.b] -= v; }
+        const int two = c.capacitors.size();
+        for (int k = team.from(two, t); k < team.to(two, t); k++) { const TwoTerminal& e = c.capacitors[k]; const double v = e.value * (at[e.a] - at[e.b]); site[first + k] = v; mine[e.a] += v; mine[e.b] -= v; }
+        team.wait(t);
+        for (int k = team.from(N, t, 8); k < team.to(N, t, 8); k++) { double v = 0; for (const Worker& w : workers) v += w.node[k]; node[k] = v; }
+        team.wait(t);
     }
 
-    // ngspice's truncation bound (cktterr.c) over every site: the least, by eights; the roots are taken once at the end.
-    Bound bound(const Vec& now, const Vec& current, double h, int order) {
-        const Tolerances& t = run.tolerance;
+    // The sites' currents, and ngspice's truncation bound (cktterr.c) over them: a thread's least, by eights.
+    void bound(Vec& current, double a, double q1f, double i1f, double h, int order, int t) {
+        const Tolerances& tolerances = run.tolerance;
+        const double current_least = tolerances.current, rel = tolerances.rel, charge_least = tolerances.charge, factor = tolerances.truncation;
         const double h1 = past[0].h, h2 = past[1].h;
-        const Vec &q1 = past[0].charge, &q2 = past[1].charge, &q3 = past[2].charge, &i1 = past[0].current;
-        const size_t n = now.size();
-        double first[W], second[W];
+        const double *now = charge.data(), *q1 = past[0].charge.data(), *q2 = past[1].charge.data(), *q3 = past[2].charge.data(), *i1 = past[0].current.data();
+        double *first = workers[t].first, *second = workers[t].second, *i0 = current.data();
         std::fill(first, first + W, 1e300); std::fill(second, second + W, 1e300);
         auto site = [&](size_t s, int l) {
-            const double limit = t.current + t.rel * std::max(std::fabs(current[s]), std::fabs(i1[s]));
-            const double held = t.rel * std::max(std::max(std::fabs(now[s]), std::fabs(q1[s])), t.charge) / h;
-            const double tolerance = t.truncation * std::max(limit, held);
-            const double a = (now[s] - q1[s]) / h, b = (q1[s] - q2[s]) / h1, e = (q2[s] - q3[s]) / h2;
-            const double ab = (a - b) / (h + h1), be = (b - e) / (h1 + h2);
-            const double two = tolerance / std::max(t.current, .08333333333 * std::fabs((ab - be) / (h + h1 + h2)));
+            i0[s] = a * now[s] + q1f * q1[s] + i1f * i1[s];
+            const double limit = current_least + rel * std::max(std::fabs(i0[s]), std::fabs(i1[s]));
+            const double held = rel * std::max(std::max(std::fabs(now[s]), std::fabs(q1[s])), charge_least) / h;
+            const double tolerance = factor * std::max(limit, held);
+            const double e0 = (now[s] - q1[s]) / h, e1 = (q1[s] - q2[s]) / h1, e2 = (q2[s] - q3[s]) / h2;
+            const double e01 = (e0 - e1) / (h + h1), e12 = (e1 - e2) / (h1 + h2);
+            const double two = tolerance / std::max(current_least, .08333333333 * std::fabs((e01 - e12) / (h + h1 + h2)));
             second[l] = two < second[l] ? two : second[l];
-            if (order == 1) { const double one = tolerance / std::max(t.current, .5 * std::fabs(ab)); first[l] = one < first[l] ? one : first[l]; }
+            if (order == 1) { const double one = tolerance / std::max(current_least, .5 * std::fabs(e01)); first[l] = one < first[l] ? one : first[l]; }
         };
-        size_t s = 0;
-        for (; s + W <= n; s += W) for (int l = 0; l < W; l++) site(s + l, l);
-        for (; s < n; s++) site(s, 0);
-        run.count.step_charges += n;
-        Bound out;
-        for (int l = 0; l < W; l++) { out.first = std::min(out.first, first[l]); out.second = std::min(out.second, second[l]); }
-        out.second = std::sqrt(out.second);
-        return out;
+        const int n = charge.size(), to = team.to(n, t, W);
+        int s = team.from(n, t, W);
+        for (; s + W <= to; s += W) for (int l = 0; l < W; l++) site(s + l, l);
+        for (; s < to; s++) site(s, 0);
+        team.wait(t);
     }
 
     // b4cvtest.c for the devices that do not stand at the iterate.
@@ -324,64 +416,98 @@ struct Program {
         return true;
     }
 
+    bool by_held(double a, const Vec& b, Vec& answer) {
+        const double from = seconds_now();
+        const long made = linear.factors;
+        const SplitFactor* f = linear.factor_for(a);
+        if (linear.factors != made) held_factor_s += seconds_now() - from;
+        if (!f) return false;
+        for (int k = 0; k < U; k++) tolerance_of[k] = run.tolerance.rel * std::fabs(x[node_at[k]]) + run.tolerance.volt;
+        team.run([&](int t) { linear.solve(*f, A.data(), b.data(), tolerance_of.data(), t); });
+        held_iterations++;
+        answer = linear.x;
+        run.count.solves += linear.used;
+        return linear.converged;
+    }
+    bool by_exact(const Vec& b, Vec& answer) {
+        if (!exact) exact = best_exact(rows, Vec(A.begin(), A.begin() + entries), data, exact_kind);    // the held solve did not converge
+        answer = b;
+        run.count.factors++;
+        run.count.solves++;
+        if (!exact->factor(A)) {                                // a frozen pivot failed: once by the testbed's own fronts
+            run.count.notes["pivot_failed"]++;
+            FrontFactor other(rows);
+            if (!other.factor(A)) refuse("singular matrix");
+            other.solve(answer.data());
+            return true;
+        }
+        exact->solve(answer.data());
+        return true;
+    }
+    void solve_system(double a, double h, const Vec& b, Vec& answer) {
+        if (choice.open && (h >= .5 * run.longest_step || run.count.iterations >= 60)) {
+            Vec other;
+            double from = seconds_now();
+            const double made = held_factor_s;
+            by_exact(b, choice.held ? other : answer);
+            const double middle = seconds_now();
+            if (!by_held(a, b, choice.held ? answer : other)) refuse("the held solve did not converge in the trial");
+            choice.exact_least = std::min(choice.exact_least, middle - from);
+            choice.held_least = std::min(choice.held_least, seconds_now() - middle - (held_factor_s - made));
+            if (++choice.tried == 3) {
+                choice.held_least += held_factor_s / linear.factors * std::max(1., double(linear.factors - 1)) / (run.count.iterations + 1);
+                choice.held = choice.held_least <= choice.exact_least;
+                choice.open = false;
+            }
+            return;
+        }
+        if (choice.held && by_held(a, b, answer)) return;
+        if (choice.held) run.count.notes["fell_back"]++;
+        by_exact(b, answer);
+    }
+
     void go() {
         const Tolerances& t = run.tolerance;
-        std::vector<Lane> hold(1, run.make_lane());
-        hold[0].A.assign(unknown_entries, 0);
-        Vec y(c.unknowns), history(N), source_current(c.sources.size()), site_current(charge.size()), next_x(N);
+        Vec b(U), history(N), source_current(c.sources.size()), site_current(charge.size()), next_x(N), into(c.sources.size());
         double clock = 0;
-        auto lap = [&](int part) { if (profile) { const double now = cpu_now(); spent[part] += now - clock; clock = now; } };
+        auto lap = [&](int part) { if (profile) { const double now = seconds_now(); spent[part] += now - clock; clock = now; } };
         while (true) {
             Clock before = run.clock;
             const Step step = run.hooks.propose(run, before);
             const double h = step.h, time = before.time + h, a = step.order == 1 ? 1 / h : 2 / h, q1 = -a, i1 = step.order == 1 ? 0 : -1;
-            Lane& lane = hold[0];
-            lane.formula = {};
-            lane.formula.a = a;
             const Past_ &one = past[0], &two = past[1];
             const double slope = h / one.h;
             for (int n = 0; n < N; n++) x[n] = one.x[n] + slope * (one.x[n] - two.x[n]);
             for (int n = 0; n < N; n++) history[n] = q1 * one.Q[n] + i1 * one.I[n];
             int iterations = 0;
             bool good = false;
-            if (profile) clock = cpu_now();
+            if (profile) clock = seconds_now();
             while (true) {
-                test();
-                lap(0);
-                evaluate();
-                lap(1);
                 target = x;
                 for (size_t s = 0; s < c.sources.size(); s++) target[c.sources[s].node] = run.source_at(s, time);
-                assemble(a);
-                std::copy(A.begin(), A.begin() + unknown_entries, lane.A.begin());
-                std::copy(x.begin(), x.end(), lane.x.begin());
-                for (int u = 0; u < c.unknowns; u++) { const int n = c.node_of[u]; y[u] = -(sum[n] + history[n]); }
+                if (profile) {
+                    team.run([&](int who) { test(who); }); lap(0);
+                    team.run([&](int who) { evaluate(who); }); lap(1);
+                    team.run([&](int who) { assemble(a, who); });
+                } else team.run([&](int who) { test(who); evaluate(who); assemble(a, who); });
+                for (int k = 0; k < U; k++) { const int n = node_at[k]; b[k] = -(sum[n] + history[n]); }
                 lap(2);
-                std::swap(run.window, hold);
-                if (direct) {
-                    if (!lu.factor(run.window[0].A, lu_factor, run.count)) refuse("singular matrix");
-                    lu.solve(run.window[0].A, lu_factor, y, run.count);
-                } else {
-                    if (!solver.factor(run.window[0].A, run.window[0].factor, run.count)) refuse("singular matrix");
-                    solver.solve(run.window[0].A, run.window[0].factor, y, run.count);
-                }
-                std::swap(run.window, hold);
+                solve_system(a, h, b, y);
                 iterations++;
                 run.count.iterations++;
                 run.count.rounds++;
-                lap(3);
+                lap(choice.held ? 3 : 4);
                 std::fill(dx.begin(), dx.end(), 0);
                 for (size_t s = 0; s < c.sources.size(); s++) { const int n = c.sources[s].node; dx[n] = target[n] - x[n]; }
-                for (int u = 0; u < c.unknowns; u++) dx[c.node_of[u]] = y[u];
+                for (int k = 0; k < U; k++) dx[node_at[k]] = y[k];
                 double worst = 0;
                 for (int n = 1; n < N; n++) {
                     next_x[n] = x[n] + dx[n];
                     const double over = std::fabs(dx[n]) / (t.rel * std::max(std::fabs(next_x[n]), std::fabs(x[n])) + t.volt);
                     if (!(over <= worst)) worst = over;
                 }
-                Vec into(c.sources.size());
                 for (size_t s = 0; s < c.sources.size(); s++) into[s] = sum[c.sources[s].node] + history[c.sources[s].node];
-                for (size_t k = 0; k < source_row.size(); k++) into[source_row[k]] += A[unknown_entries + k] * y[source_column[k]];
+                for (size_t k = 0; k < source_row.size(); k++) into[source_row[k]] += A[entries + k] * y[source_column[k]];
                 bool settled = true;
                 for (size_t s = 0; s < c.sources.size(); s++) {
                     if (!(std::fabs(into[s] - source_current[s]) <= t.rel * std::max(std::fabs(into[s]), std::fabs(source_current[s])) + t.current)) settled = false;
@@ -402,13 +528,17 @@ struct Program {
                 previous = past[0].x;
                 continue;
             }
-            sum_charges(x, charge, node_charge);
-            for (size_t s = 0; s < charge.size(); s++) site_current[s] = a * charge[s] + q1 * past[0].charge[s] + i1 * past[0].current[s];
-            lap(4);
-            const Bound limit = bound(charge, site_current, h, before.order);
+            if (profile) clock = seconds_now();
+            team.run([&](int who) { sum_charges(x, charge, node_charge, who); });
+            lap(5);
+            team.run([&](int who) { bound(site_current, a, q1, i1, h, before.order, who); });
+            Bound limit;
+            for (const Worker& w : workers) for (int l = 0; l < W; l++) { limit.first = std::min(limit.first, w.first[l]); limit.second = std::min(limit.second, w.second[l]); }
+            limit.second = std::sqrt(limit.second);
+            run.count.step_charges += charge.size();
             Clock after = before;
             const bool kept = run.hooks.judge(run, after, step, limit);
-            lap(5);
+            lap(6);
             run.clock = after;
             previous = kept ? x : past[0].x;
             std::fill(was_limited.begin(), was_limited.end(), 0);
@@ -431,30 +561,31 @@ struct Program {
             run.published.push_back(std::move(point));
             if (after.time >= run.end * (1 - 1e-12) || nearly_equal(after.time, run.end)) break;
         }
+        run.count.factors += linear.factors;
     }
 };
 
 } // namespace
 
 IDEA(program, "a-timed") {
-    StaleOptions o = StaleOptions::device_free();
-    o.volts = 0; o.share = 1e-5; o.relative = true; o.incomplete = 1e-3;
-    auto solver = std::make_shared<Solver>(run, StaleOptions::from(run, o));
-    run.install_solver(idea, solver);
-    run.hooks.transient.replace(idea, [solver](Run& run) {
+    run.hooks.transient.replace(idea, [](Run& run) {
         static std::function<void(Run&)> kept;  // its formulas are ngspice's: the converged judge may follow it
         kept = std::move(run.hooks.transient.call);
         run.hooks.transient.call = nullptr;
-        const std::shared_ptr<Solver> held = solver;
-        stale_parts = run.option("profile", 0) > 1;
         const double from = seconds_now();
-        Program program(run, *held);
+        Program program(run);
         const double begun = seconds_now();
         program.go();
         auto& notes = run.count.notes;
         notes["loop_s"] = seconds_now() - begun;
         notes["setup_s"] = begun - from;
-        const char* names[6] = {"test_s", "evaluate_s", "assemble_s", "linear_s", "publish_s", "bound_s"};
-        if (program.profile) for (int k = 0; k < 6; k++) notes[names[k]] = program.spent[k];
+        const Choice& choice = program.choice;
+        notes["held"] = choice.held;
+        notes["exact_counted_us"] = choice.exact_us; notes["held_counted_us"] = choice.held_us;
+        if (choice.tried) { notes["exact_tried_us"] = 1e6 * choice.exact_least; notes["held_tried_us"] = 1e6 * choice.held_least; }
+        if (program.exact) notes["exact " + program.exact->name] = program.exact->products;
+        notes["held_factor_s"] = program.held_factor_s;
+        const char* names[7] = {"test_s", "evaluate_s", "assemble_s", "held_s", "exact_s", "publish_s", "bound_s"};
+        if (program.profile) for (int k = 0; k < 7; k++) notes[names[k]] = program.spent[k];
     });
 }
