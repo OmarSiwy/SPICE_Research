@@ -50,7 +50,7 @@ pub const Asked = struct {
     /// Whether the rows were measured on the machine that will run it.
     rows_here: bool,
     habits: rounds_file.Habits,
-    /// What runs here took over their price; null when too few are recorded.
+    /// Where runs here landed around their middle; null when too few are recorded.
     pace: ?Pace = null,
 };
 
@@ -80,7 +80,7 @@ pub const Forecast = struct {
     terms: [stages_file.run_regions.len]Term,
     /// What its rounds rest on.
     habits: rounds_file.Habits,
-    /// The factor the log's runs put on the priced time; null without them.
+    /// Where the log's runs landed around their middle; null without them.
     pace: ?Pace,
 
     /// What the time rests on: the weakest basis among the stages that
@@ -118,9 +118,9 @@ pub const Forecast = struct {
     }
 };
 
-/// Forecasts one query. The range is the product of two: the rounds, and
-/// the price of a round, each stage's from its rows within its basis's
-/// band, or, where runs here have shown a pace, that pace's own range.
+/// Forecasts one query. Where runs here have shown a pace, the range is
+/// where they landed around the middle; without one it is the product of
+/// two worst cases, the rounds and each stage's price within its basis's band.
 /// Asserts at least one thread, and a window over one step on a transient only.
 pub fn of(asked: Asked) Forecast {
     assert(asked.threads >= 1);
@@ -133,9 +133,9 @@ pub fn of(asked: Asked) Forecast {
         term.* = .{ .region = region, .count = count, .rounds = countIn(taken, count), .price = priceOf(asked, region) };
         const known = term.price orelse continue;
         const band = known.basis.band();
-        const wander: Range = if (asked.pace) |pace| pace.ratio else .{ .low = 1 / band, .middle = 1, .high = band };
-        const each: Range = .exactly(known.nanoseconds * 1e-9);
-        forecast.seconds = forecast.seconds.plus(term.rounds.times(each).times(wander));
+        const each = known.nanoseconds * 1e-9;
+        const rounds = if (asked.pace != null) Range.exactly(term.rounds.middle) else term.rounds;
+        forecast.seconds = forecast.seconds.plus(rounds.times(if (asked.pace) |pace| pace.ratio.times(.exactly(each)) else .{ .low = each / band, .middle = each, .high = each * band }));
     }
     assert(forecast.seconds.low <= forecast.seconds.high);
     return forecast;
