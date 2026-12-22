@@ -91,7 +91,7 @@ fn time(init: std.process.Init, name: []const u8, circuit: *const Circuit, layou
         const value = volts[laneIndex(source.branch - sources.first_branch.index(), lane, lanes)];
         x[laneIndex(source.node, lane, lanes)] = if (source.negative) -value else value;
     };
-    const width = exec.host_width;
+    const width = exec.width_suggested;
     technique.stampLinear(system, circuit, stage, &planes, volts, &pool, width, site);
     technique.stampCompanion(system, &planes, weights, jacobian_step, &pool, width);
     const companion: technique.Companion = .{ .weights = weights, .jacobian_step = jacobian_step, .history = history };
