@@ -117,13 +117,11 @@ pub const Numeric = union(Kind) {
 };
 
 /// The sparse member's factors and, under a rounding-class form, the
-/// inverted planes of every lane, and how the last factor is applied.
+/// inverted planes of every lane.
 const SparseNumeric = struct {
     factor: sparse_lu.Numeric,
     /// The form the plan names, with its planes; `.replay` holds none.
     form: sparse_lu.Applied,
-    /// The form the last factor's lanes on the planes are solved in.
-    applied: sparse_lu.Applied = .replay,
     /// The one allocation of the form's planes.
     memory: []f64 = &.{},
     /// The factors on the lane plan, which then replace `factor`'s; its
@@ -137,6 +135,8 @@ const SparseNumeric = struct {
             return .{ .factor = numeric, .form = .replay, .lanes = if (part.lanes) |plan| try .init(gpa, plan, lane_count) else null };
         }
         assert(part.lanes == null);
+        // The form runs on the order's own structure alone: a lane that has it must find it there.
+        numeric.reseats = false;
         const schedule = part.schedule.?;
         const structure = part.symbolic;
         const lanes: usize = lane_count;
@@ -182,9 +182,9 @@ pub fn factor(symbolic: Symbolic, numeric: *Numeric, values: Values, accuracy: c
             const part = symbolic.sparse_lu;
             if (member.lanes) |*own| return own.factor(part.lanes.?, part.symbolic, values.jacobian, accuracy, member.factor.singular, member.factor.growth, gpa, pool, width);
             const pairs = try sparse_lu.factor(part.symbolic, &member.factor, values.jacobian, .of(accuracy), gpa, pool, width);
-            // A form applies only to the planes of the structure its schedule was built for.
-            member.applied = if (member.factor.structure() == part.symbolic) member.form else .replay;
-            sparse_lu.invert(&member.factor, part.symbolic, member.applied, pool, width);
+            // The planes keep the structure the form's schedule was built for (`reseats`).
+            assert(member.form == .replay or member.factor.structure() == part.symbolic);
+            sparse_lu.invert(&member.factor, part.symbolic, member.form, pool, width);
             return pairs;
         },
         .dense_lu => |*member| {
@@ -205,8 +205,89 @@ pub fn solve(symbolic: Symbolic, numeric: *Numeric, rhs: []f64, gpa: Allocator, 
         .sparse_lu => |*member| if (member.lanes) |*own|
             own.solve(symbolic.sparse_lu.lanes.?, rhs, pool, width)
         else
-            sparse_lu.solveApplied(&member.factor, member.applied, rhs, pool, width),
+            sparse_lu.solveApplied(&member.factor, member.form, rhs, pool, width),
         .dense_lu => |*member| dense_lu.solve(member, rhs, pool, width),
         .torn_krylov => |*member| try torn_krylov.solve(symbolic.torn_krylov.symbolic, member, rhs, gpa, pool, width),
+    }
+}
+
+// ---- tests ----
+
+const testing = std.testing;
+
+test "a lane under a rounding-class form has the bits of its run alone whatever the other lanes pivoted on" {
+    // Oracle: each lane through the same factors as a batch of one, bit for bit. In round one
+    // lane 0 cannot keep the order's first pivot and no other lane has a factor, so its
+    // sequence is the only one there; in round two lane 1 is regular and its own fresh
+    // sequence is the order's, whose planes alone run the inverted form. A grid of 30
+    // conductances and a chord a node, values drawn at random.
+    const gpa = testing.allocator;
+    var prng: std.Random.DefaultPrng = .init(0xf0a);
+    const random = prng.random();
+    const n = 30;
+    var rows: [5 * n]core.UnknownId = undefined;
+    var columns: [5 * n]core.UnknownId = undefined;
+    for (0..n) |node| {
+        const next = (node + 1) % n;
+        const over = (node * 7 + 3) % n;
+        for ([_][2]usize{ .{ node, node }, .{ node, next }, .{ next, node }, .{ node, over }, .{ over, node } }, 0..) |entry, at| {
+            rows[5 * node + at] = .from(entry[0]);
+            columns[5 * node + at] = .from(entry[1]);
+        }
+    }
+    var built = try core.pattern.build(gpa, n, &rows, &columns);
+    defer built.deinit(gpa);
+    const pattern = built.pattern;
+    const slots = pattern.slotCount();
+    var symbolic: sparse_lu.Symbolic = try .init(gpa, pattern, .minimum_degree);
+    defer symbolic.deinit(gpa);
+    var schedule: solve_forms.Schedule = try .init(gpa, &symbolic);
+    defer schedule.deinit(gpa);
+    var pool: exec.Pool = try .init(gpa, testing.io, 1);
+    defer pool.deinit(gpa);
+    const lanes = 3;
+    const memory = try gpa.alloc(f64, (slots + n) * (lanes + 1));
+    defer gpa.free(memory);
+    var rest = memory;
+    const values = core.take(&rest, slots * lanes);
+    const x = core.take(&rest, n * lanes);
+    const own = core.take(&rest, slots);
+    const y = core.take(&rest, n);
+    for ([_]solve_forms.Form{ .inverted_blocks, .inverse_products }) |form| {
+        const member: Symbolic = .{ .sparse_lu = .{ .symbolic = &symbolic, .form = form, .schedule = &schedule } };
+        var batch: Numeric = try .init(gpa, member, lanes);
+        defer batch.deinit(gpa);
+        var alone: [lanes]Numeric = undefined;
+        for (&alone) |*one| one.* = try .init(gpa, member, 1);
+        defer for (&alone) |*one| one.deinit(gpa);
+        const first = symbolic.column_of_step[0];
+        for (0..2) |round| {
+            for (0..n) |column| for (pattern.column_starts[column]..pattern.column_starts[column + 1]) |slot| {
+                const row = pattern.row_of[slot].index();
+                for (0..lanes) |lane| {
+                    var value = if (row == column) 6 + random.float(f64) else -random.float(f64) - 0.1;
+                    if (round == 0 and lane == 0 and row == first and column == first) value *= 1e-7;
+                    if (round == 0 and lane > 0 and column == first) value = 0;
+                    values[core.lanes.laneIndex(slot, lane, lanes)] = value;
+                }
+            };
+            for (x) |*value| value.* = random.float(f64);
+            for (&alone, 0..) |*one, lane| {
+                for (own, 0..) |*value, slot| value.* = values[core.lanes.laneIndex(slot, lane, lanes)];
+                _ = try factor(member, one, .{ .jacobian = own, .jacobian_step = &.{} }, .{}, gpa, &pool, .w1);
+            }
+            const sides = try gpa.dupe(f64, x);
+            defer gpa.free(sides);
+            _ = try factor(member, &batch, .{ .jacobian = values, .jacobian_step = &.{} }, .{}, gpa, &pool, .w2);
+            try solve(member, &batch, x, gpa, &pool, .w2);
+            for (&alone, 0..) |*one, lane| {
+                try testing.expectEqual(round == 0 and lane > 0, one.singular()[0]);
+                try testing.expectEqual(one.singular()[0], batch.singular()[lane]);
+                if (one.singular()[0]) continue;
+                for (y, 0..) |*value, row| value.* = sides[core.lanes.laneIndex(row, lane, lanes)];
+                try solve(member, one, y, gpa, &pool, .w1);
+                for (y, 0..) |want, row| try testing.expectEqual(@as(u64, @bitCast(want)), @as(u64, @bitCast(x[core.lanes.laneIndex(row, lane, lanes)])));
+            }
+        }
     }
 }

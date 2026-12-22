@@ -3,7 +3,8 @@
 //! entry point at that point out, written to the chunk's output columns.
 //! `linearize` and `residual` run `evalQ` (or `eval`) in VerA's reference
 //! family with the card's collapse applied, and write the layout's outputs
-//! in staging order times `$mfactor`; `limit` runs VerA's `limit`; `accept`
+//! in staging order times `$mfactor`; `seed` gives VerA's cold-start point;
+//! `limit` runs VerA's `limit`; `accept`
 //! runs `updateState` then `stateCtl(.commit)`; `noise` gives the white
 //! generators' densities. Every element is evaluated alone, so a chunk's
 //! bytes do not depend on where the core cut the batch.
@@ -15,11 +16,13 @@
 //! - `pub fn Evaluation(comptime V: type) type`: the chunk entries of device `V`.
 //!     - `pub fn linearize(chunk: *const abi.Chunk) callconv(.c) void`
 //!     - `pub fn residual(chunk: *const abi.Chunk) callconv(.c) void`
+//!     - `pub fn seed(chunk: *const abi.Chunk) callconv(.c) void`
 //!     - `pub fn limit(chunk: *const abi.Chunk) callconv(.c) void`
 //!     - `pub fn accept(chunk: *const abi.Chunk) callconv(.c) void`
 //!     - `pub fn noise(chunk: *const abi.Chunk) callconv(.c) void`
 //! - `pub fn instanceOf(comptime V: type, values: *const [Tables(V).value_count]f64) V.Instance`: VerA's instance at the core's values.
 //! - `pub fn multiplier(comptime V: type, instance: V.Instance) f64`: the instance's `$mfactor`.
+//! - `pub fn density(comptime V: type, instance: V.Instance, term: vera.PsdTerm) f64`: one noise generator's density.
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -62,6 +65,22 @@ pub fn Evaluation(comptime V: type) type {
         /// carries the `ddx` lanes alone: bit for bit `linearize`'s values.
         pub fn residual(chunk: *const abi.Chunk) callconv(.c) void {
             evaluate(false, chunk);
+        }
+
+        /// Inputs: the instance fields. Outputs: VerA's cold-start point
+        /// (SPICE `MODEINITJCT`), one column per unknown, written for the
+        /// unknowns of `seed_writes` and left alone elsewhere.
+        pub fn seed(chunk: *const abi.Chunk) callconv(.c) void {
+            if (comptime T.seed_writes == 0) return;
+            const model = modelOf(chunk.card);
+            assert(chunk.first <= chunk.end);
+            for (chunk.first..chunk.end) |element| {
+                var values: [T.value_count]f64 = undefined;
+                for (values[0..T.instance_fields.len], chunk.inputs[0..T.instance_fields.len]) |*value, column| value.* = column[element];
+                inline for (values[T.instance_fields.len..], T.state_fields) |*value, field| value.* = defaultOf(field);
+                const point = V.seed(Bare, model, &instanceOf(V, &values), sim);
+                inline for (comptime tables.bits(T.seed_writes)) |unknown| chunk.outputs[unknown][element] = point[unknown].?;
+            }
         }
 
         /// Inputs: the unknowns at the iterate, at the previous point, then
@@ -116,11 +135,7 @@ pub fn Evaluation(comptime V: type) type {
                 const values = valuesAt(chunk.inputs + n, element);
                 const instance = instanceOf(V, &values);
                 const terms = V.noisePsd(Bare, pointAt(chunk.inputs, element), model, &instance, sim);
-                inline for (T.generator_list, 0..) |index, k| {
-                    const term = terms[index];
-                    const white = term.corr_with == null and term.flicker == 0;
-                    chunk.outputs[k][element] = if (white) multiplier(V, instance) * term.coeff * term.coeff * term.white else std.math.nan(f64);
-                }
+                inline for (T.generator_list, 0..) |index, k| chunk.outputs[k][element] = density(V, instance, terms[index]);
             }
         }
 
@@ -166,10 +181,31 @@ pub fn Evaluation(comptime V: type) type {
                             .c => if (comptime deriv_reads & (@as(u64, 1) << output.column) != 0) both.q[output.row].ddxAt(output.column) else 0,
                         };
                     }
+                    if (full) if (chunk.iterate) |iterate| carry(row, &x, iterate, element);
                 }
-                for (chunk.outputs[0..outputs.len], 0..) |column, index| {
-                    for (column[first..][0..count], rows[0..count]) |*value, *row| value.* = row[index];
+                var stored: usize = 0;
+                for (0..outputs.len) |index| {
+                    const at = if (chunk.places) |places| places[index] else index;
+                    const values = chunk.outputs[at][first..][0..count];
+                    assert(at <= stored);
+                    if (at == stored) {
+                        for (values, rows[0..count]) |*value, *row| value.* = row[index];
+                        stored += 1;
+                    } else for (values, rows[0..count]) |*value, *row| value.* += row[index];
                 }
+            }
+        }
+
+        /// The currents of `row` carried from the point `x` to `iterate`
+        /// along its conductances, each row's terms in ascending column
+        /// order after its own current (`kernel.limit.Shift`'s arithmetic).
+        fn carry(row: *[T.outputs.len]f64, x: *const [n]f64, iterate: [*]const [*]const f64, element: usize) void {
+            inline for (T.outputs, 0..) |output, index| {
+                if (comptime output.plane != .g) continue;
+                const at = comptime for (T.outputs[0..T.row_count], 0..) |current, position| {
+                    if (current.row == output.row) break position;
+                } else unreachable;
+                row[at] += row[index] * (iterate[output.column][element] - x[output.column]);
             }
         }
 
@@ -234,6 +270,13 @@ pub fn instanceOf(comptime V: type, values: *const [Tables(V).value_count]f64) V
 /// The instance's `$mfactor`, or one for a device without it.
 pub fn multiplier(comptime V: type, instance: V.Instance) f64 {
     return if (@hasField(V.Instance, "mfactor")) instance.mfactor else 1;
+}
+
+/// The density of one generator, `coeff^2 * white` times the multiplier;
+/// NaN for a correlated or flicker term (docs/DECISIONS.md M10).
+pub fn density(comptime V: type, instance: V.Instance, term: vera.PsdTerm) f64 {
+    const white = term.corr_with == null and term.flicker == 0;
+    return if (white) multiplier(V, instance) * term.coeff * term.coeff * term.white else std.math.nan(f64);
 }
 
 // ---- private ----

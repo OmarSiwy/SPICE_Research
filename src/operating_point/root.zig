@@ -192,6 +192,7 @@ pub fn Batch(comptime T: type) type {
             errdefer gpa.free(volts);
             var stage: assembly.Stage = try .init(gpa, context.circuit, context.layout, lane_count, context.bypass);
             errdefer stage.deinit(gpa);
+            stage.static = true; // an operating point reads no charge
             var planes: T.Planes = try .init(gpa, context.system, lane_count);
             errdefer planes.deinit(gpa);
             var numeric: direct.Numeric = try .init(gpa, context.linear, lane_count);
@@ -280,7 +281,7 @@ pub fn Batch(comptime T: type) type {
                 if (batch.holds.len > held) batch.ladder.hold(lane);
             }
             @memset(batch.x, 0);
-            assembly.seedLimits(context.circuit, context.layout, &batch.stage, batch.x, context.pool);
+            assembly.seedJunctions(context.circuit, context.layout, &batch.stage, batch.x, context.pool);
         }
 
         /// The step-size plane, once per batch: its batches linearised at
@@ -488,7 +489,8 @@ pub fn Batch(comptime T: type) type {
 
         /// Moves every lane to the point P4's pass gives, on the context's
         /// graph or one of its own, and tells the ladder it stands near its
-        /// answer; or, where P4 has nothing to offer, leaves it at zero.
+        /// answer; or, where P4 has nothing to offer, leaves it at the cold
+        /// start, junctions included.
         fn startWaves(batch: *Self, gpa: Allocator, context: Context(T)) Allocator.Error!void {
             // The pass sums every device on a row but evaluates only those that carry a
             // current there. The rest read zero where the graph's probes staged them; a
@@ -499,8 +501,8 @@ pub fn Batch(comptime T: type) type {
             if (context.graph orelse if (own) |*built| built else null) |graph| {
                 batch.census = try waves.start(T, gpa, graph, batch.passOf(context));
                 for (batch.state.limits, 0..) |*limit, lane| limit.* = batch.ladder.nearStart(lane) orelse limit.*;
-            }
-            assembly.seedLimits(context.circuit, context.layout, &batch.stage, batch.x, context.pool);
+                assembly.seedLimits(context.circuit, context.layout, &batch.stage, batch.x, context.pool);
+            } else assembly.seedJunctions(context.circuit, context.layout, &batch.stage, batch.x, context.pool);
         }
 
         /// B4's level on a shared factor (request 19): solves the nominal
@@ -543,10 +545,12 @@ pub fn Batch(comptime T: type) type {
         /// Makes the iterate of every lane the ladder moved the previous
         /// point of its limiting devices, as `assembly.seedLimits` does for
         /// every lane before the first iteration (ngspice restores
-        /// `CKTstate0` with `CKTrhsOld`).
+        /// `CKTstate0` with `CKTrhsOld`). A lane set back to plain Newton
+        /// from zero starts cold, junctions included, as its first would.
         fn reseed(batch: *Self, context: Context(T)) void {
             const lanes = batch.lane_count;
             const layout = context.layout;
+            for (batch.stage.junction_lanes, 0..) |*flag, lane| flag.* = batch.ladder.startsCold(lane);
             for (context.circuit.batches, layout.offsets) |circuit_batch, offsets| {
                 const record = device.layoutOf(device.kindOf(circuit_batch));
                 if (!record.limits) continue;

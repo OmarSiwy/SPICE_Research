@@ -28,7 +28,7 @@ Everything the project has researched, in one place: what the best simulator sho
 
 | Question | Answer | Reasoning |
 |---|---|---|
-| What makes a run of steps faster? | Solve a window of steps together. 1.45 to 3.75x on 16 real threads with stand-in arithmetic; being built in the core since 2026-12-22 (branch `window`) | [r5w-W](verdicts/04b-parallel-in-time.md#r5w-w-newton-over-a-window-of-time-steps-taken-building) |
+| What makes a run of steps faster? | Solve a window of steps together. 1.45 to 3.75x on 16 real threads with stand-in arithmetic; being built in the core since 2026-12-22 (branch `window`) | [r5w-W](verdicts/04b-parallel-in-time.md#r5w-w-newton-over-a-window-of-time-steps-taken-building-with-ce-publish) |
 | Why is MONA out? | Same voltages and same Newton work as MNA for 2.5x the unknowns; steps stay as coupled as before. Re-judged under independence: still out | [cF06](verdicts/02a-formulations.md#cf06-mona-magnetic-oriented-nodal-analysis-discarded) |
 | When a card for one circuit? | Not below about 10,000 transistors. Above, only for evaluation with the data staying on the card, and nothing runs there yet | [08](08-gpu.md#the-answer), [WIN](verdicts/08a-gpu-runtime-and-evaluation.md#win-a-window-of-time-steps-as-the-cards-batch-discarded) |
 | What about prefetching? | One stream of a dozen paid (x0.93 of a run). Lay data out so that nothing needs it. What the hardware fetches for nothing is unmeasured | [pl-prefetch](verdicts/11b-cpu-memory.md#pl-prefetch-prefetching-the-whole-question-taken-one-stream) |
@@ -61,6 +61,7 @@ The plan to settle all of it, and how one idea is tested: [CAMPAIGN.md](CAMPAIGN
 |---|---|
 | `NN-*.md` | one topic each: the answer, what to do, measurements, closed, open, code, references |
 | `ideas.tsv`, `find.py` | every idea on one row; the search |
+| `paths.tsv` | each closed idea's verdict on the CPU and on a card; `find.py --half` lists what is open on one of them |
 | `verdicts/` | each idea TAKEN, DISCARDED or OPEN, with reasoning, assumptions, lesson, and what would reopen it |
 | [LESSONS.md](LESSONS.md), `lessons-*.md` | our mistakes and the rule each one gave |
 | `examples/` | small programs that show a technique and check themselves |
@@ -74,8 +75,9 @@ Standing documents: `../DECISIONS.md` (choices in the code), `../ARCHITECTURE.md
 
 1. Put the report, unedited, in `sources/<round>/<topic>/`, with a line in `sources/MAP.tsv` and a row a section in `coverage.tsv`.
 2. Add or change its rows in `ideas.tsv` (tab-separated, sorted by id; ids are never reused).
-3. Write or amend the verdict in `verdicts/`. Amend with a dated line; never delete the old reasoning.
-4. Update the topic's answer, and `LESSONS.md` if something went wrong.
-5. Search for the ids it changes (`grep -rn "<id>"`): a finished study outdates topics, verdicts and lessons that say "running" or "never tested".
-6. Handing an item to another writer or topic? Name the row that received it.
-7. `python3 check.py` must print nothing.
+3. If it closes the idea: its line in `paths.tsv`, judged on the CPU **and** on a card.
+4. Write or amend the verdict in `verdicts/`. Amend with a dated line; never delete the old reasoning.
+5. Update the topic's answer, and `LESSONS.md` if something went wrong.
+6. Search for the ids it changes (`grep -rn "<id>"`): a finished study outdates topics, verdicts and lessons that say "running" or "never tested".
+7. Handing an item to another writer or topic? Name the row that received it.
+8. `python3 check.py` must print nothing.

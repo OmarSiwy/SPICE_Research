@@ -1,0 +1,45 @@
+# kink=0
+logic_100          evals 25749 iters 1108 rounds 1108 steps 419 rej 1 pairs/factor 235 factors 1108 solve 243 worst 0.046161 rms 0.0033334 s 0.1 {'levels': 15.0}
+sampler_100        evals 13235 iters 623 rounds 623 steps 258 rej 0 pairs/factor 306 factors 623 solve 304 worst 0.032329 rms 0.0016373 s 0.0 {'levels': 22.0}
+sram_100           evals 5169 iters 353 rounds 353 steps 140 rej 3 pairs/factor 353 factors 353 solve 244 worst 0.066613 rms 0.0027125 s 0.0 {'levels': 10.0}
+ring_100           evals 7361 iters 507 rounds 507 steps 213 rej 0 pairs/factor 170 factors 507 solve 218 worst 0.010438 rms 0.00089252 s 0.0 {'levels': 24.0}
+opamp_loop         evals 1091 iters 848 rounds 848 steps 419 rej 0 pairs/factor 18 factors 848 solve 21 worst 0.0003363 rms 2.2533e-05 s 0.0 {'levels': 4.0}
+opamp_open         evals 1439 iters 850 rounds 850 steps 419 rej 0 pairs/factor 6 factors 850 solve 12 worst 0.00021085 rms 4.3545e-05 s 0.0 {'levels': 3.0}
+chain_analog       evals 3752 iters 912 rounds 912 steps 419 rej 0 pairs/factor 7 factors 912 solve 22 worst 0.15726 rms 0.0058792 s 0.0 {'levels': 8.0}
+logic_1k           evals 127251 iters 1181 rounds 1181 steps 416 rej 5 pairs/factor 42879 factors 1181 solve 6485 worst 0.040909 rms 0.00094746 s 1.3 {'levels': 63.0}
+# kink=1e-6
+logic_100          evals 25598 iters 1108 rounds 1108 steps 419 rej 1 pairs/factor 235 factors 1108 solve 243 worst 0.046161 rms 0.0033334 s 0.1 {'levels': 15.0}
+sampler_100        evals 13148 iters 624 rounds 624 steps 258 rej 0 pairs/factor 306 factors 624 solve 304 worst 0.032329 rms 0.0016373 s 0.1 {'levels': 22.0}
+sram_100           evals 5151 iters 353 rounds 353 steps 140 rej 3 pairs/factor 353 factors 353 solve 244 worst 0.066613 rms 0.0027125 s 0.0 {'levels': 10.0}
+ring_100           evals 6691 iters 507 rounds 507 steps 213 rej 0 pairs/factor 170 factors 507 solve 218 worst 0.010438 rms 0.00089252 s 0.1 {'levels': 24.0}
+opamp_loop         evals 1091 iters 848 rounds 848 steps 419 rej 0 pairs/factor 18 factors 848 solve 21 worst 0.0003363 rms 2.2533e-05 s 0.0 {'levels': 4.0}
+opamp_open         evals 1439 iters 850 rounds 850 steps 419 rej 0 pairs/factor 6 factors 850 solve 12 worst 0.00021085 rms 4.3545e-05 s 0.0 {'levels': 3.0}
+chain_analog       evals 3038 iters 912 rounds 912 steps 419 rej 0 pairs/factor 7 factors 912 solve 22 worst 0.15726 rms 0.0058792 s 0.0 {'levels': 8.0}
+logic_1k           evals 118854 iters 1181 rounds 1181 steps 416 rej 5 pairs/factor 42879 factors 1181 solve 6485 worst 0.040909 rms 0.00094746 s 1.3 {'levels': 63.0}
+# kink=1e-4
+logic_100          evals 25292 iters 1099 rounds 1099 steps 419 rej 1 pairs/factor 235 factors 1099 solve 243 worst 0.045964 rms 0.0033281 s 0.1 {'levels': 15.0}
+sampler_100        evals 12907 iters 621 rounds 621 steps 258 rej 0 pairs/factor 306 factors 621 solve 304 worst 0.032329 rms 0.0016373 s 0.0 {'levels': 22.0}
+sram_100           evals 4923 iters 354 rounds 354 steps 140 rej 3 pairs/factor 353 factors 354 solve 244 worst 0.066613 rms 0.0027125 s 0.0 {'levels': 10.0}
+ring_100           evals 6020 iters 507 rounds 507 steps 213 rej 0 pairs/factor 170 factors 507 solve 218 worst 0.010438 rms 0.00089207 s 0.0 {'levels': 24.0}
+opamp_loop         evals 1091 iters 848 rounds 848 steps 419 rej 0 pairs/factor 18 factors 848 solve 21 worst 0.0003363 rms 2.2533e-05 s 0.0 {'levels': 4.0}
+opamp_open         evals 1439 iters 850 rounds 850 steps 419 rej 0 pairs/factor 6 factors 850 solve 12 worst 0.00021085 rms 4.3545e-05 s 0.0 {'levels': 3.0}
+chain_analog       evals 2842 iters 910 rounds 910 steps 419 rej 0 pairs/factor 7 factors 910 solve 22 worst 0.15726 rms 0.0058792 s 0.0 {'levels': 8.0}
+logic_1k           evals 110634 iters 1170 rounds 1170 steps 416 rej 5 pairs/factor 42879 factors 1170 solve 6485 worst 0.040909 rms 0.00094729 s 1.4 {'levels': 63.0}
+# kink=1e-3
+logic_100          evals 25069 iters 1095 rounds 1095 steps 419 rej 1 pairs/factor 235 factors 1095 solve 243 worst 0.046163 rms 0.003333 s 0.1 {'levels': 15.0}
+sampler_100        evals 12806 iters 617 rounds 617 steps 258 rej 0 pairs/factor 306 factors 617 solve 304 worst 0.032329 rms 0.0016371 s 0.0 {'levels': 22.0}
+sram_100           evals 4809 iters 354 rounds 354 steps 140 rej 3 pairs/factor 353 factors 354 solve 244 worst 0.066613 rms 0.0027125 s 0.0 {'levels': 10.0}
+ring_100           evals 5891 iters 502 rounds 502 steps 213 rej 0 pairs/factor 170 factors 502 solve 218 worst 0.010438 rms 0.00088727 s 0.0 {'levels': 24.0}
+opamp_loop         evals 1091 iters 848 rounds 848 steps 419 rej 0 pairs/factor 18 factors 848 solve 21 worst 0.0003363 rms 2.2533e-05 s 0.0 {'levels': 4.0}
+opamp_open         evals 1439 iters 850 rounds 850 steps 419 rej 0 pairs/factor 6 factors 850 solve 12 worst 0.00021085 rms 4.3545e-05 s 0.0 {'levels': 3.0}
+chain_analog       evals 2837 iters 910 rounds 910 steps 419 rej 0 pairs/factor 7 factors 910 solve 22 worst 0.15726 rms 0.0058792 s 0.0 {'levels': 8.0}
+logic_1k           evals 108838 iters 1166 rounds 1166 steps 416 rej 5 pairs/factor 42879 factors 1166 solve 6485 worst 0.040909 rms 0.00094727 s 1.3 {'levels': 63.0}
+# kink=10
+logic_100          evals 25005 iters 1095 rounds 1095 steps 419 rej 1 pairs/factor 235 factors 1095 solve 243 worst 0.04617 rms 0.0033332 s 0.1 {'levels': 15.0}
+sampler_100        evals 12751 iters 616 rounds 616 steps 258 rej 0 pairs/factor 306 factors 616 solve 304 worst 0.032329 rms 0.0016371 s 0.1 {'levels': 22.0}
+sram_100           evals 4809 iters 354 rounds 354 steps 140 rej 3 pairs/factor 353 factors 354 solve 244 worst 0.066613 rms 0.0027125 s 0.0 {'levels': 10.0}
+ring_100           evals 5876 iters 501 rounds 501 steps 213 rej 0 pairs/factor 170 factors 501 solve 218 worst 0.010438 rms 0.00088722 s 0.0 {'levels': 24.0}
+opamp_loop         evals 1091 iters 848 rounds 848 steps 419 rej 0 pairs/factor 18 factors 848 solve 21 worst 0.0003363 rms 2.2533e-05 s 0.0 {'levels': 4.0}
+opamp_open         evals 1439 iters 850 rounds 850 steps 419 rej 0 pairs/factor 6 factors 850 solve 12 worst 0.00021085 rms 4.3545e-05 s 0.0 {'levels': 3.0}
+chain_analog       evals 2837 iters 910 rounds 910 steps 419 rej 0 pairs/factor 7 factors 910 solve 22 worst 0.15726 rms 0.0058792 s 0.0 {'levels': 8.0}
+logic_1k           evals 108614 iters 1166 rounds 1166 steps 416 rej 5 pairs/factor 42879 factors 1166 solve 6485 worst 0.040909 rms 0.00094727 s 1.2 {'levels': 63.0}

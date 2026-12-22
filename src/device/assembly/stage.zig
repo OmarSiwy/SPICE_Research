@@ -25,7 +25,6 @@
 //!     - `pub fn deinit(planes: *Remembered, gpa: Allocator) void`
 //!     - `pub fn heldCount(batch: Batch) u32`
 //! - `pub fn stateCount(batch: Batch) u32`: the committed state fields of one instance of a batch.
-//! - `pub fn outputCount(batch: Batch) u32`: the staging cells of one instance of a batch.
 //! - `pub fn columnsNeeded(batch: Batch) usize`: the column pointers a production batch's calls take.
 
 const std = @import("std");
@@ -35,6 +34,8 @@ const core = @import("core");
 const events = @import("events");
 const device = @import("device");
 const solver = @import("solver");
+const staged_file = @import("staged.zig");
+const Staged = staged_file.Staged;
 const staging = device.staging;
 const Circuit = core.circuit.Circuit;
 const Batch = core.circuit.Batch;
@@ -42,8 +43,8 @@ const BatchId = core.circuit.BatchId;
 
 /// Where one batch sits in the layout, in columns of `instance_count`
 /// entries: its unknown columns, its field columns, its committed state
-/// columns and its staging cells.
-pub const Offsets = struct { first_unknown: u32, first_field: u32, first_state: u32, first_cell: u32, instance_count: u32 };
+/// columns and its staging cells; and which batch it is.
+pub const Offsets = struct { first_unknown: u32, first_field: u32, first_state: u32, first_cell: u32, instance_count: u32, batch: u32 };
 
 /// The offsets of every batch and the gather tape, built once per topology.
 /// Cells are laid out for `linearize`; `residual` stages into the first
@@ -57,6 +58,9 @@ pub const Layout = struct {
     entries: []const u32,
     /// Entries of the unknown plane: the circuit's unknowns, then ground.
     entry_count: u32,
+    /// What each batch stages, in batch order; the lists it made live in `arena`.
+    staged: []const Staged,
+    arena: std.heap.ArenaAllocator,
     /// Instance field values of all batches together.
     field_count: u32,
     /// Committed state values of all batches together.
@@ -70,22 +74,27 @@ pub const Layout = struct {
     pub fn init(gpa: Allocator, circuit: *const Circuit) Allocator.Error!Layout {
         const offsets = try gpa.alloc(Offsets, circuit.batches.len);
         errdefer gpa.free(offsets);
+        var arena: std.heap.ArenaAllocator = .init(gpa);
+        errdefer arena.deinit();
+        const staged = try arena.allocator().alloc(Staged, circuit.batches.len);
         var unknowns: u64 = 0;
         var fields: u64 = 0;
         var states: u64 = 0;
         var cells: u64 = 0;
-        for (circuit.batches, offsets) |batch, *row| {
+        for (circuit.batches, offsets, staged, 0..) |batch, *row, *stages, index| {
+            stages.* = try staged_file.of(arena.allocator(), batch);
             row.* = .{
                 .first_unknown = @intCast(unknowns),
                 .first_field = @intCast(fields),
                 .first_state = @intCast(states),
                 .first_cell = @intCast(cells),
                 .instance_count = batch.instance_count,
+                .batch = @intCast(index),
             };
             unknowns += @as(u64, batch.terminal_count + batch.internal_count) * batch.instance_count;
             fields += @as(u64, batch.field_count) * batch.instance_count;
             states += @as(u64, stateCount(batch)) * batch.instance_count;
-            cells += @as(u64, outputCount(batch)) * batch.instance_count;
+            cells += @as(u64, stages.outputs.len) * batch.instance_count;
             assert(cells <= staging.cell_max);
         }
 
@@ -113,6 +122,8 @@ pub const Layout = struct {
             .offsets = offsets,
             .entries = entries,
             .entry_count = circuit.unknown_count + 1,
+            .staged = staged,
+            .arena = arena,
             .field_count = @intCast(fields),
             .state_count = @intCast(states),
             .cell_count = @intCast(cells),
@@ -123,11 +134,13 @@ pub const Layout = struct {
     pub fn deinit(layout: *Layout, gpa: Allocator) void {
         gpa.free(layout.offsets);
         gpa.free(layout.entries);
+        layout.arena.deinit();
         layout.* = undefined;
     }
 
     /// The staging cell of output `output` of instance `instance` of
-    /// `batch`. `output` counts in the order of the mode being staged.
+    /// `batch`. `output` counts in the order of the mode being staged
+    /// (`staged`, for `linearize`).
     /// Asserts that the batch and the instance exist.
     pub fn cell(layout: Layout, batch: BatchId, output: u32, instance: u32) u32 {
         const row = layout.offsets[batch.index()];
@@ -140,6 +153,8 @@ pub const Layout = struct {
 /// The planes of one lane batch, each with the lanes of one entry adjacent.
 pub const Stage = struct {
     lane_count: u32,
+    /// The layout's `staged`, which outlives the stage.
+    staged: []const Staged,
     /// The gathered unknowns: what the evaluation kernels read.
     unknowns: []f64,
     /// The instance fields per lane: a sweep or a sample writes its own
@@ -164,6 +179,16 @@ pub const Stage = struct {
     /// Bit-equal bypass's planes, when the lane batch runs with it;
     /// `linearize` evaluates every instance without them.
     bypass: ?Remembered = null,
+    /// The lanes the next `linearize` starts cold (`assembly.seedJunctions`):
+    /// every limiting batch at its model's cold-start point, unlimited.
+    junction_lanes: []bool,
+    /// Whether `linearize` takes `limited` as the points to evaluate at, not
+    /// as the previous ones: set only while a cold start is evaluated.
+    unlimited: bool = false,
+    /// Whether the system being solved has no `dq/dt`: a production batch
+    /// then stages no charge and no capacitance (`linearize_static`), and
+    /// those cells hold nothing until the next evaluation with it false.
+    static: bool = false,
 
     /// Allocates the planes for `lane_count` lanes and copies every
     /// instance field of `circuit` to every lane. With `.bit_equal` it also
@@ -190,6 +215,9 @@ pub const Stage = struct {
         for (circuit.batches) |batch| needed = @max(needed, columnsNeeded(batch));
         const columns = try gpa.alloc([*]f64, needed);
         errdefer gpa.free(columns);
+        const junction_lanes = try gpa.alloc(bool, lane_count);
+        errdefer gpa.free(junction_lanes);
+        @memset(junction_lanes, false);
         for (circuit.batches, layout.offsets) |batch, row| {
             const lanes = fields[@as(usize, row.first_field) * lane_count ..][0 .. batch.values.len * lane_count];
             for (batch.values, 0..) |value, entry| @memset(lanes[entry * lane_count ..][0..lane_count], value);
@@ -198,7 +226,7 @@ pub const Stage = struct {
             .none => null,
             .bit_equal => try .init(gpa, circuit, layout, lane_count),
         };
-        var stage: Stage = .{ .lane_count = lane_count, .unknowns = unknowns, .fields = fields, .cells = cells, .limited = limited, .state = state, .columns = columns, .bypass = remembered };
+        var stage: Stage = .{ .lane_count = lane_count, .staged = layout.staged, .unknowns = unknowns, .fields = fields, .cells = cells, .limited = limited, .state = state, .columns = columns, .junction_lanes = junction_lanes, .bypass = remembered };
         for (circuit.batches, layout.offsets) |batch, row| {
             const record = device.layoutOf(device.kindOf(batch));
             for (record.state_defaults[0..record.state_count], 0..) |default, index| {
@@ -216,6 +244,7 @@ pub const Stage = struct {
         gpa.free(stage.cells);
         gpa.free(stage.limited);
         gpa.free(stage.columns);
+        gpa.free(stage.junction_lanes);
         stage.state.deinit(gpa);
         if (stage.bypass) |*remembered| remembered.deinit(gpa);
         stage.* = undefined;
@@ -411,12 +440,6 @@ pub fn stateCount(batch: Batch) u32 {
     return device.layoutOf(device.kindOf(batch)).state_count;
 }
 
-/// Staging cells per instance of `batch`: its outputs in `linearize`, the
-/// larger of the two modes.
-pub fn outputCount(batch: Batch) u32 {
-    return device.layoutOf(device.kindOf(batch)).linearize_count;
-}
-
 /// The column pointers a production batch's library calls take at most
 /// (`run.zig`'s `Pointers`): the iterate and the point, the fields and the
 /// state, then the outputs. None for a hand-written model.
@@ -428,5 +451,5 @@ pub fn columnsNeeded(batch: Batch) usize {
 }
 
 comptime {
-    assert(@sizeOf(Offsets) == 20);
+    assert(@sizeOf(Offsets) == 24);
 }

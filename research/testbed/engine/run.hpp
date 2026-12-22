@@ -56,6 +56,7 @@ struct Bound { double first = 1e300, second = 1e300; double at(int order) const 
 struct Point {
     double time = 0, h = 0;     // h: the step that led here
     bool stage = false;         // inside a step: used by formulas, never published
+    int order = 1, stages = 1;  // of the step that led here, for a second run on the same grid
     Bound bound;                // the truncation bound of the step that ended here
     Vec x;                      // node voltages, ground first
     Vec charge, current;        // per charge site (Circuit::sites), and their currents
@@ -132,6 +133,8 @@ struct Hooks {
     Hook<int(Run&)> window;                                 // how many lanes; ngspice: 1
     Hook<Clock(Run&)> next_clock;                           // for a step that joins behind Run::window
     Hook<void(Run&, size_t retired, bool rejected)> regrid; // for the lanes that stay
+    // Solves the window's coupled linear systems in place of the solves in a row: fills each lane's dx over the unknowns.
+    Hook<void(Run&, std::vector<Vec>& dx)> couple;
     // The operating point and the sweep.
     Hook<bool(Run&, Lane&)> start;                          // writes a start into Lane::x, true to use it instead of ngspice's
     Hook<void(Run&, Lane&, const std::deque<Vec>& earlier)> sweep_predict;
@@ -192,6 +195,9 @@ struct Run {
 
 void ngspice_hooks(Run& run);                               // baseline.cpp
 void run_transient(Run& run, const Vec& start);             // transient.cpp
+// ngspice's equations on the grid `run` has taken, every device evaluated, Newton to rounding: what `run` would have
+// published had it lost nothing on the way. False if that grid is not made of ngspice's own formulas, or Newton fails.
+bool converged_on_grid(const Run& run, const Vec& start, std::vector<Point>& points);  // converged.cpp
 Point point_at(Run& run, const Vec& x);                     // the history before the first step
 void parallel_phase(Run& run, Lane& lane);                  // evaluate, assemble, factor
 Vec run_operating_point(Run& run);                          // operating_point.cpp

@@ -1,0 +1,18 @@
+# ngspice
+tran_chain_10k     evals 5890000 iters 589 rounds 589 steps 231 rej 0 pairs/factor 4999 factors 589 solve 14998 worst 0.0065079 rms 5.8221e-05 s 11.3 {'levels': 5000.0}
+# r5t-R1
+tran_chain_10k     evals 16902 iters 589 rounds 589 steps 231 rej 0 pairs/factor 4999 factors 589 solve 14998 worst 0.0065079 rms 5.8221e-05 s 7.0 {'levels': 5000.0}
+# ce-trust
+tran_chain_10k     evals 5210 iters 578 rounds 578 steps 231 rej 0 pairs/factor 4999 factors 578 solve 14998 worst 0.0065088 rms 5.8795e-05 s 4.4 {'levels': 5000.0}
+# cA11-latency trust=0 trace=/tmp/chain0
+tran_chain_10k     evals 16902 iters 589 rounds 589 steps 231 rej 0 pairs/factor 4999 factors 589 solve 14998 worst 0.0065079 rms 5.8221e-05 s 4.7 {'devices': 5890000.0, 'levels': 5000.0, 'nodes_compared': 2946000.0, 'nodes_left': 8020.0, 'quiet_rounds': 35.0, 'rebuilt': 32000.0, 'rows': 2945000.0, 'rows_touched': 8832.0, 'test_saving': 33.21, 'visited': 17640.0}
+# cA11-latency trace=/tmp/chain1
+tran_chain_10k     evals 5265 iters 579 rounds 579 steps 231 rej 0 pairs/factor 4999 factors 579 solve 14998 worst 0.0065088 rms 5.8597e-05 s 6.0 {'devices': 5790000.0, 'levels': 5000.0, 'nodes_compared': 2896000.0, 'nodes_left': 2886.0, 'quiet_rounds': 166.0, 'rebuilt': 11460.0, 'rows': 2895000.0, 'rows_touched': 4081.0, 'test_saving': 36.99, 'visited': 7670.0}
+# ngspice
+ring_10k           evals 2691792 iters 268 rounds 268 steps 113 rej 0 pairs/factor 18786 factors 268 solve 23994 worst 0.010438 rms 0.0010235 s 7.8 {'levels': 32.0}
+# r5t-R1
+ring_10k           evals 1300481 iters 268 rounds 268 steps 113 rej 0 pairs/factor 18786 factors 268 solve 23994 worst 0.010438 rms 0.0010235 s 5.1 {'levels': 32.0}
+# ce-trust
+ring_10k           evals 256122 iters 268 rounds 268 steps 113 rej 0 pairs/factor 18786 factors 268 solve 23994 worst 0.010438 rms 0.0010392 s 3.6 {'levels': 32.0}
+# cA11-latency
+ring_10k           evals 256680 iters 268 rounds 268 steps 113 rej 0 pairs/factor 18786 factors 268 solve 23994 worst 0.010438 rms 0.0010393 s 2.6 {'devices': 2692000.0, 'levels': 32.0, 'nodes_compared': 1346000.0, 'nodes_left': 197000.0, 'quiet_rounds': 74.0, 'rebuilt': 781900.0, 'rows': 1346000.0, 'rows_touched': 234000.0, 'test_saving': 3.171, 'visited': 555600.0}
