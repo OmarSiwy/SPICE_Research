@@ -2999,16 +2999,23 @@ the planes' places instead of copying them. The minimum of a vector is the
 minimum of its entries in any order, so every width gives the same bytes.
 Alternative: keep the rows' bound and widen it by a factor; it matches no
 grid.
+What ngspice's grid costs in accuracy: the core now errs as ngspice does, up
+to 67 mV on `sram_100` where the rows' bound gave 22, at a peak one 8 ps
+step goes over. A more careful grid is `Accuracy.trtol`, not another rule
+(research/vs-ngspice/REPORT.md, section 9: error, edge shift and iterations
+of each).
 
 **SC4. An iteration a limit moved is refused whatever the limit: a deliberate difference from ngspice.**
 ngspice's BSIM4 calls a load unconverged when `pnjlim` moved a junction,
 and says nothing when `fetlim` or `limvds` moved the gate or the drain
 (`b4ld.c`). The core refuses both: the device was not evaluated at the
-point the iteration would accept. It costs at most 3 iterations in 355
-(`sram_100`) and 5 in 1,185 (`logic_1k`) and none on the ten other
-transients checked. So the oracle for iterations is "ngspice's, or more by
-no more than the iterations a limit alone refused". Two other excesses are
-not this rule: `ring_1k` (2) and `ring_10k` (4 of 5) go away under the
+point the iteration would accept. It cost 3 iterations in 355
+(`sram_100`) and 5 in 1,185 (`logic_1k`) when it was measured, and none on
+the ten other transients checked. How many moves with the last digits of
+the start: with ST1's start merged it is 5 and 0, with the continuation
+start 12 and 2, on the same points. So the oracle for iterations is
+"ngspice's, or more by no more than the iterations a limit alone refused".
+Two other excesses are not this rule: `ring_1k` (2) and `ring_10k` (4 of 5) go away under the
 continuation start, so the wave-order point's last digits cause them; the
 fifth of `ring_10k` is unexplained.
 
