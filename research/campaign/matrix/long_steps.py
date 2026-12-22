@@ -81,10 +81,10 @@ def main():
         stock = judge.simulate(case, "fronts", [], wave["ngspice"])
         exact = judge.simulate(case, "fronts,ce-publish", [], wave["exact"])
         quarter = 0.25
-        fine = judge.simulate(case, "fronts,ce-publish", ["scale=0.1", f"longest_step_scale={quarter}"], wave["fine"])
+        fine = judge.simulate(case, "fronts,ce-publish", ["scale=0.1", "most_rounds=2000000", f"longest_step_scale={quarter}"], wave["fine"])
         while True:
             quarter /= 2
-            finer = judge.simulate(case, "fronts,ce-publish", ["scale=0.1", f"longest_step_scale={quarter}"], wave["finer"])
+            finer = judge.simulate(case, "fronts,ce-publish", ["scale=0.1", "most_rounds=2000000", f"longest_step_scale={quarter}"], wave["finer"])
             refused = [d["refused"] for d in (stock, exact, fine, finer) if "refused" in d]
             if refused:
                 print(json.dumps({"case": case, "refused": refused}), flush=True)
