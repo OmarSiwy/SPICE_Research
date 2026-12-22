@@ -43,6 +43,28 @@ const Fixture = struct {
 /// A host with no card: every plan runs on the CPU.
 const machine: plan.machine.Machine = .{ .host = .{ .name = "test host" } };
 
+/// An allocator that hands out memory whose every `f64` is NaN, so that a value read
+/// before it is written shows in the answer.
+const Poisoned = struct {
+    child: Allocator,
+
+    fn allocator(poisoned: *Poisoned) Allocator {
+        return .{ .ptr = poisoned, .vtable = &.{ .alloc = alloc, .resize = Allocator.noResize, .remap = Allocator.noRemap, .free = free } };
+    }
+
+    fn alloc(context: *anyopaque, len: usize, alignment: std.mem.Alignment, return_address: usize) ?[*]u8 {
+        const poisoned: *Poisoned = @ptrCast(@alignCast(context));
+        const memory = poisoned.child.rawAlloc(len, alignment, return_address) orelse return null;
+        @memset(memory[0..len], 0xff);
+        return memory;
+    }
+
+    fn free(context: *anyopaque, memory: []u8, alignment: std.mem.Alignment, return_address: usize) void {
+        const poisoned: *Poisoned = @ptrCast(@alignCast(context));
+        poisoned.child.rawFree(memory, alignment, return_address);
+    }
+};
+
 // ---- private ----
 
 /// One operating point of `circuit` through the spine under `overrides`.
@@ -280,4 +302,85 @@ test "a session whose operating point takes the wave-order start runs what depen
         };
         for (want, report.results[query].data) |a, b| if (std.math.isFinite(a)) try testing.expectApproxEqAbs(a, b, 1e-5 * size);
     };
+}
+
+test "the memo solves each distinct stage of a chain once and copies the rest" {
+    // Oracle: by hand. An inverter chain at 0 V has two stages within `vntol`, whatever its
+    // length: the one whose input is low and the one whose input is high (a low output is
+    // some nanovolts, under the floor); round 5's prototype (`r5/small/op.c`) finds the
+    // same on these cards. The answer is the ladder's.
+    const gpa = testing.allocator;
+    const stages = 30;
+    var circuit = try circuits.cmosChain(gpa, .bsim4va, .{ .stages = stages, .n = cards.bsim4_nch.parameters, .p = cards.bsim4_pch.parameters });
+    defer circuit.deinit();
+    const census = try censusOf(gpa, &circuit);
+    try testing.expectEqual(@as(u32, stages - 2), census.copied);
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const zero = try operatingPoint(gpa, arena.allocator(), &circuit, .{ .initialiser = .continuation });
+    const waved = try operatingPoint(gpa, arena.allocator(), &circuit, .{ .initialiser = .wave_order });
+    try expectWithinAcceptance(&circuit, zero.results[0].data, waved.results[0].data);
+    try testing.expectEqual(@as(u16, 2), waved.iterations[0]);
+}
+
+test "the memo copies only between components of the same equations" {
+    // Oracle: by hand. Three dividers on one supply, no source nearest enough to hold their
+    // middles (half a row's conductance goes each way): two of 1 and 1 kohm, one of 2 and
+    // 2 kohm. The second is the first's equations and copies it; the third, whose boundary
+    // is the same supply, is not and must be solved.
+    const gpa = testing.allocator;
+    var builder: core.circuit.Builder = try .init(gpa, .{ .nodes = 4, .name_bytes = 4, .voltage_sources = 1, .resistors = 6 });
+    const supply = builder.node("s");
+    builder.voltageSource(supply, core.circuit.ground, 1.2);
+    for ([_][]const u8{ "a", "b", "c" }, [_]f64{ 1e3, 1e3, 2e3 }) |name, ohms| {
+        const middle = builder.node(name);
+        builder.resistor(supply, middle, ohms);
+        builder.resistor(middle, core.circuit.ground, ohms);
+    }
+    var circuit = builder.finish() catch |failure| {
+        builder.deinit();
+        return failure;
+    };
+    defer circuit.deinit();
+    const census = try censusOf(gpa, &circuit);
+    try testing.expectEqual(@as(u32, 1), census.copied);
+}
+
+test "a sweep's segments start alike from the graph they share, and its hard points from P4's start" {
+    // Oracle: the cold sweep, each point on the ladder from zero, within the acceptance test
+    // twice over; and the iterations by hand. A P4 start takes 2. A warm point takes 2 at
+    // least and `itl4` (10) at most before it falls to P4's start, so 8 points in two
+    // segments take at most 2 * 2 + 6 * (10 + 2), where one lost start climbs the ladder's
+    // 50 and more. The sweep crosses the chain's switching point, 0.571 V (point 30 of 64 in
+    // `research/vs-ngspice`'s `dc_sweep_64`, which took 98 iterations before).
+    const gpa = testing.allocator;
+    var circuit = try circuits.cmosChain(gpa, .bsim4va, .{ .stages = 50, .n = cards.bsim4_nch.parameters, .p = cards.bsim4_pch.parameters });
+    defer circuit.deinit();
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const step = 1.2 / 63.0;
+    var reports: [2]run.Report = undefined;
+    for ([_]plan.Sweep{ .cold, .warm }, &reports) |sweep, *report| {
+        // ReleaseFast leaves what Debug fills: NaN stands for whatever a page held.
+        var poisoned: Poisoned = .{ .child = gpa };
+        var pool: exec.Pool = try .init(gpa, testing.io, 1);
+        defer pool.deinit(gpa);
+        var ledger: probe.Ledger = try .init(gpa, 1, 2);
+        defer ledger.deinit(gpa);
+        report.* = try run.run(poisoned.allocator(), arena.allocator(), testing.io, &pool, &ledger, .{
+            .circuit = &circuit,
+            .queries = &.{.{ .analysis = run.tagOf("dc"), .params = 0 }},
+            .parameters = .{ .dc = &.{.{ .swept = .{ .source = .from(1) }, .start = 26 * step, .stop = 33 * step, .step = step }} },
+            .accuracy = .{},
+            .machine = &machine,
+            .overrides = .{ .sweep = sweep, .initialiser = if (sweep == .cold) .continuation else .wave_order },
+        });
+        try testing.expectEqual(.complete, report.statuses[0]);
+    }
+    const stride = circuit.unknown_count + 1;
+    try testing.expectEqual(8 * @as(usize, stride), reports[0].results[0].data.len);
+    for (0..8) |point| {
+        try expectWithinAcceptance(&circuit, reports[0].results[0].data[point * stride + 1 ..][0 .. stride - 1], reports[1].results[0].data[point * stride + 1 ..][0 .. stride - 1]);
+    }
+    try testing.expect(reports[1].iterations[0] <= 2 * 2 + 6 * (10 + 2));
 }
