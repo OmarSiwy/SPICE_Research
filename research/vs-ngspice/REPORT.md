@@ -197,9 +197,9 @@ The thirteen cases above are quiet: a pulse walks down a chain and most transist
 | `ring_1k` | 214; 0; 507 | 215; 1; 517 | 214; 0; **509** |
 | `ring_10k` | 114; 0; 268 | 115; 1; 283 | 114; 0; **273** |
 | `logic_100` | 420; 1; 1110 | 431; 11; 1165 | 420; 1; 1110 |
-| `logic_1k` | 417; 5; 1180 | 444; 25; 1297 | 417; 5; **1185** |
+| `logic_1k` | 417; 5; 1180 | 444; 25; 1297 | 417; 5; **1185** (1180 at `fe3764f`) |
 | `logic_10k` | 102; 0; 286 | 121; 11; 355 | 102; 0; 286 |
-| `sram_100` | 141; 3; 352 | 149; 8; 400 | 141; 3; **355** |
+| `sram_100` | 141; 3; 352 | 149; 8; 400 | 141; 3; **355** (357 at `fe3764f`) |
 | `sram_1k` | 142; 3; 346 | 150; 9; 378 | 142; 3; 346 |
 | `sram_10k` | 142; 3; 341 | 148; 5; 354 | 142; 3; 341 |
 | `sampler_100` | 259; 0; 625 | 265; 6; 651 | 259; 0; 625 |
@@ -210,5 +210,61 @@ The thirteen cases above are quiet: a pulse walks down a chain and most transist
 
 **The iterations left over are not step control.**
 
-- `sram_100` (3) and `logic_1k` (5): the core calls an iteration unconverged when any voltage of a device was limited. ngspice's BSIM4 raises its flag for `pnjlim` alone, not for `fetlim` or `limvds` (`b4ld.c`). On `sram_100` those are exactly the three attempts where every unknown already passed and a limit alone held the lane; `logic_1k` has five such iterations, counted and not matched attempt by attempt, and the ten other transients checked have none.
+- `sram_100` (3) and `logic_1k` (5; 5 and 0 since the torn start of supply nets was merged, which moves the last digits of the operating point): the core calls an iteration unconverged when any voltage of a device was limited. ngspice's BSIM4 raises its flag for `pnjlim` alone, not for `fetlim` or `limvds` (`b4ld.c`). On `sram_100` those are exactly the three attempts where every unknown already passed and a limit alone held the lane; `logic_1k` has five such iterations, counted and not matched attempt by attempt, and the ten other transients checked have none.
 - `ring_1k` (2) and `ring_10k` (5): a source current at rest, near `abstol`. With the core's continuation ladder pinned instead of the wave-order start, 507 and 269: the start's last digits decide. The one left at 10k is not explained.
+
+## 9. What each grid costs and what it is worth
+
+Every busy case against ngspice at 1 ps steps with tolerances a tenth (`reference.py`; every line in `logs/step-control/reference.txt`). That reference is within 0.8 mV of one at 0.25 ps on `sram_100`, `ring_100` and `sampler_100`, 2 mV at `sram_100`'s peak. Core before is `90ee4a2` (each row's summed charge), core now `fe3764f` (each device's own).
+
+**Core now makes ngspice's error, to 0.1 mV on all twelve.** Shift: the one move in time, in ps, that fits the run's points on that edge best (positive: late); left: the mV that remain. "Level": under three of the run's points on the edge, so nothing says it moved. Edges: the largest shift, in ps, of any watched edge that swings over half the supply and through it.
+
+| Case | Core | Worst error, mV | Shift | Left | Edges |
+|---|---|---|---|---|---|
+| `ring_100` | now, and ngspice | 10.4 at `r0s0`, 65 ps | +0.12 | 9.2 | -0.62 |
+| `ring_100` | before | 10.4 at `r0s0`, 65 ps | +0.12 | 9.2 | -0.62 |
+| `ring_1k` | now, and ngspice | 10.4 at `r0s0`, 65 ps | +0.12 | 9.2 | -0.62 |
+| `ring_1k` | before | 10.4 at `r0s0`, 65 ps | +0.12 | 9.2 | -0.62 |
+| `ring_10k` | now, and ngspice | 10.4 at `r0s0`, 65 ps | +0.12 | 9.2 | -0.62 |
+| `ring_10k` | before | 10.4 at `r0s0`, 65 ps | +0.12 | 9.2 | -0.62 |
+| `logic_100` | now, and ngspice | 42.0 at `g1_3_x`, 1485 ps | level | 42.0 | +2.28 |
+| `logic_100` | before | 42.0 at `g1_3_x`, 1485 ps | level | 42.0 | +2.29 |
+| `logic_1k` | now, and ngspice | 20.6 at `g0_20_x`, 900 ps | -0.74 | 0.7 | -2.08 |
+| `logic_1k` | before | 18.3 at `g1_13_x`, 1070 ps | -0.37 | 0.2 | -1.60 |
+| `logic_10k` | now, and ngspice | 9.8 at `g0_82`, 350 ps | -0.25 | 0.0 | -0.62 |
+| `logic_10k` | before | 9.8 at `g0_82`, 352 ps | -0.25 | 0.0 | -0.40 |
+| `sram_100` | now, and ngspice | 66.6 at `bl0`, 695 ps | -0.57 | 53.6 | -0.57 |
+| `sram_100` | before | 21.9 at `wl1`, 720 ps | -0.63 | 0.5 | -0.63 |
+| `sram_1k` | now, and ngspice | 55.5 at `bl9`, 695 ps | -0.60 | 44.6 | -0.78 |
+| `sram_1k` | before | 16.1 at `bl9`, 695 ps | -0.16 | 13.7 | -0.59 |
+| `sram_10k` | now, and ngspice | 31.1 at `bl10`, 695 ps | -0.65 | 24.9 | -1.01 |
+| `sram_10k` | before | 31.1 at `bl10`, 695 ps | -0.65 | 24.9 | -0.82 |
+| `sampler_100` | now, and ngspice | 13.8 at `t2`, 265 ps | level | 13.8 | - |
+| `sampler_100` | before | 10.1 at `t2`, 1765 ps | level | 10.1 | - |
+| `sampler_1k` | now, and ngspice | 18.5 at `t18`, 265 ps | level | 18.5 | - |
+| `sampler_1k` | before | 8.0 at `t18`, 266 ps | level | 8.0 | - |
+| `sampler_10k` | now, and ngspice | 18.3 at `t185`, 265 ps | level | 18.3 | - |
+| `sampler_10k` | before | 7.9 at `t185`, 266 ps | level | 7.9 | - |
+
+The logic errors at 1k and 10k are shifts almost whole. The SRAM's is mostly a level: one 8 ps step goes over the peak of a bitline, and the edge after it comes 0.6 ps early. The others are levels.
+
+**A more careful grid** is `trtol`, the bound on a step's truncation error (7 by default in both). ngspice ran it here, since the core steps as ngspice does; the core has the option and was not run at it. Points; rejected; iterations (against `trtol` 7); worst error in mV:
+
+| Case | `trtol` 7 | `trtol` 3.5 | `trtol` 1 | Core before |
+|---|---|---|---|---|
+| `ring_100` | 214; 0; 507; 10.4 | 214; 0; 507; 10.4 | 217; 3; 523 (+3%); 7.5 | 214; 0; 507; 10.4 |
+| `ring_1k` | 214; 0; 507; 10.4 | 214; 0; 507; 10.4 | 217; 3; 523 (+3%); 7.5 | 215; 1; 517 (+2%); 10.4 |
+| `ring_10k` | 114; 0; 268; 10.4 | 114; 0; 268; 10.4 | 117; 3; 282 (+5%); 7.5 | 115; 1; 283 (+6%); 10.4 |
+| `logic_100` | 420; 1; 1110; 42.0 | 424; 6; 1130 (+2%); 42.0 | 475; 52; 1372 (+24%); 33.0 | 431; 11; 1165 (+5%); 42.0 |
+| `logic_1k` | 417; 5; 1180; 20.6 | 433; 16; 1252 (+6%); 20.6 | 547; 76; 1664 (+41%); 23.4 | 444; 25; 1299 (+10%); 18.3 |
+| `logic_10k` | 102; 0; 286; 9.8 | 107; 7; 319 (+12%); 10.3 | 121; 15; 373 (+30%); 7.0 | 121; 11; 355 (+24%); 9.8 |
+| `sram_100` | 141; 3; 352; 66.6 | 152; 9; 394 (+12%); 17.8 | 181; 20; 492 (+40%); 4.4 | 149; 8; 400 (+14%); 21.9 |
+| `sram_1k` | 142; 3; 346; 55.5 | 154; 9; 393 (+14%); 17.3 | 187; 21; 491 (+42%); 3.4 | 150; 9; 378 (+9%); 16.1 |
+| `sram_10k` | 142; 3; 341; 31.1 | 162; 14; 408 (+20%); 11.4 | 189; 24; 484 (+42%); 2.8 | 148; 5; 354 (+4%); 31.1 |
+| `sampler_100` | 259; 0; 625; 13.8 | 259; 1; 625; 13.8 | 293; 18; 739 (+18%); 3.8 | 265; 6; 651 (+4%); 10.1 |
+| `sampler_1k` | 259; 0; 662; 18.5 | 259; 1; 659 (-0%); 18.5 | 299; 17; 790 (+19%); 6.5 | 267; 12; 707 (+7%); 8.0 |
+| `sampler_10k` | 129; 0; 311; 18.3 | 129; 0; 311; 18.3 | 143; 8; 360 (+16%); 5.4 | 137; 6; 342 (+10%); 7.9 |
+
+The rows' bound was more accurate on `sram_100`, `sram_1k` and the samplers, and barely on `logic_1k`; on the others it took up to 24% more iterations for the same worst error. It is not a setting: nothing about it says where it will be careful. `trtol` 1 lowers the worst error on every case but `logic_1k`, for 3 to 42% more iterations.
+
+**Recommendation** (docs/DECISIONS.md SC5, pending the owner's word): ngspice's grid stays the default, and who needs more care lowers `trtol`.

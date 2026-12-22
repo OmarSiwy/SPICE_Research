@@ -2999,11 +2999,6 @@ the planes' places instead of copying them. The minimum of a vector is the
 minimum of its entries in any order, so every width gives the same bytes.
 Alternative: keep the rows' bound and widen it by a factor; it matches no
 grid.
-What ngspice's grid costs in accuracy: the core now errs as ngspice does, up
-to 67 mV on `sram_100` where the rows' bound gave 22, at a peak one 8 ps
-step goes over. A more careful grid is `Accuracy.trtol`, not another rule
-(research/vs-ngspice/REPORT.md, section 9: error, edge shift and iterations
-of each).
 
 **SC4. An iteration a limit moved is refused whatever the limit: a deliberate difference from ngspice.**
 ngspice's BSIM4 calls a load unconverged when `pnjlim` moved a junction,
@@ -3018,6 +3013,34 @@ start 12 and 2, on the same points. So the oracle for iterations is
 Two other excesses are not this rule: `ring_1k` (2) and `ring_10k` (4 of 5) go away under the
 continuation start, so the wave-order point's last digits cause them; the
 fifth of `ring_10k` is unexplained.
+
+**SC5. ngspice's grid is the default; a more careful one is `Accuracy.trtol`, not another rule. Pending the owner's word.**
+With ngspice's grid the core makes ngspice's error, to 0.1 mV on the twelve
+busy cases, judged against ngspice at 1 ps steps with tolerances a tenth.
+Worst error in mV (iterations against `trtol` 7, the default). The `trtol`
+columns are ngspice's, which steps as the core does; the core was not run
+at them.
+
+| Case | `trtol` 7 | `trtol` 3.5 | `trtol` 1 | Rows' bound (before SC1) |
+|---|---|---|---|---|
+| `ring_100` | 10.4 | 10.4 (+0%) | 7.5 (+3%) | 10.4 (+0%) |
+| `ring_1k` | 10.4 | 10.4 (+0%) | 7.5 (+3%) | 10.4 (+2%) |
+| `ring_10k` | 10.4 | 10.4 (+0%) | 7.5 (+5%) | 10.4 (+6%) |
+| `logic_100` | 42.0 | 42.0 (+2%) | 33.0 (+24%) | 42.0 (+5%) |
+| `logic_1k` | 20.6 | 20.6 (+6%) | 23.4 (+41%) | 18.3 (+10%) |
+| `logic_10k` | 9.8 | 10.3 (+12%) | 7.0 (+30%) | 9.8 (+24%) |
+| `sram_100` | 66.6 | 17.8 (+12%) | 4.4 (+40%) | 21.9 (+14%) |
+| `sram_1k` | 55.5 | 17.3 (+14%) | 3.4 (+42%) | 16.1 (+9%) |
+| `sram_10k` | 31.1 | 11.4 (+20%) | 2.8 (+42%) | 31.1 (+4%) |
+| `sampler_100` | 13.8 | 13.8 (+0%) | 3.8 (+18%) | 10.1 (+4%) |
+| `sampler_1k` | 18.5 | 18.5 (-0%) | 6.5 (+19%) | 8.0 (+7%) |
+| `sampler_10k` | 18.3 | 18.3 (+0%) | 5.4 (+16%) | 7.9 (+10%) |
+
+The rows' bound was clearly better on five cases and took up to 24% more
+iterations for nothing on others: it is careful where charges happen to
+add up, and no setting says where. `trtol` is ngspice's own knob, so both
+simulators can be asked for the same care. Which errors are a shifted edge
+and which a level: research/vs-ngspice/REPORT.md, section 9.
 
 ## Operating-point starts and sweeps (round 5, plan step 3)
 
