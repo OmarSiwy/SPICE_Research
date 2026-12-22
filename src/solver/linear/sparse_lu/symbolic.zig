@@ -29,6 +29,8 @@
 //! - `pub const Symbolic = struct`: the frozen structure every lane replays.
 //!     - `pub fn init(gpa: Allocator, pattern: Pattern, ordering: Ordering) Error!Symbolic`
 //!     - `pub fn deinit(symbolic: *Symbolic, gpa: Allocator) void`
+//! - `pub fn sequence(gpa: Allocator, pattern: Pattern, ordering: Ordering, column_of_step: []u32, step_of_row: []u32) Error!void`: the frozen pivots.
+//! - `pub fn structureOf(gpa: Allocator, column_starts: []const u32, rows: []const u32, column_of_step: []u32, step_of_row: []u32) Allocator.Error!Symbolic`: L and U under given pivots.
 //! - `pub const Walk = struct`: the column-by-column build both factors share.
 //!     - `pub const prune_length: u32`, `pub const never: u32`: the L columns worth pruning, and none.
 //!     - `pub fn init(gpa: Allocator, n: u32, prune_from: u32) Allocator.Error!Walk`
@@ -47,6 +49,7 @@ const take = core.take;
 const transversal = @import("transversal.zig");
 const numbering = @import("numbering.zig");
 const nested_dissection = @import("nested_dissection/root.zig");
+const independent_sets = @import("independent_sets.zig");
 const etree = @import("etree.zig");
 const Pattern = core.pattern.Pattern;
 
@@ -60,6 +63,8 @@ pub const Ordering = enum(u8) {
     minimum_degree,
     /// Nested dissection on the matched pattern's A + A^T, minimum degree on its leaves (registered item 1).
     nested_dissection,
+    /// Rounds of independent sets on the matched pattern's A + A^T: the lane factor's shallow order (`lanes.zig`).
+    independent_sets,
 };
 
 /// The order from which a front counts as wide (brief 2.5: "columns at least 256 wide").
@@ -135,46 +140,12 @@ pub const Symbolic = struct {
     pub fn init(gpa: Allocator, pattern: Pattern, ordering: Ordering) Error!Symbolic {
         const n = pattern.unknownCount();
         assert(n >= 1);
-        const rows: []const u32 = @ptrCast(pattern.row_of);
-        const column_starts = pattern.column_starts;
-
-        const row_of_column = try gpa.alloc(u32, n);
-        defer gpa.free(row_of_column);
-        try transversal.match(gpa, column_starts, rows, row_of_column);
-
         const column_of_step = try gpa.alloc(u32, n);
         errdefer gpa.free(column_of_step);
         const step_of_row = try gpa.alloc(u32, n);
         errdefer gpa.free(step_of_row);
-        switch (ordering) {
-            .natural => for (column_of_step, 0..) |*column, step| {
-                column.* = @intCast(step);
-            },
-            .minimum_degree, .nested_dissection => try orderLeadingThenRest(gpa, ordering, column_starts, rows, row_of_column, column_of_step),
-        }
-        for (column_of_step, 0..) |column, step| step_of_row[row_of_column[column]] = @intCast(step);
-        // The same fill, with each subtree's steps contiguous (K25).
-        if (ordering != .natural) try etree.postorderSteps(gpa, column_starts, rows, column_of_step, step_of_row);
-
-        const row_of_step = try gpa.alloc(u32, n);
-        defer gpa.free(row_of_step);
-        for (step_of_row, 0..) |step, row| row_of_step[step] = @intCast(row);
-        var walk: Walk = try .init(gpa, n, Walk.prune_length);
-        defer walk.deinit(gpa);
-        for (0..n) |step_index| {
-            const step: u32 = @intCast(step_index);
-            walk.begin(step);
-            const column = column_of_step[step];
-            const reached = walk.reach(rows[column_starts[column]..column_starts[column + 1]], step_of_row, step);
-            try walk.reserve(gpa, reached.len);
-            // U and L: the reached rows pivoted earlier and later; `finish`
-            // sorts each column by step.
-            for (reached) |row| if (step_of_row[row] < step) walk.upper_steps.appendAssumeCapacity(step_of_row[row]);
-            for (reached) |row| if (step_of_row[row] > step) walk.lower_rows.appendAssumeCapacity(row);
-            assert(walk.lower_rows.items.len - walk.lower_starts[step] < reached.len);
-            walk.prune(step, row_of_step[step], step_of_row);
-        }
-        return walk.finish(gpa, column_starts, rows, column_of_step, step_of_row, null);
+        try sequence(gpa, pattern, ordering, column_of_step, step_of_row);
+        return structureOf(gpa, pattern.column_starts, @ptrCast(pattern.row_of), column_of_step, step_of_row);
     }
 
     /// Frees every array with the `gpa` that built it.
@@ -496,11 +467,64 @@ pub const Walk = struct {
 /// No variable: a column already taken.
 const none: u32 = std.math.maxInt(u32);
 
+/// Writes the frozen pivot sequence of `pattern` under `ordering`: the
+/// column of each step and the step of each row, a zero-free diagonal laid
+/// on the order. Scratch from `gpa`, freed before it returns. Errors:
+/// `OutOfMemory`; `StructurallySingular` when no zero-free diagonal exists.
+/// Asserts one entry of each table per unknown.
+pub fn sequence(gpa: Allocator, pattern: Pattern, ordering: Ordering, column_of_step: []u32, step_of_row: []u32) Error!void {
+    const n = pattern.unknownCount();
+    assert(column_of_step.len == n);
+    assert(step_of_row.len == n);
+    const rows: []const u32 = @ptrCast(pattern.row_of);
+    const column_starts = pattern.column_starts;
+    const row_of_column = try gpa.alloc(u32, n);
+    defer gpa.free(row_of_column);
+    try transversal.match(gpa, column_starts, rows, row_of_column);
+    switch (ordering) {
+        .natural => for (column_of_step, 0..) |*column, step| {
+            column.* = @intCast(step);
+        },
+        .minimum_degree, .nested_dissection, .independent_sets => try orderLeadingThenRest(gpa, ordering, column_starts, rows, row_of_column, column_of_step),
+    }
+    for (column_of_step, 0..) |column, step| step_of_row[row_of_column[column]] = @intCast(step);
+    // The same fill, with each subtree's steps contiguous (K25).
+    if (ordering == .minimum_degree or ordering == .nested_dissection) try etree.postorderSteps(gpa, column_starts, rows, column_of_step, step_of_row);
+}
+
+/// The structure of L and U of the pattern `column_starts`, `rows` under a
+/// pivot sequence (`column_of_step`, `step_of_row`), the levels and the
+/// counts. The result owns both tables, allocated from `gpa`; on an error
+/// they stay the caller's. Errors: `OutOfMemory`.
+/// Asserts that every step's pivot is an entry of the pattern.
+pub fn structureOf(gpa: Allocator, column_starts: []const u32, rows: []const u32, column_of_step: []u32, step_of_row: []u32) Allocator.Error!Symbolic {
+    const n: u32 = @intCast(column_of_step.len);
+    const row_of_step = try gpa.alloc(u32, n);
+    defer gpa.free(row_of_step);
+    for (step_of_row, 0..) |step, row| row_of_step[step] = @intCast(row);
+    var walk: Walk = try .init(gpa, n, Walk.prune_length);
+    defer walk.deinit(gpa);
+    for (0..n) |step_index| {
+        const step: u32 = @intCast(step_index);
+        walk.begin(step);
+        const column = column_of_step[step];
+        const reached = walk.reach(rows[column_starts[column]..column_starts[column + 1]], step_of_row, step);
+        try walk.reserve(gpa, reached.len);
+        // U and L: the reached rows pivoted earlier and later; `finish`
+        // sorts each column by step.
+        for (reached) |row| if (step_of_row[row] < step) walk.upper_steps.appendAssumeCapacity(step_of_row[row]);
+        for (reached) |row| if (step_of_row[row] > step) walk.lower_rows.appendAssumeCapacity(row);
+        assert(walk.lower_rows.items.len - walk.lower_starts[step] < reached.len);
+        walk.prune(step, row_of_step[step], step_of_row);
+    }
+    return walk.finish(gpa, column_starts, rows, column_of_step, step_of_row, null);
+}
+
 // ---- private ----
 
 /// Writes the elimination order: first, as long as there is one, a column
 /// whose only row not yet taken is its own pivot row, then the rest by
-/// `ordering` (minimum degree or nested dissection) on the matched matrix
+/// `ordering` on the matched matrix
 /// (row `c` the row column `c` pivots on), the columns whose pivot row
 /// holds them alone moved to its front. A leading column creates no fill, and taking it first takes
 /// its row out of every later column's candidates: a grounded source's
@@ -592,6 +616,7 @@ fn orderLeadingThenRest(gpa: Allocator, ordering: Ordering, column_starts: []con
         .natural => unreachable,
         .minimum_degree => try numbering.order(gpa, local_starts[0 .. at + 1], local_rows[0..entries], rest_order),
         .nested_dissection => try nested_dissection.order(gpa, local_starts[0 .. at + 1], local_rows[0..entries], rest_order),
+        .independent_sets => try independent_sets.order(gpa, local_starts[0 .. at + 1], local_rows[0..entries], rest_order),
     }
     // Back to the pattern's columns: the k-th remaining column in column order.
     var remaining: u32 = 0;

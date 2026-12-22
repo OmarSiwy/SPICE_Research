@@ -183,6 +183,9 @@ pub fn build(b: *std.Build) void {
     // A release build is defined here and nowhere else: ReleaseFast, the
     // models compiled inline with the core (docs/DECISIONS.md ML1).
     const release = b.option(bool, "release", "A release build: ReleaseFast, production models inline (default: off)") orelse false;
+    // Machines that share a cache but not a CPU need one VerA binary, or each recompiles every model.
+    const shared_cache = b.option(bool, "shared-cache", "Build VerA for the baseline CPU, so machines of different CPUs share the models' cache (default: off)") orelse false;
+    const compiler = if (shared_cache) b.resolveTargetQuery(.{ .cpu_model = .baseline }) else b.graph.host;
     const link = b.option(production_models.Link, "model-link", "Production models from the model library or inline (default: inline for -Drelease, library otherwise)") orelse
         if (release) production_models.Link.@"inline" else .library;
     const target = b.standardTargetOptions(.{});
@@ -199,7 +202,7 @@ pub fn build(b: *std.Build) void {
     const test_release = b.step("test-release", "Compare each production model's library with a copy compiled at this mode (run with -Drelease)");
 
     const kernels = addKernelImages(b, target, optimize, cuda_arch, hip_arch);
-    const production = production_models.add(b, target, models, link);
+    const production = production_models.add(b, target, compiler, models, link);
     var own = addInstance(b, kernels, production, target, optimize, probe_enabled);
     for (graph.modules) |spec| {
         if (spec.path != null and spec.tested) steps.addTestRoot(b, spec.name, own.modules.get(spec.name).?);

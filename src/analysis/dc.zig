@@ -327,7 +327,7 @@ fn runWarm(
     probe.end(gathered, site.io, site.ledger, site.worker, site.query, .schedule, segment_count);
 
     var shared_context = context;
-    var graph = if (context.initialiser == .wave_order) try graphOf(T, gpa, context, pointOf(table[lanes.parameterRow(0)], 0)) else null;
+    var graph = if (context.initialiser == .wave_order) try graphOf(T, gpa, context) else null;
     defer if (graph) |*built| built.deinit(gpa);
     if (graph) |*built| shared_context.graph = built else shared_context.initialiser = .continuation;
     const warm: Warm(T) = .{ .gpa = gpa, .context = shared_context, .table = table, .lanes = lanes, .segments = segments, .solutions = solutions, .settled = settled, .iterations = iterations, .failed = failed };
@@ -398,12 +398,12 @@ fn solveSegment(comptime T: type, shared: *const Warm(T), index: u32, worker: u3
     shared.iterations[index] = total;
 }
 
-/// P4's graph of the circuit at `point`, through a batch of its own; null
-/// where P4 has nothing to offer. The caller must `deinit` it with `gpa`.
-fn graphOf(comptime T: type, gpa: Allocator, context: Context(T), point: operating_point.Point) Allocator.Error!?operating_point.Graph {
+/// P4's graph of the circuit, through a batch of its own; null where P4
+/// has nothing to offer. The caller must `deinit` it with `gpa`.
+fn graphOf(comptime T: type, gpa: Allocator, context: Context(T)) Allocator.Error!?operating_point.Graph {
     var batch: operating_point.Batch(T) = try .init(gpa, context, 1);
     defer batch.deinit(gpa);
-    try batch.prepare(gpa, context, &.{point});
+    try batch.prepare(gpa, context, &.{.{}});
     batch.stampStepSize(context);
     return batch.waveGraph(gpa, context);
 }

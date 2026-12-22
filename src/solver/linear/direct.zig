@@ -1,7 +1,9 @@
 //! The members of the linear purpose a lane batch factors with, behind one
 //! closed enum: which member and its symbolic part in; its factors,
 //! per-lane failures and estimates, and solves out. Sparse LU with replay
-//! is the reference, applied in the solve form the plan names; dense LU is
+//! is the reference, applied in the solve form the plan names, or, for
+//! thin circuits under the plan's independent-set order, the lane plan
+//! (`thin.zig`) with the sparse factor behind it; dense LU is
 //! the pinned rounding-class stand-in for tiny systems; the torn-Krylov
 //! solver (N2) is the registered tolerance-class member, which falls back
 //! to the sparse factor lane by lane. A caller switches nothing: the one
@@ -31,6 +33,7 @@ const core = @import("core");
 const exec = @import("exec");
 const dense_lu = @import("dense_lu.zig");
 const sparse_lu = @import("sparse_lu/root.zig");
+const thin = @import("thin.zig");
 const torn_krylov = @import("torn_krylov/root.zig");
 const solve_forms = sparse_lu.solve_forms;
 
@@ -45,6 +48,10 @@ pub const Sparse = struct {
     form: solve_forms.Form = .replay,
     /// Null under replay.
     schedule: ?*const solve_forms.Schedule = null,
+    /// The thin factor's rows laid out in lanes: how a batch is then
+    /// factored and solved, `symbolic` the fallback of a lane whose pivot
+    /// fails there. Only under replay.
+    lanes: ?*const thin.Plan = null,
 };
 
 /// N2's symbolic part and the float of its mesh factor (the plan's
@@ -119,11 +126,17 @@ const SparseNumeric = struct {
     applied: sparse_lu.Applied = .replay,
     /// The one allocation of the form's planes.
     memory: []f64 = &.{},
+    /// The factors on the lane plan, which then replace `factor`'s; its
+    /// verdicts and growths are still told in `factor`'s arrays.
+    lanes: ?thin.Numeric = null,
 
     fn init(gpa: Allocator, part: Sparse, lane_count: u32) Allocator.Error!SparseNumeric {
         var numeric: sparse_lu.Numeric = try .init(gpa, lane_count);
         errdefer numeric.deinit(gpa);
-        if (part.form == .replay) return .{ .factor = numeric, .form = .replay };
+        if (part.form == .replay) {
+            return .{ .factor = numeric, .form = .replay, .lanes = if (part.lanes) |plan| try .init(gpa, plan, lane_count) else null };
+        }
+        assert(part.lanes == null);
         const schedule = part.schedule.?;
         const structure = part.symbolic;
         const lanes: usize = lane_count;
@@ -148,6 +161,7 @@ const SparseNumeric = struct {
     }
 
     fn deinit(numeric: *SparseNumeric, gpa: Allocator) void {
+        if (numeric.lanes) |*made| made.deinit(gpa);
         gpa.free(numeric.memory);
         numeric.factor.deinit(gpa);
         numeric.* = undefined;
@@ -156,8 +170,8 @@ const SparseNumeric = struct {
 
 /// Factors the lane batch whose Newton matrix `values.jacobian` holds with
 /// the member `symbolic` names, its pivot thresholds from `accuracy`, and
-/// returns the multiply-add pairs done; under a rounding-class form the
-/// sparse factor is then inverted into the form's planes. Allocates only
+/// returns the multiply-add pairs done (on the lane plan its operations); under
+/// a rounding-class form the sparse factor is then inverted into the form's planes. Allocates only
 /// for a sparse lane that falls back and for N2's direct fallbacks.
 /// Errors: `OutOfMemory`, after which no lane's factor is to be used.
 /// Asserts that `numeric` belongs to the member `symbolic` names.
@@ -166,6 +180,7 @@ pub fn factor(symbolic: Symbolic, numeric: *Numeric, values: Values, accuracy: c
     switch (numeric.*) {
         .sparse_lu => |*member| {
             const part = symbolic.sparse_lu;
+            if (member.lanes) |*own| return own.factor(part.lanes.?, part.symbolic, values.jacobian, accuracy, member.factor.singular, member.factor.growth, gpa, pool, width);
             const pairs = try sparse_lu.factor(part.symbolic, &member.factor, values.jacobian, .of(accuracy), gpa, pool, width);
             // A form applies only to the planes of the structure its schedule was built for.
             member.applied = if (member.factor.structure() == part.symbolic) member.form else .replay;
@@ -187,7 +202,10 @@ pub fn factor(symbolic: Symbolic, numeric: *Numeric, values: Values, accuracy: c
 pub fn solve(symbolic: Symbolic, numeric: *Numeric, rhs: []f64, gpa: Allocator, pool: *exec.Pool, width: exec.Width) Allocator.Error!void {
     assert(std.meta.activeTag(symbolic) == std.meta.activeTag(numeric.*));
     switch (numeric.*) {
-        .sparse_lu => |*member| sparse_lu.solveApplied(&member.factor, member.applied, rhs, pool, width),
+        .sparse_lu => |*member| if (member.lanes) |*own|
+            own.solve(symbolic.sparse_lu.lanes.?, rhs, pool, width)
+        else
+            sparse_lu.solveApplied(&member.factor, member.applied, rhs, pool, width),
         .dense_lu => |*member| dense_lu.solve(member, rhs, pool, width),
         .torn_krylov => |*member| try torn_krylov.solve(symbolic.torn_krylov.symbolic, member, rhs, gpa, pool, width),
     }

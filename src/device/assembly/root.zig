@@ -36,6 +36,7 @@
 //! - `pub fn evaluate(mode: Mode, circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, pool: *exec.Pool, width: exec.Width, site: Site) void`
 //! - `pub fn seedLimits(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, pool: *exec.Pool) void`
 //! - `pub fn seedJunctions(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, pool: *exec.Pool) void`
+//! - `pub fn seedInstances(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, index: usize, first: u32, end: u32, pool: *exec.Pool) void`
 //! - `pub fn linearize(plane: ValuePlane, circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, pool: *exec.Pool, width: exec.Width, site: Site) void`
 //! - `pub fn linearizeInstances(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, index: usize, first: u32, end: u32, pool: *exec.Pool, width: exec.Width, site: Site) void`
 //! - `pub fn limitedLanes(circuit: *const Circuit, layout: Layout, stage: Stage, limited: []bool) void`
@@ -147,6 +148,16 @@ pub fn seedJunctions(circuit: *const Circuit, layout: Layout, stage: *Stage, x: 
     @memset(stage.junction_lanes, true);
 }
 
+/// `seedLimits` for instances `first .. end` of batch `index` alone, before
+/// the first `linearizeInstances` of a solve on them. Allocates nothing.
+/// Asserts the size of `x` and that the instances lie in the batch.
+pub fn seedInstances(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, index: usize, first: u32, end: u32, pool: *exec.Pool) void {
+    assert(x.len == @as(usize, layout.entry_count) * stage.lane_count);
+    assert(first < end);
+    assert(end <= layout.offsets[index].instance_count);
+    if (device.layoutOf(device.kindOf(circuit.batches[index])).limits) gatherInstances(circuit, layout, stage.limited, stage.lane_count, x, index, first, end, pool);
+}
+
 /// Evaluates, for one Newton iteration at the unknowns `x`, every batch of
 /// `circuit` that stamps `plane`, in `linearize`. A batch whose model
 /// declares `limit` is evaluated at the point its `limit` hook gives from
@@ -218,10 +229,7 @@ pub fn linearizeInstances(circuit: *const Circuit, layout: Layout, stage: *Stage
     assert(first < end);
     assert(end <= offsets.instance_count);
     const scope = probe.begin(site.io);
-    for (0..device.layoutOf(device.kindOf(batch)).unknown_count) |unknown| {
-        const column = offsets.first_unknown + unknown * offsets.instance_count;
-        kernel.gather.run(pool, x, lanes, layout.entries[column + first .. column + end], stage.unknowns[(column + first) * lanes .. (column + end) * lanes]);
-    }
+    gatherInstances(circuit, layout, stage.unknowns, lanes, x, index, first, end, pool);
     run.linearize(batch, offsets, stage, .{ .first = @as(usize, first) * lanes, .end = @as(usize, end) * lanes }, pool, width);
     if (stage.bypass) |*remembered| remembered.remembered[index] = false;
     probe.end(scope, site.io, site.ledger, site.worker, site.query, .evaluate, @as(u64, end - first) * lanes);
@@ -308,6 +316,18 @@ pub fn acceptStep(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []c
     accept(circuit, layout, stage, x, pool, width, site);
     stage.state.settle(accepted);
     if (std.debug.runtime_safety) assert(std.mem.eql(u8, std.mem.sliceAsBytes(stage.state.pending), std.mem.sliceAsBytes(stage.state.committed)));
+}
+
+// ---- private ----
+
+/// Gathers the unknowns of instances `first .. end` of batch `index` from
+/// `x` into their columns of `plane` (`stage.unknowns` or `stage.limited`).
+fn gatherInstances(circuit: *const Circuit, layout: Layout, plane: []f64, lanes: u32, x: []const f64, index: usize, first: u32, end: u32, pool: *exec.Pool) void {
+    const offsets = layout.offsets[index];
+    for (0..device.layoutOf(device.kindOf(circuit.batches[index])).unknown_count) |unknown| {
+        const column = offsets.first_unknown + unknown * offsets.instance_count;
+        kernel.gather.run(pool, x, lanes, layout.entries[column + first .. column + end], plane[(column + first) * lanes .. (column + end) * lanes]);
+    }
 }
 
 // ---- tests ----

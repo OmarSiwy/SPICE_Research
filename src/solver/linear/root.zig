@@ -52,6 +52,7 @@ test {
     _ = sparse_lu;
     _ = dense_lu;
     _ = direct;
+    _ = @import("thin.zig");
     _ = cache;
     _ = dense_eigen;
     _ = torn_krylov;

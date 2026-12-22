@@ -6,14 +6,15 @@
 # them once and stores Zig's cache; the other jobs start from it, and every
 # branch may read what main stored. The CPU is pinned because the runners'
 # differ and an object is cached per CPU: x86_64_v3 here, the host's own
-# (AVX-512) in the gate run by hand. `hotpath` is run by hand: it reads the
+# (AVX-512) in the gate run by hand. `-Dshared-cache` pins VerA's own CPU for
+# the same reason. `hotpath` is run by hand: it reads the
 # vector width from the host.
 name: gate
 on:
   push:
     branches: ["check/**", main]
 env:
-  ZIG: python3 -m ziglang build -Dcpu=x86_64_v3
+  ZIG: python3 -m ziglang build -Dcpu=x86_64_v3 -Dshared-cache
 permissions:
   contents: read
 concurrency:
@@ -36,8 +37,8 @@ jobs:
             .zig-cache
             zig-pkg
             ~/.cache/zig
-          key: &key models-v2-${{ hashFiles('build.zig.zon', 'build/**', 'src/vera/**', 'src/device/contract.zig', 'models/**') }}
-          restore-keys: models-v2-
+          key: &key models-v3-${{ hashFiles('build.zig.zon', 'build/**', 'src/vera/**', 'src/device/contract.zig', 'models/**') }}
+          restore-keys: models-v3-
       - name: build
         if: steps.cache.outputs.cache-hit != 'true'
         run: bash tools/gate_step.sh $ZIG
@@ -69,7 +70,7 @@ jobs:
         with:
           path: *paths
           key: *key
-          restore-keys: models-v2-
+          restore-keys: models-v3-
       - name: gate
         run: bash tools/gate_step.sh $ZIG ${{ matrix.args }}
   style:

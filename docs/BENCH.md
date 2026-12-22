@@ -1680,3 +1680,72 @@ region. `op_chain_1k` (2%) and `tran_chain_1k` (1%) have quartiles that
 reach 1.00 or below. The other quiet cases are within 1%. Four busy cases
 at 10,000 transistors have spreads of 10 to 20%, so there only `logic_10k`
 says anything.
+
+## 27. The linear solver's step (plan step 4), before and after
+
+### 27.1 The fresh factor and the matching (DECISIONS SO1 to SO3)
+
+`research/factor`'s `factor-driver` built against c603f50 (before) and
+against this branch (after), the two processes alternated three times under
+the machine's lock, one thread. "Trial and fresh" is a replay whose pivots
+fail followed by the pivoted factor. Least and median of three.
+
+| Structure | Pairs before | Pairs after | Replay in tiles, us | Trial and fresh, ms |
+|---|---|---|---|---|
+| Supply mesh, 3,940 unknowns | 10,214,789 | 6,158,482 | 1,834, 1,861 to 1,381, 1,402 | 41.2, 41.7 to **16.8, 16.9** |
+| Thick mesh, 73,731 unknowns | 146,711,603 | the same | 39,235, 42,196 to 39,644, 41,973 | 598, 614 to **351, 356** |
+| RC wires, 10,994 unknowns | 10,989 | the same | 150, 158 to 149, 150 | 0.808, 0.813 to 0.937, **0.994** |
+
+The thin case's fresh factor is dearer by a fifth: a column there has no
+long L to prune, and pays for the test. It is one factor in hundreds.
+The mesh's pairs fall because the order no longer depends on the node
+numbers; under another numbering the old order cost up to 7 s an operating
+point where the new one costs 0.7 s.
+
+### 27.2 The thin factor in lanes (DECISIONS SO5 and SO6)
+
+`research/factor`'s `lanes-driver` on ngspice 45.2's own matrices (round 5's
+dumps), eight spread over each run, one thread, the two factors taking
+turns; the least of 200 passes, microseconds, on each circuit's own
+numbering. Distances are from ngspice's solutions in its own tolerances,
+the worst over that numbering and 100 random ones; no pivot was refused.
+
+| Matrices | Unknowns | General: factor, solve | Lanes: factor, solve | Sum | Plan | Worst distance |
+|---|---|---|---|---|---|---|
+| `tran_chain_100` | 54 | 0.90, 0.63 | 0.72, 0.28 | 1.53 to **0.99** | 121 | 3.4e-10 |
+| `tran_post_200` | 1,094 | 14.71, 11.52 | 6.86, 2.71 | 26.23 to **9.57** | 521 | 3.1e-8 |
+| `dc_sweep_1024` | 54 | 0.89, 0.63 | 0.71, 0.28 | 1.52 to **0.99** | 77 | 2.2e-12 |
+
+Over the 101 numberings the plan of `tran_post_200` takes 5,027 vector
+operations each time. Three runs of all of them: least 9.34 to 9.58 us,
+median 9.61 to 9.62, most 14.9 to 16.4; the least of the three at each
+numbering is 9.34 to 9.67, so the outliers are the host's. The kill line
+is 10 us. The margin is 3 to 5% on this host.
+
+A batch on the same tape (DECISIONS SO7), microseconds a lane, the least of
+400 turns, two runs; "replay" is the general batch replay:
+
+| Case, lanes | Tape: factor, solve | Replay, minimum degree: factor, solve | Sum | Replay, lane order: sum |
+|---|---|---|---|---|
+| `tran_chain_100`, 1 | 0.69, 0.26 | 0.91 to 0.96, 0.61 to 0.63 | 1.54 to 1.57, now 0.95 | 1.64 to 1.84 |
+| `tran_chain_100`, 8 | 0.25 to 0.26, 0.09 | 0.18 to 0.25, 0.15 to 0.16 | 0.33 to 0.41, now 0.34 | 0.36 to 0.37 |
+| `tran_chain_100`, 64 | 0.26, 0.09 | 0.23 to 0.24, 0.16 to 0.17 | 0.39 to 0.41, now 0.35 | 0.46 to 0.47 |
+| `tran_post_200`, 1 | 6.55 to 6.70, 2.44 | 14.5 to 14.8, 11.2 | 25.6 to 26.0, now 9.0 to 9.1 | 29.1 to 34.3 |
+| `tran_post_200`, 8 | 5.0 to 5.2, 2.1 to 2.2 | 3.6 to 3.9, 3.9 | 7.5 to 7.9, now 7.1 to 7.3 | 10.1 to 11.2 |
+| `tran_post_200`, 64 | 7.6, 3.8 | 7.9 to 8.0, 6.0 to 6.1 | 14.0, now 11.3 | 26.1 to 26.3 |
+
+Through the spine, `vs-driver` (release), the planner's lanes against
+minimum degree pinned, seven alternated fresh processes, least and median
+milliseconds, one worker on a shared host:
+
+| Case | Minimum degree | Lanes | Newton iterations | Distance |
+|---|---|---|---|---|
+| `tran_chain_100` | 73.45, 80.79 | 73.34, 79.77 | 589, 589 | 5.2e-9 |
+| `tran_post_200` | 182.80, 215.45 | 149.15, 209.43 | 476, 476 | 3.3e-9 |
+| `dc_sweep_64` | 38.19, 40.06 | 37.80, 39.86 | 236, 236 | 1.1e-10 |
+| `dc_sweep_1024` | 273.87, 306.46 | 270.85, 299.95 | 2,166, 2,166 | 1.9e-10 |
+
+The factor is 8 ms of `tran_post_200` by the first table, 0.3 ms of
+`tran_chain_100`: device evaluation is the rest, and this host's noise is
+wider than either. On two workers the same runs show no difference either
+way. The gain is the first table's; the second shows that nothing is lost.
