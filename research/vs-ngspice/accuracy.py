@@ -160,7 +160,7 @@ def measure(name, say):
             if runs[simulator] is None:
                 raise SystemExit(f"{name}: {simulator} does not finish at its defaults")
             solved, times = solved_run(name, description, work, simulator)
-            tight[simulator] = solved
+            tight[simulator] = times
             record[simulator] = judged(exactly, runs[simulator], nodes) | {"solved_times_tighter": times, "steps_part": None, "newton_part": None}
             if solved is not None:
                 record[simulator]["steps_part"] = judged(exactly, solved, nodes)["worst"]
@@ -171,8 +171,11 @@ def measure(name, say):
             mode = defaults(name, description, work, "core", pins=pins)
             same = mode is not None and same_steps(runs["ngspice"], mode)
             record["ngspice_mode"][start] = apart(runs["ngspice"], mode, nodes) if same else None
-        both = None not in tight.values() and same_steps(tight["ngspice"], tight["core"])
-        record["ngspice_mode"]["both_solved"] = apart(tight["ngspice"], tight["core"], nodes) if both else None
+        record["ngspice_mode"]["both_solved"] = None
+        if None not in tight.values():
+            pair = [defaults(name, description, work, simulator, min(tight.values())) for simulator in ("ngspice", "core")]
+            if None not in pair and same_steps(*pair):
+                record["ngspice_mode"]["both_solved"] = apart(*pair, nodes)
         updated = defaults(name, description, work, "core", pins=UPDATED)
         record["core_updated"] = judged(exactly, updated, nodes) if updated is not None else None
         if updated is not None and solved is not None and same_steps(updated, solved):
