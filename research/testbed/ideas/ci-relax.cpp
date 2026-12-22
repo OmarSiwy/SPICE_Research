@@ -14,10 +14,9 @@
 //          replay=1e-4 volts: a device within this of its linear model keeps it, whichever block asks. enough=3: a block's
 //          Newton ends with an update under this, which is taken
 //          rail=64: wires of more nodes in one piece are a mesh: a linear block of its own, solved with its own matrix
-//          alone (one factor a step length, kept), the transistors' currents on its right side
-//          Left out, the transistors' slopes D make its iteration swing by up to |M^-1 D|. M is an M-matrix, so that norm is
-//          the largest entry of M^-1 applied to the slopes: one solve. Over a quarter (small steps, long ladders without
-//          capacitors), the slopes go in and the block pays a factor for that solve.
+//          alone, its factor kept from solve to solve
+//          Its factor holds the transistors' slopes of the day it was made; later solves use it against the exact
+//          residual, and a solve that does not halve the update, or another step length, makes it anew.
 //          rate=1: accept by what the sweeps still have to give, r / (1 - r) x the last change under `settle`, r being the
 //          ratio of a step's last two changes (R1-A4r, for sweeps): a loop that creeps is not mistaken for one that stands.
 //          0: the last change alone. A step with a block that did not settle is never accepted.
@@ -73,7 +72,7 @@ struct Relaxation {
     long blocks_of_eight = 0, asked = 0, sweeps = 0;
 
     // Blocks of over six unknowns have a sparse factor of their own.
-    struct Sparse { StaticLU lu; Rows rows; Vec factor; std::map<double, Vec> kept; };
+    struct Sparse { StaticLU lu; Rows rows; Vec factor; double alpha = 0; };
     std::map<int, std::unique_ptr<Sparse>> sparse;
     Sparse& factor_of(int b) {
         auto& found = sparse[b];
@@ -95,7 +94,7 @@ struct Relaxation {
         return *found;
     }
     // Slopes go to a dense matrix, or for a large block to the entries of its rows.
-    Vec entry, slopes;
+    Vec entry;
     void add(const Sparse* s, int n, int row, int col, double v) {
         if (!s) { A[row * n + col] += v; return; }
         const auto from = s->rows.column.begin() + s->rows.start[row], to = s->rows.column.begin() + s->rows.start[row + 1];
@@ -180,7 +179,8 @@ struct Relaxation {
         Sparse* large = n > 6 || block.mesh ? &factor_of(b) : nullptr;
         Ints late;
         std::vector<Linear> old;
-        bool whole = !block.mesh, failed = false;            // whole: with the transistors' slopes
+        bool failed = false, renew = false;
+        double last = 1e300;
         for (int iteration = 1;; iteration++) {
             late.clear(); points.clear(); old.clear();
             for (int i : block.devices) {
@@ -197,7 +197,6 @@ struct Relaxation {
             if (!late.empty()) run.evaluate_devices(lane, late, points);
             for (size_t j = 0; j < old.size(); j++) rule.learn(curve[late[j]], lane.device[late[j]].model, old[j]);
             together[((long)block.level << 40) | ((long)k << 20) | iteration] += late.size();
-            if (!whole) slopes.assign(n, 0);
             if (large) entry.assign(large->rows.column.size(), 0); else A.assign(n * n, 0);
             y.assign(n, 0);
             for (int i : block.devices) {
@@ -212,8 +211,7 @@ struct Relaxation {
                     for (int q = 0; q < 4; q++) {
                         const double slope = m.g[4 * r + q] + alpha * m.c[4 * r + q];
                         f += slope * d[q];
-                        if (!whole && node[q] == node[r]) slopes[row] += std::fabs(slope);
-                        if (column[node[q]] >= 0 && whole) add(large, n, row, column[node[q]], slope);
+                        if (column[node[q]] >= 0) add(large, n, row, column[node[q]], slope);
                     }
                     y[row] -= f;
                 }
@@ -227,27 +225,22 @@ struct Relaxation {
             for (int i : block.resistors) two(c.resistors[i], 1 / c.resistors[i].value);
             for (int i : block.capacitors) two(c.capacitors[i], alpha * c.capacitors[i].value);
             for (int j = 0; j < n; j++) y[j] -= history[j];
-            if (!whole && iteration == 1) {
-                Vec& factor = large->kept[alpha];
-                if (factor.empty()) { large->lu.factor(entry, factor, run.count); run.count.notes["mesh_factors"]++; }
-                large->lu.solve(entry, factor, slopes, run.count);
-                for (double v : slopes) whole = whole || !(std::fabs(v) <= .25);
-                if (whole) { run.count.notes["mesh_whole"]++; iteration = 0; continue; }
-            }
+            bool exact = true;                                  // solved with this iterate's own matrix
             long pairs = (long)n * n * n / 3 + 1, entries = (long)n * n + n;
             if (!large) {
                 if (!solve_dense(n, A, y)) refuse("a block's matrix is singular");
                 run.count.factor_pairs += pairs; run.count.solve_entries += entries;
             } else {
+                exact = false;
                 const Counts was = run.count;
-                Vec* factor = &large->factor;
-                if (!whole) {
-                    factor = &large->kept[alpha];
-                    if (factor->empty()) { large->lu.factor(entry, *factor, run.count); run.count.notes["mesh_factors"]++; }
-                    if (large->kept.size() > 40) { Vec keep = *factor; large->kept.clear(); factor = &(large->kept[alpha] = keep); }
-                    run.count.notes["mesh_solves"]++;
-                } else large->lu.factor(entry, *factor, run.count);
-                large->lu.solve(entry, *factor, y, run.count);
+                if (!block.mesh || renew || large->factor.empty() || std::fabs(alpha / large->alpha - 1) > .3) {
+                    large->lu.factor(entry, large->factor, run.count);
+                    large->alpha = alpha;
+                    exact = true;
+                    if (block.mesh) run.count.notes["mesh_factors"]++;
+                }
+                if (block.mesh) run.count.notes["mesh_solves"]++;
+                large->lu.solve(entry, large->factor, y, run.count);
                 pairs = run.count.factor_pairs - was.factor_pairs;
                 entries = (run.count.solve_entries - was.solve_entries) / 2 + (run.count.factor_entries - was.factor_entries) / 2;
             }
@@ -260,7 +253,9 @@ struct Relaxation {
                 lane.x[m] += std::min(std::max(y[j], -.3), .3);
             }
             run.count.notes["block_iterations"]++;
-            if (worst <= enough) break;
+            if (worst <= enough && (exact || worst <= .05 * enough || (iteration > 1 && worst <= .5 * last))) break;
+            renew = !exact && iteration > 1 && worst > .5 * last;
+            last = worst;
             if (iteration == 60) { run.count.notes["blocks_not_solved"]++; failed = true; break; }
 
         }

@@ -7,6 +7,12 @@
 //   floor=node|flow         D-L7: internal nodes judged with vntol and given gmin (node), or as currents (flow: the core)
 //   limiter=none|pnjlim|loadline   for the diodes: ngspice's pnjlim, or r1-A7's exact crossing with the load line
 //   least=100               dec-C2: the least iterations a rung may take (ngspice: 100)
+//   ladder=diagonal|device|transient   the rung after plain Newton: ngspice's diagonal gmin, the models' own, or a
+//                           pseudo-transient (a capacitor at every node, implicit steps that grow while they converge); from=last: in a sweep, from the last point
+//   elim=1                  ES-elim: before every iteration each device's internal nodes are solved, its terminals held
+//   mismatch=0.05           r3-X11: twenty samples of the circuit, started two ways from the nominal solution
+//   sweep=60                cA01-arc: the source `in` up and down over so many points, each started from the last
+//   arc=1 reach=0.02        cA01-arc itself: past a fold along the solution curve; ladder= only where that fails
 //   deck=<file>             write the same circuit as an ngspice deck and stop
 //   print=1                 the node voltages too
 #include "osdi.h"
@@ -140,6 +146,11 @@ static Circuit build(const std::string& name) {
     } else if (kind == "feedback") {                            // inverters each biased by its own resistor, coupled by resistors
         c.v("vdd", supply); c.v("in", .5);
         for (int k = 0; k < n; k++) { c.r(k ? at("o", k - 1) : "in", at("a", k), 10e3); c.r(at("a", k), at("o", k), 100e3); inverter(c, at("a", k), at("o", k)); }
+    } else if (kind == "schmitt") {                             // six transistors, a fold at each edge
+        c.v("vdd", supply); c.v("in", 0);
+        mos(c, false, 2, "p1", "in", "vdd", "vdd"); mos(c, false, 2, "o0", "in", "p1", "vdd"); mos(c, false, 4, "0", "o0", "p1", "vdd");
+        mos(c, true, 1, "n1", "in", "0", "0"); mos(c, true, 1, "o0", "in", "n1", "0"); mos(c, true, 2, "vdd", "o0", "n1", "0");
+        inverter(c, "o0", "o1");
     } else if (kind == "string") {                              // diodes in series, each with a leak across it, from 5 V a diode
         c.v("in", .8 * n + 4); c.r("in", "n0", 1e3);
         for (int k = 0; k < n; k++) { diode(c, at("n", k), k + 1 < n ? at("n", k + 1) : "0"); c.r(at("n", k), "0", 1e6); }
@@ -202,6 +213,11 @@ struct Simulation {
     std::vector<int> diagonal;
     Vec right, x;
     double diagonal_gmin = 0, factor = 1;
+    Vec last_point;                                             // from=last: a sweep's pseudo-transient starts at its last point
+    Vec anchor;                                                 // pseudo-transient: where the node capacitors stood
+    const bool eliminate = number("elim", 0);
+    std::vector<std::vector<int>> inside;                       // by device: its own internal unknowns
+    long local_iterations = 0;
     bool ladder = false;
     long iterations = 0, limited = 0, factors = 0;
     double largest_move = 0;
@@ -251,9 +267,11 @@ struct Simulation {
                 for (uint32_t j = 0; j < o->num_nodes; j++) { if (map[j] == from) map[j] = to; else if (map[j] > from && map[j] != UINT32_MAX) map[j]--; }
                 left--;
             }
+            inside.emplace_back();
             std::vector<int> ids(d.terminals.begin(), d.terminals.end());
             for (uint32_t i = terminals; i < left; i++) {
                 ids.push_back(c.node_names.size());
+                inside.back().push_back(c.node_names.size());
                 bool flow = false;
                 for (uint32_t j = 0; j < o->num_nodes; j++) if (map[j] == i) flow |= o->nodes[j].is_flow;
                 c.node_names.push_back("#"); c.is_flow.push_back(flow); c.internal.push_back(1);
@@ -309,6 +327,94 @@ struct Simulation {
         return g > 0 ? 1 / g : 1e12;
     }
 
+    // The internal nodes of every device, with its terminals held: they meet no other device.
+    void solve_inside() {
+        OsdiSimInfo info{};
+        info.paras = simulator();
+        Vec state(64);
+        info.prev_state = info.next_state = state.data();
+        info.flags = CALC_RESIST_JACOBIAN | CALC_RESIST_RESIDUAL | ANALYSIS_DC | ANALYSIS_STATIC | CALC_OP;
+        for (size_t k = 0; k < c.devices.size(); k++) {
+            const std::vector<int>& own = inside[k];
+            const int m = own.size();
+            if (!m) continue;
+            Device& d = c.devices[k];
+            const OsdiDescriptor* o = d.card->library->d;
+            for (int iteration = 0; iteration < 20; iteration++) {
+                std::fill(entry.begin(), entry.end(), 0);
+                Vec f(n, 0);
+                info.prev_solve = x.data();
+                o->eval(nullptr, d.instance, d.card->model, &info);
+                o->load_jacobian_resist(d.instance, d.card->model);
+                o->load_residual_resist(d.instance, d.card->model, f.data());
+                local_iterations++;
+                Vec a(m * m), y(m);
+                for (int r = 0; r < m; r++) { y[r] = -f[own[r]]; for (int q = 0; q < m; q++) for (int p = start[own[q]]; p < start[own[q] + 1]; p++) if (row[p] == own[r]) a[r * m + q] = entry[p]; }
+                bool good = true;
+                for (int i = 0; i < m && good; i++) {
+                    int pivot = i;
+                    for (int r = i + 1; r < m; r++) if (std::fabs(a[r * m + i]) > std::fabs(a[pivot * m + i])) pivot = r;
+                    if (!(std::fabs(a[pivot * m + i]) > 0)) { good = false; break; }
+                    if (pivot != i) { for (int q = 0; q < m; q++) std::swap(a[i * m + q], a[pivot * m + q]); std::swap(y[i], y[pivot]); }
+                    for (int r = i + 1; r < m; r++) { const double l = a[r * m + i] / a[i * m + i]; for (int q = i; q < m; q++) a[r * m + q] -= l * a[i * m + q]; y[r] -= l * y[i]; }
+                }
+                if (!good) break;
+                double move = 0;
+                for (int i = m - 1; i >= 0; i--) { for (int q = i + 1; q < m; q++) y[i] -= a[i * m + q] * y[q]; y[i] /= a[i * m + i]; }
+                for (int i = 0; i < m; i++) { if (!std::isfinite(y[i])) return; const double step = std::min(std::max(y[i], -1.), 1.); x[own[i]] += step; move = std::max(move, std::fabs(step)); }
+                if (move < 1e-7) break;
+            }
+        }
+    }
+
+    // Pseudo-arc-length in (x, source `in`): from `x` at `from`, first along `step`, until the source passes `target` on its
+    // way out. Each iteration is one system with two right-hand sides (here two calls, counted once).
+    bool arc(int in, double from, double target, const Vec& step, double reach) {
+        const double way = target > from ? 1 : -1;
+        Vec at = x, tangent = step;
+        double v = from, dv = target - from, size = reach;
+        bool turned = false;
+        const auto normal = [&](Vec& t, double& tv) { double sum = tv * tv; for (int i = 1; i < n; i++) if (!c.internal[i]) sum += t[i] * t[i]; const double by = 1 / std::sqrt(sum); for (double& u : t) u *= by; tv *= by; };
+        normal(tangent, dv);
+        for (int k = 0; k < 4000 && iterations < 100000; k++) {
+            double u = v + size * dv;
+            x = at;
+            for (int i = 1; i < n; i++) x[i] += size * tangent[i];
+            bool good = false;
+            const long before = iterations;
+            for (int tries = 0; tries < 12; tries++) {
+                Vec a, z;
+                bool stopped;
+                const long counted = iterations;
+                c.held[in] = u;
+                if (!iterate(a, stopped)) break;
+                c.held[in] = u + 1e-3;
+                if (!iterate(z, stopped)) break;
+                iterations = counted + 1;
+                double left = size, slope = dv;
+                for (int i = 1; i < n; i++) z[i] = (z[i] - a[i]) / 1e-3;
+                left -= dv * (u - v);
+                for (int i = 1; i < n; i++) if (!c.internal[i]) { left -= tangent[i] * (a[i] - at[i]); slope += tangent[i] * z[i]; }
+                const double du = left / slope;
+                double worst = std::fabs(du) / 1e-5;
+                for (int i = 1; i < n; i++) { const double next = a[i] + du * z[i]; if (!c.internal[i]) worst = std::max(worst, std::fabs(next - x[i]) / (1e-3 * std::max(std::fabs(next), std::fabs(x[i])) + 1e-6)); x[i] = next; }
+                u += du;
+                if (!std::isfinite(worst) || worst > 1e7) break;
+                if (worst <= 1) { good = true; break; }
+            }
+            if (!good) { size *= .5; if (size < 1e-6) return false; continue; }
+            Vec t = x;
+            for (int i = 1; i < n; i++) t[i] -= at[i];
+            double tv = u - v;
+            normal(t, tv);
+            if (tv * way < 0) turned = true;
+            if (turned && tv * way > 0 && (u - target) * way >= 0) { c.held[in] = target; return newton(100, false); }
+            tangent = t; dv = tv; at = x; v = u;
+            if (iterations - before <= 3) size = std::min(size * 2, .5);
+        }
+        return false;
+    }
+
     // One linear system for the new voltages. False where the matrix is singular or the answer no number.
     bool iterate(Vec& next, bool& stopped) {
         std::fill(entry.begin(), entry.end(), 0);
@@ -334,7 +440,7 @@ struct Simulation {
         }
         for (auto& r : c.resistors) { const double g = 1 / r.ohms; *place(r.a, r.a) += g; *place(r.b, r.b) += g; *place(r.a, r.b) -= g; *place(r.b, r.a) -= g; }
         for (auto& i : c.currents) { right[i.a] -= factor * i.amperes; right[i.b] += factor * i.amperes; }
-        for (int i = 1; i < n; i++) if (!(c.internal[i] && (floor == "flow" || c.is_flow[i]))) entry[diagonal[i]] += diagonal_gmin;
+        for (int i = 1; i < n; i++) if (!(c.internal[i] && (floor == "flow" || c.is_flow[i]))) { entry[diagonal[i]] += diagonal_gmin; if (!anchor.empty()) right[i] += diagonal_gmin * anchor[i]; }
         if (setting) for (auto& [node, volts] : c.nodesets) hold(node, volts * factor, 1e10);
         for (auto& [node, volts] : c.held) hold(node, volts * factor, 1);
         hold(0, 0, 1);
@@ -369,6 +475,7 @@ struct Simulation {
         for (int k = 1;; k++) {
             Vec next;
             bool stopped = false;
+            if (eliminate) solve_inside();
             if (!iterate(next, stopped)) return false;
             if (k > most) return false;
             double move = 0;
@@ -402,6 +509,26 @@ struct Simulation {
     std::string solve() {
         if (newton(100, true)) return "plain";
         ladder = true;
+        const std::string rung = word("ladder", "diagonal");
+        if (rung == "transient") {
+            if (word("from", "zero") == "last" && !last_point.empty()) x = last_point;
+            else { std::fill(x.begin(), x.end(), 0); for (auto& j : junctions) j.last = 0; }
+            anchor = x;
+            diagonal_gmin = 1;                                  // C / h: a second Newton step is a longer time step
+            double grow = 10;
+            Vec stood = x;
+            for (int k = 0; k < 2000 && iterations < 100000; k++) {
+                const long before = iterations;
+                if (newton(50, k == 0)) {
+                    anchor = stood = x;
+                    if (diagonal_gmin < 1e-13) { anchor.clear(); diagonal_gmin = 0; ladder = false; return newton(100, false) ? "transient" : "failed"; }
+                    if (iterations - before > 12) grow = std::max(std::sqrt(grow), 1.2); else grow = std::min(grow * std::sqrt(grow), 10.);
+                    diagonal_gmin /= grow;
+                } else { x = stood; diagonal_gmin *= grow; grow = std::max(std::sqrt(grow), 1.1); diagonal_gmin /= grow; if (grow <= 1.1) break; }
+            }
+            return "failed";
+        }
+        double& diagonal_gmin = rung == "device" ? gmin : this->diagonal_gmin;
         double target = 1e-12, step = 10, reached = 1e-2;
         std::fill(x.begin(), x.end(), 0);
         for (auto& j : junctions) j.last = 0;
@@ -427,7 +554,7 @@ struct Simulation {
             }
             if (iterations > 100000) return "endless";
         }
-        diagonal_gmin = 0;
+        diagonal_gmin = rung == "device" ? 1e-12 : 0;
         ladder = false;
         if (arrived && newton(100, false)) return "gmin";
         ladder = true;
@@ -468,11 +595,83 @@ int main(int argc, char** argv) {
     junction = {&diode_library, "junction", {}};
     Simulation s;
     s.c = build(argv[1]);
+    if (options.count("mismatch")) {
+        const double off = number("mismatch", .05);
+        s.prepare();
+        if (s.solve() == "failed") return 1;
+        const Vec nominal = s.x;
+        long plain = 0, moved = 0, failed = 0;
+        double shift = 0;                                       // the farthest a sample's solution lies from the nominal one
+        const int samples = number("samples", 20);
+        srand48(1);
+        for (int k = 0; k < samples; k++) {
+            Circuit other = build(argv[1]);
+            for (Device& d : other.devices) for (auto& [name, value] : d.parameters) if (name == "w") value *= 1 + off * (2 * drand48() - 1);
+            for (int way = 0; way < 2; way++) {
+                Simulation t;
+                t.c = other;
+                t.prepare();
+                t.x = nominal;
+                if (way == 1) {                                 // one solve on the nominal circuit's factor for the sample's residual
+                    Vec next;
+                    bool stopped;
+                    s.x = nominal;
+                    s.iterate(next, stopped);
+                    klu_numeric* numeric = klu_factor(s.start.data(), s.row.data(), s.entry.data(), s.symbolic, &s.common);
+                    t.iterate(next, stopped);
+                    Vec left = t.right;
+                    for (int col = 0; col < t.n; col++) for (int p = t.start[col]; p < t.start[col + 1]; p++) left[t.row[p]] -= t.entry[p] * nominal[col];
+                    klu_solve(s.symbolic, numeric, s.n, 1, left.data(), &s.common);
+                    klu_free_numeric(&numeric, &s.common);
+                    for (int i = 0; i < t.n; i++) t.x[i] += left[i];
+                    t.iterations = 1;
+                }
+                if (!t.newton(100, false)) failed++;
+                (way ? moved : plain) += t.iterations;
+                for (int i = 0; i < t.n; i++) shift = std::max(shift, std::fabs(t.x[i] - nominal[i]));
+            }
+        }
+        printf("{\"circuit\": \"%s\", \"samples\": %d, \"from_nominal\": %.3f, \"predicted\": %.3f, \"failed\": %ld, \"shift\": %.3g}\n", argv[1], samples, double(plain) / samples, double(moved) / samples, failed, shift);
+        return 0;
+    }
+    if (options.count("sweep")) {
+        s.prepare();
+        const int points = number("sweep", 60), in = s.c.index.at("in"), out = s.c.index.at("o0");
+        const double top = number("top", 1.2);
+        s.c.held[in] = 0;
+        s.solve();
+        long most = 0, total = 0, ladders = 0, arcs_lost = 0, lost = 0;
+        Vec landed;                                             // the output at every point plain Newton failed at
+        Vec older = s.x;
+        double trips[2] = {-1, -1}, last = s.x[out];
+        for (int way = 0; way < 2; way++) for (int k = 1; k <= points; k++) {
+            const double v = top * (way ? points - k : k) / points;
+            s.c.held[in] = v;
+            const long before = s.iterations;
+            const Vec from = s.x;
+            if (!s.newton(100, false)) { ladders++;
+                Vec step = from;
+                for (int i = 0; i < s.n; i++) step[i] -= older[i];
+                s.x = from;
+                if (!number("arc", 0) || !s.arc(in, s.c.held[in] - (way ? -top : top) / points, v, step, number("reach", .02))) { s.c.held[in] = v; s.last_point = from; if (s.solve() == "failed") lost++; arcs_lost++; }
+                landed.push_back(s.x[out]);
+            }
+            older = from;
+            total += s.iterations - before;
+            most = std::max(most, s.iterations - before);
+            if (std::fabs(s.x[out] - last) > .5) trips[way] = v;
+            last = s.x[out];
+        }
+        printf("{\"circuit\": \"%s\", \"points\": %d, \"up\": %.4f, \"down\": %.4f, \"iterations\": %ld, \"most\": %ld, \"ladders\": %ld, \"without_arc\": %ld, \"failed\": %ld, \"landed\": [", argv[1], points, trips[0], trips[1], total, most, ladders, arcs_lost, lost);
+        for (size_t i = 0; i < landed.size(); i++) printf("%s%.6f", i ? ", " : "", landed[i]);
+        printf("]}\n");
+        return 0;
+    }
     if (options.count("deck")) { write_deck(s.c, options["deck"]); return 0; }
     const int outer = s.c.node_names.size();
     s.prepare();
     const std::string how = s.solve();
-    printf("{\"circuit\": \"%s\", \"how\": \"%s\", \"iterations\": %ld, \"limited\": %ld, \"over_10V\": %ld, \"over_1kV\": %ld, \"largest\": %.3g, \"unknowns\": %d", argv[1], how.c_str(), s.iterations, s.limited, s.over_10, s.over_1000, s.largest_move, s.n - 1);
+    printf("{\"circuit\": \"%s\", \"how\": \"%s\", \"iterations\": %ld, \"limited\": %ld, \"over_10V\": %ld, \"over_1kV\": %ld, \"largest\": %.3g, \"unknowns\": %d, \"inner\": %.2f", argv[1], how.c_str(), s.iterations, s.limited, s.over_10, s.over_1000, s.largest_move, s.n - 1, double(s.local_iterations) / std::max<size_t>(1, s.c.devices.size()));
     if (number("again", 0)) {                                   // does plain Newton stay where this ended?
         const Vec end = s.x;
         s.rule = "none"; s.limiter = "none";

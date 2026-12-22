@@ -68,13 +68,15 @@ Topic file: [02-formulations.md](../02-formulations.md). Two questions are asked
 - **Improve or reopen.** Only if charges, not voltages, are what a method must carry between steps (an exact charge ledger in a window). Then MNA with `q` as an output already has them.
 - **Evidence.** measured (toy), unknown count argued. [r3 formulations 2.3 MONA](../sources/r3/formulations/REPORT.md#23-mona-tested-numerically-f1b_monapy-parts-1-and-2); [F06 6. Strengths](../sources/collection/formulations/06-mona-magnetic-oriented-nodal.md#6-strengths-and-weaknesses).
 
-### cF07 Acausal equations sorted before simulation: OPEN: re-judge
+### cF07 Acausal equations sorted before simulation: TAKEN
+
+**2026-12-22, campaign.** Sorting unknowns into a block triangle is the block order of [r5w-order](04b-parallel-in-time.md#r5w-order-wave-order-in-time-taken): on logic it leaves 3,000 blocks of one or two unknowns in 24 levels, and each block's few unknowns are solved directly. Exact block triangularity does not exist in a transistor circuit (gate capacitances couple back), so the order serves a relaxation, not an elimination. A card takes a level as one launch. [report](../../../research/campaign/iterations/REPORT.md).
 
 - **What it is.** Match equations to unknowns, sort them into block lower triangular order, and solve each block alone; inside a block guess a few "tearing" variables and compute the rest. On the shared circuit the transistor pair becomes one scalar unknown and converges in 2 iterations, because the logarithm absorbs the exponential.
 - **Reasoning.** Rejected for speed by argument: compile time grows quickly, there is no noise or periodic analysis, and torn equations can be fragile.
 - **Assumed; does it still hold?** The rejection was of the whole toolchain. **Its core idea was taken twice under other names**: the wave order of the operating point ([r3-P4](03-operating-point-and-newton.md#r3-p4-wave-order-start-taken)) is this sorting, found again from the DC graph, and it cut a 10,000-transistor operating point from 412 iterations to 2. The same sorting of a time step, or of a window, has not been tried: with gate-to-drain capacitance every net feeds back a little, so the blocks are not exact, only a good order for a sweep.
 - **Lesson.** A formulation discarded whole can hold the best idea of the study. Ask what its mechanism is before closing it.
-- **Improve or reopen.** See [r5w-order](04b-parallel-in-time.md#r5w-order-wave-order-in-time-open): relax a window block by block in signal-flow order and count sweeps.
+- **Improve or reopen.** See [r5w-order](04b-parallel-in-time.md#r5w-order-wave-order-in-time-taken): relax a window block by block in signal-flow order and count sweeps.
 - **Evidence.** argued; mechanism measured in the core for DC. [F07 3. Structural](../sources/collection/formulations/07-acausal-equation-based-dae.md#3-structural-analysis-of-the-shared-circuit); [F07 4. Walk-through](../sources/collection/formulations/07-acausal-equation-based-dae.md#4-walk-through-tearing-the-22-loop); [r3 formulations 2.5 Verdict](../sources/r3/formulations/REPORT.md#25-verdict-per-formulation-and-hardware-class).
 
 ### cF07-index Index reduction by differentiating equations: DISCARDED
@@ -197,6 +199,6 @@ Topic file: [02-formulations.md](../02-formulations.md). Two questions are asked
 - **What it is.** The same elimination seen as an ordering: linear-only unknowns first, so their part of the factor is redone only when the step size changes.
 - **Reasoning.** Closed as a separate item because a linear-first ordering with partial refactoring already leaves 1.4% of columns a normal iterate on `tran_post_200`; what remains is the solve.
 - **Assumed; does it still hold?** Partial refactoring was then found to compete with the lane factor and was not built ([r5t-R5](04a-steps-and-skipping.md#r5t-r5-partial-refactor-discarded)), so the reason given for closing this one no longer stands.
-- **Lesson.** Closed because a second idea would cover it, and the second idea was closed later. Three discards in round 5 have that shape (this one, [r5t-C7](03-operating-point-and-newton.md#r5t-c7-skip-the-confirming-iterate-on-an-estimate-of-curvature-open-re-judge), [r3-dedup](04a-steps-and-skipping.md#r3-dedup-unique-state-evaluation-p2-open-arrays-worth-it-on-a-processor)).
+- **Lesson.** Closed because a second idea would cover it, and the second idea was closed later. Three discards in round 5 have that shape (this one, [r5t-C7](03-operating-point-and-newton.md#r5t-c7-skip-the-confirming-iterate-on-an-estimate-of-curvature-discarded), [r3-dedup](04a-steps-and-skipping.md#r3-dedup-unique-state-evaluation-p2-open-arrays-worth-it-on-a-processor)).
 - **Improve or reopen.** As [r5s-S7](02a-formulations.md#r5s-s7-ladder-condensation-open), on irregular wires.
 - **Evidence.** argued from counts. [r5 timeloop 1. Candidates](../sources/r5/timeloop/REPORT.md#1-candidates); [r5 timeloop 2.4 R5 and R6](../sources/r5/timeloop/REPORT.md#24-r5-and-r6); [r5 check 7. Interactions](../sources/r5/check/REPORT.md#7-interactions).

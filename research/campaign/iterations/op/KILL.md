@@ -11,3 +11,22 @@ bridge-1, 3, 6, clamps-4, 16, logdac-8, 16. Totals are sums of iterations; "conv
 | r1-A7 | under 20% fewer iterations than pnjlim over set D |
 | D-L7 | judging internal nodes as nodes (floor=node) against as currents (floor=flow) changes neither convergence nor 5% of set P's iterations |
 | dec-C2 | no more than one circuit of either set loses convergence or 20% of its iterations when a rung may stop at its own limit (least=50 and least=0) |
+
+Added at 14:36 (the commit's time), before any of these options was run (that no circuit of sets P, B and D fails both ladders was already known):
+
+| Idea | Option of `op.cpp` | Killed if |
+|---|---|---|
+| dec-C3, the device gmin rung | `ladder=device` | over the circuits that need a ladder it takes no fewer iterations than the diagonal rung and saves no circuit |
+| D-C3o, dec-C3, the operating point by transient | `ladder=transient` (a capacitor at every node, implicit steps that grow while they converge) | no circuit needs it, and it takes more iterations than the ladder on those that need one |
+| ES-elim | `elim=1`: each device's internal nodes solved with its terminals held, before every iteration | under 20% fewer iterations on set P or set B |
+| r3-X11 | `mismatch=0.05`: 20 samples with every width off by up to 5%, from the nominal solution, against the start moved by one solve on the nominal factor | under 1.3x fewer iterations, that solve counted as one |
+| cA01-arc | `sweep=60`: a Schmitt trigger's input up and down, each point from the last | the plain sweep passes both folds, within one point of where a sweep of ten times the points has them, in at most 100 iterations a point |
+
+Two repairs, before their first run: the pseudo-transient may start a sweep's point from the last one (`from=last`), killed for
+folds if a point past a fold still costs over half of the ladder's iterations or lands on another branch; ES-elim beside the clamp
+counts the inner evaluations a device too (`inner`), killed if outer iterations plus inner evaluations are not fewer than without it.
+
+cA01-arc was not killed by its line above (343 iterations at the worst point), so the step itself is built, `arc=1`: where a
+sweep's plain Newton fails, pseudo-arc-length from the last two points until the source comes past the point asked for. Before its
+first run: killed if past the folds it takes no fewer iterations than the device gmin rung started from zero (240 at 60 points), or
+ends on another branch than that rung.

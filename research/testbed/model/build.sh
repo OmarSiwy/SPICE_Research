@@ -10,10 +10,12 @@ data=${TESTBED_DATA:-/home/claude/work/testbed-data}/model
 cp "$here/lib.zig" "$data/lib.zig"
 cd "$data"
 sha256sum -c "$here/generated.sha256"
+python3 "$here/two.py"
 python3 -m ziglang build-lib -dynamic -OReleaseFast -fstrip -j1 -lc \
-  --dep contract --dep vera_abi --dep generated --dep kernel_folded --dep kernel_flags -Mroot=lib.zig \
+  --dep contract --dep vera_abi --dep generated --dep kernel_folded --dep kernel_flags --dep kernel_two -Mroot=lib.zig \
   -Mcontract=contract/contract.zig -Mvera_abi=abi.zig --dep contract -Mgenerated=bsim4va.zig \
   --dep contract -Mkernel_folded=kernel_folded.zig --dep contract -Mkernel_flags=kernel_flags.zig \
+  --dep contract -Mkernel_two=kernel_two.zig \
   --cache-dir cache -femit-bin=libmodel.so
 ln -sf libmodel.so libroot.so   # the soname Zig gives it: the root module
 sha256sum libmodel.so

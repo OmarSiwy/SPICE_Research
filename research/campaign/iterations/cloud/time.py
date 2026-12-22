@@ -20,7 +20,7 @@ import cases  # noqa: E402
 case, threads, options = sys.argv[1], [int(t) for t in sys.argv[2].split(",")], sys.argv[3:]
 repeats = int(os.environ.get("REPEATS", "3"))
 own.need([case])
-PROGRAM = os.path.join(cases.DATA, "build", "testbed")
+PROGRAM = os.environ.get("PROGRAM", os.path.join(cases.DATA, "build", "testbed"))
 ORACLE = "/home/claude/work/r4/oracle"
 
 
@@ -49,7 +49,7 @@ def ours(cores, extra=()):
     return json.loads(done.stdout)
 
 
-sides = {"ngspice KLU, 1": lambda: ngspice("ng", "klu", 1)[0], "ngspice Sparse, 1": lambda: ngspice("ng", "sparse", 1)[0]}
+sides = {"ngspice KLU, 1": lambda: ngspice("ng", "klu", 1)[0], **({} if os.environ.get("NO_SPARSE") else {"ngspice Sparse, 1": lambda: ngspice("ng", "sparse", 1)[0]})}
 if max(threads) > 1:
     sides[f"ngspice OpenMP KLU, {max(threads)}"] = lambda: ngspice("ng-omp", "klu", max(threads))[0]
 for t in threads:
