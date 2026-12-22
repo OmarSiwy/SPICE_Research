@@ -2165,10 +2165,20 @@ plan prints it. A card has no fallback, and a row that covers its kernel
 alone (`covers = .kernel`) is a floor: neither moves work.
 A model's calibration row times VerA's evaluation, whatever kernel would
 serve its card; before, it could time a kernel.
-Open: this host's own rows for the kernels, measured with `zig build
-calibrate` at 1, 100, 1,000, 10,000 and 100,000 instances, and with them
-which plans change. Until they are in `src/bench/machine.zon`, a kernel is
-priced at VerA's row and runs at the build's width.
+**This host's rows** (22 Dec, `calibrate` at e922f87) give the device stage of
+one batch on one thread, ns an instance at 100, 1,000 and 10,000: bench 103,
+102, 108; bare 97, 98, 110; PTM45 155, 160, 179; by flags only 138, 134, 145
+and 135, 131, 143. Six turns were taken; two were certified alone on the
+machine and they disagree by up to 24% on some rows (`bare` at 1,000:
+104 and 126), so being alone in this guest is not being alone on its host.
+Interference only adds time, so a row is the least of the turns' medians and
+is written only where a second turn is within 5%: 120 of 147 rows, and all of
+those five shapes up to 10,000. The factor's pair price was not confirmed
+(0.42 and 0.56) and stays as it was, with every row of another model.
+What it changes in a plan here: `model_width` goes from 4, the build's
+default, to 8 wherever a BSIM4 is on one of those five shapes, and the
+evaluate estimate from VerA's row (about 1,000 ns an instance) to about 100.
+`lane_width` stays 4 and `threads` 1.
 
 ## Depth: ordering, supernodes, solve forms, the factor cache (plan phase 4a)
 
