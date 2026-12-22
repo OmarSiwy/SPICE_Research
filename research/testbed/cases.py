@@ -2,6 +2,9 @@
 """The circuits of the testbed and ngspice's answers to them, made once.
 
     python3 cases.py [case ...]      make what is missing (all: about an hour, 3 GB of scratch at most)
+    python3 cases.py piece <case> <cap in ps> [rung]
+                                     one of the runs behind a large case's fine table, kept until the table is made: a
+                                     job of minutes where the whole takes half an hour
     python3 cases.py check           the stored decks and references against cases.json
 
 A transient case leaves in $TESTBED_DATA/cases: `<case>.txt` (what the testbed reads), `<case>.ngspice` (stock ngspice
@@ -11,9 +14,11 @@ ngspice reports and the hash of every file go into cases.json, which is in the r
 
 The circuits are those of ../vs-ngspice/compare.py; the variants below are the testbed's.
 """
+import contextlib
 import hashlib
 import json
 import os
+import shutil
 import sys
 import tempfile
 
@@ -294,7 +299,8 @@ def make(name, as_operating_point, record):
     entry = record.setdefault(name, {"files": {}})
     kind = "op" if as_operating_point else d.analysis[0]
     wanted = {"op": [".op"], "dc": [".ngspice"], "tran": [".ngspice", ".fine"]}[kind]
-    with tempfile.TemporaryDirectory(dir=DATA) as work:
+    pieces = os.path.join(DATA, "pieces", name)
+    with (contextlib.nullcontext(pieces) if os.path.isdir(pieces) else tempfile.TemporaryDirectory(dir=DATA)) as work:
         for suffix in wanted:
             if os.path.exists(base + suffix) and suffix in entry["files"] and (suffix != ".fine" or is_made(base + suffix, entry)):
                 continue
@@ -325,6 +331,8 @@ def make(name, as_operating_point, record):
             elif suffix == ".ngspice":
                 entry["tran"] = {"steps": int(usage["Accepted timepoints"]) - 1, "rejected": int(usage["Rejected timepoints"]), "iterations": int(usage["Transient iterations"])}
             print(name, suffix, {k: v for k, v in entry.items() if k != "files"}, flush=True)
+    if os.path.isdir(pieces) and "fine" in entry:
+        shutil.rmtree(pieces)
     entry["files"][".txt"] = digest(base + ".txt")
     json.dump(record, open(RECORD, "w"), indent=1, sort_keys=True)
 
@@ -336,6 +344,15 @@ def main():
                if not os.path.exists(os.path.join(DATA, "cases", name + suffix)) or digest(os.path.join(DATA, "cases", name + suffix)) != want]
         print("\n".join(bad) or f"{len(record)} cases as recorded")
         return 1 if bad else 0
+    if sys.argv[1:2] == ["piece"]:
+        name, cap = sys.argv[2], float(sys.argv[3]) * 1e-12
+        d = describe(name)
+        d.watch = list(d.nodes)
+        folder = os.path.join(DATA, "pieces", name)
+        os.makedirs(folder, exist_ok=True)
+        done = fine.run(d, float(f"{cap:.12g}"), folder, 500, int(sys.argv[4]) if len(sys.argv) > 4 else 0)
+        print(name, sys.argv[3], "ps", done[1:] if done else "finishes at no tolerance")
+        return 0 if done else 1
     for group, sizes in GROUPS.items():
         for name in [n for size in sizes for n in size]:
             if len(sys.argv) == 1 or name in sys.argv[1:]:

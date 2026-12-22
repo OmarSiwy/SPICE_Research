@@ -76,22 +76,36 @@ def raw(path):
     return np.memmap(path, np.float64, "r", start, shape)
 
 
-def run(d, cap, work, part):
-    """ngspice on `d` with steps of at most `cap`: a raw file for every `part` nodes, and the tolerances it finished with."""
-    out = os.path.join(work, f"fine{cap:g}")
-    files = [f"{out}.{k}" for k in range((len(d.nodes) + part - 1) // part)]
+LADDER = ((1e-12, 1e-15), (1e-12, 1e-14), (1e-11, 1e-13), (1e-10, 1e-12))      # vntol, abstol
+kept_rung = [0]                     # a finer step never finishes at a tolerance a coarser one could not reach
+
+
+def names(d, cap, work, part):
+    return [os.path.join(work, f"fine{cap:g}.{k}") for k in range((len(d.nodes) + part - 1) // part)]
+
+
+def run(d, cap, work, part, first=None):
+    """ngspice on `d` with steps of at most `cap`: a raw file for every `part` nodes, and the tolerances it finished with. A run
+    whose files and `.done` note already lie in `work` is taken as it is (`cases.py piece`)."""
+    files = names(d, cap, work, part)
+    note = os.path.join(work, f"fine{cap:g}.done")
+    if os.path.exists(note):
+        return files, *(float(v) for v in open(note).read().split())
     writes = ["set filetype=binary"] + [f"write {file} " + " ".join(f"v({n})" for n in d.nodes[k * part:(k + 1) * part]) for k, file in enumerate(files)]
     plain = f"tran {d.analysis[1]!r} {d.analysis[2]!r}"
-    for volts, amperes in ((1e-12, 1e-15), (1e-12, 1e-14), (1e-11, 1e-13), (1e-10, 1e-12)):
-        deck = d.ngspice_deck(out).split("\n")
+    for rung in range(kept_rung[0] if first is None else first, len(LADDER)):
+        volts, amperes = LADDER[rung]
+        deck = d.ngspice_deck(os.path.join(work, "unused")).split("\n")
         assert plain in deck
         text = []
         for line in deck:
             if line.startswith(".options klu"):
                 line += f" reltol=1e-9 vntol={volts} abstol={amperes} chgtol=1e-20 trtol=1e9 itl4=200"
             text += writes if line.startswith("wrdata ") else [line + f" 0 {cap!r}" if line == plain else line]
-        compare.run_ngspice(compare.NGSPICE, "\n".join(text), work, "fine")
+        compare.run_ngspice(compare.NGSPICE, "\n".join(text), work, f"fine{cap:g}")
         if os.path.exists(files[0]) and raw(files[0])[-1, 0] > .999 * d.analysis[2]:
+            kept_rung[0] = rung
+            open(note, "w").write(f"{volts} {amperes}")
             return files, volts, amperes
     return None
 
@@ -99,9 +113,10 @@ def run(d, cap, work, part):
 def make(d, stock, path, work, part=500):
     """Writes the fine table of `d` to `path`; `stock` is ngspice's own run at its defaults. Returns the record of how sure
     it is. The caps are halved while the answer leaves more open than SURE and the runs stay small."""
+    kept_rung[0] = 0
     size = d.analysis[2] * len(d.nodes)
     shortest = min([1e-9] + [edge for _, _, _, (kind, v), _ in d.sources if kind == "pulse" for edge in (v[3], v[4])])
-    caps = [1e-12, .5e-12, .25e-12] if size / .125e-12 > 3e7 else [.5e-12, .25e-12, .125e-12]
+    caps = [1e-12, .5e-12, .25e-12] if size / .125e-12 > 2e7 else [.5e-12, .25e-12, .125e-12]
     while caps[2] > shortest / 16:                  # at least sixteen steps on the shortest edge
         caps = [cap / 2 for cap in caps]
     while True:
