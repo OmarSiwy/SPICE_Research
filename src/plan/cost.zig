@@ -62,8 +62,6 @@ pub const default_nanoseconds_per_output = struct {
     pub const in_lanes: f64 = 2;
     pub const alone: f64 = 8;
 };
-/// The outputs a model whose features do not count them is taken to stage: a transistor kernel's.
-const uncounted_outputs = 20;
 
 /// One evaluation pass of one model on one host core, never without a price.
 pub const ModelPrice = struct {
@@ -105,6 +103,15 @@ pub const LanePrice = struct {
     host_part_seconds: ?f64,
 };
 
+/// One evaluation pass of one lane's instances of `model` on `card`, the
+/// round trip included, and what it rests on; `covers` says whether it is
+/// the whole pass or a floor under it. Null where the card has no row of
+/// this very kernel: no other row stands in on a card.
+pub const CardPrice = struct { microseconds: f64, basis: Basis, covers: machine.Coverage };
+
+/// The outputs a model whose features do not count them is taken to stage: a transistor kernel's.
+const uncounted_outputs = 20;
+
 /// What one thread count costs on the host, as far as rows can say.
 const ThreadCost = struct {
     /// One pass plus one refactor of one lane; the refactor where it has a price.
@@ -136,12 +143,6 @@ pub fn modelPrice(host: *const Host, model: *const ModelCount) ModelPrice {
     const outputs: f64 = @floatFromInt(if (model.outputs == 0) uncounted_outputs else model.outputs);
     return .{ .microseconds = toFloat(model.instances) * outputs * each * 1e-3, .basis = .class_default, .scaling = scaling };
 }
-
-/// One evaluation pass of one lane's instances of `model` on `card`, the
-/// round trip included, and what it rests on; `covers` says whether it is
-/// the whole pass or a floor under it. Null where the card has no row of
-/// this very kernel: no other row stands in on a card.
-pub const CardPrice = struct { microseconds: f64, basis: Basis, covers: machine.Coverage };
 
 /// The price of `instances` of `model`, instances times lanes, on `card`.
 /// Asserts that there is an instance.
