@@ -41,6 +41,8 @@ pub const Sizes = struct {
     stream_elements: usize,
     /// Timed runs of each measurement.
     repeats: u32,
+    /// Timed runs a short pass of a model may take: a shared host disturbs it more.
+    short_repeats: u32,
 };
 
 /// SPICE's pivot thresholds (`pivrel`, `pivtol`): every factor the
@@ -51,10 +53,8 @@ pub const pivoting: sparse_lu.Pivoting = .{ .relative = 1e-3, .absolute = 1e-13 
 const width_lanes = 8;
 /// The most instances a model's width is chosen on.
 const width_instances = 1000;
-/// Instances a row's runs evaluate together at least, and the most runs of
-/// one row: a short pass repeats more, since a shared host disturbs it more.
-const row_instances = 100_000;
-const row_repeats_max = 500;
+/// Instances from which a pass is long, and repeats `Sizes.repeats` times.
+const long_instances = 100_000;
 
 /// Measures the host: its identity from the operating system, then every
 /// rate on its own cores. Every slice of the result lives in `arena`;
@@ -326,10 +326,10 @@ fn models(gpa: Allocator, arena: Allocator, io: std.Io, one: *exec.Pool, all: *e
     return rows;
 }
 
-/// The timed runs of a pass of `count` instances: `sizes.repeats` at
-/// `row_instances` and past it, more below.
+/// The timed runs of a pass of `count` instances: `sizes.repeats` of a long
+/// one, more of a short one, `sizes.short_repeats` at most.
 fn repeatsAt(sizes: Sizes, count: u32) u32 {
-    return @min(@max(row_repeats_max, sizes.repeats), sizes.repeats * @max(1, row_instances / count));
+    return @max(sizes.repeats, @min(sizes.short_repeats, sizes.repeats * @max(1, long_instances / count)));
 }
 
 // ---- tests ----
