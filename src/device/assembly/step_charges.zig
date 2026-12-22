@@ -315,6 +315,19 @@ test "each model lists ngspice's charges, and a capacitor and a coil theirs" {
     try testing.expectEqual(@as(u8, 5), record.site_count);
     try testing.expectEqual(Rule.nodes_but_return, ruleOf(.bsim4va));
 
+    // `mos1trun.c` tests qgs, qgd and qgb: `mos1.va`'s third to fifth charges, each from the
+    // gate (unknown 1); `diotrunc.c` one charge; PSP103 has no built-in, so every node.
+    const mos1 = device.layoutOf(.mos1);
+    const range = ruleOf(.mos1).sites;
+    for (range.first..range.first + range.count) |site| {
+        for (mos1.q_stamps[0..mos1.q_stamp_count]) |stamp| {
+            if (stamp.site == site and !stamp.minus) try testing.expectEqual(@as(u8, 1), stamp.row);
+        }
+    }
+    try testing.expectEqual(@as(u8, 3), range.count);
+    try testing.expectEqual(@as(u8, 1), ruleOf(.diode).sites.count);
+    try testing.expectEqual(Rule.nodes, ruleOf(.psp103));
+
     var circuit = built: {
         var b: core.circuit.Builder = try .init(gpa, .{ .nodes = 2, .name_bytes = 2, .capacitors = 2, .batches = 1 });
         errdefer b.deinit();
