@@ -10,6 +10,7 @@ Usage (standard library only; from this directory):
 Build the driver in ../vs-ngspice on the machine that runs it (models
 inline, no probe), and ngspice 45.2 with `--enable-klu --enable-openmp`:
     python3 -m ziglang build --cache-dir ../../.zig-cache -Drelease --prefix zig-out/release
+`real_cores.sh` does all of it on a bare machine, one thread a real core.
 
 A turn runs, in processes of their own and in an order that reverses every
 turn: the loop on 1, 4 and 8 workers and on each team, a window as wide as
