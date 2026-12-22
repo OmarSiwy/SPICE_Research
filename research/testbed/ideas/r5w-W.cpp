@@ -21,6 +21,8 @@
 //       on sram_10k or on logic_1k, or if rounds rise by over 2% on any of logic_10k, tran_chain_10k, ring_1k, sampler_1k,
 //       sram_1k; the accepted steps must be the same to 1e-9 of a step. If it lives, widths 8 and 16 by the same line, reported
 //       apart, since the CPU's window lives there
+//       Guesses 1 and 3 have nothing to read in a run of one cycle, so the line is asked again, before any run of them, on two
+//       decks of several cycles: logic_clocked (ten) and sram_1k_4c (four): 20% fewer rounds on both
 //       (Tried first and dead: forecasting with the truncation bound of the round before, nearest in time. sram_10k 30 to 35
 //       rounds, logic_1k 112 to 107, 111; campaign/paths/logs/known-2.txt)
 // record: 6.9, 6.0, 5.4, 6.3x fewer rounds for 1.28, 1.33, 1.58, 1.28x the evaluations on ring, logic, sram and

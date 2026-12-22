@@ -24,7 +24,24 @@ DATA = os.environ.get("TESTBED_DATA", "/home/claude/work/testbed-data")
 BUILD = os.environ.get("BUILD", f"{DATA}/build")
 
 
+def cycles():
+    """sram_1k read, written and precharged four times: its four sources at one period of 1 ns, where the case has one cycle."""
+    d = cases.describe("sram_1k")
+    d.sources = [(n, p, m, ("pulse", tuple(kind[1][:-1]) + (1e-9,)) if kind[0] == "pulse" else kind, ac) for n, p, m, kind, ac in d.sources]
+    return cases.compare.with_analysis(d, ("tran", 10e-12, 4e-9))
+
+
 def ready(case):
+    if case == "sram_1k_4c":
+        shared = cases.describe
+        cases.describe = lambda name: cycles() if name == case else shared(name)
+    if case == "logic_clocked":                                     # the iterations batch's: ten periods of 400 ps
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("iterations_own", os.path.join(HERE, "..", "iterations", "own.py"))
+        own = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(own)
+        shared_ = cases.describe
+        cases.describe = lambda name: own.clocked() if name == case else shared_(name)
     if os.path.exists(f"{DATA}/cases/{case}.ngspice") and os.path.exists(f"{DATA}/cases/{case}.txt"):
         return
     cases.fine.make = lambda *_: {"points": 0}
@@ -53,6 +70,7 @@ def run(job):
     return (f"{case:15} {width:>3} {variant:32} {c['steps']:5} {c['rejected']:3} {c['rounds']:6} {evals:7.0f} {krylov:6} {products:6} {waits:6}  "
             f"{d['added']['worst']:.2e} {d['added']['rms']:.2e} {d.get('grid_moved', -1):8.2g} {int(n.get('polynomial_failed', 0)):4} {n.get('worst_left', 0):8.1e}"
             + (f"  narrow {n['narrow_evaluations'] / c['evaluations']:.2f}" if "narrow_evaluations" in n else "")
+            + (f"  worst round {int(n['worst_round'])}, capped {int(n.get('capped', 0))}, given up {int(n.get('given_up', 0))}" if "cap" in set_ else "")
             + (f"  {ms[0]:5.1f} {ms[1]:5.1f}" if case == "logic_10k" else ""))
 
 

@@ -4,6 +4,10 @@
 //          narrow: what is stored in f32, a sum of 1 the Krylov basis (R2-CBG), 2 the preconditioner's inverses and what it
 //             returns (ES-LUF32, lin-f32-host, R2-ABJ), 4 the matrices of the product (ES-f32jac, ES-G4). The right side, the
 //             residuals of Newton and the published point stay f64. Every stored number is rounded; a row's sum is not
+//          cap=0: k is the most vectors one run of GMRES may take. A round that reaches it goes on, from its true residual,
+//             in runs of GMRES of at most k with an f64 basis and two passes to its stop, three at most; a learning round
+//             that has met its stop when it reaches the cap is simply done. A round then costs at most the polynomial's
+//             degree (itself at most k) plus 4 k products, and the notes hold the worst: `worst_round`
 //          passes=1: one pass of Gram-Schmidt in place of two
 //          poly=1 (r3-product, F3, lin-tri-jacobi): GMRES runs only every `learn` rounds, to a stop `margin` times tighter;
 //             its polynomial is kept and applied to the right side of the other rounds, products without a dot product, one
@@ -15,7 +19,7 @@
 // bench: tran
 // hooks: couple
 // term: rounds
-// options: narrow=0, passes=2, poly=0, learn=4, renew=0, margin=0.1, sweeps=8, mix=-1, stop=1e-3, most=400, by=block, mean=1, rail=128
+// options: narrow=0, passes=2, poly=0, learn=4, renew=0, cap=0, margin=0.1, sweeps=8, mix=-1, stop=1e-3, most=400, by=block, mean=1, rail=128
 // kill: width 32, strict=1, ce-publish, against cg-couple by=block stop=1e-3 on logic_10k, tran_chain_10k, sram_10k; the
 //       price is research/campaign/paths/price.py, whose rows and bytes are fixed in the same commit.
 //       narrow=7: dead if rounds or applications rise by over 5% on any of the three, or an added error passes its limit
@@ -32,6 +36,10 @@
 //       aim is its stop. The chosen one is then run once on the twelve unseen decks of campaign/evaluations/own.py and once at
 //       widths 16, 24, 32 on the three large circuits. If one unseen deck is over its limit the next tighter stop is taken
 //       and said so. Dead as a whole if the price on logic_10k is over 0.85 of cg-couple's at 1e-3 and width 32
+//       cap (22 Dec, written after one learning round of tran_chain_10k at width 24 took over 200 vectors, before any run with a
+//       cap): cap=24, the least that is over twice what any round of the 10,000-transistor cases needed at 1e-3 (10). It is part
+//       of the method only if at stop=1e-2 no round of logic_10k, tran_chain_10k, sram_10k, ring_10k, tran_post_2k at widths 16,
+//       24, 32 costs over 48 products, none is given up, and waits are nowhere over those of cg-couple at 1e-3
 //       mix: dead if on logic_10k the best of m = 0, 1, 2, 5, 10 is priced over cg-couple's loop on an H100, or if its added
 //       error is over its limit there. (At a mean window of 28 steps that is about 45 rounds.)
 // kill-if: False
@@ -62,6 +70,7 @@ struct Learned { Vec c; int since = 1 << 30; };      // the polynomial in B - 1,
 IDEA(apply_less, "cp-apply") {
     const std::string by = run.options.count("by") ? run.options.at("by") : "block";
     const double mean = run.option("mean", 1), stop = run.option("stop", 1e-3), margin = run.option("margin", .1);
+    const int cap = run.option("cap", 0);
     const bool renew = run.option("renew", 0);
     const int most = run.option("most", 400), narrow = run.option("narrow", 0), passes = run.option("passes", 2), poly = run.option("poly", 0),
               learn = run.option("learn", 4), sweeps = run.option("sweeps", 8), mix = run.option("mix", -1);
@@ -90,6 +99,7 @@ IDEA(apply_less, "cp-apply") {
         }
         auto& notes = run.count.notes;
         Vec x(b.size());
+        const double at_start = notes["applications"];
 
         if (mix >= 0) {
             // f = P^-1 of Newton's residual; the step that Anderson takes from the last m rounds. A step that was given
@@ -150,8 +160,8 @@ IDEA(apply_less, "cp-apply") {
             for (size_t i = 0; i < r.size(); i++) r[i] *= scale[i];
             const double first = std::sqrt(dot(r, r));
             bool done = first == 0;
-            const bool teach = poly == 1 && (learned->since >= learn || learned->c.empty());
-            if (!done && ((poly == 1 && !teach) || poly == 2)) {
+            const bool lesson = poly == 1 && (learned->since >= learn || learned->c.empty());
+            if (!done && ((poly == 1 && !lesson) || poly == 2)) {
                 const Vec c = poly == 2 ? Vec() : learned->c;
                 const int top = poly == 2 ? sweeps - 1 : (int)c.size() - 1;
                 auto power = [&](int j) { return poly == 2 ? (j % 2 ? -1. : 1.) : c[j]; };      // 1 / (1 + N) = 1 - N + N^2 ..
@@ -172,27 +182,31 @@ IDEA(apply_less, "cp-apply") {
                 notes["polynomial_failed"] += !done;
                 if (!done && renew) learned->since = 1 << 30;
             }
-            if (!done) {
+            for (int attempt = 0; !done; attempt++) {
+                const bool plain = attempt > 0;                 // after a capped run: f64 basis, two passes, no lesson
+                const bool teach = lesson && !plain;
+                const int most_here = cap > 0 ? std::min(cap, most) : most;
                 std::vector<Vec> V, Z, H;
                 Vec g{std::sqrt(dot(r, r))}, cosine, sine;
                 const double aim = (teach ? margin : 1) * stop * first;
                 V.push_back(r);
                 for (double& v : V[0]) v /= g[0];
-                if (narrow & 1) round_to_single(V[0]);
+                if ((narrow & 1) && !plain) round_to_single(V[0]);
                 int used = 0;
-                for (double left = g[0]; left > aim && used < most; used++) {
+                double left = g[0];
+                for (; left > aim && used < most_here; used++) {
                     Vec z, w;
                     times(V.back(), z, w);
                     notes["krylov"]++;
                     Vec h(used + 2);
-                    for (int pass = 0; pass < passes; pass++) {                              // classical: all products at once
+                    for (int pass = 0; pass < (plain ? 2 : passes); pass++) {                              // classical: all products at once
                         Vec f(used + 1);
                         for (int j = 0; j <= used; j++) f[j] = dot(w, V[j]);
                         for (int j = 0; j <= used; j++) { h[j] += f[j]; for (size_t i = 0; i < w.size(); i++) w[i] -= f[j] * V[j][i]; }
                     }
                     h[used + 1] = std::sqrt(dot(w, w));
                     if (h[used + 1] > 0) for (double& v : w) v /= h[used + 1];
-                    if (narrow & 1) round_to_single(w);
+                    if ((narrow & 1) && !plain) round_to_single(w);
                     H.push_back(h);
                     for (int j = 0; j < used; j++) { const double t = cosine[j] * h[j] + sine[j] * h[j + 1]; h[j + 1] = cosine[j] * h[j + 1] - sine[j] * h[j]; h[j] = t; }
                     const double size = std::hypot(h[used], h[used + 1]);
@@ -226,9 +240,22 @@ IDEA(apply_less, "cp-apply") {
                     learned->since = 1;
                 }
                 notes["most"] = std::max(notes["most"], (double)used);
-                notes["given_up"] += used == most;
+                done = cap == 0 || left <= stop * first || attempt == 3;
+                if (cap == 0) notes["given_up"] += used == most;
+                else if (!done || left > stop * first) {
+                    notes[done ? "given_up" : "capped"]++;
+                    if (done) break;
+                    // The true residual: S (b - A P^-1 S^-1 ..), by one product of the solution so far.
+                    Vec w;
+                    s.apply(x, w);
+                    notes["applications"]++;
+                    for (size_t i = 0; i < r.size(); i++) r[i] = (b[i] - w[i]) * scale[i];
+                    if (std::sqrt(dot(r, r)) <= stop * first) done = true;
+                    if (renew) learned->since = 1 << 30;
+                }
             }
         }
+        notes["worst_round"] = std::max(notes["worst_round"], notes["applications"] - at_start);
         notes["rounds_in_all"]++;
         dx.assign(width, Vec(n));
         for (int k = 0; k < width; k++) std::copy(x.begin() + (size_t)k * n, x.begin() + (size_t)(k + 1) * n, dx[k].begin());
