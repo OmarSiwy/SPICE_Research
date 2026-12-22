@@ -12,7 +12,6 @@ name: gate
 on:
   push:
     branches: ["check/**", main]
-    paths: [build.zig, build.zig.zon, "build/**", "src/**", "tests/**", "bench/**", "tools/**", "models/**", ".github/workflows/gate.yml"]
 env:
   ZIG: python3 -m ziglang build -Dcpu=x86_64_v3
 permissions:
