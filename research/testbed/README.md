@@ -56,6 +56,17 @@ $R get  <name> <folder>     # the records it wrote (runs/*.json and other files 
 
 Two lines a case: ngspice's counts, then the idea's at the same tolerances. `error` is the idea's error over ngspice's, against ngspice's fine run (1 ps, a tenth of the tolerances): the larger of the worst node and time and of the root mean square. The savings after it are **at equal error**: the tolerances are swept over twelve scales, six with `--full` (the longest step moves with their root), and the work is read where the error is what ngspice reaches at its defaults, for both norms; the smaller saving counts. Errors within 5% of each other are compared where they are. `(at least)`: even the loosest scale was more accurate.
 
+## Added error: the class of an idea
+
+Every transient run of `run.py` ends with a class (CAMPAIGN.md, "Accuracy"), read at the default tolerances:
+
+- **grid kept** (as many points as ngspice, none moved by over 1% of its step): the program solves the idea's own accepted grid again, every device evaluated, Newton to 1e-9 V or below (`added=1`, `engine/converged.cpp`). `added error` is the distance to that solution, worst node and time and rms. Its limit is the larger of ngspice's own distance on its grid and 1% of ngspice's total error; the last column is the share of the limit used.
+- **grid moved**: the total against the fine run, read at the fine run's times, over ngspice's; 0.5% is the resolution. An idea with its own time loop, stages or orders above 2 is judged here too.
+
+An idea is as good as its worst case, and has no class until the groups `gain` and `attack` ran: they are part of every run without `--only`. `kill-if` may use `accuracy("group")`: over 1 is over the limit. Checked: with ngspice's Newton tolerance cut by 10, 100 and 1,000 the added error of `opamp_open` falls from 1.0e-5 to 7e-7, 1.5e-7 and 5e-8 V, that of `logic_100` from 8.3e-4 to 5e-7 V.
+
+Passing ngspice's own test is no proof of accuracy, and solving its steps better does not always lower the total: judge by this.
+
 **Times are modelled**, from the log of every round and the prices in `prices.json`, each with its source. They leave out set-up. `--timed` measures this program on one core; `--timed` takes the lock itself. The matrix bench always measures: its times count only when the whole command ran under `/home/claude/work/build/timed.sh`. Never put `--timed` under it: it would wait for itself.
 
 ## What it cannot say
@@ -65,4 +76,5 @@ Two lines a case: ngspice's counts, then the idea's at the same tolerances. `err
 - An error smaller than the fine run's own.
 - A saving in Newton iterations from a cold start on `ring_*` and `op_mesh_*` below about 3x: ngspice's own count moves that much with the order of the nodes (`spread` in `cases.json`; `--baseline` prints `chaotic`).
 - One price a product: a solver that makes a product cheaper (lanes, blocks) shows it only in the matrix bench, where it is timed. The testbed's own LU refuses factors of over 3e8 products (`mgmt_protect`, `RAM128`): an idea for those brings its own.
+- Pulses under some 50 ps: ngspice rejects 2 to 6 steps there that the testbed takes, and the grids part (found with `snap`; cause not looked for).
 - The layouts have real wires and synthetic device values.
