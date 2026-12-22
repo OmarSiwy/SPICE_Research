@@ -1,0 +1,82 @@
+# 14. References, patents and licences
+
+## The answer
+
+- **Three patent rules bind the code**: no joint solve for the state and a crossing time; no summed matrix of skipped devices; no elimination inside the zeroed pattern of the new factor.
+- **The owner decided to go on** with ideas near four older patents, of which three were shown as expired ([build brief, 2.5](sources/lead/circuit-core-build-prompt.md#25-the-state-of-the-research), [DECISIONS Brief 6.10](../DECISIONS.md#the-registered-items-and-the-time-loop)).
+- **Nothing here is legal advice.** Status is what Google Patents displayed on one day; the page calls it an assumption. One title search an item was made, no clearance search.
+- **The bundled BSIM4 source is non-commercial** (CC-BY-NC 4.0, [PROVENANCE, The production models](../PROVENANCE.md#the-production-models)).
+- **Citations are mostly sound**: of 51 re-opened by two audits, 42 held, none was invented; the errors were in what a number was attached to.
+
+## What to do
+
+| Rule | Patent | What the code may do | Where it is held |
+|---|---|---|---|
+| **O-TI** | US 8,437,988 B2 (Texas Instruments): detect a crossing, then solve for state and time step together | locate the root on the accepted step's own curve, check by one evaluation, cut there or reject and clip | [DECISIONS O-TI](../DECISIONS.md#the-registered-items-and-the-time-loop); test in `src/events/locate.zig` |
+| **O-BA** | US 10,002,217 | read each skipped device's own cells; never keep one summed conductance or capacitance matrix for them | [DECISIONS O-BA](../DECISIONS.md#the-linear-solver-plan-step-4); **binds first-order replay, PLAN 1C** |
+| **O-NV** | US 9,170,836 | pass values through a per-worker buffer, store finished ones only | [DECISIONS O-NV](../DECISIONS.md#the-linear-solver-plan-step-4); replay, tiles and lane factor |
+
+Before a new method near a listed patent: write the elements side by side as round 4 did ([r4 references, 3. Patents](sources/r4/references/REPORT.md#3-patents)), let the owner decide, record it in DECISIONS. Do not conclude anything.
+
+When citing: open the source, mark it read, abstract, index or title; attach the number to the exact method, machine and baseline. A count is not a speed-up.
+
+## What we measured
+
+**Patents, as displayed on 2026-12-19** ([r4 references, 3. Patents](sources/r4/references/REPORT.md#3-patents); the two marked "round 5" are from PLAN).
+
+| Patent | Subject | Near | Status shown | Read |
+|---|---|---|---|---|
+| US 8,437,988 B2 | threshold crossings with a joint solve | B5's events | **Active**, adjusted expiry 2031-12-10, three fees paid | independent claims, description |
+| US 10,002,217 | summed stamps of bypassed devices (round 5) | first-order replay | not stated in this list's sources | see [PLAN, Binding rules](sources/lead/PLAN.md#binding-rules) |
+| US 9,170,836 | refactor inside the L+U pattern (round 5) | every refactor | not stated in this list's sources | see [PLAN, Binding rules](sources/lead/PLAN.md#binding-rules) |
+| US 7,555,416 B2 | linear networks and cells solved apart, matched at the interface | torn Krylov (N2) | Expired, fee related; lapse 2017-06-30 | claims 1, 10, 17; dependent claims not |
+| US 6,518,742 B1 | warped multi-time oscillator analysis | S4 | Expired, fee related; 2019-10-29 | description in part, no claims |
+| US 6,577,992 B1 | shared evaluation at equal voltages in a hierarchy | P2, and closer still the solved-stage memo | Expired, lifetime; 2019-05-07 | description in part, no claims |
+| US 7,650,271 B2 | random device noise in a transient | A6 (which draws nothing) | Expired, fee related; lapse 2018-01-19 | independent claims |
+| US 7,765,497; 8,200,470; 9,002,692; 7,627,844; 8,260,600 | multigrid and large RC networks, adaptive iteration | N2 | title only | no |
+| US 7,373,289; 9,348,957; 6,480,816; 8,453,102 | isomorphism, repetitive simulation, dynamic partitions, hierarchical variation | P2, P4, B4 | title only | no |
+
+**Papers whose status changed or whose number is easy to misuse.**
+
+| Source | Say | Do not say | Status |
+|---|---|---|---|
+| Li and Shi, DATE 2005 | 3.05 to 7.61x, one 18.02x, against SPICE3 without factor replay | "expect 3 to 18x" | read (r3) |
+| Yamazaki et al., ICPP 2020 | 12.4x over cuSPARSE on a V100 for the *partitioned inverse* | as evidence for inverted pivot blocks | read |
+| Pothen and Alvarado, SISSC 13(2), 1992 | 16x fewer steps on eleven structural matrices | on circuits | read (r3) |
+| Jonsson and Lelong, arXiv 2109.08393 | 1.2e3 to 6.8e7x below 1e-4 against a *theoretical* count; 3.2x near 1e-3; fails near 1e5 variables | as measured speed-up | read |
+| Singhee and Rutenbar, ISQED 2007 | 1.9 to 51x with sensitivity-ordered points; scrambling hurt | for our unordered scrambled plan | read |
+| Kim, Jones, Horowitz, TCAS-I 57(7), 2010 | about 100 to 1,000x against 1,000 samples, small variations | "error past 10% at 39% mismatch" (never checkable) | abstract |
+| GATSPI, arXiv 2203.06117 | kernel 28 to 1,198x against one core | "92 to 1,198x", "smallest design, smallest gain" | read |
+| Börner and Güttel, arXiv 2506.11657 | 19 shifted solves against 217 at 81,174 unknowns | "over 10x faster" (two statements joined) | read |
+| Liang et al., arXiv 2505.02977v2 | AmgX 10 iterations, 68 ms against 40, 527 ms, one row of fifteen | as a general verdict | read |
+| Doménech-Asensi and Kazmierski, CSSP 43(10), 2024 | explicit integration on a GPU | "parallel in time" | abstract |
+| NVIDIA cuBLAS post, October 2025 | up to 2.3x on GB200, 13x on a Blackwell workstation card | 23x, or anything about Hopper | read |
+| Carson and Higham, SISC 40(2), 2018 | f32 factor: refinement to a condition of 1e8, GMRES to 1e16, sufficient conditions | "free to 1e7" as a rule | read (r3) |
+| Chen, CKTSO, arXiv 2411.14082 | factor 4.86x, solve 2.3x at 16 threads | | read |
+| Demir, Liu, Sangiovanni-Vincentelli, ICCAD 1994 | the forward noise method carries m(m+1)/2 unknowns | | read (r3) |
+| Narayan and Roychowdhury, TCAS-I 50(7), 2003 | the warped envelope's equation | its sampling law (not legible on the copy) | read |
+
+**The teaching collection's 46 recalled references** ([r4 references, 1. The dagger entries](sources/r4/references/REPORT.md#1-the-dagger-entries-of-referencesmd)): 39 confirmed against an index, 1 corrected (Pelgrom 1989 is JSSC 24(5):1433-1439), 4 in a secondary bibliography only (Chua and Lin; Najm; Kundert 1995; Middlebrook 1975), 1 by title (Hui and Christopoulos), 1 unreachable (Kundert's 1986 chapter). Read in full: none. Settled conflicts: Ho, Ruehli, Brennan is pp. 504-509; Yeh, Abel, Smith is issue 4. [Copy of the list](sources/collection/REFERENCES.md); three wrong DOIs to avoid are at the end of [r4 references, Sources](sources/r4/references/REPORT.md#sources).
+
+## Closed, and why
+
+- Joint solve at a crossing, summed stamps, in-place elimination: owner rules, not to be reopened by a builder.
+- Legal review of US 8,437,988 against B5: overtaken by O-TI, which removes the element.
+- "Expect 23x from emulated FP64": the post says 13x ([r3 audit, 3. Citations](sources/r3/audit/AUDIT.md#3-citations)).
+
+## Open
+
+1. **O-BA is recorded under the linear solver and binds replay.** Whoever builds PLAN 1C must read it; without replay two cases fall to 2.6 and 2.9x at the low estimate ([r5 check, 8. Combined estimate](sources/r5/check/REPORT.md#8-combined-estimate-16-cores-against-stock-ngspice-at-16-threads)).
+2. **No search is recorded** for the items that now carry the plan: straight-line kernels, awake threads, the lane factor, the stage memo (REF-P6). The memo is nearer to US 6,577,992 than anything built before (REF-P4).
+3. **Licence**: say in the README and in `-Dmodels` that the default BSIM4 is non-commercial (T-Lic).
+4. Never opened: the dependent claims of US 7,555,416; all claims of 6,577,992 and 6,518,742; Hocevar, Lightner and Trick 1983 (IEEE TCAD 2:180-192), the origin of control variates in circuits.
+5. Quoted from memory in the code: Giles 2008, equation 12 (`src/estimate/levels.zig`), marked unverified in [PROVENANCE, The registered items](../PROVENANCE.md#the-registered-items-and-the-time-loop).
+
+## Where it lives in the code
+
+`docs/DECISIONS.md` (O-TI, O-BA, O-NV, brief 6.10), `docs/PROVENANCE.md` (every borrowed file with branch, commit and how), `models/LICENSES.md`, the "Cites" line of each file's header. State: built. Missing: a check that a cited decision exists.
+
+## References
+
+Lists that hold the rest, all copied here: [round 4's corrected bibliography](sources/r4/references/REPORT.md#4-corrected-bibliography-for-the-whole-set), [round 2, H. Sources](sources/lead/RESEARCH-challengers-v2.md#h-sources), [round 1, F. Sources](sources/lead/RESEARCH-challengers.md#f-sources), [r3 audit, 3. Citations](sources/r3/audit/AUDIT.md#3-citations) (26 re-opened), [r4 audit, 3. Citations](sources/r4/audit/AUDIT.md#3-citations) (25 re-opened). Topic files 01 to 11 give the papers behind each method.
+Verdicts: [patents, rules and licences](verdicts/14-references-and-patents.md).

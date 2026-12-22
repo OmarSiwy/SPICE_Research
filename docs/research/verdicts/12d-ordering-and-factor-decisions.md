@@ -1,0 +1,187 @@
+# Verdicts: the builders' choices in ordering and factoring
+
+### D-K1 Full block triangular form (Tarjan) with minimum degree per block: OPEN: re-judge
+
+- **What it is.** Order each strongly connected block alone; natural order where it fills less (ESpice #46).
+- **Reasoning.** KLU first splits the matrix into strongly connected blocks (Tarjan), orders each alone and factors only the diagonal blocks. The core took one piece of that: grounded branches and lone columns go first (K5, PA3). The rest was closed because extracted designs are one connected block (ESpice's census, and round 3 repeated it).
+- **What it assumed.** Post-layout circuits, where coupling capacitors join everything. At an operating point without capacitors a MOS gate draws no current, so logic is one-way and falls into many small blocks; that is why the wave-order start works. The new pattern without capacitors (ST7) has exactly that structure, and nobody has counted its factor by blocks.
+- **Lesson.** A verdict reached on one class of circuit (extracted) was applied to all.
+- **What would improve or reopen it.** Count pairs with full blocks on the static patterns of `logic_1k`, `sram_1k` and `op_chain_10k`. Independent blocks also factor in parallel, which the general factor cannot. Kill under 1.5x fewer pairs on all three.
+- **Evidence.** Only the leading singleton block was taken; the rest "until a fill count shows it". Best number: no number in core. [DECISIONS K1](../../DECISIONS.md#the-sparse-lu), [DECISIONS K5](../../DECISIONS.md#the-sparse-lu). Code: `src/solver/linear/sparse_lu/symbolic.zig`.
+
+### D-K2 Each lane picks its own pivot sequence: TAKEN
+
+- **What it is.** Lanes that agree share planes, so a lane equals its run alone.
+- **Reasoning.** If one lane's values chose the pivots for all, a NaN there would steer the others and a lane alone would give other bytes than the same lane in a batch. So each lane owns its choice; lanes that agree share storage and run in vectors. The cost was one slow pivoted factor per lane, 74% of the factor region's instructions on the operating-point sweeps. Four steps removed it: replay on trial on the order's own structure (K10, K13), re-seat the planes when nobody holds them (K22), and accept a trial on another lane's sequence when the lane would provably have chosen it (K23).
+- **What it assumed.** Batches of 25 to 1,024 lanes on two cores.
+- **Lesson.** K23's proof is by margins (every multiplier under 1, the wanted row under half the threshold), so a near miss costs a fresh factor and never a wrong byte. That is the pattern to copy: test for "surely the same", fall back otherwise.
+- **What would improve or reopen it.** Complex lanes are not covered (D-K23c).
+- **Evidence.** Bitwise suites at every width and worker count. Best number: trials (K10, K13, K22, K23): factor 3.7 to 3.9x, wall 1.8 to 2.1x on three sweep cases (core). [DECISIONS K2](../../DECISIONS.md#the-sparse-lu), [DECISIONS K23](../../DECISIONS.md#the-bottleneck-researchs-remaining-fixes-items-3-4-5-and-11). Code: `src/solver/linear/sparse_lu/root.zig`.
+
+### D-K2t One template factor for a whole sweep: DISCARDED
+
+- **What it is.** Every lane replays the pivots of one template value set (ESpice).
+- **Reasoning.** ESpice factors one template value set and every sweep lane replays its pivots. Rejected because a lane's result would depend on another lane's values. K22 and K23 later gave the speed without the dependence: factor 3.7 to 3.9x, wall 1.8 to 2.1x.
+- **What would improve or reopen it.** None; superseded.
+- **Evidence.** Makes a lane's bits depend on another lane. Best number: no number. [DECISIONS K2](../../DECISIONS.md#the-sparse-lu). Code: none.
+
+### D-K6a Flat slot tape for small factors: DISCARDED
+
+- **What it is.** For a small factor, unroll the elimination once into a flat list of (target, left, right) slot triples and run it as one loop, with no column bookkeeping.
+- **Reasoning.** ESpice uses it under about 2,048 pairs. The port left it out as "not needed for a correct factor", and thin factors then cost 8 to 20 ns a pair against 0.5 ns on thick ones: all overhead. Round 5's prototype measured the tape at 1.8 to 2.1x KLU on one core and lanes of like-shaped rows at 2.9 to 5.0x, so the lane factor (SO5) took the place and the tape is gone.
+- **What it assumed.** Many refactors. The lane factor is admitted from 32 unknowns and 300 refactors.
+- **Lesson.** "Left out, can come back when the bench shows it" was written for seven levers at once. Two came back only after an audit went through the list by hand; nobody watched the list.
+- **What would improve or reopen it.** Circuits under 32 unknowns get neither. At 54 unknowns the general factor takes 0.90 us and the prototype's tape 0.84, so there is little left: test only if a case under 32 unknowns ever matters.
+- **Evidence.** Left out at the port, then measured by round 5 beside the lane factor, which won. Best number: 1.8 to 2.1x KLU against 2.9 to 5.0x for lanes (prototype, one core). [DECISIONS K6](../../DECISIONS.md#the-sparse-lu), [linear writer's verdict](../verdicts/06b-linear-solver-factor-2.md). Code: none.
+
+### D-K6b Subtree and multicore refactor: OPEN: re-judge for large fronts
+
+- **What it is.** Spread one circuit's factor over threads.
+- **Reasoning.** ESpice spreads one factor over threads by subtrees, and found it pays from about 445 pairs an unknown. On 16 real cores round 5 measured 4.6 to 4.9x on thin factors and 2.5x on the mesh, below the lines set for them. Under minimum degree a chain's elimination tree is a path, so there is little to run at once (2x at most).
+- **What it assumed.** A mesh factor of 1.4 ms and a barrier of 0.9 us. Both figures are current.
+- **Lesson.** The first verdict ("serial, on two cores") said nothing about 16; it was right to measure again.
+- **What would improve or reopen it.** The kill was on fronts of 320 by 128. In the same batch a front of 1,500 by 500 reached 14.0x (Intel) and 8.5x (EPYC) on 16 cores, and its report asks for a new line for large fronts; PLAN's closing sentence leaves that out. Extracted designs above 70k unknowns have fronts of 615 to 3,521, and nested dissection gives independent halves. So: OPEN for those, discarded for today's cases. Never run in our core.
+- **Evidence.** PLAN: 4.6 to 4.9x thin and 2.5x mesh on 16 real cores, under their kill lines. Best number: 4.9x thin; 14.0x (Intel) and 8.5x (EPYC) on one 1,500 by 500 front (prototype, 16 cores). [DECISIONS K6](../../DECISIONS.md#the-sparse-lu), [r5 modal batch, What it means for the plan](../sources/r5/modal-batch/REPORT.md#what-it-means-for-the-plan). Code: PLAN "Not built".
+
+### D-K6c Row-scaled second-chance pivots, fabricated pivots, re-pivot fill cap: OPEN
+
+- **What it is.** ESpice's rescue rules for bad or void pivots.
+- **Reasoning.** ESpice scales rows for a second try when a pivot fails, and invents a pivot for an unknown nothing determines (a floating node). Both use numbers of its own, so they were left out. The core reports such a circuit as singular.
+- **What it assumed.** That real netlists have no floating nodes. They do; ngspice adds `gmin` and warns.
+- **What would improve or reopen it.** One test: a circuit with a floating gate and one with an unconnected node, against ngspice. If ngspice solves them, follow its rule, not ESpice's.
+- **Evidence.** Each carries a number of ESpice's own. Best number: no number. [DECISIONS K6](../../DECISIONS.md#the-sparse-lu). Code: missing.
+
+### D-K12 Host uses supernodes only where one is 16 steps wide: TAKEN
+
+- **What it is.** Elsewhere the column walk in step order.
+- **Reasoning.** Dense runs pay only when a supernode is at least 16 steps wide: 1.5x at 89 to 105, nothing at 27, a loss at 9 and on rings. Walking columns by step and not by level is 3.3x faster on a 73,000-unknown ring because levels scatter the memory.
+- **Lesson.** The level order was built for parallelism nobody used, and it cost 3.3x in cache misses.
+- **What would improve or reopen it.** Tiles (stage 2) moved the threshold for thick factors.
+- **Evidence.** 1.5x at width 89 to 105, 0.86 to 0.91x on rings (core). Best number: step order instead of level order: 3.3x on a 73k-unknown ring (core). [DECISIONS K12](../../DECISIONS.md#depth-ordering-supernodes-solve-forms-the-factor-cache-plan-phase-4a). Code: `src/solver/linear/sparse_lu/front.zig`.
+
+### D-K12r Relaxed supernodes in the exact factor: OPEN
+
+- **What it is.** Merge almost-equal columns and store computed zeros.
+- **Reasoning.** Merging nearly equal supernodes and computing the padded zeros gives wider tiles. K12 refused it for exactness; the padded entries turn out to be exact zeros, so only the sign of a zero can differ, the class assembly already has (A1). It was built and measured ("not yet used"), and the result was to be decision K25 and a BENCH section. Neither was written, so the number is lost.
+- **Lesson.** Measured and not written down is the same as not measured.
+- **What would improve or reopen it.** Run `research/factor/driver.zig` on the mesh and the SRAM array with growth 0.25. Take it if a replay falls over 10%; otherwise delete `relax.zig` and record the number.
+- **Evidence.** `relax.zig` built and measured, "not yet used" (commit a238dbf); its result was to be decision K25, which was never written. Best number: number lost with BENCH's ordering section. [DECISIONS K12](../../DECISIONS.md#depth-ordering-supernodes-solve-forms-the-factor-cache-plan-phase-4a), [FIDELITY, 3. Ordered work list](../sources/lead/FIDELITY.md#3-ordered-work-list). Code: `src/solver/linear/sparse_lu/relax.zig`.
+
+### D-K14 METIS itself as the partitioner: DISCARDED
+
+- **What it is.** Link the C library.
+- **Reasoning.** METIS needs a C dependency the brief does not admit. The first own version bisected edges and moved the cut afterwards, giving 1.03 to 1.40 of minimum degree's pairs on six real blocks where METIS gives 0.38 to 0.55. A rewrite follows METIS 5's steps (compression, several starts, node refinement at every level, small leaves by minimum degree). On our bench mesh even METIS is 1.27x worse than minimum degree (PLAN), because that mesh is small.
+- **What it assumed.** Refactors of thousands per topology on designs above 70,000 unknowns. None of the thirteen cases is that size.
+- **Lesson.** The rewrite's counts against METIS were to be in BENCH section 23; that section holds something else.
+- **What would improve or reopen it.** Run `research/ordering/` on the six designs and record the ratio to METIS. If over 1.15, look at the refinement again.
+- **Evidence.** A C dependency the brief does not admit; commit 8bf030e rewrote ours as METIS 5 orders (OR1, OR2, undocumented). Best number: METIS 0.38 to 0.55 of minimum degree's pairs on six sky130 blocks (r4); ours 1.03 to 1.40 before the rewrite (core). [DECISIONS K14](../../DECISIONS.md#depth-ordering-supernodes-solve-forms-the-factor-cache-plan-phase-4a). Code: `src/solver/linear/sparse_lu/nested_dissection/`.
+
+### D-SO1 Zero-free diagonal by shortest augmenting paths: TAKEN
+
+- **What it is.** A grounded source moves two columns and no more.
+- **Reasoning.** Every pivot must be nonzero, so a voltage source's empty diagonal has to be swapped with a neighbour. The textbook depth-first search (MC21) wandered across the mesh and moved 68 columns where 6 suffice; each moved column breaks the symmetry the ordering relies on. Breadth-first search takes the shortest swap.
+- **Lesson.** The defect was invisible because our own generator numbers nodes in a favourable order. A second numbering of the same circuit took the mesh from 0.6 s to 2.1 and 7.1 s, and to 32 to 39 s in round 5's check. Shuffle every test circuit.
+- **What would improve or reopen it.** None.
+- **Evidence.** Mesh run no longer goes from 0.6 to 7.1 s on a renumbering. Best number: 6 moved columns against 68 (core). [DECISIONS SO1](../../DECISIONS.md#the-linear-solver-plan-step-4). Code: `src/solver/linear/sparse_lu/transversal.zig`.
+
+### D-SO2 Minimum degree on two numberings, cheaper kept: TAKEN
+
+- **What it is.** Second run on the reversed breadth-first numbering.
+- **Reasoning.** Minimum degree breaks ties by node number, which alone moved the cost 1.40x over 60 numberings. Running it on two numberings and keeping the cheaper gives 1.29x and a median 7% lower, for 1.8 ms.
+- **What it assumed.** A mesh of about 1,000 cells, refactored often enough to repay 1.8 ms.
+- **What would improve or reopen it.** Other cheap tries were not made: approximate minimum fill, or more starts where a long transient follows. The ordering could be tried on idle cores, one numbering each: independent work with no change to the method.
+- **Evidence.** Spread over 60 numberings 1.40x to 1.29x, median 7% lower, for 1.8 ms. Best number: 1.29x spread (core). [DECISIONS SO2](../../DECISIONS.md#the-linear-solver-plan-step-4). Code: `src/solver/linear/sparse_lu/numbering.zig`.
+
+### D-SO3 Symmetric pruning and resumed fallbacks: TAKEN
+
+- **What it is.** Shorter searches; keep the steps a failed replay already proved.
+- **Reasoning.** Pruning (Eisenstat and Liu, as KLU has it) shortens only the search for which rows fill. And a replay that failed at step k has already proved steps before k, so a fresh factor starts there. Same bits; 1.84 to 2.44x on the fresh factor.
+- **What would improve or reopen it.** None.
+- **Evidence.** Same bits as the plain path. Best number: 1.84 to 2.44x on the fresh factor (PLAN 4). [DECISIONS SO3](../../DECISIONS.md#the-linear-solver-plan-step-4). Code: `src/solver/linear/sparse_lu/resume.zig`.
+
+### D-SO4 No pivot test on a reused factor: OPEN: re-judge
+
+- **What it is.** ngspice calls `klu_refactor`, which does not test pivots, and picks new ones only when a factor is singular. The core tests every reused pivot against 1e-3 of its column and takes a slow fresh factor when it fails.
+- **Reasoning.** On twelve of thirteen cases the test never fires. On `op_mesh_1k` from a cold start it fires 16 to 22 times; relaxing it to 1e-12 took the run from 366 to 143 ms with the same answers. It was left alone because the torn start now begins that case near the answer.
+- **What it assumed.** That every mesh has an ideal supply source. ST4 shows the torn start does not help behind a regulator, an inductor or a current sink: those meshes start cold, and there the 2.5x is still on the table.
+- **Lesson.** The reason for the refusal (another item removes the need) covers the bench case, not the class.
+- **What would improve or reopen it.** Owner's choice. Middle way: keep the test, but re-pivot only when Newton's own next residual shows the solve was bad. Kill if any of the busy or shuffled cases changes an answer by over a tenth of the bound.
+- **Evidence.** Measured to help the mesh from a cold start, left to the owner. Best number: 366 to 143 ms on `op_mesh_1k` as `pivrel` goes 1e-3 to 1e-12 (core). [DECISIONS SO4](../../DECISIONS.md#the-linear-solver-plan-step-4). Code: `src/solver/linear/sparse_lu/replay.zig`.
+
+### D-SO5 Thin factor in lanes of like-shaped rows: TAKEN
+
+- **What it is.** Independent-set rounds, eight rows at a time through a buffer.
+- **Reasoning.** Under minimum degree an RC chain is one long chain of single multiply-adds. Eliminating independent sets gives 13 rounds for four times the arithmetic, and almost all rows of a round have the same shape, so eight run in one vector: 6.04 us against KLU's 30.1.
+- **What it assumed.** At least 300 refactors, at most 8 pairs a row, one circuit at a time.
+- **Lesson.** The prototype took levels from L alone and gave finite wrong voltages on 5 of 9 numberings. It had been tested on one numbering. A row must stand above all rows its L names and below all its U names.
+- **What would improve or reopen it.** Being merged. Kill over 10 us on `tran_post_200` or any wrong answer on 100 numberings.
+- **Evidence.** Prototype wrong on 5 of 9 numberings from L-only levels; now 100 numberings each suite. Best number: 6.04 us against KLU's 30.1 (prototype); 13 levels in place of 1,089 steps. [DECISIONS SO5](../../DECISIONS.md#the-linear-solver-plan-step-4). Code: branch `factor`; PLAN 4.
+
+### D-SO6 Lanes for each lane of a batch in turn: OPEN: re-judge
+
+- **What it is.** Run the thin lane factor inside multi-lane batches too.
+- **Reasoning.** The lane factor is refused when a batch holds several circuits, because the ordinary replay already fills its vectors with lanes. That is true at 8 lanes and more. At 2 to 7 lanes the vectors are partly empty.
+- **What would improve or reopen it.** Time 2, 4 and 6 lanes both ways on 54 and 1,094 unknowns. Taking lanes in turn would also restore "alone equals in a sweep" (D-SO6m).
+- **Evidence.** Would keep "alone equals in a sweep" but give up the batch's replay. Best number: no number. [DECISIONS SO6](../../DECISIONS.md#the-linear-solver-plan-step-4). Code: branch `factor`.
+
+### D-SO6m Lone transient equals the same transient in a sweep, bit for bit: OPEN
+
+- **What it is.** A property given up by SO6.
+- **Reasoning.** Two orders round differently, so a transient alone and the same transient inside a sweep now differ by up to 5.2e-9 of a tolerance. The strict equality is kept under a `reference` contract. Logged as a price, not asked of the owner.
+- **What would improve or reopen it.** Ask the owner whether the lost equality matters; D-SO6 would restore it.
+- **Evidence.** Agree to 5.2e-9 tolerances; `reference` contract keeps the old equality. Best number: 5.2e-9 of tolerance (core). [DECISIONS SO6](../../DECISIONS.md#the-linear-solver-plan-step-4). Code: branch `factor`.
+
+### D-K3 Reused pivots tested at `pivrel`: TAKEN
+
+- **What it is.** See D-SO4 for the alternative.
+- **Reasoning.** A reused pivot must be at least `pivrel` (1e-3) of its column, above `pivtol`, and finite. That bounds each multiplier by 1,000 and gives the backward-error bound the tests use. ESpice's looser 1e-12 with a probe afterwards carries two numbers of its own.
+- **What it assumed.** That re-pivoting is rare. Counted: none on twelve of thirteen cases, 22 on the mesh from a cold start.
+- **What would improve or reopen it.** See D-SO4, which asks whether the test should exist at all.
+- **Evidence.** Multipliers stay under 1/pivrel, which the error bound uses. Best number: 16 to 22 fresh factors on one of thirteen cases (core). [DECISIONS K3](../../DECISIONS.md#the-sparse-lu), [DECISIONS SO4](../../DECISIONS.md#the-linear-solver-plan-step-4). Code: `src/solver/linear/sparse_lu/replay.zig`.
+
+### D-K5 Leading block of grounded branches first: TAKEN
+
+- **What it is.** A source's branch and node are eliminated before everything.
+- **Reasoning.** Minimum degree leaves the supply row, the densest, to the end. While it waits, elimination adds each stage's gain into it: 2^k after k stages with gain 2, 22.6^k on BSIM4 at zero bias. The pivots then come from that row and the last one cancels, so a sound matrix is called singular. A grounded source's branch pins its node exactly, so eliminating the pair first removes the row with no fill. PA3 later extended it to any column whose pivot row holds nothing else.
+- **Lesson.** The failure appeared as "Newton does not converge" on the bench's deep chain. It was the ordering. When Newton fails, check the factor's growth before the ladder.
+- **What would improve or reopen it.** None.
+- **Evidence.** Without it a gain-2 chain grows 2^k in the supply row and is called singular. Best number: 300 stages failed, now pass (core). [DECISIONS K5](../../DECISIONS.md#the-sparse-lu). Code: `src/solver/linear/sparse_lu/symbolic.zig`.
+
+### D-K11 Every factor column sorted by step: TAKEN
+
+- **What it is.** All paths subtract in one order, so tiles, runs and columns give the same bits.
+- **Reasoning.** Floating-point sums depend on order. Sorting every column by step makes the column walk, a supernode's run, a tile and a fresh factor subtract in one order, so each checks the others bit for bit. The alternative, panels in their own order, would put the reference factor under a tolerance. Cost: a sort a fresh factor (1.5 us at 27 unknowns; sweeps with many fallbacks lost 20 to 25% until K22).
+- **What would improve or reopen it.** The lane factor (SO5) breaks this order on purpose and is marked rounding class.
+- **Evidence.** Costs a sort a fresh factor. Best number: 1.5 us on 27 unknowns (core). [DECISIONS K11](../../DECISIONS.md#depth-ordering-supernodes-solve-forms-the-factor-cache-plan-phase-4a), [DECISIONS K21](../../DECISIONS.md#depth-ordering-supernodes-solve-forms-the-factor-cache-plan-phase-4a). Code: `src/solver/linear/sparse_lu/symbolic.zig`.
+
+### D-K24 Tiles: several target columns at once (C1 stage 2): TAKEN
+
+- **What it is.** One lane's thick factor goes tile by tile through a register-blocked kernel.
+- **Reasoning.** ESpice's plan for thick factors had two stages; the port built the first (one target column a pass) and was 2.7x slower than KLU. The second, tiles, factors several neighbouring columns together: each source step is read once for all of them, and a register-blocked kernel updates the block. It keeps the column order of subtractions, so it is bitwise equal.
+- **Lesson.** Half a method was ported, and the half that was missing held "4x or more" of the gain. Port tables should list stages, not names.
+- **What would improve or reopen it.** 64-byte alignment and a packed divide (PLAN step 4).
+- **Evidence.** Bitwise the column walk; commit a238dbf, its decision K24 was never written. Best number: 1.3 to 1.4 ms a mesh replay against KLU's 4.7 (PLAN step 4). [DECISIONS K12](../../DECISIONS.md#depth-ordering-supernodes-solve-forms-the-factor-cache-plan-phase-4a), [PLAN, Step 4](../sources/lead/PLAN.md#step-4-the-linear-solver). Code: `src/solver/linear/sparse_lu/tile.zig`.
+
+### D-OR3 Nested dissection admitted by counts in two steps: TAKEN
+
+- **What it is.** Order only if the best saving ever seen would repay the ordering; build only if the counted saving repays the walk by 1.3x.
+- **Reasoning.** Building both orders cost more than it saved on short sessions. Now the planner asks twice: would the best saving ever seen (0.38) repay the ordering, and does the counted saving repay the walk by 1.3x. Everything is priced in refactor pairs, so the machine cancels.
+- **What it assumed.** `expectedRefactors` takes 300 for every transient. A transient of 10,000 steps does 20,000 refactors or more, so the rule under-counts by 60x and refuses the ordering on long runs where it pays most.
+- **Lesson.** The rule is right and its input is a constant.
+- **What would improve or reopen it.** Estimate refactors from the stop time over the print step, bounded below by 300. Check on `op_mesh_1k` as a long transient.
+- **Evidence.** Commit 5d61a87; decision never written; its prices cite a BENCH section that does not exist. Best number: ordering about 2,500 pairs an entry, walk 3 pairs a pair (core). [DECISIONS K14](../../DECISIONS.md#depth-ordering-supernodes-solve-forms-the-factor-cache-plan-phase-4a). Code: `src/plan/ordering.zig`, `src/run/admission.zig`.
+
+### D-PA3 Lone column first: TAKEN
+
+- **What it is.** A column whose pivot row holds nothing else leads the ordering.
+- **Reasoning.** As D-K5, for a supply column that several rows read. ngspice's KLU gets it through Tarjan's blocks. Written nowhere but in the code's comments.
+- **What would improve or reopen it.** None.
+- **Evidence.** Commit b286d75; 22.6 a stage of growth reached 1e60 and ended plain Newton at iteration 2. Best number: chain now settles by plain Newton (core). [DECISIONS K5](../../DECISIONS.md#the-sparse-lu). Code: `symbolic.orderLeadingThenRest`.
+
+### ES-C8 Order again for the pivots the operating point chose: OPEN: re-judge
+
+- **What it is.** A new ordering when off-diagonal pivots have filled the factor.
+- **Reasoning.** At an operating point's strange voltages the pivots leave the diagonal the order was made for, and fill triples. Ordering again for the pivots really used took one thick deck from 42.2 to 30.3 s and changed nothing on three others.
+- **What it assumed.** A ladder of many iterations from zero volts. The wave and torn starts avoid most of it, where they apply.
+- **What would improve or reopen it.** The core's shuffled mesh from a cold start (61 iterations, 2.4 s) is the test. Kill if the torn start covers every case where fill grows over 1.5x.
+- **Evidence.** Fill grew from 8.9x to 26.5x over 20 pivot changes on `logic_bsim4_10k`; the reorder took the run from 42.2 to 30.3 s. Best number: 1.4x of a run (measured, ESpice). [02-baseline, The operating point](../sources/espice/02-baseline.md#the-operating-point), [ESpice index, Ranking](../sources/espice/README.md#ranking). Code: missing.

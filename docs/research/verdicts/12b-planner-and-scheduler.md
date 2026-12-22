@@ -144,3 +144,11 @@
 - **What it assumed.** That host and card differ in bits. Our hand-written kernels are bitwise equal on four cards, so the objection may not hold here.
 - **What would improve or reopen it.** After the card path exists. Kill under 1.25x over the better side.
 - **Evidence.** Predicts 6.4 s against 9.45 (card) and 14.6 (host) at 8,192 lanes. Best number: 6.4 s (model). [15-design-sweeps, 5](../sources/espice/15-design-sweeps.md#5-cpu-or-gpu-for-a-batch-of-r-runs). Code: missing.
+
+### BN-Inner Price the lanes inside one query: OPEN
+
+- **What it is.** Tell the planner that a sweep or an AC run holds 101 independent points.
+- **Reasoning.** The planner sees a query. A sweep of 1,024 points or 101 frequencies is one query with its independence hidden inside, so it is priced as one lane, 1,194 times under its real cost on one case. Threads, width and any card are chosen from that price.
+- **Lesson.** The largest supply of independent work is invisible to the part that hands out work.
+- **What would improve or reopen it.** One number from each analysis: its inner lane count. Kill nothing; it only corrects a price.
+- **Evidence.** `features.lanes` is 1 for `dc` and `ac`, so a sweep's factor is priced as one operating point's: actual over estimate 1,194. Best number: 1,194x wrong price (core). [BENCH, 13](../../BENCH.md#13-the-small-signal-cases). Code: missing; `src/run/features.zig`.

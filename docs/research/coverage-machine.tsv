@@ -1,1 +1,652 @@
-source	section	where
+source	section	where it went
+sources/espice/02-baseline.md	The Newton split	13-against-ngspice.md#what-we-measured (shares), device and linear writers
+sources/espice/02-baseline.md	Thread scaling	12-planner-scheduler-and-tests.md#what-we-measured; ES15-Outer
+sources/espice/02-baseline.md	The refactor	topic 06 (ideas-linear ES-C1a)
+sources/espice/02-baseline.md	Supernode runs	topic 06 (ideas-linear ES-C1a, ES-C1b)
+sources/espice/02-baseline.md	The confirming iteration	ES-C2
+sources/espice/02-baseline.md	The bypass	ES-C4
+sources/espice/02-baseline.md	Why it misses	ES-C4
+sources/espice/02-baseline.md	Activity	ES-C4; NG-Busy
+sources/espice/02-baseline.md	The operating point	ES-C8, ES06-12
+sources/espice/02-baseline.md	Not measured	not relevant: limits of the note
+sources/espice/03-rspice.md	Wall time	13-against-ngspice.md#what-we-measured (first row)
+sources/espice/03-rspice.md	CPU-seconds	ES15-Outer; not relevant beyond it: ESpice's own engine
+sources/espice/03-rspice.md	What RSpice is	RS-Volt, RS-Acc0
+sources/espice/03-rspice.md	Mechanisms that transfer	ES-C3, RS-Acc0, RS-Grow, ES-C2; the bit-exact memo is D-RM4
+sources/espice/03-rspice.md	Where ngspice still wins	ES06-4; 13-against-ngspice.md#what-we-measured
+sources/espice/06-open-issues.md	Order	ES-C2, ES-C3, D-K24; card items: ideas-gpu.tsv ES-G1 to ES-G9
+sources/espice/06-open-issues.md	Per issue	card issues: ideas-gpu.tsv; #250: D-K6a; #252 delay lines: ideas-gpu ES-DLINE; #254 to #259 not relevant: ESpice's own build and upstream
+sources/espice/06-open-issues.md	Incidental findings	1: lessons-machine.md 13; 2, 3, 20: D-A2; 4: ES06-4; 5 to 7, 11, 25, 27: ES-C4; 8: 13 topic; 9, 13: ES-C8; 12: ES06-12; 14, 15, 24: ideas-gpu; 18: D-ML7a; 19: D-D22; 21, 28: topic 10; 22, 23: topic 04; 29: ES06-29; 10, 16, 17, 26 not relevant: ESpice's own tools
+sources/espice/15-design-sweeps.md	1. What exists today	ES15-Lane; not relevant beyond it: ESpice's cards
+sources/espice/15-design-sweeps.md	Cards that express independent runs [code]	not relevant: ESpice's netlist cards
+sources/espice/15-design-sweeps.md	How rows reach the scheduler and what runs them [code]	D-S2, D-S4
+sources/espice/15-design-sweeps.md	Restrictions that matter for sizing [code]	ES15-Lane
+sources/espice/15-design-sweeps.md	2. The frontend shape	ES15-Gen
+sources/espice/15-design-sweeps.md	3. Prior art	14-references-and-patents.md; 12 topic, References
+sources/espice/15-design-sweeps.md	4. Which optimizers fit a batch	ES15-Ksec, ES15-Tan
+sources/espice/15-design-sweeps.md	5. CPU or GPU for a batch of R runs	ES15-Job, ES15-Split; examples/place_by_price.py
+sources/espice/15-design-sweeps.md	6. Does parallel across runs always beat series?	ES15-Outer, ES15-Cancel
+sources/espice/15-design-sweeps.md	7. Determinism	ES15-Lane
+sources/espice/15-design-sweeps.md	8. Verdict and stages	ES15-Gen, ES15-Cancel
+sources/espice/15-design-sweeps.md	9. Open decisions for the owner	ES15-Gen
+sources/espice/15-design-sweeps.md	Could not verify	12 topic, Open (weak evidence)
+sources/espice/README.md	Classes	F15 in 12h; lever classes in ARCHITECTURE 6.7
+sources/espice/README.md	Ranking	ideas-linear.tsv and ideas-gpu.tsv, ids ES-C1 to ES-C8, ES-G1 to ES-G9, ES-N1 to ES-N9; ES-C2, ES-C3, ES-C4, ES-C8 here
+sources/espice/README.md	Reproducing a number	not relevant: ESpice's commands
+sources/r3/audit/AUDIT.md	1. Rerun	below
+sources/r3/audit/AUDIT.md	1.1 Result per lane	not relevant: which scripts were rerun
+sources/r3/audit/AUDIT.md	1.2 Mismatches (stated value against observed value)	corrected values used by the topic writers; the two that change a claim: D-RM4 (2.1x, not 6x)
+sources/r3/audit/AUDIT.md	1.3 toolchain log and rebuild checks	D-F4 (200-byte parameter emitted)
+sources/r3/audit/AUDIT.md	2. Contradictions	below
+sources/r3/audit/AUDIT.md	(a) Post-layout depth: F1, X1, L1 and the real matrices	D-K16, D-K17; topic 07
+sources/r3/audit/AUDIT.md	(b) B1 on real designs, and the work built on B1	topic 07; D-TK8
+sources/r3/audit/AUDIT.md	(c) hardware against round 2	ideas-gpu.tsv R3-55, B6; thread cap: ES15-Outer
+sources/r3/audit/AUDIT.md	(d) sources corrections against the cited files	not relevant: corrections folded into the brief
+sources/r3/audit/AUDIT.md	(e) "287 unchanged files compile on Zig 0.17.1 with zero errors"	topic 09
+sources/r3/audit/AUDIT.md	(f) The owner's ruling against "an accuracy number of the simulator's own"	D-6.2, F15 in 12h
+sources/r3/audit/AUDIT.md	(g) The ensemble estimators	D-R16, R3-X4o; 14-references-and-patents.md#what-we-measured
+sources/r3/audit/AUDIT.md	Other contradictions found	topic 07, topic 08
+sources/r3/audit/AUDIT.md	3. Citations	14-references-and-patents.md#what-we-measured
+sources/r3/audit/AUDIT.md	4. Overclaims	lessons-machine.md 17; the topic writers' rows
+sources/r3/audit/AUDIT.md	5. Reconciled state	below
+sources/r3/audit/AUDIT.md	5.1 Win table	superseded by round 4 and 5; topics 01 to 08
+sources/r3/audit/AUDIT.md	5.2 Candidates to register (each with its kill experiment and a fallback to the incumbent)	RESEARCH 1; D-K14, D-T10, D-SS11, D-RM8, D-TK8, D-RM4, D-RM6, D-P13, D-P5
+sources/r3/audit/AUDIT.md	5.3 Hooks only	ideas-solve, ideas-linear, ideas-gpu (every hook found there on 2026-12-22)
+sources/r3/audit/AUDIT.md	5.4 Dead (measured, and reproduced here unless marked)	the same ledgers; one-iterate accept: RS-Acc0
+sources/r3/audit/AUDIT.md	5.5 Corrections the brief needs	not relevant: corrections already in the brief
+sources/r3/audit/AUDIT.md	5.6 Open decisions for the owner	1, 2: D-6.2; 3: D-TK8; 4: D-K16; 5: topic 07; 6: D-RM1; 7: D-R16; 8: topic 04; 9: D-P3; 10: D-F4; 11: topic 04; 12: D-O-TI; 13: D-D7; 14: topic 08
+sources/r4/audit/AUDIT.md	1. Rerun	corrected values used throughout; row 8 (reference made at the wrong tolerance): not relevant here
+sources/r4/audit/AUDIT.md	2. gpu, from its files	topic 08
+sources/r4/audit/AUDIT.md	3. Citations	14-references-and-patents.md#what-we-measured
+sources/r4/audit/AUDIT.md	4. Over-reach	R4-Card; topics 07, 08
+sources/r4/audit/AUDIT.md	5. Consistency	topics 07, 08
+sources/r4/audit/AUDIT.md	Changes to the brief, verified	not relevant: folded into the brief; item 38: R4-Card, NG-Cap
+sources/r4/audit/AUDIT.md	Do not adopt	topics 04, 07, 08; 14 topic
+sources/r4/audit/AUDIT.md	Still unknown	RQ-38, R4-Card; topics 07, 08
+sources/r4/oracle/DELTA.md	Facts to add or correct	13-against-ngspice.md#what-we-measured; NG-ParNg, NG-Cap
+sources/r4/oracle/DELTA.md	Win-table changes	superseded by the core's own comparisons, 13 topic
+sources/r4/oracle/DELTA.md	New or changed hooks	O1: D-L5; O2: D-C5
+sources/r4/oracle/DELTA.md	New open decisions	NG-Cap, R4-Card
+sources/r4/oracle/DELTA.md	Confirmed	NG-Count
+sources/r4/oracle/DELTA.md	Refuted	13 topic, ngspice's own weak points
+sources/r4/oracle/DELTA.md	Still unknown	13 topic, Open 3 to 5
+sources/r4/oracle/REPORT.md	1. The simulator	13 topic, What to do 4
+sources/r4/oracle/REPORT.md	2. Decks	NG-Busy, R4-Card
+sources/r4/oracle/REPORT.md	3. Where the time goes	13 topic, ngspice's own weak points
+sources/r4/oracle/REPORT.md	3.1 Pre-layout (8 decks, 2 solvers)	13 topic, comparison table row 2
+sources/r4/oracle/REPORT.md	3.2 Post-layout	D-L5; 13 topic
+sources/r4/oracle/REPORT.md	3.3 Newton iterations and rejections	NG-Cap
+sources/r4/oracle/REPORT.md	3.4 The operating point	D-C5, D-RM6
+sources/r4/oracle/REPORT.md	3.5 Bypass	NG-ParNg
+sources/r4/oracle/REPORT.md	4. Baselines for round 3's candidates	below
+sources/r4/oracle/REPORT.md	4.1 Cold operating point (for P4)	D-RM6; 13 topic (291 to 552 iterations)
+sources/r4/oracle/REPORT.md	4.2 Steps on a pulse-edge deck (for B5)	NG-Restart
+sources/r4/oracle/REPORT.md	5. Oracle fixtures	NG-Cap
+sources/r4/oracle/REPORT.md	6. Candidates	D-L5, D-C5
+sources/r4/oracle/REPORT.md	Experiments	not relevant: scripts list
+sources/r4/oracle/REPORT.md	Sources	13 topic, References
+sources/r4/references/DELTA.md	Facts to add or correct	14 topic, both tables
+sources/r4/references/DELTA.md	Win-table changes	none stated
+sources/r4/references/DELTA.md	New or changed hooks	none stated
+sources/r4/references/DELTA.md	New open decisions	REF-P1
+sources/r4/references/DELTA.md	Confirmed	14 topic, the 46 references
+sources/r4/references/DELTA.md	Refuted	14 topic, "do not say" column
+sources/r4/references/DELTA.md	Still unknown	14 topic, Open 4
+sources/r4/references/REPORT.md	0. Summary	14 topic, The answer
+sources/r4/references/REPORT.md	1. The dagger entries of REFERENCES.md	14 topic, the 46 references
+sources/r4/references/REPORT.md	2. Sources behind headline numbers	14 topic, papers table
+sources/r4/references/REPORT.md	3. Patents	below
+sources/r4/references/REPORT.md	3.1 US 7,555,416 B2	REF-P2
+sources/r4/references/REPORT.md	3.2 US 8,437,988 B2	REF-P1, D-O-TI
+sources/r4/references/REPORT.md	3.3 Other patents near registered items	REF-P3 to REF-P6
+sources/r4/references/REPORT.md	4. Corrected bibliography for the whole set	14 topic, References
+sources/r4/references/REPORT.md	4.1 The collection (REFERENCES.md)	14 topic, the 46 references
+sources/r4/references/REPORT.md	4.2 Rounds 1 to 3	14 topic, References (linked, not repeated)
+sources/r4/references/REPORT.md	5. Headline numbers in the brief that rest on a published source	14 topic, papers table
+sources/r4/references/REPORT.md	Experiments	not relevant: a search script
+sources/r4/references/REPORT.md	Sources	14 topic (three wrong DOIs)
+../../research/vs-ngspice/REPORT.md	1. The table	13 topic, comparison table row 3
+../../research/vs-ngspice/REPORT.md	2. Where the core wins, and why	13 topic, The answer
+../../research/vs-ngspice/REPORT.md	3. Where it loses, and why	13 topic, cost of one evaluation; NG-Kernel, D-ML7a, D-SS5
+../../research/vs-ngspice/REPORT.md	4. Like for like, size, and what is not comparable	NG-OSDI; D-RM6
+../../research/vs-ngspice/REPORT.md	5. Findings for the core (evidence in the logs; nothing changed)	1: D-ML7a; 2: D-ST1; 3: D-PA3; 4: D-A3; 5: NG-Kernel
+../../research/vs-ngspice/REPORT.md	6. Reproduce	13 topic, Where it lives
+../../research/vs-ngspice/REPORT.md	7. The busy set, before the round-5 work (logs/step0)	NG-Busy; 13 topic, row 6
+../../research/vs-ngspice/REPORT.md	8. The step bounded on the devices' own charges (docs/DECISIONS.md SC1 to SC3)	D-SC1, D-SC4, NG-Count
+../ARCHITECTURE.md	1. The six data questions, for the core	12 topic; D-F6
+../ARCHITECTURE.md	2. Module map	not relevant: the module map stays there
+../ARCHITECTURE.md	3. The spine of one query	BN-Probe
+../ARCHITECTURE.md	4. Hot tables	topic 11
+../ARCHITECTURE.md	5. The lane axis	D-F2, D-F7
+../ARCHITECTURE.md	6. Contracts	below
+../ARCHITECTURE.md	6.1 Kernel body	D-F4
+../ARCHITECTURE.md	6.2 Analysis (src/analysis/<name>.zig)	BN-Inner
+../ARCHITECTURE.md	6.3 Technique (src/technique/<name>.zig)	F11 in 12h
+../ARCHITECTURE.md	6.4 Bench case (bench/<name>.zig)	B2 in 12h
+../ARCHITECTURE.md	6.5 Requirements	L6 in 12h
+../ARCHITECTURE.md	6.6 Linear operator (the one solver contract)	D-K1 to D-K19, D-SS3
+../ARCHITECTURE.md	6.7 Lever classes	F15 in 12h
+../ARCHITECTURE.md	7. The result boundary	D-O2
+../ARCHITECTURE.md	8. Registries	not relevant: how files are found
+../ARCHITECTURE.md	9. Build	D-ML1; D-HG
+../ARCHITECTURE.md	10. Seams and their rungs	not relevant: seams list stays there
+../ARCHITECTURE.md	11. What the foundation's tests prove	T-Red
+../ARCHITECTURE.md	12. Known gaps	T-Gap; stale on N2 (12 topic, Contradictions)
+../ARCHITECTURE.md	13. Scheduler (src/sched/)	D-S2, D-S3, D-S4, ES15-Lane
+../ARCHITECTURE.md	14. Planner (src/plan/)	12 topic, What to do; D-P3 to D-P10
+../ARCHITECTURE.md	15. The slice (src/run/, src/analysis/op.zig, src/technique/, src/solver/)	D-L2 to D-L5
+../ARCHITECTURE.md	16. The bench (bench/, src/bench/, tools/bench.zig)	D-B4, D-B8
+../ARCHITECTURE.md	17. The time loop, events and the registered items	D-T3, D-T10, D-R5, D-R8, D-SS11
+../ARCHITECTURE.md	18. The small-signal analyses	D-SS3, D-SS8 to D-SS10, D-PA6
+../ARCHITECTURE.md	19. The periodic analyses	D-P2f to D-P13, D-BA1
+../BENCH.md	1. The regions and their items	BN-Probe
+../BENCH.md	2. The cases	12 topic; D-B11
+../BENCH.md	3. Reading the report	D-B4; examples/weakest_region.py
+../BENCH.md	4. What the first report says	below
+../BENCH.md	4.1 Under sparse LU: the thick case binds on the factor, the rest on first factors	superseded by section 18.1; D-K2
+../BENCH.md	4.2 Linear elements are not restamped	D-L5
+../BENCH.md	4.3 Unattributed time on the smallest circuits	12 topic, What we measured
+../BENCH.md	4.4 The cold operating point of a deep chain climbs the ladder	D-L8, D-C6
+../BENCH.md	4.5 Device evaluation is cheap here	superseded by section 11
+../BENCH.md	5. Adding a case	not relevant: how to add a case
+../BENCH.md	6. What the bench checks every time it runs	D-B8
+../BENCH.md	7. The report under sparse LU	superseded by REPORT 6
+../BENCH.md	8. The sparse LU on this machine	topic 06
+../BENCH.md	9. Before and after the review	K10 in 12h
+../BENCH.md	10. The deep chain on the ladder	D-C6, D-L8
+../BENCH.md	11. The production models: BSIM4	M8 in 12h; D-ML1
+../BENCH.md	12. The transient cases	BN-Print
+../BENCH.md	13. The small-signal cases	D-SS3, BN-Inner
+../BENCH.md	14. The production models through the library, and the release path	D-ML1
+../BENCH.md	15. Depth: nested dissection, supernodes, solve forms, the factor cache	D-K12
+../BENCH.md	15.1 The orderings on the bench's structures	D-K14
+../BENCH.md	15.2 The solve forms on this CPU	D-K16, D-K16s, D-K17
+../BENCH.md	15.3 The column walk, the runs and the order of the walk	D-K12
+../BENCH.md	16. N2's kill test: a gain in time against the direct solve	D-TK8
+../BENCH.md	17. The periodic and mixed-signal cases	D-P3s, D-P4b, D-P9
+../BENCH.md	18. The bottleneck research's remaining fixes: items 3, 4, 5 and 11	below
+../BENCH.md	18.1 Item 3: lane batches keep SIMD after a re-pivot (DECISIONS K22, K23)	D-K2
+../BENCH.md	18.2 Item 4: assembly by existence (DECISIONS A1)	D-A1
+../BENCH.md	18.3 Item 5: the pool's wake (DECISIONS A2: measured, reverted)	D-A2
+../BENCH.md	18.4 Item 11: one pattern build per topology (DECISIONS A3)	D-A3
+../BENCH.md	18.5 Before and after: main (3943b15) against this branch (1f023be)	D-K2, D-A1
+../BENCH.md	19. Bit-equal bypass (registered item 6): the pre-layout cases with and without it	D-RM2, D-RM4
+../BENCH.md	20. P4, the wave-order start (registered item 7): the operating-point cases with and without it	D-RM6
+../BENCH.md	21. B4's shared factor (registered item 4, request 19): the ensemble against the per-lane path	D-RM8, D-B11
+../BENCH.md	22. The second review: base against head, alternated	not relevant: nothing moved
+../BENCH.md	23. The step-0 bug fixes, before and after (DECISIONS BA1 to BA7)	BA5 and BA6 in 12h; D-BA1
+../BENCH.md	24. The torn start on supply meshes (plan step 3)	D-ST1
+../OUTPUT.md	What an analysis fills	D-O2
+../OUTPUT.md	Writers	D-O2
+../OUTPUT.md	Usage	not relevant: how to call it
+../OUTPUT.md	Build wiring	O4 to O6 in 12h
+../OUTPUT.md	Where the copy differs from the house rules	O9 in 12h
+../PROVENANCE.md	The output layer and the result boundary	D-O2
+../PROVENANCE.md	Devices and the circuit	D1 and D2 in 12h
+../PROVENANCE.md	The scheduler and the planner	ES15-Lane, D-P3
+../PROVENANCE.md	The slice	D-L2 to D-L4, D-C2
+../PROVENANCE.md	The bench	B5 in 12h
+../PROVENANCE.md	The registered items and the time loop	D-T3, D-R5; 14 topic, Open 5
+../PROVENANCE.md	The sparse LU	D-K1, D-K3, D-K6a to D-K6c
+../PROVENANCE.md	The small-signal analyses	D-SS3, D-SS8
+../PROVENANCE.md	The review	not relevant: nothing borrowed
+../PROVENANCE.md	The production models	T-Lic
+../REPORT.md	1. The done criteria (build brief section 7)	not relevant: criteria met on 2026-12-20
+../REPORT.md	2. What is real	the ledger's `built` rows
+../REPORT.md	3. What is stubbed	T-Gap, D-SS11, D-ML4
+../REPORT.md	4. What could not be verified	13 topic, Open; topic 08
+../REPORT.md	5. What the GPU work showed, and what a card path needs	D-ML4; topic 08
+../REPORT.md	6. The bench on this machine	D-B4
+../REPORT.md	7. Decisions that most need the owner's review	D-K2, D-K14, D-K16, D-SS11, D-D22, D-A2, D-P3; the rest in 12h
+../REPORT.md	8. Requests left open	RQ-29, RQ-36, RQ-38, RQ-39, D-L7, D-SS10, D-P9
+../REPORT.md	9. How the core grows	not relevant: how to extend
+../RESEARCH.md	1. The registered items	below
+../RESEARCH.md	1. Nested dissection	D-K14, D-OR3
+../RESEARCH.md	2. B5 step machine	D-T10; its kill run on ESpice's twins never ran
+../RESEARCH.md	3. A6 adjoint sampled noise	D-SS11; its kill run (StrongARM latch) never ran
+../RESEARCH.md	4. B4 multilevel Monte Carlo	D-RM8, D-B11
+../RESEARCH.md	5. N2 torn Krylov	D-TK8, RQ-38; its kill run on a real deck never ran
+../RESEARCH.md	6. P1 and P2 bypass	D-RM4
+../RESEARCH.md	7. P4 wave-order start	D-RM6
+../RESEARCH.md	8. S4 warped envelope	D-P13; its kill run (ring VCO) never ran
+../RESEARCH.md	9. H1 host-ceiling gate	D-P5
+../RESEARCH.md	2. The hooks	each hook found in ideas-solve, ideas-linear or ideas-gpu on 2026-12-22; here R3-X4o, R3-T2, D-F4, D-P10
+../RESEARCH.md	3. What the audits settled	below
+../RESEARCH.md	Mismatches that change a claim	r3 audit 1.2 and r4 audit 1, above
+../RESEARCH.md	Round 4: do not adopt	r4 audit, "Do not adopt", above
+../RESEARCH.md	Round 3: over-claims, in short	lessons-machine.md 17
+../RESEARCH.md	Dead, by measurement (brief 2.5, both audits)	the topic ledgers; R4-DMD here
+../RESEARCH.md	Still unknown (round 4 audit)	RQ-38, R4-Card; topics 07, 08
+../RESEARCH.md	4. GPU measurements still to run	topic 08
+../RESEARCH.md	5. Prior art, facts only	14 topic
+../RESEARCH.md	6. Run in this repository	D-RM4, D-RM6, D-RM8
+../REVIEW.md	Must fix	12h (V1 to V8); not relevant beyond it: fixed
+../REVIEW.md	Should fix	T-Codegen; K10 in 12h
+../REVIEW.md	Notes	D-D22, D-A2, BN-Probe
+../REVIEW.md	Second review	W1 to W6 in 12h
+../REVIEW.md	Must fix	12h (V1 to V8); not relevant beyond it: fixed
+../REVIEW.md	Should fix	T-Codegen; K10 in 12h
+../REVIEW.md	Notes	D-D22, D-A2, BN-Probe
+../REVIEW.md	Measured	not relevant: nothing moved
+../TESTING.md	Tiers	12 topic, Gates in force
+../TESTING.md	Bug classes, oracles, files	T-Red, T-Shuffle; 12 topic, Tests
+../TESTING.md	Known gaps	T-Gap, RQ-29
+../TESTING.md	Exit criteria a script can check	12 topic, Gates in force
+sources/lead/circuit-core-build-prompt.md	1. Goal and ground rules	12 topic, The answer
+sources/lead/circuit-core-build-prompt.md	2. What is already known	below
+sources/lead/circuit-core-build-prompt.md	2.0 How far to trust it	not relevant: file list, now MAP.tsv
+sources/lead/circuit-core-build-prompt.md	2.1 The formulation and analysis collection (circuit-sim-by-hand/)	topic 02
+sources/lead/circuit-core-build-prompt.md	2.2 ESpice (https://github.com/Scouren/ESpice)	topics 04, 06, 08; ES-C2, ES-C3 here
+sources/lead/circuit-core-build-prompt.md	2.3 Gompute (https://github.com/OmarSiwy/Gompute)	topic 09
+sources/lead/circuit-core-build-prompt.md	2.4 VerA (https://github.com/Scouren/VerA)	topic 10; D-D8, T-Lic
+sources/lead/circuit-core-build-prompt.md	2.5 The state of the research	topics 01 to 08; the nine registered items as under RESEARCH 1
+sources/lead/circuit-core-build-prompt.md	2.6 GPU claims: what was measured on cards, and what is still a model	topic 08
+sources/lead/circuit-core-build-prompt.md	3. Decisions taken	D-F7, D-L5; topic 09
+sources/lead/circuit-core-build-prompt.md	4. Architecture	below
+sources/lead/circuit-core-build-prompt.md	4.1 Layout	12h (F17)
+sources/lead/circuit-core-build-prompt.md	4.2 Data	D-D11, D-L5
+sources/lead/circuit-core-build-prompt.md	4.3 Kernels and the execution layer	D-D22, D-F6
+sources/lead/circuit-core-build-prompt.md	4.4 Device contract	D-D7, D-SS10, D-M6
+sources/lead/circuit-core-build-prompt.md	4.5 Techniques, analyses, the registry and capabilities	F10, L6 in 12h
+sources/lead/circuit-core-build-prompt.md	4.6 Solvers	D-K15, D-K16, D-R8, D-C5
+sources/lead/circuit-core-build-prompt.md	4.7 The time loop, events and mixed-signal	D-T10, D-R5, D-P9
+sources/lead/circuit-core-build-prompt.md	4.8 Scheduler	D-S2 to D-S4
+sources/lead/circuit-core-build-prompt.md	4.9 Planner	12 topic, What to do; D-P3 to D-P10
+sources/lead/circuit-core-build-prompt.md	4.10 Testability	12 topic, Tests
+sources/lead/circuit-core-build-prompt.md	4.11 The bottleneck bench	D-B4, D-B8, BN-Probe
+sources/lead/circuit-core-build-prompt.md	5. Build order	not relevant: done
+sources/lead/circuit-core-build-prompt.md	6. Open decisions (take the default, log it)	1: F15 in 12h; 2: D-6.2; 3: 12 topic; 4: P1 in 12h; 5: NG-Count; 6: D-TK8; 7: D-R16; 8: D-P3; 9: D-D7; 10: 14 topic; 11: D-RM4, D-F4; 12: NG-Cap, R4-Card, D-O-TI
+sources/lead/circuit-core-build-prompt.md	7. Done when	not relevant: done
+sources/lead/PLAN.md	Binding rules	14 topic; D-O-TI, D-O-BA, D-O-NV
+sources/lead/PLAN.md	What it should reach	13 topic, reference table
+sources/lead/PLAN.md	Step 0. A clean base	D-SC1, NG-Busy, D-HG
+sources/lead/PLAN.md	Step 1. The three that move everything	D-A2, NG-Batch; topics 10, 11, 04
+sources/lead/PLAN.md	Step 2. What is left around the model	D-ML7a, D-A3s, D-D3; topics 10, 11
+sources/lead/PLAN.md	Step 3. Operating points and sweeps	D-ST1, D-ST5, D-ST7, D-ST8
+sources/lead/PLAN.md	Step 4. The linear solver	D-SO1, D-SO5, D-K24, D-SO3, D-PA6
+sources/lead/PLAN.md	Step 5. Close the gaps to the original architecture plan	D-SS11, D-P13, D-RM8, D-P3s, D-SS8, D-SS9, D-C3, D-ML4
+sources/lead/PLAN.md	Step 6. Check it again	13 topic; topic 11
+sources/lead/PLAN.md	Not built, and why	D-K6b, D-D8, D-K14; topics 04, 06, 11
+sources/lead/FIDELITY.md	1. The fidelity table	D- rows of the decisions each line cites; P4 calls: NG-Wave
+sources/lead/FIDELITY.md	2. The 3x plan	superseded by the measurement on 32 cores; NG-Batch
+sources/lead/FIDELITY.md	3. Ordered work list	W1: D-A2; W2, W9: topic 11; W3: D-K24, D-K12r; W4: D-K14; W5: D-K6a; W6: D-K23c; W7: NG-Wave; W8: BN-Inner; W10: D-D22; W11: topic 10; W12: D-P13, D-RM8; W13: D-C2, D-C3; W14: NG-OMP
+sources/lead/FIDELITY.md	Decisions for the owner	1: done; 2: topic 10; 3: NG-OMP; 4: D-TK8, D-T10, D-RM8
+sources/lead/RESEARCH-challengers.md	How to read each candidate	not relevant: the labels
+sources/lead/RESEARCH-challengers.md	A. Candidates	ideas-gpu.tsv A1 to A14 and ideas-solve.tsv r1-*; here R1-A4r, R1-A6k
+sources/lead/RESEARCH-challengers.md	A1. Rail-torn block-triangular Krylov (RTK)	ideas-gpu.tsv A1 and the topic it names
+sources/lead/RESEARCH-challengers.md	A2. Rail block on the GPU in f32: SpMV-only PCG inside f64 flexible GMRES	ideas-gpu.tsv A2 and the topic it names
+sources/lead/RESEARCH-challengers.md	A3. Delta-anchored device contract (delta-MNA)	ideas-gpu.tsv A3 and the topic it names
+sources/lead/RESEARCH-challengers.md	A4. Shared-factor ensemble Newton	ideas-gpu.tsv A4 and the topic it names
+sources/lead/RESEARCH-challengers.md	A5. Adjoint control-variate Monte Carlo with linear-model importance sampling	ideas-gpu.tsv A5 and the topic it names
+sources/lead/RESEARCH-challengers.md	A6. Adjoint sampled-noise analysis	ideas-gpu.tsv A6 and the topic it names
+sources/lead/RESEARCH-challengers.md	A7. Load-line junction limiter	ideas-gpu.tsv A7 and the topic it names
+sources/lead/RESEARCH-challengers.md	A8. ParaDiag transient: a time window as batched complex-shift solves	ideas-gpu.tsv A8 and the topic it names
+sources/lead/RESEARCH-challengers.md	A9. Restart-free one-step integration with a commit/rollback device-state protocol	ideas-gpu.tsv A9 and the topic it names
+sources/lead/RESEARCH-challengers.md	A10. Event-scoped multirate	ideas-gpu.tsv A10 and the topic it names
+sources/lead/RESEARCH-challengers.md	A11. Lane-parallel envelope: all-at-once collocation on the slow axis	ideas-gpu.tsv A11 and the topic it names
+sources/lead/RESEARCH-challengers.md	A12. Mode-cached piecewise-linear exponential engine	ideas-gpu.tsv A12 and the topic it names
+sources/lead/RESEARCH-challengers.md	A13. Pull-style assembly from a contribution map	ideas-gpu.tsv A13 and the topic it names
+sources/lead/RESEARCH-challengers.md	A14. Linearly implicit steps for ensembles (fixed work per lane)	ideas-gpu.tsv A14 and the topic it names
+sources/lead/RESEARCH-challengers.md	B. Win table	superseded by rounds 2 to 5
+sources/lead/RESEARCH-challengers.md	C. Architecture hooks	the core's architecture; topic 12
+sources/lead/RESEARCH-challengers.md	D. Considered and rejected	ideas-solve.tsv, ideas-linear.tsv; here R1-Dwood
+sources/lead/RESEARCH-challengers.md	E. Experiments	R1-Drung
+sources/lead/RESEARCH-challengers.md	F. Sources	14 topic
+sources/lead/RESEARCH-challengers-v2.md	Hardware classes used throughout	topic 08; 12 topic names no class
+sources/lead/RESEARCH-challengers-v2.md	A. Critique of round 1	ideas-gpu.tsv A1 to A14; NG-Restart, R1-A6k here
+sources/lead/RESEARCH-challengers-v2.md	A1. Rail-torn block-triangular Krylov: stands, at about half the claimed ratio; superseded by B1	ideas-gpu.tsv A1 and the topic it names
+sources/lead/RESEARCH-challengers-v2.md	A2. f32 SpMV-only PCG on the rail block: dead as written; survives as an f32 factor or an AMG V-cycle inside B1	ideas-gpu.tsv A2 and the topic it names
+sources/lead/RESEARCH-challengers-v2.md	A3. Delta-anchored device contract: stands on H1 only, as a tolerance-class kernel; dead on H0 and H2; one part is promoted (B8)	ideas-gpu.tsv A3 and the topic it names
+sources/lead/RESEARCH-challengers-v2.md	A4. Shared-factor ensemble Newton: strengthened on H2; fused into B4	ideas-gpu.tsv A4 and the topic it names
+sources/lead/RESEARCH-challengers-v2.md	A5. Control-variate and importance-sampled Monte Carlo: stands; fused into B4	ideas-gpu.tsv A5 and the topic it names
+sources/lead/RESEARCH-challengers-v2.md	A6. Adjoint sampled noise: stands on all three classes	ideas-gpu.tsv A6 and the topic it names
+sources/lead/RESEARCH-challengers-v2.md	A7. Load-line junction limiter: weakened in scope; keep the hook	ideas-gpu.tsv A7 and the topic it names
+sources/lead/RESEARCH-challengers-v2.md	A8. ParaDiag transient: verdict changed for H2: a conditional win; still loses on H0 and H1. Superseded by B6	ideas-gpu.tsv A8 and the topic it names
+sources/lead/RESEARCH-challengers-v2.md	A9. TR-BDF2 with a commit/rollback protocol: weakened: the protocol stands, the speed claim does not survive matched accuracy	ideas-gpu.tsv A9 and the topic it names
+sources/lead/RESEARCH-challengers-v2.md	A10. Event-scoped multirate: stands as blocked; scoped to H0	ideas-gpu.tsv A10 and the topic it names
+sources/lead/RESEARCH-challengers-v2.md	The rest, briefly	ideas-gpu.tsv The rest, briefly and the topic it names
+sources/lead/RESEARCH-challengers-v2.md	Round-1 statements that were decided by laptop arithmetic, redone for H2	ideas-gpu.tsv Round-1 statements that were decided by laptop arithmetic, redone for H2 and the topic it names
+sources/lead/RESEARCH-challengers-v2.md	B. Round-2 candidates	ideas-gpu.tsv B1 to B8; R2-B5m, R2-B5c here
+sources/lead/RESEARCH-challengers-v2.md	B1. Mesh-once torn Krylov (supersedes A1 and A2; fusion)	ideas-gpu.tsv B1 and the topic it names
+sources/lead/RESEARCH-challengers-v2.md	B2. Lane-shared mesh, lane-own cells (new; fuses B1 with A4)	ideas-gpu.tsv B2 and the topic it names
+sources/lead/RESEARCH-challengers-v2.md	B3. Exact-product dense fronts on tensor cores (new; the owner's narrow-format lead applied)	ideas-gpu.tsv B3 and the topic it names
+sources/lead/RESEARCH-challengers-v2.md	B4. Iteration-level multilevel Monte Carlo on a shared factor (new estimator; fuses A4, A5, A14, and A6's adjoint)	ideas-gpu.tsv B4 and the topic it names
+sources/lead/RESEARCH-challengers-v2.md	B5. One step machine with dense output: a cost rule for the integrator, events located on the interpolant, a defect audit (fuses A9, A10, event prediction)	ideas-gpu.tsv B5 and the topic it names
+sources/lead/RESEARCH-challengers-v2.md	B6. Time lanes on a chain-bound factor (supersedes A8; H2 only)	ideas-gpu.tsv B6 and the topic it names
+sources/lead/RESEARCH-challengers-v2.md	B7. Order for depth on H2 (ESpice's M6, now measured on the synthetic family)	ideas-gpu.tsv B7 and the topic it names
+sources/lead/RESEARCH-challengers-v2.md	B8. Cancellation-free charge contract (new; all classes; accuracy, not speed)	ideas-gpu.tsv B8 and the topic it names
+sources/lead/RESEARCH-challengers-v2.md	C. Precision representations: what exists, what it guarantees, where it fits this workload	topic 09
+sources/lead/RESEARCH-challengers-v2.md	C.1 Techniques	ideas-gpu.tsv C and the topic it names
+sources/lead/RESEARCH-challengers-v2.md	C.2 Fit to each simulator kernel	ideas-gpu.tsv C and the topic it names
+sources/lead/RESEARCH-challengers-v2.md	C.3 Verdict by hardware class	ideas-gpu.tsv C and the topic it names
+sources/lead/RESEARCH-challengers-v2.md	D. Lower bounds, and how far each stack is from them	ideas-solve.tsv r2-LB
+sources/lead/RESEARCH-challengers-v2.md	E. Revised win table	superseded by rounds 3 to 5
+sources/lead/RESEARCH-challengers-v2.md	F. Architecture hooks: changes and additions to round 1's list	the core's architecture; topic 12
+sources/lead/RESEARCH-challengers-v2.md	G. Experiments	topics 04, 06, 09
+sources/lead/RESEARCH-challengers-v2.md	H. Sources	14 topic
+../DECISIONS.md	F1	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	F2	D-F2
+../DECISIONS.md	F3	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	F4	D-F4
+../DECISIONS.md	F5	D-F5
+../DECISIONS.md	F6	D-F6
+../DECISIONS.md	F7	D-F7
+../DECISIONS.md	F8	D-F8
+../DECISIONS.md	F9	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	F10	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	F11	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	F12	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	F13	D-F13
+../DECISIONS.md	F14	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	F15	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	F16	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	F17	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	F18	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	F19	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	F20	D-F20
+../DECISIONS.md	O1	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	O2	D-O2
+../DECISIONS.md	O3	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	O4	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	O5	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	O6	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	O7	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	O8	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	O9	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	D1	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	D2	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	D3	D-D3
+../DECISIONS.md	D4	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	D5	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	D6	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	D7	D-D7; also 12h
+../DECISIONS.md	D8	D-D8
+../DECISIONS.md	D9	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	D10	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	D11	D-D11
+../DECISIONS.md	D12	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	D13	D-D13
+../DECISIONS.md	D14	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	D15	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	D16	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	D17	D-D17
+../DECISIONS.md	D18	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	D19	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	D20	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	D21	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	D22	D-D22
+../DECISIONS.md	S1	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	S2	D-S2
+../DECISIONS.md	S3	D-S3
+../DECISIONS.md	S4	D-S4
+../DECISIONS.md	S5	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	P1	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	P2	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	P3	D-P3
+../DECISIONS.md	P4	D-P4
+../DECISIONS.md	P5	D-P5
+../DECISIONS.md	P6	D-P6
+../DECISIONS.md	P7	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	P8	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	P9	D-P9
+../DECISIONS.md	P10	D-P10; also 12h
+../DECISIONS.md	P11	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	P12	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	P13	D-P13
+../DECISIONS.md	S6	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	L1	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	L2	D-L2
+../DECISIONS.md	L3	D-L3
+../DECISIONS.md	L4	D-L4; also 12h
+../DECISIONS.md	L5	D-L5
+../DECISIONS.md	L6	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	L7	D-L7; also 12h
+../DECISIONS.md	L8	D-L8
+../DECISIONS.md	L9	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	L10	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	L11	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	L12	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	L13	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	B1	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	B2	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	B3	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	B4	D-B4
+../DECISIONS.md	B5	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	B6	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	B7	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	B8	D-B8
+../DECISIONS.md	B9	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	B10	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	B11	D-B11; also 12h
+../DECISIONS.md	B12	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	O-TI	D-O-TI
+../DECISIONS.md	R1	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	R2	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	R3	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	R4	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	R5	D-R5
+../DECISIONS.md	R6	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	R7	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	R8	D-R8
+../DECISIONS.md	R9	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	R10	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	R11	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	R12	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	R13	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	R14	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	R15	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	R16	D-R16
+../DECISIONS.md	K1	D-K1
+../DECISIONS.md	K2	D-K2
+../DECISIONS.md	K3	D-K3
+../DECISIONS.md	K4	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	K5	D-K5
+../DECISIONS.md	K6	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	K7	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	K8	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	K9	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	V1	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	V2	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	V3	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	V4	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	V5	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	V6	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	V7	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	V8	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	K10	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	C1	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	C2	D-C2
+../DECISIONS.md	C3	D-C3
+../DECISIONS.md	C4	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	C5	D-C5
+../DECISIONS.md	C6	D-C6
+../DECISIONS.md	C7	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	C8	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	C9	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	C10	D-C10
+../DECISIONS.md	T1	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	T2	D-T2
+../DECISIONS.md	T3	D-T3
+../DECISIONS.md	T4	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	T5	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	T6	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	T7	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	T8	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	T9	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	T10	D-T10
+../DECISIONS.md	T11	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	T12	D-T12
+../DECISIONS.md	T13	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	T14	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	T15	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	T16	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	SS1	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	SS2	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	SS3	D-SS3
+../DECISIONS.md	SS4	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	SS5	D-SS5
+../DECISIONS.md	SS6	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	SS7	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	SS8	D-SS8
+../DECISIONS.md	SS9	D-SS9
+../DECISIONS.md	SS10	D-SS10
+../DECISIONS.md	SS11	D-SS11
+../DECISIONS.md	SS12	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	M1	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	M2	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	M3	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	M4	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	M5	D-M5
+../DECISIONS.md	M6	D-M6
+../DECISIONS.md	M7	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	M8	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	M9	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	M10	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	M11	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	M12	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	ML1	D-ML1
+../DECISIONS.md	ML2	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	ML3	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	ML4	D-ML4
+../DECISIONS.md	ML5	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	ML6	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	ML7	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	ML8	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	ML9	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	ML10	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	K11	D-K11
+../DECISIONS.md	K12	D-K12
+../DECISIONS.md	K13	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	K14	D-K14
+../DECISIONS.md	K15	D-K15
+../DECISIONS.md	K16	D-K16
+../DECISIONS.md	K17	D-K17
+../DECISIONS.md	K18	D-K18
+../DECISIONS.md	K19	D-K19
+../DECISIONS.md	K20	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	K21	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	TK1	D-TK1
+../DECISIONS.md	TK2	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	TK3	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	TK4	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	TK5	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	TK6	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	TK7	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	TK8	D-TK8
+../DECISIONS.md	TK9	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	P1	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	P2	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	P3	D-P3
+../DECISIONS.md	P4	D-P4
+../DECISIONS.md	P5	D-P5
+../DECISIONS.md	P6	D-P6
+../DECISIONS.md	P7	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	P8	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	P9	D-P9
+../DECISIONS.md	P10	D-P10; also 12h
+../DECISIONS.md	P11	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	P12	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	P13	D-P13
+../DECISIONS.md	P14	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	K22	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	K23	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	A1	D-A1
+../DECISIONS.md	A2	D-A2
+../DECISIONS.md	A3	D-A3
+../DECISIONS.md	RM1	D-RM1
+../DECISIONS.md	RM2	D-RM2
+../DECISIONS.md	RM3	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	RM4	D-RM4
+../DECISIONS.md	RM5	D-RM5
+../DECISIONS.md	RM6	D-RM6
+../DECISIONS.md	RM7	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	RM8	D-RM8
+../DECISIONS.md	G1	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	G2	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	G3	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	G4	D-G4
+../DECISIONS.md	G5	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	G6	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	G7	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	G8	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	W1	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	W2	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	W3	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	W4	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	W5	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	W6	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	BA1	D-BA1
+../DECISIONS.md	BA2	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	BA3	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	BA4	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	BA5	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	BA6	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	BA7	D-BA7
+../DECISIONS.md	O-NV	D-O-NV
+../DECISIONS.md	O-BA	D-O-BA
+../DECISIONS.md	SO1	D-SO1
+../DECISIONS.md	SO2	D-SO2
+../DECISIONS.md	SO3	D-SO3
+../DECISIONS.md	SO4	D-SO4
+../DECISIONS.md	SC1	D-SC1
+../DECISIONS.md	SC2	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	SC3	D-SC3
+../DECISIONS.md	SC4	D-SC4
+../DECISIONS.md	ST1	D-ST1
+../DECISIONS.md	ST2	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	ST3	verdicts/12h-other-recorded-decisions.md
+../DECISIONS.md	Brief 6.1, 6.6, 6.10 and "Brief section 6"	F15 in 12h; D-TK8; 14 topic; D-6.2
+../DECISIONS.md	Toolchain notes	topic 09
+../REQUESTS.md	request 1	D-O2
+../REQUESTS.md	request 2	not relevant: done, plumbing between builders
+../REQUESTS.md	request 3	not relevant: done, plumbing between builders
+../REQUESTS.md	request 4	not relevant: done, plumbing between builders
+../REQUESTS.md	request 5	not relevant: done, plumbing between builders
+../REQUESTS.md	request 6	not relevant: done, plumbing between builders
+../REQUESTS.md	request 7	BN-Inner
+../REQUESTS.md	request 8	D-TK8
+../REQUESTS.md	request 9	BN-Inner
+../REQUESTS.md	request 10	D-B4
+../REQUESTS.md	request 11	P7 in 12h
+../REQUESTS.md	request 12	not relevant: done, plumbing between builders
+../REQUESTS.md	request 13	D-L7
+../REQUESTS.md	request 14	not relevant: done, plumbing between builders
+../REQUESTS.md	request 15	D-L8, D-K5
+../REQUESTS.md	request 16	not relevant: done, plumbing between builders
+../REQUESTS.md	request 17	not relevant: done, plumbing between builders
+../REQUESTS.md	request 18	D-B4
+../REQUESTS.md	request 19	D-RM8
+../REQUESTS.md	request 20	V3 in 12h
+../REQUESTS.md	request 21	SS2 in 12h
+../REQUESTS.md	request 22	D-RM5
+../REQUESTS.md	request 23	not relevant: done, plumbing between builders
+../REQUESTS.md	request 24	not relevant: done, plumbing between builders
+../REQUESTS.md	request 25	not relevant: done, plumbing between builders
+../REQUESTS.md	request 26	not relevant: an owner for one loop
+../REQUESTS.md	request 27	D-SS9, D-M6
+../REQUESTS.md	request 28	D-M6
+../REQUESTS.md	request 29	RQ-29, D-L7
+../REQUESTS.md	request 30	not relevant: compile time of two models
+../REQUESTS.md	request 31	D-SS5, D-PA2
+../REQUESTS.md	request 32	D-SS11
+../REQUESTS.md	request 33	D-SS10
+../REQUESTS.md	request 34	not relevant: done, plumbing between builders
+../REQUESTS.md	request 35	not relevant: done, plumbing between builders
+../REQUESTS.md	request 36	RQ-36, D-K15
+../REQUESTS.md	request 37	not relevant: done, plumbing between builders
+../REQUESTS.md	request 38	RQ-38
+../REQUESTS.md	request 39	RQ-39
+../REQUESTS.md	request 40	D-P9
+../REQUESTS.md	request 41	D-P9, D-D7
+../REQUESTS.md	request 42	not relevant: done, plumbing between builders
+../REQUESTS.md	request 43	not relevant: done, plumbing between builders
+../REQUESTS.md	request 44	D-D8; topic 10
+../REQUESTS.md	request 45	D-ML4
+../REQUESTS.md	request 46	D-ML4
+../../research/vs-ngspice/logs/tables.md	case table	13 topic, comparison table row 3
+../../research/vs-ngspice/logs/tables.md	evaluations and ns per evaluation	NG-Kernel, NG-Wave
+../../research/vs-ngspice/logs/tables.md	time loop and work outside the model	13 topic, The answer
+../../research/vs-ngspice/logs/tables.md	pinned and development rows	NG-OSDI, D-TK8, D-K14
+../../research/vs-ngspice/logs/tables.md	load and process notes	not relevant: run conditions
+sources/lead/round3-AUDIT.md	(whole file)	identical to sources/r3/audit/AUDIT.md, above
+sources/lead/round4-AUDIT.md	(whole file)	identical to sources/r4/audit/AUDIT.md, above

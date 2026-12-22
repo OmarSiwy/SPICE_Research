@@ -5,7 +5,7 @@
 - **What it is.** Compare each evaluation with the C model's time on the same host.
 - **Reasoning.** ngspice's C BSIM4 is the natural limit to compare with: same equations, same machine, 466 to 512 ns at DC and 577 to 695 in a transient, stamps included. VerA's took 951 to 1,155 and 722 to 935 without stamps. Our own bench compared the core with its own calibrated rate and reported "at its ceiling, change the algorithm" at 1.40x.
 - **What it assumed.** That a rate measured on our own code is a ceiling. It is only a record of today.
-- **Lesson.** A ceiling must come from somewhere else: a hand count, another program or a stripped prototype. With the right one, the next step (compile the model differently) would have been named months of work earlier in the list.
+- **Lesson.** A ceiling must come from somewhere else: a hand count, another program or a stripped prototype. With the right one, the next step (compile the model differently) would have been named before any other work on evaluation.
 - **What would improve or reopen it.** Put 76 ns (prototype, 8 wide) in the machine file as `evaluate`'s ceiling.
 - **Evidence.** Found VerA's evaluation 1.5 to 2.5x dearer than C while the bench called it "at its ceiling". Best number: ngspice 466 to 695 ns with stamps, core 722 to 1,155 without (measured). [vs-ngspice, 3. Where it loses](../../../research/vs-ngspice/REPORT.md#3-where-it-loses-and-why), [vs-ngspice tables](../../../research/vs-ngspice/logs/tables.md). Code: `research/vs-ngspice/`.
 
@@ -13,7 +13,7 @@
 
 - **What it is.** Same accepted points, rejections and iterations as ngspice on every case, then compare time.
 - **Reasoning.** Two simulators that take the same steps and iterations differ only in cost, so a time ratio means something. Count differences then point at causes: 822 evaluations against 589 was one more per accepted step; 25 rejections against 5 was a bound on the wrong charge.
-- **Lesson.** Log both programs' decision at every attempt when counts differ. One table of 142 attempts settled in a day what tuning a factor could not.
+- **Lesson.** Log both programs' decision at every attempt when counts differ. One table of 142 attempts settled what tuning a factor could not.
 - **What would improve or reopen it.** Keep "ngspice's counts, or more by the known limiter iterations" as the gate (SC4).
 - **Evidence.** Counts found the extra evaluation at acceptance and the row-sum step bound; times had shown neither. Best number: 1,184 of 1,260 step bounds within 0.1% (core). [vs-ngspice, 8. The step bounded](../../../research/vs-ngspice/REPORT.md#8-the-step-bounded-on-the-devices-own-charges-docsdecisionsmd-sc1-to-sc3). Code: `compare.py`.
 

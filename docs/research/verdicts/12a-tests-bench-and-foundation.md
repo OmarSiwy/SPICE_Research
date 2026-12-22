@@ -125,3 +125,18 @@
 - **What it assumed.** That bitwise equality to width 1 is enough. It proves the answer, not that vectors are used.
 - **What would improve or reopen it.** Do not write twins. Count packed against scalar instructions in each hot function and fail under a floor.
 - **Evidence.** Review R16 lists the bodies with no pinned pair. Best number: no number. [REVIEW, Should fix](../../REVIEW.md#should-fix). Code: `tests/codegen.zig`.
+
+### BN-Probe A ledger for workers that no longer stop between stages: OPEN
+
+- **What it is.** Charge each worker's own time to its stage.
+- **Reasoning.** "One region per stage, opened by the spine" works while all workers do the same stage together. With one parallel region an analysis, worker 3 may assemble while worker 5 evaluates, and there is no spine between them to open anything. The rule "a stage no region names means the architecture is wrong" then condemns the faster design.
+- **What would improve or reopen it.** Let each worker keep its own row of nanoseconds a stage (the ledger already has a block per worker) and add a region for waiting at a barrier. Counts stay exact. Test: worker times plus waiting add up to workers times wall within 3%.
+- **Evidence.** Regions are opened by the spine around a stage every worker runs together; PLAN 1B fuses evaluate and assemble inside one parallel region. Best number: about 33 ns a region call today (core). [ARCHITECTURE, 3](../../ARCHITECTURE.md#3-the-spine-of-one-query), [PLAN, Step 1](../sources/lead/PLAN.md#step-1-the-three-that-move-everything). Code: `src/probe/`.
+
+### D-Docs Decisions cited in code and written nowhere: OPEN
+
+- **What it is.** K24, K25, OR2 to OR5, PA2, PA3, PA6, HG1 to HG4.
+- **Reasoning.** Code merged from three stopped sessions cites 13 decisions that are in no document, and prices nested dissection from "BENCH section 23", which is about bug fixes. The measurements behind the tile threshold, the relaxed supernodes, the ordering's quality against METIS and the 32-point segments are lost or live in code comments.
+- **Lesson.** Every gate was green. No gate reads a citation.
+- **What would improve or reopen it.** Twenty lines in `tools/check_style.py`: collect ids cited as `DECISIONS X` and fail on one that has no entry; the same for BENCH sections. Then rebuild the lost entries from commits a238dbf, 8bf030e, 5d61a87, 88b25c7, e39b476 and b286d75 by rerunning `research/factor` and `research/ordering`.
+- **Evidence.** Their builders' sessions stopped before the documents; the merge at b0c0b7d passed every gate. Best number: not a speed item. [DECISIONS K23](../../DECISIONS.md#the-bottleneck-researchs-remaining-fixes-items-3-4-5-and-11). Code: `tools/check_style.py` could hold it.
