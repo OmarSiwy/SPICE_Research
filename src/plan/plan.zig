@@ -98,6 +98,12 @@ pub const Placement = struct {
     lane_width: exec.Width,
     /// Host threads the query's kernels run on, at least 1.
     threads: u32,
+    /// Consecutive time steps of one transient iterated together, one a
+    /// thread (`src/window/`); 1 solves one step at a time. Tolerance class
+    /// past 1: a step's iterates start elsewhere, so its published values
+    /// move within the acceptance test, and by this number alone, never by
+    /// the threads free when it runs.
+    window: u32,
     /// The card of the machine file that `evaluate` and `factor` name, as an
     /// index into `Machine.cards`; null when both are the CPU.
     card: ?u8,
@@ -126,6 +132,7 @@ pub const Field = enum(u8) {
     preconditioner,
     lane_width,
     threads,
+    window,
 };
 
 /// The number of choices in a plan.
@@ -237,6 +244,7 @@ pub const Overrides = struct {
     preconditioner: ?core.precision.Precision = null,
     lane_width: ?exec.Width = null,
     threads: ?u32 = null,
+    window: ?u32 = null,
 };
 
 /// The plan of one query, or of one lane batch placed whole.
@@ -354,6 +362,7 @@ test "Plan.print writes one line per choice and one per priced region" {
         \\preconditioner double                       exact      the reference path
         \\lane_width     w4                           exact      the reference path
         \\threads        8                            exact      the reference path
+        \\window         1                            exact      the reference path
         \\estimate evaluate         2500.000 ms
         \\estimate factor           1.250 ms
         \\
@@ -412,6 +421,7 @@ fn samplePlan() Plan {
             .preconditioner = .double,
             .lane_width = .w4,
             .threads = 8,
+            .window = 1,
             .card = 0,
             .factor_buy_after = 45,
         },

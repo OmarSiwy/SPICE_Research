@@ -14,11 +14,13 @@
 //          one application is L solves of blocks deep in place of one
 //          mesh=1: the supply meshes take one matrix for the whole run (wires, mean taps, capacitors at the first window's
 //          last step length) and no memory in time: one dense inverse, one product for all steps at once
+//          chain=M: only blocks of at most M unknowns are coupled in time; in larger ones each step stands alone in the
+//          preconditioner and the Krylov product carries the rest: no chain of dense products, all steps at once
 // class: exact, at a stop that leaves Newton's rounds as they are
 // bench: tran
 // hooks: couple
 // term: rounds
-// options: by, mean=1, rail=128, flow=0, mesh=0, stop=1e-3 (share of the first residual, each row over its diagonal and ngspice's tolerance of its
+// options: by, mean=1, rail=128, flow=0, mesh=0, chain=0 (all), stop=1e-3 (share of the first residual, each row over its diagonal and ngspice's tolerance of its
 //          node; never satisfied from the start), floor=0 (or: under this many tolerances, whatever the share), most=400, width of r5w-W
 // kill: a constant-in-time preconditioner (free or window) is dead when, at every width from 16 to 128 on logic_1k, the
 //       dependent rounds (evaluations of the window plus applications of the preconditioner) are over half of the least a
@@ -36,6 +38,10 @@
 //       rounds + applications of flow=0 on logic_1k at width 32, stop=1e-3 (943)
 //       mesh=1 (written before its first run): dead when rounds plus applications at width 32, stop=1e-3 are over 1.2 times
 //       those without it on digital_pll or caravel_clocking, for block and for net each
+//       chain=2 (written before its first run): leaving time to the Krylov product in blocks of over two unknowns is dead
+//       for a circuit when its rounds plus applications at width 32, stop=1e-3 are over 2.5 times those of chain=all. (A
+//       chain of 32 dense products is guessed at 60 to 160 us an application, beside 40 for the rest.) If it is dead on
+//       both digital_pll and caravel_clocking, the card must walk the chain or find another way in layouts
 //       all of them: an added error over its limit on any case of gain and attack
 // kill-if: note("logic_1k", "applications") + note("logic_1k", "rounds_in_all") > 2000
 // record: ParaDiag's averaged Jacobian: 2 to 3 passes when linear, 319 to 540 once a transistor cuts off (round 1, A8, toy)
@@ -152,6 +158,7 @@ struct Pencil {
     int blocks = 0, largest = 0;
     Rows thin;                                      // the entries inside blocks
     std::vector<char> rail;                         // by unknown: part of a supply mesh
+    Ints size_of;                                   // by unknown: of its block
     double mesh_a = 0;                              // the one step length of the mesh's matrix
     Ints kept;                                      // entry of the pattern -> entry of `thin` or -1
     std::shared_ptr<StaticLU> solver;
@@ -246,6 +253,9 @@ void make_pencil(Run& run, const Rows& rows, double mean, bool nets, Pencil& p) 
     Ints size(rows.n);
     for (int i = 0; i < rows.n; i++) p.largest = std::max(p.largest, ++size[find(i)]);
     for (int v : size) p.blocks += v > 0;
+    p.size_of.resize(rows.n);
+    for (int i = 0; i < rows.n; i++) p.size_of[i] = size[find(i)];
+    for (int bound : {2, 8, 64, 1 << 30}) run.count.notes["unknowns_to_" + std::to_string(bound == 1 << 30 ? 0 : bound)] = std::count_if(p.size_of.begin(), p.size_of.end(), [&](int v) { return v <= bound; });
 }
 
 void hold(Coupled& s, const std::string& by, double mean, Pencil& pencil) {
@@ -270,6 +280,8 @@ void hold(Coupled& s, const std::string& by, double mean, Pencil& pencil) {
                     s.G0[k][q] = pencil.G[q] + pencil.mesh_a * pencil.C[q];
                     s.C0[k][q] = 0;
                 }
+            if (const int longest = run.option("chain", 0); longest > 0)
+                for (int r = 0; r < s.n; r++) if (pencil.size_of[r] > longest) for (int q = s.rows.start[r]; q < s.rows.start[r + 1]; q++) { s.G0[k][q] += a * s.C0[k][q]; s.C0[k][q] = 0; }
             const Vec* found = nullptr;
             if (by != "block") for (auto& [of, f] : pencil.of_step) if (std::fabs(of - a) <= 1e-9 * a) found = &f;
             if (!found) {
@@ -329,6 +341,35 @@ void snapshot(const Coupled& s, const std::string& path, const Vec& b, const Vec
     std::fclose(f);
 }
 
+// The whole problem for the loop that lives on a card (research/campaign/card/kernel/loop.cu): circuits of transistors and
+// grounded sources whose blocks have at most two unknowns.
+extern "C" size_t card_words();
+void problem(const Run& run, const Coupled& s, const std::string& path) {
+    const Circuit& c = run.circuit;
+    if (!c.resistors.empty() || !c.capacitors.empty()) refuse("the loop on a card reads circuits of transistors and sources only");
+    Ints partner(s.n, -1);
+    for (int r = 0; r < s.n; r++) for (int q = s.rows.start[r]; q < s.rows.start[r + 1]; q++) for (int k = 0; k < s.width; k++)
+        if (s.rows.column[q] != r && (s.G0[k][q] != 0 || s.C0[k][q] != 0)) { if (partner[r] >= 0 && partner[r] != s.rows.column[q]) refuse("a block of over two unknowns"); partner[r] = s.rows.column[q]; partner[s.rows.column[q]] = r; }
+    FILE* f = std::fopen(path.c_str(), "wb");
+    const int head[8] = {c.nodes, s.n, (int)c.devices.size(), (int)c.sources.size(), (int)c.cards.size(), (int)card_words(), (int)run.breakpoints.size(), (int)s.rows.column.size()};
+    std::fwrite(head, 4, 8, f);
+    const Tolerances& t = run.tolerance;
+    const double real[10] = {run.end, run.longest_step, run.least_step, run.breakpoint_gap, t.rel, t.volt, t.current, t.charge, t.truncation, c.analysis.print_step};
+    std::fwrite(real, 8, 10, f);
+    std::fwrite(c.node_of.data(), 4, s.n, f);
+    std::fwrite(partner.data(), 4, s.n, f);
+    std::fwrite(s.rows.start.data(), 4, s.n + 1, f);
+    std::fwrite(s.rows.column.data(), 4, s.rows.column.size(), f);
+    for (const Device& d : c.devices) { const int v[6] = {d.card, d.node[0], d.node[1], d.node[2], d.node[3], d.sign < 0 ? -1 : 1}; std::fwrite(v, 4, 6, f); }
+    for (const Source& v : c.sources) { const double w[10] = {(double)v.node, (double)v.is_dc, v.value, v.low, v.high, v.delay, v.rise, v.fall, v.width, v.period}; std::fwrite(w, 8, 10, f); }
+    for (const Card& k : c.cards) std::fwrite(k.words, 8, card_words(), f);
+    std::fwrite(run.breakpoints.data(), 8, run.breakpoints.size(), f);
+    std::fwrite(run.history.back().x.data(), 8, c.nodes, f);
+    const double origin[4] = {0, 0, 0, 0};
+    for (const Card& k : c.cards) { const double von = threshold_at(k, origin); std::fwrite(&von, 8, 1, f); }
+    std::fclose(f);
+}
+
 } // namespace
 
 IDEA(couple, "cg-couple") {
@@ -381,6 +422,7 @@ IDEA(couple, "cg-couple") {
             for (size_t i = 0; i < x.size(); i++) x[i] += g[j] * Z[j][i];
         }
         auto& notes = run.count.notes;
+        if (run.options.count("problem") && notes["rounds_in_all"] == 0) problem(run, s, run.options.at("problem"));
         if (run.options.count("snapshot") && notes["rounds_in_all"] == run.option("at", 10)) snapshot(s, run.options.at("snapshot"), b, scale, x, used, stop);
         notes["applications"] += used;
         notes["most"] = std::max(notes["most"], (double)used);

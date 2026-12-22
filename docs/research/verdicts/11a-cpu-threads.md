@@ -219,7 +219,7 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 
 ### r5-D11 Warm process: pointer to r5s-D11
 
-**Settled 2026-12-22.** One idea, one verdict: [r5s-D11](01-cost-model.md#r5s-d11-warm-process-discarded). Below is this lane's reading, kept for its numbers. Its ledger row said: status closed: measured; A first run costs 0.35 ms more than a repeat, 15% of `op_chain_100`. Closed because the comparison starts processes; right for an embedded library.; best number 0.35 ms (measured).
+**Settled 2026-12-22.** One idea, one verdict: [r5s-D11](01-cost-model.md#r5s-d11-warm-process-taken-planned-for-cards). Below is this lane's reading, kept for its numbers. Its ledger row said: status closed: measured; A first run costs 0.35 ms more than a repeat, 15% of `op_chain_100`. Closed because the comparison starts processes; right for an embedded library.; best number 0.35 ms (measured).
 
 - **What it is.** Take page faults and thread starts before the first run. Keep a server process alive.
 - **Reasoning.** A first run costs 0.35 ms more than a repeat, 15% of `op_chain_100`. Closed because the comparison starts processes; right for an embedded library.

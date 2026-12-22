@@ -17,6 +17,7 @@
 //!     - `pub fn store(shape: Shape, out: []f64) void`
 //! - `pub fn value(kind: Kind, parameters: []const f64, time: f64) f64`
 //! - `pub fn breakpoints(kind: Kind, parameters: []const f64, end: f64, out: ?[]f64) u32`
+//! - `pub fn span(kind: Kind, parameters: []const f64) [2]f64`
 //! - `pub fn valuesAt(kinds: []const Kind, starts: []const u32, parameters: []const f64, times: []const f64, held: []const u32, held_volts: []const f64, out: []f64) void`
 
 const std = @import("std");
@@ -162,6 +163,27 @@ pub fn value(kind: Kind, parameters: []const f64, time: f64) f64 {
     };
 }
 
+/// The least and the greatest value a source of `kind` takes, over all time.
+pub fn span(kind: Kind, parameters: []const f64) [2]f64 {
+    return switch (kind) {
+        .constant => .{ parameters[0], parameters[0] },
+        .step, .pulse => .{ @min(parameters[0], parameters[1]), @max(parameters[0], parameters[1]) },
+        // A damped sine only shrinks.
+        .sine => .{ parameters[0] - @abs(parameters[1]), parameters[0] + @abs(parameters[1]) },
+        .pwl => pwl: {
+            const count: usize = @intFromFloat(parameters[0]);
+            assert(count >= 1);
+            var least = parameters[2];
+            var greatest = parameters[2];
+            for (1..count) |index| {
+                least = @min(least, parameters[2 + 2 * index]);
+                greatest = @max(greatest, parameters[2 + 2 * index]);
+            }
+            break :pwl .{ least, greatest };
+        },
+    };
+}
+
 /// Every source's value on every lane at the lane's own time, into
 /// `out[laneIndex(source, lane, lane_count)]`: source `k` has shape `kinds[k]` with
 /// its parameters from `parameters[starts[k]..]`; a lane holds source
@@ -250,6 +272,29 @@ test "each shape takes ngspice's values at its corners and between them" {
     const pwl = stored(.{ .pwl = &.{ .{ .time = 1, .volts = 2 }, .{ .time = 3, .volts = 6 }, .{ .time = 4, .volts = 6 } } }, &buffer);
     for ([_][2]f64{ .{ 0, 2 }, .{ 1, 2 }, .{ 2, 4 }, .{ 3.5, 6 }, .{ 8, 6 } }) |case| {
         try testing.expectEqual(case[1], value(.pwl, pwl, case[0]));
+    }
+}
+
+test "a shape's span is the range of the values it takes" {
+    // Oracle: `value` at 4,001 times, whose range the span contains and, at
+    // corners and quarter periods that are samples, equals.
+    var buffer: [16]f64 = undefined;
+    const shapes = [_]Shape{
+        .{ .constant = -0.5 },
+        .{ .step = .{ .from = 1, .to = -1.5, .delay = 2, .rise = 4 } },
+        .{ .pulse = .{ .low = 0, .high = 2, .delay = 1, .rise = 1, .fall = 2, .width = 3, .period = 10 } },
+        .{ .sine = .{ .offset = 1, .amplitude = -2, .frequency = 0.25 } },
+        .{ .pwl = &.{ .{ .time = 1, .volts = 2 }, .{ .time = 3, .volts = 6 }, .{ .time = 4, .volts = -1 } } },
+    };
+    for (shapes) |shape| {
+        const parameters = stored(shape, &buffer);
+        var seen = [2]f64{ std.math.inf(f64), -std.math.inf(f64) };
+        for (0..4001) |sample| {
+            const volts = value(shape, parameters, @as(f64, @floatFromInt(sample)) / 200);
+            seen = .{ @min(seen[0], volts), @max(seen[1], volts) };
+        }
+        const within = span(shape, parameters);
+        for (within, seen) |bound, reached| try testing.expectApproxEqAbs(reached, bound, 1e-12);
     }
 }
 

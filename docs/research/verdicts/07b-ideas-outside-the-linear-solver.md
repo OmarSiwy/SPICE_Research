@@ -293,6 +293,8 @@ These came from sources only the `linear` writer read (ESpice notes 04, 07, 09 a
 
 ### bott-5 Spin before sleeping in the pool: OPEN: re-judge
 
+**Campaign, 2026-12-22 (batch `card`): spinning is right for the host thread that waits for a card.** Launch and wait: 7.4 us spinning against 30.9 blocking on an H100, 7.1 against 84.6 on an A100 (measured, round 4 T1). The loop of `logic_10k` waits about 270 times, so sleeping would cost 6 and 21 ms.
+
 - **What it is.** Workers spin about 20 us before the futex.
 - **Reasoning.** Reverted on a host whose two CPUs share a core, where a spinner steals from the worker. On real cores the barrier is 0.90 us.
 - **What it assumed.** The wrong machine.

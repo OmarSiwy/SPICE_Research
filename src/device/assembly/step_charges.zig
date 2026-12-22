@@ -27,6 +27,7 @@
 //!     - `pub fn deinit(charges: *StepCharges, gpa: Allocator) void`
 //!     - `pub fn start(charges: *StepCharges, circuit: *const Circuit, stage: Stage, x: []const f64, pool: *exec.Pool, width: exec.Width) void`
 //!     - `pub fn cut(charges: *StepCharges, circuit: *const Circuit, stage: Stage, x: []const f64, lane: usize, duration: f64, pool: *exec.Pool, width: exec.Width) void`
+//!     - `pub fn read(charges: *const StepCharges, circuit: *const Circuit, stage: Stage, x: []const f64, out: []f64, pool: *exec.Pool, width: exec.Width) void`
 //!     - `pub fn measure(charges: *StepCharges, circuit: *const Circuit, stage: Stage, x: []const f64, weights: [4][]const f64, current: []const f64, pool: *exec.Pool, width: exec.Width) void`
 //! - `pub fn ruleOf(kind: device.Kind) Rule`
 //!
@@ -170,26 +171,10 @@ pub const StepCharges = struct {
         }
     }
 
-    // ---- private ----
-
-    /// Writes `scales` from the instances' multipliers in `stage`.
-    fn scale(charges: *StepCharges, circuit: *const Circuit, stage: Stage) void {
-        const lanes: usize = stage.lane_count;
-        @memset(charges.scales, 1);
-        for (charges.columns) |column| {
-            const batch = circuit.batches[column.batch];
-            const record = device.layoutOf(device.kindOf(batch));
-            if (ruleOf(device.kindOf(batch)) != .nodes_but_return) continue;
-            const field = for (record.field_names[0..record.field_count], 0..) |named, index| {
-                if (std.mem.eql(u8, std.mem.span(named), "mfactor")) break index;
-            } else continue;
-            const multipliers = stage.field(charges.layout.offsets[column.batch], @intCast(field));
-            for (charges.scales[column.charge * lanes ..][0..multipliers.len], multipliers) |*factor, m| factor.* = 1 / m;
-        }
-    }
-
-    /// Every charge at the point `stage` was evaluated for and `x` holds.
-    fn read(charges: *const StepCharges, circuit: *const Circuit, stage: Stage, x: []const f64, out: []f64, pool: *exec.Pool, width: exec.Width) void {
+    /// Writes every charge at the point `stage` was evaluated for and `x`
+    /// holds into `out`. Reads nothing of the past, so lanes with planes of
+    /// their own may share one list. Allocates nothing. Asserts the planes' sizes.
+    pub fn read(charges: *const StepCharges, circuit: *const Circuit, stage: Stage, x: []const f64, out: []f64, pool: *exec.Pool, width: exec.Width) void {
         const lanes: usize = stage.lane_count;
         assert(x.len == (@as(usize, circuit.unknown_count) + 1) * lanes);
         assert(out.len == charges.history.len);
@@ -219,6 +204,24 @@ pub const StepCharges = struct {
         for (coupling.a, coupling.b, coupling.farads, 0..) |a, b, farads, index| for (0..lanes) |lane| {
             from_coupling[laneIndex(index, lane, lanes)] = farads * (x[laneIndex(a.index(), lane, lanes)] - x[laneIndex(b.index(), lane, lanes)]);
         };
+    }
+
+    // ---- private ----
+
+    /// Writes `scales` from the instances' multipliers in `stage`.
+    fn scale(charges: *StepCharges, circuit: *const Circuit, stage: Stage) void {
+        const lanes: usize = stage.lane_count;
+        @memset(charges.scales, 1);
+        for (charges.columns) |column| {
+            const batch = circuit.batches[column.batch];
+            const record = device.layoutOf(device.kindOf(batch));
+            if (ruleOf(device.kindOf(batch)) != .nodes_but_return) continue;
+            const field = for (record.field_names[0..record.field_count], 0..) |named, index| {
+                if (std.mem.eql(u8, std.mem.span(named), "mfactor")) break index;
+            } else continue;
+            const multipliers = stage.field(charges.layout.offsets[column.batch], @intCast(field));
+            for (charges.scales[column.charge * lanes ..][0..multipliers.len], multipliers) |*factor, m| factor.* = 1 / m;
+        }
     }
 };
 

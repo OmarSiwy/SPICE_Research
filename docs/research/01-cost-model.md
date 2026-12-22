@@ -87,7 +87,7 @@ So a window pays most where threads fail: small busy circuits on many cores. It 
 - [r5s-S6](verdicts/01-cost-model.md#r5s-s6-lockstep-team-discarded) lockstep team: 7% at 8 workers, and one core suffices.
 - [r5s-D1](verdicts/01-cost-model.md#r5s-d1-straight-line-code-generated-for-one-circuit-discarded) code generated for one circuit: saves 0.2 ms, costs 0.4 s. Reopens above about a million iterations.
 - [r5s-D3](verdicts/01-cost-model.md#r5s-d3-eight-wide-groups-that-mix-regions-of-veras-code-discarded), [r5s-D8](verdicts/01-cost-model.md#r5s-d8-colouring-stamps-so-that-threads-can-write-the-matrix-directly-discarded), [r5s-D9](verdicts/01-cost-model.md#r5s-d9-asynchronous-newton-discarded): regions mixed in VerA's code, coloured stamps, asynchronous updates.
-- [r5s-D10](verdicts/01-cost-model.md#r5s-d10-topology-cache-on-disk-discarded), [r5s-D11](verdicts/01-cost-model.md#r5s-d11-warm-process-discarded): caches between runs, a warm process: too little on these cases.
+- [r5s-D10](verdicts/01-cost-model.md#r5s-d10-topology-cache-on-disk-discarded), [r5s-D11](verdicts/01-cost-model.md#r5s-d11-warm-process-taken-planned-for-cards): caches between runs, a warm process: too little on these cases.
 - Better Newton rates ([r5t-C8](verdicts/03-operating-point-and-newton.md#r5t-c8-chord-broyden-anderson-aspin-raspen-inexact-newton-discarded)): bounded by the two-iterate floor.
 
 ## Open
