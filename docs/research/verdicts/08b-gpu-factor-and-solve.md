@@ -1,0 +1,305 @@
+# Verdicts: factors, solves and time windows on a card
+
+Topic: [08-gpu](../08-gpu.md). The host these ideas must beat has moved: thin factors in 6 us and mesh factors in 1.3 to 1.4 ms on one core (PLAN step 4, prototypes), and a barrier of 0.9 us. No card kernel here has run against that host. "Argued here" marks arithmetic on the cited rows.
+
+### CORE-LEVEL A card refactor scheduled by level or by column: OPEN
+
+**What it is.** A card refactor in which many threads work inside one lane: one launch per dependency level, a thread per (row, lane), each row subtracting its sources in the host's order.
+
+**Reasoning.** The core's card entry `lu_replay` is one thread per lane walking the whole factor. That form is right for thousands of small matrices and wrong for everything else: ESpice's kernel of the same shape took 130 ms at 4 lanes on a 1k post-layout matrix the host refactors in 0.58 ms. The stand-in's level form did 64 lanes for 0.56 to 1.25 single calls on an A100 and an H100. It still lost to one core at one lane on every matrix.
+
+**What it assumed.** The core's pair price (18.1, 8.3 and 58.4 ps on an A100, H100 and L4) was measured at 16,384 to 131,072 lanes. The planner's rule therefore prices a regime no real query reaches, and the single-call term is 48 to 113x the host's.
+
+**Lesson.** The bitwise oracle proves a kernel right, not useful. Its thread shape was never judged against round 4's finding.
+
+**Next.** Time a level form at 16, 64 and 256 lanes on `tran_post_2k`'s matrix. Thin chains have hundreds of levels, and each queued launch costs 2 to 3.5 us, so levels x 3 us must stay below the host's time for the batch.
+
+**Evidence.** [r4 gpu2: 6. The device LU, single call and batched](../sources/r4/gpu2/REPORT.md#6-the-device-lu-single-call-and-batched), [r4 gpu: T6. Lanes: batched refactor, level kernel, lanes](../sources/r4/gpu/REPORT.md#t6-lanes-batched-refactor-level-kernel-lanes-of-one-nonzero-adjacent-seconds-median-of-5-spread-under-3-unless-noted-and-time-relative-to-one-lane), [core gpu: 3. Calibration rows against round 4's](../../../research/gpu/REPORT.md#3-calibration-rows-against-round-4s); [card_lane_factor.c](../examples/card_lane_factor.c)
+
+### U1 Lanes of one entry adjacent: TAKEN
+
+**What it is.** In every batched value array the lanes of one matrix entry are adjacent: `v[entry * W + lane]`.
+
+**Reasoning.** The same refactor kernel ran in both layouts. At saturation adjacent lanes cost 11.3 to 12.3 ps a pair against 94 to 112 on an A100, 5.9 to 6.7 against 38 to 49 on an H100, and 69 to 76 against 204 to 313 on an L4. A warp's 32 threads then read one run of memory instead of 32 lines. The host wants the same order for a SIMD load.
+
+**What it assumed.** A stand-in kernel. The effect comes from the memory system, so it carries over.
+
+**Next.** Settled. One accessor owns the rule.
+
+**Evidence.** [r4 gpu: 5. Consequences for the brief](../sources/r4/gpu/REPORT.md#5-consequences-for-the-brief), [r4 gpu: T6. Lanes: batched refactor, level kernel, lanes](../sources/r4/gpu/REPORT.md#t6-lanes-batched-refactor-level-kernel-lanes-of-one-nonzero-adjacent-seconds-median-of-5-spread-under-3-unless-noted-and-time-relative-to-one-lane); code `core.lanes.laneIndex`
+
+### U2 Lane count by bytes: TAKEN
+
+**What it is.** Price a lane batch as max(one call, W x F x price of a pair-lane), with F the factor's multiply-subtract pairs.
+
+**Reasoning.** On the stand-in's SRAM matrix the rule gives 0.162, 0.547 and 2.186 s at 256, 1,024 and 4,096 lanes, against 0.197, 0.575 and 2.192 measured. It replaced every "free lanes" count, which had been read off the wrong ceiling (R3-55).
+
+**What it assumed.** It assumes the batch keeps the single call's schedule. ESpice's per-lane replay missed it by 1.5x at 64 lanes, because its call is a dependent chain.
+
+**Lesson.** Round 4 said the brief's price was "three times too low". The audit corrected that: 24 bytes a pair were measured, 8 were modelled, and the constants agree. Compare prices only for the same bytes.
+
+**Next.** Calibrate the price per kernel form. Kill line: off by more than 1.5x at 256 lanes.
+
+**Evidence.** [r4 gpu: 2. Claims: expected, measured, verdict](../sources/r4/gpu/REPORT.md#2-claims-expected-measured-verdict), [r4 audit: 2. `gpu`, from its files](../sources/lead/round4-AUDIT.md#2-gpu-from-its-files), [core gpu: 3. Calibration rows against round 4's](../../../research/gpu/REPORT.md#3-calibration-rows-against-round-4s); code `plan/cost.zig` `lanePrice`
+
+### U3 Solve form by right-hand sides: OPEN
+
+**What it is.** Choose the card's solve form by the number of right-hand sides: host below 4, inverted supernode blocks from 4 to 16, plain rows only past 16 to 64.
+
+**Reasoning.** One right-hand side is 9 to 30x slower on a card than on one core with a row schedule, and 2.2 to 8.9x slower with inverted blocks. The card passes one core at 4 to 16 right-hand sides with inverted blocks and at 16 to 64 with rows.
+
+**What it assumed.** The thresholds are against one core. Against 16 cores solving 8 right-hand sides at once (about 4e9 pairs/s a core) the crossing moves to about 256 to 1,024 (argued here from T7). They are also this kernel's thresholds, not the card's: the audit says not to adopt them.
+
+**Next.** Needed only with B2, B4 or a window. Calibrate then.
+
+**Evidence.** [r4 gpu: T7. Triangular solve with a shared factor: (nonz](../sources/r4/gpu/REPORT.md#t7-triangular-solve-with-a-shared-factor-nonzero-right-hand-side-pairs-per-second-u-solve-unless-noted), [r4 audit: Do not adopt](../sources/lead/round4-AUDIT.md#do-not-adopt)
+
+### F1 Inverted supernode blocks as a solve form: OPEN
+
+**What it is.** Replace each supernode's pivot block by its inverse, so a whole supernode's rows come from one matrix product and depth falls from rows to supernodes. Bits change once (rounding class).
+
+**Reasoning.** Levels fell from 404 to 1,003 down to 31 to 68 on four factors, and time by 2.0 to 8.8x on three cards. That is still 2.2 to 8.9x behind one host core at one right-hand side.
+
+**What it assumed.** The baseline of 1 right-hand side is the wrong use. The gain matters for shared factors with many of them, and for thin factors, where depth is all there is.
+
+**Lesson.** The level ratio (up to 30x) was quoted before the time ratio (up to 8.8x) existed. Count, then time.
+
+**Next.** Host side: `linear` owns it. Card side: only after CORE-45, on a factor with fronts wider than 454.
+
+**Evidence.** [r4 gpu: 2. Claims: expected, measured, verdict](../sources/r4/gpu/REPORT.md#2-claims-expected-measured-verdict), [r4 hardware2: 1.3 Solve depth with inverted blocks or partitio](../sources/r4/hardware2/REPORT.md#13-solve-depth-with-inverted-blocks-or-partitioned-inverses), [r3 audit: (a) Post-layout depth: F1, X1, L1 and the real m](../sources/lead/round3-AUDIT.md#a-post-layout-depth-f1-x1-l1-and-the-real-matrices); [card_solve_inverted_blocks.py](../examples/card_solve_inverted_blocks.py); code `sparse_lu/solve_forms.zig` (host)
+
+### L1 Partitioned inverse solve: OPEN
+
+**What it is.** Partitioned inverse: write the inverse of L as a product of a few sparse factors, so a solve is that many sparse products.
+
+**Reasoning.** Published at 12.4x over cuSPARSE on a V100, on structural and grid matrices, never a circuit. The core built the host form without reordering and got 12,868 factors against 1,691 levels: worse, because the method needs an ordering chosen for it.
+
+**Lesson.** Half a method ported. The partition only shortens depth after a reordering that groups columns, and that half was left out.
+
+**Next.** Add the reordering of Alvarado and Schreiber on the host and count factors on `tran_post_2k` and the mesh. Kill line: more factors than F1 has supernode levels.
+
+**Evidence.** [r4 hardware2: 1.3 Solve depth with inverted blocks or partitio](../sources/r4/hardware2/REPORT.md#13-solve-depth-with-inverted-blocks-or-partitioned-inverses), [r4 audit: 1. Rerun](../sources/lead/round4-AUDIT.md#1-rerun), [FIDELITY: 1. The fidelity table](../sources/lead/FIDELITY.md#1-the-fidelity-table)
+
+### R4-PANEL 16-row panels in the card solve: OPEN
+
+**What it is.** In a card's triangular solve, one thread loads each `x[k]` once and applies it to up to 16 rows of a supernode held in registers.
+
+**Reasoning.** 1.7 to 2.7x the row form at 16,384 right-hand sides (3.3 to 6.0e11 pairs/s). It is the cheap half of F1 and keeps the bits if each row keeps its own order.
+
+**Next.** Comes with U3.
+
+**Evidence.** [r4 gpu: 3. Notes on the measurements (tables T1 to T9 ar](../sources/r4/gpu/REPORT.md#3-notes-on-the-measurements-tables-t1-to-t9-are-at-the-end)
+
+### ES-G2 Supernode chunks as the card LU's ticket unit: OPEN
+
+**What it is.** The card's LU hands out chunks of consecutive columns of one supernode instead of single columns. Runs of source columns are applied with no barrier inside, then a short sweep finishes the chunk. One loaded L value feeds every column of the chunk, and every slot keeps the host's subtraction order, so bits hold.
+
+**Reasoning.** Today's kernel spends about 3,000 dependent steps at 1.6 to 2.0 us each on datacenter cards and moves 84 bytes a pair where 8 are needed. Chunks attack both. The model says 2.3 to 4.6 ms becomes 0.4 to 1.2 ms.
+
+**What it assumed.** That model was already wrong once: the call measured 11.9 ms on an A100 where it said 4.5 to 8.3. Compare the target with 16 host cores running tiles (1.3 to 1.4 ms on the bench's mesh, PLAN step 4), not with ESpice's 8-lane host at 11.5 ms.
+
+**Next.** ES-M0 first. Then the offline count: go if H x hand-off + (S - H) x in-chunk step is under half of today's chain.
+
+**Evidence.** [espice 05: G2 Supernode panels in the device LU](../sources/espice/05-levers-gpu.md#g2-supernode-panels-in-the-device-lu), [espice 10: 5. Mapping onto `kernels/lu.zig` and `lu_tables.](../sources/espice/10-device-lu-chain.md#5-mapping-onto-kernelsluzig-and-lu_tableszig), [r4 gpu2: 6. The device LU, single call and batched](../sources/r4/gpu2/REPORT.md#6-the-device-lu-single-call-and-batched)
+
+### ES-G7 Dense tail of the card's triangular solves: OPEN
+
+**What it is.** The last 2,048 to 3,072 rows of a thick factor are solved in blocks of 64, each waiting for the one before. Stage 1 loads the block before waiting and sweeps by dependency level; stage 2 stores the tail dense; stage 3 inverts the 64x64 diagonal blocks.
+
+**Reasoning.** The tail is 3.3 of 8.8 ms on a 4060 and the solves are 4.5 of 11.9 ms on an A100, for microseconds of arithmetic. Stages 1 and 2 keep bits. Stage 1 is written and bitwise on host threads; no card ran it.
+
+**What it assumed.** A card should not solve one right-hand side at all (U3). Worth it only if the whole Newton loop stays on the card.
+
+**Next.** Fold into a level or chunk refactor if ES-G5 reopens.
+
+**Evidence.** [espice 05: G7 The dense tail of the device solves](../sources/espice/05-levers-gpu.md#g7-the-dense-tail-of-the-device-solves), [r4 gpu2: 6. The device LU, single call and batched](../sources/r4/gpu2/REPORT.md#6-the-device-lu-single-call-and-batched)
+
+### ES-G9 Lanes of a thick circuit on the card: OPEN
+
+**What it is.** Lanes of a thick circuit: a block of threads takes one target column for W lanes with shared index tables.
+
+**Reasoning.** Tables, tickets and barriers are paid once for W lanes, and each load is contiguous. ESpice never built it. Its batched refactor is one thread per lane, and that measured 130 ms at 4 lanes against 0.58 ms on the host.
+
+**What it assumed.** The measured loss is of the other form. It says nothing against this one.
+
+**Next.** Same experiment as CORE-LEVEL.
+
+**Evidence.** [espice 05: G9 Lanes of a thick circuit](../sources/espice/05-levers-gpu.md#g9-lanes-of-a-thick-circuit), [r4 gpu2: 6. The device LU, single call and batched](../sources/r4/gpu2/REPORT.md#6-the-device-lu-single-call-and-batched)
+
+### ES-M0 Attribute one chain step: OPEN
+
+**What it is.** Three tiny kernels that split one chain step into barrier, hand-off and work: the refactor without its growth test, two blocks passing a done stamp back and forth, and K barrier steps through shared and through global memory.
+
+**Reasoning.** The step was modelled at 0.85 to 1.23 us and measured at 2.0 (A100), 1.6 (H100) and 1.4 (4060). Nobody knows what it consists of, and every plan for a card LU rests on it.
+
+**Lesson.** Named in the ESpice note, in round 3's plan as item 6 and in round 4's leftovers. Three rounds rented cards without running it, because there was "no entry point without writing kernels".
+
+**Next.** Half an hour on one card, together with CORE-LEVEL.
+
+**Evidence.** [espice 05: G2 Supernode panels in the device LU](../sources/espice/05-levers-gpu.md#g2-supernode-panels-in-the-device-lu), [r3 hardware: 3. GPU measurement plan (ten measurements)](../sources/r3/hardware/REPORT.md#3-gpu-measurement-plan-ten-measurements), [r4 gpu2: 8. Not measured, and why](../sources/r4/gpu2/REPORT.md#8-not-measured-and-why)
+
+### B2 Lane-shared mesh, lane-own cells: OPEN
+
+**What it is.** A mismatch or corner ensemble of one extracted design: one f32 factor of the metal mesh for all lanes, a thin factor per lane for the transistors, and a Krylov loop per lane whose mesh solve handles all lanes at once.
+
+**Reasoning.** On real designs the thin part is not thin: the saving fell from 46x (synthetic) to 2.0 to 2.7x less work a lane (counts). The shared solve runs at 3.3 to 6.9e11 pairs/s on datacenter cards.
+
+**What it assumed.** Assumes all lanes take the same step, since the mesh factor holds C/h.
+
+**Lesson.** The 46x came from a synthetic family with exact 5x5 cell blocks. Real wire interiors hold 59 to 82% of the pivots' work.
+
+**Next.** 64 lanes of one extracted deck with production models, after N2 passes its own test. Kill line: under 1.5x over per-lane N2 on the same card.
+
+**Evidence.** [round 2: B2. Lane-shared mesh, lane-own cells (new; fuses](../sources/lead/RESEARCH-challengers-v2.md#b2-lane-shared-mesh-lane-own-cells-new-fuses-b1-with-a4), [r3 audit: (b) B1 on real designs, and the work built on B1](../sources/lead/round3-AUDIT.md#b-b1-on-real-designs-and-the-work-built-on-b1), [r4 gpu: T7. Triangular solve with a shared factor: (nonz](../sources/r4/gpu/REPORT.md#t7-triangular-solve-with-a-shared-factor-nonzero-right-hand-side-pairs-per-second-u-solve-unless-noted)
+
+### B6 Time lanes on a chain-bound factor: OPEN
+
+**What it is.** Solve a window of 55 to 263 time steps as complex lanes of one factor, on a circuit whose factor is bound by its dependency chain (ParaDiag as a preconditioner).
+
+**Reasoning.** The free lanes behind it were a misreading (R3-55). Re-priced by bytes, 7 to 57x became 0.8 to 12x. Its kill line, 64 lanes above 4 single calls, passes with one kernel's slow chain and fails with another's.
+
+**What it assumed.** One averaged Jacobian for the window fails when a transistor cuts off: 319 passes against 11 to 18 on mild input.
+
+**Lesson.** The gain was multiplied out from a lane count nobody had measured.
+
+**Next.** Superseded in shape by WIN, which couples the steps exactly. Keep ParaDiag for linear windows only, one 64-lane complex refactor deciding it.
+
+**Evidence.** [round 2: B6. Time lanes on a chain-bound factor (supersed](../sources/lead/RESEARCH-challengers-v2.md#b6-time-lanes-on-a-chain-bound-factor-supersedes-a8-h2-only), [r3 hardware: 1.10 The model numbers behind B2, B4 and B6](../sources/r3/hardware/REPORT.md#110-the-model-numbers-behind-b2-b4-and-b6), [r4 gpu: 5. Consequences for the brief](../sources/r4/gpu/REPORT.md#5-consequences-for-the-brief)
+
+### A8 ParaDiag transient window: DISCARDED
+
+**What it is.** ParaDiag: an FFT over a window of equal steps splits it into independent complex systems `(lambda C/h + G) y = r`, used to precondition the whole window.
+
+**Reasoning.** 2 to 3 passes when linear, 11 to 32 when mildly nonlinear, 319 to 540 once a transistor cuts off. It does 8 to 32x the arithmetic of stepping even in the mild cases.
+
+**What it assumed.** Judged at one card lane = 1/120 of a core. The convergence failure on switching inputs does not depend on that.
+
+The discard covers this preconditioner, not windows in general. WIN's exact sweep needs 1.1 to 1.4x the evaluations on a toy where this needed hundreds of passes.
+
+**Lesson.** "Nothing wins parallel in time" was written from this one method.
+
+**Next.** Nothing for switching circuits. For linear windows see X6.
+
+**Evidence.** [round 1: A8. ParaDiag transient: a time window as batched](../sources/lead/RESEARCH-challengers.md#a8-paradiag-transient-a-time-window-as-batched-complex-shift-solves), [round 2: A8. ParaDiag transient: **verdict changed for H2](../sources/lead/RESEARCH-challengers-v2.md#a8-paradiag-transient-verdict-changed-for-h2-a-conditional-win-still-loses-on-h0-and-h1-superseded-by-b6)
+
+### X6 Rational window solver: OPEN
+
+**What it is.** A rational approximation of the matrix exponential turns a linear window into 4 to 5 independent complex solves instead of 6 to 16 steps.
+
+**Reasoning.** Solve counts on windows with no sources and no edges, 1,009 to 1,600 unknowns. It fits the memory-bound lane count on one deck and is marginal on another.
+
+**Next.** Add sources and one pulse edge on the RC cases, host only. Kill line: more solves than steps.
+
+**Evidence.** [r3 audit: (c) `hardware` against round 2](../sources/lead/round3-AUDIT.md#c-hardware-against-round-2), [r3 audit: 4. Overclaims](../sources/lead/round3-AUDIT.md#4-overclaims)
+
+### F2 Front refresh across Newton passes: OPEN
+
+**What it is.** Keep the inverse of the widest front and refresh it each Newton pass by a few Newton-Schulz products instead of factoring again.
+
+**Reasoning.** It is the only idea in five rounds that shortens the refactor's own chain, and it trades depth for arithmetic, which a datacenter card has. 2 to 6 iterations; at three it costs 4.2 to 4.8x the factor's arithmetic, at six 8 to 9x.
+
+**What it assumed.** One root front, with exact children, at one bias change.
+
+**Next.** Host prototype on the mesh's root front over a real Newton sequence. Kill line: more than 3 products a pass. Card only if ES-G2 leaves the root on the critical path.
+
+**Evidence.** [r3 audit: 4. Overclaims](../sources/lead/round3-AUDIT.md#4-overclaims), [brief: 2.5 The state of the research](../sources/lead/circuit-core-build-prompt.md#25-the-state-of-the-research)
+
+### F3 Chain-free preconditioners: DISCARDED
+
+**What it is.** Replace a block's triangular solves by Jacobi sweeps, approximate inverses or local inverses, to remove the chain.
+
+**Reasoning.** Divergence, or 10 to 98 outer iterations against 4.
+
+**What it assumed.** An outer iteration costs more than the chain it removes on every size tried. Cheaper evaluation does not change that.
+
+**Next.** None for one block. F1 removes depth exactly.
+
+**Evidence.** [r3 audit: 5.4 Dead (measured, and reproduced here unless m](../sources/lead/round3-AUDIT.md#54-dead-measured-and-reproduced-here-unless-marked), [round 2: C.1 Techniques](../sources/lead/RESEARCH-challengers-v2.md#c1-techniques)
+
+### A2 f32 PCG on the rail block on a card: DISCARDED
+
+**What it is.** Solve the supply mesh in f32 on the card by conjugate gradients, inside an f64 Krylov loop on the host.
+
+**Reasoning.** 45 to 68 inner iterations an outer one; 10x the work of an f32 factor, which costs no extra outer iteration. A multigrid cycle was 1.3 to 1.6x on a toy mesh and 225 direct solves on a real grid.
+
+**What it assumed.** Counts, so the discard is independent of the machine for meshes up to 76k nodes.
+
+**Next.** Grids too large to factor (millions of nodes). Not one of our cases.
+
+**Evidence.** [round 2: A2. f32 SpMV-only PCG on the rail block: **dead](../sources/lead/RESEARCH-challengers-v2.md#a2-f32-spmv-only-pcg-on-the-rail-block-dead-as-written-survives-as-an-f32-factor-or-an-amg-v-cycle-inside-b1), [brief: 2.5 The state of the research](../sources/lead/circuit-core-build-prompt.md#25-the-state-of-the-research)
+
+### B7 Order for depth on a card: TAKEN
+
+**What it is.** Order the matrix by its critical path, not its fill, when a card factors it.
+
+**Reasoning.** Nested dissection gives 291 columns of depth against 507 (minimum degree) and 1,009 (COLAMD) on the synthetic mesh, with the least fill as well. The planner prefers the shallower order when the factor is pinned or placed on a card.
+
+**What it assumed.** No card factors anything yet, so the branch has never mattered.
+
+**Next.** Nothing until CORE-LEVEL.
+
+**Evidence.** [round 2: B7. Order for depth on H2 (ESpice's M6, now meas](../sources/lead/RESEARCH-challengers-v2.md#b7-order-for-depth-on-h2-espices-m6-now-measured-on-the-synthetic-family); code `plan/place.zig`
+
+### R2-IDX Index compression in card kernels: OPEN
+
+**What it is.** Store a card kernel's index tables narrower: 16-bit relative destinations, or one row map per run of columns.
+
+**Reasoning.** The rounds keep saying bytes bind on cards, and in the counted refactor kernel 12 of 44 bytes a pair-lane are indices at one lane. Lanes share them, so the gain shrinks with W. ESpice's `dmap` is already 2 bytes and still streams 311 MB from memory on one deck.
+
+**Next.** `lu_replay` with u16 offsets at 64 lanes. Kill line: under 1.1x.
+
+**Evidence.** [round 2: C.2 Fit to each simulator kernel](../sources/lead/RESEARCH-challengers-v2.md#c2-fit-to-each-simulator-kernel), [r4 hardware2: 1.1 Lanes a batched sparse factorisation carries](../sources/r4/hardware2/REPORT.md#11-lanes-a-batched-sparse-factorisation-carries), [espice 10: 2. Roofline for the refactor](../sources/espice/10-device-lu-chain.md#2-roofline-for-the-refactor)
+
+### R2-SHARE A shared factor makes a card FP64-bound: DISCARDED
+
+**What it is.** The claim that a factor shared by many right-hand sides fills a card's FP64 pipe.
+
+**Reasoning.** Best rate 6.9e11 pairs/s on an H100, 4% of its pipe. Each right-hand side still loads and stores its own value, so bytes bind at any width.
+
+**What it assumed.** Measured on cards.
+
+**Next.** None. Price such solves by bytes.
+
+**Evidence.** [r4 gpu: 2. Claims: expected, measured, verdict](../sources/r4/gpu/REPORT.md#2-claims-expected-measured-verdict), [r3 audit: (c) `hardware` against round 2](../sources/lead/round3-AUDIT.md#c-hardware-against-round-2)
+
+### R3-55 55 to 263 free lanes on one chain: DISCARDED
+
+**What it is.** "55 to 263 lanes ride free on one chain."
+
+**Reasoning.** That is where arithmetic equals chain time. The same source says bytes bind first, at 4 to 13 and 20 to 61 lanes.
+
+**Lesson.** Two rounds quoted one line of a table row and skipped its next sentence. B6's 57x came from it.
+
+**Next.** Use U2.
+
+**Evidence.** [r3 hardware: 1.7 "55 to 263 lanes ride one chain"](../sources/r3/hardware/REPORT.md#17-55-to-263-lanes-ride-one-chain), [r3 audit: (c) `hardware` against round 2](../sources/lead/round3-AUDIT.md#c-hardware-against-round-2)
+
+### R3-H2 Three-ceiling lane price: DISCARDED (replaced)
+
+**What it is.** Free lanes as the smallest of three ceilings: pipe, L2 and HBM.
+
+**Reasoning.** Right in structure. U2 with a measured price a pair says the same with one number instead of three rates.
+
+**Evidence.** [r3 hardware: 5. Candidates](../sources/r3/hardware/REPORT.md#5-candidates)
+
+### R4-K1 Two free-lane counts: DISCARDED (replaced)
+
+**What it is.** Two free-lane counts, one for lanes that own their factor and one for solves on a shared factor.
+
+**Reasoning.** The solve's formula predicted 40 to 140 free right-hand sides; the row solve stayed flat to about 4,096, because its level time is 16 to 57 us where 1 to 5 was assumed.
+
+**Lesson.** The formula was fine and its latency input was a guess.
+
+**Next.** Calibrate the level time if a card ever solves.
+
+**Evidence.** [r4 hardware2: 1.2 Shared factor with many right-hand sides](../sources/r4/hardware2/REPORT.md#12-shared-factor-with-many-right-hand-sides), [r4 gpu: T7. Triangular solve with a shared factor: (nonz](../sources/r4/gpu/REPORT.md#t7-triangular-solve-with-a-shared-factor-nonzero-right-hand-side-pairs-per-second-u-solve-unless-noted)
+
+### R4-CUDSS cuDSS as the card's solver: OPEN
+
+**What it is.** NVIDIA's closed sparse direct solver, with batches of one pattern.
+
+**Reasoning.** 64x the lanes for 4.1x the time on a small grid. It has a 40x cliff at batch 16 and NaN reports above about 160 in version 0.8.0, and its bits differ from run to run unless a slower mode is set.
+
+**Next.** Not as a dependency. One run on `tran_post_2k`'s matrix would say how far CORE-LEVEL is from NVIDIA's own.
+
+**Evidence.** [r4 hardware2: 1.1 Lanes a batched sparse factorisation carries](../sources/r4/hardware2/REPORT.md#11-lanes-a-batched-sparse-factorisation-carries), [espice 10: 3.2 Supernodal and multifrontal on GPUs](../sources/espice/10-device-lu-chain.md#32-supernodal-and-multifrontal-on-gpus)
