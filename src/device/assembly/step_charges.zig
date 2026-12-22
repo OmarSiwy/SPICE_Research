@@ -356,3 +356,49 @@ test "each model lists ngspice's charges, and a capacitor and a coil theirs" {
     charges.start(&circuit, stage, &x, &pool, .w4);
     for ([_]f64{ 6e-6, 2e-12, 7.5e-12 }, charges.past.at[1]) |want, got| try testing.expectApproxEqRel(want, got, 1e-14);
 }
+
+test "a diode-connected transistor and one whose bulk is its source keep each terminal's charge apart" {
+    // Oracle: `b4trunc.c`, which tests qg, qd and qb of an instance wherever its terminals
+    // are wired. The staged charges are typed, not evaluated: qgate 1, qdrn 10, qbulk 100,
+    // qbs 1000 and qbd 10000 for the first instance, ten times as much for the second, of
+    // two parallel devices. By `b4ld.c`: qg = qgate, qd = qdrn - qbd = -9990 and qb =
+    // qbulk + qbs + qbd = 11100 for one, and of the pair one device's half.
+    const gpa = testing.allocator;
+    const words = try device.prepare(gpa, .bsim4va, &.{}, &.{});
+    defer gpa.free(words);
+    var circuit = built: {
+        var b: core.circuit.Builder = try .init(gpa, .{ .nodes = 3, .name_bytes = 3, .batches = 1 });
+        errdefer b.deinit();
+        const nodes = [3]core.circuit.NodeId{ b.node("a"), b.node("b"), b.node("c") };
+        const batch = try device.productionCard(&b, .bsim4va, words, 2);
+        // Gate tied to drain; then bulk tied to a source that is not ground.
+        try batch.instance(&b, &.{ nodes[0], nodes[0], core.circuit.ground, core.circuit.ground }, &.{});
+        try batch.instance(&b, &.{ nodes[0], nodes[1], nodes[2], nodes[2] }, &.{.{ .name = "mfactor", .value = 2 }});
+        break :built try b.finish();
+    };
+    defer circuit.deinit();
+    var layout: Layout = try .init(gpa, &circuit);
+    defer layout.deinit(gpa);
+    var stage: Stage = try .init(gpa, &circuit, layout, 1, .none);
+    defer stage.deinit(gpa);
+    var pool: exec.Pool = try .init(gpa, testing.io, 1);
+    defer pool.deinit(gpa);
+    var charges: StepCharges = try .init(gpa, &circuit, layout, 1);
+    defer charges.deinit(gpa);
+    try testing.expectEqual(@as(usize, 6), charges.past.at[0].len);
+
+    @memset(stage.cells, std.math.nan(f64));
+    const record = device.layoutOf(.bsim4va);
+    for (record.outputs[0..record.linearize_count], 0..) |output, index| {
+        if (output.plane != .q) continue;
+        for (0..2) |instance| {
+            stage.cells[layout.cell(.from(0), @intCast(index), @intCast(instance))] = std.math.pow(f64, 10, @floatFromInt(output.row + instance));
+        }
+    }
+    const x = try gpa.alloc(f64, circuit.unknown_count + 1);
+    defer gpa.free(x);
+    @memset(x, 0);
+    charges.start(&circuit, stage, x, &pool, .w4);
+    // Terminal by terminal (drain, gate, bulk), the two instances side by side.
+    for ([_]f64{ -9990, -49950, 1, 5, 11100, 55500 }, charges.past.at[1]) |want, got| try testing.expectApproxEqRel(want, got, 1e-14);
+}
