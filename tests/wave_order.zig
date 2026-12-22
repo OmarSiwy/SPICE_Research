@@ -281,3 +281,34 @@ test "a session whose operating point takes the wave-order start runs what depen
         for (want, report.results[query].data) |a, b| if (std.math.isFinite(a)) try testing.expectApproxEqAbs(a, b, 1e-5 * size);
     };
 }
+
+test "where no ideal source holds a rail, the start falls back to the ladder's point within ten iterations of it" {
+    // Oracle: the rail by hand, and the ladder's point within the acceptance test. The 36
+    // loads of 10 kohm are 277.8 ohm between the rails. Follower: V = 1.8 - 0.5 -
+    // sqrt(2 V / 277.8), 1.207 V. Regulator: its gate x = V + 0.5 + sqrt(2 V / 277.8), and
+    // (2.5 - x) / 10k = 1.43e-4 (V - 0.5)^2: 1.202 V. Inductor: a short, 1.2 V. Sink:
+    // 3.5 mA through the loads, 1.2 - 0.972 V under the supply on the other mesh. The
+    // meshes drop under 5 mV and the stages leak under 1 uA each. Ten iterations are
+    // `itl4`, what a start that does not converge costs (DECISIONS ST2).
+    const gpa = testing.allocator;
+    const Case = struct { feed: circuits.Feed, node: usize, volts: f64 };
+    for ([_]Case{
+        .{ .feed = .follower, .node = 0, .volts = 1.207 },
+        .{ .feed = .regulator, .node = 0, .volts = 1.202 },
+        .{ .feed = .inductor, .node = 0, .volts = 1.2 },
+        .{ .feed = .sink, .node = 36, .volts = 0.228 },
+    }) |case| for ([_]f64{ 0, 0.55 }) |input_volts| {
+        var circuit = try circuits.cmosGrid(gpa, .bsim4va, .{ .rows = 6, .stages = 6, .segments = 2, .input_volts = input_volts, .load_ohms = 10e3, .feed = case.feed, .n = cards.bsim4_nch.parameters, .p = cards.bsim4_pch.parameters });
+        defer circuit.deinit();
+        var arena: std.heap.ArenaAllocator = .init(gpa);
+        defer arena.deinit();
+        const zero = try operatingPoint(gpa, arena.allocator(), &circuit, .{ .initialiser = .continuation });
+        const waved = try operatingPoint(gpa, arena.allocator(), &circuit, .{ .initialiser = .wave_order });
+        errdefer std.debug.print("{t} at {d} V: {d} iterations from zero, {d} after the pass, rail {d}\n", .{ case.feed, input_volts, zero.iterations[0], waved.iterations[0], waved.results[0].data[case.node] });
+        try testing.expectEqual(.complete, zero.statuses[0]);
+        try testing.expectEqual(.complete, waved.statuses[0]);
+        try testing.expectApproxEqAbs(case.volts, waved.results[0].data[case.node], 10e-3);
+        try expectWithinAcceptance(&circuit, zero.results[0].data, waved.results[0].data);
+        try testing.expect(waved.iterations[0] <= zero.iterations[0] + 10);
+    };
+}
