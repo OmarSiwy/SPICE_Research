@@ -376,7 +376,8 @@ int main(int argc, char** argv) {
 #else
             static std::vector<double> x, o; x.resize(4 * count); o.resize(40 * count); for (unsigned i = 0; i < count; i++) for (int t = 0; t < 4; t++) x[4 * i + t] = s.in[t * wide + from + i];
             static std::vector<double*> aligned(cards); if (!aligned[c]) { aligned[c] = (double*)std::aligned_alloc(64, (words * 8 + 127) / 64 * 64); std::memcpy(aligned[c], &p.words[(size_t)c * words], 8 * words); }
-            evaluate(aligned[c], 1, count, (const double(*)[4])x.data(), (double(*)[40])o.data());
+            static const int kind = std::getenv("LOOP_KIND") ? std::atoi(std::getenv("LOOP_KIND")) : 1;   // the testbed's: 1 the straight-line kernel, 0 VerA's own
+            evaluate(aligned[c], kind, count, (const double(*)[4])x.data(), (double(*)[40])o.data());
             const int where[OUT] = {0, 3, 4, 5, 7, 16, 19, 20, 21, 23, 24, 25, 27, 28, 29, 31, 36, 37, 39};
             for (unsigned i = 0; i < count; i++) for (int k = 0; k < OUT; k++) s.out[k * wide + from + i] = o[40 * i + where[k]];
 #endif
