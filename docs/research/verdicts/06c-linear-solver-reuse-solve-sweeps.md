@@ -1,0 +1,284 @@
+# Verdicts: the linear solver: reusing factors, solving, batches, prefetch
+
+Conventions as in [06a](06a-linear-solver-factor.md). The question that decides most entries here is the ratio of one factor to one solve: about 1.3 on thin circuits, 6 on the bench mesh, 93 to 555 on extracted designs ([r4 bigdesigns §2](../sources/r4/bigdesigns/REPORT.md#2-larger-designs-how-the-numbers-move-with-size-m)). Most discards were judged at the first ratio.
+
+### ES-partial Partial refactor by the elimination-tree path (r5-S8, KLU's partial refactor): OPEN: re-judge
+
+- **What it is.** Refactor only the columns that a changed entry of A can reach.
+- **Reasoning.** Bitwise it saves nothing: the step size scales every capacitance and one changed column near the leaves reaches the trunk. ngspice's own matrices show 17 to 96% of A's columns changing at all, while only 0 to 24% move by more than 1e-6 and 0 to 9% by more than 1e-3.
+- **What it assumed.** Exact reuse, one matrix. Replay makes skipped devices contribute the *same bits*, so at an unchanged step far fewer entries change than when this was counted: `tran_post_200` redoes 0.1% of its pairs at a 1e-3 threshold.
+- **Lesson.** The census counted changes made by re-evaluating quiet devices. Replay removes those, so the census is out of date.
+- **What would improve or reopen it.** Re-count with replay in the loop: share of pairs reached from devices re-evaluated in this iteration, step unchanged. Reopen under 30%. It competes with lanes, where one changed row redoes eight.
+- **Evidence.** [r5 solver §3](../sources/r5/solver/REPORT.md#3-how-much-changes-between-factors-c-censusc), [ESpice 07](../sources/espice/07-prior-work.md#closed-in-this-codebase), [r5 check §7](../sources/r5/check/REPORT.md#7-interactions)
+
+### r5-S9 Constant columns first, refactor only the device part: OPEN: re-judge
+
+- **What it is.** Order the wire unknowns first so that their part of the factor never changes at a fixed step, and redo only the device block.
+- **Reasoning.** On thin chains the forced order fills more than it saves; on the mesh it costs 7.6 times more pairs.
+- **What it assumed.** One circuit, one factor at a time. In a batch at one step size the wire part is *shared by every lane*: factored once, stored once, and each lane pays only its device block.
+- **Lesson.** Judged by work per matrix, where its virtue is work shared between matrices.
+- **What would improve or reopen it.** Discarded for one circuit; open for batches of one step size (sweeps, samples, corners; a window only while the step is constant). Next: count shared and per-lane pairs on `housekeeping` with device terminals ordered last. Kill if the per-lane part exceeds 30% of nested dissection's pairs.
+- **Evidence.** [r5 solver §1](../sources/r5/solver/REPORT.md#1-candidates)
+
+### r5-S10 Low-rank update of a factor (Woodbury, row modification): DISCARDED
+
+- **What it is.** Correct the solution for the few device rows that moved instead of refactoring.
+- **Reasoning.** On the mesh 9% of the columns move by over 1e-3. ESpice and round 1 agree from the other side: GMRES on the stale factor does the same in at most rank plus one iterations without bookkeeping.
+- **What it assumed.** Cold Newton iterations. With replay late iterations move few devices.
+- **What would improve or reopen it.** Rank under a tenth of the factor-to-solve ratio: under 10 to 50 devices on an extracted design. Better served by stale-factor Krylov.
+- **Evidence.** [r5 solver §1](../sources/r5/solver/REPORT.md#1-candidates), [round 1 D](../sources/lead/RESEARCH-challengers.md#d-considered-and-rejected)
+
+### ES-chord Modified (chord) Newton on a held factor: DISCARDED
+
+- **What it is.** Keep one factor for several iterations or steps and accept linear convergence.
+- **Reasoning.** It failed nine oracle decks because it also published a different iterate. Round 5 looked again without that change (r5-S11): the last step's factor misses Newton's step by 16 tolerances (post-layout) to 160 (chains) at the 90th percentile.
+- **What it assumed.** The factor was 12% of an iteration. With evaluation at 76 ns and extracted designs the factor is nearly everything, and each extra iteration now costs milliseconds, not hundreds.
+- **Lesson.** One experiment changed the convergence rate, the acceptance test and the published point at once, so the 0.55x was thrown away with the failures.
+- **What would improve or reopen it.** See `lin-stale-krylov`, which keeps Newton's convergence.
+- **Evidence.** [ESpice 07](../sources/espice/07-prior-work.md#closed-in-this-codebase), [r5 solver §1](../sources/r5/solver/REPORT.md#1-candidates)
+
+### lin-stale-krylov GMRES preconditioned by a stale factor: OPEN: re-judge
+
+- **What it is.** Keep the whole matrix's factor from an earlier iteration, step or lane, and solve the exact new Jacobian with it as preconditioner.
+- **Reasoning.** ESpice closed it because a plain refactor cost less on 12 of 13 decks, and wrote the bar: it pays when a factor costs more than about 10 solves, or when pairs over nnz(L+U) exceed 2g + 4. Round 4 then measured 93 to 555 on six real designs, so the bar is met by a factor of ten, and round 4's effort went to N2 instead. Nobody has run the plain stale factor on real structure.
+- **What it assumed.** Thin decks. In a window or a sweep one factor can serve all W lanes: a shared factor solved for 64 right-hand sides ran 7 to 15 times faster than 64 copies in our core.
+- **Lesson.** The reopen bar was met in round 4, noted, and not acted on. N2 needs a supply mesh; this needs nothing.
+- **What would improve or reopen it.** Next: `housekeeping` and RAM128 with 1, 5 and 20% of the devices re-valued, factor from the unchanged state; count g. Then the same with one factor for 16 step sizes. Kill if median g exceeds 40. Cheap, no new structure needed, and the fallback already exists.
+- **Evidence.** [ESpice 07](../sources/espice/07-prior-work.md#closed-in-this-codebase), [r4 bigdesigns §2](../sources/r4/bigdesigns/REPORT.md#2-larger-designs-how-the-numbers-move-with-size-m), [round 1 E](../sources/lead/RESEARCH-challengers.md#e-experiments), [round 1 D](../sources/lead/RESEARCH-challengers.md#d-considered-and-rejected), [BENCH §15.2](../../BENCH.md#152-the-solve-forms-on-this-cpu). Code: `gmres.zig` and `cache.zig` hold the parts.
+
+### lin-shared-factor One nominal factor for a whole batch (A4's solver side): OPEN: re-judge
+
+- **What it is.** All lanes iterate with one factor: x_i minus J0 inverse times F(x_i). Memory is one factor plus M vectors.
+- **Reasoning.** Built for Monte Carlo (B4) and reachable only by a pin. A toy at DC contracts at 0.014 an iteration; a lane that switches region leaves the basin, and then J0 becomes its GMRES preconditioner.
+- **What it assumed.** Mismatch lanes at DC. For time steps of a window the Jacobians differ by what switched in between.
+- **Lesson.** Kept in the ensemble corner though it is a property of a *batch*.
+- **What would improve or reopen it.** Next: contraction of one factor over 16 consecutive steps of a busy circuit, chord first, then GMRES on it. Kill if over a quarter of the steps need their own factor.
+- **Evidence.** [round 2 A4](../sources/lead/RESEARCH-challengers-v2.md#a4-shared-factor-ensemble-newton-strengthened-on-h2-fused-into-b4), [round 1 A4](../sources/lead/RESEARCH-challengers.md#a4-shared-factor-ensemble-newton), [BENCH §15.2](../../BENCH.md#152-the-solve-forms-on-this-cpu), [DECISIONS K16](../../DECISIONS.md#depth-ordering-supernodes-solve-forms-the-factor-cache-plan-phase-4a). Code: `estimate/`, `operating_point.Batch.chord`.
+
+### ES-C2 Confirming solve on the held factor, values-only last iteration (r5-S7): OPEN: re-judge
+
+- **What it is.** The last Newton iteration only confirms. Solve it on the previous factor, with currents evaluated but no derivatives, and accept if the step is inside tolerance with a rate test.
+- **Reasoning.** ESpice's owner rejected it: the corpus stayed clean only with an extra bound at 1e-6 of the Newton tolerance, since an operating point 1.6e-6 of a tolerance away became 60 current tolerances at the first tiny step. Round 5 found the held step within 0.041 of a tolerance in all 231 transient calls, and one accepted DC step 3 tolerances off when the previous update was over 1,000 tolerances, so a gate is needed, which is an accuracy number of our own.
+- **What it assumed.** Evaluation at 900 ns, where values-only (0.6 of a full evaluation) was the prize. At 76 ns the prize on small circuits is gone. What is left is half of the *factors*, worth nothing on thin circuits and nearly half the run on extracted ones.
+- **Lesson.** The price of an idea can move from one region to another while its verdict stays put.
+- **What would improve or reopen it.** Owner's decision for thick factors only, with full evaluation kept: accept on the held factor, restore the published point as ngspice does. Kill if any accepted point changes on the busy set.
+- **Evidence.** [ESpice 04 C2](../sources/espice/04-levers-cpu.md#c2-the-confirming-solve-on-the-held-factor), [r5 solver S7](../sources/r5/solver/REPORT.md#s7-values-only-last-iteration-chordc-policyc), [audit 3 (f)](../sources/lead/round3-AUDIT.md#f-the-owners-ruling-against-an-accuracy-number-of-the-simulators-own), [PLAN](../sources/lead/PLAN.md#not-built-and-why)
+
+### ES-C3 Linear circuits: one confirm per factor: OPEN
+
+- **What it is.** With every stamp independent of x, the second iteration must return the first one's x, so skip its solve, then the whole iteration.
+- **Reasoning.** It is an exact lever by argument. ESpice built it and never took its deciding timing. The audit of round 3 warns twice that "one-solve linear steps" being closed as unsound is another idea. Our core caches the factor of a device-free circuit (K15) but nothing says it skips the second iteration.
+- **What it assumed.** Fully linear circuits: extracted nets, supply grids, filters.
+- **Lesson.** Nearly closed twice by its name.
+- **What would improve or reopen it.** Next: count solves a step on a device-free transient in our core. If two, skip one and require identical bytes.
+- **Evidence.** [ESpice 04 C3](../sources/espice/04-levers-cpu.md#c3-linear-circuits-one-confirm-per-factor), [audit 3 §5.5](../sources/lead/round3-AUDIT.md#55-corrections-the-brief-needs), [ESpice 18](../sources/espice/18-lever-verdicts.md#verdicts), [r3 sources §2.3](../sources/r3/sources/REPORT.md#23-03-rspice)
+
+### core-K15 Exact factor cache keyed by topology, block and step size: TAKEN
+
+- **What it is.** A block whose values depend only on G + alpha C is refactored when alpha changes, compared bit for bit.
+- **Reasoning.** The only sound exact reuse found. It serves circuits without devices and N2's mesh block. ESpice's time grid moves the step often, and snapping steps to a ladder was refused because it moves the grid.
+- **What it assumed.** One step size at a time. A batch with several steps keeps one entry a lane.
+- **What would improve or reopen it.** Keep the last two or three keys: a rejected step returns to an old alpha. Count hits first.
+- **Evidence.** [DECISIONS K15](../../DECISIONS.md#depth-ordering-supernodes-solve-forms-the-factor-cache-plan-phase-4a), [round 1 D](../sources/lead/RESEARCH-challengers.md#d-considered-and-rejected). Code: `linear/cache.zig`.
+
+### ES-C5 Triangular solve over supernodes and threads: DISCARDED
+
+- **What it is.** Dense supernode solve, subtree lanes, host threads.
+- **Reasoning.** With one right-hand side a solve moves 12 bytes a pair against 8 for a dense panel, so 1.5x is the ceiling, and starting eight lanes cost as much as the solve. ESpice's page ends: several right-hand sides on one factor would be a different lever.
+- **What it assumed.** 28 task launches of about 20 us. At 0.9 us a barrier the start-up cost is gone, but the byte ceiling stays and the bench mesh solve is 0.23 ms.
+- **What would improve or reopen it.** Extracted designs: nnz(L+U) of 1e7 to 1e8 makes a solve 20 to 200 ms, and CKTSO reports 2.3x at 16 threads. Test with ES-N1.
+- **Evidence.** [ESpice 04 C5](../sources/espice/04-levers-cpu.md#c5-solve-and-update-at-lane-scale), [r5 solver §1](../sources/r5/solver/REPORT.md#1-candidates)
+
+### r5-S13 Parallel triangular solve of one mesh factor: DISCARDED
+
+- **What it is.** Collapse subtrees into about 80 tasks and pipeline the rest.
+- **Reasoning.** Tied to r5-S5, which failed on real cores; one task a supernode loses below 16 cores.
+- **What it assumed.** A 0.28 ms solve.
+- **What would improve or reopen it.** As ES-C5.
+- **Evidence.** [r5 solver §1](../sources/r5/solver/REPORT.md#1-candidates)
+
+### core-K16 Inverted pivot blocks on the host: DISCARDED
+
+- **What it is.** Invert each amalgamated diagonal block once a factor; a sweep is then one dense product a block, level by level.
+- **Reasoning.** Levels fall from 1,691 to 301, and one core does not care about levels: the inverse adds entries and the inversion must be paid.
+- **What it assumed.** One core. For a card see X1 in 06d.
+- **What would improve or reopen it.** None on a host with up to 16 cores.
+- **Evidence.** [BENCH §15.2](../../BENCH.md#152-the-solve-forms-on-this-cpu), [DECISIONS K16](../../DECISIONS.md#depth-ordering-supernodes-solve-forms-the-factor-cache-plan-phase-4a). Code: `solve_forms.zig`.
+
+### L1 Partitioned inverse (products only): DISCARDED
+
+- **What it is.** Write the inverse of L as a product of a few sparse factors with no fill (Alvarado and Schreiber), so a sweep is a few sparse products.
+- **Reasoning.** In the order the symbolic step fixed, greedy grouping gives 12,868 factors against 1,691 levels, so its depth advantage never appears; the small gain is the reciprocal in place of a division.
+- **What it assumed.** That the published 16x cut in dependent steps carries over. It is for structural matrices with a reordering inside the topological order, which was not ported.
+- **Lesson.** Half a method was ported and the whole method judged by it.
+- **What would improve or reopen it.** Next: greedy grouping with the reordering, counts only. Kill if factors stay above a tenth of the levels. Of interest for cards and shared-factor batches only.
+- **Evidence.** [DECISIONS K17](../../DECISIONS.md#depth-ordering-supernodes-solve-forms-the-factor-cache-plan-phase-4a), [audit 3 (a)](../sources/lead/round3-AUDIT.md#a-post-layout-depth-f1-x1-l1-and-the-real-matrices), [ESpice 10 §3.3](../sources/espice/10-device-lu-chain.md#33-triangular-solve). Code: `solve_forms.zig`.
+
+### lin-w64 64 lanes a vector over a wide batch: TAKEN
+
+- **What it is.** Walk the structure once with all 64 lanes of an entry innermost, instead of eight passes of 8 lanes.
+- **Reasoning.** The planes store the lanes of one entry side by side, so a pass of 8 lanes touches one cache line in eight and streams the whole factor eight times. Same body, 64 wide: complex factor 36.2 to 8.4 us a lane, real solve 202 to 34. It is the cheapest large gain for the batch case, and AC has it only through its 64-lane segments.
+- **What it assumed.** 64 lanes at once. A window of 8 or 16 steps fits one or two vectors and gains nothing from it.
+- **Lesson.** The layout was right and the loop order threw it away: the batch layout and the batch loop must be chosen together.
+- **What would improve or reopen it.** Block steps as well as lanes, so that L2 holds the live part. Kill line in the plan: the width suite.
+- **Evidence.** [r5 audit-linear §3](../sources/r5/audit-linear/REPORT.md#3-the-fails-by-cost), [PLAN](../sources/lead/PLAN.md#step-4-the-linear-solver). Code: PLAN step 4; `examples/batch_one_pattern.zig`.
+
+### ES-lanelu LaneLu, eight factors in lanes: TAKEN
+
+- **What it is.** One pattern, W value sets, one vector per entry.
+- **Reasoning.** ESpice closed it with the condition "AVX-512". Our core is built on it, with lanes adjacent; it is the normal path of every sweep.
+- **What it assumed.** AVX2, four lanes a vector, scalar tails.
+- **Lesson.** The reopen condition was written down, and it paid.
+- **What would improve or reopen it.** See `lin-w64`.
+- **Evidence.** [ESpice 07](../sources/espice/07-prior-work.md#closed-in-this-codebase), [bottlenecks §3](../../../research/bottlenecks/REPORT.md#3-the-questions-of-the-brief). Code: `sparse_lu/replay.zig`.
+
+### r5-S3 AC as one kernel: fill, factor and solve fused: TAKEN
+
+- **What it is.** Eight frequencies a vector, real and imaginary parts split, one pivot order, G + jwC filled inside the replay, growth folded into a maximum that is tested at the end.
+- **Reasoning.** At 100 stages the matrix is 99 complex pairs: nothing is left but overhead between kernels, so fusing them is the gain. Worst error 5.1e-16 of the largest entry.
+- **What it assumed.** One operating point and a pivot order valid at every frequency.
+- **What would improve or reopen it.** Kill over 1.5 us a frequency in the core. The same kernel serves any shifted family G + sC: harmonic balance blocks, rational windows (X6), ParaDiag.
+- **Evidence.** [r5 solver S3](../sources/r5/solver/REPORT.md#s3-ac-acc), [PLAN](../sources/lead/PLAN.md#step-4-the-linear-solver). Code: PLAN step 4; `examples/ac_lanes.c`.
+
+### core-ac64 AC frequencies in segments of 64 on the workers: TAKEN
+
+- **What it is.** Each worker takes 64 frequencies through fill, factor and solve before the next 64.
+- **Reasoning.** Planes for all frequencies at once left cache and cost page faults. Noise and S-parameters never got it and pay 94 + 39 and 93 + 78 us.
+- **Lesson.** Fixed in one analysis and not in its siblings.
+- **What would improve or reopen it.** Give noise, S-parameters and sensitivity the same driver (planned).
+- **Evidence.** [r5 audit-linear §3](../sources/r5/audit-linear/REPORT.md#3-the-fails-by-cost), [PLAN](../sources/lead/PLAN.md#step-4-the-linear-solver). Code: `analysis/ac.zig`; PLAN step 4.
+
+### lin-noise-output Noise output inside the segment, frequencies as lanes: TAKEN
+
+- **What it is.** Compute each source's contribution while the segment's adjoint is in cache, one source at a time over frequencies.
+- **Reasoning.** Today the loop is scalar and strides a line per source, over planes of all frequencies: 115,500 page faults at 1.3 us.
+- **What would improve or reopen it.** Kill under 1.5x on `amp_1k`.
+- **Evidence.** [r5 audit-linear §3](../sources/r5/audit-linear/REPORT.md#3-the-fails-by-cost). Code: PLAN step 4.
+
+### lin-shooting-lanes Shooting carries sensitivity columns as lanes: TAKEN
+
+- **What it is.** Solve all columns of the monodromy update on one factor at once.
+- **Reasoning.** `flow.carry` calls the one-lane solve n times a step, 61% of a 100-stage run, although a shared-factor solve exists. DC sensitivity has the same fault.
+- **What would improve or reopen it.** Matrix-free shooting replaces it on larger circuits.
+- **Evidence.** [r5 audit-linear §3](../sources/r5/audit-linear/REPORT.md#3-the-fails-by-cost). Code: PLAN step 4.
+
+### lin-hb-tables Harmonic transforms as packed tables: TAKEN
+
+- **What it is.** Precompute the cosines and take harmonics as lanes, sums in sample order.
+- **Reasoning.** The scalar loop does an integer remainder per term and runs at one flop a cycle; transforms are about 60% of the solve region.
+- **What it assumed.** Small sample counts; an FFT wins later but changes bits.
+- **What would improve or reopen it.** An FFT above about 256 samples.
+- **Evidence.** [r5 audit-linear §3](../sources/r5/audit-linear/REPORT.md#3-the-fails-by-cost). Code: PLAN step 4.
+
+### lin-dense8 Dense kernels eight wide: TAKEN
+
+- **What it is.** `solveDense` and the pole-zero QR update rows in vectors.
+- **Reasoning.** Zig 0.17.1 leaves every plain loop over f64 scalar, so each must be written in vector types.
+- **Lesson.** The same cause sits behind most SIMD failures of the audit.
+- **What would improve or reopen it.** Sparse shift-invert replaces the dense path above 200 unknowns.
+- **Evidence.** [r5 audit-linear §3](../sources/r5/audit-linear/REPORT.md#3-the-fails-by-cost). Code: PLAN step 4.
+
+### lin-apply-lanes Sparse product with lanes innermost: OPEN
+
+- **What it is.** `apply` makes one pass per lane group, as the replay did.
+- **Reasoning.** Every Krylov step of a batch calls it. Not named in the plan's step 4, which lists the replay only.
+- **Lesson.** Found beside the replay fault, then not carried into the plan.
+- **What would improve or reopen it.** Do it with `lin-w64`.
+- **Evidence.** [r5 audit-linear §3](../sources/r5/audit-linear/REPORT.md#3-the-fails-by-cost). Code: `linear/apply.zig`.
+
+### r5-S15 Software prefetch in factor and solve: DISCARDED
+
+- **What it is.** Load the next source column's head, or target entries some way ahead.
+- **Reasoning.** L and its indices are read in sequence, which hardware follows, and the random target is a 0.6 MB work vector inside L2. A prefetch per pair costs more than the pair (0.57x). The one gain, 1.10x, is the lane tape past L2, about 200,000 unknowns. No published solver prefetches on a CPU. A first unpaired run showed 1.35x; it was machine load.
+- **What it assumed.** A VM whose 504 MB shared L3 hides memory. Zen 4 was not tried. A 64-lane walk over a factor in memory has another access pattern.
+- **Lesson.** Pair and rotate the runs. The remedy for a cache grabbing the wrong bytes was layout every time: lanes innermost gave 2 to 6x where prefetch gave nothing.
+- **What would improve or reopen it.** Re-time on real cores after `lin-w64`, tile target rows only.
+- **Evidence.** [r5 solver §4](../sources/r5/solver/REPORT.md#4-prefetch-m-prefetchc-logs_prefetchtxt), [r5 audit-linear §4](../sources/r5/audit-linear/REPORT.md#4-prefetching), [PLAN](../sources/lead/PLAN.md#not-built-and-why)
+
+### r5-S12 Rational Krylov, model reduction or recycling for AC: OPEN
+
+- **What it is.** Solve a few frequencies and interpolate the rest in a Krylov space.
+- **Reasoning.** Closed on the bench's AC cases. An extracted design inverts the sum: a complex refactor of `housekeeping` is about 3e10 real pairs, seconds a point, a thousand points a sweep, while the reduced model would need tens of factors.
+- **What it assumed.** Circuits of 100 to 1,000 transistors.
+- **Lesson.** A verdict for the thirteen cases written as a verdict for the method.
+- **What would improve or reopen it.** Next: two-sided rational Krylov on a round 4 pattern, error against direct solves at 1,000 points. Kill if more than 100 shifts are needed for 1e-6.
+- **Evidence.** [r5 solver §1](../sources/r5/solver/REPORT.md#1-candidates)
+
+### lin-recycle Krylov subspace recycling (GCRO-DR) and block GMRES: OPEN
+
+- **What it is.** Carry a few harmonic Ritz vectors from one linear solve to the next, or solve several right-hand sides in one space.
+- **Reasoning.** ESpice's `main` has `gcrodr.zig`, 638 lines, and no report says what it measured. The teaching collection quotes up to 40x from recycling across frequencies for periodic AC. N2 needs 17 to 42 vectors a solve on real designs and solves nearly the same system several times a step.
+- **Lesson.** A working module nobody asked about.
+- **What would improve or reopen it.** Next: N2 on two consecutive iterates of RAM128, 10 recycled vectors. Kill under 1.3x fewer iterations.
+- **Evidence.** [r3 sources §3](../sources/r3/sources/REPORT.md#3-porting-map), [r4 bigdesigns §4.3](../sources/r4/bigdesigns/REPORT.md#43-n2-and-b1-against-round-3s-kill-thresholds), [collection A09](../sources/collection/analyses/09-periodic-small-signal-pac-pnoise.md)
+
+### ES-jfnk Jacobian-free Newton-Krylov: DISCARDED
+
+- **What it is.** Replace the assembled Jacobian by differences of residuals.
+- **Reasoning.** Each Krylov step costs a full evaluation, and circuits need a strong preconditioner, which needs the matrix.
+- **What it assumed.** Evaluation near 1 us. At 76 ns the ratio improves twelvefold, but derivatives come almost free with the values.
+- **What would improve or reopen it.** Only inside shooting, where the matrix is dense.
+- **Evidence.** [ESpice 07](../sources/espice/07-prior-work.md#closed-in-this-codebase)
+
+### lin-f32-host Single-precision factor of the whole matrix with refinement: DISCARDED
+
+- **What it is.** Factor in f32, correct with f64 residuals.
+- **Reasoning.** An index is 4 bytes, so halving values saves 4 of 12; 2.2 refinement steps a solve ate it. ESpice also counts its guard as an accuracy number of its own.
+- **What it assumed.** The indexed column walk, thin decks. In the tile, values are all the traffic and f32 doubles the vector width.
+- **What would improve or reopen it.** Only for thick exact fallbacks of a torn solver: time an f32 tile on the mesh. Kill if factor plus two refinements exceed 0.7 of the f64 factor.
+- **Evidence.** [ESpice 07](../sources/espice/07-prior-work.md#closed-in-this-codebase), [round 2 C](../sources/lead/RESEARCH-challengers-v2.md#c1-techniques)
+
+### lin-compressed Compressed Krylov basis, adaptive-precision block Jacobi, lossy factor compression: OPEN
+
+- **What it is.** Store vectors or factor values in fewer bits, compute in f64.
+- **Reasoning.** Listed in round 2 and round 4 as belonging to another lane, and never picked up. N2's basis is small beside its factors, so only factor compression could matter.
+- **Lesson.** Passed between lanes until nobody held it.
+- **What would improve or reopen it.** Next: bits needed per L entry of N2's cell factor when used as preconditioner; f32 already halves it. Kill if f16 costs over 2 extra iterations.
+- **Evidence.** [round 2 C](../sources/lead/RESEARCH-challengers-v2.md#c1-techniques), [r4 crossfield2 §6](../sources/r4/crossfield2/REPORT.md#6-notes-outside-the-five)
+
+### lin-batch-gmres Batched GMRES over many small systems: DISCARDED
+
+- **What it is.** One iterative solver over 20,000 independent systems.
+- **Reasoning.** Batched direct is twice as fast where memory allows, and circuit blocks precondition badly.
+- **What would improve or reopen it.** Lanes sharing one preconditioner factor (`lin-shared-factor`).
+- **Evidence.** [ESpice 07](../sources/espice/07-prior-work.md#published-numbers)
+
+### ES-silca Successive variable chord (SILCA): OPEN
+
+- **What it is.** Freeze device conductances over ranges of voltage so that the matrix takes few distinct values and factors repeat.
+- **Reasoning.** Known to ESpice from an abstract, with a competitor's remark about stability. It is the piecewise version of chord Newton: its value is not fewer iterations but factors that *repeat*, and in a batch many lanes would then hold the same factor.
+- **What it assumed.** SPICE3 without replay.
+- **What would improve or reopen it.** Next: quantise conductances to steps of 10% on recorded iterates; count distinct matrices per block and iterations. Kill if iterations rise over 1.5x.
+- **Evidence.** [ESpice 07](../sources/espice/07-prior-work.md#published-numbers)
+
+### ES-bbd Bordered block diagonal form with block bypass: OPEN
+
+- **What it is.** Cut the circuit into blocks joined by a border; factor blocks alone, skip blocks that did not change, then a small dense border.
+- **Reasoning.** ESpice ships a 461-line `bbd.zig` engine beside its flat factor, with a switch to turn it off, and these notes hold no measurement of either against the other. Block bypass is a partial refactor that works by construction, because a block's change reaches only the border. Large designs are hierarchies of repeated blocks, so equal blocks are also a batch of one pattern.
+- **What it assumed.** Whole-matrix orderings with one trunk.
+- **Lesson.** A shipped engine, published orders of magnitude, no recorded comparison, and only a file name in the brief.
+- **What would improve or reopen it.** Next: RAM256 (rows of equal columns) and `caravel_core`: border size and pairs under a 64-way cut by METIS, share of blocks unchanged between iterations with replay. Kill if border pairs exceed 30% of nested dissection's.
+- **Evidence.** [ESpice 07](../sources/espice/07-prior-work.md#published-numbers), [r3 sources §3](../sources/r3/sources/REPORT.md#3-porting-map)
+
+### OBA No pre-summed matrix of skipped devices: DISCARDED
+
+- **What it is.** Summing the conductances of quiet devices once and adding the sum.
+- **Reasoning.** US 10,002,217; the owner's binding rule. Skipped devices' stamps are read from their own cells.
+- **What would improve or reopen it.** None: a rule.
+- **Evidence.** [DECISIONS O-BA](../../DECISIONS.md#the-linear-solver-plan-step-4), [PLAN](../sources/lead/PLAN.md#binding-rules)
+
+### lin-pz-sparse Sparse shift-invert for pole-zero: TAKEN
+
+- **What it is.** Arnoldi on (G + sigma C) inverse C with the sparse factor.
+- **Reasoning.** The dense QR is 75% of a 10 ms run at 100 stages and grows with the cube.
+- **Lesson.** `pz` also failed at three stages because poles and zeros shared one singularity test.
+- **What would improve or reopen it.** Check against the dense path under 200 unknowns.
+- **Evidence.** [r5 audit-linear §0](../sources/r5/audit-linear/REPORT.md#0-bugs-in-the-code-these-outrank-the-rest), [PLAN](../sources/lead/PLAN.md#step-5-close-the-gaps-to-the-original-architecture-plan). Code: PLAN step 5.
+
+### lin-anderson Anderson mixing as Newton's fallback: DISCARDED
+
+- **What it is.** Combine past iterates instead of refactoring.
+- **Reasoning.** Judged together with stale-factor GMRES at a factor of 12% of an iteration.
+- **What it assumed.** A cheap factor.
+- **What would improve or reopen it.** With `lin-stale-krylov` GMRES is the stronger form on the same data; no separate test.
+- **Evidence.** [ESpice 07](../sources/espice/07-prior-work.md#closed-in-this-codebase)

@@ -1,0 +1,326 @@
+# Verdicts: ideas in the linear reading list that serve other topics
+
+These came from sources only the `linear` writer read (ESpice notes 04, 07, 09 and 18, the two cross-field lanes, the bottleneck study), so they are judged here and point at the topic that owns them. Conventions as in [06a](06a-linear-solver-factor.md).
+
+### X4 Scrambled Sobol points for Monte Carlo: TAKEN
+
+- **What it is.** Draw each batch of samples from a low-discrepancy set, with 8 to 16 random scrambles for the error bar.
+- **Reasoning.** The gain holds for smooth quantities and shrinks to 3 to 5.5x for tail indicators. The published study ordered dimensions by sensitivity and found scrambling harmful; ours needs scrambling for an unbiased error. Aligning one axis with the gradient made it worse (24.8 to 13.2x).
+- **What it assumed.** Six parameters.
+- **What would improve or reopen it.** 100 or more mismatch parameters. Kill under 2x at 1,024 lanes.
+- **Evidence.** [r3 crossfield X4](../sources/r3/crossfield/REPORT.md#x4-scrambled-sobol-lanes-under-the-b4-telescope), [audit 3 (g)](../sources/lead/round3-AUDIT.md#g-the-ensemble-estimators), [PLAN](../sources/lead/PLAN.md#step-5-close-the-gaps-to-the-original-architecture-plan). Code: PLAN step 5 (B4).
+
+### X5 Pilot surrogate as control variate and start: OPEN
+
+- **What it is.** Fit a low-degree polynomial of the parameters to a few full solves; use it as a control variate with known mean and as every lane's start.
+- **Reasoning.** Unbiased whatever the fit. Terms grow with the square of the dimension, so about 30 parameters is the argued limit; measured at 6.
+- **What would improve or reopen it.** A deck at 30 parameters. Kill if residual variance exceeds a quarter of the linear model's.
+- **Evidence.** [r3 crossfield X5](../sources/r3/crossfield/REPORT.md#x5-pilot-regression-surrogate-as-control-variate-and-chord-start)
+
+### X6 Rational one-shot window: OPEN: re-judge
+
+- **What it is.** exp(z) is approximated by a sum of c_k / (z - p_k); then x(h) is a sum of independent shifted solves (h G + p_k C)^-1 C x0, half of them by symmetry.
+- **Reasoning.** Kept for full-rate cards only because five complex factors cost more than one real one on a host. The shifted solves are exactly the fused AC kernel (0.83 us a frequency at 100 stages), and the four or five of them fit one vector of eight lanes. It handles linear parts only and must be cut at source breakpoints.
+- **What it assumed.** One matrix at a time, factor dearer than solve. For thin linear networks on the fused AC kernel one vector does the lot.
+- **Lesson.** Found the independence in time the owner now asks for, and filed it under cards.
+- **What would improve or reopen it.** Next: a driven RC net of 1,000 unknowns with piecewise-linear sources, one window per source segment, against the trapezoid at equal error, on the fused kernel. Kill under 3x. Then as the linear part of a window method for devices.
+- **Evidence.** [r3 crossfield X6](../sources/r3/crossfield/REPORT.md#x6-rational-one-shot-window), [audit 3 §5.3](../sources/lead/round3-AUDIT.md#53-hooks-only), [r5 solver S3](../sources/r5/solver/REPORT.md#s3-ac-acc)
+
+### X9 Deflated Newton for further operating points: OPEN
+
+- **What it is.** Multiply the residual by a factor that blows up at roots already found; the step is only rescaled, same factor.
+- **Reasoning.** An analysis we do not offer, and incomplete beyond one latch. Depends on damping (1 of 3 with a 1 V cap).
+- **What would improve or reopen it.** A user need for all stable states.
+- **Evidence.** [r3 crossfield X9](../sources/r3/crossfield/REPORT.md#x9-deflated-newton-for-further-operating-points)
+
+### X10 Equality saturation on device equations: DISCARDED
+
+- **What it is.** Let an e-graph search for cheaper equivalent formulas.
+- **Reasoning.** Pruned derivatives and sharing already take 2.64x; the rest was one rule, division by a set-up constant, which can be applied by hand.
+- **What would improve or reopen it.** Under the straight-line kernels (K1): only if a census shows many divisions by constants left.
+- **Evidence.** [r3 crossfield X10](../sources/r3/crossfield/REPORT.md#x10-equality-saturation-on-device-equations-with-derivatives)
+
+### X11 Predict a lane's start from its neighbours in parameter space: OPEN
+
+- **What it is.** Start each sweep or sample lane from x0 plus S dp, or from a surrogate.
+- **Reasoning.** Warm sweep segments start from the previous point only. The plan's sweeps still fail their 3x line on one worker at 2 to 3 evaluations a point, and one forward solve gives S for the swept source.
+- **What it assumed.** One four-unknown circuit.
+- **Lesson.** A cheap idea parked under ensembles while sweeps were short of their target.
+- **What would improve or reopen it.** Next: secant or sensitivity predictor along `dc_sweep_1024`; count iterations. Kill over 0.8 of today's.
+- **Evidence.** [r3 crossfield X11](../sources/r3/crossfield/REPORT.md#x11-parameter-axis-predictor-for-lane-starts), [PLAN](../sources/lead/PLAN.md#step-3-operating-points-and-sweeps)
+
+### Y2a Reduced basis across mismatch: DISCARDED
+
+- **What it is.** Solve in the span of a few earlier solutions.
+- **Reasoning.** Every device moves its own part of the state. Works for five corner parameters (3.25 to 1.00 iterations), where X11 does as well.
+- **What would improve or reopen it.** None for mismatch.
+- **Evidence.** [r4 crossfield2 §2](../sources/r4/crossfield2/REPORT.md#2-tensor-trains-and-reduced-bases-across-parameters)
+
+### Y2c Tensor-train or cut-HDMR surrogate: OPEN
+
+- **What it is.** Sum of one- and two-parameter functions on a small grid.
+- **Reasoning.** Better than X5 below about 10 parameters, useless above 20.
+- **What would improve or reopen it.** Only with X5.
+- **Evidence.** [r4 crossfield2 §2](../sources/r4/crossfield2/REPORT.md#2-tensor-trains-and-reduced-bases-across-parameters)
+
+### Y3a Dynamic mode decomposition as a start for driven shooting: DISCARDED
+
+- **What it is.** Extrapolate the sequence of period-end states.
+- **Reasoning.** It equals reduced-rank extrapolation to 1e-4 to 1e-10 V and saves nothing over simply waiting four periods.
+- **What would improve or reopen it.** High-Q circuits, where warm-up is long: not tested.
+- **Evidence.** [r4 crossfield2 §3](../sources/r4/crossfield2/REPORT.md#3-koopman-operators-and-dynamic-mode-decomposition)
+
+### Y3b Oscillator start from the squared inverse amplitude: OPEN
+
+- **What it is.** a^-2 of a growing oscillation evolves linearly, so its limit is read from a few cycles.
+- **Reasoning.** Turns a failing autonomous shooting start into 3 iterations for LC oscillators; ring oscillators do not follow the law.
+- **What would improve or reopen it.** A cross-coupled LC with BSIM4. Kill at 10% amplitude error after 10 cycles.
+- **Evidence.** [r4 crossfield2 §3](../sources/r4/crossfield2/REPORT.md#3-koopman-operators-and-dynamic-mode-decomposition)
+
+### Y3c Slow-axis predictor for the envelope: OPEN
+
+- **What it is.** Extrapolate the envelope along its slow axis.
+- **Reasoning.** Moves no grid, one line to add once S4 exists.
+- **What would improve or reopen it.** With S4. Kill under 1.15x.
+- **Evidence.** [r4 crossfield2 §3](../sources/r4/crossfield2/REPORT.md#3-koopman-operators-and-dynamic-mode-decomposition)
+
+### Y4 Build-time index check: OPEN
+
+- **What it is.** Look for loops of capacitors and voltage sources and cutsets of inductors and current sources; report them, and exempt the affected unknowns from tests that grow as 1/h.
+- **Reasoning.** An index-2 current moves by a tolerance over h, so no integrator cures it. The lane wanted it registered; the audit said toy evidence and no controlled sources. TR-BDF2 removes the ringing, not the noise.
+- **What would improve or reopen it.** Run it over the corpus. Kill if it flags a deck that runs correctly.
+- **Evidence.** [r4 crossfield2 §4](../sources/r4/crossfield2/REPORT.md#4-structural-analysis-of-chargeflux-mna), [audit 4](../sources/lead/round4-AUDIT.md#do-not-adopt)
+
+### ES-C4 Bypass that pays on production models: DISCARDED
+
+- **What it is.** Replay a device's stamps when its voltages moved less than a tolerance, with a better key and re-arming.
+- **Reasoning.** Superseded by first-order replay (plan item 1C), which counts 3.5x to 218x fewer evaluations on quiet cases. ESpice's lesson stands: the key compared bytes the evaluation never reads.
+- **Lesson.** The off switch fired during the operating point and never came back, so latent decks ran without it.
+- **What would improve or reopen it.** See the device topic.
+- **Evidence.** [ESpice 04 C4](../sources/espice/04-levers-cpu.md#c4-bypass-that-pays-on-production-models), [ESpice 18](../sources/espice/18-lever-verdicts.md#verdicts), [PLAN](../sources/lead/PLAN.md#step-1-the-three-that-move-everything). Code: PLAN 1C.
+
+### ES-C6 More than eight lanes, idle lanes parked: TAKEN
+
+- **What it is.** Park waiting threads sooner and return those nothing uses.
+- **Reasoning.** Replaced by the plan's awake threads with owned devices. The cap of 8 was a constant nobody had measured, yet three rounds quoted it as a fact.
+- **Lesson.** A constant in code is not a measurement.
+- **What would improve or reopen it.** See the CPU topic.
+- **Evidence.** [ESpice 04 C6](../sources/espice/04-levers-cpu.md#c6-lanes-past-eight-and-what-idle-lanes-burn), [audit 3 (c)](../sources/lead/round3-AUDIT.md#c-hardware-against-round-2). Code: PLAN 1B.
+
+### ES-C7 Reduce and matrix sum in one pass, home ranges for staging (C7, N8): TAKEN
+
+- **What it is.** The worker that evaluates a device also sums its slots.
+- **Reasoning.** ESpice's own forms measured inside the noise. Our plan's ownership of rows by workers is the same cure taken further.
+- **What would improve or reopen it.** See the CPU topic.
+- **Evidence.** [ESpice 04 C7](../sources/espice/04-levers-cpu.md#c7-one-reduce-pass-that-also-forms-a), [ESpice 09 N8](../sources/espice/09-after-the-levers.md#n8-lane-affine-staging), [PLAN](../sources/lead/PLAN.md#step-1-the-three-that-move-everything). Code: PLAN 1B.
+
+### ES-N3 One charge evaluation per accepted step: TAKEN
+
+- **What it is.** Commit the charges of the accepted iterate instead of evaluating them again.
+- **Reasoning.** ESpice ran the charge code three times a step; our core evaluated once more per accepted step, 28% of evaluations.
+- **Lesson.** The same fault was found, fixed there, and rebuilt here.
+- **What would improve or reopen it.** None.
+- **Evidence.** [ESpice 09 N3](../sources/espice/09-after-the-levers.md#n3-one-charge-evaluation-per-accepted-step), [PLAN](../sources/lead/PLAN.md#step-2-what-is-left-around-the-model). Code: PLAN step 2.
+
+### ES-N4 Cheaper exp, log and pow: TAKEN
+
+- **What it is.** Two bodies chosen by the target's FMA class.
+- **Reasoning.** Superseded by table-free exp and log inside the straight-line kernels.
+- **What would improve or reopen it.** See the device topic.
+- **Evidence.** [ESpice 09 N4](../sources/espice/09-after-the-levers.md#n4-the-transcendental-kernels), [ESpice 18](../sources/espice/18-lever-verdicts.md#verdicts). Code: PLAN 1A.
+
+### ES-N5 Only the derivative lanes a value needs: TAKEN
+
+- **What it is.** Skip partials that are structurally zero.
+- **Reasoning.** Never counted in ESpice; the plan's kernels do it by construction.
+- **What would improve or reopen it.** None.
+- **Evidence.** [ESpice 09 N5](../sources/espice/09-after-the-levers.md#n5-derivative-sparsity-in-the-generated-model-code), [PLAN](../sources/lead/PLAN.md#step-1-the-three-that-move-everything). Code: PLAN 1A.
+
+### ES-N6 Skip charge and limit passes at bit-equal voltages: DISCARDED
+
+- **What it is.** Reuse a charge when the instance's voltages are bitwise unchanged.
+- **Reasoning.** No BSIM4 instance holds its bits between accepted points.
+- **Lesson.** Equality is the wrong test for latency; a tolerance with a first-order correction is.
+- **What would improve or reopen it.** None.
+- **Evidence.** [ESpice 09 N6](../sources/espice/09-after-the-levers.md#n6-latency-for-the-charge-and-limit-passes)
+
+### ES-N7 Cheaper step bookkeeping: TAKEN
+
+- **What it is.** Rotate history instead of copying, vector minimum for the step bound.
+- **Reasoning.** ESpice's first form was inside the noise; one-lane passes and rotated planes have landed in the core.
+- **What would improve or reopen it.** Fuse the remaining passes.
+- **Evidence.** [ESpice 09 N7](../sources/espice/09-after-the-levers.md#n7-step-bookkeeping), [PLAN](../sources/lead/PLAN.md#step-2-what-is-left-around-the-model). Code: `integrate/`; PLAN step 2.
+
+### ES-N10 Set-up at scale: OPEN
+
+- **What it is.** Front end and problem creation, linear in the deck.
+- **Reasoning.** For us set-up is the largest region of `op_chain_100`; at large size see `lin-symbolic-large`.
+- **What would improve or reopen it.** Time a million elements.
+- **Evidence.** [ESpice 09 N10](../sources/espice/09-after-the-levers.md#n10-setup-at-scale)
+
+### ES-rung Stop a continuation rung that cannot converge: DISCARDED
+
+- **What it is.** End a rung on a repeated iterate or a smaller budget.
+- **Reasoning.** 500 of 616 iterations of one operating point were thrown away, but the update swings by 955 V without repeating, and the budget had both signs across two decks. ESpice noted that a bound on the *update* is what those rungs need, and left it open.
+- **Lesson.** The cause was named and only the symptom was tried.
+- **What would improve or reopen it.** Bounded update on ladder rungs: test on the PSP103 decks.
+- **Evidence.** [ESpice 04 C8](../sources/espice/04-levers-cpu.md#c8-the-operating-point)
+
+### ES-qpred Quadratic predictor in time: DISCARDED
+
+- **What it is.** Extrapolate three points instead of two.
+- **Reasoning.** It moved the time grid and broke at source edges. Halving iterations is large.
+- **What it assumed.** ngspice's grid as the oracle.
+- **Lesson.** Closed for one missing guard.
+- **What would improve or reopen it.** An edge guard. Belongs to the transient topic; a window method needs exactly such a predictor.
+- **Evidence.** [ESpice 07](../sources/espice/07-prior-work.md#closed-in-this-codebase), [PLAN](../sources/lead/PLAN.md#not-built-and-why)
+
+### ES-f32jac Single-precision Jacobian planes: DISCARDED
+
+- **What it is.** Derivatives in f32, currents in f64.
+- **Reasoning.** A linearisation that is published (AC, distortion) must stay f64, and one deck stopped converging.
+- **What would improve or reopen it.** An f64 retry on failure; only of use on consumer cards.
+- **Evidence.** [ESpice 07](../sources/espice/07-prior-work.md#closed-in-this-codebase)
+
+### ES-elim Nonlinear elimination of internal nodes: DISCARDED
+
+- **What it is.** Solve a device's internal nodes inside the device.
+- **Reasoning.** Closed by a census. The prototype it asked for on three decks was never written.
+- **What it assumed.** Hard operating points only. It would also remove unknowns: in a factor bound by width that counts.
+- **What would improve or reopen it.** Three decks: `vacask_ring`, `vacask_graetz`, `bench_mos_series_r`.
+- **Evidence.** [ESpice 07](../sources/espice/07-prior-work.md#closed-in-this-codebase)
+
+### ES-matex Exponential integrators for linear and nonlinear decks: DISCARDED
+
+- **What it is.** Advance the linear part by a matrix exponential.
+- **Reasoning.** The reopen condition is a correct fast edge, which windows cut at breakpoints would give (X6).
+- **What would improve or reopen it.** As X6.
+- **Evidence.** [ESpice 07](../sources/espice/07-prior-work.md#closed-in-this-codebase), [r4 crossfield2 §5](../sources/r4/crossfield2/REPORT.md#5-implicit-explicit-and-operator-splitting-integrators)
+
+### ES-spec Speculative retry lanes and WavePipe: OPEN
+
+- **What it is.** Compute a next step, or a retry, on idle cores.
+- **Reasoning.** Retries never happen on ESpice's corpus; the busy set has 25 rejected steps against ngspice's 5. Computing *later steps* early is another idea that shares the row.
+- **What it assumed.** Quiet decks.
+- **Lesson.** Two ideas closed by one census.
+- **What would improve or reopen it.** Newton over a window of steps tests the stronger form now.
+- **Evidence.** [ESpice 07](../sources/espice/07-prior-work.md#closed-in-this-codebase), [ESpice 07](../sources/espice/07-prior-work.md#published-numbers)
+
+### ES-op-lanes Operating points as lanes on a card: DISCARDED
+
+- **What it is.** Sweep operating points on a card.
+- **Reasoning.** Host work per lane was the cost.
+- **What it assumed.** Set-up on one host thread.
+- **What would improve or reopen it.** Set-up on the card, compiled kernels: see the GPU topic.
+- **Evidence.** [ESpice 07](../sources/espice/07-prior-work.md#closed-in-this-codebase)
+
+### ES-colour Colour devices so threads stamp without a reduce: OPEN
+
+- **What it is.** Devices of one colour share no node, so they may write the matrix directly.
+- **Reasoning.** Order of sums depends on the colouring, which is fixed, so bytes can be stable. Supply nodes put all devices in conflict: source elimination removes exactly those.
+- **Lesson.** Judged with supplies in the matrix.
+- **What would improve or reopen it.** Count colours after source elimination. Kill above 16 colours. Row ownership (1B) is the plan's answer.
+- **Evidence.** [ESpice 07](../sources/espice/07-prior-work.md#published-numbers), [round 1 A13](../sources/lead/RESEARCH-challengers.md#a13-pull-style-assembly-from-a-contribution-map)
+
+### ES-reorder-inst Reorder instances for cache and warps: DISCARDED
+
+- **What it is.** Sort instances by neighbourhood or region.
+- **Reasoning.** Not the bound in ESpice, whose factor dominated. In our plan each worker owns contiguous devices, which is the useful half.
+- **What would improve or reopen it.** See the device topic on sorting by region (0.75 to 1.01x).
+- **Evidence.** [ESpice 07](../sources/espice/07-prior-work.md#closed-in-this-codebase), [PLAN](../sources/lead/PLAN.md#not-built-and-why)
+
+### bott-1 Chunks sized by cost: TAKEN
+
+- **What it is.** 8,192 over the outputs per element, 57 for BSIM4.
+- **Reasoning.** BSIM4 batches under 4,096 elements never split.
+- **What it assumed.** 1 us an evaluation. At 76 ns a chunk of 57 is 4 us, five barriers.
+- **What would improve or reopen it.** Re-size in microseconds (plan 1B).
+- **Evidence.** [bottlenecks §2](../../../research/bottlenecks/REPORT.md#2-ranked-fixes). Code: `kernel/library.zig`.
+
+### bott-2 Outputs written sixteen elements at a time: TAKEN
+
+- **What it is.** Block the transposition of results into columns.
+- **Reasoning.** 142 columns written one element at a time cost half the evaluation.
+- **What would improve or reopen it.** Gone with 24 columns.
+- **Evidence.** [bottlenecks §2](../../../research/bottlenecks/REPORT.md#2-ranked-fixes). Code: `src/vera/evaluate.zig`.
+
+### bott-4 Assemble only the slots devices touch: TAKEN
+
+- **What it is.** Copy the step plane, then sum device slots only, one slot pass and one row pass.
+- **Reasoning.** 88% of slots are linear.
+- **What would improve or reopen it.** The pattern on 24 columns: 5.0 to 0.14 ms (prototype).
+- **Evidence.** [bottlenecks §2](../../../research/bottlenecks/REPORT.md#2-ranked-fixes), [BENCH §18.2](../../BENCH.md#182-item-4-assembly-by-existence-decisions-a1). Code: `charge_flux_mna.zig`.
+
+### bott-5 Spin before sleeping in the pool: OPEN: re-judge
+
+- **What it is.** Workers spin about 20 us before the futex.
+- **Reasoning.** Reverted on a host whose two CPUs share a core, where a spinner steals from the worker. On real cores the barrier is 0.90 us.
+- **What it assumed.** The wrong machine.
+- **Lesson.** A threading verdict from one physical core is void.
+- **What would improve or reopen it.** Taken up as plan 1B.
+- **Evidence.** [bottlenecks §2](../../../research/bottlenecks/REPORT.md#2-ranked-fixes), [r5 modal-batch](../sources/r5/modal-batch/REPORT.md#kill-lines). Code: PLAN 1B.
+
+### bott-6 One pool run per gather: TAKEN
+
+- **What it is.** Gather all columns of a batch in one run; copy at one lane.
+- **Reasoning.** One launch a column was overhead.
+- **What would improve or reopen it.** None.
+- **Evidence.** [bottlenecks §2](../../../research/bottlenecks/REPORT.md#2-ranked-fixes). Code: `kernel/gather.zig`.
+
+### bott-11 One pattern build per topology: TAKEN
+
+- **What it is.** Build pattern and pull maps once.
+- **Reasoning.** The rest of the region is `unknowns` and maps on 142 outputs.
+- **What would improve or reopen it.** Plan step 2 sets 0.1 ms on `op_chain_100`.
+- **Evidence.** [bottlenecks §2](../../../research/bottlenecks/REPORT.md#2-ranked-fixes). Code: `charge_flux_mna.zig`; PLAN step 2.
+
+### ES-gate Lever classes and one switch per idea: TAKEN
+
+- **What it is.** Every alternative path declares exact, rounding, tolerance or mode, sits beside the old one, and is accepted or deleted with its switch.
+- **Reasoning.** It made sixteen ideas comparable. It also failed in one way: thirteen of sixteen switches waited without a verdict because the deciding run was never made.
+- **Lesson.** An idea needs a date for its verdict as well as a kill line.
+- **What would improve or reopen it.** None.
+- **Evidence.** [ESpice 11](../sources/espice/11-lever-gate.md#what-it-is), [ESpice 18](../sources/espice/18-lever-verdicts.md#verdicts). Code: `plan/registered.zig`.
+
+### lin-contour Contour-integral eigensolvers for pole-zero: OPEN
+
+- **What it is.** Find the poles inside a region from shifted solves around its edge.
+- **Reasoning.** Named in round 3 and not researched. Its solves are independent complex factors of one pattern, which is our fused AC kernel; it finds *all* poles in a region, which shift-invert does not promise.
+- **What would improve or reopen it.** Next to `lin-pz-sparse`: 16 points around the band of interest on `ac_amp_100`, against the dense path.
+- **Evidence.** [r3 crossfield §3](../sources/r3/crossfield/REPORT.md#3-leads-examined-one-line-each)
+
+### lin-flows Subset simulation, cross-entropy and flow-based importance sampling: OPEN
+
+- **What it is.** Learn a better sampling density for rare failures.
+- **Reasoning.** Unbiased because the density is exact. Mean-shift sampling is planned first.
+- **What would improve or reopen it.** After B4's mean shift, on more than one failure region.
+- **Evidence.** [r3 crossfield §3](../sources/r3/crossfield/REPORT.md#3-leads-examined-one-line-each)
+
+### lin-interval Interval arithmetic as an oracle: OPEN
+
+- **What it is.** Bound the true solution instead of comparing with another simulator.
+- **Reasoning.** Named and not tried. A verified residual bound on one linear solve is cheap; bounds through a transient blow up.
+- **What would improve or reopen it.** Only as a test of the linear solver on near-singular decks.
+- **Evidence.** [r3 crossfield §3](../sources/r3/crossfield/REPORT.md#3-leads-examined-one-line-each)
+
+### lin-autotune Kernels found by search or a language model: OPEN
+
+- **What it is.** Search kernel variants against an automatic oracle and timer.
+- **Reasoning.** No evidence here, but the condition named for it (an automated evaluator) exists: width 1 is the oracle and `research/factor` the timer.
+- **What would improve or reopen it.** Register-block shapes and tile thresholds per machine, as part of calibration.
+- **Evidence.** [r3 crossfield §3](../sources/r3/crossfield/REPORT.md#3-leads-examined-one-line-each)
+
+### src-memo Two-entry bit-exact evaluation memo: OPEN
+
+- **What it is.** Each instance keeps its last two voltage points and their outputs.
+- **Reasoning.** RSpice does this. Latches and periodic nets return to old points, but the ES-N6 census found almost no BSIM4 instance holding its bits; first-order replay subsumes the first entry.
+- **What would improve or reopen it.** Count returns within `vntol` of the second-last point on clocked decks, with replay on.
+- **Evidence.** [r3 sources §2.3](../sources/r3/sources/REPORT.md#23-03-rspice), [ESpice 09 N6](../sources/espice/09-after-the-levers.md#n6-latency-for-the-charge-and-limit-passes)
+
+### src-growth Step growth of 4x on linear decks: OPEN
+
+- **What it is.** Let the step grow four times after an accepted step instead of twice.
+- **Reasoning.** RSpice does it on linear circuits; ESpice filed it as a change of grid. It saves steps only after breakpoints.
+- **What it assumed.** ngspice's grid as the reference.
+- **What would improve or reopen it.** Belongs to the transient topic as a grid policy.
+- **Evidence.** [r3 sources §2.3](../sources/r3/sources/REPORT.md#23-03-rspice), [ESpice 09](../sources/espice/09-after-the-levers.md#class-4-linear-circuits)
