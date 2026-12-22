@@ -366,20 +366,20 @@ test "without rows of this machine or any other nothing is priced, and the forec
 
 test "a window's time is a model of its rounds on the workers that own its steps, and says so" {
     // Oracle: hand arithmetic on the 9,100 us loop above. 200 iterations in a window of 4 are
-    // 200 / 3.31 = 60.42 rounds of 20 + 5 + 4 + 2 = 31 us, 1,873.1 us, and 100 steps of 4 us:
-    // 2,273.1 us with a worker a step; with two workers each owns two, 4,146.2 us.
+    // 200 / 3.44 = 58.14 rounds of 20 + 5 + 4 + 2 = 31 us, 1,802.3 us, and 100 steps of 4 us:
+    // 2,202.3 us with a worker a step; with two workers each owns two, 4,004.7 us.
     const placed = try plan.place(&machine_fixture, &features_fixture, .{}, .{});
     var asked = askedOf(&placed);
     asked.window = 4;
     asked.threads = 4;
     const told = of(asked);
-    try testing.expectApproxEqRel(@as(f64, 2_273.1e-6), told.seconds.middle, 1e-4);
+    try testing.expectApproxEqRel(@as(f64, 2202.3e-6), told.seconds.middle, 1e-4);
     try testing.expectEqual(Basis.modelled, told.basis());
     asked.threads = 2;
-    try testing.expectApproxEqRel(@as(f64, 4_146.2e-6), of(asked).seconds.middle, 1e-4);
+    try testing.expectApproxEqRel(@as(f64, 4004.7e-6), of(asked).seconds.middle, 1e-4);
     // Another machine's pace says nothing of a window, nor does the loop's.
     asked.pace = .{ .ratio = .exactly(9), .runs = 5 };
-    try testing.expectApproxEqRel(@as(f64, 4_146.2e-6), of(asked).seconds.middle, 1e-4);
+    try testing.expectApproxEqRel(@as(f64, 4004.7e-6), of(asked).seconds.middle, 1e-4);
 }
 
 test "a card is measured only when every row it is priced by was" {

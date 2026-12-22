@@ -101,14 +101,15 @@ pub const Rounds = struct {
 };
 
 /// The loop's Newton iterations over a window's rounds, least, median and
-/// most of the 12 cases of docs/BENCH.md section 29, by the window's width.
+/// most of the 12 cases of docs/BENCH.md section 29, the ends rounded outward,
+/// by the window's width.
 /// Past the last width the far steps start from too long a guess, and
 /// nothing more is taken to be saved.
 const window_savings = [_]struct { width: u32, saved: Range }{
     .{ .width = 1, .saved = .{ .low = 1, .middle = 1, .high = 1 } },
-    .{ .width = 4, .saved = .{ .low = 2.83, .middle = 3.31, .high = 3.68 } },
-    .{ .width = 8, .saved = .{ .low = 4.47, .middle = 5.41, .high = 6.07 } },
-    .{ .width = 16, .saved = .{ .low = 7.11, .middle = 8.55, .high = 9.32 } },
+    .{ .width = 4, .saved = .{ .low = 2.83, .middle = 3.44, .high = 3.69 } },
+    .{ .width = 8, .saved = .{ .low = 4.46, .middle = 5.41, .high = 6.08 } },
+    .{ .width = 16, .saved = .{ .low = 7.10, .middle = 8.58, .high = 9.33 } },
 };
 
 /// The fewest steps ngspice's rule takes over `span`: from its first step,
