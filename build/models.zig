@@ -110,9 +110,10 @@ pub const Production = struct {
 
     // ---- private ----
 
-    /// The modules every model of one compilation shares: VerA's contract
-    /// and the library's sources over `abi`.
-    const Shared = struct { contract: *Build.Module, library: *Build.Module };
+    /// The modules every model of one compilation shares: VerA's contract,
+    /// the library's sources over `abi`, and each model's generated device,
+    /// which a model and its kernels import (a file belongs to one module).
+    const Shared = struct { contract: *Build.Module, library: *Build.Module, generated: []const *Build.Module };
 
     fn sharedModules(production: Production, target: Build.ResolvedTarget, optimize: std.lang.Optimize, abi: *Build.Module) Shared {
         const b = production.b;
@@ -123,7 +124,9 @@ pub const Production = struct {
             .optimize = optimize,
             .imports = &.{ .{ .name = "contract", .module = contract }, .{ .name = "vera_abi", .module = abi } },
         });
-        return .{ .contract = contract, .library = library };
+        const generated = b.allocator.alloc(*Build.Module, production.generated.len) catch @panic("OOM");
+        for (generated, production.generated) |*device, file| device.* = overContract(b, contract, target, optimize, file);
+        return .{ .contract = contract, .library = library, .generated = generated };
     }
 
     /// The module of model `index`: a generated root that exports its
@@ -139,7 +142,7 @@ pub const Production = struct {
             .root_source_file = root,
             .target = target,
             .optimize = optimize,
-            .imports = &.{ .{ .name = "vera", .module = modules.library }, .{ .name = "generated", .module = overContract(b, modules, target, optimize, production.generated[index]) } },
+            .imports = &.{ .{ .name = "vera", .module = modules.library }, .{ .name = "generated", .module = modules.generated[index] } },
         });
     }
 
@@ -157,20 +160,20 @@ pub const Production = struct {
             .optimize = optimize,
             .imports = &.{
                 .{ .name = "vera", .module = modules.library },
-                .{ .name = "generated", .module = overContract(b, modules, target, optimize, production.generated[kernel.model]) },
+                .{ .name = "generated", .module = modules.generated[kernel.model] },
                 .{ .name = "shape", .module = kernel.shape },
-                .{ .name = "kernel", .module = overContract(b, modules, target, optimize, kernel.generated) },
+                .{ .name = "kernel", .module = overContract(b, modules.contract, target, optimize, kernel.generated) },
             },
         });
     }
 
-    /// A file VerA generated, over the shared contract module.
-    fn overContract(b: *Build, modules: Shared, target: Build.ResolvedTarget, optimize: std.lang.Optimize, file: Build.LazyPath) *Build.Module {
+    /// A file VerA generated, over the shared `contract` module.
+    fn overContract(b: *Build, contract: *Build.Module, target: Build.ResolvedTarget, optimize: std.lang.Optimize, file: Build.LazyPath) *Build.Module {
         return b.createModule(.{
             .root_source_file = file,
             .target = target,
             .optimize = optimize,
-            .imports = &.{.{ .name = "contract", .module = modules.contract }},
+            .imports = &.{.{ .name = "contract", .module = contract }},
         });
     }
 };

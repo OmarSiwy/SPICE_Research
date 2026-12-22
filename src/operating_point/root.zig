@@ -342,11 +342,10 @@ pub fn Batch(comptime T: type) type {
                     .x = batch.x,
                 });
                 // A refused start leaves the cold one, junctions included.
-                const seedStart = if (batch.census.waves > 0) assembly.seedLimits else assembly.seedJunctions;
-                seedStart(context.circuit, context.layout, &batch.stage, batch.x, context.pool);
-                if (batch.census.waves > 0) for (batch.state.limits, 0..) |*limit, lane| {
-                    limit.* = batch.ladder.nearStart(lane) orelse limit.*;
-                };
+                if (batch.census.waves > 0) {
+                    assembly.seedLimits(context.circuit, context.layout, &batch.stage, batch.x, context.pool);
+                    for (batch.state.limits, 0..) |*limit, lane| limit.* = batch.ladder.nearStart(lane) orelse limit.*;
+                } else assembly.seedJunctions(context.circuit, context.layout, &batch.stage, batch.x, context.pool);
             }
             const iterations_max = batch.ladder.options.iterationsMax() + batch.ladder.options.itl4;
             var iteration: u64 = 0;
