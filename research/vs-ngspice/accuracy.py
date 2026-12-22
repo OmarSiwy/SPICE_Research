@@ -38,6 +38,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 LOGS = os.path.join(HERE, "logs", "accuracy")
 SOLVED = (1e4, 1e3, 1e2)
 AGREES = 1e-9
+AGREES_SOLVED = 1e-8  # with Newton solved in both: rounding of two differently ordered eliminations
 HALF = 0.6
 EDGE = 1e9  # volts a second, 1 mV a picosecond: a slower crossing of half the supply is a drift, not an edge
 PATIENCE = 300  # seconds a solved run may take before a looser one is tried
@@ -128,6 +129,34 @@ def judged(exactly, curve, nodes):
             "rms": truth.rms(curve.times, error), "delay": late(exactly, curve, error), "points": len(curve.times)}
 
 
+def ngspice_mode(name, description, work, ngspice, nodes, tight):
+    """The bug detector: the core publishing ngspice's point on its grid. It
+    agrees within `AGREES`, or, where Newton's last iterates part, within
+    `AGREES_SOLVED` once both are solved `tight` times further."""
+    found = {}
+    for start, pins in (("own_start", NGSPICE_MODE), ("ngspice_start", (*NGSPICE_MODE, "initialiser=continuation"))):
+        mode = defaults(name, description, work, "core", pins=pins)
+        found[start] = apart(ngspice, mode, nodes) if mode is not None and same_steps(ngspice, mode) else None
+    pair = [defaults(name, description, work, simulator, tight) for simulator in ("ngspice", "core")] if tight else [None]
+    found["both_solved"] = apart(*pair, nodes) if None not in pair and same_steps(*pair) else None
+    within = lambda key, volts: found[key] is not None and found[key]["volts"] <= volts
+    return found | {"agree": found["own_start"] is not None and (within("own_start", AGREES) or within("both_solved", AGREES_SOLVED))}
+
+
+def careful(name, description, work, exactly, nodes):
+    """What a user buys with the two usual tighter settings, on the core at
+    ngspice's point: `reltol` a tenth, and the longest step a quarter."""
+    import compare
+    _, print_step, end = description.analysis
+    settings = {"default": (0, ()), "reltol_1e-4": (0, ("accuracy.reltol=1e-4",)), "quarter_step": (min(print_step, end / 50) / 4, ())}
+    found = {}
+    for label, (step_max, pins) in settings.items():
+        run = compare.run_core("release", description.core_text(step_max=step_max), work, f"{name}.careful.{label}", 1, pins=[*NGSPICE_MODE, *pins])
+        curve = truth.Curve(run["rows"], exact.corners(description))
+        found[label] = judged(exactly, curve, nodes) | {"iterations": run["steps"]["iterations"]}
+    return found
+
+
 def answer(name, description, work, say):
     """The truth's curve, its uncertainty in volts and where it comes from."""
     if name in CLOSED:
@@ -166,16 +195,9 @@ def measure(name, say):
                 record[simulator]["steps_part"] = judged(exactly, solved, nodes)["worst"]
                 if same_steps(runs[simulator], solved):
                     record[simulator]["newton_part"] = float(np.abs(runs[simulator].values - solved.values).max())
-        record["ngspice_mode"] = {}
-        for start, pins in (("own_start", NGSPICE_MODE), ("ngspice_start", (*NGSPICE_MODE, "initialiser=continuation"))):
-            mode = defaults(name, description, work, "core", pins=pins)
-            same = mode is not None and same_steps(runs["ngspice"], mode)
-            record["ngspice_mode"][start] = apart(runs["ngspice"], mode, nodes) if same else None
-        record["ngspice_mode"]["both_solved"] = None
-        if None not in tight.values():
-            pair = [defaults(name, description, work, simulator, min(tight.values())) for simulator in ("ngspice", "core")]
-            if None not in pair and same_steps(*pair):
-                record["ngspice_mode"]["both_solved"] = apart(*pair, nodes)
+        common = min(tight.values()) if None not in tight.values() else None
+        record["ngspice_mode"] = ngspice_mode(name, description, work, runs["ngspice"], nodes, common)
+        record["careful"] = careful(name, description, work, exactly, nodes)
         updated = defaults(name, description, work, "core", pins=UPDATED)
         record["core_updated"] = judged(exactly, updated, nodes) if updated is not None else None
         if updated is not None and solved is not None and same_steps(updated, solved):
@@ -236,25 +258,29 @@ def static_table(records):
 
 def table():
     import compare
-    static = []
-    print("| Case | Truth from; sure to, uV | ngspice: worst mV; rms mV; delay ps | Core: worst mV; rms mV; delay ps | Ratio | Closer | Steps' part, mV, ngspice; core | Newton's part, uV, ngspice; core | Core, updated point: worst mV; Newton's part, uV | ngspice mode, V: own start; ngspice's; both solved |")
-    print("|---|---|---|---|---|---|---|---|---|---|")
+    names = [name for name in compare.CASES if os.path.exists(os.path.join(LOGS, name + ".json"))]
+    records = [json.load(open(os.path.join(LOGS, name + ".json"))) for name in names]
+    steps = [r for r in records if "kind" not in r]
     shown = lambda value, scale: "-" if value is None else f"{value * scale:.3g}"
-    for name in compare.CASES:
-        path = os.path.join(LOGS, name + ".json")
-        if not os.path.exists(path):
-            continue
-        r = json.load(open(path))
-        if "kind" in r:
-            static.append(r)
-            continue
-        side = lambda s: f"{s['worst'] * 1e3:.4g} at `{s['node']}`, {s['time'] * 1e12:.0f} ps; {s['rms'] * 1e3:.3g}; {s['delay'] * 1e12:+.3f}"
-        mode = r["ngspice_mode"]
-        print(f"| `{name}` | {r['source']}; {r['truth']['uncertainty'] * 1e6:.3g} | {side(r['ngspice'])} | {side(r['core'])} | {r['ratio']:.4f} | {r['closer']} | "
-              f"{shown(r['ngspice']['steps_part'], 1e3)}; {shown(r['core']['steps_part'], 1e3)} | {shown(r['ngspice']['newton_part'], 1e6)}; {shown(r['core']['newton_part'], 1e6)} | "
-              f"{shown(r['core_updated']['worst'], 1e3)}; {shown(r['core_updated'].get('newton_part'), 1e6)} | "
-              f"{'; '.join('other steps' if value is None else format(value["volts"], '.1e') for value in mode.values())} |")
-    static_table(static)
+    side = lambda s: f"{s['worst'] * 1e3:.4g}; {s['rms'] * 1e3:.3g}; {s['delay'] * 1e12:+.2f}"
+    print("Worst error in mV; its root mean square over time in mV; the largest delay error of an edge in ps.\n")
+    print("| Case | Truth sure to, uV | Worst at | ngspice | Core, ngspice's point | Core, updated point | Closer |\n|---|---|---|---|---|---|---|")
+    for r in steps:
+        worst = r["ngspice"]
+        print(f"| `{r['case']}` | {r['truth']['uncertainty'] * 1e6:.2g} ({r['source']}) | `{worst['node']}`, {worst['time'] * 1e12:.0f} ps | {side(worst)} | {side(r['core'])} | {side(r['core_updated'])} | {r['closer']} |")
+    print("\nWhere the error comes from, and the bug detector.\n")
+    print("| Case | Steps' part, mV, ngspice; core | Newton's part, uV, ngspice; core; updated point | ngspice mode, V: own start; ngspice's; both solved | |\n|---|---|---|---|---|")
+    for r in steps:
+        n, c, mode = r["ngspice"], r["core"], r["ngspice_mode"]
+        gaps = "; ".join("other steps" if mode[key] is None else format(mode[key]["volts"], ".1e") for key in ("own_start", "ngspice_start", "both_solved"))
+        print(f"| `{r['case']}` | {shown(n['steps_part'], 1e3)}; {shown(c['steps_part'], 1e3)} | {shown(n['newton_part'], 1e6)}; {shown(c['newton_part'], 1e6)}; {shown(r['core_updated'].get('newton_part'), 1e6)} | {gaps} | {'agrees' if mode['agree'] else '**differs**'} |")
+    print("\nWhat a smaller error costs: worst in mV; rms in mV; points; Newton iterations against the default.\n")
+    print("| Case | Default | `reltol` 1e-4 | A quarter of the longest step |\n|---|---|---|---|")
+    for r in steps:
+        base = r["careful"]["default"]["iterations"]
+        cells = [f"{v['worst'] * 1e3:.4g}; {v['rms'] * 1e3:.3g}; {v['points']}; x{v['iterations'] / base:.2f}" for v in r["careful"].values()]
+        print(f"| `{r['case']}` | " + " | ".join(cells) + " |")
+    static_table([r for r in records if "kind" in r])
 
 
 def main():

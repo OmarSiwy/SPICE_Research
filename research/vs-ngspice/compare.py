@@ -756,15 +756,6 @@ def compare(description, ng, core):
             "max_volts": worst, "agree": worst <= bound}
 
 
-def compare_errors(ng, core, fine):
-    """Each simulator's worst error against the fine reference `fine`, at its
-    own accepted points: the judge of two transients on different grids. They
-    agree when the core errs by no more than ngspice does, or by ngspice's own bound."""
-    ngspice, ours = reference.errors(fine, ng, core["rows"])
-    return {"reference_points": len(fine), "ngspice_error_volts": ngspice, "core_error_volts": ours,
-            "agree": ours <= max(1.1 * ngspice, RELTOL * SUPPLY + VNTOL)}
-
-
 def median_spread(values):
     ordered = sorted(values)
     return {"median": statistics.median(ordered), "min": ordered[0], "max": ordered[-1], "n": len(ordered),
@@ -850,12 +841,14 @@ def measure(name, runs, extras):
                 osdi_runs.append(run_ngspice(NGSPICE_OSDI, osdi_deck, work, name + "_osdi"))
         ng_answers = ngspice_answers(description, ng_runs[-1], ng_out)
         record["agreement"] = {key: compare(description, ng_answers, core_runs[key][-1]) for key in variants}
-        if kind == "tran" and not record["agreement"]["core_1"]["same_grid"]:
-            fine_out = os.path.join(work, "fine.txt")
-            fine_run = run_ngspice(NGSPICE, description.ngspice_deck(fine_out, fine=True), work, name + "_fine")
-            fine = ngspice_answers(description, fine_run, fine_out)
+        if kind == "tran":
+            # Agreement with ngspice finds bugs, in its own mode only; who is closer to the truth is `accuracy.py`'s to say.
+            import accuracy
+            import truth
+            theirs = truth.Curve(ng_answers, accuracy.exact.corners(description))
+            record["ngspice_mode"] = accuracy.ngspice_mode(name, description, work, theirs, description.watch, 1e3)
             for key in variants:
-                record["agreement"][key] |= compare_errors(ng_answers, core_runs[key][-1], fine)
+                record["agreement"][key]["agree"] = record["ngspice_mode"]["agree"]
         record["bitwise_one_two_workers"] = core_runs["core_1"][-1]["rows"] == core_runs["core_2"][-1]["rows"]
         record["ngspice"] = ngspice_summary(ng_runs, kind)
         if osdi_runs:
