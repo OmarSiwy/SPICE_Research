@@ -144,7 +144,7 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 
 ### r3-P3 Values-only evaluation while the factor is kept (P3): pointer to r3-P3
 
-**Settled 2026-12-22.** One idea, one verdict: [r3-P3](03-operating-point-and-newton.md#r3-p3-residual-confirmed-step-open-with-ce-publish-beside-y5c). Below is this lane's reading, kept for its numbers. Its ledger row said: status owner ruled out; best number 61 against 78 ns (prototype).
+**Settled 2026-12-22.** One idea, one verdict: [r3-P3](03-operating-point-and-newton.md#r3-p3-residual-confirmed-step-open-passed-with-ce-publish-the-owner-decides). Below is this lane's reading, kept for its numbers. Its ledger row said: status owner ruled out; best number 61 against 78 ns (prototype).
 
 - **What it is.** Evaluate residuals without partials on iterates that reuse the matrix. The kernel's `values` body, or VerA's family without lanes.
 - **Reasoning.** The ratio of values-only to full time fell short of the assumed 0.37: 0.57 to 0.62 on BSIM4 and 0.67 to 0.72 on PSP103 for VerA (round 4, audited), 61 against 78 ns for the kernel: at most 22% saved. The factor is now 4 to 6 µs where evaluation of 200 devices is 16, so reusing it saves less too. The owner rejected its shape in ESpice (C2) because it needs an accuracy number of the simulator's own.

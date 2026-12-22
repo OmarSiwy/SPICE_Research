@@ -41,6 +41,7 @@ Gate on the exit code, never on a piped tail.
 | A ladder that starts where plain Newton converged, or moves its point | the spine as it stood before the ladder, written out stage by stage, bitwise | `tests/continuation.zig` | merge |
 | A rung schedule that is not ngspice's | `cktop.c`'s `dynamic_gmin` and `gillespie_src` transcribed by hand and run on scripted outcomes; `niiter.c`'s nodeset release | `src/solver/nonlinear/continuation.zig` | merge |
 | Nodesets held loosely, moving the point, selecting the wrong state, or costing with the circuit's size | the hold's bound (its current over 1e10 S); the closed form with and without them; a latch's three states in closed form (ngspice reaches the same from the same nodesets); the entries that changed, counted from the planes | `tests/continuation.zig` | merge |
+| Limiting refuses an iterate no limiter moved, or accepts one it did | ngspice's limiters return the new voltage where it equals the old; `DEVpnjlim` by hand; ngspice's steps on a supply mesh no source holds | `tests/limits.zig` | merge |
 | Wrong MOS limiting | ngspice's `DEVfetlim`, `DEVlimvds` and their order in `mos1load.c`, transcribed as scalar branchy code | `src/kernel/limit.zig` | merge |
 | The ladder's counts move with workers, or miss a rung | the records summed by hand against the `converge` items; one worker against three | `tests/continuation.zig` | merge |
 | A wrong Newton point with no crash | an independent KCL residual written from section 3's equations | `tests/slice.zig` | merge |
@@ -153,7 +154,6 @@ test fails when it differs, and prints the block to paste.
 <!-- known gaps: generated from the table in tests/known_gaps.zig; edit it there -->
 | Marker | Registered item (brief 2.5) | Body | To adapt | Fails with |
 |---|---|---|---|---|
-| `bsim4_resistance_modes` | the incumbent's | `src/device/vera_map.zig` or `src/analysis/op.zig` | ngspice 45.2 through OSDI (plain Newton; its cold start, `MODEINITJCT`, is one candidate) | `LaneFailed` |
 | `exact_product_front` | none: B3, a hook for FP64-poor cards | `src/solver/linear/sparse_lu/front.zig` (`exactProduct`) | Ozaki, Ogita, Oishi and Rump, Numer. Algorithms 59, 2012 (error-free splitting); round 4 brief 2.5, "Narrow precision" | `NotBuilt` |
 | `periodic_digital_state` | none: a digital primitive's bits in a periodic steady state | `src/analysis/pss.zig` (`shoot`) and `src/periodic/flow.zig` | ESpice `development` `src/analysis/pss/Shoot.zig` and `TODO.md` Part B 5.2 (a5364cd) | `LaneFailed` |
 | `warped_envelope` | 8, `warped_envelope` | `src/solver/integrate/warped_envelope.zig` | round 3 `timescales/s2_envelope.py` | `NotBuilt` |

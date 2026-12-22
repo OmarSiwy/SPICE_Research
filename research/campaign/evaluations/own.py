@@ -107,7 +107,7 @@ if __name__ == "__main__":
     import run
     if "--baseline" in sys.argv:            # the runner reads one record: the shared one and ours
         import json
-        both = json.load(open(cases.RECORD)) | json.load(open(RECORD))
+        both = json.load(open(RECORD)) | json.load(open(cases.RECORD))
         cases.RECORD = os.path.join(cases.DATA, "both.json")
         json.dump(both, open(cases.RECORD, "w"))
     sys.exit(run.main())
