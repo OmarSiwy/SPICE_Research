@@ -408,7 +408,7 @@ test "a sweep of a load resistance moves v_o by the collection's sensitivity" {
     const sweeps = [_]dc.Params{.{ .swept = .{ .field = .{ .batch = .from(3), .field = 0, .instance = 1 } }, .start = 1e3 - 0.1, .stop = 1e3 + 0.1, .step = 0.1 }};
     const queries = [_]core.Query{.{ .analysis = run.tagOf("dc"), .params = 0 }};
     // The slope to 1e-6 is 3e-11 V between the two ends: below what `tight` holds a solution to.
-    const accuracy: core.Accuracy = .{ .reltol = 1e-11, .vntol = 1e-14, .abstol = 1e-17 };
+    const accuracy: core.Accuracy = .{ .reltol = 1e-12, .vntol = 1e-14, .abstol = 1e-17 };
     const report = try sessionWithin(accuracy, gpa, arena, &pool, &circuit, &queries, .{ .dc = &sweeps }, .{});
     const result = report.results[0];
     try testing.expectEqual(@as(usize, 3), result.npoints);

@@ -51,12 +51,14 @@ pub const Status = enum(u8) {
 };
 
 /// The plane one output belongs to: `f` the current leaving a row, `g`
-/// its partial by a column, `q` a site's charge, `c` its partial.
-pub const Plane = enum(u8) { f, g, q, c };
+/// its partial by a column, `q` a site's charge, `c` its partial, and `s`
+/// one of the device's own charges where the sites are sums of them.
+pub const Plane = enum(u8) { f, g, q, c, s };
 
 /// One output of an evaluation, in staging order: `row` is a row of the
 /// device for `f` and `g` and a charge site for `q` and `c`; `column` is the
-/// unknown differentiated by, zero for `f` and `q`.
+/// unknown differentiated by, zero for `f`, `q` and `s`. An `s` enters no
+/// row; `row` is the device's own site.
 pub const Output = extern struct { plane: Plane, row: u8, column: u8 };
 
 /// Charge site `site` enters row `row`, negated when `minus`.
@@ -86,6 +88,9 @@ pub const Layout = extern struct {
     /// Rows the evaluation writes: the first `row_count` outputs are their `f`.
     row_count: u8,
     site_count: u8,
+    /// The `s` outputs, the last of both modes. Zero where the sites are
+    /// the device's own, as a model's are.
+    charge_count: u8 = 0,
     /// Instance fields: one column each, defaults in `field_defaults`.
     field_count: u8,
     generator_count: u8,
@@ -107,9 +112,9 @@ pub const Layout = extern struct {
     /// Committed state fields: one column each, defaults in `state_defaults`.
     state_count: u32,
     /// Outputs of `linearize`, in staging order: `f` per row, `g` per row
-    /// and column, `q` per site, `c` per site and column.
+    /// and column, `q` per site, `c` per site and column, then the `s`.
     linearize_count: u32,
-    /// Outputs of `residual`: the `f` and `q` entries of `outputs`, in order.
+    /// Outputs of `residual`: the `f`, `q` and `s` entries of `outputs`, in order.
     residual_count: u32,
     q_stamp_count: u32,
     outputs: [*]const Output,

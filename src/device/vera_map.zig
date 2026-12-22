@@ -167,10 +167,15 @@ pub fn check(index: u16, record: *const abi.Layout) error{LibraryMismatch}!void 
     if (record.version != abi.version or record.layout_bytes != @sizeOf(abi.Layout) or record.chunk_bytes != @sizeOf(abi.Chunk)) return error.LibraryMismatch;
     if (!std.mem.eql(u8, std.mem.span(record.name), names[index])) return error.LibraryMismatch;
     if (record.unknown_count > 64 or record.terminal_count > record.unknown_count) return error.LibraryMismatch;
-    if (record.residual_count != @as(u32, record.row_count) + record.site_count or record.linearize_count < record.residual_count) return error.LibraryMismatch;
+    if (record.residual_count != @as(u32, record.row_count) + record.site_count + record.charge_count or record.linearize_count < record.residual_count) return error.LibraryMismatch;
     if (record.reference != abi.no_row and (record.reference >= record.unknown_count or record.floating >> @intCast(record.reference) & 1 == 0)) return error.LibraryMismatch;
     for (record.outputs[0..record.linearize_count], 0..) |output, position| {
-        const rows: u8 = if (output.plane == .f or output.plane == .g) record.unknown_count else record.site_count;
+        const rows: u8 = switch (output.plane) {
+            .f, .g => record.unknown_count,
+            .q, .c => record.site_count,
+            .s => std.math.maxInt(u8), // the model's own site, which the kernel's record does not count
+        };
+        if ((position >= record.linearize_count - record.charge_count) != (output.plane == .s)) return error.LibraryMismatch;
         if (output.row >= rows or output.column >= record.unknown_count) return error.LibraryMismatch;
         if ((position < record.row_count) != (output.plane == .f)) return error.LibraryMismatch;
     }

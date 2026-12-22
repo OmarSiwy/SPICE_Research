@@ -126,7 +126,8 @@ pub fn entriesOf(kind: Kind) *const abi.Evaluations {
 comptime {
     for (hand_written, 0..) |D, index| assert(std.mem.eql(u8, @tagName(@as(Kind, @fromBackingInt(index))), D.name));
     // `layoutFrom` converts a contract plane to the ABI's by its backing integer.
-    for (@typeInfo(contract.Plane).@"enum".field_names, @typeInfo(abi.Plane).@"enum".field_names) |a, b| assert(std.mem.eql(u8, a, b));
+    const planes = @typeInfo(contract.Plane).@"enum".field_names;
+    for (planes, @typeInfo(abi.Plane).@"enum".field_names[0..planes.len]) |a, b| assert(std.mem.eql(u8, a, b));
 }
 
 // ---- private ----

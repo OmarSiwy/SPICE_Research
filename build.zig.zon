@@ -12,11 +12,9 @@
             .hash = "gompute-1.4.0-YJVc1u9XCABbNS2dh8sfuPWORX_ZA35Qhvv0OfKSBIil",
         },
         // VerA 0.23.0 (0bc0092, the commit ESpice main pins) with the core's
-        // requests on top: the local fork's branch `core-requests`, never
-        // pushed, handed to the owner as a patch series (docs/DECISIONS.md
-        // VW1). Built from its working tree at commit f5261dd3..HEAD of
-        // that branch; the head this tree was last built and tested with
-        // is recorded in docs/DECISIONS.md VW1.
+        // requests on top: the local fork's branch `core-requests`, handed to
+        // its owner as a patch series and never pushed. A path until that
+        // series is merged and a commit can be pinned (docs/DECISIONS.md VK6).
         .vera = .{
             .path = "../vera-fork",
         },

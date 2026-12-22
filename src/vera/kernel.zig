@@ -58,13 +58,14 @@ pub fn Kernel(comptime V: type, comptime K: type, comptime shape: type, comptime
             record.unknown_count = n;
             record.row_count = K.currents.len;
             record.site_count = K.charges.len;
+            record.charge_count = K.sites.len;
             record.reference = K.reference;
             record.floating = K.floating;
             record.seeds = seeds();
             record.word_count = K.constant_count;
             record.state_count = K.latches.len;
             record.linearize_count = staged.len;
-            record.residual_count = K.currents.len + K.charges.len;
+            record.residual_count = K.currents.len + K.charges.len + K.sites.len;
             record.outputs = &staged;
             record.q_stamps = &stamps;
             record.q_stamp_count = stamps.len;
@@ -112,9 +113,9 @@ pub fn Kernel(comptime V: type, comptime K: type, comptime shape: type, comptime
             carry(chunk);
         }
 
-        /// As `linearize`, the currents and charges only.
+        /// As `linearize`, the currents, the charges and the device's own charges only.
         pub fn residual(chunk: *const abi.Chunk) callconv(.c) void {
-            run(.values, evaluation_inputs, K.currents.len + K.charges.len, chunk);
+            run(.values, evaluation_inputs, K.currents.len + K.charges.len + K.sites.len, chunk);
         }
 
         /// Inputs: the iterate, the previous point, the multiplier.
@@ -276,8 +277,8 @@ pub fn Kernel(comptime V: type, comptime K: type, comptime shape: type, comptime
 // ---- private ----
 
 /// The staging order of `K`'s transient body: currents, conductances,
-/// charges (each a site of its own), capacitances.
-fn outputs(comptime K: type) [K.currents.len + K.conductances.len + K.charges.len + K.capacitances.len]abi.Output {
+/// charges (each a site of its own), capacitances, the device's own charges.
+fn outputs(comptime K: type) [K.currents.len + K.conductances.len + K.charges.len + K.capacitances.len + K.sites.len]abi.Output {
     var list: []const abi.Output = &.{};
     for (K.currents) |row| list = list ++ [1]abi.Output{.{ .plane = .f, .row = row, .column = 0 }};
     for (K.conductances) |entry| list = list ++ [1]abi.Output{.{ .plane = .g, .row = entry[0], .column = entry[1] }};
@@ -286,5 +287,6 @@ fn outputs(comptime K: type) [K.currents.len + K.conductances.len + K.charges.le
         const site = std.mem.findScalar(u8, &K.charges, entry[0]).?;
         list = list ++ [1]abi.Output{.{ .plane = .c, .row = site, .column = entry[1] }};
     }
+    for (K.sites) |site| list = list ++ [1]abi.Output{.{ .plane = .s, .row = site, .column = 0 }};
     return list[0..list.len].*;
 }
