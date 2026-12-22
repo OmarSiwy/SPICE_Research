@@ -77,7 +77,7 @@ void StaticLU::analyse(const Rows& rows, Counts& count) {
     };
     double pairs = 0;
     for (int k = 0; k < n; k++) pairs += double(row[k].size()) * row[k].size();
-    if (pairs > 3e8) refuse("the testbed's own LU lists every product, and this factor has " + std::to_string(pairs) + ": bring a solver with blocks");
+    if (pairs > 3e8) refuse("the testbed's own LU lists every product, and this factor has " + std::to_string((long)pairs) + ": bring a solver with blocks");
     targets.clear();
     targets.reserve((size_t)pairs);
     for (int k = 0; k < n; k++)

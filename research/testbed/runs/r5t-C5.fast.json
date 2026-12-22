@@ -16,21 +16,25 @@
   "record": "589 to 519-526 iterations on tran_chain_100, 476 to 479-483 on tran_post_200 (r5 small, r5 timeloop)"
  },
  "verdict": "KILLED",
- "date": "2026-12-22T09:36:16",
- "commit": "e00e56f63e772a80f9ef919bfdac04068a223ec6",
+ "date": "2026-12-22T09:56:26",
+ "commit": "332f35797af7339fd1892251cdba0d998a9b609d",
  "changed_files": [
   "M research/testbed/README.md",
+  " M research/testbed/engine/linear.cpp",
   " M research/testbed/run.py",
-  " M research/testbed/testbed.py"
+  "?? research/testbed/runs/r2-B5.fast.json",
+  "?? research/testbed/runs/r5t-R1.fast.json",
+  "?? research/testbed/runs/r5t-R2.fast.json",
+  "?? research/testbed/runs/r5w-W.fast.json"
  ],
  "machine": {
   "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
   "cores": 2,
   "system": "6.18.44-fc-v4990",
   "load": [
-   2.8379,
-   3.1587,
-   2.8096
+   3.063,
+   2.3086,
+   2.1802
   ]
  },
  "seeds": {

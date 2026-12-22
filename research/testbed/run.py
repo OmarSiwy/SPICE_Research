@@ -16,6 +16,7 @@ One JSON a run goes to runs/. README.md says how to read the table.
 """
 import argparse
 import datetime
+import fcntl
 import json
 import math
 import os
@@ -157,6 +158,7 @@ def show(title, header, rows):
         part = [r for r in rows if r["bench"] == bench]
         if bench == "matrix":
             print(f"  {'case':24s}{'unknowns':>9s} | us KLU: factor, solve | us idea: factor, solve | saving: pairs, factor+solve | apart (tolerances)")
+            print("  (us count only from a run under the machine's lock: flock .../build/heavy.lock python3 run.py ..., without --timed)")
             for r in part:
                 if "refused" in r:
                     print(f"  {r['case']:24s} refused: {r['refused']}")
@@ -204,6 +206,9 @@ def timed(benches, ideas, settings, options, repeats=5):
     the core's: it shows that a saving is not eaten by the idea's own work, no more."""
     out = {}
     pin = ["taskset", "-c", "0"]
+    print("  waiting for the machine's lock", flush=True)
+    lock = open(LOCK)
+    fcntl.flock(lock, fcntl.LOCK_EX)                       # held for the timed runs alone, released on return
     for bench in benches:
         if bench == "matrix":
             continue   # matrix.cpp times both sides itself
@@ -263,8 +268,6 @@ def main():
     parser.add_argument("--only", nargs="+", default=[])
     parser.add_argument("--set", action="append", default=[])
     options = parser.parse_args()
-    if options.timed and os.environ.get("TESTBED_LOCKED") != "1":
-        os.execvpe("flock", ["flock", LOCK, sys.executable, *sys.argv], {**os.environ, "TESTBED_LOCKED": "1"})
     testbed.build()
     settings = dict(s.split("=", 1) for s in options.set)
     if options.baseline:

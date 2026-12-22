@@ -17,22 +17,29 @@
   "record": "6.9, 6.0, 5.4, 6.3x fewer rounds for 1.28, 1.33, 1.58, 1.28x the evaluations on ring, logic, sram and sampler_100, with r5t-R1 (r5 window, section 2)"
  },
  "verdict": "SURVIVES",
- "date": "2026-12-22T09:38:58",
- "commit": "e00e56f63e772a80f9ef919bfdac04068a223ec6",
+ "date": "2026-12-22T10:00:04",
+ "commit": "332f35797af7339fd1892251cdba0d998a9b609d",
  "changed_files": [
   "M research/testbed/README.md",
+  " M research/testbed/engine/linear.cpp",
   " M research/testbed/run.py",
-  " M research/testbed/testbed.py",
-  "?? research/testbed/runs/"
+  " M research/testbed/runs/r5t-C5.fast.json",
+  "?? research/testbed/runs/ES-C2.fast.json",
+  "?? research/testbed/runs/r2-B5.fast.json",
+  "?? research/testbed/runs/r5-S1.fast.json",
+  "?? research/testbed/runs/r5t-R1+r5w-W+ES-C2.fast.json",
+  "?? research/testbed/runs/r5t-R1.fast.json",
+  "?? research/testbed/runs/r5t-R2.fast.json",
+  "?? research/testbed/runs/r5w-W.fast.json"
  ],
  "machine": {
   "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
   "cores": 2,
   "system": "6.18.44-fc-v4990",
   "load": [
-   2.9238,
-   3.0923,
-   2.8472
+   3.6875,
+   3.0205,
+   2.4966
   ]
  },
  "seeds": {
