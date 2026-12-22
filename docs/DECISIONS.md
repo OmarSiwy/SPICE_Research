@@ -2897,3 +2897,70 @@ refuses an unguarded one that calls a scanning function (red on four
 places of the code before). Loops of assertions over lanes, columns or
 other small counts stay: the tool cannot see a count, so those are the
 reviewer's.
+
+## The linear solver (plan step 4)
+
+**O-NV. A refactor never writes the new matrix into the zeroed L+U pattern and eliminates there (owner, plan of 2026-12-21; US 9,170,836).**
+Values pass through a work buffer: the column walk's and the tiles' work
+planes hold one column, or one tile's columns, at a time, and only finished
+values are stored in L, U and the pivots. The lane factor of SO5 keeps to
+it with a buffer of one row's entries.
+
+**O-BA. No pre-summed matrix of skipped devices' conductances or capacitances (owner; US 10,002,217).**
+Nothing in the linear solver sums devices: it reads the assembled Newton
+matrix. Recorded here because a partial refactor would be the place to
+break it, and there is none (research round 5, S8 and S9, closed).
+
+**SO1. The zero-free diagonal moves the fewest pivots: a shortest augmenting path a source.**
+MC21's depth-first path from a source's branch column wandered through the
+mesh and took every node it passed off the diagonal: 68 columns moved where
+6 suffice on a 12 by 12 grid with three sources, and A + A^T of that
+matching fills. The mesh's run went from 0.6 s to 2.1 and 7.1 s on two
+renumberings (32 to 39 s in the check's). Breadth first, a grounded source
+moves two columns and no more, whatever the numbering. Alternative: match
+sources by a rule of their own; the shortest path covers floating sources
+and inductors with no case.
+
+**SO2. Minimum degree on two numberings where the factor is thick.**
+With SO1 the mesh still cost 1.40x between its cheapest and dearest of 60
+numberings, minimum degree's ties alone. A second run on the reversed
+breadth-first numbering and the cheaper of the two gives 1.29x (1.27x on
+the SRAM array, from 1.45x) and a median 7% lower, for 1.8 ms on the mesh,
+taken from 64 pairs an entry on; chains never pay it. The pairs come from
+the ordering's own fronts, so nothing is counted twice. Alternatives: the
+breadth-first numbering alone spreads less (1.20x) but loses the layout's
+own order, which on the bench's mesh is the cheapest by a fifth;
+reverse Cuthill-McKee's degree sort bought nothing over plain breadth first.
+
+**SO3. The fresh pivoted factor: symmetric pruning, resumed after the steps its failed replay repeats.**
+Pruning (Eisenstat and Liu, as in KLU) cuts the search only: `reach`
+returns the same rows, in another order, so a tie for the largest
+candidate now goes to the lowest row and not to the first met. Columns
+under 8 rows are left alone, which spares chains the bookkeeping. A
+fallback takes from the failed replay every step a fresh factor would
+repeat: those that kept their wanted row with multipliers at most half of
+what the test allows, and deviations `trialHolds` would pass. The failing
+step is read off the planes once a fallback, so the replay's loop carries
+nothing for it. Same bits either way; one is the oracle of the other.
+
+**SO4. A reused pivot keeps the threshold test at `pivrel`.**
+ngspice calls `klu_refactor`, which tests nothing, and pivots afresh only
+when a factor is singular. The core tests a reused pivot too. Counted on
+the thirteen cases: 0 fallbacks on twelve, 22 on `op_mesh_1k` under sparse
+LU and 16 under the torn solver. They come from the plain Newton start:
+output nodes whose transistors are both nearly off leave pivots of 1e-6 to
+1e-12 S under millisiemens, at 1 to 440 steps of 3,940, up to 283 of them
+below 1e-6 of their column. A looser test there takes fewer fresh factors
+and the same answers (one worker, the planner's own solver; `pivrel` moved
+for fresh and reused pivots alike, which is all the option can say today):
+
+| `pivrel` | 1e-3 | 1e-5 | 1e-7 | 1e-9 | 1e-12 |
+|---|---|---|---|---|---|
+| Fresh factors | 16 | 13 | 5 | 5 | 0 |
+| Run, ms | 366 | 278 | 179 | 198 | 143 |
+
+It is not taken: the case it helps gets a consistent start from the torn
+rails (plan step 3), which leaves two to four iterations, and the plan
+rests nothing on the count from this start. `pivrel` stays the caller's
+option. Alternative, open to the owner: ngspice's own rule, the test on a
+fresh factor alone, worth up to 2.5x wherever a mesh starts cold.

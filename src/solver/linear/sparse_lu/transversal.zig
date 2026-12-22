@@ -4,10 +4,15 @@
 //! branch row with no diagonal; the matching gives its column the node row
 //! that holds the source's unit incidence, and that node's column the
 //! branch row. The matching starts from every diagonal the pattern has,
-//! and a column left without a row takes a depth-first augmenting path,
-//! which moves a diagonal only where that column has no other way in.
+//! and a column left without a row takes a shortest augmenting path, found
+//! breadth first, so it moves the fewest diagonals that let it in: two
+//! columns a grounded source, whatever order the nodes were declared in. A
+//! depth-first path (MC21) wanders through a mesh and takes every node it
+//! passes off the diagonal, where A + A^T orders fill badly: 0.7 s of run
+//! became 32 to 39 s when the mesh's nodes were renumbered (DECISIONS SO1).
 //! Cites: Duff, "On algorithms for obtaining a maximum transversal", ACM
-//! Trans. Math. Softw. 7(3), 1981 (MC21: depth-first augmenting paths).
+//! Trans. Math. Softw. 7(3), 1981 (augmenting paths from a cheap assignment);
+//! Hopcroft and Karp, SIAM J. Comput. 2(4), 1973 (shortest ones).
 //!
 //! Contents:
 //! - `pub const Error`: why a pattern has no zero-free diagonal.
@@ -27,15 +32,11 @@ pub const Error = error{
 /// Unassigned row or column.
 const none: u32 = std.math.maxInt(u32);
 
-/// The search stack of one augmenting path: the columns on it, the row
-/// each left by, and how far each column's rows have been scanned.
-const Path = struct { columns: []u32, rows: []u32, cursors: []u32 };
-
 /// Writes `row_of_column[c]`, a row whose entry in column `c` is a
 /// structural nonzero, distinct for every column, starting from every
 /// diagonal the pattern has. Scratch from `gpa`, freed before it returns.
 /// O(n * nnz) in the worst case; a branch column of a circuit finds its row
-/// one or two steps away. Errors: `StructurallySingular`, with
+/// one step away. Errors: `StructurallySingular`, with
 /// `row_of_column` undefined.
 /// Asserts that `column_starts` has one entry per column and one more, and
 /// that every row is below the column count.
@@ -43,13 +44,12 @@ pub fn match(gpa: Allocator, column_starts: []const u32, rows: []const u32, row_
     const n = row_of_column.len;
     assert(column_starts.len == n + 1);
     assert(rows.len == column_starts[n]);
-    const scratch = try gpa.alloc(u32, 5 * n);
+    const scratch = try gpa.alloc(u32, 4 * n);
     defer gpa.free(scratch);
     const column_of_row = scratch[0..n];
     const visited = scratch[n .. 2 * n];
-    const path_columns = scratch[2 * n .. 3 * n];
-    const path_rows = scratch[3 * n .. 4 * n];
-    const cursors = scratch[4 * n ..];
+    const reached_from = scratch[2 * n .. 3 * n];
+    const queue = scratch[3 * n ..];
     @memset(row_of_column, none);
     @memset(column_of_row, none);
     @memset(visited, none);
@@ -62,8 +62,7 @@ pub fn match(gpa: Allocator, column_starts: []const u32, rows: []const u32, row_
     };
     for (0..n) |column| {
         if (row_of_column[column] != none) continue;
-        const path: Path = .{ .columns = path_columns, .rows = path_rows, .cursors = cursors };
-        if (!augment(column_starts, rows, row_of_column, column_of_row, visited, path, @intCast(column))) return error.StructurallySingular;
+        if (!augment(column_starts, rows, row_of_column, column_of_row, visited, reached_from, queue, @intCast(column))) return error.StructurallySingular;
     }
     if (std.debug.runtime_safety) for (row_of_column, 0..) |row, column| {
         assert(row != none);
@@ -73,43 +72,48 @@ pub fn match(gpa: Allocator, column_starts: []const u32, rows: []const u32, row_
 
 // ---- private ----
 
-/// Finds an augmenting path from the unmatched column `start` to an
-/// unmatched row and flips the matching along it. Returns false when none
-/// exists. Each row is visited at most once per search, so the stack stays
-/// below the row count and the loop below `2 * nnz + n` passes.
-fn augment(column_starts: []const u32, rows: []const u32, row_of_column: []u32, column_of_row: []u32, visited: []u32, path: Path, start: u32) bool {
+/// Finds a shortest augmenting path from the unmatched column `start` to an
+/// unmatched row, columns breadth first, and flips the matching along it.
+/// Returns false when none exists. `visited` holds the last column whose
+/// search reached each row, `reached_from` the column it was reached from,
+/// `queue` the columns in the order reached. Each row is reached at most
+/// once a search, so a search scans each entry at most once.
+fn augment(column_starts: []const u32, rows: []const u32, row_of_column: []u32, column_of_row: []u32, visited: []u32, reached_from: []u32, queue: []u32, start: u32) bool {
     assert(row_of_column[start] == none);
-    var depth: usize = 0;
-    path.columns[0] = start;
-    path.cursors[0] = column_starts[start];
-    var passes: usize = 0;
-    while (true) : (passes += 1) {
-        assert(passes <= 2 * rows.len + row_of_column.len);
-        const column = path.columns[depth];
-        const descended = while (path.cursors[depth] < column_starts[column + 1]) {
-            const row = rows[path.cursors[depth]];
-            path.cursors[depth] += 1;
+    queue[0] = start;
+    var queued: usize = 1;
+    var next: usize = 0;
+    while (next < queued) : (next += 1) {
+        const column = queue[next];
+        for (rows[column_starts[column]..column_starts[column + 1]]) |row| {
             if (visited[row] == start) continue;
             visited[row] = start;
-            path.rows[depth] = row;
+            reached_from[row] = column;
             if (column_of_row[row] == none) {
-                // Each column on the path takes the row it left by; the
-                // row each gave up goes to the column after it.
-                for (path.columns[0 .. depth + 1], path.rows[0 .. depth + 1]) |on_path, taken| {
-                    row_of_column[on_path] = taken;
-                    column_of_row[taken] = on_path;
-                }
+                flip(row_of_column, column_of_row, reached_from, start, row);
                 return true;
             }
-            depth += 1;
-            path.columns[depth] = column_of_row[row];
-            path.cursors[depth] = column_starts[column_of_row[row]];
-            break true;
-        } else false;
-        if (descended) continue;
-        if (depth == 0) return false;
-        depth -= 1;
+            queue[queued] = column_of_row[row];
+            queued += 1;
+        }
     }
+    return false;
+}
+
+/// Gives the unmatched row `last` to the column that reached it, that
+/// column's row to the column that reached it, and so back to `start`.
+fn flip(row_of_column: []u32, column_of_row: []u32, reached_from: []const u32, start: u32, last: u32) void {
+    assert(column_of_row[last] == none);
+    var row = last;
+    for (0..row_of_column.len) |_| {
+        const column = reached_from[row];
+        const given_up = row_of_column[column];
+        row_of_column[column] = row;
+        column_of_row[row] = column;
+        if (column == start) return;
+        row = given_up;
+    }
+    unreachable; // a path holds each column once
 }
 
 // ---- tests ----
@@ -128,6 +132,54 @@ test match {
     var row_of_column: [3]u32 = undefined;
     try match(gpa, &column_starts, &rows, &row_of_column);
     try testing.expectEqualSlices(u32, &.{ 2, 1, 0 }, &row_of_column);
+}
+
+test "each grounded source moves two pivots off the diagonal and no more, in 100 numberings of a mesh" {
+    // Oracle: the least any matching can move. A grounded source's branch column holds one
+    // node's row alone, and that node's column must then take another row: two columns off
+    // the diagonal a source, whatever number the nodes and branches carry. A 12 by 12
+    // resistor grid (each node its own diagonal and its neighbours') with a source on
+    // three of its corners, its unknowns renumbered at random.
+    const gpa = testing.allocator;
+    const side = 12;
+    const sources = 3;
+    const n = side * side + sources;
+    const corners = [sources]usize{ 0, side - 1, side * side - 1 };
+    var prng: std.Random.DefaultPrng = .init(0x3e5b);
+    const random = prng.random();
+    for (0..100) |_| {
+        var number: [n]u32 = undefined;
+        for (&number, 0..) |*to, from| to.* = @intCast(from);
+        random.shuffle(u32, &number);
+        var present: [n * n]bool = @splat(false);
+        for (0..side * side) |node| {
+            const row, const column = .{ node / side, node % side };
+            present[number[node] * n + number[node]] = true;
+            for ([_]?usize{ if (row > 0) node - side else null, if (row + 1 < side) node + side else null, if (column > 0) node - 1 else null, if (column + 1 < side) node + 1 else null }) |neighbour| {
+                if (neighbour) |other| present[number[node] * n + number[other]] = true;
+            }
+        }
+        for (corners, side * side..) |node, branch| {
+            present[number[node] * n + number[branch]] = true;
+            present[number[branch] * n + number[node]] = true;
+        }
+        var column_starts: [n + 1]u32 = undefined;
+        var rows: [n * n]u32 = undefined;
+        var count: u32 = 0;
+        for (0..n) |column| {
+            column_starts[column] = count;
+            for (0..n) |row| if (present[column * n + row]) {
+                rows[count] = @intCast(row);
+                count += 1;
+            };
+        }
+        column_starts[n] = count;
+        var row_of_column: [n]u32 = undefined;
+        try match(gpa, &column_starts, rows[0..count], &row_of_column);
+        var moved: usize = 0;
+        for (row_of_column, 0..) |row, column| moved += @intFromBool(row != column);
+        try testing.expectEqual(2 * sources, moved);
+    }
 }
 
 test "a pattern with no zero-free diagonal is structurally singular" {
