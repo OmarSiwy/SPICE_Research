@@ -7,6 +7,38 @@ bool nearly_equal(double a, double b) { return std::fabs(a - b) <= 100 * 2.3e-16
 
 // ---- the step ----
 
+// vsrcacct.c, cktsetbk.c: a source asks for its next corner only when a point is accepted at the one before, reckoned from
+// that point. Where a period begins, (t - delay) / period may round to just under a whole number: then the corner asked
+// for is the present time, the request is ignored (within 3 units in the last place), and the first step behind the landing
+// does not know the next corner. With edges of a few ps that step is long, and the truncation test refuses it once or
+// more. With one lane the list of corners takes ngspice's own values, for the next landing decides the next rounding.
+double Run::next_known_corner(double now) {
+    asked.resize(circuit.sources.size(), 0);
+    double next = end;
+    for (size_t k = 0; k < circuit.sources.size(); k++) {
+        const Source& s = circuit.sources[k];
+        if (s.is_dc) continue;
+        const bool real = window.empty();       // no step is under way: this point is accepted
+        if (real && now < asked[k]) { next = std::min(next, asked[k] + breakpoint_gap); continue; }
+        double time = now - s.delay;
+        if (time >= s.period) time -= s.period * std::floor(time / s.period);
+        const double ahead = time + breakpoint_gap;
+        double wait = s.period - time;
+        if (ahead < 0) wait = -time;
+        else if (ahead < s.rise) wait = s.rise - time;
+        else if (ahead < s.rise + s.width) wait = s.rise + s.width - time;
+        else if (ahead < s.rise + s.width + s.fall) wait = s.rise + s.width + s.fall - time;
+        const double corner = now + wait;
+        if (real) asked[k] = corner - breakpoint_gap;
+        if (std::fabs(corner - now) <= 3 * (std::nextafter(now, 1e300) - now)) continue;
+        next = std::min(next, corner);
+        if (!real) continue;
+        auto near = std::lower_bound(breakpoints.begin(), breakpoints.end(), corner - breakpoint_gap);
+        if (near != breakpoints.end() && std::fabs(*near - corner) <= .5 * breakpoint_gap && *near < end) *near = corner;
+    }
+    return next;
+}
+
 static Step propose(Run& run, Clock& c) {
     const Vec& breaks = run.breakpoints;
     const int last = breaks.size() - 1;
@@ -14,19 +46,24 @@ static Step propose(Run& run, Clock& c) {
     step.limit = c.next_step >= run.longest_step ? Limit::cap : c.limit;
     c.next_step = std::min(c.next_step, run.longest_step);
     while (c.breakpoint < last && c.time > breaks[c.breakpoint] && !nearly_equal(c.time, breaks[c.breakpoint])) c.breakpoint++;
+    // Asked at every point, for a request may be a step late. On a corner the table may lack the next one.
+    const double table = run.next_known_corner(c.time);
+    double known = 1e300;
     if (nearly_equal(c.time, breaks[c.breakpoint]) || breaks[c.breakpoint] - c.time <= run.least_step) {
         // On a breakpoint: first order, and a tenth of the way to the next one or of the step before it.
         c.order = 1;
-        const double next = c.breakpoint < last ? breaks[c.breakpoint + 1] : run.end;
+        known = table;
+        const double next = known;
         const double restart = .1 * std::min(c.saved_step, next - breaks[c.breakpoint]);
         if (restart < c.next_step) { c.next_step = restart; step.limit = Limit::breakpoint; }
         if (c.first) { c.next_step /= 10; step.limit = Limit::breakpoint; }
     }
     while (c.breakpoint < last && (breaks[c.breakpoint] <= c.time + run.breakpoint_gap || nearly_equal(breaks[c.breakpoint], c.time)) && breaks[c.breakpoint] < run.end)
         c.breakpoint++;
-    if (c.time + c.next_step > breaks[c.breakpoint]) {
+    const double corner = known < 1e300 && known > breaks[c.breakpoint] + run.breakpoint_gap ? known : breaks[c.breakpoint];
+    if (c.time + c.next_step > corner) {
         c.saved_step = c.next_step;
-        c.next_step = breaks[c.breakpoint] - c.time;
+        c.next_step = corner - c.time;
         step.limit = Limit::breakpoint;
     }
     step.h = c.next_step;

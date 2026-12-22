@@ -7,10 +7,11 @@
 // bench: tran
 // hooks: transient
 // term: factors
-// options: loose=30 (the error estimate against the tolerances: 30 mV at 1 V), growth=4, fixed=0 (a step in seconds, no
-//          control: for the order test), cap=0 (over 0: no step longer than this many times ngspice's longest),
-//          cut=1 (the first step behind a corner is at most this share of ngspice's longest: a wire answers at once there,
+// options: loose=30 (the error estimate against the tolerances: 30 mV at 1 V), growth=2, fixed=0 (a step in seconds, no
+//          control: for the order test), cap=1 (no step longer than this many times ngspice's longest; 0: none),
+//          cut=0.1 (the first step behind a corner is at most this share of ngspice's longest: a wire answers at once there,
 //          and the points must be close enough to draw it)
+// setting: the defaults above, one for every case, fixed 2026-12-22 before `gain`, `attack`, tran_chain_10k and the new references
 // kill: no value of `loose` that is no worse than ngspice on every fast case at its defaults (classes.py: worst and rms, at
 //       the points and along the lines) while it takes 1.5x fewer factors and 1.3x less evaluation work on logic_1k
 // record: cA12-exp at loose=30 is better than ngspice on five of five small cases for 1.3 to 2x fewer linearisations (this
@@ -19,11 +20,18 @@
 
 namespace {
 
-// Hairer and Wanner's transformed form; coefficients of RODAS3 (Sandu et al., Atmospheric Environment 31, 1997).
-const double gamma_ = .5;
-const double A[4][3] = {{0, 0, 0}, {0, 0, 0}, {2, 0, 0}, {2, 0, 1}};
-const double K[4][3] = {{0, 0, 0}, {4, 0, 0}, {1, -1, 0}, {1, -1, -8. / 3}};
-const double M[4] = {2, 0, 1, 1}, at[4] = {0, 0, 1, 1}, slip[4] = {.5, 1.5, 0, 0};
+// A method in Hairer and Wanner's transformed form. `wrong` weighs the stages into the error estimate; `reuse` names the
+// earlier stage that stands at the same point and time, whose evaluation serves again (-1: evaluate).
+struct Method { int stages; double gamma, A[4][3], K[4][3], M[4], wrong[4], at[4], slip[4]; int reuse[4]; };
+
+// RODAS3: Sandu et al., Atmospheric Environment 31, 1997. L-stable, stiffly accurate; three evaluations a step.
+const Method rodas3{4, .5, {{0, 0, 0}, {0, 0, 0}, {2, 0, 0}, {2, 0, 1}}, {{0, 0, 0}, {4, 0, 0}, {1, -1, 0}, {1, -1, -8. / 3}},
+                    {2, 0, 1, 1}, {0, 0, 0, 1}, {0, 0, 1, 1}, {.5, 1.5, 0, 0}, {0, 0, -1, -1}};
+// ROS3P: Lang and Verwer, BIT 41, 2001. A-stable, 0.73 of a stiff error is left a step; two evaluations a step.
+const Method ros3p{3, .7886751345948129, {{0, 0, 0}, {1.267949192431123, 0, 0}, {1.267949192431123, 0, 0}, {0, 0, 0}},
+                   {{0, 0, 0}, {-1.607695154586736, 0, 0}, {-3.464101615137755, -1.732050807568877, 0}, {0, 0, 0}},
+                   {2, .5773502691896258, .4226497308103742, 0}, {2 - 2.113248654051871, .5773502691896258 - 1, 0, 0}, {0, 1, 1, 0},
+                   {.7886751345948129, -.2113248654051871, -1.077350269189626, 0}, {0, -1, 1, 0}};
 
 void values_at(Run& run, Lane& lane, bool partials) {
     const auto& devices = run.circuit.devices;
@@ -35,10 +43,9 @@ void values_at(Run& run, Lane& lane, bool partials) {
     run.hooks.assemble(run, lane);
 }
 
-} // namespace
 
-IDEA(rosenbrock, "c-row") {
-    const double loose = run.option("loose", 30), growth = run.option("growth", 4), fixed = run.option("fixed", 0), cap = run.option("cap", 0), cut = run.option("cut", 1);
+void install(Run& run, const std::string& idea, const Method& m, double usual) {
+    const double loose = run.option("loose", usual), growth = run.option("growth", 2), fixed = run.option("fixed", 0), cap = run.option("cap", 1), cut = run.option("cut", .1);
     run.hooks.transient.replace(idea, [=](Run& run) {
         const Circuit& c = run.circuit;
         const Tolerances& t = run.tolerance;
@@ -62,7 +69,7 @@ IDEA(rosenbrock, "c-row") {
             if (step >= left * .999999) { step = left; lands = true; }
             else if (1.6 * step > left && fixed <= 0) step = .5 * left;
 
-            const double shift = 1 / (step * gamma_);
+            const double shift = 1 / (step * m.gamma);
             for (size_t s = 0; s < lane.G.size(); s++) if (run.entry_of_slot[s] >= 0) lane.A[run.entry_of_slot[s]] = lane.G[s] + shift * lane.C[s];
             const Counts before = run.count;
             if (!run.solver->factor(lane.A, lane.factor, run.count)) refuse("singular matrix");
@@ -76,13 +83,14 @@ IDEA(rosenbrock, "c-row") {
             run.multiply(lane.C, moving, charge_rate);
             run.multiply(lane.G, moving, current_rate);
 
-            std::vector<Vec> Ux(4, Vec(c.nodes, 0)), Uz(4, Vec(c.nodes, 0));
-            for (int i = 0; i < 4; i++) {
-                const Lane* here = &lane;
-                if (i >= 2) {                                   // stages 1 and 2 stand at the start of the step
+            const int stages = m.stages;
+            std::vector<Vec> Ux(stages, Vec(c.nodes, 0)), Uz(stages, Vec(c.nodes, 0));
+            const Lane* here = &lane;
+            for (int i = 0; i < stages; i++) {
+                if (m.reuse[i] < 0) {
                     stage.x = lane.x;
-                    for (int j = 0; j < i; j++) if (A[i][j] != 0) for (int k = 0; k < c.nodes; k++) stage.x[k] += A[i][j] * Ux[j][k];
-                    for (size_t s = 0; s < c.sources.size(); s++) stage.x[c.sources[s].node] = run.source_at(s, now + at[i] * step);
+                    for (int j = 0; j < i; j++) if (m.A[i][j] != 0) for (int k = 0; k < c.nodes; k++) stage.x[k] += m.A[i][j] * Ux[j][k];
+                    for (size_t s = 0; s < c.sources.size(); s++) stage.x[c.sources[s].node] = run.source_at(s, now + m.at[i] * step);
                     stage.device = lane.device;
                     values_at(run, stage, false);
                     run.end_round_of(stage);
@@ -91,25 +99,27 @@ IDEA(rosenbrock, "c-row") {
                 Vec y(n), off(c.nodes);                         // off: how far q(x) of this stage is from its charge
                 for (int k = 0; k < c.nodes; k++) {
                     double z = charge[k];
-                    for (int j = 0; j < i; j++) z += A[i][j] * Uz[j][k];
+                    for (int j = 0; j < i; j++) z += m.A[i][j] * Uz[j][k];
                     off[k] = z - here->Q[k];
                 }
                 for (int u = 0; u < n; u++) {
                     const int k = c.node_of[u];
-                    double r = -here->static_current[k] - slip[i] * step * current_rate[k] + shift * (off[k] - slip[i] * step * charge_rate[k]);
-                    for (int j = 0; j < i; j++) r += K[i][j] / step * Uz[j][k];
+                    double r = -here->static_current[k] - m.slip[i] * step * current_rate[k] + shift * (off[k] - m.slip[i] * step * charge_rate[k]);
+                    for (int j = 0; j < i; j++) r += m.K[i][j] / step * Uz[j][k];
                     y[u] = r;
                 }
                 run.solve(lane, y);
                 for (int u = 0; u < n; u++) Ux[i][c.node_of[u]] = y[u];
                 run.multiply(lane.C, Ux[i], Uz[i]);
-                for (int u = 0; u < n; u++) { const int k = c.node_of[u]; Uz[i][k] += slip[i] * step * charge_rate[k] - off[k]; }
+                for (int u = 0; u < n; u++) { const int k = c.node_of[u]; Uz[i][k] += m.slip[i] * step * charge_rate[k] - off[k]; }
             }
             double worst = 0;
             Vec next = lane.x;
-            for (int i = 0; i < 4; i++) if (M[i] != 0) for (int k = 0; k < c.nodes; k++) next[k] += M[i] * Ux[i][k];
+            for (int i = 0; i < stages; i++) if (m.M[i] != 0) for (int k = 0; k < c.nodes; k++) next[k] += m.M[i] * Ux[i][k];
             for (int k : c.node_of) {
-                const double over = std::fabs(Ux[3][k]) / (loose * (t.rel * std::max(std::fabs(next[k]), std::fabs(lane.x[k])) + t.volt));
+                double wrong = 0;
+                for (int i = 0; i < stages; i++) wrong += m.wrong[i] * Ux[i][k];
+                const double over = std::fabs(wrong) / (loose * (t.rel * std::max(std::fabs(next[k]), std::fabs(lane.x[k])) + t.volt));
                 if (!(over <= worst)) worst = over;
             }
             const double grow = std::isfinite(worst) ? std::min(growth, .9 * std::cbrt(1 / std::max(worst, 1e-9))) : .1;
@@ -119,7 +129,7 @@ IDEA(rosenbrock, "c-row") {
                 run.end_round_of(lane);
                 continue;
             }
-            for (int i = 0; i < 4; i++) if (M[i] != 0) for (int k = 0; k < c.nodes; k++) charge[k] += M[i] * Uz[i][k];
+            for (int i = 0; i < stages; i++) if (m.M[i] != 0) for (int k = 0; k < c.nodes; k++) charge[k] += m.M[i] * Uz[i][k];
             for (size_t s = 0; s < c.sources.size(); s++) next[c.sources[s].node] = run.source_at(s, now + step);
             lane.x = next;
             values_at(run, lane, true);
@@ -139,3 +149,9 @@ IDEA(rosenbrock, "c-row") {
         }
     });
 }
+
+} // namespace
+
+IDEA(rosenbrock, "c-row") { install(run, idea, rodas3, 30); }
+
+void install_ros3p(Run& run, const std::string& idea) { install(run, idea, ros3p, 60); }

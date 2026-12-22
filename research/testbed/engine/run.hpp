@@ -178,6 +178,8 @@ struct Run {
     // Primitives. They count; use them.
     double option(const std::string& name, double otherwise) const;
     double source_at(size_t source, double time) const;
+    double next_known_corner(double now);                   // what ngspice's breakpoint table holds when it lands at `now`
+    Vec asked;                                              // per source: the time from which it asks for its next corner
     // Evaluates the listed devices at `points` and makes each point the device's own. With Lane::values_only the
     // currents and charges only: the partials stay those of the last full evaluation.
     void evaluate_devices(Lane& lane, const Ints& devices, const std::vector<std::array<double, 4>>& points);

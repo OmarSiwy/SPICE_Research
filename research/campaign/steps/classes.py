@@ -3,8 +3,8 @@
 
     TESTBED_DATA=<own folder> python3 classes.py <idea> [name=value ...] -- <case> ...
 
-Both runs at scale 1, read against reference.py's references three ways (sweep.py). A case is `worse` when any of the six
-errors is over ngspice's by more than twice what the reference itself leaves open there. Evaluation work counts an evaluation without partials
+Both runs at scale 1, read against the testbed's fine tables three ways (sweep.py). A case is `worse` when any of the six
+errors is over ngspice's by more than twice what the table itself leaves open there. Evaluation work counts an evaluation without partials
 as 0.75 (prices.json).
 """
 import os
@@ -20,7 +20,7 @@ idea, settings, names = sys.argv[1], sys.argv[2:at], sys.argv[at + 1:]
 
 def one(case):
     truth = sweep.Truth(case)
-    return case, sweep.run(case, truth, "", [], 1), sweep.run(case, truth, idea, settings, 1), 2 * max(truth.resolution["resolution_worst"], truth.resolution["resolution_rms"])
+    return case, sweep.run(case, truth, "", [], 1), sweep.run(case, truth, idea, settings, 1), 2 * truth.open
 
 
 bad = []
