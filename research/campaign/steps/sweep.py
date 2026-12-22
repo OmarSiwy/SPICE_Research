@@ -78,7 +78,7 @@ def main():
         rules.append(("" if words[0] == "-" else words[0], words[1:]))
     fine, start = table(os.path.join(DATA, "cases", case + ".fine")), table(os.path.join(DATA, "cases", case + ".ngspice"))[:1]
     jobs = [(rule, s) for rule in rules for s in SCALES]
-    with ThreadPoolExecutor(2) as pool:
+    with ThreadPoolExecutor(os.cpu_count()) as pool:
         done = list(pool.map(lambda j: run(case, fine, start, j[0][0], j[0][1], j[1]), jobs))
     curves = [done[k * len(SCALES):(k + 1) * len(SCALES)] for k in range(len(rules))]
     base = next(r for r in curves[0] if r and r["scale"] == 1)

@@ -26,7 +26,7 @@ def one(case):
 
 bad = []
 print(f"{idea} {' '.join(settings)}")
-with ThreadPoolExecutor(2) as pool:
+with ThreadPoolExecutor(os.cpu_count()) as pool:
     for case, base, mine in pool.map(one, names):
         if mine is None:
             print(f"  {case:24s} refused")
