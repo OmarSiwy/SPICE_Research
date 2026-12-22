@@ -277,6 +277,11 @@ def spread(name, work):
     return [min(counts), max(counts)]
 
 
+def is_made(path, entry):
+    """Is this the fine table the record speaks of? One of 1 ps steps, as they were until 2026-12-22, has other points."""
+    return "fine" in entry and int(np.fromfile(path, np.int64, 1)[0]) == entry["fine"]["points"]
+
+
 def make(name, as_operating_point, record):
     d = describe(name)
     d.watch = list(d.nodes)
@@ -291,7 +296,7 @@ def make(name, as_operating_point, record):
     wanted = {"op": [".op"], "dc": [".ngspice"], "tran": [".ngspice", ".fine"]}[kind]
     with tempfile.TemporaryDirectory(dir=DATA) as work:
         for suffix in wanted:
-            if os.path.exists(base + suffix) and suffix in entry["files"] and (suffix != ".fine" or "fine" in entry):
+            if os.path.exists(base + suffix) and suffix in entry["files"] and (suffix != ".fine" or is_made(base + suffix, entry)):
                 continue
             if suffix == ".fine":
                 entry["fine"] = fine.make(d, read_table(base + ".ngspice"), base + suffix, work)

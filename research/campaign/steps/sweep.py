@@ -89,7 +89,9 @@ def main():
         for r in rows:
             if r:
                 print(f"    scale {r['scale']:5g}: {r['steps']:5d} steps {r['rejected']:4d} rej {r['iterations']:6d} iters {r['rounds']:6d} rounds | " + " ".join(f"{e * 1e3:8.3f}" for e in r["errors"]))
-        for term in ("factors", "iterations", "rounds"):
+        for term in ("steps", "factors", "iterations", "rounds"):
+            if term == "steps" and not os.environ.get("STEPS"):
+                continue
             if term == "rounds" and rows[0] and rows[0]["rounds"] == rows[0]["iterations"] or term == "factors" and rows[0] and rows[0]["factors"] == rows[0]["iterations"]:
                 continue
             gains = []
