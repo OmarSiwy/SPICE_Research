@@ -1,0 +1,4 @@
+100 points, 8 lines: scalar off the known answer by 1.2e-15 | ns a line and step: scalar 79, history 13 (5.9x, apart 6.1e-16), lines 11 (7.3x, apart 0.0e+00), 33 exponentials 48 (1.7x, apart 6.5e-06)
+300 points, 8 lines: scalar off the known answer by 2.8e-15 | ns a line and step: scalar 241, history 31 (7.8x, apart 7.7e-16), lines 32 (7.6x, apart 0.0e+00), 35 exponentials 56 (4.3x, apart 5.8e-06)
+1000 points, 8 lines: scalar off the known answer by 4.4e-15 | ns a line and step: scalar 795, history 127 (6.2x, apart 2.0e-15), lines 108 (7.3x, apart 0.0e+00), 36 exponentials 59 (13.4x, apart 5.8e-06)
+3000 points, 8 lines: scalar off the known answer by 9.9e-15 | ns a line and step: scalar 2367, history 389 (6.1x, apart 2.7e-15), lines 324 (7.3x, apart 0.0e+00), 38 exponentials 58 (41.1x, apart 5.8e-06)

@@ -42,6 +42,8 @@
 - **What would improve or reopen it.** PLAN 1B: one region an analysis, devices owned by workers across batches.
 - **Evidence.** 51,652 evaluate calls of 161 devices on `tran_chain_10k`, each one or two forks and joins of 11 to 29 us. Best number: evaluation scales 8x at 16 workers where the kernel alone scales 24 to 30x at 32 (measured). [multicore, 3. The core as built](../../../research/multicore/REPORT.md#3-the-core-as-built-from-the-archive-r2), [multicore, 6. The pool](../../../research/multicore/REPORT.md#6-the-pool). Code: `src/device/assembly/`; PLAN 1B.
 
+**2026-12-22, campaign.** Counted on the lists of real runs with r5t-R1, 16 workers, spinning barrier of 0.92 us: one region for all cards against one a card takes the evaluation from 1.73, 4.73, 7.34, 14.65 and 9.27 ms to 0.87, 3.75, 6.85, 12.48 and 4.86 on `tran_chain_10k`, `logic_10k`, `ring_10k`, `sram_10k` and `logic_1k`. With a pool that sleeps (20 us) 20 to 97 ms become 9 to 27. The fewer devices are awake the more it matters. On a card the same rule holds with a larger price: a launch a card of the circuit is a dependent 2.1 us each, 2 to 8 of them a round. [report](../../../research/campaign/evaluations/REPORT.md), `batches.py`.
+
 ### NG-Wave One evaluation call a wave: OPEN
 
 - **What it is.** P4 calls the model for each component of a wave apart.
@@ -50,13 +52,15 @@
 - **What would improve or reopen it.** With an 8-wide kernel the loss is larger (2 devices fill a quarter of a vector). Measure on `logic_10k`'s start after 1A. Kill under 1.3x of the start's time.
 - **Evidence.** 1,546 ns an evaluation in the pass against 951 on the ladder; FIDELITY W7 asked for it, PLAN does not carry it. Best number: x0.62 a wave evaluation (argued from the two rates). [FIDELITY, 3. Ordered work list](../sources/lead/FIDELITY.md#3-ordered-work-list), [vs-ngspice tables](../../../research/vs-ngspice/logs/tables.md). Code: `src/operating_point/waves.zig`.
 
-### NG-Par Wave blocks on several cores: OPEN
+### NG-Par Wave blocks on several cores: DISCARDED
 
 - **What it is.** The wave order lists blocks whose inputs are known. Inside one wave they are independent, which is the parallelism the owner asks for.
 - **Reasoning.** No source tested it. On chains a wave is one block, so the bench could not show it; 10,000 transistors of random logic in, say, 20 levels are 250 gates a level.
 - **What it assumed.** The fork cost of 11 to 29 us, which would eat it. At 0.9 us it would not.
 - **What would improve or reopen it.** Count blocks a wave on the three `logic_*` and `sram_*` cases first (cheap, no timing). Kill if the median is under 8.
 - **Evidence.** No source times it; chains have one block a wave, random logic many. Best number: no number. [vs-ngspice tables](../../../research/vs-ngspice/logs/tables.md). Code: missing.
+
+**2026-12-22, campaign.** Counted (`blocks.py`): 125 blocks a wave on `logic_10k` (7.66x on 8 cores), 45 on `sram_10k` (6.50x), 37 on `sampler_1k`, 1 on every chain and on a grid. It passes its own line. But the whole pass is 4.2 ms on one core at 10,000 transistors, and the memo (r5s-S4), which is built, leaves 36 of 10,444 devices of `logic_10k` to solve, 392 of 10,216 of `sram_10k` and 4 of the chain's 10,000: there is nothing left to hand out. [report](../../../research/campaign/evaluations/REPORT.md).
 
 ### NG-ParNg ngspice's tolerance-keyed bypass: DISCARDED
 
