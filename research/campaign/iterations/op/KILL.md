@@ -25,3 +25,8 @@ Added at 14:36 (the commit's time), before any of these options was run (that no
 Two repairs, before their first run: the pseudo-transient may start a sweep's point from the last one (`from=last`), killed for
 folds if a point past a fold still costs over half of the ladder's iterations or lands on another branch; ES-elim beside the clamp
 counts the inner evaluations a device too (`inner`), killed if outer iterations plus inner evaluations are not fewer than without it.
+
+cA01-arc was not killed by its line above (343 iterations at the worst point), so the step itself is built, `arc=1`: where a
+sweep's plain Newton fails, pseudo-arc-length from the last two points until the source comes past the point asked for. Before its
+first run: killed if past the folds it takes no fewer iterations than the device gmin rung started from zero (240 at 60 points), or
+ends on another branch than that rung.
