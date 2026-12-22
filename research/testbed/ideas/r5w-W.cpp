@@ -7,9 +7,14 @@
 // hooks: window, next_clock, predict (wraps), regrid
 // term: rounds
 // options: width=8, strict=0 (1: a step is shortened only once it converged and ngspice's verdict rejects it, so that
-//          the accepted grid is ngspice's own; the lanes behind a doomed step are then wasted)
+//          the accepted grid is ngspice's own; the lanes behind a doomed step are then wasted), remember=0 (r: a step that
+//          has not been evaluated where it now stands is forecast with the truncation bound that the round before saw
+//          nearest to its time, from steps whose update was under r tolerances; 0: with the last accepted step's)
 // kill: under 4x fewer rounds at width 8 on two busy cases, or a worst error over 1.1 of ngspice's
 // kill-if: saving("busy", "rounds") < 4 or error_ratio("busy") > 1.1
+//       remember (22 Dec, written before its first run; cp-known has the bound): with cg-couple by=block stop=1e-3, ce-publish,
+//       strict=1, width 32, dead if rounds plus applications fall by under 5% on both logic_1k and sram_1k at the best r of
+//       3, 30, 1000, or rise by over 2% on any of logic_10k, tran_chain_10k, sram_10k, ring_1k, sampler_1k at that r
 // record: 6.9, 6.0, 5.4, 6.3x fewer rounds for 1.28, 1.33, 1.58, 1.28x the evaluations on ring, logic, sram and
 //          sampler_100, with r5t-R1 (r5 window, section 2)
 #include "../engine/run.hpp"
@@ -21,11 +26,19 @@ namespace {
 
 struct Window { double low = 0, high = -1e9; };     // the range of the sources
 
+// What each step of the last round said about the step length its time allows: (time, bound), in order of time.
+std::vector<std::pair<double, Bound>> remembered;
+
 // Where the step control will stand after this lane, if it is accepted with the bounds known so far.
 Clock forecast(Run& run, const Lane& lane, bool known) {
     Clock clock = lane.before;
     Bound bound{1e300, std::max(run.history.front().bound.second, lane.step.h)};
     if (known) bound = lane.bound;
+    else if (!remembered.empty() && lane.time <= remembered.back().first + lane.h) {
+        const std::pair<double, Bound>* near = &remembered[0];
+        for (const auto& r : remembered) if (std::fabs(r.first - lane.time) < std::fabs(near->first - lane.time)) near = &r;
+        bound.second = near->second.second;
+    }
     bound.first = std::max(bound.first, .91 * lane.step.h);
     run.hooks.judge(run, clock, lane.step, bound);
     return clock;
@@ -74,6 +87,10 @@ struct Trajectory {
 void regrid(Run& run, const Window& w, size_t retired, bool rejected) {
     std::vector<Lane>& lanes = run.window;
     if (lanes.empty()) return;
+    if (const double under = run.option("remember", 0); under > 0) {
+        remembered.clear();
+        for (const Lane& lane : lanes) if (lane.evaluated && lane.worst < under) remembered.push_back({lane.time, lane.bound});
+    }
     const Vec newest = run.history.front().x;
     for (size_t i = 1; i < lanes.size(); i++)
         for (int n : run.circuit.node_of) lanes[i].x[n] = std::min(std::max(lanes[i].x[n], w.low - w.high), 2 * w.high);
