@@ -44,6 +44,8 @@ An average hides the case that matters, so averages do not decide a class. An id
 
 So an idea is judged there by how many dependent rounds and levels it leaves, and may spend many times more work to remove one. An idea closed for costing more work on a processor is open again on a card.
 
+**Both paths, or it stays open (the owner, 2026-12-22, 11:29).** No idea is closed on the CPU's verdict alone, nor on the card's. `paths.tsv` holds one line for each closed idea, `cpu` and `card`, each saying how it was judged there (measured, counted, priced from measured rows) with the number and the link, or why the idea cannot exist there. A price from our own card rows is enough to close; a sentence is not. An idea that loses on one path and wins on the other is taken for that path. Ideas closed before this rule on one side only are open on the other: `python3 find.py --half` lists them, and `check.py -b` must be empty before the campaign is called done.
+
 **Batches by cost factor**, so ideas that compete are judged together: steps, iterations, evaluations, time per evaluation, assembly, factor, solve, set-up and memory, cards. After each batch, the survivors are tested **together**: add one, leave one out. Speed-ups are never multiplied on paper.
 
 ## Order
