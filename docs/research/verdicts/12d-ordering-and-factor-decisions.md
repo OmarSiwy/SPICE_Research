@@ -1,6 +1,6 @@
 # Verdicts: the builders' choices in ordering and factoring
 
-### D-K1 Full block triangular form (Tarjan) with minimum degree per block: OPEN: re-judge
+### D-K1 Full block triangular form (Tarjan) with minimum degree per block: DISCARDED
 
 - **What it is.** Order each strongly connected block alone; natural order where it fills less (ESpice #46).
 - **Reasoning.** KLU first splits the matrix into strongly connected blocks (Tarjan), orders each alone and factors only the diagonal blocks. The core took one piece of that: grounded branches and lone columns go first (K5, PA3). The rest was closed because extracted designs are one connected block (ESpice's census, and round 3 repeated it).
@@ -8,6 +8,8 @@
 - **Lesson.** A verdict reached on one class of circuit (extracted) was applied to all.
 - **What would improve or reopen it.** Count pairs with full blocks on the static patterns of `logic_1k`, `sram_1k` and `op_chain_10k`. Independent blocks also factor in parallel, which the general factor cannot. Kill under 1.5x fewer pairs on all three.
 - **Evidence.** Only the leading singleton block was taken; the rest "until a fill count shows it". Best number: no number in core. [DECISIONS K1](../../DECISIONS.md#the-sparse-lu), [DECISIONS K5](../../DECISIONS.md#the-sparse-lu). Code: `src/solver/linear/sparse_lu/symbolic.zig`.
+
+**2026-12-22, campaign.** Counted with KLU on the static matrices of four operating points, with and without its blocks: 3.3x and 17x fewer products on logic and memory, whose largest block has 2 unknowns, so its kill line (under 1.5x) is not what closes it. The bound is: 762 products are 0.3 us at 0.35 ns, beside 84 us of evaluation in the same iteration. [report](../../../research/campaign/matrix/REPORT.md).
 
 ### D-K2 Each lane picks its own pivot sequence: pointer to core-K2
 
@@ -71,7 +73,7 @@
 - **What would improve or reopen it.** Run `research/factor/driver.zig` on the mesh and the SRAM array with growth 0.25. Take it if a replay falls over 10%; otherwise delete `relax.zig` and record the number.
 - **Evidence.** `relax.zig` built and measured, "not yet used" (commit a238dbf); its result was to be decision K25, which was never written. Best number: number lost with BENCH's ordering section. [DECISIONS K12](../../DECISIONS.md#depth-ordering-supernodes-solve-forms-the-factor-cache-plan-phase-4a), [FIDELITY, 3. Ordered work list](../sources/lead/FIDELITY.md#3-ordered-work-list). Code: `src/solver/linear/sparse_lu/relax.zig`.
 
-### D-K14 METIS itself as the partitioner: DISCARDED
+### D-K14 METIS itself as the partitioner: DISCARDED (ours is as good)
 
 - **What it is.** Link the C library.
 - **Reasoning.** METIS needs a C dependency the brief does not admit. The first own version bisected edges and moved the cut afterwards, giving 1.03 to 1.40 of minimum degree's pairs on six real blocks where METIS gives 0.38 to 0.55. A rewrite follows METIS 5's steps (compression, several starts, node refinement at every level, small leaves by minimum degree). On our bench mesh even METIS is 1.27x worse than minimum degree (PLAN), because that mesh is small.
@@ -79,6 +81,8 @@
 - **Lesson.** The rewrite's counts against METIS were to be in BENCH section 23; that section holds something else.
 - **What would improve or reopen it.** Run `research/ordering/` on the six designs and record the ratio to METIS. If over 1.15, look at the refinement again.
 - **Evidence.** A C dependency the brief does not admit; commit 8bf030e rewrote ours as METIS 5 orders (OR1, OR2, undocumented). Best number: METIS 0.38 to 0.55 of minimum degree's pairs on six sky130 blocks (r4); ours 1.03 to 1.40 before the rewrite (core). [DECISIONS K14](../../DECISIONS.md#depth-ordering-supernodes-solve-forms-the-factor-cache-plan-phase-4a). Code: `src/solver/linear/sparse_lu/nested_dissection/`.
+
+**2026-12-22, campaign.** Its reopen condition, the ratio after the rewrite, is now recorded: our nested dissection gives 9.43e8 products on `RAM128` where METIS gives 9.22e8, 4.26e9 against 4.12e9 on `mgmt_protect`, 4.64e6 against 4.42e6 on `caravel_clocking`, 5.47e6 against 5.40e6 on `digital_pll`. The line was 1.15. [report](../../../research/campaign/matrix/REPORT.md).
 
 ### D-SO1 Zero-free diagonal by shortest augmenting paths: pointer to core-SO1
 
