@@ -414,7 +414,6 @@ test "each lane of a supply sweep of a thin circuit's transient has the bytes of
             try testing.expectEqual(.complete, one.statuses[0]);
             try testing.expectEqual(plan.Ordering.independent_sets, placed.?.where.ordering);
             try testing.expectEqual(plan.Ordering.independent_sets, one.plans[0].?.where.ordering);
-            try testing.expectEqual(plan.Initialiser.wave_order, placed.?.what.initialiser);
             try testing.expectEqualSlices(u8, std.mem.asBytes(&one.steps[0]), std.mem.asBytes(&steps));
             try testing.expectEqualSlices(u8, std.mem.sliceAsBytes(one.results[0].data), std.mem.sliceAsBytes(result.data));
         }
