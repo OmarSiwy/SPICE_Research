@@ -2,7 +2,7 @@
 """A layout's loop on a card with one held matrix a shift, applied as a thinned inverse: priced from bytes, launches, set-up.
 
     python3 price_layout.py <case text> <W> <rounds> <evaluations a device> <applications> <form> <entries> <shifts> <batches> <levels>
-f32 as an eleventh word: the held matrix and its products in single precision.
+f32 as the last word: the held matrix and its products in single precision.
 form: chain (step after step), s2..s16 (stretches), alone (no time), para (all steps at once, complex, two transforms in time)
 entries: of one thinned Y in Y' D^-1 Y. shifts: matrices made a run. batches: rounds in which some are made. levels: of
 blocks of columns of the factor. The supply meshes are inside the held matrix.
@@ -17,7 +17,7 @@ Not measured: scattered reads (priced at 4 times their bytes in the second line)
 """
 import sys
 import numpy as np
-path, W, rounds, evals, applied, form, entries, shifts, batches, levels = sys.argv[1], *[f(x) for f, x in zip((int, int, float, int, str, int, int, int, int), sys.argv[2:12])]
+path, W, rounds, evals, applied, form, entries, shifts, batches, levels = sys.argv[1], *[f(x) for f, x in zip((int, int, float, int, str, int, int, int, int), sys.argv[2:11])]
 name, fixed, D, R, C, pairs = {"0": 0}, set(), 0, 0, 0, set()
 for line in open(path):
     w = line.split()
@@ -28,7 +28,7 @@ for line in open(path):
     elif w[0] == "m": D += 1; t = [name[x] for x in w[2:6]]; pairs |= {(a, b) for a in t for b in t}
 free = lambda x: x and x not in fixed
 n = sum(1 for x in name.values() if free(x)); E = sum(1 for a, b in pairs if a != b and free(a) and free(b)) + n
-w, j = evals / rounds, applied / rounds; value = 16 if form == "para" else 4 if len(sys.argv) > 12 and sys.argv[12] == "f32" else 8
+w, j = evals / rounds, applied / rounds; value = 16 if form == "para" else 4 if sys.argv[11:] == ["f32"] else 8
 #                    in order, scattered: bytes
 a_round = np.array([D * (96 + 304 + 168 + 344 + 90) + E * 16 + n * (24 + 64 + 8 * j + 16 + 8) + C * 80, D * (32 + 32 + 32 + 64 + 24) + D * 13 * 8 + D * 4 * 40 + n * 48 + (R + C) * 64]) * w
 inverse = np.array([2 * entries * (value + 4), 2 * entries * value + n * 40]) * w

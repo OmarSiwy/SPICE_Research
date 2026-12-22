@@ -26,7 +26,7 @@
 // bench: tran
 // hooks: couple
 // term: rounds
-// options: by, mean=1, rail=128, flow=0, mesh=0, chain=0 (all), segment=0 (all), alpha=0 (off), near=0, thin=0, by_energy=0, single=0, stop=1e-3 (share of the first residual, each row over its diagonal and ngspice's tolerance of its
+// options: by, mean=1, rail=128, flow=0, mesh=0, chain=0 (all), segment=0 (all), alpha=0 (off), near=0, thin=0, by_energy=0, single=0, cut_feeds=0, stop=1e-3 (share of the first residual, each row over its diagonal and ngspice's tolerance of its
 //          node; never satisfied from the start), floor=0 (or: under this many tolerances, whatever the share), most=400, width of r5w-W
 // kill: a constant-in-time preconditioner (free or window) is dead when, at every width from 16 to 128 on logic_1k, the
 //       dependent rounds (evaluations of the window plus applications of the preconditioner) are over half of the least a
@@ -315,11 +315,12 @@ void hold(Coupled& s, const std::string& by, double mean, Pencil& pencil) {
                 double least = std::max(near, 1e-9);
                 for (auto& h : pencil.shifts) { const double off = std::abs(h->shift - want) / std::abs(want); if (off <= least) { least = off; best = h.get(); } }
                 if (best) return best;
-                for (const Complex& c : want.imag() == 0 ? Complexes{want} : Complexes{want, std::conj(want)}) pencil.shifts.push_back(std::make_unique<Shifted>(*s.small, pencil.G, pencil.C, c, thin, run.option("by_energy", 0), run.option("single", 0)));
+                for (const Complex& c : want.imag() == 0 ? Complexes{want} : Complexes{want, std::conj(want)}) pencil.shifts.push_back(std::make_unique<Shifted>(*s.small, pencil.G, pencil.C, c, thin, run.option("by_energy", 0), run.option("single", 0), run.option("cut_feeds", 0)));
                 notes["shifts"]++;
                 notes["held_entries"] = std::max(notes["held_entries"], (double)pencil.shifts.back()->entries());
                 return pencil.shifts[pencil.shifts.size() - (want.imag() == 0 ? 1 : 2)].get();
             };
+            const double made = notes["shifts"];
             for (int k = 0; k < s.width; k++) { s.G0[k] = pencil.G; s.C0[k] = pencil.C; }
             if (alpha > 0) {
                 s.in_time_diagonal = std::make_shared<InTime>(run.window, alpha);
@@ -327,6 +328,7 @@ void hold(Coupled& s, const std::string& by, double mean, Pencil& pencil) {
                 notes["condition"] = std::max(notes["condition"], s.in_time_diagonal->condition);
                 notes["wrong_in_time"] = std::max(notes["wrong_in_time"], s.in_time_diagonal->wrong);
             } else for (int k = 0; k < s.width; k++) s.shifted.push_back(held(run.window[k].formula.a));
+            notes["batches"] += notes["shifts"] > made;        // rounds that had to make some
             return;
         }
         if (pencil.of_step.capacity() < 4096) pencil.of_step.reserve(4096);

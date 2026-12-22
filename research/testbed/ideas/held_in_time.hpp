@@ -12,6 +12,7 @@ using Complexes = std::vector<Complex>;
 // (G + s C)^-1 for symmetric G and C, on the testbed's own elimination (StaticLU's pattern): L D L'. With `thin` > 0 its
 // form is Y' D^-1 Y, Y = L^-1 without the entries under `thin`: as they are (the share of a volt, as mx-inverse cuts), or
 // with `by_energy` once both sides are scaled by the pivots. Two sparse products, no levels. `single`: kept in f32.
+// `stop_there`: what is left out feeds nothing further, as in mx-inverse: fewer entries, a coarser inverse.
 struct Shifted {
     Complex shift;
     Complexes f;                                    // pivots inverted, U, L as in StaticLU
@@ -19,7 +20,7 @@ struct Shifted {
     Complexes value;
     bool thin = false;
 
-    Shifted(const StaticLU& lu, const Vec& G, const Vec& C, Complex s, double cut, bool by_energy = false, bool single = false) : shift(s), f(lu.entries()) {
+    Shifted(const StaticLU& lu, const Vec& G, const Vec& C, Complex s, double cut, bool by_energy = false, bool single = false, bool stop_there = false) : shift(s), f(lu.entries()) {
         const int n = lu.n, m = lu.index.size();
         for (size_t p = 0; p < G.size(); p++) f[lu.entry_of[p]] += G[p] + s * C[p];
         const int* target = lu.targets.data();
@@ -41,7 +42,7 @@ struct Shifted {
                 y[k] = 0;
                 if (k == j || (by_energy ? std::abs(v) * size[k] >= cut * size[j] : std::abs(v) >= cut)) { row.push_back(k); value.push_back(v); }
                 if (lu.start[k] == lu.start[k + 1]) break;
-                for (int a = lu.start[k]; a < lu.start[k + 1]; a++) y[lu.index[a]] -= l[a] * v;
+                if (!stop_there || k == j || std::abs(v) >= cut) for (int a = lu.start[k]; a < lu.start[k + 1]; a++) y[lu.index[a]] -= l[a] * v;
                 k = lu.index[lu.start[k]];
             }
             start.push_back(row.size());
