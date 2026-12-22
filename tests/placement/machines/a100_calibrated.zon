@@ -853,6 +853,20 @@
                     .sample = .{ .repeats = 7, .spread = 0.08461010747770409 },
                 },
             } },
+            // The straight-line BSIM4 of `bsim4va_bench`, outside this core's GPU path
+            // (research/campaign/card/kernel/run1.txt, 2026-12-22, one container, median
+            // of 25): launch and wait, without limiting, gathering and pulling.
+            .{ .kernel = "bsim4va_bench", .covers = .kernel, .evaluate = .{
+                .{ .size = 1, .microseconds = 27.2, .evidence = .measured_on_card },
+                .{ .size = 1024, .microseconds = 28.9, .evidence = .measured_on_card },
+                .{ .size = 4096, .microseconds = 29.5, .evidence = .measured_on_card },
+                .{ .size = 16384, .microseconds = 32.8, .evidence = .measured_on_card },
+                .{ .size = 65536, .microseconds = 73.6, .evidence = .measured_on_card },
+                .{ .size = 163840, .microseconds = 149.5, .evidence = .measured_on_card },
+                .{ .size = 327680, .microseconds = 276.0, .evidence = .measured_on_card },
+                .{ .size = 655360, .microseconds = 525.7, .evidence = .measured_on_card },
+                .{ .size = 1048576, .microseconds = 822.3, .evidence = .measured_on_card },
+            } },
         },
         .factors = .{
             .{

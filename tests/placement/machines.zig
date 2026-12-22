@@ -168,7 +168,8 @@ test "every calibrated file names its tool and commit, its cards passed the orac
     // Oracle: the calibration's contract (DECISIONS G3, G6): a file records
     // the tool and commit that wrote it; a card is written with
     // `oracle_passed` only after the oracle passed on it, with its driver;
-    // every row the tool measured holds the sample it was taken from.
+    // every row the tool measured holds the sample it was taken from. A row from
+    // elsewhere has none, says so, and never stands for a whole pass, so it places nothing.
     for (calibrated) |machine| {
         const calibration = machine.calibration.?;
         try testing.expect(std.mem.indexOf(u8, calibration.tool, "commit 9d539f1") != null);
@@ -180,7 +181,10 @@ test "every calibrated file names its tool and commit, its cards passed the orac
             try testing.expect(card.driver != null);
             try testing.expect(card.launch_microseconds.?.sample != null);
             try testing.expect(card.pair_lanes.len > 0);
-            for (card.models) |model| for (model.evaluate) |row| try testing.expect(row.sample != null);
+            for (card.models) |model| for (model.evaluate) |row| {
+                if (model.covers == .pass) try testing.expectEqual(plan.machine.Evidence.measured, row.evidence);
+                try testing.expectEqual(row.evidence == .measured, row.sample != null);
+            };
         }
     }
     try testing.expectEqual(@as(usize, 0), host_calibrated.cards.len);
