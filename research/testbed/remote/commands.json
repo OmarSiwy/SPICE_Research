@@ -1,0 +1,1 @@
+[{"index": 1, "run": "cd ../.. && for d in digital_pll caravel_clocking; do python3 research/campaign/matrix/long_steps.py $d^100 \"fronts,ce-publish order=research/campaign/matrix/orders/$d.metis.order\"; done"}]
