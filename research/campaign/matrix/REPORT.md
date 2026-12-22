@@ -1,19 +1,78 @@
 # Batch `matrix`: what a thick matrix costs, and what is left of it
 
-(Running report; the first section is the first deliverable. The rest is filled as ideas settle.)
+One factor an iteration was the wall on large circuits. It is gone: a transient needs 12 to 24 factors, and those can be sparse. What is left is a chain of short solves, and for small layouts that chain is still too long for 50x.
 
-## 1. The denominator (one core, alone on the machine, `logs/baseline.jsonl`)
+## 1. The denominator
 
-KLU as ngspice 45.2 calls it (AMD, one pivoted factor, scalar refactors) against the core's own ordering and tiles, and against dense fronts written for this batch (`../../testbed/engine/fronts.cpp`: METIS's order, fused products). Layouts: real sky130 wires, coupling and cells; ms a matrix.
+Stock ngspice 45.2, one thread, real sky130 layouts with BSIM4 (EPYC 9655P, each twice; `logs/real_1_stock.jsonl`). KLU is an option; Sparse 1.3 is the default.
 
-| Layout | Unknowns | KLU: products; refactor; solve | Core's tiles, best order | Fronts f64 | Fronts f32, symmetric | One f32 sweep |
-|---|---|---|---|---|---|---|
-| `digital_pll` | 4,091 | 7.4e6; 5.3; 0.21 | 1.3 | 2.6 | 0.8 | 0.12 |
-| `caravel_clocking` | 5,138 | 4.7e6; 3.8; 0.23 | 1.6 | 2.6 | 0.8 | 0.15 |
-| `RAM128` | 152,974 | 1.79e9; 3,362; 47 | 290 | 184 | 62 | 12 |
-| `mgmt_protect` | 73,201 | 7.43e9; 8,247; 48 | 937 | 657 | 171 | 9.8 |
+| Transient | Iterations | KLU: whole; factor and solve | Sparse 1.3: whole |
+|---|---|---|---|
+| `logic_10k` | 292 | 7.1 to 7.3 s; 4.0 | 57 s |
+| `digital_pll`, 4,343 transistors | 492 | 3.2 to 3.3; 1.7 | 21 to 22 |
+| `caravel_clocking`, 4,624 | 458 | 2.9; 1.3 | 17 to 18 |
+| `mgmt_protect`, 48,356, to 1 ps only | 116 | 655; 634 (5.5 s a system) | not run |
 
-**A whole transient with today's method** (a factor and a solve an iteration). The count is ngspice's rules on the real circuit with real BSIM4 (section 2): 489 iterations for 1 ns of `mgmt_protect`. ngspice: 489 x (8.25 + 0.05) = 4,060 s in KLU alone, which its threads do not touch. The core's tiles: 489 x 0.94 + 489 x 0.02 = 468 s, 8.7x. For 50x the matrix may cost 81 s, 166 ms an iteration: under a fifth of one exact factor. (`RAM128` with the same count, assumed: 1,667 s; 151 s, 11x; 33 s allowed.)
+One factor, one Intel core, ms: KLU 8,247 on `mgmt_protect`, the core's tiles 937, dense fronts 657; `RAM128` 3,362, 290, 184 (`logs/baseline.jsonl`). A factor an iteration in the core's tiles would be 8.7 times KLU's whole linear part there: not enough.
+
+## 2. What was settled
+
+"At equal accuracy" means ngspice's grid kept and the added error inside its limit on every case run, `gain` and `attack` included.
+
+| Idea | Bound or line | Measured | Verdict |
+|---|---|---|---|
+| **Y5c**, one device-free factor for each length of step | over 10 sweeps an iteration, or dearer than es-stale | 12 to 24 factors a run; 4.4 sweeps an iteration, 5.8 on `logic_10k`, 6.8 on `digital_pll` | taken |
+| **mx-incomplete** (new), that factor thinned as it is made | 3x cheaper than Y5c on `mgmt_protect` | 3.2x at a cut of 1e-3 (1.8x at 1e-2) | taken |
+| **mx-inverse** (new), its thinned inverse | under 4x the entries read | 0.75x on `logic_10k`, 3.0x on `digital_pll`; not timed | taken, to be timed |
+| R1-Drung, one factor for steps within 4x | | 3 factors for 13, up to 6% more sweeps | taken |
+| r5-S13, one sweep on many cores | | 2.3x at 8 cores, 3.1x at 16 on `mgmt_protect` | taken |
+| D-K16s, lin-shared-factor | | 8 right sides in one sweep: 3.5x cheaper each | taken |
+| es-stale | 10 iterations a factor | 7.7 | discarded, but the way out at long steps |
+| lin-drop | 0.67 of Y5c's time | 1.0 to 1.6 (priced) | discarded |
+| mx-squeeze (new), Y1b, L1, D-K17 | | beaten by the two above | discarded |
+| TICER | 1.5x fewer unknowns and work | 1.37x and 1.53x fewer nodes; work 5% less at best | see section 5 |
+| R1-Dwood, r5t-R5, ES-silca | counts | nothing left to save: factors are 6 to 9% of the linear part | discarded |
+| D-K1, D-K14, lin-many-orderings | 3% | under 0.4% of an iteration; ours within 5% of METIS; at most 1% of the linear part | discarded |
+| `sv-*` | | order: by-value, run-share, the fill cap, ac-planes, dense-panels, pivot-panels | decided |
+
+## 3. The survivors together
+
+Whole transients, linear part alone, one EPYC 9654 core, **one host, one container** (`logs/real_1_linear.jsonl`; `logic_10k` and the small layouts best of three, `mgmt_protect` once):
+
+| | Full L (Y5c) | Thinned L | 50x over KLU allows, all included |
+|---|---|---|---|
+| `logic_10k` | 398 ms | 157 to 176 | 144 |
+| `digital_pll` | 543 | 383 | 65 |
+| `caravel_clocking` | 632 | 373 | 58 |
+| `mgmt_protect` | 32.2 s | 10.1 s | about 55 s (scaled from 1 ps) |
+
+- Iterations with the thinned L: 15,986 against 15,985 with exact solves on 21 cases, 7,683 against 7,683 on twelve circuits no setting had seen (line committed first).
+- **`mgmt_protect` leaves room for 50x. `logic_10k` needs several cores**: its loops price at 23 to 46 ms on 8 to 16. **The small layouts do not reach it one step at a time**: 85 ms on 16 cores is the best price found.
+
+## 4. What surprised us
+
+- Iteration counts from synthetic device values were four to seven times too high (17 to 42 a solve for the torn solver). At steps of 10 ps capacitance rules the matrix; the devices hardly matter.
+- 3 to 5% of the entries of L do the work. "Extracted layouts are thick" was a statement about exact factors.
+- A linear stop with a floor at a tenth of ngspice's tolerance was 850 to 974 times over the accuracy limit on an open amplifier, while every busy case looked perfect. Our first counts used it and were withdrawn.
+- ngspice was twice as fast on a quiet machine as the plan's denominator said.
+
+## 5. New ideas, with bounds
+
+WINDOW
+
+## 6. What we distrust
+
+- The two EPYC models differ (9654 for ours, 9655P for ngspice): no ratio here comes from one machine. A turn that interleaves both is written (`same_host.sh`) and waits.
+- mx-inverse and every figure for 16 cores but the split sweep's own are prices. The split at a cut of 1e-2 was unbalanced and is not quoted.
+- The layouts have real wires and cells, but another process's transistors, invented input pulses, and a start from a settling run.
+- Steps over about 100 ps on layouts: 20 sweeps an iteration, and at 1 ns 144 fallbacks. Two exact solvers take different grids there, so accuracy was not judged.
+- `lin-recycle` made things worse (13 to 25 sweeps with Y5c). A sound projection should not do that: we suspect our program, and leave the idea open.
+
+## 7. Not settled
+
+LEFT
+
+# Rules and lines, as committed before the runs
 
 ## Rule for the one stop (committed before the runs that decide it, 2026-12-22 12:30)
 
