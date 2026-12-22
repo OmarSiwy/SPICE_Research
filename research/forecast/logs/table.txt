@@ -1,146 +1,146 @@
-Intel(R) Xeon(R) Processor @ 2.30GHz, 2 threads, load ['1.53', '1.58', '1.66'] to ['1.46', '1.52', '1.62']
+Intel(R) Xeon(R) Processor @ 2.30GHz, 2 threads, load ['1.09', '1.19', '1.59'] to ['1.43', '1.30', '1.57']
 
-log of nothing: inside 29 of 32, middle within 1.5x 28 of 32, width high/low median 5.0, 2.0 to 10.2
-  op_chain_100                   0.25       0.33       1.45 ms   taken       0.25    0.75 
-  op_chain_1k                    1.93       2.57      10.63 ms   taken       1.20    0.47 OUTSIDE
-  op_chain_10k                  15.43      19.79      74.79 ms   taken      10.31    0.52 OUTSIDE
-  tran_chain_100                11.84      18.63      59.07 ms   taken      18.44    0.99 
-  tran_chain_1k                105.71     166.29     525.78 ms   taken     132.94    0.80 
-  tran_chain_10k               893.61    1382.60    4291.20 ms   taken    1397.92    1.01 
-  tran_post_200                 37.14      56.74     173.11 ms   taken      52.27    0.92 
-  tran_post_2k                 334.24     542.50    1844.18 ms   taken     483.17    0.89 
-  dc_sweep_64                    1.30       1.99       5.69 ms   taken       2.48    1.25 
-  dc_sweep_1024                 18.38      29.40      88.67 ms   taken      19.62    0.67 
-  ac_cs_1001                     0.32       0.41       0.67 ms   taken       0.41    0.99 
-  ac_amp_100                     3.24       4.23       6.64 ms   taken       4.07    0.96 
-  op_mesh_1k                    10.24      16.53     104.89 ms   taken      10.64    0.64 
-  ring_100                      10.68      16.85      53.73 ms   taken      14.59    0.87 
-  ring_1k                       96.48     152.03     482.35 ms   taken     121.28    0.80 
-  ring_10k                     400.72     719.96    2762.31 ms   taken     624.32    0.87 
-  logic_100                     23.11      36.50     115.69 ms   taken      40.98    1.12 
-  logic_1k                     228.15     363.47    1165.54 ms   taken     384.79    1.06 
-  logic_10k                   3039.16    5260.57   19391.44 ms   taken    2798.94    0.53 OUTSIDE
-  sram_100                       8.26      13.08      42.08 ms   taken      13.18    1.01 
-  sram_1k                       69.00     108.93     348.54 ms   taken     114.12    1.05 
-  sram_10k                     512.09     890.29    3273.92 ms   taken     718.77    0.81 
-  sampler_100                   15.20      24.01      76.44 ms   taken      17.51    0.73 
-  sampler_1k                   120.53     189.46     598.61 ms   taken     165.35    0.87 
-  sampler_10k                  491.76     817.84    2844.72 ms   taken     786.78    0.96 
-  mesh_16                        4.23       6.74      22.17 ms   taken       5.63    0.84 
-  mesh_16_stiff                  4.17       6.67      22.11 ms   taken       7.47    1.12 
-  mesh_100                      27.71      45.02     152.72 ms   taken      51.68    1.15 
-  mesh_600                     197.75     353.22    1381.14 ms   taken     246.63    0.70 
-  logic_100_m4                  23.08      36.47     115.65 ms   taken      39.03    1.07 
-  tran_post_200_shuffled        35.91      55.51     171.87 ms   taken      60.12    1.08 
-  op_mesh_1k_shuffled           13.45      20.08     113.21 ms   taken      23.13    1.15 
+log of nothing: inside 31 of 32, middle within 1.5x 28 of 32, width high/low median 5.1, 2.1 to 12.8
+  op_chain_100                   0.17       0.28       1.17 ms   taken       0.23    0.81 
+  op_chain_1k                    0.83       1.49       7.73 ms   taken       1.07    0.72 
+  op_chain_10k                   9.16      15.43      68.65 ms   taken      10.28    0.67 
+  tran_chain_100                 8.88      14.05      44.46 ms   taken      13.92    0.99 
+  tran_chain_1k                109.32     172.73     544.55 ms   taken     121.85    0.71 
+  tran_chain_10k               586.07     917.32    2849.73 ms   taken     991.10    1.08 
+  tran_post_200                 31.55      48.93     149.57 ms   taken      37.87    0.77 
+  tran_post_2k                 294.64     482.40    1622.75 ms   taken     372.42    0.77 
+  dc_sweep_64                    1.04       1.62       4.50 ms   taken       1.74    1.07 
+  dc_sweep_1024                 13.83      22.19      67.14 ms   taken      17.56    0.79 
+  ac_cs_1001                     0.27       0.36       0.59 ms   taken       0.35    0.97 
+  ac_amp_100                     3.92       5.21       8.27 ms   taken       3.53    0.68 OUTSIDE
+  op_mesh_1k                     9.28      17.17     118.84 ms   taken       9.56    0.56 
+  ring_100                       8.12      12.85      40.78 ms   taken      11.79    0.92 
+  ring_1k                       99.12     156.76     495.17 ms   taken     121.58    0.78 
+  ring_10k                     261.15     487.27    1893.52 ms   taken     568.98    1.17 
+  logic_100                     17.86      28.24      89.12 ms   taken      29.76    1.05 
+  logic_1k                     225.53     359.32    1147.26 ms   taken     316.84    0.88 
+  logic_10k                   2053.14    3588.82   13252.65 ms   taken    2259.08    0.63 
+  sram_100                       6.48      10.27      32.69 ms   taken      13.26    1.29 
+  sram_1k                       70.01     111.18     354.18 ms   taken     126.60    1.14 
+  sram_10k                     349.97     610.86    2218.85 ms   taken     895.00    1.47 
+  sampler_100                   11.97      18.94      59.76 ms   taken      23.44    1.24 
+  sampler_1k                   121.73     192.57     608.33 ms   taken     198.90    1.03 
+  sampler_10k                  331.39     567.49    1987.20 ms   taken     705.57    1.24 
+  mesh_16                        3.16       5.08      16.66 ms   taken       5.28    1.04 
+  mesh_16_stiff                  3.21       5.15      16.75 ms   taken       5.29    1.03 
+  mesh_100                      22.39      36.68     123.45 ms   taken      35.30    0.96 
+  mesh_600                     157.34     284.77    1155.65 ms   taken     188.42    0.66 
+  logic_100_m4                  17.87      28.24      89.13 ms   taken      28.58    1.01 
+  tran_post_200_shuffled        30.94      48.14     148.55 ms   taken      41.44    0.86 
+  op_mesh_1k_shuffled           11.64      20.52     128.57 ms   taken      15.33    0.75 
 
-log of others: inside 27 of 32, middle within 1.5x 29 of 32, width high/low median 3.8, 1.3 to 4.8
-  op_chain_100                   0.30       0.34       0.40 ms   taken       0.25    0.73 OUTSIDE
-  op_chain_1k                    1.54       1.94       3.38 ms   taken       1.20    0.62 OUTSIDE
-  op_chain_10k                  13.85      15.89      26.91 ms   taken      10.31    0.65 OUTSIDE
-  tran_chain_100                 9.37      17.48      27.22 ms   taken      18.44    1.05 
-  tran_chain_1k                 83.52     160.37     329.89 ms   taken     132.94    0.83 
-  tran_chain_10k               719.11    1341.70    2714.31 ms   taken    1397.92    1.04 
-  tran_post_200                 28.87      54.31     110.57 ms   taken      52.27    0.96 
-  tran_post_2k                 279.73     519.86    1065.34 ms   taken     483.17    0.93 
-  dc_sweep_64                    1.30       1.98       5.69 ms   taken       2.48    1.25 
-  dc_sweep_1024                 18.36      29.39      88.65 ms   taken      19.62    0.67 
-  ac_cs_1001                     0.32       0.41       0.55 ms   taken       0.41    1.00 
-  ac_amp_100                     3.28       4.22       5.63 ms   taken       4.07    0.96 
-  op_mesh_1k                    13.06      15.45      29.12 ms   taken      10.64    0.69 OUTSIDE
-  ring_100                       8.46      16.24      33.45 ms   taken      14.59    0.90 
-  ring_1k                       76.60     146.85     301.95 ms   taken     121.28    0.83 
-  ring_10k                     387.46     700.98    1395.84 ms   taken     624.32    0.89 
-  logic_100                     18.28      34.32      72.67 ms   taken      40.98    1.19 
-  logic_1k                     182.40     341.95     723.40 ms   taken     384.79    1.13 
-  logic_10k                   3362.40    5036.48   10383.84 ms   taken    2798.94    0.56 OUTSIDE
-  sram_100                       6.62      12.30      25.97 ms   taken      13.18    1.07 
-  sram_1k                       55.14     102.29     215.58 ms   taken     114.12    1.12 
-  sram_10k                     455.93     836.64    1751.07 ms   taken     718.77    0.86 
-  sampler_100                   12.30      22.81      47.98 ms   taken      17.51    0.77 
-  sampler_1k                    95.88     178.24     375.43 ms   taken     165.35    0.93 
-  sampler_10k                  434.73     772.67    1584.79 ms   taken     786.78    1.02 
-  mesh_16                        3.40       6.27      13.22 ms   taken       5.63    0.90 
-  mesh_16_stiff                  3.39       6.42      13.21 ms   taken       7.47    1.16 
-  mesh_100                      23.20      42.09      87.99 ms   taken      51.68    1.23 
-  mesh_600                     180.38     337.96     692.05 ms   taken     246.63    0.73 
-  logic_100_m4                  18.32      35.30      72.71 ms   taken      39.03    1.11 
-  tran_post_200_shuffled        28.39      53.83     110.12 ms   taken      60.12    1.12 
-  op_mesh_1k_shuffled           14.10      17.86      32.53 ms   taken      23.13    1.30 
+log of others: inside 28 of 32, middle within 1.5x 28 of 32, width high/low median 2.6, 1.7 to 4.9
+  op_chain_100                   0.16       0.22       0.29 ms   taken       0.23    1.01 
+  op_chain_1k                    0.92       1.35       2.40 ms   taken       1.07    0.80 
+  op_chain_10k                  10.37      15.27      25.00 ms   taken      10.28    0.67 OUTSIDE
+  tran_chain_100                 8.74      15.78      23.29 ms   taken      13.92    0.88 
+  tran_chain_1k                107.13     194.86     285.85 ms   taken     121.85    0.63 
+  tran_chain_10k               573.86     993.82    1511.02 ms   taken     991.10    1.00 
+  tran_post_200                 30.22      54.43      79.83 ms   taken      37.87    0.70 
+  tran_post_2k                 301.58     541.20     792.18 ms   taken     372.42    0.69 
+  dc_sweep_64                    0.99       1.56       4.42 ms   taken       1.74    1.12 
+  dc_sweep_1024                 13.83      22.19      67.14 ms   taken      17.56    0.79 
+  ac_cs_1001                     0.27       0.36       0.48 ms   taken       0.35    0.98 
+  ac_amp_100                     3.94       5.18       6.88 ms   taken       3.53    0.68 OUTSIDE
+  op_mesh_1k                    12.38      16.61      27.69 ms   taken       9.56    0.58 OUTSIDE
+  ring_100                       7.98      13.93      21.27 ms   taken      11.79    0.85 
+  ring_1k                       97.20     176.72     259.31 ms   taken     121.58    0.69 
+  ring_10k                     306.71     524.46     795.30 ms   taken     568.98    1.08 
+  logic_100                     17.54      30.69      46.81 ms   taken      29.76    0.97 
+  logic_1k                     222.35     405.44     595.04 ms   taken     316.84    0.78 
+  logic_10k                   2214.80    3998.35    5911.53 ms   taken    2259.08    0.57 
+  sram_100                       6.36      11.07      16.89 ms   taken      13.26    1.20 
+  sram_1k                       69.00     120.45     183.83 ms   taken     126.60    1.05 
+  sram_10k                     381.31     657.07     866.18 ms   taken     895.00    1.36 OUTSIDE
+  sampler_100                   11.72      20.46      31.21 ms   taken      23.44    1.15 
+  sampler_1k                   119.45     208.93     318.73 ms   taken     198.90    0.95 
+  sampler_10k                  359.30     613.72     929.79 ms   taken     705.57    1.15 
+  mesh_16                        3.14       5.65       8.33 ms   taken       5.28    0.93 
+  mesh_16_stiff                  3.16       5.68       8.37 ms   taken       5.29    0.93 
+  mesh_100                      22.85      39.33      60.12 ms   taken      35.30    0.90 
+  mesh_600                     177.42     316.49     468.23 ms   taken     188.42    0.60 
+  logic_100_m4                  17.49      31.85      46.73 ms   taken      28.58    0.90 
+  tran_post_200_shuffled        30.04      54.20      79.55 ms   taken      41.44    0.76 
+  op_mesh_1k_shuffled           13.81      19.71      32.62 ms   taken      15.33    0.78 
 
-log of strangers: inside 27 of 32, middle within 1.5x 29 of 32, width high/low median 3.8, 1.7 to 5.5
-  FAIL  inside the range: 0.84, line 0.9
-  PASS  median width: 3.83, line 4.0
-  PASS  widest: 5.55, line 10.0
-  PASS  middle within 1.5x: 0.91, line 0.7
-  op_chain_100                   0.30       0.36       1.26 ms   taken       0.25    0.70 OUTSIDE
-  op_chain_1k                    1.52       1.97       8.44 ms   taken       1.20    0.61 OUTSIDE
-  op_chain_10k                  13.87      16.94      61.10 ms   taken      10.31    0.61 OUTSIDE
-  tran_chain_100                 9.33      17.92      27.18 ms   taken      18.44    1.03 
-  tran_chain_1k                 83.44     160.29     242.84 ms   taken     132.94    0.83 
-  tran_chain_10k               720.38    1342.99    2010.57 ms   taken    1397.92    1.04 
-  tran_post_200                 29.28      55.88     110.94 ms   taken      52.27    0.94 
-  tran_post_2k                 279.58     535.45    1064.76 ms   taken     483.17    0.90 
-  dc_sweep_64                    1.37       2.05       5.76 ms   taken       2.48    1.21 
-  dc_sweep_1024                 18.38      29.40      88.66 ms   taken      19.62    0.67 
-  ac_cs_1001                     0.31       0.39       0.53 ms   taken       0.41    1.03 
-  ac_amp_100                     3.32       4.26       5.67 ms   taken       4.07    0.96 
-  op_mesh_1k                    12.62      15.85      28.69 ms   taken      10.64    0.67 OUTSIDE
-  ring_100                       8.45      16.59      33.44 ms   taken      14.59    0.88 
-  ring_1k                       76.46     149.96     301.78 ms   taken     121.28    0.81 
-  ring_10k                     383.91     711.86    1392.15 ms   taken     624.32    0.88 
-  logic_100                     23.39      34.63      72.66 ms   taken      40.98    1.18 
-  logic_1k                     232.25     344.00     722.28 ms   taken     384.79    1.12 
-  logic_10k                   3356.09    4942.38   10370.12 ms   taken    2798.94    0.57 OUTSIDE
-  sram_100                       6.66      12.13      26.01 ms   taken      13.18    1.09 
-  sram_1k                       54.94     100.31     215.38 ms   taken     114.12    1.14 
-  sram_10k                     455.07     821.42    1750.20 ms   taken     718.77    0.88 
-  sampler_100                   12.25      22.36      47.93 ms   taken      17.51    0.78 
-  sampler_1k                    95.60     174.85     375.17 ms   taken     165.35    0.95 
-  sampler_10k                  419.66     744.88    1569.78 ms   taken     786.78    1.06 
-  mesh_16                        3.39       6.31      13.20 ms   taken       5.63    0.89 
-  mesh_16_stiff                  3.39       6.32      13.21 ms   taken       7.47    1.18 
-  mesh_100                      23.16      42.43      88.01 ms   taken      51.68    1.22 
-  mesh_600                     180.04     332.12     692.36 ms   taken     246.63    0.74 
-  logic_100_m4                  23.42      34.66      72.69 ms   taken      39.03    1.13 
-  tran_post_200_shuffled        28.32      54.92     109.97 ms   taken      60.12    1.09 
-  op_mesh_1k_shuffled           16.09      19.48      32.97 ms   taken      23.13    1.19 
+log of strangers: inside 29 of 32, middle within 1.5x 27 of 32, width high/low median 2.6, 1.7 to 7.1
+  PASS  inside the range: 0.91, line 0.9
+  PASS  median width: 2.64, line 4.0
+  PASS  widest: 7.14, line 10.0
+  PASS  middle within 1.5x: 0.84, line 0.7
+  op_chain_100                   0.13       0.20       0.91 ms   taken       0.23    1.11 
+  op_chain_1k                    0.90       1.41       6.44 ms   taken       1.07    0.76 
+  op_chain_10k                  10.06      15.08      58.29 ms   taken      10.28    0.68 
+  tran_chain_100                 8.79      15.84      23.37 ms   taken      13.92    0.88 
+  tran_chain_1k                107.13     193.74     285.85 ms   taken     121.85    0.63 
+  tran_chain_10k               581.74    1036.61    1524.25 ms   taken     991.10    0.96 
+  tran_post_200                 30.35      56.56      80.04 ms   taken      37.87    0.67 
+  tran_post_2k                 300.84     559.58     790.78 ms   taken     372.42    0.67 
+  dc_sweep_64                    0.98       1.54       4.39 ms   taken       1.74    1.13 
+  dc_sweep_1024                 13.83      22.18      67.14 ms   taken      17.56    0.79 
+  ac_cs_1001                     0.27       0.36       0.48 ms   taken       0.35    0.98 
+  ac_amp_100                     3.99       5.23       6.96 ms   taken       3.53    0.67 OUTSIDE
+  op_mesh_1k                    12.40      16.74      27.72 ms   taken       9.56    0.57 OUTSIDE
+  ring_100                       7.99      13.94      21.28 ms   taken      11.79    0.85 
+  ring_1k                       97.17     169.93     259.25 ms   taken     121.58    0.72 
+  ring_10k                     307.17     525.02     796.01 ms   taken     568.98    1.08 
+  logic_100                     17.48      32.86      46.70 ms   taken      29.76    0.91 
+  logic_1k                     222.25     418.59     594.87 ms   taken     316.84    0.76 
+  logic_10k                   2211.73    4118.00    5904.09 ms   taken    2259.08    0.55 
+  sram_100                       6.42      10.96      14.67 ms   taken      13.26    1.21 
+  sram_1k                       69.08     118.59     158.34 ms   taken     126.60    1.07 
+  sram_10k                     380.23     645.43     863.40 ms   taken     895.00    1.39 OUTSIDE
+  sampler_100                   11.72      20.13      31.21 ms   taken      23.44    1.16 
+  sampler_1k                   119.70     205.83     319.16 ms   taken     198.90    0.97 
+  sampler_10k                  359.77     605.05     930.61 ms   taken     705.57    1.17 
+  mesh_16                        3.16       5.82       8.33 ms   taken       5.28    0.91 
+  mesh_16_stiff                  3.15       5.81       8.32 ms   taken       5.29    0.91 
+  mesh_100                      23.12      42.22      60.38 ms   taken      35.30    0.84 
+  mesh_600                     177.53     326.42     468.57 ms   taken     188.42    0.58 
+  logic_100_m4                  17.49      32.88      46.73 ms   taken      28.58    0.87 
+  tran_post_200_shuffled        29.99      56.09      79.43 ms   taken      41.44    0.74 
+  op_mesh_1k_shuffled           15.13      20.33      32.68 ms   taken      15.33    0.75 
 
 the pick: threads picked, one thread's time, every core's
-  op_chain_100             1        0.25       0.26 
-  op_chain_1k              1        1.20       1.36 
-  op_chain_10k             2       12.58      10.31 
-  tran_chain_100           1       18.44      15.24 WRONG by 1.21
-  tran_chain_1k            1      132.94     165.04 
-  tran_chain_10k           2     1724.00    1397.92 
-  tran_post_200            1       52.27      52.69 
-  tran_post_2k             1      483.17     469.95 
-  dc_sweep_64              2        3.84       2.48 
-  dc_sweep_1024            2       37.17      19.62 
-  ac_cs_1001               1        0.41       0.35 WRONG by 1.15
-  ac_amp_100               2        4.52       4.07 
-  op_mesh_1k               1       10.64      10.41 
-  ring_100                 1       14.59      14.08 
-  ring_1k                  1      121.28     137.90 
-  ring_10k                 2      749.05     624.32 
-  logic_100                1       40.98      41.94 
-  logic_1k                 1      384.79     488.33 
-  logic_10k                1     2798.94    2420.82 WRONG by 1.16
-  sram_100                 1       13.18      11.38 WRONG by 1.16
-  sram_1k                  1      114.12     118.24 
-  sram_10k                 2     1046.43     718.77 
-  sampler_100              1       17.51      17.38 
-  sampler_1k               1      165.35     210.21 
-  sampler_10k              2     1096.13     786.78 
-  mesh_16                  1        5.63       7.28 
-  mesh_16_stiff            1        7.47       7.01 WRONG by 1.07
-  mesh_100                 1       51.68      51.06 
-  mesh_600                 1      246.63     277.75 
-  logic_100_m4             1       39.03      41.82 
-  tran_post_200_shuffled   1       60.12      63.66 
-  op_mesh_1k_shuffled      1       23.13      21.78 WRONG by 1.06
-the pick is the faster, or within 1.05, in 26 of 32
-  FAIL  pick the faster: 0.81, line 0.9
-memory told over the peak held: median 0.15, 0.01 to 0.86
-turns spread over a fifth: 32; their middle half too, so not settled: op_chain_100, op_chain_1k, op_chain_10k, tran_chain_100, tran_chain_1k, tran_post_200, tran_post_2k, dc_sweep_64, dc_sweep_1024, ac_cs_1001, ac_amp_100, op_mesh_1k, ring_100, ring_1k, ring_10k, logic_100, logic_1k, logic_10k, sram_100, sram_1k, sram_10k, sampler_100, sampler_1k, sampler_10k, mesh_16, mesh_16_stiff, mesh_100, mesh_600, logic_100_m4, tran_post_200_shuffled, op_mesh_1k_shuffled
+  op_chain_100             1        0.23       0.25 
+  op_chain_1k              1        1.07       1.12 
+  op_chain_10k             2       10.96      10.28 
+  tran_chain_100           1       13.92      13.54 
+  tran_chain_1k            1      121.85     131.27 
+  tran_chain_10k           2     1339.92     991.10 
+  tran_post_200            2       37.79      37.87 
+  tran_post_2k             2      467.18     372.42 
+  dc_sweep_64              2        2.89       1.74 
+  dc_sweep_1024            2       29.22      17.56 
+  ac_cs_1001               1        0.35       0.35 
+  ac_amp_100               2        5.03       3.53 
+  op_mesh_1k               2        9.21       9.56 
+  ring_100                 1       11.79      12.84 
+  ring_1k                  1      121.58     125.15 
+  ring_10k                 2      699.68     568.98 
+  logic_100                1       29.76      30.06 
+  logic_1k                 1      316.84     354.75 
+  logic_10k                2     2864.93    2259.08 
+  sram_100                 1       13.26      13.46 
+  sram_1k                  1      126.60     124.12 
+  sram_10k                 2     1278.24     895.00 
+  sampler_100              1       23.44      23.17 
+  sampler_1k               1      198.90     191.06 
+  sampler_10k              2     1015.00     705.57 
+  mesh_16                  2        5.23       5.28 
+  mesh_16_stiff            2        5.12       5.29 
+  mesh_100                 1       35.30      34.29 
+  mesh_600                 1      188.42     181.61 
+  logic_100_m4             1       28.58      28.59 
+  tran_post_200_shuffled   2       39.88      41.44 
+  op_mesh_1k_shuffled      2       15.80      15.33 
+the pick is the faster, or within 1.05, in 32 of 32
+  PASS  pick the faster: 1.00, line 0.9
+memory told over the peak held: median 0.16, 0.01 to 0.86
+turns spread over a fifth: 32; their middle half too, so not settled: op_chain_1k, op_chain_10k, tran_post_200, tran_post_2k, dc_sweep_64, dc_sweep_1024, ac_cs_1001, ac_amp_100, op_mesh_1k, ring_100, ring_1k, ring_10k, logic_100, logic_1k, sram_100, sram_1k, sram_10k, sampler_100, sampler_1k, sampler_10k, mesh_16, mesh_16_stiff, mesh_100, mesh_600, tran_post_200_shuffled
 did not complete, so not counted: none

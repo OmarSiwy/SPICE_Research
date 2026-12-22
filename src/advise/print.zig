@@ -134,7 +134,10 @@ fn reasonOf(answer: *const Answer, best: *const Option) []const u8 {
     if (best.standing != .runs) return best.standing.text();
     var running: usize = 0;
     for (answer.options) |option| running += @intFromBool(option.standing == .runs);
-    return if (running > 1) "the quicker of the ways it can run here" else "the one way it can run here";
+    if (running == 1) return "the one way it can run here";
+    // The second is quicker by less than another thread must earn (`ask.better`).
+    if (answer.options[1].seconds.middle < best.seconds.middle) return "as quick as on more threads, near enough";
+    return "the quicker of the ways it can run here";
 }
 
 /// What the prices rest on, and what a missing calibration costs.

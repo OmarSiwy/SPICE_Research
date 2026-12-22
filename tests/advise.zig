@@ -331,8 +331,9 @@ test "a window of steps is shown as a model and never picked, and the published 
     var circuit = try chain(60);
     defer circuit.deinit();
     var calibration = try calibrationOf(arena.allocator(), &circuit, &.{});
+    calibration.hardware.cores = 16;
     calibration.machine.host.cores = .{ .value = 16, .evidence = .measured };
-    const known: advise.Known = .{ .calibration = &calibration, .hardware = hardware };
+    const known: advise.Known = .{ .calibration = &calibration, .hardware = .{ .cpu = "fixture", .cores = 16 } };
     var session = transient(&circuit, &calibration.machine);
     const answer = try advise.ask(gpa, arena.allocator(), testing.io, session, known);
     try testing.expectEqual(@as(u32, 1), answer.pick().?.queries[0].plan.where.window);
@@ -373,4 +374,51 @@ test "the set-up, timed once, has a measured price's band" {
     try testing.expectApproxEqRel(answer.setup_seconds, pick.seconds.middle - solving.middle, 1e-6);
     try testing.expectApproxEqRel(answer.setup_seconds * 1.3, pick.seconds.high - solving.high, 1e-6);
     try testing.expectApproxEqRel(answer.setup_seconds / 1.3, pick.seconds.low - solving.low, 1e-6);
+}
+
+test "a machine never calibrated borrows whole prices, says so, and is offered no core it lacks" {
+    // Oracle: the borrowed file's own checks; this fixture's one core against the two the file was measured on.
+    const gpa = testing.allocator;
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    try testing.expectEqual(@as(?plan.machine.Flaw, null), plan.machine.flaw(&advise.borrowed.machine));
+    try testing.expect(!advise.borrowed.stages.flawed());
+    // Not even the machine it was measured on takes it for its own.
+    try testing.expect(!advise.borrowed.hardware.same(.{ .cpu = advise.borrowed.machine.host.name, .cores = advise.borrowed.hardware.cores }));
+    try testing.expect(advise.borrowed.machine.host.cores.?.value > 1);
+    var circuit = try chain(4);
+    defer circuit.deinit();
+    const known: advise.Known = .{ .calibration = &advise.borrowed, .hardware = .{ .cpu = "never seen", .cores = 1 } };
+    const answer = try advise.ask(gpa, arena.allocator(), testing.io, transient(&circuit, &advise.borrowed.machine), known);
+    try testing.expectEqual(@as(usize, 1), answer.options.len);
+    const pick = answer.pick().?;
+    try testing.expectEqual(@as(usize, 0), pick.unpriced().count());
+    try testing.expectEqual(forecast.Basis.borrowed, pick.basis());
+}
+
+test "a tie is not called the quicker" {
+    // Oracle: by hand: every stage at 1 us on one thread and 0.99 on two, less than a second thread must earn.
+    const gpa = testing.allocator;
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    var circuit = try chain(3);
+    defer circuit.deinit();
+    var calibration = try calibrationOf(arena.allocator(), &circuit, &.{});
+    const rows = try arena.allocator().dupe(forecast.Row, calibration.stages.rows);
+    for (rows) |*row| if (row.threads == 2) {
+        row.rows = try arena.allocator().dupe(plan.machine.TimeRow, &.{.{ .size = 1_000_000, .microseconds = 0.99, .evidence = .measured }});
+    };
+    const evaluations = try arena.allocator().dupe(forecast.Evaluation, calibration.stages.evaluations);
+    for (evaluations) |*evaluation| if (evaluation.threads == 2) {
+        evaluation.rows = &.{.{ .size = 1, .ratio = 0.99 }};
+    };
+    calibration.stages = .{ .rows = rows, .evaluations = evaluations };
+    const known: advise.Known = .{ .calibration = &calibration, .hardware = hardware };
+    const answer = try advise.ask(gpa, arena.allocator(), testing.io, transient(&circuit, &calibration.machine), known);
+    try testing.expectEqual(@as(u32, 1), answer.pick().?.threads);
+    var text: std.Io.Writer.Allocating = .init(gpa);
+    defer text.deinit();
+    try advise.print(&answer, known, &text.writer);
+    try testing.expect(std.mem.find(u8, text.written(), "near enough") != null);
+    try testing.expect(std.mem.find(u8, text.written(), "the quicker") == null);
 }

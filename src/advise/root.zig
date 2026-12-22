@@ -22,7 +22,8 @@ const taken = @import("taken.zig");
 /// A machine measured for forecasts: measured, written, read.
 pub const calibration = @import("calibration.zig");
 /// The development host's calibration: what a machine without its own
-/// borrows, every price then marked so (`forecast.Basis.borrowed`).
+/// borrows, every price then marked so (`forecast.Basis.borrowed`). Its
+/// hardware names no real processor, so it passes for no machine's own.
 pub const borrowed: calibration.Calibration = @import("borrowed.zon");
 
 pub const Hardware = calibrate.hardware.Hardware;

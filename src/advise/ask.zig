@@ -250,7 +250,8 @@ pub fn ask(gpa: Allocator, arena: Allocator, io: std.Io, session: run.Session, k
     for (preview.rows, wanted) |row, *extent| extent.* = try extents.extentOf(gpa, arena, session, row.query);
     const situation: Situation = .{ .session = asked, .known = known, .preview = &preview, .extents = wanted, .setup_seconds = setup_seconds };
     var options: std.ArrayList(Option) = .empty;
-    const cores = if (machine.host.cores) |count| count.value else 1;
+    // A borrowed calibration may be of a larger machine.
+    const cores = @min(if (machine.host.cores) |count| count.value else 1, known.hardware.cores);
     if (session.overrides.threads) |pin| {
         if (try situation.option(arena, asked.overrides, pin)) |made| try options.append(arena, made);
     } else for ([_]u32{ 1, cores }, 0..) |threads, index| {

@@ -1907,3 +1907,33 @@ medians of 5 turns (2 at 10,000 transistors), least to most of the three jobs:
 At 10,000 transistors the gain is smallest, because the loop's own threads
 work there: it evaluates in chunks, and up to 1,000 transistors four threads
 gain it nothing. This says nothing yet about 16 cores.
+
+## 30. How long a run was told against how long it took (DECISIONS FC1 to FC13)
+
+`research/forecast/accept.py`, the 32 cases of `research/vs-ngspice`, on the
+2-thread Xeon host, each run alone on it (`timed.sh`: ALONE); the program
+compiled on GitHub from the commit named. The line was committed before the
+first of them. Each case is told with no run of its own circuit family in the
+log. Records and the last table: `research/forecast/logs/`.
+
+| Commit; turns a case | Inside the range (line 90%) | Median width, high over low (4) | Widest (10) | Middle within 1.5x (70%) | Pick the faster, or within 5% (90%) |
+|---|---|---|---|---|---|
+| 0a7d1af; 3 | 29 of 32 | **5.1** | 5.9 | 24 | 29 |
+| ddeb40c, the prices of FC13; 3 | **28** | 3.9 | 6.2 | 29 | **25** |
+| ddeb40c again; 7 | **27** | 3.8 | 5.5 | 29 | **26** |
+| f951db1, a band on the set-up; 7 | 29 | 2.6 | 7.1 | 27 | 32 |
+
+Bold is under the line. **The last run passes all five, "inside" by one case;
+the two before it failed two.** One program gave 28 and 27 in two runs, so one case is
+within what this host does by itself: with nothing else of ours running, every case's
+seven turns spread over a fifth, and in 25 of the 32 the middle half does too.
+A quiet machine has to settle it. The cases were seen while the prices were
+corrected; no circuit outside them has been told yet.
+
+Outside in the last run: `sram_10k` (1.39 of its middle), `op_mesh_1k` (0.57: the
+torn solver's 2g + 4 passes are a ceiling) and `ac_amp_100` (0.67). `logic_10k`
+is inside at 0.55: its factor's pairs are priced at width 1 (request 49).
+On a first day, with no run logged, 31 of 32 lie inside and the median width is 5.1.
+Not tested at all: a card (none here), a window (a model), more than two
+threads, circuits whose print step does not hold their steps, the borrowed
+calibration on another machine. The memory told is a floor, 0.01 to 0.86 of the peak held.
