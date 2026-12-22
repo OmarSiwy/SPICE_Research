@@ -125,7 +125,7 @@ def examples():
             command = [sys.executable, "-B", path]
         elif path.endswith((".c", ".zig")):
             head = read(path)[:3000].replace("\\\n//!", " ")
-            found = re.search(r"(?m)\b((?:gcc|clang|zig|python3 -m ziglang)\s.*?)(?:\*/|\s{2,}\(|$)", head)
+            found = re.search(r"(?m)(?<![\w./])((?:gcc|clang|zig|python3 -m ziglang)\s.*?)(?:\*/|\s{2,}\(|$)", head)
             command = ["sh", "-c", found[1].strip()] if found else None
             if lock is None and os.path.exists(LOCK):
                 lock = open(LOCK)

@@ -191,7 +191,7 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **What it is.** Compress temperature steps over 100 K an iteration, as ngspice does. `old ± (100 + log10(step/100))`. VerA has no such limiter and does not clamp ports. Fallback: compress the rise inside the model, as Mextram does.
 - **Reasoning.** The design leaves it out: the start is milliwatts and the thermal row is linear. Argued, not run.
 - **What it assumed.** Mild heating.
-- **What would improve or reopen it.** If the 45-point golden needs many more than ngspice's 135 iterations.
+- **What would improve or reopen it.** If the 45-point golden needs many more than ngspice's 135 iterations. **Added 2026-12-22 (check):** no convergence is not always the limiter's fault. When `1/rth0 - dP/dT` reaches zero the operating point is a fold and no solver has an answer; do not add a clamp to hide it.
 - **Evidence.** [ESpice 17, 6. Risks](../sources/espice/17-self-heating.md#6-risks), [ESpice 17, VerA gaps](../sources/espice/17-self-heating.md#vera-gaps-and-unknowns).
 - **Best number.** none. **Where:** missing.
 
