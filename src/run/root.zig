@@ -515,9 +515,8 @@ pub fn preview(gpa: Allocator, arena: Allocator, io: std.Io, session: Session) E
     defer pool.deinit(gpa);
     var ledger: probe.Ledger = try .init(gpa, 1, @intCast(planning.rows.len));
     defer ledger.deinit(gpa);
-    var unwritten = session;
-    unwritten.destination = .{};
-    return planning.finish((try runSession(gpa, arena, io, &pool, &ledger, unwritten, planning)).report.refusals);
+    _ = try runSession(gpa, arena, io, &pool, &ledger, session, planning);
+    return planning.finish();
 }
 
 // ---- private ----
@@ -638,7 +637,7 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
             .data = try arena.dupe(f64, points),
         };
     }
-    try publish(gpa, io, session, report.results);
+    if (planning == null) try publish(gpa, io, session, report.results);
     return .{ .report = report, .published = published };
 }
 

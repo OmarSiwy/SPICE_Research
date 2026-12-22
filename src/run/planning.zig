@@ -10,7 +10,7 @@
 //!     - `pub fn deinit(planning: Planning, gpa: Allocator) void`
 //!     - `pub fn record(planning: Planning, lanes: []const core.QueryId, queries: []const core.Query, placed: plan.Plan, problem: plan.Features, pins: plan.Overrides) Allocator.Error!void`
 //!     - `pub fn refuse(planning: Planning, lane: core.QueryId, why: ?Refusal) void`
-//!     - `pub fn finish(planning: Planning, unplanned: []const ?Refusal) Allocator.Error!Preview`
+//!     - `pub fn finish(planning: Planning) Allocator.Error!Preview`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -43,13 +43,18 @@ pub const Preview = struct {
 /// one batch that holds it, on a pool of one worker.
 pub const Planning = struct {
     rows: []?Planned,
+    /// The first refusal, kept apart from the rows: a pin is refused before its row has a plan.
+    refused: *?Refusal,
     arena: Allocator,
 
     /// Room for `row_count` rows, freed by `deinit`; what outlives it is made in `arena`.
     pub fn init(gpa: Allocator, arena: Allocator, row_count: usize) Allocator.Error!Planning {
         const rows = try gpa.alloc(?Planned, row_count);
+        errdefer gpa.free(rows);
         @memset(rows, null);
-        return .{ .rows = rows, .arena = arena };
+        const refused = try arena.create(?Refusal);
+        refused.* = null;
+        return .{ .rows = rows, .refused = refused, .arena = arena };
     }
 
     pub fn deinit(planning: Planning, gpa: Allocator) void {
@@ -63,20 +68,16 @@ pub const Planning = struct {
         for (lanes) |lane| planning.rows[lane.index()] = .{ .query = queries[lane.index()], .plan = placed, .features = features, .pins = pins, .refusal = null };
     }
 
-    /// Notes why a run would refuse `lane`; nothing for a lane refused before its plan.
+    /// Notes why a run would refuse `lane`, planned or not; null notes that it would not.
     pub fn refuse(planning: Planning, lane: core.QueryId, why: ?Refusal) void {
+        planning.refused.* = planning.refused.* orelse why;
         if (planning.rows[lane.index()]) |*row| row.refusal = why;
     }
 
-    /// The rows in order, and the first refusal among them or, before any plan, among `unplanned`.
-    pub fn finish(planning: Planning, unplanned: []const ?Refusal) Allocator.Error!Preview {
+    /// The rows in order, and the first refusal.
+    pub fn finish(planning: Planning) Allocator.Error!Preview {
         var planned: std.ArrayList(Planned) = .empty;
-        var refusal: ?Refusal = null;
-        for (planning.rows) |row| if (row) |found| {
-            try planned.append(planning.arena, found);
-            refusal = refusal orelse found.refusal;
-        };
-        for (unplanned) |why| refusal = refusal orelse why;
-        return .{ .rows = planned.items, .refusal = refusal };
+        for (planning.rows) |row| if (row) |found| try planned.append(planning.arena, found);
+        return .{ .rows = planned.items, .refusal = planning.refused.* };
     }
 };
