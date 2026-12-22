@@ -92,7 +92,9 @@ Conventions as in [06a](06a-linear-solver-factor.md). Source: ESpice's study of 
 - **What would improve or reopen it.** Only if X1 fails on memory.
 - **Evidence.** [ESpice 10 §3.3](../sources/espice/10-device-lu-chain.md#33-triangular-solve)
 
-### lin-tri-jacobi Jacobi or Neumann sweeps as triangular solves: DISCARDED
+### lin-tri-jacobi Jacobi or Neumann sweeps as triangular solves: TAKEN (on a card, over blocks; counted, not timed)
+
+**2026-12-22, campaign, both paths.** As it was judged, sweeps over single unknowns of a factor, the closing stands: factors are far from normal. Over whole blocks of the matrix itself, each walked through time, the sweeps converge on three circuits of 10,000 transistors: 8 sweeps leave at worst 3.3e-2 to 5.9e-2 of the residual, and GMRES finishes. 82, 111 and 86 waits against 198, 252 and 202. As good as the learned polynomial (r3-product) and it needs nothing learned; but it is further from its stop, 18 of 23 rounds need GMRES at the end on `logic_10k`, and with 4 sweeps it left more than it began with on `sram_10k`. Its accuracy class was not run. Take the polynomial first, this as its fallback. [counts](../../../research/campaign/paths/logs/apply-1.txt).
 
 - **What it is.** Replace the exact solve by a few matrix products.
 - **Reasoning.** Circuit factors are far from normal, so the sweeps diverge or need many steps.

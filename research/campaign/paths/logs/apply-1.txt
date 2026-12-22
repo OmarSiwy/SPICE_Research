@@ -84,7 +84,88 @@ logic_10k        32 apply:poly=1:learn=4:margin=0.3    101   0     23     649   
 logic_10k        32 apply:poly=2:sweeps=4              101   0     23     649     95     92    141  7.90e-07 5.22e-09  1.3e-05   23  4.9e-01   19.1  28.4
 logic_10k        32 apply:poly=2:sweeps=8              101   0     23     649     36    184     82  7.91e-07 5.12e-09  1.3e-05   18  5.9e-02   18.6  27.9
 === exit 0
---- job 10: in_progress
+--- job 10: success
+=== command: python3 run.py --together r5w-W cp-apply ce-publish --set width=32 --set strict=1 --set poly=1
+r5w-W + cp-apply + ce-publish: Newton over a window of time steps with What one application of the window's solve may leave out with Publish the point after the last update (combined)
+  case                  steps      rej   rounds    iters    evals   values  factors |  error | at equal error: time_16, time on 1, 4, 16, 64 cores, card
+  tran_chain_100          231        0      589      589    58900        0      589 |
+                          231        0       27      816    81600        0      816 |  1.01x |  2.42   0.71  1.11  2.42  6.93 15.29
+  tran_post_200           231        0      476      476    95200        0      476 |
+                          231        0       22      654   130800        0      654 |  1.01x |  2.30   0.82  1.39  2.30  5.09  5.53
+  ring_100                213        0      507      507    46644        0      507 |
+                          213        0       25      745    68540        0      745 |  1.01x |  2.48   0.69  1.00  2.48  7.40 14.48
+  logic_100               419        1     1110     1110   108780        0     1110 |
+                          419        1       86     2670   261660        0     2670 |  1.01x |  1.59   0.42  0.69  1.59  5.40  8.71
+  sram_100                140        3      352      352    32384        0      352 |
+                          140        3       37      999    91908        0      999 |  1.00x |  1.51   0.36  0.54  1.51  5.12  6.92
+  sampler_100             258        0      625      625    65000        0      625 |
+                          258        0       41     1268   131872        0     1268 |  1.00x |  1.93   0.50  0.84  1.93  5.94 10.00
+  logic_100_t50           337        5      928      928    90944        0      928 |
+                          337        5       89     2674   262052        0     2674 |  1.00x |  1.37   0.35  0.57  1.37  4.79  7.12
+  sampler_100_t50         125        2      368      368    38272        0      368 |
+                          125        2       55     1627   169208        0     1627 |  1.00x |  0.92   0.23  0.39  0.92  3.57  4.47
+  logic_100_rc            419        0     1114     1114   109172        0     1114 |
+                          419        0       80     2476   242648        0     2476 |  1.00x |  1.80   0.47  0.81  1.80  5.92  8.37
+  mesh_100                119        0      267      267    34176        0      267 |
+                          119        0       14      386    49408        0      386 |  1.00x | 14.95   3.26  7.51 14.95 35.05 17.36
+  tran_post_200_shuffled      231        0      476      476    95200        0      476 |
+                          231        0       22      654   130800        0      654 |  1.01x |  2.30   0.82  1.39  2.30  5.09  5.53
+  logic_1k                416        5     1180     1180  1234280        0     1180 |
+                          416        5      113     3513  3674598        0     3513 |  1.00x |  1.74   0.42  0.72  1.74  6.35  4.46
+  pulse_train             463       65     1576     1576     3152        0     1576 |
+                          463       65      506    15543    31086        0    15543 |  1.00x |  0.37   0.10  0.17  0.37  2.13  2.53
+  opamp_loop              419        0      847      847     5929        0      847 |
+                          419        0       34     1047     7329        0     1047 |  1.00x |  2.10   0.81  1.35  2.10  4.27 19.89
+  opamp_open              419        0      853      853     5971        0      853 |
+                          419        0       41     1289     9023        0     1289 |  0.99x |  1.81   0.64  1.08  1.81  4.08 16.55
+  chain_analog            419        0      911      911    14576        0      911 |
+                          419        0       56     1715    27440        0     1715 |  1.00x |  2.04   0.52  0.96  2.04  5.34 12.92
+  sleeper                 543        0     1150     1150    18400        0     1150 |
+                          543        0       45     1382    22112        0     1382 |  1.05x |  2.84   0.81  1.49  2.84  6.09 20.27
+  latch                   413        0      828      828     9936        0      828 |
+                          413        0       36     1096    13152        0     1096 |  1.09x |  2.33   0.66  1.21  2.33  5.12 16.68
+  crossing                511        0     1043     1043     6258        0     1043 |
+                          511        0       47     1479     8874        0     1479 |  1.00x |  1.79   0.69  1.11  1.79  3.94 17.36
+  snap                    172        0      406      406     4872        0      406 |
+                          172        0       22      639     7668        0      639 |  1.00x |  2.40   0.62  1.14  2.40  5.84 14.90
+  crowd                   343        0      920      920   772800        0      920 |
+                          343        0       40     1225  1029000        0     1225 |  1.03x |  1.47   0.74  0.90  1.47  4.25  7.71
+  quiet, mean                                                                       |        |  2.36   0.76  1.24  2.36  5.94  9.20
+  busy, mean                                                                        |        |  1.84   0.48  0.75  1.84  5.90  9.67
+  truncation, mean                                                                  |        |  1.12   0.29  0.47  1.12  4.13  5.64
+  linear, mean                                                                      |        |  5.18   1.24  2.47  5.18 14.41 12.06
+  shuffled, mean                                                                    |        |  2.30   0.82  1.39  2.30  5.09  5.53
+  large, mean                                                                       |        |  1.74   0.42  0.72  1.74  6.35  4.46
+  edges, mean                                                                       |        |  0.37   0.10  0.17  0.37  2.13  2.53
+  gain, mean                                                                        |        |  1.98   0.65  1.12  1.98  4.53 16.20
+  attack, mean                                                                      |        |  2.11   0.70  1.15  2.11  4.98 14.65
+  accuracy: added error of ngspice and of the idea, worst node and time, rms (V); its share of the limit
+  tran_chain_100         grid kept   1.4e-03 5.5e-09, 1.0e-04 5.4e-10 |   0.00 
+  tran_post_200          grid kept   3.8e-05 4.3e-09, 2.2e-06 2.4e-10 |   0.00 
+  ring_100               grid kept   2.5e-03 3.6e-08, 2.4e-04 2.4e-09 |   0.00 
+  logic_100              grid kept   8.3e-04 2.5e-08, 2.2e-05 9.3e-10 |   0.00 
+  sram_100               grid kept   1.6e-04 3.2e-09, 8.4e-06 1.5e-10 |   0.00 
+  sampler_100            grid kept   1.6e-04 6.4e-08, 9.7e-06 3.2e-09 |   0.00 
+  logic_100_t50          grid kept   6.4e-04 1.1e-06, 2.1e-05 3.3e-08 |   0.00 
+  sampler_100_t50        grid kept   1.2e-04 4.8e-08, 1.1e-05 4.5e-09 |   0.00 
+  logic_100_rc           grid kept   8.3e-04 7.1e-08, 2.1e-05 1.4e-09 |   0.00 
+  mesh_100               grid kept   1.5e-04 3.1e-07, 3.0e-05 1.6e-08 |   0.00 
+  tran_post_200_shuffled grid kept   3.8e-05 4.3e-09, 2.2e-06 2.4e-10 |   0.00 
+  logic_1k               grid kept   8.7e-04 9.8e-08, 5.7e-06 7.5e-10 |   0.00 
+  pulse_train            grid kept   1.1e-04 8.0e-07, 1.4e-05 2.7e-08 |   0.00 
+  opamp_loop             grid kept   6.2e-06 1.3e-08, 1.7e-06 1.3e-09 |   0.00 
+  opamp_open             grid kept   1.0e-05 2.2e-08, 5.7e-07 3.1e-09 |   0.01 
+  chain_analog           grid kept   1.1e-03 1.0e-05, 3.5e-05 2.4e-07 |   0.01 
+  sleeper                grid kept   4.5e-04 2.9e-08, 2.8e-05 1.4e-09 |   0.00 
+  latch                  grid kept   5.4e-04 1.6e-08, 5.9e-05 1.7e-09 |   0.00 
+  crossing               grid kept   7.7e-05 1.2e-07, 6.3e-06 1.9e-09 |   0.00 
+  snap                   grid kept   2.4e-03 3.6e-07, 3.5e-04 3.3e-08 |   0.00 
+  crowd                  grid kept   2.3e-04 7.2e-10, 6.4e-06 1.8e-11 |   0.00 
+  class: no worse on these cases; nearest its limit on chain_analog, 0.01 of it
+  kill line: none of its own
+  no kill-if line: read the kill line yourself
+  runs/r5w-W+cp-apply+ce-publish.fast.json
+=== exit 0
 --- job 9: in_progress
 --- job 5: success
 === command: python3 ../campaign/paths/tally.py sram_10k 32 gmres:stop=1e-3 apply:narrow=7 apply:passes=1 apply:narrow=7:passes=1 apply:poly=1:learn=2 apply:poly=1:learn=4 apply:poly=1:learn=8 apply:poly=1:learn=4:margin=0.3 apply:poly=2:sweeps=4 apply:poly=2:sweeps=8

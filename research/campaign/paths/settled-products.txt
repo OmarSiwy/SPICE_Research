@@ -1,0 +1,20 @@
+# Products in place of triangular solves, group 1: ideas/cp-apply.cpp (poly), logs/apply-1.txt.
+== r3-product
+status: hook
+best: on a card a kept polynomial cuts the waits of a window's solve from 198 to 74, 252 to 106 and 202 to 93 on three circuits of 10,000 transistors for 1.28 to 1.36 times the products (counted); 21.5 to 18.6 ms for the loop of logic_10k on an H100 (priced)
+reopen: Its kernels in loop.cu, in the card's first run or the one after. Dead on a card if a chain of products without a dot product between them is not at least 1.5 times faster there than as many applications with them
+card: won there as a polynomial, counted and priced: 74 waits against 198 on logic_10k, and 18.6 ms against 21.5 for the loop on an H100; added error at most 0.01 of the limit on 21 cases, gain and attack included
+head: TAKEN (on a card, as a kept polynomial; counted, not timed)
+note: The old closing counted outer iterations, which is what a CPU pays for. A card pays for waits, and there a polynomial of the operator is products without a dot product or a word to the host between them. GMRES runs once every 8 rounds of the window, a little past its stop; its polynomial is kept and applied to the right sides of the other rounds, with one test of the true residual at the end, and GMRES finishes a round that fails. Waits at a window of 32: 198 to 74 on `logic_10k`, 252 to 106 on `tran_chain_10k`, 202 to 93 on `sram_10k`; products and applications together rise 1.28, 1.31 and 1.36 times. The test failed in 2 of 23, 6 of 27 and 5 of 30 rounds, at worst with 2.1e-2 of the residual left where 1e-3 is asked: gates that switch do age it. Added error at most 0.01 of the limit on the 21 fast cases. Priced, the loop of `logic_10k` gains 1.16x on an H100 and 1.13x on an A100, not more, since each product keeps its bytes and its chain through time. Of the other forms named here, Jacobi sweeps are lin-tri-jacobi; local inverses are what cg-couple's blocks are; FSAI and multigrid were not tried. On a CPU the closing stands. [counts](../../../research/campaign/paths/logs/apply-1.txt).
+== lin-tri-jacobi
+status: hook
+best: 4.65 to 26.57 ms, slower, on a circuit matrix (published); on a card 8 sweeps of whole blocks take 82 waits against 198 on logic_10k (counted), 18.6 ms against 21.5 for the loop on an H100 (priced)
+card: won there for sweeps over blocks, counted and priced: 82 waits against 198 on logic_10k, 111 against 252 on tran_chain_10k, 86 against 202 on sram_10k; 18.6 ms against 21.5 for the loop on an H100
+head: TAKEN (on a card, over blocks; counted, not timed)
+note: As it was judged, sweeps over single unknowns of a factor, the closing stands: factors are far from normal. Over whole blocks of the matrix itself, each walked through time, the sweeps converge on three circuits of 10,000 transistors: 8 sweeps leave at worst 3.3e-2 to 5.9e-2 of the residual, and GMRES finishes. 82, 111 and 86 waits against 198, 252 and 202. As good as the learned polynomial (r3-product) and it needs nothing learned; but it is further from its stop, 18 of 23 rounds need GMRES at the end on `logic_10k`, and with 4 sweeps it left more than it began with on `sram_10k`. Its accuracy class was not run. Take the polynomial first, this as its fallback. [counts](../../../research/campaign/paths/logs/apply-1.txt).
+reopen: With r3-product
+== F3
+status: hook
+cpu: closed for sweeps, measured: 10 to 98 outer iterations against 4. As a thinned inverse of a held factor it is the matrix batch's mx-inverse, two products for 0.75 to 3.9 times the entries of the sweeps (counted there)
+card: won there, counted and priced: the blocks' solves are products with their inverses (cg-couple), and between them a kept polynomial (r3-product): 74 waits against 198 on logic_10k, 18.6 ms against 21.5 for the loop on an H100
+head: TAKEN (on a card, with r3-product; counted, not timed)

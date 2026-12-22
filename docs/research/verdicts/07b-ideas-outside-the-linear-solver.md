@@ -206,7 +206,7 @@ These came from sources only the `linear` writer read (ESpice notes 04, 07, 09 a
 
 ### ES-qpred Quadratic predictor in time: DISCARDED
 
-**2026-12-22, campaign, both paths.** On a card: closed, counted: as r5t-C5: 1.1 to 1.5 times the waits of the line in a window of 32 on four of six circuits.
+**2026-12-22, campaign, both paths.** On a card: closed, counted: as r5t-C5: 1.1 to 1.5 times the waits of the line in a window of 32 on five of six circuits.
 
 - **What it is.** Extrapolate three points instead of two.
 - **Reasoning.** It moved the time grid and broke at source edges. Halving iterations is large.

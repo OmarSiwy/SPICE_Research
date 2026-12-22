@@ -113,7 +113,9 @@ Topic file: [02-formulations.md](../02-formulations.md). The solver ideas (F1 to
 - **Improve or reopen.** None before a torn solver wins on a card.
 - **Evidence.** measured counts. [r3 formulations F3. All-product](../sources/r3/formulations/REPORT.md#f3-all-product-b1-per-block-explicit-inverses-for-the-cells-a-local-approximate-inverse-for-the-mesh); [round-3 audit (b) B1 on real designs](../sources/lead/round3-AUDIT.md#b-b1-on-real-designs-and-the-work-built-on-b1).
 
-### r3-product One-product replacements of a triangular solve: DISCARDED
+### r3-product One-product replacements of a triangular solve: TAKEN (on a card, as a kept polynomial; counted, not timed)
+
+**2026-12-22, campaign, both paths.** The old closing counted outer iterations, which is what a CPU pays for. A card pays for waits, and there a polynomial of the operator is products without a dot product or a word to the host between them. GMRES runs once every 8 rounds of the window, a little past its stop; its polynomial is kept and applied to the right sides of the other rounds, with one test of the true residual at the end, and GMRES finishes a round that fails. Waits at a window of 32: 198 to 74 on `logic_10k`, 252 to 106 on `tran_chain_10k`, 202 to 93 on `sram_10k`; products and applications together rise 1.28, 1.31 and 1.36 times. The test failed in 2 of 23, 6 of 27 and 5 of 30 rounds, at worst with 2.1e-2 of the residual left where 1e-3 is asked: gates that switch do age it. Added error at most 0.01 of the limit on the 21 fast cases. Priced, the loop of `logic_10k` gains 1.16x on an H100 and 1.13x on an A100, not more, since each product keeps its bytes and its chain through time. Of the other forms named here, Jacobi sweeps are lin-tri-jacobi; local inverses are what cg-couple's blocks are; FSAI and multigrid were not tried. On a CPU the closing stands. [counts](../../../research/campaign/paths/logs/apply-1.txt).
 
 - **What it is.** Jacobi sweeps, FSAI, ISAI, a multigrid cycle or a polynomial in place of one block's exact solve.
 - **Reasoning.** Outer iterations rose from 4 to between 10 and 98, or diverged, so none was shorter in total depth.

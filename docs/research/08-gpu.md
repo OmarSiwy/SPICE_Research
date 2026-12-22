@@ -97,7 +97,7 @@ These verdicts move when the batch grows or evaluation gets cheap: [ES-G5](verdi
 - "55 to 263 free lanes": arithmetic read as a lane count; bytes bind first ([R3-55](verdicts/08b-gpu-factor-and-solve.md#r3-55-55-to-263-free-lanes-on-one-chain-discarded)).
 - A shared factor filling the FP64 pipe: 4% at best ([R2-SHARE](verdicts/08b-gpu-factor-and-solve.md#r2-share-a-shared-factor-makes-a-card-fp64-bound-discarded)).
 - f32 conjugate gradients on supply meshes: 10x the work of a factor ([A2](verdicts/07-large-and-post-layout.md#a2-mesh-solve-by-conjugate-gradients-or-multigrid-discarded)).
-- Jacobi and approximate-inverse solves: divergence or 10 to 98 iterations ([F3](verdicts/08b-gpu-factor-and-solve.md#f3-chain-free-solves-of-one-block-discarded)).
+- Jacobi and approximate-inverse solves: divergence or 10 to 98 iterations ([F3](verdicts/08b-gpu-factor-and-solve.md#f3-chain-free-solves-of-one-block-taken-on-a-card-with-r3-product-counted-not-timed)).
 - Frequency lanes: a thin complex factor is one chain a lane, and the host does a frequency in under a microsecond ([ES-FREQ](verdicts/08a-gpu-runtime-and-evaluation.md#es-freq-frequency-lanes-on-the-card-discarded)).
 - One factor over two cards ([ES-2C](verdicts/08c-gpu-placement.md#es-2c-one-lu-split-over-two-cards-discarded)); delay lines on a card ([ES-HIST](verdicts/08c-gpu-placement.md#es-hist-waveform-history-lines-stay-on-the-host-discarded)); Apple and Intel client GPUs, no f64 ([R3-APPLE](verdicts/08c-gpu-placement.md#r3-apple-apple-and-intel-gpus-discarded)).
 - Lane-major values: 8 to 10x slower on an A100 ([U1](verdicts/08b-gpu-factor-and-solve.md#u1-lanes-of-one-entry-adjacent-taken)).

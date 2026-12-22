@@ -86,7 +86,7 @@ ES-N9	closed, argued: its verdict	closed: fresh pivoted factors belong to the st
 ES-ND-level	closed, measured: its verdict	closed, counted: 116 times the entries where the partitioner has 2.6; a shallow tree is worth entries on a card, but the partitioner's tree is the shallower one too, and no tree is walked there each round
 ES-op-lanes	closed, measured: its verdict	not judged
 ES-partial	closed, measured: its verdict	closed, counted: 99.2 to 100% of the pairs are redone, and what is skipped does not shorten the chain to the root, which is the time there
-ES-qpred	closed, measured: its verdict	closed, counted: as r5t-C5: 1.1 to 1.5 times the waits of the line in a window of 32 on four of six circuits
+ES-qpred	closed, measured: its verdict	closed, counted: as r5t-C5: 1.1 to 1.5 times the waits of the line in a window of 32 on five of six circuits
 ES-reorder-inst	closed, argued: its verdict	closed, measured: mixing regions in a warp cost under 0.5% of a card run in ESpice, whose kernel has branches; the straight-line kernel has none, so the order cannot matter to it at all. Sorting for memory: the scattered reads of a round are priced at 1.2x the loop between best and worst, which is a question of layout (bytes.txt), not of the devices' order
 es-retry	closed, measured: its verdict	not judged
 ES-rung	closed, measured: its verdict	closed, measured: which rung to give up is the same question on any machine, and neither a repeated iterate nor a budget answered it
@@ -102,7 +102,7 @@ es12-M5	closed, measured: its verdict	cannot exist there: it makes calls cheaper
 es12-sliced	changes no cost	changes no cost
 es12-small	closed, argued: its verdict	closed, priced: at most 14 divides fewer of 66, which is under 1% of the loop, since halving all 81 divides and roots is worth 2.4 to 2.7% at most
 es12-softplus	closed, argued: its verdict	closed, priced: the saving was put at 5% of an evaluation, and 5% fewer operations are 0.8 to 0.9% of the loop
-F3	not judged	closed, measured: its verdict
+F3	closed for sweeps, measured: 10 to 98 outer iterations against 4. As a thinned inverse of a held factor it is the matrix batch's mx-inverse, two products for 0.75 to 3.9 times the entries of the sweeps (counted there)	won there, counted and priced: the blocks' solves are products with their inverses (cg-couple), and between them a kept polynomial (r3-product): 74 waits against 198 on logic_10k, 18.6 ms against 21.5 for the loop on an H100
 G-sub	closed, measured: its verdict	closed, priced: 120 to 112 levels are 8 launches fewer of 120, and even at the 31 levels of the best form exact solves through a window's steps cost 5.8 ms a round on an H100, 2.8 times what a layout of 4,000 unknowns may spend
 lay-tiles	closed, measured: its verdict	closed, priced: with 28 steps of an output side by side a read is 224 bytes in one piece, so tiles could save at most one 32-byte sector in seven of the 26% of a round's bytes that are scattered, under 1% of the loop
 li-block	closed, measured: 25 to 28x against 2,883 to 5,908x for li-IS, and biased by 12 to 16%	closed: a run is a lane, so runs saved are lanes saved on either machine, and the bias is the method's
@@ -125,7 +125,7 @@ lin-relaxed-exact	closed, argued: its verdict	closed, priced: as D-K12r, the sam
 lin-slot-tape	closed, measured: its verdict	closed, measured: as D-K6a: 102 to 149 ns a dependent step on a card against 0.84 to 1.03 on a core
 lin-stale-krylov	closed, measured: its verdict	not judged
 lin-strumpack	closed, argued: its verdict	closed, priced: one launch a level of the tree and class of fronts; at the 31 levels of the best form counted, exact solves through a window's steps cost 5.8 ms a round on an H100, 2.8 times what a layout of 4,000 unknowns may spend. For large layouts, as ES-N1
-lin-tri-jacobi	closed, measured: its verdict	not judged
+lin-tri-jacobi	closed, measured: its verdict	won there for sweeps over blocks, counted and priced: 82 waits against 198 on logic_10k, 111 against 252 on tran_chain_10k, 86 against 202 on sram_10k; 18.6 ms against 21.5 for the loop on an H100
 lin-tri-sync	closed, measured: its verdict	closed, measured: ESpice's persistent kernel works this way, and its solves take 4.5 ms on an A100 for a 10,000-transistor SRAM, six times a round's whole solve in the card's loop (0.71 ms, priced)
 lin-two-gpus	closed, measured: its verdict	one factor over two cards: closed with ES-2C. Its other two parts, a recorded chain of launches and one kernel kept alive, are open again under ES-GR: launches are 29% of the loop's price on an H100, not 0.5%
 N1	closed, measured: its verdict	closed, counted: the mesh keeps the matrix thick whoever factors it. Cutting the capacitors between blocks, and the mesh out as well, is what a card takes (cg-couple by=block)
@@ -170,7 +170,7 @@ r3-P2	closed, measured: 12% off a chain, 8 to 11% more on sweeps	closed, priced:
 r3-P2pc	closed, measured: its verdict	closed, counted: 48 to 65 iterations, and each is a sweep through the period's steps in a row, the worst shape for a card; the mean's block solves are independent
 r3-phase	closed, measured: its verdict	closed, counted: the same iterations as pinning one point, on eight guesses; a count does not change with the machine
 r3-port	closed, measured: its verdict	not judged
-r3-product	closed, measured: its verdict	not judged
+r3-product	closed, measured: its verdict	won there as a polynomial, counted and priced: 74 waits against 198 on logic_10k, and 18.6 ms against 21.5 for the loop on an H100; added error at most 0.01 of the limit on 21 cases, gain and attack included
 r3-S1fix	changes no cost	changes no cost
 r3-S3	measured: 0.98x at 17 pins (line 1x), 2.8x at 50; never reaches ngspice's error on a supply grid	counted: dependent steps 971 to 113 at 50 pins but at 8x the error; at equal error the same 0.98x and 2.8x
 r3-tear	closed, measured: its verdict	closed, priced: the border of 678 to 2,743 nodes is factored each iteration in a chain of 1.1 to 4.4 ms on an H100 (1.6 us a step, measured), against 0.51 ms for the whole solve of a round. The blocks beside each other were the good half, and cg-couple keeps them without the border

@@ -261,7 +261,9 @@ The discard covers this preconditioner, not windows in general. WIN's exact swee
 
 **Evidence.** [r3 audit: 4. Overclaims](../sources/lead/round3-AUDIT.md#4-overclaims), [brief: 2.5 The state of the research](../sources/lead/circuit-core-build-prompt.md#25-the-state-of-the-research)
 
-### F3 Chain-free solves of one block: DISCARDED
+### F3 Chain-free solves of one block: TAKEN (on a card, with r3-product; counted, not timed)
+
+**2026-12-22, campaign, both paths.** On the CPU: closed for sweeps, measured: 10 to 98 outer iterations against 4. As a thinned inverse of a held factor it is the matrix batch's mx-inverse, two products for 0.75 to 3.9 times the entries of the sweeps (counted there). On a card: won there, counted and priced: the blocks' solves are products with their inverses (cg-couple), and between them a kept polynomial (r3-product): 74 waits against 198 on logic_10k, 18.6 ms against 21.5 for the loop on an H100. Arithmetic: [shares](../../../research/campaign/paths/shares.txt).
 
 **What it is.** Replace a block's triangular solves by Jacobi sweeps, approximate inverses or local inverses, to remove the chain.
 
