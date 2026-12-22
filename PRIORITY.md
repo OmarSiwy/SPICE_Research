@@ -14,6 +14,8 @@ Modal's limit was reached on 22 December 2026, about 13:17, after $17.77 of logg
 | 6 | Smarter skipping beside the window | 2 x 16 cores | $0.60 | Is it worth having with many cores? The model says 1.0 to 1.1x | After 3 |
 | 7 | The window on 32 real cores | one host | $11 | Does a wider window pay at 10,000 transistors? | Only if 3 passes |
 
+**Rides along in run 1, no run of its own:** the kept polynomial's sweep, the first thing to time after the plain solve. `cards.sh` builds `research/campaign/paths/kernel/sweep.cu` and runs it on the same three windows of `logic_10k`, seconds a card, inside the same cap of 4 minutes a card and $2.67 in all; `judge.py` prints its line. Pass at width 32: a product in f32 costs at most two thirds of an application of the plain solve on that card, and at most 45 us on an H100 (priced: 29 against 66), and leaves at most 1.1 times the residual the host leaves. It decides whether the loop's 21.5 ms can become about 16 (branch `c-paths`; checked on a processor in f32 and f64, compiled for a card only where this batch's report says so).
+
 Not on the list because nobody can rent it for us today: any AMD card. Our code compiles for one and has never run on one.
 
 ## Before each run

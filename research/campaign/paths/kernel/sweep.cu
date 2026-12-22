@@ -86,7 +86,7 @@ static void apply(const System& s, const std::vector<double>& t, std::vector<dou
 static double dot(const std::vector<double>& a, const std::vector<double>& b) { double t = 0; for (size_t i = 0; i < a.size(); i++) t += a[i] * b[i]; return t; }
 
 // GMRES to `aim`, and its polynomial in B - 1, lowest power first (ideas/cp-apply.cpp).
-static std::vector<double> learn(const System& s, double aim) {
+static std::vector<double> learn(const System& s, double aim, double& leaves) {
     const double first = std::sqrt(dot(s.r, s.r)); std::vector<std::vector<double>> V{s.r}, H, T; std::vector<double> g{first}, cosine, sine, z, w; for (double& v : V[0]) v /= first;
     int used = 0;
     for (double left = first; left > aim * first && used < 24; used++) {
@@ -97,7 +97,7 @@ static std::vector<double> learn(const System& s, double aim) {
         const double l = std::hypot(h[used], h[used + 1]); cosine.push_back(h[used] / l); sine.push_back(h[used + 1] / l); h[used] = l; T.push_back(h); g.push_back(-sine[used] * g[used]); g[used] *= cosine[used]; left = std::fabs(g[used + 1]);
     }
     for (int j = used - 1; j >= 0; j--) { for (int i = j + 1; i < used; i++) g[j] -= T[i][j] * g[i]; g[j] /= T[j][j]; }
-    std::vector<double> c(used); std::vector<std::vector<double>> K{{1 / first}};
+    leaves = std::fabs(g[used]) / first; std::vector<double> c(used); std::vector<std::vector<double>> K{{1 / first}};
     for (int j = 0; j < used; j++) {
         for (size_t p = 0; p < K[j].size(); p++) c[p] += g[j] * K[j][p];
         std::vector<double> next(j + 2); for (size_t p = 0; p < K[j].size(); p++) { next[p] += K[j][p]; next[p + 1] += K[j][p]; }
@@ -149,7 +149,7 @@ int main(int argc, char** argv) {
         const double d = 1 / (m[0] * m[3] - m[1] * m[2]), v[4] = {m[3] * d, -m[1] * d, -m[2] * d, m[0] * d}; for (int t = 0; t < 4; t++) { s.inverse[4 * ((size_t)i * s.W + k) + t] = v[t]; s.within[4 * ((size_t)i * s.W + k) + t] = c[t]; }
     }
     s.r.resize(size); for (size_t e = 0; e < size; e++) s.r[e] = b[e] * s.scale[e];
-    const double aim = argc > 2 ? std::atof(argv[2]) : 1e-3; const int repeats = argc > 3 ? std::atoi(argv[3]) : 60; const std::vector<double> c = learn(s, aim);
-    std::printf("%d unknowns, %d steps, %d blocks; a polynomial of %d products, learned to %g; the host's GMRES took %d applications to %g\n", s.n, s.W, s.blocks, (int)c.size(), aim, head[3], stop);
+    const double aim = argc > 2 ? std::atof(argv[2]) : 1e-3; const int repeats = argc > 3 ? std::atoi(argv[3]) : 60; double leaves = 0; const std::vector<double> c = learn(s, aim, leaves);
+    std::printf("%d unknowns, %d steps, %d blocks; a polynomial of %d products, learned to %g, leaves %.3e on the host; the host's GMRES took %d applications to %g\n", s.n, s.W, s.blocks, (int)c.size(), aim, leaves, head[3], stop);
     measure<double>(s, c, repeats, "f64"); measure<float>(s, c, repeats, "f32");
 }

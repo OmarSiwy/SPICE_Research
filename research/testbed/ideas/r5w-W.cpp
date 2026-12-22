@@ -22,7 +22,7 @@
 //       sram_1k; the accepted steps must be the same to 1e-9 of a step. If it lives, widths 8 and 16 by the same line, reported
 //       apart, since the CPU's window lives there
 //       DEAD on both circuits (logs/corner-1.txt): sram_10k 29 to 32 rounds for 30, logic_1k 119 to 164 for 112, sampler_1k 41 to
-//       47 for 41; at widths 8 and 16 within 4% on sram_10k and logic_10k at best and up to 36% worse
+//       47 for 41; at widths 8 and 16 at best 5% fewer (sram_10k) and up to 36% more
 //       Guesses 1 and 3 have nothing to read in a run of one cycle, so the line is asked again, before any run of them, on two
 //       decks of several cycles: logic_clocked (ten) and sram_1k_4c (four): 20% fewer rounds on both
 //       (Tried first and dead: forecasting with the truncation bound of the round before, nearest in time. sram_10k 30 to 35
