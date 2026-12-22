@@ -17,9 +17,11 @@ struct SplitFactor {
     Ints from, start, row, back;            // thread t's steps are [from[t], from[t + 1]), the top from[threads] .. n
     std::vector<float> value, inverse;
 
-    void cut(const SparseFactor& l, int team) {
+    double limit_used = 0;                  // how the top was chosen: the next factor of the same matrix family takes the same way
+
+    void cut(const SparseFactor& l, int team, double as_before = 0) {
         n = l.n; threads = team;
-        if (team == 1) { start = l.start; row = l.row; value = l.value; inverse = l.inverse; from = {0, n}; back.resize(n); for (int j = 0; j < n; j++) back[j] = j; return; }
+        if (team == 1) { start = l.start; row = l.row; value = l.value; inverse = l.inverse; from = {0, n, n}; back.resize(n); for (int j = 0; j < n; j++) back[j] = j; return; }
         Ints parent(n, -1);
         std::vector<double> work(n), under(n, 0);
         double all = 0;
@@ -27,6 +29,7 @@ struct SplitFactor {
         for (int j = 0; j < n; j++) { under[j] += work[j]; if (parent[j] >= 0) under[parent[j]] += under[j]; }
         double least = 1e300;
         for (double limit : {-.005, -.01, -.02, -.03, -.05, -.08, -.12, -.18, -.25, 1.0, .7, .5, .35, .25, .17, .12, .08, .05, .03}) {
+            if (as_before != 0 && limit != as_before) continue;
             std::vector<char> top(n, 0);
             const double most = limit < 0 ? 1e300 : limit * all / team;
             for (int j = 0; j < n; j++) {
@@ -47,10 +50,12 @@ struct SplitFactor {
             const double chain = above + *std::max_element(load.begin(), load.end());
             if (chain >= least) continue;
             least = chain;
+            limit_used = limit;
             Ints place(n);
             int at = 0;
             from.clear(); back.resize(n);
             for (int t = 0; t <= team; t++) { from.push_back(at); for (int j = 0; j < n; j++) if ((top[j] ? team : owner[find(j)]) == t) place[j] = at++; }
+            from.push_back(n);
             for (int j = 0; j < n; j++) back[place[j]] = j;
             start.assign(1, 0); row.clear(); value.clear(); inverse.clear();
             for (int k = 0; k < n; k++) { const int j = back[k]; for (int p = l.start[j]; p < l.start[j + 1]; p++) { row.push_back(place[l.row[p]]); value.push_back(l.value[p]); } start.push_back(row.size()); inverse.push_back(l.inverse[j]); }
@@ -80,12 +85,16 @@ struct HeldLinear {
     int most = 100;
     bool reach_each = false;                // the reach of the update read at every direction, as stale.cpp does; else once
     std::function<void(double a, Vec& held)> device_free;   // fills the held matrix, in the pattern of `rows`
-    // One thread: the whole loop in f32 on sliced rows (`plain=1`: as with several threads). The stop asks for five digits of the
+    // The whole loop in f32 on sliced rows (`plain=1`: in f64, column by column, which is also what a solve falls back on). The stop asks for five digits of the
     // update, which f32 has; the sums are taken in pieces, each piece's in f64.
     bool plain = false;
     SlicedMatrix matrix;
     std::vector<std::vector<float>> zf, cf;
-    std::vector<float> rf, scale_f, inverse_scale;
+    std::vector<float> rf, scale_f, inverse_scale, test_inverse;
+    Ints diagonal;
+    double limit = 0;
+    Ints slices;                            // of the matrix, each thread's
+    Ints windows;                           // rows of each thread in f32: whole windows
     struct Kept { double a; SplitFactor factor; Sliced sliced; };
     std::vector<Kept> shelf;
     std::vector<Vec> z, c;
@@ -102,11 +111,25 @@ struct HeldLinear {
     void analyse(const Rows& pattern) {
         rows = pattern; n = rows.n;
         scale.resize(n); r.resize(n); x.resize(n); w.resize(n);
+        diagonal.resize(n); test_inverse.resize(n + 1);
+        for (int i = 0; i < n; i++) diagonal[i] = std::lower_bound(rows.column.begin() + rows.start[i], rows.column.begin() + rows.start[i + 1], i) - rows.column.begin();
         cuts.assign(1, 0);
         for (int t = 1; t < team.size; t++) cuts.push_back(std::lower_bound(rows.start.begin(), rows.start.end(), (long)rows.column.size() * t / team.size) - rows.start.begin());
         cuts.push_back(n);
         triangle.resize(most * most); part.resize(most);
-        if (team.size == 1 && !plain) { matrix.build(rows); rf.resize(n + 1); scale_f.resize(n + 1); inverse_scale.resize(n + 1); w.resize(n + 1); }
+if (!plain) {
+            matrix.build(rows);
+            rf.assign(n + 1, 0); scale_f.assign(n + 1, 0); inverse_scale.assign(n + 1, 0); w.assign(n + 1, 0);
+            // Shares of about the same number of places in the slices, cut between windows.
+            const int by = SlicedMatrix::window, count = (n + by - 1) / by;
+            windows = slices = {0};
+            for (int t = 1, k = 0; t < team.size; t++) {
+                const long wanted = (long)matrix.other.size() * t / team.size;
+                while (k < count && matrix.start[std::min<size_t>(k * by / SlicedMatrix::S, matrix.start.size() - 1)] < wanted) k++;
+                windows.push_back(std::min(n, k * by)); slices.push_back(std::min<int>(matrix.start.size(), k * by / SlicedMatrix::S));
+            }
+            windows.push_back(n); slices.push_back(matrix.start.size());
+        }
     }
     // Called by one thread before the team solves: a factor for steps of coefficient `a`.
     const Kept* factor_for(double a) {
@@ -121,8 +144,10 @@ struct HeldLinear {
         if (!l.factor(rows, held.data(), order, cut)) return nullptr;
         if (shelf.size() == 40) shelf.erase(shelf.begin());
         shelf.push_back({a, {}, {}});
-        shelf.back().factor.cut(l, team.size);
-        if (team.size == 1 && !plain) shelf.back().sliced.build(l.start, l.row, l.value, l.inverse);
+        SplitFactor& f = shelf.back().factor;
+        f.cut(l, team.size, limit);
+        limit = f.limit_used;
+        if (!plain) shelf.back().sliced.build(f.from, f.start, f.row, f.value, f.inverse);
         factors++;
         return &shelf.back();
     }
@@ -168,7 +193,12 @@ struct HeldLinear {
 
     // Every thread. A x = b with `values`; `test` is Newton's tolerance of each unknown. x is in `x` afterwards.
     void solve(const Kept& kept, const double* values, const double* b, const double* test, int t) {
-        if (team.size == 1 && !plain) { solve_single(kept.sliced, values, b, test); if (converged) return; again++; }     // f32 did not do: once more in f64
+        if (!plain) {
+            solve_single(kept, values, b, test, t);
+            if (converged) return;
+            if (t == 0) again++;            // f32 did not do: once more in f64
+            team.wait(t);
+        }
         const SplitFactor& f = kept.factor;
         const int lo = cuts[t], hi = cuts[t + 1], m = hi - lo;
         if (t == 0) { converged = false; if (z.empty()) { z.resize(most); c.resize(most); } }
@@ -240,72 +270,113 @@ struct HeldLinear {
     }
     static void add(float* y, float f, const float* v, int m) { for (int i = 0; i < m; i++) y[i] += f * v[i]; }
 
-    void solve_single(const Sliced& f, const double* values, const double* b, const double* test) {
-        converged = false;
+    void sweep_single(const Kept& kept, float* z_, int t, int lo, int hi) {
+        const Sliced& f = kept.sliced;
+        const Ints &from = kept.factor.from, &back = kept.factor.back;
+        const int top = team.size;
+        if (team.size == 1) {
+            for (int i = 0; i < n; i++) z_[i] = rf[i] * inverse_scale[i];
+            f.down[0].run(z_);
+            for (int i = 0; i < n; i++) z_[i] *= f.inverse[i];
+            f.up[0].run(z_);
+            return;
+        }
+        float* v = w.data();
+        for (int k = from[t]; k < from[t + 1]; k++) v[k] = rf[back[k]] * inverse_scale[back[k]];
+        f.down[t].run(v);
+        team.wait(t);
+        if (t == 0) {
+            for (int k = from[top]; k < n; k++) v[k] = rf[back[k]] * inverse_scale[back[k]];
+            f.down[top].run(v);
+            for (int k = from[top]; k < n; k++) v[k] *= f.inverse[k];
+            f.up[top].run(v);
+        }
+        for (int k = from[t]; k < from[t + 1]; k++) later[k] = v[k] * f.inverse[k];     // the top still reads v
+        team.wait(t);
+        for (int k = from[t]; k < from[t + 1]; k++) v[k] = later[k];
+        f.up[t].run(v);
+        for (int k = from[t]; k < from[t + 1]; k++) z_[back[k]] = v[k];
+        if (t == 0) for (int k = from[top]; k < n; k++) z_[back[k]] = v[k];
+        team.wait(t);
+        (void)lo; (void)hi;
+    }
+    std::vector<float> later;
+
+    void solve_single(const Kept& kept, const double* values, const double* b, const double* test, int t) {
+        const int lo = windows[t], hi = windows[t + 1], first = slices[t], last = slices[t + 1];
         unsigned long long at_ = __rdtsc();
-        const auto lap = [&](int k_) { const unsigned long long now = __rdtsc(); ticks[k_] += now - at_; at_ = now; };
-        if (zf.empty()) { zf.resize(most); cf.resize(most); }
-        matrix.fill(values);
-        double size = 0;
-        float largest = 0;
-        for (int i = 0; i < n; i++) {
-            int p = rows.start[i];
-            while (rows.column[p] != i) p++;
-            const double s = 1 / (std::fabs(values[p]) * test[i]);
+        const auto lap = [&](int k_) { if (t) return; const unsigned long long now = __rdtsc(); ticks[k_] += now - at_; at_ = now; };
+        if (t == 0) { converged = false; if (zf.empty()) { zf.resize(most); cf.resize(most); } if (team.size > 1) later.resize(n + 1); }
+        matrix.fill(values, first, last);
+        double largest = 0;
+        for (int i = lo; i < hi; i++) {
+            const double s = 1 / (std::fabs(values[diagonal[i]]) * test[i]);
             scale_f[i] = float(s); inverse_scale[i] = float(1 / s);
             rf[i] = float(b[i] * s);
-            largest = std::max(largest, std::fabs(rf[i]));
+            test_inverse[i] = float(1 / test[i]);
+            if (!(std::fabs(rf[i]) <= largest)) largest = std::fabs(rf[i]);
+            x[i] = 0;
         }
-        size = largest;
-        std::fill(x.begin(), x.end(), 0);
+        team.most(t, largest);
         int k = 0;
-        double reach = 1;
-        auto combine = [&](double* y) {
+        double reach = 1, y[128];
+        const auto combine = [&] {
             std::copy(part.begin(), part.begin() + k, y);
             for (int i = k - 1; i >= 0; i--) { for (int j = i + 1; j < k; j++) y[i] -= triangle[i * most + j] * y[j]; y[i] /= triangle[i * most + i]; }
         };
-        double y[128];
         float shrunk[128];
+        bool good = largest == 0;
         lap(0);
-        if (size > 0 && std::isfinite(size)) for (; k < most; k++) {
-            if ((int)zf[k].size() != n + 1) { zf[k].assign(n + 1, 0); cf[k].assign(n + 1, 0); }
+        if (largest > 0 && std::isfinite(largest)) for (; k < most; k++) {
+            if (t == 0 && (int)zf[k].size() != n + 1) { zf[k].assign(n + 1, 0); cf[k].assign(n + 1, 0); }
+            team.wait(t);
             float *z_ = zf[k].data(), *c_ = cf[k].data();
-            for (int i = 0; i < n; i++) z_[i] = rf[i] * inverse_scale[i];
-            f.solve(z_);
+            sweep_single(kept, z_, t, lo, hi);
             lap(1);
-            if (k > 0 && (reach_each || k <= 2)) {
-                combine(y);
-                float far = 1;
-                for (int i = 0; i < n; i++) { float u = 0; for (int j = 0; j < k; j++) u += float(y[j]) * zf[j][i]; far = std::max(far, std::fabs(u) / float(test[i])); }
-                reach = far;
+            double far[2] = {1, 0};                             // the update's reach and the next correction, in Newton's tests
+            const bool look = k > 0 && (reach_each || k <= 2);
+            if (look) {
+                combine();
+                float u_[64], most_ = 1;
+                for (int at = lo; at < hi; at += 64) {
+                    const int here = std::min(64, hi - at);
+                    for (int i = 0; i < here; i++) u_[i] = 0;
+                    for (int j = 0; j < k; j++) { const float f = float(y[j]), *v = &zf[j][at]; for (int i = 0; i < here; i++) u_[i] += f * v[i]; }
+                    for (int i = 0; i < here; i++) { const float d = std::fabs(u_[i]) * test_inverse[at + i]; most_ = d > most_ ? d : most_; }
+                }
+                far[0] = most_;
             }
-            float worst = 0;
-            for (int i = 0; i < n; i++) worst = std::max(worst, std::fabs(z_[i]) / float(test[i]));
-            if (worst <= share * reach) { converged = true; break; }
-            shrunk[k] = worst;
-            if (!std::isfinite(worst) || (k >= 12 && worst > .5f * shrunk[k - 6])) break;       // rounding is what is left
+            float worst_ = 0;
+            bool finite = true;
+            for (int i = lo; i < hi; i++) { const float d = std::fabs(z_[i]) * test_inverse[i]; worst_ = d > worst_ ? d : worst_; finite &= d < 1e30f; }
+            far[1] = finite ? worst_ : 1e300;
+            team.most_of(t, far, 2);
+            if (look) reach = far[0];
             lap(4);
-            matrix.multiply(z_, scale_f.data(), c_);
+            if (far[1] <= share * reach) { good = true; break; }
+            shrunk[k] = float(std::min(far[1], 1e38));
+            if (far[1] > 1e30 || (k >= 12 && shrunk[k] > .5f * shrunk[k - 6])) break;           // rounding is what is left
+            matrix.multiply(z_, scale_f.data(), c_, first, last);
             lap(2);
-            double* column = &triangle[0];
             double own[128] = {};
             const int piece = 4096;
-            for (int at = 0; at < n; at += piece) { const int here = std::min(piece, n - at); for (int j = 0; j < k; j++) own[j] += dot(&c_[at], &cf[j][at], here); }
-            for (int at = 0; at < n; at += piece) { const int here = std::min(piece, n - at); for (int j = 0; j < k; j++) add(&c_[at], -float(own[j]), &cf[j][at], here); }
-            for (int j = 0; j < k; j++) column[j * most + k] = own[j];
-            const double length = std::sqrt(dot(c_, c_, n));
-            triangle[k * most + k] = length;
-            const float turn = float(1 / length);
-            const double along = dot(c_, rf.data(), n) / length;
-            part[k] = along;
-            for (int i = 0; i < n; i++) { c_[i] *= turn; rf[i] -= float(along) * c_[i]; }
+            for (int at = lo; at < hi; at += piece) { const int here = std::min(piece, hi - at); for (int j = 0; j < k; j++) own[j] += dot(&c_[at], &cf[j][at], here); }
+            if (k) team.sum(t, own, k);
+            for (int at = lo; at < hi; at += piece) { const int here = std::min(piece, hi - at); for (int j = 0; j < k; j++) add(&c_[at], -float(own[j]), &cf[j][at], here); }
+            double both[2] = {dot(&c_[lo], &c_[lo], hi - lo), dot(&c_[lo], &rf[lo], hi - lo)};
+            team.sum(t, both, 2);
+            const double length = std::sqrt(both[0]), along = both[1] / length;
+            if (t == 0) { for (int j = 0; j < k; j++) triangle[j * most + k] = own[j]; triangle[k * most + k] = length; part[k] = along; }
+            const float turn = float(1 / length), step = float(along);
+            for (int i = lo; i < hi; i++) { c_[i] *= turn; rf[i] -= step * c_[i]; }
+            team.wait(t);
             lap(3);
         }
-        combine(y);
-        for (int j = 0; j < k; j++) for (int i = 0; i < n; i++) x[i] += y[j] * zf[j][i];
-        if (converged) for (int i = 0; i < n; i++) x[i] += zf[k][i];
-        if (size == 0) converged = true;
-        used = k + (converged && size > 0); sweeps += used; solutions++;
+        combine();
+        for (int j = 0; j < k; j++) { const double f = y[j]; const float* v = zf[j].data(); for (int i = lo; i < hi; i++) x[i] += f * v[i]; }
+        if (good && largest > 0) for (int i = lo; i < hi; i++) x[i] += zf[k][i];
+        if (t == 0) { converged = good; used = k + (good && largest > 0); sweeps += used; solutions++; }
+        team.wait(t);
         lap(4);
     }
 };

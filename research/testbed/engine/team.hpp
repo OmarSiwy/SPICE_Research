@@ -44,6 +44,13 @@ struct Team {
         for (int k = 0; k < count; k++) { double all = 0; for (const Part& p : parts) all += p.value[k]; values[k] = all; }
         wait(t);
     }
+    void most_of(int t, double* values, int count) {
+        if (size == 1) return;
+        for (int k = 0; k < count; k++) parts[t].value[k] = values[k];
+        wait(t);
+        for (int k = 0; k < count; k++) for (const Part& p : parts) if (!(p.value[k] <= values[k])) values[k] = p.value[k];
+        wait(t);
+    }
     void most(int t, double& value) {
         if (size == 1) return;
         parts[t].value[0] = value;

@@ -37,16 +37,19 @@ struct Sliced {
         Ints row, other;
         std::vector<float> value;
         int levels = 0;
-        // rows of lists: list[k] = (other, value) pairs of row k; rows that wait for each other are on different levels
-        void build(int n, const Ints& start, const Ints& index, const std::vector<float>& values, bool backwards) {
-            Ints level(n, 0), order(n);
+        // Rows lo to hi of the lists; what they read outside lo to hi is ready before they begin. Rows that wait for each other
+        // are on different levels.
+        void build(int n, int lo, int hi, const Ints& start, const Ints& index, const std::vector<float>& values, bool backwards) {
+            Ints level(n, 0), order(hi - lo);
             levels = 0;
-            for (int q = 0; q < n; q++) {
-                const int i = backwards ? n - 1 - q : q;
-                for (int p = start[i]; p < start[i + 1]; p++) level[i] = std::max(level[i], level[index[p]] + 1);
+            for (int q = lo; q < hi; q++) {
+                const int i = backwards ? hi - 1 - (q - lo) : q;
+                for (int p = start[i]; p < start[i + 1]; p++) if (index[p] >= lo && index[p] < hi) level[i] = std::max(level[i], level[index[p]] + 1);
                 levels = std::max(levels, level[i] + 1);
             }
-            std::iota(order.begin(), order.end(), 0);
+            std::iota(order.begin(), order.end(), lo);
+            n = hi - lo;
+            const int zero = level.size();
             std::stable_sort(order.begin(), order.end(), [&](int a, int b) { return level[a] != level[b] ? level[a] < level[b] : start[a + 1] - start[a] > start[b + 1] - start[b]; });
             for (int k = 0; k < n;) {
                 int end = k;
@@ -58,14 +61,14 @@ struct Sliced {
                     for (int e = 0; e < length; e++) for (int l = 0; l < rows; l++) {
                         const int i = order[k + l], p = start[i] + e;
                         const bool there = p < start[i + 1];
-                        other.push_back(there ? index[p] : n);              // place n holds a zero
+                        other.push_back(there ? index[p] : zero);           // the place behind the last holds a zero
                         value.push_back(there ? values[p] : 0);
                     }
                     k += rows;
                 }
             }
         }
-        template <class F> void run(float* w, F finish) const {
+        void run(float* w) const {
             for (const Slice& s : slices) {
                 const float* v = &value[s.at];
                 const int *o = &other[s.at], *r = &row[s.first];
@@ -75,21 +78,21 @@ struct Sliced {
                     for (int e = 0; e < s.length; e++, v += S, o += S) all.less(v, Sixteen::gather(w, o));
                     float sum[S];
                     all.store(sum);
-                    for (int l = 0; l < S; l++) w[r[l]] = finish(sum[l], r[l]);
+                    for (int l = 0; l < S; l++) w[r[l]] = sum[l];
                 } else {
                     float sum = w[r[0]];
                     for (int e = 0; e < s.length; e++) sum -= v[e] * w[o[e]];
-                    w[r[0]] = finish(sum, r[0]);
+                    w[r[0]] = sum;
                 }
             }
         }
     };
     int n = 0;
-    Side down, up;
+    std::vector<Side> down, up;                 // a part each: the threads' own, then the top
     std::vector<float> inverse;
 
-    // From L by columns below the diagonal.
-    void build(const Ints& start, const Ints& row, const std::vector<float>& value, const std::vector<float>& inverse_) {
+    // From L by columns below the diagonal; parts are [from[k], from[k + 1]), the last one the top.
+    void build(const Ints& from, const Ints& start, const Ints& row, const std::vector<float>& value, const std::vector<float>& inverse_) {
         n = inverse_.size();
         inverse = inverse_;
         Ints by_row(n + 1, 0), index(row.size());
@@ -98,21 +101,15 @@ struct Sliced {
         for (int r = 0; r < n; r++) by_row[r + 1] += by_row[r];
         Ints next(by_row.begin(), by_row.end() - 1);
         for (int j = 0; j < n; j++) for (int p = start[j]; p < start[j + 1]; p++) { const int q = next[row[p]]++; index[q] = j; values[q] = value[p]; }
-        down.build(n, by_row, index, values, false);
-        up.build(n, start, row, value, true);
-    }
-    // w has n + 1 places.
-    void solve(float* w) const {
-        w[n] = 0;
-        down.run(w, [](float v, int) { return v; });
-        for (int i = 0; i < n; i++) w[i] *= inverse[i];
-        up.run(w, [](float v, int) { return v; });
+        const int parts = from.size() - 1;
+        down.assign(parts, {}); up.assign(parts, {});
+        for (int k = 0; k < parts; k++) { down[k].build(n, from[k], from[k + 1], by_row, index, values, false); up[k].build(n, from[k], from[k + 1], start, row, value, true); }
     }
 };
 
-// A sparse matrix in slices of sixteen rows, sorted by length within windows of 256, for y = A x in f32.
+// A sparse matrix in slices of sixteen rows, sorted by length within windows of 64, for y = A x in f32.
 struct SlicedMatrix {
-    static const int S = 16;
+    static const int S = 16, window = 64;
     int n = 0;
     Ints row, start, length, other, from;       // from: place -> entry of the caller's matrix, or -1
     std::vector<float> value;
@@ -120,7 +117,7 @@ struct SlicedMatrix {
         n = rows.n;
         row.resize(n);
         std::iota(row.begin(), row.end(), 0);
-        for (int w = 0; w < n; w += 256) std::stable_sort(row.begin() + w, row.begin() + std::min(n, w + 256), [&](int a, int b) { return rows.start[a + 1] - rows.start[a] > rows.start[b + 1] - rows.start[b]; });
+        for (int w = 0; w < n; w += window) std::stable_sort(row.begin() + w, row.begin() + std::min(n, w + window), [&](int a, int b) { return rows.start[a + 1] - rows.start[a] > rows.start[b + 1] - rows.start[b]; });
         while (row.size() % S) row.push_back(n);
         for (size_t k = 0; k < row.size(); k += S) {
             int longest = 0;
@@ -136,10 +133,11 @@ struct SlicedMatrix {
         }
         value.assign(other.size(), 0);
     }
-    void fill(const double* values) { for (size_t k = 0; k < from.size(); k++) value[k] = from[k] < 0 ? 0 : float(values[from[k]]); }
+    // Slices first to last; a slice's rows lie in the window it was cut from.
+    void fill(const double* values, int first, int last) { for (size_t k = start[first], end = last < (int)start.size() ? start[last] : other.size(); k < end; k++) value[k] = from[k] < 0 ? 0 : float(values[from[k]]); }
     // x and y have n + 1 places; x[n] is zero. y = scale (A x).
-    void multiply(const float* x, const float* scale, float* y) const {
-        for (size_t s = 0; s < start.size(); s++) {
+    void multiply(const float* x, const float* scale, float* y, int first, int last) const {
+        for (int s = first; s < last; s++) {
             const float* v = &value[start[s]];
             const int *o = &other[start[s]], *r = &row[s * S];
             Sixteen all = Sixteen::zero();
