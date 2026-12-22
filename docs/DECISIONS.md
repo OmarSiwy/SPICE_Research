@@ -3518,21 +3518,24 @@ A rate needs its predecessor's, a chain through the window; a difference is
 local, so the lanes' bounds are taken in parallel. The verdict on the front
 reads rates as `cktterr.c` does. The counts move by under 5%.
 
-**TW5. Three rules for a lane far from its answer, all off at the front.**
-Found by counting against `win.cpp`; without them W = 16 took 1.2 to 2.6
-times its rounds.
-(1) A new lane limits its devices against the last published point. Against
-the iterate of the lane before, which may be volts off, it stays limited
-for up to 30 rounds.
-(2) A limited device's charges are carried back along its capacitances to
+**TW5. Two rules for a lane far from its answer, both off at the front.**
+Found by counting against `win.cpp`.
+(1) A limited device's charges are carried back along its capacitances to
 the iterate (`assembly.carryCharges`), as its currents already are: later
-steps read them.
-(3) The start of a guess, never an iterate, is held to the range of the
+steps read them. With rule (2) and the seed below it is worth little: 44 to
+42 rounds on `sram_100` at W = 16, 59 to 62 on `sampler_100`, nothing on the
+ring and random logic.
+(2) The start of a guess, never an iterate, is held to the range of the
 sources with a twelfth on each side, widened to the last published value.
 The report's "no clip near the rails" is about iterates: a node between two
 stacked transistors truly passes them. `win.cpp` clips starts, which the
-report leaves out: without it `ring_100` needs 61 rounds at W = 16, not 41.
-The front has none of the three, so at W = 1 the window is the loop.
+report leaves out. Without it W = 16 takes 87 rounds on `ring_100`, not 43,
+and 187 on `sampler_100`, not 62.
+A new lane limits its devices against the step before it, iterate or not, as
+`win.cpp` does. The first version took the last published point, which had
+cured wild iterates before rule (2) did; with it, that seed only costs
+rounds, 24% at W = 8 and 39% at W = 16 on `ring_100`: a step past a source's
+corner is limited against a point before the corner.
 
 **TW6. A window evaluates every step from the start's committed device state.**
 A lane cannot wait for a commit. A digital primitive's outputs are its
