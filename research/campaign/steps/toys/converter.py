@@ -119,3 +119,33 @@ for per in (20, 40, 100, 200, 400, 1000, 4000):
 for rtol in (1e-2, 1e-3, 1e-4, 1e-5, 1e-6):
     run, n, rejected, located = event_path(rtol, rtol)
     print(f"  event: {n:5d} steps ({n / CYCLES:.1f} a cycle), {rejected} rejected, {located} stops located, error {error(run) * 1e3:9.4f} mV")
+
+# The case the idea was made for: the switch node rings (2 nH of loop, 500 pF of node, 0.5 ohm), 16 cycles, one exact
+# stretch an edge against TR-BDF2 steps, the error read on the switch node everywhere, by the method's own cubic.
+Lp, Cp, Rp = 2e-9, 500e-12, 0.5
+a = np.array([[-Rp / Lp, -1 / Lp], [1 / Cp, -1 / (50 * Cp)]])
+g = 2 - np.sqrt(2)
+kg = (-3 * g * g + 4 * g - 2) / (12 * (2 - g))
+print("  ringing edge: TR-BDF2 steps an edge against one stretch")
+for rtol in (1e-2, 1e-3, 1e-4):
+    x, t, h, steps, worst = np.array([0.0, 0.0]), 0.0, 1e-11, 0, 0.0
+    b = np.array([VIN / Lp, 0])
+    f = lambda y: a @ y + b
+    end, rest = T / 2, np.linalg.solve(-a, b)
+    truth_at = lambda s: rest + expm(a * s) @ (-rest)
+    while t < end * (1 - 1e-12):
+        H = min(h, end - t)
+        M = np.eye(2) - g * H / 2 * a
+        xg = np.linalg.solve(M, x + g * H / 2 * (f(x) + b))
+        x1 = np.linalg.solve(M, xg / (g * (2 - g)) - x * (1 - g) ** 2 / (g * (2 - g)) + (1 - g) / (2 - g) * H * b)
+        wrong = 2 * kg * H * (f(x) / g - f(xg) / (g * (1 - g)) + f(x1) / (1 - g))
+        r = np.max(np.abs(wrong) / (rtol * np.array([10, VIN])))
+        if r > 1:
+            h = H * max(.2, .9 * r ** (-1 / 3)); continue
+        steps += 1
+        u = .5
+        middle = (2 * u**3 - 3 * u**2 + 1) * x + (u**3 - 2 * u**2 + u) * H * f(x) + (3 * u**2 - 2 * u**3) * x1 + (u**3 - u**2) * H * f(x1)
+        worst = max(worst, abs(x1[1] - truth_at(t + H)[1]), abs(middle[1] - truth_at(t + H / 2)[1]))
+        x, t = x1, t + H
+        h = H * min(3, max(.2, .9 * max(r, 1e-6) ** (-1 / 3)))
+    print(f"    {steps:5d} steps, worst error {worst * 1e3:8.2f} mV of {VIN:.0f} V")
