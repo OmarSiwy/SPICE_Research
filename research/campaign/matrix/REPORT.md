@@ -23,7 +23,7 @@ One factor, one Intel core, ms: KLU 8,247 on `mgmt_protect`, the core's tiles 93
 |---|---|---|---|
 | **Y5c**, one device-free factor for each length of step | over 10 sweeps an iteration, or dearer than es-stale | 12 to 24 factors a run; 4.4 sweeps an iteration, 5.8 on `logic_10k`, 6.8 on `digital_pll` | taken |
 | **mx-incomplete** (new), that factor thinned as it is made | 3x cheaper than Y5c on `mgmt_protect` | 3.2x at a cut of 1e-3 (1.8x at 1e-2) | taken |
-| **mx-inverse** (new), its thinned inverse | under 4x the entries read | 0.75x on `logic_10k`, 3.0x on `digital_pll`; not timed | taken, to be timed |
+| **mx-inverse** (new), its thinned inverse | under 4x the entries read | 0.75x on `logic_10k`, 3.0x on `digital_pll`; timed later: 1.3 to 3.9x slower on one or two cores | for cards; open on 8 cores and more |
 | R1-Drung, one factor for steps within 4x | | 3 factors for 13, up to 6% more sweeps | taken |
 | r5-S13, one sweep on many cores | | 2.3x at 8 cores, 3.1x at 16 on `mgmt_protect` | taken |
 | D-K16s, lin-shared-factor | | 8 right sides in one sweep: 3.5x cheaper each | taken |
@@ -75,7 +75,7 @@ Whole transients, linear part alone, one EPYC 9654 core, **one host, one contain
 - mx-inverse and every figure for 16 cores but the split sweep's own are prices. The split at a cut of 1e-2 was unbalanced and is not quoted.
 - The layouts have real wires and cells, but another process's transistors, invented input pulses, and a start from a settling run.
 - Steps over about 100 ps on layouts: 20 sweeps an iteration, and at 1 ns 144 fallbacks. Two exact solvers take different grids there, so accuracy was not judged.
-- mx-inverse in `split.cpp` was compiled, and its check against the sweep never ran: check it before timing it.
+- mx-inverse in `split.cpp`: checked and timed in the second sitting (below).
 - The stop was chosen after six candidates had been seen; the twelve unseen circuits are its only clean test.
 - `lin-recycle` made things worse (13 to 25 sweeps with Y5c). A sound projection should not do that: we suspect our program, and leave the idea open.
 
@@ -140,3 +140,14 @@ Why a card gains and a processor does not: 32 steps at once cut the *waits* 7 ti
 Line for `lin-recycle`, before its first sound run on a circuit: a kept direction costs a product and its place in the orthogonalisation, 20 of the 57 us of a whole direction (`logs/real_1_split.jsonl`). It stands if, for some number kept from 2 to 8, sweeps + 0.35 x kept directions are at most 0.9 of the sweeps without, on both `digital_pll` and `caravel_clocking`, with iterations within 1%. On a card a kept direction costs no wait but its product: there, applications alone at most 0.8.
 
 **The thinned inverse: the program is right.** `split.cpp` against the sweep on `digital_pll`: 4.8e-7 off with nothing cut (f32), 2.3e-5 at 1e-4, 3.2e-4 at 1e-3.
+
+**The thinned inverse by the clock** (`logs/fused_and_inverse.txt`, our Intel, alone, three rounds, medians, us an application; the held L cut at 1e-3):
+
+| | Sweep, 1 core; 2 | Inverse cut 1e-3 | Inverse cut 1e-2 |
+|---|---|---|---|
+| `logic_10k` | 67 to 71; 38 to 43 | 139; 73 | 90; 43 |
+| `digital_pll` | 66; 30 to 34 | 258; 161 | 188; 82 |
+
+So counting entries misled us: "taken" on a processor was wrong for one or two cores. The inverse reads its entries through an index at both ends, the sweep mostly runs of neighbours. It has no chain, so on 16 cores it may still win (188 / 16 = 12 us against the best split sweep's 18.4 on an EPYC): a price, not a time. For a card nothing changes. The 2-core sweeps spread by up to 1.6x between rounds, so read that column as a range.
+
+**ES-N2, fused products: discarded.** 1.10 to 1.15x in the median on the largest factor (`mgmt_protect`), line 1.15; the smaller factors' repeats spread over 1.3x and are not quoted.

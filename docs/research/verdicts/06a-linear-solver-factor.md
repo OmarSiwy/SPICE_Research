@@ -92,7 +92,7 @@ Reasoning behind [the topic file](../06-linear-solver.md) . Ids are the sources'
 - **What would improve or reopen it.** Next: tree-parallel plus tiled trunk on `housekeeping`'s pattern, 16 cores. Kill under 8x. This is the largest untaken gain for one thick circuit.
 - **Evidence.** [ESpice 09 N1](../sources/espice/09-after-the-levers.md#n1-the-dense-tail-as-a-tiled-factorization-on-every-lane), [ESpice 18](../sources/espice/18-lever-verdicts.md#verdicts), [r5 modal-batch](../sources/r5/modal-batch/REPORT.md#what-it-means-for-the-plan)
 
-### ES-N2 Fused multiply-add in the LU kernels: OPEN
+### ES-N2 Fused multiply-add in the LU kernels: DISCARDED
 
 - **What it is.** Every `w -= l * u` becomes one fused operation, in every path at once, so all paths keep the same bits as each other and every result moves in its last bits once.
 - **Reasoning.** ESpice deferred it until its kernel was compute bound, then deleted the switch because nothing used it. That condition is now met: our tile kernel runs at 99% of the no-FMA peak, so fusing would nearly halve its rectangle's time. The whole factor would gain less, since a fifth of peak is what it reaches. The width-1 oracle still works if it fuses too.
@@ -100,6 +100,8 @@ Reasoning behind [the topic file](../06-linear-solver.md) . Ids are the sources'
 - **Lesson.** Deleted in ESpice for having no reader, not for a measurement.
 - **What would improve or reopen it.** Next: compile the tile with `@mulAdd` and time a mesh replay. Kill under 1.15x whole factor. Owner's decision afterwards: every stored fixture moves once.
 - **Evidence.** [ESpice 09 N2](../sources/espice/09-after-the-levers.md#n2-fused-multiply-add-in-the-lu-kernels), [ESpice 18](../sources/espice/18-lever-verdicts.md#unbuilt-levers), [r5 audit-linear §2](../sources/r5/audit-linear/REPORT.md#2-verdicts)
+
+**2026-12-22, campaign.** The same dense fronts built with fused products and without (527 against 9 fused instructions in the two programs; an earlier test had compared two fused ones). On `mgmt_protect`, 4.1e9 products: 482 against 532 ms, 563 against 625, 499 against 575 by how supernodes are merged, 1.10 to 1.15x in the median, against a line of 1.15. On the two smaller factors the repeats spread by 1.3 to 1.5x and the order of the two changed, so no number is quoted. The kernel is bound by loads and stores as much as by arithmetic. A held run makes 12 to 24 factors, thinned and without tiles, so the whole run would not see it. [report](../../../research/campaign/matrix/REPORT.md).
 
 ### r5-S4 Multifrontal factor with 8-column panels and FMA: DISCARDED
 
