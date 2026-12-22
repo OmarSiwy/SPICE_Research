@@ -3242,8 +3242,9 @@ point the iteration would accept. No transient of the comparison pays for
 it: the iterations first put down to it, 3 to 5 on `sram_100` and up to 5
 on `logic_1k`, were rounding (SC6), and both take ngspice's count since. So the
 oracle for iterations is ngspice's count. Two cases exceed it: `ring_1k`
-(2) and `ring_10k` (4 of 5) by the wave-order start's last digits, since
-the continuation start removes them; the fifth of `ring_10k` is unexplained.
+(2) and `ring_10k` (3; 5 before the BSIM4 kernels). The wave-order start's
+last digits cause them: with the continuation start `ring_1k` had none and
+`ring_10k` one, which is unexplained.
 
 **SC5. ngspice's grid is the default; a more careful one is `Accuracy.trtol`, not another rule. Pending the owner's word.**
 With ngspice's grid the core makes ngspice's error, to 0.1 mV on the twelve
@@ -3292,9 +3293,14 @@ voltage moved, in VerA's `emitJunction`, which is where it belongs and would
 make this test idle.
 What it changed: the four meshes of the comparison take ngspice's points,
 rejections and iterations; `sram_100` goes from 357 iterations to ngspice's
-352, `logic_1k` from 1,181 to 1,180; the other 26 cases give the same bytes.
+352, `logic_1k` from 1,181 to 1,180; the other 26 cases give the same
+bytes on the six nodes read.
 The operating point, shooting, harmonic balance and the transient all ask
-the same function.
+the same function. The BSIM4 kernels limit with the same expression, so the
+same test holds there; with them the four meshes fail without it and take
+ngspice's counts with it.
+`bsim4_resistance_modes` is closed by this and not by the junction start:
+its circuit passes with this alone, and fails with the junction start alone.
 
 ## Operating-point starts and sweeps (round 5, plan step 3)
 

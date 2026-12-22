@@ -93,7 +93,7 @@ def card(name):
 
 # Newton iterations a transient takes beyond ngspice's, by case, and why (docs/DECISIONS.md SC4):
 # an iteration a FET voltage limit alone refused, or the wave-order start's last digits.
-EXTRA_ITERATIONS = {"ring_1k": 2, "ring_10k": 5}
+EXTRA_ITERATIONS = {"ring_1k": 2, "ring_10k": 3}
 SWINGING = None  # the watch list of a case that watches the nodes that switch
 
 
