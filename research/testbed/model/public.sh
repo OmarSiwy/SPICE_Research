@@ -21,9 +21,10 @@ if [ -n "${VERA_ZIG:-}" ]; then cp "$VERA_ZIG" bsim4va.zig; else
 fi
 mkdir -p vera
 cp "$root/src/vera/card.zig" "$root/src/vera/tables.zig" vera/
-cp "$root/src/vera/abi.zig" "$here/lib.zig" "$here/no_kernel.zig" .
+cp "$root/src/vera/abi.zig" "$here/lib.zig" .
+cp "$here/no_kernel.zig" kernel_folded.zig; cp "$here/no_kernel.zig" kernel_flags.zig   # Zig wants a file a module
 $zig build-lib -dynamic -OReleaseFast -fstrip -j1 -lc -mcpu=x86_64_v3 \
   --dep contract --dep vera_abi --dep generated --dep kernel_folded --dep kernel_flags -Mroot=lib.zig \
   "-Mcontract=$contract" -Mvera_abi=abi.zig --dep contract -Mgenerated=bsim4va.zig \
-  -Mkernel_folded=no_kernel.zig -Mkernel_flags=no_kernel.zig --cache-dir cache -femit-bin=libmodel.so
+  -Mkernel_folded=kernel_folded.zig -Mkernel_flags=kernel_flags.zig --cache-dir cache -femit-bin=libmodel.so
 ln -sf libmodel.so libroot.so
