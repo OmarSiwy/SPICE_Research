@@ -32,7 +32,7 @@ index f2f7a00..5777c38 100644
          if (repeat == 0) regions = sumRegions(&ledger, bottleneck.ledgerRows(session), &rows);
          if (repeat + 1 == repeats) last = report;
 diff --git a/src/device/assembly/root.zig b/src/device/assembly/root.zig
-index 2d49821..2cb43f3 100644
+index dd5a3be..b0a7668 100644
 --- a/src/device/assembly/root.zig
 +++ b/src/device/assembly/root.zig
 @@ -197,7 +197,12 @@ pub fn linearize(
@@ -46,9 +46,9 @@ index 2d49821..2cb43f3 100644
          run.gather(record.unknown_count, stage.unknowns, offsets, layout, lane_count, x, pool);
 +        ticks[0] += kernel.library.tick() - before;
          const cold = starting and record.limits;
+         const own = layout.widthOf(index, width);
          const all: run.Range = .{ .first = 0, .end = @as(usize, batch.instance_count) * lane_count };
-         const items: u64 = if (stage.bypass != null and !cold) bypass.linearize(&stage.bypass.?, index, batch, offsets, layout.entries, stage, pool, width) else every: {
-@@ -247,6 +252,8 @@ pub fn linearizeInstances(circuit: *const Circuit, layout: Layout, stage: *Stage
+@@ -248,6 +253,8 @@ pub fn linearizeInstances(circuit: *const Circuit, layout: Layout, stage: *Stage
  pub fn limitedLanes(circuit: *const Circuit, layout: Layout, stage: Stage, limited: []bool) void {
      const lane_count = stage.lane_count;
      assert(limited.len == lane_count);
@@ -94,7 +94,7 @@ index 2770f8a..43359a1 100644
              evaluate.call(&.{ .inputs = evaluate.inputs, .outputs = evaluate.outputs, .card = shared.card, .first = first, .end = end, .width = width, .iterate = shared.iterate, .places = shared.places });
          }
 diff --git a/src/run/root.zig b/src/run/root.zig
-index 2b48149..d662754 100644
+index 525b9db..d097db8 100644
 --- a/src/run/root.zig
 +++ b/src/run/root.zig
 @@ -28,6 +28,16 @@
@@ -114,7 +114,7 @@ index 2b48149..d662754 100644
  const assert = std.debug.assert;
  const Allocator = std.mem.Allocator;
  const core = @import("core");
-@@ -248,6 +258,7 @@ const Spine = struct {
+@@ -249,6 +259,7 @@ const Spine = struct {
          assert(pattern == sched.PatternId.from(0));
          assert(spine.topology == null);
          const scope = probe.begin(spine.io);
@@ -122,7 +122,7 @@ index 2b48149..d662754 100644
          spine.topology = build(spine.gpa, spine.session) catch |err| switch (err) {
              error.StructurallySingular => {
                  spine.structurally_singular = true;
-@@ -258,6 +269,8 @@ const Spine = struct {
+@@ -259,6 +270,8 @@ const Spine = struct {
                  return;
              },
          };
