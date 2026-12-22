@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The testbed's runner with the 10,000-transistor decks beside the shared cases.
 
-    TESTBED_DATA=<own folder> python3 own.py make            the attacks: decks, ngspice's answers, fine references
+    TESTBED_DATA=<own folder> python3 own.py make [all | <case> ...]    decks, ngspice's answers, fine references: the attacks, or all
     TESTBED_DATA=<own folder> python3 own.py bound <args>    testbed/bound.py
     TESTBED_DATA=<own folder> python3 own.py <args>          testbed/run.py, any arguments
 
@@ -99,10 +99,46 @@ def crowd():
 
 
 # Built to break a replay whose region of trust comes from what the device showed so far.
+def opamp(closed):
+    """The `iterations` batch's amplifier (its own.py): five transistors and a common-source stage, a follower or open."""
+    d = compare.Description()
+    d.vdc("vdd", "vdd", "0", compare.SUPPLY)
+    d.vdc("vbias", "bias", "0", 0.55)
+    minus = "out"
+    if closed:
+        d.vpulse("vin", "plus", "0", 0.55, 0.75, 0.2e-9, 20e-12, 20e-12, 1.8e-9, 4e-9)
+    else:
+        d.vpulse("vin", "plus", "0", 0.57, 0.63, 0.2e-9, 20e-12, 20e-12, 1.8e-9, 4e-9)
+        d.vdc("vref", "minus", "0", 0.6)
+        minus = "minus"
+    d.m("nch", 3.2, "tail", "bias", "0", "0")
+    d.m("nch", 3.2, "mirror", minus, "tail", "0")
+    d.m("nch", 3.2, "first", "plus", "tail", "0")
+    d.m("pch", 1.6, "mirror", "mirror", "vdd", "vdd")
+    d.m("pch", 1.6, "first", "mirror", "vdd", "vdd")
+    d.m("pch", 6.4, "out", "first", "vdd", "vdd")
+    d.m("nch", 6.4 if closed else 4, "out", "bias", "0", "0")
+    if closed:
+        d.c("out", "zero", 10e-15)
+        d.r("zero", "first", 1e3)
+    d.c("out", "0", 5e-15)
+    return compare.with_analysis(d, ("tran", 10e-12, 4e-9))
+
+
+def analog_chain():
+    """The `iterations` batch's eight inverters at their threshold: a gain of 23 a stage."""
+    d = compare.Description()
+    d.vdc("vdd", "vdd", "0", compare.SUPPLY)
+    d.vpulse("vin", "in", "0", 0.56, 0.572, 0.1e-9, 20e-12, 20e-12, 0.9e-9, 2e-9)
+    inverters(d, 8)
+    return compare.with_analysis(d, ("tran", 10e-12, 2e-9))
+
+
+GAIN = {"opamp_loop": lambda: opamp(True), "opamp_open": lambda: opamp(False), "chain_analog": analog_chain}
 ATTACKS = {"sleeper": sleeper, "latch": latch, "crossing": crossing, "snap": snap, "crowd": crowd}
 RECORD = os.path.join(HERE, "cases.json")
 shared = cases.describe
-cases.describe = lambda name: ATTACKS[name]() if name in ATTACKS else shared(name)
+cases.describe = lambda name: (ATTACKS | GAIN)[name]() if name in ATTACKS | GAIN else shared(name)
 
 GROUPS = {"attack": (list(ATTACKS), list(ATTACKS)),
           "big": (["tran_chain_10k", "logic_10k"], ["tran_chain_10k", "logic_10k", "sram_10k", "ring_10k", "tran_post_2k"]),
@@ -113,8 +149,12 @@ if __name__ == "__main__":
         import json
         cases.RECORD = RECORD
         record = json.load(open(RECORD)) if os.path.exists(RECORD) else {}
-        for name in ATTACKS:
-            cases.make(name, False, record)
+        names = sys.argv[2:] or list(ATTACKS)
+        if names == ["all"]:
+            names = list(ATTACKS) + GROUPS["big"][1] + GROUPS["gain"][1]
+        for name in names:
+            if not os.path.exists(os.path.join(cases.DATA, "cases", name + ".fine")):
+                cases.make(name, False, record)
         sys.exit()
     cases.GROUPS.update(GROUPS)
     cases.TRANSIENT = cases.TRANSIENT + tuple(GROUPS)
