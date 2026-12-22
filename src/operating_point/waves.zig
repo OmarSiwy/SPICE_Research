@@ -1,6 +1,7 @@
 //! P4's pass over one lane batch (registered item 7): the iterate at the
 //! start point in; out, the point ordinary Newton starts from. The DC
-//! Jacobian at two probe points gives the graph (`wave_order.Waves`); each
+//! graph comes from the step-size plane and each device's DC pattern
+//! under its card, with no evaluation (`wave_order.Waves`); each
 //! wave's components are then solved in order, every earlier wave final:
 //! Newton on a component's own unknowns, its rows' residual and Jacobian
 //! read from the instances on those rows alone (`assembly.linearizeInstances`)
@@ -67,7 +68,7 @@ const Range = struct { batch: u32, first: u32, end: u32 };
 /// What the pass looks up per row and per slot, built once per lane batch.
 const Tables = struct {
     /// Row `r` is touched by instances `touching[row_starts[r] .. row_starts[r + 1]]`
-    /// (those with a current term there live at a probe), each `batch << 32 | instance`.
+    /// (those whose current term there is live at DC), each `batch << 32 | instance`.
     row_starts: []u32,
     touching: []u64,
     /// Row `r` holds slots `row_slots[slot_starts[r] .. slot_starts[r + 1]]`,
@@ -242,42 +243,14 @@ pub fn start(comptime T: type, gpa: Allocator, pass: Pass(T)) Allocator.Error!Ce
     assert(pass.planes.lane_count == lanes);
     const pattern = pass.system.conductance.pattern;
 
-    // The DC graph: the Jacobian's slots nonzero in some lane at one of two
-    // probe points, each unknown spread over the sources' range and then
-    // mirrored in it. At the start point every node sits at zero, where a
-    // MOS has no drain voltage and so no transconductance either: a probe
-    // there would cut every gate's edge.
+    // A cold start's seed is Newton's, not the pass's: start from `x`.
+    assembly.seedLimits(pass.circuit, pass.layout, pass.stage, pass.x, pass.pool);
+    const currents = pass.system.currents.iteration;
     const dc = try gpa.alloc(bool, pattern.slotCount());
     defer gpa.free(dc);
-    @memset(dc, false);
-    // The iteration devices' current terms nonzero at a probe: an instance
-    // whose terms on a row are all zero carries no DC current there (a gate).
-    const currents = pass.system.currents.iteration;
     const live = try gpa.alloc(bool, currents.terms.len);
     defer gpa.free(live);
-    @memset(live, false);
-    const probe_point = try gpa.alloc(f64, pass.x.len);
-    defer gpa.free(probe_point);
-    var span: f64 = 0;
-    for (pass.circuit.voltage_sources.volts) |volts| span = @max(span, @abs(volts));
-    if (span == 0) span = 1;
-    for ([_]bool{ false, true }) |mirrored| {
-        for (0..n) |unknown| {
-            const spread = probeFraction(unknown);
-            @memset(probe_point[unknown * lanes ..][0..lanes], span * if (mirrored) 1 - spread else spread);
-        }
-        @memset(probe_point[n * lanes ..], 0);
-        assembly.seedLimits(pass.circuit, pass.layout, pass.stage, probe_point, pass.pool);
-        assembly.linearize(.iteration, pass.circuit, pass.layout, pass.stage, probe_point, pass.pool, pass.width, pass.site);
-        T.assemble(pass.system, pass.stage.*, pass.planes, probe_point[0 .. n * lanes], pass.pool, pass.width, pass.site);
-        for (dc, 0..) |*flag, slot| {
-            for (pass.planes.jacobian[slot * lanes ..][0..lanes]) |value| flag.* = flag.* or value != 0;
-        }
-        for (currents.terms, live) |term, *flag| {
-            for (pass.stage.cells[@as(usize, term.cell) * lanes ..][0..lanes]) |value| flag.* = flag.* or value != 0;
-        }
-    }
-    assembly.seedLimits(pass.circuit, pass.layout, pass.stage, pass.x, pass.pool);
+    try dcGraph(T, gpa, pass, dc, live);
     const site = pass.site;
     const built = probe.begin(site.io);
     var waves = Waves.init(gpa, pattern, dc) catch |failure| switch (failure) {
@@ -321,6 +294,59 @@ pub fn start(comptime T: type, gpa: Allocator, pass: Pass(T)) Allocator.Error!Ce
 }
 
 // ---- private ----
+
+/// The DC graph of `pass`'s circuit, without evaluating it: `dc` holds each
+/// Jacobian slot that a linear element's step-size entry fills (nonzero in
+/// some lane) or that a device's term reaches through its card's DC
+/// pattern (`device.dcPatternOf`: a MOS gate row has none), and `live`
+/// each current term whose instance's row carries a DC current, so a gate's
+/// instance is not evaluated for the wave that drives it. Allocates the
+/// patterns from `gpa` and frees them before it returns. Errors: `OutOfMemory`.
+/// Asserts the sizes of `dc` and `live`.
+fn dcGraph(comptime T: type, gpa: Allocator, pass: Pass(T), dc: []bool, live: []bool) Allocator.Error!void {
+    const lanes = pass.stage.lane_count;
+    const jacobian = pass.system.jacobian;
+    const currents = pass.system.currents.iteration;
+    assert(dc.len == pass.system.conductance.pattern.slotCount());
+    assert(live.len == currents.terms.len);
+    for (dc, 0..) |*flag, slot| {
+        flag.* = false;
+        for (pass.planes.conductance_step[slot * lanes ..][0..lanes]) |value| flag.* = flag.* or value != 0;
+    }
+    // Per batch, its card's DC pattern: one mask per unknown, at `first[batch]`.
+    const batches = pass.circuit.batches;
+    const first = try gpa.alloc(u32, batches.len + 1);
+    defer gpa.free(first);
+    first[0] = 0;
+    for (batches, 0..) |batch, index| first[index + 1] = first[index] + device.layoutOf(device.kindOf(batch)).unknown_count;
+    const rows = try gpa.alloc(u64, first[batches.len]);
+    defer gpa.free(rows);
+    for (batches, 0..) |batch, index| device.dcPatternOf(batch, rows[first[index]..first[index + 1]]);
+    for (jacobian.slots, 0..) |slot, segment| {
+        for (jacobian.conductance.terms[jacobian.conductance.segment_starts[segment]..jacobian.conductance.segment_starts[segment + 1]]) |term| {
+            const output = outputOf(pass.circuit, pass.layout, term.cell);
+            assert(output.output.plane == .g);
+            const pattern = rows[first[output.batch] + output.output.row];
+            dc[slot] = dc[slot] or pattern >> @intCast(output.output.column) & 1 != 0;
+        }
+    }
+    for (currents.terms, live) |term, *flag| {
+        const output = outputOf(pass.circuit, pass.layout, term.cell);
+        assert(output.output.plane == .f);
+        flag.* = rows[first[output.batch] + output.output.row] != 0;
+    }
+}
+
+/// The batch and the staged output a staging cell holds, as `layoutOf`'s
+/// record lists it.
+fn outputOf(circuit: *const Circuit, layout: assembly.Layout, cell: u32) struct { batch: u32, output: device.abi.Output } {
+    const batch: u32 = @intCast(instanceOf(layout, cell) >> 32);
+    const offsets = layout.offsets[batch];
+    const record = device.layoutOf(device.kindOf(circuit.batches[batch]));
+    const position = (cell - offsets.first_cell) / offsets.instance_count;
+    assert(position < record.linearize_count);
+    return .{ .batch = batch, .output = record.outputs[position] };
+}
 
 /// One Newton step of one component in every lane, from the staged cells
 /// of its instances: its rows' residual and Jacobian, a dense solve, the
@@ -408,18 +434,6 @@ fn instanceOf(layout: assembly.Layout, cell: u32) u64 {
     return @as(u64, low) << 32 | (cell - offsets.first_cell) % offsets.instance_count;
 }
 
-/// A fraction in [0, 1) that spreads the unknowns of a probe point: a
-/// fixed hash of the unknown's index (splitmix64's finaliser).
-fn probeFraction(unknown: usize) f64 {
-    var bits: u64 = @as(u64, unknown) *% 0x9e37_79b9_7f4a_7c15;
-    bits = (bits ^ (bits >> 30)) *% 0xbf58_476d_1ce4_e5b9;
-    bits = (bits ^ (bits >> 27)) *% 0x94d0_49bb_1331_11eb;
-    bits ^= bits >> 31;
-    const fraction = @as(f64, @floatFromInt(bits >> 11)) / (1 << 53);
-    assert(fraction >= 0);
-    assert(fraction < 1);
-    return fraction;
-}
 
 /// The signed sum of segment `segment` of `map`'s terms at lane `lane`, in term order.
 fn pulledSum(map: device.staging.PullMap, segment: u32, cells: []const f64, lane: usize, lanes: u32) f64 {

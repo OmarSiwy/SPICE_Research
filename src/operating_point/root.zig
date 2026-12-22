@@ -255,7 +255,7 @@ pub fn Batch(comptime T: type) type {
                 if (batch.holds.len > held) batch.ladder.hold(lane);
             }
             @memset(batch.x, 0);
-            assembly.seedLimits(context.circuit, context.layout, &batch.stage, batch.x, context.pool);
+            assembly.seedJunctions(context.circuit, context.layout, &batch.stage, batch.x, context.pool);
         }
 
         /// The step-size plane, once per batch: its batches linearised at

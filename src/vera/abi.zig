@@ -30,7 +30,7 @@ const std = @import("std");
 /// The ABI's version. It is part of every symbol, so a core and a library
 /// built from different versions of this file do not link, and every
 /// layout records it, so a library that links is checked at start.
-pub const version: u32 = 1;
+pub const version: u32 = 2;
 
 /// What a card or instance entry answers.
 pub const Status = enum(u8) {
@@ -87,6 +87,12 @@ pub const Layout = extern struct {
     generator_count: u8,
     /// Whether `limit` moves a point; when false the core never calls it.
     limits: bool,
+    /// Whether the wide entries evaluate several points per call (the model
+    /// is exact per point in a batch); when false they run one at a time.
+    batched: bool,
+    /// The unknowns a cold start sets (`seed`), a subset of those `limit`
+    /// may move; zero for a model that sets none.
+    seeds: u64,
     /// `f64` words of a prepared card.
     word_count: u32,
     /// Committed state fields: one column each, defaults in `state_defaults`.
@@ -118,15 +124,23 @@ pub const Chunk = extern struct {
     card: [*]const f64,
     first: usize,
     end: usize,
+    /// Per element, its region signature (the decisions its evaluation
+    /// took): a wide entry groups the chunk's points by the signatures it
+    /// finds and writes each point's new one; null for none. Grouping only
+    /// saves runs: every element's outputs are its own either way.
+    regions: ?[*]u16 = null,
 };
 
 /// Every entry point of one model, the description both halves are
 /// generated from. Evaluation entries take a `Chunk` whose inputs are, in
 /// order: the unknowns, the instance fields, the committed state (`limit`:
-/// the unknowns at the iterate, at the previous point, then the fields).
-/// Their outputs: `linearize` and `residual` the layout's outputs of that
-/// mode; `limit` the point, one column per unknown; `accept` the state
-/// after the point; `noise` one density per generator.
+/// the unknowns at the iterate, at the previous point, then the fields;
+/// `seed`: the fields). Their outputs: `linearize` and `residual` the
+/// layout's outputs of that mode, and so their `_w4` and `_w8` forms, which
+/// evaluate 4 and 8 points per call with the same bits per element;
+/// `limit` the point, one column per unknown; `seed` the cold-start point,
+/// one column per unknown, of which those in `seeds` are set; `accept` the
+/// state after the point; `noise` one density per generator.
 pub const Entries = struct {
     layout: *const Layout,
     /// Writes VerA's defaults into a card of `word_count` words.
@@ -139,8 +153,15 @@ pub const Entries = struct {
     instance: *const fn (fields: [*]f64, name: [*]const u8, name_len: usize, value: f64) callconv(.c) Status,
     /// Per unknown of a prepared card, the unknown it merges into: itself for none.
     collapse: *const fn (card: [*]const f64, roots: [*]u8) callconv(.c) void,
+    /// Per row, the unknowns its current depends on at DC with a prepared card.
+    dc_pattern: *const fn (card: [*]const f64, rows: [*]u64) callconv(.c) void,
     linearize: *const fn (chunk: *const Chunk) callconv(.c) void,
+    linearize_w4: *const fn (chunk: *const Chunk) callconv(.c) void,
+    linearize_w8: *const fn (chunk: *const Chunk) callconv(.c) void,
     residual: *const fn (chunk: *const Chunk) callconv(.c) void,
+    residual_w4: *const fn (chunk: *const Chunk) callconv(.c) void,
+    residual_w8: *const fn (chunk: *const Chunk) callconv(.c) void,
+    seed: *const fn (chunk: *const Chunk) callconv(.c) void,
     limit: *const fn (chunk: *const Chunk) callconv(.c) void,
     accept: *const fn (chunk: *const Chunk) callconv(.c) void,
     noise: *const fn (chunk: *const Chunk) callconv(.c) void,

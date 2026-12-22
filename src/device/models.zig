@@ -156,6 +156,8 @@ fn layoutFrom(comptime D: type) abi.Layout {
         .field_count = fields.len,
         .generator_count = generators.len,
         .limits = contract.declares(D, .limit),
+        .batched = false,
+        .seeds = contract.seeds(D),
         .word_count = @typeInfo(D.Model).@"struct".field_names.len,
         .state_count = state_fields.len,
         .linearize_count = outputs.len,

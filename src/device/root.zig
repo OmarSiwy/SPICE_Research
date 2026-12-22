@@ -71,6 +71,8 @@ pub const productionCard = batch.productionCard;
 pub const kindOf = batch.kindOf;
 /// The card of a circuit batch, typed.
 pub const modelOf = batch.modelOf;
+/// The DC pattern of a circuit batch's card.
+pub const dcPatternOf = batch.dcPatternOf;
 /// The value plane a model stamps.
 pub const plane = batch.plane;
 /// The instance fields that determine an evaluation of a model.

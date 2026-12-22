@@ -18,6 +18,7 @@
 //!     - `pub fn deinit(stage: *Stage, gpa: Allocator) void`
 //!     - `pub fn field(stage: Stage, offsets: Offsets, index: u8) []f64`
 //!     - `pub fn setField(stage: *Stage, batch: BatchId, offsets: Offsets, index: u8, element: usize, value: f64) void`
+//!     - `pub fn regionColumn(stage: Stage, offsets: Offsets) []u16`
 //!     - `pub fn stateColumn(stage: Stage, plane: []f64, offsets: Offsets, index: u32) []f64`
 //! - `pub const Bypass = enum`: whether a lane batch's `linearize` evaluates every instance.
 //! - `pub const Remembered = struct`: what bit-equal bypass keeps for one lane batch.
@@ -42,8 +43,9 @@ const BatchId = core.circuit.BatchId;
 
 /// Where one batch sits in the layout, in columns of `instance_count`
 /// entries: its unknown columns, its field columns, its committed state
-/// columns and its staging cells.
-pub const Offsets = struct { first_unknown: u32, first_field: u32, first_state: u32, first_cell: u32, instance_count: u32 };
+/// columns and its staging cells; and its one column of per-element
+/// region signatures, at `first_instance`.
+pub const Offsets = struct { first_unknown: u32, first_field: u32, first_state: u32, first_cell: u32, first_instance: u32, instance_count: u32 };
 
 /// The offsets of every batch and the gather tape, built once per topology.
 /// Cells are laid out for `linearize`; `residual` stages into the first
@@ -63,6 +65,8 @@ pub const Layout = struct {
     state_count: u32,
     /// Staging cells of all batches together.
     cell_count: u32,
+    /// Instances of all batches together.
+    instance_count: u32,
 
     /// Lays out `circuit`: unknown `u` reads plane entry `u`, as the
     /// circuit numbers its unknowns. Caller owns the layout and must
@@ -74,14 +78,17 @@ pub const Layout = struct {
         var fields: u64 = 0;
         var states: u64 = 0;
         var cells: u64 = 0;
+        var instances: u64 = 0;
         for (circuit.batches, offsets) |batch, *row| {
             row.* = .{
                 .first_unknown = @intCast(unknowns),
                 .first_field = @intCast(fields),
                 .first_state = @intCast(states),
                 .first_cell = @intCast(cells),
+                .first_instance = @intCast(instances),
                 .instance_count = batch.instance_count,
             };
+            instances += batch.instance_count;
             unknowns += @as(u64, batch.terminal_count + batch.internal_count) * batch.instance_count;
             fields += @as(u64, batch.field_count) * batch.instance_count;
             states += @as(u64, stateCount(batch)) * batch.instance_count;
@@ -116,6 +123,7 @@ pub const Layout = struct {
             .field_count = @intCast(fields),
             .state_count = @intCast(states),
             .cell_count = @intCast(cells),
+            .instance_count = @intCast(instances),
         };
     }
 
@@ -161,9 +169,16 @@ pub const Stage = struct {
     /// call, its inputs then its outputs. Holds the most any production
     /// batch of the circuit needs (`columnsNeeded`).
     columns: [][*]f64,
+    /// Per element of every batch, the region signature its last wide
+    /// evaluation left (`kernel.library`): what the next one groups its
+    /// points by. Zero until then; only production batches write it.
+    regions: []u16,
     /// Bit-equal bypass's planes, when the lane batch runs with it;
     /// `linearize` evaluates every instance without them.
     bypass: ?Remembered = null,
+    /// Whether `limited` holds a cold start (`assembly.seedJunctions`): the
+    /// next `linearize` evaluates each limiting batch there, unlimited.
+    junction_start: bool = false,
 
     /// Allocates the planes for `lane_count` lanes and copies every
     /// instance field of `circuit` to every lane. With `.bit_equal` it also
@@ -190,6 +205,9 @@ pub const Stage = struct {
         for (circuit.batches) |batch| needed = @max(needed, columnsNeeded(batch));
         const columns = try gpa.alloc([*]f64, needed);
         errdefer gpa.free(columns);
+        const regions = try gpa.alloc(u16, @as(usize, layout.instance_count) * lane_count);
+        errdefer gpa.free(regions);
+        @memset(regions, 0);
         for (circuit.batches, layout.offsets) |batch, row| {
             const lanes = fields[@as(usize, row.first_field) * lane_count ..][0 .. batch.values.len * lane_count];
             for (batch.values, 0..) |value, entry| @memset(lanes[entry * lane_count ..][0..lane_count], value);
@@ -198,7 +216,7 @@ pub const Stage = struct {
             .none => null,
             .bit_equal => try .init(gpa, circuit, layout, lane_count),
         };
-        var stage: Stage = .{ .lane_count = lane_count, .unknowns = unknowns, .fields = fields, .cells = cells, .limited = limited, .state = state, .columns = columns, .bypass = remembered };
+        var stage: Stage = .{ .lane_count = lane_count, .unknowns = unknowns, .fields = fields, .cells = cells, .limited = limited, .state = state, .columns = columns, .regions = regions, .bypass = remembered };
         for (circuit.batches, layout.offsets) |batch, row| {
             const record = device.layoutOf(device.kindOf(batch));
             for (record.state_defaults[0..record.state_count], 0..) |default, index| {
@@ -216,6 +234,7 @@ pub const Stage = struct {
         gpa.free(stage.cells);
         gpa.free(stage.limited);
         gpa.free(stage.columns);
+        gpa.free(stage.regions);
         stage.state.deinit(gpa);
         if (stage.bypass) |*remembered| remembered.deinit(gpa);
         stage.* = undefined;
@@ -245,6 +264,16 @@ pub const Stage = struct {
             remembered.remembered[batch.index()] = false;
             remembered.own_fields[batch.index()] = true;
         }
+    }
+
+    /// The region column of the batch at `offsets`: one signature per
+    /// instance and lane.
+    /// Asserts that the column lies inside the plane.
+    pub fn regionColumn(stage: Stage, offsets: Offsets) []u16 {
+        const first = @as(usize, offsets.first_instance) * stage.lane_count;
+        const len = @as(usize, offsets.instance_count) * stage.lane_count;
+        assert(first + len <= stage.regions.len);
+        return stage.regions[first..][0..len];
     }
 
     /// State field `index` of the batch at `offsets` in `plane`, the
@@ -428,5 +457,5 @@ pub fn columnsNeeded(batch: Batch) usize {
 }
 
 comptime {
-    assert(@sizeOf(Offsets) == 20);
+    assert(@sizeOf(Offsets) == 24);
 }

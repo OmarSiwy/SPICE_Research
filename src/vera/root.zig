@@ -13,8 +13,9 @@
 //! - `pub fn exportModel(comptime V: type, comptime name: [:0]const u8, comptime prefix: []const u8) void`: exports every entry of device `V`.
 //! - `pub fn Model(comptime V: type, comptime name: [:0]const u8) type`: the entries of device `V`, one declaration per field of `abi.Entries`.
 //!     - `pub const layout: abi.Layout`
-//!     - `pub const initialize`, `set`, `finish`, `instance`, `collapse`: the card entries (`card.zig`).
-//!     - `pub const linearize`, `residual`, `limit`, `accept`, `noise`: the chunk entries (`evaluate.zig`).
+//!     - `pub const initialize`, `set`, `finish`, `instance`, `collapse`, `dc_pattern`: the card entries (`card.zig`).
+//!     - `pub const linearize`, `linearize_w4`, `linearize_w8`, `residual`, `residual_w4`, `residual_w8`,
+//!       `seed`, `limit`, `accept`, `noise`: the chunk entries (`evaluate.zig`).
 
 const std = @import("std");
 const abi = @import("vera_abi");
@@ -52,8 +53,14 @@ pub fn Model(comptime V: type, comptime name: [:0]const u8) type {
         pub const finish = C.finish;
         pub const instance = C.instance;
         pub const collapse = C.collapse;
+        pub const dc_pattern = C.dcPattern;
         pub const linearize = E.linearize;
+        pub const linearize_w4 = E.linearizeW4;
+        pub const linearize_w8 = E.linearizeW8;
         pub const residual = E.residual;
+        pub const residual_w4 = E.residualW4;
+        pub const residual_w8 = E.residualW8;
+        pub const seed = E.seed;
         pub const limit = E.limit;
         pub const accept = E.accept;
         pub const noise = E.noise;

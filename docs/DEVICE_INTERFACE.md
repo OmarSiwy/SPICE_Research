@@ -99,6 +99,9 @@ test fails if a tag of `Declaration` is missing from it.
 | `min_response_delay` | `fn (model: Model) f64` | The least time between an input event and an output change of a digital block, in seconds: the lookahead S2 needs | checked |
 | `limit_reads`, `limit_writes` | `Mask` | The unknowns limiting reads and may change (supersets) | checked |
 | `limit` | `fn (comptime F, x: [n]F.V, previous: [n]F.V, model, instance) struct { x: [n]F.V, limited: F.Mask }` | Limiting of `x` against the point the device was last evaluated at, per lane, with the lanes it changed. EM1 declares it (`DEVpnjlim` on both junctions), SQL too (`DEVfetlim` on its gate, `DEVlimvds` on its drain, in `mos1load.c`'s order); `assembly.linearize` runs it through `kernel.limit` and carries the currents back to the iterate (docs/DECISIONS.md L3) | built |
+| `seeds` | `Mask` | The unknowns a cold start sets: SPICE's junction start (`MODEINITJCT`), so that Newton's first iteration meets every junction where it conducts rather than at 0 V. Inside `limit_writes`; comes with `seed` and refines `limit` | built |
+| `seed` | `fn (comptime F, model, instance: contract.Lanes(Instance, F.V)) [unknown_count]F.V` | The cold-start point: the value of each unknown of `seeds` at the first iteration of a solve from no earlier point (`assembly.seedJunctions`); the other entries are not read | built |
+| `dcPattern` | `fn (model: Model) [unknown_count]Mask` | Per row of `jac_rows`, the unknowns its current depends on at DC under card `model`: inside `jac_pattern[row]`, and empty for a row that carries no DC current under that card (a MOS gate whose card has no gate current). What the wave-order start (P4) builds its DC graph from. Absent, `jac_pattern` | built |
 | `batch_lead` | `bool` | The body decides per point (the lead protocol of VerA) | refused when true |
 | `region` | `fn (comptime S, x, model, instance[, state]) S.V` | The region signature per point, an exact small integer. Refines `batch_lead` | checked |
 
@@ -106,8 +109,9 @@ A device that declares `State` takes `state: contract.Lanes(State, S.V)` as
 the last parameter of `eval` and of every function above except `limit` and
 `min_response_delay`; `[, state]` marks it where a row spells it out. Groups that only make sense together are declared together or not
 at all: `q`, `q_pattern`, `q_stamps`; `noise`, `noise_generators`; `limit`,
-`limit_reads`, `limit_writes`; `State`, `accept`. A refinement needs what it
-refines.
+`limit_reads`, `limit_writes`; `State`, `accept`; `seeds`, `seed`. A
+refinement needs what it refines. Every hand-written model declares
+`dcPattern`, and each that limits declares `seeds` (`tests/devices.zig`).
 
 ## 3. Scalar families
 
@@ -328,6 +332,8 @@ is unchanged.
 | V18 | **Noise as a function of frequency** (or white and flicker parts with `ef` per generator), and correlation as data | This contract's `noise` has no frequency, so flicker, table and correlated generators are not mapped (DECISIONS M10) | Granularity: the host can price one generator at one frequency |
 | V19 | **`$mfactor` applied by the device**, or declared as the host's in the contract | VerA leaves the scaling of every row, charge and noise density to its host (LRM 6.3.6); the mapping does it (M9) | Coupling: no host-written factor the device ignores |
 | V16 | **No `vera_version`, `setup`, `derive`, `Setup` in a hand-written device** | The five models compute everything from the card by value; a generated device reaches this contract through an adapter that runs VerA's card-time hooks once per card on the host and passes the result as the kernel's parameters (not built) | Coupling: the kernel never sees a setup cache |
+| V21 | **A cold-start `seed` with its mask, on every device** (`seed_writes`, the unknowns `seed` sets; an empty one where nothing is seeded) | Newton's junction start (ngspice's `MODEINITJCT`): plain Newton from all zeros meets a MOS with no conductance and a junction with no current, and gave up after 2 to 3 iterations on the comparison's chains where ngspice converges in 26 to 30 (research/vs-ngspice finding 3). The mask makes the seeded set a declaration, not a run-time null per unknown | Granularity: the host can seed without limiting. Coupling: no optional per unknown the host must test |
+| V22 | **A DC pattern per card** (`contract.dcPattern`: per row, the unknowns its current depends on at DC under a given card) | P4 builds its DC graph from the system's pattern, where a MOS gate row is structurally present, and so evaluated every device twice at two probe points to find the zeros (decision RM5; 2 evaluations an instance) | Redundancy: the direct route to what the probes inferred. Retention: none, a function of the card |
 | V20 | **One divide per `div` in the derivative lanes**: the reference family forms a quotient's derivative lanes with the one reciprocal of the denominator it already has, not a divide per lane | Research item 10 (research/bottlenecks/REPORT.md section 2; round 4 M3): a BSIM4 dual `evalQ` runs 247 `divsd`, 8 `divpd` and 32 `sqrtsd` (callgrind), about 1,000 cycles on the divider, at most the divide share (16 to 19%) of evaluation. Rounding class on the Jacobian only; the values keep their bits. V6 (`ddx` per point, research item 8) is the other evaluation request the research ranks | Redundancy: one reciprocal serves every lane of a quotient |
 
 What stays as VerA has it: forward-mode lanes typed by dependency set
@@ -356,7 +362,7 @@ reshaping the contract (brief 4.4):
 - `dq_since_commit` in `f64` (B8);
 - `eval_delta` against an `f64` anchor (A3, H1 only);
 - the output-waveform descriptor of a digital block (V13);
-- VerA's `seed` (the cold-start value of a limited unknown), for the Newton builder to take or replace with P4.
+
 
 ## 9. VerA-generated devices: the temporary mapping
 
@@ -386,7 +392,8 @@ each part names the request of section 7 that removes it:
 | Instances | `mfactor` is the instance field; geometry is on VerA's card, so one batch per geometry | V2 |
 | Internal unknowns | VerA's `U`; the card's `collapse` is the batch's merges, applied by the circuit (M8) | V17 |
 | `SimState` | VerA's DC operating point, `SimState{}` (M6) | V1 |
-| Families and `ddx` | one point per element of a chunk in VerA's reference family with `collapse_applied`; width 1 (M7, ML2) | V6 |
+| Families and `ddx` | one point per element of a chunk in VerA's reference family with `collapse_applied` at width 1; at widths 4 and 8, VerA's batch family (`RefBatch`) with the lead protocol, the chunk's points grouped by the region signature each left at its last evaluation, every element's bits its width-1 bits (VW1 to VW3) | V6 (answered in the fork) |
+| The cold start and the DC pattern | the library's `seed` entry over VerA's `seed` and `seed_writes`; its `dc_pattern` entry over VerA's `contract.dcPattern` of the collapsed device | V21, V22 (answered in the fork) |
 | The Jacobian | VerA's lanes plus its `jac_const` partials | V4 |
 | Limiting | VerA's `limit` per point; `converged` false is a limited lane | V1 |
 | State | VerA's remembered `Instance` fields and its `State` as columns; `accept` is `updateState` then `stateCtl(.commit)` (M5) | V10 |
@@ -399,8 +406,8 @@ docs/REQUESTS.md): a model's transient charges that read `iteration` or
 `stateCtl(.query)` and `request_reject_at` (V12), breakpoints (V11),
 `setupInstance` and `mutable_eval` (a compile error names them), a
 remembered field that is an array or an integer wider than 53 bits (a
-compile error names its type; V3), more than 64 unknowns or charge sites
-(a core device's mask), and VerA's `seed` (section 8, room). Of the 86
+compile error names its type; V3), and more than 64 unknowns or charge
+sites (a core device's mask). Of the 86
 models ESpice builds, all generate on Zig 0.17.1 and 50 map; 17 declare
 `setupInstance` (BSIM-CMG, BSIM-SOI, HiSIM, the lossy lines), 18 remember
 an array or a 64-bit integer (the delays, Laplace and pole sources,

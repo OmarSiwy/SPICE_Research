@@ -19,6 +19,7 @@
 //! - `pub fn productionCard(builder: *Builder, kind: Kind, model_card: []const f64, instance_capacity: u32) Allocator.Error!ProductionCard`
 //! - `pub fn kindOf(batch: Batch) Kind`: the model of a circuit batch.
 //! - `pub fn modelOf(comptime kind: HandWritten, batch: Batch) Device(kind).Model`: its card, typed.
+//! - `pub fn dcPatternOf(batch: Batch, rows: []u64) void`: its card's DC pattern, per row.
 //! - `pub fn plane(comptime D: type) ValuePlane`: the value plane a device stamps.
 //! - `pub fn classFields(comptime D: type) u64`: the instance fields that determine an evaluation.
 
@@ -155,6 +156,24 @@ pub fn modelOf(comptime kind: HandWritten, batch: Batch) Device(kind).Model {
     var model: D.Model = undefined;
     inline for (fields, 0..) |field, index| @field(model, field) = batch.card[index];
     return model;
+}
+
+/// Writes into `rows`, one mask per unknown of the batch's model, the
+/// unknowns each row's current depends on at DC under the batch's card:
+/// the model's `dcPattern` (`contract.dcPattern`), from its library for a
+/// production model. Cost: a production model's library evaluates its
+/// device three times; a hand-written one reads a table.
+/// Asserts that `rows` holds one mask per unknown of the model.
+pub fn dcPatternOf(batch: Batch, rows: []u64) void {
+    const kind = kindOf(batch);
+    assert(rows.len == models.layoutOf(kind).unknown_count);
+    if (models.handWrittenOf(kind)) |hand| switch (hand) {
+        inline else => |model| {
+            const D = Device(model);
+            for (rows, contract.dcPattern(D, modelOf(model, batch))) |*row, mask| row.* = mask;
+        },
+    } else models.entriesOf(kind).dc_pattern(batch.card.ptr, rows.ptr);
+    if (rows.len < 64) for (rows) |row| assert(row >> @intCast(rows.len) == 0);
 }
 
 /// The value plane device `D` stamps: the step-size plane when neither

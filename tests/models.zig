@@ -92,19 +92,29 @@ fn call(entry: *const fn (*const abi.Chunk) callconv(.c) void, card: []const f64
     };
 }
 
+/// The default of evaluation input `index` past the unknowns of `record`:
+/// an instance field's, then a state field's.
+fn defaultInput(record: *const abi.Layout, index: usize) f64 {
+    const field = index - record.unknown_count;
+    return if (field < record.field_count) record.field_defaults[field] else record.state_defaults[field - record.field_count];
+}
+
 /// The inputs of one evaluation of `record`: unknowns, fields and state.
 fn inputCount(record: *const abi.Layout) usize {
     return @as(usize, record.unknown_count) + record.field_count + record.state_count;
 }
 
-/// The central difference, by its column and with step `h`, of the
-/// residual-only output that `output` differentiates.
-fn difference(kind: device.Kind, card: []const f64, in: [columns_max]f64, output: abi.Output, h: f64) f64 {
+/// The central difference, by its column with every unknown `roots`
+/// merges with it and with step `h`, of the residual-only output that
+/// `output` differentiates.
+fn difference(kind: device.Kind, card: []const f64, in: [columns_max]f64, output: abi.Output, roots: []const u8, h: f64) f64 {
     const record = device.layoutOf(kind);
     var up = [1][columns_max]f64{in};
     var down = [1][columns_max]f64{in};
-    up[0][output.column] += h;
-    down[0][output.column] -= h;
+    for (0..record.unknown_count) |unknown| if (roots[unknown] == roots[output.column]) {
+        up[0][unknown] += h;
+        down[0][unknown] -= h;
+    };
     const plane: abi.Plane = if (output.plane == .g) .f else .q;
     const at = for (record.outputs[0..record.linearize_count], 0..) |candidate, index| {
         if (candidate.plane == plane and candidate.row == output.row) break residualPosition(record, index);
@@ -212,20 +222,27 @@ test "a chain whose transistors share two cards matches the chain with a card pe
 test "every production model's derivatives match a central finite difference at random biases" {
     // Oracle: (f(x + h) - f(x - h)) / 2h of the residual-only entry, which
     // runs VerA's values-only family and shares no derivative code with the
-    // lanes under test. A point where the differences at h and h / 4
-    // disagree straddles a region boundary of the model; it is not compared,
-    // and at most a quarter of the points may be such.
+    // lanes under test. The unknowns the card's collapse merges move
+    // together, as the core gathers them from one entry: the difference
+    // perturbs each merged set at once and is compared with the sum of the
+    // set's staged partials (on a card that collapses fully, the library
+    // stages a set's partial once, VW4). A point where the differences at h
+    // and h / 4 disagree straddles a region boundary of the model; it is
+    // not compared, and at most a quarter of the points may be such.
     const gpa = testing.allocator;
     var prng: std.Random.DefaultPrng = .init(0x5eed);
     for (production) |kind| {
         const record = device.layoutOf(kind);
         const card = try defaultCard(gpa, kind);
         defer gpa.free(card);
+        var roots: [64]u8 = undefined;
+        device.entriesOf(kind).collapse(card.ptr, &roots);
         const outputs = record.outputs[0..record.linearize_count];
         var smooth: u32 = 0;
         for (0..64) |_| {
             var in: [1][columns_max]f64 = undefined;
             inputs(record, &in, prng.random());
+            for (in[0][0..record.unknown_count], 0..) |*value, unknown| value.* = in[0][roots[unknown]];
             var out: [1][columns_max]f64 = undefined;
             call(device.entriesOf(kind).linearize, card, &in, inputCount(record), &out, record.linearize_count);
             var scale: f64 = 1e-15;
@@ -234,15 +251,20 @@ test "every production model's derivatives match a central finite difference at 
             };
             const straddles = for (outputs) |output| {
                 if (output.plane != .g and output.plane != .c) continue;
-                const coarse = difference(kind, card, in[0], output, 1e-6);
-                const fine = difference(kind, card, in[0], output, 0.25e-6);
+                const coarse = difference(kind, card, in[0], output, &roots, 1e-6);
+                const fine = difference(kind, card, in[0], output, &roots, 0.25e-6);
                 if (@abs(coarse - fine) > 1e-6 * scale) break true;
             } else false;
             if (straddles) continue;
             smooth += 1;
-            for (outputs, out[0][0..outputs.len]) |output, value| {
+            for (outputs) |output| {
                 if (output.plane != .g and output.plane != .c) continue;
-                const fine = difference(kind, card, in[0], output, 0.25e-6);
+                // The staged partials of this row by every column merged with this one.
+                var value: f64 = 0;
+                for (outputs, out[0][0..outputs.len]) |other, staged| {
+                    if (other.plane == output.plane and other.row == output.row and roots[other.column] == roots[output.column]) value += staged;
+                }
+                const fine = difference(kind, card, in[0], output, &roots, 0.25e-6);
                 testing.expectApproxEqAbs(fine, value, 1e-6 * scale + 1e-4 * @abs(value)) catch |failure| {
                     std.debug.print("{s}: {s} {d} by {d}\n", .{ @tagName(kind), @tagName(output.plane), output.row, output.column });
                     return failure;
@@ -321,6 +343,154 @@ test "a chunk of points equals each point alone, bitwise, in every entry" {
                 }
             }
         }
+    }
+}
+
+test "the wide entries give every element the one-point entry's bits, divergent and sorted points included" {
+    // Oracle: the one-point entries (`linearize`, `residual`), VerA's
+    // reference family on each element alone, which shares no code with
+    // the batch family's vector arithmetic or its lead protocol. Biases
+    // span every region (both signs of every terminal voltage, exact zeros
+    // and equal terminals), so batches diverge; the second wide call reads
+    // the regions the first wrote and so groups its points differently.
+    const gpa = testing.allocator;
+    var prng: std.Random.DefaultPrng = .init(0x3a1de);
+    const random = prng.random();
+    const count = 157;
+    for (production) |kind| {
+        const record = device.layoutOf(kind);
+        const entries = device.entriesOf(kind);
+        const card = try defaultCard(gpa, kind);
+        defer gpa.free(card);
+        const n: usize = record.unknown_count;
+        const input_count = inputCount(record);
+        const inputs_columns = try gpa.alloc([count]f64, input_count);
+        defer gpa.free(inputs_columns);
+        for (inputs_columns, 0..) |*column, index| for (column, 0..) |*value, element| {
+            value.* = if (index >= n) defaultInput(record, index) else if (element % 13 == 0) 0 else -0.6 + 2.4 * random.float(f64);
+        };
+        var input_pointers: [columns_max][*]const f64 = undefined;
+        for (inputs_columns, 0..) |*column, index| input_pointers[index] = column;
+        const Mode = struct { one: *const fn (*const abi.Chunk) callconv(.c) void, wide: [2]*const fn (*const abi.Chunk) callconv(.c) void, outputs: usize };
+        for ([_]Mode{
+            .{ .one = entries.linearize, .wide = .{ entries.linearize_w4, entries.linearize_w8 }, .outputs = record.linearize_count },
+            .{ .one = entries.residual, .wide = .{ entries.residual_w4, entries.residual_w8 }, .outputs = record.residual_count },
+        }) |mode| {
+            const expected = try gpa.alloc([count]f64, mode.outputs);
+            defer gpa.free(expected);
+            const got = try gpa.alloc([count]f64, mode.outputs);
+            defer gpa.free(got);
+            var expected_pointers: [columns_max][*]f64 = undefined;
+            var got_pointers: [columns_max][*]f64 = undefined;
+            for (expected, got, 0..) |*a, *b, index| {
+                expected_pointers[index] = a;
+                got_pointers[index] = b;
+            }
+            mode.one(&.{ .inputs = &input_pointers, .outputs = &expected_pointers, .card = card.ptr, .first = 0, .end = count });
+            for (mode.wide) |wide| {
+                var regions: [count]u16 = @splat(0);
+                for (0..2) |_| {
+                    for (got) |*column| @memset(column, std.math.nan(f64));
+                    wide(&.{ .inputs = &input_pointers, .outputs = &got_pointers, .card = card.ptr, .first = 0, .end = count, .regions = &regions });
+                    for (expected, got, 0..) |a, b, output| for (a, b, 0..) |x, y, element| {
+                        testing.expectEqual(@as(u64, @bitCast(x)), @as(u64, @bitCast(y))) catch |failure| {
+                            std.debug.print("{s}: output {d}, element {d}: {e} against {e}\n", .{ @tagName(kind), output, element, x, y });
+                            return failure;
+                        };
+                    };
+                }
+                // A batched model's points left their signatures, which sort the second call.
+                if (record.batched) try testing.expect(std.mem.indexOfNone(u16, &regions, &.{0}) != null);
+            }
+        }
+    }
+}
+
+test "a production model's DC pattern holds every DC partial at random biases, and BSIM4's gate carries none" {
+    // Oracle: the one-point `linearize` entry's Jacobian at 64 random
+    // biases per model, VerA's dual family, which shares no code with the
+    // structure family behind `dc_pattern`: a nonzero partial outside the
+    // pattern is a DC edge it misses. The pattern stays inside the staged
+    // outputs, both closed over the card's merges (one value in the
+    // circuit). BSIM4's round-4 card sets no gate current (`igcmod` and
+    // `igbmod` at their default 0), so ngspice's BSIM4 loads no DC current
+    // at its gate: the rows of the gate and the internal gate (unknowns 1
+    // and 6) are empty.
+    const gpa = testing.allocator;
+    var prng: std.Random.DefaultPrng = .init(0xdc9a);
+    for (production) |kind| {
+        const record = device.layoutOf(kind);
+        const card = try defaultCard(gpa, kind);
+        defer gpa.free(card);
+        var rows: [64]u64 = @splat(0);
+        device.entriesOf(kind).dc_pattern(card.ptr, &rows);
+        // The staged columns of each row, closed over the card's merges as the pattern is.
+        var roots: [64]u8 = undefined;
+        device.entriesOf(kind).collapse(card.ptr, &roots);
+        var staged: [64]u64 = @splat(0);
+        for (record.outputs[0..record.linearize_count]) |output| {
+            if (output.plane != .g) continue;
+            for (0..record.unknown_count) |unknown| if (roots[unknown] == roots[output.column]) {
+                staged[output.row] |= @as(u64, 1) << @intCast(unknown);
+            };
+        }
+        for (rows[0..record.unknown_count], staged[0..record.unknown_count]) |row, structural| try testing.expect(row & ~structural == 0);
+        for (0..64) |_| {
+            var in: [1][columns_max]f64 = undefined;
+            inputs(record, &in, prng.random());
+            var out: [1][columns_max]f64 = undefined;
+            call(device.entriesOf(kind).linearize, card, &in, inputCount(record), &out, record.linearize_count);
+            for (record.outputs[0..record.linearize_count], out[0][0..record.linearize_count]) |output, value| {
+                if (output.plane != .g or value == 0) continue;
+                testing.expect(rows[output.row] >> @intCast(output.column) & 1 != 0) catch |failure| {
+                    std.debug.print("{s}: row {d} depends on {d} at DC\n", .{ @tagName(kind), output.row, output.column });
+                    return failure;
+                };
+            }
+        }
+        if (kind == .bsim4va) {
+            try testing.expectEqual(@as(u64, 0), rows[1]);
+            try testing.expectEqual(@as(u64, 0), rows[6]);
+        }
+    }
+}
+
+test "BSIM4's cold start is ngspice's MODEINITJCT in each card's polarity" {
+    // Oracle: ngspice 45.2 `b4ld.c`, MODEINITJCT with no initial
+    // conditions: vds = 0.1, vbs = 0 and vgs = type * vth0 + 0.1, in the
+    // card's normalised frame, so V(d,s) = 0.1 type and V(g,s) = type (type
+    // vth0 + 0.1); the round-4 cards' vth0 are 0.3 and -0.35, with no
+    // binning. VerA's seed sets the internal drain, source, gate and bulk
+    // nodes (unknowns 4, 5, 6 and 8).
+    const gpa = testing.allocator;
+    const record = device.layoutOf(.bsim4va);
+    try testing.expectEqual(@as(u64, 0x170), record.seeds);
+    for ([_]struct { card: circuits.Card, sign: f64, vth0: f64 }{
+        .{ .card = cards.bsim4_nch, .sign = 1, .vth0 = 0.3 },
+        .{ .card = cards.bsim4_pch, .sign = -1, .vth0 = -0.35 },
+    }) |case| {
+        const geometry: []const device.Parameter = &.{ .{ .name = "w", .value = 1e-6 }, .{ .name = "l", .value = 1e-7 } };
+        const card = try device.prepare(gpa, .bsim4va, case.card.parameters, geometry);
+        defer gpa.free(card);
+        var fields: [16][1]f64 = undefined;
+        var field_pointers: [16][*]const f64 = undefined;
+        for (0..record.field_count) |index| {
+            fields[index][0] = record.field_defaults[index];
+            field_pointers[index] = &fields[index];
+        }
+        var point: [64][1]f64 = undefined;
+        var point_pointers: [64][*]f64 = undefined;
+        for (&point, &point_pointers) |*column, *pointer| {
+            column[0] = std.math.nan(f64);
+            pointer.* = column;
+        }
+        device.entriesOf(.bsim4va).seed(&.{ .inputs = &field_pointers, .outputs = &point_pointers, .card = card.ptr, .first = 0, .end = 1 });
+        const drain = point[4][0];
+        const source = point[5][0];
+        try testing.expectApproxEqAbs(0.1 * case.sign, drain - source, 1e-15);
+        try testing.expectApproxEqAbs(case.sign * (case.sign * case.vth0 + 0.1), point[6][0] - source, 1e-12);
+        try testing.expectEqual(@as(f64, 0), point[8][0] - source);
+        try testing.expect(std.math.isNan(point[0][0]));
     }
 }
 

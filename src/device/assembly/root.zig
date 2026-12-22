@@ -33,6 +33,7 @@
 //! - `pub const Offsets`, `pub const Layout`, `pub const Stage`, `pub const Bypass`, `pub const Remembered`, `pub const stateCount`: the layout and the planes (`stage.zig`).
 //! - `pub fn evaluate(mode: Mode, circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, pool: *exec.Pool, width: exec.Width, site: Site) void`
 //! - `pub fn seedLimits(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, pool: *exec.Pool) void`
+//! - `pub fn seedJunctions(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, pool: *exec.Pool) void`
 //! - `pub fn linearize(plane: ValuePlane, circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, pool: *exec.Pool, width: exec.Width, site: Site) void`
 //! - `pub fn linearizeInstances(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, index: usize, first: u32, end: u32, pool: *exec.Pool, width: exec.Width, site: Site) void`
 //! - `pub fn limitedLanes(circuit: *const Circuit, layout: Layout, stage: Stage, limited: []bool) void`
@@ -118,6 +119,26 @@ pub fn seedLimits(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []c
         const record = device.layoutOf(device.kindOf(batch));
         if (record.limits) run.gather(record.unknown_count, stage.limited, offsets, layout, stage.lane_count, x, pool);
     }
+    stage.junction_start = false;
+}
+
+/// A cold start, SPICE's `MODEINITJCT`: makes `x` the previous point of
+/// every limiting batch, as `seedLimits` does, except on the unknowns its
+/// model seeds (`seeds`), which take the model's cold-start values; the
+/// next `linearize` then evaluates every limiting batch at that point,
+/// without limiting, its currents carried back to the iterate along its
+/// own Jacobian as a limited point's are. Call it once before the first
+/// iteration of a solve from no earlier point. Allocates nothing.
+/// Asserts the size of `x`.
+pub fn seedJunctions(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, pool: *exec.Pool) void {
+    seedLimits(circuit, layout, stage, x, pool);
+    for (circuit.batches, layout.offsets) |batch, offsets| {
+        const record = device.layoutOf(device.kindOf(batch));
+        if (record.seeds == 0) continue;
+        run.seed(batch, offsets, stage, pool);
+        stage.junction_start = true;
+    }
+    if (stage.junction_start) assert(stage.limited.len == stage.unknowns.len);
 }
 
 /// Evaluates, for one Newton iteration at the unknowns `x`, every batch of
@@ -147,16 +168,24 @@ pub fn linearize(
     assert(x.len == @as(usize, layout.entry_count) * lane_count);
     for (x[x.len - lane_count ..]) |ground| assert(ground == 0);
     if (stage.bypass) |*remembered| bypass.observe(remembered, plane, x);
+    const junction_start = stage.junction_start;
     for (circuit.batches, layout.offsets, 0..) |batch, offsets, index| {
         if (batch.plane != plane) continue;
         const scope = probe.begin(site.io);
-        run.gather(device.layoutOf(device.kindOf(batch)).unknown_count, stage.unknowns, offsets, layout, lane_count, x, pool);
-        const items: u64 = if (stage.bypass) |*remembered| bypass.linearize(remembered, index, batch, offsets, layout.entries, stage, pool, width) else every: {
+        const record = device.layoutOf(device.kindOf(batch));
+        run.gather(record.unknown_count, stage.unknowns, offsets, layout, lane_count, x, pool);
+        // A cold start's batch stages a point bypass never remembered.
+        stage.junction_start = junction_start and record.limits;
+        const bypassed = stage.bypass != null and !stage.junction_start;
+        const items: u64 = if (bypassed) bypass.linearize(&stage.bypass.?, index, batch, offsets, layout.entries, stage, pool, width) else every: {
             run.linearize(batch, offsets, stage, .{ .first = 0, .end = @as(usize, batch.instance_count) * lane_count }, pool, width);
+            if (stage.bypass) |*remembered| remembered.remembered[index] = false;
             break :every @as(u64, batch.instance_count) * lane_count;
         };
         probe.end(scope, site.io, site.ledger, site.worker, site.query, .evaluate, items);
     }
+    // Limiting batches stamp the iteration plane: its pass spends the start.
+    stage.junction_start = junction_start and plane != .iteration;
 }
 
 /// Evaluates instances `first .. end` of batch `index` of `circuit` in

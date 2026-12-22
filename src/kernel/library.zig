@@ -1,19 +1,25 @@
 //! A production model's batch through its library: one batch's calls (an
 //! optional `limit`, an evaluation, an optional shift) and their column
 //! pointers in; the calls run chunk by chunk across the pool, one library
-//! call per step and chunk, out. The shift is the core's own arithmetic,
-//! `kernel.limit.Shift`'s written over the layout record's outputs, so a
-//! limited production batch is linearised as a hand-written one is. Every
-//! element is computed alone, so the bytes do not depend on the worker
-//! count or on where a chunk starts.
-//! Cites: docs/DECISIONS.md L3 (limiting in the device stage) and ML1;
-//! `vera_abi` (`Chunk`, the entries' column orders).
+//! call per step and chunk, out. An evaluation at width 4 or 8 is the
+//! library's wide entry, which groups each chunk's points by the region
+//! signature they left last (`regions`) and runs VerA's batch family on
+//! them, 4 or 8 points per call; widths 1 and 2 are its one-point entry,
+//! the bitwise oracle of the others. The shift is the core's own
+//! arithmetic, `kernel.limit.Shift`'s written over the layout record's
+//! outputs, so a limited production batch is linearised as a hand-written
+//! one is. Every element is computed as if alone, so the bytes depend
+//! neither on the worker count, nor on where a chunk starts, nor on the width.
+//! Cites: docs/DECISIONS.md L3 (limiting in the device stage), ML1 and
+//! VW1 to VW3; `vera_abi` (`Chunk`, the entries' column orders).
 //!
 //! Contents:
 //! - `pub const Call = struct`: one library entry and its columns.
 //! - `pub const Shift = struct`: the carry of a limited batch's `f` back to the iterate.
 //! - `pub const Run = struct`: what one batch runs per chunk.
 //! - `pub fn run(pool: *exec.Pool, batch: Run, outputs: u32) void`
+//! - `pub fn evaluation(entries: *const abi.Entries, mode: Mode, width: exec.Width) Entry`: the entry of one mode at one width.
+//! - `pub fn groups(width: exec.Width) bool`: whether that entry groups points by region.
 //! - `pub fn elementsPerChunk(outputs: u32) usize`: a library chunk's elements.
 
 const std = @import("std");
@@ -21,8 +27,14 @@ const assert = std.debug.assert;
 const exec = @import("exec");
 const abi = @import("device").abi;
 
+/// A chunk entry of the library.
+pub const Entry = *const fn (*const abi.Chunk) callconv(.c) void;
+
+/// Which outputs an evaluation writes: `linearize` or `residual`.
+pub const Mode = enum { linearize, residual };
+
 /// One library entry and the columns of its chunk.
-pub const Call = struct { call: *const fn (*const abi.Chunk) callconv(.c) void, inputs: [*]const [*]const f64, outputs: [*]const [*]f64 };
+pub const Call = struct { call: Entry, inputs: [*]const [*]const f64, outputs: [*]const [*]f64 };
 
 /// The carry of a limited batch's `f` back to the iterate: `cells` are its
 /// staging columns in `record`'s output order, `iterate` and `point` one
@@ -38,6 +50,9 @@ pub const Run = struct {
     card: [*]const f64,
     /// Elements of every column: instances times lanes.
     count: usize,
+    /// Per element, its region signature, which a wide evaluation reads
+    /// and rewrites; null for an entry that groups nothing.
+    regions: ?[*]u16 = null,
 };
 
 /// Runs `batch` across `pool`, one library call per step and chunk of
@@ -45,7 +60,7 @@ pub const Run = struct {
 /// written. Every element is computed alone, so the chunk length moves no
 /// byte. Allocates nothing.
 pub fn run(pool: *exec.Pool, batch: Run, outputs: u32) void {
-    const per_chunk = elementsPerChunk(outputs);
+    const per_chunk = elementsPerChunk(outputs) * @as(usize, if (batch.regions != null) wide_chunks else 1);
     const chunk_count = @divCeil(batch.count, per_chunk);
     assert(chunk_count <= std.math.maxInt(u32));
     const Context = struct { batch: *const Run, per_chunk: usize };
@@ -58,11 +73,43 @@ pub fn run(pool: *exec.Pool, batch: Run, outputs: u32) void {
             assert(first < end);
             if (shared.limit) |limit| limit.call(&.{ .inputs = limit.inputs, .outputs = limit.outputs, .card = shared.card, .first = first, .end = end });
             const evaluate = shared.evaluate;
-            evaluate.call(&.{ .inputs = evaluate.inputs, .outputs = evaluate.outputs, .card = shared.card, .first = first, .end = end });
+            evaluate.call(&.{ .inputs = evaluate.inputs, .outputs = evaluate.outputs, .card = shared.card, .first = first, .end = end, .regions = shared.regions });
             if (shared.shift) |carry| shift(carry, first, end);
         }
     }.chunk);
 }
+
+/// Whether the library's entries at `width` group points by region: they
+/// read and write a batch's region column (`Run.regions`).
+pub fn groups(width: exec.Width) bool {
+    return width == .w4 or width == .w8;
+}
+
+/// The library's entry of `mode` at `width`: the wide entry at 4 and 8
+/// points per call, the one-point entry at 1 and 2 (no 2-point entry is
+/// compiled; the bits are the same at every width).
+pub fn evaluation(entries: *const abi.Entries, mode: Mode, width: exec.Width) Entry {
+    const entry = switch (mode) {
+        .linearize => switch (width) {
+            .w1, .w2 => entries.linearize,
+            .w4 => entries.linearize_w4,
+            .w8 => entries.linearize_w8,
+        },
+        .residual => switch (width) {
+            .w1, .w2 => entries.residual,
+            .w4 => entries.residual_w4,
+            .w8 => entries.residual_w8,
+        },
+    };
+    assert(@intFromPtr(entry) != 0);
+    return entry;
+}
+
+/// How many of `elementsPerChunk`'s chunks one chunk of a grouping
+/// evaluation holds: a wide entry groups the points of one chunk, so a
+/// larger one finds more points that share a region, at about the work of
+/// one chunk (a point costs a half to a third of one alone).
+const wide_chunks = 2;
 
 /// Elements of one library chunk for a model writing `outputs` staged
 /// values per element: about 8,192 outputs a chunk, so that a BSIM4 chunk
