@@ -40,7 +40,7 @@ Data live in `/home/claude/work/testbed-data` (`$TESTBED_DATA`), with their hash
 
 Two lines a case: ngspice's counts, then the idea's at the same tolerances. `error` is the idea's error over ngspice's, against ngspice's fine run (1 ps, a tenth of the tolerances): the larger of the worst node and time and of the root mean square. The savings after it are **at equal error**: the tolerances are swept over twelve scales, six with `--full` (the longest step moves with their root), and the work is read where the error is what ngspice reaches at its defaults, for both norms; the smaller saving counts. Errors within 5% of each other are compared where they are. `(at least)`: even the loosest scale was more accurate.
 
-**Times are modelled**, from the log of every round and the prices in `prices.json`, each with its source. They leave out set-up. `--timed` measures this program on one core; `--timed` takes the lock itself. The matrix bench always measures: its times count only when the whole command ran under `flock /home/claude/work/build/heavy.lock`.
+**Times are modelled**, from the log of every round and the prices in `prices.json`, each with its source. They leave out set-up. `--timed` measures this program on one core; `--timed` takes the lock itself. The matrix bench always measures: its times count only when the whole command ran under `/home/claude/work/build/timed.sh`. Never put `--timed` under it: it would wait for itself.
 
 ## What it cannot say
 
