@@ -16,10 +16,12 @@
 //! - `pub const name`, `pub const Unknown`, `pub const terminal_count`
 //! - `pub const Model = extern struct`, `pub const Instance = extern struct`
 //! - `pub const jac_rows`, `pub const jac_pattern`
-//! - `pub const noise_generators`, `pub const limit_reads`, `pub const limit_writes`
+//! - `pub const noise_generators`, `pub const limit_reads`, `pub const limit_writes`, `pub const seeds`
 //! - `pub inline fn eval(comptime S: type, x: [3]S.V, model: Model, instance: contract.Lanes(Instance, S.V)) contract.Rows(@This(), S)`
 //! - `pub inline fn noise(comptime S: type, x: [3]S.V, model: Model, instance: contract.Lanes(Instance, S.V)) [2]S.V`
 //! - `pub inline fn limit(comptime F: type, x: [3]F.V, previous: [3]F.V, model: Model, instance: contract.Lanes(Instance, F.V)) Limited(F)`
+//! - `pub inline fn seed(comptime F: type, model: Model, instance: contract.Lanes(Instance, F.V)) [3]F.V`
+//! - `pub fn dcPattern(model: Model) [3]contract.Mask`
 
 const std = @import("std");
 const math = @import("exec").math;
@@ -66,6 +68,8 @@ pub const noise_generators = [_]contract.NoiseGenerator(Unknown){
 pub const limit_reads = terminals;
 /// Limiting keeps the base and moves the collector and the emitter.
 pub const limit_writes = contract.mask(Unknown, .{ .c, .e });
+/// A cold start sets the collector and the emitter (`seed`).
+pub const seeds = contract.mask(Unknown, .{ .c, .e });
 
 const terminals = contract.mask(Unknown, .{ .c, .b, .e });
 
@@ -120,6 +124,20 @@ pub inline fn limit(
         .x = .{ F.select(collector.limited, b - collector.v, c), b, F.select(emitter.limited, b - emitter.v, e) },
         .limited = F.either(emitter.limited, collector.limited),
     };
+}
+
+/// The cold-start point, ngspice BJT's `MODEINITJCT`: `vbe` at the
+/// critical voltage and `vbc` at zero, as node voltages from the base at 0 V.
+pub inline fn seed(comptime F: type, model: Model, instance: contract.Lanes(Instance, F.V)) [3]F.V {
+    const vt = F.splat(physics.thermalVoltage(model.temperature));
+    const critical = vt * math.log(vt / (F.splat(std.math.sqrt2) * instance.is));
+    return .{ F.splat(0), F.splat(0), -critical };
+}
+
+/// Every terminal row depends on all three terminals at DC under every card.
+pub fn dcPattern(model: Model) [3]contract.Mask {
+    _ = model;
+    return jac_pattern;
 }
 
 comptime {

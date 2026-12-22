@@ -3,8 +3,7 @@
 // The engine asks for a factor every iterate and gets none here until one is wanted. The solve then uses the kept factor
 // in one of four ways: as it is (chord), corrected by the secants of this step (Broyden, Anderson), or as the
 // preconditioner of GMRES on the exact matrix of this iterate, which the evaluation gives for nothing (Krylov: inexact
-// Newton). Products and vector work are counted in their own fields and, so that the priced time holds them, as half and
-// a quarter of a solve entry (prices.json: 0.5 and 1.0 ns an entry).
+// Newton). Products, vector work and sums are counted in their own fields, which price.py prices.
 #pragma once
 #include "../engine/run.hpp"
 #include <algorithm>
@@ -49,12 +48,12 @@ struct Held : StaticLU {
     double dot(const Vec& a, const Vec& b, Counts& count) const {
         double t = 0;
         for (int i = 0; i < n; i++) t += a[i] * b[i] * weight[i] * weight[i];
-        count.vector_entries += n; count.solve_entries += n / 4;
+        count.vector_entries += n; count.reductions++;
         return t;
     }
     void add(Vec& y, double u, const Vec& x, Counts& count) const {
         for (int i = 0; i < n; i++) y[i] += u * x[i];
-        count.vector_entries += n; count.solve_entries += n / 4;
+        count.vector_entries += n;
     }
 
     // Good Broyden from the kept factor, by its product form: s_k = step_k, corrected by every earlier move.
@@ -102,7 +101,6 @@ struct Held : StaticLU {
         for (int r = 0; r < n; r++) for (int e = p.start[r]; e < p.start[r + 1]; e++) out[r] += values[e] * x[p.column[e]];
         count.products++;
         count.product_entries += p.column.size();
-        count.solve_entries += p.column.size() / 2;
         count.bytes += 20. * p.column.size();
     }
 

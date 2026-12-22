@@ -457,3 +457,47 @@ test "a stateful device evaluates on its committed state and accepts the next on
         }
     }
 }
+
+test "every hand-written model declares its DC pattern and its cold start, and the pattern holds every DC partial" {
+    @setEvalBranchQuota(1_000_000);
+    // Oracle: the full evaluation's Jacobian at 300 random points, which
+    // shares no code with the declared tables: a nonzero partial of a row
+    // by an unknown outside its DC pattern would be a DC edge the
+    // wave-order start's graph misses. The pattern stays inside
+    // `jac_pattern` (`contract.dcPattern` asserts it), and a model that
+    // limits declares what its cold start sets.
+    const F = Lanes(f64, 1);
+    var prng: std.Random.DefaultPrng = .init(0xdc5);
+    const random = prng.random();
+    inline for (kinds) |kind| {
+        const D = device.Device(kind);
+        try testing.expect(contract.declares(D, .dcPattern));
+        try testing.expectEqual(contract.declares(D, .limit), contract.declares(D, .seeds));
+        const pattern = contract.dcPattern(D, card(kind));
+        const Full = Evaluate(D, .linearize);
+        for (0..300) |_| {
+            const in = randomInputs(Full, D, random);
+            const out = Full.body(F, in, card(kind));
+            inline for (Full.outputs, 0..) |output, index| {
+                if (comptime output.plane == .g) {
+                    if (out[index] != 0) try testing.expect(pattern[output.row] >> output.column & 1 != 0);
+                }
+            }
+        }
+    }
+}
+
+test "a cold start is ngspice's MODEINITJCT: EM1 at its critical voltage, SQL at its threshold" {
+    // Oracles: ngspice 45.2 `bjtload.c` (vbe = tVcrit, vbc = 0) with
+    // `bjttemp.c`'s tVcrit = vt ln(vt / (sqrt 2 Is)), worked at 310 K and
+    // Is = 1e-14 A with CODATA's k and q: vt = 0.0267137 V, tVcrit =
+    // 0.7551182 V; and
+    // `mos1load.c` (vgs = tVto, vds = 0), with the base and the source at 0 V.
+    const F = Lanes(f64, 1);
+    const em1 = device.Device(.em1).seed(F, card(.em1), .{ .is = 1e-14 });
+    try testing.expectEqual(@as(f64, 0), em1[0]);
+    try testing.expectApproxEqAbs(@as(f64, -0.7551182), em1[2], 1e-7);
+    const sql = device.Device(.sql).seed(F, card(.sql), .{ .k = 2e-3 });
+    try testing.expectEqual(@as(f64, 0), sql[0]);
+    try testing.expectEqual(@as(f64, 0.5), sql[1]);
+}

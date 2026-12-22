@@ -87,7 +87,8 @@ struct Lane : Point {
     Vec source_current;
     long evaluated_devices = 0, value_devices = 0, tested_devices = 0;  // this round
     long pairs = 0, factored = 0, solved = 0, stamped = 0;              // this round
-    void clear_work() { evaluated_devices = value_devices = tested_devices = pairs = factored = solved = stamped = 0; }
+    long sweeps = 0, products = 0, product_entries = 0, vector_entries = 0, reductions = 0;  // of its solve, this round
+    void clear_work() { evaluated_devices = value_devices = tested_devices = pairs = factored = solved = stamped = sweeps = products = product_entries = vector_entries = reductions = 0; }
 };
 
 // The points before a lane: past(1) is the one before it, a lane of the window or an accepted point.
@@ -124,6 +125,7 @@ struct Hooks {
     Hook<bool(Run&, Clock&, const Step&, const Bound&)> judge;  // true: accepted; either way the clock says what next
     Hook<void(Run&, Lane&, const Past&)> bound;             // fills Lane::bound
     Hook<void(Run&, Lane&, const Past&)> formula;           // fills Lane::formula from Lane::step and stage_index
+    Hook<double(Run&, const Lane&, size_t source)> source;  // the value a source node takes in this lane
     // Newton.
     Hook<void(Run&, Lane&, const Past&)> predict;           // the first iterate of a step
     Hook<void(Run&, Lane&)> evaluate;                       // fills Lane::device from Lane::x; may set values_only
@@ -176,6 +178,8 @@ struct Run {
     // Primitives. They count; use them.
     double option(const std::string& name, double otherwise) const;
     double source_at(size_t source, double time) const;
+    double next_known_corner(double now);                   // what ngspice's breakpoint table holds when it lands at `now`
+    Vec asked;                                              // per source: the time from which it asks for its next corner
     // Evaluates the listed devices at `points` and makes each point the device's own. With Lane::values_only the
     // currents and charges only: the partials stay those of the last full evaluation.
     void evaluate_devices(Lane& lane, const Ints& devices, const std::vector<std::array<double, 4>>& points);

@@ -86,7 +86,7 @@ pub const StepCharges = struct {
         errdefer partials.deinit(gpa);
         var next: u32 = 0;
         for (circuit.batches, layout.offsets, 0..) |batch, offsets, batch_index| {
-            const from: Source = .{ .batch = batch, .index = @intCast(batch_index), .offsets = offsets };
+            const from: Source = .{ .batch = batch, .index = @intCast(batch_index), .offsets = offsets, .staged = layout.staged[batch_index].outputs };
             if (batch.instance_count == 0) continue;
             const record = device.layoutOf(device.kindOf(batch));
             switch (ruleOf(device.kindOf(batch))) {
@@ -231,7 +231,7 @@ const Column = struct { batch: u32, cell: u32, charge: u32, count: u32, sign: f6
 const Partial = struct { cell: u32, first_entry: u32, charge: u32, count: u32 };
 
 /// A batch whose sites are being listed.
-const Source = struct { batch: core.circuit.Batch, index: u32, offsets: planes.Offsets };
+const Source = struct { batch: core.circuit.Batch, index: u32, offsets: planes.Offsets, staged: []const device.abi.Output };
 
 /// `in[0] + sign * in[1] * in[2]`, element by element.
 const AddScaled = struct {
@@ -247,9 +247,12 @@ const AddScaled = struct {
 };
 
 /// The rule of `kind`: ngspice's for the models it holds itself, OSDI's for
-/// every other production model, each site for a hand-written one.
+/// every other production model, each site for a hand-written one. A
+/// kernel's is its model's: its charges are its nodes' sums already, which
+/// both node rules read, and no model tested site by site has a kernel.
 pub fn ruleOf(kind: device.Kind) Rule {
-    const record = device.layoutOf(kind);
+    const model = device.modelOfKernel(kind);
+    const record = device.layoutOf(model);
     const each: Rule = .{ .sites = .{ .first = 0, .count = record.site_count } };
     if (device.handWrittenOf(kind) != null) return each;
     const named = std.StaticStringMap(Rule).initComptime(.{
@@ -260,7 +263,9 @@ pub fn ruleOf(kind: device.Kind) Rule {
         .{ "mos1", Rule{ .sites = .{ .first = 2, .count = 3 } } },
         .{ "diode", Rule{ .sites = .{ .first = 0, .count = 1 } } },
     });
-    return named.get(std.mem.span(record.name)) orelse .nodes;
+    const rule = named.get(std.mem.span(record.name)) orelse .nodes;
+    assert(model == kind or rule != .sites);
+    return rule;
 }
 
 // ---- private ----
@@ -272,7 +277,7 @@ fn list(gpa: Allocator, columns: *std.ArrayList(Column), partials: *std.ArrayLis
     const count = from.batch.instance_count;
     const record = device.layoutOf(device.kindOf(from.batch));
     assert(site < record.site_count);
-    for (record.outputs[0..record.linearize_count], 0..) |output, index| {
+    for (from.staged, 0..) |output, index| {
         if (output.row != site) continue;
         const cell = device.staging.cellOf(from.offsets.first_cell, count, @intCast(index), 0);
         switch (output.plane) {
@@ -366,6 +371,7 @@ test "a diode-connected transistor and one whose bulk is its source keep each te
     const gpa = testing.allocator;
     const words = try device.prepare(gpa, .bsim4va, &.{}, &.{});
     defer gpa.free(words);
+    device.withoutKernel(.bsim4va, words);
     var circuit = built: {
         var b: core.circuit.Builder = try .init(gpa, .{ .nodes = 3, .name_bytes = 3, .batches = 1 });
         errdefer b.deinit();
@@ -388,8 +394,7 @@ test "a diode-connected transistor and one whose bulk is its source keep each te
     try testing.expectEqual(@as(usize, 6), charges.past.at[0].len);
 
     @memset(stage.cells, std.math.nan(f64));
-    const record = device.layoutOf(.bsim4va);
-    for (record.outputs[0..record.linearize_count], 0..) |output, index| {
+    for (layout.staged[0].outputs, 0..) |output, index| {
         if (output.plane != .q) continue;
         for (0..2) |instance| {
             stage.cells[layout.cell(.from(0), @intCast(index), @intCast(instance))] = std.math.pow(f64, 10, @floatFromInt(output.row + instance));
@@ -401,4 +406,43 @@ test "a diode-connected transistor and one whose bulk is its source keep each te
     charges.start(&circuit, stage, x, &pool, .w4);
     // Terminal by terminal (drain, gate, bulk), the two instances side by side.
     for ([_]f64{ -9990, -24975, 1, 2.5, 11100, 27750 }, charges.past.at[1]) |want, got| try testing.expectApproxEqRel(want, got, 1e-14);
+}
+
+test "a kernel gives the step bound its model's charges, tied terminals and parallel devices included" {
+    // Oracle: the same three transistors through VerA's own evaluation, whose charges the
+    // test above holds to `b4trunc.c`: one with its gate tied to its drain, one whose bulk
+    // is its source, one of four parallel devices.
+    const gpa = testing.allocator;
+    var pool: exec.Pool = try .init(gpa, testing.io, 1);
+    defer pool.deinit(gpa);
+    const words = try device.example(gpa, .bsim4va_bench);
+    defer gpa.free(words);
+    var found: [2][9]f64 = undefined;
+    for (&found, [2]device.Kind{ .bsim4va_bench, .bsim4va }) |*values, kind| {
+        if (kind == .bsim4va) device.withoutKernel(.bsim4va, words);
+        var circuit = built: {
+            var b: core.circuit.Builder = try .init(gpa, .{ .nodes = 3, .name_bytes = 3, .batches = 1 });
+            errdefer b.deinit();
+            const nodes = [3]core.circuit.NodeId{ b.node("a"), b.node("b"), b.node("c") };
+            const batch = try device.productionCard(&b, .bsim4va, words, 3);
+            try testing.expectEqual(kind, batch.kind);
+            try batch.instance(&b, &.{ nodes[0], nodes[0], core.circuit.ground, core.circuit.ground }, &.{});
+            try batch.instance(&b, &.{ nodes[0], nodes[1], nodes[2], nodes[2] }, &.{});
+            try batch.instance(&b, &.{ nodes[0], nodes[1], nodes[2], core.circuit.ground }, &.{.{ .name = "mfactor", .value = 4 }});
+            break :built try b.finish();
+        };
+        defer circuit.deinit();
+        var layout: Layout = try .init(gpa, &circuit);
+        defer layout.deinit(gpa);
+        var stage: Stage = try .init(gpa, &circuit, layout, 1, .none);
+        defer stage.deinit(gpa);
+        var charges: StepCharges = try .init(gpa, &circuit, layout, 1);
+        defer charges.deinit(gpa);
+        const x = [_]f64{ 0.9, 0.7, 0.2, 0 };
+        for (layout.entries, stage.unknowns) |entry, *value| value.* = x[entry];
+        @import("run.zig").evaluate(.linearize, circuit.batches[0], layout.offsets[0], &stage, &pool, .w4);
+        charges.start(&circuit, stage, &x, &pool, .w4);
+        @memcpy(values, charges.past.at[1]);
+    }
+    for (found[0], found[1]) |kernel, model| try testing.expectApproxEqRel(model, kernel, 1e-11);
 }

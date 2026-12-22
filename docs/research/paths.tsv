@@ -7,7 +7,9 @@ cA11-MOTIS	closed, argued: its verdict	not judged
 cA11-WR	closed, argued: its verdict	not judged
 cA12-exp	closed, argued: its verdict	not judged
 cA13-intr	changes no cost	changes no cost
+cA13-pce	closed, measured: 0.94 to 3.6x r3-X5's accuracy, without its error bar	closed: a run is a lane, so runs saved are lanes saved on either machine; the fit is the same
 ce-confirm	closed, measured: 1.49x fewer evaluations for 1.27x more systems, up to 1.58 times the rms error	closed, priced: more dependent rounds to save work that costs nothing there
+ce-partial	closed, counted: 1.12 to 1.39x less factor work, 1.01 to 1.09x in a window	closed, priced: the chain of levels to the root is as long as before
 ce-tight	closed, measured: 13% more systems and one case still over; ce-publish costs none	closed, priced: 13% more dependent rounds; ce-publish adds none
 ce-trust	closed, measured: up to 20 times over the accuracy limit	closed: the error is the method's, the same on any machine
 cF01	closed, argued: its verdict	not judged
@@ -46,7 +48,7 @@ D-M6	changes no cost	changes no cost
 D-ML7a	closed, measured: no evaluation at an accepted step, ngspice's counts on every case	closed, priced: the same; a shared launch would cost 36 us a step where none is needed
 D-P2f	closed, argued: its verdict	not judged
 D-P6c	closed, argued: its verdict	not judged
-D-RM2	closed, timed: 0.35 to 0.84 ns a value moved, against 0.7 to 0.9 where in place would win on logic and rings	closed, priced: whole blocks in place are a masked launch, see ES-FBYP
+D-RM2	closed, timed: 0.50 to 0.64 ns a value moved, against 0.7 to 0.9 where in place would win on logic and rings	closed, priced: whole blocks in place are a masked launch, see ES-FBYP
 D-RM4	closed, measured: 0.06 to 4.7% skipped (P1); 12% off a chain, 8 to 11% more on sweeps (P2)	closed, priced: a sort is at least four dependent launches (8 us) to save at most 1.5 us of a launch of 10,000 devices
 D-S2	changes no cost	changes no cost
 D-SC4	closed, argued: its verdict	not judged
@@ -63,9 +65,9 @@ ES-C8b	not judged	closed, measured: its verdict
 es-cap8	changes no cost	changes no cost
 ES-chord	closed, measured: its verdict	not judged
 ES-dense-small	closed, measured: its verdict	not judged
-ES-DS	not judged	closed, argued: its verdict
+ES-DS	closed, priced: 9 to 31 f32 operations for one of f64, and a core has only twice the f32 lanes: 4.5x slower at best	closed, argued: its verdict
 ES-elim	closed, argued: its verdict	not judged
-ES-F16	not judged	closed, argued: its verdict
+ES-F16	closed, priced: 6 to 31 operations for one of f32 at twice the lanes: 3x slower at best	closed, argued: its verdict
 ES-f32jac	closed, measured: its verdict	not judged
 ES-FBYP	closed, measured: its host form is D-RM2, 1.01 to 1.50 times the blocks of a packed list	closed, priced: a masked launch takes as long as a full one
 ES-FREQ	not judged	closed, measured: its verdict
@@ -73,7 +75,7 @@ ES-G4	not judged	closed, argued: its verdict
 ES-G5	not judged	closed, argued: its verdict
 ES-GR	not judged	closed, measured: its verdict
 ES-HIST	changes no cost	changes no cost
-ES-I64	not judged	closed, argued: its verdict
+ES-I64	closed, priced: about 30 integer instructions an operation against one, on the same lanes: about 30x slower	closed, argued: its verdict
 ES-jfnk	closed, measured: its verdict	not judged
 es-lane-eval	closed, measured: its verdict	not judged
 ES-lanelu	closed, measured: its verdict	not judged
@@ -94,7 +96,7 @@ es-retry	closed, measured: its verdict	not judged
 ES-rung	closed, measured: its verdict	not judged
 es-SoA	closed, measured: its verdict	not judged
 ES-subtree	closed, measured: its verdict	not judged
-ES-TS	not judged	closed, argued: its verdict
+ES-TS	closed, priced: 38 f32 operations a product at twice the lanes: 19x slower	closed, argued: its verdict
 ES-warps	closed, argued: its verdict	not judged
 ES06-12	closed, measured: its verdict	not judged
 es12-G1	closed, measured: its verdict	not judged
@@ -107,6 +109,7 @@ es12-softplus	closed, argued: its verdict	not judged
 F3	not judged	closed, measured: its verdict
 G-sub	closed, measured: its verdict	not judged
 lay-tiles	closed, measured: its verdict	not judged
+li-block	closed, measured: 25 to 28x against 2,883 to 5,908x for li-IS, and biased by 12 to 16%	closed: a run is a lane, so runs saved are lanes saved on either machine, and the bias is the method's
 lin-anderson	closed, measured: its verdict	not judged
 lin-batch-gmres	closed, argued: its verdict	not judged
 lin-codegen	closed, argued: its verdict	not judged
@@ -145,6 +148,7 @@ R1-Dwood	closed, argued: its verdict	not judged
 r1-pars	closed, measured: its verdict	not judged
 r1-tables	closed, argued: its verdict	not judged
 R2-ABJ	not judged	closed, argued: its verdict
+r2-adj2	closed, measured: 1.0 to 1.4x less variance where 3x was asked	closed: a run is a lane, so runs saved are lanes saved on either machine
 R2-CBG	not judged	closed, argued: its verdict
 R2-CPLX	not judged	closed, argued: its verdict
 R2-DSCHUR	not judged	closed, argued: its verdict
@@ -240,3 +244,4 @@ Y1a	closed, measured: its verdict	not judged
 Y2a	closed, measured: its verdict	not judged
 Y3a	closed, measured: its verdict	not judged
 Y5b	closed, measured: its verdict	not judged
+ES-BG	cannot exist: a processor's kernels are in the program	closed, measured: 0 to 9 ms to load machine code against 503 to 588 from PTX

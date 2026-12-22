@@ -14,6 +14,7 @@
 //! - `pub inline fn eval(comptime S: type, x: [3]S.V, model: Model, instance: contract.Lanes(Instance, S.V), state: contract.Lanes(State, S.V)) contract.Rows(@This(), S)`
 //! - `pub inline fn q(comptime S: type, x: [3]S.V, model: Model, instance: contract.Lanes(Instance, S.V), state: contract.Lanes(State, S.V)) contract.Sites(@This(), S)`
 //! - `pub inline fn accept(comptime S: type, x: [3]S.V, model: Model, instance: contract.Lanes(Instance, S.V), state: contract.Lanes(State, S.V)) contract.Lanes(State, S.V)`
+//! - `pub fn dcPattern(model: Model) [3]contract.Mask`
 
 const contract = @import("../contract.zig");
 const bridge = @import("bridge.zig");
@@ -77,6 +78,12 @@ pub inline fn accept(comptime S: type, x: [3]S.V, model: Model, instance: contra
     _ = .{ instance, state };
     const F = S.Lane;
     return .{ .out_bit = F.splat(1) - bridge.bit(F, x[0], model.threshold) * bridge.bit(F, x[1], model.threshold) };
+}
+
+/// The output row depends on the output at DC; an input draws no current.
+pub fn dcPattern(model: Model) [3]contract.Mask {
+    _ = model;
+    return jac_pattern;
 }
 
 comptime {
