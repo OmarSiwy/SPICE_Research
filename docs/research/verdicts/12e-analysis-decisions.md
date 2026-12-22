@@ -52,7 +52,9 @@
 - **What would improve or reopen it.** PLAN step 5, done before B4. A central difference of the kernel per mismatch parameter is enough for a control variate, because a biased surrogate costs samples and not correctness.
 - **Evidence.** NaN today; AC's second derivative is a central difference. Best number: no number. [DECISIONS SS10](../../DECISIONS.md#the-small-signal-analyses-plan-phase-3). Code: missing (contract, request 33).
 
-### D-SS11 A6 on a trapezoid trajectory with events: OPEN
+### D-SS11 A6 on a trapezoid trajectory with events: TAKEN
+
+**2026-12-22, campaign (exact).** The backward sweep holds on a trapezoid trajectory with backward Euler behind corners and jumps of the state at events: 24 nodes, 40 sources, conductances and capacitances that move, 400 steps: 1.8e-15 from the covariance recursion, for one transposed solve a step against 64. Two thousand noisy runs agree within their own noise. [report](../../../research/campaign/steps/REPORT.md).
 
 - **What it is.** Transient noise by one backward sweep over the recorded run.
 - **Reasoning.** One forward run and one backward sweep replace hundreds of noisy transients. Built for backward Euler, while the transient is trapezoidal, and nothing records a transient. So a proven body has no caller.
@@ -60,7 +62,9 @@
 - **What would improve or reopen it.** PLAN step 5: record, trapezoid adjoint, jumps at events.
 - **Evidence.** Backward Euler only, and no transient records a trajectory. Best number: 2.8666 uV matched to 1e-9 on round 1's tone (core). [DECISIONS SS11](../../DECISIONS.md#the-small-signal-analyses-plan-phase-3). Code: `src/solver/integrate/adjoint_noise.zig`.
 
-### D-P2f Shooting on `tran`'s own adaptive grid: OPEN
+### D-P2f Shooting on `tran`'s own adaptive grid: TAKEN (where a period has few edges)
+
+**2026-12-22, campaign (no worse).** The grid of one ordinary transient period, frozen, every second or third point kept, needs 2.1 to 2.5x fewer steps than even ones on the amplifier, and shooting converges on it in the same 2 periods: the objection (an adaptive grid moves with the start) is gone. On clocked logic, with an edge every 25 ps, frozen and even grids cost the same. The sampling block did not finish in its ten minutes; no oscillator was run. [report](../../../research/campaign/steps/REPORT.md).
 
 - **What it is.** Reuse the transient loop.
 - **Reasoning.** Shooting asks "which start returns to itself after a period". With error-controlled steps the grid changes with the start, so the map jumps and Newton fails. A fixed uniform grid was chosen.
@@ -113,7 +117,9 @@
 - **What would improve or reopen it.** Two periods of a divide-by-two is a period; let the user give the ratio and check the bits at the end.
 - **Evidence.** Known gap `periodic_digital_state`; `pss` refuses. Best number: no number. [DECISIONS P9](../../DECISIONS.md#steady-periodic-steady-state-pac-and-pnoise-digital-primitives-plan-phase-5). Code: `src/periodic/flow.zig`.
 
-### D-P13 Warped envelope (S4): OPEN
+### D-P13 Warped envelope (S4): TAKEN
+
+**2026-12-22, campaign (approximate).** A transistor ring fits the fast axis with 6 to 16 harmonics: see [r3-S4](05a-small-signal-periodic-envelope.md#r3-s4-warped-envelope-for-oscillators-taken). [report](../../../research/campaign/steps/REPORT.md).
 
 - **What it is.** Harmonic balance with a slow BDF2 axis and an unknown frequency.
 - **Reasoning.** 127 iterations against 6,281 on a voltage-controlled oscillator. Not started for lack of time; the stub sits in a module that cannot evaluate devices.

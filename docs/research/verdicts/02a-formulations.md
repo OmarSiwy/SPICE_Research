@@ -134,7 +134,9 @@ Topic file: [02-formulations.md](../02-formulations.md). Two questions are asked
 - **Improve or reopen.** None for speed. The energy balance could serve as an audit of oscillator runs.
 - **Evidence.** argued; toy measured. [F10 4. Walk-through](../sources/collection/formulations/10-port-hamiltonian.md#4-walk-through-discrete-gradient-steps); [r3 formulations 2.5 Verdict](../sources/r3/formulations/REPORT.md#25-verdict-per-formulation-and-hardware-class).
 
-### cF11 Complementarity: OPEN
+### cF11 Complementarity: DISCARDED
+
+**2026-12-22, campaign (worse).** A buck converter at 2 MHz: backward Euler with the either-or condition errs 6.5 mV at 20 steps a cycle and 1.3 mV at 100, first order as expected; the event path reaches 0.7 mV with 2.0 steps a cycle and 0.5 mV with 2.9 where the diode stops. [report](../../../research/campaign/steps/REPORT.md).
 
 - **What it is.** Ideal diodes and switches as either-or conditions; one small combinatorial problem a step finds the on-off pattern, with no event search.
 - **Reasoning.** Devices must be piecewise linear, so compact-model accuracy is lost; pivoting is sequential; accuracy is first order at a switch. B5's event location covers the core's events without it.

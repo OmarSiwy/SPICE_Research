@@ -121,17 +121,21 @@
 - **What it is.** Measures of one generation feed the rows of the next inside the DAG.
 - **Reasoning.** Inside the plan a generation can be printed, cancelled and mixed with other work; outside it is a loop nobody can schedule. The brief advises keeping the optimiser outside for everything beyond the deck's own cards. The core has no netlist cards, so nothing asks for it.
 - **What would improve or reopen it.** Only if the owner wants sizing in the core. The estimator's request loop (R9) already has the right shape.
-- **Added 2026-12-22 (check): which methods, in which order.** [ESpice 15, 9](../sources/espice/15-design-sweeps.md#9-open-decisions-for-the-owner) advises pass/fail K-section first ([ES15-Ksec](#es15-ksec-k-section-search-for-pass-or-fail-open)), then least squares from many starts on tangents, then one population method; several dampings an iteration would fill a batch but leave HSPICE's stopping rule. Estimates, nothing run.
+- **Added 2026-12-22 (check): which methods, in which order.** [ESpice 15, 9](../sources/espice/15-design-sweeps.md#9-open-decisions-for-the-owner) advises pass/fail K-section first ([ES15-Ksec](#es15-ksec-k-section-search-for-pass-or-fail-taken-cards-and-idle-cores-only)), then least squares from many starts on tangents, then one population method; several dampings an iteration would fill a batch but leave HSPICE's stopping rule. Estimates, nothing run.
 - **Evidence.** A brief, nothing built; the core has no optimiser and no measure rows. Best number: no number. [15-design-sweeps, 2](../sources/espice/15-design-sweeps.md#2-the-frontend-shape), [15-design-sweeps, 8](../sources/espice/15-design-sweeps.md#8-verdict-and-stages). Code: missing.
 
-### ES15-Ksec K-section search for pass or fail: OPEN
+### ES15-Ksec K-section search for pass or fail: TAKEN (cards and idle cores only)
+
+**2026-12-22, campaign (exact).** Its line was 1.2x at 16 workers against the better loop: it fails there, since a run that is itself parallel uses the cores (1.00x). It wins where lanes are free: on a card K = 31 runs cost a launch what one does under 4,096 elements, and the ten halvings of a 100 ps bracket become two rounds. [report](../../../research/campaign/steps/REPORT.md).
 
 - **What it is.** Try K points a round where bisection tries one.
 - **Reasoning.** Bisection waits for each answer. K points at once cut the interval by K + 1 a round: more runs, fewer rounds, and the runs are independent. Good only when cores are idle.
 - **What would improve or reopen it.** A few lines over the sweep analysis, for set-up and hold searches. Kill if no user asks for them.
 - **Evidence.** 20 rounds become 7 with 7 points. Best number: 2.9x fewer rounds (argued). [15-design-sweeps, 4](../sources/espice/15-design-sweeps.md#4-which-optimizers-fit-a-batch). Code: missing.
 
-### ES15-Cancel Cancel stragglers and stop early: OPEN
+### ES15-Cancel Cancel stragglers and stop early: TAKEN (the early stop)
+
+**2026-12-22, campaign (exact).** Sixteen supplies from 0.85 to 1.30 V: iterations a lane differ by 8% (1,034 to 1,120 and 589 to 639), so a batch that waits for its last lane wastes 4%. The decision of the sampling block is known after 30% of its steps: stopping there is worth 3.3x. The first half of the idea is the one that pays, on cores and on a card alike. [report](../../../research/campaign/steps/REPORT.md).
 
 - **What it is.** End a point when its measure is known, cancel the rest of a generation.
 - **Reasoning.** A synchronous batch ends with its slowest lane. The scheduler has no way to stop a run whose measure is already known. ESpice has the first half (`early_stop`, `abort_after`) and names the second as missing.

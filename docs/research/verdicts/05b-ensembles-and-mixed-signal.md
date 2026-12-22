@@ -132,7 +132,9 @@ Topic file: [05-other-analyses.md](../05-other-analyses.md). An ensemble's sampl
 - **Improve or reopen.** None.
 - **Evidence.** published. [A13 3. Polynomial](../sources/collection/analyses/13-statistical-monte-carlo-pce.md#3-polynomial-chaos-expansion-pce); [A13 7. Complexity](../sources/collection/analyses/13-statistical-monte-carlo-pce.md#7-complexity).
 
-### r3-S2 Lookahead at the digital boundary: OPEN
+### r3-S2 Lookahead at the digital boundary: TAKEN (for correctness of a window and for the digital side's runs)
+
+**2026-12-22, campaign (no worse grid, fewer refusals).** On 16 and 64 behavioural flip-flops on a clock tree of BSIM4 inverters (`ideas/r3-S2.cpp`) the digital side runs once an event at declared delays of 10 and 30 ps (line 1.5), against 1.11 and 1.52 when a crossed step is refused, and no step is refused (8 and 14 before). Iterations fall by 1 to 3% only: the ramps' corners take the steps, not the crossings. With no declared delay it refuses 104 to 249 steps and costs more than the incumbent. **Card:** nothing in it is a batch; what it gives a card or a window is a stretch in which no digital answer can arrive. [report](../../../research/campaign/steps/REPORT.md).
 
 - **What it is.** A digital block declares its shortest response delay; all input crossings before the earliest possible reply are located on the dense output and handed over together, so the step is cut only once.
 - **Reasoning.** Engine runs fall from 3.0 to 5.3 an event to 1 and step cuts from 10-150 a run to 6-8; Newton iterations at most 9% lower.
@@ -140,7 +142,9 @@ Topic file: [05-other-analyses.md](../05-other-analyses.md). An ensemble's sampl
 - **Improve or reopen.** `min_response_delay` in the device contract. Dead if runs an event stay over 1.5 on a real flip-flop deck.
 - **Evidence.** measured, toy. [r3 timescales S2. Lookahead](../sources/r3/timescales/REPORT.md#s2-lookahead-validity-window-at-the-analogdigital-boundary-new); [r3 timescales 4.3 Prototype](../sources/r3/timescales/REPORT.md#43-prototype-s4_mixedpy-measured-here); [round-3 audit 4. Overclaims](../sources/lead/round3-AUDIT.md#4-overclaims).
 
-### r3-S3 Charge-exact ramps: OPEN
+### r3-S3 Charge-exact ramps: DISCARDED
+
+**2026-12-22, campaign (worse).** On BSIM4 inverters behind 1 kohm: 299 to 113 steps with 17 pins and 971 to 113 with 50, at 8 times the error, since no estimate sees a corner inside a step. At equal error 0.98x (its line asked for 1x) and 2.8x. On `logic_100`, where sources drive gates directly and only the clipping applies, 1.17x. [report](../../../research/campaign/steps/REPORT.md).
 
 - **What it is.** Give each stage the source value that makes its share of a ramp's charge exact, so only the first corner of a cluster of ramps must be a step.
 - **Reasoning.** Half the steps when 50 or more ramps overlap; loses or ties below that, because the error estimate cannot see corners inside a step.
@@ -152,8 +156,8 @@ Topic file: [05-other-analyses.md](../05-other-analyses.md). An ensemble's sampl
 
 - **What it is.** A divider by N tells the solver to wake it at the N-th edge, not at every edge.
 - **Reasoning.** On the PLL 6,234 wake-ups would become about 1,041. No analog work is saved in a transient.
-- **Assumed; does it still hold?** Holds; it is part of [r3-S2](05b-ensembles-and-mixed-signal.md#r3-s2-lookahead-at-the-digital-boundary-open)'s contract and what [r4-D5](05a-small-signal-periodic-envelope.md#r4-d5-phase-events-on-a-warped-envelope-open) uses.
-- **Improve or reopen.** With [r3-S2](05b-ensembles-and-mixed-signal.md#r3-s2-lookahead-at-the-digital-boundary-open).
+- **Assumed; does it still hold?** Holds; it is part of [r3-S2](05b-ensembles-and-mixed-signal.md#r3-s2-lookahead-at-the-digital-boundary-taken-for-correctness-of-a-window-and-for-the-digital-sides-runs)'s contract and what [r4-D5](05a-small-signal-periodic-envelope.md#r4-d5-phase-events-on-a-warped-envelope-open) uses.
+- **Improve or reopen.** With [r3-S2](05b-ensembles-and-mixed-signal.md#r3-s2-lookahead-at-the-digital-boundary-taken-for-correctness-of-a-window-and-for-the-digital-sides-runs).
 - **Evidence.** argued from counts. [r4 dynamics 5. Candidates](../sources/r4/dynamics/REPORT.md#5-candidates); [r4 dynamics 3.3 Results](../sources/r4/dynamics/REPORT.md#33-results).
 
 ### dec-P9 Digital blocks as devices with committed bits: TAKEN
@@ -175,9 +179,9 @@ Topic file: [05-other-analyses.md](../05-other-analyses.md). An ensemble's sampl
 ### r3-RNM Real-number and functional-form blocks: OPEN
 
 - **What it is.** Blocks whose signals are ramps, exponentials or sinusoids between events, advanced algebraically and joined to the circuit at their pins.
-- **Reasoning.** The contract can host them with three additions: a waveform descriptor with exact integrals, sampling at a located event, and the response delay of [r3-S2](05b-ensembles-and-mixed-signal.md#r3-s2-lookahead-at-the-digital-boundary-open). Vendors claim 100 to 10,000 times and publish no matched-accuracy measurement.
+- **Reasoning.** The contract can host them with three additions: a waveform descriptor with exact integrals, sampling at a located event, and the response delay of [r3-S2](05b-ensembles-and-mixed-signal.md#r3-s2-lookahead-at-the-digital-boundary-taken-for-correctness-of-a-window-and-for-the-digital-sides-runs). Vendors claim 100 to 10,000 times and publish no matched-accuracy measurement.
 - **Assumed; does it still hold?** Holds; a modelling choice of the user's.
-- **Improve or reopen.** After [r3-S2](05b-ensembles-and-mixed-signal.md#r3-s2-lookahead-at-the-digital-boundary-open).
+- **Improve or reopen.** After [r3-S2](05b-ensembles-and-mixed-signal.md#r3-s2-lookahead-at-the-digital-boundary-taken-for-correctness-of-a-window-and-for-the-digital-sides-runs).
 - **Evidence.** vendor claims. [r3 timescales 4.2 Can the device](../sources/r3/timescales/REPORT.md#42-can-the-device-contract-host-rnm-and-xmodel-style-blocks); [r3 literature 1.8 Piecewise](../sources/r3/literature/REPORT.md#18-piecewise-linear-and-event-driven-analog-bears-on-round-1s-a12).
 
 ### r3-gpulogic Gate-level logic on a card inside the analog loop: DISCARDED

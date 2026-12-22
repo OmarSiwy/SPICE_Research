@@ -328,7 +328,7 @@ These ideas belong to other topics; the owner of each file is named. They are he
 
 ### A12 Mode-cached piecewise-linear exponential engine: pointer to r1-A12
 
-**Settled 2026-12-22.** One idea, one verdict: [r1-A12](04a-steps-and-skipping.md#r1-a12-piecewise-linear-engine-with-cached-modes-open). Below is this lane's reading, kept for its numbers. Its ledger row said: status never tested; argued; best number 2 to 4 events a cycle against tens of steps (argued).
+**Settled 2026-12-22.** One idea, one verdict: [r1-A12](04a-steps-and-skipping.md#r1-a12-piecewise-linear-engine-with-cached-modes-discarded-no-ringing-converter-among-the-targets). Below is this lane's reading, kept for its numbers. Its ledger row said: status never tested; argued; best number 2 to 4 events a cycle against tens of steps (argued).
 
 **What it is.** Treat a converter as linear between switching events and step exactly from event to event, caching one factor per switch pattern. Owner: `solve`.
 

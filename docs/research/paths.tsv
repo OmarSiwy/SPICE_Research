@@ -19,7 +19,7 @@ cF08-table	closed, measured: its verdict	not judged
 cF09	changes no cost	changes no cost
 cF09-SIM	closed, argued: its verdict	not judged
 cF10	changes no cost	changes no cost
-cF11	closed, argued: its verdict	not judged
+cF11	measured, toy: first order at a switch, 33 to 130 steps a cycle at 1 mV against 2 to 3	counted: every step depends on the last, and there are 10 to 60 times more of them
 cF12-LIM	closed, argued: its verdict	not judged
 cF12-sym	changes no cost	changes no cost
 cF12-TLM	changes no cost	changes no cost
@@ -40,7 +40,6 @@ D-K6b	closed, measured: its verdict	not judged
 D-K6c	closed, argued: its verdict	not judged
 D-M6	changes no cost	changes no cost
 D-ML7a	closed, argued: its verdict	not judged
-D-P2f	closed, argued: its verdict	not judged
 D-P6c	closed, argued: its verdict	not judged
 D-S2	changes no cost	changes no cost
 D-SC4	closed, argued: its verdict	not judged
@@ -127,16 +126,19 @@ N3	closed, measured: its verdict	not judged
 ng-bypass	closed, measured: its verdict	not judged
 NG-ParNg	closed, measured: its verdict	not judged
 NG-Restart	closed, measured: its verdict	not judged
+own-indep	measured: work on several steps at once is the independence that is left; priced 2.3x on 16 cores for logic_1k at W = 8	counted: 93 dependent rounds in place of 1,180 at W = 64 for 4.7x the evaluations; ring_1k 24, sampler_1k 30, sram_1k 26
 pf-cross	closed, measured: its verdict	not judged
 pf-read	closed, measured: its verdict	not judged
 pf-solver	closed, measured: its verdict	not judged
 pl-prefetch	closed, measured: its verdict	not judged
+r1-A12	measured, toy: 240 stretches against 244 steps at 0.7 mV (line 5x); one stretch against 82 to 165 steps where the switch node rings	counted: 2 to 3 dependent stretches a cycle either way; one circuit has no batch, so no gain over the event path but the ringing case's
 r1-A14	closed, measured: its verdict	not judged
 r1-A8	closed, measured: its verdict	not judged
 R1-Dwood	closed, argued: its verdict	not judged
 r1-pars	closed, measured: its verdict	not judged
 r1-tables	closed, argued: its verdict	not judged
 R2-ABJ	not judged	closed, argued: its verdict
+r2-B6	measured: an averaged Jacobian needs 319 to 540 passes once a transistor cuts off (r1-A8); linear windows are solved without a chain by r3-X6	priced: 64 complex lanes of logic_1k's factor are 0.09 ms on an H100 against 4.5 ms for one lane's chain, so its line (4 lanes' worth) holds, but the passes multiply it by 319; the one-shot contour needs 1
 R2-CBG	not judged	closed, argued: its verdict
 R2-CPLX	not judged	closed, argued: its verdict
 R2-DSCHUR	not judged	closed, argued: its verdict
@@ -153,15 +155,16 @@ r3-cyc	closed, measured: its verdict	not judged
 r3-F3	closed, measured: its verdict	not judged
 r3-gpulogic	changes no cost	changes no cost
 R3-H2	not judged	closed, measured: its verdict
-r3-MGRIT	closed, argued: its verdict	not judged
+r3-MGRIT	measured: 1.4 (ring), 2.7 (logic), 2.9 (sram), 3.3x (sampler) fewer rounds on 16 cores at ngspice's error, coarse levels taken as free, up to 15x the evaluations; line 4x	counted: about 60 rounds for the finest level on logic_100 and 240 with four coarse ones, against 60 for the whole window at W = 64
 r3-P2pc	closed, measured: its verdict	not judged
 r3-phase	closed, measured: its verdict	not judged
 r3-port	closed, measured: its verdict	not judged
 r3-product	closed, measured: its verdict	not judged
 r3-S1fix	changes no cost	changes no cost
+r3-S3	measured: 0.98x at 17 pins (line 1x), 2.8x at 50; never reaches ngspice's error on a supply grid	counted: dependent steps 971 to 113 at 50 pins but at 8x the error; at equal error the same 0.98x and 2.8x
 r3-tear	closed, measured: its verdict	not judged
 R3-W8	not judged	closed, measured: its verdict
-r3-wavepipe	closed, argued: its verdict	not judged
+r3-wavepipe	computed: an extra point close behind lifts Gear's longest step from 0.72 to 1.00 of the trapezoid's, whose error does not depend on the last step; steps bound by the error test are 0 to 10% on 12 of 13 cases, 28% on one	the same step lengths on a card: no dependent step is saved
 r3-X10	closed, measured: its verdict	not judged
 r4-D4	closed, measured: its verdict	not judged
 R4-DMD	closed, measured: its verdict	not judged
@@ -205,7 +208,6 @@ r5s-S6	changes no cost	changes no cost
 r5t-C1	closed, measured: its verdict	not judged
 r5t-C12	closed, measured: its verdict	not judged
 r5t-C3	closed, measured: its verdict	not judged
-r5t-C4	closed, argued: its verdict	not judged
 r5t-C5	closed, measured: its verdict	not judged
 r5t-C7	closed, argued: its verdict	not judged
 r5t-C8	closed, argued: its verdict	not judged
@@ -216,9 +218,11 @@ r5t-R5	closed, argued: its verdict	not judged
 r5t-R6	closed, argued: its verdict	not judged
 r5w-sweep	closed, measured: its verdict	not judged
 RS-Acc0	closed, measured: its verdict	not judged
+RS-Grow	measured: 0.77x at equal error on wire-only circuits (line 1.1x), 0.86 to 0.99x elsewhere; 1.22x only with 50 overlapping ramps	counted: it can only save dependent steps, and at equal error it adds them (0.77 to 1.0x), so a card loses as the CPU does
 SH-bjt	changes no cost	changes no cost
 SH-vdmos	changes no cost	changes no cost
 small-D10	closed, argued: its verdict	not judged
+src-growth	measured: the same idea as RS-Grow, 0.77x at equal error	counted: as RS-Grow, more dependent steps at equal error
 V14	closed, argued: its verdict	not judged
 WIN	not judged	closed, argued: its verdict
 X7	closed, measured: its verdict	not judged
