@@ -27,8 +27,9 @@ cmp SHA256 "$here/generated.sha256"
 mkdir -p vera
 cp "$root/src/vera/card.zig" "$root/src/vera/tables.zig" vera/
 cp "$root/src/vera/abi.zig" "$here/lib.zig" .
+python3 "$here/two.py"
 $zig build-lib -dynamic -OReleaseFast -fstrip -j1 -lc -mcpu=x86_64_v3 \
-  --dep contract --dep vera_abi --dep generated --dep kernel_folded --dep kernel_flags -Mroot=lib.zig \
+  --dep contract --dep vera_abi --dep generated --dep kernel_folded --dep kernel_flags --dep kernel_two -Mroot=lib.zig \
   "-Mcontract=$contract" -Mvera_abi=abi.zig --dep contract -Mgenerated=bsim4va.zig \
-  --dep contract -Mkernel_folded=kernel_folded.zig --dep contract -Mkernel_flags=kernel_flags.zig --cache-dir cache -femit-bin=libmodel.so
+  --dep contract -Mkernel_folded=kernel_folded.zig --dep contract -Mkernel_flags=kernel_flags.zig --dep contract -Mkernel_two=kernel_two.zig --cache-dir cache -femit-bin=libmodel.so
 ln -sf libmodel.so libroot.so

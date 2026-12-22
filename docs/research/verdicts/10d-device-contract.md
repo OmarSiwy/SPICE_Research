@@ -111,7 +111,7 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 
 ### r1-A7 Load-line junction limiter: pointer to r1-A7
 
-**Settled 2026-12-22.** One idea, one verdict: [r1-A7](03-operating-point-and-newton.md#r1-a7-load-line-junction-limiter-open). Below is this lane's reading, kept for its numbers. Its ledger row said: status never tested.
+**Settled 2026-12-22.** One idea, one verdict: [r1-A7](03-operating-point-and-newton.md#r1-a7-load-line-junction-limiter-taken). Below is this lane's reading, kept for its numbers. Its ledger row said: status never tested.
 
 - **What it is.** Limit a junction to the intersection of its curve with the linearised rest of the circuit. Solve `v + kappa phi(v) = v_N + kappa i_lin(v_N)`; `kappa` is the inverse diagonal without the junction's own stamp. Per device, no extra solve.
 - **Reasoning.** 4 iterations against `pnjlim`'s 8 on a two-junction toy (measured). Extended to MOS it failed 7 of 9 circuits. Never tried on a diode bridge or a bipolar circuit in the core, though those are its target: the kill experiment names three decks.

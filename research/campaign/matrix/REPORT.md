@@ -1,0 +1,108 @@
+# Batch `matrix`: what a thick matrix costs, and what is left of it
+
+One factor an iteration was the wall on large circuits. It is gone: a transient needs 12 to 24 factors, and those can be sparse. What is left is a chain of short solves, and for small layouts that chain is still too long for 50x.
+
+## 1. The denominator
+
+Stock ngspice 45.2, one thread, real sky130 layouts with BSIM4 (EPYC 9655P, each twice; `logs/real_1_stock.jsonl`). KLU is an option; Sparse 1.3 is the default.
+
+| Transient | Iterations | KLU: whole; factor and solve | Sparse 1.3: whole |
+|---|---|---|---|
+| `logic_10k` | 292 | 7.1 to 7.3 s; 4.0 | 57 s |
+| `digital_pll`, 4,343 transistors | 492 | 3.2 to 3.3; 1.7 | 21 to 22 |
+| `caravel_clocking`, 4,624 | 458 | 2.9; 1.3 | 17 to 18 |
+| `mgmt_protect`, 48,356, to 1 ps only | 116 | 655; 634 (5.5 s a system) | not run |
+
+One factor, one Intel core, ms: KLU 8,247 on `mgmt_protect`, the core's tiles 937, dense fronts 657; `RAM128` 3,362, 290, 184 (`logs/baseline.jsonl`). A factor an iteration in the core's tiles would be 8.7 times KLU's whole linear part there: not enough.
+
+## 2. What was settled
+
+"At equal accuracy" means ngspice's grid kept and the added error inside its limit on every case run, `gain` and `attack` included.
+
+| Idea | Bound or line | Measured | Verdict |
+|---|---|---|---|
+| **Y5c**, one device-free factor for each length of step | over 10 sweeps an iteration, or dearer than es-stale | 12 to 24 factors a run; 4.4 sweeps an iteration, 5.8 on `logic_10k`, 6.8 on `digital_pll` | taken |
+| **mx-incomplete** (new), that factor thinned as it is made | 3x cheaper than Y5c on `mgmt_protect` | 3.2x at a cut of 1e-3 (1.8x at 1e-2) | taken |
+| **mx-inverse** (new), its thinned inverse | under 4x the entries read | 0.75x on `logic_10k`, 3.0x on `digital_pll`; not timed | taken, to be timed |
+| R1-Drung, one factor for steps within 4x | | 3 factors for 13, up to 6% more sweeps | taken |
+| r5-S13, one sweep on many cores | | 2.3x at 8 cores, 3.1x at 16 on `mgmt_protect` | taken |
+| D-K16s, lin-shared-factor | | 8 right sides in one sweep: 3.5x cheaper each | taken |
+| es-stale | 10 iterations a factor | 7.7 | discarded, but the way out at long steps |
+| lin-drop | 0.67 of Y5c's time | 1.0 to 1.6 (priced) | discarded |
+| mx-squeeze (new), Y1b, L1, D-K17 | | beaten by the two above | discarded |
+| TICER | 1.5x fewer unknowns and work | 1.37x and 1.53x fewer nodes; work 5% less at best | discarded |
+| mx-window (new), 8 or 16 steps at once | 40 ms on `digital_pll`, rounds within 5% | 45 ms priced, 29% more rounds; 28 ms on `caravel_clocking` | discarded |
+| lin-relaxed-exact, merged supernodes | 1.05x | 1.3 to 3.6x a dense-front factor; core's tiles not timed | taken |
+| R1-Dwood, r5t-R5, ES-silca | counts | nothing left to save: factors are 6 to 9% of the linear part | discarded |
+| D-K1, D-K14, lin-many-orderings | 3% | under 0.4% of an iteration; ours within 5% of METIS; at most 1% of the linear part | discarded |
+| `sv-*` | | order: by-value, run-share, the fill cap, ac-planes, dense-panels, pivot-panels | decided |
+
+## 3. The survivors together
+
+Whole transients, linear part alone, one EPYC 9654 core, **one host, one container** (`logs/real_1_linear.jsonl`; `logic_10k` and the small layouts best of three, `mgmt_protect` once):
+
+| | Full L (Y5c) | Thinned L | 50x over KLU allows, all included |
+|---|---|---|---|
+| `logic_10k` | 398 ms | 157 to 176 | 144 |
+| `digital_pll` | 543 | 383 | 65 |
+| `caravel_clocking` | 632 | 373 | 58 |
+| `mgmt_protect` | 32.2 s | 10.1 s | about 55 s (scaled from 1 ps) |
+
+- Iterations with the thinned L: 15,986 against 15,985 with exact solves on 21 cases, 7,683 against 7,683 on twelve circuits no setting had seen (line committed first).
+**On one machine, interleaved, three rounds** (our Intel, one core; `logs/same_host.txt`): ngspice's factor and solve over our linear part is **22 to 32x on `logic_10k`**, 3.4 to 4.6x on `digital_pll`, 3.4 to 3.8x on `caravel_clocking`. Linear parts only, not whole runs.
+
+- **`mgmt_protect` leaves room for 50x. `logic_10k` needs several cores**: its loops price at 23 to 46 ms on 8 to 16. **The small layouts do not reach it one step at a time**: 85 ms on 16 cores is the best price found for `digital_pll`, and 45 ms in a window of 8, where 39 to 65 are allowed.
+
+## 4. What surprised us
+
+- At steps of 10 ps capacitance rules the matrix: a held factor that knows no device state needs 4 to 7 sweeps. (Round 4's 17 to 42 for a torn solver were on synthetic device values, another preconditioner and a tighter stop, so the two do not compare.)
+- 3 to 5% of the entries of L do the work. "Extracted layouts are thick" was a statement about exact factors.
+- A linear stop with a floor at a tenth of ngspice's tolerance was 850 to 974 times over the accuracy limit on an open amplifier, while every busy case looked perfect. Our first counts used it and were withdrawn.
+- ngspice was twice as fast on a quiet machine as the plan's denominator said.
+
+## 5. New ideas, with bounds
+
+| Idea | Bound |
+|---|---|
+| Lanes of like-shaped rows (D-SO5) in the thinned sweep | the sweep is half to two thirds of an application; 2x there is 1.4x |
+| The last solve of a step only until Newton's test is decided | one solve in 2.8 on `logic_10k`; at most a third of the sweeps |
+| Fallback chosen before the first sweep, by how far the matrix is from the held one | rank correlation 0.8 with the sweeps; saves the 40 to 100 lost ones at steps of 1 ns |
+| Blocks in time on 16 cores, as the `card` batch has them | 1,000 rounds and applications on `digital_pll` against 1,486 here |
+
+## 6. What we distrust
+
+- The two EPYC models differ (9654 for ours, 9655P for ngspice): no ratio here comes from one machine. The interleaved turn on our own machine scatters by up to 1.7x between rounds.
+- mx-inverse and every figure for 16 cores but the split sweep's own are prices. The split at a cut of 1e-2 was unbalanced and is not quoted.
+- The layouts have real wires and cells, but another process's transistors, invented input pulses, and a start from a settling run.
+- Steps over about 100 ps on layouts: 20 sweeps an iteration, and at 1 ns 144 fallbacks. Two exact solvers take different grids there, so accuracy was not judged.
+- mx-inverse in `split.cpp` was compiled, and its check against the sweep never ran: check it before timing it.
+- The stop was chosen after six candidates had been seen; the twelve unseen circuits are its only clean test.
+- `lin-recycle` made things worse (13 to 25 sweeps with Y5c). A sound projection should not do that: we suspect our program, and leave the idea open.
+
+## 7. Not settled
+
+25 of the 91 have a verdict on both paths; 66 have none from this batch. First among them: `ES-N2` (the first test was void, the compiler had fused both programs; `fused.sh` is ready), `lin-recycle` (above), `r5s-S7`, `r5t-C9`, `cF08` (condensing wires: TICER's counts say 1.4 to 1.5 times fewer unknowns on layouts, ladders not run), `B2`, `r1-A4`, `D-RM8` (corners and mismatch at DC, not run), `D-SO5`, `r5-hybrid`. The rest: `cA04-pz`, `cA08-mf`, `cA11-ITA`, `cA12-mor`, `cA12-mor2`, `cF01`, `cF09-SIM`, `core-K16`, `core-K6`, `core-SO4`, `D-K19`, `D-K23c`, `D-K2t`, `D-P3s`, `D-SS8`, `D-ST7b`, `dec-ST7`, `ES-bbd`, `ES-C8`, `ES-M1`, `ES-M2`, `ES-M3`, `ES-M4`, `ES-N9`, `ES-warps`, `F4`, `G2`, `L2`, `lin-alignment`, `lin-apply-lanes`, `lin-autotune`, `lin-batch-gmres`, `lin-codegen`, `lin-cudss`, `lin-dense8`, `lin-hb-tables`, `lin-hylu`, `lin-learned-order`, `lin-lim`, `lin-noise-output`, `lin-packed-divide`, `lin-pointer-reload`, `lin-shooting-lanes`, `lin-sketch`, `lin-strumpack`, `lin-tri-block`, `lin-w64`, `R1-A6k`, `r3-S7`, `r4-D3`, `r5-run-R6`, `r5-S12`, `r5-S3`, `r5s-S3`, `RQ-36`, `X3`.
+
+# Rules and lines, as committed before the runs
+
+## Rule for the one stop (committed before the runs that decide it, 2026-12-22 12:30)
+
+Candidates: Y5c with ce-publish, `share` 1e-2, 1e-3, 1e-4, each flat and `relative=1` (the share is of the update where that is larger than Newton's test). On the fast cases, gain and attack included, a candidate stands if on **every** case (a) its added error is at most half its limit, and (b) its iterations are within 1% of ce-publish's with exact solves on the same machine. Of those that stand, the one with the fewest sweeps over all fast cases is taken. It is then run on the full cases and on `digital_pll`, `caravel_clocking`, `mgmt_protect`; there it must keep the limit on every case and (b). If it fails there, the next tighter of the same kind is run and both are reported; the rule is not changed.
+
+Added 12:50, before its first run, from the `card` batch: a stop at 1e-3 of the scaled residual's own start, no floor, at least one sweep (`inner=0 forcing=1e-3`), judged by the same rule. The same for es-stale.
+
+**Result of the rule, 13:05: no candidate stands.** (a) cannot be met on `logic_100`, `logic_100_t50`, `logic_100_rc`: ce-publish with exact solves is itself over the limit there, whatever solves the systems. (b) fails for all six; nearest, `share=1e-4`, flat and relative, on `latch` alone (+1.4% iterations). The rule stands as failed. Beside it, committed before the next run: (a') as (a), but where ce-publish with exact solves is itself over its limit, the added error may exceed ce-publish's by at most a tenth of the limit; (b) as before. Next run: `share=1e-5 relative=1`.
+
+**Result of the corrected line, 13:20: `share=1e-5 relative=1` with ce-publish is taken.** Iterations 16,525 against 16,525 with exact solves on the fast cases, 15,986 against 15,985 on the full ones, none off by 1%; added error under 0.01 of the limit wherever ce-publish itself is inside; 4.47 and 4.44 sweeps an iteration. The card batch's stop (1e-3 of the start, no floor) passes the class on the full cases too, for 3.33 sweeps, but with 5% more iterations over all and up to 22% (`chain_analog`): it does not meet (b).
+
+**Line for the unseen circuits, committed 13:35 before any of them has been run by this batch.** The twelve decks of `../evaluations/own.py` (`UNSEEN`), once, with Y5c, ce-publish, `share=1e-5 relative=1`. The stop holds if on every deck the added error is inside its limit (as run.py on `main` judges it now) and the iterations are within 1% of ce-publish's with exact solves on the same machine. If it fails on any, it is reported as failed on unseen circuits and no further stop is chosen on them.
+
+**Line for the thinned L on the twelve unseen circuits, committed before it has been run on any of them (13:35).** `mx-incomplete`, ce-publish, `incomplete=1e-3`, `share=1e-5 relative=1`, once. It holds if on every deck the added error is inside its limit and the iterations are within 1% of ce-publish's with exact solves (run `mx-unseen-base`).
+
+## Line for long steps (committed before any of these forms has run, 22 Dec, 15:20)
+
+Decks: `digital_pll` and `caravel_clocking`, each `@10`, `@30`, `@100` (all times stretched), `^10`, `^100` (edges of 50 ps kept, the quiet between them and the longest step stretched), and as they are. Reference: `long_steps.py`, made twice, halved until it moves by under 0.5% of ngspice's error. All forms with ce-publish and `share=1e-5 relative=1`.
+
+Forms: (a) mx-incomplete at 1e-3, which already makes a second factor for each length of step; (b) es-stale with one factor for each factor of two of the step (`same_a=2 shelf=8`): the whole matrix, refreshed when h leaves its band; (c) mx-whole with `whole` = 0, 0.7, 1, 1.5, 2, 3: a thinned whole matrix, chosen before the first sweep.
+
+A form stands if on **every** deck: (1) no exact fallback and no solve over 40 directions; (2) steps, rejections and iterations within 1% of the exact solver's; (3) where the grid is kept, the added error is inside its limit (the larger of ngspice's own and 1% of its total error); where it moves, the total error, worst and rms, is at most the exact solver's plus 0.5% of ngspice's; (4) its cost an iteration, in sweeps (sweeps + 25 for a whole thinned factor + 10 for a device-free one + 60 for a full one, a full sweep counting as 3), is at most twice that on the unstretched deck. Of those that stand, the least cost summed over the decks is taken. It then runs **once** on circuits that had no part in the choice: `mgmt_protect@10`, `mgmt_protect^10`, `tran_post_2k@100`, `mesh_600@100`, `logic_1k_rc@100`, against (1) to (3).

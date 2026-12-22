@@ -9,7 +9,9 @@
 
 **2026-12-22, campaign.** As D-RM4. [report](../../../research/campaign/evaluations/REPORT.md).
 
-### D-6.2 P3, the residual-confirmed step: OPEN: re-judge
+### D-6.2 P3, the residual-confirmed step: DISCARDED
+
+**2026-12-22, campaign.** Prototyped (`D-6.2`): from the second iterate on, values alone, accepted where the current left at every node is under a tenth of reltol of what flows there. 1.23x fewer factors on the busy group (line: 1.4x) and **more** work in all, since half the questions are answered no and the point is evaluated again: 0.87x of the time on one core. **Killed.** Solving on the held factor instead of testing the residual (r3-P3) is the better form of the same idea. [report](../../../research/campaign/iterations/REPORT.md).
 
 - **What it is.** Newton's last iteration usually only confirms the one before. P3 takes the step with the held factor, evaluates the residual alone at the new point and accepts if it is small, so the confirming iteration costs values without derivatives and no factor.
 - **Reasoning.** ESpice rejected the same shape after corpus failures: an operating point 1.6e-6 of tolerance away grew to 60 times the current tolerance at the first transient point. P3 adds a structural guard (the full rule after the operating point and after breakpoints), tested on four toys. Its gain was 0.81 to 0.93 of the evaluation cost at the measured price of values against derivatives (0.56 to 0.62). It also needs an accuracy number of our own, which the owner's rule keeps off the reference path.
@@ -125,7 +127,9 @@
 - **What would improve or reopen it.** None.
 - **Evidence.** Same bytes at every width. Best number: commit 18.2 to 1.7 us (PLAN step 2, prototype). [DECISIONS SC3](../../DECISIONS.md#step-control-on-the-devices-charges-plan-step-0). Code: `src/solver/integrate/elements.zig`.
 
-### ES-C3 One solve a step for linear circuits: OPEN
+### ES-C3 One solve a step for linear circuits: TAKEN
+
+**2026-12-22, campaign.** Prototyped (`ES-C3`) on two RC lines and two supply nets without a transistor (201 to 2,026 unknowns): the first solve is moved into the point, its charges are formed as the second iteration forms them, and the step is accepted. 462 solves become 231 on each, **the bits are equal**, and decks with devices are untouched. Class `exact`. Modelled: 1.63x of the loop on a line, 1.93 to 1.97x on a net; where the factor is already kept (K15) the solve is most of what is left. On a card it halves the dependent solves of a linear net, the only thing that waits there. [report](../../../research/campaign/iterations/REPORT.md).
 
 **Settled 2026-12-22 (check): `never tested`.** Lanes disagreed (gpu: closed: measured). The 0.98 to 1.02x is stage 1, which only skips the confirming factor; the core already keeps that factor (K15). Stage 2, one solve a step, was never timed anywhere (ESpice 18).
 

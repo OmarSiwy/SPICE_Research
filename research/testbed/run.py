@@ -168,7 +168,7 @@ def show(title, header, rows):
                 print(f"  {r['case']:24s}{r['size']['unknowns']:9d} | {r['baseline']['us']['factor']:10.1f} {r['baseline']['us']['solve']:10.1f} | {r['us']['factor']:11.1f} {r['us']['solve']:11.1f} | "
                       f"{r['saving']['factor_pairs']:14.2f} {r['saving']['us_factor_solve']:12.2f} | {r['error_ratio']:.2g}")
             continue
-        print(f"  {'case':18s}" + "".join(f"{s:>9s}" for s in SHOWN.values()) + f" | {'error':>6s} | at equal error: {term}, time on 1, 4, 16, 64 cores, card")
+        print(f"  {'case':18s}" + "".join(f"{s:>9s}" for s in SHOWN.values()) + f" | {'error':>6s} | at equal error: {term}, time on 1, 16, 32 cores, card")
         for r in part:
             if "refused" in r:
                 print(f"  {r['case']:18s} refused: {r['refused']}")
@@ -177,14 +177,14 @@ def show(title, header, rows):
             before = "".join(f"{r['baseline']['counts'][c]:9d}" for c in SHOWN)
             print(f"  {r['case']:18s}{before} |")
             tail = "never reaches the baseline's error" if r["equal"] is None else \
-                f"{r['equal'].get(term, 1):5.2f}  " + " ".join(f"{r['equal'][f'time_{k}']:5.2f}" for k in ("1", "4", "16", "64", "card")) + ("  (at least)" if "<" in r["equal_how"] else "")
+                f"{r['equal'].get(term, 1):5.2f}  " + " ".join(f"{r['equal'][f'time_{k}']:5.2f}" for k in ("1", "16", "32", "card")) + ("  (at least)" if "<" in r["equal_how"] else "")
             print(f"  {'':18s}{counts} | {r['error_ratio']:5.2f}x | {tail}")
         for group in dict.fromkeys(r["group"] for r in part):
             here = [r for r in part if r["group"] == group]
             if any("refused" in r for r in here):
                 continue
             mean = lambda t: geometric((r["equal"] or {}).get(t) for r in here)
-            print(f"  {group + ', mean':18s}{'':63s} | {'':6s} | {mean(term):5.2f}  " + " ".join(f"{mean(f'time_{k}'):5.2f}" for k in ("1", "4", "16", "64", "card")))
+            print(f"  {group + ', mean':18s}{'':63s} | {'':6s} | {mean(term):5.2f}  " + " ".join(f"{mean(f'time_{k}'):5.2f}" for k in ("1", "16", "32", "card")))
 
 
 def record(name, header, rows, settings, options, verdict, extra=None):
@@ -317,7 +317,7 @@ def main():
               "term": "time_16", "kill": "none of its own", "hooks": "", "changes": ""}
     whole = one(everything, header, options, settings, prices)
     if options.leave_out:
-        print(f"\nwhat each adds: time at equal error, mean over the cases, on 1, 16 and 64 cores\n  {'all':34s} {means(whole)}")
+        print(f"\nwhat each adds: time at equal error, mean over the cases, on 1, 16 and 32 cores\n  {'all':34s} {means(whole)}")
         for idea in everything:
             rest = tuple(i for i in everything if i != idea)
             for label, who in ((f"without {idea}", rest), (f"{idea} alone", (idea,))):
@@ -328,7 +328,7 @@ def main():
 
 def means(rows):
     priced = [r for r in rows if r["bench"] != "matrix"]
-    return " ".join(f"{geometric((r['equal'] or {}).get(f'time_{k}') for r in priced):6.2f}" for k in ("1", "16", "64"))
+    return " ".join(f"{geometric((r['equal'] or {}).get(f'time_{k}') for r in priced):6.2f}" for k in ("1", "16", "32"))
 
 
 if __name__ == "__main__":
