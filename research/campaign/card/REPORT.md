@@ -91,4 +91,4 @@ So large blocks must be walked through time, or the time coupling removed anothe
 
 Not judged, 62: B3 B4-f32 CORE-45 CORE-46 CORE-CACHE CORE-DBG CORE-FROWS CORE-LEVEL CORE-PIN ES-ACOMB ES-ARMS ES-BUILD ES-CR ES-DLINE ES-EMIR ES-FAKE ES-G1 ES-G2 ES-G3 ES-G4 ES-G7 ES-G8 ES-G9 ES-H1 ES-H2 ES-H3 ES-HBS ES-HK ES-JG ES-LCONF ES-M0 ES-N4 ES-N8 ES-PAR ES-PRE ES-SSCARD ES-XSTATE F1 F2 R2-ABJ R2-CBG R2-CPLX R2-DSCHUR R2-FP8 R2-IDX R3-55 R3-APPLE R3-H3 R3-HIP R3-T1 R3-Z18 R4-CTR R4-CUDSS R4-K2 R4-K3 R4-K4 R4-LANESET R4-PANEL R4-RES R4-RTX R5-F32 U3.
 
-Of the 199 ideas judged on one path, 185 are still half open. Of the short list sent early, only the coupling in time (`r5w-sweep`, `WIN`, and `r1-A8` without wires) was judged; the other six groups were not.
+Of the 199 ideas judged on one path, 182 are still half open. Of the short list sent early, only the coupling in time (`r5w-sweep`, `WIN`, and `r1-A8` without wires) was judged; the other six groups were not.
