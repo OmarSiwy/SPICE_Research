@@ -29,7 +29,7 @@ When citing: open the source, mark it read, abstract, index or title; attach the
 | US 8,437,988 B2 | threshold crossings with a joint solve | B5's events | **Active**, adjusted expiry 2031-12-10, three fees paid | independent claims, description |
 | US 10,002,217 | summed stamps of bypassed devices (round 5) | first-order replay | not stated in this list's sources | see [PLAN, Binding rules](sources/lead/PLAN.md#binding-rules) |
 | US 9,170,836 | refactor inside the L+U pattern (round 5) | every refactor | not stated in this list's sources | see [PLAN, Binding rules](sources/lead/PLAN.md#binding-rules) |
-| **US 10,282,498** (Ansys) | nonlinear transient as one block matrix over all steps, groups of steps solved in parallel by slave nodes | **the window of steps, [r5w-W](verdicts/04b-parallel-in-time.md#r5w-w-newton-over-a-window-of-time-steps-open)** | listed active to 2037-06-14 | by page summary only ([window 7](sources/r5/window/REPORT.md#7-prior-art-and-patents-question-6)) |
+| **US 10,282,498** (Ansys) | nonlinear transient as one block matrix over all steps, groups of steps solved in parallel by slave nodes | **the window of steps, [r5w-W](verdicts/04b-parallel-in-time.md#r5w-w-newton-over-a-window-of-time-steps-taken-building)** | listed active to 2037-06-14 | by page summary only ([window 7](sources/r5/window/REPORT.md#7-prior-art-and-patents-question-6)) |
 | US 10,984,163 | two overlapping periods | the window; we have neither element | not checked | by page summary only |
 | US 7,555,416 B2 | linear networks and cells solved apart, matched at the interface | torn Krylov (N2) | Expired, fee related; lapse 2017-06-30 | claims 1, 10, 17; dependent claims not |
 | US 6,518,742 B1 | warped multi-time oscillator analysis | S4 | Expired, fee related; 2019-10-29 | description in part, no claims |
@@ -68,7 +68,7 @@ When citing: open the source, mark it read, abstract, index or title; attach the
 
 ## Open
 
-0. **US 10,282,498 against the window of steps**: the owner reads its claims before anything is built. Until then the study's rule holds: never hand consecutive steps to one worker as a group to solve.
+0. **US 10,282,498 against the window of steps**: the owner decided on 2026-12-22 to build regardless (relayed by the lead). Its claims were read only through a page summary, and nobody has compared them element by element. The design being built follows the study's rule: one step a lane, dealt round-robin, never consecutive steps to one worker as a group.
 1. **O-BA is recorded under the linear solver and binds replay.** Whoever builds PLAN 1C must read it; without replay two cases fall to 2.6 and 2.9x at the low estimate ([r5 check, 8. Combined estimate](sources/r5/check/REPORT.md#8-combined-estimate-16-cores-against-stock-ngspice-at-16-threads)).
 2. **No search is recorded** for the items that now carry the plan: straight-line kernels, awake threads, the lane factor, the stage memo (REF-P6). The memo is nearer to US 6,577,992 than anything built before (REF-P4).
 3. **Licence**: say in the README and in `-Dmodels` that the default BSIM4 is non-commercial (T-Lic).

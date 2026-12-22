@@ -400,6 +400,6 @@ These ideas belong to other topics; the owner of each file is named. They are he
 
 **Reasoning.** Published at 1.33 to 2.26x on 2 to 4 threads. Closed because a pass falls to 3 to 4 us, too short to hand over.
 
-**What it assumed.** A barrier costs 0.9 us, a quarter of such a pass. The window (WIN) is its general form with exact coupling; it passed its kill line on 16 real cores ([r5w-W](04b-parallel-in-time.md#r5w-w-newton-over-a-window-of-time-steps-open)).
+**What it assumed.** A barrier costs 0.9 us, a quarter of such a pass. The window (WIN) is its general form with exact coupling; it passed its kill line on 16 real cores ([r5w-W](04b-parallel-in-time.md#r5w-w-newton-over-a-window-of-time-steps-taken-building)).
 
 **Evidence.** [PLAN: Not built, and why](../sources/lead/PLAN.md#not-built-and-why)

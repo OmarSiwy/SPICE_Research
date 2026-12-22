@@ -7,7 +7,7 @@ Integration, step control, events, skipping, and every way to make steps indepen
 1. Integrate by the **trapezoid on ngspice's step rules**, with the truncation bound on **each device's own charge** ([dec-SC1](verdicts/04a-steps-and-skipping.md#dec-sc1-step-bound-on-each-devices-own-charge-taken)). The core then takes ngspice's points and rejections on all 18 transients compared, and its iterations on 14 (the other four differ by 2 to 5).
 2. **Evaluate only what moved**: replay a transistor's linear model until a terminal has moved more than `vntol` ([r5t-R1](verdicts/04a-steps-and-skipping.md#r5t-r1-first-order-replay-taken)), and never evaluate to accept a step ([r5-accept](verdicts/04a-steps-and-skipping.md#r5-accept-no-evaluation-at-an-accepted-step-taken)).
 3. Use **TR-BDF2** where a step costs more than its solves, today only for digital circuits ([r2-B5](verdicts/04a-steps-and-skipping.md#r2-b5-step-machine-tr-bdf2-chosen-by-cost-taken)). Locate events on the dense output; **never solve jointly for state and crossing time** (O-TI).
-4. **To make a run of steps faster, iterate a window of them together** ([r5w-W](verdicts/04b-parallel-in-time.md#r5w-w-newton-over-a-window-of-time-steps-open)). At W = 8 on real BSIM4: 5.2 to 6.9 times fewer sequential rounds. On 16 real threads, W = 16, stand-in arithmetic: 1.45 to 3.75 times the loop of plan items 1A to 1C. *Passed its kill line; not in a plan or in the core; the owner must first read US 10,282,498.*
+4. **To make a run of steps faster, iterate a window of them together** ([r5w-W](verdicts/04b-parallel-in-time.md#r5w-w-newton-over-a-window-of-time-steps-taken-building)). At W = 8 on real BSIM4: 5.2 to 6.9 times fewer sequential rounds. On 16 real threads, W = 16, stand-in arithmetic: 1.45 to 3.75 times the loop of plan items 1A to 1C. *Passed its kill line; being built since 2026-12-22 by the owner's decision; no time from the core yet.*
 5. Several parallel-in-time discards were priced on a laptop GPU or on quiet circuits. Re-judged, four should be reopened: [cA11-WR](verdicts/04b-parallel-in-time.md#ca11-wr-waveform-relaxation-open-re-judge), [r1-A14](verdicts/04a-steps-and-skipping.md#r1-a14-one-solve-a-step-linearly-implicit-methods-open-re-judge), [cA08-ms](verdicts/04b-parallel-in-time.md#ca08-ms-multiple-shooting-open) (never tried), [r5t-C3](verdicts/04b-parallel-in-time.md#r5t-c3-parareal-open-re-judge) with a cheap coarse solver.
 
 ## What to do
@@ -38,7 +38,7 @@ One Newton step of W time steps together is a block-bidiagonal system: W evaluat
 
 | Method | What is independent | What stays sequential | What stops it | Status |
 |---|---|---|---|---|
-| Window of Newton, exact sweep [r5w-W](verdicts/04b-parallel-in-time.md#r5w-w-newton-over-a-window-of-time-steps-open) | evaluation and factor of W steps | one solve a step | the sweep is a floor that cannot be cut; needs hand-off from core to core; a patent to read | passed, undecided |
+| Window of Newton, exact sweep [r5w-W](verdicts/04b-parallel-in-time.md#r5w-w-newton-over-a-window-of-time-steps-taken-building) | evaluation and factor of W steps | one solve a step | the sweep is a floor that cannot be cut; needs hand-off from core to core | building |
 | Pipelining, two steps [r5t-R4](verdicts/04b-parallel-in-time.md#r5t-r4-forward-pipelining-bitwise-or-discard-discarded) | the next step's first iterate | the rest | hand-off across caches, 0.67x | discarded |
 | ParaDiag [r1-A8](verdicts/04b-parallel-in-time.md#r1-a8-paradiag-a-window-as-shifted-complex-solves-open-re-judge) | all steps of a window | passes | averaged Jacobian: 319+ passes when a device switches | re-judge for near-linear blocks |
 | Parareal [r5t-C3](verdicts/04b-parallel-in-time.md#r5t-c3-parareal-open-re-judge) | fine windows | a coarse run | coarse run costs 1/3 to 1/2 of the fine one | re-judge with a cheap coarse model |
@@ -122,7 +122,7 @@ The last row is the warning: real grids take the largest step that accuracy allo
 | Events, state | `src/events/` | built |
 | Replay | `src/solver/nonlinear/bypass.zig` holds the bit-equal form | PLAN 1C |
 | No evaluation at acceptance, rotated planes | `assembly.acceptStep`, `past.zig` | PLAN step 2, planes landed |
-| Windows, relaxation, multirate | none (`events/scope.zig` is a hook) | window: `research/window/`, undecided; others hooks |
+| Windows, relaxation, multirate | none (`events/scope.zig` is a hook) | window building (branch `window`); others hooks |
 
 ## References
 
