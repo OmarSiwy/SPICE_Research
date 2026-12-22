@@ -62,7 +62,7 @@ Repeats lie up to 60% apart. Blocks in flight (4, 8, 16, 64) differ by less than
 
 **logic_10k is not typical.** Packed against ngspice, median of three, others using 14% of a core: tran_chain_1k 9.4x, ring_1k 2.5x, ring_10k 2.4x, sram_1k 1.8x, mesh_600 1.8x, sampler_1k 1.7x, logic_1k 1.3x, logic_1k_rc 1.2x, **caravel_clocking 0.77x, digital_pll 0.27x**. ngspice spends 4.3 us a transistor and iteration on logic_10k, on KLU's factor, and 0.7 to 1.8 us elsewhere. The relaxation wins what the global factor costs.
 
-**digital_pll** needs 86 sweeps a step: one slow direction, 0.94 left each sweep. A jump along it (`mode=1`) takes 1.8x fewer at a window of eight, 2.4x at one step, over the first 40 steps. On caravel_clocking 21 sweeps become 14.4, 0.004 of the limit. Its class elsewhere: run/it-11.
+**digital_pll** needs 86 sweeps a step: one slow direction, 0.94 left each sweep. A jump along it (`mode=1`, one kept vector) takes 84 to 31 sweeps at a window of eight, 41 to 17 at one step; caravel_clocking 21 to 14. Inside the added-error limit on all 27 cases tried, 0.25 of it at most. Not timed; at 2.7x fewer sweeps digital_pll would stand near 0.7x.
 
 **Choice from the graph alone** (`choose.py`): relax where no channel hangs on a cut wire mesh and no block has over 64 unknowns. Right on all 8 cases of 1,000 transistors or more, wrong on 4 of 24 in all, so dead by its line. Better, untested: the flops of the global factor, known before the run.
 
@@ -83,7 +83,7 @@ Repeats lie up to 60% apart. Blocks in flight (4, 8, 16, 64) differ by less than
 ## What I distrust
 
 - Times from a shared two-core host.
-- The class of the packed program: a bug (the step after a source corner ten times too long) passed the large cases and showed on five small ones. Fixed; the full class run is run/it-13.
+- The class of the packed program: a bug (the step after a source corner ten times too long) passed the large cases and showed on five small ones. Fixed: 0.25 of the added-error limit at most on the 20 small cases. logic_100 stays 0.3% over on total error, since its grid moves, as with every converged Newton there. run/it-13 judges all cases.
 - Every price of the relaxation was too low, by up to 7 times on digital_pll.
 - One circuit with a fold; operating points on chains of one inverter.
 - Periodic ideas: toy transistors, four to six circuits.

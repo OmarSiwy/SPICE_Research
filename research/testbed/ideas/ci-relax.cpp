@@ -30,7 +30,8 @@
 //          extrapolation), where that leaves under `leave`=0.3 of the last move unexplained
 //          most_sweeps=400: a step still unsettled then, or a block without an answer, is given up, and ngspice's Newton on the whole circuit goes on
 //          from the last step that settled, to the end of the run (notes whole_from_ps, whole_at_step)
-// kill (mode=1, before its first run): under 2x fewer sweeps a step on digital_pll, or a case that leaves its class
+// kill (mode=1, before its first run): under 2x fewer sweeps a step on digital_pll, or a case that leaves its class.
+//       Survives: 84 to 31 sweeps a step at width 8, 41 to 17 at width 1; mode > 1 gains nothing on top
 // record: r5w-order, which took ngspice's grid as known: 63 ms on logic_10k, 9 sweeps, 3.7x the evaluations
 //
 // Notes: ms_1, ms_16, ms_32 the priced loop on so many cores without barriers; ms_16_barriers with one of 0.92 us after
