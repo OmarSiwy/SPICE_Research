@@ -493,10 +493,15 @@ pub fn Batch(comptime T: type) type {
         /// Makes the iterate of every lane the ladder moved the previous
         /// point of its limiting devices, as `assembly.seedLimits` does for
         /// every lane before the first iteration (ngspice restores
-        /// `CKTstate0` with `CKTrhsOld`).
+        /// `CKTstate0` with `CKTrhsOld`). Where every lane starts again from
+        /// zero it is a cold start, junctions included, as each of
+        /// ngspice's ladders begins (`cktop.c`, `MODEINITJCT`).
         fn reseed(batch: *Self, context: Context(T)) void {
             const lanes = batch.lane_count;
             const layout = context.layout;
+            if (std.mem.allEqual(bool, batch.ladder.moved, true) and std.mem.allEqual(f64, batch.x, 0)) {
+                return assembly.seedJunctions(context.circuit, layout, &batch.stage, batch.x, context.pool);
+            }
             for (context.circuit.batches, layout.offsets) |circuit_batch, offsets| {
                 const record = device.layoutOf(device.kindOf(circuit_batch));
                 if (!record.limits) continue;
