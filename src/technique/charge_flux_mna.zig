@@ -42,6 +42,7 @@
 //!     - `pub fn deinit(planes: *Planes, gpa: Allocator) void`
 //! - `pub const Companion = struct`: what a transient step adds to the Newton system.
 //! - `pub fn unknowns(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout) Allocator.Error!System`
+//! - `pub fn staticUnknowns(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout) Allocator.Error!System`
 //! - `pub fn stampLinear(system: *const System, circuit: *const Circuit, stage: assembly.Stage, planes: *Planes, volts: []const f64, pool: *exec.Pool, width: exec.Width, site: assembly.Site) void`
 //! - `pub fn assemble(system: *const System, stage: assembly.Stage, planes: *Planes, x: []const f64, pool: *exec.Pool, width: exec.Width, site: assembly.Site) void`
 //! - `pub fn capacitance(system: *const System, stage: assembly.Stage, planes: *Planes, pool: *exec.Pool, width: exec.Width) void`
@@ -218,6 +219,8 @@ const Contributions = struct {
     terms: []Term,
     values: []f64,
 
+    const empty: Contributions = .{ .rows = &.{}, .columns = &.{}, .kinds = &.{}, .terms = &.{}, .values = &.{} };
+
     fn deinit(list: *Contributions, gpa: Allocator) void {
         gpa.free(list.rows);
         gpa.free(list.columns);
@@ -232,46 +235,16 @@ const Contributions = struct {
 /// system's own arena, with scratch from `gpa` freed before it returns.
 /// Caller owns the result and must `deinit` it.
 pub fn unknowns(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout) Allocator.Error!System {
-    var arena: std.heap.ArenaAllocator = .init(gpa);
-    errdefer arena.deinit();
-    const memory = arena.allocator();
-    const n = circuit.unknown_count;
-    const voltage = try memory.alloc(bool, n);
-    for (voltage, 0..) |*is_voltage, unknown| is_voltage.* = unknown < circuit.nodeCount();
-    const sources = circuit.voltage_sources;
-    const source_rows = try memory.alloc(u32, sources.volts.len);
-    for (source_rows, 0..) |*row, k| row.* = @intCast(sources.first_branch.index() + k);
+    return build(gpa, circuit, layout, true);
+}
 
-    var g_list = try contributions(gpa, circuit, layout, .g);
-    defer g_list.deinit(gpa);
-    var c_list = try contributions(gpa, circuit, layout, .c);
-    defer c_list.deinit(gpa);
-    // `G`'s pattern holds `C`'s: one build gives every contribution its slot of `G`.
-    const g_count = g_list.rows.len;
-    const both = try unionSlots(memory, gpa, n, g_list, c_list);
-    defer gpa.free(both.slots);
-    const conductance = try matrix(memory, gpa, gpa, both.pattern, both.slots[0..g_count], g_list);
-    defer gpa.free(conductance.iteration.segment_starts);
-    defer gpa.free(conductance.iteration.terms);
-    const inner = try core.pattern.subset(memory, gpa, both.pattern, both.slots[g_count..]);
-    const capacitance_matrix = try matrix(memory, memory, gpa, inner.pattern, both.slots[g_count..], c_list);
-    const jacobian = try jacobianPull(memory, gpa, conductance.iteration, capacitance_matrix.iteration, inner.outer_slots);
-    const currents = try rowPulls(memory, gpa, circuit, layout, .f);
-    const charge_pulls = try rowPulls(memory, gpa, circuit, layout, .q);
-    // Last: the arena is copied into the result, so nothing may allocate after it.
-    return .{
-        .arena = arena,
-        .unknown_count = n,
-        .voltage = voltage,
-        .conductance = conductance.matrix,
-        .capacitance = capacitance_matrix.matrix,
-        .capacitance_slots = inner.outer_slots,
-        .capacitance_iteration = capacitance_matrix.iteration,
-        .jacobian = jacobian,
-        .currents = currents,
-        .charges = charge_pulls,
-        .source_rows = source_rows,
-    };
+/// The system of `circuit` with no charge in it, for a session that solves
+/// operating points alone: `C` and `q` are empty, and `G`'s pattern holds no
+/// slot a capacitor or a device's charge alone would add. A supply mesh
+/// whose wires couple through capacitors factors at a fraction of its work.
+/// Only `assemble` and `stampLinear` may run on it. Otherwise as `unknowns`.
+pub fn staticUnknowns(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout) Allocator.Error!System {
+    return build(gpa, circuit, layout, false);
 }
 
 /// The stamp-linear stage: fills the step-size planes of one lane batch
@@ -434,6 +407,53 @@ comptime {
 
 // ---- private ----
 
+/// `unknowns` and `staticUnknowns`: with charges, or without.
+fn build(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, charged: bool) Allocator.Error!System {
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    errdefer arena.deinit();
+    const memory = arena.allocator();
+    const n = circuit.unknown_count;
+    const voltage = try memory.alloc(bool, n);
+    for (voltage, 0..) |*is_voltage, unknown| is_voltage.* = unknown < circuit.nodeCount();
+    const sources = circuit.voltage_sources;
+    const source_rows = try memory.alloc(u32, sources.volts.len);
+    for (source_rows, 0..) |*row, k| row.* = @intCast(sources.first_branch.index() + k);
+
+    var g_list = try contributions(gpa, circuit, layout, .g);
+    defer g_list.deinit(gpa);
+    var c_list: Contributions = if (charged) try contributions(gpa, circuit, layout, .c) else .empty;
+    defer c_list.deinit(gpa);
+    // `G`'s pattern holds `C`'s: one build gives every contribution its slot of `G`.
+    const g_count = g_list.rows.len;
+    const both = try unionSlots(memory, gpa, n, g_list, c_list);
+    defer gpa.free(both.slots);
+    const conductance = try matrix(memory, gpa, gpa, both.pattern, both.slots[0..g_count], g_list);
+    defer gpa.free(conductance.iteration.segment_starts);
+    defer gpa.free(conductance.iteration.terms);
+    const inner = try core.pattern.subset(memory, gpa, both.pattern, both.slots[g_count..]);
+    const capacitance_matrix = try matrix(memory, memory, gpa, inner.pattern, both.slots[g_count..], c_list);
+    const jacobian = try jacobianPull(memory, gpa, conductance.iteration, capacitance_matrix.iteration, inner.outer_slots);
+    var f_list = try contributions(gpa, circuit, layout, .f);
+    defer f_list.deinit(gpa);
+    const currents = try rowPulls(memory, gpa, n, f_list);
+    var q_list: Contributions = if (charged) try contributions(gpa, circuit, layout, .q) else .empty;
+    defer q_list.deinit(gpa);
+    const charge_pulls = try rowPulls(memory, gpa, n, q_list);
+    // Last: the arena is copied into the result, so nothing may allocate after it.
+    return .{
+        .arena = arena,
+        .unknown_count = n,
+        .voltage = voltage,
+        .conductance = conductance.matrix,
+        .capacitance = capacitance_matrix.matrix,
+        .capacitance_slots = inner.outer_slots,
+        .capacitance_iteration = capacitance_matrix.iteration,
+        .jacobian = jacobian,
+        .currents = currents,
+        .charges = charge_pulls,
+        .source_rows = source_rows,
+    };
+}
 
 /// The pattern of the contributions of `first` and `second` together, and
 /// the slot of each (`first`'s, then `second`'s), `none` for ground, the
@@ -574,16 +594,13 @@ fn pullsOf(step_memory: Allocator, iteration_memory: Allocator, gpa: Allocator, 
     return pulls;
 }
 
-/// The pulls of a row plane (`f` or `q`), one slot per unknown, for both
-/// value planes.
-fn rowPulls(memory: Allocator, gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, comptime plane: contract.Plane) Allocator.Error!Pulls {
-    comptime assert(plane == .f or plane == .q);
-    var list = try contributions(gpa, circuit, layout, plane);
-    defer list.deinit(gpa);
+/// The pulls of a row plane, one slot per unknown, for both value planes,
+/// from its contributions `list` (of `f` or `q`).
+fn rowPulls(memory: Allocator, gpa: Allocator, unknown_count: u32, list: Contributions) Allocator.Error!Pulls {
     const rows = try gpa.alloc(u32, list.rows.len);
     defer gpa.free(rows);
     for (rows, list.rows) |*slot, row| slot.* = if (row == .none) none else row.index();
-    return pullsOf(memory, memory, gpa, circuit.unknown_count, rows, list);
+    return pullsOf(memory, memory, gpa, unknown_count, rows, list);
 }
 
 /// Every contribution to `plane`: the devices' staged outputs, then, for

@@ -1573,3 +1573,63 @@ stiffer rails, against ngspice's own start. Worst node over ngspice's bound.
 | 117; 231; 341 | 0 | 162; 245; 1,495, gmin stepping | 2; 2; 2 | 0.33 at most |
 | 0.015; 64; 231 | 0.55 | 35; 39; 45 | 2; 2; 4 | 0.51 at most |
 | 2.8 (100 ohm rails); 19 (1 kohm) | 0.55 | 62; 756, gmin stepping | 3; 3 | 0.52 at most |
+
+Known cost: a loaded rail behind a regulator. No ideal source holds it, its
+loads tie it to the other rail, and the start puts it there. Newton then
+runs `itl4` iterations for nothing before the ladder (DECISIONS ST4):
+
+| 6 by 6 BSIM4 grid, 10 kohm a point | From zero, 0 V; 0.55 V in | With the start |
+|---|---|---|
+| Source follower | 14; 15 | 8; 25 |
+| Regulating loop | 18; 17 | 28; 27 |
+| Inductor, no resistance (the start is refused) | 16; 12 | 16; 12 |
+| Current sink under the other rail | 12; 12 | 22; 22 |
+
+Every point is the ladder's, its rail within 10 mV of the hand solution.
+
+## 25. The memo, the static pattern and the sweeps (plan step 3)
+
+Same host and method as section 24, 7 interleaved runs, branch `start-next`
+at `e92fe5c`; before is `audit` at `43e6a6c`. ngspice is stock 45.2.
+
+| Case | ngspice ms, 1 worker | before | after | ngspice / after | 2 workers, after |
+|---|---|---|---|---|---|
+| `op_chain_100` | 2.15 | 2.13 | 1.03 | 2.09 | 0.99 |
+| `op_chain_1k` | 89.8 (62 to 90 between batches) | 27.5 | 12.3 | 7.30 | 8.23 |
+| `op_mesh_1k` | 184.1 | 569.3 | 21.7 | 8.49 | 20.4 |
+| `dc_sweep_64` | 14.8 | 28.1 | 20.8 | 0.71 | 14.3 |
+| `dc_sweep_1024` | 138.9 | 272.6 | 234.1 | 0.59 | 168.8 |
+| `ac_amp_100` | 18.5 | 5.90 | 5.38 | 3.45 | |
+
+Two workers here are two threads of one core, not a parallel result.
+
+- **Memo** (kill line: under 2 times fewer pass evaluations). On
+  `op_chain_1k` the pass evaluates 20 instances, from 5,000; on the mesh 40, from
+  5,760. The two probes and Newton's two iterations are what is left, 4 an instance.
+- **Static pattern.** Set-up on `op_chain_1k` 5.0 to 3.4 ms, on the mesh 17.5
+  to 12.1. As cover, with the start pinned to the ladder (medians of 7; before
+  is `7143450`): the mesh 678.8 to 257.3 ms, 1,176.7 to 225.2 with sparse LU pinned
+  too, in 41 to 61 and 51 to 60 iterations, the worst node 2e-10 of ngspice's
+  bound (kill line: a node outside it); `op_chain_1k`, which has no
+  capacitors, 209.6 to 200.6.
+- **Sweeps** (kill line: under 3 times ngspice). Iterations 236 to 173 and
+  2,166 to 2,144, evaluations 24,998 to 17,970 and 238,964 to 216,346, answers within
+  1.1e-4 V and 9e-4 V of ngspice's. **The line is not met on either sweep on
+  one worker**: 86% of the time is the model at 2 to 3 evaluations a point,
+  which the straight-line kernel (1A) and replay (1C) take, not the start.
+- **Busy circuits** (`research/starts/busy.py`, `36773c7`): the operating point
+  of each from the ladder and from P4, one worker. No node of any lies outside
+  ngspice's bound from either start, so neither left a latch or a cell on
+  another point.
+
+| Operating point | iterations, ladder; P4 | evaluations a transistor, ladder; P4 |
+|---|---|---|
+| `ring_100`; `ring_1k` | 36; 9 and 41; 9 | 36; 41 and 41; 21 |
+| `logic_100`; `logic_1k` | 32; 2 and 42; 2 | 32; 6.6 and 42; 4.8 |
+| `sram_100`; `sram_1k` | 9; 5 and 8; 5 | 9; 8.9 and 8; 7.6 |
+| `sampler_100`; `sampler_1k` | 22; 23 and 22; 23 | 22; 31.6 and 22; 31 |
+| `op_mesh_1k`; `op_mesh_1k_shuffled` | 61; 2 and 49; 2 | 62; 5.0 and 50; 9.8 |
+
+  The samplers lose: P4's point does not settle within `itl4` and the ladder
+  runs anyway. On the shuffled mesh the memo finds fewer copies, since a
+  component's wiring is hashed in the order its unknowns are numbered.
