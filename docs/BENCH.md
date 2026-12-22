@@ -1617,3 +1617,19 @@ Two workers here are two threads of one core, not a parallel result.
   1.1e-4 V and 9e-4 V of ngspice's. **The line is not met on either sweep on
   one worker**: 86% of the time is the model at 2 to 3 evaluations a point,
   which the straight-line kernel (1A) and replay (1C) take, not the start.
+- **Busy circuits** (`research/starts/busy.py`, `36773c7`): the operating point
+  of each from the ladder and from P4, one worker. No node of any lies outside
+  ngspice's bound from either start, so neither left a latch or a cell on
+  another point.
+
+| Operating point | iterations, ladder; P4 | evaluations a transistor, ladder; P4 |
+|---|---|---|
+| `ring_100`; `ring_1k` | 36; 9 and 41; 9 | 36; 41 and 41; 21 |
+| `logic_100`; `logic_1k` | 32; 2 and 42; 2 | 32; 6.6 and 42; 4.8 |
+| `sram_100`; `sram_1k` | 9; 5 and 8; 5 | 9; 8.9 and 8; 7.6 |
+| `sampler_100`; `sampler_1k` | 22; 23 and 22; 23 | 22; 31.6 and 22; 31 |
+| `op_mesh_1k`; `op_mesh_1k_shuffled` | 61; 2 and 49; 2 | 62; 5.0 and 50; 9.8 |
+
+  The samplers lose: P4's point does not settle within `itl4` and the ladder
+  runs anyway. On the shuffled mesh the memo finds fewer copies, since a
+  component's wiring is hashed in the order its unknowns are numbered.
