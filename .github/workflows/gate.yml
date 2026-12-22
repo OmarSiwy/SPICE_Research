@@ -1,0 +1,62 @@
+# The gate of AGENTS.md, one step a command, for one branch.
+# `check/<branch>` is that branch's commit with this file on top; the private
+# repository's minutes are limited, so nothing else starts a run.
+name: gate
+on:
+  push:
+    branches: ["check/**"]
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - name: tools
+        run: |
+          python3 -m pip install --quiet --break-system-packages ziglang==0.17.1
+          lscpu | grep -E "Model name|^CPU\(s\)"; free -m; df -h .
+          # Prints a failed command's last lines as an annotation, which the
+          # API can read without the log.
+          cat > "$RUNNER_TEMP/gate" <<'S'
+          #!/bin/bash
+          "$@" > "$RUNNER_TEMP/out" 2>&1; code=$?
+          tail -200 "$RUNNER_TEMP/out"
+          if [ $code -ne 0 ]; then
+            text=$(tail -c 3500 "$RUNNER_TEMP/out" | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
+            echo "::error title=exit $code::$text"
+          fi
+          exit $code
+          S
+          chmod +x "$RUNNER_TEMP/gate"
+      - name: build
+        id: build
+        run: $RUNNER_TEMP/gate python3 -m ziglang build -j1
+      - name: style
+        if: ${{ !cancelled() }}
+        run: $RUNNER_TEMP/gate python3 tools/check_style.py src tests bench tools build build.zig
+      - name: test
+        if: ${{ !cancelled() && steps.build.conclusion == 'success' }}
+        run: $RUNNER_TEMP/gate python3 -m ziglang build test -j1
+      - name: test ReleaseFast
+        if: ${{ !cancelled() && steps.build.conclusion == 'success' }}
+        run: $RUNNER_TEMP/gate python3 -m ziglang build test -Doptimize=ReleaseFast -j1
+      - name: test probe
+        if: ${{ !cancelled() && steps.build.conclusion == 'success' }}
+        run: $RUNNER_TEMP/gate python3 -m ziglang build test -Dprobe -j1
+      - name: test-slow
+        if: ${{ !cancelled() && steps.build.conclusion == 'success' }}
+        run: $RUNNER_TEMP/gate python3 -m ziglang build test-slow -j1
+      - name: bench probe
+        if: ${{ !cancelled() && steps.build.conclusion == 'success' }}
+        run: $RUNNER_TEMP/gate python3 -m ziglang build bench -Dprobe -j1
+      - name: test-release
+        if: ${{ !cancelled() && steps.build.conclusion == 'success' }}
+        run: $RUNNER_TEMP/gate python3 -m ziglang build test-release -Drelease -j1
