@@ -17,6 +17,7 @@
 //! - `pub const LanePlan`: the thin factor's rows laid out in lanes for this host.
 //! - `pub fn lanesOf(gpa: Allocator, pattern: Pattern, incumbent: sparse_lu.Counts, overrides: plan.Overrides, contract: plan.Contract, queries: []const core.Query) sparse_lu.Error!?LanePlan`
 //! - `pub fn lanesMayPay(unknowns: u32, incumbent: sparse_lu.Counts) bool`, `pub fn lanesPay(unknowns: u32, incumbent: sparse_lu.Counts, lanes: sparse_lu.row_lanes.Counts) bool`
+//! - `pub fn readsNoCharge(queries: []const core.Query) bool`
 //! - `pub fn dissects(gpa: Allocator, pattern: Pattern, incumbent: *const sparse_lu.Symbolic, overrides: plan.Overrides, contract: plan.Contract, queries: []const core.Query) Allocator.Error!bool`
 //! - `pub fn expectedRefactors(queries: []const core.Query) u64`
 //! - `pub fn dissectionPays(gpa: Allocator, pattern: Pattern, incumbent: *const sparse_lu.Symbolic, refactors: u64) Allocator.Error!bool`
@@ -52,7 +53,7 @@ pub const Trial = struct {
 };
 
 /// The fewest unknowns for the lane factor to be tried. At 54 a factor and
-/// solve saves 0.54 us and the plan costs 77 to 121 (BENCH 25.2); under
+/// solve saves 0.54 us and the plan costs 77 to 121 (BENCH 26.2); under
 /// about 32 the saving shrinks with the circuit and the plan's fixed cost
 /// does not. Argued, not measured.
 const lane_unknowns_min = 32;
@@ -63,12 +64,21 @@ const lane_pairs_max = 8;
 
 /// What a column of the incumbent's factor and solve costs beside its
 /// entries, in the unit of `lanes.Counts.operations`. With it the
-/// incumbent takes 1.5 ns a unit at 54 unknowns and at 1,094 (BENCH 25.2),
+/// incumbent takes 1.5 ns a unit at 54 unknowns and at 1,094 (BENCH 26.2),
 /// and the lanes 1.3 and 1.9.
 const lane_column_operations = 8;
 
 /// The technique the trial assembles, the operating point's.
 const Technique = techniques.Module(.charge_flux_mna);
+
+/// Whether every query reads no charge, as its analysis's file declares
+/// (`static`), so that the session's topology may leave the capacitors out.
+pub fn readsNoCharge(queries: []const core.Query) bool {
+    for (queries) |query| switch (@as(analyses.Tag, @fromBackingInt(query.analysis))) {
+        inline else => |tag| if (!@hasDecl(analyses.Module(tag), "static")) return false,
+    };
+    return true;
+}
 
 /// Whether the symbolic step builds nested dissection's factor structure
 /// beside the incumbent's: a pin names the ordering, or the factor is pinned
@@ -211,7 +221,7 @@ pub fn trial(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, s
 
 /// Whether `query`'s analysis refactors often enough to repay a plan, which
 /// costs what the lanes save in 31 factors and solves at 1,094 unknowns and
-/// in 140 to 220 at 54 (docs/BENCH.md 25.2): a transient or a sweep, never
+/// in 140 to 220 at 54 (docs/BENCH.md 26.2): a transient or a sweep, never
 /// one operating point. The kind decides and not the row's own length, so
 /// that no lane's order depends on the rows it runs beside.
 fn refactorsOften(query: core.Query) bool {

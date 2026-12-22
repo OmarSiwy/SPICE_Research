@@ -289,10 +289,18 @@ const Spine = struct {
         topology.torn = try .init(gpa, pattern, topology.system.voltage, mesh_of, lumped, full, torn_krylov.iterationsMax(full.counts));
     }
 
+    /// The topology on the pattern the session's queries need: without the
+    /// capacitors where none reads a charge, unless only their slots keep the pattern whole.
     fn build(gpa: Allocator, session: Session) sparse_lu.Error!Topology {
+        const static = admission.readsNoCharge(session.queries);
+        return buildOn(gpa, session, static) catch |err| if (static and err == error.StructurallySingular) buildOn(gpa, session, false) else err;
+    }
+
+    fn buildOn(gpa: Allocator, session: Session, static: bool) sparse_lu.Error!Topology {
         var layout: assembly.Layout = try .init(gpa, session.circuit);
         errdefer layout.deinit(gpa);
-        var system = try techniques.Module(.charge_flux_mna).unknowns(gpa, session.circuit, layout);
+        const technique = techniques.Module(.charge_flux_mna);
+        var system = if (static) try technique.staticUnknowns(gpa, session.circuit, layout) else try technique.unknowns(gpa, session.circuit, layout);
         errdefer system.deinit();
         const pattern = system.conductance.pattern;
         var sparse: sparse_lu.Symbolic = try .init(gpa, pattern, .minimum_degree);

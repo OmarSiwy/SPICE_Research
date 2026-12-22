@@ -26,10 +26,10 @@
 //! vstart vstop vincr`); build brief 4.5.
 //!
 //! Contents:
-//! - `pub const name`, `pub const requires`, `pub const default_technique`, `pub const forms_lane_batches`, `pub const family`
+//! - `pub const name`, `pub const requires`, `pub const default_technique`, `pub const forms_lane_batches`, `pub const family`, `pub const static`
 //! - `pub const iterations_estimate`: the planner's guess of Newton iterations per point.
 //! - `pub const sweeps`: a sweep's points are ordered, so each may start from the one before.
-//! - `pub const segment_points`: the most points one lane of a warm sweep walks.
+//! - `pub const segment_points_min`, `pub const segments_max`: how a warm sweep is cut.
 //! - `pub const SourceId`: a voltage source of the circuit, by table row.
 //! - `pub const Field = struct`: an instance field of the circuit.
 //! - `pub const Swept = union(enum)`: what a sweep moves.
@@ -69,6 +69,10 @@ pub const forms_lane_batches = true;
 /// The lane family the planner prices a batch of sweeps as.
 pub const family = .operating_point;
 
+/// It reads no charge: a session of such analyses alone is solved on the
+/// pattern without the capacitors (`technique.staticUnknowns`).
+pub const static = true;
+
 /// Newton iterations the planner may expect of one point: an operating
 /// point's (A01's eleven from zero with junction limiting). An estimate
 /// of work, never a limit.
@@ -78,13 +82,16 @@ pub const iterations_estimate = 11;
 /// before it (`plan.Sweep`), which it reads from this declaration.
 pub const sweeps = true;
 
-/// The most points one lane of a warm sweep walks, a constant of the
-/// combination and not of the machine, so the cut, and with it a point's
-/// bytes, does not depend on the workers. A segment's cold first point
-/// costs a few warm ones (9 evaluations an instance under P4, 2 to 4 a
-/// warm point), so a segment of 32 adds about a tenth; DECISIONS PA2
-/// has the measurement.
-pub const segment_points = 32;
+/// The fewest points a segment of a warm sweep holds, by where its first
+/// point starts. P4 starts one for about the price of a warm point, so
+/// segments of 4 spread a short sweep over 16 workers; from zero on the
+/// ladder a start costs tens of iterations, which 32 points repay.
+/// Constants of the combination and not of the machine, so the cut, and
+/// with it a point's bytes, does not depend on the workers.
+pub const segment_points_min: std.enums.EnumArray(operating_point.Initialiser, u32) = .init(.{ .none = 32, .continuation = 32, .wave_order = 4 });
+
+/// The most segments one sweep is cut into.
+pub const segments_max = 64;
 
 /// A voltage source of the circuit: a row of its source table.
 pub const SourceId = operating_point.SourceId;
@@ -255,8 +262,16 @@ fn Warm(comptime T: type) type {
     };
 }
 
+/// How many segments a warm sweep of `points` points, each starting as
+/// `initialiser` says, is cut into.
+fn segmentsOf(points: u32, initialiser: operating_point.Initialiser) u32 {
+    assert(points >= 1);
+    return @divCeil(points, @max(segment_points_min.get(initialiser), @divCeil(points, segments_max)));
+}
+
 /// The warm sweep (`run` under `sweep = warm`): every sweep cut into
-/// balanced segments of at most `segment_points` points; the segments go
+/// balanced segments (`segmentsOf`), P4's graph built once for all of them
+/// when the plan starts with it; the segments go
 /// to the workers in contiguous blocks, each solved alone on a pool of one
 /// worker (`solveSegment`), so a point's bytes depend on its segment alone.
 /// Writes what `run` writes.
@@ -277,7 +292,7 @@ fn runWarm(
     var total: u32 = 0;
     for (0..count) |lane| {
         const points = table[lanes.parameterRow(lane)].count();
-        segment_count += @divCeil(points, segment_points);
+        segment_count += segmentsOf(points, context.initialiser);
         total += points;
     }
     const segments = try gpa.alloc(Segment, segment_count);
@@ -287,7 +302,7 @@ fn runWarm(
     for (0..count) |lane| {
         // Balanced: the segments of one sweep differ by at most one point.
         const points = table[lanes.parameterRow(lane)].count();
-        const pieces = @divCeil(points, segment_points);
+        const pieces = segmentsOf(points, context.initialiser);
         var first: u32 = 0;
         for (0..pieces) |piece| {
             const length = points / pieces + @intFromBool(piece < points % pieces);
@@ -311,7 +326,11 @@ fn runWarm(
     @memset(failed, false);
     probe.end(gathered, site.io, site.ledger, site.worker, site.query, .schedule, segment_count);
 
-    const warm: Warm(T) = .{ .gpa = gpa, .context = context, .table = table, .lanes = lanes, .segments = segments, .solutions = solutions, .settled = settled, .iterations = iterations, .failed = failed };
+    var shared_context = context;
+    var graph = if (context.initialiser == .wave_order) try graphOf(T, gpa, context, pointOf(table[lanes.parameterRow(0)], 0)) else null;
+    defer if (graph) |*built| built.deinit(gpa);
+    if (graph) |*built| shared_context.graph = built else shared_context.initialiser = .continuation;
+    const warm: Warm(T) = .{ .gpa = gpa, .context = shared_context, .table = table, .lanes = lanes, .segments = segments, .solutions = solutions, .settled = settled, .iterations = iterations, .failed = failed };
     context.pool.run(segment_count, &warm, struct {
         fn segment(shared: *const Warm(T), index: u32, worker: u32) void {
             solveSegment(T, shared, index, worker) catch {
@@ -346,8 +365,7 @@ fn runWarm(
 /// Segment `index` of `shared`, solved alone on a pool of one worker whose
 /// regions are charged to `worker`: its first point cold on the operating
 /// point's path (the ladder, or P4 when the plan names it), then each
-/// later point from the one before, moved on by the last two points'
-/// difference where both settled (the points are evenly spaced). Errors:
+/// later point from the one before. Errors:
 /// `OutOfMemory`, `SystemResources` from a pool that cannot start.
 fn solveSegment(comptime T: type, shared: *const Warm(T), index: u32, worker: u32) !void {
     const segment = shared.segments[index];
@@ -364,12 +382,8 @@ fn solveSegment(comptime T: type, shared: *const Warm(T), index: u32, worker: u3
     const gathered = probe.begin(site.io);
     var batch: operating_point.Batch(T) = try .init(gpa, context, 1);
     defer batch.deinit(gpa);
-    const planes = try gpa.alloc(f64, 3 * (n + 1));
-    defer gpa.free(planes);
-    @memset(planes, 0);
-    const starts = planes[0 .. n + 1];
-    const previous = planes[n + 1 ..][0 .. n + 1];
-    const before = planes[2 * (n + 1) ..];
+    const last = try gpa.alloc(f64, n + 1);
+    defer gpa.free(last);
     try batch.prepare(gpa, context, &.{pointOf(sweep, segment.first)});
     probe.end(gathered, site.io, site.ledger, site.worker, site.query, .schedule, 1);
 
@@ -377,17 +391,21 @@ fn solveSegment(comptime T: type, shared: *const Warm(T), index: u32, worker: u3
     try batch.solve(gpa, context);
     var total = record(&batch, segment.offset, shared.solutions, shared.settled, n);
     for (1..segment.length) |step| {
-        const moved = probe.begin(site.io);
-        @memcpy(before, previous);
-        @memcpy(previous, batch.x);
-        const point = segment.offset + step;
-        const sloped = step >= 2 and shared.settled[point - 1] and shared.settled[point - 2];
-        for (starts, previous, before) |*start, last, earlier| start.* = if (sloped) last + (last - earlier) else last;
-        probe.end(moved, site.io, site.ledger, site.worker, site.query, .schedule, 1);
-        try batch.solveNext(gpa, context, &.{pointOf(sweep, segment.first + @as(u32, @intCast(step)))}, starts, previous);
-        total += record(&batch, point, shared.solutions, shared.settled, n);
+        @memcpy(last, batch.x);
+        try batch.solveNext(gpa, context, pointOf(sweep, segment.first + @as(u32, @intCast(step))), last);
+        total += record(&batch, segment.offset + step, shared.solutions, shared.settled, n);
     }
     shared.iterations[index] = total;
+}
+
+/// P4's graph of the circuit at `point`, through a batch of its own; null
+/// where P4 has nothing to offer. The caller must `deinit` it with `gpa`.
+fn graphOf(comptime T: type, gpa: Allocator, context: Context(T), point: operating_point.Point) Allocator.Error!?operating_point.Graph {
+    var batch: operating_point.Batch(T) = try .init(gpa, context, 1);
+    defer batch.deinit(gpa);
+    try batch.prepare(gpa, context, &.{point});
+    batch.stampStepSize(context);
+    return batch.waveGraph(gpa, context);
 }
 
 /// Point `index` of `sweep` as an operating point.
