@@ -288,6 +288,7 @@ the worker count.
 | `pub fn unknowns(gpa, circuit, layout) Allocator.Error!System` | builds the unknown table, the patterns and the pull maps from the circuit and its device layout |
 | `pub fn stampLinear(system, circuit, stage, planes, volts, pool, width, site) void` | the step-size planes of a lane batch, once per step size |
 | `pub fn assemble(system, stage, planes, x, pool, width, site) void` | the Newton system at an iterate, through the pull maps |
+| `pub fn reduce(system, gpa, circuit) Allocator.Error!bool` | builds the matrix without the nodes that ideal sources fix (DECISIONS AS1); false where no source qualifies |
 
 ### 6.4 Bench case (`bench/<name>.zig`)
 
@@ -850,7 +851,7 @@ The DC operating point of a circuit, through every layer:
 | Order | Stage | Where | Region |
 |---|---|---|---|
 | 1 | requests and the schedule | `run.run`: each query's row and its `depends`, `sched.Schedule.build` | `schedule` |
-| 2 | symbolic, once per pattern | `Spine.symbolic`: `assembly.Layout`, `charge_flux_mna.unknowns`, `sparse_lu.Symbolic` (and `dense_lu.Symbolic` when the session pins it) | `symbolic` |
+| 2 | symbolic, once per pattern | `Spine.symbolic`: `assembly.Layout`, `charge_flux_mna.unknowns`, `sparse_lu.Symbolic` (and `dense_lu.Symbolic` when the session pins it); built in `run/topology.zig`, on the matrix without the fixed nodes where `admission.fixedNodes` allows it | `symbolic` |
 | 3 | features and `place`, once per lane batch, over the lanes no failed prerequisite cancelled | `Spine.runLanes`: `run/features.zig`, `plan.place`; the plan names the technique, the linear solver and the width | `plan` |
 | 4 | the batch's lanes, once per batch | `op.run`: `op.Batch.init`, `prepare` (each lane's source values and nodesets, one binary search per nodeset, the iterate at zero, the limit seeds) | `schedule` |
 | 5 | stamp linear, once per batch | `op.Batch.stampStepSize`: `assembly.linearize(.step_size)` at zero, `stampLinear` | `evaluate`, `stamp_linear` |
@@ -874,8 +875,8 @@ const report = try run.run(gpa, arena, io, &pool, &ledger, .{
 
 | Table | Owner | Lifetime |
 |---|---|---|
-| `charge_flux_mna.System`: union patterns of `G` and `C`, pull maps per value plane (the Newton matrix's iteration plane over the slots devices touch only, `kernel.pull.Jacobian`), linear stamps by slot, source rows, per-unknown voltage flags | `src/technique/` | the topology |
-| `charge_flux_mna.Planes`: step-size planes, `offset`, `J`, `C`, `r` (the product's scratch first) | `src/technique/` | the lane batch |
+| `charge_flux_mna.System`: union patterns of `G` and `C`, pull maps per value plane (the Newton matrix's iteration plane over the slots devices touch only, `kernel.pull.Jacobian`), linear stamps by slot, source rows, per-unknown voltage flags; once reduced, the pattern without the nodes ideal sources fix, the held rows and columns beside it and their pull (`linear.reduction`, `kernel.pull.Listed`, DECISIONS AS1) | `src/technique/` | the topology |
+| `charge_flux_mna.Planes`: step-size planes, `offset`, `J` (whole, or on the reduction's entries: `form`), `C`, `r` (the product's scratch first) | `src/technique/` | the lane batch |
 | `sparse_lu.Symbolic` (order, frozen structure, levels, counts); `direct.Numeric` (each lane's factor, estimates, epoch) | `src/solver/linear/` | the pattern; the lane batch |
 | `newton.State`: verdict, iteration count, limit and limited flag per lane | `src/solver/nonlinear/` | the lane batch |
 | `continuation.Ladder`: each lane's rung, its diagonal, source share and hold (hot), its factor or raise, last good value, saved unknowns and record (cold) | `src/solver/nonlinear/` | the lane batch |
