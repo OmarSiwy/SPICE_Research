@@ -1787,10 +1787,16 @@ but `logic_100` (1.8e-5) and `sram_100` (2.0e-5).
 
 `tran_chain_1k` and `op_chain_1k` are left out: the build without kernels
 had a fault there (VK6). The evaluate region of `tran_chain_100` goes from
-62.2 to 9.4 ms here. The kill line is 10 ms, and it does not hold clearly on
-this host: one run read 9.6 ms at f09573d and one 10.8 ms at c7341a7. The
-line was named for an EPYC core, where the region was 66.8 ms and has not
-been measured since.
+62.2 to 9.4 ms here.
+
+**The kill line is missed, by 1%.** It asks for that region under 10 ms on
+one worker. 15 fresh processes at c7341a7, alone on the machine: median
+10.10 ms, 9.96 to 11.13 (whole run 15.98); the 9.4 above and a 9.6 at
+f09573d were single runs. The kernels stay, because whole runs gain 2 to 7
+times. 10.1 ms over 589 iterations of 100 transistors is 171 ns each, where
+the kernel alone takes 55 to 106: a good part of the region is not the model
+and has not been split yet. The line was named for an EPYC core, where the
+region was 66.8 ms and has not been measured since.
 
 **Against ngspice 45.2** at c7341a7 (before SO8), 7 interleaved fresh
 processes, the machine otherwise idle (load 0.4 to 1.4), KLU. ngspice is built without
