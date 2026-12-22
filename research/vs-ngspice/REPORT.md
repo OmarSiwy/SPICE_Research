@@ -286,9 +286,9 @@ Counted at `5d86465` on an x86-64 server; no time was taken.
 
 `accuracy.py`, 2026-12-22, the core at `666c309` (its driver; ngspice's point is its default at one step at a time). Records in `logs/accuracy/`. The truth is a closed form, or a fifth-order integrator of our own on the model's charges and currents (`exact.py`), or both simulators refined to a step of zero (`truth.py`). The refined two agree within 2.4 nV on the cases below, but for `mesh_16_stiff` (1.5 uV) and `logic_100_m4` (2.2 uV); "sure to" is wider, since it also asks how far the last halving moved each.
 
-**On the same steps neither is more accurate.** The worst errors are equal to five digits on every transient. **Nearly all of the error is the steps' length.** The updated point (docs/DECISIONS.md SC7) takes Newton's part from up to 1,500 uV to under 0.06 uV and hardly moves the total: the root mean square falls 5% on the rings and rises by up to 1% elsewhere.
+**On the same steps neither is more accurate.** The worst errors are equal to five digits on every transient. **Nearly all of the error is the steps' length.** The updated point (docs/DECISIONS.md SC7) takes Newton's part from up to 1,500 uV to under 0.06 uV and hardly moves the total: the root mean square falls 5% on the rings and 2% on `one_transistor`, and moves by about 1% or less elsewhere.
 
-**Two rows are worse in the core.** On `dc_sweep_1024` its worst error is 0.93 mV to ngspice's 0.37: each warm point stops elsewhere inside the same tolerance (on `dc_sweep_64` it is the other way round, 0.07 to 0.15). On `ac_amp_100` it is 5e-6 of the magnitude to 1e-11: the operating point under it stops one iteration earlier. Both are inside ngspice's tolerances; neither was looked into.
+**Two rows are worse in the core.** On `dc_sweep_1024` its worst error is 0.93 mV to ngspice's 0.37 (on `dc_sweep_64` it is the other way round, 0.07 to 0.15). On `ac_amp_100` it is 5e-6 of the magnitude to 1e-11. With Newton solved in both, they agree there to 1e-9 V and 3e-11, so it is where each stops, not what it solves; why the core stops further off was not looked into.
 
 **What a tenth of the error costs**: a quarter of the longest step on most cases, 2 to 3.4 times the iterations; `reltol` 1e-4 where the truncation test sets the steps (`sram_100`, 1.6 times). `reltol` alone does nothing where the longest step rules.
 
