@@ -1,0 +1,243 @@
+run cm-assemble for c-machine d5c109a at 19:42:07 | completed success
+--- job data: success
+--- job 2: success
+=== command: cd ../.. && bash research/campaign/machine/github.sh assemble
+CPU(s):                                  4
+Model name:                              Intel(R) Xeon(R) 6975P-C
+L1d cache:                               96 KiB (2 instances)
+L2 cache:                                4 MiB (2 instances)
+L3 cache:                                480 MiB (1 instance)
+avx512f
+ASSEMBLE tran_chain_1k: 1000 transistors; with sources 3006 slots and rows, 37500 terms, the longest list 8000; without 1998, 8990, 4; 3 groups; bits equal
+  ns a transistor; divide the first by 3.01 for ns a slot
+  as the core, sources in                          24.23   x1.000 [1.000, 1.000]
+  groups, sources in                               17.49   x0.716 [0.710, 0.724]
+  as the core, sources out                          8.13   x0.333 [0.328, 0.345]
+  groups, sources out                               4.27   x0.176 [0.174, 0.178]
+ASSEMBLE logic_1k: 1046 transistors; with sources 4248 slots and rows, 44072 terms, the longest list 6988; without 3270, 17099, 13; 19 groups; bits equal
+  ns a transistor; divide the first by 4.06 for ns a slot
+  as the core, sources in                          29.88   x1.000 [1.000, 1.000]
+  groups, sources in                               23.00   x0.766 [0.752, 0.774]
+  as the core, sources out                         14.71   x0.492 [0.480, 0.495]
+  groups, sources out                               8.80   x0.294 [0.287, 0.298]
+ASSEMBLE tran_chain_10k: 10000 transistors; with sources 30006 slots and rows, 375000 terms, the longest list 80000; without 19998, 89990, 4; 3 groups; bits equal
+  ns a transistor; divide the first by 3.00 for ns a slot
+  as the core, sources in                          25.50   x1.000 [1.000, 1.000]
+  groups, sources in                               19.32   x0.748 [0.736, 0.760]
+  as the core, sources out                          8.75   x0.344 [0.329, 0.357]
+  groups, sources out                               4.31   x0.169 [0.168, 0.186]
+ASSEMBLE logic_10k: 10444 transistors; with sources 41974 slots and rows, 442044 terms, the longest list 70652; without 33506, 173638, 18; 23 groups; bits equal
+  ns a transistor; divide the first by 4.02 for ns a slot
+  as the core, sources in                          47.16   x1.000 [1.000, 1.000]
+  groups, sources in                               31.25   x0.658 [0.653, 0.667]
+  as the core, sources out                         26.42   x0.559 [0.556, 0.567]
+  groups, sources out                              11.98   x0.249 [0.245, 0.257]
+ASSEMBLE sram_10k: 10216 transistors; with sources 37300 slots and rows, 412870 terms, the longest list 55750; without 30236, 214700, 74; 11 groups; bits equal
+  ns a transistor; divide the first by 3.65 for ns a slot
+  as the core, sources in                          29.41   x1.000 [1.000, 1.000]
+  groups, sources in                               21.27   x0.725 [0.707, 0.727]
+  as the core, sources out                         17.61   x0.597 [0.580, 0.603]
+  groups, sources out                              10.12   x0.339 [0.331, 0.352]
+ASSEMBLE tran_post_2k: 2000 transistors; with sources 18993 slots and rows, 75000 terms, the longest list 16000; without 14987, 17990, 2; 2 groups; bits equal
+  ns a transistor; divide the first by 9.50 for ns a slot
+  as the core, sources in                          40.63   x1.000 [1.000, 1.000]
+  groups, sources in                               27.18   x0.669 [0.666, 0.675]
+  as the core, sources out                         22.12   x0.546 [0.541, 0.551]
+  groups, sources out                              12.57   x0.311 [0.307, 0.312]
+ASSEMBLE tran_chain_1k: 1000 transistors; with sources 3006 slots and rows, 37500 terms, the longest list 8000; without 1998, 8990, 4; 3 groups; bits equal
+  ns a transistor; divide the first by 3.01 for ns a slot
+  as the core, sources in                          24.48   x1.000 [1.000, 1.000]
+  groups, sources in                               17.46   x0.715 [0.702, 0.722]
+  as the core, sources out                          8.23   x0.333 [0.324, 0.342]
+  groups, sources out                               4.28   x0.175 [0.172, 0.181]
+ASSEMBLE logic_1k: 1046 transistors; with sources 4248 slots and rows, 44072 terms, the longest list 6988; without 3270, 17099, 13; 19 groups; bits equal
+  ns a transistor; divide the first by 4.06 for ns a slot
+  as the core, sources in                          29.90   x1.000 [1.000, 1.000]
+  groups, sources in                               23.09   x0.772 [0.762, 0.781]
+  as the core, sources out                         14.66   x0.485 [0.482, 0.495]
+  groups, sources out                               8.71   x0.291 [0.283, 0.293]
+ASSEMBLE tran_chain_10k: 10000 transistors; with sources 30006 slots and rows, 375000 terms, the longest list 80000; without 19998, 89990, 4; 3 groups; bits equal
+  ns a transistor; divide the first by 3.00 for ns a slot
+  as the core, sources in                          25.44   x1.000 [1.000, 1.000]
+  groups, sources in                               18.81   x0.741 [0.732, 0.753]
+  as the core, sources out                          8.58   x0.335 [0.322, 0.345]
+  groups, sources out                               4.31   x0.171 [0.168, 0.182]
+ASSEMBLE logic_10k: 10444 transistors; with sources 41974 slots and rows, 442044 terms, the longest list 70652; without 33506, 173638, 18; 23 groups; bits equal
+  ns a transistor; divide the first by 4.02 for ns a slot
+  as the core, sources in                          47.16   x1.000 [1.000, 1.000]
+  groups, sources in                               31.58   x0.670 [0.664, 0.675]
+  as the core, sources out                         26.51   x0.564 [0.558, 0.567]
+  groups, sources out                              11.86   x0.249 [0.243, 0.255]
+ASSEMBLE sram_10k: 10216 transistors; with sources 37300 slots and rows, 412870 terms, the longest list 55750; without 30236, 214700, 74; 11 groups; bits equal
+  ns a transistor; divide the first by 3.65 for ns a slot
+  as the core, sources in                          29.74   x1.000 [1.000, 1.000]
+  groups, sources in                               21.38   x0.712 [0.705, 0.728]
+  as the core, sources out                         17.62   x0.591 [0.579, 0.601]
+  groups, sources out                               9.92   x0.337 [0.330, 0.351]
+ASSEMBLE tran_post_2k: 2000 transistors; with sources 18993 slots and rows, 75000 terms, the longest list 16000; without 14987, 17990, 2; 2 groups; bits equal
+  ns a transistor; divide the first by 9.50 for ns a slot
+  as the core, sources in                          40.28   x1.000 [1.000, 1.000]
+  groups, sources in                               26.44   x0.655 [0.649, 0.665]
+  as the core, sources out                         21.12   x0.520 [0.491, 0.551]
+  groups, sources out                              12.51   x0.311 [0.307, 0.315]
+=== exit 0
+--- job 3: success
+=== command: cd ../.. && bash research/campaign/machine/github.sh assemble
+CPU(s):                                  4
+Model name:                              AMD EPYC 7763 64-Core Processor
+L1d cache:                               64 KiB (2 instances)
+L2 cache:                                1 MiB (2 instances)
+L3 cache:                                32 MiB (1 instance)
+ASSEMBLE tran_chain_1k: 1000 transistors; with sources 3006 slots and rows, 37500 terms, the longest list 8000; without 1998, 8990, 4; 3 groups; bits equal
+  ns a transistor; divide the first by 3.01 for ns a slot
+  as the core, sources in                          37.37   x1.000 [1.000, 1.000]
+  groups, sources in                               29.61   x0.789 [0.788, 0.793]
+  as the core, sources out                         10.98   x0.294 [0.289, 0.295]
+  groups, sources out                               6.83   x0.182 [0.182, 0.185]
+ASSEMBLE logic_1k: 1046 transistors; with sources 4248 slots and rows, 44072 terms, the longest list 6988; without 3270, 17099, 13; 19 groups; bits equal
+  ns a transistor; divide the first by 4.06 for ns a slot
+  as the core, sources in                          43.67   x1.000 [1.000, 1.000]
+  groups, sources in                               39.55   x0.906 [0.902, 0.910]
+  as the core, sources out                         19.45   x0.441 [0.437, 0.447]
+  groups, sources out                              14.09   x0.322 [0.320, 0.329]
+ASSEMBLE tran_chain_10k: 10000 transistors; with sources 30006 slots and rows, 375000 terms, the longest list 80000; without 19998, 89990, 4; 3 groups; bits equal
+  ns a transistor; divide the first by 3.00 for ns a slot
+  as the core, sources in                          37.17   x1.000 [1.000, 1.000]
+  groups, sources in                               29.35   x0.789 [0.782, 0.791]
+  as the core, sources out                         10.97   x0.294 [0.293, 0.298]
+  groups, sources out                               6.69   x0.180 [0.180, 0.185]
+ASSEMBLE logic_10k: 10444 transistors; with sources 41974 slots and rows, 442044 terms, the longest list 70652; without 33506, 173638, 18; 23 groups; bits equal
+  ns a transistor; divide the first by 4.02 for ns a slot
+  as the core, sources in                          57.44   x1.000 [1.000, 1.000]
+  groups, sources in                               48.10   x0.837 [0.810, 0.842]
+  as the core, sources out                         30.39   x0.530 [0.528, 0.534]
+  groups, sources out                              20.69   x0.359 [0.341, 0.366]
+ASSEMBLE sram_10k: 10216 transistors; with sources 37300 slots and rows, 412870 terms, the longest list 55750; without 30236, 214700, 74; 11 groups; bits equal
+  ns a transistor; divide the first by 3.65 for ns a slot
+  as the core, sources in                          42.89   x1.000 [1.000, 1.000]
+  groups, sources in                               30.96   x0.721 [0.719, 0.729]
+  as the core, sources out                         24.87   x0.580 [0.579, 0.582]
+  groups, sources out                              15.00   x0.349 [0.347, 0.350]
+ASSEMBLE tran_post_2k: 2000 transistors; with sources 18993 slots and rows, 75000 terms, the longest list 16000; without 14987, 17990, 2; 2 groups; bits equal
+  ns a transistor; divide the first by 9.50 for ns a slot
+  as the core, sources in                          53.30   x1.000 [1.000, 1.000]
+  groups, sources in                               43.28   x0.815 [0.809, 0.818]
+  as the core, sources out                         24.86   x0.468 [0.463, 0.470]
+  groups, sources out                              18.91   x0.355 [0.352, 0.360]
+ASSEMBLE tran_chain_1k: 1000 transistors; with sources 3006 slots and rows, 37500 terms, the longest list 8000; without 1998, 8990, 4; 3 groups; bits equal
+  ns a transistor; divide the first by 3.01 for ns a slot
+  as the core, sources in                          36.94   x1.000 [1.000, 1.000]
+  groups, sources in                               29.17   x0.787 [0.784, 0.790]
+  as the core, sources out                         10.96   x0.296 [0.292, 0.299]
+  groups, sources out                               6.62   x0.179 [0.178, 0.183]
+ASSEMBLE logic_1k: 1046 transistors; with sources 4248 slots and rows, 44072 terms, the longest list 6988; without 3270, 17099, 13; 19 groups; bits equal
+  ns a transistor; divide the first by 4.06 for ns a slot
+  as the core, sources in                          43.87   x1.000 [1.000, 1.000]
+  groups, sources in                               39.34   x0.895 [0.893, 0.901]
+  as the core, sources out                         19.36   x0.441 [0.439, 0.446]
+  groups, sources out                              14.25   x0.324 [0.321, 0.326]
+ASSEMBLE tran_chain_10k: 10000 transistors; with sources 30006 slots and rows, 375000 terms, the longest list 80000; without 19998, 89990, 4; 3 groups; bits equal
+  ns a transistor; divide the first by 3.00 for ns a slot
+  as the core, sources in                          37.30   x1.000 [1.000, 1.000]
+  groups, sources in                               29.46   x0.786 [0.785, 0.794]
+  as the core, sources out                         11.09   x0.297 [0.293, 0.298]
+  groups, sources out                               6.80   x0.182 [0.182, 0.187]
+ASSEMBLE logic_10k: 10444 transistors; with sources 41974 slots and rows, 442044 terms, the longest list 70652; without 33506, 173638, 18; 23 groups; bits equal
+  ns a transistor; divide the first by 4.02 for ns a slot
+  as the core, sources in                          58.18   x1.000 [1.000, 1.000]
+  groups, sources in                               48.30   x0.827 [0.810, 0.840]
+  as the core, sources out                         30.48   x0.526 [0.519, 0.533]
+  groups, sources out                              21.52   x0.368 [0.362, 0.374]
+ASSEMBLE sram_10k: 10216 transistors; with sources 37300 slots and rows, 412870 terms, the longest list 55750; without 30236, 214700, 74; 11 groups; bits equal
+  ns a transistor; divide the first by 3.65 for ns a slot
+  as the core, sources in                          43.00   x1.000 [1.000, 1.000]
+  groups, sources in                               31.58   x0.730 [0.729, 0.738]
+  as the core, sources out                         25.15   x0.585 [0.582, 0.587]
+  groups, sources out                              15.11   x0.351 [0.349, 0.353]
+ASSEMBLE tran_post_2k: 2000 transistors; with sources 18993 slots and rows, 75000 terms, the longest list 16000; without 14987, 17990, 2; 2 groups; bits equal
+  ns a transistor; divide the first by 9.50 for ns a slot
+  as the core, sources in                          54.30   x1.000 [1.000, 1.000]
+  groups, sources in                               43.29   x0.798 [0.793, 0.801]
+  as the core, sources out                         24.98   x0.462 [0.458, 0.465]
+  groups, sources out                              19.18   x0.354 [0.352, 0.358]
+=== exit 0
+--- job 1: success
+=== command: cd ../.. && bash research/campaign/machine/github.sh assemble
+CPU(s):                                  4
+Model name:                              AMD EPYC 7763 64-Core Processor
+L1d cache:                               64 KiB (2 instances)
+L2 cache:                                1 MiB (2 instances)
+L3 cache:                                32 MiB (1 instance)
+ASSEMBLE tran_chain_1k: 1000 transistors; with sources 3006 slots and rows, 37500 terms, the longest list 8000; without 1998, 8990, 4; 3 groups; bits equal
+  ns a transistor; divide the first by 3.01 for ns a slot
+  as the core, sources in                          37.11   x1.000 [1.000, 1.000]
+  groups, sources in                               29.88   x0.804 [0.801, 0.809]
+  as the core, sources out                         10.96   x0.296 [0.293, 0.299]
+  groups, sources out                               6.64   x0.179 [0.178, 0.179]
+ASSEMBLE logic_1k: 1046 transistors; with sources 4248 slots and rows, 44072 terms, the longest list 6988; without 3270, 17099, 13; 19 groups; bits equal
+  ns a transistor; divide the first by 4.06 for ns a slot
+  as the core, sources in                          44.07   x1.000 [1.000, 1.000]
+  groups, sources in                               39.21   x0.888 [0.887, 0.893]
+  as the core, sources out                         19.29   x0.438 [0.433, 0.439]
+  groups, sources out                              13.72   x0.311 [0.308, 0.313]
+ASSEMBLE tran_chain_10k: 10000 transistors; with sources 30006 slots and rows, 375000 terms, the longest list 80000; without 19998, 89990, 4; 3 groups; bits equal
+  ns a transistor; divide the first by 3.00 for ns a slot
+  as the core, sources in                          37.27   x1.000 [1.000, 1.000]
+  groups, sources in                               29.71   x0.796 [0.792, 0.802]
+  as the core, sources out                         10.98   x0.295 [0.293, 0.297]
+  groups, sources out                               7.07   x0.191 [0.185, 0.192]
+ASSEMBLE logic_10k: 10444 transistors; with sources 41974 slots and rows, 442044 terms, the longest list 70652; without 33506, 173638, 18; 23 groups; bits equal
+  ns a transistor; divide the first by 4.02 for ns a slot
+  as the core, sources in                          57.81   x1.000 [1.000, 1.000]
+  groups, sources in                               49.53   x0.862 [0.822, 0.885]
+  as the core, sources out                         30.80   x0.533 [0.532, 0.549]
+  groups, sources out                              20.58   x0.355 [0.343, 0.404]
+ASSEMBLE sram_10k: 10216 transistors; with sources 37300 slots and rows, 412870 terms, the longest list 55750; without 30236, 214700, 74; 11 groups; bits equal
+  ns a transistor; divide the first by 3.65 for ns a slot
+  as the core, sources in                          43.06   x1.000 [1.000, 1.000]
+  groups, sources in                               31.47   x0.730 [0.724, 0.744]
+  as the core, sources out                         25.23   x0.587 [0.582, 0.590]
+  groups, sources out                              15.32   x0.354 [0.352, 0.363]
+ASSEMBLE tran_post_2k: 2000 transistors; with sources 18993 slots and rows, 75000 terms, the longest list 16000; without 14987, 17990, 2; 2 groups; bits equal
+  ns a transistor; divide the first by 9.50 for ns a slot
+  as the core, sources in                          54.09   x1.000 [1.000, 1.000]
+  groups, sources in                               43.30   x0.800 [0.796, 0.805]
+  as the core, sources out                         25.11   x0.463 [0.462, 0.467]
+  groups, sources out                              20.19   x0.374 [0.366, 0.379]
+ASSEMBLE tran_chain_1k: 1000 transistors; with sources 3006 slots and rows, 37500 terms, the longest list 8000; without 1998, 8990, 4; 3 groups; bits equal
+  ns a transistor; divide the first by 3.01 for ns a slot
+  as the core, sources in                          37.28   x1.000 [1.000, 1.000]
+  groups, sources in                               29.44   x0.787 [0.785, 0.792]
+  as the core, sources out                         10.94   x0.293 [0.288, 0.294]
+  groups, sources out                               6.79   x0.183 [0.182, 0.184]
+ASSEMBLE logic_1k: 1046 transistors; with sources 4248 slots and rows, 44072 terms, the longest list 6988; without 3270, 17099, 13; 19 groups; bits equal
+  ns a transistor; divide the first by 4.06 for ns a slot
+  as the core, sources in                          43.80   x1.000 [1.000, 1.000]
+  groups, sources in                               39.24   x0.898 [0.889, 0.900]
+  as the core, sources out                         19.36   x0.443 [0.440, 0.444]
+  groups, sources out                              14.13   x0.321 [0.319, 0.324]
+ASSEMBLE tran_chain_10k: 10000 transistors; with sources 30006 slots and rows, 375000 terms, the longest list 80000; without 19998, 89990, 4; 3 groups; bits equal
+  ns a transistor; divide the first by 3.00 for ns a slot
+  as the core, sources in                          37.41   x1.000 [1.000, 1.000]
+  groups, sources in                               29.98   x0.799 [0.790, 0.806]
+  as the core, sources out                         11.14   x0.295 [0.294, 0.299]
+  groups, sources out                               7.08   x0.187 [0.184, 0.191]
+ASSEMBLE logic_10k: 10444 transistors; with sources 41974 slots and rows, 442044 terms, the longest list 70652; without 33506, 173638, 18; 23 groups; bits equal
+  ns a transistor; divide the first by 4.02 for ns a slot
+  as the core, sources in                          58.95   x1.000 [1.000, 1.000]
+  groups, sources in                               47.92   x0.830 [0.789, 0.859]
+  as the core, sources out                         30.65   x0.517 [0.512, 0.530]
+  groups, sources out                              21.28   x0.366 [0.340, 0.395]
+ASSEMBLE sram_10k: 10216 transistors; with sources 37300 slots and rows, 412870 terms, the longest list 55750; without 30236, 214700, 74; 11 groups; bits equal
+  ns a transistor; divide the first by 3.65 for ns a slot
+  as the core, sources in                          42.87   x1.000 [1.000, 1.000]
+  groups, sources in                               31.83   x0.743 [0.736, 0.746]
+  as the core, sources out                         25.11   x0.586 [0.585, 0.594]
+  groups, sources out                              15.14   x0.354 [0.350, 0.356]
+ASSEMBLE tran_post_2k: 2000 transistors; with sources 18993 slots and rows, 75000 terms, the longest list 16000; without 14987, 17990, 2; 2 groups; bits equal
+  ns a transistor; divide the first by 9.50 for ns a slot
+  as the core, sources in                          53.77   x1.000 [1.000, 1.000]
+  groups, sources in                               43.24   x0.805 [0.801, 0.806]
+  as the core, sources out                         24.96   x0.465 [0.461, 0.466]
+  groups, sources out                              19.33   x0.360 [0.356, 0.362]
+=== exit 0

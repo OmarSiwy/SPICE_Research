@@ -1,0 +1,240 @@
+run cm-setup for c-machine 2215ba4 at 19:40:36 | in_progress 
+--- job data: success
+--- job 3: success
+=== command: cd ../.. && bash research/campaign/machine/github.sh kernels
+CPU(s):                                  4
+Model name:                              Intel(R) Xeon(R) 6975P-C
+L1d cache:                               96 KiB (2 instances)
+L2 cache:                                4 MiB (2 instances)
+L3 cache:                                480 MiB (1 instance)
+avx512f
+9508e53543cebe1e03c67f8f3527cba849f58d2e864c7a27ae37eef073ba4c7c  bsim4va.zig
+e24323ecbe5236ff3d5c503ea1d69e3a686bb8f80af6617c02b58b543454462b  kernel_folded.zig
+e58b08702a4f7edfc996f7312f129e7d3ea814b51f52818824eb09803b89cc2b  kernel_flags.zig
+77 reciprocals in 46 divides, groups [2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]; square roots 15; other divides 0
+77 reciprocals in 34 divides, groups [3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]; square roots 15; other divides 0
+77 reciprocals in 30 divides, groups [4, 4, 4, 4, 4, 4, 4, 4, 4, 3, 3, 3, 3, 3, 3, 3, 3, 2, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1]; square roots 15; other divides 0
+77 reciprocals in 26 divides, groups [8, 8, 8, 6, 5, 4, 3, 3, 3, 3, 3, 3, 3, 2, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1]; square roots 15; other divides 0
+77 reciprocals and 15 roots from estimates
+APART  1.5 V, pairs                worst 2.9e-09 of the row's scale, 0 not finite, 75% of the bits as they were
+APART  1.5 V, up to 3              worst 4.4e-09 of the row's scale, 0 not finite, 71% of the bits as they were
+APART  1.5 V, up to 4              worst 4.4e-09 of the row's scale, 0 not finite, 69% of the bits as they were
+APART  1.5 V, up to 8              worst 1.3e-08 of the row's scale, 0 not finite, 67% of the bits as they were
+APART  1.5 V, estimates (width 8)  worst 4.7e-10 of the row's scale, 0 not finite, 99% of the bits as they were
+APART  4.0 V, pairs                worst 3.3e-02 of the row's scale, 0 not finite, 73% of the bits as they were
+APART  4.0 V, up to 3              worst 6.5e-02 of the row's scale, 0 not finite, 69% of the bits as they were
+APART  4.0 V, up to 4              worst 3.8e-02 of the row's scale, 0 not finite, 68% of the bits as they were
+APART  4.0 V, up to 8              worst 5.6e-02 of the row's scale, 0 not finite, 66% of the bits as they were
+APART  4.0 V, estimates (width 8)  worst 4.5e-05 of the row's scale, 0 not finite, 99% of the bits as they were
+APART 12.0 V, pairs                worst 1.0e-01 of the row's scale, 0 not finite, 74% of the bits as they were
+APART 12.0 V, up to 3              worst 1.1e-01 of the row's scale, 0 not finite, 70% of the bits as they were
+APART 12.0 V, up to 4              worst 1.1e-01 of the row's scale, 0 not finite, 69% of the bits as they were
+APART 12.0 V, up to 8              worst 1.4e-01 of the row's scale, 0 not finite, 67% of the bits as they were
+APART 12.0 V, estimates (width 8)  worst 4.5e-02 of the row's scale, 0 not finite, 99% of the bits as they were
+APART 40.0 V, pairs                worst 1.3e-01 of the row's scale, 0 not finite, 74% of the bits as they were
+APART 40.0 V, up to 3              worst 1.1e-01 of the row's scale, 0 not finite, 71% of the bits as they were
+APART 40.0 V, up to 4              worst 2.4e-01 of the row's scale, 0 not finite, 70% of the bits as they were
+APART 40.0 V, up to 8              worst 1.9e-01 of the row's scale, 0 not finite, 68% of the bits as they were
+APART 40.0 V, estimates (width 8)  worst 2.4e-03 of the row's scale, 0 not finite, 99% of the bits as they were
+KERNEL at width 8, ns a transistor
+  the kernel                                       87.62   x1.000 [1.000, 1.000]
+  pairs                                            88.60   x1.013 [1.009, 1.019]
+  up to 3                                          90.86   x1.037 [1.032, 1.042]
+  up to 4                                          90.86   x1.038 [1.035, 1.049]
+  up to 8                                          90.50   x1.034 [1.031, 1.042]
+  estimates (width 8)                              87.94   x1.007 [0.998, 1.013]
+KERNEL at width 4, ns a transistor
+  the kernel                                      108.88   x1.000 [1.000, 1.000]
+  pairs                                           121.08   x1.111 [1.106, 1.114]
+  up to 3                                         130.50   x1.197 [1.193, 1.201]
+  up to 4                                         131.93   x1.212 [1.205, 1.214]
+  up to 8                                         133.64   x1.227 [1.223, 1.230]
+  estimates (width 8)                             108.94   x0.999 [0.993, 1.001]
+SUBNORMALS 0 V: flushing moves 0 of 76000 outputs, by at most 0.0e+00
+  as built                                         86.44   x1.000 [1.000, 1.000]
+  subnormals flushed                               86.59   x1.001 [0.971, 1.031]
+SUBNORMALS 1.2 V: flushing moves 0 of 76000 outputs, by at most 0.0e+00
+  as built                                         88.29   x1.000 [1.000, 1.000]
+  subnormals flushed                               87.65   x0.998 [0.970, 1.027]
+SUBNORMALS 4 V: flushing moves 0 of 76000 outputs, by at most 0.0e+00
+  as built                                         88.31   x1.000 [1.000, 1.000]
+  subnormals flushed                               87.12   x1.001 [0.970, 1.033]
+SUBNORMALS 40 V: flushing moves 0 of 76000 outputs, by at most 0.0e+00
+  as built                                         89.65   x1.000 [1.000, 1.000]
+  subnormals flushed                               87.13   x0.998 [0.969, 1.025]
+SUBNORMALS 1000 V: flushing moves 0 of 76000 outputs, by at most 0.0e+00
+  as built                                         87.51   x1.000 [1.000, 1.000]
+  subnormals flushed                               88.87   x1.001 [0.967, 1.034]
+=== exit 0
+--- job 4: success
+=== command: cd ../.. && bash research/campaign/machine/github.sh kernels
+CPU(s):                                  4
+Model name:                              Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz
+CPU(s) scaling MHz:                      125%
+L1d cache:                               96 KiB (2 instances)
+L2 cache:                                2.5 MiB (2 instances)
+L3 cache:                                48 MiB (1 instance)
+avx512f
+9508e53543cebe1e03c67f8f3527cba849f58d2e864c7a27ae37eef073ba4c7c  bsim4va.zig
+e24323ecbe5236ff3d5c503ea1d69e3a686bb8f80af6617c02b58b543454462b  kernel_folded.zig
+e58b08702a4f7edfc996f7312f129e7d3ea814b51f52818824eb09803b89cc2b  kernel_flags.zig
+77 reciprocals in 46 divides, groups [2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]; square roots 15; other divides 0
+77 reciprocals in 34 divides, groups [3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]; square roots 15; other divides 0
+77 reciprocals in 30 divides, groups [4, 4, 4, 4, 4, 4, 4, 4, 4, 3, 3, 3, 3, 3, 3, 3, 3, 2, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1]; square roots 15; other divides 0
+77 reciprocals in 26 divides, groups [8, 8, 8, 6, 5, 4, 3, 3, 3, 3, 3, 3, 3, 2, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1]; square roots 15; other divides 0
+77 reciprocals and 15 roots from estimates
+APART  1.5 V, pairs                worst 2.9e-09 of the row's scale, 0 not finite, 75% of the bits as they were
+APART  1.5 V, up to 3              worst 4.4e-09 of the row's scale, 0 not finite, 71% of the bits as they were
+APART  1.5 V, up to 4              worst 4.4e-09 of the row's scale, 0 not finite, 69% of the bits as they were
+APART  1.5 V, up to 8              worst 1.3e-08 of the row's scale, 0 not finite, 67% of the bits as they were
+APART  1.5 V, estimates (width 8)  worst 4.7e-10 of the row's scale, 0 not finite, 99% of the bits as they were
+APART  4.0 V, pairs                worst 3.3e-02 of the row's scale, 0 not finite, 73% of the bits as they were
+APART  4.0 V, up to 3              worst 6.5e-02 of the row's scale, 0 not finite, 69% of the bits as they were
+APART  4.0 V, up to 4              worst 3.8e-02 of the row's scale, 0 not finite, 68% of the bits as they were
+APART  4.0 V, up to 8              worst 5.6e-02 of the row's scale, 0 not finite, 66% of the bits as they were
+APART  4.0 V, estimates (width 8)  worst 4.5e-05 of the row's scale, 0 not finite, 99% of the bits as they were
+APART 12.0 V, pairs                worst 1.0e-01 of the row's scale, 0 not finite, 74% of the bits as they were
+APART 12.0 V, up to 3              worst 1.1e-01 of the row's scale, 0 not finite, 70% of the bits as they were
+APART 12.0 V, up to 4              worst 1.1e-01 of the row's scale, 0 not finite, 69% of the bits as they were
+APART 12.0 V, up to 8              worst 1.4e-01 of the row's scale, 0 not finite, 67% of the bits as they were
+APART 12.0 V, estimates (width 8)  worst 4.5e-02 of the row's scale, 0 not finite, 99% of the bits as they were
+APART 40.0 V, pairs                worst 1.3e-01 of the row's scale, 0 not finite, 74% of the bits as they were
+APART 40.0 V, up to 3              worst 1.1e-01 of the row's scale, 0 not finite, 71% of the bits as they were
+APART 40.0 V, up to 4              worst 2.4e-01 of the row's scale, 0 not finite, 70% of the bits as they were
+APART 40.0 V, up to 8              worst 1.9e-01 of the row's scale, 0 not finite, 68% of the bits as they were
+APART 40.0 V, estimates (width 8)  worst 2.4e-03 of the row's scale, 0 not finite, 99% of the bits as they were
+KERNEL at width 8, ns a transistor
+  the kernel                                      120.71   x1.000 [1.000, 1.000]
+  pairs                                           125.26   x1.030 [1.010, 1.052]
+  up to 3                                         128.09   x1.066 [1.050, 1.079]
+  up to 4                                         132.35   x1.098 [1.081, 1.120]
+  up to 8                                         131.06   x1.084 [1.068, 1.091]
+  estimates (width 8)                             128.04   x1.054 [1.044, 1.068]
+KERNEL at width 4, ns a transistor
+  the kernel                                      152.32   x1.000 [1.000, 1.000]
+  pairs                                           165.81   x1.089 [1.085, 1.090]
+  up to 3                                         177.45   x1.166 [1.165, 1.167]
+  up to 4                                         178.31   x1.172 [1.166, 1.174]
+  up to 8                                         183.45   x1.204 [1.202, 1.206]
+  estimates (width 8)                             152.44   x1.001 [0.997, 1.004]
+SUBNORMALS 0 V: flushing moves 0 of 76000 outputs, by at most 0.0e+00
+  as built                                        122.05   x1.000 [1.000, 1.000]
+  subnormals flushed                              124.35   x1.017 [1.011, 1.024]
+SUBNORMALS 1.2 V: flushing moves 0 of 76000 outputs, by at most 0.0e+00
+  as built                                        124.41   x1.000 [1.000, 1.000]
+  subnormals flushed                              122.00   x0.981 [0.980, 0.982]
+SUBNORMALS 4 V: flushing moves 0 of 76000 outputs, by at most 0.0e+00
+  as built                                        124.36   x1.000 [1.000, 1.000]
+  subnormals flushed                              122.21   x0.982 [0.980, 1.022]
+SUBNORMALS 40 V: flushing moves 0 of 76000 outputs, by at most 0.0e+00
+  as built                                        122.11   x1.000 [1.000, 1.000]
+  subnormals flushed                              124.37   x1.019 [1.017, 1.039]
+SUBNORMALS 1000 V: flushing moves 0 of 76000 outputs, by at most 0.0e+00
+  as built                                        124.46   x1.000 [1.000, 1.000]
+  subnormals flushed                              122.14   x0.981 [0.979, 0.983]
+=== exit 0
+--- job 2: in_progress
+--- job 1: success
+=== command: cd ../.. && bash research/campaign/machine/github.sh setup
+CPU(s):                                  4
+Model name:                              Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz
+CPU(s) scaling MHz:                      124%
+L1d cache:                               96 KiB (2 instances)
+L2 cache:                                2.5 MiB (2 instances)
+L3 cache:                                48 MiB (1 instance)
+avx512f
+SETUP 1 op_chain_10k never unknowns 5004 complete parse 2.03 build 0.60 runs 19.38 16.64 | first run by region, ms: plan=0.01 schedule=0.84 symbolic=10.64 stamp_linear=0.15 evaluate=4.73 assemble=1.07 factor=0.22 solve=0.35 converge=0.15 output=0.66 | steps accepted 0 rejected 0 iterations 0 factors 0 | minor faults 8162 peak MB 18
+SETUP 1 op_chain_10k always unknowns 5004 complete parse 2.04 build 0.62 runs 18.94 16.44 | first run by region, ms: plan=0.01 schedule=0.79 symbolic=10.38 stamp_linear=0.14 evaluate=4.64 assemble=1.08 factor=0.21 solve=0.35 converge=0.16 output=0.60 | steps accepted 0 rejected 0 iterations 0 factors 0 | minor faults 7412 peak MB 22
+SETUP 1 tran_chain_10k never unknowns 5004 complete parse 1.99 build 0.68 runs 1869.98 1868.85 | first run by region, ms: plan=0.01 schedule=1.36 symbolic=37.85 stamp_linear=2.61 evaluate=1193.95 assemble=341.32 factor=65.88 solve=18.03 converge=45.12 step_control=73.17 commit_snapshot=9.23 output=14.96 | steps accepted 231 rejected 0 iterations 589 factors 589 | minor faults 26306 peak MB 54
+SETUP 1 tran_chain_10k always unknowns 5004 complete parse 2.03 build 0.60 runs 1866.67 1855.38 | first run by region, ms: plan=0.01 schedule=1.35 symbolic=34.95 stamp_linear=2.67 evaluate=1193.71 assemble=342.91 factor=66.00 solve=18.02 converge=44.79 step_control=75.58 commit_snapshot=9.26 output=10.85 | steps accepted 231 rejected 0 iterations 589 factors 589 | minor faults 13192 peak MB 63
+SETUP 1 logic_1k never unknowns 541 complete parse 0.30 build 0.16 runs 533.72 512.58 | first run by region, ms: plan=0.01 schedule=0.15 symbolic=3.53 stamp_linear=1.65 evaluate=290.98 assemble=100.84 factor=72.97 solve=16.37 converge=11.84 step_control=16.01 commit_snapshot=2.34 output=3.19 | steps accepted 416 rejected 5 iterations 1180 factors 1180 | minor faults 3979 peak MB 11
+SETUP 1 logic_1k always unknowns 541 complete parse 0.28 build 0.16 runs 540.88 532.21 | first run by region, ms: plan=0.01 schedule=0.14 symbolic=3.57 stamp_linear=1.65 evaluate=301.41 assemble=103.71 factor=65.61 solve=17.08 converge=11.66 step_control=16.21 commit_snapshot=2.36 output=3.11 | steps accepted 416 rejected 5 iterations 1180 factors 1180 | minor faults 3274 peak MB 12
+SETUP 1 logic_10k never unknowns 5240 complete parse 2.63 build 0.70 runs 2909.68 3031.59 | first run by region, ms: plan=0.02 schedule=1.04 symbolic=116.30 stamp_linear=5.33 evaluate=619.33 assemble=273.82 factor=1627.51 solve=145.24 converge=24.23 step_control=54.20 commit_snapshot=4.35 output=5.50 | steps accepted 101 rejected 0 iterations 286 factors 286 | minor faults 21126 peak MB 49
+SETUP 1 logic_10k always unknowns 5240 complete parse 2.71 build 0.70 runs 2877.03 3030.91 | first run by region, ms: plan=0.02 schedule=1.10 symbolic=111.65 stamp_linear=5.27 evaluate=617.82 assemble=270.28 factor=1611.42 solve=141.44 converge=24.08 step_control=52.63 commit_snapshot=4.35 output=4.83 | steps accepted 101 rejected 0 iterations 286 factors 286 | minor faults 13893 peak MB 54
+SETUP 1 tran_post_2k never unknowns 10994 complete parse 4.47 build 0.53 runs 579.13 562.37 | first run by region, ms: plan=0.01 schedule=0.43 symbolic=19.83 stamp_linear=2.70 evaluate=208.19 assemble=122.78 factor=72.63 solve=26.16 converge=17.35 step_control=49.04 commit_snapshot=20.07 output=26.74 | steps accepted 231 rejected 0 iterations 476 factors 476 | minor faults 29089 peak MB 64
+SETUP 1 tran_post_2k always unknowns 10994 complete parse 4.98 build 0.53 runs 566.18 556.68 | first run by region, ms: plan=0.01 schedule=0.39 symbolic=19.98 stamp_linear=2.72 evaluate=206.56 assemble=121.23 factor=71.22 solve=25.88 converge=17.50 step_control=48.89 commit_snapshot=20.23 output=18.38 | steps accepted 231 rejected 0 iterations 476 factors 476 | minor faults 12423 peak MB 68
+SETUP 1 op_chain_100k never unknowns 50004 complete parse 22.02 build 5.32 runs 200.50 170.24 | first run by region, ms: plan=0.01 schedule=9.74 symbolic=110.96 stamp_linear=1.55 evaluate=48.39 assemble=11.64 factor=2.19 solve=3.48 converge=1.79 output=5.11 | steps accepted 0 rejected 0 iterations 0 factors 0 | minor faults 69795 peak MB 153
+SETUP 1 op_chain_100k always unknowns 50004 complete parse 19.92 build 5.22 runs 168.22 153.47 | first run by region, ms: plan=0.01 schedule=6.79 symbolic=86.88 stamp_linear=1.26 evaluate=46.60 assemble=10.92 factor=2.18 solve=3.65 converge=1.37 output=2.84 | steps accepted 0 rejected 0 iterations 0 factors 0 | minor faults 16441 peak MB 158
+SETUP 1 tran_chain_100k never unknowns 50004 complete parse 21.59 build 5.16 runs 5783.30 5754.86 | first run by region, ms: plan=0.01 schedule=14.43 symbolic=1524.04 stamp_linear=11.95 evaluate=2647.33 assemble=737.08 factor=172.85 solve=65.03 converge=97.80 step_control=259.99 commit_snapshot=22.02 output=28.73 | steps accepted 58 rejected 0 iterations 116 factors 116 | minor faults 209486 peak MB 375
+SETUP 1 tran_chain_100k always unknowns 50004 complete parse 19.76 build 5.19 runs 5727.16 5670.98 | first run by region, ms: plan=0.02 schedule=10.81 symbolic=1450.12 stamp_linear=11.73 evaluate=2659.51 assemble=741.99 factor=171.12 solve=64.37 converge=98.82 step_control=262.04 commit_snapshot=22.67 output=19.33 | steps accepted 58 rejected 0 iterations 116 factors 116 | minor faults 29527 peak MB 380
+SETUP 2 op_chain_10k never unknowns 5004 complete parse 2.02 build 0.61 runs 19.76 17.56 | first run by region, ms: plan=0.01 schedule=0.92 symbolic=10.79 stamp_linear=0.16 evaluate=4.71 assemble=1.12 factor=0.23 solve=0.35 converge=0.15 output=0.71 | steps accepted 0 rejected 0 iterations 0 factors 0 | minor faults 8162 peak MB 18
+SETUP 2 op_chain_10k always unknowns 5004 complete parse 2.01 build 0.59 runs 19.23 17.42 | first run by region, ms: plan=0.01 schedule=0.91 symbolic=10.49 stamp_linear=0.15 evaluate=4.65 assemble=1.10 factor=0.22 solve=0.35 converge=0.14 output=0.60 | steps accepted 0 rejected 0 iterations 0 factors 0 | minor faults 7212 peak MB 19
+SETUP 2 tran_chain_10k never unknowns 5004 complete parse 2.02 build 0.60 runs 1889.01 1884.92 | first run by region, ms: plan=0.01 schedule=1.39 symbolic=39.12 stamp_linear=2.83 evaluate=1195.50 assemble=343.22 factor=67.94 solve=19.23 converge=44.32 step_control=82.82 commit_snapshot=9.37 output=15.54 | steps accepted 231 rejected 0 iterations 589 factors 589 | minor faults 26306 peak MB 54
+SETUP 2 tran_chain_10k always unknowns 5004 complete parse 2.05 build 0.63 runs 1874.72 1879.16 | first run by region, ms: plan=0.02 schedule=1.11 symbolic=36.58 stamp_linear=2.88 evaluate=1194.35 assemble=343.35 factor=63.93 solve=18.56 converge=46.58 step_control=80.39 commit_snapshot=9.16 output=10.82 | steps accepted 231 rejected 0 iterations 589 factors 589 | minor faults 13244 peak MB 60
+SETUP 2 logic_1k never unknowns 541 complete parse 0.30 build 0.16 runs 537.87 520.24 | first run by region, ms: plan=0.01 schedule=0.14 symbolic=3.50 stamp_linear=1.67 evaluate=296.45 assemble=103.46 factor=68.45 solve=16.71 converge=12.13 step_control=15.83 commit_snapshot=2.26 output=3.19 | steps accepted 416 rejected 5 iterations 1180 factors 1180 | minor faults 3979 peak MB 11
+SETUP 2 logic_1k always unknowns 541 complete parse 0.29 build 0.16 runs 533.01 525.70 | first run by region, ms: plan=0.01 schedule=0.14 symbolic=3.56 stamp_linear=1.65 evaluate=295.35 assemble=102.53 factor=65.83 solve=16.64 converge=11.68 step_control=15.90 commit_snapshot=2.27 output=3.34 | steps accepted 416 rejected 5 iterations 1180 factors 1180 | minor faults 3710 peak MB 12
+SETUP 2 logic_10k never unknowns 5240 complete parse 2.69 build 0.70 runs 2925.99 3071.30 | first run by region, ms: plan=0.02 schedule=1.10 symbolic=116.50 stamp_linear=5.50 evaluate=625.77 assemble=275.14 factor=1629.41 solve=149.69 converge=24.73 step_control=56.25 commit_snapshot=4.17 output=5.66 | steps accepted 101 rejected 0 iterations 286 factors 286 | minor faults 21128 peak MB 49
+SETUP 2 logic_10k always unknowns 5240 complete parse 2.71 build 0.67 runs 2906.67 3022.76 | first run by region, ms: plan=0.01 schedule=1.10 symbolic=113.84 stamp_linear=5.60 evaluate=624.05 assemble=271.88 factor=1620.33 solve=148.40 converge=24.74 step_control=54.81 commit_snapshot=4.17 output=5.34 | steps accepted 101 rejected 0 iterations 286 factors 286 | minor faults 13728 peak MB 56
+SETUP 2 tran_post_2k never unknowns 10994 complete parse 4.54 build 0.55 runs 583.84 568.32 | first run by region, ms: plan=0.01 schedule=0.42 symbolic=20.22 stamp_linear=2.82 evaluate=210.34 assemble=121.80 factor=73.74 solve=26.93 converge=17.66 step_control=49.57 commit_snapshot=19.99 output=26.94 | steps accepted 231 rejected 0 iterations 476 factors 476 | minor faults 29090 peak MB 64
+SETUP 2 tran_post_2k always unknowns 10994 complete parse 4.74 build 0.53 runs 567.06 560.01 | first run by region, ms: plan=0.01 schedule=0.39 symbolic=19.17 stamp_linear=2.78 evaluate=205.66 assemble=121.87 factor=72.24 solve=26.10 converge=17.31 step_control=48.88 commit_snapshot=19.98 output=19.39 | steps accepted 231 rejected 0 iterations 476 factors 476 | minor faults 12457 peak MB 69
+SETUP 2 op_chain_100k never unknowns 50004 complete parse 21.49 build 5.15 runs 198.95 169.93 | first run by region, ms: plan=0.01 schedule=9.71 symbolic=111.02 stamp_linear=1.56 evaluate=47.03 assemble=11.64 factor=2.20 solve=3.59 converge=1.33 output=5.22 | steps accepted 0 rejected 0 iterations 0 factors 0 | minor faults 69796 peak MB 153
+SETUP 2 op_chain_100k always unknowns 50004 complete parse 19.61 build 5.23 runs 168.31 151.41 | first run by region, ms: plan=0.01 schedule=6.75 symbolic=86.28 stamp_linear=1.33 evaluate=46.92 assemble=11.13 factor=2.21 solve=3.71 converge=1.38 output=2.87 | steps accepted 0 rejected 0 iterations 0 factors 0 | minor faults 16970 peak MB 160
+SETUP 2 tran_chain_100k never unknowns 50004 complete parse 21.65 build 5.11 runs 5816.31 5808.55 | first run by region, ms: plan=0.01 schedule=14.71 symbolic=1538.19 stamp_linear=12.04 evaluate=2659.16 assemble=738.66 factor=171.85 solve=66.19 converge=99.30 step_control=262.59 commit_snapshot=22.58 output=29.75 | steps accepted 58 rejected 0 iterations 116 factors 116 | minor faults 209486 peak MB 375
+SETUP 2 tran_chain_100k always unknowns 50004 complete parse 19.50 build 5.32 runs 5674.60 5620.34 | first run by region, ms: plan=0.02 schedule=10.33 symbolic=1459.25 stamp_linear=11.44 evaluate=2637.07 assemble=732.01 factor=168.67 solve=64.15 converge=97.69 step_control=255.97 commit_snapshot=21.96 output=18.28 | steps accepted 58 rejected 0 iterations 116 factors 116 | minor faults 30284 peak MB 381
+=== exit 0
+--- job 5: success
+=== command: cd ../.. && bash research/campaign/machine/github.sh kernels
+CPU(s):                                  4
+Model name:                              AMD EPYC 9V74 80-Core Processor
+L1d cache:                               64 KiB (2 instances)
+L2 cache:                                2 MiB (2 instances)
+L3 cache:                                32 MiB (1 instance)
+avx512f
+9508e53543cebe1e03c67f8f3527cba849f58d2e864c7a27ae37eef073ba4c7c  bsim4va.zig
+e24323ecbe5236ff3d5c503ea1d69e3a686bb8f80af6617c02b58b543454462b  kernel_folded.zig
+e58b08702a4f7edfc996f7312f129e7d3ea814b51f52818824eb09803b89cc2b  kernel_flags.zig
+77 reciprocals in 46 divides, groups [2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]; square roots 15; other divides 0
+77 reciprocals in 34 divides, groups [3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]; square roots 15; other divides 0
+77 reciprocals in 30 divides, groups [4, 4, 4, 4, 4, 4, 4, 4, 4, 3, 3, 3, 3, 3, 3, 3, 3, 2, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1]; square roots 15; other divides 0
+77 reciprocals in 26 divides, groups [8, 8, 8, 6, 5, 4, 3, 3, 3, 3, 3, 3, 3, 2, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1]; square roots 15; other divides 0
+77 reciprocals and 15 roots from estimates
+APART  1.5 V, pairs                worst 2.9e-09 of the row's scale, 0 not finite, 75% of the bits as they were
+APART  1.5 V, up to 3              worst 4.4e-09 of the row's scale, 0 not finite, 71% of the bits as they were
+APART  1.5 V, up to 4              worst 4.4e-09 of the row's scale, 0 not finite, 69% of the bits as they were
+APART  1.5 V, up to 8              worst 1.3e-08 of the row's scale, 0 not finite, 67% of the bits as they were
+APART  1.5 V, estimates (width 8)  worst 4.7e-10 of the row's scale, 0 not finite, 99% of the bits as they were
+APART  4.0 V, pairs                worst 3.3e-02 of the row's scale, 0 not finite, 73% of the bits as they were
+APART  4.0 V, up to 3              worst 6.5e-02 of the row's scale, 0 not finite, 69% of the bits as they were
+APART  4.0 V, up to 4              worst 3.8e-02 of the row's scale, 0 not finite, 68% of the bits as they were
+APART  4.0 V, up to 8              worst 5.6e-02 of the row's scale, 0 not finite, 66% of the bits as they were
+APART  4.0 V, estimates (width 8)  worst 4.5e-05 of the row's scale, 0 not finite, 99% of the bits as they were
+APART 12.0 V, pairs                worst 1.0e-01 of the row's scale, 0 not finite, 74% of the bits as they were
+APART 12.0 V, up to 3              worst 1.1e-01 of the row's scale, 0 not finite, 70% of the bits as they were
+APART 12.0 V, up to 4              worst 1.1e-01 of the row's scale, 0 not finite, 69% of the bits as they were
+APART 12.0 V, up to 8              worst 1.4e-01 of the row's scale, 0 not finite, 67% of the bits as they were
+APART 12.0 V, estimates (width 8)  worst 4.5e-02 of the row's scale, 0 not finite, 99% of the bits as they were
+APART 40.0 V, pairs                worst 1.3e-01 of the row's scale, 0 not finite, 74% of the bits as they were
+APART 40.0 V, up to 3              worst 1.1e-01 of the row's scale, 0 not finite, 71% of the bits as they were
+APART 40.0 V, up to 4              worst 2.4e-01 of the row's scale, 0 not finite, 70% of the bits as they were
+APART 40.0 V, up to 8              worst 1.9e-01 of the row's scale, 0 not finite, 68% of the bits as they were
+APART 40.0 V, estimates (width 8)  worst 2.4e-03 of the row's scale, 0 not finite, 99% of the bits as they were
+KERNEL at width 8, ns a transistor
+  the kernel                                       85.00   x1.000 [1.000, 1.000]
+  pairs                                            88.96   x1.045 [1.036, 1.053]
+  up to 3                                          90.19   x1.061 [1.053, 1.066]
+  up to 4                                          92.61   x1.090 [1.080, 1.093]
+  up to 8                                          93.02   x1.094 [1.091, 1.097]
+  estimates (width 8)                             102.53   x1.208 [1.197, 1.210]
+KERNEL at width 4, ns a transistor
+  the kernel                                      124.23   x1.000 [1.000, 1.000]
+  pairs                                           137.66   x1.108 [1.106, 1.111]
+  up to 3                                         143.95   x1.158 [1.156, 1.163]
+  up to 4                                         144.55   x1.164 [1.162, 1.165]
+  up to 8                                         148.58   x1.197 [1.191, 1.198]
+  estimates (width 8)                             124.30   x1.001 [1.000, 1.003]
+SUBNORMALS 0 V: flushing moves 0 of 76000 outputs, by at most 0.0e+00
+  as built                                         84.48   x1.000 [1.000, 1.000]
+  subnormals flushed                               84.25   x1.000 [0.976, 1.029]
+SUBNORMALS 1.2 V: flushing moves 0 of 76000 outputs, by at most 0.0e+00
+  as built                                         84.25   x1.000 [1.000, 1.000]
+  subnormals flushed                               84.17   x1.000 [0.976, 1.020]
+SUBNORMALS 4 V: flushing moves 0 of 76000 outputs, by at most 0.0e+00
+  as built                                         84.13   x1.000 [1.000, 1.000]
+  subnormals flushed                               84.05   x1.000 [0.977, 1.026]
+SUBNORMALS 40 V: flushing moves 0 of 76000 outputs, by at most 0.0e+00
+  as built                                         84.22   x1.000 [1.000, 1.000]
+  subnormals flushed                               85.43   x1.000 [0.975, 1.029]
+SUBNORMALS 1000 V: flushing moves 0 of 76000 outputs, by at most 0.0e+00
+  as built                                         84.59   x1.000 [1.000, 1.000]
+  subnormals flushed                               84.24   x0.998 [0.978, 1.024]
+=== exit 0
