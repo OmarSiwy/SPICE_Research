@@ -1,0 +1,79 @@
+{
+ "RAM128": {
+  "hash": "5032fabd896ffeeb",
+  "unknowns": 152974,
+  "entries": 1091168,
+  "matrices": 12,
+  "klu_pairs": 21462053400
+ },
+ "caravel_clocking": {
+  "hash": "5af031872cae653d",
+  "unknowns": 5138,
+  "entries": 34002,
+  "matrices": 12,
+  "klu_pairs": 56802528
+ },
+ "digital_pll": {
+  "hash": "f67126dfa8a920f9",
+  "unknowns": 4091,
+  "entries": 29085,
+  "matrices": 12,
+  "klu_pairs": 88995024
+ },
+ "gpio_control_block": {
+  "hash": "f8e9a6465570186c",
+  "unknowns": 1689,
+  "entries": 12593,
+  "matrices": 12,
+  "klu_pairs": 29568684
+ },
+ "logic_1k": {
+  "hash": "9fcec1ecc19f0101",
+  "unknowns": 523,
+  "entries": 2747,
+  "matrices": 12,
+  "klu_pairs": 511368
+ },
+ "mesh_1k_shuffled": {
+  "hash": "f893e0b18b07a3b8",
+  "unknowns": 3934,
+  "entries": 22602,
+  "matrices": 19,
+  "klu_pairs": 136666677
+ },
+ "mgmt_protect": {
+  "hash": "c857505dd8128668",
+  "unknowns": 73201,
+  "entries": 452885,
+  "matrices": 12,
+  "klu_pairs": 89143927224
+ },
+ "post_200_shuffled": {
+  "hash": "f7c0a7c5417a8178",
+  "unknowns": 1090,
+  "entries": 3268,
+  "matrices": 12,
+  "klu_pairs": 19596
+ },
+ "ring_1k": {
+  "hash": "c425638dc5a41f59",
+  "unknowns": 486,
+  "entries": 1494,
+  "matrices": 12,
+  "klu_pairs": 27324
+ },
+ "sampler_1k": {
+  "hash": "b587baec43eb021a",
+  "unknowns": 518,
+  "entries": 2440,
+  "matrices": 12,
+  "klu_pairs": 48264
+ },
+ "sram_1k": {
+  "hash": "f3771836d91058f8",
+  "unknowns": 356,
+  "entries": 2616,
+  "matrices": 12,
+  "klu_pairs": 123300
+ }
+}
