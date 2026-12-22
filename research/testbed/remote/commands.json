@@ -1,0 +1,1 @@
+[{"index": 1, "run": "bash ../campaign/combined/prepare.sh && python3 ../campaign/matrix/held_rows.py --cases logic_1k,tran_post_2k,opamp_loop,opamp_open,chain_analog,sleeper,latch,crossing,snap,crowd,logic_100,ring_100,sram_100,sampler_100,mesh_100,logic_100_rc,logic_1k_t50,pulse_train,tran_post_200_shuffled"}]
