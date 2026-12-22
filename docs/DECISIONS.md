@@ -2065,7 +2065,23 @@ each row depends on at DC. Both come from the fork (`seed`,
 series in `out/vera-patches/` is merged upstream.
 
 **VK7. PSP103 has no kernel yet, and why.**
-@PSPTEXT@
+Its kernels generate, are admitted, and match VerA to 2e-14 where they are
+numbers, at 180 ns a transistor against 1,440 (209 with flags only). They
+were built into the core and taken out again because some conductances are
+NaN: at 178 of 5,000 points of a set full of ties (terminals drawn from 0,
+0.35, 0.7 and 1.2 V, and 2,500 random points within 1.2 V; 197 with flags
+only), where BSIM4's kernels have none. In the core that failed the
+operating points of `psp103_*` against ngspice, the bypass suite and the
+kernel suite. Three causes were found and fixed in the fork: a dead arm's
+root or logarithm (6% of points), a value needed in more regions than were
+followed, and the partial at zero of a power above one, `Vds ** ax`, a zero
+times an infinity (from 851 points to 178). The cause of the rest is not
+known. To bring it back: name the first value that is no number at such a
+point (a kernel printed value by value at width 1 shows it), fix the rule
+that makes it, add the four PSP103 shapes to `build/shapes.zig` (`TYPE` 1
+and -1, the defaults at 1 um by 0.1 um, with and without units), and have
+`tests/kernels.zig`, `tests/models.zig` and `tests/bypass` pass. Until then
+a PSP103 card runs VerA's evaluation, as before.
 
 **VK8. Two decisions the kernels moved, and what is open.**
 - *The planner counts a model's outputs, not its kernel's*
