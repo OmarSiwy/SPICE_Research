@@ -355,7 +355,7 @@ These came from sources only the `linear` writer read (ESpice notes 04, 07, 09 a
 - **What would improve or reopen it.** Count returns within `vntol` of the second-last point on clocked decks, with replay on.
 - **Evidence.** [r3 sources §2.3](../sources/r3/sources/REPORT.md#23-03-rspice), [ESpice 09 N6](../sources/espice/09-after-the-levers.md#n6-latency-for-the-charge-and-limit-passes)
 
-**2026-12-22, campaign.** Counted with replay on, as asked. A second entry at vntol saves 1.6% of what is left on `logic_1k`, 3.1% on `ring_1k`, 0.2% on `sram_1k`, 0.1% on `sampler_1k` and on ten clocked periods. Inside a region of trust, judged by the true error, two entries save 4 to 13%, four 5 to 18%, sixteen 5 to 27%, and an entry is 40 more values a device to keep and compare. Trajectories do not come back to old points, they pass near them. [report](../../../research/campaign/evaluations/REPORT.md), `ce-census`.
+**2026-12-22, campaign.** Counted with replay on, as asked. A second entry at vntol saves 1.6% of what is left on `logic_1k`, 3.1% on `ring_1k`, 0.2% on `sram_1k`, 0.1% on `sampler_1k` and on ten clocked periods. At a hundred times that radius, judged by the true error, two entries save 4 to 13%, and an entry is 40 more values a device to keep and compare. Trajectories do not come back to old points, they pass near them. [report](../../../research/campaign/evaluations/REPORT.md), `ce-census`.
 
 ### src-growth Step growth of 4x on linear decks: OPEN
 

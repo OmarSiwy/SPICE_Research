@@ -7,7 +7,7 @@ Integration, step control, events, skipping, and every way to make steps indepen
 1. Integrate by the **trapezoid on ngspice's step rules**, with the truncation bound on **each device's own charge** ([dec-SC1](verdicts/04a-steps-and-skipping.md#dec-sc1-step-bound-on-each-devices-own-charge-taken)). The core then takes ngspice's points and rejections on all 18 transients compared, and its iterations on 14 (the other four differ by 2 to 5).
 2. **Evaluate only what moved**: replay a transistor's linear model until a terminal has moved more than `vntol` ([r5t-R1](verdicts/04a-steps-and-skipping.md#r5t-r1-first-order-replay-taken)), and never evaluate to accept a step ([r5-accept](verdicts/04a-steps-and-skipping.md#r5-accept-no-evaluation-at-an-accepted-step-taken)).
 3. Use **TR-BDF2** where a step costs more than its solves, today only for digital circuits ([r2-B5](verdicts/04a-steps-and-skipping.md#r2-b5-step-machine-tr-bdf2-chosen-by-cost-taken)). Locate events on the dense output; **never solve jointly for state and crossing time** (O-TI).
-4. **To make a run of steps faster, iterate a window of them together** ([r5w-W](verdicts/04b-parallel-in-time.md#r5w-w-newton-over-a-window-of-time-steps-taken-building)). At W = 8 on real BSIM4: 5.2 to 6.9 times fewer sequential rounds. On 16 real threads, W = 16, stand-in arithmetic: 1.45 to 3.75 times the loop of plan items 1A to 1C. *Passed its kill line; being built since 2026-12-22 by the owner's decision; no time from the core yet.*
+4. **To make a run of steps faster, iterate a window of them together** ([r5w-W](verdicts/04b-parallel-in-time.md#r5w-w-newton-over-a-window-of-time-steps-taken-building-with-ce-publish)). At W = 8 on real BSIM4: 5.2 to 6.9 times fewer sequential rounds. On 16 real threads, W = 16, stand-in arithmetic: 1.45 to 3.75 times the loop of plan items 1A to 1C. *Passed its kill line; being built since 2026-12-22 by the owner's decision; no time from the core yet.*
 5. Several parallel-in-time discards were priced on a laptop GPU or on quiet circuits. Re-judged, four should be reopened: [cA11-WR](verdicts/04b-parallel-in-time.md#ca11-wr-waveform-relaxation-open-re-judge), [r1-A14](verdicts/04a-steps-and-skipping.md#r1-a14-one-solve-a-step-linearly-implicit-methods-open-re-judge), [cA08-ms](verdicts/04b-parallel-in-time.md#ca08-ms-multiple-shooting-open) (never tried), [r5t-C3](verdicts/04b-parallel-in-time.md#r5t-c3-parareal-open-re-judge) with a cheap coarse solver.
 
 ## What to do
@@ -38,7 +38,7 @@ One Newton step of W time steps together is a block-bidiagonal system: W evaluat
 
 | Method | What is independent | What stays sequential | What stops it | Status |
 |---|---|---|---|---|
-| Window of Newton, exact sweep [r5w-W](verdicts/04b-parallel-in-time.md#r5w-w-newton-over-a-window-of-time-steps-taken-building) | evaluation and factor of W steps | one solve a step | the sweep is a floor that cannot be cut; needs hand-off from core to core | building |
+| Window of Newton, exact sweep [r5w-W](verdicts/04b-parallel-in-time.md#r5w-w-newton-over-a-window-of-time-steps-taken-building-with-ce-publish) | evaluation and factor of W steps | one solve a step | the sweep is a floor that cannot be cut; needs hand-off from core to core | building |
 | Pipelining, two steps [r5t-R4](verdicts/04b-parallel-in-time.md#r5t-r4-forward-pipelining-bitwise-or-discard-discarded) | the next step's first iterate | the rest | hand-off across caches, 0.67x | discarded |
 | ParaDiag [r1-A8](verdicts/04b-parallel-in-time.md#r1-a8-paradiag-a-window-as-shifted-complex-solves-open-re-judge) | all steps of a window | passes | averaged Jacobian: 319+ passes when a device switches | re-judge for near-linear blocks |
 | Parareal [r5t-C3](verdicts/04b-parallel-in-time.md#r5t-c3-parareal-open-re-judge) | fine windows | a coarse run | coarse run costs 1/3 to 1/2 of the fine one | re-judge with a cheap coarse model |
@@ -46,7 +46,7 @@ One Newton step of W time steps together is a block-bidiagonal system: W evaluat
 | Wave order in time [r5w-order](verdicts/04b-parallel-in-time.md#r5w-order-wave-order-in-time-open) | paths and depths | one or two passes | pass gates, SRAM columns | never tested |
 | Multiple shooting [cA08-ms](verdicts/04b-parallel-in-time.md#ca08-ms-multiple-shooting-open) | segments of a period | outer Newton | a denser outer system | never tested |
 | One solve a step [r1-A14](verdicts/04a-steps-and-skipping.md#r1-a14-one-solve-a-step-linearly-implicit-methods-open-re-judge) | nothing, but the chain halves | one or two solves a step | error 2.2x on logic, never at matched accuracy | re-judge |
-| Multirate [r3-S1](verdicts/04b-parallel-in-time.md#r3-s1-multirate-with-a-charge-ledger-discarded) | slow blocks walk their own steps | the fast block | a shared resistive rail; sampling | hook |
+| Multirate [r3-S1](verdicts/04b-parallel-in-time.md#r3-s1-multirate-with-a-charge-ledger-open) | slow blocks walk their own steps | the fast block | a shared resistive rail; sampling | hook |
 
 **The window on real circuits** ([window 2](sources/r5/window/REPORT.md#2-counts-on-real-circuits-question-1), counted; [real cores](../../research/window/logs/real-cores-2026-12-22.md), 16 threads, best W, stand-in arithmetic, against plan items 1A to 1C):
 
@@ -103,14 +103,14 @@ The last row is the warning: real grids take the largest step that accuracy allo
 
 ## Open
 
-- **[cA11-latency](verdicts/04a-steps-and-skipping.md#ca11-latency-latency-idle-regions-cost-nothing-open)**: at 10,000 devices the test of quiet devices is the cost, 60 ms against 3. Wake devices by node.
+- **[cA11-latency](verdicts/04a-steps-and-skipping.md#ca11-latency-latency-idle-regions-cost-nothing-open-its-timing-is-still-queued)**: at 10,000 devices the test of quiet devices is the cost, 60 ms against 3. Wake devices by node.
 - **[cA12-exp](verdicts/04a-steps-and-skipping.md#ca12-exp-exponential-integrators-open-re-judge)**, [r1-A12](verdicts/04a-steps-and-skipping.md#r1-a12-piecewise-linear-engine-with-cached-modes-open): larger steps only where the step is not capped.
-- [r3-dedup](verdicts/04a-steps-and-skipping.md#r3-dedup-unique-state-evaluation-p2-open-re-judge) on arrays; [r2-B6](verdicts/04b-parallel-in-time.md#r2-b6-time-lanes-on-a-chain-bound-factor-open), [r3-X6](verdicts/04b-parallel-in-time.md#r3-x6-rational-one-shot-window-open) on cards.
+- [r3-dedup](verdicts/04a-steps-and-skipping.md#r3-dedup-unique-state-evaluation-p2-open-arrays-worth-it-on-a-processor) on arrays; [r2-B6](verdicts/04b-parallel-in-time.md#r2-b6-time-lanes-on-a-chain-bound-factor-open), [r3-X6](verdicts/04b-parallel-in-time.md#r3-x6-rational-one-shot-window-open) on cards.
 - How many busy steps are bound by error and how many by the cap: not counted. It decides what any higher-order method can win.
 - **Contradiction, settled**: [r5 evaluation 2. Candidates](sources/r5/evaluation/REPORT.md#2-candidates) closed bypass for the new kernel; [r5 check 7. Interactions](sources/r5/check/REPORT.md#7-interactions) measured pending lists filling 78 to 90% of the lanes. The later one stands.
 - **Contradiction, open**: the oracle. Brief 6.5 says ngspice's points are not one; the plan's kill lines use them. A one-solve method, a better predictor or a guessed grid cannot pass the second kind ([build brief 6. Open decisions](sources/lead/circuit-core-build-prompt.md#6-open-decisions-take-the-default-log-it), [PLAN Step 1](sources/lead/PLAN.md#step-1-the-three-that-move-everything)).
 
-- [es-ltra](verdicts/04a-steps-and-skipping.md#es-ltra-vectorised-history-convolution-for-lossy-lines-open) (added by the check, 2026-12-22): the history sum of a lossy line grows with the square of the steps; no model of ours has one yet.
+- [es-ltra](verdicts/04a-steps-and-skipping.md#es-ltra-vectorised-history-convolution-for-lossy-lines-taken-as-a-sum-of-exponentials) (added by the check, 2026-12-22): the history sum of a lossy line grows with the square of the steps; no model of ours has one yet.
 
 ## Where it lives in the code
 

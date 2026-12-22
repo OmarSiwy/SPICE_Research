@@ -4,7 +4,7 @@ Topic: [08-gpu](../08-gpu.md). Two costs changed under these ideas after they we
 
 ### WIN A window of time steps as the card's batch: DISCARDED
 
-**Settled 2026-12-22 (check): `closed: argued` for one circuit of 1,000 transistors.** [window 5](../sources/r5/window/REPORT.md#5-cards-question-4), modelled on counted rounds and round 4's stand-in card times: an *infinitely fast* card gives 1.5 to 1.8x over the same window on 16 cores, so the 2x line cannot be met. The sweep is the floor, as argued below, and cannot be cut ([r5w-sweep](04b-parallel-in-time.md#r5w-sweep-shortening-the-sweep-in-time-discarded)). At 200 transistors the card's floor of 27 us alone exceeds the 16 us that 16 cores need. **Reopen** at about 10,000 transistors on an H100 with a straight-line kernel and the sweep overlapped: 1.4 to 1.8x, untested. The window itself moves to the host: [r5w-W](04b-parallel-in-time.md#r5w-w-newton-over-a-window-of-time-steps-taken-building). The text below is the state before.
+**Settled 2026-12-22 (check): `closed: argued` for one circuit of 1,000 transistors.** [window 5](../sources/r5/window/REPORT.md#5-cards-question-4), modelled on counted rounds and round 4's stand-in card times: an *infinitely fast* card gives 1.5 to 1.8x over the same window on 16 cores, so the 2x line cannot be met. The sweep is the floor, as argued below, and cannot be cut ([r5w-sweep](04b-parallel-in-time.md#r5w-sweep-shortening-the-sweep-in-time-discarded)). At 200 transistors the card's floor of 27 us alone exceeds the 16 us that 16 cores need. **Reopen** at about 10,000 transistors on an H100 with a straight-line kernel and the sweep overlapped: 1.4 to 1.8x, untested. The window itself moves to the host: [r5w-W](04b-parallel-in-time.md#r5w-w-newton-over-a-window-of-time-steps-taken-building-with-ce-publish). The text below is the state before.
 
 
 **What it is.** Newton on W consecutive time steps of one circuit at once. A round evaluates N devices at W steps (independent), assembles and factors W matrices of one pattern (independent), then one forward sweep in time couples them exactly: `J_n dx_n = -F_n + (C/h) dx_(n-1)`, one triangular solve a step. Steps that pass SPICE's test leave at the front; new ones join at the back. For a card the point is the batch: W x N evaluations a launch out of a single circuit.
@@ -129,9 +129,9 @@ Against 76 ns that same kernel repays from about 1,800 instances on one core and
 
 **Evidence.** [espice 16: 3. Levers of this branch](../sources/espice/16-gpu-parity.md#3-levers-of-this-branch), [PLAN: Step 1. The three that move everything](../sources/lead/PLAN.md#step-1-the-three-that-move-everything)
 
-**2026-12-22, campaign.** A mask leaves the launch its full width, and the kernel's time is set by its width (`prices.json`, measured on an H100): 2.2 to 4.7 ms a run masked, 1.2 to 2.5 packed, on the four 10,000-transistor cases. [report](../../../research/campaign/evaluations/REPORT.md).
+**2026-12-22, campaign.** A mask leaves the launch its full width, and the kernel's time is set by its width. The packed list, CORE-COMPACT, is the form that can save. On the host the mask is D-RM2's whole blocks in place: 1.0 to 1.5 times the packed blocks with r5t-R1. [report](../../../research/campaign/evaluations/REPORT.md), `card.py`.
 
-### CORE-COMPACT Launch only the lanes and devices still working: TAKEN (a rule for any card kernel)
+### CORE-COMPACT Launch only the lanes and devices still working: TAKEN (above some 25,000 to 50,000 devices a launch)
 
 **What it is.** Before each launch, gather the indices of the devices and lanes that still need work and launch only those.
 
@@ -141,7 +141,7 @@ Against 76 ns that same kernel repays from about 1,800 instances on one core and
 
 **Evidence.** [r4 gpu: T8. Device-evaluation stand-in (24 stages; see t](../sources/r4/gpu/REPORT.md#t8-device-evaluation-stand-in-24-stages-see-text-microseconds-per-call-and-ratios), [PLAN: Step 1. The three that move everything](../sources/lead/PLAN.md#step-1-the-three-that-move-everything)
 
-**2026-12-22, campaign.** Settled by counts: eight rounds as the lanes of one launch, 10,000 transistors. Alive a round: 0.1 to 9.5% with a region of trust, 0.3 to 70% with r5t-R1, so the kill line (over 70% alive on average) does not hold. Packing the live ones takes the card's evaluation from 2.2-4.7 ms to 1.2-2.5 ms (1.83 to 1.92x; 1.02x at 1,000 transistors, where the kernel is already flat). What is left is the launch and the flat 27 us of the kernel: sixteen cores do the same lists in 0.1 to 1.3 ms. [report](../../../research/campaign/evaluations/REPORT.md), `batches.py`.
+**2026-12-22, campaign.** Priced with the counts of real runs and the H100 rows. Packing costs two more queued launches (4.2 us) and a pass over the devices. One step of 10,000 devices: all 21.1, 12.2 and 9.6 ms a run, packed 23.0, 13.5 and 10.5: **a loss**, since the kernel is flat to some 16,000. A window of 8: 5.4, 3.7 and 2.5 against 3.5, 3.5 and 2.2. It pays from 23,000 devices a launch when 0.3% are awake, 29,000 at half, 52,000 at 71%. Its kill line, a live share over 70% on average, is met by `sram_10k` with r5t-R1 (69.5 to 71%) and by nothing else. [report](../../../research/campaign/evaluations/REPORT.md), `card.py`.
 
 ### R4-RES Residual pass over instances x lanes: OPEN
 

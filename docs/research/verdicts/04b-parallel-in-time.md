@@ -2,7 +2,7 @@
 
 Topic file: [04-transient-and-time.md](../04-transient-and-time.md). The owner's question, 2026-12-22: iterations and steps are both sequential; can an architecture make steps independent, since hardware has arithmetic to spare? Rounds 1 to 4 answered "nothing on a CPU" for parallel-in-time, on toy circuits, with 900 ns evaluations and one GPU lane 120 times slower than a core. This file re-judges each method. What decides is not the arithmetic any more but three counts: **rounds** (dependent parallel evaluations), **the sequential sweep** that couples the steps, and **convergence when a transistor switches**.
 
-### r5w-W Newton over a window of time steps: TAKEN (building)
+### r5w-W Newton over a window of time steps: TAKEN (building; with ce-publish)
 
 **Decided 2026-12-22 by the owner, as the lead relayed it: build it now**, without waiting on the patent question. Status `building`, branch `window`. In this order, each landing on its own: a pure step clock; a team of threads that stays awake (plan item 1B) with point-to-point flags; the window, one step a lane, dealt round-robin, W at most the team's size; its limits; admission by the planner. W = 1 must stay today's loop byte for byte.
 
@@ -27,9 +27,11 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). The owner's
 - **Improve or reopen.** The study's kill line: closed unless the modelled critical path at 16 cores is at least 1.5 times better than plan items 1A, 1B and 1C together on two busy cases with real BSIM4 on the adaptive grid, or a card wins at 1,000 busy transistors by 2 times over 16 cores. Small trap in the toy: its retirement step re-evaluates the devices once more a round and does not count it.
 - **Evidence.** toy only (window.log, stress.log). [r5 timeloop 3. The deaths](../sources/r5/timeloop/REPORT.md#3-the-deaths-worth-knowing); [round 2 D. Lower bounds](../sources/lead/RESEARCH-challengers-v2.md#d-lower-bounds-and-how-far-each-stack-is-from-them); [PLAN Not built](../sources/lead/PLAN.md#not-built-and-why). Code: none; example `window_newton.py`, estimate in `solve_cost_model.py`.
 
+**2026-12-22, campaign.** **Classed: `no worse` with ce-publish and the card batch's fix.** As it was built here the window was `worse`: 4.9 times the accuracy limit on `chain_analog`, 3.2 on `opamp_loop`, 7.7 on `tran_post_200`; it passes ngspice's test, but its last updates are less small than ngspice's. The rows of this batch taken before cb7b178 are **void** where they say that it takes other steps: lanes kept a stale step length past a corner (found by the card batch, `strict=1`). With both changes it takes ngspice's grid on all 28 shared cases at widths 8, 16 and 32, 0.002 of the limit at worst, and at 16 on nine unseen circuits. Rounds 2.6 to 7.8x fewer at width 8 and 3.1 to 14.6x at 16, for 1.32 and 1.6 times the systems on average. The fix without ce-publish is still 4.9 times over. [report](../../../research/campaign/evaluations/REPORT.md).
+
 ### r5w-sweep Shortening the sweep in time: DISCARDED
 
-**Settled 2026-12-22 (check): `closed: measured`** by [window 4](../sources/r5/window/REPORT.md#the-sweep-is-the-floor-and-it-cannot-be-cut). Cutting the sweep into pieces of S steps does about as well as a window of S (`sampler_100`, W = 8: 100 rounds whole, 155 at S = 4, 551 at S = 1). There are no few state-carrying unknowns: one step passes on 523 of 523 directions on `logic_1k`. A parallel scan costs 13,000 times one sparse solve at 523 unknowns. Pipelining solves through the elimination tree is closed by argument. What works is **overlapping** the sweep with the next evaluations, now part of [r5w-W](04b-parallel-in-time.md#r5w-w-newton-over-a-window-of-time-steps-taken-building). **Still open:** a cheaper solve, by condensing wires ([r5s-S7](02a-formulations.md#r5s-s7-ladder-condensation-open)); the study did not try it. The text below is the state before.
+**Settled 2026-12-22 (check): `closed: measured`** by [window 4](../sources/r5/window/REPORT.md#the-sweep-is-the-floor-and-it-cannot-be-cut). Cutting the sweep into pieces of S steps does about as well as a window of S (`sampler_100`, W = 8: 100 rounds whole, 155 at S = 4, 551 at S = 1). There are no few state-carrying unknowns: one step passes on 523 of 523 directions on `logic_1k`. A parallel scan costs 13,000 times one sparse solve at 523 unknowns. Pipelining solves through the elimination tree is closed by argument. What works is **overlapping** the sweep with the next evaluations, now part of [r5w-W](04b-parallel-in-time.md#r5w-w-newton-over-a-window-of-time-steps-taken-building-with-ce-publish). **Still open:** a cheaper solve, by condensing wires ([r5s-S7](02a-formulations.md#r5s-s7-ladder-condensation-open)); the study did not try it. The text below is the state before.
 
 
 - **What it is.** The W solves of a window are its sequential floor; shorten them by a parallel scan or cyclic reduction, by carrying only the unknowns that hold state, by pipelining the sweep over cores, or by solving only the rows that moved.
@@ -109,7 +111,7 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). The owner's
 - **What it is.** A hierarchy of coarser time grids corrects the fine one.
 - **Reasoning.** No result on a transistor circuit was found in the literature; ESpice closed it with parareal because it moves the published grid.
 - **Assumed; does it still hold?** The grid argument is a rule of ESpice's oracle set and does not bind here (brief 6.5). Nothing else is known, so this is a gap, not a result.
-- **Improve or reopen.** Behind [r5w-W](04b-parallel-in-time.md#r5w-w-newton-over-a-window-of-time-steps-taken-building) and [r5t-C3](04b-parallel-in-time.md#r5t-c3-parareal-open-re-judge); a coarse grid across switching edges is the same weakness.
+- **Improve or reopen.** Behind [r5w-W](04b-parallel-in-time.md#r5w-w-newton-over-a-window-of-time-steps-taken-building-with-ce-publish) and [r5t-C3](04b-parallel-in-time.md#r5t-c3-parareal-open-re-judge); a coarse grid across switching edges is the same weakness.
 - **Evidence.** argued. [r3 literature 1.4 Parallel in time](../sources/r3/literature/REPORT.md#14-parallel-in-time); [round 1 D. Considered](../sources/lead/RESEARCH-challengers.md#d-considered-and-rejected).
 
 ### r1-A8 ParaDiag: a window as shifted complex solves: OPEN: re-judge
@@ -118,7 +120,7 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). The owner's
 
 - **What it is.** Replace the time coupling by a circulant one and the steps' Jacobians by their average; a Fourier transform over time splits the window into independent complex systems, used as the preconditioner of the exact all-at-once Newton.
 - **Reasoning.** Passes against sequential iterations on the shared circuit: 2 to 3 against 128 to 1,373 when linear; 18 to 32 against 400 to 1,605 on a mild tone; **319 to 540 against 446 to 1,763 once a transistor cuts off**. It was then declared a loss on every CPU because a GPU lane is 120 times slower than a core and the arithmetic 8 to 32 times larger; round 2 revived it for datacenter cards only and round 3's audit withdrew those figures.
-- **Assumed; does it still hold?** Two reasons, and only one survives. **Convergence**: an averaged Jacobian fails when devices switch, at any cost. **Arithmetic**: priced on one GPU lane; 16 cores of 8 lanes are 128 lanes, so for mildly nonlinear analog blocks the count (32 passes of 400 points on 128 lanes, two to four real solves a complex one, against 1,605) comes out 4 to 8 times ahead (my arithmetic). But the exact sweep of [r5w-W](04b-parallel-in-time.md#r5w-w-newton-over-a-window-of-time-steps-taken-building) converges in far fewer passes, and costs little where a solve is cheap.
+- **Assumed; does it still hold?** Two reasons, and only one survives. **Convergence**: an averaged Jacobian fails when devices switch, at any cost. **Arithmetic**: priced on one GPU lane; 16 cores of 8 lanes are 128 lanes, so for mildly nonlinear analog blocks the count (32 passes of 400 points on 128 lanes, two to four real solves a complex one, against 1,605) comes out 4 to 8 times ahead (my arithmetic). But the exact sweep of [r5w-W](04b-parallel-in-time.md#r5w-w-newton-over-a-window-of-time-steps-taken-building-with-ce-publish) converges in far fewer passes, and costs little where a solve is cheap.
 - **Lesson.** A verdict for "the hardware" was a verdict for one laptop's card.
 - **Improve or reopen.** Its place is the opposite corner from the window's: large linear or mildly nonlinear post-layout blocks where the sweep of solves dominates. Test it there as the preconditioner of the **sweep**, with the steps' own Jacobians kept. Dead over 10 Krylov iterations with 5% of the devices switching.
 - **Evidence.** measured counts, toy; speed argued. [round 1 A8](../sources/lead/RESEARCH-challengers.md#a8-paradiag-transient-a-time-window-as-batched-complex-shift-solves); [round 2 A8](../sources/lead/RESEARCH-challengers-v2.md#a8-paradiag-transient-verdict-changed-for-h2-a-conditional-win-still-loses-on-h0-and-h1-superseded-by-b6); [round-3 audit (c) `hardware`](../sources/lead/round3-AUDIT.md#c-hardware-against-round-2).
@@ -168,28 +170,28 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). The owner's
 - **Improve or reopen.** As a predictor only.
 - **Evidence.** published. [A11 2. Related](../sources/collection/analyses/11-relaxation-and-event-driven.md#2-related-relaxation-schemes).
 
-### r3-S1 Multirate with a charge ledger: DISCARDED
+### r3-S1 Multirate with a charge ledger: OPEN
 
-- **What it is.** Give quiet rows a large step and re-integrate only the few fast rows; carry the charge the neighbours exchange, and promote a quiet row when that charge moves it past its tolerance. The registered form is [r4-D1](04b-parallel-in-time.md#r4-d1-the-free-leaky-ledger-discarded): the ledger comes from the fast devices' own stamps, decays with the row's conductance, and a substep that overshoots is redone.
+- **What it is.** Give quiet rows a large step and re-integrate only the few fast rows; carry the charge the neighbours exchange, and promote a quiet row when that charge moves it past its tolerance. The registered form is [r4-D1](04b-parallel-in-time.md#r4-d1-the-free-leaky-ledger-open): the ledger comes from the fast devices' own stamps, decays with the row's conductance, and a substep that overshoots is redone.
 - **Reasoning.** On linear toys 8 to 69 times fewer unknown-solves; on nonlinear logic with an ideal supply 5.4 to 9.2; with a shared resistive rail the saving in evaluations falls to 0.5 to 2.5, because every transistor on a moving rail must be evaluated; a sample-and-hold misses its error bound by 4 to 5 times. LTE-only acceptance is dead: 4 to 80 times the error. Round 5 closed it for the plan's cases, since replay takes the evaluations.
 - **Assumed; does it still hold?** Partly. Replay takes the evaluations on a uniform grid but not the solves, the tests or **the steps**: a quiet block still walks the fast block's chain. Under independence it is a different object: partitions with their own steps are partly independent. The rail result is a count and holds.
 - **Lesson.** Tuned and judged on the same five circuits, and on ideal rails first. Test on a shared supply from the start.
 - **Improve or reopen.** Reopen when `scaling_inverter_chain_256`, `two_timescale_1000` and `mixed_tff_ladder` give 3 times fewer evaluations at under 2 times the error, or as an ingredient of [r5w-order](04b-parallel-in-time.md#r5w-order-wave-order-in-time-open).
 - **Evidence.** measured, toys. [r3 timescales S1. Charge-ledger](../sources/r3/timescales/REPORT.md#s1-charge-ledger-promotion-multirate-new-on-the-fly-promotion-charge-kept-prototypes-b5-iv); [r4 dynamics 2.2 Results](../sources/r4/dynamics/REPORT.md#22-results-ideal-rail); [r4 dynamics 2.5 The supply](../sources/r4/dynamics/REPORT.md#25-the-supply-rail); [r4 dynamics 2.7 S1](../sources/r4/dynamics/REPORT.md#27-s1-hook-not-registration); [round-4 audit 4. Over-reach](../sources/lead/round4-AUDIT.md#4-over-reach); [r5 timeloop 1. Candidates](../sources/r5/timeloop/REPORT.md#1-candidates).
 
-**2026-12-22, campaign.** Counted by giving every device its own clock (`ce-census`: the steps its own truncation bound asks for, under ngspice's longest step, breakpoints ignored). That is the most any multirate could save in device-steps: 1.06x on `ring_1k`, 1.13x on `ring_10k`, 1.16x on chains, 1.28x on `sampler_1k`, 1.43x on `sram_1k` and `sram_10k`, 2.10x on `logic_1k`; with the longest step out of the way 2.4x and 6.5x. **A device that replays inside a region of trust is evaluated less often than its own clock would step**: 60,000 against 210,000 on `logic_1k`, 99,600 against 1,025,000 on `sram_10k`. So no evaluation is left for multirate to save, only solves of quiet rows, and those are what ce-partial and ce-certify take without a second clock. Its reopening line (3x fewer evaluations at under twice the error) cannot be met. [report](../../../research/campaign/evaluations/REPORT.md).
+**2026-12-22, campaign.** Bounded, not settled. Every device was given its own clock (`ce-census`: the steps its own truncation bound asks for, under ngspice's longest step, breakpoints ignored): the most any multirate could save in device-steps is 1.06x on `ring_1k`, 1.13x on `ring_10k`, 1.16x on chains, 1.28x on `sampler_1k`, 1.43x on `sram_1k` and `sram_10k`, 2.10x on `logic_1k`. With the longest step out of the way 2.4x and 6.5x (100 transistors). At ngspice's defaults its reopening line, 3x fewer evaluations, cannot be met; with a coarse print step it could. On a card it is worse than nothing at these sizes: its fast steps are as many dependent rounds as before, and a launch of 10,000 devices costs 36 us and one of a few hundred 34.5 (H100 rows), so work saved there is no time saved. [report](../../../research/campaign/evaluations/REPORT.md).
 
-### r4-D1 The free leaky ledger: DISCARDED
+### r4-D1 The free leaky ledger: OPEN
 
 - **What it is.** Build the interface charge from currents already computed in the fast solve instead of extra evaluations, let it leak through the row's own conductance, and redo a substep that overshoots three times the tolerance.
 - **Reasoning.** Round 3's audit evaluations were 22 to 45% of its total. Without the redo one row of the logic block was wrong by 37.6 mV; without the leak it saved less.
-- **Assumed; does it still hold?** As [r3-S1](04b-parallel-in-time.md#r3-s1-multirate-with-a-charge-ledger-discarded).
-- **Improve or reopen.** As [r3-S1](04b-parallel-in-time.md#r3-s1-multirate-with-a-charge-ledger-discarded). Needs each device's terminal currents and charges kept at both ends of a macro step.
+- **Assumed; does it still hold?** As [r3-S1](04b-parallel-in-time.md#r3-s1-multirate-with-a-charge-ledger-open).
+- **Improve or reopen.** As [r3-S1](04b-parallel-in-time.md#r3-s1-multirate-with-a-charge-ledger-open). Needs each device's terminal currents and charges kept at both ends of a macro step.
 - **Evidence.** measured, toys. [r4 dynamics 2.1 D1](../sources/r4/dynamics/REPORT.md#21-d1-the-free-leaky-ledger); [r4 dynamics 2.2 Results](../sources/r4/dynamics/REPORT.md#22-results-ideal-rail).
 
-**2026-12-22, campaign.** The ledger's form of r3-S1, and bounded with it: at most 1.06 to 2.1x in device-steps on the busy cases, and a region of trust already evaluates less often than that. [report](../../../research/campaign/evaluations/REPORT.md).
+**2026-12-22, campaign.** The ledger of r3-S1, and bounded with it: at most 1.06 to 2.1x in device-steps at ngspice's defaults, 6.5x at best without its longest step. [report](../../../research/campaign/evaluations/REPORT.md).
 
-### r4-D2 The supply rail as its own block: DISCARDED
+### r4-D2 The supply rail as its own block: OPEN
 
 - **What it is.** Rows with very many neighbours are never promoted; they carry one scalar ledger each and quiet devices on them are replayed from stored slopes.
 - **Reasoning.** It restores 9.8 times on one case where rail noise stays under the tolerance; with 2 mV of dip it gives 2.2, with more it loses.
@@ -197,14 +199,14 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). The owner's
 - **Improve or reopen.** A block with its extracted grid. Dead over 10% of rows promoted.
 - **Evidence.** measured, one toy case. [r4 dynamics 2.5 The supply](../sources/r4/dynamics/REPORT.md#25-the-supply-rail).
 
-**2026-12-22, campaign.** What it was for, quiet devices on a moving rail, is done by the region of trust. On a supply mesh with coupled wires (`mesh_600`, 648 transistors) vntol wakes 79% of the devices, because every rail point moves by more than 1 uV; a region of trust wakes 16%: 174,312 to 28,057 evaluations at the same error (5.16 mV). No rail needs its own block. [report](../../../research/campaign/evaluations/REPORT.md), `logs/rail.txt`.
+**2026-12-22, campaign.** On a supply mesh with coupled wires vntol wakes 79% of the devices, because every rail point moves by more than 1 uV; ce-budget at 0.03 leaves 45% awake inside the accuracy limit. So most of what a separate rail was for is had without one. As part of a multirate it waits with r3-S1. [report](../../../research/campaign/evaluations/REPORT.md), `logs/rail.txt`.
 
 ### r4-D3 Hold known-fast rows in the macro step: OPEN
 
 - **What it is.** Do not solve rows already known to be fast in the large step; hold them at their start value and let the ledger repair it.
 - **Reasoning.** 1.2 to 1.7 times over D1 on edge-driven parts; fails on rings (2.4 times the error) and sampling circuits (6.3).
 - **Assumed; does it still hold?** Holds: a choice for each part, never a default.
-- **Improve or reopen.** With [r3-S1](04b-parallel-in-time.md#r3-s1-multirate-with-a-charge-ledger-discarded).
+- **Improve or reopen.** With [r3-S1](04b-parallel-in-time.md#r3-s1-multirate-with-a-charge-ledger-open).
 - **Evidence.** measured, toy. [r4 dynamics 2.4 D3](../sources/r4/dynamics/REPORT.md#24-d3-do-not-solve-known-fast-rows-in-the-macro-step).
 
 ### r4-D4 Linear followers: DISCARDED
@@ -220,7 +222,7 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). The owner's
 - **What it is.** A breakpoint cuts the step only for the parts its signal can reach within one step.
 - **Reasoning.** Never measured alone; it became the scope rule inside S1. ESpice estimated 2.2 to 28 times, and its driver failed one oracle by 0.385 V, which round 3 could not reproduce.
 - **Assumed; does it still hold?** One global step is one of ESpice's three reasons that events are slow. A supply rail puts every source in every scope.
-- **Improve or reopen.** With [r3-S1](04b-parallel-in-time.md#r3-s1-multirate-with-a-charge-ledger-discarded).
+- **Improve or reopen.** With [r3-S1](04b-parallel-in-time.md#r3-s1-multirate-with-a-charge-ledger-open).
 - **Evidence.** argued. [round 1 A10](../sources/lead/RESEARCH-challengers.md#a10-event-scoped-multirate); [r3 timescales 1. Multirate](../sources/r3/timescales/REPORT.md#1-multirate-on-the-case-that-fails); [build brief 2.2](../sources/lead/circuit-core-build-prompt.md#22-espice-httpsgithubcomscourenespice). Code: `src/events/scope.zig`.
 
 ### r3-S1fix Two fixes that failed: an L-stable macro step, and correction without promotion: DISCARDED
@@ -235,6 +237,6 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). The owner's
 
 - **What it is.** Cut a period, or any interval, into segments with unknown start states, integrate all segments in parallel, and solve for the starts together.
 - **Reasoning.** The collection names it as what "restores parallelism in time at the cost of a larger Newton system". No round tried or refused it, and it is missing from every ledger before this one.
-- **Assumed; does it still hold?** It is the classical ancestor of [r5w-W](04b-parallel-in-time.md#r5w-w-newton-over-a-window-of-time-steps-taken-building): a window is multiple shooting with segments of one step and an exact sweep in place of the larger system. For **periodic** problems it has no wasted guess, since the period closes on itself, and the grid is fixed, so the window's hardest problem (an unknown grid) is absent.
+- **Assumed; does it still hold?** It is the classical ancestor of [r5w-W](04b-parallel-in-time.md#r5w-w-newton-over-a-window-of-time-steps-taken-building-with-ce-publish): a window is multiple shooting with segments of one step and an exact sweep in place of the larger system. For **periodic** problems it has no wasted guess, since the period closes on itself, and the grid is fixed, so the window's hardest problem (an unknown grid) is absent.
 - **Improve or reopen.** Shooting on `periodic/flow.zig`'s fixed grid with all steps of the period iterated together. If the window works anywhere it works here first. Dead under 4 times fewer rounds on a driven amplifier.
 - **Evidence.** published; not tried here. [A08 7. Complexity](../sources/collection/analyses/08-shooting-pss-and-oscillators.md#7-complexity); [collection complexity 2.3 Analyses](../sources/collection/complexity/01-cpu-and-gpu-complexity.md#23-analyses-on-a-gpu).
