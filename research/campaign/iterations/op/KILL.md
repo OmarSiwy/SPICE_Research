@@ -38,3 +38,8 @@ the second; `giveup=0`: never). Circuits: `regulated-2`, 10, 20 and `follower-2`
 
 D-ST4's repair, before its run: the rail starts at what its own regulator or follower gives with no load (`follower-0`,
 `regulated-0`, solved first; its iterations are added). Killed if the sum is not under the start from zero on the followers.
+
+SH-limit, before its model was built: PSP103 with its thermal node (`psp103t.va`), one transistor and chains of them, thermal
+resistances that heat them by 1 to 300 K, from zero and with the clamp of 1 V on the voltages (which leaves the thermal node alone).
+`thermal=100` compresses a step of a thermal node over 100 K to 100 + log10(step / 100), as ngspice does. Killed if it saves under
+20% of the iterations over the set and no circuit converges only with it.
