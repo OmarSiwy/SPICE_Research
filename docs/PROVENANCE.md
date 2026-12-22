@@ -301,3 +301,10 @@ The linear solver's step (plan step 4).
 | `src/solver/linear/sparse_lu/lanes.zig`, `lane_kernel.zig`, `lane_batch.zig`, `independent_sets.zig` | research round 5 `solver/lanes.h` and `thin.c` (S1, S6) as corrected by its `check/lanes_fixed.h` (levels from L and U both) and `thinbuf.c` (the work buffer, rule O-NV); Liu, ACM TOMS 11(2), 1985 (multiple elimination); Chen, Wang and Yang, arXiv 2411.14082 (row-major, up-looking) | rewritten in Zig on the core's own symbolic step: the shapes, the tapes, the pivot test and the admission are new |
 | `src/solver/linear/sparse_lu/symbolic.zig` (`Walk.prune`), `pivot.zig`, `resume.zig` | Eisenstat and Liu, SIAM J. Matrix Anal. Appl. 13(1), 1992, and 14(1), 1993 (symmetric pruning); Davis and Natarajan, ACM TOMS 37(3), 2010 (KLU, which prunes so) | written from the papers |
 | `src/solver/linear/sparse_lu/numbering.zig` | Cuthill and McKee, ACM National Conference 1969 (the breadth-first numbering, its degree sort left out) | written here |
+
+The awake team and the window (plan item 1B, `r5w-W`).
+
+| Here | From | How |
+|---|---|---|
+| `src/exec/flag.zig`, `src/exec/pool.zig` | research round 5 `runtime/runtime_bench.c` (R1, R9: pause, yield, sleep; the two-level barrier); ESpice `main` 9578555 `src/core/par_eval.zig` lines 491 to 560 and 604 to 680, `par_lanes.zig` lines 45 to 100 (wait only for helpers that entered, an epoch checked on entry, sleepers counted before parking) | rewritten; ESpice's 4,096-pause spin left out |
+| `src/window/` | research round 5 `window/win.cpp` and its report (the window, the sliding front, the guessed grid, the counts); Saleh, White, Newton and Sangiovanni-Vincentelli, 1988 (the split of the work, by the report) | rewritten in Zig on the core's own clock, companion, assembly and factor; the walking sweep over flags, the rounds' ring, the state probe and TW5 (1) are new |
