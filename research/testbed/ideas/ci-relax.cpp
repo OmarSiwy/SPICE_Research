@@ -15,7 +15,9 @@
 //          Newton ends with an update under this, which is taken
 //          rail=64: wires of more nodes in one piece are a mesh: a linear block of its own, solved with its own matrix
 //          alone (one factor a step length, kept), the transistors' currents on its right side
-//          A mesh whose iteration does not halve takes the transistors' slopes and a factor of its own for that solve.
+//          Left out, the transistors' slopes D make its iteration swing by up to |M^-1 D|. M is an M-matrix, so that norm is
+//          the largest entry of M^-1 applied to the slopes: one solve. Over a quarter (small steps, long ladders without
+//          capacitors), the slopes go in and the block pays a factor for that solve.
 //          rate=1: accept by what the sweeps still have to give, r / (1 - r) x the last change under `settle`, r being the
 //          ratio of a step's last two changes (R1-A4r, for sweeps): a loop that creeps is not mistaken for one that stands.
 //          0: the last change alone. A step with a block that did not settle is never accepted.
@@ -93,7 +95,7 @@ struct Relaxation {
         return *found;
     }
     // Slopes go to a dense matrix, or for a large block to the entries of its rows.
-    Vec entry;
+    Vec entry, slopes;
     void add(const Sparse* s, int n, int row, int col, double v) {
         if (!s) { A[row * n + col] += v; return; }
         const auto from = s->rows.column.begin() + s->rows.start[row], to = s->rows.column.begin() + s->rows.start[row + 1];
@@ -175,10 +177,9 @@ struct Relaxation {
         mine.seen[b].clear();
         for (int m : block.reads) mine.seen[b].push_back(lane.x[m]);
         double cost = 0;
-        Sparse* large = n > 6 ? &factor_of(b) : nullptr;
+        Sparse* large = n > 6 || block.mesh ? &factor_of(b) : nullptr;
         Ints late;
         std::vector<Linear> old;
-        double last = 1e300;
         bool whole = !block.mesh, failed = false;            // whole: with the transistors' slopes
         for (int iteration = 1;; iteration++) {
             late.clear(); points.clear(); old.clear();
@@ -196,6 +197,7 @@ struct Relaxation {
             if (!late.empty()) run.evaluate_devices(lane, late, points);
             for (size_t j = 0; j < old.size(); j++) rule.learn(curve[late[j]], lane.device[late[j]].model, old[j]);
             together[((long)block.level << 40) | ((long)k << 20) | iteration] += late.size();
+            if (!whole) slopes.assign(n, 0);
             if (large) entry.assign(large->rows.column.size(), 0); else A.assign(n * n, 0);
             y.assign(n, 0);
             for (int i : block.devices) {
@@ -210,6 +212,7 @@ struct Relaxation {
                     for (int q = 0; q < 4; q++) {
                         const double slope = m.g[4 * r + q] + alpha * m.c[4 * r + q];
                         f += slope * d[q];
+                        if (!whole && node[q] == node[r]) slopes[row] += std::fabs(slope);
                         if (column[node[q]] >= 0 && whole) add(large, n, row, column[node[q]], slope);
                     }
                     y[row] -= f;
@@ -224,6 +227,13 @@ struct Relaxation {
             for (int i : block.resistors) two(c.resistors[i], 1 / c.resistors[i].value);
             for (int i : block.capacitors) two(c.capacitors[i], alpha * c.capacitors[i].value);
             for (int j = 0; j < n; j++) y[j] -= history[j];
+            if (!whole && iteration == 1) {
+                Vec& factor = large->kept[alpha];
+                if (factor.empty()) { large->lu.factor(entry, factor, run.count); run.count.notes["mesh_factors"]++; }
+                large->lu.solve(entry, factor, slopes, run.count);
+                for (double v : slopes) whole = whole || !(std::fabs(v) <= .25);
+                if (whole) { run.count.notes["mesh_whole"]++; iteration = 0; continue; }
+            }
             long pairs = (long)n * n * n / 3 + 1, entries = (long)n * n + n;
             if (!large) {
                 if (!solve_dense(n, A, y)) refuse("a block's matrix is singular");
@@ -252,8 +262,7 @@ struct Relaxation {
             run.count.notes["block_iterations"]++;
             if (worst <= enough) break;
             if (iteration == 60) { run.count.notes["blocks_not_solved"]++; failed = true; break; }
-            if (!whole && worst > .5 * last) { whole = true; run.count.notes["mesh_whole"]++; }
-            last = worst;
+
         }
         // Its charges at the new point, along the same models.
         for (int j = 0; j < n; j++) y[j] = 0;
@@ -373,7 +382,7 @@ struct Relaxation {
         size_t done = 0;
         while (done < run.window.size()) {
             Lane& lane = run.window[done];
-            if (!((by_rate ? side[done].left() : side[done].moved) <= settle)) break;
+            if (!((by_rate ? side[done].left() : side[done].moved) <= settle || side[done].moved <= .1 * settle)) break;
             Clock clock = lane.before;
             const bool good = run.hooks.judge(run, clock, lane.step, lane.bound);
             run.clock = clock;
@@ -437,7 +446,7 @@ struct Relaxation {
             fill();
             if (run.window.empty()) break;
             sweep();
-            if (side[0].sweeps > 400) refuse("a step does not settle in 400 sweeps, at " + std::to_string(run.window[0].time * 1e12) + " ps");
+            if (side[0].sweeps > 400) refuse("a step does not settle in 400 sweeps, at " + std::to_string(run.window[0].time * 1e12) + " ps; last changes " + std::to_string(side[0].before) + ", " + std::to_string(side[0].moved) + ", unsolved " + std::to_string((long)run.count.notes["blocks_not_solved"]) + ", whole " + std::to_string((long)run.count.notes["mesh_whole"]));
             advance();
             if (guard > 200000) refuse("no end");
         }
