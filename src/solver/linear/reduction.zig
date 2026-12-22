@@ -227,7 +227,7 @@ pub const Reduction = struct {
                         if (row >= split.unknowns.len) continue;
                         // A lane that stands keeps its bits, a negative zero's sign too, whatever its neighbours do.
                         const before = shared.load(F, shared.inner, row, first);
-                        shared.store(F, shared.inner, row, first, F.select(moves, before - shared.load(F, shared.jacobian, entry, first) * step, before));
+                        shared.store(F, shared.inner, row, first, F.select(F.cmp(.eq, step, step), before - shared.load(F, shared.jacobian, entry, first) * step, before));
                     }
                 }
             }
@@ -261,7 +261,7 @@ pub const Reduction = struct {
                         if (row < split.unknowns.len) continue;
                         const branch = split.sources[row - split.unknowns.len].branch;
                         const before = shared.load(F, shared.rhs, branch, first);
-                        shared.store(F, shared.rhs, branch, first, F.select(moves, before - shared.load(F, shared.jacobian, entry, first) * step, before));
+                        shared.store(F, shared.rhs, branch, first, F.select(F.cmp(.eq, step, step), before - shared.load(F, shared.jacobian, entry, first) * step, before));
                     }
                 }
                 for (split.sources) |source| {

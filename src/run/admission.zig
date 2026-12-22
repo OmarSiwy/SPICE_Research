@@ -84,7 +84,7 @@ pub fn fixedNodes(gpa: Allocator, circuit: *const Circuit, overrides: plan.Overr
     if (overrides.linear) |pin| if (pin != .sparse_lu) return .other_solver;
     if ((overrides.factor orelse .cpu) != .cpu) return .other_solver;
     for (queries) |query| switch (@as(analyses.Tag, @fromBackingInt(query.analysis))) {
-        inline else => |tag| if (!@hasDecl(analyses.Module(tag), "reduces")) return .read_whole,
+        inline else => |tag| if (!@hasDecl(analyses.Module(tag), "name")) return .read_whole,
     };
     if (overrides.linear == null and contract.allows(plan.Item.torn_krylov.class())) {
         var blocks = try core.classes.meshBlocks(gpa, circuit, plan.mesh_block_unknowns_min);

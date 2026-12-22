@@ -470,7 +470,7 @@ fn matrixInto(system: *const System, stage: assembly.Stage, planes: *Planes, x: 
         for (0..lane_count) |lane| {
             const volts = x[laneIndex(source.node, lane, lane_count)];
             // The branch row's residual, as `kernel.pull.residual` forms it.
-            moves = moves or (if (source.negative) -volts else volts) + planes.offset[laneIndex(source.branch, lane, lane_count)] != 0;
+            moves = moves or (lane == 0 and (if (source.negative) -volts else volts) + planes.offset[laneIndex(source.branch, lane, lane_count)] != 0);
         }
         if (moves) kernel.pull.listed(pool, width, reduced.pull, split.columnOf(k), base, stage.cells, weights, planes.jacobian, lane_count);
     }
