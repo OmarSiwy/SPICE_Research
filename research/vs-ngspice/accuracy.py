@@ -15,8 +15,10 @@ Three questions, kept apart:
   one by, where both take the same steps.
 - *Is there a bug?* `ngspice_mode`: the core on ngspice's grid publishing
   ngspice's point must agree with it to `AGREES` volts, from its own
-  operating point's start and from ngspice's (the continuation ladder). That
-  says nothing of accuracy.
+  operating point's start and from ngspice's (the continuation ladder). Where
+  a steep step leaves more, both with Newton solved decide: equations that
+  differ stay apart, two last iterates of one equation come together. None
+  of it says anything of accuracy.
 
 Usage (after `./build.sh`): python3 accuracy.py <case>...    a record a case into logs/accuracy/
                             python3 accuracy.py table        the records as a table
@@ -40,9 +42,10 @@ HALF = 0.6
 EDGE = 1e9  # volts a second, 1 mV a picosecond: a slower crossing of half the supply is a drift, not an edge
 PATIENCE = 300  # seconds a solved run may take before a looser one is tried
 CLOSED = ("rc", "rlc", "ladder_20")
-# What makes the core publish ngspice's point on ngspice's grid: its defaults today, `published=linearised`
-# once the core publishes the updated point (docs/DECISIONS.md SC7).
-NGSPICE_MODE = ()
+# What makes the core publish ngspice's point on ngspice's grid (docs/DECISIONS.md SC7).
+NGSPICE_MODE = ("published=linearised",)
+# The other choice: the point after Newton's last update.
+UPDATED = ("published=updated",)
 
 
 class Closed(truth.Curve):
@@ -110,6 +113,14 @@ def late(exactly, curve, error):
     return float(worst)
 
 
+def apart(theirs, ours, nodes):
+    """Two runs on the same steps: the most they differ, and where they first differ by more than `AGREES`."""
+    gap = np.abs(theirs.values - ours.values)
+    over = np.argwhere(gap > AGREES)
+    first = None if len(over) == 0 else {"node": nodes[over[0][1]], "time": float(theirs.times[over[0][0]]), "volts": float(gap[tuple(over[0])])}
+    return {"volts": float(gap.max()), "start": float(gap[0].max()), "first": first}
+
+
 def judged(exactly, curve, nodes):
     error = curve.values - exactly.at(curve.times)
     point, node = np.unravel_index(np.abs(error).argmax(), error.shape)
@@ -143,12 +154,13 @@ def measure(name, say):
         compare.watch_swinging(description, work, name)
         nodes = description.watch
         exactly, record["truth"], record["source"] = answer(name, description, work, say)
-        runs = {}
+        runs, tight = {}, {}
         for simulator in ("ngspice", "core"):
             runs[simulator] = defaults(name, description, work, simulator)
             if runs[simulator] is None:
                 raise SystemExit(f"{name}: {simulator} does not finish at its defaults")
             solved, times = solved_run(name, description, work, simulator)
+            tight[simulator] = solved
             record[simulator] = judged(exactly, runs[simulator], nodes) | {"solved_times_tighter": times, "steps_part": None, "newton_part": None}
             if solved is not None:
                 record[simulator]["steps_part"] = judged(exactly, solved, nodes)["worst"]
@@ -158,7 +170,13 @@ def measure(name, say):
         for start, pins in (("own_start", NGSPICE_MODE), ("ngspice_start", (*NGSPICE_MODE, "initialiser=continuation"))):
             mode = defaults(name, description, work, "core", pins=pins)
             same = mode is not None and same_steps(runs["ngspice"], mode)
-            record["ngspice_mode"][start] = float(np.abs(runs["ngspice"].values - mode.values).max()) if same else None
+            record["ngspice_mode"][start] = apart(runs["ngspice"], mode, nodes) if same else None
+        both = None not in tight.values() and same_steps(tight["ngspice"], tight["core"])
+        record["ngspice_mode"]["both_solved"] = apart(tight["ngspice"], tight["core"], nodes) if both else None
+        updated = defaults(name, description, work, "core", pins=UPDATED)
+        record["core_updated"] = judged(exactly, updated, nodes) if updated is not None else None
+        if updated is not None and solved is not None and same_steps(updated, solved):
+            record["core_updated"]["newton_part"] = float(np.abs(updated.values - solved.values).max())
         ours, theirs, sure = record["core"]["worst"], record["ngspice"]["worst"], record["truth"]["uncertainty"]
         record["resolved"] = bool(sure <= truth.RESOLVED * theirs)
         record["ratio"] = ours / theirs
@@ -216,8 +234,8 @@ def static_table(records):
 def table():
     import compare
     static = []
-    print("| Case | Truth from; sure to, uV | ngspice: worst mV; rms mV; delay ps | Core: worst mV; rms mV; delay ps | Ratio | Closer | Steps' part, mV, ngspice; core | Newton's part, uV, ngspice; core | ngspice mode, V: own start; ngspice's |")
-    print("|---|---|---|---|---|---|---|---|---|")
+    print("| Case | Truth from; sure to, uV | ngspice: worst mV; rms mV; delay ps | Core: worst mV; rms mV; delay ps | Ratio | Closer | Steps' part, mV, ngspice; core | Newton's part, uV, ngspice; core | Core, updated point: worst mV; Newton's part, uV | ngspice mode, V: own start; ngspice's; both solved |")
+    print("|---|---|---|---|---|---|---|---|---|---|")
     shown = lambda value, scale: "-" if value is None else f"{value * scale:.3g}"
     for name in compare.CASES:
         path = os.path.join(LOGS, name + ".json")
@@ -231,7 +249,8 @@ def table():
         mode = r["ngspice_mode"]
         print(f"| `{name}` | {r['source']}; {r['truth']['uncertainty'] * 1e6:.3g} | {side(r['ngspice'])} | {side(r['core'])} | {r['ratio']:.4f} | {r['closer']} | "
               f"{shown(r['ngspice']['steps_part'], 1e3)}; {shown(r['core']['steps_part'], 1e3)} | {shown(r['ngspice']['newton_part'], 1e6)}; {shown(r['core']['newton_part'], 1e6)} | "
-              f"{'; '.join('other steps' if value is None else format(value, '.1e') for value in mode.values())} |")
+              f"{shown(r['core_updated']['worst'], 1e3)}; {shown(r['core_updated'].get('newton_part'), 1e6)} | "
+              f"{'; '.join('other steps' if value is None else format(value["volts"], '.1e') for value in mode.values())} |")
     static_table(static)
 
 
