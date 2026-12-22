@@ -454,7 +454,9 @@ fn Window(comptime T: type) type {
             const before = window.laneOf(lane.step - 1);
             before.swept.wait(io, window.awake, round);
             const turn = before.turnAt(round);
-            if (turn.heard.ended or (turn.step == lane.step - 1 and turn.published)) return;
+            // Published in this round, or in one before and its lane now behind.
+            const published = turn.step >= lane.step or (turn.step == lane.step - 1 and turn.published);
+            if (turn.heard.ended or published) return;
             // A lane that took up a step past the end leaves the run without grading it.
             before.ready.wait(io, window.awake, round + 1);
             if (!before.turnAt(round + 1).known.ended) before.graded.wait(io, window.awake, round + 1);
