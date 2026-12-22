@@ -615,15 +615,19 @@ def run_ngspice(binary, deck, work, tag):
     return {"wall": wall, "rusage": fields, "log": log}
 
 
-def run_core(variant, description, work, tag, workers, repeats=1, pins=()):
+def run_core(variant, description, work, tag, workers, repeats=1, pins=(), seconds=None):
+    """One process of the core; past `seconds`, status `stopped` and nothing else."""
     path = os.path.join(work, f"{tag}.txt")
     if not os.path.exists(path):
         with open(path, "w") as handle:
             handle.write(description)
     answers = os.path.join(work, f"{tag}.{variant}.{workers}.out")
     started = time.perf_counter()
-    done = subprocess.run([DRIVER[variant], path, answers, f"workers={workers}", f"repeats={repeats}", *pins],
-                          capture_output=True, text=True)
+    try:
+        done = subprocess.run([DRIVER[variant], path, answers, f"workers={workers}", f"repeats={repeats}", *pins],
+                              capture_output=True, text=True, timeout=seconds)
+    except subprocess.TimeoutExpired:
+        return {"status": "stopped", "rows": []}
     wall = time.perf_counter() - started
     if done.returncode != 0:
         raise SystemExit(f"the core failed on {tag}: {done.stderr[-3000:]}")

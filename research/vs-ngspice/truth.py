@@ -20,6 +20,7 @@ Usage (after `./build.sh`): python3 truth.py <case>...
 import os
 import sys
 import tempfile
+import time
 
 import numpy as np
 
@@ -29,6 +30,9 @@ CAPS = (1e-12, 5e-13, 2.5e-13, 1.25e-13)
 # Newton's voltage and current floors, tightest first: rounding of C/h stops the tightest on some circuits.
 FLOORS = ((1e-12, 1e-15), (1e-12, 1e-14), (1e-11, 1e-13), (1e-10, 1e-12))
 RESOLVED = 0.1
+# A run at a floor its rounding cannot reach rejects steps for ever: past this many times
+# the seconds of the last run, whose steps were twice as long, the next floor is tried.
+PATIENCE = 10
 
 
 class Curve:
@@ -87,8 +91,9 @@ def extrapolated(coarse, fine):
     return Curve(np.column_stack([fine.times, values]), fine.corners)
 
 
-def refined(name, description, work, simulator, cap):
-    """One run with its step capped at `cap` and Newton as tight as rounding lets it, and the floor it took."""
+def refined(name, description, work, simulator, cap, patience=None):
+    """One run with its step capped at `cap` and Newton as tight as rounding lets it, and the floor it took.
+    The core gets `patience` seconds a floor."""
     import compare
     end = description.analysis[2]
     corners = exact.corners(description)
@@ -101,7 +106,7 @@ def refined(name, description, work, simulator, cap):
             rows = compare.ngspice_answers(description, run, out)
         else:
             pins = [f"accuracy.{key}={value}" for key, value in dict(reltol=1e-9, vntol=volts, abstol=amperes, chgtol=1e-20, trtol=1e9, itl1=1000, itl4=200).items()]
-            run = compare.run_core("release", description.core_text(step_max=cap), work, f"{tag}.{volts:g}.{amperes:g}", 1, pins=pins)
+            run = compare.run_core("release", description.core_text(step_max=cap), work, f"{tag}.{volts:g}.{amperes:g}", 1, pins=pins, seconds=patience)
             if run["status"] != "complete":
                 continue
             rows = run["rows"]
@@ -113,8 +118,11 @@ def refined(name, description, work, simulator, cap):
 def alone(name, description, work, simulator, caps=CAPS, say=lambda text: None):
     """One simulator's answer at a step of zero and how far the last halving moved it."""
     runs = []
+    patience = None
     for cap in caps:
-        curve, floor = refined(name, description, work, simulator, cap)
+        started = time.monotonic()
+        curve, floor = refined(name, description, work, simulator, cap, patience)
+        patience = max(30.0, PATIENCE * (time.monotonic() - started))
         moved = f", moved {distance(curve, runs[-1])[0] * 1e6:.2f} uV" if runs else ""
         say(f"{name} {simulator} {cap * 1e12:g} ps: {len(curve.times)} points, floor {floor:g} V{moved}")
         runs.append(curve)

@@ -38,6 +38,7 @@ SOLVED = (1e4, 1e3, 1e2)
 AGREES = 1e-9
 HALF = 0.6
 EDGE = 1e9  # volts a second, 1 mV a picosecond: a slower crossing of half the supply is a drift, not an edge
+PATIENCE = 300  # seconds a solved run may take before a looser one is tried
 CLOSED = ("rc", "rlc", "ladder_20")
 # What makes the core publish ngspice's point on ngspice's grid: its defaults today, `published=linearised`
 # once the core publishes the updated point (docs/DECISIONS.md SC7).
@@ -78,7 +79,7 @@ def defaults(name, description, work, simulator, solved=1.0, pins=()):
         run = compare.run_ngspice(compare.NGSPICE, description.ngspice_deck(out, options="".join(f" {k}={v!r}" for k, v in scaled.items())), work, tag)
         rows = compare.ngspice_answers(description, run, out)
         return truth.Curve(rows, exact.corners(description)) if rows[-1][0] >= description.analysis[2] * (1 - 1e-9) else None
-    run = compare.run_core("release", description.core_text(), work, tag, 1, pins=[*pins, *(f"accuracy.{k}={v!r}" for k, v in scaled.items())])
+    run = compare.run_core("release", description.core_text(), work, tag, 1, seconds=None if solved == 1.0 else PATIENCE, pins=[*pins, *(f"accuracy.{k}={v!r}" for k, v in scaled.items())])
     if run["status"] != "complete":
         return None
     return truth.Curve(run["rows"], exact.corners(description))
@@ -165,8 +166,56 @@ def measure(name, say):
     return record
 
 
+def static_values(description, name, work, simulator, tight):
+    """An operating point's, a sweep's or an AC response's values, one row a
+    point. An AC value is divided by its magnitude later, so it stays complex."""
+    import compare
+    kind = description.analysis[0]
+    options = dict(reltol=1e-9, vntol=1e-12, abstol=1e-15, itl1=1000, itl2=1000) if tight else {}
+    tag = f"{name}.{simulator}.{tight}"
+    if simulator == "ngspice":
+        out = os.path.join(work, tag)
+        run = compare.run_ngspice(compare.NGSPICE, description.ngspice_deck(out, options="".join(f" {k}={v!r}" for k, v in options.items())), work, tag)
+        found = compare.ngspice_answers(description, run, out)
+        if kind == "op":
+            return np.array([[found[f"v({node})"] for node in description.nodes]])
+        rows = np.array(found)[:, 1:]
+        return rows[:, 0::2] + 1j * rows[:, 1::2] if kind == "ac" else rows
+    run = compare.run_core("release", description.core_text(), work, tag, 1, pins=[f"accuracy.{k}={v!r}" for k, v in options.items()])
+    if run["status"] != "complete":
+        raise SystemExit(f"{name}: the core ends {run['status']}")
+    if kind == "op":
+        place = {column: k for k, column in enumerate(run["columns"])}
+        return np.array([[run["rows"][0][place[f"v({node})"]] for node in description.nodes]])
+    rows = np.array(run["rows"])
+    return rows[:, 2::2] + 1j * rows[:, 3::2] if kind == "ac" else rows[:, 1:]
+
+
+def measure_static(name):
+    """The cases without a time step: the truth is both simulators solved to
+    rounding. An AC response's errors are shares of its magnitude, the others volts."""
+    import compare
+    description = compare.CASES[name]()
+    with tempfile.TemporaryDirectory() as work:
+        solved = {who: static_values(description, name, work, who, True) for who in ("ngspice", "core")}
+        exactly = (solved["ngspice"] + solved["core"]) / 2
+        scale = np.abs(exactly) if description.analysis[0] == "ac" else 1.0
+        worst = lambda a, b: float((np.abs(a - b) / scale).max())
+        record = {"case": name, "kind": description.analysis[0], "uncertainty": worst(solved["ngspice"], solved["core"])}
+        record |= {who: worst(static_values(description, name, work, who, False), exactly) for who in ("ngspice", "core")}
+    return record
+
+
+def static_table(records):
+    print("\n| Case | Truth sure to | ngspice, worst | Core, worst |\n|---|---|---|---|")
+    for r in records:
+        unit = "of the magnitude" if r["kind"] == "ac" else "V"
+        print(f"| `{r['case']}` | {r['uncertainty']:.1e} {unit} | {r['ngspice']:.1e} | {r['core']:.1e} |")
+
+
 def table():
     import compare
+    static = []
     print("| Case | Truth from; sure to, uV | ngspice: worst mV; rms mV; delay ps | Core: worst mV; rms mV; delay ps | Ratio | Closer | Steps' part, mV, ngspice; core | Newton's part, uV, ngspice; core | ngspice mode, V: own start; ngspice's |")
     print("|---|---|---|---|---|---|---|---|---|")
     shown = lambda value, scale: "-" if value is None else f"{value * scale:.3g}"
@@ -175,11 +224,15 @@ def table():
         if not os.path.exists(path):
             continue
         r = json.load(open(path))
+        if "kind" in r:
+            static.append(r)
+            continue
         side = lambda s: f"{s['worst'] * 1e3:.4g} at `{s['node']}`, {s['time'] * 1e12:.0f} ps; {s['rms'] * 1e3:.3g}; {s['delay'] * 1e12:+.3f}"
         mode = r["ngspice_mode"]
         print(f"| `{name}` | {r['source']}; {r['truth']['uncertainty'] * 1e6:.3g} | {side(r['ngspice'])} | {side(r['core'])} | {r['ratio']:.4f} | {r['closer']} | "
               f"{shown(r['ngspice']['steps_part'], 1e3)}; {shown(r['core']['steps_part'], 1e3)} | {shown(r['ngspice']['newton_part'], 1e6)}; {shown(r['core']['newton_part'], 1e6)} | "
               f"{'; '.join('other steps' if value is None else format(value, '.1e') for value in mode.values())} |")
+    static_table(static)
 
 
 def main():
@@ -188,12 +241,13 @@ def main():
     if sys.argv[1:] == ["table"]:
         table()
         return 0
-    if len(sys.argv) < 2 or any(name not in compare.CASES or compare.CASES[name]().analysis[0] != "tran" for name in sys.argv[1:]):
+    if len(sys.argv) < 2 or any(name not in compare.CASES for name in sys.argv[1:]):
         sys.stderr.write(__doc__)
         return 2
     os.makedirs(LOGS, exist_ok=True)
     for name in sys.argv[1:]:
-        record = measure(name, lambda text: print(text, flush=True))
+        steps = compare.CASES[name]().analysis[0] == "tran"
+        record = measure(name, lambda text: print(text, flush=True)) if steps else measure_static(name)
         with open(os.path.join(LOGS, name + ".json"), "w") as handle:
             json.dump(record, handle, indent=1)
         print(json.dumps(record), flush=True)

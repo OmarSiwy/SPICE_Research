@@ -35,6 +35,14 @@ rejected points and transient Newton iterations; the core's port of the
 same rules must take the same points, reject as often and iterate about
 as much. Each deck carries its two tolerances in volts and their reason.
 
+A run may also publish the point after Newton's last update in place of
+ngspice's (docs/DECISIONS.md SC7), which ngspice's points then call wrong.
+Two decks carry what such a run is held to at the default step control:
+ngspice's own steps with Newton solved `SOLVED` times tighter, within
+`updated` volts; and the truth and its slope at each of those points (two
+refined runs extrapolated to a step of zero), with how far ngspice's default
+run is from it.
+
 The RC deck has a closed form (a sum of ramp responses): the script fails
 unless both of ngspice's runs are within `CLOSED_FORM_BOUND` of it, and
 records how far they are. The tolerances are about ten times what the
@@ -51,7 +59,18 @@ import subprocess
 import sys
 import tempfile
 
+import numpy as np
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, "..", "..", "research", "vs-ngspice"))  # `-I` leaves every folder out
+import truth  # noqa: E402
+
 CAP = 2e-12
+# The steps' own solution: Newton this much tighter.
+SOLVED = 1e4
+# The truth's runs: Newton solved far below any default, the truncation test off, the cap alone the step.
+FINE = ".options reltol=1e-9 vntol=1e-12 abstol=1e-15 chgtol=1e-20 trtol=1e9 itl4=200"
+FINE_CAPS = (1e-12, 5e-13, 2.5e-13)
 CARDS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "cards")
 HAND_WRITTEN_TEMPERATURE = ".options temp=26.85 tnom=26.85"
 SPACING = 0.05e-9
@@ -74,6 +93,8 @@ RECTIFIER = {
     "nodes": ["out"],
     "capped": 2e-6,
     "default": 2e-6,
+    "updated": 2e-6,
+    "corners": (0.0, 5e-9),
     "reason": "The same 111 points, 5 rejections and 306 iterations; the values differ by what "
               "the models differ in (Gummel-Poon's gmin across each junction, the constants of kT/q): "
               "2.4e-7 V capped and 2.5e-7 V at the default control on a 1.3 V swing.",
@@ -106,6 +127,8 @@ BSIM4_CHAIN = {
     "nodes": [f"s{k}" for k in range(1, 6)],
     "capped": 3e-8,
     "default": 3e-8,
+    "updated": 1e-7,
+    "corners": (0.0, 0.1e-9, 0.15e-9, 0.6e-9, 0.65e-9, 1.1e-9, 1.15e-9, 1.6e-9, 1.65e-9, 2e-9),
     "reason": "The same 232 points (times within 2e-25 s), 0 rejections and 549 iterations as ngspice's "
               "own BSIM4; the values within 2.8e-9 V capped and at the default control on a 1.2 V swing, "
               "which is where Newton stops at ngspice's default tolerances: at a converged point its C "
@@ -211,6 +234,39 @@ def measure(ngspice, deck):
             "default_times": default_times, "default_values": default_values, "counts": counts}
 
 
+def solved(deck):
+    """`deck` with Newton `SOLVED` times tighter: `trtol` as much larger, so that
+    the truncation test keeps its product and the run its steps."""
+    tight = f".options reltol={1e-3 / SOLVED!r} abstol={1e-12 / SOLVED!r} vntol={1e-6 / SOLVED!r} trtol={7 * SOLVED!r} itl4=200"
+    return deck | {"options": deck.get("options", HAND_WRITTEN_TEMPERATURE) + "\n" + tight}
+
+
+def truth_of(deck):
+    """The deck's answer at a step of zero, as `research/vs-ngspice/truth.py` makes
+    it: two runs of ngspice at small capped steps, Newton solved, extrapolated."""
+    fine = deck | {"options": deck.get("options", HAND_WRITTEN_TEMPERATURE) + "\n" + FINE}
+    runs = []
+    for cap in FINE_CAPS:
+        times, values, _ = run_ngspice(deck["ngspice"], fine, cap)
+        runs.append(truth.Curve(np.column_stack([times, np.transpose(values)]), deck["corners"]))
+    answers = [truth.extrapolated(coarse, finer) for coarse, finer in zip(runs, runs[1:])]
+    return answers[-1], truth.distance(answers[-1], answers[-2])[0]
+
+
+def measure_updated(ngspice, deck, measured):
+    """What a run that publishes the updated point is held to: ngspice's own steps
+    solved fully, the truth and its slopes there, and ngspice's distance from it."""
+    times, values, counts = run_ngspice(ngspice, solved(deck), None)
+    if len(times) != len(measured["default_times"]) or counts["rejected"] != measured["counts"]["rejected"]:
+        raise SystemExit("the solved run takes other steps")
+    exactly, sure = truth_of(deck | {"ngspice": ngspice})
+    own = np.abs(np.transpose(measured["default_values"]) - exactly.at(measured["default_times"])).max()
+    if sure > 0.01 * own:
+        raise SystemExit(f"the truth is sure to {sure} V where ngspice errs by {own} V")
+    return {"times": times, "values": values, "truth": exactly.at(times).T.tolist(), "slopes": exactly.at(times, slope=True).T.tolist(),
+            "ngspice_error": float(own), "solved_error": float(np.abs(np.transpose(values) - exactly.at(times)).max())}
+
+
 def closed_form_deviation(times, values):
     return max(abs(value - pulse_closed_form(at)) for at, value in zip(times, values))
 
@@ -220,13 +276,17 @@ def write_run(out, name, times, values):
     out.append("            .times = .{")
     out += chunks(times, "                ")
     out.append("            },")
-    out.append("            .values = .{")
-    for node in values:
-        out.append("                .{")
-        out += chunks(node, "                    ")
-        out.append("                },")
-    out.append("            },")
+    write_rows(out, "values", values, "            ")
     out.append("        },")
+
+
+def write_rows(out, name, rows, indent):
+    out.append(f"{indent}.{name} = .{{")
+    for row in rows:
+        out.append(indent + "    .{")
+        out += chunks(row, indent + "        ")
+        out.append(indent + "    },")
+    out.append(indent + "},")
 
 
 def write_deck(out, name, deck, measured, extra):
@@ -241,6 +301,16 @@ def write_deck(out, name, deck, measured, extra):
     out += [f"        {line}" for line in extra]
     write_run(out, "capped", measured["samples"], measured["reference"])
     write_run(out, "default", measured["default_times"], measured["default_values"])
+    if "updated" in deck:
+        updated = measured["updated"]
+        sys.stderr.write(f"{name}: ngspice errs by {updated['ngspice_error']:.6e} V, its solved steps by {updated['solved_error']:.6e} V\n")
+        out.append("        .updated = .{")
+        out.append(f"            .solved_volts = {deck['updated']!r},")
+        out.append(f"            .ngspice_error_volts = {updated['ngspice_error']!r},")
+        write_run(out, "solved", updated["times"], updated["values"])
+        write_rows(out, "truth", updated["truth"], "            ")
+        write_rows(out, "slopes", updated["slopes"], "            ")
+        out.append("        },")
     out.append("    },")
 
 
@@ -271,7 +341,10 @@ def main():
     write_deck(out, "rc_pulse", RC_PULSE, rc, [
         f".closed_form_capped_volts = {capped!r},", f".closed_form_default_volts = {default!r},"])
     for name, deck in (("rectifier", RECTIFIER), ("inverter_chain", INVERTER_CHAIN), ("bsim4_chain", BSIM4_CHAIN)):
-        write_deck(out, name, deck, measure(ngspice, deck), [])
+        measured = measure(ngspice, deck)
+        if "updated" in deck:
+            measured["updated"] = measure_updated(ngspice, deck, measured)
+        write_deck(out, name, deck, measured, [])
     out.append("}")
     sys.stdout.write("\n".join(out) + "\n")
     return 0
