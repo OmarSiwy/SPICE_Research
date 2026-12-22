@@ -24,6 +24,8 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **Evidence.** [r4 models, 5. Candidates](../sources/r4/models/REPORT.md#5-candidates), [ESpice 12, 5. The instance axis](../sources/espice/12-math-and-contract.md#5-the-instance-axis), [device interface, 7. Requests](../../DEVICE_INTERFACE.md#7-requests-to-vera).
 - **Best number.** none alone. **Where:** V6; VerA fork.
 
+**2026-12-22, campaign (machine).** Take. Built in the VerA commit `main` pins. No speed of its own. [report](../../../research/campaign/machine/REPORT.md)
+
 ### V14 Region signature returned by the batched call: DISCARDED
 
 - **What it is.** Sort key as a by-product of the evaluation instead of a separate call. A separate `region` call costs 0.82 to 0.94 of a values-only `evalQ`; returned by the call itself it is nearly free.
@@ -32,6 +34,8 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **What would improve or reopen it.** Only with r5-W11.
 - **Evidence.** [device interface, 7. Requests](../../DEVICE_INTERFACE.md#7-requests-to-vera), [r4 models, 4.3 Data](../sources/r4/models/REPORT.md#43-data-dependence-and-the-lead-protocol).
 - **Best number.** 0.82 to 0.94 of a values-only call saved (measured). **Where:** V14, not needed.
+
+**2026-12-22, campaign (machine).** Discard. Processor: closed: nothing sorts by region since the straight-line kernels. Card: closed: the same. [report](../../../research/campaign/machine/REPORT.md)
 
 ### es-lane-eval ESpice's four instances a call, vector `exp` only: DISCARDED
 
@@ -72,6 +76,8 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **Evidence.** [r5 evaluation, 1. Where](../sources/r5/evaluation/REPORT.md#1-where-the-nanoseconds-go), [ESpice 12, M2](../sources/espice/12-math-and-contract.md#m2-reciprocals-of-setup-constant-divisors), [ESpice 12, M3](../sources/espice/12-math-and-contract.md#m3-the-divider-in-the-dual-family), [r4 models, 5. Candidates](../sources/r4/models/REPORT.md#5-candidates), [device interface, 7. Requests](../../DEVICE_INTERFACE.md#7-requests-to-vera) (V20).
 - **Best number.** 143 divides to 66; part of 137 to 94 ns (prototype). **Where:** PLAN 1A; V20 for VerA's path not built.
 
+**2026-12-22, campaign (machine).** Take. 77 divisors, none twice (count). Built. Going further does not pay: cm-divide. [report](../../../research/campaign/machine/REPORT.md)
+
 ### es12-M1 `pow` as ngspice writes it: TAKEN
 
 - **What it is.** Square root when the exponent is one half, multiplies for 2 and 3, `exp(k log x)` otherwise. ngspice special-cases a grading coefficient of 0.5 and says it saves up to 10% of a job. ESpice's `mos1.va`, `mos2.va` and `diode.va` call `pow`.
@@ -81,6 +87,8 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **What would improve or reopen it.** For MOS1, MOS2 and diode on VerA's path: rewrite the five sites, time a diode bridge. Kill under 3%.
 - **Evidence.** [ESpice 12, M1](../sources/espice/12-math-and-contract.md#m1-pow-as-ngspice-writes-it).
 - **Best number.** 8 to 9% on one deck (ESpice, inferred). **Where:** in the kernel generator; the `.va` sites unchanged.
+
+**2026-12-22, campaign (machine).** Take. The generator's reader applies it: no `pow` is left in the kernel. The `.va` sites of the small models were not timed. [report](../../../research/campaign/machine/REPORT.md)
 
 ### es12-M4 Fused multiply-add bodies for the scalar `exp`, `log`, `pow`: DISCARDED
 
@@ -120,6 +128,8 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **Evidence.** [ESpice 12, Closed leads](../sources/espice/12-math-and-contract.md#closed-leads).
 - **Best number.** none. **Where:** superseded by K1.
 
+**2026-12-22, campaign (machine).** Discard. Processor: closed: the kernel holds no call. Card: closed: the kernel holds no call. [report](../../../research/campaign/machine/REPORT.md)
+
 ### es12-softplus A kernel for `ln(1 + exp(x))`: DISCARDED
 
 - **What it is.** One function in place of an `exp` and a `log`. 28 of BSIM4's 47 written `log` sites have this form.
@@ -128,6 +138,8 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **What would improve or reopen it.** Low value now. If tried: a direct polynomial on [-8, 8] with the asymptotes by select, checked against 60 digits; kill under 4 ns.
 - **Evidence.** [ESpice 12, Closed leads](../sources/espice/12-math-and-contract.md#closed-leads), [r5 evaluation, 1. Where](../sources/r5/evaluation/REPORT.md#1-where-the-nanoseconds-go).
 - **Best number.** about 4 ns (argued here). **Where:** none.
+
+**2026-12-22, campaign (machine).** Discard. 2 pairs among 14 exp and 8 log, about 2% of the arithmetic (count). Processor: closed, counted: under 2% of the kernel. Card: closed, priced: 2% of 0.555 ns an instance. [report](../../../research/campaign/machine/REPORT.md)
 
 ### es12-M8 One math library for set-up and evaluation: OPEN
 
@@ -138,7 +150,7 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **Evidence.** [ESpice 12, M8](../sources/espice/12-math-and-contract.md#m8-one-math-provider-for-setup-and-core), [ESpice 12, Measured](../sources/espice/12-math-and-contract.md#measured-2026-11-11).
 - **Best number.** equal on 1.47 M inputs for six functions (ESpice-measured). **Where:** ESpice only.
 
-### r3-T2 Lane-exact packed `log1p`, `expm1`, `tanh`: OPEN
+### r3-T2 Lane-exact packed `log1p`, `expm1`, `tanh`: DISCARDED
 
 **Settled 2026-12-22 (check): `never tested`.** Lanes disagreed (solve: hook). Same idea, same evidence; the status above is the one the code and the sources support.
 
@@ -150,6 +162,8 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **Evidence.** [r3 toolchain, 7. Candidates](../sources/r3/toolchain/REPORT.md#7-candidates), [build brief, 2.5](../sources/lead/circuit-core-build-prompt.md#25-the-state-of-the-research).
 - **Best number.** none. **Where:** none.
 
+**2026-12-22, campaign (machine).** Discard. No `log1p`, `expm1` or `tanh` in the six production kernels (count). Processor: closed, counted: nothing calls them; open again with the first kernel that does. Card: closed, counted: the same kernels. [report](../../../research/campaign/machine/REPORT.md)
+
 ### es12-small Small algebraic rewrites: DISCARDED
 
 - **What it is.** `(a/b)/c`, `a/(b/c)`, `x/exp(y)`, `exp(a)exp(b)`, `ln(ab)`. Counted in the source: 7, 5, 2, 0 and 0 sites in BSIM4; 9, 4, 18, 0 and 0 in PSP103.
@@ -158,6 +172,8 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **What would improve or reopen it.** Nothing known.
 - **Evidence.** [ESpice 12, 4. Strength](../sources/espice/12-math-and-contract.md#4-strength-reductions-the-compiler-could-prove).
 - **Best number.** 0 to 18 sites (count). **Where:** none.
+
+**2026-12-22, campaign (machine).** Discard. Processor: closed, counted: no pow, no divisor twice in the kernel's 1,714 operations. Card: closed, counted: the same operations. [report](../../../research/campaign/machine/REPORT.md)
 
 ### r3-X10 Equality saturation of device equations: DISCARDED
 
@@ -178,6 +194,8 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **Evidence.** [ESpice 12, M7](../sources/espice/12-math-and-contract.md#m7-contract-facts).
 - **Best number.** 947 KB (ESpice, count). **Where:** `models/` library.
 
+**2026-12-22, campaign (machine).** Discard. The kernel's bodies are apart already (transient, static, values). [report](../../../research/campaign/machine/REPORT.md)
+
 ### bott-2 Library writes 16 elements' outputs at a time: TAKEN
 
 - **What it is.** Buffer the outputs of 16 instances, then write column by column. 142 columns written one value at a time touch 142 lines an instance.
@@ -197,7 +215,9 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **Evidence.** [r5 evaluation, 2. Candidates](../sources/r5/evaluation/REPORT.md#2-candidates), [r1, D. Considered](../sources/lead/RESEARCH-challengers.md#d-considered-and-rejected), [r3 audit, 5.4](../sources/lead/round3-AUDIT.md#54-dead-measured-and-reproduced-here-unless-marked).
 - **Best number.** 192 loads against 368 instructions (argued). **Where:** none.
 
-### r1-A3 Delta-anchored evaluation in f32: OPEN
+**2026-12-22, campaign (machine).** Discard. 192 loads a transistor against 1,714 operations in eight lanes. Processor: closed, counted: 192 scattered loads against some 214 vector operations a transistor. Card: closed, priced: 192 scattered reads of a 32-byte sector are 1 GB at 163,840 instances, 340 us at 2.95 TB/s against 91. [report](../../../research/campaign/machine/REPORT.md)
+
+### r1-A3 Delta-anchored evaluation in f32: DISCARDED
 
 **Settled 2026-12-22 (check): `hook`.** Lanes disagreed (device: never tested; gpu: never tested). `docs/DEVICE_INTERFACE.md` section 8 keeps room for `eval_delta`; accuracy was measured on a toy, speed never.
 
@@ -207,6 +227,8 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **What would improve or reopen it.** Consumer cards only. First step unchanged: generate the delta body for BSIM4 and count; kill over 5x the value operations.
 - **Evidence.** [r1, A3.](../sources/lead/RESEARCH-challengers.md#a3-delta-anchored-device-contract-delta-mna), [r2, A3.](../sources/lead/RESEARCH-challengers-v2.md#a3-delta-anchored-device-contract-stands-on-h1-only-as-a-tolerance-class-kernel-dead-on-h0-and-h2-one-part-is-promoted-b8).
 - **Best number.** 7.5e-12 A worst (toy, measured). **Where:** contract leaves room (`eval_delta`).
+
+**2026-12-22, campaign (machine).** Discard. 3 to 5 single operations for each double one, at half the price: 1.5 to 2.5 times the cost. Processor: closed, priced: single precision at 16 lanes costs 38 ns against 78 (r5), so at best 1.5 times slower. Card: closed, priced: f64 runs at 1 to 1.8 and 1 to 2 of f32 on an H100 and an A100, the same loss; on a card with slow f64 it stays open. [report](../../../research/campaign/machine/REPORT.md)
 
 ### r5-eval-f32 Single precision for early iterates: OPEN
 
@@ -226,3 +248,13 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **What would improve or reopen it.** Belongs to the `gpu` topic; recount on K1's graph first.
 - **Evidence.** [ESpice 12, M6](../sources/espice/12-math-and-contract.md#m6-fp64-poor-cards-the-speculation-policy-and-f32-lanes), [ESpice 12, 7. The GPU](../sources/espice/12-math-and-contract.md#7-the-gpu).
 - **Best number.** 28% and 63 to 69% of f64 operations (inferred). **Where:** none.
+
+**2026-12-22, campaign (machine).** Not now. Needs a card with slow f64; none is rented here. [report](../../../research/campaign/machine/REPORT.md)
+
+### cm-divide Several reciprocals from one divide, or from an estimate: DISCARDED
+
+- **What it is.** The kernel's 77 reciprocals from 30 divides (products there and back), or each from the processor's 14-bit estimate and two Newton steps.
+- **Reasoning.** By throughput the divider looked like the bound on Intel. Timed it is not: sharing costs 1 to 10% at width 8 on Granite Rapids, Ice Lake and Zen 4, estimates give x0.99 to 1.21. Sharing also moves outputs by up to 3e-2 of their row's scale at 4 V, where a difference of near equals sits on a reciprocal; the line was 1e-9.
+- **Lesson.** A port's count is not a bound until something is timed.
+- **What would improve or reopen it.** A processor with a slower divider.
+- **Evidence.** [report](../../../research/campaign/machine/REPORT.md).

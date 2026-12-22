@@ -133,12 +133,14 @@
 - **What would improve or reopen it.** Time 2, 4 and 6 lanes both ways on 54 and 1,094 unknowns. Taking lanes in turn would also restore "alone equals in a sweep" (D-SO6m).
 - **Evidence.** Would keep "alone equals in a sweep" but give up the batch's replay. Best number: no number. [DECISIONS SO6](../../DECISIONS.md#the-linear-solver-plan-step-4). Code: branch `factor`.
 
-### D-SO6m Lone transient equals the same transient in a sweep, bit for bit: OPEN
+### D-SO6m Lone transient equals the same transient in a sweep, bit for bit: DISCARDED
 
 - **What it is.** A property given up by SO6.
 - **Reasoning.** Two orders round differently, so a transient alone and the same transient inside a sweep now differ by up to 5.2e-9 of a tolerance. The strict equality is kept under a `reference` contract. Logged as a price, not asked of the owner.
 - **What would improve or reopen it.** Ask the owner whether the lost equality matters; D-SO6 would restore it.
 - **Evidence.** Agree to 5.2e-9 tolerances; `reference` contract keeps the old equality. Best number: 5.2e-9 of tolerance (core). [DECISIONS SO6](../../DECISIONS.md#the-linear-solver-plan-step-4). Code: branch `factor`.
+
+**2026-12-22, campaign (machine).** Discard. 5.2e-9 of a tolerance. The `reference` contract keeps the strict equality for tests. [report](../../../research/campaign/machine/REPORT.md)
 
 ### D-K3 Reused pivots tested at `pivrel`: TAKEN
 

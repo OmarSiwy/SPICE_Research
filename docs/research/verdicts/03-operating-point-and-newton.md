@@ -128,6 +128,8 @@ Topic file: [03-operating-point-and-newton.md](../03-operating-point-and-newton.
 - **Improve or reopen.** A bandgap with a start-up circuit on BSIM4: does it find the dead state? A few days of work, no rival in ngspice.
 - **Evidence.** measured, toy; never tested on a production model. [r3 prelayout P5. Deflated](../sources/r3/prelayout/REPORT.md#p5-deflated-newton-all-operating-points); [build brief 2.5](../sources/lead/circuit-core-build-prompt.md#25-the-state-of-the-research). Code: the step-scale hook in `src/solver/nonlinear/newton.zig`.
 
+**2026-12-22, campaign (machine).** Not now. A new analysis (all operating points); good, and no part of the goal. [report](../../../research/campaign/machine/REPORT.md)
+
 ### r1-A7 Load-line junction limiter: OPEN
 
 **Settled 2026-12-22 (check): `hook`.** Lanes disagreed (device: never tested). `docs/DEVICE_INTERFACE.md` section 8 keeps room for the hook; measured on a two-junction toy, never on a production circuit.

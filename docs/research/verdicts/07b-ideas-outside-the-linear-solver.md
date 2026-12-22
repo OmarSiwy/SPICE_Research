@@ -248,7 +248,7 @@ These came from sources only the `linear` writer read (ESpice notes 04, 07, 09 a
 - **What would improve or reopen it.** Set-up on the card, compiled kernels: see the GPU topic.
 - **Evidence.** [ESpice 07](../sources/espice/07-prior-work.md#closed-in-this-codebase)
 
-### ES-colour Colour devices so threads stamp without a reduce: OPEN
+### ES-colour Colour devices so threads stamp without a reduce: DISCARDED
 
 - **What it is.** Devices of one colour share no node, so they may write the matrix directly.
 - **Reasoning.** Order of sums depends on the colouring, which is fixed, so bytes can be stable. Supply nodes put all devices in conflict: source elimination removes exactly those.
@@ -256,12 +256,16 @@ These came from sources only the `linear` writer read (ESpice notes 04, 07, 09 a
 - **What would improve or reopen it.** Count colours after source elimination. Kill above 16 colours. Row ownership (1B) is the plan's answer.
 - **Evidence.** [ESpice 07](../sources/espice/07-prior-work.md#published-numbers), [round 1 A13](../sources/lead/RESEARCH-challengers.md#a13-pull-style-assembly-from-a-contribution-map)
 
+**2026-12-22, campaign (machine).** Discard. 18 colours on `logic_10k`, 68 on `sram_10k` (count). Processor: closed, counted: over its line of 16 at 10,000 with the sources out, for word lines and wide fan-out. Card: closed, priced: each colour is a dependent launch, 18 to 68 of them at 2.1 us against one pull. [report](../../../research/campaign/machine/REPORT.md)
+
 ### ES-reorder-inst Reorder instances for cache and warps: DISCARDED
 
 - **What it is.** Sort instances by neighbourhood or region.
 - **Reasoning.** Not the bound in ESpice, whose factor dominated. In our plan each worker owns contiguous devices, which is the useful half.
 - **What would improve or reopen it.** See the device topic on sorting by region (0.75 to 1.01x).
 - **Evidence.** [ESpice 07](../sources/espice/07-prior-work.md#closed-in-this-codebase), [PLAN](../sources/lead/PLAN.md#not-built-and-why)
+
+**2026-12-22, campaign (machine).** Discard. The gather is 1.4 to 2.5 ns of 96 to 185 a transistor (in core). A block solver sorts its transistors by block anyway. Processor: closed, measured: under 2% of the evaluate region at 10,000, all of the gather. Card: closed, priced: at most 7 of 91 us a launch at 163,840 instances, nothing at 10,000. [report](../../../research/campaign/machine/REPORT.md)
 
 ### bott-1 Chunks sized by cost: TAKEN
 
@@ -329,6 +333,8 @@ These came from sources only the `linear` writer read (ESpice notes 04, 07, 09 a
 - **What would improve or reopen it.** Next to `lin-pz-sparse`: 16 points around the band of interest on `ac_amp_100`, against the dense path.
 - **Evidence.** [r3 crossfield §3](../sources/r3/crossfield/REPORT.md#3-leads-examined-one-line-each)
 
+**2026-12-22, campaign (machine).** Not now. A feature of pole-zero; after lin-pz-sparse. [report](../../../research/campaign/machine/REPORT.md)
+
 ### lin-flows Subset simulation, cross-entropy and flow-based importance sampling: TAKEN (the mixture; no flow was trained)
 
 **2026-12-22, campaign (unbiased).** Two and a half regions of failure at 1.9e-5 in 12 parameters. The planned mean shift finds one and stays 28 to 31% low however many runs it gets, with no warning. Cross-entropy with six Gaussians is within 10% at 16,000 runs (3% at 64,000), but 99% off at 1,000; subset simulation needs over 64,000. Runs are independent, so cores and card alike. **Lesson.** A sampler that misses a region reports a small error bar: demand two starts. [report](../../../research/campaign/steps/REPORT.md).
@@ -338,12 +344,14 @@ These came from sources only the `linear` writer read (ESpice notes 04, 07, 09 a
 - **What would improve or reopen it.** After B4's mean shift, on more than one failure region.
 - **Evidence.** [r3 crossfield §3](../sources/r3/crossfield/REPORT.md#3-leads-examined-one-line-each)
 
-### lin-interval Interval arithmetic as an oracle: OPEN
+### lin-interval Interval arithmetic as an oracle: DISCARDED
 
 - **What it is.** Bound the true solution instead of comparing with another simulator.
 - **Reasoning.** Named and not tried. A verified residual bound on one linear solve is cheap; bounds through a transient blow up.
 - **What would improve or reopen it.** Only as a test of the linear solver on near-singular decks.
 - **Evidence.** [r3 crossfield §3](../sources/r3/crossfield/REPORT.md#3-leads-examined-one-line-each)
+
+**2026-12-22, campaign (machine).** Discard. truth.py answers the need (two refined runs that share no code), and residual checks answer it for one solve. [report](../../../research/campaign/machine/REPORT.md)
 
 ### lin-autotune Kernels found by search or a language model: OPEN
 

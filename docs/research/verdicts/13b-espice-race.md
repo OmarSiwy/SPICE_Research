@@ -50,7 +50,7 @@ The whole of ESpice was built with our toolchain and raced on 2026-12-22, case b
 
 **Lesson.** 'not needed for correctness' is not a reason to leave out a speed item without a number.
 
-### sv-pool-gate Pool waits only for helpers that entered: TAKEN into the awake team (1B)
+### sv-pool-gate Pool waits only for helpers that entered: TAKEN
 
 **Idea.** The caller waits for helpers that entered the region; a waiter counts itself asleep before parking, and the waker makes a system call only if someone sleeps.
 
@@ -64,6 +64,8 @@ The whole of ESpice was built with our toolchain and raced on 2026-12-22, case b
 
 **Lesson.** Overhead on two busy CPUs says nothing about speed-up.
 
+**2026-12-22, campaign (machine).** Take. Part of the awake team (1B). [report](../../../research/campaign/machine/REPORT.md)
+
 ### sv-dense-panels Dense LU by panels of eight: TAKEN
 
 **Idea.** Factor a dense system by eight-column panels, dividing by the pivot as today.
@@ -74,7 +76,7 @@ The whole of ESpice was built with our toolchain and raced on 2026-12-22, case b
 
 **Kill or reopen.** Kill under 1.8x at 130.
 
-### sv-qz QZ for pole-zero: TAKEN for accuracy
+### sv-qz QZ for pole-zero: TAKEN
 
 **Idea.** The generalised eigenproblem by QZ, with no shift and no magnitude cut-off; sparse shift-invert Arnoldi above 200 unknowns.
 
@@ -83,6 +85,8 @@ The whole of ESpice was built with our toolchain and raced on 2026-12-22, case b
 **Why.** Our route needs a shift and a cut-off for infinite poles; both are choices a user can lose a pole to.
 
 **Kill or reopen.** Kill if a pole of the shared circuit moves past its tolerance.
+
+**2026-12-22, campaign (machine).** Take. For accuracy: 7.5e-13 against 3.8e-11 at equal time, and no cut-off that can lose a pole. [report](../../../research/campaign/machine/REPORT.md)
 
 ### sv-refactor-guards Fill cap and reorder on pivot drift: OPEN: guard taken, reorder half untested
 

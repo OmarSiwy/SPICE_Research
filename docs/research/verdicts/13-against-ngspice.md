@@ -44,13 +44,15 @@
 
 **2026-12-22, campaign.** Counted on the lists of real runs with r5t-R1, 16 workers, spinning barrier of 0.92 us: one region for all cards against one a card takes the evaluation from 1.73, 4.73, 7.34, 14.65 and 9.27 ms to 0.87, 3.75, 6.85, 12.48 and 4.86 on `tran_chain_10k`, `logic_10k`, `ring_10k`, `sram_10k` and `logic_1k`. With a pool that sleeps (20 us) 20 to 97 ms become 9 to 27. The fewer devices are awake the more it matters. On a card the same rule holds with a larger price: a launch a card of the circuit is a dependent 2.1 us each, 2 to 8 of them a round. [report](../../../research/campaign/evaluations/REPORT.md), `batches.py`.
 
-### NG-Wave One evaluation call a wave: OPEN
+### NG-Wave One evaluation call a wave: TAKEN
 
 - **What it is.** P4 calls the model for each component of a wave apart.
 - **Reasoning.** In the wave start an evaluation costs 1,546 to 1,753 ns against 951 to 1,155 on the ladder: two devices a call pay the call's fixed cost. Calling once a wave needs the pass to gather all blocks of a wave first, solve them after. FIDELITY listed it as W7 (x0.62); PLAN replaced it silently with the memo, which helps repeated stages only.
 - **Lesson.** An item left the work list without a line saying why.
 - **What would improve or reopen it.** With an 8-wide kernel the loss is larger (2 devices fill a quarter of a vector). Measure on `logic_10k`'s start after 1A. Kill under 1.3x of the start's time.
 - **Evidence.** 1,546 ns an evaluation in the pass against 951 on the ladder; FIDELITY W7 asked for it, PLAN does not carry it. Best number: x0.62 a wave evaluation (argued from the two rates). [FIDELITY, 3. Ordered work list](../sources/lead/FIDELITY.md#3-ordered-work-list), [vs-ngspice tables](../../../research/vs-ngspice/logs/tables.md). Code: `src/operating_point/waves.zig`.
+
+**2026-12-22, campaign (machine).** Take. X0.52 to 0.58 on lists of 8 (timed). The same work item as W7 with r5-eval-K2. [report](../../../research/campaign/machine/REPORT.md)
 
 ### NG-Par Wave blocks on several cores: DISCARDED
 
@@ -94,7 +96,9 @@
 - **What would improve or reopen it.** A second route for PSP103 is missing: compare with another simulator, or with its published test values.
 - **Evidence.** Good for small operating points; at 1,000 transistors it returns 1.3e39 V and transients abort. Best number: 27x slower than the C model (measured). [vs-ngspice, 4. Like for like](../../../research/vs-ngspice/REPORT.md#4-like-for-like-size-and-what-is-not-comparable), [DECISIONS M11](../../DECISIONS.md#the-production-models). Code: `tests/fixtures/models/`.
 
-### R4-Card More than one transistor card in every comparison: OPEN: re-judge
+**2026-12-22, campaign (machine).** Take. Stays an oracle for small operating points only. With truth.py the reference is a refined run, so it proves our model's mapping and nothing else. [report](../../../research/campaign/machine/REPORT.md)
+
+### R4-Card More than one transistor card in every comparison: TAKEN
 
 - **What it is.** A second BSIM4 card, a foundry-like one.
 - **Reasoning.** Round 4 found its BSIM4 card so slow that 47 to 88% of nodes moved under 1 mV, and asked for another before ranking anything that skips work. The busy set fixed the circuits and kept the card family.
@@ -102,3 +106,5 @@
 - **Lesson.** The kernels are made per card shape, so the shape we test is the only one known to be fast.
 - **What would improve or reopen it.** Add one more public BSIM4 card with other switches on (resistance modes, gate current). Compare kernel time, columns and skip rate. Branch `vera` already converts a 45 nm predictive card.
 - **Evidence.** Round 4 said to do it "before ranking bypass or multirate"; its card's gates hardly switch. Best number: evidence, not speed. [build brief, 6. Open decisions](../sources/lead/circuit-core-build-prompt.md#6-open-decisions-take-the-default-log-it), [r4 oracle, 2. Decks](../sources/r4/oracle/REPORT.md#2-decks). Code: missing.
+
+**2026-12-22, campaign (machine).** Take. Every ranking of ideas that skip work rests on one card family whose gates hardly switch. The kernel for the 45 nm card is built already, so a second card costs two decks: `logic_1k` and `sram_1k` on ptm45hp. Its other kernel shape would also have shown that a kernel without a row in the machine file is priced at nothing. [report](../../../research/campaign/machine/REPORT.md)

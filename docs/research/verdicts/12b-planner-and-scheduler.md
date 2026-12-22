@@ -27,6 +27,8 @@
 - **What would improve or reopen it.** Add one bench case: 16 operating points, then 16 transients of very different length, on 16 cores. Kill the queue if the fixed waves keep idle time under 10%. Key the queue by wave and row, never by completion time, or bytes will depend on timing.
 - **Evidence.** Waves are printable and independent of the worker count; a slow row holds back the next wave. Best number: no number. [DECISIONS S2](../../DECISIONS.md#scheduler-and-planner). Code: `src/sched/schedule.zig`.
 
+**2026-12-22, campaign (machine).** Not now. Independence that costs nothing, but only for sessions of many unlike queries, which no case of the goal is. [report](../../../research/campaign/machine/REPORT.md)
+
 ### D-S3 Lane family placed once from the session's population: TAKEN
 
 - **What it is.** Rows of one analysis on one pattern form one batch, cut at 16,384 lanes.
@@ -83,6 +85,8 @@
 - **What would improve or reopen it.** After BSIM4 runs on a card, predict its time from the census and compare. Kill if the error is over 1.5x; then keep refusing.
 - **Evidence.** No consumer was built; the weight "8 multiplies a divide on H1" has nowhere to go. Best number: no number. [DECISIONS P10](../../DECISIONS.md#steady-periodic-steady-state-pac-and-pnoise-digital-primitives-plan-phase-5). Code: missing.
 
+**2026-12-22, campaign (machine).** Not now. The card batch has the pair of numbers that tests it (BSIM4 counted, 0.555 ns on an H100 and 0.912 on an A100). Only a planner that must price an unseen card needs it. [report](../../../research/campaign/machine/REPORT.md)
+
 ### D-A2 Bounded spin before sleeping: TAKEN
 
 - **What it is.** After a parallel run, workers spin for about the time a wake would take before they sleep, and the caller spins for them.
@@ -94,7 +98,7 @@
 
 **2026-12-22, campaign.** Settled by logged counts at measured prices. `tran_chain_10k` may take 80 ms for 50x; a pool that sleeps pays 20 us in each of its 580 rounds even with one region a round (11.6 ms), and 0.6 to 1.5 s with the regions the core forks today (51,652). A spinning one pays 0.92 us, measured on 16 real cores. The loss on the bench host was its two threads sharing one core. What remains is only to build it (plan 1B). [report](../../../research/campaign/evaluations/REPORT.md).
 
-### ES15-Outer Whole runs side by side before threads inside one run: OPEN: re-judge
+### ES15-Outer Whole runs side by side before threads inside one run: TAKEN
 
 - **What it is.** Give cores to independent runs first, split one run only when cores are left.
 - **Reasoning.** Two independent circuits on two cores need no barrier, no shared line and no waiting inside a step. ESpice's own numbers say eight cores return two to three times more that way. HSPICE's manual draws the same line. The core's scheduler has only the two modes of D-S4.
@@ -103,12 +107,16 @@
 - **What would improve or reopen it.** 16 transients of 300 transistors on 16 cores: one team of one core each against a pool of 16 in turn. Expect over 10x; kill the special rule if D-S4's existing mode already gives it.
 - **Evidence.** In ESpice eight cores returned 5.7 to 7.3x as eight runs and 2.1 to 3.1x as eight lanes of one run. Best number: 7.3x against 3.1x (measured, ESpice; two deck sets). [15-design-sweeps, 6](../sources/espice/15-design-sweeps.md#6-does-parallel-across-runs-always-beat-series). Code: `src/sched/run.zig`.
 
+**2026-12-22, campaign (machine).** Take. Independent runs need no idea to be parallel: a core a run first. Its test (16 transients on 16 cores) is in modal-wanted.tsv. [report](../../../research/campaign/machine/REPORT.md)
+
 ### ES15-Job A machine-file row for throughput of J runs at once: OPEN
 
 - **What it is.** Price a batch from the measured gain of many runs, by circuit size.
 - **Reasoning.** Outer scaling falls with circuit size (17.0 to 11.1x from 855 to 8,505 unknowns) as runs fight for cache and memory. A planner that assumes J cores give J is wrong by 1.5x.
 - **What would improve or reopen it.** One calibration row a size class. Do it with the thread rows of D-P6.
 - **Evidence.** 24 processes gave 17.0x at 855 unknowns and 11.1x at 8,505. Best number: 17.0x (measured, ESpice laptop). [15-design-sweeps, 5](../sources/espice/15-design-sweeps.md#5-cpu-or-gpu-for-a-batch-of-r-runs). Code: missing; `src/calibrate/host.zig`.
+
+**2026-12-22, campaign (machine).** Not now. One row a size class, with the thread rows; needs many cores to measure. [report](../../../research/campaign/machine/REPORT.md)
 
 ### ES15-Lane Six rules that keep a lane independent of its batch: TAKEN
 
@@ -125,6 +133,8 @@
 - **What would improve or reopen it.** Only if the owner wants sizing in the core. The estimator's request loop (R9) already has the right shape.
 - **Added 2026-12-22 (check): which methods, in which order.** [ESpice 15, 9](../sources/espice/15-design-sweeps.md#9-open-decisions-for-the-owner) advises pass/fail K-section first ([ES15-Ksec](#es15-ksec-k-section-search-for-pass-or-fail-taken-cards-and-idle-cores-only)), then least squares from many starts on tangents, then one population method; several dampings an iteration would fill a batch but leave HSPICE's stopping rule. Estimates, nothing run.
 - **Evidence.** A brief, nothing built; the core has no optimiser and no measure rows. Best number: no number. [15-design-sweeps, 2](../sources/espice/15-design-sweeps.md#2-the-frontend-shape), [15-design-sweeps, 8](../sources/espice/15-design-sweeps.md#8-verdict-and-stages). Code: missing.
+
+**2026-12-22, campaign (machine).** Not now. Sizing is outside the goal. [report](../../../research/campaign/machine/REPORT.md)
 
 ### ES15-Ksec K-section search for pass or fail: TAKEN (cards and idle cores only)
 
@@ -152,13 +162,17 @@
 - **What would improve or reopen it.** After the card path exists. Kill under 1.25x over the better side.
 - **Evidence.** Predicts 6.4 s against 9.45 (card) and 14.6 (host) at 8,192 lanes. Best number: 6.4 s (model). [15-design-sweeps, 5](../sources/espice/15-design-sweeps.md#5-cpu-or-gpu-for-a-batch-of-r-runs). Code: missing.
 
-### BN-Inner Price the lanes inside one query: OPEN
+**2026-12-22, campaign (machine).** Not now. After a card path exists. [report](../../../research/campaign/machine/REPORT.md)
+
+### BN-Inner Price the lanes inside one query: TAKEN
 
 - **What it is.** Tell the planner that a sweep or an AC run holds 101 independent points.
 - **Reasoning.** The planner sees a query. A sweep of 1,024 points or 101 frequencies is one query with its independence hidden inside, so it is priced as one lane, 1,194 times under its real cost on one case. Threads, width and any card are chosen from that price.
 - **Lesson.** The largest supply of independent work is invisible to the part that hands out work.
 - **What would improve or reopen it.** One number from each analysis: its inner lane count. Kill nothing; it only corrects a price.
 - **Evidence.** `features.lanes` is 1 for `dc` and `ac`, so a sweep's factor is priced as one operating point's: actual over estimate 1,194. Best number: 1,194x wrong price (core). [BENCH, 13](../../BENCH.md#13-the-small-signal-cases). Code: missing; `src/run/features.zig`.
+
+**2026-12-22, campaign (machine).** Take. The same kind of mistake as today's width: the planner decides from a price that is wrong by 1,194x and says nothing. One number from `dc` and `ac`. [report](../../../research/campaign/machine/REPORT.md)
 
 ### ES15-Stream Compute measures while running and keep no waveforms: OPEN
 
@@ -167,3 +181,5 @@
 - **Assumed; does it still hold?** Yes, and more so: the core records every unknown of every lane, and growing that array is 9.7 us of a 47 us step on `tran_post_200` (mem-wave). An ensemble of 1,024 lanes writes it all.
 - **Improve or reopen.** `Report` takes a list of measured or saved unknowns; the rest is never written. Test: peak memory and time of `ensemble_op` in transient at 1,024 lanes. Saving chosen unknowns alone is half of it and simpler.
 - **Evidence.** [ESpice 15, 6.](../sources/espice/15-design-sweeps.md#6-does-parallel-across-runs-always-beat-series). Added 2026-12-22 by the check: no row, verdict or topic held it.
+
+**2026-12-22, campaign (machine).** Not now. Saved unknowns first; matters for ensembles, not for one large circuit, where the waveform is 1 to 5% of a run. [report](../../../research/campaign/machine/REPORT.md)

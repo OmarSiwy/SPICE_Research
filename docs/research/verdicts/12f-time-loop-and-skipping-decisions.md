@@ -33,6 +33,8 @@
 - **What would improve or reopen it.** Fill the store first (PLAN step 5, A6), measure bytes a step, then choose square-root checkpointing if a 1k-transistor run exceeds 1 GB.
 - **Evidence.** The store refuses a full record (`StoreFull`) instead. Best number: no number. [DECISIONS R8](../../DECISIONS.md#the-registered-items-and-the-time-loop). Code: `src/solver/integrate/trajectory.zig`; PLAN 5 A6.
 
+**2026-12-22, campaign (machine).** Not now. Nothing fills the store yet. [report](../../../research/campaign/machine/REPORT.md)
+
 ### D-T2 One pattern for operating point and transient: pointer to dec-T2
 
 **Settled 2026-12-22.** One idea, one verdict: [dec-T2](02b-assembly-and-reductions.md#dec-t2-one-pattern-for-operating-point-and-transient-taken). Below is this lane's reading, kept for its numbers. Its ledger row said: status built; a session of `op` and `dc` alone drops the capacitors on branch `start` (ST7); best number second pattern costs 10 to 12 ms on the mesh (core).

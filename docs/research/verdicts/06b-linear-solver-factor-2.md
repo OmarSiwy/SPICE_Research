@@ -27,6 +27,8 @@ Conventions as in [06a](06a-linear-solver-factor.md).
 - **What would improve or reopen it.** A design above 500,000 unknowns whose ordering exceeds ten refactors.
 - **Evidence.** [r5 solver §1](../sources/r5/solver/REPORT.md#1-candidates)
 
+**2026-12-22, campaign (machine).** Discard. Processor: closed, argued: slower on one thread, published. Card: closed: the ordering stays on the host; a card has no use for it. [report](../../../research/campaign/machine/REPORT.md)
+
 ### core-SO3a Symmetric pruning in the pivoted factor: TAKEN
 
 - **What it is.** In the Gilbert-Peierls search, once step k's row j and column j are both present, later rows of L column k are reachable through step j, so those edges are never walked again.

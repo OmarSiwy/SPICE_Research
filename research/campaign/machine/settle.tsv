@@ -1,0 +1,72 @@
+id	outcome	status	best	cpu	card	note
+cF12-comp	take	built	86 to 91 ns a transistor in the core at width 8 (AVX-512, runners)			Built for BSIM4 on `main`. The kernel is 85 to 92% of the core's evaluate region.
+es12-basis	take	built				Built: the kernel works against the source and stages 19 outputs.
+es12-branchless	take	built				Built, as K1.
+es12-hoist	take	built				Built: 259 constants a card, set up once.
+es12-M1	take	built				The generator's reader applies it: no `pow` is left in the kernel. The `.va` sites of the small models were not timed.
+ES06-4	take	built	no `pow` left in the BSIM4 kernel (count)			The same rule as es12-M1, in the generator.
+fid-W11	take	built				The core pins the published VerA with these requests.
+r5-eval-K1	take	built	86 to 91 ns a transistor in the core at width 8 with AVX-512, 164 on an AVX2 processor (runners)			In the core, not only alone: the whole region is 96 to 102 ns a transistor at 10,000 on AVX-512 (runners, indicative).
+r5-eval-K3	take	built	partials are 841 of the kernel's 1,714 operations (count)			What a better order than greedy could still give is about 6% of the operations (published: 12% from the best on average, on the partials alone). Not now. On a card the same 6% of an evaluation launch: 5 us of 91 at 163,840 instances, nothing below 16,384, where a launch is flat.
+r5-eval-K4	take	built				Built.
+r5-eval-K5	take	built	14 exp and 8 log a transistor, about a quarter of the arithmetic (count)			Built. No table on either path.
+r5-eval-flags	take	built	serves all 798 bins of SkyWater's 130 nm library (count)			Built, and enough for that library: see r5-eval-K6.
+r5-MCAST	take	built				A precedent for K1; built.
+r5-rcp-share	take	built	77 divisors, none twice (count)			Built. Going further does not pay: cm-divide.
+r5-F4	take	built	2.1 to 2.7 ns a transistor (in core, runners)			Built in the library entry; now 2% of the region.
+r5-eval-limit	take	built	limit 6 to 10 ns, gather 1.4 to 2.5, carry 2 to 3 (in core, runners)			Built as passes over a chunk, not as one loop a block. One loop a block was timed here: 0.4 to 5% slower. Leave it.
+r5s-S2	take	built				Built for the kernels: 19 outputs instead of 142.
+D-ST6	take	building				Unchanged.
+W7	take	building	a list of 8 of two cards in shared vectors: x0.52 to 0.58 (timed)			With r5-eval-K2 the n and the p device of a wave are one vector.
+NG-Wave	take	planned	x0.52 to 0.58 on lists of 8 (timed)			The same work item as W7 with r5-eval-K2.
+r5-eval-K2	take	planned	lists of 4 to 8 transistors of two cards: x0.51 to 0.58; 16: x0.68 to 0.77; 64: x0.99 to 1.13 (timed)			Taken for lists and small blocks. Two forms: a blend a constant (free on Ice Lake, 12% on Zen 3) or a table a lane (free, but filling it costs more than it saves past 16). Open for the core's whole batches: the bound is half a vector a card, 7% of evaluation at 100 transistors, 2% at 1,000, under 0.2% at 10,000 with four cards; about 12% for 30 geometries among 1,000. After branch `kernel-rows`.
+r5-pending	take	planned				As r5-eval-K2: the lists want mixed cards. Moving data was timed by the evaluations batch.
+r5-F5	take	planned				Two passes are left on `main`: `limitedLanes` and Newton's acceptance.
+fid-W2	take	planned	4 to 5.6 ns a transistor, 41 to 55 us an iteration at 10,000, on one thread (in core, runners)			Sharper than it was: 2 to 3% of a run on one thread, but serial, and 50x allows 136 us an iteration in all.
+r5s-S5	take	building				Unchanged. Of `op_chain_10k`'s cold run the symbolic step is 55%.
+mem-align	take	planned	16 bytes past a line costs 1.3 to 6.3% of stage and pull (timed)			Confirmed for the kernel: 6% on Ice Lake, 1.3 to 1.5% on Zen 3.
+mem-lines	take	built	records 48 to 54% used, packed cells about 90% (count)			Done as a count for the coming architecture. The core's columns are used whole. A block visit of the relaxation fetched 41 lines and needs 11: cm-packed.
+mem-pack	take	planned				Unchanged; needs real cores.
+mem-pages	take	planned	first run of op_chain_100k x0.84, tran_post_2k x0.97, tran_chain_10k x0.99 (timed)			For set-up and operating points of 100,000 transistors, by half to three quarters fewer faults. Not for the device stage: x0.99 to 1.00 there at 10,000 and at 100,000.
+mem-arena	take	planned	second run in kept memory: op_chain_10k x0.86 to 0.89, transients x0.97 to 1.04 (timed)			Pays on operating points; within noise on transients.
+mem-wave	take	planned	output 0.2 to 4.6% of a run (in core, runners)			4.6% on `tran_post_2k`, 1% and less elsewhere at 10,000.
+D-D22	take	planned				Follows from who owns a block; needs real cores.
+r5-run-R1	take	planned				Needs 16 cores: modal-wanted.tsv.
+r5-run-R2	take	planned				A library chunk is 424 transistors, so 1,000 still give at most 3 chunks.
+r5-run-R3	take	planned				Needs 16 cores.
+r5-run-R9	take	planned				Unchanged.
+T-Codegen	take	planned				Take it as a check at run time too. The gate counts vector instructions in the code; the 8-wide kernel was there and the plan ran the 4-wide one for a day. Print and test the width each kernel ran at.
+ES15-Stream	not now					Saved unknowns first; matters for ensembles, not for one large circuit, where the waveform is 1 to 5% of a run.
+D-R8	not now					Nothing fills the store yet.
+D-F8	not now					One idea with R4-SASS, which the card batch measured: 0.50 to 0.59 s from PTX for the straight-line BSIM4.
+es12-M6	not now					Needs a card with slow f64; none is rented here.
+lin-contour	not now					A feature of pole-zero; after lin-pz-sparse.
+lin-pz-sparse	take	planned				Unchanged.
+lin-compressed	not now					NOT DONE in this batch: bits an entry of the preconditioner's factor. Belongs beside the matrix batch's block preconditioners.
+r2-B4f32	not now					An ensemble's idea.
+r5-eval-PSP	not now					With the kernel builder: PSP103's partials are NaN in the generated kernel (VK7).
+adm-awake	not now					NOT TESTABLE HERE without 8 to 16 real cores: modal-wanted.tsv.
+r4-bwcap	not now					NOT TESTABLE HERE without 16 to 32 real cores. By count the kernel moves some 250 bytes in 96 ns, 2.6 GB/s a core.
+r4-numa	not now					NOT TESTABLE HERE without two sockets.
+r5-run-R13	not now	never tested				NOT TESTABLE HERE without 16 cores. As re-dealing the pending list, not stealing.
+D-A1p	discard	closed: measured	at most 2% of an iteration (count and timed loop)	closed, counted: a walk over 3,006 slots and rows on `tran_chain_1k` is some 3 us of an iteration of 180	closed, priced: one launch of 27 a round, 3.3 us of some 110	The verdict's own line (0.5 us an iteration) is passed, the campaign's 3% is not.
+D-C10	discard	closed: measured	one plane of unknowns beside 19 a transistor: 2.6% of the memory (count)	closed, counted: 2.6% of an ensemble's planes at half an unknown a transistor	closed, counted: the same 2.6%	
+D-D8	discard	closed: measured		closed, measured: the straight-line kernel replaced it, 86 to 91 ns in the core against 900	closed, measured: straight-line BSIM4 takes 0.555 ns an instance on an H100, ESpice's branching kernel about 15	
+ES-C7b	discard	closed: measured	0 to 9% of a transistor's 14 slopes end in a slot of their own (count)	closed, counted: 0% on chains, 9% on `logic_10k`, 0% on `sram_10k`, against its line of half; sources out	closed, counted: the same cells; a card launch is flat at 10,000 transistors	40 to 58% of the slopes end nowhere once the sources are out: see cm-tied.
+ES-colour	discard	closed: measured	18 colours on `logic_10k`, 68 on `sram_10k` (count)	closed, counted: over its line of 16 at 10,000 with the sources out, for word lines and wide fan-out	closed, priced: each colour is a dependent launch, 18 to 68 of them at 2.1 us against one pull	
+r5s-D8	discard	closed: measured	18 and 68 colours at 10,000 (count)	closed, counted: as ES-colour	closed, priced: as ES-colour	
+ES-reorder-inst	discard	closed: measured	the gather is 1.4 to 2.5 ns of 96 to 185 a transistor (in core)	closed, measured: under 2% of the evaluate region at 10,000, all of the gather	closed, priced: at most 7 of 91 us a launch at 163,840 instances, nothing at 10,000	A block solver sorts its transistors by block anyway.
+es12-inline	discard	closed: measured		closed: the kernel holds no call	closed: the kernel holds no call	
+es12-small	discard	closed: measured		closed, counted: no pow, no divisor twice in the kernel's 1,714 operations	closed, counted: the same operations	
+es12-softplus	discard	closed: measured	2 pairs among 14 exp and 8 log, about 2% of the arithmetic (count)	closed, counted: under 2% of the kernel	closed, priced: 2% of 0.555 ns an instance	
+r1-A3	discard	closed: measured	3 to 5 single operations for each double one, at half the price: 1.5 to 2.5 times the cost	closed, priced: single precision at 16 lanes costs 38 ns against 78 (r5), so at best 1.5 times slower	closed, priced: f64 runs at 1 to 1.8 and 1 to 2 of f32 on an H100 and an A100, the same loss; on a card with slow f64 it stays open	
+r1-tables	discard	closed: measured	192 loads a transistor against 1,714 operations in eight lanes	closed, counted: 192 scattered loads against some 214 vector operations a transistor	closed, priced: 192 scattered reads of a 32-byte sector are 1 GB at 163,840 instances, 340 us at 2.95 TB/s against 91	
+r3-T2	discard	closed: measured	no `log1p`, `expm1` or `tanh` in the six production kernels (count)	closed, counted: nothing calls them; open again with the first kernel that does	closed, counted: the same kernels	
+r5-check-denormal	discard	closed: measured	x0.98 to 1.02 with subnormals flushed, at 1.2 to 1,000 V (timed)	closed, timed: no slowdown up to 1,000 V on Granite Rapids, Ice Lake and Zen 4; flushing moves no output	closed: a card computes f64 subnormals at full speed	The 161 and 250 ns were the C prototype's; the kernel built today does not show them.
+r5-eval-GaC	discard	closed: measured	5 fewer outputs of 19; about 1% of a run once cm-groups stands	closed, priced: a third of the matrix's terms, some 1.5 ns of 130 a transistor after cm-groups; replay and kept models need C alone	closed, priced: 1 of 19 lists of 27 launches, and the resident loop keeps G and C a step	
+r5-eval-K6	discard	closed: measured	798 bins of SkyWater's 130 nm library: 1 set of flags, 39 patterns of zeros and ones (count)	closed, counted: one flags kernel serves the library, against its line of ten	closed, counted: the same one shape, built ahead as machine code	Read from the cards, one corner. One shape for the whole library could fold 63 of the 85 values a bin could.
+V14	discard	closed: measured		closed: nothing sorts by region since the straight-line kernels	closed: the same	
+pf-stage	discard	closed: measured	x0.97 to 1.01 against the same loop without it; never faster than the core's form (timed)	closed, timed: under its line of 2% against the core's form at 10,000 and 100,000	closed: a card has no write prefetch, and its writes need no read first	
+mem-stream	discard	closed: measured	x1.01 to 1.09 slower at 10,000 and 100,000 (timed, one thread)	closed, timed: the outputs are read again in the same iteration; its line at 16 threads was not run, but the kernel asks 2.6 GB/s a core	closed: a card writes without reading first	
+D-D11	discard	closed: argued		changes no cost	changes no cost	
+r5-S14	discard	closed: argued		closed, argued: slower on one thread, published	closed: the ordering stays on the host; a card has no use for it	

@@ -28,6 +28,8 @@ Topic file: [01-cost-model.md](../01-cost-model.md). "New costs" below means 76 
 - **Improve or reopen.** Kill line: symbolic over 0.2 ms on `op_chain_100`. Branch `start` measured the case at 1.03 ms against ngspice's 2.15 on one worker.
 - **Evidence.** prototype, plus core measurements on branch `start`. [r5 small S5](../sources/r5/small/REPORT.md#s5-the-fixed-costs-of-op_chain_100); [r5 check 1. Corrections](../sources/r5/check/REPORT.md#1-corrections-by-what-they-cost-the-plan). Code: PLAN step 2 "Set-up"; `src/kernel/library.zig` (`shift`), `src/technique/charge_flux_mna.zig`.
 
+**2026-12-22, campaign (machine).** Take. Unchanged. Of `op_chain_10k`'s cold run the symbolic step is 55%. [report](../../../research/campaign/machine/REPORT.md)
+
 ### r5s-S6 Lockstep team: DISCARDED
 
 **Settled 2026-12-22 (check): `closed: measured`.** Lanes disagreed (device: never tested). 1.07x at 8 workers on real cores.
@@ -74,6 +76,8 @@ Topic file: [01-cost-model.md](../01-cost-model.md). "New costs" below means 76 
 - **Improve or reopen.** Only if pull assembly shows over 10% of an iteration at 10,000 transistors and 16 workers.
 - **Evidence.** argued from a measured cost. [r5 small 3. Candidates](../sources/r5/small/REPORT.md#3-candidates); [round 1 A13](../sources/lead/RESEARCH-challengers.md#a13-pull-style-assembly-from-a-contribution-map).
 
+**2026-12-22, campaign (machine).** Discard. 18 and 68 colours at 10,000 (count). Processor: closed, counted: as ES-colour. Card: closed, priced: as ES-colour. [report](../../../research/campaign/machine/REPORT.md)
+
 ### r5s-D9 Asynchronous Newton: DISCARDED
 
 - **What it is.** Workers update shared voltages without waiting for each other, as stochastic gradient codes do.
@@ -81,6 +85,8 @@ Topic file: [01-cost-model.md](../01-cost-model.md). "New costs" below means 76 
 - **Assumed; does it still hold?** The rule holds, so the discard does. The speed was never estimated.
 - **Improve or reopen.** A deterministic relative exists: Jacobi over blocks with a fixed schedule (see [cA11-WR](04b-parallel-in-time.md#ca11-wr-waveform-relaxation-open-re-judge)). That one is worth a count; this one is not.
 - **Evidence.** argued. [r5 small 3. Candidates](../sources/r5/small/REPORT.md#3-candidates).
+
+**2026-12-22, campaign (machine).** Discard. The answer would depend on timing. Its deterministic relative is what `ci-relax` does. [report](../../../research/campaign/machine/REPORT.md)
 
 ### r5s-D10 Topology cache on disk: DISCARDED
 
@@ -117,3 +123,5 @@ Topic file: [01-cost-model.md](../01-cost-model.md). "New costs" below means 76 
 - **Lesson.** The audit found that items had been simplified while being ported (one stage of a two-stage factor kernel, a partitioner weaker than the one measured) and nobody had noticed for a round.
 - **Improve or reopen.** None: follow the plan.
 - **Evidence.** model. [FIDELITY 3. Ordered work list](../sources/lead/FIDELITY.md#3-ordered-work-list); [r5 check 8. Combined](../sources/r5/check/REPORT.md#8-combined-estimate-16-cores-against-stock-ngspice-at-16-threads). Code: PLAN steps 0 to 5.
+
+**2026-12-22, campaign (machine).** Take. A work list, superseded item by item; it closes with the items. [report](../../../research/campaign/machine/REPORT.md)

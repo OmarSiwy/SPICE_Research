@@ -16,12 +16,16 @@
 - **What would improve or reopen it.** A model whose rare side costs more than everything else.
 - **Evidence.** Replaced by the straight-line kernels, which have no per-point decision. Best number: no number. [DECISIONS D8](../../DECISIONS.md#devices), [DECISIONS ML2](../../DECISIONS.md#the-model-library-production-models-precompiled). Code: none; PLAN 1A instead.
 
+**2026-12-22, campaign (machine).** Discard. Processor: closed, measured: the straight-line kernel replaced it, 86 to 91 ns in the core against 900. Card: closed, measured: straight-line BSIM4 takes 0.555 ns an instance on an H100, ESpice's branching kernel about 15. [report](../../../research/campaign/machine/REPORT.md)
+
 ### D-D11 Slot map kept in the circuit: DISCARDED
 
 - **What it is.** Store pattern and slot map with the circuit (build brief 4.2).
 - **Reasoning.** The slot map depends on which rows a formulation gives a device's terminals, so it belongs to the technique.
 - **What would improve or reopen it.** None.
 - **Evidence.** Depends on the technique's unknowns. Best number: no number. [DECISIONS D11](../../DECISIONS.md#devices). Code: `src/technique/`.
+
+**2026-12-22, campaign (machine).** Discard.  [report](../../../research/campaign/machine/REPORT.md)
 
 ### D-D13 Ground as one more entry held at zero: TAKEN
 
@@ -30,7 +34,7 @@
 - **What would improve or reopen it.** None.
 - **Evidence.** Removes a branch per terminal; asserted zero. Best number: no number. [DECISIONS D13](../../DECISIONS.md#devices). Code: `src/device/assembly/`.
 
-### D-D22 Home ranges (ESpice N8): OPEN: re-judge
+### D-D22 Home ranges (ESpice N8): TAKEN
 
 - **What it is.** Order the reduce's slot chunks so the worker that evaluated a cell also sums it.
 - **Reasoning.** A cell written by one core and summed by another travels between their caches. ESpice lost 18% of its cycles to it at 8 threads. The core kept "same worker each time" but not "same worker for both", waiting for the bench to show it. The bench had two threads on one core, sharing the cache, so it could not.
@@ -38,20 +42,26 @@
 - **What would improve or reopen it.** PLAN 1B: each worker owns its devices and its rows. Measure the share of cells that cross workers and `assemble` at 16 cores.
 - **Evidence.** Left until the bench showed the cost; ESpice lost 18% of cycles at 8 lanes moving staging lines between cores. Best number: 18% of cycles (measured, ESpice, 8 lanes). [DECISIONS D22](../../DECISIONS.md#devices). Code: `src/kernel/pull.zig`; PLAN 1B.
 
-### D-M5 `request_reject_at` from a model: OPEN
+**2026-12-22, campaign (machine).** Take. Follows from who owns a block; needs real cores. [report](../../../research/campaign/machine/REPORT.md)
+
+### D-M5 `request_reject_at` from a model: DISCARDED
 
 - **What it is.** A model asks the host to retry at an earlier time.
 - **Reasoning.** A model may ask for the step to be retried earlier. Nothing in the loop can act on it, so the state becomes NaN and the run fails loudly.
 - **What would improve or reopen it.** Low priority: none of the four default models uses it. Turn it into a rejected step with the asked time as a breakpoint, which the loop already supports.
 - **Evidence.** Gives NaN state today. Best number: no number. [DECISIONS M5](../../DECISIONS.md#the-production-models). Code: missing.
 
-### D-M6 Evaluation told its analysis, time and iteration: OPEN
+**2026-12-22, campaign (machine).** Discard. None of the four models asks, and the NaN it gives is loud. [report](../../../research/campaign/machine/REPORT.md)
+
+### D-M6 Evaluation told its analysis, time and iteration: TAKEN
 
 - **What it is.** VerA's `SimState`.
 - **Reasoning.** Models that ask which analysis or iteration runs always hear "operating point". MOS1's Meyer capacitances in time need the truth, so its transient charges could not be mapped when this was decided.
 - **What it assumed.** BSIM4, PSP103 and the diode never ask.
 - **What would improve or reopen it.** Pass one flag, "static or time", as a card field; it adds no coupling to the iteration. Check MOS1 against ngspice.
 - **Evidence.** Every evaluation is the DC one; MOS1's Meyer charges in time cannot be mapped. Best number: no number. [DECISIONS M6](../../DECISIONS.md#the-production-models). Code: missing (contract).
+
+**2026-12-22, campaign (machine).** Take. A static-or-time flag as a card field: without it MOS1's transient charges cannot be mapped, and it adds no dependency. [report](../../../research/campaign/machine/REPORT.md)
 
 ### D-ML1 Production models behind one C entry table: TAKEN
 
@@ -85,7 +95,7 @@
 - **What would improve or reopen it.** PLAN step 2: the pattern from the kernel's columns.
 - **Evidence.** An over-wide pattern stamps zeros every iteration. Best number: BSIM4 still staged 142 outputs where a kernel needs 24 (PLAN 1A). [DECISIONS D3](../../DECISIONS.md#devices). Code: `src/device/contract.zig`; PLAN 2.
 
-### ES06-4 `sqrt` in place of `pow` when the grading is one half: OPEN
+### ES06-4 `sqrt` in place of `pow` when the grading is one half: TAKEN
 
 - **What it is.** Pick at set-up the root for junction exponents of 0.5.
 - **Reasoning.** Junction capacitances use `(1 - v/pb)^-mj`; with the usual `mj = 0.5` that is a square root, 13% of two decks' time as `pow`. ngspice branches on it. The new kernels are made per card shape, which is the natural place to choose.
@@ -94,9 +104,11 @@
 - **What would improve or reopen it.** Read the kernels on branch `vera` for a `pow` with a constant exponent. Rounding class.
 - **Evidence.** `pow` was 13% of two diode decks; ngspice branches the same way. Best number: 13% of a run (measured, ESpice). [06-open-issues, Incidental findings](../sources/espice/06-open-issues.md#incidental-findings). Code: branch `vera`.
 
+**2026-12-22, campaign (machine).** Take. No `pow` left in the BSIM4 kernel (count). The same rule as es12-M1, in the generator. [report](../../../research/campaign/machine/REPORT.md)
+
 ### R3-T2 Packed `log1p`: pointer to r3-T2
 
-**Settled 2026-12-22.** One idea, one verdict: [r3-T2](10b-device-evaluation-math.md#r3-t2-lane-exact-packed-log1p-expm1-tanh-open). Below is this lane's reading, kept for its numbers. Its ledger row said: status never tested; width 8 falls to 0.81x on a body that calls it; best number 0.81 to 0.91x at width 8 (measured).
+**Settled 2026-12-22.** One idea, one verdict: [r3-T2](10b-device-evaluation-math.md#r3-t2-lane-exact-packed-log1p-expm1-tanh-discarded). Below is this lane's reading, kept for its numbers. Its ledger row said: status never tested; width 8 falls to 0.81x on a body that calls it; best number 0.81 to 0.91x at width 8 (measured).
 
 - **What it is.** The one math function that runs a lane at a time.
 - **Reasoning.** Gompute's f64 `log1p` runs one lane after another, which made width 8 slower than 4 on a body that uses it.

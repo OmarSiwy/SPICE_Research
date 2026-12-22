@@ -40,6 +40,8 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **Evidence.** [device interface, 7. Requests](../../DEVICE_INTERFACE.md#7-requests-to-vera).
 - **Best number.** none. **Where:** `contract.SiteClass`, no caller.
 
+**2026-12-22, campaign (machine).** Not now. Its caller would be a solver that cuts gate charge; `ci-relax` finds the same from the matrix's structure. [report](../../../research/campaign/machine/REPORT.md)
+
 ### V8 Declared inputs of an evaluation (`class_inputs`, ESpice's `field_use`): TAKEN
 
 - **What it is.** Which instance fields can change a residual, a partial or a charge. One mask a field. ESpice asked for read and write bits.
@@ -68,7 +70,7 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **Evidence.** [device interface, 6. State](../../DEVICE_INTERFACE.md#6-state-time-events-and-digital-blocks), [device interface, 7. Requests](../../DEVICE_INTERFACE.md#7-requests-to-vera).
 - **Best number.** none. **Where:** contract, no caller.
 
-### V17 Devices complete without collapse (V17), `$mfactor` (V19): OPEN
+### V17 Devices complete without collapse (V17), `$mfactor` (V19): DISCARDED
 
 - **What it is.** A dropped branch flow gets a row of its own; the device scales itself. Without the host's collapse VerA leaves an empty row and column, a singular matrix. The multiplier is the host's job.
 - **Reasoning.** Both are handled by the mapping (M8, M9), at the price of one library call a card. Kernels take `$mfactor` as an input and merge at build time.
@@ -77,7 +79,9 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **Evidence.** [device interface, 7. Requests](../../DEVICE_INTERFACE.md#7-requests-to-vera).
 - **Best number.** none. **Where:** mapping layer.
 
-### V18 Noise as a function of frequency (V18): OPEN
+**2026-12-22, campaign (machine).** Discard. The mapping does it at one call a card. [report](../../../research/campaign/machine/REPORT.md)
+
+### V18 Noise as a function of frequency (V18): TAKEN
 
 - **What it is.** Flicker, table and correlated generators. The contract's `noise` returns a white density. Flicker needs an exponent or a frequency argument.
 - **Reasoning.** Flicker noise is missing from every analysis because of this one signature. PLAN step 5 requires it.
@@ -86,6 +90,8 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **What would improve or reopen it.** Return white and flicker parts with an exponent a generator; compare with ngspice.
 - **Evidence.** [device interface, 7. Requests](../../DEVICE_INTERFACE.md#7-requests-to-vera), [fidelity audit, 1. The fidelity](../sources/lead/FIDELITY.md#1-the-fidelity-table) (row 10).
 - **Best number.** none. **Where:** missing; PLAN step 5.
+
+**2026-12-22, campaign (machine).** Take. The work item for flicker: a white part, a flicker part and an exponent a generator. [report](../../../research/campaign/machine/REPORT.md)
 
 ### V21 Junction start values (`seed`, V21): TAKEN
 
@@ -132,7 +138,7 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **Evidence.** [r2, B8.](../sources/lead/RESEARCH-challengers-v2.md#b8-cancellation-free-charge-contract-new-all-classes-accuracy-not-speed), [build brief, 4.4](../sources/lead/circuit-core-build-prompt.md#44-device-contract).
 - **Best number.** none. **Where:** contract leaves room (`dq_since_commit`).
 
-### dev-JVP Jacobian-vector kernel: OPEN
+### dev-JVP Jacobian-vector kernel: DISCARDED
 
 - **What it is.** `J v` for each device without storing partials. One forward direction through the kernel's graph.
 - **Reasoning.** Named for matrix-free solvers, never costed. With K1's graph it is about the cost of one lane; with 24 outputs stored, `J v` from cells costs 18 multiply-adds, so it wins only if the matrix is never needed (argued here).
@@ -141,7 +147,9 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **Evidence.** [device interface, 8. Room](../../DEVICE_INTERFACE.md#8-room-left-not-built), [r1, C. Architecture](../sources/lead/RESEARCH-challengers.md#c-architecture-hooks).
 - **Best number.** none. **Where:** room.
 
-### dev-dfdp Parameter derivatives `df/dp`, `dq/dp`: OPEN
+**2026-12-22, campaign (machine).** Discard. With the 19 outputs kept, J v is 14 multiply-adds; block_loop.cpp does it for a whole block and step in under 2 ns in cache. A second evaluation cannot be cheaper. [report](../../../research/campaign/machine/REPORT.md)
+
+### dev-dfdp Parameter derivatives `df/dp`, `dq/dp`: TAKEN
 
 - **What it is.** The model's sensitivity to its own card and geometry. Add parameters as inputs of the graph. Many inputs and few outputs: reverse mode.
 - **Reasoning.** Device sensitivities read NaN today; DC mismatch, B4's linear control variate and adjoint estimators all wait on it. Nobody estimated its cost: the audit's F8 only stopped evaluating it.
@@ -150,6 +158,8 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **What would improve or reopen it.** Reverse sweep over K1's graph for W, L, vth0, u0, tox; central differences as oracle; compare cost with one evaluation.
 - **Evidence.** [device interface, 8. Room](../../DEVICE_INTERFACE.md#8-room-left-not-built), [fidelity audit, 1. The fidelity](../sources/lead/FIDELITY.md#1-the-fidelity-table) (row 11), [r1, A5.](../sources/lead/RESEARCH-challengers.md#a5-adjoint-control-variate-monte-carlo-with-linear-model-importance-sampling).
 - **Best number.** none. **Where:** missing; PLAN step 5.
+
+**2026-12-22, campaign (machine).** Take. One work item for five ideas (cA05-sens, D-SS10, cA13-dc, li-pseudo and the control variate of B4): a reverse sweep over the kernel's graph. [report](../../../research/campaign/machine/REPORT.md)
 
 ### dev-digital Digital blocks through the device contract: TAKEN
 
@@ -169,6 +179,8 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **Evidence.** [ESpice 17, Summary](../sources/espice/17-self-heating.md#summary-what-to-build-in-order), [ESpice 17, 4. Change](../sources/espice/17-self-heating.md#4-change-list), [ESpice 17, 5. Test](../sources/espice/17-self-heating.md#5-test-plan).
 - **Best number.** none. **Where:** missing.
 
+**2026-12-22, campaign (machine).** Not now. When a thermal circuit is asked for. [report](../../../research/campaign/machine/REPORT.md)
+
 ### SH-vdmos Self-heating power MOSFET: DISCARDED
 
 - **What it is.** Thermal network of ngspice's VDMOS. Junction and case nodes, `rthjc`, `rthca`, `cthj`.
@@ -178,6 +190,8 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **What would improve or reopen it.** A release containing commit b3594401c, or our own energy-balance oracle.
 - **Evidence.** [ESpice 17, VDMOS](../sources/espice/17-self-heating.md#vdmos).
 - **Best number.** none. **Where:** refuse.
+
+**2026-12-22, campaign (machine).** Discard. No oracle; refuse the card. [report](../../../research/campaign/machine/REPORT.md)
 
 ### SH-bjt Self-heating Gummel-Poon transistor: DISCARDED
 
@@ -207,6 +221,8 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **Evidence.** [ESpice 12, M7](../sources/espice/12-math-and-contract.md#m7-contract-facts), [device interface, 7. Requests](../../DEVICE_INTERFACE.md#7-requests-to-vera).
 - **Best number.** none. **Where:** not needed.
 
+**2026-12-22, campaign (machine).** Discard. The core takes no scale from the mask. [report](../../../research/campaign/machine/REPORT.md)
+
 ### fid-W11 VerA as a dependency with requests: TAKEN
 
 - **What it is.** Change the model compiler through a fork handed over as patches. FIDELITY's W11 collected `ddx`, one divide, symbolic partials, `seed` and the DC pattern as VerA's work.
@@ -217,6 +233,8 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **Evidence.** [fidelity audit, 1. The fidelity](../sources/lead/FIDELITY.md#1-the-fidelity-table) (row 35), [fidelity audit, 3. Ordered](../sources/lead/FIDELITY.md#3-ordered-work-list).
 - **Best number.** none. **Where:** `build.zig.zon` on branch `vera`: `../vera-fork`.
 
+**2026-12-22, campaign (machine).** Take. The core pins the published VerA with these requests. [report](../../../research/campaign/machine/REPORT.md)
+
 ### BN-Models Which production models the core can run: OPEN
 
 - **What it is.** Of the 86 models ESpice builds, 50 pass our mapping and 48 build into the core. 36 do not.
@@ -225,3 +243,5 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **Lesson.** The survey sat in a section on build times. Every topic says "production models" and means four.
 - **Improve or reopen.** Map `setupInstance` first: one hook, 17 models. It is per-instance work done once, so it belongs beside `derive`. Then an array-valued state field for the 18.
 - **Evidence.** [BENCH 11](../../BENCH.md#11-the-production-models-bsim4), [DECISIONS M2](../../DECISIONS.md#the-production-models). Added 2026-12-22 by the check: no row, verdict or topic held it.
+
+**2026-12-22, campaign (machine).** Not now. Seventeen models wait for one hook, `setupInstance`: every FinFET. It limits whom the simulator serves, not the 50x. First after the trial. [report](../../../research/campaign/machine/REPORT.md)

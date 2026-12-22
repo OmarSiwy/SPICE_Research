@@ -12,6 +12,8 @@ Topic file: [02-formulations.md](../02-formulations.md). The solver ideas (F1 to
 - **Improve or reopen.** Kill line: assembly over 1 us an iteration on `tran_chain_100`, or any step or iteration count that differs from ngspice's.
 - **Evidence.** prototype. [r5 small S2 and S3](../sources/r5/small/REPORT.md#s2-and-s3-root-staging-and-source-elimination); [r5 check 7. Interactions](../sources/r5/check/REPORT.md#7-interactions); [PLAN Step 2](../sources/lead/PLAN.md#step-2-what-is-left-around-the-model). Code: PLAN step 2; `src/vera/tables.zig`, `src/core/pattern.zig`.
 
+**2026-12-22, campaign (machine).** Take. Built for the kernels: 19 outputs instead of 142. [report](../../../research/campaign/machine/REPORT.md)
+
 ### r5s-S3 Source elimination: TAKEN
 
 **Settled 2026-12-22 (check): `planned`.** `r5-S3` is the solver report's AC kernel; source elimination comes from the small-circuit report.
@@ -59,7 +61,7 @@ Topic file: [02-formulations.md](../02-formulations.md). The solver ideas (F1 to
 
 - **What it is.** Tag every unknown linear-only or device-touched, every large linear mesh as a block, every coupling capacitor, every component of the DC graph.
 - **Reasoning.** The torn solver, the wave order, multirate and RC reduction all cut along these sets. Kept as sets, not baked into the ordering, so each can order as it likes.
-- **Assumed; does it still hold?** Holds. A sixth set is missing: the unknowns that carry state from step to step (see [cF05-hybrid](02a-formulations.md#cf05-hybrid-hybrid-analysis-that-lowers-the-dae-index-open-re-judge)).
+- **Assumed; does it still hold?** Holds. A sixth set is missing: the unknowns that carry state from step to step (see [cF05-hybrid](02a-formulations.md#cf05-hybrid-hybrid-analysis-that-lowers-the-dae-index-discarded)).
 - **Improve or reopen.** Add the state set when the window study needs it.
 - **Evidence.** built. [build brief 4.2 Data](../sources/lead/circuit-core-build-prompt.md#42-data); [round 1 C. Architecture hooks](../sources/lead/RESEARCH-challengers.md#c-architecture-hooks). Code: `src/core/classes.zig`.
 
@@ -72,6 +74,8 @@ Topic file: [02-formulations.md](../02-formulations.md). The solver ideas (F1 to
 - **Assumed; does it still hold?** Not affected by cost. One requirement was added in round 3: the per-step differences must telescope exactly to `q(end) - q(0)`, since Kundert shows the similar incremental form losing 0.1 nC in one cycle.
 - **Improve or reopen.** A deck with nanocoulomb charges at picosecond steps. Dead if the waveform does not move. It also decides whether charges can ever be narrower than f64.
 - **Evidence.** argued for f64; toy for f32. [round 2 B8](../sources/lead/RESEARCH-challengers-v2.md#b8-cancellation-free-charge-contract-new-all-classes-accuracy-not-speed); [r3 literature 2. Novelty](../sources/r3/literature/REPORT.md#2-novelty-verdicts); [r3 literature DELTA New or changed hooks](../sources/r3/literature/DELTA.md#new-or-changed-hooks).
+
+**2026-12-22, campaign (machine).** Not now. Accuracy for nanocoulomb charges at picosecond steps, which are power circuits. For femtocoulombs the error is 1e-19 A. [report](../../../research/campaign/machine/REPORT.md)
 
 ### r3-F4 Nodal companion form inside an inductive mesh: pointer to F4
 
@@ -146,3 +150,12 @@ Topic file: [02-formulations.md](../02-formulations.md). The solver ideas (F1 to
 - **Assumed; does it still hold?** Real grids need 3 to 4 refinement steps after Jacobi scaling, so the repair has not been needed.
 - **Improve or reopen.** A real mesh whose f32 factor takes over twice the f64 count.
 - **Evidence.** measured, toy. [r3 literature L2. Shifted](../sources/r3/literature/REPORT.md#l2-shifted-f32-mesh-factor-with-an-f64-constant-vector-correction); [round-4 audit Changes to the brief](../sources/lead/round4-AUDIT.md#changes-to-the-brief-verified).
+
+### cm-groups Eight slots of one length summed at once: TAKEN
+
+- **What it is.** The pull of the matrix and the residual walks each slot's own list of 1 to 18 terms, and the end of each short loop is mispredicted. Sort the slots by their number of terms and sum eight of one group side by side. Every sum keeps its order, so the bits are the same.
+- **Reasoning.** Assembly is 18 to 24% of a one-thread run on the chains and `logic_1k`, 10 to 12% on `logic_10k` (in core, runners). Against a copy of the core's loop on real decks: leaving out the ideal sources ([r5s-S3](#r5s-s3-source-elimination-taken)) gives x0.29 to 0.60, because one slot of a supply sums up to 80,000 terms in a row; grouping on top gives x0.17 to 0.36 together. Grouping alone failed its line (1.5x). The copy costs 1.1 to 1.6 times the core's own ns a slot, so expect less in the core.
+- **What it assumed.** One lane. The rows of the source currents, which ngspice's convergence test needs, were left out.
+- **On a card.** One thread sums one slot there; a launch over slots of mixed lengths waits for the longest. Sorting costs nothing at run time, but the pull is one of 27 launches a round.
+- **What would improve or reopen it.** Branch `assembly`. Kill under 1.5x of the core's `assemble` with the sources out.
+- **Evidence.** [report](../../../research/campaign/machine/REPORT.md).

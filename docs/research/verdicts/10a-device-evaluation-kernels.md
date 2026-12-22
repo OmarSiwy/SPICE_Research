@@ -14,6 +14,8 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **Evidence.** [r5 evaluation, 1. Where](../sources/r5/evaluation/REPORT.md#1-where-the-nanoseconds-go), [r5 evaluation, 3. K1 to K5](../sources/r5/evaluation/REPORT.md#3-k1-to-k5-how-to-build-it), [r5 real-core batch, Kill lines](../sources/r5/modal-batch/REPORT.md#kill-lines), [r5 check, 6. Evaluation K1](../sources/r5/check/REPORT.md#6-evaluation-k1); example [`kernel_lanes.zig`](../examples/kernel_lanes.zig); code on branch `vera`: `src/vera/kernel.zig`, `build/shapes.zig`.
 - **Best number.** 76 to 87 ns against 900 to 1,111 (prototype; 80.5 on Zen 4); 84 against 892 in the VerA fork. **Where:** PLAN 1A; branch `vera`, not on `main` at 12c8d9b.
 
+**2026-12-22, campaign (machine).** Take. 86 to 91 ns a transistor in the core at width 8 with AVX-512, 164 on an AVX2 processor (runners). In the core, not only alone: the whole region is 96 to 102 ns a transistor at 10,000 on AVX-512 (runners, indicative). [report](../../../research/campaign/machine/REPORT.md)
+
 ### es12-branchless Branch-free core on the host: TAKEN
 
 - **What it is.** Remove every bias-dependent branch; ESpice discarded it, wrongly, and K1 is it. Compute both arms of every bias-dependent branch.
@@ -24,6 +26,8 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **Evidence.** [ESpice 12, Closed leads](../sources/espice/12-math-and-contract.md#closed-leads), [ESpice 12, The profile](../sources/espice/12-math-and-contract.md#the-profile).
 - **Best number.** bounded at 2.5%; is over 10x. **Where:** taken as K1.
 
+**2026-12-22, campaign (machine).** Take. Built, as K1. [report](../../../research/campaign/machine/REPORT.md)
+
 ### r5-MCAST Design-specific models (IBM's MCAST): TAKEN
 
 - **What it is.** Published precedent: generate model code for the devices of one design. The compiler inserts the design's parameters and emits specialised code.
@@ -32,6 +36,8 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **What would improve or reopen it.** The owner may want the patent's term checked; the reports give no legal opinion.
 - **Evidence.** [r5 evaluation, 2. Candidates](../sources/r5/evaluation/REPORT.md#2-candidates); [IBM abstract](https://research.ibm.com/publications/design-adaptive-device-modeling-in-model-compiler-for-efficient-and-accurate-circuit-simulation), [US 7,574,342](https://patents.google.com/patent/US7574342).
 - **Best number.** up to 10x (published abstract). **Where:** PLAN 1A.
+
+**2026-12-22, campaign (machine).** Take. A precedent for K1; built. [report](../../../research/campaign/machine/REPORT.md)
 
 ### r5-eval-K2 Constants per lane: mixed cards in one vector: TAKEN
 
@@ -43,6 +49,8 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **Evidence.** [r5 evaluation, 2. Candidates](../sources/r5/evaluation/REPORT.md#2-candidates), [r5 evaluation, 3. K1 to K5](../sources/r5/evaluation/REPORT.md#3-k1-to-k5-how-to-build-it).
 - **Best number.** 78.8 against 78.0 ns (prototype). **Where:** PLAN 1A; per-lane tables not seen in `src/kernel/library.zig` on branch `vera`.
 
+**2026-12-22, campaign (machine).** Take. Lists of 4 to 8 transistors of two cards: x0.51 to 0.58; 16: x0.68 to 0.77; 64: x0.99 to 1.13 (timed). Taken for lists and small blocks. Two forms: a blend a constant (free on Ice Lake, 12% on Zen 3) or a table a lane (free, but filling it costs more than it saves past 16). Open for the core's whole batches: the bound is half a vector a card, 7% of evaluation at 100 transistors, 2% at 1,000, under 0.2% at 10,000 with four cards; about 12% for 30 geometries among 1,000. After branch `kernel-rows`. [report](../../../research/campaign/machine/REPORT.md)
+
 ### r5-eval-K3 Partials by greedy vertex elimination: TAKEN
 
 - **What it is.** Form the Jacobian by eliminating vertices of the linearised graph in Markowitz order, not by forward lanes. Each operation gives edges weighted by local partials. Remove the inner vertex with the least (in-degree x out-degree), adding path products, until only inputs and outputs remain; hash-cons the products. A select's edge is `c ? w : 0`, kept outermost so a dead arm never reaches a sum.
@@ -52,6 +60,8 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **What would improve or reopen it.** Greedy is 12% from optimal on average, so a better order is worth at most a few ns. Not worth a round now.
 - **Evidence.** [r5 evaluation, 2. Candidates](../sources/r5/evaluation/REPORT.md#2-candidates); [arXiv 2605.24280](https://arxiv.org/pdf/2605.24280); example [`vertex_elimination.py`](../examples/vertex_elimination.py).
 - **Best number.** 94 to 78 ns (prototype). **Where:** PLAN 1A; VerA fork.
+
+**2026-12-22, campaign (machine).** Take. Partials are 841 of the kernel's 1,714 operations (count). What a better order than greedy could still give is about 6% of the operations (published: 12% from the best on average, on the partials alone). Not now. On a card the same 6% of an evaluation launch: 5 us of 91 at 163,840 instances, nothing below 16,384, where a launch is flat. [report](../../../research/campaign/machine/REPORT.md)
 
 ### r5-eval-K4 DC kernel without charges: TAKEN
 
@@ -63,6 +73,8 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **Evidence.** [r5 evaluation, 1. Where](../sources/r5/evaluation/REPORT.md#1-where-the-nanoseconds-go); code on branch `vera`: `linearize_static`, `Stage.static`.
 - **Best number.** 78 to 51 ns (prototype). **Where:** PLAN 1A; branch `vera`.
 
+**2026-12-22, campaign (machine).** Take. Built. [report](../../../research/campaign/machine/REPORT.md)
+
 ### r5-eval-K5 Table-free `exp` and `log` from IEEE operations and FMA: TAKEN
 
 - **What it is.** Taylor exp to degree 13 and fdlibm's log, in vectors, no table, no branch. `exp`: split off `k ln 2` in two parts, a degree-13 polynomial on |r| <= 0.347, the exponent added in two halves. `log`: fdlibm's reduction to [sqrt(1/2), sqrt 2) and its degree-14 kernel, special cases by select.
@@ -73,7 +85,9 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **Evidence.** [r5 evaluation, 2. Candidates](../sources/r5/evaluation/REPORT.md#2-candidates); example [`kernel_lanes.zig`](../examples/kernel_lanes.zig).
 - **Best number.** `exp` 9.4 and `log` 6.6 of 76.5 ns (prototype). **Where:** PLAN 1A; VerA fork, `Straight.exp`, `Straight.log`.
 
-### r5-eval-K6 Run-time code generator for unseen shapes: OPEN
+**2026-12-22, campaign (machine).** Take. 14 exp and 8 log a transistor, about a quarter of the arithmetic (count). Built. No table on either path. [report](../../../research/campaign/machine/REPORT.md)
+
+### r5-eval-K6 Run-time code generator for unseen shapes: DISCARDED
 
 - **What it is.** Emit the straight-line kernel in memory for a card no built shape admits. The same graph, then a one-pass linear scan register allocator writing AVX code directly. No compiler at run time.
 - **Reasoning.** The prototype's code runs at 83 ns against gcc's 77, so quality is not the obstacle. It was made conditional: build it only if shapes built ahead miss real cards. Nobody has counted shapes on a real library. The Python passes take about 40 ms a shape; "well under a millisecond compiled" is argued.
@@ -83,6 +97,8 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **Evidence.** [r5 evaluation, 2. Candidates](../sources/r5/evaluation/REPORT.md#2-candidates), [r5 evaluation, 5. Not settled](../sources/r5/evaluation/REPORT.md#5-not-settled).
 - **Best number.** 83 against 77 ns (prototype). **Where:** none.
 
+**2026-12-22, campaign (machine).** Discard. 798 bins of SkyWater's 130 nm library: 1 set of flags, 39 patterns of zeros and ones (count). Read from the cards, one corner. One shape for the whole library could fold 63 of the 85 values a bin could. Processor: closed, counted: one flags kernel serves the library, against its line of ten. Card: closed, counted: the same one shape, built ahead as machine code. [report](../../../research/campaign/machine/REPORT.md)
+
 ### r5-eval-flags Flags-only tier of kernels: TAKEN
 
 - **What it is.** A kernel that serves every card with the same flags, without folding its zeros and ones. As K1, but only branch decisions are fixed; card values stay data. It is the fallback between a full shape and VerA's path.
@@ -91,6 +107,8 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **What would improve or reopen it.** None; its use is decided by the shape count (r5-eval-K6).
 - **Evidence.** [r5 evaluation, 2. Candidates](../sources/r5/evaluation/REPORT.md#2-candidates); code on branch `vera`: `build/shapes.zig`, the `_flags` shapes.
 - **Best number.** 107 ns (prototype). **Where:** PLAN 1A; branch `vera`.
+
+**2026-12-22, campaign (machine).** Take. Serves all 798 bins of SkyWater's 130 nm library (count). Built, and enough for that library: see r5-eval-K6. [report](../../../research/campaign/machine/REPORT.md)
 
 ### r5-eval-every Fold every card value: DISCARDED
 
@@ -111,7 +129,7 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **Evidence.** [r5 evaluation, 1. Where](../sources/r5/evaluation/REPORT.md#1-where-the-nanoseconds-go), [r5 evaluation, 2. Candidates](../sources/r5/evaluation/REPORT.md#2-candidates).
 - **Best number.** 0% (prototype). **Where:** none.
 
-### r5-eval-GaC `G + αC` formed in the kernel: OPEN
+### r5-eval-GaC `G + αC` formed in the kernel: DISCARDED
 
 - **What it is.** Output the companion matrix entries instead of separate conductances and capacitances. Pass α (1/h times the method's coefficient) as an input and return 3 currents, 3 charges and 9 matrix entries: 15 outputs, not 24.
 - **Reasoning.** 3 ns more in the kernel for nine fewer columns (prototype count). It was made conditional on assembly still showing after K1. There is a conflict no source states: first-order replay needs `C` alone to replay `q = q_ref + C dv`, and a skipped device's merged entry is wrong as soon as α changes. So it fits only circuits where replay is off, or steps of constant α.
@@ -120,6 +138,8 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **What would improve or reopen it.** Only for busy circuits with replay off. Kill: under 3% of a busy 10k transient.
 - **Evidence.** [r5 evaluation, 2. Candidates](../sources/r5/evaluation/REPORT.md#2-candidates), [r5 timeloop, 2.1 R1](../sources/r5/timeloop/REPORT.md#21-r1-first-order-replay).
 - **Best number.** 24 to 15 outputs, +3 ns (prototype). **Where:** none.
+
+**2026-12-22, campaign (machine).** Discard. 5 fewer outputs of 19; about 1% of a run once cm-groups stands. Processor: closed, priced: a third of the matrix's terms, some 1.5 ns of 130 a transistor after cm-groups; replay and kept models need C alone. Card: closed, priced: 1 of 19 lists of 27 launches, and the resident loop keeps G and C a step. [report](../../../research/campaign/machine/REPORT.md)
 
 ### r5-check-NaN One finiteness test on the gathered voltages: TAKEN
 
@@ -131,6 +151,8 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **Evidence.** [r5 check, 6. Evaluation K1](../sources/r5/check/REPORT.md#6-evaluation-k1); fork: "A voltage that is not finite makes every current NaN"; test in `tests/kernels.zig` on branch `vera`.
 - **Best number.** no cost measured. **Where:** PLAN 1A kill line; branch `vera`.
 
+**2026-12-22, campaign (machine).** Take. Built: a voltage that is not finite makes every current NaN, tested in tests/kernels.zig on `main`. [report](../../../research/campaign/machine/REPORT.md)
+
 ### r5-check-oracle Absolute floors in the kernel's oracle: TAKEN
 
 - **What it is.** Compare within 1e-9 with floors, and skip conductance noise at vds near 0. Relative tolerance 1e-9 on currents, charges, conductances and 1e-6 on capacitances, with floors of about 1e-18 A and 1e-15 S.
@@ -141,7 +163,9 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **Evidence.** [r5 check, 6. Evaluation K1](../sources/r5/check/REPORT.md#6-evaluation-k1); `tests/kernels.zig` on branch `vera`.
 - **Best number.** none. **Where:** branch `vera`.
 
-### r5-check-denormal Kernel slows 2 to 3x at tens of volts: OPEN
+**2026-12-22, campaign (machine).** Take. Built: the floors are in tests/kernels.zig on `main`. [report](../../../research/campaign/machine/REPORT.md)
+
+### r5-check-denormal Kernel slows 2 to 3x at tens of volts: DISCARDED
 
 - **What it is.** At ±40 V the kernel takes 161 ns and at ±1 kV 250 ns, probably subnormal numbers. Set flush-to-zero in workers, or clamp the leaves of `exp` so that products stay normal.
 - **Reasoning.** Measured: 75 ns up to ±4 V, 161 at ±40 V, 250 at ±1 kV. The cause is argued. Only wild first iterates reach it, so it costs nothing in the 13 cases.
@@ -150,6 +174,8 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **What would improve or reopen it.** Rerun `cover.c` with flush-to-zero set. If it returns to 75 ns the cause is proven; then check that no published bit moves.
 - **Evidence.** [r5 check, 6. Evaluation K1](../sources/r5/check/REPORT.md#6-evaluation-k1).
 - **Best number.** 161 to 250 ns against 75 (measured). **Where:** none.
+
+**2026-12-22, campaign (machine).** Discard. X0.98 to 1.02 with subnormals flushed, at 1.2 to 1,000 V (timed). The 161 and 250 ns were the C prototype's; the kernel built today does not show them. Processor: closed, timed: no slowdown up to 1,000 V on Granite Rapids, Ice Lake and Zen 4; flushing moves no output. Card: closed: a card computes f64 subnormals at full speed. [report](../../../research/campaign/machine/REPORT.md)
 
 ### r5-eval-PSP Kernels for PSP103 and other models: OPEN
 
@@ -160,6 +186,8 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **What would improve or reopen it.** Ask the `vera` builder why, then time PSP103's kernel in the core on a chain; kill over 250 ns. Models with loops that depend on the bias cannot be converted; BSIM4 and PSP103 have none, the others were not checked.
 - **Evidence.** [r5 evaluation, 1. Where](../sources/r5/evaluation/REPORT.md#1-where-the-nanoseconds-go), [r5 evaluation, 5. Not settled](../sources/r5/evaluation/REPORT.md#5-not-settled).
 - **Best number.** 164 against 1,450 ns (prototype). **Where:** removed on branch `vera`.
+
+**2026-12-22, campaign (machine).** Not now. With the kernel builder: PSP103's partials are NaN in the generated kernel (VK7). [report](../../../research/campaign/machine/REPORT.md)
 
 ### r4-width8 Width 8 as the default lane width: OPEN
 
@@ -180,6 +208,8 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **What would improve or reopen it.** Nothing known.
 - **Evidence.** [ESpice 12, 3. The dual](../sources/espice/12-math-and-contract.md#3-the-dual-numbers), [r5 evaluation, 3. K1 to K5](../sources/r5/evaluation/REPORT.md#3-k1-to-k5-how-to-build-it); example [`root_staging.py`](../examples/root_staging.py).
 - **Best number.** 24 outputs instead of 142 (count). **Where:** PLAN 1A; branch `vera`, `K.reference`.
+
+**2026-12-22, campaign (machine).** Take. Built: the kernel works against the source and stages 19 outputs. [report](../../../research/campaign/machine/REPORT.md)
 
 ### es-N5 Drop derivative lanes that are zero: TAKEN
 
@@ -202,6 +232,8 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **Evidence.** [r5 evaluation, 1. Where](../sources/r5/evaluation/REPORT.md#1-where-the-nanoseconds-go), [ESpice 12, VerA](../sources/espice/12-math-and-contract.md#vera).
 - **Best number.** 3% of value operations (count). **Where:** PLAN 1A.
 
+**2026-12-22, campaign (machine).** Take. Built: 259 constants a card, set up once. [report](../../../research/campaign/machine/REPORT.md)
+
 ### r5-eval-reverse Reverse mode for the partials: DISCARDED
 
 - **What it is.** One backward sweep an output. Six outputs and three inputs: reverse mode pays when outputs are few and inputs many.
@@ -219,3 +251,13 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **What would improve or reopen it.** Nothing known.
 - **Evidence.** [r5 evaluation, 1. Where](../sources/r5/evaluation/REPORT.md#1-where-the-nanoseconds-go), [r5 loop audit, 2. Heavy](../sources/r5/audit-loops/REPORT.md#2-heavy-functions-and-their-shares); fork: `limit` body in `docs/host/kernels.md`.
 - **Best number.** 8 to 9 ns around the kernel (prototype). **Where:** PLAN 1A; branch `vera`.
+
+**2026-12-22, campaign (machine).** Take. Limit 6 to 10 ns, gather 1.4 to 2.5, carry 2 to 3 (in core, runners). Built as passes over a chunk, not as one loop a block. One loop a block was timed here: 0.4 to 5% slower. Leave it. [report](../../../research/campaign/machine/REPORT.md)
+
+### cm-tied A shape for transistors whose bulk is their source: OPEN
+
+- **What it is.** 62 to 100% of the transistors in our decks have vbs = 0. With vb = vs put in, 7% of the kernel's operations go; with Vds of the usual sign as well, 25% and 11 outputs instead of 19.
+- **Reasoning.** Counted only. Awake transistors have Vds in the usual sense 61 to 88% of the time, and a block of eight tied and forward occurs in 24 to 50% of awake blocks. So the bound is about 14% of evaluation with lists sorted by sign, some 5% without.
+- **What would improve or reopen it.** A design bound by evaluation. VerA can make it by merging the bulk into the source in the shape file; a kernel generated for two directions would eliminate better than this count, which only drops operations. Kill under 10% of the kernel.
+- **On a card.** The same 14% of an evaluation launch above 16,384 instances; nothing below.
+- **Evidence.** [report](../../../research/campaign/machine/REPORT.md).

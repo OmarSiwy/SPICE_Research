@@ -63,13 +63,15 @@
 - **What would improve or reopen it.** The kernels stage 24 outputs in place of 142, so the maps shrink again (PLAN step 2: 5.0 to 0.14 ms in a prototype).
 - **Evidence.** Bit suite with signed zeros and NaN. Best number: assemble 2.08x, wall 1.25x on `tran_postlayout_thin` (core). [DECISIONS A1](../../DECISIONS.md#the-bottleneck-researchs-remaining-fixes-items-3-4-5-and-11). Code: `src/kernel/pull.zig`.
 
-### D-A1p Fold the product `J x` into the slot pass: OPEN: re-judge
+### D-A1p Fold the product `J x` into the slot pass: DISCARDED
 
 - **What it is.** One pass fewer over the matrix.
 - **Reasoning.** The residual needs `J_step x`, a second walk over the matrix. Doing it inside the slot pass was refused because a column product writes to many rows, so at one lane the pass could not be cut into chunks for the pool.
 - **What it assumed.** That assembly runs on several workers. Circuits under about 1,000 devices now run on one worker, where the objection is void.
 - **What would improve or reopen it.** One loop for the one-worker path, writing both. Assembly is 3 to 6% after PLAN step 2, so kill under 0.5 us an iteration on `tran_chain_1k`.
 - **Evidence.** A column product scatters into rows, so at one lane the slot pass loses its chunks across the pool. Best number: no number. [DECISIONS A1](../../DECISIONS.md#the-bottleneck-researchs-remaining-fixes-items-3-4-5-and-11). Code: missing.
+
+**2026-12-22, campaign (machine).** Discard. At most 2% of an iteration (count and timed loop). The verdict's own line (0.5 us an iteration) is passed, the campaign's 3% is not. Processor: closed, counted: a walk over 3,006 slots and rows on `tran_chain_1k` is some 3 us of an iteration of 180. Card: closed, priced: one launch of 27 a round, 3.3 us of some 110. [report](../../../research/campaign/machine/REPORT.md)
 
 ### D-A3 One pattern build per topology: pointer to bott-11
 

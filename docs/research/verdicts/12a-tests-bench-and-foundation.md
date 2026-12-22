@@ -17,6 +17,8 @@
 - **What would improve or reopen it.** In the next card session launch one kernel with a 200-byte block and compare its bits and launch time with the flat form. Kill: a driver refuses it, or a launch costs over 1 us more.
 - **Evidence.** Refused because no driver was ever run with a 200-byte by-value argument. Best number: no number. [DECISIONS F4](../../DECISIONS.md#foundation), [DECISIONS D6](../../DECISIONS.md#devices). Code: `src/exec/launch.zig`.
 
+**2026-12-22, campaign (machine).** Not now. Taken up with the first card session that launches our own entries: one launch with a 200-byte block. The campaign's card runs use hand-made entries. [report](../../../research/campaign/machine/REPORT.md)
+
 ### D-F8 SASS embedded beside PTX: OPEN
 
 - **What it is.** Machine code per card so a run skips the driver's compile.
@@ -24,6 +26,8 @@
 - **What it assumed.** No production model on a card.
 - **What would improve or reopen it.** Build machine code per card architecture with the first BSIM4 entry (PLAN step 5, GPU path). Kill: none, the numbers are measured.
 - **Evidence.** In this core only PTX for sm_75 and one HIP target is built; the research measured SASS on cards. Best number: 3 to 9 ms to load SASS against 14.5 to 49.5 s from PTX (round 4, prototype). [DECISIONS F8](../../DECISIONS.md#foundation), [DECISIONS ML4](../../DECISIONS.md#the-model-library-production-models-precompiled). Code: missing; PLAN 5 GPU path.
+
+**2026-12-22, campaign (machine).** Not now. One idea with R4-SASS, which the card batch measured: 0.50 to 0.59 s from PTX for the straight-line BSIM4. [report](../../../research/campaign/machine/REPORT.md)
 
 ### D-O2 Output layer taken whole from ESpice: TAKEN
 
@@ -87,13 +91,15 @@
 - **What would improve or reopen it.** Assertions over lanes stay unguarded by eye; a wide batch (64 lanes) makes those loops cost.
 - **Evidence.** Whole-plane scans ran in the shipped build until round 5. Best number: no isolated number. [DECISIONS BA7](../../DECISIONS.md#round-5-step-0-a-clean-base). Code: `tools/check_style.py`.
 
-### ES06-29 Judge hard starts over a sample of perturbed runs: OPEN
+### ES06-29 Judge hard starts over a sample of perturbed runs: TAKEN
 
 - **What it is.** Repeat with gmin moved within 1% and compare distributions.
 - **Reasoning.** Whether plain Newton converges in 98 or 101 iterations is chance on some circuits, and a limit of 100 turns that into a factor of two in time. One run of one deck then "proves" any change good or bad.
 - **Lesson.** ESpice threw away several timings before finding this.
 - **What would improve or reopen it.** For every claim about a start, run 30 copies with `gmin` or the sources moved within 1% and give the spread. Cheap; add it to `compare.py`.
 - **Evidence.** One deck's plain Newton needs 75 to 139 iterations with the limit at 100: 11 of 30 perturbed runs fell to the ladder, 6.9 s against 4.3. Best number: a test method. [06-open-issues, Incidental findings](../sources/espice/06-open-issues.md#incidental-findings). Code: missing.
+
+**2026-12-22, campaign (machine).** Take. The testbed already found it needed: cold starts of `ring_*` and `op_mesh_*` move by 3x with the order of nodes, and are marked chaotic there. The same rule belongs in compare.py: no claim about a start from one run, 30 with gmin moved within 1%. [report](../../../research/campaign/machine/REPORT.md)
 
 ### T-Red See a test fail before trusting it: TAKEN
 
@@ -118,7 +124,7 @@
 - **What would improve or reopen it.** None.
 - **Evidence.** Found a 50 times slower mesh and wrong voltages in a prototype. Best number: 1.3x spread allowed. [TESTING, Bug classes](../../TESTING.md#bug-classes-oracles-files). Code: `tests/numberings.zig`.
 
-### T-Codegen Assembly checks for the kernels that dominate: OPEN
+### T-Codegen Assembly checks for the kernels that dominate: TAKEN
 
 - **What it is.** See D-F20.
 - **Reasoning.** The supernodal factor, the three solve forms, GMRES's lane steps, the integrator's bounds and the bypass have no hand-written twin, and the review left them as "the remaining work".
@@ -126,14 +132,18 @@
 - **What would improve or reopen it.** Do not write twins. Count packed against scalar instructions in each hot function and fail under a floor.
 - **Evidence.** Review R16 lists the bodies with no pinned pair. Best number: no number. [REVIEW, Should fix](../../REVIEW.md#should-fix). Code: `tests/codegen.zig`.
 
-### BN-Probe A ledger for workers that no longer stop between stages: OPEN
+**2026-12-22, campaign (machine).** Take. Take it as a check at run time too. The gate counts vector instructions in the code; the 8-wide kernel was there and the plan ran the 4-wide one for a day. Print and test the width each kernel ran at. [report](../../../research/campaign/machine/REPORT.md)
+
+### BN-Probe A ledger for workers that no longer stop between stages: TAKEN
 
 - **What it is.** Charge each worker's own time to its stage.
 - **Reasoning.** "One region per stage, opened by the spine" works while all workers do the same stage together. With one parallel region an analysis, worker 3 may assemble while worker 5 evaluates, and there is no spine between them to open anything. The rule "a stage no region names means the architecture is wrong" then condemns the faster design.
 - **What would improve or reopen it.** Let each worker keep its own row of nanoseconds a stage (the ledger already has a block per worker) and add a region for waiting at a barrier. Counts stay exact. Test: worker times plus waiting add up to workers times wall within 3%.
 - **Evidence.** Regions are opened by the spine around a stage every worker runs together; PLAN 1B fuses evaluate and assemble inside one parallel region. Best number: about 33 ns a region call today (core). [ARCHITECTURE, 3](../../ARCHITECTURE.md#3-the-spine-of-one-query), [PLAN, Step 1](../sources/lead/PLAN.md#step-1-the-three-that-move-everything). Code: `src/probe/`.
 
-### D-Docs Decisions cited in code and written nowhere: OPEN
+**2026-12-22, campaign (machine).** Take. Needed as soon as workers stop meeting between stages, which is what every design now in the race does. A row of nanoseconds a worker and stage, and one for waiting; they must add up to workers times wall within 3%. [report](../../../research/campaign/machine/REPORT.md)
+
+### D-Docs Decisions cited in code and written nowhere: TAKEN
 
 - **What it is.** K24, K25, OR2 to OR5, PA2, PA3, PA6, HG1 to HG4.
 - **Reasoning.** Code merged from three stopped sessions cites 13 decisions that are in no document, and prices nested dissection from "BENCH section 23", which is about bug fixes. The measurements behind the tile threshold, the relaxed supernodes, the ordering's quality against METIS and the 32-point segments are lost or live in code comments.
@@ -141,9 +151,13 @@
 - **What would improve or reopen it.** Twenty lines in `tools/check_style.py`: collect ids cited as `DECISIONS X` and fail on one that has no entry; the same for BENCH sections. Then rebuild the lost entries from commits a238dbf, 8bf030e, 5d61a87, 88b25c7, e39b476 and b286d75 by rerunning `research/factor` and `research/ordering`.
 - **Evidence.** Their builders' sessions stopped before the documents; the merge at b0c0b7d passed every gate. Best number: not a speed item. [DECISIONS K23](../../DECISIONS.md#the-bottleneck-researchs-remaining-fixes-items-3-4-5-and-11). Code: `tools/check_style.py` could hold it.
 
-### r5-critic A second audit by people who built none of it: OPEN
+**2026-12-22, campaign (machine).** Take. Still true today: K24, OR2 to OR5, PA2, PA3 and PA6 are cited in the code and have no entry in DECISIONS.md. Twenty lines in tools/check_style.py. It would have caught lesson 18 on the day. [report](../../../research/campaign/machine/REPORT.md)
+
+### r5-critic A second audit by people who built none of it: TAKEN
 
 - **What it is.** Repeat the hot-path audit and judge every row of the fidelity table again, by someone who wrote none of the code, on shuffled inputs and circuits the builder did not choose.
 - **Reasoning.** Each independent check so far found a wrong answer its author's tests missed: S1's wrong voltages on 5 of 9 shuffled numberings, the kernel that turned NaN into a current, the missing sign rule of replay, the row-summed step bound.
 - **Improve or reopen.** Plan step 6. The shuffled inputs and busy cases are built (T-Shuffle, NG-Busy); the audit itself is not done.
 - **Evidence.** [PLAN step 6](../sources/lead/PLAN.md#step-6-check-it-again), [r5 check, 1.](../sources/r5/check/REPORT.md#1-corrections-by-what-they-cost-the-plan). Added 2026-12-22 by the check: no row, verdict or topic held it.
+
+**2026-12-22, campaign (machine).** Take. Each independent check so far found a wrong answer its author had not: wrong voltages on shuffled numbers, NaN into a current, replay's sign rule. Today again: this batch found by reading the plan that the 8-wide kernel runs 4 wide. After the architecture is chosen, before the paper. [report](../../../research/campaign/machine/REPORT.md)

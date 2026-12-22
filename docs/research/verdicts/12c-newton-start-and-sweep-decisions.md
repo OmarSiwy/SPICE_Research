@@ -43,12 +43,14 @@
 - **What would improve or reopen it.** None.
 - **Evidence.** Plain Newton settles chains to 140 stages instead of about 10. Best number: 99 iterations at 138 stages (core). [DECISIONS C6](../../DECISIONS.md#the-continuation-ladder-mos-limiting-and-nodesets-plan-phase-1), [DECISIONS B1](../../DECISIONS.md#the-bench). Code: `src/kernel/limit.zig`.
 
-### D-C10 Save the ladder's rung state lazily: OPEN
+### D-C10 Save the ladder's rung state lazily: DISCARDED
 
 - **What it is.** Allocate the saved-unknowns plane at a lane's first rung.
 - **Reasoning.** The ladder's saved point is one more array of every unknown in every lane, allocated even when plain Newton settles. Marked as a shortcut.
 - **What would improve or reopen it.** Only for ensembles that fill memory. Four lines to fix; do it when an ensemble's memory is measured.
 - **Evidence.** One plane a batch is kept from the start. Best number: no number. [DECISIONS C10](../../DECISIONS.md#the-continuation-ladder-mos-limiting-and-nodesets-plan-phase-1). Code: `src/operating_point/root.zig`.
+
+**2026-12-22, campaign (machine).** Discard. One plane of unknowns beside 19 a transistor: 2.6% of the memory (count). Processor: closed, counted: 2.6% of an ensemble's planes at half an unknown a transistor. Card: closed, counted: the same 2.6%. [report](../../../research/campaign/machine/REPORT.md)
 
 ### D-SC4 Accept an iteration that only `fetlim` or `limvds` moved: DISCARDED
 
@@ -178,6 +180,8 @@
 - **Lesson.** Debug's fill pattern reads as 1e-103 and hid the bug; an allocator that fills with NaN showed it.
 - **What would improve or reopen it.** None.
 - **Evidence.** A stage never probed read unwritten memory until it was zeroed. Best number: no number. [DECISIONS ST6](../../DECISIONS.md#operating-point-starts-and-sweeps-round-5-plan-step-3). Code: branch `start`.
+
+**2026-12-22, campaign (machine).** Take. Unchanged. [report](../../../research/campaign/machine/REPORT.md)
 
 ### D-L7 Internal nodes of a model judged as nodes: OPEN: re-judge
 
