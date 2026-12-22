@@ -53,8 +53,8 @@ fn single(gpa: Allocator, kind: device.Kind, parameters: []const device.Paramete
 }
 
 /// Which lanes a device of `circuit` refuses at the unknowns `x`, one
-/// point a lane, last evaluated at `previous`.
-fn refused(gpa: Allocator, circuit: *const Circuit, previous: []const f64, x: []const f64, flags: []bool) !void {
+/// point a lane, last evaluated at `previous`, `width` lanes at a time.
+fn refused(gpa: Allocator, circuit: *const Circuit, previous: []const f64, x: []const f64, width: exec.Width, flags: []bool) !void {
     var layout: assembly.Layout = try .init(gpa, circuit);
     defer layout.deinit(gpa);
     try testing.expectEqual(@as(usize, layout.entry_count) * flags.len, x.len);
@@ -65,7 +65,7 @@ fn refused(gpa: Allocator, circuit: *const Circuit, previous: []const f64, x: []
     var pool: exec.Pool = try .init(gpa, testing.io, 1);
     defer pool.deinit(gpa);
     assembly.seedLimits(circuit, layout, &stage, previous, &pool);
-    assembly.linearize(.iteration, circuit, layout, &stage, x, &pool, .w1, .{ .io = testing.io, .ledger = &ledger, .worker = 0, .query = .from(0) });
+    assembly.linearize(.iteration, circuit, layout, &stage, x, &pool, width, .{ .io = testing.io, .ledger = &ledger, .worker = 0, .query = .from(0) });
     assembly.limitedLanes(circuit, layout, stage, flags);
 }
 
@@ -83,12 +83,14 @@ test "a device evaluated again at its own point is not refused, whichever way it
         defer gpa.free(x);
         for (x) |*value| value.* = -0.2 + 1.6 * random.random().float(f64);
         @memset(x[x.len - points ..], 0);
-        var flags: [points]bool = undefined;
-        try refused(gpa, &circuit, x, x, &flags);
-        for (flags, 0..) |flag, lane| if (flag) {
-            std.debug.print("{t}: point {d} is refused\n", .{ model.kind, lane });
-            return error.UnmovedRefused;
-        };
+        for (std.enums.values(exec.Width)) |width| {
+            var flags: [points]bool = undefined;
+            try refused(gpa, &circuit, x, x, width, &flags);
+            for (flags, 0..) |flag, lane| if (flag) {
+                std.debug.print("{t}, {t}: point {d} is refused\n", .{ model.kind, width, lane });
+                return error.UnmovedRefused;
+            };
+        }
     }
 }
 
@@ -111,9 +113,11 @@ test "a clamped bulk junction and an iterate that is not a number are refused" {
         defer gpa.free(x);
         x[laneIndex(3, 0, lanes)] = sign * 3;
         x[laneIndex(1, 2, lanes)] = std.math.nan(f64);
-        var flags: [lanes]bool = undefined;
-        try refused(gpa, &circuit, previous, x, &flags);
-        try testing.expectEqual([lanes]bool{ true, false, true }, flags);
+        for (std.enums.values(exec.Width)) |width| {
+            var flags: [lanes]bool = undefined;
+            try refused(gpa, &circuit, previous, x, width, &flags);
+            try testing.expectEqual([lanes]bool{ true, false, true }, flags);
+        }
     }
 }
 
