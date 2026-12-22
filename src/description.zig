@@ -24,6 +24,7 @@
 //! - `pub fn parse(arena: Allocator, text: []const u8) !Description`
 //! - `pub fn build(gpa: Allocator, parsed: Description) !Circuit`
 //! - `pub fn sessionOf(arena: Allocator, circuit: *const Circuit, parsed: Description, machine: *const plan.machine.Machine) Allocator.Error!run.Session`
+//! - `pub fn setting(arena: Allocator, session: *run.Session, argument: []const u8) Allocator.Error!bool`
 //! - `pub fn pin(overrides: *plan.Overrides, argument: []const u8) bool`
 //! - `pub fn option(accuracy: *core.Accuracy, argument: []const u8) !bool`
 
@@ -226,6 +227,21 @@ pub fn sessionOf(arena: Allocator, circuit: *const Circuit, parsed: Description,
     return .{ .circuit = circuit, .queries = queries, .parameters = parameters, .machine = machine };
 }
 
+/// Sets what the transient's row publishes, `published=updated` or
+/// `published=linearised`: a setting of the result, which no planner chooses
+/// (`tran.Params.published`). False when `argument` is something else, or the
+/// session asks no transient. The new row lives in `arena`.
+pub fn setting(arena: Allocator, session: *run.Session, argument: []const u8) Allocator.Error!bool {
+    const key = "published=";
+    if (!std.mem.startsWith(u8, argument, key) or session.parameters.tran.len == 0) return false;
+    const rows = try arena.dupe(@typeInfo(@TypeOf(session.parameters.tran)).pointer.child, session.parameters.tran);
+    const Point = @typeInfo(@TypeOf(rows[0].published)).optional.child;
+    const point = std.meta.stringToEnum(Point, argument[key.len..]) orelse return false;
+    for (rows) |*row| row.published = point;
+    session.parameters.tran = rows;
+    return true;
+}
+
 /// Pins the plan field `argument` names (`<field>=<value>`, any field of
 /// `plan.Overrides`); false when it names none.
 pub fn pin(overrides: *plan.Overrides, argument: []const u8) bool {
@@ -350,9 +366,13 @@ test "a dump builds the circuit it describes and the session that asks its analy
     try testing.expectEqual(@as(f64, 1e-3), circuit.resistors.siemens[0]);
     try testing.expectEqualStrings("out", parsed.watched[0]);
     const machine: plan.machine.Machine = .{ .host = .{ .name = "none" } };
-    const session = try sessionOf(arena.allocator(), &circuit, parsed, &machine);
+    var session = try sessionOf(arena.allocator(), &circuit, parsed, &machine);
     try testing.expectEqual(run.tagOf("tran"), session.queries[0].analysis);
     try testing.expectEqual(@as(f64, 2e-9), session.parameters.tran[0].end);
+    // A row's own setting is set by name; an unknown point is refused.
+    try testing.expect(try setting(arena.allocator(), &session, "published=updated"));
+    try testing.expectEqual(.updated, session.parameters.tran[0].published.?);
+    try testing.expect(!try setting(arena.allocator(), &session, "published=neither"));
     // What it does not know is an error, never skipped.
     try testing.expectError(error.BadLine, parse(arena.allocator(), "node a\n.include models\n"));
     try testing.expectError(error.UnknownNode, parse(arena.allocator(), "node a\nr a b 1\n"));

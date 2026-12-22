@@ -321,3 +321,39 @@ test "the front end of docs/EXTENDING.md" {
     try testing.expectEqual(@as(usize, 1), read.records.len);
     try testing.expectEqual(seconds, read.records[0].taken_seconds);
 }
+
+test "a window of steps is shown as a model and never picked, and the published point is the caller's" {
+    // Oracle: the planner's rule (docs/DECISIONS.md TW9: 8 cores, 100 devices, no proof yet) and the
+    // table of TW10: a window publishes the updated point, the loop ngspice's unless asked.
+    const gpa = testing.allocator;
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    var circuit = try chain(60);
+    defer circuit.deinit();
+    var calibration = try calibrationOf(arena.allocator(), &circuit, &.{});
+    calibration.machine.host.cores = .{ .value = 16, .evidence = .measured };
+    const known: advise.Known = .{ .calibration = &calibration, .hardware = hardware };
+    var session = transient(&circuit, &calibration.machine);
+    const answer = try advise.ask(gpa, arena.allocator(), testing.io, session, known);
+    try testing.expectEqual(@as(u32, 1), answer.pick().?.queries[0].plan.where.window);
+    try testing.expectEqual(.linearised, answer.pick().?.published.?);
+    const last = answer.options[answer.options.len - 1];
+    try testing.expectEqual(@as(u32, 16), last.queries[0].plan.where.window);
+    try testing.expectEqual(advise.Standing.not_measured, last.standing);
+    try testing.expectEqual(forecast.Basis.modelled, last.queries[0].forecast.?.basis());
+    try testing.expectEqual(.updated, last.published.?);
+    // Pinned, it is the caller's choice, and the words still call it a model.
+    session.overrides.window = 4;
+    const pinned = try advise.ask(gpa, arena.allocator(), testing.io, session, known);
+    try testing.expectEqual(@as(u32, 4), pinned.pick().?.queries[0].plan.where.window);
+    var text: std.Io.Writer.Allocating = .init(gpa);
+    defer text.deinit();
+    try advise.print(&pinned, known, &text.writer);
+    try testing.expect(std.mem.find(u8, text.written(), "a model, never timed on real cores") != null);
+    // The loop publishes the updated point only where the row asks.
+    const asking = [_]TranRow{.{ .end = 0.3e-9, .print_step = 10e-12, .published = .updated }};
+    session.overrides.window = null;
+    session.parameters.tran = &asking;
+    const asked = try advise.ask(gpa, arena.allocator(), testing.io, session, known);
+    try testing.expectEqual(.updated, asked.pick().?.published.?);
+}

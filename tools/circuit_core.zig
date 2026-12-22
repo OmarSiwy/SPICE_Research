@@ -29,7 +29,9 @@ const help =
     \\
     \\Pins choose for the planner: threads=1,
     \\  evaluate=cpu, linear=dense_lu, lane_width=w4,
-    \\  and options as accuracy.reltol=1e-4.
+    \\  options as accuracy.reltol=1e-4, and
+    \\  published=updated|linearised, which point of
+    \\  each time step the result holds.
     \\store=<folder> keeps the calibration and the log
     \\  elsewhere than ~/.local/share/circuit-core.
     \\
@@ -187,8 +189,8 @@ fn simulate(init: std.process.Init, arguments: Arguments, store: []const u8, wri
     const known: advise.Known = .{ .calibration = &calibration, .hardware = try advise.hardwareNow(gpa, arena, io), .log = log.records };
 
     var session = try description.sessionOf(arena, &circuit, parsed, &calibration.machine);
-    for (arguments.rest) |argument| if (!description.pin(&session.overrides, argument) and !try description.option(&session.accuracy, argument)) {
-        std.debug.print("'{s}' names no pin and no option\n", .{argument});
+    for (arguments.rest) |argument| if (!description.pin(&session.overrides, argument) and !try description.option(&session.accuracy, argument) and !try description.setting(arena, &session, argument)) {
+        std.debug.print("'{s}' names no pin, option or setting\n", .{argument});
         return error.InvalidArgument;
     };
     const answer = try advise.ask(gpa, arena, io, session, known);
