@@ -42,6 +42,9 @@ import tempfile
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)  # `-I` leaves the script's own folder out
+sys.dont_write_bytecode = True
+import reference  # noqa: E402
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 LOGS = os.path.join(HERE, "logs")
 NGSPICE = "/home/claude/work/r4/oracle/ng/bin/ngspice"
@@ -54,6 +57,7 @@ DRIVER = {
     "development": os.path.join(HERE, "zig-out", "development", "bin", "vs-driver"),
 }
 RELTOL, VNTOL = 1e-3, 1e-6
+WATCHED = 24  # nodes a busy case watches, when so many swing
 REFERENCE_STEP = 1e-12
 SUPPLY = 1.2
 # The round-4 decks' inverter cell (pre_chain_bsim4_1k.sp, subckt `inv`).
@@ -85,6 +89,9 @@ def card(name):
     line = re.search(r'\.line = "([^"]*)"', text).group(1)
     parameters = [(n, float(v)) for n, v in re.findall(r'\.name = "([^"]+)", \.value = ([^ ]+) \}', text)]
     return re.sub(r"^\.model\s+\S+", f".model {name}", line, flags=re.I), parameters
+
+
+SWINGING = None  # the watch list of a case that watches the nodes that switch
 
 
 class Description:
@@ -363,7 +370,7 @@ def logic(layers, width, seed=1):
             else:
                 d.inverter(a, out)
         before, last = last, outputs
-    d.watch = [f"g{layers // 2}_0"] + [f"g{layers - 1}_{k}" for k in range(min(width, 4))]
+    d.watch = SWINGING
     return d
 
 
@@ -395,7 +402,7 @@ def sram(rows, columns):
             d.m("nch", 0.4, bit, f"wl{row}", q, "0")
             d.m("nch", 0.4, complement, f"wl{row}", qb, "0")
             d.nodesets += [(q, SUPPLY), (qb, 0.0)]
-    d.watch = ["wl0", "wl1", "bl0", "blb0", "q0_0", "qb0_0", "q1_0", "qb1_0"]
+    d.watch = SWINGING
     return d
 
 
@@ -479,7 +486,7 @@ CASES = {
     "ring_10k": lambda: with_analysis(rings(186), ("tran", 10e-12, 1e-9)),
     "logic_100": lambda: with_analysis(logic(5, 6), ("tran", 10e-12, 2e-9)),
     "logic_1k": lambda: with_analysis(logic(12, 25), ("tran", 10e-12, 2e-9)),
-    "logic_10k": lambda: with_analysis(logic(24, 125), ("tran", 10e-12, 1e-9)),
+    "logic_10k": lambda: with_analysis(logic(24, 125), ("tran", 10e-12, 0.45e-9)),
     "sram_100": lambda: with_analysis(sram(4, 3), ("tran", 10e-12, 1e-9)),
     "sram_1k": lambda: with_analysis(sram(16, 10), ("tran", 10e-12, 1e-9)),
     "sram_10k": lambda: with_analysis(sram(64, 26), ("tran", 10e-12, 1e-9)),
@@ -586,6 +593,23 @@ def ngspice_answers(description, result, out_path):
 
 # ---- comparing ----
 
+def watch_swinging(description, work, name):
+    """For a case that watches what switches: one ngspice run with every node
+    kept picks `WATCHED` nodes, spread over the declared order, among those
+    that swing over more than half the supply, or all of them when fewer do."""
+    if description.watch is not SWINGING:
+        return
+    out = os.path.join(work, f"{name}.all")
+    description.watch = list(description.nodes)
+    rows = ngspice_answers(description, run_ngspice(NGSPICE, description.ngspice_deck(out), work, f"{name}_all"), out)
+    swings = [max(column) - min(column) for column in list(zip(*rows))[1:]]
+    moving = [node for node, swing in zip(description.nodes, swings) if swing > SUPPLY / 2]
+    if not moving:
+        raise SystemExit(f"no node of {name} swings over half the supply")
+    count = min(WATCHED, len(moving))
+    description.watch = [moving[k * len(moving) // count] for k in range(count)]
+
+
 def compare(description, ng, core):
     kind = description.analysis[0]
     if kind == "op":
@@ -620,7 +644,7 @@ def compare(description, ng, core):
         worst = max(abs(b[k] - a[k]) for a, b in zip(ng, rows) for k in watched)
     else:
         times = [row[0] for row in rows]
-        worst = max(abs(row_value(rows, times, a[0], k) - a[k]) for a in ng for k in watched)
+        worst = max(abs(reference.value_at(rows, times, a[0], k) - a[k]) for a in ng for k in watched)
     bound = RELTOL * SUPPLY + VNTOL
     return {"points_ngspice": len(ng), "points_core": len(rows), "same_grid": same_grid,
             "max_volts": worst, "agree": worst <= bound}
@@ -630,25 +654,9 @@ def compare_errors(ng, core, fine):
     """Each simulator's worst error against the fine reference `fine`, at its
     own accepted points: the judge of two transients on different grids. They
     agree when the core errs by no more than ngspice does, or by ngspice's own bound."""
-    times = [row[0] for row in fine]
-    errors = [max(abs(row_value(fine, times, row[0], k) - row[k]) for row in rows for k in range(1, len(row)))
-              for rows in (ng, core["rows"])]
-    return {"reference_points": len(fine), "ngspice_error_volts": errors[0], "core_error_volts": errors[1],
-            "agree": errors[1] <= max(1.1 * errors[0], RELTOL * SUPPLY + VNTOL)}
-
-
-def row_value(rows, times, at, column):
-    """The core's column at time `at`, linearly between its accepted points."""
-    low, high = 0, len(times) - 1
-    while high - low > 1:
-        middle = (low + high) // 2
-        if times[middle] <= at:
-            low = middle
-        else:
-            high = middle
-    span = times[high] - times[low]
-    theta = 0.0 if span == 0 else (at - times[low]) / span
-    return rows[low][column] + theta * (rows[high][column] - rows[low][column])
+    ngspice, ours = reference.errors(fine, ng, core["rows"])
+    return {"reference_points": len(fine), "ngspice_error_volts": ngspice, "core_error_volts": ours,
+            "agree": ours <= max(1.1 * ngspice, RELTOL * SUPPLY + VNTOL)}
 
 
 def median_spread(values):
@@ -716,9 +724,11 @@ def measure(name, runs, extras):
         if extra.startswith("+pin:"):
             variants["core_1_" + extra[5:].replace("=", "_")] = ("release", 1, (extra[5:],))
     with tempfile.TemporaryDirectory() as work:
+        watch_swinging(description, work, name)
         ng_out = os.path.join(work, "ng.txt")
         deck = description.ngspice_deck(ng_out)
         record["deck_lines"] = deck.count("\n")
+        record["watched"] = len(description.watch)
         core_text = description.core_text()
         with open(os.path.join(work, f"{name}.txt"), "w") as handle:
             handle.write(core_text)
