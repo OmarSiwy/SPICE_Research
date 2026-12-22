@@ -105,4 +105,9 @@ if __name__ == "__main__":
         del sys.argv[1]
         sys.exit(bound.main())
     import run
+    if "--baseline" in sys.argv:            # the runner reads one record: the shared one and ours
+        import json
+        both = json.load(open(cases.RECORD)) | json.load(open(RECORD))
+        cases.RECORD = os.path.join(cases.DATA, "both.json")
+        json.dump(both, open(cases.RECORD, "w"))
     sys.exit(run.main())
