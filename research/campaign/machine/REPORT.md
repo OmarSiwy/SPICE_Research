@@ -88,4 +88,4 @@ g++ -std=c++20 -O3 -march=native -mprefer-vector-width=512 -Wno-psabi research/c
 ./assemble_loop 15 logic_10k.txt        # the deck as compare.py's core_text() writes it
 ```
 
-In the core: `split.sh`, `symbolic.sh`, `setup.sh`, each in a clean clone with `split.patch`. All on a runner: `build/remote.sh start c-machine <name> 'cd ../.. && bash research/campaign/machine/github.sh <split|loops|kernels|visits|assemble|symbolic|setup>'`.
+In the core: `split.sh`, `symbolic.sh`, `setup.sh`, each in a clean clone with `split.patch`, which fits commit e911fd4 and has to follow `main` when the time loop changes. All on a runner: `build/remote.sh start c-machine <name> 'cd ../.. && bash research/campaign/machine/github.sh <split|loops|kernels|visits|assemble|symbolic|setup>'`.
