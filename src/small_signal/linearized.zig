@@ -18,6 +18,7 @@
 //!     - `pub fn set(linearized: *Self, lane: usize, unknowns: []const f64) void`
 //!     - `pub fn evaluate(linearized: *Self, circuit: *const Circuit, layout: assembly.Layout, system: *const T.System, pool: *exec.Pool, width: exec.Width, site: assembly.Site) void`
 //!     - `pub fn conductance(linearized: Self) []const f64`, `pub fn capacitance(linearized: Self) []const f64`
+//!     - `pub fn jacobians(linearized: Self, system: *const T.System) admittance.Points`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -26,6 +27,7 @@ const core = @import("core");
 const probe = @import("probe");
 const exec = @import("exec");
 const assembly = @import("assembly");
+const admittance = @import("admittance.zig");
 const laneIndex = core.lanes.laneIndex;
 const Circuit = core.circuit.Circuit;
 
@@ -125,6 +127,17 @@ pub fn Linearized(comptime T: type) type {
         /// `C` at each lane's point on the capacitance pattern; valid after `evaluate`.
         pub fn capacitance(linearized: Self) []const f64 {
             return linearized.planes.capacitance;
+        }
+
+        /// Both, with their slot map, as the frequency drivers read them; valid after `evaluate`.
+        pub fn jacobians(linearized: Self, system: *const T.System) admittance.Points {
+            return .{
+                .point_count = linearized.lane_count,
+                .conductance_slots = system.conductance.pattern.slotCount(),
+                .conductance = linearized.conductance(),
+                .capacitance = linearized.capacitance(),
+                .capacitance_slots = system.capacitance_slots,
+            };
         }
     };
 }

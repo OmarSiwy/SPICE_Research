@@ -28,6 +28,9 @@
 const std = @import("std");
 const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
+const Lanes = @import("core").lanes.Lanes;
+const row_update = @import("row.zig");
+const tileWidth = @import("sparse_lu/front.zig").tileWidth;
 
 /// The largest pencil `finite` takes: 200 unknowns is 320 kB per matrix
 /// and about 1e8 multiply-adds, a stage or a cell; past it a pole-zero
@@ -58,6 +61,12 @@ const Matrix = struct {
         assert(i >= 1);
         assert(j >= 1);
         return &matrix.data[(i - 1) * matrix.n + (j - 1)];
+    }
+
+    /// Row `i` from column `j` to its end.
+    fn rowFrom(matrix: Matrix, i: usize, j: usize) []f64 {
+        assert(i >= 1 and j >= 1);
+        return matrix.data[(i - 1) * matrix.n + (j - 1) .. i * matrix.n];
     }
 };
 
@@ -232,11 +241,8 @@ fn factor(k: []f64, terms: []f64, pivots: []usize, n: usize) bool {
         for (step + 1..n) |row| {
             const l = k[row * n + step] / k[step * n + step];
             k[row * n + step] = l;
-            for (step + 1..n) |j| {
-                const update = l * k[step * n + j];
-                k[row * n + j] -= update;
-                terms[row * n + j] += @abs(update);
-            }
+            const right = step + 1;
+            row_update.subtractScaledSumming(k[row * n + right .. (row + 1) * n], terms[row * n + right .. (row + 1) * n], l, k[step * n + right .. right * n]);
         }
     }
     return true;
@@ -323,7 +329,7 @@ fn hessenberg(data: []f64, n: usize) void {
             if (y == 0) continue;
             y /= x;
             a.at(row, m - 1).* = y;
-            for (m..n + 1) |j| a.at(row, j).* -= y * a.at(m, j).*;
+            row_update.subtractScaled(a.rowFrom(row, m), y, a.rowFrom(m, m));
             for (1..n + 1) |j| a.at(j, m).* += y * a.at(j, row).*;
         }
     }
@@ -401,6 +407,31 @@ fn qr(data: []f64, n: usize, real: []f64, imaginary: []f64) Error!void {
     }
 }
 
+/// Applies a QR step's reflection to the columns of two or three rows
+/// (`rows[2]` empty for two): `p = a + q b + r c`, then `a -= p x`,
+/// `b -= p y`, `c -= p z`, columns `width` at a time and one at a time past them.
+fn reflect(rows: [3][]f64, along: [2]f64, back: [3]f64) void {
+    assert(rows[1].len == rows[0].len);
+    const width = comptime tileWidth(f64);
+    const whole = rows[0].len / width * width;
+    var at: usize = 0;
+    while (at < whole) : (at += width) reflectColumns(Lanes(f64, width), rows, along, back, at);
+    while (at < rows[0].len) : (at += 1) reflectColumns(Lanes(f64, 1), rows, along, back, at);
+}
+
+inline fn reflectColumns(comptime F: type, rows: [3][]f64, along: [2]f64, back: [3]f64, at: usize) void {
+    const a = F.load(rows[0], at);
+    const b = F.load(rows[1], at);
+    var p = a + F.splat(along[0]) * b;
+    if (rows[2].len != 0) {
+        const c = F.load(rows[2], at);
+        p += F.splat(along[1]) * c;
+        F.store(rows[2], at, c - p * F.splat(back[2]));
+    }
+    F.store(rows[1], at, b - p * F.splat(back[1]));
+    F.store(rows[0], at, a - p * F.splat(back[0]));
+}
+
 /// One double-shift QR sweep of `hqr` on rows and columns `l .. nn`.
 fn sweep(a: Matrix, nn: usize, l: usize, shift_x: f64, shift_y: f64, shift_w: f64) Error!void {
     var p: f64 = undefined;
@@ -452,15 +483,10 @@ fn sweep(a: Matrix, nn: usize, l: usize, shift_x: f64, shift_y: f64, shift_w: f6
         z = r / s;
         q /= p;
         r /= p;
-        for (k..nn + 1) |j| {
-            p = a.at(k, j).* + q * a.at(k + 1, j).*;
-            if (k != nn - 1) {
-                p += r * a.at(k + 2, j).*;
-                a.at(k + 2, j).* -= p * z;
-            }
-            a.at(k + 1, j).* -= p * y;
-            a.at(k, j).* -= p * x;
-        }
+        // The reflection on the rows: each column on its own, a vector of them at a time.
+        const count = nn + 1 - k;
+        const rows = [3][]f64{ a.rowFrom(k, k)[0..count], a.rowFrom(k + 1, k)[0..count], if (k != nn - 1) a.rowFrom(k + 2, k)[0..count] else &.{} };
+        reflect(rows, .{ q, r }, .{ x, y, z });
         const last = @min(nn, k + 3);
         for (l..last + 1) |i| {
             p = x * a.at(i, k).* + y * a.at(i, k + 1).*;

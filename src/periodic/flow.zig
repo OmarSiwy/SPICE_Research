@@ -37,7 +37,7 @@
 //!     - `pub fn hold(flow: *Self, lane: usize, source: u32, volts: f64) void`
 //!     - `pub fn period(flow: *Self, gpa: Allocator, context: anytype, starts: []const f64, periods: []const f64) Allocator.Error!void`
 //!     - `pub fn point(flow: *const Self, step: usize) []const f64`
-//!     - `pub fn sensitivity(flow: *const Self, column: usize) []const f64`
+//!     - `pub fn sensitivity(flow: *const Self, column: usize, row: usize, lane: usize) f64`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -48,6 +48,7 @@ const solver = @import("solver");
 const probe = @import("probe");
 const assembly = @import("assembly");
 const laneIndex = core.lanes.laneIndex;
+const Lanes = core.lanes.Lanes;
 const direct = solver.linear.direct;
 const newton = solver.nonlinear.newton;
 const companion = solver.integrate.companion;
@@ -58,6 +59,9 @@ const waveform = core.circuit.waveform;
 /// history. With it Gear-2 over `(0, gamma h, h)` is the trapezoid's own
 /// formula, `q'_1 = w (q_1 - q_g) - share w (q_g - q_0)`.
 const opening_share: f64 = (1 - gamma) / 2;
+
+/// Columns `carry` moves at once.
+const column_block = 8;
 
 /// What one solve moves over: a whole step, or the trapezoid stage that
 /// opens the first one, after which Gear-2 ends it.
@@ -81,8 +85,13 @@ pub fn Flow(comptime T: type) type {
         rate: []f64,
         history: []f64,
         rhs: []f64,
-        /// Per column: the sensitivity `X`, its charges `C X`, and their rate `Q'`.
-        sensitivities: []f64,
+        /// Every column's sensitivity `X`, its charges `C X`, and their rate
+        /// `Q'`: `n` rows of each lane's columns side by side, the lanes of
+        /// one solve on the lane's factor (`entryOf`).
+        sensitivities: [3][]f64,
+        /// The columns' right-hand sides in the same layout, and the solve's scratch.
+        column_rhs: []f64,
+        column_work: []f64,
         weights: []f64,
         times: []f64,
         held_volts: []f64,
@@ -119,14 +128,15 @@ pub fn Flow(comptime T: type) type {
             flow.lane_count = lane_count;
             flow.steps = steps;
             flow.columns = columns;
-            const memory = try gpa.alloc(f64, (plane + lane_count) + (@as(usize, steps) + 1) * plane + 6 * plane + 3 * @as(usize, columns) * plane + 3 * @as(usize, lane_count));
+            const memory = try gpa.alloc(f64, (plane + lane_count) + (@as(usize, steps) + 1) * plane + 6 * plane + 5 * @as(usize, columns) * plane + 3 * @as(usize, lane_count));
             errdefer gpa.free(memory);
             var rest = memory;
             flow.x = take(&rest, plane + lane_count);
             flow.orbit = take(&rest, (@as(usize, steps) + 1) * plane);
             for (&flow.charges) |*charges| charges.* = take(&rest, plane);
             inline for (.{ "rate", "history", "rhs", "base" }) |field| @field(flow, field) = take(&rest, plane);
-            flow.sensitivities = take(&rest, 3 * @as(usize, columns) * plane);
+            for (&flow.sensitivities) |*sensitivities| sensitivities.* = take(&rest, @as(usize, columns) * plane);
+            inline for (.{ "column_rhs", "column_work" }) |field| @field(flow, field) = take(&rest, @as(usize, columns) * plane);
             inline for (.{ "weights", "times", "held_volts" }) |field| @field(flow, field) = take(&rest, lane_count);
             assert(rest.len == 0);
             const counters = try gpa.alloc(u32, 2 * @as(usize, lane_count));
@@ -174,7 +184,7 @@ pub fn Flow(comptime T: type) type {
             gpa.free(flow.volts);
             gpa.free(flow.failed.ptr[0 .. lanes + flow.charge_rows.len]);
             gpa.free(flow.held.ptr[0 .. 2 * @as(usize, lanes)]);
-            gpa.free(flow.x.ptr[0 .. flow.x.len + flow.orbit.len + 6 * flow.rate.len + flow.sensitivities.len + 3 * @as(usize, lanes)]);
+            gpa.free(flow.x.ptr[0 .. flow.x.len + flow.orbit.len + 6 * flow.rate.len + 5 * flow.column_rhs.len + 3 * @as(usize, lanes)]);
             flow.* = undefined;
         }
 
@@ -191,7 +201,7 @@ pub fn Flow(comptime T: type) type {
         /// carries the sensitivity columns: column `j < n` starts at the
         /// unit vector `e_j`, column `n` (the period's) at zero. Afterwards
         /// `point(step)` is the orbit, `point(steps)` the end state,
-        /// `sensitivity(j)` column `j` of `dx(T)` per lane, and `failed`
+        /// `sensitivity(j, row, lane)` column `j` of `dx(T)`, and `failed`
         /// the lanes whose step Newton did not converge. Errors:
         /// `OutOfMemory` (a sparse lane's fallback factor).
         /// Asserts one start plane and one positive period per lane.
@@ -245,11 +255,9 @@ pub fn Flow(comptime T: type) type {
             return flow.orbit[step * plane ..][0..plane];
         }
 
-        /// Sensitivity column `column` of the end state, every lane.
-        pub fn sensitivity(flow: *const Self, column: usize) []const f64 {
-            assert(column < flow.columns);
-            const plane = flow.x.len - flow.lane_count;
-            return flow.sensitivities[3 * column * plane ..][0..plane];
+        /// Entry `row` of sensitivity column `column` of the end state on lane `lane`.
+        pub fn sensitivity(flow: *const Self, column: usize, row: usize, lane: usize) f64 {
+            return flow.sensitivities[0][flow.entryOf(row, lane, column)];
         }
 
         // ---- private ----
@@ -305,11 +313,10 @@ pub fn Flow(comptime T: type) type {
             probe.end(scope, site.io, site.ledger, site.worker, site.query, .stamp_linear, flow.volts.len);
         }
 
-        /// Column `j`'s three planes: `X`, `C X`, `Q'`.
-        fn planesOf(flow: *Self, j: usize) [3][]f64 {
-            const plane = flow.x.len - flow.lane_count;
-            const first = 3 * j * plane;
-            return .{ flow.sensitivities[first..][0..plane], flow.sensitivities[first + plane ..][0..plane], flow.sensitivities[first + 2 * plane ..][0..plane] };
+        /// Where column `column` of lane `lane` keeps its entry `row` in a
+        /// plane of columns: a row's lanes adjacent, a lane's columns adjacent.
+        inline fn entryOf(flow: *const Self, row: usize, lane: usize, column: usize) usize {
+            return laneIndex(laneIndex(row, lane, flow.lane_count), column, flow.columns);
         }
 
         /// The columns at the start: `X = e_j`, `C X = C e_j`, `Q' = -G e_j`
@@ -318,19 +325,32 @@ pub fn Flow(comptime T: type) type {
         fn startSensitivities(flow: *Self, context: anytype) void {
             const n: usize = context.system.unknown_count;
             const lanes = flow.lane_count;
-            for (0..flow.columns) |j| {
-                const planes = flow.planesOf(j);
-                @memset(planes[0], 0);
-                if (j == n) {
-                    @memset(planes[1], 0);
-                    @memset(planes[2], 0);
-                    continue;
-                }
-                for (0..lanes) |lane| planes[0][laneIndex(j, lane, lanes)] = 1;
-                solver.linear.apply(context.system.capacitance.pattern, flow.planes.capacitance, planes[0], planes[1], lanes, context.pool, context.width);
-                solver.linear.apply(context.system.conductance.pattern, flow.planes.jacobian, planes[0], planes[2], lanes, context.pool, context.width);
-                for (planes[2], 0..) |*rate, at| rate.* = if (flow.charge_rows[at / lanes]) -rate.* else 0;
+            const x, const cx, const rate = flow.sensitivities;
+            @memset(x, 0);
+            for (0..@min(n, flow.columns)) |j| for (0..lanes) |lane| {
+                x[flow.entryOf(j, lane, j)] = 1;
+            };
+            if (flow.columns == 0) return;
+            flow.applyColumns(context.system.capacitance.pattern, flow.planes.capacitance, x, cx, context);
+            flow.applyColumns(context.system.conductance.pattern, flow.planes.jacobian, x, rate, context);
+            // The period's column, its start zero, comes out zero like any other.
+            for (flow.charge_rows, 0..) |holds, row| {
+                const first = flow.entryOf(row, 0, 0);
+                for (rate[first..][0 .. lanes * flow.columns]) |*value| value.* = if (holds) -value.* else 0;
             }
+        }
+
+        /// `y = A x` for every column of every lane, `A` each lane's own values.
+        fn applyColumns(flow: *const Self, pattern: core.pattern.Pattern, values: []const f64, x: []const f64, y: []f64, context: anytype) void {
+            if (flow.lane_count == 1) return solver.linear.applyShared(pattern, values, x, y, flow.columns, context.pool, context.width);
+            @memset(y, 0);
+            for (0..pattern.unknownCount()) |column| for (pattern.column_starts[column]..pattern.column_starts[column + 1]) |slot| {
+                for (0..flow.lane_count) |lane| {
+                    const into = y[flow.entryOf(pattern.row_of[slot].index(), lane, 0)..][0..flow.columns];
+                    const from = x[flow.entryOf(column, lane, 0)..][0..flow.columns];
+                    for (into, from) |*sum, value| sum.* += values[laneIndex(slot, lane, flow.lane_count)] * value;
+                }
+            };
         }
 
         /// One step's Newton solve on every lane, each limited to `itl4`,
@@ -377,27 +397,71 @@ pub fn Flow(comptime T: type) type {
         fn carry(flow: *Self, gpa: Allocator, context: anytype, periods: []const f64, move: Move) Allocator.Error!void {
             const n: usize = context.system.unknown_count;
             const lanes = flow.lane_count;
+            const columns: usize = flow.columns;
+            if (columns == 0) return;
             // An opening's rate is a share of `w (q_g - q_0)` and holds no old rate.
             const kept: f64, const share: f64 = switch (move) { .opening => .{ 0, opening_share }, .step => .{ 1, 1 } };
-            for (0..flow.columns) |j| {
-                const x, const cx, const rate = flow.planesOf(j);
-                for (flow.rhs, cx, rate, 0..) |*b, charge, slope, at| b.* = flow.weights[at % lanes] * charge + slope;
+            const x, const cx, const rate = flow.sensitivities;
+            for (0..n) |row| for (0..lanes) |lane| {
+                const at = flow.entryOf(row, lane, 0);
+                carryBefore(flow.column_rhs[at..][0..columns], cx[at..][0..columns], rate[at..][0..columns], flow.weights[lane], kept);
                 // The period's column: `dw/dT (q_(k+1) - q_k)` moved to the right-hand
                 // side, `dw/dT = -w/T` with the step `T / steps`.
-                if (j == n) for (flow.rhs, flow.charges[1], flow.charges[0], 0..) |*b, new, old, at| {
-                    b.* += flow.weights[at % lanes] / periods[at % lanes] * (new - old);
+                if (columns == n + 1) flow.column_rhs[at + n] += flow.periodTerm(periods, row, lane);
+            };
+            if (lanes == 1) {
+                try direct.solveMany(context.linear, &flow.numeric, flow.column_rhs, flow.column_work, flow.columns, gpa, context.pool, context.width);
+            } else for (0..columns) |j| {
+                // Lanes with factors of their own: column after column, every lane's at once.
+                for (0..n) |row| for (0..lanes) |lane| {
+                    flow.rhs[laneIndex(row, lane, lanes)] = flow.column_rhs[flow.entryOf(row, lane, j)];
                 };
                 try direct.solve(context.linear, &flow.numeric, flow.rhs, gpa, context.pool, context.width);
-                @memcpy(x, flow.rhs);
-                // `Q'_(k+1) = w C X_(k+1) - (w C X_k + Q'_k)`, the old sum still in `rate + w cx`.
-                for (rate, cx, 0..) |*slope, charge, at| slope.* = -(flow.weights[at % lanes] * charge + kept * slope.*);
-                solver.linear.apply(context.system.capacitance.pattern, flow.planes.capacitance, x, cx, lanes, context.pool, context.width);
-                for (rate, cx, 0..) |*slope, charge, at| slope.* += flow.weights[at % lanes] * charge;
-                if (j == n) for (rate, flow.charges[1], flow.charges[0], 0..) |*slope, new, old, at| {
-                    slope.* -= flow.weights[at % lanes] / periods[at % lanes] * (new - old);
+                for (0..n) |row| for (0..lanes) |lane| {
+                    flow.column_rhs[flow.entryOf(row, lane, j)] = flow.rhs[laneIndex(row, lane, lanes)];
                 };
-                for (rate) |*slope| slope.* *= share;
             }
+            @memcpy(x, flow.column_rhs);
+            flow.applyColumns(context.system.capacitance.pattern, flow.planes.capacitance, x, cx, context);
+            // `Q'_(k+1) = w C X_(k+1) - (w C X_k + Q'_k)`, the old sum already in `rate`.
+            for (0..n) |row| for (0..lanes) |lane| {
+                const at = flow.entryOf(row, lane, 0);
+                carryAfter(rate[at..][0..columns], cx[at..][0..columns], flow.weights[lane]);
+                if (columns == n + 1) rate[at + n] -= flow.periodTerm(periods, row, lane);
+                for (rate[at..][0..columns]) |*slope| slope.* *= share;
+            };
         }
+
+        /// `w/T (q_(k+1) - q_k)` at `row` on lane `lane`.
+        inline fn periodTerm(flow: *const Self, periods: []const f64, row: usize, lane: usize) f64 {
+            const at = laneIndex(row, lane, flow.lane_count);
+            return flow.weights[lane] / periods[lane] * (flow.charges[1][at] - flow.charges[0][at]);
+        }
+    };
+}
+
+// ---- private ----
+
+/// One row of `carry` before its solve: the columns' right-hand sides `w C X
+/// + Q'`, and the old sum `-(w C X + kept Q')` left in `rate`.
+fn carryBefore(rhs: []f64, charges: []const f64, rate: []f64, weight: f64, kept: f64) void {
+    assert(charges.len == rhs.len and rate.len == rhs.len);
+    var at: usize = 0;
+    inline for (.{ column_block, 1 }) |W| while (at + W <= rhs.len) : (at += W) {
+        const F = Lanes(f64, W);
+        const charged = F.splat(weight) * F.load(charges, at);
+        const slope = F.load(rate, at);
+        F.store(rhs, at, charged + slope);
+        F.store(rate, at, -(charged + F.splat(kept) * slope));
+    };
+}
+
+/// One row of `carry` after its solve: `w C X` of the new point added.
+fn carryAfter(rate: []f64, charges: []const f64, weight: f64) void {
+    assert(charges.len == rate.len);
+    var at: usize = 0;
+    inline for (.{ column_block, 1 }) |W| while (at + W <= rate.len) : (at += W) {
+        const F = Lanes(f64, W);
+        F.store(rate, at, F.load(rate, at) + F.splat(weight) * F.load(charges, at));
     };
 }

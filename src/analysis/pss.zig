@@ -263,8 +263,8 @@ fn shoot(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry.
             const end = flow.point(steps);
             for (0..n) |i| {
                 mismatch[i] = end[laneIndex(i, lane, count)] - starts[laneIndex(i, lane, count)];
-                for (0..n) |j| monodromy[i * n + j] = flow.sensitivity(j)[laneIndex(i, lane, count)];
-                if (row.oscillator != null) column[i] = flow.sensitivity(n)[laneIndex(i, lane, count)];
+                for (0..n) |j| monodromy[i * n + j] = flow.sensitivity(j, i, lane);
+                if (row.oscillator != null) column[i] = flow.sensitivity(n, i, lane);
             }
             var period_step: f64 = 0;
             const solved = if (row.oscillator) |phase| autonomous_step: {

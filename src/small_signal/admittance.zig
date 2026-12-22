@@ -12,6 +12,7 @@
 //! Contents:
 //! - `pub const Points = struct`: `G` and `C` at the operating points, and their slot map.
 //! - `pub fn fill(points: Points, point_of_lane: []const u32, omega: []const f64, out: solver.linear.sparse_lu.Split([]f64)) void`
+//! - `pub fn fillPoint(points: Points, point: u32, omega: []const f64, out: solver.linear.sparse_lu.Split([]f64)) void`: every lane at one point.
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -31,6 +32,9 @@ pub const Points = struct {
     capacitance: []const f64,
     capacitance_slots: []const u32,
 };
+
+/// Lanes `fillPoint` writes at once.
+const block = 8;
 
 /// Writes `Y = G + jwC` of every frequency lane into `out`: lane `l` is
 /// operating point `point_of_lane[l]` at angular frequency `omega[l]`, in
@@ -54,7 +58,54 @@ pub fn fill(points: Points, point_of_lane: []const u32, omega: []const f64, out:
     };
 }
 
+/// `fill` with every lane at operating point `point`: a frequency sweep's
+/// system, one value of `G` to a whole row of lanes. Bitwise `fill`.
+/// Allocates nothing. Asserts what `fill` asserts.
+pub fn fillPoint(points: Points, point: u32, omega: []const f64, out: Split([]f64)) void {
+    const lanes = omega.len;
+    const point_count: usize = points.point_count;
+    assert(point < point_count);
+    assert(out.re.len == @as(usize, points.conductance_slots) * lanes);
+    assert(out.im.len == out.re.len);
+    assert(points.capacitance.len == points.capacitance_slots.len * point_count);
+    @memset(out.im, 0);
+    inline for (.{ block, 1 }) |W| {
+        const F = core.lanes.Lanes(f64, W);
+        // The whole blocks, then the lanes past them.
+        const first = if (W == 1) lanes / block * block else 0;
+        const end = if (W == 1) lanes else lanes / block * block;
+        if (first < end) {
+            for (0..points.conductance_slots) |slot| {
+                const g = F.splat(points.conductance[laneIndex(slot, point, point_count)]);
+                var lane = first;
+                while (lane < end) : (lane += W) F.store(out.re, laneIndex(slot, lane, lanes), g);
+            }
+            for (points.capacitance_slots, 0..) |slot, from| {
+                const c = F.splat(points.capacitance[laneIndex(from, point, point_count)]);
+                var lane = first;
+                while (lane < end) : (lane += W) F.store(out.im, laneIndex(slot, lane, lanes), F.load(omega, lane) * c);
+            }
+        }
+    }
+}
+
 // ---- tests ----
+
+test fillPoint {
+    // Oracle: `fill` with every lane at that point, bit for bit, at lane counts around a block.
+    const conductance = [_]f64{ 1, 2, 3, 4 };
+    const capacitance = [_]f64{ 5, 6 };
+    const points: Points = .{ .point_count = 2, .conductance_slots = 2, .conductance = &conductance, .capacitance = &capacitance, .capacitance_slots = &.{1} };
+    for ([_]usize{ 1, 7, 8, 9, 64 }) |lanes| for (0..2) |point| {
+        var omega: [64]f64 = undefined;
+        for (&omega, 0..) |*w, lane| w.* = 0.1 + @as(f64, @floatFromInt(lane));
+        const point_of_lane: [64]u32 = @splat(@intCast(point));
+        var planes: [4][128]f64 = undefined;
+        fill(points, point_of_lane[0..lanes], omega[0..lanes], .{ .re = planes[0][0 .. 2 * lanes], .im = planes[1][0 .. 2 * lanes] });
+        fillPoint(points, @intCast(point), omega[0..lanes], .{ .re = planes[2][0 .. 2 * lanes], .im = planes[3][0 .. 2 * lanes] });
+        for (0..2) |part| try std.testing.expectEqualSlices(u64, @ptrCast(planes[part][0 .. 2 * lanes]), @ptrCast(planes[2 + part][0 .. 2 * lanes]));
+    };
+}
 
 test fill {
     // Oracle: a two-slot G and a one-slot C worked by hand: C's slot lies at G's slot 1,

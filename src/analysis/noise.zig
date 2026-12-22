@@ -49,7 +49,8 @@ const techniques = @import("techniques");
 const registry = @import("registry");
 const small_signal = @import("small_signal");
 const laneIndex = core.lanes.laneIndex;
-const sparse_lu = solver.linear.sparse_lu;
+const Lanes = core.lanes.Lanes;
+const Segment = small_signal.segments.Segment;
 const direct = solver.linear.direct;
 const noise_sources = small_signal.noise_sources;
 const Circuit = core.circuit.Circuit;
@@ -90,6 +91,61 @@ pub const Params = struct {
 /// The columns of a row before the contributions: the frequency, the
 /// output and input densities (per root hertz) and their integrals (squared).
 pub const leading_columns = 5;
+
+/// What a segment's adjoint becomes in the sweep's rows: every source's
+/// contribution, their sum in the output density's column and the squared
+/// gain from the input source in the input density's, both taken from there
+/// once every segment is done.
+const Contributions = struct {
+    sources: *const noise_sources.Sources,
+    /// The operating point of the sweep, a column of the densities.
+    point: usize,
+    /// The input source's branch row, or null without one.
+    branch: ?u32,
+    points: []f64,
+
+    /// Frequencies worked on at once.
+    const block = 8;
+
+    fn publish(contributions: Contributions, segment: Segment) void {
+        const whole = segment.count / block * block;
+        var lane: usize = 0;
+        while (lane < whole) : (lane += block) contributions.lanes(Lanes(f64, block), segment, lane);
+        while (lane < segment.count) : (lane += 1) contributions.lanes(Lanes(f64, 1), segment, lane);
+    }
+
+    /// Frequencies `lane .. lane + F.width` of the segment, summed in source order.
+    fn lanes(contributions: Contributions, comptime F: type, segment: Segment, lane: usize) void {
+        const sources = contributions.sources;
+        const adjoint = segment.solution(0);
+        const stride = leading_columns + @as(usize, sources.count);
+        const rows = contributions.points[(segment.first + lane) * stride ..][0 .. F.width * stride];
+        var total = F.splat(0);
+        for (sources.row, sources.return_row, 0..) |into, from, source| {
+            const squared = magnitudeSquared(F, difference(F, adjoint.re, into, from, lane, segment.lanes), difference(F, adjoint.im, into, from, lane, segment.lanes));
+            const contribution = squared * F.splat(sources.density[laneIndex(source, contributions.point, sources.point_count)]);
+            total += contribution;
+            scatter(F, rows, stride, leading_columns + source, contribution);
+        }
+        scatter(F, rows, stride, 1, total);
+        const branch = contributions.branch orelse return scatter(F, rows, stride, 2, F.splat(std.math.nan(f64)));
+        const at = laneIndex(branch, lane, segment.lanes);
+        scatter(F, rows, stride, 2, magnitudeSquared(F, F.load(adjoint.re, at), F.load(adjoint.im, at)));
+    }
+
+    inline fn difference(comptime F: type, plane: []const f64, into: u32, from: u32, lane: usize, lane_count: usize) F.V {
+        return F.load(plane, laneIndex(into, lane, lane_count)) - F.load(plane, laneIndex(from, lane, lane_count));
+    }
+
+    inline fn magnitudeSquared(comptime F: type, re: F.V, im: F.V) F.V {
+        return re * re + im * im;
+    }
+
+    /// Column `column` of `F.width` rows of `stride` values.
+    inline fn scatter(comptime F: type, rows: []f64, stride: usize, column: usize, v: F.V) void {
+        inline for (0..F.width) |row| rows[row * stride + column] = F.lane(v, row);
+    }
+};
 
 /// What a noise sweep publishes: the leading columns, then one contribution per source.
 pub fn schema(circuit: *const Circuit) core.QuerySchema {
@@ -195,95 +251,64 @@ pub fn publish(arena: Allocator, circuit: *const Circuit, params: Params, points
 // ---- private ----
 
 /// One lane's noise sweep at its operating point, lane `lane` of
-/// `linearized` and of `sources`: `G`'s own pivot order (`factor`), `G +
-/// jwC` and `e_out` per frequency (`schedule` for the planes, `assemble`),
-/// one complex factor of every frequency as lanes (`factor`), one
-/// transposed solve (`solve`), the contributions and the rows appended to
-/// `waveform` (`output`). Returns whether every frequency had a factor.
+/// `linearized` and of `sources`: `G`'s own pivot order (`factor`), then
+/// every frequency through the segment driver (`small_signal.segments`):
+/// one transposed solve with the output's row, whose sources' contributions
+/// the worker that solved it writes into `waveform`; then the densities and
+/// their integrals along the sweep, in frequency order (`output`). Returns
+/// whether every frequency had a factor.
 fn sweep(comptime T: type, gpa: Allocator, context: Context(T), linearized: small_signal.Linearized(T), sources: noise_sources.Sources, lane: usize, row: Params, waveform: *registry.analysis.Waveform) Allocator.Error!bool {
     const site = context.site;
     const system = context.system;
-    const n: usize = system.unknown_count;
     const count = linearized.lane_count;
     const frequencies = row.sweep.count();
-    const slots: usize = system.conductance.pattern.slotCount();
+    const stride = leading_columns + @as(usize, sources.count);
 
     const gathered = probe.begin(site.io);
-    const point_of_lane = try gpa.alloc(u32, frequencies);
-    defer gpa.free(point_of_lane);
     const omega = try gpa.alloc(f64, 2 * @as(usize, frequencies));
     defer gpa.free(omega);
     const hertz = omega[frequencies..];
-    const values = try sparse_lu.allocatePlane(gpa, .complex, slots * frequencies);
-    defer sparse_lu.freePlane(gpa, values);
-    // The adjoint, with a zero row past the last unknown for ground.
-    const adjoint = try sparse_lu.allocatePlane(gpa, .complex, (n + 1) * frequencies);
-    defer sparse_lu.freePlane(gpa, adjoint);
-    var numeric: sparse_lu.ComplexNumeric = try .init(gpa, frequencies);
-    defer numeric.deinit(gpa);
-    @memset(point_of_lane, @intCast(lane));
     for (hertz, 0..) |*f, index| f.* = row.sweep.frequency(@intCast(index));
     for (omega[0..frequencies], hertz) |*w, f| w.* = 2 * std.math.pi * f;
+    const points = try waveform.points.addManyAsSlice(gpa, stride * frequencies);
+    errdefer waveform.points.shrinkRetainingCapacity(waveform.points.items.len - points.len);
     probe.end(gathered, site.io, site.ledger, site.worker, site.query, .schedule, frequencies);
 
     const ordered = probe.begin(site.io);
     var order: small_signal.Order = try .init(gpa, context.linear.sparse_lu.symbolic, linearized.conductance(), lane, count, context.accuracy, context.pool);
     defer order.deinit(gpa);
-    probe.end(ordered, site.io, site.ledger, site.worker, site.query, .factor, slots);
+    probe.end(ordered, site.io, site.ledger, site.worker, site.query, .factor, system.conductance.pattern.slotCount());
 
-    const assembled = probe.begin(site.io);
-    small_signal.admittance.fill(.{
-        .point_count = count,
-        .conductance_slots = @intCast(slots),
-        .conductance = linearized.conductance(),
-        .capacitance = linearized.capacitance(),
-        .capacitance_slots = system.capacitance_slots,
-    }, point_of_lane, omega[0..frequencies], values);
-    @memset(adjoint.re, 0);
-    @memset(adjoint.im, 0);
-    for (0..frequencies) |frequency| adjoint.re[laneIndex(row.output.index(), frequency, frequencies)] = 1;
-    probe.end(assembled, site.io, site.ledger, site.worker, site.query, .assemble, @as(u64, slots + n) * frequencies);
-
-    const factored = probe.begin(site.io);
-    const pairs = try sparse_lu.factor(order.symbolic(), &numeric, .{ .re = values.re, .im = values.im }, .of(context.accuracy), gpa, context.pool, context.width);
-    probe.end(factored, site.io, site.ledger, site.worker, site.query, .factor, pairs);
-
-    const solved = probe.begin(site.io);
-    const unknowns = n * frequencies;
-    sparse_lu.solveTransposed(&numeric, .{ .re = adjoint.re[0..unknowns], .im = adjoint.im[0..unknowns] }, context.pool, context.width);
-    probe.end(solved, site.io, site.ledger, site.worker, site.query, .solve, frequencies);
+    const contributions: Contributions = .{
+        .sources = &sources,
+        .point = lane,
+        .branch = if (row.source == .none) null else system.source_rows[row.source.index()],
+        .points = points,
+    };
+    const factored_all = try small_signal.segments.run(gpa, context.pool, context.width, site, .{
+        .points = linearized.jacobians(system),
+        .point = @intCast(lane),
+        .order = order.symbolic(),
+        .pivoting = .of(context.accuracy),
+        .omega = omega[0..frequencies],
+        .drives = &.{.{ .side = .transposed, .row = row.output.index() }},
+    }, contributions, Contributions.publish);
 
     const published = probe.begin(site.io);
-    try waveform.points.ensureUnusedCapacity(gpa, (leading_columns + sources.count) * frequencies);
-    var factored_all = true;
     var output_integral: f64 = 0;
     var input_integral: f64 = 0;
     for (0..frequencies) |frequency| {
-        const header = waveform.points.items.len;
-        waveform.points.appendNTimesAssumeCapacity(0, leading_columns);
-        var total: f64 = 0;
-        for (sources.row, sources.return_row, 0..) |into, from, source| {
-            const re = adjoint.re[laneIndex(into, frequency, frequencies)] - adjoint.re[laneIndex(from, frequency, frequencies)];
-            const im = adjoint.im[laneIndex(into, frequency, frequencies)] - adjoint.im[laneIndex(from, frequency, frequencies)];
-            const contribution = (re * re + im * im) * sources.density[laneIndex(source, lane, count)];
-            waveform.points.appendAssumeCapacity(contribution);
-            total += contribution;
-        }
-        const gain_squared = if (row.source == .none) std.math.nan(f64) else gain: {
-            const branch = system.source_rows[row.source.index()];
-            const re = adjoint.re[laneIndex(branch, frequency, frequencies)];
-            const im = adjoint.im[laneIndex(branch, frequency, frequencies)];
-            break :gain re * re + im * im;
-        };
+        const header = points[frequency * stride ..][0..leading_columns];
+        const total = header[1];
+        const gain_squared = header[2];
         if (frequency > 0) {
             const width = hertz[frequency] - hertz[frequency - 1];
-            const before = waveform.points.items[header - leading_columns - sources.count ..];
+            const before = points[(frequency - 1) * stride ..];
             output_integral += width * (total + before[1] * before[1]) / 2;
             input_integral += width * (total / gain_squared + before[2] * before[2]) / 2;
         }
-        waveform.points.items[header..][0..leading_columns].* = .{ hertz[frequency], @sqrt(total), @sqrt(total / gain_squared), output_integral, input_integral };
-        factored_all = factored_all and !numeric.singular[frequency];
+        header.* = .{ hertz[frequency], @sqrt(total), @sqrt(total / gain_squared), output_integral, input_integral };
     }
-    probe.end(published, site.io, site.ledger, site.worker, site.query, .output, @as(u64, frequencies) * (leading_columns + sources.count) * @sizeOf(f64));
+    probe.end(published, site.io, site.ledger, site.worker, site.query, .output, @as(u64, frequencies) * leading_columns * @sizeOf(f64));
     return factored_all;
 }

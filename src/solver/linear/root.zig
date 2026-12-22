@@ -12,7 +12,7 @@
 //! Cites: build brief 4.6; docs/ARCHITECTURE.md section 6.6.
 //!
 //! Contents:
-//! - `pub const apply`: `y = A x` per lane; `pub const apply_matrix`: its GPU entry; `pub const multiply`: its lane-group body.
+//! - `pub const apply`: `y = A x` per lane; `pub const applyShared`: one matrix, many vectors; `pub const apply_matrix`: its GPU entry; `pub const multiply`: its lane-group body.
 //! - `pub const sparse_lu`: Gilbert-Peierls sparse LU with frozen-pattern replay, the reference.
 //! - `pub const dense_lu`: dense LU with partial pivoting, the pinned stand-in for tiny systems.
 //! - `pub const direct`: the two behind one closed enum, as a lane batch calls them.
@@ -24,6 +24,8 @@
 
 /// `y = A x` per lane.
 pub const apply = @import("apply.zig").apply;
+/// `y = A x` for many vectors and one matrix.
+pub const applyShared = @import("apply.zig").applyShared;
 /// The GPU entry of `apply`.
 pub const apply_matrix = @import("apply.zig").apply_matrix;
 /// The lane-group body `apply` and its GPU entry share, which the codegen probe pins.
@@ -54,6 +56,7 @@ test {
     _ = direct;
     _ = cache;
     _ = dense_eigen;
+    _ = @import("row.zig");
     _ = torn_krylov;
     _ = gmres;
 }

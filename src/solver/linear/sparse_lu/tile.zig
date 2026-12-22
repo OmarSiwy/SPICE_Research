@@ -248,14 +248,9 @@ fn tileStep(comptime T: type, comptime width: comptime_int, tables: *const Symbo
         const pivot = tile[step * width + offset];
         planes.diagonal[step] = pivot;
         const magnitude = @abs(pivot);
-        var column_largest = magnitude;
-        for (tables.lower_starts[step]..tables.lower_starts[step + 1]) |below| {
-            const target = @as(usize, tables.lower_steps[below]) * width + offset;
-            const v = tile[target];
-            tile[target] = 0;
-            column_largest = largerMagnitude(T, column_largest, @abs(v));
-            planes.lower[below] = v / pivot;
-        }
+        const below_first = tables.lower_starts[step];
+        const below_end = tables.lower_starts[step + 1];
+        const column_largest = finishColumn(T, width, tile, tables.lower_steps[below_first..below_end], planes.lower[below_first..below_end], offset, pivot);
         estimates.pivot(magnitude, column_largest, relative, absolute);
         const mask = plan.inner_masks[step];
         if (mask != 0) {
@@ -323,11 +318,31 @@ fn storeUpper(comptime T: type, comptime width: comptime_int, x: @Vector(width, 
     }
 }
 
-/// The larger of two magnitudes by their bit patterns, which order as the
-/// magnitudes do with a NaN above infinity: the column walk's maximum.
-fn largerMagnitude(comptime T: type, a: T, b: T) T {
-    const Bits = @Int(.signed, @bitSizeOf(T));
-    return if (@as(Bits, @bitCast(b)) > @as(Bits, @bitCast(a))) b else a;
+/// Takes the tile's column `offset` at `rows` out of the tile plane into
+/// `lower`, divided by `pivot`, `width` quotients at a time, and clears it
+/// there. Returns the largest magnitude taken, the pivot's included, by bit
+/// patterns, which order as the magnitudes do with a NaN above infinity:
+/// the column walk's maximum.
+fn finishColumn(comptime T: type, comptime width: comptime_int, tile: []T, rows: []const u32, lower: []T, offset: usize, pivot: T) T {
+    assert(rows.len == lower.len);
+    const Bits = @Int(.unsigned, @bitSizeOf(T));
+    var largest: @Vector(width, Bits) = @splat(@bitCast(@abs(pivot)));
+    var at: usize = 0;
+    while (at < rows.len) : (at += width) {
+        const count = @min(width, rows.len - at);
+        // A short last group divides zeros past its end, which are dropped.
+        var taken: [width]T = @splat(0);
+        for (taken[0..count], rows[at..][0..count]) |*value, row| {
+            const target = @as(usize, row) * width + offset;
+            value.* = tile[target];
+            tile[target] = 0;
+        }
+        const values: @Vector(width, T) = taken;
+        largest = @max(largest, @as(@Vector(width, Bits), @bitCast(@abs(values))));
+        const quotients: [width]T = values / @as(@Vector(width, T), @splat(pivot));
+        @memcpy(lower[at..][0..count], quotients[0..count]);
+    }
+    return @bitCast(@reduce(.Max, largest));
 }
 
 // ---- tests ----

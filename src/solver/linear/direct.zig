@@ -25,12 +25,14 @@
 //!     - `pub fn growth(numeric: *const Numeric) []const f64`
 //! - `pub fn factor(symbolic: Symbolic, numeric: *Numeric, values: Values, accuracy: core.Accuracy, gpa: Allocator, pool: *exec.Pool, width: exec.Width) Allocator.Error!u64`
 //! - `pub fn solve(symbolic: Symbolic, numeric: *Numeric, rhs: []f64, gpa: Allocator, pool: *exec.Pool, width: exec.Width) Allocator.Error!void`
+//! - `pub fn solveMany(symbolic: Symbolic, numeric: *Numeric, rhs: []f64, work: []f64, count: u32, gpa: Allocator, pool: *exec.Pool, width: exec.Width) Allocator.Error!void`
 
 const std = @import("std");
 const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const core = @import("core");
 const exec = @import("exec");
+const laneIndex = core.lanes.laneIndex;
 const dense_lu = @import("dense_lu.zig");
 const sparse_lu = @import("sparse_lu/root.zig");
 const torn_krylov = @import("torn_krylov/root.zig");
@@ -215,5 +217,26 @@ pub fn solve(symbolic: Symbolic, numeric: *Numeric, rhs: []f64, gpa: Allocator, 
             sparse_lu.solveApplied(&member.factor, member.applied, rhs, pool, width),
         .dense_lu => |*member| dense_lu.solve(member, rhs, pool, width),
         .torn_krylov => |*member| try torn_krylov.solve(symbolic.torn_krylov.symbolic, member, rhs, gpa, pool, width),
+    }
+}
+
+/// Solves `A x = rhs` in place for each of `count` right-hand sides on the
+/// one factor of a single-lane batch: `rhs[laneIndex(row, side, count)]`.
+/// The sparse factor feeds every side at once (`sparse_lu.solveShared`),
+/// with the bits of a solve alone; any other, side after side through
+/// `solve`. `work` is scratch of the size of `rhs`. Allocates only for
+/// N2's direct fallbacks. Errors: `OutOfMemory`.
+/// Asserts a single-lane batch and the sizes.
+pub fn solveMany(symbolic: Symbolic, numeric: *Numeric, rhs: []f64, work: []f64, count: u32, gpa: Allocator, pool: *exec.Pool, width: exec.Width) Allocator.Error!void {
+    assert(count >= 1);
+    assert(rhs.len % count == 0);
+    assert(work.len == rhs.len);
+    const n = rhs.len / count;
+    if (numeric.* == .sparse_lu and !numeric.sparse_lu.on_lanes and sparse_lu.solveShared(&numeric.sparse_lu.factor, rhs, work, count, pool, width)) return;
+    const one = work[0..n];
+    for (0..count) |side| {
+        for (one, 0..) |*value, row| value.* = rhs[laneIndex(row, side, count)];
+        try solve(symbolic, numeric, one, gpa, pool, width);
+        for (one, 0..) |value, row| rhs[laneIndex(row, side, count)] = value;
     }
 }

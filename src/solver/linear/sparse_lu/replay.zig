@@ -23,8 +23,8 @@
 //! section 1 (one transposed solve with the existing factors).
 //!
 //! Contents:
-//! - `pub fn refactorLanes(comptime F: type, tables: anytype, values: anytype, planes: anytype, condition: anytype, growth: anytype, n: usize, lane_count: usize, first: usize, relative: f64, absolute: f64) F.Mask`
-//! - `pub fn solveLanes(comptime F: type, tables: anytype, planes: anytype, rhs: anytype, n: usize, lane_count: usize, first: usize) void`
+//! - `pub inline fn refactorLanes(comptime F: type, tables: anytype, values: anytype, planes: anytype, condition: anytype, growth: anytype, n: usize, lane_count: usize, first: usize, relative: f64, absolute: f64) F.Mask`
+//! - `pub inline fn solveLanes(comptime F: type, tables: anytype, planes: anytype, rhs: anytype, n: usize, lane_count: usize, first: usize) void`
 //! - `pub fn solveTransposedLanes(comptime F: type, tables: anytype, planes: anytype, rhs: anytype, n: usize, lane_count: usize, first: usize) void`
 //! - `pub fn refactorSupernodes(comptime F: type, tables: anytype, values: anytype, planes: anytype, condition: anytype, growth: anytype, n: usize, lane_count: usize, first: usize, relative: f64, absolute: f64) F.Mask`: `refactorLanes` by supernode runs, bitwise.
 //! - `pub fn Estimates(comptime F: type) type`: what a replay gathers over its columns, per lane.
@@ -56,7 +56,7 @@ const Global = exec.device.Global;
 /// `|re| + |im|` (`element.zig`). A failed lane's values are garbage; the others
 /// never read them. Clears the lanes' work plane first and leaves it zero.
 /// Asserts that the group lies inside the batch and that both thresholds are in range.
-pub fn refactorLanes(
+pub inline fn refactorLanes(
     comptime F: type,
     tables: anytype,
     values: anytype,
@@ -74,7 +74,12 @@ pub fn refactorLanes(
     assert(absolute >= 0);
     const E = element.Of(F, @TypeOf(planes.work));
     comptime assert(element.kindOf(@TypeOf(values)) == E.kind);
-    const work = planes.work;
+    // The slices themselves, not their owners: a store to a plane may alias
+    // the owner's fields, and every pair would read the slice again.
+    const work, const lower, const upper, const diagonal = .{ planes.work, planes.lower, planes.upper, planes.diagonal };
+    const lower_starts, const lower_steps = .{ tables.lower_starts, tables.lower_steps };
+    const upper_starts, const upper_steps = .{ tables.upper_starts, tables.upper_steps };
+    const column_starts, const step_of_slot = .{ tables.column_starts, tables.step_of_slot };
     for (0..n) |step| E.store(work, laneIndex(step, first, lane_count), E.zero());
     var largest_input: Bits(F) = bitsOf(F, F.splat(0));
     var largest_factor = largest_input;
@@ -85,36 +90,36 @@ pub fn refactorLanes(
     var failed = F.none;
     for (0..n) |step| {
         const column = tables.column_of_step[step];
-        for (tables.column_starts[column]..tables.column_starts[column + 1]) |slot| {
+        for (column_starts[column]..column_starts[column + 1]) |slot| {
             const value = E.load(values, laneIndex(slot, first, lane_count));
             largest_input = @max(largest_input, bitsOf(F, E.magnitude(value)));
-            E.store(work, laneIndex(@as(usize, tables.step_of_slot[slot]), first, lane_count), value);
+            E.store(work, laneIndex(@as(usize, step_of_slot[slot]), first, lane_count), value);
         }
-        for (tables.upper_starts[step]..tables.upper_starts[step + 1]) |entry| {
-            const earlier: usize = tables.upper_steps[entry];
+        for (upper_starts[step]..upper_starts[step + 1]) |entry| {
+            const earlier: usize = upper_steps[entry];
             const x = E.load(work, laneIndex(earlier, first, lane_count));
             E.store(work, laneIndex(earlier, first, lane_count), E.zero());
-            E.store(planes.upper, laneIndex(entry, first, lane_count), x);
+            E.store(upper, laneIndex(entry, first, lane_count), x);
             not_finite |= bitsOf(F, E.residue(x));
             largest_factor = @max(largest_factor, bitsOf(F, E.magnitude(x)));
-            for (tables.lower_starts[earlier]..tables.lower_starts[earlier + 1]) |below| {
-                const at = laneIndex(@as(usize, tables.lower_steps[below]), first, lane_count);
-                E.store(work, at, E.sub(E.load(work, at), E.mul(E.load(planes.lower, laneIndex(below, first, lane_count)), x)));
+            for (lower_starts[earlier]..lower_starts[earlier + 1]) |below| {
+                const at = laneIndex(@as(usize, lower_steps[below]), first, lane_count);
+                E.store(work, at, E.sub(E.load(work, at), E.mul(E.load(lower, laneIndex(below, first, lane_count)), x)));
             }
         }
         const pivot = E.load(work, laneIndex(@as(usize, step), first, lane_count));
         E.store(work, laneIndex(@as(usize, step), first, lane_count), E.zero());
-        E.store(planes.diagonal, laneIndex(@as(usize, step), first, lane_count), pivot);
+        E.store(diagonal, laneIndex(@as(usize, step), first, lane_count), pivot);
         const magnitude = E.magnitude(pivot);
         // The bit pattern of a magnitude orders as the magnitude does, and a
         // NaN's sorts above infinity, so a NaN entry fails the test below.
         var column_largest = bitsOf(F, magnitude);
-        for (tables.lower_starts[step]..tables.lower_starts[step + 1]) |below| {
-            const at = laneIndex(@as(usize, tables.lower_steps[below]), first, lane_count);
+        for (lower_starts[step]..lower_starts[step + 1]) |below| {
+            const at = laneIndex(@as(usize, lower_steps[below]), first, lane_count);
             const v = E.load(work, at);
             E.store(work, at, E.zero());
             column_largest = @max(column_largest, bitsOf(F, E.magnitude(v)));
-            E.store(planes.lower, laneIndex(below, first, lane_count), E.div(v, pivot));
+            E.store(lower, laneIndex(below, first, lane_count), E.div(v, pivot));
         }
         const kept = F.cmp(.gte, magnitude, F.splat(@floatCast(relative)) * valueOf(F, column_largest));
         const above_floor = F.cmp(.gt, magnitude, F.splat(@floatCast(absolute)));
@@ -270,18 +275,19 @@ pub inline fn columnByRuns(comptime F: type, tables: anytype, values: anytype, p
 /// order, and the steps back to their columns. A lane whose refactor failed
 /// gets garbage. Uses the work plane as scratch. Real or complex as the planes are.
 /// Asserts that the group lies inside the batch and that the system is not empty.
-pub fn solveLanes(comptime F: type, tables: anytype, planes: anytype, rhs: anytype, n: usize, lane_count: usize, first: usize) void {
+pub inline fn solveLanes(comptime F: type, tables: anytype, planes: anytype, rhs: anytype, n: usize, lane_count: usize, first: usize) void {
     assert(first + F.width <= lane_count);
     assert(n >= 1);
     const E = element.Of(F, @TypeOf(planes.work));
     comptime assert(element.kindOf(@TypeOf(rhs)) == E.kind);
-    const work = planes.work;
+    const work, const lower = .{ planes.work, planes.lower };
+    const lower_starts, const lower_steps = .{ tables.lower_starts, tables.lower_steps };
     for (0..n) |row| E.store(work, laneIndex(@as(usize, tables.step_of_row[row]), first, lane_count), E.load(rhs, laneIndex(row, first, lane_count)));
     for (0..n) |step| {
         const y = E.load(work, laneIndex(step, first, lane_count));
-        for (tables.lower_starts[step]..tables.lower_starts[step + 1]) |below| {
-            const at = laneIndex(@as(usize, tables.lower_steps[below]), first, lane_count);
-            E.store(work, at, E.sub(E.load(work, at), E.mul(E.load(planes.lower, laneIndex(below, first, lane_count)), y)));
+        for (lower_starts[step]..lower_starts[step + 1]) |below| {
+            const at = laneIndex(@as(usize, lower_steps[below]), first, lane_count);
+            E.store(work, at, E.sub(E.load(work, at), E.mul(E.load(lower, laneIndex(below, first, lane_count)), y)));
         }
     }
     backwardThenOut(E, tables, planes, rhs, n, lane_count, first);
@@ -430,15 +436,16 @@ pub fn lu_replay_solve(
 /// The backward sweep of a solve, U by columns from the last step, then the
 /// steps back to their columns in `rhs`: shared by both forward sweeps.
 inline fn backwardThenOut(comptime E: type, tables: anytype, planes: anytype, rhs: anytype, n: usize, lane_count: usize, first: usize) void {
-    const work = planes.work;
+    const work, const upper, const diagonal = .{ planes.work, planes.upper, planes.diagonal };
+    const upper_starts, const upper_steps = .{ tables.upper_starts, tables.upper_steps };
     var step = n;
     while (step > 0) {
         step -= 1;
-        const z = E.div(E.load(work, laneIndex(step, first, lane_count)), E.load(planes.diagonal, laneIndex(step, first, lane_count)));
+        const z = E.div(E.load(work, laneIndex(step, first, lane_count)), E.load(diagonal, laneIndex(step, first, lane_count)));
         E.store(work, laneIndex(step, first, lane_count), z);
-        for (tables.upper_starts[step]..tables.upper_starts[step + 1]) |above| {
-            const at = laneIndex(@as(usize, tables.upper_steps[above]), first, lane_count);
-            E.store(work, at, E.sub(E.load(work, at), E.mul(E.load(planes.upper, laneIndex(above, first, lane_count)), z)));
+        for (upper_starts[step]..upper_starts[step + 1]) |above| {
+            const at = laneIndex(@as(usize, upper_steps[above]), first, lane_count);
+            E.store(work, at, E.sub(E.load(work, at), E.mul(E.load(upper, laneIndex(above, first, lane_count)), z)));
         }
     }
     for (0..n) |at| E.store(rhs, laneIndex(@as(usize, tables.column_of_step[at]), first, lane_count), E.load(work, laneIndex(at, first, lane_count)));

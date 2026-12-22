@@ -36,7 +36,7 @@
 //! - `pub fn NumericOf(comptime kind: Element) type`: the factors of one lane batch.
 //!     - `pub const Plane`, `pub const Values`: its value planes.
 //!     - `pub fn init(gpa: Allocator, lane_count: u32) Allocator.Error!Self`
-//!     - `pub fn deinit(numeric: *Self, gpa: Allocator) void`
+//!     - `pub fn deinit(numeric: *Self, gpa: Allocator) void`, `pub fn forget(numeric: *Self, gpa: Allocator) void`
 //! - `pub const Numeric`, `pub const ComplexNumeric`: the real and the complex one.
 //! - `pub fn factor(ordered: *const Symbolic, numeric: anytype, values: @TypeOf(numeric.*).Values, pivoting: Pivoting, gpa: Allocator, pool: *exec.Pool, width: exec.Width) Allocator.Error!u64`
 //! - `pub fn solve(numeric: anytype, rhs: @TypeOf(numeric.*).Plane, pool: *exec.Pool, width: exec.Width) void`
@@ -61,6 +61,13 @@ const pivot = @import("pivot.zig");
 const resuming = @import("resume.zig");
 const replay = @import("replay.zig");
 const element = @import("element.zig");
+const epoch_states = @import("epoch.zig");
+const unfactored = epoch_states.unfactored;
+const shared = epoch_states.shared;
+const trial = epoch_states.trial;
+const holdsPlaneLane = epoch_states.holdsPlaneLane;
+const planeLaneCount = epoch_states.planeLaneCount;
+const isOwn = epoch_states.isOwn;
 const lengthOf = element.lengthOf;
 /// Nested dissection, registered item 1: an ordering of the symbolic step for thick blocks.
 pub const nested_dissection = @import("nested_dissection/root.zig");
@@ -145,14 +152,6 @@ pub const Inverse = struct {
 pub const Numeric = NumericOf(.real);
 /// The factors of a lane batch of complex matrices: `G + jwC` at frequencies.
 pub const ComplexNumeric = NumericOf(.complex);
-
-/// A lane with no factor yet.
-const unfactored: u32 = std.math.maxInt(u32);
-/// A lane on the planes' structure.
-const shared: u32 = std.math.maxInt(u32) - 1;
-/// A lane with no factor yet, replaying on the planes to see whether their
-/// structure is the one its own first factor would choose.
-const trial: u32 = std.math.maxInt(u32) - 2;
 
 /// The width of a tile on this target, in doubles.
 const tile_width = front.tileWidth(f64);
@@ -257,6 +256,19 @@ pub fn NumericOf(comptime kind: element.Kind) type {
             gpa.free(numeric.singular);
             gpa.free(numeric.epoch_of_lane);
             numeric.* = undefined;
+        }
+
+        /// Forgets every lane's factor and pivot sequence, so that the next
+        /// `factor` is the batch's first, bit for bit; the planes of the
+        /// symbolic step's own structure stay allocated. A sweep reuses one
+        /// batch this way for systems that owe each other nothing.
+        pub fn forget(numeric: *Self, gpa: Allocator) void {
+            for (numeric.own.items) |*fresh| fresh.deinit(gpa);
+            numeric.own.clearRetainingCapacity();
+            if (numeric.seat == .owned) freePlanes(numeric, gpa);
+            @memset(numeric.singular, true);
+            @memset(numeric.epoch_of_lane, unfactored);
+            assert(numeric.deviations.len == 0);
         }
 
         /// The structure the planes hold, or null before any lane has
@@ -439,6 +451,9 @@ fn solveWith(comptime orientation: Orientation, numeric: anytype, applied: Appli
             switch (orientation) {
                 .direct => if (bySupernodes(structure))
                     replay.solveSupernodes(F, structure, planes, right_hand_sides, count, lane_count, first)
+                else if (F.width == 1 and lane_count == 1)
+                    // One circuit: a body with no stride to multiply by.
+                    replay.solveLanes(F, structure, planes, right_hand_sides, count, 1, 0)
                 else
                     replay.solveLanes(F, structure, planes, right_hand_sides, count, lane_count, first),
                 .transposed => replay.solveTransposedLanes(F, structure, planes, right_hand_sides, count, lane_count, first),
@@ -513,6 +528,8 @@ fn replayPlanes(numeric: anytype, values: @TypeOf(numeric.*).Values, pivoting: P
                 };
                 break :failed if (bySupernodes(tables))
                     replay.refactorSupernodes(F, tables, shared_context.values, batch, batch.condition, batch.growth, tables.n, batch.lane_count, first, thresholds.relative, thresholds.absolute)
+                else if (F.width == 1 and batch.lane_count == 1)
+                    replay.refactorLanes(F, tables, shared_context.values, batch, batch.condition, batch.growth, tables.n, 1, 0, thresholds.relative, thresholds.absolute)
                 else
                     replay.refactorLanes(F, tables, shared_context.values, batch, batch.condition, batch.growth, tables.n, batch.lane_count, first, thresholds.relative, thresholds.absolute);
             };
@@ -671,27 +688,6 @@ fn placeOnPlanes(numeric: anytype, fresh: anytype, lane: u32) void {
     }
 }
 
-/// Whether one of `epochs` is a lane on the planes.
-fn holdsPlaneLane(epochs: []const u32) bool {
-    for (epochs) |epoch| {
-        if (epoch == shared or epoch == trial) return true;
-    }
-    return false;
-}
-
-/// The lanes of `epochs` on the planes.
-fn planeLaneCount(epochs: []const u32) u64 {
-    var count: u64 = 0;
-    for (epochs) |epoch| count += @intFromBool(epoch == shared or epoch == trial);
-    assert(count <= epochs.len);
-    return count;
-}
-
-/// Whether `epoch` is the slot of `own` holding a lane's factor.
-fn isOwn(epoch: u32) bool {
-    return epoch != unfactored and epoch != shared and epoch != trial;
-}
-
 /// Whether a lane on the planes or on trial passed its replay there.
 fn holdsPlanes(numeric: anytype) bool {
     for (numeric.epoch_of_lane, numeric.singular) |epoch, singular| {
@@ -729,7 +725,7 @@ fn allocatePlanes(numeric: anytype, gpa: Allocator, structure: *const Symbolic) 
             plan.deinit(gpa);
         } else {
             errdefer plan.deinit(gpa);
-            numeric.tile_plane = try gpa.alloc(f64, n * tile_width);
+            numeric.tile_plane = try element.allocate(gpa, .real, n * tile_width);
             @memset(numeric.tile_plane, 0);
             numeric.tiles = plan;
         }
@@ -750,7 +746,7 @@ fn freePlanes(numeric: anytype, gpa: Allocator) void {
     inline for (.{ numeric.lower, numeric.upper, numeric.diagonal, numeric.work }) |plane| element.free(gpa, plane);
     if (numeric.tiles) |*plan| plan.deinit(gpa);
     numeric.tiles = null;
-    gpa.free(numeric.tile_plane);
+    element.free(gpa, numeric.tile_plane);
     numeric.tile_plane = &.{};
     gpa.free(numeric.deviations);
     numeric.deviations = &.{};
@@ -778,6 +774,7 @@ test {
     _ = @import("numbering.zig");
     _ = @import("independent_sets.zig");
     _ = @import("resume.zig");
+    _ = epoch_states;
     _ = @import("transversal.zig");
     _ = nested_dissection;
     _ = solve_forms;
@@ -1068,7 +1065,7 @@ test "each lane equals its own run alone at width 1, for every width and worker 
     // has an all-zero column (singular throughout); lane 3 holds a NaN in the first values
     // only (singular, then a first factor of its own); in the second values lane 5 has
     // node row 6 scaled down by 1e-7, so the pivot its first factor froze fails and it
-    // falls back.
+    // falls back. 75 lanes: a full chunk, one group at the target's full width, and a tail.
     const gpa = testing.allocator;
     var prng: std.Random.DefaultPrng = .init(0x1a4e5);
     const random = prng.random();
@@ -1076,7 +1073,7 @@ test "each lane equals its own run alone at width 1, for every width and worker 
     defer system.deinit(gpa);
     const pattern = system.assembly.pattern;
     const n = system.n;
-    const lane_count = 11;
+    const lane_count = 75;
     const first = try system.values(gpa, random, lane_count);
     defer gpa.free(first);
     const next = try system.values(gpa, random, lane_count);
@@ -1160,7 +1157,7 @@ test "a fallback that takes the steps its failed replay repeats is bitwise the f
     inline for (.{ element.Kind.real, element.Kind.complex }) |kind| for (0..60) |draw| {
         const side: u32 = 3 + @as(u32, @intCast(draw % 9));
         const shape = try gridValues(gpa, random, side, 1, .real);
-        gpa.free(shape.values);
+        element.free(gpa, shape.values);
         var assembly = shape.assembly;
         defer assembly.deinit(gpa);
         const pattern = assembly.pattern;
@@ -1670,7 +1667,7 @@ test "each complex lane equals its own run alone at width 1, factor, solve and t
     defer system.deinit(gpa);
     const pattern = system.assembly.pattern;
     const n = system.n;
-    const lane_count = 7;
+    const lane_count = 71;
     const first = try complexValues(system, gpa, random, lane_count);
     defer element.free(gpa, first.values);
     defer gpa.free(first.dense);

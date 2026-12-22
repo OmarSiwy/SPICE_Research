@@ -44,6 +44,11 @@ const Allocator = std.mem.Allocator;
 /// What one entry of a factor is.
 pub const Kind = enum(u8) { real, complex };
 
+/// The alignment of every plane: a cache line, so that no full-width load
+/// straddles two (tiles ran 1.06 to 1.08 times faster for it, lane groups
+/// up to 1.34; DECISIONS SO7).
+const alignment: std.mem.Alignment = .@"64";
+
 /// A complex value plane: the real parts in `re`, the imaginary parts in
 /// `im`, each with the layout of a real plane (`entry * lane_count + lane`).
 /// `Plane` is a slice, a constant slice or a GPU column.
@@ -82,15 +87,15 @@ pub fn lengthOf(plane: anytype) usize {
     };
 }
 
-/// A plane of `len` entries of `kind`, undefined. The caller owns it and
+/// A plane of `len` entries of `kind`, undefined, on a cache line. The caller owns it and
 /// must `free` it with `gpa`.
 pub fn allocate(gpa: Allocator, comptime kind: Kind, len: usize) Allocator.Error!Plane(kind) {
     switch (kind) {
-        .real => return gpa.alloc(f64, len),
+        .real => return gpa.alignedAlloc(f64, alignment, len),
         .complex => {
-            const re = try gpa.alloc(f64, len);
+            const re = try gpa.alignedAlloc(f64, alignment, len);
             errdefer gpa.free(re);
-            return .{ .re = re, .im = try gpa.alloc(f64, len) };
+            return .{ .re = re, .im = try gpa.alignedAlloc(f64, alignment, len) };
         },
     }
 }
@@ -106,11 +111,11 @@ pub fn empty(comptime kind: Kind) Plane(kind) {
 /// Frees a plane `allocate` or `List.toOwned` made, with the same `gpa`.
 pub fn free(gpa: Allocator, plane: anytype) void {
     switch (comptime kindOf(@TypeOf(plane))) {
-        .real => gpa.free(plane),
+        .real => freePart(gpa, plane),
         .complex => {
             assert(plane.re.len == plane.im.len);
-            gpa.free(plane.re);
-            gpa.free(plane.im);
+            freePart(gpa, plane.re);
+            freePart(gpa, plane.im);
         },
     }
 }
@@ -129,7 +134,7 @@ pub fn range(plane: anytype, start: usize, end: usize) @TypeOf(plane) {
 /// U, whose lengths are known only once the factor is done.
 pub fn List(comptime kind: Kind) type {
     return struct {
-        parts: [part_count]std.ArrayList(f64) = @splat(.empty),
+        parts: [part_count]std.array_list.Aligned(f64, alignment) = @splat(.empty),
 
         const Self = @This();
         const part_count = switch (kind) {
@@ -335,6 +340,14 @@ pub fn Complex(comptime F: type) type {
 comptime {
     assert(kindOf([]f64) == .real);
     assert(kindOf(Split([]const f64)) == .complex);
+}
+
+// ---- private ----
+
+/// Frees one part of a plane at the alignment it was allocated with.
+fn freePart(gpa: Allocator, part: []f64) void {
+    if (part.len == 0) return;
+    gpa.free(@as([]align(alignment.toByteUnits()) f64, @alignCast(part)));
 }
 
 // ---- tests ----

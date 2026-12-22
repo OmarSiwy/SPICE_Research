@@ -48,6 +48,7 @@ const registry = @import("registry");
 const small_signal = @import("small_signal");
 const laneIndex = core.lanes.laneIndex;
 const sparse_lu = solver.linear.sparse_lu;
+const Segment = small_signal.segments.Segment;
 const direct = solver.linear.direct;
 const parameters = small_signal.parameters;
 const Circuit = core.circuit.Circuit;
@@ -90,6 +91,88 @@ pub const Params = struct {
     output: core.UnknownId,
     /// The AC response's sensitivities instead of the DC output's; null for DC.
     alternating: ?Alternating = null,
+};
+
+/// What a segment's response and adjoint become in the sweep's rows: per
+/// frequency the frequency, zero, then each parameter's derivative
+/// `-y . (dY/dp X)`, `dY/dp` its own stamp plus the difference of the moved
+/// points' `G + jwC`; NaN for an undeclared one.
+const Derivatives = struct {
+    circuit: *const Circuit,
+    sweep: small_signal.Sweep,
+    omega: []const f64,
+    /// Per declared parameter, its step.
+    steps: []const f64,
+    /// `G` and `C` at the operating point, then at each parameter's two moved points.
+    conductance: Moved,
+    capacitance: Moved,
+    points: []f64,
+    stride: usize,
+
+    const Moved = struct {
+        pattern: core.pattern.Pattern,
+        values: []const f64,
+
+        /// Adds `scale (M+ - M-) x` of parameter `index` to `out`, turned by
+        /// `j` when `turned` (a capacitance), where M+ and M- are the matrix
+        /// at the parameter's two moved points.
+        fn addDifference(moved: Moved, comptime turned: bool, index: usize, declared: usize, scale: [2]f64, x: [2][]const f64, out: [2][]f64) void {
+            const plus = 1 + 2 * index;
+            const count = 1 + 2 * declared;
+            for (0..x[0].len) |column| for (moved.pattern.column_starts[column]..moved.pattern.column_starts[column + 1]) |slot| {
+                const difference = (moved.values[laneIndex(slot, plus, count)] - moved.values[laneIndex(slot, plus + 1, count)]) * scale[0];
+                const row = moved.pattern.row_of[slot].index();
+                if (turned) {
+                    const c = difference * scale[1];
+                    out[0][row] -= c * x[1][column];
+                    out[1][row] += c * x[0][column];
+                } else {
+                    out[0][row] += difference * x[0][column];
+                    out[1][row] += difference * x[1][column];
+                }
+            };
+        }
+    };
+
+    fn publish(derivatives: Derivatives, segment: Segment) void {
+        const n = segment.unknowns;
+        const scratch = segment.scratch;
+        const phasor = [2][]f64{ scratch[0..n], scratch[n .. 2 * n] };
+        const adjoint = [2][]f64{ scratch[2 * n .. 3 * n], scratch[3 * n .. 4 * n] };
+        const own = [2][]f64{ scratch[4 * n .. 5 * n], scratch[5 * n .. 6 * n] };
+        const shift = [2][]f64{ scratch[6 * n .. 7 * n], scratch[7 * n .. 8 * n] };
+        for (0..segment.count) |lane| {
+            const frequency = segment.first + lane;
+            const w = derivatives.omega[frequency];
+            const out = derivatives.points[frequency * derivatives.stride ..][0..derivatives.stride];
+            @memset(out, std.math.nan(f64));
+            out[0..2].* = .{ derivatives.sweep.frequency(@intCast(frequency)), 0 };
+            for (0..n) |unknown| {
+                const at = laneIndex(unknown, lane, segment.lanes);
+                phasor[0][unknown] = segment.solution(0).re[at];
+                phasor[1][unknown] = segment.solution(0).im[at];
+                adjoint[0][unknown] = segment.solution(1).re[at];
+                adjoint[1][unknown] = segment.solution(1).im[at];
+            }
+            for (derivatives.steps, 0..) |step, index| {
+                parameters.admittanceSlope(derivatives.circuit, parameters.at(derivatives.circuit, @intCast(index)), w, .{ phasor[0], phasor[1] }, own);
+                // (G+ - G-) / 2h X and w (C+ - C-) / 2h X, slot by slot.
+                for (shift) |part| @memset(part, 0);
+                const scale = [2]f64{ 1 / (2 * step), w };
+                derivatives.conductance.addDifference(false, index, derivatives.steps.len, scale, .{ phasor[0], phasor[1] }, shift);
+                derivatives.capacitance.addDifference(true, index, derivatives.steps.len, scale, .{ phasor[0], phasor[1] }, shift);
+                var re: f64 = 0;
+                var im: f64 = 0;
+                for (adjoint[0], adjoint[1], own[0], own[1], shift[0], shift[1]) |y_re, y_im, own_re, own_im, shift_re, shift_im| {
+                    const v_re = own_re + shift_re;
+                    const v_im = own_im + shift_im;
+                    re += y_re * v_re - y_im * v_im;
+                    im += y_re * v_im + y_im * v_re;
+                }
+                out[2 + 2 * index ..][0..2].* = .{ -re, -im };
+            }
+        }
+    }
 };
 
 /// The relative step of the central difference that moves the devices'
@@ -214,17 +297,12 @@ fn one(comptime T: type, gpa: Allocator, context: Context(T), row: Params, point
     @memset(adjoint, 0);
     adjoint[row.output.index()] = 1;
     sparse_lu.solveTransposed(&numeric, adjoint, context.pool, context.width);
-    var solves: u64 = 1;
     for (0..declared) |index| {
-        const slope = planes[2 * index * n ..][0..n];
-        const move = planes[(2 * index + 1) * n ..][0..n];
-        parameters.residualSlope(circuit, parameters.at(circuit, @intCast(index)), point, slope);
-        if (row.alternating == null) continue;
-        for (move, slope) |*value, s| value.* = -s;
-        sparse_lu.solve(&numeric, move, context.pool, context.width);
-        solves += 1;
+        parameters.residualSlope(circuit, parameters.at(circuit, @intCast(index)), point, planes[2 * index * n ..][0..n]);
     }
-    probe.end(solved, site.io, site.ledger, site.worker, site.query, .solve, solves);
+    const moved = row.alternating != null and declared > 0;
+    if (moved) try moves(gpa, &numeric, planes, n, declared, context.pool, context.width);
+    probe.end(solved, site.io, site.ledger, site.worker, site.query, .solve, if (moved) 1 + @as(u64, declared) else 1);
 
     if (row.alternating) |alternating| return try respond(T, gpa, context, row.output, alternating, point, planes[0 .. 2 * @as(usize, declared) * n], out);
     const published = probe.begin(site.io);
@@ -239,19 +317,37 @@ fn one(comptime T: type, gpa: Allocator, context: Context(T), row: Params, point
     return true;
 }
 
-/// The AC part of `one`: the moved points' `G` and `C`, then per frequency
-/// the response, the adjoint and each parameter's derivative, appended to
-/// `out` as rows. `slopes` holds `df/dp` and `dx/dp` of each declared
-/// parameter; only those have moved points.
+/// `dx/dp = -G^-1 df/dp` of every declared parameter: `planes` holds each
+/// one's `df/dp`, and beside it room for the result. The parameters are
+/// lanes of one solve on the one factor of `numeric` (`solveShared`), or,
+/// where that lane holds a factor of its own, solved in turn; the bits are the same.
+fn moves(gpa: Allocator, numeric: *sparse_lu.Numeric, planes: []f64, n: usize, declared: u32, pool: *exec.Pool, width: exec.Width) Allocator.Error!void {
+    const together = try gpa.alloc(f64, 2 * n * declared);
+    defer gpa.free(together);
+    const rhs = together[0 .. n * declared];
+    for (0..n) |unknown| for (0..declared) |index| {
+        rhs[laneIndex(unknown, index, declared)] = -planes[2 * index * n + unknown];
+    };
+    const shared = sparse_lu.solveShared(numeric, rhs, together[n * declared ..], declared, pool, width);
+    for (0..declared) |index| {
+        const move = planes[(2 * index + 1) * n ..][0..n];
+        for (move, 0..) |*value, unknown| value.* = rhs[laneIndex(unknown, index, declared)];
+        if (!shared) sparse_lu.solve(numeric, move, pool, width);
+    }
+}
+
+/// The AC part of `one`: the moved points' `G` and `C`, then every
+/// frequency through the segment driver (`small_signal.segments`): the
+/// response and the adjoint, and each parameter's derivative written into
+/// `out`'s rows by the worker that solved them. `slopes` holds `df/dp` and
+/// `dx/dp` of each declared parameter; only those have moved points.
 fn respond(comptime T: type, gpa: Allocator, context: Context(T), output: core.UnknownId, alternating: Alternating, point: []const f64, slopes: []const f64, out: *std.ArrayList(f64)) Allocator.Error!bool {
     const site = context.site;
     const circuit = context.circuit;
     const system = context.system;
     const n: usize = system.unknown_count;
     const declared = parameters.declaredCount(circuit);
-    const undeclared = parameters.count(circuit) - declared;
     const frequencies = alternating.sweep.count();
-    const slots: usize = system.conductance.pattern.slotCount();
     assert(alternating.source.index() < system.source_rows.len);
 
     // The operating point, then each declared parameter's point moved by +h dx/dp and -h dx/dp.
@@ -273,107 +369,40 @@ fn respond(comptime T: type, gpa: Allocator, context: Context(T), output: core.U
             moved.set(1 + 2 * index + side, shifted);
         }
     }
-    const omega = try gpa.alloc(f64, 2 * @as(usize, frequencies));
+    const omega = try gpa.alloc(f64, frequencies);
     defer gpa.free(omega);
-    const point_of_lane = try gpa.alloc(u32, frequencies);
-    defer gpa.free(point_of_lane);
-    @memset(point_of_lane, 0);
-    for (0..frequencies) |index| omega[index] = 2 * std.math.pi * alternating.sweep.frequency(@intCast(index));
-    const values = try sparse_lu.allocatePlane(gpa, .complex, slots * frequencies);
-    defer sparse_lu.freePlane(gpa, values);
-    const response = try sparse_lu.allocatePlane(gpa, .complex, 2 * n * frequencies);
-    defer sparse_lu.freePlane(gpa, response);
-    var numeric: sparse_lu.ComplexNumeric = try .init(gpa, frequencies);
-    defer numeric.deinit(gpa);
-    const scratch = try gpa.alloc(f64, 6 * n);
-    defer gpa.free(scratch);
+    for (omega, 0..) |*w, index| w.* = 2 * std.math.pi * alternating.sweep.frequency(@intCast(index));
+    const stride = 2 * (1 + @as(usize, parameters.count(circuit)));
+    const points = try out.addManyAsSlice(gpa, stride * frequencies);
+    errdefer out.shrinkRetainingCapacity(out.items.len - points.len);
     probe.end(gathered, site.io, site.ledger, site.worker, site.query, .schedule, moved_count);
 
     moved.evaluate(circuit, context.layout, system, context.pool, context.width, site);
 
-    const assembled = probe.begin(site.io);
-    small_signal.admittance.fill(.{
-        .point_count = moved_count,
-        .conductance_slots = @intCast(slots),
-        .conductance = moved.conductance(),
-        .capacitance = moved.capacitance(),
-        .capacitance_slots = system.capacitance_slots,
-    }, point_of_lane, omega[0..frequencies], values);
-    @memset(response.re, 0);
-    @memset(response.im, 0);
-    const forward: sparse_lu.Split([]f64) = .{ .re = response.re[0 .. n * frequencies], .im = response.im[0 .. n * frequencies] };
-    const adjoint: sparse_lu.Split([]f64) = .{ .re = response.re[n * frequencies ..], .im = response.im[n * frequencies ..] };
-    for (0..frequencies) |lane| {
-        forward.re[laneIndex(system.source_rows[alternating.source.index()], lane, frequencies)] = 1;
-        adjoint.re[laneIndex(output.index(), lane, frequencies)] = 1;
-    }
-    probe.end(assembled, site.io, site.ledger, site.worker, site.query, .assemble, @as(u64, slots + n) * frequencies);
-
-    const factored = probe.begin(site.io);
+    const ordered = probe.begin(site.io);
     var order: small_signal.Order = try .init(gpa, context.linear.sparse_lu.symbolic, moved.conductance(), 0, moved_count, context.accuracy, context.pool);
     defer order.deinit(gpa);
-    const pairs = try sparse_lu.factor(order.symbolic(), &numeric, .{ .re = values.re, .im = values.im }, .of(context.accuracy), gpa, context.pool, context.width);
-    probe.end(factored, site.io, site.ledger, site.worker, site.query, .factor, pairs);
+    probe.end(ordered, site.io, site.ledger, site.worker, site.query, .factor, system.conductance.pattern.slotCount());
 
-    const solved = probe.begin(site.io);
-    sparse_lu.solve(&numeric, forward, context.pool, context.width);
-    sparse_lu.solveTransposed(&numeric, adjoint, context.pool, context.width);
-    probe.end(solved, site.io, site.ledger, site.worker, site.query, .solve, 2 * @as(u64, frequencies));
-
-    // Per frequency and parameter: -y . (dY/dp X), dY/dp the parameter's own
-    // stamp plus the difference of the moved points' G + jwC.
-    const published = probe.begin(site.io);
-    const phasor = [2][]f64{ scratch[0..n], scratch[n .. 2 * n] };
-    const own = [2][]f64{ scratch[2 * n .. 3 * n], scratch[3 * n .. 4 * n] };
-    const shift = [2][]f64{ scratch[4 * n .. 5 * n], scratch[5 * n .. 6 * n] };
-    const conductance = moved.conductance();
-    const capacitance = moved.capacitance();
-    const pattern = system.conductance.pattern;
-    try out.ensureUnusedCapacity(gpa, 2 * (1 + @as(usize, declared) + undeclared) * frequencies);
-    var factored_all = true;
-    for (0..frequencies) |lane| {
-        out.appendSliceAssumeCapacity(&.{ alternating.sweep.frequency(@intCast(lane)), 0 });
-        for (0..n) |unknown| {
-            phasor[0][unknown] = forward.re[laneIndex(unknown, lane, frequencies)];
-            phasor[1][unknown] = forward.im[laneIndex(unknown, lane, frequencies)];
-        }
-        for (0..declared) |index| {
-            parameters.admittanceSlope(circuit, parameters.at(circuit, @intCast(index)), omega[lane], .{ phasor[0], phasor[1] }, own);
-            // (G+ - G-) / 2h X and w (C+ - C-) / 2h X, slot by slot.
-            for (shift) |part| @memset(part, 0);
-            const plus = 1 + 2 * index;
-            const minus = plus + 1;
-            const scale = 1 / (2 * steps[index]);
-            for (0..n) |column| for (pattern.column_starts[column]..pattern.column_starts[column + 1]) |slot| {
-                const g = (conductance[laneIndex(slot, plus, moved_count)] - conductance[laneIndex(slot, minus, moved_count)]) * scale;
-                const r = pattern.row_of[slot].index();
-                shift[0][r] += g * phasor[0][column];
-                shift[1][r] += g * phasor[1][column];
-            };
-            const reactive_pattern = system.capacitance.pattern;
-            for (0..n) |column| for (reactive_pattern.column_starts[column]..reactive_pattern.column_starts[column + 1]) |slot| {
-                const c = (capacitance[laneIndex(slot, plus, moved_count)] - capacitance[laneIndex(slot, minus, moved_count)]) * scale * omega[lane];
-                const r = reactive_pattern.row_of[slot].index();
-                shift[0][r] -= c * phasor[1][column];
-                shift[1][r] += c * phasor[0][column];
-            };
-            var re: f64 = 0;
-            var im: f64 = 0;
-            for (0..n) |unknown| {
-                const y_re = adjoint.re[laneIndex(unknown, lane, frequencies)];
-                const y_im = adjoint.im[laneIndex(unknown, lane, frequencies)];
-                const v_re = own[0][unknown] + shift[0][unknown];
-                const v_im = own[1][unknown] + shift[1][unknown];
-                re += y_re * v_re - y_im * v_im;
-                im += y_re * v_im + y_im * v_re;
-            }
-            out.appendSliceAssumeCapacity(&.{ -re, -im });
-        }
-        out.appendNTimesAssumeCapacity(std.math.nan(f64), 2 * @as(usize, undeclared));
-        factored_all = factored_all and !numeric.singular[lane];
-    }
-    probe.end(published, site.io, site.ledger, site.worker, site.query, .output, @as(u64, frequencies) * (declared + undeclared) * 2 * @sizeOf(f64));
-    return factored_all;
+    const derivatives: Derivatives = .{
+        .circuit = circuit,
+        .sweep = alternating.sweep,
+        .omega = omega,
+        .steps = steps,
+        .conductance = .{ .pattern = system.conductance.pattern, .values = moved.conductance() },
+        .capacitance = .{ .pattern = system.capacitance.pattern, .values = moved.capacitance() },
+        .points = points,
+        .stride = stride,
+    };
+    return small_signal.segments.run(gpa, context.pool, context.width, site, .{
+        .points = moved.jacobians(system),
+        .point = 0,
+        .order = order.symbolic(),
+        .pivoting = .of(context.accuracy),
+        .omega = omega,
+        .drives = &.{ .{ .row = system.source_rows[alternating.source.index()] }, .{ .side = .transposed, .row = output.index() } },
+        .scratch = 8 * n,
+    }, derivatives, Derivatives.publish);
 }
 
 /// The value of a declared parameter in the circuit, in its units. A step

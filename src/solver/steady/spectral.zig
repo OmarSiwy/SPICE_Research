@@ -7,7 +7,10 @@
 //! to harmonics, where `G + jkwC` decouples, and back. Plane layout: each
 //! entry's samples (or harmonics) adjacent, `[entry * S + sample]`, the
 //! lanes of a stage or a factor. Every sum runs in index order, so a
-//! transform's bytes depend on its input alone.
+//! transform's bytes depend on its input alone. A transform's outputs are
+//! its lanes: each input goes to a vector of sums at once, times a row of a
+//! table of roots, which holds what a remainder per term would look up
+//! (DECISIONS SO9).
 //! Cites: circuit-sim-by-hand `analyses/07-harmonic-balance.md` section 1
 //! (the spectral differentiation matrix `D` on the samples, the Jacobian
 //! `diag(g_n) + D diag(c_n)`) and `scripts/s05_hb.py` (`Dmat`, odd `S`);
@@ -16,8 +19,9 @@
 //!
 //! Contents:
 //! - `pub const samples_max`: the most samples one period holds.
-//! - `pub const Roots = struct`: the unit roots of one sample count, caller-owned.
+//! - `pub const Roots = struct`: the unit roots of one sample count as tables, caller-owned.
 //!     - `pub fn fill(roots: Roots) void`
+//! - `pub fn rowStride(samples: usize) usize`, `pub fn tableSize(samples: usize) usize`: the tables' layout.
 //! - `pub fn harmonicOf(samples: u32, index: u32) i32`: the harmonic number a transform's index holds.
 //! - `pub fn differentiation(samples: u32, omega: f64, out: []f64) void`: `D`, row by row.
 //! - `pub fn forwardReal(roots: Roots, x: []const f64, out: Split([]f64)) void`
@@ -33,25 +37,69 @@ const Split = @import("../linear/sparse_lu/root.zig").Split;
 /// shooting orbit of 401 steps. `D` is dense, `S^2` values.
 pub const samples_max = 401;
 
-/// The unit roots `exp(-2 pi j m / S)` of one sample count, `m = 0 .. S-1`,
-/// in two caller-owned arrays of `S` values each.
+/// The unit roots `exp(-2 pi j k n / S)` of one sample count as two
+/// caller-owned tables, each `tableSize(S)` values: a row of `rowStride(S)`
+/// per sample `n`, the harmonic index `k` along it. Symmetric in `k` and
+/// `n`, so a row serves either direction.
 pub const Roots = struct {
+    samples: u32,
     cos: []f64,
     sin: []f64,
 
-    /// Writes the roots: `cos[m] = cos(2 pi m / S)`, `sin[m] = sin(2 pi m / S)`.
-    /// Asserts two arrays of one length, at most `samples_max`.
+    /// Writes the tables: `cos(2 pi m / S)` and `sin(2 pi m / S)` with `m =
+    /// k n mod S`, zero past the last index of a row.
+    /// Asserts the tables' sizes and at most `samples_max` samples.
     pub fn fill(roots: Roots) void {
-        assert(roots.cos.len == roots.sin.len);
-        assert(roots.cos.len <= samples_max);
-        const s: f64 = @floatFromInt(roots.cos.len);
-        for (roots.cos, roots.sin, 0..) |*c, *sn, m| {
+        const samples: usize = roots.samples;
+        assert(samples >= 1);
+        assert(samples <= samples_max);
+        assert(roots.cos.len == tableSize(samples));
+        assert(roots.sin.len == roots.cos.len);
+        const stride = rowStride(samples);
+        const s: f64 = @floatFromInt(samples);
+        @memset(roots.cos, 0);
+        @memset(roots.sin, 0);
+        for (0..samples) |m| {
             const angle = 2 * std.math.pi * @as(f64, @floatFromInt(m)) / s;
-            c.* = @cos(angle);
-            sn.* = @sin(angle);
+            // Row 1 holds every root in order; the other rows pick from it.
+            const row = if (samples == 1) 0 else stride;
+            roots.cos[row + m] = @cos(angle);
+            roots.sin[row + m] = @sin(angle);
+        }
+        for (0..samples) |n| {
+            if (n == 1) continue;
+            for (0..samples) |k| {
+                const m = (k * n) % samples;
+                const row = if (samples == 1) 0 else stride;
+                roots.cos[n * stride + k] = roots.cos[row + m];
+                roots.sin[n * stride + k] = roots.sin[row + m];
+            }
         }
     }
 };
+
+/// What a transform's terms are.
+const Terms = enum {
+    /// Real samples to harmonics: `x cos`, `-x sin`.
+    forward_real,
+    /// Harmonics to real samples, the first harmonic counted once and the others twice.
+    inverse_real,
+    /// Complex to complex, the sine times `sign`.
+    complex,
+};
+
+/// The sums a transform carries at once, and the multiple its rows are padded to.
+const block = 8;
+
+/// Values a row of a table of `samples` columns takes: whole vectors.
+pub fn rowStride(samples: usize) usize {
+    return std.mem.alignForward(usize, samples, block);
+}
+
+/// Values a table of `samples` rows and columns takes.
+pub fn tableSize(samples: usize) usize {
+    return samples * rowStride(samples);
+}
 
 /// The harmonic number transform index `index` holds among `samples`:
 /// `0, 1, ..., S/2` then the negative ones, as a discrete transform orders
@@ -96,24 +144,18 @@ pub fn differentiation(samples: u32, omega: f64, out: []f64) void {
 /// waveform's negative harmonics are the conjugates. Allocates nothing.
 /// Asserts whole entries and `H <= S/2 + 1`.
 pub fn forwardReal(roots: Roots, x: []const f64, out: Split([]f64)) void {
-    const samples = roots.cos.len;
+    const samples: usize = roots.samples;
     assert(x.len % samples == 0);
     const entries = x.len / samples;
     const harmonics = out.re.len / entries;
     assert(out.re.len == entries * harmonics);
+    assert(out.im.len == out.re.len);
     assert(2 * (harmonics - 1) <= samples);
     const scale = 1 / @as(f64, @floatFromInt(samples));
-    for (0..entries) |entry| for (0..harmonics) |k| {
-        var re: f64 = 0;
-        var im: f64 = 0;
-        for (x[entry * samples ..][0..samples], 0..) |value, n| {
-            const m = (k * n) % samples;
-            re += value * roots.cos[m];
-            im -= value * roots.sin[m];
-        }
-        out.re[entry * harmonics + k] = re * scale;
-        out.im[entry * harmonics + k] = im * scale;
-    };
+    for (0..entries) |entry| {
+        const row = x[entry * samples ..][0..samples];
+        sumEntry(.forward_real, roots, .{ .re = row, .im = row }, .{ .re = out.re[entry * harmonics ..][0..harmonics], .im = out.im[entry * harmonics ..][0..harmonics] }, 1, scale);
+    }
 }
 
 /// The real samples `x_n = Re X_0 + 2 sum_(k>=1) Re(X_k exp(jk 2 pi n / S))`
@@ -121,21 +163,17 @@ pub fn forwardReal(roots: Roots, x: []const f64, out: Split([]f64)) void {
 /// on an odd sample count. Allocates nothing. Asserts whole entries, an odd
 /// `S` and `H = (S + 1) / 2`.
 pub fn inverseReal(roots: Roots, in: Split([]const f64), out: []f64) void {
-    const samples = roots.cos.len;
+    const samples: usize = roots.samples;
     assert(samples % 2 == 1);
     assert(out.len % samples == 0);
     const entries = out.len / samples;
     const harmonics = (samples + 1) / 2;
     assert(in.re.len == entries * harmonics);
-    for (0..entries) |entry| for (0..samples) |n| {
-        const row = entry * harmonics;
-        var value = in.re[row];
-        for (1..harmonics) |k| {
-            const m = (k * n) % samples;
-            value += 2 * (in.re[row + k] * roots.cos[m] - in.im[row + k] * roots.sin[m]);
-        }
-        out[entry * samples + n] = value;
-    };
+    assert(in.im.len == in.re.len);
+    for (0..entries) |entry| {
+        const row = out[entry * samples ..][0..samples];
+        sumEntry(.inverse_real, roots, .{ .re = in.re[entry * harmonics ..][0..harmonics], .im = in.im[entry * harmonics ..][0..harmonics] }, .{ .re = row, .im = row }, 1, 1);
+    }
 }
 
 /// The harmonics of every entry's `S` complex samples, transform index
@@ -143,7 +181,7 @@ pub fn inverseReal(roots: Roots, in: Split([]const f64), out: []f64) void {
 /// exp(-j 2 pi i n / S)`. Allocates nothing. Asserts planes of one length,
 /// whole entries.
 pub fn forward(roots: Roots, x: Split([]const f64), out: Split([]f64)) void {
-    transform(roots, x, out, -1, 1 / @as(f64, @floatFromInt(roots.cos.len)));
+    transform(roots, x, out, -1, 1 / @as(f64, @floatFromInt(roots.samples)));
 }
 
 /// The complex samples `x_n = sum_i X_i exp(j 2 pi i n / S)` of every
@@ -163,33 +201,81 @@ fn sumRow(row: []const f64) f64 {
 
 /// `out_i = scale sum_n in_n exp(sign j 2 pi i n / S)` per entry.
 fn transform(roots: Roots, in: Split([]const f64), out: Split([]f64), sign: f64, scale: f64) void {
-    const samples = roots.cos.len;
+    const samples: usize = roots.samples;
     assert(in.re.len == in.im.len);
     assert(out.re.len == in.re.len);
     assert(out.im.len == in.re.len);
     assert(in.re.len % samples == 0);
-    for (0..in.re.len / samples) |entry| for (0..samples) |i| {
-        var re: f64 = 0;
-        var im: f64 = 0;
+    for (0..in.re.len / samples) |entry| {
         const row = entry * samples;
-        for (0..samples) |n| {
-            const m = (i * n) % samples;
-            const c = roots.cos[m];
-            const s = sign * roots.sin[m];
-            re += in.re[row + n] * c - in.im[row + n] * s;
-            im += in.re[row + n] * s + in.im[row + n] * c;
+        sumEntry(.complex, roots, .{ .re = in.re[row..][0..samples], .im = in.im[row..][0..samples] }, .{ .re = out.re[row..][0..samples], .im = out.im[row..][0..samples] }, sign, scale);
+    }
+}
+
+/// One entry's transform: every input in index order, times its row of the
+/// table, added to a vector of sums per block of outputs; four blocks at a
+/// time, then one. `.inverse_real` writes `out.re` alone.
+fn sumEntry(comptime terms: Terms, roots: Roots, in: Split([]const f64), out: Split([]f64), sign: f64, scale: f64) void {
+    const stride = rowStride(roots.samples);
+    const outputs = out.re.len;
+    assert(outputs <= roots.samples);
+    var first: usize = 0;
+    while (first < outputs) {
+        if (first + 3 * block < outputs) {
+            sumBlocks(terms, 4, roots, stride, in, out, first, sign, scale);
+            first += 4 * block;
+        } else {
+            sumBlocks(terms, 1, roots, stride, in, out, first, sign, scale);
+            first += block;
         }
-        out.re[row + i] = re * scale;
-        out.im[row + i] = im * scale;
-    };
+    }
+}
+
+/// Outputs `first .. first + blocks * block` of `sumEntry`, those past the last dropped.
+inline fn sumBlocks(comptime terms: Terms, comptime blocks: comptime_int, roots: Roots, stride: usize, in: Split([]const f64), out: Split([]f64), first: usize, sign: f64, scale: f64) void {
+    const V = @Vector(block, f64);
+    const start: f64 = if (terms == .inverse_real) in.re[0] else 0;
+    var re: [blocks]V = @splat(@splat(start));
+    var im: [blocks]V = @splat(@splat(0));
+    const signs: V = @splat(sign);
+    const twice: V = @splat(2);
+    for (@intFromBool(terms == .inverse_real)..in.re.len) |input| {
+        const a: V = @splat(in.re[input]);
+        const b: V = @splat(in.im[input]);
+        const row = input * stride + first;
+        inline for (&re, &im, 0..) |*sum_re, *sum_im, at| {
+            const cos: V = roots.cos[row + at * block ..][0..block].*;
+            const sin: V = roots.sin[row + at * block ..][0..block].*;
+            switch (terms) {
+                .forward_real => {
+                    sum_re.* += a * cos;
+                    sum_im.* -= a * sin;
+                },
+                .inverse_real => sum_re.* += twice * (a * cos - b * sin),
+                .complex => {
+                    const turned = signs * sin;
+                    sum_re.* += a * cos - b * turned;
+                    sum_im.* += a * turned + b * cos;
+                },
+            }
+        }
+    }
+    const count = @min(blocks * block, out.re.len - first);
+    const scales: V = @splat(scale);
+    inline for (&re, &im) |*sum_re, *sum_im| {
+        sum_re.* *= scales;
+        sum_im.* *= scales;
+    }
+    @memcpy(out.re[first..][0..count], @as(*const [blocks * block]f64, @ptrCast(&re))[0..count]);
+    if (terms != .inverse_real) @memcpy(out.im[first..][0..count], @as(*const [blocks * block]f64, @ptrCast(&im))[0..count]);
 }
 
 // ---- tests ----
 
 const testing = std.testing;
 
-fn rootsOf(comptime samples: usize, cos: *[samples]f64, sin: *[samples]f64) Roots {
-    const roots: Roots = .{ .cos = cos, .sin = sin };
+fn rootsOf(comptime samples: usize, cos: *[tableSize(samples)]f64, sin: *[tableSize(samples)]f64) Roots {
+    const roots: Roots = .{ .samples = samples, .cos = cos, .sin = sin };
     roots.fill();
     return roots;
 }
@@ -221,8 +307,8 @@ test "a real waveform's harmonics are its cosine and sine amplitudes, and the in
     // (X_k = (a_k - j b_k) / 2), every other harmonic zero; the round trip is exact
     // to rounding.
     const samples = 7;
-    var cos: [samples]f64 = undefined;
-    var sin: [samples]f64 = undefined;
+    var cos: [tableSize(samples)]f64 = undefined;
+    var sin: [tableSize(samples)]f64 = undefined;
     const roots = rootsOf(samples, &cos, &sin);
     var x: [samples]f64 = undefined;
     for (&x, 0..) |*value, n| {
@@ -247,8 +333,8 @@ test "the complex transform's inverse returns its samples, and index S-1 holds h
     // Oracle: exp(-j t) samples have their only harmonic at -1, which a transform of 5
     // samples orders at index 4; the round trip is exact to rounding.
     const samples = 5;
-    var cos: [samples]f64 = undefined;
-    var sin: [samples]f64 = undefined;
+    var cos: [tableSize(samples)]f64 = undefined;
+    var sin: [tableSize(samples)]f64 = undefined;
     const roots = rootsOf(samples, &cos, &sin);
     var x_re: [samples]f64 = undefined;
     var x_im: [samples]f64 = undefined;
@@ -271,5 +357,79 @@ test "the complex transform's inverse returns its samples, and index S-1 holds h
     for (x_re, x_im, b_re, b_im) |a, b, c, d| {
         try testing.expectApproxEqAbs(a, c, 1e-15);
         try testing.expectApproxEqAbs(b, d, 1e-15);
+    }
+}
+
+test "every transform is bitwise the sum written out term by term, at counts around the blocks" {
+    // Oracle: the definitions with a remainder per term, in index order, on random planes
+    // of three entries: 3 to 67 samples, odd and even where the transform allows it.
+    const gpa = testing.allocator;
+    var prng: std.Random.DefaultPrng = .init(0x5bec);
+    const random = prng.random();
+    for ([_]u32{ 3, 4, 7, 8, 9, 16, 17, 31, 33, 65, 67 }) |samples| {
+        const plane = 3 * @as(usize, samples);
+        const harmonics = samples / 2 + 1;
+        const memory = try gpa.alloc(f64, 2 * tableSize(samples) + 6 * plane);
+        defer gpa.free(memory);
+        const roots: Roots = .{ .samples = samples, .cos = memory[0..tableSize(samples)], .sin = memory[tableSize(samples)..][0..tableSize(samples)] };
+        roots.fill();
+        var planes: [6][]f64 = undefined;
+        for (&planes, 0..) |*part, at| part.* = memory[2 * tableSize(samples) + at * plane ..][0..plane];
+        for (planes[0], planes[1]) |*a, *b| {
+            a.* = random.float(f64) - 0.5;
+            b.* = random.float(f64) - 0.5;
+        }
+        const rootOf = struct {
+            fn of(table: Roots, k: usize, n: usize) [2]f64 {
+                const angle = 2 * std.math.pi * @as(f64, @floatFromInt((k * n) % table.samples)) / @as(f64, @floatFromInt(table.samples));
+                return .{ @cos(angle), @sin(angle) };
+            }
+        }.of;
+        const in: Split([]const f64) = .{ .re = planes[0], .im = planes[1] };
+        for ([_]f64{ -1, 1 }) |sign| {
+            const scale = if (sign < 0) 1 / @as(f64, @floatFromInt(samples)) else 1;
+            for (0..3) |entry| for (0..samples) |i| {
+                var re: f64 = 0;
+                var im: f64 = 0;
+                for (0..samples) |n| {
+                    const root = rootOf(roots, i, n);
+                    const s = sign * root[1];
+                    re += in.re[entry * samples + n] * root[0] - in.im[entry * samples + n] * s;
+                    im += in.re[entry * samples + n] * s + in.im[entry * samples + n] * root[0];
+                }
+                planes[2][entry * samples + i] = re * scale;
+                planes[3][entry * samples + i] = im * scale;
+            };
+            if (sign < 0) forward(roots, in, .{ .re = planes[4], .im = planes[5] }) else inverse(roots, in, .{ .re = planes[4], .im = planes[5] });
+            try testing.expectEqualSlices(u64, @ptrCast(planes[2]), @ptrCast(planes[4]));
+            try testing.expectEqualSlices(u64, @ptrCast(planes[3]), @ptrCast(planes[5]));
+        }
+        const scale = 1 / @as(f64, @floatFromInt(samples));
+        for (0..3) |entry| for (0..harmonics) |k| {
+            var re: f64 = 0;
+            var im: f64 = 0;
+            for (0..samples) |n| {
+                const root = rootOf(roots, k, n);
+                re += in.re[entry * samples + n] * root[0];
+                im -= in.re[entry * samples + n] * root[1];
+            }
+            planes[2][entry * harmonics + k] = re * scale;
+            planes[3][entry * harmonics + k] = im * scale;
+        };
+        const kept = 3 * harmonics;
+        forwardReal(roots, in.re, .{ .re = planes[4][0..kept], .im = planes[5][0..kept] });
+        try testing.expectEqualSlices(u64, @ptrCast(planes[2][0..kept]), @ptrCast(planes[4][0..kept]));
+        try testing.expectEqualSlices(u64, @ptrCast(planes[3][0..kept]), @ptrCast(planes[5][0..kept]));
+        if (samples % 2 == 0) continue;
+        for (0..3) |entry| for (0..samples) |n| {
+            var value = planes[2][entry * harmonics];
+            for (1..harmonics) |k| {
+                const root = rootOf(roots, k, n);
+                value += 2 * (planes[2][entry * harmonics + k] * root[0] - planes[3][entry * harmonics + k] * root[1]);
+            }
+            planes[4][entry * samples + n] = value;
+        };
+        inverseReal(roots, .{ .re = planes[2][0..kept], .im = planes[3][0..kept] }, planes[5]);
+        try testing.expectEqualSlices(u64, @ptrCast(planes[4]), @ptrCast(planes[5]));
     }
 }

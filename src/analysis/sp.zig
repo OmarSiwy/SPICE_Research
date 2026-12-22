@@ -46,7 +46,7 @@ const techniques = @import("techniques");
 const registry = @import("registry");
 const small_signal = @import("small_signal");
 const laneIndex = core.lanes.laneIndex;
-const sparse_lu = solver.linear.sparse_lu;
+const Segment = small_signal.segments.Segment;
 const direct = solver.linear.direct;
 const Circuit = core.circuit.Circuit;
 
@@ -92,6 +92,40 @@ pub const column_names = [_][]const u8{
 
 /// A complex number.
 const Complex = std.math.Complex(f64);
+
+/// Where a sweep's rows go: per frequency the frequency, zero, then the
+/// twelve parameters of `column_names`, complex.
+const Rows = struct {
+    /// The ports' branch rows.
+    ports: [2]u32,
+    impedance: f64,
+    hertz: []const f64,
+    points: []f64,
+
+    fn publish(rows: Rows, segment: Segment) void {
+        const stride = 2 * (1 + column_names.len);
+        for (0..segment.count) |lane| {
+            // y_ij: the current into port i, minus its branch current, per volt at port j.
+            var y: [2][2]Complex = undefined;
+            for (rows.ports, 0..) |port, i| for (0..2) |j| {
+                const drive = segment.solution(j);
+                const at = laneIndex(port, lane, segment.lanes);
+                y[i][j] = .init(-drive.re[at], -drive.im[at]);
+            };
+            const z = inverse(y);
+            const scaled = scale(y, rows.impedance);
+            const s = product(inverse(plusIdentity(scaled, 1)), plusIdentity(scaled, -1));
+            const out = rows.points[(segment.first + lane) * stride ..][0..stride];
+            out[0..2].* = .{ rows.hertz[segment.first + lane], 0 };
+            var next: usize = 2;
+            for ([_][2][2]Complex{ y, z, s }) |matrix| for (matrix) |matrix_row| for (matrix_row) |entry| {
+                out[next..][0..2].* = .{ entry.re, entry.im };
+                next += 2;
+            };
+            assert(next == stride);
+        }
+    }
+};
 
 /// What a two-port sweep publishes: the frequency and twelve parameters, complex.
 pub fn schema(circuit: *const Circuit) core.QuerySchema {
@@ -186,88 +220,40 @@ pub fn publish(arena: Allocator, circuit: *const Circuit, params: Params, points
 // ---- private ----
 
 /// One lane's two-port sweep at its operating point, lane `lane` of
-/// `linearized`: `G`'s own pivot order (`factor`), `G + jwC` and both
-/// ports' phasors per frequency (`schedule` for the planes, `assemble`),
-/// one complex factor of every frequency as lanes (`factor`), two solves
-/// (`solve`), the parameters appended to `waveform` (`output`). Returns
-/// whether every frequency had a factor.
+/// `linearized`: `G`'s own pivot order (`factor`), then every frequency
+/// through the segment driver (`small_signal.segments`), one solve a port,
+/// the parameters written into `waveform` by the worker that solved them.
+/// Returns whether every frequency had a factor.
 fn sweep(comptime T: type, gpa: Allocator, context: Context(T), linearized: small_signal.Linearized(T), lane: usize, row: Params, waveform: *registry.analysis.Waveform) Allocator.Error!bool {
     const site = context.site;
     const system = context.system;
-    const n: usize = system.unknown_count;
-    const count = linearized.lane_count;
     const frequencies = row.sweep.count();
-    const slots: usize = system.conductance.pattern.slotCount();
 
     const gathered = probe.begin(site.io);
-    const point_of_lane = try gpa.alloc(u32, frequencies);
-    defer gpa.free(point_of_lane);
     const omega = try gpa.alloc(f64, 2 * @as(usize, frequencies));
     defer gpa.free(omega);
     const hertz = omega[frequencies..];
-    const values = try sparse_lu.allocatePlane(gpa, .complex, slots * frequencies);
-    defer sparse_lu.freePlane(gpa, values);
-    var drives: [2]sparse_lu.Split([]f64) = undefined;
-    drives[0] = try sparse_lu.allocatePlane(gpa, .complex, n * frequencies);
-    defer sparse_lu.freePlane(gpa, drives[0]);
-    drives[1] = try sparse_lu.allocatePlane(gpa, .complex, n * frequencies);
-    defer sparse_lu.freePlane(gpa, drives[1]);
-    var numeric: sparse_lu.ComplexNumeric = try .init(gpa, frequencies);
-    defer numeric.deinit(gpa);
-    @memset(point_of_lane, @intCast(lane));
     for (hertz, 0..) |*f, index| f.* = row.sweep.frequency(@intCast(index));
     for (omega[0..frequencies], hertz) |*w, f| w.* = 2 * std.math.pi * f;
+    const points = try waveform.points.addManyAsSlice(gpa, 2 * (1 + column_names.len) * frequencies);
+    errdefer waveform.points.shrinkRetainingCapacity(waveform.points.items.len - points.len);
     probe.end(gathered, site.io, site.ledger, site.worker, site.query, .schedule, frequencies);
 
     const ordered = probe.begin(site.io);
-    var order: small_signal.Order = try .init(gpa, context.linear.sparse_lu.symbolic, linearized.conductance(), lane, count, context.accuracy, context.pool);
+    var order: small_signal.Order = try .init(gpa, context.linear.sparse_lu.symbolic, linearized.conductance(), lane, linearized.lane_count, context.accuracy, context.pool);
     defer order.deinit(gpa);
-    probe.end(ordered, site.io, site.ledger, site.worker, site.query, .factor, slots);
+    probe.end(ordered, site.io, site.ledger, site.worker, site.query, .factor, system.conductance.pattern.slotCount());
 
-    const assembled = probe.begin(site.io);
-    small_signal.admittance.fill(.{
-        .point_count = count,
-        .conductance_slots = @intCast(slots),
-        .conductance = linearized.conductance(),
-        .capacitance = linearized.capacitance(),
-        .capacitance_slots = system.capacitance_slots,
-    }, point_of_lane, omega[0..frequencies], values);
-    for (&drives, row.ports) |drive, port| {
-        @memset(drive.re, 0);
-        @memset(drive.im, 0);
-        for (0..frequencies) |frequency| drive.re[laneIndex(system.source_rows[port.index()], frequency, frequencies)] = 1;
-    }
-    probe.end(assembled, site.io, site.ledger, site.worker, site.query, .assemble, @as(u64, slots + 2 * n) * frequencies);
-
-    const factored = probe.begin(site.io);
-    const pairs = try sparse_lu.factor(order.symbolic(), &numeric, .{ .re = values.re, .im = values.im }, .of(context.accuracy), gpa, context.pool, context.width);
-    probe.end(factored, site.io, site.ledger, site.worker, site.query, .factor, pairs);
-
-    const solved = probe.begin(site.io);
-    for (drives) |drive| sparse_lu.solve(&numeric, drive, context.pool, context.width);
-    probe.end(solved, site.io, site.ledger, site.worker, site.query, .solve, 2 * @as(u64, frequencies));
-
-    const published = probe.begin(site.io);
-    try waveform.points.ensureUnusedCapacity(gpa, 2 * (1 + column_names.len) * frequencies);
-    var factored_all = true;
-    for (0..frequencies) |frequency| {
-        // y_ij: the current into port i, minus its branch current, per volt at port j.
-        var y: [2][2]Complex = undefined;
-        for (0..2) |i| for (drives, 0..) |drive, j| {
-            const at = laneIndex(system.source_rows[row.ports[i].index()], frequency, frequencies);
-            y[i][j] = .init(-drive.re[at], -drive.im[at]);
-        };
-        const z = inverse(y);
-        const scaled = scale(y, row.impedance);
-        const s = product(inverse(plusIdentity(scaled, 1)), plusIdentity(scaled, -1));
-        waveform.points.appendSliceAssumeCapacity(&.{ hertz[frequency], 0 });
-        for ([_][2][2]Complex{ y, z, s }) |matrix| for (matrix) |matrix_row| for (matrix_row) |entry| {
-            waveform.points.appendSliceAssumeCapacity(&.{ entry.re, entry.im });
-        };
-        factored_all = factored_all and !numeric.singular[frequency];
-    }
-    probe.end(published, site.io, site.ledger, site.worker, site.query, .output, @as(u64, frequencies) * 2 * (1 + column_names.len) * @sizeOf(f64));
-    return factored_all;
+    const ports = [2]u32{ system.source_rows[row.ports[0].index()], system.source_rows[row.ports[1].index()] };
+    const rows: Rows = .{ .ports = ports, .impedance = row.impedance, .hertz = hertz, .points = points };
+    return small_signal.segments.run(gpa, context.pool, context.width, site, .{
+        .points = linearized.jacobians(system),
+        .point = @intCast(lane),
+        .order = order.symbolic(),
+        .pivoting = .of(context.accuracy),
+        .omega = omega[0..frequencies],
+        .drives = &.{ .{ .row = ports[0] }, .{ .row = ports[1] } },
+    }, rows, Rows.publish);
 }
 
 /// The inverse of a 2 by 2 complex matrix; infinite or NaN entries when it is singular.

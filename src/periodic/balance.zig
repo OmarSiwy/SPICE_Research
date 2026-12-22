@@ -126,14 +126,14 @@ pub fn Balance(comptime T: type) type {
             var balance: Self = undefined;
             balance.sample_count = samples;
             balance.autonomous = autonomous;
-            balance.memory = try gpa.alloc(f64, (plane + samples) + 3 * plane + 4 * length + samples * samples + 4 * samples + g_slots + c_slots);
+            balance.memory = try gpa.alloc(f64, (plane + samples) + 3 * plane + 4 * length + samples * samples + 2 * samples + 2 * spectral.tableSize(samples) + g_slots + c_slots);
             errdefer gpa.free(balance.memory);
             var rest = balance.memory;
             balance.x = take(&rest, plane + samples);
             inline for (.{ "derived", "product", "base" }) |field| @field(balance, field) = take(&rest, plane);
             inline for (.{ "rhs", "scaled", "image", "step" }) |field| @field(balance, field) = take(&rest, length);
             balance.d = take(&rest, samples * samples);
-            balance.roots = .{ .cos = take(&rest, samples), .sin = take(&rest, samples) };
+            balance.roots = .{ .samples = samples, .cos = take(&rest, spectral.tableSize(samples)), .sin = take(&rest, spectral.tableSize(samples)) };
             balance.times = take(&rest, samples);
             balance.held_volts = take(&rest, samples);
             balance.mean = .{ take(&rest, g_slots), take(&rest, c_slots) };

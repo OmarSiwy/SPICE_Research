@@ -100,11 +100,11 @@ pub fn Conversion(comptime T: type) type {
             errdefer conversion.linearized.deinit(gpa);
             for (0..samples) |sample| conversion.linearized.set(sample, points[sample * (n + 1) + 1 ..][0..n]);
             conversion.linearized.evaluate(context.circuit, context.layout, system, context.pool, context.width, context.site);
-            conversion.memory = try gpa.alloc(f64, samples * samples + 2 * samples + g_slots + c_slots + 6 * plane + 6 * plane + 2 * g_slots * samples);
+            conversion.memory = try gpa.alloc(f64, samples * samples + 2 * spectral.tableSize(samples) + g_slots + c_slots + 6 * plane + 6 * plane + 2 * g_slots * samples);
             errdefer gpa.free(conversion.memory);
             var rest = conversion.memory;
             conversion.d = take(&rest, samples * samples);
-            conversion.roots = .{ .cos = take(&rest, samples), .sin = take(&rest, samples) };
+            conversion.roots = .{ .samples = samples, .cos = take(&rest, spectral.tableSize(samples)), .sin = take(&rest, spectral.tableSize(samples)) };
             conversion.mean = .{ take(&rest, g_slots), take(&rest, c_slots) };
             inline for (.{ "rhs", "image", "result" }) |field| @field(conversion, field) = take(&rest, 2 * plane);
             for (&conversion.work) |*work| work.* = .{ .re = take(&rest, plane), .im = take(&rest, plane) };

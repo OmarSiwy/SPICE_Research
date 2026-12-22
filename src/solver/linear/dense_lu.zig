@@ -36,6 +36,7 @@ const Allocator = std.mem.Allocator;
 const core = @import("core");
 const exec = @import("exec");
 const groups = @import("../groups.zig");
+const row_update = @import("row.zig");
 const Pattern = core.pattern.Pattern;
 const Lanes = core.lanes.Lanes;
 const laneIndex = core.lanes.laneIndex;
@@ -355,7 +356,7 @@ pub fn solveDense(order: usize, matrix: []f64, rhs: []f64) error{Singular}!void 
         for (k + 1..order) |row| {
             const multiplier = matrix[row * order + k] / value;
             if (multiplier == 0) continue;
-            for (k..order) |column| matrix[row * order + column] -= multiplier * matrix[k * order + column];
+            row_update.subtractScaled(matrix[row * order + k .. (row + 1) * order], multiplier, matrix[k * order + k .. (k + 1) * order]);
             rhs[row] -= multiplier * rhs[k];
         }
     }
