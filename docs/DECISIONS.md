@@ -2898,6 +2898,73 @@ places of the code before). Loops of assertions over lanes, columns or
 other small counts stay: the tool cannot see a count, so those are the
 reviewer's.
 
+## The linear solver (plan step 4)
+
+**O-NV. A refactor never writes the new matrix into the zeroed L+U pattern and eliminates there (owner, plan of 2026-12-21; US 9,170,836).**
+Values pass through a work buffer: the column walk's and the tiles' work
+planes hold one column, or one tile's columns, at a time, and only finished
+values are stored in L, U and the pivots. The lane factor of SO5 keeps to
+it with a buffer of one row's entries.
+
+**O-BA. No pre-summed matrix of skipped devices' conductances or capacitances (owner; US 10,002,217).**
+Nothing in the linear solver sums devices: it reads the assembled Newton
+matrix. Recorded here because a partial refactor would be the place to
+break it, and there is none (research round 5, S8 and S9, closed).
+
+**SO1. The zero-free diagonal moves the fewest pivots: a shortest augmenting path a source.**
+MC21's depth-first path from a source's branch column wandered through the
+mesh and took every node it passed off the diagonal: 68 columns moved where
+6 suffice on a 12 by 12 grid with three sources, and A + A^T of that
+matching fills. The mesh's run went from 0.6 s to 2.1 and 7.1 s on two
+renumberings (32 to 39 s in the check's). Breadth first, a grounded source
+moves two columns and no more, whatever the numbering. Alternative: match
+sources by a rule of their own; the shortest path covers floating sources
+and inductors with no case.
+
+**SO2. Minimum degree on two numberings where the factor is thick.**
+With SO1 the mesh still cost 1.40x between its cheapest and dearest of 60
+numberings, minimum degree's ties alone. A second run on the reversed
+breadth-first numbering and the cheaper of the two gives 1.29x (1.27x on
+the SRAM array, from 1.45x) and a median 7% lower, for 1.8 ms on the mesh,
+taken from 64 pairs an entry on; chains never pay it. The pairs come from
+the ordering's own fronts, so nothing is counted twice. Alternatives: the
+breadth-first numbering alone spreads less (1.20x) but loses the layout's
+own order, which on the bench's mesh is the cheapest by a fifth;
+reverse Cuthill-McKee's degree sort bought nothing over plain breadth first.
+
+**SO3. The fresh pivoted factor: symmetric pruning, resumed after the steps its failed replay repeats.**
+Pruning (Eisenstat and Liu, as in KLU) cuts the search only: `reach`
+returns the same rows, in another order, so a tie for the largest
+candidate now goes to the lowest row and not to the first met. Columns
+under 8 rows are left alone, which spares chains the bookkeeping. A
+fallback takes from the failed replay every step a fresh factor would
+repeat: those that kept their wanted row with multipliers at most half of
+what the test allows, and deviations `trialHolds` would pass. The failing
+step is read off the planes once a fallback, so the replay's loop carries
+nothing for it. Same bits either way; one is the oracle of the other.
+
+**SO4. A reused pivot keeps the threshold test at `pivrel`.**
+ngspice calls `klu_refactor`, which tests nothing, and pivots afresh only
+when a factor is singular. The core tests a reused pivot too. Counted on
+the thirteen cases: 0 fallbacks on twelve, 22 on `op_mesh_1k` under sparse
+LU and 16 under the torn solver. They come from the plain Newton start:
+output nodes whose transistors are both nearly off leave pivots of 1e-6 to
+1e-12 S under millisiemens, at 1 to 440 steps of 3,940, up to 283 of them
+below 1e-6 of their column. A looser test there takes fewer fresh factors
+and the same answers (one worker, the planner's own solver; `pivrel` moved
+for fresh and reused pivots alike, which is all the option can say today):
+
+| `pivrel` | 1e-3 | 1e-5 | 1e-7 | 1e-9 | 1e-12 |
+|---|---|---|---|---|---|
+| Fresh factors | 16 | 13 | 5 | 5 | 0 |
+| Run, ms | 366 | 278 | 179 | 198 | 143 |
+
+It is not taken: the case it helps gets a consistent start from the torn
+rails (plan step 3), which leaves two to four iterations, and the plan
+rests nothing on the count from this start. `pivrel` stays the caller's
+option. Alternative, open to the owner: ngspice's own rule, the test on a
+fresh factor alone, worth up to 2.5x wherever a mesh starts cold.
+
 ## Operating-point starts and sweeps (round 5, plan step 3)
 
 **ST1. A supply net is torn before P4's pass: a node its net holds takes the nearest source's voltage.**
@@ -2923,3 +2990,68 @@ a prediction. The start is refused before any wave is solved where one
 component past `block_max` holds over half the unknowns, P4's registered line.
 
 **ST3. `Features.mesh_share` is gone.** It kept P4 off meshes; ST1 removes the reason.
+
+**ST4. Where no ideal source holds a rail, the start is a guess with a bounded cost.**
+A rail on a source follower, a regulating loop, an inductor or a current
+sink is a net no source reaches, or one a load alone ties to the other
+rail. The first leaves the stages in one component, which refuses the start
+(ST2); the second is held at the wrong rail, and Newton gives it up after
+`itl4` iterations. Either way the lane then climbs from zero as if there
+had been no start. `tests/wave_order.zig` checks all four, at two inputs,
+against the rail solved by hand and the ladder's own point. On a 6 by 6 BSIM4 grid with 10 kohm
+loads the Newton iterations from zero and with the start, at 0 V and
+0.55 V in, are 14, 8 and 15, 25 on the follower; 18, 28 and 17, 27 on the
+regulating loop; 16, 16 and 12, 12 on the inductor; 12, 22 and 12, 22 on
+the sink. So on a loaded regulated rail, an ordinary block behind an LDO,
+the start is a loss of 10 iterations. Kept: no wrong point, and the cost has
+a bound. To be revisited with a real regulator deck; an early sign, such as
+a third update that does not contract, was not looked for.
+
+**ST5. P4's pass keeps a memo of solved components, as a start only.**
+Two components are of one class when their equations are the same: the
+devices on their rows (batch, instance class, where each terminal lands),
+their linear entries and constants, hashed with unknowns named in the
+order the rows first read them (`operating_point/wave_graph.zig`). A
+component whose boundary lies within Newton's floors of an earlier one of
+its class copies its solution; any other starts from the nearest. Nothing
+is stored: an earlier component's boundary and solution are final in the
+iterate, so the memo is a list of component numbers, 32 a class at most. A
+lane with an instance field of its own drops the memo. Newton judges the
+point as before, so a hash collision costs iterations and no accuracy.
+Alternative: round 5's bit-equal copy with staged outputs (R3), which finds
+18 of the mesh's 1,152 devices alike only at a tolerance.
+
+**ST6. The pass is two parts: a graph built once, and a start run many times.**
+The graph (two probes, the waves, the classes) depends on the topology, so
+the segments of a sweep share one. The pass sums every device on a row but
+evaluates only those that carry a current there, which was right while the
+probes ran on the same stage; on a shared graph the others read memory
+nobody wrote. Such a start zeroes the staged cells first.
+`tests/wave_order.zig` runs a sweep on an allocator that hands out NaN: Debug's
+own fill reads as 1e-103 and hid it.
+
+**ST7. A session of operating points and sweeps alone is solved without the capacitors.**
+`op` and `dc` declare `static`; where every query's analysis does, the
+topology is built by `technique.staticUnknowns`, with no `C`, no `q` and no
+slot a charge alone would add. No second pattern is built beside the first,
+so a session that also runs a transient or an AC sweep pays nothing and
+gains nothing. A pattern the capacitors alone keep whole is built with them,
+as before. Alternative: both patterns in every session, admitted by counts,
+which costs a second symbolic step (10 to 12 ms on the mesh).
+
+**ST8. A warm sweep's points start at the point before, with no slope, and fall to P4's start after `itl4`.**
+The slope between two points saved 0.02 iterations a point in round 5's
+prototype and moved answers by 0.95 of the bound; here it saves none
+(BENCH section 25). A failed warm point used to run its 50 iterations and
+then the ladder's. Round 5 left open why the core met a failing point the
+prototype never did: it met it too. At 0.571 V of `dc_sweep_64` a change
+walks down the 50-stage chain about a stage an iteration, and the prototype
+took 60 iterations there under its own cap of 100; the core stops at `itl2`,
+50. P4's start takes 2.
+
+**ST9. Segments are short only where P4 starts them.**
+A segment's first point costs P4 about a warm point, so a sweep is cut into
+at most 64 segments of 4 points or more; from zero it costs tens of
+iterations, so those segments keep 32. The cut depends on the sweep and the
+plan alone. Replay along a segment (plan item 1C) goes where `solveNext`
+starts from the last point.

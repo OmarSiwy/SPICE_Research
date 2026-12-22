@@ -7,10 +7,14 @@
 //! topological order, then the pivot. A column keeps its preferred row
 //! while that entry is above `absolute` and at least `relative` times the
 //! largest candidate; otherwise it takes the largest, and the column that
-//! preferred that row inherits the row given up. It is every lane's first
+//! preferred that row inherits the row given up. A tie for the largest goes
+//! to the lowest row, whatever order the walk met them in. It is every lane's first
 //! factor, whose pivot sequence the lane then keeps, and what a lane whose
 //! replay fails falls back to; and it is the replay's oracle, since its
-//! numbers come from its own elimination, not from `replay.zig`. Real or
+//! numbers come from its own elimination, not from `replay.zig`. A lane
+//! whose replay just failed may hand that replay in: the steps a fresh
+//! factor would repeat are taken from it (`resume.zig`), bit for bit the
+//! same factor. Real or
 //! complex as the values are (`element.zig`); a complex column compares
 //! `|re| + |im|`.
 //! Cites: Gilbert and Peierls 1988; ESpice `main` `src/solver/lu_factor.zig`
@@ -20,13 +24,12 @@
 //!
 //! Contents:
 //! - `pub const Pivoting = struct`: the two pivot thresholds of the accuracy set.
-//! - `pub const Deviation = struct`: a step whose pivot is not the row its column wanted.
-//! - `pub const unwanted: u32`: a deviation's wanted row was pivoted earlier or not reached.
+//! - `pub const Deviation`: a step whose pivot is not the row its column wanted.
 //! - `pub fn Factor(comptime kind: element.Kind) type`: one lane's own factor.
 //!     - `pub fn deinit(fresh: *Self, gpa: Allocator) void`
 //!     - `pub fn intoSymbolic(fresh: *Self, gpa: Allocator) Symbolic`
 //! - `pub const Error`: why no factor came out.
-//! - `pub fn factor(gpa: Allocator, ordered: *const Symbolic, values: anytype, lane: u32, lane_count: u32, pivoting: Pivoting) Error!Factor(element.kindOf(@TypeOf(values)))`
+//! - `pub fn factor(gpa: Allocator, ordered: *const Symbolic, values: anytype, lane: u32, lane_count: u32, pivoting: Pivoting, replayed: ?Replayed(element.kindOf(@TypeOf(values)))) Error!Factor(element.kindOf(@TypeOf(values)))`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -35,6 +38,8 @@ const core = @import("core");
 const laneIndex = core.lanes.laneIndex;
 const symbolic_step = @import("symbolic.zig");
 const element = @import("element.zig");
+const resuming = @import("resume.zig");
+const Replayed = resuming.Replayed;
 const lengthOf = element.lengthOf;
 const Symbolic = symbolic_step.Symbolic;
 
@@ -53,17 +58,8 @@ pub const Pivoting = struct {
     }
 };
 
-/// A step of a factor whose pivot is not the row its column wanted when
-/// the step began (the symbolic step's preferred row, or the row it
-/// inherited): the step, and the entry of L at that step holding the
-/// wanted row, or `unwanted`. Another lane's fresh factor makes the same
-/// choice there only if the wanted row fails its keep test and the pivot
-/// is the column's largest (`sparse_lu.root`, K23).
-pub const Deviation = struct { step: u32, wanted: u32 };
-
-/// The wanted row of a `Deviation` was pivoted at an earlier step, or is
-/// not in the step's column: no keep test can hold it there.
-pub const unwanted: u32 = std.math.maxInt(u32);
+/// A step whose pivot is not the row its column wanted (`resume.zig`).
+pub const Deviation = resuming.Deviation;
 
 /// Why no factor came out.
 pub const Error = Allocator.Error || error{
@@ -93,6 +89,8 @@ pub fn Factor(comptime kind: element.Kind) type {
         condition: f64,
         /// The largest magnitude in U over the largest in A.
         growth: f64,
+        /// The multiply-add pairs eliminated here: the factor's, less the steps taken from a replay.
+        pairs: u64,
 
         const Self = @This();
 
@@ -124,173 +122,303 @@ pub fn Factor(comptime kind: element.Kind) type {
 /// the slots of `ordered`'s pattern; real, or complex as an `element.Split`)
 /// with threshold partial pivoting, in the column order of `ordered`,
 /// preferring the rows its pivot sequence gives. Where every pivot is that
-/// row, the structure equals `ordered`'s.
+/// row, the structure equals `ordered`'s. `replayed`, when given, is a
+/// replay of the same values on the structure of an earlier factor from
+/// `ordered` (or on `ordered` itself): the steps this factor would repeat
+/// (`sameSteps`) are copied from it, which changes no bit of the result.
 /// Allocates the result and its scratch from `gpa`; the caller owns the
 /// result and must `deinit` it with `gpa`. Errors: `OutOfMemory`,
 /// `Singular`, with nothing left allocated.
 /// Asserts that `values` holds every slot of `ordered` and that `lane < lane_count`.
-pub fn factor(gpa: Allocator, ordered: *const Symbolic, values: anytype, lane: u32, lane_count: u32, pivoting: Pivoting) Error!Factor(element.kindOf(@TypeOf(values))) {
+pub fn factor(gpa: Allocator, ordered: *const Symbolic, values: anytype, lane: u32, lane_count: u32, pivoting: Pivoting, replayed: ?Replayed(element.kindOf(@TypeOf(values)))) Error!Factor(element.kindOf(@TypeOf(values))) {
     const kind = comptime element.kindOf(@TypeOf(values));
-    const E = element.Of(core.lanes.Lanes(f64, 1), element.Plane(kind));
-    const n = ordered.n;
-    const column_starts = ordered.column_starts;
     assert(lane < lane_count);
     assert(lengthOf(values) == ordered.step_of_slot.len * lane_count);
-
-    // The row each column wants and its inverse; the pattern's rows, from each slot's step.
-    const scratch = try gpa.alloc(u32, 5 * @as(usize, n) + ordered.step_of_slot.len);
-    defer gpa.free(scratch);
-    const row_wanted_by = scratch[0..n];
-    const column_wanting = scratch[n .. 2 * n];
-    const row_of_step = scratch[2 * n .. 3 * n];
-    // The row each step of this factor pivoted on, and the row its column wanted.
-    const pivot_row = scratch[3 * n .. 4 * n];
-    const wanted_row = scratch[4 * n .. 5 * n];
-    const rows = scratch[5 * n ..];
-    for (ordered.step_of_row, 0..) |step, row| {
-        row_wanted_by[ordered.column_of_step[step]] = @intCast(row);
-        column_wanting[row] = ordered.column_of_step[step];
-        row_of_step[step] = @intCast(row);
+    var elimination: Elimination(kind) = try .init(gpa, ordered);
+    defer elimination.deinit(gpa);
+    const source: Source(@TypeOf(values)) = .{ .column_starts = ordered.column_starts, .values = values, .lane = lane, .lane_count = lane_count };
+    var first: u32 = 0;
+    if (replayed) |*replay| {
+        first = replay.sameSteps(pivoting.relative, pivoting.absolute);
+        try elimination.copy(gpa, source, replay, first);
     }
-    for (rows, ordered.step_of_slot) |*row, step| row.* = row_of_step[step];
-    const column_of_step = try gpa.dupe(u32, ordered.column_of_step);
-    errdefer gpa.free(column_of_step);
-    const step_of_row = try gpa.alloc(u32, n);
-    errdefer gpa.free(step_of_row);
-    @memset(step_of_row, none);
-    const diagonal = try element.allocate(gpa, kind, n);
-    errdefer element.free(gpa, diagonal);
-    const work = try element.allocate(gpa, kind, 2 * @as(usize, n));
-    errdefer element.free(gpa, work);
-    for (0..2 * @as(usize, n)) |at| E.store(work, at, E.zero());
-    const own_values = try element.allocate(gpa, kind, ordered.step_of_slot.len);
-    errdefer element.free(gpa, own_values);
-    var lower: element.List(kind) = .{};
-    defer lower.deinit(gpa);
-    var upper: element.List(kind) = .{};
-    defer upper.deinit(gpa);
-    var walk: symbolic_step.Walk = try .init(gpa, n);
-    defer walk.deinit(gpa);
+    for (first..ordered.n) |step| try elimination.eliminate(gpa, source, pivoting, @intCast(step));
+    return elimination.finish(gpa, ordered);
+}
 
-    var largest_input: f64 = 0;
-    var largest_factor: f64 = 0;
-    var largest_pivot: f64 = 0;
-    var smallest_pivot: f64 = std.math.inf(f64);
-    // The bits of `x - x`: zero for a finite `x`, a NaN's otherwise.
-    var not_finite: u64 = 0;
-    for (0..n) |step_index| {
-        const step: u32 = @intCast(step_index);
-        walk.begin(step);
-        const column = column_of_step[step];
-        const reached = walk.reach(rows[column_starts[column]..column_starts[column + 1]], step_of_row, step);
-        try walk.reserve(gpa, reached.len);
-        try lower.ensureUnusedCapacity(gpa, reached.len);
-        try upper.ensureUnusedCapacity(gpa, reached.len);
+// ---- private ----
 
-        for (column_starts[column]..column_starts[column + 1]) |slot| {
-            const value = E.load(values, laneIndex(slot, lane, lane_count));
-            largest_input = @max(largest_input, E.magnitude(value));
-            E.store(work, rows[slot], value);
+/// The lane's slot values and where each column's begin.
+fn Source(comptime Values: type) type {
+    return struct { column_starts: []const u32, values: Values, lane: u32, lane_count: u32 };
+}
+
+/// A fresh factor under way: the choices of the steps done and their L, U
+/// and pivots, rows named as the pattern names them.
+fn Elimination(comptime kind: element.Kind) type {
+    return struct {
+        walk: symbolic_step.Walk,
+        /// One slab: the five tables below it.
+        words: []u32,
+        /// The row each column wants and its inverse.
+        row_wanted_by: []u32,
+        column_wanting: []u32,
+        /// The row each step done pivoted on, and the row its column wanted.
+        pivot_row: []u32,
+        wanted_row: []u32,
+        /// The row of each slot of the pattern.
+        rows: []u32,
+        /// What the result takes over: empty once it has.
+        column_of_step: []u32,
+        step_of_row: []u32,
+        diagonal: Plane,
+        /// By row while the factor is under way.
+        work: Plane,
+        own_values: Plane,
+        lower: element.List(kind) = .{},
+        upper: element.List(kind) = .{},
+        largest_input: f64 = 0,
+        largest_factor: f64 = 0,
+        largest_pivot: f64 = 0,
+        smallest_pivot: f64 = std.math.inf(f64),
+        /// The bits of `x - x`: zero for a finite `x`, a NaN's otherwise.
+        not_finite: u64 = 0,
+        pairs: u64 = 0,
+
+        const Self = @This();
+        const Plane = element.Plane(kind);
+        const E = element.Of(core.lanes.Lanes(f64, 1), Plane);
+
+        fn init(gpa: Allocator, ordered: *const Symbolic) Allocator.Error!Self {
+            const n = ordered.n;
+            var walk: symbolic_step.Walk = try .init(gpa, n, symbolic_step.Walk.prune_length);
+            errdefer walk.deinit(gpa);
+            const words = try gpa.alloc(u32, 4 * @as(usize, n) + ordered.step_of_slot.len);
+            errdefer gpa.free(words);
+            const column_of_step = try gpa.dupe(u32, ordered.column_of_step);
+            errdefer gpa.free(column_of_step);
+            const step_of_row = try gpa.alloc(u32, n);
+            errdefer gpa.free(step_of_row);
+            const diagonal = try element.allocate(gpa, kind, n);
+            errdefer element.free(gpa, diagonal);
+            const work = try element.allocate(gpa, kind, 2 * @as(usize, n));
+            errdefer element.free(gpa, work);
+            const own_values = try element.allocate(gpa, kind, ordered.step_of_slot.len);
+            var rest = words;
+            const elimination: Self = .{
+                .walk = walk,
+                .words = words,
+                .row_wanted_by = core.take(&rest, n),
+                .column_wanting = core.take(&rest, n),
+                .pivot_row = core.take(&rest, n),
+                .wanted_row = core.take(&rest, n),
+                .rows = rest,
+                .column_of_step = column_of_step,
+                .step_of_row = step_of_row,
+                .diagonal = diagonal,
+                .work = work,
+                .own_values = own_values,
+            };
+            const row_of_step = elimination.pivot_row;
+            for (ordered.step_of_row, 0..) |step, row| {
+                elimination.row_wanted_by[ordered.column_of_step[step]] = @intCast(row);
+                elimination.column_wanting[row] = ordered.column_of_step[step];
+                row_of_step[step] = @intCast(row);
+            }
+            for (elimination.rows, ordered.step_of_slot) |*row, step| row.* = row_of_step[step];
+            @memset(step_of_row, none);
+            for (0..2 * @as(usize, n)) |at| E.store(work, at, E.zero());
+            return elimination;
         }
-        // The triangular solve, by ascending step: each U entry final
-        // before the L column it names is subtracted.
-        const upper_first = walk.upper_steps.items.len;
-        for (reached) |row| if (step_of_row[row] < step) walk.upper_steps.appendAssumeCapacity(step_of_row[row]);
-        std.mem.sortUnstable(u32, walk.upper_steps.items[upper_first..], {}, std.sort.asc(u32));
-        for (walk.upper_steps.items[upper_first..]) |earlier| {
-            const row = pivot_row[earlier];
-            const x = E.load(work, row);
-            upper.appendAssumeCapacity(x);
-            largest_factor = @max(largest_factor, E.magnitude(x));
-            const lower_rows = walk.lower_rows.items[walk.lower_starts[earlier]..walk.lower_starts[earlier + 1]];
-            for (lower_rows, walk.lower_starts[earlier]..) |below, entry| {
-                E.store(work, below, E.sub(E.load(work, below), E.mul(E.load(lower.view(), entry), x)));
+
+        /// Frees the scratch and what `finish` did not hand over.
+        fn deinit(elimination: *Self, gpa: Allocator) void {
+            elimination.walk.deinit(gpa);
+            elimination.lower.deinit(gpa);
+            elimination.upper.deinit(gpa);
+            inline for (.{ elimination.diagonal, elimination.work, elimination.own_values }) |plane| element.free(gpa, plane);
+            inline for (.{ elimination.words, elimination.column_of_step, elimination.step_of_row }) |table| gpa.free(table);
+            elimination.* = undefined;
+        }
+
+        /// Takes steps `0 .. steps` from `replayed`, whose pivots a fresh
+        /// factor repeats there: everything `eliminate` would leave behind.
+        fn copy(elimination: *Self, gpa: Allocator, source: anytype, replayed: *const Replayed(kind), steps: u32) Allocator.Error!void {
+            const structure = replayed.structure;
+            assert(steps <= structure.n);
+            if (std.debug.runtime_safety) assert(std.mem.eql(u32, structure.column_of_step, elimination.column_of_step));
+            const lower_count = structure.lower_starts[steps];
+            const upper_count = structure.upper_starts[steps];
+            try elimination.walk.reserve(gpa, @max(lower_count, upper_count));
+            try elimination.lower.ensureUnusedCapacity(gpa, lower_count);
+            try elimination.upper.ensureUnusedCapacity(gpa, upper_count);
+            // Rows by the replay's steps: the pivot rows of the steps taken, and the L rows below them.
+            const row_of_step = elimination.pivot_row;
+            for (structure.step_of_row, 0..) |step, row| row_of_step[step] = @intCast(row);
+            for (0..steps) |step_index| {
+                const step: u32 = @intCast(step_index);
+                elimination.walk.begin(step);
+                for (source.column_starts[elimination.column_of_step[step]]..source.column_starts[elimination.column_of_step[step] + 1]) |slot| {
+                    elimination.largest_input = @max(elimination.largest_input, E.magnitude(E.load(source.values, laneIndex(slot, source.lane, source.lane_count))));
+                }
+                for (structure.upper_starts[step]..structure.upper_starts[step + 1]) |entry| {
+                    const value = E.load(replayed.upper, replayed.at(entry));
+                    elimination.walk.upper_steps.appendAssumeCapacity(structure.upper_steps[entry]);
+                    elimination.upper.appendAssumeCapacity(value);
+                    elimination.largest_factor = @max(elimination.largest_factor, E.magnitude(value));
+                }
+                for (structure.lower_starts[step]..structure.lower_starts[step + 1]) |entry| {
+                    elimination.walk.lower_rows.appendAssumeCapacity(row_of_step[structure.lower_steps[entry]]);
+                    elimination.lower.appendAssumeCapacity(E.load(replayed.lower, replayed.at(entry)));
+                }
+                elimination.choose(step, row_of_step[step], E.load(replayed.diagonal, replayed.at(step)));
+                elimination.walk.prune(step, row_of_step[step], elimination.step_of_row);
             }
         }
 
-        // The largest candidate, the first in finish order on a tie; NaN is never larger.
-        var largest: f64 = 0;
-        var chosen: u32 = none;
-        for (reached) |row| {
-            if (step_of_row[row] != none) continue;
-            const magnitude = E.magnitude(E.load(work, row));
-            if (magnitude > largest) {
-                largest = magnitude;
-                chosen = row;
+        /// One step: the column's reach, its triangular solve by ascending
+        /// step (each U entry final before the L column it names is
+        /// subtracted), its pivot and its L.
+        fn eliminate(elimination: *Self, gpa: Allocator, source: anytype, pivoting: Pivoting, step: u32) Error!void {
+            const walk = &elimination.walk;
+            const step_of_row = elimination.step_of_row;
+            const work = elimination.work;
+            const column = elimination.column_of_step[step];
+            const slots = .{ source.column_starts[column], source.column_starts[column + 1] };
+            walk.begin(step);
+            const reached = walk.reach(elimination.rows[slots[0]..slots[1]], step_of_row, step);
+            try walk.reserve(gpa, reached.len);
+            try elimination.lower.ensureUnusedCapacity(gpa, reached.len);
+            try elimination.upper.ensureUnusedCapacity(gpa, reached.len);
+            for (slots[0]..slots[1]) |slot| {
+                const value = E.load(source.values, laneIndex(slot, source.lane, source.lane_count));
+                elimination.largest_input = @max(elimination.largest_input, E.magnitude(value));
+                E.store(work, elimination.rows[slot], value);
             }
-        }
-        if (chosen == none or !(largest > pivoting.absolute) or !std.math.isFinite(largest)) return error.Singular;
-        const want = row_wanted_by[column];
-        wanted_row[step] = want;
-        const kept = E.magnitude(E.load(work, want));
-        if (step_of_row[want] == none and kept > pivoting.absolute and kept >= pivoting.relative * largest) chosen = want;
-        if (chosen != want) {
-            // The column that wanted the chosen row inherits the row given up,
-            // so one off-diagonal pivot does not cascade through the columns
-            // whose rows it takes.
-            const heir = column_wanting[chosen];
-            row_wanted_by[heir] = want;
-            column_wanting[want] = heir;
-        }
-        const pivot = E.load(work, chosen);
-        E.store(diagonal, step, pivot);
-        step_of_row[chosen] = step;
-        pivot_row[step] = chosen;
-        const pivot_magnitude = E.magnitude(pivot);
-        largest_factor = @max(largest_factor, pivot_magnitude);
-        largest_pivot = @max(largest_pivot, pivot_magnitude);
-        smallest_pivot = @min(smallest_pivot, pivot_magnitude);
-        // L: the candidates left, in finish order; every reached row's work is cleared.
-        for (reached) |row| {
-            const v = E.load(work, row);
-            not_finite |= @as(u64, @bitCast(E.residue(v)));
-            if (step_of_row[row] == none) {
-                const l = E.div(v, pivot);
-                not_finite |= @as(u64, @bitCast(E.residue(l)));
-                walk.lower_rows.appendAssumeCapacity(row);
-                lower.appendAssumeCapacity(l);
+            const upper_first = walk.upper_steps.items.len;
+            for (reached) |row| if (step_of_row[row] < step) walk.upper_steps.appendAssumeCapacity(step_of_row[row]);
+            std.mem.sortUnstable(u32, walk.upper_steps.items[upper_first..], {}, std.sort.asc(u32));
+            const lower_values = elimination.lower.view();
+            for (walk.upper_steps.items[upper_first..]) |earlier| {
+                const x = E.load(work, elimination.pivot_row[earlier]);
+                elimination.upper.appendAssumeCapacity(x);
+                elimination.largest_factor = @max(elimination.largest_factor, E.magnitude(x));
+                const lower_rows = walk.lower_rows.items[walk.lower_starts[earlier]..walk.lower_starts[earlier + 1]];
+                for (lower_rows, walk.lower_starts[earlier]..) |below, entry| {
+                    E.store(work, below, E.sub(E.load(work, below), E.mul(E.load(lower_values, entry), x)));
+                }
+                elimination.pairs += lower_rows.len;
             }
-            E.store(work, row, E.zero());
-        }
-    }
-    if (not_finite != 0) return error.Singular;
 
-    // L goes into the order `finish` sorts its rows in.
-    const lower_count = walk.lower_rows.items.len;
-    const lower_values = try element.allocate(gpa, kind, lower_count);
-    errdefer element.free(gpa, lower_values);
-    const lower_order = try gpa.alloc(u32, lower_count);
-    defer gpa.free(lower_order);
-    const upper_values = try upper.toOwned(gpa);
-    errdefer element.free(gpa, upper_values);
-    var deviation_count: usize = 0;
-    for (pivot_row, wanted_row) |chosen, want| deviation_count += @intFromBool(chosen != want);
-    const deviations = try gpa.alloc(Deviation, deviation_count);
-    errdefer gpa.free(deviations);
-    // Last: `finish` takes the step tables, so nothing may fail after it.
-    const structure = try walk.finish(gpa, column_starts, rows, column_of_step, step_of_row, lower_order);
-    for (lower_order, 0..) |from, entry| E.store(lower_values, entry, E.load(lower.view(), from));
-    assert(lengthOf(lower_values) == structure.lower_steps.len);
-    assert(lengthOf(upper_values) == structure.upper_steps.len);
-    var next: usize = 0;
-    for (pivot_row, wanted_row, 0..) |chosen, want, step| {
-        if (chosen == want) continue;
-        const column = structure.lower_steps[structure.lower_starts[step]..structure.lower_starts[step + 1]];
-        const at = std.mem.findScalar(u32, column, structure.step_of_row[want]);
-        deviations[next] = .{ .step = @intCast(step), .wanted = if (at) |offset| @intCast(structure.lower_starts[step] + offset) else unwanted };
-        next += 1;
-    }
-    assert(next == deviation_count);
-    return .{
-        .symbolic = structure,
-        .lower = lower_values,
-        .upper = upper_values,
-        .diagonal = diagonal,
-        .work = work,
-        .values = own_values,
-        .deviations = deviations,
-        .condition = largest_pivot / smallest_pivot,
-        .growth = largest_factor / largest_input,
+            const pivot_row = try elimination.search(reached, pivoting, column);
+            const pivot = E.load(work, pivot_row);
+            elimination.choose(step, pivot_row, pivot);
+            // L: the candidates left; every reached row's work is cleared.
+            for (reached) |row| {
+                const v = E.load(work, row);
+                elimination.not_finite |= @as(u64, @bitCast(E.residue(v)));
+                if (step_of_row[row] == none) {
+                    const l = E.div(v, pivot);
+                    elimination.not_finite |= @as(u64, @bitCast(E.residue(l)));
+                    walk.lower_rows.appendAssumeCapacity(row);
+                    elimination.lower.appendAssumeCapacity(l);
+                }
+                E.store(work, row, E.zero());
+            }
+            walk.prune(step, pivot_row, step_of_row);
+        }
+
+        /// The row `column` pivots on: the one it wants while that passes
+        /// the threshold test, else the largest candidate. A tie goes to
+        /// the lowest row, which does not depend on the order the rows were
+        /// reached in; NaN is never larger.
+        fn search(elimination: *const Self, reached: []const u32, pivoting: Pivoting, column: u32) error{Singular}!u32 {
+            const step_of_row = elimination.step_of_row;
+            var largest: f64 = 0;
+            var chosen: u32 = none;
+            for (reached) |row| {
+                if (step_of_row[row] != none) continue;
+                const magnitude = E.magnitude(E.load(elimination.work, row));
+                if (magnitude > largest or (magnitude == largest and row < chosen)) {
+                    largest = magnitude;
+                    chosen = row;
+                }
+            }
+            if (chosen == none or !(largest > pivoting.absolute) or !std.math.isFinite(largest)) return error.Singular;
+            const want = elimination.row_wanted_by[column];
+            const kept = E.magnitude(E.load(elimination.work, want));
+            const keeps = step_of_row[want] == none and kept > pivoting.absolute and kept >= pivoting.relative * largest;
+            return if (keeps) want else chosen;
+        }
+
+        /// Records `chosen`, whose value is `pivot`, as step `step`'s row. The
+        /// column that wanted it inherits the row this column gave up, so one
+        /// off-diagonal pivot does not cascade through the columns whose
+        /// rows it takes.
+        fn choose(elimination: *Self, step: u32, chosen: u32, pivot: E.V) void {
+            assert(elimination.step_of_row[chosen] == none);
+            const want = elimination.row_wanted_by[elimination.column_of_step[step]];
+            elimination.wanted_row[step] = want;
+            if (chosen != want) {
+                const heir = elimination.column_wanting[chosen];
+                elimination.row_wanted_by[heir] = want;
+                elimination.column_wanting[want] = heir;
+            }
+            E.store(elimination.diagonal, step, pivot);
+            elimination.step_of_row[chosen] = step;
+            elimination.pivot_row[step] = chosen;
+            const magnitude = E.magnitude(pivot);
+            elimination.largest_factor = @max(elimination.largest_factor, magnitude);
+            elimination.largest_pivot = @max(elimination.largest_pivot, magnitude);
+            elimination.smallest_pivot = @min(elimination.smallest_pivot, magnitude);
+        }
+
+        /// The factor of a finished elimination, L and U sorted by step; the
+        /// elimination keeps nothing of it. Allocates from `gpa`.
+        fn finish(elimination: *Self, gpa: Allocator, ordered: *const Symbolic) Error!Factor(kind) {
+            if (elimination.not_finite != 0) return error.Singular;
+            const lower_count = elimination.walk.lower_rows.items.len;
+            const lower_values = try element.allocate(gpa, kind, lower_count);
+            errdefer element.free(gpa, lower_values);
+            const lower_order = try gpa.alloc(u32, lower_count);
+            defer gpa.free(lower_order);
+            const upper_values = try elimination.upper.toOwned(gpa);
+            errdefer element.free(gpa, upper_values);
+            var deviation_count: usize = 0;
+            for (elimination.pivot_row, elimination.wanted_row) |chosen, want| deviation_count += @intFromBool(chosen != want);
+            const deviations = try gpa.alloc(Deviation, deviation_count);
+            errdefer gpa.free(deviations);
+            // Last: `finish` takes the step tables, so nothing may fail after it.
+            const structure = try elimination.walk.finish(gpa, ordered.column_starts, elimination.rows, elimination.column_of_step, elimination.step_of_row, lower_order);
+            elimination.column_of_step = &.{};
+            elimination.step_of_row = &.{};
+            for (lower_order, 0..) |from, entry| E.store(lower_values, entry, E.load(elimination.lower.view(), from));
+            assert(lengthOf(lower_values) == structure.lower_steps.len);
+            assert(lengthOf(upper_values) == structure.upper_steps.len);
+            var next: usize = 0;
+            for (elimination.pivot_row, elimination.wanted_row, 0..) |chosen, want, step| {
+                if (chosen == want) continue;
+                const column = structure.lower_steps[structure.lower_starts[step]..structure.lower_starts[step + 1]];
+                const at = std.mem.findScalar(u32, column, structure.step_of_row[want]);
+                deviations[next] = .{ .step = @intCast(step), .wanted = if (at) |offset| @intCast(structure.lower_starts[step] + offset) else resuming.unwanted };
+                next += 1;
+            }
+            assert(next == deviation_count);
+            const made: Factor(kind) = .{
+                .symbolic = structure,
+                .lower = lower_values,
+                .upper = upper_values,
+                .diagonal = elimination.diagonal,
+                .work = elimination.work,
+                .values = elimination.own_values,
+                .deviations = deviations,
+                .condition = elimination.largest_pivot / elimination.smallest_pivot,
+                .growth = elimination.largest_factor / elimination.largest_input,
+                .pairs = elimination.pairs,
+            };
+            inline for (.{ "diagonal", "work", "own_values" }) |plane| @field(elimination, plane) = element.empty(kind);
+            return made;
+        }
     };
 }
 
@@ -310,7 +438,7 @@ fn factorTwoByTwo(gpa: Allocator, a: f64, b: f64, c: f64, d: f64) Error!Factor(.
     };
     defer ordered.deinit(gpa);
     const values = [_]f64{ a, b, c, d };
-    return factor(gpa, &ordered, &values, 0, 1, .of(.{}));
+    return factor(gpa, &ordered, @as([]const f64, &values), 0, 1, .of(.{}), null);
 }
 
 test "the preferred row is kept down to pivrel times the column, and below it the largest row pivots" {

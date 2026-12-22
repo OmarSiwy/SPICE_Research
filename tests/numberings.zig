@@ -1,0 +1,208 @@
+//! Suite: the sparse factor under other numberings of the unknowns, as
+//! other node declaration orders give them. A circuit's Newton system in;
+//! the same system renumbered at random out, whose symbolic step must cost
+//! what the first one's does and whose solution must be the same one,
+//! relabelled. A supply mesh with cells (thick) and a chain through RC
+//! wires (thin), the comparison's `op_mesh_1k` and `tran_post_200` in
+//! structure, the mesh smaller.
+//! Cites: research round 5, `check/REPORT.md` sections 1 and 2 (a mesh's
+//! factor cost moved 28x with the order its nodes were declared in, and a
+//! prototype of the lane factor answered wrongly on 5 of 9 shuffled
+//! numberings); docs/DECISIONS.md SO1.
+//!
+//! Contents: tests only.
+
+const std = @import("std");
+const testing = std.testing;
+const Allocator = std.mem.Allocator;
+const core = @import("core");
+const exec = @import("exec");
+const probe = @import("probe");
+const plan = @import("plan");
+const run = @import("run");
+const solver = @import("solver");
+const assembly = @import("assembly");
+const technique = @import("techniques").Module(.charge_flux_mna);
+const circuits = @import("circuits");
+const cards = @import("bench_cards");
+const Circuit = core.circuit.Circuit;
+const Pattern = core.pattern.Pattern;
+const sparse_lu = solver.linear.sparse_lu;
+
+/// Random numberings each circuit is tried under, beside its own.
+const numbering_count = 100;
+/// The most a numbering may cost over another, in multiply-add pairs.
+const cost_ratio_max = 1.3;
+
+/// A host with no card: every plan runs on the CPU.
+const machine: plan.machine.Machine = .{ .host = .{ .name = "test host" } };
+
+/// One Newton system: its pattern, its slot values and its right-hand side.
+const System = struct {
+    pattern: Pattern,
+    values: []const f64,
+    rhs: []const f64,
+};
+
+// ---- private ----
+
+/// `outer` with unknown `u` called `number[u]`, from `arena`.
+fn renumbered(arena: Allocator, outer: System, number: []const u32) !System {
+    const n = outer.pattern.unknownCount();
+    const slots = outer.pattern.slotCount();
+    const rows = try arena.alloc(core.UnknownId, slots);
+    const columns = try arena.alloc(core.UnknownId, slots);
+    for (0..n) |column| for (outer.pattern.column_starts[column]..outer.pattern.column_starts[column + 1]) |slot| {
+        rows[slot] = .from(number[outer.pattern.row_of[slot].index()]);
+        columns[slot] = .from(number[column]);
+    };
+    // One contribution a slot, so a contribution's cell is its slot.
+    const built = try core.pattern.build(arena, n, rows, columns);
+    const values = try arena.alloc(f64, slots);
+    for (built.slot_map.cell_of, outer.values) |cell, value| values[cell.index()] = value;
+    const rhs = try arena.alloc(f64, n);
+    for (outer.rhs, number) |value, to| rhs[to] = value;
+    return .{ .pattern = built.pattern, .values = values, .rhs = rhs };
+}
+
+/// The Newton system of `circuit` 50 mV about its operating point (an
+/// iterate on the way there, so transistors are on, off and in between), in
+/// a transient step of weight `weight` (zero for an operating point), from
+/// `arena`.
+fn newtonSystem(arena: Allocator, circuit: *const Circuit, random: std.Random, weight: f64) !System {
+    var pool: exec.Pool = try .init(arena, testing.io, 1);
+    defer pool.deinit(arena);
+    var ledger: probe.Ledger = try .init(arena, 1, 2);
+    const point = try run.run(testing.allocator, arena, testing.io, &pool, &ledger, .{
+        .circuit = circuit,
+        .queries = &.{.{ .analysis = run.tagOf("op"), .params = 0 }},
+        .parameters = .{ .op = &.{.{}} },
+        .accuracy = .{},
+        .machine = &machine,
+    });
+    try testing.expectEqual(.complete, point.statuses[0]);
+    const site: assembly.Site = .{ .io = testing.io, .ledger = &ledger, .worker = 0, .query = .from(0) };
+    const layout: assembly.Layout = try .init(arena, circuit);
+    const system = try technique.unknowns(arena, circuit, layout);
+    const n: usize = system.unknown_count;
+    var stage: assembly.Stage = try .init(arena, circuit, layout, 1, .none);
+    var planes: technique.Planes = try .init(arena, &system, 1);
+    const x = try arena.alloc(f64, n + 1);
+    @memcpy(x[0..n], point.results[0].data[0..n]);
+    x[n] = 0;
+    for (x[0..circuit.nodeCount()]) |*volts| volts.* += 0.1 * (random.float(f64) - 0.5);
+    assembly.seedLimits(circuit, layout, &stage, x, &pool);
+    assembly.linearize(.step_size, circuit, layout, &stage, x, &pool, .w1, site);
+    technique.stampLinear(&system, circuit, stage, &planes, circuit.voltage_sources.volts, &pool, .w1, site);
+    assembly.linearize(.iteration, circuit, layout, &stage, x, &pool, .w1, site);
+    const jacobian_step = try arena.alloc(f64, planes.jacobian.len);
+    technique.stampCompanion(&system, &planes, &.{weight}, jacobian_step, &pool, .w1);
+    const history = try arena.alloc(f64, n);
+    @memset(history, 0);
+    technique.assembleTransient(&system, stage, &planes, x[0..n], .{ .weights = &.{weight}, .jacobian_step = jacobian_step, .history = history }, &pool, .w1, site);
+    const rhs = try arena.alloc(f64, n);
+    for (rhs, planes.residual[0..n]) |*value, residual| value.* = -residual;
+    return .{ .pattern = system.conductance.pattern, .values = planes.jacobian, .rhs = rhs };
+}
+
+/// Factors and solves `system` twice (the first factor may move pivots, the
+/// second replays them) in the order the symbolic step chose, into `x`;
+/// returns the symbolic step's pairs.
+fn solved(gpa: Allocator, system: System, x: []f64) !u64 {
+    var pool: exec.Pool = try .init(gpa, testing.io, 1);
+    defer pool.deinit(gpa);
+    var symbolic: sparse_lu.Symbolic = try .init(gpa, system.pattern, .minimum_degree);
+    defer symbolic.deinit(gpa);
+    var numeric: sparse_lu.Numeric = try .init(gpa, 1);
+    defer numeric.deinit(gpa);
+    for (0..2) |_| _ = try sparse_lu.factor(&symbolic, &numeric, system.values, .of(.{}), gpa, &pool, .w1);
+    try testing.expect(!numeric.singular[0]);
+    @memcpy(x, system.rhs);
+    sparse_lu.solve(&numeric, x, &pool, .w1);
+    return symbolic.counts.pairs;
+}
+
+/// Fails unless `x` satisfies `system` row by row to a thousandth of
+/// ngspice's own bound (`reltol` of the row's terms plus `abstol`): the
+/// residual recomputed from the slots, with no factor in it. It holds
+/// however ill the system is conditioned.
+fn expectSatisfied(system: System, x: []const f64, scratch: []f64) !void {
+    const n = x.len;
+    const residual = scratch[0..n];
+    const terms = scratch[n .. 2 * n];
+    for (residual, terms, system.rhs) |*left, *sum, b| {
+        left.* = b;
+        sum.* = @abs(b);
+    }
+    for (0..n) |column| for (system.pattern.column_starts[column]..system.pattern.column_starts[column + 1]) |slot| {
+        const row = system.pattern.row_of[slot].index();
+        residual[row] -= system.values[slot] * x[column];
+        terms[row] += @abs(system.values[slot] * x[column]);
+    };
+    const accuracy: core.Accuracy = .{};
+    for (residual, terms, 0..) |left, sum, row| {
+        if (@abs(left) <= 1e-3 * (accuracy.reltol * sum + accuracy.abstol)) continue;
+        std.debug.print("row {d}: residual {e} of terms {e}\n", .{ row, left, sum });
+        return error.WrongAnswer;
+    }
+}
+
+/// Fails unless `circuit`'s system at step weight `weight` costs the same
+/// within `cost_ratio_max` under every numbering, every solution satisfies
+/// it, and, where the step's charges keep it well conditioned (`weight`
+/// not zero), every solution is the first within ngspice's own bound
+/// (`reltol` relative plus `vntol` on a voltage, `abstol` on a current).
+fn expectNumberingFree(gpa: Allocator, circuit: *const Circuit, weight: f64, seed: u64) !void {
+    var prng: std.Random.DefaultPrng = .init(seed);
+    const random = prng.random();
+    var kept: std.heap.ArenaAllocator = .init(gpa);
+    defer kept.deinit();
+    const own = try newtonSystem(kept.allocator(), circuit, random, weight);
+    const n = own.pattern.unknownCount();
+    const number = try kept.allocator().alloc(u32, n);
+    const expected = try kept.allocator().alloc(f64, n);
+    const x = try kept.allocator().alloc(f64, n);
+    const scratch = try kept.allocator().alloc(f64, 2 * n);
+    var least = try solved(gpa, own, expected);
+    var most = least;
+    try expectSatisfied(own, expected, scratch);
+    for (number, 0..) |*to, from| to.* = @intCast(from);
+    const accuracy: core.Accuracy = .{};
+    for (0..numbering_count) |_| {
+        random.shuffle(u32, number);
+        var arena: std.heap.ArenaAllocator = .init(gpa);
+        defer arena.deinit();
+        const system = try renumbered(arena.allocator(), own, number);
+        const pairs = try solved(gpa, system, x);
+        least = @min(least, pairs);
+        most = @max(most, pairs);
+        try expectSatisfied(system, x, scratch);
+        if (weight != 0) for (expected, number, 0..) |want, to, unknown| {
+            const floor = if (unknown < circuit.nodeCount()) accuracy.vntol else accuracy.abstol;
+            if (@abs(x[to] - want) <= accuracy.reltol * @max(@abs(x[to]), @abs(want)) + floor) continue;
+            std.debug.print("unknown {d}: {e} against {e}\n", .{ unknown, x[to], want });
+            return error.AnswerMoved;
+        };
+    }
+    if (@as(f64, @floatFromInt(most)) <= cost_ratio_max * @as(f64, @floatFromInt(least))) return;
+    std.debug.print("from {d} to {d} pairs over {d} numberings\n", .{ least, most, numbering_count });
+    return error.CostMoved;
+}
+
+test "a supply mesh with cells costs the same and answers the same under 100 numberings of its unknowns" {
+    // Oracle: renumbering is a similarity: the solution is the first one's, relabelled,
+    // and the cost of a good order does not know the labels. An operating point's system,
+    // whose nodes may hang on two transistors that are nearly off, is held to its residual; a 1 ns step's to its solution too.
+    const gpa = testing.allocator;
+    var circuit = try circuits.cmosGrid(gpa, .bsim4va, .{ .rows = 12, .stages = 12, .segments = 4, .n = cards.bsim4_nch.parameters, .p = cards.bsim4_pch.parameters });
+    defer circuit.deinit();
+    for ([_]f64{ 0, 1e9 }) |weight| try expectNumberingFree(gpa, &circuit, weight, 0x5ee1);
+}
+
+test "a chain through RC wires in a transient step costs the same and answers the same under 100 numberings of its unknowns" {
+    // Oracle: as above, on the thin structure and with the charges' weight of a 1 ps step.
+    const gpa = testing.allocator;
+    var circuit = try circuits.cmosChain(gpa, .bsim4va, .{ .stages = 100, .segments = 10, .pulse = true, .n = cards.bsim4_nch.parameters, .p = cards.bsim4_pch.parameters });
+    defer circuit.deinit();
+    try expectNumberingFree(gpa, &circuit, 2e12, 0x7a41);
+}
