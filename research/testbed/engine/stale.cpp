@@ -4,7 +4,8 @@
 #include <cmath>
 #include <ctime>
 
-static double cpu() { timespec t; clock_gettime(CLOCK_THREAD_CPUTIME_ID, &t); return t.tv_sec + 1e-9 * t.tv_nsec; }
+bool stale_parts = true;
+static double cpu() { if (!stale_parts) return 0; timespec t; clock_gettime(CLOCK_THREAD_CPUTIME_ID, &t); return t.tv_sec + 1e-9 * t.tv_nsec; }
 
 StaleOptions StaleOptions::from(const Run& run, StaleOptions o) {
     o.single = run.option("single", o.single);

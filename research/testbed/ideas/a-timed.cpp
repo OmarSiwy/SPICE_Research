@@ -10,7 +10,7 @@
 // hooks: transient
 // term: time_1
 // options: volts=0 share=1e-5 relative=1 incomplete=1e-3 (engine/stale.hpp), those of engine/budget.hpp; profile=0: 1 notes the
-//          seconds of each part
+//          seconds of each part, 2 those inside a solve too
 // kill: on one core under 15x stock ngspice 45.2 with KLU on logic_10k: the seconds of this loop against ngspice's transient
 //       analysis time, one thread, same machine, same turn (the line ci-relax-timed was given); or over the accuracy limit there; or
 //       a number of iterations or evaluations more than 1% from the testbed's own with the three ideas
@@ -428,9 +428,13 @@ IDEA(program, "a-timed") {
     auto solver = std::make_shared<Solver>(run, StaleOptions::from(run, o));
     run.install_solver(idea, solver);
     run.hooks.transient.replace(idea, [solver](Run& run) {
-        run.hooks.transient = {};               // its formulas are ngspice's: the converged judge may follow it
+        static std::function<void(Run&)> kept;  // its formulas are ngspice's: the converged judge may follow it
+        kept = std::move(run.hooks.transient.call);
+        run.hooks.transient.call = nullptr;
+        const std::shared_ptr<Solver> held = solver;
+        stale_parts = run.option("profile", 0) > 1;
         const double from = seconds_now();
-        Program program(run, *solver);
+        Program program(run, *held);
         const double begun = seconds_now();
         program.go();
         auto& notes = run.count.notes;

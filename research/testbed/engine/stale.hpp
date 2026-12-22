@@ -9,6 +9,8 @@
 #include "sparse_factor.hpp"
 #include <memory>
 
+extern bool stale_parts;       // read the clock around each part of a solve (factor_s, sweep_s ...); a timed program turns it off
+
 struct StaleOptions {
     bool single = true;         // the held factor in f32
     // Where the linear solve stops. By default at rounding: when the next direction z = P^-1 r, which estimates the error of
