@@ -99,9 +99,18 @@ pub const Past = struct {
 
     /// Shifts the past of every lane flagged in `lanes` by one accepted
     /// point: the new point and its rate become the accepted ones. Other
-    /// lanes keep their bytes. Asserts one flag per lane.
+    /// lanes keep their bytes. The planes of `at[0]` and `rates[0]` hold
+    /// nothing after it until the next point is written. A lane alone in
+    /// its batch moves no value: its planes change places.
+    /// Asserts one flag per lane.
     pub fn accept(past: *Past, lanes: []const bool) void {
         assert(lanes.len == past.lane_count);
+        if (lanes.len == 1) {
+            if (!lanes[0]) return;
+            past.at = .{ past.at[3], past.at[0], past.at[1], past.at[2] };
+            std.mem.swap([]f64, &past.rates[0], &past.rates[1]);
+            return;
+        }
         moveLanes(past.at[3], past.at[2], lanes);
         moveLanes(past.at[2], past.at[1], lanes);
         moveLanes(past.at[1], past.at[0], lanes);

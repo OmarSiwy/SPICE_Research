@@ -28,6 +28,7 @@
 //! - `pub const Weights = struct`: the companion weights of every lane's attempt, one column each.
 //! - `pub const Outcome = struct`: what one attempt of a lane ended with.
 //! - `pub const Result = enum(u8)`: what `settle` did with a lane's attempt.
+//!     - `pub fn planesMoved(result: Result) u64`
 //! - `pub const Clock = struct`: the grids of a lane batch.
 //!     - `pub fn init(gpa: Allocator, lanes: []const Lane, breakpoints: []const f64, starts: []const u32) Allocator.Error!Clock`
 //!     - `pub fn deinit(clock: *Clock, gpa: Allocator) void`
@@ -119,6 +120,17 @@ pub const Result = enum(u8) {
     /// The attempt was a step's first stage: its point is the step's stage
     /// point, and the second stage starts from it.
     staged,
+
+    /// The planes of a past the result moves for its lane (`Past.accept`,
+    /// `Past.stage`, `Past.discard`), over two quantities.
+    pub fn planesMoved(result: Result) u64 {
+        return switch (result) {
+            .idle => 0,
+            .accepted => 8,
+            .staged => 4,
+            .rejected => 1,
+        };
+    }
 };
 
 /// The grids of a lane batch, one entry per lane in every column.

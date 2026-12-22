@@ -31,6 +31,7 @@
 //! - `pub const Mode`: `linearize` or `residual`, from the contract.
 //! - `pub const Site = struct`: where a region is recorded.
 //! - `pub const Offsets`, `pub const Layout`, `pub const Stage`, `pub const Bypass`, `pub const Remembered`, `pub const stateCount`: the layout and the planes (`stage.zig`).
+//! - `pub const StepCharges`: the devices' charges that bound a transient's step (`step_charges.zig`).
 //! - `pub fn evaluate(mode: Mode, circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, pool: *exec.Pool, width: exec.Width, site: Site) void`
 //! - `pub fn seedLimits(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, pool: *exec.Pool) void`
 //! - `pub fn linearize(plane: ValuePlane, circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, pool: *exec.Pool, width: exec.Width, site: Site) void`
@@ -50,12 +51,15 @@ const kernel = @import("kernel");
 const planes = @import("stage.zig");
 const run = @import("run.zig");
 const bypass = @import("bypass.zig");
+const step_charges = @import("step_charges.zig");
 const staging = device.staging;
 const contract = device.contract;
 const Circuit = core.circuit.Circuit;
 const ValuePlane = core.circuit.ValuePlane;
 const PullMap = staging.PullMap;
 
+/// The devices' charges that bound a transient's step, and their past.
+pub const StepCharges = step_charges.StepCharges;
 /// `linearize` or `residual`: which planes an evaluation fills.
 pub const Mode = contract.Mode;
 
@@ -273,4 +277,5 @@ test {
     _ = planes;
     _ = run;
     _ = bypass;
+    _ = step_charges;
 }

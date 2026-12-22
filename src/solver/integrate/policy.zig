@@ -29,6 +29,7 @@
 //! - `pub fn bounds(method: coefficients.Method, orders: []const u8, history: History, accuracy: core.Accuracy, out: []f64, pool: *exec.Pool, width: exec.Width) void`
 //! - `pub fn judge(order: u8, step: f64, bound: f64, promoted: f64, first: bool) Verdict`
 //! - `pub fn afterFailure(step: f64) Verdict`
+//! - `pub fn stepMax(asked: f64, print_step: f64, end: f64) f64`
 //! - `pub fn firstStep(print_step: f64, end: f64, grid: Grid, first_breakpoint: f64) f64`
 //! - `pub fn afterLanding(next: f64, saved: f64, gap: f64, grid: Grid) f64`
 //! - `pub fn floor(step: f64, last: f64, grid: Grid) ?f64`
@@ -39,7 +40,9 @@ const core = @import("core");
 const exec = @import("exec");
 const coefficients = @import("coefficients.zig");
 const groups = @import("../groups.zig");
+const elements = @import("elements.zig");
 const laneIndex = core.lanes.laneIndex;
+const Lanes = core.lanes.Lanes;
 
 /// What ngspice's bound reads of one step, per row and lane.
 pub const History = struct {
@@ -83,10 +86,19 @@ pub const Grid = struct {
     }
 };
 
+/// What `bounds` is asked, as its bodies read it.
+const Asked = struct {
+    method: coefficients.Method,
+    orders: []const u8,
+    history: History,
+    accuracy: core.Accuracy,
+    out: []f64,
+};
+
 /// Writes into `out` each lane's bound on its next step: ngspice's
-/// `CKTterr` per row, the smallest over the rows, at the lane's order
+/// `CKTterr` per entry of `history`, the smallest over them, at the lane's order
 /// (`orders[lane]`: 1 integrates and is bounded as backward Euler, 2 as
-/// `method`). Per row, with `i` the rates and `q` the charges:
+/// `method`). Per entry, with `i` the rates and `q` the charges:
 /// `tol = max(abstol + reltol max(|i0|, |i1|), reltol max(|q0|, |q1|,
 /// chgtol) / h0)`, `dd` the plain (order + 1)-th divided difference of `q`,
 /// `del = trtol tol / max(abstol, constant |dd|)`, its square root at
@@ -103,17 +115,22 @@ pub fn bounds(method: coefficients.Method, orders: []const u8, history: History,
     for (history.charges ++ history.rates) |plane| assert(plane.len == history.charges[0].len);
     for (history.steps) |plane| assert(plane.len == lanes);
     assert(history.charges[0].len % lanes == 0);
-    const Context = struct {
-        method: coefficients.Method,
-        orders: []const u8,
-        history: History,
-        accuracy: core.Accuracy,
-        out: []f64,
+    const context: Asked = .{ .method = method, .orders = orders, .history = history, .accuracy = accuracy, .out = out };
+    // One lane: its rows go through whole vectors, and the smallest bound of
+    // a vector is the smallest of its rows, in any order.
+    if (lanes == 1) return switch (width) {
+        inline else => |w| {
+            const W = comptime w.lanes();
+            const rows = history.charges[0].len;
+            const wide = boundGroup(elements.Group(W, .entries), context, 0, 0, rows / W * W, .{ std.math.inf(f64), 0 });
+            const smallest, const poison = if (W == 1) wide else .{ @reduce(.Min, wide[0]), @reduce(.Add, wide[1]) };
+            const found = boundGroup(elements.Group(1, .entries), context, 0, rows / W * W, rows, .{ smallest, poison });
+            finish(Lanes(f64, 1), context, 0, found);
+        },
     };
-    const context: Context = .{ .method = method, .orders = orders, .history = history, .accuracy = accuracy, .out = out };
     groups.run(pool, width, lanes, &context, struct {
-        fn group(comptime F: type, shared: *const Context, first: usize) void {
-            boundGroup(F, shared.method, shared.orders, shared.history, shared.accuracy, shared.out, first);
+        fn group(comptime F: type, shared: *const Asked, first: usize) void {
+            finish(F, shared.*, first, boundGroup(elements.Group(F.width, .lanes), shared.*, first, 0, shared.history.charges[0].len / shared.history.lane_count, .{ std.math.inf(f64), 0 }));
         }
     }.group);
 }
@@ -147,6 +164,14 @@ pub fn afterFailure(step: f64) Verdict {
     const verdict: Verdict = .{ .accept = false, .next = step / 8, .order = 1 };
     assert(verdict.next < step);
     return verdict;
+}
+
+/// A run's longest step in seconds: `asked`, or for 0 ngspice's
+/// `min(print_step, end / 50)`.
+pub fn stepMax(asked: f64, print_step: f64, end: f64) f64 {
+    assert(print_step > 0);
+    assert(end > 0);
+    return if (asked > 0) asked else @min(print_step, end / 50);
 }
 
 /// ngspice's first step of a run to `end` printed every `print_step`:
@@ -187,27 +212,30 @@ pub fn floor(step: f64, last: f64, grid: Grid) ?f64 {
 
 // ---- private ----
 
-/// `bounds` for the lanes `first .. first + F.width`, row by row.
-fn boundGroup(comptime F: type, method: coefficients.Method, orders: []const u8, history: History, accuracy: core.Accuracy, out: []f64, first: usize) void {
+/// The smallest `del` of `bounds` before its root over the rows `from ..
+/// to`, for the lanes a vector of `G` starts at `first`, and a value that is
+/// NaN once any value read is NaN or infinite: `@min` would drop a NaN.
+/// `found` starts both in every element.
+fn boundGroup(comptime G: type, asked: Asked, first: usize, from: usize, to: usize, found: [2]f64) [2]G.F.V {
+    const F = G.F;
+    const history = asked.history;
+    const accuracy = asked.accuracy;
     const lanes = history.lane_count;
-    var second = F.none;
-    for (0..F.width) |lane| {
-        if (orders[first + lane] == 2) second = F.either(second, laneMask(F, lane));
-    }
-    const h0 = F.load(history.steps[0], first);
-    const h1 = F.load(history.steps[1], first);
-    const h2 = F.load(history.steps[2], first);
+    const second = secondOrder(G, asked.orders, first);
+    const h0 = G.perLane(history.steps[0], first);
+    const h1 = G.perLane(history.steps[1], first);
+    const h2 = G.perLane(history.steps[2], first);
     // cktterr.c's sums of steps, in its order: h0 + h1, h1 + h2, (h1 + h2) + h0.
     const sum01 = h0 + h1;
     const sum12 = h1 + h2;
     const sum012 = sum12 + h0;
-    const constant = F.select(second, F.splat(method.errorConstant()), F.splat(coefficients.Method.backward_euler.errorConstant()));
+    const constant = F.select(second, F.splat(asked.method.errorConstant()), F.splat(coefficients.Method.backward_euler.errorConstant()));
     const reltol = F.splat(accuracy.reltol);
     const abstol = F.splat(accuracy.abstol);
-    var smallest = F.splat(std.math.inf(f64));
-    // NaN once any value read is NaN or infinite: `@min` would drop a NaN.
-    var poison = F.splat(0);
-    for (0..history.charges[0].len / lanes) |row| {
+    var smallest = F.splat(found[0]);
+    var poison = F.splat(found[1]);
+    var row = from;
+    while (row < to) : (row += G.step) {
         const at = laneIndex(row, first, lanes);
         const q0 = F.load(history.charges[0], at);
         const q1 = F.load(history.charges[1], at);
@@ -227,14 +255,25 @@ fn boundGroup(comptime F: type, method: coefficients.Method, orders: []const u8,
         poison += F.select(F.cmp(.eq, bound, bound), F.splat(0), bound);
         smallest = @min(smallest, bound);
     }
-    const rooted = F.select(second, @sqrt(smallest), smallest);
-    F.store(out, first, F.select(F.cmp(.eq, poison, poison), rooted, F.splat(std.math.nan(f64))));
+    return .{ smallest, poison };
 }
 
-/// The mask with lane `lane` of `F` alone set.
-fn laneMask(comptime F: type, lane: usize) F.Mask {
-    if (F.width == 1) return true;
-    return @as(F.Mask, 1) << @intCast(lane);
+/// Writes each lane's bound: `found`'s smallest, its root at order 2, or NaN.
+fn finish(comptime F: type, asked: Asked, first: usize, found: [2]F.V) void {
+    const second = secondOrder(elements.Group(F.width, .lanes), asked.orders, first);
+    const rooted = F.select(second, @sqrt(found[0]), found[0]);
+    F.store(asked.out, first, F.select(F.cmp(.eq, found[1], found[1]), rooted, F.splat(std.math.nan(f64))));
+}
+
+/// The elements of a vector of `G` whose lane is at order 2.
+fn secondOrder(comptime G: type, orders: []const u8, first: usize) G.F.Mask {
+    if (G.step == G.F.width) return if (orders[first] == 2) G.F.every else G.F.none;
+    var mask = G.F.none;
+    for (0..G.F.width) |lane| {
+        const one = @as(@Int(.unsigned, G.F.width), 1) << @intCast(lane);
+        if (orders[first + lane] == 2) mask |= one;
+    }
+    return mask;
 }
 
 // ---- tests ----
