@@ -4,14 +4,16 @@
 //! that owner's plain data: counts and shares from the circuit, `z` from
 //! the technique's pattern, `nnz(L+U)`, `F`, depth, the widest front and
 //! the share of F in wide fronts from the sparse LU's symbolic step, and the
-//! family, iterations and lanes from the analysis and the schedule.
+//! family, iterations and lanes from the analysis and the schedule. The
+//! digital share counts the instances of the digital primitives: the
+//! hand-written models that declare `State` (DECISIONS P9), as `pss` finds them.
 //! Cites: build brief 4.9 ("Features"); circuit-sim-by-hand
 //! `00-shared-example.md` section 7 (the symbols); docs/REQUESTS.md,
 //! requests 7, 8 and 9.
 //!
 //! Contents:
 //! - `pub const Analysis = struct`: what an analysis says of one batch.
-//! - `pub fn of(circuit: *const Circuit, jacobian_nonzeros: u64, counts: sparse_lu.Counts, dissected: ?sparse_lu.Counts, analysis: Analysis, kernels: []plan.ModelCount) plan.Features`
+//! - `pub fn of(circuit: *const Circuit, jacobian_nonzeros: u64, counts: sparse_lu.Counts, dissected: ?sparse_lu.Counts, trial: ?admission.Trial, analysis: Analysis, kernels: []plan.ModelCount) plan.Features`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -19,6 +21,7 @@ const core = @import("core");
 const solver = @import("solver");
 const device = @import("device");
 const plan = @import("plan");
+const admission = @import("admission.zig");
 const sparse_lu = solver.linear.sparse_lu;
 const Circuit = core.circuit.Circuit;
 
@@ -42,20 +45,24 @@ pub const Analysis = struct {
 /// minimum degree and `dissected` its counts under nested dissection, when
 /// it built them, each under the sequence a pivot keeps while it passes
 /// its test; a lane whose first factor pivots elsewhere stores and costs
-/// somewhat more.
+/// somewhat more. `trial` is N2's trial solve at the symbolic step, when it
+/// ran and solved: g and the scaled condition (DECISIONS OR4).
 /// `kernels` receives one entry per device batch of the circuit, in batch
 /// order, and is what `models` points at.
 /// Asserts that `kernels` holds one entry per device batch and that the
 /// circuit has an unknown.
-pub fn of(circuit: *const Circuit, jacobian_nonzeros: u64, counts: sparse_lu.Counts, dissected: ?sparse_lu.Counts, analysis: Analysis, kernels: []plan.ModelCount) plan.Features {
+pub fn of(circuit: *const Circuit, jacobian_nonzeros: u64, counts: sparse_lu.Counts, dissected: ?sparse_lu.Counts, trial: ?admission.Trial, analysis: Analysis, kernels: []plan.ModelCount) plan.Features {
     assert(kernels.len == circuit.batches.len);
     assert(circuit.unknown_count >= 1);
     var instances: u32 = 0;
     var classes: u32 = 0;
+    var digital: u32 = 0;
     for (circuit.batches, kernels) |batch, *kernel| {
-        kernel.* = .{ .kernel = kernelName(batch), .instances = batch.instance_count, .outputs = device.layoutOf(device.kindOf(batch)).linearize_count };
+        const kind = device.kindOf(batch);
+        kernel.* = .{ .kernel = kernelName(batch), .instances = batch.instance_count, .outputs = device.layoutOf(kind).linearize_count };
         instances += batch.instance_count;
         classes += batch.class_count;
+        if (device.handWrittenOf(kind) != null and device.layoutOf(kind).state_count > 0) digital += batch.instance_count;
     }
     const linear: u32 = @intCast(circuit.voltage_sources.volts.len + circuit.resistors.siemens.len +
         circuit.grounded_capacitors.farads.len + circuit.coupling_capacitors.farads.len);
@@ -75,6 +82,7 @@ pub fn of(circuit: *const Circuit, jacobian_nonzeros: u64, counts: sparse_lu.Cou
         .mesh_share = @as(f64, @floatFromInt(analysis.mesh_unknowns)) / @as(f64, @floatFromInt(circuit.unknown_count)),
         .linear_parasitic_share = if (devices == 0) 0 else @as(f64, @floatFromInt(parasitics)) / @as(f64, @floatFromInt(devices)),
         .duplicate_state_fraction = if (instances == 0) 0 else 1 - @as(f64, @floatFromInt(classes)) / @as(f64, @floatFromInt(instances)),
+        .digital_share = if (devices == 0) 0 else @as(f64, @floatFromInt(digital)) / @as(f64, @floatFromInt(devices)),
         .factor_pairs = counts.pairs,
         .critical_path_depth = counts.depth,
         .widest_front = counts.widest_front,
@@ -87,8 +95,11 @@ pub fn of(circuit: *const Circuit, jacobian_nonzeros: u64, counts: sparse_lu.Cou
             .wide_front_share = wideShare(other),
         } else null,
         .models = kernels,
+        .krylov_iterations = if (trial) |measured| measured.iterations else null,
+        .scaled_condition = if (trial) |measured| measured.condition else null,
     };
     assert(features.duplicate_state_fraction >= 0);
+    assert(features.digital_share <= 1);
     assert(features.factor_nonzeros >= features.jacobian_nonzeros);
     return features;
 }

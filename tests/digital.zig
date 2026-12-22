@@ -118,7 +118,9 @@ test "a ripple counter counts the clock's rising edges, each output edge at the 
     // counts down: after 18 rising edges it reads -18 mod 16 = 14. Each measured
     // crossing within 0.01 tau: the edge integrated at steps of tau / 20 and read by
     // linear interpolation. Both integrators: the step machine's first stage is never
-    // committed, so it must count the same.
+    // committed, so it must count the same. Unpinned, the planner takes the step machine
+    // (registered item B5: a transient with a digital share and no oscillator hint,
+    // DECISIONS OR5); the trapezoid is pinned for the other run.
     const gpa = testing.allocator;
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
@@ -136,9 +138,11 @@ test "a ripple counter counts the clock's rising edges, each output edge at the 
     for (&slices, &buffers) |*slice, *buffer| slice.* = buffer;
     var counts: [stages]usize = undefined;
     reference(rises, &slices, &counts);
-    for ([_]plan.Overrides{ .{}, .{ .integrator = .step_machine } }) |overrides| {
+    const runs = [_]plan.Overrides{ .{ .integrator = .trapezoid_gear2 }, .{} };
+    for (runs, [_]plan.Integrator{ .trapezoid_gear2, .step_machine }) |overrides, integrator| {
         const report = try runCounter(gpa, arena.allocator(), &pool, &circuit, stages, end, overrides);
         try testing.expectEqual(.complete, report.statuses[0]);
+        try testing.expectEqual(integrator, report.plans[0].what.integrator);
         const result = report.results[0];
         var count: u32 = 0;
         for (0..stages) |stage| {
