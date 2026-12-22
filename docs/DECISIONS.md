@@ -3242,13 +3242,7 @@ point the iteration would accept. It cost 3 iterations in 355
 (`sram_100`) and 5 in 1,185 (`logic_1k`) when it was measured, and none on
 the ten other transients checked. How many moves with the last digits of
 the start: with ST1's start merged it is 5 and 0, with the continuation
-start 12 and 2, on the same points. With the kernels it is 7 and 2, and
-traced iteration by iteration those are exactly the iterations at which
-every unknown had passed and a limit alone refused (7 of 7, 2 of 2; VerA's
-evaluation in the same binary: 5 of 5, 1 of 1). On `sram_100` they fall
-between 0.905 and 0.973 ns, as the write ends: the kernel takes more than
-VerA's path at 0.905, 0.925, 0.955 and 0.970 ns and fewer at 0.865, 0.915
-and 0.935; on `logic_1k`, at 0.883 ns. The points are the same. So the oracle for iterations is
+start 12 and 2, on the same points. So the oracle for iterations is
 "ngspice's, or more by no more than the iterations a limit alone refused".
 Two other excesses are not this rule: `ring_1k` (2) and `ring_10k` (4 of 5) go away under the
 continuation start, so the wave-order point's last digits cause them; the
