@@ -256,6 +256,23 @@ def static_table(records):
         print(f"| `{r['case']}` | {r['uncertainty']:.1e} {unit} | {r['ngspice']:.1e} | {r['core']:.1e} |")
 
 
+def other_method():
+    """Per case of the steps batch's record, `c-ros3p`'s worst error and its factors, each as a share of ngspice's."""
+    path = os.path.join(HERE, "..", "campaign", "steps", "logs", "beside_1k.txt")
+    found, case, theirs = {}, None, None
+    for line in open(path) if os.path.exists(path) else ():
+        if not line.startswith(" "):
+            case = line.split(":")[0]
+        fields = line.replace("|", " ").split()
+        if fields[:1] in (["ngspice"], ["c-ros3p"]) and "factors" in fields:
+            row = float(fields[-3]), int(fields[fields.index("factors") - 1])
+            if fields[0] == "ngspice":
+                theirs = row
+            else:
+                found[case] = row[0] / theirs[0], row[1] / theirs[1]
+    return found
+
+
 def table():
     import compare
     names = [name for name in compare.CASES if os.path.exists(os.path.join(LOGS, name + ".json"))]
@@ -274,12 +291,18 @@ def table():
         n, c, mode = r["ngspice"], r["core"], r["ngspice_mode"]
         gaps = "; ".join("other steps" if mode[key] is None else format(mode[key]["volts"], ".1e") for key in ("own_start", "ngspice_start", "both_solved"))
         print(f"| `{r['case']}` | {shown(n['steps_part'], 1e3)}; {shown(c['steps_part'], 1e3)} | {shown(n['newton_part'], 1e6)}; {shown(c['newton_part'], 1e6)}; {shown(r['core_updated'].get('newton_part'), 1e6)} | {gaps} | {'agrees' if mode['agree'] else '**differs**'} |")
-    print("\nWhat a smaller error costs: worst in mV; rms in mV; points; Newton iterations against the default.\n")
-    print("| Case | Default | `reltol` 1e-4 | A quarter of the longest step |\n|---|---|---|---|")
+    print("\nWhat a smaller error costs: worst in mV; rms in mV; points; Newton iterations against the default. "
+          "`c-ros3p` is another method (research/campaign/steps), counted on every node and not on the watched ones: "
+          "its worst error as a share of ngspice's there, and its factors against ngspice's.\n")
+    print("| Case | Default | `reltol` 1e-4 | A quarter of the longest step | Cheapest to a tenth of the worst error | `c-ros3p` |\n|---|---|---|---|---|---|")
+    ros3p = other_method()
     for r in steps:
         base = r["careful"]["default"]["iterations"]
         cells = [f"{v['worst'] * 1e3:.4g}; {v['rms'] * 1e3:.3g}; {v['points']}; x{v['iterations'] / base:.2f}" for v in r["careful"].values()]
-        print(f"| `{r['case']}` | " + " | ".join(cells) + " |")
+        enough = [(v["iterations"] / base, label) for label, v in r["careful"].items() if v["worst"] <= r["careful"]["default"]["worst"] / 10]
+        cheapest = "{1}, x{0:.2f}".format(*min(enough)) if enough else "neither"
+        share = "x{:.2f}; factors x{:.2f}".format(*ros3p[r["case"]]) if r["case"] in ros3p else "-"
+        print(f"| `{r['case']}` | " + " | ".join(cells) + f" | {cheapest} | {share} |")
     static_table([r for r in records if "kind" in r])
 
 
