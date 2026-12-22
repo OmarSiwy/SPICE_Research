@@ -204,7 +204,7 @@ The discard covers this preconditioner, not windows in general. WIN's exact swee
 
 **Evidence.** [r3 audit: 4. Overclaims](../sources/lead/round3-AUDIT.md#4-overclaims), [brief: 2.5 The state of the research](../sources/lead/circuit-core-build-prompt.md#25-the-state-of-the-research)
 
-### F3 Chain-free preconditioners: DISCARDED
+### F3 Chain-free solves of one block: DISCARDED
 
 **What it is.** Replace a block's triangular solves by Jacobi sweeps, approximate inverses or local inverses, to remove the chain.
 
@@ -212,7 +212,7 @@ The discard covers this preconditioner, not windows in general. WIN's exact swee
 
 **What it assumed.** An outer iteration costs more than the chain it removes on every size tried. Cheaper evaluation does not change that.
 
-**Next.** None for one block. F1 removes depth exactly.
+**Next.** None for one block; F1 removes depth exactly. The other use, a chain-free preconditioner for the whole torn system, is round 3's X3: untested on real designs and kept open by `linear` in [06d](06d-linear-solver-on-a-card.md).
 
 **Evidence.** [r3 audit: 5.4 Dead (measured, and reproduced here unless m](../sources/lead/round3-AUDIT.md#54-dead-measured-and-reproduced-here-unless-marked), [round 2: C.1 Techniques](../sources/lead/RESEARCH-challengers-v2.md#c1-techniques)
 

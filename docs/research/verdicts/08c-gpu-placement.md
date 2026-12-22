@@ -6,13 +6,13 @@ Topic: [08-gpu](../08-gpu.md). The planner side is built and has priced real car
 
 **What it is.** The choice of CPU or card is a pure function of the machine file and the problem's counts. No clock, no probe, no record of earlier runs, no pool state.
 
-**Reasoning.** ESpice's probe took 439 us and then 1,074 us on one circuit, depending on the core the thread sat on, and flipped the verdict. Where both sides agree only within tolerance, a flipped verdict changes output bytes.
+**Reasoning.** ESpice's probe took 439 us and then 1,074 us on one circuit, depending on the core the thread sat on, and flipped the verdict. Where both sides agree only within tolerance, a flipped verdict changes output bytes. On datacenter cards ESpice's single circuits agreed with the host to 9e-15 V, not in bits, while its lane runs were byte-identical.
 
 **What it assumed.** Rows go stale when a kernel changes; see ES-HK.
 
 **Next.** Settled.
 
-**Evidence.** [espice 08: Rule 1: placement is a pure function](../sources/espice/08-placement.md#rule-1-placement-is-a-pure-function); code `plan/place.zig`
+**Evidence.** [espice 08: Rule 1: placement is a pure function](../sources/espice/08-placement.md#rule-1-placement-is-a-pure-function), [r4 gpu2: 4. Decks under `cuda` and `cpu` on the same host](../sources/r4/gpu2/REPORT.md#4-decks-under-cuda-and-cpu-on-the-same-host); code `plan/place.zig`
 
 ### ES-CAL One calibration run per machine and build: TAKEN
 
@@ -20,11 +20,13 @@ Topic: [08-gpu](../08-gpu.md). The planner side is built and has priced real car
 
 **Reasoning.** Runs in 5 to 19 s on an L4, A100 and H100. It corrected the published rows for the core's own copies: 4.5 to 10.9 GB/s from pageable memory against 12 to 55 pinned.
 
+The pattern is old: FFTW's wisdom (measure once, keep a file, refuse to guess without one), ATLAS (time on the user's machine), StarPU (rows per kernel and machine, dropped when a kernel changes). MAGMA and CHOLMOD ship typed thresholds from someone else's machine, which is the habit to avoid.
+
 **What it assumed.** The host rows were taken on the card's host, 8 cores of a shared sandbox.
 
 **Next.** Repeat after R5-K1 lands, or every evaluation row is 12x off.
 
-**Evidence.** [core gpu: 3. Calibration rows against round 4's](../../../research/gpu/REPORT.md#3-calibration-rows-against-round-4s), [espice 08: 3. The calibration run](../sources/espice/08-placement.md#3-the-calibration-run); code `zig build calibrate`
+**Evidence.** [core gpu: 3. Calibration rows against round 4's](../../../research/gpu/REPORT.md#3-calibration-rows-against-round-4s), [espice 08: 3. The calibration run](../sources/espice/08-placement.md#3-the-calibration-run), [espice 08: 5. Prior art](../sources/espice/08-placement.md#5-prior-art); code `zig build calibrate`
 
 ### ES-G6 Placement by price on a datacenter card: TAKEN
 

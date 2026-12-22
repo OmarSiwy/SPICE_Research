@@ -8,7 +8,7 @@ Topic: [09-toolchain-and-precision](../09-toolchain-and-precision.md). Most narr
 
 **Reasoning.** Named as the first step before any narrow kernel, in the longest precision study we have, and never run. It needs no card and prices ES-DS, ES-G4 and ES-H2 at once.
 
-**Next.** Run it on R5-K1's kernels over the 25 bench circuits: one day. It decides three rows.
+**Next.** Run it on R5-K1's kernels over the 25 circuits of the ngspice comparison: one day. It decides three rows.
 
 **Evidence.** [espice 14: H1 The bit census](../sources/espice/14-precision.md#h1-the-bit-census), [espice 14: Not determined](../sources/espice/14-precision.md#not-determined)
 
