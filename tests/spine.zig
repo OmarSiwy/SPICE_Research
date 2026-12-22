@@ -22,6 +22,7 @@ const sched = @import("sched");
 const plan = @import("plan");
 const run = @import("run");
 const op = @import("analyses").Module(.op);
+const sens = @import("analyses").Module(.sens);
 const technique = @import("techniques").Module(.charge_flux_mna);
 const shared_example = @import("shared_example.zig");
 const Circuit = core.circuit.Circuit;
@@ -64,6 +65,13 @@ fn sweep(comptime count: usize) struct { queries: [count]core.Query, points: [co
         point.* = .{ .source = .from(1), .volts = 0.8 + 0.07 * @as(f64, @floatFromInt(index)) };
     }
     return value;
+}
+
+/// Device evaluations of the first `query_count` queries of `ledger`, zero with the probe off.
+fn evaluations(ledger: probe.Ledger, query_count: usize) u64 {
+    var items: u64 = 0;
+    for (0..query_count) |query| items += ledger.totals(.from(query), .evaluate).items;
+    return items;
 }
 
 fn expectSameBits(expected: []const f64, actual: []const f64) !void {
@@ -182,7 +190,7 @@ test "the plan printed for the slice names technique, solvers, backend, lane wid
     const report = try runQueries(gpa, arena.allocator(), &pool, &circuit, &.{.{ .analysis = run.tagOf("op"), .params = 0 }}, &.{.{}}, .{}, .{});
     var buffer: [4096]u8 = undefined;
     var writer: std.Io.Writer = .fixed(&buffer);
-    try report.plans[0].print(&writer);
+    try report.plans[0].?.print(&writer);
     const text = writer.buffered();
     const expected_lines = [_][]const u8{
         "technique      charge_flux_mna              exact      the reference path\n",
@@ -292,4 +300,125 @@ test "charge/flux MNA provides what every analysis the matrix marks native needs
     var used: core.requirements.Set = .empty;
     for (rows) |row| used.setUnion(.initMany(row.requires));
     try testing.expect(technique.provides.subsetOf(used));
+}
+
+test "a row whose prerequisite failed is cancelled: it evaluates nothing and publishes no point" {
+    // Oracle: the scheduler's own rule (`sched.Status.cancelled`: the lane never ran). One
+    // Newton iteration and no stepping leave the operating point unconverged, so the
+    // transient on it must not run: its table is empty under its own names, and the
+    // session's evaluations are the failed operating point's alone, counted by the probe
+    // against a session that asks for nothing else.
+    const gpa = testing.allocator;
+    var circuit = try shared_example.build(gpa, .reference);
+    defer circuit.deinit();
+    var pool: exec.Pool = try .init(gpa, testing.io, 1);
+    defer pool.deinit(gpa);
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const sessions = [_][]const core.Query{
+        &.{.{ .analysis = run.tagOf("op"), .params = 0 }},
+        &.{ .{ .analysis = run.tagOf("op"), .params = 0 }, .{ .analysis = run.tagOf("tran"), .params = 0 } },
+    };
+    var evaluated: [sessions.len]u64 = undefined;
+    var planned: ?plan.Plan = undefined;
+    for (sessions, &evaluated) |queries, *items| {
+        var ledger: probe.Ledger = try .init(gpa, 1, 2);
+        defer ledger.deinit(gpa);
+        const report = try run.run(gpa, arena.allocator(), testing.io, &pool, &ledger, .{
+            .circuit = &circuit,
+            .queries = queries,
+            .parameters = .{ .op = &.{.{}}, .tran = &.{.{ .end = 1e-6, .print_step = 1e-7 }} },
+            .accuracy = .{ .itl1 = 1, .gminsteps = 0, .srcsteps = 0 },
+            .machine = &machine,
+        });
+        try testing.expectEqual(sched.Status.failed, report.statuses[0]);
+        items.* = evaluations(ledger, 2);
+        if (queries.len == 1) continue;
+        try testing.expectEqual(sched.Status.cancelled, report.statuses[1]);
+        try testing.expectEqualStrings("Transient Analysis", report.results[1].plotname);
+        try testing.expectEqual(@as(usize, 0), report.results[1].npoints);
+        try testing.expectEqual(circuit.unknown_count + 1, report.results[1].varnames.len);
+        planned = report.plans[1];
+    }
+    try testing.expectEqual(evaluated[0], evaluated[1]);
+    try testing.expectEqual(@as(?plan.Plan, null), planned);
+}
+
+test "every analysis that was refused publishes its columns and no point, and the output layer takes it" {
+    // Oracle: a table of no rows is a legal table (RFC 4180 has a header and then its
+    // records), so the run writes every refused row and returns. The pin of bit-equal
+    // bypass refuses each of these: none of their contexts carries it.
+    const gpa = testing.allocator;
+    var circuit = try shared_example.build(gpa, .reference);
+    defer circuit.deinit();
+    var pool: exec.Pool = try .init(gpa, testing.io, 1);
+    defer pool.deinit(gpa);
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    var tmp = testing.tmpDir(.{});
+    defer tmp.cleanup();
+    const output_unknown: core.UnknownId = .from(4);
+    const parameters: run.Parameters = .{
+        .op = &.{.{}},
+        .tf = &.{.{ .output = output_unknown, .source = .from(1) }},
+        .sens = &.{.{ .output = output_unknown }},
+        .noise = &.{.{ .output = output_unknown, .sweep = .{ .points = 2, .start = 1e3, .stop = 1e4 } }},
+        .sp = &.{.{ .ports = .{ .from(0), .from(1) }, .sweep = .{ .points = 2, .start = 1e3, .stop = 1e4 } }},
+        .ac = &.{.{ .source = .from(1), .sweep = .{ .points = 2, .start = 1e3, .stop = 1e4 } }},
+        .pz = &.{.{ .output = output_unknown, .source = .from(1) }},
+        .pss = &.{.{ .period = 1e-6 }},
+    };
+    inline for (.{ "tf", "sens", "noise", "sp", "ac", "pz", "pss" }) |name| {
+        var ledger: probe.Ledger = try .init(gpa, 1, 2);
+        defer ledger.deinit(gpa);
+        const report = try run.run(gpa, arena.allocator(), testing.io, &pool, &ledger, .{
+            .circuit = &circuit,
+            .queries = &.{.{ .analysis = run.tagOf(name), .params = 0 }},
+            .parameters = parameters,
+            .machine = &machine,
+            .overrides = .{ .bypass = .bit_equal },
+            .destination = .{ .format = .binary, .path = try arena.allocator().print(".zig-cache/tmp/{s}/{s}", .{ tmp.sub_path, name }) },
+        });
+        try testing.expectEqual(run.Refusal{ .not_built = .bypass }, report.refusals[0].?);
+        try testing.expectEqual(sched.Status.failed, report.statuses[0]);
+        try testing.expectEqual(@as(usize, 0), report.results[0].npoints);
+        try testing.expectEqual(@as(usize, 0), report.results[0].data.len);
+        try testing.expect(report.results[0].varnames.len >= 1);
+    }
+}
+
+test "an AC sensitivity evaluates the circuit at two moved points per parameter that has a derivative, and at none for the rest" {
+    // Oracle: the count by hand. Beyond a DC sensitivity's work, the AC one evaluates every
+    // instance at the operating point and at x +- h dx/dp for each declared parameter,
+    // the reference circuit's two sources: five points. Its other parameters are device
+    // fields, which the contract gives no derivative; they publish NaN.
+    if (!probe.enabled) return;
+    const gpa = testing.allocator;
+    var circuit = try shared_example.build(gpa, .reference);
+    defer circuit.deinit();
+    var pool: exec.Pool = try .init(gpa, testing.io, 1);
+    defer pool.deinit(gpa);
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const output_unknown: core.UnknownId = .from(4);
+    const rows = [_]sens.Params{
+        .{ .output = output_unknown },
+        .{ .output = output_unknown, .alternating = .{ .source = .from(1), .sweep = .{ .points = 2, .start = 1e3, .stop = 1e4 } } },
+    };
+    var evaluated: [rows.len]u64 = undefined;
+    for (&evaluated, 0..) |*items, row| {
+        var ledger: probe.Ledger = try .init(gpa, 1, 2);
+        defer ledger.deinit(gpa);
+        const report = try run.run(gpa, arena.allocator(), testing.io, &pool, &ledger, .{
+            .circuit = &circuit,
+            .queries = &.{.{ .analysis = run.tagOf("sens"), .params = @intCast(row) }},
+            .parameters = .{ .op = &.{.{}}, .sens = &rows },
+            .machine = &machine,
+        });
+        try testing.expectEqual(sched.Status.complete, report.statuses[0]);
+        items.* = evaluations(ledger, 2);
+    }
+    var instances: u64 = 0;
+    for (circuit.batches) |batch| instances += batch.instance_count;
+    try testing.expectEqual(5 * instances, evaluated[1] - evaluated[0]);
 }

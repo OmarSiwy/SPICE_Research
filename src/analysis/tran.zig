@@ -426,7 +426,7 @@ fn Batch(comptime T: type) type {
             const site = context.site;
             const unknowns = self.x[0 .. n * count];
             @memset(self.volts, 0);
-            assert(std.mem.allEqual(f64, self.x, 0));
+            if (std.debug.runtime_safety) assert(std.mem.allEqual(f64, self.x, 0));
             assembly.linearize(.step_size, context.circuit, context.layout, &self.stage, self.x, context.pool, context.width, site);
             T.stampLinear(context.system, context.circuit, self.stage, &self.planes, self.volts, context.pool, context.width, site);
             @memcpy(self.base, self.planes.offset);

@@ -115,8 +115,11 @@ pub fn Context(comptime T: type) type {
 /// Runs one lane batch of pole-zero analyses on `technique`: lane `l` is
 /// session row `lanes.rows[l]` at its row of `table`. Writes into that
 /// row's waveform the count of poles, the count of zeros, then each pole
-/// and each zero as a real and an imaginary part; a lane whose system is
-/// past `dense_eigen.unknowns_max`, or whose pencil is singular or does
+/// and each zero as a real and an imaginary part. The poles stand whatever
+/// the zeros do: a zeros' pencil that is singular is a transfer function
+/// that vanishes for every `s`, which has no zeros, and one whose iteration
+/// does not converge fails the lane with its poles written. A lane whose system is
+/// past `dense_eigen.unknowns_max`, or whose poles' pencil is singular or does
 /// not converge, writes nothing and does not converge. Allocates its
 /// planes from `gpa` and frees them before it returns. Errors:
 /// `OutOfMemory`. Asserts sources and outputs of the circuit.
@@ -171,30 +174,37 @@ pub fn run(
         densify(system.capacitance.pattern, linearized.capacitance(), lane, count, b, bordered);
         a[system.source_rows[row.source.index()] * bordered + n] = -1;
         a[n * bordered + row.output.index()] = 1;
+        var found = true;
         const zeros = dense_eigen.finite(gpa, a, b, bordered, roots[n..][0..bordered]) catch |err| switch (err) {
             error.OutOfMemory => return error.OutOfMemory,
-            error.TooLarge, error.SingularPencil, error.NoConvergence => continue,
+            error.TooLarge => unreachable, // `bordered` was checked above
+            error.SingularPencil => 0,
+            error.NoConvergence => none: {
+                found = false;
+                break :none 0;
+            },
         };
         const points = &outcome.waveforms[session_row.index()].points;
         try points.ensureUnusedCapacity(gpa, 2 + 2 * (poles + zeros));
         points.appendSliceAssumeCapacity(&.{ @floatFromInt(poles), @floatFromInt(zeros) });
         for (roots[0..poles]) |root| points.appendSliceAssumeCapacity(&.{ root.re, root.im });
         for (roots[n..][0..zeros]) |root| points.appendSliceAssumeCapacity(&.{ root.re, root.im });
-        outcome.converged[session_row.index()] = true;
+        outcome.converged[session_row.index()] = found;
     }
     probe.end(solved, site.io, site.ledger, site.worker, site.query, .factor, @as(u64, count) * 2 * bordered * bordered * bordered);
 }
 
 /// The result of one pole-zero analysis: one complex point holding
 /// `pole(1)`, `pole(2)`, ... then `zero(1)`, ..., as ngspice names them;
-/// no point when the analysis failed. Copies the roots into `arena`.
+/// no point when it found neither, under one column named `pole(1)`, since
+/// a table without a column is none. Copies the roots into `arena`.
 /// Asserts the counts `run` wrote.
 pub fn publish(arena: Allocator, circuit: *const Circuit, params: Params, points: []const f64, names: []const []const u8) Allocator.Error!core.Result {
     _ = params;
     _ = names;
-    if (points.len == 0) return .{ .plotname = "Pole-Zero Analysis", .varnames = &.{}, .is_complex = true, .npoints = 0, .data = &.{} };
-    const poles: usize = @intFromFloat(points[0]);
-    const zeros: usize = @intFromFloat(points[1]);
+    const poles: usize = if (points.len == 0) 0 else @intFromFloat(points[0]);
+    const zeros: usize = if (points.len == 0) 0 else @intFromFloat(points[1]);
+    if (poles + zeros == 0) return .{ .plotname = "Pole-Zero Analysis", .varnames = &.{"pole(1)"}, .is_complex = true, .npoints = 0, .data = &.{} };
     assert(poles <= circuit.unknown_count);
     assert(points.len == 2 + 2 * (poles + zeros));
     const varnames = try arena.alloc([]const u8, poles + zeros);

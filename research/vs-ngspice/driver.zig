@@ -433,7 +433,7 @@ fn writeAnswers(
         try writer.print("region {t} {d} {d} {d}\n", .{ region, totals.calls, totals.items, totals.nanoseconds });
     };
     try writer.print("plan\n", .{});
-    try report.plans[0].print(writer);
+    try report.plans[0].?.print(writer);
     const result = report.results[0];
     const parts: usize = if (result.is_complex) 2 else 1;
     const stride = result.varnames.len * parts;

@@ -44,7 +44,7 @@ pub fn fill(points: Points, point_of_lane: []const u32, omega: []const f64, out:
     assert(out.im.len == out.re.len);
     assert(points.conductance.len == @as(usize, points.conductance_slots) * point_count);
     assert(points.capacitance.len == points.capacitance_slots.len * point_count);
-    for (point_of_lane) |point| assert(point < point_count);
+    if (std.debug.runtime_safety) for (point_of_lane) |point| assert(point < point_count);
     for (0..points.conductance_slots) |slot| for (point_of_lane, 0..) |point, lane| {
         out.re[laneIndex(slot, lane, lanes)] = points.conductance[laneIndex(slot, point, point_count)];
     };

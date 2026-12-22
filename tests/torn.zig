@@ -91,9 +91,9 @@ test "a pinned N2 runs in the spine and lands within Newton's test of the direct
     for ([_]core.precision.Precision{ .single, .double }) |precision| {
         const torn = try session(gpa, arena.allocator(), &pool, &circuit, &points, .{ .linear = .torn_krylov, .preconditioner = precision }, .{});
         try testing.expect(torn.refusals[0] == null);
-        try testing.expectEqual(plan.Linear.torn_krylov, torn.plans[0].what.linear);
-        try testing.expectEqual(plan.Class.tolerance, torn.plans[0].classOf(.linear));
-        try testing.expectEqual(precision, torn.plans[0].where.preconditioner);
+        try testing.expectEqual(plan.Linear.torn_krylov, torn.plans[0].?.what.linear);
+        try testing.expectEqual(plan.Class.tolerance, torn.plans[0].?.classOf(.linear));
+        try testing.expectEqual(precision, torn.plans[0].?.where.preconditioner);
         try expectWithinNewton(&circuit, direct.results[0].data, torn.results[0].data);
     }
     // Under the reference contract the pin is refused before anything runs.
@@ -120,19 +120,19 @@ test "unpinned, N2's trial lets the planner choose it on a thick array, within N
     const direct = try session(gpa, arena.allocator(), &pool, &thick, &points, .{ .linear = .sparse_lu }, .{});
     const chosen = try session(gpa, arena.allocator(), &pool, &thick, &points, .{}, .{});
     try testing.expect(chosen.refusals[0] == null);
-    try testing.expectEqual(plan.Linear.torn_krylov, chosen.plans[0].what.linear);
-    try testing.expectEqual(plan.Reason.registered, chosen.plans[0].reasonOf(.linear));
-    try testing.expectEqual(core.precision.Precision.single, chosen.plans[0].where.preconditioner);
-    try testing.expectEqual(plan.Reason.condition_guard, chosen.plans[0].reasonOf(.preconditioner));
+    try testing.expectEqual(plan.Linear.torn_krylov, chosen.plans[0].?.what.linear);
+    try testing.expectEqual(plan.Reason.registered, chosen.plans[0].?.reasonOf(.linear));
+    try testing.expectEqual(core.precision.Precision.single, chosen.plans[0].?.where.preconditioner);
+    try testing.expectEqual(plan.Reason.condition_guard, chosen.plans[0].?.reasonOf(.preconditioner));
     try expectWithinNewton(&thick, direct.results[0].data, chosen.results[0].data);
     const reference = try session(gpa, arena.allocator(), &pool, &thick, &points, .{}, .reference);
-    try testing.expectEqual(plan.Linear.sparse_lu, reference.plans[0].what.linear);
+    try testing.expectEqual(plan.Linear.sparse_lu, reference.plans[0].?.what.linear);
 
     var thin = try circuits.sram(gpa, array);
     defer thin.deinit();
     const kept = try session(gpa, arena.allocator(), &pool, &thin, &points, .{}, .{});
-    try testing.expectEqual(plan.Linear.sparse_lu, kept.plans[0].what.linear);
-    try testing.expectEqual(plan.Reason.features_do_not_admit, kept.plans[0].reasonOf(.linear));
+    try testing.expectEqual(plan.Linear.sparse_lu, kept.plans[0].?.what.linear);
+    try testing.expectEqual(plan.Reason.features_do_not_admit, kept.plans[0].?.reasonOf(.linear));
 }
 
 test "under N2 each lane of a sweep equals its run alone, and one worker equals several, bitwise" {
@@ -181,8 +181,8 @@ test "a pinned rounding-class solve form runs in the spine within Newton's test 
     for ([_]plan.SolveForm{ .inverted_blocks, .inverse_products }) |form| {
         const formed = try session(gpa, arena.allocator(), &pool, &circuit, &points, .{ .linear = .sparse_lu, .solve_form = form }, .{});
         try testing.expect(formed.refusals[0] == null);
-        try testing.expectEqual(form, formed.plans[0].where.solve_form);
-        try testing.expectEqual(plan.Class.rounding, formed.plans[0].classOf(.solve_form));
+        try testing.expectEqual(form, formed.plans[0].?.where.solve_form);
+        try testing.expectEqual(plan.Class.rounding, formed.plans[0].?.classOf(.solve_form));
         try expectWithinNewton(&circuit, replay.results[0].data, formed.results[0].data);
     }
 }

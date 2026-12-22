@@ -1,7 +1,11 @@
 //! The finite eigenvalues of a small dense matrix pencil: two real n by n
 //! matrices `A` and `B` in; every finite `s` with `det(A + s B) = 0` out,
 //! sorted, with the infinite ones (the directions `B` does not reach, as
-//! the algebraic rows of a circuit) dropped. Shift and invert: with a real
+//! the algebraic rows of a circuit) dropped. First the rows and columns
+//! with one entry left are peeled: such an entry `a + s b` is a factor of
+//! the determinant, so its root is exact, and a chain of infinite
+//! eigenvalues, which rounding would scatter into finite ones, goes with
+//! no arithmetic. Then shift and invert on what is left: with a real
 //! shift `sigma` at which `A + sigma B` factors well, the pencil's
 //! eigenvalues are `s = sigma - 1 / mu` for the eigenvalues `mu` of the
 //! dense matrix `M = (A + sigma B)^-1 B`, an infinite `s` being `mu = 0`;
@@ -34,8 +38,9 @@ pub const unknowns_max = 200;
 pub const Error = Allocator.Error || error{
     /// The pencil is larger than `unknowns_max`.
     TooLarge,
-    /// `A + sigma B` was singular at every shift tried: the pencil is
-    /// singular (its determinant vanishes for every `s`).
+    /// The pencil is singular, its determinant zero for every `s`: a row or
+    /// column is empty once others are peeled, or `A + sigma B` has a pivot
+    /// of rounding alone at every shift tried.
     SingularPencil,
     /// The QR iteration took over 30 sweeps for one eigenvalue.
     NoConvergence,
@@ -56,10 +61,13 @@ const Matrix = struct {
     }
 };
 
+/// The pencil on some rows and columns of a larger one, `stride` wide.
+const Part = struct { a: []const f64, b: []const f64, stride: usize, rows: []const usize, columns: []const usize };
+
 /// Writes the finite eigenvalues `s` of the pencil, `det(A + s B) = 0`,
 /// into `out` in ascending order of real part, then imaginary part, and
-/// returns how many there are. `a` and `b` are row-major, `n` by `n`. An
-/// eigenvalue whose `mu` is under 1e-6 of `M`'s Frobenius norm is taken
+/// returns how many there are. `a` and `b` are row-major, `n` by `n`. In
+/// what the peeling leaves, an eigenvalue whose `mu` is under 1e-6 of `M`'s Frobenius norm is taken
 /// for infinite: an infinite eigenvalue on a Jordan chain of length two
 /// (a pencil of index two, as a transfer function's bordered pencil can
 /// be) comes out of rounding at about the square root of the machine
@@ -72,35 +80,105 @@ pub fn finite(gpa: Allocator, a: []const f64, b: []const f64, n: usize, out: []C
     assert(b.len == n * n);
     assert(out.len >= n);
     if (n > unknowns_max) return error.TooLarge;
-    var b_norm: f64 = 0;
-    var a_norm: f64 = 0;
-    for (a, b) |x, y| {
-        a_norm += @abs(x);
-        b_norm += @abs(y);
-    }
-    if (b_norm == 0 or n == 0) return 0;
+    var b_sum: f64 = 0;
+    for (b) |y| b_sum += @abs(y);
+    if (b_sum == 0) return 0;
 
-    const scratch = try gpa.alloc(f64, 3 * n * n + 2 * n);
+    const kept = try gpa.alloc(usize, 3 * n);
+    defer gpa.free(kept);
+    const peeled = try peel(a, b, n, kept[0..n], kept[n .. 2 * n], out);
+    const core = try dense(gpa, .{ .a = a, .b = b, .stride = n, .rows = kept[0..peeled.left], .columns = kept[n..][0..peeled.left] }, kept[2 * n ..][0..peeled.left], out[peeled.roots..]);
+    const count = peeled.roots + core;
+    std.mem.sort(Complex, out[0..count], {}, ascending);
+    assert(count <= n);
+    return count;
+}
+
+// ---- private ----
+
+/// Peels the pencil: while a row or a column has one entry `a + s b` left,
+/// its root `-a / b` goes to `out` when `b` is not zero, and its row and
+/// column go. `rows` and `columns` end as those left, ascending, `left` of
+/// them. Errors: `SingularPencil` for a row or column with no entry.
+fn peel(a: []const f64, b: []const f64, n: usize, rows: []usize, columns: []usize, out: []Complex) Error!struct { left: usize, roots: usize } {
+    assert(rows.len == n);
+    assert(columns.len == n);
+    for (rows, columns, 0..) |*row, *column, index| {
+        row.* = index;
+        column.* = index;
+    }
+    var left = n;
+    var roots: usize = 0;
+    var kept_since: usize = 0;
+    var turn: usize = 0;
+    // `2 left` lines looked at in turn, rows then columns, without a peel end it.
+    while (kept_since < 2 * left) : (turn += 1) {
+        const by_row = turn % (2 * left) < left;
+        const at = turn % left;
+        var entries: usize = 0;
+        var only: usize = 0;
+        for (0..left) |other| {
+            const index = if (by_row) rows[at] * n + columns[other] else rows[other] * n + columns[at];
+            if (a[index] == 0 and b[index] == 0) continue;
+            entries += 1;
+            only = other;
+        }
+        if (entries == 0) return error.SingularPencil;
+        kept_since += 1;
+        if (entries > 1) continue;
+        const row = if (by_row) at else only;
+        const column = if (by_row) only else at;
+        const index = rows[row] * n + columns[column];
+        if (b[index] != 0) {
+            out[roots] = .init(-a[index] / b[index], 0);
+            roots += 1;
+        }
+        std.mem.copyForwards(usize, rows[row .. left - 1], rows[row + 1 .. left]);
+        std.mem.copyForwards(usize, columns[column .. left - 1], columns[column + 1 .. left]);
+        left -= 1;
+        kept_since = 0;
+    }
+    return .{ .left = left, .roots = roots };
+}
+
+/// The finite eigenvalues of the pencil `part` selects, by shift and
+/// invert, unsorted into `out`; returns how many. `pivots` is scratch.
+fn dense(gpa: Allocator, part: Part, pivots: []usize, out: []Complex) Error!usize {
+    const n = part.rows.len;
+    assert(pivots.len == n);
+    assert(out.len >= n);
+    if (n == 0) return 0;
+    const scratch = try gpa.alloc(f64, 5 * n * n + 2 * n);
     defer gpa.free(scratch);
+    const a = scratch[3 * n * n ..][0 .. n * n];
+    const b = scratch[4 * n * n ..][0 .. n * n];
+    var a_norm: f64 = 0;
+    var b_norm: f64 = 0;
+    for (part.rows, 0..) |row, i| for (part.columns, 0..) |column, j| {
+        a[i * n + j] = part.a[row * part.stride + column];
+        b[i * n + j] = part.b[row * part.stride + column];
+        a_norm += @abs(a[i * n + j]);
+        b_norm += @abs(b[i * n + j]);
+    };
+    if (b_norm == 0) return 0;
     const shifted = scratch[0 .. n * n];
     const m = scratch[n * n .. 2 * n * n];
-    const real = scratch[3 * n * n ..][0..n];
-    const imaginary = scratch[3 * n * n + n ..][0..n];
-    const pivots = try gpa.alloc(usize, n);
-    defer gpa.free(pivots);
+    const work = scratch[2 * n * n .. 3 * n * n];
+    const real = scratch[5 * n * n ..][0..n];
+    const imaginary = scratch[5 * n * n + n ..][0..n];
 
-    // A shift at which A + sigma B factors with no pivot under 1e-12 of its
-    // largest entry; the next shift is not a multiple of the last.
+    // A shift at which A + sigma B factors with every pivot above its own
+    // rounding; the next shift is not a multiple of the last.
     var sigma = a_norm / b_norm;
     var tries: u32 = 0;
     while (true) : (tries += 1) {
         if (tries == 4) return error.SingularPencil;
         for (shifted, a, b) |*k, x, y| k.* = x + sigma * y;
-        if (factor(shifted, pivots, n)) break;
+        if (factor(shifted, work, pivots, n)) break;
         sigma *= -1.7;
     }
     // M = (A + sigma B)^-1 B, column by column.
-    const column = scratch[2 * n * n ..][0..n];
+    const column = work[0..n];
     for (0..n) |j| {
         for (column, 0..) |*value, i| value.* = b[i * n + j];
         solve(shifted, pivots, column, n);
@@ -120,12 +198,8 @@ pub fn finite(gpa: Allocator, a: []const f64, b: []const f64, n: usize, out: []C
         out[count] = Complex.init(sigma, 0).sub(Complex.init(1, 0).div(mu));
         count += 1;
     }
-    std.mem.sort(Complex, out[0..count], {}, ascending);
-    assert(count <= n);
     return count;
 }
-
-// ---- private ----
 
 fn ascending(_: void, x: Complex, y: Complex) bool {
     if (x.re != y.re) return x.re < y.re;
@@ -133,24 +207,36 @@ fn ascending(_: void, x: Complex, y: Complex) bool {
 }
 
 /// LU with partial pivoting of the row-major `k` in place, LINPACK's
-/// layout (`dgefa`); false when a pivot falls under 1e-12 of the largest entry.
-fn factor(k: []f64, pivots: []usize, n: usize) bool {
-    var largest: f64 = 0;
-    for (k) |value| largest = @max(largest, @abs(value));
+/// layout (`dgefa`); false when a pivot is no larger than the rounding of
+/// the sums that made it, `n` epsilons of `terms`, scratch in which every
+/// entry's own magnitude and those of its updates add up. The test is each
+/// entry's own: a cascade's last pivot is its gain at the shift, a product
+/// of many small stages that is small and exact.
+fn factor(k: []f64, terms: []f64, pivots: []usize, n: usize) bool {
+    assert(terms.len == k.len);
+    const rounding = @as(f64, @floatFromInt(n)) * std.math.floatEps(f64);
+    for (k, terms) |value, *term| term.* = @abs(value);
     for (0..n) |step| {
         var best = step;
         for (step + 1..n) |row| {
             if (@abs(k[row * n + step]) > @abs(k[best * n + step])) best = row;
         }
         pivots[step] = best;
-        if (!(@abs(k[best * n + step]) > 1e-12 * largest)) return false;
+        if (!(@abs(k[best * n + step]) > rounding * terms[best * n + step])) return false;
         // LINPACK's `dgefa`: the columns from `step` on swap, the multipliers
         // already stored stay where they are, as `solve` reads them.
-        if (best != step) for (step..n) |j| std.mem.swap(f64, &k[step * n + j], &k[best * n + j]);
+        if (best != step) for (step..n) |j| {
+            std.mem.swap(f64, &k[step * n + j], &k[best * n + j]);
+            std.mem.swap(f64, &terms[step * n + j], &terms[best * n + j]);
+        };
         for (step + 1..n) |row| {
             const l = k[row * n + step] / k[step * n + step];
             k[row * n + step] = l;
-            for (step + 1..n) |j| k[row * n + j] -= l * k[step * n + j];
+            for (step + 1..n) |j| {
+                const update = l * k[step * n + j];
+                k[row * n + j] -= update;
+                terms[row * n + j] += @abs(update);
+            }
         }
     }
     return true;
@@ -420,8 +506,9 @@ test "the eigenvalues of a matrix with known ones, hidden by a similarity, are f
             vd[i * n + j] += v[i * n + k] * d[k * n + j];
         };
         var lu = v;
+        var terms: [n * n]f64 = undefined;
         var pivots: [n]usize = undefined;
-        try testing.expect(factor(&lu, &pivots, n));
+        try testing.expect(factor(&lu, &terms, &pivots, n));
         // X V = V D, so X^T = V^-T (V D)^T: solve with V^T by solving rows of V.
         var a: [n * n]f64 = undefined;
         var vt: [n * n]f64 = undefined;
@@ -429,7 +516,7 @@ test "the eigenvalues of a matrix with known ones, hidden by a similarity, are f
             vt[i * n + j] = v[j * n + i];
         };
         var vt_lu = vt;
-        try testing.expect(factor(&vt_lu, &pivots, n));
+        try testing.expect(factor(&vt_lu, &terms, &pivots, n));
         for (0..n) |row| {
             var x: [n]f64 = undefined;
             for (&x, 0..) |*value, k| value.* = vd[row * n + k];
@@ -484,4 +571,60 @@ test "an RC's pole is -1/RC and its transfer function's bordered pencil, of inde
     const bordered = [_]f64{ g, -g, 1, 0, -g, g, 0, 0, 1, 0, 0, -1, 0, 1, 0, 0 };
     const bordered_b = [_]f64{ 0, 0, 0, 0, 0, c, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
     try testing.expectEqual(@as(usize, 0), try finite(gpa, &bordered, &bordered_b, 4, &found));
+}
+
+test "the zeros of a cascade are its stages' own at any length, and a ladder has none" {
+    // Oracle: worked by hand. Stage i of the cascade has a transconductance g_i from the
+    // stage before, a load g and c, and a capacitor f_i from its input to its output:
+    // H is the product of the stages' (s f_i - g_i) over the poles' polynomial, so its
+    // zeros are g_i / f_i exactly. Without the f_i, and for an RC ladder, the numerator
+    // is constant: no zero. A core that does not peel is `tests/small_signal.zig`'s.
+    const gpa = testing.allocator;
+    const Shape = enum { feedthrough, unilateral, ladder };
+    for ([_]usize{ 1, 2, 3, 8, 50 }) |stages| for ([_]Shape{ .feedthrough, .unilateral, .ladder }) |shape| {
+        // Unknowns: the nodes 0 to `stages`, the source's branch, then the free input.
+        const n = stages + 3;
+        const memory = try gpa.alloc(f64, 2 * n * n);
+        defer gpa.free(memory);
+        @memset(memory, 0);
+        const a = memory[0 .. n * n];
+        const b = memory[n * n ..];
+        const found = try gpa.alloc(Complex, n);
+        defer gpa.free(found);
+        for (1..stages + 1) |i| {
+            const gain = 1e-3 * (1 + 0.1 * @as(f64, @floatFromInt(i)));
+            const couple: f64 = if (shape == .feedthrough) 5e-16 else 0;
+            const back: f64 = if (shape == .ladder) -gain else 0;
+            a[i * n + i] += if (shape == .ladder) gain else 2e-4;
+            a[i * n + i - 1] += if (shape == .ladder) -gain else gain;
+            a[(i - 1) * n + i] += back;
+            a[(i - 1) * n + i - 1] -= back;
+            b[i * n + i] += 1e-14 + couple;
+            b[i * n + i - 1] -= couple;
+            b[(i - 1) * n + i] -= couple;
+            b[(i - 1) * n + i - 1] += 2e-15 + couple;
+        }
+        const branch = stages + 1;
+        a[0 * n + branch] = 1;
+        a[branch * n + 0] = 1;
+        a[branch * n + n - 1] = -1;
+        a[(n - 1) * n + stages] = 1;
+        const count = try finite(gpa, a, b, n, found);
+        try testing.expectEqual(if (shape == .feedthrough) stages else 0, count);
+        for (found[0..count], 1..) |zero, i| {
+            try testing.expectApproxEqRel(1e-3 * (1 + 0.1 * @as(f64, @floatFromInt(i))) / 5e-16, zero.re, 1e-12);
+            try testing.expectEqual(@as(f64, 0), zero.im);
+        }
+    };
+}
+
+test "a singular pencil is an error, whether a row is empty or the terms cancel" {
+    // Oracle: worked by hand. [1 1; 1 1] + s [1 1; 1 1] has two equal rows at every s; a
+    // zero row has none to pivot on. Thirds make the cancellation one of rounding.
+    const gpa = testing.allocator;
+    var found: [3]Complex = undefined;
+    const third = 1.0 / 3.0;
+    const rows = [_]f64{ third, 0.1, 0.7, 3 * third, 0.3, 0.7 * 3, 1, 2, 5 };
+    try testing.expectError(error.SingularPencil, finite(gpa, &rows, &rows, 3, &found));
+    try testing.expectError(error.SingularPencil, finite(gpa, &.{ 0, 0, 1, 2 }, &.{ 0, 0, 1, 0 }, 2, found[0..2]));
 }

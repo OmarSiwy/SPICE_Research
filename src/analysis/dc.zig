@@ -225,14 +225,15 @@ pub fn run(
 
 /// The result of one sweep: the swept value as its scale, then every
 /// unknown as `names` names them after its scale, one point per value.
-/// Copies `points` into `arena`. Asserts whole points.
+/// Copies `points` into `arena`. Asserts
+/// every point, or none for a row that did not run.
 pub fn publish(arena: Allocator, circuit: *const Circuit, params: Params, points: []const f64, names: []const []const u8) Allocator.Error!core.Result {
     const stride = @as(usize, circuit.unknown_count) + 1;
     assert(names.len == stride);
-    assert(points.len == stride * params.count());
+    assert(points.len == 0 or points.len == stride * params.count());
     const varnames = try arena.dupe([]const u8, names);
     varnames[0] = "sweep";
-    return .{ .plotname = "DC transfer characteristic", .varnames = varnames, .is_complex = false, .npoints = params.count(), .data = try arena.dupe(f64, points) };
+    return .{ .plotname = "DC transfer characteristic", .varnames = varnames, .is_complex = false, .npoints = points.len / stride, .data = try arena.dupe(f64, points) };
 }
 
 // ---- private ----
