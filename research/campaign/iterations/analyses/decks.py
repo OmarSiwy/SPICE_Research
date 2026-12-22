@@ -67,6 +67,10 @@ m2 m p t 0 nch w={width}e-6 l=1e-7
             z = a[1:last + 1]
             aitken = z[-1] - (z[-1] - z[-2]) ** 2 / (z[-1] - 2 * z[-2] + z[-3])
             line += f"  {last} cycles: a^-2 {100 * (guess / final - 1):+.1f}%, last {100 * (z[-1] / final - 1):+.0f}%, Aitken {100 * (aitken / final - 1):+.0f}%."
+        y = a[7:11] ** -2.                               # the one repair: the last four cycles alone
+        r, s = np.polyfit(y[:-1], y[1:], 1)
+        limit = s / (1 - r)
+        line += f"  Last four of 10: a^-2 {100 * ((limit ** -.5 if limit > 0 else float('nan')) / final - 1):+.1f}%."
         print(line)
 
 
