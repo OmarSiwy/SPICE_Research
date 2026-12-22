@@ -58,6 +58,9 @@
 //           they ran, are judged by the price alone)
 //         the winner, priced on an H100 from its bytes, launches and set-up, supply mesh inside: dead when digital_pll's
 //         loop is not under 65 ms (50 times ngspice's 3.3 s on one thread with KLU)
+//       frozen after digital_pll and caravel_clocking, before any run on another layout: pencil, W=12, segment=2, thin=3e-2,
+//         single=1, near=0.05. On gpio_control_block it fails when its waits are over 1.5 times those of the exact matrix
+//         with the whole chain at the same width, or its class is not `no worse`
 //       all of them: an added error over its limit on any case of gain and attack
 // kill-if: note("logic_1k", "applications") + note("logic_1k", "rounds_in_all") > 2000
 // record: ParaDiag's averaged Jacobian: 2 to 3 passes when linear, 319 to 540 once a transistor cuts off (round 1, A8, toy)
