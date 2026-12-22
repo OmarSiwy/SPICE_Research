@@ -26,6 +26,8 @@
 // kill-if: note("logic_10k", "ms_16") > 160 or max(accuracy("quiet"), accuracy("busy"), accuracy("gain"), accuracy("attack")) > 1
 //          mode=1: where a step's last two sweeps moved the nodes along one line (cosine over `line`=0.95), go to the end of
 //          that geometric series, r / (1 - r) times the last move, then two sweeps before the next such jump
+//          mode=m, m > 1: the same for m directions at once, by least squares over the last m + 1 moves (reduced rank
+//          extrapolation), where that leaves under `leave`=0.3 of the last move unexplained
 // kill (mode=1, before its first run): under 2x fewer sweeps a step on digital_pll, or a case that leaves its class
 // record: r5w-order, which took ngspice's grid as known: 63 ms on logic_10k, 9 sweeps, 3.7x the evaluations
 //
@@ -64,6 +66,7 @@ struct Relaxation {
         int sweeps = 0;
         double slow = .5;                                    // mode: the rate before the last jump, believed until two sweeps
         int since = 2;                                       // have shown another
+        std::vector<Vec> trail;                              // mode > 1: the nodes after the last sweeps
         Vec was, move;                                       // mode: the nodes after the sweep before, and what it moved
         bool bounded = false;
     };
@@ -76,7 +79,8 @@ struct Relaxation {
     std::vector<double> level_work, level_longest;
     std::map<long, long> together;                          // evaluations asked at one level, step and iteration
     long blocks_of_eight = 0, asked = 0, sweeps = 0;
-    const bool mode = run.option("mode", 0);
+    const int mode = run.option("mode", 0);
+    const double leave = run.option("leave", .3);
     const double line = run.option("line", .95);
     struct { double change = 0; int block = -1; } traced;       // trace=<steps>: which block a sweep moved most, then stop
     const long trace = run.option("trace", 0);
@@ -301,6 +305,45 @@ struct Relaxation {
         block_cost += cost;
         return change;
     }
+    void jump_many(size_t k) {
+        Lane& lane = run.window[k];
+        Side& s = side[k];
+        s.since++;
+        s.trail.push_back(lane.x);
+        const int m = mode;
+        if ((int)s.trail.size() > m + 2) s.trail.erase(s.trail.begin());
+        if ((int)s.trail.size() < m + 2 || !(s.moved < 30) || s.moved == 0) return;
+        const std::vector<Vec>& x = s.trail;
+        // min | d_m - sum of c_i (d_(i+1) - d_i) |, d_j = x_(j+1) - x_j, in tolerances
+        Vec a(m * m, 0), y(m, 0);
+        double all = 0;
+        std::vector<double> f(m);
+        for (int n : c.node_of) {
+            const double by = 1 / tolerance(lane.x[n], lane.x[n]), d = (x[m + 1][n] - x[m][n]) * by;
+            for (int i = 0; i < m; i++) f[i] = (x[i + 2][n] - 2 * x[i + 1][n] + x[i][n]) * by;
+            for (int i = 0; i < m; i++) { y[i] += f[i] * d; for (int j = 0; j < m; j++) a[i * m + j] += f[i] * f[j]; }
+            all += d * d;
+        }
+        Vec A2 = a, c2 = y;
+        for (int i = 0; i < m; i++) A2[i * m + i] *= 1 + 1e-10;
+        if (!solve_dense(m, A2, c2)) return;
+        double left = all;
+        for (int i = 0; i < m; i++) left -= c2[i] * y[i];
+        if (!(left < leave * leave * all)) return;
+        Vec move(c.nodes, 0);
+        for (int n : c.node_of) { for (int i = 0; i < m; i++) move[n] -= c2[i] * (x[i + 2][n] - x[i + 1][n]); if (!(std::fabs(move[n]) < 1)) return; }
+        for (int n : c.node_of) lane.x[n] += move[n];
+        for (size_t b = 0; b < flow.blocks.size(); b++) {
+            bool moved = false;
+            for (int n : flow.blocks[b].nodes) moved = moved || std::fabs(move[n]) > still * tolerance(lane.x[n], lane.x[n]);
+            if (moved && !s.seen[b].empty()) s.seen[b].assign(s.seen[b].size(), 1e300);
+        }
+        s.slow = s.before > 0 && s.before < 1e299 ? std::min(std::max(s.moved / s.before, .5), .99) : .9;
+        s.moved = 1e300;
+        s.since = 0;
+        s.trail.assign(1, lane.x);
+        run.count.notes["jumps"]++;
+    }
     // One slow direction left in a step's sweeps: jump to where it ends.
     void jump(size_t k) {
         Lane& lane = run.window[k];
@@ -371,7 +414,7 @@ struct Relaxation {
         }
         for (auto& [key, count] : together) { asked += count; blocks_of_eight += (count + 7) / 8; }
         for (size_t k = 0; k < run.window.size(); k++) bounds(k);
-        if (mode) for (size_t k = 0; k < run.window.size(); k++) jump(k);
+        if (mode) for (size_t k = 0; k < run.window.size(); k++) mode > 1 ? jump_many(k) : jump(k);
     }
 
     void bounds(size_t k) {
@@ -416,7 +459,7 @@ struct Relaxation {
             for (int m : c.node_of) lane.x[m] = old[j - 1][m] + u * (old[j][m] - old[j - 1][m]);
             for (Vec& seen : side[k].seen) if (!seen.empty()) seen.assign(seen.size(), 1e300);       // solve again, from these values
             side[k].moved = side[k].before = 1e300;
-            side[k].was.clear(); side[k].move.clear(); side[k].since = 2;
+            side[k].was.clear(); side[k].move.clear(); side[k].trail.clear(); side[k].since = 2;
             side[k].bounded = false;
             run.count.notes["moved"]++;
         }
