@@ -147,7 +147,7 @@ Reasoning behind [the topic file](../07-large-and-post-layout.md). Conventions a
 - **What would improve or reopen it.** A top separator whose rank is under a quarter at 1e-8.
 - **Evidence.** [r4 crossfield2 §1](../sources/r4/crossfield2/REPORT.md#1-hierarchical-matrices-hodlr-hss-h2-block-low-rank), [round 1 D](../sources/lead/RESEARCH-challengers.md#d-considered-and-rejected)
 
-### Y1b Block low-rank at 1e-2 as a preconditioner: OPEN
+### Y1b Block low-rank at 1e-2 as a preconditioner: DISCARDED (for mx-incomplete)
 
 **Settled 2026-12-22 (check): `never tested`.** Lanes disagreed (gpu: hook). Ranks at 1e-2 were measured on two factors; no preconditioned solve was run and the code has no place for it.
 
@@ -156,7 +156,9 @@ Reasoning behind [the topic file](../07-large-and-post-layout.md). Conventions a
 - **What would improve or reopen it.** Next: MUMPS or STRUMPACK in low-rank mode on `housekeeping` and RAM128, an afternoon's work with installed codes. Kill above 0.3 of the flops or 20 iterations to 1e-10.
 - **Evidence.** [r4 crossfield2 §1](../sources/r4/crossfield2/REPORT.md#1-hierarchical-matrices-hodlr-hss-h2-block-low-rank)
 
-### lin-drop Dropping weak couplings from the factor by size: OPEN
+**2026-12-22, campaign.** No low-rank solve was run. It is closed by what does the same job for less: leaving out the entries of L under 1e-3 keeps 5% of the factor of `mgmt_protect` (501,325 of 9.4 million entries) for 1.17 times the sweeps, and never forms a front. Round 4's own compression at 1e-2 kept 16 to 26% of the bytes of two large pivot blocks, before their borders, and its ranks were measured on synthetic device values. [report](../../../research/campaign/matrix/REPORT.md).
+
+### lin-drop Dropping weak couplings from the factor by size: DISCARDED (as a pre-pass; for mx-incomplete)
 
 - **What it is.** An incomplete factor, or a pre-pass that lumps only the capacitors too small to matter, in place of all of them.
 - **Reasoning.** N2 lumps every coupling capacitor and pays with iterations that grow with size and switching. Y1b's ranks say few couplings matter. No source tried a size threshold between "keep all" and "lump all", though N3i's success came from putting a few entries back.
@@ -164,6 +166,8 @@ Reasoning behind [the topic file](../07-large-and-post-layout.md). Conventions a
 - **Lesson.** The middle of a scale was never sampled.
 - **What would improve or reopen it.** Next: keep the largest 1, 5 and 20% of the coupling entries by alpha C over the diagonal, count fill and g on RAM128 under stress. Kill if fill grows faster than g falls.
 - **Evidence.** [r4 bigdesigns §4.2](../sources/r4/bigdesigns/REPORT.md#42-n3-on-every-design), [r3 netlists N2](../sources/r3/netlists/REPORT.md#n2-torn-krylov-with-a-coupling-lumped-cell-block), [r4 crossfield2 §1](../sources/r4/crossfield2/REPORT.md#1-hierarchical-matrices-hodlr-hss-h2-block-low-rank)
+
+**2026-12-22, campaign.** The pre-pass was counted at last between "keep all" and "lump all". On `mgmt_protect`, at the stop of the report: dropping pairs of entries under 2% of their rows' diagonals keeps the factor as large (18.1 of 18.8 million stored) for 1.2 times the sweeps; under 10% a third of it is left for 3.5 times; under 30% 4%, for 7.2 times and 6% more Newton iterations. Priced with the measured parts of a sweep (8.5 ms for the full factor, by entries for the others, 0.54 ms a product, orthogonalisation by its length) that is 33, 44 and 50 s against 32.2, so its line (0.67 of Y5c) is missed by all; the three were priced, not timed. Leaving small entries out of **L**, not out of the matrix, is what works: mx-incomplete. [report](../../../research/campaign/matrix/REPORT.md).
 
 ### TICER RC reduction before simulation: OPEN
 
@@ -289,3 +293,12 @@ Reasoning behind [the topic file](../07-large-and-post-layout.md). Conventions a
 - **What it assumed.** The counts were taken at a stop that was later found too loose; the ratio of sweeps was not taken again at the present one.
 - **What would improve or reopen it.** 8 bits on top of a thinned L, where memory binds.
 - **Evidence.** [report](../../../research/campaign/matrix/REPORT.md), `research/testbed/ideas/mx-squeeze.cpp`.
+
+### mx-inverse A thinned inverse of the thinned factor: TAKEN (up to a few thousand unknowns; not timed yet)
+
+- **What it is.** Z = L^-1 of [mx-incomplete](#mx-incomplete-a-thinned-sparse-factor-of-the-device-free-matrix-taken-cut-1e-3), entries under a cut left out as they are made, so that the held solve is Z' D^-1 Z: two sparse products in f32.
+- **Reasoning.** The sweeps of a thinned L split over cores for 2.3 times and then their chain binds. A held matrix need not be inverted exactly.
+- **Counted** (its line: under 4 times the entries read of the sweeps, on `logic_10k` and `digital_pll`; passed on both). `logic_10k`, cut 0.1: 13,859 entries held, 1,844 applications, 0.75 times the entries of 1,671 sweeps; cut 0.03: 22,276, 1,712, 1.1 times. `digital_pll`, cut 0.03: 51,988, 5,260, 3.0 times. `caravel_clocking`: 64,494, 4,314, 3.1 times. `mgmt_protect`, cut 0.01: 1.57 million, 4,531, 3.9 times. Iterations within 1% of exact solves, 1.6% over on `caravel_clocking` at the cut of 0.03.
+- **What it assumed.** That a product's entry costs what a sweep's does. Nothing of it has been timed.
+- **What would improve or reopen it.** The time on 8 to 32 cores. The unseen circuits have not met it.
+- **Evidence.** [report](../../../research/campaign/matrix/REPORT.md), `research/testbed/ideas/mx-inverse.cpp`.

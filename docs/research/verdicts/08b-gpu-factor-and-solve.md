@@ -72,7 +72,7 @@ Topic: [08-gpu](../08-gpu.md). The host these ideas must beat has moved: thin fa
 
 ### L1 Partitioned inverse solve: pointer to L1
 
-**Settled 2026-12-22.** One idea, one verdict: [L1](06c-linear-solver-reuse-solve-sweeps.md#l1-partitioned-inverse-products-only-discarded-on-a-host-open-on-a-card). Below is this lane's reading, kept for its numbers. Its ledger row said: status hook; built on the host without reordering: 12,868 factors against 1,691 levels; best number 12.4x over cuSPARSE on a V100 (published).
+**Settled 2026-12-22.** One idea, one verdict: [L1](06c-linear-solver-reuse-solve-sweeps.md#l1-partitioned-inverse-products-only-discarded-for-mx-inverse). Below is this lane's reading, kept for its numbers. Its ledger row said: status hook; built on the host without reordering: 12,868 factors against 1,691 levels; best number 12.4x over cuSPARSE on a V100 (published).
 
 **What it is.** Partitioned inverse: write the inverse of L as a product of a few sparse factors, so a solve is that many sparse products.
 

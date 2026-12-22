@@ -199,7 +199,6 @@ r5-run-R14	changes no cost	changes no cost
 r5-run-R15	changes no cost	changes no cost
 r5-S10	closed, measured: its verdict	not judged
 r5-S12	closed, argued: its verdict	not judged
-r5-S13	closed, argued: its verdict	not judged
 r5-S14	closed, argued: its verdict	not judged
 r5-S15	closed, measured: its verdict	not judged
 r5-S2	closed, measured: its verdict	not judged
@@ -265,3 +264,10 @@ sv-dense-panels	taken: 1.65 to 2.9x at 65 to 400 unknowns, measured in the race	
 sv-pivot-panels	taken last: 1.2 to 1.8x on factors that have become rare	open there: a host kernel; a card's factor and sweeps have their own rows
 mx-incomplete	taken: 2.3 to 3.2 times less linear time than the full L, measured	open there: 76 to 218 dependent levels a sweep; the `card` batch applies an inverse of depth 1 instead
 mx-squeeze	closed, measured: mx-incomplete leaves the same out and saves the fronts too	closed, counted: the levels of the exact L stay (490 on `logic_10k`), only their entries get fewer
+lin-drop	closed, counted and priced: 1.0 to 1.6 times the linear time of Y5c	closed, counted: 1.2 to 7 times the applications, which are what waits there
+R1-Drung	taken: 4 times fewer factors for up to 6% more sweeps, counted	taken for set-up: 3 inverses to make and send in place of 13
+Y1b	closed, counted: 5% of the entries by leaving out against 16 to 26% by rank	closed, counted: a sweep still walks the tree, 301 to 408 levels on the two layouts where ranks and fronts were measured, against depth 1 for an inverse
+r5-S13	taken: 2.3 to 3.1x on a sweep, measured	closed there: subtrees leave a top of 20 to 32% of the work in a chain; the `card` batch applies an inverse
+L1	closed, counted: the thinned inverse is one factor deep and reads 0.75 to 3.9 times the entries of the sweeps	closed, counted: two dependent products an application against hundreds
+D-K17	closed, counted: one thinned inverse is two products, where a reordered partition aims at under 301 factors	closed, counted: two dependent products an application against hundreds
+mx-inverse	taken: 0.75 to 3.9 times the entries of the sweeps and no chain, counted	offered to the `card` batch: two products an application, 14,000 to 52,000 entries for circuits of 4,000 to 5,000 unknowns

@@ -32,13 +32,15 @@
 
 **2026-12-22, campaign.** Measured again on a sparse f32 L: 33.5 us for one right side, 75.9 for 8, about 160 for 16, one core. Eight lanes give 3.5x, sixteen no more on that machine. On dense f32 fronts of `mgmt_protect` 8 cost 37.9 ms and 16 cost 28.3 against 8.9 for one: there sixteen is the width (an Intel core with AVX-512, alone). [report](../../../research/campaign/matrix/REPORT.md).
 
-### D-K17 Reordered partitioned inverse: OPEN
+### D-K17 Reordered partitioned inverse: DISCARDED (for mx-inverse)
 
 - **What it is.** Reorder within the topological order so L splits into fewer inverse factors.
 - **Reasoning.** L^-1 can be stored as a product of few sparse factors without fill if steps are first reordered inside the elimination order (Alvarado and Schreiber). Only the greedy version in the given order was built, and it needs 12,868 factors where the graph has 1,691 levels, so it was judged on half the method.
 - **Lesson.** Half a method ported, then measured, then the method blamed.
 - **What would improve or reopen it.** Only for solves on a card. Count factors after the reorder; kill if they exceed the 301 levels of inverted blocks.
 - **Evidence.** Alvarado and Schreiber's reorder was not built, so the thick array takes 12,868 factors against 1,691 levels. Best number: 16x fewer steps (research, by counts). [DECISIONS K17](../../DECISIONS.md#depth-ordering-supernodes-solve-forms-the-factor-cache-plan-phase-4a). Code: `src/solver/linear/sparse_lu/solve_forms.zig`.
+
+**2026-12-22, campaign.** It asks for an inverse in few sparse factors without fill. A held matrix does not need the inverse exactly, and then one factor is enough: mx-inverse inverts the thinned L once and leaves out its small entries, 13,859 left on `logic_10k` and 51,988 on `digital_pll`, for 1.10 and 1.24 times the applications. The partition with reordering was not built; its best hope, hundreds of dependent products, is far from two. [report](../../../research/campaign/matrix/REPORT.md).
 
 ### D-K18 f32 factor as preconditioner: TAKEN
 
@@ -109,13 +111,15 @@
 - **What would improve or reopen it.** Measure N2 against tiles on `op_mesh_1k` as a transient. Kill as an automatic choice under 1.5x wall; keep it for extracted designs above 70k unknowns, where it was never run.
 - **Evidence.** In code since 5d61a87 (decision OR4, cited there but absent from DECISIONS); before it, N2 ran only when pinned. Best number: 2.5 to 2.9x wall over minimum degree on the bench mesh (core, pinned). [DECISIONS TK8](../../DECISIONS.md#torn-circuit-classes-n2-the-solve-forms-in-the-spine-plan-phase-4b), [DECISIONS TK6](../../DECISIONS.md#torn-circuit-classes-n2-the-solve-forms-in-the-spine-plan-phase-4b). Code: `src/run/admission.zig`, `src/solver/linear/torn_krylov/`.
 
-### R1-Drung Factor of another step size as preconditioner: OPEN
+### R1-Drung Factor of another step size as preconditioner: TAKEN (one held factor for steps within a factor of four)
 
 - **What it is.** Keep the exact factor when only the step moved, iterate the rest.
 - **Reasoning.** When a step grows by up to 2x the old factor is still close: 5 to 11 iterations to 1e-6 on the synthetic mesh. It pays when a factor costs more than about 2g + 4 solves, so only on thick circuits, where real designs cost 93 to 555.
 - **What it assumed.** Devices that did not change either. Round 1 also measured stale devices: 9, 22 and 46 iterations after 1, 5 and all cells moved.
 - **What would improve or reopen it.** Same experiment as D-K15's: the torn solver with the mesh's old factor on a real transient (RQ-38 first).
 - **Evidence.** On the synthetic mesh 5 iterations to 1e-6 at a 9% mismatch, 11 at 2x. Best number: 5 iterations (prototype). [round 1, E. Experiments](../sources/lead/RESEARCH-challengers.md#e-experiments). Code: missing.
+
+**2026-12-22, campaign.** With Y5c the step enters the held matrix through one coefficient. One factor for every step within a factor of four (`same_a=4`) against one for every tenth: 3 against 12 or 13 factors a run; sweeps of the thinned form 1,652 against 1,671 on `logic_10k`, 4,374 against 4,252 on `digital_pll`, 3,528 against 3,315 on `caravel_clocking`, 3,858 against 3,633 on `mgmt_protect`; iterations within one of the others. One factor for all lengths of step fails on layouts: 44 sweeps an iteration on `digital_pll` at the rounding stop against 13. In time it is worth about 7% of the linear part on `logic_10k` and 1 to 2% on layouts (priced). [report](../../../research/campaign/matrix/REPORT.md).
 
 ### R1-Dwood Correct a factor for the few devices that changed: DISCARDED
 
