@@ -163,6 +163,8 @@
         .{ .name = "wave_lanes", .path = "tests/wave_lanes.zig", .imports = .{ "core", "exec", "probe", "plan", "run", "operating_point", "circuits", "bench_cards" } },
         .{ .name = "wave_order", .path = "tests/wave_order.zig", .imports = .{ "core", "exec", "probe", "plan", "run", "solver", "assembly", "device", "analyses", "techniques", "circuits", "bench_cards" } },
         .{ .name = "shared_factor", .path = "tests/shared_factor.zig", .imports = .{ "core", "exec", "probe", "solver", "assembly", "estimate", "analyses", "techniques", "circuits" } },
+        // The quick calibration of this host for forecasts, whole reference runs and its text form.
+        .{ .name = "slow_calibration", .path = "tests/slow/calibration.zig", .imports = .{ "advise", "bench_cards", "circuits", "core", "forecast", "probe", "run" }, .probed = true, .slow = true },
         .{ .name = "transient_counts", .slow = true, .path = "tests/slow/transient_counts.zig", .imports = .{ "core", "exec", "probe=probe_on", "sched", "run", "cases", "bottleneck" } },
         .{ .name = "adjoint_monte_carlo", .slow = true, .path = "tests/slow/adjoint_monte_carlo.zig", .imports = .{ "core", "exec", "solver" } },
     },
