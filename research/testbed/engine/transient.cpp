@@ -184,6 +184,8 @@ void retire(Run& run, size_t count) {
         Point kept;
         kept.time = run.history.front().time;
         kept.h = lane.step.h;
+        kept.order = lane.step.order;
+        kept.stages = lane.step.stages;
         kept.x = run.history.front().x;
         run.published.push_back(std::move(kept));
     }
