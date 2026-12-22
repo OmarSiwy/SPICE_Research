@@ -3309,6 +3309,24 @@ ngspice's counts with it.
 `bsim4_resistance_modes` is closed by this and not by the junction start:
 its circuit passes with this alone, and fails with the junction start alone.
 
+**SC7. Which lanes a limiter moved is asked in the chunk that limited them.**
+`limitedLanes` walked every unknown of every limiting transistor, one at a
+time on one thread, outside any region: 3 to 4 ns a transistor, 30 to 41 us
+an iteration at 10,000 (the `machine` batch). Each chunk now compares its
+points with their iterates right after `limit`, eight elements at a time
+while both lie in cache (`src/kernel/moved.zig`), and sets its lanes' flags;
+`limitedLanes` copies them. The meaning is SC6's to the bit: the same
+expression, on the few elements a comparison stops at. Three cases keep the
+walk: a stage that bypasses (an element not evaluated again keeps its last
+answer), one evaluated in part (`linearizeInstances`), and a safety build,
+which walks as well and asserts that both agree in every test. A cold start
+beside lanes under way reports from its second pass alone, the one that
+leaves every lane's final point.
+Alternative: the limit hook saying it itself. It knows, but the generated
+one returns points and no mask, and the hand-written one's mask is dropped
+by `Limit`; that is a change to VerA and to the library's ABI for what is
+left, one comparison an unknown.
+
 ## Operating-point starts and sweeps (round 5, plan step 3)
 
 **ST1. A supply net is torn before P4's pass: a node its net holds takes the nearest source's voltage.**
