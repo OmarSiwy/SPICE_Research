@@ -11,9 +11,13 @@
 
 struct StaleOptions {
     bool single = true;         // the held factor in f32
-    double inner = 0.1;         // stop when the scaled residual's norm is under this many tolerances ...
+    // Where the linear solve stops. By default at rounding: when the next direction z = P^-1 r, which estimates the error of
+    // the update node by node, is under `volts` everywhere; z is then added, so what is left is smaller by one more sweep.
+    double volts = 1e-12;
+    double share = 0;           // volts=0: the same test against this share of Newton's own (reltol |x| + vntol)
+    double inner = 0.1;         // volts=0, share=0: the scaled residual's norm under this many tolerances ...
     double forcing = 1e-3;      // ... or under this share of what it was at the start
-    int most = 40;              // directions a solve before it asks for its own factor
+    int most = 40;              // directions a solve before it falls back on an exact factor of its own matrix
     double ratio = 20;          // what a factor costs, in solves: sets when to renew
     int recycle = 0;            // directions carried from solve to solve
     double same_a = 0;          // another factor when the formula's coefficient moved by more than this factor (0: never for that)
@@ -26,7 +30,10 @@ struct StaleOptions {
     double cut = 0;             // entries of L under this are zero
     int bits = 0;               // the others keep this many bits against the largest of their column in a block of 64 rows
     double incomplete = 0;      // an incomplete sparse factor in place of the fronts: entries of L under this are left out as it is made
-    static StaleOptions from(const Run& run);
+    static StaleOptions from(const Run& run, StaleOptions defaults);
+    static StaleOptions from(const Run& run) { return from(run, StaleOptions()); }
+    // A factor that no device enters does not tire: one for each length of step, kept for good.
+    static StaleOptions device_free();
 };
 
 struct StaleSolver : LinearSolver {
@@ -37,6 +44,7 @@ struct StaleSolver : LinearSolver {
     bool factor(const Vec& values, Vec& factor, Counts& count) override;
     void solve(const Vec& values, const Vec& factor, Vec& y, Counts& count) override;
     double left_over(const Lane& lane, Counts& count) const override;
+    double leaves() const override;
     bool single() const override { return options.single; }
 
     void squeeze(std::vector<float>& lower, Counts& count) const;
@@ -44,6 +52,8 @@ struct StaleSolver : LinearSolver {
     Ints entry_kept, row_diagonal, row_of;      // entry of the pattern -> entry of the thinned one or -1; row -> its diagonal entry
     Rows thinned;
     Ints order;
+    FrontPlan whole;                            // of the whole pattern, for the fallback; made when it is first needed
+    void fall_back(const Lane* lane, const Vec& values, Counts& count, int place);
     void sweep(int place, double* y) const;     // y = P^-1 y, one right side, by unknown
 
     // What the held factor is of; the matrix itself unless an idea says otherwise. `lane` may be null.
@@ -58,7 +68,7 @@ protected:
     std::unique_ptr<State> state;
     void renew(const Lane* lane, const Vec& values, Counts& count, int place);
     long left_of = -1;          // the lane whose system `left` belongs to: the residual, unscaled, and its rows' diagonals
-    Vec left, left_diagonal;
+    Vec left, last;             // ... and the direction added after it, whose product with the matrix nobody made
     int choose(const Lane* lane) const;         // the held factor nearest to a lane, or -1 when none is near enough
     const Lane* lane_of(const Vec& values) const;
     double volts(const Lane& lane, int unknown) const;     // ngspice's tolerance there

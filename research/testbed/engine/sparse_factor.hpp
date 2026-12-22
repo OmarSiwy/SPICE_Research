@@ -9,6 +9,7 @@ struct SparseFactor {
     Ints start, row;                    // column j of L below the diagonal: row[start[j] .. start[j + 1]], ascending
     std::vector<float> value, inverse;  // L, and 1 / D
     double products = 0;                // of the last factorisation
+    int levels() const;                 // the longest chain of columns that wait for each other in a sweep
 
     // Left-looking, by columns, on the order given: an entry of L under `cut` is left out as soon as its column is made.
     // `rows` is the pattern (symmetric, columns ascending), `values` its entries. False on a pivot that is not positive.

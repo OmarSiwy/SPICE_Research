@@ -13,7 +13,7 @@
 #include "../engine/device_free.hpp"
 
 IDEA(incomplete, "mx-incomplete") {
-    StaleOptions o = StaleOptions::from(run);
+    StaleOptions o = StaleOptions::from(run, StaleOptions::device_free());
     if (o.incomplete == 0) o.incomplete = 0.01;
     run.install_solver(idea, std::make_shared<DeviceFree>(run, o));
 }

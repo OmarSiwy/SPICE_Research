@@ -6,11 +6,12 @@
 
 static double cpu() { timespec t; clock_gettime(CLOCK_THREAD_CPUTIME_ID, &t); return t.tv_sec + 1e-9 * t.tv_nsec; }
 
-StaleOptions StaleOptions::from(const Run& run) {
-    StaleOptions o;
+StaleOptions StaleOptions::from(const Run& run, StaleOptions o) {
     o.single = run.option("single", o.single);
     o.inner = run.option("inner", o.inner);
     o.forcing = run.option("forcing", o.forcing);
+    o.share = run.option("share", o.share);
+    o.volts = run.option("volts", o.volts);
     o.most = run.option("most", o.most);
     o.ratio = run.option("ratio", o.ratio);
     o.recycle = run.option("recycle", o.recycle);
@@ -26,9 +27,12 @@ StaleOptions StaleOptions::from(const Run& run) {
     return o;
 }
 
+StaleOptions StaleOptions::device_free() { StaleOptions o; o.ratio = 1e9; o.shelf = 40; o.same_a = 1.1; o.most = 100; return o; }
+
 struct Direction { Vec z, az, pz; };        // az and pz carry the row scaling of the solve they belong to
 
 struct Held {
+    bool exact = false;                     // `twice` holds a factor of a whole matrix: the fallback
     SparseFactor sparse;
     Fronts<float> single;
     Fronts<double> twice;
@@ -52,7 +56,7 @@ void StaleSolver::analyse(const Rows& r, Counts& count) {
     for (int i = 0; i < rows.n; i++) for (int p = rows.start[i]; p < rows.start[i + 1]; p++) { row_of[p] = i; if (rows.column[p] == i) row_diagonal[i] = p; }
     count.analyses++;
     if (options.drop > 0) return;           // the values choose the pattern
-    order = options.order == "amd" ? least_degree(rows) : order_for(rows, options.order);
+    order = order_for(rows, options.order);
     if (options.incomplete > 0) return;
     plan.build(rows, order);
     count.notes["exact_pairs"] = plan.exact_pairs;
@@ -135,6 +139,7 @@ void StaleSolver::renew(const Lane* lane, const Vec& values, Counts& count, int 
         if (!options.symmetric || !options.single) refuse("cut and bits are for a symmetric factor in f32");
         squeeze(h.single_symmetric.lower, count);
     }
+    h.exact = false;
     h.tired = false;
     h.a = lane ? lane->formula.a : 0;
     h.spent = options.ratio;
@@ -145,15 +150,37 @@ void StaleSolver::renew(const Lane* lane, const Vec& values, Counts& count, int 
         count.factor_pairs += (long)h.sparse.products;
         count.factor_entries += h.sparse.value.size();
         count.notes["left"] = h.sparse.value.size();
+        count.notes["levels"] = h.sparse.levels();
         return;
     }
     count.factor_pairs += (long)(options.symmetric ? plan.exact_pairs / 2 : plan.exact_pairs);
     count.factor_entries += options.symmetric ? plan.stored / 2 : plan.stored;
 }
 
+// The held factor failed this matrix. An exact f64 factor of the matrix itself takes its place on the shelf, and serves
+// until a solve costs more than the mean, as any held factor does.
+void StaleSolver::fall_back(const Lane* lane, const Vec& values, Counts& count, int place) {
+    Held& h = *state->shelf[place];
+    if (!whole.n) whole.build(rows, order_for(rows, options.order));
+    const double from = cpu();
+    if (!h.twice.factor(whole, values.data())) refuse("singular matrix");
+    count.notes["factor_s"] += cpu() - from;
+    count.notes["fallbacks"]++;
+    h.exact = true;
+    h.tired = false;
+    h.a = lane ? lane->formula.a : 0;
+    h.spent = options.ratio;
+    h.solves = 0;
+    h.kept.clear();
+    count.factors++;
+    count.factor_pairs += (long)whole.exact_pairs;
+    count.factor_entries += whole.stored;
+}
+
 void StaleSolver::sweep(int place, double* y) const {
     const Held& h = *state->shelf[place];
-    if (options.incomplete > 0) h.sparse.solve(y);
+    if (h.exact) h.twice.solve<1>(y);
+    else if (options.incomplete > 0) h.sparse.solve(y);
     else if (options.symmetric) options.single ? h.single_symmetric.solve<1>(y) : h.twice_symmetric.solve<1>(y);
     else options.single ? h.single.solve<1>(y) : h.twice.solve<1>(y);
 }
@@ -182,19 +209,38 @@ bool StaleSolver::factor(const Vec& values, Vec&, Counts& count) {
 }
 
 double StaleSolver::volts(const Lane& lane, int unknown) const { return run.tolerance.rel * std::fabs(lane.x[run.circuit.node_of[unknown]]) + run.tolerance.volt; }
+double StaleSolver::leaves() const { return options.volts > 0 ? options.volts / run.tolerance.volt : options.share > 0 ? options.share : options.inner; }
 
-// The size `solve` would start from if this lane's system came back unchanged, over the size it would leave alone.
+// The residual of the lane's last system at its solution, computed with the exact matrix, each row over its diagonal and
+// the tolerance of its node; its norm over what the solver leaves alone.
 double StaleSolver::left_over(const Lane& lane, Counts& count) const {
     if (lane.id != left_of) return 1e300;
     double sum = 0;
-    for (int r = 0; r < rows.n; r++) { const double v = left[r] / (left_diagonal[r] * volts(lane, r)); sum += v * v; }
+    for (int r = 0; r < rows.n; r++) {
+        double t = left[r];
+        for (int p = rows.start[r]; p < rows.start[r + 1]; p++) t -= lane.A[p] * last[rows.column[p]];
+        t /= std::fabs(lane.A[row_diagonal[r]]) * volts(lane, r);
+        sum += t * t;
+    }
+    count.products++;
+    count.product_entries += rows.column.size();
     count.vector_entries += rows.n;
     count.reductions++;
-    return std::sqrt(sum) / options.inner;
+    return std::sqrt(sum) / leaves();
 }
 
-static double dot(const Vec& a, const Vec& b) { double t = 0; const size_t n = a.size(); for (size_t i = 0; i < n; i++) t += a[i] * b[i]; return t; }
-static void add(Vec& y, double f, const Vec& x) { const size_t n = y.size(); for (size_t i = 0; i < n; i++) y[i] += f * x[i]; }
+static double dot(const double* a, const double* b, size_t n) {
+    double t[16] = {};                      // sixteen sums, so that the loop fills vectors without reassociation
+    size_t i = 0;
+    for (; i + 16 <= n; i += 16) for (int k = 0; k < 16; k++) t[k] += a[i + k] * b[i + k];
+    for (; i < n; i++) t[0] += a[i] * b[i];
+    double sum = 0;
+    for (double v : t) sum += v;
+    return sum;
+}
+static double dot(const Vec& a, const Vec& b) { return dot(a.data(), b.data(), a.size()); }
+static void add(double* y, double f, const double* x, size_t n) { for (size_t i = 0; i < n; i++) y[i] += f * x[i]; }
+static void add(Vec& y, double f, const Vec& x) { add(y.data(), f, x.data(), y.size()); }
 
 // The eigenvectors of a small symmetric matrix by Jacobi's rotations, largest value first.
 static void eigen(int n, std::vector<double>& a, std::vector<double>& v) {
@@ -222,44 +268,37 @@ void StaleSolver::solve(const Vec& values, const Vec&, Vec& y, Counts& count) {
     Held& s = *state->shelf[place];
     s.used_at = ++state->clock;
     const double began = cpu();
-    static Vec scale;
+    static Vec scale, test;
     scale.assign(n, 1);
-    left_diagonal.resize(n);
+    test.assign(n, 1);
     for (int r = 0; r < n; r++) {
-        left_diagonal[r] = std::fabs(values[row_diagonal[r]]);
-        scale[r] = 1 / (left_diagonal[r] * (lane ? volts(*lane, r) : 1e-6));
+        const double diagonal = std::fabs(values[row_diagonal[r]]);
+        const double volts = lane ? run.tolerance.rel * std::fabs(lane->x[run.circuit.node_of[r]]) + run.tolerance.volt : 1e-6;
+        scale[r] = 1 / (diagonal * volts);
+        test[r] = volts;
     }
     auto multiply = [&](const Vec& x, Vec& out) {
-        const double from = cpu();
         out.resize(n);
         for (int r = 0; r < n; r++) { double t = 0; for (int p = rows.start[r]; p < rows.start[r + 1]; p++) t += values[p] * x[rows.column[p]]; out[r] = t * scale[r]; }
         count.products++;
         count.product_entries += values.size();
-        count.notes["product_s"] += cpu() - from;
     };
     Vec r(n), x(n, 0);
     for (int i = 0; i < n; i++) r[i] = y[i] * scale[i];
     double size = std::sqrt(dot(r, r));
     count.reductions++;
     count.vector_entries += n;
-    const double goal = std::max(options.inner, options.forcing * size);
+    last.assign(n, 0);
+    const bool by_update = options.volts > 0 || options.share > 0;
+    const double goal = by_update ? 0 : std::max(options.inner, options.forcing * size);
     std::vector<Direction> space;
     space.reserve(s.kept.size() + options.most);
-    // Orthogonal to the space so far, then the residual's part along it leaves. Gram and Schmidt twice, all products of a
-    // pass at once: a pass is one sum for the cores to wait for, however large the space; length, part and the size of what
-    // is left are a third.
-    Vec along;
-    auto join = [&](Direction&& d) {
-        const double from = cpu();
-        for (int pass = 0; pass < 2 && !space.empty(); pass++) {
-            along.clear();
-            for (const Direction& e : space) along.push_back(dot(d.az, e.az));
-            for (size_t k = 0; k < space.size(); k++) { add(d.az, -along[k], space[k].az); add(d.z, -along[k], space[k].z); if (options.recycle) add(d.pz, -along[k], space[k].pz); }
-            count.reductions++;
-        }
+    auto join = [&](Direction&& d) {        // orthogonal to the space so far, then the residual's part along it leaves
+        for (int pass = 0; pass < 2; pass++)
+            for (const Direction& e : space) { const double f = dot(d.az, e.az); add(d.az, -f, e.az); add(d.z, -f, e.z); if (options.recycle) add(d.pz, -f, e.pz); }
         const double length = std::sqrt(dot(d.az, d.az));
-        count.reductions++;
-        count.vector_entries += ((options.recycle ? 8 : 6) * space.size() + 6) * n;
+        count.vector_entries += (8 * space.size() + 6) * n;
+        count.reductions += space.empty() ? 1 : 3;
         if (!(length > 0)) return;
         const double f = 1 / length;
         for (Vec* v : {&d.z, &d.az, &d.pz}) for (double& q : *v) q *= f;
@@ -267,7 +306,6 @@ void StaleSolver::solve(const Vec& values, const Vec&, Vec& y, Counts& count) {
         add(r, -part, d.az);
         add(x, part, d.z);
         space.push_back(std::move(d));
-        count.notes["vector_s"] += cpu() - from;
     };
     if (size > goal) for (Direction& d : s.kept) {
         Direction again;
@@ -278,41 +316,113 @@ void StaleSolver::solve(const Vec& values, const Vec&, Vec& y, Counts& count) {
         join(std::move(again));
     }
     const size_t old = space.size();
-    if (old) size = std::sqrt(dot(r, r));
-    int used = 0;
+    int used = 0, before = 0;       // directions on the factor in use, and on one given up
     bool fresh = false;
-    while (size > goal) {
-        if (used == options.most) {
-            if (fresh) refuse("no convergence on the matrix's own factor");
-            renew(lane, values, count, place);
-            fresh = true;
-            count.notes["given_up"]++;
-            used = 0;
-            space.clear();
+    if (options.recycle) {
+        if (old) size = std::sqrt(dot(r, r));
+        while (size > goal) {
+            if (used == options.most) {
+                if (fresh) refuse("no convergence on the matrix's own factor");
+                fall_back(lane, values, count, place);
+                fresh = true;
+                before = used;
+                used = 0;
+                space.clear();
+            }
+            Direction d;
+            d.z.resize(n);
+            for (int i = 0; i < n; i++) d.z[i] = r[i] / scale[i];
+            if (options.recycle) d.pz = r;
+            const double from = cpu();
+            sweep(place, d.z.data());
+            count.notes["sweep_s"] += cpu() - from;
+            if (by_update) {
+                double worst = 0;
+                for (int i = 0; i < n; i++) worst = std::max(worst, std::fabs(d.z[i]) / (options.volts > 0 ? options.volts : options.share * test[i]));
+                count.reductions++;
+                if (worst <= 1) { add(x, 1, d.z); last = d.z; used++; break; }
+            }
+            multiply(d.z, d.az);
+            join(std::move(d));
+            const double now = std::sqrt(dot(r, r));
+            used++;
+            if (!std::isfinite(now)) refuse("the held factor's solve is not finite");
+            size = now;
         }
-        Direction d;
-        d.z.resize(n);
-        for (int i = 0; i < n; i++) d.z[i] = r[i] / scale[i];
-        if (options.recycle) d.pz = r;
-        const double from = cpu();
-        sweep(place, d.z.data());
-        count.notes["sweep_s"] += cpu() - from;
-        multiply(d.z, d.az);
-        join(std::move(d));
-        const double now = std::sqrt(dot(r, r));
-        used++;
-        if (!std::isfinite(now)) refuse("the held factor's solve is not finite");
-        size = now;
+    } else {
+        // GCR as GMRES keeps it: A Z = C R with C orthonormal, and x = Z y at the end. Z is what the f32 sweep gave.
+        static std::vector<Vec> z, c;
+        static Vec triangle, part;
+        if ((int)z.size() < options.most) { z.resize(options.most); c.resize(options.most); }
+        triangle.assign((size_t)options.most * options.most, 0);
+        part.assign(options.most, 0);
+        auto finish = [&](int k) {
+            for (int i = k - 1; i >= 0; i--) {
+                double t = part[i];
+                for (int j = i + 1; j < k; j++) t -= triangle[(size_t)i * options.most + j] * part[j];
+                part[i] = t / triangle[(size_t)i * options.most + i];
+                add(x, part[i], z[i]);
+            }
+        };
+        while (size > goal) {
+            if (used == options.most) {
+                if (fresh) refuse("no convergence on the matrix's own factor");
+                finish(used);
+                std::fill(part.begin(), part.end(), 0);
+                std::fill(triangle.begin(), triangle.end(), 0);
+                fall_back(lane, values, count, place);
+                fresh = true;
+                before = used;
+                used = 0;
+            }
+            Vec &zk = z[used], &ck = c[used];
+            zk.resize(n);
+            for (int i = 0; i < n; i++) zk[i] = r[i] / scale[i];
+            const double from = cpu();
+            sweep(place, zk.data());
+            count.notes["sweep_s"] += cpu() - from;
+            if (by_update) {
+                double worst = 0;
+                const double volts = options.volts, share = options.share;
+                for (int i = 0; i < n; i++) worst = std::max(worst, std::fabs(zk[i]) / (volts > 0 ? volts : share * test[i]));
+                count.reductions++;
+                count.vector_entries += n;
+                if (worst <= 1) { finish(used); used++; add(x, 1, zk); last = zk; break; }
+            }
+            const double product = cpu();
+            multiply(zk, ck);
+            const double orthogonal = cpu();
+            count.notes["product_s"] += orthogonal - product;
+            // Against all earlier ones, a piece of the vectors at a time, so that each piece stays in cache.
+            double* column = &triangle[0];
+            constexpr int piece = 2048;
+            std::vector<double> f(used, 0);
+            for (int at = 0; at < n; at += piece) { const int here = std::min(piece, n - at); for (int j = 0; j < used; j++) f[j] += dot(&ck[at], &c[j][at], here); }
+            for (int at = 0; at < n; at += piece) { const int here = std::min(piece, n - at); for (int j = 0; j < used; j++) add(&ck[at], -f[j], &c[j][at], here); }
+            for (int j = 0; j < used; j++) column[(size_t)j * options.most + used] = f[j];
+            const double length = std::sqrt(dot(ck, ck));
+            if (!(length > 0) || !std::isfinite(length)) refuse("the held factor's solve is not finite");
+            column[(size_t)used * options.most + used] = length;
+            for (double& v : ck) v /= length;
+            part[used] = dot(r, ck);
+            add(r, -part[used], ck);
+            size = std::sqrt(dot(r, r));
+            count.vector_entries += (4L * used + 7) * n;
+            count.reductions += used ? 2 : 1;           // the products with the earlier ones at once; then length and part
+            count.notes["orthogonal_s"] += cpu() - orthogonal;
+            used++;
+            if (size <= goal) finish(used);
+        }
     }
     y = x;
     left.resize(n);
     for (int i = 0; i < n; i++) left[i] = r[i] / scale[i];
     left_of = lane ? lane->id : -1;
-    count.solves += used;
-    count.solve_entries += used * (options.incomplete > 0 ? 2 * (long)s.sparse.value.size() : plan.stored);   // a symmetric factor's entries are read twice
-    count.notes["directions"] += used;
+    count.solves += used + before;
+    count.solve_entries += (used + before) * (options.incomplete > 0 ? 2 * (long)s.sparse.value.size() : plan.stored);   // a symmetric factor's entries are read twice
+    count.notes["directions"] += used + before;
     count.notes["solutions"]++;
-    count.notes["most_directions"] = std::max(count.notes["most_directions"], (double)used);
+    count.notes["most_directions"] = std::max(count.notes["most_directions"], (double)(used + before));
 
     // Renew when one more solve costs more than the mean since the factor was made, the factor included.
     s.solves++;

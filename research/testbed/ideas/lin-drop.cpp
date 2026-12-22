@@ -12,7 +12,7 @@
 #include "../engine/device_free.hpp"
 
 IDEA(lin_drop, "lin-drop") {
-    StaleOptions o = StaleOptions::from(run);
+    StaleOptions o = StaleOptions::from(run, StaleOptions::device_free());
     o.symmetric = true;
     if (o.drop == 0) o.drop = 0.02;
     run.install_solver(idea, std::make_shared<DeviceFree>(run, o));

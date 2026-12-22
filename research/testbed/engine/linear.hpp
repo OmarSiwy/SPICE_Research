@@ -27,6 +27,8 @@ struct LinearSolver {
     // What the lane's last solve left of its system, as a share of what this solver would leave alone, at the lane's
     // present voltages. Over 1: it would work on. A direct solver leaves nothing.
     virtual double left_over(const Lane&, Counts&) const { return 0; }
+    // The size of that share itself: the largest update, in ngspice's tolerances, that this solver may leave undone.
+    virtual double leaves() const { return 0; }
     // Factor and sweeps in f32 (price.py has its own prices for those).
     virtual bool single() const { return false; }
 };

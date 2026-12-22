@@ -26,6 +26,7 @@
 // kill-if: at_equal_error("busy", "solves") < 1.15 or note("logic_10k", "certified_update") > 0.01 or note("logic_1k", "certified_update") > 0.01
 #include "../engine/run.hpp"
 #include <algorithm>
+#include <array>
 #include <map>
 #include <memory>
 #include <set>
@@ -33,6 +34,7 @@
 IDEA(certify, "ce-certify") {
     auto certified = std::make_shared<std::set<long>>();
     auto solved = std::make_shared<std::map<long, Vec>>();        // lane -> the matrix of its last system
+    auto checked = std::make_shared<std::map<long, std::array<long, 4>>>();     // what asking the solver cost: it stays counted
     run.hooks.evaluate.wrap([=](auto inner) {
         return [=](Run& run, Lane& lane) {
             const bool started = lane.evaluated;                 // a system was solved at this time already
@@ -42,6 +44,9 @@ IDEA(certify, "ce-certify") {
             if (empty) {
                 const Counts c = run.count;
                 empty = run.solver->left_over(lane, run.count) <= .999;     // the rest is rounding
+                (*checked)[lane.id] = {run.count.products - c.products, run.count.product_entries - c.product_entries, run.count.vector_entries - c.vector_entries, run.count.reductions - c.reductions};
+                lane.products += run.count.products - c.products;
+                lane.product_entries += run.count.product_entries - c.product_entries;
                 lane.vector_entries += run.count.vector_entries - c.vector_entries;
                 lane.reductions += run.count.reductions - c.reductions;
                 run.count.notes[empty ? "left_nothing" : "left_too_much"]++;
@@ -54,7 +59,7 @@ IDEA(certify, "ce-certify") {
             const Answer answer = inner(run, lane);
             // In a window a lane is certain only when the lanes before it are: this one counts single steps.
             const bool sure = run.window.size() == 1 && certified->erase(lane.id);
-            if (sure && (lane.A != (*solved)[lane.id] || !(lane.worst <= 1e-6) || answer != Answer::accept)) refuse("ce-certify: a certified round was not empty");
+            if (sure && (lane.A != (*solved)[lane.id] || !(lane.worst <= std::max(1e-6, run.solver->leaves())) || answer != Answer::accept)) refuse("ce-certify: a certified round was not empty");
             if (!sure) { solved->clear(); (*solved)[lane.id] = lane.A; return answer; }
             Counts& c = run.count;
             c.notes["certified"]++;
@@ -64,14 +69,17 @@ IDEA(certify, "ce-certify") {
             c.factor_entries -= lane.factored;
             c.solves -= lane.sweeps;
             c.solve_entries -= lane.solved;
-            c.products -= lane.products;
-            c.product_entries -= lane.product_entries;
+            const std::array<long, 4> check = (*checked)[lane.id];
+            c.products -= lane.products - check[0];
+            c.product_entries -= lane.product_entries - check[1];
+            c.vector_entries -= lane.vector_entries - check[2];
+            c.reductions -= lane.reductions - check[3];
             c.assembled -= lane.stamped;
-            // The check's own sum stays; the solve's went over the same entries.
-            if (lane.reductions > 1) { c.vector_entries -= lane.vector_entries / 2; c.reductions--; lane.vector_entries /= 2; lane.reductions = 1; }
             c.iterations--;
             c.rounds--;
-            lane.pairs = lane.factored = lane.solved = lane.sweeps = lane.products = lane.product_entries = lane.stamped = 0;
+            lane.pairs = lane.factored = lane.solved = lane.sweeps = lane.stamped = 0;
+            lane.products = check[0]; lane.product_entries = check[1]; lane.vector_entries = check[2]; lane.reductions = check[3];
+            checked->clear();
             return answer;
         };
     });
