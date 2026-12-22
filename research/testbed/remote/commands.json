@@ -1,0 +1,1 @@
+[{"index": 1, "run": "KINDS='0' bash ../campaign/card/kernel/check_loop.sh logic_100 2 logic_100 32 logic_1k 32 tran_chain_100 32 ring_100 32"}]
