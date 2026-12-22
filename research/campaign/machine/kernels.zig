@@ -12,8 +12,9 @@ const Table = *const [One.constant_count]f64;
 const In = [*]const [*]const f64;
 const Out = [*]const [*]f64;
 
+extern fn card_words() usize;
 /// The constants `card_kernel` wrote behind a card's own words.
-export fn card_table(card: [*]const f64) [*]const f64 { return card + lib.card_words() - @max(One.constant_count, @import("kernel_flags").constant_count); }
+export fn card_table(card: [*]const f64) [*]const f64 { return card + card_words() - @max(One.constant_count, @import("kernel_flags").constant_count); }
 
 export const constant_count: usize = One.constant_count;
 export const input_count: usize = 5 + One.latches.len;
