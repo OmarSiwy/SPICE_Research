@@ -113,7 +113,9 @@ const kernels: [production.kernels.len]Kernel = list: {
 /// Asserts that it exists.
 pub fn baseOf(index: u16) u16 {
     assert(index < count);
-    return if (index < model_count) index else kernels[index - model_count].model;
+    // A build may have no kernel, and an empty table is not indexed.
+    if (kernels.len == 0 or index < model_count) return index;
+    return kernels[index - model_count].model;
 }
 
 /// The words of a prepared card of model `index`: the library's own, one
