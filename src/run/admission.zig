@@ -52,7 +52,7 @@ pub const Trial = struct {
 };
 
 /// The fewest unknowns for the lane factor to be tried. At 54 a factor and
-/// solve saves 0.54 us and the plan costs 77 to 121 (BENCH 24.2); under
+/// solve saves 0.54 us and the plan costs 77 to 121 (BENCH 25.2); under
 /// about 32 the saving shrinks with the circuit and the plan's fixed cost
 /// does not, so 300 refactors no longer repay it. Argued, not measured.
 const lane_unknowns_min = 32;
@@ -64,13 +64,13 @@ const lane_pairs_max = 8;
 /// The fewest refactors a session is expected to take for the plan to be
 /// made. Measured, it costs what the lanes save in 31 factors and solves at
 /// 1,094 unknowns (521 us against 16.7) and in 140 to 220 at 54 (77 to 121
-/// against 0.54), docs/BENCH.md 24.2: a transient or a warm sweep of 28
+/// against 0.54), docs/BENCH.md 25.2: a transient or a warm sweep of 28
 /// points and more, never one operating point.
 const lane_refactors_min = 300;
 
 /// What a column of the incumbent's factor and solve costs beside its
 /// entries, in the unit of `lanes.Counts.operations`. With it the
-/// incumbent takes 1.5 ns a unit at 54 unknowns and at 1,094 (BENCH 24.2),
+/// incumbent takes 1.5 ns a unit at 54 unknowns and at 1,094 (BENCH 25.2),
 /// and the lanes 1.3 and 1.9.
 const lane_column_operations = 8;
 

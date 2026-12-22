@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The report's tables from `logs/<case>.json` (written by `compare.py`).
 
-Usage: python3 -I table.py [case...]      # every case in logs/ by default
+Usage: python3 -I table.py [logs=<folder>] [case...]      # every case in logs/ by default
 
 Prints, as Markdown: the headline (ngspice's analysis time against the core's
 build plus run, medians of the runs with their range), the counts each ratio
@@ -14,7 +14,9 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ORDER = ["op_chain_100", "op_chain_1k", "op_chain_10k", "tran_chain_100", "tran_chain_1k", "tran_chain_10k",
-         "tran_post_200", "tran_post_2k", "dc_sweep_64", "dc_sweep_1024", "ac_cs_1001", "ac_amp_100", "op_mesh_1k"]
+         "tran_post_200", "tran_post_2k", "dc_sweep_64", "dc_sweep_1024", "ac_cs_1001", "ac_amp_100", "op_mesh_1k",
+         "ring_100", "ring_1k", "ring_10k", "logic_100", "logic_1k", "logic_10k", "sram_100", "sram_1k", "sram_10k",
+         "sampler_100", "sampler_1k", "sampler_10k", "logic_100_m4", "tran_post_200_shuffled", "op_mesh_1k_shuffled"]
 
 
 def ms(spread):
@@ -41,6 +43,8 @@ def answers(record):
         return f"{agreement['max_volts']:.1e} V over {agreement['nodes']:,} nodes"
     if kind == "ac":
         return f"{agreement['max_relative']:.1e} rel. over {agreement['frequencies']:,} f"
+    if "core_error_volts" in agreement:
+        return f"errors {agreement['ngspice_error_volts']:.1e} / {agreement['core_error_volts']:.1e} V against the fine run"
     grid = "same grid" if agreement["same_grid"] else "interpolated"
     return f"{agreement['max_volts']:.1e} V, {grid}"
 
@@ -139,8 +143,10 @@ def extras(records):
 
 
 def main():
-    names = sys.argv[1:] or [n for n in ORDER if os.path.exists(os.path.join(HERE, "logs", n + ".json"))]
-    records = [json.load(open(os.path.join(HERE, "logs", n + ".json"))) for n in names]
+    folder = os.path.join(HERE, next((a[5:] for a in sys.argv[1:] if a.startswith("logs=")), "logs"))
+    names = [a for a in sys.argv[1:] if not a.startswith("logs=")] or \
+        [n for n in ORDER if os.path.exists(os.path.join(folder, n + ".json"))]
+    records = [json.load(open(os.path.join(folder, n + ".json"))) for n in names]
     headline(records)
     print()
     evaluations(records)

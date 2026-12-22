@@ -287,6 +287,8 @@ fn Batch(comptime T: type) type {
         clock: clock.Clock,
         charges: Past,
         unknowns: Past,
+        /// The devices' own charges, which bound the step on ngspice's grid.
+        bounding: assembly.StepCharges,
         ledger: integrate.defect.Ledger,
         stage: assembly.Stage,
         planes: T.Planes,
@@ -350,7 +352,7 @@ fn Batch(comptime T: type) type {
                 if (row.source != .none) assert(row.source.index() < context.circuit.voltage_sources.volts.len);
                 const kind: clock.Grid = if (context.integrator == .step_machine) .tr_bdf2 else row.grid;
                 if (kind == .tr_bdf2) assert(row.grid == .ngspice);
-                lane.* = .{ .end = row.end, .print_step = row.print_step, .grid = .of(stepMax(row)), .kind = kind, .method = row.method };
+                lane.* = .{ .end = row.end, .print_step = row.print_step, .grid = .of(if (row.grid == .fixed) row.print_step else integrate.policy.stepMax(row.step_max, row.print_step, row.end)), .kind = kind, .method = row.method };
                 held.* = if (row.source == .none) std.math.maxInt(u32) else row.source.index();
                 held_volts.* = row.volts;
                 watched.* = row.crossings;
@@ -368,6 +370,8 @@ fn Batch(comptime T: type) type {
             errdefer self.charges.deinit(gpa);
             self.unknowns = try .init(gpa, @intCast(n), count);
             errdefer self.unknowns.deinit(gpa);
+            self.bounding = try .init(gpa, context.circuit, context.layout, count);
+            errdefer self.bounding.deinit(gpa);
             self.ledger = try .init(gpa, @intCast(n), count);
             errdefer self.ledger.deinit(gpa);
             self.stage = try .init(gpa, context.circuit, context.layout, count, context.bypass);
@@ -382,8 +386,7 @@ fn Batch(comptime T: type) type {
             @memset(self.iterations, 0);
             @memset(self.stamped, std.math.nan(f64));
             @memset(self.audit, if (context.integrator == .step_machine) 0 else std.math.nan(f64));
-            @memset(self.x, 0);
-            @memset(self.interpolated, 0);
+            @memset(unknown_planes[0 .. 2 * (plane + count)], 0);
             return self;
         }
 
@@ -394,6 +397,7 @@ fn Batch(comptime T: type) type {
             self.planes.deinit(gpa);
             self.stage.deinit(gpa);
             self.ledger.deinit(gpa);
+            self.bounding.deinit(gpa);
             self.unknowns.deinit(gpa);
             self.charges.deinit(gpa);
             self.clock.deinit(gpa);
@@ -447,6 +451,7 @@ fn Batch(comptime T: type) type {
             T.charges(context.system, &self.planes, unknowns, self.dx, context.pool, context.width);
             self.charges.start(self.dx);
             self.unknowns.start(unknowns);
+            self.bounding.start(context.circuit, self.stage, self.x, context.pool, context.width);
         }
 
         /// One attempt of every running lane, through the spine's stages.
@@ -552,7 +557,10 @@ fn Batch(comptime T: type) type {
             @memcpy(self.unknowns.at[0], self.x[0 .. n * count]);
             self.charges.rate(self.weights[0], self.history[0], context.pool, context.width);
             self.unknowns.rate(self.weights[0], self.history[1], context.pool, context.width);
-            self.clock.bounds(&self.charges, context.accuracy, self.orders, self.bounds, context.pool, context.width);
+            // B5 bounds a step by its stages' rates on the rows; ngspice's grid by the devices' charges.
+            const own = context.integrator != .step_machine;
+            if (own) self.bounding.measure(context.circuit, self.stage, self.x, .{ self.weights[1], self.weights[2], self.weights[3], self.weights[4] }, self.weights[0], context.pool, context.width);
+            self.clock.bounds(if (own) &self.bounding.past else &self.charges, context.accuracy, self.orders, self.bounds, context.pool, context.width);
             for (self.outcomes, self.state.verdicts, self.bounds[0], self.bounds[1]) |*outcome, verdict, bound, promoted| {
                 outcome.* = .{ .converged = verdict == .converged, .bound = bound, .promoted = promoted };
             }
@@ -589,7 +597,9 @@ fn Batch(comptime T: type) type {
                 if (!checked) continue;
                 const passed = integrate.watch.passes(self.planes.residual, self.dx, context.system.voltage, context.accuracy, lane);
                 outcome.event = events.locate.decide(theta, passed);
-                if (outcome.event == .cut) self.cutAt(lane);
+                if (outcome.event != .cut) continue;
+                self.cutAt(lane);
+                self.bounding.cut(context.circuit, self.stage, self.interpolated, lane, theta * self.clock.step[lane], context.pool, context.width);
             }
         }
 
@@ -669,17 +679,13 @@ fn Batch(comptime T: type) type {
                 staged.* = result == .staged;
             }
             self.charges.accept(self.flags[0]);
+            self.bounding.past.accept(self.flags[0]);
             self.unknowns.accept(self.flags[0]);
             self.charges.stage(self.flags[2]);
             self.unknowns.stage(self.flags[2]);
             self.unknowns.discard(self.flags[1], self.x);
             var moved: u64 = 0;
-            for (self.results) |result| moved += switch (result) {
-                .idle => 0,
-                .accepted => 8,
-                .staged => 4,
-                .rejected => 1,
-            };
+            for (self.results) |result| moved += result.planesMoved();
             probe.end(committed, site.io, site.ledger, site.worker, site.query, .commit_snapshot, moved * context.system.unknown_count * @sizeOf(f64));
             assembly.acceptStep(context.circuit, context.layout, &self.stage, self.x, self.flags[0], context.pool, context.width, site);
         }
@@ -702,11 +708,3 @@ fn Batch(comptime T: type) type {
         }
     };
 }
-
-/// A row's longest step: its own, else ngspice's `min(print_step, end /
-/// 50)`; on a fixed grid the print step itself.
-fn stepMax(row: Params) f64 {
-    if (row.grid == .fixed) return row.print_step;
-    return if (row.step_max > 0) row.step_max else @min(row.print_step, row.end / 50);
-}
-

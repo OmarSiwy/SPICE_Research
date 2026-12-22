@@ -118,7 +118,7 @@ fn build(plan: *Plan, at: *Field, machine: *const Machine, features: *const Feat
     assert(features.time_steps >= 1);
     assert(features.samples >= 1);
     assert(features.unknowns >= 1);
-    for ([_]f64{ features.linear_parasitic_share, features.digital_share, features.duplicate_state_fraction, features.mesh_share }) |share| {
+    for ([_]f64{ features.linear_parasitic_share, features.digital_share, features.duplicate_state_fraction }) |share| {
         assert(share >= 0);
         assert(share <= 1);
     }
@@ -380,7 +380,7 @@ fn estimate(where: planning.Placement, machine: *const Machine, features: *const
 
     var nanoseconds: [probe.region_count]?f64 = undefined;
     for (&nanoseconds, microseconds) |*slot, priced| slot.* = if (priced) |value| value * 1e3 else null;
-    for (nanoseconds) |slot| if (slot) |value| {
+    if (std.debug.runtime_safety) for (nanoseconds) |slot| if (slot) |value| {
         assert(std.math.isFinite(value));
         assert(value >= 0);
     };

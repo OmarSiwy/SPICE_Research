@@ -19,6 +19,7 @@ const plan = @import("plan");
 const run = @import("run");
 const solver = @import("solver");
 const assembly = @import("assembly");
+const device = @import("device");
 const op = @import("analyses").Module(.op);
 const technique = @import("techniques").Module(.charge_flux_mna);
 const circuits = @import("circuits");
@@ -107,6 +108,23 @@ fn censusOf(gpa: Allocator, circuit: *const Circuit) !op.Census {
     return batch.census;
 }
 
+/// One nMOS, its gate at 0.8 V, 10 kohm from the 1.2 V supply to its drain. Nodes: `vdd`, `g`, `out`.
+fn commonSource(gpa: Allocator) !Circuit {
+    var builder: core.circuit.Builder = try .init(gpa, .{ .nodes = 3, .name_bytes = 7, .voltage_sources = 2, .resistors = 1, .batches = 1 });
+    errdefer builder.deinit();
+    const prepared = try device.prepare(gpa, .bsim4va, cards.bsim4_nch.parameters, &.{ .{ .name = "w", .value = 0.4e-6 }, .{ .name = "l", .value = 0.1e-6 } });
+    defer gpa.free(prepared);
+    const transistors = try device.productionCard(&builder, .bsim4va, prepared, 1);
+    const supply = builder.node("vdd");
+    const gate = builder.node("g");
+    const drain = builder.node("out");
+    builder.voltageSource(supply, core.circuit.ground, 1.2);
+    builder.voltageSource(gate, core.circuit.ground, 0.8);
+    builder.resistor(supply, drain, 10e3);
+    try transistors.instance(&builder, &.{ drain, gate, core.circuit.ground, core.circuit.ground }, &.{});
+    return builder.finish();
+}
+
 test "the wave-order start reaches the collection's operating point of the shared example" {
     // Oracle: the collection's operating point (`scripts/models.py`, through
     // `fixtures/operating_points.zon`), within the unchanged acceptance test's bound:
@@ -167,6 +185,48 @@ test "a chain cuts into one wave per stage with the rails torn" {
     try testing.expectEqual(@as(u32, 2), census.left);
 }
 
+test "on supply meshes that drop, the torn start reaches Newton's point from zero in at most five iterations" {
+    // Oracle: the operating point the ladder reaches from zero on the whole mesh, within the
+    // acceptance test; and the plan's line for the torn start, 5 Newton iterations. Every
+    // point of the two 6 by 6 meshes (0.5 ohm a segment) is loaded: with 100 ohm a point the
+    // far corner sits over 100 mV under the source, checked on the ladder's own answer. A
+    // node of each mesh is a source's, the other 35 are torn.
+    const gpa = testing.allocator;
+    for ([_]f64{ 0, 0.55 }) |input_volts| for ([_]?f64{ null, 100 }) |load_ohms| {
+        var circuit = try circuits.cmosGrid(gpa, .bsim4va, .{ .rows = 6, .stages = 6, .segments = 2, .input_volts = input_volts, .load_ohms = load_ohms, .n = cards.bsim4_nch.parameters, .p = cards.bsim4_pch.parameters });
+        defer circuit.deinit();
+        var arena: std.heap.ArenaAllocator = .init(gpa);
+        defer arena.deinit();
+        const zero = try operatingPoint(gpa, arena.allocator(), &circuit, .{ .initialiser = .continuation });
+        const torn = try operatingPoint(gpa, arena.allocator(), &circuit, .{ .initialiser = .wave_order });
+        try testing.expectEqual(.complete, zero.statuses[0]);
+        try testing.expectEqual(.complete, torn.statuses[0]);
+        try expectWithinAcceptance(&circuit, zero.results[0].data, torn.results[0].data);
+        try testing.expect(torn.iterations[0] <= 5);
+        if (load_ohms != null) try testing.expect(circuits.supply_volts - zero.results[0].data[35] > 0.1);
+        const census = try censusOf(gpa, &circuit);
+        try testing.expectEqual(@as(u32, 2 * 35), census.torn);
+    };
+}
+
+test "a node a transistor drives through its load resistor is not torn from the supply" {
+    // Oracle: by hand. A common-source stage, its gate at 0.8 V, 10 kohm from the supply to
+    // its drain: the transistor's transconductance (some 0.4 mS at 0.4 um by 0.1 um) times
+    // the load is over 1, so the supply does not hold the drain; its point is the ladder's,
+    // some 33 uA through the load, over 0.2 V under the supply.
+    const gpa = testing.allocator;
+    var circuit = try commonSource(gpa);
+    defer circuit.deinit();
+    const census = try censusOf(gpa, &circuit);
+    try testing.expectEqual(@as(u32, 0), census.torn);
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const zero = try operatingPoint(gpa, arena.allocator(), &circuit, .{ .initialiser = .continuation });
+    const waved = try operatingPoint(gpa, arena.allocator(), &circuit, .{ .initialiser = .wave_order });
+    try expectWithinAcceptance(&circuit, zero.results[0].data, waved.results[0].data);
+    try testing.expect(zero.results[0].data[2] < 1.0);
+}
+
 test "a session whose operating point takes the wave-order start runs what depends on it, and a pinned start reaches the operating point alone" {
     // Oracle: the same session under the continuation start, both points taken to 1e-9
     // of a volt: the transfer function and the sensitivities agree within 1e-5 of the
@@ -219,5 +279,36 @@ test "a session whose operating point takes the wave-order start runs what depen
             size = @max(size, @abs(value));
         };
         for (want, report.results[query].data) |a, b| if (std.math.isFinite(a)) try testing.expectApproxEqAbs(a, b, 1e-5 * size);
+    };
+}
+
+test "where no ideal source holds a rail, the start falls back to the ladder's point within ten iterations of it" {
+    // Oracle: the rail by hand, and the ladder's point within the acceptance test. The 36
+    // loads of 10 kohm are 277.8 ohm between the rails. Follower: V = 1.8 - 0.5 -
+    // sqrt(2 V / 277.8), 1.207 V. Regulator: its gate x = V + 0.5 + sqrt(2 V / 277.8), and
+    // (2.5 - x) / 10k = 1.43e-4 (V - 0.5)^2: 1.202 V. Inductor: a short, 1.2 V. Sink:
+    // 3.5 mA through the loads, 1.2 - 0.972 V under the supply on the other mesh. The
+    // meshes drop under 5 mV and the stages leak under 1 uA each. Ten iterations are
+    // `itl4`, what a start that does not converge costs (DECISIONS ST2).
+    const gpa = testing.allocator;
+    const Case = struct { feed: circuits.Feed, node: usize, volts: f64 };
+    for ([_]Case{
+        .{ .feed = .follower, .node = 0, .volts = 1.207 },
+        .{ .feed = .regulator, .node = 0, .volts = 1.202 },
+        .{ .feed = .inductor, .node = 0, .volts = 1.2 },
+        .{ .feed = .sink, .node = 36, .volts = 0.228 },
+    }) |case| for ([_]f64{ 0, 0.55 }) |input_volts| {
+        var circuit = try circuits.cmosGrid(gpa, .bsim4va, .{ .rows = 6, .stages = 6, .segments = 2, .input_volts = input_volts, .load_ohms = 10e3, .feed = case.feed, .n = cards.bsim4_nch.parameters, .p = cards.bsim4_pch.parameters });
+        defer circuit.deinit();
+        var arena: std.heap.ArenaAllocator = .init(gpa);
+        defer arena.deinit();
+        const zero = try operatingPoint(gpa, arena.allocator(), &circuit, .{ .initialiser = .continuation });
+        const waved = try operatingPoint(gpa, arena.allocator(), &circuit, .{ .initialiser = .wave_order });
+        errdefer std.debug.print("{t} at {d} V: {d} iterations from zero, {d} after the pass, rail {d}\n", .{ case.feed, input_volts, zero.iterations[0], waved.iterations[0], waved.results[0].data[case.node] });
+        try testing.expectEqual(.complete, zero.statuses[0]);
+        try testing.expectEqual(.complete, waved.statuses[0]);
+        try testing.expectApproxEqAbs(case.volts, waved.results[0].data[case.node], 10e-3);
+        try expectWithinAcceptance(&circuit, zero.results[0].data, waved.results[0].data);
+        try testing.expect(waved.iterations[0] <= zero.iterations[0] + 10);
     };
 }

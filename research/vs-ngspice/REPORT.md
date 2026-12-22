@@ -131,3 +131,84 @@ python3 -I compare.py ac_amp_100 runs=7
 python3 -I compare.py op_mesh_1k runs=7 +pin:ordering=nested_dissection +pin:linear=torn_krylov
 python3 -I table.py > logs/tables.md
 ```
+
+## 7. The busy set, before the round-5 work (`logs/step0`)
+
+The thirteen cases above are quiet: a pulse walks down a chain and most transistors stand still. These keep most of theirs moving. Core at `debfe13` (the audits' bugs fixed, nothing sped up), ngspice 45.2 without OpenMP, medians of 7 interleaved runs (3 at 10,000 transistors, on the meshes and on `tran_chain_10k`), 2 shared vCPUs: spreads of 10 to 40% on the longer rows, in the records.
+
+- `ring_*`: free-running rings of 21 to 31 stages behind an enabling NAND. `logic_*`: random NAND, NOR and inverter layers from eight clocks. `sram_*`: a 6T array, precharged, read, written. `sampler_*`: transmission gates, followers, StrongARM comparators and latches, a switching analog block.
+- `*_shuffled`: the same circuit with every node and element declared in a random order, as an extractor writes it.
+- `logic_*` and `sram_*` watch 15 to 24 nodes that swing over more than half the supply (`watch_swinging`).
+- Where the grids differ, both simulators are judged against ngspice at 1 ps steps with tolerances a tenth (`reference.py`).
+
+| Case | Transistors; unknowns | ngspice | core 1w | core 2w | Ratio 1w; 2w | Accepted; rejected; iterations, ngspice / core | Worst error against the fine run, ngspice / core |
+|---|---|---|---|---|---|---|---|
+| `ring_100` | 92; 50 | 35.4 | 77.7 | 66.6 | 0.46; 0.53 | 214; 0; 507 / 214; 0; 507 | same grid, 1e-07 V apart |
+| `ring_1k` | 972; 490 | 458 | 701 | 727 | 0.65; 0.63 | 214; 0; 507 / 215; 1; 517 | 1.0e-02 / 1.0e-02 V |
+| `ring_10k` | 10,044; 5,026 | 4,069 | 5,834 | 3,370 | 0.70; 1.21 | 114; 0; 268 / 115; 1; 283 | 1.0e-02 / 1.0e-02 V |
+| `logic_100` | 98; 67 | 76.9 | 146 | 147 | 0.53; 0.52 | 420; 1; 1110 / 431; 11; 1165 | 4.2e-02 / 4.2e-02 V |
+| `logic_1k` | 1,046; 541 | 1,210 | 1,962 | 2,064 | 0.62; 0.59 | 417; 5; 1180 / 444; 25; 1297 | 2.1e-02 / 1.8e-02 V |
+| `logic_10k` | 10,444; 5,240 | 15,752 | 12,377 | 9,321 | 1.27; 1.69 | 102; 0; 286 / 121; 11; 355 | 9.8e-03 / 9.8e-03 V |
+| `sram_100` | 92; 44 | 22.6 | 50.1 | 49.3 | 0.45; 0.46 | 141; 3; 352 / 149; 8; 400 | 6.7e-02 / 2.2e-02 V |
+| `sram_1k` | 1,032; 366 | 334 | 522 | 501 | 0.64; 0.67 | 142; 3; 346 / 150; 9; 378 | 5.5e-02 / 1.6e-02 V |
+| `sram_10k` | 10,216; 3,454 | 7,299 | 7,271 | 5,562 | 1.00; 1.31 | 142; 3; 341 / 148; 5; 354 | 3.1e-02 / 3.1e-02 V |
+| `sampler_100` | 104; 66 | 48.5 | 96.9 | 95.2 | 0.50; 0.51 | 259; 0; 625 / 265; 6; 651 | 1.4e-02 / 1.0e-02 V |
+| `sampler_1k` | 962; 528 | 599 | 937 | 893 | 0.64; 0.67 | 259; 0; 662 / 267; 12; 707 | 1.8e-02 / 8.0e-03 V |
+| `sampler_10k` | 9,620; 5,190 | 8,130 | 6,944 | 5,015 | 1.17; 1.62 | 129; 0; 311 / 137; 6; 342 | 1.8e-02 / 7.9e-03 V |
+| `tran_post_200_shuffled` | 200; 1,094 | 118 | 154 | 157 | 0.77; 0.76 | 232; 0; 476 / 232; 0; 476 | same grid, 8e-12 V apart |
+| `op_mesh_1k` | 1,152; 3,940 | 186 | 563 | 580 | 0.33; 0.32 | 26 / 41 | 2e-13 V apart |
+| `op_mesh_1k_shuffled` | 1,152; 3,940 | 272 | 2,420 | 2,326 | 0.11; 0.12 | 33 / 61 | 1e-11 V apart |
+| `op_chain_100` | 100; 54 | 2.79 | 2.84 | 2.7 | 0.98; 1.03 | 30 / 2 | 8e-15 V apart |
+| `op_chain_1k` | 1,000; 504 | 82.9 | 26.7 | 24.7 | 3.10; 3.36 | 101 / 2 | 4e-16 V apart |
+| `op_chain_10k` | 10,000; 5,004 | 3,002 | 261 | 231 | 11.49; 13.00 | 412 / 2 | 4e-16 V apart |
+| `tran_chain_100` | 100; 54 | 40.1 | 73.8 | 73.7 | 0.54; 0.54 | 232; 0; 589 / 232; 0; 589 | same grid, 2e-11 V apart |
+| `tran_chain_1k` | 1,000; 504 | 535 | 802 | 808 | 0.67; 0.66 | 232; 0; 589 / 232; 0; 589 | same grid, 2e-11 V apart |
+| `tran_chain_10k` | 10,000; 5,004 | 8,931 | 10,325 | 6,414 | 0.87; 1.39 | 232; 0; 589 / 232; 0; 589 | same grid, 2e-11 V apart |
+| `tran_post_200` | 200; 1,094 | 121 | 147 | 161 | 0.82; 0.75 | 232; 0; 476 / 232; 0; 476 | same grid, 8e-12 V apart |
+| `tran_post_2k` | 2,000; 10,994 | 2,325 | 1,685 | 1,556 | 1.38; 1.49 | 232; 0; 476 / 232; 0; 476 | same grid, 8e-12 V apart |
+| `dc_sweep_64` | 100; 54 | 14.7 | 28.3 | 19.8 | 0.52; 0.74 | 226 / 236 | same grid, 4e-06 V apart |
+| `dc_sweep_1024` | 100; 54 | 133 | 269 | 145 | 0.50; 0.92 | 2141 / 2166 | same grid, 8e-05 V apart |
+| `ac_cs_1001` | 1; 5 | 0.895 | 0.385 | 0.414 | 2.33; 2.16 | - | 6e-12 relative apart |
+| `ac_amp_100` | 100; 104 | 17.7 | 5.61 | 5.31 | 3.16; 3.34 | - | 5e-06 relative apart |
+
+**The core leaves ngspice's grid on every busy case but `ring_100`**: up to 19% more points and 24% more iterations (`logic_10k`). It bounds the step on each row's summed charge, ngspice on each device's own (docs/DECISIONS.md SC1). The thirteen quiet cases cannot see it.
+
+## 8. The step bounded on the devices' own charges (docs/DECISIONS.md SC1 to SC3)
+
+**The cause, proven.** Both simulators logged the bound of every attempt: a copy of ngspice with a log in `cktterr.c` and `ckttrunc.c` (`logs/step-control/ngspice-steplog.patch`; it changes no number) and a build of the core that printed both of its bounds. Five cases, 1,260 attempts, each at the same time and step in both. The bound from the devices' charges equals ngspice's within 0.1% on 1,184; on the other 76 both exceed 1 ns, a hundred steps, and bind nothing. The bound from the rows' sums is off on 1,254.
+
+`sram_100`, every attempt where the row sum gives the wrong verdict (all 142 in `logs/step-control/bounds_sram_100.tsv`); a step stands when its bound exceeds 0.9 of it:
+
+| Time, ps | Step, ps | Order | ngspice | Devices' charges | Row sums |
+|---|---|---|---|---|---|
+| 271.00 | 1.000 | 1 | 1.1661, accept | 1.1661 | 0.4860, reject |
+| 301.00 | 1.000 | 1 | 0.8124, reject | 0.8124 | 1.3049, accept |
+| 640.70 | 0.697 | 1 | 0.9506, accept | 0.9506 | 0.5740, reject |
+| 695.00 | 8.000 | 2 | 7.4499, accept | 7.4499 | 5.4733, reject |
+| 990.69 | 0.690 | 1 | 0.9495, accept | 0.9495 | 0.5716, reject |
+
+**The other candidates.** The first step (untested in both), the landing on an edge, the order's promotion, the tolerance on the previous current and the start of the history all agree: any difference would have parted the 1,260 attempts.
+
+**Counts**, points; rejected; iterations. The operating points, sweeps and AC cases do not step and are unchanged by it.
+
+| Case | ngspice | Core before | Core after |
+|---|---|---|---|
+| `ring_100` | 214; 0; 507 | 214; 0; 507 | 214; 0; 507 |
+| `ring_1k` | 214; 0; 507 | 215; 1; 517 | 214; 0; **509** |
+| `ring_10k` | 114; 0; 268 | 115; 1; 283 | 114; 0; **273** |
+| `logic_100` | 420; 1; 1110 | 431; 11; 1165 | 420; 1; 1110 |
+| `logic_1k` | 417; 5; 1180 | 444; 25; 1297 | 417; 5; **1185** |
+| `logic_10k` | 102; 0; 286 | 121; 11; 355 | 102; 0; 286 |
+| `sram_100` | 141; 3; 352 | 149; 8; 400 | 141; 3; **355** |
+| `sram_1k` | 142; 3; 346 | 150; 9; 378 | 142; 3; 346 |
+| `sram_10k` | 142; 3; 341 | 148; 5; 354 | 142; 3; 341 |
+| `sampler_100` | 259; 0; 625 | 265; 6; 651 | 259; 0; 625 |
+| `sampler_1k` | 259; 0; 662 | 267; 12; 707 | 259; 0; 662 |
+| `sampler_10k` | 129; 0; 311 | 137; 6; 342 | 129; 0; 311 |
+| `tran_chain_100`, `1k`, `10k` | 232; 0; 589 | 232; 0; 589 | 232; 0; 589 |
+| `tran_post_200`, shuffled, `2k` | 232; 0; 476 | 232; 0; 476 | 232; 0; 476 |
+
+**The iterations left over are not step control.**
+
+- `sram_100` (3) and `logic_1k` (5): the core calls an iteration unconverged when any voltage of a device was limited. ngspice's BSIM4 raises its flag for `pnjlim` alone, not for `fetlim` or `limvds` (`b4ld.c`). On `sram_100` those are exactly the three attempts where every unknown already passed and a limit alone held the lane; `logic_1k` has five such iterations, counted and not matched attempt by attempt, and the ten other transients checked have none.
+- `ring_1k` (2) and `ring_10k` (5): a source current at rest, near `abstol`. With the core's continuation ladder pinned instead of the wave-order start, 507 and 269: the start's last digits decide. The one left at 10k is not explained.

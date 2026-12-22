@@ -124,7 +124,7 @@ pub const Tearing = struct {
             const side: Place = if (mesh[column]) .mesh else .cell;
             (if (mesh[column]) mesh_block else cell).column_starts[local[column] + 1] = filled[@intFromEnum(side)];
         }
-        for (filled, sizes) |count, size| assert(count == size);
+        if (std.debug.runtime_safety) for (filled, sizes) |count, size| assert(count == size);
         return .{
             .arena = arena,
             .local = local,

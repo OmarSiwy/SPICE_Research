@@ -2989,7 +2989,7 @@ At least 32 unknowns, at most 8 pairs a row under minimum degree
 (independent sets fill a mesh), at least 300 expected refactors (a transient, or a warm sweep of 28 points
 and more; one operating point never), and fewer vector operations than the
 incumbent has scalar ones, a column counted as 8. Fitted on 54 and 1,094
-unknowns (BENCH 24.2). It is `plan.Ordering.independent_sets`, rounding
+unknowns (BENCH 25.2). It is `plan.Ordering.independent_sets`, rounding
 class, so a `reference` contract keeps minimum degree, and a batch of
 several lanes keeps the replay, which is full already.
 What this costs: a transient run alone no longer has the bytes of the same
@@ -3002,3 +3002,76 @@ nested dissection, the refactors are the whole session's, so a lone
 operating point asked for beside a transient takes the lanes too.
 Alternative: the lanes for each lane of a batch in turn, which would keep
 the equality and give up the batch's replay.
+
+## Step control on the devices' charges (plan step 0)
+
+**SC1. The step is bounded on each device's own charges, as ngspice bounds it, not on each row's sum.**
+`CKTterr` ran on the charge of every row, the sum over the devices and
+capacitors there. ngspice runs it on each device's own (`DEVtrunc`). The
+sum is wrong both ways: its divided difference adds up those of every
+device on the node, mostly after an edge at order 1, and rejects steps
+ngspice takes; where charges cancel it accepts one ngspice rejects. The
+quiet cases hid it: on a chain the two bounds differ on every attempt and
+pick the same steps. Proof: both simulators' bounds logged for every
+attempt (research/vs-ngspice/REPORT.md, section 7). Kept on the rows: B5's
+own bound, which is no port of ngspice's.
+
+**SC2. Which charges: a rule a model, read from ngspice's sources.**
+BSIM4 (and BSIM3) test the device's charge at every node but the source,
+the node the channel's charges return to; a model ngspice runs through
+OSDI every node that holds a charge; MOS1 its three gate charges; the
+diode, a capacitor and a coil their one. Merged nodes are one node, which
+gives `qb = qbulk + qbd + qbs` without a body network and the three apart
+with one, as `b4trunc.c` writes them. BSIM4's multiplier scales its stamps
+and not its stored charges (`b4ld.c`), so its charges are divided by it:
+`chgtol` and `abstol` then weigh one parallel device. MOS1, the diode and
+OSDI's models hold the scaled charge. The table is the core's
+(`step_charges.ruleOf`); the device interface does not change.
+
+**SC3. The charges are whole staging columns, and one lane's passes run over entries.**
+A device charge is a signed sum of contiguous columns of `stage.cells`,
+one element an instance and lane, so the pass has no index and no branch
+an instance. With one lane the bound, the history and the rates run over
+entries in vectors (`integrate.elements`), and accepting a step changes
+the planes' places instead of copying them. The minimum of a vector is the
+minimum of its entries in any order, so every width gives the same bytes.
+Alternative: keep the rows' bound and widen it by a factor; it matches no
+grid.
+
+**SC4. An iteration a limit moved is refused whatever the limit: a deliberate difference from ngspice.**
+ngspice's BSIM4 calls a load unconverged when `pnjlim` moved a junction,
+and says nothing when `fetlim` or `limvds` moved the gate or the drain
+(`b4ld.c`). The core refuses both: the device was not evaluated at the
+point the iteration would accept. It costs at most 3 iterations in 355
+(`sram_100`) and 5 in 1,185 (`logic_1k`) and none on the ten other
+transients checked. So the oracle for iterations is "ngspice's, or more by
+no more than the iterations a limit alone refused". Two other excesses are
+not this rule: `ring_1k` (2) and `ring_10k` (4 of 5) go away under the
+continuation start, so the wave-order point's last digits cause them; the
+fifth of `ring_10k` is unexplained.
+
+## Operating-point starts and sweeps (round 5, plan step 3)
+
+**ST1. A supply net is torn before P4's pass: a node its net holds takes the nearest source's voltage.**
+On a resistive mesh every stage reads every other's current, the DC graph
+is one component and P4 had nothing to solve. The pass now gives each node
+of a resistive net the value of its nearest source by resistance (ground
+counts as one) and takes it out of the graph (`operating_point/supplies.zig`).
+A node is held only while its conductance to neighbours held at the same
+source outweighs everything else on its row at the probe points, so a drain
+under a load resistor, or an amplifier's feedback net, stays an unknown.
+The rule needs no number: it is the row's own dominance. Alternatives: the
+circuit's mesh blocks (`core.classes.meshBlocks`), which hold amplifiers
+joined by resistors too; contracting by net name, as the check did.
+Newton's acceptance is unchanged. The answers stay within 0.52 of ngspice's
+bound with 0 to 341 mV of drop (BENCH section 24). Not tested: regulated
+supplies.
+
+**ST2. A start P4 gives has `itl4` iterations; then the lane climbs from zero.**
+The torn start is a guess, so it needs a way back. Round 5's report named
+a first update over 0.3 V, which refuses the 341 mV mesh that converges in
+2 iterations. `itl4` (10) is SPICE's own limit for a solve that starts from
+a prediction. The start is refused before any wave is solved where one
+component past `block_max` holds over half the unknowns, P4's registered line.
+
+**ST3. `Features.mesh_share` is gone.** It kept P4 off meshes; ST1 removes the reason.

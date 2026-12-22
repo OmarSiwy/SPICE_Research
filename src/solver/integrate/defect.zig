@@ -68,7 +68,7 @@ pub const Ledger = struct {
         assert(step.len == ledger.lane_count);
         assert(first.len == ledger.charge.len);
         assert(second.len == ledger.charge.len);
-        for (step) |length| assert(length > 0);
+        if (std.debug.runtime_safety) for (step) |length| assert(length > 0);
         const lanes = ledger.lane_count;
         for (0..ledger.charge.len / lanes) |row| for (step, 0..) |length, lane| {
             const at = core.lanes.laneIndex(row, lane, lanes);

@@ -111,7 +111,7 @@ pub fn run(
         };
         spread(pool, @intCast(steps.patterns.len), &steps, Steps.symbolic);
         spread(pool, block.end - block.first, &steps, Steps.batch);
-        for (outcomes[first_lane..end_lane]) |outcome| assert(outcome != .pending);
+        if (std.debug.runtime_safety) for (outcomes[first_lane..end_lane]) |outcome| assert(outcome != .pending);
     }
 }
 
