@@ -189,3 +189,15 @@ Ratios to the sweep, round by round, medians: 1.1 to 2.0 on `logic_10k`, 2.4 to 
 So counting entries misled us: "taken" on a processor was wrong for one or two cores. The inverse reads its entries through an index at both ends, the sweep mostly runs of neighbours. It has no chain, so on 16 cores it may still win (188 / 16 = 12 us against the best split sweep's 18.4 on an EPYC): a price, not a time. For a card nothing changes. The 2-core sweeps spread by up to 1.6x between rounds, so read that column as a range.
 
 **ES-N2, fused products: discarded.** 1.10 to 1.15x in the median on the largest factor (`mgmt_protect`), line 1.15; the smaller factors' repeats spread over 1.3x and are not quoted.
+
+## The held solve inside candidate A (22 Dec, 18:15; branch `matrix-held`, on top of `combined`)
+
+**Where it stands before anything here.** The line handed to us was the linear part of `logic_10k` from 256 to under 160 ms at home. The `combined` batch's own slices (dca1110, 83298af: rows of like shape sixteen at a time, everything in f32) had met it before we began: 129 ms on the quiet machine, one run (97 in 286 solves, 32 in 14 factors). "Lanes of like-shaped rows" is therefore theirs, and nothing below claims it.
+
+**Our line, before any change:** the linear part of `logic_10k` (`held_s`, factors included) at most 0.75 of `combined` at c152640, medians of five, both programs in one turn at home; steps and rejections equal, iterations within 1% on every case; added error inside its limit on every case where `combined`'s is.
+
+What is tried, each by its own switch or commit:
+
+1. *The stop by whether the solve can be the last.* What a solve leaves unsolved is solved by the next iteration, unless the step ends there. A solve whose update already reaches over 2.1 of Newton's test at some node cannot be the last (Newton's own test takes the larger of the two voltages, which moves 2.1 to 2.09 at most). Such a solve stops once the next correction is under `loose` of the test; the others keep `share=1e-5`. `loose` is chosen from 1e-3, 1e-2, 1e-1: the largest that keeps the line on every case of the testbed's fast set; then once on the full cases, the layouts and the twelve unseen circuits.
+2. *The loops around the sweeps.* Maxima and the loading of the matrix, which the compiler leaves scalar. No count may change but for rounding.
+3. *The factor.* Where its 2.3 ms go, first.
