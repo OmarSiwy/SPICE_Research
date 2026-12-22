@@ -8,8 +8,8 @@
 // bench: tran
 // hooks: transient
 // term: time_1
-// options: width=8, merge=8, rail=64, settle=0.01, still=0.001, enough=1: as in ci-relax. batch=16: blocks in flight.
-//          threads=1. profile=0
+// options: width=8, merge=8, rail=64, settle=0.01, still=0.001, enough=1: as in ci-relax. batch=8: blocks in flight.
+//          mixed=1: two cards may share a vector. threads=1. profile=0
 // kill: the line of ci-relax-timed, 15x stock ngspice 45.2 with KLU on logic_10k, one core, same machine, same turn; this is
 //       the one tuned version that is timed beside it. Or over the accuracy limit on any case of quiet, busy, gain, attack
 // kill-if: max(accuracy("quiet"), accuracy("busy"), accuracy("gain"), accuracy("attack")) > 1
@@ -28,6 +28,7 @@
 #include <thread>
 
 extern "C" void evaluate_to(const double* card, int kind, size_t count, const double (*points)[4], double* const* out);   // model/lib.zig
+extern "C" void evaluate_two(const double* a, const double* b, uint8_t who, size_t count, const double (*points)[4], double* const* out);
 
 namespace {
 
@@ -101,7 +102,7 @@ struct Packed {
     const Circuit& c;
     const int N, D, width, batch, team;
     const double settle, still, enough, rel, volt;
-    const bool profile;
+    const bool profile, mixed;
     const ReplayBudget rule;
     int B = 0, levels = 0;
 
@@ -144,7 +145,7 @@ struct Packed {
         double moved[most_slots] = {};
         double least[most_slots][2];
         Counts ignored;
-        long solves = 0, evaluations = 0, eights = 0, mesh_factors = 0, mesh_solves = 0;
+        long solves = 0, tests = 0, whole = 0, evaluations = 0, eights = 0, mesh_factors = 0, mesh_solves = 0;
         double t_gather = 0, t_evaluate = 0, t_solve = 0, t_bound = 0;
     };
     std::vector<Worker> workers;
@@ -158,9 +159,9 @@ struct Packed {
     double tolerance(double a, double b) const { return rel * std::max(std::fabs(a), std::fabs(b)) + volt; }
     Model& model(int i, int s) { return pool[(size_t)i * places + ref[(size_t)i * most_slots + s]]; }
 
-    explicit Packed(Run& r) : run(r), c(r.circuit), N(r.circuit.nodes), D(r.circuit.devices.size()), width(r.option("width", 8)), batch(r.option("batch", 16)),
+    explicit Packed(Run& r) : run(r), c(r.circuit), N(r.circuit.nodes), D(r.circuit.devices.size()), width(r.option("width", 8)), batch(r.option("batch", 8)),
         team(r.option("threads", 1)), settle(r.option("settle", .01)), still(r.option("still", .001)), enough(r.option("enough", 1)),
-        rel(r.tolerance.rel), volt(r.tolerance.volt), profile(r.option("profile", 0)), rule([&] { ReplayBudget b = ReplayBudget::of(r); b.length = r.end; return b; }()) {
+        rel(r.tolerance.rel), volt(r.tolerance.volt), profile(r.option("profile", 0)), mixed(r.option("mixed", 1)), rule([&] { ReplayBudget b = ReplayBudget::of(r); b.length = r.end; return b; }()) {
         if (width > places - 3) refuse("ci-relax-packed: width is at most 9");
         const Flow flow = signal_flow(c, r.option("merge", 8), r.option("rail", 64));
         B = flow.blocks.size();
@@ -437,6 +438,10 @@ struct Packed {
 
     void gather(Worker& w, const Item& item) {
         const int s = slot(item.lane);
+        const auto held = [&] { size_t sum = 0; for (const Card_& of : w.card) sum += of.points.size(); return sum; };
+        const size_t had = profile ? held() : 0;
+        w.tests += part_start[item.block + 1] - part_start[item.block];
+        struct Whole { Worker& w; size_t had; const decltype(held)& now; bool on; ~Whole() { if (on) w.whole += now() == had; } } whole{w, had, held, profile};
         for (int e = part_start[item.block]; e < part_start[item.block + 1]; e++) {
             const Part& part = parts[e];
             const Model& m = model(part.device, s);
@@ -480,17 +485,49 @@ struct Packed {
     }
 
     void evaluate(Worker& w) {
+        const auto keep = [&](Card_& of, size_t j, const double* out) { pack(*of.target[j], of.points[j].data(), out); learn(curve[of.device[j]].c, *of.target[j], of.old[j]); };
+        // Full vectors of one card, then what is left of two cards in one.
+        struct { size_t card, from, count; } rest[8];
+        int left = 0;
+        const auto rest_of = [&] {                              // the fullest first, each with the most that still fits
+            while (left > 0) {
+                int a = 0, b = -1;
+                for (int j = 1; j < left; j++) if (rest[j].count > rest[a].count) a = j;
+                if (c.cards[rest[a].card].kernel == 1) for (int j = 0; j < left; j++) if (j != a && c.cards[rest[j].card].kernel == 1 && rest[a].count + rest[j].count <= 8 && (b < 0 || rest[j].count > rest[b].count)) b = j;
+                Card_& of = w.card[rest[a].card];
+                double out[8][40], *to[8];
+                for (int j = 0; j < 8; j++) to[j] = out[j];
+                const size_t na = rest[a].count, nb = b < 0 ? 0 : rest[b].count;
+                const Card& first = c.cards[rest[a].card];
+                if (b < 0) evaluate_to(first.words, first.kernel, na, (const double(*)[4])of.points[rest[a].from].data(), to);
+                else {
+                    std::array<double, 4> points[8];
+                    std::copy_n(&of.points[rest[a].from], na, points);
+                    std::copy_n(&w.card[rest[b].card].points[rest[b].from], nb, points + na);
+                    evaluate_two(first.words, c.cards[rest[b].card].words, uint8_t(0xff << na), na + nb, (const double(*)[4])points, to);
+                    for (size_t j = 0; j < nb; j++) keep(w.card[rest[b].card], rest[b].from + j, out[na + j]);
+                }
+                for (size_t j = 0; j < na; j++) keep(of, rest[a].from + j, out[j]);
+                w.eights++;
+                const int high = std::max(a, b), low_ = std::min(a, b);
+                rest[high] = rest[--left];
+                if (low_ >= 0) rest[low_] = rest[--left];
+            }
+        };
         for (size_t k = 0; k < w.card.size(); k++) {
             Card_& of = w.card[k];
-            const size_t count = of.points.size();
-            if (!count) continue;
-            if (w.out.size() < count) { w.out.resize(count); w.to.resize(count); for (size_t j = 0; j < count; j++) w.to[j] = w.out[j].data(); }
-            evaluate_to(c.cards[k].words, c.cards[k].kernel, count, (const double(*)[4])of.points.data(), w.to.data());
-            for (size_t j = 0; j < count; j++) { pack(*of.target[j], of.points[j].data(), w.out[j].data()); learn(curve[of.device[j]].c, *of.target[j], of.old[j]); }
+            const size_t count = of.points.size(), full = mixed ? count / 8 * 8 : count;
+            if (full) {
+                if (w.out.size() < full) { w.out.resize(full); w.to.resize(full); for (size_t j = 0; j < full; j++) w.to[j] = w.out[j].data(); }
+                evaluate_to(c.cards[k].words, c.cards[k].kernel, full, (const double(*)[4])of.points.data(), w.to.data());
+                for (size_t j = 0; j < full; j++) keep(of, j, w.out[j].data());
+                w.eights += (full + 7) / 8;
+            }
+            if (count > full) { rest[left++] = {k, full, count - full}; if (left == 8) rest_of(); }
             w.evaluations += count;
-            w.eights += (count + 7) / 8;
-            of.points.clear(); of.device.clear(); of.target.clear(); of.old.clear();
         }
+        rest_of();
+        for (Card_& of : w.card) { of.points.clear(); of.device.clear(); of.target.clear(); of.old.clear(); }
     }
 
     // Currents, charges and slopes of one part, given to `row(terminal, current, charge)` and `cell(row, column, g, c)`.
@@ -820,6 +857,7 @@ struct Packed {
             notes["gather_ms"] += w.t_gather / 1e3; notes["evaluate_ms"] += w.t_evaluate / 1e3; notes["solve_ms"] += w.t_solve / 1e3; notes["bound_ms"] += w.t_bound / 1e3;
         }
         notes["step_ms"] = t_step / 1e3;
+        for (const Worker& w : workers) { notes["replay_tests"] += w.tests; notes["whole_replays"] += w.whole; }
         notes["block_iterations"] = solves;
         notes["fill"] = run.count.evaluations / std::max(1., 8. * eights);
         notes["sweeps"] = sweeps;
