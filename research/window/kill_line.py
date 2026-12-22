@@ -1,38 +1,41 @@
 #!/usr/bin/env python3
 """The window's kill line on real cores: the loop that solves one step at a
-time against a window of steps, in one binary, on one team size.
+time against a window of steps, in one binary, on one team size, with
+ngspice beside them.
 
 Usage (standard library only; from this directory):
     python3 kill_line.py decks <directory>                 write the decks (needs this repository, not ngspice)
-    python3 kill_line.py run <driver> <directory> [workers=16] [window=16] [turns=5] [<case>...]
+    python3 kill_line.py run <driver> <directory> [teams=16,32] [turns=5] [ngspice=<binary>] [<case>...]
 
-Build the driver in ../vs-ngspice (models inline, no probe; `-Dcpu` only
-when it is built on another machine than it runs on):
+Build the driver in ../vs-ngspice on the machine that runs it (models
+inline, no probe), and ngspice 45.2 with `--enable-klu --enable-openmp`:
     python3 -m ziglang build --cache-dir ../../.zig-cache -Drelease --prefix zig-out/release
 
 A turn runs, in processes of their own and in an order that reverses every
-turn: the loop on one worker, on 4, on 8 and on `workers`, and the window on
-`workers`. A process solves twice and its second run counts, the first being
-cold. The least and the median over the turns are printed, and the gain
-over the loop on the same team and over the loop at its best worker count.
+turn: the loop on 1, 4 and 8 workers and on each team, a window as wide as
+each team on that team, and ngspice on one thread and on each team. The cases
+of 10,000 transistors take two turns, their loops on 1 and 4 workers one. A
+process of the core solves twice and its second run counts, the first being
+cold; against ngspice, whose "Total analysis time" is one cold analysis, the
+core's circuit build and first run count. Medians are printed.
 
 The answers are checked before a time is: every run completes; the loop's
-bytes are one worker's at every worker count; the window's bytes are those of
-the same window on one worker (run once, not timed); the window's counts are
-those of `counts.tsv`, where the case is listed, within 2%; and the watched
-nodes' largest distance from the loop's points is printed (two grids: some
-tens of millivolts on an edge is a fraction of a picosecond; the judge of
-accuracy is `../vs-ngspice/reference.py`). Exit 0 when the line is met, 1
-when it is not, 2 when an answer is wrong.
+bytes are one worker's at every worker count; a window's bytes are those of
+the same window on one worker (run once, not timed); a window accepts as
+many steps as the loop. The watched nodes' largest distance from the loop's
+points is printed; the judge of accuracy is `../vs-ngspice/truth.py`. Exit 0
+when the line is met, 1 when it is not, 2 when an answer is wrong.
 """
 import hashlib
 import os
+import re
 import statistics
 import subprocess
 import sys
+import tempfile
 
 SMALL = ["ring_100", "logic_100", "sram_100", "sampler_100", "ring_1k", "logic_1k", "sram_1k", "sampler_1k"]
-LARGE = ["tran_chain_10k", "logic_10k"]
+LARGE = ["tran_chain_10k", "logic_10k", "sram_10k", "ring_10k"]
 GAIN, CASES_NEEDED = 1.5, 4  # the kill line, over the loop on the same team, on the eight small cases
 WATCHED = 24
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -49,22 +52,26 @@ def write_decks(directory):
         nodes = list(description.nodes)
         count = min(WATCHED, len(nodes))
         description.watch = [nodes[k * len(nodes) // count] for k in range(count)]
-        with open(os.path.join(directory, name + ".txt"), "w") as out:
-            out.write(description.core_text())
+        for suffix, text in ((".txt", description.core_text()), (".cir", description.ngspice_deck("answers"))):
+            with open(os.path.join(directory, name + suffix), "w") as out:
+                out.write(text)
 
 
-def solve(driver, deck, workers, window):
-    """One process: its last run's seconds, its counts, its rows and their digest."""
+def solve(driver, deck, workers, window, repeats=2):
+    """One process: the seconds of its build and first run and of its last
+    run, its counts, its rows and their digest."""
     answers = f"{deck}.{os.getpid()}.out"
-    subprocess.run([driver, deck, answers, f"workers={workers}", "repeats=2", f"window={window}"], check=True, capture_output=True)
-    seconds, counts, rows, status = None, {}, [], None
+    subprocess.run([driver, deck, answers, f"workers={workers}", f"repeats={repeats}", f"window={window}"], check=True, capture_output=True)
+    build, first, seconds, counts, rows, status = 0.0, None, None, {}, [], None
     with open(answers) as text:
         for line in text:
             fields = line.split()
             if not fields:
                 continue
-            if fields[0] == "run_ns":
-                seconds = int(fields[-1]) / 1e9
+            if fields[0] == "build_ns":
+                build = int(fields[1]) / 1e9
+            elif fields[0] == "run_ns":
+                first, seconds = int(fields[1]) / 1e9, int(fields[-1]) / 1e9
             elif fields[0] == "status":
                 status = fields[1]
             elif fields[0] == "steps":
@@ -74,7 +81,7 @@ def solve(driver, deck, workers, window):
     os.remove(answers)
     if status != "complete":
         raise SystemExit(f"{deck} workers={workers} window={window}: {status}")
-    return seconds, counts, rows, hashlib.sha256("".join(rows).encode()).hexdigest()
+    return build + first, seconds, counts, rows, hashlib.sha256("".join(rows).encode()).hexdigest()
 
 
 def distance(rows, against):
@@ -91,49 +98,72 @@ def distance(rows, against):
     return worst
 
 
-def expected(window):
-    """Counts of the window on the machine it was written on, by case."""
-    table = {}
-    with open(os.path.join(HERE, "counts.tsv")) as text:
-        names = next(text).split()
-        for line in text:
-            row = dict(zip(names, line.split()))
-            if int(row["window"]) == window:
-                table[row["case"]] = {key: int(row[key]) for key in ("accepted", "rejected", "iterations", "rounds")}
-    return table
+def ngspice_seconds(binary, deck, threads):
+    """One ngspice process: its "Total analysis time" with `threads` OpenMP threads."""
+    with tempfile.TemporaryDirectory() as work:
+        with open(os.path.join(work, ".spiceinit"), "w") as out:
+            out.write(f"set num_threads={threads}\n")
+        done = subprocess.run([binary, "-b", os.path.abspath(deck)], cwd=work, capture_output=True, text=True,
+                              env=os.environ | {"OMP_NUM_THREADS": str(threads), "HOME": work})
+    found = re.search(r"^Total analysis time \(seconds\) = ([-+0-9.eE]+)", done.stdout, re.M)
+    if done.returncode != 0 or found is None:
+        raise SystemExit(f"ngspice failed on {deck}: {done.stdout[-600:]} {done.stderr[-600:]}")
+    return float(found.group(1))
 
 
-def judge_case(driver, directory, case, workers, window, turns, wanted):
-    """Runs and prints one case; returns its gain over the loop on the same team."""
+def judge_case(driver, directory, case, teams, turns, ngspice):
+    """Runs and prints one case; returns its gain over the loop on each team."""
     deck = os.path.join(directory, case + ".txt")
-    teams = sorted({1, 4, 8, workers})
-    kinds = [(team, 1) for team in teams if team <= workers] + [(workers, window)]
-    _, alone_counts, _, alone = solve(driver, deck, 1, window)
-    times, last = {kind: [] for kind in kinds}, {}
+    few = [workers for workers in (1, 4, 8) if workers < teams[0]]
+    kinds = [("loop", workers) for workers in few + teams] + [("window", team) for team in teams]
+    if ngspice:
+        kinds += [("ngspice", threads) for threads in [1] + teams]
+    if case in LARGE:
+        turns = min(turns, 2)
+    times, cold, last = {kind: [] for kind in kinds}, {kind: [] for kind in kinds}, {}
     for turn in range(turns):
         for kind in kinds if turn % 2 == 0 else reversed(kinds):
-            seconds, counts, rows, digest = solve(driver, deck, *kind)
+            name, workers = kind
+            if case in LARGE and turn > 0 and name == "loop" and workers < 8:
+                continue
+            if name == "ngspice":
+                times[kind].append(ngspice_seconds(ngspice, deck[:-4] + ".cir", workers))
+                continue
+            first, seconds, counts, rows, digest = solve(driver, deck, workers, workers if name == "window" else 1)
             times[kind].append(seconds)
+            cold[kind].append(first)
             if last.setdefault(kind, (counts, rows, digest))[2] != digest:
                 raise SystemExit(f"{case}: {kind} differs between two runs")
-    for kind in kinds[:-1]:
-        if last[kind][2] != last[(1, 1)][2]:
-            raise SystemExit(f"{case}: the loop on {kind[0]} workers is not the loop on one")
-    windowed = last[(workers, window)]
-    if windowed[2] != alone or windowed[0] != alone_counts:
-        raise SystemExit(f"{case}: the window on {workers} workers is not the window on one")
-    for key, value in wanted.get(case, {}).items():
-        if abs(windowed[0][key] - value) > max(2, 0.02 * value):
-            raise SystemExit(f"{case}: {key} is {windowed[0][key]}, expected {value}")
+    loop = last[("loop", teams[0])]
+    for kind, (counts, _, digest) in last.items():
+        if kind[0] == "loop" and digest != loop[2]:
+            raise SystemExit(f"{case}: the loop on {kind[1]} workers is not the loop on {teams[0]}")
+        if kind[0] == "window":
+            _, _, alone, _, one = solve(driver, deck, 1, kind[1], repeats=1)
+            if one != digest or alone != counts:
+                raise SystemExit(f"{case}: the window of {kind[1]} on as many workers is not the window on one")
+            if counts["accepted"] != loop[0]["accepted"]:
+                raise SystemExit(f"{case}: the window of {kind[1]} accepts {counts['accepted']} steps, the loop {loop[0]['accepted']}")
     middle = {kind: statistics.median(values) for kind, values in times.items()}
-    best = min(kinds[:-1], key=middle.get)
-    same, over_best = middle[(workers, 1)] / middle[kinds[-1]], middle[best] / middle[kinds[-1]]
-    loops = "; ".join(f"{team}: {min(times[(team, 1)]) * 1e3:.1f}, {middle[(team, 1)] * 1e3:.1f}" for team, _ in kinds[:-1])
-    print(f"{case} | loop by workers, ms (least, median) {loops} | window {window} on {workers}: {min(times[kinds[-1]]) * 1e3:.1f}, {middle[kinds[-1]] * 1e3:.1f}"
-          f" | gain {same:.2f} on the same team, {over_best:.2f} over the loop at its best ({best[0]})"
-          f" | iterations {last[(1, 1)][0]['iterations']}, rounds {windowed[0]['rounds']}, evaluations {windowed[0]['iterations']}"
-          f" | {distance(windowed[1], last[(1, 1)][1]) * 1e3:.1f} mV from the loop", flush=True)
-    return same
+    milliseconds = lambda name: ", ".join(f"{workers}: {middle[(name, workers)] * 1e3:.1f}" for kind, workers in kinds if kind == name)
+    print(f"{case} | loop ms {milliseconds('loop')} | window ms {milliseconds('window')}" + (f" | ngspice ms {milliseconds('ngspice')}" if ngspice else ""), flush=True)
+    gains = {}
+    best = min(middle[kind] for kind in kinds if kind[0] == "loop")
+    fastest = min((middle[kind] for kind in kinds if kind[0] == "ngspice"), default=None)
+    for team in teams:
+        window = ("window", team)
+        gains[team] = middle[("loop", team)] / middle[window]
+        counts, rows, _ = last[window]
+        spread = f"{min(times[window]) * 1e3:.1f} to {max(times[window]) * 1e3:.1f}"
+        text = (f"  window {team}: gain {gains[team]:.2f} on its team, {best / middle[window]:.2f} over the loop at its best; {spread} ms; "
+                f"iterations {loop[0]['iterations']}, rounds {counts['rounds']}, evaluations {counts['iterations']}, "
+                f"steps {counts['accepted']}, {counts['rejected']} against {loop[0]['rejected']} rejected; {distance(rows, loop[1]) * 1e3:.2f} mV from the loop")
+        if ngspice:
+            first = statistics.median(cold[window])
+            text += (f"; cold {first * 1e3:.1f} ms, {middle[('ngspice', 1)] / first:.1f}x ngspice on one thread, "
+                     f"{middle[('ngspice', team)] / first:.1f}x on {team}, {fastest / first:.1f}x at its best")
+        print(text, flush=True)
+    return gains
 
 
 def main():
@@ -143,26 +173,35 @@ def main():
     if len(sys.argv) < 4 or sys.argv[1] != "run":
         sys.stderr.write(__doc__)
         return 2
-    settings = {"workers": 16, "window": 16, "turns": 5}
-    cases = []
+    teams, turns, ngspice, cases = [16], 5, None, []
     for argument in sys.argv[4:]:
         key, given, value = argument.partition("=")
-        if given:
-            settings[key] = int(value)
-        else:
+        if not given:
             cases.append(argument)
-    wanted = expected(settings["window"])
+        elif key == "teams":
+            teams = sorted(int(team) for team in value.split(","))
+        elif key == "turns":
+            turns = int(value)
+        elif key == "ngspice":
+            ngspice = value
+        else:
+            sys.stderr.write(__doc__)
+            return 2
     gains = {}
-    try:
-        for case in cases or SMALL + LARGE:
-            gains[case] = judge_case(sys.argv[2], sys.argv[3], case, settings["workers"], settings["window"], settings["turns"], wanted)
-    except SystemExit as wrong:
-        print(f"WRONG ANSWER: {wrong}")
+    wrong = False
+    for case in cases or SMALL + LARGE:
+        try:
+            gains[case] = judge_case(os.path.abspath(sys.argv[2]), sys.argv[3], case, teams, turns, ngspice)
+        except SystemExit as fault:
+            print(f"WRONG ANSWER: {fault}", flush=True)
+            wrong = True
+    for team in teams:
+        passed = [case for case in SMALL if gains.get(case, {}).get(team, 0) >= GAIN]
+        verdict = "met" if len(passed) >= CASES_NEEDED else "not met"
+        print(f"kill line at {team} ({GAIN}x over the loop on the same team on {CASES_NEEDED} of the 8): {verdict}, {len(passed)}: {' '.join(passed)}", flush=True)
+    if wrong:
         return 2
-    passed = [case for case in SMALL if gains.get(case, 0) >= GAIN]
-    met = len(passed) >= CASES_NEEDED
-    print(f"kill line ({GAIN}x over the loop on the same team on {CASES_NEEDED} of the 8): {'met' if met else 'not met'}, {len(passed)}: {' '.join(passed)}")
-    return 0 if met else 1
+    return 0 if sum(gains.get(case, {}).get(teams[0], 0) >= GAIN for case in SMALL) >= CASES_NEEDED else 1
 
 
 if __name__ == "__main__":
