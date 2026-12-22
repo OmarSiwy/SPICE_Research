@@ -108,7 +108,7 @@ def opamp(closed):
     if closed:
         d.vpulse("vin", "plus", "0", 0.55, 0.75, 0.2e-9, 20e-12, 20e-12, 1.8e-9, 4e-9)
     else:
-        d.vpulse("vin", "plus", "0", 0.57, 0.63, 0.2e-9, 20e-12, 20e-12, 1.8e-9, 4e-9)
+        d.vpulse("vin", "plus", "0", 0.57, 0.63, 2e-9, 0.2e-9, 0.2e-9, 18e-9, 40e-9)
         d.vdc("vref", "minus", "0", 0.6)
         minus = "minus"
     d.m("nch", 3.2, "tail", "bias", "0", "0")
@@ -122,16 +122,16 @@ def opamp(closed):
         d.c("out", "zero", 10e-15)
         d.r("zero", "first", 1e3)
     d.c("out", "0", 5e-15)
-    return compare.with_analysis(d, ("tran", 10e-12, 4e-9))
+    return compare.with_analysis(d, ("tran", 10e-12, 4e-9) if closed else ("tran", 0.1e-9, 40e-9))
 
 
 def analog_chain():
     """The `iterations` batch's eight inverters at their threshold: a gain of 23 a stage."""
     d = compare.Description()
     d.vdc("vdd", "vdd", "0", compare.SUPPLY)
-    d.vpulse("vin", "in", "0", 0.56, 0.572, 0.1e-9, 20e-12, 20e-12, 0.9e-9, 2e-9)
+    d.vpulse("vin", "in", "0", 0.56, 0.572, 1e-9, 0.2e-9, 0.2e-9, 19e-9, 40e-9)
     inverters(d, 8)
-    return compare.with_analysis(d, ("tran", 10e-12, 2e-9))
+    return compare.with_analysis(d, ("tran", 0.1e-9, 40e-9))
 
 
 GAIN = {"opamp_loop": lambda: opamp(True), "opamp_open": lambda: opamp(False), "chain_analog": analog_chain}
