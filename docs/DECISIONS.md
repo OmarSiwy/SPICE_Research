@@ -3633,7 +3633,13 @@ lane hands on anyway: `x + dx`, `Q + C dx`, and the rate `w (Q + C dx) + H`,
 which holds the current of the moved charge; the devices' own charges, which
 bound the next steps, move along their own partials
 (`assembly.moveCharges`). One product with the capacitances: no evaluation,
-factor or solve. ngspice's verdict still reads the point it evaluated.
+factor or solve. Whether the step converged is still ngspice's question at
+the point it evaluated; how long the next one may be is asked of the moved
+charges, in the window and in the loop. Taken from the charges before the
+move, as first built, the bound held a leftover of first order that depends
+on how many iterations the step got, and the window's steps then differed
+from the loop's by up to half their length on 21 of 63 runs
+(`research/window/method.py`; one of them took a step fewer).
 ESpice published the next iterate with its charges left at the old point and
 lost 9 or 10 decks; the test holds every step, those after a corner
 included, to a hundredth of the loop's added error.

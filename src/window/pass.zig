@@ -107,14 +107,10 @@ fn judge(window: anytype, context: anytype, lane: anytype, turn: *Turn, moved: s
     const measured = probe.begin(site.io);
     var outcome: clock.Outcome = .{ .converged = converged, .bound = 0, .promoted = 0 };
     if (converged) {
-        const point = turn.point;
-        const past = turn.past;
-        companion.history(context.pool, context.width, turn.onPast(), .{ past[0].device_charge, past[1].device_charge, past[0].device_rate, past[0].device_charge }, lane.device_history);
-        companion.rate(context.pool, context.width, &.{turn.weights.current}, point.device_charge, lane.device_history, point.device_rate);
-        const bounds = grade.boundsOf(window, context, turn, .{ point.device_rate, past[0].device_rate });
+        settle(window, context, lane, turn, moved);
+        const bounds = grade.boundsOf(window, context, turn, .{ turn.point.device_rate, turn.past[0].device_rate });
         outcome.bound = bounds.bound;
         outcome.promoted = bounds.promoted;
-        settle(window, context, lane, turn, moved);
         if (window.watch.sides.len > 0) outcome.event = crossing.locate(window, context, lane, turn);
     }
     turn.after, const result = clock.verdict(window.track.lane, window.track.breakpoints, turn.attempt, outcome);
@@ -144,11 +140,13 @@ fn settle(window: anytype, context: anytype, lane: anytype, turn: *Turn, moved: 
         @memcpy(point.updated, point.x);
         @memcpy(point.carried, point.charge);
         companion.rate(context.pool, context.width, &.{turn.weights.current}, point.charge, lane.history, point.rate);
-        return;
+    } else {
+        handOn(context, lane, turn, moved);
+        assembly.moveCharges(context.circuit, context.layout, &lane.stage, lane.dx);
+        window.charges.read(context.circuit, lane.stage, point.updated, point.device_charge, context.pool, context.width);
     }
-    handOn(context, lane, turn, moved);
-    assembly.moveCharges(context.circuit, context.layout, &lane.stage, lane.dx);
-    window.charges.read(context.circuit, lane.stage, point.updated, point.device_charge, context.pool, context.width);
+    const past = turn.past;
+    companion.history(context.pool, context.width, turn.onPast(), .{ past[0].device_charge, past[1].device_charge, past[0].device_rate, past[0].device_charge }, lane.device_history);
     companion.rate(context.pool, context.width, &.{turn.weights.current}, point.device_charge, lane.device_history, point.device_rate);
 }
 
