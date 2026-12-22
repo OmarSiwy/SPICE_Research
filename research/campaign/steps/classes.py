@@ -33,7 +33,7 @@ with ThreadPoolExecutor(2) as pool:
             bad.append(case)
             continue
         ratios = [m / b for m, b in zip(mine["errors"], base["errors"])]
-        worse = max(ratios[:4]) > 1.02
+        worse = bool(max(ratios[:4]) > 1.02)
         bad += [case] * worse
         print(f"  {case:24s} iterations {base['iterations']:6d} -> {mine['iterations']:6d} ({base['iterations'] / mine['iterations']:.2f}x), steps {base['steps']:5d} -> {mine['steps']:5d}, rejected {mine['rejected']:4d}, "
               f"error over ngspice's: own {ratios[0]:.2f} {ratios[1]:.2f}, lines {ratios[2]:.2f} {ratios[3]:.2f} | {'WORSE' if worse else 'no worse'}", flush=True)

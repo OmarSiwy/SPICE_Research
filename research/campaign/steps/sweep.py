@@ -98,4 +98,5 @@ def main():
             print(f"    fewer {term} at ngspice's error: " + ", ".join(f"{name} {g:.2f}{'' if m == '=' else m}" for name, (g, m) in zip(READINGS, gains)) + f" | least {min(g for g, _ in gains[:4]):.2f}, with the cubic {min(g for g, _ in gains):.2f}")
 
 
-main()
+if __name__ == "__main__":
+    main()
