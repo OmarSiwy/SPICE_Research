@@ -11,7 +11,7 @@
 #include "../engine/device_free.hpp"
 
 IDEA(squeeze, "mx-squeeze") {
-    StaleOptions o = StaleOptions::from(run);
+    StaleOptions o = StaleOptions::from(run, StaleOptions::device_free());
     o.symmetric = true;
     if (o.bits == 0 && o.cut == 0) o.bits = 8;
     run.install_solver(idea, std::make_shared<DeviceFree>(run, o));

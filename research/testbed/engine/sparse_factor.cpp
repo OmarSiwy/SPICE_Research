@@ -47,6 +47,16 @@ bool SparseFactor::factor(const Rows& rows, const double* values, const Ints& or
     return true;
 }
 
+int SparseFactor::levels() const {
+    Ints level(n, 1);
+    int most = 0;
+    for (int j = 0; j < n; j++) {
+        most = std::max(most, level[j]);
+        for (int p = start[j]; p < start[j + 1]; p++) level[row[p]] = std::max(level[row[p]], level[j] + 1);
+    }
+    return most;
+}
+
 void SparseFactor::solve(double* y) const {
     work.resize(n);
     float* w = work.data();

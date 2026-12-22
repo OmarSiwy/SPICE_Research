@@ -12,7 +12,7 @@
 #include "../engine/device_free.hpp"
 
 IDEA(Y5c, "Y5c") {
-    StaleOptions o = StaleOptions::from(run);
+    StaleOptions o = StaleOptions::from(run, StaleOptions::device_free());
     o.symmetric = true;
     run.install_solver(idea, std::make_shared<DeviceFree>(run, o));
 }

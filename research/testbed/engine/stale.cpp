@@ -6,8 +6,7 @@
 
 static double cpu() { timespec t; clock_gettime(CLOCK_THREAD_CPUTIME_ID, &t); return t.tv_sec + 1e-9 * t.tv_nsec; }
 
-StaleOptions StaleOptions::from(const Run& run) {
-    StaleOptions o;
+StaleOptions StaleOptions::from(const Run& run, StaleOptions o) {
     o.single = run.option("single", o.single);
     o.inner = run.option("inner", o.inner);
     o.forcing = run.option("forcing", o.forcing);
@@ -27,6 +26,8 @@ StaleOptions StaleOptions::from(const Run& run) {
     if (run.options.count("order")) o.order = run.options.at("order");
     return o;
 }
+
+StaleOptions StaleOptions::device_free() { StaleOptions o; o.ratio = 1e9; o.shelf = 40; o.same_a = 1.1; o.most = 100; return o; }
 
 struct Direction { Vec z, az, pz; };        // az and pz carry the row scaling of the solve they belong to
 
@@ -55,7 +56,7 @@ void StaleSolver::analyse(const Rows& r, Counts& count) {
     for (int i = 0; i < rows.n; i++) for (int p = rows.start[i]; p < rows.start[i + 1]; p++) { row_of[p] = i; if (rows.column[p] == i) row_diagonal[i] = p; }
     count.analyses++;
     if (options.drop > 0) return;           // the values choose the pattern
-    order = options.order == "amd" ? least_degree(rows) : order_for(rows, options.order);
+    order = order_for(rows, options.order);
     if (options.incomplete > 0) return;
     plan.build(rows, order);
     count.notes["exact_pairs"] = plan.exact_pairs;
@@ -149,6 +150,7 @@ void StaleSolver::renew(const Lane* lane, const Vec& values, Counts& count, int 
         count.factor_pairs += (long)h.sparse.products;
         count.factor_entries += h.sparse.value.size();
         count.notes["left"] = h.sparse.value.size();
+        count.notes["levels"] = h.sparse.levels();
         return;
     }
     count.factor_pairs += (long)(options.symmetric ? plan.exact_pairs / 2 : plan.exact_pairs);
@@ -159,7 +161,7 @@ void StaleSolver::renew(const Lane* lane, const Vec& values, Counts& count, int 
 // until a solve costs more than the mean, as any held factor does.
 void StaleSolver::fall_back(const Lane* lane, const Vec& values, Counts& count, int place) {
     Held& h = *state->shelf[place];
-    if (!whole.n) whole.build(rows, options.order == "amd" || options.order.empty() ? least_degree(rows) : order_for(rows, options.order));
+    if (!whole.n) whole.build(rows, order_for(rows, options.order));
     const double from = cpu();
     if (!h.twice.factor(whole, values.data())) refuse("singular matrix");
     count.notes["factor_s"] += cpu() - from;
@@ -263,7 +265,7 @@ void StaleSolver::solve(const Vec& values, const Vec&, Vec& y, Counts& count) {
     Vec r(n), x(n, 0);
     for (int i = 0; i < n; i++) r[i] = y[i] * scale[i];
     double size = std::sqrt(dot(r, r));
-    const bool by_update = options.share > 0 || options.volts > 0;
+    const bool by_update = options.volts > 0 || options.share > 0;
     const double goal = by_update ? 0 : std::max(options.inner, options.forcing * size);
     std::vector<Direction> space;
     space.reserve(s.kept.size() + options.most);

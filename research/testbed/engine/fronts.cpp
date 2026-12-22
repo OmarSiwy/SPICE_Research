@@ -414,12 +414,7 @@ Ints least_degree(const Rows& rows) {
 }
 
 Ints order_for(const Rows& rows, const std::string& file) {
-    if (file.empty()) {
-        std::vector<Ints> near(rows.n);
-        for (int r = 0; r < rows.n; r++) for (int p = rows.start[r]; p < rows.start[r + 1]; p++) if (rows.column[p] != r) { near[r].push_back(rows.column[p]); near[rows.column[p]].push_back(r); }
-        for (auto& a : near) { std::sort(a.begin(), a.end()); a.erase(std::unique(a.begin(), a.end()), a.end()); }
-        return StaticLU().order(near);
-    }
+    if (file.empty() || file == "amd") return least_degree(rows);
     Ints order(rows.n), met(rows.n, 0);
     FILE* f = std::fopen(file.c_str(), "rb");
     if (!f || std::fread(order.data(), 4, rows.n, f) != (size_t)rows.n) refuse("no order for " + std::to_string(rows.n) + " unknowns at " + file);

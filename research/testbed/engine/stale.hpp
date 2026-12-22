@@ -11,12 +11,12 @@
 
 struct StaleOptions {
     bool single = true;         // the held factor in f32
-    double inner = 0.1;         // stop when the scaled residual's norm is under this many tolerances ...
+    // Where the linear solve stops. By default at rounding: when the next direction z = P^-1 r, which estimates the error of
+    // the update node by node, is under `volts` everywhere; z is then added, so what is left is smaller by one more sweep.
+    double volts = 1e-12;
+    double share = 0;           // volts=0: the same test against this share of Newton's own (reltol |x| + vntol)
+    double inner = 0.1;         // volts=0, share=0: the scaled residual's norm under this many tolerances ...
     double forcing = 1e-3;      // ... or under this share of what it was at the start
-    // The stop by the error of the update itself, in place of the two above. The next direction z = P^-1 r estimates it, node
-    // by node; z is then added, so what is left is smaller by one more sweep.
-    double share = 0;           // the worst node's error as a share of Newton's own test there (reltol |x| + vntol)
-    double volts = 0;           // the worst node's error in volts: 1e-12 is rounding for a circuit of volts
     int most = 40;              // directions a solve before it falls back on an exact factor of its own matrix
     double ratio = 20;          // what a factor costs, in solves: sets when to renew
     int recycle = 0;            // directions carried from solve to solve
@@ -30,7 +30,10 @@ struct StaleOptions {
     double cut = 0;             // entries of L under this are zero
     int bits = 0;               // the others keep this many bits against the largest of their column in a block of 64 rows
     double incomplete = 0;      // an incomplete sparse factor in place of the fronts: entries of L under this are left out as it is made
-    static StaleOptions from(const Run& run);
+    static StaleOptions from(const Run& run, StaleOptions defaults);
+    static StaleOptions from(const Run& run) { return from(run, StaleOptions()); }
+    // A factor that no device enters does not tire: one for each length of step, kept for good.
+    static StaleOptions device_free();
 };
 
 struct StaleSolver : LinearSolver {
