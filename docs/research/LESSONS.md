@@ -8,7 +8,7 @@ The mistakes that cost the most, each with the rule it gave. Longer lists, with 
 2. **An argument is not a measurement.** Newton over a window of steps was closed for five rounds by its relatives' failure and never run. Mark such verdicts `closed: argued`.
 3. **Do not close an idea because another will cover it.** The other one may be dropped.
 4. **When a reopen condition is met, act.** Stale-factor Krylov was to reopen at 10 solves a factor; round 4 measured 93 to 555 and moved on.
-5. **Compare at equal error.** Two methods looked 2 to 3.5 times better at twice the error.
+5. **Compare at equal error.** Two methods looked 2 to 3.5 times better at twice the error. Read the error at every time, not only at the method's own points: a rule that steps over the hard place publishes no point there.
 6. **Flops, rounds and levels are not time.** Each is a ceiling until something runs.
 
 ## Testing it
