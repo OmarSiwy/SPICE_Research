@@ -9,10 +9,12 @@ FLAGS = -std=c++17 -O3 -march=native -Wall -Wextra -I$(ENGINE) $(INCLUDE)
 PROGRAMS = $(patsubst %.cpp,$(OUT)/%,$(wildcard *.cpp))
 
 all: $(PROGRAMS)
-$(OUT)/%: %.cpp common.hpp $(OUT)/fronts.o $(OUT)/klu.o
-	g++ $(FLAGS) -o $@ $< $(OUT)/fronts.o $(OUT)/klu.o $(KLU) -lm
+$(OUT)/%: %.cpp common.hpp $(OUT)/fronts.o $(OUT)/klu.o $(OUT)/sparse_factor.o
+	g++ $(FLAGS) -o $@ $< $(OUT)/fronts.o $(OUT)/klu.o $(OUT)/sparse_factor.o $(KLU) -lm -lpthread
 $(OUT)/fronts.o: $(ENGINE)/fronts.cpp $(ENGINE)/fronts.hpp
 	g++ $(FLAGS) -c -o $@ $<
 $(OUT)/klu.o: $(ENGINE)/linear.cpp $(ENGINE)/linear.hpp
 	g++ $(FLAGS) -c -o $@ $<
 .PHONY: all
+$(OUT)/sparse_factor.o: $(ENGINE)/sparse_factor.cpp $(ENGINE)/sparse_factor.hpp
+	g++ $(FLAGS) -c -o $@ $<

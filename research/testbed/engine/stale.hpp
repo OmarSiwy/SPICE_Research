@@ -33,6 +33,8 @@ struct StaleOptions {
     int bits = 0;               // the others keep this many bits against the largest of their column in a block of 64 rows
     double incomplete = 0;      // an incomplete sparse factor in place of the fronts: entries of L under this are left out as it is made
     std::string trace;          // a file: one line a solve: the coefficient a, sweeps, how far A is from the held matrix by row (worst, 99%, 90%)
+    std::string dump;           // a file: the held matrix and the exact one of solve `dump_at`, with its right side (matrix bench's format)
+    int dump_at = 100;
     static StaleOptions from(const Run& run, StaleOptions defaults);
     static StaleOptions from(const Run& run) { return from(run, StaleOptions()); }
     // A factor that no device enters does not tire: one for each length of step, kept for good.
@@ -53,6 +55,7 @@ struct StaleSolver : LinearSolver {
     Rows thinned;
     Ints order;
     FILE* traced = nullptr;
+    long solutions = 0;
     FrontPlan whole;                            // of the whole pattern, for the fallback; made when it is first needed
     void fall_back(const Lane* lane, const Vec& values, Counts& count, int place);
     void sweep(int place, double* y) const;     // y = P^-1 y, one right side, by unknown

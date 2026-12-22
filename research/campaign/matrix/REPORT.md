@@ -18,3 +18,5 @@ KLU as ngspice 45.2 calls it (AMD, one pivoted factor, scalar refactors) against
 ## Rule for the one stop (committed before the runs that decide it, 2026-12-22 12:30)
 
 Candidates: Y5c with ce-publish, `share` 1e-2, 1e-3, 1e-4, each flat and `relative=1` (the share is of the update where that is larger than Newton's test). On the fast cases, gain and attack included, a candidate stands if on **every** case (a) its added error is at most half its limit, and (b) its iterations are within 1% of ce-publish's with exact solves on the same machine. Of those that stand, the one with the fewest sweeps over all fast cases is taken. It is then run on the full cases and on `digital_pll`, `caravel_clocking`, `mgmt_protect`; there it must keep the limit on every case and (b). If it fails there, the next tighter of the same kind is run and both are reported; the rule is not changed.
+
+Added 12:50, before its first run, from the `card` batch: a stop at 1e-3 of the scaled residual's own start, no floor, at least one sweep (`inner=0 forcing=1e-3`), judged by the same rule. The same for es-stale.
