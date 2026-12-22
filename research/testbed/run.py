@@ -259,12 +259,11 @@ def classed(rows):
 def one(ideas, header, options, settings, prices, quiet=False):
     benches = [b.strip() for b in header["bench"].split(",")]
     rows = [r for b in benches for r in rows_of(b, ideas, prices, options, settings)]
-    verdict = Judge(rows).verdict(header)
+    verdict, extra = Judge(rows).verdict(header), {}
     if not quiet:
         show(f"{' + '.join(ideas)}: {header['name']} ({header['class']})", header, rows)
-        found = classed(rows)
+        extra["class"] = classed(rows)
         print(f"  kill line: {header['kill']}\n  {verdict}")
-    extra = {}
     if options.timed:
         print("  timed, one core:")
         extra["timed"] = timed(benches, ideas, settings, options)
