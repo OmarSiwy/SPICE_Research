@@ -2965,3 +2965,30 @@ rails (plan step 3), which leaves two to four iterations, and the plan
 rests nothing on the count from this start. `pivrel` stays the caller's
 option. Alternative, open to the owner: ngspice's own rule, the test on a
 fresh factor alone, worth up to 2.5x wherever a mesh starts cold.
+
+**SO5. The thin factor in lanes: rows alike in shape, one level at a time, through a buffer.**
+Minimum degree eliminates an RC chain end to end: 1,089 dependent steps of
+one multiply-add. Rounds of independent sets give 13 levels for four times
+the arithmetic, and 98% of the rows then have fellows of the same shape to
+run with, eight to a group (72% at 54 unknowns). A row stands above every
+row its L names and below every row its U names; levels from L alone gave
+finite, wrong answers on 5 of 9 numberings of the research prototype, and
+every numbering suite here runs 100. Within a round, ties go in the order a
+search along the wires meets the rows, rails left out of it: by number the
+cost moved 2.0x between numberings, by a search through the rails 1.4x,
+now by less than the suite's 1.3x. A group is gathered into a buffer of
+one row's entries, eliminated there and stored finished (O-NV). The pivot
+test is absolute (`pivtol`), finite, and keeps at least four digits of the
+diagonal entry both ways; there is none on U's entries, because a chain's
+gains multiply along it and are the circuit's own. An iteration that fails
+it takes the general factor. Alternative: subtree parallelism, which has
+nothing to run in parallel under minimum degree.
+
+**SO6. The lanes are admitted on counts and refactors, and only where one circuit is factored at a time.**
+At most 8 pairs a row under minimum degree (independent sets fill a mesh),
+at least 300 expected refactors (a transient, or a warm sweep of 28 points
+and more; one operating point never), and fewer vector operations than the
+incumbent has scalar ones, a column counted as 8. Fitted on 54 and 1,094
+unknowns (BENCH 24.2). It is `plan.Ordering.independent_sets`, rounding
+class, so a `reference` contract keeps minimum degree, and a batch of
+several lanes keeps the replay, which is full already.

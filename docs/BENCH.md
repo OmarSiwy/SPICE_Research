@@ -1547,3 +1547,24 @@ The guarded assertion of `acceptStep` does not show here: this build
 compares the planes at full width (0.35 to 2 cycles an entry). The 29 to 35
 cycles the loop audit found are a `znver4` build's; the real-core batch is
 what can show them gone. Everything but `sens` is within this host's noise.
+
+## 24. The linear solver's step (plan step 4), before and after
+
+### 24.1 The fresh factor and the matching (DECISIONS SO1 to SO3)
+
+`research/factor`'s `factor-driver` built against c603f50 (before) and
+against this branch (after), the two processes alternated three times under
+the machine's lock, one thread. "Trial and fresh" is a replay whose pivots
+fail followed by the pivoted factor. Least and median of three.
+
+| Structure | Pairs before | Pairs after | Replay in tiles, us | Trial and fresh, ms |
+|---|---|---|---|---|
+| Supply mesh, 3,940 unknowns | 10,214,789 | 6,158,482 | 1,834, 1,861 to 1,381, 1,402 | 41.2, 41.7 to **16.8, 16.9** |
+| Thick mesh, 73,731 unknowns | 146,711,603 | the same | 39,235, 42,196 to 39,644, 41,973 | 598, 614 to **351, 356** |
+| RC wires, 10,994 unknowns | 10,989 | the same | 150, 158 to 149, 150 | 0.808, 0.813 to 0.937, **0.994** |
+
+The thin case's fresh factor is dearer by a fifth: a column there has no
+long L to prune, and pays for the test. It is one factor in hundreds.
+The mesh's pairs fall because the order no longer depends on the node
+numbers; under another numbering the old order cost up to 7 s an operating
+point where the new one costs 0.7 s.

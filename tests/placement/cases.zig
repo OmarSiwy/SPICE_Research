@@ -203,6 +203,34 @@ test "the ordering follows its counts on the objective that binds, and its count
     try testing.expectEqual(plan.Reason.incumbent_counts_lower, deep_on_card.reasonOf(.ordering));
 }
 
+test "rows laid out in lanes order one thin circuit's factor, and only where one is factored at a time" {
+    // Oracle: docs/DECISIONS.md SO5 by hand. The symbolic step has admitted the lanes on
+    // counts and refactors; the planner takes them for one transient or a warm sweep,
+    // never for a batch of lanes, a frequency analysis or an exact contract, and holds a pin to the same.
+    var features = lanesOf(.transient, 1);
+    try testing.expectEqual(plan.Ordering.minimum_degree, (try plan.place(&machines.laptop, &features, .{}, .{})).where.ordering);
+    features.rows_in_lanes = true;
+    const placed = try plan.place(&machines.laptop, &features, .{}, .{});
+    try testing.expectEqual(plan.Ordering.independent_sets, placed.where.ordering);
+    try testing.expectEqual(plan.Reason.rows_alike, placed.reasonOf(.ordering));
+    try testing.expectEqual(plan.Class.rounding, placed.classOf(.ordering));
+
+    const exact = try plan.place(&machines.laptop, &features, .reference, .{});
+    try testing.expectEqual(plan.Ordering.minimum_degree, exact.where.ordering);
+    try testing.expectEqual(plan.Reason.contract_forbids, exact.reasonOf(.ordering));
+    const pin: plan.Overrides = .{ .ordering = .independent_sets };
+    try expectRefused(.ordering, error.PinForbidden, &machines.laptop, &features, .reference, pin);
+
+    for ([_]Features{ lanesOf(.transient, 64), lanesOf(.frequency, 1) }) |case| {
+        var other = case;
+        other.rows_in_lanes = true;
+        try testing.expectEqual(plan.Ordering.minimum_degree, (try plan.place(&machines.laptop, &other, .{}, .{})).where.ordering);
+    }
+    var batch = features;
+    batch.lanes = 64;
+    try expectRefused(.ordering, error.PinNotApplicable, &machines.laptop, &batch, .{}, pin);
+}
+
 test "a thick deck on the laptop: the factor is priced from the host's pair row and the threads from BSIM4's gain" {
     // Oracle: hand arithmetic on the brief's laptop numbers. 3,000 refactors of 146M pairs
     // at 0.4 ns are 175.2 s; 3,000 solves of 1.46M pairs are 1.752 s. No row times BSIM4,

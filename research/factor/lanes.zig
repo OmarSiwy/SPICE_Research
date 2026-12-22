@@ -110,7 +110,8 @@ fn measure(gpa: Allocator, io: std.Io, name: []const u8, dump: Dump, shuffles: u
             columns[slot] = .from(number[column]);
         };
         const built = try core.pattern.build(arena, dump.n, rows, columns);
-        const count = @min(picked_max, systems);
+        // Named so: `@min` with a constant narrows to four bits, and twice eight wraps to nothing.
+        const count: usize = @min(picked_max, systems);
         var values: [picked_max][]f64 = undefined;
         var rhs: [picked_max][]f64 = undefined;
         var known: [picked_max][]f64 = undefined;

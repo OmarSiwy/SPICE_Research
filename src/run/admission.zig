@@ -15,10 +15,10 @@
 //!
 //! Contents:
 //! - `pub const LanePlan`: the thin factor's rows laid out in lanes for this host.
-//! - `pub fn lanesOf(gpa: Allocator, pattern: Pattern, incumbent: sparse_lu.Counts, overrides: plan.Overrides, contract: plan.Contract, queries: []const core.Query) sparse_lu.Error!?LanePlan`
+//! - `pub fn lanesOf(gpa: Allocator, pattern: Pattern, incumbent: sparse_lu.Counts, overrides: plan.Overrides, contract: plan.Contract, refactors: u64) sparse_lu.Error!?LanePlan`
 //! - `pub fn lanesMayPay(unknowns: u32, incumbent: sparse_lu.Counts, refactors: u64) bool`, `pub fn lanesPay(unknowns: u32, incumbent: sparse_lu.Counts, lanes: sparse_lu.row_lanes.Counts) bool`
 //! - `pub fn dissects(gpa: Allocator, pattern: Pattern, incumbent: *const sparse_lu.Symbolic, overrides: plan.Overrides, contract: plan.Contract, queries: []const core.Query) Allocator.Error!bool`
-//! - `pub fn expectedRefactors(queries: []const core.Query) u64`
+//! - `pub fn expectedRefactors(queries: []const core.Query) u64`, `pub fn rowRefactors(circuit: *const Circuit, queries: []const core.Query, parameters: anytype) u64`
 //! - `pub fn dissectionPays(gpa: Allocator, pattern: Pattern, incumbent: *const sparse_lu.Symbolic, refactors: u64) Allocator.Error!bool`
 //! - `pub fn tearingMayPay(blocks: core.classes.Blocks, incumbent: sparse_lu.Counts) bool`
 //! - `pub const Trial = struct`: what N2's trial solve measured.
@@ -56,11 +56,16 @@ pub const Trial = struct {
 const lane_pairs_max = 8;
 
 /// The fewest refactors a session is expected to take for the plan to be
-/// made: it costs about LANES_COST of them.
-const lane_refactors_min = 100;
+/// made. Measured, it costs what the lanes save in 28 factors and solves at
+/// 1,094 unknowns (475 us against 16.7) and in 110 to 300 at 54 (64 to 171
+/// against 0.57), docs/BENCH.md 24.2: a transient or a warm sweep of 28
+/// points and more, never one operating point.
+const lane_refactors_min = 300;
 
 /// What a column of the incumbent's factor and solve costs beside its
-/// entries, in the unit of `lanes.Counts.operations`.
+/// entries, in the unit of `lanes.Counts.operations`. With it the
+/// incumbent takes 1.5 ns a unit at 54 unknowns and at 1,094 (BENCH 24.2),
+/// and the lanes 1.3 and 1.9.
 const lane_column_operations = 8;
 
 /// The technique the trial assembles, the operating point's.
@@ -88,6 +93,21 @@ pub fn expectedRefactors(queries: []const core.Query) u64 {
         inline else => |tag| refactors += analyses.Module(tag).iterations_estimate,
     };
     return refactors;
+}
+
+/// The refactors `queries` are expected to take one row after another, a
+/// sweep's points each counted: every row's expected device evaluations
+/// (its analysis's `evaluations` at its row of `parameters`, the session's
+/// tables) over the circuit's instances.
+pub fn rowRefactors(circuit: *const Circuit, queries: []const core.Query, parameters: anytype) u64 {
+    var instances: u64 = 0;
+    for (circuit.batches) |batch| instances += batch.instance_count;
+    if (instances == 0) return 0;
+    var evaluations: u64 = 0;
+    for (queries) |query| switch (@as(analyses.Tag, @fromBackingInt(query.analysis))) {
+        inline else => |tag| evaluations += analyses.Module(tag).evaluations(@field(parameters, @tagName(tag))[query.params], circuit),
+    };
+    return evaluations / instances;
 }
 
 /// Whether nested dissection's symbolic step is worth building for
@@ -123,15 +143,15 @@ pub fn dissectionPays(gpa: Allocator, pattern: Pattern, incumbent: *const sparse
 /// The thin factor of `pattern` laid out in lanes (`sparse_lu.row_lanes`),
 /// which the caller owns, or null where it would not repay itself: under a
 /// contract without rounding class, on a factor too thick for the order
-/// (`incumbent`, minimum degree's counts), over too few refactors, or where
+/// (`incumbent`, minimum degree's counts), over too few `refactors`, or where
 /// too few rows are alike. A pin of the order builds it on any pattern.
 /// Allocates the plan from `gpa`. Errors: `OutOfMemory`,
 /// `StructurallySingular`.
-pub fn lanesOf(gpa: Allocator, pattern: Pattern, incumbent: sparse_lu.Counts, overrides: plan.Overrides, contract: plan.Contract, queries: []const core.Query) sparse_lu.Error!?LanePlan {
+pub fn lanesOf(gpa: Allocator, pattern: Pattern, incumbent: sparse_lu.Counts, overrides: plan.Overrides, contract: plan.Contract, refactors: u64) sparse_lu.Error!?LanePlan {
     const pinned = overrides.ordering == .independent_sets;
     if (!pinned) {
         if (overrides.ordering != null or !contract.allows(.rounding)) return null;
-        if (!lanesMayPay(pattern.unknownCount(), incumbent, expectedRefactors(queries))) return null;
+        if (!lanesMayPay(pattern.unknownCount(), incumbent, refactors)) return null;
     }
     var made: LanePlan = try .init(gpa, pattern);
     if (pinned or lanesPay(pattern.unknownCount(), incumbent, made.counts)) return made;

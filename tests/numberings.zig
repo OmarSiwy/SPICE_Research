@@ -203,6 +203,28 @@ fn expectNumberingFree(gpa: Allocator, circuit: *const Circuit, weight: f64, see
     return error.CostMoved;
 }
 
+/// A transient and a warm DC sweep of `circuit` through the spine under
+/// `overrides`, on `workers` workers.
+fn stepped(arena: Allocator, circuit: *const Circuit, workers: u32, overrides: plan.Overrides) !run.Report {
+    const gpa = testing.allocator;
+    var pool: exec.Pool = try .init(gpa, testing.io, workers);
+    defer pool.deinit(gpa);
+    var ledger: probe.Ledger = try .init(gpa, workers, 3);
+    defer ledger.deinit(gpa);
+    return run.run(gpa, arena, testing.io, &pool, &ledger, .{
+        .circuit = circuit,
+        .queries = &.{ .{ .analysis = run.tagOf("tran"), .params = 0 }, .{ .analysis = run.tagOf("dc"), .params = 0 } },
+        .parameters = .{
+            .op = &.{.{}},
+            .tran = &.{.{ .end = 1e-10, .print_step = 1e-12 }},
+            .dc = &.{.{ .swept = .{ .source = .from(0) }, .start = 1.0, .stop = 1.2, .step = 0.2 / 32.0 }},
+        },
+        .accuracy = .{},
+        .machine = &machine,
+        .overrides = overrides,
+    });
+}
+
 test "a supply mesh with cells costs the same and answers the same under 100 numberings of its unknowns" {
     // Oracle: renumbering is a similarity: the solution is the first one's, relabelled,
     // and the cost of a good order does not know the labels. An operating point's system,
@@ -233,4 +255,32 @@ test "thin circuits in lanes cost the same and answer the same under 100 numberi
     var bare = try circuits.cmosChain(gpa, .bsim4va, .{ .stages = 50, .segments = 0, .pulse = true, .n = cards.bsim4_nch.parameters, .p = cards.bsim4_pch.parameters });
     defer bare.deinit();
     for ([_]f64{ 0, 2e12 }) |weight| try expectNumberingFree(gpa, &bare, weight, 0x54, solvedInLanes);
+}
+
+test "a thin circuit's transient and warm sweep run in lanes, with the answers of the general factor and the bytes of one worker" {
+    // Oracle: the same session with minimum degree pinned, which is the reference factor:
+    // the same Newton iterations and accepted steps, every value within ngspice's bound
+    // (both runs' matrices are the same to rounding, and Newton accepts by that bound). One
+    // worker's bytes for two workers (decision O-WW).
+    const gpa = testing.allocator;
+    var circuit = try circuits.cmosChain(gpa, .bsim4va, .{ .stages = 50, .segments = 0, .pulse = true, .n = cards.bsim4_nch.parameters, .p = cards.bsim4_pch.parameters });
+    defer circuit.deinit();
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const laned = try stepped(arena.allocator(), &circuit, 1, .{});
+    const general = try stepped(arena.allocator(), &circuit, 1, .{ .ordering = .minimum_degree });
+    const pair = try stepped(arena.allocator(), &circuit, 2, .{});
+    const accuracy: core.Accuracy = .{};
+    for (0..2) |query| {
+        try testing.expectEqual(.complete, laned.statuses[query]);
+        try testing.expectEqual(plan.Ordering.independent_sets, laned.plans[query].?.where.ordering);
+        try testing.expectEqual(plan.Reason.rows_alike, laned.plans[query].?.reasonOf(.ordering));
+        try testing.expectEqual(plan.Ordering.minimum_degree, general.plans[query].?.where.ordering);
+        try testing.expectEqual(general.iterations[query], laned.iterations[query]);
+        try testing.expectEqualDeep(general.steps[query], laned.steps[query]);
+        try testing.expectEqualSlices(u8, std.mem.sliceAsBytes(laned.results[query].data), std.mem.sliceAsBytes(pair.results[query].data));
+        for (laned.results[query].data, general.results[query].data) |got, want| {
+            try testing.expect(@abs(got - want) <= accuracy.reltol * @abs(want) + accuracy.vntol);
+        }
+    }
 }

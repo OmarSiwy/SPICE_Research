@@ -225,7 +225,7 @@ batched layout).
 | Here | From | How |
 |---|---|---|
 | `src/solver/linear/sparse_lu/minimum_degree.zig` | `src/solver/amd.zig`, with the slab of `order_ws.zig` | ported: the quotient graph, approximate degrees, aggressive absorption, hashed supervariables, mass elimination, the dense-row rule and `compact`; one slab from the caller's allocator, regrown on overflow, in place of the fixed slab and `OutOfWorkspace` |
-| `src/solver/linear/sparse_lu/transversal.zig` | Duff, ACM TOMS 7(3), 1981 (MC21); not in ESpice `main`, whose pattern merge guarantees a structural diagonal | new: diagonals first, then depth-first augmenting paths |
+| `src/solver/linear/sparse_lu/transversal.zig` | Duff, ACM TOMS 7(3), 1981 (MC21); not in ESpice `main`, whose pattern merge guarantees a structural diagonal | new: diagonals first, then shortest augmenting paths, breadth first (SO1) |
 | `src/solver/linear/sparse_lu/symbolic.zig` (`Walk.reach`, the U and L order) | `src/solver/lu_factor.zig` (`factorPass`, the plain walk: reach in finish order, U in reverse finish order, L in finish order) | ported, shared by the frozen structure and the fresh factor; the leading block (`orderLeadingThenMinimumDegree`) is the idea of `src/solver/order.zig`'s blocks, cut to singleton columns |
 | `src/solver/linear/sparse_lu/symbolic.zig` (`Counts`, levels) | `src/solver/lu_census.zig` (`census`: F as the sum over U entries of their L columns, levels, the widest U column) | ported as counts the planner reads; the front, the wide-front share and the level sets are new |
 | `src/solver/linear/sparse_lu/pivot.zig` | `src/solver/lu_factor.zig` (`factorPass`: threshold test with diagonal preference, the hand-off of a wanted row, the not-finite flag from `x - x`) | ported; the thresholds are the accuracy set's `pivrel` and `pivtol` |
@@ -290,3 +290,11 @@ The steady builder (plan phase 5): the periodic steady state, PAC and PNOISE, di
 | `src/device/models/cubic.zig` | circuit-sim-by-hand `analyses/08-shooting-pss-and-oscillators.md` section 3 | written from the formula |
 | `src/device/models/toggle.zig`, `nand.zig`, `bridge.zig`, `src/bench/circuits/digital.zig` | build brief 4.4, 4.7 and 4.11; docs/DEVICE_INTERFACE.md section 6; ESpice `development` a5364cd `TODO.md` Part B 5.2 (why a periodic analysis must carry device state, the known gap's source) | written here; nothing of ESpice's digital engine copied |
 | `src/bench/circuits/driven.zig` | round 3 `timescales/REPORT.md` 3.1 (a driven diode-RC ladder) | written here |
+
+The linear solver's step (plan step 4).
+
+| Here | From | How |
+|---|---|---|
+| `src/solver/linear/sparse_lu/lanes.zig`, `independent_sets.zig` | research round 5 `solver/lanes.h` and `thin.c` (S1, S6) as corrected by its `check/lanes_fixed.h` (levels from L and U both) and `thinbuf.c` (the work buffer, rule O-NV); Liu, ACM TOMS 11(2), 1985 (multiple elimination); Chen, Wang and Yang, arXiv 2411.14082 (row-major, up-looking) | rewritten in Zig on the core's own symbolic step: the shapes, the tapes, the pivot test and the admission are new |
+| `src/solver/linear/sparse_lu/symbolic.zig` (`Walk.prune`), `pivot.zig`, `resume.zig` | Eisenstat and Liu, SIAM J. Matrix Anal. Appl. 13(1), 1992, and 14(1), 1993 (symmetric pruning); Davis and Natarajan, ACM TOMS 37(3), 2010 (KLU, which prunes so) | written from the papers |
+| `src/solver/linear/sparse_lu/numbering.zig` | Cuthill and McKee, ACM National Conference 1969 (the breadth-first numbering, its degree sort left out) | written here |
