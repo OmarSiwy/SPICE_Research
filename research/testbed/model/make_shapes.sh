@@ -4,6 +4,7 @@
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 folder=$(cd "$1" && pwd) tree=$(cd "$2" && pwd)
+mkdir -p "$here/shapes"
 card() { echo ".{ .parameters = @import(\"bsim4_$1.zon\").parameters, .geometry = .{ $2 } },"; }
 size() { echo ".{ .name = \"$1\", .value = $2 }"; }
 for shape in folded flags; do

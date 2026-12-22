@@ -35,7 +35,7 @@ struct Relaxation {
     const Circuit& c;
     const Flow flow;
     const int width;
-    const double settle, still, replay, enough;
+    const double settle, still, replay, enough, evaluation_us = run.option("evaluation_us", .0805);   // a full evaluation, for the priced times
     double low = 0, high = 0;
 
     // What a step of the window holds beside its lane.
@@ -222,7 +222,7 @@ struct Relaxation {
                 pairs = run.count.factor_pairs - was.factor_pairs;
                 entries = (run.count.solve_entries - was.solve_entries) / 2 + (run.count.factor_entries - was.factor_entries) / 2;
             }
-            cost += late.size() * .0805 + block.devices.size() * (.010 + 40 * .000125) + pairs * .00035 + entries * .0022 + .02;
+            cost += late.size() * evaluation_us + block.devices.size() * (.010 + 40 * .000125) + pairs * .00035 + entries * .0022 + .02;
             double worst = 0;
             for (int j = 0; j < n; j++) {
                 const int m = block.nodes[j];
