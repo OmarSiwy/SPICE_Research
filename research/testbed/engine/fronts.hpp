@@ -47,6 +47,8 @@ private:
 
 // The order in `file` (32-bit unknowns), or minimum degree when there is none.
 Ints order_for(const Rows& rows, const std::string& file);
+// Approximate minimum degree (SuiteSparse's, from ngspice's own KLU).
+Ints least_degree(const Rows& rows);
 
 // C -= A B on dense blocks by columns; the only kernel with products in it. `lower_only`: C is square and only the part
 // on and below its diagonal is wanted.

@@ -19,6 +19,7 @@ struct StaleOptions {
     int shelf = 1;              // factors held, each for its own coefficient
     bool symmetric = false;     // the held matrix is symmetric: L alone
     std::string order;
+    double drop = 0;            // leave out of the held matrix each pair of entries under this share of its rows' diagonals; their sum stays
     static StaleOptions from(const Run& run);
 };
 
@@ -30,6 +31,9 @@ struct StaleSolver : LinearSolver {
     bool factor(const Vec& values, Vec& factor, Counts& count) override;
     void solve(const Vec& values, const Vec& factor, Vec& y, Counts& count) override;
 
+    void thin(const Vec& held);                 // chooses the entries that stay and orders them
+    Ints entry_kept, row_diagonal, row_of;      // entry of the pattern -> entry of the thinned one or -1; row -> its diagonal entry
+    Rows thinned;
     void sweep(int place, double* y) const;     // y = P^-1 y, one right side, by unknown
 
     // What the held factor is of; the matrix itself unless an idea says otherwise. `lane` may be null.
@@ -38,7 +42,7 @@ struct StaleSolver : LinearSolver {
     Run& run;
     StaleOptions options;
     Rows rows;
-    FrontPlan plan;
+    FrontPlan plan;             // of the held matrix: all of the pattern, or what `drop` leaves of it
 protected:
     struct State;
     std::unique_ptr<State> state;

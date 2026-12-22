@@ -37,7 +37,7 @@ def settle(name):
     open(trial + ".txt", "w").writelines(lines)
     table(trial + ".ngspice", np.array([[0.0, 1.2] + [0.0] * (nodes - 1)]))
     order = f"/home/claude/work/ordering-data/{name}.metis.order"
-    run = subprocess.run([os.path.join(DATA, "testbed-build", "testbed"), "tran", name + "_settle", "ideas=fronts", f"order={order}", f"data={DATA}", "scale=10", f"waveform={trial}.wave"],
+    run = subprocess.run([os.path.join(DATA, "testbed-build", "testbed"), "tran", name + "_settle", "ideas=Y5c", "ratio=1e9", "shelf=40", "same_a=1.1", f"order={order}", f"data={DATA}", "scale=10", f"waveform={trial}.wave"],
                          check=True, capture_output=True, text=True)
     result = json.loads(run.stdout)
     print(name, f"{result['seconds']:.1f} s", {k: result["counts"][k] for k in ("steps", "rejected", "iterations", "at_breakpoint", "limited")}, flush=True)

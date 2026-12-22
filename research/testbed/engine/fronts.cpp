@@ -1,6 +1,7 @@
 // See fronts.hpp. The kernels are written for AVX-512 with fused products (FRONTS_NO_FUSED turns the fusing off).
 #include "fronts.hpp"
 #include "run.hpp"
+#include "amd.h"
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -380,6 +381,14 @@ template <class T, bool symmetric> template <int W> void Fronts<T, symmetric>::s
 }
 
 // ---- symbolic ----
+
+Ints least_degree(const Rows& rows) {
+    Ints order(rows.n);
+    double control[AMD_CONTROL], info[AMD_INFO];
+    amd_defaults(control);
+    if (amd_order(rows.n, rows.start.data(), rows.column.data(), order.data(), control, info) < 0) refuse("amd_order failed");
+    return order;
+}
 
 Ints order_for(const Rows& rows, const std::string& file) {
     if (file.empty()) {

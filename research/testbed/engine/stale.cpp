@@ -14,6 +14,7 @@ StaleOptions StaleOptions::from(const Run& run) {
     o.most = run.option("most", o.most);
     o.ratio = run.option("ratio", o.ratio);
     o.recycle = run.option("recycle", o.recycle);
+    o.drop = run.option("drop", o.drop);
     o.shelf = run.option("shelf", o.shelf);
     o.symmetric = run.option("symmetric", o.symmetric);
     o.same_a = run.option("same_a", o.same_a);
@@ -41,8 +42,12 @@ StaleSolver::~StaleSolver() = default;
 
 void StaleSolver::analyse(const Rows& r, Counts& count) {
     rows = r;
-    plan.build(rows, order_for(rows, options.order));
+    row_diagonal.assign(rows.n, -1);
+    row_of.resize(rows.column.size());
+    for (int i = 0; i < rows.n; i++) for (int p = rows.start[i]; p < rows.start[i + 1]; p++) { row_of[p] = i; if (rows.column[p] == i) row_diagonal[i] = p; }
     count.analyses++;
+    if (options.drop > 0) return;           // the values choose the pattern
+    plan.build(rows, options.order == "amd" ? least_degree(rows) : order_for(rows, options.order));
     count.notes["exact_pairs"] = plan.exact_pairs;
     count.notes["stored"] = plan.stored;
 }
@@ -52,12 +57,45 @@ const Lane* StaleSolver::lane_of(const Vec& values) const {
     return nullptr;
 }
 
+void StaleSolver::thin(const Vec& held) {
+    const int n = rows.n;
+    entry_kept.assign(held.size(), -1);
+    thinned = {};
+    thinned.n = n;
+    thinned.start.push_back(0);
+    // Both entries of a pair must be small: the pattern stays symmetric. The columns of a row ascend.
+    auto mirror = [&](int r, int c) { return int(std::lower_bound(&rows.column[rows.start[c]], &rows.column[rows.start[c + 1] - 1] + 1, r) - rows.column.data()); };
+    for (int r = 0; r < n; r++) {
+        for (int p = rows.start[r]; p < rows.start[r + 1]; p++) {
+            const int c = rows.column[p], q = c == r ? p : mirror(r, c);
+            const double size = std::max(std::fabs(held[p]), std::fabs(held[q]));
+            if (c != r && size < options.drop * std::min(std::fabs(held[row_diagonal[r]]), std::fabs(held[row_diagonal[c]]))) continue;
+            entry_kept[p] = thinned.column.size();
+            thinned.column.push_back(c);
+        }
+        thinned.start.push_back(thinned.column.size());
+    }
+    plan.build(thinned, least_degree(thinned));
+}
+
 void StaleSolver::renew(const Lane* lane, const Vec& values, Counts& count, int place) {
     State& s = *state;
     if (place == (int)s.shelf.size()) s.shelf.push_back(std::make_unique<Held>());
     Held& h = *s.shelf[place];
     static Vec held;
     held_values(lane, values, held);
+    if (options.drop > 0) {
+        if (entry_kept.empty()) {
+            thin(held);
+            count.notes["exact_pairs"] = plan.exact_pairs;
+            count.notes["stored"] = plan.stored;
+            count.notes["kept"] = double(thinned.column.size()) / rows.column.size();
+        }
+        static Vec less;
+        less.assign(thinned.column.size(), 0);
+        for (size_t p = 0; p < held.size(); p++) less[entry_kept[p] >= 0 ? entry_kept[p] : entry_kept[row_diagonal[row_of[p]]]] += held[p];
+        held.swap(less);
+    }
     const double from = cpu();
     const bool good = options.symmetric ? (options.single ? h.single_symmetric.factor(plan, held.data()) : h.twice_symmetric.factor(plan, held.data()))
                                         : (options.single ? h.single.factor(plan, held.data()) : h.twice.factor(plan, held.data()));
