@@ -58,7 +58,7 @@ def main():
     print("load", open("/proc/loadavg").read().strip())
     for case in [word for word in rest if "=" not in word] or CASES:
         deck = os.path.join(decks, case + ".txt")
-        sides = {"core, loop": lambda: core(driver, deck, "published=updated"), "core, replay": lambda: core(driver, deck, "bypass=budget"),
+        sides = {"core, loop": lambda: core(driver, deck, "bypass=none", "published=updated"), "core, replay": lambda: core(driver, deck, "bypass=budget"),
                  "a-timed": lambda: timed(case), "a-timed, all": lambda: timed(case, "replay=none")}
         taken = {side: [] for side in sides}
         for turn in range(turns):
