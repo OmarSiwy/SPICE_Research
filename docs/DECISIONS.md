@@ -1030,7 +1030,7 @@ form other than replay are each a `Refusal.not_built` naming the field
 (request 20). Two choices run: `continuation`, the operating point's whole
 ladder (plain Newton, gmin stepping, source stepping; C1), and
 `independent`, each sample its own lane. A
-pinned thread count is advice to the caller who owns the pool.
+pinned thread count is how much of the caller's pool a run wakes (KR3).
 Alternative: run without the body, which is the silent fallback the brief
 forbids.
 
@@ -2254,8 +2254,7 @@ none. No plane is laid out by either: a batch's cells are columns, and its
 width reaches it through `assembly.Layout.widths`. Results are the same bits
 at every pair of widths (`tests/transient.zig`, `tests/model_kernels.zig`).
 A pin of `lane_width` still sets both; `model_width` pins the models alone.
-The plan's `threads` was never applied to a run and is printed "as advice"
-(request 47).
+The plan's `threads` is applied since KR3.
 
 **KR2. A model without a row is priced, never at zero, and the plan says from what.**
 In order: its own rows; the nearest of them in proportion, outside their
@@ -2282,6 +2281,16 @@ What it changes in a plan here: `model_width` goes from 4, the build's
 default, to 8 wherever a BSIM4 is on one of those five shapes, and the
 evaluate estimate from VerA's row (about 1,000 ns an instance) to about 100.
 `lane_width` stays 4 and `threads` 1.
+
+**KR3. The plan's thread count is applied; the caller's pool is the most a run may use.**
+A batch that has the whole pool runs on its first `Plan.workers` workers and
+leaves the others asleep (`exec.Pool.first`, a view of the same team). A pin
+is that count. A count a measured row chose is too, but never under the
+window's width, whose lanes are one a worker. Where no row names a thread
+count nothing was decided, and every worker is used, as before: "one thread,
+unmeasured" would take a caller's cores away for want of a calibration. A
+batch that runs beside others has one worker, as before. The bytes do not
+change (`tests/spine.zig`). The reference runs of a calibration pin their count.
 
 **KR4. A factor's price has a term for its entries and one for its pairs (request 49).** (The line below was committed before the runs it judges.)
 One price a pair cannot serve both ends. Real factors took 0.9 to 2.5 ns a
@@ -2859,6 +2868,17 @@ the rest of the step is the sparse LU's symbolic (a third on the ring) and
 the contribution lists themselves. Alternative: sort each column's few
 contributions by row in place of the second counting pass, which needs a
 fallback for a supply node's column of 10,000 entries; not done.
+That build sorted every contribution twice over (by row, then by column),
+though seven of eight hit an entry another has hit and nobody reads the
+order. `core.pattern.locate` deals them to their columns once, marks which
+rows a column already holds and sorts only the new ones: the same pattern
+and the same slots in a third of the time, 1,000 to 100,000 transistors, in
+the circuit's own numbering and in a random one. The pattern was half of the
+symbolic step, which is over half of an operating point's run
+(`research/campaign/last/logs/parts.txt`). `build` stays for callers that
+want the staging order. Tried and refused: one counting pass by column and
+a small sort of each column's contributions, 0.75x, and 1.5x where 100,000
+transistors are numbered at random.
 
 ## The remaining items (plan phase 7)
 
@@ -3319,6 +3339,12 @@ diagonal entry both ways; there is none on U's entries, because a chain's
 gains multiply along it and are the circuit's own. An iteration that fails
 it takes the general factor. Alternative: subtree parallelism, which has
 nothing to run in parallel under minimum degree.
+A rail that stays in the matrix (a supply behind a resistor, or one that
+AS1 may not take out) is every stage's neighbour. Its list of neighbours is
+amended when a stage goes, never written again: written again, ordering
+100,000 transistors on one supply took 1,206 ms against 14.8 for 10,000,
+now 6.8 against 0.56, the order the same number for number (one core,
+`research/campaign/last/ordering.zig`).
 
 **SO6. The lanes are admitted by the topology, the contract and the kind of analysis.**
 At least 32 unknowns (argued, not measured), at most 8 pairs a row under
@@ -3925,7 +3951,7 @@ to be. Alternative: a file per machine name; two machines share a name often.
 
 **FC9. The time told is `run.run`'s.** Reading the circuit is the front
 end's own. The pick is the least middle time among the ways that run; the
-planner's own thread count is shown in the JSON as advice (request 47).
+planner's own thread count is in the JSON too (`advised_threads`); the pick pins its own.
 
 **FC10. A window's time is a model, and says so.** Its rounds are the counts
 measured on 12 circuits (docs/BENCH.md section 29), its prices the loop's one-thread

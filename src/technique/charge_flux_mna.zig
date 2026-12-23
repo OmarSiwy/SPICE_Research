@@ -71,7 +71,6 @@ const assembly = @import("assembly");
 const solver = @import("solver");
 const companion = solver.integrate.companion;
 const Circuit = core.circuit.Circuit;
-const UnknownId = core.UnknownId;
 const Term = device.staging.Term;
 const PullMap = device.staging.PullMap;
 const contributed = @import("mna/contributions.zig");
@@ -500,7 +499,7 @@ fn build(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, charg
     defer c_list.deinit(gpa);
     // `G`'s pattern holds `C`'s: one build gives every contribution its slot of `G`.
     const g_count = g_list.rows.len;
-    const both = try unionSlots(memory, gpa, n, g_list, c_list);
+    const both = try core.pattern.locate(memory, gpa, n, .{ .{ .rows = g_list.rows, .columns = g_list.columns }, .{ .rows = c_list.rows, .columns = c_list.columns } });
     defer gpa.free(both.slots);
     // `jacobianPull` reads the iteration plane of `G` and nothing keeps it.
     var scratch: std.heap.ArenaAllocator = .init(gpa);
@@ -546,32 +545,6 @@ fn steppedSlots(memory: Allocator, gpa: Allocator, pattern: core.pattern.Pattern
         }
     }
     return core.pattern.subset(memory, gpa, pattern, slots.items);
-}
-
-/// The pattern of the contributions of `first` and `second` together, and
-/// the slot of each (`first`'s, then `second`'s), `none` for ground, the
-/// slots from `gpa`.
-fn unionSlots(memory: Allocator, gpa: Allocator, unknown_count: u32, first: Contributions, second: Contributions) Allocator.Error!struct { pattern: core.pattern.Pattern, slots: []u32 } {
-    const count = first.rows.len + second.rows.len;
-    const ends = try gpa.alloc(UnknownId, 2 * count);
-    defer gpa.free(ends);
-    for ([2][]UnknownId{ ends[0..count], ends[count..] }, [2][]const UnknownId{ first.rows, first.columns }, [2][]const UnknownId{ second.rows, second.columns }) |part, of_first, of_second| {
-        @memcpy(part[0..of_first.len], of_first);
-        @memcpy(part[of_first.len..], of_second);
-    }
-    const assembled = try core.pattern.build(memory, unknown_count, ends[0..count], ends[count..]);
-    const map = assembled.slot_map;
-    const slots = try gpa.alloc(u32, count);
-    errdefer gpa.free(slots);
-    @memset(slots, none);
-    for (0..assembled.pattern.slotCount()) |slot| {
-        for (map.segment_starts[slot]..map.segment_starts[slot + 1]) |position| slots[position] = @intCast(slot);
-    }
-    // `slots` held each position's slot; each contribution reads its own.
-    const by_position = try gpa.dupe(u32, slots);
-    defer gpa.free(by_position);
-    for (slots, map.cell_of) |*slot, position| slot.* = by_position[position.index()];
-    return .{ .pattern = assembled.pattern, .slots = slots };
 }
 
 /// A matrix plane of the contributions `list` on `pattern`, contribution

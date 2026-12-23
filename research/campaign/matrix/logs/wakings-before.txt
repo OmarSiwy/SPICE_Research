@@ -1,0 +1,66 @@
+digital_pll.txt: 4343 transistors, 163 steps, 733299 evaluations, 1.04 a transistor and step; supply nets hold 1235 of 4128 nodes
+rules that sent it out (a waking may have several): Vds changed sign 3.9%, over 20 mV 4.3%, curvature unknown or measured too far off 15.5%, over its budget 94.8%
+  alone: over 20 mV 4.3% (with or without others), curvature alone 4.1%, budget alone 80.7%, curvature and budget 7.0%
+move of the terminal that moved most: under 0.1 mV 6.7%, 0.1 to 1 61.0%, 1 to 5 19.1%, 5 to 20 8.9%, 20 to 100 4.0%, over 100 0.3%
+iteration: 1: 65.1%, 2: 33.8%, 3: 1.1%, 4: 0.0%, 5: 0.0%
+by budget alone, the direction and the row that broke it: g by Qg 15.4%, g by Qs 10.3%, d by Qg 9.5%, g by Qd 9.1%, d by Qs 8.6%, d by Qd 6.7%, g by Qb 5.4%, d by Qb 4.4%
+swing = 5% of the supply: own switching, first iteration 194409 (26.5%); own switching, later iterations 37111 (5.1%); later iteration, moved under 1 of Newton's tests 213891 (29.2%); coupling 224383 (30.6%); the supply's ripple 63505 (8.7%); step length or order 0 (0.0%); the convergence test 0 (0.0%)
+  floor, once a step while its own gate or drain swings: 179150 (0.24 of today's; 0.25 a transistor and step; 211122 with a source on no supply); at 100 ns 17.9 ms, at 250 ns 44.8 ms
+  nets that swing at all: 984 of 2893; transistors with no own swing in the run: 2882; swinging transistors a step, mean 1099, least 0, most 1300
+swing = 10% of the supply: own switching, first iteration 153495 (20.9%); own switching, later iterations 33226 (4.5%); later iteration, moved under 1 of Newton's tests 213891 (29.2%); coupling 267031 (36.4%); the supply's ripple 65656 (9.0%); step length or order 0 (0.0%); the convergence test 0 (0.0%)
+  floor, once a step while its own gate or drain swings: 140370 (0.19 of today's; 0.20 a transistor and step; 163107 with a source on no supply); at 100 ns 14.0 ms, at 250 ns 35.1 ms
+  nets that swing at all: 810 of 2893; transistors with no own swing in the run: 3151; swinging transistors a step, mean 861, least 0, most 1010
+swing = 20% of the supply: own switching, first iteration 118558 (16.2%); own switching, later iterations 29379 (4.0%); later iteration, moved under 1 of Newton's tests 213891 (29.2%); coupling 304739 (41.6%); the supply's ripple 66732 (9.1%); step length or order 0 (0.0%); the convergence test 0 (0.0%)
+  floor, once a step while its own gate or drain swings: 107364 (0.15 of today's; 0.15 a transistor and step; 122905 with a source on no supply); at 100 ns 10.7 ms, at 250 ns 26.8 ms
+  nets that swing at all: 685 of 2893; transistors with no own swing in the run: 3366; swinging transistors a step, mean 659, least 0, most 814
+evaluations a step: least 1587, median 4708, most 7591
+digital_pll.txt broken by budget 87.8%
+  the row's node is ground itself (no equation) 0.0% ; on a supply net 29.9% ; a signal net 57.9%
+    ground {'under 1 mV': '0.0%', '1 to 10 mV': '0.0%', '10 to 100 mV': '0.0%', 'over': '0.0%'} median move uV 0
+    supply net {'under 1 mV': '0.0%', '1 to 10 mV': '27.4%', '10 to 100 mV': '1.4%', 'over': '1.1%'} median move uV 463
+    signal {'under 1 mV': '3.3%', '1 to 10 mV': '39.3%', '10 to 100 mV': '9.1%', 'over': '6.2%'} median move uV 370
+   tolerance of the full supply everywhere (upper bound of what it saves) : still broken 21.3%
+caravel_clocking.txt: 4624 transistors, 163 steps, 574675 evaluations, 0.76 a transistor and step; supply nets hold 1925 of 5153 nodes
+rules that sent it out (a waking may have several): Vds changed sign 4.4%, over 20 mV 8.4%, curvature unknown or measured too far off 23.5%, over its budget 93.4%
+  alone: over 20 mV 8.2% (with or without others), curvature alone 4.5%, budget alone 72.3%, curvature and budget 10.6%
+move of the terminal that moved most: under 0.1 mV 29.2%, 0.1 to 1 35.5%, 1 to 5 16.6%, 5 to 20 10.3%, 20 to 100 8.1%, over 100 0.3%
+iteration: 1: 67.1%, 2: 31.8%, 3: 1.1%, 4: 0.0%, 5: 0.0%
+by budget alone, the direction and the row that broke it: g by Qg 11.4%, g by Qs 10.2%, g by Qd 9.3%, g by Qb 8.8%, d by Qg 7.7%, d by Qb 6.1%, d by Qs 5.7%, d by Qd 4.8%
+swing = 5% of the supply: own switching, first iteration 140124 (24.4%); own switching, later iterations 50452 (8.8%); later iteration, moved under 1 of Newton's tests 136303 (23.7%); coupling 219127 (38.1%); the supply's ripple 28669 (5.0%); step length or order 0 (0.0%); the convergence test 0 (0.0%)
+  floor, once a step while its own gate or drain swings: 131632 (0.23 of today's; 0.17 a transistor and step; 142656 with a source on no supply); at 100 ns 13.2 ms, at 250 ns 32.9 ms
+  nets that swing at all: 410 of 3228; transistors with no own swing in the run: 3639; swinging transistors a step, mean 808, least 0, most 959
+swing = 10% of the supply: own switching, first iteration 123418 (21.5%); own switching, later iterations 49264 (8.6%); later iteration, moved under 1 of Newton's tests 136303 (23.7%); coupling 237000 (41.2%); the supply's ripple 28690 (5.0%); step length or order 0 (0.0%); the convergence test 0 (0.0%)
+  floor, once a step while its own gate or drain swings: 116533 (0.20 of today's; 0.15 a transistor and step; 125367 with a source on no supply); at 100 ns 11.7 ms, at 250 ns 29.1 ms
+  nets that swing at all: 362 of 3228; transistors with no own swing in the run: 3762; swinging transistors a step, mean 715, least 0, most 837
+swing = 20% of the supply: own switching, first iteration 109252 (19.0%); own switching, later iterations 46908 (8.2%); later iteration, moved under 1 of Newton's tests 136303 (23.7%); coupling 253511 (44.1%); the supply's ripple 28701 (5.0%); step length or order 0 (0.0%); the convergence test 0 (0.0%)
+  floor, once a step while its own gate or drain swings: 102314 (0.18 of today's; 0.14 a transistor and step; 110702 with a source on no supply); at 100 ns 10.2 ms, at 250 ns 25.6 ms
+  nets that swing at all: 318 of 3228; transistors with no own swing in the run: 3857; swinging transistors a step, mean 628, least 0, most 742
+evaluations a step: least 1484, median 3762, most 5081
+caravel_clocking.txt broken by budget 82.9%
+  the row's node is ground itself (no equation) 0.0% ; on a supply net 36.6% ; a signal net 46.3%
+    ground {'under 1 mV': '0.0%', '1 to 10 mV': '0.0%', '10 to 100 mV': '0.0%', 'over': '0.0%'} median move uV 0
+    supply net {'under 1 mV': '28.2%', '1 to 10 mV': '7.8%', '10 to 100 mV': '0.0%', 'over': '0.5%'} median move uV 343
+    signal {'under 1 mV': '23.9%', '1 to 10 mV': '11.1%', '10 to 100 mV': '6.7%', 'over': '4.6%'} median move uV 212
+   tolerance of the full supply everywhere (upper bound of what it saves) : still broken 21.6%
+logic_10k.txt: 10444 transistors, 100 steps, 351979 evaluations, 0.34 a transistor and step; supply nets hold 2 of 5232 nodes
+rules that sent it out (a waking may have several): Vds changed sign 7.9%, over 20 mV 10.5%, curvature unknown or measured too far off 26.3%, over its budget 88.7%
+  alone: over 20 mV 10.4% (with or without others), curvature alone 5.0%, budget alone 66.3%, curvature and budget 10.4%
+move of the terminal that moved most: under 0.1 mV 22.8%, 0.1 to 1 33.6%, 1 to 5 20.9%, 5 to 20 12.2%, 20 to 100 9.6%, over 100 0.9%
+iteration: 1: 60.6%, 2: 37.7%, 3: 1.8%, 4: 0.0%, 5: 0.0%
+by budget alone, the direction and the row that broke it: g by Qs 13.6%, g by Qb 8.8%, g by Qd 8.7%, g by Qg 8.1%, d by Qs 8.1%, d by Qb 3.6%, d by Qg 3.4%, d by Qd 3.2%
+swing = 5% of the supply: own switching, first iteration 100747 (28.6%); own switching, later iterations 34752 (9.9%); later iteration, moved under 1 of Newton's tests 100261 (28.5%); coupling 116219 (33.0%); the supply's ripple 0 (0.0%); step length or order 0 (0.0%); the convergence test 0 (0.0%)
+  floor, once a step while its own gate or drain swings: 101107 (0.29 of today's; 0.10 a transistor and step; 102849 with a source on no supply); at 100 ns 10.1 ms, at 250 ns 25.3 ms
+  nets that swing at all: 605 of 5230; transistors with no own swing in the run: 8903; swinging transistors a step, mean 1011, least 0, most 1456
+swing = 10% of the supply: own switching, first iteration 84420 (24.0%); own switching, later iterations 32443 (9.2%); later iteration, moved under 1 of Newton's tests 100261 (28.5%); coupling 134855 (38.3%); the supply's ripple 0 (0.0%); step length or order 0 (0.0%); the convergence test 0 (0.0%)
+  floor, once a step while its own gate or drain swings: 83958 (0.24 of today's; 0.08 a transistor and step; 85660 with a source on no supply); at 100 ns 8.4 ms, at 250 ns 21.0 ms
+  nets that swing at all: 515 of 5230; transistors with no own swing in the run: 9075; swinging transistors a step, mean 840, least 0, most 1241
+swing = 20% of the supply: own switching, first iteration 67464 (19.2%); own switching, later iterations 28120 (8.0%); later iteration, moved under 1 of Newton's tests 100261 (28.5%); coupling 156134 (44.4%); the supply's ripple 0 (0.0%); step length or order 0 (0.0%); the convergence test 0 (0.0%)
+  floor, once a step while its own gate or drain swings: 66172 (0.19 of today's; 0.06 a transistor and step; 68167 with a source on no supply); at 100 ns 6.6 ms, at 250 ns 16.5 ms
+  nets that swing at all: 426 of 5230; transistors with no own swing in the run: 9230; swinging transistors a step, mean 662, least 0, most 1052
+evaluations a step: least 0, median 3944, most 5346
+logic_10k.txt broken by budget 76.8%
+  the row's node is ground itself (no equation) 43.5% ; on a supply net 1.8% ; a signal net 31.4%
+    ground {'under 1 mV': '43.5%', '1 to 10 mV': '0.0%', '10 to 100 mV': '0.0%', 'over': '0.0%'} median move uV 501
+    supply net {'under 1 mV': '0.0%', '1 to 10 mV': '0.0%', '10 to 100 mV': '0.0%', 'over': '1.8%'} median move uV 3805
+    signal {'under 1 mV': '11.0%', '1 to 10 mV': '7.2%', '10 to 100 mV': '8.3%', 'over': '4.9%'} median move uV 752
+   tolerance of the full supply everywhere (upper bound of what it saves) : still broken 25.5%
