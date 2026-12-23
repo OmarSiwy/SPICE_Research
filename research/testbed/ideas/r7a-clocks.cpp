@@ -822,6 +822,15 @@ struct Clocks {
                 auto on = [&](double t) { return from.x + (from.order > 0 ? from.d1 * (t - from.t) : 0) + (from.order > 1 ? from.d2 * (t - from.t) * (t - from.t1) : 0); };
                 double v = to.x;
                 if (to.t > from.t) { const double u = (p.time - from.t) / (to.t - from.t); v = on(p.time) + (to.x - on(to.t)) * (from.order == 0 ? u : from.order == 1 ? u * u : u * u * u); }
+                // Where the knots before and after lie at a like distance, the cubic through the four: nobody has to wait to write.
+                if (j > 0 && j + 2 < s.size() && !from.corner && !to.corner) {
+                    const Knot* k = &s[j - 1];
+                    const double wide = k[2].t - k[1].t, before = k[1].t - k[0].t, after = k[3].t - k[2].t;
+                    if (std::min(before, after) > .24 * wide && std::max(before, after) < 4.1 * wide) {
+                        v = 0;
+                        for (int a = 0; a < 4; a++) { double w = 1; for (int b = 0; b < 4; b++) if (b != a) w *= (p.time - k[b].t) / (k[a].t - k[b].t); v += w * k[a].x; }
+                    }
+                }
                 p.x[n] = v;
             }
             run.published.push_back(std::move(p));
