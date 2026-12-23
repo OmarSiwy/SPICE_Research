@@ -520,3 +520,7 @@ So thirty runs of each with the held factor, today's (`whole_matrix=0`) and the 
 
 Second and last lot, fixed before it runs: 90 more of each at other values of `share` in the same span, judged with the first thirty by the same rule; what is then still undecided is reported as such, and no third lot follows. Beside them 60 of the new form at a tenth of `share`: if the solve's own error made the difference, it goes there.
 
+**120 each: a miss.** Mean rms 0.03495 V today, 0.03565 new (ngspice 0.03444): 2.04% of ngspice's own more, standard error 0.29%, where 0.5% is allowed. Worst error 0.54% more, standard error 0.30%. A tenth of `share` does not take it away: 0.03599 on 60 runs, 0.97% above the new form at the usual stop (standard error 0.27%). So it is not the solves' own error; the more exact the solves, the larger the total error on this deck.
+
+A guess to be tested, which explains the miss and does not undo it: today's form is nearer to the reference because its looser solves err to the good side here. Then today's form at a tenth of `share`, and the exact factor, must both stand near 0.0360. Sixty runs of each: today's with `share` from 0.8e-6 to 1.2e-6, the exact one with every tolerance times 0.999 to 1.001, as it reads no `share`. If either stands within two standard errors of today's 0.03495 instead, the guess is wrong and the fault is the new form's.
+
