@@ -240,10 +240,12 @@ const Forest = struct {
         forest.* = undefined;
     }
 
+    /// Heaviest first, as every list of subtrees here.
     fn roots(forest: *const Forest, gpa: Allocator) Allocator.Error![]u32 {
         var list: std.ArrayList(u32) = .empty;
         errdefer list.deinit(gpa);
         for (forest.parent, 0..) |up, step| if (up == none) try list.append(gpa, @intCast(step));
+        std.sort.pdq(u32, list.items, forest, Forest.heavier);
         return list.toOwnedSlice(gpa);
     }
 
@@ -366,11 +368,12 @@ fn longestPath(gpa: Allocator, forest: *const Forest, roots: []const u32, parts:
     for (roots) |root| whole += forest.under[root];
     if (parts == 1 or roots.len == 0) return whole;
     const least_heavy = whole * dust_share / @as(f64, @floatFromInt(parts));
-    // The subtrees that count, heaviest first; the rest fill the lighter half up.
+    // The subtrees that count, heaviest first; the rest, as dust, fill the lighter half up.
     var heavy: std.ArrayList(u32) = .empty;
     defer heavy.deinit(gpa);
-    for (roots) |root| if (forest.under[root] > least_heavy) try heavy.append(gpa, root);
-    std.sort.pdq(u32, heavy.items, forest, Forest.heavier);
+    var dust: std.ArrayList(u32) = .empty;
+    defer dust.deinit(gpa);
+    for (roots) |root| try (if (forest.under[root] > least_heavy) &heavy else &dust).append(gpa, root);
     var taken: std.ArrayList(u32) = .empty;
     defer taken.deinit(gpa);
     var top: f64 = 0;
@@ -386,14 +389,18 @@ fn longestPath(gpa: Allocator, forest: *const Forest, roots: []const u32, parts:
             top += forest.work[root];
             var child = forest.first[root];
             while (child != none) : (child = forest.next[child]) {
-                if (forest.under[child] <= least_heavy) continue;
+                if (forest.under[child] <= least_heavy) {
+                    try dust.append(gpa, child);
+                    continue;
+                }
                 const place = std.sort.upperBound(u32, heavy.items, Place{ .forest = forest, .step = child }, Place.order);
                 try heavy.insert(gpa, place, child);
             }
         }
         if (top + (whole - top) / @as(f64, @floatFromInt(parts)) >= least) break;
         if (taken.items.len == before and least < std.math.inf(f64)) continue;
-        var tried = try halvesOf(gpa, forest, roots, taken.items);
+        std.sort.pdq(u32, dust.items, forest, Forest.heavier);
+        var tried = try halvesOf(gpa, forest, taken.items, .{ heavy.items, dust.items });
         var further: f64 = 0;
         errdefer tried.deinit(gpa);
         for (&tried.half) |*list| further = @max(further, try longestPath(gpa, forest, list.items, parts / 2, null));
@@ -406,36 +413,18 @@ fn longestPath(gpa: Allocator, forest: *const Forest, roots: []const u32, parts:
     return least;
 }
 
-/// What is left of the subtrees `roots` without the steps `taken`, packed in two, heaviest first.
-fn halvesOf(gpa: Allocator, forest: *const Forest, roots: []const u32, taken: []const u32) Allocator.Error!Halves {
+/// The steps `taken`, and the subtrees `left` without them, the first list's before the second's, packed in two.
+fn halvesOf(gpa: Allocator, forest: *const Forest, taken: []const u32, left: [2][]const u32) Allocator.Error!Halves {
     var made: Halves = .{};
     errdefer made.deinit(gpa);
     try made.top.appendSlice(gpa, taken);
-    std.sort.pdq(u32, made.top.items, {}, std.sort.asc(u32));
-    const off = made.top.items;
-    var rest: std.ArrayList(u32) = .empty;
-    defer rest.deinit(gpa);
-    for (roots) |root| if (!has(off, root)) try rest.append(gpa, root);
-    for (off) |root| {
-        var child = forest.first[root];
-        while (child != none) : (child = forest.next[child]) if (!has(off, child)) try rest.append(gpa, child);
-    }
-    std.sort.pdq(u32, rest.items, forest, Forest.heavier);
     var load: [2]f64 = @splat(0);
-    for (rest.items) |root| {
+    for (left) |roots| for (roots) |root| {
         const side = @intFromBool(load[1] < load[0]);
         load[side] += forest.under[root];
         try made.half[side].append(gpa, root);
-    }
+    };
     return made;
-}
-
-fn has(sorted: []const u32, step: u32) bool {
-    return std.sort.binarySearch(u32, sorted, step, struct {
-        fn order(wanted: u32, other: u32) std.math.Order {
-            return std.math.order(wanted, other);
-        }
-    }.order) != null;
 }
 
 /// Gives every step of the subtree of `root` to `node`, without recursion: down to a first child, else on to the next.

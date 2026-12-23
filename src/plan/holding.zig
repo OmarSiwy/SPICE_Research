@@ -13,9 +13,12 @@
 //! - `pub fn directionsNanoseconds(features: *const Features, sweep_entries: u64) f64`: one iteration's solve behind a held factor.
 //! - `pub fn pays(features: *const Features) bool`
 //! - `pub fn mayPay(features: *const Features) bool`: whether it is worth finding out.
+//! - `pub fn paysWhateverOrder(features: *const Features) bool`: whether it is so before any other order is made.
 //! - `pub const directions_a_factor`, `pub const factors_a_run`, `pub const directions_a_solve`: what making the held factors comes to.
 
 const std = @import("std");
+const assert = std.debug.assert;
+const ordering = @import("ordering.zig");
 const Features = @import("features.zig").Features;
 const FactorPrice = @import("factor_price.zig").FactorPrice;
 
@@ -68,6 +71,19 @@ pub fn mayPay(features: *const Features) bool {
     return directionsNanoseconds(features, 0) < price(features).exact;
 }
 
+/// Whether the held factor is the cheaper whatever an order not yet made
+/// would give the exact one: no fewer entries and pairs than the best share
+/// of minimum degree's that nested dissection has given on a matrix of its size.
+/// Asserts that no such order was made.
+pub fn paysWhateverOrder(features: *const Features) bool {
+    assert(features.dissected == null);
+    const share = if (features.unknowns <= ordering.small_unknowns) ordering.ratio_best_small else ordering.ratio_best;
+    var best = features.*;
+    best.factor_pairs = @intFromFloat(share * real(features.factor_pairs));
+    best.factor_nonzeros = @intFromFloat(share * real(features.factor_nonzeros));
+    return pays(&best);
+}
+
 // ---- private ----
 
 fn real(count: u64) f64 {
@@ -101,4 +117,22 @@ test "a thick factor is held, a thin one made anew, by their counts" {
     features.lane_operations = 100_000;
     try testing.expectApproxEqRel(@as(f64, 125_000), price(&features).exact, 1e-12);
     try testing.expect(!mayPay(&features));
+}
+
+test paysWhateverOrder {
+    // Oracle: the counts of three circuits (research/setup) and hand arithmetic with the prices above.
+    // `digital_pll`: held 1.03 ms, exact 1.86; at 0.6 of its entries and pairs 1.12. `caravel_clocking`: 1.24 against
+    // 1.78 and 1.07, so that a dissection could still win. The first at 30,000 unknowns, priced at
+    // 0.38, is open too: 0.71 ms, and its vectors alone cost 1.26.
+    var pll: Features = .{ .family = .transient, .unknowns = 4_091, .devices = 0, .jacobian_nonzeros = 29_961, .newton_iterations = 1, .factor_pairs = 5_554_261, .factor_nonzeros = 168_605, .critical_path_depth = 1, .widest_front = 1, .held_entries = 59_108 };
+    try testing.expect(pays(&pll) and paysWhateverOrder(&pll));
+    var caravel = pll;
+    caravel.unknowns = 5_138;
+    caravel.jacobian_nonzeros = 34_908;
+    caravel.factor_pairs = 5_097_112;
+    caravel.factor_nonzeros = 180_014;
+    caravel.held_entries = 71_216;
+    try testing.expect(pays(&caravel) and !paysWhateverOrder(&caravel));
+    pll.unknowns = 30_000;
+    try testing.expect(!paysWhateverOrder(&pll));
 }

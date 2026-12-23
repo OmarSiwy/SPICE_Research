@@ -1,0 +1,231 @@
+{
+ "case": "digital_pll_use",
+ "transistors": 4343,
+ "nodes": 4127,
+ "machine": {
+  "cpu": "AMD Ryzen 9 3950X 16-Core Processor",
+  "vcpus": 32,
+  "memory_kb": 65753964
+ },
+ "real_cores": 4,
+ "load": [
+  "17.94",
+  "14.99",
+  "16.96"
+ ],
+ "times": {
+  "core default 1": {
+   "transient": {
+    "median": 2.41086508,
+    "least": 2.41086508,
+    "most": 2.41086508,
+    "runs": 1
+   },
+   "whole": {
+    "median": 2.479943595,
+    "least": 2.479943595,
+    "most": 2.479943595,
+    "runs": 1
+   },
+   "dropped": false
+  },
+  "core replay 1": {
+   "transient": {
+    "median": 2.406990287,
+    "least": 2.406990287,
+    "most": 2.406990287,
+    "runs": 1
+   },
+   "whole": {
+    "median": 2.4741476440000003,
+    "least": 2.4741476440000003,
+    "most": 2.4741476440000003,
+    "runs": 1
+   },
+   "dropped": false
+  },
+  "stock KLU serial 1": {
+   "transient": {
+    "median": 37.8825,
+    "least": 37.8825,
+    "most": 37.8825,
+    "runs": 1
+   },
+   "whole": {
+    "median": 37.9429,
+    "least": 37.9429,
+    "most": 37.9429,
+    "runs": 1
+   },
+   "dropped": false
+  },
+  "core default 4": {
+   "transient": {
+    "median": 1.026825855,
+    "least": 1.026825855,
+    "most": 1.026825855,
+    "runs": 1
+   },
+   "whole": {
+    "median": 1.0923719650000001,
+    "least": 1.0923719650000001,
+    "most": 1.0923719650000001,
+    "runs": 1
+   },
+   "dropped": false
+  },
+  "core replay 4": {
+   "transient": {
+    "median": 1.0146816920000001,
+    "least": 1.0146816920000001,
+    "most": 1.0146816920000001,
+    "runs": 1
+   },
+   "whole": {
+    "median": 1.053145379,
+    "least": 1.053145379,
+    "most": 1.053145379,
+    "runs": 1
+   },
+   "dropped": false
+  },
+  "stock KLU serial 4": {
+   "transient": {
+    "median": 40.5362,
+    "least": 40.5362,
+    "most": 40.5362,
+    "runs": 1
+   },
+   "whole": {
+    "median": 40.5974,
+    "least": 40.5974,
+    "most": 40.5974,
+    "runs": 1
+   },
+   "dropped": false
+  },
+  "stock KLU OpenMP 4": {
+   "transient": {
+    "median": 34.2748,
+    "least": 34.2748,
+    "most": 34.2748,
+    "runs": 1
+   },
+   "whole": {
+    "median": 34.3344,
+    "least": 34.3344,
+    "most": 34.3344,
+    "runs": 1
+   },
+   "dropped": false
+  }
+ },
+ "ngspice": {
+  "accepted": 1018,
+  "rejected": 0,
+  "iterations": 3000,
+  "error": null
+ },
+ "core": {
+  "default": {
+   "steps": {
+    "accepted": 1013,
+    "rejected": 0,
+    "iterations": 3073,
+    "factors": 3073,
+    "rounds": 3073,
+    "moves": 0
+   },
+   "plan": [
+    "technique      charge_flux_mna              exact      the reference path",
+    "nonlinear      newton_limiting              exact      the reference path",
+    "linear         held_factor                  tolerance  registered item, admitted by the features and proven",
+    "integrator     trapezoid_gear2              exact      the features do not admit the alternative",
+    "steady         none                         exact      does not apply here",
+    "initialiser    none                         exact      does not apply here",
+    "bypass         budget                       tolerance  registered item, admitted by the features and proven",
+    "estimator      none                         exact      does not apply here",
+    "sweep          none                         exact      does not apply here",
+    "unknowns       reduced                      rounding   ideal sources fix nodes, which leave the factor",
+    "ordering       minimum_degree               exact      the features do not admit the alternative",
+    "evaluate       cpu                          exact      the machine file lists no card",
+    "factor         cpu                          exact      does not apply here",
+    "solve_form     replay                       exact      from the measured row of the binding kernel",
+    "preconditioner double                       exact      does not apply here",
+    "lane_width     w4                           exact      from the measured row of the binding kernel",
+    "model_width    w8                           exact      from the measured row of the binding kernel",
+    "threads        1                            exact      no measured row; the build's default",
+    "window         1                            exact      the features do not admit the alternative",
+    "estimate evaluate         135.477 ms",
+    "estimate factor           68.426 ms",
+    "estimate solve            307.919 ms"
+   ],
+   "evaluations": [
+    {
+     "model": "bsim4va",
+     "path": "kernel",
+     "instances": 4343,
+     "kind": "bsim4va_bench"
+    }
+   ],
+   "error": null,
+   "same_bits": true,
+   "apart": {
+    "worst": 0.0021003165945558955,
+    "node": "n3962",
+    "time": 5.112000000000101e-09,
+    "rms": 3.387927070782852e-05
+   }
+  },
+  "replay": {
+   "steps": {
+    "accepted": 1013,
+    "rejected": 0,
+    "iterations": 3073,
+    "factors": 3073,
+    "rounds": 3073,
+    "moves": 0
+   },
+   "plan": [
+    "technique      charge_flux_mna              exact      the reference path",
+    "nonlinear      newton_limiting              exact      the reference path",
+    "linear         held_factor                  tolerance  registered item, admitted by the features and proven",
+    "integrator     trapezoid_gear2              exact      the features do not admit the alternative",
+    "steady         none                         exact      does not apply here",
+    "initialiser    none                         exact      does not apply here",
+    "bypass         budget                       tolerance  pinned by the caller",
+    "estimator      none                         exact      does not apply here",
+    "sweep          none                         exact      does not apply here",
+    "unknowns       reduced                      rounding   ideal sources fix nodes, which leave the factor",
+    "ordering       minimum_degree               exact      the features do not admit the alternative",
+    "evaluate       cpu                          exact      the machine file lists no card",
+    "factor         cpu                          exact      does not apply here",
+    "solve_form     replay                       exact      from the measured row of the binding kernel",
+    "preconditioner double                       exact      does not apply here",
+    "lane_width     w4                           exact      from the measured row of the binding kernel",
+    "model_width    w8                           exact      from the measured row of the binding kernel",
+    "threads        1                            exact      no measured row; the build's default",
+    "window         1                            exact      the features do not admit the alternative",
+    "estimate evaluate         135.477 ms",
+    "estimate factor           68.426 ms",
+    "estimate solve            307.919 ms"
+   ],
+   "evaluations": [
+    {
+     "model": "bsim4va",
+     "path": "kernel",
+     "instances": 4343,
+     "kind": "bsim4va_bench"
+    }
+   ],
+   "error": null,
+   "same_bits": true,
+   "apart": {
+    "worst": 0.0021003165945558955,
+    "node": "n3962",
+    "time": 5.112000000000101e-09,
+    "rms": 3.387927070782852e-05
+   }
+  }
+ }
+}

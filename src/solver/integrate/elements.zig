@@ -61,7 +61,7 @@ pub fn runIn(comptime chunk_len: u32, pool: *exec.Pool, width: exec.Width, lane_
             pass(Group(F.width, .lanes), of.context, lane, 0, of.entry_count);
         }
     }.group);
-    switch (width) {
+    switch (width.built()) {
         inline else => |w| pool.run(@intCast(@divCeil(entry_count, chunk_len)), &shared, struct {
             fn chunk(of: *const Shared, index: u32, _: u32) void {
                 const W = comptime w.lanes();
