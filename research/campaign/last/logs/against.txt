@@ -1,0 +1,14 @@
+AGAINST op_chain_1k: run 1.58 -> 1.22 ms, 1.295x; answers the same; spread 1.54..1.64, 1.21..1.27
+AGAINST op_chain_10k: run 17.56 -> 14.30 ms, 1.228x; answers the same; spread 17.38..21.29, 14.17..18.46
+AGAINST op_chain_100k: run 182.36 -> 133.14 ms, 1.370x; answers the same; spread 177.58..195.63, 132.77..133.79
+AGAINST tran_chain_1k: run 142.91 -> 140.46 ms, 1.017x; answers the same; spread 142.29..145.78, 139.72..140.85
+AGAINST tran_chain_10k: run 1420.67 -> 1391.54 ms, 1.021x; answers the same; spread 1415.87..1454.92, 1389.82..1429.49
+AGAINST tran_chain_100k: run 3342.23 -> 3149.83 ms, 1.061x; answers the same; spread 3339.00..3380.29, 3127.79..3176.62
+AGAINST rail_1k: run 34.17 -> 32.77 ms, 1.043x; answers the same; spread 34.11..34.36, 32.58..32.93
+AGAINST rail_10k: run 350.16 -> 326.10 ms, 1.074x; answers the same; spread 347.56..351.56, 324.21..331.18
+AGAINST rail_100k: run 4613.36 -> 3442.04 ms, 1.340x; answers the same; spread 4603.55..4641.09, 3439.64..3460.80
+AGAINST ring_10k: run 693.60 -> 678.60 ms, 1.022x; answers the same; spread 690.50..701.11, 677.61..687.05
+AGAINST sram_10k: run 1046.86 -> 1029.62 ms, 1.017x; answers the same; spread 1040.32..1055.52, 1022.56..1048.09
+AGAINST logic_10k: run 3391.15 -> 3433.85 ms, 0.988x; answers the same; spread 3289.26..3419.55, 3310.82..3481.05
+AGAINST tran_post_2k: run 455.05 -> 448.97 ms, 1.014x; answers the same; spread 453.00..457.56, 446.40..452.59
+AGAINST op_mesh_1k: run 12.93 -> 12.15 ms, 1.064x; answers the same; spread 12.81..13.07, 12.09..12.26

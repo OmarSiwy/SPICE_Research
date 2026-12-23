@@ -2351,6 +2351,10 @@ family) or when the ordering is pinned; `place` takes it when its counts
 are lower on the objective that binds, pairs on the host and depth where
 the factor is pinned to a card (reason `incumbent_counts_lower` otherwise).
 Alternative: METIS itself, a C dependency the brief does not admit.
+The order counted is the one the factor runs on: the trial makes the pivot
+sequence once, counts it, and builds on it where it pays
+(`admission.dissectionThatPays`, `Symbolic.initOn`). Before, it ordered the
+matched pattern for the count and ordered again for the factor.
 
 **K15. The factor cache: an exact factor keyed by epoch, block and each lane's step weight; the transient refactors a device-free block only when the key moves.**
 A block whose values depend on nothing but `G + alpha C` needs no factor

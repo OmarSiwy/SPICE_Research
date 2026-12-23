@@ -94,9 +94,9 @@ Topic file: [01-cost-model.md](../01-cost-model.md). "New costs" below means 76 
 
 **2026-12-22, campaign (machine).** Discard. The answer would depend on timing. Its deterministic relative is what `ci-relax` does. [report](../../../research/campaign/machine/REPORT.md)
 
-### r5s-D10 Topology cache on disk: DISCARDED
+### r5s-D10 Topology cache on disk: TAKEN (the order alone, for thick circuits run again)
 
-**2026-12-22, campaign, both paths.** On a card: cannot exist there: the pattern is made on the host before the card is used, and reading it back saves the same host time on either path.
+**2026-12-22, campaign, both paths.** Judged after the set-up was cut (D-A3s, the supply's walk, one ordering a trial). What is left: 10.6 ms on a chain of 10,000 transistors, 143 at 100,000, 13.5 on SRAM, 56 on logic, 8.7% of its run now that the factor is held. On logic the two orders take 25 ms, counting them about 6, and what is built on them 5. An order is a permutation: a wrong or stale file is seen by a check of 5,000 numbers and can cost time but never an answer, and with the pattern's hash in front the bits are those of the order computed here. Keeping whole tables would save the rest too, but needs a check against the netlist and megabytes. A process that stays keeps all of it already (r5s-D11, `run.Memory`). [parts](../../../research/campaign/last/logs/parts-once.txt).
 
 - **What it is.** Keep the ordering and pattern of a netlist between runs.
 - **Reasoning.** It would save about 0.1 ms after S5, less the cost of reading the file.

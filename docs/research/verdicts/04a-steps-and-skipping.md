@@ -262,6 +262,8 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). Parallel-in
 
 ### ce-budget Replay on a budget per terminal: TAKEN (with ce-publish)
 
+**2026-12-22, built in the core as a pin (`bypass=budget`), one step at a time.** `a-timed`'s evaluations to 0.1% and the loop's steps on 25 cases and two layouts, error at most a tenth of the limit. Whole runs on one core over the loop with the held factor: 2.08x on `tran_chain_10k`, 1.40 on `logic_10k`, 1.30 on `ring_10k`, 1.21 on `sram_10k`, 1.10 on `caravel_clocking`, **1.03 on `digital_pll`, where 1.4 was asked** (BENCH 35). `a-timed`'s 2.3x on `logic_10k` was over a loop that learns while it replays nothing. Off by default: it publishes the updated point, and which point is published by default is the owner's to decide. Not in the window yet.
+
 - **What it is.** The rule and its proof stand in the file's header. For each terminal the current's remainder may be `theta t (g + c / T)` and the charge's `theta t c`, with g and c the device's own diagonal entries, t ngspice's tolerance at the node and T the length of the run. Curvature is kept by direction; a direction not lately moved in may move 1 uV.
 - **Which bound protects the answer.** The node's: the shares of all devices at a node add up to at most its diagonal, so 200 replaying devices share one budget. The curvatures are estimates, so single devices do pass their own share: ten times in some 41 million audited replays of twelve unseen circuits, by up to 2.43. No node's sum passed 0.46 of its budget. The 2 / h of the integrator multiplies charge error and capacitance alike and drops out.
 - **It decides whether a device is evaluated, not when Newton stops**: ngspice's test does that, unchanged.

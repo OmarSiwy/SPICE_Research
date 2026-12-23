@@ -1,0 +1,93 @@
+# Class a: tested, or closed by a bound that stands. Kill lines: KILL.md; numbers: logs/
+== ES-C8
+status: closed: measured
+cpu: closed, counted on 40 operating points: pivots leave the diagonal and add pairs on 11, one factor of 176 goes over twice its order's pairs (2.05x, `op_mesh_1k_shuffled`), and ordering again on the chosen pivots makes that one 4 times worse; it gains only on rings, 1.27x
+card: closed: pivots are chosen on the host, where the start is made; a card gets a factor that kept its diagonal in all 34 transients
+best: a second order is 1.27x better on rings and 1.2 to 12x worse on meshes and logic (counted, KLU's own rules)
+head: DISCARDED (the disease is mild and the cure is worse)
+reopen: an operating point whose pivoted factor is over 4 times its order's count
+note: Run with ngspice's solver and two more factors beside every pivoted one. **The disease:** 1.10 to 1.54x of the order's pairs on rings, logic and a mesh, 2.05x on one factor of a shuffled mesh, just over the line of 2; none in any transient. The 14x of ESpice came from a continuation ladder that starts no longer climb. **The cure** permutes the chosen pivots to the diagonal, and that costs the matrix its symmetry: minimum degree on A + A' then sees more than there is, 12 times the pairs on `op_mesh_1k`, 1.7x on `logic_10k`. So its own line let it live and its remedy closed it. [counts](../../../research/campaign/last/logs/pivots.txt).
+== ES-bbd
+status: closed: measured
+cpu: closed, counted on six real patterns: cut into 16 or 64 parts, the border alone costs 1.0 to 14 times all of nested dissection, line 0.3; and a factor is 0.5 to 2.4% of a held run (measured, four circuits)
+card: closed: its equal blocks are what cg-couple inverts, over a window of steps and with no border; a border of 336 to 7,815 columns is a chain there
+best: border pairs 101% of nested dissection's at best (`bench_thick`, 16 parts), 283 to 680% on layouts, 1,385% on `RAM128` (counted)
+head: DISCARDED (the border costs more than the whole factor)
+reopen: None
+note: Counted with METIS's cuts on `gpio_control_block`, `digital_pll`, `caravel_clocking`, two meshes and `RAM128`. The border is 2 to 28% of the unknowns and nearly dense once the blocks are gone: 1.0 to 14 times the pairs of a whole nested-dissection factor, against a line of 0.3. Its good half, skipping blocks that did not change, is what a held factor does with no border at all. [counts](../../../research/campaign/last/logs/blocks.txt).
+== lin-hylu
+status: closed: argued
+cpu: closed by bound: a factor is 0.5 to 2.4% of a held run (measured, four circuits). Its own line it would pass: columns alone in their supernode hold 1.4 to 9% of the pairs but 17 to 28% of the entries of thick factors (counted), and the core already takes those by runs and the rest by tiles
+card: closed by bound: no factor is made there; 12 to 24 a run come from the host
+head: DISCARDED (a mix is built; more of it touches 2% of a run)
+reopen: a circuit that must factor at every iterate and has thick fronts
+note: The count it asked for: on six real patterns 70 to 74% of the columns stand alone, with 1.4 to 9% of the pairs and 17 to 28% of the entries; supernodes of 8 and more hold 60 to 97% of the pairs. A mix of kernels is therefore right, and is what `tile.pays` with its fall-back to runs does. A finer choice works on the factor's 0.5 to 2.4% of a run. [counts](../../../research/campaign/last/logs/blocks.txt).
+== B4-f32
+status: closed: measured
+cpu: its own line passed: the f32 error has 1e-7 of level 1's variance at 24 bits and 5e-4 at 18, against 0.01; but it speeds an estimator that is not taken, 1.16 to 1.56x of r2-B4's work
+card: closed with r2-B4: levels do not shorten a card's chain, and on a data-centre card the arithmetic is under half of an evaluation
+best: 1.45 to 1.56x less work than the same levels in f64 at 120 parameters and 1.5 to 3 mV (counted, real BSIM4)
+head: DISCARDED with r2-B4 (it works; what it speeds does not)
+reopen: With r2-B4: many parameters, mismatch under some 3 mV; there the f32 level is free to take
+note: Run on the amplifier's offset with real BSIM4, 10 and 120 parameters, 1.5 to 7.5 mV. The bias it needs to remove is tiny: one or two samples in f64 pay for it. It takes 1.2 to 1.6x off the work of the levels. The levels themselves beat plain control variates (r1-A5) only at 120 parameters: 1.9 to 3.2x with f32 at 1.5 to 3 mV, 0.12x at 7.5 mV, and never at 10 parameters. That window is where both reopen together. [counts](../../../research/campaign/last/logs/single.txt).
+== r2-B4f32
+status: closed: measured
+cpu: one idea with B4-f32: its line passed (at most 5e-4 against 0.01), closed with the estimator it speeds
+card: closed with r2-B4: levels do not shorten a card's chain
+best: 1.45 to 1.56x less work than the same levels in f64 at 120 parameters and 1.5 to 3 mV (counted, real BSIM4)
+head: DISCARDED with r2-B4 (it works; what it speeds does not)
+note: One idea with B4-f32, run there: the f32 level holds, and r2-B4 stays off by default.
+== R4-LANESET
+status: planned
+cpu: taken for ensembles of operating points: gathering 8,192 lanes takes 5.2 ms on one thread, 0.63 us a lane, 8.7% of the run on 4 cores (measured), over its line of 2%. Nothing for transients, whose lanes run for hundreds of us
+card: open, run B: there the host's set-up stands beside the card's time, 1.6 s of 6.6 in ESpice; at the core's 0.63 us a lane it would be 5 ms
+best: 0.63 us a lane in the core against about 250 in ESpice (measured, two machines)
+head: TAKEN (a small item of the lane batches)
+note: The host's half is measured: the bench's ensemble at 8,192 lanes of 27 unknowns, 59 ms on 4 cores, of which 5.2 ms (3.6 to 7.1) gather queries into lanes on one thread. ESpice's 2 seconds do not exist here. Dealing the gather out over the pool saves at most 6.5% of such a run, so it is small and belongs to the ensemble's step of the plan. [bench](../../../research/campaign/last/logs/lanes.txt).
+== lin-compressed
+status: closed: argued
+cpu: closed by bound: the held factor is in f32 already (D-K18), an entry of 8 bytes with its index; 16 bits would make it 6, at most 1.33x and only where a factor leaves L2, which none of the testbed's does; loss under f32 is refused for the basis (cp-apply)
+card: closed by bound: 16 bits in the blocks' inverses save 0.4 to 0.7% of the loop (priced, H100 and A100)
+best: 0.4 to 0.7% of the card's loop (priced)
+head: DISCARDED (f32 took what there was)
+reopen: a layout whose held factor is several times L2, on many cores: then 16-bit values with the sweep's index
+note: Nobody held it for three rounds; the parts are now priced. The basis: f64 only while a polynomial is learned, f32 there gave a runaway round (r3-product). The blocks' inverses: f32 changes no count, 16 bits would save another 0.08 to 0.17 ms of 17 to 29 (priced). A lossy factor: half of an entry is its index, so halving the value saves a quarter of the bytes, and only of what streams from beyond L2.
+== D-P10
+status: closed: measured
+cpu: cannot exist: the calibration times a kernel on this very processor in a second
+card: closed as written, measured: a count of operations fitted on one card misses the other by 1.95x, line 1.5. A count of bytes, spilled registers included, hits both without a fit: 0.42 against 0.441 ns on an H100, 0.78 against 0.754 on an A100
+best: operations off by 1.95x; bytes with the spills off by 1.05x and 1.03x (BSIM4 on two cards)
+head: DISCARDED as a count of operations (a count of bytes with the spills works on the two cards we have)
+reopen: a second kernel timed on a card, to test the count of bytes that this one only suggests
+note: Tested on the pair the card batch measured. By operations BSIM4 should take 0.15 ns on an H100 and 0.5 on an A100; it takes 0.441 and 0.754, and no one factor joins them. What does is memory: 232 bytes in and out and 504 or 528 spilled a thread, written and read, at the measured copy rate. One kernel is one point, so this is a lead for the planner and not a rule. **It says where the time goes:** four fifths of those bytes are spills. A kernel that fits its registers could approach 0.15 to 0.2 ns on an H100, at most a tenth of the loop there (R4-K4 is the check that would watch it). [arithmetic](../../../research/campaign/last/logs/census.txt).
+== r5-jump
+status: closed: measured
+cpu: closed, measured: with two teams of 4 on 4 processors a barrier takes 11 to 13 us with the clock's jump, 7 to 10 by yielding after 2 us, 3.2 to 4.0 by sleeping after 2 us, 190 to 960 by spinning on
+card: cannot exist: a card's threads are not taken away
+best: sleep after 2 us: 3.2 to 4.0 us a barrier shared, 0.59 to 0.65 alone against 0.46 to 0.75 for a bare spin
+head: DISCARDED (sleeping after 2 us is 3 times better and needs no clock)
+reopen: None
+note: Run on a 4-processor runner, three turns. The jump is seen (6 to 9 times a run) and helps, but a plain rule does better: pause for 2 us, then sleep on the barrier's word. Shared, it is 3 times faster than the jump; alone it costs about 0.1 us a barrier. **For the awake team:** a pure spinner loses 60 to 300 times as soon as another program takes one processor, so the rule belongs in it from the start. [times](../../../research/campaign/last/logs/jump.txt).
+== r5-eval-PSP
+status: planned
+cpu: taken, waits for VerA: 180 ns a transistor against 1,440 (measured in the core), under its line of 250; 178 of 5,000 points give a derivative that is not a number, cause found, request 48
+card: taken with it: the same kernel is what a card compiles (CORE-46); not compiled for one yet
+best: 180 against 1,440 ns (measured in the core, DECISIONS VK7)
+head: TAKEN (fast enough; waits for request 48 to VerA)
+note: The reason that commit 0c32a9e did not give is in DECISIONS VK7: a root of a negative number in an arm that a product switches off. Its time passes the line. Nothing is left to test here until VerA follows liveness through products (request 48); then the 5,000 points decide.
+== cA12-mor2
+status: closed: argued
+cpu: closed by its exact sister, built and measured: r5s-S7 takes 5.4x of the linear part on `tran_post_2k` with the same steps, iterations and error, where 4.6x was the bound counted for any reduction; ladder interiors are 3 to 7% of a real layout's nodes, and TICER, also inexact, saved under 5% of the linear work there
+card: closed by bound: 1 to 4% fewer applications (counted)
+best: none; exact elimination leaves it nothing on ladders
+head: DISCARDED for speed (its vector fitting is a feature)
+reopen: an S-parameter element, which is a feature: the core would need a block with poles and its own states
+note: Three things in one row. Balanced truncation and a trained nonlinear model buy speed with error, on networks where exact elimination now takes all of it (r5s-S7, measured) or where there are no ladders to reduce. Vector fitting is how sampled S-parameters could enter a transient at all: a feature, with no plan step.
+== lin-sketch
+status: closed: argued
+cpu: closed: it computes a port reduction more cheaply, and the reduced network is what loses: 1.15x more work than the sparse one (r3-port, counted)
+card: closed by bound: 1 to 4% fewer applications (counted)
+best: none
+head: DISCARDED (the result it would compute faster is not wanted)
+reopen: None
+note: Random projections find the same few ports' behaviour for less set-up. The set-up was never the trouble: a network reduced to its ports is dense, and dearer than the sparse one it replaces (r3-port, lin-port-reduction).
