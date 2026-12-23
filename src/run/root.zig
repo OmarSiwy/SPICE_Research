@@ -279,7 +279,7 @@ const Spine = struct {
                     .sweep = @hasDecl(A, "sweeps"),
                     .rows_in_lanes = topology.lanes != null,
                     .lane_operations = if (topology.lanes) |*laid| laid.whole.counts.operations else 0,
-                    .lane_longest = if (topology.lanes) |*laid| if (laid.shared) |*shared| shared.counts.longest else 0 else 0,
+                    .lane_longest = if (topology.lanes) |*laid| if (laid.shared.len > 0) laid.shared[laid.shared.len - 1].counts.longest else 0 else 0,
                     .held_entries = if (topology.held) |*held| held.entries else null,
                     .fixed_nodes = topology.fixed_nodes,
                     .chooses_start = chooses_start,
@@ -332,8 +332,8 @@ const Spine = struct {
                     },
                     .form = @enumFromInt(@intFromEnum(placed.where.solve_form)),
                     .schedule = if (form_schedule.*) |*built| built else null,
-                    // A pin of shared on one worker, or on a matrix too small to cut, is the whole plan.
-                    .lanes = if (placed.where.ordering != .independent_sets) null else if (placed.where.thin_factor == .shared and topology.lanes.?.shared != null) &topology.lanes.?.shared.? else &topology.lanes.?.whole,
+                    // A pin of shared on one worker, or on a matrix too small to cut, finds no layout and is one worker's.
+                    .lanes = if (placed.where.ordering == .independent_sets) .{ .whole = &topology.lanes.?.whole, .shared = if (placed.where.thin_factor == .shared) topology.lanes.?.shared else &.{} } else null,
                 };
                 const member: direct.Member = switch (placed.what.linear) {
                     .sparse_lu => .{ .sparse_lu = exact },

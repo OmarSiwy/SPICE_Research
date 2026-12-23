@@ -710,7 +710,7 @@ test "a thin system under any numbering solves to a small residual, and every gr
 test "a circuit factored by a crew has the bits it has on one worker, however many share it" {
     // Oracle: the plan of one worker, itself checked above against the residual: solution,
     // verdict and growth bit for bit, for plans of 2, 3, 4 and 7 units on pools of 1 to 7
-    // workers. Chains of 420 to 1,700 unknowns, wires and rails among them, numbered at
+    // workers, which change between a factor and its solve and between two factors. Chains of 420 to 1,700 unknowns, wires and rails among them, numbered at
     // random; every fifth has a NaN planted, which must fail the factor on any worker.
     const gpa = testing.allocator;
     const exec = @import("exec");
@@ -753,7 +753,8 @@ test "a circuit factored by a crew has the bits it has on one worker, however ma
                     if (spoiled) continue;
                     try testing.expectEqual(@as(u64, @bitCast(alone.growth)), @as(u64, @bitCast(many.rows.growth)));
                     @memcpy(x[n..], chain.rhs);
-                    many.solve(&shared, x[n..], &pool);
+                    var fewer = pool.first(1 + random.uintLessThan(u32, workers));
+                    many.solve(&shared, x[n..], &fewer);
                     try testing.expectEqualSlices(u64, @ptrCast(x[0..n]), @ptrCast(x[n..]));
                 }
             }

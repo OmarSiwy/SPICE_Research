@@ -33,7 +33,7 @@ pub const Exact = struct {
     /// The thin factor's rows laid out in lanes: how a batch is then
     /// factored and solved, `symbolic` the fallback of a lane whose pivot
     /// fails there. Only under replay.
-    lanes: ?*const thin.Plan = null,
+    lanes: ?thin.Layouts = null,
 };
 
 /// The factors of one lane batch and, under a rounding-class form, the
@@ -54,7 +54,7 @@ pub const Numeric = struct {
         var numeric: sparse_lu.Numeric = try .init(gpa, lane_count);
         errdefer numeric.deinit(gpa);
         if (part.form == .replay) {
-            return .{ .factor = numeric, .form = .replay, .lanes = if (part.lanes) |plan| try .init(gpa, plan, lane_count) else null };
+            return .{ .factor = numeric, .form = .replay, .lanes = if (part.lanes) |layouts| try .init(gpa, layouts, lane_count) else null };
         }
         assert(part.lanes == null);
         // The form runs on the order's own structure alone: a lane that has it must find it there.

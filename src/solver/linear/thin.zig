@@ -10,11 +10,13 @@
 //!
 //! Contents:
 //! - `pub const Plan`: the lane plan at this host's width.
+//! - `pub const Layouts = struct`: a thin matrix's plan, and the same rows laid out for crews.
+//!     - `pub fn under(layouts: Layouts, workers: u32) ?usize`
 //! - `pub const Numeric = struct`: a batch's factors.
-//!     - `pub fn init(gpa: Allocator, plan: *const Plan, lane_count: u32) Allocator.Error!Numeric`
+//!     - `pub fn init(gpa: Allocator, layouts: Layouts, lane_count: u32) Allocator.Error!Numeric`
 //!     - `pub fn deinit(numeric: *Numeric, gpa: Allocator) void`
-//!     - `pub fn factor(numeric: *Numeric, plan: *const Plan, symbolic: *const sparse_lu.Symbolic, values: []const f64, accuracy: core.Accuracy, singular: []bool, growth: []f64, gpa: Allocator, pool: *exec.Pool, width: exec.Width) Allocator.Error!u64`
-//!     - `pub fn solve(numeric: *Numeric, plan: *const Plan, rhs: []f64, pool: *exec.Pool, width: exec.Width) void`
+//!     - `pub fn factor(numeric: *Numeric, layouts: Layouts, symbolic: *const sparse_lu.Symbolic, values: []const f64, accuracy: core.Accuracy, singular: []bool, growth: []f64, gpa: Allocator, pool: *exec.Pool, width: exec.Width) Allocator.Error!u64`
+//!     - `pub fn solve(numeric: *Numeric, layouts: Layouts, rhs: []f64, pool: *exec.Pool, width: exec.Width) void`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -28,13 +30,33 @@ const row_lanes = sparse_lu.row_lanes;
 /// The lane plan at this host's width.
 pub const Plan = row_lanes.Plan(row_lanes.host_width);
 
-/// A batch's factors on a `Plan`.
+/// The plan of a thin matrix, and its rows laid out for crews: one lane
+/// takes at every factor the layout for the workers it has then, so nothing is
+/// tied to a count that may change between two steps.
+pub const Layouts = struct {
+    whole: *const Plan,
+    /// By ascending count of workers, from two on; empty where one worker makes the factor.
+    shared: []const Plan = &.{},
+
+    /// The layout for the most workers `workers` can fill, null for the whole plan.
+    pub fn under(layouts: Layouts, workers: u32) ?usize {
+        var found: ?usize = null;
+        for (layouts.shared, 0..) |*plan, index| {
+            if (plan.shared.?.cut.shares.units <= workers) found = index;
+        }
+        return found;
+    }
+};
+
+/// A batch's factors on a matrix's `Layouts`.
 pub const Numeric = struct {
     kernel: union(enum) {
         alone: row_lanes.Numeric(row_lanes.host_width),
-        crew: sparse_lu.lane_crew.Numeric(row_lanes.host_width),
         batch: sparse_lu.lane_batch.Numeric(row_lanes.host_width),
     },
+    /// One lane's planes for each shared layout, and which of them holds the last factor; null for `kernel`.
+    crews: []Crew,
+    crewed: ?usize = null,
     /// Per lane: its general factor, made at its first refusal, and whether
     /// the last factor is it.
     own: []?sparse_lu.Numeric,
@@ -42,10 +64,21 @@ pub const Numeric = struct {
     /// One lane's slot values, then one lane's right-hand side; empty until a refusal.
     scratch: []f64 = &.{},
 
-    /// Allocates the factors of `lane_count` lanes on `plan`. Caller owns
+    const Crew = sparse_lu.lane_crew.Numeric(row_lanes.host_width);
+
+    /// Allocates the factors of `lane_count` lanes on `layouts`. Caller owns
     /// the result and must `deinit` it with `gpa`.
-    pub fn init(gpa: Allocator, plan: *const Plan, lane_count: u32) Allocator.Error!Numeric {
+    pub fn init(gpa: Allocator, layouts: Layouts, lane_count: u32) Allocator.Error!Numeric {
         assert(lane_count >= 1);
+        const plan = layouts.whole;
+        const crews = try gpa.alloc(Crew, if (lane_count == 1) layouts.shared.len else 0);
+        errdefer gpa.free(crews);
+        var made: usize = 0;
+        errdefer for (crews[0..made]) |*crew| crew.deinit(gpa);
+        for (crews, layouts.shared[0..crews.len]) |*crew, *shared| {
+            crew.* = try .init(gpa, shared);
+            made += 1;
+        }
         const own = try gpa.alloc(?sparse_lu.Numeric, lane_count);
         errdefer gpa.free(own);
         @memset(own, null);
@@ -53,7 +86,8 @@ pub const Numeric = struct {
         errdefer gpa.free(refused);
         @memset(refused, true);
         return .{
-            .kernel = if (lane_count > 1) .{ .batch = try .init(gpa, plan, lane_count) } else if (plan.shared != null) .{ .crew = try .init(gpa, plan) } else .{ .alone = try .init(gpa, plan) },
+            .kernel = if (lane_count == 1) .{ .alone = try .init(gpa, plan) } else .{ .batch = try .init(gpa, plan, lane_count) },
+            .crews = crews,
             .own = own,
             .refused = refused,
         };
@@ -64,6 +98,8 @@ pub const Numeric = struct {
         switch (numeric.kernel) {
             inline else => |*member| member.deinit(gpa),
         }
+        for (numeric.crews) |*crew| crew.deinit(gpa);
+        gpa.free(numeric.crews);
         for (numeric.own) |*maybe| if (maybe.*) |*general| general.deinit(gpa);
         gpa.free(numeric.own);
         gpa.free(numeric.refused);
@@ -72,25 +108,27 @@ pub const Numeric = struct {
     }
 
     /// Factors every lane's matrix, slot values in
-    /// `values[laneIndex(slot, lane, lane_count)]`, on `plan`, and each lane
+    /// `values[laneIndex(slot, lane, lane_count)]`, on `layouts`, and each lane
     /// it refuses on `symbolic`, the general factor's symbolic step of the
     /// same pattern. Writes per lane whether it has no usable factor into
     /// `singular` and its growth into `growth`; returns the operations done.
     /// Allocates only for a refused lane. Errors: `OutOfMemory`, after which
     /// no lane's factor is to be used.
-    pub fn factor(numeric: *Numeric, plan: *const Plan, symbolic: *const sparse_lu.Symbolic, values: []const f64, accuracy: core.Accuracy, singular: []bool, growth: []f64, gpa: Allocator, pool: *exec.Pool, width: exec.Width) Allocator.Error!u64 {
+    pub fn factor(numeric: *Numeric, layouts: Layouts, symbolic: *const sparse_lu.Symbolic, values: []const f64, accuracy: core.Accuracy, singular: []bool, growth: []f64, gpa: Allocator, pool: *exec.Pool, width: exec.Width) Allocator.Error!u64 {
         const lane_count = numeric.own.len;
+        const plan = layouts.whole;
         assert(singular.len == lane_count and growth.len == lane_count);
         assert(symbolic.n == plan.n);
         var operations = plan.counts.operations * lane_count;
-        switch (numeric.kernel) {
+        numeric.crewed = if (numeric.crews.len > 0) layouts.under(pool.workerCount()) else null;
+        if (numeric.crewed) |index| {
+            const crew = &numeric.crews[index];
+            numeric.refused[0] = !crew.factor(&layouts.shared[index], values, accuracy.pivtol, pool);
+            growth[0] = crew.rows.growth;
+        } else switch (numeric.kernel) {
             .alone => |*member| {
                 numeric.refused[0] = !member.factor(plan, values, accuracy.pivtol);
                 growth[0] = member.growth;
-            },
-            .crew => |*member| {
-                numeric.refused[0] = !member.factor(plan, values, accuracy.pivtol, pool);
-                growth[0] = member.rows.growth;
             },
             .batch => |*member| {
                 member.factor(plan, values, accuracy.pivtol, growth, pool, width);
@@ -115,12 +153,14 @@ pub const Numeric = struct {
 
     /// Solves every lane's `A x = rhs` in place on its last factor,
     /// `rhs[laneIndex(row, lane, lane_count)]`. Allocates nothing.
-    pub fn solve(numeric: *Numeric, plan: *const Plan, rhs: []f64, pool: *exec.Pool, width: exec.Width) void {
+    pub fn solve(numeric: *Numeric, layouts: Layouts, rhs: []f64, pool: *exec.Pool, width: exec.Width) void {
         const lane_count = numeric.own.len;
+        const plan = layouts.whole;
         assert(rhs.len == plan.n * lane_count);
-        switch (numeric.kernel) {
+        if (numeric.crewed) |index| {
+            if (!numeric.refused[0]) numeric.crews[index].solve(&layouts.shared[index], rhs, pool);
+        } else switch (numeric.kernel) {
             .alone => |*member| if (!numeric.refused[0]) member.solve(plan, rhs),
-            .crew => |*member| if (!numeric.refused[0]) member.solve(plan, rhs, pool),
             .batch => |*member| member.solve(plan, rhs, pool, width),
         }
         for (numeric.refused, numeric.own, 0..) |refused, *own, lane| {
@@ -155,10 +195,10 @@ test "a lane the plan's order refuses solves as it does alone, refusal after ref
     const lane_count = 11;
     var pool: exec.Pool = try .init(gpa, testing.io, 2);
     defer pool.deinit(gpa);
-    var many: Numeric = try .init(gpa, &plan, lane_count);
+    var many: Numeric = try .init(gpa, .{ .whole = &plan }, lane_count);
     defer many.deinit(gpa);
     var alone: [lane_count]Numeric = undefined;
-    for (&alone) |*one| one.* = try .init(gpa, &plan, 1);
+    for (&alone) |*one| one.* = try .init(gpa, .{ .whole = &plan }, 1);
     defer for (&alone) |*one| one.deinit(gpa);
     const swamped = [_][]const usize{ &.{1}, &.{ 1, 4 }, &.{4} };
     for (swamped, 0..) |refused, round| {
@@ -182,8 +222,8 @@ test "a lane the plan's order refuses solves as it does alone, refusal after ref
         var x = rhs;
         var singular: [lane_count]bool = undefined;
         var growth: [lane_count]f64 = undefined;
-        _ = try many.factor(&plan, &symbolic, &values, .{}, &singular, &growth, gpa, &pool, .w4);
-        many.solve(&plan, &x, &pool, .w4);
+        _ = try many.factor(.{ .whole = &plan }, &symbolic, &values, .{}, &singular, &growth, gpa, &pool, .w4);
+        many.solve(.{ .whole = &plan }, &x, &pool, .w4);
         for (&alone, 0..) |*one, lane| {
             var own: [4]f64 = undefined;
             for (&own, 0..) |*value, slot| value.* = values[laneIndex(slot, lane, lane_count)];
@@ -192,8 +232,8 @@ test "a lane the plan's order refuses solves as it does alone, refusal after ref
             const g = y[1];
             var own_singular: [1]bool = undefined;
             var own_growth: [1]f64 = undefined;
-            _ = try one.factor(&plan, &symbolic, &own, .{}, &own_singular, &own_growth, gpa, &pool, .w1);
-            one.solve(&plan, &y, &pool, .w1);
+            _ = try one.factor(.{ .whole = &plan }, &symbolic, &own, .{}, &own_singular, &own_growth, gpa, &pool, .w1);
+            one.solve(.{ .whole = &plan }, &y, &pool, .w1);
             try testing.expectEqual(own_singular[0], singular[lane]);
             try testing.expectEqual(lane == 7, singular[lane]);
             const expected = lane == 7 or std.mem.findScalar(usize, refused, lane) != null;

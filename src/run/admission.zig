@@ -15,7 +15,7 @@
 //!
 //! Contents:
 //! - `pub const LanePlan`: the thin factor's rows laid out in lanes for this host.
-//! - `pub const Laid = struct`: that plan, and the one its workers share.
+//! - `pub const Laid = struct`: that plan, and those that workers share.
 //!     - `pub fn deinit(laid: *Laid, gpa: Allocator) void`
 //! - `pub fn lanesOf(gpa: Allocator, pattern: Pattern, incumbent: sparse_lu.Counts, overrides: plan.Overrides, contract: plan.Contract, queries: []const core.Query, workers: u32) sparse_lu.Error!?Laid`
 //! - `pub fn lanesMayPay(unknowns: u32, incumbent: sparse_lu.Counts) bool`, `pub fn lanesPay(unknowns: u32, incumbent: sparse_lu.Counts, lanes: sparse_lu.row_lanes.Counts) bool`
@@ -51,15 +51,20 @@ const Circuit = core.circuit.Circuit;
 /// The thin factor's rows laid out in lanes for this host.
 pub const LanePlan = sparse_lu.row_lanes.Plan(sparse_lu.row_lanes.host_width);
 
-/// The thin factor's plan, and the same rows laid out for the session's
-/// workers where one lane's transient may have them all.
+/// The thin factor's plan, and the same rows laid out for two workers and
+/// more, up to the session's, where one lane's transient may have them.
 pub const Laid = struct {
     whole: LanePlan,
-    shared: ?LanePlan = null,
+    /// By ascending count of workers, each with a shorter longest way than the one before.
+    shared: []const LanePlan = &.{},
 
-    /// Frees both with the `gpa` that built them.
+    /// Frees all with the `gpa` that built them.
     pub fn deinit(laid: *Laid, gpa: Allocator) void {
-        if (laid.shared) |*shared| shared.deinit(gpa);
+        for (laid.shared) |plan_of| {
+            var shared = plan_of;
+            shared.deinit(gpa);
+        }
+        gpa.free(laid.shared);
         laid.whole.deinit(gpa);
         laid.* = undefined;
     }
@@ -204,7 +209,7 @@ pub fn dissectionThatPays(gpa: Allocator, pattern: Pattern, incumbent: *const sp
 /// contract without rounding class, on a factor too thick for the order
 /// (`incumbent`, minimum degree's counts), where no query refactors often, or
 /// where too few rows are alike. A pin of the order builds it on any pattern.
-/// Beside it the plan for `workers` workers, where they may share it. Allocates
+/// Beside it the layouts for up to `workers` workers, where they may share it. Allocates
 /// from `gpa`. Errors: `OutOfMemory`, `StructurallySingular`.
 pub fn lanesOf(gpa: Allocator, pattern: Pattern, incumbent: sparse_lu.Counts, overrides: plan.Overrides, contract: plan.Contract, queries: []const core.Query, workers: u32) sparse_lu.Error!?Laid {
     const pinned = overrides.ordering == .independent_sets;
@@ -223,8 +228,8 @@ pub fn lanesOf(gpa: Allocator, pattern: Pattern, incumbent: sparse_lu.Counts, ov
         made.deinit(gpa);
         return null;
     }
-    const units = sparse_lu.lane_cut.unitsOf(workers, pattern.unknownCount());
-    if (units > 1 and mayShare(made.whole.counts.operations, units, overrides, queries)) made.shared = try .of(gpa, &order, units);
+    const most = sparse_lu.lane_cut.unitsOf(workers, pattern.unknownCount());
+    if (most > 1 and mayShare(made.whole.counts.operations, most, overrides, queries)) made.shared = try sharedOf(gpa, &order, made.whole.counts.operations, most, overrides.thin_factor == .shared);
     return made;
 }
 
@@ -362,6 +367,26 @@ fn mayShare(operations: u64, units: u32, overrides: plan.Overrides, queries: []c
     if (transients != 1 or (overrides.window orelse 1) != 1) return false;
     if (overrides.thin_factor) |pin| return pin == .shared;
     return plan.sharingPays(operations, operations / units);
+}
+
+/// The rows of `order` laid out for 2, 4, 8 ... and `most` workers: those
+/// that repay their meetings against all `operations` on one worker, and are shorter than
+/// the ones for fewer; under a pin the shorter ones whatever they repay. Caller owns the list and each of it.
+fn sharedOf(gpa: Allocator, order: *const sparse_lu.row_lanes.Order, operations: u64, most: u32, pinned: bool) Allocator.Error![]const LanePlan {
+    assert(most >= 2);
+    var list: std.ArrayList(LanePlan) = .empty;
+    errdefer {
+        for (list.items) |*made| made.deinit(gpa);
+        list.deinit(gpa);
+    }
+    var units: u32 = 2;
+    while (true) : (units = @min(most, 2 * units)) {
+        try list.ensureUnusedCapacity(gpa, 1);
+        var made: LanePlan = try .of(gpa, order, units);
+        const shorter = if (list.getLastOrNull()) |before| made.counts.longest < before.counts.longest else true;
+        if (shorter and (pinned or plan.sharingPays(operations, made.counts.longest))) list.appendAssumeCapacity(made) else made.deinit(gpa);
+        if (units == most) return list.toOwnedSlice(gpa);
+    }
 }
 
 /// Whether `query`'s analysis refactors often enough to repay a plan, which
