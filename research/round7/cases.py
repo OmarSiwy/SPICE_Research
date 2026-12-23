@@ -6,6 +6,8 @@
 race_<n>     my own: pairs of inverter paths of nearly equal delay race into a latch of two NAND gates, whose outputs drive six
              more inverters each. The delays differ by a few ps, one way or the other, so that a crude copy of the circuit
              lets some latches fall to the wrong side. Two races a run.
+adders_9k    the ghost's second line: eight 32-bit ripple adders of NAND gates at 0.8 V, whose carry runs through 64 levels.
+u_ring_10k   the same: 190 free rings of unlike lengths (letter evaluations' unseen deck, new to the ghost).
 digital_pll_use   the layout as the chip uses it (campaign/matrix/in_use.py, branch rest), from the start that batch settled.
 """
 import json, os, sys
@@ -41,6 +43,29 @@ def race(pairs):
     return compare.with_analysis(d, ("tran", 10e-12, 2e-9))
 
 
+def adders(words=8, bits=32):
+    """Every word adds two numbers whose bits switch at one clock or stay; the carry of one word's top bit is nobody's."""
+    d = compare.Description()
+    d.vdc("vdd", "vdd", "0", compare.SUPPLY)
+    for k in range(4): d.vpulse(f"vp{k}", f"p{k}", "0", 0.0, compare.SUPPLY, (40 + 170 * k) * 1e-12, 20e-12, 20e-12, (700 + 90 * k) * 1e-12, (1500 + 180 * k) * 1e-12)
+    for w in range(words):
+        carry = f"p{w % 4}"
+        for b in range(bits):
+            t, x, y = f"w{w}b{b}", f"p{(w + b * 3 + 1) % 4}" if b % 5 == w % 5 else "vdd", "0" if b % 7 else f"p{(w + 2) % 4}"
+            y = "vdd" if y == "0" and x != "vdd" and b % 2 else y
+            d.nand2(x, y, t + "a"); d.nand2(x, t + "a", t + "b"); d.nand2(y, t + "a", t + "c"); d.nand2(t + "b", t + "c", t + "p")
+            d.nand2(t + "p", carry, t + "d"); d.nand2(t + "p", t + "d", t + "e"); d.nand2(carry, t + "d", t + "f"); d.nand2(t + "e", t + "f", t + "s")
+            d.nand2(t + "a", t + "d", t + "o")
+            carry = t + "o"
+    return compare.with_analysis(d, ("tran", 10e-12, 2e-9))
+
+
+def unseen(name):
+    sys.path[:0] = [os.path.join(RESEARCH, "campaign", "evaluations")]
+    import own
+    return own.at_supply(0.8, adders) if name == "adders_9k" else own.UNSEEN[name]()
+
+
 def layout_in_use(name):
     sys.path[:0] = [os.path.join(RESEARCH, "campaign", "matrix")]
     import designs, in_use, layouts, subprocess
@@ -59,7 +84,7 @@ def layout_in_use(name):
 
 if __name__ == "__main__":
     shared = cases.describe
-    cases.describe = lambda name: race(max(2, round(int(name[5:].replace("k", "000")) / 64))) if name.startswith("race_") else shared(name)
+    cases.describe = lambda name: unseen(name) if name in ("adders_9k", "u_ring_10k") else race(max(2, round(int(name[5:].replace("k", "000")) / 64))) if name.startswith("race_") else shared(name)
     cases.RECORD = os.path.join(cases.DATA, "round7-b.json")
     known = json.load(open(os.path.join(RESEARCH, "testbed", "cases.json")))
     for name in sys.argv[1:]:

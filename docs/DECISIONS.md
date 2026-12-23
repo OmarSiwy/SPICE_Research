@@ -4354,6 +4354,19 @@ clock at 2, 8 or 16 units); waiters that never yield (2% at best).
 costs about half of that. New prices would hold more circuits; that is a change of
 its own, with its own counts and times.
 
+**HF8. A factor keeps its columns and is laid out for every number of workers it meets.**
+The sweeps were laid out for the workers there were when a factor was made, and a
+solve took no more than that: a factor made on one worker was swept by one
+for good. A run that tries how many workers a solve is worth (KR6) would
+have compared one with one. A factor now keeps L (`sweeps.zig`), and the first
+solve with another number of workers lays it out for them, as many making it.
+*Alternative:* one layout, for the most workers, walked by any number. It needs
+nothing kept, and costs one worker 5 to 9% of its sweeps, since a set's rows
+fill fewer whole slices. The columns take less than a second layout, and a run
+that settles on one number has one.
+*The line* (the lead's, before the code): any change of the number between
+steps keeps the bits, one worker within 1%.
+
 ## Replay on a budget (`ce-budget`; branch `replay`)
 
 **RB1. Replay is a third bypass, and what it keeps has planes of its own.**
@@ -4395,6 +4408,26 @@ not bit-equal bypass, whose skipped element has the same inputs and so the
 same answer as before. Those evaluated report through `kernel.moved`, and a
 safety build walks all of them and compares.
 A model with memory from step to step does not replay: BSIM4 has none (VK10).
+
+**RB5. Chosen by the planner, replay steps back; only a pin of both is refused.**
+A run that nobody asked to replay must not fail because it would. So the
+planner leaves replay out, and the plan's reason says it, where a
+batch asks for or holds what it was not judged with: ngspice's own point
+(`Reason.ngspice_point_asked`); another grid or method than ngspice's trapezoid,
+watched crossings, the step machine, a pinned window of steps, or a model that
+keeps state (`Reason.replay_not_judged`). What the rows ask is one feature,
+`Features.replay_bar`, read from every transient row of the session and not
+from those of one batch, so that no row's point depends on how the rows are
+cut into batches. A pin of replay still runs on another grid, with another
+method or with crossings; beside the step machine or a window over one step it
+is refused (`PinNotApplicable`): the window used to be dropped without a word.
+The planner counts the transistors that replay takes by asking replay
+(`assembly.canReplay`), not by the model's name: a BSIM4 card with nodes
+of its own is evaluated whole. Recording for transient noise is not in the list:
+no analysis of the core asks for it yet. Steps report the evaluations of
+their own lane; a batch of several used to report all of them on each.
+It starts at 500 transistors. Speed would allow 200, the fewest timed; it stays
+because under it the accuracy of the published point was the worry.
 
 
 **TW11. A window's lane asks for as much memory wherever that memory lies.**

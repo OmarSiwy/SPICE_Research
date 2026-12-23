@@ -1,4 +1,6 @@
-"""Runs 2 and 3 on Modal with one command: `modal run --detach modal_cards.py`, or this file's text through the Modal tool.
+"""REPLACED by ../first/first_run.py (23 Dec), which needs no build machine and carries these programs too. Not to be started.
+
+Runs 2 and 3 on Modal with one command: `modal run --detach modal_cards.py`, or this file's text through the Modal tool.
 
 A CPU container builds everything, then an H100 and an A100 run it, then each again on a second container. Results:
 volume cc-card, runs/<card>-<1|2>.txt; `modal volume get cc-card runs`, then `judge.py runs/*.txt`.

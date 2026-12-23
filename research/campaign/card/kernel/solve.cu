@@ -1,6 +1,6 @@
 // Card run 2: the linear system of one window of logic_10k, solved on the card as cg-couple does on the host: GMRES over
 // all steps at once, preconditioned by blocks of at most two unknowns, each coupled in time. Input: cg-couple's snapshot.
-//   solve <snapshot> [repeats]
+//   solve <snapshot> [repeats]       g++ -O2 -std=c++17 -x c++ -o solve solve.cu checks it on a processor: the same kernels, thread after thread
 // Kill line, before the first run: over 100 us an application on an H100 at width 32; or another number of iterations than
 // the host's by more than one, or a true residual over 1.1 times the stop.
 #include <algorithm>
@@ -8,10 +8,29 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <vector>
-#include <cuda_runtime.h>
 typedef double R;
+#ifdef __CUDACC__
+#include <cuda_runtime.h>
 #define ok(e) do { cudaError_t c_ = (e); if (c_ != cudaSuccess) { std::fprintf(stderr, "%s: %s\n", #e, cudaGetErrorString(c_)); std::exit(1); } } while (0)
+#define RUN(kernel, groups, ...) kernel<<<groups, PER>>>(__VA_ARGS__)
+#else       // a kernel's body once for every thread of every block; what a block does together is written out below
+struct Place { int x; }; static Place blockIdx, threadIdx, blockDim{256};
+#define __global__ static
+#define __device__ static
+#define __forceinline__ inline
+#define ok(e) do { e; } while (0)
+#define RUN(kernel, groups, ...) do { const int g_ = groups; for (blockIdx.x = 0; blockIdx.x < g_; blockIdx.x++) for (threadIdx.x = 0; threadIdx.x < PER; threadIdx.x++) kernel(__VA_ARGS__); } while (0)
+enum { cudaMemcpyHostToDevice, cudaMemcpyDeviceToHost };
+struct cudaDeviceProp { const char* name; };
+static int cudaGetDeviceProperties(cudaDeviceProp* p, int) { p->name = "processor (a check, its times mean nothing)"; return 0; }
+template <class T> static int cudaMalloc(T** p, size_t bytes) { *p = (T*)std::calloc(bytes + 8, 1); return 0; }
+template <class T> static int cudaHostAlloc(T** p, size_t bytes, int) { return cudaMalloc(p, bytes); }
+static int cudaMemcpy(void* to, const void* from, size_t bytes, int) { std::memcpy(to, from, bytes); return 0; }
+static int cudaMemcpyAsync(void* to, const void* from, size_t bytes, int way) { return cudaMemcpy(to, from, bytes, way); }
+static int cudaDeviceSynchronize() { return 0; }
+#endif
 const int PARTS = 64, MOST = 48, PER = 256;   // partial sums a dot product, in one order so that the bits repeat; basis; threads a block
 
 struct View {                            // lanes of an unknown (or entry) adjacent: [row * W + lane]
@@ -55,6 +74,7 @@ __global__ void through_time(View s) {   // one thread a row
         s.w[e] = (s.gz[e] + current) * s.scale[e];
     }
 }
+#ifdef __CUDACC__
 // Dot products of w with vectors 0..j and, when `self`, with itself as vector j + 1: a block for each (vector, part).
 __global__ void dots(View s, int j, R *out) {
     __shared__ R cell[PER];
@@ -76,6 +96,22 @@ __global__ void leave(View s, int j, const R *parts, int last) {
     else s.w[e] = t;
 }
 __global__ void nothing() {}
+#define DOTS(groups, ...) RUN(dots, groups, __VA_ARGS__)
+#define LEAVE(...) RUN(leave, groups(size), __VA_ARGS__)
+#else
+static void dots(int groups, View s, int j, R *out) {
+    const size_t size = (size_t)s.n * s.W;
+    for (int g = 0; g < groups; g++) { const int part = g % PARTS, i = g / PARTS; const R *v = i <= j ? s.V + i * size : s.w; R t = 0; for (size_t e = size * part / PARTS; e < size * (part + 1) / PARTS; e++) t += v[e] * s.w[e]; out[g] = t; }
+}
+static void leave(View s, int j, const R *parts, int last) {
+    const size_t size = (size_t)s.n * s.W; std::vector<R> h(j + 2);
+    for (int i = 0; i <= j + last; i++) for (int p = 0; p < PARTS; p++) h[i] += parts[i * PARTS + p];
+    R left = h[j + 1]; for (int k = 0; k <= j; k++) left -= h[k] * h[k];
+    for (size_t e = 0; e < size; e++) { R t = s.w[e]; for (int k = 0; k <= j; k++) t -= h[k] * s.V[k * size + e]; if (last) s.V[(j + 1) * size + e] = left > 0 ? t / sqrt(left) : 0; else s.w[e] = t; }
+}
+#define DOTS(groups, ...) dots(groups, __VA_ARGS__)
+#define LEAVE(...) leave(__VA_ARGS__)
+#endif
 
 int main(int argc, char **argv) {
     FILE *f = argc > 1 ? std::fopen(argv[1], "rb") : nullptr; if (!f) return 2;
@@ -100,7 +136,9 @@ int main(int argc, char **argv) {
         const R d = 1 / (m[0] * m[3] - m[1] * m[2]), v[4] = {m[3] * d, -m[1] * d, -m[2] * d, m[0] * d};
         for (int t = 0; t < 4; t++) { inverse[4 * ((size_t)i * W + k) + t] = v[t]; within[4 * ((size_t)i * W + k) + t] = c[t]; }
     }
+#ifdef __CUDACC__
     ok(cudaSetDeviceFlags(cudaDeviceScheduleSpin));
+#endif
     auto up = [&](const void *p, size_t bytes) { void *d; ok(cudaMalloc(&d, bytes)); ok(cudaMemcpy(d, p, bytes, cudaMemcpyHostToDevice)); return d; };
     auto room = [&](size_t c) { void *d; ok(cudaMalloc(&d, c * 8)); return (R *)d; };
     View s{}; s.n = n; s.W = W; s.blocks = blocks; s.start = (int *)up(start.data(), 4 * start.size()); s.column = (int *)up(column.data(), 4 * column.size()); s.block = (int *)up(block.data(), 4 * block.size());
@@ -119,13 +157,13 @@ int main(int argc, char **argv) {
         std::vector<std::vector<R>> H; std::vector<R> g{first}, cosine, sine; used = 0;
         while (std::fabs(g.back()) > stop * first && used < MOST) {
             const int j = used;
-            precondition<<<groups(blocks), PER>>>(s, j);
-            product<<<groups(size), PER>>>(s, j);
-            through_time<<<groups(n), PER>>>(s);
-            dots<<<(j + 1) * PARTS, PER>>>(s, j, first_parts);
-            leave<<<groups(size), PER>>>(s, j, first_parts, 0);
-            dots<<<(j + 2) * PARTS, PER>>>(s, j, second_parts);
-            leave<<<groups(size), PER>>>(s, j, second_parts, 1);
+            RUN(precondition, groups(blocks), s, j);
+            RUN(product, groups(size), s, j);
+            RUN(through_time, groups(n), s);
+            DOTS((j + 1) * PARTS, s, j, first_parts);
+            LEAVE(s, j, first_parts, 0);
+            DOTS((j + 2) * PARTS, s, j, second_parts);
+            LEAVE(s, j, second_parts, 1);
             ok(cudaMemcpyAsync(near_first, first_parts, 8 * PARTS * (j + 1), cudaMemcpyDeviceToHost)); ok(cudaMemcpyAsync(near_second, second_parts, 8 * PARTS * (j + 2), cudaMemcpyDeviceToHost));
             ok(cudaDeviceSynchronize());
             std::vector<R> c(j + 2); R left = 0; for (int k = 0; k < PARTS; k++) left += near_second[(j + 1) * PARTS + k];
@@ -138,7 +176,11 @@ int main(int argc, char **argv) {
         for (int j = used - 1; j >= 0; j--) { for (int i = j + 1; i < used; i++) g[j] -= H[i][j] * g[i]; g[j] /= H[j][j]; }
         y.assign(g.begin(), g.begin() + used);
     };
+#ifdef __CUDACC__
     const int repeats = argc > 2 ? std::atoi(argv[2]) : 60;
+#else
+    const int repeats = 11;
+#endif
     for (int rep = 0; rep < repeats; rep++) { ok(cudaMemcpy(s.V, r0.data(), 8 * size, cudaMemcpyHostToDevice)); ok(cudaDeviceSynchronize()); const double t = now(); solve(); if (rep >= 10) times.push_back(now() - t); }
     std::sort(times.begin(), times.end()); const double middle = times[times.size() / 2];
     std::printf("solve: %d applications, %.1f us (p10 %.1f, p90 %.1f): %.1f us an application\n", used, middle, times[times.size() / 10], times[times.size() * 9 / 10], middle / used);
@@ -150,10 +192,12 @@ int main(int argc, char **argv) {
         const R before = q1[k] * q[r] + i1[k] * c[r]; c[r] = before + a[k] * cz; q[r] = cz; const R d = (b[(size_t)r * W + k] - gz - c[r]) * scale[(size_t)r * W + k]; sum += d * d; } return std::sqrt(sum) / first; };
     R apart = 0, large = 0; for (size_t e = 0; e < size; e++) { apart = std::max(apart, std::fabs(x[e] - x_host[e])); large = std::max(large, std::fabs(x_host[e])); }
     std::printf("true residual over the start: card %.3e, host %.3e; largest difference %.3e V where the largest update is %.3e V\n", residual(x), residual(x_host), apart, large);
+#ifdef __CUDACC__
     auto each = [&](const char *name, auto launch) { std::vector<double> alone; for (int i = 0; i < 120; i++) { const double t = now(); launch(); ok(cudaDeviceSynchronize()); if (i >= 20) alone.push_back(now() - t); }
         std::sort(alone.begin(), alone.end()); const double t = now(); for (int i = 0; i < 200; i++) launch(); ok(cudaDeviceSynchronize()); std::printf("  %-18s launch and wait %6.2f us, queued %6.2f us\n", name, alone[50], (now() - t) / 200); };
     const int j = used / 2;
     each("nothing", [&] { nothing<<<1, 1>>>(); }); each("precondition", [&] { precondition<<<groups(blocks), PER>>>(s, 0); }); each("product", [&] { product<<<groups(size), PER>>>(s, 0); });
     each("through_time", [&] { through_time<<<groups(n), PER>>>(s); }); each("dots, half way", [&] { dots<<<(j + 1) * PARTS, PER>>>(s, j, first_parts); }); each("leave, half way", [&] { leave<<<groups(size), PER>>>(s, j, first_parts, 0); });
+#endif
     return 0;
 }
