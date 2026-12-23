@@ -1602,9 +1602,9 @@ recorded; where an earlier entry holds it, this names it.
 
 **M1. VerA is a pinned dependency; its package came from a git clone.**
 `build.zig.zon` pins the URL, commit and hash. Until round 5 that was ESpice
-`main`'s pin, 0bc0092; since then 591672b, now 515593c (VK10), the head of
+`main`'s pin, 0bc0092; since then 591672b, now 161c9cb (VK10), the head of
 `claude/straight-line-kernels` at `https://github.com/Scouren/VerA` (VerA's
-home, `OpenFAT` before), 20 commits over it with the core's requests (VK6,
+home, `OpenFAT` before), 23 commits over it with the core's requests (VK6,
 VK9, VK10). Zig's own fetch fails through this workspace's proxy ("unable to
 discover remote git server capabilities"), so here the package is put in
 the global cache by `zig fetch` of a `git archive` with no `--prefix`: of a
@@ -2219,11 +2219,18 @@ fixes, but a branch on `$port_connected(t)` stands before it, and the walk back
 from a value passes every earlier branch. That call was missing from the list
 of what a card fixes. The netlist says which ports are connected and nothing
 changes it during a run; VerA's own check of constant expressions already
-counted it so. With it both keep none. The core builds neither (docs/DEVICE_INTERFACE.md
-section 9), so the generated devices were compared: over 2,000 accepted
+counted it so. With it both keep none. Neither has ever run in this core: both declare
+`setupInstance`, the mapping refuses that by name, and nothing measured here
+speaks of them. So the generated devices were compared: over 2,000 accepted
 steps at random voltages of every node, both types, the fifth port connected
 and open, the charges differ by at most 2.4e-12 (IMG, 10 sites) and 1.0e-13
-(CMG, 28) of the point's largest, the old running sum's rounding. The MOS levels 1 to 9 keep 24: real,
+(CMG, 28) of the point's largest, the old running sum's rounding. What the
+mapping lacks for them: a chunk makes each instance anew from its columns, so
+what `setupInstance` clears is clear; there is no way out for what an
+evaluation writes into the instance (`mutable_eval`), a fatal status of the
+model, after which every row is silently zero. `src/vera` would evaluate once
+when a card is finished, and `src/device/vera_map.zig` refuse the card by
+name; the device interface stays. Not built. The MOS levels 1 to 9 keep 24: real,
 their capacitances follow the voltage. VerA's `bsim4va` keeps one held
 variable (`VxNVt`), which is read only for a value of `igcmod` the model does
 not define; no kernel has it.
