@@ -302,6 +302,7 @@ The linear solver's step (plan step 4).
 | Here | From | How |
 |---|---|---|
 | `src/solver/linear/sparse_lu/lanes.zig`, `lane_kernel.zig`, `lane_batch.zig`, `independent_sets.zig` | research round 5 `solver/lanes.h` and `thin.c` (S1, S6) as corrected by its `check/lanes_fixed.h` (levels from L and U both) and `thinbuf.c` (the work buffer, rule O-NV); Liu, ACM TOMS 11(2), 1985 (multiple elimination); Chen, Wang and Yang, arXiv 2411.14082 (row-major, up-looking) | rewritten in Zig on the core's own symbolic step: the shapes, the tapes, the pivot test and the admission are new |
+| `src/solver/linear/sparse_lu/lane_cut.zig`, `lane_crew.zig` | this repository, `research/testbed/engine/thin.hpp` and `parts.hpp` (branch `combined`, 9d4e5af0): an exact thin factor on a tree of parts, one worker a part | written here: the order of SO5 kept in place of the dissection, the tree and the crew those of `held/` |
 | `src/solver/linear/sparse_lu/symbolic.zig` (`Walk.prune`), `pivot.zig`, `resume.zig` | Eisenstat and Liu, SIAM J. Matrix Anal. Appl. 13(1), 1992, and 14(1), 1993 (symmetric pruning); Davis and Natarajan, ACM TOMS 37(3), 2010 (KLU, which prunes so) | written from the papers |
 | `src/solver/linear/sparse_lu/numbering.zig` | Cuthill and McKee, ACM National Conference 1969 (the breadth-first numbering, its degree sort left out) | written here |
 

@@ -247,7 +247,7 @@ struct Program {
         const auto home = [&](std::initializer_list<int> nodes) {
             Ints votes(P, 0);
             int best = -1, all = 0;
-            for (int n : nodes) if (place[n] < U) { const int p = parts.part_of(place[n]); if (p < P) { votes[p]++; all++; } }
+            for (int n : nodes) if (place[n] < U) { const int p = parts.node_of[place[n]]; if (p < P) { votes[p]++; all++; } }
             for (int p = 0; p < P; p++) if (votes[p] > 0 && (best < 0 || votes[p] > votes[best])) best = p;
             return std::pair<int, int>(best, best < 0 ? 0 : 2 * votes[best] - all);     // how firmly it belongs there
         };
@@ -283,7 +283,7 @@ struct Program {
             std::vector<std::vector<Wire>> of(P);
             for (const TwoTerminal& e : list) {
                 const int i = place[e.a], k = place[e.b], low = std::min(i, k);
-                of[low < U ? parts.owner_of(low) : 0].push_back({i, k, conductance ? 1 / e.value : e.value});
+                of[low < U ? parts.owner[low] : 0].push_back({i, k, conductance ? 1 / e.value : e.value});
             }
             from = {0};
             for (auto& list_ : of) { std::sort(list_.begin(), list_.end(), [](const Wire& x_, const Wire& y_) { return std::min(x_.a, x_.b) < std::min(y_.a, y_.b); }); to.insert(to.end(), list_.begin(), list_.end()); from.push_back(to.size()); }
@@ -327,10 +327,10 @@ struct Program {
         for (size_t e = 0; e < capacitors.size(); e++) { into[capacitors[e].a].push_back(capacitor_at + 2 * e); into[capacitors[e].b].push_back(capacitor_at + 2 * e + 1); }
         pulled.resize(P);
         std::vector<Ints> mine_(P);
-        for (int s = entries; s < slots; s++) mine_[parts.owner_of(source_column[s - entries])].push_back(s);
+        for (int s = entries; s < slots; s++) mine_[parts.owner[source_column[s - entries]]].push_back(s);
         for (int p = 0; p < P; p++) {
             Ints own, nodes;
-            parts.each(p, [&](int lo, int hi) { for (int s = rows.start[lo]; s < rows.start[hi]; s++) own.push_back(s); for (int k = lo; k < hi; k++) nodes.push_back(k); });
+            for (const Span& at : parts.spans[p]) { const int lo = at.from, hi = at.to; for (int s = rows.start[lo]; s < rows.start[hi]; s++) own.push_back(s); for (int k = lo; k < hi; k++) nodes.push_back(k); }
             own.insert(own.end(), mine_[p].begin(), mine_[p].end());
             std::vector<Ints> lists;
             for (int s : own) lists.push_back(terms[s]);
@@ -809,7 +809,7 @@ struct Program {
                         previous[n] = x[n];                     // where the devices stood
                     }
                 };
-                parts.each(p, [&](int lo, int hi) { update(lo, hi, true); });
+                for (const Span& at : parts.spans[p]) update(at.from, at.to, true);
                 if (p == parts.count - 1) update(U, N, false);
                 part[p].worst = worst;
                 for (int s : extras_of[p]) part[p].into[source_row[s - entries]] += A[s] * y[source_column[s - entries]];
@@ -917,7 +917,7 @@ IDEA(program, "a-one") {
         if (program.exact) notes["exact " + program.exact->name] = program.exact->products;
         notes["held_factor_s"] = program.held_factor_s;
         notes["parts"] = program.parts.count;
-        notes["top_rows"] = program.U - program.parts.top();
+        notes["top_rows"] = program.U - program.parts.node.back().from;
         const char* inside[5] = {"in_start", "in_sweeps", "in_products", "in_orthogonal", "in_tests"};
         if (program.profile) { const double all = std::max(1., double(std::accumulate(program.linear.ticks, program.linear.ticks + 5, 0ull))); for (int k = 0; k < 5; k++) notes[inside[k]] = program.linear.ticks[k] / all; }
         const char* making[4] = {"making_matrix", "making_parts", "making_top", "making_rest"};
