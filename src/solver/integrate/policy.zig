@@ -220,7 +220,7 @@ fn boundsAlone(asked: Asked, pool: *exec.Pool, width: exec.Width) void {
     var context: Context = .{ .asked = asked, .stretch = @max(exec.chunk_len, std.mem.alignForward(usize, @divCeil(rows, stretches_max), exec.chunk_len)), .found = undefined };
     const count: u32 = @intCast(@divCeil(rows, context.stretch));
     assert(count <= stretches_max);
-    switch (width) {
+    switch (width.built()) {
         inline else => |w| pool.run(count, &context, struct {
             fn chunk(shared: *Context, index: u32, _: u32) void {
                 const W = comptime w.lanes();
