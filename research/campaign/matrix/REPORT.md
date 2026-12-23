@@ -243,6 +243,8 @@ The `card` batch's counts (`by=block`, stop 1e-3, no worse): 32 steps at once, 2
 
 So solving all steps at once halves the linear part here, unlike on the layouts, whose blocks hold hundreds of unknowns. The window's extra evaluations then eat what it saves: about 57 and 51 ms against 61, no more than these prices can tell apart. It would pay where evaluations in a window cost little: most of them are of devices that hardly moved, and the replay was not counted together with it.
 
+**Where the program is (23 Dec).** What follows was measured in `a-timed` on branch `wires`. That file went on in another direction (several cores), so this form is kept as the idea `a-wires` with its own headers in `engine/wires/`; `held_rows.py`, `pairs.py` and `wakings.py` run it.
+
 ## Why 733,000 evaluations (22 Dec, 19:50; branch `wires`)
 
 `digital_pll`, 4,343 transistors, 164 steps, 485 iterations: one evaluation a transistor and step. Every waking recorded (`census=`, `wakings.py`, `logs/wakings-before.txt`). A net swings while it goes from 2 to 98% of a move of at least a tenth of the supply.

@@ -12,6 +12,8 @@
 #include <array>
 #include <vector>
 
+namespace wires {
+
 struct Ladders {
     static const int W = 8;
     typedef double Eight __attribute__((vector_size(64)));
@@ -151,3 +153,5 @@ struct Ladders {
         }
     }
 };
+
+} // namespace wires

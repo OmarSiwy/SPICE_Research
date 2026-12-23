@@ -11,7 +11,7 @@
 
 struct ExactFactor {
     virtual ~ExactFactor() = default;
-    virtual bool factor(const Vec& values) = 0;
+    virtual bool factor(const double* values) = 0;
     virtual void solve(double* y) = 0;
     std::string name;
     double products = 0, entries = 0;       // of a factor and of L + U; for the lanes: vector operations
@@ -45,7 +45,7 @@ struct CoreFactor : ExactFactor {
         name = kind ? counts[4] ? "tiles, dissection" : "tiles, minimum degree" : "lanes";
         products = counts[0]; entries = counts[1];
     }
-    bool factor(const Vec& values) override { return library.factor(self, values.data()); }
+    bool factor(const double* values) override { return library.factor(self, values); }
     void solve(double* y) override { library.solve(self, y); }
 };
 
@@ -53,22 +53,23 @@ struct FrontFactor : ExactFactor {
     FrontPlan plan;
     Fronts<double> fronts;
     explicit FrontFactor(const Rows& rows) { plan.build(rows, least_degree(rows)); name = "fronts"; products = plan.exact_pairs; entries = plan.stored; }
-    bool factor(const Vec& values) override { return fronts.factor(plan, values.data()); }
+    bool factor(const double* values) override { return fronts.factor(plan, values); }
     void solve(double* y) override { fronts.solve<1>(y); }
 };
 
 struct PlainFactor : ExactFactor {
     StaticLU lu;
     Counts count;
-    Vec held, y_;
-    explicit PlainFactor(const Rows& rows) { lu.analyse(rows, count); name = "plain LU"; products = lu.targets.size(); entries = lu.entries(); }
-    bool factor(const Vec& values) override { return lu.factor(values, held, count); }
+    Vec held, y_, given;
+    size_t entries_;
+    explicit PlainFactor(const Rows& rows) : entries_(rows.column.size()) { lu.analyse(rows, count); name = "plain LU"; products = lu.targets.size(); entries = lu.entries(); }
+    bool factor(const double* values) override { given.assign(values, values + entries_); return lu.factor(given, held, count); }
     void solve(double* y) override { y_.assign(y, y + lu.n); lu.solve({}, held, y_, count); std::copy(y_.begin(), y_.end(), y); }
 };
 
 // Of the kinds that suit the pattern the one that factors and solves this matrix soonest, tried twice each. `only`: "" or a
 // name's first word.
-inline std::unique_ptr<ExactFactor> best_exact(const Rows& rows, const Vec& values, const std::string& data, const std::string& only, double* seconds = nullptr) {
+inline std::unique_ptr<ExactFactor> best_exact(const Rows& rows, const double* values, const std::string& data, const std::string& only, double* seconds = nullptr) {
     std::vector<std::unique_ptr<ExactFactor>> kinds;
     const CoreFactor::Library& core = CoreFactor::Library::at(data);
     const auto wanted = [&](const char* word) { return only.empty() || only == word; };

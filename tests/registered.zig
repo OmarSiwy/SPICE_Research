@@ -27,6 +27,7 @@ const files = .{
     solver.nonlinear.bypass,
     solver.nonlinear.wave_order,
     solver.integrate.warped_envelope,
+    solver.linear.held,
 };
 
 test "each registered item's file declares the planner's tag and class, and every item but the gate has one" {

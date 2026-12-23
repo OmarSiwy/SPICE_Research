@@ -202,7 +202,7 @@ pub fn Batch(comptime T: type) type {
             var ladder: continuation.Ladder = try .init(gpa, lane_count, context.system.unknown_count, .of(context.accuracy));
             errdefer ladder.deinit(gpa);
             const system = context.system;
-            var targets: homotopy.Targets = try .init(gpa, system.conductance.pattern, if (context.linear.split()) |split| split.entry_of else null, system.voltage, system.source_rows);
+            var targets: homotopy.Targets = try .init(gpa, system.conductance.pattern, if (context.linear.split) |split| split.entry_of else null, system.voltage, system.source_rows);
             errdefer targets.deinit(gpa);
             const own_fields = try gpa.alloc(bool, lane_count);
             errdefer gpa.free(own_fields);
@@ -276,7 +276,7 @@ pub fn Batch(comptime T: type) type {
                     assert(nodeset.node.index() < context.circuit.nodeCount());
                     const unknown = Circuit.unknownOf(nodeset.node).index();
                     const slot = homotopy.diagonalSlot(pattern, unknown) orelse continue;
-                    const entry = if (context.linear.split()) |split| split.entry_of[slot] else slot;
+                    const entry = if (context.linear.split) |split| split.entry_of[slot] else slot;
                     batch.holds.append(unknown, entry, @intCast(lane), nodeset.volts);
                 }
                 if (batch.holds.len > held) batch.ladder.hold(lane);
@@ -425,10 +425,10 @@ pub fn Batch(comptime T: type) type {
             const unknowns = batch.x[0 .. n * lanes];
             for (0..n) |unknown| @memset(unknowns[unknown * lanes ..][0..lanes], nominal.x[unknown]);
             assembly.seedLimits(context.circuit, context.layout, &batch.stage, batch.x, context.pool);
-            const factor = switch (nominal.numeric) {
+            const factor = switch (nominal.numeric.member) {
                 // On the lane plan (a pinned order) there is no sparse factor to share.
-                .sparse_lu => |*member| if (member.lanes == null and context.linear.split() == null) &member.factor else return false,
-                .dense_lu, .torn_krylov => return false,
+                .sparse_lu => |*member| if (member.lanes == null and context.linear.split == null) &member.factor else return false,
+                .dense_lu, .torn_krylov, .held_factor => return false,
             };
             const work = try gpa.alloc(f64, n * lanes);
             defer gpa.free(work);

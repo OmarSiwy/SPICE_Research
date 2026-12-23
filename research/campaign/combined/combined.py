@@ -26,6 +26,7 @@ REPLAY = ("ce-budget", "ce-certify", "ce-publish")
 STOP = {"volts": 0, "share": 1e-5, "relative": 1}              # the matrix batch's stop, with ce-publish only
 THIN = {"incomplete": 1e-3, **STOP}
 WINDOW = lambda width: {"width": width, "strict": 1}
+HELD = {"by": "pencil", "segment": 2, "thin": 3e-2, "single": 1, "near": 0.05}     # the card batch's form for layouts, frozen there
 ROWS = {
     "ngspice": ((), {}),
     # Each alone.
@@ -51,6 +52,9 @@ ROWS = {
     "less-budget": (("ce-publish", "mx-incomplete"), THIN),
     "less-certify": (("ce-budget", "ce-publish", "mx-incomplete"), THIN),
     "less-publish": (("ce-budget", "ce-certify", "mx-incomplete"), {"incomplete": 1e-3}),
+    # A window whose steps are solved all at once: without a replay, with it in each lane, and across lanes (window.py).
+    **{f"at-once-W{w}{'-' + r if r else ''}{'-held' if held else ''}": (("ce-publish", "r5w-W", "cg-couple", *{"": (), "budget": ("ce-budget",), "lanes": ("ce-lanes",)}[r]), {**WINDOW(w), "stop": 1e-3, **(HELD if held else {"by": "block"})})
+       for w in (8, 16, 32) for r in ("", "budget", "lanes") for held in (False, True)},
     # B: blocks and a window.
     "B-relax": (("ci-relax",), {}),
     # The two as programs (time.py has their seconds).
@@ -83,8 +87,8 @@ def stock_ms(case, base, cores):
 
 CASES = ("logic_10k", "sram_10k", "ring_10k", "tran_chain_10k", "tran_post_2k", "logic_1k", "opamp_loop", "opamp_open", "chain_analog", "sleeper", "latch", "crossing", "snap", "crowd")
 # They bring a loop of their own that takes ngspice's step rule: judged by added error where they take as many steps.
-NGSPICE_RULE = {"ci-relax", "ci-relax-timed", "a-timed"}
-SHOWN = {"steps": "steps", "rejected": "rej", "rounds": "rounds", "evaluations": "evals", "value_evaluations": "values", "factors": "factors", "solves": "sweeps"}
+NGSPICE_RULE = {"ci-relax", "ci-relax-timed", "a-timed", "a-wires"}
+SHOWN = {"steps": "steps", "rejected": "rej", "rounds": "rounds", "iterations": "lanes", "evaluations": "evals", "value_evaluations": "values", "factors": "factors", "solves": "sweeps"}
 
 
 def one(case, row, prices, settings):
@@ -95,7 +99,7 @@ def one(case, row, prices, settings):
         return {"refused": str(why)}
     rounds = r.pop("rounds")
     attempts = r["counts"]["steps"] + r["counts"]["rejected"]
-    if set(ideas) & {"a-timed", "ci-relax-timed"}:
+    if set(ideas) & {"a-timed", "a-wires", "ci-relax-timed"}:
         r["modelled"] = dict.fromkeys(("1", "16", "32", "card"), math.nan)      # nothing is modelled where a program is timed
     elif "ms_1" in r["notes"]:
         r["modelled"] = {"1": r["notes"]["ms_1"], "16": r["notes"]["ms_16_barriers"], "32": r["notes"]["ms_32_barriers"], "card": math.nan}
@@ -122,30 +126,30 @@ def main():
         base = done["ngspice"]
         stock = {c: stock_ms(case, base, c) for c in (1, 16, 32)}
         print(f"\n{case}: {base['size']['devices']} transistors, {base['size']['unknowns']} unknowns; ngspice with KLU " + ("at least " if stock[1][1] else "")
-              + ", ".join(f"{ms:.0f}" for ms, _ in stock.values()) + f" ms on 1, 16, 32 cores ({MACHINE}; its threads load, one factors and solves" + ("; loading alone, priced" if stock[1][1] else "") + f")\n  {'':14s}" + "".join(f"{s:>9s}" for s in SHOWN.values()) + " | of limit | ms on 1, 16, 32 cores, card | ngspice over it on 1, 16, 32 | notes")
+              + ", ".join(f"{ms:.0f}" for ms, _ in stock.values()) + f" ms on 1, 16, 32 cores ({MACHINE}; its threads load, one factors and solves" + ("; loading alone, priced" if stock[1][1] else "") + f")\n  {'':22s}" + "".join(f"{s:>9s}" for s in SHOWN.values()) + " | of limit | ms on 1, 16, 32 cores, card | ngspice over it on 1, 16, 32 | notes")
         for row, r in done.items():
             if "refused" in r:
-                print(f"  {row:14s} refused: {r['refused']}")
+                print(f"  {row:22s} refused: {r['refused']}")
                 worst[row] = (math.inf, case)
                 continue
             r["accuracy"] = testbed.accuracy(base, r, testbed.own_steps([headers[i] for i in ROWS[row][0] if i not in NGSPICE_RULE]))
             share = r["accuracy"]["share"]
             if row != "ngspice":
                 worst[row] = max(worst[row], (share, case))
-            print(f"  {row:14s}" + "".join(f"{r['counts'][c]:9d}" for c in SHOWN) + f" | {share:6.3f}{' total' if r['accuracy']['grid'] == 'moved' else ''}{' OVER' if share > 1 and row != 'ngspice' else ''} | "
-                  + " ".join(f"{r['modelled'][k]:8.1f}" for k in ("1", "16", "32", "card")) + " | " + " ".join(f"{stock[c][0] / r['modelled'][str(c)]:6.1f}" for c in stock) + " | " + " ".join(f"{k} {v:.3g}" for k, v in r["notes"].items() if k in ("certified", "certified_update", "early", "evaluated_again", "sweeps_of_steps", "path_ms", "applications", "moved")), flush=True)
+            print(f"  {row:22s}" + "".join(f"{r['counts'][c]:9d}" for c in SHOWN) + f" | {share:6.3f}{' total' if r['accuracy']['grid'] == 'moved' else ''}{' OVER' if share > 1 and row != 'ngspice' else ''} | "
+                  + " ".join(f"{r['modelled'][k]:8.1f}" for k in ("1", "16", "32", "card")) + " | " + " ".join(f"{stock[c][0] / r['modelled'][str(c)]:6.1f}" for c in stock) + " | " + " ".join(f"{k} {v:.3g}" for k, v in r["notes"].items() if k in ("certified", "certified_update", "early", "evaluated_again", "sweeps_of_steps", "path_ms", "applications", "given_up", "taken_from_a_lane", "moved")), flush=True)
         if a.split:
             for cores in (1, 16, 32):
                 names = ("evaluation", "test", "stamps", "form", "factor", "sweeps", "krylov", "team", "step")
                 print(f"    ms on {cores:2d} cores  " + "".join(f"{n:>11s}" for n in names) + "  cores used")
                 for row, r in done.items():
                     if "split" in r:
-                        print(f"    {row:14s}" + "".join(f"{r['split'][cores][n]:11.2f}" for n in names) + f"  {r['split'][cores]['cores used']}")
+                        print(f"    {row:22s}" + "".join(f"{r['split'][cores][n]:11.2f}" for n in names) + f"  {r['split'][cores]['cores used']}")
         out[case] = done
     print("\nclass, by the worst case")
     for row in rows[1:]:
         share, case = worst[row]
-        print(f"  {row:14s} {'worse' if share > 1 else 'no worse'}: {share:.3f} of the limit on {case}")
+        print(f"  {row:22s} {'worse' if share > 1 else 'no worse'}: {share:.3f} of the limit on {case}")
     if a.save:
         json.dump(out, open(a.save, "w"))
 

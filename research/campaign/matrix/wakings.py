@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Why a transistor is evaluated: the wakings of candidate A's program by cause, each a bound on what its removal could save.
 
-    testbed tran <case> ideas=a-timed factor=held census=<c> waveform=<w>;  python3 -I wakings.py <deck.txt> <c> <w> [supply volts]
+    testbed tran <case> ideas=a-wires factor=held census=<c> waveform=<w>;  python3 -I wakings.py <deck.txt> <c> <w> [supply volts]
 
 A net *swings* in a step when the step falls into one of its transitions: a run between two turning points at least `S` of
 the supply apart, from the moment it has gone 2% of that way to 98%. What a transistor's own gate and drain (or a source on

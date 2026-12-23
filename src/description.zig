@@ -13,6 +13,7 @@
 //!   r <a> <b> <ohms>          c <a> <b> <farads>          l <a> <b> <henries>
 //!   m <card> <d> <g> <s> <b> [<parallel devices>]
 //!   nodeset <node> <volts>                          (held in the operating point's first solve)
+//!   start <node> <volts>                            (a transient starts at these, at rest, every other unknown zero, and solves no operating point)
 //!   op | tran <print_step> <end> [<longest step>] | dc <source row> <start> <stop> <step>
 //!   ac <source row> <per decade> <start> <stop>
 //!   watch <node>...                                 (the nodes whose waveform is written)
@@ -58,6 +59,8 @@ pub const Description = struct {
     cards: []const CardLine,
     elements: []const Element,
     nodesets: []const Nodeset,
+    /// The nodes a transient starts from; none, and it starts at its operating point.
+    starts: []const Nodeset,
     analysis: Analysis,
     /// The nodes whose waveform a tool prints; empty for every one.
     watched: []const []const u8,
@@ -114,6 +117,7 @@ pub fn parse(arena: Allocator, text: []const u8) !Description {
     try indices.ensureTotalCapacity(arena, census.nodes);
     var elements: std.ArrayList(Element) = .empty;
     var nodesets: std.ArrayList(Nodeset) = .empty;
+    var starts: std.ArrayList(Nodeset) = .empty;
     var watched: std.ArrayList([]const u8) = .empty;
     var analysis: Analysis = .op;
     var lines = std.mem.tokenizeScalar(u8, text, '\n');
@@ -150,6 +154,8 @@ pub fn parse(arena: Allocator, text: []const u8) !Description {
             try elements.append(arena, .{ .transistor = .{ .card = owner, .terminals = terminals, .parallel = if (fields.next()) |field| try number(field) else 1 } });
         } else if (eql(head, "nodeset")) {
             try nodesets.append(arena, .{ .node = .from(try node(indices, fields.next())), .volts = try number(fields.next()) });
+        } else if (eql(head, "start")) {
+            try starts.append(arena, .{ .node = .from(try node(indices, fields.next())), .volts = try number(fields.next()) });
         } else if (eql(head, "op")) {
             analysis = .op;
         } else if (eql(head, "tran")) {
@@ -164,7 +170,7 @@ pub fn parse(arena: Allocator, text: []const u8) !Description {
     }
     if (watched.items.len > watched_max) return error.TooManyWatched;
     assert(names.items.len == census.nodes);
-    return .{ .names = names.items, .cards = cards.items, .elements = elements.items, .nodesets = nodesets.items, .analysis = analysis, .watched = watched.items, .census = census };
+    return .{ .names = names.items, .cards = cards.items, .elements = elements.items, .nodesets = nodesets.items, .starts = starts.items, .analysis = analysis, .watched = watched.items, .census = census };
 }
 
 /// The circuit of `parsed`, through the core's public builder. Caller owns
@@ -218,7 +224,14 @@ pub fn sessionOf(arena: Allocator, circuit: *const Circuit, parsed: Description,
     const tag: u16 = switch (parsed.analysis) {
         .op => run.tagOf("op"),
         .tran => |row| tag: {
-            parameters.tran = try arena.dupe(@typeInfo(@TypeOf(parameters.tran)).pointer.child, &.{.{ .end = row.end, .print_step = row.print_step, .step_max = row.step_max }});
+            var asked: @typeInfo(@TypeOf(parameters.tran)).pointer.child = .{ .end = row.end, .print_step = row.print_step, .step_max = row.step_max };
+            if (parsed.starts.len != 0) {
+                const values = try arena.alloc(f64, circuit.unknown_count);
+                @memset(values, 0);
+                for (parsed.starts) |given| values[given.node.index()] = given.volts;
+                asked.start = .{ .initial = values };
+            }
+            parameters.tran = try arena.dupe(@TypeOf(asked), &.{asked});
             break :tag run.tagOf("tran");
         },
         .dc => |row| tag: {
@@ -399,6 +412,10 @@ test "a dump builds the circuit it describes and the session that asks its analy
     try testing.expectEqual(.gear2, session.parameters.tran[0].method);
     try testing.expectEqualSlices(f64, &.{ 0, 0, 0 }, session.parameters.tran[0].start.initial);
     try testing.expect(!try setting(arena.allocator(), &session, "start=rest2"));
+    // A start is every unknown's: the ones not named are zero.
+    const begun = try parse(arena.allocator(), text ++ "start out 0.25\n");
+    const from = try sessionOf(arena.allocator(), &circuit, begun, &machine);
+    try testing.expectEqualSlices(f64, &.{ 0, 0.25, 0 }, from.parameters.tran[0].start.initial);
     // What it does not know is an error, never skipped.
     try testing.expectError(error.BadLine, parse(arena.allocator(), "node a\n.include models\n"));
     try testing.expectError(error.UnknownNode, parse(arena.allocator(), "node a\nr a b 1\n"));

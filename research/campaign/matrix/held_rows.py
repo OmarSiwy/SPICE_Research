@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The held solve's settings inside candidate A's program, judged as the combined batch judges its rows.
+"""The held solve's settings inside candidate A's program (a-wires), judged as the combined batch judges its rows.
 
     python3 held_rows.py [--budget | --budget2 | --wires] [--unseen | --unseen2] <combined.py's arguments>
 
@@ -18,25 +18,25 @@ sys.path[:0] = [os.path.join(HERE, "..", "combined"), os.path.join(HERE, "..", "
 import combined  # noqa: E402
 
 HELD = {"factor": "held", "near": 1, "loose": 0}
-combined.ROWS |= {"was": (("a-timed",), HELD), "near": (("a-timed",), {**HELD, "near": 2.1}),
-                  **{f"loose{k}": (("a-timed",), {**HELD, "near": 2.1, "loose": f"1e-{k}"}) for k in (3, 2, 1)}}
+combined.ROWS |= {"was": (("a-wires",), HELD), "near": (("a-wires",), {**HELD, "near": 2.1}),
+                  **{f"loose{k}": (("a-wires",), {**HELD, "near": 2.1, "loose": f"1e-{k}"}) for k in (3, 2, 1)}}
 SHOWN = "was,near,loose3,loose2,loose1"
 if "--budget" in sys.argv:
     sys.argv.remove("--budget")
     HELD = {"factor": "held"}
-    combined.ROWS |= {"was": (("a-timed",), {**HELD, "whole": 0}), "ground": (("a-timed",), {**HELD, "whole": 1}),
-                      "wires": (("a-timed",), {**HELD, "whole": 2}), **{f"low{v}": (("a-timed",), {**HELD, "whole": 1, "low": v}) for v in ("0.05", "0.1", "0.2", "0.4", "1")}}
+    combined.ROWS |= {"was": (("a-wires",), {**HELD, "whole": 0}), "ground": (("a-wires",), {**HELD, "whole": 1}),
+                      "wires": (("a-wires",), {**HELD, "whole": 2}), **{f"low{v}": (("a-wires",), {**HELD, "whole": 1, "low": v}) for v in ("0.05", "0.1", "0.2", "0.4", "1")}}
     SHOWN = "was,ground,low0.05,low0.1,low0.2,low0.4"
 if "--budget2" in sys.argv:
     sys.argv.remove("--budget2")
     HELD = {"factor": "held"}
-    combined.ROWS |= {"was": (("a-timed",), {**HELD, "whole": 0, "low": 0}), "ground0.05": (("a-timed",), {**HELD, "whole": 1, "low": 0.05}),
-                      **{f"low{v}": (("a-timed",), {**HELD, "whole": 0, "low": v}) for v in ("0.02", "0.05", "0.1")}}
+    combined.ROWS |= {"was": (("a-wires",), {**HELD, "whole": 0, "low": 0}), "ground0.05": (("a-wires",), {**HELD, "whole": 1, "low": 0.05}),
+                      **{f"low{v}": (("a-wires",), {**HELD, "whole": 0, "low": v}) for v in ("0.02", "0.05", "0.1")}}
     SHOWN = "was,low0.02,low0.05,ground0.05,low0.1"
 if "--wires" in sys.argv:
     sys.argv.remove("--wires")
-    combined.ROWS |= {"was": (("a-timed",), {"ladders": 0, "whole_matrix": 0}), "ladders": (("a-timed",), {"ladders": "auto", "whole_matrix": 0}),
-                      "both": (("a-timed",), {"ladders": "auto", "whole_matrix": 1}), "both4": (("a-timed",), {"ladders": "auto", "whole_matrix": 1, "threads": 4})}
+    combined.ROWS |= {"was": (("a-wires",), {"ladders": 0, "whole_matrix": 0}), "ladders": (("a-wires",), {"ladders": "auto", "whole_matrix": 0}),
+                      "both": (("a-wires",), {"ladders": "auto", "whole_matrix": 1}), "both4": (("a-wires",), {"ladders": "auto", "whole_matrix": 1, "threads": 4})}
     SHOWN = "was,ladders,both,both4"
 if "--unseen2" in sys.argv:
     sys.argv.remove("--unseen2")
