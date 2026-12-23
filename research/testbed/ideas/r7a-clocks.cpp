@@ -8,15 +8,16 @@
 // bench: tran
 // hooks: transient
 // term: evaluations, factor, solve, assembly, bound
-// options: tau=3e-4 (V); longest=32 (in ngspice's longest steps); wake=1 (of tau); foresee=2 (a curve may miss its next point by
+// options: tau=3e-4 (V); longest=8 (in ngspice's longest steps); wake=1 (of tau); foresee=2 (a curve may miss its next point by
 //          so many tau); reject=3; edge=0.02 (V, the same as tau for steps under floor: ngspice's longest step over floor=1); 
 //          least=8 (no step under 1/8 of ngspice's longest for an edge's sake); settle=1e-3 (V, Newton's last update); damp=2; grip=1 (0: a resting net is taken as held by
-//          nothing); cut=0.01 (of the thinned factor); ramp=16 (ticks from corner to corner of a moving
+//          nothing); cut=0.001 (of the thinned factor); ramp=16 (ticks from corner to corner of a moving
 //          source, at least); unit=64 (nodes of a
 //          net that steps as one); fit=1 (wires by the damped rule; 2: channels too over a rest
 //          and calm=2 visits after it; 0: the trapezoid throughout);
-//          mesh_tau=1 (of tau, for the curves of a supply mesh); mesh=1 (0: every node of a supply mesh on its own step); held=1 (0: evaluate before the first solve
-//          of a tick); forecast=1 (0: a mesh visits its transistors);
+//          linear=1e-5 (of the largest update, where a tick's solve stops); doubt=0 (share of the last miss that a smaller one cannot undo); mesh_tau=1 (of tau, for the curves of a supply mesh); mesh=1 (0: every node of a supply mesh on its own step); held=1 (0: evaluate before the first solve
+//          of a tick); forecast=2 (1: without their own capacitance; 0: a mesh visits its
+//          transistors);
 //          rounds_of_wakes=2 (after so many solves of a tick a net joins only when it is 4 times further off)
 // kill: research/round7/a/B.md, Line
 // record: research/round7/a/B.md
@@ -37,13 +38,13 @@ struct Knot { double t, x; bool corner; double d1 = 0, d2 = 0, t1 = 0; int order
 struct Clocks {
     Run& run;
     const Circuit& c;
-    const double tau, longest, wake, foresee, reject, settle, grip, cut, edge, floor_length, least_length, repay, mesh_tau;
+    const double tau, longest, wake, foresee, reject, settle, grip, cut, edge, floor_length, least_length, repay, mesh_tau, doubt, linear;
     const int damp, ramp, most_unit, fit, whole_mesh, first_held, forecast, rounds, calm;
     static const int fine = 1024;                       // ticks in ngspice's longest step
 
     // An element is a transistor, a resistor or a capacitor. Of each terminal: the static charge that went through it up to
     // `seen`, the static current then, and what its node expects of it from the node's last solve on.
-    struct Leg { double through = 0, current = 0, through0 = 0, current0 = 0, older = 0, older0 = 0, base = 0, rate = 0, beyond = 0, from = 0; };
+    struct Leg { double through = 0, current = 0, through0 = 0, current0 = 0, older = 0, older0 = 0, base = 0, rate = 0, beyond = 0, from = 0, self = 0; };
     struct Element { double seen = 0, seen0 = 0, step = 0, step0 = 0; int damped = 0, roused = 0; int legs = 0; int first = 0; };
     std::vector<Element> element;
     std::vector<Leg> leg;
@@ -64,7 +65,7 @@ struct Clocks {
     // A supply mesh does not visit its transistors: each leaves there what it will bring (its charge at its own last visit, and
     // the rate), summed by node: sum0 + sum1 t. What a visit brings beyond that is the mesh's imbalance, off0 + off1 t.
     std::vector<char> mesh;                             // by node
-    Vec sum0, sum1, off0, off1;
+    Vec sum0, sum1, sums, off0, off1;               // and sums x: the transistors' own capacitance there follows the node
     std::vector<char> hangs;                            // by unit: the net is tied to a source by wires
     std::vector<Tick> due;
     Vec want;                                           // by unit, seconds
@@ -78,9 +79,9 @@ struct Clocks {
     double lu_products = 0, lu_entries = 0, sweep_entries = 0, product_entries = 0, vector_entries = 0, unit_visits = 0;
     long sweeps = 0, factors = 0, unsettled = 0;
 
-    explicit Clocks(Run& r) : run(r), c(r.circuit), tau(r.option("tau", 3e-4)), longest(r.option("longest", 32)), wake(r.option("wake", 1)),
-        foresee(r.option("foresee", 2)), reject(r.option("reject", 3)), settle(r.option("settle", 1e-3)), grip(r.option("grip", 1)), cut(r.option("cut", .01)), edge(r.option("edge", 2e-2)), floor_length(r.longest_step / r.option("floor", 1)), least_length(r.longest_step / r.option("least", 8)), repay(r.option("repay", 1)), mesh_tau(r.option("mesh_tau", 1)),
-        damp(r.option("damp", 2)), ramp(r.option("ramp", 16)), most_unit(r.option("unit", 64)), fit(r.option("fit", 1)), whole_mesh(r.option("mesh", 1)), first_held(r.option("held", 1)), forecast(r.option("forecast", 1)), rounds(r.option("rounds_of_wakes", 2)), calm(r.option("calm", 2)), rule(ReplayBudget::of(r)) {}
+    explicit Clocks(Run& r) : run(r), c(r.circuit), tau(r.option("tau", 3e-4)), longest(r.option("longest", 8)), wake(r.option("wake", 1)),
+        foresee(r.option("foresee", 2)), reject(r.option("reject", 3)), settle(r.option("settle", 1e-3)), grip(r.option("grip", 1)), cut(r.option("cut", .001)), edge(r.option("edge", 2e-2)), floor_length(r.longest_step / r.option("floor", 1)), least_length(r.longest_step / r.option("least", 8)), repay(r.option("repay", 1)), mesh_tau(r.option("mesh_tau", 1)), doubt(r.option("doubt", 0)), linear(r.option("linear", 1e-5)),
+        damp(r.option("damp", 2)), ramp(r.option("ramp", 16)), most_unit(r.option("unit", 64)), fit(r.option("fit", 1)), whole_mesh(r.option("mesh", 1)), first_held(r.option("held", 1)), forecast(r.option("forecast", 2)), rounds(r.option("rounds_of_wakes", 2)), calm(r.option("calm", 2)), rule(ReplayBudget::of(r)) {}
 
     // ---- time ----
     double time_of(Tick k) const {
@@ -250,7 +251,7 @@ struct Clocks {
             unit[made[f]].push_back(n);
         }
         mesh.assign(c.nodes, 0);
-        for (Vec* v : {&sum0, &sum1, &off0, &off1}) v->assign(c.nodes, 0);
+        for (Vec* v : {&sum0, &sum1, &sums, &off0, &off1}) v->assign(c.nodes, 0);
         for (int n = 1; n < c.nodes; n++) if (unit_of[n] >= 0 && forecast) mesh[n] = hangs[unit_of[n]] && (int)unit[unit_of[n]].size() > most_unit;
         reads = at;
         for (int n = 1; n < c.nodes; n++) if (mesh[n]) reads[n].erase(std::remove_if(reads[n].begin(), reads[n].end(), [&](int e) { return e < devices; }), reads[n].end());
@@ -266,7 +267,7 @@ struct Clocks {
         order_of.assign(c.nodes, -1);
         for (int k = 0; k < c.unknowns; k++) order_of[c.node_of[order[k]]] = k;
 
-        knots.resize(c.nodes); way.resize(c.nodes); next_order.assign(c.nodes, 0);
+        knots.resize(c.nodes); way.resize(c.nodes); bend_was.assign(c.nodes, {0, 0, 0}); next_order.assign(c.nodes, 0);
         debt.assign(c.nodes, 0); start_charge.assign(c.nodes, 0); since.assign(c.nodes, 0); imbalance.assign(c.nodes, 0);
         held_c.assign(c.nodes, 0); held_g.assign(c.nodes, 0); held_w.assign(c.nodes, 0);
         for (int n = 1; n < c.nodes; n++) if (!known(n)) { knots[n].push_back({0, lane.x[n], true}); aim(n, 0); draw(n); }
@@ -318,10 +319,12 @@ struct Clocks {
             const int n = node(e, r);
             if (!mesh[n]) continue;
             Leg& l = leg[element[e].first + r];
-            const double base = q[r] + l.through;
-            double rate = i[r];
-            for (int k = 0; k < 4; k++) rate += partial(e, r, k, 0) * move[k];
-            const double beyond = base - l.base - l.rate * (t - l.from), faster = rate - l.rate;
+            double rate = i[r], self = 0;
+            for (int k = 0; k < 4; k++) if (node(e, k) == n && forecast > 1) self += partial(e, r, k, 0); else rate += partial(e, r, k, 0) * move[k];
+            const double base = q[r] + l.through - self * v[r];
+            const double beyond = q[r] + l.through - l.base - l.rate * (t - l.from) - l.self * v[r], faster = rate - l.rate;
+            sums[n] += self - l.self;
+            l.self = self;
             off0[n] += beyond - faster * t; off1[n] += faster;
             sum0[n] += (base - rate * t) - (l.base - l.rate * l.from); sum1[n] += faster;
             l.base = base; l.rate = rate; l.from = t;
@@ -443,7 +446,8 @@ struct Clocks {
             m.start.push_back(m.column.size());
         }
         Vec a(m.column.size(), 0), b(n);
-        for (int k = 0; k < n; k++) b[k] = start_charge[rows_[k]] + left_owing(rows_[k]) - sum0[rows_[k]] - sum1[rows_[k]] * now;
+        for (int k = 0; k < n; k++) b[k] = start_charge[rows_[k]] + left_owing(rows_[k]) - sum0[rows_[k]] - sum1[rows_[k]] * now - sums[rows_[k]] * lane.x[rows_[k]];
+        for (int k = 0; k < n; k++) if (sums[rows_[k]] != 0) for (int s = p.row_start[rows_[k]]; s < p.row_start[rows_[k] + 1]; s++) if (p.column[s] == rows_[k]) a[place[s]] += sums[rows_[k]];
         for (int e : active) {
             const Element& s = element[e];
             double v[4] = {}, i[4] = {}, q[4] = {};
@@ -459,7 +463,7 @@ struct Clocks {
                 if (row < 0) continue;
                 const Leg& l = leg[s.first + r];
                 b[row] -= q[r] + old_part(rule_e, l, h, twice) + h * w * i[r];
-                if (e < devices && mesh[node(e, r)]) b[row] += l.base + l.rate * (now - l.from);
+                if (e < devices && mesh[node(e, r)]) { b[row] += l.base + l.rate * (now - l.from) + l.self * v[r]; a[place[slots[s.legs * r + r]]] -= l.self; }
                 for (int k = 0; k < s.legs; k++) if (moving[node(e, k)] >= 0) a[place[slots[s.legs * r + k]]] += partial(e, r, k, h * w);
             }
             device_iterations += e < devices;
@@ -491,7 +495,7 @@ struct Clocks {
                 double most = 0, all = 0;
                 for (int k = 0; k < n; k++) { most = std::max(most, std::fabs(z[k])); all = std::max(all, std::fabs(x[k])); }
                 if (!std::isfinite(most)) break;
-                if (it && most <= std::max(1e-5 * all, 1e-8)) { for (int k = 0; k < n; k++) x[k] += z[k]; return; }
+                if (it && most <= std::max(linear * all, 1e-8)) { for (int k = 0; k < n; k++) x[k] += z[k]; return; }
                 Vec az(n, 0);
                 for (int k = 0; k < n; k++) for (int p = m.start[k]; p < m.start[k + 1]; p++) az[k] += a[p] * z[m.column[p]];
                 product_entries += m.column.size();
@@ -543,7 +547,7 @@ struct Clocks {
                 if (moving[n] >= 0 || known(n)) continue;
                 Leg& l = leg[s.first + r];
                 const bool word = e < devices && mesh[n];
-                const double beyond = q[r] + old_part(rule_e, l, h, twice) + h * w * i[r] - l.base - l.rate * (now - (word ? l.from : since[n]));
+                const double beyond = q[r] + old_part(rule_e, l, h, twice) + h * w * i[r] - l.base - l.rate * (now - (word ? l.from : since[n])) - (word ? l.self * v[r] : 0);
                 if (!is_touched[n]) { is_touched[n] = 1; touched_nodes.push_back(n); trial[n] = imbalance[n] + (commit ? 0 : off0[n] + off1[n] * now); }
                 if (word) { if (!commit) trial[n] += beyond; continue; }
                 trial[n] += beyond - l.beyond;
@@ -603,12 +607,17 @@ struct Clocks {
         for (int order = 0; order < w.points; order++) {
             const double off = std::fabs(lane.x[n] - along(w, order, now)), miss = off / (order == 2 ? foresee : order == 1 ? foresee / 2 : 1) + 1e-15;
             if (order == 0 && off > tau && w.points > 1) continue;      // a node that turned round is not at rest
-            const double u = limit / miss, r = h * (order == 0 ? std::min(u, 4.) : order == 1 ? std::sqrt(u) : std::cbrt(u));
+            const double held = doubt * bend_was[n][order] * std::pow(h, order + 1);     // once a small miss may be luck
+            const double u = limit / std::max(miss, held), r = h * (order == 0 ? std::min(u, 4.) : order == 1 ? std::sqrt(u) : std::cbrt(u));
             if (r > 1.05 * most) { most = r; best = order; }
         }
         if (w.points == 1 && most < h) most = h;        // the first step of a curve: its slope is not known
         return most;
     }
+    void remember(int n, double h) {
+        for (int order = 0; order < 3; order++) bend_was[n][order] = order < way[n].points && h > 0 ? std::fabs(lane.x[n] - along(way[n], order, now)) / (order == 2 ? foresee : order == 1 ? foresee / 2 : 1) / std::pow(h, order + 1) : 0;
+    }
+    std::vector<std::array<double, 3>> bend_was;        // by node and order: what the curve missed at the last solve, over h^(order + 1)
     double missed(int n) const { return std::fabs(lane.x[n] - ahead(n, now)) / (way[n].points == 1 ? 50 : foresee); }
 
     void loop() {
@@ -741,6 +750,7 @@ struct Clocks {
                 pass(e, now, i);
             }
             for (int n : rows_) debt[n] = left_owing(n);
+            for (int n : rows_) remember(n, now - knots[n].back().t);
             for (int n : rows_) knots[n].push_back({now, lane.x[n], false});
             for (int n : bent_nodes) for (int m : unit[unit_of[n]]) knots[m].back().corner = true;
             if (at_corner) { for (size_t s = 0; s < c.sources.size(); s++) bend[s][0] = bend[s][1]; next_corner++; }
