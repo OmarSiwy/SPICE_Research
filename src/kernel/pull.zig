@@ -142,6 +142,8 @@ fn cutAt(work: []const u64, index: u32, active: u32) usize {
 /// Chunk `index` of `plane`'s table: its stretches, then its runs, the
 /// destinations of each in groups or one at a time.
 fn chunk(comptime W: usize, comptime dynamics: Dynamics, comptime plane: Plane, shared: *const Context, index: usize) void {
+    // The lanes' types of eight inlined destinations.
+    @setEvalBranchQuota(20_000);
     const lists = if (plane == .matrix) shared.matrix.?.table else shared.residual.?.table;
     const lanes = shared.lane_count;
     const wide_end = lanes / W * W;
