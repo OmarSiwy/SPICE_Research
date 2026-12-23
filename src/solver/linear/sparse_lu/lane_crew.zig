@@ -31,6 +31,23 @@ const Worker = crews.Worker;
 /// Bytes a vector of the planes is aligned to, and a worker's buffer apart from the next one's.
 const alignment = exec.line_pair;
 
+/// What a crew writes at every run, on lines of its own: the factor lies in a record that every worker reads.
+const Team = struct {
+    crew: Crew align(exec.line_pair),
+    /// Worker 0 at the end of the last run, which has counted as far as each. It lies here and not in
+    /// the run's context, which the pool hands on as constant: an optimised caller reads that as it was.
+    last: Worker = undefined,
+
+    /// A worker's end of a run. One alone has counted for nobody and writes nothing.
+    fn leave(team: *Team, worker: *const Worker) void {
+        if (worker.index == 0 and team.crew.size > 1) team.last = worker.*;
+    }
+
+    comptime {
+        std.debug.assert(@sizeOf(Team) % exec.line_pair == 0);
+    }
+};
+
 /// One circuit's factor on a `Plan(width)`, and the planes its solve uses:
 /// one allocation, every group on a vector's boundary.
 pub fn Numeric(comptime width: comptime_int) type {
@@ -247,23 +264,6 @@ pub fn Numeric(comptime width: comptime_int) type {
         }
     };
 }
-
-/// What a crew writes at every run, on lines of its own: the factor lies in a record that every worker reads.
-const Team = struct {
-    crew: Crew align(exec.line_pair),
-    /// Worker 0 at the end of the last run, which has counted as far as each. It lies here and not in
-    /// the run's context, which the pool hands on as constant: an optimised caller reads that as it was.
-    last: Worker = undefined,
-
-    /// A worker's end of a run. One alone has counted for nobody and writes nothing.
-    fn leave(team: *Team, worker: *const Worker) void {
-        if (worker.index == 0 and team.crew.size > 1) team.last = worker.*;
-    }
-
-    comptime {
-        std.debug.assert(@sizeOf(Team) % exec.line_pair == 0);
-    }
-};
 
 // ---- private ----
 
