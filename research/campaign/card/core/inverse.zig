@@ -14,7 +14,8 @@
 //! testbed's (`cg-couple`, options `ask` and `inverse`).
 //!
 //! Contents:
-//! - `pub fn main(init: std.process.Init) !void`
+//! - `pub const Inverse = struct`: `L^-1` in both orders.
+//! - `pub fn now(io: std.Io) u64`, `pub fn main(init: std.process.Init) !void`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -122,13 +123,13 @@ pub fn main(init: std.process.Init) !void {
 // ---- private ----
 
 /// `L^-1` without its small entries, its unit diagonal kept, by columns and by rows.
-const Inverse = struct {
+pub const Inverse = struct {
     starts: [2][]u32,
     others: [2][]u16,
     values: [2][]f32,
     columns_ns: u64,
 
-    fn init(gpa: Allocator, pool: *exec.Pool, structure: *const held.Structure, lists: anytype, thin: f32) !Inverse {
+    pub fn init(gpa: Allocator, pool: *exec.Pool, structure: *const held.Structure, lists: anytype, thin: f32) !Inverse {
         const n = structure.n;
         assert(n < 1 << 16);
         const Lists = @TypeOf(lists);
@@ -271,7 +272,7 @@ const Inverse = struct {
         return made;
     }
 
-    fn deinit(made: *Inverse, gpa: Allocator) void {
+    pub fn deinit(made: *Inverse, gpa: Allocator) void {
         for (made.starts, made.others, made.values) |starts, others, values| {
             gpa.free(starts);
             gpa.free(others);
@@ -369,7 +370,8 @@ fn clock() u64 {
     return now(shared_io);
 }
 
-fn now(io: std.Io) u64 {
+/// Nanoseconds on `io`'s clock, which `Inverse.init` then times itself by.
+pub fn now(io: std.Io) u64 {
     shared_io = io;
     return @intCast(std.Io.Timestamp.now(io, .awake).nanoseconds);
 }

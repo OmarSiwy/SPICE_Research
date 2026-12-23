@@ -98,7 +98,7 @@ pub fn Queue(comptime backend: Backend, comptime kernels: []const type) type {
             var buffer = try queue.context.alloc(count * @sizeOf(T));
             queue.buffers.appendAssumeCapacity(buffer);
             try buffer.fillAsync(0, count * @sizeOf(T), &queue.stream);
-            return @ptrFromInt(buffer.deviceAddr());
+            return if (backend == .hip) @ptrCast(@alignCast(buffer.handle)) else @ptrFromInt(buffer.handle);
         }
 
         /// `len` elements of the host's that copies read and write.
@@ -168,7 +168,7 @@ pub fn Queue(comptime backend: Backend, comptime kernels: []const type) type {
         // ---- private ----
 
         fn at(address: anytype) runtime.Buffer {
-            return .{ .handle = @intFromPtr(address) };
+            return .{ .handle = if (backend == .hip) @ptrCast(@constCast(address)) else @intFromPtr(address) };
         }
     };
 }

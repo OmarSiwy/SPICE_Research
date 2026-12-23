@@ -49,11 +49,10 @@ pub const Round = extern struct {
     /// The solution in the basis.
     solution: [basis_max]f64,
     /// Whether a step's iterate moves, and the weight of each slot in it; the last published slot; the band a guess
-    /// is held to, but for a first step that starts as ngspice starts it (`front` 1).
+    /// is held to, but for the first step's, which starts as ngspice starts it.
     moves: [lanes_max]u32,
     weights: [lanes_max][slots_max]f64,
     settled: u32,
-    front: u32,
     band: [2]f64,
     /// The card's: Newton's worst ratio to its tolerance, raised; the step bounds at order 1 and 2, lowered; whether a transistor was limited.
     worst: [lanes_max]f64,

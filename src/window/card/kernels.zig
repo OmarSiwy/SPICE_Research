@@ -284,7 +284,7 @@ pub const Place = group.Kernel("window_place", Call, void, Pools, .{ struct {
             var sum: f64 = 0;
             for (0..view.slots) |slot| sum += round.weights[cell.lane][slot] * x[slot];
             const settled = x[round.settled];
-            into.* = if (cell.lane == 0 and round.front == 1) sum else @min(@max(sum, @min(round.band[0], settled)), @max(round.band[1], settled));
+            into.* = if (cell.lane == 0) sum else @min(@max(sum, @min(round.band[0], settled)), @max(round.band[1], settled));
         }
     }
 }.store });
