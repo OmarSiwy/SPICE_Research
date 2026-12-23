@@ -43,6 +43,9 @@ pub const Jacobian = struct {
 /// A product with a vector alone, by rows.
 pub const Product = struct { table: Table, order: grouping.Order };
 
+/// Terms and the slots they are summed into.
+const Entries = std.ArrayList(struct { slot: u32, term: Term });
+
 /// The iteration plane of the Newton matrix over the slots of `G`'s pattern
 /// it touches: each slot that `g_pull` (over `G`'s slots) or `c_pull`
 /// (over `C`'s, lying at `capacitance_slots`) gives a term,
@@ -192,9 +195,6 @@ pub fn segmentOf(map: PullMap, slot: usize) []const Term {
 }
 
 // ---- private ----
-
-/// Terms and the slots they are summed into.
-const Entries = std.ArrayList(struct { slot: u32, term: Term });
 
 /// The map of `entries` over `slot_count` slots, a slot's terms in their order.
 fn mapOf(memory: Allocator, gpa: Allocator, slot_count: u32, entries: anytype) Allocator.Error!PullMap {

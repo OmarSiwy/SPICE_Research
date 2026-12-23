@@ -162,56 +162,6 @@ pub const Blocked = struct {
 /// Elements `from .. end`, instances times lanes, of `blocked[of]`.
 pub const Part = struct { of: u32, from: u32, end: u32 };
 
-/// The most elements of one part.
-const part_len = 256;
-
-/// The parts `cut` makes.
-pub fn partCount(blocked: []const Blocked, lane_count: u32) usize {
-    var count: usize = 0;
-    for (blocked) |each| count += @divCeil(@as(usize, each.instance_count) * lane_count, part_len);
-    return count;
-}
-
-/// Cuts the elements of `blocked` into `parts`, `partCount` of them.
-pub fn cut(blocked: []const Blocked, lane_count: u32, parts: []Part) void {
-    var next: usize = 0;
-    for (blocked, 0..) |each, of_| {
-        const elements = each.instance_count * lane_count;
-        var from: u32 = 0;
-        while (from < elements) : (from += part_len) {
-            parts[next] = .{ .of = @intCast(of_), .from = from, .end = @min(elements, from + part_len) };
-            next += 1;
-        }
-    }
-    assert(next == parts.len);
-}
-
-/// The block of partials `g` and, unless at rest, `c` times `weight`. The
-/// reference's column is minus the sum of the others, and its row too.
-pub inline fn of(comptime F: type, g: [directions][directions]F.V, c: ?[directions][directions]F.V, weight: F.V) [rows][rows]F.V {
-    var block: [rows][rows]F.V = undefined;
-    inline for (0..directions) |r| {
-        inline for (0..directions) |k| block[r][k] = if (c) |charges| g[r][k] + weight * charges[r][k] else g[r][k];
-        block[r][directions] = -((block[r][0] + block[r][1]) + block[r][2]);
-    }
-    inline for (0..rows) |k| block[directions][k] = -((block[0][k] + block[1][k]) + block[2][k]);
-    return block;
-}
-
-/// Forms the blocks that do not stand: `G + w C` for each lane's `weights`,
-/// or `G` with none, at rest, where a charge's partials may hold nothing.
-/// Allocates nothing. Asserts one weight a lane, or none.
-pub fn form(stage: Stage, weights: []const f64, pool: *exec.Pool, width: exec.Width) void {
-    assert(weights.len == 0 or weights.len == stage.lane_count);
-    if (stage.blocked.len == 0) return;
-    const stand = weights.len > 0 and std.mem.eql(f64, weights, stage.block_weights);
-    const context: Context = .{ .stage = &stage, .weights = weights, .stand = stand and stage.kept != null, .width = width };
-    pool.run(@intCast(stage.block_parts.len), &context, Context.part);
-    if (weights.len > 0) @memcpy(stage.block_weights, weights) else @memset(stage.block_weights, std.math.nan(f64));
-}
-
-// ---- private ----
-
 /// Whether the charges' partials enter.
 const Dynamics = enum { rest, step };
 
@@ -261,6 +211,56 @@ const Context = struct {
         inline for (0..rows) |r| inline for (0..rows) |k| if (into[r][k]) |column| F.store(column[0 .. element + W], element, block[r][k]);
     }
 };
+
+/// The most elements of one part.
+const part_len = 256;
+
+/// The parts `cut` makes.
+pub fn partCount(blocked: []const Blocked, lane_count: u32) usize {
+    var count: usize = 0;
+    for (blocked) |each| count += @divCeil(@as(usize, each.instance_count) * lane_count, part_len);
+    return count;
+}
+
+/// Cuts the elements of `blocked` into `parts`, `partCount` of them.
+pub fn cut(blocked: []const Blocked, lane_count: u32, parts: []Part) void {
+    var next: usize = 0;
+    for (blocked, 0..) |each, of_| {
+        const elements = each.instance_count * lane_count;
+        var from: u32 = 0;
+        while (from < elements) : (from += part_len) {
+            parts[next] = .{ .of = @intCast(of_), .from = from, .end = @min(elements, from + part_len) };
+            next += 1;
+        }
+    }
+    assert(next == parts.len);
+}
+
+/// The block of partials `g` and, unless at rest, `c` times `weight`. The
+/// reference's column is minus the sum of the others, and its row too.
+pub inline fn of(comptime F: type, g: [directions][directions]F.V, c: ?[directions][directions]F.V, weight: F.V) [rows][rows]F.V {
+    var block: [rows][rows]F.V = undefined;
+    inline for (0..directions) |r| {
+        inline for (0..directions) |k| block[r][k] = if (c) |charges| g[r][k] + weight * charges[r][k] else g[r][k];
+        block[r][directions] = -((block[r][0] + block[r][1]) + block[r][2]);
+    }
+    inline for (0..rows) |k| block[directions][k] = -((block[0][k] + block[1][k]) + block[2][k]);
+    return block;
+}
+
+/// Forms the blocks that do not stand: `G + w C` for each lane's `weights`,
+/// or `G` with none, at rest, where a charge's partials may hold nothing.
+/// Allocates nothing. Asserts one weight a lane, or none.
+pub fn form(stage: Stage, weights: []const f64, pool: *exec.Pool, width: exec.Width) void {
+    assert(weights.len == 0 or weights.len == stage.lane_count);
+    if (stage.blocked.len == 0) return;
+    const stand = weights.len > 0 and std.mem.eql(f64, weights, stage.block_weights);
+    const context: Context = .{ .stage = &stage, .weights = weights, .stand = stand and stage.kept != null, .width = width };
+    pool.run(@intCast(stage.block_parts.len), &context, Context.part);
+    if (weights.len > 0) @memcpy(stage.block_weights, weights) else @memset(stage.block_weights, std.math.nan(f64));
+}
+
+// ---- private ----
 
 /// The weights of the lanes of elements `first ..`, an element an instance in one lane.
 inline fn laneWeights(comptime F: type, weights: []const f64, first: usize) F.V {

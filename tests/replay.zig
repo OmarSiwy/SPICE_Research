@@ -68,6 +68,26 @@ fn somewhere(x: []f64, random: std.Random) void {
     x[x.len - 1] = 0;
 }
 
+/// Every slot of the Newton matrix `planes` holds against the sum of its transistors' partials, term by term: to a
+/// few roundings of the largest number summed.
+fn expectPartialsSummed(bench: *fixture.Bench, stage: assembly.Stage, planes: technique.Planes, weights: []const f64) !void {
+    const lanes = weights.len;
+    const system = &bench.system;
+    for (0..system.conductance.pattern.slotCount()) |slot| for (0..lanes) |lane| {
+        var sum: f64 = planes.conductance_step[laneIndex(slot, lane, lanes)];
+        var largest = @abs(sum);
+        const segment = std.mem.findScalar(u32, system.jacobian.slots, @intCast(slot));
+        if (segment) |at| for ([2]@TypeOf(system.jacobian.conductance){ system.jacobian.conductance, system.jacobian.capacitance }, [2]f64{ 1, weights[lane] }) |map, weight| {
+            for (map.terms[map.segment_starts[at]..map.segment_starts[at + 1]]) |term| {
+                const value = weight * stage.cells[laneIndex(term.cell, lane, lanes)];
+                sum += if (term.negate) -value else value;
+                largest = @max(largest, @abs(value));
+            }
+        };
+        try testing.expectApproxEqAbs(sum, planes.jacobian[laneIndex(slot, lane, lanes)], 1e-14 * largest);
+    };
+}
+
 test "a kept transistor's cells are its last evaluation's linear model at the iterate, and moving its charges leaves the model" {
     // Oracle: a stage without replay evaluated at the first point, its currents and charges
     // moved to the second along its partials by plain sums over the layout's own list of what
@@ -180,26 +200,6 @@ test "only the transistors whose terminals left the budget are evaluated, limite
     } else return error.NeverSettled;
     assembly.limitedLanes(&circuit, bench.layout, stage, &limited[1]);
     try testing.expect(!limited[1][0]);
-}
-
-/// Every slot of the Newton matrix `planes` holds against the sum of its transistors' partials, term by term: to a
-/// few roundings of the largest number summed.
-fn expectPartialsSummed(bench: *fixture.Bench, stage: assembly.Stage, planes: technique.Planes, weights: []const f64) !void {
-    const lanes = weights.len;
-    const system = &bench.system;
-    for (0..system.conductance.pattern.slotCount()) |slot| for (0..lanes) |lane| {
-        var sum: f64 = planes.conductance_step[laneIndex(slot, lane, lanes)];
-        var largest = @abs(sum);
-        const segment = std.mem.findScalar(u32, system.jacobian.slots, @intCast(slot));
-        if (segment) |at| for ([2]@TypeOf(system.jacobian.conductance){ system.jacobian.conductance, system.jacobian.capacitance }, [2]f64{ 1, weights[lane] }) |map, weight| {
-            for (map.terms[map.segment_starts[at]..map.segment_starts[at + 1]]) |term| {
-                const value = weight * stage.cells[laneIndex(term.cell, lane, lanes)];
-                sum += if (term.negate) -value else value;
-                largest = @max(largest, @abs(value));
-            }
-        };
-        try testing.expectApproxEqAbs(sum, planes.jacobian[laneIndex(slot, lane, lanes)], 1e-14 * largest);
-    };
 }
 
 test "a transistor's own block is its partials' sum, whoever formed it, at every width, worker count and lane count" {

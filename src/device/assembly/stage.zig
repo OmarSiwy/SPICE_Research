@@ -10,6 +10,7 @@
 //! Contents:
 //! - `pub const Offsets = struct`: where one batch sits in the layout.
 //! - `pub const Layout = struct`: the offsets of every batch and the gather tape.
+//!     - `pub const unblocked`: a batch without blocks.
 //!     - `pub fn init(gpa: Allocator, circuit: *const Circuit) Allocator.Error!Layout`
 //!     - `pub fn deinit(layout: *Layout, gpa: Allocator) void`
 //!     - `pub fn widthOf(layout: Layout, index: usize, call: exec.Width) exec.Width`

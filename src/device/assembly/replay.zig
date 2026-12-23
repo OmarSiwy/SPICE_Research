@@ -200,16 +200,6 @@ const Block = struct { batch: u32, from: u32, end: u32 };
 /// at a time cost as much as the evaluation.
 const Shown = [directions]@Vector(2 * rows, f32);
 
-/// The shape of `batch`, or null where the rule was not judged for its model.
-fn shapeOf(batch: Batch) ?Shape {
-    const kind = device.kindOf(batch);
-    if (device.handWrittenOf(kind) != null) return null;
-    const record = device.layoutOf(kind);
-    if (!std.mem.startsWith(u8, std.mem.span(record.name), "bsim4va")) return null;
-    if (!record.limits or record.state_count != 0) return null;
-    return Shape.of(batch);
-}
-
 /// One pass over every block, shared by the workers: of `linearize`, whose
 /// `plane` is the iterate, or of `moveCharges`, whose `plane` is the step.
 const Pass = struct {
@@ -573,6 +563,16 @@ pub fn moveCharges(circuit: *const Circuit, layout: Layout, stage: *Stage, step:
 }
 
 // ---- private ----
+
+/// The shape of `batch`, or null where the rule was not judged for its model.
+fn shapeOf(batch: Batch) ?Shape {
+    const kind = device.kindOf(batch);
+    if (device.handWrittenOf(kind) != null) return null;
+    const record = device.layoutOf(kind);
+    if (!std.mem.startsWith(u8, std.mem.span(record.name), "bsim4va")) return null;
+    if (!record.limits or record.state_count != 0) return null;
+    return Shape.of(batch);
+}
 
 /// The rows of `from` as columns: number `i` of vector `j` is number `j` of vector `i`.
 inline fn turned(comptime count: usize, comptime length: usize, from: [count]@Vector(length, f32)) [length]@Vector(count, f32) {
