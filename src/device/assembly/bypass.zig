@@ -113,7 +113,7 @@ pub fn linearize(planes: *Remembered, index: usize, batch: Batch, offsets: Offse
         break :alone pending_count;
     };
     if (distinct == elements) {
-        run.linearize(batch, offsets, stage, .{ .first = 0, .end = elements }, pool, width);
+        run.linearize(batch, offsets, stage, .{ .first = 0, .end = elements }, .nothing, pool, width);
         return elements;
     }
     // Always store, advance by the flag: the store past the last entry lands
@@ -140,11 +140,11 @@ pub fn linearize(planes: *Remembered, index: usize, batch: Batch, offsets: Offse
     var first: usize = evaluated[0];
     var covered: u64 = 0;
     for (splits[0..split_count]) |split| {
-        run.linearize(batch, offsets, stage, .{ .first = first, .end = evaluated[split] + 1 }, pool, width);
+        run.linearize(batch, offsets, stage, .{ .first = first, .end = evaluated[split] + 1 }, .nothing, pool, width);
         covered += evaluated[split] + 1 - first;
         first = evaluated[split + 1];
     }
-    run.linearize(batch, offsets, stage, .{ .first = first, .end = evaluated[distinct - 1] + 1 }, pool, width);
+    run.linearize(batch, offsets, stage, .{ .first = first, .end = evaluated[distinct - 1] + 1 }, .nothing, pool, width);
     covered += evaluated[distinct - 1] + 1 - first;
 
     // Each member's outputs (and a limiting model's point) from its representative's.
