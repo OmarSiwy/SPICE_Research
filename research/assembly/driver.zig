@@ -3,10 +3,10 @@
 //! terms by what an ideal source's elimination would do with them out and,
 //! with `rounds=`, the time of `assembleTransient` on the whole matrix, on
 //! the one without the nodes ideal sources fix, and on that with the held
-//! columns, one thread, `lanes=` lanes (1), the forms in turn each round, on
+//! columns, `workers=` workers (1), `lanes=` lanes (1), the forms in turn each round, on
 //! random staged values with every source at its value (no device is evaluated).
 //!
-//! Usage: `assembly-driver <description>... [rounds=<n>] [lanes=<n>]`
+//! Usage: `assembly-driver <description>... [rounds=<n>] [lanes=<n>] [workers=<n>]`
 //!
 //! Contents:
 //! - `pub fn main(init: std.process.Init) !void`
@@ -15,7 +15,7 @@ const std = @import("std");
 const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const core = @import("core");
-const described = @import("described");
+const description = @import("description");
 const exec = @import("exec");
 const probe = @import("probe");
 const assembly = @import("assembly");
@@ -33,15 +33,17 @@ pub fn main(init: std.process.Init) !void {
     const arguments = try init.minimal.args.toSlice(arena);
     var rounds: u32 = 0;
     var lanes: u32 = 1;
+    var workers: u32 = 1;
     for (arguments[1..]) |argument| {
         if (std.mem.cutPrefix(u8, argument, "rounds=")) |text| rounds = try std.fmt.parseInt(u32, text, 10);
         if (std.mem.cutPrefix(u8, argument, "lanes=")) |text| lanes = try std.fmt.parseInt(u32, text, 10);
+        if (std.mem.cutPrefix(u8, argument, "workers=")) |text| workers = try std.fmt.parseInt(u32, text, 10);
     }
-    if (rounds > rounds_max or lanes == 0) return error.InvalidArgument;
+    if (rounds > rounds_max or lanes == 0 or workers == 0) return error.InvalidArgument;
     for (arguments[1..]) |argument| {
         if (std.mem.findScalar(u8, argument, '=') != null) continue;
         const text = try std.Io.Dir.cwd().readFileAlloc(init.io, argument, arena, .unlimited);
-        var circuit = try described.circuitOf(init.gpa, arena, text);
+        var circuit = try description.build(init.gpa, try description.parse(arena, text));
         defer circuit.deinit();
         var layout: assembly.Layout = try .init(init.gpa, &circuit);
         defer layout.deinit(init.gpa);
@@ -49,7 +51,7 @@ pub fn main(init: std.process.Init) !void {
         defer system.deinit();
         if (rounds == 0) {
             try count(arena, std.fs.path.stem(argument), &circuit, &system);
-        } else try time(init, std.fs.path.stem(argument), &circuit, layout, &system, lanes, rounds);
+        } else try time(init, std.fs.path.stem(argument), &circuit, layout, &system, lanes, workers, rounds);
     }
 }
 
@@ -60,11 +62,11 @@ const Class = enum { inner, source_row, source_column, source_both };
 
 /// Times the three forms and prints each one's median, least and greatest
 /// nanoseconds an assembly.
-fn time(init: std.process.Init, name: []const u8, circuit: *const Circuit, layout: assembly.Layout, system: *technique.System, lanes: u32, rounds: u32) !void {
+fn time(init: std.process.Init, name: []const u8, circuit: *const Circuit, layout: assembly.Layout, system: *technique.System, lanes: u32, workers: u32, rounds: u32) !void {
     const gpa = init.gpa;
     if (!try technique.reduce(system, gpa, circuit)) return error.NothingToTakeOut;
     var random: std.Random.DefaultPrng = .init(0xa55e);
-    var pool: exec.Pool = try .init(gpa, init.io, 1);
+    var pool: exec.Pool = try .init(gpa, init.io, workers);
     defer pool.deinit(gpa);
     var ledger: probe.Ledger = try .init(gpa, 1, 1);
     defer ledger.deinit(gpa);
@@ -114,7 +116,7 @@ fn time(init: std.process.Init, name: []const u8, circuit: *const Circuit, layou
     for (forms, &figures) |form, *row| {
         const sorted = row[0..rounds];
         std.sort.pdq(f64, sorted, {}, std.sort.asc(f64));
-        std.debug.print("{s} lanes {d} {t}: {d:.0} ns an assembly ({d:.0} to {d:.0})\n", .{ name, lanes, form, sorted[rounds / 2], sorted[0], sorted[rounds - 1] });
+        std.debug.print("{s} lanes {d} workers {d} {t}: {d:.0} ns an assembly ({d:.0} to {d:.0})\n", .{ name, lanes, workers, form, sorted[rounds / 2], sorted[0], sorted[rounds - 1] });
     }
 }
 
