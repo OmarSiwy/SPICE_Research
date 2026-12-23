@@ -4708,7 +4708,7 @@ of where it began, which a ring of rounding still fails. And locking the vectors
 of such a cluster locked one direction for four, so a value came twice: where a
 vector has none of its own the next of the chain is locked, `(H - mu) y =` the last.
 `tests/pole_zero.zig` holds all three on a loop of 150 stages with known poles.
-Now 20 of 20 outputs of five decks are answered, 541 to 1,400 unknowns, 0.01 to 1.6 s; the
+Now 20 of 20 outputs of five decks are answered, 366 to 2,200 unknowns, 0.01 to 1.6 s; the
 long inner products run in vectors of eight (1.17 to 1.60 times the speed).
 *Not covered:* after a root the next is told from infinity for six decades only, so one zero
 at 300 rad/s beside others at 1e10 comes alone; the result's name says how many it gives.
