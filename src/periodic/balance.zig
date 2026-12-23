@@ -265,8 +265,7 @@ pub fn Balance(comptime T: type) type {
             T.assemble(system, balance.stage, &balance.planes, balance.x[0..plane], context.pool, context.width, context.site);
             const assembled = probe.begin(context.site.io);
             T.capacitance(system, balance.stage, &balance.planes, context.pool, context.width);
-            T.deviceCharges(system, balance.stage, &balance.planes, context.pool, context.width);
-            T.charges(system, &balance.planes, balance.x[0..plane], balance.product, context.pool, context.width);
+            T.charges(system, balance.stage, &balance.planes, balance.x[0..plane], balance.product, context.pool, context.width);
             @memset(balance.derived, 0);
             plane_math.derive(balance.d, samples_count, balance.product, balance.derived, 1);
             for (balance.rhs[0..plane], balance.planes.residual, balance.derived) |*r, static, dynamic| r.* = -(static + dynamic);

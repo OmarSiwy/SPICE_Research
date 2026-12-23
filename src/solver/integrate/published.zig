@@ -43,6 +43,11 @@ pub fn publishedBy(asked: ?Published, steps_at_once: u32, own_stages: bool, repl
 pub fn stepsOf(update: []const f64, moves: []const bool, out: []f64) void {
     assert(update.len % moves.len == 0);
     assert(out.len == update.len + moves.len);
+    if (moves.len == 1 and moves[0]) {
+        @memcpy(out[0..update.len], update);
+        out[update.len] = 0;
+        return;
+    }
     for (out[0..update.len], update, 0..) |*step, by, at| step.* = if (moves[at % moves.len]) by else 0;
     @memset(out[update.len..], 0);
 }
