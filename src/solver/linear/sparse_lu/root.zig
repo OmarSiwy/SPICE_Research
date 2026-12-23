@@ -207,12 +207,6 @@ pub fn NumericOf(comptime kind: element.Kind) type {
         growth: []f64,
         /// Per lane: whether the lane has no usable factor.
         singular: []bool,
-        /// Per lane: the unknown whose pivot was at or under `pivtol` in the
-        /// last factor, which then has digits all the same (`strained.zig`,
-        /// K26); `digits.none` for every other lane.
-        small_unknown: []u32,
-        /// Per lane: the last such unknown of any factor since `init`.
-        small_ever: []u32,
         /// Per lane: `unfactored`, `shared` (on the planes), or the slot of `own`
         /// holding its factor; `trial` only inside `factor`.
         epoch_of_lane: []u32,
@@ -236,6 +230,12 @@ pub fn NumericOf(comptime kind: element.Kind) type {
         tiles: ?TilePlan = null,
         /// That lane's tile plane: `tile_width` entries per step, zero between factors.
         tile_plane: []f64 = &.{},
+        /// Per lane: the unknown whose pivot was at or under `pivtol` in the
+        /// last factor, which then has digits all the same (`strained.zig`,
+        /// K26); `digits.none` for every other lane.
+        small_unknown: []u32,
+        /// Per lane: the last such unknown of any factor since `init`.
+        small_ever: []u32,
 
         const Self = @This();
         /// A value plane of this factor's element.
