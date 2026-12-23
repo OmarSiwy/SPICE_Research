@@ -44,6 +44,7 @@
 //! - `pub const Linearised`: a linearised batch, asked for the matrix without the devices' state (`mna/passive.zig`).
 //! - `pub const Companion = struct`: what a transient step adds to the Newton system.
 //! - `pub const Laying = enum`: how the assembly's tables are laid.
+//! - `pub const Blocks = enum`: when a step of a stage that replays reads the transistors' blocks.
 //! - `pub const Wanted = struct`: what a session asks of its system.
 //! - `pub fn unknowns(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout) Allocator.Error!System`
 //! - `pub fn staticUnknowns(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout) Allocator.Error!System`
@@ -83,9 +84,9 @@ const Contributions = contributed.Contributions;
 const none = contributed.none;
 const Reduced = @import("mna/reduced.zig").Reduced;
 const reducedOf = @import("mna/reduced.zig").of;
+const reducedTable = @import("mna/reduced.zig").tableOf;
 const pulled = @import("mna/pulled.zig");
-const Table = kernel.grouping.Table;
-const Order = kernel.grouping.Order;
+const Tables = pulled.Tables;
 const linearised = @import("mna/passive.zig").Linearised;
 
 /// The registry's name of this technique.
@@ -154,12 +155,23 @@ pub const System = struct {
     stepped: core.pattern.Subset,
     /// The cell past the devices' own, which holds zero (`Stage.padded`).
     zero_cell: u32,
+<<<<<<< HEAD
     /// What an assembly pulls the residual and the whole Newton matrix by, and in which order.
     rows: Table,
     whole: Table,
     order: Order,
     /// The slots of `C` that hold a constant, and the rows of `C_step x`.
     charge_slots: core.pattern.Subset,
+=======
+    /// What an assembly pulls the residual and the whole Newton matrix by; of a reduced system no matrix.
+    whole: Tables,
+    /// What a step of a stage that replays is pulled by, where the session
+    /// may have one and it is less work (`Blocks`): each transistor's block and row entries in place of its partials
+    /// and its currents and charges (`assembly.Blocked`). The charges of
+    /// the transistors are then not summed by rows: such a stage reads them at the point it publishes (`moveTo`).
+    replayed: ?Tables = null,
+    /// The rows of `C_step x`.
+>>>>>>> main
     step_charges: pulled.Product,
     /// The Newton matrix without the unknowns ideal sources fix, once `reduce` built it.
     reduced: ?Reduced = null,
@@ -188,7 +200,8 @@ pub const Planes = struct {
     /// The step-size devices' charges at zero, one value per unknown.
     charge_offset: []f64,
     /// The devices' charges at the last transient assembly: `charge_offset`
-    /// plus the iteration devices' at the iterate.
+    /// plus the iteration devices' at the iterate, but for the transistors'
+    /// where a stage replays (`System.replayed`).
     charge: []f64,
     /// `J` at the iterate, on `conductance.pattern` or, reduced, on the
     /// entries of `System.reduced`'s split, the first of the same plane.
@@ -242,9 +255,15 @@ pub const Form = enum { whole, reduced, reduced_with_columns };
 /// How the tables an assembly pulls by are laid.
 pub const Laying = kernel.grouping.Laying;
 
+/// When a step of a stage that replays reads blocks: never, as where no stage
+/// does; where the slots' cells are scattered, so that a third of the terms
+/// saves more than some 6 ns a transistor that forming them costs an iteration (BENCH 37); or always.
+pub const Blocks = enum { never, where_less, always };
+
 /// What a session asks of its system: whether it reads charges, whether the
-/// nodes that ideal sources fix may leave the matrix, and how its tables are laid.
-pub const Wanted = struct { charges: bool = true, reduced: bool = false, laying: Laying = .grouped };
+/// nodes that ideal sources fix may leave the matrix, how its tables are
+/// laid, and whether a step of a stage that replays reads the transistors' blocks.
+pub const Wanted = struct { charges: bool = true, reduced: bool = false, laying: Laying = .grouped, blocks: Blocks = .never };
 
 /// A lane batch linearised at its iterates, as a solver asks it for the
 /// matrix that no device's state enters.
@@ -286,7 +305,9 @@ pub fn staticUnknowns(gpa: Allocator, circuit: *const Circuit, layout: assembly.
 /// is unchanged. Asserts that it was not built yet.
 pub fn reduce(system: *System, gpa: Allocator, circuit: *const Circuit) Allocator.Error!bool {
     assert(system.reduced == null);
-    system.reduced = try reducedOf(system.arena.allocator(), gpa, circuit, system.conductance.pattern, system.jacobian, system.rows, system.zero_cell, .grouped);
+    system.reduced = try reducedOf(system.arena.allocator(), gpa, circuit, system.conductance.pattern, system.jacobian, system.whole.rows, system.zero_cell, .grouped);
+    // Its matrix is of the whole pattern.
+    if (system.reduced != null) system.replayed = null;
     return system.reduced != null;
 }
 
@@ -330,10 +351,23 @@ pub fn systemOf(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout
     const rows = try pulled.rowsTable(memory, gpa, stepped, currents.iteration, charge_pulls.iteration, layout.cell_count, wanted.laying);
     var reduced = if (wanted.reduced) try reducedOf(memory, gpa, circuit, both.pattern, jacobian, rows, layout.cell_count, wanted.laying) else null;
     errdefer if (reduced) |*made| made.deinit();
+<<<<<<< HEAD
     const whole: Table = if (reduced == null) try pulled.wholeTable(memory, gpa, jacobian, both.pattern.slotCount(), layout.cell_count, wanted.laying) else .empty;
     const order = try kernel.grouping.inOrder(memory, whole, rows);
     const charge_slots = try steppedSlots(memory, gpa, inner.pattern, &.{.{ capacitance_matrix.matrix, null }});
     const step_charges = try pulled.productOf(memory, gpa, charge_slots, wanted.laying);
+=======
+    const whole: Tables = try .init(memory, if (reduced == null) try pulled.wholeTable(memory, gpa, jacobian, both.pattern.slotCount(), layout.cell_count, wanted.laying) else .empty, rows);
+    const partials = if (reduced) |*part| &part.tables else &whole;
+    const replayed: ?Tables = if (wanted.charges and layout.blocked.len > 0 and (wanted.blocks == .always or wanted.blocks == .where_less and partials.scattered())) made: {
+        const terms = try pulled.blockedOf(memory, gpa, layout, both.pattern.slotCount(), both.slots[0..g_count], both.slots[g_count..], inner.outer_slots, g_list, c_list);
+        const row_terms = try pulled.blockedRowsOf(memory, gpa, circuit, layout, f_list, q_list);
+        const block_rows = try pulled.rowsTable(memory, gpa, stepped, row_terms[0], row_terms[1], layout.cell_count, wanted.laying);
+        const block_matrix = if (reduced) |*part| try reducedTable(memory, gpa, &part.split, terms, both.pattern.slotCount(), layout.cell_count, wanted.laying) else try pulled.wholeTable(memory, gpa, terms, both.pattern.slotCount(), layout.cell_count, wanted.laying);
+        break :made try .init(memory, block_matrix, block_rows);
+    } else null;
+    const step_charges = try pulled.productOf(memory, gpa, try steppedSlots(memory, gpa, inner.pattern, &.{.{ capacitance_matrix.matrix, null }}), wanted.laying);
+>>>>>>> main
     // Last: the arena is copied into the result, so nothing may allocate after it.
     return .{
         .arena = arena,
@@ -349,10 +383,13 @@ pub fn systemOf(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout
         .source_rows = source_rows,
         .stepped = stepped,
         .zero_cell = layout.cell_count,
-        .rows = rows,
         .whole = whole,
+<<<<<<< HEAD
         .order = order,
         .charge_slots = charge_slots,
+=======
+        .replayed = replayed,
+>>>>>>> main
         .step_charges = step_charges,
         .reduced = reduced,
     };
@@ -589,17 +626,20 @@ comptime {
 fn pull(system: *const System, stage: assembly.Stage, planes: *Planes, x: []const f64, dynamics: kernel.pull.Dynamics, step: Companion, pool: *exec.Pool, width: exec.Width) void {
     const lane_count = planes.lane_count;
     const reduced: ?*const Reduced = if (planes.form == .whole) null else &system.reduced.?;
-    assert(reduced != null or system.whole.to.len + system.whole.bare.len > 0);
-    const matrix_part: kernel.pull.Matrix = .{ .table = if (reduced) |part| &part.table else &system.whole, .base = step.jacobian_step, .out = planes.jacobian };
+    const replayed = stage.kept != null and dynamics == .step and system.replayed != null and (reduced != null) == (system.reduced != null);
+    const tables: *const Tables = if (replayed) &system.replayed.? else if (reduced) |part| &part.tables else &system.whole;
+    assert(tables.matrix.to.len + tables.matrix.bare.len > 0);
+    if (replayed) assembly.formBlocks(stage, step.weights, pool, width);
+    const matrix_part: kernel.pull.Matrix = .{ .table = &tables.matrix, .base = step.jacobian_step, .out = planes.jacobian };
     const residual: kernel.pull.Residual = .{
-        .table = &system.rows,
+        .table = &tables.rows,
         .values = step.jacobian_step,
         .x = x,
         .offset = planes.offset,
         .charges = if (dynamics == .rest) null else .{ .offset = planes.charge_offset, .history = step.history, .out = planes.charge },
         .out = planes.residual,
     };
-    kernel.pull.system(pool, width, dynamics, if (reduced) |part| part.main() else system.order, stage.padded(), step.weights, matrix_part, residual, lane_count);
+    kernel.pull.system(pool, width, dynamics, tables.main(), stage.padded(), step.weights, matrix_part, residual, lane_count);
     const part = reduced orelse return;
     for (part.split.sources, 0..) |source, k| {
         var moves = planes.form == .reduced_with_columns;
@@ -608,7 +648,7 @@ fn pull(system: *const System, stage: assembly.Stage, planes: *Planes, x: []cons
             // The branch row's residual, as `kernel.pull` forms it.
             moves = moves or (if (source.negative) -volts else volts) + planes.offset[laneIndex(source.branch, lane, lane_count)] != 0;
         }
-        if (moves) kernel.pull.system(pool, width, dynamics, part.columnOf(k), stage.padded(), step.weights, matrix_part, null, lane_count);
+        if (moves) kernel.pull.system(pool, width, dynamics, tables.columnOf(k), stage.padded(), step.weights, matrix_part, null, lane_count);
     }
 }
 

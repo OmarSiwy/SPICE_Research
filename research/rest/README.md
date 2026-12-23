@@ -43,3 +43,31 @@ commit, gained nothing to be seen: `output` is still 39.9 ms, so its time is not
 is my next guess: a run has at least `end / longest step` points, which could be asked for at once.
 
 What the line needs: half of step_control is publishing, so 0.55 of the sum cannot be met without making that cheaper.
+
+## Result, f40bc9f: the line fails, a small gain stays
+
+Reference machine, alone, one worker, replay on, 7 pairs against main 9531c65 (`logs/pairs-f40bc9f.txt`), ms:
+
+| | `digital_pll` | `digital_pll_use` | `caravel_clocking` | `caravel_clocking_use` |
+|---|---|---|---|---|
+| step_control: old, new | 36.8, 29.8 | 215.3, 168.6 | 39.1, 31.3 | 316.7, 248.2 |
+| commit_snapshot | 3.8, 0.0 | 23.6, 0.1 | 4.7, 0.0 | 39.6, 0.2 |
+| output | 6.5, 5.7 | 37.4, 33.0 | 7.0, 6.6 | 53.2, 48.1 |
+| **the five rows, new over old** (0.55 asked) | **0.80** | **0.76** | **0.79** | **0.74** |
+| whole run, old over new (1.04x asked on the decks in use) | 1.01 | **1.03** | 1.03 | **1.03** |
+
+Parts 1 and 2 fail. The other half of part 2 holds: over 13 cases of 100 to 10,000 transistors no whole run is slower, 1.00 to 1.06x (`logs/cases-f40bc9f.txt`).
+
+What changed:
+
+1. An accepted step moves nothing where no lane is flagged.
+2. Publishing forms every row's charge in one grouped pull, `C x` and the devices' together; it was a scalar walk and a second product.
+   Forming `x + dx` itself costs 1.5 us of some 180 a step, and the rows' charges all enter the next step's history, so leaving unwatched nodes for later saves nothing here.
+3. Reading the devices' charges, forming their rates and taking the step's bound go stretch by stretch in one pass.
+4. The last update is copied, not divided out number by number (8 us a step).
+
+Tried and out again: asking for the output's memory at once. No gain; what a point costs is most likely the first touch of new pages, not copying (not measured).
+
+**What is left of a step** on `digital_pll_use`, cycles of a throwaway build before changes 3 and 4 (branch `rest-probe`, indicative), us of 179: rows' charges 41, devices' charges and rates 41,
+the bound 35, moving the kept charges 31, the limiter's points 8, the update's copy 8, the prediction 5, the rest 10. A wider vector did not help the bound (w4 against w8), which
+suggests memory and not arithmetic: that is why it was joined to the pass before it. No single waste is left to remove; the five rows are now 8 to 9% of a run.
