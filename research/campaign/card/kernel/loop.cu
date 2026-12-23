@@ -41,8 +41,8 @@ static void tally(long rounds) {
 #define turn()
 #define tally(rounds)
 #endif
-template <class F> __global__ void each_(F f, int count) { const int i = blockIdx.x * PER + threadIdx.x; if (i < count) f(i); }
-#define EACH(count, body) do { const int c__ = (count); if (c__ > 0) { auto f__ = [=] __device__(int i) { body; }; turn(); each_<<<(c__ + PER - 1) / PER, PER>>>(f__, c__); mark(#body); } } while (0)
+template <class F> __global__ void each_(F f, int count) { const int i = blockIdx.x * blockDim.x + threadIdx.x; if (i < count) f(i); }
+#define EACH(count, body) do { const int c__ = (count); if (c__ > 0) { auto f__ = [=] __device__(int i) { body; }; turn(); const int per__ = c__ < PER * 128 ? 32 : PER; each_<<<(c__ + per__ - 1) / per__, per__>>>(f__, c__);   /* few long chains: one warp a group, so that they reach every processor */ mark(#body); } } while (0)
 template <class T> T* room(size_t c) { void* p; ok(cudaMalloc(&p, c * sizeof(T))); ok(cudaMemset(p, 0, c * sizeof(T))); return (T*)p; }
 template <class T> T* near(size_t c) { void* p; ok(cudaHostAlloc(&p, c * sizeof(T), 0)); std::memset(p, 0, c * sizeof(T)); return (T*)p; }
 template <class T> void up(T* to, const T* from, size_t c) { turn(); ok(cudaMemcpyAsync(to, from, c * sizeof(T), cudaMemcpyHostToDevice)); mark("(to the card)"); }
