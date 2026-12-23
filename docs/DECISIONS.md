@@ -2319,6 +2319,19 @@ first term counts entries or columns is chosen on the fitted half.
   case of the testbed, or shown to be the faster one. To be judged when that
   branch is in main; until then it keeps its constants.
 A point that misses is written down with its cause, and the request stays open.
+*Fixed on the fitted half, before the other was opened* (30 of 60 points: 20
+column by column, 10 on lane plans). Entries and pairs: 4.81 ns and 0.107 ns,
+told over taken 0.80 to 1.24. Columns in place of entries miss by up to 2.4,
+supernodes by 2.9, and all three together give columns nothing. On a lane plan
+0.609 ns an operation and 5.23 an unknown, 0.81 to 1.24; operations alone miss
+by 2.7. The prices are those whose largest miss is least, since the line is
+about the largest. Calibrated on generated matrices: the grid of side 64 under
+both orders and the clique of 512 for the columns, a path and two small grids
+for the lanes, each timed after a write of 2 MiB, this processor's second-level
+cache, because a run factors after an evaluation has emptied it. The least of
+nine turns: 4.44 and 0.113, 0.76 to 1.26 on the fitted half; 0.587 and 3.93,
+0.72 to 1.17. The clock here has two speeds, 1.4 apart, and one turn alone
+misses by 1.3 to 2.1.
 
 ## Depth: ordering, supernodes, solve forms, the factor cache (plan phase 4a)
 
