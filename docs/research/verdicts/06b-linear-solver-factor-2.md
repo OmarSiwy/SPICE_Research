@@ -51,7 +51,9 @@ Conventions as in [06a](06a-linear-solver-factor.md).
 - **What would improve or reopen it.** Measure its own share: which steps fail, early or late, on busy circuits.
 - **Evidence.** [r5 audit-linear §3](../sources/r5/audit-linear/REPORT.md#3-the-fails-by-cost), [DECISIONS SO3](../../DECISIONS.md#the-linear-solver-plan-step-4). Code: `sparse_lu/resume.zig`.
 
-### ES-subtree Subtree-parallel refactor: DISCARDED
+### ES-subtree Subtree-parallel refactor: TAKEN (as chunks in step order)
+
+**2026-12-23, against ESpice, Zen 2** ([research/espice](../../../research/espice/README.md)). *Corrected the same day:* the first entry below had timed ESpice's `main` alone. Its `development` runs the subtrees over supernode runs and scales 2.8 to 3.1x on four cores, where ours then scaled 1.8 to 2.2x. The fault was ours: a tile waited for the whole run of steps it reads, and in a dense trunk that run is every step before it. It now waits 16 steps at a time: `logic_10k` 2.97 to 1.78 ms on four cores. ESpice keeps the lead on `caravel_clocking` (0.89 against 0.97 ms on two cores, 0.57 against 0.72 on four). *Why, argued:* a subtree stays on one core, so the L it reads is in that core's L2; our chunks go to whoever is free, and L + U of that layout is 1.4 MB against 512 KB. Larger chunks did not mend it (slower on every deck): a reader waits for the end of a chunk. *Why ours leads elsewhere:* four target columns at once, a quarter of the bytes a pair.
 
 **2026-12-23, measured on a Zen 2, and built after all** ([research/espice](../../../research/espice/README.md), DECISIONS SO11). The premise was thin circuits, whose tree is a path; those go to lanes. The middling ones (`sram_10k`, `logic_1k`, meshes) have 64 to 85% of their work in a trunk of 50 to 120 heavy columns, each of which reads thousands of leaves: subtrees alone save nothing there, ESpice's pipelined tail does. One rule replaces both: chunks of units in step order, each waited for by who reads it.
 
@@ -73,7 +75,9 @@ Conventions as in [06a](06a-linear-solver-factor.md).
 - **What would improve or reopen it.** Circuits under 32 unknowns, which SO6 refuses: 0.84 against KLU's 1.61 us at 54.
 - **Evidence.** [r5 solver S1](../sources/r5/solver/REPORT.md#s1-thin-factor-by-isomorphic-lanes-lanesh-thinc), [FIDELITY §3](../sources/lead/FIDELITY.md#3-ordered-work-list)
 
-### lin-pointer-reload Copy slice headers and fix the lane count in the column walk: OPEN
+### lin-pointer-reload Copy slice headers and fix the lane count in the column walk: TAKEN
+
+**2026-12-23, built** with `sv-by-value`, which holds the numbers.
 
 - **What it is.** The replay passes structs by pointer, so stores of f64 may alias their slice headers and the compiler reloads them for every pair.
 - **Reasoning.** Ten lines for 1.2x on the scalar thin path, about 1% of `tran_post_2k`. Not found in the plan's items; SO5 takes the largest users.
@@ -109,6 +113,8 @@ Conventions as in [06a](06a-linear-solver-factor.md).
 
 ### ES-dense-small Dense LU for tiny circuits: DISCARDED
 
+**2026-12-23, against ESpice, Zen 2** ([research/espice](../../../research/espice/README.md)). Even with the better dense kernel, ESpice's: 3.6 us at order 32, against 0.9 for its own sparse factor of `sram_100`'s 34 unknowns and 0.7 for our lanes. 11,000 pairs against 353.
+
 **2026-12-22, campaign, both paths.** On a card: closed, priced: a card's factor costs 8.3 ps a pair and lane on an H100 (measured), and at 25 unknowns the dense form has several times the pairs, since 80% of the matrix is zeros. Arithmetic: [shares](../../../research/campaign/paths/shares.txt).
 
 - **What it is.** Skip the index work and factor the whole small matrix densely.
@@ -129,6 +135,8 @@ Conventions as in [06a](06a-linear-solver-factor.md).
 - **Evidence.** [PLAN](../sources/lead/PLAN.md#not-built-and-why), [ESpice 07](../sources/espice/07-prior-work.md#published-numbers)
 
 ### ES-C8 Reorder when pivots drift off the diagonal: DISCARDED (the disease is mild and the cure is worse)
+
+**2026-12-23, against ESpice, Zen 2** ([research/espice](../../../research/espice/README.md)). Nothing to reorder on these: neither program refused one reused pivot. `development` keeps the reorder behind a judge that factors both ways; it never ran here.
 
 **2026-12-22, campaign, both paths.** Run with ngspice's solver and two more factors beside every pivoted one. **The disease:** 1.10 to 1.54x of the order's pairs on rings, logic and a mesh, 2.05x on one factor of a shuffled mesh, just over the line of 2; none in any transient. The 14x of ESpice came from a continuation ladder that starts no longer climb. **The cure** permutes the chosen pivots to the diagonal, and that costs the matrix its symmetry: minimum degree on A + A' then sees more than there is, 12 times the pairs on `op_mesh_1k`, 1.7x on `logic_10k`. So its own line let it live and its remedy closed it. [counts](../../../research/campaign/last/logs/pivots.txt).
 
@@ -151,7 +159,9 @@ Conventions as in [06a](06a-linear-solver-factor.md).
 - **What would improve or reopen it.** A large design whose first factor takes seconds: then the subtree plan of ES-N1 serves both.
 - **Evidence.** [ESpice 09 N9](../sources/espice/09-after-the-levers.md#n9-the-operating-points-full-factors-on-every-lane), [ESpice 18](../sources/espice/18-lever-verdicts.md#unbuilt-levers)
 
-### ES-BTF Block triangular form kept through the factor: OPEN: re-judge
+### ES-BTF Block triangular form kept through the factor: DISCARDED (one block holds the circuit, the supplies out as well)
+
+**2026-12-23, against ESpice, Zen 2** ([research/espice](../../../research/espice/README.md)). The condition above is answered: with the supplies out of the matrix the blocks were counted again. One block on eight of twelve decks; `logic_10k` 16 with 5,188 of 5,222 unknowns in one, `logic_1k` 5 with 517 of 523, `ring_10k` 186, one a ring. *Why it gives nothing:* a transistor's gate capacitance couples both ways, so signal flow alone cuts nothing in a transient; where the circuit does fall apart, minimum degree and the lanes find that by themselves.
 
 **2026-12-22, campaign, both paths.** On a card: won there as a preconditioner: the blocks that are not in the matrix are in what stands for it: 3,000 blocks of at most two unknowns on logic_10k, solved side by side (cg-couple). Kept exact there is one block, as on the CPU.
 
@@ -214,6 +224,8 @@ Conventions as in [06a](06a-linear-solver-factor.md).
 
 ### core-K6 ESpice's remaining factor safeguards: OPEN
 
+**2026-12-23, against ESpice, Zen 2** ([research/espice](../../../research/espice/README.md)). Row-scaled second chances, made-up pivots, the cap and the probe were never called on twelve patterns: both tests of a reused pivot, ours at 1e-3 of its column on every replay and ESpice's at 1e-12 with a probe solve behind it, passed every matrix. *What theirs buys:* a pivot that has faded under 1e-3 is kept if one trial solve is good, where ours pivots afresh, 2 to 4 times dearer than ESpice's (`sv-pivot-panels`). It costs a scan of L a replay. Residuals are alike, 1e-16 to 3e-14.
+
 **2026-12-22, campaign, both paths.** On a card: cannot exist there: the safeguards belong to a pivoted factor, and a card has none; a floating node is found on the host before the loop starts.
 
 - **What it is.** Row-scaled second-chance pivots, fabricated pivots for void unknowns, a cap on fill after re-pivoting, and a probe of the solve after a replay.
@@ -240,3 +252,19 @@ Conventions as in [06a](06a-linear-solver-factor.md).
 - **Reasoning.** The published evidence stops at toy sizes, has no comparison with nested dissection visible, and trains per matrix.
 - **What would improve or reopen it.** A thick pattern solved a million times. Trying seeds (`lin-many-orderings`) is the cheap version.
 - **Evidence.** [r3 crossfield §3](../sources/r3/crossfield/REPORT.md#3-leads-examined-one-line-each)
+
+### ES-ticket Columns by ticket, one wait a column: DISCARDED (its form in chunks is SO11)
+
+**2026-12-23, against ESpice, Zen 2** ([research/espice](../../../research/espice/README.md)). *The idea.* No tree and no levels: columns are numbered in dependency order, so workers may take them one by one and wait only for what they read. *Ours* deals tiles in chunks of at least 2,000 pairs by the same rule. *Measured* (us on 1, 2, 4, 8, 16 cores): `digital_pll` 3,989, 2,989, 1,730, 1,422, 1,732; `logic_10k` 15,870, 12,480, 7,563, 7,809, 6,810; `sram_10k` 213, 290, 249, 368, 632; `logic_1k` 36, 44, 41, 113, 276. Ours: 1,562, 923, 606, 636, 958; 5,268, 2,785, 1,872, 1,907, 2,158; 206, 126, 73, 134, 87; 37, 28, 23, 23, 23. *Why it loses:* a finished column is a flag that another core must fetch, 50 to 100 ns within an L3 and several times that across two, and a column of `sram_10k` is 72 pairs, 60 ns. It also works in tables of 4 bytes a pair and a second copy of L and U, copied back after every factor. *What it gave us:* the rule itself, which needs no elimination tree and treats leaves and trunk alike.
+
+**Reopen.** Cores that hand a line over in a few cycles; on a card it is the form ESpice's kernel has (`CORE-LEVEL`).
+
+### ES-tridiag Thomas solver where the matrix is tridiagonal as numbered: DISCARDED
+
+**2026-12-23, against ESpice, Zen 2** ([research/espice](../../../research/espice/README.md)). *Ours* reduces such a chain by independent sets: a third of the rows at once, then a third of the rest, four rows an instruction. *Measured:* 47.8 us against 55.5 and 108 against 122. *Why Thomas loses though it does a third of the operations:* every step needs the quotient of the one before it, so 11,000 divisions stand in one chain, 20 cycles each, twice. *Where it is better:* set-up and first factor, 0.1 and 0.3 ms against 2.7 and 6.3, which is 1% of the one run and 4% of the other. It asks for a deck numbered along its one wire: a branch or a shuffled name ends it.
+
+**Reopen.** Many short solves of new chains, one matrix each.
+
+### ES-pair The scatter loop two entries at a time by hand: DISCARDED (it helps where we use tiles)
+
+**2026-12-23, against ESpice, Zen 2** ([research/espice](../../../research/espice/README.md)). *Measured by taking it out of ESpice:* 4 to 13% slower on columns of tens of entries, the same or 4% faster on the short ones it was written for. *Why:* on Zen 2 the scatter is bound by its loads and stores, two and one a cycle; pairing halves the loop's own branches, which count only where the loop runs long. *Ours* sends long columns to tiles, and the solve, the one place left, moved within the noise.

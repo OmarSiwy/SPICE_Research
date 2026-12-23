@@ -33,9 +33,9 @@ const Symbolic = @import("symbolic.zig").Symbolic;
 const workers_most = 4;
 /// The pairs that repay one more worker's meetings.
 const pairs_a_worker = 10_000;
-/// The least pairs of a chunk, a microsecond against a hand-off's tenth, and the most chunks, 128 KB of flags.
+/// The least pairs of a chunk, a microsecond against a hand-off's tenth, and the most chunks, 512 KB of flags.
 const chunk_pairs = 2_000;
-const chunks_most = 1024;
+const chunks_most = 4096;
 
 /// The tiles of `width` columns of one structure and the crew that replays them.
 pub fn Crew(comptime width: comptime_int) type {
