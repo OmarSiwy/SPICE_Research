@@ -104,7 +104,10 @@ const Grid = struct {
     }
 };
 
-// ---- private ----
+/// One step of a run: each lane's weight and drive, and whether it still runs.
+const Step = struct { weights: []const f64, drives: []const f64, running: ?[]const bool = null };
+
+// ---- tests ----
 
 fn slotOf(pattern: Pattern, row: usize, column: usize) usize {
     for (pattern.column_starts[column]..pattern.column_starts[column + 1]) |slot| if (pattern.row_of[slot].index() == row) return slot;
@@ -126,9 +129,6 @@ fn residual(gpa: Allocator, pattern: Pattern, plane: []const f64, x: []const f64
     }
     return largest / size;
 }
-
-/// One step of a run: each lane's weight and drive, and whether it still runs.
-const Step = struct { weights: []const f64, drives: []const f64, running: ?[]const bool = null };
 
 /// Solves `steps` one after another on `grid`, `lanes` lanes at once, the
 /// right-hand sides drawn from the lane's own seed; every solution lands in
