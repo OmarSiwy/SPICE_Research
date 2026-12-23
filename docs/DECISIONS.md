@@ -2369,108 +2369,20 @@ hold, one misses, one is out of the line's reach.*
   nine; the tool makes one. On a host whose clock moves, take the least of
   several; on a steady one the question does not arise. No other host was tried.
 
-**KR6. How many workers a region wakes is tried in the run, not priced.** (Proposed 23 Dec 2026 by `kernel` with the solver agent; the line below is committed before the code.)
-KR5 (branch `few-workers`, not landed) priced it by counts and held its line,
-yet was wrong on half the processors: near 1,000 transistors main's second
-worker costs 7 to 12% on a Xeon 6975P-C (six of ten circuits) and gains up to
-18% on EPYCs 7763, 9V45; with replay pinned it gains 7 to 23% on that same
-Xeon (nine of ten); the held solve gains 1.56 on an EPYC and 1.00 on a Xeon.
-No count says which. A clock may, because the choice moves no bit: every
-region gives the same bytes on every number of workers (R1), and what does
-move bits (steps, tolerances, orderings, forms) reads no clock, here as before.
-*What is tried.* Where the plan has no measured row for threads and none is
-pinned, and the pool has more than one worker, a transient tries each region
-at one worker and at the whole pool. Regions: evaluation; assembly, with the
-update and the test of the iterate; the held solve; step control, with the
-step's history. A region gets its workers as a view of the pool
-(`Pool.first`), so no region's code knows of the trial. Any other linear
-solver keeps the pool untried, as does the start before the first step.
-*How.* `exec.Trial`, by whole steps, since the iterations of one step differ
-(the second form, 23 Dec; the first and why it missed stand below the line):
-1. The first 2 steps are not timed (page faults, the pool's first wake).
-2. A round is one step in the way the last one ran and one in the other; the
-   next round begins where that ended. With the held factor the other way gets
-   two steps, and the solve's time in the first of them is dropped: each factor
-   in use then pays about 1 ms for its layout (HF8). A region's sample is one
-   iteration, step control's one step. Where the work of a sample varies, its
-   time is taken over it: the held solve's over the entries it swept, since its
-   directions grow with the step's length, and evaluation's over the devices
-   evaluated and a tenth of all devices, about what a transistor that replays
-   costs beside one that does not (8 to 13 us of some 100 for a thousand). A
-   region's time is the middle of these by weight of work, so one interruption
-   of the host decides nothing and the busy iterations decide most.
-   (4d778594 took the middle of evaluation's plain times and held its line on
-   the EPYCs, 1.002 to 1.005, but missed it on the 6975P-C with replay, 1.029,
-   worst 1.185: the iterations of one step evaluate 10 devices or 500, and the
-   middle one of each way was not of the same work.)
-3. Making a factor is timed but not tried: it reads the matrix where the
-   assembly's workers left it, so the whole step has its time, and it gets the
-   solve's view of the pool. A held factor is made in 6 to 8 steps a run and
-   not in the others: its time stays out of the whole step. (Until 23 Dec,
-   c03eada4, it was in, and the middle of the samples was to leave it out;
-   but the first steps make several, and they fell on one worker's side:
-   428 us against 0.2 on `digital_pll`. The runs of that form held the line all
-   the same: `research/vs-ngspice/logs/trial-c03eada4`.)
-4. Another round follows, up to four, unless the choice is clear: the two ways
-   did work within a quarter of each other, and every region that is a
-   twentieth of the step or more has its two times a fifth apart, or they all
-   point one way and the whole step's are a fifth apart. So a circuit of
-   10,000 transistors pays for one step on one worker.
-5. A region wakes the pool if that took less than 0.98 of one worker's time.
-   If the regions disagree, one more round of four steps puts their mixture
-   against the better of the two uniform ways, by the whole step, and the
-   mixture stays only if it is faster by 3%. If they agree and the
-   whole step does not, the whole step is right. (40ab7872 asked for 3% in
-   both: a pool that is 3.2% better and stays asleep, `mesh_600` on a Xeon
-   8573C, is beyond the line before the trial has cost anything, 1.040.)
-6. After that no clock is read. A new trial starts when some region has one
-   worker and a sample of evaluation or of the held solve has over 1.25 times
-   the work it was tried at, the quarter of point 4. Less work needs none: the
-   steps that could be wrong are then the short ones; nor does a step that has
-   the pool for everything. The work is looked at every 8 steps, over
-   those 8; a new trial comes no sooner than 8 steps after the first choice,
-   16 after the second, 32 after the third and so on, whatever they chose.
-   (Until 40ab7872 it was 16 and 32: `sampler_1k_t50` with replay has 125 steps,
-   and what it chose at rest cost it 1.038 on the 8573C.)
-   (94e017ec asked for twice the work of a region that itself had one worker.
-   With the tenth of point 2 in the work that is late: `logic_1k` with replay
-   tried again at step 266 of 416 and took 1.11 and 1.17 times its best on two
-   EPYCs. And `ring_1k` kept a mixture it had chosen at rest, 1.04 on the
-   6975P-C, since its evaluation had the pool already.)
-*What it says.* The plan's `threads` line reads "no measured row; tried in
-the run"; the report has, for each transient, how many trials there were and
-the last one's step, both times of each region and the choice. `threads=` pins every region, and a measured row decides as before.
-*Left out, on purpose.* Counts between one and all (a host with more than two
-cores wants them; measure first), the operating point (too few passes), and
-the analyses whose lanes are the parallel region.
-*The line.* On GitHub's runners with two real cores, at least one EPYC and one
-Xeon of the kind that loses (6975P-C), in turns in one job, whole runs, medians
-of at least 7 rounds (15 near 1,000 transistors, 3 in use), every transient of
-`fastest.py`'s table and, with the held factor, `logic_10k`, `mesh_600`,
-`digital_pll` and `caravel_clocking`, by default and
-with `bypass=budget published=updated`:
-- untouched on two cores, no case over 1.03 times the better of `threads=1`
-  and `threads=2`, and over all the cases of a processor at most 1.01
-  (geometric mean);
-- the same bytes, steps and iterations tried, at `threads=1`, at `threads=2`,
-  and with every choice of the trial forced at random (a test);
-- on one worker no clock is read, and instructions stay within 0.1% of main's;
-- on the Xeon, by default, none of KR5's six cases slower on two cores than
-  on one by over 3%.
-A case beyond it is written down, and the mechanism does not become the default.
-*The first form missed it* (ae5c1c71; raw log `research/vs-ngspice/logs/trial-ae5c1c71`).
-Same bytes everywhere; by default 1.009 and 1.010 on average near 1,000
-transistors (EPYC 9V74), 1.011 above (9V45), but 1.032 and 1.028 with replay
-(Xeon 6973P-C, 6975P-C), worst 1.109; with the held factor 1.023 and 1.027.
-Three causes, each read off the trials the runs report:
-- its first trial fell at the start, where the circuit rests and replay
-  evaluates little; it chose one worker, and the next was barred for 64 of
-  119 to 213 steps (`sampler_1k_t50` 1.109, `ring_1k` 1.050);
-- every trial cost at least two steps on one worker, and `logic_10k`, which
-  tried twice, has 101 steps (1.035);
-- the whole step left the factor out, so a mixture that writes the matrix from
-  two cores and factors it on one looked faster than it was (`sampler_1k` by
-  default, 1.045 and 1.042 on two hosts).
+**KR6. How many workers a region wakes, tried in the run by the clock: closed.** (Branch `trial`, 7b9be0be; 770 lines; its text with the line and every form is there.)
+A transient timed whole steps of each region on one worker and on all, and kept the quicker way; no bit depends on it. On two cores it
+held its line (1.000 to 1.002 of the better choice on average, worst 1.010; `research/vs-ngspice/logs/trial-*`). On 16 cores it is worth nothing, since the best count is seldom
+one or all: with 16 allowed it takes 1.02 to 1.04 of the time of waking everyone over 13 decks (Ryzen 9 3950X, `research/multicore/logs-zen2/scan.txt`; half of that scan was disturbed).
+
+**KR7. A transient wakes the cores of the caller's last-level cache, and as many again for every 8,000 transistors.** (The line, before the code.)
+*What was seen* (Ryzen 9 3950X, 16 cores in four groups of four with an L3 each; the same scan): four workers on one L3 take 0.86 of the time of all sixteen
+over the 13 decks to 10,000 transistors, and 0.89 of the time of four that the system places. Up to 4,600 transistors no count beats them by more than a few percent. At 10,000 eight are as good
+or better than sixteen but for `sram_10k`; at 30,000 to 100,000 four lose 6 to 20% to sixteen.
+*The rule.* `exec.Pool` keeps as many helpers as fit on the L3 of the thread that made it. Where neither a pin nor a measured row says how many, a transient of one lane wakes
+`cores of that L3 * ceil(transistors / 8,000)`. Where one L3 serves every core, or the system does not say, that is everyone, as before. No clock, and no bit moves.
+*The line*, 16 workers allowed on processors 0 to 15, against main, whole runs, fresh copies each turn: (1) over the 15 decks at most 0.92 on the geometric mean, none over 1.05;
+(2) the same on circuits that chose nothing here: `v_logic_5k`, `u_logic_2k`, `u_ring_600`, `sampler_1k_t50`, `logic_1k_t50`, `v_logic_1v2`; (3) with four workers allowed at most 0.97, none over 1.05;
+(4) the same bytes on 1, 2, 4, 8 and 16 workers; (5) at most 60 lines in `src/`.
 
 ## Depth: ordering, supernodes, solve forms, the factor cache (plan phase 4a)
 
