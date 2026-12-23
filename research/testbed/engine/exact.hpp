@@ -22,6 +22,7 @@ struct CoreFactor : ExactFactor {
         void* (*make)(unsigned, const unsigned*, const unsigned*, int, double*) = nullptr;
         bool (*factor)(void*, const double*) = nullptr;
         void (*solve)(void*, double*) = nullptr;
+        bool (*order)(unsigned, const unsigned*, const unsigned*, unsigned*) = nullptr;    // the core's nested dissection
         static const Library& at(const std::string& data) {
             static Library l = [&] {
                 Library found;
@@ -30,6 +31,7 @@ struct CoreFactor : ExactFactor {
                     found.make = (decltype(found.make))dlsym(file, "exact_new");
                     found.factor = (decltype(found.factor))dlsym(file, "exact_factor");
                     found.solve = (decltype(found.solve))dlsym(file, "exact_solve");
+                    found.order = (decltype(found.order))dlsym(file, "exact_order");
                 }
                 return found;
             }();

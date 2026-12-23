@@ -42,7 +42,10 @@ pub const Nonlinear = enum(u8) { newton_limiting };
 /// The linear solver: sparse LU with frozen-pattern replay, the default,
 /// or the registered torn-Krylov solver; or dense LU with partial
 /// pivoting, a stand-in for tiny systems that only a pin chooses (rounding
-/// class against replay).
+/// class against replay); or a transient's held factor, chosen where its
+/// counts are the cheaper. Pinned where they are not, its answers stay
+/// inside the accuracy rule but may use most of it: 0.86 of the limit on
+/// `logic_100_t50`, 0.73 on `logic_100_rc` (docs/BENCH.md 33).
 pub const Linear = enum(u8) { sparse_lu, torn_krylov, dense_lu, held_factor };
 /// The time integrator: trapezoid and Gear-2 with error-based step control,
 /// or the registered step machine. `none` outside the time domain.
