@@ -12,3 +12,5 @@ Dead if, with `tau` = 0.1 mV, rows and transistors together take over a third of
 **C. Eight steps in a vector, on one core** (`combined.py`, rows at-once-W8-budget-held and A-thin; price in `lanes.py`). The window's rounds, lanes, evaluations and applications, with ngspice's grid, added error in class.
 Price, from A's measured parts: evaluation by count; assembly, bound, test and publishing by lanes, eight lanes of one transistor side by side at a third of eight single visits (a guess on the good side: its cells are read once); the solve by applications, each eight sweeps at the 0.28 measured for eight right sides (9.5 us for 33.5).
 Dead if the price is over 0.7 of A's loop on `digital_pll_use`.
+
+**Changed before the runs that count, 23 December.** `clocks.py` was tried at home on ngspice's own points of `digital_pll` (the old deck), `logic_10k` and `sram_10k`: those points carry what Newton's test leaves, up to 1.2 mV, so a stretch may fail by noise and not by the waveform. The runs that count read the points with ce-publish (Newton's error under some uV), on the same grid. The line stands.
