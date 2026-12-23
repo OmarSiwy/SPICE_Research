@@ -1,0 +1,59 @@
+# internal nodes (HF12): regions.py and ab.py, main 2068d8df (A) against held-internal 7fc06137 (B), Ryzen 9 3950X, both with the coverage b
+logic_10k_resistive  1w run                 7107.7    4795.4 ms  0.675
+logic_10k_resistive  1w evaluate            3938.5    3683.2 ms  0.935
+logic_10k_resistive  1w factor              2259.1      83.7 ms  0.037
+logic_10k_resistive  1w assemble             311.0     270.4 ms  0.870
+logic_10k_resistive  1w solve                270.0     549.3 ms  2.035
+logic_10k_resistive  1w symbolic             176.9      57.0 ms  0.322
+logic_10k_resistive  1w step_control          72.5      67.0 ms  0.924
+logic_10k_resistive  1w stamp_linear          27.9      26.4 ms  0.949
+logic_10k_resistive  1w output                23.9      23.9 ms  1.001
+logic_10k_resistive  1w factor and solve    2529.1     633.1 ms  0.250
+logic_1k_resistive   1w run                 1770.5    1740.4 ms  0.983
+logic_1k_resistive   1w evaluate            1560.7    1532.1 ms  0.982
+logic_1k_resistive   1w factor                89.6      91.0 ms  1.015
+logic_1k_resistive   1w assemble              55.8      54.3 ms  0.973
+logic_1k_resistive   1w solve                 22.6      22.1 ms  0.977
+logic_1k_resistive   1w step_control          15.5      15.6 ms  1.011
+logic_1k_resistive   1w output                 9.7       9.4 ms  0.970
+logic_1k_resistive   1w symbolic               7.3       7.1 ms  0.982
+logic_1k_resistive   1w stamp_linear           4.0       4.0 ms  1.015
+logic_1k_resistive   1w factor and solve     112.2     113.0 ms  1.007
+logic_10k_resistive    A   7382.01 ms  B   4914.06 ms  B/A 0.666 (0.651 to 0.726)  BYTES DIFFER
+logic_1k_resistive     A   1773.53 ms  B   1736.78 ms  B/A 0.977 (0.897 to 0.982)  BYTES DIFFER
+logic_1k_plain         A    168.33 ms  B    168.52 ms  B/A 1.000 (0.987 to 1.038)  same bytes
+geometric mean         B/A 0.867, 1 worker(s) on 0-3
+ALONE on 0-3 (others: 32% of a core)
+logic_10k_resistive  4w run                 3276.1    1737.5 ms  0.530
+logic_10k_resistive  4w factor              1299.2      64.1 ms  0.049
+logic_10k_resistive  4w evaluate            1168.8    1075.0 ms  0.920
+logic_10k_resistive  4w solve                297.5     248.7 ms  0.836
+logic_10k_resistive  4w assemble             193.9     160.8 ms  0.830
+logic_10k_resistive  4w symbolic             166.9      45.5 ms  0.273
+logic_10k_resistive  4w step_control          53.7      49.4 ms  0.920
+logic_10k_resistive  4w stamp_linear          30.7      30.7 ms  0.999
+logic_10k_resistive  4w output                25.3      28.3 ms  1.120
+logic_10k_resistive  4w factor and solve    1596.7     312.8 ms  0.196
+logic_1k_resistive   4w run                  724.7     712.4 ms  0.983
+logic_1k_resistive   4w evaluate             552.7     542.7 ms  0.982
+logic_1k_resistive   4w factor                87.7      88.4 ms  1.008
+logic_1k_resistive   4w assemble              22.0      22.0 ms  1.002
+logic_1k_resistive   4w solve                 21.9      21.5 ms  0.981
+logic_1k_resistive   4w step_control          13.1      13.3 ms  1.010
+logic_1k_resistive   4w output                 9.5       9.8 ms  1.029
+logic_1k_resistive   4w symbolic               6.6       6.4 ms  0.965
+logic_1k_resistive   4w stamp_linear           3.9       4.0 ms  1.007
+logic_1k_resistive   4w factor and solve     109.6     109.9 ms  1.003
+logic_10k_resistive    A   3136.28 ms  B   1648.78 ms  B/A 0.528 (0.494 to 0.548)  BYTES DIFFER
+logic_1k_resistive     A    739.40 ms  B    727.19 ms  B/A 0.981 (0.886 to 1.004)  BYTES DIFFER
+logic_1k_plain         A    100.60 ms  B    107.12 ms  B/A 1.004 (0.908 to 1.184)  same bytes
+geometric mean         B/A 0.804, 4 worker(s) on 4-7
+ALONE on 4-7 (others: 26% of a core)
+# iterations: main 313 and 1,304, held-internal 294 and 1,275, ngspice 294 and 1,275 (logic_10k_resistive, logic_1k_resistive)
+# errors over the watched nodes against ngspice at reltol 1e-4, vntol 1e-7, steps of at most 0.25 ps
+logic_1k_resistive   ngspice  points   422 rms 1.49201 mV  worst 15.1561 mV
+logic_1k_resistive   main     points   422 rms 1.49211 mV  worst 15.1597 mV
+logic_1k_resistive   new      points   422 rms 1.49200 mV  worst 15.1561 mV
+logic_10k_resistive  ngspice  points   102 rms 0.03402 mV  worst 0.4574 mV
+logic_10k_resistive  main     points   102 rms 0.03401 mV  worst 0.4574 mV
+logic_10k_resistive  new      points   102 rms 0.03402 mV  worst 0.4574 mV
