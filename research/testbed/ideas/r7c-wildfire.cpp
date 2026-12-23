@@ -20,7 +20,7 @@
 //          verify=0: 1 makes one whole sweep at the end of each solve, uncounted, and notes the largest update it would still make over the stop (`left_worst`, `left_over`)
 // notes: entries of L, of A and of vectors read by the fires (`lit_*`) and what a whole solve of as many directions reads (`all_*`);
 //        nodes lit in a solve, and transistors with a lit terminal, by iteration of the step (`moved_1`, `touched_1`, ...)
-// kill: written before the first run, in research/round7/c.md
+// kill: written before the first run, in research/round7/c-lines.md
 #include "../engine/device_free.hpp"
 #include <queue>
 

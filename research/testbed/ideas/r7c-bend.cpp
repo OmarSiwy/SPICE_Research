@@ -20,7 +20,7 @@
 //          market=0: 1 lets a device over its own share stay while the sum of all claims at each of its nodes is inside the node's budget
 //          lazy=0: 1 writes a new tangent only when the last one, as a straight line from where it touched, is out of budget too;
 //          audit=0: 1 evaluates every replaying device beside the run (audit_node: the worst node's sum over its budget)
-// kill: written before the first run, in research/round7/c.md
+// kill: written before the first run, in research/round7/c-lines.md
 #include "../engine/budget.hpp"
 #include <map>
 #include <memory>

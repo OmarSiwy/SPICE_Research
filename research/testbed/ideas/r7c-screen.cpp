@@ -19,7 +19,7 @@
 //
 // options: check=1: the least step over the screened sites is computed too, and a screened site that would have set the step is counted (`screen_missed`)
 // notes: screen_sites, screen_kept (sites looked at), screen_steps, screen_missed, screen_nodes (nodes over their threshold)
-// kill: written before the first run, in research/round7/c.md
+// kill: written before the first run, in research/round7/c-lines.md
 #include "../engine/run.hpp"
 #include <algorithm>
 #include <cmath>

@@ -19,7 +19,7 @@
 //          the sweep as well; largest=64: rows of a cluster at most
 // notes: directions, directions_1 .. _4 and solves_1 .. _4 by round of the step; looser (solves stopped by the rate); patch_rows, patch_clusters, patch_largest,
 //        patch_factor (products), patch_sweep (entries read), patch_products (entries of A read for the patched columns)
-// kill: written before the first run on a runner, in research/round7/c.md
+// kill: written before the first run on a runner, in research/round7/c-lines.md
 #include "../engine/device_free.hpp"
 
 namespace {
