@@ -26,6 +26,7 @@ const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const calibrate = @import("calibrate");
 const core = @import("core");
+const device = @import("device");
 const exec = @import("exec");
 const forecast = @import("forecast");
 const plan = @import("plan");
@@ -138,6 +139,8 @@ pub const Answer = struct {
     uncovered: bool,
     /// Why the planner left the devices on the host; null when it did not.
     card_refused: ?plan.Reason,
+    /// The noise sources of the devices that the session's noise queries leave out.
+    omitted_noise: []const device.Omission,
 
     /// The option to run: the quickest that runs. Null after a refusal.
     pub fn pick(answer: *const Answer) ?*const Option {
@@ -238,7 +241,10 @@ pub fn ask(gpa: Allocator, arena: Allocator, io: std.Io, session: run.Session, k
     const started: std.Io.Timestamp = .now(io, .awake);
     const preview = try run.preview(gpa, arena, io, asked);
     const setup_seconds = @as(f64, @floatFromInt(started.durationTo(.now(io, .awake)).nanoseconds)) * 1e-9;
-    var answer: Answer = .{ .options = &.{}, .refusal = preview.refusal, .setup_seconds = setup_seconds, .bytes = 0, .uncovered = false, .card_refused = null };
+    var answer: Answer = .{ .options = &.{}, .refusal = preview.refusal, .setup_seconds = setup_seconds, .bytes = 0, .uncovered = false, .card_refused = null, .omitted_noise = &.{} };
+    for (try run.omittedNoise(arena, session)) |list| if (list.len > 0) {
+        answer.omitted_noise = list;
+    };
     if (preview.refusal != null) return answer;
     assert(preview.rows.len >= 1);
 
