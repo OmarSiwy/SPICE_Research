@@ -1,0 +1,44 @@
+# m16: main 183905d0, c16: KR7 as it stands (87f2ed93), both with 16 workers allowed on processors 0-15; ratio of the times. The last batch is the third reading, two before it were void
+logic_1k                  143.76 ms  c16 0.995 (0.913-1.062)
+ring_1k                    41.49 ms  c16 0.987 (0.886-1.109)
+tran_chain_1k              25.74 ms  c16 0.991 (0.714-1.372)
+sram_1k                    40.68 ms  c16 0.955 (0.857-1.112)
+sampler_1k                 67.90 ms  c16 0.940 (0.742-1.072)
+mesh_600                   87.84 ms  c16 0.931 (0.727-1.075)
+tran_post_2k              150.98 ms  c16 0.953 (0.903-1.044)
+v_logic_5k    255.29 ms  c16 0.847 (0.754-0.922)
+u_logic_2k    316.75 ms  c16 0.980 (0.899-1.043)
+u_ring_600     49.86 ms  c16 1.000 (0.827-1.122)
+sampler_1k_t50     45.30 ms  c16 0.939 (0.873-1.145)
+logic_1k_t50    130.51 ms  c16 0.973 (0.909-1.049)
+v_logic_1v2    172.23 ms  c16 0.998 (0.927-1.031)
+geometric mean                      c16 0.960 {'cpus': '0-15', 'workers': '16', 'runs': '15', 'repeats': '2'}
+ALONE on 0-15 (others: 58% of a core)
+logic_10k                 305.56 ms  c16 0.864 (0.797-0.982)
+tran_chain_10k            167.47 ms  c16 0.911 (0.844-0.961)
+ring_10k                  155.60 ms  c16 0.888 (0.814-0.949)
+sram_10k                  291.95 ms  c16 0.965 (0.894-1.024)
+digital_pll               401.07 ms  c16 0.841 (0.758-0.942)
+caravel_clocking          402.06 ms  c16 0.828 (0.736-0.883)
+logic_30k   1151.88 ms  c16 0.976 (0.913-1.068)
+geometric mean                      c16 0.894 {'cpus': '0-15', 'workers': '16', 'runs': '11', 'repeats': '1'}
+ALONE on 0-15 (others: 56% of a core)
+digital_pll_use          1530.31 ms  c16 0.873 (0.821-0.955)
+caravel_clocking_use     1996.71 ms  c16 0.915 (0.817-0.992)
+ring_30k    291.02 ms  c16 0.990 (0.880-1.127)
+tran_chain_100k    999.05 ms  c16 1.018 (0.990-1.074)
+geometric mean                      c16 0.947 {'cpus': '0-15', 'workers': '16', 'runs': '7', 'repeats': '1'}
+ALONE on 0-15 (others: 48% of a core)
+# the two void readings of that batch
+digital_pll_use          1585.88 ms  c16 0.865 (0.851-0.903)
+caravel_clocking_use     2010.64 ms  c16 0.928 (0.799-0.966)
+ring_30k    298.76 ms  c16 0.976 (0.869-1.057)
+tran_chain_100k    997.66 ms  c16 1.011 (0.992-1.072)
+geometric mean                      c16 0.943 {'cpus': '0-15', 'workers': '16', 'runs': '7', 'repeats': '1'}
+DISTURBED on 0-15 (others: 65% of a core): void
+digital_pll_use          1534.38 ms  c16 0.885 (0.785-1.135)
+caravel_clocking_use     2025.99 ms  c16 0.957 (0.808-1.037)
+ring_30k    297.32 ms  c16 0.935 (0.819-1.136)
+tran_chain_100k    985.48 ms  c16 1.015 (0.908-1.067)
+geometric mean                      c16 0.947 {'cpus': '0-15', 'workers': '16', 'runs': '8', 'repeats': '1'}
+DISTURBED on 0-15 (others: 86% of a core): void

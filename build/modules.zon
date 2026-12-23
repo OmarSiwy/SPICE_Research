@@ -133,6 +133,10 @@
         .{ .path = "ngspice_transient.zig" },
         // White and flicker noise of the production models against ngspice's own, and the sources a run leaves out, named.
         .{ .path = "device_noise.zig" },
+        // A pivot under pivtol: what is singular stays so, and a row of tiny conductances is solved, by every member.
+        .{ .path = "small_pivots.zig" },
+        // A floating SOI body at SPICE's options against ngspice; skips without the model.
+        .{ .path = "soi_body.zig" },
         // The operating point's last rungs: the devices' own gmin, and Newton from where the circuit rests.
         .{ .path = "late_rungs.zig" },
         // Poles and zeros past the dense limit, against closed forms of thousands of sections, and against the dense path below it.

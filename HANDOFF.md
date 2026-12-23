@@ -33,6 +33,7 @@ The owner (GitHub OmarSiwy; also ESpice, VerA under Scouren, and Gompute) wants 
 | Repository | Public by his choice; runner minutes are free. No credentials, none of his attachments |
 | Ideas | None is closed until judged on both CPU and GPU. GPU: work is cheap, dependence is expensive |
 | Accuracy | Careful with ideas that lose it. ngspice is a competitor, not the truth: the reference is a run at maximum accuracy |
+| GPU path in the core | Approved 23 Dec: about 1,000 lines in `src/` "if they add performance". So it merges only if it holds its line on the RTX 3070 (`digital_pll_use` in at most 0.85 of four cores' time, `research/campaign/card/core/README.md`); 1,200 lines is a stop |
 | AMD GPUs | The path stays open, marked never run (it compiles for gfx90a and gfx942) |
 | TI's patented joint solve | Agreed: not in our code |
 

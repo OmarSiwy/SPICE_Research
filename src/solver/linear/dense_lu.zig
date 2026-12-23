@@ -36,6 +36,7 @@ const Allocator = std.mem.Allocator;
 const core = @import("core");
 const exec = @import("exec");
 const groups = @import("../groups.zig");
+const digits = @import("digits.zig");
 const Pattern = core.pattern.Pattern;
 const Lanes = core.lanes.Lanes;
 const laneIndex = core.lanes.laneIndex;
@@ -114,8 +115,16 @@ pub const Numeric = struct {
     /// stages between, and so is at least this and at least 1).
     growth: []f64,
     /// Per lane: whether some pivot was not above the pivot tolerance, or
-    /// NaN. Such a lane's factors and solves are not to be used.
+    /// NaN, and the matrix has no digits left (`digits.zig`). Such a lane's
+    /// factors and solves are not to be used.
     singular: []bool,
+    /// Per lane: the unknown of the smallest pivot where one was not above the
+    /// tolerance and the matrix has digits all the same; `digits.none` else.
+    small_unknown: []u32,
+    /// Per lane: the last such unknown of any factor since `init`.
+    small_ever: []u32,
+    /// The right-hand side of the digits' question.
+    asked: []f64,
 
     /// Allocates the arrays of a batch of `lane_count` lanes. Caller owns
     /// the result and must `deinit` it with `gpa`.
@@ -129,8 +138,13 @@ pub const Numeric = struct {
         errdefer gpa.free(pivots);
         const estimates = try gpa.alloc(f64, 2 * @as(usize, lane_count));
         errdefer gpa.free(estimates);
+        const asked = try gpa.alloc(f64, n * lane_count);
+        errdefer gpa.free(asked);
+        const small = try gpa.alloc(u32, 2 * @as(usize, lane_count));
+        errdefer gpa.free(small);
         const singular = try gpa.alloc(bool, lane_count);
         @memset(singular, true);
+        @memset(small, digits.none);
         return .{
             .lane_count = lane_count,
             .n = symbolic.n,
@@ -139,6 +153,9 @@ pub const Numeric = struct {
             .condition = estimates[0..lane_count],
             .growth = estimates[lane_count..],
             .singular = singular,
+            .small_unknown = small[0..lane_count],
+            .small_ever = small[lane_count..],
+            .asked = asked,
         };
     }
 
@@ -148,6 +165,8 @@ pub const Numeric = struct {
         gpa.free(numeric.pivots);
         gpa.free(numeric.condition.ptr[0 .. 2 * @as(usize, numeric.lane_count)]);
         gpa.free(numeric.singular);
+        gpa.free(numeric.small_unknown.ptr[0 .. 2 * @as(usize, numeric.lane_count)]);
+        gpa.free(numeric.asked);
         numeric.* = undefined;
     }
 };
@@ -155,7 +174,8 @@ pub const Numeric = struct {
 /// Factors the `lane_count` matrices whose slot values `values` holds
 /// (`values[laneIndex(slot, lane, lane_count)]`), each lane with its own pivots, and
 /// fills every array of `numeric`. A pivot of magnitude at or below
-/// `pivot_tolerance` (or NaN) marks its lane singular; the other lanes are
+/// `pivot_tolerance` (or NaN) marks its lane singular unless the matrix has
+/// digits all the same (DECISIONS K26); the other lanes are
 /// untouched by it. The bytes of a lane do not depend on `width`, on the
 /// worker count or on the other lanes. Allocates nothing.
 /// Asserts that `values` holds every slot of the pattern at the batch's lane count.
@@ -172,6 +192,15 @@ pub fn factor(symbolic: Symbolic, numeric: *Numeric, values: []const f64, pivot_
             for (0..F.width) |lane| batch.singular[first + lane] = (singular >> @intCast(lane)) & 1 != 0;
         }
     }.group);
+    // The largest candidate was taken whatever its size, so a lane marked here has its factor.
+    @memset(numeric.small_unknown, digits.none);
+    for (numeric.singular, 0..) |*singular, lane| {
+        if (!singular.*) continue;
+        const unknown = askDigits(symbolic, numeric, values, lane) orelse continue;
+        singular.* = false;
+        numeric.small_unknown[lane] = unknown;
+        numeric.small_ever[lane] = unknown;
+    }
 }
 
 /// Solves `A x = rhs` in place for every lane with the factors of the last
@@ -376,6 +405,32 @@ pub fn solveDense(order: usize, matrix: []f64, rhs: []f64) error{Singular}!void 
 comptime {
     assert(core.precision.allowed(.answer, .double));
     assert(@as(u64, unknowns_max) * unknowns_max <= std.math.maxInt(u32));
+}
+
+// ---- private ----
+
+/// The unknown of lane `lane`'s smallest pivot where its matrix, whose factor
+/// `numeric` holds, has digits; null where it has none.
+fn askDigits(symbolic: Symbolic, numeric: *Numeric, values: []const f64, lane: usize) ?u32 {
+    const n: usize = numeric.n;
+    const lanes: usize = numeric.lane_count;
+    for (0..n) |row| numeric.asked[laneIndex(row, lane, lanes)] = 0;
+    for (symbolic.entry_of_slot, 0..) |entry, slot| {
+        numeric.asked[laneIndex(entry / n, lane, lanes)] += @abs(values[laneIndex(slot, lane, lanes)]);
+    }
+    for (0..n) |row| numeric.asked[laneIndex(row, lane, lanes)] *= digits.share(row);
+    solveLanes(Lanes(f64, 1), numeric.factors.ptr, numeric.pivots.ptr, numeric.asked.ptr, n, lanes, lane);
+    var smallest = std.math.inf(f64);
+    var unknown: usize = 0;
+    for (0..n) |k| {
+        if (!digits.stand(@abs(numeric.asked[laneIndex(k, lane, lanes)]))) return null;
+        const pivot = @abs(numeric.factors[laneIndex(k * n + k, lane, lanes)]);
+        if (pivot < smallest) {
+            smallest = pivot;
+            unknown = k;
+        }
+    }
+    return if (smallest > 0) @intCast(unknown) else null;
 }
 
 // ---- tests ----
