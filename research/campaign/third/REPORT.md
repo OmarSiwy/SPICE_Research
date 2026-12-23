@@ -72,13 +72,13 @@ No setting that stretches is met on every tuning circuit, so by the rule above t
 
 | Setting | Steps, geometric mean | Over on |
 |---|---|---|
-| `stretch=1.6 per_ramp=3` | 0.795 | 6: `ring_100`, `mesh_600`, `tran_chain_100`, `u_feedback_chain`, `u_wired_mesh`, `u_logic_wires` |
-| `stretch=1.5 per_ramp=3` | 0.814 | 5: the same but `ring_100` |
+| `stretch=1.6 per_ramp=3` | 0.807 | 6: `ring_100`, `mesh_600`, `tran_chain_100`, `u_feedback_chain`, `u_wired_mesh`, `u_logic_wires` |
+| `stretch=1.5 per_ramp=3` | 0.827 | 5: the same but `ring_100` |
 | `stretch=1.6 per_ramp=4` | 0.834 | 7: the six and `u_ring_600` |
-| `per_ramp=3` | 1.007 | 2: `ring_100`, `u_ring_0v7` |
+| `per_ramp=3` | 1.021 | 2: `ring_100`, `u_ring_0v7` |
 | alone | 1.000 | 1: `ring_100`, worst error 1.034 |
 
-- **How far over.** On `mesh_600`, `u_wired_mesh` and `tran_chain_100` only the worst error along lines, by 2 to 16%. On `u_feedback_chain` all four errors, by 18 to 97%; on `u_logic_wires` the worst error by 17 to 27%.
-- **Not the baseline's doing.** Over the A of before SC13, one run each, `u_feedback_chain` is still at 1.63 and 1.92 in its worst error ([old-and-new-baseline.txt](logs/old-and-new-baseline.txt)). `u_logic_wires` would have passed there, at 0.68 and 0.73, on its own points.
+- **How far over.** On `mesh_600`, `u_wired_mesh` and `tran_chain_100` only the worst error along lines, by 2 to 16%. On `u_feedback_chain` all four errors, by 18 to 97%; on `u_logic_wires` the worst error by 23 to 35%.
+- **Not the baseline's doing.** Over the A of before SC13, one run each, `u_feedback_chain` is still at 1.63 and 1.92 in its worst error ([old-and-new-baseline.txt](logs/old-and-new-baseline.txt)). `u_logic_wires` would have passed there, at 0.71 and 0.78, on its own points.
 - **What is left.** Third order on ngspice's own steps, the last row: 0.51 of A's rms error (0.30 to 0.90), 0.55 of the worst, 0.92 of the evaluations. It has no line and its time was not measured, so it is a finding and not a proposal.
 - **Not measured:** the oscillators' period and swing, the time, the `v_`, `w_` and use decks at any of these settings. The `v_` and `w_` circuits were since run with A alone, for SC13.

@@ -3863,7 +3863,7 @@ against ngspice is always on ngspice's steps; a figure on our own stands in a co
 *Why not never:* at the longest step stand 98 and 93% of the steps of the two use decks and 79 to 83% of ring, chain and post, so 0.58 to 0.66
 of the steps could be enough there (at best; `logic_10k` and the short layouts 0.84 to 0.88). Time falls by less, since longer steps wake more transistors.
 *The order.* (1) The judged run of `research/campaign/third/REPORT.md`, whose line stands as committed, on the testbed, no line in `src/`. A miss closes it.
-**Closed there on 23 December 2026, before the judged run:** no setting that takes longer steps kept the error of candidate A on all nineteen tuning circuits; the best takes 0.81 of the steps and is over on five. No line went into `src/`, and `grid` keeps its values.
+**Closed there on 23 December 2026, before the judged run:** no setting that takes longer steps kept the error of candidate A on all nineteen tuning circuits; the best takes 0.83 of the steps and is over on five. No line went into `src/`, and `grid` keeps its values.
 (2) Then the core, off unless asked for: one more value of `tran.Params.grid`, no second option. Its line is committed before its code and holds at least:
 whole runs of `digital_pll_use` and `caravel_clocking_use` at most 0.80 of `main`'s, on one core and on four; rms and worst error against the fine
 reference no greater than that of ngspice's own steps, on every case; with `grid` left alone the same bytes and no time lost. 300 lines in `src/` is a stop.

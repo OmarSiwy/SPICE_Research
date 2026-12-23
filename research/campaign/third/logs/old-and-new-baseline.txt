@@ -18,5 +18,5 @@ u_wired_mesh       old A (119, 5.28779216172, 0.670506216937)  new A (119, 4.960
    third stretch=1.5 per_ramp=3: steps 88 own worst 3.596 rms 0.1937 | over old A 0.680 0.289 | over new A 0.725 0.309
    third stretch=1.6 per_ramp=3: steps 85 own worst 3.676 rms 0.2574 | over old A 0.695 0.384 | over new A 0.741 0.410
 u_logic_wires      old A (219, 42.7675803256, 1.01473884719)  new A (223, 24.7796503536, 0.653461683242)
-   third stretch=1.5 per_ramp=3: steps 204 own worst 28.9 rms 0.3259 | over old A 0.676 0.321 | over new A 1.166 0.499
-   third stretch=1.6 per_ramp=3: steps 204 own worst 31.28 rms 0.3377 | over old A 0.731 0.333 | over new A 1.262 0.517
+   third stretch=1.5 per_ramp=3: steps 216 own worst 30.51 rms 0.3083 | over old A 0.713 0.304 | over new A 1.231 0.472
+   third stretch=1.6 per_ramp=3: steps 215 own worst 33.32 rms 0.325 | over old A 0.779 0.320 | over new A 1.345 0.497
