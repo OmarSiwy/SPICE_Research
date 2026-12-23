@@ -2411,3 +2411,24 @@ measured. On two cores it gains 1.48 to 1.73 where it gained 1.05 to 1.10.
 
 **The tables** took 0.3 ms on `logic_1k` and 1.3 to 3.1 at 10,000 transistors at 8ac6b4c, which is what 9 to 12
 iterations save; less since the held columns are not copied.
+
+## 37. New prices for held or exact (DECISIONS HF9)
+
+**The line, written before the first run.** A direction costs about half of what it
+did when HF5's prices were set. Only constants of `plan/holding.zig` may move; no clock and
+no host's number enters. They are fitted on the transients of `testbed/cases.py`
+and on `digital_pll` and `caravel_clocking`, each solved once by a pinned held factor and
+once by the pinned exact one, one worker at home. Then they are fixed in a commit, and only then
+judged, once, against `main`'s choice on the same tree, back to back:
+
+1. no case slower than 3% in its whole run (the median of the pairs; a spread over 20% is repeated);
+   a case whose plan and counts are the same on both sides runs the same code and is not timed;
+2. the average better: the geometric mean over the cases whose choice moved, in whole
+   runs, of the seen and of the unseen circuits each by itself;
+3. the same on circuits the fit never saw: the twelve of `campaign/evaluations/own.py`, the twelve of
+   `campaign/matrix/unseen2.py`, and the layouts `gpio_control_block` and `mgmt_protect`;
+4. where the held factor is new: steps and rejections equal, iterations within 1%, no
+   fallback, the added error under section 33's limit;
+5. the timed turn repeated on another maker's processor for the cases that moved: none slower than 3%.
+
+If (1) or (3) fails, the failure is reported and no other constants are chosen on the unseen circuits.
