@@ -4,7 +4,9 @@
     testbed tran <case> ideas=a-wires factor=held census=<c> waveform=<w>;  python3 -I wakings.py <deck.txt> <c> <w> [supply volts]
 
 A net *swings* in a step when the step falls into one of its transitions: a run between two turning points at least `S` of
-the supply apart, from the moment it has gone 2% of that way to 98%. What a transistor's own gate and drain (or a source on
+the supply apart, read between the rails, and in it for its rise time: from the last moment before the middle at which it had gone
+under 10% of the way to the first one after with over 90%. (Until 23 Dec it began at the turning point itself: a small undershoot made the whole quiet stretch
+before an edge a swing, and the floors came out too high.) What a transistor's own gate and drain (or a source on
 no supply) do is its own switching; the rest reaches it by coupling or through the supply.
 """
 import collections
@@ -34,7 +36,7 @@ for line in open(deck):
         up[root(w[1])] = root(w[2])
     elif w[0] == "m":
         devices.append((w[1], *w[2:6]))
-    elif w[0] == "vdc":
+    elif w[0] == "vdc" and not w[1].startswith("in"):       # an input held still is no supply
         driven += w[1:3]
 place = {n: i for i, n in enumerate(nodes)}
 rails = {root(n) for n in driven + ["0"]}
@@ -56,8 +58,8 @@ print(f"{deck.split('/')[-1]}: {len(devices)} transistors, {steps} steps, {len(w
 def swinging(S):
     """[step, node]: is the node in a transition during step k (from t[k-1] to t[k])?"""
     out = np.zeros((rows, len(nodes)), bool)
-    for n in np.flatnonzero(np.ptp(v, axis=0) >= S):
-        s = v[:, n]
+    for n in np.flatnonzero(np.ptp(np.clip(v, 0, VDD), axis=0) >= S):
+        s = np.clip(v[:, n], 0, VDD)
         turns, low, high, way = [0], 0, 0, 0
         for k in range(1, rows):
             if s[k] > s[high]: high = k
@@ -72,8 +74,9 @@ def swinging(S):
         for a, b in zip(turns, turns[1:]):
             if b <= a or abs(s[b] - s[a]) < S: continue
             part = (s[a:b + 1] - s[a]) / (s[b] - s[a])
-            first, last = np.flatnonzero(part > .02)[0], np.flatnonzero(part >= .98)[0]
-            out[a + max(1, first):a + last + 1, n] = True
+            middle = np.flatnonzero(part >= .5)[0]
+            low_, high_ = np.flatnonzero(part[:middle + 1] <= .1), np.flatnonzero(part[middle:] >= .9)
+            out[a + low_[-1] + 1:a + middle + high_[0] + 1, n] = True
     return out
 
 
