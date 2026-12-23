@@ -64,6 +64,7 @@ pub fn main(init: std.process.Init) !void {
         held.trace.vw = try std.fmt.parseFloat(f64, v);
         held.trace.mw = try std.fmt.parseFloat(f64, args.next().?);
     };
+    const mode: []const u8 = if (@hasDecl(held, "trace")) "rec" else if (args.next()) |m| m else "rec";
     if (parts_asked >= 100) {
         const nd: sparse_lu.Symbolic = try .init(gpa, pattern, .nested_dissection);
         order = nd.column_of_step;
@@ -158,6 +159,29 @@ pub fn main(init: std.process.Init) !void {
     var symbolic: held.Symbolic = .{ .structure = &structure, .exact = .{ .symbolic = &exact } };
     if (@hasField(held.Options, "crew")) @field(symbolic.options, "crew") = if (crew == 0) null else crew;
     const rhs = try gpa.alloc(f64, n);
+    // Who writes the product's values before a solve.
+    const Writing = struct {
+        from: []const f64 = &.{},
+        to: []f64,
+        writer: []u8,
+        fn write(w: *const @This(), chunk: u32, _: u32) void {
+            for (w.to, w.from, w.writer) |*value, given, writer| if (writer == chunk) {
+                value.* = given;
+            };
+        }
+    };
+    var writing: Writing = .{ .to = try gpa.alloc(f64, rows.len), .writer = try gpa.alloc(u8, rows.len) };
+    @memset(writing.writer, if (std.mem.eql(u8, mode, "other")) 1 else 0);
+    const split = std.mem.eql(u8, mode, "split");
+    if (split or std.mem.eql(u8, mode, "swap")) for (0..structure.tree.parts) |p| for (structure.tree.spansOf(@intCast(p))) |span| for (structure.slots[structure.row_starts[span.from]..structure.row_starts[span.to]]) |slot| {
+        const unit: u8 = @intFromBool(p >= structure.tree.parts / 2);
+        writing.writer[slot] = if (split) unit else 1 - unit;
+    };
+    if (std.mem.eql(u8, mode, "half")) for (writing.writer, 0..) |*w, slot| {
+        w.* = @intFromBool(slot >= rows.len / 2);
+    };
+    const live = !std.mem.eql(u8, mode, "rec");
+    const clean = std.mem.eql(u8, mode, "clean");
     var best: [2]i96 = .{ std.math.maxInt(i96), std.math.maxInt(i96) };
     var least_sum: i96 = std.math.maxInt(i96);
     var hash: u64 = 0;
@@ -170,10 +194,19 @@ pub fn main(init: std.process.Init) !void {
         var h: std.hash.Wyhash = .init(0);
         const one: u8 = 0;
         for (records.items) |record| {
-            const values: system.Values = .{ .jacobian = record.plane, .jacobian_step = record.plane, .weights = &.{record.weight}, .iterate = record.iterate, .passive = .{ .context = &one, .fill = fill } };
+            if (live) {
+                writing.from = record.plane;
+                if (workers > 1) pool.run(2, &writing, Writing.write) else writing.write(0, 0);
+            }
+            const plane: []const f64 = if (live) writing.to else record.plane;
+            const values: system.Values = .{ .jacobian = plane, .jacobian_step = plane, .weights = &.{record.weight}, .iterate = record.iterate, .passive = .{ .context = &one, .fill = fill } };
             @memcpy(rhs, record.rhs);
             const a = now(io);
             _ = try held.factor(symbolic, &numeric, values, .{}, gpa, &pool, .w1);
+            if (clean) {
+                try held.solve(symbolic, &numeric, rhs, gpa, &pool, .w1);
+                @memcpy(rhs, record.rhs);
+            }
             const b = now(io);
             try held.solve(symbolic, &numeric, rhs, gpa, &pool, .w1);
             const c = now(io);
@@ -186,6 +219,7 @@ pub fn main(init: std.process.Init) !void {
         hash = h.final();
         totals = numeric.totals();
     }
+    std.debug.print("mode {s} ", .{mode});
     std.debug.print("workers {d} crew {d} parts {d}: factor {d} us, solve {d} us, both {d} us; hash {x}; directions {d} held {d} own {d} fallbacks {d}\n", .{ workers, crew, parts, @divTrunc(best[0], 1000), @divTrunc(best[1], 1000), @divTrunc(least_sum, 1000), hash, totals.iterations, totals.held_factors, totals.own_factors, totals.fallbacks });
     report();
 }
