@@ -142,6 +142,12 @@ fn writeAnswers(
     for (report.iterations) |iterations| try writer.print(" {d}", .{iterations});
     const steps = report.steps[0];
     try writer.print("\nsteps accepted {d} rejected {d} iterations {d} factors {d} rounds {d} moves {d}\n", .{ steps.accepted, steps.rejected, steps.iterations, steps.factors, steps.rounds, steps.moves });
+    // What the solves of a member that iterates did.
+    if (report.krylov[0].solves != 0) {
+        try writer.print("krylov", .{});
+        inline for (comptime std.meta.fieldNames(@TypeOf(report.krylov[0]))) |field| try writer.print(" {s}={d}", .{ field, @field(report.krylov[0], field) });
+        try writer.print("\n", .{});
+    }
     for (report.continuation) |record| {
         try writer.print("continuation {?t}", .{record.converged_on});
         for (std.enums.values(@TypeOf(record.iterations).Key)) |rung| try writer.print(" {t}={d}", .{ rung, record.iterations.get(rung) });
