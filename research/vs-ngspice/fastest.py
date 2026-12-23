@@ -207,6 +207,16 @@ def errors(circuit, rows):
     return [float(np.abs(away).max()), float(np.sqrt((away ** 2).mean()))]
 
 
+def apart(circuit, a, b):
+    """Where two answers differ most along the waveform, each linear between its own points, at every time either has: volts, node, seconds; and the root mean square.
+    Never row by row: the times of equal rows may differ (`logic_1k_t50` with replay: 4.7 ps on edges of 6 mV/ps, 31 mV by rows, 5.6 along the waveform)."""
+    a, b = np.asarray(a), np.asarray(b)
+    times = np.union1d(a[:, 0], b[:, 0])
+    away = np.column_stack([np.interp(times, a[:, 0], a[:, k]) - np.interp(times, b[:, 0], b[:, k]) for k in range(1, a.shape[1])])
+    row, column = divmod(int(np.abs(away).argmax()), away.shape[1])
+    return {"worst": float(abs(away[row, column])), "node": circuit.watch[column], "time": float(times[row]), "rms": float(np.sqrt((away ** 2).mean()))}
+
+
 def middle(values):
     return {"median": statistics.median(values), "least": min(values), "most": max(values), "runs": len(values)}
 
@@ -250,10 +260,9 @@ def measure(name, cores, builds, runs, slow):
     record["core"] = {}
     for variant in CORES:
         ours = last[f"core {variant} {cores[0]}"]
-        a, b = np.asarray(ours["rows"]), theirs["rows"]
         record["core"][variant] = {"steps": ours["steps"], "plan": ours["plan"], "evaluations": ours["evaluations"], "error": errors(circuit, ours["rows"]),
                                    "same_bits": all(last[f"core {variant} {n}"]["rows"] == ours["rows"] for n in cores),
-                                   "apart": float(np.abs(a[:, 1:] - b[:, 1:]).max()) if a.shape == b.shape else None}
+                                   "apart": apart(circuit, ours["rows"], theirs["rows"])}
     return record
 
 
@@ -283,14 +292,14 @@ def table(records):
             for r in mine:
                 for (variant, n), (own, name, best, gain) in gains(r, what).items():
                     print(f"| `{r['case']}` | {r['transistors']:,} | {n} | {variant} | {shown(own)} | {name} | {shown(best)} | **{gain:.3g}** |")
-        print("\nAccuracy, both at their defaults:\n\n| Case | The core | Steps, rejected, iterations | ngspice's | Worst error, mV: core, ngspice | Rms, mV | Core over ngspice, worst and rms | Apart at equal points, mV | Bits on every number of cores | On VerA's slow path |\n|" + "---|" * 10)
+        print("\nAccuracy, both at their defaults:\n\n| Case | The core | Steps, rejected, iterations | ngspice's | Worst error, mV: core, ngspice | Rms, mV | Core over ngspice, worst and rms | Core from ngspice along the waveform: worst, where, rms | Bits on every number of cores | On VerA's slow path |\n|" + "---|" * 10)
         for r in mine:
             for variant, own in r["core"].items():
                 s, g, e, f = own["steps"], r["ngspice"], own["error"], r["ngspice"]["error"]
                 cells = [f"{e[0] * 1e3:.4g}, {f[0] * 1e3:.4g}", f"{e[1] * 1e3:.4g}, {f[1] * 1e3:.4g}", f"{e[0] / f[0]:.3f}, {e[1] / f[1]:.3f}"] if e and f else ["no fine table"] * 3
-                apart = "other points" if own["apart"] is None else f"{own['apart'] * 1e3:.2g}"
+                d = own["apart"]
                 print(f"| `{r['case']}` | {variant} | {s['accepted']}, {s['rejected']}, {s['iterations']} | {g['accepted']}, {g['rejected']}, {g['iterations']} | " + " | ".join(cells) +
-                      f" | {apart} | {'equal' if own['same_bits'] else 'DIFFER'} | {c.slow_path(own) or 'none'} |")
+                      f" | {d['worst'] * 1e3:.2g} mV, `{d['node']}` at {d['time'] * 1e9:.4g} ns, {d['rms'] * 1e3:.2g} mV | {'equal' if own['same_bits'] else 'DIFFER'} | {c.slow_path(own) or 'none'} |")
         print("\nEvery configuration of ngspice, transient, median ms (one run where marked *):\n")
         labels = list(dict.fromkeys(k for r in mine for k in r["times"] if not k.startswith("core ")))
         print("| Case | " + " | ".join(labels) + " |\n|" + "---|" * (len(labels) + 1))
