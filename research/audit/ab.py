@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """Two vs-drivers (or one under two sets of pins) in turns on the same processors: whether B is faster than A, and has its bytes.
 Usage: timed.sh spice-env python3 research/audit/ab.py <A>[,pin=value...] <B>[,pin=value...] [cpus=4] [workers=1] [runs=9] [repeats=3] <case>...
-A run is the least of its process's repeats; the ratio is the median over the pairs, its order reversed each time. Cases: decks.py."""
+A run is the least of its process's repeats; the ratio is the median over the pairs, its order reversed each time. Cases: decks.py.
+Every turn runs fresh copies of the programs: one file keeps its physical pages, and the same bytes ran 1.39 times slower on unlucky ones."""
 import hashlib
 import math
 import re
+import shutil
 import statistics
 import subprocess
 import sys
@@ -41,8 +43,9 @@ def main():
         for case in cases:
             times, bytes_of = ([], []), (set(), set())
             for turn in range(int(options["runs"])):
+                fresh = [[shutil.copy(program[0], f"{folder}/{turn}-{which}"), *program[1:]] for which, program in enumerate(programs)]
                 for which in ((0, 1) if turn % 2 == 0 else (1, 0)):
-                    ms, digest = run(programs[which], case, options, folder)
+                    ms, digest = run(fresh[which], case, options, folder)
                     times[which].append(ms)
                     bytes_of[which].add(digest)
             pairs = [b / a for a, b in zip(*times)]
