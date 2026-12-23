@@ -422,3 +422,133 @@ The line was a loop of 0.9 at most on `logic_10k` and `digital_pll_use`, same bi
 ### One structure for both factors: the parts cost the whole matrix's factor nothing
 
 For `mx-whole` on several threads: may the parts and tops that `combined` cuts from the thinned device-free L serve a thinned L U of the matrix itself? `crossing.cpp`, on two matrices each of `@30` and `@100` of both layouts, the parts cut once at the plain deck's first length as in a run, 2, 8 and 16 parts: at most 2 of 35,000 entries join two parts, under 1e-5 of the diagonal, and GMRES takes the same 3 to 8 directions with them left out (device-free: 16 to 43). Cut instead at each matrix's own length up to 628 entries cross, some larger than the diagonal, and it still costs at most one direction. So the cut may be kept for the run.
+
+## `mx-whole` on the tree, for several threads: the line (23 Dec, before its first run)
+
+In `a-timed` (from `combined` 796c9f40), on its tree and in its team: a thinned L U of the matrix itself where steps are long, chosen, renewed and dropped as in `a-wires` (`whole=1 renew=25 many=12`). What decides is counted, never timed, at a meeting of all threads.
+
+What the tree leaves out of the exact matrices was counted again for the new tree, with 2 and 16 parts, in minimum degree and in a METIS order, on two systems each of `@10`, `@30`, `@100` of both layouts, the tree cut at an early step of the plain deck: at most 8 of 34,908 entries, none over 4e-5 of its row's diagonal, and the same 3 to 9 directions with and without them.
+
+Line, against `a-timed` as it is at 796c9f40:
+
+1. The loops of the ten stretched decks summed are at most 0.70 of its, on one core and on two; no deck over 1.03 on either.
+2. The plain decks, the two in use, `logic_10k`, `sram_10k`: at most 1.03, and the counts unchanged where no such factor is made.
+3. With `factor=held` the waveform is the same to the bit on one thread, two and four.
+4. Accuracy as for `a-wires`: by total error where the grid moves, at most today's plus 0.5% of ngspice's own; `digital_pll@100` cannot judge. On the ordinary cases no step moves, iterations within 1% (but for what the clock's choice moves), at most 1.1 times today's share of the limit or under 0.01.
+
+Added after the first counting run, before any timing: on plain `digital_pll` the distance of 1% of the rows is 0.87 to 1.15 at its longest step, so ten such factors were made there to save 239 directions of 4,231, less than they cost. When a factor tires, what a solve cost on it, its making included, is now compared with the mean on the device-free one at that length, both in directions; if it is no less, that length keeps the device-free one from then on (`dropped`). `digital_pll`: one such factor instead of ten.
+
+### First result (23 Dec), with the comparison of rows: time and bits hold; its accuracy is overtaken below
+
+Times are of the whole loop, the program with `whole_matrix=1` over `a-timed` at 796c9f40, back to back in seven pairs on a runner (AMD EPYC 9V74, AVX2, the quartiles of a deck within 3%). Both keep the clock's choice between held and exact. ms are the least of seven.
+
+| long steps | one core, ms | gain | two cores, ms | gain |
+|---|---|---|---|---|
+| `digital_pll@10` | 1963 to 1255 | 1.56 | 1368 to 737 | 1.86 |
+| `digital_pll@30` | 4201 to 2297 | 1.86 | 3478 to 1340 | 2.59 |
+| `digital_pll@100` | 11261 to 5747 | 1.96 | 9725 to 3345 | 2.91 |
+| `digital_pll^10` | 2366 to 1858 | 1.28 | 1488 to 1088 | 1.38 |
+| `digital_pll^100` | 11752 to 6398 | 1.84 | 10091 to 3719 | 2.71 |
+| `caravel_clocking@10` | 1887 to 1275 | 1.47 | 1521 to 752 | 2.02 |
+| `caravel_clocking@30` | 3904 to 2263 | 1.74 | 3287 to 1338 | 2.48 |
+| `caravel_clocking@100` | 5726 to 3486 | 1.62 | 5136 to 2329 | 2.19 |
+| `caravel_clocking^10` | 2081 to 1634 | 1.28 | 1508 to 956 | 1.58 |
+| `caravel_clocking^100` | 7158 to 3895 | 1.84 | 6267 to 2289 | 2.72 |
+| **sum** | **52300 to 30108** | **0.58 of it** | **43870 to 17894** | **0.41 of it** |
+
+| other decks | one core, ms | two cores, ms |
+|---|---|---|
+| `digital_pll` (old) | 549.5 to 556.7 | 322.2 to 326.1 |
+| `caravel_clocking` (old) | 487.0 to 489.8 | 280.3 to 280.1 |
+| `digital_pll_use` | 2670 to 2693 | 1592 to 1598 |
+| `caravel_clocking_use` | 3570 to 3602 | 2079 to 2087 |
+| `logic_10k` | 275.8 to 275.8 | 163.5 to 163.6 |
+| `sram_10k` | 489.1 to 495.4 | 253.9 to 254.4 |
+
+1. **Time, long steps: met.** At most 0.70 was asked; no deck is over 0.79. At home (Xeon, one core, undisturbed): 0.64.
+2. **Time, elsewhere: met.** At most 1.013 by the least time and 1.023 by the median, with the counts unchanged but on `digital_pll`, which tries one such factor and drops it. What is paid is the look at each solve, about 1% on the layouts. None of these decks gains.
+3. **Bits: met.** The same hash of every point on one thread, two and four on twelve layout decks, and before the last change of `make` on `logic_10k` and `sram_10k` as well (`bits.py`). Across machines the bits differ, as they did: the vector width decides them.
+4. **Accuracy: met as judged then, by one run a deck; `digital_pll@30` was not decided by that (below).** Total error on nine of the long decks is at most today's plus 0.006% of ngspice's own (`digital_pll@30`: 0.0348 V rms against 0.0353, ngspice 0.0344); `digital_pll@100` cannot judge, its reference still moves by 6% of that error. Rejections move on `digital_pll` at `@30`, `@100` and `^100`, where two exact solvers differ among themselves by as much. On 27 ordinary cases and 12 unseen ones, with `factor=held`, no step moves, no iteration, and the worst share of the limit is what it was (0.099; 0.017 on the large ones; 0.039 unseen).
+
+Why two cores gain more: an exact factor of a layout hardly speeds up on two, sweeps and products do, and there are now at most 265 exact factors a run in place of up to 2,677.
+
+**The factor's price.** On `digital_pll@10` making one took 5.7 million ticks at home against 4.1 to 4.4 in the one-thread form; without two sorts of its lists, whose order the tree already fixes, and with what is small dropped before the rest is sorted, it takes 4.6, with the same bits. I had expected 40 directions to be its price; `whole_price=40`, that with `renew=40`, and that with `many=16` were 3 to 5% slower in the sum, so 25 stays.
+
+**What it does not say.** The ten decks are two layouts whose times were stretched; `renew`, `many` and the rule for dropping were chosen on them. On layouts as the chip uses them (`_use`) and on the plain ones the steps are short and it does nothing. No other real layout has been timed at long steps on the tree.
+
+Files: `engine/held_linear.hpp` (`PartLU`, `prepare`, `make_whole`), `ideas/a-timed.cpp`; `tree_pairs.sh`, `bits.py`, `held_rows.py --tree`; logs `ws-*.txt`.
+
+### Two decks that nobody tuned on: the line (23 Dec, before their first run)
+
+`logic_10k@30` and `gpio_control_block@30`: neither was stretched before, and no setting was chosen on them. Settings frozen (`whole=1 renew=25 many=12`, 25 as the price). Against `a-timed` at 796c9f40 with the clock's choice, one core and two: neither deck over 1.03 of its loop. A gain is hoped for, not asked: `logic_10k` has few wires, and its exact factor is cheap. Accuracy as for the ten: total error at most today's plus 0.5% of ngspice's own, or added error where the grid stays. If either misses, `whole_matrix` goes back to an option.
+
+### What each part is worth, and what the plain decks paid (23 Dec)
+
+The form above lost up to 1.3% on decks that never gain. With the option off, or called and never comparing (`many=1000`), the time is the old one to 0.3%. The rest was the comparison of rows (1,276 times on `digital_pll_use`, 5.6 ms of 1,790) and one or two factors tried there (4.7 ms). `sram_10k` never compared: its 2% on one core came and went with the options on the command line, at equal counts.
+
+Each part was then left out, held factor pinned, three pairs, twelve long decks: the ten and the two nobody tuned on. Loop against the full form:
+
+| left out | one core | two cores | by deck |
+|---|---|---|---|
+| the comparison of rows ahead of the first sweep | 0.975 and 0.982 | 0.976 and 0.978 | 0.96 to 0.99: better without it on every deck |
+| the renewal of a solve that slows down before 25 directions | 1.01 and 1.02 | 1.01 and 1.02 | up to 1.06 (`caravel_clocking@100`) |
+| the team: that factor made and swept by one thread | 1.00 | 1.22 on six decks | 1.14 to 1.26 |
+| twelve solves before the clock may choose the exact factor, three instead | 1.03 and 1.00 | 1.00 | 1.28 on `caravel_clocking@10` (one machine, one core), else 0.99 to 1.02 |
+
+(Two runs of six decks each, on an Intel Xeon 6975P-C and an EPYC 7763. On two threads the Xeon gained only 1.13 over one, so its two were one core's (`lscpu -e` in the later run says so); the team's worth is from the EPYC alone.)
+
+So the comparison is gone, and `many` with it: after one renewal the length has a factor, the next matrix gives another when it tires, and that is all. One meeting decides where two did. In `a-wires` the comparison had been worth it only against renewal without keeping the factor.
+
+### For the core's held member (HF4, HF6 on `held-crew`)
+
+It has the renewal after 25 directions, one such factor for a doubling of the step, the rule that it tires, and the return to the device-free one where that is as cheap. HF4 left the choice ahead of the first sweep out: right, it costs 2 to 3%. What it lacks, by worth:
+
+1. **The team for that factor.** HF6 says it is serial, made and swept. On two cores that costs 1.22 of the loop at long steps, and more on more: every other part of a direction is shared. It fits the tree as it is. `PartLU::make` is one node's elimination, unsymmetric (Crout: column and row j together, from two lists), with what it owes the nodes above on both sides; `nodes.zig` has the same shape for the symmetric one. L goes to the rising sweep and U over its pivots to the falling one, in the same sets. Entries that would join two branches are left out: at most 8 of 34,908 in the exact matrices of both layouts at `@10`, `@30`, `@100`, none over 4e-5 of its diagonal, directions unchanged. A node whose branch failed fails, and the root's flag says so to all. Bits are the same on 1, 2 and 4 threads.
+2. **A solve that slows down renews at once**: from the 12th direction, where the last six did not halve what is left. 1 to 2% of the loop, up to 6%. The member waits for 25.
+3. **Patience before exact for good.** `settle` judges a length after 3 solves (`tried_enough`). A length that has just made its own factor has paid 25 directions and more in its first solve and earns them back over some six. Twelve solves there, three elsewhere. Worth nothing on eleven decks and 1.28 on one, where the wrong choice was kept for the run. The member's prices differ from my clock, so count it there first: which lengths turn exact with 3 and with 12.
+4. **The mean of the device-free factor, by length.** The member compares a tired factor with `Held.mean` of a factor within `same`; a length that leaned has none, so it cannot go back. I keep the mean by length, leaning included. Not priced alone.
+
+**And a warning.** On `digital_pll@30` this kind of factor leaves 2% of ngspice's own rms error more than today's form (below), cause unknown. The member renews by default, so it may do the same: 120 runs with `renew=25` and 120 with 0, `scatter.py` over them, before HF4 is relied on at long steps.
+
+Making costs 4.3 million ticks on `digital_pll@10`, some 25 to 40 directions; two sorts of lists whose order the tree fixes were a fifth of it. A higher price than 25 was slower.
+
+### `digital_pll@30` misses the line in one run: scatter or shift? (reading fixed before the run)
+
+Judged anew, the form without the comparison has 0.03643 V rms of total error on `digital_pll@30`; today's has 0.03525, ngspice 0.03444. That is 3.4% of ngspice's own, where 0.5% is allowed. Its worst error is lower (1.394 V for 1.424). Rejections there differ from run to run of the same form on two machines (26 and 22), so one run of each cannot tell a shift from scatter.
+
+So thirty runs of each with the held factor, today's (`whole_matrix=0`) and the new one, `share` from 0.8e-5 to 1.2e-5 in equal steps. Reading: the difference of the two means, in rms, with its standard error. **Miss** if it is over 0.5% of ngspice's own error by more than two standard errors; **met** if it is under 0.5% by as much, or under zero; **undecided** between, and then more runs. If today's form alone scatters by more than 0.5%, no single run on this deck judges anything, which is then said of the earlier passes as well.
+
+**Thirty each: undecided.** Mean rms 0.03504 V today, 0.03563 new: 1.70% of ngspice's own more, standard error 0.63%, so 1.9 standard errors over the 0.5% allowed. Worst error 0.30% more, standard error 0.62%. Today's form alone scatters by 3.0% (0.0326 to 0.0366): **no single run on `digital_pll@30` judges anything**, and the passes of `mx-whole` there so far, in this report, were luck.
+
+Second and last lot, fixed before it runs: 90 more of each at other values of `share` in the same span, judged with the first thirty by the same rule; what is then still undecided is reported as such, and no third lot follows. Beside them 60 of the new form at a tenth of `share`: if the solve's own error made the difference, it goes there.
+
+**120 each: a miss.** Mean rms 0.03495 V today, 0.03565 new (ngspice 0.03444): 2.04% of ngspice's own more, standard error 0.29%, where 0.5% is allowed. Worst error 0.54% more, standard error 0.30%. A tenth of `share` does not take it away: 0.03599 on 60 runs, 0.97% above the new form at the usual stop (standard error 0.27%). So it is not the solves' own error; the more exact the solves, the larger the total error on this deck.
+
+A guess to be tested, which explains the miss and does not undo it: today's form is nearer to the reference because its looser solves err to the good side here. Then today's form at a tenth of `share`, and the exact factor, must both stand near 0.0360. Sixty runs of each: today's with `share` from 0.8e-6 to 1.2e-6, the exact one with every tolerance times 0.999 to 1.001, as it reads no `share`. If either stands within two standard errors of today's 0.03495 instead, the guess is wrong and the fault is the new form's.
+
+**The guess is wrong.** Today's form at a tenth of `share`: 0.03534 V. The exact factor: 0.03485, standard error 0.00027, so level with today's 0.03495 and not near 0.0360. By the reading fixed before, the 2% are the new form's own, on this deck, and their cause is not known. What was seen beside it, and acquits nothing: tolerances moved by 0.1% scatter the exact solver by 6.0% of ngspice's error there (sd 0.0021 V), three times the difference and more.
+
+### Final result, without the comparison of rows (`whole_matrix=1`, at 3bfabbef): three points of the line met, accuracy missed
+
+| ten long decks, sum of the loops | before, ms | now, ms | ratio | worst deck |
+|---|---|---|---|---|
+| one core, EPYC 9V74 | 34106 | 23036 | 0.68 | 0.86 |
+| two cores, EPYC 9V74 | 28239 | 13523 | 0.48 | 0.70 |
+| one core, at home (Xeon 2.3 GHz) | 37935 | 23786 | 0.63 | 0.80 |
+
+| never tuned on (Xeon 6975P-C) | one core | two threads of one core |
+|---|---|---|
+| `logic_10k@30` | 1.16 | 1.23 |
+| `gpio_control_block@30` | 1.30 | 1.50 |
+
+1. **Time, long steps: met** (0.70 asked). The first form's 0.58 and 0.41 came from another host of the same model, where the exact factor was dearer; within one host the present form is the quicker.
+2. **Time, elsewhere: met, and nothing is paid any more.** `digital_pll` and `caravel_clocking`, old and in use, `logic_10k`, `sram_10k`: 0.99 to 1.00 on one core, and on two threads. Counts unchanged but on the two in use, which renew once or twice.
+3. **Bits: met.** The same on 1, 2 and 4 threads on sixteen decks.
+4. **Accuracy: missed on `digital_pll@30`**, 2.04% of ngspice's own rms error more over 120 runs each, 0.5% allowed. Seven long decks and the two untuned ones: at most 0.0002% more, by one run each, their grid unmoved. `digital_pll^100` moved its grid and has 0.28% less, by one run, which by the lesson above decides little; `digital_pll@100` cannot judge. 27 ordinary cases and 12 unseen: no step moves, iterations within 0.03%, the worst share of the limit as before.
+
+**So it is in the program and off** (`whole_matrix=0`). Turning it on is worth 1.16 to 1.61 times on long steps on one core and 1.43 to 2.31 on two, and costs, on one deck of twelve, 2% of ngspice's own error. Whoever decides that should know that the limit was mine (0.5%), and that the campaign's own for added error is 1%.
+
+**Next, if it is to be on:** find what differs on `digital_pll@30`. Not the last solve's stop (a tenth of it made it worse). Left: the solves that cannot be the step's last (`loose=1e-3`), whose error a factor of another kind leaves in other directions, and replay, which reads the iterate they leave. `loose=0` and replay off, sixty runs each, would tell.
+
+**A lesson for the other decks.** Where a deck's grid moves, one run judges nothing below its scatter. `scatter.py` reads many.
+

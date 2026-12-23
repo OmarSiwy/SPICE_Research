@@ -64,7 +64,7 @@ def collect(driver, path, options, cases):
             for k in range(int(options.get("repeats", 3))):
                 for side in list(SIDES)[:: 1 if k % 2 else -1]:
                     out, counts = once(driver, os.path.join(options["decks"], case + ".txt"), SIDES[side], work)
-                    whole, linear, _ = times(out)
+                    whole, linear, _ = measured(out)
                     took[side].append((linear, whole))
                     if side == "held":
                         row |= {"counts": counts, "krylov": out.get("krylov", ""), "iterations": sum(out["iterations"])}
@@ -76,7 +76,7 @@ def collect(driver, path, options, cases):
         print(f"{case}: exact over held {row['exact']['linear'] / row['held']['linear']:.2f} in factor and solve, {row['exact']['run'] / row['held']['run']:.2f} whole", flush=True)
 
 
-def times(out):
+def measured(out):
     region = {name: value[2] for name, value in out["regions"].items()}
     return out["run_ns"][0], region.get("factor", 0) + region.get("solve", 0), region.get("symbolic", 0)
 
@@ -95,7 +95,7 @@ def judge(now, before, options, cases):
                     with open(answers) as handle:
                         pair[name] = compare.parse_core(handle.read())
                 a, b = pair["before"], pair["now"]
-                took.append([times(out) for out in (a, b)])
+                took.append([measured(out) for out in (a, b)])
                 if k == 0 and a["rows"] == b["rows"] and a["steps"] == b["steps"] and a.get("krylov") == b.get("krylov"):
                     break
         choices = [next(line.split()[1] for line in out["plan"] if line.split()[0] == "linear") for out in (a, b)]

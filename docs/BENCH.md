@@ -2268,6 +2268,14 @@ meetings and the crossing of lines not in it; Intel at 2.3 GHz at home; millisec
 | `digital_pll` | 194 | 204 / 119 | 214 / 80 | 234 / 64 | 260 / 59 |
 | `caravel_clocking` | 191 | 204 / 126 | 210 / 79 | 222 / 62 | 304 / 66 |
 
+**With HF8** (43dc0e4e against 36b73fd5, eleven turns on one EPYC 7763, two real cores,
+`logs/cores-43dc0e4e.txt`; bits equal on one and two workers): one worker, before over now, in
+factor and solve 1.000 on `logic_10k` and 0.996 on `mesh_600`, whole runs 0.999 and 0.997, so HF8's
+line (within 1%) holds. One over two workers: factor and solve 1.30 and 1.28, whole runs 1.58 and 1.16.
+The solve alone gains 1.42 and 1.31, the factor region 1.10 and 1.19.
+
+@@MORE@@
+
 *Not measured:* more than two real cores.
 
 ## 35. Replay on a budget (DECISIONS RB1 to RB4)
@@ -2432,3 +2440,15 @@ judged, once, against `main`'s choice on the same tree, back to back:
 5. the timed turn repeated on another maker's processor for the cases that moved: none slower than 3%.
 
 If (1) or (3) fails, the failure is reported and no other constants are chosen on the unseen circuits.
+
+**Beside it, before HF4 is relied on at long steps** (the lead's, on the matrix agent's
+warning; written before its run). In the research program a factor of a solve's whole matrix leaves 2.0% of
+ngspice's own rms error more on `digital_pll@30` than the form without one. The core
+renews by default. So 120 runs of the core with `renew=25` and 120 with `renew=0`
+there, `share` from 0.8e-5 to 1.2e-5 in equal steps (`research/held/renewal.py`, on
+runners, every node, the reference halved until it moves by under 0.5%), read by the
+matrix batch's `scatter.py`: *miss* if the mean rms error with renewal is over 0.5% of ngspice's own
+more, by over two standard errors; *met* if it is under 0.5% by as much, or not over zero; else
+undecided, and said so. The held factor is pinned, so that no length turns exact and hides the
+question; the same 120 pairs with the program's own choice say what it does today.
+On a miss renewal goes off for long steps until its cause is known.
