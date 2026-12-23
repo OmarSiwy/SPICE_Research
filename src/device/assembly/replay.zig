@@ -16,8 +16,8 @@
 //! that nothing but an evaluation writes.
 //!
 //! A batch replays when the rule has been judged for its model: BSIM4 as a
-//! kernel, four terminals and the source its reference. Any other batch is
-//! evaluated whole, as without replay.
+//! kernel, four terminals, the source its reference, and no memory from step
+//! to step. Any other batch is evaluated whole, as without replay.
 //! Cites: docs/DECISIONS.md RB1 to RB4; the testbed's `ideas/a-timed.cpp`
 //! (`test`, `evaluate`, `learn`); docs/research/verdicts/10c, `r5-eval-freeze`
 //! (packing: 22 to 28 ns an element moved).
@@ -100,7 +100,7 @@ pub const Kept = struct {
             count += elements;
             longest = @max(longest, elements);
             const record = device.layoutOf(device.kindOf(batch));
-            kept.columns_max = @max(kept.columns_max, 2 * @as(usize, record.unknown_count) + record.field_count + record.state_count + record.linearize_count);
+            kept.columns_max = @max(kept.columns_max, 2 * @as(usize, record.unknown_count) + record.field_count + record.linearize_count);
         }
         assert(layout.offsets.len == circuit.batches.len);
         kept.count = count;
@@ -201,7 +201,7 @@ const Shape = struct {
         if (device.handWrittenOf(kind) != null) return null;
         const record = device.layoutOf(kind);
         if (!std.mem.startsWith(u8, std.mem.span(record.name), "bsim4va")) return null;
-        if (!record.limits or record.unknown_count != rows or record.terminal_count != rows or record.floating != (1 << rows) - 1) return null;
+        if (!record.limits or record.state_count != 0 or record.unknown_count != rows or record.terminal_count != rows or record.floating != (1 << rows) - 1) return null;
         for (batch.merges, 0..) |root, unknown| if (root != unknown) return null;
         var shape: Shape = .{ .unknown = undefined, .current = @splat(absent), .charge = @splat(absent), .conductance = @splat(@splat(absent)), .capacitance = @splat(@splat(absent)) };
         shape.unknown[directions] = record.reference;
@@ -375,18 +375,17 @@ const Task = struct {
         const kind = device.kindOf(task.batch);
         const record = device.layoutOf(kind);
         const entries = device.entriesOf(kind);
-        const outputs = 2 * @as(usize, rows) + record.field_count + record.state_count;
+        const outputs = 2 * @as(usize, rows) + record.field_count;
         const scratch = kept.scratch[kept.columns_max * pack * worker ..][0 .. kept.columns_max * pack];
         const pointers = kept.pointers[kept.columns_max * worker ..][0..kept.columns_max];
         for (pointers, 0..) |*pointer, column| pointer.* = scratch[column * pack ..].ptr;
 
-        // The iterate, the previous point, the instance fields and the committed state, copied together.
+        // The iterate, the previous point and the instance fields, copied together.
         for (0..rows) |at| {
             take(pointers[at], task.unknown(stage.unknowns, at), elements);
             take(pointers[rows + at], task.unknown(stage.limited, at), elements);
         }
         for (0..record.field_count) |field| take(pointers[2 * rows + field], stage.field(task.offsets, @intCast(field)), elements);
-        for (0..record.state_count) |state| take(pointers[2 * rows + record.field_count + state], stage.stateColumn(stage.state.committed, task.offsets, @intCast(state)), elements);
         const width: u32 = task.width.lanes();
         entries.limit(&.{ .inputs = @ptrCast(pointers.ptr), .outputs = pointers[rows..].ptr, .card = task.batch.card.ptr, .first = 0, .end = elements.len, .width = width });
         entries.linearize(&.{ .inputs = @ptrCast(pointers[rows..].ptr), .outputs = pointers[outputs..].ptr, .card = task.batch.card.ptr, .first = 0, .end = elements.len, .width = width });

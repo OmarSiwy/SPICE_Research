@@ -4000,5 +4000,4 @@ at; what the limiter did then is in the remainder the budget bounds. This is
 not bit-equal bypass, whose skipped element has the same inputs and so the
 same answer as before. Those evaluated report through `kernel.moved`, and a
 safety build walks all of them and compares.
-A model's committed state is what the evaluation read. BSIM4's only memory
-is that of charges under a fixed sign, a rounding (VK10).
+A model with memory from step to step does not replay: BSIM4 has none (VK10).
