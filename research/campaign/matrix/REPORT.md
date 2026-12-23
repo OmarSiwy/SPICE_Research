@@ -552,3 +552,19 @@ A guess to be tested, which explains the miss and does not undo it: today's form
 
 **A lesson for the other decks.** Where a deck's grid moves, one run judges nothing below its scatter. `scatter.py` reads many.
 
+## Why does `mx-whole` have 2% more error on `digital_pll@30`? (branch `whole-why`, 23 Dec; all of this before the first run)
+
+**First, one run each, no statistics.** After every held solve the same system is solved exactly, for today's form and the new one, each on its own path (`probe=<file>`, one thread).
+
+- (a) *The error left in the update, node by node*, in Newton's tolerances, on solves that end a step and on the others. By its design it is at most 1e-5 on the first and 1e-3 times the update's reach on the others. The stop sees not the residual but the correction the factor makes of it, so a factor that is wrong at a weakly held node may call a solve done that is not. **Guilty** if the new form's error on closing solves is over 1e-2 at some node and ten times today's; **cleared** if it is under 1e-3 on both; the others then rest on (b) and (c).
+- (b) *Devices that would be woken otherwise* at the exact point than at the one found. **Guilty** if the new form has over twice today's a solve; **cleared** if they are as many, or none.
+
+**Then sixty runs each on `digital_pll@30`,** `share` moved as before. A difference is new less today's under the same setting; *gone* if under 0.5% of ngspice's own rms error by two standard errors, *still there* if over it by as much, else undecided.
+
+- (c) `loose=0`, both forms. Gone: the solves that cannot be the last are the cause, and the new form gets a tighter `loose`. Still there: they are not.
+- (d) `replay=none`, both forms, and the exact one. Gone: replay carries it, and the budget is to be looked at. Still there: replay has no part in it.
+
+**And the yardstick itself.** (e) The held forms were disturbed by `share`, the exact one by its tolerances times 0.999 to 1.001, and those scattered it by 6.0%, the others by 1.7 and 2.6. A path is chosen early and `share` may leave it: then the groups differ by the path each happened to take, not by a bias. Both forms with the tolerances moved instead, 600 runs each, for a standard error of some 0.35%. If the difference is over 0.5% by two standard errors, the bias is real whatever is moved. If it is under 0.5% by two, the 2.0% was the path, and I say so as a correction of the yardstick, not as a pass: whether the line counts as met is then the coordinator's to say. Anything between is undecided.
+
+**`digital_pll^100`:** 120 runs of each form, `share` moved, by the rule of `@30`; and 240 of each with the tolerances moved.
+
