@@ -19,6 +19,7 @@
 //! - `pub const symbolic_pairs_per_pair: f64`: the symbolic walk, per factor pair.
 //! - `pub const ratio_best: f64`: the fewest pairs nested dissection has given, against minimum degree's.
 //! - `pub const Counts = struct`: what the symbolic step knows of both orderings.
+//! - `pub const ratio_best_small`, `pub const small_unknowns`: and on a matrix of few unknowns.
 //! - `pub fn worthOrdering(refactors: u64, pairs: u64, entries: u64) bool`
 //! - `pub fn pays(counts: Counts) bool`
 
@@ -42,6 +43,12 @@ pub const symbolic_pairs_per_pair: f64 = 3;
 /// designs (`bigdesigns` REPORT section 2). The ordering is not run where
 /// even that saving would not repay it.
 pub const ratio_best: f64 = 0.38;
+
+/// The same up to `small_unknowns` unknowns, where separators save less:
+/// eleven circuits' matrices of 541 to 20,934 gave 0.67 at best and 3.98 at
+/// worst (research/setup), and this leaves a tenth.
+pub const ratio_best_small: f64 = 0.6;
+pub const small_unknowns: u32 = 20_000;
 
 /// What the symbolic step knows of both orderings of one block.
 pub const Counts = struct {

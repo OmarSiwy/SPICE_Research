@@ -198,12 +198,10 @@ pub fn build(
 
 /// The pattern `build` gives the contributions of `lists` together, and
 /// each one's slot in it, the first list's and then the second's: for a
-/// caller that needs no staging order. Most contributions hit an entry
-/// another has hit, so none of them is sorted: they are dealt to their
-/// columns, a mark a row tells which of its column's rows it is, and only
-/// the rows new to a column are sorted. A third of the time of `build` and
-/// of reading the slots off its map (`research/campaign/last/columns.zig`).
-/// O(contributions + unknowns) time, a column of `m` rows `m log m`.
+/// caller that needs no staging order. Nothing is compared: dealt to their
+/// rows first, the contributions reach every column by ascending row, and one
+/// that repeats its column's last row is of the same entry.
+/// O(contributions + unknowns) time.
 /// The pattern lives in `memory`, the slots in `gpa` (the caller frees
 /// them), scratch in `gpa`. Asserts what `build` asserts.
 pub fn locate(memory: Allocator, gpa: Allocator, unknown_count: u32, lists: [2]Ends) Allocator.Error!Located {
@@ -214,15 +212,15 @@ pub fn locate(memory: Allocator, gpa: Allocator, unknown_count: u32, lists: [2]E
     const slots = try gpa.alloc(u32, contribution_count);
     errdefer gpa.free(slots);
 
-    // The contributions dealt to their columns: each one's row and place in the lists.
-    const Entry = struct { place: u32, row: u32 };
+    // The contributions dealt to their rows: each one's column and place in the lists.
+    const Entry = struct { place: u32, column: u32 };
     const ends = try gpa.alloc(u32, @as(usize, unknown_count) + 1);
     defer gpa.free(ends);
     @memset(ends, 0);
     for (lists) |list| {
         assert(list.rows.len == list.columns.len);
         for (list.rows, list.columns) |row, column| {
-            if (row != .none and column != .none) ends[column.index() + 1] += 1;
+            if (row != .none and column != .none) ends[row.index() + 1] += 1;
         }
     }
     for (ends[1..], ends[0..unknown_count]) |*end, start| end.* += start;
@@ -230,57 +228,48 @@ pub fn locate(memory: Allocator, gpa: Allocator, unknown_count: u32, lists: [2]E
     defer gpa.free(dealt);
     var place: u32 = 0;
     for (lists) |list| for (list.rows, list.columns) |row, column| {
-        if (row == .none or column == .none) {
-            slots[place] = none;
-        } else {
-            assert(row.index() < unknown_count);
-            // Each column's start moves to its end, the next one's start.
-            const at = &ends[column.index()];
-            dealt[at.*] = .{ .place = place, .row = row.index() };
+        if (row != .none and column != .none) {
+            assert(column.index() < unknown_count);
+            // Each row's start moves to its end, the next one's start.
+            const at = &ends[row.index()];
+            dealt[at.*] = .{ .place = place, .column = column.index() };
             at.* += 1;
         }
         place += 1;
     };
 
-    // Per row, the last column that held it and which of that column's rows it was.
-    const Mark = struct { column: u32, local: u32 };
-    const marks = try gpa.alloc(Mark, unknown_count);
-    defer gpa.free(marks);
-    @memset(marks, .{ .column = none, .local = 0 });
-    // A column's rows as they were met, each above its number there, so that one word sorts both.
-    const met = try gpa.alloc(u64, unknown_count);
-    defer gpa.free(met);
-    const slot_of_met = try gpa.alloc(u32, unknown_count);
-    defer gpa.free(slot_of_met);
-    var row_of: std.ArrayList(UnknownId) = .empty;
-    defer row_of.deinit(gpa);
-    const column_starts = try memory.alloc(u32, @as(usize, unknown_count) + 1);
-    errdefer memory.free(column_starts);
+    // Per column, its last row so far and how many it has.
+    const Last = struct { row: u32, count: u32 };
+    const last = try gpa.alloc(Last, unknown_count);
+    defer gpa.free(last);
+    @memset(last, .{ .row = none, .count = 0 });
     var start: u32 = 0;
-    for (ends[0..unknown_count], 0..) |end, column| {
-        const first: u32 = @intCast(row_of.items.len);
-        column_starts[column] = first;
-        var count: u32 = 0;
-        for (dealt[start..end]) |*entry| {
-            const mark = &marks[entry.row];
-            if (mark.column != column) {
-                mark.* = .{ .column = @intCast(column), .local = count };
-                met[count] = @as(u64, entry.row) << 32 | count;
-                count += 1;
-            }
-            entry.row = mark.local;
+    for (ends[0..unknown_count], 0..) |end, row| {
+        for (dealt[start..end]) |entry| {
+            const own = &last[entry.column];
+            own.count += @intFromBool(own.row != row);
+            own.row = @intCast(row);
+            slots[entry.place] = own.count - 1;
         }
-        std.sort.pdq(u64, met[0..count], {}, std.sort.asc(u64));
-        try row_of.ensureUnusedCapacity(gpa, count);
-        for (met[0..count], first..) |word, slot| {
-            slot_of_met[@as(u32, @truncate(word))] = @intCast(slot);
-            row_of.appendAssumeCapacity(.from(@as(u32, @intCast(word >> 32))));
-        }
-        for (dealt[start..end]) |entry| slots[entry.place] = slot_of_met[entry.row];
         start = end;
     }
-    column_starts[unknown_count] = @intCast(row_of.items.len);
-    return .{ .pattern = .{ .column_starts = column_starts, .row_of = try memory.dupe(UnknownId, row_of.items) }, .slots = slots };
+    const column_starts = try memory.alloc(u32, @as(usize, unknown_count) + 1);
+    errdefer memory.free(column_starts);
+    column_starts[0] = 0;
+    for (last, column_starts[0..unknown_count], column_starts[1..]) |own, first, *next| next.* = first + own.count;
+    const row_of = try memory.alloc(UnknownId, column_starts[unknown_count]);
+    place = 0;
+    for (lists) |list| for (list.rows, list.columns) |row, column| {
+        const slot = &slots[place];
+        place += 1;
+        if (row == .none or column == .none) {
+            slot.* = none;
+            continue;
+        }
+        slot.* += column_starts[column.index()];
+        row_of[slot.*] = row;
+    };
+    return .{ .pattern = .{ .column_starts = column_starts, .row_of = row_of }, .slots = slots };
 }
 
 /// The pattern of the slots of `outer` that `slots` names, in `outer`'s
