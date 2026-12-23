@@ -212,7 +212,8 @@ const Pass = struct {
     stage: *Stage,
     plane: []const f64,
     width: exec.Width,
-    /// Whether every element's block is formed anew, at the weights the stage expects.
+    /// Whether blocks are asked for, at weights the stage expects, and whether every element's is formed anew.
+    told: bool = false,
     reforms: bool = false,
 
     fn taskOf(pass: *const Pass, index: usize) Task {
@@ -228,6 +229,7 @@ const Pass = struct {
             .offsets = offsets,
             .stage = pass.stage,
             .width = pass.layout.widthOf(index, pass.width),
+            .told = pass.told,
             .reforms = pass.reforms,
         };
     }
@@ -273,6 +275,7 @@ const Task = struct {
     offsets: Offsets,
     stage: *Stage,
     width: exec.Width,
+    told: bool,
     reforms: bool,
 
     /// The batch's column of a kept plane.
@@ -300,7 +303,7 @@ const Task = struct {
         };
         // The block of an element evaluated is written with it, but where all are formed anew, and where
         // so many woke that forming them all in vectors costs less.
-        const whole = task.reforms or whole_from * found >= end - from;
+        const whole = task.reforms or (task.told and whole_from * found >= end - from);
         var first: usize = 0;
         while (first < found) : (first += pack) {
             // Whole vectors: the last one filled with copies of the last element, which is computed alone all the same.
@@ -309,13 +312,13 @@ const Task = struct {
             const padded = std.mem.alignForward(usize, count, task.width.lanes());
             @memcpy(elements[0..count], awake[first..][0..count]);
             @memset(elements[count..padded], elements[count - 1]);
-            task.evaluate(elements[0..padded], points[first..][0..count], worker, !whole);
+            task.evaluate(elements[0..padded], points[first..][0..count], worker, task.told and !whole);
         }
         task.carry(from, end, .all);
         // The partials were read a moment ago.
         const weights = if (task.reforms) task.stage.expected_weights else task.stage.block_weights;
         if (whole) blocks.formRange(task.stage, task.blocked, from, end, weights, task.width);
-        blocks.formRows(task.stage, task.blocked, from, end, weights, task.width);
+        if (task.told) blocks.formRows(task.stage, task.blocked, from, end, weights, task.width);
         task.place(awake[0..found], points[0..found]);
         return found;
     }
@@ -563,8 +566,9 @@ pub fn linearize(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []co
     // A NaN is no weight, and equals none.
     const told = std.mem.eql(f64, stage.expected_weights, stage.expected_weights);
     const reforms = told and !std.mem.eql(f64, stage.expected_weights, stage.block_weights);
-    pool.run(@intCast(kept.blocks.len), &(Pass{ .kept = kept, .circuit = circuit, .layout = layout, .stage = stage, .plane = x, .width = width, .reforms = reforms }), Pass.linearize);
-    if (reforms) @memcpy(stage.block_weights, stage.expected_weights);
+    pool.run(@intCast(kept.blocks.len), &(Pass{ .kept = kept, .circuit = circuit, .layout = layout, .stage = stage, .plane = x, .width = width, .told = told, .reforms = reforms }), Pass.linearize);
+    // Not told, the blocks of those evaluated are behind.
+    if (told) @memcpy(stage.block_weights, stage.expected_weights) else @memset(stage.block_weights, std.math.nan(f64));
     var count: u64 = 0;
     for (kept.found) |found| count += found;
     kept.evaluations += count;

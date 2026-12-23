@@ -209,14 +209,14 @@ pub const Stage = struct {
     fields: []f64,
     /// The staged outputs: what the evaluation kernels write and the pull maps read.
     cells: []f64,
-    /// `cells`, one that holds zero, then the blocks: what `padded` returns.
+    /// `cells`, one that holds zero, then with `.budget` the blocks: what `padded` returns.
     pulled: []f64,
     /// The layout's `blocked`, which outlives the stage; the blocks cut for the workers; and
     /// each lane's weight in them, a NaN where they do not stand (`blocks.form`).
     blocked: []const Blocked,
     block_parts: []blocks.Part,
     block_weights: []f64,
-    /// Each lane's weight in the next assembly, as far as `expect` was told; a NaN where not.
+    /// Each lane's weight in the next assembly, as far as `expect` was told; a NaN where not, and no block is formed.
     expected_weights: []f64,
     /// The unknowns each limiting batch was last evaluated at by
     /// `linearize`: the previous point its next `limit` reads. Laid out as
@@ -267,7 +267,7 @@ pub const Stage = struct {
         errdefer gpa.free(unknowns);
         const fields = try gpa.alloc(f64, @as(usize, layout.field_count) * lane_count);
         errdefer gpa.free(fields);
-        const every_cell = try gpa.alloc(f64, (@as(usize, layout.cell_count) + 1 + layout.block_cell_count) * lane_count);
+        const every_cell = try gpa.alloc(f64, (@as(usize, layout.cell_count) + 1 + if (bypass == .budget) layout.block_cell_count else 0) * lane_count);
         errdefer gpa.free(every_cell);
         const cells = every_cell[0 .. @as(usize, layout.cell_count) * lane_count];
         @memset(every_cell[cells.len..][0..lane_count], 0);
@@ -331,14 +331,14 @@ pub const Stage = struct {
     }
 
     /// `cells`; one more, number `Layout.cell_count`, which holds zero in
-    /// every lane: what a list of terms is padded with; then the blocks.
+    /// every lane: what a list of terms is padded with; then the blocks of a stage that replays.
     pub fn padded(stage: Stage) []f64 {
         return stage.pulled;
     }
 
-    /// Says which weight of `dq/dt` each lane's next assemblies will have, so
-    /// that an evaluation that has a transistor's partials at hand may form
-    /// its block there. A wrong word costs time and no bit.
+    /// Says which weight of `dq/dt` each lane's next assemblies will have, and
+    /// that they read the transistors' blocks: an evaluation that has their partials at
+    /// hand then forms them there. A wrong word costs time and no bit.
     /// Asserts one weight a lane.
     pub fn expect(stage: *Stage, weights: []const f64) void {
         assert(weights.len == stage.lane_count);

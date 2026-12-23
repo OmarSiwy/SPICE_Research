@@ -62,7 +62,7 @@ pub fn main(init: std.process.Init) !void {
         var system = try technique.unknowns(init.gpa, &circuit, layout);
         defer system.deinit();
         if (parts > 0) {
-            try timeParts(init, std.fs.path.stem(argument), &circuit, layout, &system, workers, parts);
+            try timeParts(init, std.fs.path.stem(argument), &circuit, layout, workers, parts);
         } else if (passes > 0) {
             try timePasses(init, std.fs.path.stem(argument), &circuit, layout, &system, workers, passes);
         } else if (rounds == 0) {
@@ -138,38 +138,46 @@ fn time(init: std.process.Init, name: []const u8, circuit: *const Circuit, layou
 
 /// Times forming the blocks, and the two pulls one without the other, on
 /// the reduced system at one lane, on random cells.
-fn timeParts(init: std.process.Init, name: []const u8, circuit: *const Circuit, layout: assembly.Layout, system: *technique.System, workers: u32, rounds: u32) !void {
+fn timeParts(init: std.process.Init, name: []const u8, circuit: *const Circuit, layout: assembly.Layout, workers: u32, rounds: u32) !void {
     const gpa = init.gpa;
-    if (!try technique.reduce(system, gpa, circuit)) return error.NothingToTakeOut;
+    var system = try technique.systemOf(gpa, circuit, layout, .{ .reduced = true, .blocks = .always });
+    defer system.deinit();
     const arena = init.arena.allocator();
     var random: std.Random.DefaultPrng = .init(0xa55e);
     var pool: exec.Pool = try .init(gpa, init.io, workers);
     defer pool.deinit(gpa);
-    var stage: assembly.Stage = try .init(gpa, circuit, layout, 1, .none);
+    var stage: assembly.Stage = try .init(gpa, circuit, layout, 1, .budget);
     defer stage.deinit(gpa);
+    try stage.replay(gpa, circuit, layout, .of(.{}, 1e-6), workers);
     for (stage.cells) |*cell| cell.* = 1e-6 * (random.random().float(f64) - 0.5);
-    var planes: technique.Planes = try .init(gpa, system, 1);
+    var planes: technique.Planes = try .init(gpa, &system, 1);
     defer planes.deinit(gpa);
     @memset(planes.memory, 0);
     const n: usize = system.unknown_count;
     const memory = try arena.alloc(f64, 2 * n);
     for (memory) |*value| value.* = random.random().float(f64);
     const weights = [1]f64{1e10};
-    const table = &system.reduced.?.table;
     const width = exec.width_suggested;
-    const orders = [2]kernel.grouping.Order{ try kernel.grouping.inOrder(arena, table.*, .empty), try kernel.grouping.inOrder(arena, .empty, system.rows) };
-    const matrix: kernel.pull.Matrix = .{ .table = table, .base = planes.conductance_step, .out = planes.jacobian };
-    const residual: kernel.pull.Residual = .{ .table = &system.rows, .values = planes.conductance_step, .x = memory[0..n], .offset = planes.offset, .charges = .{ .offset = planes.charge_offset, .history = memory[n..], .out = planes.charge }, .out = planes.residual };
-    const terms = [2]usize{ table.first.terms.len + table.second.terms.len, system.rows.first.terms.len + system.rows.second.terms.len };
-    var figures: [3][rounds_max]f64 = undefined;
+    var transistors: u64 = 0;
+    for (layout.blocked) |each| transistors += each.instance_count;
+    const both = [2]*const @TypeOf(system.whole){ if (system.reduced) |*reduced| &reduced.tables else &system.whole, &system.replayed.? };
+    std.debug.print("{s} workers {d}: {d} transistors with a block, {d} products; work with partials {d}, with blocks {d}\n", .{ name, workers, transistors, system.stepped.outer_slots.len, both[0].work(), both[1].work() });
+    var figures: [5][rounds_max]f64 = undefined;
+    var orders: [4]kernel.grouping.Order = undefined;
+    for (both, 0..) |tables, k| orders[2 * k ..][0..2].* = .{ try kernel.grouping.inOrder(arena, tables.matrix, .empty), try kernel.grouping.inOrder(arena, .empty, tables.rows) };
     for (0..rounds) |round| for (&figures, 0..) |*row, which| {
         var repeats: u32 = 0;
         const started: std.Io.Timestamp = .now(init.io, .awake);
         const spent = while (true) {
-            switch (which) {
-                0 => assembly.formBlocks(stage, &weights, &pool, width),
-                1 => kernel.pull.system(&pool, width, .step, orders[0].stretch(0, table.chunk_ends[0]), stage.padded(), &weights, matrix, null, 1),
-                else => kernel.pull.system(&pool, width, .step, orders[1], stage.padded(), &weights, null, residual, 1),
+            if (which == 4) {
+                @memset(stage.block_weights, std.math.nan(f64));
+                assembly.formBlocks(stage, &weights, &pool, width);
+            } else {
+                const tables = both[which / 2];
+                const matrix: kernel.pull.Matrix = .{ .table = &tables.matrix, .base = planes.conductance_step, .out = planes.jacobian };
+                const residual: kernel.pull.Residual = .{ .table = &tables.rows, .values = planes.conductance_step, .x = memory[0..n], .offset = planes.offset, .charges = .{ .offset = planes.charge_offset, .history = memory[n..], .out = planes.charge }, .out = planes.residual };
+                const end = if (which % 2 == 0) tables.matrix.chunk_ends[0] else tables.rows.chunks.len;
+                kernel.pull.system(&pool, width, .step, orders[which].stretch(0, end), stage.padded(), &weights, if (which % 2 == 0) matrix else null, if (which % 2 == 0) null else residual, 1);
             }
             repeats += 1;
             const ns = started.durationTo(.now(init.io, .awake)).nanoseconds;
@@ -177,8 +185,7 @@ fn timeParts(init: std.process.Init, name: []const u8, circuit: *const Circuit, 
         };
         row[round] = @as(f64, @floatFromInt(spent)) / @as(f64, @floatFromInt(repeats));
     };
-    std.debug.print("{s} workers {d}: {d} matrix terms, {d} row terms, {d} products, {d} block cells\n", .{ name, workers, terms[0], terms[1], system.stepped.outer_slots.len, layout.block_cell_count });
-    for ([3][]const u8{ "blocks", "matrix", "rows" }, &figures) |part, *row| {
+    for ([5][]const u8{ "matrix from partials", "rows from currents and charges", "matrix from blocks", "rows from entries", "forming all blocks and entries" }, &figures) |part, *row| {
         std.sort.pdq(f64, row[0..rounds], {}, std.sort.asc(f64));
         std.debug.print("  {s}: {d:.0} ns ({d:.0} to {d:.0})\n", .{ part, row[rounds / 2], row[0], row[rounds - 1] });
     }

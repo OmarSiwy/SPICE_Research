@@ -219,18 +219,19 @@ test "a transistor's own block is its partials' sum, and its rows' entries its c
     // Oracle: the pull maps of the partials themselves, summed one term at a time. Along a walk in
     // which some transistors wake and some do not, the weight kept from one iterate to the next and
     // then moved, the blocks that stood are, bit for bit, those formed afresh from the partials. A
-    // second system reads the rows' entries too: its matrix has the first's bits, its residual the first's sums.
+    // second system reads the blocks, the first the partials.
     const gpa = testing.allocator;
     var circuit = try circuits.cmosChain(gpa, .bsim4va, shape);
     defer circuit.deinit();
     var bench: fixture.Bench = try .init(gpa, testing.io, &circuit);
     defer bench.deinit(gpa);
     try testing.expectEqual(circuit.batches.len, bench.layout.blocked.len);
-    try testing.expect(3 * bench.system.newton.conductance.terms.len < bench.system.jacobian.conductance.terms.len + bench.system.jacobian.capacitance.terms.len);
-    try testing.expectEqual(0, bench.system.newton.capacitance.terms.len);
-    var replaying = try technique.systemOf(gpa, &circuit, bench.layout, .{ .replay = true });
+    var replaying = try technique.systemOf(gpa, &circuit, bench.layout, .{ .blocks = .always });
     defer replaying.deinit();
-    try testing.expect(replaying.replayed.?.rows.words.len < replaying.rows.words.len);
+    const blocked = &replaying.replayed.?;
+    try testing.expect(3 * blocked.matrix.first.terms.len < bench.system.jacobian.conductance.terms.len + bench.system.jacobian.capacitance.terms.len);
+    try testing.expect(blocked.rows.first.terms.len < replaying.whole.rows.first.terms.len + replaying.whole.rows.second.terms.len);
+    try testing.expectEqual(0, blocked.matrix.second.terms.len + blocked.rows.second.terms.len);
     const n: usize = circuit.unknown_count;
     const site: assembly.Site = .{ .io = testing.io, .ledger = &bench.ledger, .worker = 0, .query = .from(0) };
     for ([_]u32{ 1, 3 }) |lanes| {
@@ -269,12 +270,12 @@ test "a transistor's own block is its partials' sum, and its rows' entries its c
                 if (round > 0) try testing.expect(stage.kept.?.evaluations < 2 * shape.stages * lanes);
                 const companion: technique.Companion = .{ .weights = weights[0..lanes], .jacobian_step = planes.conductance_step, .history = history[0 .. n * lanes] };
                 technique.assembleTransient(&bench.system, stage, &planes, x[0 .. n * lanes], companion, &pool, width, site);
-                try expectPartialsSummed(&bench, stage, planes, weights[0..lanes]);
-                @memcpy(again, planes.jacobian);
                 @memcpy(residual, planes.residual);
+                @memset(planes.jacobian, std.math.nan(f64));
                 technique.assembleTransient(&replaying, stage, &planes, x[0 .. n * lanes], companion, &pool, width, site);
-                try testing.expectEqualSlices(u64, @ptrCast(again), @ptrCast(planes.jacobian));
+                try expectPartialsSummed(&bench, stage, planes, weights[0..lanes]);
                 try expectSameRows(&bench.system, stage, weights[0..lanes], residual, planes.residual);
+                @memcpy(again, planes.jacobian);
                 @memcpy(residual, planes.residual);
                 @memset(stage.block_weights, std.math.nan(f64));
                 technique.assembleTransient(&replaying, stage, &planes, x[0 .. n * lanes], companion, &pool, width, site);
@@ -282,10 +283,11 @@ test "a transistor's own block is its partials' sum, and its rows' entries its c
                 try testing.expectEqualSlices(u64, @ptrCast(residual), @ptrCast(planes.residual));
             }
             if (first) |values| try testing.expectEqualSlices(u64, @ptrCast(values), @ptrCast(planes.memory)) else first = try gpa.dupe(f64, planes.memory);
-            // At rest no charge enters.
-            const resting = [3]f64{ 0, 0, 0 };
+            // At rest the blocks, which hold charges, are not read.
             technique.assemble(&bench.system, stage, &planes, x[0 .. n * lanes], &pool, width, site);
-            try expectPartialsSummed(&bench, stage, planes, resting[0..lanes]);
+            @memcpy(again, planes.jacobian);
+            technique.assemble(&replaying, stage, &planes, x[0 .. n * lanes], &pool, width, site);
+            try testing.expectEqualSlices(u64, @ptrCast(again), @ptrCast(planes.jacobian));
         };
     }
 }

@@ -6,6 +6,11 @@
 //!
 //! Contents:
 //! - `pub const Jacobian = struct`: the iteration plane's terms over the slots they touch.
+//! - `pub const Tables = struct`: the matrix's table, the residual's and the order of both.
+//!     - `pub fn init(memory: Allocator, matrix: Table, rows: Table) Allocator.Error!Tables`
+//!     - `pub fn main(tables: *const Tables) grouping.Order`
+//!     - `pub fn columnOf(tables: *const Tables, k: usize) grouping.Order`
+//!     - `pub fn work(tables: *const Tables) u64`
 //! - `pub const Product = struct`: a product with a vector alone, by rows.
 //! - `pub fn jacobianOf(memory: Allocator, gpa: Allocator, g_pull: PullMap, c_pull: PullMap, capacitance_slots: []const u32) Allocator.Error!Jacobian`
 //! - `pub fn blockedOf(memory: Allocator, gpa: Allocator, layout: assembly.Layout, slot_count: u32, slots: []const u32, g_list: Contributions, c_list: Contributions) Allocator.Error!Jacobian`
@@ -40,6 +45,37 @@ pub const Jacobian = struct {
     slots: []const u32,
     conductance: PullMap,
     capacitance: PullMap,
+};
+
+/// What an assembly is pulled by: the matrix's table, the residual's, and the
+/// chunks of both in the order they are taken, those past the matrix's first cut last.
+pub const Tables = struct {
+    matrix: Table,
+    rows: Table,
+    order: grouping.Order,
+
+    /// Both tables in one order, which lives in `memory`.
+    pub fn init(memory: Allocator, matrix: Table, rows: Table) Allocator.Error!Tables {
+        return .{ .matrix = matrix, .rows = rows, .order = try grouping.inOrder(memory, matrix, rows) };
+    }
+
+    /// The order of the chunks every assembly pulls: the rows', and the matrix's but for the columns of sources.
+    pub fn main(tables: *const Tables) grouping.Order {
+        return tables.order.stretch(0, tables.matrix.chunk_ends[0] + tables.rows.chunks.len);
+    }
+
+    /// The order of the chunks of source `k`'s column alone.
+    pub fn columnOf(tables: *const Tables, k: usize) grouping.Order {
+        const ends = tables.matrix.chunk_ends;
+        const past = tables.rows.chunks.len;
+        return tables.order.stretch(past + ends[k], past + ends[k + 1]);
+    }
+
+    /// The work of `main`, about a cycle a unit.
+    pub fn work(tables: *const Tables) u64 {
+        const order = tables.main();
+        return order.work[order.refs.len] - order.work[0];
+    }
 };
 
 /// A product with a vector alone, by rows.
@@ -89,7 +125,7 @@ pub fn jacobianOf(memory: Allocator, gpa: Allocator, g_pull: PullMap, c_pull: Pu
     };
 }
 
-/// What the tables of the Newton matrix are built from: as `jacobianOf`, but
+/// What the matrix's table of a stage that replays is built from: as `jacobianOf`, but
 /// an instance that has a block (`assembly.Blocked`) gives a slot its one
 /// entry there, `G + w C` already, in the conductance's segment, and no
 /// partial in either. `slots` holds the slot of each contribution of

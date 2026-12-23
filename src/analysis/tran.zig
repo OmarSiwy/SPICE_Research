@@ -499,7 +499,7 @@ fn Batch(comptime T: type) type {
                 @memcpy(self.stamped, self.weights[0]);
                 items += self.jacobian_step.len;
             }
-            self.stage.expect(self.weights[0]);
+            if (context.system.replayed != null) self.stage.expect(self.weights[0]);
             self.stampSources(context, self.clock.column(.at));
             probe.end(stamping, site.io, site.ledger, site.worker, site.query, .stamp_linear, items);
 
