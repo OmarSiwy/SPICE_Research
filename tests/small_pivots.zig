@@ -14,11 +14,14 @@ const testing = std.testing;
 const Allocator = std.mem.Allocator;
 const core = @import("core");
 const exec = @import("exec");
+const probe = @import("probe");
 const solver = @import("solver");
+const run = @import("run");
 const sparse_lu = solver.linear.sparse_lu;
 const dense_lu = solver.linear.dense_lu;
 const direct = solver.linear.direct;
 const laneIndex = core.lanes.laneIndex;
+const ground = core.circuit.ground;
 
 /// SPICE's own.
 const thresholds: sparse_lu.Pivoting = .of(.{});
@@ -264,4 +267,37 @@ test "rows of tiny conductances are solved as if they were not tiny, by both fac
 fn scaleOf(small: []const usize, lane: usize, row: usize) f64 {
     if (std.mem.findScalar(usize, small, lane) == null) return 1;
     return if (row == 11) 1e-14 else if (row == 30) 1e-18 else 1;
+}
+
+test "a floating node, an island of a thousand resistors behind capacitors and two sources in a loop still have no operating point" {
+    // Oracle: no such circuit has one: a constant may be added to every voltage of the first two, and the third contradicts itself.
+    const gpa = testing.allocator;
+    for (0..3) |kind| for ([_]f64{ 1e-3, 1, 1e3, 1e9, 1e13 }) |ohms| {
+        var arena: std.heap.ArenaAllocator = .init(gpa);
+        defer arena.deinit();
+        const size: u32 = if (kind == 1) 1000 else 1;
+        var b: core.circuit.Builder = try .init(gpa, .{ .nodes = 1 + size, .name_bytes = 8 * (1 + size), .voltage_sources = 2, .resistors = size, .capacitors = 2 });
+        errdefer b.deinit();
+        const in = b.node("in");
+        b.voltageSource(in, ground, 1);
+        if (kind == 2) b.voltageSource(in, ground, 2);
+        var last = in;
+        for (0..size) |k| {
+            var label: [8]u8 = undefined;
+            const node = b.node(try std.fmt.bufPrint(&label, "n{d}", .{k}));
+            if (k == 0) b.capacitor(in, node, 1e-12) else b.resistor(last, node, ohms);
+            if (kind == 2) b.resistor(node, ground, ohms);
+            last = node;
+        }
+        b.capacitor(last, ground, 1e-12);
+        var circuit = try b.finish();
+        defer circuit.deinit();
+        var pool: exec.Pool = try .init(gpa, testing.io, 1);
+        defer pool.deinit(gpa);
+        var ledger: probe.Ledger = try .init(gpa, 1, 1);
+        defer ledger.deinit(gpa);
+        const report = try run.run(gpa, arena.allocator(), testing.io, &pool, &ledger, .{ .circuit = &circuit, .queries = &.{.{ .analysis = run.tagOf("op"), .params = 0 }}, .parameters = .{ .op = &.{.{}} }, .machine = &.{ .host = .{ .name = "test host" } } });
+        errdefer std.debug.print("kind {d} at {e} ohm\n", .{ kind, ohms });
+        try testing.expect(report.statuses[0] != .complete);
+    };
 }

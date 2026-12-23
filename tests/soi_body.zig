@@ -177,10 +177,10 @@ test "every row of that operating point balances to a millionth of its own curre
     try testing.expect(least < 1e-13);
 }
 
-test "its transient at SPICE's options is ngspice's within a thousandth of the swing, by the sparse and the dense factor" {
+test "its transient at SPICE's options is ngspice's within a thousandth of the swing, by the sparse, the thin and the dense factor" {
     // Oracle: ngspice at steps of 1 ps with Newton solved (the fixture); each solver pinned.
     const gpa = testing.allocator;
-    for ([_]plan.Overrides{ .{}, .{ .unknowns = .whole }, .{ .linear = .dense_lu } }) |overrides| {
+    for ([_]plan.Overrides{ .{}, .{ .unknowns = .whole }, .{ .ordering = .independent_sets }, .{ .linear = .dense_lu } }) |overrides| {
         var arena: std.heap.ArenaAllocator = .init(gpa);
         defer arena.deinit();
         var circuit = try build(gpa, 0);
