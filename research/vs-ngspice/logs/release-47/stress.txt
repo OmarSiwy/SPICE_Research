@@ -1,0 +1,5 @@
+# BSIM4 (level 54) drain current at 1.0 and 0.8 V in ngspice 45.2, 47 and the head of 21 December 2026 (rivals' build), on our nMOS card and on it with ku0=-4e-6 kvth0=2e-8 saref=sbref=2.7e-7
+as it is                              -3.52563e-05  -3.52563e-05  -3.5256
+ku0                              -3.52563e-05  -3.52563e-05  -3.5256
+ku0 sa=1.5e-7 sb=1.5e-7          -2.79056e-05  -1.70513e-05  -2.7905
+ku0 sa=3e-7 sb=1.5e-7            -3.38842e-05  -2.67585e-05  -3.3884

@@ -3868,6 +3868,19 @@ whole runs of `digital_pll_use` and `caravel_clocking_use` at most 0.80 of `main
 reference no greater than that of ngspice's own steps, on every case; with `grid` left alone the same bytes and no time lost. 300 lines in `src/` is a stop.
 (3) A circuit with an inductor keeps ngspice's steps and the report says so: the rule feeds a lossless oscillation, 1.0010 a period at 40 steps.
 
+**SC13. The last two steps before a corner are equal, and the oracle is ngspice 47.** (23 December 2026, the lead's decision; found by the `rivals` helper.)
+ngspice takes half of what is left before a breakpoint, since release 46, where a whole step would leave less than nine tenths of itself: an edge of 20 ps goes 1 2 4 6.5 6.5 for 1 2 4 8 5. `events.breakpoints.clip` does the same on every grid
+whose steps the error chooses: ngspice's, B5's, the window's. On a fixed grid the steps are the user's and stay (`LastTwo.proposed`): the periodic suite, which extrapolates from 400 and 800 equal steps, fell when they did not.
+*What it gives* (`research/vs-ngspice/logs/release-47/decks.txt`, one run each against the fine tables): 0.70 of the rms error on the geometric mean of 19 decks, 0.45 on `ring_100` and `ring_10k`, none worse; as many points within one, but for `logic_100` and `logic_1k` (3 and 6 more) and `logic_10k` (102 to 106).
+*What it costs* (`cost.txt`, pairs, Zen 2): 1.003 of the time on one worker and 1.001 on four over 15 decks; `logic_10k` 1.04, for its points.
+*Against 47.* "ngspice's steps" (SC12) means the current release, so the oracle and every fixture moved from 45.2 to 47, no tolerance changed. In ngspice's mode 14 of the 17 generated decks have 47's points, rejections and iterations, with times to 1e-22 s and volts to between 1e-14 and 8e-7; `logic_1k` and `sram_10k` have its points and one iteration more, and volts to 2e-6.
+`ring_1k`'s rms, 0.452 mV for 0.352, is not its steps: they are the same to the bit, 508 iterations in both, and in ngspice's mode the volts agree to 1.3e-10. It is the published point (SC7, RB3), Newton's last update taken. With smaller errors of the steps that point shows: 0.103 for 0.095 on `tran_chain_1k`, 0.478 for 0.495 on `ring_10k`, equal elsewhere.
+*What stays different, by name:* `logic_10k` has one point more in ngspice, whose step ends on a corner but for the last bit and is halved, where ours lands (`resolution`). A run from given unknowns has three more there: with `uic` ngspice sets a corner at the first print step (`dctran.c`, 45.2 too).
+*What else 47 changed, and moves results.* (1) Newton goes on until every device's own current has settled (0638aaa16, new in 47). With BSIM4 it asked for nothing on the decks tried; on the MOS level 1 chain it takes 942 iterations for our 938 and one step is 0.07 ps shorter, so that deck's points are a known gap (`settled_device_currents`).
+(2) **BSIM4 is wrong under stress in 47** (the change came with 46): with `ku0` set and `sa`, `sb` given the drain current is 17.1 uA for 27.9 in 45.2 and in the head since 51741af74 (`stress.txt`). No card of ours has `ku0`; no such circuit may be judged by 47. (3) By its source, not run: `SFFM` takes FC and FM in the other order, and a pulse of width 0 is one.
+(4) As released it does not compile without XSPICE, our build: one line is taken out (`flake.nix`, `research/vs-ngspice/source.sh`). Operating points, sweeps, AC and noise of every fixture are the same digits in both.
+*On a card* nothing: which step is taken is the host's.
+
 ## Operating-point starts and sweeps (round 5, plan step 3)
 
 **ST1. A supply net is torn before P4's pass: a node its net holds takes the nearest source's voltage.**

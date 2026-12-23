@@ -1,0 +1,127 @@
+# points of the output, accepted steps, rejections, iterations and errors against the fine tables made with 45.2: the core before the rule (5baef9e3) and with it, its default and in ngspice's mode (bypass=none published=linearised), beside ngspice 45.2 and 47, both without XSPICE, KLU; the core reads the start as step 0, ngspice counts it
+caravel_clocking
+   before             points   165 steps   164 rejected   0 iterations   454  rms 0.1200 worst 2.05 mV  other points from 0, 0.10 ps
+   default            points   165 steps   164 rejected   0 iterations   458  rms 0.1020 worst 1.72 mV  other points from 0, 0.10 ps
+   ngspice-mode       points   165 steps   164 rejected   0 iterations   458  rms 0.1020 worst 1.72 mV  other points from 0, 0.10 ps
+   45.2               points   168 steps   169 rejected   0 iterations   458  rms 0.1177 worst 2.05 mV  times within 4.8e-12 s, volts 3.3e-02, first apart at point 14, 44.80 ps
+   47                 points   168 steps   169 rejected   0 iterations   464  rms 0.1016 worst 1.72 mV  
+caravel_clocking_use
+   before             points  1398 steps  1397 rejected   0 iterations  3963  rms 0.0847 worst 3.35 mV  other points from 0, 0.10 ps
+   default            points  1398 steps  1397 rejected   0 iterations  3962  rms 0.0834 worst 3.27 mV  other points from 0, 0.10 ps
+   ngspice-mode       points  1398 steps  1397 rejected   0 iterations  3964  rms 0.0817 worst 3.16 mV  other points from 0, 0.10 ps
+   45.2               points  1401 steps  1402 rejected   0 iterations  3971  rms 0.0832 worst 3.25 mV  times within 4.8e-12 s, volts 4.6e-02, first apart at point 59, 494.80 ps
+   47                 points  1401 steps  1402 rejected   0 iterations  3971  rms 0.0811 worst 3.16 mV  
+digital_pll
+   before             points   165 steps   164 rejected   0 iterations   487  rms 0.2875 worst 3.04 mV  other points from 0, 0.10 ps
+   default            points   165 steps   164 rejected   0 iterations   485  rms 0.2301 worst 3.04 mV  other points from 0, 0.10 ps
+   ngspice-mode       points   165 steps   164 rejected   0 iterations   484  rms 0.2302 worst 3.04 mV  other points from 0, 0.10 ps
+   45.2               points   168 steps   169 rejected   0 iterations   492  rms 0.3185 worst 3.18 mV  times within 4.8e-12 s, volts 1.1e-01, first apart at point 14, 44.80 ps
+   47                 points   168 steps   169 rejected   0 iterations   493  rms 0.2281 worst 3.04 mV  
+digital_pll_use
+   before             points  1014 steps  1013 rejected   0 iterations  3073  rms 0.1237 worst 3.55 mV  other points from 0, 0.10 ps
+   default            points  1014 steps  1013 rejected   0 iterations  3070  rms 0.1233 worst 3.54 mV  other points from 0, 0.10 ps
+   ngspice-mode       points  1014 steps  1013 rejected   0 iterations  3071  rms 0.1232 worst 3.54 mV  other points from 0, 0.10 ps
+   45.2               points  1017 steps  1018 rejected   0 iterations  3000  rms 0.1227 worst 3.51 mV  times within 4.8e-12 s, volts 1.6e-02, first apart at point 509, 4994.80 ps
+   47                 points  1017 steps  1018 rejected   0 iterations  3002  rms 0.1218 worst 3.51 mV  
+logic_10k
+   before             points   102 steps   101 rejected   0 iterations   286  rms 0.1001 worst 2.48 mV  other points from 10, 14.61 ps
+   default            points   106 steps   105 rejected   0 iterations   297  rms 0.0612 worst 1.10 mV  other points from 95, 326.40 ps
+   ngspice-mode       points   106 steps   105 rejected   0 iterations   297  rms 0.0612 worst 1.10 mV  other points from 95, 326.40 ps
+   45.2               points   102 steps   102 rejected   0 iterations   286  rms 0.1001 worst 2.48 mV  other points from 10, 14.61 ps
+   47                 points   107 steps   107 rejected   0 iterations   298  rms 0.0614 worst 1.10 mV  
+ring_100
+   before             points   214 steps   213 rejected   0 iterations   507  rms 0.8866 worst 10.75 mV  times within 2.5e-12 s, volts 9.0e-02, first apart at point 11, 41.40 ps
+   default            points   214 steps   213 rejected   0 iterations   508  rms 0.3995 worst 5.03 mV  times within 1.3e-26 s, volts 1.3e-10
+   ngspice-mode       points   214 steps   213 rejected   0 iterations   508  rms 0.3995 worst 5.03 mV  times within 1.3e-26 s, volts 1.3e-10
+   45.2               points   214 steps   214 rejected   0 iterations   507  rms 0.8866 worst 10.75 mV  times within 2.5e-12 s, volts 9.0e-02, first apart at point 11, 41.40 ps
+   47                 points   214 steps   214 rejected   0 iterations   508  rms 0.3995 worst 5.03 mV  
+logic_100
+   before             points   420 steps   419 rejected   1 iterations  1110  rms 3.2793 worst 47.02 mV  other points from 12, 26.50 ps
+   default            points   423 steps   422 rejected   0 iterations  1122  rms 1.6688 worst 27.47 mV  times within 4.1e-25 s, volts 7.7e-07
+   ngspice-mode       points   423 steps   422 rejected   0 iterations  1122  rms 1.6688 worst 27.47 mV  times within 4.1e-25 s, volts 7.7e-07
+   45.2               points   420 steps   420 rejected   1 iterations  1110  rms 3.2793 worst 47.02 mV  other points from 12, 26.50 ps
+   47                 points   423 steps   423 rejected   0 iterations  1122  rms 1.6688 worst 27.47 mV  
+sram_100
+   before             points   141 steps   140 rejected   3 iterations   352  rms 3.5031 worst 68.60 mV  times within 2.5e-12 s, volts 9.0e-02, first apart at point 31, 241.40 ps
+   default            points   141 steps   140 rejected   2 iterations   346  rms 2.4520 worst 45.27 mV  times within 9.3e-23 s, volts 2.6e-08
+   ngspice-mode       points   141 steps   140 rejected   2 iterations   346  rms 2.4520 worst 45.27 mV  times within 9.3e-23 s, volts 2.6e-08
+   45.2               points   141 steps   141 rejected   3 iterations   352  rms 3.5031 worst 68.60 mV  times within 2.5e-12 s, volts 9.0e-02, first apart at point 31, 241.40 ps
+   47                 points   141 steps   141 rejected   2 iterations   346  rms 2.4520 worst 45.27 mV  
+mesh_100
+   before             points   120 steps   119 rejected   0 iterations   267  rms 0.9398 worst 5.18 mV  times within 2.5e-12 s, volts 1.8e-02, first apart at point 16, 91.40 ps
+   default            points   120 steps   119 rejected   0 iterations   266  rms 0.8783 worst 4.83 mV  times within 0.0e+00 s, volts 4.3e-07
+   ngspice-mode       points   120 steps   119 rejected   0 iterations   266  rms 0.8783 worst 4.83 mV  times within 0.0e+00 s, volts 4.3e-07
+   45.2               points   120 steps   120 rejected   0 iterations   267  rms 0.9398 worst 5.18 mV  times within 2.5e-12 s, volts 1.8e-02, first apart at point 16, 91.40 ps
+   47                 points   120 steps   120 rejected   0 iterations   266  rms 0.8783 worst 4.83 mV  
+sampler_100
+   before             points   259 steps   258 rejected   0 iterations   625  rms 1.8440 worst 33.30 mV  times within 2.5e-12 s, volts 9.0e-02, first apart at point 11, 41.40 ps
+   default            points   259 steps   258 rejected   0 iterations   622  rms 1.0084 worst 19.59 mV  times within 4.1e-25 s, volts 5.4e-12
+   ngspice-mode       points   259 steps   258 rejected   0 iterations   622  rms 1.0084 worst 19.59 mV  times within 4.1e-25 s, volts 5.4e-12
+   45.2               points   259 steps   259 rejected   0 iterations   625  rms 1.8440 worst 33.30 mV  times within 2.5e-12 s, volts 9.0e-02, first apart at point 11, 41.40 ps
+   47                 points   259 steps   259 rejected   0 iterations   622  rms 1.0084 worst 19.59 mV  
+tran_chain_100
+   before             points   232 steps   231 rejected   0 iterations   589  rms 0.5791 worst 6.60 mV  times within 2.5e-12 s, volts 6.0e-02, first apart at point 16, 91.40 ps
+   default            points   232 steps   231 rejected   0 iterations   589  rms 0.5302 worst 6.03 mV  times within 2.1e-25 s, volts 1.3e-10
+   ngspice-mode       points   232 steps   231 rejected   0 iterations   589  rms 0.5302 worst 6.03 mV  times within 2.1e-25 s, volts 1.3e-10
+   45.2               points   232 steps   232 rejected   0 iterations   589  rms 0.5791 worst 6.60 mV  times within 2.5e-12 s, volts 6.0e-02, first apart at point 16, 91.40 ps
+   47                 points   232 steps   232 rejected   0 iterations   589  rms 0.5302 worst 6.03 mV  
+ring_10k
+   before             points   114 steps   113 rejected   0 iterations   268  rms 1.0534 worst 10.79 mV  times within 2.5e-12 s, volts 2.7e-02, first apart at point 11, 41.40 ps
+   default            points   114 steps   113 rejected   0 iterations   268  rms 0.4779 worst 4.69 mV  times within 1.3e-26 s, volts 9.2e-04
+   ngspice-mode       points   114 steps   113 rejected   0 iterations   268  rms 0.4953 worst 4.63 mV  times within 1.3e-26 s, volts 6.1e-11
+   45.2               points   114 steps   114 rejected   0 iterations   268  rms 1.0845 worst 10.73 mV  times within 2.5e-12 s, volts 2.7e-02, first apart at point 11, 41.40 ps
+   47                 points   114 steps   114 rejected   0 iterations   268  rms 0.4953 worst 4.63 mV  
+sram_10k
+   before             points   142 steps   141 rejected   3 iterations   341  rms 0.8540 worst 31.76 mV  other points from 31, 241.40 ps
+   default            points   141 steps   140 rejected   2 iterations   339  rms 0.5602 worst 20.23 mV  times within 5.3e-16 s, volts 2.1e-05
+   ngspice-mode       points   141 steps   140 rejected   2 iterations   338  rms 0.5603 worst 20.23 mV  times within 6.5e-17 s, volts 2.3e-07
+   45.2               points   142 steps   142 rejected   3 iterations   341  rms 0.8542 worst 31.77 mV  other points from 31, 241.40 ps
+   47                 points   141 steps   141 rejected   2 iterations   337  rms 0.5603 worst 20.23 mV  
+tran_chain_10k
+   before             points   232 steps   231 rejected   0 iterations   589  rms 0.0000 worst 0.00 mV  times within 2.5e-12 s, volts 6.9e-15, first apart at point 16, 91.40 ps
+   default            points   232 steps   231 rejected   0 iterations   589  rms 0.0000 worst 0.00 mV  times within 2.1e-25 s, volts 6.9e-15
+   ngspice-mode       points   232 steps   231 rejected   0 iterations   589  rms 0.0000 worst 0.00 mV  times within 2.1e-25 s, volts 1.1e-14
+   45.2               points   232 steps   232 rejected   0 iterations   589  rms 0.0000 worst 0.00 mV  times within 2.5e-12 s, volts 7.1e-15, first apart at point 16, 91.40 ps
+   47                 points   232 steps   232 rejected   0 iterations   589  rms 0.0000 worst 0.00 mV  
+tran_chain_1k
+   before             points   232 steps   231 rejected   0 iterations   589  rms 0.1205 worst 2.58 mV  times within 2.5e-12 s, volts 2.3e-02, first apart at point 16, 91.40 ps
+   default            points   232 steps   231 rejected   0 iterations   589  rms 0.1027 worst 2.01 mV  times within 2.1e-25 s, volts 1.1e-03
+   ngspice-mode       points   232 steps   231 rejected   0 iterations   589  rms 0.0948 worst 2.05 mV  times within 2.1e-25 s, volts 9.4e-11
+   45.2               points   232 steps   232 rejected   0 iterations   589  rms 0.1195 worst 2.66 mV  times within 2.5e-12 s, volts 2.4e-02, first apart at point 16, 91.40 ps
+   47                 points   232 steps   232 rejected   0 iterations   589  rms 0.0948 worst 2.05 mV  
+sampler_1k
+   before             points   259 steps   258 rejected   0 iterations   662  rms 1.9845 worst 34.61 mV  times within 2.5e-12 s, volts 2.8e-02, first apart at point 11, 41.40 ps
+   default            points   259 steps   258 rejected   0 iterations   653  rms 1.1119 worst 20.11 mV  times within 4.1e-25 s, volts 1.0e-04
+   ngspice-mode       points   259 steps   258 rejected   0 iterations   653  rms 1.1113 worst 20.14 mV  times within 4.1e-25 s, volts 2.8e-12
+   45.2               points   259 steps   259 rejected   0 iterations   662  rms 1.9835 worst 34.60 mV  times within 2.5e-12 s, volts 2.8e-02, first apart at point 11, 41.40 ps
+   47                 points   259 steps   259 rejected   0 iterations   653  rms 1.1113 worst 20.14 mV  
+mesh_600
+   before             points   120 steps   119 rejected   0 iterations   269  rms 0.7953 worst 5.17 mV  times within 2.5e-12 s, volts 1.8e-02, first apart at point 16, 91.40 ps
+   default            points   120 steps   119 rejected   0 iterations   269  rms 0.7470 worst 4.85 mV  times within 0.0e+00 s, volts 1.3e-04
+   ngspice-mode       points   120 steps   119 rejected   0 iterations   269  rms 0.7481 worst 4.81 mV  times within 0.0e+00 s, volts 2.3e-07
+   45.2               points   120 steps   120 rejected   0 iterations   269  rms 0.7957 worst 5.12 mV  times within 2.5e-12 s, volts 1.8e-02, first apart at point 16, 91.40 ps
+   47                 points   120 steps   120 rejected   0 iterations   269  rms 0.7482 worst 4.81 mV  
+tran_post_2k
+   before             points   232 steps   231 rejected   0 iterations   476  rms 0.0000 worst 0.00 mV  times within 2.5e-12 s, volts 2.6e-13, first apart at point 16, 91.40 ps
+   default            points   232 steps   231 rejected   0 iterations   474  rms 0.0000 worst 0.00 mV  times within 2.1e-25 s, volts 2.6e-13
+   ngspice-mode       points   232 steps   231 rejected   0 iterations   474  rms 0.0000 worst 0.00 mV  times within 2.1e-25 s, volts 2.6e-13
+   45.2               points   232 steps   232 rejected   0 iterations   476  rms 0.0000 worst 0.00 mV  times within 2.5e-12 s, volts 5.8e-14, first apart at point 16, 91.40 ps
+   47                 points   232 steps   232 rejected   0 iterations   474  rms 0.0000 worst 0.00 mV  
+ring_1k
+   before             points   214 steps   213 rejected   0 iterations   507  rms 0.6893 worst 10.81 mV  times within 2.5e-12 s, volts 2.3e-02, first apart at point 11, 41.40 ps
+   default            points   214 steps   213 rejected   0 iterations   508  rms 0.4522 worst 5.10 mV  times within 1.3e-26 s, volts 2.5e-03
+   ngspice-mode       points   214 steps   213 rejected   0 iterations   508  rms 0.3522 worst 5.03 mV  times within 1.3e-26 s, volts 1.3e-10
+   45.2               points   214 steps   214 rejected   0 iterations   507  rms 0.7779 worst 10.75 mV  times within 2.5e-12 s, volts 2.5e-02, first apart at point 11, 41.40 ps
+   47                 points   214 steps   214 rejected   0 iterations   508  rms 0.3522 worst 5.03 mV  
+logic_1k
+   before             points   417 steps   416 rejected   5 iterations  1180  rms 0.9015 worst 42.12 mV  other points from 12, 26.50 ps
+   default            points   423 steps   422 rejected   0 iterations  1180  rms 0.5783 worst 24.14 mV  times within 4.1e-25 s, volts 3.8e-04
+   ngspice-mode       points   423 steps   422 rejected   0 iterations  1180  rms 0.5817 worst 24.14 mV  times within 4.1e-25 s, volts 1.9e-06
+   45.2               points   417 steps   417 rejected   5 iterations  1180  rms 0.9039 worst 42.12 mV  other points from 12, 26.50 ps
+   47                 points   423 steps   423 rejected   0 iterations  1179  rms 0.5817 worst 24.14 mV  
+sram_1k
+   before             points   142 steps   141 rejected   3 iterations   346  rms 3.1382 worst 57.09 mV  other points from 31, 241.40 ps
+   default            points   141 steps   140 rejected   2 iterations   343  rms 2.0239 worst 37.60 mV  times within 1.6e-15 s, volts 6.7e-05, first apart at point 52, 334.60 ps
+   ngspice-mode       points   141 steps   140 rejected   2 iterations   343  rms 2.0233 worst 37.59 mV  times within 9.3e-23 s, volts 6.3e-12
+   45.2               points   142 steps   142 rejected   3 iterations   346  rms 3.1360 worst 57.08 mV  other points from 31, 241.40 ps
+   47                 points   141 steps   141 rejected   2 iterations   343  rms 2.0233 worst 37.59 mV  
