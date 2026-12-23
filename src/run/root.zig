@@ -344,7 +344,7 @@ const Spine = struct {
                     .dense_lu => .{ .dense_lu = &topology.dense.? },
                     .torn_krylov => .{ .torn_krylov = .{ .symbolic = &topology.torn.?, .precision = placed.where.preconditioner } },
                     // A pinned one holds whatever it costs; a chosen one leaves a length of step that comes out dearer.
-                    .held_factor => .{ .held_factor = .{ .structure = &topology.held.?.structure, .exact = exact, .price = if (placed.reasonOf(.linear) == .pinned) null else heldPrice(&problem) } },
+                    .held_factor => .{ .held_factor = .{ .options = .{ .renew = core.lab.renew, .stop = .{ .share = core.lab.share } }, .structure = &topology.held.?.structure, .exact = exact, .price = if (placed.reasonOf(.linear) == .pinned) null else heldPrice(&problem) } },
                 };
                 assert(placed.what.technique == .charge_flux_mna);
                 // The caller's pool is the most a run may use; the plan says how much of it this batch wakes.

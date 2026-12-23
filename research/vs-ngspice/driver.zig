@@ -68,6 +68,14 @@ pub fn main(init: std.process.Init) !void {
     defer pool.deinit(gpa);
     var session = try description.sessionOf(arena, &circuit, parsed, &bottleneck.machine);
     for (arguments[5..]) |argument| {
+        if (valueOf(argument, "renew=")) |text_of| {
+            core.lab.renew = try std.fmt.parseInt(u32, text_of, 10);
+            continue;
+        }
+        if (valueOf(argument, "share=")) |text_of| {
+            core.lab.share = try std.fmt.parseFloat(f64, text_of);
+            continue;
+        }
         if (!description.pin(&session.overrides, argument) and !try description.option(&session.accuracy, argument) and !try description.setting(arena, &session, argument) and !try askNoise(arena, &session, parsed.names, argument)) return error.Usage;
     }
 

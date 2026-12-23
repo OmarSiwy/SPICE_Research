@@ -86,3 +86,9 @@ test {
     _ = classes;
     _ = boundary;
 }
+
+/// Lab, never to be merged: settings of the held solver from the driver.
+pub const lab = struct {
+    pub var renew: u32 = 25;
+    pub var share: f64 = 1e-5;
+};
