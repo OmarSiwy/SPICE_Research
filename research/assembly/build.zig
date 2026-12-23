@@ -17,6 +17,8 @@ pub fn build(b: *std.Build) void {
     for ([_][]const u8{ "core", "device", "exec", "probe", "assembly", "techniques", "solver" }) |name| {
         imports.append(b.allocator, .{ .name = name, .module = run.import_table.get(name).? }) catch @panic("OOM");
     }
+    const kernel = run.import_table.get("assembly").?.import_table.get("kernel").?;
+    imports.append(b.allocator, .{ .name = "kernel", .module = kernel }) catch @panic("OOM");
     imports.append(b.allocator, .{ .name = "description", .module = testRoot(dependency, "description") }) catch @panic("OOM");
     const root = b.createModule(.{ .root_source_file = b.path("driver.zig"), .target = target, .optimize = optimize, .imports = imports.items });
     b.installArtifact(b.addExecutable(.{ .name = "assembly-driver", .root_module = root }));

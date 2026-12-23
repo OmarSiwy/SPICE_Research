@@ -8,6 +8,8 @@
 //! - `pub const Shape = struct`: one batch's.
 //!     - `pub const absent`: the place of an output the card makes zero.
 //!     - `pub fn of(batch: Batch) ?Shape`
+//!     - `pub fn sourceOf(shape: Shape, row: usize, column: usize, charges: bool) ?Source`
+//! - `pub const Source = struct`: a staged partial and which of its places an entry of the transistor's block is.
 
 const std = @import("std");
 const core = @import("core");
@@ -47,20 +49,32 @@ pub const Shape = struct {
             next += 1;
         };
         for (record.outputs[0..record.linearize_count], 0..) |output, at| {
-            // A charge's row is the one its site is stamped into; it returns to the reference.
-            const row = if (output.plane == .q or output.plane == .c) for (record.q_stamps[0..record.q_stamp_count]) |stamp| {
-                if (stamp.site == output.row and !stamp.minus) break stamp.row;
-            } else return null else output.row;
-            const r = shape.directionOf(row) orelse return null;
-            const place: u8 = @intCast(at);
-            switch (output.plane) {
-                .f => shape.current[r] = place,
-                .q => shape.charge[r] = place,
-                .g => shape.conductance[r][shape.directionOf(output.column) orelse return null] = place,
-                .c => shape.capacitance[r][shape.directionOf(output.column) orelse return null] = place,
-            }
+            const charged = output.plane == .q or output.plane == .c;
+            const r = shape.directionOf(if (charged) rowOf(record, output.row) orelse return null else output.row) orelse return null;
+            const place = switch (output.plane) {
+                .f => &shape.current[r],
+                .q => &shape.charge[r],
+                .g => &shape.conductance[r][shape.directionOf(output.column) orelse return null],
+                .c => &shape.capacitance[r][shape.directionOf(output.column) orelse return null],
+            };
+            if (place.* != absent) return null;
+            place.* = @intCast(at);
         }
         return shape;
+    }
+
+    /// A partial that enters entry (`row`, `column`) of the block, of a
+    /// charge only where `charges`; null for an entry none enters.
+    pub fn sourceOf(shape: Shape, row: usize, column: usize, charges: bool) ?Source {
+        const planes = [2]*const [directions][directions]u8{ &shape.conductance, &shape.capacitance };
+        for (planes[0 .. 1 + @as(usize, @intFromBool(charges))]) |plane| {
+            for (plane, 0..) |partials, r| for (partials, 0..) |output, k| {
+                if (output == absent or (row != r and row != directions) or (column != k and column != directions)) continue;
+                // `placesOf`: the terminal's row, then the reference's; in each the column, then the reference's.
+                return .{ .output = output, .place = 2 * @as(u8, @intFromBool(row == directions)) + @intFromBool(column == directions) };
+            };
+        }
+        return null;
     }
 
     // ---- private ----
@@ -68,4 +82,24 @@ pub const Shape = struct {
     fn directionOf(shape: Shape, unknown: u8) ?usize {
         return std.mem.findScalar(u8, shape.unknown[0..directions], unknown);
     }
+
+    /// The one row the charge of `site` is stamped into and returned to the reference from, or null.
+    fn rowOf(record: *const device.abi.Layout, site: u8) ?u8 {
+        var into: ?u8 = null;
+        var returned = false;
+        for (record.q_stamps[0..record.q_stamp_count]) |stamp| {
+            if (stamp.site != site) continue;
+            if (stamp.minus) {
+                if (returned or stamp.row != record.reference) return null;
+                returned = true;
+            } else {
+                if (into != null) return null;
+                into = stamp.row;
+            }
+        }
+        return if (returned) into else null;
+    }
 };
+
+/// Staged output `output`, and which of the places it enters (`assembly.placesOf`).
+pub const Source = struct { output: u8, place: u8 };
