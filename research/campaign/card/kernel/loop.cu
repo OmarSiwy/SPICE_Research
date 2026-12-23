@@ -80,6 +80,11 @@ HD void least(R* cell, R v) {
     if (v < *cell) *cell = v;
 #endif
 }
+#ifdef __CUDACC__
+const int TOGETHER = 32;                 // threads that share a chain through time: a warp, a step each
+#else
+const int TOGETHER = 1;
+#endif
 HD R larger(R a, R b) { return a > b ? a : b; }
 HD R smaller(R a, R b) { return a < b ? a : b; }
 
@@ -103,7 +108,7 @@ struct View {
     R *x, *Q, *I, *site_q, *site_i, *point;                                     // pools: [row * P + slot]; sites gate, drain, bulk; point[(4 * d + t) * P + slot]
     R *in, *out, *F, *T, *stat, *shift, *source_x; Half *G, *C, *inverse, *within, *scale, *dx; int stride;
     R *part, *sums;                                                             // of the source nodes: [chunk * w + k][2], [s * w + k][2]
-    Half *V, *Z, *w, *gz, *cz; R *parts, *worst, *bound; int *limited;      // bound[2 * k]
+    Half *V, *Z, *w; R *parts, *worst, *bound; int *limited;      // bound[2 * k]
     R *kept;                                                                    // published points: [node * steps + step]
     int kept_steps, w_; const Round* r;
 };
@@ -171,7 +176,8 @@ HD void invert(const View& s, int i) {                                          
     const int w = s.w_, b = i / w, k = i % w, u[2] = {s.block[2 * b], s.block[2 * b + 1]}; R m[4] = {0, 0, 0, u[1] < 0 ? 1. : 0.}, c[4] = {0, 0, 0, 0};
     for (int r = 0; r < 2; r++) if (u[r] >= 0) for (int p = s.start[u[r]]; p < s.start[u[r] + 1]; p++) for (int o = 0; o < 2; o++) if (s.column[p] == u[o]) { const size_t e = (size_t)p * w + k; c[2 * r + o] = s.C[e]; m[2 * r + o] = s.G[e] + s.r->a[k] * s.C[e]; }
     const R d = 1 / (m[0] * m[3] - m[1] * m[2]); Half *v = s.inverse + 4 * (size_t)i, *h = s.within + 4 * (size_t)i;
-    v[0] = m[3] * d; v[1] = -m[1] * d; v[2] = -m[2] * d; v[3] = m[0] * d; for (int t = 0; t < 4; t++) h[t] = c[t];
+    const R y[4] = {m[3] * d, -m[1] * d, -m[2] * d, m[0] * d};
+    for (int t = 0; t < 4; t++) { v[t] = y[t]; h[t] = c[t & 2] * y[t & 1] + c[(t & 2) + 1] * y[2 + (t & 1)]; }
 }
 HD void right_side(const View& s, int u, R rel, R volt) {                       // one unknown, step after step
     const Round& r = *s.r; const int w = s.w_; R charge = 0, current = 0;
@@ -196,25 +202,37 @@ HD void sites(const View& s, int c, R rel, R amps, R least_q, R factor, int from
         least(s.bound + 2 * k + 1, sqrt(tolerance / larger(amps, .08333333333 * fabs((e0 - e1) / (h0 + h1 + h2)))));
     }
 }
-HD void precondition(const View& s, int j, int b) {                             // one block, step after step: Z_j = P^-1 (V_j / scale)
-    const Round& r = *s.r; const int w = s.w_, u = s.block[2 * b], v = s.block[2 * b + 1]; const size_t size = (size_t)s.n * w;
-    const Half* from = s.V + j * size; Half *z = s.Z + j * size, q0 = 0, c0 = 0, q1 = 0, c1 = 0;
-    for (int k = 0; k < w; k++) {
-        const Half *m = s.inverse + 4 * ((size_t)b * w + k), *c = s.within + 4 * ((size_t)b * w + k), a = r.a[k], qk = r.q1[k], ik = r.i1[k];
-        const Half before0 = qk * q0 + ik * c0, before1 = qk * q1 + ik * c1; const size_t e = (size_t)u * w + k, f = (size_t)v * w + k;
-        const Half r0 = from[e] / s.scale[e] - before0, r1 = v < 0 ? 0 : from[f] / s.scale[f] - before1, z0 = m[0] * r0 + m[1] * r1, z1 = m[2] * r0 + m[3] * r1;
-        z[e] = z0; if (v >= 0) z[f] = z1;
-        q0 = c[0] * z0 + c[1] * z1; c0 = before0 + a * q0; q1 = c[2] * z0 + c[3] * z1; c1 = before1 + a * q1;
+// Z_j = P^-1 (V_j / scale), one block of unknowns. Step k gets b from the one before, leaves m (x - b), and hands on A b + g.
+HD void precondition(const View& s, int j, int i) {
+    const Round& r = *s.r; const int w = s.w_, b = i / TOGETHER, u = s.block[2 * b], v = s.block[2 * b + 1]; const Half *from = s.V + (size_t)j * s.n * w, *m; Half *z = s.Z + (size_t)j * s.n * w, x0, x1, A[4], g0, g1;
+    auto load = [&](int k) {
+        const size_t at = 4 * ((size_t)b * w + k), e = (size_t)u * w + k, f = (size_t)v * w + k; const Half *d = s.within + at, t = k + 1 < w ? r.i1[k + 1] : 0, h = k + 1 < w ? r.q1[k + 1] + r.i1[k + 1] * r.a[k] : 0;
+        m = s.inverse + at; x0 = from[e] / s.scale[e]; x1 = v < 0 ? 0 : from[f] / s.scale[f];
+        g0 = h * (d[0] * x0 + d[1] * x1); g1 = h * (d[2] * x0 + d[3] * x1); A[0] = t - h * d[0]; A[1] = -h * d[1]; A[2] = -h * d[2]; A[3] = t - h * d[3];
+    };
+    auto leave = [&](int k, Half b0, Half b1) { z[(size_t)u * w + k] = m[0] * (x0 - b0) + m[1] * (x1 - b1); if (v >= 0) z[(size_t)v * w + k] = m[2] * (x0 - b0) + m[3] * (x1 - b1); };
+#ifdef __CUDA_ARCH__                    // all steps at once: after d = 1, 2, 4, ... a thread holds what the last 2 d steps hand on
+    const int k = i % 32; if (k >= w) return; const unsigned all = ~0u >> (32 - w); load(k);
+    for (int d = 1; d < w; d *= 2) {
+        const Half p0 = __shfl_up_sync(all, A[0], d), p1 = __shfl_up_sync(all, A[1], d), p2 = __shfl_up_sync(all, A[2], d), p3 = __shfl_up_sync(all, A[3], d), h0 = __shfl_up_sync(all, g0, d), h1 = __shfl_up_sync(all, g1, d);
+        if (k < d) continue;
+        g0 += A[0] * h0 + A[1] * h1; g1 += A[2] * h0 + A[3] * h1; const Half a0 = A[0], a2 = A[2]; A[0] = a0 * p0 + A[1] * p2; A[1] = a0 * p1 + A[1] * p3; A[2] = a2 * p0 + A[3] * p2; A[3] = a2 * p1 + A[3] * p3;
     }
+    const Half b0 = __shfl_up_sync(all, g0, 1), b1 = __shfl_up_sync(all, g1, 1); leave(k, k ? b0 : 0, k ? b1 : 0);
+#else
+    Half b0 = 0, b1 = 0; for (int k = 0; k < w; k++) { load(k); leave(k, b0, b1); const Half c = b0; b0 = g0 + A[0] * c + A[1] * b1; b1 = g1 + A[2] * c + A[3] * b1; }
+#endif
 }
-HD void product(const View& s, const Half* z, int i) {
-    const int w = s.w_, u = i / w, k = i % w; Half g = 0, c = 0;
-    for (int p = s.start[u]; p < s.start[u + 1]; p++) { const Half x = z[(size_t)s.column[p] * w + k]; const size_t e = (size_t)p * w + k; g += s.G[e] * x; c += s.C[e] * x; }
-    s.gz[i] = g; s.cz[i] = c;
-}
-HD void through_time(const View& s, int u) {
-    const Round& r = *s.r; const int w = s.w_; Half charge = 0, current = 0;
-    for (int k = 0; k < w; k++) { const size_t e = (size_t)u * w + k; const Half q = s.cz[e], before = (Half)r.q1[k] * charge + (Half)r.i1[k] * current; current = before + (Half)r.a[k] * q; charge = q; s.w[e] = (s.gz[e] + current) * s.scale[e]; }
+HD void product(const View& s, const Half* z, int i) {                          // w = scale (G z + d/dt C z), one row
+    const Round& r = *s.r; const int w = s.w_, u = i / TOGETHER; Half g, c;
+    auto sum = [&](int k) { g = c = 0; for (int p = s.start[u]; p < s.start[u + 1]; p++) { const Half x = z[(size_t)s.column[p] * w + k]; const size_t e = (size_t)p * w + k; g += s.G[e] * x; c += s.C[e] * x; } };
+#ifdef __CUDA_ARCH__
+    const int k = i % 32; if (k >= w) return; const unsigned all = ~0u >> (32 - w); sum(k); const Half last = __shfl_up_sync(all, c, 1); Half t = r.i1[k], now = (Half)r.a[k] * c + (k ? (Half)r.q1[k] * last : 0);
+    for (int d = 1; d < w; d *= 2) { const Half t1 = __shfl_up_sync(all, t, d), before = __shfl_up_sync(all, now, d); if (k >= d) { now += t * before; t *= t1; } }
+    s.w[(size_t)u * w + k] = (g + now) * s.scale[(size_t)u * w + k];
+#else
+    Half charge = 0, now = 0; for (int k = 0; k < w; k++) { sum(k); now = (Half)r.a[k] * c + (Half)r.q1[k] * charge + (Half)r.i1[k] * now; charge = c; s.w[(size_t)u * w + k] = (g + now) * s.scale[(size_t)u * w + k]; }
+#endif
 }
 HD void solution(const View& s, int used, R rel, R volt, int i) {
     R t = 0; for (int j = 0; j < used; j++) t += s.r->solution[j] * s.Z[(size_t)j * s.n * s.w_ + i];
@@ -348,7 +366,7 @@ int main(int argc, char** argv) {
     if (argc < 4) { std::fprintf(stderr, "loop <problem> <width> <image> [waveform]\n"); return 2; }
     Problem p; if (!read(argv[1], p)) { std::fprintf(stderr, "not a problem file\n"); return 2; }
     const int W = std::atoi(argv[2]), N = p.head[0], n = p.head[1], D = p.head[2], S = p.head[3], cards = p.head[4], words = p.head[5], entries = p.head[7], P = W + KEEP + 2;
-    if (W < 1 || W > 256) return 2;
+    if (W < 1 || W > (TOGETHER > 1 ? TOGETHER : 256)) return 2;
     const R rel = p.real[4], volt = p.real[5], amps = p.real[6], least_q = p.real[7], factor = p.real[8], stop = 1e-3;
     Grid grid{p.real[0], p.real[1], p.real[2], p.real[3], p.breaks};
     const double parsed = now();
@@ -384,7 +402,7 @@ int main(int argc, char** argv) {
     s.x = room<R>((size_t)N * P); s.Q = room<R>((size_t)n * P); s.I = room<R>((size_t)n * P); s.site_q = room<R>((size_t)3 * D * P); s.site_i = room<R>((size_t)3 * D * P); s.point = room<R>((size_t)4 * D * P);
     s.in = room<R>(IN * wide); s.out = room<R>(OUT * wide); s.F = room<R>(4 * wide); s.T = room<R>(8 * wide); s.stat = room<R>(size); s.shift = room<R>(size); s.G = room<Half>((size_t)entries * W); s.C = room<Half>((size_t)entries * W);
     s.inverse = room<Half>((size_t)4 * s.blocks * W); s.within = room<Half>((size_t)4 * s.blocks * W); s.scale = room<Half>(size); s.dx = room<Half>(size); s.source_x = room<R>((size_t)512 * S); s.part = room<R>((size_t)2 * s.chunks * W + 2); s.sums = room<R>((size_t)2 * S * W + 2);
-    s.V = room<Half>((MOST + 1) * size); s.Z = room<Half>(MOST * size); s.w = room<Half>(size); s.gz = room<Half>(size); s.cz = room<Half>(size); s.parts = room<R>(PARTS * (MOST + 2)); s.worst = room<R>(256); s.bound = room<R>(512); s.limited = room<int>(512);
+    s.V = room<Half>((MOST + 1) * size); s.Z = room<Half>(MOST * size); s.w = room<Half>(size); s.parts = room<R>(PARTS * (MOST + 2)); s.worst = room<R>(256); s.bound = room<R>(512); s.limited = room<int>(512);
     s.kept = room<R>((size_t)N * s.kept_steps); Round* far = room<Round>(1); s.r = far;
     Round* r = near<Round>(1); R *parts = near<R>(PARTS * (MOST + 2)), *worst = near<R>(256), *bound = near<R>(512), *sums = near<R>((size_t)2 * S * W + 2), *source_x = near<R>((size_t)512 * S); int *limited = near<int>(512);
     { std::vector<R> ones(wide, 1); up(s.in + 4 * wide, ones.data(), wide); wait(); }
@@ -451,7 +469,7 @@ int main(int argc, char** argv) {
         dots(s, -1); leave(s, -1); down(parts, s.parts, PARTS); wait(); for (int k = 0; k < PARTS; k++) start += parts[k]; start = std::sqrt(start); g.push_back(start);
         while (start > 0 && std::fabs(g.back()) > stop * start && used < MOST) {
             const int j = used; const Half* z = s.Z + j * (size_t)n * w;
-            EACH(s.blocks, precondition(s, j, i)); EACH(n * w, product(s, z, i)); EACH(n, through_time(s, i));
+            EACH(s.blocks * TOGETHER, precondition(s, j, i)); EACH(n * TOGETHER, product(s, z, i));
             dots(s, j); leave(s, j); down(parts, s.parts, PARTS * (j + 2)); wait();
             std::vector<R> c(j + 2); R left = 0; for (int k = 0; k < PARTS; k++) left += parts[(j + 1) * PARTS + k];
             for (int i = 0; i <= j; i++) { R b = 0; for (int k = 0; k < PARTS; k++) b += parts[i * PARTS + k]; c[i] = b; left -= b * b; }
