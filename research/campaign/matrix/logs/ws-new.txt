@@ -1,0 +1,44 @@
+run ws-new for whole 6c280e46 at 08:03:34 | completed success
+--- job data: success
+--- job 3: success
+=== command: bash ../campaign/combined/prepare.sh layouts && cd ../.. && export MATRIX_DATA=/home/claude/work/testbed-data && python3 research/campaign/matrix/long_steps.py logic_10k@30 'a-timed whole_matrix=0' a-timed 'a-timed factor=held' 'a-timed factor=exact'
+{"case": "logic_10k@30", "idea": "exact", "steps": 149, "rejected": 17, "iterations": 742, "ngspice_iterations": 742, "error": [1.0741919755149287, 0.014146959593244756], "ngspice_error": [1.0741622398827386, 0.014152792737524685], "ngspice_added": null, "reference_steps": 6449, "resolution": 0.0015276686561571872}
+{"case": "logic_10k@30", "idea": "a-timed whole_matrix=0", "steps": 149, "rejected": 17, "iterations": 742, "factors": 16, "sweeps": 15869, "worst_solve": null, "fallbacks": 0, "solve_entries": 0, "added": null, "error": [1.074191429959989, 0.014146950826444227]}
+{"case": "logic_10k@30", "idea": "a-timed", "steps": 149, "rejected": 17, "iterations": 742, "factors": 8, "sweeps": 9302, "worst_solve": null, "fallbacks": 0, "whole_factors": 142, "whole_solves": 596, "solve_entries": 0, "added": null, "error": [1.0741914400821682, 0.014146950750375307]}
+{"case": "logic_10k@30", "idea": "a-timed factor=held", "steps": 149, "rejected": 17, "iterations": 742, "factors": 8, "sweeps": 9302, "worst_solve": null, "fallbacks": 0, "whole_factors": 142, "whole_solves": 596, "solve_entries": 0, "added": null, "error": [1.0741914400821682, 0.014146950750375307]}
+{"case": "logic_10k@30", "idea": "a-timed factor=exact", "steps": 149, "rejected": 17, "iterations": 731, "factors": 731, "sweeps": 731, "worst_solve": null, "fallbacks": 0, "solve_entries": 0, "added": null, "error": [1.074191438159201, 0.014146950757824801]}
+=== exit 0
+--- job 1: success
+=== command: bash ../campaign/matrix/tree_pairs.sh 796c9f40655f0cbb4044186a5a4388ebcc88a879 7 logic_10k@30,gpio_control_block@30
+== 1 core(s)
+AMD EPYC 9V74 80-Core Processor; load 1.45
+logic_10k@30
+  testbed factor=auto threads=1                linear least 1099.0 median 1103.8 (factor  25.6), loop least 1885.7 median 1903.8; gain, linear 1.00 (1.00 to 1.00), loop 1.00 (1.00 to 1.00); steps, rejected, iterations, directions, factors (149, 17, 742, 15869, 16)
+  testbed factor=auto threads=1                linear least  824.3 median  830.8 (factor  13.0), loop least 1596.3 median 1619.8; gain, linear 1.33 (1.33 to 1.33), loop 1.18 (1.17 to 1.18); steps, rejected, iterations, directions, factors (149, 17, 742, 9302, 8)
+gpio_control_block@30
+  testbed factor=auto threads=1                linear least  615.6 median  620.7 (factor   7.6), loop least 1215.3 median 1221.9; gain, linear 1.00 (1.00 to 1.00), loop 1.00 (1.00 to 1.00); steps, rejected, iterations, directions, factors (225, 33, 1175, 4155, 984)
+  testbed factor=auto threads=1                linear least  417.0 median  417.3 (factor  11.0), loop least 1017.5 median 1018.3; gain, linear 1.49 (1.48 to 1.51), loop 1.20 (1.19 to 1.21); steps, rejected, iterations, directions, factors (225, 33, 1179, 13161, 19)
+load 1.19
+== 2 core(s)
+AMD EPYC 9V74 80-Core Processor; load 1.19
+logic_10k@30
+  testbed factor=auto threads=2                linear least  782.8 median  788.3 (factor  19.5), loop least 1186.3 median 1194.4; gain, linear 1.00 (1.00 to 1.00), loop 1.00 (1.00 to 1.00); steps, rejected, iterations, directions, factors (149, 17, 742, 15869, 16)
+  testbed factor=auto threads=2                linear least  543.0 median  547.2 (factor   9.8), loop least  943.5 median  953.5; gain, linear 1.44 (1.43 to 1.45), loop 1.26 (1.24 to 1.27); steps, rejected, iterations, directions, factors (149, 17, 742, 9302, 8)
+gpio_control_block@30
+  testbed factor=auto threads=2                linear least  597.0 median  601.5 (factor   6.3), loop least  915.8 median  919.4; gain, linear 1.00 (1.00 to 1.00), loop 1.00 (1.00 to 1.00); steps, rejected, iterations, directions, factors (225, 33, 1175, 5006, 957)
+  testbed factor=auto threads=2                linear least  278.1 median  278.7 (factor   8.1), loop least  595.6 median  597.5; gain, linear 2.15 (2.14 to 2.16), loop 1.54 (1.54 to 1.54); steps, rejected, iterations, directions, factors (225, 33, 1180, 13228, 16)
+load 1.59
+=== exit 0
+--- job 2: success
+=== command: bash ../campaign/combined/prepare.sh layouts && cd ../.. && export MATRIX_DATA=/home/claude/work/testbed-data && python3 research/campaign/matrix/long_steps.py gpio_control_block@30 'a-timed whole_matrix=0' a-timed 'a-timed factor=held' 'a-timed factor=exact'
+{"case": "gpio_control_block@30", "idea": "exact", "steps": 225, "rejected": 33, "iterations": 1179, "ngspice_iterations": 1179, "error": [1.213885954785748, 0.021490150677412632], "ngspice_error": [1.2135918867721192, 0.021484189654087993], "ngspice_added": null, "reference_steps": 12861, "resolution": 0.002124715644881606}
+{"case": "gpio_control_block@30", "idea": "a-timed whole_matrix=0", "steps": 225, "rejected": 33, "iterations": 1176, "factors": 964, "sweeps": 4635, "worst_solve": null, "fallbacks": 0, "solve_entries": 0, "added": null, "error": [1.2138743173648958, 0.021489920595072445]}
+{"case": "gpio_control_block@30", "idea": "a-timed", "steps": 225, "rejected": 33, "iterations": 1180, "factors": 16, "sweeps": 13228, "worst_solve": null, "fallbacks": 0, "whole_factors": 192, "whole_solves": 1107, "solve_entries": 0, "added": null, "error": [1.213874779996596, 0.02148992983044986]}
+{"case": "gpio_control_block@30", "idea": "a-timed factor=held", "steps": 225, "rejected": 33, "iterations": 1180, "factors": 16, "sweeps": 13228, "worst_solve": null, "fallbacks": 0, "whole_factors": 192, "whole_solves": 1107, "solve_entries": 0, "added": null, "error": [1.213874779996596, 0.02148992983044986]}
+{"case": "gpio_control_block@30", "idea": "a-timed factor=exact", "steps": 225, "rejected": 33, "iterations": 1173, "factors": 1173, "sweeps": 1173, "worst_solve": null, "fallbacks": 0, "solve_entries": 0, "added": null, "error": [1.2138740110466966, 0.021489914885382794]}
+=== exit 0
+--- job 4: success
+=== command: bash ../campaign/combined/prepare.sh layouts && cd ../.. && export MATRIX_DATA=/home/claude/work/testbed-data && python3 research/campaign/matrix/bits.py logic_10k@30,gpio_control_block@30
+logic_10k@30             the same: hash, steps, iterations, directions, whole factors, renewed, dropped ('028a34b5b4cd007a', 149, 742, 9302, 142, 96, 5)
+gpio_control_block@30    the same: hash, steps, iterations, directions, whole factors, renewed, dropped ('709e9d2b93e14581', 225, 1180, 13228, 192, 77, 2)
+=== exit 0

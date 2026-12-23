@@ -15,7 +15,7 @@ oracle=/home/claude/work/r4/oracle
 
 # driver <tree> <prefix>: the release driver of a tree.
 driver() {
-  (cd "$1/research/vs-ngspice" && python3 -m ziglang build --cache-dir "$1/.zig-cache" -j4 -Drelease --prefix "$2") > /tmp/build.log 2>&1 || { tail -40 /tmp/build.log; exit 1; }
+  (cd "$1" && python3 -m ziglang build vs-driver -Doptimize=ReleaseFast --prefix "$2") > /tmp/build.log 2>&1 || { tail -40 /tmp/build.log; exit 1; }
 }
 
 # ngspice <folder> <configure flags> <compiler flags>: 45.2 with the flags of setup.sh but for these. Empty compiler flags
@@ -52,7 +52,7 @@ fastest)
   ngspice ng-omp --enable-openmp ""
   case " $* " in *native*) ngspice ng-native --disable-openmp "-O3 -march=native"; ngspice ng-omp-native --enable-openmp "-O3 -march=native" ;; esac
   driver "$root" "$here/zig-out/release"
-  (cd "$here" && python3 -m ziglang build --cache-dir "$root/.zig-cache" -j4 -Drelease -Dprobe=true --prefix zig-out/release-probe) > /tmp/build.log 2>&1 || { tail -40 /tmp/build.log; exit 1; }
+  (cd "$root" && python3 -m ziglang build vs-driver -Doptimize=ReleaseFast -Dprobe --prefix "$here/zig-out/release-probe") > /tmp/build.log 2>&1 || { tail -40 /tmp/build.log; exit 1; }
   layouts "$@"
   for build in ng ng-omp ng-native ng-omp-native; do
     [ ! -x "$oracle/$build/bin/ngspice" ] || echo "$build: $(cat "$oracle/$build/flags" 2> /dev/null || grep -hE '^CFLAGS = ' "$oracle/build/Makefile" 2> /dev/null || echo "setup.sh's, CFLAGS unset: ngspice's own -O2")"

@@ -20,7 +20,7 @@ const circuits = @import("circuits");
 const op = @import("analyses").Module(.op);
 const cards = @import("bench_cards");
 
-/// The name `-Dcase` selects.
+/// The name `bench -- <name>` selects.
 pub const name = "postlayout_bsim4_dc";
 /// The row of the win table (brief 2.5) the case stands for.
 pub const row = "Post-layout, single run";

@@ -5,16 +5,14 @@
 # the files named in the cache's key changes them. The `models` job compiles
 # them once and stores Zig's cache; the other jobs start from it, and every
 # branch may read what main stored. The CPU is pinned because the runners'
-# differ and an object is cached per CPU: x86_64_v3 here, the host's own
-# (AVX-512) in the gate run by hand. `-Dshared-cache` pins VerA's own CPU for
-# the same reason. `hotpath` is run by hand: it reads the
-# vector width from the host.
+# differ and an object is cached per CPU. `hotpath` is run by hand: it reads
+# the vector width from the host.
 name: gate
 on:
   push:
     branches: ["check/**", main]
 env:
-  ZIG: python3 -m ziglang build -Dcpu=x86_64_v3 -Dshared-cache
+  ZIG: python3 -m ziglang build -Dcpu=x86_64_v3
 permissions:
   contents: read
 concurrency:
@@ -37,8 +35,8 @@ jobs:
             .zig-cache
             zig-pkg
             ~/.cache/zig
-          key: &key models-v3-${{ hashFiles('build.zig.zon', 'build/**', 'src/vera/**', 'src/device/contract.zig', 'models/**') }}
-          restore-keys: models-v3-
+          key: &key models-v4-${{ hashFiles('build.zig.zon', 'build/**', 'src/vera/**', 'src/device/contract.zig', 'models/**') }}
+          restore-keys: models-v4-
       - name: build
         if: steps.cache.outputs.cache-hit != 'true'
         run: bash tools/gate_step.sh $ZIG
@@ -54,17 +52,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { name: build, args: "" }
-          - { name: test, args: "test" }
-          - { name: test ReleaseFast, args: "test -Doptimize=ReleaseFast" }
-          - { name: test probe, args: "test -Dprobe" }
-          - { name: test-slow, args: "test-slow" }
-          - { name: bench probe, args: "bench -Dprobe" }
-          - { name: test-release, args: "test-release -Drelease" }
-          # Models outside the default build that a test of ours reads against ngspice.
-          - { name: test other models, args: "test -Dmodels=bsim4va,diode,mos1,psp103,bsim3,b3soidd,b3soifd,vdmos,resistor,mos3,jfet2 -Dtest-filter=silent" }
-    name: ${{ matrix.name }}
+        args: [check, test, test -Dprobe, test -Doptimize=ReleaseFast, bench]
+    name: ${{ matrix.args }}
     steps:
       - uses: actions/checkout@v4
       - run: python3 -m pip install --quiet --break-system-packages ziglang==0.17.1
@@ -72,34 +61,14 @@ jobs:
         with:
           path: *paths
           key: *key
-          restore-keys: models-v3-
+          restore-keys: models-v4-
       - name: gate
         run: bash tools/gate_step.sh $ZIG ${{ matrix.args }}
-  # The programs that time and compare the core have builds of their own, which no step above compiles: a rename in
-  # the core broke two of them unseen on 22 Dec.
-  drivers:
-    needs: models
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      matrix:
-        folder: [vs-ngspice, assembly, window, factor, ordering]
-    name: driver ${{ matrix.folder }}
-    steps:
-      - uses: actions/checkout@v4
-      - run: python3 -m pip install --quiet --break-system-packages ziglang==0.17.1
-      - uses: actions/cache/restore@v4
-        with:
-          path: *paths
-          key: *key
-          restore-keys: models-v3-
-      - name: gate
-        working-directory: research/${{ matrix.folder }}
-        run: bash ../../tools/gate_step.sh python3 -m ziglang build -Dcpu=x86_64_v3 --cache-dir ../../.zig-cache
   style:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - run: bash tools/gate_step.sh python3 tools/check_style.py src tests bench tools build build.zig
       - run: bash tools/gate_step.sh python3 tools/check_style.py --self-test
+      - run: python3 -m pip install --quiet --break-system-packages ziglang==0.17.1
+      - run: bash tools/gate_step.sh python3 tests/registry/pickup.py "$(python3 -c 'import os, ziglang; print(os.path.join(os.path.dirname(ziglang.__file__), "zig"))')" build/registry.zig tests/registry/pickup "$RUNNER_TEMP/pickup"

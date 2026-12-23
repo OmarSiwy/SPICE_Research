@@ -14,13 +14,14 @@ import sys
 
 DATA = os.environ.get("TESTBED_DATA", "/home/claude/work/testbed-data")
 IDEA = os.environ.get("IDEA", "a-wires")      # or a-timed
+CORES = os.environ.get("CORES", "0")          # 0,1 for threads=2
 model = next(line.split(":", 1)[1].strip() for line in open("/proc/cpuinfo") if line.startswith("model name"))
 print(f"{model}; load {os.getloadavg()[0]:.2f}", flush=True)
 
 
 def one(case, side):
     program, *settings = side.split()
-    done = subprocess.run(["taskset", "-c", "0", program, "tran", case, f"data={DATA}", f"ideas={IDEA}", *(["factor=held"] if not any(s.startswith("factor=") for s in settings) else []), "profile=1", *settings], capture_output=True, text=True)
+    done = subprocess.run(["taskset", "-c", CORES, program, "tran", case, f"data={DATA}", f"ideas={IDEA}", *(["factor=held"] if not any(s.startswith("factor=") for s in settings) else []), "profile=1", *settings], capture_output=True, text=True)
     if done.returncode:
         raise SystemExit(done.stderr[-1000:])
     r = json.loads(done.stdout)

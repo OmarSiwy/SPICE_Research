@@ -1,7 +1,6 @@
-//! Suite, slow tier: the transient sweep's calls and items under one
-//! worker and three, which a Debug build takes about 19 s to run twice
-//! (`tests/bench.zig` counts the operating-point cases in `zig build test`;
-//! `zig build bench` checks every case's counts on every run).
+//! Suite: the transient sweep's calls and items under one worker and
+//! three, on a quarter of its points, two vectors a worker, since a Debug
+//! build takes 28 s for them all (`zig build bench` checks every case whole).
 //! Cites: build brief 4.11 ("Counts are deterministic and are tests").
 //!
 //! Contents: tests only.
@@ -19,7 +18,14 @@ test "the transient sweep's calls and items are identical for 1 and 3 workers" {
     // never compared. The suite runs with the probe in only.
     comptime std.debug.assert(probe.enabled);
     const gpa = testing.allocator;
-    const Case = cases.Module(.tran_prelayout_sweep);
+    const Case = struct {
+        const whole = cases.Module(.tran_prelayout_sweep);
+        pub const analysis = whole.analysis;
+        pub const Size = whole.Size;
+        pub const size: Size = .{ .stages = whole.size.stages, .points = whole.size.points / 4 };
+        pub const build = whole.build;
+        pub const points = whole.points;
+    };
     var single: exec.Pool = try .init(gpa, testing.io, 1);
     defer single.deinit(gpa);
     var reference = try runCase(Case, gpa, &single);

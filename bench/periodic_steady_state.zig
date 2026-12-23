@@ -23,7 +23,7 @@ const registry = @import("registry");
 const circuits = @import("circuits");
 const pss = @import("analyses").Module(.pss);
 
-/// The name `-Dcase` selects.
+/// The name `bench -- <name>` selects.
 pub const name = "periodic_steady_state";
 /// The row of the win table (brief 2.5) the case stands for.
 pub const row = "Periodic and RF";
