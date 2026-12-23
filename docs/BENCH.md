@@ -2132,3 +2132,12 @@ as fast as on one. No case's whole run slower beyond the noise of `mesh_100`.
 The same bytes as `main` in every case and at every worker count; one byte kills it.
 The campaign's loop gave 0.45 to 0.69 for the grouping alone once the
 sources were out (`research/campaign/machine/REPORT.md`), but it had no rail rows.
+
+**The step bound and the convergence test: their own line, written before
+their first timing.** Same runs, same pairs: the `converge` region at most 0.35
+of `main`'s and the `step_control` region at most 0.50 on `logic_10k`, one worker;
+on two real cores each at least 1.5 times as fast as on one; no case's whole
+run slower beyond the noise; the same bytes at every width and worker count.
+Reasons: the test compares some 54,000 pairs of doubles one at a time, and
+eight numbers with eight divisions a vector give each charge's bound where only the
+smallest is wanted.
