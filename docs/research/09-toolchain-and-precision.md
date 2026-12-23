@@ -43,7 +43,7 @@ State: 2026-12-22. Reasoning per idea: [precision and toolchain](verdicts/09a-pr
 | Jacobian on the confirming iteration | verdict | f32 possible | the update is discarded ([ES-H2](verdicts/09a-precision-and-toolchain.md#es-h2-f32-lanes-on-the-confirming-iteration-only-discarded-es-g4-needs-no-such-guard), untested) |
 | Linearisations for AC, noise, sensitivities | answer | f64 | printed |
 | Factor of a mesh block used as a preconditioner | preconditioner | f32 | built in N2; needs a scaled condition estimate ([ES-H3](verdicts/09a-precision-and-toolchain.md#es-h3-a-condition-census-in-the-solver-taken-run-once-outside-the-core)) |
-| First level of multilevel Monte Carlo | estimator | f32 possible | bias removed by a later level ([B4-f32](verdicts/09a-precision-and-toolchain.md#b4-f32-f32-as-an-estimator-level-open), untested) |
+| First level of multilevel Monte Carlo | estimator | f32 possible | bias removed by a later level ([B4-f32](verdicts/09a-precision-and-toolchain.md#b4-f32-f32-as-an-estimator-level-discarded-with-r2-b4-it-works-what-it-speeds-does-not), untested) |
 
 Source of the table: [espice 14](sources/espice/14-precision.md#1-which-numbers-are-the-answer), [round 2](sources/lead/RESEARCH-challengers-v2.md#f-architecture-hooks-changes-and-additions-to-round-1s-list).
 
@@ -83,7 +83,7 @@ Source of the table: [espice 14](sources/espice/14-precision.md#1-which-numbers-
 
 - **The bit census** ([ES-H1](verdicts/09a-precision-and-toolchain.md#es-h1-the-bit-census-taken-run-it-decides-four-ideas)): one host build that rounds to k bits and runs the corpus. It decides [ES-H2](verdicts/09a-precision-and-toolchain.md#es-h2-f32-lanes-on-the-confirming-iteration-only-discarded-es-g4-needs-no-such-guard), [ES-DS](verdicts/09a-precision-and-toolchain.md#es-ds-pairs-of-f32-for-f64-values-open-re-judge-fp64-poor-cards-only) and [ES-G4](verdicts/09a-precision-and-toolchain.md#es-g4-f32-derivative-lanes-on-fp64-poor-cards-open-safe-with-ce-publish-small-on-a-datacenter-card) together. Named as the first step in the longest precision study we have, never run.
 - **No condition number of any of our matrices is known** ([ES-H3](verdicts/09a-precision-and-toolchain.md#es-h3-a-condition-census-in-the-solver-taken-run-once-outside-the-core)), though the f32 preconditioner's guard rests on one.
-- **f32 as the first Monte Carlo level** ([B4-f32](verdicts/09a-precision-and-toolchain.md#b4-f32-f32-as-an-estimator-level-open)). It was filed as a card idea; on the CPU it doubles the lanes for 87% of the samples.
+- **f32 as the first Monte Carlo level** ([B4-f32](verdicts/09a-precision-and-toolchain.md#b4-f32-f32-as-an-estimator-level-discarded-with-r2-b4-it-works-what-it-speeds-does-not)). It was filed as a card idea; on the CPU it doubles the lanes for 87% of the samples.
 - **Fused operations in the factor's tiles** ([ES-N2](verdicts/06a-linear-solver-factor.md#es-n2-fused-multiply-add-in-the-lu-kernels-discarded)). Rejected for breaking equality with the card, which would fuse as well.
 - Exact products for tall, narrow updates of rank 24 to 741: nobody has timed that shape ([B3](verdicts/09a-precision-and-toolchain.md#b3-exact-product-fronts-on-tensor-cores-open)).
 - Charge changes instead of charge subtraction: more accurate for nothing but an interface change; only nanocoulomb charges need it ([B8](verdicts/02b-assembly-and-reductions.md#r2-b8-charge-change-since-the-last-accepted-point-open)).

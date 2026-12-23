@@ -96,7 +96,7 @@ These ideas belong to other topics; the owner of each file is named. They are he
 
 ### ES-C8 Reorder when pivots leave the diagonal: pointer to ES-C8
 
-**Settled 2026-12-22.** One idea, one verdict: [ES-C8](06b-linear-solver-factor-2.md#es-c8-reorder-when-pivots-drift-off-the-diagonal-open-re-judge). Below is this lane's reading, kept for its numbers. Its ledger row said: status closed: measured; gain on one thick deck, none elsewhere; superseded by matching first; best number 42.2 to 30.3 s on `logic_bsim4_10k` (ESpice-measured).
+**Settled 2026-12-22.** One idea, one verdict: [ES-C8](06b-linear-solver-factor-2.md#es-c8-reorder-when-pivots-drift-off-the-diagonal-discarded-the-disease-is-mild-and-the-cure-is-worse). Below is this lane's reading, kept for its numbers. Its ledger row said: status closed: measured; gain on one thick deck, none elsewhere; superseded by matching first; best number 42.2 to 30.3 s on `logic_bsim4_10k` (ESpice-measured).
 
 **What it is.** When pivots leave the diagonal, reorder with the chosen pivots on it, and keep the new order if `pairs / 8 + longest path` falls.
 

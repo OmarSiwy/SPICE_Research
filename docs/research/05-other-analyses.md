@@ -75,7 +75,7 @@ AC, noise, sensitivity, poles, periodic steady state, envelope, ensembles, mixed
 
 - [r1-A11](verdicts/05a-small-signal-periodic-envelope.md#r1-a11-all-slow-points-of-an-envelope-at-once-taken) all slow points of an envelope at once: dismissed with GPU lane arithmetic; on many cores each point is one large independent task.
 - [r3-L3](verdicts/05a-small-signal-periodic-envelope.md#r3-l3-carrying-a-linearisation-across-an-event-open) events in the backward sweep: without them A6 is wrong on clocked comparators.
-- [r2-B4f32](verdicts/05b-ensembles-and-mixed-signal.md#r2-b4f32-a-cheap-level-in-f32-open) an f32 first level: the new kernel is twice as fast in f32.
+- [r2-B4f32](verdicts/05b-ensembles-and-mixed-signal.md#r2-b4f32-a-cheap-level-in-f32-discarded-with-r2-b4-it-works-what-it-speeds-does-not) an f32 first level: the new kernel is twice as fast in f32.
 - [r2-adj2](verdicts/05b-ensembles-and-mixed-signal.md#r2-adj2-second-order-adjoint-control-variate-discarded) curvature in the control variate.
 - [li-pseudo](verdicts/05b-ensembles-and-mixed-signal.md#li-pseudo-mismatch-as-low-frequency-noise-through-periodic-noise-open), [li-block](verdicts/05b-ensembles-and-mixed-signal.md#li-block-statistical-blockade-discarded-for-li-is-with-two-centres), [cA13-pce](verdicts/05b-ensembles-and-mixed-signal.md#ca13-pce-polynomial-chaos-discarded-as-an-estimator-of-its-own): published, behind [r3-X5](verdicts/05b-ensembles-and-mixed-signal.md#r3-x5-surrogate-as-control-variate-taken) or the missing derivatives.
 

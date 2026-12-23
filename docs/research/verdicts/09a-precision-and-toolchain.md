@@ -192,7 +192,9 @@ Replay (PLAN 1C) is the first-order version of the same idea at f64, already cho
 
 **Evidence.** [round 2: B8. Cancellation-free charge contract (new; all](../sources/lead/RESEARCH-challengers-v2.md#b8-cancellation-free-charge-contract-new-all-classes-accuracy-not-speed), [espice 14: Where it stops](../sources/espice/14-precision.md#where-it-stops); [precision_double_word.py](../examples/precision_double_word.py)
 
-### B4-f32 f32 as an estimator level: OPEN
+### B4-f32 f32 as an estimator level: DISCARDED with r2-B4 (it works; what it speeds does not)
+
+**2026-12-22, campaign, both paths.** Run on the amplifier's offset with real BSIM4, 10 and 120 parameters, 1.5 to 7.5 mV. The bias it needs to remove is tiny: one or two samples in f64 pay for it. It takes 1.2 to 1.6x off the work of the levels. The levels themselves beat plain control variates (r1-A5) only at 120 parameters: 1.9 to 3.2x with f32 at 1.5 to 3 mV, 0.12x at 7.5 mV, and never at 10 parameters. That window is where both reopen together. [counts](../../../research/campaign/last/logs/single.txt).
 
 **What it is.** In multilevel Monte Carlo, run the first level (87% of lanes) in f32 and let a small f64 level remove its bias.
 

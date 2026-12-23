@@ -52,7 +52,9 @@ Topic file: [05-other-analyses.md](../05-other-analyses.md). An ensemble's sampl
 
 **2026-12-22, campaign.** Killed by its line on real BSIM4. On the nominal factor a chord pass does not contract at a mismatch of 7.5 mV: the second and third passes leave as much as the first. The obvious repair, every lane started where the linear model puts it, makes the first level 1,000 times smaller and leaves the ratio at 1.14 and 0.49. At 3 mV it contracts (7x a pass), as on the toys that made its name. Its control variate, r1-A5, is all of its gain. On a card its levels do not shorten the chain: the last level still runs every pass, and passes saved in the others are work. [report](../../../research/campaign/evaluations/REPORT.md).
 
-### r2-B4f32 A cheap level in f32: OPEN
+### r2-B4f32 A cheap level in f32: DISCARDED with r2-B4 (it works; what it speeds does not)
+
+**2026-12-22, campaign, both paths.** One idea with B4-f32, run there: the f32 level holds, and r2-B4 stays off by default.
 
 - **What it is.** Compute the first level, 87% of the lanes, in single precision and add one tiny f64 level that removes its bias.
 - **Reasoning.** The telescope is unbiased whatever the lower levels compute, as long as each is computed the same way in both its places. No accuracy number is needed.

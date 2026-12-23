@@ -72,7 +72,9 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 
 **2026-12-22, campaign (machine).** Take. Unchanged. [report](../../../research/campaign/machine/REPORT.md)
 
-### r5-jump Detect a descheduled spinner by its clock: OPEN
+### r5-jump Detect a descheduled spinner by its clock: DISCARDED (sleeping after 2 us is 3 times better and needs no clock)
+
+**2026-12-22, campaign, both paths.** Run on a 4-processor runner, three turns. The jump is seen (6 to 9 times a run) and helps, but a plain rule does better: pause for 2 us, then sleep on the barrier's word. Shared, it is 3 times faster than the jump; alone it costs about 0.1 us a barrier. **For the awake team:** a pure spinner loses 60 to 300 times as soon as another program takes one processor, so the rule belongs in it from the start. [times](../../../research/campaign/last/logs/jump.txt).
 
 - **What it is.** A jump of more than 20 µs between two pauses means the CPU was taken; switch the pool to yield. Read the time stamp every 32 pauses; count jumps in a window.
 - **Reasoning.** Argued as the way to catch oversubscription the affinity mask does not show. Never run.

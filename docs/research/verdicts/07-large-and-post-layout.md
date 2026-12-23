@@ -274,7 +274,9 @@ Reasoning behind [the topic file](../07-large-and-post-layout.md). Conventions a
 - **What would improve or reopen it.** None planned; a grid factored once per step size costs little.
 - **Evidence.** [round 1 D](../sources/lead/RESEARCH-challengers.md#d-considered-and-rejected)
 
-### lin-sketch Randomised sketching for many-port reduction: OPEN
+### lin-sketch Randomised sketching for many-port reduction: DISCARDED (the result it would compute faster is not wanted)
+
+**2026-12-22, campaign, both paths.** Random projections find the same few ports' behaviour for less set-up. The set-up was never the trouble: a network reduced to its ports is dense, and dearer than the sparse one it replaces (r3-port, lin-port-reduction).
 
 - **What it is.** Compress a many-port network with random projections.
 - **Reasoning.** Rejected in round 1 for lack of a source; round 4's ranks say meshes compress and logic does not.
@@ -299,7 +301,9 @@ Reasoning behind [the topic file](../07-large-and-post-layout.md). Conventions a
 - **What would improve or reopen it.** Only with G2.
 - **Evidence.** [r3 netlists delta](../sources/r3/netlists/DELTA.md#new-or-changed-hooks), [DECISIONS TK2](../../DECISIONS.md#torn-circuit-classes-n2-the-solve-forms-in-the-spine-plan-phase-4b), [brief §4.4](../sources/lead/circuit-core-build-prompt.md#44-device-contract). Code: `core/classes.zig`, `torn_krylov/tear.zig`.
 
-### cA12-mor2 Balanced truncation, trajectory models, vector fitting: OPEN
+### cA12-mor2 Balanced truncation, trajectory models, vector fitting: DISCARDED for speed (its vector fitting is a feature)
+
+**2026-12-22, campaign, both paths.** Three things in one row. Balanced truncation and a trained nonlinear model buy speed with error, on networks where exact elimination takes most of it: at most 1.5x of the linear part is left on ladders and nothing on layouts. Vector fitting is how sampled S-parameters could enter a transient at all: a feature, with no plan step.
 
 - **What it is.** Three reductions beside moment matching: drop states that are hard to reach and to observe; weight linearisations along a training run (TPWL, for nonlinear blocks); fit a rational function to sampled S-parameters and enforce passivity.
 - **Reasoning.** The collection gives each one line. Balanced truncation has an error bound and costs the cube of the size, so it suits blocks under a few thousand states. TPWL is only as good as its training run. Vector fitting is not a speed idea: it is how measured S-parameter data (packages, inductors) would enter a transient at all.

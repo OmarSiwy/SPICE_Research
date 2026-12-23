@@ -181,7 +181,9 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 
 **2026-12-22, campaign (machine).** Discard. X0.98 to 1.02 with subnormals flushed, at 1.2 to 1,000 V (timed). The 161 and 250 ns were the C prototype's; the kernel built today does not show them. Processor: closed, timed: no slowdown up to 1,000 V on Granite Rapids, Ice Lake and Zen 4; flushing moves no output. Card: closed: a card computes f64 subnormals at full speed. [report](../../../research/campaign/machine/REPORT.md)
 
-### r5-eval-PSP Kernels for PSP103 and other models: OPEN
+### r5-eval-PSP Kernels for PSP103 and other models: TAKEN (fast enough; waits for request 48 to VerA)
+
+**2026-12-22, campaign, both paths.** The reason that commit 0c32a9e did not give is in DECISIONS VK7: a root of a negative number in an arm that a product switches off. Its time passes the line. Nothing is left to test here until VerA follows liveness through products (request 48); then the 5,000 points decide.
 
 - **What it is.** The same compilation on PSP103, HiSIM, BSIM-CMG and the rest. PSP103's defaults compile to 3,322 operations; the reader is the same. BSIM4 with gate leakage and resistances (PTM 45 nm, 7 free nodes) takes 136 ns.
 - **Reasoning.** PSP103 took 164 ns against VerA's 1,450 (prototype, defaults). Branch `vera` had PSP103 shapes and removed them: "PSP103 keeps VerA's evaluation" (0c32a9e). No reason is recorded there. The known numerical fact is that conductances differ by 5e-8 on 8% of points, where VerA itself is off by 2e-8.

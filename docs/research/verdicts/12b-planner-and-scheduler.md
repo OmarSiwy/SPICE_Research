@@ -78,7 +78,9 @@
 - **What would improve or reopen it.** Let the calibrator write rows for 1, 2, 4, 8 and 16 workers on a real host and check the plan on `tran_chain_100` (one worker) and `tran_chain_10k` (all).
 - **Evidence.** No machine file holds a measured scaling row, so the choice is empty today. Best number: no number. [DECISIONS P6](../../DECISIONS.md#steady-periodic-steady-state-pac-and-pnoise-digital-primitives-plan-phase-5). Code: `src/plan/place.zig`, `src/calibrate/host.zig`.
 
-### D-P10 Price kernels from an operation census (K4): OPEN
+### D-P10 Price kernels from an operation census (K4): DISCARDED as a count of operations (a count of bytes with the spills works on the two cards we have)
+
+**2026-12-22, campaign, both paths.** Tested on the pair the card batch measured. By operations BSIM4 should take 0.15 ns on an H100 and 0.5 on an A100; it takes 0.441 and 0.754, and no one factor joins them. What does is memory: 232 bytes in and out and 504 or 528 spilled a thread, written and read, at the measured copy rate. One kernel is one point, so this is a lead for the planner and not a rule. **It says where the time goes:** four fifths of those bytes are spills. A kernel that fits its registers could approach 0.15 to 0.2 ns on an H100, at most a tenth of the loop there (R4-K4 is the check that would watch it). [arithmetic](../../../research/campaign/last/logs/census.txt).
 
 - **What it is.** Count divides, square roots and multiplies per kernel and weigh them per card.
 - **Reasoning.** Pricing a card kernel from its count of divides and multiplies needs no card. It was left out because every price today is a measured row. A production model on an uncalibrated card has no row, so the planner can only refuse.

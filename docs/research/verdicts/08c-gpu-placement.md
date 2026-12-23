@@ -234,9 +234,9 @@ The verdict was forced by the bench, not by the card: no case has more than some
 
 **Evidence.** [espice 08: 6. Steps](../sources/espice/08-placement.md#6-steps), [core gpu: 4. First card placement](../../../research/gpu/REPORT.md#4-first-card-placement)
 
-### R4-LANESET Lane set-up on the pool: OPEN
+### R4-LANESET Lane set-up on the pool: TAKEN (a small item of the lane batches)
 
-**2026-12-22, campaign, both paths.** OPEN, run B. For a CPU it needs no card: time the core's set-up of 8,192 lanes; under 2% of the run closes it.
+**2026-12-22, campaign, both paths.** The host's half is measured: the bench's ensemble at 8,192 lanes of 27 unknowns, 59 ms on 4 cores, of which 5.2 ms (3.6 to 7.1) gather queries into lanes on one thread. ESpice's 2 seconds do not exist here. Dealing the gather out over the pool saves at most 6.5% of such a run, so it is small and belongs to the ensemble's step of the plan. [bench](../../../research/campaign/last/logs/lanes.txt).
 
 **What it is.** Build and set up the lanes of a sweep on all cores.
 

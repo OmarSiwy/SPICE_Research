@@ -264,7 +264,9 @@ Conventions as in [06a](06a-linear-solver-factor.md). The question that decides 
 - **What would improve or reopen it.** Only for thick exact fallbacks of a torn solver: time an f32 tile on the mesh. Kill if factor plus two refinements exceed 0.7 of the f64 factor.
 - **Evidence.** [ESpice 07](../sources/espice/07-prior-work.md#closed-in-this-codebase), [round 2 C](../sources/lead/RESEARCH-challengers-v2.md#c1-techniques)
 
-### lin-compressed Compressed Krylov basis, adaptive-precision block Jacobi, lossy factor compression: OPEN
+### lin-compressed Compressed Krylov basis, adaptive-precision block Jacobi, lossy factor compression: DISCARDED (f32 took what there was)
+
+**2026-12-22, campaign, both paths.** Nobody held it for three rounds; the parts are now priced. The basis: f64 only while a polynomial is learned, f32 there gave a runaway round (r3-product). The blocks' inverses: f32 changes no count, 16 bits would save another 0.08 to 0.17 ms of 17 to 29 (priced). A lossy factor: half of an entry is its index, so halving the value saves a quarter of the bytes, and only of what streams from beyond L2. Arithmetic: [shares](../../../research/campaign/paths/shares.txt).
 
 - **What it is.** Store vectors or factor values in fewer bits, compute in f64.
 - **Reasoning.** Listed in round 2 and round 4 as belonging to another lane, and never picked up. N2's basis is small beside its factors, so only factor compression could matter.
@@ -293,7 +295,9 @@ Conventions as in [06a](06a-linear-solver-factor.md). The question that decides 
 
 **2026-12-22, campaign.** It makes factors repeat by freezing conductances over ranges of voltage. Y5c needs no repetition: no device enters its factor, and one is made for each length of step, which SILCA would need as well. So it cannot need fewer factors, and it changes the matrix that is solved. [report](../../../research/campaign/matrix/REPORT.md).
 
-### ES-bbd Bordered block diagonal form with block bypass: OPEN
+### ES-bbd Bordered block diagonal form with block bypass: DISCARDED (the border costs more than the whole factor)
+
+**2026-12-22, campaign, both paths.** Counted with METIS's cuts on `gpio_control_block`, `digital_pll`, `caravel_clocking`, two meshes and `RAM128`. The border is 2 to 28% of the unknowns and nearly dense once the blocks are gone: 1.0 to 14 times the pairs of a whole nested-dissection factor, against a line of 0.3. Its good half, skipping blocks that did not change, is what a held factor does with no border at all. [counts](../../../research/campaign/last/logs/blocks.txt).
 
 - **What it is.** Cut the circuit into blocks joined by a border; factor blocks alone, skip blocks that did not change, then a small dense border.
 - **Reasoning.** ESpice ships a 461-line `bbd.zig` engine beside its flat factor, with a switch to turn it off, and these notes hold no measurement of either against the other. Block bypass is a partial refactor that works by construction, because a block's change reaches only the border. Large designs are hierarchies of repeated blocks, so equal blocks are also a batch of one pattern.
