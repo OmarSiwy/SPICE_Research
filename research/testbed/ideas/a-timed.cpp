@@ -11,11 +11,11 @@
 // hooks: transient
 // term: time_1
 // options, to leave a part out: replay=budget (vntol: r5t-R1's rule; none: every device evaluated), publish=1, certify=1.
-//          factor=auto (chosen as `Choice` says), held, exact; exact= the first word of a kind in engine/exact.hpp, or none: the
+//          factor=auto (chosen as `Choice` says), held, exact; exact= the first word of a kind in engine/exact.hpp, thin (engine/thin.hpp), or none: thin where it is, else the
 //          soonest; share=1e-5, loose=1e-3 (0: every solve to `share`), near=2.1 (1: a factor for every length at once), price=40, incomplete=1e-3, reach_each=0 (engine/held_linear.hpp); those of engine/budget.hpp; threads=1;
 //          order=auto (of minimum degree and the core's nested dissection the one whose sweeps have the shorter longest path; amd, nd);
-//          parts=0: into how many parts the circuit is cut (engine/parts.hpp), a power of two; 0: one for 200 unknowns, at most 16,
-//          at least one a thread. The bits depend on it,
+//          parts=0: into how many parts the circuit is cut (engine/parts.hpp), a power of two; 0: one for 200 unknowns, at most 16.
+//          More threads than parts only evaluate. The bits depend on it,
 //          and not on the threads; profile=0: 1 notes the seconds of each part; trace=0: 1, or a number of cores (one thread) notes what the run would
 //          take on so many cores, 1: one for each part (engine/team.hpp), in ms: of each phase the parts' sum, the path, what one does alone, the meetings
 // kill: on one core under 15x stock ngspice 45.2 with KLU on logic_10k: the seconds of this loop against ngspice's transient
@@ -52,6 +52,7 @@
 #include "../engine/exact.hpp"
 #include "../engine/held_linear.hpp"
 #include "../engine/pulls.hpp"
+#include "../engine/thin.hpp"
 #include <chrono>
 #include <cmath>
 #include <cstring>
@@ -122,6 +123,8 @@ struct Program {
     Shares shares;
     HeldLinear linear;
     std::unique_ptr<ExactFactor> exact;
+    std::unique_ptr<ThinFactor> thin;           // in its place where the exact factor is thin
+    bool is_thin = false;
     std::string data, exact_kind, wanted;
     Choice choice;
     // Nodes in the program's order: the unknowns by their place in the elimination, ground (U), the sources (U + 1 + s).
@@ -178,11 +181,13 @@ struct Program {
     template <class F> void my_nodes(int t, F&& f) const { mine(t, [&](int u) { linear.rows_of(u, f); if (u == shares.units - 1) f(U, N); }); }
     template <class F> void my_unknowns(int t, F&& f) const { linear.my_rows(t, f); }
 
-    static int parts_wanted(Run& r) {
-        const int threads = r.option("threads", 1), given = r.option("parts", 0), wanted = std::max(threads, given > 0 ? given : std::min(16, r.circuit.unknowns / 200));
+    static constexpr double thin_most = 200;    // products of the exact factor for an unknown
+
+    static int parts_wanted(Run& r) {           // by the circuit alone, so that the bits do not depend on the threads
+        const int given = r.option("parts", 0), wanted = given > 0 ? given : std::min(16, r.circuit.unknowns / 200);
         int p = 1;
         while (2 * p <= wanted) p *= 2;
-        return p < threads ? 2 * p : p;
+        return p;
     }
 
     Program(Run& r) : run(r), c(r.circuit), N(c.nodes), U(c.unknowns), D(c.devices.size()), rule(ReplayBudget::of(r)), profile(r.option("profile", 0)), publish(r.option("publish", 1)), certify(r.option("certify", 1)), team(r.option("threads", 1)), linear(team, parts, shares), past(4), workers(team.size) {
@@ -213,11 +218,15 @@ struct Program {
         if (wanted != "exact") { linear.pick(a); team.run([&](int t) { linear.make(a, t); }); l = linear.on >= 0; }
         if (wanted != "held") {
             team.run([&](int t) { assemble(a, t); });
-            double timed = 0;
-            exact = best_exact(rows, A.data(), data, exact_kind, &timed);
+            double timed = 1e300;
+            if (is_thin) {
+                thin = std::make_unique<ThinFactor>();
+                thin->build(rows, parts, shares, A.size() - 1);
+                for (int k = 0; k < 3; k++) { const double from = seconds_now(); team.run([&](int t) { by_thin(t); }); timed = std::min(timed, seconds_now() - from); }
+            } else exact = best_exact(rows, A.data(), data, exact_kind, &timed);
             choice.exact_timed_us = 1e6 * timed;
-            const double e = exact->entries;
-            choice.exact_us = exact->name == "lanes" ? .8e-3 * exact->products + 9e-3 * U : exact->name == "plain LU" ? 1e-3 * exact->products + 2e-3 * e : 2.5e-4 * exact->products + 1.4e-3 * 2 * e;
+            const double e = exact ? exact->entries : 0;
+            choice.exact_us = thin ? (.8e-3 * thin->terms + .7e-3 * thin->steps) / team.size : exact->name == "lanes" ? .8e-3 * exact->products + 9e-3 * U : exact->name == "plain LU" ? 1e-3 * exact->products + 2e-3 * e : 2.5e-4 * exact->products + 1.4e-3 * 2 * e;
         }
         if (l) { size_t held = 0; for (const auto& p : linear.factor.piece) held += p.row.size(); choice.held_us = 6 * (2 * held * 1.7e-3 + entries * 1.4e-3 + 20 * U * .35e-3); }
         choice.held = wanted == "held" || (wanted == "auto" && l && choice.held_us <= choice.exact_us);
@@ -251,9 +260,11 @@ struct Program {
         const std::string wish = run.options.count("order") ? run.options.at("order") : "auto";
         const Vec held = first_held(first, a);
         const int wanted_ = parts_wanted(run);
+        // Where the exact factor is thin the tree is cut for it, and the held one, a part of its pattern, fits too.
+        is_thin = wanted != "held" && (exact_kind.empty() || exact_kind == "thin") && whole_pattern(given, order, thin_most * U).n > 0;
         const auto cut = [&](Ints& by, Parts& to, Parts::Path& path) {
-            SparseFactor l;
-            if (!l.factor(given, held.data(), by, linear.cut)) return false;
+            SparseFactor l = is_thin ? whole_pattern(given, by, 8 * thin_most * U) : SparseFactor();
+            if (is_thin ? l.n == 0 : !l.factor(given, held.data(), by, linear.cut)) return false;
             Vec extra(U);
             for (int k = 0; k < U; k++) extra[k] = 6 + .7 * (given.start[by[k] + 1] - given.start[by[k]]);
             path = to.cut(l, extra, wanted_, by);
@@ -271,7 +282,7 @@ struct Program {
         }
         run.count.notes["path"] = path.longest / std::max(1., path.all);
         const int traced = run.option("trace", 0);
-        shares.build(parts, traced && team.size == 1 ? (traced == 1 ? parts.count : std::min(traced, parts.count)) : team.size);
+        shares.build(parts, traced && team.size == 1 ? (traced == 1 ? parts.count : std::min(traced, parts.count)) : std::min(team.size, parts.count));    // more threads than parts only evaluate
         place.assign(N, -1); node_at.assign(N, 0);
         for (int k = 0; k < U; k++) place[c.node_of[order[k]]] = k;
         place[0] = U;
@@ -744,6 +755,13 @@ struct Program {
         exact->solve(y.data());
     }
 
+    // Every thread: the thin factor and solve into y. `thin_good` is right after the next meeting.
+    std::atomic<bool> thin_good{true};
+    void by_thin(int t) {
+        linear.walk(t, true, [&](int s) { if (!thin->run(thin->rising[s], A.data(), b.data())) thin_good = false; });
+        linear.walk(t, false, [&](int s) { thin->run(thin->falling[s], A.data(), b.data()); for (const Span& w : shares.set[s].rows) for (int k = w.from; k < w.to; k++) y[k] = thin->value[thin->answer_at[k]]; });
+    }
+
     // Every thread; the first decides, and keeps the clock.
     struct { bool held, made; Choice::Band* band; double from; } way;
     void solve_system(double a, int t) {
@@ -779,9 +797,14 @@ struct Program {
             if (way.held) { my_unknowns(t, [&](int lo, int hi) { for (int k = lo; k < hi; k++) y[k] = linear.x[k]; }); return; }
             if (t == 0 && way.band) { way.band->exact = true; way.band->us = 1e300; way.band->tried = 3; }      // never again at this length
         }
+        if (thin) {
+            if (t == 0) way.from = seconds_now();
+            by_thin(t);
+        }
         team.alone(t, 0, [&] {
-            const double from = seconds_now();
-            by_exact();
+            const double from = thin ? way.from : seconds_now();
+            if (!thin || !thin_good) { thin_good = true; by_exact(); }
+            else { run.count.factors++; run.count.solves++; }
             if (!choice.open) return;
             choice.by_exact++;
             const double us = 1e6 * (seconds_now() - from);
@@ -963,6 +986,7 @@ IDEA(program, "a-timed") {
         notes["exact_run_us"] = choice.exact_run_us;
         notes["lengths"] = choice.bands.size();
         if (program.exact) notes["exact " + program.exact->name] = program.exact->products;
+        if (program.thin) { notes["exact thin"] = program.thin->products; notes["thin_terms"] = program.thin->terms; notes["thin_steps"] = program.thin->steps; }
         notes["held_factor_s"] = program.held_factor_s;
         notes["parts"] = program.parts.count;
         notes["top_rows"] = program.parts.node.back().to - program.parts.node.back().from;

@@ -13,6 +13,8 @@ struct Eight {
     static Eight take(const double* x, const int* i) { return {_mm512_insertf64x4(_mm512_castpd256_pd512(_mm256_set_pd(x[i[3]], x[i[2]], x[i[1]], x[i[0]])), _mm256_set_pd(x[i[7]], x[i[6]], x[i[5]], x[i[4]]), 1)}; }
     static Eight take(const float* x, const int* i) { return {_mm512_cvtps_pd(_mm256_set_ps(x[i[7]], x[i[6]], x[i[5]], x[i[4]], x[i[3]], x[i[2]], x[i[1]], x[i[0]]))}; }
     void add(const Eight& o) { v = _mm512_add_pd(v, o.v); }
+    void less(const Eight& a, const Eight& b) { v = _mm512_fnmadd_pd(a.v, b.v, v); }
+    void times(const Eight& a) { v = _mm512_mul_pd(v, a.v); }
     void store(double* to) const { _mm512_storeu_pd(to, v); }
 #else
     __m256d v[2];
@@ -20,6 +22,8 @@ struct Eight {
     static Eight take(const double* x, const int* i) { return {{_mm256_set_pd(x[i[3]], x[i[2]], x[i[1]], x[i[0]]), _mm256_set_pd(x[i[7]], x[i[6]], x[i[5]], x[i[4]])}}; }
     static Eight take(const float* x, const int* i) { return {{_mm256_cvtps_pd(_mm_set_ps(x[i[3]], x[i[2]], x[i[1]], x[i[0]])), _mm256_cvtps_pd(_mm_set_ps(x[i[7]], x[i[6]], x[i[5]], x[i[4]]))}}; }
     void add(const Eight& o) { v[0] = _mm256_add_pd(v[0], o.v[0]); v[1] = _mm256_add_pd(v[1], o.v[1]); }
+    void less(const Eight& a, const Eight& b) { for (int k = 0; k < 2; k++) v[k] = _mm256_fnmadd_pd(a.v[k], b.v[k], v[k]); }
+    void times(const Eight& a) { for (int k = 0; k < 2; k++) v[k] = _mm256_mul_pd(v[k], a.v[k]); }
     void store(double* to) const { _mm256_storeu_pd(to, v[0]); _mm256_storeu_pd(to + 4, v[1]); }
 #endif
 };
