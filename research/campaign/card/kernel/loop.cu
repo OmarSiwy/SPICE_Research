@@ -2,6 +2,7 @@
 // once (GMRES over all steps, blocks of at most two unknowns coupled in time), tested, published and moved along; the host
 // keeps the clock and reads a few numbers a step. The same source builds without a card, to be checked step by step:
 //   nvcc -O3 -std=c++17 --extended-lambda loop.cu -lcuda          LOOP_TABLES=logic_10k_cards.f64 loop <problem> <width> <bsim4 image> [testbed's waveform]
+//   the same with -DTALLY: where the time goes, by kernel
 //   g++ -O2 -std=c++17 -x c++ loop.cu -x none libmodel.so                loop <problem> <width> - [testbed's waveform]
 // Input: cg-couple's `problem=` file. What differs from the testbed: the threshold of DEVfetlim is the card's at zero bias
 // (it bends the path of an iteration, not where it ends).
@@ -14,6 +15,8 @@
 #include <cstdlib>
 #include <cstring>
 #include <deque>
+#include <map>
+#include <string>
 #include <vector>
 typedef double R;
 const int PARTS = 64, MOST = 40, PER = 256, OUT = 19, IN = 16, TABLE = 259, KEEP = 14;
@@ -24,13 +27,31 @@ static double now() { return std::chrono::duration<double, std::milli>(std::chro
 #include <cuda_runtime.h>
 #define HD __host__ __device__ __forceinline__
 #define ok(e) do { auto c_ = (e); if ((int)c_ != 0) { std::fprintf(stderr, "%s: error %d\n", #e, (int)c_); std::exit(1); } } while (0)
+#ifdef TALLY                             // the card's own clock after every launch and copy; the time since the last one is its
+static std::vector<std::pair<std::string, cudaEvent_t>> marks; static bool idle = true;
+static void mark(const char* name) { cudaEvent_t e; ok(cudaEventCreate(&e)); ok(cudaEventRecord(e)); marks.push_back({name, e}); }
+static void turn() { if (idle) mark("(the host's turn)"); idle = false; }
+static void tally(long rounds) {
+    std::map<std::string, std::pair<int, double>> sum; float ms; for (size_t i = 1; i < marks.size(); i++) { ok(cudaEventElapsedTime(&ms, marks[i - 1].second, marks[i].second)); auto& t = sum[marks[i].first]; t.first++; t.second += ms; }
+    if (rounds) for (auto& [name, t] : sum) std::printf("TALLY %8.3f ms %6d times %8.2f us each  %.60s\n", t.second, t.first, 1e3 * t.second / t.first, name.c_str());
+    marks.clear();
+}
+#else
+#define mark(name)
+#define turn()
+#define tally(rounds)
+#endif
 template <class F> __global__ void each_(F f, int count) { const int i = blockIdx.x * PER + threadIdx.x; if (i < count) f(i); }
-#define EACH(count, body) do { const int c__ = (count); if (c__ > 0) { auto f__ = [=] __device__(int i) { body; }; each_<<<(c__ + PER - 1) / PER, PER>>>(f__, c__); } } while (0)
+#define EACH(count, body) do { const int c__ = (count); if (c__ > 0) { auto f__ = [=] __device__(int i) { body; }; turn(); each_<<<(c__ + PER - 1) / PER, PER>>>(f__, c__); mark(#body); } } while (0)
 template <class T> T* room(size_t c) { void* p; ok(cudaMalloc(&p, c * sizeof(T))); ok(cudaMemset(p, 0, c * sizeof(T))); return (T*)p; }
 template <class T> T* near(size_t c) { void* p; ok(cudaHostAlloc(&p, c * sizeof(T), 0)); std::memset(p, 0, c * sizeof(T)); return (T*)p; }
-template <class T> void up(T* to, const T* from, size_t c) { ok(cudaMemcpyAsync(to, from, c * sizeof(T), cudaMemcpyHostToDevice)); }
-template <class T> void down(T* to, const T* from, size_t c) { ok(cudaMemcpyAsync(to, from, c * sizeof(T), cudaMemcpyDeviceToHost)); }
-static void wait() { ok(cudaDeviceSynchronize()); }
+template <class T> void up(T* to, const T* from, size_t c) { turn(); ok(cudaMemcpyAsync(to, from, c * sizeof(T), cudaMemcpyHostToDevice)); mark("(to the card)"); }
+template <class T> void down(T* to, const T* from, size_t c) { ok(cudaMemcpyAsync(to, from, c * sizeof(T), cudaMemcpyDeviceToHost)); mark("(to the host)"); }
+static void wait() { ok(cudaDeviceSynchronize());
+#ifdef TALLY
+    idle = true;
+#endif
+}
 #else
 #define HD inline
 #define EACH(count, body) do { const int c__ = (count); for (int i = 0; i < c__; i++) { body; } } while (0)
@@ -39,6 +60,7 @@ template <class T> T* near(size_t c) { return room<T>(c); }
 template <class T> void up(T* to, const T* from, size_t c) { std::memcpy(to, from, c * sizeof(T)); }
 template <class T> void down(T* to, const T* from, size_t c) { std::memcpy(to, from, c * sizeof(T)); }
 static void wait() {}
+#define tally(rounds)
 extern "C" void evaluate(const double*, int, size_t, const double (*)[4], double (*)[40]);
 #endif
 HD void most(R* cell, R v) {        // of values not below zero; their bits are in the same order
@@ -251,8 +273,8 @@ __global__ void leave_(View s, int j, const R* parts, int last) {
     R t = s.w[e]; for (int k = 0; k <= j; k++) t -= h[k] * s.V[k * size + e];
     if (last) { R left = h[j + 1]; for (int k = 0; k <= j; k++) left -= h[k] * h[k]; s.V[(j + 1) * size + e] = left > 0 ? t / sqrt(left) : 0; } else s.w[e] = t;
 }
-static void dots(const View& s, int j, int self, R* out) { dots_<<<(j + 1 + self) * PARTS, PER>>>(s, j, out); }
-static void leave(const View& s, int j, const R* parts, int last) { leave_<<<(int)(((size_t)s.n * s.w_ + PER - 1) / PER), PER>>>(s, j, parts, last); }
+static void dots(const View& s, int j, int self, R* out) { dots_<<<(j + 1 + self) * PARTS, PER>>>(s, j, out); mark("dots"); }
+static void leave(const View& s, int j, const R* parts, int last) { leave_<<<(int)(((size_t)s.n * s.w_ + PER - 1) / PER), PER>>>(s, j, parts, last); mark("leave"); }
 #else
 static void dots(const View& s, int j, int self, R* out) {
     const size_t size = (size_t)s.n * s.w_;
@@ -375,7 +397,7 @@ int main(int argc, char** argv) {
             const int from = first_of[c] * w; unsigned count = (first_of[c + 1] - first_of[c]) * w; if (!count) continue;
 #ifdef __CUDACC__
             CUdeviceptr table = (CUdeviceptr)tables[c], in = (CUdeviceptr)(s.in + from), out = (CUdeviceptr)(s.out + from); unsigned stride = s.stride; void* args[] = {&table, &in, &out, &stride, &count};
-            ok(cuLaunchKernel(bsim4, (count + 127) / 128, 1, 1, 128, 1, 1, 0, nullptr, args, nullptr));
+            turn(); ok(cuLaunchKernel(bsim4, (count + 127) / 128, 1, 1, 128, 1, 1, 0, nullptr, args, nullptr)); mark("(transistors)");
 #else
             static std::vector<double> x, o; x.resize(4 * count); o.resize(40 * count); for (unsigned i = 0; i < count; i++) for (int t = 0; t < 4; t++) x[4 * i + t] = s.in[t * wide + from + i];
             static std::vector<double*> aligned(cards); if (!aligned[c]) { aligned[c] = (double*)std::aligned_alloc(64, (words * 8 + 127) / 64 * 64); std::memcpy(aligned[c], &p.words[(size_t)c * words], 8 * words); }
@@ -399,7 +421,7 @@ int main(int argc, char** argv) {
     R low = 0, high = -1e9; for (int k = 0; k < S; k++) { const R* v = &p.source[10 * k]; low = std::min(low, v[1] ? v[2] : std::min(v[3], v[4])); high = std::max(high, v[1] ? v[2] : std::max(v[3], v[4])); }
     auto forecast = [&](const Lane& l, bool known) { Clock c = l.before; Bound b{1e300, std::max(history.front().bound.second, l.step.h)}; if (known) b = l.bound; b.first = std::max(b.first, .91 * l.step.h); Grid::judge(c, l.step, b); return c; };
     long rounds = 0, applications = 0, lanes_in_all = 0, rejected = 0; const double loop_from = now();
-    r->ops = 0;
+    r->ops = 0; tally(0);
     auto sources_for = [&](int op, R t) { for (int k = 0; k < S; k++) source_x[k * 512 + op] = source_at(&p.source[10 * k], t); };
     for (;;) {
         // Steps join behind the window.
@@ -486,7 +508,7 @@ int main(int argc, char** argv) {
             if (l.time > grid.end * (1 + 1e-12) || (i > 0 && window[i - 1].time >= grid.end * (1 - 1e-12))) { for (size_t k = i; k < window.size(); k++) { const int gone = window[k].slot; free_slots.push_back(gone); int kept = 0; for (int o = 0; o < r->ops; o++) if (r->op[o].slot != gone) { if (kept != o) { r->op[kept] = r->op[o]; for (int c = 0; c < S; c++) source_x[c * 512 + kept] = source_x[c * 512 + o]; } kept++; } r->ops = kept; } window.resize(i); break; }
         }
     }
-    wait(); const double loop_to = now(); const size_t steps = times.size(); std::vector<R> answer((size_t)N * s.kept_steps); down(answer.data(), s.kept, answer.size()); wait(); const double done = now();
+    wait(); const double loop_to = now(); tally(rounds); const size_t steps = times.size(); std::vector<R> answer((size_t)N * s.kept_steps); down(answer.data(), s.kept, answer.size()); wait(); const double done = now();
     std::printf("%zu steps, %ld rejected, %ld rounds, %.1f evaluations a device, %ld applications\nms: read %.1f, card ready %.1f, lists and upload %.1f, LOOP %.2f, answer back %.1f, ALL %.1f\n", steps, rejected, rounds, (double)lanes_in_all, applications, parsed - began, ready - parsed, loop_from - ready, loop_to - loop_from, done - loop_to, done - began);
     if (argc > 4) {
         FILE* f = std::fopen(argv[4], "rb"); long h[2]; if (!f || std::fread(h, 8, 2, f) != 2) return 2; std::vector<double> v((size_t)h[0] * (h[1] + 1)); if (std::fread(v.data(), 8, v.size(), f) != v.size()) return 2;
