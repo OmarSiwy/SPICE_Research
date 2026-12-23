@@ -2370,29 +2370,35 @@ update and the test of the iterate; the held solve; step control, with the
 step's history. A region gets its workers as a view of the pool
 (`Pool.first`), so no region's code knows of the trial. Any other linear
 solver keeps the pool untried, as does the start before the first step.
-*How.* `exec.Trial`, by whole steps, since the iterations of one step differ:
+*How.* `exec.Trial`, by whole steps, since the iterations of one step differ
+(the second form, 23 Dec; the first and why it missed stand below the line):
 1. The first 2 steps are not timed (page faults, the pool's first wake).
-2. A round is four steps: one, all, all, one. With the held factor it is one,
-   one, all, all, and the solve's time in the first step after a change of
-   count is dropped: each factor in use then pays about 1 ms for its layout
-   (HF8). A region's sample is one iteration, step control's one step; its
-   time is the mean of the middle half of its samples, so one interruption of
-   the host decides nothing. The held solve's is over the entries it swept,
-   since its directions grow with the step's length. Making a factor is not
-   timed: it falls in 6 to 8 steps a run and would swamp them; it gets the
-   solve's view of the pool. A second round follows only when the two times of
-   a region that is a twentieth of the step or more are within a fifth of each
-   other; so a circuit of 10,000 transistors pays for two steps on one worker,
-   and a small one for four.
-3. A region wakes the pool if that took less than 0.97 of one worker's time.
-4. If the regions disagree, one more round of four puts their mixture against
-   the better of the two uniform ways, by the sum of the regions' times over a
-   mean step's work: a region alone does not see what it leaves in the other
-   core's cache. The mixture stays only if it is faster by the same 3%.
-5. After that no clock is read. A new trial starts when the counted work a
-   sample of evaluation (devices evaluated) or of the held solve, over 16
-   steps, is over twice or under half of what it was tried at; not within 64
-   steps of the last trial, and twice as long each time one chose as before.
+2. A round is one step in the way the last one ran and one in the other; the
+   next round begins where that ended. With the held factor the other way gets
+   two steps, and the solve's time in the first of them is dropped: each factor
+   in use then pays about 1 ms for its layout (HF8). A region's sample is one
+   iteration, step control's one step, and its time the middle of its samples,
+   so one interruption of the host decides nothing. The held solve's is over
+   the entries it swept, since its directions grow with the step's length.
+3. Making a factor is timed but not tried: it reads the matrix where the
+   assembly's workers left it, so the whole step has its time, and it gets the
+   solve's view of the pool. A held factor is made in 6 to 8 steps a run,
+   which the middle of the samples leaves out.
+4. Another round follows, up to four, unless the choice is clear: the two ways
+   did work within a quarter of each other, and every region that is a
+   twentieth of the step or more has its two times a fifth apart, or they all
+   point one way and the whole step's are a fifth apart. So a circuit of
+   10,000 transistors pays for one step on one worker.
+5. A region wakes the pool if that took less than 0.97 of one worker's time.
+   If the regions disagree, one more round of four steps puts their mixture
+   against the better of the two uniform ways, by the whole step, and the
+   mixture stays only if it is faster by the same 3%. If they agree and the
+   whole step does not, the whole step is right.
+6. After that no clock is read. A new trial starts when a region that got one
+   worker has over twice the counted work a sample (devices evaluated, entries
+   swept) that it was tried at. Less work needs none: the steps that could be
+   wrong are then the short ones. The work is looked at 16 steps after the
+   first choice, then after 32, 64 and so on, whatever the trials chose.
 *What it says.* The plan's `threads` line reads "no measured row; tried in
 the run"; the report has, for each transient, how many trials there were and
 the last one's step, both times of each region and the choice. `threads=` pins every region, and a measured row decides as before.
@@ -2414,6 +2420,19 @@ with `bypass=budget published=updated`:
 - on the Xeon, by default, none of KR5's six cases slower on two cores than
   on one by over 3%.
 A case beyond it is written down, and the mechanism does not become the default.
+*The first form missed it* (ae5c1c71; raw log `research/vs-ngspice/logs/trial-ae5c1c71`).
+Same bytes everywhere; by default 1.009 and 1.010 on average near 1,000
+transistors (EPYC 9V74), 1.011 above (9V45), but 1.032 and 1.028 with replay
+(Xeon 6973P-C, 6975P-C), worst 1.109; with the held factor 1.023 and 1.027.
+Three causes, each read off the trials the runs report:
+- its first trial fell at the start, where the circuit rests and replay
+  evaluates little; it chose one worker, and the next was barred for 64 of
+  119 to 213 steps (`sampler_1k_t50` 1.109, `ring_1k` 1.050);
+- every trial cost at least two steps on one worker, and `logic_10k`, which
+  tried twice, has 101 steps (1.035);
+- the whole step left the factor out, so a mixture that writes the matrix from
+  two cores and factors it on one looked faster than it was (`sampler_1k` by
+  default, 1.045 and 1.042 on two hosts).
 
 ## Depth: ordering, supernodes, solve forms, the factor cache (plan phase 4a)
 
