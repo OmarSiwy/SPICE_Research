@@ -2389,6 +2389,17 @@ lose on the nine small circuits, and won on some: `mesh_600` 16%,
 (`mesh_600` runs 1.21 times as long as on main there) to spare the Xeon 6 to
 11% on six of them. Which it is depends on the host, not on counts, so only a
 measured row can have both: calibrate, or pin `threads`.
+*Again by default*, near 1,000 transistors: held on two EPYC 9V45s, where the
+rule gives up 8 to 20% on `mesh_600`, `tran_chain_1k` and `ring_1k`, and on the
+Xeon 6975P-C, where it takes back 6 to 11% on six of ten.
+*With replay pinned* (`bypass=budget published=updated`) it is wrong. It wakes
+one worker for nine circuits near 1,000 transistors as before, and main on two
+is faster on nearly all: new over main 1.12 to 1.29 on an EPYC 9V74, 1.20 to
+1.44 on a 7763, 1.07 to 1.20 on the Xeon 6975P-C (`tran_chain_1k` 0.99). The
+price is of a full evaluation, and the loss it guards against is not there. By
+the letter the line is missed too: `digital_pll` 1.026 on a Xeon 8370C, where
+both builds run the same plan on two workers.
+*Not landed.* KR6 (branch `trial`) tries the workers in the run instead.
 
 ## Depth: ordering, supernodes, solve forms, the factor cache (plan phase 4a)
 
