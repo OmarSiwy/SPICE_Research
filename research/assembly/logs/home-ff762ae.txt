@@ -1,0 +1,187 @@
+load 2.15 2.01 1.81 1/172 31754
+tran_chain_10k: the same bytes
+  assemble, 1 worker(s): old 146.36, new 64.77 ms; new/old 0.399 (0.366 to 0.477), of the least 0.364
+  converge, 1 worker(s): old 5.51, new 2.17 ms; new/old 0.394 (0.373 to 0.414), of the least 0.322
+  step_control, 1 worker(s): old 73.47, new 57.31 ms; new/old 0.780 (0.752 to 0.925), of the least 0.744
+  evaluate, 1 worker(s): old 669.15, new 693.13 ms; new/old 1.036 (0.967 to 1.112), of the least 1.031
+  factor, 1 worker(s): old 22.19, new 21.89 ms; new/old 0.944 (0.921 to 1.055), of the least 0.930
+  solve, 1 worker(s): old 15.86, new 16.69 ms; new/old 1.046 (0.975 to 1.083), of the least 1.001
+  symbolic, 1 worker(s): old 17.22, new 19.69 ms; new/old 1.063 (1.014 to 1.273), of the least 1.052
+  stamp_linear, 1 worker(s): old 2.84, new 3.65 ms; new/old 1.296 (1.111 to 1.365), of the least 1.281
+  commit_snapshot, 1 worker(s): old 6.88, new 6.47 ms; new/old 0.941 (0.910 to 1.229), of the least 0.923
+  schedule, 1 worker(s): old 0.22, new 0.23 ms; new/old 1.009 (0.950 to 1.335), of the least 1.010
+  output, 1 worker(s): old 10.77, new 9.99 ms; new/old 0.917 (0.887 to 0.991), of the least 0.917
+  run, 1 worker(s): old 974.84, new 890.82 ms; new/old 0.911 (0.848 to 1.005), of the least 0.900
+logic_10k: the same bytes
+  assemble, 1 worker(s): old 149.00, new 76.68 ms; new/old 0.517 (0.497 to 0.558), of the least 0.471
+  converge, 1 worker(s): old 2.87, new 1.18 ms; new/old 0.393 (0.350 to 0.431), of the least 0.350
+  step_control, 1 worker(s): old 40.57, new 24.17 ms; new/old 0.611 (0.567 to 0.624), of the least 0.568
+  evaluate, 1 worker(s): old 344.24, new 352.26 ms; new/old 1.019 (0.985 to 1.045), of the least 0.991
+  factor, 1 worker(s): old 37.64, new 38.55 ms; new/old 1.010 (0.975 to 1.032), of the least 1.022
+  solve, 1 worker(s): old 89.53, new 86.01 ms; new/old 0.936 (0.919 to 1.040), of the least 0.972
+  symbolic, 1 worker(s): old 59.79, new 60.07 ms; new/old 1.023 (0.994 to 1.040), of the least 1.048
+  stamp_linear, 1 worker(s): old 5.36, new 6.45 ms; new/old 1.144 (1.046 to 1.247), of the least 1.210
+  commit_snapshot, 1 worker(s): old 2.99, new 3.08 ms; new/old 1.037 (0.941 to 1.192), of the least 0.993
+  schedule, 1 worker(s): old 0.35, new 0.33 ms; new/old 0.953 (0.844 to 1.048), of the least 0.991
+  output, 1 worker(s): old 4.83, new 3.89 ms; new/old 0.808 (0.746 to 0.850), of the least 0.779
+  run, 1 worker(s): old 744.82, new 666.02 ms; new/old 0.883 (0.859 to 0.916), of the least 0.870
+sram_10k: the same bytes
+  assemble, 1 worker(s): old 136.83, new 64.31 ms; new/old 0.433 (0.411 to 0.471), of the least 0.421
+  converge, 1 worker(s): old 3.14, new 1.04 ms; new/old 0.332 (0.323 to 0.349), of the least 0.340
+  step_control, 1 worker(s): old 52.39, new 37.46 ms; new/old 0.691 (0.668 to 0.723), of the least 0.671
+  evaluate, 1 worker(s): old 413.97, new 407.69 ms; new/old 0.976 (0.964 to 1.004), of the least 1.007
+  factor, 1 worker(s): old 96.13, new 87.21 ms; new/old 0.901 (0.811 to 0.944), of the least 0.952
+  solve, 1 worker(s): old 18.70, new 18.29 ms; new/old 0.958 (0.931 to 0.999), of the least 1.003
+  symbolic, 1 worker(s): old 20.34, new 21.50 ms; new/old 1.055 (1.034 to 1.117), of the least 1.060
+  stamp_linear, 1 worker(s): old 4.91, new 5.53 ms; new/old 1.155 (1.084 to 1.229), of the least 1.183
+  commit_snapshot, 1 worker(s): old 2.95, new 2.83 ms; new/old 0.960 (0.932 to 0.985), of the least 1.001
+  schedule, 1 worker(s): old 0.25, new 0.25 ms; new/old 0.977 (0.923 to 1.096), of the least 1.043
+  output, 1 worker(s): old 3.13, new 4.15 ms; new/old 1.298 (1.223 to 1.383), of the least 1.225
+  run, 1 worker(s): old 756.47, new 657.77 ms; new/old 0.865 (0.827 to 0.871), of the least 0.868
+ring_10k: the same bytes
+  assemble, 1 worker(s): old 72.25, new 34.38 ms; new/old 0.481 (0.467 to 0.504), of the least 0.463
+  converge, 1 worker(s): old 2.59, new 1.03 ms; new/old 0.375 (0.367 to 0.385), of the least 0.367
+  step_control, 1 worker(s): old 36.28, new 24.50 ms; new/old 0.695 (0.675 to 0.717), of the least 0.669
+  evaluate, 1 worker(s): old 310.74, new 309.58 ms; new/old 1.004 (0.985 to 1.007), of the least 0.984
+  factor, 1 worker(s): old 10.26, new 9.74 ms; new/old 0.976 (0.955 to 0.989), of the least 0.984
+  solve, 1 worker(s): old 8.38, new 8.13 ms; new/old 0.979 (0.958 to 0.991), of the least 0.953
+  symbolic, 1 worker(s): old 18.89, new 19.45 ms; new/old 1.042 (1.020 to 1.080), of the least 1.110
+  stamp_linear, 1 worker(s): old 1.21, new 1.34 ms; new/old 1.086 (1.017 to 1.200), of the least 1.030
+  commit_snapshot, 1 worker(s): old 3.14, new 3.17 ms; new/old 1.022 (0.980 to 1.037), of the least 1.010
+  schedule, 1 worker(s): old 0.24, new 0.23 ms; new/old 0.937 (0.796 to 1.026), of the least 0.965
+  output, 1 worker(s): old 3.18, new 4.21 ms; new/old 1.363 (1.324 to 1.430), of the least 1.352
+  run, 1 worker(s): old 467.95, new 415.22 ms; new/old 0.896 (0.883 to 0.901), of the least 0.875
+digital_pll: the same bytes
+  assemble, 1 worker(s): old 362.60, new 212.64 ms; new/old 0.563 (0.541 to 0.582), of the least 0.466
+  converge, 1 worker(s): old 6.41, new 2.82 ms; new/old 0.387 (0.357 to 0.429), of the least 0.304
+  step_control, 1 worker(s): old 53.17, new 41.72 ms; new/old 0.781 (0.667 to 0.812), of the least 0.573
+  evaluate, 1 worker(s): old 335.14, new 349.98 ms; new/old 1.000 (0.996 to 1.021), of the least 0.965
+  factor, 1 worker(s): old 41.28, new 41.30 ms; new/old 0.982 (0.936 to 1.010), of the least 0.951
+  solve, 1 worker(s): old 342.61, new 351.96 ms; new/old 0.959 (0.942 to 1.031), of the least 0.907
+  symbolic, 1 worker(s): old 48.88, new 51.04 ms; new/old 1.040 (1.015 to 1.051), of the least 1.016
+  stamp_linear, 1 worker(s): old 8.75, new 8.64 ms; new/old 1.018 (0.928 to 1.058), of the least 0.867
+  commit_snapshot, 1 worker(s): old 6.33, new 6.33 ms; new/old 0.988 (0.978 to 1.056), of the least 1.012
+  schedule, 1 worker(s): old 0.16, new 0.16 ms; new/old 0.984 (0.889 to 1.031), of the least 0.985
+  output, 1 worker(s): old 7.35, new 7.56 ms; new/old 1.045 (0.936 to 1.083), of the least 0.908
+  run, 1 worker(s): old 1223.61, new 1088.72 ms; new/old 0.852 (0.834 to 0.881), of the least 0.793
+caravel_clocking: the same bytes
+  assemble, 1 worker(s): old 254.90, new 130.17 ms; new/old 0.529 (0.450 to 0.720), of the least 0.470
+  converge, 1 worker(s): old 5.06, new 1.65 ms; new/old 0.335 (0.310 to 0.522), of the least 0.325
+  step_control, 1 worker(s): old 43.65, new 26.67 ms; new/old 0.654 (0.595 to 0.828), of the least 0.597
+  evaluate, 1 worker(s): old 263.46, new 273.07 ms; new/old 1.041 (0.963 to 1.141), of the least 0.980
+  factor, 1 worker(s): old 35.01, new 36.31 ms; new/old 1.021 (0.979 to 1.115), of the least 0.979
+  solve, 1 worker(s): old 239.07, new 240.64 ms; new/old 1.003 (0.911 to 1.200), of the least 0.933
+  symbolic, 1 worker(s): old 48.03, new 51.66 ms; new/old 1.056 (1.046 to 1.179), of the least 1.055
+  stamp_linear, 1 worker(s): old 6.27, new 6.69 ms; new/old 1.063 (1.039 to 1.223), of the least 0.967
+  commit_snapshot, 1 worker(s): old 5.10, new 4.97 ms; new/old 1.027 (0.966 to 1.366), of the least 1.006
+  schedule, 1 worker(s): old 0.13, new 0.15 ms; new/old 1.196 (0.908 to 1.352), of the least 1.175
+  output, 1 worker(s): old 7.01, new 8.40 ms; new/old 1.220 (1.161 to 1.275), of the least 1.192
+  run, 1 worker(s): old 921.29, new 785.48 ms; new/old 0.878 (0.788 to 1.022), of the least 0.813
+load 1.30 1.76 1.74 1/179 32420
+load 1.30 1.76 1.74 1/179 32421
+logic_1k: the same bytes
+  assemble, 1 worker(s): old 56.36, new 25.06 ms; new/old 0.444 (0.403 to 0.463), of the least 0.446
+  converge, 1 worker(s): old 1.72, new 0.70 ms; new/old 0.362 (0.342 to 0.415), of the least 0.347
+  step_control, 1 worker(s): old 16.89, new 9.82 ms; new/old 0.587 (0.489 to 0.702), of the least 0.491
+  evaluate, 1 worker(s): old 153.79, new 150.91 ms; new/old 0.991 (0.957 to 1.052), of the least 0.997
+  factor, 1 worker(s): old 53.12, new 51.03 ms; new/old 0.976 (0.919 to 1.060), of the least 1.008
+  solve, 1 worker(s): old 15.04, new 13.41 ms; new/old 0.929 (0.810 to 0.983), of the least 0.932
+  symbolic, 1 worker(s): old 2.49, new 2.79 ms; new/old 1.097 (1.058 to 1.120), of the least 1.097
+  stamp_linear, 1 worker(s): old 1.82, new 2.00 ms; new/old 1.079 (0.953 to 1.138), of the least 1.030
+  commit_snapshot, 1 worker(s): old 1.83, new 1.76 ms; new/old 0.968 (0.922 to 1.040), of the least 1.006
+  schedule, 1 worker(s): old 0.10, new 0.11 ms; new/old 0.972 (0.923 to 1.113), of the least 0.972
+  output, 1 worker(s): old 3.36, new 3.41 ms; new/old 0.964 (0.918 to 1.059), of the least 0.988
+  run, 1 worker(s): old 308.22, new 263.13 ms; new/old 0.867 (0.810 to 0.905), of the least 0.867
+tran_post_2k: the same bytes
+  assemble, 1 worker(s): old 90.13, new 56.85 ms; new/old 0.598 (0.568 to 0.643), of the least 0.557
+  converge, 1 worker(s): old 9.92, new 3.09 ms; new/old 0.304 (0.287 to 0.318), of the least 0.274
+  step_control, 1 worker(s): old 48.65, new 38.94 ms; new/old 0.784 (0.745 to 0.840), of the least 0.741
+  evaluate, 1 worker(s): old 111.32, new 112.42 ms; new/old 1.018 (0.993 to 1.055), of the least 1.006
+  factor, 1 worker(s): old 34.70, new 34.73 ms; new/old 0.995 (0.974 to 1.063), of the least 1.007
+  solve, 1 worker(s): old 24.81, new 25.29 ms; new/old 1.047 (0.999 to 1.112), of the least 1.018
+  symbolic, 1 worker(s): old 11.44, new 13.11 ms; new/old 1.164 (1.096 to 1.258), of the least 1.168
+  stamp_linear, 1 worker(s): old 2.92, new 3.00 ms; new/old 1.033 (0.957 to 1.129), of the least 0.977
+  commit_snapshot, 1 worker(s): old 14.45, new 14.27 ms; new/old 0.996 (0.972 to 1.031), of the least 0.995
+  schedule, 1 worker(s): old 0.26, new 0.30 ms; new/old 1.208 (1.070 to 1.366), of the least 1.194
+  output, 1 worker(s): old 18.93, new 19.16 ms; new/old 1.033 (0.975 to 1.076), of the least 1.022
+  run, 1 worker(s): old 366.00, new 320.83 ms; new/old 0.873 (0.851 to 0.903), of the least 0.850
+tran_chain_100: the same bytes
+  assemble, 1 worker(s): old 1.45, new 0.64 ms; new/old 0.437 (0.426 to 0.443), of the least 0.437
+  converge, 1 worker(s): old 0.10, new 0.07 ms; new/old 0.631 (0.622 to 0.647), of the least 0.629
+  step_control, 1 worker(s): old 0.67, new 0.41 ms; new/old 0.616 (0.547 to 0.633), of the least 0.615
+  evaluate, 1 worker(s): old 6.68, new 6.66 ms; new/old 1.001 (0.991 to 1.007), of the least 1.003
+  factor, 1 worker(s): old 0.50, new 0.36 ms; new/old 0.720 (0.668 to 0.800), of the least 0.847
+  solve, 1 worker(s): old 0.23, new 0.22 ms; new/old 0.932 (0.903 to 0.978), of the least 0.944
+  symbolic, 1 worker(s): old 0.20, new 0.24 ms; new/old 1.126 (1.053 to 1.223), of the least 1.144
+  stamp_linear, 1 worker(s): old 0.04, new 0.05 ms; new/old 1.335 (1.143 to 1.395), of the least 1.095
+  commit_snapshot, 1 worker(s): old 0.12, new 0.11 ms; new/old 0.980 (0.966 to 1.002), of the least 0.985
+  schedule, 1 worker(s): old 0.04, new 0.04 ms; new/old 0.851 (0.816 to 1.112), of the least 0.890
+  output, 1 worker(s): old 0.10, new 0.10 ms; new/old 1.012 (0.994 to 1.077), of the least 0.994
+  run, 1 worker(s): old 10.42, new 9.18 ms; new/old 0.881 (0.867 to 0.888), of the least 0.881
+logic_100: the same bytes
+  assemble, 1 worker(s): old 3.68, new 1.81 ms; new/old 0.487 (0.479 to 0.498), of the least 0.496
+  converge, 1 worker(s): old 0.22, new 0.13 ms; new/old 0.556 (0.537 to 0.581), of the least 0.579
+  step_control, 1 worker(s): old 1.30, new 0.84 ms; new/old 0.646 (0.619 to 0.665), of the least 0.637
+  evaluate, 1 worker(s): old 13.31, new 13.32 ms; new/old 0.999 (0.991 to 1.008), of the least 1.000
+  factor, 1 worker(s): old 0.92, new 0.86 ms; new/old 0.931 (0.874 to 0.986), of the least 0.997
+  solve, 1 worker(s): old 0.54, new 0.52 ms; new/old 0.966 (0.944 to 1.012), of the least 0.980
+  symbolic, 1 worker(s): old 0.28, new 0.35 ms; new/old 1.179 (1.108 to 1.261), of the least 1.184
+  stamp_linear, 1 worker(s): old 0.16, new 0.18 ms; new/old 1.073 (0.996 to 1.116), of the least 1.039
+  commit_snapshot, 1 worker(s): old 0.25, new 0.25 ms; new/old 1.010 (0.950 to 1.047), of the least 1.015
+  schedule, 1 worker(s): old 0.05, new 0.05 ms; new/old 0.932 (0.848 to 1.094), of the least 0.939
+  output, 1 worker(s): old 0.22, new 0.23 ms; new/old 1.024 (0.973 to 1.083), of the least 1.035
+  run, 1 worker(s): old 21.49, new 19.12 ms; new/old 0.887 (0.871 to 0.895), of the least 0.891
+tran_chain_1k: the same bytes
+  assemble, 1 worker(s): old 13.78, new 4.91 ms; new/old 0.363 (0.336 to 0.375), of the least 0.361
+  converge, 1 worker(s): old 0.58, new 0.19 ms; new/old 0.326 (0.304 to 0.346), of the least 0.332
+  step_control, 1 worker(s): old 5.68, new 3.04 ms; new/old 0.537 (0.515 to 0.550), of the least 0.533
+  evaluate, 1 worker(s): old 65.37, new 64.22 ms; new/old 0.991 (0.942 to 1.027), of the least 1.031
+  factor, 1 worker(s): old 2.32, new 2.08 ms; new/old 0.914 (0.863 to 0.956), of the least 0.932
+  solve, 1 worker(s): old 1.24, new 1.23 ms; new/old 1.000 (0.905 to 1.051), of the least 1.000
+  symbolic, 1 worker(s): old 1.54, new 1.63 ms; new/old 1.070 (1.033 to 1.092), of the least 1.065
+  stamp_linear, 1 worker(s): old 0.17, new 0.18 ms; new/old 1.021 (0.904 to 1.073), of the least 1.044
+  commit_snapshot, 1 worker(s): old 0.73, new 0.71 ms; new/old 0.956 (0.927 to 1.012), of the least 0.982
+  schedule, 1 worker(s): old 0.06, new 0.05 ms; new/old 0.853 (0.690 to 0.905), of the least 0.845
+  output, 1 worker(s): old 1.02, new 0.91 ms; new/old 0.892 (0.844 to 0.933), of the least 0.882
+  run, 1 worker(s): old 93.58, new 79.45 ms; new/old 0.862 (0.814 to 0.896), of the least 0.893
+op_chain_10k: the same bytes
+  assemble, 1 worker(s): old 0.56, new 0.62 ms; new/old 1.087 (1.000 to 1.143), of the least 1.107
+  converge, 1 worker(s): old 0.02, new 0.01 ms; new/old 0.528 (0.474 to 0.602), of the least 0.490
+  evaluate, 1 worker(s): old 2.97, new 3.01 ms; new/old 1.009 (0.986 to 1.032), of the least 1.015
+  factor, 1 worker(s): old 0.10, new 0.10 ms; new/old 0.958 (0.910 to 1.000), of the least 0.970
+  solve, 1 worker(s): old 0.36, new 0.34 ms; new/old 0.979 (0.926 to 1.024), of the least 1.016
+  symbolic, 1 worker(s): old 5.46, new 5.56 ms; new/old 1.020 (0.988 to 1.050), of the least 1.033
+  stamp_linear, 1 worker(s): old 0.06, new 0.09 ms; new/old 1.553 (1.455 to 1.591), of the least 1.556
+  schedule, 1 worker(s): old 0.14, new 0.10 ms; new/old 0.754 (0.689 to 0.855), of the least 0.807
+  output, 1 worker(s): old 0.17, new 0.19 ms; new/old 1.059 (0.954 to 1.229), of the least 1.033
+  run, 1 worker(s): old 10.33, new 10.41 ms; new/old 1.013 (0.998 to 1.029), of the least 1.028
+load 1.27 1.68 1.71 1/182 657
+load 1.27 1.68 1.71 1/182 658
+digital_pll_use: the same bytes
+  assemble, 1 worker(s): old 1472.37, new 754.08 ms; new/old 0.518 (0.503 to 0.548), of the least 0.525
+  converge, 1 worker(s): old 27.19, new 10.07 ms; new/old 0.370 (0.360 to 0.419), of the least 0.375
+  step_control, 1 worker(s): old 259.43, new 164.39 ms; new/old 0.659 (0.592 to 0.685), of the least 0.659
+  evaluate, 1 worker(s): old 1592.74, new 1569.87 ms; new/old 0.979 (0.967 to 0.995), of the least 1.000
+  factor, 1 worker(s): old 23.02, new 21.19 ms; new/old 0.914 (0.898 to 0.976), of the least 0.961
+  solve, 1 worker(s): old 1316.40, new 1213.45 ms; new/old 0.922 (0.864 to 0.937), of the least 0.930
+  symbolic, 1 worker(s): old 37.25, new 38.64 ms; new/old 1.033 (1.009 to 1.054), of the least 1.051
+  stamp_linear, 1 worker(s): old 2.90, new 2.76 ms; new/old 0.960 (0.875 to 1.053), of the least 0.989
+  commit_snapshot, 1 worker(s): old 23.81, new 23.87 ms; new/old 0.993 (0.961 to 1.044), of the least 1.002
+  schedule, 1 worker(s): old 0.11, new 0.12 ms; new/old 1.079 (0.976 to 1.312), of the least 1.052
+  output, 1 worker(s): old 37.91, new 36.32 ms; new/old 0.979 (0.938 to 1.013), of the least 1.018
+  run, 1 worker(s): old 4776.46, new 3841.35 ms; new/old 0.794 (0.786 to 0.817), of the least 0.804
+caravel_clocking_use: the same bytes
+  assemble, 1 worker(s): old 2376.63, new 1299.98 ms; new/old 0.533 (0.517 to 0.659), of the least 0.544
+  converge, 1 worker(s): old 46.18, new 17.46 ms; new/old 0.381 (0.370 to 0.448), of the least 0.408
+  step_control, 1 worker(s): old 425.69, new 310.34 ms; new/old 0.656 (0.651 to 0.855), of the least 0.647
+  evaluate, 1 worker(s): old 2351.33, new 2231.42 ms; new/old 0.976 (0.957 to 1.059), of the least 1.000
+  factor, 1 worker(s): old 37.76, new 37.73 ms; new/old 1.023 (0.946 to 1.063), of the least 1.048
+  solve, 1 worker(s): old 2098.56, new 1903.72 ms; new/old 0.931 (0.888 to 1.069), of the least 0.980
+  symbolic, 1 worker(s): old 47.94, new 53.70 ms; new/old 1.071 (1.043 to 1.126), of the least 1.054
+  stamp_linear, 1 worker(s): old 9.73, new 10.74 ms; new/old 1.115 (1.038 to 1.235), of the least 1.228
+  commit_snapshot, 1 worker(s): old 45.60, new 40.68 ms; new/old 0.977 (0.857 to 1.018), of the least 1.012
+  schedule, 1 worker(s): old 0.14, new 0.17 ms; new/old 1.354 (1.095 to 1.383), of the least 1.360
+  output, 1 worker(s): old 75.24, new 79.43 ms; new/old 1.035 (0.976 to 1.126), of the least 1.020
+  run, 1 worker(s): old 7549.05, new 5997.51 ms; new/old 0.802 (0.781 to 0.926), of the least 0.831
+load 1.25 1.50 1.63 1/182 1315
+ALONE: others used 6% of a core over 287 s

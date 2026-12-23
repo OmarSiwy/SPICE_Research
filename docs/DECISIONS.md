@@ -1493,18 +1493,15 @@ shift-and-invert Arnoldi is what larger circuits need. The port's dense
 factor first swapped whole rows while its solve applied swaps one column at
 a time, and a test with eigenvalues hidden by a similarity caught it.
 
-**SS9. Noise is white: thermal and shot, no flicker.**
+**SS9. Noise: thermal and shot, and since NO2 flicker.**
 Device sources are the contract's `noise_generators` and `noise` at the
-operating point; the contract's `noise` takes no frequency, so no model can
-declare flicker noise, and the five models declare thermal (RT, LRS's `rs`,
+operating point; the five models declare thermal (RT, LRS's `rs`,
 SQL's channel) and shot (EM1's two junctions). Linear resistors add
 `4kT/R` at 300 K (`temperature_kelvin`: the circuit has no temperature;
 the models' cards default to 300 K). A row holds the output and
 input-referred densities, their running trapezoid integrals from the first
 frequency (the last row's are the totals) and each source's contribution.
-The production models: the VerA mapping provides thermal and shot only
-(brief 4.4); which model declares which is the model library's to list
-(request 34).
+Which production model has which: docs/ARCHITECTURE.md 18.1.
 
 **SS10. Sensitivities: only the linear elements' values have derivatives.**
 The device contract declares no parameter derivative (DEVICE_INTERFACE
@@ -1707,12 +1704,11 @@ instance field `mfactor` is the core's, so the library multiplies what it
 returns. A mirror with m = 2 matches ngspice's `m=2` (tested; it failed
 before the scaling). Alternative: an instance field VerA ignores.
 
-**M10. Noise maps the white generators only.**
-The contract's noise is one density per generator with no frequency, so
-thermal and shot generators map (`coeff^2 * white`, times `mfactor`);
-flicker and table generators are left out, and a generator whose term is
-correlated or has a flicker part reads NaN (V18). Alternative: a
-frequency argument, which changes the contract.
+**M10. Noise maps the white and flicker generators, not tables.**
+Thermal and shot generators map as `coeff^2 * white`, times `mfactor`;
+flicker ones, since NO2, as their density at 1 Hz and an exponent. A table is
+left out, and a generator whose term is correlated reads NaN (V18). What is
+left out is named in every noise run's report (NO1).
 
 **M11. The operating-point oracle is ngspice loading the same source through OSDI, and ngspice's own BSIM4.**
 The ngspice 45.2 of round 4 was configured with `--disable-osdi`; the same
@@ -2290,6 +2286,73 @@ count nothing was decided, and every worker is used, as before: "one thread,
 unmeasured" would take a caller's cores away for want of a calibration. A
 batch that runs beside others has one worker, as before. The bytes do not
 change (`tests/spine.zig`). The reference runs of a calibration pin their count.
+
+**KR4. A factor's price has a term for its entries and one for its pairs (request 49).** (The line below was committed before the runs it judges.)
+One price a pair cannot serve both ends. Real factors took 0.9 to 2.5 ns a
+pair on the cases of 1,000 transistors, whose columns are short, and 0.16 to
+0.23 on `logic_10k`; the file said 0.43. A second row for fronts of 256 and
+more, tried first (branch `planner-prices`), reached 9% of `logic_10k`'s pairs
+and left it at 0.37: taken out. Now a factor costs so much for each entry (or
+column) it visits and so much for each pair, both from counts the symbolic
+step has, and one made in lanes so much an operation of its plan and an
+unknown.
+*The runs.* The factor region of whole one-thread runs, a call, with the
+probe in, the machine alone, the cases interleaved over the turns; the least
+turn of each case (this clock has two speeds). The transistor cases and
+meshes of `compare.py`, each under minimum degree and under nested
+dissection by a pin, and in lanes where the planner takes them.
+*Fit and check.* A case and ordering is one point. In the order of their
+names every other point is fitted, the first one included, and the rest are
+never looked at before the form and the prices are committed. Whether the
+first term counts entries or columns is chosen on the fitted half.
+*The line.*
+- Every point of the other half is told within 1.3 times what it took, either way.
+- The prices calibrated on generated matrices (`zig build calibrate`), which
+  is what any other host has, hold the same line on the same half.
+- The choice between a held and an exact factor (`plan/holding.zig`, branch
+  `held`), made with these prices in place of its own, is the same on every
+  case of the testbed, or shown to be the faster one. To be judged when that
+  branch is in main; until then it keeps its constants.
+A point that misses is written down with its cause, and the request stays open.
+*Fixed on the fitted half, before the other was opened* (30 of 60 points: 20
+column by column, 10 on lane plans). Entries and pairs: 4.81 ns and 0.107 ns,
+told over taken 0.80 to 1.24. Columns in place of entries miss by up to 2.4,
+supernodes by 2.9, and all three together give columns nothing. On a lane plan
+0.609 ns an operation and 5.23 an unknown, 0.81 to 1.24; operations alone miss
+by 2.7. The prices are those whose largest miss is least, since the line is
+about the largest. Calibrated on generated matrices: the grid of side 64 under
+both orders and the clique of 512 for the columns, a path and two small grids
+for the lanes, each timed after a write of 2 MiB, this processor's second-level
+cache, because a run factors after an evaluation has emptied it. The least of
+nine turns: 4.44 and 0.113, 0.76 to 1.26 on the fitted half; 0.587 and 3.93,
+0.72 to 1.17. The clock here has two speeds, 1.4 apart, and one turn alone
+misses by 1.3 to 2.1.
+*The other half, opened after that commit (484572a0): 28 of its 30 points
+hold, one misses, one is out of the line's reach.*
+
+| Told over taken | Fitted prices | Calibrated, the least of nine turns |
+|---|---|---|
+| Column by column, 20 points | 0.83 to 1.19, all hold | 0.77 to 1.13, all hold, the worst 1.298 |
+| of them `logic_10k`, nested dissection | 0.92 (the old price: about 2) | 0.92 |
+| On lane plans, 9 points | 0.72 to 1.23, `tran_chain_100` misses | 0.62 to 1.16, `tran_chain_100` and `sampler_100` miss |
+
+- *The miss.* A factor of some fifty unknowns takes 0.1 to 0.2 us more than
+  its counts say, a call and its clock; the four smallest circuits are all
+  told short by that. A third term would carry it. Not built: over a whole
+  transient it is a tenth of a millisecond.
+- *Out of reach.* `logic_10k` pinned to a lane plan is told 0.36: 30 million
+  operations, whose tape is far past every cache. The line covers lane plans
+  where the planner takes them, and there it never does. It was in the set by
+  my mistake and is shown because it was opened.
+- *Held or exact* (36 transients of the testbed, `digital_pll` and
+  `caravel_clocking` among them): with these prices in place of
+  `holding.zig`'s the choice is the same on every one, held on `logic_10k`,
+  `mesh_600` and the two layouts. So `holding.zig` keeps its constants, in
+  the same form (`FactorPrice`): they decide the bits of an answer and must
+  be one set on every host.
+- *One calibration here is not enough.* The second column is the least of
+  nine; the tool makes one. On a host whose clock moves, take the least of
+  several; on a steady one the question does not arise. No other host was tried.
 
 ## Depth: ordering, supernodes, solve forms, the factor cache (plan phase 4a)
 
@@ -4278,3 +4341,69 @@ not bit-equal bypass, whose skipped element has the same inputs and so the
 same answer as before. Those evaluated report through `kernel.moved`, and a
 safety build walks all of them and compares.
 A model with memory from step to step does not replay: BSIM4 has none (VK10).
+
+
+**TW11. A window's lane asks for as much memory wherever that memory lies.**
+Its planes start on cache lines inside an arena whose nodes started
+where the allocator put them, so the padding before a plane, and at some sizes
+the number of nodes, followed the address: 46 or 49 requests for one run of
+three lanes, by the place in the line. A run given `run.Memory` (KM1) could
+then make a new request in its second run, and the test that fails each request in turn
+saw two counts. The nodes start on a line now. `tests/window.zig` counts the
+requests of a ladder of 1 to 16 sections at four places. *Not done:* one block of
+known size a lane, which would save the requests as well.
+
+## The gaps to the original plan (branch `analyses-gaps`)
+
+**NO1. A noise run names every noise source it leaves out.**
+The mapping drops flicker and tabled generators (M10), and until now a run
+said nothing. On one BSIM4 amplifier (`tests/device_noise.zig`) the core's
+noise is ngspice's without its flicker part to 1e-3, so 34 times too low at
+1 kHz and 1,000 at 1 Hz. The library's layout record now lists the names
+(`abi.Layout.omitted`, ABI version 3; no entry and no device changes); `run.Report`
+has them per query (`omitted_noise`: model, batch, how many devices, source),
+and `advise` prints them before anything else and has them in its JSON. Which
+analyses read noise is what they already declare (`noise_definitions`), so
+`pnoise` is covered with `noise`.
+*A source is named because its model has it*, on or off: MOS1's is off unless
+its card sets KF, and the record is read before any card. Too many names, never
+too few. *A source the model file itself does not have* no record can say, so
+those are listed by hand against ngspice's own noise code (`device.lackingIn`):
+BSIM3, two SOI models and VDMOS write no noise at all. A correlated white source needs no name: it reads NaN
+(M10), and so does the sum. *Since NO2* flicker is carried by `noise` and named
+by `pnoise` alone.
+
+**NO2. A noise generator declares its kind, and a flicker one its exponent.** (Line written before it was built.)
+The owner allowed this one addition to the device interface on 23 December: a
+kind for each generator, an exponent for a flicker one, optional, existing
+devices unchanged. It answers V18 but for tables and correlation.
+*The line.* Against ngspice with Newton solved, 1 Hz to 1 GHz, on a BSIM4
+amplifier, a diode and a BSIM4 mirror: the output density within 0.1% at every
+point where both have the same generators, and the integrated noise within
+0.1%; a circuit without flicker keeps its bytes; the kernels' evaluation is
+not slower. One miss and it does not go in as it is.
+*Between two points the 1/f part is integrated exactly*, not by the trapezoid,
+which on a decade sweep overstates it.
+*Result: the line holds* (`tests/device_noise.zig`): every decade from 1 Hz to
+1 GHz and the integral of all three circuits within 0.1% of ngspice's, the
+flicker of one device by itself too. Without flicker a run's columns, total and
+integral are the same formula on the same numbers, checked bit for bit. The
+evaluation of every BSIM4, PSP and MOS1 entry and kernel is instruction for
+instruction what it was, with everything it calls; the diode's differs, its card
+having two parameters more.
+*What it is.* `NoiseGenerator.kind`, `.white` unless said, and an optional
+`noise_exponents`; no hand-written device changed. In the library's ABI
+`Generator.kind`, and `noise` writes an exponent after every density.
+*An older library is refused*, not accepted: its `noise` would leave the
+exponents unwritten and they would be read. The version (4) is part of every
+symbol, so it does not link, and a record of another version is refused before
+the first card.
+*VerA needed no change*: it gives each flicker source as a generator with its
+power and exponent. PSP signs that power by the direction of its current; a
+density has none, so its size is taken.
+*Between two points* the transfer is a line, as the trapezoid has it, and
+`f^-e` is exact (`small_signal/flicker.zig`).
+*`models/diode.va` has KF and AF*, ngspice's, 0 and 1 by default.
+*Left:* `pnoise` folds white sources alone and names the rest; a flicker source
+there needs its own sum over sidebands. Tables and correlation (V18).
+
