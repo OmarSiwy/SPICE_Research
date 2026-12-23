@@ -4428,6 +4428,16 @@ in two bytes (`slices.Places`), four taken in one load, leave 22, and a quarter 
 and 0.96; circuits with an exact factor unmoved. The EPYCs of the earlier tables are AMD's too, so those tables stand too low for the core.
 *On a card* neither says anything about loads, but two-byte indices are two thirds of a kernel's bytes an entry in `f32`, where bandwidth binds.
 
+**HF11. No dissection is made for an exact factor that the held one leaves idle.**
+Nested dissection was over 40% of the symbolic step of `logic_10k`, `digital_pll` and `caravel_clocking`, for an exact factor that no
+transient there ever ran. The held factor is settled first now (`Topology.hold`, its entries counted), and the dissection is left
+out where every query is a transient that would be held at any share of minimum degree's pairs a dissection has given: 0.38, and 0.6
+up to 20,000 unknowns, where eleven circuits gave 0.67 at best (`research/setup/README.md`). The pattern's order and the
+assembly's tables need nothing of each other, so two workers halve the rest.
+*The price.* A bound is not a proof: a matrix that dissects better keeps a held factor of up to 1/0.6 of the exact one's cost. And a
+fallback, or an operating point before the transient, factors under minimum degree: `logic_10k`'s `factor` region takes 5 to 7 ms more, against
+the 30 to 40 that `symbolic` saves.
+
 ## Replay on a budget (`ce-budget`; branch `replay`)
 
 **RB1. Replay is a third bypass, and what it keeps has planes of its own.**

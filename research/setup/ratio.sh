@@ -1,0 +1,3 @@
+# Pairs of an exact factor under both orders: ratio.sh <vs-driver> <description>...
+D=$1; shift; f=$(mktemp)
+for d in "$@"; do r=(); for o in minimum_degree nested_dissection; do rm -f $f; timeout 100 $D $d $f workers=1 repeats=1 linear=sparse_lu ordering=$o > /dev/null 2>&1; r+=($(awk '/^region factor/{printf "%.0f", $4/$3}' $f)); done; echo "$(basename $d) n $(awk '/^unknowns/{print $2; exit}' $f) pairs ${r[0]} ${r[1]} ratio $(python3 -c "print(round(${r[1]:-0}/max(1,${r[0]:-1}),3))")"; done
