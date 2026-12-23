@@ -31,7 +31,20 @@
 #include <cstdint>
 #include <memory>
 
+#include <x86intrin.h>
 namespace {
+
+// Cycles by part, exclusive of the parts inside; read when clock=1.
+struct Meter {
+    double spent[16] = {};
+    int at = 0;
+    unsigned long long since = __rdtsc();
+    int turn(int to) { const unsigned long long t = __rdtsc(); spent[at] += t - since; since = t; const int was = at; at = to; return was; }
+};
+Meter meter;
+struct In { int was; explicit In(int part) : was(meter.turn(part)) {} ~In() { meter.turn(was); } };
+enum { OTHER, SCAN, TAKE, CATCH, TEST, EVALUATE, ASSEMBLE, FACTOR, SWEEP, PRODUCT, WEIGH, LENGTH, KEEP, EXPECT, WRITE, PARTS };
+const char* const PART[PARTS] = {"other", "scan", "take", "catch", "test", "evaluate", "assemble", "factor", "sweep", "product", "weigh", "length", "keep", "expect", "write"};
 
 typedef int64_t Tick;
 
@@ -210,6 +223,7 @@ struct Clocks {
 
     // The transistors of `list` stand at lane.x from now on: replayed where the budget allows. `limit` false: no limiting.
     bool stand(const Ints& list, bool limit = true) {
+        In part(TEST);
         Ints awake;
         std::vector<std::array<double, 4>> points;
         bool limited_any = false;
@@ -228,7 +242,7 @@ struct Clocks {
         }
         std::vector<Linear> before(awake.size());
         for (size_t j = 0; j < awake.size(); j++) before[j] = lane.device[awake[j]].model;
-        run.evaluate_devices(lane, awake, points);
+        { In inside(EVALUATE); run.evaluate_devices(lane, awake, points); }
         for (size_t j = 0; j < awake.size(); j++) rule.learn(curve[awake[j]], lane.device[awake[j]].model, before[j]);
         return limited_any;
     }
@@ -312,6 +326,7 @@ struct Clocks {
 
     // After a solve of node n at t: what each element will bring it if everything goes on as it goes now.
     void expect(int n, double t) {
+        In part(EXPECT);
         since[n] = t; imbalance[n] = 0;
         const int u = unit_of[n];
         net_c[u] -= held_c[n]; net_g[u] -= held_g[n];
@@ -337,6 +352,7 @@ struct Clocks {
 
     // A transistor visited at t tells the meshes it hangs on what it will bring them.
     void leave_word(int e, double t) {
+        In part(EXPECT);
         bool any = false;
         for (int r = 0; r < 4; r++) any |= mesh[node(e, r)];
         if (!any) return;
@@ -368,7 +384,7 @@ struct Clocks {
     std::vector<char> is_touched;
     Ints asked;                                         // nets that wait for the next tick
 
-    void take_elements(int n) { for (int e : reads[n]) if (!in_active[e]) { in_active[e] = 1; active.push_back(e); for (int r = 0; r < element[e].legs; r++) { const int m = node(e, r); if (moving[m] < 0) lane.x[m] = ahead(m, now); } } }
+    void take_elements(int n) { In part(TAKE); for (int e : reads[n]) if (!in_active[e]) { in_active[e] = 1; active.push_back(e); for (int r = 0; r < element[e].legs; r++) { const int m = node(e, r); if (moving[m] < 0) lane.x[m] = ahead(m, now); } } }
     double now = 0, last = 0;                           // of this tick and of the one before
 
     void take_unit(int u) {
@@ -386,6 +402,7 @@ struct Clocks {
         Ints units;
         for (int u : asked_for) if (knots[unit[u][0]].back().t < last) units.push_back(u);
         if (units.empty()) return;
+        In part(CATCH);
         const Ints other_rows = std::move(rows_), other_active = std::move(active);
         const double other_now = now;
         for (int n : other_rows) moving[n] = -1;
@@ -460,6 +477,7 @@ struct Clocks {
 
     // One Newton step over rows_: fills dx. Returns the largest update.
     double step(Vec& dx) {
+        In part(ASSEMBLE);
         const int n = rows_.size();
         Rows m;
         m.n = n;
@@ -503,13 +521,15 @@ struct Clocks {
     }
 
     void solve(const Rows& m, const Vec& a, const Vec& b, Vec& x) {
+        In part(PRODUCT);
         const int n = m.n;
         Ints order(n);
         for (int k = 0; k < n; k++) order[k] = k;
         std::sort(order.begin(), order.end(), [&](int i, int j) { return order_of[rows_[i]] < order_of[rows_[j]]; });
         static SparseLU lu;
         for (double keep = cut;; keep = 0) {
-            if (!lu.factor(m, a.data(), order, keep)) { if (keep == 0) refuse("a tick's matrix is singular"); continue; }
+            meter.turn(FACTOR); const bool made = lu.factor(m, a.data(), order, keep); meter.turn(PRODUCT);
+            if (!made) { if (keep == 0) refuse("a tick's matrix is singular"); continue; }
             factors++;
             lu_products += lu.products; lu_entries += lu.entries();
             x.assign(n, 0);
@@ -517,7 +537,7 @@ struct Clocks {
             std::vector<Vec> ps, as;
             for (int it = 0; it < 40; it++) {
                 Vec z = r;
-                lu.solve(z.data());
+                meter.turn(SWEEP); lu.solve(z.data()); meter.turn(PRODUCT);
                 sweeps++; sweep_entries += lu.entries() + n;
                 double most = 0, all = 0;
                 for (int k = 0; k < n; k++) { most = std::max(most, std::fabs(z[k])); all = std::max(all, std::fabs(x[k])); }
@@ -555,6 +575,7 @@ struct Clocks {
     }
     // What the elements read at `now` have brought their resting nodes beyond their curves: `trial`, by node; kept on commit.
     void weigh(bool commit) {
+        In part(WEIGH);
         for (int n : touched_nodes) is_touched[n] = 0;
         touched_nodes.clear();
         for (int e : active) {
@@ -595,6 +616,7 @@ struct Clocks {
         return unit[u].size() > 1 ? std::max(local, std::fabs(sum) / (cs + span * grip * gs)) : local;
     }
     bool call(double patience) {
+        In part(WEIGH);
         bool any = false;
         const Ints list = touched_nodes;
         const double span = .5 * (now - last);
@@ -663,6 +685,7 @@ struct Clocks {
         Vec visits_of(c.nodes, 0), way_of(c.nodes, 0), woken_of(c.nodes, 0);
         double small_visits = 0;
         while (before < end) {
+            meter.turn(SCAN);
             Tick to = std::min(end, corner_tick[next_corner]);
             for (Tick d : due) to = std::min(to, d);
             bool ramps = false;
@@ -693,6 +716,7 @@ struct Clocks {
             for (int n : bent_nodes) if (!in_unit[unit_of[n]]) { in_unit[unit_of[n]] = 1; joining.push_back(unit_of[n]); }
             joined();
             asked.clear();
+            meter.turn(OTHER);
             // Newton.
             Vec dx;
             bool good = true;
@@ -739,6 +763,7 @@ struct Clocks {
                     for (int r = 0; r < element[e].legs; r++) if (node(e, r) == n) { const Leg& l = leg[element[e].first + r]; std::fprintf(stderr, "     e %d leg %d seen %.6g v %.4g %.4g %.4g %.4g through %.4g q %.4g i was %.3g is %.3g w %.3f node %s %s %s\n", e, r, element[e].seen * 1e9, v[0], v[1], v[2], v[3], l.through, q[r], l.current, i[r], rule_of(e, now - element[e].seen).w, c.node_names[node(e, 0)].c_str(), c.node_names[node(e, 1)].c_str(), element[e].legs > 2 ? c.node_names[node(e, 2)].c_str() : ""); } }
             }
             // Are the curves long enough for this?
+            meter.turn(LENGTH);
             Vec length(units_in.size());
             Ints failed;
             for (size_t k = 0; k < units_in.size(); k++) {
@@ -770,6 +795,7 @@ struct Clocks {
             if (!good) refuse("Newton fails at the finest tick");
             late += failed.size();
             // Kept: the border first, while the ledgers still stand at the last visit.
+            meter.turn(KEEP);
             wake_nets(true);
             for (int e : active) {
                 double v[4] = {}, i[4] = {}, q[4] = {};
@@ -816,7 +842,10 @@ struct Clocks {
             std::fprintf(stderr, "amplified at the end, by a tenth of the nets:"); for (int k = 0; k <= 10; k++) std::fprintf(stderr, " %.3g", all[std::min(all.size() - 1, k * all.size() / 10)]); std::fprintf(stderr, "\n");
         }
         if (run.options.count("knots")) show(run.options["knots"]);
+        meter.turn(WRITE);
         publish();
+        meter.turn(OTHER);
+        if (run.option("clock", 0)) { double all = 0; for (double v : meter.spent) all += v; for (int k = 0; k < PARTS; k++) run.count.notes[std::string("cycles_") + PART[k]] = meter.spent[k]; run.count.notes["cycles"] = all; }
     }
     double met[2][2][7] = {}, met_order[2][3] = {};
     double by_iteration[16] = {}, evaluated_in[16] = {};
