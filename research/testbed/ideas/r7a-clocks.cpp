@@ -14,7 +14,8 @@
 //          nothing); cut=0.001 (of the thinned factor); ramp=16 (ticks from corner to corner of a moving
 //          source, at least); unit=64 (nodes of a
 //          net that steps as one); fit=1 (damped rule for stiff wires; 2: for channels too;
-//          0: none); damping=0.0625; third=3 (stiffness up to
+//          0: none); damping=0.0625; gain=1 (a net is told more
+//          closely by what the gates on it amplify; 0: not); third=3 (stiffness up to
 //          which currents are integrated to third order; 0: the trapezoid);
 //          linear=1e-5 (of the largest update, where a tick's solve stops); doubt=0 (share of the last miss that a smaller one cannot undo); mesh_tau=1 (of tau, for the curves of a supply mesh); mesh=1 (0: every node of a supply mesh on its own step); held=1 (0: evaluate before the first solve
 //          of a tick); forecast=2 (1: without their own capacitance; 0: a mesh visits its
@@ -39,7 +40,7 @@ struct Knot { double t, x; bool corner; double d1 = 0, d2 = 0, t1 = 0; int order
 struct Clocks {
     Run& run;
     const Circuit& c;
-    const double tau, longest, wake, foresee, reject, settle, grip, cut, edge, floor_length, least_length, repay, mesh_tau, doubt, linear, third, damping;
+    const double tau, longest, wake, foresee, reject, settle, grip, cut, edge, floor_length, least_length, repay, mesh_tau, doubt, linear, third, damping, weigh_gain;
     const int damp, ramp, most_unit, fit, whole_mesh, first_held, forecast, rounds;
     static const int fine = 1024;                       // ticks in ngspice's longest step
 
@@ -81,7 +82,7 @@ struct Clocks {
     long sweeps = 0, factors = 0, unsettled = 0;
 
     explicit Clocks(Run& r) : run(r), c(r.circuit), tau(r.option("tau", 3e-4)), longest(r.option("longest", 8)), wake(r.option("wake", 1)),
-        foresee(r.option("foresee", 2)), reject(r.option("reject", 3)), settle(r.option("settle", 1e-3)), grip(r.option("grip", 1)), cut(r.option("cut", .001)), edge(r.option("edge", 2e-2)), floor_length(r.longest_step / r.option("floor", 1)), least_length(r.longest_step / r.option("least", 8)), repay(r.option("repay", 1)), mesh_tau(r.option("mesh_tau", 1)), doubt(r.option("doubt", 0)), linear(r.option("linear", 1e-5)), third(r.option("third", 3)), damping(r.option("damping", 1. / 16)),
+        foresee(r.option("foresee", 2)), reject(r.option("reject", 3)), settle(r.option("settle", 1e-3)), grip(r.option("grip", 1)), cut(r.option("cut", .001)), edge(r.option("edge", 2e-2)), floor_length(r.longest_step / r.option("floor", 1)), least_length(r.longest_step / r.option("least", 8)), repay(r.option("repay", 1)), mesh_tau(r.option("mesh_tau", 1)), doubt(r.option("doubt", 0)), linear(r.option("linear", 1e-5)), third(r.option("third", 3)), damping(r.option("damping", 1. / 16)), weigh_gain(r.option("gain", 1)),
         damp(r.option("damp", 2)), ramp(r.option("ramp", 16)), most_unit(r.option("unit", 64)), fit(r.option("fit", 1)), whole_mesh(r.option("mesh", 1)), first_held(r.option("held", 1)), forecast(r.option("forecast", 2)), rounds(r.option("rounds_of_wakes", 2)), rule(ReplayBudget::of(r)) {}
 
     // ---- time ----
@@ -188,6 +189,20 @@ struct Clocks {
         if (stiff < third && before > 0 && h <= 2.01 * before && before <= 4.01 * h) return {.5 - h / (6 * (h + before)), .5 + h / (6 * before), -h * h / (6 * before * (h + before))};
         return {.5, .5, 0};
     }
+    // What an error of a net does to the nets behind it in a step of h: a gate's transconductance over what holds the drain's
+    // net. A net is told as much more closely as it is amplified; to most of a digital circuit that is by nothing.
+    Vec gain;                                           // by unit, at least 1
+    double gain_of(int u, double h) const {
+        double most = 1;
+        for (int n : unit[u]) if (!mesh[n]) for (int e : at[n]) if (e < devices && node(e, 1) == n) {
+            for (int r : {0, 2}) {
+                const int m = node(e, r);
+                if (known(m) || mesh[m] || unit_of[m] == u) continue;
+                most = std::max(most, h * std::fabs(partial(e, r, 1, 1) - partial(e, r, 1, 0)) / (net_c[unit_of[m]] + h * net_g[unit_of[m]]));
+            }
+        }
+        return most;
+    }
     // What does not wait for the new current.
     static double old_part(const Rule& k, const Leg& l, double h, bool twice) {
         return (twice ? l.through0 : l.through) + h * (k.old * (twice ? l.current0 : l.current) + k.older * (twice ? l.older0 : l.older));
@@ -288,6 +303,7 @@ struct Clocks {
             values(e, v, i, q);
             for (int r = 0; r < element[e].legs; r++) { leg[element[e].first + r].current = i[r]; start_charge[node(e, r)] += q[r]; }
         }
+        gain.assign(unit.size(), 1);
         net_c.assign(unit.size(), 0); net_g.assign(unit.size(), 0);
         for (int n = 1; n < c.nodes; n++) if (!known(n)) expect(n, 0);
         for (int e = 0; e < devices; e++) leave_word(e, 0);
@@ -395,7 +411,7 @@ struct Clocks {
         }
         weigh(false);
         const Ints list = touched_nodes;
-        for (int n : list) { const int u = unit_of[n]; if (!caught[u] && knots[n].back().t < last && off_by(u, .5 * (other_now - last)) > wake * tau) { caught[u] = 1; units.push_back(u); } }
+        for (int n : list) { const int u = unit_of[n]; if (!caught[u] && knots[n].back().t < last && off_by(u, .5 * (other_now - last)) > wake * tau / gain[u]) { caught[u] = 1; units.push_back(u); } }
         }
         for (int u : units) caught[u] = 0;
         weigh(true);
@@ -586,8 +602,9 @@ struct Clocks {
             const int u = unit_of[n];
             if (in_unit[u]) continue;
             const double local = off_by(u, span);
-            if (local <= wake * tau) continue;
-            if (local <= patience * wake * tau) { asked.push_back(u); continue; }
+            const double limit = wake * tau / gain[u];
+            if (local <= limit) continue;
+            if (local <= patience * limit) { asked.push_back(u); continue; }
             join(u);
             any = true;
             // What moves it moves its neighbours through the wires: they are asked at once, not one a solve.
@@ -731,7 +748,7 @@ struct Clocks {
                 int best;
                 for (int n : unit[u]) {
                     worst = std::max(worst, missed(n));
-                    far = std::min(far, reach_of(n, h, mesh[n] ? mesh_tau * tau : tau, best)); next_order[n] = best;
+                    far = std::min(far, reach_of(n, h, (mesh[n] ? mesh_tau * tau : tau) / gain[u], best)); next_order[n] = best;
                     edge_far = std::min(edge_far, reach_of(n, h, edge, best));
                 }
                 const double full = std::max(h, std::min(want[u], 4 * h));
@@ -771,6 +788,7 @@ struct Clocks {
             for (int n : rows_) { aim(n, time_of(due[unit_of[n]]) - now, next_order[n]); draw(n); }
             for (int n : rows_) expect(n, now);
             for (int e : active) if (e < devices) leave_word(e, now);
+            if (weigh_gain) for (int u : units_in) if (!hangs[u]) gain[u] = std::max(1., weigh_gain * gain_of(u, want[u]));
             for (int n : rows_) off0[n] = off1[n] = 0;
             before = to;
         }
