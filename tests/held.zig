@@ -1,0 +1,180 @@
+//! Suite: transients behind a held factor (`solver.linear.held`), end to
+//! end, against the same run with an exact factor every iteration: the same
+//! steps and iterations, the answers within the linear stop, on production
+//! transistors, on supply meshes with coupled wires, on models without a
+//! charge, in a window of steps and over many lanes, each of which is its
+//! run alone; and where it does not apply, by name.
+//! Cites: docs/DECISIONS.md HF1 to HF6.
+//!
+//! Contents: tests only.
+
+const std = @import("std");
+const testing = std.testing;
+const Allocator = std.mem.Allocator;
+const core = @import("core");
+const exec = @import("exec");
+const probe = @import("probe");
+const plan = @import("plan");
+const run = @import("run");
+const registry = @import("registry");
+const circuits = @import("circuits");
+const cards = @import("bench_cards");
+const op = @import("analyses").Module(.op);
+const tran = @import("analyses").Module(.tran);
+const Circuit = core.circuit.Circuit;
+
+/// A host with no card: every plan runs on the CPU.
+const machine: plan.machine.Machine = .{ .host = .{ .name = "test host" } };
+
+const one_tran = [_]core.Query{.{ .analysis = run.tagOf("tran"), .params = 0 }};
+
+// ---- private ----
+
+fn solve(arena: Allocator, circuit: *const Circuit, queries: []const core.Query, parameters: run.Parameters, pins: plan.Overrides, contract: plan.Contract, workers: u32) !run.Report {
+    const gpa = testing.allocator;
+    var pool: exec.Pool = try .init(gpa, testing.io, workers);
+    defer pool.deinit(gpa);
+    var ledger: probe.Ledger = try .init(gpa, workers, @intCast(2 * queries.len));
+    defer ledger.deinit(gpa);
+    return run.run(gpa, arena, testing.io, &pool, &ledger, .{
+        .circuit = circuit,
+        .queries = queries,
+        .parameters = parameters,
+        .machine = &machine,
+        .contract = contract,
+        .overrides = pins,
+    });
+}
+
+/// Runs one transient behind a held factor and with exact ones. Fails unless
+/// both completed with the same steps and iterations and every value of the
+/// first lies within `share` of its column's greatest of the second's.
+/// Returns what the held solves did.
+fn expectSame(arena: Allocator, circuit: *const Circuit, params: tran.Params, pins: plan.Overrides, share: f64) !registry.analysis.Krylov {
+    var held = pins;
+    held.linear = .held_factor;
+    var exact = pins;
+    exact.linear = .sparse_lu;
+    const parameters: run.Parameters = .{ .op = &.{.{}}, .tran = &.{params} };
+    const got = try solve(arena, circuit, &one_tran, parameters, held, .{}, 1);
+    const want = try solve(arena, circuit, &one_tran, parameters, exact, .{}, 1);
+    try testing.expectEqual(null, got.refusals[0]);
+    try testing.expectEqual(plan.Linear.held_factor, got.plans[0].?.what.linear);
+    try testing.expectEqual(plan.Linear.sparse_lu, want.plans[0].?.what.linear);
+    try testing.expectEqual(.complete, got.statuses[0]);
+    try testing.expectEqual(.complete, want.statuses[0]);
+    try testing.expectEqual(want.steps[0].accepted, got.steps[0].accepted);
+    try testing.expectEqual(want.steps[0].rejected, got.steps[0].rejected);
+    try testing.expectEqual(want.steps[0].iterations, got.steps[0].iterations);
+    const stride = want.results[0].varnames.len;
+    try testing.expectEqual(want.results[0].data.len, got.results[0].data.len);
+    for (0..stride) |column| {
+        var greatest: f64 = 0;
+        var row = column;
+        while (row < want.results[0].data.len) : (row += stride) greatest = @max(greatest, @abs(want.results[0].data[row]));
+        row = column;
+        while (row < want.results[0].data.len) : (row += stride) try testing.expectApproxEqAbs(want.results[0].data[row], got.results[0].data[row], share * greatest + 1e-9);
+    }
+    return got.krylov[0];
+}
+
+test "a transient behind a held factor takes the exact one's steps to its answers" {
+    // Oracle: the same run with sparse LU pinned: steps, rejections and iterations equal,
+    // answers within 1e-5 of each column's greatest, a hundredth of Newton's `reltol`. BSIM4 on
+    // ideal rails, on two resistive meshes with coupled wires, and a ring of square-law
+    // devices, whose only charges are its wires'. A held factor serves many iterations, or the run was not one.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    var chain = try circuits.cmosChain(testing.allocator, .bsim4va, .{ .stages = 12, .segments = 2, .pulse = true, .n = cards.bsim4_nch.parameters, .p = cards.bsim4_pch.parameters });
+    defer chain.deinit();
+    var grid = try circuits.cmosGrid(testing.allocator, .bsim4va, .{ .rows = 4, .stages = 4, .segments = 2, .pulse = true, .n = cards.bsim4_nch.parameters, .p = cards.bsim4_pch.parameters });
+    defer grid.deinit();
+    var ring = try circuits.ring(testing.allocator, .{ .stages = 7, .segments = 2 });
+    defer ring.deinit();
+    const start = try circuits.kicked(testing.allocator, .{ .stages = 7, .segments = 2 }, 0.1);
+    defer testing.allocator.free(start);
+    const Case = struct { circuit: *const Circuit, params: tran.Params, factors_max: u64 };
+    for ([_]Case{
+        .{ .circuit = &chain, .params = .{ .end = 1.2e-9, .print_step = 10e-12 }, .factors_max = 30 },
+        .{ .circuit = &grid, .params = .{ .end = 1.2e-9, .print_step = 10e-12 }, .factors_max = 30 },
+        .{ .circuit = &chain, .params = .{ .end = 1.2e-9, .print_step = 10e-12, .method = .gear2 }, .factors_max = 60 },
+        .{ .circuit = &ring, .params = .{ .end = 5e-9, .print_step = 50e-12, .start = .{ .initial = start } }, .factors_max = 60 },
+    }) |case| {
+        const did = try expectSame(arena.allocator(), case.circuit, case.params, .{}, 1e-5);
+        try testing.expect(did.solves > 100);
+        try testing.expect(did.held_factors >= 1);
+        try testing.expect(did.held_factors + did.own_factors <= case.factors_max);
+        try testing.expectEqual(@as(u64, 0), did.chosen_exact);
+    }
+}
+
+test "a window of steps behind held factors publishes the same on one worker and on three" {
+    // Oracle: the run on one worker, bit for bit, and the exact factor's window, step for
+    // step. Every lane of the window learns from its own solves, whoever runs it.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    var chain = try circuits.cmosChain(testing.allocator, .bsim4va, .{ .stages = 7, .segments = 2, .pulse = true, .n = cards.bsim4_nch.parameters, .p = cards.bsim4_pch.parameters });
+    defer chain.deinit();
+    const params: tran.Params = .{ .end = 1.2e-9, .print_step = 20e-12, .published = .updated };
+    _ = try expectSame(arena.allocator(), &chain, params, .{ .window = 4 }, 1e-5);
+    const parameters: run.Parameters = .{ .op = &.{.{}}, .tran = &.{params} };
+    const pins: plan.Overrides = .{ .window = 4, .linear = .held_factor };
+    const one = try solve(arena.allocator(), &chain, &one_tran, parameters, pins, .{}, 1);
+    const three = try solve(arena.allocator(), &chain, &one_tran, parameters, pins, .{}, 3);
+    try testing.expectEqual(@as(u32, 4), one.plans[0].?.where.window);
+    try testing.expectEqualSlices(u8, std.mem.sliceAsBytes(one.results[0].data), std.mem.sliceAsBytes(three.results[0].data));
+}
+
+test "each lane of a supply sweep behind held factors has the bytes of its run alone" {
+    // Oracle: each supply's transient alone at width 1 on one worker, bit for bit, with its
+    // step record. A lane goes on being factored while others iterate; what it learns must
+    // not say how long they did.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    var chain = try circuits.cmosChain(testing.allocator, .bsim4va, .{ .stages = 6, .segments = 2, .pulse = true, .n = cards.bsim4_nch.parameters, .p = cards.bsim4_pch.parameters });
+    defer chain.deinit();
+    const supplies = [_]f64{ 1.2, 1.0, 0.8, 0.4, 1.3 };
+    var queries: [supplies.len]core.Query = undefined;
+    var points: [supplies.len]op.Params = undefined;
+    var transients: [supplies.len]tran.Params = undefined;
+    var alone: [supplies.len]run.Report = undefined;
+    for (supplies, &queries, &points, &transients, &alone, 0..) |volts, *query, *point, *transient, *report, row| {
+        query.* = .{ .analysis = run.tagOf("tran"), .params = @intCast(row) };
+        point.* = .{ .source = .from(0), .volts = volts };
+        transient.* = .{ .end = 0.6e-9, .print_step = 10e-12, .source = .from(0), .volts = volts };
+        report.* = try solve(arena.allocator(), &chain, &one_tran, .{ .op = &.{point.*}, .tran = &.{transient.*} }, .{ .linear = .held_factor, .lane_width = .w1 }, .{}, 1);
+        transient.start = .{ .operating_point = @intCast(row) };
+    }
+    for ([_]u32{ 1, 3 }) |workers| for ([_]exec.Width{ .w2, .w8 }) |width| {
+        const batch = try solve(arena.allocator(), &chain, &queries, .{ .op = &points, .tran = &transients }, .{ .linear = .held_factor, .lane_width = width }, .{}, workers);
+        for (alone, batch.results, batch.steps, batch.statuses, batch.plans) |one, result, steps, status, placed| {
+            try testing.expectEqual(.complete, status);
+            try testing.expectEqual(plan.Linear.held_factor, placed.?.what.linear);
+            try testing.expectEqualSlices(u8, std.mem.asBytes(&one.steps[0]), std.mem.asBytes(&steps));
+            try testing.expectEqualSlices(u8, std.mem.sliceAsBytes(one.results[0].data), std.mem.sliceAsBytes(result.data));
+        }
+    };
+}
+
+test "a held factor pinned where there is none is refused by name, and reaches a transient alone" {
+    // Oracle: the rules by hand. The reference contract holds exact choices only, so nothing
+    // is built for the pin; a session that reads the whole matrix has every source's branch
+    // in it, whose row has no diagonal. The operating point of the same
+    // session keeps the exact factor, whatever the pin.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    var chain = try circuits.cmosChain(testing.allocator, .bsim4va, .{ .stages = 4, .pulse = true, .n = cards.bsim4_nch.parameters, .p = cards.bsim4_pch.parameters });
+    defer chain.deinit();
+    const parameters: run.Parameters = .{ .op = &.{.{}}, .tran = &.{.{ .end = 0.3e-9, .print_step = 10e-12 }}, .ac = &.{.{ .source = .from(1), .sweep = .{ .points = 2, .start = 1e6, .stop = 1e8 } }} };
+    const both = [_]core.Query{ .{ .analysis = run.tagOf("op"), .params = 0 }, .{ .analysis = run.tagOf("tran"), .params = 0 } };
+    const pins: plan.Overrides = .{ .linear = .held_factor };
+    const taken = try solve(arena.allocator(), &chain, &both, parameters, pins, .{}, 1);
+    try testing.expectEqual(plan.Linear.sparse_lu, taken.plans[0].?.what.linear);
+    try testing.expectEqual(plan.Linear.held_factor, taken.plans[1].?.what.linear);
+    const forbidden = try solve(arena.allocator(), &chain, &both, parameters, pins, .reference, 1);
+    try testing.expectEqual(run.Refusal{ .pin = .{ .field = .linear, .cause = error.PinNotApplicable } }, forbidden.refusals[1].?);
+    const beside_ac = [_]core.Query{ .{ .analysis = run.tagOf("ac"), .params = 0 }, .{ .analysis = run.tagOf("tran"), .params = 0 } };
+    const whole = try solve(arena.allocator(), &chain, &beside_ac, parameters, pins, .{}, 1);
+    try testing.expectEqual(null, whole.refusals[0]);
+    try testing.expectEqual(run.Refusal{ .pin = .{ .field = .linear, .cause = error.PinNotApplicable } }, whole.refusals[1].?);
+}

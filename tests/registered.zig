@@ -24,10 +24,10 @@ const files = .{
     solver.integrate.adjoint_noise,
     estimate.multilevel,
     solver.linear.torn_krylov,
-    solver.linear.held,
     solver.nonlinear.bypass,
     solver.nonlinear.wave_order,
     solver.integrate.warped_envelope,
+    solver.linear.held,
 };
 
 test "each registered item's file declares the planner's tag and class, and every item but the gate has one" {

@@ -71,11 +71,6 @@ pub const Item = enum(u8) {
     /// parasitics exist, the iteration count g is known and refactor pairs
     /// over nnz(L+U) exceed 2g + 4.
     torn_krylov,
-    /// The held factor: one factor that no device's state enters, thinned,
-    /// kept for a length of step, and GCR on the exact matrix (the campaign's
-    /// Y5c with mx-incomplete). Tolerance. Admitted by a transient whose
-    /// exact factor costs more than the directions that replace it.
-    held_factor,
     /// P1 and P2, bypass at bit-equal keys. Exact. Admitted by any duplicate device state.
     bit_equal_bypass,
     /// P4, the wave-order operating-point initialiser. Mode. Admitted by an
@@ -83,6 +78,11 @@ pub const Item = enum(u8) {
     wave_order_start,
     /// S4, the warped envelope. An analysis. Admitted by a transient of an autonomous oscillator.
     warped_envelope,
+    /// The held factor: one factor that no device's state enters, thinned,
+    /// kept for a length of step, and GCR on the exact matrix (the campaign's
+    /// Y5c with mx-incomplete). Tolerance. Admitted by a transient whose
+    /// exact factor costs more than the directions that replace it.
+    held_factor,
     /// H1, the host-ceiling gate: a rule of the planner itself. Exact. Always admitted.
     host_ceiling_gate,
 
@@ -227,10 +227,10 @@ test "Item.class is the class the brief registers each item under" {
         .{ .adjoint_sampled_noise, .analysis },
         .{ .multilevel_monte_carlo, .estimator },
         .{ .torn_krylov, .tolerance },
-        .{ .held_factor, .tolerance },
         .{ .bit_equal_bypass, .exact },
         .{ .wave_order_start, .mode },
         .{ .warped_envelope, .analysis },
+        .{ .held_factor, .tolerance },
         .{ .host_ceiling_gate, .exact },
     };
     for (expected) |pair| try std.testing.expectEqual(pair[1], pair[0].class());
