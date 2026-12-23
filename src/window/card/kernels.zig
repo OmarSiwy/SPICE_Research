@@ -29,7 +29,7 @@ const piece_lanes = layout.piece_lanes;
 const group_rows = layout.group_rows;
 
 /// The rows' static currents and charges at the iterate.
-pub const Rows = group.Elements("window_rows", Call, struct {
+pub const Rows = group.Elements("window_rows", Call, group.size, struct {
     fn body(args: *const Call, element: usize) void {
         const view = &args.view;
         const at = Cell.of(view, element, view.matrix_rows) orelse return;
@@ -47,7 +47,7 @@ pub const Rows = group.Elements("window_rows", Call, struct {
 }.body);
 
 /// The matrices' entries.
-pub const Entries = group.Elements("window_entries", Call, struct {
+pub const Entries = group.Elements("window_entries", Call, group.size, struct {
     fn body(args: *const Call, element: usize) void {
         const view = &args.view;
         const at = Cell.of(view, element, view.entries) orelse return;
@@ -75,7 +75,7 @@ pub const System = Chain("window_system", f64, struct {
 });
 
 /// `w` with each of the basis' first `index` vectors and with itself: a group for a vector and a part, added up in a tree.
-pub const Dots = group.Kernel("window_dots", Call, void, [group.size]f64, .{struct {
+pub const Dots = group.Kernel("window_dots", Call, void, [group.size]f64, group.size, .{struct {
     fn load(args: *const Call, at: At, _: *void, sums: Pointer([group.size]f64)) void {
         const view = &args.view;
         const size = @as(usize, view.unknowns) * view.lanes;
@@ -95,7 +95,7 @@ pub const Dots = group.Kernel("window_dots", Call, void, [group.size]f64, .{stru
 
 /// Vector `index` of the basis: `w` less its parts along the ones before, at
 /// length one. One pass: on an f64 basis what is left of them is the square of the reduction, times its rounding.
-pub const Update = group.Kernel("window_update", Call, void, [layout.basis_max + 1]f64, .{ struct {
+pub const Update = group.Kernel("window_update", Call, void, [layout.basis_max + 1]f64, group.size, .{ struct {
     fn gather(args: *const Call, at: At, _: *void, along: Pointer([layout.basis_max + 1]f64)) void {
         if (at.thread > args.index) return;
         var sum: f64 = 0;
@@ -121,7 +121,7 @@ pub const Update = group.Kernel("window_update", Call, void, [layout.basis_max +
 }.store });
 
 /// The right side of a stage of the held solve: vector `index` unscaled, less what the step before, in the stage before, hands on.
-pub const Right = group.Elements("window_right", Call, struct {
+pub const Right = group.Elements("window_right", Call, group.size, struct {
     fn body(args: *const Call, element: usize) void {
         const view = &args.view;
         const at = Cell.ofStage(args, element) orelse return;
@@ -136,7 +136,7 @@ pub const Right = group.Elements("window_right", Call, struct {
 }.body);
 
 /// One product of the held inverse, at the steps of a stage that are held to it: `index` 0 down (`D^-1 Y`), 1 up (`Y'`).
-pub const Held = group.Kernel("window_held", Call, Pieced, [group.size]f32, .{ struct {
+pub const Held = group.Kernel("window_held", Call, Pieced, [group.size]f32, group.size, .{ struct {
     fn add(args: *const Call, at: At, own: *Pieced, sums: Pointer([group.size]f32)) void {
         const view = &args.view;
         // Never indexed by a number of the run: that puts the whole view on every thread's stack, in the card's DRAM.
@@ -165,7 +165,7 @@ pub const Held = group.Kernel("window_held", Call, Pieced, [group.size]f32, .{ s
 }.join });
 
 /// Direction `index` at the steps of a stage: the held solve's guess, corrected once by each row's own diagonal.
-pub const Correct = group.Elements("window_correct", Call, struct {
+pub const Correct = group.Elements("window_correct", Call, group.size, struct {
     fn body(args: *const Call, element: usize) void {
         const view = &args.view;
         const at = Cell.ofStage(args, element) orelse return;
@@ -191,7 +191,7 @@ pub const Apply = Chain("window_apply", f32, struct {
 });
 
 /// The update, from the `index` directions, and how far it is in Newton's tolerances.
-pub const Solution = group.Elements("window_solution", Call, struct {
+pub const Solution = group.Elements("window_solution", Call, group.size, struct {
     fn body(args: *const Call, element: usize) void {
         const view = &args.view;
         const at = Cell.of(view, element, view.unknowns) orelse return;
@@ -263,7 +263,7 @@ pub const Sites = Chain("window_sites", f64, struct {
 /// The iterates of the next round. A step that moved stands at a weighted sum
 /// of the planes as they were, whatever rule gave the weights, held to the
 /// band of the sources widened to where the node last stood; a source's node at its value.
-pub const Place = group.Kernel("window_place", Call, void, Pools, .{ struct {
+pub const Place = group.Kernel("window_place", Call, void, Pools, group.size, .{ struct {
     fn load(args: *const Call, at: At, _: *void, pools: Pointer(Pools)) void {
         const view = &args.view;
         const row = at.element() / lanes_max;
@@ -291,7 +291,7 @@ pub const Place = group.Kernel("window_place", Call, void, Pools, .{ struct {
 }.store });
 
 /// The unknowns of the `index` steps just published, step after step.
-pub const Publish = group.Elements("window_publish", Call, struct {
+pub const Publish = group.Elements("window_publish", Call, group.size, struct {
     fn body(args: *const Call, element: usize) void {
         const view = &args.view;
         const step = element / view.unknowns;
@@ -395,7 +395,7 @@ fn Chain(comptime given: [:0]const u8, comptime T: type, comptime body: type) ty
         }
     };
     comptime std.debug.assert(lanes_max == 16); // four doublings, which leave the sums on side 0
-    return group.Kernel(given, Call, Own, Shared, .{ steps.load, steps.join, steps.double(1, 0), steps.double(2, 1), steps.double(4, 0), steps.double(8, 1), steps.store });
+    return group.Kernel(given, Call, Own, Shared, group.size, .{ steps.load, steps.join, steps.double(1, 0), steps.double(2, 1), steps.double(4, 0), steps.double(8, 1), steps.store });
 }
 
 /// The phases that add a group's sums up into its first thread's, two halves at a time.

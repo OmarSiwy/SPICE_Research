@@ -15,6 +15,7 @@
 //! - `pub const Args`: an `extern struct`, passed by value; its columns are `device.Global(T)`;
 //! - `pub const Own`: what a thread keeps from one phase to the next;
 //! - `pub const Shared`: what its group shares, undefined at the first phase;
+//! - `pub const size: u32`: threads in its group;
 //! - `pub const phases`: a tuple of functions
 //!   `fn (args: *const K.Args, at: At, own: *K.Own, shared: Pointer(K.Shared)) void`;
 //! - `pub const entry = group.entryOf(@This())`, which `device.exportKernel` exports.
@@ -26,8 +27,8 @@
 //! - `pub const At = struct`: a thread's place.
 //!     - `pub fn element(at: At) usize`
 //! - `pub fn Pointer(comptime T: type) type`: to what a group shares.
-//! - `pub fn Kernel(comptime given: [:0]const u8, comptime A: type, comptime O: type, comptime S: type, comptime steps: anytype) type`: a kernel of phases.
-//! - `pub fn Elements(comptime given: [:0]const u8, comptime A: type, comptime body: anytype) type`: a kernel whose threads share nothing.
+//! - `pub fn Kernel(comptime given: [:0]const u8, comptime A: type, comptime O: type, comptime S: type, comptime threads: u32, comptime steps: anytype) type`: a kernel of phases.
+//! - `pub fn Elements(comptime given: [:0]const u8, comptime A: type, comptime threads: u32, comptime body: anytype) type`: a kernel whose threads share nothing.
 //! - `pub fn entryOf(comptime K: type) fn (K.Args) callconv(device.entry_callconv) void`
 //! - `pub fn run(comptime K: type, groups: u32, args: K.Args) void`: the host's.
 //! - `pub inline fn raise(cell: anytype, value: f64) void`, `lower`: a maximum and a minimum of all threads.
@@ -37,17 +38,18 @@ const assert = std.debug.assert;
 const g = @import("gompute");
 const device = @import("device.zig");
 
-/// Threads in a group of every launch.
+/// Threads in a group, but where a kernel has its own `size`.
 pub const size = device.block_size;
 
 /// One thread's place in a launch.
 pub const At = struct {
     group: u32,
     thread: u32,
+    size: u32,
 
     /// Its number among all threads of the launch.
     pub inline fn element(at: At) usize {
-        return @as(usize, at.group) * size + at.thread;
+        return @as(usize, at.group) * at.size + at.thread;
     }
 };
 
@@ -57,20 +59,21 @@ pub fn Pointer(comptime T: type) type {
 }
 
 /// The kernel `given` of `phases`, its declarations under the names above.
-pub fn Kernel(comptime given: [:0]const u8, comptime A: type, comptime O: type, comptime S: type, comptime steps: anytype) type {
+pub fn Kernel(comptime given: [:0]const u8, comptime A: type, comptime O: type, comptime S: type, comptime threads: u32, comptime steps: anytype) type {
     return struct {
         pub const name = given;
         pub const Args = A;
         pub const Own = O;
         pub const Shared = S;
         pub const phases = steps;
+        pub const size = threads;
         pub const entry = entryOf(@This());
     };
 }
 
 /// The kernel `given` whose every thread calls `body(args: *const A, element: usize)` and shares nothing.
-pub fn Elements(comptime given: [:0]const u8, comptime A: type, comptime body: anytype) type {
-    return Kernel(given, A, void, void, .{struct {
+pub fn Elements(comptime given: [:0]const u8, comptime A: type, comptime threads: u32, comptime body: anytype) type {
+    return Kernel(given, A, void, void, threads, .{struct {
         fn thread(args: *const A, at: At, _: *void, _: Pointer(void)) void {
             body(args, at.element());
         }
@@ -86,7 +89,7 @@ pub fn entryOf(comptime K: type) fn (K.Args) callconv(device.entry_callconv) voi
             const memory = struct {
                 var shared: K.Shared addrspace(.shared) = undefined;
             };
-            const at: At = .{ .group = g.builtins.blockIdX(), .thread = g.builtins.localIdX() };
+            const at: At = .{ .group = g.builtins.blockIdX(), .thread = g.builtins.localIdX(), .size = K.size };
             var own: K.Own = undefined;
             inline for (K.phases, 0..) |phase, index| {
                 if (index > 0) g.builtins.barrier();
@@ -101,9 +104,9 @@ pub fn run(comptime K: type, groups: u32, args: K.Args) void {
     comptime assert(!device.is_device);
     for (0..groups) |index| {
         var shared: K.Shared = undefined;
-        var own: [size]K.Own = undefined;
+        var own: [K.size]K.Own = undefined;
         inline for (K.phases) |phase| {
-            for (&own, 0..) |*mine, thread| phase(&args, .{ .group = @intCast(index), .thread = @intCast(thread) }, mine, &shared);
+            for (&own, 0..) |*mine, thread| phase(&args, .{ .group = @intCast(index), .thread = @intCast(thread), .size = K.size }, mine, &shared);
         }
     }
 }

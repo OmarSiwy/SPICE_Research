@@ -133,7 +133,7 @@ pub fn Queue(comptime backend: Backend, comptime kernels: []const type) type {
             if (on_host) return group.run(K, groups, args);
             const index = comptime std.mem.findScalar(type, kernels, K) orelse @compileError("kernel '" ++ K.name ++ "' is not one of its queue's");
             var given = args;
-            try queue.entries[index].launchOn(&queue.stream, .{ .x = groups }, .{ .x = group.size }, 0, &.{g.interface.arg(&given)});
+            try queue.entries[index].launchOn(&queue.stream, .{ .x = groups }, .{ .x = K.size }, 0, &.{g.interface.arg(&given)});
         }
 
         /// Queues what `body(context)` launches and copies on this queue. A

@@ -226,7 +226,7 @@ pub fn noNames(b: *Build) Build.LazyPath {
 fn imageOf(b: *Build, vera: *Build.Dependency, name: []const u8, generated: Build.LazyPath) Image {
     const inlined = b.addSystemCommand(&.{ "sed", "s/pub noinline fn/pub fn/" });
     inlined.addFileArg(generated);
-    const root = b.fmt("comptime {{\n    const exec = @import(\"exec\");\n    exec.device.exportKernel(exec.group.Elements(\"{s}_window\", @import(\"vera_abi\").Window, @import(\"window\").Element(@import(\"kernel\")).run));\n}}\n", .{name});
+    const root = b.fmt("comptime {{\n    const exec = @import(\"exec\");\n    exec.device.exportKernel(exec.group.Elements(\"{s}_window\", @import(\"vera_abi\").Window, @import(\"vera_abi\").window_group, @import(\"window\").Element(@import(\"kernel\")).run));\n}}\n", .{name});
     return .{ .name = name, .root = b.addWriteFiles().add(b.fmt("{s}_window.zig", .{name}), root), .kernel = inlined.captureStdOut(.{ .basename = "kernel.zig" }), .contract = vera.path("lib/contract.zig") };
 }
 

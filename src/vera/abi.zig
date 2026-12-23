@@ -25,7 +25,7 @@
 //! - `pub const no_row: u8`: a generator with no return row.
 //! - `pub const Layout = extern struct`: what one model declares.
 //! - `pub const Chunk = extern struct`: one range of one batch's columns.
-//! - `pub const Window = extern struct`, `pub const no_seed`: what a kernel reads of a window of steps on a card.
+//! - `pub const Window = extern struct`, `pub const window_group`, `pub const no_seed`: what a kernel reads of a window of steps on a card.
 //! - `pub fn Global(comptime T: type) type`: a column as a kernel names it.
 //! - `pub const Cards = struct`: the entries that make a model's cards and instances.
 //! - `pub const Admission = struct`: the entries that say which cards a kernel serves.
@@ -192,6 +192,9 @@ pub const Window = extern struct {
     live: u32,
     slots: u32,
 };
+
+/// Threads in a group of a transistor's launch: its registers leave a card's processor room for two such groups.
+pub const window_group: u32 = 128;
 
 /// No plane: the point before is the one last evaluated.
 pub const no_seed: u32 = std.math.maxInt(u32);

@@ -209,7 +209,7 @@ pub const Tables = struct {
 /// The kernels with an image, in the order of `production.on_card`. On the host each runs the library's body.
 pub const production_kernels = list: {
     var list: [production.on_card.len]type = undefined;
-    for (&list, production.on_card) |*K, name| K.* = exec.group.Elements(name ++ "_window", abi.Window, struct {
+    for (&list, production.on_card) |*K, name| K.* = exec.group.Elements(name ++ "_window", abi.Window, abi.window_group, struct {
         fn body(args: *const abi.Window, element: usize) void {
             abi.externs(abi.Admission, "", name).window(args, element);
         }

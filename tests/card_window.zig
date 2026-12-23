@@ -3,7 +3,7 @@
 //! lanes: the same steps, and every node where the CPU has it.
 //! Cites: `research/campaign/card/core/README.md` (the line).
 //!
-//! Contents: tests only. A group kernel shows `exec` its `name`, `Args`, `Own`, `Shared`, `phases` and `entry`.
+//! Contents: tests only. A group kernel shows `exec` its `name`, `Args`, `Own`, `Shared`, `size`, `phases` and `entry`.
 
 const std = @import("std");
 const testing = std.testing;
@@ -16,6 +16,7 @@ const RunningSum = struct {
     pub const Args = extern struct { in: exec.device.Global(f32), out: exec.device.Global(f32), most: exec.device.Global(f64), count: u32 };
     pub const Own = struct { sum: f32 };
     pub const Shared = struct { sums: [2][group.size]f32 };
+    pub const size = group.size;
     pub const phases = .{ load, step(1, 0), step(2, 1), step(4, 0), step(8, 1), store };
     pub const entry = group.entryOf(@This());
 
@@ -79,6 +80,7 @@ test "a queue on the host copies and runs what it is asked, in order" {
         pub const Args = extern struct { x: [*]f64, count: u32 };
         pub const Own = void;
         pub const Shared = void;
+        pub const size = group.size;
         pub const phases = .{step};
         fn step(args: *const Args, place: group.At, _: *void, _: group.Pointer(void)) void {
             if (place.element() < args.count) args.x[place.element()] = 2 * args.x[place.element()];

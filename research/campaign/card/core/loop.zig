@@ -335,7 +335,7 @@ pub fn Loop(comptime backend: exec.Backend) type {
             for (loop.made.kinds) |*batch| {
                 batch.args.live = loop.round.live;
                 inline for (tables.production_kernels, 0..) |K, index| {
-                    if (index == batch.kernel) try loop.launch(K, groupsOf(batch.args.instances, view.lanes), batch.args);
+                    if (index == batch.kernel) try loop.launch(K, std.math.divCeil(u32, batch.args.instances * view.lanes, K.size) catch unreachable, batch.args);
                 }
             }
             try loop.launch(kernels.Rows, groupsOf(view.matrix_rows, lanes_max), .{ .view = view.* });
