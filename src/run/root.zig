@@ -26,6 +26,7 @@
 //! - `pub const Planned = struct`, `pub const Preview = struct`: a session's queries as a run would plan them.
 //! - `pub const Memory`: the allocator to give runs that follow each other: it keeps its blocks between them.
 //! - `pub const Error`: why a run stopped.
+//! - `pub fn omittedNoise(arena: Allocator, session: Session) Allocator.Error![]const []const device.Omission`: per query, the noise sources it leaves out.
 //! - `pub fn tagOf(comptime name: []const u8) u16`: the analysis tag a query names.
 //! - `pub fn run(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, ledger: *probe.Ledger, session: Session) Error!Report`
 //! - `pub fn preview(gpa: Allocator, arena: Allocator, io: std.Io, session: Session) Error!Preview`
@@ -36,6 +37,7 @@ const Allocator = std.mem.Allocator;
 const core = @import("core");
 const probe = @import("probe");
 const exec = @import("exec");
+const device = @import("device");
 const solver = @import("solver");
 const assembly = @import("assembly");
 const output = @import("output");
@@ -110,6 +112,9 @@ pub const Report = struct {
     plans: []?plan.Plan,
     /// Why each query's batch did not run, or null.
     refusals: []?Refusal,
+    /// The noise sources of the devices that each noise query leaves out:
+    /// not empty, its densities are too small wherever those matter (NO1).
+    omitted_noise: []const []const device.Omission,
     /// The instances of each device kind and so the path that evaluated them.
     evaluations: Evaluations,
 };
@@ -141,6 +146,18 @@ comptime {
         const required = A.requires.differenceWith(device_scope);
         core.requirements.assertMet(A.name ++ " on " ++ T.name ++ " with sparse LU", required, T.provides.unionWith(sparse_lu.provides));
     }
+}
+
+/// Per query of `session`, the noise sources of its circuit's devices that it
+/// leaves out: none for an analysis that reads no noise. `run` reports them,
+/// and a front end can ask before it runs. Lives in `arena`.
+pub fn omittedNoise(arena: Allocator, session: Session) Allocator.Error![]const []const device.Omission {
+    const every = try device.omittedNoise(arena, session.circuit);
+    const lists = try arena.alloc([]const device.Omission, session.queries.len);
+    for (lists, session.queries) |*list, query| list.* = switch (@as(analyses.Tag, @fromBackingInt(query.analysis))) {
+        inline else => |tag| if (comptime analyses.Module(tag).requires.contains(.noise_definitions)) every else &.{},
+    };
+    return lists;
 }
 
 /// The state `sched.run` hands back to the spine for each step: the
@@ -524,6 +541,7 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
         .published = try arena.alloc(?publishing.Published, query_count),
         .plans = try arena.alloc(?plan.Plan, query_count),
         .refusals = try arena.alloc(?Refusal, query_count),
+        .omitted_noise = try omittedNoise(arena, session),
         .evaluations = .of(session.circuit),
     };
     for (rows, 0..) |row, query| {

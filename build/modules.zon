@@ -134,6 +134,8 @@
         .{ .name = "transient", .path = "tests/transient.zig", .imports = .{ "core", "exec", "probe", "device", "solver", "sched", "plan", "analyses", "run" } },
         // The transient against ngspice 45.2: three decks, each a fixture with its own tolerance.
         .{ .name = "ngspice_transient", .path = "tests/ngspice_transient.zig", .imports = .{ "core", "exec", "probe", "device", "sched", "plan", "registry", "analyses", "run" } },
+        // The noise sources a run leaves out are named, and are all that its noise lacks of ngspice's.
+        .{ .name = "omitted_noise", .path = "tests/omitted_noise.zig", .imports = .{ "core", "exec", "probe", "device", "sched", "plan", "analyses", "run" } },
         // What an operating point and a sweep are off by, against ngspice's own distance from the solved answer.
         .{ .name = "ngspice_static", .path = "tests/ngspice_static.zig", .imports = .{ "core", "exec", "probe", "device", "sched", "plan", "analyses", "run" } },
         // Which iterations limiting refuses: a branch voltage a limiter moved, on rails no source holds too.

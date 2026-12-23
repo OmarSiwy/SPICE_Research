@@ -20,6 +20,7 @@
 //! - `pub const Plane = enum(u8)`, `pub const Output = extern struct`: one staged output.
 //! - `pub const QStamp = extern struct`: a charge site entering a row.
 //! - `pub const Generator = extern struct`: a noise source's rows.
+//! - `pub const Omitted = extern struct`: a noise source no entry gives.
 //! - `pub const no_row: u8`: a generator with no return row.
 //! - `pub const Layout = extern struct`: what one model declares.
 //! - `pub const Chunk = extern struct`: one range of one batch's columns.
@@ -34,7 +35,7 @@ const std = @import("std");
 /// The ABI's version. It is part of every symbol, so a core and a library
 /// built from different versions of this file do not link, and every
 /// layout records it, so a library that links is checked at start.
-pub const version: u32 = 2;
+pub const version: u32 = 3;
 
 /// What a card or instance entry answers.
 pub const Status = enum(u8) {
@@ -66,6 +67,11 @@ pub const QStamp = extern struct { site: u8, row: u8, minus: bool };
 /// (`no_row` for none), named `name`.
 pub const Generator = extern struct { name: [*:0]const u8, row: u8, return_row: u8 };
 
+/// A noise source the model has and this ABI cannot carry, because its
+/// density depends on frequency: flicker, or a table. Named so that a run can
+/// say what it leaves out; no entry gives its density.
+pub const Omitted = extern struct { name: [*:0]const u8 };
+
 /// The return row of a generator drawn from no row.
 pub const no_row: u8 = std.math.maxInt(u8);
 
@@ -89,6 +95,8 @@ pub const Layout = extern struct {
     /// Instance fields: one column each, defaults in `field_defaults`.
     field_count: u8,
     generator_count: u8,
+    /// The model's noise sources `noise` does not give (`omitted`).
+    omitted_count: u8 = 0,
     /// Whether `limit` moves a point; when false the core never calls it.
     limits: bool,
     /// The unknown whose current, charge and partials no output holds:
@@ -115,6 +123,7 @@ pub const Layout = extern struct {
     outputs: [*]const Output,
     q_stamps: [*]const QStamp,
     generators: [*]const Generator,
+    omitted: [*]const Omitted = &.{},
     field_defaults: [*]const f64,
     /// The instance fields' names, for a caller that labels them.
     field_names: [*]const [*:0]const u8,

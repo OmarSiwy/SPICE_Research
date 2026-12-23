@@ -78,6 +78,13 @@ pub fn layout(comptime V: type, comptime name: [:0]const u8) abi.Layout {
         }
         break :list list;
     };
+    const omitted = comptime list: {
+        var list: []const abi.Omitted = &.{};
+        for (if (@hasDecl(V, "noise_gens")) V.noise_gens else .{}, 0..) |given, index| {
+            if (std.mem.indexOfScalar(usize, T.generator_list, index) == null) list = list ++ [1]abi.Omitted{.{ .name = std.fmt.comptimePrint("{s}", .{given.name}) }};
+        }
+        break :list list;
+    };
     const stamps = comptime list: {
         var list: []const abi.QStamp = &.{};
         for (if (@hasDecl(V, "q_stamps")) V.q_stamps else .{}) |given| list = list ++ [1]abi.QStamp{.{ .site = given.site, .row = @backingInt(given.row), .minus = !(given.sign > 0) }};
@@ -108,6 +115,8 @@ pub fn layout(comptime V: type, comptime name: [:0]const u8) abi.Layout {
         .outputs = &T.outputs,
         .q_stamps = stamps.ptr,
         .generators = &generators,
+        .omitted_count = omitted.len,
+        .omitted = omitted.ptr,
         .field_defaults = &field_defaults,
         .field_names = &field_names,
         .state_defaults = &state_defaults,

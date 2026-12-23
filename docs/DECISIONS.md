@@ -1712,7 +1712,8 @@ The contract's noise is one density per generator with no frequency, so
 thermal and shot generators map (`coeff^2 * white`, times `mfactor`);
 flicker and table generators are left out, and a generator whose term is
 correlated or has a flicker part reads NaN (V18). Alternative: a
-frequency argument, which changes the contract.
+frequency argument, which changes the contract. What is left out is named in
+every noise run's report (NO1).
 
 **M11. The operating-point oracle is ngspice loading the same source through OSDI, and ngspice's own BSIM4.**
 The ngspice 45.2 of round 4 was configured with `--disable-osdi`; the same
@@ -4223,3 +4224,21 @@ then make a new request in its second run, and the test that fails each request 
 saw two counts. The nodes start on a line now. `tests/window.zig` counts the
 requests of a ladder of 1 to 16 sections at four places. *Not done:* one block of
 known size a lane, which would save the requests as well.
+
+## The gaps to the original plan (branch `analyses-gaps`)
+
+**NO1. A noise run names every noise source it leaves out.**
+The mapping drops flicker and tabled generators (M10), and until now a run
+said nothing. On one BSIM4 amplifier (`tests/omitted_noise.zig`) the core's
+noise is ngspice's without its flicker part to 1e-3, so 34 times too low at
+1 kHz and 1,000 at 1 Hz. The library's layout record now lists the names
+(`abi.Layout.omitted`, ABI version 3; no entry and no device changes); `run.Report`
+has them per query (`omitted_noise`: model, batch, how many devices, source),
+and `advise` prints them before anything else and has them in its JSON. Which
+analyses read noise is what they already declare (`noise_definitions`), so
+`pnoise` is covered with `noise`.
+*A source is named because its model has it*, on or off: MOS1's is off unless
+its card sets KF, and the record is read before any card. Too many names, never
+too few. *Not named:* a source the model file itself does not have, as
+`diode.va` has no KF. A correlated white source needs no name: it reads NaN
+(M10), and so does the sum. *It goes* when flicker is carried (V18).
