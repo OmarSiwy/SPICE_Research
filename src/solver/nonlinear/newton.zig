@@ -4,9 +4,10 @@
 //! nothing of this core's: a lane converges at iteration `k` when no device
 //! limited it in that iteration's load, `k` is not the first, and every
 //! unknown moved by at most `reltol * max(|new|, |old|)` plus `vntol` on a
-//! voltage or `abstol` on a current, NaN failing. A converged lane keeps
-//! the point it was linearised at, as ngspice publishes it, and stops
-//! changing; the others take the step, scaled as a whole by `scale` (the
+//! voltage or `abstol` on a current, NaN failing. A converged lane stops
+//! changing: at the point it was linearised at, as ngspice publishes it, or
+//! after its last step where the caller asks (`Options.keeps_last_step`, as
+//! an operating point does); the others take the step, scaled as a whole by `scale` (the
 //! step-scale hook, 1 for plain Newton). Each lane runs its own solve with
 //! its own iteration limit, so lanes of one batch may be on different
 //! solves (rungs of the continuation ladder); the first iteration of a solve
@@ -50,6 +51,11 @@ pub const Options = struct {
     /// Every lane's step is multiplied by this before it is taken: the hook
     /// a deflation or damping scheme sets. 1 is plain Newton.
     scale: f64 = 1,
+    /// Whether a lane takes the step it converges on. The step is there, and
+    /// the point after it errs by its square where the point before errs by
+    /// it (DECISIONS SC8). False where the caller moves more than the
+    /// unknowns with it, as a transient does its charges, or wants ngspice's point.
+    keeps_last_step: bool = false,
 
     /// The options of a solve under `accuracy`.
     /// Asserts that the tolerances are positive.
@@ -150,7 +156,8 @@ pub const State = struct {
 /// from its iterate `x`, its Newton step `step` and `state.limited`, and
 /// moves each lane that is still active to `x + options.scale * step`. A
 /// lane on the first iteration of its solve, or limited, is not accepted.
-/// A lane that converges keeps `x`; one still active once its solve has
+/// A lane that converges keeps `x`, or with `options.keeps_last_step` takes
+/// its last step too; one still active once its solve has
 /// taken its limit fails; each active lane counts the iteration. `voltage`
 /// says, per unknown, whether its row is tested on `vntol` (true) or on
 /// `abstol`. Allocates nothing.
@@ -193,7 +200,8 @@ pub fn accept(state: *State, x: []f64, step: []const f64, voltage: []const bool,
 /// The GPU entry of `accept`'s kernel: one thread per lane, at width 1.
 /// `active` and `refused` hold 1 or 0 per lane, `refused` set on a lane
 /// limited in this iteration or on the first iteration of its solve;
-/// `converged` receives 1 or 0.
+/// `converged` receives 1 or 0. A lane that converges keeps `x`: the entry
+/// has no `keeps_last_step`, and no operating point runs through it.
 pub fn newton_update(
     x: exec.device.Global(f64),
     step: exec.device.Global(f64),
@@ -256,7 +264,7 @@ fn update(
     }
     const eligible = F.both(active, F.not(refused));
     const converged = F.both(eligible, within);
-    const moving = F.both(active, F.not(converged));
+    const moving = if (options.keeps_last_step) active else F.both(active, F.not(converged));
     for (0..voltage.len) |unknown| {
         const index = laneIndex(unknown, first, lane_count);
         const old = F.load(x, index);
@@ -279,4 +287,37 @@ inline fn bitOf(comptime F: type, mask: F.Mask, lane: usize) bool {
 
 comptime {
     assert(@sizeOf(Verdict) == 1);
+}
+
+// ---- tests ----
+
+test "a lane takes the step it converges on where the caller asks, and is then off by its square" {
+    // Oracle: x^2 = 2 by Newton from 1.5. The error after a step from error e is
+    // e^2 / (2 x); at reltol 2e-3 the iteration accepts a step of 2.5e-3, so the point
+    // before it is off by 2.5e-3 and the point after it by 2.1e-6. A lane limited in the
+    // same iteration goes on, and moves alike either way.
+    const testing = std.testing;
+    const gpa = testing.allocator;
+    var pool: exec.Pool = try .init(gpa, testing.io, 1);
+    defer pool.deinit(gpa);
+    const root = @sqrt(2.0);
+    var after: [2][2]f64 = undefined;
+    for ([_]bool{ false, true }, &after) |keeps, *x| {
+        var state: State = try .init(gpa, 2, 10);
+        defer state.deinit(gpa);
+        x.* = @splat(1.5);
+        const options: Options = .{ .reltol = 2e-3, .abstol = 1e-12, .vntol = 1e-6, .keeps_last_step = keeps };
+        for ([_]Verdict{ .active, .converged }) |wanted| {
+            var step: [2]f64 = undefined;
+            for (&step, x) |*entry, at| entry.* = -(at * at - 2) / (2 * at);
+            state.limited[1] = state.iterations[1] == 1;
+            accept(&state, x, &step, &.{true}, options, &pool, .w1);
+            try testing.expectEqual(wanted, state.verdicts[0]);
+            try testing.expectEqual(Verdict.active, state.verdicts[1]);
+        }
+    }
+    try testing.expectApproxEqRel(2.453e-3, after[0][0] - root, 1e-3);
+    try testing.expectApproxEqRel(2.124e-6, after[1][0] - root, 1e-3);
+    try testing.expectEqual(after[0][1], after[1][1]);
+    try testing.expectEqual(after[1][0], after[1][1]);
 }

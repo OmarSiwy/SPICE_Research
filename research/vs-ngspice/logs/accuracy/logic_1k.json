@@ -1,0 +1,94 @@
+{
+ "case": "logic_1k",
+ "truth": {
+  "ngspice": 0.00014802454956930333,
+  "core": 0.00014802454947471233,
+  "apart": 1.5635275296688178e-09,
+  "uncertainty": 0.00014802454956930333
+ },
+ "source": "both simulators refined",
+ "ngspice": {
+  "worst": 0.020923101210319595,
+  "node": "g0_20_x",
+  "time": 9.000000000000001e-10,
+  "rms": 0.0017464273559677779,
+  "delay": 1.9230790342446624e-12,
+  "points": 417,
+  "solved_times_tighter": 1000.0,
+  "steps_part": 0.02092276144501587,
+  "newton_part": null
+ },
+ "core": {
+  "worst": 0.02092310120898816,
+  "node": "g0_20_x",
+  "time": 9.000000000000001e-10,
+  "rms": 0.0017464273561646703,
+  "delay": 1.9230790370407275e-12,
+  "points": 417,
+  "solved_times_tighter": 10000.0,
+  "steps_part": 0.020922761090857278,
+  "newton_part": null
+ },
+ "ngspice_mode": {
+  "own_start": {
+   "volts": 6.032385702070542e-11,
+   "start": 4.6318615609663993e-11,
+   "first": null
+  },
+  "ngspice_start": {
+   "volts": 5.3317968867094834e-05,
+   "start": 5.268099367849999e-05,
+   "first": {
+    "node": "g1_8_x",
+    "time": 0.0,
+    "volts": 6.206055735979987e-08
+   }
+  },
+  "both_solved": {
+   "volts": 6.031186661203947e-11,
+   "start": 3.6637359812630166e-15,
+   "first": null
+  },
+  "agree": true
+ },
+ "careful": {
+  "default": {
+   "worst": 0.02092310120898816,
+   "node": "g0_20_x",
+   "time": 9.000000000000001e-10,
+   "rms": 0.0017464273561646703,
+   "delay": 1.9230790370407275e-12,
+   "points": 417,
+   "iterations": 1180
+  },
+  "reltol_1e-4": {
+   "worst": 0.013611908070342293,
+   "node": "g1_13_x",
+   "time": 1.0673108314566682e-09,
+   "rms": 0.0006317118212379649,
+   "delay": 5.524159666787546e-13,
+   "points": 585,
+   "iterations": 1853
+  },
+  "quarter_step": {
+   "worst": 0.0030416035878485514,
+   "node": "g1_13_x",
+   "time": 1.06625e-09,
+   "rms": 0.00013863325574632355,
+   "delay": 8.909068911180995e-14,
+   "points": 1004,
+   "iterations": 2286
+  }
+ },
+ "core_updated": {
+  "worst": 0.02092276110354435,
+  "node": "g0_20_x",
+  "time": 9.000000000000001e-10,
+  "rms": 0.0017467789432911377,
+  "delay": 1.924940435387891e-12,
+  "points": 417
+ },
+ "resolved": true,
+ "ratio": 0.9999999999363653,
+ "closer": "neither"
+}

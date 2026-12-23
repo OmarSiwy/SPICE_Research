@@ -287,7 +287,8 @@ test "the fixed spice3 ladders carry the chain and the shared example too" {
 test "where plain Newton converges the ladder never starts, and the point is plain Newton's bit for bit" {
     // Oracle: the spine as it stood before the ladder (commit 5da2219), written out here
     // stage by stage on the same planes with no ladder stage: linearise, assemble,
-    // factor, solve, the lanes a limit hook moved, the acceptance test. The ladder's
+    // factor, solve, the lanes a limit hook moved, the acceptance test, the last step
+    // taken as an operating point takes it (DECISIONS SC8). The ladder's
     // run must publish the same bits, its record plain Newton's iterations alone. Both
     // keep the whole matrix: without the fixed nodes the factor has another order (AS1).
     const gpa = testing.allocator;
@@ -318,6 +319,8 @@ test "where plain Newton converges the ladder never starts, and the point is pla
         try batch.prepare(gpa, context, &.{.{}});
         batch.stampStepSize(context);
         const n = circuit.unknown_count;
+        var options: newton.Options = .of(accuracy);
+        options.keeps_last_step = true;
         var iterations: u16 = 0;
         while (batch.state.running()) : (iterations += 1) {
             try testing.expect(iterations < accuracy.itl1);
@@ -328,7 +331,7 @@ test "where plain Newton converges the ladder never starts, and the point is pla
             for (batch.step, batch.planes.residual) |*entry, residual| entry.* = -residual;
             try solver.linear.direct.solve(context.linear, &batch.numeric, batch.step, gpa, &pool, .w1);
             assembly.limitedLanes(circuit, layout, batch.stage, batch.state.limited);
-            newton.accept(&batch.state, batch.x[0..n], batch.step, system.voltage, .of(accuracy), &pool, .w1);
+            newton.accept(&batch.state, batch.x[0..n], batch.step, system.voltage, options, &pool, .w1);
         }
         try testing.expectEqual(newton.Verdict.converged, batch.state.verdicts[0]);
         try testing.expectEqual(@as(u32, iterations), record.iterations.get(.plain));
