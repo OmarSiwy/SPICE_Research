@@ -16,8 +16,8 @@ image)
   for m in 80 90; do "$NV/bin/ptxas" --arch=sm_$m -O3 -o "$out/bsim4.sm_$m.cubin" "$out/bsim4.ptx"; done
   rm -f "$out/libcuda.so" "$out/stub.c"; (cd "$out" && sha256sum *) | cut -c1-16,65-; echo "IMAGE ready" ;;
 host)
-  for p in "$here/barrier" "$here/layout" "$paths/sweep"; do g++ -O2 -std=c++17 -pthread -x c++ -o "$out/$(basename "$p").host" "$p.cu"; done
-  "$out/barrier.host"; for c in digital_pll_use caravel_clocking_use; do echo "window of $c"; "$out/layout.host" "$out/$c.window"; done; "$out/sweep.host" "$out/logic_10k.window" 1e-3 1 ;;
+  for p in "$here/barrier" "$here/layout" "$kernel/solve" "$paths/sweep"; do g++ -O2 -std=c++17 -pthread -x c++ -o "$out/$(basename "$p").host" "$p.cu"; done
+  "$out/barrier.host"; for c in digital_pll_use caravel_clocking_use; do echo "window of $c"; "$out/layout.host" "$out/$c.window"; done; "$out/solve.host" "$out/logic_10k.window"; "$out/sweep.host" "$out/logic_10k.window" 1e-3 2 ;;
 part)
   case $3 in
   barrier) "$out/barrier" ;;
