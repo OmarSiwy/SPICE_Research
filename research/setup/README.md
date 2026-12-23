@@ -45,3 +45,28 @@ order, up to 1/0.38 of the pairs by the planner's own best case.
 **Expected.** Without the dissection 38, 24 and 27 ms remain of 66, 42 and 54. Writing each transistor's 16 places once should take some 9 of the 17 ms that contributions,
 slots and maps cost on `logic_10k`: 29 of 66, 18 of 42, 20 of 54, and 9 of the chain's 17. On two workers the order and the tables have nothing to do with each
 other once the pattern stands: 12 beside 13 ms on `logic_10k`.
+
+## How little a dissection can give at this size
+
+To leave the dissection out before it is made, the held factor must win whatever it would give. The planner's best case, 0.38 of minimum
+degree's pairs, was seen at 73,000 to 795,000 unknowns. Pairs of one exact factor under each order, pinned (`ratio.sh`):
+
+| Circuit | Unknowns | Minimum degree | Nested dissection | Ratio |
+|---|---|---|---|---|
+| `logic_1k` | 541 | 39,786 | 64,442 | 1.62 |
+| logic, 24 by 62 | 2,609 | 2,454,148 | 3,026,405 | 1.23 |
+| `sram_10k` | 3,454 | 248,639 | 613,782 | 2.47 |
+| `digital_pll` | 4,163 | 5,554,261 | 5,466,761 | 0.98 |
+| `tran_chain_10k` | 5,004 | 4,999 | 19,915 | 3.98 |
+| `ring_10k` | 5,026 | 18,786 | 18,786 | 1.00 |
+| `caravel_clocking` | 5,166 | 5,097,112 | 4,644,421 | 0.91 |
+| logic, 96 by 31 | 5,191 | 1,698,828 | 2,933,354 | 1.73 |
+| `logic_10k` | 5,240 | 33,420,189 | 23,135,383 | 0.69 |
+| logic, 24 by 250 | 10,425 | 240,035,787 | 190,991,279 | 0.80 |
+| `tran_post_2k` | 10,994 | 10,989 | 43,665 | 3.97 |
+| logic, 24 by 500 | 20,934 | 2,619,537,827 | 1,752,951,153 | 0.67 |
+
+So the bound up to 20,000 unknowns is 0.6. With it `digital_pll` (held at 0.55 of minimum degree's price) and `logic_10k` (0.09) make no dissection; `caravel_clocking`
+(0.69) still does, since it could win there. A bound is not a proof: a matrix that dissects better than any of these would keep a held factor that costs up to
+1/0.6 of the exact one it did not see.
+
