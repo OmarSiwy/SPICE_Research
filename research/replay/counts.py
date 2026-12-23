@@ -48,6 +48,8 @@ def main():
         ratio = int(replay["evaluations"]) / theirs["evaluations"]
         if case in LARGE and abs(ratio - 1) > NEAR:
             broken.append(f"{case}: evaluations {ratio:.3f}")
+        if replay["evaluations"] == loop["evaluations"]:
+            broken.append(f"{case}: compared with itself")
         if steps(replay) != steps(loop) or steps(replay) != (theirs["steps"], theirs["rejected"]):
             broken.append(f"{case}: steps")
         total = [added.SHARE * value * 1e-3 for value in record[case]["fine"]["ngspice_mV"]["at its points"]]
