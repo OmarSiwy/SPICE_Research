@@ -23,7 +23,7 @@ def last_run(program, deck, *pins):
 def main():
     program, decks, rest = sys.argv[1], sys.argv[2], sys.argv[3:]
     turns = next((int(word[6:]) for word in rest if word.startswith("turns=")), 11)
-    pins, broken = {"loop": [], "replay": ["bypass=budget"]}, []
+    pins, broken = {"loop": ["bypass=none"], "replay": ["bypass=budget"]}, []
     print("| Case | Loop, ms | Replay, ms | Loop over replay, median (least; most) | Evaluations, loop; replay |")
     print("|---|---|---|---|---|")
     for case in [word for word in rest if "=" not in word] or CASES:

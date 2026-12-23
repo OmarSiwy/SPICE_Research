@@ -235,8 +235,7 @@ pub fn Flow(comptime T: type) type {
             T.assemble(system, flow.stage, &flow.planes, flow.x[0..plane], context.pool, context.width, context.site);
             const started = probe.begin(site.io);
             T.capacitance(system, flow.stage, &flow.planes, context.pool, context.width);
-            T.deviceCharges(system, flow.stage, &flow.planes, context.pool, context.width);
-            T.charges(system, &flow.planes, flow.x[0..plane], flow.charges[0], context.pool, context.width);
+            T.charges(system, flow.stage, &flow.planes, flow.x[0..plane], flow.charges[0], context.pool, context.width);
             for (0..n) |row| for (0..lanes) |lane| {
                 const at = laneIndex(row, lane, lanes);
                 flow.rate[at] = if (flow.charge_rows[row]) -flow.planes.residual[at] else 0;
@@ -321,7 +320,7 @@ pub fn Flow(comptime T: type) type {
             probe.end(assembled, site.io, site.ledger, site.worker, site.query, .assemble, plane);
             try flow.solve(gpa, context);
             const measured = probe.begin(site.io);
-            T.charges(system, &flow.planes, flow.x[0..plane], flow.charges[1], context.pool, context.width);
+            T.charges(system, flow.stage, &flow.planes, flow.x[0..plane], flow.charges[1], context.pool, context.width);
             // The point after Newton's last step, its charges with it (DECISIONS SC10).
             for (flow.settled, flow.state.verdicts) |*moves, verdict| moves.* = verdict == .converged;
             published.stepsOf(flow.rhs, flow.settled, flow.update);

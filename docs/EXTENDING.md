@@ -49,7 +49,7 @@ The exact signatures are in `src/registry/analysis.zig`; a file that misses one 
 | `stampLinear(...)` | the part that changes only with the step size | yes |
 | `assemble(...)` | the Newton system at an iterate | yes |
 | `stampSources`, `stampCompanion` | sources at a time; the integration weights | **no** |
-| `assembleTransient`, `capacitance`, `deviceCharges`, `charges` | the transient system, `C`, and the charges | **no** |
+| `assembleTransient`, `capacitance`, `charges` | the transient system, `C`, and the charges | **no** |
 
 **Known gap (found 2026-12-22).** The analyses call those six functions, and read fields such as `system.unknown_count`, `conductance`, `capacitance`, `source_rows` and `voltage`, without the contract asking for them. A second technique with only the declared functions would pass the registry and then fail inside `tran` or `ac` with an unhelpful message. Only charge/flux MNA exists, so nothing has shown it. To fix before a second technique is written: put the six functions in `src/registry/technique.zig`, grouped by capability (static, dynamic, sources), replace field reads by the named views an analysis needs, and prove it with a small second technique (plain nodal analysis on a circuit without voltage sources).
 
