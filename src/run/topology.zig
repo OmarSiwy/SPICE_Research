@@ -127,7 +127,8 @@ pub const Topology = struct {
             if (!topology.system.voltage[if (unknowns) |own| own[row] else row]) return;
         }
         if (session.overrides.linear == null and !admission.holdingMayPay(pattern, topology.sparse.counts, if (topology.dissected) |*dissected| dissected.counts else null, if (topology.lanes) |*laid| laid.counts else null)) return;
-        topology.held = .{ .structure = try .init(gpa, pattern, topology.sparse.column_of_step) orelse return };
+        const structure = try solver.linear.held.Structure.init(gpa, pattern, topology.sparse.column_of_step);
+        topology.held = .{ .structure = structure orelse return };
     }
 
     fn factoredOf(system: *const techniques.Module(.charge_flux_mna).System) Pattern {

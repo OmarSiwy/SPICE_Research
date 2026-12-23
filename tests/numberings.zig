@@ -381,7 +381,7 @@ test "a lane of a batch on the matrix of RC wires has the bits of its run alone,
                 _ = try direct.factor(member, one, .{ .jacobian = own, .jacobian_step = &.{} }, accuracy, gpa, &pool, .w1);
                 try direct.solve(member, one, x, gpa, &pool, .w1);
                 try testing.expectEqual(lane == 2, one.member.sparse_lu.lanes.?.refused[0]);
-                try testing.expectEqual(lane == 2, many.sparse_lu.lanes.?.refused[lane]);
+                try testing.expectEqual(lane == 2, many.member.sparse_lu.lanes.?.refused[lane]);
                 try testing.expect(!many.singular()[lane] and !one.singular()[0]);
                 try testing.expectEqual(@as(u64, @bitCast(one.growth()[0])), @as(u64, @bitCast(many.growth()[lane])));
                 for (x, 0..) |want, row| try testing.expectEqual(@as(u64, @bitCast(want)), @as(u64, @bitCast(rhs[laneIndex(row, lane, lane_count)])));
