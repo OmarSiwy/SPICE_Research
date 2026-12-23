@@ -41,7 +41,7 @@ const vectors = 20;
 
 /// The least entries a held factor's sweeps have been seen to read, as a
 /// share of the matrix's off the diagonal: what `mayPay` grants it unseen.
-const least_entries = 0.8;
+const least_entries = 0.75;
 
 /// An exact factor with its two solves, in the form every price of a factor
 /// has. No machine's numbers, unlike the planner's (`cost.hostFactor`).
@@ -88,7 +88,7 @@ test "a thick factor is held, a thin one made anew, by their counts" {
     // Oracle: the prices by hand. 5,000 unknowns, 28,000 entries: a direction's product
     // and vectors take 9,240 + 35,000 ns, six of them 265,440. 24 million pairs and
     // 300,000 entries cost 4,440,000 ns exactly; 40,000 entries of the held sweeps add
-    // 108,000, the 18,400 it is granted unseen 49,680. The same matrix at 1.5 million
+    // 108,000, the 17,250 it is granted unseen 46,575. The same matrix at 1.5 million
     // pairs and 28,000 entries costs 336,700: worth a trial, and less than the held one.
     var features: Features = .{ .family = .transient, .unknowns = 5_000, .devices = 10_000, .jacobian_nonzeros = 28_000, .factor_nonzeros = 300_000, .newton_iterations = 300, .factor_pairs = 24_000_000, .critical_path_depth = 300, .widest_front = 200 };
     try testing.expectApproxEqRel(@as(f64, 4_440_000), price(&features).exact, 1e-12);
@@ -102,8 +102,8 @@ test "a thick factor is held, a thin one made anew, by their counts" {
     try testing.expectApproxEqRel(@as(f64, 336_700), price(&features).exact, 1e-12);
     try testing.expect(mayPay(&features));
     try testing.expect(!pays(&features));
-    // Under the 1,294,476 pairs that the 315,120 ns of the grant buy: not worth a trial.
-    features.factor_pairs = 1_270_000;
+    // Under the 1,264,904 pairs that the 312,015 ns of the grant buy: not worth a trial.
+    features.factor_pairs = 1_250_000;
     try testing.expect(!mayPay(&features));
     // In lanes: 0.8 ns an operation and 9 an unknown.
     features.rows_in_lanes = true;

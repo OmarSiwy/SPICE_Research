@@ -2457,6 +2457,18 @@ judged, once, against `main`'s choice on the same tree, back to back:
 
 If (1) or (3) fails, the failure is reported and no other constants are chosen on the unseen circuits.
 
+**The constants, and two amendments, committed before the judged run.** By the fit's own runs (`prices.py`,
+`logs/collect-fit-*.json`: 36 circuits, at home and on a Xeon 6975P-C, which agree to a tenth in the ratio of
+the two solvers): exact, 6.4 ns an entry and 0.105 a pair for 2.8 and 0.25 (within 0.81 to 1.26 of the measured
+times of the thick matrices; the thin factor in lanes keeps its prices); a direction 0.45 ns an entry of the sweeps
+and 0.33 an entry of the matrix for 1.7 and 1.4, the vectors as they were, 7 ns an unknown, which now
+holds the making of the factors as well. Held anew: `mesh_100`, `logic_1k`, `logic_1k_t50`; left exact though the
+held one is a little quicker: `logic_1k_rc` (1.28 in the two regions), `sram_1k` and `sram_10k` (1.05, whole runs level).
+*First amendment:* one constant more. The trial of a held factor ran wherever a factor without a single entry would
+pay; at the new prices it would run on `sram_10k` for nothing (some 15 ms). It is now granted 0.75 of the
+matrix's entries off the diagonal, the least seen (`sram_100`, 0.76). *Second:* `digital_pll@10`, `digital_pll@30`, `caravel_clocking@10`
+and `caravel_clocking@30` run beside the judged ones, for information: long steps, where a price decides in the run.
+
 **Beside it, before HF4 is relied on at long steps** (the lead's, on the matrix agent's
 warning; written before its run). In the research program a factor of a solve's whole matrix leaves 2.0% of
 ngspice's own rms error more on `digital_pll@30` than the form without one. The core
@@ -2469,7 +2481,7 @@ undecided, and said so. The held factor is pinned, so that no length turns exact
 question; the same 120 pairs with the program's own choice say what it does today.
 On a miss renewal goes off for long steps until its cause is known.
 
-**Met: with renewal the error is smaller** (240 runs each way, all complete, `logs/renewal-*.jsonl`; ngspice's own
+**Met: with renewal the error is smaller** (480 runs in all, every one complete, `logs/renewal-*.jsonl`; ngspice's own
 rms error there 0.03444 V, the exact solver's in the research program 0.03493; the reference still moved by 0.53%):
 
 | `digital_pll@30`, 120 runs each | mean rms error, V | with renewal, of ngspice's own | directions a run | fallbacks | run, ms |
