@@ -276,3 +276,5 @@ The last row is nought by construction: a device keeps its conductances and char
 
 Second try, committed before its run: (1) alone, and with `low` = 0.05, 0.1, 0.2, 0.4 V; (2) dropped. Same line, same cases.
 
+**Second result, 21:35 (`logs/wr-budget2.txt`): `low=0.2` is taken.** Up to 0.2 V every setting stands (at most 0.185 of the limit, `opamp_open`); 0.4 V does not (0.28). No step or rejection moves on 25 circuits, iterations within 0.4%. Evaluations: `digital_pll` and `caravel_clocking` 0.58, `sram_10k` 0.62, `logic_10k` 0.68, `ring_10k` 0.69, `tran_chain_10k` 0.83. Ground alone gives 0.93 on `logic_10k`, not the 43% that broke there: with ground gone, another row of the same device breaks nearly as soon. Next, once, the twelve unseen circuits.
+
