@@ -8,15 +8,17 @@
 // bench: tran
 // hooks: transient
 // term: evaluations, factor, solve, assembly, bound
-// options: tau=3e-4 (V); longest=8 (in ngspice's longest steps); wake=1 (of tau); foresee=2 (a curve may miss its next point by
+// options: tau=5e-4 (V); longest=8 (in ngspice's longest steps); wake=0.5 (of tau); foresee=1.5 (a curve may miss its next point by
 //          so many tau); reject=3; edge=0.02 (V, the same as tau for steps under floor: ngspice's longest step over floor=1); 
 //          least=8 (no step under 1/8 of ngspice's longest for an edge's sake); settle=1e-3 (V, Newton's last update); damp=2; grip=1 (0: a resting net is taken as held by
 //          nothing); cut=0.001 (of the thinned factor); ramp=16 (ticks from corner to corner of a moving
 //          source, at least); unit=64 (nodes of a
 //          net that steps as one); fit=1 (damped rule for stiff wires; 2: for channels too;
-//          0: none); damping=0.0625; gain=1 (a net is told more
-//          closely by gain times what the gates on it amplify, to the gain_power=1; 0: not); third=3 (stiffness up to
+//          0: none); damping=0.0625; gain=0 (1: a net is told more
+//          closely by gain times what the gates on it amplify, to the gain_power=1); third=3 (stiffness up to
 //          which currents are integrated to third order; 0: the trapezoid);
+//          together=0 (1: every net on the shortest step of all, as ngspice);
+//          under_way=1 (up to so many times closer a net that moves by over 10 tau a step);
 //          linear=1e-5 (of the largest update, where a tick's solve stops); doubt=0 (share of the last miss that a smaller one cannot undo); mesh_tau=1 (of tau, for the curves of a supply mesh); mesh=1 (0: every node of a supply mesh on its own step); held=1 (0: evaluate before the first solve
 //          of a tick); forecast=2 (1: without their own capacitance; 0: a mesh visits its
 //          transistors);
@@ -53,7 +55,8 @@ struct Knot { double t, x; bool corner; double d1 = 0, d2 = 0, t1 = 0; int order
 struct Clocks {
     Run& run;
     const Circuit& c;
-    const double tau, longest, wake, foresee, reject, settle, grip, cut, edge, floor_length, least_length, repay, mesh_tau, doubt, linear, third, damping, weigh_gain, gain_power;
+    const double tau, longest, wake, foresee, reject, settle, grip, cut, edge, floor_length, least_length, repay, mesh_tau, doubt, linear, third, damping, weigh_gain, gain_power, under_way;
+    const bool together;
     const int damp, ramp, most_unit, fit, whole_mesh, first_held, forecast, rounds;
     static const int fine = 1024;                       // ticks in ngspice's longest step
 
@@ -94,8 +97,8 @@ struct Clocks {
     double lu_products = 0, lu_entries = 0, sweep_entries = 0, product_entries = 0, vector_entries = 0, unit_visits = 0;
     long sweeps = 0, factors = 0, unsettled = 0;
 
-    explicit Clocks(Run& r) : run(r), c(r.circuit), tau(r.option("tau", 3e-4)), longest(r.option("longest", 8)), wake(r.option("wake", 1)),
-        foresee(r.option("foresee", 2)), reject(r.option("reject", 3)), settle(r.option("settle", 1e-3)), grip(r.option("grip", 1)), cut(r.option("cut", .001)), edge(r.option("edge", 2e-2)), floor_length(r.longest_step / r.option("floor", 1)), least_length(r.longest_step / r.option("least", 8)), repay(r.option("repay", 1)), mesh_tau(r.option("mesh_tau", 1)), doubt(r.option("doubt", 0)), linear(r.option("linear", 1e-5)), third(r.option("third", 3)), damping(r.option("damping", 1. / 16)), weigh_gain(r.option("gain", 1)), gain_power(r.option("gain_power", 1)),
+    explicit Clocks(Run& r) : run(r), c(r.circuit), tau(r.option("tau", 5e-4)), longest(r.option("longest", 8)), wake(r.option("wake", .5)),
+        foresee(r.option("foresee", 1.5)), reject(r.option("reject", 3)), settle(r.option("settle", 1e-3)), grip(r.option("grip", 1)), cut(r.option("cut", .001)), edge(r.option("edge", 2e-2)), floor_length(r.longest_step / r.option("floor", 1)), least_length(r.longest_step / r.option("least", 8)), repay(r.option("repay", 1)), mesh_tau(r.option("mesh_tau", 1)), doubt(r.option("doubt", 0)), linear(r.option("linear", 1e-5)), third(r.option("third", 3)), damping(r.option("damping", 1. / 16)), weigh_gain(r.option("gain", 0)), gain_power(r.option("gain_power", 1)), under_way(r.option("under_way", 1)), together(r.option("together", 0)),
         damp(r.option("damp", 2)), ramp(r.option("ramp", 16)), most_unit(r.option("unit", 64)), fit(r.option("fit", 1)), whole_mesh(r.option("mesh", 1)), first_held(r.option("held", 1)), forecast(r.option("forecast", 2)), rounds(r.option("rounds_of_wakes", 2)), rule(ReplayBudget::of(r)) {}
 
     // ---- time ----
@@ -773,7 +776,9 @@ struct Clocks {
                 int best;
                 for (int n : unit[u]) {
                     worst = std::max(worst, missed(n));
-                    far = std::min(far, reach_of(n, h, (mesh[n] ? mesh_tau * tau : tau) / gain[u], best)); next_order[n] = best;
+                    // A net under way is told more closely than one at rest: on an edge the longest step holds it anyway.
+                    const double moved = std::fabs(lane.x[n] - knots[n].back().x), closer = std::min(under_way, 1 + moved / (10 * tau));
+                    far = std::min(far, reach_of(n, h, (mesh[n] ? mesh_tau * tau : tau) / gain[u] / closer, best)); next_order[n] = best;
                     edge_far = std::min(edge_far, reach_of(n, h, edge, best));
                 }
                 const double full = std::max(h, std::min(want[u], 4 * h));
@@ -811,12 +816,14 @@ struct Clocks {
             for (size_t k = 0; k < units_in.size(); k++) { const int u = units_in[k]; want[u] = length[k]; due[u] = end_of_step(to, want[u]); }
             for (int n : bent_nodes) { const int u = unit_of[n]; want[u] = std::min(run.longest_step / 8, next_corner < corner.size() ? (corner[next_corner] - corner[next_corner - 1]) / ramp : 1); due[u] = end_of_step(to, want[u]); }
             for (int u : asked) if (!in_unit[u]) due[u] = std::min(due[u], end_of_step(to, floor_length));
+            if (together) { Tick first = end; for (Tick d : due) first = std::min(first, d); for (Tick& d : due) d = first; }
             for (int n : rows_) { aim(n, time_of(due[unit_of[n]]) - now, next_order[n]); draw(n); }
             for (int n : rows_) expect(n, now);
             for (int e : active) if (e < devices) leave_word(e, now);
             if (weigh_gain) for (int u : units_in) if (!hangs[u]) gain[u] = std::max(1., weigh_gain * std::pow(gain_of(u, want[u]), gain_power));
             for (int n : rows_) off0[n] = off1[n] = 0;
             before = to;
+            kept_ticks.push_back(to);
         }
         if (say) {
             for (int kind = 0; kind < 2; kind++) for (int m = 0; m < 2; m++) {
@@ -854,12 +861,17 @@ struct Clocks {
     void show(const std::string& name) {
         for (int n = 1; n < c.nodes; n++) if (c.node_names[n] == name) for (const Knot& k : knots[n]) std::fprintf(stderr, "knot %s %.6g %.6g%s\n", name.c_str(), k.t * 1e9, k.x, k.corner ? " corner" : "");
     }
-    // Every node read off its own knots at four times in a longest step and at the corners.
+    std::vector<Tick> kept_ticks;
+    // Every node read off its own knots at every tick, and at four times in a longest step.
     void publish() {
         run.published.clear();
         std::vector<size_t> place(c.nodes, 0);
         double t0 = 0;
-        for (Tick k = fine / 4; k <= corner_tick.back(); k += fine / 4) {
+        std::vector<Tick> times = kept_ticks;
+        for (Tick k = fine / 4; k <= corner_tick.back(); k += fine / 4) times.push_back(k);
+        std::sort(times.begin(), times.end());
+        times.erase(std::unique(times.begin(), times.end()), times.end());
+        for (Tick k : times) {
             Point p;
             p.time = time_of(k); p.h = p.time - t0; t0 = p.time;
             p.x.assign(c.nodes, 0);
