@@ -148,18 +148,6 @@ comptime {
     }
 }
 
-/// Per query of `session`, the noise sources of its circuit's devices that it
-/// leaves out: none for an analysis that reads no noise. `run` reports them,
-/// and a front end can ask before it runs. Lives in `arena`.
-pub fn omittedNoise(arena: Allocator, session: Session) Allocator.Error![]const []const device.Omission {
-    const every = try device.omittedNoise(arena, session.circuit);
-    const lists = try arena.alloc([]const device.Omission, session.queries.len);
-    for (lists, session.queries) |*list, query| list.* = switch (@as(analyses.Tag, @fromBackingInt(query.analysis))) {
-        inline else => |tag| if (comptime analyses.Module(tag).requires.contains(.noise_definitions)) every else &.{},
-    };
-    return lists;
-}
-
 /// The state `sched.run` hands back to the spine for each step: the
 /// session, the topology built by the symbolic step, and the per-row
 /// tables batches write. A batch writes only its own rows.
@@ -416,6 +404,18 @@ const Spine = struct {
         }
     }
 };
+
+/// Per query of `session`, the noise sources of its circuit's devices that it
+/// leaves out: none for an analysis that reads no noise. `run` reports them,
+/// and a front end can ask before it runs. Lives in `arena`.
+pub fn omittedNoise(arena: Allocator, session: Session) Allocator.Error![]const []const device.Omission {
+    const every = try device.omittedNoise(arena, session.circuit);
+    const lists = try arena.alloc([]const device.Omission, session.queries.len);
+    for (lists, session.queries) |*list, query| list.* = switch (@as(analyses.Tag, @fromBackingInt(query.analysis))) {
+        inline else => |tag| if (comptime analyses.Module(tag).requires.contains(.noise_definitions)) every else &.{},
+    };
+    return lists;
+}
 
 /// The analysis tag of the analysis file named `name`, for `core.Query.analysis`.
 pub fn tagOf(comptime name: []const u8) u16 {
