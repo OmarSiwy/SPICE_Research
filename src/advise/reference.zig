@@ -154,7 +154,9 @@ fn timed(gpa: Allocator, io: std.Io, circuit: *const Circuit, kind: Kind, thread
     var arena_state: std.heap.ArenaAllocator = .init(gpa);
     defer arena_state.deinit();
     const arena = arena_state.allocator();
-    const session = try sessionOf(arena, circuit, kind, machine);
+    var session = try sessionOf(arena, circuit, kind, machine);
+    // The row is for this many threads, whatever count the machine's rows would choose.
+    session.overrides.threads = threads;
     const extent = (try extents.extentOf(gpa, arena, session, session.queries[0])).?;
     const planned = try run.preview(gpa, arena, io, session);
     if (planned.refusal != null) return error.ReferenceFailed;

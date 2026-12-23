@@ -30,6 +30,7 @@
 //!     - `pub const InitError`
 //!     - `pub fn init(gpa: Allocator, io: std.Io, worker_count: u32) InitError!Pool`
 //!     - `pub fn deinit(pool: *Pool, gpa: Allocator) void`
+//!     - `pub fn first(pool: Pool, worker_count: u32) Pool`
 //!     - `pub fn workerCount(pool: Pool) u32`
 //!     - `pub fn awake(pool: Pool) bool`
 //!     - `pub fn run(pool: *Pool, chunk_count: u32, context: anytype, comptime function: anytype) void`
@@ -99,6 +100,16 @@ pub const Pool = struct {
         gpa.free(pool.shared.groups);
         gpa.destroy(pool.shared);
         pool.* = undefined;
+    }
+
+    /// The first `worker_count` workers of this pool as a pool of their own:
+    /// its runs leave the others asleep. A view: it starts no thread, must
+    /// not be deinitialised or outlive `pool`, and the two never run at once.
+    /// Asserts that `pool` has that many workers.
+    pub fn first(pool: Pool, worker_count: u32) Pool {
+        assert(worker_count >= 1);
+        assert(worker_count <= pool.workerCount());
+        return .{ .io = pool.io, .threads = pool.threads[0 .. worker_count - 1], .shared = pool.shared };
     }
 
     /// Workers in this pool, the calling thread included.
@@ -373,6 +384,12 @@ test "a run wakes the helpers that have a chunk and no other" {
     }
     pool.run(3, &visits, visit);
     try testing.expectEqualSlices(u32, &.{ 21, 21, 1 }, &visits);
+    // The first two as a pool of their own: three chunks, and the third worker takes none.
+    var two = pool.first(2);
+    const before = pool.shared.members[2].entered.load(.seq_cst);
+    two.run(3, &visits, visit);
+    try testing.expectEqualSlices(u32, &.{ 22, 22, 2 }, &visits);
+    try testing.expectEqual(before, pool.shared.members[2].entered.load(.seq_cst));
 }
 
 test "the caller runs the blocks of helpers that never came" {

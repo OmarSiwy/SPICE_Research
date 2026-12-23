@@ -15,6 +15,7 @@ const std = @import("std");
 const testing = std.testing;
 const Allocator = std.mem.Allocator;
 const core = @import("core");
+const device = @import("device");
 const exec = @import("exec");
 const probe = @import("probe");
 const output = @import("output");
@@ -29,7 +30,6 @@ const Circuit = core.circuit.Circuit;
 
 /// A host with no card: every plan runs on the CPU.
 const machine: plan.machine.Machine = .{ .host = .{ .name = "test host" } };
-
 
 /// One row of the collection's matrix for one analysis: the requirement
 /// codes its file's box names that a formulation answers for, and the mark
@@ -174,6 +174,63 @@ test "the result is written as CSV and as a raw file through the output layer an
     }
 }
 
+test "a run on sixteen workers whose plan says four wakes four, with the same bytes; a pin overrides it" {
+    // Oracle: the words of the pool itself: `entered` of a member is the last run a block of
+    // its was taken in, by it or in its place, so a worker no run ever counted still has 0.
+    // The rows are written so that four threads are the cheapest: 100 us alone, 25 on four,
+    // 50 on sixteen. The bytes are those of a pool of one.
+    const gpa = testing.allocator;
+    const count = 16 * exec.chunk_len;
+    var circuit = built: {
+        var builder: core.circuit.Builder = try .init(gpa, .{ .nodes = 2, .name_bytes = 2, .voltage_sources = 1, .batches = 1 });
+        errdefer builder.deinit();
+        const a = builder.node("a");
+        const b = builder.node("b");
+        builder.voltageSource(a, core.circuit.ground, 1);
+        const batch = try device.card(&builder, .rt, .{}, count);
+        for (0..count) |index| batch.instance(&builder, if (index % 2 == 0) .{ a, b } else .{ b, core.circuit.ground }, .{ .r0 = 1e3 });
+        break :built try builder.finish();
+    };
+    defer circuit.deinit();
+    const four: plan.machine.Machine = .{ .host = .{
+        .name = "four of sixteen",
+        .cores = .{ .value = 16, .evidence = .measured },
+        .models = &.{.{
+            .kernel = "rt",
+            .evaluate = &.{.{ .size = count, .microseconds = 100, .evidence = .measured }},
+            .scaling = &.{ .{ .threads = 4, .gain = 4, .evidence = .measured }, .{ .threads = 16, .gain = 2, .evidence = .measured } },
+        }},
+    } };
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    var expected: ?[]const f64 = null;
+    for ([_]struct { pool: u32, pin: ?u32, woken: u32 }{
+        .{ .pool = 1, .pin = null, .woken = 1 },
+        .{ .pool = 16, .pin = null, .woken = 4 },
+        .{ .pool = 16, .pin = 16, .woken = 16 },
+        .{ .pool = 16, .pin = 2, .woken = 2 },
+        .{ .pool = 3, .pin = null, .woken = 3 },
+    }) |case| {
+        var pool: exec.Pool = try .init(gpa, testing.io, case.pool);
+        defer pool.deinit(gpa);
+        var ledger: probe.Ledger = try .init(gpa, case.pool, 1);
+        defer ledger.deinit(gpa);
+        const report = try run.run(gpa, arena.allocator(), testing.io, &pool, &ledger, .{
+            .circuit = &circuit,
+            .queries = &.{.{ .analysis = run.tagOf("op"), .params = 0 }},
+            .parameters = .{ .op = &.{.{}} },
+            .machine = &four,
+            .overrides = .{ .threads = case.pin },
+        });
+        try testing.expectEqual(sched.Status.complete, report.statuses[0]);
+        try testing.expectEqual(case.pin orelse 4, report.plans[0].?.where.threads);
+        for (pool.shared.members[1..], 1..) |*member, worker| {
+            try testing.expectEqual(worker < case.woken, member.entered.load(.seq_cst) != 0);
+        }
+        if (expected) |bytes| try expectSameBits(bytes, report.results[0].data) else expected = report.results[0].data;
+    }
+}
+
 test "the plan printed for the slice names technique, solvers, backend, lane width and threads, each with a reason" {
     // Oracle: the lines written by hand from the plan's rules: charge/flux MNA and Newton
     // are the reference path; sparse LU with replay is too, exact class, since a circuit
@@ -200,7 +257,7 @@ test "the plan printed for the slice names technique, solvers, backend, lane wid
         "initialiser    continuation                 exact      the features do not admit the alternative\n",
         "evaluate       cpu                          exact      the machine file lists no card\n",
         "factor         cpu                          exact      the machine file lists no card\n",
-        "threads        1 as advice                  exact      no measured row; the build's default\n",
+        "threads        1                            exact      no measured row; the build's default\n",
         " ms  a model without a row, at a default an output\n",
         "exact      the binding model has no row; a fallback price and the build's default\n",
     };
