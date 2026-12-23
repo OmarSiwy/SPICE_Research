@@ -208,7 +208,7 @@ const Spine = struct {
         assert(pattern == sched.PatternId.from(0));
         assert(spine.topology == null);
         const scope = probe.begin(spine.io);
-        spine.topology = Topology.init(spine.gpa, spine.session) catch |err| switch (err) {
+        spine.topology = Topology.init(spine.gpa, whole_pool orelse &spine.solo[worker], spine.session) catch |err| switch (err) {
             error.StructurallySingular => {
                 spine.structurally_singular = true;
                 return;

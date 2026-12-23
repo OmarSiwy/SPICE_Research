@@ -46,10 +46,15 @@
 //! - `pub const Laying = enum`: how the assembly's tables are laid.
 //! - `pub const Blocks = enum`: when a step of a stage that replays reads the transistors' blocks.
 //! - `pub const Wanted = struct`: what a session asks of its system.
+//! - `pub const Begun = struct`: a system whose patterns stand and whose tables do not yet.
+//!     - `pub fn factored(begun: *const Begun) core.pattern.Pattern`
+//!     - `pub fn deinit(begun: *Begun, gpa: Allocator) void`
+//!     - `pub fn finish(begun: *Begun, gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout) Allocator.Error!System`
 //! - `pub fn unknowns(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout) Allocator.Error!System`
 //! - `pub fn staticUnknowns(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout) Allocator.Error!System`
 //! - `pub fn reduce(system: *System, gpa: Allocator, circuit: *const Circuit) Allocator.Error!bool`
 //! - `pub fn systemOf(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, wanted: Wanted) Allocator.Error!System`
+//! - `pub fn begin(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, wanted: Wanted) Allocator.Error!Begun`
 //! - `pub fn stampLinear(system: *const System, circuit: *const Circuit, stage: assembly.Stage, planes: *Planes, volts: []const f64, pool: *exec.Pool, width: exec.Width, site: assembly.Site) void`
 //! - `pub fn assemble(system: *const System, stage: assembly.Stage, planes: *Planes, x: []const f64, pool: *exec.Pool, width: exec.Width, site: assembly.Site) void`
 //! - `pub fn capacitance(system: *const System, stage: assembly.Stage, planes: *Planes, pool: *exec.Pool, width: exec.Width) void`
@@ -83,6 +88,7 @@ const none = contributed.none;
 const Reduced = @import("mna/reduced.zig").Reduced;
 const reducedOf = @import("mna/reduced.zig").of;
 const reducedTable = @import("mna/reduced.zig").tableOf;
+const splitOf = @import("mna/reduced.zig").splitOf;
 const pulled = @import("mna/pulled.zig");
 const Tables = pulled.Tables;
 const linearised = @import("mna/passive.zig").Linearised;
@@ -265,6 +271,50 @@ pub const Companion = struct {
     history: []const f64,
 };
 
+/// A system whose patterns stand and whose tables do not yet (`begin`).
+pub const Begun = struct {
+    arena: std.heap.ArenaAllocator,
+    entries: contributed.Entries,
+    /// `G`'s pattern and the slot of each entry.
+    both: core.pattern.Located,
+    /// The slot of `C`'s pattern of each entry that `C` stamps, and that pattern.
+    charged: []u32,
+    inner: core.pattern.Subset,
+    split: ?solver.linear.reduction.Reduction,
+    wanted: Wanted,
+
+    /// The pattern the linear solver factors. Valid until `deinit`, and after `finish` as long as the system.
+    pub fn factored(begun: *const Begun) core.pattern.Pattern {
+        return if (begun.split) |*split| split.pattern else begun.both.pattern;
+    }
+
+    /// Frees what `begin` made, unless it was finished.
+    pub fn deinit(begun: *Begun, gpa: Allocator) void {
+        if (begun.split) |*split| split.deinit();
+        begun.arena.deinit();
+        begun.release(gpa);
+    }
+
+    /// The system, of the circuit and layout given to `begin`: it takes over
+    /// the patterns and frees the rest. On an error nothing is taken.
+    /// Reads `factored` and writes nothing of it.
+    pub fn finish(begun: *Begun, gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout) Allocator.Error!System {
+        const system = try finished(begun, gpa, circuit, layout);
+        begun.release(gpa);
+        return system;
+    }
+
+    // ---- private ----
+
+    /// What only the build reads.
+    fn release(begun: *Begun, gpa: Allocator) void {
+        begun.entries.deinit();
+        gpa.free(begun.both.slots);
+        gpa.free(begun.charged);
+        begun.* = undefined;
+    }
+};
+
 /// Builds the system of `circuit` on the device layout `layout`: the
 /// unknown table, both patterns and every pull map. Allocates into the
 /// system's own arena, with scratch from `gpa` freed before it returns.
@@ -301,74 +351,27 @@ pub fn reduce(system: *System, gpa: Allocator, circuit: *const Circuit) Allocato
 /// no planes of it may ask for that form (`restingJacobian` reads it without).
 /// Whether it was reduced says `System.reduced`. Caller owns the result and must `deinit` it.
 pub fn systemOf(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, wanted: Wanted) Allocator.Error!System {
+    var begun = try begin(gpa, circuit, layout, wanted);
+    errdefer begun.deinit(gpa);
+    return begun.finish(gpa, circuit, layout);
+}
+
+/// The first half of `systemOf`: the patterns, on which an order can be
+/// found while the second half lays out the tables. The caller owns the
+/// result, and must `finish` or `deinit` it.
+pub fn begin(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, wanted: Wanted) Allocator.Error!Begun {
     var arena: std.heap.ArenaAllocator = .init(gpa);
     errdefer arena.deinit();
-    const memory = arena.allocator();
-    const n = circuit.unknown_count;
-    const voltage = try memory.alloc(bool, n);
-    for (voltage, 0..) |*is_voltage, unknown| is_voltage.* = unknown < circuit.nodeCount();
-    const sources = circuit.voltage_sources;
-    const source_rows = try memory.alloc(u32, sources.volts.len);
-    for (source_rows, 0..) |*row, k| row.* = @intCast(sources.first_branch.index() + k);
-
     var entries: contributed.Entries = try .init(gpa, circuit, layout, wanted.charges);
-    defer entries.deinit();
+    errdefer entries.deinit();
     // `G`'s pattern holds `C`'s: one build gives every entry its slot of `G`.
-    const both = try core.pattern.locate(memory, gpa, n, .{ entries.ends(), .{ .rows = &.{}, .columns = &.{} } });
-    defer gpa.free(both.slots);
-    const device_slots = both.slots[0..entries.device_count];
+    const both = try core.pattern.locate(arena.allocator(), gpa, circuit.unknown_count, .{ entries.ends(), .{ .rows = &.{}, .columns = &.{} } });
+    errdefer gpa.free(both.slots);
     const charged = try entries.charged(gpa, both.slots);
-    defer gpa.free(charged);
-    const inner = try core.pattern.subset(memory, gpa, both.pattern, charged);
-    const linear_values = try memory.dupe(f64, entries.values);
-    const conductance: Matrix = try matrixOf(memory, both.pattern, try entries.pull(memory, memory, gpa, layout, circuit, .g, .step_size, device_slots, both.pattern.slotCount()), both.slots[entries.device_count..][0..entries.conductance_count], linear_values[0..entries.conductance_count]);
-    const capacitance_matrix: Matrix = try matrixOf(memory, inner.pattern, try entries.pull(memory, memory, gpa, layout, circuit, .c, .step_size, charged[0..entries.device_count], inner.pattern.slotCount()), charged[entries.device_count..], linear_values[entries.conductance_count..]);
-    const capacitance_iteration = try entries.pull(memory, memory, gpa, layout, circuit, .c, .iteration, charged[0..entries.device_count], inner.pattern.slotCount());
-    // Only its terms are kept: `jacobian` names them.
-    const conductance_iteration = try entries.pull(memory, gpa, gpa, layout, circuit, .g, .iteration, device_slots, both.pattern.slotCount());
-    defer gpa.free(conductance_iteration.segment_starts);
-    const jacobian = try pulled.jacobianOf(memory, gpa, conductance_iteration, capacitance_iteration, inner.outer_slots);
-    const stepped = try steppedSlots(memory, gpa, both.pattern, &.{ .{ conductance, null }, .{ capacitance_matrix, inner.outer_slots } });
-    const currents: Pulls = .{ .step = try contributed.rowPull(memory, gpa, circuit, layout, .f, .step_size), .iteration = try contributed.rowPull(memory, gpa, circuit, layout, .f, .iteration) };
-    const charge_pulls: Pulls = if (wanted.charges) .{ .step = try contributed.rowPull(memory, gpa, circuit, layout, .q, .step_size), .iteration = try contributed.rowPull(memory, gpa, circuit, layout, .q, .iteration) } else none: {
-        const starts = try memory.alloc(u32, @as(usize, n) + 1);
-        @memset(starts, 0);
-        const nothing: PullMap = .{ .segment_starts = starts, .terms = &.{} };
-        break :none .{ .step = nothing, .iteration = nothing };
-    };
-    const rows = try pulled.rowsTable(memory, gpa, stepped, currents.iteration, charge_pulls.iteration, layout.cell_count, wanted.laying);
-    var reduced = if (wanted.reduced) try reducedOf(memory, gpa, circuit, both.pattern, jacobian, rows, layout.cell_count, wanted.laying) else null;
-    errdefer if (reduced) |*made| made.deinit();
-    const whole: Tables = try .init(memory, if (reduced == null) try pulled.wholeTable(memory, gpa, jacobian, both.pattern.slotCount(), layout.cell_count, wanted.laying) else .empty, rows);
-    const partials = if (reduced) |*part| &part.tables else &whole;
-    const replayed: ?Tables = if (wanted.charges and layout.blocked.len > 0 and (wanted.blocks == .always or wanted.blocks == .where_less and partials.scattered())) made: {
-        const terms = try pulled.blockedOf(memory, gpa, circuit, layout, both.pattern.slotCount(), device_slots, &entries);
-        const row_terms = try pulled.blockedRowsOf(memory, gpa, circuit, layout);
-        const block_rows = try pulled.rowsTable(memory, gpa, stepped, row_terms[0], row_terms[1], layout.cell_count, wanted.laying);
-        const block_matrix = if (reduced) |*part| try reducedTable(memory, gpa, &part.split, terms, both.pattern.slotCount(), layout.cell_count, wanted.laying) else try pulled.wholeTable(memory, gpa, terms, both.pattern.slotCount(), layout.cell_count, wanted.laying);
-        break :made try .init(memory, block_matrix, block_rows);
-    } else null;
-    const step_charges = try pulled.productOf(memory, gpa, try steppedSlots(memory, gpa, inner.pattern, &.{.{ capacitance_matrix, null }}), wanted.laying);
-    // Last: the arena is copied into the result, so nothing may allocate after it.
-    return .{
-        .arena = arena,
-        .unknown_count = n,
-        .voltage = voltage,
-        .conductance = conductance,
-        .capacitance = capacitance_matrix,
-        .capacitance_slots = inner.outer_slots,
-        .capacitance_iteration = capacitance_iteration,
-        .jacobian = jacobian,
-        .currents = currents,
-        .charges = charge_pulls,
-        .source_rows = source_rows,
-        .stepped = stepped,
-        .zero_cell = layout.cell_count,
-        .whole = whole,
-        .replayed = replayed,
-        .step_charges = step_charges,
-        .reduced = reduced,
-    };
+    errdefer gpa.free(charged);
+    const inner = try core.pattern.subset(arena.allocator(), gpa, both.pattern, charged);
+    const split = if (wanted.reduced) try splitOf(gpa, circuit, both.pattern) else null;
+    return .{ .arena = arena, .entries = entries, .both = both, .charged = charged, .inner = inner, .split = split, .wanted = wanted };
 }
 
 /// The stamp-linear stage: fills the step-size planes of one lane batch
@@ -581,6 +584,71 @@ comptime {
 }
 
 // ---- private ----
+
+/// The body of `Begun.finish`.
+fn finished(begun: *Begun, gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout) Allocator.Error!System {
+    const memory = begun.arena.allocator();
+    const wanted = begun.wanted;
+    const both = &begun.both;
+    const inner = &begun.inner;
+    const charged = begun.charged;
+    const device_slots = both.slots[0..begun.entries.device_count];
+    const n = circuit.unknown_count;
+    const voltage = try memory.alloc(bool, n);
+    for (voltage, 0..) |*is_voltage, unknown| is_voltage.* = unknown < circuit.nodeCount();
+    const sources = circuit.voltage_sources;
+    const source_rows = try memory.alloc(u32, sources.volts.len);
+    for (source_rows, 0..) |*row, k| row.* = @intCast(sources.first_branch.index() + k);
+
+    const linear_values = try memory.dupe(f64, begun.entries.values);
+    const conductance: Matrix = try matrixOf(memory, both.pattern, try begun.entries.pull(memory, memory, gpa, layout, circuit, .g, .step_size, device_slots, both.pattern.slotCount()), both.slots[begun.entries.device_count..][0..begun.entries.conductance_count], linear_values[0..begun.entries.conductance_count]);
+    const capacitance_matrix: Matrix = try matrixOf(memory, inner.pattern, try begun.entries.pull(memory, memory, gpa, layout, circuit, .c, .step_size, charged[0..begun.entries.device_count], inner.pattern.slotCount()), charged[begun.entries.device_count..], linear_values[begun.entries.conductance_count..]);
+    const capacitance_iteration = try begun.entries.pull(memory, memory, gpa, layout, circuit, .c, .iteration, charged[0..begun.entries.device_count], inner.pattern.slotCount());
+    // Only its terms are kept: `jacobian` names them.
+    const conductance_iteration = try begun.entries.pull(memory, gpa, gpa, layout, circuit, .g, .iteration, device_slots, both.pattern.slotCount());
+    defer gpa.free(conductance_iteration.segment_starts);
+    const jacobian = try pulled.jacobianOf(memory, gpa, conductance_iteration, capacitance_iteration, inner.outer_slots);
+    const stepped = try steppedSlots(memory, gpa, both.pattern, &.{ .{ conductance, null }, .{ capacitance_matrix, inner.outer_slots } });
+    const currents: Pulls = .{ .step = try contributed.rowPull(memory, gpa, circuit, layout, .f, .step_size), .iteration = try contributed.rowPull(memory, gpa, circuit, layout, .f, .iteration) };
+    const charge_pulls: Pulls = if (wanted.charges) .{ .step = try contributed.rowPull(memory, gpa, circuit, layout, .q, .step_size), .iteration = try contributed.rowPull(memory, gpa, circuit, layout, .q, .iteration) } else none: {
+        const starts = try memory.alloc(u32, @as(usize, n) + 1);
+        @memset(starts, 0);
+        const nothing: PullMap = .{ .segment_starts = starts, .terms = &.{} };
+        break :none .{ .step = nothing, .iteration = nothing };
+    };
+    const rows = try pulled.rowsTable(memory, gpa, stepped, currents.iteration, charge_pulls.iteration, layout.cell_count, wanted.laying);
+    const reduced: ?Reduced = if (begun.split) |*split| .{ .split = split.*, .tables = try .init(memory, try reducedTable(memory, gpa, split, jacobian, both.pattern.slotCount(), layout.cell_count, wanted.laying), rows) } else null;
+    const whole: Tables = try .init(memory, if (reduced == null) try pulled.wholeTable(memory, gpa, jacobian, both.pattern.slotCount(), layout.cell_count, wanted.laying) else .empty, rows);
+    const partials = if (reduced) |*part| &part.tables else &whole;
+    const replayed: ?Tables = if (wanted.charges and layout.blocked.len > 0 and (wanted.blocks == .always or wanted.blocks == .where_less and partials.scattered())) made: {
+        const terms = try pulled.blockedOf(memory, gpa, circuit, layout, both.pattern.slotCount(), device_slots, &begun.entries);
+        const row_terms = try pulled.blockedRowsOf(memory, gpa, circuit, layout);
+        const block_rows = try pulled.rowsTable(memory, gpa, stepped, row_terms[0], row_terms[1], layout.cell_count, wanted.laying);
+        const block_matrix = if (reduced) |*part| try reducedTable(memory, gpa, &part.split, terms, both.pattern.slotCount(), layout.cell_count, wanted.laying) else try pulled.wholeTable(memory, gpa, terms, both.pattern.slotCount(), layout.cell_count, wanted.laying);
+        break :made try .init(memory, block_matrix, block_rows);
+    } else null;
+    const step_charges = try pulled.productOf(memory, gpa, try steppedSlots(memory, gpa, inner.pattern, &.{.{ capacitance_matrix, null }}), wanted.laying);
+    // Last: the arena is copied into the result, so nothing may allocate after it.
+    return .{
+        .arena = begun.arena,
+        .unknown_count = n,
+        .voltage = voltage,
+        .conductance = conductance,
+        .capacitance = capacitance_matrix,
+        .capacitance_slots = inner.outer_slots,
+        .capacitance_iteration = capacitance_iteration,
+        .jacobian = jacobian,
+        .currents = currents,
+        .charges = charge_pulls,
+        .source_rows = source_rows,
+        .stepped = stepped,
+        .zero_cell = layout.cell_count,
+        .whole = whole,
+        .replayed = replayed,
+        .step_charges = step_charges,
+        .reduced = reduced,
+    };
+}
 
 /// The Newton matrix at the iterate `x` into `planes.jacobian`, in the form
 /// `planes` asks for, the residual into `planes.residual` and, unless at

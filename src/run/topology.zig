@@ -8,7 +8,7 @@
 //! Contents:
 //! - `pub const Held = struct`: what a held factor is made on.
 //! - `pub const Topology = struct`
-//!     - `pub fn init(gpa: Allocator, session: Session) sparse_lu.Error!Topology`
+//!     - `pub fn init(gpa: Allocator, pool: *exec.Pool, session: Session) sparse_lu.Error!Topology`
 //!     - `pub fn factored(topology: *const Topology) Pattern`
 //!     - `pub fn hold(topology: *Topology, gpa: Allocator, session: Session) Allocator.Error!void`
 //!     - `pub fn extend(topology: *Topology, gpa: Allocator, session: Session) sparse_lu.Error!void`
@@ -17,6 +17,7 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 const core = @import("core");
+const exec = @import("exec");
 const solver = @import("solver");
 const assembly = @import("assembly");
 const techniques = @import("techniques");
@@ -64,10 +65,10 @@ pub const Topology = struct {
 
     /// The topology on the pattern the session's queries need: without the
     /// capacitors where none reads a charge, unless only their slots keep
-    /// the pattern whole. Caller owns it, puts it in its place, then calls `extend`.
-    pub fn init(gpa: Allocator, session: Session) sparse_lu.Error!Topology {
+    /// the pattern whole. Two workers of `pool` halve it, if it has them; `gpa` must take both. Caller owns it, puts it in its place, then calls `extend`.
+    pub fn init(gpa: Allocator, pool: *exec.Pool, session: Session) sparse_lu.Error!Topology {
         const static = admission.readsNoCharge(session.queries);
-        return buildOn(gpa, session, static) catch |err| if (static and err == error.StructurallySingular) buildOn(gpa, session, false) else err;
+        return buildOn(gpa, pool, session, static) catch |err| if (static and err == error.StructurallySingular) buildOn(gpa, pool, session, false) else err;
     }
 
     /// The pattern the direct solvers factor: the whole matrix, or the one without the fixed nodes.
@@ -149,19 +150,27 @@ pub const Topology = struct {
         return if (system.reduced) |*reduced| reduced.split.pattern else system.conductance.pattern;
     }
 
-    fn buildOn(gpa: Allocator, session: Session, static: bool) sparse_lu.Error!Topology {
+    fn buildOn(gpa: Allocator, pool: *exec.Pool, session: Session, static: bool) sparse_lu.Error!Topology {
         var layout: assembly.Layout = try .init(gpa, session.circuit);
         errdefer layout.deinit(gpa);
         const technique = techniques.Module(.charge_flux_mna);
         // The factor's matrix: without the nodes that ideal sources fix, where the whole session allows it (AS1).
         var fixed = try admission.fixedNodes(gpa, session.circuit, session.overrides, session.contract, session.queries);
-        var system = try technique.systemOf(gpa, session.circuit, layout, .{ .charges = !static, .reduced = fixed == .taken_out, .laying = admission.layingOf(session.queries), .blocks = admission.blocksOf(session.overrides, session.contract, session.queries) });
+        var begun = try technique.begin(gpa, session.circuit, layout, .{ .charges = !static, .reduced = fixed == .taken_out, .laying = admission.layingOf(session.queries), .blocks = admission.blocksOf(session.overrides, session.contract, session.queries) });
+        // The order needs the pattern alone, and the assembly's tables nothing of the order.
+        var halves: Halves = .{ .gpa = gpa, .circuit = session.circuit, .layout = layout, .begun = &begun, .pattern = begun.factored() };
+        pool.run(2, &halves, Halves.half);
+        var system = halves.system catch |err| {
+            if (halves.sparse) |*made| made.deinit(gpa) else |_| {}
+            begun.deinit(gpa);
+            return err;
+        };
         errdefer system.deinit();
+        var sparse = try halves.sparse;
+        errdefer sparse.deinit(gpa);
         if (system.replayed == null) layout.dropBlocks();
         if (system.reduced == null and fixed == .taken_out) fixed = .none;
         const pattern = factoredOf(&system);
-        var sparse: sparse_lu.Symbolic = try .init(gpa, pattern, .minimum_degree);
-        errdefer sparse.deinit(gpa);
         // Nested dissection's symbolic step where a pin asks for it or its counts repay it (DECISIONS OR3), at once where no held factor may come first.
         const put_off = session.overrides.ordering == null and admission.mayHold(session.circuit, session.overrides, session.contract, session.queries);
         var dissected = if (put_off) null else try admission.dissectedOf(gpa, pattern, &sparse, session.overrides, session.contract, session.queries);
@@ -170,5 +179,25 @@ pub const Topology = struct {
         errdefer if (lanes) |*made| made.deinit(gpa);
         const dense: ?dense_lu.Symbolic = if (session.overrides.linear == .dense_lu and pattern.unknownCount() <= dense_lu.unknowns_max) try .init(gpa, pattern) else null;
         return .{ .layout = layout, .system = system, .sparse = sparse, .dissected = dissected, .put_off = put_off, .dense = dense, .lanes = lanes, .fixed_nodes = fixed };
+    }
+};
+
+/// The two halves of a build that share nothing but the pattern, one a worker.
+const Halves = struct {
+    gpa: Allocator,
+    circuit: *const core.circuit.Circuit,
+    layout: assembly.Layout,
+    begun: *techniques.Module(.charge_flux_mna).Begun,
+    /// `begun`'s, which its finishing leaves in place.
+    pattern: Pattern,
+    sparse: sparse_lu.Error!sparse_lu.Symbolic = error.OutOfMemory,
+    system: Allocator.Error!techniques.Module(.charge_flux_mna).System = error.OutOfMemory,
+
+    fn half(halves: *Halves, index: u32, _: u32) void {
+        switch (index) {
+            0 => halves.sparse = .init(halves.gpa, halves.pattern, .minimum_degree),
+            1 => halves.system = halves.begun.finish(halves.gpa, halves.circuit, halves.layout),
+            else => unreachable,
+        }
     }
 };

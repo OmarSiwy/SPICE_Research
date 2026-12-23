@@ -13,6 +13,7 @@
 //! - `pub const Reduced = struct`: a reduction and the table that fills its plane.
 //!     - `pub fn deinit(reduced: *Reduced) void`
 //! - `pub fn of(memory: Allocator, gpa: Allocator, circuit: *const Circuit, whole: Pattern, pull: Jacobian, rows: Table, zero: u32, laying: Laying) Allocator.Error!?Reduced`
+//! - `pub fn splitOf(gpa: Allocator, circuit: *const Circuit, whole: Pattern) Allocator.Error!?Reduction`
 //! - `pub fn tableOf(memory: Allocator, gpa: Allocator, split: *const Reduction, pull: Jacobian, slot_count: u32, zero: u32, laying: Laying) Allocator.Error!Table`
 
 const std = @import("std");
@@ -51,13 +52,19 @@ pub const Reduced = struct {
 /// null where no source qualifies or nothing would remain. `zero` is a staged
 /// cell that holds zero. The table lives in `memory`, scratch in `gpa`; caller owns the result and must `deinit` it.
 pub fn of(memory: Allocator, gpa: Allocator, circuit: *const Circuit, whole: Pattern, pull: Jacobian, rows: Table, zero: u32, laying: Laying) Allocator.Error!?Reduced {
-    const sources = try heldBy(gpa, circuit);
-    defer gpa.free(sources);
-    if (sources.len == 0 or 2 * sources.len >= whole.unknownCount()) return null;
-    var split: Reduction = try .init(gpa, whole, sources);
+    var split = try splitOf(gpa, circuit, whole) orelse return null;
     errdefer split.deinit();
     const table = try tableOf(memory, gpa, &split, pull, whole.slotCount(), zero, laying);
     return .{ .split = split, .tables = try .init(memory, table, rows) };
+}
+
+/// The pattern `whole` of `circuit`'s Newton matrix without what the sources
+/// that qualify fix, or null as `of`. Caller owns the result and must `deinit` it.
+pub fn splitOf(gpa: Allocator, circuit: *const Circuit, whole: Pattern) Allocator.Error!?Reduction {
+    const sources = try heldBy(gpa, circuit);
+    defer gpa.free(sources);
+    if (sources.len == 0 or 2 * sources.len >= whole.unknownCount()) return null;
+    return try .init(gpa, whole, sources);
 }
 
 /// The table of the plane of `split`, a reduction of a pattern of `slot_count`
