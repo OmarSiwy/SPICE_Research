@@ -2561,8 +2561,8 @@ the core shoots on all of `x`: the fixed point is the same (it is
 consistent, so the algebraic rows hold), the algebraic columns of `M` are
 harmless (`M - I` has `-1` there), and nothing needs a state selection. The
 derivative of the discrete map is the same recursion on the sensitivity
-columns with each step's own factor: Newton's acceptance keeps the point it
-linearised at, so the last factor of a step is at the converged point
+columns with each step's own factor: the last factor of a step is at the point
+Newton accepted, its last update before the one published (SC10)
 (A08: "the factorisations are those already computed"). An oscillator adds
 the period's column, the weight's own derivative `dw/dT = -w/T`, exact for
 the discrete map, and the phase row `x(0)[entry] = level` (A08's
@@ -3526,9 +3526,8 @@ off to ngspice's 0.11.
 *What else it moved.* The step machine's comparison (T11). A deck that settles
 carries its start's error, so a transient's figures below 1e-3 V taken before
 this may hold some of it.
-*The same in harmonic balance and shooting, not changed:* `src/periodic/balance.zig`,
-`src/periodic/flow.zig` and `src/analysis/pss.zig` also drop the update they
-converge on. ngspice has no case beside them here, and no error was measured.
+*The same in harmonic balance and shooting:* SC10. docs/ARCHITECTURE.md 7.1
+lists every publisher and its point.
 
 **SC9. Which lanes a limiter moved is asked in the chunk that limited them.**
 `limitedLanes` walked every unknown of every limiting transistor, one at a
@@ -3568,6 +3567,77 @@ Alternative: the limit hook saying it itself. It knows, but the generated
 one returns points and no mask, and the hand-written one's mask is dropped
 by `Limit`; that is a change to VerA and to the library's ABI for what is
 left, one comparison an unknown.
+
+**SC10. A periodic solve keeps its last updates.** (Line written before anything was measured.)
+Harmonic balance (`src/periodic/balance.zig`) and shooting's outer loop
+(`src/analysis/pss.zig`) stop at the iterate they linearised at, and so does
+every time step of shooting's period (`src/periodic/flow.zig`): SC8's cause.
+*The line.* On every case of `tests/periodic_truth.zig`, for both solvers: no
+further from the truth than the code before it, worst over the unknowns and
+the period, but for the truth's own doubt; and as many iterations of either
+loop as before. The truth is harmonic balance with more harmonics solved
+fully, checked against the long transient settled at a tight tolerance and
+extrapolated to a step of zero. One case over it and this is not the fix.
+*Result, at the default tolerances, the same iterations of either loop in all ten rows* (volts, the worst node):
+
+| Case | Solver | From the truth, before; now | From its own grid solved fully, before; now |
+|---|---|---|---|
+| `driven` | balance | 1.2e-5; 7.8e-6 | 4.0e-6; 1.7e-9 |
+| | shooting | 1.25e-3; 3.35e-4 | 1.2e-3; 3.5e-7 |
+| `diode` | balance | 7.9e-5; 5.3e-7 | 7.9e-5; 7.5e-8 |
+| | shooting | 1.03e-4; 1.5e-5 | 1.2e-4; 1.0e-9 |
+| `rectifier` | balance | 1.3e-3; 1.3e-3 | 1.5e-12; 2e-15 |
+| | shooting | 4.626e-4; **4.656e-4** | 6.3e-6; 8.4e-11 |
+| `clipper` | balance | 5.6e-3; 5.6e-3 | 1.7e-7; 1.4e-10 |
+| | shooting | 1.07e-3; **1.27e-3** | 9.3e-4; 1.3e-7 |
+| `oscillator` | balance | 5.86e-4; 5.82e-4 | 5.87e-4; 5.82e-4 |
+| | shooting | 8.5e-5; 2.7e-6 | 8.6e-5; 2.2e-11 |
+
+*The line is missed on one row and not decided on another.* The rectifier's
+shooting is 3 uV further from the truth, where the truth is sure to 0.28 uV.
+The clipper's is 0.2 mV further, inside a truth sure only to 0.33 mV. On both,
+Newton's error had the other sign than the steps' and hid part of it: what is
+left is the grid's own error, to 1e-10 and 1e-7 V. Kept all the same: an error
+that depends on where Newton happens to stop is no accuracy to keep, and eight
+rows are nearer or equal. The test allows 1% for it.
+*How.* Harmonic balance adds the step it accepts, and the frequency's. A time
+step of shooting moves its point and its charges as a transient does
+(`T.moveTo`). Shooting's last step moves the start, so it moves the whole
+orbit, one of two ways (`steady.shooting.Moved`), counted before anything is
+allocated. While every step's sensitivities take at most 8 MB a lane
+(`8 n (n + 1) (steps + 1)` bytes: 101 unknowns at 100 steps), `Flow` keeps
+them and nothing is evaluated. Above that one more period is run from the
+moved start without sensitivities: no memory, and two to three Newton
+iterations a step, which `n` solves a step outweigh there, on a card too. At
+1,000 unknowns the kept ones would be 0.8 GB, for a run that needed 24 MB. The
+count is a lane's, never the batch's: a lane's bits do not depend on its
+neighbours; 8 MB and not more, because a batch multiplies it. The row reports
+the way it took (`Steps.moved`), and may ask for one (`pss.Params.moved`).
+*The oscillator's balance kept 0.58 mV:* not Newton's stop but its phase row, SC11.
+
+**SC11. Harmonic balance gives the phase row its residual.**
+Since SC10 the oscillator's balance was the one case still far off, 0.58 mV
+from its own harmonics solved fully. A stop of GMRES 1,000 times tighter took
+it to 0.004 uV, so the stop was blamed.
+*The line* (written before anything was built): on every case of
+`tests/periodic_truth.zig` within 1 uV of what that tighter stop gives, and at
+most 1.1 times the present GMRES iterations (39, 27, 215, 87, 30).
+*What it was.* Two stops, loose for a step that cannot be the last and tight
+for one that passes Newton's test, as the held solver has them (HF3), were
+built first and did nothing: 0.58 mV at every tight stop, and 66 mV with a
+looser loose one, under a test that passed. The error had the shape of the
+orbit's own slope: the orbit was right and late. The phase row's right-hand
+side was written as zero, as if `x_0[entry]` still stood at its level; GMRES
+leaves a share of the residual in that row, each step adds its own, and nothing
+saw it or took it back. The row now has its residual, `level - x_0[entry]`.
+*Result.* The line holds: 582 uV to 0.015 for the same 4 Newton and 30 GMRES
+iterations; the driven cases have no such row and are as they were.
+*Its price.* The drift now counts in Newton's test: at 12 and 24 harmonics a
+fifth iteration is run, 39 of GMRES to 30, for 0.9 and 1.7 mV down to 1e-6 uV.
+*Alternative:* turn the finished orbit in time until its pin stands at the
+level, an exact symmetry of a circuit with no clock: never an iteration more,
+0.05 to 0.35 uV left, 40 lines, and Newton's test as blind as before.
+*For any error left after a tight last step:* look at its shape first.
 
 ## Operating-point starts and sweeps (round 5, plan step 3)
 

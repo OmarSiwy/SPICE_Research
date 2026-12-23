@@ -20,6 +20,9 @@
 //! - `pub const unknowns_max`: the largest state a dense update takes.
 //! - `pub const Error`: why no update came out.
 //! - `pub const Phase = struct`: the phase condition `x(0)[entry] = level`.
+//! - `pub const Moved = enum(u8)`: how an orbit follows the last step of its start.
+//! - `pub const kept_max`: the most bytes of sensitivities a lane keeps for it.
+//! - `pub fn movedBy(asked: ?Moved, unknowns: usize, steps: u32) Moved`
 //! - `pub fn drivenStep(n: usize, monodromy: []const f64, mismatch: []const f64, matrix: []f64, delta: []f64) Error!void`
 //! - `pub fn autonomousStep(n: usize, monodromy: []const f64, period_column: []const f64, mismatch: []const f64, phase: Phase, matrix: []f64, delta: []f64) Error!f64`
 
@@ -43,6 +46,27 @@ pub const Error = error{
 /// The phase condition of an autonomous circuit: the start state's
 /// unknown `entry` stands at `level`.
 pub const Phase = struct { entry: u32, level: f64 };
+
+/// How the published orbit follows the last step of its start and period:
+/// every point along its own sensitivities, kept at every step, or one more
+/// period run from the moved start, without any. Both leave an error of
+/// second order in that step (DECISIONS SC10).
+pub const Moved = enum(u8) { by_sensitivities, by_period };
+
+/// The most bytes of kept sensitivities one lane takes. A batch multiplies
+/// it by its lanes; past it a step's column solves outweigh another period.
+pub const kept_max = 8 << 20;
+
+/// How a lane of `unknowns` unknowns and `steps` steps moves its orbit: as
+/// `asked`, or (null) along its sensitivities while they fit in `kept_max`.
+/// A column a period is counted whether the lane has one or not, so that the
+/// lanes beside it in a batch do not decide. Asserts at least one of each.
+pub fn movedBy(asked: ?Moved, unknowns: usize, steps: u32) Moved {
+    assert(unknowns >= 1);
+    assert(steps >= 1);
+    const bytes = @sizeOf(f64) * unknowns * (unknowns + 1) * (@as(usize, steps) + 1);
+    return asked orelse if (bytes <= kept_max) .by_sensitivities else .by_period;
+}
 
 /// The change `delta` of a driven circuit's start state:
 /// `(M - I) delta = -mismatch`. `monodromy` is row-major, `matrix` its
@@ -92,6 +116,16 @@ pub fn autonomousStep(n: usize, monodromy: []const f64, period_column: []const f
 // ---- tests ----
 
 const testing = std.testing;
+
+test movedBy {
+    // Oracle: the bytes by hand, 8 n (n + 1) (steps + 1) against 8,388,608: at 100 steps
+    // 101 unknowns take 8,324,016 and 102 take 8,488,848; what a row asks for goes first.
+    try testing.expectEqual(.by_sensitivities, movedBy(null, 101, 100));
+    try testing.expectEqual(.by_period, movedBy(null, 102, 100));
+    try testing.expectEqual(.by_period, movedBy(null, unknowns_max, 1));
+    try testing.expectEqual(.by_sensitivities, movedBy(.by_sensitivities, 102, 100));
+    try testing.expectEqual(.by_period, movedBy(.by_period, 1, 1));
+}
 
 test "the driven update is the collection's iteration 0 by hand" {
     // Oracle: analyses/08 section 2 works iteration 0 by hand from M and R:

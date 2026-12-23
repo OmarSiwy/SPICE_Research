@@ -464,6 +464,30 @@ every changed line. `boundary.zig` and those six files are the `output`
 builder's. The root's test block names `boundary`, so their tests run in
 the `core` test root.
 
+### 7.1 Which Newton point each analysis publishes
+
+Newton stops at an iterate `x` whose update `dx` passes SPICE's test. `x` is
+off by about `dx`, `x + dx` by its square, and `dx` is there already
+(DECISIONS SC8, SC10). "Before" is `x`, the point the last iteration was
+linearised at; "after" is `x + dx`.
+
+| Publisher | Point | Where |
+|---|---|---|
+| `op`, on every rung of the ladder, and on the shared nominal factor | after | `newton.accept` with `keeps_last_step` (`operating_point/root.zig`) |
+| `dc`, every point | after | the same batch |
+| `ac`, `tf`, `pz`, `sp`, `noise`, `sens` | none of their own: linearised again at `op`'s | `small_signal/linearized.zig` |
+| `tran`, its first point | `op`'s, or the given unknowns, whichever point its steps publish | `tran.zig`, `start`; `window/root.zig`, `start` |
+| `tran`, a step at a time | before, as ngspice does; after with `published = .updated` | `tran.zig`, `update`, by `technique.moveTo` (SC7, TW10) |
+| `tran`, a window of steps | after, the only one it has | `window/pass.zig` |
+| `tran` under the step machine | before, of its last stage, the only one it has | `integrate/published.zig` |
+| `tran`, a step cut at a crossing | the step's dense output there, once one evaluation has passed it (decision 6.12) | `tran.zig` |
+| `pss` by shooting: every step, and the start and period | after; the last move of the start moves the whole orbit | `periodic/flow.zig`, `advance` and `moveBy` |
+| `pss` by harmonic balance: samples and period | after | `periodic/balance.zig`, `solve` |
+| `pac`, `pnoise` | none of their own: linearised again at the `pss` row's points | `periodic/conversion.zig` |
+
+A step moves its charges with its point, along the same linear model, so
+that what the next step reads belongs to what was published.
+
 File names the foundation avoids in `src/core/` so the port cannot collide:
 `ids`, `numerics`, `query`, `result`, `deck`, `intern`, `measure_card`,
 `sss`, `normal`, `freq_sweep`, `validate`, `testing`.
