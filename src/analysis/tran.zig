@@ -573,7 +573,8 @@ fn Batch(comptime T: type) type {
             const n: usize = context.system.unknown_count;
             const site = context.site;
             const measured = probe.begin(site.io);
-            T.charges(context.system, &self.planes, self.x[0 .. n * count], self.charges.at[0], context.pool, context.width);
+            // With replay the update, which every converged lane then takes, reads the charges where it leads.
+            if (self.stage.kept == null) T.charges(context.system, &self.planes, self.x[0 .. n * count], self.charges.at[0], context.pool, context.width);
             if (std.mem.findScalar(Published, self.published, .updated) != null) self.update(context);
             @memcpy(self.unknowns.at[0], self.x[0 .. n * count]);
             self.rate(context);

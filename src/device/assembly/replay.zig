@@ -27,6 +27,7 @@
 //!     - `pub fn init(gpa: Allocator, circuit: *const Circuit, layout: Layout, lane_count: u32, worker_count: u32) Allocator.Error!Kept`
 //!     - `pub fn deinit(kept: *Kept, gpa: Allocator) void`
 //!     - `pub fn replays(kept: Kept, index: usize) bool`
+//! - `pub fn moveCharges(kept: *Kept, index: usize, batch: Batch, offsets: Offsets, entries: []const u32, stage: *Stage, step: []const f64, pool: *exec.Pool, width: exec.Width) void`
 //! - `pub fn linearize(kept: *Kept, index: usize, batch: Batch, offsets: Offsets, stage: *Stage, pool: *exec.Pool, width: exec.Width) u64`
 
 const std = @import("std");
@@ -120,7 +121,7 @@ pub const Kept = struct {
         @memset(kept.hot, 0);
         for ([_]Column{ .at_0, .at_1, .at_2 }) |at| @memset(kept.column(at), 1e30);
         for ([_]Column{ .travelled_0, .travelled_1, .travelled_2 }) |travelled| @memset(kept.column(travelled), budget.unknown_travel);
-        @memset(kept.shown, @splat(0));
+        @memset(kept.shown, @splat(@splat(0)));
         return kept;
     }
 
@@ -175,9 +176,11 @@ const Column = enum(u8) {
     }
 };
 
-/// What an element has shown of its curvature, in half the bits, read and
-/// written together: per direction its rows' currents, then their charges.
-const Shown = [2 * directions * rows]f32;
+/// What an element has shown of its curvature, in half the bits: a vector a
+/// direction, its rows' currents, then their charges. Eight elements' vectors
+/// turn into eight quantities' lanes and back (`turned`), where one number
+/// at a time cost as much as the evaluation.
+const Shown = [directions]@Vector(2 * rows, f32);
 
 /// Where a replaying model's outputs sit among its staged ones: per
 /// direction its unknown; per row its current, its charge and their
@@ -279,7 +282,7 @@ const Task = struct {
             task.evaluate(elements[0..padded], points[first..][0..count], worker);
         }
         var at = from;
-        while (at < end) : (at += stretch_len) task.carry(at, @min(end, at + stretch_len));
+        while (at < end) : (at += stretch_len) task.carry(at, @min(end, at + stretch_len), .all);
         task.place(awake[0..found], points[0..found]);
     }
 
@@ -323,16 +326,17 @@ const Task = struct {
         return count;
     }
 
-    /// The currents and charges of elements `from .. end` at the iterate, along each element's own partials, and the iterate as its point.
-    fn carry(task: *const Task, from: usize, end: usize) void {
-        for (0..rows) |at| @memcpy(task.unknown(task.stage.limited, at)[from..end], task.unknown(task.stage.unknowns, at)[from..end]);
+    /// The currents and charges of elements `from .. end` at the iterate, along each element's own partials, and the
+    /// iterate as its point; with `.charges` those alone.
+    fn carry(task: *const Task, from: usize, end: usize, comptime what: enum { all, charges }) void {
+        if (what == .all) for (0..rows) |at| @memcpy(task.unknown(task.stage.limited, at)[from..end], task.unknown(task.stage.unknowns, at)[from..end]);
         var volts: [directions][stretch_len]f64 = undefined;
         const reference = task.unknown(task.stage.unknowns, task.shape.unknown[directions])[from..end];
         for (&volts, task.shape.unknown[0..directions]) |*column, at| {
             for (column[0..reference.len], task.unknown(task.stage.unknowns, at)[from..end], reference) |*volt, value, base| volt.* = value - base;
         }
         for (0..directions) |r| {
-            task.carryRow(from, end, &volts, task.shape.current[r], .of("current", r), task.shape.conductance[r]);
+            if (what == .all) task.carryRow(from, end, &volts, task.shape.current[r], .of("current", r), task.shape.conductance[r]);
             task.carryRow(from, end, &volts, task.shape.charge[r], .of("charge", r), task.shape.capacitance[r]);
         }
     }
@@ -441,11 +445,13 @@ const Made = struct {
             move[k] = here - gathered(F, task.own(.of("at", k)), elements);
             scatter(F, task.own(.of("at", k)), elements, here);
             known.travelled[k] = gathered(F, task.own(.of("travelled", k)), elements);
-            inline for (.{ &known.current[k], &known.charge[k] }, 0..) |into, part| for (into, 0..) |*curvature, r| {
-                var values: [W]f32 = undefined;
-                inline for (&values, elements) |*value, element| value.* = task.kept.shown[task.first + element][(2 * k + part) * rows + r];
-                curvature.* = @floatCast(core.lanes.Lanes(f32, W).load(&values, 0));
-            };
+            var held: [W]@Vector(2 * rows, f32) = undefined;
+            inline for (&held, elements) |*of, element| of.* = task.kept.shown[task.first + element][k];
+            const lanes = turned(W, 2 * rows, held);
+            inline for (0..rows) |r| {
+                known.current[k][r] = @floatCast(@as(core.lanes.Lanes(f32, W).V, if (W == 1) lanes[r][0] else lanes[r]));
+                known.charge[k][r] = @floatCast(@as(core.lanes.Lanes(f32, W).V, if (W == 1) lanes[rows + r][0] else lanes[rows + r]));
+            }
         }
         for (0..directions) |r| {
             var current = made.output(F, shape.current[r], at);
@@ -466,10 +472,13 @@ const Made = struct {
         for (0..directions) |k| {
             scatter(F, task.own(.of("weight", k)), elements, weight[k]);
             scatter(F, task.own(.of("travelled", k)), elements, known.travelled[k]);
-            inline for (.{ &known.current[k], &known.charge[k] }, 0..) |from, part| for (from, 0..) |curvature, r| {
-                const values: core.lanes.Lanes(f32, W).V = @floatCast(curvature);
-                inline for (elements, 0..) |element, lane| task.kept.shown[task.first + element][(2 * k + part) * rows + r] = core.lanes.Lanes(f32, W).lane(values, lane);
-            };
+            var lanes: [2 * rows]@Vector(W, f32) = undefined;
+            inline for (0..rows) |r| {
+                lanes[r] = narrowed(W, known.current[k][r]);
+                lanes[rows + r] = narrowed(W, known.charge[k][r]);
+            }
+            const held = turned(2 * rows, W, lanes);
+            inline for (elements, held) |element, of| task.kept.shown[task.first + element][k] = of;
         }
     }
 
@@ -518,7 +527,77 @@ pub fn linearize(kept: *Kept, index: usize, batch: Batch, offsets: Offsets, stag
     return count;
 }
 
+/// Moves the staged charges of batch `index` to the point `step` away from
+/// the iterate its columns hold, a displacement of the unknowns laid out as
+/// `linearize`'s `x`, and the columns with them: each element's charges read
+/// off its own line there, whose reference stays. `entries` is the layout's
+/// tape. Allocates nothing. Asserts that the batch replays.
+pub fn moveCharges(kept: *Kept, index: usize, batch: Batch, offsets: Offsets, entries: []const u32, stage: *Stage, step: []const f64, pool: *exec.Pool, width: exec.Width) void {
+    assert(kept.replays(index));
+    const elements = @as(usize, offsets.instance_count) * stage.lane_count;
+    const task: Task = .{ .kept = kept, .shape = &kept.shapes[index], .rule = kept.rule.?, .first = kept.first[index], .elements = elements, .batch = batch, .offsets = offsets, .stage = stage, .width = width };
+    const Moving = struct { task: *const Task, entries: []const u32, step: []const f64 };
+    pool.run(@intCast(@divCeil(elements, block_len)), &(Moving{ .task = &task, .entries = entries, .step = step }), struct {
+        fn block(moving: *const Moving, at_block: u32, _: u32) void {
+            const by = moving.task;
+            const lanes = by.stage.lane_count;
+            var from = @as(usize, at_block) * block_len;
+            const end = @min(by.elements, from + block_len);
+            while (from < end) : (from += stretch_len) {
+                const to = @min(end, from + stretch_len);
+                for (0..rows) |at| {
+                    const tape = moving.entries[by.offsets.first_unknown + at * by.offsets.instance_count ..];
+                    for (by.unknown(by.stage.unknowns, at)[from..to], from..) |*value, element| value.* += moving.step[core.lanes.laneIndex(tape[element / lanes], element % lanes, lanes)];
+                }
+                by.carry(from, to, .charges);
+            }
+        }
+    }.block);
+}
+
 // ---- private ----
+
+/// The rows of `from` as columns: number `i` of vector `j` is number `j` of vector `i`.
+inline fn turned(comptime count: usize, comptime length: usize, from: [count]@Vector(length, f32)) [length]@Vector(count, f32) {
+    if (count == 8 and length == 8) {
+        // Three rounds of interleaving the first half with the second, as a deck is shuffled, give the transpose.
+        const low = comptime interleaving(0);
+        const high = comptime interleaving(4);
+        var now = from;
+        inline for (0..3) |_| {
+            var next: [8]@Vector(8, f32) = undefined;
+            inline for (0..4) |i| {
+                next[2 * i] = @shuffle(f32, now[i], now[i + 4], low);
+                next[2 * i + 1] = @shuffle(f32, now[i], now[i + 4], high);
+            }
+            now = next;
+        }
+        return now;
+    }
+    var out: [length][count]f32 = undefined;
+    inline for (0..count) |i| {
+        const numbers: [length]f32 = from[i];
+        inline for (0..length) |j| out[j][i] = numbers[j];
+    }
+    var vectors: [length]@Vector(count, f32) = undefined;
+    inline for (&vectors, out) |*vector, numbers| vector.* = numbers;
+    return vectors;
+}
+
+/// The shuffle that takes `first`, `first + 1`, .. of two vectors in turn.
+fn interleaving(comptime first: i32) @Vector(8, i32) {
+    var mask: [8]i32 = undefined;
+    for (0..4) |i| {
+        mask[2 * i] = first + @as(i32, @intCast(i));
+        mask[2 * i + 1] = ~(first + @as(i32, @intCast(i)));
+    }
+    return mask;
+}
+
+inline fn narrowed(comptime W: usize, values: core.lanes.Lanes(f64, W).V) @Vector(W, f32) {
+    const single: core.lanes.Lanes(f32, W).V = @floatCast(values);
+    return if (W == 1) @splat(single) else single;
+}
 
 /// The values of `column` at `elements`, one a lane.
 inline fn gathered(comptime F: type, column: []const f64, elements: *const [F.width]u32) F.V {
@@ -534,4 +613,19 @@ inline fn scatter(comptime F: type, column: []f64, elements: *const [F.width]u32
 comptime {
     assert(@sizeOf(Shown) == 96);
     assert(pack % 8 == 0 and block_len % pack == 0 and block_len % stretch_len == 0);
+}
+
+// ---- tests ----
+
+test turned {
+    // Oracle: the definition, number by number, at every width a pack has.
+    inline for (.{ 1, 2, 4, 8 }) |count| {
+        var from: [count]@Vector(8, f32) = undefined;
+        for (0..count) |i| for (0..8) |j| {
+            from[i][j] = @floatFromInt(10 * i + j);
+        };
+        const columns = turned(count, 8, from);
+        for (0..count) |i| for (0..8) |j| try std.testing.expectEqual(from[i][j], columns[j][i]);
+        try std.testing.expectEqual(from, turned(8, count, columns));
+    }
 }

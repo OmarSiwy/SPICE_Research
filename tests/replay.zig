@@ -117,7 +117,7 @@ test "a kept transistor's cells are its last evaluation's linear model at the it
             };
         }
         @memcpy(first, stage.cells);
-        assembly.moveCharges(&circuit, bench.layout, &stage, step);
+        assembly.moveCharges(&circuit, bench.layout, &stage, step, &bench.pool, width);
         try testing.expect(!std.mem.eql(u8, std.mem.sliceAsBytes(first), std.mem.sliceAsBytes(stage.cells)));
         linearize(&bench, &circuit, &stage, x, width);
         try testing.expectEqualSlices(u8, std.mem.sliceAsBytes(first), std.mem.sliceAsBytes(stage.cells));
