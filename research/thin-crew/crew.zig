@@ -11,7 +11,54 @@
 //! Usage: `thin-crew <description> [rounds=<n>]`, on two real cores.
 //!
 //! Contents:
-//! - `pub fn main(init: std.process.Init) !void`
+//! - `/// One round's step by two workers as `lane_crew` walks it, with every worker's clock at each turn, in the median
+/// microsecond after the caller's start: the worker begins, its forward sweep
+/// is done, (the top, by its owner), its backward sweep begins, ends, its unknowns are written; then the held rows.
+const Traced = struct {
+    io: std.Io,
+    start: std.Io.Timestamp,
+    plan: *const Plan,
+    numeric: *sparse_lu.lane_crew.Numeric(lanes.host_width),
+    split: *const solver.linear.reduction.Reduction,
+    residual: []const f64,
+    x: []f64,
+    at: [2][6]f64 = undefined,
+
+    const Own = struct { run: *Traced, index: u32 };
+
+    fn stamp(run: *Traced, index: u32, place: usize) void {
+        run.at[index][place] = micro(run.start.durationTo(.now(run.io, .awake)).nanoseconds, 1);
+    }
+
+    fn work(run: *Traced, index: u32, _: u32) void {
+        run.stamp(index, 0);
+        var worker: sparse_lu.lane_cut.Worker = .of(&run.numeric.crew, index);
+        const own: Own = .{ .run = run, .index = index };
+        const shares = &run.plan.shared.?.cut.shares;
+        worker.walk(shares, .up, &own, forward);
+        run.stamp(index, 2);
+        worker.walk(shares, .down, &own, backward);
+        run.stamp(index, 5);
+        if (index == 0) run.numeric.last = worker;
+    }
+
+    fn forward(own: *const Own, set: u32) void {
+        const run = own.run;
+        run.numeric.rows.forward(run.plan, run.plan.shared.?.marks[set..][0..2].*, .{ .values = run.residual, .places = run.split.unknowns, .negated = true });
+        if (set == own.index) run.stamp(own.index, 1);
+    }
+
+    fn backward(own: *const Own, set: u32) void {
+        const run = own.run;
+        const shared = &run.plan.shared.?;
+        if (set == own.index) run.stamp(own.index, 3);
+        run.numeric.rows.backward(run.plan, shared.marks[set..][0..2].*);
+        if (set == own.index) run.stamp(own.index, 4);
+        for (shared.columns[shared.column_starts[set]..shared.column_starts[set + 1]]) |column| run.x[run.split.unknowns[column]] = run.numeric.rows.unknowns[run.plan.position_of_column[column]];
+    }
+};
+
+pub fn main(init: std.process.Init) !void`
 
 const std = @import("std");
 const core = @import("core");
@@ -135,10 +182,54 @@ pub fn main(init: std.process.Init) !void {
         std.debug.print("  {s:<12} factor {d:.1} us, step {d:.1}, both {d:.1}\n", .{ name, factor, step, total.* });
     }
     std.debug.print("  one over two {d:.3}\n", .{totals[0] / totals[1]});
+    const thin = &numerics[1].member.sparse_lu;
+    try trace(gpa, io, &pool, &shared[0], &thin.lanes.?.crews[0], split, plane, made, residual, residual_made, x, &sums, rounds);
     try parts(io, &pool, &shared[0], &numerics[1].member.sparse_lu.lanes.?.crews[0], split, plane, residual, x, rounds);
 }
 
 // ---- private ----
+
+fn trace(gpa: std.mem.Allocator, io: std.Io, pool: *exec.Pool, plan: *const Plan, numeric: anytype, split: anytype, plane: []f64, made: []const f64, residual: []f64, residual_made: []const f64, x: []f64, sums: *[2]f64, rounds: u32) !void {
+    const kept = try gpa.alloc([2][6]f64, rounds);
+    defer gpa.free(kept);
+    const ends = try gpa.alloc([3]f64, rounds);
+    defer gpa.free(ends);
+    const scratch = try gpa.alloc(f64, x.len);
+    defer gpa.free(scratch);
+    const halves: Halves = .{ .from = made, .to = plane, .residual_from = residual_made, .residual = residual, .x = x, .sums = sums, .count = 2 };
+    for (kept, ends) |*round, *end| {
+        pool.run(2, &halves, Halves.write);
+        const factoring: std.Io.Timestamp = .now(io, .awake);
+        _ = numeric.factor(plan, plane[0..plan.slot_count], 1e-13, pool);
+        const run = try gpa.create(Traced);
+        defer gpa.destroy(run);
+        run.* = .{ .io = io, .start = .now(io, .awake), .plan = plan, .numeric = numeric, .split = split, .residual = residual, .x = x };
+        end[0] = micro(factoring.durationTo(run.start).nanoseconds, 1);
+        numeric.crew.begin(pool, 2);
+        pool.run(2, run, Traced.work);
+        numeric.crew.end(&numeric.last);
+        end[1] = micro(run.start.durationTo(.now(io, .awake)).nanoseconds, 1);
+        split.leaveInPlace(plane, x, scratch, pool);
+        end[2] = micro(run.start.durationTo(.now(io, .awake)).nanoseconds, 1);
+        round.* = run.at;
+        pool.run(2, &halves, Halves.read);
+    }
+    const one = try gpa.alloc(f64, rounds);
+    defer gpa.free(one);
+    for (0..2) |worker| {
+        std.debug.print("  worker {d}: ", .{worker});
+        for ([_][]const u8{ "begins", "forward", "up", "goes down", "backward", "written" }, 0..) |name, place| {
+            for (one, kept) |*value, round| value.* = round[worker][place];
+            std.debug.print("{s} {d:.1}, ", .{ name, median(one) });
+        }
+        std.debug.print("\n", .{});
+    }
+    for ([_][]const u8{ "  before it the factor", ", after it all are back", ", the held rows" }, 0..) |name, place| {
+        for (one, ends) |*value, end| value.* = end[place];
+        std.debug.print("{s} {d:.1}", .{ name, median(one) });
+    }
+    std.debug.print("\n", .{});
+}
 
 /// The least time of each set's passes on one thread, of what is left of the step
 /// after them, and of a run of the pool that does nothing.
