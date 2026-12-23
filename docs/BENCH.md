@@ -2121,3 +2121,14 @@ kernel is bound by its slots; the supply's row of the residual, at most
 32,662 terms, still takes up to 77 us and wants a segmented sum of its own,
 another launch or the eight parts above. The elimination is worth more there
 than here: about 230 us of 280 an assembly.
+
+## 33. The assembly by groups of eight slots (DECISIONS GA1)
+
+**Kill line, written before the first timing.** The assemble region of a whole
+run, one worker, medians of back-to-back pairs against `main` (82c330f): at
+most 0.45 of `main`'s on `tran_chain_10k`, at most 0.55 on `logic_10k` and
+`sram_10k`. Two workers on two real cores: the new assembly at least 1.6 times
+as fast as on one. No case's whole run slower beyond the noise of `mesh_100`.
+The same bytes as `main` in every case and at every worker count; one byte kills it.
+The campaign's loop gave 0.45 to 0.69 for the grouping alone once the
+sources were out (`research/campaign/machine/REPORT.md`), but it had no rail rows.
