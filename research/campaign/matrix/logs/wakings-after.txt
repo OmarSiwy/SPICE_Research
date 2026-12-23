@@ -1,0 +1,48 @@
+digital_pll.txt: 4343 transistors, 163 steps, 424656 evaluations, 0.60 a transistor and step; supply nets hold 1235 of 4128 nodes
+rules that sent it out (a waking may have several): Vds changed sign 6.7%, over 20 mV 7.5%, curvature unknown or measured too far off 28.4%, over its budget 86.0%
+  alone: over 20 mV 7.4% (with or without others), curvature alone 10.1%, budget alone 65.1%, curvature and budget 10.7%
+move of the terminal that moved most: under 0.1 mV 8.4%, 0.1 to 1 31.4%, 1 to 5 37.5%, 5 to 20 15.3%, 20 to 100 6.9%, over 100 0.6%
+iteration: 1: 70.2%, 2: 28.4%, 3: 1.4%, 4: 0.0%, 5: 0.0%
+by budget alone, the direction and the row that broke it: g by Qg 10.4%, g by Qs 9.2%, g by Qd 6.5%, d by Qs 6.5%, g by Qb 5.8%, d by Qg 4.9%, d by Qb 4.8%, d by Qd 4.0%
+swing = 5% of the supply: own switching, first iteration 171120 (40.3%); own switching, later iterations 37205 (8.8%); later iteration, moved under 1 of Newton's tests 84262 (19.8%); coupling 110295 (26.0%); the supply's ripple 21774 (5.1%); step length or order 0 (0.0%); the convergence test 0 (0.0%)
+  floor, once a step while its own gate or drain swings: 179150 (0.42 of today's; 0.25 a transistor and step; 211122 with a source on no supply); at 100 ns 17.9 ms, at 250 ns 44.8 ms
+  nets that swing at all: 984 of 2893; transistors with no own swing in the run: 2882; swinging transistors a step, mean 1099, least 0, most 1300
+swing = 10% of the supply: own switching, first iteration 142274 (33.5%); own switching, later iterations 33293 (7.8%); later iteration, moved under 1 of Newton's tests 84262 (19.8%); coupling 142258 (33.5%); the supply's ripple 22569 (5.3%); step length or order 0 (0.0%); the convergence test 0 (0.0%)
+  floor, once a step while its own gate or drain swings: 140370 (0.33 of today's; 0.20 a transistor and step; 163107 with a source on no supply); at 100 ns 14.0 ms, at 250 ns 35.1 ms
+  nets that swing at all: 810 of 2893; transistors with no own swing in the run: 3151; swinging transistors a step, mean 861, least 0, most 1010
+swing = 20% of the supply: own switching, first iteration 113899 (26.8%); own switching, later iterations 29429 (6.9%); later iteration, moved under 1 of Newton's tests 84262 (19.8%); coupling 174027 (41.0%); the supply's ripple 23039 (5.4%); step length or order 0 (0.0%); the convergence test 0 (0.0%)
+  floor, once a step while its own gate or drain swings: 107364 (0.25 of today's; 0.15 a transistor and step; 122905 with a source on no supply); at 100 ns 10.7 ms, at 250 ns 26.8 ms
+  nets that swing at all: 685 of 2893; transistors with no own swing in the run: 3366; swinging transistors a step, mean 659, least 0, most 814
+evaluations a step: least 978, median 2737, most 4215
+caravel_clocking.txt: 4624 transistors, 163 steps, 334711 evaluations, 0.44 a transistor and step; supply nets hold 1925 of 5153 nodes
+rules that sent it out (a waking may have several): Vds changed sign 7.6%, over 20 mV 14.4%, curvature unknown or measured too far off 42.0%, over its budget 82.2%
+  alone: over 20 mV 14.1% (with or without others), curvature alone 12.1%, budget alone 50.8%, curvature and budget 15.4%
+move of the terminal that moved most: under 0.1 mV 14.3%, 0.1 to 1 22.3%, 1 to 5 31.2%, 5 to 20 17.7%, 20 to 100 13.8%, over 100 0.6%
+iteration: 1: 65.4%, 2: 33.1%, 3: 1.5%, 4: 0.0%, 5: 0.0%
+by budget alone, the direction and the row that broke it: g by Qs 7.6%, g by Qb 6.3%, g by Qd 5.9%, g by Qg 5.9%, d by Qb 4.9%, d by Qg 3.6%, d by Qs 3.4%, d by Qd 2.5%
+swing = 5% of the supply: own switching, first iteration 132712 (39.6%); own switching, later iterations 50492 (15.1%); later iteration, moved under 1 of Newton's tests 63047 (18.8%); coupling 78515 (23.5%); the supply's ripple 9945 (3.0%); step length or order 0 (0.0%); the convergence test 0 (0.0%)
+  floor, once a step while its own gate or drain swings: 131632 (0.39 of today's; 0.17 a transistor and step; 142656 with a source on no supply); at 100 ns 13.2 ms, at 250 ns 32.9 ms
+  nets that swing at all: 410 of 3228; transistors with no own swing in the run: 3639; swinging transistors a step, mean 808, least 0, most 959
+swing = 10% of the supply: own switching, first iteration 119165 (35.6%); own switching, later iterations 49274 (14.7%); later iteration, moved under 1 of Newton's tests 63047 (18.8%); coupling 93275 (27.9%); the supply's ripple 9950 (3.0%); step length or order 0 (0.0%); the convergence test 0 (0.0%)
+  floor, once a step while its own gate or drain swings: 116533 (0.35 of today's; 0.15 a transistor and step; 125367 with a source on no supply); at 100 ns 11.7 ms, at 250 ns 29.1 ms
+  nets that swing at all: 362 of 3228; transistors with no own swing in the run: 3762; swinging transistors a step, mean 715, least 0, most 837
+swing = 20% of the supply: own switching, first iteration 106807 (31.9%); own switching, later iterations 46910 (14.0%); later iteration, moved under 1 of Newton's tests 63047 (18.8%); coupling 107996 (32.3%); the supply's ripple 9951 (3.0%); step length or order 0 (0.0%); the convergence test 0 (0.0%)
+  floor, once a step while its own gate or drain swings: 102314 (0.31 of today's; 0.14 a transistor and step; 110702 with a source on no supply); at 100 ns 10.2 ms, at 250 ns 25.6 ms
+  nets that swing at all: 318 of 3228; transistors with no own swing in the run: 3857; swinging transistors a step, mean 628, least 0, most 742
+evaluations a step: least 884, median 2179, most 2883
+logic_10k.txt: 10444 transistors, 100 steps, 237923 evaluations, 0.23 a transistor and step; supply nets hold 2 of 5232 nodes
+rules that sent it out (a waking may have several): Vds changed sign 11.7%, over 20 mV 15.6%, curvature unknown or measured too far off 40.7%, over its budget 77.4%
+  alone: over 20 mV 15.3% (with or without others), curvature alone 12.3%, budget alone 48.4%, curvature and budget 12.3%
+move of the terminal that moved most: under 0.1 mV 17.3%, 0.1 to 1 15.7%, 1 to 5 33.5%, 5 to 20 17.9%, 20 to 100 14.3%, over 100 1.3%
+iteration: 1: 64.9%, 2: 33.4%, 3: 1.7%, 4: 0.0%, 5: 0.0%
+by budget alone, the direction and the row that broke it: g by Qd 11.1%, g by Qg 9.9%, d by Id 6.1%, d by Qd 5.6%, d by Qg 3.8%, g by Id 2.8%, g by Qs 2.7%, b by Qs 1.4%
+swing = 5% of the supply: own switching, first iteration 96173 (40.4%); own switching, later iterations 34816 (14.6%); later iteration, moved under 1 of Newton's tests 44645 (18.8%); coupling 62289 (26.2%); the supply's ripple 0 (0.0%); step length or order 0 (0.0%); the convergence test 0 (0.0%)
+  floor, once a step while its own gate or drain swings: 101107 (0.42 of today's; 0.10 a transistor and step; 102849 with a source on no supply); at 100 ns 10.1 ms, at 250 ns 25.3 ms
+  nets that swing at all: 605 of 5230; transistors with no own swing in the run: 8903; swinging transistors a step, mean 1011, least 0, most 1456
+swing = 10% of the supply: own switching, first iteration 82111 (34.5%); own switching, later iterations 32468 (13.6%); later iteration, moved under 1 of Newton's tests 44645 (18.8%); coupling 78699 (33.1%); the supply's ripple 0 (0.0%); step length or order 0 (0.0%); the convergence test 0 (0.0%)
+  floor, once a step while its own gate or drain swings: 83958 (0.35 of today's; 0.08 a transistor and step; 85660 with a source on no supply); at 100 ns 8.4 ms, at 250 ns 21.0 ms
+  nets that swing at all: 515 of 5230; transistors with no own swing in the run: 9075; swinging transistors a step, mean 840, least 0, most 1241
+swing = 20% of the supply: own switching, first iteration 66594 (28.0%); own switching, later iterations 28114 (11.8%); later iteration, moved under 1 of Newton's tests 44645 (18.8%); coupling 98570 (41.4%); the supply's ripple 0 (0.0%); step length or order 0 (0.0%); the convergence test 0 (0.0%)
+  floor, once a step while its own gate or drain swings: 66172 (0.28 of today's; 0.06 a transistor and step; 68167 with a source on no supply); at 100 ns 6.6 ms, at 250 ns 16.5 ms
+  nets that swing at all: 426 of 5230; transistors with no own swing in the run: 9230; swinging transistors a step, mean 662, least 0, most 1052
+evaluations a step: least 0, median 2459, most 4058

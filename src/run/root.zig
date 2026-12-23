@@ -254,7 +254,6 @@ const Spine = struct {
     fn runLanes(spine: *Spine, view: sched.Batch, worker: u32, whole_pool: ?*exec.Pool) ?Refusal {
         assert(view.lanes.len >= 1);
         assert(view.pattern == sched.PatternId.from(0));
-        const kernels_pool = whole_pool orelse &spine.solo[worker];
         const first = view.lanes[0];
         const topology = if (spine.topology) |*built| built else return if (spine.structurally_singular) .structurally_singular else .out_of_memory;
         switch (@as(analyses.Tag, @fromBackingInt(view.analysis))) {
@@ -331,13 +330,15 @@ const Spine = struct {
                     .held_factor => .{ .held_factor = .{ .structure = &topology.held.?.structure, .exact = exact, .price = if (placed.reasonOf(.linear) == .pinned) null else heldPrice(&problem) } },
                 };
                 assert(placed.what.technique == .charge_flux_mna);
+                // The caller's pool is the most a run may use; the plan says how much of it this batch wakes.
+                var team = if (whole_pool) |whole| whole.first(placed.workers(whole.workerCount())) else spine.solo[worker];
                 var context: Context = .{
                     .circuit = spine.session.circuit,
                     .layout = layout,
                     .system = &topology.system,
                     .linear = .{ .member = member, .split = if (topology.system.reduced) |*reduced| &reduced.split else null },
                     .accuracy = spine.session.accuracy,
-                    .pool = kernels_pool,
+                    .pool = &team,
                     .width = placed.where.lane_width,
                     .site = .{ .io = spine.io, .ledger = spine.ledger, .worker = worker, .query = first },
                 };
@@ -409,6 +410,8 @@ pub fn tagOf(comptime name: []const u8) u16 {
 /// batches; each batch is planned on its own, from its features, the
 /// machine file, the contract and the pins. Regions are charged to
 /// `ledger`, which must hold the pool's workers and the session's queries.
+/// The pool is the most a run may use: a batch wakes as many of its workers
+/// as its plan names (`plan.Plan.workers`), and a pin of `threads` overrides that.
 /// The bytes of every result do not depend on the pool's worker count.
 /// `gpa` must be safe to call from the pool's workers. Errors: memory, a
 /// dependency cycle, and the output layer's; a lane batch that fails on its

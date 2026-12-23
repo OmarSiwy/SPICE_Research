@@ -1,0 +1,94 @@
+run wr-unseen2 for wires af15c75 at 02:47:10 | completed success
+--- job data: success
+--- job 1: success
+=== command: bash ../campaign/combined/prepare.sh && python3 ../campaign/matrix/unseen2.py make && python3 ../campaign/matrix/held_rows.py --budget2 --unseen2 --rows was,low0.02
+v_ring_0v6 .ngspice {'tran': {'steps': 831, 'rejected': 0, 'iterations': 1670}}
+v_ring_0v6 .fine {'cap_ps': 0.125, 'vntol': 1e-12, 'abstol': 1e-15, 'points': 16082, 'open_uV': [0.0144, 0.0003], 'ngspice_mV': {'at its points': [0.14118, 0.00228], 'along lines': [0.34, 0.00299]}, 'share_open': 0.000152, 'sure': True}
+v_ring_0v8 .ngspice {'tran': {'steps': 531, 'rejected': 0, 'iterations': 1108}}
+v_ring_0v8 .fine {'cap_ps': 0.125, 'vntol': 1e-12, 'abstol': 1e-15, 'points': 10082, 'open_uV': [0.6515, 0.003], 'ngspice_mV': {'at its points': [2.29859, 0.06047], 'along lines': [4.28746, 0.06762]}, 'share_open': 0.000283, 'sure': True}
+v_ring_long .ngspice {'tran': {'steps': 631, 'rejected': 0, 'iterations': 1776}}
+v_ring_long .fine {'cap_ps': 0.125, 'vntol': 1e-12, 'abstol': 1e-15, 'points': 12082, 'open_uV': [3.9531, 0.0298], 'ngspice_mV': {'at its points': [21.44206, 1.55436], 'along lines': [25.75564, 1.63211]}, 'share_open': 0.000184, 'sure': True}
+v_logic_0v8 .ngspice {'tran': {'steps': 613, 'rejected': 0, 'iterations': 1641}}
+v_logic_0v8 .fine {'cap_ps': 0.125, 'vntol': 1e-12, 'abstol': 1e-15, 'points': 6883, 'open_uV': [21.105, 0.0656], 'ngspice_mV': {'at its points': [28.89111, 0.57967], 'along lines': [30.69633, 0.57957]}, 'share_open': 0.000731, 'sure': True}
+v_logic_1v2 .ngspice {'tran': {'steps': 315, 'rejected': 3, 'iterations': 905}}
+v_logic_1v2 .fine {'cap_ps': 0.125, 'vntol': 1e-12, 'abstol': 1e-14, 'points': 3460, 'open_uV': [73.0281, 0.1936], 'ngspice_mV': {'at its points': [42.28228, 0.9982], 'along lines': [60.96222, 1.05953]}, 'share_open': 0.00173, 'sure': True}
+v_sram_0v8 .ngspice {'tran': {'steps': 140, 'rejected': 1, 'iterations': 317}}
+v_sram_0v8 .fine {'cap_ps': 0.125, 'vntol': 1e-11, 'abstol': 1e-13, 'points': 2109, 'open_uV': [2.6816, 0.0392], 'ngspice_mV': {'at its points': [31.02082, 1.179], 'along lines': [42.85942, 1.1923]}, 'share_open': 8.64e-05, 'sure': True}
+v_mixed_chain .ngspice {'tran': {'steps': 231, 'rejected': 0, 'iterations': 534}}
+v_mixed_chain .fine {'cap_ps': 0.125, 'vntol': 1e-11, 'abstol': 1e-13, 'points': 4082, 'open_uV': [10.4385, 0.0115], 'ngspice_mV': {'at its points': [11.66794, 0.21959], 'along lines': [30.16653, 0.32455]}, 'share_open': 0.000895, 'sure': True}
+v_feedback_chain .ngspice {'tran': {'steps': 325, 'rejected': 0, 'iterations': 650}}
+v_feedback_chain .fine {'cap_ps': 0.125, 'vntol': 1e-12, 'abstol': 1e-15, 'points': 6064, 'open_uV': [0.0022, 0.0], 'ngspice_mV': {'at its points': [0.09598, 0.00359], 'along lines': [0.23478, 0.00595]}, 'share_open': 2.24e-05, 'sure': True}
+v_wired_mesh .ngspice {'tran': {'steps': 119, 'rejected': 0, 'iterations': 267}}
+v_wired_mesh .fine {'cap_ps': 0.125, 'vntol': 1e-12, 'abstol': 1e-15, 'points': 2046, 'open_uV': [11.1607, 0.0427], 'ngspice_mV': {'at its points': [5.29859, 0.69891], 'along lines': [10.65672, 0.79734]}, 'share_open': 0.00211, 'sure': True}
+v_logic_wires .ngspice {'tran': {'steps': 315, 'rejected': 1, 'iterations': 893}}
+v_logic_wires .fine {'cap_ps': 0.125, 'vntol': 1e-12, 'abstol': 1e-15, 'points': 3460, 'open_uV': [113.0372, 0.2448], 'ngspice_mV': {'at its points': [43.64015, 1.30158], 'along lines': [62.63221, 1.34971]}, 'share_open': 0.00259, 'sure': True}
+v_ring_wires .ngspice {'tran': {'steps': 331, 'rejected': 0, 'iterations': 940}}
+v_ring_wires .fine {'cap_ps': 0.125, 'vntol': 1e-11, 'abstol': 1e-13, 'points': 6082, 'open_uV': [8.5565, 0.0462], 'ngspice_mV': {'at its points': [10.14758, 0.67324], 'along lines': [16.4997, 0.7754]}, 'share_open': 0.000843, 'sure': True}
+v_logic_5k .ngspice {'tran': {'steps': 174, 'rejected': 2, 'iterations': 511}}
+v_logic_5k .fine {'cap_ps': 0.125, 'vntol': 1e-11, 'abstol': 1e-13, 'points': 1853, 'open_uV': [94.1998, 0.2006], 'ngspice_mV': {'at its points': [41.71635, 0.58992], 'along lines': [60.14647, 0.68712]}, 'share_open': 0.00226, 'sure': True}
+v_ring_0v6: 228 transistors, 114 unknowns; ngspice with KLU at least 340, 21, 11 ms on 1, 16, 32 cores (AMD EPYC 9655P; its threads load, one factors and solves; loading alone, priced)
+                    steps      rej   rounds    evals   values  factors   sweeps | of limit | ms on 1, 16, 32 cores, card | ngspice over it on 1, 16, 32 | notes
+  ngspice             831        0     1670   380760        0     1670     1670 |  1.000 |     87.3     12.8     11.3     60.4 |    3.9    1.7    0.9 | 
+  was                 831        0     1670    34875        0       10     4444 |  0.028 |      nan      nan      nan      nan |    nan    nan    nan | 
+  low0.02             831        0     1670    28607        0       10     4427 |  0.517 |      nan      nan      nan      nan |    nan    nan    nan | 
+v_ring_0v8: 420 transistors, 210 unknowns; ngspice with KLU at least 415, 26, 13 ms on 1, 16, 32 cores (AMD EPYC 9655P; its threads load, one factors and solves; loading alone, priced)
+                    steps      rej   rounds    evals   values  factors   sweeps | of limit | ms on 1, 16, 32 cores, card | ngspice over it on 1, 16, 32 | notes
+  ngspice             531        0     1108   465360        0     1108     1108 |  1.000 |    106.1     14.3     11.6     41.6 |    3.9    1.8    1.1 | 
+  was                 531        0     1108    84032        0        9     5686 |  0.004 |      nan      nan      nan      nan |    nan    nan    nan | 
+  low0.02             531        0     1109    69629        0        9     5675 |  0.029 |      nan      nan      nan      nan |    nan    nan    nan | 
+v_ring_long: 156 transistors, 78 unknowns; ngspice with KLU at least 247, 15, 8 ms on 1, 16, 32 cores (AMD EPYC 9655P; its threads load, one factors and solves; loading alone, priced)
+                    steps      rej   rounds    evals   values  factors   sweeps | of limit | ms on 1, 16, 32 cores, card | ngspice over it on 1, 16, 32 | notes
+  ngspice             631        0     1776   277056        0     1776     1776 |  1.000 |     63.1     11.4     10.2     63.2 |    3.9    1.3    0.8 | 
+  was                 631        0     1779    96856        0       10    10457 |  0.000 |      nan      nan      nan      nan |    nan    nan    nan | 
+  low0.02             631        0     1779    80449        0       10    10422 |  0.000 |      nan      nan      nan      nan |    nan    nan    nan | 
+v_logic_0v8: 1030 transistors, 515 unknowns; ngspice with KLU at least 1508, 94, 47 ms on 1, 16, 32 cores (AMD EPYC 9655P; its threads load, one factors and solves; loading alone, priced)
+                    steps      rej   rounds    evals   values  factors   sweeps | of limit | ms on 1, 16, 32 cores, card | ngspice over it on 1, 16, 32 | notes
+  ngspice             613        0     1641  1690230        0     1641     1641 |  0.937 |    413.5     80.1     70.1    101.4 |    3.6    1.2    0.7 | 
+  was                 613        0     1641   350372        0       15     8351 |  0.003 |      nan      nan      nan      nan |    nan    nan    nan | 
+  low0.02             613        0     1640   270018        0       15     8300 |  0.004 |      nan      nan      nan      nan |    nan    nan    nan | 
+v_logic_1v2: 1564 transistors, 782 unknowns; ngspice with KLU at least 1263, 79, 39 ms on 1, 16, 32 cores (AMD EPYC 9655P; its threads load, one factors and solves; loading alone, priced)
+                    steps      rej   rounds    evals   values  factors   sweeps | of limit | ms on 1, 16, 32 cores, card | ngspice over it on 1, 16, 32 | notes
+  ngspice             315        3      905  1415420        0      905      905 |  0.828 |    364.1     83.9     75.2     87.0 |    3.5    0.9    0.5 | 
+  was                 315        3      905   345415        0       14     5596 |  0.004 |      nan      nan      nan      nan |    nan    nan    nan | 
+  low0.02             315        3      905   287072        0       14     5588 |  0.004 |      nan      nan      nan      nan |    nan    nan    nan | 
+v_sram_0v8: 512 transistors, 179 unknowns; ngspice with KLU at least 145, 9, 5 ms on 1, 16, 32 cores (AMD EPYC 9655P; its threads load, one factors and solves; loading alone, priced)
+                    steps      rej   rounds    evals   values  factors   sweeps | of limit | ms on 1, 16, 32 cores, card | ngspice over it on 1, 16, 32 | notes
+  ngspice             140        1      317   162304        0      317      317 |  1.000 |     36.7      5.1      4.3     12.6 |    3.9    1.8    1.1 | 
+  was                 140        1      317    71931        0       10     1129 |  0.000 |      nan      nan      nan      nan |    nan    nan    nan | 
+  low0.02             140        1      317    55226        0       10     1125 |  0.001 |      nan      nan      nan      nan |    nan    nan    nan | 
+v_mixed_chain: 500 transistors, 250 unknowns; ngspice with KLU at least 238, 15, 7 ms on 1, 16, 32 cores (AMD EPYC 9655P; its threads load, one factors and solves; loading alone, priced)
+                    steps      rej   rounds    evals   values  factors   sweeps | of limit | ms on 1, 16, 32 cores, card | ngspice over it on 1, 16, 32 | notes
+  ngspice             231        0      534   267000        0      534      534 |  1.000 |     60.9      7.0      5.5     19.7 |    3.9    2.1    1.4 | 
+  was                 231        0      534     5760        0       10     2844 |  0.000 |      nan      nan      nan      nan |    nan    nan    nan | 
+  low0.02             231        0      534     5019        0       10     2833 |  0.000 |      nan      nan      nan      nan |    nan    nan    nan | 
+v_feedback_chain: 34 transistors, 34 unknowns; ngspice with KLU at least 20, 1, 1 ms on 1, 16, 32 cores (AMD EPYC 9655P; its threads load, one factors and solves; loading alone, priced)
+                    steps      rej   rounds    evals   values  factors   sweeps | of limit | ms on 1, 16, 32 cores, card | ngspice over it on 1, 16, 32 | notes
+  ngspice             325        0      650    22100        0      650      650 |  1.000 |      6.2      2.2      2.2     22.6 |    3.2    0.6    0.3 | 
+  was                 325        0      650     1284        0        6     1262 |  0.039 |      nan      nan      nan      nan |    nan    nan    nan | 
+  low0.02             325        0      650      895        0        6     1263 |  0.023 |      nan      nan      nan      nan |    nan    nan    nan | 
+v_wired_mesh: 234 transistors, 781 unknowns; ngspice with KLU at least 56, 3, 2 ms on 1, 16, 32 cores (AMD EPYC 9655P; its threads load, one factors and solves; loading alone, priced)
+                    steps      rej   rounds    evals   values  factors   sweeps | of limit | ms on 1, 16, 32 cores, card | ngspice over it on 1, 16, 32 | notes
+  ngspice             119        0      267    62478        0      267      267 |  1.000 |     63.8     42.9     42.3     48.3 |    0.9    0.1    0.0 | 
+  was                 119        0      267    29571        0        9     1369 |  0.000 |      nan      nan      nan      nan |    nan    nan    nan | 
+  low0.02             119        0      267    24055        0        9     1369 |  0.000 |      nan      nan      nan      nan |    nan    nan    nan | 
+v_logic_wires: 594 transistors, 797 unknowns; ngspice with KLU at least 473, 30, 15 ms on 1, 16, 32 cores (AMD EPYC 9655P; its threads load, one factors and solves; loading alone, priced)
+                    steps      rej   rounds    evals   values  factors   sweeps | of limit | ms on 1, 16, 32 cores, card | ngspice over it on 1, 16, 32 | notes
+  ngspice             315        1      893   530442        0      893      893 |  0.913 |    152.9     30.8     27.6     45.8 |    3.1    1.0    0.5 | 
+  was                 315        1      894   185577        0       12     5543 |  0.002 |      nan      nan      nan      nan |    nan    nan    nan | 
+  low0.02             315        1      894   155111        0       12     5520 |  0.002 |      nan      nan      nan      nan |    nan    nan    nan | 
+v_ring_wires: 264 transistors, 510 unknowns; ngspice with KLU at least 221, 14, 7 ms on 1, 16, 32 cores (AMD EPYC 9655P; its threads load, one factors and solves; loading alone, priced)
+                    steps      rej   rounds    evals   values  factors   sweeps | of limit | ms on 1, 16, 32 cores, card | ngspice over it on 1, 16, 32 | notes
+  ngspice             331        0      940   248160        0      940      940 |  1.000 |     78.0     17.0     15.6     39.1 |    2.8    0.8    0.4 | 
+  was                 331        0      940    68821        0       10     5306 |  0.000 |      nan      nan      nan      nan |    nan    nan    nan | 
+  low0.02             331        0      940    58636        0       10     5287 |  0.001 |      nan      nan      nan      nan |    nan    nan    nan | 
+v_logic_5k: 4852 transistors, 2426 unknowns; ngspice with KLU at least 2212, 138, 69 ms on 1, 16, 32 cores (AMD EPYC 9655P; its threads load, one factors and solves; loading alone, priced)
+                    steps      rej   rounds    evals   values  factors   sweeps | of limit | ms on 1, 16, 32 cores, card | ngspice over it on 1, 16, 32 | notes
+  ngspice             174        2      511  2479372        0      511      511 |  0.481 |    970.7    260.9    244.7    232.6 |    2.3    0.5    0.3 | 
+  was                 174        2      511   560245        0       10     3179 |  0.005 |      nan      nan      nan      nan |    nan    nan    nan | 
+  low0.02             174        2      511   459001        0       10     3167 |  0.005 |      nan      nan      nan      nan |    nan    nan    nan | 
+class, by the worst case
+  was            no worse: 0.039 of the limit on v_feedback_chain
+  low0.02        no worse: 0.517 of the limit on v_ring_0v6
+against `was`: worst change of steps, rejections; of iterations (%); all directions, factors
+  low0.02  steps moved: none; iterations +0.09% on v_ring_0v8; directions 55166 to 54976, factors 125 to 125, evaluations 1834739 to 1493718
+=== exit 0

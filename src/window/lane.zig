@@ -174,6 +174,10 @@ pub fn Lane(comptime T: type) type {
         /// What the other lanes read of this one, on lines of its own.
         turns: [rounds_kept]Turn align(exec.line_pair),
         arena: std.heap.ArenaAllocator align(exec.line_pair),
+        /// Where the arena gets its nodes: each starts on a cache line, as the
+        /// blocks in it do, so that the padding between them, and with it how
+        /// many nodes a lane takes, does not follow the address.
+        nodes: LineAligned,
         /// The step the lane holds.
         step: u64,
         /// Evaluations of the step since it entered, and rounds it led.
@@ -226,7 +230,8 @@ pub fn Lane(comptime T: type) type {
             lane.ready = .{};
             lane.swept = .{};
             lane.graded = .{};
-            lane.arena = .init(gpa);
+            lane.nodes = .{ .child = gpa };
+            lane.arena = .init(lane.nodes.allocator());
             errdefer lane.arena.deinit();
             const lined: LineAligned = .{ .child = lane.arena.allocator() };
             const memory = lined.allocator();

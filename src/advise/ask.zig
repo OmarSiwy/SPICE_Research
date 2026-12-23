@@ -151,10 +151,6 @@ pub const Answer = struct {
     }
 };
 
-/// The widest window shown where the planner would admit one: past it the
-/// evaluations double again (docs/DECISIONS.md TW9).
-const window_shown_max = 16;
-
 /// What every option of one session shares.
 const Situation = struct {
     session: run.Session,
@@ -282,7 +278,7 @@ pub fn ask(gpa: Allocator, arena: Allocator, io: std.Io, session: run.Session, k
         if (told.plan.reasonOf(.window) != .oracle_pending) continue;
         var pins = asked.overrides;
         pins.threads = cores;
-        pins.window = @min(cores, window_shown_max);
+        pins.window = plan.windowWidth(cores);
         if (try situation.option(arena, pins, cores)) |made| try options.append(arena, made);
         break;
     };

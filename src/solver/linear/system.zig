@@ -12,6 +12,7 @@
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
+const exec = @import("exec");
 
 /// What `factor` reads, each plane on the pattern of the system
 /// (`[laneIndex(slot, lane, lane_count)]`), borrowed until the next `factor`.
@@ -43,8 +44,8 @@ pub const Passive = struct {
     context: *const anyopaque,
     /// Lane `lane`'s, for the weight `weight` of `C`, one value a slot of the
     /// matrix's pattern into `out`: symmetric, nothing above zero off the
-    /// diagonal, no row's sum below zero.
-    fill: *const fn (context: *const anyopaque, gpa: Allocator, lane: usize, weight: f64, out: []f64) Allocator.Error!void,
+    /// diagonal, no row's sum below zero. Runs on `pool`, whose size moves no bit.
+    fill: *const fn (context: *const anyopaque, gpa: Allocator, pool: *exec.Pool, lane: usize, weight: f64, out: []f64) Allocator.Error!void,
 };
 
 /// What every solve of a batch did since it began, summed over lanes.

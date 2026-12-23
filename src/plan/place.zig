@@ -25,6 +25,7 @@
 //! - `pub const Refusal = struct`: the pin that was refused.
 //! - `pub fn place(machine: *const Machine, features: *const Features, contract: Contract, overrides: Overrides) Error!Plan`
 //! - `pub fn refusal(machine: *const Machine, features: *const Features, contract: Contract, overrides: Overrides) ?Refusal`
+//! - `pub fn windowWidth(cores: u32) u32`: the time steps a window would iterate together.
 //! - `pub fn modelWidths(plan: *const Plan, machine: *const Machine, models: []const ModelCount, widths: []exec.Width) void`
 
 const std = @import("std");
@@ -123,6 +124,13 @@ pub fn modelWidths(plan: *const Plan, machine: *const Machine, models: []const M
     for (models, widths) |*model, *width| {
         width.* = if (plan.reasonOf(.model_width) == .pinned) plan.where.model_width else cost.modelWidth(&machine.host, model) orelse exec.width_suggested;
     }
+}
+
+/// The steps a window would iterate together on `cores` cores where the
+/// planner's rule admits one: the width it plans once `window_proven`, and
+/// what an option waiting for that proof (`Reason.oracle_pending`) is shown at.
+pub fn windowWidth(cores: u32) u32 {
+    return @max(1, @min(cores, window_planned_max));
 }
 
 // ---- private ----
@@ -424,7 +432,7 @@ fn window(host: *const Host, features: *const Features, integrator: planning.Int
     if (cores < window_cores_min or instances < window_instances_min) return .{ .value = 1, .reason = .features_do_not_admit };
     if (!contract.allows(.tolerance)) return .{ .value = 1, .reason = .contract_forbids };
     if (!window_proven) return .{ .value = 1, .reason = .oracle_pending };
-    return .{ .value = @min(cores, window_planned_max), .class = .tolerance, .reason = .registered };
+    return .{ .value = windowWidth(cores), .class = .tolerance, .reason = .registered };
 }
 
 /// Writes one choice into the half of the plan it belongs to: its value,
