@@ -1,7 +1,8 @@
 # Everything this repository needs beyond itself: the toolchain, the profilers, the rival (ngspice 45.2 as the
 # comparisons build it) and, in a shell of its own, CUDA. Written for NixOS, x86_64.
 #
-#   nix develop                     python3 with ziglang 0.17.1, perf, gcc, gh: AGENTS.md's commands work as written
+#   nix develop                     python3 with ziglang 0.17.1, perf, gcc, gh: AGENTS.md's commands work as written; `modal`
+#                                   too, for the paid runs of PRIORITY.md, which start only with the owner present
 #   nix develop .#gpu               the same and nvcc 13, for research/campaign/card (unfree, several GB)
 #   nix develop -c spice-env <cmd>  the same where the scripts of research/ and of branch handoff-files expect to be:
 #                                   /home/claude/work and /bin/bash exist. A mount namespace: same kernel, same clocks
@@ -33,7 +34,7 @@
         };
         dontStrip = true;
       };
-      python = pkgs.python3.withPackages (p: [ ziglang p.numpy p.scipy ]);
+      python = pkgs.python3.withPackages (p: [ ziglang p.numpy p.scipy p.modal ]);
       # `zig` on the path is that same compiler.
       zig = pkgs.writeShellScriptBin "zig" ''exec ${python}/bin/python3 -m ziglang "$@"'';
 
