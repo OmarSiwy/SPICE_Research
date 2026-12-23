@@ -12,7 +12,7 @@
 // term: time_1
 // options, to leave a part out: replay=budget (vntol: r5t-R1's rule; none: every device evaluated), publish=1, certify=1.
 //          factor=auto (chosen as `Choice` says), held, exact; exact= the first word of a kind in engine/exact.hpp, or none: the
-//          soonest; share=1e-5, loose=1e-3 (0: every solve to `share`), near=2.1 (1: a factor for every length at once), price=40, incomplete=1e-3, reach_each=0, plain=0 (engine/held_linear.hpp); those of engine/budget.hpp; threads=1; census=<file>: every waking noted; whole=0 (1: no budget at ground, which has no equation; 2: the wires' part of a node's diagonal is shared out too),
+//          soonest; share=1e-5, loose=1e-3 (0: every solve to `share`), near=2.1 (1: a factor for every length at once), price=40, incomplete=1e-3, reach_each=0, plain=0 (engine/held_linear.hpp); those of engine/budget.hpp; threads=1; census=<file>: every waking noted; ladders=auto (engine/ladders.hpp: from a tenth of the unknowns on; 0, 1); whole=0 (1: no budget at ground, which has no equation; 2: the wires' part of a node's diagonal is shared out too),
 //          low=0 (volts that the tolerance of a node is read at, at least);
 //          profile=0: 1 notes the seconds of each part
 // kill: on one core under 15x stock ngspice 45.2 with KLU on logic_10k: the seconds of this loop against ngspice's transient
@@ -29,11 +29,13 @@
 #include "../engine/budget.hpp"
 #include "../engine/exact.hpp"
 #include "../engine/held_linear.hpp"
+#include "../engine/ladders.hpp"
 #include <chrono>
 #include <cmath>
 #include <cstring>
 #include <map>
 #include <memory>
+#include <numeric>
 
 extern "C" void evaluate_to(const double* card, int kind, size_t count, const double (*points)[4], double* const* out);   // model/lib.zig
 
@@ -78,7 +80,12 @@ struct Choice {
 struct Program {
     Run& run;
     const Circuit& c;
-    const int N, U, D, blocks;
+    const int N;
+    int U;                                      // of the system solved: without the inner nodes of ladders
+    const int D, blocks;
+    Ladders ladders;
+    bool laddered = false;
+    std::vector<TwoTerminal> plain_r, plain_c;  // the resistors and capacitors outside the ladders
     ReplayBudget rule;
     const bool profile, publish, certify;
     int replay = 0;                             // 0 by budget, 1 within vntol, 2 never
@@ -162,15 +169,49 @@ struct Program {
             for (int k = 0; k < 4; k++) asked[b].node[k][l] = p < D ? order[k] : 0;
         }
         // The matrix in the order in which the held factor eliminates; behind it the rows of the source nodes.
-        const Rows& given = run.unknown_rows;
+        Rows given = run.unknown_rows;
+        Ints unknown(U);                        // of the rows of `given`
+        std::iota(unknown.begin(), unknown.end(), 0);
+        const std::string use = text("ladders", "auto");
+        if (use != "0") ladders.find(c);
+        laddered = ladders.count > 0 && (use == "1" || (use == "auto" && ladders.count >= .1 * U));
+        if (laddered) {
+            // The ladders' ends are joined, their inner nodes leave.
+            Ints row_of(U, -1);
+            unknown.clear();
+            for (int u = 0; u < U; u++) if (!ladders.inner[c.node_of[u]]) { row_of[u] = unknown.size(); unknown.push_back(u); }
+            std::vector<Ints> joined(unknown.size());
+            for (const Ladders::Group& q : ladders.groups) for (int l = 0; l < W; l++) {
+                const int i = q.left[l] ? c.unknown_of[q.left[l]] : -1, k = q.right[l] ? c.unknown_of[q.right[l]] : -1;
+                if (i >= 0 && k >= 0) { joined[row_of[i]].push_back(row_of[k]); joined[row_of[k]].push_back(row_of[i]); }
+            }
+            Rows small;
+            small.n = unknown.size();
+            small.start.assign(1, 0);
+            for (int k = 0; k < small.n; k++) {
+                Ints& line = joined[k];
+                for (int q = given.start[unknown[k]]; q < given.start[unknown[k] + 1]; q++) if (row_of[given.column[q]] >= 0) line.push_back(row_of[given.column[q]]);
+                std::sort(line.begin(), line.end());
+                line.erase(std::unique(line.begin(), line.end()), line.end());
+                small.column.insert(small.column.end(), line.begin(), line.end());
+                small.start.push_back(small.column.size());
+            }
+            given = std::move(small);
+            U = given.n;
+            for (int k : ladders.resistors) plain_r.push_back(c.resistors[k]);
+            for (int k : ladders.capacitors) plain_c.push_back(c.capacitors[k]);
+            r.count.notes["ladder_nodes"] = ladders.count;
+        } else { plain_r = c.resistors; plain_c = c.capacitors; }
         const Ints order = least_degree(given);
-        step_of.resize(U); node_at.resize(U);
-        for (int k = 0; k < U; k++) { step_of[order[k]] = k; node_at[k] = c.node_of[order[k]]; }
+        step_of.assign(c.unknowns, -1); node_at.resize(U);
+        for (int k = 0; k < U; k++) { step_of[unknown[order[k]]] = k; node_at[k] = c.node_of[unknown[order[k]]]; }
+        Ints step_of_row(U);
+        for (int k = 0; k < U; k++) step_of_row[order[k]] = k;
         rows.n = U;
         rows.start.assign(1, 0);
         for (int k = 0; k < U; k++) {
             const int u = order[k], from = rows.column.size();
-            for (int p = given.start[u]; p < given.start[u + 1]; p++) rows.column.push_back(step_of[given.column[p]]);
+            for (int p = given.start[u]; p < given.start[u + 1]; p++) rows.column.push_back(step_of_row[given.column[p]]);
             std::sort(rows.column.begin() + from, rows.column.end());
             rows.start.push_back(rows.column.size());
         }
@@ -179,6 +220,7 @@ struct Program {
         auto slot = [&](int row, int column) {
             if (row == 0 || column == 0 || c.unknown_of[column] < 0) return -1;
             const int v = step_of[c.unknown_of[column]];
+            if (v < 0 || (c.unknown_of[row] >= 0 && step_of[c.unknown_of[row]] < 0)) return -1;     // inside a ladder
             if (c.unknown_of[row] >= 0) { const int u = step_of[c.unknown_of[row]]; return int(std::lower_bound(rows.column.begin() + rows.start[u], rows.column.begin() + rows.start[u + 1], v) - rows.column.begin()); }
             auto [at, fresh] = extra.insert({{c.source_of[row], v}, entries + (int)extra.size()});
             if (fresh) { source_row.push_back(c.source_of[row]); source_column.push_back(v); }
@@ -193,9 +235,10 @@ struct Program {
             }
             stamp_start.push_back(stamp_slot.size());
         }
-        pair_slot.resize(4 * (c.resistors.size() + c.capacitors.size()));
+        pair_slot.resize(4 * (plain_r.size() + plain_c.size()));
         size_t at = 0;
-        for (const auto* list : {&c.resistors, &c.capacitors}) for (const TwoTerminal& e : *list) for (auto [i, k] : {std::pair<int, int>{e.a, e.a}, {e.a, e.b}, {e.b, e.a}, {e.b, e.b}}) pair_slot[at++] = slot(i, k);
+        if (laddered) for (Ladders::Group& q : ladders.groups) for (int l = 0; l < W; l++) for (int e = 0; e < 4; e++) q.slot[e][l] = slot(e < 2 ? q.left[l] : q.right[l], e % 2 ? q.right[l] : q.left[l]);
+        for (const auto* list : {&plain_r, &plain_c}) for (const TwoTerminal& e : *list) for (auto [i, k] : {std::pair<int, int>{e.a, e.a}, {e.a, e.b}, {e.b, e.a}, {e.b, e.b}}) pair_slot[at++] = slot(i, k);
         A.assign(entries + extra.size(), 0);
         own_a.assign(team.size, A); own_sum.assign(team.size, sum);
         const Point& first = run.history.front();
@@ -312,8 +355,12 @@ struct Program {
         held.assign(entries, 0);
         size_t at = 0;
         auto pair = [&](double v) { for (double s : {v, -v, -v, v}) { const int k = pair_slot[at++]; if (k >= 0 && k < entries) held[k] += s; } };
-        for (const TwoTerminal& e : c.resistors) pair(1 / e.value);
-        for (const TwoTerminal& e : c.capacitors) pair(a * e.value);
+        for (const TwoTerminal& e : plain_r) pair(1 / e.value);
+        for (const TwoTerminal& e : plain_c) pair(a * e.value);
+        if (laddered) {
+            ladders.prepare(a);
+            for (const Ladders::Group& q : ladders.groups) for (int l = 0; l < W; l++) if (q.real[l] != 0) for (int e = 0; e < 4; e++) if (q.slot[e][l] >= 0 && q.slot[e][l] < entries) held[q.slot[e][l]] += q.y[e][l];
+        }
         Vec all(c.cards.size(), 0), met(c.cards.size(), 0);
         for (int p = 0; p < D; p++) { const int card = c.devices[device_at[p]].card; all[card] += std::fabs(cells[p / W].g[0][p % W]); met[card]++; }
         for (int p = 0; p < D; p++) {
@@ -444,9 +491,10 @@ struct Program {
             const double* from = &m[0][0];
             for (int s = stamp_start[b]; s < stamp_start[b + 1]; s++) into[stamp_slot[s]] += from[stamp_from[s]];
         }
-        const int two = c.resistors.size() + c.capacitors.size(), split = c.resistors.size();
+        if (laddered) ladders.assemble(target.data(), into.data(), nodes.data(), team.from(ladders.groups.size(), t), team.to(ladders.groups.size(), t));
+        const int two = plain_r.size() + plain_c.size(), split = plain_r.size();
         for (int k = team.from(two, t); k < team.to(two, t); k++) {
-            const TwoTerminal& e = k < split ? c.resistors[k] : c.capacitors[k - split];
+            const TwoTerminal& e = k < split ? plain_r[k] : plain_c[k - split];
             const double v = k < split ? 1 / e.value : a * e.value, u = v * (target[e.a] - target[e.b]);
             nodes[e.a] += u; nodes[e.b] -= u;
             const int* s = &pair_slot[4 * (size_t)k];
@@ -602,6 +650,11 @@ struct Program {
             const double slope = h / one.h;
             for (int n = 0; n < N; n++) x[n] = one.x[n] + slope * (one.x[n] - two.x[n]);
             for (int n = 0; n < N; n++) history[n] = q1 * one.Q[n] + i1 * one.I[n];
+            const int groups = laddered ? ladders.groups.size() : 0;
+            if (laddered) {
+                ladders.prepare(a);
+                team.run([&](int who) { ladders.remember(history, team.from(groups, who), team.to(groups, who)); team.wait(who); });
+            }
             int iterations = 0;
             bool good = false, solved_exactly = false;
             census_time = time;
@@ -610,6 +663,11 @@ struct Program {
                 census_iteration = iterations;
                 target = x;
                 for (size_t s = 0; s < c.sources.size(); s++) target[c.sources[s].node] = run.source_at(s, time);
+                // The inner nodes of ladders begin where their ends put them; what they are predicted at enters nothing linear.
+                if (laddered && iterations == 0) {
+                    ladders.inside(target.data(), nullptr, x.data(), 0, groups);
+                    ladders.inside(target.data(), nullptr, target.data(), 0, groups);
+                }
                 // The last system, solved exactly, is this one's too when no device moves off its model: nothing is left to do.
                 auto empty = [&] { return certify && solved_exactly && chunks.empty() && limited_now.empty() && !junction; };
                 if (profile) {
@@ -632,6 +690,10 @@ struct Program {
                 std::fill(dx.begin(), dx.end(), 0);
                 for (size_t s = 0; s < c.sources.size(); s++) { const int n = c.sources[s].node; dx[n] = target[n] - x[n]; }
                 for (int k = 0; k < U; k++) dx[node_at[k]] = y[k];
+                if (laddered) {
+                    for (int n = 0; n < N; n++) next_x[n] = x[n] + dx[n];
+                    team.run([&](int who) { ladders.inside(next_x.data(), x.data(), dx.data(), team.from(groups, who), team.to(groups, who)); team.wait(who); });
+                }
                 double worst = 0;
                 for (int n = 1; n < N; n++) {
                     next_x[n] = x[n] + dx[n];
