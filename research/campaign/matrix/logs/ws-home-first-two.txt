@@ -1,0 +1,33 @@
+Intel(R) Xeon(R) Processor @ 2.30GHz; load 1.31
+digital_pll@10
+  testbed factor=auto threads=2                linear least  884.9 median 1047.8 (factor   9.4), loop least 1165.3 median 1369.1; gain, linear 1.00 (1.00 to 1.00), loop 1.00 (1.00 to 1.00); steps, rejected, iterations, directions, factors (164, 1, 648, 8467, 229)
+  testbed factor=auto threads=2                linear least  419.9 median  480.1 (factor   5.6), loop least  698.9 median  792.3; gain, linear 2.18 (2.11 to 2.24), loop 1.73 (1.67 to 1.75); steps, rejected, iterations, directions, factors (164, 1, 648, 6640, 5)
+digital_pll@30
+  testbed factor=auto threads=2                linear least 2476.5 median 2719.5 (factor  13.2), loop least 3190.9 median 3467.7; gain, linear 1.00 (1.00 to 1.00), loop 1.00 (1.00 to 1.00); steps, rejected, iterations, directions, factors (224, 24, 1156, 4169, 968)
+  testbed factor=auto threads=2                linear least 1064.2 median 1334.6 (factor  19.7), loop least 1709.2 median 2140.9; gain, linear 2.04 (2.03 to 2.33), loop 1.62 (1.62 to 1.87); steps, rejected, iterations, directions, factors (221, 24, 1135, 13036, 19)
+digital_pll@100
+  testbed factor=auto threads=2                linear least 5814.8 median 5879.0 (factor   6.7), loop least 7256.6 median 7436.2; gain, linear 1.00 (1.00 to 1.00), loop 1.00 (1.00 to 1.00); steps, rejected, iterations, directions, factors (438, 110, 2841, 6116, 2681)
+  testbed factor=auto threads=2                linear least 2193.2 median 2249.2 (factor  21.2), loop least 3544.1 median 3608.5; gain, linear 2.68 (1.86 to 2.75), loop 2.10 (1.46 to 2.15); steps, rejected, iterations, directions, factors (431, 109, 2803, 34399, 21)
+digital_pll^10
+  testbed factor=auto threads=2                linear least  996.0 median 1111.3 (factor  21.1), loop least 1449.3 median 1609.2; gain, linear 1.00 (1.00 to 1.00), loop 1.00 (1.00 to 1.00); steps, rejected, iterations, directions, factors (283, 2, 1024, 10376, 257)
+  testbed factor=auto threads=2                linear least  668.4 median  723.6 (factor  14.4), loop least 1142.1 median 1219.6; gain, linear 1.60 (1.38 to 1.66), loop 1.41 (1.19 to 1.41); steps, rejected, iterations, directions, factors (283, 2, 1026, 10876, 11)
+digital_pll^100
+  testbed factor=auto threads=2                linear least 5967.9 median 6028.5 (factor  18.1), loop least 7754.6 median 7914.8; gain, linear 1.00 (1.00 to 1.00), loop 1.00 (1.00 to 1.00); steps, rejected, iterations, directions, factors (624, 99, 3347, 12271, 2602)
+  testbed factor=auto threads=2                linear least 2632.5 median 2851.3 (factor  18.5), loop least 4312.3 median 4687.8; gain, linear 2.22 (1.02 to 2.27), loop 1.79 (1.00 to 1.80); steps, rejected, iterations, directions, factors (623, 99, 3343, 38079, 20)
+caravel_clocking@10
+  testbed factor=auto threads=2                linear least 1165.4 median 1438.3 (factor  11.0), loop least 1545.3 median 1896.1; gain, linear 1.00 (1.00 to 1.00), loop 1.00 (1.00 to 1.00); steps, rejected, iterations, directions, factors (164, 0, 624, 3681, 404)
+  testbed factor=auto threads=2                linear least  526.1 median  722.9 (factor   8.2), loop least  846.6 median 1173.4; gain, linear 1.99 (1.87 to 2.22), loop 1.63 (1.50 to 1.83); steps, rejected, iterations, directions, factors (164, 0, 626, 5846, 5)
+caravel_clocking@30
+  testbed factor=auto threads=2                linear least 2063.4 median 2101.2 (factor   8.7), loop least 2618.8 median 2670.7; gain, linear 1.00 (1.00 to 1.00), loop 1.00 (1.00 to 1.00); steps, rejected, iterations, directions, factors (212, 28, 1072, 3889, 926)
+  testbed factor=auto threads=2                linear least  959.0 median 1117.1 (factor  20.0), loop least 1470.0 median 1672.5; gain, linear 2.19 (1.85 to 2.23), loop 1.78 (1.60 to 1.84); steps, rejected, iterations, directions, factors (212, 28, 1074, 11142, 18)
+caravel_clocking@100
+  testbed factor=auto threads=2                linear least 3485.5 median 3490.6 (factor   6.6), loop least 4252.3 median 4277.6; gain, linear 1.00 (1.00 to 1.00), loop 1.00 (1.00 to 1.00); steps, rejected, iterations, directions, factors (239, 50, 1482, 2931, 1433)
+  testbed factor=auto threads=2                linear least 1458.8 median 1588.9 (factor  29.8), loop least 2111.1 median 2298.1; gain, linear 2.19 (2.15 to 3.36), loop 1.85 (1.84 to 2.91); steps, rejected, iterations, directions, factors (239, 50, 1494, 15859, 43)
+caravel_clocking^10
+  testbed factor=auto threads=2                linear least 1132.6 median 1138.0 (factor  16.8), loop least 1547.1 median 1605.9; gain, linear 1.00 (1.00 to 1.00), loop 1.00 (1.00 to 1.00); steps, rejected, iterations, directions, factors (253, 0, 884, 6311, 356)
+  testbed factor=auto threads=2                linear least  696.0 median  787.3 (factor   9.3), loop least 1150.3 median 1276.0; gain, linear 1.45 (1.37 to 1.75), loop 1.26 (1.16 to 1.49); steps, rejected, iterations, directions, factors (253, 0, 884, 7435, 6)
+caravel_clocking^100
+  testbed factor=auto threads=2                linear least 4501.2 median 5469.9 (factor  24.1), loop least 5620.3 median 6737.0; gain, linear 1.00 (1.00 to 1.00), loop 1.00 (1.00 to 1.00); steps, rejected, iterations, directions, factors (467, 49, 2103, 9394, 1547)
+  testbed factor=auto threads=2                linear least 1758.4 median 1952.5 (factor  44.0), loop least 2765.4 median 3023.1; gain, linear 2.81 (2.31 to 3.11), loop 2.25 (1.82 to 2.44); steps, rejected, iterations, directions, factors (467, 49, 2105, 19116, 28)
+load 2.59
+ALONE: others used 7% of a core over 207 s

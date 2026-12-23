@@ -69,7 +69,7 @@ pub fn Entry(comptime Analysis: type) type {
 }
 
 /// Checks the file at `path` against `required`, and that its `name` is
-/// its file's stem (the name `-Dcase` selects and the TSV keys on), and
+/// its file's stem (the name `bench -- <name>` selects and the TSV keys on), and
 /// returns its row. A file that does not conform fails the build with a
 /// message naming `path`.
 pub fn entry(comptime M: type, comptime path: []const u8, comptime Analysis: type) Entry(Analysis) {

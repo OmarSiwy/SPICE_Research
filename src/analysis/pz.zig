@@ -4,14 +4,14 @@
 //! transfer function from the source to the output out. Poles are the
 //! finite `s` with `det(G + sC) = 0`; zeros those of the pencil bordered
 //! by the source's branch and the output, `[G + sC, -e_b; e_out^T, 0]`,
-//! where the input is free and the output held at zero. Both pencils are
-//! solved dense (`solver.linear.dense_eigen`, shift and invert, then QR),
-//! which takes systems of up to `dense_eigen.unknowns_max` unknowns and gives
-//! every root. A larger circuit's are too many to want: it, and a row that
-//! asks, is given the `Params.nearest` poles and zeros nearest
-//! `Params.around`, block by block of the pencil and by a sparse factor of the
-//! large ones (`solver.linear.pencil`), and its result's name says so. The infinite eigenvalues a singular `C` leaves (the algebraic rows) are
-//! dropped. The batch's spine: its lanes gathered (`schedule`); `G` and `C`
+//! where the input is free and the output held at zero. Both are solved
+//! block by block of the pencil, a small block dense and a large one by a
+//! sparse factor (`solver.linear.pencil`). A circuit of up to
+//! `dense_eigen.unknowns_max` unknowns is given every root. A larger one's
+//! are too many to want: it, and a row that asks, is given the
+//! `Params.nearest` poles and zeros nearest `Params.around`, and its result's
+//! name says so. The infinite eigenvalues a singular `C` leaves (the algebraic
+//! rows) are dropped. The batch's spine: its lanes gathered (`schedule`); `G` and `C`
 //! at the operating points (`evaluate`, `stamp_linear`, `assemble`); both
 //! pencils solved (`factor`); the rows (`output`).
 //! Cites: circuit-sim-by-hand `analyses/04-ac-polezero-sparameters.md`
@@ -53,7 +53,7 @@ const Circuit = core.circuit.Circuit;
 pub const name = "pz";
 
 /// R1 and R2 (`G` and `C` as the devices' Jacobians), as A04's box states
-/// them for poles; the dense eigensolver needs no factor of the solver's.
+/// them for poles; the eigensolvers make their own factors.
 pub const requires: core.requirements.Set = .initMany(&.{ .fq_split, .analytic_jacobians });
 
 /// The formulation a pole-zero analysis is written in unless the plan says otherwise.
@@ -65,7 +65,7 @@ pub const forms_lane_batches = true;
 /// The lane family the planner prices a batch as: small-signal.
 pub const family = .frequency;
 
-/// No Newton iteration: two dense eigenproblems.
+/// No Newton iteration: two eigenproblems.
 pub const iterations_estimate = 0;
 
 /// A voltage source of the circuit: a row of its source table.
@@ -148,18 +148,12 @@ pub fn run(
     const count = lanes.count();
     const system = context.system;
     const n: usize = system.unknown_count;
-    const bordered = n + 1;
     assert(outcome.waveforms.len == outcome.converged.len);
 
     const gathered = probe.begin(site.io);
     var linearized: small_signal.Linearized(T) = try .init(gpa, context.circuit, context.layout, system, count);
     defer linearized.deinit(gpa);
     for (0..count) |lane| linearized.set(lane, outcome.values[lanes.prerequisite(lane, 0).index() * n ..][0..n]);
-    // Two dense pencils of the bordered size, and room for every root.
-    const dense = try gpa.alloc(f64, if (bordered > dense_eigen.unknowns_max) 0 else 2 * bordered * bordered);
-    defer gpa.free(dense);
-    const roots = try gpa.alloc(Complex, 2 * bordered);
-    defer gpa.free(roots);
     probe.end(gathered, site.io, site.ledger, site.worker, site.query, .schedule, count);
 
     linearized.evaluate(context.circuit, context.layout, system, context.pool, context.width, site);
@@ -169,44 +163,11 @@ pub fn run(
         const row = table[lanes.parameterRow(lane)];
         assert(row.output.index() < n);
         assert(row.source.index() < system.source_rows.len);
-        outcome.converged[session_row.index()] = false;
         outcome.iterations[session_row.index()] = 0;
-        if (row.nearest != null or bordered > dense_eigen.unknowns_max) {
-            outcome.converged[session_row.index()] = try nearby(T, gpa, context, &linearized, lane, count, row, &outcome.waveforms[session_row.index()].points);
-            continue;
-        }
-        const a = dense[0 .. bordered * bordered];
-        const b = dense[bordered * bordered ..];
-        // Poles: the n by n pencil (G, C).
-        densify(system.conductance.pattern, linearized.conductance(), lane, count, a[0 .. n * n], n);
-        densify(system.capacitance.pattern, linearized.capacitance(), lane, count, b[0 .. n * n], n);
-        const poles = dense_eigen.finite(gpa, a[0 .. n * n], b[0 .. n * n], n, roots[0..n]) catch |err| switch (err) {
-            error.OutOfMemory => return error.OutOfMemory,
-            error.TooLarge, error.SingularPencil, error.NoConvergence => continue,
-        };
-        // Zeros: the pencil bordered by the source's branch and the output.
-        densify(system.conductance.pattern, linearized.conductance(), lane, count, a, bordered);
-        densify(system.capacitance.pattern, linearized.capacitance(), lane, count, b, bordered);
-        a[system.source_rows[row.source.index()] * bordered + n] = -1;
-        a[n * bordered + row.output.index()] = 1;
-        var found = true;
-        const zeros = dense_eigen.finite(gpa, a, b, bordered, roots[n..][0..bordered]) catch |err| switch (err) {
-            error.OutOfMemory => return error.OutOfMemory,
-            error.TooLarge => unreachable, // `bordered` was checked above
-            error.SingularPencil => 0,
-            error.NoConvergence => none: {
-                found = false;
-                break :none 0;
-            },
-        };
-        const points = &outcome.waveforms[session_row.index()].points;
-        try points.ensureUnusedCapacity(gpa, 2 + 2 * (poles + zeros));
-        points.appendSliceAssumeCapacity(&.{ @floatFromInt(poles), @floatFromInt(zeros) });
-        for (roots[0..poles]) |root| points.appendSliceAssumeCapacity(&.{ root.re, root.im });
-        for (roots[n..][0..zeros]) |root| points.appendSliceAssumeCapacity(&.{ root.re, root.im });
-        outcome.converged[session_row.index()] = found;
+        outcome.converged[session_row.index()] = try rootsOf(T, gpa, context, &linearized, lane, count, row, &outcome.waveforms[session_row.index()].points);
     }
-    probe.end(solved, site.io, site.ledger, site.worker, site.query, .factor, @as(u64, count) * 2 * bordered * @min(bordered, dense_eigen.unknowns_max) * @min(bordered, dense_eigen.unknowns_max));
+    const dense = @min(n + 1, dense_eigen.unknowns_max);
+    probe.end(solved, site.io, site.ledger, site.worker, site.query, .factor, @as(u64, count) * 2 * (n + 1) * dense * dense);
 }
 
 /// The result of one pole-zero analysis: one complex point holding
@@ -224,16 +185,21 @@ pub fn publish(arena: Allocator, circuit: *const Circuit, params: Params, points
     const varnames = try arena.alloc([]const u8, poles + zeros);
     for (varnames[0..poles], 1..) |*varname, k| varname.* = try std.fmt.allocPrint(arena, "pole({d})", .{k});
     for (varnames[poles..], 1..) |*varname, k| varname.* = try std.fmt.allocPrint(arena, "zero({d})", .{k});
-    const whole = params.nearest == null and @as(usize, circuit.unknown_count) + 1 <= dense_eigen.unknowns_max;
+    const whole = params.nearest == null and wantsAll(circuit.unknown_count);
     const plotname = if (whole) "Pole-Zero Analysis" else try std.fmt.allocPrint(arena, "Pole-Zero Analysis (the {d} poles and {d} zeros nearest {d} rad/s)", .{ poles, zeros, params.around });
     return .{ .plotname = plotname, .varnames = varnames, .is_complex = true, .npoints = 1, .data = try arena.dupe(f64, points[2..]) };
 }
 
 // ---- private ----
 
-/// The poles and the zeros of lane `lane` nearest `row.around`, appended to
-/// `points` as `run` writes them; whether both were found.
-fn nearby(comptime T: type, gpa: Allocator, context: Context(T), linearized: *const small_signal.Linearized(T), lane: usize, count: usize, row: Params, points: *std.ArrayList(f64)) Allocator.Error!bool {
+/// Whether a circuit of `unknowns` is given every root unless it asks for fewer.
+fn wantsAll(unknowns: usize) bool {
+    return unknowns + 1 <= dense_eigen.unknowns_max;
+}
+
+/// The poles and the zeros of lane `lane`, all or those nearest
+/// `row.around`, appended to `points` as `run` writes them; whether both were found.
+fn rootsOf(comptime T: type, gpa: Allocator, context: Context(T), linearized: *const small_signal.Linearized(T), lane: usize, count: usize, row: Params, points: *std.ArrayList(f64)) Allocator.Error!bool {
     const system = context.system;
     const conductance = system.conductance.pattern;
     const n = conductance.unknownCount();
@@ -245,7 +211,8 @@ fn nearby(comptime T: type, gpa: Allocator, context: Context(T), linearized: *co
     defer gpa.free(rows);
     const values = try gpa.alloc(f64, 2 * (@as(usize, slots) + 2));
     defer gpa.free(values);
-    const wanted = @max(row.nearest orelse nearest_default, 1);
+    const all: u16 = if (wantsAll(n)) std.math.maxInt(u16) else nearest_default;
+    const wanted = @max(row.nearest orelse all, 1);
     const first = points.items.len;
     try points.appendSlice(gpa, &.{ 0, 0 });
     for ([_]bool{ false, true }) |bordered| {
@@ -294,19 +261,8 @@ fn nearby(comptime T: type, gpa: Allocator, context: Context(T), linearized: *co
     return true;
 }
 
-/// By real part, then imaginary part, as the dense path's come.
+/// By real part, then imaginary part.
 fn ascending(_: void, x: Complex, y: Complex) bool {
     if (x.re != y.re) return x.re < y.re;
     return x.im < y.im;
-}
-
-/// Writes lane `lane` of the slot values `values` on `pattern` into the
-/// row-major `stride` by `stride` matrix `out`, zero elsewhere.
-fn densify(pattern: core.pattern.Pattern, values: []const f64, lane: usize, lane_count: usize, out: []f64, stride: usize) void {
-    assert(out.len == stride * stride);
-    assert(pattern.unknownCount() < stride + 1);
-    @memset(out, 0);
-    for (0..pattern.unknownCount()) |column| for (pattern.column_starts[column]..pattern.column_starts[column + 1]) |slot| {
-        out[pattern.row_of[slot].index() * stride + column] = values[laneIndex(slot, lane, lane_count)];
-    };
 }

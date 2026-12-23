@@ -19,6 +19,8 @@ const plan = @import("plan");
 const run = @import("run");
 const circuits = @import("circuits");
 const cards = @import("bench_cards");
+const technique = @import("techniques").Module(.charge_flux_mna);
+const laneIndex = core.lanes.laneIndex;
 const tran = @import("analyses").Module(.tran);
 const fixture = @import("fixtures/time_window.zig");
 const Circuit = core.circuit.Circuit;
@@ -64,6 +66,39 @@ fn linearize(bench: *fixture.Bench, circuit: *const Circuit, stage: *assembly.St
 fn somewhere(x: []f64, random: std.Random) void {
     for (x) |*value| value.* = 1.1 * random.float(f64);
     x[x.len - 1] = 0;
+}
+
+/// The residual `got` against `want`, of the rows' own terms: to a few roundings of the terms summed.
+fn expectSameRows(system: *const technique.System, stage: assembly.Stage, weights: []const f64, want: []const f64, got: []const f64) !void {
+    const lanes = weights.len;
+    for (0..system.unknown_count) |row| for (0..lanes) |lane| {
+        var size: f64 = 0;
+        for ([2]@TypeOf(system.currents.iteration){ system.currents.iteration, system.charges.iteration }, [2]f64{ 1, weights[lane] }) |map, weight| {
+            for (map.terms[map.segment_starts[row]..map.segment_starts[row + 1]]) |term| size += @abs(weight * stage.cells[laneIndex(term.cell, lane, lanes)]);
+        }
+        const at = laneIndex(row, lane, lanes);
+        try testing.expectApproxEqAbs(want[at], got[at], 1e-14 * size);
+    };
+}
+
+/// Every slot of the Newton matrix `planes` holds against the sum of its transistors' partials, term by term: to a
+/// few roundings of the largest number summed.
+fn expectPartialsSummed(bench: *fixture.Bench, stage: assembly.Stage, planes: technique.Planes, weights: []const f64) !void {
+    const lanes = weights.len;
+    const system = &bench.system;
+    for (0..system.conductance.pattern.slotCount()) |slot| for (0..lanes) |lane| {
+        var sum: f64 = planes.conductance_step[laneIndex(slot, lane, lanes)];
+        var largest = @abs(sum);
+        const segment = std.mem.findScalar(u32, system.jacobian.slots, @intCast(slot));
+        if (segment) |at| for ([2]@TypeOf(system.jacobian.conductance){ system.jacobian.conductance, system.jacobian.capacitance }, [2]f64{ 1, weights[lane] }) |map, weight| {
+            for (map.terms[map.segment_starts[at]..map.segment_starts[at + 1]]) |term| {
+                const value = weight * stage.cells[laneIndex(term.cell, lane, lanes)];
+                sum += if (term.negate) -value else value;
+                largest = @max(largest, @abs(value));
+            }
+        };
+        try testing.expectApproxEqAbs(sum, planes.jacobian[laneIndex(slot, lane, lanes)], 1e-14 * largest);
+    };
 }
 
 test "a kept transistor's cells are its last evaluation's linear model at the iterate, and moving its charges leaves the model" {
@@ -180,6 +215,83 @@ test "only the transistors whose terminals left the budget are evaluated, limite
     try testing.expect(!limited[1][0]);
 }
 
+test "a transistor's own block is its partials' sum, and its rows' entries its currents and charges, whoever formed it, at every width, worker count and lane count" {
+    // Oracle: the pull maps of the partials themselves, summed one term at a time. Along a walk in
+    // which some transistors wake and some do not, the weight kept from one iterate to the next and
+    // then moved, the blocks that stood are, bit for bit, those formed afresh from the partials. A
+    // second system reads the blocks, the first the partials.
+    const gpa = testing.allocator;
+    var circuit = try circuits.cmosChain(gpa, .bsim4va, shape);
+    defer circuit.deinit();
+    var bench: fixture.Bench = try .init(gpa, testing.io, &circuit);
+    defer bench.deinit(gpa);
+    try testing.expectEqual(circuit.batches.len, bench.layout.blocked.len);
+    var replaying = try technique.systemOf(gpa, &circuit, bench.layout, .{ .blocks = .always });
+    defer replaying.deinit();
+    const blocked = &replaying.replayed.?;
+    try testing.expect(3 * blocked.matrix.first.terms.len < bench.system.jacobian.conductance.terms.len + bench.system.jacobian.capacitance.terms.len);
+    try testing.expect(blocked.rows.first.terms.len < replaying.whole.rows.first.terms.len + replaying.whole.rows.second.terms.len);
+    try testing.expectEqual(0, blocked.matrix.second.terms.len + blocked.rows.second.terms.len);
+    const n: usize = circuit.unknown_count;
+    const site: assembly.Site = .{ .io = testing.io, .ledger = &bench.ledger, .worker = 0, .query = .from(0) };
+    for ([_]u32{ 1, 3 }) |lanes| {
+        const x = try gpa.alloc(f64, (n + 1) * lanes);
+        defer gpa.free(x);
+        const history = try gpa.alloc(f64, 2 * n * lanes);
+        defer gpa.free(history);
+        @memset(history, 0);
+        const residual = history[n * lanes ..];
+        var first: ?[]f64 = null;
+        defer if (first) |values| gpa.free(values);
+        for (std.enums.values(exec.Width)) |width| for ([_]u32{ 1, 3 }) |workers| {
+            var pool: exec.Pool = try .init(gpa, testing.io, workers);
+            defer pool.deinit(gpa);
+            var stage: assembly.Stage = try .init(gpa, &circuit, bench.layout, lanes, .budget);
+            defer stage.deinit(gpa);
+            try stage.replay(gpa, &circuit, bench.layout, .of(.{}, params.end), workers);
+            var planes: technique.Planes = try .init(gpa, &bench.system, lanes);
+            defer planes.deinit(gpa);
+            @memset(planes.memory, 0);
+            const again = try gpa.alloc(f64, planes.jacobian.len);
+            defer gpa.free(again);
+            var random_state: std.Random.DefaultPrng = .init(11);
+            const random = random_state.random();
+            for (x) |*value| value.* = 1.1 * random.float(f64);
+            @memset(x[n * lanes ..], 0);
+            assembly.seedLimits(&circuit, bench.layout, &stage, x, &pool);
+            var weights = [3]f64{ 1e10, 3e10, 2e11 };
+            for (0..6) |round| {
+                if (round == 3) weights[lanes - 1] *= 1.5;
+                if (round > 0) x[random.uintLessThan(usize, n * lanes)] += 0.3;
+                @memset(stage.kept.?.evaluations, 0);
+                // Told the weight, the evaluation forms every block when it moves; not told, the assembly does.
+                if (workers == 3) stage.expect(weights[0..lanes]);
+                assembly.linearize(.iteration, &circuit, bench.layout, &stage, x, &pool, width, site);
+                if (round > 0) try testing.expect(std.mem.min(u64, stage.kept.?.evaluations) < 2 * shape.stages);
+                const companion: technique.Companion = .{ .weights = weights[0..lanes], .jacobian_step = planes.conductance_step, .history = history[0 .. n * lanes] };
+                technique.assembleTransient(&bench.system, stage, &planes, x[0 .. n * lanes], companion, &pool, width, site);
+                @memcpy(residual, planes.residual);
+                @memset(planes.jacobian, std.math.nan(f64));
+                technique.assembleTransient(&replaying, stage, &planes, x[0 .. n * lanes], companion, &pool, width, site);
+                try expectPartialsSummed(&bench, stage, planes, weights[0..lanes]);
+                try expectSameRows(&bench.system, stage, weights[0..lanes], residual, planes.residual);
+                @memcpy(again, planes.jacobian);
+                @memcpy(residual, planes.residual);
+                @memset(stage.block_weights, std.math.nan(f64));
+                technique.assembleTransient(&replaying, stage, &planes, x[0 .. n * lanes], companion, &pool, width, site);
+                try testing.expectEqualSlices(u64, @ptrCast(again), @ptrCast(planes.jacobian));
+                try testing.expectEqualSlices(u64, @ptrCast(residual), @ptrCast(planes.residual));
+            }
+            if (first) |values| try testing.expectEqualSlices(u64, @ptrCast(values), @ptrCast(planes.memory)) else first = try gpa.dupe(f64, planes.memory);
+            // At rest the blocks, which hold charges, are not read.
+            technique.assemble(&bench.system, stage, &planes, x[0 .. n * lanes], &pool, width, site);
+            @memcpy(again, planes.jacobian);
+            technique.assemble(&replaying, stage, &planes, x[0 .. n * lanes], &pool, width, site);
+            try testing.expectEqualSlices(u64, @ptrCast(again), @ptrCast(planes.jacobian));
+        };
+    }
+}
+
 test "a chain with replay takes the loop's steps with fewer evaluations, inside the accuracy rule, on any workers" {
     // Oracle: the loop publishing the same point, for its steps; the grid solved again to
     // convergence, against the larger of ngspice's own distance on it and 1 uV; one worker's bytes.
@@ -270,6 +382,19 @@ test "a session's rows say what replay was not judged with, and the planner then
     });
     try testing.expectEqual(null, beside.refusal);
     for (beside.rows) |row| if (row.query.analysis == run.tagOf("tran")) try testing.expectEqual(plan.Bypass.none, row.plan.what.bypass);
+    // A noise analysis is linear about the run's points, and no run with replay was compared with a refined one as it reads them (TN1).
+    const read = try run.preview(gpa, arena.allocator(), testing.io, .{
+        .circuit = &circuit,
+        .queries = &.{.{ .analysis = run.tagOf("tnoise"), .params = 0 }},
+        .parameters = .{ .op = &.{.{}}, .tran = rows[0..1], .tnoise = &.{.{ .output = .from(1), .instants = &.{1e-9} }} },
+        .machine = &machine,
+        .contract = contract,
+    });
+    try testing.expectEqual(null, read.refusal);
+    for (read.rows) |row| if (row.query.analysis == run.tagOf("tran")) {
+        try testing.expectEqual(plan.Bypass.none, row.plan.what.bypass);
+        try testing.expectEqual(plan.Reason.replay_not_judged, row.plan.reasonOf(.bypass));
+    };
 }
 
 test "a lane that replays beside others has the bytes it has alone" {

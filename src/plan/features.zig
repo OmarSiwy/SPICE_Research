@@ -119,6 +119,8 @@ pub const ReplayBar = enum(u8) {
     crossings,
     /// A model keeps state from step to step.
     kept_state,
+    /// The session asks the noise of a transient, which is linear about its points (TN1).
+    noise_read,
 };
 
 /// Everything the planner knows about one query. Plain data; every count is

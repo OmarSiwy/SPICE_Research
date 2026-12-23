@@ -3,6 +3,7 @@
 
 Usage:
     asm_probe.py <file.s> gen=hand [gen=hand ...] [--report]
+    asm_probe.py <file.s> <name>=<VERDICT> ...      gen_<name> against hand_<name>, which must get that very verdict
     asm_probe.py --self-test
 
 <file.s> is x86-64 Intel-syntax assembly (zig build-obj -femit-asm, or rustc --emit asm
@@ -15,7 +16,7 @@ the abstraction and the loop it claims to equal. Verdicts, best first:
     NEGATIVE    gen does strictly less static work, or is vectorized where hand is not
     RESIDUE     gen leaves extra work behind
 
-Exit status is 1 when any pair is RESIDUE or a symbol is missing, so a build step that runs
+Exit status is 1 when any pair is RESIDUE or off its pinned verdict, or a symbol is missing, so a build step that runs
 this fails on a regression. --report prints the same table and always exits 0 (lab use).
 
 Counts are static (instructions in the listing, not instructions executed). A NEGATIVE or
@@ -236,6 +237,7 @@ def probe(text, gen_name, hand_name):
     return verdict(gen, hand, gs, hs), gs, hs, gen, hand
 
 
+VERDICTS = ("FOLDED", "IDENTICAL", "EQUIVALENT", "NEGATIVE", "RESIDUE")
 COLUMNS = ("instructions", "vector", "calls", "indirect_calls", "panics", "branches")
 
 
@@ -255,6 +257,9 @@ def main(argv):
     header = f"{'function':<32} " + " ".join(f"{c[:8]:>8}" for c in COLUMNS)
     for pair in args[1:]:
         gen_name, hand_name = pair.split("=", 1)
+        pinned = hand_name if hand_name in VERDICTS else None
+        if pinned:
+            gen_name, hand_name = f"gen_{gen_name}", f"hand_{gen_name}"
         try:
             v, gs, hs, gen, hand = probe(text, gen_name, hand_name)
         except LookupError as e:
@@ -265,6 +270,9 @@ def main(argv):
         print("  " + header)
         for name, s in ((gen_name, gs), (hand_name, hs)):
             print(f"  {name:<32} " + " ".join(f"{s[c]:>8}" for c in COLUMNS))
+        if pinned and v != pinned:
+            print(f"  pinned as {pinned}")
+            failed = True
         if v == "RESIDUE":
             failed = True
             for i in range(max(len(gen), len(hand))):
