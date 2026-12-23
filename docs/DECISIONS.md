@@ -3419,8 +3419,10 @@ now 6.8 against 0.56, the order the same number for number (one core,
 `research/campaign/last/ordering.zig`).
 
 **SO6. The lanes are admitted by the topology, the contract and the kind of analysis.**
-At least 32 unknowns (argued, not measured), at most 8 pairs a row under
-minimum degree (independent sets fill a mesh), and fewer vector operations
+At least 32 unknowns (argued, not measured), at most 32 pairs a row under
+minimum degree (8 until 23 December: whole runs on a Zen 2 take 0.94 of the time at 18 pairs,
+`sram_1k`, and tie at 72, `sram_10k`; far past that independent sets fill the
+factor), and fewer vector operations
 than the incumbent has scalar ones, a column counted as 8: fitted on 54 and
 1,094 unknowns (BENCH 27.2). The operations are counted for groups of eight
 on every host, so a host with narrower vectors takes the same order. The plan costs what it saves in 31 factors and
@@ -3475,6 +3477,21 @@ kernels showed one break (a 0.3 V lane) and a search showed two more.
 Not covered: the kinds of analysis in a session still choose the topology
 (the static pattern, the most refactors), so an operating point beside a
 transient may differ in rounding from one asked for alone.
+
+**SO11. One lane's tiles are replayed by up to four workers, in chunks taken in step order.**
+Between the thin factors, which go in lanes, and the thick ones, which are
+held, lie circuits whose exact factor nobody shared: on four workers a
+quarter of `sram_10k`'s run. The plan's units are cut into chunks of at least
+2,000 pairs, a microsecond; a worker takes the next chunk and, before it reads
+a run of steps, waits for the chunk that finishes it. Its work and tile planes
+are its own; L, U and the pivots are written by the step's one worker, so the
+bits are one worker's. Two chunks can meet on one line of a plane at the border
+between them, once a factor.
+*Alternatives, measured* (`research/espice/README.md`): ESpice's subtrees with a
+pipelined tail, and its columns by ticket: 1.08 times ours at best (`sram_10k`,
+four workers), else 1.2 to 10 times; subtrees alone: 64 to 85% of the work is a trunk they all wait for.
+*Four and not more:* eight and sixteen cross the L3 of a Zen 2 and take longer.
+*On a card:* no gain; the trunk stays a chain, and a chunk there is a launch.
 
 ## Step control on the devices' charges (plan step 0)
 

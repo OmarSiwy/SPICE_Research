@@ -1,0 +1,44 @@
+== 1 workers, main 34fde753 (A) against this branch (B)
+logic_1k               A    193.65 ms  B    185.48 ms  B/A 0.958 (0.928 to 0.985)  same bytes
+sram_100               A      7.61 ms  B      7.27 ms  B/A 0.955 (0.949 to 1.045)  BYTES DIFFER
+sram_1k                A     59.54 ms  B     56.14 ms  B/A 0.944 (0.853 to 0.984)  BYTES DIFFER
+mesh_100               A     31.07 ms  B     28.00 ms  B/A 0.899 (0.884 to 0.939)  same bytes
+sram_10k               A    576.59 ms  B    565.75 ms  B/A 0.983 (0.884 to 1.020)  same bytes
+ring_10k               A    334.81 ms  B    329.52 ms  B/A 0.999 (0.930 to 1.063)  same bytes
+tran_chain_10k         A    239.84 ms  B    233.64 ms  B/A 0.986 (0.956 to 1.044)  same bytes
+tran_post_2k           A    160.29 ms  B    158.35 ms  B/A 0.989 (0.972 to 1.009)  same bytes
+logic_10k              A    373.40 ms  B    359.31 ms  B/A 0.977 (0.941 to 1.007)  same bytes
+digital_pll            A    511.22 ms  B    532.05 ms  B/A 1.031 (0.984 to 1.058)  same bytes
+caravel_clocking       A    549.78 ms  B    539.14 ms  B/A 0.991 (0.974 to 1.022)  same bytes
+geometric mean         B/A 0.973, 1 worker(s) on 0
+ALONE on 0-3 (others: 21% of a core)
+== 2 workers, main 34fde753 (A) against this branch (B)
+logic_1k               A    145.08 ms  B    129.10 ms  B/A 0.885 (0.840 to 0.915)  same bytes
+sram_100               A      7.64 ms  B      7.29 ms  B/A 0.957 (0.895 to 1.052)  BYTES DIFFER
+sram_1k                A     45.40 ms  B     40.76 ms  B/A 0.898 (0.755 to 1.134)  BYTES DIFFER
+mesh_100               A     30.74 ms  B     25.88 ms  B/A 0.846 (0.817 to 0.970)  same bytes
+sram_10k               A    360.70 ms  B    323.05 ms  B/A 0.896 (0.788 to 0.937)  same bytes
+ring_10k               A    185.00 ms  B    184.65 ms  B/A 1.007 (0.987 to 1.062)  same bytes
+logic_10k              A    211.57 ms  B    195.39 ms  B/A 0.934 (0.914 to 0.945)  same bytes
+digital_pll            A    305.00 ms  B    313.46 ms  B/A 1.007 (1.000 to 1.041)  same bytes
+caravel_clocking       A    322.01 ms  B    320.82 ms  B/A 1.004 (0.977 to 1.019)  same bytes
+geometric mean         B/A 0.935, 2 worker(s) on 4-5
+ALONE on 4-7 (others: 14% of a core)
+== 4 workers, main 34fde753 (A) against this branch (B)
+logic_1k               A    126.31 ms  B     99.68 ms  B/A 0.792 (0.780 to 0.813)  same bytes
+sram_100               A      7.65 ms  B      7.31 ms  B/A 0.954 (0.943 to 1.049)  BYTES DIFFER
+sram_1k                A     33.17 ms  B     28.72 ms  B/A 0.871 (0.821 to 0.958)  BYTES DIFFER
+mesh_100               A     31.33 ms  B     23.59 ms  B/A 0.753 (0.722 to 0.814)  same bytes
+sram_10k               A    251.30 ms  B    197.27 ms  B/A 0.782 (0.772 to 0.837)  same bytes
+ring_10k               A    118.16 ms  B    118.89 ms  B/A 1.002 (0.873 to 1.056)  same bytes
+logic_10k              A    153.66 ms  B    141.25 ms  B/A 0.914 (0.894 to 0.940)  same bytes
+digital_pll            A    224.15 ms  B    226.73 ms  B/A 0.999 (0.967 to 1.056)  same bytes
+caravel_clocking       A    238.68 ms  B    237.57 ms  B/A 1.013 (0.938 to 1.081)  same bytes
+geometric mean         B/A 0.893, 4 worker(s) on 4-7
+ALONE on 4-7 (others: 18% of a core)
+== 4 workers, 25 turns
+caravel_clocking       A    227.43 ms  B    230.80 ms  B/A 0.997 (0.943 to 1.054)  same bytes
+ring_10k               A    119.36 ms  B    119.84 ms  B/A 1.001 (0.959 to 1.064)  same bytes
+digital_pll            A    214.83 ms  B    213.99 ms  B/A 0.996 (0.947 to 1.053)  same bytes
+geometric mean         B/A 0.998, 4 worker(s) on 4-7
+ALONE on 4-7 (others: 7% of a core)
