@@ -3350,6 +3350,22 @@ ngspice's counts with it.
 `bsim4_resistance_modes` is closed by this and not by the junction start:
 its circuit passes with this alone, and fails with the junction start alone.
 
+**SC7. ngspice mode: `tran.Params.grid = .ngspice` and `tran.Params.published = .linearised`.** (The second is not built: it comes with the window.)
+A transient may publish the point after the last update (`ce-publish`), not
+the point the last iteration was linearised at, which is what ngspice
+publishes (L2). Agreement with ngspice stays the bug detector, so its point
+must stay available: `published: ?Published = null`, with the closed enum
+`Published = enum(u8) { updated, linearised }` in `src/analysis/tran.zig`,
+beside `grid`, which already names ngspice's steps. Null leaves it to the
+run: `.updated` for a window over 1, `.linearised` at width 1 until the
+owner chooses. `.linearised` with a window over 1 is refused by name, and
+the run's report says which was used. With both, the core must
+agree with ngspice to about 1e-9 V on the same steps.
+Not in `plan.Overrides`: a plan never changes an answer past its class. Not
+in `core.Accuracy`: it is no tolerance, and no solver reads it but the
+transient's acceptance. `research/vs-ngspice`'s driver takes it as
+`published=linearised`, and `accuracy.py`'s `NGSPICE_MODE` names it.
+
 ## Operating-point starts and sweeps (round 5, plan step 3)
 
 **ST1. A supply net is torn before P4's pass: a node its net holds takes the nearest source's voltage.**

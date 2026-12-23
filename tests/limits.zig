@@ -139,7 +139,7 @@ test "a transient on a resistive supply mesh takes ngspice's steps" {
     const report = try run.run(gpa, arena.allocator(), testing.io, &pool, &ledger, .{
         .circuit = &circuit,
         .queries = &.{.{ .analysis = run.tagOf("tran"), .params = 0 }},
-        .parameters = .{ .op = &.{.{}}, .tran = &.{.{ .end = 1e-9, .print_step = 10e-12 }} },
+        .parameters = .{ .op = &.{.{}}, .tran = &.{.{ .end = 1e-9, .print_step = 10e-12, .published = .linearised }} },
         .machine = &machine,
     });
     try testing.expectEqual(.complete, report.statuses[0]);

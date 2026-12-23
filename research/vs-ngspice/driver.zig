@@ -6,9 +6,10 @@
 //! file, as the bench runs a case, so the planner chooses as it would for a
 //! caller. Nothing of the core is changed or bypassed.
 //!
-//! Usage: `vs-driver <description> <answers> workers=<n> repeats=<n> [<plan field>=<value>...] [accuracy.<option>=<number>...]`,
+//! Usage: `vs-driver <description> <answers> workers=<n> repeats=<n> [<plan field>=<value>...] [accuracy.<option>=<number>...] [published=updated|linearised]`,
 //! a plan field pinned as `zig build bench` pins one (`initialiser=continuation`),
-//! an option of `core.Accuracy` set by its name (`accuracy.itl1=200`).
+//! an option of `core.Accuracy` set by its name (`accuracy.itl1=200`), the
+//! point a transient publishes named (docs/DECISIONS.md SC7).
 //! The first run of the process is cold (`run_ns` lists every run in order).
 //!
 //! The description's text is `src/description.zig`'s.
@@ -66,7 +67,7 @@ pub fn main(init: std.process.Init) !void {
     defer pool.deinit(gpa);
     var session = try description.sessionOf(arena, &circuit, parsed, &bottleneck.machine);
     for (arguments[5..]) |argument| {
-        if (!description.pin(&session.overrides, argument) and !try description.option(&session.accuracy, argument)) return error.Usage;
+        if (!description.pin(&session.overrides, argument) and !try description.option(&session.accuracy, argument) and !try description.setting(arena, &session, argument)) return error.Usage;
     }
 
     var last: ?run.Report = null;

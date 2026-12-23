@@ -5,7 +5,10 @@
 //! its own tolerance (decision 6.12): capped at 2 ps against ngspice
 //! capped; at the default step control no further from that reference
 //! than ngspice is, on about as many points; and the RC deck's accepted
-//! grid against ngspice's.
+//! grid against ngspice's. All of that is ngspice mode (docs/DECISIONS.md
+//! SC7): agreement with the point ngspice publishes finds bugs and measures
+//! no accuracy. A run that publishes the updated point is judged on two
+//! decks against ngspice's own steps solved fully, and against the truth.
 //! Cites: `tests/fixtures/ngspice_transient.py` (the decks, the reference,
 //! the reasons) through `tests/fixtures/ngspice_transient.zon`; build brief
 //! decision 6.12 (a tolerance per fixture; ngspice is not a 1e-6 oracle).
@@ -28,6 +31,7 @@ const Circuit = core.circuit.Circuit;
 const ground = core.circuit.ground;
 const fixture: Fixture = @import("fixtures/ngspice_transient.zon");
 const cards = @import("fixtures/models/circuits.zig").cards;
+const Published = analyses.Module(.tran).Published;
 
 /// A host with no card: every plan runs on the CPU.
 const machine: plan.machine.Machine = .{ .host = .{ .name = "test host" } };
@@ -37,6 +41,23 @@ const Run = struct {
     times: []const f64,
     values: []const []const f64,
 };
+
+/// What a run that publishes the updated point is held to, at the default
+/// step control: ngspice's steps with Newton solved 1e4 times tighter, per
+/// node the truth and its slope at those times, and how far from the truth
+/// ngspice's published points are.
+const Updated = struct {
+    solved_volts: f64,
+    ngspice_error_volts: f64,
+    solved: Run,
+    truth: []const []const f64,
+    slopes: []const []const f64,
+};
+
+/// How much further than ngspice an updated run may be from the truth, as a
+/// share: on one deck Newton's part and the steps' part of ngspice's error may
+/// cancel. Here its own solved steps are 0.25% and 0.6% further than its points.
+const cancelling = 0.01;
 
 /// One deck of the fixture: its tolerances (with their reason) on the
 /// capped run and on the default run, ngspice's two runs, and for the RC
@@ -55,6 +76,7 @@ const Deck = struct {
     default: Run,
     default_rejected: u32,
     default_iterations: u32,
+    updated: ?Updated = null,
 };
 
 /// What one of the core's runs gave.
@@ -80,14 +102,14 @@ const bsim4_nodes: []const []const u8 = &.{ "v(s1)", "v(s2)", "v(s3)", "v(s4)", 
 
 // ---- private ----
 
-/// One run at `step_max` (0: ngspice's default): its waveform, in `arena`, and its counts.
-fn runDeck(gpa: Allocator, arena: Allocator, pool: *exec.Pool, circuit: *const Circuit, deck: Deck, step_max: f64) !Ran {
+/// One run at `step_max` (0: ngspice's default) that publishes `published`: its waveform, in `arena`, and its counts.
+fn runDeck(gpa: Allocator, arena: Allocator, pool: *exec.Pool, circuit: *const Circuit, deck: Deck, step_max: f64, published: Published) !Ran {
     var ledger: probe.Ledger = try .init(gpa, pool.workerCount(), 2);
     defer ledger.deinit(gpa);
     const report = try run.run(gpa, arena, testing.io, pool, &ledger, .{
         .circuit = circuit,
         .queries = &.{.{ .analysis = run.tagOf("tran"), .params = 0 }},
-        .parameters = .{ .op = &.{.{}}, .tran = &.{.{ .end = deck.end, .print_step = deck.print_step, .step_max = step_max }} },
+        .parameters = .{ .op = &.{.{}}, .tran = &.{.{ .end = deck.end, .print_step = deck.print_step, .step_max = step_max, .published = published }} },
         .machine = &machine,
     });
     try testing.expectEqual(sched.Status.complete, report.statuses[0]);
@@ -215,6 +237,38 @@ fn bsim4Chain(gpa: Allocator) !Circuit {
     return b.finish();
 }
 
+/// Runs `deck` on `circuit` at the default control, publishing the updated
+/// point, and checks it as `Updated` says: ngspice's solved steps, whose
+/// times it must keep to 1e-4 print steps, the rest carried along the slope
+/// (a step's length moves the solution too, by more than the slope says);
+/// and the truth, no further than ngspice but for `cancelling`.
+fn checkUpdated(gpa: Allocator, circuit: *const Circuit, deck: Deck, nodes: []const []const u8) !void {
+    const wanted = deck.updated.?;
+    var pool: exec.Pool = try .init(gpa, testing.io, 1);
+    defer pool.deinit(gpa);
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const ran = try runDeck(gpa, arena.allocator(), &pool, circuit, deck, 0, .updated);
+    try testing.expectEqual(wanted.solved.times.len, ran.result.npoints);
+    try testing.expectEqual(deck.default_rejected, ran.steps.rejected);
+    const width = ran.result.varnames.len;
+    var from_solved: f64 = 0;
+    var from_truth: f64 = 0;
+    for (nodes, wanted.solved.values, wanted.truth, wanted.slopes) |node, solved, truth, slopes| {
+        const index = column(ran.result, node);
+        for (wanted.solved.times, solved, truth, slopes, 0..) |at, at_solved, at_truth, slope, point| {
+            const late = ran.result.data[point * width] - at;
+            try testing.expect(@abs(late) <= 1e-4 * deck.print_step);
+            const volts = ran.result.data[point * width + index] - slope * late;
+            from_solved = @max(from_solved, @abs(volts - at_solved));
+            from_truth = @max(from_truth, @abs(volts - at_truth));
+        }
+    }
+    errdefer std.debug.print("{e} V from the solved steps (at most {e}), {e} V from the truth (ngspice {e})\n", .{ from_solved, wanted.solved_volts, from_truth, wanted.ngspice_error_volts });
+    try testing.expect(from_solved <= wanted.solved_volts);
+    try testing.expect(from_truth <= (1 + cancelling) * wanted.ngspice_error_volts);
+}
+
 /// Runs `deck` on `circuit` capped and at the default control and checks
 /// both against ngspice's: the capped run within the deck's tolerance at
 /// the reference's times; the default run on ngspice's points (times within
@@ -225,9 +279,9 @@ fn checkDeck(gpa: Allocator, circuit: *const Circuit, deck: Deck, nodes: []const
     defer pool.deinit(gpa);
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
-    const capped = try runDeck(gpa, arena.allocator(), &pool, circuit, deck, fixture.cap);
+    const capped = try runDeck(gpa, arena.allocator(), &pool, circuit, deck, fixture.cap, .linearised);
     try testing.expect(deviation(capped.result, deck.capped, nodes) <= deck.capped_volts);
-    const default = try runDeck(gpa, arena.allocator(), &pool, circuit, deck, 0);
+    const default = try runDeck(gpa, arena.allocator(), &pool, circuit, deck, 0, .linearised);
     try testing.expectEqual(deck.default.times.len, default.result.npoints);
     const same = pointwise(default.result, deck.default, nodes);
     try testing.expect(same.time <= 1e-3 * deck.print_step);
@@ -269,4 +323,23 @@ test "a BSIM4 CMOS chain: capped and at the default control, ngspice's own BSIM4
     var circuit = try bsim4Chain(gpa);
     defer circuit.deinit();
     try checkDeck(gpa, &circuit, fixture.bsim4_chain, bsim4_nodes);
+}
+
+test "a rectifier that publishes the updated point has ngspice's steps solved, and is no further from the truth" {
+    // Oracle: ngspice 45.2 with Newton 1e4 times tighter on its own steps, and the same
+    // simulator refined and extrapolated to a step of zero. The published points of ngspice's
+    // default run are 1.4e-4 V from the first.
+    const gpa = testing.allocator;
+    var circuit = try rectifier(gpa);
+    defer circuit.deinit();
+    try checkUpdated(gpa, &circuit, fixture.rectifier, &.{"v(out)"});
+}
+
+test "a BSIM4 CMOS chain that publishes the updated point has ngspice's steps solved, and is no further from the truth" {
+    // Oracle: as the rectifier's, with ngspice's own C BSIM4, whose published points are
+    // 6.7e-4 V from its solved steps.
+    const gpa = testing.allocator;
+    var circuit = try bsim4Chain(gpa);
+    defer circuit.deinit();
+    try checkUpdated(gpa, &circuit, fixture.bsim4_chain, bsim4_nodes);
 }

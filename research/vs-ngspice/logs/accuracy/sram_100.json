@@ -1,0 +1,98 @@
+{
+ "case": "sram_100",
+ "truth": {
+  "ngspice": 1.504873279567498e-05,
+  "core": 1.5048743680967647e-05,
+  "apart": 2.387267453163311e-09,
+  "uncertainty": 1.5048743680967647e-05
+ },
+ "source": "both simulators refined",
+ "ngspice": {
+  "worst": 0.06874750437053123,
+  "node": "bl0",
+  "time": 6.949999999999999e-10,
+  "rms": 0.00427338150288582,
+  "delay": 5.712757233957094e-13,
+  "points": 141,
+  "solved_times_tighter": 10000.0,
+  "steps_part": 0.06875139485410875,
+  "newton_part": null
+ },
+ "core": {
+  "worst": 0.06874750436817734,
+  "node": "bl0",
+  "time": 6.95e-10,
+  "rms": 0.004273381585432306,
+  "delay": 5.712757354815498e-13,
+  "points": 141,
+  "solved_times_tighter": 10000.0,
+  "steps_part": 0.0687513948517453,
+  "newton_part": null
+ },
+ "ngspice_mode": {
+  "own_start": {
+   "volts": 1.3361667522415743e-08,
+   "start": 4.440892098500626e-16,
+   "first": {
+    "node": "bl0",
+    "time": 7.200000000000001e-10,
+    "volts": 1.3361667453026804e-08
+   }
+  },
+  "ngspice_start": {
+   "volts": 1.3361667647315834e-08,
+   "start": 4.977107614934084e-11,
+   "first": {
+    "node": "bl0",
+    "time": 7.200000000000001e-10,
+    "volts": 1.3361667175471048e-08
+   }
+  },
+  "both_solved": {
+   "volts": 8.678613383494849e-12,
+   "start": 4.440892098500626e-16,
+   "first": null
+  },
+  "agree": true
+ },
+ "careful": {
+  "default": {
+   "worst": 0.06874750436817734,
+   "node": "bl0",
+   "time": 6.95e-10,
+   "rms": 0.004273381585432306,
+   "delay": 5.712757354815498e-13,
+   "points": 141,
+   "iterations": 352
+  },
+  "reltol_1e-4": {
+   "worst": 0.004167784518772866,
+   "node": "bl0",
+   "time": 6.927716051653287e-10,
+   "rms": 0.0005114932681987708,
+   "delay": 6.19802716014024e-14,
+   "points": 197,
+   "iterations": 564
+  },
+  "quarter_step": {
+   "worst": 0.005057579696568393,
+   "node": "bl0",
+   "time": 6.937500000000002e-10,
+   "rms": 0.00031592070411846544,
+   "delay": 4.329916924785802e-14,
+   "points": 439,
+   "iterations": 928
+  }
+ },
+ "core_updated": {
+  "worst": 0.0687513977154941,
+  "node": "bl0",
+  "time": 6.95e-10,
+  "rms": 0.0042763506584208985,
+  "delay": 5.729724673492105e-13,
+  "points": 141
+ },
+ "resolved": true,
+ "ratio": 0.9999999999657603,
+ "closer": "neither"
+}

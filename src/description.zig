@@ -10,10 +10,10 @@
 //!   card <name> <model> <count> geometry <k=v>... parameters <k=v>...
 //!   vdc <plus> <minus> <volts>
 //!   vpulse <plus> <minus> <low> <high> <delay> <rise> <fall> <width> <period>
-//!   r <a> <b> <ohms>          c <a> <b> <farads>
+//!   r <a> <b> <ohms>          c <a> <b> <farads>          l <a> <b> <henries>
 //!   m <card> <d> <g> <s> <b> [<parallel devices>]
 //!   nodeset <node> <volts>                          (held in the operating point's first solve)
-//!   op | tran <print_step> <end> | dc <source row> <start> <stop> <step>
+//!   op | tran <print_step> <end> [<longest step>] | dc <source row> <start> <stop> <step>
 //!   ac <source row> <per decade> <start> <stop>
 //!   watch <node>...                                 (the nodes whose waveform is written)
 //!
@@ -45,7 +45,8 @@ pub const watched_max = 64;
 /// The analysis a description asks for, with its row of parameters.
 pub const Analysis = union(enum) {
     op,
-    tran: struct { print_step: f64, end: f64 },
+    /// `step_max` 0 leaves ngspice's own bound.
+    tran: struct { print_step: f64, end: f64, step_max: f64 = 0 },
     dc: struct { source: u32, start: f64, stop: f64, step: f64 },
     ac: struct { source: u32, per_decade: u32, start: f64, stop: f64 },
 };
@@ -72,6 +73,7 @@ const Census = struct {
     waveform_values: u32 = 0,
     resistors: u32 = 0,
     capacitors: u32 = 0,
+    inductors: u32 = 0,
     cards: u16 = 0,
 };
 
@@ -82,6 +84,7 @@ const Element = union(enum) {
     vpulse: struct { plus: u32, minus: u32, values: [7]f64 },
     resistor: struct { a: u32, b: u32, ohms: f64 },
     capacitor: struct { a: u32, b: u32, farads: f64 },
+    inductor: struct { a: u32, b: u32, henries: f64 },
     transistor: struct { card: u16, terminals: [4]u32, parallel: f64 },
 };
 
@@ -138,6 +141,8 @@ pub fn parse(arena: Allocator, text: []const u8) !Description {
             try elements.append(arena, .{ .resistor = .{ .a = try node(indices, fields.next()), .b = try node(indices, fields.next()), .ohms = try number(fields.next()) } });
         } else if (eql(head, "c")) {
             try elements.append(arena, .{ .capacitor = .{ .a = try node(indices, fields.next()), .b = try node(indices, fields.next()), .farads = try number(fields.next()) } });
+        } else if (eql(head, "l")) {
+            try elements.append(arena, .{ .inductor = .{ .a = try node(indices, fields.next()), .b = try node(indices, fields.next()), .henries = try number(fields.next()) } });
         } else if (eql(head, "m")) {
             const owner = card_names.get(fields.next().?) orelse return error.UnknownCard;
             var terminals: [4]u32 = undefined;
@@ -148,7 +153,7 @@ pub fn parse(arena: Allocator, text: []const u8) !Description {
         } else if (eql(head, "op")) {
             analysis = .op;
         } else if (eql(head, "tran")) {
-            analysis = .{ .tran = .{ .print_step = try number(fields.next()), .end = try number(fields.next()) } };
+            analysis = .{ .tran = .{ .print_step = try number(fields.next()), .end = try number(fields.next()), .step_max = if (fields.next()) |field| try number(field) else 0 } };
         } else if (eql(head, "dc")) {
             analysis = .{ .dc = .{ .source = try std.fmt.parseInt(u32, fields.next().?, 10), .start = try number(fields.next()), .stop = try number(fields.next()), .step = try number(fields.next()) } };
         } else if (eql(head, "ac")) {
@@ -173,7 +178,7 @@ pub fn build(gpa: Allocator, parsed: Description) !Circuit {
         .waveform_values = census.waveform_values,
         .resistors = census.resistors,
         .capacitors = census.capacitors,
-        .batches = census.cards,
+        .batches = census.cards + @intFromBool(census.inductors > 0),
     });
     errdefer builder.deinit();
     const ids = try gpa.alloc(NodeId, parsed.names.len);
@@ -186,11 +191,13 @@ pub fn build(gpa: Allocator, parsed: Description) !Circuit {
         defer gpa.free(prepared);
         made.* = try device.productionCard(&builder, line.kind, prepared, line.instances);
     }
+    const coils = if (census.inductors > 0) try device.card(&builder, .lrs, .{}, census.inductors) else null;
     for (parsed.elements) |element| switch (element) {
         .vdc => |v| builder.voltageSource(at(ids, v.plus), at(ids, v.minus), v.volts),
         .vpulse => |v| builder.voltageWaveform(at(ids, v.plus), at(ids, v.minus), .{ .pulse = .{ .low = v.values[0], .high = v.values[1], .delay = v.values[2], .rise = v.values[3], .fall = v.values[4], .width = v.values[5], .period = v.values[6] } }),
         .resistor => |r| builder.resistor(at(ids, r.a), at(ids, r.b), r.ohms),
         .capacitor => |c| builder.capacitor(at(ids, c.a), at(ids, c.b), c.farads),
+        .inductor => |l| coils.?.instance(&builder, .{ at(ids, l.a), at(ids, l.b) }, .{ .l = l.henries, .rs = 0 }),
         .transistor => |m| {
             var terminals: [4]NodeId = undefined;
             for (&terminals, m.terminals) |*terminal, index| terminal.* = at(ids, index);
@@ -211,7 +218,7 @@ pub fn sessionOf(arena: Allocator, circuit: *const Circuit, parsed: Description,
     const tag: u16 = switch (parsed.analysis) {
         .op => run.tagOf("op"),
         .tran => |row| tag: {
-            parameters.tran = try arena.dupe(@typeInfo(@TypeOf(parameters.tran)).pointer.child, &.{.{ .end = row.end, .print_step = row.print_step }});
+            parameters.tran = try arena.dupe(@typeInfo(@TypeOf(parameters.tran)).pointer.child, &.{.{ .end = row.end, .print_step = row.print_step, .step_max = row.step_max }});
             break :tag run.tagOf("tran");
         },
         .dc => |row| tag: {
@@ -302,6 +309,8 @@ fn count(text: []const u8) !Census {
             census.resistors += 1;
         } else if (eql(head, "c")) {
             census.capacitors += 1;
+        } else if (eql(head, "l")) {
+            census.inductors += 1;
         } else if (eql(head, "card")) {
             census.cards += 1;
         }
@@ -376,6 +385,20 @@ test "a dump builds the circuit it describes and the session that asks its analy
     // What it does not know is an error, never skipped.
     try testing.expectError(error.BadLine, parse(arena.allocator(), "node a\n.include models\n"));
     try testing.expectError(error.UnknownNode, parse(arena.allocator(), "node a\nr a b 1\n"));
+}
+
+test "a coil adds its current as an unknown, and a transient's third number caps its step" {
+    // Oracle: counted by hand: two nodes, the source's current and the coil's.
+    const gpa = testing.allocator;
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const parsed = try parse(arena.allocator(), "node in\nnode out\nvdc in 0 1\nl in out 1e-9\nc out 0 1e-15\ntran 1e-11 2e-9 5e-13\n");
+    var circuit = try build(gpa, parsed);
+    defer circuit.deinit();
+    try testing.expectEqual(@as(u32, 4), circuit.unknown_count);
+    const machine: plan.machine.Machine = .{ .host = .{ .name = "none" } };
+    const session = try sessionOf(arena.allocator(), &circuit, parsed, &machine);
+    try testing.expectEqual(@as(f64, 5e-13), session.parameters.tran[0].step_max);
 }
 
 test "pin and option set the field they name and refuse what they do not know" {
