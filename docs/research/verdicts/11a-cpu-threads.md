@@ -69,6 +69,7 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **What would improve or reopen it.** The 50 µs is a choice, not a measurement. Measure run times with neighbours stealing CPU.
 - **Evidence.** [r5 runtime, 3. The questions](../sources/r5/runtime/REPORT.md#3-the-questions), [r5 real-core batch, Kill lines](../sources/r5/modal-batch/REPORT.md#kill-lines) (K1, K5), [BENCH, 18.3](../../BENCH.md#183-item-5-the-pools-wake-decisions-a2-measured-reverted).
 - **Best number.** 0.90 µs a barrier at 16 workers (measured). **Where:** PLAN 1B; `pool.zig` parks at once.
+- **More pauses before the first yield** (Ryzen 9 3950X, whole runs, same bytes, 13 pairs a circuit or more). For the 32 of TM1, 128 gave 0.986 on four workers (`digital_pll` 0.981, `logic_10k` 0.991, `tran_chain_10k` 0.985) and 0.993 on two; 512 gave 0.991 and 0.982. Nearly every median is under 1 and nearly every upper quartile over it, so a gain near 1% is likely and not shown. Kept at 32: the pauses are what a crowded machine pays, and nobody measured that side.
 
 **2026-12-22, campaign (machine).** Take. Unchanged. [report](../../../research/campaign/machine/REPORT.md)
 

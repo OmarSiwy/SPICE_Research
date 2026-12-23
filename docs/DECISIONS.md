@@ -4551,7 +4551,8 @@ the rows of a part that others read lie at its end.
 *Not taken:* the core's nested dissection as the order (shorter paths, 0.14 of the
 entries for 0.21 on `logic_10k`, but 5 to 25% more entries of L, which one worker pays for, and
 no gain at 2 to 16 parts there); shares of the rows above dealt by entries (no gain by the
-clock at 2, 8 or 16 units); waiters that never yield (2% at best).
+clock at 2, 8 or 16 units); waiters that never yield (2% at best); slices cut by their
+measured prices, padding included (0.998 of a run on four workers over six circuits, `mx-slices-cheapest`).
 *Prices:* a direction is priced by the entries of L (HF5), whatever form its
 sweeps have; what one costs since then is in HF9.
 *Not taken: the top shared by every worker* (branch `held-cores`, 1fc50e3a). Counted with a cycle counter in every worker (Ryzen 9 3950X, four workers,
