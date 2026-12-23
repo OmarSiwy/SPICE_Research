@@ -5,8 +5,10 @@ set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd); root=$(cd "$here/../.." && pwd)
 before=$1; shift
 {
-  bash "$root/research/campaign/iterations/layout_cases.sh" digital_pll caravel_clocking
-  mkdir -p /tmp/decks /tmp/before; python3 -I "$here/decks.py" /tmp/decks digital_pll caravel_clocking
+  mkdir -p /tmp/decks /tmp/before
+  for layout in digital_pll caravel_clocking; do case " $* " in *" $layout "*)
+    bash "$root/research/campaign/iterations/layout_cases.sh" $layout; python3 -I "$here/decks.py" /tmp/decks $layout ;;
+  esac; done
   git -C "$root" cat-file -e "$before^{commit}" 2> /dev/null || git -C "$root" fetch -q --depth 1 origin "$before"
   git -C "$root" archive "$before" | tar -x -C /tmp/before
   for tree in "$root" /tmp/before; do

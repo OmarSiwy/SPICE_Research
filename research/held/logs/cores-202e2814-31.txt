@@ -1,0 +1,59 @@
+run crewcores31 for held-crew 202e2814 at 07:42:27 | completed success
+job data: success
+job 1: success
+=== command: ../held/cores.sh 4e8039f36212853c81938331f34f58da73401b27 repeats=9 workers=1,2 logic_10k digital_pll caravel_clocking mesh_600
+CPU(s):                                  4
+Model name:                              Intel(R) Xeon(R) 6975P-C
+Thread(s) per core:                      2
+L2 cache:                                4 MiB (2 instances)
+L3 cache:                                480 MiB (1 instance)
+Intel(R) Xeon(R) 6975P-C; 2 real cores; load 1.37
+logic_10k: held_factor registered item, admitted by the features and proven; bits on 1,2 workers equal
+      2: evaluate 166.1, assemble 41.8, factor 25.7, solve 60.8, converge 1.4, symbolic 56.5, both 86.5, run 379.7 ms
+      1: evaluate 308.1, assemble 57.1, factor 28.5, solve 58.0, converge 0.8, symbolic 55.9, both 86.5, run 546.8 ms
+ before: evaluate 309.8, assemble 128.8, factor 29.7, solve 76.5, converge 2.4, symbolic 74.5, both 106.2, run 673.1 ms
+ before over 1, factor: 1.042 (1.037 to 1.051)
+ before over 1, solve: 1.324 (1.318 to 1.328)
+ before over 1, both: 1.232 (1.227 to 1.237)
+ before over 1, run: 1.230 (1.228 to 1.233)
+ 1 over 2, factor: 1.111 (1.080 to 1.116)
+ 1 over 2, solve: 0.954 (0.943 to 0.957)
+ 1 over 2, both: 0.997 (0.989 to 1.003)
+ 1 over 2, run: 1.437 (1.420 to 1.452)
+digital_pll: held_factor registered item, admitted by the features and proven; bits on 1,2 workers equal
+      2: evaluate 164.9, assemble 69.8, factor 18.0, solve 145.1, converge 2.2, symbolic 37.7, both 163.0, run 471.4 ms
+      1: evaluate 226.0, assemble 93.6, factor 23.9, solve 153.9, converge 1.1, symbolic 37.6, both 177.8, run 576.8 ms
+ before: evaluate 224.9, assemble 204.3, factor 23.9, solve 190.0, converge 3.3, symbolic 35.1, both 214.0, run 736.2 ms
+ before over 1, factor: 1.003 (1.000 to 1.007)
+ before over 1, solve: 1.227 (1.227 to 1.243)
+ before over 1, both: 1.199 (1.197 to 1.211)
+ before over 1, run: 1.273 (1.270 to 1.278)
+ 1 over 2, factor: 1.325 (1.312 to 1.339)
+ 1 over 2, solve: 1.059 (1.056 to 1.067)
+ 1 over 2, both: 1.089 (1.084 to 1.095)
+ 1 over 2, run: 1.227 (1.220 to 1.229)
+caravel_clocking: held_factor registered item, admitted by the features and proven; bits on 1,2 workers equal
+      2: evaluate 162.6, assemble 73.4, factor 24.7, solve 134.8, converge 2.5, symbolic 48.1, both 159.5, run 483.0 ms
+      1: evaluate 224.9, assemble 96.6, factor 31.3, solve 147.3, converge 1.2, symbolic 47.9, both 178.5, run 594.5 ms
+ before: evaluate 225.9, assemble 209.0, factor 26.8, solve 184.7, converge 3.8, symbolic 66.0, both 211.6, run 775.8 ms
+ before over 1, factor: 0.857 (0.853 to 0.862)
+ before over 1, solve: 1.252 (1.244 to 1.269)
+ before over 1, both: 1.181 (1.177 to 1.197)
+ before over 1, run: 1.305 (1.301 to 1.308)
+ 1 over 2, factor: 1.262 (1.250 to 1.268)
+ 1 over 2, solve: 1.089 (1.082 to 1.098)
+ 1 over 2, both: 1.118 (1.108 to 1.124)
+ 1 over 2, run: 1.230 (1.227 to 1.232)
+mesh_600: held_factor registered item, admitted by the features and proven; bits on 1,2 workers equal
+      2: evaluate 18.7, assemble 6.7, factor 9.4, solve 30.4, converge 0.4, symbolic 12.0, both 39.9, run 87.8 ms
+      1: evaluate 18.5, assemble 8.2, factor 11.1, solve 27.4, converge 0.2, symbolic 11.9, both 38.5, run 87.8 ms
+ before: evaluate 18.8, assemble 18.7, factor 20.5, solve 35.4, converge 0.9, symbolic 11.2, both 55.9, run 118.2 ms
+ before over 1, factor: 1.849 (1.828 to 1.859)
+ before over 1, solve: 1.288 (1.284 to 1.296)
+ before over 1, both: 1.449 (1.445 to 1.455)
+ before over 1, run: 1.347 (1.346 to 1.350)
+ 1 over 2, factor: 1.179 (1.175 to 1.184)
+ 1 over 2, solve: 0.900 (0.896 to 0.907)
+ 1 over 2, both: 0.966 (0.961 to 0.971)
+ 1 over 2, run: 0.999 (0.995 to 1.005)
+=== exit 0

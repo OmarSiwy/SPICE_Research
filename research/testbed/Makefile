@@ -12,7 +12,7 @@ $(BUILD)/testbed: $(ENGINE) $(IDEAS) $(MODEL)/libmodel.so
 	g++ -fopenmp -o $@ $(ENGINE) $(IDEAS) $(KLU) $(MODEL)/libmodel.so -Wl,-rpath,$(MODEL) -lm -ldl
 $(BUILD)/%.o: engine/%.cpp $(wildcard engine/*.hpp) | $(BUILD)
 	g++ $(FLAGS) -c $< -o $@
-$(BUILD)/idea_%.o: ideas/%.cpp $(wildcard engine/*.hpp engine/wires/*.hpp engine/one/*.hpp) | $(BUILD)
+$(BUILD)/idea_%.o: ideas/%.cpp $(wildcard engine/*.hpp engine/wires/*.hpp) | $(BUILD)
 	g++ $(FLAGS) -c $< -o $@
 $(BUILD):
 	mkdir -p $@
