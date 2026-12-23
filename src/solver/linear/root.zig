@@ -18,6 +18,7 @@
 //! - `pub const dense_lu`: dense LU with partial pivoting, the pinned stand-in for tiny systems.
 //! - `pub const direct`: the two behind one closed enum, as a lane batch calls them.
 //! - `pub const cache`: the factor cache of a block whose values depend on its key alone.
+//! - `pub const digits`: whether a matrix with a pivot under `pivtol` still has digits.
 //! - `pub const dense_eigen`: the finite eigenvalues of a small dense pencil, for pole-zero.
 //! - `pub const pencil`: those of a sparse one nearest a point, block by block.
 //! - `pub const sparse_eigen`: those of one large block.
@@ -44,6 +45,8 @@ pub const dense_lu = @import("dense_lu.zig");
 pub const direct = @import("direct.zig");
 /// The factor cache: a factor stands while its key is unchanged.
 pub const cache = @import("cache.zig");
+/// Whether a matrix with a pivot under `pivtol` still has digits.
+pub const digits = @import("digits.zig");
 /// The finite eigenvalues of a small dense pencil.
 pub const dense_eigen = @import("dense_eigen.zig");
 /// The eigenvalues of a sparse pencil nearest a point, block by block.
@@ -73,6 +76,7 @@ test {
     _ = direct;
     _ = @import("thin.zig");
     _ = cache;
+    _ = digits;
     _ = dense_eigen;
     _ = torn_krylov;
     _ = held;

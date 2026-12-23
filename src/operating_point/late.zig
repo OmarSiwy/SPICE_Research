@@ -138,6 +138,7 @@ pub fn climb(comptime T: type, gpa: Allocator, context: anytype, batch: anytype)
                 while (alone.state.running()) try alone.iterate(gpa, context);
             }
         }
+        alone.nameSmallPivots(context);
         batch.ladder.copyLane(lane, &alone.ladder, 0);
         batch.state.verdicts[lane] = alone.state.verdicts[0];
         for (alone.x, 0..) |value, unknown| batch.x[laneIndex(unknown, lane, lanes)] = value;

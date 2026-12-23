@@ -136,6 +136,10 @@
         .{ .name = "ngspice_transient", .path = "tests/ngspice_transient.zig", .imports = .{ "core", "exec", "probe", "device", "sched", "plan", "registry", "analyses", "run" } },
         // White and flicker noise of the production models against ngspice's own, and the sources a run leaves out, named.
         .{ .name = "device_noise", .path = "tests/device_noise.zig", .imports = .{ "core", "exec", "probe", "device", "sched", "plan", "analyses", "run" } },
+        // A pivot under pivtol: what is singular stays so, and a row of tiny conductances is solved, by every member.
+        .{ .name = "small_pivots", .path = "tests/small_pivots.zig", .imports = .{ "core", "exec", "solver" } },
+        // A floating SOI body at SPICE's options against ngspice; skips without the model.
+        .{ .name = "soi_body", .path = "tests/soi_body.zig", .imports = .{ "core", "exec", "probe", "device", "solver", "assembly", "techniques", "operating_point", "sched", "plan", "run" } },
         // The operating point's last rungs: the devices' own gmin, and Newton from where the circuit rests.
         .{ .name = "late_rungs", .path = "tests/late_rungs.zig", .imports = .{ "core", "exec", "probe", "device", "solver", "sched", "plan", "run", "operating_point", "analyses" } },
         // Poles and zeros past the dense limit, against closed forms of thousands of sections, and against the dense path below it.

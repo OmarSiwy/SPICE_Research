@@ -58,10 +58,8 @@ const Bench = struct {
 /// A host with no card: every plan runs on the CPU.
 const machine: plan.machine.Machine = .{ .host = .{ .name = "test host" } };
 
-/// Newton solved as the fixture's was. The floating body of `soi_dd` conducts
-/// some 1e-16 S, under SPICE's `pivtol`: ngspice takes such a pivot where it has
-/// no larger, and the core calls the matrix singular (docs/REQUESTS.md, request 53).
-const solved: core.Accuracy = .{ .reltol = 1e-9, .abstol = 1e-18, .vntol = 1e-12, .itl1 = 1000, .pivtol = 1e-30 };
+/// Newton solved as the fixture's was.
+const solved: core.Accuracy = .{ .reltol = 1e-9, .abstol = 1e-18, .vntol = 1e-12, .itl1 = 1000 };
 
 /// The line of NO2. The core's linear resistors are at 300 K and ngspice's at
 /// 300.15, which moves a density they make alone by 2.5e-4.

@@ -165,9 +165,8 @@ pub fn run(
         for (values, 0..) |*value, unknown| value.* = batch.x[laneIndex(unknown, lane, count)];
         const record = batch.ladder.records[lane];
         outcome.converged[row.index()] = batch.state.verdicts[lane] == .converged;
-        outcome.iterations[row.index()] = @intCast(@min(record.total(), std.math.maxInt(u16)));
+        outcome.tellSolves(row, record.total(), batch.numeric.totals(), record.small_pivot);
         outcome.continuation[row.index()] = record;
-        if (outcome.krylov.len != 0) outcome.krylov[row.index()] = batch.numeric.totals();
         assert(outcome.converged[row.index()] == (record.converged_on != null));
     }
     batch.deinit(gpa);

@@ -36,6 +36,7 @@
 //!     - `pub fn init(gpa: Allocator, symbolic: Symbolic, lane_count: u32) Allocator.Error!Numeric`
 //!     - `pub fn deinit(numeric: *Numeric, gpa: Allocator) void`
 //!     - `pub fn totals(numeric: *const Numeric) Totals`
+//!     - `pub fn smallEver(numeric: *const Numeric, lane: usize) u32`
 //! - `pub fn factor(symbolic: Symbolic, numeric: *Numeric, values: Values, accuracy: core.Accuracy, gpa: Allocator, pool: *exec.Pool, width: exec.Width) Allocator.Error!u64`
 //! - `pub fn fit(gpa: Allocator, pattern: core.pattern.Pattern, structure: *Structure, passive: []const f64) Allocator.Error!?u64`
 //! - `pub fn solve(symbolic: Symbolic, numeric: *Numeric, rhs: []f64, gpa: Allocator, pool: *exec.Pool, width: exec.Width) Allocator.Error!void`
@@ -134,6 +135,13 @@ pub const Numeric = struct {
             @field(sum, name) += @field(lane.totals, name);
         };
         return sum;
+    }
+
+    /// The last unknown of lane `lane` that its exact factor took under
+    /// `pivtol`, or `digits.none`. The held factor takes no pivot by that test:
+    /// the iteration on the matrix itself judges it.
+    pub fn smallEver(numeric: *const Numeric, lane: usize) u32 {
+        return if (numeric.lanes[lane].exact) |*direct| direct.smallEver(0) else digits.none;
     }
 };
 

@@ -103,6 +103,11 @@ pub const Report = struct {
     steps: []registry.analysis.Steps,
     /// What N2's solves did for each query's lane batch; zero where it did not run.
     krylov: []registry.analysis.Krylov,
+    /// The unknown whose pivot each query's factors, or those of the
+    /// operating point or transient it stands on, took under `pivtol`, where
+    /// ngspice warns of a small pivot; null for none. The matrix had digits
+    /// all the same, or the query would have failed (DECISIONS K26).
+    small_pivots: []?core.UnknownId,
     /// The times of the events each transient query settled.
     events: [][]const f64,
     /// The point of its converged steps each transient published
@@ -173,6 +178,7 @@ const Spine = struct {
     steps: []registry.analysis.Steps,
     /// What N2's solves did for row `r`'s batch.
     krylov: []registry.analysis.Krylov,
+    small_pivots: []?core.UnknownId,
     /// The schedule the run follows; its prerequisite lists reach the analyses.
     schedule: ?*const sched.Schedule = null,
     published: []?publishing.Published,
@@ -392,6 +398,7 @@ const Spine = struct {
                     .waveforms = spine.waveforms,
                     .steps = spine.steps,
                     .krylov = spine.krylov,
+                    .small_pivots = spine.small_pivots,
                 };
                 A.run(technique, spine.gpa, context, lanes, rows, outcome) catch return .out_of_memory;
                 return null;
@@ -517,6 +524,7 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
         .waveforms = try held.alloc(registry.analysis.Waveform, row_count),
         .steps = try held.alloc(registry.analysis.Steps, row_count),
         .krylov = try held.alloc(registry.analysis.Krylov, row_count),
+        .small_pivots = try held.alloc(?core.UnknownId, row_count),
         .published = try held.alloc(?publishing.Published, row_count),
         .plans = try held.alloc(?plan.Plan, row_count),
         .refusals = try held.alloc(?Refusal, row_count),
@@ -530,6 +538,7 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
     inline for (.{ spine.continuation, spine.waveforms, spine.steps, spine.krylov }) |rows_of| @memset(rows_of, .{});
     spine.schedule = &schedule;
     @memset(spine.published, null);
+    @memset(spine.small_pivots, null);
     @memset(spine.plans, null);
     @memset(spine.refusals, null);
     for (solo, 1..) |*one, built| {
@@ -552,6 +561,7 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
         .continuation = try arena.alloc(solver.nonlinear.continuation.Record, query_count),
         .steps = try arena.alloc(registry.analysis.Steps, query_count),
         .krylov = try arena.alloc(registry.analysis.Krylov, query_count),
+        .small_pivots = try arena.alloc(?core.UnknownId, query_count),
         .events = try arena.alloc([]const f64, query_count),
         .published = try arena.alloc(?publishing.Published, query_count),
         .plans = try arena.alloc(?plan.Plan, query_count),
@@ -566,6 +576,7 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
         report.continuation[query] = spine.continuation[row.index()];
         report.steps[query] = spine.steps[row.index()];
         report.krylov[query] = spine.krylov[row.index()];
+        report.small_pivots[query] = smallPivotOf(&schedule, spine.small_pivots, row);
         report.events[query] = try arena.dupe(f64, spine.waveforms[row.index()].events.items);
         report.published[query] = spine.published[row.index()];
         report.plans[query] = spine.plans[row.index()];
@@ -638,6 +649,16 @@ fn unmet(comptime A: type, provides: core.requirements.Set) bool {
     const T = techniques.Module(analyses.entries[@backingInt(@field(analyses.Tag, A.name))].default_technique);
     const required = A.requires.differenceWith(device_scope);
     return !required.subsetOf(T.provides.unionWith(provides));
+}
+
+/// Row `row`'s small pivot, or that of a row it needed first.
+fn smallPivotOf(schedule: *const sched.Schedule, small_pivots: []const ?core.UnknownId, row: core.QueryId) ?core.UnknownId {
+    if (small_pivots[row.index()]) |unknown| return unknown;
+    if (schedule.prerequisite_starts.len == 0) return null;
+    for (schedule.prerequisites[schedule.prerequisite_starts[row.index()]..schedule.prerequisite_starts[row.index() + 1]]) |needed| {
+        if (smallPivotOf(schedule, small_pivots, needed)) |unknown| return unknown;
+    }
+    return null;
 }
 
 /// Writes every result through the output layer, in query order, when the

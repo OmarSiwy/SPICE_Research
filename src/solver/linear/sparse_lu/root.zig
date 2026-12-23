@@ -7,7 +7,8 @@
 //! column walk the GPU entries take); a lane
 //! whose frozen pivots fail their test falls back to a fresh factor with
 //! threshold partial pivoting of its own (`pivot.zig`), counted, and is
-//! solved on it; once no lane holds the planes' structure, they take the
+//! solved on it, also under `pivtol` where the matrix has digits all the same
+//! (`strained.zig`); once no lane holds the planes' structure, they take the
 //! next fresh factor's, so lanes that re-pivot alike stay lanes of one
 //! SIMD replay. A lane's bytes therefore depend on its own values and the
 //! pattern alone: not on the width, the workers or the other lanes. The
@@ -63,7 +64,10 @@ const resuming = @import("resume.zig");
 const replay = @import("replay.zig");
 const element = @import("element.zig");
 const lengthOf = element.lengthOf;
+const digits = @import("../digits.zig");
+const strained = @import("strained.zig");
 const epoch_states = @import("epoch.zig");
+const own_factors = @import("own.zig");
 const unfactored = epoch_states.unfactored;
 const shared = epoch_states.shared;
 const trial = epoch_states.trial;
@@ -203,6 +207,12 @@ pub fn NumericOf(comptime kind: element.Kind) type {
         growth: []f64,
         /// Per lane: whether the lane has no usable factor.
         singular: []bool,
+        /// Per lane: the unknown whose pivot was at or under `pivtol` in the
+        /// last factor, which then has digits all the same (`strained.zig`,
+        /// K26); `digits.none` for every other lane.
+        small_unknown: []u32,
+        /// Per lane: the last such unknown of any factor since `init`.
+        small_ever: []u32,
         /// Per lane: `unfactored`, `shared` (on the planes), or the slot of `own`
         /// holding its factor; `trial` only inside `factor`.
         epoch_of_lane: []u32,
@@ -247,17 +257,21 @@ pub fn NumericOf(comptime kind: element.Kind) type {
             errdefer gpa.free(estimates);
             const singular = try gpa.alloc(bool, lane_count);
             errdefer gpa.free(singular);
-            const words = try gpa.alloc(u32, 2 * @as(usize, lane_count));
+            const lanes: usize = lane_count;
+            const words = try gpa.alloc(u32, 4 * lanes);
             @memset(singular, true);
-            @memset(words[0..lane_count], unfactored);
-            @memset(words[lane_count..], no_slot);
+            @memset(words[0..lanes], unfactored);
+            @memset(words[lanes..][0..lanes], no_slot);
+            @memset(words[2 * lanes ..], digits.none);
             return .{
                 .lane_count = lane_count,
                 .condition = estimates[0..lane_count],
                 .growth = estimates[lane_count..],
                 .singular = singular,
-                .epoch_of_lane = words[0..lane_count],
-                .slot_of_lane = words[lane_count..],
+                .epoch_of_lane = words[0..lanes],
+                .slot_of_lane = words[lanes..][0..lanes],
+                .small_unknown = words[2 * lanes ..][0..lanes],
+                .small_ever = words[3 * lanes ..],
             };
         }
 
@@ -269,7 +283,7 @@ pub fn NumericOf(comptime kind: element.Kind) type {
             freePlanes(numeric, gpa);
             gpa.free(numeric.condition.ptr[0 .. 2 * @as(usize, numeric.lane_count)]);
             gpa.free(numeric.singular);
-            gpa.free(numeric.epoch_of_lane.ptr[0 .. 2 * @as(usize, numeric.lane_count)]);
+            gpa.free(numeric.epoch_of_lane.ptr[0 .. 4 * @as(usize, numeric.lane_count)]);
             numeric.* = undefined;
         }
 
@@ -323,7 +337,7 @@ pub fn factor(ordered: *const Symbolic, numeric: anytype, values: @TypeOf(numeri
             if (epoch.* == unfactored) epoch.* = trial;
         }
     }
-    var pairs = replayPlanes(numeric, values, pivoting, pool, width) + replayOwn(numeric, values, pivoting);
+    var pairs = replayPlanes(numeric, values, pivoting, pool, width) + own_factors.replayEach(numeric, values, pivoting);
     for (numeric.epoch_of_lane, numeric.singular) |epoch, singular| {
         numeric.fallback_count += @intFromBool(singular and epoch != unfactored and epoch != trial);
     }
@@ -336,7 +350,8 @@ pub fn factor(ordered: *const Symbolic, numeric: anytype, values: @TypeOf(numeri
         for (0..lanes) |lane| {
             if (!numeric.singular[lane]) continue;
             pairs += try freshFactor(ordered, numeric, values, pivoting, gpa, @intCast(lane), .seat, true);
-            if (numeric.singular[lane]) continue;
+            // Nor does a lane under `pivtol` seat the planes: it stands in its own slot.
+            if (numeric.singular[lane] or isOwn(numeric.epoch_of_lane[lane])) continue;
             rest = lane + 1;
             break;
         }
@@ -451,7 +466,7 @@ fn solveWith(comptime orientation: Orientation, numeric: anytype, applied: Appli
     const lanesOf = struct {
         fn body(comptime F: type, structure: *const Symbolic, planes: anytype, right_hand_sides: anytype, count: usize, lane_count: usize, first: usize) void {
             switch (orientation) {
-                .direct => if (bySupernodes(structure))
+                .direct => if (own_factors.bySupernodes(structure))
                     replay.solveSupernodes(F, structure, planes, right_hand_sides, count, lane_count, first)
                 else
                     replay.solveLanes(F, structure, planes, right_hand_sides, count, lane_count, first),
@@ -525,7 +540,7 @@ fn replayPlanes(numeric: anytype, values: @TypeOf(numeric.*).Values, pivoting: P
                     const planes = .{ .lower = batch.lower, .upper = batch.upper, .diagonal = batch.diagonal, .work = batch.work, .tile = batch.tile_plane };
                     break :failed tile.refactor(f64, tile_width, tables, plan, shared_context.values, planes, batch.condition, batch.growth, thresholds.relative, thresholds.absolute);
                 };
-                break :failed if (bySupernodes(tables))
+                break :failed if (own_factors.bySupernodes(tables))
                     replay.refactorSupernodes(F, tables, shared_context.values, batch, batch.condition, batch.growth, tables.n, batch.lane_count, first, thresholds.relative, thresholds.absolute)
                 else
                     replay.refactorLanes(F, tables, shared_context.values, batch, batch.condition, batch.growth, tables.n, batch.lane_count, first, thresholds.relative, thresholds.absolute);
@@ -547,29 +562,6 @@ fn replayPlanes(numeric: anytype, values: @TypeOf(numeric.*).Values, pivoting: P
         }
     }.group);
     return structure.counts.pairs * epoch_states.planeLaneCount(numeric.epoch_of_lane);
-}
-
-/// Each lane on a factor of its own replayed alone at width 1, its
-/// singular flag set by the replay. Returns the pairs done.
-fn replayOwn(numeric: anytype, values: @TypeOf(numeric.*).Values, pivoting: Pivoting) u64 {
-    const One = element.Of(Lanes(f64, 1), @TypeOf(numeric.*).Plane);
-    const lanes = numeric.lane_count;
-    var pairs: u64 = 0;
-    for (numeric.epoch_of_lane, numeric.singular, 0..) |epoch, *singular, lane| {
-        if (!isOwn(epoch)) continue;
-        const own = &numeric.own.items[epoch];
-        for (0..own.symbolic.step_of_slot.len) |slot| One.store(own.values, slot, One.load(values, laneIndex(slot, lane, lanes)));
-        const planes = .{ .lower = own.lower, .upper = own.upper, .diagonal = own.diagonal, .work = element.range(own.work, 0, own.symbolic.n) };
-        const condition = numeric.condition[lane..][0..1];
-        const growth = numeric.growth[lane..][0..1];
-        singular.* = if (bySupernodes(&own.symbolic))
-            replay.refactorSupernodes(Lanes(f64, 1), &own.symbolic, own.values, planes, condition, growth, own.symbolic.n, 1, 0, pivoting.relative, pivoting.absolute)
-        else
-            replay.refactorLanes(Lanes(f64, 1), &own.symbolic, own.values, planes, condition, growth, own.symbolic.n, 1, 0, pivoting.relative, pivoting.absolute);
-        pairs += own.symbolic.counts.pairs;
-    }
-    assert(pairs <= std.math.maxInt(u64) / 2);
-    return pairs;
 }
 
 /// Whether lane `lane`'s replay on the planes, which passed its pivot
@@ -628,8 +620,19 @@ fn failedReplay(numeric: anytype, lane: u32, on_planes: bool) ?resuming.Replayed
 /// hold it. Returns the multiply-add pairs done.
 fn freshFactor(ordered: *const Symbolic, numeric: anytype, values: @TypeOf(numeric.*).Values, pivoting: Pivoting, gpa: Allocator, lane: u32, placement: Placement, on_planes: bool) Allocator.Error!u64 {
     const lanes = numeric.lane_count;
+    numeric.small_unknown[lane] = digits.none;
     var fresh = pivot.factor(gpa, ordered, values, lane, lanes, pivoting, failedReplay(numeric, lane, on_planes)) catch |err| switch (err) {
         error.Singular => {
+            if (try strained.factor(gpa, ordered, values, lane, lanes, pivoting)) |under| {
+                numeric.singular[lane] = false;
+                numeric.condition[lane] = under.condition;
+                numeric.growth[lane] = under.growth;
+                numeric.small_unknown[lane] = strained.unknownUnder(&under, pivoting.absolute);
+                numeric.small_ever[lane] = numeric.small_unknown[lane];
+                const pairs = under.pairs;
+                try own_factors.keep(numeric, gpa, lane, under);
+                return pairs;
+            }
             // It starts afresh next time wherever its last factor lay: the planes may be
             // seated anew before then, so no lane could keep a sequence it had there.
             numeric.singular[lane] = true;
@@ -661,20 +664,7 @@ fn freshFactor(ordered: *const Symbolic, numeric: anytype, values: @TypeOf(numer
             numeric.seat = .{ .owned = fresh.intoSymbolic(gpa) };
             numeric.epoch_of_lane[lane] = shared;
         },
-        .keep => {
-            const slot = &numeric.slot_of_lane[lane];
-            if (slot.* != no_slot) {
-                numeric.own.items[slot.*].deinit(gpa);
-                numeric.own.items[slot.*] = fresh;
-            } else {
-                numeric.own.append(gpa, fresh) catch |err| {
-                    fresh.deinit(gpa);
-                    return err;
-                };
-                slot.* = @intCast(numeric.own.items.len - 1);
-            }
-            numeric.epoch_of_lane[lane] = slot.*;
-        },
+        .keep => try own_factors.keep(numeric, gpa, lane, fresh),
     }
     return pairs;
 }
@@ -757,14 +747,6 @@ fn freePlanes(numeric: anytype, gpa: Allocator) void {
     numeric.deviations = &.{};
     numeric.seat = .none;
     assert(numeric.structure() == null);
-}
-
-/// Whether the host replays `structure` by supernode runs: where a
-/// supernode is at least `front.wide_supernode` steps wide, so the run
-/// kernel repays its staging; elsewhere the column walk, in step order.
-/// Both give the same bits.
-fn bySupernodes(structure: *const Symbolic) bool {
-    return structure.counts.widest_supernode >= front.wide_supernode;
 }
 
 

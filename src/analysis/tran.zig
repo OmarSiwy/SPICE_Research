@@ -234,8 +234,7 @@ pub fn run(
     for (lanes.rows, 0..) |row, lane| {
         for (outcome.values[row.index() * n ..][0..n], 0..) |*value, unknown| value.* = batch.x[laneIndex(unknown, lane, count)];
         outcome.converged[row.index()] = batch.clock.column(.status)[lane] == .done;
-        outcome.iterations[row.index()] = @intCast(@min(batch.iterations[lane], std.math.maxInt(u16)));
-        if (outcome.krylov.len != 0) outcome.krylov[row.index()] = batch.numeric.totals();
+        outcome.tellSolves(row, batch.iterations[lane], batch.numeric.totals(), batch.numeric.smallPivot(context.linear, lane));
         outcome.steps[row.index()] = .{
             .accepted = batch.clock.column(.accepted)[lane],
             .rejected = batch.clock.column(.rejected)[lane],
@@ -275,7 +274,7 @@ fn runWindow(comptime T: type, gpa: Allocator, context: Context(T), lanes: regis
     }, &outcome.waveforms[id], outcome.values[id * context.system.unknown_count ..][0..context.system.unknown_count]);
     const totals = if (ran == .ran) ran.ran else return false;
     outcome.converged[id] = totals.done;
-    outcome.iterations[id] = @intCast(@min(totals.iterations, std.math.maxInt(u16)));
+    outcome.tellSolves(lanes.rows[0], totals.iterations, .{}, totals.small_pivot);
     outcome.steps[id] = .{ .accepted = totals.accepted, .rejected = totals.rejected, .iterations = totals.iterations, .rounds = totals.rounds, .moves = totals.moves, .events = totals.events, .factors = totals.iterations, .evaluations = assembly.evaluations(context.circuit, null, 0, totals.iterations) };
     return true;
 }
